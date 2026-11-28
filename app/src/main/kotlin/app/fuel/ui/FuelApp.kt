@@ -220,7 +220,9 @@ fun MainScaffold() {
                                         container.data.planTemplateRepository,
                                         // Ticket 022 : séances à venir Intervals.icu.
                                         upcomingRepository = container.upcomingWorkouts,
-                                        profileRepository = container.data.profileRepository
+                                        profileRepository = container.data.profileRepository,
+                                        // Ticket 025 : pré-calcul des séances à venir.
+                                        precalculator = container.sessionPrecalculator
                                     )
                                 }
                             }
@@ -369,7 +371,8 @@ fun MainScaffold() {
                                 // Ticket 018 : « Choisir une séance Intervals.icu ».
                                 plannedWorkouts = container.plannedWorkouts,
                                 prefill = prefill,
-                                intervalsWorkout = intervalsWorkout
+                                intervalsWorkout = intervalsWorkout,
+                                precalculator = container.sessionPrecalculator
                             )
                         }
                     }

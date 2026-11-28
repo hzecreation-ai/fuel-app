@@ -5,6 +5,7 @@ import app.fuel.data.DataModule
 import app.fuel.feature.home.UpcomingWorkoutsRepository
 import app.fuel.feature.session.IntervalsPlannedWorkoutSource
 import app.fuel.feature.session.PlannedWorkoutSource
+import app.fuel.feature.session.SessionPrecalculator
 import app.fuel.feature.settings.IntervalsConnectionTester
 import app.fuel.location.AndroidCoarseLocationProvider
 import app.fuel.location.CoarseLocationProvider
@@ -43,6 +44,9 @@ class AppContainer(private val appContext: Context) {
 
     /** Séances à venir de l'accueil (ticket 022) : cache mémoire de la session, une requête par minute au plus. */
     val upcomingWorkouts: UpcomingWorkoutsRepository by lazy { UpcomingWorkoutsRepository(plannedWorkouts) }
+
+    /** Pré-calcul des séances à venir (ticket 025) : cache mémoire, jamais persisté. */
+    val sessionPrecalculator: SessionPrecalculator by lazy { SessionPrecalculator(weatherProvider, locationProvider) }
 
     /** « Tester la connexion » (Réglages > Intervals.icu). */
     val intervalsConnectionTester: IntervalsConnectionTester by lazy {

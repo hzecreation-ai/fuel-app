@@ -117,7 +117,7 @@ sealed interface SessionOutcome {
  * Eau et sodium : [HydrationCalculator] avec l'IF (calculé par le moteur vélo, y compris en mode Pmoy + VI),
  * le RPE ou le niveau, sur la durée saisie ou estimée.
  */
-class SessionCalculator(private val parameters: EngineParameters = EngineParameters.DEFAULT) {
+class SessionCalculator(val parameters: EngineParameters = EngineParameters.DEFAULT) {
     private val cycling = CyclingCarbCalculator(parameters.cycling, parameters.recovery)
     private val perceived = PerceivedEffortCarbCalculator(parameters.perceivedEffort, parameters.recovery)
     private val hydration = HydrationCalculator(parameters.hydration)
