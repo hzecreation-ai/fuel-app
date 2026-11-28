@@ -71,6 +71,9 @@ data class ScheduleUiState(
     val canSave: Boolean
         get() = editable && !saving && schedule != null && schedule.intakes.isNotEmpty() && (dirty || !hasSaved)
 
+    /** Modifications non enregistrées (confirmation de sortie, BUG-029). */
+    val hasUnsavedChanges: Boolean get() = editable && dirty && schedule != null
+
     /** Prêt à démarrer : échéancier enregistré, sans modification en attente. */
     val readyToStart: Boolean get() = editable && hasSaved && !dirty && !saving
 

@@ -32,7 +32,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -231,11 +230,10 @@ fun productSummary(product: ProductEntity): String {
 
 /**
  * Éditeur relié à son ViewModel ; [onExit] ferme l'écran (après enregistrement, suppression ou retour).
- * [leaveRequests] augmente quand l'utilisateur touche l'onglet Produits depuis l'éditeur : retour à la liste,
- * avec la confirmation habituelle s'il y a des modifications (revue 012, point 9).
+ * Les onglets touchés depuis l'éditeur passent par la confirmation commune de `MainScaffold` (BUG-029).
  */
 @Composable
-fun ProductEditorRoute(viewModel: ProductEditorViewModel, onExit: () -> Unit, leaveRequests: Int = 0) {
+fun ProductEditorRoute(viewModel: ProductEditorViewModel, onExit: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.finished) { if (state.finished) onExit() }
     ProductEditorContent(
@@ -243,8 +241,7 @@ fun ProductEditorRoute(viewModel: ProductEditorViewModel, onExit: () -> Unit, le
         onEdit = viewModel::edit,
         onSave = viewModel::save,
         onDelete = viewModel::delete,
-        onBack = onExit,
-        leaveRequests = leaveRequests
+        onBack = onExit
     )
 }
 
@@ -258,16 +255,12 @@ fun ProductEditorContent(
     onEdit: ((ProductForm) -> ProductForm) -> Unit,
     onSave: () -> Unit,
     onDelete: () -> Unit,
-    onBack: () -> Unit,
-    leaveRequests: Int = 0
+    onBack: () -> Unit
 ) {
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val requestBack = { if (state.hasUnsavedChanges) confirmLeave = true else onBack() }
     BackHandler(enabled = state.hasUnsavedChanges) { confirmLeave = true }
-    // Seules les demandes faites après l'ouverture de l'éditeur comptent.
-    val initialLeaveRequests = remember { leaveRequests }
-    LaunchedEffect(leaveRequests) { if (leaveRequests > initialLeaveRequests) requestBack() }
 
     if (confirmLeave && state.hasUnsavedChanges) {
         AlertDialog(
