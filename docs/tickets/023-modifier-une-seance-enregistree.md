@@ -20,7 +20,7 @@ En tant que sportif, je veux modifier une séance prévue (durée, départ, inte
 - [x] CA4 : seules les séances `DRAFT`/`PLANNED` sont modifiables ; une séance en cours ou terminée reste en lecture seule (le ressenti/historique relève du 016).
 - [x] CA5 : une séance venant d'Intervals.icu garde son origine et son id externe ; le travail prévu est effacé si durée/IF changent (règle BUG-024).
 - [x] CA6 : supprimer une séance prévue (avec confirmation) — utile si l'entraînement est annulé.
-- [ ] CA7 (porteur, 28/11/2026, en test sur S25) : supprimer une séance prévue **directement depuis son bloc sur l'accueil** (action « Supprimer » sur la carte, avec confirmation), en plus du bouton du formulaire d'édition.
+- [x] CA7 (porteur, 28/11/2026, en test sur S25) : supprimer une séance prévue **directement depuis son bloc sur l'accueil** (action « Supprimer » sur la carte, avec confirmation), en plus du bouton du formulaire d'édition.
 - [x] Survie à la rotation / mort du processus, accessibilité, textes FR ; tests ViewModel/dépôt (mise à jour sans doublon, conservation du plan, régénération des horaires) et Compose.
 
 ## Hors périmètre
@@ -45,3 +45,8 @@ Modifier une séance terminée (016), historique des versions d'une séance.
 - Dialogue de recalcul seulement s'il existe des prises `PENDING` enregistrées ; sans horaires, la mise à jour est directe.
 - La carte Intervals.icu d'une séance déjà enregistrée (022, CA4) ouvre toujours la composition ; l'action « Modifier la séance » est sur la carte « Séances prévues ».
 - Choisir une autre séance Intervals.icu n'est pas proposé en modification (cela remplacerait la séance ; créer une nouvelle séance à la place).
+
+## Revue + QA + corrections (28/11/2026)
+- **CA7 codé** : carte « Séances prévues » de l'accueil, boutons « Modifier la séance » | « Supprimer » (rouge, 48 dp, TalkBack « Supprimer la séance : vélo… ») ; confirmation commune avec le formulaire (`DeleteSessionDialog`, état conservé à la rotation) ; `HomeViewModel.deletePlanned` (refus hors `DRAFT`/`PLANNED`) ; message « Séance supprimée ».
+- **Revue** : diff sain (transaction Room, pas de doublon, CA4 vérifié côté DAO). Point corrigé : une suppression qui échoue parce que la séance n'existe plus (supprimée depuis l'accueil) affichait « en lecture seule » ; elle affiche désormais « Cette séance n'existe plus ».
+- **QA** : test Compose `SessionEditScreenTest` « CA7 » (annuler conserve la séance ; confirmer supprime séance, plan et horaires, la carte disparaît). `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :app:assembleDebug` : **BUILD SUCCESSFUL**, 366 tests, 0 échec, 4 ignorés. Pas d'essai sur appareil.
