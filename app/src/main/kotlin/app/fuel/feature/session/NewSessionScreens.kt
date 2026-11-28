@@ -27,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -78,6 +79,9 @@ fun NewSessionRoute(viewModel: NewSessionViewModel, onExit: () -> Unit, onCompos
     val formScroll = rememberScrollState()
     val calculation = state.calculation
     when {
+        // Ticket 022 : séance de l'accueil, météo puis calcul (pas de formulaire affiché entre-temps).
+        state.autoCalculating -> CalculatingContent(onBack = onExit)
+
         // Ticket 018 : liste des séances planifiées Intervals.icu.
         state.intervals.listOpen -> IntervalsListContent(
             intervals = state.intervals,
@@ -93,7 +97,12 @@ fun NewSessionRoute(viewModel: NewSessionViewModel, onExit: () -> Unit, onCompos
             onBack = onBack,
             onDetail = viewModel::showDetail,
             onSave = viewModel::save,
-            onCompose = state.savedRecord?.id?.let { id -> onCompose?.let { compose -> { compose(id) } } }
+            onCompose = state.savedRecord?.id?.let { id -> onCompose?.let { compose -> { compose(id) } } },
+            // Ticket 022 : bandeaux « Depuis Intervals.icu » et météo, « Modifier les paramètres ».
+            source = state.form?.let { form ->
+                ResultSource.of(form, state.calculationStartAtMillis)
+            },
+            onEditParameters = viewModel::editParameters
         )
 
         state.step == SessionStep.DETAIL && calculation != null -> DetailContent(calculation, onBack = onBack)
@@ -484,7 +493,9 @@ fun ResultContent(
     onBack: () -> Unit,
     onDetail: () -> Unit,
     onSave: () -> Unit,
-    onCompose: (() -> Unit)? = null
+    onCompose: (() -> Unit)? = null,
+    source: ResultSource? = null,
+    onEditParameters: () -> Unit = {}
 ) {
     val resources = LocalResources.current
     val carbs = calculation.carbs.values
@@ -492,11 +503,16 @@ fun ResultContent(
     val params = calculation.parameters
     // Ticket 013 : séance enregistrée à l'identique ⇒ le bouton mène à « Composer le ravito ».
     val compose = onCompose?.takeIf { saveStatus == SaveStatus.SAVED }
+    val snackbar = remember { SnackbarHostState() }
+    if (source != null) SavedSnackbar(saveStatus, snackbar)
     SubScreen(
         titleRes = R.string.result_title,
         onBack = onBack,
+        snackbar = snackbar.takeIf { source != null },
         bottomBar = {
-            if (compose != null) {
+            if (source != null) {
+                IntervalsResultActions(saveStatus, saving, onSave, compose, onEditParameters)
+            } else if (compose != null) {
                 BottomAction(textRes = R.string.home_compose, enabled = true, onClick = compose)
             } else {
                 BottomAction(
@@ -511,7 +527,17 @@ fun ResultContent(
             }
         }
     ) {
-        if (compose != null) {
+        if (source != null) {
+            ResultSourceBanners(source, calculation)
+            // Avertissements de sécurité avant les chiffres (maquette 022).
+            if (calculation.warnings.isNotEmpty()) {
+                MessageCard(
+                    R.string.result_warnings,
+                    calculation.warnings.map { it.text(resources, params) },
+                    error = true
+                )
+            }
+        } else if (compose != null) {
             Text(
                 stringResource(R.string.result_saved),
                 style = MaterialTheme.typography.bodyMedium,
@@ -550,7 +576,7 @@ fun ResultContent(
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(top = 12.dp)
         )
-        if (calculation.warnings.isNotEmpty()) {
+        if (source == null && calculation.warnings.isNotEmpty()) {
             MessageCard(R.string.result_warnings, calculation.warnings.map { it.text(resources, params) }, error = true)
         }
         val recovery = calculation.carbs.recovery

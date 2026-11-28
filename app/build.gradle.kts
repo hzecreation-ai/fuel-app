@@ -72,6 +72,8 @@ dependencies {
     testImplementation(libs.androidx.datastore.preferences)
     // Ticket 010 : base Room en mémoire (FuelDatabase) dans les tests du parcours séance.
     testImplementation(libs.room.runtime)
+    // Ticket 022 : client Intervals.icu réel sur MockEngine dans les tests du ViewModel de l'accueil.
+    testImplementation(libs.ktor.client.mock)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
 

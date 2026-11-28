@@ -73,6 +73,8 @@ data class IntervalsError(@StringRes val messageRes: Int, val retryAfterSeconds:
  * État du choix d'une séance Intervals.icu (non sauvegardé : la liste est relue à la demande, rien n'est stocké).
  *
  * @property applied séance choisie, affichée au-dessus du formulaire (nom, champs à compléter, FTP, cible glucides).
+ * @property incomplete ouverte depuis l'accueil sans pouvoir être calculée (ticket 022, CA3c) : bandeau
+ * « Il manque des informations ».
  */
 data class IntervalsUi(
     val available: Boolean = false,
@@ -80,8 +82,20 @@ data class IntervalsUi(
     val loading: Boolean = false,
     val workouts: List<PlannedWorkout> = emptyList(),
     val error: IntervalsError? = null,
-    val applied: PlannedWorkout? = null
+    val applied: PlannedWorkout? = null,
+    val incomplete: Boolean = false
 )
+
+/**
+ * Le calcul direct n'est pas possible sans saisie (ticket 022, CA3c) : champ manquant (sport non pris en charge,
+ * durée, intensité) ou IF Intervals.icu d'une sortie vélo alors que le profil n'a pas de FTP. Même règle pour la
+ * pastille « À compléter » de l'accueil et pour l'ouverture du formulaire au lieu du résultat.
+ */
+fun PlannedWorkout.needsInput(profile: UserProfile): Boolean = missing.isNotEmpty() || ftpNeeded(profile)
+
+/** IF prévu pour le vélo, mais pas de FTP au profil : l'IF n'est pas utilisable (aide « FTP nécessaire »). */
+fun PlannedWorkout.ftpNeeded(profile: UserProfile): Boolean =
+    sport == Sport.CYCLING && intensityFactor != null && profile.ftpW == null
 
 /** Pré-remplissage à partir d'une séance planifiée (ADR 004). Tous les champs restent modifiables. */
 fun PlannedWorkout.toPrefill(profile: UserProfile, zone: ZoneId): SessionPrefill {

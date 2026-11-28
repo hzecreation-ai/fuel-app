@@ -2,6 +2,7 @@ package app.fuel
 
 import android.content.Context
 import app.fuel.data.DataModule
+import app.fuel.feature.home.UpcomingWorkoutsRepository
 import app.fuel.feature.session.IntervalsPlannedWorkoutSource
 import app.fuel.feature.session.PlannedWorkoutSource
 import app.fuel.feature.settings.IntervalsConnectionTester
@@ -39,6 +40,9 @@ class AppContainer(private val appContext: Context) {
     val plannedWorkouts: PlannedWorkoutSource by lazy {
         IntervalsPlannedWorkoutSource(data.intervalsAccount, intervalsClient)
     }
+
+    /** Séances à venir de l'accueil (ticket 022) : cache mémoire de la session, une requête par minute au plus. */
+    val upcomingWorkouts: UpcomingWorkoutsRepository by lazy { UpcomingWorkoutsRepository(plannedWorkouts) }
 
     /** « Tester la connexion » (Réglages > Intervals.icu). */
     val intervalsConnectionTester: IntervalsConnectionTester by lazy {

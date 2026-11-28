@@ -21,6 +21,7 @@ import java.time.Instant
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -55,6 +56,9 @@ enum class SaveStatus {
  * @property savedRecord séance enregistrée depuis ce parcours, s'il y en a une.
  * @property weather état de « Récupérer la météo » (ticket 011) ; non sauvegardé (rien à restaurer).
  * @property weatherAvailable bouton météo proposé (fournisseur et localisation branchés).
+ * @property autoCalculating calcul direct d'une séance Intervals.icu en cours (météo puis calcul, ticket 022).
+ * @property openedOnResult parcours ouvert directement sur le résultat (ticket 022, CA3) : le retour depuis le
+ * résultat quitte le parcours, tant que « Modifier les paramètres » n'a pas été utilisé.
  */
 data class NewSessionUiState(
     val profile: UserProfile = UserProfile(),
@@ -70,7 +74,9 @@ data class NewSessionUiState(
     val savedRecord: SavedSessionRecord? = null,
     val weather: WeatherFetch = WeatherFetch.Idle,
     val weatherAvailable: Boolean = false,
-    val intervals: IntervalsUi = IntervalsUi()
+    val intervals: IntervalsUi = IntervalsUi(),
+    val autoCalculating: Boolean = false,
+    val openedOnResult: Boolean = false
 ) {
     val hasFtp: Boolean get() = profile.ftpW != null
 
@@ -94,6 +100,10 @@ data class NewSessionUiState(
  * - Météo (ticket 011) : [fetchWeather] localise l'appareil (approximatif), interroge [weatherProvider] pour
  *   l'heure de départ et remplit le formulaire via [SessionForm.withWeather] (source `AUTO`). Les coordonnées
  *   restent des variables locales : ni état, ni [savedState], ni base (HYD-2 CA3). Un échec n'efface rien.
+ * - Séance choisie sur l'accueil ([intervalsWorkout], ticket 022) : même pré-remplissage que la liste du 018, puis
+ *   météo (si la position est déjà autorisée) et **calcul direct** : le parcours s'ouvre sur le résultat (CA3). Si
+ *   une donnée indispensable manque ([needsInput]), il s'ouvre sur le formulaire, champs à compléter signalés (CA3c).
+ *   Seul le formulaire (sans la clé) est gardé dans [savedState] ; rien n'est écrit en base avant « Enregistrer ».
  */
 class NewSessionViewModel(
     private val profileRepository: ProfileRepository,
@@ -104,10 +114,15 @@ class NewSessionViewModel(
     private val savedState: SavedStateHandle,
     private val weatherProvider: WeatherProvider? = null,
     private val locationProvider: CoarseLocationProvider? = null,
-    private val plannedWorkouts: PlannedWorkoutSource? = null
+    private val plannedWorkouts: PlannedWorkoutSource? = null,
+    private val intervalsWorkout: PlannedWorkout? = null
 ) : ViewModel() {
     private val _state = MutableStateFlow(
-        NewSessionUiState(weatherAvailable = weatherProvider != null && locationProvider != null)
+        NewSessionUiState(
+            weatherAvailable = weatherProvider != null && locationProvider != null,
+            // Pas de formulaire affiché le temps de lire le profil quand on vient d'une séance de l'accueil.
+            autoCalculating = intervalsWorkout != null
+        )
     )
     val state: StateFlow<NewSessionUiState> = _state.asStateFlow()
 
@@ -147,7 +162,15 @@ class NewSessionViewModel(
         val form = restored ?: SessionForm.initial(profile, now, clock.zone).let { initial ->
             prefill?.let { initial.prefilled(it, profile, now, clock.zone) } ?: initial
         }
-        _state.update { it.copy(profile = profile, form = form, savedRecord = record) }
+        _state.update {
+            it.copy(
+                profile = profile,
+                form = form,
+                savedRecord = record,
+                openedOnResult = savedState.get<Boolean>(KEY_OPENED_ON_RESULT) == true,
+                autoCalculating = false
+            )
+        }
         val step = savedState.get<String>(KEY_STEP)?.let { name -> SessionStep.entries.firstOrNull { it.name == name } }
         if (restored != null && step != null && step != SessionStep.FORM) {
             // Restauration après la mort du processus : recalcul silencieux du résultat affiché.
@@ -155,12 +178,54 @@ class NewSessionViewModel(
             if (_state.value.calculation != null) _state.update { it.copy(step = step) }
         }
         persist()
+        if (restored == null) intervalsWorkout?.let(::openFromHome)
+    }
+
+    /**
+     * Ticket 022 : séance de l'accueil. Données complètes ⇒ météo si la position est déjà autorisée, puis calcul et
+     * résultat (CA3) ; sinon formulaire pré-rempli avec le bandeau « Il manque des informations » (CA3c).
+     */
+    private fun openFromHome(workout: PlannedWorkout) {
+        applyWorkout(workout)
+        val profile = _state.value.profile
+        if (workout.needsInput(profile)) {
+            val form = _state.value.form ?: return
+            _state.update {
+                it.copy(
+                    autoCalculating = false,
+                    showErrors = true,
+                    firstErrorField = form.firstErrorField(emptyList()),
+                    errorFocusRequest = it.errorFocusRequest + 1,
+                    intervals = it.intervals.copy(incomplete = true)
+                )
+            }
+            return
+        }
+        _state.update { it.copy(autoCalculating = true) }
+        viewModelScope.launch {
+            if (locationProvider?.hasPermission() == true) {
+                fetchWeather()
+                // Météo récupérée ou échec (valeurs par défaut, signalées sur le résultat) : on calcule.
+                _state.first { it.weather != WeatherFetch.Loading }
+            }
+            calculate(silent = false)
+            val onResult = _state.value.step == SessionStep.RESULT
+            _state.update { it.copy(autoCalculating = false, openedOnResult = onResult) }
+            persist()
+        }
+    }
+
+    /** « Modifier les paramètres » (CA3b) : formulaire pré-rempli ; le retour du résultat y ramène désormais. */
+    fun editParameters() {
+        _state.update { it.copy(step = SessionStep.FORM, openedOnResult = false) }
+        persist()
     }
 
     private fun persist() {
         val state = _state.value
         state.form?.let { savedState[KEY_FORM] = PersistenceJson.encodeToString(SessionForm.serializer(), it) }
         savedState[KEY_STEP] = state.step.name
+        savedState[KEY_OPENED_ON_RESULT] = state.openedOnResult
         savedState[KEY_RECORD] = state.savedRecord?.let {
             PersistenceJson.encodeToString(SavedSessionRecord.serializer(), it)
         }
@@ -224,6 +289,8 @@ class NewSessionViewModel(
         }
         val step = _state.value.step
         if (step == SessionStep.FORM) return false
+        // Ouvert directement sur le résultat depuis l'accueil (ticket 022) : retour à l'accueil, pas au formulaire.
+        if (step == SessionStep.RESULT && _state.value.openedOnResult) return false
         _state.update { it.copy(step = if (step == SessionStep.DETAIL) SessionStep.RESULT else SessionStep.FORM) }
         persist()
         return true
@@ -295,6 +362,12 @@ class NewSessionViewModel(
      * puis la météo de l'heure de départ si la position est déjà autorisée (ticket 011).
      */
     fun pickWorkout(workout: PlannedWorkout) {
+        applyWorkout(workout)
+        if (locationProvider?.hasPermission() == true) fetchWeather()
+    }
+
+    /** Pré-remplissage commun à la liste (018) et à l'accueil (022) : même [SessionPrefill], même origine. */
+    private fun applyWorkout(workout: PlannedWorkout) {
         val profile = _state.value.profile
         val now = clock.instant()
         val form = SessionForm.initial(profile, now, clock.zone)
@@ -305,11 +378,10 @@ class NewSessionViewModel(
                 showErrors = false,
                 engineErrors = emptyList(),
                 weather = WeatherFetch.Idle,
-                intervals = it.intervals.copy(listOpen = false, applied = workout)
+                intervals = it.intervals.copy(listOpen = false, applied = workout, incomplete = false)
             )
         }
         persist()
-        if (locationProvider?.hasPermission() == true) fetchWeather()
     }
 
     /** Profil sans FTP : adopte celle d'Intervals.icu (`icu_ftp`), puis ré-applique la séance (IF utilisable). */
@@ -415,5 +487,6 @@ class NewSessionViewModel(
         const val KEY_FORM = "new_session_form"
         const val KEY_STEP = "new_session_step"
         const val KEY_RECORD = "new_session_saved_record"
+        const val KEY_OPENED_ON_RESULT = "new_session_opened_on_result"
     }
 }

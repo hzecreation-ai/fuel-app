@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ticket 022 : accueil « Séances à venir » (Intervals.icu) et calcul direct. Textes : docs/design/022-accueil-seances-a-venir.md -->
+<resources>
+    <string name="upcoming_title">Séances à venir</string>
+    <string name="upcoming_subtitle">Intervals.icu · 7 prochains jours</string>
+    <string name="upcoming_refresh">Actualiser les séances</string>
+    <string name="upcoming_loading">Chargement des séances</string>
+    <string name="upcoming_empty">Aucune séance planifiée ces 7 prochains jours.</string>
+    <string name="upcoming_connect">Connecter Intervals.icu</string>
+    <string name="upcoming_connect_help">pour voir vos séances planifiées</string>
+    <string name="upcoming_offline_cached">Hors ligne — séances affichées : dernière mise à jour %1$s.</string>
+    <string name="upcoming_offline_empty">Hors ligne — impossible de charger les séances.</string>
+    <string name="upcoming_unauthorized">Clé Intervals.icu refusée.</string>
+    <string name="upcoming_check_key">Vérifier la clé</string>
+    <string name="upcoming_error">Intervals.icu ne répond pas.</string>
+    <string name="upcoming_retry">Réessayer</string>
+    <string name="upcoming_today">Aujourd\'hui</string>
+    <string name="upcoming_tomorrow">Demain</string>
+    <string name="upcoming_no_date">Date non indiquée</string>
+    <string name="upcoming_level">Niveau %1$s</string>
+    <string name="upcoming_saved">✓ Déjà enregistrée</string>
+    <string name="upcoming_needs_input">✎ À compléter</string>
+    <string name="upcoming_race">Course %1$s</string>
+    <plurals name="upcoming_show_more">
+        <item quantity="one">Voir l\'autre séance</item>
+        <item quantity="other">Voir les %1$d autres</item>
+    </plurals>
+    <string name="upcoming_show_less">Voir moins</string>
+    <!-- Lecture TalkBack d'une carte, d'un seul tenant (UI-2). -->
+    <string name="upcoming_card_description">%1$s %2$s, %3$s, %4$s, %5$s, %6$s.</string>
+    <string name="upcoming_card_saved">Déjà enregistrée. Appuyer pour ouvrir la séance.</string>
+    <string name="upcoming_card_needs_input">À compléter. Appuyer pour compléter la séance.</string>
+    <string name="upcoming_card_calculate">Appuyer pour calculer.</string>
+    <string name="upcoming_card_race">Course %1$s.</string>
+
+    <!-- CA8 : origine des séances. -->
+    <string name="origin_intervals">Séance Intervals.icu</string>
+    <string name="origin_manual">Séance créée à la main</string>
+
+    <string name="home_quick_access">Accès rapides</string>
+    <string name="home_quick_products">Mes produits</string>
+    <string name="home_quick_history">Mon historique</string>
+
+    <!-- Résultat calculé directement (CA3). -->
+    <string name="result_from_intervals">Depuis Intervals.icu · %1$s · %2$s</string>
+    <string name="result_weather_unknown">Météo inconnue : calcul pour %1$s °C et %2$s %% d\'humidité.</string>
+    <string name="result_weather_forecast">Météo prévue : %1$s °C, %2$s %%.</string>
+    <string name="result_edit_parameters">Modifier les paramètres</string>
+    <string name="result_calculating">Calcul en cours…</string>
+    <string name="result_session_saved">Séance enregistrée</string>
+
+    <!-- Formulaire pré-rempli incomplet (CA3c). -->
+    <string name="intervals_incomplete">Il manque des informations pour calculer cette séance.</string>
+    <string name="intervals_incomplete_ftp">FTP nécessaire pour l\'IF Intervals — ou choisissez un niveau d\'intensité.</string>
+    <string name="intervals_incomplete_sport">Sport non pris en charge (%1$s). Choisissez vélo, course ou trail.</string>
+</resources>
