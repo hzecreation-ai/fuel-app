@@ -46,4 +46,7 @@ class ProductRepository(private val dao: ProductDao, private val clock: () -> Lo
 
     /** Suppression logique (RAV-1 CA3) : les modèles et séances qui l'utilisent restent lisibles. */
     suspend fun delete(id: Long) = dao.softDelete(id, clock())
+
+    /** Nombre de séances prévues dont le plan utilise ce produit (ticket 027, CA4). */
+    suspend fun plannedSessionsUsing(id: Long): Int = dao.countPlannedSessionsUsing(id)
 }

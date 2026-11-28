@@ -32,10 +32,21 @@
     <string name="product_new_title">Nouveau produit</string>
     <string name="product_edit_title">Modifier le produit</string>
     <string name="product_not_found">Ce produit n\'existe plus.</string>
-    <string name="product_copy_info">Produit générique : il ne se modifie pas et ne se supprime pas. Enregistrer crée votre propre produit à partir de ces valeurs.</string>
+    <string name="product_copy_info">Produit générique : vos changements créeront un nouveau produit.</string>
+    <string name="product_copy_title">Nouveau produit à partir de « %1$s »</string>
+    <string name="product_create">Créer le produit</string>
+    <string name="product_duplicate">Dupliquer</string>
+    <string name="product_updated">Produit modifié</string>
+    <string name="product_created">Produit créé</string>
+    <plurals name="product_used_in_planned">
+        <item quantity="one">Utilisé dans le plan de %1$d séance prévue.</item>
+        <item quantity="other">Utilisé dans le plan de %1$d séances prévues.</item>
+    </plurals>
     <string name="product_values_per_unit">Valeurs pour une unité (un gel, une barre, un bidon…).</string>
     <string name="product_name">Nom</string>
     <string name="product_name_help">40 caractères au plus.</string>
+    <string name="product_name_help_copy">Renommez la copie pour la reconnaître dans vos plans.</string>
+    <string name="product_name_taken">Un produit porte déjà ce nom. Vous pouvez enregistrer quand même.</string>
     <string name="product_type">Type</string>
     <string name="product_values">Valeurs par unité</string>
     <string name="product_carbs">Glucides (g)</string>

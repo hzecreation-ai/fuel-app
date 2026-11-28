@@ -141,6 +141,16 @@ data class ProductForm(
             isFavorite = product.isFavorite
         )
 
+        /** Suffixe du nom proposé pour une copie (ticket 027, CA2) ; l'appli n'existe qu'en français. */
+        const val COPY_SUFFIX: String = " (copie)"
+
+        /**
+         * Nom proposé pour la copie de [name] : « Gel 25 g » → « Gel 25 g (copie) ». Le nom d'origine est raccourci
+         * si besoin pour rester dans [ProductLimits.NAME_MAX_LENGTH].
+         */
+        fun copyName(name: String): String =
+            name.trim().take(ProductLimits.NAME_MAX_LENGTH - COPY_SUFFIX.length).trimEnd() + COPY_SUFFIX
+
         /** Décimal simple, signe moins toléré (un négatif est « hors bornes ») : « 25 », « 0,8 », « 2.5 », « 25, ». */
         private val DECIMAL = Regex("""^-?(\d+([.,]\d*)?|[.,]\d+)$""")
 

@@ -57,8 +57,8 @@ import app.fuel.data.db.entity.ProductEntity
 import app.fuel.engine.composition.GaugeStatus
 import app.fuel.engine.composition.Nutrient
 import app.fuel.engine.composition.NutrientGauge
-import app.fuel.feature.products.ProductForm
 import app.fuel.feature.products.labelRes
+import app.fuel.feature.products.productSummary
 import app.fuel.feature.profile.labelRes
 import app.fuel.feature.session.SessionFormat
 import app.fuel.feature.session.text
@@ -455,12 +455,16 @@ private fun PlanLineRow(line: PlanItem, onAdjust: (String, Boolean) -> Unit) {
         },
         headlineContent = { Text(line.snapshot.name) },
         supportingContent = {
-            Text(
-                stringResource(
-                    R.string.fueling_line_values,
-                    SessionFormat.number(line.snapshot.carbsG * line.quantity)
+            // Ticket 027, CA1 : valeurs par unité (deux produits de même nom restent distinguables), puis total.
+            Column {
+                Text(productSummary(line.snapshot))
+                Text(
+                    stringResource(
+                        R.string.fueling_line_values,
+                        SessionFormat.number(line.snapshot.carbsG * line.quantity)
+                    )
                 )
-            )
+            }
         },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -492,10 +496,7 @@ private fun LibraryRow(product: ProductEntity, onAdd: (ProductEntity) -> Unit) {
     ListItem(
         headlineContent = { Text(star + product.name) },
         supportingContent = {
-            Text(
-                stringResource(product.type.labelRes()) + " · " +
-                    stringResource(R.string.products_summary_carbs, ProductForm.formatNumber(product.carbsG))
-            )
+            Text(stringResource(product.type.labelRes()) + " · " + productSummary(product))
         },
         trailingContent = {
             TextButton(
