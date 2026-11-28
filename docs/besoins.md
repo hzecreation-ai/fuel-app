@@ -259,7 +259,7 @@ En tant qu'utilisateur sans compte, je veux exporter mes données dans un fichie
 | ENF-8 Batterie | Séance de 6 h en mode « Séance en cours ». | Consommation imputable à l'appli ≤ 5 % de batterie sur 6 h (GPS non utilisé par l'appli au MVP). |
 | ENF-9 Performance | Réactivité. | Démarrage à froid ≤ 2 s sur un téléphone milieu de gamme récent ; recalcul de la jauge ≤ 100 ms. |
 | ENF-10 Usage en mouvement | Lisible et utilisable à l'effort. | Boutons des notifications et de l'écran séance ≥ 48 dp ; contraste conforme WCAG AA ; mode sombre. |
-| ENF-11 Accessibilité | Compatible TalkBack. | Tous les éléments interactifs ont un libellé. |
+| ENF-11 Accessibilité | **Niveau minimal (décision du porteur, 28/11/2026)** | Libellés sur icônes et boutons (aussi utilisés par les tests UI), cibles ≥ 48 dp, contrastes AA. Pas de vérification TalkBack. |
 | ENF-12 Originalité | Pas de copie de Bike Fuel. | Nom, design, textes, icônes originaux ; revue avant publication. |
 | ENF-13 Traçabilité du calcul | Résultats reproductibles. | Les calculs de référence (ex. CAL-1 CA2) sont couverts par des tests automatiques. |
 
