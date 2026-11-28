@@ -48,6 +48,14 @@ private fun durationText(minutes: Int): String = "%d h %02d".format(Locale.ROOT,
 /** Haut du formulaire : bouton de choix et séance appliquée (champs à compléter, FTP, cible indicative). */
 @Composable
 internal fun IntervalsFormSection(intervals: IntervalsUi, profile: UserProfile, actions: IntervalsActions) {
+    // Ticket 022 (CA3c) : séance de l'accueil impossible à calculer telle quelle.
+    intervals.applied?.takeIf { intervals.incomplete }?.let { workout ->
+        IntervalsIncompleteNotice(
+            ftpNeeded = workout.ftpNeeded(profile),
+            unsupportedSport = workout.typeLabel.takeIf { workout.sport == null }
+                ?: stringResource(R.string.intervals_sport_unknown).takeIf { workout.sport == null }
+        )
+    }
     if (!intervals.available) return
     OutlinedButton(
         onClick = actions.onOpen,

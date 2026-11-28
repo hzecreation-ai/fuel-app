@@ -5,6 +5,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 // Palette provisoire (pas de couleurs dynamiques : rendu identique sur tous les appareils).
@@ -24,11 +27,76 @@ private val DarkColors =
         onSecondary = Color(0xFF4A2800)
     )
 
+/**
+ * Couleurs validées par le porteur (`docs/design/principes.md`, vert sapin + ambre « ravito »), appliquées pour
+ * l'instant aux seuls éléments de l'accueil et du résultat Intervals.icu (ticket 022). Le ticket 024 les reportera
+ * dans le schéma Material 3 de toute l'appli. Toutes les paires texte/fond dépassent 4,5:1.
+ */
+@Immutable
+data class FuelPalette(
+    val background: Color,
+    val surface: Color,
+    val outline: Color,
+    val onSurface: Color,
+    val onSurfaceVariant: Color,
+    val primary: Color,
+    val onPrimary: Color,
+    val primaryContainer: Color,
+    val onPrimaryContainer: Color,
+    val tertiary: Color,
+    val onTertiary: Color,
+    val belowTarget: Color,
+    val belowTargetContainer: Color,
+    val error: Color,
+    val skeleton: Color
+)
+
+private val LightPalette = FuelPalette(
+    background = Color(0xFFF7F8F6),
+    surface = Color(0xFFFFFFFF),
+    outline = Color(0xFFDDE2DF),
+    onSurface = Color(0xFF1A1D1B),
+    onSurfaceVariant = Color(0xFF4A524E),
+    primary = Color(0xFF1F5F4A),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFD6EDE3),
+    onPrimaryContainer = Color(0xFF1F5F4A),
+    tertiary = Color(0xFF9A4A00),
+    onTertiary = Color(0xFFFFFFFF),
+    belowTarget = Color(0xFF7A5200),
+    belowTargetContainer = Color(0xFFFBEFD6),
+    error = Color(0xFFB3261E),
+    skeleton = Color(0xFFECEFED)
+)
+
+private val DarkPalette = FuelPalette(
+    background = Color(0xFF0E1110),
+    surface = Color(0xFF1A1E1C),
+    outline = Color(0xFF3A413D),
+    onSurface = Color(0xFFECEFED),
+    onSurfaceVariant = Color(0xFFB5BDB8),
+    primary = Color(0xFF7FD6B4),
+    onPrimary = Color(0xFF00382A),
+    primaryContainer = Color(0xFF00382A),
+    onPrimaryContainer = Color(0xFF7FD6B4),
+    tertiary = Color(0xFFFFB870),
+    onTertiary = Color(0xFF2B1700),
+    belowTarget = Color(0xFFF2C14E),
+    belowTargetContainer = Color(0xFF3A2C00),
+    error = Color(0xFFFFB4AB),
+    skeleton = Color(0xFF2A302D)
+)
+
+/** Palette 022 / 024 du thème courant. */
+val LocalFuelPalette = staticCompositionLocalOf { LightPalette }
+
 /** Thème Material 3 de l'appli : suit le mode clair/sombre du système. */
 @Composable
 fun FuelTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
-        content = content
-    )
+    CompositionLocalProvider(LocalFuelPalette provides if (darkTheme) DarkPalette else LightPalette) {
+        MaterialTheme(
+            colorScheme = if (darkTheme) DarkColors else LightColors,
+            content = content
+        )
+    }
 }

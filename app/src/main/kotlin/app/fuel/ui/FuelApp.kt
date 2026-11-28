@@ -1,5 +1,6 @@
 package app.fuel.ui
 
+import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
@@ -15,6 +16,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -25,12 +27,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -46,6 +51,7 @@ import app.fuel.feature.fueling.FuelingRoute
 import app.fuel.feature.fueling.FuelingViewModel
 import app.fuel.feature.fueling.ScheduleRoute
 import app.fuel.feature.fueling.ScheduleViewModel
+import app.fuel.feature.home.HomeActions
 import app.fuel.feature.home.HomeScreen
 import app.fuel.feature.home.HomeViewModel
 import app.fuel.feature.onboarding.AppGate
@@ -56,6 +62,7 @@ import app.fuel.feature.products.ProductEditorRoute
 import app.fuel.feature.products.ProductEditorViewModel
 import app.fuel.feature.products.ProductListRoute
 import app.fuel.feature.products.ProductListViewModel
+import app.fuel.feature.session.NEW_SESSION_FORM_KEY
 import app.fuel.feature.session.NewSessionRoute
 import app.fuel.feature.session.NewSessionViewModel
 import app.fuel.feature.session.SessionPrefill
@@ -144,11 +151,7 @@ fun MainScaffold() {
                                 productsLeaveRequests++
                                 return@NavigationBarItem
                             }
-                            navController.navigate(destination.route) {
-                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
+                            navigateToTab(navController, destination)
                         },
                         // Le libellé de l'onglet suffit à TalkBack : l'icône est décorative.
                         icon = { Icon(painterResource(destination.iconRes), contentDescription = null) },
@@ -193,14 +196,37 @@ fun MainScaffold() {
                                 initializer {
                                     HomeViewModel(
                                         container.data.sessionRepository,
-                                        container.data.planTemplateRepository
+                                        container.data.planTemplateRepository,
+                                        // Ticket 022 : séances à venir Intervals.icu.
+                                        upcomingRepository = container.upcomingWorkouts,
+                                        profileRepository = container.data.profileRepository
                                     )
                                 }
                             }
                         )
                         val planned by home.planned.collectAsStateWithLifecycle()
                         val templates by home.templates.collectAsStateWithLifecycle()
+                        val upcoming by home.upcoming.collectAsStateWithLifecycle()
+                        // CA6 : ouverture de l'accueil et retour au premier plan (requête limitée à 1 par minute).
+                        LifecycleEventEffect(Lifecycle.Event.ON_START) { home.onStart() }
                         HomeScreen(
+                            upcoming = upcoming,
+                            actions = HomeActions(
+                                onOpen = { item ->
+                                    val saved = item.savedSessionId
+                                    // CA4 : séance déjà enregistrée ⇒ on l'ouvre (pas de doublon).
+                                    val route = if (saved != null) {
+                                        fuelingRoute(saved)
+                                    } else {
+                                        intervalsSessionRoute(item.workout.id)
+                                    }
+                                    navController.navigate(route)
+                                },
+                                onRefresh = home::refresh,
+                                onConnect = { navController.navigate(SETTINGS_INTERVALS_ROUTE) },
+                                onOpenProducts = { navigateToTab(navController, TopLevelDestination.PRODUCTS) },
+                                onOpenHistory = { navigateToTab(navController, TopLevelDestination.HISTORY) }
+                            ),
                             onNewSession = { navController.navigate(NEW_SESSION_BASE) },
                             planned = planned,
                             onCompose = { id -> navController.navigate(fuelingRoute(id)) },
@@ -264,11 +290,31 @@ fun MainScaffold() {
                     navArgument(ARG_DURATION) {
                         type = NavType.IntType
                         defaultValue = -1
+                    },
+                    navArgument(ARG_INTERVALS) {
+                        type = NavType.StringType
+                        defaultValue = ""
                     }
                 )
             ) { entry ->
                 val container = appContainer()
                 val templateId = entry.arguments?.getLong(ARG_TEMPLATE)?.takeIf { it != NO_TEMPLATE }
+                // Ticket 022 : séance choisie sur l'accueil (id de l'événement seulement, lu dans le cache mémoire).
+                val intervalsId = entry.arguments?.getString(ARG_INTERVALS)?.takeIf { it.isNotEmpty() }
+                val intervalsWorkout = intervalsId?.let { container.upcomingWorkouts.find(it) }
+                // Séance absente du cache (liste vidée, déconnexion) et parcours non restauré : retour à l'accueil
+                // avec un message, plutôt qu'un formulaire vide.
+                if (intervalsId != null && intervalsWorkout == null &&
+                    !entry.savedStateHandle.contains(NEW_SESSION_FORM_KEY)
+                ) {
+                    val context = LocalContext.current
+                    val message = stringResource(R.string.upcoming_not_found)
+                    LaunchedEffect(entry) {
+                        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                        navController.popBackStack()
+                    }
+                    return@composable
+                }
                 // Séance « à partir d'un modèle » (ticket 013) : sport et durée du modèle, modifiables.
                 val prefill = templateId?.let {
                     SessionPrefill(
@@ -290,7 +336,8 @@ fun MainScaffold() {
                                 locationProvider = container.locationProvider,
                                 // Ticket 018 : « Choisir une séance Intervals.icu ».
                                 plannedWorkouts = container.plannedWorkouts,
-                                prefill = prefill
+                                prefill = prefill,
+                                intervalsWorkout = intervalsWorkout
                             )
                         }
                     }
@@ -437,11 +484,26 @@ private const val ARG_TEMPLATE = "template"
 private const val ARG_SPORT = "sport"
 private const val ARG_DURATION = "duration"
 private const val NO_TEMPLATE = -1L
+private const val ARG_INTERVALS = "intervals"
 private const val NEW_SESSION_ROUTE =
-    "$NEW_SESSION_BASE?$ARG_TEMPLATE={$ARG_TEMPLATE}&$ARG_SPORT={$ARG_SPORT}&$ARG_DURATION={$ARG_DURATION}"
+    "$NEW_SESSION_BASE?$ARG_TEMPLATE={$ARG_TEMPLATE}&$ARG_SPORT={$ARG_SPORT}&$ARG_DURATION={$ARG_DURATION}" +
+        "&$ARG_INTERVALS={$ARG_INTERVALS}"
 
 private fun newSessionRoute(templateId: Long, sport: Sport, durationMin: Int): String =
     "$NEW_SESSION_BASE?$ARG_TEMPLATE=$templateId&$ARG_SPORT=${sport.name}&$ARG_DURATION=$durationMin"
+
+/** Séance Intervals.icu de l'accueil (ticket 022) : calcul direct ; seul l'id de l'événement passe dans la route. */
+private fun intervalsSessionRoute(eventId: String): String =
+    "$NEW_SESSION_BASE?$ARG_INTERVALS=${android.net.Uri.encode(eventId)}"
+
+/** Onglet principal (barre du bas, accès rapides de l'accueil) : une seule instance, état de l'onglet restauré. */
+private fun navigateToTab(navController: NavHostController, destination: TopLevelDestination) {
+    navController.navigate(destination.route) {
+        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
 
 private const val REMINDERS_POC_ROUTE = "reminders_poc"
 

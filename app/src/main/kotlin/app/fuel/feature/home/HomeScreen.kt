@@ -1,7 +1,9 @@
 package app.fuel.feature.home
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -10,12 +12,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -26,11 +36,17 @@ import androidx.lifecycle.viewModelScope
 import app.fuel.R
 import app.fuel.data.db.entity.PlanTemplateWithItems
 import app.fuel.data.db.entity.SessionEntity
+import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
+import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.PlanTemplateRepository
+import app.fuel.data.repository.ProfileRepository
 import app.fuel.data.repository.SessionRepository
 import app.fuel.feature.profile.labelRes
 import app.fuel.feature.session.SessionFormat
+import app.fuel.feature.session.needsInput
+import app.fuel.network.intervals.PlannedWorkout
+import app.fuel.ui.theme.LocalFuelPalette
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -42,26 +58,61 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /** Séance prévue affichée sur l'accueil ; [hasPlan] : un plan de ravito y est déjà enregistré (revue 013, M9). */
 data class PlannedSession(val session: SessionEntity, val hasPlan: Boolean)
 
 /**
- * Accueil (ticket 013) :
+ * Séance planifiée Intervals.icu affichée sur l'accueil (ticket 022), **sans aucun résultat de calcul** (CA2).
+ *
+ * @property savedSessionId séance déjà enregistrée depuis cet événement (même id externe, CA4) : l'appui l'ouvre.
+ * @property needsInput calcul direct impossible (CA3c) : pastille « À compléter », l'appui ouvre le formulaire.
+ */
+data class UpcomingItem(val workout: PlannedWorkout, val savedSessionId: Long?, val needsInput: Boolean)
+
+/**
+ * Section « Séances à venir » (ticket 022).
+ *
+ * @property available section branchée (source Intervals.icu fournie) ; sinon rien n'est affiché.
+ * @property connected une clé est enregistrée ; sinon ligne « Connecter Intervals.icu ».
+ * @property loaded au moins une liste reçue dans la session (cache mémoire).
+ * @property lastUpdateMillis heure de la liste affichée (affichée hors ligne).
+ */
+data class UpcomingUi(
+    val available: Boolean = false,
+    val connected: Boolean = false,
+    val loading: Boolean = false,
+    val loaded: Boolean = false,
+    val items: List<UpcomingItem> = emptyList(),
+    val error: UpcomingError? = null,
+    val lastUpdateMillis: Long? = null
+) {
+    /** Rafraîchissement d'une liste déjà affichée : seul l'indicateur de « tirer pour rafraîchir » tourne. */
+    val refreshing: Boolean get() = loading && loaded
+}
+
+/**
+ * Accueil (tickets 013 et 022) :
  * - séances prévues à venir (statut `PLANNED`, départ depuis le début de la journée **courante** : le jour est
- *   recalculé à chaque abonnement, revue M9), les plus proches d'abord, avec l'état de leur plan ;
- * - modèles de ravito, point de départ de « Nouvelle séance avec ce modèle » (RAV-2 CA3).
+ *   recalculé à chaque abonnement, revue M9), les plus proches d'abord, avec l'état de leur plan et leur origine ;
+ * - modèles de ravito, point de départ de « Nouvelle séance avec ce modèle » (RAV-2 CA3) ;
+ * - séances planifiées Intervals.icu des 7 prochains jours ([upcoming], ticket 022), chargées par [onStart]
+ *   (ouverture et retour au premier plan, au plus une requête par minute) et [refresh] (forcé).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel(
     private val sessionRepository: SessionRepository,
     templateRepository: PlanTemplateRepository,
-    private val clock: Clock = Clock.systemDefaultZone()
+    private val clock: Clock = Clock.systemDefaultZone(),
+    private val upcomingRepository: UpcomingWorkoutsRepository? = null,
+    profileRepository: ProfileRepository? = null
 ) : ViewModel() {
     // Jour courant calculé à chaque abonnement (revue M9) : l'accueil revenu au premier plan (abonnement relancé
     // par `collectAsStateWithLifecycle` + `WhileSubscribed`) repart du bon jour, même après minuit. Pas de minuterie
@@ -90,6 +141,66 @@ class HomeViewModel(
     val templates: StateFlow<List<PlanTemplateWithItems>> = templateRepository.templates
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
+    /** Séances Intervals.icu déjà enregistrées (tous statuts, depuis aujourd'hui) : id externe → id local (CA4). */
+    private val savedByExternalId: Flow<Map<String, Long>> = startOfDay
+        .flatMapLatest { fromMs -> sessionRepository.sessions(fromMs = fromMs) }
+        .map { list ->
+            list.filter { it.origin == SessionOrigin.INTERVALS && it.originExternalId != null }
+                .sortedBy { it.id }
+                .associate { it.originExternalId!! to it.id }
+        }
+        .distinctUntilChanged()
+
+    val upcoming: StateFlow<UpcomingUi> = if (upcomingRepository == null) {
+        flowOf(UpcomingUi())
+    } else {
+        combine(
+            upcomingRepository.connected,
+            upcomingRepository.state,
+            savedByExternalId,
+            profileRepository?.profile ?: flowOf(UserProfile())
+        ) { connected, snapshot, saved, profile ->
+            if (!connected) {
+                UpcomingUi(available = true)
+            } else {
+                UpcomingUi(
+                    available = true,
+                    connected = true,
+                    loading = snapshot.loading,
+                    loaded = snapshot.workouts != null,
+                    items = snapshot.workouts.orEmpty().map { workout ->
+                        UpcomingItem(workout, saved[workout.id], workout.needsInput(profile))
+                    },
+                    error = snapshot.error,
+                    lastUpdateMillis = snapshot.fetchedAtMillis
+                )
+            }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), UpcomingUi())
+
+    init {
+        upcomingRepository?.let { repository ->
+            viewModelScope.launch {
+                // Connexion (clé enregistrée) : chargement immédiat ; déconnexion : cache vidé (CA7).
+                repository.connected.distinctUntilChanged().collect { connected ->
+                    if (connected) repository.refresh() else repository.clear()
+                }
+            }
+        }
+    }
+
+    /** Accueil affiché ou revenu au premier plan (CA6) : requête seulement si la précédente date d'au moins 1 min. */
+    fun onStart() {
+        val repository = upcomingRepository ?: return
+        viewModelScope.launch { repository.refresh(force = false) }
+    }
+
+    /** « Actualiser », « Réessayer », tirer pour rafraîchir. */
+    fun refresh() {
+        val repository = upcomingRepository ?: return
+        viewModelScope.launch { repository.refresh(force = true) }
+    }
+
     private companion object {
         const val MAX = 5
         const val STOP_TIMEOUT_MS = 5_000L
@@ -97,9 +208,26 @@ class HomeViewModel(
 }
 
 /**
- * Accueil (architecture §7) : « Nouvelle séance », les séances prévues avec « Composer le ravito », et les modèles
- * (« Nouvelle séance avec ce modèle »). La séance en cours viendra avec le ticket 015.
+ * Actions de la section « Séances à venir » et des accès rapides ; vides par défaut (tests des autres sections).
+ *
+ * @property onOpen appui sur une séance : séance existante (CA4), résultat calculé (CA3) ou formulaire (CA3c).
+ * @property onConnect « Connecter Intervals.icu » / « Vérifier la clé » : Réglages › Intervals.icu.
  */
+data class HomeActions(
+    val onOpen: (UpcomingItem) -> Unit = {},
+    val onRefresh: () -> Unit = {},
+    val onConnect: () -> Unit = {},
+    val onOpenProducts: () -> Unit = {},
+    val onOpenHistory: () -> Unit = {}
+)
+
+/**
+ * Accueil (architecture §7, maquette 022) : « Nouvelle séance », séances à venir Intervals.icu (groupées par jour,
+ * sans calcul affiché), séances prévues avec « Composer le ravito » / « Horaires des prises » et leur origine,
+ * modèles, accès rapides. Tirer pour rafraîchir recharge les séances Intervals.icu. La séance en cours viendra avec
+ * le ticket 015.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     onNewSession: () -> Unit,
@@ -107,51 +235,100 @@ fun HomeScreen(
     onCompose: (Long) -> Unit = {},
     onSchedule: (Long) -> Unit = {},
     templates: List<PlanTemplateWithItems> = emptyList(),
-    onNewSessionFromTemplate: (PlanTemplateWithItems) -> Unit = {}
+    onNewSessionFromTemplate: (PlanTemplateWithItems) -> Unit = {},
+    upcoming: UpcomingUi = UpcomingUi(),
+    actions: HomeActions = HomeActions(),
+    today: LocalDate = LocalDate.now()
 ) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+    val palette = LocalFuelPalette.current
+    PullToRefreshBox(
+        isRefreshing = upcoming.refreshing,
+        onRefresh = actions.onRefresh,
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp)
+            .background(palette.background)
     ) {
-        Text(
-            stringResource(R.string.home_title),
-            style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.semantics { heading() }
-        )
-        Text(stringResource(R.string.home_new_session_hint), style = MaterialTheme.typography.bodyLarge)
-        Button(
-            onClick = onNewSession,
+        Column(
+            verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp)
         ) {
-            Text(stringResource(R.string.home_new_session))
-        }
-        if (planned.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.home_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = palette.onSurface,
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics { heading() }
+                )
+                if (upcoming.available && upcoming.connected) {
+                    IconButton(onClick = actions.onRefresh) {
+                        Icon(
+                            painterResource(R.drawable.ic_refresh),
+                            contentDescription = stringResource(R.string.upcoming_refresh),
+                            tint = palette.primary
+                        )
+                    }
+                }
+            }
             Text(
-                stringResource(R.string.home_planned_title),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { heading() }
+                stringResource(R.string.home_new_session_hint),
+                style = MaterialTheme.typography.bodyLarge,
+                color = palette.onSurface
             )
-            planned.forEach { item -> PlannedSessionCard(item, onCompose, onSchedule) }
-        }
-        if (templates.isNotEmpty()) {
-            Text(
-                stringResource(R.string.home_templates_title),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { heading() }
-            )
-            templates.forEach { template -> TemplateCard(template, onNewSessionFromTemplate) }
+            Button(
+                onClick = onNewSession,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+            ) {
+                Text(stringResource(R.string.home_new_session))
+            }
+            if (upcoming.available) {
+                UpcomingSection(upcoming, actions, onNewSession, today)
+            }
+            if (planned.isNotEmpty()) {
+                SectionHeading(R.string.home_planned_title)
+                planned.forEach { item -> PlannedSessionCard(item, onCompose, onSchedule) }
+            }
+            if (templates.isNotEmpty()) {
+                SectionHeading(R.string.home_templates_title)
+                templates.forEach { template -> TemplateCard(template, onNewSessionFromTemplate) }
+            }
+            QuickAccess(actions)
         }
     }
 }
 
 @Composable
+internal fun SectionHeading(titleRes: Int) {
+    Text(
+        stringResource(titleRes),
+        style = MaterialTheme.typography.titleMedium,
+        color = LocalFuelPalette.current.onSurface,
+        modifier = Modifier.semantics { heading() }
+    )
+}
+
+/** Marqueur d'origine (CA8) : logo Intervals.icu, rien pour une séance créée à la main. */
+@Composable
+internal fun IntervalsLogo(modifier: Modifier = Modifier) {
+    Icon(
+        painterResource(R.drawable.ic_intervals_icu),
+        // Annoncé avec le texte de la carte (lecture d'un seul tenant).
+        contentDescription = null,
+        tint = Color.Unspecified,
+        modifier = modifier
+    )
+}
+
+@Composable
 private fun PlannedSessionCard(item: PlannedSession, onCompose: (Long) -> Unit, onSchedule: (Long) -> Unit) {
     val resources = LocalResources.current
+    val palette = LocalFuelPalette.current
     val session = item.session
     val summary = stringResource(
         R.string.home_planned_item,
@@ -159,15 +336,39 @@ private fun PlannedSessionCard(item: PlannedSession, onCompose: (Long) -> Unit, 
         START_FORMAT.format(Instant.ofEpochMilli(session.plannedStartAt).atZone(ZoneId.systemDefault())),
         SessionFormat.duration(resources, session.durationMin.toDouble())
     )
+    val fromIntervals = session.origin == SessionOrigin.INTERVALS
+    val origin = stringResource(if (fromIntervals) R.string.origin_intervals else R.string.origin_manual)
     val planState = stringResource(if (item.hasPlan) R.string.home_plan_ready else R.string.home_plan_none)
     val action = stringResource(R.string.home_compose_for, summary)
-    Card(Modifier.fillMaxWidth()) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = palette.surface, contentColor = palette.onSurface),
+        modifier = Modifier.fillMaxWidth()
+    ) {
         Column(Modifier.padding(16.dp)) {
-            Text(summary, style = MaterialTheme.typography.bodyLarge)
+            Row(verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    // CA8 : l'origine est lue avec le résumé (« … Séance Intervals.icu » / « Séance créée à la main »).
+                    Text(
+                        summary,
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.semantics { contentDescription = "$summary. $origin" }
+                    )
+                    session.originName?.takeIf { fromIntervals }?.let {
+                        Text(it, style = MaterialTheme.typography.bodyMedium, color = palette.onSurfaceVariant)
+                    }
+                }
+                if (fromIntervals) {
+                    IntervalsLogo(
+                        Modifier
+                            .padding(start = 8.dp)
+                            .heightIn(max = 24.dp)
+                    )
+                }
+            }
             Text(
                 planState,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = palette.onSurfaceVariant
             )
             OutlinedButton(
                 onClick = { onCompose(session.id) },
@@ -196,6 +397,7 @@ private fun PlannedSessionCard(item: PlannedSession, onCompose: (Long) -> Unit, 
 @Composable
 private fun TemplateCard(template: PlanTemplateWithItems, onNewSession: (PlanTemplateWithItems) -> Unit) {
     val resources = LocalResources.current
+    val palette = LocalFuelPalette.current
     val summary = stringResource(
         R.string.home_template_item,
         template.template.name,
@@ -203,7 +405,10 @@ private fun TemplateCard(template: PlanTemplateWithItems, onNewSession: (PlanTem
         SessionFormat.duration(resources, template.template.durationMin.toDouble())
     )
     val action = stringResource(R.string.home_template_new_session_for, template.template.name)
-    Card(Modifier.fillMaxWidth()) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = palette.surface, contentColor = palette.onSurface),
+        modifier = Modifier.fillMaxWidth()
+    ) {
         Column(Modifier.padding(16.dp)) {
             Text(summary, style = MaterialTheme.typography.bodyLarge)
             OutlinedButton(
