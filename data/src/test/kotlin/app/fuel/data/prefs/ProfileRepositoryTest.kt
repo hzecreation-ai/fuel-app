@@ -40,6 +40,17 @@ class ProfileRepositoryTest {
     }
 
     @Test
+    fun `out of range intake interval falls back to 20 minutes (BUG-026)`() = runTest {
+        withRepository(file()) { repository ->
+            assertEquals(20, repository.update { it.copy(reminderIntervalMin = 200) }.reminderIntervalMin)
+            assertEquals(20, repository.current().reminderIntervalMin)
+            assertEquals(5, repository.update { it.copy(reminderIntervalMin = 5) }.reminderIntervalMin)
+            assertEquals(120, repository.update { it.copy(reminderIntervalMin = 120) }.reminderIntervalMin)
+            assertEquals(20, repository.update { it.copy(reminderIntervalMin = 0) }.reminderIntervalMin)
+        }
+    }
+
+    @Test
     fun `profile survives an app restart`() = runTest {
         val file = file()
         val saved = UserProfile(

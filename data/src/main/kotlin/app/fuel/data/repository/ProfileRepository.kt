@@ -29,7 +29,8 @@ class ProfileRepository(private val dataStore: DataStore<Preferences>) {
             delay(minOf(INITIAL_RETRY_DELAY_MS shl attempt.coerceAtMost(MAX_SHIFT).toInt(), MAX_RETRY_DELAY_MS))
             true
         }
-        .map(ProfilePreferences::read)
+        // Lecture normalisée : une valeur hors bornes déjà stockée (BUG-026) est ramenée au défaut.
+        .map { ProfilePreferences.read(it).normalized() }
         .distinctUntilChanged()
 
     suspend fun current(): UserProfile = profile.first()
@@ -53,7 +54,20 @@ class ProfileRepository(private val dataStore: DataStore<Preferences>) {
         dataStore.updateData { emptyPreferences() }
     }
 
-    private fun UserProfile.normalized(): UserProfile = mainSport?.let { copy(sports = sports + it) } ?: this
+    /**
+     * `sports ⊇ mainSport` ; intervalle des prises hors bornes (5–120 min) ramené au défaut de 20 min (BUG-026 :
+     * une valeur hors bornes empêchait de calculer les horaires des séances suivantes).
+     */
+    private fun UserProfile.normalized(): UserProfile {
+        val withSports = mainSport?.let { copy(sports = sports + it) } ?: this
+        val intervalOk = reminderIntervalMin in
+            UserProfile.MIN_REMINDER_INTERVAL_MIN..UserProfile.MAX_REMINDER_INTERVAL_MIN
+        return if (intervalOk) {
+            withSports
+        } else {
+            withSports.copy(reminderIntervalMin = UserProfile.DEFAULT_REMINDER_INTERVAL_MIN)
+        }
+    }
 
     private companion object {
         const val INITIAL_RETRY_DELAY_MS = 100L

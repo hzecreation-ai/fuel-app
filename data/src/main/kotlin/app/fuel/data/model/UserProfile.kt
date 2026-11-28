@@ -26,5 +26,9 @@ data class UserProfile(
     companion object {
         const val DEFAULT_GEL_RATIO_FRUCTOSE: Double = 0.8
         const val DEFAULT_REMINDER_INTERVAL_MIN: Int = 20
+
+        /** Bornes de l'intervalle des prises, alignées sur `ScheduleParameters` du moteur (5–120 min, BUG-026). */
+        const val MIN_REMINDER_INTERVAL_MIN: Int = 5
+        const val MAX_REMINDER_INTERVAL_MIN: Int = 120
     }
 }

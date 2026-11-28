@@ -26,6 +26,9 @@ import app.fuel.engine.IntensityLevel
  *
  * Séance créée depuis Intervals.icu (INT-1) : [origin] = `INTERVALS`, [originExternalId] = id de l'événement,
  * [originName] = son nom. Les séances planifiées Intervals.icu elles-mêmes ne sont pas stockées.
+ *
+ * [intakeIntervalMin] : intervalle (min) qui a servi aux horaires des prises (ticket 014) ; `null` pour une séance
+ * dont les horaires n'ont jamais été calculés (ou antérieure à la v3 de la base).
  */
 @Entity(
     tableName = "session",
@@ -60,5 +63,7 @@ data class SessionEntity(
     val targetCarbsTotalG: Double,
     val targetWaterMlph: Double,
     val targetSodiumMgph: Double,
-    val calcDetailsJson: String
+    val calcDetailsJson: String,
+    // v3 (ticket 014, BUG-027) : intervalle des horaires des prises choisi pour la séance ; `null` = jamais choisi.
+    val intakeIntervalMin: Int? = null
 )

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import app.fuel.data.db.entity.PlanTemplateWithItems
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.db.entity.SessionEntity
+import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.PersistenceJson
 import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.PlanTemplateRepository
@@ -108,7 +109,9 @@ data class FuelingUiState(
     val message: FuelingMessage? = null,
     val messageCount: Int = 0,
     val messageSkipped: Int = 0,
-    val parameters: EngineParameters = EngineParameters.DEFAULT
+    val parameters: EngineParameters = EngineParameters.DEFAULT,
+    /** La séance a des horaires enregistrés (prises `PENDING`) : réenregistrer le plan les recalcule (revue 014). */
+    val hasPendingSchedule: Boolean = false
 ) {
     val hasUnsavedChanges: Boolean get() = !loading && lines != savedLines
     val homemadeCount: Int? get() = gelForm.countText.trim().toIntOrNull()
@@ -187,6 +190,7 @@ class FuelingViewModel(
                 targets = targets,
                 targetsSource = source,
                 savedLines = savedLines,
+                hasPendingSchedule = details.intakes.any { intake -> intake.status == IntakeStatus.PENDING },
                 lines = restored ?: savedLines,
                 gelForm = gelForm,
                 parameters = parameters
@@ -370,7 +374,7 @@ class FuelingViewModel(
         val state = _state.value
         if (!state.canSave) return
         val lines = state.lines
-        write(FuelingMessage.PLAN_SAVED, onSuccess = { it.copy(savedLines = lines) }) {
+        write(FuelingMessage.PLAN_SAVED, onSuccess = { it.copy(savedLines = lines, hasPendingSchedule = false) }) {
             sessionRepository.replacePlan(sessionId, lines.map { it.toPlannedItem() }, emptyList())
         }
     }

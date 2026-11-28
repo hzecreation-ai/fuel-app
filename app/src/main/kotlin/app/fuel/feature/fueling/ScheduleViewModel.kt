@@ -15,6 +15,7 @@ import app.fuel.engine.InputError
 import app.fuel.engine.composition.PlanLine
 import app.fuel.engine.schedule.IntakeSchedule
 import app.fuel.engine.schedule.IntakeScheduler
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -74,7 +75,33 @@ data class ScheduleUiState(
     val readyToStart: Boolean get() = editable && hasSaved && !dirty && !saving
 
     val intervalValue: Int? get() = intervalText.trim().toIntOrNull()
+
+    /** Intervalle saisi dans les bornes du moteur (5–120 min par défaut). */
+    val intervalInRange: Boolean
+        get() = intervalValue?.let { inIntervalRange(it, parameters) } == true
+
+    /** « Utiliser N min pour mes prochaines séances » : seulement pour une valeur valide et différente (BUG-026). */
+    val canSaveDefaultInterval: Boolean get() = intervalInRange && intervalValue != defaultInterval
+
+    /** Écart entre les prises et le plan : en moins (produits non placés, prises supprimées) et / ou en plus. */
+    val totalsBelowPlan: Boolean get() = compareToPlan { scheduled, plan -> scheduled < plan - TOTALS_TOLERANCE }
+    val totalsAbovePlan: Boolean get() = compareToPlan { scheduled, plan -> scheduled > plan + TOTALS_TOLERANCE }
+
+    private fun compareToPlan(test: (Double, Double) -> Boolean): Boolean {
+        val s = schedule ?: return false
+        val plan = planTotals
+        return test(s.carbsGrams, plan.carbsGrams) || test(s.waterMl, plan.waterMl) || test(s.sodiumMg, plan.sodiumMg)
+    }
+
+    private companion object {
+        /** Écart affiché à l'unité près (arrondi au demi supérieur). */
+        const val TOTALS_TOLERANCE = 0.5
+    }
 }
+
+/** Intervalle accepté par le moteur (`ScheduleParameters`). */
+fun inIntervalRange(minutes: Int, parameters: EngineParameters): Boolean =
+    minutes >= parameters.schedule.minIntervalMinutes && minutes <= parameters.schedule.maxIntervalMinutes
 
 /**
  * Horaires des prises d'une séance enregistrée (RAV-4, ticket 014) : échéancier du moteur (`IntakeScheduler`) à
@@ -146,7 +173,9 @@ class ScheduleViewModel(
             }
 
             savedRows.isNotEmpty() -> {
-                val interval = ScheduleMapping.inferInterval(savedRows, parameters.schedule) ?: profileInterval
+                // Intervalle enregistré avec la séance (BUG-027) ; déduit des prises seulement pour une séance d'avant la v3.
+                val interval = session.intakeIntervalMin?.takeIf { inIntervalRange(it, parameters) }
+                    ?: ScheduleMapping.inferInterval(savedRows, parameters.schedule) ?: profileInterval
                 val (schedule, info) = ScheduleMapping.fromSaved(
                     rows = savedRows,
                     items = details.items,
@@ -164,7 +193,10 @@ class ScheduleViewModel(
             }
 
             lines.isNotEmpty() -> {
-                _state.update { it.copy(intervalText = intervalText ?: profileInterval.toString()) }
+                val sessionInterval = session.intakeIntervalMin?.takeIf { inIntervalRange(it, parameters) }
+                _state.update {
+                    it.copy(intervalText = intervalText ?: (sessionInterval ?: profileInterval).toString())
+                }
                 generate(dirty = true)
             }
         }
@@ -213,7 +245,6 @@ class ScheduleViewModel(
             return
         }
         if (state.lines.isEmpty() || state.session == null) return
-        restored = emptyMap()
         val result = scheduler.schedule(
             lines = state.lines.map { it.line },
             durationMinutes = state.session.durationMin.toDouble(),
@@ -221,20 +252,30 @@ class ScheduleViewModel(
             intervalMinutes = interval.toDouble()
         )
         when (result) {
-            is EngineResult.Success -> setSchedule(result.value, dirty = dirty, restoredFromSave = false)
+            is EngineResult.Success -> {
+                restored = emptyMap()
+                setSchedule(result.value, dirty = dirty, restoredFromSave = false)
+            }
 
-            is EngineResult.Invalid -> setSchedule(
-                null,
-                dirty = dirty,
-                restoredFromSave = false,
-                errors = result.errors
-            )
+            // Refus (ex. intervalle hors bornes) : l'échéancier en cours et ses modifications sont gardés, seule
+            // l'erreur s'affiche (revue 014, remarque 4). Sans échéancier (premier calcul), rien à garder.
+            is EngineResult.Invalid ->
+                if (state.schedule != null) {
+                    _state.update { it.copy(errors = result.errors) }
+                } else {
+                    setSchedule(null, dirty = dirty, restoredFromSave = false, errors = result.errors)
+                }
         }
     }
 
-    /** Fait de l'intervalle saisi le réglage global (prochaines séances). */
+    /** Fait de l'intervalle saisi le réglage global (prochaines séances) ; refusé hors bornes (BUG-026). */
     fun saveIntervalAsDefault() {
-        val interval = _state.value.intervalValue ?: return
+        val state = _state.value
+        val interval = state.intervalValue ?: return
+        if (!inIntervalRange(interval, state.parameters)) {
+            _state.update { it.copy(errors = listOf(InputError.INTERVAL_OUT_OF_RANGE)) }
+            return
+        }
         viewModelScope.launch {
             val message = try {
                 profileRepository.update { it.copy(reminderIntervalMin = interval) }
@@ -301,7 +342,12 @@ class ScheduleViewModel(
         viewModelScope.launch {
             var done = false
             try {
-                sessionRepository.replacePlan(sessionId, lines.map { it.toPlannedItem() }, intakes)
+                sessionRepository.replaceSchedule(
+                    sessionId,
+                    lines.map { it.toPlannedItem() },
+                    intakes,
+                    schedule.intervalMinutes.roundToInt()
+                )
                 done = true
             } catch (e: CancellationException) {
                 throw e

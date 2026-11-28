@@ -35,9 +35,10 @@ import app.fuel.data.db.entity.SessionItemEntity
         FeedbackEntity::class
     ],
     // v2 (ticket 012) : colonne `product.fructoseRatio` (nullable), migration automatique sans perte.
-    version = 2,
+    // v3 (ticket 014, BUG-027) : colonne `session.intakeIntervalMin` (nullable), migration automatique sans perte.
+    version = 3,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2)]
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)]
 )
 @TypeConverters(Converters::class)
 abstract class FuelDatabase : RoomDatabase() {

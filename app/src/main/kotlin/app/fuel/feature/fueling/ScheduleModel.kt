@@ -247,22 +247,20 @@ object ScheduleMapping {
         }
 
     /**
-     * Intervalle d'un échéancier enregistré (non stocké dans la séance) : écart le plus fréquent entre deux prises
-     * successives (le départ compte comme une prise), le plus petit en cas d'égalité ; une prise déplacée à la main
-     * ne le change donc pas. `null` s'il sort des bornes (l'écran prend alors le réglage global).
+     * Intervalle d'un échéancier enregistré **avant la v3 de la base** (repli : depuis BUG-027, l'intervalle est
+     * stocké dans `SessionEntity.intakeIntervalMin`). Plus grand intervalle, dans les bornes, qui divise la majorité
+     * stricte des minutes des prises : les prises du calcul tombent sur ses multiples, alors que les prises déplacées
+     * ou ajoutées à la main sont minoritaires. `null` si aucun (l'écran prend alors le réglage global).
      */
     fun inferInterval(rows: List<ScheduledIntakeEntity>, parameters: ScheduleParameters): Int? {
         val minutes = rows.filter { it.status == IntakeStatus.PENDING }
             .map { (it.plannedOffsetSec / SECONDS_PER_MINUTE).roundToInt() }
             .filter { it > 0 }
             .distinct()
-            .sorted()
         if (minutes.isEmpty()) return null
-        val gaps = (listOf(0) + minutes).zipWithNext { a, b -> b - a }
-        val best = gaps.groupingBy { it }.eachCount().entries
-            .sortedWith(compareBy({ -it.value }, { it.key }))
-            .first().key
-        return best.takeIf { it >= parameters.minIntervalMinutes && it <= parameters.maxIntervalMinutes }
+        val min = kotlin.math.ceil(parameters.minIntervalMinutes).toInt()
+        val max = kotlin.math.floor(parameters.maxIntervalMinutes).toInt()
+        return (max downTo min).firstOrNull { d -> minutes.count { it % d == 0 } * 2 > minutes.size }
     }
 
     /** Prise de glucides dans les minutes interdites (RAV-4 CA2) : signalée sur sa ligne. */
