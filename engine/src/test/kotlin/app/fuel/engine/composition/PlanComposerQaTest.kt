@@ -184,14 +184,21 @@ class PlanComposerQaTest {
         }
 
         @Test
-        fun `Q-P03 no NaN nor infinite output, integer quantities, unit bound`() {
+        fun `Q-P03 no NaN nor infinite output, whole units or half drinks, unit bound`() {
             forEachProposal { name, _, t, p ->
                 val e = p.evaluation
                 val why = label(name, t)
                 val numbers = e.totals.values() + e.perHour.values() +
                     e.gauges.flatMap { listOfNotNull(it.plannedTotal, it.targetTotal, it.ratio) }
                 assertTrue(numbers.all { it.isFinite() }, why)
-                assertTrue(p.lines.all { it.quantity > 0.0 && it.quantity == Math.rint(it.quantity) }, why)
+                // Unités entières, ½ bidon pour une boisson (BUG-030).
+                val step = { line: PlanLine -> if (line.item.isDrink) 0.5 else 1.0 }
+                assertTrue(
+                    p.lines.all {
+                        it.quantity > 0.0 && (it.quantity / step(it)).let { q -> q == Math.rint(q) }
+                    },
+                    why
+                )
                 assertTrue(p.lines.sumOf { it.quantity } <= EngineParameters.DEFAULT.composition.maxProposalUnits, why)
             }
         }
@@ -356,7 +363,8 @@ class PlanComposerQaTest {
         /**
          * Comportement corrigé (BUG-006 à BUG-009, développeur) — remplace le constat de l'ancien comportement :
          * 120 g/h avec des gels de 25 g ⇒ 4 gels (100 g/h, sous le plafond, cible non atteinte expliquée) ;
-         * bidons seuls sans estimation ⇒ 9 bidons (4,5 L ≤ 1 200 mL/h × 4 h) ; durée infime ⇒ `DURATION_TOO_SHORT`.
+         * bidons seuls sans estimation ⇒ 9,5 bidons (½ bidons, BUG-030 : 4,75 L ≤ 1 200 mL/h × 4 h) ; durée infime ⇒
+         * `DURATION_TOO_SHORT`.
          */
         @Test
         fun `observed behaviour documented in the bug tickets`() {
@@ -365,7 +373,7 @@ class PlanComposerQaTest {
             assertEquals(listOf(ProposalIssue.CARB_TARGET_NOT_REACHED), gels.issues)
             assertFalse(WarningCode.PLANNED_CARBS_ABOVE_SOFT_CAP in gels.evaluation.warnings)
             val bottles = qaOk(composer.proposePlan(listOf(Q_BOTTLE), CompositionTargets(4.0, 90.0)))
-            assertEquals(listOf(PlanLine(Q_BOTTLE, 9.0)), bottles.lines)
+            assertEquals(listOf(PlanLine(Q_BOTTLE, 9.5)), bottles.lines)
             assertEquals(listOf(ProposalIssue.CARB_TARGET_NOT_REACHED), bottles.issues)
             assertTrue(bottles.evaluation.warnings.none { it.name.startsWith("PLANNED_WATER") })
             assertEquals(
