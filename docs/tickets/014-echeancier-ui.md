@@ -1,6 +1,6 @@
 # Ticket 014 — Écran échéancier des prises
 
-- **Statut** : revu + QA (28/11/2026) — rien de bloquant ; BUG-026 et BUG-027 ouverts ; hypothèses D1 à valider par le porteur
+- **Statut** : terminé (28/11/2026) — PR #1 approuvée par le tech lead et mergée dans `develop` ; BUG-026 et BUG-027 corrigés ; hypothèses D1 à valider par le porteur
 - **Taille** : S
 - **Dépendances** : 007, 013
 - **Réf.** : architecture §7
@@ -236,3 +236,10 @@ Tests ajoutés ou modifiés :
 - `ScheduleModelTest` : nouvelle inférence.
 - `SchemaTest` : migration v2 → v3.
 - `ProfileRepositoryTest` : bornes de l'intervalle.
+
+## PR #1 (tech lead, 28/11/2026)
+- **Décision** : approuvée ; merge `--no-ff` de `feature/014-horaires-revue` dans `develop`, branche supprimée.
+- **Forme** : un ticket, branche à jour avec `develop`, commits `type(014): …` conformes, aucun secret, aucune mention d'assistant IA, fichiers dans le périmètre (`feature/fueling`, `SessionFormat`, `data/` pour `intakeIntervalMin` et le schéma `3.json`, docs).
+- **Fond** : critères cochés ; revue et QA traitées (BUG-026, BUG-027, remarques 3 à 7). Migration Room 2 → 3 automatique (colonne nullable, `SchemaTest`) ; `replaceSchedule` écrit prises et intervalle dans une même transaction ; bornes 5–120 min alignées sur le moteur (écran, `saveIntervalAsDefault`, `ProfileRepository.normalized`) ; arrondi `HALF_UP` dans `SessionFormat.number`.
+- **Vérifications** (JBR d'Android Studio) : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :app:assembleDebug` vert — app 256 tests, data 46 tests, 0 échec ; lint 0 erreur ; APK debug produit.
+- **CI GitHub** : aucune exécution sur le dépôt (aucun check rapporté) — problème d'infrastructure (Actions non déclenchées), non bloquant au vu des vérifications locales ; à faire activer par le porteur.
