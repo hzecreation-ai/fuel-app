@@ -20,6 +20,7 @@ En tant que sportif, je veux modifier une séance prévue (durée, départ, inte
 - [x] CA4 : seules les séances `DRAFT`/`PLANNED` sont modifiables ; une séance en cours ou terminée reste en lecture seule (le ressenti/historique relève du 016).
 - [x] CA5 : une séance venant d'Intervals.icu garde son origine et son id externe ; le travail prévu est effacé si durée/IF changent (règle BUG-024).
 - [x] CA6 : supprimer une séance prévue (avec confirmation) — utile si l'entraînement est annulé.
+- [ ] CA7 (porteur, 28/11/2026, en test sur S25) : supprimer une séance prévue **directement depuis son bloc sur l'accueil** (action « Supprimer » sur la carte, avec confirmation), en plus du bouton du formulaire d'édition.
 - [x] Survie à la rotation / mort du processus, accessibilité, textes FR ; tests ViewModel/dépôt (mise à jour sans doublon, conservation du plan, régénération des horaires) et Compose.
 
 ## Hors périmètre
