@@ -1,6 +1,6 @@
 # BUG-032 — Ajouter deux fois une boisson crée deux lignes au lieu de « ×2 »
 
-- **Statut** : ouvert — signalé par le porteur en test sur S25 (28/11/2026)
+- **Statut** : **fermé — pas un bug** (porteur, 28/11/2026) : il s'agissait de deux produits différents (une copie avec un sodium modifié, même nom). Remplacé par le ticket 027.
 - **Gravité** : mineure
 - **Lié à** : 013 (composition : clés de ligne, demi-bidon), 012 (type Boisson)
 
