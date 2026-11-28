@@ -1,7 +1,12 @@
 package app.fuel.feature.session
 
 import androidx.annotation.StringRes
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -21,11 +26,13 @@ import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Sport
 import app.fuel.data.model.WeatherSource
+import app.fuel.data.repository.PlanTemplateRepository
 import app.fuel.data.repository.PlannedIntake
 import app.fuel.data.repository.PlannedItem
 import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
 import app.fuel.feature.home.HomeScreen
+import app.fuel.feature.home.HomeViewModel
 import app.fuel.feature.home.PlannedSession
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.inMemoryProfileRepository
@@ -188,6 +195,41 @@ class SessionEditScreenTest {
         composeRule.onNodeWithText(text(R.string.session_delete_confirm)).performClick()
         waitFor { left }
         assertTrue(runBlocking { sessions.sessions().first() }.isEmpty())
+    }
+
+    @Test
+    fun `CA7 the home card deletes a planned session after confirmation`() {
+        val id = savedSession()
+        val home = HomeViewModel(sessions, PlanTemplateRepository(db.planTemplateDao()), clock)
+        var deleted = false
+        composeRule.setContent {
+            FuelTheme {
+                val planned by home.planned.collectAsState()
+                HomeScreen(
+                    onNewSession = {},
+                    planned = planned,
+                    onDeleteSession = { sessionId -> home.deletePlanned(sessionId) { deleted = true } }
+                )
+            }
+        }
+        val deleteButton =
+            composeRule.onNodeWithContentDescription(text(R.string.session_delete_for, ""), substring = true)
+        waitFor { home.planned.value.isNotEmpty() }
+        val confirm = hasText(text(R.string.session_delete_confirm)) and hasAnyAncestor(isDialog())
+
+        // Annuler : la séance reste.
+        deleteButton.performScrollTo().performClick()
+        composeRule.onNodeWithText(text(R.string.session_delete_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.session_edit_cancel)).performClick()
+        composeRule.onNodeWithText(text(R.string.session_delete_title)).assertDoesNotExist()
+        assertEquals(id, runBlocking { sessions.sessions().first() }.single().id)
+
+        // Confirmer : séance, plan et horaires supprimés, la carte disparaît.
+        deleteButton.performScrollTo().performClick()
+        composeRule.onNode(confirm).performClick()
+        waitFor { deleted }
+        assertTrue(runBlocking { sessions.sessions().first() }.isEmpty())
+        waitFor { home.planned.value.isEmpty() }
     }
 
     @Test
