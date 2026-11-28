@@ -873,8 +873,8 @@ Revue + QA du 28/11/2026, branche `feature/014-horaires-revue`.
 | QA-H06 | `ScheduleQaTest` — mort du processus après enregistrement | non modifié, prêt à démarrer, enregistrement inactif |
 | QA-H07 | `ScheduleQaTest` — bornes CA2 | 10 min et fin − 15 min autorisés ; fin − 14 min signalé (moteur et ligne) |
 | QA-H08 | `ScheduleQaTest` — hypothèse 3 | plan réenregistré ⇒ prises effacées, horaires régénérés à 20 min, à enregistrer |
-| QA-H09 | `ScheduleQaTest` — **BUG-027** (`@Ignore`) | prises à 5, 60, 80, 90, 100 min ⇒ intervalle attendu 20, obtenu 10 |
-| QA-H10 | `ScheduleQaTest` — **BUG-026** (`@Ignore`) | « 200 » enregistré comme réglage global ⇒ attendu refus (profil à 20) |
+| QA-H09 | `ScheduleQaTest` — **BUG-027** | prises à 5, 60, 80, 90, 100 min ⇒ intervalle 20 — **corrigé** (28/11, test réactivé) |
+| QA-H10 | `ScheduleQaTest` — **BUG-026** | « 200 » refusé comme réglage global (profil à 20) — **corrigé** (28/11, test réactivé) |
 
 ### 14.2 Cas émulateur (`Medium_Phone_API_36.1`, API 36, port 5580, APK debug de `develop` 40e8bf5)
 
@@ -893,4 +893,4 @@ Revue + QA du 28/11/2026, branche `feature/014-horaires-revue`.
 
 - Contenu SQL de `scheduled_intake` sur l'appareil (pas de `sqlite3` sur l'image API 36) : couvert par les tests Room.
 - TalkBack réel (ticket 020) ; API 28.
-- Après correction de BUG-026 / BUG-027 : réactiver les tests `@Ignore` de `ScheduleQaTest`.
+- BUG-026 / BUG-027 corrigés (28/11/2026) : tests de `ScheduleQaTest` réactivés ; intervalle de la séance stocké (`session.intakeIntervalMin`, base v3).

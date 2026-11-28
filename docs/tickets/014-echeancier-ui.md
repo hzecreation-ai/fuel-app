@@ -212,3 +212,27 @@ Room) ; TalkBack réel (ticket 020).
 - [x] Persistance `ScheduledIntake` `PENDING`, rechargée à l'identique ; « Démarrer la séance » inactif.
 
 **Bugs** : BUG-026 (moyenne), BUG-027 (mineure).
+
+## Corrections après revue et QA (developpeur, 28/11/2026)
+
+| Point | Correction |
+|---|---|
+| **BUG-026** (remarque 1) | Intervalle borné à 5–120 min : « Utiliser N min pour mes prochaines séances » masqué hors bornes et refusé par `saveIntervalAsDefault()` (erreur `INTERVAL_OUT_OF_RANGE`). `ProfileRepository.normalized()` ramène une valeur hors bornes à 20 min, à l'écriture et à la lecture. |
+| **BUG-027** (remarque 2) | Hypothèse 2 levée : l'intervalle de la séance est **stocké** (`SessionEntity.intakeIntervalMin`, nullable). Base **v3**, migration automatique 2 → 3, schéma exporté `data/schemas/app.fuel.data.db.FuelDatabase/3.json`, test `SchemaTest`. Écrit par `SessionRepository.replaceSchedule` (même transaction que les prises). `inferInterval` ne sert plus qu'en repli pour les séances d'avant la v3 : plus grand intervalle qui divise la majorité des prises. |
+| **Remarque 3** (hypothèse 3) | Dans « Composer le ravito », enregistrer le plan d'une séance qui a des prises `PENDING` demande confirmation : « Avec le nouveau plan, les horaires seront recalculés : vos ajustements seront perdus. » (après la confirmation des dépassements, s'il y en a). |
+| **Remarque 4** | « Recalculer » refusé (intervalle hors bornes) : l'échéancier en cours et ses modifications sont gardés ; seule l'erreur s'affiche. |
+| **Remarque 5** | Deux messages d'écart : « Les prises apportent moins que le plan. » / « … plus que le plan. » (les deux si besoin), suivis des totaux du plan. |
+| **Remarque 6** | `SessionFormat.number` arrondit au demi supérieur (`HALF_UP`) : 350,5 mg s'affiche « 351 mg » partout (cohérent avec `gaugeDecimals`). Tous les tests `app` restent verts (session, composition, produits, réglages). |
+| **Remarque 7** | Note « API moteur : `IntakeScheduler.rebuild` souhaitable » dans le ticket 015 ; `engine/` non modifié. |
+| **Pour le 015** | Notes ajoutées : réalisé sur les totaux de chaque ligne ; `replacePlan` avec le seul reste à prendre si les horaires sont modifiés en cours de séance ; branchement de `onStart`. |
+
+Hypothèses mises à jour : l'hypothèse 2 est remplacée par le stockage de l'intervalle ; l'hypothèse 3 est conservée
+(le plan réenregistré efface les horaires) mais confirmée par l'utilisateur.
+
+Tests ajoutés ou modifiés :
+- `ScheduleQaTest` : `@Ignore` retirés, les 2 tests passent.
+- `ScheduleViewModelTest` : 3 nouveaux tests (intervalle stocké après des modifications, refus hors bornes, écart en moins et en plus) ; test d'intervalle adapté (échéancier gardé si l'intervalle est refusé).
+- `ScheduleScreenTest` : confirmation du réenregistrement du plan.
+- `ScheduleModelTest` : nouvelle inférence.
+- `SchemaTest` : migration v2 → v3.
+- `ProfileRepositoryTest` : bornes de l'intervalle.

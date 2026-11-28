@@ -1,6 +1,6 @@
 # BUG-026 — Horaires des prises : un intervalle hors bornes devient le réglage global
 
-- **Statut** : ouvert
+- **Statut** : corrigé (28/11/2026, branche `feature/014-horaires-revue`)
 - **Gravité** : moyenne (l'écran des séances suivantes s'ouvre sans horaires, sur l'erreur « intervalle hors bornes »,
   jusqu'à ce que l'utilisateur corrige l'intervalle à la main ; aucun écran Réglages ne permet de le remettre)
 - **Trouvé par** : relecteur + qa, ticket 014 (28/11/2026)
@@ -28,3 +28,12 @@ stockée est hors bornes.
 
 ## Tests
 `app/src/test/kotlin/app/fuel/feature/fueling/ScheduleQaTest.kt` : test `@Ignore("BUG-026 …")` à réactiver.
+
+## Correction (developpeur, 28/11/2026)
+- `ScheduleViewModel.saveIntervalAsDefault()` refuse une valeur hors `ScheduleParameters` (5–120 min) et affiche
+  `INTERVAL_OUT_OF_RANGE` ; le bouton « Utiliser N min… » n'apparaît que pour une valeur valide
+  (`ScheduleUiState.canSaveDefaultInterval`).
+- `ProfileRepository` : à l'écriture **et** à la lecture, un `reminderIntervalMin` hors bornes
+  (`UserProfile.MIN/MAX_REMINDER_INTERVAL_MIN`) est ramené à 20 min.
+- Tests : `ScheduleQaTest` (réactivé), `ScheduleViewModelTest.an out of range interval is never saved…`,
+  `ProfileRepositoryTest.out of range intake interval falls back to 20 minutes`.

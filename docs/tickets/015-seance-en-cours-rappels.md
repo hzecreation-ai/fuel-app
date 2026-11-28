@@ -60,3 +60,17 @@ Avant d'ouvrir cet écran pendant une séance, il faut, au choix :
 - ou faire dédoublonner par `replacePlan` les éléments du même produit en ne gardant qu'une ligne ajustée.
 
 Ajouter un test : recomposer après une prise `TAKEN` ne change pas le total au rechargement.
+
+## Notes héritées du ticket 014 (horaires des prises, revue du 28/11/2026)
+- Une ligne `ScheduledIntakeEntity` = une prise = un rappel : `getDetails(id).orderedIntakes()`, statut `PENDING`,
+  `plannedOffsetSec`, `label` ≤ 40 caractères. L'intervalle choisi est dans `SessionEntity.intakeIntervalMin`.
+- **Réalisé (HIS-1 CA2)** : le calculer sur les totaux **de chaque ligne** (`carbsG`, `waterMl`, `sodiumMg` des prises
+  `TAKEN`), jamais via `sessionItemId`, qui ne désigne que le produit principal d'une prise mixte.
+- **Horaires modifiés en cours de séance** : `replacePlan` / `replaceSchedule` garde les éléments référencés par les
+  prises déjà traitées et ajoute ceux qu'on lui passe ; passer **uniquement le reste à prendre** (sinon les quantités
+  sont doublées, note M8 du 013). L'écran des horaires est aujourd'hui en lecture seule hors `PLANNED`.
+- « Démarrer la séance » : passer `onStart` à `ScheduleRoute` dans `ui/FuelApp.kt` (bouton inactif sinon).
+- **API moteur souhaitable** (non faite, `engine/` non modifié) : `IntakeScheduler.rebuild(schedule)` publique pour
+  recalculer fusion, libellés, totaux et avertissements d'un échéancier relu. L'appli contourne aujourd'hui en
+  « déplaçant » la première prise à sa propre heure (`ScheduleViewModel.load`), et `ITEMS_NOT_SCHEDULED` est perdu à
+  la relecture (seul l'écart de totaux est signalé).
