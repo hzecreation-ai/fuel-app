@@ -86,6 +86,7 @@ data class SessionEditUi(
  * @property weather état de « Récupérer la météo » (ticket 011) ; non sauvegardé (rien à restaurer).
  * @property weatherAvailable bouton météo proposé (fournisseur et localisation branchés).
  * @property autoCalculating calcul direct d'une séance Intervals.icu en cours (météo puis calcul, ticket 022).
+ * @property pristineForm saisie de référence (ouverture ou dernier enregistrement) pour [hasUnsavedChanges].
  * @property openedOnResult parcours ouvert directement sur le résultat (ticket 022, CA3) : le retour depuis le
  * résultat quitte le parcours, tant que « Modifier les paramètres » n'a pas été utilisé.
  */
@@ -106,9 +107,18 @@ data class NewSessionUiState(
     val intervals: IntervalsUi = IntervalsUi(),
     val autoCalculating: Boolean = false,
     val openedOnResult: Boolean = false,
-    val edit: SessionEditUi = SessionEditUi()
+    val edit: SessionEditUi = SessionEditUi(),
+    val pristineForm: SessionForm? = null
 ) {
     val hasFtp: Boolean get() = profile.ftpW != null
+
+    /**
+     * Modifications non enregistrées (BUG-029) : saisie différente de celle d'ouverture ou du dernier
+     * enregistrement, ou résultat recalculé non enregistré.
+     */
+    val hasUnsavedChanges: Boolean
+        get() = form != null && edit.unavailable == null && !edit.deleted &&
+            (form != pristineForm || saveStatus == SaveStatus.CHANGED)
 
     val saveStatus: SaveStatus
         get() {
@@ -194,10 +204,11 @@ class NewSessionViewModel(
         persist()
     }
 
+    private fun decodeForm(json: String): SessionForm? =
+        runCatching { PersistenceJson.decodeFromString(SessionForm.serializer(), json) }.getOrNull()
+
     private fun restoreOrCreate(profile: UserProfile) {
-        val restored = savedState.get<String>(KEY_FORM)?.let {
-            runCatching { PersistenceJson.decodeFromString(SessionForm.serializer(), it) }.getOrNull()
-        }
+        val restored = savedState.get<String>(KEY_FORM)?.let(::decodeForm)
         val record = savedState.get<String>(KEY_RECORD)?.let {
             runCatching { PersistenceJson.decodeFromString(SavedSessionRecord.serializer(), it) }.getOrNull()
         }
@@ -216,6 +227,7 @@ class NewSessionViewModel(
                 profile = profile,
                 form = form,
                 savedRecord = record,
+                pristineForm = savedState.get<String>(KEY_PRISTINE)?.let(::decodeForm) ?: form,
                 openedOnResult = savedState.get<Boolean>(KEY_OPENED_ON_RESULT) == true,
                 autoCalculating = false,
                 edit = it.edit.copy(
@@ -254,7 +266,7 @@ class NewSessionViewModel(
             val form = SessionEditing.formOf(session, profile.ftpW != null, clock.instant(), clock.zone)
             val record = SavedSessionRecord(session.id, SessionEditing.storedRequest(session), session.plannedStartAt)
             _state.update {
-                it.copy(form = form, savedRecord = record, edit = it.edit.copy(loading = false))
+                it.copy(form = form, pristineForm = form, savedRecord = record, edit = it.edit.copy(loading = false))
             }
             persist()
         }
@@ -275,7 +287,9 @@ class NewSessionViewModel(
                     showErrors = true,
                     firstErrorField = form.firstErrorField(emptyList()),
                     errorFocusRequest = it.errorFocusRequest + 1,
-                    intervals = it.intervals.copy(incomplete = true)
+                    intervals = it.intervals.copy(incomplete = true),
+                    // Pré-remplissage automatique : rien à confirmer en quittant (BUG-029).
+                    pristineForm = it.form
                 )
             }
             return
@@ -294,7 +308,8 @@ class NewSessionViewModel(
                 it.copy(
                     autoCalculating = false,
                     openedOnResult = onResult,
-                    intervals = it.intervals.copy(incomplete = !onResult)
+                    intervals = it.intervals.copy(incomplete = !onResult),
+                    pristineForm = it.form
                 )
             }
             persist()
@@ -310,6 +325,9 @@ class NewSessionViewModel(
     private fun persist() {
         val state = _state.value
         state.form?.let { savedState[KEY_FORM] = PersistenceJson.encodeToString(SessionForm.serializer(), it) }
+        state.pristineForm?.let {
+            savedState[KEY_PRISTINE] = PersistenceJson.encodeToString(SessionForm.serializer(), it)
+        }
         savedState[KEY_STEP] = state.step.name
         savedState[KEY_OPENED_ON_RESULT] = state.openedOnResult
         savedState[KEY_RECORD] = state.savedRecord?.let {
@@ -420,7 +438,7 @@ class NewSessionViewModel(
             val record = SavedSessionRecord(0, calculation.request, start)
             if (existing == null) {
                 val id = sessionRepository.create(entity)
-                _state.update { it.copy(saving = false, savedRecord = record.copy(id = id)) }
+                _state.update { it.copy(saving = false, savedRecord = record.copy(id = id), pristineForm = form) }
                 persist()
                 return@launch
             }
@@ -436,6 +454,7 @@ class NewSessionViewModel(
                     it.copy(
                         saving = false,
                         savedRecord = record.copy(id = existing.id),
+                        pristineForm = form,
                         edit = it.edit.copy(scheduleReset = it.edit.scheduleReset || reset)
                     )
                 }
@@ -447,7 +466,7 @@ class NewSessionViewModel(
                     }
                 } else {
                     val id = sessionRepository.create(entity)
-                    _state.update { it.copy(saving = false, savedRecord = record.copy(id = id)) }
+                    _state.update { it.copy(saving = false, savedRecord = record.copy(id = id), pristineForm = form) }
                 }
 
                 // Démarrée entre-temps (CA4) : lecture seule.
@@ -661,6 +680,7 @@ class NewSessionViewModel(
 
     private companion object {
         const val KEY_FORM = NEW_SESSION_FORM_KEY
+        const val KEY_PRISTINE = "new_session_pristine_form"
         const val KEY_STEP = "new_session_step"
         const val KEY_RECORD = "new_session_saved_record"
         const val KEY_OPENED_ON_RESULT = "new_session_opened_on_result"

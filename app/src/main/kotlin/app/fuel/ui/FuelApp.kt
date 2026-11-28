@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -15,11 +16,15 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -131,7 +136,25 @@ fun MainScaffold() {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    var productsLeaveRequests by remember { mutableIntStateOf(0) }
+    // BUG-029 : modifications non enregistrées signalées par les sous-écrans (clé : entrée de la pile).
+    val unsaved = remember { mutableMapOf<String, Boolean>() }
+    var pendingTab by rememberSaveable { mutableStateOf<TopLevelDestination?>(null) }
+    pendingTab?.let { tab ->
+        AlertDialog(
+            onDismissRequest = { pendingTab = null },
+            title = { Text(stringResource(R.string.leave_unsaved_title)) },
+            text = { Text(stringResource(R.string.leave_unsaved_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingTab = null
+                    openTab(navController, tab, discard = true)
+                }) { Text(stringResource(R.string.leave_unsaved_continue)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingTab = null }) { Text(stringResource(R.string.leave_unsaved_cancel)) }
+            }
+        )
+    }
 
     Scaffold(
         bottomBar = {
@@ -143,15 +166,13 @@ fun MainScaffold() {
                     NavigationBarItem(
                         selected = selected,
                         onClick = {
-                            // Onglet Produits touché depuis l'éditeur : l'éditeur ramène à la liste lui-même
-                            // (avec sa confirmation s'il y a des modifications, revue 012 point 9).
-                            if (destination == TopLevelDestination.PRODUCTS &&
-                                currentRoute?.startsWith(destination.route + "/") == true
-                            ) {
-                                productsLeaveRequests++
-                                return@NavigationBarItem
+                            // BUG-029 : modifications en cours ⇒ confirmation commune avant de changer d'écran.
+                            val entryId = navController.currentBackStackEntry?.id
+                            if (unsaved[entryId] == true) {
+                                pendingTab = destination
+                            } else {
+                                openTab(navController, destination, discard = false)
                             }
-                            navigateToTab(navController, destination)
                         },
                         // Le libellé de l'onglet suffit à TalkBack : l'icône est décorative.
                         icon = { Icon(painterResource(destination.iconRes), contentDescription = null) },
@@ -279,11 +300,12 @@ fun MainScaffold() {
                     }
                 }
             }
-            composable(SETTINGS_PROFILE_ROUTE) {
+            composable(SETTINGS_PROFILE_ROUTE) { entry ->
                 val container = appContainer()
                 val viewModel: ProfileViewModel = viewModel(
                     factory = viewModelFactory { initializer { ProfileViewModel(container.data.profileRepository) } }
                 )
+                TrackUnsaved(entry.id, viewModel.state.collectAsStateWithLifecycle().value.hasUnsavedChanges, unsaved)
                 ProfileRoute(viewModel, onBack = { navController.popBackStack() })
             }
             composable(
@@ -352,6 +374,7 @@ fun MainScaffold() {
                         }
                     }
                 )
+                TrackUnsaved(entry.id, viewModel.state.collectAsStateWithLifecycle().value.hasUnsavedChanges, unsaved)
                 NewSessionRoute(
                     viewModel,
                     onExit = { navController.popBackStack() },
@@ -387,6 +410,7 @@ fun MainScaffold() {
                 )
                 val context = LocalContext.current
                 val deletedMessage = stringResource(R.string.session_deleted)
+                TrackUnsaved(entry.id, viewModel.state.collectAsStateWithLifecycle().value.hasUnsavedChanges, unsaved)
                 NewSessionRoute(
                     viewModel,
                     onExit = { navController.popBackStack() },
@@ -430,10 +454,10 @@ fun MainScaffold() {
                         }
                     }
                 )
+                TrackUnsaved(entry.id, viewModel.state.collectAsStateWithLifecycle().value.hasUnsavedChanges, unsaved)
                 ProductEditorRoute(
                     viewModel,
-                    onExit = { navController.popBackStack() },
-                    leaveRequests = productsLeaveRequests
+                    onExit = { navController.popBackStack() }
                 )
             }
             composable(
@@ -465,6 +489,7 @@ fun MainScaffold() {
                         }
                     }
                 )
+                TrackUnsaved(entry.id, viewModel.state.collectAsStateWithLifecycle().value.hasUnsavedChanges, unsaved)
                 FuelingRoute(
                     viewModel,
                     onExit = { navController.popBackStack() },
@@ -490,6 +515,7 @@ fun MainScaffold() {
                         }
                     }
                 )
+                TrackUnsaved(entry.id, viewModel.state.collectAsStateWithLifecycle().value.hasUnsavedChanges, unsaved)
                 // « Démarrer la séance » : branché par le ticket 015 (onStart).
                 ScheduleRoute(viewModel, onExit = { navController.popBackStack() })
             }
@@ -544,10 +570,28 @@ private fun newSessionRoute(templateId: Long, sport: Sport, durationMin: Int): S
 private fun intervalsSessionRoute(eventId: String): String =
     "$NEW_SESSION_BASE?$ARG_INTERVALS=${android.net.Uri.encode(eventId)}"
 
-/** Onglet principal (barre du bas, accès rapides de l'accueil) : une seule instance, état de l'onglet restauré. */
-private fun navigateToTab(navController: NavHostController, destination: TopLevelDestination) {
+/**
+ * Onglet touché dans la barre du bas (BUG-029) : depuis un sous-écran de ce même onglet, retour à sa racine ;
+ * sinon changement d'onglet. [discard] : modifications abandonnées, la pile quittée n'est pas gardée.
+ */
+private fun openTab(navController: NavHostController, destination: TopLevelDestination, discard: Boolean) {
+    val route = navController.currentBackStackEntry?.destination?.route
+    val inSubScreen = route?.startsWith(destination.route + "/") == true
+    if (inSubScreen && navController.popBackStack(destination.route, inclusive = false)) return
+    navigateToTab(navController, destination, saveState = !discard && !inSubScreen)
+}
+
+/**
+ * Onglet principal (barre du bas, accès rapides de l'accueil) : une seule instance, état de l'onglet restauré.
+ * [saveState] faux : la pile de l'onglet quitté est abandonnée (modifications non enregistrées, BUG-029).
+ */
+private fun navigateToTab(
+    navController: NavHostController,
+    destination: TopLevelDestination,
+    saveState: Boolean = true
+) {
     navController.navigate(destination.route) {
-        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+        popUpTo(navController.graph.findStartDestination().id) { this.saveState = saveState }
         launchSingleTop = true
         restoreState = true
     }
@@ -590,4 +634,11 @@ private fun PlaceholderScreen(@StringRes titleRes: Int) {
             Text(text = stringResource(titleRes))
         }
     }
+}
+
+/** BUG-029 : signale à `MainScaffold` si l'écran [entryId] a des modifications non enregistrées. */
+@Composable
+private fun TrackUnsaved(entryId: String, hasUnsavedChanges: Boolean, registry: MutableMap<String, Boolean>) {
+    SideEffect { registry[entryId] = hasUnsavedChanges }
+    DisposableEffect(entryId) { onDispose { registry.remove(entryId) } }
 }
