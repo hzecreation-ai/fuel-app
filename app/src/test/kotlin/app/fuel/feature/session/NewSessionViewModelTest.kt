@@ -109,6 +109,26 @@ class NewSessionViewModelTest {
     }
 
     @Test
+    fun `unsaved changes are still flagged after process death (BUG-029)`() {
+        val handle = SavedStateHandle()
+        val first = viewModel(handle)
+        first.edit { it.copy(durationHoursText = "1", intensityFactorText = "0,70") }
+
+        // Nouveau processus : la saisie restaurée reste « non enregistrée » (référence sauvegardée elle aussi).
+        val second = SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })
+        val restored = viewModel(second)
+        assertEquals("1", restored.state.value.form!!.durationHoursText)
+        assertTrue(restored.state.value.hasUnsavedChanges)
+
+        // Après enregistrement puis mort du processus : plus rien à confirmer.
+        restored.calculate()
+        restored.save()
+        restored.awaitSaved()
+        val again = viewModel(SavedStateHandle(second.keys().associateWith { second.get<Any>(it) }))
+        assertFalse(again.state.value.hasUnsavedChanges)
+    }
+
+    @Test
     fun `form, step and saved session survive process death (R4)`() {
         val handle = SavedStateHandle()
         val first = viewModel(handle)
