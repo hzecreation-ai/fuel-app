@@ -35,6 +35,10 @@ abstract class SessionDao {
     @Query("UPDATE session SET status = :status WHERE id = :id")
     abstract suspend fun updateStatus(id: Long, status: SessionStatus)
 
+    /** Intervalle des horaires des prises de la séance (ticket 014, BUG-027). */
+    @Query("UPDATE session SET intakeIntervalMin = :minutes WHERE id = :id")
+    abstract suspend fun updateIntakeInterval(id: Long, minutes: Int?)
+
     /** Historique (HIS-3 CA1), plus récentes d'abord ; [sport] `null` = tous ; période sur `plannedStartAt`. */
     @Query(
         """
@@ -150,6 +154,18 @@ abstract class SessionDao {
                 intake.copy(id = 0, sessionId = sessionId, sessionItemId = itemIndex?.let { itemIds[it] })
             }
         )
+    }
+
+    /** Horaires des prises enregistrés avec leur intervalle, atomiquement (ticket 014, BUG-027). */
+    @Transaction
+    open suspend fun replaceSchedule(
+        sessionId: Long,
+        items: List<SessionItemEntity>,
+        intakes: List<Pair<Int?, ScheduledIntakeEntity>>,
+        intervalMinutes: Int?
+    ) {
+        replacePlan(sessionId, items, intakes)
+        updateIntakeInterval(sessionId, intervalMinutes)
     }
 
     /** Crée une séance avec ses éléments et son échéancier, atomiquement ; retourne son identifiant. */

@@ -57,6 +57,32 @@ class SchemaTest {
         }
     }
 
+    @Test
+    fun `v2 session is migrated to v3 without loss, with no intake interval yet (BUG-027)`() = runTest {
+        helper.createDatabase(2).use { connection ->
+            connection.execSQL(
+                "INSERT INTO session (sport, plannedStartAt, durationMin, intensityMode, weatherSource, status, " +
+                    "pausedTotalMs, origin, inputsJson, engineVersion, paramsJson, targetCarbsGph, " +
+                    "targetCarbsTotalG, targetWaterMlph, targetSodiumMgph, calcDetailsJson) VALUES ('CYCLING', 1000, " +
+                    "120, 'RPE', 'NONE', 'PLANNED', 0, 'MANUAL', '{}', 1, '{}', 60.0, 120.0, 500.0, 300.0, '{}')"
+            )
+        }
+        // Migration automatique 2 → 3 (colonne `session.intakeIntervalMin`), validée contre le schéma exporté v3.
+        helper.runMigrationsAndValidate(3).close()
+
+        val db = Room.databaseBuilder(context, FuelDatabase::class.java, file.absolutePath).build()
+        try {
+            val details = db.sessionDao().getAllDetails().single()
+            assertEquals(120, details.session.durationMin)
+            assertEquals(60.0, details.session.targetCarbsGph, 0.0)
+            assertNull(details.session.intakeIntervalMin)
+            db.sessionDao().updateIntakeInterval(details.session.id, 30)
+            assertEquals(30, db.sessionDao().getDetails(details.session.id)!!.session.intakeIntervalMin)
+        } finally {
+            db.close()
+        }
+    }
+
     private companion object {
         const val TEST_DB = "schema-test.db"
     }

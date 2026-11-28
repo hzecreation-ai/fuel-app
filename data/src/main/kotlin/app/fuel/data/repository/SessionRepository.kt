@@ -66,6 +66,22 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
     suspend fun replacePlan(sessionId: Long, items: List<PlannedItem>, intakes: List<PlannedIntake>) =
         dao.replacePlan(sessionId, items.toEntities(), intakes.map { it.itemIndex to it.intake })
 
+    /**
+     * Horaires des prises (ticket 014) : comme [replacePlan], et enregistre l'intervalle qui les a produits
+     * (`SessionEntity.intakeIntervalMin`, BUG-027), dans la même transaction.
+     */
+    suspend fun replaceSchedule(
+        sessionId: Long,
+        items: List<PlannedItem>,
+        intakes: List<PlannedIntake>,
+        intervalMinutes: Int?
+    ) = dao.replaceSchedule(
+        sessionId,
+        items.toEntities(),
+        intakes.map { it.itemIndex to it.intake },
+        intervalMinutes
+    )
+
     suspend fun update(session: SessionEntity) = dao.updateSession(session)
 
     suspend fun updateStatus(sessionId: Long, status: SessionStatus) = dao.updateStatus(sessionId, status)
