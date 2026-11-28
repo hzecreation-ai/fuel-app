@@ -122,7 +122,7 @@ fun ScheduleContent(state: ScheduleUiState, actions: ScheduleActions) {
         actions.onMessageShown()
     }
 
-    val unsaved = state.editable && state.dirty && state.schedule != null
+    val unsaved = state.hasUnsavedChanges
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = unsaved) { confirmLeave = true }
     if (confirmLeave && unsaved) {

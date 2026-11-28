@@ -60,4 +60,13 @@ interface ProductDao {
     /** Suppression logique (RAV-1 CA3) ; retire aussi le produit des favoris (proposition auto, RAV-2 CA2). */
     @Query("UPDATE product SET deletedAt = :deletedAt, isFavorite = 0 WHERE id = :id AND deletedAt IS NULL")
     suspend fun softDelete(id: Long, deletedAt: Long)
+
+    /** Séances encore prévues (brouillon ou planifiée) dont le plan contient ce produit (ticket 027, CA4). */
+    @Query(
+        """
+        SELECT COUNT(DISTINCT s.id) FROM session_item i JOIN session s ON s.id = i.sessionId
+        WHERE i.productId = :id AND s.status IN ('DRAFT', 'PLANNED')
+        """
+    )
+    suspend fun countPlannedSessionsUsing(id: Long): Int
 }

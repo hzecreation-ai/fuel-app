@@ -192,7 +192,10 @@ class ProductsViewModelsTest {
         assertEquals(EditorMode.CREATE, state.mode)
         assertTrue(state.copiedFromBuiltIn)
         assertFalse(state.canDelete)
-        assertEquals("Gel 25 g", state.form!!.name)
+        // Ticket 027, CA2 : nom distinct de l'original.
+        assertEquals("Gel 25 g (copie)", state.form!!.name)
+        assertEquals("Gel 25 g", state.sourceName)
+        assertFalse(state.nameTaken)
 
         viewModel.delete()
         assertFalse(viewModel.state.value.finished)
@@ -247,20 +250,81 @@ class ProductsViewModelsTest {
     }
 
     @Test
+    fun `a name already used by another product is flagged, without blocking the save (ticket 027 CA3)`() {
+        val viewModel = ProductEditorViewModel(repository, savedState = SavedStateHandle())
+        editorReady(viewModel)
+        await { viewModel.state.value.libraryNames.takeIf { it.isNotEmpty() } }
+        viewModel.edit { it.copy(name = " gel 25 G ", carbsText = "25") }
+        assertTrue(viewModel.state.value.nameTaken)
+        viewModel.save()
+        finished(viewModel)
+        assertEquals(2, runBlocking { repository.products.first() }.count { it.name.equals("gel 25 g", true) })
+    }
+
+    @Test
+    fun `editing tells how many planned sessions use the product, its own name is not a duplicate (CA4)`() {
+        val id =
+            runBlocking { repository.add(ProductEntity(name = "Gel perso", type = ProductType.GEL, carbsG = 20.0)) }
+        runBlocking {
+            insertSessionUsing(repository.get(id)!!, SessionStatus.PLANNED)
+            insertSessionUsing(repository.get(id)!!)
+        }
+        val viewModel = ProductEditorViewModel(repository, productId = id, savedState = SavedStateHandle())
+        val state = editorReady(viewModel)
+        assertEquals(1, state.plannedSessionsUsing)
+        await { viewModel.state.value.libraryNames.takeIf { it.isNotEmpty() } }
+        assertFalse(viewModel.state.value.nameTaken)
+    }
+
+    @Test
+    fun `duplicate turns a personal product into a new copy, kept after process death (CA4)`() {
+        val id = runBlocking {
+            repository.add(ProductEntity(name = "Gel perso", type = ProductType.GEL, carbsG = 20.0, sodiumMg = 100.0))
+        }
+        val handle = SavedStateHandle()
+        val viewModel = ProductEditorViewModel(repository, productId = id, savedState = handle)
+        editorReady(viewModel)
+        viewModel.edit { it.copy(sodiumText = "300") }
+        viewModel.duplicate()
+        val state = viewModel.state.value
+        assertEquals(EditorMode.CREATE, state.mode)
+        assertEquals("Gel perso (copie)", state.form!!.name)
+        assertEquals("Gel perso", state.sourceName)
+        assertFalse(state.canDelete)
+        // La modification faite avant « Dupliquer » passe dans la copie, toujours signalée comme non enregistrée.
+        assertTrue(state.hasUnsavedChanges)
+
+        val restored = ProductEditorViewModel(
+            repository,
+            productId = id,
+            savedState = SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })
+        )
+        assertEquals("Gel perso (copie)", editorReady(restored).form!!.name)
+        assertEquals(EditorMode.CREATE, restored.state.value.mode)
+
+        viewModel.save()
+        finished(viewModel)
+        val products = runBlocking { repository.products.first() }
+        assertEquals(20.0, products.single { it.id == id }.carbsG, 0.0)
+        assertEquals(100.0, products.single { it.id == id }.sodiumMg!!, 0.0)
+        assertEquals(300.0, products.single { it.name == "Gel perso (copie)" }.sodiumMg!!, 0.0)
+    }
+
+    @Test
     fun `a deleted or unknown product shows not found`() {
         assertTrue(
             editorReady(ProductEditorViewModel(repository, productId = 999, savedState = SavedStateHandle())).notFound
         )
     }
 
-    private suspend fun insertSessionUsing(product: ProductEntity): Long {
+    private suspend fun insertSessionUsing(product: ProductEntity, status: SessionStatus = SessionStatus.DONE): Long {
         val session = SessionEntity(
             sport = Sport.CYCLING,
             plannedStartAt = 0,
             durationMin = 60,
             intensityMode = IntensityMode.RPE,
             intensityValue1 = 5.0,
-            status = SessionStatus.DONE,
+            status = status,
             engineVersion = 1,
             paramsJson = "{}",
             inputsJson = "{}",

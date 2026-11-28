@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import app.fuel.R
 import app.fuel.ui.theme.FuelTheme
 import org.junit.Rule
@@ -52,6 +53,64 @@ class FuelAppTest {
 
         composeRule.onNodeWithText(text(R.string.tab_home)).performClick()
         composeRule.onNodeWithText(text(R.string.tab_home)).assertIsSelected()
+    }
+
+    private fun waitForText(value: String) = composeRule.waitUntil(timeoutMillis = 5_000) {
+        composeRule.onAllNodesWithText(value).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    @Test
+    fun homeTabFromASubScreenReturnsToHome() {
+        composeRule.setContent { FuelTheme { MainScaffold() } }
+
+        composeRule.onNodeWithText(text(R.string.home_new_session)).performClick()
+        waitForText(text(R.string.session_title))
+        composeRule.onNodeWithText(text(R.string.home_title)).assertDoesNotExist()
+
+        // BUG-029 : sans modification, retour direct à la racine de l'onglet.
+        composeRule.onNodeWithText(text(R.string.tab_home)).performClick()
+        composeRule.onNodeWithText(text(R.string.home_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.leave_unsaved_title)).assertDoesNotExist()
+    }
+
+    @Test
+    fun tabFromAnEditorWithChangesAsksBeforeLeaving() {
+        composeRule.setContent { FuelTheme { MainScaffold() } }
+        composeRule.onNodeWithText(text(R.string.tab_products)).performClick()
+        waitForText(text(R.string.products_add))
+        composeRule.onNodeWithText(text(R.string.products_add)).performClick()
+        waitForText(text(R.string.product_name))
+        composeRule.onNodeWithText(text(R.string.product_name)).performTextInput("X")
+
+        // Annuler : l'éditeur reste affiché.
+        composeRule.onNodeWithText(text(R.string.tab_home)).performClick()
+        composeRule.onNodeWithText(text(R.string.leave_unsaved_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.leave_unsaved_cancel)).performClick()
+        composeRule.onNodeWithText(text(R.string.leave_unsaved_title)).assertDoesNotExist()
+        composeRule.onNodeWithText(text(R.string.product_name)).assertIsDisplayed()
+
+        // Continuer : accueil ; l'éditeur abandonné n'est pas restauré en revenant sur Produits.
+        composeRule.onNodeWithText(text(R.string.tab_home)).performClick()
+        composeRule.onNodeWithText(text(R.string.leave_unsaved_continue)).performClick()
+        composeRule.onNodeWithText(text(R.string.home_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.tab_products)).performClick()
+        waitForText(text(R.string.products_add))
+        composeRule.onNodeWithText(text(R.string.product_name)).assertDoesNotExist()
+    }
+
+    @Test
+    fun productsTabFromAnEditorWithChangesReturnsToTheListAfterConfirmation() {
+        composeRule.setContent { FuelTheme { MainScaffold() } }
+        composeRule.onNodeWithText(text(R.string.tab_products)).performClick()
+        waitForText(text(R.string.products_add))
+        composeRule.onNodeWithText(text(R.string.products_add)).performClick()
+        waitForText(text(R.string.product_name))
+        composeRule.onNodeWithText(text(R.string.product_name)).performTextInput("X")
+
+        composeRule.onNodeWithText(text(R.string.tab_products)).performClick()
+        composeRule.onNodeWithText(text(R.string.leave_unsaved_continue)).performClick()
+        waitForText(text(R.string.products_add))
+        composeRule.onNodeWithText(text(R.string.product_name)).assertDoesNotExist()
     }
 
     @Test

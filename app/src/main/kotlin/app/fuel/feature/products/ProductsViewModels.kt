@@ -73,27 +73,45 @@ enum class EditorMode {
 /**
  * @property form `null` pendant la lecture du produit.
  * @property copiedFromBuiltIn le formulaire est une copie d'un produit générique (qui, lui, ne se modifie pas).
+ * @property sourceName nom du produit copié (générique ou « Dupliquer »), `null` hors copie (ticket 027, CA4).
  * @property notFound le produit demandé n'existe pas ou a été supprimé.
  * @property showErrors une tentative d'enregistrement a échoué : les champs obligatoires vides sont signalés
  * (BUG-017). Avant, un champ vide n'est pas mis en rouge.
  * @property writeFailed la dernière écriture en base a échoué (message affiché, l'utilisateur peut réessayer).
  * @property finished enregistrement ou suppression faits : l'écran se ferme.
+ * @property deleted la fermeture fait suite à une suppression.
+ * @property libraryNames noms des produits non supprimés par identifiant (avertissement de doublon, ticket 027, CA3).
+ * @property editedId produit modifié (mode `EDIT`), exclu de la recherche de doublon.
+ * @property plannedSessionsUsing séances prévues dont le plan contient le produit modifié (ticket 027, CA4).
  */
 data class ProductEditorUiState(
     val mode: EditorMode = EditorMode.CREATE,
     val form: ProductForm? = null,
     val savedForm: ProductForm? = null,
     val copiedFromBuiltIn: Boolean = false,
+    val sourceName: String? = null,
     val notFound: Boolean = false,
     val showErrors: Boolean = false,
     val saving: Boolean = false,
     val writeFailed: Boolean = false,
-    val finished: Boolean = false
+    val finished: Boolean = false,
+    val deleted: Boolean = false,
+    val libraryNames: Map<Long, String> = emptyMap(),
+    val editedId: Long? = null,
+    val plannedSessionsUsing: Int = 0
 ) {
     val hasUnsavedChanges: Boolean get() = form != null && form != savedForm && !finished
 
     /** Seuls les produits de l'utilisateur se suppriment (les génériques restent toujours disponibles). */
     val canDelete: Boolean get() = mode == EditorMode.EDIT
+
+    /** Un autre produit porte déjà ce nom (casse et espaces ignorés) : avertissement non bloquant (CA3). */
+    val nameTaken: Boolean
+        get() {
+            val name = form?.name?.trim().orEmpty()
+            return name.isNotEmpty() &&
+                libraryNames.any { (id, other) -> id != editedId && other.trim().equals(name, ignoreCase = true) }
+        }
 }
 
 /**
@@ -116,14 +134,23 @@ class ProductEditorViewModel(
 
     init {
         viewModelScope.launch {
-            val loaded = load()
+            var loaded = load()
+            // « Dupliquer » fait avant la mort du processus : on revient sur la copie.
+            if (savedState.get<Boolean>(KEY_DUPLICATED) == true) loaded = loaded.duplicated()
             val restored = savedState.get<String>(KEY_FORM)?.let {
                 runCatching { PersistenceJson.decodeFromString(ProductForm.serializer(), it) }.getOrNull()
             }
-            _state.value = if (restored != null && loaded.form != null) {
+            val ready = if (restored != null && loaded.form != null) {
                 loaded.copy(form = restored, showErrors = savedState.get<Boolean>(KEY_SHOW_ERRORS) == true)
             } else {
                 loaded
+            }
+            _state.update { ready.copy(libraryNames = it.libraryNames) }
+        }
+        // Noms de la bibliothèque, suivis pour l'avertissement de doublon (CA3).
+        viewModelScope.launch {
+            repository.products.collect { list ->
+                _state.update { state -> state.copy(libraryNames = list.associate { it.id to it.name }) }
             }
         }
     }
@@ -135,18 +162,54 @@ class ProductEditorViewModel(
             ?: return ProductEditorUiState(notFound = true)
         val form = ProductForm.from(source)
         return if (productId != null && !source.isBuiltIn) {
-            ProductEditorUiState(mode = EditorMode.EDIT, form = form, savedForm = form)
+            ProductEditorUiState(
+                mode = EditorMode.EDIT,
+                form = form,
+                savedForm = form,
+                editedId = source.id,
+                plannedSessionsUsing = repository.plannedSessionsUsing(source.id)
+            )
         } else {
-            // Copie : nouveau produit de l'utilisateur, hors favoris tant qu'il ne le choisit pas. Quitter sans
-            // rien changer (simple consultation d'un générique) ne demande pas de confirmation.
-            val copy = form.copy(isFavorite = false)
+            // Copie : nouveau produit de l'utilisateur, hors favoris tant qu'il ne le choisit pas, au nom distinct
+            // (CA2). Quitter sans rien changer (simple consultation d'un générique) ne demande pas de confirmation.
+            val copy = form.copy(name = ProductForm.copyName(source.name), isFavorite = false)
             ProductEditorUiState(
                 mode = EditorMode.CREATE,
                 form = copy,
                 savedForm = copy,
-                copiedFromBuiltIn = source.isBuiltIn
+                copiedFromBuiltIn = source.isBuiltIn,
+                sourceName = source.name
             )
         }
+    }
+
+    /**
+     * Copie d'un produit personnel (CA4) : nouveau produit « Nom (copie) » à partir des valeurs saisies ; les
+     * modifications non enregistrées de l'original passent dans la copie (et restent signalées comme telles).
+     */
+    private fun ProductEditorUiState.duplicated(): ProductEditorUiState {
+        val saved = savedForm ?: return this
+        val current = form ?: return this
+        if (mode != EditorMode.EDIT) return this
+        val name = ProductForm.copyName(saved.name)
+        return copy(
+            mode = EditorMode.CREATE,
+            form = current.copy(name = name, isFavorite = false),
+            savedForm = saved.copy(name = name, isFavorite = false),
+            sourceName = saved.name,
+            editedId = null,
+            plannedSessionsUsing = 0,
+            showErrors = false,
+            writeFailed = false
+        )
+    }
+
+    /** « Dupliquer » (CA4) : l'éditeur passe en création d'une copie du produit personnel. */
+    fun duplicate() {
+        if (_state.value.mode != EditorMode.EDIT || _state.value.saving) return
+        _state.update { it.duplicated() }
+        savedState[KEY_DUPLICATED] = true
+        persist()
     }
 
     fun edit(transform: (ProductForm) -> ProductForm) {
@@ -215,7 +278,11 @@ class ProductEditorViewModel(
                 // Message affiché par l'écran.
             } finally {
                 _state.update {
-                    if (done) it.copy(saving = false, finished = true) else it.copy(saving = false, writeFailed = true)
+                    if (done) {
+                        it.copy(saving = false, finished = true, deleted = true)
+                    } else {
+                        it.copy(saving = false, writeFailed = true)
+                    }
                 }
             }
         }
@@ -224,5 +291,6 @@ class ProductEditorViewModel(
     private companion object {
         const val KEY_FORM = "product_form"
         const val KEY_SHOW_ERRORS = "product_show_errors"
+        const val KEY_DUPLICATED = "product_duplicated"
     }
 }

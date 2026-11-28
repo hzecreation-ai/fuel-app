@@ -1,9 +1,6 @@
 package app.fuel.feature.products
 
 import androidx.annotation.StringRes
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -41,6 +38,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowToast
 
 /** Écrans de la bibliothèque (Compose sur Robolectric) : liste, favoris, création, suppression confirmée. */
 @RunWith(RobolectricTestRunner::class)
@@ -139,24 +137,6 @@ class ProductsScreenTest {
     }
 
     @Test
-    fun `touching the products tab from the editor asks before discarding changes`() {
-        val viewModel = ProductEditorViewModel(repository, savedState = SavedStateHandle())
-        var leave by mutableIntStateOf(0)
-        var exited = false
-        composeRule.setContent {
-            FuelTheme { ProductEditorRoute(viewModel, onExit = { exited = true }, leaveRequests = leave) }
-        }
-        waitForText(text(R.string.product_name))
-
-        // Avec une modification : confirmation, puis retour à la liste.
-        composeRule.onNodeWithText(text(R.string.product_name)).performTextInput("X")
-        leave++
-        composeRule.onNodeWithText(text(R.string.product_unsaved_title)).assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.product_unsaved_discard)).performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) { exited }
-    }
-
-    @Test
     fun `creating a product with a decimal comma`() {
         val viewModel = ProductEditorViewModel(repository, savedState = SavedStateHandle())
         var exited = false
@@ -214,7 +194,51 @@ class ProductsScreenTest {
         composeRule.setContent { FuelTheme { ProductEditorRoute(viewModel, onExit = {}) } }
 
         waitForText(text(R.string.product_copy_info))
-        composeRule.onNodeWithText(text(R.string.product_new_title)).assertIsDisplayed()
+        // Ticket 027, CA2 et CA4 : titre, nom de copie à renommer, bouton « Créer le produit ».
+        composeRule.onNodeWithText(text(R.string.product_copy_title, "Gel 25 g")).assertIsDisplayed()
+        composeRule.onNodeWithText("Gel 25 g (copie)").assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.product_name_help_copy)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.product_create)).performScrollTo().assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithText(text(R.string.product_delete)).fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithText(text(R.string.product_duplicate)).fetchSemanticsNodes().isEmpty())
+
+        // CA3 : nom déjà pris ⇒ avertissement sur le champ Nom.
+        composeRule.onNodeWithText("Gel 25 g (copie)").performTextReplacement("Gel 25 g")
+        waitForText(text(R.string.product_name_taken))
+    }
+
+    @Test
+    fun `a personal product is edited in place, or duplicated into a new product (ticket 027 CA4)`() {
+        val id =
+            runBlocking { repository.add(ProductEntity(name = "Gel perso", type = ProductType.GEL, carbsG = 20.0)) }
+        val viewModel = ProductEditorViewModel(repository, productId = id, savedState = SavedStateHandle())
+        var exited = false
+        composeRule.setContent { FuelTheme { ProductEditorRoute(viewModel, onExit = { exited = true }) } }
+
+        waitForText(text(R.string.product_edit_title))
+        composeRule.onNodeWithText(text(R.string.product_save)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.product_duplicate)).performScrollTo().performClick()
+
+        composeRule.onNodeWithText(text(R.string.product_copy_title, "Gel perso")).assertIsDisplayed()
+        composeRule.onNodeWithText("Gel perso (copie)").assertIsDisplayed()
+        assertTrue(composeRule.onAllNodesWithText(text(R.string.product_delete)).fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithText(text(R.string.product_create)).performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) { exited }
+        assertEquals(text(R.string.product_created), ShadowToast.getTextOfLatestToast())
+        assertEquals(2, runBlocking { repository.products.first() }.count { it.name.startsWith("Gel perso") })
+    }
+
+    @Test
+    fun `saving an edited personal product says it was modified (ticket 027 CA4)`() {
+        val id =
+            runBlocking { repository.add(ProductEntity(name = "Gel perso", type = ProductType.GEL, carbsG = 20.0)) }
+        val viewModel = ProductEditorViewModel(repository, productId = id, savedState = SavedStateHandle())
+        var exited = false
+        composeRule.setContent { FuelTheme { ProductEditorRoute(viewModel, onExit = { exited = true }) } }
+
+        waitForText(text(R.string.product_edit_title))
+        composeRule.onNodeWithText(text(R.string.product_save)).performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) { exited }
+        assertEquals(text(R.string.product_updated), ShadowToast.getTextOfLatestToast())
     }
 }
