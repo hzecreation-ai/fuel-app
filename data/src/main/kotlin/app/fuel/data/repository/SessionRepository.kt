@@ -11,6 +11,7 @@ import app.fuel.data.db.entity.SessionItemEntity
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.SessionStatus
+import app.fuel.data.model.SessionUpdateResult
 import app.fuel.data.model.Sport
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -83,6 +84,23 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
     )
 
     suspend fun update(session: SessionEntity) = dao.updateSession(session)
+
+    suspend fun get(sessionId: Long): SessionEntity? = dao.getSession(sessionId)
+
+    /**
+     * « Mettre à jour la séance » (ticket 023) : remplace l'instantané du calcul de la séance [sessionId] par celui de
+     * [snapshot], sans doublon (même id) et sans toucher au plan. [resetSchedule] : les besoins ont changé, les
+     * prises `PENDING` sont supprimées (horaires à recalculer depuis « Horaires des prises »). Refusé pour une séance
+     * en cours ou terminée (CA4).
+     */
+    suspend fun updateCalculation(
+        sessionId: Long,
+        snapshot: SessionEntity,
+        resetSchedule: Boolean = false
+    ): SessionUpdateResult = dao.updateCalculation(sessionId, snapshot, resetSchedule)
+
+    /** Supprime une séance prévue (ticket 023, CA6) ; `false` si elle n'existe pas ou n'est plus modifiable. */
+    suspend fun deletePlanned(sessionId: Long): Boolean = dao.deleteIfEditable(sessionId)
 
     suspend fun updateStatus(sessionId: Long, status: SessionStatus) = dao.updateStatus(sessionId, status)
 

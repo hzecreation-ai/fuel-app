@@ -1,5 +1,6 @@
 package app.fuel.feature.session
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -127,7 +128,8 @@ internal fun IntervalsResultActions(
     saving: Boolean,
     onSave: () -> Unit,
     onCompose: (() -> Unit)?,
-    onEditParameters: () -> Unit
+    onEditParameters: () -> Unit,
+    @StringRes editLabelRes: Int = R.string.result_edit_parameters
 ) {
     val palette = LocalFuelPalette.current
     Surface(tonalElevation = 3.dp) {
@@ -176,7 +178,7 @@ internal fun IntervalsResultActions(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
-            ) { Text(stringResource(R.string.result_edit_parameters), color = palette.primary) }
+            ) { Text(stringResource(editLabelRes), color = palette.primary) }
         }
     }
 }

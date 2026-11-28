@@ -207,6 +207,7 @@ Navigation Compose, une Activity, barre du bas à 4 onglets : **Accueil · Histo
 | Accueil | « Nouvelle séance », modèles récents, séance en cours le cas échéant | — |
 | Nouvelle séance | Bouton **« Choisir une séance Intervals.icu »** (si connecté) → liste des séances planifiées des 7 prochains jours → la sélection pré-remplit sport, date/heure, durée, intensité ; sinon saisie manuelle : sport, heure de départ, durée (ou distance + D+ en trail), intensité, météo auto/manuelle. Tous les champs pré-remplis restent modifiables. | INT-1, CAL-1, CAL-2, HYD-2 |
 | Résultat | g/h + total, eau mL/h, sodium mg/h, hypothèses, récupération, lien « Détail du calcul » | CAL-1..3, HYD-1 |
+| Modifier la séance (ticket 023) | Formulaire « Nouvelle séance » pré-rempli depuis une séance `DRAFT`/`PLANNED` (accueil ou résultat), mise à jour du calcul sur la même séance (plan conservé ; horaires conservés si seul le départ change, sinon à recalculer après confirmation), « Supprimer la séance » | CAL-1/2, HYD-1, RAV-2/4 |
 | Détail du calcul | Étapes intermédiaires (kJ/h, NP, IF, % glucides, facteur, plafond…) | CAL-1 CA4 |
 | Composer le ravito | 3 jauges, ajout/retrait produits, « Proposer un plan », « Enregistrer comme modèle », gels maison | RAV-2, RAV-3 |
 | Échéancier | Liste des prises, déplacer/supprimer/ajouter, intervalle | RAV-4 |

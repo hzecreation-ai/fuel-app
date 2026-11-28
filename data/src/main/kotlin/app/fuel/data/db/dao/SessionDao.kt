@@ -12,8 +12,10 @@ import app.fuel.data.db.entity.ScheduledIntakeEntity
 import app.fuel.data.db.entity.SessionDetails
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.db.entity.SessionItemEntity
+import app.fuel.data.model.EDITABLE_SESSION_STATUSES
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.SessionStatus
+import app.fuel.data.model.SessionUpdateResult
 import app.fuel.data.model.Sport
 import kotlinx.coroutines.flow.Flow
 
@@ -52,6 +54,9 @@ abstract class SessionDao {
     /** Séance en cours ou en pause, s'il y en a une (reprogrammation après redémarrage, ticket 015). */
     @Query("SELECT * FROM session WHERE status IN ('RUNNING', 'PAUSED') ORDER BY startedAt DESC LIMIT 1")
     abstract suspend fun getActiveSession(): SessionEntity?
+
+    @Query("SELECT * FROM session WHERE id = :id")
+    abstract suspend fun getSession(id: Long): SessionEntity?
 
     @Transaction
     @Query("SELECT * FROM session WHERE id = :id")
@@ -166,6 +171,45 @@ abstract class SessionDao {
     ) {
         replacePlan(sessionId, items, intakes)
         updateIntakeInterval(sessionId, intervalMinutes)
+    }
+
+    /**
+     * Remplace l'instantané du calcul d'une séance `DRAFT`/`PLANNED` (ticket 023), **sur la même ligne** :
+     * paramètres de la séance, entrée moteur, paramètres, détail, cibles et version du moteur viennent de
+     * [snapshot] ; identifiant, statut, dates de déroulement, pauses et intervalle des horaires sont conservés.
+     * Le plan (éléments) est toujours conservé ; [resetSchedule] supprime les prises `PENDING` (horaires à
+     * recalculer, les besoins ayant changé). Séance en cours ou terminée : rien n'est modifié (CA4).
+     */
+    @Transaction
+    open suspend fun updateCalculation(
+        sessionId: Long,
+        snapshot: SessionEntity,
+        resetSchedule: Boolean
+    ): SessionUpdateResult {
+        val existing = getSession(sessionId) ?: return SessionUpdateResult.NOT_FOUND
+        if (existing.status !in EDITABLE_SESSION_STATUSES) return SessionUpdateResult.NOT_EDITABLE
+        updateSession(
+            snapshot.copy(
+                id = existing.id,
+                status = existing.status,
+                startedAt = existing.startedAt,
+                pausedAt = existing.pausedAt,
+                endedAt = existing.endedAt,
+                pausedTotalMs = existing.pausedTotalMs,
+                intakeIntervalMin = existing.intakeIntervalMin
+            )
+        )
+        if (resetSchedule) deletePendingIntakesOf(sessionId)
+        return SessionUpdateResult.UPDATED
+    }
+
+    /** Supprime une séance seulement si elle est encore prévue (`DRAFT`/`PLANNED`) ; `true` si supprimée. */
+    @Transaction
+    open suspend fun deleteIfEditable(sessionId: Long): Boolean {
+        val existing = getSession(sessionId) ?: return false
+        if (existing.status !in EDITABLE_SESSION_STATUSES) return false
+        deleteSession(sessionId)
+        return true
     }
 
     /** Crée une séance avec ses éléments et son échéancier, atomiquement ; retourne son identifiant. */
