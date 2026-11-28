@@ -47,3 +47,15 @@ enum class SweatProfile { LIGHT, MEDIUM, HEAVY }
 
 /** Système d'unités (PRO-4) : métrique seul au MVP. */
 enum class Units { METRIC }
+
+/** Statuts d'une séance encore modifiable (ticket 023, CA4) : ni démarrée ni terminée. */
+val EDITABLE_SESSION_STATUSES: Set<SessionStatus> = setOf(SessionStatus.DRAFT, SessionStatus.PLANNED)
+
+/** Issue de la mise à jour du calcul d'une séance enregistrée (ticket 023). */
+enum class SessionUpdateResult {
+    UPDATED,
+    NOT_FOUND,
+
+    /** Séance en cours ou terminée : lecture seule (CA4). */
+    NOT_EDITABLE
+}

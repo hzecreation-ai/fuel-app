@@ -19,6 +19,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -66,8 +67,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** Séance prévue affichée sur l'accueil ; [hasPlan] : un plan de ravito y est déjà enregistré (revue 013, M9). */
-data class PlannedSession(val session: SessionEntity, val hasPlan: Boolean)
+/**
+ * Séance prévue affichée sur l'accueil ; [hasPlan] : un plan de ravito y est déjà enregistré (revue 013, M9) ;
+ * [scheduleOutdated] : ses horaires de prises ont été effacés par une modification des besoins (ticket 023).
+ */
+data class PlannedSession(val session: SessionEntity, val hasPlan: Boolean, val scheduleOutdated: Boolean = false)
 
 /**
  * Séance planifiée Intervals.icu affichée sur l'accueil (ticket 022), **sans aucun résultat de calcul** (CA2).
@@ -131,7 +135,16 @@ class HomeViewModel(
                 combine(
                     sessions.map { session ->
                         sessionRepository.details(session.id)
-                            .map { PlannedSession(session, hasPlan = it?.items?.isNotEmpty() == true) }
+                            .map { details ->
+                                val hasPlan = details?.items?.isNotEmpty() == true
+                                PlannedSession(
+                                    session,
+                                    hasPlan = hasPlan,
+                                    // Horaires déjà calculés une fois (intervalle connu), puis effacés (ticket 023).
+                                    scheduleOutdated = hasPlan && details?.intakes?.isEmpty() == true &&
+                                        details.session.intakeIntervalMin != null
+                                )
+                            }
                     }
                 ) { it.toList() }
             }
@@ -238,7 +251,8 @@ fun HomeScreen(
     onNewSessionFromTemplate: (PlanTemplateWithItems) -> Unit = {},
     upcoming: UpcomingUi = UpcomingUi(),
     actions: HomeActions = HomeActions(),
-    today: LocalDate = LocalDate.now()
+    today: LocalDate = LocalDate.now(),
+    onEditSession: (Long) -> Unit = {}
 ) {
     val palette = LocalFuelPalette.current
     PullToRefreshBox(
@@ -292,7 +306,7 @@ fun HomeScreen(
             }
             if (planned.isNotEmpty()) {
                 SectionHeading(R.string.home_planned_title)
-                planned.forEach { item -> PlannedSessionCard(item, onCompose, onSchedule) }
+                planned.forEach { item -> PlannedSessionCard(item, onCompose, onSchedule, onEditSession) }
             }
             if (templates.isNotEmpty()) {
                 SectionHeading(R.string.home_templates_title)
@@ -326,7 +340,12 @@ internal fun IntervalsLogo(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun PlannedSessionCard(item: PlannedSession, onCompose: (Long) -> Unit, onSchedule: (Long) -> Unit) {
+private fun PlannedSessionCard(
+    item: PlannedSession,
+    onCompose: (Long) -> Unit,
+    onSchedule: (Long) -> Unit,
+    onEdit: (Long) -> Unit
+) {
     val resources = LocalResources.current
     val palette = LocalFuelPalette.current
     val session = item.session
@@ -370,6 +389,13 @@ private fun PlannedSessionCard(item: PlannedSession, onCompose: (Long) -> Unit, 
                 style = MaterialTheme.typography.bodyMedium,
                 color = palette.onSurfaceVariant
             )
+            if (item.scheduleOutdated) {
+                Text(
+                    stringResource(R.string.home_schedule_outdated),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.onSurface
+                )
+            }
             OutlinedButton(
                 onClick = { onCompose(session.id) },
                 modifier = Modifier
@@ -390,6 +416,16 @@ private fun PlannedSessionCard(item: PlannedSession, onCompose: (Long) -> Unit, 
                         .semantics { contentDescription = scheduleAction }
                 ) { Text(stringResource(R.string.home_schedule)) }
             }
+            // Ticket 023 : formulaire pré-rempli, mise à jour sur la même séance.
+            val editAction = stringResource(R.string.session_edit_for, summary)
+            TextButton(
+                onClick = { onEdit(session.id) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp)
+                    .heightIn(min = 48.dp)
+                    .semantics { contentDescription = editAction }
+            ) { Text(stringResource(R.string.session_edit)) }
         }
     }
 }

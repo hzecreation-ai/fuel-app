@@ -71,14 +71,38 @@ import kotlin.math.roundToInt
  * une fois la séance enregistrée, le bouton du résultat devient « Composer le ravito » (identifiant de la séance).
  */
 @Composable
-fun NewSessionRoute(viewModel: NewSessionViewModel, onExit: () -> Unit, onCompose: ((Long) -> Unit)? = null) {
+fun NewSessionRoute(
+    viewModel: NewSessionViewModel,
+    onExit: () -> Unit,
+    onCompose: ((Long) -> Unit)? = null,
+    onDeleted: () -> Unit = onExit
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    BackHandler(enabled = state.step != SessionStep.FORM || state.intervals.listOpen) { viewModel.back() }
+    val edit = state.edit
+    BackHandler(
+        enabled = edit.unavailable == null && (state.step != SessionStep.FORM || state.intervals.listOpen)
+    ) { viewModel.back() }
     val onBack = { if (!viewModel.back()) onExit() }
     // Position de défilement de la saisie gardée au retour du résultat (R14).
     val formScroll = rememberScrollState()
     val calculation = state.calculation
+    // Ticket 023, CA6 : séance supprimée ⇒ on quitte le parcours.
+    LaunchedEffect(edit.deleted) { if (edit.deleted) onDeleted() }
+    SessionEditDialogs(
+        edit = edit,
+        onConfirmReset = viewModel::confirmScheduleReset,
+        onDismissReset = viewModel::dismissScheduleReset,
+        onConfirmDelete = viewModel::confirmDelete,
+        onDismissDelete = viewModel::dismissDelete
+    )
     when {
+        // Ticket 023 : séance à modifier introuvable, démarrée ou terminée (CA4), ou en cours de lecture.
+        edit.unavailable != null -> EditUnavailableContent(edit.unavailable, onBack = onExit)
+
+        edit.loading -> EditLoadingContent(onBack = onExit)
+
+        edit.deleted -> Unit
+
         // Ticket 022 : séance de l'accueil, météo puis calcul (pas de formulaire affiché entre-temps).
         state.autoCalculating -> CalculatingContent(onBack = onExit)
 
@@ -102,7 +126,8 @@ fun NewSessionRoute(viewModel: NewSessionViewModel, onExit: () -> Unit, onCompos
             source = state.form?.let { form ->
                 ResultSource.of(form, state.calculationStartAtMillis)
             },
-            onEditParameters = viewModel::editParameters
+            onEditParameters = viewModel::editParameters,
+            scheduleReset = edit.scheduleReset
         )
 
         state.step == SessionStep.DETAIL && calculation != null -> DetailContent(calculation, onBack = onBack)
@@ -123,7 +148,9 @@ fun NewSessionRoute(viewModel: NewSessionViewModel, onExit: () -> Unit, onCompos
             intervalsActions = IntervalsActions(
                 onOpen = viewModel::openIntervals,
                 onUseFtp = viewModel::useIntervalsFtp
-            )
+            ),
+            // Ticket 023, CA6 : séance enregistrée ⇒ « Supprimer la séance » (avec confirmation).
+            onDelete = viewModel::requestDelete.takeIf { state.savedRecord != null && !state.saving }
         )
     }
 }
@@ -147,7 +174,8 @@ fun SessionFormContent(
     onBack: () -> Unit,
     scrollState: ScrollState = rememberScrollState(),
     weatherActions: WeatherActions = WeatherActions(),
-    intervalsActions: IntervalsActions = IntervalsActions()
+    intervalsActions: IntervalsActions = IntervalsActions(),
+    onDelete: (() -> Unit)? = null
 ) {
     val targets = remember { FieldTargets() }
     // « Calculer » refusé : défiler jusqu'au premier champ en erreur et lui donner le focus ; à défaut (erreur
@@ -162,7 +190,7 @@ fun SessionFormContent(
         }
     }
     SubScreen(
-        titleRes = R.string.session_title,
+        titleRes = if (state.edit.editing) R.string.session_edit_title else R.string.session_title,
         onBack = onBack,
         scrollState = scrollState,
         bottomBar = { BottomAction(R.string.session_calculate, enabled = state.form != null, onClick = onCalculate) }
@@ -201,7 +229,8 @@ fun SessionFormContent(
             modifier = modifier.focusRequester(targets.focus.getValue(field))
         )
 
-        IntervalsFormSection(state.intervals, state.profile, intervalsActions)
+        // Choisir une autre séance Intervals.icu remplacerait la séance modifiée : pas proposé en modification (023).
+        if (!state.edit.editing) IntervalsFormSection(state.intervals, state.profile, intervalsActions)
 
         SectionTitle(R.string.session_sport)
         Column(Modifier.selectableGroup()) {
@@ -333,6 +362,7 @@ fun SessionFormContent(
                     .semantics { liveRegion = LiveRegionMode.Polite }
             )
         }
+        onDelete?.let { DeleteSessionButton(it) }
         Column(Modifier.padding(bottom = 16.dp)) {}
     }
 }
@@ -495,7 +525,8 @@ fun ResultContent(
     onSave: () -> Unit,
     onCompose: (() -> Unit)? = null,
     source: ResultSource? = null,
-    onEditParameters: () -> Unit = {}
+    onEditParameters: () -> Unit = {},
+    scheduleReset: Boolean = false
 ) {
     val resources = LocalResources.current
     val carbs = calculation.carbs.values
@@ -503,6 +534,8 @@ fun ResultContent(
     val params = calculation.parameters
     // Ticket 013 : séance enregistrée à l'identique ⇒ le bouton mène à « Composer le ravito ».
     val compose = onCompose?.takeIf { saveStatus == SaveStatus.SAVED }
+    // Ticket 023 : séance enregistrée ⇒ « Modifier la séance » (formulaire pré-rempli, mise à jour sur la même séance).
+    val editLabel = if (saveStatus == SaveStatus.SAVED) R.string.session_edit else R.string.result_edit_parameters
     val snackbar = remember { SnackbarHostState() }
     if (source != null) SavedSnackbar(saveStatus, snackbar)
     SubScreen(
@@ -510,10 +543,8 @@ fun ResultContent(
         onBack = onBack,
         snackbar = snackbar.takeIf { source != null },
         bottomBar = {
-            if (source != null) {
-                IntervalsResultActions(saveStatus, saving, onSave, compose, onEditParameters)
-            } else if (compose != null) {
-                BottomAction(textRes = R.string.home_compose, enabled = true, onClick = compose)
+            if (source != null || compose != null) {
+                IntervalsResultActions(saveStatus, saving, onSave, compose, onEditParameters, editLabel)
             } else {
                 BottomAction(
                     textRes = when (saveStatus) {
@@ -543,6 +574,14 @@ fun ResultContent(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+        // Ticket 023, CA3 : besoins modifiés, horaires des prises effacés ⇒ à recalculer.
+        if (scheduleReset) {
+            MessageCard(
+                R.string.home_schedule_outdated,
+                listOf(stringResource(R.string.session_schedule_to_recalculate)),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             )
         }
         ValueCard(

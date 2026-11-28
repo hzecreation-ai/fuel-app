@@ -231,6 +231,8 @@ fun MainScaffold() {
                             planned = planned,
                             onCompose = { id -> navController.navigate(fuelingRoute(id)) },
                             onSchedule = { id -> navController.navigate(scheduleRoute(id)) },
+                            // Ticket 023 : « Modifier la séance ».
+                            onEditSession = { id -> navController.navigate(editSessionRoute(id)) },
                             templates = templates,
                             // RAV-2 CA3 : séance pré-remplie (sport, durée) ; le modèle remplit ensuite le plan.
                             onNewSessionFromTemplate = { template ->
@@ -350,6 +352,44 @@ fun MainScaffold() {
                         navController.navigate(fuelingRoute(sessionId, templateId)) {
                             popUpTo(NEW_SESSION_ROUTE) { inclusive = true }
                         }
+                    }
+                )
+            }
+            composable(
+                EDIT_SESSION_ROUTE,
+                arguments = listOf(navArgument(ARG_SESSION_ID) { type = NavType.LongType })
+            ) { entry ->
+                val container = appContainer()
+                val sessionId = entry.arguments?.getLong(ARG_SESSION_ID) ?: 0L
+                val viewModel: NewSessionViewModel = viewModel(
+                    factory = viewModelFactory {
+                        initializer {
+                            NewSessionViewModel(
+                                profileRepository = container.data.profileRepository,
+                                sessionRepository = container.data.sessionRepository,
+                                // Saisie et étape conservées si le système tue le processus (R4).
+                                savedState = createSavedStateHandle(),
+                                weatherProvider = container.weatherProvider,
+                                locationProvider = container.locationProvider,
+                                // Ticket 023 : séance enregistrée à modifier (pas de choix Intervals.icu ici).
+                                editSessionId = sessionId
+                            )
+                        }
+                    }
+                )
+                val context = LocalContext.current
+                val deletedMessage = stringResource(R.string.session_deleted)
+                NewSessionRoute(
+                    viewModel,
+                    onExit = { navController.popBackStack() },
+                    onCompose = { id ->
+                        navController.navigate(fuelingRoute(id)) {
+                            popUpTo(EDIT_SESSION_ROUTE) { inclusive = true }
+                        }
+                    },
+                    onDeleted = {
+                        Toast.makeText(context, deletedMessage, Toast.LENGTH_SHORT).show()
+                        navController.popBackStack()
                     }
                 )
             }
@@ -513,6 +553,11 @@ private const val FUELING_ROUTE = "home/fueling/{$ARG_SESSION_ID}?$ARG_TEMPLATE=
 
 private fun fuelingRoute(sessionId: Long, templateId: Long? = null): String =
     "home/fueling/$sessionId?$ARG_TEMPLATE=${templateId ?: NO_TEMPLATE}"
+
+/** Modifier une séance enregistrée (ticket 023), sous-écran de l'onglet Accueil. */
+private const val EDIT_SESSION_ROUTE = "home/session/{$ARG_SESSION_ID}/edit"
+
+private fun editSessionRoute(sessionId: Long): String = "home/session/$sessionId/edit"
 
 /** Horaires des prises d'une séance enregistrée (ticket 014), sous-écran de l'onglet Accueil. */
 private const val SCHEDULE_ROUTE = "home/schedule/{$ARG_SESSION_ID}"

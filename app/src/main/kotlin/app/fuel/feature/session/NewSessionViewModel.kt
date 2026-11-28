@@ -3,7 +3,9 @@ package app.fuel.feature.session
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.PersistenceJson
+import app.fuel.data.model.SessionUpdateResult
 import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
 import app.fuel.data.model.WeatherSource
@@ -45,6 +47,33 @@ enum class SaveStatus {
     CHANGED
 }
 
+/** Séance à modifier introuvable ou en lecture seule (ticket 023, CA4). */
+enum class EditUnavailable { NOT_FOUND, READ_ONLY }
+
+/**
+ * Modification d'une séance enregistrée (ticket 023).
+ *
+ * @property sessionId séance ouverte par « Modifier la séance » de l'accueil (`null` : parcours « Nouvelle séance »).
+ * @property loading lecture de la séance en cours (formulaire pas encore pré-rempli).
+ * @property confirmScheduleReset les besoins changent alors que des horaires de prises sont enregistrés : confirmation
+ * demandée avant de les effacer (CA3).
+ * @property scheduleReset horaires effacés par la dernière mise à jour : à recalculer (message sur le résultat).
+ * @property confirmDelete confirmation de « Supprimer la séance » affichée (CA6).
+ * @property deleted séance supprimée : l'écran quitte le parcours.
+ */
+data class SessionEditUi(
+    val sessionId: Long? = null,
+    val loading: Boolean = false,
+    val unavailable: EditUnavailable? = null,
+    val confirmScheduleReset: Boolean = false,
+    val scheduleReset: Boolean = false,
+    val confirmDelete: Boolean = false,
+    val deleting: Boolean = false,
+    val deleted: Boolean = false
+) {
+    val editing: Boolean get() = sessionId != null
+}
+
 /**
  * @property form `null` tant que le profil n'est pas lu.
  * @property showErrors erreurs de format affichées (après un premier « Calculer »).
@@ -76,7 +105,8 @@ data class NewSessionUiState(
     val weatherAvailable: Boolean = false,
     val intervals: IntervalsUi = IntervalsUi(),
     val autoCalculating: Boolean = false,
-    val openedOnResult: Boolean = false
+    val openedOnResult: Boolean = false,
+    val edit: SessionEditUi = SessionEditUi()
 ) {
     val hasFtp: Boolean get() = profile.ftpW != null
 
@@ -104,6 +134,9 @@ data class NewSessionUiState(
  *   météo (si la position est déjà autorisée) et **calcul direct** : le parcours s'ouvre sur le résultat (CA3). Si
  *   une donnée indispensable manque ([needsInput]), il s'ouvre sur le formulaire, champs à compléter signalés (CA3c).
  *   Seul le formulaire (sans la clé) est gardé dans [savedState] ; rien n'est écrit en base avant « Enregistrer ».
+ * - Modifier une séance enregistrée ([editSessionId], ticket 023) : formulaire pré-rempli avec la séance (CA1),
+ *   mise à jour sur la même ligne (CA2), horaires conservés ou à recalculer selon le changement (CA3), séances en
+ *   cours ou terminées en lecture seule (CA4), suppression confirmée (CA6).
  */
 class NewSessionViewModel(
     private val profileRepository: ProfileRepository,
@@ -115,16 +148,21 @@ class NewSessionViewModel(
     private val weatherProvider: WeatherProvider? = null,
     private val locationProvider: CoarseLocationProvider? = null,
     private val plannedWorkouts: PlannedWorkoutSource? = null,
-    private val intervalsWorkout: PlannedWorkout? = null
+    private val intervalsWorkout: PlannedWorkout? = null,
+    private val editSessionId: Long? = null
 ) : ViewModel() {
     private val _state = MutableStateFlow(
         NewSessionUiState(
             weatherAvailable = weatherProvider != null && locationProvider != null,
             // Pas de formulaire affiché le temps de lire le profil quand on vient d'une séance de l'accueil.
-            autoCalculating = intervalsWorkout != null
+            autoCalculating = intervalsWorkout != null,
+            edit = SessionEditUi(sessionId = editSessionId, loading = editSessionId != null)
         )
     )
     val state: StateFlow<NewSessionUiState> = _state.asStateFlow()
+
+    // Déclaré avant `init` : le profil peut être reçu (et la lecture lancée) pendant l'initialisation.
+    private var editLoadStarted = false
 
     init {
         viewModelScope.launch {
@@ -142,7 +180,12 @@ class NewSessionViewModel(
     private fun onProfile(profile: UserProfile) {
         val current = _state.value
         if (current.form == null) {
-            restoreOrCreate(profile)
+            // Séance à modifier en cours de lecture, ou introuvable / en lecture seule : pas de formulaire par défaut.
+            if ((current.edit.loading && editLoadStarted) || current.edit.unavailable != null) {
+                _state.update { it.copy(profile = profile) }
+            } else {
+                restoreOrCreate(profile)
+            }
             return
         }
         // Profil modifié pendant la saisie : garder un mode d'intensité disponible (FTP retirée, R13).
@@ -158,6 +201,12 @@ class NewSessionViewModel(
         val record = savedState.get<String>(KEY_RECORD)?.let {
             runCatching { PersistenceJson.decodeFromString(SavedSessionRecord.serializer(), it) }.getOrNull()
         }
+        if (restored == null && editSessionId != null) {
+            // Ticket 023 : formulaire pré-rempli avec la séance enregistrée, lue en base.
+            _state.update { it.copy(profile = profile) }
+            loadForEdit(editSessionId)
+            return
+        }
         val now = clock.instant()
         val form = restored ?: SessionForm.initial(profile, now, clock.zone).let { initial ->
             prefill?.let { initial.prefilled(it, profile, now, clock.zone) } ?: initial
@@ -168,7 +217,13 @@ class NewSessionViewModel(
                 form = form,
                 savedRecord = record,
                 openedOnResult = savedState.get<Boolean>(KEY_OPENED_ON_RESULT) == true,
-                autoCalculating = false
+                autoCalculating = false,
+                edit = it.edit.copy(
+                    loading = false,
+                    scheduleReset = savedState.get<Boolean>(KEY_SCHEDULE_RESET) == true,
+                    confirmScheduleReset = savedState.get<Boolean>(KEY_CONFIRM_RESET) == true,
+                    confirmDelete = savedState.get<Boolean>(KEY_CONFIRM_DELETE) == true
+                )
             )
         }
         val step = savedState.get<String>(KEY_STEP)?.let { name -> SessionStep.entries.firstOrNull { it.name == name } }
@@ -179,6 +234,30 @@ class NewSessionViewModel(
         }
         persist()
         if (restored == null) intervalsWorkout?.let(::openFromHome)
+    }
+
+    /**
+     * Ticket 023 (CA1, CA4) : lit la séance ; modifiable ⇒ formulaire pré-rempli avec toutes ses valeurs, et la séance
+     * enregistrée devient la référence (« Séance enregistrée » tant que rien ne change, puis « Mettre à jour »).
+     */
+    private fun loadForEdit(sessionId: Long) {
+        if (editLoadStarted) return
+        editLoadStarted = true
+        viewModelScope.launch {
+            val session = sessionRepository.get(sessionId)
+            if (session == null || !session.editable) {
+                val reason = if (session == null) EditUnavailable.NOT_FOUND else EditUnavailable.READ_ONLY
+                _state.update { it.copy(edit = it.edit.copy(loading = false, unavailable = reason)) }
+                return@launch
+            }
+            val profile = _state.value.profile
+            val form = SessionEditing.formOf(session, profile.ftpW != null, clock.instant(), clock.zone)
+            val record = SavedSessionRecord(session.id, SessionEditing.storedRequest(session), session.plannedStartAt)
+            _state.update {
+                it.copy(form = form, savedRecord = record, edit = it.edit.copy(loading = false))
+            }
+            persist()
+        }
     }
 
     /**
@@ -236,6 +315,9 @@ class NewSessionViewModel(
         savedState[KEY_RECORD] = state.savedRecord?.let {
             PersistenceJson.encodeToString(SavedSessionRecord.serializer(), it)
         }
+        savedState[KEY_SCHEDULE_RESET] = state.edit.scheduleReset
+        savedState[KEY_CONFIRM_RESET] = state.edit.confirmScheduleReset
+        savedState[KEY_CONFIRM_DELETE] = state.edit.confirmDelete
     }
 
     fun edit(transform: (SessionForm) -> SessionForm) {
@@ -305,9 +387,26 @@ class NewSessionViewModel(
 
     /**
      * Enregistre la séance calculée (statut `PLANNED`, instantané complet). Déjà enregistrée à l'identique :
-     * rien. Enregistrée puis modifiée : mise à jour de la même séance (pas de doublon, BUG-014).
+     * rien. Enregistrée puis modifiée : mise à jour de la même séance (pas de doublon, BUG-014, ticket 023 CA2).
+     *
+     * Ticket 023, CA3 : départ seul modifié ⇒ plan et horaires conservés (décalages relatifs inchangés). Besoins
+     * modifiés alors que des horaires de prises sont enregistrés ⇒ confirmation ([SessionEditUi.confirmScheduleReset])
+     * avant de les effacer ; le plan est toujours conservé (réévalué par « Composer le ravito »).
      */
-    fun save() {
+    fun save() = save(confirmed = false)
+
+    /** « Mettre à jour » dans la confirmation : les horaires enregistrés sont effacés, à recalculer. */
+    fun confirmScheduleReset() {
+        _state.update { it.copy(edit = it.edit.copy(confirmScheduleReset = false)) }
+        save(confirmed = true)
+    }
+
+    fun dismissScheduleReset() {
+        _state.update { it.copy(edit = it.edit.copy(confirmScheduleReset = false)) }
+        persist()
+    }
+
+    private fun save(confirmed: Boolean) {
         val state = _state.value
         val calculation = state.calculation ?: return
         val form = state.form ?: return
@@ -318,13 +417,83 @@ class NewSessionViewModel(
         _state.update { it.copy(saving = true) }
         viewModelScope.launch {
             val entity = calculation.toSessionEntity(start, weather, form.origin)
-            val id = if (existing != null) {
-                sessionRepository.update(entity.copy(id = existing.id))
-                existing.id
-            } else {
-                sessionRepository.create(entity)
+            val record = SavedSessionRecord(0, calculation.request, start)
+            if (existing == null) {
+                val id = sessionRepository.create(entity)
+                _state.update { it.copy(saving = false, savedRecord = record.copy(id = id)) }
+                persist()
+                return@launch
             }
-            _state.update { it.copy(saving = false, savedRecord = SavedSessionRecord(id, calculation.request, start)) }
+            val targetsChanged = SessionEditing.changeOf(existing, calculation.request, start) == SessionChange.TARGETS
+            val reset = targetsChanged && hasPendingIntakes(existing.id)
+            if (reset && !confirmed) {
+                _state.update { it.copy(saving = false, edit = it.edit.copy(confirmScheduleReset = true)) }
+                persist()
+                return@launch
+            }
+            when (sessionRepository.updateCalculation(existing.id, entity, resetSchedule = reset)) {
+                SessionUpdateResult.UPDATED -> _state.update {
+                    it.copy(
+                        saving = false,
+                        savedRecord = record.copy(id = existing.id),
+                        edit = it.edit.copy(scheduleReset = it.edit.scheduleReset || reset)
+                    )
+                }
+
+                // Supprimée entre-temps : parcours « Nouvelle séance » ⇒ nouvelle séance ; modification ⇒ message.
+                SessionUpdateResult.NOT_FOUND -> if (state.edit.editing) {
+                    _state.update {
+                        it.copy(saving = false, edit = it.edit.copy(unavailable = EditUnavailable.NOT_FOUND))
+                    }
+                } else {
+                    val id = sessionRepository.create(entity)
+                    _state.update { it.copy(saving = false, savedRecord = record.copy(id = id)) }
+                }
+
+                // Démarrée entre-temps (CA4) : lecture seule.
+                SessionUpdateResult.NOT_EDITABLE -> _state.update {
+                    it.copy(saving = false, edit = it.edit.copy(unavailable = EditUnavailable.READ_ONLY))
+                }
+            }
+            persist()
+        }
+    }
+
+    private suspend fun hasPendingIntakes(sessionId: Long): Boolean =
+        sessionRepository.getDetails(sessionId)?.intakes.orEmpty().any { it.status == IntakeStatus.PENDING }
+
+    // -----------------------------------------------------------------------------------------------------
+    // Suppression d'une séance prévue (ticket 023, CA6)
+    // -----------------------------------------------------------------------------------------------------
+
+    /** « Supprimer la séance » : demande confirmation ; seulement pour une séance enregistrée. */
+    fun requestDelete() {
+        if (_state.value.savedRecord == null) return
+        _state.update { it.copy(edit = it.edit.copy(confirmDelete = true)) }
+        persist()
+    }
+
+    fun dismissDelete() {
+        _state.update { it.copy(edit = it.edit.copy(confirmDelete = false)) }
+        persist()
+    }
+
+    /** Confirmation : supprime la séance si elle est encore prévue ; sinon (démarrée) lecture seule. */
+    fun confirmDelete() {
+        val id = _state.value.savedRecord?.id ?: return
+        if (_state.value.edit.deleting) return
+        _state.update { it.copy(edit = it.edit.copy(confirmDelete = false, deleting = true)) }
+        viewModelScope.launch {
+            val deleted = sessionRepository.deletePlanned(id)
+            _state.update {
+                it.copy(
+                    edit = it.edit.copy(
+                        deleting = false,
+                        deleted = deleted,
+                        unavailable = if (deleted) null else EditUnavailable.READ_ONLY
+                    )
+                )
+            }
             persist()
         }
     }
@@ -495,6 +664,9 @@ class NewSessionViewModel(
         const val KEY_STEP = "new_session_step"
         const val KEY_RECORD = "new_session_saved_record"
         const val KEY_OPENED_ON_RESULT = "new_session_opened_on_result"
+        const val KEY_SCHEDULE_RESET = "new_session_schedule_reset"
+        const val KEY_CONFIRM_RESET = "new_session_confirm_schedule_reset"
+        const val KEY_CONFIRM_DELETE = "new_session_confirm_delete"
     }
 }
 

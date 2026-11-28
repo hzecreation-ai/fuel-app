@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Modifier une séance enregistrée (ticket 023). -->
+<resources>
+    <string name="session_edit">Modifier la séance</string>
+    <string name="session_edit_for">Modifier la séance : %1$s</string>
+    <string name="session_edit_title">Modifier la séance</string>
+    <string name="session_edit_loading">Chargement de la séance…</string>
+    <string name="session_edit_not_found">Cette séance n\'existe plus.</string>
+    <string name="session_edit_read_only">Cette séance a démarré ou est terminée : elle n\'est plus modifiable.</string>
+    <string name="session_edit_back">Retour</string>
+
+    <string name="session_schedule_reset_title">Recalculer les horaires ?</string>
+    <string name="session_schedule_reset_text">Vos besoins changent avec ces paramètres. Votre ravito est conservé et sera réévalué, mais les horaires des prises enregistrés seront effacés : vous les recalculerez depuis « Horaires des prises ». Vos ajustements d\'horaires seront perdus.</string>
+    <string name="session_schedule_reset_confirm">Mettre à jour</string>
+    <string name="session_edit_cancel">Annuler</string>
+    <string name="session_schedule_to_recalculate">Besoins mis à jour : recalculez les horaires des prises depuis « Horaires des prises ». Votre ravito est conservé, vérifiez-le avec « Composer le ravito ».</string>
+
+    <string name="session_delete">Supprimer la séance</string>
+    <string name="session_delete_title">Supprimer la séance ?</string>
+    <string name="session_delete_text">La séance, son ravito et ses horaires de prises seront supprimés. Cette action est définitive.</string>
+    <string name="session_delete_confirm">Supprimer</string>
+    <string name="session_deleted">Séance supprimée</string>
+
+    <string name="home_schedule_outdated">Horaires des prises à recalculer</string>
+</resources>
