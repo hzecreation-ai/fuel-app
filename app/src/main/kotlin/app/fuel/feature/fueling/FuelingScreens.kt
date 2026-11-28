@@ -120,10 +120,29 @@ fun FuelingContent(
     }
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
     var confirmExcess by rememberSaveable { mutableStateOf(false) }
+    var confirmSchedule by rememberSaveable { mutableStateOf(false) }
+    // Horaires enregistrés (revue 014) : réenregistrer le plan les efface ; confirmation avant d'enregistrer.
+    val saveAfterScheduleCheck = { if (state.hasPendingSchedule) confirmSchedule = true else onSave() }
     // Dépassements (R5, revue I2) : confirmation listant les avertissements avant d'enregistrer.
     val requestSave = {
         focusManager.clearFocus()
-        if (state.excessWarnings.isNotEmpty()) confirmExcess = true else onSave()
+        if (state.excessWarnings.isNotEmpty()) confirmExcess = true else saveAfterScheduleCheck()
+    }
+    if (confirmSchedule && state.hasPendingSchedule) {
+        AlertDialog(
+            onDismissRequest = { confirmSchedule = false },
+            title = { Text(stringResource(R.string.fueling_schedule_reset_title)) },
+            text = { Text(stringResource(R.string.fueling_schedule_reset_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmSchedule = false
+                    onSave()
+                }) { Text(stringResource(R.string.fueling_schedule_reset_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmSchedule = false }) { Text(stringResource(R.string.fueling_cancel)) }
+            }
+        )
     }
     if (confirmExcess && state.excessWarnings.isNotEmpty()) {
         AlertDialog(
@@ -138,7 +157,7 @@ fun FuelingContent(
             confirmButton = {
                 TextButton(onClick = {
                     confirmExcess = false
-                    onSave()
+                    saveAfterScheduleCheck()
                 }) { Text(stringResource(R.string.fueling_excess_confirm)) }
             },
             dismissButton = {

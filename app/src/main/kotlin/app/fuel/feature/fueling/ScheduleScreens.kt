@@ -59,7 +59,6 @@ import app.fuel.engine.schedule.ScheduledIntake
 import app.fuel.feature.session.SessionFormat
 import app.fuel.feature.session.text
 import app.fuel.ui.components.SubScreen
-import kotlin.math.abs
 import kotlinx.coroutines.launch
 
 /** Actions de l'écran « Horaires des prises ». */
@@ -275,7 +274,8 @@ private fun IntervalSection(state: ScheduleUiState, actions: ScheduleActions) {
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     val value = state.intervalValue
-    if (value != null && value != state.defaultInterval) {
+    // Seulement pour une valeur dans les bornes (BUG-026).
+    if (value != null && state.canSaveDefaultInterval) {
         TextButton(
             onClick = actions.onSaveDefaultInterval,
             modifier = Modifier.heightIn(min = 48.dp)
@@ -331,12 +331,14 @@ private fun Totals(state: ScheduleUiState, schedule: IntakeSchedule) {
         ),
         style = MaterialTheme.typography.bodyMedium
     )
-    val differ = abs(plan.carbsGrams - schedule.carbsGrams) >= HALF ||
-        abs(plan.waterMl - schedule.waterMl) >= HALF ||
-        abs(plan.sodiumMg - schedule.sodiumMg) >= HALF
-    if (differ) {
+    // Écart avec le plan (revue 014, remarque 5) : en moins (non placés, prises supprimées) et / ou en plus (ajouts).
+    val gaps = buildList {
+        if (state.totalsBelowPlan) add(stringResource(R.string.schedule_totals_below))
+        if (state.totalsAbovePlan) add(stringResource(R.string.schedule_totals_above))
+    }
+    if (gaps.isNotEmpty()) {
         Text(
-            stringResource(R.string.schedule_totals_differ) + " " + stringResource(
+            gaps.joinToString(" ") + " " + stringResource(
                 R.string.schedule_plan_totals,
                 SessionFormat.number(plan.carbsGrams),
                 SessionFormat.number(plan.waterMl),
@@ -347,8 +349,6 @@ private fun Totals(state: ScheduleUiState, schedule: IntakeSchedule) {
         )
     }
 }
-
-private const val HALF = 0.5
 
 @Composable
 private fun IntakeRow(

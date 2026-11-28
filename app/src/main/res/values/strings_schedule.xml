@@ -4,6 +4,9 @@
     <string name="home_schedule">Horaires des prises</string>
     <string name="home_schedule_for">Horaires des prises : %1$s</string>
     <string name="fueling_open_schedule">Horaires des prises</string>
+    <string name="fueling_schedule_reset_title">Recalculer les horaires ?</string>
+    <string name="fueling_schedule_reset_text">Cette séance a des horaires de prises enregistrés. Avec le nouveau plan, les horaires seront recalculés : vos ajustements seront perdus.</string>
+    <string name="fueling_schedule_reset_confirm">Enregistrer et recalculer</string>
 
     <string name="schedule_title">Horaires des prises</string>
     <string name="schedule_not_found">Cette séance n\'existe plus.</string>
@@ -23,7 +26,8 @@
     <string name="schedule_empty">Aucune prise. Ajoutez-en une ou recalculez les horaires.</string>
     <string name="schedule_totals">Total des prises : %1$s g de glucides · %2$s mL d\'eau · %3$s mg de sodium</string>
     <string name="schedule_plan_totals">Plan : %1$s g de glucides · %2$s mL d\'eau · %3$s mg de sodium</string>
-    <string name="schedule_totals_differ">Les prises n\'apportent pas tout le plan.</string>
+    <string name="schedule_totals_below">Les prises apportent moins que le plan.</string>
+    <string name="schedule_totals_above">Les prises apportent plus que le plan.</string>
     <string name="schedule_unplaced_title">Non placés</string>
     <string name="schedule_restored">Horaires enregistrés. Une prise rechargée garde son libellé ; « Recalculer » repart du plan.</string>
     <string name="schedule_warnings_title">À savoir</string>

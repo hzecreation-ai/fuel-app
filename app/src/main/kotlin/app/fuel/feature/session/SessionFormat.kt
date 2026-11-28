@@ -5,6 +5,7 @@ import app.fuel.R
 import app.fuel.engine.CalcStep
 import app.fuel.engine.StepId
 import app.fuel.engine.StepUnit
+import java.math.RoundingMode
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -13,10 +14,14 @@ import kotlin.math.roundToInt
 object SessionFormat {
     private val locale: Locale = Locale.FRANCE
 
-    /** Nombre avec au plus [maxDecimals] décimales, séparateur français (« 1 234,5 »). */
+    /**
+     * Nombre avec au plus [maxDecimals] décimales, séparateur français (« 1 234,5 »). Arrondi au demi supérieur
+     * (`HALF_UP`, revue 014) : 350,5 mg s'affiche « 351 mg » partout, comme les jauges (`gaugeDecimals`).
+     */
     fun number(value: Double, maxDecimals: Int = 0): String = NumberFormat.getNumberInstance(locale).apply {
         maximumFractionDigits = maxDecimals
         minimumFractionDigits = 0
+        roundingMode = RoundingMode.HALF_UP
     }.format(value)
 
     /** Jour court (« ven. 28 nov. »), pour une date de départ au-delà de demain (ticket 018). */

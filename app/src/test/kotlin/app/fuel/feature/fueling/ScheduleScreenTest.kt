@@ -167,4 +167,37 @@ class ScheduleScreenTest {
         composeRule.onNodeWithText(text(R.string.fueling_open_schedule)).performClick()
         assertTrue(opened)
     }
+
+    @Test
+    fun `re-saving the plan of a session with saved times asks for confirmation`() {
+        var saved = false
+        composeRule.setContent {
+            FuelTheme {
+                FuelingContent(
+                    state = FuelingUiState(
+                        loading = false,
+                        session = session,
+                        lines = listOf(gel.copy(quantity = 4.0)),
+                        savedLines = listOf(gel),
+                        hasPendingSchedule = true
+                    ),
+                    onBack = {},
+                    onPropose = {},
+                    onAdjust = { _, _ -> },
+                    onAddProduct = {},
+                    onEditGel = {},
+                    onAddGels = {},
+                    onSave = { saved = true },
+                    onSaveTemplate = {},
+                    onApplyTemplate = {},
+                    onMessageShown = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText(text(R.string.fueling_save)).performClick()
+        composeRule.onNodeWithText(text(R.string.fueling_schedule_reset_text)).assertIsDisplayed()
+        assertTrue(!saved)
+        composeRule.onNodeWithText(text(R.string.fueling_schedule_reset_confirm)).performClick()
+        assertTrue(saved)
+    }
 }

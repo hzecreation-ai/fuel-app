@@ -29,7 +29,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -124,7 +123,10 @@ class ScheduleViewModelTest {
         assertEquals(listOf(30.0, 60.0, 90.0), vm.state.value.schedule!!.intakes.map { it.atMinutes })
         vm.setIntervalText("2")
         vm.generate()
-        assertNull(vm.state.value.schedule)
+        // Hors bornes : l'échéancier en cours est gardé, seule l'erreur s'affiche (revue 014, remarque 4) ; pas de
+        // bouton « réglage global » (BUG-026).
+        assertEquals(listOf(30.0, 60.0, 90.0), vm.state.value.schedule!!.intakes.map { it.atMinutes })
+        assertFalse(vm.state.value.canSaveDefaultInterval)
         assertEquals(listOf(InputError.INTERVAL_OUT_OF_RANGE), vm.state.value.errors)
         vm.setIntervalText("")
         vm.generate()
@@ -248,5 +250,47 @@ class ScheduleViewModelTest {
         assertFalse(state.canSave)
         assertNotNull(state.schedule)
         assertTrue(ready(viewModel(id = 9_999)).notFound)
+    }
+
+    @Test
+    fun `the session interval is stored with the schedule and found again after manual edits (BUG-027)`() {
+        val vm = viewModel()
+        ready(vm)
+        vm.setIntervalText("30")
+        vm.generate()
+        assertTrue(vm.move(1, 5))
+        assertTrue(vm.add(PlanItem.keyOf(gel), 1.0, 70))
+        saveAndWait(vm)
+        assertEquals(30, runBlocking { sessions.getDetails(sessionId)!!.session.intakeIntervalMin })
+        assertEquals("30", ready(viewModel()).intervalText)
+        // Le réglage global (20 min) n'est pas touché.
+        assertEquals(20, runBlocking { profiles.current().reminderIntervalMin })
+    }
+
+    @Test
+    fun `an out of range interval is never saved as the default (BUG-026)`() {
+        val vm = viewModel()
+        ready(vm)
+        vm.setIntervalText("200")
+        assertFalse(vm.state.value.canSaveDefaultInterval)
+        vm.saveIntervalAsDefault()
+        assertEquals(listOf(InputError.INTERVAL_OUT_OF_RANGE), vm.state.value.errors)
+        assertEquals(20, runBlocking { profiles.current().reminderIntervalMin })
+        // Une valeur hors bornes déjà stockée est ramenée au défaut à la lecture du profil.
+        runBlocking { profiles.update { it.copy(reminderIntervalMin = 999) } }
+        assertEquals(20, runBlocking { profiles.current().reminderIntervalMin })
+    }
+
+    @Test
+    fun `gap with the plan is reported as below or above`() {
+        val vm = viewModel()
+        ready(vm)
+        assertFalse(vm.state.value.totalsBelowPlan || vm.state.value.totalsAbovePlan)
+        vm.add(PlanItem.keyOf(gel), 1.0, 50)
+        assertTrue(vm.state.value.totalsAbovePlan)
+        assertFalse(vm.state.value.totalsBelowPlan)
+        vm.remove(1)
+        vm.remove(1)
+        assertTrue(vm.state.value.totalsBelowPlan)
     }
 }

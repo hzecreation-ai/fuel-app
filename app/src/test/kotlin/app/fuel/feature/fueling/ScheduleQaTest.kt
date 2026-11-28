@@ -30,7 +30,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,7 +39,7 @@ import org.robolectric.annotation.Config
 /**
  * QA du ticket 014 (horaires des prises) : cas non couverts par `ScheduleViewModelTest` (échéancier relu puis
  * réédité, intervalle retrouvé, mort du processus après enregistrement, bornes des fenêtres sans glucides,
- * hypothèse 3). Les tests `@Ignore` documentent des bugs ouverts : retirer l'annotation une fois corrigé.
+ * hypothèse 3). BUG-026 et BUG-027 : corrigés, tests réactivés.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -192,7 +191,6 @@ class ScheduleQaTest {
         assertEquals(20.0, state.schedule!!.intakes.first().atMinutes, 1e-9)
     }
 
-    @Ignore("BUG-027 : une prise ajoutée à la main change l'intervalle retrouvé")
     @Test
     fun `an intake added by hand does not change the interval found on reopening`() {
         // Échéancier à 20 min (2 h), 1re prise déplacée à 0:05, 0:40 supprimée, gel ajouté à 1:30 (parcours émulateur).
@@ -210,7 +208,6 @@ class ScheduleQaTest {
         assertEquals(20, ScheduleMapping.inferInterval(rows, EngineParameters.DEFAULT.schedule))
     }
 
-    @Ignore("BUG-026 : un intervalle hors bornes devient le réglage global")
     @Test
     fun `an out of range interval is not saved as the global default`() {
         val vm = viewModel()
