@@ -1,6 +1,6 @@
 # Ticket 022 — Accueil : « Séances à venir » depuis Intervals.icu
 
-- **Statut** : en revue (28/11/2026) — branche `feature/022-accueil-seances-intervals`
+- **Statut** : terminé (28/11/2026) — PR #2 mergée dans `develop`
 - **Taille** : S
 - **Dépendances** : 018 (client Intervals.icu, coffre, `SessionPrefill`), 010 (Nouvelle séance)
 - **Réf.** : INT-1
@@ -204,3 +204,11 @@ tech lead.
 - **Précisions** :
   - La présentation « résultat Intervals » (bandeaux source et météo, « Modifier les paramètres », snackbar, « Composer le ravito » ambre) s'applique à **toute séance d'origine `INTERVALS`**, donc aussi au parcours du 018 (choix dans la liste depuis Nouvelle séance).
   - Les couleurs non migrées de l'accueil (bouton « Nouvelle séance », boutons des accès rapides, thème M3 global) relèvent du **ticket 024**.
+
+## PR #2 (tech lead, 28/11/2026)
+- **Décision** : approuvée ; merge `--no-ff` de `feature/022-accueil-seances-intervals` dans `develop`, branche supprimée.
+- **Forme** : un ticket, branche à jour avec `develop`, commits `type(022): …` conformes, aucun secret, aucune mention d'assistant IA, fichiers dans le périmètre (`feature/home`, `feature/session`, `FuelApp`, `AppContainer`, palette locale dans `Theme`, `ktor-client-mock` en `testImplementation` seulement, docs).
+- **Fond** : CA1 à CA8 cochés ; revue + QA du 28/11 traitées : BUG-028 corrigé (`finally`, restauration de `lastAttemptAt`, QA-I05 réactivé), séance introuvable (retour à l'accueil avec message), calcul refusé (bandeau « Il manque des informations »), route extraite dans `FuelApp`, précisions documentées ; couleurs restantes renvoyées au ticket 024.
+- **Vérifications** (JBR d'Android Studio) : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :network:testDebugUnitTest :app:assembleDebug` vert — app 295 tests, data 46, network 42, 0 échec ; lint 0 erreur ; APK debug produit.
+- **CI GitHub** : `build` vert (9 min 25 s).
+- **Suivi** : logo Intervals.icu à revoir avant publication (ticket 021) ; écran Détail de séance (ticket 023) ; palette globale (ticket 024).
