@@ -20,3 +20,6 @@ ENF-2, ENF-8, ENF-9, ENF-10, ENF-11.
 - OkHttp est **forcé en 5.4.0** (`strictly`) sous Ktor 3.6.1, qui est compilé contre OkHttp 5.5.1 : OkHttp 5.5 exige compileSdk 37. Seul le GET Open-Meteo est vérifié ; il y a un risque de `NoSuchMethodError` sur un chemin non exercé.
 - **À chaque montée de Ktor ou d'OkHttp, rejouer un appel réel** : « Récupérer la météo » sur émulateur, et l'appel Intervals.icu du ticket 018.
 - Retirer `strictly` au passage à compileSdk 37.
+
+### Décision du porteur (28/11/2026)
+Accessibilité ramenée au **niveau minimal** (libellés pour les tests, cibles ≥ 48 dp, contrastes AA). Les vérifications TalkBack / Accessibility Scanner de ce ticket sont **retirées** du périmètre.
