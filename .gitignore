@@ -41,3 +41,6 @@ secrets.properties
 Thumbs.db
 *.log
 *.hprof
+
+# Documents générés localement
+docs/*.pdf
