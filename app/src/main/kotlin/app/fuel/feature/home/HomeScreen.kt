@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -22,6 +23,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -44,6 +49,7 @@ import app.fuel.data.repository.PlanTemplateRepository
 import app.fuel.data.repository.ProfileRepository
 import app.fuel.data.repository.SessionRepository
 import app.fuel.feature.profile.labelRes
+import app.fuel.feature.session.DeleteSessionDialog
 import app.fuel.feature.session.SessionFormat
 import app.fuel.feature.session.needsInput
 import app.fuel.network.intervals.PlannedWorkout
@@ -208,6 +214,14 @@ class HomeViewModel(
         viewModelScope.launch { repository.refresh(force = false) }
     }
 
+    /**
+     * « Supprimer » sur la carte d'une séance prévue, après confirmation (ticket 023, CA7) : seulement si elle est
+     * encore `DRAFT`/`PLANNED` ; [onDeleted] est appelé si la séance a bien été supprimée.
+     */
+    fun deletePlanned(sessionId: Long, onDeleted: () -> Unit = {}) {
+        viewModelScope.launch { if (sessionRepository.deletePlanned(sessionId)) onDeleted() }
+    }
+
     /** « Actualiser », « Réessayer », tirer pour rafraîchir. */
     fun refresh() {
         val repository = upcomingRepository ?: return
@@ -252,9 +266,21 @@ fun HomeScreen(
     upcoming: UpcomingUi = UpcomingUi(),
     actions: HomeActions = HomeActions(),
     today: LocalDate = LocalDate.now(),
-    onEditSession: (Long) -> Unit = {}
+    onEditSession: (Long) -> Unit = {},
+    onDeleteSession: (Long) -> Unit = {}
 ) {
     val palette = LocalFuelPalette.current
+    // CA7 : séance dont la suppression attend confirmation (survit à la rotation).
+    var pendingDelete by rememberSaveable { mutableStateOf<Long?>(null) }
+    pendingDelete?.let { id ->
+        DeleteSessionDialog(
+            onConfirm = {
+                pendingDelete = null
+                onDeleteSession(id)
+            },
+            onDismiss = { pendingDelete = null }
+        )
+    }
     PullToRefreshBox(
         isRefreshing = upcoming.refreshing,
         onRefresh = actions.onRefresh,
@@ -306,7 +332,12 @@ fun HomeScreen(
             }
             if (planned.isNotEmpty()) {
                 SectionHeading(R.string.home_planned_title)
-                planned.forEach { item -> PlannedSessionCard(item, onCompose, onSchedule, onEditSession) }
+                planned.forEach { item ->
+                    PlannedSessionCard(item, onCompose, onSchedule, onEditSession) {
+                        pendingDelete =
+                            it
+                    }
+                }
             }
             if (templates.isNotEmpty()) {
                 SectionHeading(R.string.home_templates_title)
@@ -344,7 +375,8 @@ private fun PlannedSessionCard(
     item: PlannedSession,
     onCompose: (Long) -> Unit,
     onSchedule: (Long) -> Unit,
-    onEdit: (Long) -> Unit
+    onEdit: (Long) -> Unit,
+    onDelete: (Long) -> Unit
 ) {
     val resources = LocalResources.current
     val palette = LocalFuelPalette.current
@@ -416,16 +448,26 @@ private fun PlannedSessionCard(
                         .semantics { contentDescription = scheduleAction }
                 ) { Text(stringResource(R.string.home_schedule)) }
             }
-            // Ticket 023 : formulaire pré-rempli, mise à jour sur la même séance.
+            // Ticket 023 : formulaire pré-rempli (mise à jour sur la même séance) ; suppression confirmée (CA7).
             val editAction = stringResource(R.string.session_edit_for, summary)
-            TextButton(
-                onClick = { onEdit(session.id) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp)
-                    .heightIn(min = 48.dp)
-                    .semantics { contentDescription = editAction }
-            ) { Text(stringResource(R.string.session_edit)) }
+            val deleteAction = stringResource(R.string.session_delete_for, summary)
+            Row(Modifier.padding(top = 4.dp)) {
+                TextButton(
+                    onClick = { onEdit(session.id) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .semantics { contentDescription = editAction }
+                ) { Text(stringResource(R.string.session_edit)) }
+                TextButton(
+                    onClick = { onDelete(session.id) },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .semantics { contentDescription = deleteAction }
+                ) { Text(stringResource(R.string.session_delete_confirm)) }
+            }
         }
     }
 }

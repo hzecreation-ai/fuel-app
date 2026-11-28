@@ -485,14 +485,14 @@ class NewSessionViewModel(
         _state.update { it.copy(edit = it.edit.copy(confirmDelete = false, deleting = true)) }
         viewModelScope.launch {
             val deleted = sessionRepository.deletePlanned(id)
+            // Échec : supprimée entre-temps (ex. depuis l'accueil, CA7) ou démarrée (CA4).
+            val unavailable = when {
+                deleted -> null
+                sessionRepository.get(id) == null -> EditUnavailable.NOT_FOUND
+                else -> EditUnavailable.READ_ONLY
+            }
             _state.update {
-                it.copy(
-                    edit = it.edit.copy(
-                        deleting = false,
-                        deleted = deleted,
-                        unavailable = if (deleted) null else EditUnavailable.READ_ONLY
-                    )
-                )
+                it.copy(edit = it.edit.copy(deleting = false, deleted = deleted, unavailable = unavailable))
             }
             persist()
         }

@@ -46,21 +46,25 @@ internal fun SessionEditDialogs(
             }
         )
     }
-    if (edit.confirmDelete) {
-        AlertDialog(
-            onDismissRequest = onDismissDelete,
-            title = { Text(stringResource(R.string.session_delete_title)) },
-            text = { Text(stringResource(R.string.session_delete_text)) },
-            confirmButton = {
-                TextButton(onClick = onConfirmDelete) {
-                    Text(stringResource(R.string.session_delete_confirm), color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismissDelete) { Text(stringResource(R.string.session_edit_cancel)) }
+    if (edit.confirmDelete) DeleteSessionDialog(onConfirmDelete, onDismissDelete)
+}
+
+/** Confirmation de « Supprimer la séance » (CA6 : formulaire ; CA7 : carte de l'accueil). */
+@Composable
+fun DeleteSessionDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.session_delete_title)) },
+        text = { Text(stringResource(R.string.session_delete_text)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(stringResource(R.string.session_delete_confirm), color = MaterialTheme.colorScheme.error)
             }
-        )
-    }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.session_edit_cancel)) }
+        }
+    )
 }
 
 /** Bouton « Supprimer la séance » en bas du formulaire d'une séance enregistrée (CA6), couleur d'erreur. */

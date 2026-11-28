@@ -209,6 +209,8 @@ fun MainScaffold() {
                         val upcoming by home.upcoming.collectAsStateWithLifecycle()
                         // CA6 : ouverture de l'accueil et retour au premier plan (requête limitée à 1 par minute).
                         LifecycleEventEffect(Lifecycle.Event.ON_START) { home.onStart() }
+                        val context = LocalContext.current
+                        val deletedMessage = stringResource(R.string.session_deleted)
                         HomeScreen(
                             upcoming = upcoming,
                             actions = HomeActions(
@@ -233,6 +235,12 @@ fun MainScaffold() {
                             onSchedule = { id -> navController.navigate(scheduleRoute(id)) },
                             // Ticket 023 : « Modifier la séance ».
                             onEditSession = { id -> navController.navigate(editSessionRoute(id)) },
+                            // Ticket 023, CA7 : « Supprimer » sur la carte, après confirmation.
+                            onDeleteSession = { id ->
+                                home.deletePlanned(id) {
+                                    Toast.makeText(context, deletedMessage, Toast.LENGTH_SHORT).show()
+                                }
+                            },
                             templates = templates,
                             // RAV-2 CA3 : séance pré-remplie (sport, durée) ; le modèle remplit ensuite le plan.
                             onNewSessionFromTemplate = { template ->
