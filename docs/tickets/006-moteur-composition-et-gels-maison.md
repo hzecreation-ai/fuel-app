@@ -203,3 +203,9 @@ Exécution réelle : `./gradlew :engine:check --rerun-tasks` ⇒ **BUILD SUCCESS
 ## Validation du porteur (28/11/2026)
 
 Toutes les hypothèses et valeurs par défaut de ce ticket (D1) sont **validées telles quelles** par le porteur. Toute modification ultérieure des tables devra incrémenter `ENGINE_VERSION`.
+
+### Hypothèses D1 révisées — BUG-030 (validées par le porteur le 28/11/2026)
+- « Proposer un plan » propose les boissons **par ½ bidon** (remplace l'hypothèse « bidons entiers »).
+- Étape eau : le dernier ajout peut dépasser la cible + 10 % s'il s'en rapproche, **jamais** le plafond conseillé.
+- Étape glucides : chaque solide est essayé en premier (fructose d'abord au-delà de 60 g/h) ; le plan le plus proche de la cible est gardé, puis le plus court.
+- Plafonds de sécurité inchangés ; tables inchangées, donc `ENGINE_VERSION` inchangé.

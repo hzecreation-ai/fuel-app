@@ -1,6 +1,6 @@
 # BUG-030 — « Proposer un plan » à partir des favoris donne un résultat inadapté
 
-- **Statut** : ouvert — signalé par le porteur en test sur S25 (28/11/2026) ; **à reproduire et préciser** (séance, favoris et plan obtenu à demander au porteur si non reproductible)
+- **Statut** : en revue (branche `fix/BUG-030-proposer-un-plan`) — signalé par le porteur en test sur S25 (28/11/2026)
 - **Gravité** : majeure (fonction cœur RAV-2)
 - **Lié à** : 006 (`PlanComposer.proposePlan`), 013 (écran composition)
 
@@ -30,10 +30,22 @@ Sans pastille de sel, le sodium reste à 0 (génériques sans sodium) : la raiso
 2. **Bidons entiers** (hypothèse M4) : ½ bidon jamais proposé alors que l'écran sait l'ajouter ⇒ eau sous la cible sur 3 h.
 3. **Glucides** : glouton « plus grosse unité d'abord » ⇒ 1 barre (40 g) au lieu de 2 gels (50 g) quand la barre suivante dépasse.
 
-## Correction proposée (à valider par le porteur pour 1 et 2, qui changent les propositions)
+## Correction (validée par le porteur le 28/11/2026, hypothèses D1 du 006 révisées)
 1. Étape eau : dernier ajout permis s'il rapproche de la cible, sous le plafond conseillé (jamais au-delà).
 2. Boissons proposées par ½ bidon.
 3. Étape glucides : essayer chaque solide en premier (fructose d'abord au-delà de 60 g/h) et garder le plan le plus proche de la cible, à unités égales le plus court.
 Plafonds de sécurité inchangés ; `ENGINE_VERSION` inchangé (tables identiques).
 
-**Bloqué** : le module `engine/` est protégé en écriture dans cet environnement ; correction non appliquée.
+Réalisé dans `PlanComposer.proposePlan` ; la limite de 200 unités compte désormais les ½ bidons.
+
+## Résultat après correction
+| Séance | Plan proposé | Jauges glucides / eau / sodium |
+|---|---|---|
+| Vélo 1 h 30 | 1 gel, 1 bidon, 1 sel (55 g, 500 mL, 215 mg) | dans la cible / au-dessus (sous le plafond conseillé) / sous la cible |
+| Vélo 3 h | 3 barres, 2,5 bidons, 5 sels | les trois dans la cible |
+| Course 2 h | 1 gel, 1 barre, 1 bidon, 2 sels | dans la cible / sous / sous (raisons affichées) |
+| Vélo 3 h, 32 °C | 2 barres, 4 bidons, 8 sels | les trois dans la cible |
+| Course 2 h, 30 °C | 1 barre, 2 bidons, 4 sels | les trois dans la cible |
+
+- Tests : `ProposalRealisticCasesTest` (app, les 5 cas) ; `PlanComposerQaTest` vert, propriété « quantités entières » remplacée par « unités entières, ½ bidon pour une boisson », 9,5 bidons dans le cas sans estimation ; `PlanComposerTest` : 3 h à 50 g/h ⇒ 6 gels (150 g, la cible) au lieu de 4 barres (160 g).
+- Tester : séance vélo 1 h 30 avec les favoris ci-dessus ⇒ « Proposer un plan » donne un bidon et des glucides dans la cible.
