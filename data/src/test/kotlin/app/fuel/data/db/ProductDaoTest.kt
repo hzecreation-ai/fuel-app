@@ -2,10 +2,14 @@ package app.fuel.data.db
 
 import androidx.test.core.app.ApplicationProvider
 import app.cash.turbine.test
+import app.fuel.data.TestData
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
+import app.fuel.data.model.SessionStatus
+import app.fuel.data.repository.PlannedItem
 import app.fuel.data.repository.ProductRepository
+import app.fuel.data.repository.SessionRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -151,6 +155,19 @@ class ProductDaoTest {
 
         assertTrue(repository.update(updated.copy(fructoseRatio = null)))
         assertNull(repository.get(id)!!.fructoseRatio)
+    }
+
+    @Test
+    fun `planned sessions using a product are counted, started or finished ones are not (ticket 027)`() = runTest {
+        val gel = repository.products.first().first()
+        val sessions = SessionRepository(db.sessionDao())
+        sessions.create(TestData.session(), listOf(PlannedItem(gel, 2.0)))
+        sessions.create(TestData.session().copy(status = SessionStatus.PLANNED), listOf(PlannedItem(gel, 1.0)))
+        sessions.create(TestData.session().copy(status = SessionStatus.DONE), listOf(PlannedItem(gel, 1.0)))
+        sessions.create(TestData.session())
+
+        assertEquals(2, repository.plannedSessionsUsing(gel.id))
+        assertEquals(0, repository.plannedSessionsUsing(gel.id + 100))
     }
 
     @Test

@@ -1,5 +1,6 @@
 package app.fuel.feature.products
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -35,9 +37,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -50,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fuel.R
 import app.fuel.data.db.entity.ProductEntity
+import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
 import app.fuel.feature.profile.CheckRow
 import app.fuel.feature.profile.ChoiceRow
@@ -209,7 +215,11 @@ private fun ProductRow(
 
 /** « 25 g de glucides · 500 mL · 200 mg de sodium · 50 mg de caféine · glucose:fructose 1:0,8 ». */
 @Composable
-fun productSummary(product: ProductEntity): String {
+fun productSummary(product: ProductEntity): String = productSummary(ProductSnapshot.of(product))
+
+/** Même résumé pour un élément de plan (instantané du produit), dans la composition du ravito (ticket 027, CA1). */
+@Composable
+fun productSummary(product: ProductSnapshot): String {
     val parts = buildList {
         add(stringResource(R.string.products_summary_carbs, ProductForm.formatNumber(product.carbsG)))
         product.volumeMl?.let { add(stringResource(R.string.products_summary_volume, ProductForm.formatNumber(it))) }
@@ -235,11 +245,21 @@ fun productSummary(product: ProductEntity): String {
 @Composable
 fun ProductEditorRoute(viewModel: ProductEditorViewModel, onExit: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LaunchedEffect(state.finished) { if (state.finished) onExit() }
+    val context = LocalContext.current
+    val savedMessage = stringResource(
+        if (state.mode == EditorMode.EDIT) R.string.product_updated else R.string.product_created
+    )
+    LaunchedEffect(state.finished) {
+        if (!state.finished) return@LaunchedEffect
+        // Ticket 027, CA4 : ce qui a été fait (produit modifié ou nouveau produit).
+        if (!state.deleted) Toast.makeText(context, savedMessage, Toast.LENGTH_SHORT).show()
+        onExit()
+    }
     ProductEditorContent(
         state = state,
         onEdit = viewModel::edit,
         onSave = viewModel::save,
+        onDuplicate = viewModel::duplicate,
         onDelete = viewModel::delete,
         onBack = onExit
     )
@@ -254,6 +274,7 @@ fun ProductEditorContent(
     state: ProductEditorUiState,
     onEdit: ((ProductForm) -> ProductForm) -> Unit,
     onSave: () -> Unit,
+    onDuplicate: () -> Unit,
     onDelete: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -299,8 +320,13 @@ fun ProductEditorContent(
         )
     }
 
+    // Ticket 027, CA4 : le titre dit ce que fera l'enregistrement (modifier ce produit ou en créer un nouveau).
     val title = if (state.mode == EditorMode.EDIT) R.string.product_edit_title else R.string.product_new_title
-    SubScreen(titleRes = title, onBack = requestBack) {
+    val copyTitle = state.sourceName?.let { stringResource(R.string.product_copy_title, it) }
+    // « Dupliquer » : retour en haut, sur le nom à changer (CA2).
+    val scroll = rememberScrollState()
+    LaunchedEffect(state.sourceName) { if (state.sourceName != null) scroll.animateScrollTo(0) }
+    SubScreen(titleRes = title, onBack = requestBack, scrollState = scroll, title = copyTitle) {
         if (state.notFound) {
             Text(stringResource(R.string.product_not_found), modifier = Modifier.padding(vertical = 16.dp))
             return@SubScreen
@@ -311,7 +337,24 @@ fun ProductEditorContent(
                 Text(stringResource(R.string.product_copy_info), modifier = Modifier.padding(16.dp))
             }
         }
-        ProductFields(form, showErrors = state.showErrors, onEdit = onEdit)
+        if (state.mode == EditorMode.EDIT && state.plannedSessionsUsing > 0) {
+            Text(
+                pluralStringResource(
+                    R.plurals.product_used_in_planned,
+                    state.plannedSessionsUsing,
+                    state.plannedSessionsUsing
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+        ProductFields(
+            form,
+            showErrors = state.showErrors,
+            onEdit = onEdit,
+            nameHelp = if (state.sourceName != null) R.string.product_name_help_copy else R.string.product_name_help,
+            nameTaken = state.nameTaken
+        )
         // Message seulement après une tentative d'enregistrement : les champs en cause sont alors en rouge (BUG-017).
         if (state.showErrors && !form.isValid) {
             Text(
@@ -335,7 +378,19 @@ fun ProductEditorContent(
                 .padding(top = 16.dp)
                 .heightIn(min = 48.dp)
         ) {
-            Text(stringResource(R.string.product_save))
+            Text(stringResource(if (state.sourceName != null) R.string.product_create else R.string.product_save))
+        }
+        if (state.mode == EditorMode.EDIT) {
+            OutlinedButton(
+                onClick = onDuplicate,
+                enabled = !state.saving,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+                    .heightIn(min = 48.dp)
+            ) {
+                Text(stringResource(R.string.product_duplicate))
+            }
         }
         if (state.canDelete) {
             OutlinedButton(
@@ -354,7 +409,13 @@ fun ProductEditorContent(
 }
 
 @Composable
-private fun ProductFields(form: ProductForm, showErrors: Boolean, onEdit: ((ProductForm) -> ProductForm) -> Unit) {
+private fun ProductFields(
+    form: ProductForm,
+    showErrors: Boolean,
+    onEdit: ((ProductForm) -> ProductForm) -> Unit,
+    @StringRes nameHelp: Int = R.string.product_name_help,
+    nameTaken: Boolean = false
+) {
     val isDrink = form.type == ProductType.DRINK
     val focusManager = LocalFocusManager.current
     OutlinedTextField(
@@ -362,17 +423,17 @@ private fun ProductFields(form: ProductForm, showErrors: Boolean, onEdit: ((Prod
         onValueChange = { text -> onEdit { it.copy(name = text) } },
         label = { Text(stringResource(R.string.product_name)) },
         supportingText = {
+            // Ticket 027, CA3 : nom déjà pris ⇒ avertissement non bloquant (le champ n'est pas en erreur).
+            val warning = nameTaken && form.nameError == null
             Text(
                 stringResource(
                     when (form.nameError) {
-                        ProductFieldError.REQUIRED ->
-                            if (showErrors) R.string.product_error_required else R.string.product_name_help
-
+                        ProductFieldError.REQUIRED -> if (showErrors) R.string.product_error_required else nameHelp
                         ProductFieldError.TOO_LONG -> R.string.product_error_too_long
-
-                        else -> R.string.product_name_help
+                        else -> if (warning) R.string.product_name_taken else nameHelp
                     }
-                )
+                ),
+                color = if (warning) MaterialTheme.colorScheme.error else Color.Unspecified
             )
         },
         // Nom vide en rouge seulement après une tentative d'enregistrement (BUG-017).

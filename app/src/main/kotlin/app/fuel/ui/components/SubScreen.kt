@@ -29,6 +29,7 @@ import app.fuel.R
 /**
  * Sous-écran d'un onglet : barre de titre avec flèche retour (libellée pour TalkBack), contenu défilant,
  * barre du bas facultative. Les marges système sont déjà appliquées par le Scaffold principal (onglets).
+ * [title] remplace [titleRes] quand le titre dépend des données (ticket 027).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,6 +39,7 @@ fun SubScreen(
     snackbar: SnackbarHostState? = null,
     bottomBar: @Composable () -> Unit = {},
     scrollState: ScrollState = rememberScrollState(),
+    title: String? = null,
     content: @Composable () -> Unit
 ) {
     Scaffold(
@@ -45,7 +47,7 @@ fun SubScreen(
         topBar = {
             TopAppBar(
                 windowInsets = WindowInsets(0),
-                title = { Text(stringResource(titleRes)) },
+                title = { Text(title ?: stringResource(titleRes)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(

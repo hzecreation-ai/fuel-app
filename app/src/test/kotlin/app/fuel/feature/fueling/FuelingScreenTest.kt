@@ -14,6 +14,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import app.fuel.R
 import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.Sport
@@ -25,6 +26,7 @@ import app.fuel.data.repository.SessionRepository
 import app.fuel.feature.home.HomeScreen
 import app.fuel.feature.home.HomeViewModel
 import app.fuel.feature.home.PlannedSession
+import app.fuel.feature.products.labelRes
 import app.fuel.feature.session.SessionCalculator
 import app.fuel.feature.session.SessionOutcome
 import app.fuel.feature.session.SessionRequest
@@ -122,6 +124,37 @@ class FuelingScreenTest {
         }
         composeRule.onNodeWithText(text(R.string.fueling_saved)).assertExists()
         assertNull(viewModel.state.value.message)
+    }
+
+    @Test
+    fun `two products with the same name are told apart by their values (ticket 027 CA1)`() {
+        val salty = ProductEntity(name = "Gel", type = ProductType.GEL, carbsG = 25.0, sodiumMg = 200.0)
+        runBlocking {
+            products.add(salty)
+            products.add(salty.copy(sodiumMg = 50.0, caffeineMg = 75.0))
+        }
+        val viewModel = FuelingViewModel(
+            sessionId,
+            sessions,
+            products,
+            inMemoryProfileRepository(),
+            PlanTemplateRepository(db.planTemplateDao()),
+            SavedStateHandle()
+        )
+        composeRule.setContent { FuelTheme { FuelingRoute(viewModel, onExit = {}) } }
+        composeRule.waitUntil(5_000) { viewModel.state.value.library.count { it.name == "Gel" } == 2 }
+        viewModel.state.value.library.filter { it.name == "Gel" }.forEach(viewModel::addProduct)
+
+        val separator = text(R.string.products_summary_separator)
+        val carbs = text(R.string.products_summary_carbs, "25")
+        val first = carbs + separator + text(R.string.products_summary_sodium, "200")
+        val second = carbs + separator + text(R.string.products_summary_sodium, "50") + separator +
+            text(R.string.products_summary_caffeine, "75")
+        // Lignes du plan : valeurs par unité ; liste « Ajouter un produit » : type puis mêmes valeurs.
+        composeRule.onNodeWithText(first).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(second).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(text(ProductType.GEL.labelRes()) + separator + second).performScrollTo()
+            .assertIsDisplayed()
     }
 
     @Test
