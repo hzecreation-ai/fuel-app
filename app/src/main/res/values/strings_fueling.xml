@@ -62,6 +62,9 @@
     <!-- Enregistrement et modèles (RAV-2 CA3) -->
     <string name="fueling_save">Enregistrer le plan</string>
     <string name="fueling_saved">Plan enregistré dans la séance.</string>
+    <!-- BUG-031 : produits modifiés depuis l'enregistrement du plan. -->
+    <string name="fueling_products_changed">Des produits de ce plan ont été modifiés depuis son enregistrement. Le plan affiché utilise déjà les nouvelles valeurs.</string>
+    <string name="fueling_products_update">Mettre à jour le plan avec les nouvelles valeurs</string>
     <string name="fueling_write_failed">L\'enregistrement a échoué. Le plan est conservé : réessayez.</string>
     <string name="fueling_no_favorite">Aucun favori : mettez des produits en favori dans l\'onglet Produits.</string>
     <string name="fueling_templates">Modèles</string>

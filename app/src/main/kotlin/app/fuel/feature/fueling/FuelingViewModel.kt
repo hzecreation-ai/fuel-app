@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import app.fuel.data.db.entity.PlanTemplateWithItems
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.db.entity.SessionEntity
+import app.fuel.data.model.EDITABLE_SESSION_STATUSES
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.PersistenceJson
 import app.fuel.data.model.UserProfile
@@ -116,6 +117,14 @@ data class FuelingUiState(
     val hasUnsavedChanges: Boolean get() = !loading && lines != savedLines
     val homemadeCount: Int? get() = gelForm.countText.trim().toIntOrNull()
 
+    /**
+     * BUG-031 : le plan **enregistré** d'une séance prévue utilise d'anciennes valeurs de produits (modifiés depuis) :
+     * l'écran propose « Mettre à jour le plan avec les nouvelles valeurs ».
+     */
+    val savedPlanOutdated: Boolean
+        get() = !loading && session?.status in EDITABLE_SESSION_STATUSES &&
+            FuelingPlanOps.withCurrentProducts(savedLines, library) !== savedLines
+
     /** Le plan peut être enregistré : séance chargée, plan évaluable par le moteur (revue 013, I2). */
     val canSave: Boolean
         get() = session != null && !saving && planErrors.isEmpty() && (lines.isNotEmpty() || savedLines.isNotEmpty())
@@ -151,7 +160,10 @@ class FuelingViewModel(
     init {
         viewModelScope.launch { load() }
         viewModelScope.launch {
-            productRepository.products.collect { list -> _state.update { it.copy(library = list) } }
+            productRepository.products.collect { list ->
+                _state.update { it.copy(library = list) }
+                refreshProducts()
+            }
         }
         viewModelScope.launch {
             templateRepository.templates.collect { list -> _state.update { it.copy(templates = list) } }
@@ -197,6 +209,8 @@ class FuelingViewModel(
             )
         }
         evaluate()
+        // BUG-031 : produits modifiés depuis (bibliothèque déjà lue).
+        refreshProducts()
         recomputeGel()
         // Séance créée depuis un modèle : le plan vide est rempli par le modèle (une seule fois, non restauré).
         if (restored == null && savedLines.isEmpty() && initialTemplateId != null) {
@@ -248,6 +262,17 @@ class FuelingViewModel(
             )
         )
         return CompositionTargets(hours, session.targetCarbsGph, savedHydration) to TargetsSource.SAVED
+    }
+
+    /**
+     * BUG-031 : séance prévue (brouillon ou planifiée) ⇒ le plan en cours suit la version à jour des produits ; jauges
+     * et avertissements sont recalculés. Séance démarrée ou terminée : instantané figé (historique exact).
+     */
+    private fun refreshProducts() {
+        val state = _state.value
+        if (state.loading || state.session?.status !in EDITABLE_SESSION_STATUSES) return
+        val lines = FuelingPlanOps.withCurrentProducts(state.lines, state.library)
+        if (lines !== state.lines) setLines(lines, state.issues)
     }
 
     private fun restoredLines(): List<PlanItem>? = savedState.get<String>(KEY_LINES)?.let {

@@ -94,6 +94,20 @@ fun gaugeDecimals(planned: Double, target: Double, status: GaugeStatus, toleranc
 
 /** Opérations pures sur la liste des lignes (ordre conservé, une ligne par clé). */
 object FuelingPlanOps {
+    /**
+     * BUG-031 : lignes rattachées à un produit de [library] (non supprimé) reprises avec ses valeurs à jour ;
+     * gels maison, produits supprimés ou absents gardent leur instantané. Renvoie [lines] si rien ne change.
+     */
+    fun withCurrentProducts(lines: List<PlanItem>, library: List<ProductEntity>): List<PlanItem> {
+        val byId = library.associateBy { it.id }
+        val updated = lines.map { line ->
+            val product = line.productId?.let(byId::get) ?: return@map line
+            val snapshot = ProductSnapshot.of(product)
+            if (snapshot == line.snapshot) line else line.copy(snapshot = snapshot)
+        }
+        return if (updated == lines) lines else updated
+    }
+
     /** Ajoute [delta] unités à la ligne [key] (créée depuis [template] si absente) ; une ligne à 0 disparaît. */
     fun adjust(lines: List<PlanItem>, key: String, delta: Double, template: PlanItem? = null): List<PlanItem> {
         val existing = lines.firstOrNull { it.key == key }
