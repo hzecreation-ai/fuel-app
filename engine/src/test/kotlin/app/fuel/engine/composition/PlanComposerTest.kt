@@ -233,7 +233,8 @@ class PlanComposerTest {
             assertEquals(listOf(PlanLine(GEL, 10.0)), p.lines)
             assertTrue(p.evaluation.warnings.isEmpty())
             val below = ok(composer.proposePlan(listOf(BAR, GEL), CompositionTargets(3.0, 50.0)))
-            assertEquals(listOf(PlanLine(BAR, 4.0)), below.lines)
+            // BUG-030 : chaque solide essayé en premier ⇒ 6 gels (150 g, la cible) plutôt que 4 barres (160 g).
+            assertEquals(listOf(PlanLine(GEL, 6.0)), below.lines)
         }
 
         /** C-P05 : sans boisson ni pastille ⇒ raisons explicites ; 9 gels (225 g). */

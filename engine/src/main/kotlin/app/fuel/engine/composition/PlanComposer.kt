@@ -50,7 +50,8 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
      *    produits contenant du fructose passent en premier ; enfin un dernier ajout permis s'il rapproche de la
      *    cible **sans dépasser les plafonds**.
      * 3. Sodium (avec estimation) : produits sodés sans glucides ni eau (pastilles), même règle.
-     * Les unités sont entières ; les raisons d'échec sont dans [PlanProposal.issues].
+     * Unités entières pour les solides, ½ bidon pour les boissons (BUG-030) ; chaque solide est essayé en premier à
+     * l'étape glucides. Les raisons d'échec sont dans [PlanProposal.issues].
      */
     fun proposePlan(favorites: List<FuelItem>, targets: CompositionTargets): EngineResult<PlanProposal> {
         val errors = (validateTargets(targets) + validateItems(favorites)).distinct()
@@ -71,26 +72,34 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
         }
         val sodiumCap = (hydration?.parameters?.maxSodiumMgPerHour ?: parameters.fallbackMaxSodiumMgPerHour) * hours
         val waterUpper: Double
+        val waterCeiling: Double
         val sodiumUpper: Double
         if (hydration != null) {
             val ceiling = requireNotNull(hydration.step(StepId.WATER_CEILING)) { "hydration has no water ceiling" }
-            waterUpper = minOf(hydration.values.waterMlPerHour * hours * (1.0 + tolerance), ceiling * hours)
+            waterCeiling = ceiling * hours
+            waterUpper = minOf(hydration.values.waterMlPerHour * hours * (1.0 + tolerance), waterCeiling)
             sodiumUpper = minOf(hydration.values.sodiumMgPerHour * hours * (1.0 + tolerance), sodiumCap)
         } else {
             waterUpper = parameters.fallbackMaxWaterMlPerHour * hours
+            waterCeiling = waterUpper
             sodiumUpper = sodiumCap
         }
         // Aucun ajout ne doit faire dépasser un plafond : contrôle commun à toutes les étapes, y compris le dernier
-        // ajout. Eau : toujours ≤ cible + 10 % et plafond conseillé. Glucides : ≤ cible + 10 % à l'étape eau (les
-        // boissons ne doivent pas déborder la cible), ≤ 120 g/h ensuite. Sodium : ≤ cible + 10 % aux étapes eau et
-        // sodium, ≤ 1 500 mg/h à l'étape glucides (gels et barres salés).
-        fun caps(carbsLimit: Double, sodiumLimit: Double): (FuelItem) -> Boolean = { item ->
-            val t = state.totals()
-            t.carbsGrams + item.carbsGrams <= carbsLimit + EPSILON &&
-                t.waterMl + item.waterMl <= waterUpper + EPSILON &&
-                t.sodiumMg + item.sodiumMg <= sodiumLimit + EPSILON
-        }
-        val waterStepCaps = caps(carbsUpper, sodiumUpper)
+        // ajout (un nutriment que l'ajout n'apporte pas n'est pas contrôlé). Eau : ≤ cible + 10 % et plafond
+        // conseillé ; à l'étape eau seulement, le dernier ajout peut dépasser la cible + 10 % s'il s'en rapproche,
+        // jamais le plafond conseillé (BUG-030). Glucides : ≤ cible + 10 % à l'étape eau (les boissons ne doivent pas
+        // déborder la cible), ≤ 120 g/h ensuite. Sodium : ≤ cible + 10 % aux étapes eau et sodium, ≤ 1 500 mg/h à
+        // l'étape glucides (gels et barres salés).
+        fun caps(carbsLimit: Double, sodiumLimit: Double, waterLimit: Double = waterUpper): (FuelItem) -> Boolean =
+            { item ->
+                val t = state.totals()
+                val q = state.stepOf(item)
+                fun ok(added: Double, total: Double, limit: Double) = added == 0.0 || total + added <= limit + EPSILON
+                ok(item.carbsGrams * q, t.carbsGrams, carbsLimit) &&
+                    ok(item.waterMl * q, t.waterMl, waterLimit) &&
+                    ok(item.sodiumMg * q, t.sodiumMg, sodiumLimit)
+            }
+        val waterStepCaps = caps(carbsUpper, sodiumUpper, waterCeiling)
         val carbStepCaps = caps(carbsCap, sodiumCap)
         val sodiumStepCaps = caps(carbsCap, sodiumUpper)
 
@@ -100,7 +109,7 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
             if (drinks.isEmpty()) {
                 issues += ProposalIssue.NO_DRINK_FAVORITE
             } else {
-                state.fill(drinks, { it.waterMl }, { state.totals().waterMl }, waterTarget, false, waterStepCaps)
+                state.fill(drinks, { it.waterMl }, { state.totals().waterMl }, waterTarget, true, waterStepCaps)
                 val water = state.totals().waterMl
                 if (!inRange(water, waterTarget, tolerance)) issues += ProposalIssue.WATER_TARGET_NOT_REACHED
             }
@@ -118,11 +127,33 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
                 val solids = carbItems.filterNot { it.isDrink }.sortedWith(carbOrder)
                 val drinks = carbItems.filter { it.isDrink }.sortedWith(carbOrder)
                 val carbsNow = { state.totals().carbsGrams }
+
                 // Solides d'abord, puis boissons si les solides ne suffisent pas (revue M2), sans dépassement ;
                 // enfin un dernier ajout plus proche de la cible, toujours sous les plafonds.
-                state.fill(solids, { it.carbsGrams }, carbsNow, carbsTarget, false, carbStepCaps)
-                state.fill(drinks, { it.carbsGrams }, carbsNow, carbsTarget, false, carbStepCaps)
-                state.fill(solids + drinks, { it.carbsGrams }, carbsNow, carbsTarget, true, carbStepCaps)
+                fun carbStep(order: List<FuelItem>) {
+                    state.fill(order, { it.carbsGrams }, carbsNow, carbsTarget, false, carbStepCaps)
+                    state.fill(drinks, { it.carbsGrams }, carbsNow, carbsTarget, false, carbStepCaps)
+                    state.fill(order + drinks, { it.carbsGrams }, carbsNow, carbsTarget, true, carbStepCaps)
+                }
+                // BUG-030 : chaque solide est essayé en premier (fructose d'abord au-delà de 60 g/h) ; on garde le
+                // plan le plus proche de la cible, puis le plus court, puis le premier essayé (déterministe).
+                val withFructose = solids.filter { (it.fructoseRatio ?: 0.0) > 0.0 }
+                val leads = if (preferFructose && withFructose.isNotEmpty()) withFructose else solids
+                val start = state.save()
+                var best: ProposalState.Saved? = null
+                var bestScore = Double.MAX_VALUE to Double.MAX_VALUE
+                for (lead in listOf<FuelItem?>(null) + leads) {
+                    state.restore(start)
+                    carbStep(if (lead == null) solids else listOf(lead) + (solids - lead))
+                    val score = abs(carbsTarget - carbsNow()) to state.units
+                    val better = score.first < bestScore.first - EPSILON ||
+                        (abs(score.first - bestScore.first) <= EPSILON && score.second < bestScore.second)
+                    if (best == null || better) {
+                        best = state.save()
+                        bestScore = score
+                    }
+                }
+                best?.let(state::restore)
                 if (!inRange(carbsNow(), carbsTarget, tolerance)) issues += ProposalIssue.CARB_TARGET_NOT_REACHED
             }
         }
@@ -142,15 +173,30 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
         return EngineResult.Success(PlanProposal(lines, evaluateValid(lines, targets), issues.toList()))
     }
 
+    /** Ajouts comptés en pas : ½ bidon pour une boisson (BUG-030, remplace l'hypothèse « bidons entiers »), 1 sinon. */
     private inner class ProposalState(private val favorites: List<FuelItem>, private val maxUnits: Int) {
         private val counts = LinkedHashMap<String, Int>().apply { favorites.forEach { put(it.id, 0) } }
-        private var units = 0
+        var units = 0.0
+            private set
         var limitReached = false
             private set
 
+        /** État sauvegardé, pour essayer plusieurs ordres à l'étape glucides. */
+        inner class Saved(val counts: Map<String, Int>, val units: Double, val limitReached: Boolean)
+
+        fun save() = Saved(counts.toMap(), units, limitReached)
+
+        fun restore(saved: Saved) {
+            counts.putAll(saved.counts)
+            units = saved.units
+            limitReached = saved.limitReached
+        }
+
+        fun stepOf(item: FuelItem): Double = if (item.isDrink) DRINK_STEP else 1.0
+
         fun lines(): List<PlanLine> = favorites.mapNotNull { item ->
             val count = counts.getValue(item.id)
-            if (count > 0) PlanLine(item, count.toDouble()) else null
+            if (count > 0) PlanLine(item, count * stepOf(item)) else null
         }
 
         fun totals(): PlanTotals = totalsOf(lines())
@@ -168,11 +214,13 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
             allowOvershoot: Boolean,
             withinCaps: (FuelItem) -> Boolean
         ) {
+            val perUnit = value
+            val value: (FuelItem) -> Double = { perUnit(it) * stepOf(it) }
             val usable = candidates.filter { value(it) > 0.0 }
             val lower = target * (1.0 - parameters.inRangeTolerance)
             val upper = target * (1.0 + parameters.inRangeTolerance)
             while (current() < lower - EPSILON) {
-                if (units >= maxUnits) {
+                if (units >= maxUnits - EPSILON) {
                     limitReached = true
                     return
                 }
@@ -184,8 +232,12 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
                     ?.takeIf { abs(target - (now + value(it))) < abs(target - now) }
                 val pick = fit ?: if (allowOvershoot) closer else null
                 if (pick == null) return
+                if (units + stepOf(pick) > maxUnits + EPSILON) {
+                    limitReached = true
+                    return
+                }
                 counts[pick.id] = counts.getValue(pick.id) + 1
-                units++
+                units += stepOf(pick)
                 if (fit == null) return
             }
         }
@@ -327,5 +379,8 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
     private companion object {
         const val ML_PER_LITER = 1_000.0
         const val EPSILON = 1e-9
+
+        /** Pas d'ajout d'une boisson dans une proposition : ½ bidon (BUG-030). */
+        const val DRINK_STEP = 0.5
     }
 }
