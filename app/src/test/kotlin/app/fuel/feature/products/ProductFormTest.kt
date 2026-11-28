@@ -13,6 +13,16 @@ class ProductFormTest {
     private val gel = ProductForm(name = "Gel citron", type = ProductType.GEL, carbsText = "25")
 
     @Test
+    fun `a copy gets a distinct name within the length limit (ticket 027 CA2)`() {
+        assertEquals("Gel 25 g (copie)", ProductForm.copyName(" Gel 25 g "))
+        val long = "x".repeat(ProductLimits.NAME_MAX_LENGTH)
+        val copy = ProductForm.copyName(long)
+        assertEquals(ProductLimits.NAME_MAX_LENGTH, copy.length)
+        assertTrue(copy.endsWith(ProductForm.COPY_SUFFIX))
+        assertEquals(null, ProductForm().copy(name = copy).nameError)
+    }
+
+    @Test
     fun `name, type and carbs are required, the rest is optional`() {
         assertTrue(gel.isValid)
         assertEquals(ProductFieldError.REQUIRED, gel.copy(name = "  ").nameError)
