@@ -84,24 +84,36 @@ class UpcomingWorkoutsRepository(
             if (!force && last != null && now - last < minIntervalMillis) return
             lastAttemptAt = now
             _state.update { it.copy(loading = true) }
-            val result = source.week()
-            _state.update { current ->
-                when (result) {
-                    is NetworkResult.Success -> UpcomingSnapshot(workouts = result.value, fetchedAtMillis = nowMillis())
-
-                    is NetworkResult.Failure -> {
-                        val error = UpcomingError.of(result.error)
-                        if (error == UpcomingError.UNAUTHORIZED) {
-                            // Clé refusée : on n'affiche plus les séances d'un compte qui n'est plus accessible.
-                            UpcomingSnapshot(error = error)
-                        } else {
-                            current.copy(error = error, loading = false)
-                        }
-                    }
-                }
+            var answered = false
+            try {
+                val result = source.week()
+                answered = true
+                apply(result)
+            } finally {
+                // BUG-028 : requête annulée (accueil quitté) ⇒ ni chargement fantôme, ni minute consommée.
+                if (!answered) lastAttemptAt = last
+                _state.update { it.copy(loading = false) }
             }
         } finally {
             inFlight.unlock()
+        }
+    }
+
+    private fun apply(result: NetworkResult<List<PlannedWorkout>>) {
+        _state.update { current ->
+            when (result) {
+                is NetworkResult.Success -> UpcomingSnapshot(workouts = result.value, fetchedAtMillis = nowMillis())
+
+                is NetworkResult.Failure -> {
+                    val error = UpcomingError.of(result.error)
+                    if (error == UpcomingError.UNAUTHORIZED) {
+                        // Clé refusée : on n'affiche plus les séances d'un compte qui n'est plus accessible.
+                        UpcomingSnapshot(error = error)
+                    } else {
+                        current.copy(error = error, loading = false)
+                    }
+                }
+            }
         }
     }
 

@@ -172,6 +172,17 @@ class IntervalsDirectResultTest {
     }
 
     @Test
+    fun `calculation refused by the engine opens the form with the banner`() {
+        val vm = viewModel(ride.copy(durationMinutes = 10_000))
+        waitFor { vm.state.value.form != null && !vm.state.value.autoCalculating }
+
+        assertEquals(SessionStep.FORM, vm.state.value.step)
+        assertTrue(vm.state.value.intervals.incomplete)
+        assertFalse(vm.state.value.openedOnResult)
+        assertEquals(SessionField.DURATION, vm.state.value.firstErrorField)
+    }
+
+    @Test
     fun `ride with IF but no profile FTP opens the form`() {
         runBlocking { profiles.update { it.copy(ftpW = null) } }
         val vm = viewModel(ride)

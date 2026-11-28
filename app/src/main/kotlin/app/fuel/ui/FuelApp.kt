@@ -1,5 +1,6 @@
 package app.fuel.ui
 
+import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
@@ -15,6 +16,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -60,6 +62,7 @@ import app.fuel.feature.products.ProductEditorRoute
 import app.fuel.feature.products.ProductEditorViewModel
 import app.fuel.feature.products.ProductListRoute
 import app.fuel.feature.products.ProductListViewModel
+import app.fuel.feature.session.NEW_SESSION_FORM_KEY
 import app.fuel.feature.session.NewSessionRoute
 import app.fuel.feature.session.NewSessionViewModel
 import app.fuel.feature.session.SessionPrefill
@@ -212,15 +215,12 @@ fun MainScaffold() {
                                 onOpen = { item ->
                                     val saved = item.savedSessionId
                                     // CA4 : séance déjà enregistrée ⇒ on l'ouvre (pas de doublon).
-                                    navController.navigate(
-                                        if (saved !=
-                                            null
-                                        ) {
-                                            fuelingRoute(saved)
-                                        } else {
-                                            intervalsSessionRoute(item.workout.id)
-                                        }
-                                    )
+                                    val route = if (saved != null) {
+                                        fuelingRoute(saved)
+                                    } else {
+                                        intervalsSessionRoute(item.workout.id)
+                                    }
+                                    navController.navigate(route)
                                 },
                                 onRefresh = home::refresh,
                                 onConnect = { navController.navigate(SETTINGS_INTERVALS_ROUTE) },
@@ -300,9 +300,21 @@ fun MainScaffold() {
                 val container = appContainer()
                 val templateId = entry.arguments?.getLong(ARG_TEMPLATE)?.takeIf { it != NO_TEMPLATE }
                 // Ticket 022 : séance choisie sur l'accueil (id de l'événement seulement, lu dans le cache mémoire).
-                val intervalsWorkout = entry.arguments?.getString(ARG_INTERVALS)
-                    ?.takeIf { it.isNotEmpty() }
-                    ?.let { container.upcomingWorkouts.find(it) }
+                val intervalsId = entry.arguments?.getString(ARG_INTERVALS)?.takeIf { it.isNotEmpty() }
+                val intervalsWorkout = intervalsId?.let { container.upcomingWorkouts.find(it) }
+                // Séance absente du cache (liste vidée, déconnexion) et parcours non restauré : retour à l'accueil
+                // avec un message, plutôt qu'un formulaire vide.
+                if (intervalsId != null && intervalsWorkout == null &&
+                    !entry.savedStateHandle.contains(NEW_SESSION_FORM_KEY)
+                ) {
+                    val context = LocalContext.current
+                    val message = stringResource(R.string.upcoming_not_found)
+                    LaunchedEffect(entry) {
+                        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                        navController.popBackStack()
+                    }
+                    return@composable
+                }
                 // Séance « à partir d'un modèle » (ticket 013) : sport et durée du modèle, modifiables.
                 val prefill = templateId?.let {
                     SessionPrefill(

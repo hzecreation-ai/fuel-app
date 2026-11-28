@@ -210,7 +210,14 @@ class NewSessionViewModel(
             }
             calculate(silent = false)
             val onResult = _state.value.step == SessionStep.RESULT
-            _state.update { it.copy(autoCalculating = false, openedOnResult = onResult) }
+            // Calcul refusé par le moteur : formulaire avec le bandeau « Il manque des informations » (CA3c).
+            _state.update {
+                it.copy(
+                    autoCalculating = false,
+                    openedOnResult = onResult,
+                    intervals = it.intervals.copy(incomplete = !onResult)
+                )
+            }
             persist()
         }
     }
@@ -484,9 +491,12 @@ class NewSessionViewModel(
     }
 
     private companion object {
-        const val KEY_FORM = "new_session_form"
+        const val KEY_FORM = NEW_SESSION_FORM_KEY
         const val KEY_STEP = "new_session_step"
         const val KEY_RECORD = "new_session_saved_record"
         const val KEY_OPENED_ON_RESULT = "new_session_opened_on_result"
     }
 }
+
+/** Clé de la saisie dans le `SavedStateHandle` : sa présence signale un parcours restauré (ticket 022). */
+const val NEW_SESSION_FORM_KEY: String = "new_session_form"

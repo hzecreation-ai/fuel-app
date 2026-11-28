@@ -36,7 +36,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -196,7 +195,6 @@ class UpcomingQaTest {
         }
     }
 
-    @Ignore("BUG-028 : requête annulée ⇒ loading reste vrai et la minute est consommée")
     @Test
     fun `QA-I05 a cancelled request does not leave the section loading nor block the next automatic load`() = runTest {
         val source = HangingSource()
