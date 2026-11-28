@@ -25,6 +25,7 @@ import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.ProductType
 import app.fuel.data.repository.ProductRepository
 import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.ViewModelTracker
 import app.fuel.ui.theme.FuelTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -52,6 +53,15 @@ class ProductsScreenTest {
 
     private lateinit var db: FuelDatabase
     private lateinit var repository: ProductRepository
+    private val viewModels = ViewModelTracker()
+
+    private fun editor(
+        productId: Long? = null,
+        copyFromId: Long? = null,
+        savedState: SavedStateHandle = SavedStateHandle()
+    ) = viewModels.track(ProductEditorViewModel(repository, productId, copyFromId, savedState))
+
+    private fun list() = viewModels.track(ProductListViewModel(repository))
 
     // Sans argument : getString(id) (un « % » dans le texte ne passe pas par le formatage).
     private fun text(@StringRes id: Int, vararg args: Any): String = RuntimeEnvironment.getApplication().let {
@@ -65,7 +75,10 @@ class ProductsScreenTest {
     }
 
     @After
-    fun tearDown() = db.close()
+    fun tearDown() {
+        viewModels.stopAll()
+        db.close()
+    }
 
     private fun waitForText(value: String) = composeRule.waitUntil(timeoutMillis = 5_000) {
         composeRule.onAllNodesWithText(value).fetchSemanticsNodes().isNotEmpty()
@@ -73,7 +86,7 @@ class ProductsScreenTest {
 
     @Test
     fun `list shows generic products without brand and toggles a favorite`() {
-        val viewModel = ProductListViewModel(repository)
+        val viewModel = list()
         composeRule.setContent { FuelTheme { ProductListRoute(viewModel, onAdd = {}, onOpen = {}) } }
 
         composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.state.value.loaded }
@@ -107,7 +120,7 @@ class ProductsScreenTest {
         runBlocking {
             repository.add(ProductEntity(name = "Perso", type = ProductType.GEL, carbsG = 20.0, isFavorite = true))
         }
-        val viewModel = ProductListViewModel(repository)
+        val viewModel = list()
         composeRule.setContent { FuelTheme { ProductListRoute(viewModel, onAdd = {}, onOpen = {}) } }
 
         composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.state.value.loaded }
@@ -118,7 +131,7 @@ class ProductsScreenTest {
 
     @Test
     fun `a drink without volume flags the volume field after a save attempt`() {
-        val viewModel = ProductEditorViewModel(repository, savedState = SavedStateHandle())
+        val viewModel = editor(savedState = SavedStateHandle())
         composeRule.setContent { FuelTheme { ProductEditorRoute(viewModel, onExit = {}) } }
 
         waitForText(text(R.string.product_name))
@@ -138,7 +151,7 @@ class ProductsScreenTest {
 
     @Test
     fun `creating a product with a decimal comma`() {
-        val viewModel = ProductEditorViewModel(repository, savedState = SavedStateHandle())
+        val viewModel = editor(savedState = SavedStateHandle())
         var exited = false
         composeRule.setContent { FuelTheme { ProductEditorRoute(viewModel, onExit = { exited = true }) } }
 
@@ -168,7 +181,7 @@ class ProductsScreenTest {
     fun `deleting asks for confirmation`() {
         val id =
             runBlocking { repository.add(ProductEntity(name = "Barre perso", type = ProductType.BAR, carbsG = 35.0)) }
-        val viewModel = ProductEditorViewModel(repository, productId = id, savedState = SavedStateHandle())
+        val viewModel = editor(productId = id, savedState = SavedStateHandle())
         var exited = false
         composeRule.setContent { FuelTheme { ProductEditorRoute(viewModel, onExit = { exited = true }) } }
 
@@ -190,7 +203,7 @@ class ProductsScreenTest {
     @Test
     fun `a generic product opens as a copy, without delete button`() {
         val gel = runBlocking { repository.products.first() }.first { it.name == "Gel 25 g" }
-        val viewModel = ProductEditorViewModel(repository, productId = gel.id, savedState = SavedStateHandle())
+        val viewModel = editor(productId = gel.id, savedState = SavedStateHandle())
         composeRule.setContent { FuelTheme { ProductEditorRoute(viewModel, onExit = {}) } }
 
         waitForText(text(R.string.product_copy_info))
@@ -211,7 +224,7 @@ class ProductsScreenTest {
     fun `a personal product is edited in place, or duplicated into a new product (ticket 027 CA4)`() {
         val id =
             runBlocking { repository.add(ProductEntity(name = "Gel perso", type = ProductType.GEL, carbsG = 20.0)) }
-        val viewModel = ProductEditorViewModel(repository, productId = id, savedState = SavedStateHandle())
+        val viewModel = editor(productId = id, savedState = SavedStateHandle())
         var exited = false
         composeRule.setContent { FuelTheme { ProductEditorRoute(viewModel, onExit = { exited = true }) } }
 
@@ -232,7 +245,7 @@ class ProductsScreenTest {
     fun `saving an edited personal product says it was modified (ticket 027 CA4)`() {
         val id =
             runBlocking { repository.add(ProductEntity(name = "Gel perso", type = ProductType.GEL, carbsG = 20.0)) }
-        val viewModel = ProductEditorViewModel(repository, productId = id, savedState = SavedStateHandle())
+        val viewModel = editor(productId = id, savedState = SavedStateHandle())
         var exited = false
         composeRule.setContent { FuelTheme { ProductEditorRoute(viewModel, onExit = { exited = true }) } }
 
