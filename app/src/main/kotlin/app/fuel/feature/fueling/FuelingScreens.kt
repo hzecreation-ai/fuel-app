@@ -268,6 +268,22 @@ fun FuelingContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+        // BUG-031 : produits modifiés depuis l'enregistrement du plan ; le plan affiché suit déjà les nouvelles valeurs.
+        if (state.savedPlanOutdated) {
+            Card(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(stringResource(R.string.fueling_products_changed))
+                    Button(
+                        onClick = requestSave,
+                        enabled = state.canSave,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp)
+                            .heightIn(min = 48.dp)
+                    ) { Text(stringResource(R.string.fueling_products_update)) }
+                }
+            }
+        }
 
         Section(R.string.fueling_gauges)
         val evaluation = state.evaluation

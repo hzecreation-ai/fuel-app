@@ -20,6 +20,20 @@ class FuelingPlanTest {
     private val drink = ProductEntity(id = 2, name = "Bidon", type = ProductType.DRINK, carbsG = 30.0, volumeMl = 500.0)
 
     @Test
+    fun `plan lines follow the current library values, homemade and missing products keep their snapshot (BUG-031)`() {
+        val gel = ProductEntity(id = 7, name = "Gel", type = ProductType.GEL, carbsG = 25.0, sodiumMg = 100.0)
+        val homemade = PlanItem("h1", null, ProductSnapshot("Maison", ProductType.HOMEMADE_GEL, 30.0), 2.0)
+        val orphan = PlanItem("p9", 9, ProductSnapshot("Disparu", ProductType.BAR, 40.0), 1.0)
+        val lines = listOf(PlanItem.of(gel, 2.0), homemade, orphan)
+
+        assertTrue(FuelingPlanOps.withCurrentProducts(lines, listOf(gel)) === lines)
+        val updated = FuelingPlanOps.withCurrentProducts(lines, listOf(gel.copy(sodiumMg = 300.0)))
+        assertEquals(300.0, updated[0].snapshot.sodiumMg!!, 0.0)
+        assertEquals(2.0, updated[0].quantity, 0.0)
+        assertEquals(lines.drop(1), updated.drop(1))
+    }
+
+    @Test
     fun `adding, increasing and decreasing keep one line per product`() {
         var lines = FuelingPlanOps.adjust(emptyList(), "p1", 1.0, PlanItem.of(gel, 0.0))
         lines = FuelingPlanOps.adjust(lines, "p1", 1.0)
