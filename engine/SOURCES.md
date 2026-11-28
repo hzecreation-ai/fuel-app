@@ -1,0 +1,216 @@
+# Sources du moteur de calcul (`:engine`)
+
+Chaque valeur par défaut de `EngineParameters` cite sa source dans son KDoc ; ce fichier les regroupe.
+Les formules sont réimplémentées à partir des publications ; aucun texte ni design de Bike Fuel n'est repris (R7).
+
+## Vélo avec puissance (CAL-1, ticket 003, moteur v1)
+
+### Méthode de base
+- **Adam Pulford, CTS (Carmichael Training Systems)** — dimensionner l'apport glucidique à partir des kJ du
+  capteur de puissance (kJ/h ≈ kcal/h), de la part glucidique selon l'intensité et d'une fraction à remplacer.
+  - trainright.com, articles de CTS sur l'alimentation à l'effort (ex. https://trainright.com/is-high-carbohydrate-fueling-unhealthy/).
+  - Podcast *The Time-Crunched Cyclist*, ép. 200 « How to Personalize Fueling and Training with Kilojoules »
+    (https://buzzsprout.com/813266/episodes/15236385-episode-200-how-to-personalize-fueling-and-training-with-kilojoules) et « A Scalable Carb Fueling Plan Based on Effort »
+    (https://trainright.buzzsprout.com/813266/episodes/19476517).
+  - **[INCERTAIN]** les pourcentages exacts utilisés par Pulford n'ont pas été vérifiés : les tables du projet
+    sont une calibration propre (ci-dessous), pas une reprise.
+
+### kJ mécaniques ≈ kcal (`kcalPerMechanicalKj = 1,0`)
+- Ettema G., Lorås H. W. (2009). Efficiency in cycling: a review. *Eur J Appl Physiol* 106:1-14 — rendement brut
+  ≈ 20–25 %. Avec ≈ 24 % : 1 kJ mécanique ≈ 4,17 kJ métaboliques ≈ 1,0 kcal.
+
+### 4 kcal par gramme de glucides (`kcalPerGramCarb = 4`)
+- FAO (2003). *Food energy — methods of analysis and conversion factors*. Food and Nutrition Paper 77 (coefficients d'Atwater).
+
+### Part glucidique selon l'IF (`DEFAULT_CARB_SHARE_BY_IF`)
+- Brooks G. A., Mercier J. (1994). Balance of carbohydrate and lipid utilization during exercise: the
+  "crossover" concept. *J Appl Physiol* 76:2253-2261.
+- Romijn J. A. et al. (1993). Regulation of endogenous fat and carbohydrate metabolism in relation to exercise
+  intensity and duration. *Am J Physiol* 265:E380-E391.
+- van Loon L. J. C. et al. (2001). The effects of increasing exercise intensity on muscle fuel utilisation in
+  humans. *J Physiol* 536:295-304.
+- Paliers : calibration du projet (CAL-1 CA2), **validés par le porteur (D1 vélo, 25/11/2026)**.
+
+### Facteur de remplacement selon la durée (`DEFAULT_REPLACEMENT_FACTOR_BY_DURATION`)
+- Jeukendrup A. (2014). A step towards personalized sports nutrition: carbohydrate intake during exercise.
+  *Sports Med* 44(Suppl 1):S25-S33.
+- Thomas D. T., Erdman K. A., Burke L. M. (2016). ACSM/AND/DC joint position statement: Nutrition and athletic
+  performance. *Med Sci Sports Exerc* 48:543-568.
+- Ces références servent de **repères de comparaison**, pas de règle appliquée : elles donnent des g/h par
+  durée, indépendamment de la puissance. Notre méthode part de la dépense mesurée, donc de la puissance absolue :
+  proche des repères à FTP 210 W et intensité modérée, elle peut les dépasser à haute intensité ou haute FTP
+  (jusqu'au plafond doux de 120 g/h) et rester en dessous pour un effort faible.
+- Paliers : calibration du projet (1 h 25 ⇒ 0,44, cas CAL-1 CA2), **validés par le porteur (D1 vélo, 25/11/2026)**.
+
+### Plafond doux 120 g/h (`softCapGramsPerHour`)
+- Viribay A. et al. (2020). Effects of 120 g/h of carbohydrates intake during a mountain marathon on
+  exercise-induced muscle damage in elite runners. *Nutrients* 12(5):1367.
+- Podlogar T., Wallis G. A. (2022). New horizons in carbohydrate research and application for endurance
+  athletes. *Sports Med* 52(Suppl 1):5-23.
+
+### Garde-fous de saisie
+- FTP 50–600 W, VI 1–2, durée 0–24 h, IF ≤ 1,5 : bornes de plausibilité fixées par le projet (ticket 003).
+- Travail prévu (joules) : rejeté si non fini ou si la Pmoy implicite dépasse 1,5 × FTP ; avertissement si la
+  Pmoy implicite dépasse NP de plus de 5 % ou passe sous NP / 2 (moins 5 %). Bornes du projet (BUG-001).
+
+## Course, trail, vélo sans capteur (CAL-2, ticket 004, moteur v1) — estimation, à valider (D1 course)
+
+### Méthode
+Matrice paramétrable **durée × indice d'intensité → g/h** (`PerceivedEffortParameters.DEFAULT_MATRIX`), même
+matrice pour les trois sports ; interpolation bilinéaire bornée. Aucune dépense n'est mesurée : résultat présenté
+comme une **estimation** (R6, Q5 ; hypothèse `PERCEIVED_EFFORT_ESTIMATE`). Formes et paliers : **calibration du
+projet** à partir des références ci-dessous, non reprise d'une source unique.
+
+### Forme par durée (repères publiés)
+- Jeukendrup A. E. (2014). A step towards personalized sports nutrition: carbohydrate intake during exercise.
+  *Sports Med* 44(Suppl 1):S25-S33. doi:10.1007/s40279-014-0148-z —
+  https://pubmed.ncbi.nlm.nih.gov/24791914/ (texte intégral : https://pmc.ncbi.nlm.nih.gov/articles/PMC4008807).
+  Vérifié : petites quantités / rinçage de bouche vers 1 h, ≈ 60 g/h pour 2–3 h, ≈ 90 g/h (multi-transporteurs)
+  pour l'ultra-endurance, recommandations à abaisser à faible intensité absolue, indépendantes du poids.
+- Thomas D. T., Erdman K. A., Burke L. M. (2016). ACSM/AND/DC joint position statement: Nutrition and athletic
+  performance. *Med Sci Sports Exerc* 48:543-568 (aussi *J Acad Nutr Diet* 116:501-528,
+  doi:10.1016/j.jand.2015.12.006). Fourchettes utilisées (30–60 g/h pour 1–2,5 h, jusqu'à 90 g/h au-delà de
+  2,5–3 h ; récupération ≈ 1,0–1,2 g/kg/h les 4 premières heures) : **[INCERTAIN]** relues dans des sources
+  secondaires, le texte intégral n'a pas pu être lu.
+
+### Modulation par l'intensité
+- Romijn 1993 et van Loon 2001 (voir la section vélo) : la part des lipides est plus forte à faible intensité.
+- Jeukendrup 2014 (ci-dessus) : recommandations à abaisser à faible intensité absolue.
+
+### Écart entre sources (à trancher par le porteur, D1 course)
+- Entre 1,5 et 2 h, les lignes Tempo, Seuil et Course de la matrice (35–60 g/h) **dépassent le repère de
+  Jeukendrup 2014** (≤ ≈ 30 g/h pour 1–2 h) et ne s'appuient que sur la fourchette ACSM 2016 (30–60 g/h pour
+  1–2,5 h), elle-même **[INCERTAIN]** (relue via des sources secondaires). Valeurs inchangées en attendant la décision.
+
+### Échelle d'intensité (indice commun = équivalent RPE 1–10)
+- Borg G. A. (1982). Psychophysical bases of perceived exertion. *Med Sci Sports Exerc* 14(5):377-381 (échelle CR10).
+- Foster C. et al. (2001). A new approach to monitoring exercise training. *J Strength Cond Res* 15(1):109-115 —
+  https://pubmed.ncbi.nlm.nih.gov/11708692/ (CR10 modifiée : 3 « modéré », 5 « dur », 7 « très dur »,
+  10 « maximal »).
+- Correspondance niveau → indice (Très facile 2, Facile 3, Tempo 5, Seuil 7, Course 8) : **choix du projet**.
+
+### Plafond doux 90 g/h (course, trail, vélo sans capteur)
+- Jeukendrup 2014 (≈ 90 g/h pour l'ultra-endurance).
+- Pfeiffer B. et al. (2012). Nutritional intake and gastrointestinal problems during competitive endurance
+  events. *Med Sci Sports Exerc* 44(2):344-351. doi:10.1249/MSS.0b013e31822dc809 —
+  https://pubmed.ncbi.nlm.nih.gov/21775906/ — étude de terrain **multi-épreuves** (marathon, Ironman, demi-Ironman,
+  course cycliste ; apports 6–136 g/h) : en Ironman, apports plus élevés associés à plus de nausées et flatulences,
+  mais à des temps plus rapides. Elle n'établit pas de seuil propre à la course à pied : rester sous les 120 g/h du
+  vélo est un **choix de prudence du projet**.
+
+### Estimation de durée en trail (CAL-2 CA2)
+- ITRA, « kilomètre-effort » = km + D+ (m) / 100 — https://itra.run/About/DiscoverTrailRunning (page refusée au
+  robot, 403 ; définition confirmée par des sources secondaires, ex. https://www.campus.coach/blog/kilometre-effort-trail).
+  L'ITRA s'en sert pour classer les courses, **pas pour prédire un temps** : l'usage pour estimer une durée est un
+  choix du projet.
+- Scarf P. (2007). Route choice in mountain navigation, Naismith's rule, and the equivalence of distance and
+  climb. *J Sports Sci* 25(7):719-726. doi:10.1080/02640410600874906 — équivalence 1:8 (hommes) à 1:10 (femmes)
+  d'après des records de course en montagne (règle de Naismith : 7,92).
+- Vitesse par défaut 8 km-effort/h : **hypothèse du projet** (traileur amateur), à valider / personnaliser.
+
+## Récupération (CAL-3, ticket 004) — à valider
+- Défaut 24–30 g dans les 15 min : base fonctionnelle de Bike Fuel citée par CAL-3 CA1 (aucun texte repris).
+- Repère : Kerksick C. M. et al. (2017). International Society of Sports Nutrition position stand: nutrient
+  timing. *J Int Soc Sports Nutr* 14:33 — https://pmc.ncbi.nlm.nih.gov/articles/PMC5596471 (vérifié : récupération
+  rapide < 4 h ⇒ ≈ 1,2 g/kg/h ; 0,6–1,0 g/kg dans les 30 premières minutes ; sinon le moment de la prise importe
+  nettement moins si l'apport quotidien suffit). Le défaut du projet est donc une première collation.
+
+## Eau et sodium (HYD-1, ticket 005, moteur v1) — estimation prudente, à valider (D1 hydratation/sodium)
+
+### Principe et objectif de déficit (2 %)
+- Sawka M. N. et al. (2007). American College of Sports Medicine position stand. Exercise and fluid replacement.
+  *Med Sci Sports Exerc* 39(2):377-390 — https://pubmed.ncbi.nlm.nih.gov/17277604/. Vérifié (résumé) : objectif
+  d'éviter un déficit > 2 % du poids ; sudation et électrolytes très variables ⇒ plans individualisés ; pesée
+  avant/après pour estimer sa sudation. **[INCERTAIN]** fourchettes « 0,4–0,8 L/h » et « 20–30 mEq/L de sodium »
+  (texte intégral non lu, 403) : citées seulement comme repères de comparaison.
+- Thomas, Erdman & Burke 2016 (voir CAL-2) : reprend l'objectif < 2 % [INCERTAIN, texte intégral non lu].
+
+### Hyponatrémie : jamais plus d'eau que la perte (R5)
+- Hew-Butler T. et al. (2015). Statement of the 3rd International Exercise-Associated Hyponatremia Consensus
+  Development Conference, Carlsbad, 2015. *Clin J Sport Med* 25(4):303-320, doi:10.1097/JSM.0000000000000221
+  (aussi *Br J Sports Med* 49:1432-1446). Vérifié (sources secondaires, page BJSM 403) : la surconsommation de
+  boissons hypotoniques est la cause principale ; boire selon la soif est la stratégie individuelle la plus sûre.
+- Hoffman M. D., Stuempfle K. J. (2015). Sodium supplementation and exercise-associated hyponatremia during prolonged
+  exercise. *Med Sci Sports Exerc* 47(9):1781-1787 — https://pubmed.ncbi.nlm.nih.gov/25551404/ (Western States
+  161 km : la surhydratation, non le manque de sodium, caractérise les cas). Auteurs et pages vérifiés (Europe PMC).
+- Choix du projet qui en découlent : eau ≤ 80 % de la perte estimée (marge d'erreur de l'estimation) ; le
+  plancher de 300 mL/h cède devant cette limite ; contrôle de plan `PLANNED_WATER_ABOVE_SWEAT_LOSS`.
+
+### Taux de sudation (profils) et variabilité
+- Barnes K. A. et al. (2019). Normative data for sweating rate, sweat sodium concentration, and sweat sodium loss
+  in athletes: an update and analysis by sport. *J Sports Sci* 37:2356-2366 —
+  https://www.gssiweb.org/research/article/normative-data-for-sweating-rate-sweat-sodium-concentration-and-sweat-sodium-loss-in-athletes-an-update-and-analysis-by-sport
+  (vérifié : endurance 1,28 ± 0,57 L/h ; football US 1,51 ; basket 0,95 ; football 0,94).
+- Baker L. B. (2017). Sweating rate and sweat sodium concentration in athletes: a review of methodology and
+  intra/interindividual variability. *Sports Med* 47(Suppl 1):111-128 — https://pmc.ncbi.nlm.nih.gov/articles/PMC5371639/
+  (vérifié : sudation pilotée surtout par la charge thermique ; intensité et environnement parmi les facteurs ; la
+  concentration sodée croît avec le débit de sueur).
+- Profils 500 / 800 / 1 200 mL/h aux conditions de référence, facteurs température / humidité / intensité / poids :
+  **calibration du projet** (pentes non tirées d'une source unique) [INCERTAIN].
+
+### Concentration sodée de la sueur
+- Baker L. B. et al. (2016). Normative data for regional sweat sodium concentration and whole-body sweating rate
+  in athletes. *J Sports Sci* 34(4):358-368 (Baker, Barnes, Anderson, Passe, Stofan) — https://pubmed.ncbi.nlm.nih.gov/26070030/ (vérifié sur l'abstract via Europe PMC, revue M10 : [Na+] corps
+  entier prédite 35,9 ± 10,4 mmol/L, 18,2–70,8 ; ≈ 825 mg/L avec 23 mg/mmol).
+- Défauts 500 / 850 / 1 300 mg/L : choix du projet autour de cette distribution.
+
+### Garde-fous 300–1 200 mL/h et 200–1 500 mg/h
+- Hypothèse des besoins (HYD-1 CA2), conservée ; **pas de source unique** les fixant [INCERTAIN]. Le plafond
+  d'eau reste sous les débits de sudation élevés mesurés (> 1,5 L/h) et la perte estimée prime toujours.
+
+### Contrôle d'un plan de boisson (ticket 006)
+- Seuils « beaucoup d'eau » 600 mL/h, « peu de sodium » 300 mg/L, séance ≥ 2 h : **choix du projet**. Rappel :
+  ajouter du sodium ne protège pas d'un excès d'eau (Hew-Butler 2015 ; Hoffman 2015).
+
+### Corrections après revue (ticket 005)
+- Plafond de perte sudorale estimée 3 000 mL/h : **choix du projet [INCERTAIN]** (au-delà des débits rapportés chez
+  la plupart des athlètes, Barnes 2019 ; borne de plausibilité, avertissement `SWEAT_LOSS_CAPPED`).
+- Plancher sodium effectif = min(200 mg/h, eau × concentration sudorale maximale) : ne jamais conseiller une
+  concentration plus forte que la sueur la plus salée (choix du projet).
+- Facteur poids : plus de borne basse au-dessus de poids minimal / référence (une personne légère ne se voit jamais
+  attribuer la sudation d'une personne plus lourde) ; borne haute 1,35 conservée (choix du projet).
+- Chaleur humide : avertissement dès 27 °C si humidité ≥ 70 % (choix du projet, à valider par le porteur).
+- Durée minimale 1 min (BUG-003).
+
+## Composition du ravito et gels maison (RAV-2, RAV-3, ticket 006) — à valider (D1)
+
+### Transporteurs multiples (glucose > 60 g/h ⇒ fructose)
+- Jeukendrup 2014 (voir CAL-1) — vérifié : une seule source de glucides est oxydée à ≈ 60 g/h ; au-delà, mélanges
+  à transporteurs multiples (glucose + fructose). Seuil `singleTransporterGlucoseLimitGramsPerHour = 60`.
+- Les glucides d'un produit dont le ratio n'est pas connu comptent comme glucose (choix prudent du projet).
+
+### Ratio maltodextrine:fructose 1:0,8 (gels maison, PRO-2)
+- O'Brien W. J., Stannard S. R., Clarke J. A., Rowlands D. S. (2013). Fructose-maltodextrin ratio governs exogenous
+  and other CHO oxidation and performance. *Med Sci Sports Exerc* 45(9):1814-1824 —
+  https://pubmed.ncbi.nlm.nih.gov/23949097/ (vérifié, abstract : ratio 0,8 > 0,5 et 1,25 pour l'oxydation exogène
+  et la puissance de sprint ; auteurs et pages vérifiés via Europe PMC).
+- O'Brien W. J., Rowlands D. S. (2011). Fructose-maltodextrin ratio in a carbohydrate-electrolyte solution
+  differentially affects exogenous carbohydrate oxidation rate, gut comfort, and performance. *Am J Physiol
+  Gastrointest Liver Physiol* 300(1):G181-G189 — https://pubmed.ncbi.nlm.nih.gov/21071509/
+  (oxydation 1,04 / 1,14 / 1,05 g/min pour 0,5 / 0,8 / 1,25 ; meilleur confort digestif à 0,8). Référence vérifiée
+  via Europe PMC (revue 006, M4 : corrige « Endocrinol Metab »).
+
+### Concentration des boissons (indicateur de l'osmolalité)
+- Kerksick et al. 2017 (voir récupération) — vérifié : solution glucides-électrolytes à 6–8 % pendant l'effort
+  prolongé ⇒ avertissement au-delà de 80 g/L. L'osmolalité n'est pas calculée (dépend du type de glucides) :
+  le g/L est un indicateur simplifié, choix du projet.
+- Sodium d'une boisson > 1 500 mg/L (≈ 65 mmol/L) : au-delà de la sueur la plus salée usuelle (Baker 2016,
+  18–71 mmol/L) — choix du projet.
+
+### Gels maison
+- Sel : 1 g de NaCl contient 1 000 × 22,99 / 58,44 ≈ 393 mg de sodium (masses molaires, donnée de chimie).
+- Teneur en glucides : maltodextrine 95 %, fructose 100 % — **[INCERTAIN]**, à lire sur l'étiquette.
+- Eau suggérée 0,6 mL par g de glucides (gel épais) — **choix du projet [INCERTAIN]**.
+
+### Jauges et proposition
+- ± 10 % (RAV-2 CA1, hypothèse des besoins) ; proposition gloutonne déterministe (architecture §6.5) ; plafond
+  d'eau conseillé du ticket 005 jamais dépassé par une proposition.
+- Plafonds de la proposition (revue 006, BUG-006 à 008) : glucides ≤ 120 g/h, sodium ≤ 1 500 mg/h, eau ≤ plafond
+  conseillé (ou 1 200 mL/h sans estimation hydratation) ; cible glucides acceptée jusqu'à 150 g/h — choix du projet.
+
+## Échéancier des prises (RAV-4, ticket 007) — à valider (D1)
+- Intervalle 20 min, aucune prise de glucides dans les 10 premières ni les 15 dernières minutes : **hypothèses des
+  besoins** (RAV-4 CA1–CA2), sans source unique. Repère : de petites prises régulières sont l'usage courant pour
+  atteindre un débit horaire (Jeukendrup 2014 raisonne en g/h) — l'intervalle reste réglable (5–120 min).
+- Libellés ≤ 40 caractères : contrainte d'affichage des montres et compteurs (RAP-2 CA2), pas une source
+  scientifique.

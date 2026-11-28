@@ -1,0 +1,147 @@
+package app.fuel.feature.profile
+
+import app.fuel.data.model.Sport
+import app.fuel.data.model.SweatProfile
+import app.fuel.data.model.UserProfile
+import app.fuel.engine.EngineParameters
+import java.math.BigDecimal
+import java.math.RoundingMode
+import kotlin.math.ceil
+import kotlin.math.floor
+
+/**
+ * Bornes de saisie du profil (PRO-1 CA2, PRO-2 CA1). FTP et poids reprennent les garde-fous du moteur
+ * (`EngineParameters.DEFAULT`) : une valeur acceptée ici est toujours acceptée par le calcul.
+ */
+object ProfileLimits {
+    val FTP_W: IntRange = EngineParameters.DEFAULT.cycling.let {
+        ceil(it.minFtpWatts).toInt()..floor(it.maxFtpWatts).toInt()
+    }
+    val WEIGHT_KG: ClosedFloatingPointRange<Double> =
+        EngineParameters.DEFAULT.hydration.let { it.minBodyMassKg..it.maxBodyMassKg }
+    val GEL_RATIO_FRUCTOSE: ClosedFloatingPointRange<Double> = 0.0..1.0
+
+    /** Pas du curseur de ratio (1:0, 1:0,05 … 1:1). */
+    const val GEL_RATIO_STEP: Double = 0.05
+}
+
+/** Erreur d'un champ numérique ; le texte est choisi par l'écran (ENF-6). */
+enum class FieldError {
+    /** Ce n'est pas un nombre valide (pour la FTP : pas un nombre entier). */
+    NOT_A_NUMBER,
+
+    /** Nombre hors des bornes autorisées. */
+    OUT_OF_RANGE
+}
+
+/**
+ * Saisie du profil, telle que tapée (texte brut pour la FTP et le poids). Partagée par l'accueil et l'écran
+ * Profil des Réglages. Les champs vides sont facultatifs.
+ */
+data class ProfileForm(
+    val mainSport: Sport? = null,
+    val otherSports: Set<Sport> = emptySet(),
+    val ftpText: String = "",
+    val weightText: String = "",
+    val sweatProfile: SweatProfile = SweatProfile.MEDIUM,
+    val gelRatioFructose: Double = UserProfile.DEFAULT_GEL_RATIO_FRUCTOSE
+) {
+    /** Tous les sports pratiqués (sport principal compris). */
+    val sports: Set<Sport> get() = otherSports + listOfNotNull(mainSport)
+
+    val ftpError: FieldError? get() = parseFtp(ftpText).exceptionOrNull()?.let { (it as FieldException).error }
+    val weightError: FieldError? get() = parseWeight(weightText).exceptionOrNull()?.let { (it as FieldException).error }
+
+    /** Le formulaire peut être enregistré : sport principal choisi, FTP et poids vides ou valides. */
+    val isValid: Boolean get() = mainSport != null && ftpError == null && weightError == null
+
+    /** Change le sport principal ; l'ancien reste pratiqué (il passe dans les autres sports). */
+    fun withMainSport(sport: Sport): ProfileForm =
+        copy(mainSport = sport, otherSports = otherSports - sport + listOfNotNull(mainSport?.takeIf { it != sport }))
+
+    /** Coche / décoche un sport secondaire ; le sport principal reste toujours pratiqué. */
+    fun toggleSport(sport: Sport): ProfileForm = when {
+        sport == mainSport -> this
+        sport in otherSports -> copy(otherSports = otherSports - sport)
+        else -> copy(otherSports = otherSports + sport)
+    }
+
+    fun withGelRatio(value: Double): ProfileForm = copy(gelRatioFructose = roundRatio(value))
+
+    /**
+     * Applique le formulaire au [profile] existant (les autres champs, dont l'avertissement accepté, sont
+     * conservés). Lève [IllegalStateException] si le formulaire n'est pas valide : une valeur hors bornes n'est
+     * jamais enregistrée (PRO-1 CA2).
+     */
+    fun applyTo(profile: UserProfile): UserProfile {
+        check(isValid) { "Invalid profile form" }
+        return profile.copy(
+            mainSport = mainSport,
+            sports = sports,
+            ftpW = parseFtp(ftpText).getOrThrow(),
+            weightKg = parseWeight(weightText).getOrThrow(),
+            sweatProfile = sweatProfile,
+            gelRatioFructose = gelRatioFructose
+        )
+    }
+
+    companion object {
+        /** Formulaire pré-rempli depuis un profil enregistré. */
+        fun from(profile: UserProfile): ProfileForm = ProfileForm(
+            mainSport = profile.mainSport,
+            otherSports = profile.sports - setOfNotNull(profile.mainSport),
+            ftpText = profile.ftpW?.toString().orEmpty(),
+            weightText = profile.weightKg?.let(::formatWeight).orEmpty(),
+            sweatProfile = profile.sweatProfile,
+            gelRatioFructose = roundRatio(profile.gelRatioFructose)
+        )
+
+        /** Entier, signe moins toléré (un nombre négatif est « hors bornes », pas « pas un nombre »). */
+        private val INTEGER = Regex("""^-?\d+$""")
+
+        /** Décimal simple : chiffres, éventuellement une virgule ou un point puis des chiffres (pas de « 1e2 »). */
+        private val DECIMAL = Regex("""^-?\d+([.,]\d+)?$""")
+
+        /** FTP en W, nombre entier ; vide = non renseignée. */
+        fun parseFtp(text: String): Result<Int?> {
+            val trimmed = text.trim()
+            if (trimmed.isEmpty()) return Result.success(null)
+            if (!INTEGER.matches(trimmed)) return failure(FieldError.NOT_A_NUMBER)
+            // Trop de chiffres pour un Int : traité comme une saisie invalide (cas QA P-U01).
+            val value = trimmed.toIntOrNull() ?: return failure(FieldError.NOT_A_NUMBER)
+            return if (value in ProfileLimits.FTP_W) Result.success(value) else failure(FieldError.OUT_OF_RANGE)
+        }
+
+        /**
+         * Poids en kg, virgule ou point décimal ; vide = non renseigné. Les bornes sont vérifiées sur la valeur
+         * **saisie** (29,96 est refusé), puis la valeur est arrondie à 0,1 kg pour l'enregistrement.
+         */
+        fun parseWeight(text: String): Result<Double?> {
+            val trimmed = text.trim()
+            if (trimmed.isEmpty()) return Result.success(null)
+            if (!DECIMAL.matches(trimmed)) return failure(FieldError.NOT_A_NUMBER)
+            val raw = BigDecimal(trimmed.replace(',', '.'))
+            val min = BigDecimal.valueOf(ProfileLimits.WEIGHT_KG.start)
+            val max = BigDecimal.valueOf(ProfileLimits.WEIGHT_KG.endInclusive)
+            if (raw < min || raw > max) return failure(FieldError.OUT_OF_RANGE)
+            return Result.success(raw.setScale(1, RoundingMode.HALF_UP).toDouble())
+        }
+
+        /** 70.0 → « 70 », 61.5 → « 61,5 » (séparateur décimal français). */
+        fun formatWeight(value: Double): String =
+            BigDecimal.valueOf(value).setScale(1, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+                .replace('.', ',')
+
+        /** Ramène le ratio dans [0 ; 1] au pas de [ProfileLimits.GEL_RATIO_STEP]. */
+        fun roundRatio(value: Double): Double {
+            val steps = Math.round(value / ProfileLimits.GEL_RATIO_STEP)
+            val rounded = BigDecimal.valueOf(steps).multiply(BigDecimal.valueOf(ProfileLimits.GEL_RATIO_STEP))
+                .setScale(2, RoundingMode.HALF_UP).toDouble()
+            return rounded.coerceIn(ProfileLimits.GEL_RATIO_FRUCTOSE)
+        }
+
+        private fun failure(error: FieldError): Result<Nothing> = Result.failure(FieldException(error))
+    }
+}
+
+private class FieldException(val error: FieldError) : IllegalArgumentException(error.name)

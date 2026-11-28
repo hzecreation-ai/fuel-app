@@ -1,0 +1,73 @@
+package app.fuel.data.db
+
+import android.content.Context
+import androidx.room.AutoMigration
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.TypeConverters
+import androidx.sqlite.db.SupportSQLiteDatabase
+import app.fuel.data.db.dao.PlanTemplateDao
+import app.fuel.data.db.dao.ProductDao
+import app.fuel.data.db.dao.SessionDao
+import app.fuel.data.db.entity.FeedbackEntity
+import app.fuel.data.db.entity.PlanTemplateEntity
+import app.fuel.data.db.entity.PlanTemplateItemEntity
+import app.fuel.data.db.entity.ProductEntity
+import app.fuel.data.db.entity.ScheduledIntakeEntity
+import app.fuel.data.db.entity.SessionEntity
+import app.fuel.data.db.entity.SessionItemEntity
+
+/**
+ * Base Room de l'appli (ADR 002, architecture §5.2).
+ *
+ * Schéma exporté dans `data/schemas/` (versionné) : toute évolution incrémente `version`, ajoute une migration
+ * (`AutoMigration` ou `Migration`) et son test (`MigrationTestHelper`) ; jamais de migration destructive.
+ */
+@Database(
+    entities = [
+        ProductEntity::class,
+        PlanTemplateEntity::class,
+        PlanTemplateItemEntity::class,
+        SessionEntity::class,
+        SessionItemEntity::class,
+        ScheduledIntakeEntity::class,
+        FeedbackEntity::class
+    ],
+    // v2 (ticket 012) : colonne `product.fructoseRatio` (nullable), migration automatique sans perte.
+    version = 2,
+    exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2)]
+)
+@TypeConverters(Converters::class)
+abstract class FuelDatabase : RoomDatabase() {
+    abstract fun productDao(): ProductDao
+
+    abstract fun planTemplateDao(): PlanTemplateDao
+
+    abstract fun sessionDao(): SessionDao
+
+    companion object {
+        /** Fichier de la base (`databases/fuel.db`), inclus dans la sauvegarde Android (R10). */
+        const val NAME: String = "fuel.db"
+
+        /** Base de l'appli ; à créer **une seule fois** par processus (conteneur `DataModule`). */
+        fun create(context: Context): FuelDatabase =
+            Room.databaseBuilder(context.applicationContext, FuelDatabase::class.java, NAME)
+                .addCallback(seedCallback(context.applicationContext))
+                .build()
+
+        /** Base en mémoire pour les tests, avec les mêmes produits pré-remplis. */
+        fun createInMemory(context: Context): FuelDatabase =
+            Room.inMemoryDatabaseBuilder(context.applicationContext, FuelDatabase::class.java)
+                .addCallback(seedCallback(context.applicationContext))
+                .build()
+
+        /** Pré-remplissage des produits génériques à la création de la base (RAV-1 CA2). */
+        private fun seedCallback(context: Context) = object : Callback() {
+            override fun onCreate(db: SupportSQLiteDatabase) {
+                BuiltInProducts.insertInto(db, BuiltInProducts.all(context))
+            }
+        }
+    }
+}

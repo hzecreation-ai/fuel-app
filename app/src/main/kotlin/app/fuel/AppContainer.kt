@@ -1,0 +1,50 @@
+package app.fuel
+
+import android.content.Context
+import app.fuel.data.DataModule
+import app.fuel.feature.session.IntervalsPlannedWorkoutSource
+import app.fuel.feature.session.PlannedWorkoutSource
+import app.fuel.feature.settings.IntervalsConnectionTester
+import app.fuel.location.AndroidCoarseLocationProvider
+import app.fuel.location.CoarseLocationProvider
+import app.fuel.network.common.HttpClientFactory
+import app.fuel.network.intervals.IntervalsClient
+import app.fuel.network.weather.OpenMeteoClient
+import app.fuel.network.weather.WeatherProvider
+import app.fuel.reminders.ReminderController
+import io.ktor.client.HttpClient
+
+/**
+ * Conteneur de dépendances (DI manuelle, ADR 001), créé une seule fois par [FuelApplication].
+ *
+ * Les dépôts, clients HTTP et planificateurs y sont ajoutés par les tickets, sous forme de propriétés `by lazy`.
+ */
+class AppContainer(private val appContext: Context) {
+    /** Données locales (ticket 008) : base Room, DataStore du profil, dépôts. Une seule instance par processus. */
+    val data: DataModule by lazy { DataModule(appContext) }
+
+    /** Rappels pendant l'effort (ticket 002, PoC ; repris par le ticket 015). */
+    val reminderController: ReminderController by lazy { ReminderController(appContext) }
+
+    /** Client HTTP unique de l'appli (moteur OkHttp), partagé par Open-Meteo et Intervals.icu (ticket 018). */
+    val httpClient: HttpClient by lazy { HttpClientFactory.create() }
+
+    /** Météo automatique (ticket 011, ADR 005). */
+    val weatherProvider: WeatherProvider by lazy { OpenMeteoClient(httpClient) }
+
+    /** Client Intervals.icu (ticket 018, ADR 004) ; la clé est lue dans le coffre à chaque appel. */
+    val intervalsClient: IntervalsClient by lazy { IntervalsClient(httpClient) }
+
+    /** Séances planifiées des 7 prochains jours (écran Nouvelle séance). */
+    val plannedWorkouts: PlannedWorkoutSource by lazy {
+        IntervalsPlannedWorkoutSource(data.intervalsAccount, intervalsClient)
+    }
+
+    /** « Tester la connexion » (Réglages > Intervals.icu). */
+    val intervalsConnectionTester: IntervalsConnectionTester by lazy {
+        IntervalsConnectionTester { credentials, today -> intervalsClient.testConnection(credentials, today) }
+    }
+
+    /** Position approximative ponctuelle pour la météo (ticket 011). */
+    val locationProvider: CoarseLocationProvider by lazy { AndroidCoarseLocationProvider(appContext) }
+}

@@ -1,0 +1,419 @@
+package app.fuel.feature.session
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.fuel.data.model.PersistenceJson
+import app.fuel.data.model.Sport
+import app.fuel.data.model.UserProfile
+import app.fuel.data.model.WeatherSource
+import app.fuel.data.repository.ProfileRepository
+import app.fuel.data.repository.SessionRepository
+import app.fuel.engine.InputError
+import app.fuel.feature.session.SessionForm.Companion.prefilled
+import app.fuel.location.CoarseLocationProvider
+import app.fuel.network.common.NetworkResult
+import app.fuel.network.intervals.PlannedWorkout
+import app.fuel.network.weather.WeatherForecast
+import app.fuel.network.weather.WeatherProvider
+import java.time.Clock
+import java.time.Instant
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+
+/** Écran affiché dans le parcours « Nouvelle séance ». */
+enum class SessionStep { FORM, RESULT, DETAIL }
+
+/** Séance déjà enregistrée depuis ce parcours (BUG-014) : ce qui a été enregistré, et sous quel identifiant. */
+@Serializable
+data class SavedSessionRecord(val id: Long, val request: SessionRequest, val startAtMillis: Long)
+
+/** État du bouton d'enregistrement du résultat affiché. */
+enum class SaveStatus {
+    /** Rien d'enregistré depuis ce parcours : « Enregistrer la séance ». */
+    NEW,
+
+    /** Le résultat affiché est exactement la séance enregistrée : « Séance enregistrée » (désactivé). */
+    SAVED,
+
+    /** Une séance a été enregistrée, puis la saisie a changé : « Mettre à jour la séance » (même identifiant). */
+    CHANGED
+}
+
+/**
+ * @property form `null` tant que le profil n'est pas lu.
+ * @property showErrors erreurs de format affichées (après un premier « Calculer »).
+ * @property engineErrors erreurs renvoyées par le moteur au dernier calcul.
+ * @property errorFocusRequest incrémenté à chaque « Calculer » refusé : l'écran défile alors jusqu'à
+ * [firstErrorField] et lui donne le focus (BUG-016).
+ * @property calculation dernier résultat (écrans Résultat et Détail).
+ * @property calculationStartAtMillis départ (epoch ms) du résultat affiché.
+ * @property savedRecord séance enregistrée depuis ce parcours, s'il y en a une.
+ * @property weather état de « Récupérer la météo » (ticket 011) ; non sauvegardé (rien à restaurer).
+ * @property weatherAvailable bouton météo proposé (fournisseur et localisation branchés).
+ */
+data class NewSessionUiState(
+    val profile: UserProfile = UserProfile(),
+    val form: SessionForm? = null,
+    val step: SessionStep = SessionStep.FORM,
+    val showErrors: Boolean = false,
+    val engineErrors: List<InputError> = emptyList(),
+    val errorFocusRequest: Int = 0,
+    val firstErrorField: SessionField? = null,
+    val calculation: SessionCalculation? = null,
+    val calculationStartAtMillis: Long? = null,
+    val saving: Boolean = false,
+    val savedRecord: SavedSessionRecord? = null,
+    val weather: WeatherFetch = WeatherFetch.Idle,
+    val weatherAvailable: Boolean = false,
+    val intervals: IntervalsUi = IntervalsUi()
+) {
+    val hasFtp: Boolean get() = profile.ftpW != null
+
+    val saveStatus: SaveStatus
+        get() {
+            val record = savedRecord ?: return SaveStatus.NEW
+            val same = calculation?.request == record.request && calculationStartAtMillis == record.startAtMillis
+            return if (same) SaveStatus.SAVED else SaveStatus.CHANGED
+        }
+}
+
+/**
+ * Parcours « Nouvelle séance » → « Résultat » → « Comment c'est calculé » (ticket 010).
+ *
+ * - Calcul local, sans réseau (CAL-1 CA5). [prefill] : valeurs pré-remplies (séance Intervals.icu, ticket 018).
+ * - Le profil est suivi en continu (une FTP modifiée dans les Réglages est prise en compte, R13).
+ * - Survie à la mort du processus (R4) : saisie, étape et séance enregistrée sont gardées dans [savedState] ;
+ *   le résultat est recalculé à la restauration (calcul pur et rapide).
+ * - Enregistrer deux fois la même séance ne crée pas de doublon ; si la saisie a changé, la séance déjà
+ *   enregistrée est **mise à jour** (BUG-014).
+ * - Météo (ticket 011) : [fetchWeather] localise l'appareil (approximatif), interroge [weatherProvider] pour
+ *   l'heure de départ et remplit le formulaire via [SessionForm.withWeather] (source `AUTO`). Les coordonnées
+ *   restent des variables locales : ni état, ni [savedState], ni base (HYD-2 CA3). Un échec n'efface rien.
+ */
+class NewSessionViewModel(
+    private val profileRepository: ProfileRepository,
+    private val sessionRepository: SessionRepository,
+    private val clock: Clock = Clock.systemDefaultZone(),
+    private val prefill: SessionPrefill? = null,
+    private val calculator: SessionCalculator = SessionCalculator(),
+    private val savedState: SavedStateHandle,
+    private val weatherProvider: WeatherProvider? = null,
+    private val locationProvider: CoarseLocationProvider? = null,
+    private val plannedWorkouts: PlannedWorkoutSource? = null
+) : ViewModel() {
+    private val _state = MutableStateFlow(
+        NewSessionUiState(weatherAvailable = weatherProvider != null && locationProvider != null)
+    )
+    val state: StateFlow<NewSessionUiState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            profileRepository.profile.collect { profile -> onProfile(profile) }
+        }
+        plannedWorkouts?.let { source ->
+            viewModelScope.launch {
+                source.connected.collect { connected ->
+                    _state.update { it.copy(intervals = it.intervals.copy(available = connected)) }
+                }
+            }
+        }
+    }
+
+    private fun onProfile(profile: UserProfile) {
+        val current = _state.value
+        if (current.form == null) {
+            restoreOrCreate(profile)
+            return
+        }
+        // Profil modifié pendant la saisie : garder un mode d'intensité disponible (FTP retirée, R13).
+        val form = current.form.withSport(current.form.sport, profile.ftpW != null)
+        _state.update { it.copy(profile = profile, form = form) }
+        persist()
+    }
+
+    private fun restoreOrCreate(profile: UserProfile) {
+        val restored = savedState.get<String>(KEY_FORM)?.let {
+            runCatching { PersistenceJson.decodeFromString(SessionForm.serializer(), it) }.getOrNull()
+        }
+        val record = savedState.get<String>(KEY_RECORD)?.let {
+            runCatching { PersistenceJson.decodeFromString(SavedSessionRecord.serializer(), it) }.getOrNull()
+        }
+        val now = clock.instant()
+        val form = restored ?: SessionForm.initial(profile, now, clock.zone).let { initial ->
+            prefill?.let { initial.prefilled(it, profile, now, clock.zone) } ?: initial
+        }
+        _state.update { it.copy(profile = profile, form = form, savedRecord = record) }
+        val step = savedState.get<String>(KEY_STEP)?.let { name -> SessionStep.entries.firstOrNull { it.name == name } }
+        if (restored != null && step != null && step != SessionStep.FORM) {
+            // Restauration après la mort du processus : recalcul silencieux du résultat affiché.
+            calculate(silent = true)
+            if (_state.value.calculation != null) _state.update { it.copy(step = step) }
+        }
+        persist()
+    }
+
+    private fun persist() {
+        val state = _state.value
+        state.form?.let { savedState[KEY_FORM] = PersistenceJson.encodeToString(SessionForm.serializer(), it) }
+        savedState[KEY_STEP] = state.step.name
+        savedState[KEY_RECORD] = state.savedRecord?.let {
+            PersistenceJson.encodeToString(SavedSessionRecord.serializer(), it)
+        }
+    }
+
+    fun edit(transform: (SessionForm) -> SessionForm) {
+        _state.update { state ->
+            state.form?.let { state.copy(form = transform(it).dropStalePlannedWork(), engineErrors = emptyList()) }
+                ?: state
+        }
+        persist()
+    }
+
+    fun selectSport(sport: Sport) = edit { it.withSport(sport, _state.value.hasFtp) }
+
+    /** Calcule ; passe au résultat si la saisie est valide, sinon affiche les erreurs et désigne le premier champ. */
+    fun calculate() = calculate(silent = false)
+
+    private fun calculate(silent: Boolean) {
+        val state = _state.value
+        val form = state.form ?: return
+        val request = form.toRequest(state.profile)
+        val outcome = request?.let(calculator::calculate)
+        if (outcome !is SessionOutcome.Success) {
+            if (silent) return
+            val errors = (outcome as? SessionOutcome.Invalid)?.errors.orEmpty()
+            _state.update {
+                it.copy(
+                    showErrors = true,
+                    engineErrors = errors,
+                    firstErrorField = form.firstErrorField(errors),
+                    errorFocusRequest = it.errorFocusRequest + 1
+                )
+            }
+            return
+        }
+        val start = form.startAtMillis(clock.instant(), clock.zone) ?: clock.millis()
+        _state.update {
+            it.copy(
+                showErrors = false,
+                engineErrors = emptyList(),
+                firstErrorField = null,
+                calculation = outcome.calculation,
+                calculationStartAtMillis = start,
+                step = if (silent) it.step else SessionStep.RESULT
+            )
+        }
+        persist()
+    }
+
+    fun showDetail() {
+        _state.update { if (it.calculation != null) it.copy(step = SessionStep.DETAIL) else it }
+        persist()
+    }
+
+    /** Retour dans le parcours ; `false` si on est déjà sur la saisie (l'appelant quitte l'écran). */
+    fun back(): Boolean {
+        if (_state.value.intervals.listOpen) {
+            closeIntervals()
+            return true
+        }
+        val step = _state.value.step
+        if (step == SessionStep.FORM) return false
+        _state.update { it.copy(step = if (step == SessionStep.DETAIL) SessionStep.RESULT else SessionStep.FORM) }
+        persist()
+        return true
+    }
+
+    /**
+     * Enregistre la séance calculée (statut `PLANNED`, instantané complet). Déjà enregistrée à l'identique :
+     * rien. Enregistrée puis modifiée : mise à jour de la même séance (pas de doublon, BUG-014).
+     */
+    fun save() {
+        val state = _state.value
+        val calculation = state.calculation ?: return
+        val form = state.form ?: return
+        val start = state.calculationStartAtMillis ?: return
+        if (state.saving || state.saveStatus == SaveStatus.SAVED) return
+        val existing = state.savedRecord
+        val weather: WeatherSource = form.weatherSource
+        _state.update { it.copy(saving = true) }
+        viewModelScope.launch {
+            val entity = calculation.toSessionEntity(start, weather, form.origin)
+            val id = if (existing != null) {
+                sessionRepository.update(entity.copy(id = existing.id))
+                existing.id
+            } else {
+                sessionRepository.create(entity)
+            }
+            _state.update { it.copy(saving = false, savedRecord = SavedSessionRecord(id, calculation.request, start)) }
+            persist()
+        }
+    }
+
+    // -----------------------------------------------------------------------------------------------------
+    // Séance planifiée Intervals.icu (ticket 018)
+    // -----------------------------------------------------------------------------------------------------
+
+    /** « Choisir une séance Intervals.icu » : ouvre la liste et charge les 7 prochains jours. */
+    fun openIntervals() {
+        if (plannedWorkouts == null) return
+        _state.update { it.copy(intervals = it.intervals.copy(listOpen = true)) }
+        loadIntervals()
+    }
+
+    fun loadIntervals() {
+        val source = plannedWorkouts ?: return
+        if (_state.value.intervals.loading) return
+        _state.update { it.copy(intervals = it.intervals.copy(loading = true, error = null)) }
+        viewModelScope.launch {
+            val result = source.week()
+            _state.update { state ->
+                val ui = state.intervals.copy(loading = false)
+                state.copy(
+                    intervals = when (result) {
+                        is NetworkResult.Success -> ui.copy(workouts = result.value, error = null)
+
+                        is NetworkResult.Failure -> ui.copy(
+                            workouts = emptyList(),
+                            error = IntervalsError.of(result.error)
+                        )
+                    }
+                )
+            }
+        }
+    }
+
+    fun closeIntervals() = _state.update { it.copy(intervals = it.intervals.copy(listOpen = false)) }
+
+    /**
+     * Sélection : nouveau formulaire pré-rempli (sport, départ, durée, intensité, origine `INTERVALS`), modifiable ;
+     * puis la météo de l'heure de départ si la position est déjà autorisée (ticket 011).
+     */
+    fun pickWorkout(workout: PlannedWorkout) {
+        val profile = _state.value.profile
+        val now = clock.instant()
+        val form = SessionForm.initial(profile, now, clock.zone)
+            .prefilled(workout.toPrefill(profile, clock.zone), profile, now, clock.zone)
+        _state.update {
+            it.copy(
+                form = form,
+                showErrors = false,
+                engineErrors = emptyList(),
+                weather = WeatherFetch.Idle,
+                intervals = it.intervals.copy(listOpen = false, applied = workout)
+            )
+        }
+        persist()
+        if (locationProvider?.hasPermission() == true) fetchWeather()
+    }
+
+    /** Profil sans FTP : adopte celle d'Intervals.icu (`icu_ftp`), puis ré-applique la séance (IF utilisable). */
+    fun useIntervalsFtp() {
+        val workout = _state.value.intervals.applied ?: return
+        val ftp = workout.ftpWatts ?: return
+        viewModelScope.launch {
+            val profile = profileRepository.update { it.copy(ftpW = ftp) }
+            _state.update { it.copy(profile = profile) }
+            pickWorkout(workout)
+        }
+    }
+
+    /** URL de la source météo, affichée avec l'attribution (CC BY 4.0). */
+    val weatherAttributionUrl: String? get() = weatherProvider?.attributionUrl
+
+    /**
+     * « Récupérer la météo » : à appeler une fois la permission de localisation approximative accordée
+     * (sinon [onLocationPermissionDenied]). Sans effet pendant un chargement.
+     */
+    fun fetchWeather() {
+        val provider = weatherProvider ?: return
+        val location = locationProvider ?: return
+        val form = _state.value.form ?: return
+        if (_state.value.weather == WeatherFetch.Loading) return
+        val startMillis = form.startAtMillis(clock.instant(), clock.zone)
+        if (startMillis == null) {
+            failWeather(WeatherFailure.START_TIME_NEEDED)
+            return
+        }
+        val startAt = Instant.ofEpochMilli(startMillis)
+        // Horizon vérifié avant la position : pas d'attente inutile (R7), message propre au départ passé (BUG-022).
+        WeatherFailure.of(provider.coverage(startAt))?.let {
+            failWeather(it)
+            return
+        }
+        if (!location.hasPermission()) {
+            failWeather(WeatherFailure.PERMISSION_DENIED)
+            return
+        }
+        val launchedFor = form.weatherFetchKey
+        _state.update { it.copy(weather = WeatherFetch.Loading) }
+        viewModelScope.launch {
+            val here = location.current()
+            if (here == null) {
+                failWeather(WeatherFailure.NO_LOCATION)
+                return@launch
+            }
+            when (val result = provider.forecastAt(here.latitude, here.longitude, startAt)) {
+                is NetworkResult.Success -> applyForecast(result.value, launchedFor)
+                is NetworkResult.Failure -> failWeather(WeatherFailure.of(result.error))
+            }
+        }
+    }
+
+    /**
+     * Applique la prévision seulement si ni la météo ni le départ n'ont changé depuis le lancement (BUG-020) :
+     * une saisie faite pendant le chargement l'emporte ; un départ modifié demande une nouvelle récupération.
+     */
+    private fun applyForecast(forecast: WeatherForecast, launchedFor: String) {
+        val form = _state.value.form ?: return
+        if (form.weatherFetchKey != launchedFor) {
+            val departureChanged = form.departureKey != launchedFor.substringBefore('|')
+            _state.update {
+                it.copy(
+                    weather = if (departureChanged) {
+                        WeatherFetch.Failed(WeatherFailure.DEPARTURE_CHANGED)
+                    } else {
+                        WeatherFetch.Idle
+                    }
+                )
+            }
+            return
+        }
+        _state.update { state ->
+            state.copy(
+                form = state.form?.withWeather(forecast.temperatureCelsius, forecast.relativeHumidityPercent),
+                engineErrors = emptyList(),
+                weather = WeatherFetch.Idle
+            )
+        }
+        persist()
+    }
+
+    /** Permission de localisation refusée : message, saisie manuelle (HYD-2 CA2). */
+    fun onLocationPermissionDenied() = failWeather(WeatherFailure.PERMISSION_DENIED)
+
+    /** Ferme le message d'échec météo. */
+    fun dismissWeatherMessage() = _state.update { it.copy(weather = WeatherFetch.Idle) }
+
+    private fun failWeather(failure: WeatherFailure) = _state.update { it.copy(weather = WeatherFetch.Failed(failure)) }
+
+    /** BUG-024 : durée ou intensité modifiée après un pré-remplissage ⇒ le travail prévu est effacé. */
+    private fun SessionForm.dropStalePlannedWork(): SessionForm = if (plannedWorkJoules != null &&
+        plannedWorkJoulesInUse == null
+    ) {
+        copy(plannedWorkJoules = null, plannedWorkBasis = null)
+    } else {
+        this
+    }
+
+    private companion object {
+        const val KEY_FORM = "new_session_form"
+        const val KEY_STEP = "new_session_step"
+        const val KEY_RECORD = "new_session_saved_record"
+    }
+}

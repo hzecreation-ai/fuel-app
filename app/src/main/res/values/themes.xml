@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Thème de fenêtre (avant Compose) ; les couleurs de l'UI sont dans ui/theme/Theme.kt. -->
+    <style name="Theme.Fuel" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!-- Écran de démarrage (core-splashscreen, ticket 009) : gardé tant que le profil n'est pas lu. -->
+    <style name="Theme.Fuel.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.Fuel</item>
+    </style>
+</resources>

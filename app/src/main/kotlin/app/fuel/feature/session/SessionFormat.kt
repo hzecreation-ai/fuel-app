@@ -1,0 +1,56 @@
+package app.fuel.feature.session
+
+import android.content.res.Resources
+import app.fuel.R
+import app.fuel.engine.CalcStep
+import app.fuel.engine.StepId
+import app.fuel.engine.StepUnit
+import java.text.NumberFormat
+import java.util.Locale
+import kotlin.math.roundToInt
+
+/** Mise en forme des nombres pour l'affichage (français, PRO-4 : unités métriques). */
+object SessionFormat {
+    private val locale: Locale = Locale.FRANCE
+
+    /** Nombre avec au plus [maxDecimals] décimales, séparateur français (« 1 234,5 »). */
+    fun number(value: Double, maxDecimals: Int = 0): String = NumberFormat.getNumberInstance(locale).apply {
+        maximumFractionDigits = maxDecimals
+        minimumFractionDigits = 0
+    }.format(value)
+
+    /** Jour court (« ven. 28 nov. »), pour une date de départ au-delà de demain (ticket 018). */
+    fun day(date: java.time.LocalDate): String =
+        java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", locale).format(date)
+
+    /** Décimales affichées selon l'unité d'une étape. */
+    fun decimals(unit: StepUnit, value: Double): Int = when (unit) {
+        StepUnit.RATIO, StepUnit.HOURS -> 2
+        StepUnit.KILOMETERS, StepUnit.KILOMETERS_PER_HOUR, StepUnit.RPE, StepUnit.CELSIUS, StepUnit.KILOGRAMS -> 1
+        StepUnit.PERCENT -> if (value < 10) 1 else 0
+        else -> 0
+    }
+
+    /** Étapes qui sont des parts (ratio 0–1) : affichées en pourcentage (R10). */
+    private val SHARE_STEPS = setOf(StepId.CARB_SHARE, StepId.REPLACEMENT_FACTOR)
+
+    /** Valeur d'une étape avec son unité (« 147 W », « 60 % », « 1 h 25 »). */
+    fun step(resources: Resources, step: CalcStep): String = when {
+        step.unit == StepUnit.HOURS -> duration(resources, step.value * 60)
+
+        step.unit == StepUnit.RATIO && step.id in SHARE_STEPS ->
+            resources.getString(StepUnit.PERCENT.formatRes(), number(step.value * 100))
+
+        else -> resources.getString(step.unit.formatRes(), number(step.value, decimals(step.unit, step.value)))
+    }
+
+    /** Durée « 1 h 25 », « 45 min ». */
+    fun duration(resources: Resources, minutes: Double): String {
+        val total = minutes.roundToInt()
+        return if (total < 60) {
+            resources.getString(R.string.duration_min, total.toString())
+        } else {
+            resources.getString(R.string.duration_h_min, (total / 60).toString(), "%02d".format(total % 60))
+        }
+    }
+}

@@ -1,0 +1,858 @@
+# Plan de test
+
+Tenu par l'agent `qa`. Références : `docs/besoins.md` (exigences, ENF-13), `docs/architecture.md` §11 (stratégie de test), tickets `docs/tickets/`.
+
+Historique : création le 25/11/2026 (QA ticket 003) ; § 3 moteur course/trail ajouté le 25/11/2026 (QA ticket 004) ; § 4 rappels ajouté le 25/11/2026 (QA tickets 001/002) ; § 5 hydratation/sodium ajouté le 25/11/2026 (QA ticket 005) ; § 6 écrans accueil/profil ajouté le 25/11/2026 (QA ticket 009).
+
+---
+
+## 1. Stratégie
+
+### 1.1 Niveaux de test
+
+| Niveau | Outil | Portée | Seuil / règle |
+|---|---|---|---|
+| Unitaire moteur (`:engine`) | JUnit 5, JVM pur | Formules, cas de référence, bornes, garde-fous, propriétés (monotonie, plafond), reproductibilité | ≥ 90 % de couverture (JaCoCo, vérifiée par `:engine:check`) ; cas de référence obligatoires (ENF-13) |
+| Unitaire données | Robolectric / Room in-memory, Turbine | DAO, migrations, export → import = identité | Chaque migration testée |
+| Réseau | Ktor `MockEngine` + fixtures JSON anonymisées | Intervals.icu → entrée moteur, Open-Meteo, erreurs 401/429/hors réseau | — |
+| UI | Compose UI tests | Parcours saisie → résultat → ravito → échéancier ; libellés TalkBack | — |
+| Rappels | Tests instrumentés + protocole manuel (§ 4) | Dérive sur 6 h écran éteint, pause/reprise, redémarrage, autorisation refusée | Dérive ≤ 1 min (RAP-1 CA2) |
+| Batterie / perf | Profiler, `dumpsys batterystats` | 6 h ≤ 5 % (ENF-8), démarrage ≤ 2 s (ENF-9) | — |
+| Accessibilité | Accessibility Scanner | 48 dp, contraste AA, libellés | — |
+
+### 1.2 Règles
+
+- **Le moteur est la référence** : toute valeur affichée à l'utilisateur vient de `:engine` ; chaque formule a au moins un cas calculé à la main dans le ticket et rejoué en test (ENF-13).
+- **Familles de cas par fonctionnalité** : nominal, référence, limites (valeurs minimales / maximales acceptées, très courtes et très longues sorties, chaleur extrême…), invalides (zéro, négatif, NaN, infini, hors plage ⇒ erreur typée), propriétés (plafond, monotonie), cohérence entre deux chemins de calcul équivalents, reproductibilité.
+- **Un bug ⇒ un test** qui le reproduit, laissé `@Disabled("BUG-NNN : …")` tant que le code n'est pas corrigé (le build reste vert pour l'équipe), et un ticket `docs/tickets/BUG-NNN-titre.md`. Le développeur réactive le test avec la correction.
+- **Pas de réseau en test unitaire** ; fixtures anonymisées uniquement.
+- Identifiants de cas : `V-xNN` pour le moteur vélo (x = R référence, N nominal, L limites, I invalides, P plafond, M monotonie, J joules, D détail, RP reproductibilité) et `C-xNN` pour le moteur course/trail (§ 3), `H-xNN` pour l'hydratation (§ 5) ; repris dans le KDoc du test.
+
+### 1.3 Commandes
+
+```sh
+export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"
+./gradlew :engine:test     # tests du moteur (+ rapport JaCoCo, + engine/build/reports/reference-tables.md)
+./gradlew :engine:check    # + vérification de couverture ≥ 90 %
+```
+
+Ne pas lancer `gradlew clean` quand plusieurs personnes travaillent en parallèle dans le dépôt.
+
+---
+
+## 2. Moteur vélo (003) — CAL-1, méthode Pulford étendue
+
+Classes : `CyclingCarbCalculator`, `CyclingInput`, `CyclingParameters`. Fichiers de test :
+`engine/src/test/kotlin/app/fuel/engine/cycling/CyclingCarbCalculatorTest.kt` (développeur, noté « Dev ») et
+`CyclingCarbCalculatorQaTest.kt` (QA). Sauf mention : FTP 210 W, VI 1,0 (par défaut), tables par défaut (D1 en attente).
+
+### 2.1 Référence et nominal
+
+| Id | Cas | Attendu | Test |
+|---|---|---|---|
+| V-R01 | CAL-1 CA2 : 85 min, IF 0,70 | NP 147 W, Pmoy 147 W, 529,2 kJ/h, part 0,60, 79,38 g/h oxydés, facteur 0,4417, **35 ± 2 g/h (35,06)**, **50 ± 3 g (49,67)**, pas d'avertissement, hypothèses VI par défaut + 1 kJ ≈ 1 kcal | Dev `CA2 - 85 min…` |
+| V-R02 | Variante Pmoy 140 W + VI 1,05, 85 min | NP 147 W, IF 0,70, 504 kJ/h, ≈ 33,4 g/h | Dev `CA2 variant…` |
+| V-R03 | 2 h, IF 0,75 | 567 kJ/h, part 0,65, facteur 0,60 ⇒ 55,28 g/h ; 110,6 g | Dev |
+| V-R04 | 4 h, IF 0,65 | 491,4 kJ/h, part 0,55, facteur 0,85 ⇒ 57,43 g/h ; 229,7 g | Dev |
+| V-R05 | Travail prévu 749 700 J, 85 min | 529,2 kJ/h via `WORK_PER_HOUR_FROM_PLANNED_WORK`, 35,06 g/h | Dev |
+| V-D01 | CAL-1 CA4 : étapes | DURATION, NP, IF, VI, Pmoy, kJ/h, kcal/h, part, oxydés, facteur, brut, plafond, cible, total — dans cet ordre | Dev `steps contain all CA4 items…` |
+
+### 2.2 Limites
+
+| Id | Cas | Attendu | Test |
+|---|---|---|---|
+| V-L01 | Très courte : 10 min, IF 0,70 | facteur interpolé 0,05 ⇒ 3,969 g/h ; 0,66 g ; pas d'avertissement | QA |
+| V-L02 | Très longue : 12 h, IF 0,60 | facteur borné 0,95 + `DURATION_ABOVE_TABLE` ⇒ 53,865 g/h ; 646,4 g | QA |
+| V-L03 | 24 h pile | accepté | QA |
+| V-L04 | IF très bas 0,30, 60 min | part bornée 0,40 + `INTENSITY_BELOW_TABLE` ⇒ 6,804 g/h | QA |
+| V-L05 | IF 1,5 pile | accepté, part 0,88 + `INTENSITY_ABOVE_TABLE` | QA |
+| V-L06 | VI élevé 1,3 avec IF 0,70, 85 min | NP 147 W, Pmoy 113,1 W, 407,1 kJ/h ⇒ 26,97 g/h | QA |
+| V-L07 | VI 1,3 avec Pmoy 113 W | NP 146,9 W, IF 0,6995, 406,8 kJ/h, pas d'avertissement | QA |
+| V-L08 | VI = 1,0 pile (IF et Pmoy) | accepté | QA |
+| V-L09 | FTP mini 50 W, 2 h, IF 0,70 | 35 W ⇒ 11,34 g/h ; 22,68 g | QA |
+| V-L10 | FTP maxi 600 W, 2 h, IF 0,70 | 420 W ⇒ 136,08 g/h brut ⇒ 120 g/h `capped` ; 240 g | QA |
+| V-L11 | FTP 600 W, IF 1,5, 24 h | 120 g/h ; 2 880 g ; 3 avertissements (IF, durée, plafond) | QA |
+| V-L12 | Durée infime 0,1 min | résultat fini, ≈ 0 | QA |
+| — | IF < 0,50 / > 1,05 / durée > 6 h | valeurs bornées + avertissement | Dev `Bounds` |
+| — | FTP 50 et 600 W acceptées, 49,9 et 600,1 refusées | — | Dev |
+
+### 2.3 Invalides (erreur typée `EngineResult.Invalid`)
+
+| Id | Cas | Attendu | Test |
+|---|---|---|---|
+| V-I00 | Durée 0, −10, NaN ; > 24 h ; FTP 49,9 / 600,1 ; VI 0,99 ; IF 0 / 1,51 ; IF dérivé > 1,5 ; Pmoy 0 ; joules 0 ; toutes erreurs ensemble | codes `DURATION_NOT_POSITIVE`, `DURATION_TOO_LONG`, `FTP_OUT_OF_RANGE`, `VARIABILITY_INDEX_BELOW_ONE`, `INTENSITY_FACTOR_OUT_OF_RANGE`, `AVERAGE_POWER_NOT_POSITIVE`, `PLANNED_WORK_NOT_POSITIVE` | Dev `Validation` |
+| V-I01 | IF −0,5 / NaN / +∞ | `INTENSITY_FACTOR_OUT_OF_RANGE` | QA |
+| V-I02 | FTP NaN / +∞ / 0 / −210 | `FTP_OUT_OF_RANGE` | QA |
+| V-I03 | Durée +∞, 24 h + 1 s, −∞ | `DURATION_TOO_LONG` / `DURATION_NOT_POSITIVE` | QA |
+| V-I04 | VI NaN ; Pmoy −100 / NaN | `VARIABILITY_INDEX_BELOW_ONE` ; `AVERAGE_POWER_NOT_POSITIVE` | QA |
+| V-I05 | IF dérivé = 1,5 pile (315 W) / 1,502 (315,5 W) | accepté / refusé | QA |
+| V-I06 | FTP 10 W + Pmoy 2 000 W | seule `FTP_OUT_OF_RANGE` | QA |
+| V-I07 | VI = +∞ en saisie IF | **attendu** : erreur ; **obtenu** : accepté, 0 g/h sans avertissement — **BUG-001** | QA `@Disabled` |
+
+### 2.4 Plafond (CAL-1 CA3)
+
+| Id | Cas | Attendu | Test |
+|---|---|---|---|
+| V-P00 | 5 h, IF 0,85, FTP 300 W | brut 154,9 ⇒ 120 g/h, `capped`, `CAPPED_AT_SOFT_CAP` ; 600 g | Dev |
+| V-P00b | Grille 5 FTP × 5 IF × 5 durées | cible ≤ plafond ; `capped` ⇔ brut > 120 ⇔ avertissement | Dev |
+| V-P00c | Plafond personnalisé 30 g/h | respecté et tracé dans `parameters` | Dev |
+| V-P01 | Brut exactement égal au plafond | non plafonné (comparaison stricte) | QA |
+| V-P02 | Chemin joules (4 h, 4 MJ) | brut 127,5 ⇒ 120 g/h `capped` | QA |
+| V-P03 | Total = cible × durée, plafonné ou non | égalité à 1e-9 ; étapes `TARGET_PER_HOUR` et `TOTAL` = valeurs | QA |
+
+### 2.5 Monotonie (propriétés)
+
+| Id | Propriété | Test |
+|---|---|---|
+| V-M00 | Cible non décroissante avec l'IF (0,30 → 1,50 par 0,01), 4 durées | Dev |
+| V-M00b | Cible et total non décroissants avec la durée (5 → 600 min par 5), FTP 400 W | Dev |
+| V-M01 | Cible et total non décroissants avec la durée, **minute par minute de 1 à 1 440**, FTP 50 / 210 / 600, IF 0,3 / 0,7 / 1,2 (traverse paliers et plafond) | QA |
+| V-M02 | Cible non décroissante avec la FTP (50 → 600 W) | QA |
+| V-M03 | À NP fixée, cible non croissante avec le VI (1,00 → 1,50) | QA |
+| V-M04 | Cible non décroissante avec la Pmoy saisie (10 → 300 W, VI 1,05) | QA |
+
+### 2.6 Cohérence joules / puissance (ticket 018)
+
+| Id | Cas | Attendu | Test |
+|---|---|---|---|
+| V-J01 | Joules = Pmoy × durée(s), 6 cas (10 min à 12 h, VI 1,0 et 1,2) | mêmes kJ/h, cible et total que le chemin puissance | QA |
+| V-J02 | Variante CA2 : 714 000 J, Pmoy 140 W + VI 1,05 | 504 kJ/h, 33,4 g/h | QA |
+| V-J03 | Ordre et unité de l'étape joules | après VI, avant kcal/h ; kJ/h | QA |
+| V-J04 | 1,8 MJ sur 1 h / 2 h / 10 h | 1 800 / 900 / 180 kJ/h | QA |
+| V-J05 | Joules NaN / −1 / −1 MJ | `PLANNED_WORK_NOT_POSITIVE` | QA |
+| V-J06 | Joules incohérents : 10 MJ ou 50 kJ sur 85 min à NP 147 W (Pmoy implicite 1 961 W ou 9,8 W) | **attendu** : erreur ou avertissement ; **obtenu** : accepté sans signal — **BUG-001** | QA `@Disabled` |
+| V-J07 | Joules = +∞ | **attendu** : erreur ; **obtenu** : accepté (kJ/h infini, 120 g/h plafonné) — **BUG-001** | QA `@Disabled` |
+
+### 2.7 Reproductibilité et sans réseau (ENF-13, CAL-1 CA5)
+
+| Id | Cas | Attendu | Test |
+|---|---|---|---|
+| V-RP1 | Même entrée, deux instances | résultats égaux ; `parameters` = défaut ; `engineVersion` = `ENGINE_VERSION` | QA + Dev |
+| V-RP2 | Grille FTP × IF × durée × VI | toutes les étapes finies et ≥ 0 | QA |
+| V-RP3 | Sans réseau | garanti par construction : `:engine` est un module Kotlin/JVM pur, seule dépendance `kotlinx-serialization-core` (vérifié dans `engine/build.gradle.kts`) | revue |
+
+### 2.8 Hors périmètre du ticket 003
+
+- CAL-3 (récupération) : ticket 004 — voir § 3.7.
+- Affichage / arrondi des valeurs et textes des avertissements : `:app` (ticket 010).
+- Validation des tables par défaut par le porteur (D1) : non testable automatiquement.
+
+---
+
+## 3. Moteur course/trail (004) — CAL-2, CAL-3, méthode sans capteur
+
+Classes : `PerceivedEffortCarbCalculator`, `PerceivedEffortInput`, `PerceivedEffortParameters`, `IntensityDurationMatrix`,
+`RecoveryAdvisor`. Fichiers de test (`engine/src/test/kotlin/app/fuel/engine/`) : `perceived/PerceivedEffortCarbCalculatorTest.kt`
+et `IntensityDurationMatrixTest.kt` (développeur, « Dev »), `perceived/PerceivedEffortCarbCalculatorQaTest.kt` (QA).
+Matrice et paramètres par défaut (D1 course en attente) ; course à pied sauf mention.
+
+Identifiants : `C-Rnn` référence course, `C-Tnn` trail, `C-Lnn` limites, `C-Inn` invalides, `C-Snn` sports,
+`C-Pnn` plafond, `C-Mnn` monotonie, `C-Cnn` récupération (CAL-3), `C-Vnn` vélo sans capteur vs CAL-1, `C-NRn`
+non-régression, `C-RPn` reproductibilité.
+
+### 3.1 Référence (calculés à la main dans le ticket 004)
+
+| Id | Cas | Attendu | Test |
+|---|---|---|---|
+| C-R01 | 1 h 30, Tempo (indice 5) | 35 g/h ; 52,5 g ; aucune alerte ; hypothèse `PERCEIVED_EFFORT_ESTIMATE` | Dev |
+| C-R02 | 2 h 30, RPE 6 | milieu Tempo 50 / Seuil 60 ⇒ 55 g/h ; 137,5 g | Dev |
+| C-R03 | 1 h 25, RPE 4 | bilinéaire ⇒ 27,92 g/h | Dev |
+| C-R04 | 45 min, Seuil | 15 g/h ; 11,25 g | Dev |
+| C-R05 | 30 min, Course | 0 g/h | Dev |
+| C-R06 | 7 h, Course | borné à 6 h + `DURATION_ABOVE_TABLE` ⇒ 90 g/h ; 630 g | Dev |
+| C-R07 | CAL-2 CA1 : 5 niveaux ⇒ indices 2 / 3 / 5 / 7 / 8 ; correspondance personnalisable | — | Dev |
+| C-T01 | Trail 22 km / 2 000 m D+, Facile, sans durée | 42 km-effort / 8 = 5,25 h ⇒ 56,25 g/h ; 295,3 g ; hypothèses durée estimée + vitesse par défaut | Dev |
+| C-T02 | Idem à 7 km-effort/h | 6 h ⇒ 60 g/h ; 360 g | Dev |
+| C-T03 | Le D+ allonge la durée estimée | durée croissante avec le D+ | Dev |
+| C-T04 | Idem C-T01 + durée 4 h saisie | la durée prime ⇒ 50 g/h ; 200 g | Dev |
+
+### 3.2 Limites
+
+| Id | Cas | Attendu | Test |
+|---|---|---|---|
+| C-L01 | 10 min, RPE 1 à 10 | 0 g/h ; 0 g ; pas de `DURATION_ABOVE_TABLE` | QA |
+| C-L02 | 48 h pile, Course | accepté ; borné à 6 h ⇒ 90 g/h ; 4 320 g ; `DURATION_ABOVE_TABLE` seul ; non `capped` | QA |
+| C-L03 | 48 h + ε (`nextUp(2880)`) et 48 h + 1 s | `DURATION_TOO_LONG` | QA |
+| C-L04 | 0,001 min, RPE 10 | résultat fini, 0 g | QA |
+| C-L05 | 0, −0,0, −1 min | `DURATION_NOT_POSITIVE` | QA |
+| C-L06 | RPE 1, 2 h | ligne indice 2 ⇒ 20 g/h + `INTENSITY_BELOW_TABLE` | QA |
+| C-L07 | RPE 10, 2 h | ligne indice 8 ⇒ 60 g/h ; 120 g + `INTENSITY_ABOVE_TABLE` | QA |
+| C-L08 | RPE 0, 11, −1, `Int.MAX/MIN` refusés ; RPE 2 et 8 sans alerte | `RPE_OUT_OF_RANGE` | QA |
+| C-L09 | RPE non entier : impossible en saisie (`Rpe(Int)`) ; indice 4,5 via niveau personnalisé, 2 h | 35 + 0,75 × 10 = 42,5 g/h | QA |
+| C-L10 | Correspondance niveau → RPE à NaN, +∞, 0,5, 10,5 | `IllegalArgumentException` | QA |
+| C-T05 | D+ = 0 : 16 km, Tempo | 16 km-effort ⇒ 2 h ⇒ 45 g/h ; 90 g | QA |
+| C-T06 | D+ 30 000 m (max) : 100 km à 10 km-effort/h | 400 km-effort ⇒ 40 h accepté ; 30 000,1 m ⇒ `ELEVATION_GAIN_OUT_OF_RANGE` | QA |
+| C-T07 | D+ 30 000 m, 100 km, vitesse par défaut | 50 h estimées ⇒ `DURATION_TOO_LONG` | QA |
+| C-T08 | Estimation à 48 h pile (384 km, D+ 0) / 384,01 km | accepté / `DURATION_TOO_LONG` | QA |
+| C-T09 | Distance 0, −0,0, −5 km (avec D+) | `DISTANCE_OUT_OF_RANGE` | QA |
+| C-T10 | Distance 500 km, vitesses 1 et 25 km-effort/h acceptées ; 500,001 km, 0,999 et 25,001 km-effort/h refusés | erreurs typées | QA |
+| C-T11 | Trail durée saisie 4 h **et** parcours 22 km / 2 000 m | durée prime ; pas d'étape d'estimation ; `ENTERED_DURATION_TAKES_PRECEDENCE` seul ; mêmes valeurs que la course | QA |
+| C-T12 | Durée saisie 10 h + parcours dont l'estimation dépasserait 48 h | accepté (la durée prime) | QA |
+| C-T13 | Durée saisie + distance 0 | `DISTANCE_OUT_OF_RANGE` (champs du parcours toujours vérifiés, hypothèse 5) | QA |
+
+### 3.3 Invalides et valeurs non finies
+
+| Id | Cas | Attendu | Test |
+|---|---|---|---|
+| C-I01 | Durée NaN / +∞ / −∞, pour les 3 sports | `DURATION_NOT_POSITIVE` / `DURATION_TOO_LONG` / `DURATION_NOT_POSITIVE` | QA |
+| C-I02 | Distance NaN / ±∞ (avec et sans durée) | `DISTANCE_OUT_OF_RANGE` | QA |
+| C-I03 | D+ NaN / ±∞ | `ELEVATION_GAIN_OUT_OF_RANGE` | QA |
+| C-I04 | Vitesse km-effort NaN / ±∞ | `EFFORT_SPEED_OUT_OF_RANGE` | QA |
+| C-I05 | Tous les champs NaN à la fois | les 4 erreurs ensemble | QA |
+| C-I06 | Paramètres : bornes à +∞ (`maxDurationMinutes`, `softCapGramsPerHour`, …) | **attendu** : refus à la construction ; **obtenu** : accepté, durée +∞ ⇒ total +∞ — **BUG-002** | QA `@Disabled` |
+| C-I07 | Durée manquante hors trail ; trail sans durée ni parcours ; parcours hors trail ; erreurs groupées | `DURATION_MISSING`, `COURSE_ESTIMATE_TRAIL_ONLY`, toutes renvoyées ensemble | Dev + QA (C-S02) |
+| C-I08 | Paramètres / matrice invalides (lignes non triées, valeurs décroissantes, < 0…) | `IllegalArgumentException` | Dev |
+
+### 3.4 Sports
+
+| Id | Cas | Attendu | Test |
+|---|---|---|---|
+| C-S01 | Vélo sans capteur 2 h 30, RPE 6 | 55 g/h, mêmes valeurs que la course ; parcours ⇒ `COURSE_ESTIMATE_TRAIL_ONLY` ; sans durée ⇒ `DURATION_MISSING` | QA |
+| C-S02 | Course + parcours, sans durée | `COURSE_ESTIMATE_TRAIL_ONLY` + `DURATION_MISSING` | QA |
+
+### 3.5 Plafond
+
+| Id | Cas | Attendu | Test |
+|---|---|---|---|
+| C-P01 | Matrice par défaut, RPE 1–10 × 1 h / 5 h / 6 h / 48 h | ≤ 90 g/h, jamais `capped` (90 = plafond non signalé) | QA |
+| C-P02 | Plafond abaissé à 50 g/h, 5 h Course | brut 90, cible 50 `capped` + `CAPPED_AT_SOFT_CAP` ; 250 g | QA |
+| C-P03 | Matrice personnalisée 150 g/h, 2 h | 90 g/h `capped` ; 180 g | Dev |
+
+### 3.6 Monotonie (propriétés)
+
+| Id | Cas | Attendu | Test |
+|---|---|---|---|
+| C-M01 | Durée fixe (1 min à 48 h, pas 7 min) | cible non décroissante de RPE 1 à 10 et entre les 5 niveaux | QA |
+| C-M02 | Intensité fixe (RPE 1–10) | cible et total non décroissants avec la durée ; totaux finis ≥ 0 | QA |
+| C-M03 | Trail estimé | total non décroissant avec la distance et le D+, non croissant avec la vitesse | QA |
+
+### 3.7 Récupération (CAL-3)
+
+| Id | Cas | Attendu | Test |
+|---|---|---|---|
+| C-C01 | Course, trail (saisi et estimé), vélo sans capteur, séance à 0 g/h, vélo avec puissance | conseil 24–30 g / 15 min dans chaque résultat, identique | QA + Dev |
+| C-C02 | Paramètres de récupération personnalisés (40–60 g / 30 min) | renvoyés tels quels (course et vélo) | Dev |
+| C-C03 | Paramètres invalides : min 0, min > max, max +∞, NaN | `IllegalArgumentException` | QA |
+
+### 3.8 Vélo sans capteur vs CAL-1 (CAL-2 CA4), non-régression, reproductibilité
+
+| Id | Cas | Attendu | Test |
+|---|---|---|---|
+| C-V01 | 85 min IF 0,70 vs Facile | 35,06 vs 23,33 g/h ⇒ −33 % | Dev |
+| C-V02 | 2 h IF 0,75 vs RPE 4 | 55,28 vs 40,0 g/h ⇒ −28 % | Dev |
+| C-V03 | 4 h IF 0,65 vs Facile | 57,43 vs 50,0 g/h ⇒ −13 % | Dev |
+| C-NR1 | V-R01 inchangé après ajout de `recovery` à `CarbResult` | 35,06 g/h ; 49,67 g ; pas d'alerte ; paramètres vélo par défaut | QA |
+| C-RP1 | Trail estimé, deux instances | résultats égaux | QA + Dev |
+| C-RP2 | Sérialisation `EngineParameters` avec `perceivedEffort` / `recovery` (JSON ancien sans ces blocs relu avec les défauts) | aller-retour identique | Dev |
+
+### 3.9 Hors périmètre du ticket 004
+
+- Validation de la matrice, de la correspondance niveaux → RPE, de la vitesse 8 km-effort/h et du conseil de récupération par le porteur (D1 course) : non testable automatiquement.
+- Textes affichés (niveaux, conseil de récupération, avertissements) : `:app` (ticket 010).
+
+---
+
+## 4. Rappels (002) — RAP-1, RAP-2, ENF-7, ENF-8, R4
+
+Code : `app/src/main/kotlin/app/fuel/reminders/` (PoC, repris par le ticket 015). Décision : ADR 003 (variante A
+`setExactAndAllowWhileIdle` + FGS `specialUse`, **provisoire**). QA du 25/11/2026 : voir ticket 002 § « QA ».
+
+Identifiants : `R-Unn` unitaires JVM, `R-Inn` instrumentés / émulateur, `E1`–`E6` essais manuels sur appareil réel.
+
+### 4.1 Cas automatiques (JVM, `./gradlew :app:testDebugUnitTest`)
+
+| Id | Classe de test | Ce qui est couvert | Nb |
+|---|---|---|---|
+| R-U01 | `ReminderPlanTest` | heure prévue de chaque prise (heure murale), prises échues, pause/reprise décalée, format `h:mm`, troncature ≤ 40 caractères | 8 |
+| R-U02 | `ReminderLogCsvTest` | format CSV (colonnes, `elapsed_ms`, heures locales avec décalage UTC), synthèse dérive max/moy., manquées, pris/sautés | 6 |
+| R-U03 | `ReminderControllerTest` (Robolectric) | type d'alarme par variante ; repli `setWindow` sans autorisation puis passage à l'exacte à l'octroi ; dérive journalisée ; anti-doublon (double `reschedule`) ; pause/reprise ; rattrapage après redémarrage (≤ 5 min ⇒ notifiée, au-delà ⇒ `MISSED`) ; redémarrage en pause ; arrêt ⇒ manquées ; « Démarrer » sur séance active relance le FGS ; actions Pris/Sauté (séance périmée, index invalide) ; `fireDue(TIMER)` ; titre ≤ 40 car. pour 200 prises | 14 |
+| R-U04 | `FuelAppTest` | navigation des 4 onglets (libellés `R.string`) | 1 |
+
+### 4.2 Cas instrumentés / émulateur
+
+| Id | Cas | Commande / méthode | Attendu |
+|---|---|---|---|
+| R-I01 | Smoke test : démarrage, 4 onglets | `ANDROID_SERIAL=emulator-5554 ./gradlew :app:connectedDebugAndroidTest` (**toujours cibler l'émulateur**) | 1/1 vert sur API 28 et API 36 |
+| R-I02 | Essai court du PoC en Doze forcé | voir 4.3 | 3 × `FIRED`, `notif_ok=true`, `device_idle=true`, dérive < 1 s, FGS arrêté en fin de test |
+| R-I03 | Mode sombre suivi | `adb shell cmd uimode night yes` + capture | thème sombre |
+
+### 4.3 Procédure de l'essai court (R-I02, ~4 min)
+
+```sh
+adb -s emulator-5554 install -r app/build/outputs/apk/debug/app-debug.apk
+adb -s emulator-5554 shell pm grant app.fuel android.permission.POST_NOTIFICATIONS        # API 33+
+adb -s emulator-5554 shell appops set app.fuel SCHEDULE_EXACT_ALARM allow                # API 31+
+# API 28 uniquement : adb shell dumpsys deviceidle enable deep (Doze désactivé par défaut sur l'AVD)
+# Appli : Réglages > Test des rappels (PoC) > N = 3, intervalle = 60, A, specialUse > Démarrer
+adb -s emulator-5554 shell dumpsys battery unplug
+adb -s emulator-5554 shell input keyevent KEYCODE_SLEEP
+adb -s emulator-5554 shell dumpsys deviceidle force-idle      # doit afficher IDLE
+# ≈ 3 min 10 plus tard :
+adb -s emulator-5554 shell run-as app.fuel cat files/reminders/reminder_poc_log.csv
+# Remise à l'état normal (obligatoire) :
+adb -s emulator-5554 shell dumpsys deviceidle unforce
+adb -s emulator-5554 shell dumpsys battery reset
+```
+
+Pièges : `connectedDebugAndroidTest` **désinstalle** l'appli à la fin (réinstaller avant l'essai) ; sous Git Bash,
+préfixer `MSYS_NO_PATHCONV=1` pour les chemins `/sdcard/...` ; sur l'AVD API 28, `uiautomator dump` renvoie un arbre
+Compose **périmé** (valeurs de champs et état non rafraîchis) : se fier à une capture `screencap`.
+
+Résultats du 25/11/2026 :
+
+| AVD | FIRED | Dérive | `device_idle` | `notif_ok` |
+|---|---|---|---|---|
+| `Medium_Phone_API_36.1` (API 36) | 3/3 | 15 – 20 ms | true | true |
+| `QA_API_28` (API 28, `google_apis` x86_64) | 3/3 | 6 – 13 ms | true | true |
+
+Limite : l'émulateur ne suspend jamais réellement le processeur et n'a pas les mécanismes One UI ; ces essais valident
+les chemins de code, pas la fiabilité sur le S25 Ultra. À surveiller sur appareil réel : en Doze, Android limite les
+alarmes `…AllowWhileIdle` d'une appli (quota, historiquement ~1 toutes les 9 min sur API 28–30) ; l'émulateur en forçage
+ne l'a pas montré, les essais réels (E1, E2) doivent le confirmer ou l'infirmer.
+
+### 4.4 Protocole manuel sur appareils réels (E1–E6) — **reporté** (avant le ticket 021)
+
+Protocole complet et grille de résultats : ticket `002-poc-rappels-fiables.md`, § « Protocole de test manuel »
+(préparation §0, couplage Garmin, réglages batterie « guidés » One UI, mesure batterie `dumpsys batterystats`).
+
+| Essai | Variante | FGS | Batterie Samsung | Conditions | Objectif |
+|---|---|---|---|---|---|
+| E1 | A | specialUse | par défaut | immobile, 6 h, N 18 × 1200 s | dérive ≤ 1 min, 0 manquée |
+| E2 | A | aucun | par défaut | immobile, 6 h | idem (le FGS est-il utile ?) |
+| E3 | B | aucun | par défaut | immobile, 6 h | idem |
+| E4 | A | specialUse | guidés | en mouvement, activité Garmin, 6 h | dérive ≤ 1 min, 0 manquée, ≤ 5 % batterie, relais 265S / Edge |
+| E5 | B | specialUse | guidés | en mouvement (si E4 échoue) | idem |
+| E6 | A | specialUse | guidés | **sans** « Alarmes et rappels », 2 h, N 6 | dégradation mesurée et documentée |
+
+Plus les essais fonctionnels courts (pause/reprise, redémarrage, actions Pris/Sauté sur téléphone et montre, retrait
+d'autorisation en cours de séance) du même protocole. Statut : **non exécuté** (décision du porteur) ⇒ risque R4 ouvert.
+
+### 4.5 À ajouter au ticket 015 (séance en cours)
+
+- Migration SharedPreferences → Room (`ScheduledIntake`) : test de reprise d'une séance en cours après mise à jour.
+- Changement manuel d'heure en cours de séance (plan en heure murale) ; changement de fuseau.
+- Regroupement automatique des notifications à partir de 4 (`AUTOGROUP_SUMMARY`) et effet sur le relais Garmin.
+- Retrait de l'autorisation de notifications en cours de séance (`notif_ok=false`).
+
+---
+
+## 5. Moteur hydratation/sodium (005) — HYD-1, R5
+
+Classes : `HydrationCalculator`, `HydrationInput`, `HydrationPlanChecker`, `HydrationParameters`. Fichiers de test
+(`engine/src/test/kotlin/app/fuel/engine/hydration/`) : `HydrationCalculatorTest.kt` et
+`HydrationReferenceTablesReportTest.kt` (développeur, « Dev »), `HydrationCalculatorQaTest.kt` (QA). Tables par défaut
+(D1 hydratation/sodium en attente).
+
+Identifiants : `H-Rnn` référence, `H-Enn` chaque entrée (CA1), `H-Pnn` propriétés de sécurité, `H-Inn` invalides et
+non finis, `H-Lnn` limites exactes, `H-Cnn` contrôle de plan, `H-PAn` paramètres, `H-NRn` non-régression.
+
+### 5.1 Référence (calculés à la main dans le ticket 005)
+
+| Id | Cas | Attendu | Test |
+|---|---|---|---|
+| H-R01 | 2 h Tempo, 20 °C, 50 %, moyen, sans poids | S 800 ; plancher ⇒ **300 mL/h (600 mL), 255 mg/h (510 mg)** ; perte 1,43 % ; pas d'avertissement | Dev + QA (H-NR2) |
+| H-R02 | 4 h Tempo, 30 °C, 50 %, moyen, 70 kg | S 1 040 ⇒ **690 mL/h, 586,5 mg/h** ; perte 2,0 % pile sans `EXPECTED_LOSS_ABOVE_TARGET` ; `HEAT_STRESS` | Dev + QA (H-NR2) |
+| H-R03 | 4 h Seuil, 35 °C, 80 %, fort, très salé, 80 kg | S 2 601 ⇒ 1 200 mL/h, 1 500 mg/h ; perte 7,0 % ; 4 avertissements | Dev |
+| H-R04 | 1 h Facile, 10 °C, léger, peu salé | 0,8 × S = 225 < 300 ⇒ **225 mL/h** + `WATER_LIMITED_BY_SWEAT_LOSS` ; 200 mg/h | Dev + QA (H-NR2) |
+| H-R05 | Sans météo ni profil, 2 h Tempo | = H-R01 ; 5 hypothèses par défaut signalées | Dev |
+| H-R06 | Vélo IF 0,75, 2 h | indice 4 ⇒ facteur 0,875 ⇒ S 700 ; 300 mL/h ; IF 0,4 / 1,3 ⇒ `INTENSITY_BELOW/ABOVE_TABLE` | Dev |
+| H-E01 | HYD-1 CA1 : base 4 h Tempo 25 °C 70 kg (570 mL/h) ; durée, intensité, profil, °C, %, poids, salinité changés un à un | chaque entrée change le résultat (640 / 754 / 1 030 / 690 / 652,8 / 651,4 mL/h ; Na 741) | Dev |
+
+### 5.2 Propriétés de sécurité (grille de 340 200 entrées)
+
+Grille : −20…50 °C (pas 5) × 0…100 % (pas 25) × poids {absent, 30, 52,5, 70, 94,5, 120, 200 kg} × 3 profils ×
+3 salinités × intensités {RPE 1, RPE 10, 5 niveaux, IF 0,01, IF 1,5} × durées {10 min, 30 min, 1 h, 2 h, 4 h, 8 h,
+24 h, 48 h}.
+
+| Id | Propriété | Test |
+|---|---|---|
+| H-P01 | eau ≤ 0,8 × perte estimée (hyponatrémie, R5), ≤ 1 200 mL/h, > 0 | QA |
+| H-P02 | eau ≥ min(300, 0,8 × perte) ; sous 300 ⇒ `WATER_LIMITED_BY_SWEAT_LOSS` présent | QA |
+| H-P03 | sodium ∈ [200, 1 500] mg/h et = eau × concentration, bornée | QA |
+| H-P04 | totaux eau et sodium = horaire × durée ; `durationHours` = min / 60 | QA |
+| H-P05 | aucune sortie ni étape NaN / infinie ; perte attendue ≥ 0 et = (S − eau) × h / poids ; `EXPECTED_LOSS_ABOVE_TARGET` ⇔ perte > 2 % | QA |
+| H-P06 | `HEAT_STRESS` ⇔ T ≥ 30 °C ; `TEMPERATURE_OUTSIDE_TABLE` ⇔ T ∉ [0, 40] | QA |
+| H-P07 | HYD-1 CA3 : conditions saisies renvoyées dans `conditions` ; hypothèses = `HYDRATION_ESTIMATE` + `BODY_MASS_USED` / `REFERENCE_BODY_MASS` | QA |
+| H-P08 | pas d'avertissement en double | QA |
+| H-P09 | sans donnée facultative (9 intensités × 8 durées) : mêmes garde-fous, 5 défauts signalés | QA |
+| H-P10 | part maximale personnalisée à 1,0 : eau ≤ perte estimée | QA |
+| H-P11 | grille du développeur (135 000 entrées) et monotonie (°C, %, intensité) | Dev |
+
+### 5.3 Invalides et valeurs non finies
+
+| Id | Cas | Attendu | Test |
+|---|---|---|---|
+| H-I01 | Durée NaN / +∞ / −∞ | `DURATION_NOT_POSITIVE` / `DURATION_TOO_LONG` / `DURATION_NOT_POSITIVE` | QA |
+| H-I02 | Température, humidité, poids à NaN / ±∞ | `TEMPERATURE_` / `HUMIDITY_` / `BODY_MASS_OUT_OF_RANGE` | QA |
+| H-I03 | IF NaN, ±∞, 0, −0,0, −0,5 ; RPE `Int.MIN`, −1, 0, 11, `Int.MAX` | `INTENSITY_FACTOR_OUT_OF_RANGE` ; `RPE_OUT_OF_RANGE` | QA |
+| H-I04 | Tous les champs NaN à la fois | les 5 erreurs ensemble, dans l'ordre | QA |
+| H-I05 | Hors plage simples (−20,1 °C, 100,1 %, 29,9 kg…) et erreurs groupées | erreurs typées | Dev |
+| H-I06 | Durées 0,001 / 1e-12 / 1e-300 min, RPE 10, 50 °C, fort | résultat fini, eau ≤ 0,8 × S | QA |
+| H-I07 | Durée `Double.MIN_VALUE` min (> 0, acceptée) | **attendu** : erreur typée ou résultat fini ; **obtenu** : heures = 0 ⇒ eau, sodium, totaux, perte = NaN — **BUG-003** | QA `@Disabled` |
+
+### 5.4 Limites exactes
+
+| Id | Cas | Attendu | Test |
+|---|---|---|---|
+| H-L01 | 48 h pile acceptée ; `nextUp(2880)` ⇒ `DURATION_TOO_LONG` ; −0,0 ⇒ `DURATION_NOT_POSITIVE` | — | QA |
+| H-L02 | −20 / 50 °C, 0 / −0,0 / 100 %, 30 / 200 kg acceptés ; `nextDown` / `nextUp` refusés | erreurs typées | QA |
+| H-L03 | IF 1,5 accepté, `nextUp(1,5)` refusé ; IF `MIN_VALUE` ⇒ indice 2 + `INTENSITY_BELOW_TABLE` ; IF 0,5 et 1,2 sans alerte ; RPE 1 / 10 ⇒ facteur 0,5 / 1,45 | — | QA |
+| H-L04 | `HEAT_STRESS` à 30 °C pile, pas à `nextDown(30)` ; table à 0 et 40 °C pile sans alerte, au-delà ⇒ `TEMPERATURE_OUTSIDE_TABLE` | — | QA |
+| H-L05 | 52,5 kg ⇒ facteur 0,75 sans alerte ; 52,4 / 95 kg ⇒ 0,75 / 1,35 + `BODY_MASS_FACTOR_BOUNDED` | — | QA |
+| H-L06 | Léger, 10 °C, Tempo, 1 h ⇒ S 375, 0,8 × S = 300 pile | 300 mL/h, aucun avertissement | QA |
+| H-L07 | Sueur minimale : léger, −20 °C, 0 %, RPE 1, 30 kg | S 101,25 ⇒ **81 mL/h** + `WATER_LIMITED_BY_SWEAT_LOSS` ; 200 mg/h | QA |
+| H-L08 | Sueur maximale : fort, 50 °C, 100 %, RPE 10, 200 kg, 48 h | S 4 322,16 ; 1 200 mL/h (57,6 L) ; 1 500 mg/h (72 g) ; 6 avertissements | QA |
+| H-L09 | Concentration personnalisée 1 250 mg/L × 1 200 mL/h = 1 500 pile | pas de `SODIUM_CAPPED_AT_MAX` | QA |
+
+### 5.5 Contrôle de plan (`HydrationPlanChecker`, API du ticket 006)
+
+| Id | Cas (cible H-R02 : S 1 040, 4 h) | Attendu | Test |
+|---|---|---|---|
+| H-C01 | 6 000 mL/h, 1 501 mg/h | les 4 avertissements, dans l'ordre | QA |
+| H-C02 | Seuils pile : eau = S, 1 200 mL/h, sodium 1 500, 600 mL/h à 300 mg/L ⇒ aucune alerte ; `nextUp` / `nextDown` ⇒ l'alerte correspondante | — | QA |
+| H-C03 | « Beaucoup d'eau, peu de sodium » : séance de 2 h pile signalée, `nextDown(120)` min non | — | QA |
+| H-C04 | Plan 0 / −0,0 | accepté, aucune alerte | QA |
+| H-C05 | Eau ou sodium NaN, ±∞, −1e-9 | `PLANNED_WATER_INVALID` / `PLANNED_SODIUM_INVALID` | QA + Dev |
+| H-C06 | Seuils personnalisés (400 mL/h, 1 h) | lus dans `target.parameters` | QA |
+| H-C07 | La cible conseillée elle-même (864 cas) | ne déclenche jamais le contrôle | QA |
+| H-C08 | Plan conforme, eau / sodium en excès, eau sans sodium | cf. ticket 005 | Dev |
+
+### 5.6 Paramètres, non-régression, reproductibilité
+
+| Id | Cas | Attendu | Test |
+|---|---|---|---|
+| H-PA1 | Chacun des 21 paramètres scalaires à NaN / +∞ / −∞ ; profils et concentrations NaN / +∞ / 0 / −1 | `IllegalArgumentException` | QA |
+| H-PA2 | Tables non croissantes, plages inversées, part > 1, défauts hors plage… | `IllegalArgumentException` | Dev |
+| H-PA3 | `HydrationParameters()` = `EngineParameters.DEFAULT.hydration` ; sérialisation (clé `hydration`) | — | QA + Dev |
+| H-NR1 | V-R01 vélo 85 min IF 0,70 FTP 210 W | **35,06 g/h ; 49,67 g** ; pas d'alerte | QA |
+| H-NR2 | H-R01, H-R02, H-R04 rejoués | inchangés | QA |
+| H-RP1 | Même entrée, deux instances | résultats égaux | Dev |
+
+### 5.7 Hors périmètre / non vérifiable automatiquement
+
+- Validation des tables (profils, facteurs, concentrations, garde-fous) par le porteur (D1 hydratation/sodium).
+- HYD-2 (météo Open-Meteo, saisie manuelle hors ligne) : ticket 011 ; le moteur reçoit seulement la température et
+  l'humidité (ou `null` ⇒ défauts signalés, testé).
+- Affichage des hypothèses en clair (« 25 °C, 60 % d'humidité, profil moyen ») et formulations prudentes : `:app`
+  (ticket 010).
+
+---
+
+## 6. Écrans accueil/profil (009) — INF-1, PRO-1, PRO-2, PRO-4, ENF-10, ENF-11
+
+Code : `app/src/main/kotlin/app/fuel/feature/{onboarding,profile,settings}/`, `ui/FuelApp.kt`. QA du 25/11/2026 :
+voir ticket 009 § « QA ». Identifiants : `P-Unn` formulaire de profil, `O-Unn` accueil / Réglages (JVM),
+`A-Mnn` parcours manuels à l'émulateur.
+
+### 6.1 Cas automatiques (JVM, `./gradlew :app:testDebugUnitTest`)
+
+| Id | Classe de test | Ce qui est couvert | Nb |
+|---|---|---|---|
+| — | `ProfileFormTest` (dev) | bornes FTP 50–600 / poids 30–200, virgule ou point, arrondi 0,1 kg, sport principal obligatoire, rien n'est appliqué hors bornes, aller-retour, ratio au pas de 0,05, champs vidés | 8 |
+| — | `OnboardingViewModelTest` (dev) | aiguillage `AppGate`, case obligatoire puis version enregistrée, profil enregistré une seule fois à la fin, retour étape 3 → 2, nouvelle version de l'avertissement | 5 |
+| — | `ProfileViewModelTest` (dev) | chargement, modification, enregistrement ; valeur hors bornes non enregistrée | 2 |
+| — | `OnboardingScreenTest` (dev, Compose/Robolectric) | bouton désactivé sans la case, erreur FTP qui bloque « Terminer », « Étape n sur 3 » | 3 |
+| — | `FuelAppTest` (dev) | avertissement au premier lancement, onglets, Réglages > À propos > retour | 3 |
+| P-U01 | `ProfileFormQaTest` | FTP « abc », « 210,5 », « 210.5 », « 2 10 », 700, −250, 0, 99999999999 ⇒ erreur ; « 0250 » accepté | 1 |
+| P-U02 | `ProfileFormQaTest` | poids : bornes contrôlées après l'arrondi (29,94 refusé, 29,95 → 30 ; 200,04 → 200 ; 200,05 refusé), négatif, « 70,5,2 », NaN, Infinity | 1 |
+| P-U03 | `ProfileFormQaTest` | un seul champ invalide ⇒ formulaire invalide | 1 |
+| P-U04 | `ProfileFormQaTest` | vélo sans FTP valide (PRO-1 CA1, hypothèse 1) et efface la FTP stockée | 1 |
+| P-U05 | `ProfileFormQaTest` | profil neuf : transpiration moyenne, ratio 1:0,80, 3 niveaux (PRO-1 CA3, PRO-2 CA1) | 1 |
+| P-U06 | `ProfileFormQaTest` | ratio borné à [0 ; 1] (y compris valeur stockée hors bornes), pas de 0,05, affichage « 0,00 » / « 1,00 » | 1 |
+| P-U07 | `ProfileFormQaTest` | changer de sport principal le retire des « autres sports » | 1 |
+| O-U01 | `OnboardingQaTest` | « Terminer » sur formulaire invalide ⇒ `false`, rien d'écrit ; puis valide ⇒ `true` | 1 |
+| O-U02 | `OnboardingQaTest` | relance après acceptation : pas d'avertissement, reprise à l'étape 2, saisie perdue (BUG-004) | 1 |
+| O-U03 | `OnboardingQaTest` | accueil → écran Profil (relecture), modification invalide refusée, valide enregistrée, relue par un nouvel écran (PRO-1 CA4) | 1 |
+
+Remarque : le poids accepte la notation scientifique (« 1e2 » = 100 kg), sans conséquence (borne vérifiée).
+
+### 6.2 Cas instrumentés / émulateur
+
+| Id | Cas | Méthode | Attendu |
+|---|---|---|---|
+| R-I01 | Smoke test (profil pré-rempli) | `ANDROID_SERIAL=emulator-5554 ./gradlew :app:connectedDebugAndroidTest`, puis `emulator-5556` | 1/1 vert API 36 et API 28 |
+| A-M01 | Premier lancement | `adb uninstall app.fuel` puis installation, ouverture | « Étape 1 sur 3 », avertissement complet (6 paragraphes), « Accepter et continuer » désactivé, appui sans effet |
+| A-M02 | Case cochée + rotation | cocher, `settings put system user_rotation 1` puis 0 | case toujours cochée, bouton actif |
+| A-M03 | Sport obligatoire | étape 2 sans choix | « Continuer » désactivé ; après choix, « Autres sports » apparaît |
+| A-M04 | FTP invalide | « 700 », « abc », « 210,5 » | message d'erreur en direct (« doit être comprise entre 50 et 600 W » / « Saisissez un nombre. »), « Terminer » désactivé |
+| A-M05 | Fin de l'accueil | valeurs valides, fermer le clavier, attendre 1 s, **un** appui sur « Terminer » | onglets affichés au premier appui |
+| A-M06 | Relance | `am force-stop` puis ouverture | onglets directement, pas d'accueil |
+| A-M07 | Retour système à l'étape 3 | `KEYCODE_BACK` | attendu : étape 2 ; obtenu : l'appli quitte (BUG-004) |
+| A-M08 | Profil : modification et persistance | Réglages > Profil sportif : FTP, poids invalide puis valide, transpiration, ratio ; Enregistrer ; `force-stop` ; réouverture | « Enregistrer » désactivé + message tant qu'un champ est invalide ; « Profil enregistré » ; valeurs relues après relance |
+| A-M09 | À propos | Réglages > À propos | version + avertissement complet ; retour vers Réglages |
+| A-M10 | Mode sombre | `adb shell cmd uimode night yes` | accueil et profil en thème sombre, lisibles |
+| A-M11 | Clavier ouvert à l'étape 3 | saisie FTP | attendu : « Terminer » visible ; obtenu : caché par le clavier (BUG-005) |
+
+Pièges : sous Git Bash, `adb install` demande un chemin Windows (`'C:\DEV\…\app-debug.apk'`) ; un `input tap`
+envoyé pendant la fermeture du clavier atteint encore le clavier (attendre ~1 s) ; sur l'AVD API 28, se fier aux
+captures plutôt qu'à `uiautomator dump`.
+
+### 6.3 Non vérifié / à faire
+
+- TalkBack réel et Accessibility Scanner (contraste AA, 48 dp) : ticket 020. Les rôles et libellés sont dans le
+  code (lignes ≥ 56 dp, `Role.RadioButton` / `Role.Checkbox`, titres `heading`).
+- Mort du processus pendant l'accueil (`SavedStateHandle` absent) : limite connue du ticket 009.
+- Nouvelle version de l'avertissement sur un profil complet : testée en JVM seulement.
+
+---
+
+## 7. Composition (006) — RAV-2, RAV-3, PRO-2, R5
+
+Code : `engine/src/main/kotlin/app/fuel/engine/composition/`, `CompositionParameters.kt`. QA du 25/11/2026 : voir ticket 006
+§ « Revue + QA ». Tests : `composition/PlanComposerTest.kt`, `HomemadeGelCalculatorTest.kt` (dev, cas C-E…, C-P…, G-R…
+du ticket) et `composition/PlanComposerQaTest.kt` (QA, identifiants `Q-…`). Commande : `./gradlew :engine:check`.
+
+### 7.1 Propriétés de la proposition (grille)
+
+Grille : 576 estimations hydratation (4 durées 30 min–10 h × RPE 3/8 × 4 températures 5–40 °C × humidité 50/90 % ×
+3 profils × 3 salinités, 70 kg) + 4 durées sans estimation, × 5 cibles (0, 30, 60, 90, 120 g/h) × 7 jeux de
+favoris (référence, gels seuls, boissons seules, gros produits, très petits produits, boisson à 1 500 mg/L, aucun)
+⇒ ≈ 16 000 propositions.
+
+| Id | Propriété | Statut |
+|---|---|---|
+| Q-P01 | eau ≤ plafond conseillé (`WATER_CEILING`) et ≤ 1 200 mL/h ; jamais `PLANNED_WATER_ABOVE_*` | passe |
+| Q-P02 | totaux = somme des lignes (glucides, eau, sodium, fructose, glucose) ; débits = totaux / durée ; évaluation = `evaluate(lignes)` | passe |
+| Q-P03 | aucune sortie NaN ni infinie ; quantités entières > 0 ; ≤ 200 unités | passe |
+| Q-P04 | statut de jauge cohérent avec prévu / cible ± 10 % (bornes incluses, cible 0) ; 1 ou 3 jauges | passe |
+| Q-P05 | toute cible glucides / eau / sodium non atteinte est expliquée (`ProposalIssue`) ; jamais `CARB_TARGET_NOT_REACHED` si la jauge est dans la cible | passe |
+| Q-P06 | déterministe ; mêmes quantités si l'ordre des favoris est inversé ; lignes dans l'ordre des favoris | passe |
+| Q-P07 | cible atteignable (produit de 1 g) ⇒ jauge glucides dans la cible, aucun échec | passe |
+| Q-P08 | glucides proposés ≤ 120 g/h | **échoue — BUG-006** (`@Disabled`) |
+| Q-P09 | sodium proposé ≤ 1 500 mg/h | **échoue — BUG-007** (`@Disabled`) |
+| Q-P10 | sans estimation hydratation, eau proposée ≤ 1 200 mL/h | **échoue — BUG-008** (`@Disabled`) |
+
+### 7.2 Cas limites et invalides
+
+| Id | Cas | Attendu |
+|---|---|---|
+| Q-L01 | aucun favori, avec hydratation | `NO_DRINK_FAVORITE`, `NO_CARB_FAVORITE`, `SODIUM_TARGET_NOT_REACHED` |
+| Q-L02 | favoris : id vide, NaN, sodium négatif, eau ∞, ratio NaN, id en double ; durée −1, cible −∞ | les 8 erreurs ensemble, sans doublon |
+| Q-L03 | durée NaN / ∞ / −∞, cible ∞ / −0,1, quantité ±∞ / −0,0001 ; bornes pile (1 000 unités, 48 h, produit 500 g / 5 000 mg / 3 000 mL / ratio 2) | erreurs typées ; bornes acceptées |
+| Q-L04 | durée des cibles ≠ durée de l'estimation hydratation | 1e-7 h toléré ; 1e-5 h ⇒ `TARGET_DURATION_MISMATCH` |
+| Q-L05 | 1 000 × produit maximal sur 1 min | résultat fini, alertes eau max, sodium max, plafond 120 g/h (pas d'exception du `HydrationPlanChecker`) |
+| Q-L06 | produits de 1e-6 g / mL / mg, 48 h, 120 g/h | 200 unités exactement, `UNIT_LIMIT_REACHED`, < 2 s |
+| Q-L07 | cible glucides 0 + hydratation, bidon sucré et eau | 5 eaux, 0 g de glucides (le bidon est refusé) |
+| Q-L08 | quantités fractionnaires et lignes à 0 | lignes à 0 retirées, totaux exacts |
+| Q-L09 | boisson à 80 g/L + 2·10⁻⁶ et 1 500 mg/L + 2·10⁻⁶ | 2 alertes par produit |
+| Q-L10 | `CompositionParameters` : NaN, négatifs, ∞, 0, unités ≤ 0 | `IllegalArgumentException` (12 cas) |
+| BUG-009 | durée 1e-320 h sans hydratation | attendu : erreur ou débits finis ; obtenu : débits infinis (**BUG-009**, `@Disabled`) |
+
+### 7.3 Gels maison (RAV-3 CA1, PRO-2)
+
+| Id | Cas | Attendu |
+|---|---|---|
+| Q-G01 | grille 1/7/100 gels × 0,5/25/100 g × ratio 0–1 × sodium 0–1 000 mg | 0,95 × maltodextrine + fructose = total ; fructose / glucides malto = ratio ; eau = 0,6 × total ; sel = Na / 393,4 ; masse = somme / N ; `FuelItem` du gel exact |
+| Q-G02 | ratio 0 et 1 | 0 g de fructose ; moitié-moitié en glucides |
+| Q-G03 | 0, −3, 101 gels ; glucides 0 / −1 / 100,0001 / ∞ ; ratio −0,01 / 1,0001 / NaN ; sodium NaN / 1 000,01 | erreurs typées, toutes ensemble |
+| Q-G04 | `HomemadeGelParameters` invalides (12 cas) | `IllegalArgumentException` |
+| Q-G05 | 10 gels maison (ratio par défaut) dans un plan | fructose 111,1 g, aucune alerte ni hypothèse |
+
+### 7.4 Paramètres et non-régression
+
+| Id | Cas | Attendu |
+|---|---|---|
+| Q-S01 | aller-retour JSON (`encodeDefaults = true`) des blocs `composition` / `homemadeGel` modifiés ; défauts écrits ; `inRangeTolerance = 1,5` au décodage | égalité ; clés présentes ; `IllegalArgumentException` |
+| Q-NR1 | vélo CAL-1 CA2 (85 min, IF 0,70, FTP 210 W) | 35,06 g/h ; 49,67 g |
+| Q-NR2 | proposition de référence C-P01 | 2 barres, 5 bidons, 4 pastilles |
+
+### 7.5 Non vérifié / hors périmètre
+
+- Calibration des seuils (60 g/h, 80 g/L, 1 500 mg/L, 0,6 mL/g, poudres à 95 %) : validation du porteur (D1).
+- Performance sur téléphone réel : seul le test JVM indicatif (< 100 ms pour 30 produits) existe ; à refaire dans `:app` (ticket 013).
+- Affichage des codes et formulations prudentes : `:app` (tickets 010, 013).
+
+## 8. Échéancier (007) — RAV-4, RAP-2 CA2, compatibilité RAP-1
+
+Tests : `engine/src/test/kotlin/app/fuel/engine/schedule/IntakeSchedulerTest.kt` (développeur, 14 tests) et `IntakeSchedulerQaTest.kt` (qa, 27 tests dont 4 `@Disabled`). Commande : `./gradlew :engine:check`.
+
+### 8.1 Propriétés (grille : 7 plans × 14 durées de 1 min à 48 h × 9 intervalles de 5 à 120 min, dont 7,5 et 33,3)
+
+| Id | Propriété | Résultat |
+|---|---|---|
+| Q-E01 | quantités conservées produit par produit ; totaux glucides / eau / sodium = plan − `unplaced` ; totaux d'une prise = somme de ses portions | passe |
+| Q-E02 | aucune prise de glucides hors de [10 ; fin − 15] ; aucun `INTAKE_IN_NO_CARB_WINDOW` sans édition | passe |
+| Q-E03 | instants strictement croissants, sur la grille k × intervalle, dans ]0 ; durée[ ; numéros 1..n ; nombre de prises ≤ ⌈durée / intervalle⌉ | passe |
+| Q-E04 | libellés non vides, ≤ 40 caractères ; une seule portion par produit et par prise (fusion) | passe |
+| Q-E05 | `ITEMS_NOT_SCHEDULED` ⇔ `unplaced` non vide ; un produit n'est non placé que s'il n'existe aucun créneau autorisé | passe |
+| Q-E06 | répartition régulière : écart de charge glucides entre créneaux ≤ la plus grosse unité solide | passe |
+| Q-E07 | déterministe ; indépendant de l'ordre des lignes (inversé, mélangé) ; les noms ne changent que les libellés | passe |
+
+### 8.2 Éditions (RAV-4 CA3)
+
+| Id | Cas | Résultat |
+|---|---|---|
+| Q-E10 | chaque prise déplacée de 0 à 180 min par pas de 2,5 min | totaux et quantités inchangés ; invariants conservés : numéros, tri, libellés, alerte ⇔ glucides hors fenêtre — passe |
+| Q-E11 | supprimer chaque prise ; ajouter barre + ½ eau à 0 / 5 / 20 / 33 / 165 / 170 / 180 min ; ajouter une prise vide | totaux − la prise / + l'ajout exactement ; ajout vide sans effet — passe |
+| Q-E12 | 300 éditions aléatoires (graine fixe), puis tout supprimer | invariants à chaque pas ; échéancier vide à 0 g — passe |
+| Q-E13 | déplacer sur une autre prise ; glucides à 170 min sur 180 ; eau seule à 2 min ; temps −0,0 | fusion ; alerte ; pas d'alerte pour l'eau ; accepté — passe |
+| Q-E14 | index MIN/−1/0/n+1/MAX ; temps NaN / ±∞ / −1e-9 / durée + 1e-6 ; produit NaN/∞/−1 ; doublon dans l'ajout ; échéancier vide | erreurs typées — passe |
+| BUG-012 | `add` d'un `FuelItem` de même `id` mais 40 g au lieu de 25 g, sur un créneau existant | attendu : refus ou 115 g ; obtenu : 100 g (**BUG-012**, `@Disabled`) |
+
+### 8.3 Cas limites
+
+| Id | Cas | Résultat |
+|---|---|---|
+| Q-E20 | durée NaN / −∞ / −5 / 0 / −0,0 / 0,999 / ∞ / MAX / 2 880,001 ; intervalle NaN / ±∞ / 0 / −20 / 4,999 / 120,001 ; erreurs cumulées ; bornes exactes (1 min / 5 min, 48 h / 120 min) | erreurs typées ; bornes acceptées — passe |
+| Q-E21 | durée 1 / 19 / 20 min (≤ intervalle) ; 21 min | aucune prise, tout non placé, eau comprise ; à 21 min, eau à 20 et gel non placé — passe |
+| Q-E22 | bornes inclusives de la fenêtre (25 min / 5 ⇒ 10 ; 75 min / 15 ⇒ 60) ; fenêtre paramétrée 0/0 et 30/30 | passe |
+| Q-E23 | 48 h, intervalle 5 min, 1 000 gels + 1 000 pâtes + 100 bidons + 100 eaux + 1 000 pastilles | 575 prises (borné) ; ≈ 90 ms sur JVM (seuil du test : 1 s) — passe |
+| Q-E24 | lignes à 0 / −0,0 ; produit sans nutriment (caféine) | ignorées ; caféine posée sur la grille — passe |
+| Q-E25 | intervalle 7,3 min sur 2 h, puis déplacement sur un créneau recalculé | instants à 1e-9 près ; fusion — passe |
+| Q-E26 | `ScheduleParameters` NaN / ∞ / négatifs / plage vide / libellé 0 ; aller-retour JSON ; défauts = `EngineParameters.DEFAULT.schedule` ; paramètres personnalisés appliqués | passe |
+| BUG-011 | quantité 1 001 puis 1e12 | attendu : `QUANTITY_OUT_OF_RANGE` ; obtenu : `Success` (300 000 unités ⇒ 1,4 s), `OutOfMemoryError` à 1e12 (**BUG-011**, `@Disabled`) |
+
+### 8.4 Libellés (RAP-2 CA2)
+
+| Id | Cas | Résultat |
+|---|---|---|
+| Q-E30 | toutes les combinaisons de 1 à 6 produits (63) × 3 jeux de noms (très longs, 500 caractères, « B », blanc, aucun) ; longueur minimale 8 | ≤ 40 (≤ 8), non vides ; nom blanc ⇒ identifiant ; nom long ⇒ « … ×3 » — passe |
+| Q-E31 | « Gel », « Gel ×3 », « ×0.5 », « ×1.5 », « Bidon 167 mL », « Bidon 1000 mL + Gel » | passe |
+| BUG-010 | 0,04 gel ⇒ « ×0 », 0,96 ⇒ « ×1 », 2,04 gels sur 1 h 30 ⇒ une prise « Gel ×0 » ; noms en emoji ⇒ demi-paire de substitution | **BUG-010**, 2 tests `@Disabled` |
+
+### 8.5 Intégration et rappels
+
+| Id | Cas | Résultat |
+|---|---|---|
+| Q-E40 | `PlanComposer.proposePlan` (6 durées × 4 cibles) puis échéancier | totaux du plan = placés + non placés ; rien de non placé dès 1 h — passe |
+| Q-E41 | 6 h : décalages en ms (`atMinutes × 60 000`) | croissants, dans la séance — passe |
+
+### 8.6 Non vérifié / à reprendre
+
+- Ticket 015 :
+  - `PocSession` doit stocker la liste des `atMinutes`.
+  - Jusqu'à 575 prises sur 48 h à 5 min, au-delà de la limite usuelle de 500 alarmes par appli sous Android : programmer les alarmes de proche en proche.
+  - Vérifier sur appareil la notification et le relais sur la montre avec des libellés de 40 caractères.
+- `ITEMS_NOT_SCHEDULED` reste affiché après un ajout manuel du produit non placé : `add` ne retire rien de `unplaced`. À trancher au ticket 014.
+- Calibration de l'intervalle et des fenêtres sans glucides : validation du porteur (D1).
+
+---
+
+## 9. Séance / résultat (010) — CAL-1 (UI), CAL-2 (UI), CAL-3, HYD-1, HYD-2 CA2, ENF-2, ENF-13
+
+Tests JVM : `SessionCalculatorTest`, `SessionFormTest`, `EngineStringsTest`, `NewSessionFlowTest` (développeur) et
+`SessionQaTest` (qa, 15 cas dont 1 `@Ignore("BUG-013")`), dans `app/src/test/kotlin/app/fuel/feature/session/`.
+
+### 9.1 Cas automatiques (JVM, `./gradlew :app:testDebugUnitTest`)
+
+| Id | Cas | Attendu | Statut |
+|---|---|---|---|
+| QA-S01 | course, niveau Tempo, 2 h | méthode sans capteur, ≤ 90 g/h, total = g/h × 2 | passe |
+| QA-S02 | trail 22 km / 2 000 m D+, sans durée | 42 km-effort / 8 km/h ⇒ 5 h 15 (315 min) ; eau, sodium, glucides sur la durée estimée ; instantané recalculable | passe |
+| QA-S03 | trail avec durée 3 h + parcours | durée saisie prime (`ENTERED_DURATION_TAKES_PRECEDENCE`) | passe |
+| QA-S04 | vélo IF 0,70, 33 °C / 80 % | `HEAT_STRESS` ; eau 300–1 200 mL/h ; sodium 200–1 500 mg/h | passe |
+| QA-S05 | vélo sans FTP | mode « Type de séance » par défaut, `CYCLING_WITHOUT_POWER` | passe |
+| QA-G01 | grille ≈ 20 000 calculs (vélo IF/Pmoy, RPE 1–10 × 3 sports, 5 niveaux × 6 durées × 7 températures × 4 humidités × 3 profils) | valeurs finies ≥ 0 ; g/h ≤ 120 (puissance) / 90 (sans capteur) ; eau ≤ 1 200 et ≥ 300 sauf `WATER_LIMITED_BY_SWEAT_LOSS` ; sodium ≤ 1 500 ; `capped` ⇔ `CAPPED_AT_SOFT_CAP` ; ≥ 30 °C ⇒ `HEAT_STRESS` | passe |
+| QA-E01 | erreur hydratation seule (humidité 150 %) | `HUMIDITY_OUT_OF_RANGE` | passe |
+| QA-E02 | IF 2 + 60 °C | les deux erreurs ensemble | **échoue — BUG-013** (`@Ignore`) |
+| QA-F01 | heures `7:30`, `07H30`, `7.30` acceptées ; `7h`, `24:00`, `7:5` refusées | — | passe (`7h` refusé : limite connue) |
+| QA-F02 | `NaN`, `Infinity`, `1e3`, `-0,7`, `0.`, `,7`, `0,7 W` ; durée `1,5` ; humidité `-5` | refusés au format, jamais transmis au moteur ; température `-5` acceptée | passe |
+| QA-F03 | 0 h 0 min ; 9 999 h | erreur moteur sur le champ Durée | passe |
+| QA-F04 | trail : D+ sans distance | D+ ignoré, durée obligatoire | passe |
+| QA-F05 | vélo RPE 7 (curseur) | RPE entier, `intensityValue1 = 7`, pas de FTP transmise | passe |
+| QA-D01 | arrondis d'affichage | 35,06 → « 35 », 49,67 → « 50 », séparateur français | passe |
+| QA-P01 | instantané | `encodeDefaults` (champs nuls écrits), paramètres complets relus = `DEFAULT`, `tempC` nul si non saisie | passe |
+
+### 9.2 Cas émulateur (API 36 `Medium_Phone_API_36.1`, API 28 `QA_API_28`)
+
+| Id | Cas | Résultat |
+|---|---|---|
+| QA-M01 | vélo FTP 210 W, 1 h 25, IF 0,70 | 35 g/h, 50 g, eau 300 mL/h (425 mL), sodium 255 mg/h ; détail : NP 147 W, 529 kJ/h, part 0,6, facteur 0,44 — API 36 et API 28 |
+| QA-M02 | course, Tempo, 2 h | 45 g/h, 90 g, eau 300 mL/h, sodium 255 mg/h |
+| QA-M03 | trail 22 km / 2 000 m, sans durée | durée estimée 5 h 15 ; 71 g/h, 374 g ; hypothèses « durée estimée », « vitesse par défaut » |
+| QA-M04 | même trail, 33 °C / 80 % | carte « À savoir » : « Forte chaleur… » ; eau 945 mL/h, sodium 804 mg/h ; enregistré `MANUAL`, `tempC` 33, `humidityPct` 80 |
+| QA-M05 | température 60 | champ en rouge + carte « À corriger » « entre −20 et 50 °C » ; aucun résultat |
+| QA-M06 | heure `25:00`, bouton appuyé en bas du formulaire | message correct en haut, **rien de visible près du bouton — BUG-016** |
+| QA-M07 | enregistrement | ligne `session` `PLANNED`, `engineVersion` 1, `inputsJson` complet, 4 cibles ; **recalcul sans modification ⇒ doublon — BUG-014** |
+| QA-M08 | mode avion (API 36 `cmd connectivity airplane-mode enable` ; API 28 `airplane_mode_on=1`) | calcul et enregistrement OK (CAL-1 CA5, ENF-2) |
+| QA-M09 | rotation sur saisie, résultat, détail | saisie, résultat et étape conservés |
+| QA-M10 | mort du processus (`run-as app.fuel kill`) | retour sur « Nouvelle séance », **saisie perdue** (limite connue, `SavedStateHandle` proposé) |
+| QA-M11 | API 28, clavier ouvert | **« Calculer » sous le clavier — BUG-015** |
+
+### 9.3 Non vérifié / à faire
+
+- TalkBack réel (ticket 020) ; contraste de la carte d'avertissement en mode sombre.
+- Météo automatique (ticket 011) et pré-remplissage Intervals.icu jusqu'à la route (ticket 018).
+- Après correction de BUG-013 à BUG-016 : réactiver `QA-E02`, rejouer QA-M06, QA-M07, QA-M11.
+
+---
+
+## 10. Produits (012) — RAV-1 CA1 à CA3, favoris, migration Room 1 → 2
+
+Tests JVM : `ProductFormTest`, `ProductFuelMappingTest`, `ProductsViewModelsTest`, `ProductsScreenTest` (développeur)
+et `ProductQaTest` (qa, 6 cas) dans `app/src/test/kotlin/app/fuel/feature/products/` ; `SchemaTest`, `ProductDaoTest`
+(développeur) et `MigrationQaTest` (qa) dans `data/src/test/kotlin/app/fuel/data/db/`.
+
+### 10.1 Cas automatiques
+
+| Id | Cas | Attendu | Statut |
+|---|---|---|---|
+| QA-P01 | produits extrêmes valides (boisson 500 g / 3 000 mL / 5 000 mg / ratio 2 ; boisson 0 g / 0,01 mL ; gel 499,999 g / ratio `1:1,999` ; gel maison 0,001 g) → `toFuelItem()` → `PlanComposer.evaluate` | aucun `InputError` : tout produit accepté par l'éditeur l'est par le moteur | passe |
+| QA-P02 | arrondi aux bornes : `499,999` → 500 ; `500,001`, `-0,001`, ratio `2,001` refusés ; `-0` → 0 | l'arrondi ne fait jamais dépasser une borne | passe |
+| QA-P03 | boisson de volume `0,004` (arrondi à 0) | `DRINK_VOLUME_REQUIRED` ; valide si le type devient Gel | passe |
+| QA-P04 | ratio `1 : 0,8`, ` 1:0.8 ` → 0,8 ; `2:1`, `1:0,8:1` refusés ; `1:` seul | `1:` seul est lu « inconnu » sans erreur (limite, revue 012) | passe |
+| QA-P05 | nom de 40 caractères entouré d'espaces ; 41 caractères | gardé sans espaces ; `TOO_LONG` | passe |
+| QA-P06 | aller-retour formulaire → entité → formulaire (`350,5`, `1:0,8`) | aucune dérive, affichage `0,8` | passe |
+| QA-MIG1 | base v1 « réaliste » (3 génériques, produit supprimé référencé par une séance, ses prises, son ressenti et un modèle ; boisson favorite) migrée par `MigrationTestHelper` puis ouverte par Room | toutes les lignes conservées, rien supprimé en cascade, génériques non dupliqués, `fructoseRatio` nul, instantané v1 relu, ratio modifiable après migration | passe |
+
+Résultats (25/11/2026) : `:data:testDebugUnitTest` 33 tests, 0 échec, 1 ignoré (Windows, ticket 008) ;
+`:app:testDebugUnitTest` 153 tests, 0 échec ; `:app:lintDebug` 0 erreur, 3 avertissements déjà connus ;
+`:app:assembleDebug` OK ; `spotlessCheck` OK.
+
+### 10.2 Cas émulateur (API 36 `Medium_Phone_API_36.1`, API 28 `QA_API_28`)
+
+| Id | Cas | Résultat |
+|---|---|---|
+| QA-PM01 | **migration sur appareil** : base v1 construite depuis `1.json` (`user_version` 1, empreinte v1, produits dont un supprimé) copiée dans `databases/fuel.db`, puis lancement de l'APK 012 | `user_version` 2, empreinte v2, colonne `fructoseRatio` nulle, toutes les lignes gardées ; liste correcte (capture `qa-012-liste-apres-migration-v1.png`). L'APK release d'avant le 012 (re-signé debug) a été installé puis mis à jour par l'APK 012 sans erreur, mais il ne créait pas encore la base (pas d'écran l'utilisant) : d'où la base construite à la main |
+| QA-PM02 | création d'une boisson : volume vide, sodium `abc`, puis 40 g / 500 mL / `350,5` / `1:0,8` / favori | « Enregistrer » grisé ; erreur « Saisissez un nombre » ; produit enregistré en favori, résumé « … glucose:fructose 1:0,8 » ; **boisson sans volume : aucun champ signalé — BUG-017** |
+| QA-PM03 | bornes : glucides `600`, volume `-5` (mode clair) | « Entre 0 et 500 g. », « Entre 0 et 3 000 mL. » en rouge |
+| QA-PM04 | modification du nom, retour système | dialogue « Abandonner les modifications ? » ; conservé en paysage ; Annuler garde la saisie ; enregistrement OK |
+| QA-PM05 | suppression : Annuler puis Supprimer | ligne gardée en base avec `deletedAt`, `isFavorite` remis à 0, disparue de la liste |
+| QA-PM06 | générique « Barre 40 g » | message « Produit générique… », pas de bouton Supprimer, retour sans confirmation ; enregistrer crée « Barre 40 g perso » (non favori), le générique est intact |
+| QA-PM07 | étoile d'un générique | « Ajouter Barre 40 g aux favoris » → coché, 126 px = 48 dp ; le produit passe dans Favoris |
+| QA-PM08 | changement d'onglet pendant une modification | la saisie est retrouvée en revenant sur Produits ; toucher à nouveau Produits ne ramène pas à la liste |
+| QA-PM09 | mort du processus (`run-as app.fuel kill`) pendant une modification | retour à l'Accueil, **saisie perdue** (pas de `SavedStateHandle`, revue 012) |
+| QA-PM10 | API 28, clavier ouvert sur « Glucides » | **le champ reste sous le clavier — BUG-018** (API 36 : champ du bas à moitié visible) |
+| QA-PM11 | mode sombre / clair | lisible dans les deux (captures du développeur et `qa-012-erreurs-bornes-clair.png`) |
+
+### 10.3 Non vérifié / à faire
+
+- TalkBack réel (ticket 020) : ordre de lecture d'une ligne et annonce de l'étoile (libellé qui change avec l'état).
+- Lecture d'une séance passée utilisant un produit supprimé : couverte par les tests (instantané), l'écran Historique
+  n'existe pas encore (ticket 016).
+- Traduction des `ProposalIssue` du moteur (7 codes) : absente de l'appli, à faire au ticket 013.
+- Après correction de BUG-017 et BUG-018 : rejouer QA-PM02 et QA-PM10.
+
+## 11. Météo (011) — HYD-2 CA1 à CA3, R8, ENF-2, ENF-3
+
+Stratégie : client `OpenMeteoClient` en JVM avec `MockEngine` et réponses réelles enregistrées ; ViewModel avec faux
+fournisseurs (Robolectric) ; parcours réel sur émulateur (`geo fix`, permission, mode avion). Coordonnées : jamais
+dans l'état, le `SavedStateHandle`, la base ni les journaux.
+
+### 11.1 Cas automatiques
+
+| Id | Cas | Attendu | Statut |
+|---|---|---|---|
+| QA-W01 | 15 tests `OpenMeteoClientTest` (développeur) : créneau, arrondi 2 décimales, heure ronde la plus proche, fin d'horizon `null`, > 16 j / passé sans appel, coordonnées invalides, 4xx/5xx/429, JSON invalide, humidité absente, hors réseau, délai | erreurs typées, aucune exception | passe |
+| QA-W02 | départ à +383 h (dernier créneau) puis +384 h | `forecast_hours=384` ; puis `NoData` sans appel | passe (`OpenMeteoClientQaTest`) |
+| QA-W03 | annulation de l'appelant pendant la requête | la coroutine est annulée (pas de `Failure` renvoyé) | passe |
+| QA-W04 | fuseau UTC+5:30 (réponse réelle New Delhi, créneaux à la demi-heure UTC) | une prévision | OK — BUG-021 corrigé (`timezone=GMT` + créneau ±30 min ; `@Ignore` retiré) |
+| QA-W05 | 7 tests `WeatherFetchTest` (développeur) : succès `AUTO` + heure UTC, coordonnées absentes de l'état sauvegardé, édition ⇒ `MANUAL`, 5 erreurs ⇒ message + calcul possible, refus / position absente / heure manquante ⇒ aucun appel, Compose | conforme | passe |
+| QA-W06 | départ « Demain » 07:00 (Paris) | instant envoyé = 26/11 06:00 UTC | passe (`WeatherFetchQaTest`) |
+| QA-W07 | 2ᵉ appui pendant le chargement | une seule requête | passe |
+| QA-W08 | saisie de la température pendant le chargement | saisie gardée | OK — BUG-020 corrigé (`@Ignore` retiré) |
+| QA-W09 | changement du jour de départ après récupération | source ≠ `AUTO` | OK — BUG-019 corrigé (`@Ignore` retiré) |
+
+Résultats (25/11/2026) : `spotlessCheck` OK ; `:network:testDebugUnitTest` 18 tests, 0 échec, 1 ignoré ;
+`:app:testDebugUnitTest` 162 tests, 0 échec, 2 ignorés ; `:app:lintDebug` 0 erreur, 3 avertissements connus
+(targetSdk, compileSdk 37, pluriel) ; `:app:assembleDebug` OK ; OkHttp résolu en 5.4.0 (`5.5.1 -> 5.4.0`).
+
+### 11.2 Cas émulateur (`Pixel_6`, API 34, `adb emu geo fix 2.35 48.85`)
+
+| Id | Cas | Résultat |
+|---|---|---|
+| QA-WM01 | 1ᵉʳ appui « Récupérer la météo » | explication « Position approximative » avant la boîte système ; la boîte ne propose que la position approximative |
+| QA-WM02 | « Only this time », départ aujourd'hui 15:00 | 5,6 °C / 91 % (= appel direct Open-Meteo, créneau 15 h UTC), « Prévision pour l'heure de départ, modifiable. », attribution avec lien |
+| QA-WM03 | refus une fois | « Position non autorisée… » + « Autoriser dans les réglages » + « Fermer » ; nouvel appui ⇒ explication puis boîte système |
+| QA-WM04 | refus une 2ᵉ fois (définitif, `USER_FIXED`) | appui ⇒ explication, « Continuer » ⇒ message immédiat (pas de boîte) ; « Autoriser dans les réglages » ouvre la fiche de l'appli |
+| QA-WM05 | mode avion (`cmd connectivity airplane-mode enable`) | « Pas de connexion : saisissez la température à la main. », valeurs conservées ; « Calculer » OK hors ligne (« Calculé pour 5,8 °C, 93 % ») ; séance enregistrée |
+| QA-WM06 | localisation désactivée | « Position indisponible (localisation désactivée ?)… » |
+| QA-WM07 | rotation pendant la récupération (réseau `gprs`/`gsm`) | chargement poursuivi, résultat appliqué après rotation, pas de plantage |
+| QA-WM08 | départ « Demain » 15:00 | 5,1 °C / 68 % (= créneau +26 h de l'appel direct) |
+| QA-WM09 | « Demain » après une récupération pour aujourd'hui | rejoué le 25/11 (dev) : valeurs gardées, « Départ modifié : récupérez à nouveau la météo… » — BUG-019 corrigé |
+| QA-WM10 | saisie `25` pendant la récupération | BUG-020 corrigé (couvert en JVM : `WeatherFetchQaTest`, `WeatherFetchTest`) |
+| QA-WM11 | départ aujourd'hui 08:00 (passé) | rejoué le 25/11 (dev) : « Ce départ est déjà passé… », immédiat (sans recherche de position) — BUG-022 corrigé |
+| QA-WM12 | journaux (`logcat --pid`) et fichiers de l'appli (`run-as`) après récupération et enregistrement | aucune coordonnée ; base : seule la source `AUTO`/`MANUAL` + température/humidité |
+
+### 11.3 Non vérifié / à faire
+
+- Départ à 3 jours ou plus : impossible à saisir (l'écran ne propose qu'« Aujourd'hui » / « Demain ») ; couvert par
+  les tests JVM (QA-W01, QA-W02). À rejouer avec le pré-remplissage Intervals.icu (ticket 018).
+- Fournisseurs fused/réseau et dernière position connue ancienne : appareil réel (sur l'émulateur, seul le GPS
+  répond ; chaque récupération y attend ~10 s).
+- API 28-30 (GPS refusé sans permission précise) ; TalkBack sur la carte d'échec (ticket 020).
+- Après correction de BUG-019 à BUG-022 : retirer les `@Ignore` et rejouer QA-WM09 à QA-WM11.
+
+## 12. Composition UI (013) — RAV-2 CA1 à CA3, RAV-3 CA1, PRO-2 CA2, R5
+
+Tests JVM : `FuelingPlanTest`, `FuelingViewModelTest`, `FuelingScreenTest` (développeur) et `FuelingQaTest` (qa, 5 cas)
+dans `app/src/test/kotlin/app/fuel/feature/fueling/` ; `SessionRepositoryTest` (élément sans produit).
+
+### 12.1 Cas automatiques
+
+| Id | Cas | Attendu | Statut |
+|---|---|---|---|
+| Q-F01 | 4 séances (vélo RPE 2 h 30 ; vélo 6 h à 35 °C ; vélo IF 0,70 85 min ; course −5 °C) enregistrées puis ouvertes dans l'écran | cibles glucides g/h et total, eau mL/h, sodium mg/h **identiques** à celles enregistrées (R5) | passe |
+| Q-F02 | 6 h, cible 100 g/h, instantané illisible (`inputsJson = {}`), barres de 40 g seules en favori | repli sur la cible glucides seule (pas de jauge eau) ; 14 barres (560 g, glouton arrêté à la borne basse 540 g) ; `GLUCOSE_ABOVE_SINGLE_TRANSPORTER_LIMIT` | passe |
+| Q-F03 | vélo 6 h à 35 °C / 70 %, barres seules | proposition ≤ 120 g/h et ≤ 1 500 mg/h ; `NO_DRINK_FAVORITE` ; jauge eau « sous » | passe |
+| Q-F04 | plan saisi : 7 barres + 7 bidons sur 2 h | `PLANNED_CARBS_ABOVE_SOFT_CAP`, `PLANNED_WATER_ABOVE_MAX`, `GLUCOSE_…` ; jauges glucides et eau « au-dessus » ; 3 500 mL | passe |
+| Q-F05 | modèle (sport, durée, 2 produits) puis produit supprimé, modèle appliqué | sport et durée enregistrés ; le produit supprimé est ignoré sans erreur | passe (comportement documenté, aucun message) |
+
+Résultats (25/11/2026) : `:app:testDebugUnitTest` 220 tests, 0 échec, 5 ignorés (dont les 21 tests `fueling`, 0 échec) ;
+`:data:testDebugUnitTest` 40 tests, 0 échec, 1 ignoré ; `:app:lintDebug` 0 erreur, 4 avertissements (3 connus +
+`MissingQuantity` dans `strings_intervals.xml`, ticket 018) ; `:app:assembleDebug` OK ; `spotlessCheck` : fichiers du
+013 conformes, échecs restants dans des fichiers du ticket 018 (`secrets/`, `network/intervals/`). Un premier passage
+complet avait 4 échecs `IntervalsSettingsViewModelTest` (ticket 018 en cours), disparus au passage suivant.
+
+### 12.2 Cas émulateur (`QA_API_28`, API 28)
+
+| Id | Cas | Résultat |
+|---|---|---|
+| QA-FM01 | vélo 2 h 30, RPE 5, enregistré ; Accueil > « Composer le ravito » | cibles 125 g / 750 mL / 638 mg = écran Résultat ; trois jauges « Sous la cible » |
+| QA-FM02 | « Proposer » sans favori | carte « Aucun de vos favoris n'apporte de glucides… » ; **aucun snackbar — BUG-023** |
+| QA-FM03 | gel + bidon en favori (onglet Produits, puis retour : écran conservé), « Proposer » | 4 gels + 1 bidon = 130 g dans la cible ; eau 500/750 et sodium 0 sous la cible, raisons affichées |
+| QA-FM04 | + sur le bidon, − sur un gel | × 1,5 (750 mL, dans la cible), 145 g « au-dessus », puis 120 g dans la cible ; TalkBack : « Glucides, 120 g sur 125 g, Dans la cible (± 10 %) » |
+| QA-FM05 | gels maison 4 × 25 g, 100 mg de sodium, 1:0,8 | 58 g maltodextrine, 44 g fructose, 60 mL, sel 1 g, ≈ 41 g/gel (= calcul à la main) ; clavier ouvert : champ au-dessus du clavier, « Enregistrer le plan » collé au clavier, sans double marge |
+| QA-FM06 | « Ajouter ces gels au plan » | aucun retour visible (bouton en bas, plan en haut) : appuyé deux fois ⇒ deux lignes identiques « Gel maison 25 g × 4 », 320 g, alerte plafond 120 g/h et glucose (capture `qa-013-gels-maison-ajoutes-deux-fois.png`) |
+| QA-FM07 | appuis successifs sur − alors qu'un avertissement disparaît | la carte « À savoir » rétrécit au-dessus de la liste : les lignes remontent sous le doigt, l'appui suivant tombe sur une autre ligne |
+| QA-FM08 | « Enregistrer le plan » | écrit en base (`session_item` : bidon 1,5 ; gel 3 ; gel maison 4, `productId` nul, instantané HOMEMADE_GEL avec sodium 100) ; **aucun message — BUG-023** |
+| QA-FM09 | « Enregistrer comme modèle » « Sortie 2h30 QA » | note « gels maison non repris » ; `plan_template` CYCLING 150 min, 2 lignes |
+| QA-FM10 | mort du processus (`am kill` en arrière-plan) avec un plan modifié non enregistré | écran rouvert, plan modifié retrouvé (195 g) |
+| QA-FM11 | retour système avec modifications | « Quitter sans enregistrer le plan ? » ; Annuler garde le plan ; Quitter puis rouvrir ⇒ plan enregistré (220 g, sodium 400) |
+| QA-FM12 | onglet Accueil touché depuis l'écran | l'écran reste affiché (aucune perte) |
+| QA-FM13 | « Utiliser un modèle » | plan remplacé (gel × 3, bidon × 1,5) ; gel maison retiré sans avertissement ; pas de message (BUG-023) |
+| QA-FM14 | rotation paysage, puis mode sombre (`cmd uimode night yes`) | plan et saisie conservés ; sombre lisible, mais « Au-dessus » (saumon) et « Sous » (rose) très proches ; l'état reste écrit (capture `qa-013-sombre-au-dessus-sous.png`) |
+| QA-FM15 | vélo 6 h, IF 0,85, 35 °C / 60 % (114 g/h, 1 051 mL/h, 894 mg/h), barres seules en favori | 16 barres = 640 g (107 g/h) dans la cible ; alerte glucose ; « Aucun favori boisson » et « Sodium sous la cible » (capture `qa-013-6h-chaleur-barres-seules.png`) |
+| QA-FM16 | BUG-018 (ticket 012) sur API 28 : Produits > Ajouter, « Glucides » `25,25` | champ entièrement au-dessus du clavier, sans espace en trop : **corrigé** (capture `qa-013-api28-bug018-corrige.png`) |
+
+### 12.3 Non vérifié / à faire
+
+- PRO-2 CA2 à la main (changer le ratio dans Profil, revenir) : couvert par `FuelingViewModelTest` seulement.
+- TalkBack réel et contraste mesuré du mode sombre (ticket 020) ; API 36 non rejouée par la qa (développeur).
+- Échec d'écriture réel (base pleine) : non provoqué ; son message serait de toute façon masqué (BUG-023).
+- `replacePlan` sur une séance qui a des prises déjà notifiées / prises : impossible depuis l'écran (séances
+  `PLANNED` seulement) ; à couvrir au ticket 014/015 (éléments conservés + nouveaux ⇒ quantités additionnées au
+  rechargement, voir revue 013).
+- Après correction de BUG-023 : rejouer QA-FM02, FM08, FM09, FM13.
+
+## 13. Intervals.icu (018) — INT-1 CA1 à CA3, ENF-3, ENF-5, ADR 002/004, D5
+
+Revue + QA du 25/11 (interrompue) puis du 28/11/2026. Aucune vraie clé : fausse clé générée pour le test.
+
+### 13.1 Cas automatiques
+
+| Id | Test | Cas |
+|---|---|---|
+| QA-I01 | `SecretStoreTest` (6), `SecretStoreQaTest` (4, data) | chiffré sur disque, données associées = nom, coffre restauré/altéré ⇒ effacé + `wasReset`, Base64 invalide, chiffré tronqué, nonce aléatoire ; Keystore durablement en panne ⇒ `put` lève (documenté) |
+| QA-I02 | `SecretBackupRulesQaTest` (app) | fichiers réels du coffre (noms tirés des constantes) exclus du cloud, du transfert et de `full-backup-content` ; manifeste pointe vers les deux règles |
+| QA-I03 | `IntervalsClientTest` (10), `IntervalsClientQaTest` (9, network) | Basic `API_KEY:<clé>` (clé avec `:`), HTTPS, clé absente de l'URL et du résultat (corps d'erreur qui l'écho) ; 401/403/404/429 (`Retry-After` en secondes ou date ⇒ `null`)/5xx ; redirection http non suivie ; D5 : `icu_intensity` 72,4 et 0,724 ⇒ même IF et niveau ; bornes 0,30–1,50 ; IF 1,00 ⇒ « compétition » ; sport inconnu, date sans heure, valeurs absurdes ; un champ mal typé ⇒ toute la liste refusée (documenté) |
+| QA-I04 | `IntervalsSettingsQaTest` (app) | clé absente de tout état/statut/`toString()` sur 7 issues réseau + déconnexion ; source sans clé ⇒ `Unauthorized` sans appel ; déconnexion pendant un test **BUG-025** (`@Ignore` + test documentant) |
+| QA-I05 | `IntervalsQaTest` (app) | séance → formulaire → moteur : joules cohérents utilisés, joules incohérents (trop hauts / trop bas) ⇒ `PLANNED_WORK_INCONSISTENT_WITH_INTENSITY`, absurdes ⇒ `PLANNED_WORK_OUT_OF_RANGE` ; sans FTP ⇒ niveau, joules ignorés ; FTP différentes ⇒ avertissement ; IF en fraction ; date J+3 / aujourd'hui / demain ; sport inconnu ; durée ou IF modifiés après sélection **BUG-024** |
+
+### 13.2 Cas émulateur (`Pixel_6`, API 34, port 5612, APK debug du 25/11/2026 21:54)
+
+| Id | Cas | Résultat |
+|---|---|---|
+| QA-IE01 | installation neuve, mode avion (`svc wifi/data disable`), Réglages > Intervals.icu, fausse clé, « Enregistrer et tester » | « Connecté (athlète 0) » + « Clé enregistrée, mais la connexion n'a pas pu être testée : Pas de connexion à Internet. » |
+| QA-IE02 | `run-as app.fuel grep -r` de la clé (texte et Base64) dans tous les fichiers ; `logcat -d` | absente partout ; `secret_keyset_prefs.xml` = keyset **chiffré** (`EncryptedKeyset`, octet de tête 0x12, pas de keyset en clair) |
+| QA-IE03 | réseau rétabli, « Tester la connexion » | 401 réel d'Intervals.icu : « Clé API refusée par Intervals.icu : vérifiez-la dans Réglages. » (l'en-tête affiche toujours « Connecté », mineur) |
+| QA-IE04 | Nouvelle séance > « Choisir une séance Intervals.icu » avec la clé refusée | message 401, « Réessayer », « Saisir à la main » (retour au formulaire) |
+| QA-IE05 | « Déconnecter » + confirmation | « Déconnecté : la clé a été supprimée. » ; `secret_store.preferences_pb` vide (0 octet) ; bouton absent de Nouvelle séance |
+
+### 13.3 Non vérifié / à faire
+
+- Réponse réelle d'un compte avec séances (unité D5, `Retry-After` réel, types des champs `joules`, `icu_training_load`) : test fermé (ticket 021).
+- Restauration Android réelle (`bmgr`) : exclusion vérifiée par les règles XML (QA-I02), pas par une sauvegarde réelle.
+- API 28-30 (`backup_rules.xml`) sur appareil ; repli Tink en keyset **non chiffré** si le Keystore est indisponible (non provoquable sur émulateur, voir revue).
+- « Supprimer toutes mes données » doit appeler `SecretStore.clear()` (ticket 017).
+- Après correction de BUG-024 / BUG-025 : réactiver les tests `@Ignore` correspondants.

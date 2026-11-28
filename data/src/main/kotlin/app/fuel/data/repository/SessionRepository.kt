@@ -1,0 +1,112 @@
+package app.fuel.data.repository
+
+import app.fuel.data.db.dao.SessionDao
+import app.fuel.data.db.entity.FeedbackEntity
+import app.fuel.data.db.entity.IntakeTotals
+import app.fuel.data.db.entity.ProductEntity
+import app.fuel.data.db.entity.ScheduledIntakeEntity
+import app.fuel.data.db.entity.SessionDetails
+import app.fuel.data.db.entity.SessionEntity
+import app.fuel.data.db.entity.SessionItemEntity
+import app.fuel.data.model.IntakeStatus
+import app.fuel.data.model.ProductSnapshot
+import app.fuel.data.model.SessionStatus
+import app.fuel.data.model.Sport
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+
+/**
+ * Produit prévu pour une séance : l'instantané est pris au moment de l'enregistrement.
+ *
+ * [productId] est `null` pour un élément sans produit en bibliothèque (gel maison calculé par l'outil, ticket 013 ;
+ * élément repris d'une séance dont le produit a été purgé) : seul l'instantané [snapshot] le décrit.
+ */
+data class PlannedItem(val productId: Long?, val snapshot: ProductSnapshot, val quantity: Double) {
+    /** Produit de la bibliothèque (cas habituel). */
+    constructor(product: ProductEntity, quantity: Double) : this(product.id, ProductSnapshot.of(product), quantity)
+}
+
+/**
+ * Prise prévue : [itemIndex] = index de l'élément correspondant dans la liste des [PlannedItem] (`null` = prise
+ * sans produit, ex. eau seule). Les champs `id`, `sessionId` et `sessionItemId` de [intake] sont ignorés.
+ */
+data class PlannedIntake(val itemIndex: Int?, val intake: ScheduledIntakeEntity)
+
+/** Séances, échéancier et ressenti (HIS-1, HIS-2, HIS-3, RAP-1). [clock] : heure en epoch ms. */
+class SessionRepository(private val dao: SessionDao, private val clock: () -> Long = System::currentTimeMillis) {
+    /** Historique filtré (HIS-3 CA1) : [sport] `null` = tous ; période `[fromMs, toMs[` sur le départ prévu. */
+    fun sessions(sport: Sport? = null, fromMs: Long = 0, toMs: Long = Long.MAX_VALUE): Flow<List<SessionEntity>> =
+        dao.observeSessions(sport, fromMs, toMs)
+
+    fun details(sessionId: Long): Flow<SessionDetails?> = dao.observeDetails(sessionId)
+
+    suspend fun getDetails(sessionId: Long): SessionDetails? = dao.getDetails(sessionId)
+
+    fun intakes(sessionId: Long): Flow<List<ScheduledIntakeEntity>> = dao.observeIntakes(sessionId)
+
+    /** Réalisé (HIS-1 CA2) : glucides, eau, sodium des prises `TAKEN`. */
+    fun realizedTotals(sessionId: Long): Flow<IntakeTotals> = dao.observeTakenTotals(sessionId).distinctUntilChanged()
+
+    suspend fun activeSession(): SessionEntity? = dao.getActiveSession()
+
+    /** Toutes les séances complètes, ordre chronologique (export, ticket 017). */
+    suspend fun allForExport(): List<SessionDetails> = dao.getAllDetails()
+
+    /** Enregistre une nouvelle séance avec ses produits (instantanés) et son échéancier ; retourne son id. */
+    suspend fun create(
+        session: SessionEntity,
+        items: List<PlannedItem> = emptyList(),
+        intakes: List<PlannedIntake> = emptyList()
+    ): Long = dao.insertSessionWithPlan(session, items.toEntities(), intakes.map { it.itemIndex to it.intake })
+
+    /**
+     * Remplace la partie à venir du plan (prises `PENDING` et éléments non référencés), avant ou pendant la
+     * séance (RAV-4 CA3) ; les prises déjà notifiées, prises, sautées ou ajoutées à la main sont conservées.
+     */
+    suspend fun replacePlan(sessionId: Long, items: List<PlannedItem>, intakes: List<PlannedIntake>) =
+        dao.replacePlan(sessionId, items.toEntities(), intakes.map { it.itemIndex to it.intake })
+
+    suspend fun update(session: SessionEntity) = dao.updateSession(session)
+
+    suspend fun updateStatus(sessionId: Long, status: SessionStatus) = dao.updateStatus(sessionId, status)
+
+    /** Supprime la séance et tout ce qui en dépend (HIS-1 CA3, confirmation demandée par l'écran). */
+    suspend fun delete(sessionId: Long) = dao.deleteSession(sessionId)
+
+    /** Rappel déclenché ; `false` si la prise n'était plus `PENDING` (déjà traitée). */
+    suspend fun markIntakeFired(intakeId: Long, firedAtElapsed: Long, firedAtWall: Long = clock()): Boolean =
+        dao.markFired(intakeId, firedAtElapsed, firedAtWall) > 0
+
+    /** « Pris » / « Sauté » (RAP-1 CA4) ; `false` si la prise avait déjà ce statut (action répétée, ignorée). */
+    suspend fun setIntakeStatus(intakeId: Long, status: IntakeStatus, actedAt: Long? = clock()): Boolean =
+        dao.updateIntakeStatus(intakeId, status, actedAt) > 0
+
+    /** Fin de séance : prises `PENDING` / `FIRED` → `MISSED` ; retourne leur nombre. */
+    suspend fun markMissed(sessionId: Long): Int = dao.markMissed(sessionId)
+
+    /** Prise ajoutée à la main, comptée directement dans le réalisé (statut `TAKEN`). */
+    suspend fun addManualIntake(sessionId: Long, intake: ScheduledIntakeEntity): Long = dao.insertIntakes(
+        listOf(
+            intake.copy(
+                id = 0,
+                sessionId = sessionId,
+                sessionItemId = null,
+                status = IntakeStatus.TAKEN,
+                actedAt = intake.actedAt ?: clock()
+            )
+        )
+    ).single()
+
+    suspend fun saveFeedback(feedback: FeedbackEntity) = dao.upsertFeedback(feedback)
+
+    suspend fun deleteFeedback(sessionId: Long) = dao.deleteFeedback(sessionId)
+
+    private fun List<PlannedItem>.toEntities(): List<SessionItemEntity> = map {
+        SessionItemEntity(
+            sessionId = 0,
+            productId = it.productId,
+            productSnapshotJson = it.snapshot.toJson(),
+            quantity = it.quantity
+        )
+    }
+}

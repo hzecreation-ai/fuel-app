@@ -1,0 +1,319 @@
+# Architecture — appli Android de nutrition pour sportifs d'endurance
+
+> **Statut : 📝 PROPOSITION v0.2 (25/11/2026) — à valider par le porteur.**
+> Rédigé par l'agent `architecte` à partir de `docs/besoins.md` **v1.1** (validé ; seule intégration : Intervals.icu).
+> Les choix importants sont détaillés dans `docs/decisions/` (ADR 001 à 006). Le découpage en tickets est dans `docs/tickets/`.
+> Légende : **[VÉRIFIÉ]** = lu dans la doc officielle (URL citée) ; **[INCERTAIN]** = à confirmer (test ou décision du porteur).
+
+---
+
+## 1. Résumé
+
+| Sujet | Choix | ADR |
+|---|---|---|
+| Langage / UI | Kotlin, Jetpack Compose (Material 3), une seule Activity | 001 |
+| SDK | `minSdk 28` (Android 9), `targetSdk`/`compileSdk` = niveau exigé par le Play Store au moment du ticket 001 (36 attendu) | 001 |
+| Architecture | Multi-modules Gradle légers ; MVVM (ViewModel + `StateFlow`) ; injection de dépendances **manuelle** (conteneur `AppContainer`) | 001 |
+| Moteur de calcul | Module **Kotlin/JVM pur** `:engine`, sans dépendance Android, paramètres versionnés, 100 % testé | 006 |
+| Stockage | Room (données métier) + DataStore (profil/réglages) + coffre à secrets (Android Keystore + Tink) ; export/import JSON | 002 |
+| Rappels | Alarmes exactes (`AlarmManager`) + service de premier plan « Séance en cours » ; **validé par une preuve de concept** (ticket 002) avant industrialisation | 003 |
+| Réseau | Ktor Client (moteur OkHttp) + kotlinx.serialization | 001 |
+| Intégration | **Intervals.icu uniquement** : clé API personnelle, lecture des séances planifiées pour pré-remplir le calcul | 004 |
+| Météo | Open-Meteo (gratuit, sans clé, usage non commercial, CC BY 4.0) | 005 |
+| CI / publication | GitHub Actions (build, tests, lint) ; AAB signé ; piste **test fermé** Play Console | 001, ticket 021 |
+
+**Aucun serveur** : l'appli ne parle qu'à Intervals.icu (avec la clé de l'utilisateur) et à Open-Meteo, directement depuis le téléphone.
+
+---
+
+## 2. Contraintes structurantes (rappel des besoins)
+
+- Appli utile **seule et hors-ligne** (ENF-2) : calcul, composition, échéancier, rappels, historique, export.
+- **Aucune donnée personnelle sur un serveur** de l'appli (ENF-3, Q1).
+- Rappels fiables écran verrouillé, dérive ≤ 1 min sur 6 h (RAP-1 CA2), sur **Samsung Galaxy S25 Ultra (One UI)** en priorité, relayés sur **Forerunner 265S** et **Edge 1030** par les notifications du téléphone, sans intégration Garmin (RAP-2).
+- Une seule intégration : **Intervals.icu**, pour un seul usage — choisir une séance planifiée au moment du calcul (INT-1). Strava et l'API Garmin sont hors périmètre (INT-2, INT-3 = Won't, besoins v1.1).
+- Public : porteur + quelques testeurs, test fermé Play Store.
+
+---
+
+## 3. Stack technique (justification courte — détail ADR 001)
+
+| Brique | Choix | Pourquoi | Alternatives écartées |
+|---|---|---|---|
+| Langage | Kotlin (dernière version stable, K2) | Standard Android, coroutines, moteur partageable en JVM pur | Java (verbeux), Flutter/KMP (2ᵉ écosystème inutile : Android seul) |
+| UI | Jetpack Compose + Material 3, Navigation Compose | Standard actuel, mode sombre et accessibilité natifs, moins de code | Vues XML |
+| Async | Coroutines + Flow | Natif Room/DataStore/Ktor | RxJava |
+| DI | Manuelle (`AppContainer` créé dans `Application`) | Appli petite (≈ 15 écrans), aucune génération de code, démarrage rapide (ENF-9), lisible par des agents sans mémoire | Hilt (à reconsidérer si le graphe grossit), Koin |
+| Base de données | Room (KSP) | Requêtes typées, migrations, Flow | SQLDelight |
+| Préférences | DataStore (Preferences) | Remplace SharedPreferences, asynchrone | — |
+| Secrets | Android Keystore + Tink (AEAD AES-GCM) dans un DataStore dédié | `androidx.security:security-crypto` (EncryptedSharedPreferences) est **déprécié** ; Tink est maintenu par Google | EncryptedSharedPreferences |
+| Réseau | Ktor Client 3 (engine OkHttp) + kotlinx.serialization | Un seul format de sérialisation (aussi pour l'export), `MockEngine` pour les tests | Retrofit + Moshi |
+| Rappels | `AlarmManager` + `ForegroundService` + notifications | Seule combinaison qui tient l'heure exacte en Doze (cf. §9) | WorkManager (minimum 15 min, non exact) |
+| Localisation | Position ponctuelle, permission **approximative** seulement | Juste pour la météo (HYD-2 CA3) | Localisation précise / en arrière-plan |
+| Tests | JUnit 5 (JVM), Turbine, Robolectric, Compose UI test, Ktor MockEngine | Cf. §11 | — |
+| Qualité | Android Lint, ktlint (via Spotless) ; detekt optionnel | Barrière CI simple | — |
+
+Versions exactes : figées dans `gradle/libs.versions.toml` au ticket 001. `targetSdk` : **[INCERTAIN]** vérifier au ticket 001 l'exigence Play en vigueur (API 35 exigée depuis août 2025 ; API 36 probablement depuis août 2026).
+
+---
+
+## 4. Modules et packages
+
+```
+fuel/                                 (package provisoire : app.fuel — à remplacer quand le nom sera choisi)
+├── engine/            :engine        Kotlin/JVM pur — AUCUNE dépendance Android
+│   ├── model/                         Sport, Intensity, Weather, SweatProfile, Product (valeurs), Targets…
+│   ├── carbs/                         CyclingPowerCalculator, PerceivedEffortCalculator, RecoveryAdvisor
+│   ├── hydration/                     HydrationCalculator (eau + sodium + garde-fous)
+│   ├── fueling/                       PlanComposer (jauges, proposition auto), HomemadeGelCalculator
+│   ├── schedule/                      IntakeScheduler (échéancier)
+│   └── params/                        EngineParameters (versionnés, valeurs par défaut sourcées)
+├── data/              :data          Android library
+│   ├── db/                            Room : entités, DAO, migrations
+│   ├── prefs/                         DataStore profil/réglages
+│   ├── secrets/                       SecretStore (Keystore + Tink)
+│   ├── backup/                        Export/Import JSON versionné
+│   └── repository/                    ProfileRepository, ProductRepository, SessionRepository…
+├── network/           :network       Android library (Ktor) — 2 clients HTTP seulement
+│   ├── intervals/                     IntervalsClient + PlannedWorkoutMapper (événement → entrée moteur)
+│   ├── weather/                       OpenMeteoClient
+│   └── common/                        HttpClientFactory, erreurs typées (NoNetwork, Unauthorized, RateLimited…)
+└── app/               :app           Application Android (Compose)
+    ├── AppContainer.kt                DI manuelle
+    ├── ui/theme/, ui/components/      Thème, jauges, boutons ≥ 48 dp
+    ├── feature/onboarding/            INF-1, PRO-1
+    ├── feature/session/               Saisie séance (dont « Choisir une séance Intervals.icu »), résultat, détail du calcul
+    ├── feature/fueling/               Composition, gels maison, échéancier
+    ├── feature/live/                  Écran « Séance en cours »
+    ├── feature/history/               Liste, fiche, ressenti
+    ├── feature/products/              Bibliothèque
+    ├── feature/settings/              Réglages, connexion Intervals.icu, rappels/batterie, export, à propos, méthode
+    └── reminders/                     ReminderScheduler, AlarmReceiver, LiveSessionService,
+                                       NotificationActionReceiver, BootReceiver, BatteryGuide
+```
+
+Règles de dépendance : `app → network → data → engine`, `app → data`, `app → engine`. **`engine` ne dépend de rien** (hors stdlib Kotlin + kotlinx.serialization pour les paramètres). Aucun module ne dépend de `app`. Le module `:network` reste séparé (et non fusionné dans `:data`) pour isoler Ktor et tester les mappings sans base de données ; il est petit.
+
+---
+
+## 5. Modèle de données
+
+### 5.1 Profil et réglages (DataStore — une seule instance)
+
+| Champ | Type | Contraintes / défaut |
+|---|---|---|
+| `mainSport` | enum `CYCLING, RUNNING, TRAIL` (+ `TRIATHLON` en V2) | obligatoire (PRO-1 CA1) |
+| `sports` | set | ⊇ `mainSport` |
+| `ftpW` | Int? | 50–600 (PRO-1 CA2) |
+| `weightKg` | Double? | 30–200 |
+| `sweatProfile` | enum `LIGHT, MEDIUM, HEAVY` | `MEDIUM` (PRO-1 CA3) |
+| `gelRatioFructose` | Double | ratio 1:x, x ∈ [0 ; 1], défaut 0,8 (PRO-2) |
+| `reminderIntervalMin` | Int | défaut 20 (RAV-4 CA1) |
+| `disclaimerAcceptedVersion` | Int? | INF-1 |
+| `intervalsAthleteId` | String? | INT-1 (`0` = athlète de la clé ; la clé, elle, est dans le coffre) |
+| `units` | enum `METRIC` | seul choix au MVP (PRO-4) |
+
+### 5.2 Tables Room
+
+```
+Product(id PK, name, type[GEL|BAR|DRINK|FOOD|HOMEMADE_GEL|OTHER], carbsG, sodiumMg?, volumeMl?,
+        caffeineMg?, isFavorite, isBuiltIn, deletedAt?)            -- suppression logique (RAV-1 CA3)
+
+PlanTemplate(id PK, name, sport, durationMin, createdAt)          -- modèle réutilisable (RAV-2 CA3)
+PlanTemplateItem(templateId FK, productId FK, quantity)
+
+Session(id PK, sport, plannedStartAt, durationMin, elevationGainM?,
+        intensityMode[IF|POWER_VI|RPE|LEVEL], intensityValue1, intensityValue2?,
+        tempC?, humidityPct?, weatherSource[AUTO|MANUAL|NONE],
+        status[DRAFT|PLANNED|RUNNING|PAUSED|DONE|ABANDONED],
+        startedAt?, endedAt?, pausedTotalMs,
+        origin[MANUAL|INTERVALS], originExternalId?, originName?,   -- séance Intervals.icu choisie (INT-1)
+        -- instantané des résultats, pour reproductibilité (PRO-3 CA2, ENF-13) :
+        engineVersion, paramsJson, targetCarbsGph, targetCarbsTotalG, targetWaterMlph, targetSodiumMgph,
+        calcDetailsJson)
+
+SessionItem(id PK, sessionId FK, productId?, productSnapshotJson, quantity)
+        -- instantané du produit : la séance reste lisible si le produit est supprimé
+
+ScheduledIntake(id PK, sessionId FK, sessionItemId?, plannedOffsetSec, kind[EAT|DRINK|BOTH],
+        label (≤ 40 car.), carbsG, waterMl, sodiumMg,
+        status[PENDING|FIRED|TAKEN|SKIPPED|MISSED], firedAtElapsed?, firedAtWall?, actedAt?)
+        -- firedAt sert à mesurer la dérive (RAP-1 CA2)
+
+Feedback(sessionId PK/FK, energy 1–5, digestiveComfort 1–5, symptoms (set encodé), comment?, createdAt)
+```
+
+Les séances planifiées Intervals.icu **ne sont pas stockées** : elles sont lues à la demande ; seule la séance de l'appli créée à partir de l'une d'elles garde `originExternalId` et `originName`.
+
+Valeurs « réalisées » (HIS-1 CA2) : glucides / eau / sodium consommés = somme des `ScheduledIntake` au statut `TAKEN` (+ ajouts manuels), **calculées**, pas stockées en double.
+
+### 5.3 Secrets (coffre chiffré, jamais exportés, jamais journalisés)
+
+`intervals.apiKey` (seul secret de l'appli).
+
+### 5.4 Export / import (HIS-5)
+
+Fichier JSON unique `fuel-export-AAAAMMJJ.json` : `{ formatVersion, exportedAt, profile, products, templates, sessions[…avec items, intakes, feedback] }`. **Exclus** : clé Intervals.icu, localisation. Écrit/lu via le *Storage Access Framework* (aucune permission de stockage). Import = remplacement complet après confirmation.
+
+Sauvegarde Android automatique (R10) : **activée** pour la base Room et le DataStore profil, **exclue** pour le coffre à secrets (`dataExtractionRules` / `fullBackupContent`).
+
+---
+
+## 6. Moteur de calcul (`:engine`) — détail ADR 006
+
+Principes : fonctions pures `entrée → résultat + détail des étapes`, aucun accès réseau/disque/horloge, tous les seuils dans `EngineParameters` (versionnés : `engineVersion`), chaque valeur par défaut documentée avec sa source dans le KDoc et sur la page « Comment c'est calculé » (INF-2).
+
+### 6.1 Vélo avec puissance (CAL-1) — méthode Pulford « étendue »
+1. Intensité : soit IF saisi, soit puissance moyenne + VI ⇒ `NP = Pmoy × VI`, `IF = NP / FTP`.
+2. Puissance moyenne `Pmoy = NP / VI` (VI = 1,0 par défaut si IF saisi seul) ⇒ `kJ/h = Pmoy × 3,6`. Si une séance Intervals.icu fournit le travail prévu (`joules`), `kJ/h = joules / 1000 / durée(h)` peut être utilisé directement (affiché dans le détail).
+3. Dépense ≈ kJ mécaniques ≈ kcal métaboliques (rendement ≈ 24 % compensé par 4,184 kJ/kcal — approximation classique, à citer).
+4. Part glucidique de la dépense = f(IF) (table paramétrable par paliers, interpolation linéaire).
+5. Glucides oxydés g/h = kcal/h × part / 4.
+6. Facteur de remplacement / absorption = f(durée) (table paramétrable).
+7. Cible = min(oxydés × facteur, plafond doux — 120 g/h par défaut) ; drapeau `capped` si plafonné (CAL-1 CA3).
+8. Total = cible × durée.
+
+**Cas de référence CAL-1 CA2** (85 min, IF 0,70 → ≈ 35 g/h, ≈ 50 g) : il dépend aussi de la FTP (le g/h n'est pas indépendant de la puissance absolue). **FTP de référence = 210 W** (FTP du porteur, décision D2 tranchée le 25/11/2026) ⇒ NP = 147 W, Pmoy = 147 W (VI = 1,0), 529 kJ/h ≈ 529 kcal/h ; 35 g/h correspond à 140 kcal/h, soit **part glucidique(0,70) × facteur(85 min) ≈ 0,265**. Le ticket 003 calibre les tables sur cette contrainte (calcul détaillé dans le ticket) ; d'autres cas de référence (2 h et 4 h) évitent le sur-ajustement. Valeurs sourcées (Pulford/CTS, revues sur l'oxydation des substrats) et relues par le porteur (D1).
+
+### 6.2 Course, trail, vélo sans capteur (CAL-2) — méthode simplifiée
+- Entrée : durée (ou, en trail, distance + D+ → durée estimée, la durée saisie primant — CAL-2 CA2), intensité en **RPE 1–10** ou **5 niveaux nommés** (Très facile, Facile, Tempo, Seuil, Course), convertis en un indice commun.
+- Matrice paramétrable **durée × intensité → g/h** inspirée des recommandations publiées (ex. Jeukendrup 2014 : < 45 min rien ; 1–2 h ≈ 30 g/h ; 2–3 h ≈ 60 g/h ; > 2,5 h jusqu'à 90 g/h avec glucides multi-transporteurs), modulée par l'intensité. **[INCERTAIN]** valeurs à valider par le porteur (Q5 : estimation assumée).
+- Vélo sans capteur : même matrice ; un test documente l'écart avec CAL-1 pour un effort équivalent (CAL-2 CA4).
+
+### 6.3 Récupération (CAL-3)
+Recommandation fixe paramétrable (24–30 g de glucides dans les 15 min) + texte original.
+
+### 6.4 Eau et sodium (HYD-1)
+1. Taux de sudation de base selon le profil (léger / moyen / fort), en L/h.
+2. Ajustement par température (et humidité via un indice de chaleur ou la température ressentie), par intensité, et par le poids s'il est renseigné.
+3. Eau conseillée = fraction des pertes (on ne cherche **pas** à tout compenser — prévention de l'hyponatrémie, R5) ; garde-fous **300–1 200 mL/h** (HYD-1 CA2, à sourcer).
+4. Sodium = concentration sudorale selon le profil × eau conseillée ; garde-fous **200–1 500 mg/h**.
+5. Le résultat porte ses hypothèses en clair (« 25 °C, 60 % d'humidité, profil moyen ») (HYD-1 CA3).
+
+### 6.5 Composition, gels maison, échéancier
+- `PlanComposer` : totaux vs cibles, état par nutriment `BELOW | IN_RANGE (±10 %) | ABOVE` (RAV-2 CA1) ; proposition automatique gloutonne à partir des favoris, déterministe donc testable (RAV-2 CA2). Recalcul < 100 ms (ENF-9).
+- `HomemadeGelCalculator` : glucides voulus + ratio 1:x ⇒ g maltodextrine, g fructose, eau suggérée (RAV-3).
+- `IntakeScheduler` : prises toutes les N min (20 par défaut), aucune prise de glucides avant 10 min ni dans les 15 dernières (RAV-4 CA2), fusion manger + boire au même instant, libellé court ≤ 40 caractères (RAP-2 CA2).
+
+---
+
+## 7. Écrans et navigation
+
+Navigation Compose, une Activity, barre du bas à 4 onglets : **Accueil · Historique · Produits · Réglages**.
+
+| Écran | Contenu | Stories |
+|---|---|---|
+| Onboarding (1ᵉʳ lancement) | Avertissement santé (acceptation obligatoire) → sport principal → FTP/poids/transpiration (facultatifs) → autorisation notifications → guide rappels/batterie | INF-1, PRO-1 |
+| Accueil | « Nouvelle séance », modèles récents, séance en cours le cas échéant | — |
+| Nouvelle séance | Bouton **« Choisir une séance Intervals.icu »** (si connecté) → liste des séances planifiées des 7 prochains jours → la sélection pré-remplit sport, date/heure, durée, intensité ; sinon saisie manuelle : sport, heure de départ, durée (ou distance + D+ en trail), intensité, météo auto/manuelle. Tous les champs pré-remplis restent modifiables. | INT-1, CAL-1, CAL-2, HYD-2 |
+| Résultat | g/h + total, eau mL/h, sodium mg/h, hypothèses, récupération, lien « Détail du calcul » | CAL-1..3, HYD-1 |
+| Détail du calcul | Étapes intermédiaires (kJ/h, NP, IF, % glucides, facteur, plafond…) | CAL-1 CA4 |
+| Composer le ravito | 3 jauges, ajout/retrait produits, « Proposer un plan », « Enregistrer comme modèle », gels maison | RAV-2, RAV-3 |
+| Échéancier | Liste des prises, déplacer/supprimer/ajouter, intervalle | RAV-4 |
+| Séance en cours | Chrono, prochaine prise (compte à rebours), boutons Pris/Sauté/Pause/Arrêt ≥ 48 dp, mode sombre | RAP-1 |
+| Ressenti (fin de séance, ignorable) | Énergie, confort digestif, symptômes, commentaire, ≤ 30 s | HIS-2 |
+| Historique / Fiche séance | Liste filtrable (sport, période) ; prévu vs réalisé, ressenti, origine (manuelle / nom de la séance Intervals.icu) | HIS-1, HIS-3 |
+| Produits | Bibliothèque, génériques fournis, favoris | RAV-1 |
+| Réglages | Profil, ratio gels, intervalle des rappels, **Rappels & batterie** (diagnostic + guide Samsung), **Intervals.icu** (identifiant, clé, test, déconnexion), Export/Import, Supprimer toutes mes données, À propos, Comment c'est calculé, Aide « rappels sur ma montre / mon compteur » | PRO-*, INT-1, HIS-5, ENF-4, INF-*, RAP-2 CA3 |
+
+---
+
+## 8. Services externes
+
+### 8.1 Intervals.icu (INT-1) — **[VÉRIFIÉ]** — détail ADR 004
+Sources : spécification OpenAPI officielle https://intervals.icu/api/v1/docs (lue le 25/11/2026) et https://forum.intervals.icu/t/api-access-to-intervals-icu/609.
+- Auth : HTTP Basic, utilisateur `API_KEY`, mot de passe = clé API personnelle (Intervals.icu > Settings > Developer Settings). Identifiant athlète `0` = athlète de la clé.
+- Endpoint : `GET https://intervals.icu/api/v1/athlete/{id}/events?oldest=AAAA-MM-JJ&newest=AAAA-MM-JJ&category=WORKOUT,RACE_A,RACE_B,RACE_C` (dates locales ; par défaut aujourd'hui → +6 jours) ; paramètre `fields` pour ne récupérer que les champs utiles.
+- Champs utilisés : `id`, `name`, `category`, `type` (sport), `start_date_local`, `moving_time` (durée prévue, s), `icu_intensity` (intensité prévue), `icu_ftp`, `joules` (travail prévu), `icu_training_load`, `distance` ; `carbs_per_hour` affiché pour information seulement.
+- Limites : 5 000 requêtes/jour et 2 500 / 15 min par clé ; HTTP 429 + `Retry-After`.
+- Pas de serveur : appels directs téléphone → Intervals.icu avec la clé de l'utilisateur.
+
+### 8.2 Météo — Open-Meteo (HYD-2) — **[VÉRIFIÉ]**
+Sources : https://open-meteo.com/en/docs · https://open-meteo.com/en/terms
+- `GET https://api.open-meteo.com/v1/forecast?latitude=…&longitude=…&hourly=temperature_2m,relative_humidity_2m&timezone=GMT&timeformat=unixtime&past_hours=1&forecast_hours=N` (N ≤ 384 = 16 jours depuis l'heure courante). **Sans clé** pour l'usage non commercial. Créneaux en secondes UTC aux heures rondes ; créneau retenu = le plus proche du départ à ±30 min (`timezone=auto` décalait les créneaux dans les fuseaux non entiers, BUG-021). Départ passé de plus d'1 h ou au-delà de 16 jours : refusé sans appel (`WeatherProvider.coverage`). Implémentation : ticket 011.
+- Usage gratuit réservé au **non commercial** (appli sans abonnement ni publicité : notre cas, H2) ; < 10 000 appels/jour, 5 000/h, 600/min ; licence **CC BY 4.0 ⇒ attribution « Données météo : Open-Meteo.com »**. Si l'appli devient payante/publicitaire ⇒ plan payant ou autre fournisseur (ADR 005).
+- Coordonnées arrondies à 2 décimales (~1 km) avant envoi à Open-Meteo, jamais conservées ni journalisées (HYD-2 CA3) ; seules température, humidité et source sont stockées dans la séance.
+
+### 8.3 Relais des rappels sur la montre / le compteur (RAP-2) — sans intégration
+Aucun développement ni API Garmin : l'appli mobile du fabricant, déjà installée pour coupler la montre / le compteur, relaie d'elle-même les notifications Android (« notifications intelligentes »). Contraintes côté appli :
+- Canal de notification **« Prises »** haute importance (son + vibration) ; texte court ≤ 40 caractères (« Gel 25 g · 1:20 ») ; actions « Pris » / « Sauté ».
+- Notification persistante du service « Séance en cours » sur un **canal séparé, silencieux**, pour ne pas encombrer la montre.
+- **[INCERTAIN]** à tester au ticket 002 : relais effectif sur Forerunner 265S et Edge 1030 *pendant une activité*, affichage des actions, latence, rendu du texte.
+
+---
+
+## 9. Rappels fiables (R4) — détail ADR 003
+
+Constats **[VÉRIFIÉ]** (https://developer.android.com/about/versions/14/changes/schedule-exact-alarms, https://developer.android.com/develop/background-work/services/fgs/service-types, https://support.google.com/googleplay/android-developer/answer/13392821) :
+- `SCHEDULE_EXACT_ALARM` **refusée par défaut** depuis Android 14 pour les nouvelles installations : l'utilisateur doit l'accorder (Réglages > Applis > Accès spécial > Alarmes et rappels). Elle est requise pour `setExact`, `setExactAndAllowWhileIdle` et `setAlarmClock`.
+- `USE_EXACT_ALARM` (accordée d'office) est **réservée par la politique Play aux applis réveil/minuteur/agenda** dont c'est la fonction principale ⇒ **non retenue au MVP**.
+- Service de premier plan (Android 14+) : type obligatoire + déclaration dans la Play Console avec vidéo. Type envisagé : `specialUse` ; alternative `health` (exige `ACTIVITY_RECOGNITION`). **[INCERTAIN]** choix final après le PoC.
+- Samsung One UI : mise en veille des applis, optimisation adaptative ; remède côté utilisateur (https://dontkillmyapp.com/samsung) : batterie « Non restreinte » + « Applis jamais en veille ».
+
+Conception :
+1. Au démarrage de la séance, calcul de l'heure absolue de chaque prise (horloge `ELAPSED_REALTIME_WAKEUP`) et **une alarme exacte par prise** (`setExactAndAllowWhileIdle`, ou `setAlarmClock` si le PoC montre des retards en Doze profond). État persisté dans Room (`ScheduledIntake`).
+2. Un **service de premier plan** « Séance en cours » maintient le processus, affiche le chrono et la prochaine prise ; les alarmes restent la source de vérité.
+3. `AlarmReceiver` ⇒ notification « Prises » avec actions ; `NotificationActionReceiver` ⇒ met à jour Room (`TAKEN/SKIPPED`) ; prise non traitée ⇒ `MISSED` à la fin.
+4. Pause : annule les alarmes, cumule `pausedTotalMs` ; reprise : reprogramme décalé (RAP-1 CA3).
+5. Redémarrage / mise à jour : `BootReceiver` (`BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`) reprogramme les alarmes d'une séance `RUNNING`.
+6. **Dégradation** si l'utilisateur refuse les alarmes exactes : FGS + minuterie interne + `setWindow` en filet ; écran « Rappels & batterie » affiche « fiabilité réduite ».
+7. Écran **« Rappels & batterie »** : état des autorisations, liens vers les écrans système (`ACTION_REQUEST_SCHEDULE_EXACT_ALARM`, `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` — on évite `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, encadrée par Play), guide Samsung, bouton **« Tester un rappel dans 1 min »**.
+8. Mesure : chaque notification enregistre son heure réelle ⇒ dérive calculable (base du test RAP-1 CA2).
+
+Le **ticket 002 (PoC)** valide ce design sur S25 Ultra + émulateurs API 29/33/dernière, sur 6 h écran éteint, avant l'écran définitif (ticket 015).
+
+---
+
+## 10. Sécurité et vie privée
+
+- Secret : la clé Intervals.icu dans le coffre Keystore + Tink ; jamais dans les logs (intercepteur Ktor qui masque `Authorization`), jamais exportée, exclue des sauvegardes (ENF-5).
+- Réseau : HTTPS uniquement. Pas de `network_security_config` : avec targetSdk ≥ 28 (36 ici), le trafic en clair est refusé par défaut et les clients n'utilisent que des URL `https://` (ticket 011). À ajouter seulement si un besoin particulier apparaît (épinglage de certificat, autorité de test).
+- Permissions : `INTERNET`, `POST_NOTIFICATIONS` (13+), `SCHEDULE_EXACT_ALARM`, `FOREGROUND_SERVICE` + type, `RECEIVE_BOOT_COMPLETED`, `VIBRATE`, `ACCESS_COARSE_LOCATION` (facultative, au moment de la météo). Pas de localisation précise ni en arrière-plan, pas de stockage.
+- Aucune analytics ni crash reporting tiers au MVP (ENF-3).
+- « Supprimer toutes mes données » : vide Room, DataStore, coffre ; annule les alarmes (ENF-4).
+- Politique de confidentialité (ticket 021) : données locales ; seuls appels sortants : Open-Meteo (position arrondie) et Intervals.icu (avec la clé de l'utilisateur) ; suppression.
+
+---
+
+## 11. Stratégie de test
+
+| Niveau | Outil | Portée | Seuil |
+|---|---|---|---|
+| Unitaire moteur | JUnit 5 (JVM pur) | Formules, cas de référence (CAL-1 CA2…), bornes, garde-fous, échéancier, composition ; tests paramétrés | ≥ 90 % de lignes sur `:engine` ; cas de référence obligatoires (ENF-13) |
+| Unitaire données | Robolectric / Room in-memory, Turbine | DAO, migrations, export → import = identité | Chaque migration testée |
+| Réseau | Ktor `MockEngine` + fixtures JSON anonymisées | Mapping séance Intervals.icu → entrée moteur, Open-Meteo, erreurs 401/429/hors réseau | — |
+| UI | Compose UI tests | Onboarding, séance (dont sélection Intervals.icu) → résultat → ravito → échéancier ; libellés TalkBack | — |
+| Rappels | Tests instrumentés + **protocole manuel** dans `docs/tests.md` (agent qa) | Dérive sur 6 h écran éteint, pause/reprise, redémarrage, autorisation refusée ; S25 Ultra + émulateurs API 29, 33, dernière ; relais Forerunner 265S / Edge 1030 | Dérive ≤ 1 min (RAP-1 CA2) |
+| Batterie / perf | Profiler, `dumpsys batterystats` | Séance de 6 h ≤ 5 % (ENF-8), démarrage à froid ≤ 2 s (ENF-9) | — |
+| Accessibilité | Accessibility Scanner | 48 dp, contraste AA, libellés | — |
+
+---
+
+## 12. Build, CI et publication
+
+- Gradle Kotlin DSL, *version catalog* ; **aucun secret dans le dépôt** (l'appli n'a besoin d'aucune clé de build hormis la clé de signature, gérée par le porteur).
+- GitHub Actions (`.github/workflows/ci.yml`) sur chaque push/PR : `./gradlew spotlessCheck lint test assembleDebug` ; cache Gradle ; artefact APK debug.
+- Workflow `release.yml` (manuel) : AAB signé avec la clé d'upload fournie par le porteur via secrets GitHub ; dépôt sur la piste **test fermé** — manuel dans la Play Console au début, automatisable ensuite **avec l'accord du porteur**. Play App Signing.
+- Play Console (porteur) : compte développeur personnel récent ⇒ test fermé **≥ 12 testeurs pendant 14 jours** avant de pouvoir demander l'accès production (https://support.google.com/googleplay/android-developer/answer/14151465) ; déclaration des types de services de premier plan (+ vidéo) ; « Sécurité des données » ; politique de confidentialité publique ; classification du contenu.
+
+---
+
+## 13. Points incertains et décisions demandées au porteur
+
+| # | Sujet | Proposition par défaut | Qui |
+|---|---|---|---|
+| D1 | Valeurs par défaut des tables du moteur (part glucidique, facteur durée, matrice course, sudation, sodium) | Calibrées sur CAL-1 CA2 + publications citées ; relues par le porteur. **Vélo : ✅ validé par le porteur le 25/11/2026** (tables part glucidique / facteur durée du ticket 003, y compris valeurs prudentes sur les sorties courtes et dépassement des repères Jeukendrup à haute intensité). **Course/trail (004), eau/sodium (005), composition (006) et échéancier (007) : ✅ validés tels quels par le porteur le 28/11/2026** (hypothèses listées dans chaque ticket, dont : matrice course et plafond 90 g/h ; eau ≤ 0,8 × perte et plancher 300 mL/h qui cède ; chaleur ≥ 30 °C ou ≥ 27 °C à ≥ 70 % HR ; 120 g/h max proposé, cible ≤ 150 g/h ; alertes 60 g/h glucose, 80 g/L, 1 500 mg/L ; gels 1:0,8 ; bidons entiers proposés ; prises toutes les 20 min, sans glucides 10 premières / 15 dernières minutes). | Porteur |
+| D2 | FTP du cas de référence CAL-1 CA2 | ✅ **Tranchée le 25/11/2026 : 210 W** (FTP du porteur) | Porteur |
+| D3 | Type de service de premier plan (`specialUse` vs `health`) et `setExactAndAllowWhileIdle` vs `setAlarmClock` | Tranché par mesures au PoC (ticket 002) | Architecte après PoC |
+| D4 | Nom de l'appli / identifiant de package (définitif dès la 1ʳᵉ publication Play) | `app.fuel` provisoire ; nom requis avant le ticket 021 | Porteur |
+| D5 | Unité de `icu_intensity` (pourcentage ou fraction) et sport sans FTP dans Intervals.icu | Vérifié sur une vraie réponse au ticket 018 (fixture) | Développeur, ticket 018 |
+| D6 | Usage de la clé API personnelle Intervals.icu par plusieurs testeurs (la doc recommande OAuth pour les applis multi-utilisateurs) | Acceptable en test fermé (chaque testeur utilise sa propre clé) ; OAuth Intervals.icu à étudier avant une diffusion publique | Porteur (si diffusion publique) |
+
+---
+
+## Historique
+
+| Version | Date | Auteur | Changement |
+|---|---|---|---|
+| 0.1 | 24/11/2026 | architecte | Première proposition. |
+| 0.2 | 25/11/2026 | architecte | Alignement sur besoins v1.1 : seule intégration Intervals.icu (sélection d'une séance planifiée au calcul) ; retrait des autres intégrations et du relais serveur (aucun serveur) ; module `:integrations` réduit et renommé `:network` (Intervals.icu + Open-Meteo) ; tables de liens/cache d'activités supprimées ; décisions renumérotées (D1–D6) ; tickets renumérotés 001–021. FTP de référence du cas CAL-1 CA2 = 210 W (D2 tranchée). |

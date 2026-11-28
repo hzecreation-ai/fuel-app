@@ -1,0 +1,210 @@
+package app.fuel.feature.fueling
+
+import androidx.annotation.StringRes
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.SavedStateHandle
+import androidx.test.core.app.ApplicationProvider
+import app.fuel.R
+import app.fuel.data.db.FuelDatabase
+import app.fuel.data.model.IntensityMode
+import app.fuel.data.model.ProductType
+import app.fuel.data.model.Sport
+import app.fuel.data.model.WeatherSource
+import app.fuel.data.repository.PlanTemplateRepository
+import app.fuel.data.repository.PlannedItem
+import app.fuel.data.repository.ProductRepository
+import app.fuel.data.repository.SessionRepository
+import app.fuel.feature.home.HomeScreen
+import app.fuel.feature.home.HomeViewModel
+import app.fuel.feature.home.PlannedSession
+import app.fuel.feature.session.SessionCalculator
+import app.fuel.feature.session.SessionOutcome
+import app.fuel.feature.session.SessionRequest
+import app.fuel.feature.session.toSessionEntity
+import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.ui.theme.FuelTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+/** Écran « Composer le ravito » et entrée depuis l'accueil (Compose sur Robolectric). */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class FuelingScreenTest {
+    @get:Rule(order = 0)
+    val mainDispatcher = MainDispatcherRule()
+
+    @get:Rule(order = 1)
+    val composeRule = createComposeRule()
+
+    private lateinit var db: FuelDatabase
+    private lateinit var sessions: SessionRepository
+    private lateinit var products: ProductRepository
+    private var sessionId = 0L
+
+    private fun text(@StringRes id: Int, vararg args: Any): String = RuntimeEnvironment.getApplication().let {
+        if (args.isEmpty()) it.getString(id) else it.getString(id, *args)
+    }
+
+    @Before
+    fun setUp() {
+        db = FuelDatabase.createInMemory(ApplicationProvider.getApplicationContext())
+        sessions = SessionRepository(db.sessionDao())
+        products = ProductRepository(db.productDao())
+        val request = SessionRequest(Sport.RUNNING, IntensityMode.RPE, durationMinutes = 90.0, rpe = 6)
+        val calculation = (SessionCalculator().calculate(request) as SessionOutcome.Success).calculation
+        sessionId = runBlocking { sessions.create(calculation.toSessionEntity(0L, WeatherSource.NONE)) }
+    }
+
+    @After
+    fun tearDown() = db.close()
+
+    @Test
+    fun `gauges, adding a product and saving the plan`() {
+        val viewModel = FuelingViewModel(
+            sessionId,
+            sessions,
+            products,
+            inMemoryProfileRepository(),
+            PlanTemplateRepository(db.planTemplateDao()),
+            SavedStateHandle()
+        )
+        composeRule.setContent { FuelTheme { FuelingRoute(viewModel, onExit = {}) } }
+        composeRule.waitUntil(5_000) {
+            viewModel.state.value.evaluation != null &&
+                viewModel.state.value.library.isNotEmpty()
+        }
+
+        // Jauge lue d'un seul tenant par TalkBack : « Glucides, 0 g sur … g, Sous la cible ».
+        composeRule.onNode(hasContentDescription(text(R.string.gauge_carbs) + ", 0 g sur", substring = true))
+            .assertExists()
+        // Trois jauges (glucides, eau, sodium), toutes sous la cible avec un plan vide.
+        composeRule.onAllNodes(hasContentDescription(text(R.string.gauge_below), substring = true)).assertCountEquals(3)
+        composeRule.onNodeWithText(text(R.string.fueling_plan_empty)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(
+            text(R.string.fueling_add_product, "Gel 25 g")
+        ).performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription(
+            text(R.string.fueling_increase, "Gel 25 g")
+        ).performScrollTo().performClick()
+        composeRule.waitUntil(5_000) { viewModel.state.value.lines.singleOrNull()?.quantity == 2.0 }
+
+        composeRule.onNodeWithText(text(R.string.fueling_save)).performClick()
+        composeRule.waitUntil(5_000) { !viewModel.state.value.hasUnsavedChanges }
+        val item = runBlocking { sessions.details(sessionId).first() }!!.items.single()
+        assertEquals(2.0, item.quantity, 0.0)
+
+        // BUG-023 : le message est bien affiché (et consommé, sans être annulé).
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText(text(R.string.fueling_saved)).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText(text(R.string.fueling_saved)).assertExists()
+        assertNull(viewModel.state.value.message)
+    }
+
+    @Test
+    fun `saving a plan above a limit asks for confirmation and lists the warnings (I2)`() {
+        val viewModel = FuelingViewModel(
+            sessionId,
+            sessions,
+            products,
+            inMemoryProfileRepository(),
+            PlanTemplateRepository(db.planTemplateDao()),
+            SavedStateHandle()
+        )
+        composeRule.setContent { FuelTheme { FuelingRoute(viewModel, onExit = {}) } }
+        composeRule.waitUntil(5_000) {
+            viewModel.state.value.evaluation != null && viewModel.state.value.library.isNotEmpty()
+        }
+        val drink = viewModel.state.value.library.first { it.type == ProductType.DRINK }
+        composeRule.runOnIdle { repeat(20) { viewModel.addProduct(drink) } }
+        composeRule.waitUntil(5_000) { viewModel.state.value.excessWarnings.isNotEmpty() }
+
+        // Rappel près du bouton, visible sans défiler.
+        composeRule.onNodeWithText(
+            text(
+                R.string.fueling_warnings_count,
+                viewModel.state.value.let { s ->
+                    (s.evaluation!!.warnings.size + s.evaluation!!.itemWarnings.size)
+                }
+            ),
+            substring = true,
+            useUnmergedTree = true
+        ).assertExists()
+
+        composeRule.onNodeWithText(text(R.string.fueling_save)).performClick()
+        composeRule.onNodeWithText(text(R.string.fueling_excess_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.fueling_excess_cancel)).performClick()
+        assertTrue(runBlocking { sessions.details(sessionId).first() }!!.items.isEmpty())
+
+        composeRule.onNodeWithText(text(R.string.fueling_save)).performClick()
+        composeRule.onNodeWithText(text(R.string.fueling_excess_confirm)).performClick()
+        composeRule.waitUntil(5_000) { !viewModel.state.value.hasUnsavedChanges }
+        assertEquals(1, runBlocking { sessions.details(sessionId).first() }!!.items.size)
+    }
+
+    @Test
+    fun `home lists planned sessions with their plan state and templates`() {
+        val session = runBlocking { sessions.details(sessionId).first() }!!.session
+        var opened = 0L
+        composeRule.setContent {
+            FuelTheme {
+                HomeScreen(
+                    onNewSession = {},
+                    planned = listOf(PlannedSession(session, hasPlan = false)),
+                    onCompose = { opened = it }
+                )
+            }
+        }
+        composeRule.onNodeWithText(text(R.string.home_planned_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.home_plan_none)).assertIsDisplayed()
+        composeRule.onAllNodesWithText(text(R.string.home_compose))[0].performClick()
+        assertEquals(sessionId, opened)
+    }
+
+    @Test
+    fun `home view model tells which planned session already has a plan`() {
+        // Pas de `runBlocking` sur le fil principal en attendant le flux : il bloquerait la boucle principale dont
+        // Room / le StateFlow ont besoin (blocage constaté). On collecte en arrière-plan et on attend avec
+        // `waitUntil`, qui laisse tourner la boucle principale.
+        // Séance prévue demain (celle du `setUp` part en 1970, hors de « à venir »).
+        val tomorrow = System.currentTimeMillis() + 24 * 3_600_000L
+        val upcoming = runBlocking {
+            val base = sessions.details(sessionId).first()!!.session
+            sessions.create(base.copy(id = 0, plannedStartAt = tomorrow))
+        }
+        val home = HomeViewModel(sessions, PlanTemplateRepository(db.planTemplateDao()))
+        val collector = CoroutineScope(Dispatchers.Default).launch { home.planned.collect {} }
+        try {
+            val gel = runBlocking { products.products.first() }.first { it.type == ProductType.GEL }
+            composeRule.waitUntil(5_000) { home.planned.value.isNotEmpty() }
+            assertEquals(listOf(false), home.planned.value.map { it.hasPlan })
+            runBlocking { sessions.replacePlan(upcoming, listOf(PlannedItem(gel, 2.0)), emptyList()) }
+            composeRule.waitUntil(5_000) { home.planned.value.any { it.hasPlan } }
+        } finally {
+            collector.cancel()
+        }
+    }
+}

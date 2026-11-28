@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Accueil du premier lancement, avertissement santé, profil (ticket 009). Textes originaux. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="fr">
+    <!-- Avertissement santé (INF-1, risque R5). Changer le fond du texte => incrémenter HealthDisclaimer.CURRENT_VERSION. -->
+    <string name="disclaimer_title">Avant de commencer</string>
+    <string name="disclaimer_estimates">Cette appli calcule des estimations générales de glucides, d\'eau et de sodium, à partir de méthodes publiées et de vos réglages. Ce sont des repères, pas des prescriptions : vos besoins réels varient selon votre corps, la chaleur, votre entraînement et votre tolérance digestive.</string>
+    <string name="disclaimer_not_medical">Elle ne remplace pas l\'avis d\'un médecin, d\'un diététicien ou d\'un autre professionnel de santé.</string>
+    <string name="disclaimer_conditions">Demandez un avis médical avant de l\'utiliser si vous avez une maladie ou un traitement qui agit sur la glycémie, les reins, le cœur ou la tension (par exemple diabète, insuffisance rénale, hypertension), si vous êtes enceinte ou allaitez, ou si vous avez des troubles du comportement alimentaire.</string>
+    <string name="disclaimer_adults">Elle s\'adresse aux adultes et n\'est pas adaptée aux moins de 18 ans.</string>
+    <string name="disclaimer_water">Boire beaucoup plus que nécessaire peut être dangereux (hyponatrémie). Ne dépassez pas les quantités d\'eau indiquées, et arrêtez l\'effort en cas de malaise, de nausées fortes, de confusion ou de maux de tête.</string>
+    <string name="disclaimer_test">Essayez toujours une nouvelle stratégie de ravitaillement à l\'entraînement, jamais pour la première fois le jour d\'une course.</string>
+    <string name="disclaimer_checkbox">J\'ai lu ces informations et je les accepte</string>
+    <string name="disclaimer_accept">Accepter et continuer</string>
+    <string name="disclaimer_accept_hint">Cochez la case pour continuer.</string>
+
+    <string name="onboarding_progress" tools:ignore="PluralsCandidate">Étape %1$d sur %2$d</string>
+    <string name="onboarding_sport_title">Votre sport</string>
+    <string name="onboarding_sport_intro">Choisissez le sport que vous pratiquez le plus. Vous pourrez tout modifier plus tard dans les Réglages.</string>
+    <string name="onboarding_details_title">Quelques précisions</string>
+    <string name="onboarding_details_intro">Tout est facultatif sur cet écran. Ces valeurs affinent les calculs.</string>
+    <string name="onboarding_next">Continuer</string>
+    <string name="onboarding_back">Retour</string>
+    <string name="onboarding_finish">Terminer</string>
+
+    <!-- Formulaire de profil (accueil et Réglages). -->
+    <string name="profile_main_sport">Sport principal</string>
+    <string name="profile_other_sports">Autres sports pratiqués</string>
+    <string name="sport_cycling">Vélo</string>
+    <string name="sport_running">Course à pied</string>
+    <string name="sport_trail">Trail</string>
+
+    <string name="profile_ftp_label">FTP (W)</string>
+    <string name="profile_ftp_help">Facultatif. Utile pour le calcul vélo avec capteur de puissance. Entre 50 et 600 W.</string>
+    <string name="profile_ftp_error_range">La FTP doit être comprise entre 50 et 600 W.</string>
+    <string name="profile_weight_label">Poids (kg)</string>
+    <string name="profile_weight_help">Facultatif. Entre 30 et 200 kg.</string>
+    <string name="profile_weight_error_range">Le poids doit être compris entre 30 et 200 kg.</string>
+    <string name="profile_error_number">Saisissez un nombre.</string>
+    <string name="profile_error_integer">Saisissez un nombre entier.</string>
+
+    <string name="profile_sweat_title">Transpiration</string>
+    <string name="sweat_light">Légère</string>
+    <string name="sweat_light_help">Vous transpirez peu, même quand il fait chaud.</string>
+    <string name="sweat_medium">Moyenne</string>
+    <string name="sweat_medium_help">Transpiration habituelle. Choix par défaut.</string>
+    <string name="sweat_heavy">Forte</string>
+    <string name="sweat_heavy_help">Tenue trempée, traces de sel blanches sur la peau ou les vêtements.</string>
+
+    <string name="profile_gel_ratio_title">Gels maison</string>
+    <string name="profile_gel_ratio_help">Rapport maltodextrine : fructose utilisé pour vos recettes. Par défaut 1:0,8.</string>
+    <!-- %1$s = part de fructose, ex. « 0,80 ». -->
+    <string name="profile_gel_ratio_value">Ratio 1:%1$s</string>
+</resources>

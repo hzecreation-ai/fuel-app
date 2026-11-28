@@ -1,0 +1,170 @@
+package app.fuel.feature.fueling
+
+import androidx.annotation.StringRes
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import app.fuel.R
+import app.fuel.data.db.entity.SessionEntity
+import app.fuel.data.model.IntensityMode
+import app.fuel.data.model.ProductSnapshot
+import app.fuel.data.model.ProductType
+import app.fuel.data.model.SessionStatus
+import app.fuel.data.model.Sport
+import app.fuel.engine.EngineResult
+import app.fuel.engine.WarningCode
+import app.fuel.engine.schedule.IntakeScheduler
+import app.fuel.feature.session.text
+import app.fuel.ui.theme.FuelTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+/** Écran « Horaires des prises » (Compose sur Robolectric), sans base : état construit avec le moteur. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class ScheduleScreenTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private fun text(@StringRes id: Int, vararg args: Any): String = RuntimeEnvironment.getApplication().let {
+        if (args.isEmpty()) it.getString(id) else it.getString(id, *args)
+    }
+
+    private val gel = PlanItem("p1", 1L, ProductSnapshot("Gel 25 g", ProductType.GEL, carbsG = 25.0), 3.0)
+    private val session = SessionEntity(
+        id = 1,
+        sport = Sport.CYCLING,
+        plannedStartAt = 0L,
+        durationMin = 90,
+        intensityMode = IntensityMode.RPE,
+        status = SessionStatus.PLANNED,
+        inputsJson = "{}",
+        engineVersion = 1,
+        paramsJson = "{}",
+        targetCarbsGph = 60.0,
+        targetCarbsTotalG = 90.0,
+        targetWaterMlph = 0.0,
+        targetSodiumMgph = 0.0,
+        calcDetailsJson = "{}"
+    )
+
+    private fun state(): ScheduleUiState {
+        val schedule = (
+            IntakeScheduler().schedule(listOf(gel.line), 90.0, mapOf("p1" to "Gel 25 g"), 20.0)
+                as EngineResult.Success
+            ).value
+        return ScheduleUiState(
+            loading = false,
+            session = session,
+            lines = listOf(gel),
+            schedule = schedule,
+            editable = true,
+            dirty = true
+        )
+    }
+
+    @Test
+    fun `intakes are listed and read as one block, edits and save call back`() {
+        var removed = 0
+        var saved = false
+        var current by mutableStateOf(state())
+        composeRule.setContent {
+            FuelTheme {
+                ScheduleContent(
+                    current,
+                    ScheduleActions(
+                        onRemove = { removed = it },
+                        onSave = { saved = true },
+                        onMove = { index, minutes ->
+                            current = current.copy(
+                                schedule = (
+                                    IntakeScheduler().move(current.schedule!!, index, minutes.toDouble())
+                                        as EngineResult.Success
+                                    ).value
+                            )
+                            true
+                        }
+                    )
+                )
+            }
+        }
+        val first = current.schedule!!.intakes.first()
+        // Heure relative + heure réelle, libellé et valeurs lus d'un seul tenant par TalkBack.
+        val clock = ScheduleFormat.clock(0L, first.atMinutes)
+        val values = text(R.string.schedule_intake_values, "25", "0", "0")
+        composeRule.onNodeWithContentDescription(
+            text(R.string.schedule_intake_description, 1, "0:20", clock, first.label, values)
+        ).performScrollTo().assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription(text(R.string.schedule_remove_for, "0:20", first.label))
+            .performScrollTo().performClick()
+        assertEquals(1, removed)
+
+        // Déplacer à 0:05 : avertissement traduit affiché.
+        composeRule.onNodeWithContentDescription(text(R.string.schedule_move_for, "0:20", first.label))
+            .performScrollTo().performClick()
+        composeRule.onNodeWithText(text(R.string.schedule_confirm)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.schedule_time_label)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.schedule_cancel)).performClick()
+        current = current.copy(
+            schedule = (IntakeScheduler().move(current.schedule!!, 1, 5.0) as EngineResult.Success).value
+        )
+        val warning = WarningCode.INTAKE_IN_NO_CARB_WINDOW.text(RuntimeEnvironment.getApplication().resources)
+        composeRule.onNodeWithText("• $warning").performScrollTo().assertIsDisplayed()
+
+        composeRule.onNodeWithText(text(R.string.schedule_save)).performClick()
+        assertTrue(saved)
+    }
+
+    @Test
+    fun `saved schedule offers start, inactive until the live session exists`() {
+        composeRule.setContent {
+            FuelTheme { ScheduleContent(state().copy(dirty = false, hasSaved = true), ScheduleActions()) }
+        }
+        composeRule.onNodeWithText(text(R.string.schedule_start)).assertIsNotEnabled()
+        composeRule.onNodeWithText(text(R.string.schedule_start_unavailable)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `composition leads to the schedule once the plan is saved`() {
+        var opened = false
+        composeRule.setContent {
+            FuelTheme {
+                FuelingContent(
+                    state = FuelingUiState(
+                        loading = false,
+                        session = session,
+                        lines = listOf(gel),
+                        savedLines = listOf(gel)
+                    ),
+                    onBack = {},
+                    onPropose = {},
+                    onAdjust = { _, _ -> },
+                    onAddProduct = {},
+                    onEditGel = {},
+                    onAddGels = {},
+                    onSave = {},
+                    onSaveTemplate = {},
+                    onApplyTemplate = {},
+                    onMessageShown = {},
+                    onSchedule = { opened = true }
+                )
+            }
+        }
+        composeRule.onNodeWithText(text(R.string.fueling_open_schedule)).performClick()
+        assertTrue(opened)
+    }
+}

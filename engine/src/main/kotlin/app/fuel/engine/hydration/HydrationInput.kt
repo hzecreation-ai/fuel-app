@@ -1,0 +1,39 @@
+package app.fuel.engine.hydration
+
+import app.fuel.engine.IntensityLevel
+import app.fuel.engine.SweatProfile
+import app.fuel.engine.SweatSaltiness
+
+/** Intensité de la séance pour l'hydratation : RPE, niveau nommé (CAL-2) ou IF (vélo avec puissance, CAL-1). */
+sealed interface HydrationIntensity {
+    /** RPE 1–10 ; l'indice vaut ce RPE. */
+    data class Rpe(val value: Int) : HydrationIntensity
+
+    /** Niveau nommé ; indice lu dans `HydrationParameters.rpeByLevel`. */
+    data class Level(val level: IntensityLevel) : HydrationIntensity
+
+    /** IF du vélo avec puissance ; indice lu dans `HydrationParameters.intensityIndexByIntensityFactor`. */
+    data class IntensityFactor(val intensityFactor: Double) : HydrationIntensity
+}
+
+/**
+ * Entrée de l'estimation eau et sodium (HYD-1).
+ *
+ * @property durationMinutes durée prévue (min, > 0).
+ * @property intensity intensité de la séance.
+ * @property temperatureCelsius température prévue (météo Open-Meteo `temperature_2m`, ADR 005, ou saisie) ;
+ * `null` ⇒ valeur par défaut, signalée.
+ * @property relativeHumidityPercent humidité relative (météo `relative_humidity_2m` ou saisie) ; `null` ⇒ défaut.
+ * @property sweatProfile profil de transpiration (PRO) ; `null` ⇒ défaut, signalé.
+ * @property sweatSaltiness salinité de la sueur ; `null` ⇒ défaut, signalé.
+ * @property bodyMassKg poids facultatif ; `null` ⇒ poids de référence (facteur neutre), signalé.
+ */
+data class HydrationInput(
+    val durationMinutes: Double,
+    val intensity: HydrationIntensity,
+    val temperatureCelsius: Double? = null,
+    val relativeHumidityPercent: Double? = null,
+    val sweatProfile: SweatProfile? = null,
+    val sweatSaltiness: SweatSaltiness? = null,
+    val bodyMassKg: Double? = null
+)

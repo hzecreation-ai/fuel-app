@@ -1,0 +1,64 @@
+package app.fuel.data.db.entity
+
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import app.fuel.data.model.IntensityMode
+import app.fuel.data.model.SessionOrigin
+import app.fuel.data.model.SessionStatus
+import app.fuel.data.model.Sport
+import app.fuel.data.model.WeatherSource
+import app.fuel.engine.IntensityLevel
+
+/**
+ * Séance (architecture §5.2). Dates en epoch ms (UTC).
+ *
+ * Intensité selon [intensityMode] : `IF` → [intensityValue1] = IF, [intensityValue2] = VI facultatif ;
+ * `POWER_VI` → puissance moyenne (W) et VI ; `RPE` → [intensityValue1] = RPE ; `LEVEL` → [intensityLevel]
+ * (stocké par son nom), [intensityValue1] nul.
+ *
+ * Reproductibilité (PRO-3 CA2, ENF-13) : [inputsJson] (entrée moteur complète), [engineVersion], [paramsJson]
+ * (`EngineParameters`), cibles et [calcDetailsJson] (étapes) sont figés à l'enregistrement, pour que la séance
+ * soit **recalculable à l'identique** quelle que soit l'évolution du moteur. Sérialiser avec `PersistenceJson`.
+ *
+ * Pause : [pausedAt] = début de la pause en cours (`null` hors pause) ; [pausedTotalMs] = cumul des pauses
+ * terminées.
+ *
+ * Séance créée depuis Intervals.icu (INT-1) : [origin] = `INTERVALS`, [originExternalId] = id de l'événement,
+ * [originName] = son nom. Les séances planifiées Intervals.icu elles-mêmes ne sont pas stockées.
+ */
+@Entity(
+    tableName = "session",
+    indices = [Index("plannedStartAt"), Index("sport")]
+)
+data class SessionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val sport: Sport,
+    val plannedStartAt: Long,
+    val durationMin: Int,
+    val distanceKm: Double? = null,
+    val elevationGainM: Double? = null,
+    val intensityMode: IntensityMode,
+    val intensityValue1: Double? = null,
+    val intensityValue2: Double? = null,
+    val intensityLevel: IntensityLevel? = null,
+    val tempC: Double? = null,
+    val humidityPct: Double? = null,
+    val weatherSource: WeatherSource = WeatherSource.NONE,
+    val status: SessionStatus = SessionStatus.DRAFT,
+    val startedAt: Long? = null,
+    val pausedAt: Long? = null,
+    val endedAt: Long? = null,
+    val pausedTotalMs: Long = 0,
+    val origin: SessionOrigin = SessionOrigin.MANUAL,
+    val originExternalId: String? = null,
+    val originName: String? = null,
+    val inputsJson: String,
+    val engineVersion: Int,
+    val paramsJson: String,
+    val targetCarbsGph: Double,
+    val targetCarbsTotalG: Double,
+    val targetWaterMlph: Double,
+    val targetSodiumMgph: Double,
+    val calcDetailsJson: String
+)

@@ -1,0 +1,8 @@
+[
+  {"id":81000001,"name":"Sweet spot 3x15","category":"WORKOUT","type":"Ride","start_date_local":"2026-11-26T09:30:00","moving_time":5400,"icu_intensity":72.4,"icu_ftp":250,"joules":918000,"icu_training_load":79,"indoor":false,"carbs_per_hour":70},
+  {"id":81000002,"name":"Footing 10 km","category":"WORKOUT","type":"Run","start_date_local":"2026-11-27T07:00:00","moving_time":3600,"icu_intensity":78.0,"icu_training_load":61,"distance":10000.0},
+  {"id":81000003,"name":"Trail des Crêtes","category":"RACE_A","type":"TrailRun","start_date_local":"2026-11-30T08:00:00","distance":25000.0},
+  {"id":81000004,"name":"Repos","category":"NOTE","start_date_local":"2026-11-28T00:00:00"},
+  {"id":81000005,"name":"Natation technique","category":"WORKOUT","type":"Swim","start_date_local":"2026-11-28T12:15:00","moving_time":1800,"icu_intensity":70.0},
+  {"id":81000006,"name":"Zwift endurance","category":"WORKOUT","type":"VirtualRide","start_date_local":"2026-11-29T18:00:00","moving_time":3600,"icu_training_load":72,"indoor":true}
+]

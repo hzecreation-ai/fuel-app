@@ -1,0 +1,35 @@
+package app.fuel.feature.fueling
+
+import android.content.res.Resources
+import androidx.annotation.StringRes
+import app.fuel.R
+import app.fuel.engine.EngineParameters
+import app.fuel.engine.composition.ProposalIssue
+import app.fuel.feature.session.SessionFormat
+
+// Raisons pour lesquelles « Proposer un plan » n'atteint pas une cible (RAV-2 CA2). `when` exhaustif : un code
+// ajouté au moteur sans texte ne compile pas (test : ProposalIssueTextsTest / FuelingViewModelTest).
+
+@StringRes
+fun ProposalIssue.textRes(): Int = when (this) {
+    ProposalIssue.NO_CARB_FAVORITE -> R.string.proposal_issue_no_carb_favorite
+    ProposalIssue.CARB_TARGET_NOT_REACHED -> R.string.proposal_issue_carb_target_not_reached
+    ProposalIssue.CARB_TARGET_ABOVE_SOFT_CAP -> R.string.proposal_issue_carb_target_above_soft_cap
+    ProposalIssue.NO_DRINK_FAVORITE -> R.string.proposal_issue_no_drink_favorite
+    ProposalIssue.WATER_TARGET_NOT_REACHED -> R.string.proposal_issue_water_target_not_reached
+    ProposalIssue.SODIUM_TARGET_NOT_REACHED -> R.string.proposal_issue_sodium_target_not_reached
+    ProposalIssue.UNIT_LIMIT_REACHED -> R.string.proposal_issue_unit_limit_reached
+}
+
+/** Valeurs citées par le texte, lues dans les paramètres du moteur (jamais écrites en dur, revue 013 M7). */
+fun ProposalIssue.formatArgs(p: EngineParameters = EngineParameters.DEFAULT): List<String> = when (this) {
+    ProposalIssue.CARB_TARGET_NOT_REACHED, ProposalIssue.CARB_TARGET_ABOVE_SOFT_CAP ->
+        listOf(SessionFormat.number(p.composition.carbsSoftCapGramsPerHour))
+
+    else -> emptyList()
+}
+
+fun ProposalIssue.text(resources: Resources, p: EngineParameters = EngineParameters.DEFAULT): String {
+    val args = formatArgs(p)
+    return if (args.isEmpty()) resources.getString(textRes()) else resources.getString(textRes(), *args.toTypedArray())
+}

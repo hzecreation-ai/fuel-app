@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Sauvegarde automatique Android 6 à 11 (ici API 28-30, minSdk 28). Même contenu que data_extraction_rules.xml.
+-->
+<full-backup-content>
+    <!-- Journal et séance du PoC des rappels (ticket 002). -->
+    <exclude domain="file" path="reminders/" />
+    <exclude domain="sharedpref" path="reminder_poc.xml" />
+    <!-- Coffre à secrets (ticket 018, ADR 002) : DataStore chiffré et keyset Tink, jamais sauvegardés. -->
+    <exclude domain="file" path="datastore/secret_store.preferences_pb" />
+    <exclude domain="sharedpref" path="secret_keyset_prefs.xml" />
+</full-backup-content>

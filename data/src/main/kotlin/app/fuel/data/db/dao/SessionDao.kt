@@ -1,0 +1,174 @@
+package app.fuel.data.db.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Update
+import androidx.room.Upsert
+import app.fuel.data.db.entity.FeedbackEntity
+import app.fuel.data.db.entity.IntakeTotals
+import app.fuel.data.db.entity.ScheduledIntakeEntity
+import app.fuel.data.db.entity.SessionDetails
+import app.fuel.data.db.entity.SessionEntity
+import app.fuel.data.db.entity.SessionItemEntity
+import app.fuel.data.model.IntakeStatus
+import app.fuel.data.model.SessionStatus
+import app.fuel.data.model.Sport
+import kotlinx.coroutines.flow.Flow
+
+/** Accès aux séances, à leurs éléments, prises planifiées et ressentis. */
+@Dao
+abstract class SessionDao {
+    // --- Séances ---
+
+    @Insert
+    abstract suspend fun insertSession(session: SessionEntity): Long
+
+    @Update
+    abstract suspend fun updateSession(session: SessionEntity)
+
+    /** Supprime la séance et, en cascade, ses éléments, prises et ressenti (HIS-1 CA3). */
+    @Query("DELETE FROM session WHERE id = :id")
+    abstract suspend fun deleteSession(id: Long)
+
+    @Query("UPDATE session SET status = :status WHERE id = :id")
+    abstract suspend fun updateStatus(id: Long, status: SessionStatus)
+
+    /** Historique (HIS-3 CA1), plus récentes d'abord ; [sport] `null` = tous ; période sur `plannedStartAt`. */
+    @Query(
+        """
+        SELECT * FROM session
+        WHERE (:sport IS NULL OR sport = :sport) AND plannedStartAt >= :fromMs AND plannedStartAt < :toMs
+        ORDER BY plannedStartAt DESC, id DESC
+        """
+    )
+    abstract fun observeSessions(sport: Sport?, fromMs: Long, toMs: Long): Flow<List<SessionEntity>>
+
+    /** Séance en cours ou en pause, s'il y en a une (reprogrammation après redémarrage, ticket 015). */
+    @Query("SELECT * FROM session WHERE status IN ('RUNNING', 'PAUSED') ORDER BY startedAt DESC LIMIT 1")
+    abstract suspend fun getActiveSession(): SessionEntity?
+
+    @Transaction
+    @Query("SELECT * FROM session WHERE id = :id")
+    abstract fun observeDetails(id: Long): Flow<SessionDetails?>
+
+    @Transaction
+    @Query("SELECT * FROM session WHERE id = :id")
+    abstract suspend fun getDetails(id: Long): SessionDetails?
+
+    /** Toutes les séances complètes, dans l'ordre chronologique (export, ticket 017). */
+    @Transaction
+    @Query("SELECT * FROM session ORDER BY plannedStartAt, id")
+    abstract suspend fun getAllDetails(): List<SessionDetails>
+
+    // --- Éléments et prises ---
+
+    @Insert
+    protected abstract suspend fun insertItem(item: SessionItemEntity): Long
+
+    @Insert
+    abstract suspend fun insertIntakes(intakes: List<ScheduledIntakeEntity>): List<Long>
+
+    /** Éléments de la séance qu'aucune prise restante ne référence. */
+    @Query(
+        """
+        DELETE FROM session_item WHERE sessionId = :sessionId
+        AND id NOT IN (SELECT sessionItemId FROM scheduled_intake WHERE sessionItemId IS NOT NULL)
+        """
+    )
+    protected abstract suspend fun deleteUnreferencedItemsOf(sessionId: Long)
+
+    @Query("DELETE FROM scheduled_intake WHERE sessionId = :sessionId AND status = 'PENDING'")
+    protected abstract suspend fun deletePendingIntakesOf(sessionId: Long)
+
+    @Query("SELECT * FROM scheduled_intake WHERE sessionId = :sessionId ORDER BY plannedOffsetSec, id")
+    abstract fun observeIntakes(sessionId: Long): Flow<List<ScheduledIntakeEntity>>
+
+    @Query("SELECT * FROM scheduled_intake WHERE sessionId = :sessionId ORDER BY plannedOffsetSec, id")
+    abstract suspend fun getIntakes(sessionId: Long): List<ScheduledIntakeEntity>
+
+    @Query("SELECT * FROM scheduled_intake WHERE id = :id")
+    abstract suspend fun getIntake(id: Long): ScheduledIntakeEntity?
+
+    /** Déclenchement d'un rappel : n'agit que sur une prise encore `PENDING` ; retourne le nombre de lignes. */
+    @Query(
+        """
+        UPDATE scheduled_intake SET status = 'FIRED', firedAtElapsed = :firedAtElapsed, firedAtWall = :firedAtWall
+        WHERE id = :id AND status = 'PENDING'
+        """
+    )
+    abstract suspend fun markFired(id: Long, firedAtElapsed: Long, firedAtWall: Long): Int
+
+    /**
+     * Action « Pris » / « Sauté » (RAP-1 CA4), ou correction depuis l'historique (HIS-1 CA3). Idempotente :
+     * répéter la même action ne change rien (ni le statut ni `actedAt`). Retourne le nombre de lignes modifiées.
+     */
+    @Query("UPDATE scheduled_intake SET status = :status, actedAt = :actedAt WHERE id = :id AND status != :status")
+    abstract suspend fun updateIntakeStatus(id: Long, status: IntakeStatus, actedAt: Long?): Int
+
+    /**
+     * Fin de séance : les prises encore en attente (`PENDING`) ou notifiées sans réponse (`FIRED`) deviennent
+     * `MISSED`. Idempotente ; ne touche pas aux prises `TAKEN` / `SKIPPED`. Retourne le nombre de lignes.
+     */
+    @Query(
+        "UPDATE scheduled_intake SET status = 'MISSED' WHERE sessionId = :sessionId AND status IN ('PENDING', 'FIRED')"
+    )
+    abstract suspend fun markMissed(sessionId: Long): Int
+
+    /** Réalisé de la séance (HIS-1 CA2) : somme des prises `TAKEN`, zéro s'il n'y en a aucune. */
+    @Query(
+        """
+        SELECT COALESCE(SUM(carbsG), 0.0) AS carbsG, COALESCE(SUM(waterMl), 0.0) AS waterMl,
+               COALESCE(SUM(sodiumMg), 0.0) AS sodiumMg
+        FROM scheduled_intake WHERE sessionId = :sessionId AND status = 'TAKEN'
+        """
+    )
+    abstract fun observeTakenTotals(sessionId: Long): Flow<IntakeTotals>
+
+    /**
+     * Remplace atomiquement la **partie à venir** du plan d'une séance, y compris en cours de séance (RAV-4 CA3) :
+     * - seules les prises `PENDING` sont supprimées ; les prises `FIRED`, `TAKEN`, `SKIPPED`, `MISSED` et les
+     *   ajouts manuels sont conservés (le réalisé ne change pas) ;
+     * - seuls les éléments qu'aucune prise conservée ne référence sont supprimés ; les autres restent, avec leur
+     *   instantané (l'appelant fournit dans [items] ce qui reste à emporter / à prendre).
+     *
+     * [intakes] associe chaque nouvelle prise à l'index de son élément dans [items] (`null` = prise sans
+     * élément) ; les `id`/`sessionId`/`sessionItemId` fournis sont ignorés.
+     */
+    @Transaction
+    open suspend fun replacePlan(
+        sessionId: Long,
+        items: List<SessionItemEntity>,
+        intakes: List<Pair<Int?, ScheduledIntakeEntity>>
+    ) {
+        deletePendingIntakesOf(sessionId)
+        deleteUnreferencedItemsOf(sessionId)
+        val itemIds = items.map { insertItem(it.copy(id = 0, sessionId = sessionId)) }
+        insertIntakes(
+            intakes.map { (itemIndex, intake) ->
+                intake.copy(id = 0, sessionId = sessionId, sessionItemId = itemIndex?.let { itemIds[it] })
+            }
+        )
+    }
+
+    /** Crée une séance avec ses éléments et son échéancier, atomiquement ; retourne son identifiant. */
+    @Transaction
+    open suspend fun insertSessionWithPlan(
+        session: SessionEntity,
+        items: List<SessionItemEntity>,
+        intakes: List<Pair<Int?, ScheduledIntakeEntity>>
+    ): Long {
+        val id = insertSession(session.copy(id = 0))
+        replacePlan(id, items, intakes)
+        return id
+    }
+
+    // --- Ressenti ---
+
+    @Upsert
+    abstract suspend fun upsertFeedback(feedback: FeedbackEntity)
+
+    @Query("DELETE FROM feedback WHERE sessionId = :sessionId")
+    abstract suspend fun deleteFeedback(sessionId: Long)
+}

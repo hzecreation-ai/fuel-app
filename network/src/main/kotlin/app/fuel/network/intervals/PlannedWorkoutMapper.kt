@@ -1,0 +1,143 @@
+package app.fuel.network.intervals
+
+import app.fuel.data.model.Sport
+import app.fuel.engine.IntensityLevel
+import java.time.LocalDateTime
+import java.time.format.DateTimeParseException
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/**
+ * Événement Intervals.icu (schéma OpenAPI `Event`, champs demandés par `fields`, valeurs nulles omises). Les nombres
+ * sont lus en `Double` : un entier annoncé `int32` qui arriverait décimal (`joules`, charge…) reste lisible.
+ */
+@Serializable
+internal data class EventDto(
+    val id: Long? = null,
+    val name: String? = null,
+    val category: String? = null,
+    val type: String? = null,
+    @SerialName("start_date_local") val startDateLocal: String? = null,
+    @SerialName("moving_time") val movingTime: Double? = null,
+    @SerialName("icu_intensity") val icuIntensity: Double? = null,
+    @SerialName("icu_ftp") val icuFtp: Double? = null,
+    val joules: Double? = null,
+    @SerialName("icu_training_load") val icuTrainingLoad: Double? = null,
+    val distance: Double? = null,
+    val indoor: Boolean? = null,
+    @SerialName("carbs_per_hour") val carbsPerHour: Double? = null
+)
+
+/** Champ à compléter à la main après la sélection (INT-1, « champ manquant »). */
+enum class MissingField { SPORT, DURATION, INTENSITY }
+
+/**
+ * Séance planifiée prête à pré-remplir « Nouvelle séance » (ADR 004). Tous les champs sont facultatifs ; ceux qui
+ * manquent sont listés dans [missing].
+ *
+ * @property intensityFactor IF en fraction (0,72), normalisé depuis `icu_intensity` (pourcentage, D5).
+ * @property level niveau équivalent (course, trail, ou vélo sans FTP dans le profil).
+ */
+data class PlannedWorkout(
+    val id: String,
+    val name: String?,
+    val category: String?,
+    val typeLabel: String?,
+    val sport: Sport?,
+    val start: LocalDateTime?,
+    val durationMinutes: Int?,
+    val intensityFactor: Double?,
+    val level: IntensityLevel?,
+    val ftpWatts: Int?,
+    val plannedWorkJoules: Double?,
+    val distanceKm: Double?,
+    val trainingLoad: Int?,
+    val carbsPerHour: Int?,
+    val missing: Set<MissingField>
+)
+
+/** Correspondance `Event` → [PlannedWorkout] (table de l'ADR 004). Pure, testée sur fixtures. */
+object PlannedWorkoutMapper {
+    private val CYCLING_TYPES = setOf("Ride", "VirtualRide", "GravelRide", "MountainBikeRide", "EBikeRide", "TrackRide")
+    private val RUNNING_TYPES = setOf("Run", "VirtualRun")
+    private val TRAIL_TYPES = setOf("TrailRun")
+
+    /** Seuils IF → niveau (hypothèse, à valider avec la décision D1) : < 0,65 très facile, < 0,80 facile… */
+    private val LEVEL_THRESHOLDS = listOf(
+        0.65 to IntensityLevel.VERY_EASY,
+        0.80 to IntensityLevel.EASY,
+        0.90 to IntensityLevel.TEMPO,
+        1.00 to IntensityLevel.THRESHOLD
+    )
+
+    private const val MIN_IF = 0.30
+    private const val MAX_IF = 1.50
+
+    /** Au-delà, `icu_intensity` est un pourcentage (72 ⇒ 0,72) ; en dessous, déjà une fraction. */
+    private const val PERCENT_THRESHOLD = 3.0
+
+    fun sportOf(type: String?): Sport? = when (type) {
+        in CYCLING_TYPES -> Sport.CYCLING
+        in RUNNING_TYPES -> Sport.RUNNING
+        in TRAIL_TYPES -> Sport.TRAIL
+        else -> null
+    }
+
+    /** D5 : `icu_intensity` est un pourcentage (ex. 72,4) ; une fraction (0,724) est aussi acceptée. */
+    fun normalizeIntensity(value: Double?): Double? {
+        val fraction = when {
+            value == null || !value.isFinite() || value <= 0.0 -> return null
+            value > PERCENT_THRESHOLD -> value / 100.0
+            else -> value
+        }
+        return fraction.takeIf { it in MIN_IF..MAX_IF }
+    }
+
+    fun levelOf(intensityFactor: Double): IntensityLevel =
+        LEVEL_THRESHOLDS.firstOrNull { intensityFactor < it.first }?.second ?: IntensityLevel.RACE
+
+    internal fun map(event: EventDto): PlannedWorkout {
+        val sport = sportOf(event.type)
+        val durationMinutes = event.movingTime?.takeIf {
+            it > 0 && it.isFinite()
+        }?.let { (it / 60.0).roundToInt() }?.takeIf {
+            it >
+                0
+        }
+        // IF : `icu_intensity`, sinon déduit de la charge (TSS = h × IF² × 100) si la durée est connue.
+        val intensity = normalizeIntensity(event.icuIntensity)
+            ?: event.icuTrainingLoad?.takeIf { it > 0 && durationMinutes != null }?.let { load ->
+                normalizeIntensity(sqrt(load / (100.0 * durationMinutes!! / 60.0)))
+            }
+        val missing = buildSet {
+            if (sport == null) add(MissingField.SPORT)
+            if (durationMinutes == null) add(MissingField.DURATION)
+            if (intensity == null) add(MissingField.INTENSITY)
+        }
+        return PlannedWorkout(
+            id = event.id?.toString().orEmpty(),
+            name = event.name?.trim()?.takeIf { it.isNotEmpty() },
+            category = event.category,
+            typeLabel = event.type,
+            sport = sport,
+            start = event.startDateLocal?.let(::parseLocal),
+            durationMinutes = durationMinutes,
+            intensityFactor = intensity?.takeIf { sport == Sport.CYCLING },
+            level = intensity?.let(::levelOf),
+            ftpWatts = event.icuFtp?.takeIf { it.isFinite() }?.roundToInt()?.takeIf { it in 50..600 },
+            plannedWorkJoules = event.joules?.takeIf { it > 0 && it.isFinite() && sport == Sport.CYCLING },
+            distanceKm = event.distance?.takeIf { it > 0 && sport != Sport.CYCLING }?.let { it / 1000.0 },
+            trainingLoad = event.icuTrainingLoad?.takeIf { it.isFinite() }?.roundToInt(),
+            carbsPerHour = event.carbsPerHour?.takeIf { it > 0 && it.isFinite() }?.roundToInt(),
+            missing = missing
+        )
+    }
+
+    private fun parseLocal(text: String): LocalDateTime? = try {
+        LocalDateTime.parse(text.trim().removeSuffix("Z").take(19))
+    } catch (e: DateTimeParseException) {
+        null
+    }
+}

@@ -1,0 +1,84 @@
+package app.fuel.data.prefs
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.doublePreferencesKey
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import app.fuel.data.model.Sport
+import app.fuel.data.model.SweatProfile
+import app.fuel.data.model.Units
+import app.fuel.data.model.UserProfile
+
+/** Nom du DataStore du profil : fichier `files/datastore/profile.preferences_pb`, inclus dans la sauvegarde. */
+const val PROFILE_DATASTORE_NAME: String = "profile"
+
+/**
+ * Fichier illisible (corrompu) : remplacé par un profil vide plutôt que de bloquer l'appli ; l'utilisateur
+ * repasse par l'accueil (PRO-1). Partagé par le DataStore de production et les tests.
+ */
+val profileCorruptionHandler: ReplaceFileCorruptionHandler<Preferences>
+    get() = ReplaceFileCorruptionHandler { emptyPreferences() }
+
+/** DataStore unique du profil et des réglages (architecture §5.1) : une seule instance par processus. */
+val Context.profileDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = PROFILE_DATASTORE_NAME,
+    corruptionHandler = profileCorruptionHandler
+)
+
+/**
+ * Correspondance [UserProfile] ↔ préférences. Les énumérations sont stockées par leur nom ; une valeur inconnue
+ * (version plus récente, fichier abîmé) retombe sur la valeur par défaut au lieu de faire échouer la lecture.
+ */
+internal object ProfilePreferences {
+    val MAIN_SPORT = stringPreferencesKey("mainSport")
+    val SPORTS = stringSetPreferencesKey("sports")
+    val FTP_W = intPreferencesKey("ftpW")
+    val WEIGHT_KG = doublePreferencesKey("weightKg")
+    val SWEAT_PROFILE = stringPreferencesKey("sweatProfile")
+    val GEL_RATIO_FRUCTOSE = doublePreferencesKey("gelRatioFructose")
+    val REMINDER_INTERVAL_MIN = intPreferencesKey("reminderIntervalMin")
+    val DISCLAIMER_ACCEPTED_VERSION = intPreferencesKey("disclaimerAcceptedVersion")
+    val INTERVALS_ATHLETE_ID = stringPreferencesKey("intervalsAthleteId")
+    val UNITS = stringPreferencesKey("units")
+
+    fun read(prefs: Preferences): UserProfile = UserProfile(
+        mainSport = prefs[MAIN_SPORT]?.let { enumOrNull<Sport>(it) },
+        sports = prefs[SPORTS].orEmpty().mapNotNull { enumOrNull<Sport>(it) }.toSet(),
+        ftpW = prefs[FTP_W],
+        weightKg = prefs[WEIGHT_KG],
+        sweatProfile = prefs[SWEAT_PROFILE]?.let { enumOrNull<SweatProfile>(it) } ?: SweatProfile.MEDIUM,
+        gelRatioFructose = prefs[GEL_RATIO_FRUCTOSE] ?: UserProfile.DEFAULT_GEL_RATIO_FRUCTOSE,
+        reminderIntervalMin = prefs[REMINDER_INTERVAL_MIN] ?: UserProfile.DEFAULT_REMINDER_INTERVAL_MIN,
+        disclaimerAcceptedVersion = prefs[DISCLAIMER_ACCEPTED_VERSION],
+        intervalsAthleteId = prefs[INTERVALS_ATHLETE_ID],
+        units = prefs[UNITS]?.let { enumOrNull<Units>(it) } ?: Units.METRIC
+    )
+
+    /** Écrit tout le profil ; un champ `null` est retiré du fichier. */
+    fun write(prefs: MutablePreferences, profile: UserProfile) {
+        prefs.putOrRemove(MAIN_SPORT, profile.mainSport?.name)
+        prefs[SPORTS] = profile.sports.map { it.name }.toSet()
+        prefs.putOrRemove(FTP_W, profile.ftpW)
+        prefs.putOrRemove(WEIGHT_KG, profile.weightKg)
+        prefs[SWEAT_PROFILE] = profile.sweatProfile.name
+        prefs[GEL_RATIO_FRUCTOSE] = profile.gelRatioFructose
+        prefs[REMINDER_INTERVAL_MIN] = profile.reminderIntervalMin
+        prefs.putOrRemove(DISCLAIMER_ACCEPTED_VERSION, profile.disclaimerAcceptedVersion)
+        prefs.putOrRemove(INTERVALS_ATHLETE_ID, profile.intervalsAthleteId)
+        prefs[UNITS] = profile.units.name
+    }
+
+    private fun <T> MutablePreferences.putOrRemove(key: Preferences.Key<T>, value: T?) {
+        if (value == null) remove(key) else set(key, value)
+    }
+
+    private inline fun <reified E : Enum<E>> enumOrNull(name: String): E? =
+        enumValues<E>().firstOrNull { it.name == name }
+}

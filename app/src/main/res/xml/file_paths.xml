@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fichiers partageables via FileProvider : uniquement le journal du PoC des rappels. -->
+<paths>
+    <files-path
+        name="reminder_log"
+        path="reminders/" />
+</paths>

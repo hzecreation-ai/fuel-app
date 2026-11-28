@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="800" viewBox="0 0 360 800" font-family="Roboto, Arial, sans-serif">
+  <title>Maquette 022 — Accueil, séances à venir (thème clair)</title>
+  <rect width="360" height="800" fill="#F7F8F6"/>
+  <!-- barre du haut -->
+  <text x="16" y="44" font-size="22" font-weight="500" fill="#1A1D1B">Accueil</text>
+  <circle cx="324" cy="37" r="20" fill="none"/>
+  <path d="M316 37a8 8 0 1 0 2.5-5.8M316 29v6h6" stroke="#1F5F4A" stroke-width="2.2" fill="none"/>
+  <!-- séance en cours -->
+  <rect x="16" y="68" width="328" height="64" rx="16" fill="#9A4A00"/>
+  <text x="32" y="94" font-size="16" font-weight="500" fill="#FFFFFF">Séance en cours · 1:12</text>
+  <text x="32" y="117" font-size="14" fill="#FFFFFF">Prochaine prise dans 6 min</text>
+  <text x="322" y="106" font-size="22" fill="#FFFFFF">›</text>
+  <!-- section séances à venir -->
+  <text x="16" y="166" font-size="16" font-weight="500" fill="#1A1D1B">Séances à venir</text>
+  <text x="16" y="186" font-size="14" fill="#4A524E">Intervals.icu · 7 prochains jours</text>
+  <text x="16" y="216" font-size="14" font-weight="500" fill="#1F5F4A">Demain</text>
+  <!-- carte 1 -->
+  <rect x="16" y="226" width="328" height="72" rx="16" fill="#FFFFFF" stroke="#DDE2DF"/>
+  <text x="32" y="254" font-size="16" font-weight="500" fill="#1A1D1B">Sortie longue Z2</text>
+  <text x="32" y="280" font-size="14" fill="#4A524E">Vélo · 9:30 · 2 h 30 · IF 0,72</text>
+  <text x="322" y="268" font-size="22" fill="#4A524E">›</text>
+  <!-- carte 2 déjà enregistrée -->
+  <rect x="16" y="306" width="328" height="72" rx="16" fill="#FFFFFF" stroke="#DDE2DF"/>
+  <text x="32" y="334" font-size="16" font-weight="500" fill="#1A1D1B">Seuil 3 × 12 min</text>
+  <text x="32" y="360" font-size="14" fill="#4A524E">Vélo · 18:00 · 1 h 15 · IF 0,85</text>
+  <rect x="226" y="327" width="108" height="26" rx="13" fill="#D6EDE3"/>
+  <text x="280" y="345" font-size="12" font-weight="500" fill="#1F5F4A" text-anchor="middle">✓ Déjà enregistrée</text>
+  <text x="16" y="408" font-size="14" font-weight="500" fill="#1F5F4A">Dimanche 30 nov.</text>
+  <!-- carte 3 course -->
+  <rect x="16" y="418" width="328" height="72" rx="16" fill="#FFFFFF" stroke="#DDE2DF"/>
+  <text x="32" y="446" font-size="16" font-weight="500" fill="#1A1D1B">Trail des Monts</text>
+  <text x="32" y="472" font-size="14" fill="#4A524E">Trail · 8:00 · 4 h 10 · Niveau modéré</text>
+  <rect x="262" y="434" width="72" height="24" rx="12" fill="#9A4A00"/>
+  <text x="298" y="451" font-size="12" font-weight="500" fill="#FFFFFF" text-anchor="middle">Course A</text>
+  <!-- carte 4 à compléter -->
+  <rect x="16" y="498" width="328" height="72" rx="16" fill="#FFFFFF" stroke="#DDE2DF"/>
+  <text x="32" y="526" font-size="16" font-weight="500" fill="#1A1D1B">Footing récup</text>
+  <text x="32" y="552" font-size="14" fill="#4A524E">Course · 17:30 · durée ? · IF ?</text>
+  <rect x="244" y="514" width="90" height="24" rx="12" fill="#FBEFD6"/>
+  <text x="289" y="531" font-size="12" font-weight="500" fill="#7A5200" text-anchor="middle">✎ À compléter</text>
+  <!-- note états -->
+  <rect x="16" y="582" width="328" height="40" rx="10" fill="#ECEFED"/>
+  <text x="28" y="607" font-size="13" fill="#4A524E">Hors ligne — dernière mise à jour 9:12. Réessayer</text>
+  <!-- accès rapides -->
+  <text x="16" y="652" font-size="16" font-weight="500" fill="#1A1D1B">Accès rapides</text>
+  <rect x="16" y="664" width="104" height="48" rx="24" fill="#D6EDE3"/>
+  <text x="68" y="693" font-size="13" font-weight="500" fill="#1F5F4A" text-anchor="middle">Nouvelle séance</text>
+  <rect x="128" y="664" width="104" height="48" rx="24" fill="#D6EDE3"/>
+  <text x="180" y="693" font-size="13" font-weight="500" fill="#1F5F4A" text-anchor="middle">Mes produits</text>
+  <rect x="240" y="664" width="104" height="48" rx="24" fill="#D6EDE3"/>
+  <text x="292" y="693" font-size="13" font-weight="500" fill="#1F5F4A" text-anchor="middle">Historique</text>
+  <!-- navigation basse -->
+  <rect x="0" y="728" width="360" height="72" fill="#FFFFFF"/>
+  <line x1="0" y1="728" x2="360" y2="728" stroke="#DDE2DF"/>
+  <rect x="17" y="738" width="56" height="28" rx="14" fill="#D6EDE3"/>
+  <g font-size="12" text-anchor="middle">
+    <text x="45" y="784" font-weight="500" fill="#1F5F4A">Accueil</text>
+    <text x="135" y="784" fill="#4A524E">Historique</text>
+    <text x="225" y="784" fill="#4A524E">Produits</text>
+    <text x="315" y="784" fill="#4A524E">Réglages</text>
+  </g>
+</svg>

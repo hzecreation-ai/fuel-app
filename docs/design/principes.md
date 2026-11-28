@@ -1,0 +1,49 @@
+# Palette et principes (commun 022 / 015 / 024)
+
+> Proposition designer-ux du 28/11/2026, **à valider par le porteur**. Base Material 3 (rôles de couleur M3), identité propre : vert « sapin » + ambre « ravito ». Aucune reprise de Bike Fuel (ENF-12).
+
+## Couleurs (rôles M3) et contrastes vérifiés (WCAG 2.1, calcul relatif de luminance)
+
+| Rôle | Clair | Sur fond | Ratio | Sombre | Sur fond | Ratio |
+|---|---|---|---|---|---|---|
+| background | `#F7F8F6` | — | — | `#0E1110` | — | — |
+| surface (cartes) | `#FFFFFF` | — | — | `#1A1E1C` | — | — |
+| onSurface (texte) | `#1A1D1B` | surface | 17,0 | `#ECEFED` | surface | 14,6 |
+| onSurfaceVariant (texte secondaire) | `#4A524E` | surface | 8,1 | `#B5BDB8` | surface | 8,8 |
+| primary (actions, liens) | `#1F5F4A` | background | 7,1 | `#7FD6B4` | background | 11,0 |
+| onPrimary (texte sur bouton) | `#FFFFFF` | primary | 7,5 | `#00382A` | primary | 7,6 |
+| tertiary « ravito » (prochaine prise) | `#9A4A00` | surface | 6,3 | `#FFB870` | surface | 9,9 |
+| onTertiary | `#FFFFFF` | tertiary | ≥ 6,3 | `#2B1700` | tertiary | 10,1 |
+| état « dans la cible » | `#1E6B3A` | surface | 6,5 | `#7DD99A` | surface | 9,8 |
+| état « sous la cible » | `#7A5200` | surface | 6,9 | `#F2C14E` | surface | 10,0 |
+| error / « au-dessus » / sécurité | `#B3261E` | surface | 6,5 | `#FFB4AB` | surface | 9,9 |
+
+Toutes les paires texte/fond dépassent **4,5:1 (AA texte normal)** ; la plupart dépassent 7:1 (AAA). Mode **Séance en cours** : fond `#000000` pur (OLED, économie batterie, 21:1 avec le blanc).
+
+**Règle couleur** : une couleur n'est jamais le seul porteur d'information — toujours doublée d'une icône et/ou d'un mot (« sous la cible », « OK », « au-dessus »).
+
+## Typographie (Roboto / Roboto Flex, chiffres tabulaires `fontFeatureSettings = "tnum"`)
+
+| Usage | Taille | Graisse |
+|---|---|---|
+| Chiffre géant (chrono, compte à rebours) | 64–72 sp | Bold |
+| Chiffre clé (tuiles résultat, cumul) | 32–36 sp | Bold |
+| Titre écran / section | 22 sp / 16 sp | Medium |
+| Corps | 16 sp (jamais < 14 sp ; légendes 14 sp) | Regular |
+
+Tout doit rester lisible sans troncature à **échelle de police 200 %** (sinon passage sur 2 lignes, jamais d'ellipse sur un nombre).
+
+## Espacements et cibles
+- Grille 4 dp ; marges écran 16 dp ; espacement entre cartes 12 dp ; rayon des cartes 16 dp.
+- Cibles tactiles ≥ **48 × 48 dp** partout ; **≥ 72 dp de haut** et pleine demi-largeur pour Pris / Sauté ; 8 dp minimum entre deux cibles.
+
+## Règles pour l'effort (écrans utilisés en mouvement)
+1. **Une seule information principale par écran** : quoi prendre et quand. Le reste est secondaire.
+2. Lecture en < 2 s : chiffres énormes, libellés courts, pas de paragraphe.
+3. Actions en **bas d'écran** (zone du pouce), grandes, espacées ; actions destructives (Fin) protégées par appui long ou confirmation.
+4. Fond noir + texte blanc/ambre par défaut, même si l'appli est en thème clair ; écran maintenu allumé en option.
+5. Retour haptique à chaque action (Pris / Sauté / Pause), et un message d'annulation 5 s (« Annuler »).
+6. Aucun texte informatif uniquement par couleur, aucun geste fin (glisser précis, double appui) obligatoire.
+
+## Validation du porteur (28/11/2026)
+Les 4 décisions sont **validées** : identité vert sapin + ambre réservé au ravito ; séance en cours toujours sur fond noir (écran allumé en option, désactivé par défaut) ; « Terminer » par appui long 1 s, Pris/Sauté en grands boutons avec « Annuler » 5 s ; accueil en tableau de bord (séance en cours, séances Intervals groupées par jour, accès rapides). Logo Intervals.icu : utilisé tel quel pour l'usage personnel, à revoir avant publication.

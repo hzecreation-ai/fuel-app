@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rappels pendant l'effort (ticket 002, PoC ; repris par le ticket 015). -->
+<resources>
+    <string name="channel_intakes_name">Prises</string>
+    <string name="channel_intakes_description">Rappels de prise pendant la séance (relayés sur la montre ou le compteur).</string>
+    <string name="channel_live_name">Séance en cours</string>
+    <string name="channel_live_description">Chrono et prochaine prise, sans son ni vibration.</string>
+
+    <!-- Titre de la notification de prise : 40 caractères maximum (relais montre). -->
+    <string name="intake_title">Prise %1$d/%2$d · %3$s</string>
+    <string name="intake_text">Pris ou sauté ?</string>
+    <string name="action_taken">Pris</string>
+    <string name="action_skipped">Sauté</string>
+
+    <string name="live_title">Séance en cours (test)</string>
+    <string name="live_title_degraded">Séance en cours (fiabilité réduite)</string>
+    <string name="live_next">Prochaine prise %1$d/%2$d à %3$s</string>
+    <string name="live_paused">En pause</string>
+    <string name="live_done">Toutes les prises sont passées</string>
+
+    <!-- Écran de debug du PoC. -->
+    <string name="poc_open">Test des rappels (PoC)</string>
+    <string name="poc_title">Test des rappels en arrière-plan</string>
+    <string name="poc_section_permissions">Autorisations</string>
+    <string name="poc_perm_line">%1$s : %2$s</string>
+    <string name="poc_perm_notifications">Notifications</string>
+    <string name="poc_perm_exact_alarms">Alarmes et rappels</string>
+    <string name="poc_perm_battery">Hors optimisation batterie</string>
+    <string name="poc_granted">oui</string>
+    <string name="poc_denied">non</string>
+    <string name="poc_fix">Régler</string>
+    <string name="poc_open_app_settings">Infos de l\'appli (batterie Samsung)</string>
+    <string name="poc_section_test">Test</string>
+    <string name="poc_count">Nombre de prises</string>
+    <string name="poc_interval_seconds">Intervalle (secondes, 1200 = 20 min)</string>
+    <string name="poc_variant">Méthode d\'alarme</string>
+    <string name="poc_variant_a">A : setExactAndAllowWhileIdle</string>
+    <string name="poc_variant_b">B : setAlarmClock</string>
+    <string name="poc_fgs">Service de premier plan</string>
+    <string name="poc_fgs_none">Aucun</string>
+    <string name="poc_fgs_special">Type specialUse</string>
+    <string name="poc_start">Démarrer</string>
+    <string name="poc_pause">Pause</string>
+    <string name="poc_resume">Reprendre</string>
+    <string name="poc_stop">Arrêter</string>
+    <string name="poc_no_session">Aucun test en cours.</string>
+    <string name="poc_session_state">État : %1$s · prises traitées %2$d/%3$d · %4$s · FGS %5$s</string>
+    <string name="poc_next_intake">Prochaine prise n° %1$d prévue à %2$s</string>
+    <string name="poc_summary">Déclenchées %1$d · manquées %2$d · pris %3$d · sautés %4$d · dérive max %5$s ms · moyenne %6$s ms</string>
+    <string name="poc_export">Exporter le journal (CSV)</string>
+    <string name="poc_clear_log">Effacer le journal</string>
+    <string name="poc_last_events">Derniers événements</string>
+</resources>

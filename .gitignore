@@ -1,0 +1,43 @@
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+.kotlin/
+
+# Configuration locale (chemin du SDK)
+local.properties
+
+# Android Studio / IntelliJ : on ne garde que les réglages partageables
+.idea/*
+!.idea/codeStyles/
+!.idea/runConfigurations/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Sorties de build
+*.apk
+*.aab
+*.ap_
+*.dex
+output-metadata.json
+
+# Secrets et signature : JAMAIS dans le dépôt
+*.jks
+*.keystore
+keystore.properties
+signing.properties
+google-services.json
+*.p12
+*.pem
+.env
+.env.*
+secrets.properties
+*service-account*.json
+
+# Divers
+.DS_Store
+Thumbs.db
+*.log
+*.hprof

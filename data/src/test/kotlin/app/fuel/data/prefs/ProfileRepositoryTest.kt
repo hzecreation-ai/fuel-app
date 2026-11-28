@@ -1,0 +1,114 @@
+package app.fuel.data.prefs
+
+import androidx.datastore.core.okio.OkioStorage
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.PreferencesSerializer
+import app.fuel.data.model.Sport
+import app.fuel.data.model.SweatProfile
+import app.fuel.data.model.UserProfile
+import app.fuel.data.repository.ProfileRepository
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.test.runTest
+import okio.FileSystem
+import okio.Path.Companion.toOkioPath
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+/**
+ * Test JVM pur : le DataStore Preferences n'a pas besoin d'Android.
+ *
+ * Stockage `OkioStorage` au lieu du stockage `File` de production : sur un poste Windows, le stockage
+ * `File` échoue à la 2e écriture d'une même instance (renommage du fichier temporaire vers une cible existante
+ * refusé), problème propre à l'hôte, absent sur Android et en CI Linux. La logique testée (lecture/écriture du
+ * profil, persistance entre deux instances sur le même fichier) est la même.
+ */
+class ProfileRepositoryTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    @Test
+    fun `defaults when nothing is stored`() = runTest {
+        withRepository(file()) { repository ->
+            assertEquals(UserProfile(), repository.current())
+        }
+    }
+
+    @Test
+    fun `profile survives an app restart`() = runTest {
+        val file = file()
+        val saved = UserProfile(
+            mainSport = Sport.TRAIL,
+            sports = setOf(Sport.RUNNING),
+            ftpW = 250,
+            weightKg = 61.5,
+            sweatProfile = SweatProfile.HEAVY,
+            gelRatioFructose = 0.5,
+            reminderIntervalMin = 25,
+            disclaimerAcceptedVersion = 1,
+            intervalsAthleteId = "0"
+        )
+
+        // Premier « processus » : écriture puis arrêt complet du DataStore.
+        withRepository(file) { it.update { saved } }
+
+        // Second « processus » : nouvelle instance sur le même fichier.
+        withRepository(file) { repository ->
+            assertEquals(saved.copy(sports = setOf(Sport.RUNNING, Sport.TRAIL)), repository.current())
+        }
+    }
+
+    @Test
+    fun `clearing optional values removes them`() = runTest {
+        withRepository(file()) { repository ->
+            repository.update { it.copy(ftpW = 200, weightKg = 70.0) }
+            repository.update { it.copy(ftpW = null, weightKg = null) }
+            val profile = repository.current()
+            assertEquals(null, profile.ftpW)
+            assertEquals(null, profile.weightKg)
+        }
+    }
+
+    @Test
+    fun `clear resets to defaults`() = runTest {
+        withRepository(file()) { repository ->
+            repository.update { it.copy(mainSport = Sport.CYCLING, ftpW = 280) }
+            repository.clear()
+            assertEquals(UserProfile(), repository.current())
+        }
+    }
+
+    @Test
+    fun `unreadable file is replaced by an empty profile, then writable again`() = runTest {
+        val file = file().apply { writeBytes(byteArrayOf(0x7F, 0x01, 0x02, 0x03, 0x04, 0x05)) }
+
+        withRepository(file) { repository ->
+            assertEquals(UserProfile(), repository.current())
+            repository.update { it.copy(mainSport = Sport.RUNNING) }
+            assertEquals(Sport.RUNNING, repository.current().mainSport)
+        }
+        withRepository(file) { assertEquals(Sport.RUNNING, it.current().mainSport) }
+    }
+
+    private fun file(): File = File(folder.root, "profile.preferences_pb")
+
+    private suspend fun withRepository(file: File, block: suspend (ProfileRepository) -> Unit) {
+        val job = SupervisorJob()
+        val storage = OkioStorage(FileSystem.SYSTEM, PreferencesSerializer) { file.toOkioPath() }
+        val dataStore = PreferenceDataStoreFactory.create(
+            storage = storage,
+            corruptionHandler = profileCorruptionHandler,
+            scope = CoroutineScope(Dispatchers.IO + job)
+        )
+        try {
+            block(ProfileRepository(dataStore))
+        } finally {
+            job.cancelAndJoin()
+        }
+    }
+}

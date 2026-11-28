@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Nom provisoire (décision D4). -->
+    <string name="app_name">Fuel</string>
+
+    <string name="tab_home">Accueil</string>
+    <string name="tab_history">Historique</string>
+    <string name="tab_products">Produits</string>
+    <string name="tab_settings">Réglages</string>
+
+    <string name="home_title">Bienvenue ! Préparez votre prochaine séance.</string>
+    <string name="history_title">Aucune séance pour l\'instant.</string>
+    <string name="products_title">Votre bibliothèque de produits.</string>
+    <string name="settings_title">Vos réglages.</string>
+</resources>

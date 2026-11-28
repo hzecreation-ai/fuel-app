@@ -1,0 +1,139 @@
+package app.fuel.feature.session
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.test.core.app.ApplicationProvider
+import app.fuel.data.db.FuelDatabase
+import app.fuel.data.model.IntensityMode
+import app.fuel.data.model.Sport
+import app.fuel.data.repository.SessionRepository
+import app.fuel.engine.InputError
+import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.inMemoryProfileRepository
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** Corrections après revue du ticket 010 : doublons (BUG-014), mort du processus (R4), profil suivi (R13). */
+@RunWith(RobolectricTestRunner::class)
+class NewSessionViewModelTest {
+    @get:Rule
+    val mainDispatcher = MainDispatcherRule()
+
+    private lateinit var db: FuelDatabase
+    private lateinit var sessions: SessionRepository
+    private val profiles = inMemoryProfileRepository()
+    private val clock = Clock.fixed(Instant.parse("2026-11-25T08:07:00Z"), ZoneId.of("Europe/Paris"))
+
+    @Before
+    fun setUp() {
+        db = FuelDatabase.createInMemory(ApplicationProvider.getApplicationContext())
+        sessions = SessionRepository(db.sessionDao())
+        runTest { profiles.update { it.copy(mainSport = Sport.CYCLING, ftpW = 210) } }
+    }
+
+    @After
+    fun tearDown() = db.close()
+
+    private fun viewModel(handle: SavedStateHandle = SavedStateHandle()) =
+        NewSessionViewModel(profiles, sessions, clock, savedState = handle)
+
+    /** Attend la fin d'un enregistrement (Room écrit sur ses propres fils). */
+    private fun NewSessionViewModel.awaitSaved() {
+        repeat(200) {
+            if (!state.value.saving && state.value.savedRecord != null) return
+            Thread.sleep(10)
+        }
+        error("not saved")
+    }
+
+    private fun allSessions() = runBlocking { sessions.sessions().first() }
+
+    @Test
+    fun `saving the same session twice creates a single row, a change updates it (BUG-014)`() {
+        val vm = viewModel()
+        vm.edit { it.copy(durationHoursText = "1", durationMinutesText = "25", intensityFactorText = "0,70") }
+        vm.calculate()
+        assertEquals(SaveStatus.NEW, vm.state.value.saveStatus)
+        vm.save()
+        vm.awaitSaved()
+        assertEquals(SaveStatus.SAVED, vm.state.value.saveStatus)
+
+        // Retour, nouveau calcul identique : déjà enregistrée, aucune nouvelle ligne.
+        vm.back()
+        vm.calculate()
+        assertEquals(SaveStatus.SAVED, vm.state.value.saveStatus)
+        vm.save()
+        assertEquals(1, allSessions().size)
+
+        // Saisie modifiée : « Mettre à jour la séance » sur la même ligne.
+        vm.back()
+        vm.edit { it.copy(intensityFactorText = "0,80") }
+        vm.calculate()
+        assertEquals(SaveStatus.CHANGED, vm.state.value.saveStatus)
+        val id = vm.state.value.savedRecord!!.id
+        vm.save()
+        repeat(200) { if (vm.state.value.saveStatus != SaveStatus.SAVED) Thread.sleep(10) }
+        val rows = allSessions()
+        assertEquals(1, rows.size)
+        assertEquals(id, rows.single().id)
+        assertEquals(0.80, rows.single().intensityValue1!!, 0.0)
+    }
+
+    @Test
+    fun `form, step and saved session survive process death (R4)`() {
+        val handle = SavedStateHandle()
+        val first = viewModel(handle)
+        first.edit { it.copy(durationHoursText = "2", intensityFactorText = "0,65") }
+        first.calculate()
+        first.showDetail()
+        first.save()
+        first.awaitSaved()
+
+        // Nouveau processus : nouveau ViewModel avec l'état sauvegardé par le système.
+        val restored = viewModel(SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) }))
+        val state = restored.state.value
+        assertEquals("2", state.form!!.durationHoursText)
+        assertEquals(SessionStep.DETAIL, state.step)
+        assertNotNull(state.calculation)
+        assertEquals(SaveStatus.SAVED, state.saveStatus)
+    }
+
+    @Test
+    fun `profile changes are followed - FTP removed hides power modes (R13)`() {
+        val vm = viewModel()
+        assertEquals(IntensityMode.IF, vm.state.value.form!!.intensityMode)
+        runTest { profiles.update { it.copy(ftpW = null) } }
+        assertNull(vm.state.value.profile.ftpW)
+        assertEquals(IntensityMode.LEVEL, vm.state.value.form!!.intensityMode)
+    }
+
+    @Test
+    fun `a refused calculation designates the first field to fix (BUG-016)`() {
+        val vm = viewModel()
+        vm.edit { it.copy(startTimeText = "25:00", durationHoursText = "1", intensityFactorText = "0,7") }
+        vm.calculate()
+        assertEquals(SessionField.START_TIME, vm.state.value.firstErrorField)
+        assertEquals(1, vm.state.value.errorFocusRequest)
+
+        vm.edit { it.copy(startTimeText = "7h", intensityFactorText = "2", temperatureText = "60") }
+        vm.calculate()
+        assertEquals(
+            listOf(InputError.INTENSITY_FACTOR_OUT_OF_RANGE, InputError.TEMPERATURE_OUT_OF_RANGE),
+            vm.state.value.engineErrors
+        )
+        assertEquals(SessionField.INTENSITY_FACTOR, vm.state.value.firstErrorField)
+        assertEquals(2, vm.state.value.errorFocusRequest)
+    }
+}

@@ -1,0 +1,505 @@
+package app.fuel.feature.products
+
+import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.fuel.R
+import app.fuel.data.db.entity.ProductEntity
+import app.fuel.data.model.ProductType
+import app.fuel.feature.profile.CheckRow
+import app.fuel.feature.profile.ChoiceRow
+import app.fuel.feature.profile.SectionTitle
+import app.fuel.ui.components.SubScreen
+
+/** Étiquette de test de la liste (défilement jusqu'à un produit dans les tests Compose). */
+const val PRODUCT_LIST_TAG: String = "product_list"
+
+@StringRes
+fun ProductType.labelRes(): Int = when (this) {
+    ProductType.GEL -> R.string.product_type_gel
+    ProductType.BAR -> R.string.product_type_bar
+    ProductType.DRINK -> R.string.product_type_drink
+    ProductType.FOOD -> R.string.product_type_food
+    ProductType.HOMEMADE_GEL -> R.string.product_type_homemade_gel
+    ProductType.OTHER -> R.string.product_type_other
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Liste (racine de l'onglet « Produits »)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Onglet « Produits » relié à son ViewModel. [onOpen] reçoit le produit touché, [onAdd] crée un produit. */
+@Composable
+fun ProductListRoute(viewModel: ProductListViewModel, onAdd: () -> Unit, onOpen: (ProductEntity) -> Unit) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    ProductListContent(state = state, onAdd = onAdd, onOpen = onOpen, onFavoriteChange = viewModel::setFavorite)
+}
+
+@Composable
+fun ProductListContent(
+    state: ProductListUiState,
+    onAdd: () -> Unit,
+    onOpen: (ProductEntity) -> Unit,
+    onFavoriteChange: (Long, Boolean) -> Unit
+) {
+    LazyColumn(Modifier.fillMaxSize().testTag(PRODUCT_LIST_TAG)) {
+        item {
+            Text(
+                text = stringResource(R.string.products_title),
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier
+                    .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                    .semantics { heading() }
+            )
+            Text(
+                text = stringResource(R.string.products_intro),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+            Button(
+                onClick = onAdd,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .heightIn(min = 48.dp)
+            ) {
+                Text(stringResource(R.string.products_add))
+            }
+        }
+        if (!state.loaded) return@LazyColumn
+        if (state.favorites.isNotEmpty()) {
+            item { ListSection(R.string.products_section_favorites) }
+            items(state.favorites, key = { it.id }) { ProductRow(it, onOpen, onFavoriteChange) }
+        }
+        // « Mes produits » : masqué quand tous les produits de l'utilisateur sont déjà dans les favoris (revue 012, 8).
+        if (!state.hasOwnProducts) {
+            item {
+                ListSection(R.string.products_section_own)
+                Text(
+                    stringResource(R.string.products_empty_own),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
+            }
+        } else if (state.own.isNotEmpty()) {
+            item { ListSection(R.string.products_section_own) }
+            items(state.own, key = { it.id }) { ProductRow(it, onOpen, onFavoriteChange) }
+        }
+        if (state.builtIn.isNotEmpty()) {
+            item {
+                ListSection(R.string.products_section_builtin)
+                Text(
+                    stringResource(R.string.products_builtin_help),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+            }
+            items(state.builtIn, key = { it.id }) { ProductRow(it, onOpen, onFavoriteChange) }
+        }
+    }
+}
+
+@Composable
+private fun ListSection(@StringRes title: Int) {
+    Text(
+        text = stringResource(title),
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier
+            .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp)
+            .semantics { heading() }
+    )
+}
+
+/**
+ * Une ligne : nom, type (et « Générique »), résumé des valeurs. Toute la ligne ouvre l'éditeur (≥ 56 dp) ;
+ * l'étoile est une cible séparée de 48 dp, au libellé fixe « Favori : X » ; TalkBack ajoute l'état coché / non
+ * coché de la bascule (une seule annonce de l'état, revue 012 point 7).
+ */
+@Composable
+private fun ProductRow(
+    product: ProductEntity,
+    onOpen: (ProductEntity) -> Unit,
+    onFavoriteChange: (Long, Boolean) -> Unit
+) {
+    val typeLabel = stringResource(product.type.labelRes())
+    val badge = stringResource(R.string.products_builtin_badge)
+    val overline = if (product.isBuiltIn) "$typeLabel · $badge" else typeLabel
+    val favoriteDescription = stringResource(R.string.products_favorite_label, product.name)
+    ListItem(
+        overlineContent = { Text(overline) },
+        headlineContent = { Text(product.name) },
+        supportingContent = { Text(productSummary(product)) },
+        trailingContent = {
+            IconToggleButton(
+                checked = product.isFavorite,
+                onCheckedChange = { onFavoriteChange(product.id, it) },
+                modifier = Modifier.semantics { contentDescription = favoriteDescription }
+            ) {
+                Icon(
+                    painterResource(if (product.isFavorite) R.drawable.ic_star else R.drawable.ic_star_border),
+                    contentDescription = null,
+                    tint = if (product.isFavorite) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
+            }
+        },
+        modifier = Modifier
+            .heightIn(min = 56.dp)
+            .clickable(
+                role = Role.Button,
+                onClickLabel = stringResource(
+                    if (product.isBuiltIn) R.string.products_open_copy else R.string.products_open_edit
+                ),
+                onClick = { onOpen(product) }
+            )
+    )
+    HorizontalDivider()
+}
+
+/** « 25 g de glucides · 500 mL · 200 mg de sodium · 50 mg de caféine · glucose:fructose 1:0,8 ». */
+@Composable
+fun productSummary(product: ProductEntity): String {
+    val parts = buildList {
+        add(stringResource(R.string.products_summary_carbs, ProductForm.formatNumber(product.carbsG)))
+        product.volumeMl?.let { add(stringResource(R.string.products_summary_volume, ProductForm.formatNumber(it))) }
+        product.sodiumMg?.let { add(stringResource(R.string.products_summary_sodium, ProductForm.formatNumber(it))) }
+        product.caffeineMg?.let {
+            add(stringResource(R.string.products_summary_caffeine, ProductForm.formatNumber(it)))
+        }
+        product.fructoseRatio?.let {
+            add(stringResource(R.string.products_summary_ratio, ProductForm.formatNumber(it)))
+        }
+    }
+    return parts.joinToString(stringResource(R.string.products_summary_separator))
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Éditeur (sous-écran de l'onglet)
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Éditeur relié à son ViewModel ; [onExit] ferme l'écran (après enregistrement, suppression ou retour).
+ * [leaveRequests] augmente quand l'utilisateur touche l'onglet Produits depuis l'éditeur : retour à la liste,
+ * avec la confirmation habituelle s'il y a des modifications (revue 012, point 9).
+ */
+@Composable
+fun ProductEditorRoute(viewModel: ProductEditorViewModel, onExit: () -> Unit, leaveRequests: Int = 0) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(state.finished) { if (state.finished) onExit() }
+    ProductEditorContent(
+        state = state,
+        onEdit = viewModel::edit,
+        onSave = viewModel::save,
+        onDelete = viewModel::delete,
+        onBack = onExit,
+        leaveRequests = leaveRequests
+    )
+}
+
+/**
+ * Éditeur sans état. Quitter avec des modifications non enregistrées demande confirmation ; supprimer aussi
+ * (RAV-1 CA3).
+ */
+@Composable
+fun ProductEditorContent(
+    state: ProductEditorUiState,
+    onEdit: ((ProductForm) -> ProductForm) -> Unit,
+    onSave: () -> Unit,
+    onDelete: () -> Unit,
+    onBack: () -> Unit,
+    leaveRequests: Int = 0
+) {
+    var confirmLeave by rememberSaveable { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    val requestBack = { if (state.hasUnsavedChanges) confirmLeave = true else onBack() }
+    BackHandler(enabled = state.hasUnsavedChanges) { confirmLeave = true }
+    // Seules les demandes faites après l'ouverture de l'éditeur comptent.
+    val initialLeaveRequests = remember { leaveRequests }
+    LaunchedEffect(leaveRequests) { if (leaveRequests > initialLeaveRequests) requestBack() }
+
+    if (confirmLeave && state.hasUnsavedChanges) {
+        AlertDialog(
+            onDismissRequest = { confirmLeave = false },
+            title = { Text(stringResource(R.string.product_unsaved_title)) },
+            text = { Text(stringResource(R.string.product_unsaved_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmLeave = false
+                    onBack()
+                }) { Text(stringResource(R.string.product_unsaved_discard)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmLeave = false }) { Text(stringResource(R.string.product_cancel)) }
+            }
+        )
+    }
+    val form = state.form
+    if (confirmDelete && form != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(stringResource(R.string.product_delete_title, state.savedForm?.name ?: form.name)) },
+            text = { Text(stringResource(R.string.product_delete_text)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmDelete = false
+                        onDelete()
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) { Text(stringResource(R.string.product_delete_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.product_cancel)) }
+            }
+        )
+    }
+
+    val title = if (state.mode == EditorMode.EDIT) R.string.product_edit_title else R.string.product_new_title
+    SubScreen(titleRes = title, onBack = requestBack) {
+        if (state.notFound) {
+            Text(stringResource(R.string.product_not_found), modifier = Modifier.padding(vertical = 16.dp))
+            return@SubScreen
+        }
+        if (form == null) return@SubScreen
+        if (state.copiedFromBuiltIn) {
+            Card(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                Text(stringResource(R.string.product_copy_info), modifier = Modifier.padding(16.dp))
+            }
+        }
+        ProductFields(form, showErrors = state.showErrors, onEdit = onEdit)
+        // Message seulement après une tentative d'enregistrement : les champs en cause sont alors en rouge (BUG-017).
+        if (state.showErrors && !form.isValid) {
+            Text(
+                stringResource(R.string.product_fix_errors),
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = 16.dp)
+            )
+        }
+        if (state.writeFailed) {
+            Text(
+                stringResource(R.string.product_write_failed),
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = 16.dp)
+            )
+        }
+        Button(
+            onClick = onSave,
+            enabled = !state.saving,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 16.dp)
+                .heightIn(min = 48.dp)
+        ) {
+            Text(stringResource(R.string.product_save))
+        }
+        if (state.canDelete) {
+            OutlinedButton(
+                onClick = { confirmDelete = true },
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+                    .heightIn(min = 48.dp)
+            ) {
+                Text(stringResource(R.string.product_delete))
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun ProductFields(form: ProductForm, showErrors: Boolean, onEdit: ((ProductForm) -> ProductForm) -> Unit) {
+    val isDrink = form.type == ProductType.DRINK
+    val focusManager = LocalFocusManager.current
+    OutlinedTextField(
+        value = form.name,
+        onValueChange = { text -> onEdit { it.copy(name = text) } },
+        label = { Text(stringResource(R.string.product_name)) },
+        supportingText = {
+            Text(
+                stringResource(
+                    when (form.nameError) {
+                        ProductFieldError.REQUIRED ->
+                            if (showErrors) R.string.product_error_required else R.string.product_name_help
+
+                        ProductFieldError.TOO_LONG -> R.string.product_error_too_long
+
+                        else -> R.string.product_name_help
+                    }
+                )
+            )
+        },
+        // Nom vide en rouge seulement après une tentative d'enregistrement (BUG-017).
+        isError = form.nameError == ProductFieldError.TOO_LONG || (showErrors && form.nameError != null),
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.Sentences,
+            imeAction = ImeAction.Next
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+    )
+
+    SectionTitle(R.string.product_type)
+    Column(Modifier.selectableGroup()) {
+        PRODUCT_TYPES.forEach { type ->
+            ChoiceRow(
+                label = stringResource(type.labelRes()),
+                selected = form.type == type,
+                onClick = { onEdit { it.copy(type = type) } }
+            )
+        }
+    }
+
+    SectionTitle(R.string.product_values)
+    Text(stringResource(R.string.product_values_per_unit), style = MaterialTheme.typography.bodyMedium)
+    DecimalField(
+        value = form.carbsText,
+        onValueChange = { text -> onEdit { it.copy(carbsText = text) } },
+        labelRes = R.string.product_carbs,
+        helpRes = R.string.product_carbs_help,
+        error = form.carbsError,
+        rangeErrorRes = R.string.product_error_carbs_range,
+        // Glucides vides : aide « Obligatoire » en gris, en rouge après une tentative d'enregistrement.
+        showRequired = showErrors
+    )
+    // Boisson : volume obligatoire, libellé sans « facultatif » (BUG-017).
+    DecimalField(
+        value = form.volumeText,
+        onValueChange = { text -> onEdit { it.copy(volumeText = text) } },
+        labelRes = if (isDrink) R.string.product_volume_drink else R.string.product_volume,
+        helpRes = if (isDrink) R.string.product_volume_help_drink else R.string.product_volume_help,
+        error = form.volumeError,
+        rangeErrorRes = R.string.product_error_volume_range,
+        showRequired = showErrors || form.volumeText.isNotBlank()
+    )
+    DecimalField(
+        value = form.sodiumText,
+        onValueChange = { text -> onEdit { it.copy(sodiumText = text) } },
+        labelRes = R.string.product_sodium,
+        helpRes = R.string.product_sodium_help,
+        error = form.sodiumError,
+        rangeErrorRes = R.string.product_error_sodium_range
+    )
+    DecimalField(
+        value = form.caffeineText,
+        onValueChange = { text -> onEdit { it.copy(caffeineText = text) } },
+        labelRes = R.string.product_caffeine,
+        helpRes = R.string.product_caffeine_help,
+        error = form.caffeineError,
+        rangeErrorRes = R.string.product_error_caffeine_range
+    )
+    DecimalField(
+        value = form.fructoseRatioText,
+        onValueChange = { text -> onEdit { it.copy(fructoseRatioText = text) } },
+        labelRes = R.string.product_ratio,
+        helpRes = R.string.product_ratio_help,
+        error = form.fructoseRatioError,
+        rangeErrorRes = R.string.product_error_ratio_range,
+        imeAction = ImeAction.Done,
+        onDone = { focusManager.clearFocus() }
+    )
+    CheckRow(
+        label = stringResource(R.string.product_favorite),
+        supporting = stringResource(R.string.product_favorite_help),
+        checked = form.isFavorite,
+        onCheckedChange = { checked -> onEdit { it.copy(isFavorite = checked) } }
+    )
+}
+
+/**
+ * Champ décimal (clavier numérique, virgule acceptée). [showRequired] : afficher en erreur un champ obligatoire
+ * vide ou une boisson sans volume.
+ */
+@Composable
+private fun DecimalField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    @StringRes labelRes: Int,
+    @StringRes helpRes: Int,
+    error: ProductFieldError?,
+    @StringRes rangeErrorRes: Int,
+    showRequired: Boolean = true,
+    imeAction: ImeAction = ImeAction.Next,
+    onDone: () -> Unit = {}
+) {
+    val visibleError = when (error) {
+        ProductFieldError.REQUIRED, ProductFieldError.DRINK_VOLUME_REQUIRED -> error.takeIf { showRequired }
+        else -> error
+    }
+    val supporting = when (visibleError) {
+        null -> helpRes
+        ProductFieldError.NOT_A_NUMBER -> R.string.product_error_number
+        ProductFieldError.OUT_OF_RANGE -> rangeErrorRes
+        ProductFieldError.REQUIRED -> R.string.product_error_required
+        ProductFieldError.DRINK_VOLUME_REQUIRED -> R.string.product_error_volume_drink
+        ProductFieldError.TOO_LONG -> R.string.product_error_too_long
+    }
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(stringResource(labelRes)) },
+        supportingText = { Text(stringResource(supporting)) },
+        isError = visibleError != null,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = imeAction),
+        keyboardActions = KeyboardActions(onDone = { onDone() }),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+    )
+}

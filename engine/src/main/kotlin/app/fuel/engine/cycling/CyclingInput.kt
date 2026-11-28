@@ -1,0 +1,36 @@
+package app.fuel.engine.cycling
+
+/** Intensité d'une sortie vélo, saisie de l'une des deux façons prévues par CAL-1. */
+sealed interface CyclingIntensity {
+    /**
+     * IF saisi directement (IF = NP / FTP).
+     *
+     * @property variabilityIndex VI facultatif ; s'il est absent, la valeur par défaut des paramètres s'applique.
+     */
+    data class ByIntensityFactor(val intensityFactor: Double, val variabilityIndex: Double? = null) :
+        CyclingIntensity
+
+    /**
+     * Puissance moyenne saisie, avec VI facultatif : NP = Pmoy × VI, IF = NP / FTP.
+     *
+     * @property variabilityIndex VI facultatif ; s'il est absent, la valeur par défaut des paramètres s'applique.
+     */
+    data class ByAveragePower(val averagePowerWatts: Double, val variabilityIndex: Double? = null) :
+        CyclingIntensity
+}
+
+/**
+ * Entrée du calcul glucidique vélo avec puissance (CAL-1).
+ *
+ * @property durationMinutes durée prévue, en minutes (> 0).
+ * @property ftpWatts FTP du cycliste, en watts (dans la plage des paramètres, 50–600 W par défaut).
+ * @property intensity intensité prévue (IF, ou puissance moyenne + VI).
+ * @property plannedWorkJoules travail prévu en joules (champ `joules` d'une séance Intervals.icu, ticket 018).
+ * S'il est fourni, il remplace l'étape « puissance moyenne → kJ/h » : kJ/h = joules / 1 000 / durée (h).
+ */
+data class CyclingInput(
+    val durationMinutes: Double,
+    val ftpWatts: Double,
+    val intensity: CyclingIntensity,
+    val plannedWorkJoules: Double? = null
+)

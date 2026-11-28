@@ -1,0 +1,63 @@
+package app.fuel.data.db.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import app.fuel.data.db.entity.ProductEntity
+import app.fuel.data.model.ProductType
+import kotlinx.coroutines.flow.Flow
+
+/** Accès aux produits (RAV-1). Les listes n'incluent jamais les produits supprimés logiquement. */
+@Dao
+interface ProductDao {
+    @Query("SELECT * FROM product WHERE deletedAt IS NULL ORDER BY isFavorite DESC, name COLLATE NOCASE, id")
+    fun observeActive(): Flow<List<ProductEntity>>
+
+    @Query("SELECT * FROM product WHERE deletedAt IS NULL AND isFavorite = 1 ORDER BY name COLLATE NOCASE, id")
+    fun observeFavorites(): Flow<List<ProductEntity>>
+
+    /** Produit par identifiant, **y compris** supprimé logiquement (lecture d'un modèle ou d'une séance). */
+    @Query("SELECT * FROM product WHERE id = :id")
+    fun observeById(id: Long): Flow<ProductEntity?>
+
+    @Query("SELECT * FROM product WHERE id = :id")
+    suspend fun getById(id: Long): ProductEntity?
+
+    @Insert
+    suspend fun insert(product: ProductEntity): Long
+
+    /** Tous les produits, **y compris** supprimés logiquement (export, ticket 017). */
+    @Query("SELECT * FROM product ORDER BY id")
+    suspend fun getAll(): List<ProductEntity>
+
+    /**
+     * Modifie les champs éditables par l'utilisateur ; ne touche jamais à `isBuiltIn`, `builtInKey` ni
+     * `deletedAt`. Seuls les produits **de l'utilisateur, non supprimés** sont modifiés (revue 012) : un générique
+     * ou un produit supprimé reste tel quel. Retourne le nombre de lignes modifiées.
+     */
+    @Query(
+        """
+        UPDATE product SET name = :name, type = :type, carbsG = :carbsG, sodiumMg = :sodiumMg,
+            volumeMl = :volumeMl, caffeineMg = :caffeineMg, fructoseRatio = :fructoseRatio, isFavorite = :isFavorite
+        WHERE id = :id AND isBuiltIn = 0 AND deletedAt IS NULL
+        """
+    )
+    suspend fun updateEditable(
+        id: Long,
+        name: String,
+        type: ProductType,
+        carbsG: Double,
+        sodiumMg: Double?,
+        volumeMl: Double?,
+        caffeineMg: Double?,
+        fructoseRatio: Double?,
+        isFavorite: Boolean
+    ): Int
+
+    @Query("UPDATE product SET isFavorite = :favorite WHERE id = :id")
+    suspend fun setFavorite(id: Long, favorite: Boolean)
+
+    /** Suppression logique (RAV-1 CA3) ; retire aussi le produit des favoris (proposition auto, RAV-2 CA2). */
+    @Query("UPDATE product SET deletedAt = :deletedAt, isFavorite = 0 WHERE id = :id AND deletedAt IS NULL")
+    suspend fun softDelete(id: Long, deletedAt: Long)
+}
