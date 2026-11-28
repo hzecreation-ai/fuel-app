@@ -169,6 +169,8 @@ class SessionEditScreenTest {
         composeRule.onNodeWithText(text(R.string.session_duration_hours)).performScrollTo().performTextReplacement("2")
         composeRule.onNodeWithText(text(R.string.session_calculate)).performClick()
         composeRule.onNodeWithText(text(R.string.result_update)).performClick()
+        // La demande de confirmation suit une lecture Room asynchrone (horaires en attente) : l'attendre.
+        waitFor { vm.state.value.edit.confirmScheduleReset }
 
         composeRule.onNodeWithText(text(R.string.session_schedule_reset_title)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.session_schedule_reset_confirm)).performClick()

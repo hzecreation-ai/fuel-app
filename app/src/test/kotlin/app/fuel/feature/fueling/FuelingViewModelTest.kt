@@ -11,9 +11,11 @@ import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
+import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Sport
 import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.PlanTemplateRepository
+import app.fuel.data.repository.PlannedItem
 import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
 import app.fuel.engine.EngineParameters
@@ -93,6 +95,50 @@ class FuelingViewModelTest {
 
     private fun product(key: String): ProductEntity =
         runBlocking { products.products.first() }.first { it.builtInKey == key }
+
+    private fun ownGel(): ProductEntity = runBlocking {
+        val id = products.add(
+            ProductEntity(name = "Gel perso", type = ProductType.GEL, carbsG = 25.0, sodiumMg = 100.0)
+        )
+        products.get(id)!!
+    }
+
+    @Test
+    fun `a product changed after the plan was saved updates the plan of a planned session (BUG-031)`() {
+        val gel = ownGel()
+        runBlocking { sessions.replacePlan(sessionId, listOf(PlannedItem(gel, 2.0)), emptyList()) }
+        val vm = viewModel()
+        ready(vm)
+        assertFalse(vm.state.value.savedPlanOutdated)
+
+        runBlocking { products.update(gel.copy(sodiumMg = 300.0)) }
+        await { vm.state.value.lines.singleOrNull()?.takeIf { it.snapshot.sodiumMg == 300.0 } }
+        assertTrue(vm.state.value.savedPlanOutdated)
+        assertTrue(vm.state.value.hasUnsavedChanges)
+        // Jauge sodium recalculée : 2 × 300 mg.
+        assertEquals(600.0, vm.state.value.evaluation!!.gauge(Nutrient.SODIUM)!!.plannedTotal, 1e-9)
+
+        // « Mettre à jour le plan avec les nouvelles valeurs ».
+        vm.savePlan()
+        await { vm.state.value.takeIf { !it.saving && !it.savedPlanOutdated } }
+        val item = runBlocking { sessions.details(sessionId).first() }!!.items.single()
+        assertEquals(300.0, ProductSnapshot.fromJson(item.productSnapshotJson).sodiumMg!!, 0.0)
+    }
+
+    @Test
+    fun `a finished session keeps the product values it was planned with (BUG-031)`() {
+        val gel = ownGel()
+        runBlocking {
+            sessions.replacePlan(sessionId, listOf(PlannedItem(gel, 2.0)), emptyList())
+            sessions.updateStatus(sessionId, SessionStatus.DONE)
+            products.update(gel.copy(sodiumMg = 300.0))
+        }
+        val vm = viewModel()
+        val state = await { vm.state.value.takeIf { !it.loading && it.library.any { p -> p.sodiumMg == 300.0 } } }
+        assertEquals(100.0, state.lines.single().snapshot.sodiumMg!!, 0.0)
+        assertFalse(state.savedPlanOutdated)
+        assertFalse(state.hasUnsavedChanges)
+    }
 
     @Test
     fun `targets come from the saved session, with three gauges`() {

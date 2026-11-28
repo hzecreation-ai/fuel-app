@@ -39,8 +39,8 @@
     <string name="product_updated">Produit modifié</string>
     <string name="product_created">Produit créé</string>
     <plurals name="product_used_in_planned">
-        <item quantity="one">Utilisé dans le plan de %1$d séance prévue.</item>
-        <item quantity="other">Utilisé dans le plan de %1$d séances prévues.</item>
+        <item quantity="one">Utilisé dans le plan de %1$d séance prévue : son plan reprendra les nouvelles valeurs.</item>
+        <item quantity="other">Utilisé dans le plan de %1$d séances prévues : leurs plans reprendront les nouvelles valeurs.</item>
     </plurals>
     <string name="product_values_per_unit">Valeurs pour une unité (un gel, une barre, un bidon…).</string>
     <string name="product_name">Nom</string>
