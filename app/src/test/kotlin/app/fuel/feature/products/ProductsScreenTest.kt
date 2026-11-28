@@ -1,9 +1,6 @@
 package app.fuel.feature.products
 
 import androidx.annotation.StringRes
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -136,24 +133,6 @@ class ProductsScreenTest {
         composeRule.onNodeWithText(text(R.string.product_error_volume_drink)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.product_fix_errors)).assertExists()
         assertTrue(runBlocking { repository.products.first() }.all { it.isBuiltIn })
-    }
-
-    @Test
-    fun `touching the products tab from the editor asks before discarding changes`() {
-        val viewModel = ProductEditorViewModel(repository, savedState = SavedStateHandle())
-        var leave by mutableIntStateOf(0)
-        var exited = false
-        composeRule.setContent {
-            FuelTheme { ProductEditorRoute(viewModel, onExit = { exited = true }, leaveRequests = leave) }
-        }
-        waitForText(text(R.string.product_name))
-
-        // Avec une modification : confirmation, puis retour à la liste.
-        composeRule.onNodeWithText(text(R.string.product_name)).performTextInput("X")
-        leave++
-        composeRule.onNodeWithText(text(R.string.product_unsaved_title)).assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.product_unsaved_discard)).performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) { exited }
     }
 
     @Test

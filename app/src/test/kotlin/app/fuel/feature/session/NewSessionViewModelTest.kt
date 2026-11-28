@@ -17,8 +17,10 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -89,6 +91,21 @@ class NewSessionViewModelTest {
         assertEquals(1, rows.size)
         assertEquals(id, rows.single().id)
         assertEquals(0.80, rows.single().intensityValue1!!, 0.0)
+    }
+
+    @Test
+    fun `unsaved changes follow the form and the last save (BUG-029)`() {
+        val vm = viewModel()
+        assertFalse(vm.state.value.hasUnsavedChanges)
+        vm.edit { it.copy(durationHoursText = "1", intensityFactorText = "0,70") }
+        assertTrue(vm.state.value.hasUnsavedChanges)
+        vm.calculate()
+        vm.save()
+        vm.awaitSaved()
+        assertFalse(vm.state.value.hasUnsavedChanges)
+        vm.back()
+        vm.edit { it.copy(intensityFactorText = "0,80") }
+        assertTrue(vm.state.value.hasUnsavedChanges)
     }
 
     @Test
