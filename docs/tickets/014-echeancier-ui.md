@@ -1,6 +1,6 @@
 # Ticket 014 — Écran échéancier des prises
 
-- **Statut** : en revue (28/11/2026, hypothèses D1 à valider par le porteur)
+- **Statut** : revu + QA (28/11/2026) — rien de bloquant ; BUG-026 et BUG-027 ouverts ; hypothèses D1 à valider par le porteur
 - **Taille** : S
 - **Dépendances** : 007, 013
 - **Réf.** : architecture §7
@@ -142,3 +142,73 @@ export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"
 ### Pour le ticket 015
 - Lire les prises : `SessionRepository.getDetails(id).orderedIntakes()`, statut `PENDING`, `plannedOffsetSec`. Une ligne correspond à une prise et à un rappel, et `label` fait au plus 40 caractères.
 - Brancher « Démarrer la séance » en passant `onStart` à `ScheduleRoute` dans `FuelApp.kt`.
+
+## Revue + QA (28/11/2026)
+
+Branche `feature/014-horaires-revue`, depuis `develop` (40e8bf5). Code de production non modifié.
+
+### Revue (relecteur)
+**Bloquant** : aucun.
+
+**Important**
+1. `ScheduleViewModel.kt:236-250`, `ScheduleScreens.kt:277-282` : « Utiliser N min pour mes prochaines séances »
+   enregistre n'importe quelle valeur (0, 200, 999) comme réglage global ; les séances suivantes s'ouvrent sans
+   horaires. Borner à 5–120 min (paramètres du moteur) et ne pas afficher le bouton hors bornes. → **BUG-026**.
+2. `ScheduleModel.kt:254-266` (`inferInterval`) : une prise **ajoutée** à la main fausse l'intervalle retrouvé
+   (20 → 10 min sur le parcours émulateur). → **BUG-027** ; piste durable : hypothèse 2 (`intakeIntervalMin`).
+3. `FuelingViewModel.kt:374` (hypothèse 3) : réenregistrer le plan efface sans prévenir des horaires enregistrés,
+   modifications manuelles comprises. Proposer une confirmation quand la séance a des prises `PENDING`
+   (« Les horaires enregistrés seront à refaire »).
+
+**Mineur**
+4. `ScheduleViewModel.kt:226-231` : « Recalculer » avec un intervalle hors bornes met l'échéancier à `null` : les
+   modifications non enregistrées sont perdues, et la confirmation de sortie disparaît (`unsaved` exige
+   `schedule != null`). Garder l'échéancier en cours et afficher seulement l'erreur.
+5. `ScheduleScreens.kt:334-347`, `strings_schedule.xml:26` : « Les prises n'apportent pas tout le plan » s'affiche aussi
+   quand les prises **dépassent** le plan (82 g contre 65 g après un ajout). Deux messages (en moins / en plus).
+6. `ScheduleScreens.kt:339-344` (via `SessionFormat.number`, arrondi `HALF_EVEN`) : sodium du plan 350,5 mg affiché
+   « 350 mg » alors que la composition affiche 351 mg et le total des prises initial « 351 mg ». Arrondir en `HALF_UP`.
+7. Contournement moteur `ScheduleViewModel.kt:159-162` (déplacer la 1re prise à son heure) : correct, le calcul est
+   déterministe ; mais `ITEMS_NOT_SCHEDULED` est perdu à la relecture (`ScheduleModel.kt:216`, `unplaced` vide), seul
+   l'écart de totaux reste. Une fonction publique `IntakeScheduler.rebuild(schedule)` (ticket moteur) est à prévoir.
+   `IntakeSchedule` non sérialisable : la copie `StoredSchedule` est complète (aller-retour testé).
+8. Hypothèse 1 : prises relues fusionnées → libellé possiblement doublé (« … 100 mL 100 mL ») ; connu, accepté pour le
+   MVP. Totaux et type (`BOTH`) corrects (test QA).
+
+**Vérifié sans remarque** : heures relative/réelle (`relative`, `clock`, fuseau du téléphone) ; fenêtres sans glucides
+alignées sur le moteur (bornes 10 min et fin − 15 min incluses, test QA) ; move/remove/add et totaux ; `replacePlan`
+atomique (`@Transaction`), une ligne `PENDING` par prise, `plannedOffsetSec = atMinutes × 60`, libellé ≤ 40 (RAP-2
+CA2) ; pas de doublement du plan (deux tests) ; lecture seule hors `PLANNED` ; `SavedStateHandle` + `rememberSaveable` ;
+accessibilité (prise lue d'un tenant, boutons libellés ≥ 48 dp, titres, groupe radio, états écrits).
+
+**Pour le ticket 015** : une ligne = une prise = un rappel (`orderedIntakes()`, `PENDING`, `plannedOffsetSec`,
+`label`) convient à RAP-1 CA1/CA4 ; le réalisé se calcule sur `carbsG`/`waterMl`/`sodiumMg` de la ligne (HIS-1 CA2),
+**pas** via `sessionItemId` (produit principal seulement). Si 015 permet d'éditer en cours de séance, `replacePlan`
+avec le plan complet redoublerait les éléments référencés par les prises déjà traitées (note M8 du 013) : passer
+uniquement le reste à prendre.
+
+### QA
+**Vérifications** (un passage, `JAVA_HOME` = jbr d'Android Studio) :
+`spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :app:assembleDebug` → BUILD SUCCESSFUL ;
+lint 0 erreur (3 avertissements connus) ; app 245 tests, 0 échec, 2 ignorés ; data 44 tests, 0 échec, 1 ignoré.
+Avec les tests QA ajoutés (même commande, verte) : app 252 tests, 0 échec, 4 ignorés ; data inchangé.
+
+**Tests ajoutés** : `app/src/test/kotlin/app/fuel/feature/fueling/ScheduleQaTest.kt` (7 : 5 passent, 2 `@Ignore`
+documentant BUG-026 et BUG-027, vérifiés en échec sans l'annotation).
+
+**Émulateur** `Medium_Phone_API_36.1` (port 5580, arrêté ensuite) : séance vélo 2 h → « Proposer un plan » (65 g,
+600 mL) → « Enregistrer le plan » → « Horaires des prises » (5 prises toutes les 20 min, 0:20 · 15:20) → prise 1 à 0:05
+(avertissement « À savoir » + mention sur la ligne) → suppression de 0:40 (écart signalé) → ajout d'un gel à « 1h30 » →
+rotation paysage/portrait (modifications conservées) → « Enregistrer les horaires » (« Démarrer la séance » inactif +
+mention) → retour sans confirmation → arrêt forcé de l'appli → réouverture depuis l'accueil : prises identiques
+(0:05, 1:00, 1:20, 1:30, 1:40) mais intervalle 10 min (BUG-027). Captures locales `docs/captures/qa-014-*.png`.
+Non vérifié : contenu SQL de `scheduled_intake` sur l'appareil (pas de `sqlite3` sur l'image ; couvert par les tests
+Room) ; TalkBack réel (ticket 020).
+
+**Critères d'acceptation**
+- [x] RAV-4 CA1 — généré depuis le plan, intervalle réglable par séance et global (réserves BUG-026, BUG-027).
+- [x] RAV-4 CA2 — aucune prise de glucides avant 10 min ni après fin − 15 min ; modification manuelle acceptée et signalée.
+- [x] RAV-4 CA3 — déplacer, supprimer, ajouter ; totaux recalculés (réserve : message d'écart, remarque 5).
+- [x] Persistance `ScheduledIntake` `PENDING`, rechargée à l'identique ; « Démarrer la séance » inactif.
+
+**Bugs** : BUG-026 (moyenne), BUG-027 (mineure).

@@ -856,3 +856,41 @@ Revue + QA du 25/11 (interrompue) puis du 28/11/2026. Aucune vraie clé : fausse
 - API 28-30 (`backup_rules.xml`) sur appareil ; repli Tink en keyset **non chiffré** si le Keystore est indisponible (non provoquable sur émulateur, voir revue).
 - « Supprimer toutes mes données » doit appeler `SecretStore.clear()` (ticket 017).
 - Après correction de BUG-024 / BUG-025 : réactiver les tests `@Ignore` correspondants.
+
+## 14. Horaires UI (014) — RAV-4 CA1 à CA3, RAP-1 (préparation 015), RAP-2 CA2
+
+Revue + QA du 28/11/2026, branche `feature/014-horaires-revue`.
+
+### 14.1 Cas automatiques
+
+| Id | Test | Cas |
+|---|---|---|
+| QA-H01 | `ScheduleModelTest` (6, dev) | heure relative / réelle, saisie « 1:20 », « 1h20 », « 80 » et refus, aller-retour `StoredSchedule`, prises à enregistrer (secondes, `PENDING`, libellé ≤ 40, type, produit principal), relecture, intervalle retrouvé |
+| QA-H02 | `ScheduleViewModelTest` (8, dev) | 20 min par défaut, intervalle séance/global/hors bornes, move/remove/add, enregistrement puis réouverture, pas de doublement, mort du processus, `ITEMS_NOT_SCHEDULED` (25 min), lecture seule |
+| QA-H03 | `ScheduleScreenTest` (3, dev) | lecture TalkBack d'un tenant, dialogue Déplacer, avertissement, « Démarrer la séance » inactif, bouton de la composition |
+| QA-H04 | `ScheduleQaTest` — relu puis réédité | horaires relus, deux prises fusionnées + gel ajouté, réenregistrés : 5 lignes `PENDING` avec `sessionItemId`, 185 g / 1 000 mL, prise fusionnée `BOTH`, plan toujours 4 gels + 2 bidons |
+| QA-H05 | `ScheduleQaTest` — intervalle 30 min | décalages 1 800 / 3 600 / 5 400 s ; 30 min retrouvé à la réouverture |
+| QA-H06 | `ScheduleQaTest` — mort du processus après enregistrement | non modifié, prêt à démarrer, enregistrement inactif |
+| QA-H07 | `ScheduleQaTest` — bornes CA2 | 10 min et fin − 15 min autorisés ; fin − 14 min signalé (moteur et ligne) |
+| QA-H08 | `ScheduleQaTest` — hypothèse 3 | plan réenregistré ⇒ prises effacées, horaires régénérés à 20 min, à enregistrer |
+| QA-H09 | `ScheduleQaTest` — **BUG-027** (`@Ignore`) | prises à 5, 60, 80, 90, 100 min ⇒ intervalle attendu 20, obtenu 10 |
+| QA-H10 | `ScheduleQaTest` — **BUG-026** (`@Ignore`) | « 200 » enregistré comme réglage global ⇒ attendu refus (profil à 20) |
+
+### 14.2 Cas émulateur (`Medium_Phone_API_36.1`, API 36, port 5580, APK debug de `develop` 40e8bf5)
+
+| Id | Cas | Résultat |
+|---|---|---|
+| QA-HE01 | séance vélo 2 h (demain 15:00) → « Proposer un plan » → « Enregistrer le plan » | bouton du bas devenu « Horaires des prises » |
+| QA-HE02 | « Horaires des prises » | 5 prises toutes les 20 min, « 0:20 · 15:20 », libellés « Boisson v1 120 mL + Gel 25 g », total 65 g = plan |
+| QA-HE03 | prise 1 déplacée à « 0:05 » | « À savoir » + « Glucides dans les premières ou dernières minutes : modification manuelle » (lu aussi par TalkBack) |
+| QA-HE04 | suppression de 0:40 | total 57 g, écart signalé avec le plan |
+| QA-HE05 | ajout « Gel 25 g » à « 1h30 » | prise 1:30 · 16:30 ; total 82 g > 65 g mais message « n'apportent pas tout le plan » (remarque 5) |
+| QA-HE06 | rotation paysage puis portrait | modifications conservées |
+| QA-HE07 | « Enregistrer les horaires » | « Démarrer la séance » inactif + « Le mode Séance en cours n'est pas encore disponible » ; retour sans confirmation |
+| QA-HE08 | arrêt forcé, réouverture depuis l'accueil | prises identiques (0:05, 1:00, 1:20, 1:30, 1:40), mention « Horaires enregistrés » ; intervalle **10 min** (BUG-027) |
+
+### 14.3 Non vérifié / à faire
+
+- Contenu SQL de `scheduled_intake` sur l'appareil (pas de `sqlite3` sur l'image API 36) : couvert par les tests Room.
+- TalkBack réel (ticket 020) ; API 28.
+- Après correction de BUG-026 / BUG-027 : réactiver les tests `@Ignore` de `ScheduleQaTest`.
