@@ -894,3 +894,35 @@ Revue + QA du 28/11/2026, branche `feature/014-horaires-revue`.
 - Contenu SQL de `scheduled_intake` sur l'appareil (pas de `sqlite3` sur l'image API 36) : couvert par les tests Room.
 - TalkBack réel (ticket 020) ; API 28.
 - BUG-026 / BUG-027 corrigés (28/11/2026) : tests de `ScheduleQaTest` réactivés ; intervalle de la séance stocké (`session.intakeIntervalMin`, base v3).
+
+## 15. Accueil Intervals (022) — INT-1 « Séances à venir », CA1 à CA8
+
+Revue + QA du 28/11/2026, branche `feature/022-accueil-seances-intervals` (5b199b7).
+
+### 15.1 Cas automatiques
+
+| Id | Test | Cas |
+|---|---|---|
+| QA-I00 | `UpcomingWorkoutsTest` (11, dev) | 7 jours triés, catégories, clé seulement dans l'en-tête, 1 requête/min (forcée sinon), sans clé, hors ligne avec heure, 401, `find`/`clear`, ViewModel (déjà enregistrée, à compléter, `onStart`), déconnexion |
+| QA-I00b | `HomeUpcomingScreenTest` (12, dev), `IntervalsDirectResultTest` (9, dev) | états Compose aux textes exacts, UI-1, UI-2, CA8 ; CA3, CA3b (BUG-024), CA3c, CA7, mort du processus, résultat Compose |
+| QA-I01 | `UpcomingQaTest` | calcul direct = parcours 018 (formulaire, requête, résultat) pour un vélo IF + travail prévu |
+| QA-I02 | `UpcomingQaTest` | idem pour une course à niveau ; origine `INTERVALS` + id externe |
+| QA-I03 | `UpcomingQaTest` | position autorisée mais météo en échec ⇒ résultat, météo `NONE` (défaut signalé) |
+| QA-I04 | `UpcomingQaTest` | prévision demandée à l'heure prévue (9:30 Paris = 8:30 UTC), appliquée avant le calcul |
+| QA-I05 | `UpcomingQaTest` — **BUG-028** | requête annulée ⇒ ni `loading` bloqué, ni minute consommée — `@Ignore`, à réactiver |
+
+### 15.2 Cas émulateur (`Medium_Phone_API_36.1`, API 36, sans vraie clé ni faux serveur)
+
+| Id | Cas | Résultat |
+|---|---|---|
+| QA-IE01 | sans clé | ligne « Connecter Intervals.icu pour voir vos séances planifiées » → Réglages › Intervals.icu ; séances manuelles « Séance créée à la main », sans logo |
+| QA-IE02 | clé factice, mode avion | « Hors ligne — impossible de charger les séances. » + « Réessayer » ; reste de l'accueil utilisable ; clé absente de logcat |
+| QA-IE03 | sombre / clair, police 200 % | section lisible, rien de tronqué (accès rapides sur 2 lignes) ; barre de navigation coupée (préexistant) |
+| QA-IE04 | rotation | état conservé, pas de plantage |
+| QA-IE05 | « Déconnecter » | retour à la ligne « Connecter Intervals.icu » |
+
+### 15.3 Non vérifié / à faire
+
+- Liste réelle, calcul direct et enregistrement sur l'appareil, état 401 et cache hors ligne : il faut une vraie clé ou un faux serveur (D5, ticket 021).
+- TalkBack réel (ticket 020).
+- Après correction de BUG-028 : réactiver QA-I05.

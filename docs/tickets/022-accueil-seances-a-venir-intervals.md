@@ -118,3 +118,80 @@ Calcul automatique affiché sur l'accueil (refusé par le porteur), notification
   - aucun émulateur lancé (sobriété) ;
   - mode sombre et police à 200 % non capturés ;
   - pas de réponse réelle d'Intervals.icu (D5 toujours en attente, ticket 021).
+
+## Revue + QA (28/11/2026)
+
+Branche `feature/022-accueil-seances-intervals` (5b199b7), PR #2. Relecteur puis qa.
+
+### Revue (diff `origin/develop...HEAD`)
+**Bloquant** : aucun.
+
+**Important**
+1. `feature/home/UpcomingWorkouts.kt:85-88, 103-105` : une requête annulée (accueil détruit avant la réponse) laisse
+   `loading = true` et consomme la minute ; le dépôt étant partagé, l'accueil suivant reste sur les squelettes sans
+   requête. → **BUG-028**. Correction : `loading = false` dans le `finally`, `lastAttemptAt` remis si pas de réponse.
+
+**Mineur**
+2. `ui/FuelApp.kt:303-305` : si `upcomingWorkouts.find(id)` rend `null` (cache vidé entre l'appui et la navigation :
+   401, déconnexion), le parcours s'ouvre sur un formulaire vierge, sans message. Correction : revenir à l'accueil
+   ou afficher « Séance introuvable, actualisez ».
+3. `feature/session/NewSessionScreens.kt:102-103` et `IntervalsResult.kt:52-57` : la présentation « résultat
+   Intervals » (bandeaux, barre Enregistrer / Modifier, avertissements en tête) s'applique aussi au parcours 018
+   (séance choisie dans le formulaire puis « Calculer »). Cohérent, mais à écrire dans « Ce qui a été fait » (seule
+   la séance manuelle garde l'écran du 010).
+4. `feature/session/NewSessionViewModel.kt:211` : si le moteur refuse une séance jugée complète par `needsInput`
+   (valeur hors bornes), le formulaire s'ouvre avec les erreurs mais sans le bandeau « Il manque des informations ».
+   Correction : `intervals.incomplete = true` quand le calcul direct échoue.
+5. `feature/home/HomeScreen.kt:282` et `UpcomingSection.kt:362-367` : « Nouvelle séance » (bleu clair) et les accès
+   rapides (lavande) gardent le schéma M3 provisoire au milieu de la palette validée (vert sapin) : rendu disparate
+   en clair et en sombre. Accepté jusqu'au ticket 024, à mentionner.
+6. `ui/FuelApp.kt:216` : condition `if (saved !=` / `null)` coupée par le formateur ; extraire
+   `val route = item.savedSessionId?.let(::fuelingRoute) ?: intervalsSessionRoute(item.workout.id)`.
+7. Écarts de maquette assumés en hypothèses : « Utiliser ma position » et nom de la ville absents du bandeau météo ;
+   CA4 ouvre « Composer le ravito » (pas d'écran Détail avant 023) ; 2 accès rapides au lieu de 3.
+
+**Vérifié conforme** :
+- CA2 : aucun chiffre sur les cartes (test UI-1).
+- CA3 : mêmes entrées que le formulaire (`applyWorkout` commun, confirmé par QA-I01/I02) ; météo attendue avant le
+  calcul ; valeurs par défaut signalées (« Météo inconnue … ») ; BUG-024 respecté après « Modifier les paramètres ».
+- CA3c : `needsInput` (champ manquant, ou vélo avec IF sans FTP).
+- CA4 : id externe, tous statuts. CA5 : 401 vide la liste ; hors ligne, liste et heure gardées.
+- CA6 : `ON_START` + limite 1/min, verrou anti-doublon, rotation sans nouvelle requête.
+- CA7 : route = id d'événement seulement, clé lue dans le coffre à chaque appel, rien en base avant « Enregistrer »,
+  aucun log.
+- CA8 : logo + « Séance Intervals.icu » / « Séance créée à la main ».
+- Palette fournie par `FuelTheme`, utilisée seulement par l'accueil et le résultat Intervals ; `ktor-client-mock` en
+  `testImplementation` seulement.
+- Mort du processus : formulaire, étape et `openedOnResult` restaurés depuis le `SavedStateHandle`, sans clé ni liste.
+
+### QA
+- `gradlew spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :network:testDebugUnitTest
+  :app:assembleDebug` : **vert**.
+  - app : 294 tests, 0 échec, 4 ignorés (3 captures + QA-I05 / BUG-028) ;
+  - data : 46 tests, 0 échec, 1 ignoré ; network : 42 tests, 0 échec ;
+  - lint : 0 erreur, 3 avertissements (préexistants).
+- Ajout `app/src/test/kotlin/app/fuel/feature/home/UpcomingQaTest.kt` (QA-I01 à I05) : calcul direct identique au
+  parcours 018 (vélo IF + travail prévu, course à niveau) ; échec météo ⇒ résultat avec défaut signalé ; prévision à
+  l'heure prévue appliquée avant le calcul ; BUG-028 (`@Ignore`).
+- Émulateur `Medium_Phone_API_36.1` (API 36), APK debug de 5b199b7, **sans vraie clé ni faux serveur** :
+  - sans clé : ligne « Connecter Intervals.icu pour voir vos séances planifiées » (logo, un seul nœud TalkBack),
+    ouvre Réglages › Intervals.icu ; séances manuelles lues « … Séance créée à la main », sans logo ;
+  - clé factice, mode avion : « Hors ligne — impossible de charger les séances. » + « Réessayer » ; le reste de
+    l'accueil (séances prévues, « Mes produits », « Mon historique ») reste utilisable ; « Réessayer » sans
+    plantage ; clé absente de logcat ;
+  - modes sombre et clair corrects ; police 200 % : aucun texte de la section tronqué, accès rapides sur deux lignes ;
+    rotation : état conservé ;
+  - « Déconnecter » : retour à la ligne « Connecter Intervals.icu » (cache vidé). Émulateur arrêté.
+- Hors périmètre : à 200 %, les libellés de la barre de navigation se coupent (« Historiq/ue ») — préexistant, à
+  traiter avec 020/024.
+- **Non vérifié** : liste réelle, calcul direct et « Enregistrer » sur l'appareil (pas de réponse Intervals.icu sans
+  vraie clé ni faux serveur ; couverts par les tests JVM/Compose) ; 401 et cache hors ligne sur l'appareil ;
+  TalkBack réel (ticket 020).
+
+### Critères
+CA1 ✔ (tests) · CA2 ✔ · CA3 ✔ (tests ; appareil non vérifié) · CA3b ✔ · CA3c ✔ · CA4 ✔ (hypothèse « Composer le
+ravito ») · CA5 ✔ (sans clé et hors ligne sur l'appareil ; 401 en test) · CA6 ✔ sauf BUG-028 (annulation) · CA7 ✔ ·
+CA8 ✔ · accessibilité, sombre, 200 % ✔ sur l'accueil.
+
+**Verdict** : prête pour le tech lead. BUG-028 (mineur) à corriger sur la branche ou ensuite en `fix/`, au choix du
+tech lead.
