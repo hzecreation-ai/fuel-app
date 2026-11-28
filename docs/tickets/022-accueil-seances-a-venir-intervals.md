@@ -195,3 +195,12 @@ CA8 ✔ · accessibilité, sombre, 200 % ✔ sur l'accueil.
 
 **Verdict** : prête pour le tech lead. BUG-028 (mineur) à corriger sur la branche ou ensuite en `fix/`, au choix du
 tech lead.
+
+## Corrections après revue + QA (28/11/2026)
+- **BUG-028 corrigé** : une requête annulée ne laisse plus `loading = true` et ne consomme plus la minute (`finally`, restauration de `lastAttemptAt`) ; QA-I05 réactivé.
+- **Séance introuvable dans le cache** (liste vidée, déconnexion) en ouvrant `home/new-session?intervals=…` : retour à l'accueil avec le message « Séance introuvable, actualisez. » (toast), sauf parcours restauré après la mort du processus (saisie présente dans le `SavedStateHandle`).
+- **Calcul direct refusé par le moteur** (ex. durée hors bornes) : formulaire avec le bandeau « Il manque des informations » (`intervals.incomplete = true`), testé.
+- `FuelApp.kt` : route de l'appui sur une séance extraite dans une variable.
+- **Précisions** :
+  - La présentation « résultat Intervals » (bandeaux source et météo, « Modifier les paramètres », snackbar, « Composer le ravito » ambre) s'applique à **toute séance d'origine `INTERVALS`**, donc aussi au parcours du 018 (choix dans la liste depuis Nouvelle séance).
+  - Les couleurs non migrées de l'accueil (bouton « Nouvelle séance », boutons des accès rapides, thème M3 global) relèvent du **ticket 024**.

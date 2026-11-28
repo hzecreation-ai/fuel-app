@@ -1,6 +1,6 @@
 # BUG-028 — Accueil : une requête « Séances à venir » annulée laisse la section en chargement
 
-- **Statut** : ouvert (28/11/2026)
+- **Statut** : corrigé (28/11/2026)
 - **Gravité** : mineure (section bloquée sur les squelettes, ou indicateur de rafraîchissement qui tourne, jusqu'à
   « Actualiser » / tirer pour rafraîchir ; le reste de l'accueil fonctionne)
 - **Trouvé par** : relecteur + qa, ticket 022 (28/11/2026)
@@ -27,3 +27,7 @@ et remettre `lastAttemptAt` à sa valeur précédente si aucune réponse n'a ét
 
 ## Tests
 `app/src/test/kotlin/app/fuel/feature/home/UpcomingQaTest.kt` : test QA-I05 `@Ignore("BUG-028 …")` à réactiver.
+
+## Correction (28/11/2026)
+`UpcomingWorkoutsRepository.refresh` remet `loading = false` dans un `finally` et restaure `lastAttemptAt` à sa
+valeur précédente si aucune réponse n'est arrivée (annulation). QA-I05 réactivé, vert.
