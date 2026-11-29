@@ -155,6 +155,9 @@ fun ScheduleContent(state: ScheduleUiState, actions: ScheduleActions) {
     // Dialogues : prise à déplacer (index, 0 = aucun) et ajout ; survivent à la rotation.
     var moving by rememberSaveable { mutableIntStateOf(0) }
     var adding by rememberSaveable { mutableStateOf(false) }
+    // Ticket 030 : frise par défaut, liste détaillée à la demande ; prise touchée sur la frise (0 = aucune).
+    var view by rememberSaveable { mutableStateOf(ScheduleView.TIMELINE) }
+    var selectedIntake by rememberSaveable { mutableIntStateOf(0) }
     val schedule = state.schedule
     schedule?.intakes?.firstOrNull { it.index == moving }?.let { intake ->
         MoveDialog(state, intake, actions) { moving = 0 }
@@ -202,6 +205,7 @@ fun ScheduleContent(state: ScheduleUiState, actions: ScheduleActions) {
 
         Section(R.string.schedule_list_title)
         if (schedule != null) {
+            if (schedule.intakes.isNotEmpty()) ScheduleViewToggle(view) { view = it }
             Totals(state, schedule)
             if (state.restoredFromSave) {
                 Text(
@@ -215,19 +219,46 @@ fun ScheduleContent(state: ScheduleUiState, actions: ScheduleActions) {
             }
             // Ticket 032 : produits du plan par clé, pour afficher l'icône de chaque produit d'une prise.
             val products = state.lines.associate { it.key to it.snapshot }
-            schedule.intakes.forEach { intake ->
-                IntakeRow(
-                    intake = intake,
+            if (view == ScheduleView.TIMELINE && schedule.intakes.isNotEmpty()) {
+                // Ticket 030 : frise dans le temps ; toucher un point en affiche le détail (déplacer / supprimer).
+                ScheduleTimelineSection(
                     schedule = schedule,
                     products = products,
+                    restoredKeys = state.restoredKeys,
+                    hydration = state.hydration,
+                    sport = session.sport,
                     startAtMs = start,
+                    selected = selectedIntake,
+                    onSelect = { selectedIntake = it },
                     editable = state.editable,
                     onMove = {
                         actions.onClearEditErrors()
-                        moving = intake.index
+                        // Les prises sont renumérotées après un déplacement : le détail se referme.
+                        selectedIntake = 0
+                        moving = it.index
                     },
-                    onRemove = { actions.onRemove(intake.index) }
+                    onRemove = {
+                        selectedIntake = 0
+                        actions.onRemove(it.index)
+                    }
                 )
+            }
+            // Liste détaillée du ticket 014, accessible par la bascule (ticket 030, CA3).
+            if (view == ScheduleView.LIST) {
+                schedule.intakes.forEach { intake ->
+                    IntakeRow(
+                        intake = intake,
+                        schedule = schedule,
+                        products = products,
+                        startAtMs = start,
+                        editable = state.editable,
+                        onMove = {
+                            actions.onClearEditErrors()
+                            moving = intake.index
+                        },
+                        onRemove = { actions.onRemove(intake.index) }
+                    )
+                }
             }
             if (state.editable && state.addableLines.isNotEmpty()) {
                 OutlinedButton(
