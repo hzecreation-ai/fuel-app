@@ -20,6 +20,7 @@ import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.MockIntervals
 import app.fuel.testing.MockIntervals.Companion.json
+import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -29,10 +30,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -58,6 +56,8 @@ class UpcomingWorkoutsTest {
     @get:Rule
     val mainDispatcher = MainDispatcherRule()
 
+    private val viewModels = ViewModelTracker()
+
     private val clock = Clock.fixed(Instant.parse("2026-11-25T08:07:00Z"), ZoneId.of("Europe/Paris"))
     private var now = 1_000_000L
     private val intervals = MockIntervals(clock)
@@ -74,7 +74,10 @@ class UpcomingWorkoutsTest {
     }
 
     @After
-    fun tearDown() = db.close()
+    fun tearDown() {
+        viewModels.stopAll()
+        db.close()
+    }
 
     /** Attend [condition] en laissant tourner le fil principal (Room, StateFlow), sans le bloquer. */
     private fun waitFor(condition: () -> Boolean) {
@@ -182,13 +185,15 @@ class UpcomingWorkoutsTest {
     // ViewModel de l'accueil
     // ---------------------------------------------------------------------------------------------------------
 
-    private fun homeViewModel(precalculator: SessionPrecalculator? = null) = HomeViewModel(
-        sessions,
-        PlanTemplateRepository(db.planTemplateDao()),
-        clock,
-        upcomingRepository = repository,
-        profileRepository = profiles,
-        precalculator = precalculator
+    private fun homeViewModel(precalculator: SessionPrecalculator? = null) = viewModels.track(
+        HomeViewModel(
+            sessions,
+            PlanTemplateRepository(db.planTemplateDao()),
+            clock,
+            upcomingRepository = repository,
+            profileRepository = profiles,
+            precalculator = precalculator
+        )
     )
 
     private fun savedIntervalsSession(externalId: String): Long = runBlocking {
@@ -220,7 +225,7 @@ class UpcomingWorkoutsTest {
         val savedId = savedIntervalsSession("92000001")
         runBlocking { intervals.connect() }
         val home = homeViewModel()
-        val collector = CoroutineScope(Dispatchers.Default).launch { home.upcoming.collect {} }
+        val collector = viewModels.launchInBackground { home.upcoming.collect {} }
         try {
             waitFor { home.upcoming.value.loaded && home.upcoming.value.items.any { it.savedSessionId != null } }
 
@@ -252,7 +257,7 @@ class UpcomingWorkoutsTest {
         runBlocking { intervals.connect() }
         val precalculator = SessionPrecalculator(clock = clock)
         val home = homeViewModel(precalculator)
-        val collector = CoroutineScope(Dispatchers.Default).launch { home.upcoming.collect {} }
+        val collector = viewModels.launchInBackground { home.upcoming.collect {} }
         try {
             waitFor { home.upcoming.value.loaded }
             val profile = runBlocking { profiles.profile.first() }
@@ -277,7 +282,7 @@ class UpcomingWorkoutsTest {
     fun `home view model without key shows the connect line and clears the cache on disconnect`() {
         runBlocking { intervals.connect() }
         val home = homeViewModel()
-        val collector = CoroutineScope(Dispatchers.Default).launch { home.upcoming.collect {} }
+        val collector = viewModels.launchInBackground { home.upcoming.collect {} }
         try {
             waitFor { home.upcoming.value.loaded }
 

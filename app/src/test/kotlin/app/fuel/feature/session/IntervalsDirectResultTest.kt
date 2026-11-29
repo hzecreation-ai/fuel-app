@@ -21,6 +21,7 @@ import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.network.weather.WeatherForecast
 import app.fuel.network.weather.WeatherProvider
 import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
 import app.fuel.ui.theme.FuelTheme
 import java.time.Clock
@@ -49,6 +50,8 @@ import org.robolectric.annotation.Config
 class IntervalsDirectResultTest {
     @get:Rule(order = 0)
     val mainDispatcher = MainDispatcherRule()
+
+    private val viewModels = ViewModelTracker()
 
     @get:Rule(order = 1)
     val composeRule = createComposeRule()
@@ -95,21 +98,26 @@ class IntervalsDirectResultTest {
     }
 
     @After
-    fun tearDown() = db.close()
+    fun tearDown() {
+        viewModels.stopAll()
+        db.close()
+    }
 
     private fun viewModel(
         workout: PlannedWorkout,
         savedState: SavedStateHandle = SavedStateHandle(),
         weather: WeatherProvider? = null,
         location: CoarseLocationProvider? = null
-    ) = NewSessionViewModel(
-        profiles,
-        sessions,
-        clock,
-        savedState = savedState,
-        weatherProvider = weather,
-        locationProvider = location,
-        intervalsWorkout = workout
+    ) = viewModels.track(
+        NewSessionViewModel(
+            profiles,
+            sessions,
+            clock,
+            savedState = savedState,
+            weatherProvider = weather,
+            locationProvider = location,
+            intervalsWorkout = workout
+        )
     )
 
     private fun waitFor(condition: () -> Boolean) {

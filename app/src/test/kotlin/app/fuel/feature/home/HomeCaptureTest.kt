@@ -15,6 +15,7 @@ import app.fuel.feature.session.NewSessionRoute
 import app.fuel.feature.session.NewSessionViewModel
 import app.fuel.network.intervals.MissingField
 import app.fuel.network.intervals.PlannedWorkout
+import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
 import app.fuel.ui.theme.FuelTheme
 import java.io.File
@@ -43,6 +44,8 @@ import org.robolectric.annotation.GraphicsMode
 class HomeCaptureTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    private val viewModels = ViewModelTracker()
 
     private val outDir: String? = System.getenv("FUEL_CAPTURES_DIR")
     private lateinit var db: FuelDatabase
@@ -83,6 +86,7 @@ class HomeCaptureTest {
 
     @After
     fun tearDown() {
+        viewModels.stopAll()
         if (::db.isInitialized) db.close()
     }
 
@@ -135,12 +139,14 @@ class HomeCaptureTest {
             )
         )
         val showResult = mutableStateOf(false)
-        val vm = NewSessionViewModel(
-            profiles,
-            SessionRepository(db.sessionDao()),
-            clock,
-            savedState = SavedStateHandle(),
-            intervalsWorkout = longRide
+        val vm = viewModels.track(
+            NewSessionViewModel(
+                profiles,
+                SessionRepository(db.sessionDao()),
+                clock,
+                savedState = SavedStateHandle(),
+                intervalsWorkout = longRide
+            )
         )
         composeRule.setContent {
             FuelTheme(darkTheme = false) {

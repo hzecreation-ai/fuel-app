@@ -1,9 +1,11 @@
 package app.fuel.feature.products
 
+import android.database.sqlite.SQLiteException
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import app.fuel.data.db.BuiltInProducts
 import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.dao.ProductDao
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.IntensityMode
@@ -202,16 +204,30 @@ class ProductsViewModelsTest {
 
     @Test
     fun `a failed write keeps the form and lets the user retry`() {
-        val viewModel = editor(savedState = SavedStateHandle())
+        // BUG-036 : écriture refusée par le DAO plutôt que base fermée en cours de test (le collecteur des noms de
+        // la bibliothèque relisait alors une base fermée et l'exception tombait dans un test suivant).
+        var writesFail = true
+        val dao = db.productDao()
+        val failing = ProductRepository(
+            object : ProductDao by dao {
+                override suspend fun insert(product: ProductEntity): Long =
+                    if (writesFail) throw SQLiteException("écriture impossible") else dao.insert(product)
+            }
+        )
+        val viewModel = viewModels.track(ProductEditorViewModel(failing, savedState = SavedStateHandle()))
         editorReady(viewModel)
         viewModel.edit { it.copy(name = "Gel", carbsText = "20") }
-        db.close() // écriture impossible
 
         viewModel.save()
         val state = await { viewModel.state.value.takeIf { it.writeFailed } }
         assertFalse(state.saving)
         assertFalse(state.finished)
         assertEquals("Gel", state.form!!.name)
+
+        writesFail = false
+        viewModel.save()
+        finished(viewModel)
+        assertTrue(runBlocking { repository.products.first() }.any { it.name == "Gel" && !it.isBuiltIn })
     }
 
     @Test

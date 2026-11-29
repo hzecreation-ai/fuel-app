@@ -21,6 +21,7 @@ import app.fuel.network.weather.ForecastCoverage
 import app.fuel.network.weather.WeatherForecast
 import app.fuel.network.weather.WeatherProvider
 import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
 import app.fuel.ui.theme.FuelTheme
 import java.time.Clock
@@ -48,6 +49,8 @@ import org.robolectric.annotation.Config
 class WeatherFetchTest {
     @get:Rule(order = 0)
     val mainDispatcher = MainDispatcherRule()
+
+    private val viewModels = ViewModelTracker()
 
     @get:Rule(order = 1)
     val composeRule = createComposeRule()
@@ -93,15 +96,20 @@ class WeatherFetchTest {
     }
 
     @After
-    fun tearDown() = db.close()
+    fun tearDown() {
+        viewModels.stopAll()
+        db.close()
+    }
 
-    private fun viewModel(handle: SavedStateHandle = SavedStateHandle()) = NewSessionViewModel(
-        profiles,
-        sessions,
-        clock,
-        savedState = handle,
-        weatherProvider = weather,
-        locationProvider = location
+    private fun viewModel(handle: SavedStateHandle = SavedStateHandle()) = viewModels.track(
+        NewSessionViewModel(
+            profiles,
+            sessions,
+            clock,
+            savedState = handle,
+            weatherProvider = weather,
+            locationProvider = location
+        )
     )
 
     private fun NewSessionViewModel.form() = requireNotNull(state.value.form)
@@ -198,13 +206,15 @@ class WeatherFetchTest {
                 return Coordinates(48.85, 2.35)
             }
         }
-        val vm = NewSessionViewModel(
-            profiles,
-            sessions,
-            clock,
-            savedState = SavedStateHandle(),
-            weatherProvider = weather,
-            locationProvider = counting
+        val vm = viewModels.track(
+            NewSessionViewModel(
+                profiles,
+                sessions,
+                clock,
+                savedState = SavedStateHandle(),
+                weatherProvider = weather,
+                locationProvider = counting
+            )
         )
         vm.edit { it.copy(startTimeText = "10:30") }
 
@@ -244,13 +254,15 @@ class WeatherFetchTest {
 
             override suspend fun forecastAt(latitude: Double, longitude: Double, startAt: Instant) = pending.await()
         }
-        val vm = NewSessionViewModel(
-            profiles,
-            sessions,
-            clock,
-            savedState = SavedStateHandle(),
-            weatherProvider = slow,
-            locationProvider = location
+        val vm = viewModels.track(
+            NewSessionViewModel(
+                profiles,
+                sessions,
+                clock,
+                savedState = SavedStateHandle(),
+                weatherProvider = slow,
+                locationProvider = location
+            )
         )
         vm.edit { it.copy(startTimeText = "10:30") }
         vm.fetchWeather()
@@ -280,7 +292,7 @@ class WeatherFetchTest {
 
     @Test
     fun `without providers the weather button is not offered`() {
-        val vm = NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle())
+        val vm = viewModels.track(NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle()))
 
         assertFalse(vm.state.value.weatherAvailable)
         vm.fetchWeather()

@@ -12,6 +12,7 @@ import app.fuel.network.common.NetworkResult
 import app.fuel.network.weather.WeatherForecast
 import app.fuel.network.weather.WeatherProvider
 import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
 import java.time.Clock
 import java.time.Instant
@@ -37,6 +38,8 @@ import org.robolectric.annotation.Config
 class WeatherFetchQaTest {
     @get:Rule
     val mainDispatcher = MainDispatcherRule()
+
+    private val viewModels = ViewModelTracker()
 
     private lateinit var db: FuelDatabase
     private lateinit var sessions: SessionRepository
@@ -76,15 +79,20 @@ class WeatherFetchQaTest {
     }
 
     @After
-    fun tearDown() = db.close()
+    fun tearDown() {
+        viewModels.stopAll()
+        db.close()
+    }
 
-    private fun viewModel() = NewSessionViewModel(
-        profiles,
-        sessions,
-        clock,
-        savedState = SavedStateHandle(),
-        weatherProvider = weather,
-        locationProvider = FixedLocation()
+    private fun viewModel() = viewModels.track(
+        NewSessionViewModel(
+            profiles,
+            sessions,
+            clock,
+            savedState = SavedStateHandle(),
+            weatherProvider = weather,
+            locationProvider = FixedLocation()
+        )
     )
 
     private fun NewSessionViewModel.form() = requireNotNull(state.value.form)

@@ -17,6 +17,7 @@ import app.fuel.data.repository.PlannedItem
 import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
 import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
 import java.time.Clock
 import java.time.Instant
@@ -42,6 +43,8 @@ import org.robolectric.RobolectricTestRunner
 class SessionEditViewModelTest {
     @get:Rule
     val mainDispatcher = MainDispatcherRule()
+
+    private val viewModels = ViewModelTracker()
 
     private lateinit var db: FuelDatabase
     private lateinit var sessions: SessionRepository
@@ -70,7 +73,10 @@ class SessionEditViewModelTest {
     }
 
     @After
-    fun tearDown() = db.close()
+    fun tearDown() {
+        viewModels.stopAll()
+        db.close()
+    }
 
     /** Séance Intervals.icu prévue, avec un plan (2 gels) et, si demandé, deux prises enregistrées. */
     private fun savedSession(withSchedule: Boolean = true, status: SessionStatus = SessionStatus.PLANNED): Long =
@@ -105,7 +111,7 @@ class SessionEditViewModelTest {
     )
 
     private fun viewModel(id: Long, handle: SavedStateHandle = SavedStateHandle()) =
-        NewSessionViewModel(profiles, sessions, clock, savedState = handle, editSessionId = id)
+        viewModels.track(NewSessionViewModel(profiles, sessions, clock, savedState = handle, editSessionId = id))
 
     private fun waitFor(condition: () -> Boolean) {
         repeat(300) {
@@ -245,10 +251,16 @@ class SessionEditViewModelTest {
         vm.edit { it.copy(durationHoursText = "3") }
         vm.calculate()
         vm.save()
-        waitFor { vm.state.value.edit.confirmScheduleReset }
+        // BUG-036 : l'état est publié avant son écriture dans le SavedStateHandle (persist() suit l'update, sur le
+        // fil de Room) : on attend que la demande de confirmation soit aussi sauvegardée avant de « tuer » le processus.
+        waitFor {
+            vm.state.value.edit.confirmScheduleReset &&
+                handle.get<Boolean>("new_session_confirm_schedule_reset") == true
+        }
 
         val restored = viewModel(id, SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })).also {
-            waitFor { it.state.value.calculation != null }
+            // Résultat recalculé puis étape restaurée : deux mises à jour successives, on attend la seconde.
+            waitFor { it.state.value.calculation != null && it.state.value.step == SessionStep.RESULT }
         }
 
         val state = restored.state.value
