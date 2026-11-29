@@ -55,7 +55,10 @@ class ProductFormTest {
         assertNull(gel.copy(carbsText = "500").carbsError)
         assertNull(gel.copy(carbsText = "0").carbsError)
         assertEquals(ProductFieldError.OUT_OF_RANGE, gel.copy(sodiumText = "5001").sodiumError)
-        assertEquals(ProductFieldError.OUT_OF_RANGE, gel.copy(volumeText = "3000,5").volumeError)
+        assertEquals(
+            ProductFieldError.OUT_OF_RANGE,
+            gel.copy(type = ProductType.OTHER, volumeText = "3000,5").volumeError
+        )
         assertEquals(ProductFieldError.OUT_OF_RANGE, gel.copy(caffeineText = "501").caffeineError)
         assertEquals(ProductFieldError.OUT_OF_RANGE, gel.copy(sodiumText = "-5").sodiumError)
         assertEquals(ProductFieldError.OUT_OF_RANGE, gel.copy(carbsText = "99999999999999999999").carbsError)

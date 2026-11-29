@@ -88,6 +88,15 @@ data class FuelingUiState(
 ) {
     val hasUnsavedChanges: Boolean get() = !loading && lines != savedLines
 
+    /** Produits qu'on peut ajouter au plan : ceux de l'utilisateur, jamais les modèles (ticket 029, CA1). */
+    val ownProducts: List<ProductEntity> get() = library.filterNot { it.isBuiltIn }
+
+    /**
+     * Lignes qui utilisent malgré tout un modèle (ancien plan, modèle de plan) : affichées avec un avertissement,
+     * sans bloquer (ticket 029, CA4).
+     */
+    val modelLineKeys: Set<String> get() = FuelingPlanOps.modelLineKeys(lines, library)
+
     /**
      * BUG-031 : le plan **enregistré** d'une séance prévue utilise d'anciennes valeurs de produits (modifiés depuis) :
      * l'écran propose « Mettre à jour le plan avec les nouvelles valeurs ».
@@ -262,17 +271,21 @@ class FuelingViewModel(
 
     fun remove(key: String) = setLines(_state.value.lines.filterNot { it.key == key })
 
-    /** Ajoute une unité d'un produit de la bibliothèque (ou ½ bidon). */
+    /** Ajoute une unité d'un produit de la bibliothèque (ou ½ bidon) ; un modèle est refusé (ticket 029, CA1). */
     fun addProduct(product: ProductEntity) {
+        if (product.isBuiltIn) return
         val template = PlanItem.of(product, 0.0)
         setLines(FuelingPlanOps.adjust(_state.value.lines, template.key, template.step, template))
     }
 
-    /** « Proposer un plan » (RAV-2 CA2) : composition gloutonne du moteur à partir des favoris ; remplace le plan. */
+    /**
+     * « Proposer un plan » (RAV-2 CA2) : composition gloutonne du moteur à partir des favoris de l'utilisateur, jamais
+     * des modèles (ticket 029, CA1, même marqués favoris par une ancienne donnée) ; remplace le plan.
+     */
     fun propose() {
         val state = _state.value
         val targets = state.targets ?: return
-        val candidates = state.library.filter { it.isFavorite }.map { PlanItem.of(it, 0.0) }
+        val candidates = state.ownProducts.filter { it.isFavorite }.map { PlanItem.of(it, 0.0) }
         if (candidates.isEmpty()) {
             // Aucun favori du tout : message seul (le texte NO_CARB_FAVORITE parle de favoris existants, M7).
             _state.update { it.copy(issues = emptyList()) }
@@ -308,12 +321,15 @@ class FuelingViewModel(
 
     /**
      * Enregistre le plan comme modèle nommé (RAV-2 CA3). Seuls les produits de la bibliothèque y figurent (un modèle
-     * référence des produits) : les éléments sans produit (produit supprimé) n'y sont pas repris (l'écran le dit).
+     * référence des produits) : les éléments sans produit (produit supprimé) n'y sont pas repris (l'écran le dit),
+     * ni un produit modèle resté dans le plan (ticket 029, CA1).
      */
     fun saveTemplate(name: String) {
         val state = _state.value
         val session = state.session ?: return
-        val quantities = state.lines.mapNotNull { line -> line.productId?.let { it to line.quantity } }.toMap()
+        val models = state.modelLineKeys
+        val quantities = state.lines.filterNot { it.key in models }
+            .mapNotNull { line -> line.productId?.let { it to line.quantity } }.toMap()
         if (name.isBlank() || quantities.isEmpty()) return
         write(FuelingMessage.TEMPLATE_SAVED) {
             templateRepository.save(name.trim(), session.sport, session.durationMin, quantities)

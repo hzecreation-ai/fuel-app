@@ -38,7 +38,11 @@
     <string name="fueling_decrease">Retirer %1$s</string>
 
     <string name="fueling_add_title">Ajouter des produits</string>
-    <string name="fueling_add_help">Favoris en premier. Gérez la liste dans l\'onglet Produits.</string>
+    <string name="fueling_add_help">Vos produits, favoris en premier. Gérez la liste dans l\'onglet Produits.</string>
+    <!-- Ticket 029 : les modèles (génériques) ne s'ajoutent pas à un plan. -->
+    <string name="fueling_no_own_product">Vous n\'avez pas encore de produit à vous. Les modèles de l\'appli ne s\'ajoutent pas à un plan : leurs valeurs moyennes fausseraient le calcul.</string>
+    <string name="fueling_create_first_product">Créer mon premier produit</string>
+    <string name="fueling_model_line_warning">Produit modèle : remplacez-le par un de vos produits</string>
     <string name="fueling_add">Ajouter</string>
     <string name="fueling_add_product">Ajouter %1$s au plan</string>
 

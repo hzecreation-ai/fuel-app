@@ -27,6 +27,7 @@ import app.fuel.feature.session.SessionOutcome
 import app.fuel.feature.session.SessionRequest
 import app.fuel.feature.session.toSessionEntity
 import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.ownCopiesOfModels
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -55,6 +56,7 @@ class FuelingViewModelTest {
     private lateinit var sessions: SessionRepository
     private lateinit var products: ProductRepository
     private lateinit var templates: PlanTemplateRepository
+    private lateinit var ownModels: Map<String, ProductEntity>
     private var sessionId = 0L
 
     @Before
@@ -63,6 +65,7 @@ class FuelingViewModelTest {
         sessions = SessionRepository(db.sessionDao())
         products = ProductRepository(db.productDao())
         templates = PlanTemplateRepository(db.planTemplateDao())
+        ownModels = runBlocking { products.ownCopiesOfModels() }
         // Vélo 2 h, RPE 5 : cibles glucides, eau et sodium calculées par le moteur.
         val request = SessionRequest(Sport.CYCLING, IntensityMode.RPE, durationMinutes = 120.0, rpe = 5)
         val calculation = (SessionCalculator().calculate(request) as SessionOutcome.Success).calculation
@@ -89,8 +92,8 @@ class FuelingViewModelTest {
     private fun ready(vm: FuelingViewModel): FuelingUiState =
         await { vm.state.value.takeIf { !it.loading && it.evaluation != null && it.library.isNotEmpty() } }
 
-    private fun product(key: String): ProductEntity =
-        runBlocking { products.products.first() }.first { it.builtInKey == key }
+    /** Produit de l'utilisateur copié du modèle [key] (ticket 029 : un modèle ne va pas dans un plan). */
+    private fun product(key: String): ProductEntity = ownModels.getValue(key)
 
     private fun ownGel(): ProductEntity = runBlocking {
         val id = products.add(
@@ -136,6 +139,38 @@ class FuelingViewModelTest {
         assertFalse(state.hasUnsavedChanges)
     }
 
+    /**
+     * Ticket 029, CA1 : un modèle ne s'ajoute pas au plan et n'est jamais proposé, même marqué favori par une
+     * ancienne donnée (écrit directement en base, le dépôt le refuse désormais).
+     */
+    @Test
+    fun `models are never added nor proposed`() {
+        db.openHelper.writableDatabase.execSQL("UPDATE product SET isFavorite = 1 WHERE isBuiltIn = 1")
+        val vm = viewModel()
+        val state = await {
+            vm.state.value.takeIf { s ->
+                !s.loading && s.evaluation != null &&
+                    s.library.any { it.isFavorite }
+            }
+        }
+        val model = state.library.first { it.isBuiltIn && it.type == ProductType.GEL }
+        assertTrue(state.ownProducts.none { it.isBuiltIn })
+        vm.addProduct(model)
+        assertTrue(vm.state.value.lines.isEmpty())
+
+        // Seuls des modèles sont « favoris » : rien à proposer.
+        vm.propose()
+        assertEquals(FuelingMessage.NO_FAVORITE, vm.state.value.message)
+        assertTrue(vm.state.value.lines.isEmpty())
+
+        vm.onMessageShown()
+        runBlocking { products.setFavorite(product(app.fuel.data.db.BuiltInProducts.KEY_BAR_40G).id, true) }
+        await { vm.state.value.takeIf { s -> s.ownProducts.any { it.isFavorite } } }
+        vm.propose()
+        assertTrue(vm.state.value.lines.isNotEmpty())
+        assertTrue(vm.state.value.lines.none { line -> state.library.any { it.isBuiltIn && it.id == line.productId } })
+    }
+
     @Test
     fun `targets come from the saved session, with three gauges`() {
         val state = ready(viewModel())
@@ -151,11 +186,11 @@ class FuelingViewModelTest {
     fun `adding products updates the gauges live`() {
         val vm = viewModel()
         val state = ready(vm)
-        val gel = state.library.first { it.type == ProductType.GEL }
+        val gel = state.ownProducts.first { it.type == ProductType.GEL }
         vm.addProduct(gel)
         vm.addProduct(gel)
         assertEquals(50.0, vm.state.value.evaluation!!.gauge(Nutrient.CARBS)!!.plannedTotal, 1e-9)
-        val drink = state.library.first { it.type == ProductType.DRINK }
+        val drink = state.ownProducts.first { it.type == ProductType.DRINK }
         vm.addProduct(drink)
         assertEquals(250.0, vm.state.value.evaluation!!.gauge(Nutrient.WATER)!!.plannedTotal, 1e-9)
         vm.adjust(PlanItem.keyOf(gel), increase = false)
@@ -217,7 +252,7 @@ class FuelingViewModelTest {
     fun `a template saves library products and can be applied again (RAV-2 CA3)`() {
         val vm = viewModel()
         val state = ready(vm)
-        val gel = state.library.first { it.type == ProductType.GEL }
+        val gel = state.ownProducts.first { it.type == ProductType.GEL }
         repeat(3) { vm.addProduct(gel) }
         vm.saveTemplate("Sortie longue 2 h")
         val template = await { vm.state.value.templates.firstOrNull() }
@@ -234,7 +269,7 @@ class FuelingViewModelTest {
         val handle = SavedStateHandle()
         val vm = viewModel(handle)
         val state = ready(vm)
-        vm.addProduct(state.library.first { it.type == ProductType.GEL })
+        vm.addProduct(state.ownProducts.first { it.type == ProductType.GEL })
 
         val restored = SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })
         val again = ready(viewModel(restored))
@@ -269,7 +304,7 @@ class FuelingViewModelTest {
     fun `a plan refused by the engine cannot be saved, excesses need a confirmation (I2)`() {
         val vm = viewModel()
         val state = ready(vm)
-        val drink = state.library.first { it.type == ProductType.DRINK }
+        val drink = state.ownProducts.first { it.type == ProductType.DRINK }
         vm.addProduct(drink)
         assertTrue(vm.state.value.canSave)
         assertTrue(vm.state.value.excessWarnings.isEmpty())
@@ -297,7 +332,7 @@ class FuelingViewModelTest {
     fun `applying a template reports skipped products (M3)`() {
         val vm = viewModel()
         val state = ready(vm)
-        val gel = state.library.first { it.type == ProductType.GEL }
+        val gel = state.ownProducts.first { it.type == ProductType.GEL }
         vm.applyTemplate(
             PlanTemplateWithItems(
                 PlanTemplateEntity(id = 1, name = "x", sport = Sport.CYCLING, durationMin = 120, createdAt = 0),

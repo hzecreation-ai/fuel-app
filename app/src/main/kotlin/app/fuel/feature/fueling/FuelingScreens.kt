@@ -51,9 +51,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fuel.R
 import app.fuel.data.db.entity.PlanTemplateWithItems
 import app.fuel.data.db.entity.ProductEntity
+import app.fuel.data.model.ProductType
 import app.fuel.engine.composition.GaugeStatus
 import app.fuel.engine.composition.Nutrient
 import app.fuel.engine.composition.NutrientGauge
+import app.fuel.feature.products.ProductTypeDialog
 import app.fuel.feature.products.labelRes
 import app.fuel.feature.products.productSummary
 import app.fuel.feature.profile.labelRes
@@ -64,9 +66,17 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import kotlinx.coroutines.launch
 
-/** Écran relié à son ViewModel. */
+/**
+ * Écran relié à son ViewModel. [onCreateProduct] ouvre la création d'un produit du type choisi, à partir de son
+ * modèle (ticket 029, CA5).
+ */
 @Composable
-fun FuelingRoute(viewModel: FuelingViewModel, onExit: () -> Unit, onSchedule: (() -> Unit)? = null) {
+fun FuelingRoute(
+    viewModel: FuelingViewModel,
+    onExit: () -> Unit,
+    onSchedule: (() -> Unit)? = null,
+    onCreateProduct: ((ProductType, ProductEntity?) -> Unit)? = null
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     FuelingContent(
         state = state,
@@ -78,7 +88,8 @@ fun FuelingRoute(viewModel: FuelingViewModel, onExit: () -> Unit, onSchedule: ((
         onSaveTemplate = viewModel::saveTemplate,
         onApplyTemplate = viewModel::applyTemplate,
         onMessageShown = viewModel::onMessageShown,
-        onSchedule = onSchedule
+        onSchedule = onSchedule,
+        onCreateProduct = onCreateProduct
     )
 }
 
@@ -97,7 +108,8 @@ fun FuelingContent(
     onSaveTemplate: (String) -> Unit,
     onApplyTemplate: (PlanTemplateWithItems) -> Unit,
     onMessageShown: () -> Unit,
-    onSchedule: (() -> Unit)? = null
+    onSchedule: (() -> Unit)? = null,
+    onCreateProduct: ((ProductType, ProductEntity?) -> Unit)? = null
 ) {
     val resources = LocalResources.current
     val snackbar = remember { SnackbarHostState() }
@@ -311,7 +323,8 @@ fun FuelingContent(
         if (state.lines.isEmpty()) {
             Text(stringResource(R.string.fueling_plan_empty), modifier = Modifier.padding(vertical = 8.dp))
         }
-        state.lines.forEach { line -> PlanLineRow(line, onAdjust) }
+        val modelLines = state.modelLineKeys
+        state.lines.forEach { line -> PlanLineRow(line, onAdjust, isModel = line.key in modelLines) }
 
         TemplatesSection(state, onSaveTemplate, onApplyTemplate)
 
@@ -321,7 +334,12 @@ fun FuelingContent(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        state.library.forEach { product -> LibraryRow(product, onAddProduct) }
+        // Ticket 029 : seuls les produits de l'utilisateur s'ajoutent ; sans produit, création à partir des modèles.
+        if (state.ownProducts.isEmpty()) {
+            FirstProductCard(state.library, onCreateProduct)
+        } else {
+            state.ownProducts.forEach { product -> LibraryRow(product, onAddProduct) }
+        }
 
         Spacer(Modifier.height(16.dp))
     }
@@ -447,8 +465,38 @@ private fun Gauge(gauge: NutrientGauge, tolerance: Double) {
     }
 }
 
+/** CA5 (ticket 029) : aucun produit à soi, la composition propose d'en créer un à partir des modèles. */
 @Composable
-private fun PlanLineRow(line: PlanItem, onAdjust: (String, Boolean) -> Unit) {
+private fun FirstProductCard(library: List<ProductEntity>, onCreateProduct: ((ProductType, ProductEntity?) -> Unit)?) {
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    Card(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        Column(Modifier.padding(16.dp)) {
+            Text(stringResource(R.string.fueling_no_own_product))
+            if (onCreateProduct != null) {
+                Button(
+                    onClick = { choosing = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp)
+                        .heightIn(min = 48.dp)
+                ) { Text(stringResource(R.string.fueling_create_first_product)) }
+            }
+        }
+    }
+    if (choosing && onCreateProduct != null) {
+        ProductTypeDialog(
+            products = library,
+            onPick = { type, model ->
+                choosing = false
+                onCreateProduct(type, model)
+            },
+            onDismiss = { choosing = false }
+        )
+    }
+}
+
+@Composable
+private fun PlanLineRow(line: PlanItem, onAdjust: (String, Boolean) -> Unit, isModel: Boolean = false) {
     val quantity = SessionFormat.number(line.quantity, 2)
     val type = stringResource(line.snapshot.type.labelRes())
     ListItem(
@@ -457,6 +505,10 @@ private fun PlanLineRow(line: PlanItem, onAdjust: (String, Boolean) -> Unit) {
         supportingContent = {
             // Ticket 027, CA1 : valeurs par unité (deux produits de même nom restent distinguables), puis total.
             Column {
+                // Ticket 029, CA4 : un modèle dans le plan (ancien plan) est signalé, sans bloquer.
+                if (isModel) {
+                    Text(stringResource(R.string.fueling_model_line_warning), color = MaterialTheme.colorScheme.error)
+                }
                 Text(productSummary(line.snapshot))
                 Text(
                     stringResource(

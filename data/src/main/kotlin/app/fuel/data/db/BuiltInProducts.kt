@@ -11,11 +11,15 @@ import app.fuel.data.model.ProductType
 /**
  * Produits génériques fournis au premier lancement (RAV-1 CA2), **sans marque**. Les noms viennent des
  * ressources du module (ENF-6) et sont figés dans la base à sa création.
+ *
+ * Ticket 029 : ce sont des **modèles** de création seulement (jamais dans un plan, jamais favoris), un par type
+ * de produit proposé (le type « Autre » n'en a pas).
  */
 object BuiltInProducts {
     const val KEY_GEL_25G: String = "generic_gel_25g"
     const val KEY_BAR_40G: String = "generic_bar_40g"
     const val KEY_DRINK_500ML_60GPL: String = "generic_drink_500ml_60gpl"
+    const val KEY_SALT_TABLET_200MG: String = "generic_salt_tablet_200mg"
 
     /** Les produits génériques, valeurs par unité. Sodium non renseigné : il dépend du produit réel. */
     fun all(context: Context): List<ProductEntity> = listOf(
@@ -41,6 +45,16 @@ object BuiltInProducts {
             volumeMl = 500.0,
             isBuiltIn = true,
             builtInKey = KEY_DRINK_500ML_60GPL
+        ),
+        // Pastille de sel (ticket 029) : 200 mg de sodium, sans glucides — ordre de grandeur des capsules usuelles
+        // (≈ 200–250 mg), hypothèse à valider par le PO.
+        ProductEntity(
+            name = context.getString(R.string.builtin_product_salt_tablet_200mg),
+            type = ProductType.SALT_TABLET,
+            carbsG = 0.0,
+            sodiumMg = 200.0,
+            isBuiltIn = true,
+            builtInKey = KEY_SALT_TABLET_200MG
         )
     )
 

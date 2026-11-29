@@ -5,12 +5,13 @@
     <string name="products_add">Ajouter un produit</string>
     <string name="products_section_favorites">Favoris</string>
     <string name="products_section_own">Mes produits</string>
-    <string name="products_section_builtin">Produits génériques</string>
-    <string name="products_builtin_help">Fournis par l\'appli, sans marque. Touchez-en un pour créer votre propre version.</string>
+    <!-- Ticket 029 : les génériques sont des modèles de création, jamais utilisés dans un plan. -->
+    <string name="products_section_builtin">Modèles</string>
+    <string name="products_builtin_help">Valeurs moyennes fournies par l\'appli, pour créer vos produits : touchez un modèle pour partir de ses valeurs. Un modèle ne s\'ajoute pas à un plan.</string>
     <string name="products_empty_own">Aucun produit personnel pour l\'instant.</string>
-    <string name="products_builtin_badge">Générique</string>
+    <string name="products_builtin_badge">Modèle</string>
     <string name="products_open_edit">Modifier</string>
-    <string name="products_open_copy">Créer une copie</string>
+    <string name="products_open_copy">Créer un produit à partir de ce modèle</string>
     <string name="products_favorite_label">Favori : %1$s</string>
 
     <!-- Résumé d'une ligne : « Gel · 25 g de glucides · 200 mg de sodium ». -->
@@ -27,12 +28,30 @@
     <string name="product_type_food">Aliment</string>
     <string name="product_type_homemade_gel">Gel maison</string>
     <string name="product_type_other">Autre</string>
+    <string name="product_type_salt_tablet">Pastille de sel</string>
+
+    <!-- Création par type (ticket 029, CA3) -->
+    <string name="product_type_choice_title">Quel type de produit ?</string>
+    <string name="product_type_choice_help">L\'écran ne montre que les champs utiles à ce type.</string>
+    <string name="product_type_choice_model">À partir du modèle « %1$s »</string>
+    <string name="product_values_drink">Valeurs pour le contenant (bidon, flasque…) ou pour un litre de boisson.</string>
+    <string name="product_basis_per_container">Glucides et sodium par contenant</string>
+    <string name="product_basis_per_liter">Glucides et sodium par litre (g/L, mg/L)</string>
+    <string name="product_carbs_per_container">Glucides par contenant (g)</string>
+    <string name="product_carbs_per_liter">Glucides (g/L)</string>
+    <string name="product_sodium_required">Sodium (mg)</string>
+    <string name="product_sodium_per_container">Sodium par contenant (mg) — facultatif</string>
+    <string name="product_sodium_per_liter">Sodium (mg/L) — facultatif</string>
+    <string name="product_per_liter_help">Converti pour le contenant avec son volume.</string>
+    <string name="product_per_container_preview">Soit %1$s g de glucides et %2$s mg de sodium par contenant.</string>
+    <string name="product_error_carbs_range_container">Trop pour ce volume : 500 g au plus par contenant.</string>
+    <string name="product_error_sodium_range_container">Trop pour ce volume : 5 000 mg au plus par contenant.</string>
 
     <!-- Éditeur -->
     <string name="product_new_title">Nouveau produit</string>
     <string name="product_edit_title">Modifier le produit</string>
     <string name="product_not_found">Ce produit n\'existe plus.</string>
-    <string name="product_copy_info">Produit générique : vos changements créeront un nouveau produit.</string>
+    <string name="product_copy_info">Modèle : vos valeurs créeront un nouveau produit, le modèle reste inchangé.</string>
     <string name="product_copy_title">Nouveau produit à partir de « %1$s »</string>
     <string name="product_create">Créer le produit</string>
     <string name="product_duplicate">Dupliquer</string>

@@ -9,7 +9,7 @@ class ProductRepository(private val dao: ProductDao, private val clock: () -> Lo
     /** Produits non supprimés, favoris d'abord puis par nom. */
     val products: Flow<List<ProductEntity>> = dao.observeActive()
 
-    /** Favoris non supprimés (proposition automatique, RAV-2 CA2). */
+    /** Favoris non supprimés, hors génériques (proposition automatique, RAV-2 CA2 ; ticket 029). */
     val favorites: Flow<List<ProductEntity>> = dao.observeFavorites()
 
     /** Produit par identifiant, y compris supprimé logiquement. */
@@ -42,6 +42,7 @@ class ProductRepository(private val dao: ProductDao, private val clock: () -> Lo
     /** Tous les produits, y compris supprimés logiquement (export, ticket 017). */
     suspend fun allForExport(): List<ProductEntity> = dao.getAll()
 
+    /** Sans effet sur un générique : c'est un modèle de création, pas un produit du plan (ticket 029, CA1). */
     suspend fun setFavorite(id: Long, favorite: Boolean) = dao.setFavorite(id, favorite)
 
     /** Suppression logique (RAV-1 CA3) : les modèles et séances qui l'utilisent restent lisibles. */

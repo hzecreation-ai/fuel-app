@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -73,15 +74,55 @@ fun ProductType.labelRes(): Int = when (this) {
     ProductType.FOOD -> R.string.product_type_food
     ProductType.HOMEMADE_GEL -> R.string.product_type_homemade_gel
     ProductType.OTHER -> R.string.product_type_other
+    ProductType.SALT_TABLET -> R.string.product_type_salt_tablet
+}
+
+/**
+ * Choix du type d'un nouveau produit (ticket 029, CA3) : Gel, Barre, Boisson, Pastille de sel, Autre. [onPick]
+ * reçoit le type et le modèle (générique) de ce type pris dans [products], `null` s'il n'y en a pas.
+ */
+@Composable
+fun ProductTypeDialog(
+    products: List<ProductEntity>,
+    onPick: (ProductType, ProductEntity?) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.product_type_choice_title)) },
+        text = {
+            Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
+                Text(stringResource(R.string.product_type_choice_help), style = MaterialTheme.typography.bodyMedium)
+                PRODUCT_TYPES.forEach { type ->
+                    val model = modelFor(type, products)
+                    ChoiceRow(
+                        label = stringResource(type.labelRes()),
+                        supporting = model?.let { stringResource(R.string.product_type_choice_model, it.name) },
+                        selected = false,
+                        onClick = { onPick(type, model) }
+                    )
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.product_cancel)) } }
+    )
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 // Liste (racine de l'onglet « Produits »)
 // ---------------------------------------------------------------------------------------------------------------
 
-/** Onglet « Produits » relié à son ViewModel. [onOpen] reçoit le produit touché, [onAdd] crée un produit. */
+/**
+ * Onglet « Produits » relié à son ViewModel. [onOpen] reçoit le produit touché ; [onAdd] crée un produit du type
+ * choisi, à partir du modèle de ce type s'il existe (ticket 029, CA3).
+ */
 @Composable
-fun ProductListRoute(viewModel: ProductListViewModel, onAdd: () -> Unit, onOpen: (ProductEntity) -> Unit) {
+fun ProductListRoute(
+    viewModel: ProductListViewModel,
+    onAdd: (ProductType, ProductEntity?) -> Unit,
+    onOpen: (ProductEntity) -> Unit
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     ProductListContent(state = state, onAdd = onAdd, onOpen = onOpen, onFavoriteChange = viewModel::setFavorite)
 }
@@ -89,10 +130,21 @@ fun ProductListRoute(viewModel: ProductListViewModel, onAdd: () -> Unit, onOpen:
 @Composable
 fun ProductListContent(
     state: ProductListUiState,
-    onAdd: () -> Unit,
+    onAdd: (ProductType, ProductEntity?) -> Unit,
     onOpen: (ProductEntity) -> Unit,
     onFavoriteChange: (Long, Boolean) -> Unit
 ) {
+    var choosingType by rememberSaveable { mutableStateOf(false) }
+    if (choosingType) {
+        ProductTypeDialog(
+            products = state.builtIn,
+            onPick = { type, model ->
+                choosingType = false
+                onAdd(type, model)
+            },
+            onDismiss = { choosingType = false }
+        )
+    }
     LazyColumn(Modifier.fillMaxSize().testTag(PRODUCT_LIST_TAG)) {
         item {
             Text(
@@ -108,7 +160,7 @@ fun ProductListContent(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
             Button(
-                onClick = onAdd,
+                onClick = { choosingType = true },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -147,6 +199,7 @@ fun ProductListContent(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )
             }
+            // Ticket 029, CA1 : un modèle ne se met pas en favori (pas d'étoile).
             items(state.builtIn, key = { it.id }) { ProductRow(it, onOpen, onFavoriteChange) }
         }
     }
@@ -165,9 +218,10 @@ private fun ListSection(@StringRes title: Int) {
 }
 
 /**
- * Une ligne : nom, type (et « Générique »), résumé des valeurs. Toute la ligne ouvre l'éditeur (≥ 56 dp) ;
+ * Une ligne : nom, type (et « Modèle »), résumé des valeurs. Toute la ligne ouvre l'éditeur (≥ 56 dp) ;
  * l'étoile est une cible séparée de 48 dp, au libellé fixe « Favori : X » ; TalkBack ajoute l'état coché / non
- * coché de la bascule (une seule annonce de l'état, revue 012 point 7).
+ * coché de la bascule (une seule annonce de l'état, revue 012 point 7). Un modèle (générique) n'a pas d'étoile
+ * (ticket 029, CA1).
  */
 @Composable
 private fun ProductRow(
@@ -184,20 +238,22 @@ private fun ProductRow(
         headlineContent = { Text(product.name) },
         supportingContent = { Text(productSummary(product)) },
         trailingContent = {
-            IconToggleButton(
-                checked = product.isFavorite,
-                onCheckedChange = { onFavoriteChange(product.id, it) },
-                modifier = Modifier.semantics { contentDescription = favoriteDescription }
-            ) {
-                Icon(
-                    painterResource(if (product.isFavorite) R.drawable.ic_star else R.drawable.ic_star_border),
-                    contentDescription = null,
-                    tint = if (product.isFavorite) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                )
+            if (!product.isBuiltIn) {
+                IconToggleButton(
+                    checked = product.isFavorite,
+                    onCheckedChange = { onFavoriteChange(product.id, it) },
+                    modifier = Modifier.semantics { contentDescription = favoriteDescription }
+                ) {
+                    Icon(
+                        painterResource(if (product.isFavorite) R.drawable.ic_star else R.drawable.ic_star_border),
+                        contentDescription = null,
+                        tint = if (product.isFavorite) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+                }
             }
         },
         modifier = Modifier
@@ -454,59 +510,126 @@ private fun ProductFields(
             ChoiceRow(
                 label = stringResource(type.labelRes()),
                 selected = form.type == type,
-                onClick = { onEdit { it.copy(type = type) } }
+                onClick = { onEdit { it.withType(type) } }
             )
         }
     }
 
+    // Ticket 029, CA3 : seuls les champs utiles au type sont affichés (ProductTypeFields).
+    val fields = form.fields
     SectionTitle(R.string.product_values)
-    Text(stringResource(R.string.product_values_per_unit), style = MaterialTheme.typography.bodyMedium)
-    DecimalField(
-        value = form.carbsText,
-        onValueChange = { text -> onEdit { it.copy(carbsText = text) } },
-        labelRes = R.string.product_carbs,
-        helpRes = R.string.product_carbs_help,
-        error = form.carbsError,
-        rangeErrorRes = R.string.product_error_carbs_range,
-        // Glucides vides : aide « Obligatoire » en gris, en rouge après une tentative d'enregistrement.
-        showRequired = showErrors
+    Text(
+        stringResource(if (isDrink) R.string.product_values_drink else R.string.product_values_per_unit),
+        style = MaterialTheme.typography.bodyMedium
     )
-    // Boisson : volume obligatoire, libellé sans « facultatif » (BUG-017).
-    DecimalField(
-        value = form.volumeText,
-        onValueChange = { text -> onEdit { it.copy(volumeText = text) } },
-        labelRes = if (isDrink) R.string.product_volume_drink else R.string.product_volume,
-        helpRes = if (isDrink) R.string.product_volume_help_drink else R.string.product_volume_help,
-        error = form.volumeError,
-        rangeErrorRes = R.string.product_error_volume_range,
-        showRequired = showErrors || form.volumeText.isNotBlank()
-    )
+    // Boisson : volume du contenant d'abord (obligatoire, libellé sans « facultatif », BUG-017), puis la base.
+    val volumeField: @Composable () -> Unit = {
+        DecimalField(
+            value = form.volumeText,
+            onValueChange = { text -> onEdit { it.copy(volumeText = text) } },
+            labelRes = if (isDrink) R.string.product_volume_drink else R.string.product_volume,
+            helpRes = if (isDrink) R.string.product_volume_help_drink else R.string.product_volume_help,
+            error = form.volumeError,
+            rangeErrorRes = R.string.product_error_volume_range,
+            showRequired = showErrors || form.volumeText.isNotBlank()
+        )
+    }
+    if (isDrink) {
+        volumeField()
+        Column(Modifier.selectableGroup()) {
+            DrinkBasis.entries.forEach { basis ->
+                ChoiceRow(
+                    label = stringResource(
+                        if (basis == DrinkBasis.PER_LITER) {
+                            R.string.product_basis_per_liter
+                        } else {
+                            R.string.product_basis_per_container
+                        }
+                    ),
+                    selected = form.drinkBasis == basis,
+                    onClick = { onEdit { it.withDrinkBasis(basis) } }
+                )
+            }
+        }
+    }
+    if (fields.carbsRequired) {
+        DecimalField(
+            value = form.carbsText,
+            onValueChange = { text -> onEdit { it.copy(carbsText = text) } },
+            labelRes = when {
+                form.perLiter -> R.string.product_carbs_per_liter
+                isDrink -> R.string.product_carbs_per_container
+                else -> R.string.product_carbs
+            },
+            helpRes = if (form.perLiter) R.string.product_per_liter_help else R.string.product_carbs_help,
+            error = form.carbsError,
+            rangeErrorRes = if (form.perLiter) {
+                R.string.product_error_carbs_range_container
+            } else {
+                R.string.product_error_carbs_range
+            },
+            // Glucides vides : aide « Obligatoire » en gris, en rouge après une tentative d'enregistrement.
+            showRequired = showErrors
+        )
+    }
+    if (fields.volume && !isDrink) volumeField()
     DecimalField(
         value = form.sodiumText,
         onValueChange = { text -> onEdit { it.copy(sodiumText = text) } },
-        labelRes = R.string.product_sodium,
-        helpRes = R.string.product_sodium_help,
+        labelRes = when {
+            fields.sodiumRequired -> R.string.product_sodium_required
+            form.perLiter -> R.string.product_sodium_per_liter
+            isDrink -> R.string.product_sodium_per_container
+            else -> R.string.product_sodium
+        },
+        helpRes = if (form.perLiter) R.string.product_per_liter_help else R.string.product_sodium_help,
         error = form.sodiumError,
-        rangeErrorRes = R.string.product_error_sodium_range
-    )
-    DecimalField(
-        value = form.caffeineText,
-        onValueChange = { text -> onEdit { it.copy(caffeineText = text) } },
-        labelRes = R.string.product_caffeine,
-        helpRes = R.string.product_caffeine_help,
-        error = form.caffeineError,
-        rangeErrorRes = R.string.product_error_caffeine_range
-    )
-    DecimalField(
-        value = form.fructoseRatioText,
-        onValueChange = { text -> onEdit { it.copy(fructoseRatioText = text) } },
-        labelRes = R.string.product_ratio,
-        helpRes = R.string.product_ratio_help,
-        error = form.fructoseRatioError,
-        rangeErrorRes = R.string.product_error_ratio_range,
-        imeAction = ImeAction.Done,
+        rangeErrorRes = if (form.perLiter) {
+            R.string.product_error_sodium_range_container
+        } else {
+            R.string.product_error_sodium_range
+        },
+        showRequired = showErrors,
+        imeAction = if (fields.caffeine || fields.fructoseRatio) ImeAction.Next else ImeAction.Done,
         onDone = { focusManager.clearFocus() }
     )
+    // Par litre : aperçu de ce qui sera enregistré pour le contenant.
+    val carbsPerContainer = form.carbsPerContainer
+    if (form.perLiter && carbsPerContainer != null) {
+        Text(
+            stringResource(
+                R.string.product_per_container_preview,
+                ProductForm.formatNumber(carbsPerContainer),
+                ProductForm.formatNumber(form.sodiumPerContainer ?: 0.0)
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+    }
+    if (fields.caffeine) {
+        DecimalField(
+            value = form.caffeineText,
+            onValueChange = { text -> onEdit { it.copy(caffeineText = text) } },
+            labelRes = R.string.product_caffeine,
+            helpRes = R.string.product_caffeine_help,
+            error = form.caffeineError,
+            rangeErrorRes = R.string.product_error_caffeine_range,
+            imeAction = if (fields.fructoseRatio) ImeAction.Next else ImeAction.Done,
+            onDone = { focusManager.clearFocus() }
+        )
+    }
+    if (fields.fructoseRatio) {
+        DecimalField(
+            value = form.fructoseRatioText,
+            onValueChange = { text -> onEdit { it.copy(fructoseRatioText = text) } },
+            labelRes = R.string.product_ratio,
+            helpRes = R.string.product_ratio_help,
+            error = form.fructoseRatioError,
+            rangeErrorRes = R.string.product_error_ratio_range,
+            imeAction = ImeAction.Done,
+            onDone = { focusManager.clearFocus() }
+        )
+    }
     CheckRow(
         label = stringResource(R.string.product_favorite),
         supporting = stringResource(R.string.product_favorite_help),

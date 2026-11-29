@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import app.fuel.R
 import app.fuel.ui.theme.FuelTheme
@@ -79,6 +80,8 @@ class FuelAppTest {
         composeRule.onNodeWithText(text(R.string.tab_products)).performClick()
         waitForText(text(R.string.products_add))
         composeRule.onNodeWithText(text(R.string.products_add)).performClick()
+        // Ticket 029 : le type est choisi avant l'éditeur.
+        composeRule.onNodeWithText(text(R.string.product_type_other)).performScrollTo().performClick()
         waitForText(text(R.string.product_name))
         composeRule.onNodeWithText(text(R.string.product_name)).performTextInput("X")
 
@@ -104,6 +107,8 @@ class FuelAppTest {
         composeRule.onNodeWithText(text(R.string.tab_products)).performClick()
         waitForText(text(R.string.products_add))
         composeRule.onNodeWithText(text(R.string.products_add)).performClick()
+        // Ticket 029 : le type est choisi avant l'éditeur.
+        composeRule.onNodeWithText(text(R.string.product_type_other)).performScrollTo().performClick()
         waitForText(text(R.string.product_name))
         composeRule.onNodeWithText(text(R.string.product_name)).performTextInput("X")
 

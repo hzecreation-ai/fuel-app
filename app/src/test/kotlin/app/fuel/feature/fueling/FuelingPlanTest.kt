@@ -28,6 +28,20 @@ class FuelingPlanTest {
         assertEquals(lines.drop(1), updated.drop(1))
     }
 
+    /** Ticket 029, CA4 : les lignes rattachées à un modèle sont repérées (avertissement), les autres non. */
+    @Test
+    fun `lines using a model are flagged`() {
+        val model = ProductEntity(id = 3, name = "Gel 25 g", type = ProductType.GEL, carbsG = 25.0, isBuiltIn = true)
+        val lines =
+            listOf(
+                PlanItem.of(gel, 1.0),
+                PlanItem.of(model, 2.0),
+                PlanItem("s4", null, ProductSnapshot("X", ProductType.BAR, 40.0), 1.0)
+            )
+        assertEquals(setOf("p3"), FuelingPlanOps.modelLineKeys(lines, listOf(gel, model)))
+        assertEquals(emptySet<String>(), FuelingPlanOps.modelLineKeys(lines, listOf(gel)))
+    }
+
     @Test
     fun `adding, increasing and decreasing keep one line per product`() {
         var lines = FuelingPlanOps.adjust(emptyList(), "p1", 1.0, PlanItem.of(gel, 0.0))

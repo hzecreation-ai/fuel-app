@@ -89,6 +89,12 @@ object FuelingPlanOps {
         return if (updated == lines) lines else updated
     }
 
+    /** Clés des lignes rattachées à un modèle (produit générique) de [library] (ticket 029, CA4). */
+    fun modelLineKeys(lines: List<PlanItem>, library: List<ProductEntity>): Set<String> {
+        val models = library.filter { it.isBuiltIn }.map { it.id }.toSet()
+        return lines.filter { it.productId in models }.map { it.key }.toSet()
+    }
+
     /** Ajoute [delta] unités à la ligne [key] (créée depuis [template] si absente) ; une ligne à 0 disparaît. */
     fun adjust(lines: List<PlanItem>, key: String, delta: Double, template: PlanItem? = null): List<PlanItem> {
         val existing = lines.firstOrNull { it.key == key }
