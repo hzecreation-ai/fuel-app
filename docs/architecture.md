@@ -116,7 +116,8 @@ Règles de dépendance : `app → network → data → engine`, `app → data`, 
 
 ```
 Product(id PK, name, type[GEL|BAR|DRINK|FOOD|HOMEMADE_GEL|OTHER], carbsG, sodiumMg?, volumeMl?,
-        caffeineMg?, isFavorite, isBuiltIn, deletedAt?)            -- suppression logique (RAV-1 CA3)
+        caffeineMg?, isFavorite, isBuiltIn, deletedAt?,            -- suppression logique (RAV-1 CA3)
+        icon?, accent?)                                            -- 032 : null = icône du type, vert de la palette
 
 PlanTemplate(id PK, name, sport, durationMin, createdAt)          -- modèle réutilisable (RAV-2 CA3)
 PlanTemplateItem(templateId FK, productId FK, quantity)
