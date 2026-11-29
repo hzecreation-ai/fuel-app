@@ -105,9 +105,14 @@ data class FuelingUiState(
         get() = !loading && session?.status in EDITABLE_SESSION_STATUSES &&
             FuelingPlanOps.withCurrentProducts(savedLines, library) !== savedLines
 
-    /** Le plan peut être enregistré : séance chargée, plan évaluable par le moteur (revue 013, I2). */
+    /**
+     * Le plan peut être enregistré : séance chargée **et encore prévue** (`DRAFT`/`PLANNED`), plan évaluable par le
+     * moteur (revue 013, I2). Séance en cours ou terminée : lecture seule (note M8 du 013, ticket 015) ; recomposer
+     * pendant la séance doublerait les quantités au rechargement (`replacePlan` garde les éléments déjà consommés).
+     */
     val canSave: Boolean
-        get() = session != null && !saving && planErrors.isEmpty() && (lines.isNotEmpty() || savedLines.isNotEmpty())
+        get() = session?.status in EDITABLE_SESSION_STATUSES && !saving && planErrors.isEmpty() &&
+            (lines.isNotEmpty() || savedLines.isNotEmpty())
 
     /** Avertissements de dépassement (`PLANNED_*_ABOVE_*`) : l'enregistrement demande confirmation (R5). */
     val excessWarnings: List<WarningCode>
