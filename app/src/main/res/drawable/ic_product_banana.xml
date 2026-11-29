@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Banane / fruit : croissant à pédoncule. Dessin original de l'appli (ticket 032), teinté par le composable ProductIcon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/white"
+        android:fillType="evenOdd"
+        android:pathData="M5,2.5h2l0.5,2.5C8,11 12,16 18,16.5L20.5,17c-1.2,1.8 -3.5,3 -6.5,3C8,20 4.5,13 4.5,5Z" />
+</vector>
