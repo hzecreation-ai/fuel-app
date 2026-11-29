@@ -164,4 +164,18 @@ class HomeRedesignCaptureTest {
         dark.value = true
         save("031-accueil-sombre.png")
     }
+
+    /** BUG-035 : écran étroit (360 dp), la pastille « +N » reste sur la ligne des icônes. */
+    @Test
+    @Config(qualifiers = "w360dp-h1400dp-xxhdpi")
+    fun `realistic home on a 360 dp screen`() {
+        composeRule.setContent {
+            FuelTheme(darkTheme = false) {
+                Surface {
+                    HomeScreen(onNewSession = {}, planned = planned, upcoming = upcoming, today = today)
+                }
+            }
+        }
+        save("031-accueil-360dp.png")
+    }
 }

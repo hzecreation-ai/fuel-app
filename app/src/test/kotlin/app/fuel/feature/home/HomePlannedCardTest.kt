@@ -3,6 +3,7 @@ package app.fuel.feature.home
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -35,7 +36,7 @@ import org.robolectric.annotation.Config
 
 /** Ticket 031 : cartes « Séances prévues » (icônes du plan, invitation) et ordre des sections de l'accueil. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [36], qualifiers = "w411dp-h891dp")
 class HomePlannedCardTest {
     @get:Rule
     val composeRule = createComposeRule()
@@ -67,8 +68,32 @@ class HomePlannedCardTest {
 
     private val iconNodes = SemanticsMatcher.keyIsDefined(ShownProductIcon)
 
-    private fun show(planned: List<PlannedSession>, onCompose: (Long) -> Unit = {}) {
-        composeRule.setContent { FuelTheme { HomeScreen(onNewSession = {}, planned = planned, onCompose = onCompose) } }
+    private fun show(planned: List<PlannedSession>, onCompose: (Long) -> Unit = {}, onSchedule: (Long) -> Unit = {}) {
+        composeRule.setContent {
+            FuelTheme {
+                HomeScreen(onNewSession = {}, planned = planned, onCompose = onCompose, onSchedule = onSchedule)
+            }
+        }
+    }
+
+    @Test
+    fun `intake times button opens the schedule of its session`() {
+        val opened = mutableListOf<Long>()
+        show(
+            listOf(
+                PlannedSession(session(3), hasPlan = true, plan = listOf(PlanPreviewItem("p1", gel, 2.0))),
+                PlannedSession(session(8), hasPlan = false)
+            ),
+            onSchedule = { opened += it }
+        )
+
+        // Seule la séance avec un plan propose « Horaires des prises ».
+        composeRule.onAllNodesWithText(text(R.string.home_schedule)).assertCountEquals(1)
+        composeRule.onNodeWithText(text(R.string.home_schedule))
+            .assertHasClickAction()
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+        assertEquals(listOf(3L), opened)
     }
 
     @Test
