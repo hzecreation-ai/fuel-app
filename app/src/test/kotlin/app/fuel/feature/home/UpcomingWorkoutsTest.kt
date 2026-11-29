@@ -10,7 +10,9 @@ import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.PlanTemplateRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.engine.EngineParameters
 import app.fuel.engine.IntensityLevel
+import app.fuel.feature.session.SessionPrecalculator
 import app.fuel.feature.session.ftpNeeded
 import app.fuel.feature.session.needsInput
 import app.fuel.network.intervals.MissingField
@@ -29,6 +31,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -179,12 +182,13 @@ class UpcomingWorkoutsTest {
     // ViewModel de l'accueil
     // ---------------------------------------------------------------------------------------------------------
 
-    private fun homeViewModel() = HomeViewModel(
+    private fun homeViewModel(precalculator: SessionPrecalculator? = null) = HomeViewModel(
         sessions,
         PlanTemplateRepository(db.planTemplateDao()),
         clock,
         upcomingRepository = repository,
-        profileRepository = profiles
+        profileRepository = profiles,
+        precalculator = precalculator
     )
 
     private fun savedIntervalsSession(externalId: String): Long = runBlocking {
@@ -237,6 +241,33 @@ class UpcomingWorkoutsTest {
             assertEquals(1, intervals.requests.size)
             home.refresh()
             waitFor { intervals.requests.size == 2 && !repository.state.value.loading }
+        } finally {
+            collector.cancel()
+        }
+    }
+
+    @Test
+    fun `home view model precomputes unsaved complete workouts without extra request (ticket 025)`() {
+        savedIntervalsSession("92000001")
+        runBlocking { intervals.connect() }
+        val precalculator = SessionPrecalculator(clock = clock)
+        val home = homeViewModel(precalculator)
+        val collector = CoroutineScope(Dispatchers.Default).launch { home.upcoming.collect {} }
+        try {
+            waitFor { home.upcoming.value.loaded }
+            val profile = runBlocking { profiles.profile.first() }
+            val byId = repository.state.value.workouts.orEmpty().associateBy { it.id }
+            val pending = byId.getValue("92000003")
+            waitFor { precalculator.get(pending, profile, EngineParameters.DEFAULT) != null }
+
+            // Séance déjà enregistrée et séance à compléter : pas de pré-calcul.
+            assertNull(precalculator.get(byId.getValue("92000001"), profile, EngineParameters.DEFAULT))
+            assertNull(precalculator.get(byId.getValue("92000002"), profile, EngineParameters.DEFAULT))
+            assertEquals(1, intervals.requests.size)
+
+            // Déconnexion : le cache est vidé.
+            runBlocking { intervals.account.disconnect() }
+            waitFor { precalculator.get(pending, profile, EngineParameters.DEFAULT) == null }
         } finally {
             collector.cancel()
         }

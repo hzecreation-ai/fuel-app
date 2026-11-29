@@ -51,6 +51,7 @@ import app.fuel.data.repository.SessionRepository
 import app.fuel.feature.profile.labelRes
 import app.fuel.feature.session.DeleteSessionDialog
 import app.fuel.feature.session.SessionFormat
+import app.fuel.feature.session.SessionPrecalculator
 import app.fuel.feature.session.needsInput
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.ui.theme.LocalFuelPalette
@@ -64,6 +65,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -122,7 +124,8 @@ class HomeViewModel(
     templateRepository: PlanTemplateRepository,
     private val clock: Clock = Clock.systemDefaultZone(),
     private val upcomingRepository: UpcomingWorkoutsRepository? = null,
-    profileRepository: ProfileRepository? = null
+    profileRepository: ProfileRepository? = null,
+    private val precalculator: SessionPrecalculator? = null
 ) : ViewModel() {
     // Jour courant calculé à chaque abonnement (revue M9) : l'accueil revenu au premier plan (abonnement relancé
     // par `collectAsStateWithLifecycle` + `WhileSubscribed`) repart du bon jour, même après minuit. Pas de minuterie
@@ -204,6 +207,24 @@ class HomeViewModel(
                 repository.connected.distinctUntilChanged().collect { connected ->
                     if (connected) repository.refresh() else repository.clear()
                 }
+            }
+        }
+        if (upcomingRepository != null && precalculator != null) {
+            viewModelScope.launch {
+                // Ticket 025 : à chaque liste reçue (ouverture, actualisation) ou profil modifié, pré-calcul en
+                // arrière-plan des séances non encore enregistrées ; rien de plus n'est affiché sur l'accueil.
+                combine(
+                    upcomingRepository.state.map { it.workouts to it.fetchedAtMillis }.distinctUntilChanged(),
+                    savedByExternalId,
+                    profileRepository?.profile ?: flowOf(UserProfile())
+                ) { (workouts, _), saved, profile -> Triple(workouts, saved, profile) }
+                    .collectLatest { (workouts, saved, profile) ->
+                        if (workouts == null) {
+                            precalculator.clear()
+                        } else {
+                            precalculator.precompute(workouts.filter { it.id !in saved }, profile)
+                        }
+                    }
             }
         }
     }

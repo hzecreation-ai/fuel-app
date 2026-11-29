@@ -144,6 +144,8 @@ data class NewSessionUiState(
  *   météo (si la position est déjà autorisée) et **calcul direct** : le parcours s'ouvre sur le résultat (CA3). Si
  *   une donnée indispensable manque ([needsInput]), il s'ouvre sur le formulaire, champs à compléter signalés (CA3c).
  *   Seul le formulaire (sans la clé) est gardé dans [savedState] ; rien n'est écrit en base avant « Enregistrer ».
+ *   Ticket 025 : si l'accueil l'a déjà calculée ([precalculator]), le résultat s'affiche aussitôt, sans position ni
+ *   météo ; sinon (pré-calcul absent, périmé ou en échec) calcul à la demande avec l'indicateur de chargement.
  * - Modifier une séance enregistrée ([editSessionId], ticket 023) : formulaire pré-rempli avec la séance (CA1),
  *   mise à jour sur la même ligne (CA2), horaires conservés ou à recalculer selon le changement (CA3), séances en
  *   cours ou terminées en lecture seule (CA4), suppression confirmée (CA6).
@@ -159,7 +161,8 @@ class NewSessionViewModel(
     private val locationProvider: CoarseLocationProvider? = null,
     private val plannedWorkouts: PlannedWorkoutSource? = null,
     private val intervalsWorkout: PlannedWorkout? = null,
-    private val editSessionId: Long? = null
+    private val editSessionId: Long? = null,
+    private val precalculator: SessionPrecalculator? = null
 ) : ViewModel() {
     private val _state = MutableStateFlow(
         NewSessionUiState(
@@ -294,6 +297,10 @@ class NewSessionViewModel(
             }
             return
         }
+        precalculator?.get(workout, profile, calculator.parameters)?.let { precomputed ->
+            showPrecomputed(precomputed)
+            return
+        }
         _state.update { it.copy(autoCalculating = true) }
         viewModelScope.launch {
             if (locationProvider?.hasPermission() == true) {
@@ -314,6 +321,25 @@ class NewSessionViewModel(
             }
             persist()
         }
+    }
+
+    /** Ticket 025 (CA2) : résultat pré-calculé par l'accueil, affiché sans attente. */
+    private fun showPrecomputed(precomputed: PrecomputedSession) {
+        _state.update {
+            it.copy(
+                form = precomputed.form,
+                pristineForm = precomputed.form,
+                calculation = precomputed.calculation,
+                calculationStartAtMillis = precomputed.startAtMillis,
+                step = SessionStep.RESULT,
+                openedOnResult = true,
+                autoCalculating = false,
+                showErrors = false,
+                engineErrors = emptyList(),
+                firstErrorField = null
+            )
+        }
+        persist()
     }
 
     /** « Modifier les paramètres » (CA3b) : formulaire pré-rempli ; le retour du résultat y ramène désormais. */
