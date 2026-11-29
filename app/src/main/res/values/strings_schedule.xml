@@ -47,7 +47,7 @@
     <string name="schedule_move_title">Déplacer la prise</string>
     <string name="schedule_add_title">Ajouter une prise</string>
     <string name="schedule_add_product">Produit</string>
-    <string name="schedule_quantity_label">Quantité (unités ; 0,5 = ½ bidon)</string>
+    <string name="schedule_quantity_label">Quantité (unités)</string>
     <string name="schedule_quantity_invalid">Quantité illisible.</string>
     <string name="schedule_confirm">Valider</string>
     <string name="schedule_cancel">Annuler</string>
@@ -61,4 +61,18 @@
     <string name="schedule_unsaved_title">Quitter sans enregistrer les horaires ?</string>
     <string name="schedule_unsaved_text">Les horaires modifiés seront perdus.</string>
     <string name="schedule_unsaved_discard">Quitter</string>
+
+    <!-- Hydratation en rythme continu (ticket 028). -->
+    <string name="schedule_hydration_title">Hydratation</string>
+    <string name="schedule_hydration_rhythm_text">Boire ~%1$s mL toutes les %2$s min (2 à 4 gorgées)</string>
+    <string name="schedule_hydration_rate">Débit : %1$s mL/h · %2$s mL au total</string>
+    <string name="schedule_hydration_bottle_done">Bidon %1$d (%2$s mL) fini vers %3$s (%4$s)</string>
+    <string name="schedule_hydration_flask_done">Flasque %1$d (%2$s mL) finie vers %3$s (%4$s)</string>
+    <string name="schedule_hydration_thirst">Repère indicatif : la soif reste le guide.</string>
+    <string name="schedule_hydration_short">Sortie courte : pas de plan de boisson imposé, buvez selon la soif.</string>
+    <string name="schedule_hydration_no_drink">Aucune boisson dans le plan : buvez selon la soif.</string>
+    <string name="schedule_hydration_rhythm_label">Boire toutes les</string>
+    <string name="schedule_hydration_rhythm_choice">%1$d min</string>
+    <string name="schedule_default_rhythm">Boire toutes les %1$d min pour mes prochaines séances</string>
+    <string name="schedule_default_rhythm_saved">Rythme par défaut enregistré.</string>
 </resources>

@@ -14,8 +14,13 @@ package app.fuel.engine
  *   en attente de validation : si le porteur les modifie après la première séance enregistrée, passer à 2.
  * - 2 : retrait des gels maison (ticket 029) — le bloc `homemadeGel` disparaît des paramètres sérialisés ; aucune
  *   valeur ni formule de calcul modifiée. Les paramètres enregistrés en version 1 restent lisibles (bloc ignoré).
+ * - 3 : boissons par pas de 250 mL et hydratation en rythme continu (ticket 028) — nouveaux paramètres sérialisés
+ *   (`composition.drinkStepMl`, `composition.minDrinkPlanMinutes`, `schedule.hydrationRhythmChoicesMinutes`,
+ *   `defaultHydrationRhythmMinutes`, `minHydrationPlanMinutes`, `reminderMergeWindowMinutes`) ; la proposition
+ *   ajoute les boissons par 250 mL (au lieu du ½ bidon) et n'en impose plus sous 60 min. Plafonds inchangés. Les
+ *   paramètres des versions 1 et 2 restent lisibles (champs absents = valeurs par défaut).
  */
-const val ENGINE_VERSION: Int = 2
+const val ENGINE_VERSION: Int = 3
 
 /** Informations sur le moteur de calcul (point d'accès historique du squelette, ticket 001). */
 object EngineInfo {

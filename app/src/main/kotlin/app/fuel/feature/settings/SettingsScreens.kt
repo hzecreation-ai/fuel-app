@@ -46,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fuel.BuildConfig
 import app.fuel.R
 import app.fuel.feature.onboarding.DisclaimerText
+import app.fuel.feature.profile.HydrationSection
 import app.fuel.feature.profile.MainSportSection
 import app.fuel.feature.profile.MeasurementsSection
 import app.fuel.feature.profile.OtherSportsSection
@@ -162,6 +163,11 @@ fun ProfileContent(
             onWeightChange = { text -> onEdit { it.copy(weightText = text) } }
         )
         SweatSection(selected = form.sweatProfile, onSelect = { level -> onEdit { it.copy(sweatProfile = level) } })
+        HydrationSection(
+            form,
+            onRhythm = { minutes -> onEdit { it.copy(hydrationRhythmMin = minutes) } },
+            onSips = { enabled -> onEdit { it.copy(sipRemindersEnabled = enabled) } }
+        )
         if (!form.isValid) {
             Text(
                 stringResource(R.string.profile_fix_errors),

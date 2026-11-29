@@ -59,6 +59,19 @@ class ProfileRepositoryTest {
     }
 
     @Test
+    fun `hydration rhythm and sips option are stored, out of choice rhythm falls back to 10 (ticket 028)`() = runTest {
+        withRepository(file()) { repository ->
+            assertEquals(10, repository.current().hydrationRhythmMin)
+            assertEquals(false, repository.current().sipRemindersEnabled)
+            val saved = repository.update { it.copy(hydrationRhythmMin = 15, sipRemindersEnabled = true) }
+            assertEquals(15, saved.hydrationRhythmMin)
+            assertEquals(true, repository.current().sipRemindersEnabled)
+            assertEquals(10, repository.update { it.copy(hydrationRhythmMin = 12) }.hydrationRhythmMin)
+            assertEquals(10, repository.current().hydrationRhythmMin)
+        }
+    }
+
+    @Test
     fun `profile survives an app restart`() = runTest {
         val file = file()
         val saved = UserProfile(

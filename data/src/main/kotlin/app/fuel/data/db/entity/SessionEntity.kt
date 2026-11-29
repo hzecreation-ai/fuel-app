@@ -29,6 +29,8 @@ import app.fuel.engine.IntensityLevel
  *
  * [intakeIntervalMin] : intervalle (min) qui a servi aux horaires des prises (ticket 014) ; `null` pour une séance
  * dont les horaires n'ont jamais été calculés (ou antérieure à la v3 de la base).
+ *
+ * [hydrationRhythmMin] : rythme (10, 15 ou 20 min) pour boire en continu (ticket 028) ; `null` = celui du profil.
  */
 @Entity(
     tableName = "session",
@@ -65,5 +67,7 @@ data class SessionEntity(
     val targetSodiumMgph: Double,
     val calcDetailsJson: String,
     // v3 (ticket 014, BUG-027) : intervalle des horaires des prises choisi pour la séance ; `null` = jamais choisi.
-    val intakeIntervalMin: Int? = null
+    val intakeIntervalMin: Int? = null,
+    // v4 (ticket 028) : rythme (min) de la piste hydratation choisi pour la séance ; `null` = réglage du profil.
+    val hydrationRhythmMin: Int? = null
 )

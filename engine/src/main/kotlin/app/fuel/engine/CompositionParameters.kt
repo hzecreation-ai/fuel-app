@@ -33,6 +33,11 @@ import kotlinx.serialization.Serializable
  * 120 g/h avec `CARB_TARGET_ABOVE_SOFT_CAP`) — choix du projet.
  * @property fallbackMaxWaterMlPerHour / [fallbackMaxSodiumMgPerHour] garde-fous utilisés **sans estimation
  * hydratation** (1 200 mL/h et 1 500 mg/h, mêmes valeurs que HYD-1 CA2 / ticket 005 ; revue 006, B2).
+ * @property drinkStepMl pas d'ajout / retrait d'une boisson, dans la composition comme dans la proposition.
+ * Défaut 250 mL (ticket 028, décision du porteur du 28/11/2026 ; remplace le ½ bidon de BUG-030).
+ * @property minDrinkPlanMinutes en dessous de cette durée, la proposition n'impose pas de boisson (on boit selon la
+ * soif). Défaut 60 min (ticket 028, CA5 : « < 60–75 min » ; borne basse retenue), aligné sur
+ * `ScheduleParameters.minHydrationPlanMinutes`.
  */
 @Serializable
 data class CompositionParameters(
@@ -52,7 +57,9 @@ data class CompositionParameters(
     val minDurationHours: Double = 1.0 / 60.0,
     val maxTargetCarbsGramsPerHour: Double = 150.0,
     val fallbackMaxWaterMlPerHour: Double = 1_200.0,
-    val fallbackMaxSodiumMgPerHour: Double = 1_500.0
+    val fallbackMaxSodiumMgPerHour: Double = 1_500.0,
+    val drinkStepMl: Double = 250.0,
+    val minDrinkPlanMinutes: Double = 60.0
 ) {
     init {
         val positives = listOf(
@@ -71,11 +78,13 @@ data class CompositionParameters(
             minDurationHours,
             maxTargetCarbsGramsPerHour,
             fallbackMaxWaterMlPerHour,
-            fallbackMaxSodiumMgPerHour
+            fallbackMaxSodiumMgPerHour,
+            drinkStepMl
         )
         require(positives.all(::isPositiveFinite)) { "composition parameters must be finite and > 0" }
         require(minDurationHours < maxDurationHours) { "invalid duration range" }
         require(inRangeTolerance < 1.0) { "inRangeTolerance must be < 1" }
         require(maxProposalUnits > 0) { "maxProposalUnits must be > 0" }
+        require(minDrinkPlanMinutes.isFinite() && minDrinkPlanMinutes >= 0.0) { "minDrinkPlanMinutes must be >= 0" }
     }
 }

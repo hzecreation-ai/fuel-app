@@ -50,4 +50,10 @@
     <string name="poc_export">Exporter le journal (CSV)</string>
     <string name="poc_clear_log">Effacer le journal</string>
     <string name="poc_last_events">Derniers événements</string>
+
+    <!-- Textes des rappels (ticket 028, CA4), préparés pour le ticket 015 : 40 caractères au plus. -->
+    <string name="reminder_text_drink">boire</string>
+    <string name="reminder_text_bottle_to_finish">Bidon %1$d à finir</string>
+    <string name="reminder_text_flask_to_finish">Flasque %1$d à finir</string>
+    <string name="reminder_text_sips">Boire ~%1$s mL (2 à 4 gorgées)</string>
 </resources>

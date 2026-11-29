@@ -120,4 +120,18 @@ class ProfileFormTest {
         assertEquals(setOf(Sport.TRAIL), back.otherSports)
         assertEquals(back, back.withMainSport(Sport.CYCLING))
     }
+
+    /** Ticket 028 : rythme pour boire et option « gorgées » relus et appliqués. */
+    @Test
+    fun `hydration rhythm and sips option round trip`() {
+        val profile = UserProfile(mainSport = Sport.RUNNING, hydrationRhythmMin = 20, sipRemindersEnabled = true)
+        val form = ProfileForm.from(profile)
+        assertEquals(20, form.hydrationRhythmMin)
+        assertTrue(form.sipRemindersEnabled)
+        val applied = form.copy(hydrationRhythmMin = 15, sipRemindersEnabled = false).applyTo(profile)
+        assertEquals(15, applied.hydrationRhythmMin)
+        assertFalse(applied.sipRemindersEnabled)
+        assertEquals(10, ProfileForm().hydrationRhythmMin)
+        assertFalse(ProfileForm().sipRemindersEnabled)
+    }
 }

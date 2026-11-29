@@ -1,6 +1,6 @@
 # BUG-029 — L'onglet « Accueil » ne ramène pas à l'accueil depuis une séance ; pas d'avertissement de perte des modifications
 
-- **Statut** : en revue (branche `fix/BUG-029-navigation`) — signalé par le porteur en test sur S25 (28/11/2026)
+- **Statut** : terminé (fusionné, PR #6, 28–29/11/2026) ; était en revue (branche `fix/BUG-029-navigation`) — signalé par le porteur en test sur S25 (28/11/2026)
 - **Gravité** : majeure (navigation)
 - **Lié à** : 010, 013, 014, 023 (routes `home/...`)
 

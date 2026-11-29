@@ -104,11 +104,19 @@ class ScheduleViewModelTest {
         val state = ready(viewModel())
         val schedule = state.schedule!!
         assertEquals("20", state.intervalText)
-        assertEquals(listOf(20.0, 40.0, 60.0, 80.0, 100.0), schedule.intakes.map { it.atMinutes })
-        // Tout le plan est placé : 4 × 25 + 2 × 30 g, 1 000 mL.
-        assertEquals(160.0, schedule.carbsGrams, 1e-9)
-        assertEquals(1_000.0, schedule.waterMl, 1e-9)
-        assertEquals(state.planTotals.carbsGrams, schedule.carbsGrams, 1e-9)
+        // Ticket 028 : les gels gardent leurs créneaux, les bidons passent sur la piste hydratation.
+        assertEquals(listOf(20.0, 40.0, 80.0, 100.0), schedule.intakes.map { it.atMinutes })
+        assertEquals(100.0, schedule.carbsGrams, 1e-9)
+        assertEquals(0.0, schedule.waterMl, 1e-9)
+        val hydration = state.hydration!!
+        assertTrue(hydration.planned)
+        assertEquals(10.0, hydration.rhythmMinutes, 1e-9)
+        assertEquals(1_000.0, hydration.totalMl, 1e-9)
+        assertEquals(500.0, hydration.mlPerHour, 1e-9)
+        assertEquals(listOf(60.0, 120.0), hydration.containers.map { it.finishAtMinutes })
+        // Tout le plan est couvert : 4 × 25 g en prises + 2 × 30 g en boisson.
+        assertEquals(state.planTotals.carbsGrams, schedule.carbsGrams + hydration.carbsGrams, 1e-9)
+        assertFalse(state.totalsBelowPlan || state.totalsAbovePlan)
         assertTrue(schedule.warnings.isEmpty())
         assertTrue(state.editable && state.dirty && state.canSave && !state.hasSaved)
     }
@@ -206,7 +214,7 @@ class ScheduleViewModelTest {
         saveAndWait(again)
         val details = runBlocking { sessions.getDetails(sessionId)!! }
         assertEquals(listOf(4.0, 2.0), FuelingPlanOps.fromSession(details.items).map { it.quantity })
-        assertEquals(4, details.intakes.size)
+        assertEquals(3, details.intakes.size)
         // Plan rechargé intact par la composition.
         assertEquals(160.0, ready(viewModel()).planTotals.carbsGrams, 1e-9)
     }
@@ -292,5 +300,59 @@ class ScheduleViewModelTest {
         vm.remove(1)
         vm.remove(1)
         assertTrue(vm.state.value.totalsBelowPlan)
+    }
+
+    /** Ticket 028, CA3 : rythme par séance (défaut du profil), total horaire inchangé, enregistré avec la séance. */
+    @Test
+    fun `hydration rhythm is chosen per session and saved with it`() {
+        runBlocking { profiles.update { it.copy(hydrationRhythmMin = 15) } }
+        val vm = viewModel()
+        val state = ready(vm)
+        assertEquals(15, state.rhythm)
+        val before = state.hydration!!
+        assertEquals(15.0, before.rhythmMinutes, 1e-9)
+        vm.setRhythm(20)
+        val after = vm.state.value.hydration!!
+        assertEquals(20.0, after.rhythmMinutes, 1e-9)
+        assertEquals(before.mlPerHour, after.mlPerHour, 1e-9)
+        assertEquals(before.sipMl * 20.0 / 15.0, after.sipMl, 1e-9)
+        vm.setRhythm(12)
+        assertEquals(20, vm.state.value.rhythm)
+        saveAndWait(vm)
+        assertEquals(20, runBlocking { sessions.get(sessionId)!!.hydrationRhythmMin })
+        assertEquals(20, ready(viewModel()).rhythm)
+        // « Pour mes prochaines séances » : le profil prend le rythme choisi.
+        vm.saveRhythmAsDefault()
+        await { vm.state.value.message }
+        assertEquals(20, runBlocking { profiles.current().hydrationRhythmMin })
+    }
+
+    /** Ticket 028, CA4 : rappels prévus — prises « + boire », bidon 1 à finir, pas de gorgées par défaut. */
+    @Test
+    fun `planned reminders merge the drink into intakes`() {
+        val state = ready(viewModel())
+        val reminders = state.reminders
+        assertEquals(state.schedule!!.intakes.size + 1, reminders.size)
+        assertTrue(reminders.filter { it.intake != null }.all { it.drink })
+        assertEquals(60.0, reminders.single { it.intake == null }.atMinutes, 1e-9)
+        assertTrue(reminders.none { it.sipMl != null })
+    }
+
+    /** Ticket 028, CA5 : sortie de 45 min ⇒ pas de plan de boisson imposé. */
+    @Test
+    fun `short session has no imposed drink plan`() {
+        val request = SessionRequest(Sport.RUNNING, IntensityMode.RPE, durationMinutes = 45.0, rpe = 5)
+        val calculation = (SessionCalculator().calculate(request) as SessionOutcome.Success).calculation
+        val shortId = runBlocking {
+            sessions.create(
+                calculation.toSessionEntity(0L, WeatherSource.NONE),
+                items = listOf(PlannedItem(drink, 1.0))
+            )
+        }
+        val state = ready(viewModel(id = shortId))
+        val hydration = state.hydration!!
+        assertTrue(hydration.shortSession)
+        assertFalse(hydration.planned)
+        assertTrue(state.reminders.isEmpty())
     }
 }

@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -46,6 +47,8 @@ internal object ProfilePreferences {
     val DISCLAIMER_ACCEPTED_VERSION = intPreferencesKey("disclaimerAcceptedVersion")
     val INTERVALS_ATHLETE_ID = stringPreferencesKey("intervalsAthleteId")
     val UNITS = stringPreferencesKey("units")
+    val HYDRATION_RHYTHM_MIN = intPreferencesKey("hydrationRhythmMin")
+    val SIP_REMINDERS_ENABLED = booleanPreferencesKey("sipRemindersEnabled")
 
     /** Ratio des gels maison (PRO-2), retiré au ticket 029 : effacé à la prochaine écriture du profil. */
     val LEGACY_GEL_RATIO_FRUCTOSE = doublePreferencesKey("gelRatioFructose")
@@ -59,7 +62,9 @@ internal object ProfilePreferences {
         reminderIntervalMin = prefs[REMINDER_INTERVAL_MIN] ?: UserProfile.DEFAULT_REMINDER_INTERVAL_MIN,
         disclaimerAcceptedVersion = prefs[DISCLAIMER_ACCEPTED_VERSION],
         intervalsAthleteId = prefs[INTERVALS_ATHLETE_ID],
-        units = prefs[UNITS]?.let { enumOrNull<Units>(it) } ?: Units.METRIC
+        units = prefs[UNITS]?.let { enumOrNull<Units>(it) } ?: Units.METRIC,
+        hydrationRhythmMin = prefs[HYDRATION_RHYTHM_MIN] ?: UserProfile.DEFAULT_HYDRATION_RHYTHM_MIN,
+        sipRemindersEnabled = prefs[SIP_REMINDERS_ENABLED] ?: false
     )
 
     /** Écrit tout le profil ; un champ `null` est retiré du fichier. */
@@ -73,6 +78,8 @@ internal object ProfilePreferences {
         prefs.putOrRemove(DISCLAIMER_ACCEPTED_VERSION, profile.disclaimerAcceptedVersion)
         prefs.putOrRemove(INTERVALS_ATHLETE_ID, profile.intervalsAthleteId)
         prefs[UNITS] = profile.units.name
+        prefs[HYDRATION_RHYTHM_MIN] = profile.hydrationRhythmMin
+        prefs[SIP_REMINDERS_ENABLED] = profile.sipRemindersEnabled
         prefs.remove(LEGACY_GEL_RATIO_FRUCTOSE)
     }
 

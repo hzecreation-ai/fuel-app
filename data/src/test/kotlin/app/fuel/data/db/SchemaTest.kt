@@ -83,6 +83,35 @@ class SchemaTest {
         }
     }
 
+    @Test
+    fun `v3 session is migrated to v4 without loss, with no hydration rhythm yet (ticket 028)`() = runTest {
+        helper.createDatabase(3).use { connection ->
+            connection.execSQL(
+                "INSERT INTO session (sport, plannedStartAt, durationMin, intensityMode, weatherSource, status, " +
+                    "pausedTotalMs, origin, inputsJson, engineVersion, paramsJson, targetCarbsGph, " +
+                    "targetCarbsTotalG, targetWaterMlph, targetSodiumMgph, calcDetailsJson, intakeIntervalMin) " +
+                    "VALUES ('RUNNING', 1000, 90, 'RPE', 'NONE', 'PLANNED', 0, 'MANUAL', '{}', 2, '{}', 45.0, " +
+                    "67.5, 400.0, 300.0, '{}', 25)"
+            )
+        }
+        // Migration automatique 3 → 4 (colonne `session.hydrationRhythmMin`), validée contre le schéma exporté v4.
+        helper.runMigrationsAndValidate(4).close()
+
+        val db = Room.databaseBuilder(context, FuelDatabase::class.java, file.absolutePath).build()
+        try {
+            val session = db.sessionDao().getAllDetails().single().session
+            assertEquals(90, session.durationMin)
+            assertEquals(25, session.intakeIntervalMin)
+            assertNull(session.hydrationRhythmMin)
+            db.sessionDao().replaceSchedule(session.id, emptyList(), emptyList(), 20, 15)
+            val saved = db.sessionDao().getDetails(session.id)!!.session
+            assertEquals(20, saved.intakeIntervalMin)
+            assertEquals(15, saved.hydrationRhythmMin)
+        } finally {
+            db.close()
+        }
+    }
+
     private companion object {
         const val TEST_DB = "schema-test.db"
     }

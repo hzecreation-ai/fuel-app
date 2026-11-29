@@ -69,18 +69,21 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
 
     /**
      * Horaires des prises (ticket 014) : comme [replacePlan], et enregistre l'intervalle qui les a produits
-     * (`SessionEntity.intakeIntervalMin`, BUG-027), dans la même transaction.
+     * (`SessionEntity.intakeIntervalMin`, BUG-027) et le rythme de la piste hydratation
+     * (`SessionEntity.hydrationRhythmMin`, ticket 028), dans la même transaction.
      */
     suspend fun replaceSchedule(
         sessionId: Long,
         items: List<PlannedItem>,
         intakes: List<PlannedIntake>,
-        intervalMinutes: Int?
+        intervalMinutes: Int?,
+        hydrationRhythmMinutes: Int? = null
     ) = dao.replaceSchedule(
         sessionId,
         items.toEntities(),
         intakes.map { it.itemIndex to it.intake },
-        intervalMinutes
+        intervalMinutes,
+        hydrationRhythmMinutes
     )
 
     suspend fun update(session: SessionEntity) = dao.updateSession(session)

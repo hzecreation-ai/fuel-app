@@ -183,18 +183,20 @@ class PlanComposerQaTest {
         }
 
         @Test
-        fun `Q-P03 no NaN nor infinite output, whole units or half drinks, unit bound`() {
+        fun `Q-P03 no NaN nor infinite output, whole units or 250 mL of drink, unit bound`() {
             forEachProposal { name, _, t, p ->
                 val e = p.evaluation
                 val why = label(name, t)
                 val numbers = e.totals.values() + e.perHour.values() +
                     e.gauges.flatMap { listOfNotNull(it.plannedTotal, it.targetTotal, it.ratio) }
                 assertTrue(numbers.all { it.isFinite() }, why)
-                // Unités entières, ½ bidon pour une boisson (BUG-030).
-                val step = { line: PlanLine -> if (line.item.isDrink) 0.5 else 1.0 }
+                // Unités entières, multiples de 250 mL pour une boisson (ticket 028 ; ½ bidon avant, BUG-030).
+                val steps = { line: PlanLine ->
+                    if (line.item.isDrink) line.quantity * line.item.waterMl / 250.0 else line.quantity
+                }
                 assertTrue(
                     p.lines.all {
-                        it.quantity > 0.0 && (it.quantity / step(it)).let { q -> q == Math.rint(q) }
+                        it.quantity > 0.0 && steps(it).let { q -> abs(q - Math.rint(q)) < 1e-6 }
                     },
                     why
                 )
@@ -236,6 +238,12 @@ class PlanComposerQaTest {
                 }
                 if (favorites.none { it.carbsGrams > 0.0 } && t.carbsGramsPerHour > 0.0) {
                     assertTrue(ProposalIssue.NO_CARB_FAVORITE in p.issues, why)
+                }
+                // Ticket 028, CA5 : sous 60 min, pas de boisson imposée, donc rien à expliquer côté eau.
+                if (t.durationHours < 1.0) {
+                    assertFalse(ProposalIssue.WATER_TARGET_NOT_REACHED in p.issues, why)
+                    assertFalse(ProposalIssue.NO_DRINK_FAVORITE in p.issues, why)
+                    return@forEachProposal
                 }
                 val water = p.evaluation.gauge(Nutrient.WATER) ?: return@forEachProposal
                 if (water.status != GaugeStatus.IN_RANGE && water.targetTotal > 0.0) {

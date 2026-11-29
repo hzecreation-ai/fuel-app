@@ -1,6 +1,6 @@
 # Ticket 026 — Accueil : séances Intervals.icu en bandeau horizontal compact avec mini-graphique
 
-- **Statut** : en revue — branche `feature/026-vignettes-intervals` ; codé **sans maquette préalable** à la demande du chef de projet (29/11/2026), d’après `docs/design/principes.md` : rendu à valider par le porteur sur les captures (CA5)
+- **Statut** : terminé (fusionné, PR #12, 28–29/11/2026) ; était en revue — branche `feature/026-vignettes-intervals` ; codé **sans maquette préalable** à la demande du chef de projet (29/11/2026), d’après `docs/design/principes.md` : rendu à valider par le porteur sur les captures (CA5)
 - **Taille** : M
 - **Dépendances** : 022 (section « Séances à venir »), 025 (pré-calcul), 018 (client Intervals)
 - **Réf.** : ENF-10, ENF-12 (originalité)
