@@ -22,6 +22,7 @@ import app.fuel.feature.session.SessionOutcome
 import app.fuel.feature.session.SessionRequest
 import app.fuel.feature.session.toSessionEntity
 import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.ownCopiesOfModels
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -49,6 +50,8 @@ class FuelingQaTest {
     @get:Rule
     val mainDispatcher = MainDispatcherRule()
 
+    private val viewModels = ViewModelTracker()
+
     private lateinit var db: FuelDatabase
     private lateinit var sessions: SessionRepository
     private lateinit var products: ProductRepository
@@ -65,7 +68,10 @@ class FuelingQaTest {
     }
 
     @After
-    fun tearDown() = db.close()
+    fun tearDown() {
+        viewModels.stopAll()
+        db.close()
+    }
 
     private fun <T : Any> await(block: () -> T?): T = runBlocking {
         withTimeout(5_000) {
@@ -84,7 +90,7 @@ class FuelingQaTest {
     }
 
     private fun viewModel(sessionId: Long) =
-        FuelingViewModel(sessionId, sessions, products, templates, SavedStateHandle())
+        viewModels.track(FuelingViewModel(sessionId, sessions, products, templates, SavedStateHandle()))
 
     private fun ready(vm: FuelingViewModel): FuelingUiState =
         await { vm.state.value.takeIf { !it.loading && it.evaluation != null && it.library.isNotEmpty() } }

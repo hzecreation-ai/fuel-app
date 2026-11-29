@@ -19,6 +19,7 @@ import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.network.weather.WeatherForecast
 import app.fuel.network.weather.WeatherProvider
 import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
 import java.time.Clock
 import java.time.Instant
@@ -52,6 +53,8 @@ class UpcomingQaTest {
     @get:Rule
     val mainDispatcher = MainDispatcherRule()
 
+    private val viewModels = ViewModelTracker()
+
     private lateinit var db: FuelDatabase
     private lateinit var sessions: SessionRepository
     private val profiles = inMemoryProfileRepository()
@@ -76,7 +79,10 @@ class UpcomingQaTest {
     }
 
     @After
-    fun tearDown() = db.close()
+    fun tearDown() {
+        viewModels.stopAll()
+        db.close()
+    }
 
     private fun waitFor(condition: () -> Boolean) {
         repeat(500) {
@@ -90,14 +96,16 @@ class UpcomingQaTest {
         workout: PlannedWorkout? = null,
         weather: WeatherProvider? = null,
         location: CoarseLocationProvider? = null
-    ) = NewSessionViewModel(
-        profiles,
-        sessions,
-        clock,
-        savedState = SavedStateHandle(),
-        weatherProvider = weather,
-        locationProvider = location,
-        intervalsWorkout = workout
+    ) = viewModels.track(
+        NewSessionViewModel(
+            profiles,
+            sessions,
+            clock,
+            savedState = SavedStateHandle(),
+            weatherProvider = weather,
+            locationProvider = location,
+            intervalsWorkout = workout
+        )
     )
 
     /** Parcours du 018 : formulaire, « Choisir une séance Intervals.icu », puis « Calculer ». */

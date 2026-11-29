@@ -9,9 +9,11 @@ import app.fuel.network.common.NetworkError
 import app.fuel.network.common.NetworkResult
 import app.fuel.network.intervals.IntervalsClient
 import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.ViewModelTracker
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -26,6 +28,11 @@ import org.junit.Test
 class IntervalsSettingsQaTest {
     @get:Rule
     val mainDispatcher = MainDispatcherRule()
+
+    private val viewModels = ViewModelTracker()
+
+    @After
+    fun tearDown() = viewModels.stopAll()
 
     private class MemorySecretStore : SecretStore {
         val values = MutableStateFlow<Map<String, String>>(emptyMap())
@@ -56,7 +63,7 @@ class IntervalsSettingsQaTest {
     private var answer: NetworkResult<Unit> = NetworkResult.Success(Unit)
 
     private fun viewModel(tester: IntervalsConnectionTester = IntervalsConnectionTester { _, _ -> answer }) =
-        IntervalsSettingsViewModel(account, tester)
+        viewModels.track(IntervalsSettingsViewModel(account, tester))
 
     private fun IntervalsSettingsViewModel.assertNoKey(step: String) {
         val text = state.value.toString() + state.value.status.toString()

@@ -35,10 +35,7 @@ import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.ownCopiesOfModels
 import app.fuel.ui.theme.FuelTheme
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -291,8 +288,8 @@ class FuelingScreenTest {
             val base = sessions.details(sessionId).first()!!.session
             sessions.create(base.copy(id = 0, plannedStartAt = tomorrow))
         }
-        val home = HomeViewModel(sessions, PlanTemplateRepository(db.planTemplateDao()))
-        val collector = CoroutineScope(Dispatchers.Default).launch { home.planned.collect {} }
+        val home = viewModels.track(HomeViewModel(sessions, PlanTemplateRepository(db.planTemplateDao())))
+        val collector = viewModels.launchInBackground { home.planned.collect {} }
         try {
             val gel = runBlocking { products.products.first() }.first { it.type == ProductType.GEL }
             composeRule.waitUntil(5_000) { home.planned.value.isNotEmpty() }

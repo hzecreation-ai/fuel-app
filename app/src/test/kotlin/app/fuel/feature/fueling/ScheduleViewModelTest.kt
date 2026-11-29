@@ -20,6 +20,7 @@ import app.fuel.feature.session.SessionOutcome
 import app.fuel.feature.session.SessionRequest
 import app.fuel.feature.session.toSessionEntity
 import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -43,6 +44,8 @@ import org.robolectric.annotation.Config
 class ScheduleViewModelTest {
     @get:Rule
     val mainDispatcher = MainDispatcherRule()
+
+    private val viewModels = ViewModelTracker()
 
     private lateinit var db: FuelDatabase
     private lateinit var sessions: SessionRepository
@@ -72,7 +75,10 @@ class ScheduleViewModelTest {
     }
 
     @After
-    fun tearDown() = db.close()
+    fun tearDown() {
+        viewModels.stopAll()
+        db.close()
+    }
 
     private fun <T : Any> await(block: () -> T?): T = runBlocking {
         withTimeout(5_000) {
@@ -86,7 +92,7 @@ class ScheduleViewModelTest {
     }
 
     private fun viewModel(handle: SavedStateHandle = SavedStateHandle(), id: Long = sessionId) =
-        ScheduleViewModel(id, sessions, profiles, handle)
+        viewModels.track(ScheduleViewModel(id, sessions, profiles, handle))
 
     private fun ready(vm: ScheduleViewModel): ScheduleUiState = await { vm.state.value.takeIf { !it.loading } }
 

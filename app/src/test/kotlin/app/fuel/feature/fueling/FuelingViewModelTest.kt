@@ -27,6 +27,7 @@ import app.fuel.feature.session.SessionOutcome
 import app.fuel.feature.session.SessionRequest
 import app.fuel.feature.session.toSessionEntity
 import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.ownCopiesOfModels
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -52,6 +53,8 @@ class FuelingViewModelTest {
     @get:Rule
     val mainDispatcher = MainDispatcherRule()
 
+    private val viewModels = ViewModelTracker()
+
     private lateinit var db: FuelDatabase
     private lateinit var sessions: SessionRepository
     private lateinit var products: ProductRepository
@@ -73,7 +76,10 @@ class FuelingViewModelTest {
     }
 
     @After
-    fun tearDown() = db.close()
+    fun tearDown() {
+        viewModels.stopAll()
+        db.close()
+    }
 
     private fun <T : Any> await(block: () -> T?): T = runBlocking {
         withTimeout(5_000) {
@@ -87,7 +93,7 @@ class FuelingViewModelTest {
     }
 
     private fun viewModel(savedState: SavedStateHandle = SavedStateHandle()) =
-        FuelingViewModel(sessionId, sessions, products, templates, savedState)
+        viewModels.track(FuelingViewModel(sessionId, sessions, products, templates, savedState))
 
     private fun ready(vm: FuelingViewModel): FuelingUiState =
         await { vm.state.value.takeIf { !it.loading && it.evaluation != null && it.library.isNotEmpty() } }
@@ -111,7 +117,15 @@ class FuelingViewModelTest {
         assertFalse(vm.state.value.savedPlanOutdated)
 
         runBlocking { products.update(gel.copy(sodiumMg = 300.0)) }
-        await { vm.state.value.lines.singleOrNull()?.takeIf { it.snapshot.sodiumMg == 300.0 } }
+        // BUG-036 : lignes puis jauges sont publiées en deux temps, sur le fil de Room (Main de test non confiné) ;
+        // on attend l'état complet, jauges recalculées comprises, pour ne pas lire l'état intermédiaire.
+        await {
+            vm.state.value.takeIf { s ->
+                s.lines.singleOrNull()?.snapshot?.sodiumMg == 300.0 &&
+                    s.evaluation?.gauge(Nutrient.SODIUM)?.plannedTotal?.let { kotlin.math.abs(it - 600.0) < 1e-9 } ==
+                    true
+            }
+        }
         assertTrue(vm.state.value.savedPlanOutdated)
         assertTrue(vm.state.value.hasUnsavedChanges)
         // Jauge sodium recalculée : 2 × 300 mg.
@@ -357,7 +371,7 @@ class FuelingViewModelTest {
                 session.copy(id = 0, targetCarbsGph = 70.0, targetWaterMlph = 400.0, targetSodiumMgph = 300.0)
             )
         }
-        val a = ready(FuelingViewModel(changed, sessions, products, templates, SavedStateHandle()))
+        val a = ready(viewModels.track(FuelingViewModel(changed, sessions, products, templates, SavedStateHandle())))
         assertEquals(TargetsSource.SAVED, a.targetsSource)
         assertEquals(140.0, a.evaluation!!.gauge(Nutrient.CARBS)!!.targetTotal, 1e-6)
         assertEquals(800.0, a.evaluation!!.gauge(Nutrient.WATER)!!.targetTotal, 1e-6)
@@ -365,7 +379,7 @@ class FuelingViewModelTest {
 
         // Paramètres illisibles : cibles enregistrées, même si le calcul par défaut les retrouverait.
         val unreadable = runBlocking { sessions.create(session.copy(id = 0, paramsJson = "{not json")) }
-        val b = ready(FuelingViewModel(unreadable, sessions, products, templates, SavedStateHandle()))
+        val b = ready(viewModels.track(FuelingViewModel(unreadable, sessions, products, templates, SavedStateHandle())))
         assertEquals(TargetsSource.SAVED, b.targetsSource)
         assertEquals(session.targetCarbsGph * 2, b.evaluation!!.gauge(Nutrient.CARBS)!!.targetTotal, 1e-6)
 
@@ -376,7 +390,9 @@ class FuelingViewModelTest {
     fun `a session created from a template starts with the template plan`() {
         val gel = product(app.fuel.data.db.BuiltInProducts.KEY_GEL_25G)
         val templateId = runBlocking { templates.save("Sortie 2 h", Sport.CYCLING, 120, mapOf(gel.id to 4.0)) }
-        val vm = FuelingViewModel(sessionId, sessions, products, templates, SavedStateHandle(), templateId)
+        val vm = viewModels.track(
+            FuelingViewModel(sessionId, sessions, products, templates, SavedStateHandle(), templateId)
+        )
         await { vm.state.value.lines.takeIf { it.isNotEmpty() } }
         assertEquals(listOf(PlanItem.keyOf(gel) to 4.0), vm.state.value.lines.map { it.key to it.quantity })
         assertTrue(vm.state.value.hasUnsavedChanges)

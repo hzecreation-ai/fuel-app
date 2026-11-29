@@ -18,6 +18,7 @@ import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Sport
 import app.fuel.data.repository.SessionRepository
 import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
 import app.fuel.ui.theme.FuelTheme
 import java.time.Clock
@@ -43,6 +44,8 @@ class NewSessionFlowTest {
     @get:Rule(order = 0)
     val mainDispatcher = MainDispatcherRule()
 
+    private val viewModels = ViewModelTracker()
+
     @get:Rule(order = 1)
     val composeRule = createComposeRule()
 
@@ -61,11 +64,16 @@ class NewSessionFlowTest {
     }
 
     @After
-    fun tearDown() = db.close()
+    fun tearDown() {
+        viewModels.stopAll()
+        db.close()
+    }
 
     @Test
     fun `cycling with FTP 210 W, 1 h 25 at IF 0,70 gives 35 g per hour and is saved as planned`() {
-        val viewModel = NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle())
+        val viewModel = viewModels.track(
+            NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle())
+        )
         composeRule.setContent { FuelTheme { NewSessionRoute(viewModel, onExit = {}) } }
 
         composeRule.onNodeWithText(text(R.string.session_ftp_used, 210)).performScrollTo().assertIsDisplayed()
@@ -97,7 +105,9 @@ class NewSessionFlowTest {
 
     @Test
     fun `missing fields and engine errors are shown on the form`() {
-        val viewModel = NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle())
+        val viewModel = viewModels.track(
+            NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle())
+        )
         composeRule.setContent { FuelTheme { NewSessionRoute(viewModel, onExit = {}) } }
 
         composeRule.onNodeWithText(text(R.string.session_calculate)).performClick()
@@ -117,7 +127,9 @@ class NewSessionFlowTest {
 
     @Test
     fun `heat shows a warning on the result`() {
-        val viewModel = NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle())
+        val viewModel = viewModels.track(
+            NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle())
+        )
         composeRule.setContent { FuelTheme { NewSessionRoute(viewModel, onExit = {}) } }
         viewModel.edit { it.copy(durationHoursText = "2", intensityFactorText = "0,65", temperatureText = "33") }
         viewModel.calculate()
