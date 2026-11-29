@@ -264,6 +264,8 @@ class HomeViewModel(
 data class HomeActions(
     val onOpen: (UpcomingItem) -> Unit = {},
     val onRefresh: () -> Unit = {},
+    /** « Tout voir » du bandeau : planning de la semaine (ticket 026). */
+    val onSeeAll: () -> Unit = {},
     val onConnect: () -> Unit = {},
     val onOpenProducts: () -> Unit = {},
     val onOpenHistory: () -> Unit = {}
