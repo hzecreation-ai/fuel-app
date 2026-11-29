@@ -1,0 +1,105 @@
+package app.fuel.feature.live
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.fuel.data.db.entity.SessionDetails
+import app.fuel.data.model.IntakeStatus
+import app.fuel.data.model.ProductSnapshot
+import app.fuel.data.model.UserProfile
+import app.fuel.data.repository.ProfileRepository
+import app.fuel.data.repository.SessionRepository
+import app.fuel.reminders.LiveReminders
+import app.fuel.reminders.LiveSessionActions
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/**
+ * Dernière décision « Pris » / « Sauté » prise depuis l'écran, pour le message « Annuler » de 5 s (SEC-4).
+ *
+ * @property previous statut avant l'action (`PENDING` ou `FIRED`), rétabli par « Annuler ».
+ */
+data class LiveDecision(val intakeId: Long, val status: IntakeStatus, val previous: IntakeStatus, val label: String)
+
+/**
+ * Écran « Séance en cours » (RAP-1) : état lu en direct dans Room (séance, prises, produits), actions déléguées au
+ * contrôleur des rappels ([actions]), qui garde alarmes, notifications et service cohérents.
+ *
+ * @param degraded vrai si les rappels risquent d'être en retard (autorisation d'alarme exacte ou notifications
+ * refusées) ; relu à chaque chargement.
+ */
+class LiveSessionViewModel(
+    private val sessionId: Long,
+    sessionRepository: SessionRepository,
+    profileRepository: ProfileRepository,
+    private val actions: LiveSessionActions,
+    private val degraded: () -> Boolean = { false }
+) : ViewModel() {
+    val state: StateFlow<LiveSessionUi> = combine(
+        sessionRepository.details(sessionId),
+        profileRepository.profile
+    ) { details, profile -> uiOf(details, profile) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), LiveSessionUi())
+
+    private val _decision = MutableStateFlow<LiveDecision?>(null)
+
+    /** Message « Prise notée — Annuler » à afficher, puis consommé par [onDecisionShown]. */
+    val decision: StateFlow<LiveDecision?> = _decision.asStateFlow()
+
+    private fun uiOf(details: SessionDetails?, profile: UserProfile): LiveSessionUi {
+        if (details == null) return LiveSessionUi(loading = false, notFound = true)
+        val products = details.items.mapNotNull { item ->
+            runCatching { item.id to ProductSnapshot.fromJson(item.productSnapshotJson) }.getOrNull()
+        }.toMap()
+        return LiveSessionUi(
+            loading = false,
+            session = details.session,
+            intakes = details.orderedIntakes(),
+            products = products,
+            hydration = LiveReminders.hydrationOf(details, profile),
+            degraded = degraded()
+        )
+    }
+
+    fun taken() = decide(IntakeStatus.TAKEN)
+
+    fun skipped() = decide(IntakeStatus.SKIPPED)
+
+    private fun decide(status: IntakeStatus) {
+        val intake = state.value.current ?: return
+        viewModelScope.launch {
+            val previous = actions.decide(sessionId, intake.id, status) ?: return@launch
+            _decision.value = LiveDecision(intake.id, status, previous, intake.label)
+        }
+    }
+
+    /** « Annuler » du message de 5 s : la prise retrouve son statut précédent. */
+    fun undo(decision: LiveDecision) {
+        viewModelScope.launch { actions.undo(sessionId, decision.intakeId, decision.previous) }
+    }
+
+    fun onDecisionShown() {
+        _decision.value = null
+    }
+
+    fun pause() {
+        viewModelScope.launch { actions.pause() }
+    }
+
+    fun resume() {
+        viewModelScope.launch { actions.resume() }
+    }
+
+    /** « Terminer » (appui long 1 s) : séance `DONE`, puis [onFinished] avec son identifiant. */
+    fun finish(onFinished: (Long) -> Unit) {
+        viewModelScope.launch { actions.stop()?.let(onFinished) }
+    }
+
+    private companion object {
+        const val STOP_TIMEOUT_MS = 5_000L
+    }
+}
