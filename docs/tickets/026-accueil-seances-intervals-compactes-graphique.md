@@ -1,6 +1,6 @@
 # Ticket 026 — Accueil : séances Intervals.icu en bandeau horizontal compact avec mini-graphique
 
-- **Statut** : à faire — idée du porteur en test sur S25 (28/11/2026) ; **maquette du designer UX à valider avant le code**
+- **Statut** : en revue — branche `feature/026-vignettes-intervals` ; codé **sans maquette préalable** à la demande du chef de projet (29/11/2026), d’après `docs/design/principes.md` : rendu à valider par le porteur sur les captures (CA5)
 - **Taille** : M
 - **Dépendances** : 022 (section « Séances à venir »), 025 (pré-calcul), 018 (client Intervals)
 - **Réf.** : ENF-10, ENF-12 (originalité)
@@ -21,3 +21,23 @@ La section Intervals.icu de l'accueil prend beaucoup de place (une carte par sé
 - [ ] CA4 : accessibilité : chaque vignette lue d'un seul tenant (« Vélo, 1 h, endurance avec accélérations » ; l'origine Intervals.icu est annoncée une fois par l'en-tête de la section) ; le graphique a une description textuelle ; cibles ≥ 48 dp ; mode sombre.
 - [ ] CA5 : style **original** (pas de copie visuelle d'Intervals.icu : formes, couleurs et mise en page propres à l'appli, ENF-12) ; maquette `docs/design/026-*.md/.svg` validée par le porteur avant code.
 - [ ] Tests : conversion étapes → segments du graphique (répétitions, rampes, absence d'étapes), Compose (bandeau, « Tout voir », semaine).
+
+## Réalisation
+- **Données** (`:network`) : `workout_doc` ajouté aux `fields` demandés. La doc OpenAPI officielle (https://intervals.icu/api/v1/docs, lue le 29/11/2026) le déclare comme **objet libre sans schéma** ; les champs utilisés sont ceux décrits sur le forum officiel (« API access to Intervals.icu ») : `steps[]`, `duration` (s) ou `distance` (m), `reps` + `steps` imbriquées, `ramp`, `freeride`, cibles `power` / `hr` / `pace` (`value` ou `start`/`end`, `units` : `%ftp`, `w`, `power_zone`, `%lthr`, `%hr`, `hr_zone`, `%pace`, `pace_zone` ; sans unité : `%ftp`). `workout_doc` est lu à part (`JsonElement`) : un document inattendu donne un profil vide sans écarter la séance.
+- `WorkoutProfile` (pur, testé) : étapes → `WorkoutSegment` (durée, intensité en % du seuil au début/à la fin) ; répétitions dépliées (bornées à 50, 4 niveaux, 300 segments), rampes gardées, plage sans rampe = milieu, watts → % FTP de l'événement, zones → milieu de zone, FC → zone FC → milieu de zone, étape en distance → durée via la vitesse moyenne de la séance (3 m/s par défaut) ; étape libre/sans cible ⇒ segment neutre. Zones 1-7 (bornes 55/75/90/105/120/150 % FTP), zone dominante (temps) et zone max. `PlannedWorkout.segments` (défaut vide).
+- **Accueil** (`UpcomingTiles.kt`) : bandeau horizontal défilable de 3 vignettes max (112 × 88 dp) + « Tout voir » ; vignette = icône du sport, durée, mini-graphique (pas de logo Intervals.icu). Graphique original : barres à coins arrondis séparées d'1 dp, largeur ∝ durée, hauteur ∝ intensité (plafond 150 %), rampes en trapèze, couleurs de la palette validée (zones 1-2 vert clair, 3 vert sapin, 4 ocre « sous la cible », 5+ rouge ; ambre non utilisé, réservé au ravito) ; sans étapes : barre unie neutre. La hauteur double la couleur (règle couleur des principes).
+- **Semaine** (`UpcomingWeekScreen`, route `home/week`) : aujourd'hui → J+6, séances du jour en vignettes, « Aucune séance » sinon ; même `HomeViewModel` que l'accueil (entrée de pile de l'accueil) ⇒ même cache, **aucune requête de plus** ; tant que rien n'est reçu, « Chargement… » ou l'erreur au lieu d'une semaine vide.
+- Appui sur une vignette (accueil ou semaine) : inchangé (séance enregistrée ⇒ Ravito, sinon résultat direct 022 / pré-calcul 025), logique factorisée dans `FuelApp.upcomingRoute`.
+- Accessibilité minimale : vignette = un seul nœud bouton lu d'un tenant (« Vélo, 1 h 30, Sweet spot 3 × 15, profil zone 3, jusqu'à zone 4. Aujourd'hui 18 h 00. Appuyer pour calculer. »), origine annoncée par l'en-tête de section seulement ; graphique décrit (« profil zone 2, jusqu'à zone 5 » / « profil non détaillé ») ; cibles ≥ 48 dp ; mode sombre via la palette.
+- Retirés (remplacés par le bandeau) : liste de cartes de l'accueil, repli « Voir les N autres », pastilles visuelles (déjà enregistrée, à compléter, course) — l'état reste dit dans la description de la vignette.
+
+## Points à valider par le porteur
+- Rendu visuel (captures `docs/captures/026-bandeau.png`, `026-semaine.png`) faute de maquette préalable.
+- La vignette ne montre ni jour ni heure (conforme au besoin) : le jour n'est visible que dans la semaine.
+- L'inclusion de `workout_doc` dans la réponse filtrée par `fields` n'a pas pu être vérifiée sans clé : sans lui, les vignettes affichent la barre unie (pas d'erreur).
+
+## Comment tester
+- `./gradlew :network:testDebugUnitTest --tests "*WorkoutProfileTest"` (répétitions, rampes, plages, unités, absence d'étapes, document illisible, bornes).
+- `./gradlew :app:testDebugUnitTest --tests "*HomeUpcomingScreenTest"` (bandeau 3 max + « Tout voir », description, cibles, semaine J → J+6 avec jours vides, retour).
+- Captures : `FUEL_CAPTURES_DIR=docs/captures ./gradlew :app:testDebugUnitTest --tests "*UpcomingTilesCaptureTest"`.
+- Sur appareil : accueil connecté à Intervals.icu ⇒ bandeau ; « Tout voir » ⇒ semaine ; appui ⇒ résultat direct.
