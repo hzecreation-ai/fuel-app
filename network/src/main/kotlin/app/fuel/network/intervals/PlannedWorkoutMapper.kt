@@ -8,6 +8,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 /**
  * Événement Intervals.icu (schéma OpenAPI `Event`, champs demandés par `fields`, valeurs nulles omises). Les nombres
@@ -27,7 +28,9 @@ internal data class EventDto(
     @SerialName("icu_training_load") val icuTrainingLoad: Double? = null,
     val distance: Double? = null,
     val indoor: Boolean? = null,
-    @SerialName("carbs_per_hour") val carbsPerHour: Double? = null
+    @SerialName("carbs_per_hour") val carbsPerHour: Double? = null,
+    /** Étapes (ticket 026), lues à part : un document inattendu n'écarte pas la séance. */
+    @SerialName("workout_doc") val workoutDoc: JsonElement? = null
 )
 
 /** Champ à compléter à la main après la sélection (INT-1, « champ manquant »). */
@@ -39,6 +42,7 @@ enum class MissingField { SPORT, DURATION, INTENSITY }
  *
  * @property intensityFactor IF en fraction (0,72), normalisé depuis `icu_intensity` (pourcentage, D5).
  * @property level niveau équivalent (course, trail, ou vélo sans FTP dans le profil).
+ * @property segments étapes à plat pour le mini-graphique de l'accueil (ticket 026) ; vide sans étapes.
  */
 data class PlannedWorkout(
     val id: String,
@@ -55,7 +59,8 @@ data class PlannedWorkout(
     val distanceKm: Double?,
     val trainingLoad: Int?,
     val carbsPerHour: Int?,
-    val missing: Set<MissingField>
+    val missing: Set<MissingField>,
+    val segments: List<WorkoutSegment> = emptyList()
 )
 
 /** Correspondance `Event` → [PlannedWorkout] (table de l'ADR 004). Pure, testée sur fixtures. */
@@ -131,7 +136,12 @@ object PlannedWorkoutMapper {
             distanceKm = event.distance?.takeIf { it > 0 && sport != Sport.CYCLING }?.let { it / 1000.0 },
             trainingLoad = event.icuTrainingLoad?.takeIf { it.isFinite() }?.roundToInt(),
             carbsPerHour = event.carbsPerHour?.takeIf { it > 0 && it.isFinite() }?.roundToInt(),
-            missing = missing
+            missing = missing,
+            segments = WorkoutProfile.segments(
+                event.workoutDoc,
+                ftpWatts = event.icuFtp?.takeIf { it.isFinite() && it > 0 },
+                speedMps = event.distance?.let { d -> event.movingTime?.takeIf { it > 0 }?.let { d / it } }
+            )
         )
     }
 

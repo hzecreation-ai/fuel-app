@@ -56,12 +56,8 @@ import java.util.Locale
 
 private val CARD_SHAPE = RoundedCornerShape(16.dp)
 private val TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("H:mm", Locale.FRANCE)
-private val SPOKEN_TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("H 'h' mm", Locale.FRANCE)
 
-/** Cartes visibles avant « Voir les N autres » (maquette 022). */
-internal const val MAX_VISIBLE_UPCOMING = 5
-
-/** Section « Séances à venir (Intervals.icu) » : états du tableau de la maquette 022 et cartes groupées par jour. */
+/** Section « Séances à venir (Intervals.icu) » : états de la maquette 022, séances en bandeau de vignettes (026). */
 @Composable
 internal fun UpcomingSection(ui: UpcomingUi, actions: HomeActions, onNewSession: () -> Unit, today: LocalDate) {
     val palette = LocalFuelPalette.current
@@ -82,7 +78,8 @@ internal fun UpcomingSection(ui: UpcomingUi, actions: HomeActions, onNewSession:
         when {
             !ui.loaded && ui.error == null -> LoadingSkeletons()
             ui.loaded && ui.items.isEmpty() && ui.error == null -> EmptyState(onNewSession)
-            else -> UpcomingList(ui.items, actions.onOpen, today)
+            ui.items.isEmpty() -> Unit
+            else -> UpcomingStrip(ui.items, today, actions.onOpen, actions.onSeeAll)
         }
     }
 }
@@ -160,15 +157,14 @@ private fun ErrorBanner(error: UpcomingError, ui: UpcomingUi, actions: HomeActio
 private fun LoadingSkeletons() {
     val palette = LocalFuelPalette.current
     val label = stringResource(R.string.upcoming_loading)
-    Column(
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.clearAndSetSemantics { contentDescription = label }
     ) {
-        repeat(3) {
+        repeat(MAX_STRIP_TILES) {
             Box(
                 Modifier
-                    .fillMaxWidth()
-                    .height(72.dp)
+                    .size(width = 112.dp, height = 88.dp)
                     .clip(CARD_SHAPE)
                     .background(palette.skeleton)
             )
@@ -185,170 +181,6 @@ private fun EmptyState(onNewSession: () -> Unit) {
             Text(stringResource(R.string.home_new_session), color = palette.primary)
         }
     }
-}
-
-@Composable
-private fun UpcomingList(items: List<UpcomingItem>, onOpen: (UpcomingItem) -> Unit, today: LocalDate) {
-    val palette = LocalFuelPalette.current
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    val visible = if (expanded) items else items.take(MAX_VISIBLE_UPCOMING)
-    var previous: DayHeader? = null
-    visible.forEach { item ->
-        val header = DayHeader.of(item.workout.start?.toLocalDate(), today)
-        if (header != previous) {
-            Text(
-                header.text(),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                color = palette.primary,
-                modifier = Modifier.padding(top = 4.dp)
-            )
-            previous = header
-        }
-        UpcomingCard(item, header, onClick = { onOpen(item) })
-    }
-    val hidden = items.size - MAX_VISIBLE_UPCOMING
-    if (hidden > 0) {
-        TextButton(onClick = { expanded = !expanded }, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(
-                if (expanded) {
-                    stringResource(R.string.upcoming_show_less)
-                } else {
-                    pluralStringResource(R.plurals.upcoming_show_more, hidden, hidden)
-                },
-                color = palette.primary
-            )
-        }
-    }
-}
-
-@Composable
-private fun DayHeader.text(): String = when (this) {
-    DayHeader.Today -> stringResource(R.string.upcoming_today)
-    DayHeader.Tomorrow -> stringResource(R.string.upcoming_tomorrow)
-    DayHeader.Unknown -> stringResource(R.string.upcoming_no_date)
-    is DayHeader.Date -> text
-}
-
-/**
- * Carte d'une séance planifiée : un seul nœud cliquable ≥ 72 dp, lu d'un seul tenant (UI-2) ; nom, sport, heure,
- * durée et intensité seulement — aucun chiffre de glucides, d'eau ni de sodium (CA2, UI-1).
- */
-@Composable
-private fun UpcomingCard(item: UpcomingItem, header: DayHeader, onClick: () -> Unit) {
-    val palette = LocalFuelPalette.current
-    val resources = LocalResources.current
-    val workout = item.workout
-    val name = workout.name ?: stringResource(R.string.intervals_unnamed)
-    val sport = workout.sport?.let { stringResource(it.labelRes()) } ?: workout.typeLabel
-        ?: stringResource(R.string.intervals_sport_unknown)
-    val time = workout.start?.let { TIME_FORMAT.format(it) } ?: stringResource(R.string.intervals_no_start)
-    val duration = workout.durationMinutes?.let { SessionFormat.duration(resources, it.toDouble()) }
-        ?: stringResource(R.string.intervals_no_duration)
-    val intensity = workout.intensityFactor?.let {
-        stringResource(R.string.intervals_if, SessionFormat.number(it, 2))
-    } ?: workout.level?.let {
-        stringResource(R.string.upcoming_level, stringResource(it.shortLabelRes()).lowercase(Locale.FRANCE))
-    } ?: stringResource(R.string.intervals_no_intensity)
-    val details = listOf(sport, time, duration, intensity).joinToString(" · ")
-    val race = workout.raceLetter()
-    val spoken = buildList {
-        add(
-            stringResource(
-                R.string.upcoming_card_description,
-                header.text(),
-                workout.start?.let { SPOKEN_TIME_FORMAT.format(it) } ?: time,
-                name,
-                sport.lowercase(Locale.FRANCE),
-                duration,
-                intensity
-            )
-        )
-        add(stringResource(R.string.origin_intervals) + ".")
-        race?.let { add(stringResource(R.string.upcoming_card_race, it)) }
-        add(
-            stringResource(
-                when {
-                    item.savedSessionId != null -> R.string.upcoming_card_saved
-                    item.needsInput -> R.string.upcoming_card_needs_input
-                    else -> R.string.upcoming_card_calculate
-                }
-            )
-        )
-    }.joinToString(" ")
-    Surface(
-        shape = CARD_SHAPE,
-        color = palette.surface,
-        contentColor = palette.onSurface,
-        border = BorderStroke(1.dp, palette.outline),
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 72.dp)
-            .clip(CARD_SHAPE)
-            .clickable(role = Role.Button, onClick = onClick)
-            .clearAndSetSemantics {
-                contentDescription = spoken
-                role = Role.Button
-                onClick { onClick().let { true } }
-            }
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    name,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(details, fontSize = 14.sp, color = palette.onSurfaceVariant)
-            }
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.padding(start = 8.dp)
-            ) {
-                IntervalsLogo(Modifier.size(20.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)) {
-                    race?.let {
-                        Pill(stringResource(R.string.upcoming_race, it), palette.tertiary, palette.onTertiary)
-                    }
-                    when {
-                        item.savedSessionId != null -> Pill(
-                            stringResource(R.string.upcoming_saved),
-                            palette.primaryContainer,
-                            palette.onPrimaryContainer
-                        )
-
-                        item.needsInput -> Pill(
-                            stringResource(R.string.upcoming_needs_input),
-                            palette.belowTargetContainer,
-                            palette.belowTarget
-                        )
-
-                        race == null -> Text("›", fontSize = 22.sp, color = palette.onSurfaceVariant)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Pill(text: String, container: Color, content: Color) {
-    Text(
-        text,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.Medium,
-        color = content,
-        modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(container)
-            .padding(horizontal = 10.dp, vertical = 4.dp)
-    )
 }
 
 /** Accès rapides (maquette 022, section C) ; « Nouvelle séance » est déjà le bouton principal en tête. */

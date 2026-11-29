@@ -59,6 +59,8 @@ import app.fuel.feature.fueling.ScheduleViewModel
 import app.fuel.feature.home.HomeActions
 import app.fuel.feature.home.HomeScreen
 import app.fuel.feature.home.HomeViewModel
+import app.fuel.feature.home.UpcomingItem
+import app.fuel.feature.home.UpcomingWeekScreen
 import app.fuel.feature.onboarding.AppGate
 import app.fuel.feature.onboarding.AppViewModel
 import app.fuel.feature.onboarding.OnboardingRoute
@@ -78,6 +80,7 @@ import app.fuel.feature.settings.ProfileRoute
 import app.fuel.feature.settings.ProfileViewModel
 import app.fuel.feature.settings.SettingsScreen
 import app.fuel.reminders.debug.ReminderPocScreen
+import java.time.LocalDate
 
 /** Onglets de la barre du bas (architecture §7). */
 enum class TopLevelDestination(
@@ -211,22 +214,7 @@ fun MainScaffold() {
                             }
                         )
                     } else if (destination == TopLevelDestination.HOME) {
-                        val container = appContainer()
-                        val home: HomeViewModel = viewModel(
-                            factory = viewModelFactory {
-                                initializer {
-                                    HomeViewModel(
-                                        container.data.sessionRepository,
-                                        container.data.planTemplateRepository,
-                                        // Ticket 022 : séances à venir Intervals.icu.
-                                        upcomingRepository = container.upcomingWorkouts,
-                                        profileRepository = container.data.profileRepository,
-                                        // Ticket 025 : pré-calcul des séances à venir.
-                                        precalculator = container.sessionPrecalculator
-                                    )
-                                }
-                            }
-                        )
+                        val home: HomeViewModel = viewModel(factory = homeViewModelFactory(appContainer()))
                         val planned by home.planned.collectAsStateWithLifecycle()
                         val templates by home.templates.collectAsStateWithLifecycle()
                         val upcoming by home.upcoming.collectAsStateWithLifecycle()
@@ -237,17 +225,10 @@ fun MainScaffold() {
                         HomeScreen(
                             upcoming = upcoming,
                             actions = HomeActions(
-                                onOpen = { item ->
-                                    val saved = item.savedSessionId
-                                    // CA4 : séance déjà enregistrée ⇒ on l'ouvre (pas de doublon).
-                                    val route = if (saved != null) {
-                                        fuelingRoute(saved)
-                                    } else {
-                                        intervalsSessionRoute(item.workout.id)
-                                    }
-                                    navController.navigate(route)
-                                },
+                                onOpen = { item -> navController.navigate(upcomingRoute(item)) },
                                 onRefresh = home::refresh,
+                                // Ticket 026 : « Tout voir » ⇒ planning de la semaine.
+                                onSeeAll = { navController.navigate(HOME_WEEK_ROUTE) },
                                 onConnect = { navController.navigate(SETTINGS_INTERVALS_ROUTE) },
                                 onOpenProducts = { navigateToTab(navController, TopLevelDestination.PRODUCTS) },
                                 onOpenHistory = { navigateToTab(navController, TopLevelDestination.HISTORY) }
@@ -539,6 +520,18 @@ fun MainScaffold() {
             composable(SETTINGS_ABOUT_ROUTE) {
                 AboutScreen(onBack = { navController.popBackStack() })
             }
+            composable(HOME_WEEK_ROUTE) { entry ->
+                // Ticket 026 : même ViewModel (et même cache) que l'accueil, donc aucune requête de plus (CA3).
+                val homeEntry = remember(entry) { navController.getBackStackEntry(TopLevelDestination.HOME.route) }
+                val home: HomeViewModel = viewModel(homeEntry, factory = homeViewModelFactory(appContainer()))
+                val upcoming by home.upcoming.collectAsStateWithLifecycle()
+                UpcomingWeekScreen(
+                    ui = upcoming,
+                    today = LocalDate.now(),
+                    onOpen = { item -> navController.navigate(upcomingRoute(item)) },
+                    onBack = { navController.popBackStack() }
+                )
+            }
             if (BuildConfig.DEBUG) {
                 composable(REMINDERS_POC_ROUTE) {
                     ReminderPocScreen(appContainer().reminderController)
@@ -547,6 +540,26 @@ fun MainScaffold() {
         }
     }
 }
+
+/** Accueil : séances à venir (ticket 022), pré-calcul (025) ; partagé avec la semaine (026). */
+private fun homeViewModelFactory(container: AppContainer) = viewModelFactory {
+    initializer {
+        HomeViewModel(
+            container.data.sessionRepository,
+            container.data.planTemplateRepository,
+            upcomingRepository = container.upcomingWorkouts,
+            profileRepository = container.data.profileRepository,
+            precalculator = container.sessionPrecalculator
+        )
+    }
+}
+
+/** Appui sur une séance à venir : séance déjà enregistrée ouverte (022 CA4), sinon résultat calculé (CA3). */
+private fun upcomingRoute(item: UpcomingItem): String =
+    item.savedSessionId?.let { fuelingRoute(it) } ?: intervalsSessionRoute(item.workout.id)
+
+/** Planning de la semaine Intervals.icu (« Tout voir », ticket 026), sous-écran de l'onglet Accueil. */
+private const val HOME_WEEK_ROUTE = "home/week"
 
 private const val SETTINGS_PROFILE_ROUTE = "settings/profile"
 private const val SETTINGS_ABOUT_ROUTE = "settings/about"
