@@ -61,6 +61,7 @@ class LiveSessionViewModel(
             intakes = details.orderedIntakes(),
             products = products,
             hydration = LiveReminders.hydrationOf(details, profile),
+            intervalMin = LiveReminders.intervalOf(details.session, profile),
             degraded = degraded()
         )
     }

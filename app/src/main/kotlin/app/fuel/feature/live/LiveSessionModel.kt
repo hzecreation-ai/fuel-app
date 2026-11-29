@@ -9,8 +9,11 @@ import app.fuel.data.model.UserProfile
 import app.fuel.engine.schedule.HydrationTrack
 import app.fuel.reminders.ReminderPlan
 
-/** État d'un cumul par rapport à la cible du moment (design 015, SEC-5 : toujours doublé d'un mot). */
-enum class ProgressState { OK, BEHIND, AHEAD }
+/**
+ * État d'un cumul par rapport à la cible du moment (design 015, SEC-5 : toujours doublé d'un mot). [BY_THIRST] :
+ * aucun plan de boisson (sortie courte, « à la soif ») : ni cible ni état, l'écran affiche « À la soif ».
+ */
+enum class ProgressState { OK, BEHIND, AHEAD, BY_THIRST }
 
 /** Réalisé et cible à l'instant pour un nutriment. */
 data class NutrientProgress(val realized: Double, val target: Double, val state: ProgressState)
@@ -33,7 +36,8 @@ data class LiveSessionUi(
     val intakes: List<ScheduledIntakeEntity> = emptyList(),
     val products: Map<Long, ProductSnapshot> = emptyMap(),
     val hydration: HydrationTrack? = null,
-    val degraded: Boolean = false
+    val degraded: Boolean = false,
+    val intervalMin: Int = UserProfile.DEFAULT_REMINDER_INTERVAL_MIN
 ) {
     val paused: Boolean get() = session?.status == SessionStatus.PAUSED
 
@@ -45,6 +49,12 @@ data class LiveSessionUi(
     /** Prises notifiées restées sans réponse, hors la prise courante (ligne « 1 prise sans réponse »). */
     val unanswered: Int get() = intakes.count { it.status == IntakeStatus.FIRED } -
         if (current?.status == IntakeStatus.FIRED) 1 else 0
+
+    /**
+     * Prises manquées (rattrapage refusé après plus de 5 min, recette PO point 2) : « N prises manquées — ne pas
+     * rattraper, reprenez au rythme prévu ».
+     */
+    val missed: Int get() = intakes.count { it.status == IntakeStatus.MISSED }
 }
 
 /** Calculs de l'écran « Séance en cours », purs et testés en JVM. */
@@ -78,14 +88,21 @@ object LiveSessionModel {
         session: SessionEntity,
         intakes: List<ScheduledIntakeEntity>,
         hydration: HydrationTrack?,
-        nowMs: Long
+        nowMs: Long,
+        intervalMin: Int = session.intakeIntervalMin ?: UserProfile.DEFAULT_REMINDER_INTERVAL_MIN
     ): LiveProgress {
         val minutes = (elapsedMs(session, nowMs) / MS_PER_MINUTE).coerceAtMost(session.durationMin.toDouble())
         val hours = minutes / MINUTES_PER_HOUR
         val fraction = if (session.durationMin > 0) (minutes / session.durationMin).coerceIn(0.0, 1.0) else 0.0
         val track = hydration?.takeIf { it.planned }
         val taken = intakes.filter { it.status == IntakeStatus.TAKEN }
-        val intervalHours = (session.intakeIntervalMin ?: UserProfile.DEFAULT_REMINDER_INTERVAL_MIN) / MINUTES_PER_HOUR
+        // M3 : même intervalle que les rappels (`LiveReminders.intervalOf`, figé au démarrage).
+        val intervalHours = intervalMin / MINUTES_PER_HOUR
+        // Décision du porteur (29/11) : sans plan de boisson, l'eau est « à la soif » (ni cible ni retard) ; de même
+        // pour le sodium quand aucune prise n'en apporte (il ne viendrait que de la boisson).
+        val byThirst = NutrientProgress(0.0, 0.0, ProgressState.BY_THIRST)
+        val noDrinkPlan = track == null
+        val sodiumByThirst = noDrinkPlan && intakes.none { it.sodiumMg > 0.0 }
         fun of(realized: Double, ratePerHour: Double): NutrientProgress {
             val target = ratePerHour * hours
             val tolerance = ratePerHour * intervalHours
@@ -99,8 +116,16 @@ object LiveSessionModel {
         }
         return LiveProgress(
             carbs = of(taken.sumOf { it.carbsG } + (track?.carbsGrams ?: 0.0) * fraction, session.targetCarbsGph),
-            water = of(taken.sumOf { it.waterMl } + (track?.totalMl ?: 0.0) * fraction, session.targetWaterMlph),
-            sodium = of(taken.sumOf { it.sodiumMg } + (track?.sodiumMg ?: 0.0) * fraction, session.targetSodiumMgph)
+            water = if (noDrinkPlan) {
+                byThirst
+            } else {
+                of(taken.sumOf { it.waterMl } + track.totalMl * fraction, session.targetWaterMlph)
+            },
+            sodium = if (sodiumByThirst) {
+                byThirst
+            } else {
+                of(taken.sumOf { it.sodiumMg } + (track?.sodiumMg ?: 0.0) * fraction, session.targetSodiumMgph)
+            }
         )
     }
 }

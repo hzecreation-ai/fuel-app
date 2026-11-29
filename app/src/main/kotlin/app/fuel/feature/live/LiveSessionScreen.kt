@@ -211,6 +211,14 @@ private fun ActiveContent(
             color = palette.onSurfaceVariant
         )
     }
+    if (ui.missed > 0) {
+        // Recette PO point 2 : après des prises manquées, ne pas rattraper.
+        Text(
+            pluralStringResource(R.plurals.live_missed, ui.missed, ui.missed),
+            fontSize = 16.sp,
+            color = palette.belowTarget
+        )
+    }
     DecisionButtons(current, ui.paused, actions, palette)
     ProgressSection(ui, session, nowMs, palette)
     BottomBar(ui.paused, actions, palette)
@@ -438,7 +446,7 @@ private fun DecisionButtons(
 
 @Composable
 private fun ProgressSection(ui: LiveSessionUi, session: SessionEntity, nowMs: Long, palette: FuelPalette) {
-    val progress = LiveSessionModel.progress(session, ui.intakes, ui.hydration, nowMs)
+    val progress = LiveSessionModel.progress(session, ui.intakes, ui.hydration, nowMs, ui.intervalMin)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             stringResource(
@@ -456,10 +464,15 @@ private fun ProgressSection(ui: LiveSessionUi, session: SessionEntity, nowMs: Lo
 
 @Composable
 private fun ProgressBar(label: String, valueRes: Int, value: NutrientProgress, palette: FuelPalette) {
+    if (value.state == ProgressState.BY_THIRST) {
+        ByThirstRow(label, palette)
+        return
+    }
     val (stateRes, color) = when (value.state) {
         ProgressState.OK -> R.string.live_state_ok to Color(0xFF7DD99A)
         ProgressState.BEHIND -> R.string.live_state_behind to palette.belowTarget
         ProgressState.AHEAD -> R.string.live_state_ahead to palette.onSurfaceVariant
+        ProgressState.BY_THIRST -> R.string.live_by_thirst to palette.onSurfaceVariant
     }
     val valueText =
         stringResource(valueRes, value.realized.roundToLong().toString(), value.target.roundToLong().toString())
@@ -622,3 +635,16 @@ private fun HoldToFinish(onFinish: () -> Unit, palette: FuelPalette, modifier: M
 }
 
 private const val HELP_DELAY_MS = 3_000L
+
+/** Sans plan de boisson (décision du porteur, 29/11) : « À la soif », sans cible, sans état ni barre. */
+@Composable
+private fun ByThirstRow(label: String, palette: FuelPalette) {
+    val byThirst = stringResource(R.string.live_by_thirst)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.clearAndSetSemantics { contentDescription = "$label, $byThirst" }
+    ) {
+        Text(label, fontSize = 18.sp, color = palette.onSurface, modifier = Modifier.weight(1f))
+        Text(byThirst, fontSize = 18.sp, color = palette.onSurfaceVariant)
+    }
+}
