@@ -1,14 +1,19 @@
 package app.fuel.feature.home
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -36,6 +41,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -77,9 +84,15 @@ import kotlinx.coroutines.launch
 
 /**
  * Séance prévue affichée sur l'accueil ; [hasPlan] : un plan de ravito y est déjà enregistré (revue 013, M9) ;
- * [scheduleOutdated] : ses horaires de prises ont été effacés par une modification des besoins (ticket 023).
+ * [scheduleOutdated] : ses horaires de prises ont été effacés par une modification des besoins (ticket 023) ;
+ * [plan] : produits du plan, montrés en icônes sur la carte (ticket 031, CA1).
  */
-data class PlannedSession(val session: SessionEntity, val hasPlan: Boolean, val scheduleOutdated: Boolean = false)
+data class PlannedSession(
+    val session: SessionEntity,
+    val hasPlan: Boolean,
+    val scheduleOutdated: Boolean = false,
+    val plan: List<PlanPreviewItem> = emptyList()
+)
 
 /**
  * Séance planifiée Intervals.icu affichée sur l'accueil (ticket 022), **sans aucun résultat de calcul** (CA2).
@@ -151,7 +164,8 @@ class HomeViewModel(
                                     hasPlan = hasPlan,
                                     // Horaires déjà calculés une fois (intervalle connu), puis effacés (ticket 023).
                                     scheduleOutdated = hasPlan && details?.intakes?.isEmpty() == true &&
-                                        details.session.intakeIntervalMin != null
+                                        details.session.intakeIntervalMin != null,
+                                    plan = details?.items?.let(PlanPreviews::itemsOf).orEmpty()
                                 )
                             }
                     }
@@ -272,10 +286,10 @@ data class HomeActions(
 )
 
 /**
- * Accueil (architecture §7, maquette 022) : « Nouvelle séance », séances à venir Intervals.icu (groupées par jour,
- * sans calcul affiché), séances prévues avec « Composer le ravito » / « Horaires des prises » et leur origine,
- * modèles, accès rapides. Tirer pour rafraîchir recharge les séances Intervals.icu. La séance en cours viendra avec
- * le ticket 015.
+ * Accueil (architecture §7, maquette 022, revu au ticket 031) : séances à venir Intervals.icu en vignettes (026,
+ * sans calcul affiché), séances prévues avec les icônes de leur plan ou l'invitation « Composer le ravito » et leur
+ * origine, modèles, puis accès rapides (« Nouvelle séance », produits, historique). Tirer pour rafraîchir recharge
+ * les séances Intervals.icu. La séance en cours viendra en tête avec le ticket 015.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -311,8 +325,10 @@ fun HomeScreen(
             .fillMaxSize()
             .background(palette.background)
     ) {
+        // Ticket 031, CA2 : marges 16 dp, 24 dp entre sections, 12 dp entre cartes (principes.md) ; ordre : séance en
+        // cours (ticket 015, à venir), séances Intervals.icu en vignettes, séances prévues, modèles, accès rapides.
         Column(
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(SECTION_SPACING),
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
@@ -321,7 +337,9 @@ fun HomeScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(R.string.home_title),
-                    style = MaterialTheme.typography.headlineSmall,
+                    // Titre d'écran : 22 sp Medium.
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Medium,
                     color = palette.onSurface,
                     modifier = Modifier
                         .weight(1f)
@@ -337,36 +355,24 @@ fun HomeScreen(
                     }
                 }
             }
-            Text(
-                stringResource(R.string.home_new_session_hint),
-                style = MaterialTheme.typography.bodyLarge,
-                color = palette.onSurface
-            )
-            Button(
-                onClick = onNewSession,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp)
-            ) {
-                Text(stringResource(R.string.home_new_session))
-            }
             if (upcoming.available) {
                 UpcomingSection(upcoming, actions, onNewSession, today)
             }
             if (planned.isNotEmpty()) {
-                SectionHeading(R.string.home_planned_title)
-                planned.forEach { item ->
-                    PlannedSessionCard(item, onCompose, onSchedule, onEditSession) {
-                        pendingDelete =
-                            it
+                Column(verticalArrangement = Arrangement.spacedBy(CARD_SPACING)) {
+                    SectionHeading(R.string.home_planned_title)
+                    planned.forEach { item ->
+                        PlannedSessionCard(item, onCompose, onSchedule, onEditSession) { pendingDelete = it }
                     }
                 }
             }
             if (templates.isNotEmpty()) {
-                SectionHeading(R.string.home_templates_title)
-                templates.forEach { template -> TemplateCard(template, onNewSessionFromTemplate) }
+                Column(verticalArrangement = Arrangement.spacedBy(CARD_SPACING)) {
+                    SectionHeading(R.string.home_templates_title)
+                    templates.forEach { template -> TemplateCard(template, onNewSessionFromTemplate) }
+                }
             }
-            QuickAccess(actions)
+            QuickAccess(actions, onNewSession)
         }
     }
 }
@@ -412,19 +418,18 @@ private fun PlannedSessionCard(
     )
     val fromIntervals = session.origin == SessionOrigin.INTERVALS
     val origin = stringResource(if (fromIntervals) R.string.origin_intervals else R.string.origin_manual)
-    val planState = stringResource(if (item.hasPlan) R.string.home_plan_ready else R.string.home_plan_none)
-    val action = stringResource(R.string.home_compose_for, summary)
     Card(
+        shape = CARD_SHAPE,
         colors = CardDefaults.cardColors(containerColor = palette.surface, contentColor = palette.onSurface),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
                     // CA8 : l'origine est lue avec le résumé (« … Séance Intervals.icu » / « Séance créée à la main »).
                     Text(
                         summary,
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.semantics { contentDescription = "$summary. $origin" }
                     )
                     session.originName?.takeIf { fromIntervals }?.let {
@@ -439,44 +444,18 @@ private fun PlannedSessionCard(
                     )
                 }
             }
-            Text(
-                planState,
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.onSurfaceVariant
-            )
-            if (item.scheduleOutdated) {
-                Text(
-                    stringResource(R.string.home_schedule_outdated),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.onSurface
-                )
-            }
-            OutlinedButton(
-                onClick = { onCompose(session.id) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp)
-                    .heightIn(min = 48.dp)
-                    .semantics { contentDescription = action }
-            ) { Text(stringResource(R.string.home_compose)) }
             if (item.hasPlan) {
-                // Horaires des prises de la séance enregistrée (ticket 014).
-                val scheduleAction = stringResource(R.string.home_schedule_for, summary)
-                OutlinedButton(
-                    onClick = { onSchedule(session.id) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp)
-                        .heightIn(min = 48.dp)
-                        .semantics { contentDescription = scheduleAction }
-                ) { Text(stringResource(R.string.home_schedule)) }
+                PlannedWithPlan(item, summary, onCompose, onSchedule)
+            } else {
+                PlannedWithoutPlan(session.id, summary, onCompose)
             }
             // Ticket 023 : formulaire pré-rempli (mise à jour sur la même séance) ; suppression confirmée (CA7).
             val editAction = stringResource(R.string.session_edit_for, summary)
             val deleteAction = stringResource(R.string.session_delete_for, summary)
-            Row(Modifier.padding(top = 4.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(
                     onClick = { onEdit(session.id) },
+                    colors = ButtonDefaults.textButtonColors(contentColor = palette.primary),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)
@@ -484,7 +463,7 @@ private fun PlannedSessionCard(
                 ) { Text(stringResource(R.string.session_edit)) }
                 TextButton(
                     onClick = { onDelete(session.id) },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    colors = ButtonDefaults.textButtonColors(contentColor = palette.error),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)
@@ -493,6 +472,84 @@ private fun PlannedSessionCard(
             }
         }
     }
+}
+
+/**
+ * Séance prévue avec un plan (ticket 031, CA1) : icônes des produits du plan (repli sur « Plan de ravito prêt » si
+ * aucun n'est lisible), puis « Modifier le ravito » et « Horaires des prises » (ticket 014).
+ */
+@Composable
+private fun PlannedWithPlan(
+    item: PlannedSession,
+    summary: String,
+    onCompose: (Long) -> Unit,
+    onSchedule: (Long) -> Unit
+) {
+    val palette = LocalFuelPalette.current
+    val id = item.session.id
+    if (item.plan.isNotEmpty()) {
+        PlanIconsRow(item.plan)
+    } else {
+        Text(
+            stringResource(R.string.home_plan_ready),
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.onSurfaceVariant
+        )
+    }
+    if (item.scheduleOutdated) {
+        Text(
+            stringResource(R.string.home_schedule_outdated),
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.onSurface
+        )
+    }
+    val editPlan = stringResource(R.string.home_edit_plan_for, summary)
+    val scheduleAction = stringResource(R.string.home_schedule_for, summary)
+    val colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.primary)
+    val border = BorderStroke(1.dp, palette.primary)
+    // Même hauteur pour les deux boutons, même si un libellé passe sur deux lignes.
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
+        OutlinedButton(
+            onClick = { onCompose(id) },
+            colors = colors,
+            border = border,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .heightIn(min = 48.dp)
+                .semantics { contentDescription = editPlan }
+        ) { Text(stringResource(R.string.home_edit_plan), textAlign = TextAlign.Center) }
+        OutlinedButton(
+            onClick = { onSchedule(id) },
+            colors = colors,
+            border = border,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .heightIn(min = 48.dp)
+                .semantics { contentDescription = scheduleAction }
+        ) { Text(stringResource(R.string.home_schedule), textAlign = TextAlign.Center) }
+    }
+}
+
+/** Séance prévue sans plan (ticket 031, CA1) : invitation « Composer le ravito », en ambre (réservé au ravito). */
+@Composable
+private fun PlannedWithoutPlan(sessionId: Long, summary: String, onCompose: (Long) -> Unit) {
+    val palette = LocalFuelPalette.current
+    val action = stringResource(R.string.home_compose_for, summary)
+    Text(
+        stringResource(R.string.home_plan_none),
+        style = MaterialTheme.typography.bodyMedium,
+        color = palette.onSurfaceVariant
+    )
+    Button(
+        onClick = { onCompose(sessionId) },
+        colors = ButtonDefaults.buttonColors(containerColor = palette.tertiary, contentColor = palette.onTertiary),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .semantics { contentDescription = action }
+    ) { Text(stringResource(R.string.home_compose)) }
 }
 
 @Composable
@@ -507,6 +564,7 @@ private fun TemplateCard(template: PlanTemplateWithItems, onNewSession: (PlanTem
     )
     val action = stringResource(R.string.home_template_new_session_for, template.template.name)
     Card(
+        shape = CARD_SHAPE,
         colors = CardDefaults.cardColors(containerColor = palette.surface, contentColor = palette.onSurface),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -514,6 +572,8 @@ private fun TemplateCard(template: PlanTemplateWithItems, onNewSession: (PlanTem
             Text(summary, style = MaterialTheme.typography.bodyLarge)
             OutlinedButton(
                 onClick = { onNewSession(template) },
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.primary),
+                border = BorderStroke(1.dp, palette.primary),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 8.dp)
@@ -525,3 +585,8 @@ private fun TemplateCard(template: PlanTemplateWithItems, onNewSession: (PlanTem
 }
 
 private val START_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM HH:mm", Locale.FRANCE)
+
+/** Espacements et rayon des cartes (`docs/design/principes.md`, ticket 031). */
+private val SECTION_SPACING = 24.dp
+private val CARD_SPACING = 12.dp
+private val CARD_SHAPE = RoundedCornerShape(16.dp)

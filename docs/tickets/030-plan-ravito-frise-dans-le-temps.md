@@ -1,6 +1,6 @@
 # Ticket 030 — Présentation visuelle du plan de ravito : frise dans le temps avec icônes des produits
 
-- **Statut** : en revue — branche `feature/030-frise-ravito` (29/11/2026) ; demande du porteur (29/11/2026) ; **par le temps, pas par la distance** (décision du porteur, 29/11) ; capture validée par le porteur avant merge
+- **Statut** : terminé — fusionné dans develop (PR #18, 29/11/2026), captures validées par le porteur le 29/11 ; **par le temps, pas par la distance** (décision du porteur, 29/11)
 - **Taille** : M
 - **Dépendances** : 014 (horaires), 028 (boissons/hydratation), 029 (types de produits), 026 (style des graphiques)
 - **Réf.** : RAV-4, ENF-10, ENF-12
