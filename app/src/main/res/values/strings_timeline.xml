@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Frise du plan de ravito dans le temps (ticket 030). -->
+<resources>
+    <string name="timeline_view_timeline">Frise</string>
+    <string name="timeline_view_list">Liste</string>
+    <plurals name="timeline_description">
+        <item quantity="one">Frise de la séance, de 0:00 à %1$s : %2$d prise.</item>
+        <item quantity="many">Frise de la séance, de 0:00 à %1$s : %2$d prises.</item>
+        <item quantity="other">Frise de la séance, de 0:00 à %1$s : %2$d prises.</item>
+    </plurals>
+    <string name="timeline_hint">Touchez une prise pour voir son détail. Faites glisser la frise pour la parcourir.</string>
+    <string name="timeline_point">Prise à %1$s · %2$s : %3$s. Afficher le détail.</string>
+    <string name="timeline_point_grouped">Prises regroupées (%1$d) à partir de %2$s · %3$s : %4$s. Afficher le détail.</string>
+    <string name="timeline_point_selected">Détail affiché</string>
+    <string name="timeline_more_products">+%1$d</string>
+    <string name="timeline_quantity">×%1$s</string>
+    <string name="timeline_detail_title">%1$s · %2$s : %3$s</string>
+    <string name="timeline_detail_drink">+ boire</string>
+    <string name="timeline_detail_sip">Boire aussi ~%1$s mL (2 à 4 gorgées).</string>
+    <string name="timeline_detail_bottle_done">Bidon %1$d (%2$s mL) fini vers %3$s.</string>
+    <string name="timeline_detail_flask_done">Flasque %1$d (%2$s mL) finie vers %3$s.</string>
+    <string name="timeline_detail_close">Fermer le détail</string>
+    <string name="timeline_bottle_marker">Bidon %1$d : fini vers %2$s (%3$s)</string>
+    <string name="timeline_flask_marker">Flasque %1$d : finie vers %2$s (%3$s)</string>
+    <string name="timeline_legend_bottle">Sous la frise : boisson bue en continu, ~%1$s mL toutes les %2$s min ; chaque pastille numérotée marque un bidon fini.</string>
+    <string name="timeline_legend_flask">Sous la frise : boisson bue en continu, ~%1$s mL toutes les %2$s min ; chaque pastille numérotée marque une flasque finie.</string>
+</resources>

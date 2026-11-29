@@ -950,3 +950,34 @@ QA du 29/11/2026, branche `feature/032-icone-produit` (1b283d3). CA3 vérifié p
 - Rouge d'accent = couleur d'erreur (rose clair en sombre) : choix à valider par le PO/designer.
 - Frise (030), accueil (031), séance en cours (015), export/import (017) : à vérifier dans leurs tickets.
 - Icône modifiée d'un produit déjà présent dans un plan non enregistré : non répercutée (même cause que BUG-031, comportement préexistant).
+
+## 17. Frise du plan de ravito (030) — CA1 à CA4
+
+QA du 29/11/2026, branche `feature/030-frise-ravito` (7c4da2c). Tests du développeur : `ScheduleTimelineTest` (14, JVM), `ScheduleTimelineScreenTest` (5, Compose), captures `ScheduleTimelineCaptureTest`.
+
+### 17.1 Cas automatiques
+
+| Id | Test | Cas |
+|---|---|---|
+| QA-FR00 | `ScheduleTimelineTest`, `ScheduleTimelineScreenTest` (dev) | 3 h défilante, séance courte, prises à 0:00 / fin / hors séance, décalage puis regroupement, 48 h comprimée, graduations ; frise par défaut + bascule, détail au toucher, fermeture, icône principale, prise relue |
+| QA-FR01 | `ScheduleTimelineLayoutQaTest` | 6 h 30, prises toutes les 20 min + 4 pastilles à 1–3 min d'une prise : 3,2 dp/min, frise > 1 200 dp, pastilles sur la 2ᵉ rangée, aucun regroupement ni chevauchement, arrivée 6:30 graduée |
+| QA-FR02 | `ScheduleTimelineLayoutQaTest` | 10 h, une prise toutes les 5 min : regroupements, aucune prise perdue ni en double, points dans l'ordre du temps |
+| QA-FR03 | `ScheduleTimelineLayoutQaTest` | prises à 0:00, 0:01, 2:59 et 3:00 : points entiers dans la frise (bords), 0:00 et arrivée graduées |
+| QA-FR04 | `ScheduleTimelineLayoutQaTest` | départ 23:30 (Europe/Paris) : 23:30, 00:10, 02:30, 05:30 |
+| QA-FR05 | `ScheduleTimelineLayoutQaTest` | aucune prise ; prise NaN : frise vide valide, graduations présentes |
+| QA-FR06 | `ScheduleTimelineQaTest` | écran, 6 h 40 avec trois prises à 1 min d'écart : un point regroupé (« Prises regroupées (2) »), détail des deux prises ; dernière prise atteinte par défilement horizontal ; « 6:40 » gradué |
+| QA-FR07 | — | départ inconnu : **retiré** (revue 030, point 6 : `startAtMs` non nul, le départ prévu d'une séance est toujours connu ; branche supprimée) |
+| QA-FR08 | `ScheduleTimelineQaTest` | écran, départ 23:30 : graduations 23:30 … 02:30, détail d'une prise après minuit |
+| QA-FR09 | `ScheduleTimelineQaTest` | suppression de la prise sélectionnée depuis le détail : détail refermé, aucun autre détail ouvert, un point de moins |
+| QA-FR10 | `ScheduleTimelineQaTest` (`@Ignore` BUG-034) | détail ouvert sur la frise, suppression d'une prise antérieure dans la liste, retour frise : le détail d'une **autre** prise s'ouvre |
+| QA-FR11 | `ScheduleTimelineQaTest` | séance sans boisson : pas de légende ni de repère « Bidon », points et détail sans « + boire » ni gorgées |
+| QA-FR12 | `ScheduleTimelineQaTest` | bascule Frise → Liste → Frise avec suppressions dans chaque vue : chaque vue reflète toutes les modifications |
+
+### 17.2 Non vérifié / à faire
+
+- Bande d'hydratation : dessinée sur `Canvas`, son absence n'est vérifiable qu'indirectement (légende et repères absents, QA-FR11) et sur capture.
+- Départ inconnu : inatteignable dans l'appli (`plannedStartAt` toujours renseigné) ; le composant afficherait alors « 0:40 · 0:40 » (temps répété) dans le libellé du point et le titre du détail — cosmétique, sans ticket.
+- BUG-034 : mêmes effets présumés après « Ajouter une prise », « Recalculer les horaires » et « Déplacer » depuis la liste (même cause, non testés un par un).
+- Captures `030-*.png` relues (clair / sombre, détail ouvert) ; validation par le porteur à faire (CA4).
+- Émulateur / appareil réel : non lancés (défilement au doigt, gants).
+- `IntervalsDirectResultTest` (échec intermittent `UncaughtExceptionsBeforeTest` signalé par le dev) : non reproduit en 3 exécutions complètes.

@@ -4,8 +4,12 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
+import app.fuel.R
 import app.fuel.data.db.FuelDatabase
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.db.entity.SessionEntity
@@ -40,6 +44,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
@@ -147,6 +152,9 @@ class ProductIconDisplayTest {
             dirty = true
         )
         composeRule.setContent { FuelTheme { ScheduleContent(state, ScheduleActions()) } }
+        // Ticket 030 : la frise est affichée par défaut ; la liste détaillée est derrière la bascule.
+        composeRule.onNodeWithText(RuntimeEnvironment.getApplication().getString(R.string.timeline_view_list))
+            .performScrollTo().performClick()
 
         val coffeeIntakes = schedule.intakes.count { intake -> intake.portions.any { it.item.id == "p1" } }
         val drinkIntakes = schedule.intakes.count { intake -> intake.portions.any { it.item.id == "p2" } }

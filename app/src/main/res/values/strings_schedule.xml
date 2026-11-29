@@ -24,7 +24,8 @@
 
     <string name="schedule_list_title">Prises</string>
     <string name="schedule_empty">Aucune prise. Ajoutez-en une ou recalculez les horaires.</string>
-    <string name="schedule_totals">Total des prises : %1$s g de glucides · %2$s mL d\'eau · %3$s mg de sodium</string>
+    <string name="schedule_totals">Total séance : %1$s g de glucides · %2$s mL d\'eau · %3$s mg de sodium</string>
+    <string name="schedule_totals_drink">dont boisson en continu : %1$s mL · %2$s g de glucides · %3$s mg de sodium</string>
     <string name="schedule_plan_totals">Plan : %1$s g de glucides · %2$s mL d\'eau · %3$s mg de sodium</string>
     <string name="schedule_totals_below">Les prises apportent moins que le plan.</string>
     <string name="schedule_totals_above">Les prises apportent plus que le plan.</string>

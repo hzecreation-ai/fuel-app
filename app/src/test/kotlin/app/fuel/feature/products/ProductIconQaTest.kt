@@ -197,6 +197,9 @@ class ProductIconQaTest {
             dirty = false
         )
         composeRule.setContent { FuelTheme { ScheduleContent(state, ScheduleActions()) } }
+        // Ticket 030 : la frise est affichée par défaut ; la liste détaillée est derrière la bascule.
+        composeRule.onNodeWithText(RuntimeEnvironment.getApplication().getString(R.string.timeline_view_list))
+            .performScrollTo().performClick()
 
         val shown = names.count { name ->
             composeRule.onAllNodes(

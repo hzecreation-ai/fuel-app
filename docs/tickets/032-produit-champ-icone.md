@@ -1,6 +1,6 @@
 # Ticket 032 — Nouveau champ « icône » pour les produits
 
-- **Statut** : en revue — branche `feature/032-icone-produit` ; demande du porteur (29/11/2026)
+- **Statut** : terminé — fusionné dans develop (PR #17, 29/11/2026) ; demande du porteur (29/11/2026)
 - **Taille** : S/M
 - **Dépendances** : 012/027/029 (produits), 013 (composition), 031 (accueil)
 

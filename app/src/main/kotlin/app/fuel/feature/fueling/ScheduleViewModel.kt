@@ -46,6 +46,7 @@ data class NutrientTotals(val carbsGrams: Double, val waterMl: Double, val sodiu
  * @property restoredFromSave échéancier relu depuis la séance (détail des portions non conservé).
  * @property hydration piste « hydratation » (ticket 028) : boissons du plan bues en continu, hors des créneaux.
  * @property rhythm rythme de la piste (10, 15 ou 20 min) choisi pour la séance ; [defaultRhythm] : celui du profil.
+ * @property restoredKeys prise relue (`r<n>`) → clé du produit principal dans le plan (icône de la frise, ticket 030).
  */
 data class ScheduleUiState(
     val loading: Boolean = true,
@@ -68,7 +69,8 @@ data class ScheduleUiState(
     val rhythm: Int = UserProfile.DEFAULT_HYDRATION_RHYTHM_MIN,
     val defaultRhythm: Int = UserProfile.DEFAULT_HYDRATION_RHYTHM_MIN,
     val sipRemindersEnabled: Boolean = false,
-    val parameters: EngineParameters = EngineParameters.DEFAULT
+    val parameters: EngineParameters = EngineParameters.DEFAULT,
+    val restoredKeys: Map<String, String?> = emptyMap()
 ) {
     /** Totaux du plan, pour signaler un écart avec l'échéancier (produits non placés ou supprimés). */
     val planTotals: NutrientTotals
@@ -111,15 +113,26 @@ data class ScheduleUiState(
     val totalsBelowPlan: Boolean get() = compareToPlan { scheduled, plan -> scheduled < plan - TOTALS_TOLERANCE }
     val totalsAbovePlan: Boolean get() = compareToPlan { scheduled, plan -> scheduled > plan + TOTALS_TOLERANCE }
 
+    /**
+     * Totaux de la séance : prises + piste hydratation (ticket 028 : les boissons sont bues en continu, hors des
+     * prises). Affichés par l'écran (revue 030) et comparés au plan ; `null` sans échéancier.
+     */
+    val sessionTotals: NutrientTotals?
+        get() {
+            val s = schedule ?: return null
+            val h = hydration
+            return NutrientTotals(
+                s.carbsGrams + (h?.carbsGrams ?: 0.0),
+                s.waterMl + (h?.totalMl ?: 0.0),
+                s.sodiumMg + (h?.sodiumMg ?: 0.0)
+            )
+        }
+
     private fun compareToPlan(test: (Double, Double) -> Boolean): Boolean {
-        val s = schedule ?: return false
+        val totals = sessionTotals ?: return false
         val plan = planTotals
-        // Ticket 028 : les boissons sont sur la piste hydratation, comptée avec les prises.
-        val h = hydration
-        val carbs = s.carbsGrams + (h?.carbsGrams ?: 0.0)
-        val water = s.waterMl + (h?.totalMl ?: 0.0)
-        val sodium = s.sodiumMg + (h?.sodiumMg ?: 0.0)
-        return test(carbs, plan.carbsGrams) || test(water, plan.waterMl) || test(sodium, plan.sodiumMg)
+        return test(totals.carbsGrams, plan.carbsGrams) || test(totals.waterMl, plan.waterMl) ||
+            test(totals.sodiumMg, plan.sodiumMg)
     }
 
     private companion object {
@@ -206,6 +219,7 @@ class ScheduleViewModel(
                 _state.update {
                     it.copy(
                         schedule = ScheduleMapping.fromStored(stored),
+                        restoredKeys = restored.mapValues { entry -> entry.value.key },
                         intervalText = intervalText ?: stored.intervalMinutes.toInt().toString(),
                         dirty = savedState.get<Boolean>(KEY_DIRTY) ?: false,
                         restoredFromSave = restored.isNotEmpty()
@@ -307,7 +321,8 @@ class ScheduleViewModel(
                 dirty = dirty,
                 intervalText = intervalText ?: it.intervalText,
                 intervalFormatError = false,
-                restoredFromSave = restoredFromSave
+                restoredFromSave = restoredFromSave,
+                restoredKeys = restored.mapValues { entry -> entry.value.key }
             )
         }
         val stored = schedule?.let {

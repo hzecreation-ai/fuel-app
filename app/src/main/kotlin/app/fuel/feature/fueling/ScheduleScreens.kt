@@ -155,7 +155,20 @@ fun ScheduleContent(state: ScheduleUiState, actions: ScheduleActions) {
     // Dialogues : prise à déplacer (index, 0 = aucun) et ajout ; survivent à la rotation.
     var moving by rememberSaveable { mutableIntStateOf(0) }
     var adding by rememberSaveable { mutableStateOf(false) }
+    // Ticket 030 : frise par défaut, liste détaillée à la demande ; prise touchée sur la frise (0 = aucune).
+    var view by rememberSaveable { mutableStateOf(ScheduleView.TIMELINE) }
+    var selectedIntake by rememberSaveable { mutableIntStateOf(0) }
     val schedule = state.schedule
+    // Revue 030 : les prises sont renumérotées à chaque changement de l'échéancier (recalcul, ajout, suppression,
+    // déplacement, y compris depuis la liste) ; le détail se referme. `remember` (et non `rememberSaveable`) : après
+    // une rotation, l'échéancier relu est le même, la prise touchée reste affichée.
+    var shownSchedule by remember { mutableStateOf(schedule) }
+    LaunchedEffect(schedule) {
+        if (schedule != shownSchedule) {
+            shownSchedule = schedule
+            selectedIntake = 0
+        }
+    }
     schedule?.intakes?.firstOrNull { it.index == moving }?.let { intake ->
         MoveDialog(state, intake, actions) { moving = 0 }
     }
@@ -202,6 +215,7 @@ fun ScheduleContent(state: ScheduleUiState, actions: ScheduleActions) {
 
         Section(R.string.schedule_list_title)
         if (schedule != null) {
+            if (schedule.intakes.isNotEmpty()) ScheduleViewToggle(view) { view = it }
             Totals(state, schedule)
             if (state.restoredFromSave) {
                 Text(
@@ -215,19 +229,46 @@ fun ScheduleContent(state: ScheduleUiState, actions: ScheduleActions) {
             }
             // Ticket 032 : produits du plan par clé, pour afficher l'icône de chaque produit d'une prise.
             val products = state.lines.associate { it.key to it.snapshot }
-            schedule.intakes.forEach { intake ->
-                IntakeRow(
-                    intake = intake,
+            if (view == ScheduleView.TIMELINE && schedule.intakes.isNotEmpty()) {
+                // Ticket 030 : frise dans le temps ; toucher un point en affiche le détail (déplacer / supprimer).
+                ScheduleTimelineSection(
                     schedule = schedule,
                     products = products,
+                    restoredKeys = state.restoredKeys,
+                    hydration = state.hydration,
+                    sport = session.sport,
                     startAtMs = start,
+                    selected = selectedIntake,
+                    onSelect = { selectedIntake = it },
                     editable = state.editable,
                     onMove = {
                         actions.onClearEditErrors()
-                        moving = intake.index
+                        // Les prises sont renumérotées après un déplacement : le détail se referme.
+                        selectedIntake = 0
+                        moving = it.index
                     },
-                    onRemove = { actions.onRemove(intake.index) }
+                    onRemove = {
+                        selectedIntake = 0
+                        actions.onRemove(it.index)
+                    }
                 )
+            }
+            // Liste détaillée du ticket 014, accessible par la bascule (ticket 030, CA3).
+            if (view == ScheduleView.LIST) {
+                schedule.intakes.forEach { intake ->
+                    IntakeRow(
+                        intake = intake,
+                        schedule = schedule,
+                        products = products,
+                        startAtMs = start,
+                        editable = state.editable,
+                        onMove = {
+                            actions.onClearEditErrors()
+                            moving = intake.index
+                        },
+                        onRemove = { actions.onRemove(intake.index) }
+                    )
+                }
             }
             if (state.editable && state.addableLines.isNotEmpty()) {
                 OutlinedButton(
@@ -426,15 +467,30 @@ private fun Problems(state: ScheduleUiState) {
 @Composable
 private fun Totals(state: ScheduleUiState, schedule: IntakeSchedule) {
     val plan = state.planTotals
+    // Revue 030 : total de la séance (prises + boisson bue en continu), comme la comparaison au plan.
+    val totals = state.sessionTotals ?: NutrientTotals(schedule.carbsGrams, schedule.waterMl, schedule.sodiumMg)
     Text(
         stringResource(
             R.string.schedule_totals,
-            SessionFormat.number(schedule.carbsGrams),
-            SessionFormat.number(schedule.waterMl),
-            SessionFormat.number(schedule.sodiumMg)
+            SessionFormat.number(totals.carbsGrams),
+            SessionFormat.number(totals.waterMl),
+            SessionFormat.number(totals.sodiumMg)
         ),
         style = MaterialTheme.typography.bodyMedium
     )
+    val drink = state.hydration?.takeIf { it.totalMl > 0.0 }
+    if (drink != null) {
+        Text(
+            stringResource(
+                R.string.schedule_totals_drink,
+                SessionFormat.number(drink.totalMl),
+                SessionFormat.number(drink.carbsGrams),
+                SessionFormat.number(drink.sodiumMg)
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
     // Écart avec le plan (revue 014, remarque 5) : en moins (non placés, prises supprimées) et / ou en plus (ajouts).
     val gaps = buildList {
         if (state.totalsBelowPlan) add(stringResource(R.string.schedule_totals_below))
