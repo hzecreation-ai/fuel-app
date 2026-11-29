@@ -99,3 +99,14 @@ Tests ajoutés :
 Remarque hors ticket : en sombre, les puces sélectionnées et « Plus tard » prennent les couleurs Material 3 par défaut (mauve et bleu), pas la palette. Cela relève du report de la palette dans le schéma M3 (ticket 024).
 
 Non vérifié : aucun essai sur émulateur ni sur appareil. Le parcours « Terminer » ⇒ formulaire, la vraie mort de processus et le passage de minuit appli ouverte ne sont pas exercés (voir `docs/tests.md` § 20.3).
+
+## Corrections après revue et QA (développeur, 29/11/2026)
+- **BUG-039 (majeur)** : une séance `RUNNING` ou `PAUSED` donne l'état `IN_PROGRESS`. La fiche se met à jour en direct et propose « Ouvrir la séance en cours ». Elle ne propose plus ni « Enregistrer comme faite », ni corrections, ni ressenti, ni « Supprimer ». La suppression passe par `deleteIfNotActive`, transactionnelle et refusée pour une séance en cours ou en pause ; `onDeleted` n'est appelé que si la séance a bien été supprimée. Test QA réactivé. Le bug est corrigé.
+- **BUG-038** : pour une séance interrompue, la durée réelle est bornée à la durée prévue et aucun g/h n'est affiché (fin réelle inconnue). Test QA réactivé. Le bug est corrigé.
+- **Mineur 3** : `recordAsDone(sessionId, profile)` fige l'intervalle des prises, le rythme d'hydratation et l'option « gorgées » effectifs, comme au démarrage du 015. On garde d'abord les valeurs de la séance ; sinon, ou pour un rythme hors des choix proposés, on prend celles du profil.
+- **Mineur 4** : « 3 mois » commence à `minusMonths(3).plusDays(1)` et « 1 an » à `minusYears(1).plusDays(1)`, sur le même principe que « 7 jours » (aujourd'hui inclus).
+- **Mineur 5** : le KDoc de `HistoryViewModel` précise que « maintenant » n'est relu qu'au changement de filtre ou au réabonnement.
+- **Mineur 6** : si la séance a été supprimée pendant la saisie du ressenti, « Enregistrer » ne fait aucune écriture et quitte l'écran. Le test QA correspondant a été adapté à ce comportement.
+- **Mode sombre** : la palette validée est appliquée aux composants Material 3 des écrans 016 (`HistoryTheme` : puces, boutons, champ, barre de titre, dialogue). Les puces sélectionnées sont maintenant vert sapin, et « Plus tard » prend la couleur primaire de la palette.
+- Inchangé, comme demandé : sodium « À la soif » et champs du ressenti (le choix du porteur est en attente).
+- Vérifications : `spotlessCheck lint test assembleDebug` vert (appli 583 tests dont 15 ignorés, données 76 dont 1 ignoré, moteur 316, réseau 52). Les captures 016 ont été régénérées.

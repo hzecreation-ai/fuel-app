@@ -1,6 +1,6 @@
 # BUG-038 — Historique : la durée réelle d'une séance interrompue court jusqu'à la restauration
 
-- **Statut** : ouvert. Trouvé en QA du ticket 016 le 29/11/2026, sur `feature/016-historique-ressenti` (18144a3).
+- **Statut** : corrigé (ticket 016, 29/11/2026). Trouvé en QA du ticket 016 le 29/11/2026, sur `feature/016-historique-ressenti` (18144a3).
 - **Gravité** : mineure. Le cas est rare : il faut restaurer une sauvegarde sur un autre appareil pendant une séance. Aucune donnée n'est perdue, mais la fiche affiche des chiffres faux.
 - **Lié à** : 016 (HIS-3 CA2 prévu/réalisé, boisson estimée), 015 (séance restaurée ⇒ `ABANDONED`).
 
@@ -22,3 +22,8 @@ Pour une séance `ABANDONED`, ne pas prendre `endedAt` comme fin de l'activité.
 
 ## Test
 `app/src/test/kotlin/app/fuel/feature/history/HistoryQaTest.kt` : `an interrupted session restored days later does not claim days of activity` (`@Ignore` BUG-038) est à réactiver. Il faut alors supprimer le test « reproduction » voisin.
+
+## Correction (développeur, ticket 016, 29/11/2026)
+- Pour une séance `ABANDONED`, `HistoryModel.actualMinutes` est bornée à la durée prévue (`durationMin`). La boisson estimée ne dépasse donc jamais 100 % du plan.
+- `SessionRecord.realizedCarbsPerHour` vaut `null` pour une séance interrompue, puisque sa fin réelle est inconnue : la fiche n'affiche plus de g/h.
+- Tests : le test QA `an interrupted session restored days later does not claim days of activity` est réactivé (il vérifie aussi l'absence de g/h) et le test de reproduction est retiré. `HistoryModelTest` couvre le plafond, et vérifie qu'une séance `DONE` plus longue que prévu garde sa vraie durée.

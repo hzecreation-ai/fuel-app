@@ -1,6 +1,6 @@
 # BUG-039 — Fiche d'historique : une séance en cours est affichée « Pas démarrée » et peut être supprimée
 
-- **Statut** : ouvert. Trouvé en QA du ticket 016 le 29/11/2026, sur `feature/016-historique-ressenti` (18144a3).
+- **Statut** : corrigé (ticket 016, 29/11/2026). Trouvé en QA du ticket 016 le 29/11/2026, sur `feature/016-historique-ressenti` (18144a3).
 - **Gravité** : majeure. Le parcours est peu fréquent, mais il est naturel. Il efface la séance **en cours** (prises, réalisé) alors que le contrôleur et le service tournent encore. Les autres actions de la fiche sont bien refusées par la base.
 - **Lié à** : 016 (HIS-1 CA1 saisie a posteriori, HIS-1 CA3 suppression), 015 (séance en cours).
 
@@ -28,3 +28,8 @@ Test de reproduction (passe tant que le bug existe) : `HistoryQaTest` › `BUG-0
 
 ## Test
 `app/src/test/kotlin/app/fuel/feature/history/HistoryQaTest.kt` : `the record of a running session is neither shown as not started nor deletable` (`@Ignore` BUG-039) est à réactiver. Il faut alors supprimer le test « reproduction » voisin.
+
+## Correction (développeur, ticket 016, 29/11/2026)
+- `HistoryModel.kindOf` : `RUNNING`/`PAUSED` donnent `RecordKind.IN_PROGRESS`. La fiche, qui suit la base en direct, affiche « Séance en cours » et un bouton « Ouvrir la séance en cours » vers l'écran de la séance. Elle n'offre plus « Enregistrer comme faite », ni les corrections, ni le ressenti, ni « Supprimer » (`SessionRecord.deletable`).
+- La suppression est gardée en base : `SessionDao.deleteIfNotActive` est transactionnelle et refuse `RUNNING`/`PAUSED`. Elle passe par `SessionRepository.deleteIfNotActive` et renvoie un booléen. `SessionRecordViewModel.delete` transmet ce résultat, et la route n'appelle `onDeleted` (message + retour) que si la séance a bien été supprimée.
+- Tests : le test QA `the record of a running session is neither shown as not started nor deletable` est réactivé (état `IN_PROGRESS`, suppression refusée, séance conservée) et le test de reproduction est retiré. S'y ajoutent `SessionHistoryTest` (suppression refusée en cours et en pause), `HistoryModelTest` et `HistoryScreensTest` (fiche en cours).
