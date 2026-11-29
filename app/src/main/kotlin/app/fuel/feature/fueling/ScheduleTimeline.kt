@@ -54,6 +54,7 @@ data class TimelineLayout(
  *   pas ; une séance de 3 h fait alors ~ 620 dp et défile ;
  * - [maxWidthDp] : une séance très longue est comprimée (les prises trop proches sont alors décalées ou regroupées) ;
  * - [minTickSpacingDp] : écart minimal entre deux graduations (place des libellés « 1:00 » et « 11:45 »).
+ * - [chipRoomDp] : place à droite du dernier point pour sa pastille « +N » (qui déborde du point de 10 dp).
  */
 data class TimelineGeometry(
     val pointDp: Float = 48f,
@@ -61,10 +62,14 @@ data class TimelineGeometry(
     val minDpPerMinute: Float = 3.2f,
     val maxWidthDp: Float = 4_800f,
     val minTickSpacingDp: Float = 64f,
-    val lanes: Int = 2
+    val lanes: Int = 2,
+    val chipRoomDp: Float = 10f
 ) {
-    /** Marge de chaque côté : un point à 0:00 ou à la fin reste entier dans la frise. */
+    /** Marge à gauche : un point à 0:00 reste entier dans la frise. */
     val edgeDp: Float get() = pointDp / 2f + pointGapDp
+
+    /** Marge à droite : un point à la fin reste entier, pastille « +N » comprise. */
+    val endDp: Float get() = edgeDp + chipRoomDp
 }
 
 object ScheduleTimeline {
@@ -90,11 +95,12 @@ object ScheduleTimeline {
     ): TimelineLayout {
         val duration = if (durationMinutes.isFinite() && durationMinutes > 0.0) durationMinutes else 1.0
         val edge = geometry.edgeDp
-        val usable = (availableWidthDp - 2 * edge).coerceAtLeast(1f)
-        val maxUsable = (geometry.maxWidthDp - 2 * edge).coerceAtLeast(1f)
+        val margins = edge + geometry.endDp
+        val usable = (availableWidthDp - margins).coerceAtLeast(1f)
+        val maxUsable = (geometry.maxWidthDp - margins).coerceAtLeast(1f)
         val scale = maxOf(usable / duration.toFloat(), geometry.minDpPerMinute)
             .coerceAtMost(maxUsable / duration.toFloat())
-        val width = 2 * edge + duration.toFloat() * scale
+        val width = margins + duration.toFloat() * scale
         val layout = TimelineLayout(duration, width, scale, emptyList(), emptyList(), 0, emptyList())
 
         val points = place(layout, intakes, geometry)
@@ -177,6 +183,8 @@ fun intakeProducts(intake: ScheduledIntake, restoredKeys: Map<String, String?>):
         compareByDescending<PlanLine> { it.item.carbsGrams * it.quantity }
             .thenByDescending { it.item.waterMl * it.quantity }
             .thenByDescending { it.item.sodiumMg * it.quantity }
+            // Ex-æquo : même choix que `toPlannedIntakes` (le plus petit identifiant).
+            .thenBy { it.item.id }
     )
     val result = LinkedHashMap<String, Double?>()
     ordered.forEach { portion ->

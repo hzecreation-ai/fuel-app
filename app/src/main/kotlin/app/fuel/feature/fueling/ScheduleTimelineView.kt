@@ -139,7 +139,7 @@ internal fun ScheduleTimelineSection(
     restoredKeys: Map<String, String?>,
     hydration: HydrationTrack?,
     sport: Sport,
-    startAtMs: Long?,
+    startAtMs: Long,
     selected: Int,
     onSelect: (Int) -> Unit,
     editable: Boolean,
@@ -239,14 +239,14 @@ private fun TimelineTrack(
     restoredKeys: Map<String, String?>,
     containers: List<ContainerMilestone>,
     cycling: Boolean,
-    startAtMs: Long?,
+    startAtMs: Long,
     drinkPlanned: Boolean,
     selected: Int,
     onSelect: (Int) -> Unit
 ) {
     val palette = LocalFuelPalette.current
     val edge = TimelineGeometry().edgeDp
-    val labelsBottom = if (startAtMs != null) CLOCK_Y + LABEL_HEIGHT else LABEL_Y + LABEL_HEIGHT
+    val labelsBottom = CLOCK_Y + LABEL_HEIGHT
     val fullHeight = if (containers.isNotEmpty()) HYDRATION_Y + MARKER + 4.dp else labelsBottom + 4.dp
     // Rangée du haut réservée seulement si une prise y est décalée (sinon, pas de vide au-dessus des points).
     // CHIP_ROOM : place du « +N » au-dessus des points (la frise défilante coupe ce qui dépasse).
@@ -308,7 +308,8 @@ private fun TimelineTrack(
                 text = stringResource(
                     if (cycling) R.string.timeline_bottle_marker else R.string.timeline_flask_marker,
                     container.number,
-                    ScheduleFormat.relative(container.finishAtMinutes)
+                    ScheduleFormat.relative(container.finishAtMinutes),
+                    ScheduleFormat.clock(startAtMs, container.finishAtMinutes)
                 )
             )
         }
@@ -332,7 +333,7 @@ private fun laneTop(lane: Int): Dp = if (lane == 0) LANE_STEP else 0.dp
 
 /** Heure de séance (« 1:00 ») et heure réelle (« 11:45 ») sous une graduation ; l'arrivée en gras. */
 @Composable
-private fun TickLabels(tick: TimelineTick, startAtMs: Long?, shift: Dp) {
+private fun TickLabels(tick: TimelineTick, startAtMs: Long, shift: Dp) {
     val weight = if (tick.end) FontWeight.Bold else FontWeight.Normal
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -349,18 +350,16 @@ private fun TickLabels(tick: TimelineTick, startAtMs: Long?, shift: Dp) {
             maxLines = 1,
             modifier = Modifier.height(LABEL_HEIGHT)
         )
-        if (startAtMs != null) {
-            Text(
-                ScheduleFormat.clock(startAtMs, tick.minutes),
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = weight,
-                fontSize = 14.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                modifier = Modifier.height(LABEL_HEIGHT)
-            )
-        }
+        Text(
+            ScheduleFormat.clock(startAtMs, tick.minutes),
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = weight,
+            fontSize = 14.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            modifier = Modifier.height(LABEL_HEIGHT)
+        )
     }
 }
 
@@ -405,7 +404,7 @@ private fun TimelinePointView(
     intakes: List<ScheduledIntake>,
     products: Map<String, ProductSnapshot>,
     restoredKeys: Map<String, String?>,
-    startAtMs: Long?,
+    startAtMs: Long,
     drinkPlanned: Boolean,
     selected: Boolean,
     onClick: () -> Unit
@@ -423,7 +422,7 @@ private fun TimelinePointView(
         else -> null
     }
     val relative = ScheduleFormat.relative(first.atMinutes)
-    val clock = startAtMs?.let { ScheduleFormat.clock(it, first.atMinutes) } ?: relative
+    val clock = ScheduleFormat.clock(startAtMs, first.atMinutes)
     val drink = if (drinkPlanned) " " + stringResource(R.string.timeline_detail_drink) else ""
     val label = intakes.joinToString(" · ") { it.label } + drink
     val description = if (point.grouped) {
@@ -484,7 +483,7 @@ private fun IntakeDetailCard(
     hydration: HydrationTrack?,
     nearContainers: List<ContainerMilestone>,
     cycling: Boolean,
-    startAtMs: Long?,
+    startAtMs: Long,
     editable: Boolean,
     onClose: () -> Unit,
     onMove: (ScheduledIntake) -> Unit,
@@ -546,13 +545,13 @@ private fun IntakeDetail(
     products: Map<String, ProductSnapshot>,
     restoredKeys: Map<String, String?>,
     drink: Boolean,
-    startAtMs: Long?,
+    startAtMs: Long,
     editable: Boolean,
     onMove: (ScheduledIntake) -> Unit,
     onRemove: (ScheduledIntake) -> Unit
 ) {
     val relative = ScheduleFormat.relative(intake.atMinutes)
-    val clock = startAtMs?.let { ScheduleFormat.clock(it, intake.atMinutes) } ?: relative
+    val clock = ScheduleFormat.clock(startAtMs, intake.atMinutes)
     val label = intake.label + if (drink) " " + stringResource(R.string.timeline_detail_drink) else ""
     Text(
         stringResource(R.string.timeline_detail_title, relative, clock, label),

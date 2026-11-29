@@ -20,8 +20,8 @@
     <string name="timeline_detail_bottle_done">Bidon %1$d (%2$s mL) fini vers %3$s.</string>
     <string name="timeline_detail_flask_done">Flasque %1$d (%2$s mL) finie vers %3$s.</string>
     <string name="timeline_detail_close">Fermer le détail</string>
-    <string name="timeline_bottle_marker">Bidon %1$d : fini vers %2$s</string>
-    <string name="timeline_flask_marker">Flasque %1$d : finie vers %2$s</string>
+    <string name="timeline_bottle_marker">Bidon %1$d : fini vers %2$s (%3$s)</string>
+    <string name="timeline_flask_marker">Flasque %1$d : finie vers %2$s (%3$s)</string>
     <string name="timeline_legend_bottle">Sous la frise : boisson bue en continu, ~%1$s mL toutes les %2$s min ; chaque pastille numérotée marque un bidon fini.</string>
     <string name="timeline_legend_flask">Sous la frise : boisson bue en continu, ~%1$s mL toutes les %2$s min ; chaque pastille numérotée marque une flasque finie.</string>
 </resources>

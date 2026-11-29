@@ -113,15 +113,26 @@ data class ScheduleUiState(
     val totalsBelowPlan: Boolean get() = compareToPlan { scheduled, plan -> scheduled < plan - TOTALS_TOLERANCE }
     val totalsAbovePlan: Boolean get() = compareToPlan { scheduled, plan -> scheduled > plan + TOTALS_TOLERANCE }
 
+    /**
+     * Totaux de la séance : prises + piste hydratation (ticket 028 : les boissons sont bues en continu, hors des
+     * prises). Affichés par l'écran (revue 030) et comparés au plan ; `null` sans échéancier.
+     */
+    val sessionTotals: NutrientTotals?
+        get() {
+            val s = schedule ?: return null
+            val h = hydration
+            return NutrientTotals(
+                s.carbsGrams + (h?.carbsGrams ?: 0.0),
+                s.waterMl + (h?.totalMl ?: 0.0),
+                s.sodiumMg + (h?.sodiumMg ?: 0.0)
+            )
+        }
+
     private fun compareToPlan(test: (Double, Double) -> Boolean): Boolean {
-        val s = schedule ?: return false
+        val totals = sessionTotals ?: return false
         val plan = planTotals
-        // Ticket 028 : les boissons sont sur la piste hydratation, comptée avec les prises.
-        val h = hydration
-        val carbs = s.carbsGrams + (h?.carbsGrams ?: 0.0)
-        val water = s.waterMl + (h?.totalMl ?: 0.0)
-        val sodium = s.sodiumMg + (h?.sodiumMg ?: 0.0)
-        return test(carbs, plan.carbsGrams) || test(water, plan.waterMl) || test(sodium, plan.sodiumMg)
+        return test(totals.carbsGrams, plan.carbsGrams) || test(totals.waterMl, plan.waterMl) ||
+            test(totals.sodiumMg, plan.sodiumMg)
     }
 
     private companion object {
