@@ -22,7 +22,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -333,7 +332,6 @@ class LiveSessionControllerQaTest {
     }
 
     // Q-LS06 bis
-    @Ignore("BUG-037 : prise remise en attente par « Annuler » après son heure, jamais notifiée")
     @Test
     fun `undo of an early decision whose time has passed meanwhile still notifies the intake`() {
         val id = planned(3, everyMin = 20)

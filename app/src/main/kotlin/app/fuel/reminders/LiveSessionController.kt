@@ -244,7 +244,15 @@ class LiveSessionController(
         if (snapshot.session.id != sessionId) return
         if (previous != IntakeStatus.PENDING && previous != IntakeStatus.FIRED) return
         sessions.setIntakeStatus(intakeId, previous, actedAt = null)
-        val updated = reload(snapshot) ?: return
+        var updated = reload(snapshot) ?: return
+        // BUG-037 : « Annuler » arrivé après l'heure de la prise (moins de 5 s après une décision prise juste avant) :
+        // la prise redevenue PENDING est déjà échue ; elle passe par la règle des 5 min (notifiée tout de suite, ou
+        // MISSED si trop tard) au lieu de rester sans alarme.
+        if (updated.session.status == SessionStatus.RUNNING) {
+            for (reminder in ReminderPlan.due(updated.session, updated.reminders, updated.statuses, clock())) {
+                updated = fireOrMiss(updated, reminder)
+            }
+        }
         // Remise à PENDING d'une prise future : son alarme est reprogrammée.
         scheduleUpcoming(updated)
         publish(updated)
