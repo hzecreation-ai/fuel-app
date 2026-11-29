@@ -39,6 +39,13 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
     fun sessions(sport: Sport? = null, fromMs: Long = 0, toMs: Long = Long.MAX_VALUE): Flow<List<SessionEntity>> =
         dao.observeSessions(sport, fromMs, toMs)
 
+    /**
+     * Historique (HIS-3 CA1, ticket 016) : séances terminées, interrompues, ou prévues et passées sans démarrage ;
+     * [sport] `null` = tous ; à partir de [fromMs] (départ réel, sinon prévu) ; plus récentes d'abord.
+     */
+    fun history(sport: Sport? = null, fromMs: Long = 0, nowMs: Long = clock()): Flow<List<SessionDetails>> =
+        dao.observeHistory(sport, fromMs, nowMs)
+
     fun details(sessionId: Long): Flow<SessionDetails?> = dao.observeDetails(sessionId)
 
     suspend fun getDetails(sessionId: Long): SessionDetails? = dao.getDetails(sessionId)
@@ -117,6 +124,23 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
     /** « Pris » / « Sauté » (RAP-1 CA4) ; `false` si la prise avait déjà ce statut (action répétée, ignorée). */
     suspend fun setIntakeStatus(intakeId: Long, status: IntakeStatus, actedAt: Long? = clock()): Boolean =
         dao.updateIntakeStatus(intakeId, status, actedAt) > 0
+
+    /**
+     * Correction d'une prise depuis l'historique (HIS-1 CA3, recette PO du 015) : [taken] vrai ⇒ `TAKEN`, faux ⇒
+     * `SKIPPED` (« non prise »). Seulement pour une séance terminée ou interrompue ; `false` si rien n'a changé.
+     */
+    suspend fun correctIntake(sessionId: Long, intakeId: Long, taken: Boolean): Boolean = dao.correctIntake(
+        sessionId,
+        intakeId,
+        if (taken) IntakeStatus.TAKEN else IntakeStatus.SKIPPED,
+        clock()
+    ) > 0
+
+    /** Toutes les prises d'une séance terminée ou interrompue marquées « Pris » ; retourne leur nombre. */
+    suspend fun markAllTaken(sessionId: Long): Int = dao.markAllTaken(sessionId, clock())
+
+    /** Séance prévue enregistrée comme faite a posteriori (HIS-1 CA1) ; `false` si elle n'est plus prévue. */
+    suspend fun recordAsDone(sessionId: Long): Boolean = dao.recordAsDone(sessionId)
 
     /** Fin de séance : prises `PENDING` / `FIRED` → `MISSED` ; retourne leur nombre. */
     suspend fun markMissed(sessionId: Long): Int = dao.markMissed(sessionId)

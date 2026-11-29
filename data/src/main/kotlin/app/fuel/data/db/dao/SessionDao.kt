@@ -55,6 +55,23 @@ abstract class SessionDao {
     )
     abstract fun observeSessions(sport: Sport?, fromMs: Long, toMs: Long): Flow<List<SessionEntity>>
 
+    /**
+     * Historique (HIS-3 CA1, ticket 016), plus récentes d'abord : séances terminées ou interrompues, et séances prévues
+     * dont l'heure de fin prévue est passée sans démarrage (à enregistrer a posteriori, HIS-1 CA1). [sport] `null` =
+     * tous ; période sur le départ réel, sinon prévu (`>= fromMs`) ; [nowMs] = heure courante.
+     */
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM session
+        WHERE (:sport IS NULL OR sport = :sport) AND COALESCE(startedAt, plannedStartAt) >= :fromMs
+        AND (status IN ('DONE', 'ABANDONED')
+             OR (status IN ('DRAFT', 'PLANNED') AND plannedStartAt + durationMin * 60000 <= :nowMs))
+        ORDER BY COALESCE(startedAt, plannedStartAt) DESC, id DESC
+        """
+    )
+    abstract fun observeHistory(sport: Sport?, fromMs: Long, nowMs: Long): Flow<List<SessionDetails>>
+
     /** Séance en cours ou en pause, s'il y en a une (reprogrammation après redémarrage, ticket 015). */
     @Query("SELECT * FROM session WHERE status IN ('RUNNING', 'PAUSED') ORDER BY startedAt DESC LIMIT 1")
     abstract suspend fun getActiveSession(): SessionEntity?
@@ -128,6 +145,30 @@ abstract class SessionDao {
         "UPDATE scheduled_intake SET status = 'MISSED' WHERE sessionId = :sessionId AND status IN ('PENDING', 'FIRED')"
     )
     abstract suspend fun markMissed(sessionId: Long): Int
+
+    /**
+     * Correction depuis la fiche d'historique (HIS-1 CA3, ticket 016) : n'agit que sur une prise de la séance
+     * [sessionId] **terminée ou interrompue** (jamais pendant la séance, dont les rappels sont en cours) et dont le
+     * statut change. Retourne le nombre de lignes modifiées.
+     */
+    @Query(
+        """
+        UPDATE scheduled_intake SET status = :status, actedAt = :actedAt
+        WHERE id = :intakeId AND sessionId = :sessionId AND status != :status
+        AND sessionId IN (SELECT id FROM session WHERE status IN ('DONE', 'ABANDONED'))
+        """
+    )
+    abstract suspend fun correctIntake(sessionId: Long, intakeId: Long, status: IntakeStatus, actedAt: Long?): Int
+
+    /** « Tout marquer pris » (ticket 016) : toutes les prises d'une séance terminée ou interrompue passent `TAKEN`. */
+    @Query(
+        """
+        UPDATE scheduled_intake SET status = 'TAKEN', actedAt = :actedAt
+        WHERE sessionId = :sessionId AND status != 'TAKEN'
+        AND sessionId IN (SELECT id FROM session WHERE status IN ('DONE', 'ABANDONED'))
+        """
+    )
+    abstract suspend fun markAllTaken(sessionId: Long, actedAt: Long): Int
 
     /** Réalisé de la séance (HIS-1 CA2) : somme des prises `TAKEN`, zéro s'il n'y en a aucune. */
     @Query(
@@ -223,6 +264,28 @@ abstract class SessionDao {
         return true
     }
 
+    /**
+     * Séance faite sans le mode « Séance en cours », enregistrée a posteriori (HIS-1 CA1, ticket 016) : une séance
+     * encore prévue (`DRAFT`/`PLANNED`) passe `DONE`, déroulée comme prévu (départ prévu, durée prévue, sans pause) ;
+     * ses prises deviennent `MISSED` (« non confirmées »), à marquer « Pris » ensuite. `false` sinon (rien n'est fait).
+     */
+    @Transaction
+    open suspend fun recordAsDone(sessionId: Long): Boolean {
+        val existing = getSession(sessionId) ?: return false
+        if (existing.status !in EDITABLE_SESSION_STATUSES) return false
+        updateSession(
+            existing.copy(
+                status = SessionStatus.DONE,
+                startedAt = existing.plannedStartAt,
+                pausedAt = null,
+                endedAt = existing.plannedStartAt + existing.durationMin * MS_PER_MINUTE,
+                pausedTotalMs = 0
+            )
+        )
+        markMissed(sessionId)
+        return true
+    }
+
     /** Crée une séance avec ses éléments et son échéancier, atomiquement ; retourne son identifiant. */
     @Transaction
     open suspend fun insertSessionWithPlan(
@@ -242,4 +305,8 @@ abstract class SessionDao {
 
     @Query("DELETE FROM feedback WHERE sessionId = :sessionId")
     abstract suspend fun deleteFeedback(sessionId: Long)
+
+    private companion object {
+        const val MS_PER_MINUTE = 60_000L
+    }
 }
