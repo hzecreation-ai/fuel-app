@@ -75,4 +75,35 @@ class PlanPreviewTest {
         assertEquals(2, seven.hidden)
         assertEquals(1, PlanPreviews.preview(preview(6)).hidden)
     }
+
+    @Test
+    fun `quantities are summed and rounded like the composition screen`() {
+        val items = PlanPreviews.itemsOf(
+            listOf(item(1, 10, gel, 0.1), item(2, 10, gel, 0.2), item(3, 11, drink, 1.0 / 3), item(4, 11, drink, 0.2))
+        )
+
+        // 0,1 + 0,2 = 0,3 (pas 0,30000000000000004) ; boisson arrondie au mL : 166,67 + 100 = 267 mL.
+        assertEquals(0.3, items[0].quantity, 0.0)
+        assertEquals(PlanQuantity.Millilitres(267), items[1].badge)
+    }
+
+    /** Icônes de 40 dp sauf indication, espaces de 8 dp, « +N » de 40 dp. */
+    private fun fit(widths: List<Int>, total: Int, maxWidth: Int) =
+        PlanPreviews.fittingCount(widths, total, spacing = 8, moreWidth = 40, maxWidth = maxWidth)
+
+    @Test
+    fun `BUG-035 the row keeps plus N on the line, with fewer icons if needed`() {
+        // 360 dp : 296 dp utiles ; 5 icônes + « +1 » = 280 dp.
+        assertEquals(5, fit(List(5) { 40 }, total = 6, maxWidth = 296))
+        // Badges larges (« 1 500 mL ») : une icône de moins, « +N » reste sur la ligne.
+        assertEquals(4, fit(listOf(70, 70) + List(3) { 40 }, total = 7, maxWidth = 296))
+        // Sans produit caché, pas de place réservée pour « +N » : 5 icônes = 232 dp.
+        assertEquals(5, fit(List(5) { 40 }, total = 5, maxWidth = 232))
+        // Un dp de moins : 4 icônes obligeraient « +1 » (232 dp), donc 3 icônes et « +2 ».
+        assertEquals(3, fit(List(5) { 40 }, total = 5, maxWidth = 231))
+        // Jamais plus de 5 icônes, toujours au moins une, aucune sans produit.
+        assertEquals(5, fit(List(9) { 40 }, total = 9, maxWidth = 2000))
+        assertEquals(1, fit(listOf(40, 40), total = 2, maxWidth = 10))
+        assertEquals(0, fit(emptyList(), total = 0, maxWidth = 296))
+    }
 }

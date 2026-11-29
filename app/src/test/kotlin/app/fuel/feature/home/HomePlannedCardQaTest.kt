@@ -28,7 +28,6 @@ import app.fuel.ui.components.ShownProductIcon
 import app.fuel.ui.theme.FuelTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -209,7 +208,6 @@ class HomePlannedCardQaTest {
     }
 
     /** BUG-035 : à 360 dp, 5 icônes + « +N » dépassent la largeur utile de la carte, « +N » passe seul à la ligne. */
-    @Ignore("BUG-035 : « +N » seul sur une seconde ligne à 360 dp")
     @Test
     fun `on a 360 dp screen plus N stays on the line of the icons`() {
         show(listOf(PlannedSession(session(1), hasPlan = true, plan = plan(6))))

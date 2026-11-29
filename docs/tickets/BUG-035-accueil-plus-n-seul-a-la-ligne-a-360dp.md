@@ -1,6 +1,6 @@
 # BUG-035 — Accueil : la pastille « +N » passe seule sur une seconde ligne sur un écran de 360 dp
 
-- **Statut** : ouvert — trouvé en QA du ticket 031 (29/11/2026), branche `feature/031-accueil` (286bf13)
+- **Statut** : corrigé (ticket 031, 29/11/2026) — trouvé en QA du ticket 031 (29/11/2026), branche `feature/031-accueil` (286bf13)
 - **Gravité** : mineure (cosmétique : aucune information perdue, la carte s'allonge d'une ligne)
 - **Lié à** : 031 (CA1, rangée d'icônes du plan)
 
@@ -29,3 +29,8 @@ Calculer le nombre d'icônes affichées selon la largeur disponible (`BoxWithCon
 
 ## Test
 `app/src/test/kotlin/app/fuel/feature/home/HomePlannedCardQaTest.kt` — `on a 360 dp screen plus N stays on the line of the icons` (`@Ignore("BUG-035 …")`, à réactiver).
+
+## Correction (développeur, 29/11/2026)
+- `PlanIconsRow` (`feature/home/PlanPreview.kt`) n'utilise plus de `FlowRow` : la rangée tient **toujours sur une ligne**. Le nombre d'icônes affichées est calculé selon la largeur disponible (`BoxWithConstraints`) par `PlanPreviews.fittingCount` (pur) : largeur de chaque icône badge compris (texte du badge mesuré avec `TextMeasurer`, sans être composé), espaces, et place de la pastille « +N » réservée dès qu'un produit reste caché. Au plus 5 icônes, au moins une.
+- Espacement entre icônes ramené de 12 à 8 dp : à 360 dp, 5 icônes + « +1 » = 280 dp ≤ 296 dp ; avec des badges larges (« 1 500 mL »), une icône de moins et « +N » augmenté d'autant.
+- Tests : `HomePlannedCardQaTest` « on a 360 dp screen plus N stays on the line of the icons » réactivé (vert) ; `PlanPreviewTest` « BUG-035 … » (cas limites de `fittingCount`). Capture : `docs/captures/031-accueil-360dp.png` (4 icônes + « +2 » sur une ligne).
