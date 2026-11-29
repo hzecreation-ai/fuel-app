@@ -13,6 +13,7 @@ import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
 import app.fuel.testing.LiveFixtures
 import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.ViewModelTracker
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -44,6 +45,9 @@ class FuelingDuringSessionTest {
     private lateinit var products: ProductRepository
     private lateinit var gel: ProductEntity
 
+    // BUG-036 : ViewModels arrêtés avant la fermeture de la base.
+    private val viewModels = ViewModelTracker()
+
     @Before
     fun setUp() {
         db = FuelDatabase.createInMemory(ApplicationProvider.getApplicationContext())
@@ -53,7 +57,10 @@ class FuelingDuringSessionTest {
     }
 
     @After
-    fun tearDown() = db.close()
+    fun tearDown() {
+        viewModels.stopAll()
+        db.close()
+    }
 
     private fun <T : Any> await(block: () -> T?): T = runBlocking {
         withTimeout(5_000) {
@@ -85,12 +92,14 @@ class FuelingDuringSessionTest {
                 sessions.setIntakeStatus(first.id, IntakeStatus.TAKEN)
             }
             val vm =
-                FuelingViewModel(
-                    id,
-                    sessions,
-                    products,
-                    PlanTemplateRepository(db.planTemplateDao()),
-                    SavedStateHandle()
+                viewModels.track(
+                    FuelingViewModel(
+                        id,
+                        sessions,
+                        products,
+                        PlanTemplateRepository(db.planTemplateDao()),
+                        SavedStateHandle()
+                    )
                 )
             val state = await { vm.state.value.takeIf { !it.loading && it.library.isNotEmpty() } }
             assertTrue(state.lines.isNotEmpty())
@@ -99,12 +108,14 @@ class FuelingDuringSessionTest {
             vm.savePlan()
             assertEquals("$status : total inchangé", 4.0, totalQuantity(id), 1e-9)
             val reloaded =
-                FuelingViewModel(
-                    id,
-                    sessions,
-                    products,
-                    PlanTemplateRepository(db.planTemplateDao()),
-                    SavedStateHandle()
+                viewModels.track(
+                    FuelingViewModel(
+                        id,
+                        sessions,
+                        products,
+                        PlanTemplateRepository(db.planTemplateDao()),
+                        SavedStateHandle()
+                    )
                 )
             val again = await { reloaded.state.value.takeIf { !it.loading && it.library.isNotEmpty() } }
             assertEquals(4.0, again.lines.sumOf { it.quantity }, 1e-9)
