@@ -67,3 +67,12 @@ Worktree de revue sur `feature/031-accueil` (286bf13). Détail des cas : `docs/t
 
 ### Verdict QA
 **Validé avec réserve** : BUG-035 (mineur, cosmétique) à corriger ou accepter par le porteur avant merge ; captures à valider par le porteur.
+
+## Corrections après revue et QA (développeur, 29/11/2026)
+- **BUG-035 corrigé** : rangée d'icônes toujours sur une ligne. Le nombre d'icônes s'adapte à la largeur (`PlanPreviews.fittingCount`, place de « +N » réservée), avec des espaces de 8 dp. Capture `docs/captures/031-accueil-360dp.png`.
+- Badge « ×N » au centième (`number(count, 2)`), comme l'écran de composition.
+- `PlanPreviews.itemsOf` s'appuie sur `FuelingPlanOps.fromSession`, d'où le même regroupement et les mêmes arrondis que la composition (au mL pour une boisson, au centième sinon). Avant l'appel, les éléments illisibles et les quantités nulles, négatives ou non finies sont écartés : sinon `fromSession` lèverait une exception sur un instantané corrompu et garderait ces quantités.
+- Rangée lue d'un tenant par `clearAndSetSemantics { contentDescription = … }`.
+- Test ajouté : « Horaires des prises » appelle `onSchedule(id)` de sa séance (`HomePlannedCardTest`).
+- L'ambre de « Composer le ravito » est conservé en attendant la décision du porteur.
+- `spotlessCheck lint test assembleDebug` : **BUILD SUCCESSFUL**. Résultats : app 461 tests (7 ignorés), data 63 (1 ignoré), network 52, engine 316, 0 échec. Captures 031 clair / sombre régénérées.
