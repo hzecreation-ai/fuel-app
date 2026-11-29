@@ -1,6 +1,6 @@
 # Ticket 031 — Revoir l'affichage de l'accueil
 
-- **Statut** : en revue (développeur, 29/11/2026, branche `feature/031-accueil`) — demande du porteur (29/11/2026) ; captures à valider par le porteur avant merge
+- **Statut** : terminé — fusionné dans develop (PR #19, 29/11/2026) ; captures validées par le porteur le 29/11, ambre de « Composer le ravito » validé
 - **Taille** : M
 - **Dépendances** : 022/026 (séances Intervals), 023 (cartes « Séances prévues »), 013 (plan de ravito), 032 (icônes des produits)
 - **Réf.** : ENF-10, ENF-12, docs/design/principes.md

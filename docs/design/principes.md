@@ -47,3 +47,5 @@ Tout doit rester lisible sans troncature à **échelle de police 200 %** (sinon 
 
 ## Validation du porteur (28/11/2026)
 Les 4 décisions sont **validées** : identité vert sapin + ambre réservé au ravito ; séance en cours toujours sur fond noir (écran allumé en option, désactivé par défaut) ; « Terminer » par appui long 1 s, Pris/Sauté en grands boutons avec « Annuler » 5 s ; accueil en tableau de bord (séance en cours, séances Intervals groupées par jour, accès rapides). Logo Intervals.icu : utilisé tel quel pour l'usage personnel, à revoir avant publication.
+
+**Précision du porteur (29/11/2026)** : l'ambre peut aussi servir à l'invitation « Composer le ravito » de l'accueil (ticket 031).
