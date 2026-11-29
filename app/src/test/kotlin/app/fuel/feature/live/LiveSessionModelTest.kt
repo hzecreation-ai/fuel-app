@@ -83,7 +83,51 @@ class LiveSessionModelTest {
         val late = LiveSessionModel.progress(s, emptyList(), null, 300 * min)
         assertEquals(60.0, late.carbs.target, 1e-9)
         val noSodium = s.copy(targetSodiumMgph = 0.0)
-        assertEquals(ProgressState.OK, LiveSessionModel.progress(noSodium, emptyList(), null, 30 * min).sodium.state)
+        assertEquals(
+            ProgressState.OK,
+            LiveSessionModel.progress(noSodium, emptyList(), bottles(), 30 * min).sodium.state
+        )
+    }
+
+    @Test
+    fun `without a drink plan water and drink-only sodium are by thirst, with no target nor state`() {
+        val s = session(startedAt = 0)
+        val gels = listOf(intake(1, 20, IntakeStatus.TAKEN))
+        val progress = LiveSessionModel.progress(s, gels, null, 60 * min)
+        assertEquals(ProgressState.BY_THIRST, progress.water.state)
+        assertEquals(0.0, progress.water.target, 0.0)
+        // Aucune prise n'apporte de sodium : il ne viendrait que de la boisson, à la soif.
+        assertEquals(ProgressState.BY_THIRST, progress.sodium.state)
+        // Une pastille de sel dans les prises : le sodium garde sa cible.
+        val salted = gels + intake(2, 40).copy(sodiumMg = 300.0)
+        assertEquals(ProgressState.BEHIND, LiveSessionModel.progress(s, salted, null, 60 * min).sodium.state)
+        // Glucides : toujours comparés à leur cible.
+        assertEquals(60.0, progress.carbs.target, 1e-9)
+    }
+
+    @Test
+    fun `tolerance uses the interval given by the reminders source (M3)`() {
+        val s = session(startedAt = 0, intervalMin = null)
+        val taken = listOf(intake(1, 20, IntakeStatus.TAKEN))
+        // À 1:00 : cible 60 g, réalisé 25 g. Intervalle 20 min (20 g de tolérance) ⇒ en retard ; 40 min ⇒ OK.
+        assertEquals(
+            ProgressState.BEHIND,
+            LiveSessionModel.progress(s, taken, null, 60 * min, intervalMin = 20).carbs.state
+        )
+        assertEquals(
+            ProgressState.OK,
+            LiveSessionModel.progress(s, taken, null, 60 * min, intervalMin = 40).carbs.state
+        )
+    }
+
+    @Test
+    fun `missed intakes are counted for the do-not-catch-up line`() {
+        val ui = LiveSessionUi(
+            loading = false,
+            session = session(),
+            intakes = listOf(intake(1, 20, IntakeStatus.MISSED), intake(2, 40, IntakeStatus.MISSED), intake(3, 60))
+        )
+        assertEquals(2, ui.missed)
     }
 
     @Test

@@ -4,7 +4,10 @@ import android.app.AlarmManager
 import android.app.Application
 import app.fuel.data.db.FuelDatabase
 import app.fuel.data.model.IntakeStatus
+import app.fuel.data.model.ProductSnapshot
+import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionStatus
+import app.fuel.data.repository.PlannedItem
 import app.fuel.data.repository.SessionRepository
 import app.fuel.testing.LiveFixtures
 import app.fuel.testing.inMemoryProfileRepository
@@ -86,10 +89,12 @@ class LiveSessionControllerTest {
     @After
     fun tearDown() = db.close()
 
+    private val profiles = inMemoryProfileRepository()
+
     private fun newController() = LiveSessionController(
         context,
         sessions,
-        inMemoryProfileRepository(),
+        profiles,
         clock = { now },
         elapsedClock = { elapsed },
         device = device,
@@ -287,6 +292,67 @@ class LiveSessionControllerTest {
         runBlocking { controller.fireDue() }
         assertEquals(IntakeStatus.FIRED, intakes(id).first().status)
         assertEquals(1, effects.shown.size)
+    }
+
+    @Test
+    fun `start freezes interval, hydration rhythm and sips option in the session (I1)`() {
+        runBlocking {
+            profiles.update { it.copy(reminderIntervalMin = 25, hydrationRhythmMin = 15, sipRemindersEnabled = true) }
+        }
+        val id = planned(2)
+        runBlocking { controller.start(id) }
+        val started = session(id)
+        assertEquals(25, started.intakeIntervalMin)
+        assertEquals(15, started.hydrationRhythmMin)
+        assertEquals(true, started.sipRemindersEnabled)
+    }
+
+    @Test
+    fun `changing the sips option during the session moves no reminder (I1)`() {
+        val bottle = ProductSnapshot("Bidon", ProductType.DRINK, carbsG = 30.0, volumeMl = 500.0)
+        val id = runBlocking {
+            sessions.create(
+                LiveFixtures.plannedEntity(),
+                items = listOf(PlannedItem(null, bottle, 2.0)),
+                intakes = LiveFixtures.plannedIntakes(4)
+            )
+        }
+        runBlocking { controller.start(id) }
+        val before = alarms.map { it.triggerAtMs }.sorted()
+        runBlocking { profiles.update { it.copy(sipRemindersEnabled = true, hydrationRhythmMin = 20) } }
+        // Reprogrammation complète (ouverture de l'appli, redémarrage) : plan recalculé depuis la séance seule.
+        controller = newController()
+        runBlocking { controller.reschedule() }
+        assertEquals(before, alarms.map { it.triggerAtMs }.sorted())
+        assertEquals(false, session(id).sipRemindersEnabled)
+    }
+
+    @Test
+    fun `an alarm more than 5 minutes late is not notified, the intake is missed (M2)`() {
+        val id = planned(2)
+        runBlocking { controller.start(id) }
+        val first = intakes(id).first()
+        advance(26 * min)
+        runBlocking { controller.onAlarm(id, "i${first.id}") }
+        assertTrue(effects.shown.isEmpty())
+        assertEquals(IntakeStatus.MISSED, intakes(id).first().status)
+        // Une prise déjà faite n'est jamais déclarée manquée par une alarme tardive.
+        runBlocking { controller.decide(id, intakes(id)[1].id, IntakeStatus.TAKEN) }
+        advance(30 * min)
+        runBlocking { controller.onAlarm(id, "i${intakes(id)[1].id}") }
+        assertEquals(IntakeStatus.TAKEN, intakes(id)[1].status)
+    }
+
+    @Test
+    fun `pause from an old notification of another session is ignored (M4)`() {
+        val id = planned(2)
+        runBlocking { controller.start(id) }
+        runBlocking { controller.pause(expectedSessionId = id + 99) }
+        assertEquals(SessionStatus.RUNNING, session(id).status)
+        runBlocking { controller.pause(expectedSessionId = id) }
+        assertEquals(SessionStatus.PAUSED, session(id).status)
+        runBlocking { controller.resume(expectedSessionId = id + 99) }
+        assertEquals(SessionStatus.PAUSED, session(id).status)
     }
 
     @Test

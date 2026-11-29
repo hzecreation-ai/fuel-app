@@ -102,6 +102,17 @@ class LiveSessionScreenTest {
     }
 
     @Test
+    fun `missed intakes say not to catch up (recette PO, point 2)`() {
+        val intakes = listOf(
+            LiveFixtures.intake(1, 10, IntakeStatus.MISSED),
+            LiveFixtures.intake(2, 20, IntakeStatus.MISSED),
+            LiveFixtures.intake(3, 40)
+        )
+        show(ui(intakes = intakes))
+        composeRule.onNodeWithText("2 prises manquées — ne pas rattraper, reprenez au rythme prévu").assertExists()
+    }
+
+    @Test
     fun `taken and skipped are big labelled buttons (SEC-3)`() {
         var taken = 0
         var skipped = 0
@@ -119,9 +130,10 @@ class LiveSessionScreenTest {
     @Test
     fun `cumulated progress always states OK, late or ahead in words (SEC-5)`() {
         show(ui())
-        // À 0:33 : 25 g pris pour une cible de 34 g (tolérance d'une prise, 20 g) ⇒ OK ; eau et sodium en retard.
+        // À 0:33 : 25 g pris pour une cible de 34 g (tolérance d'une prise, 20 g) ⇒ OK ; sans plan de boisson, eau et sodium « à la soif ».
         composeRule.onNodeWithContentDescription("Glucides, 25 / 34 g, ${text(R.string.live_state_ok)}").assertExists()
-        composeRule.onNodeWithContentDescription("Eau, 0 / 281 mL, ${text(R.string.live_state_behind)}").assertExists()
+        composeRule.onNodeWithContentDescription("Eau, ${text(R.string.live_by_thirst)}").assertExists()
+        composeRule.onNodeWithContentDescription("Sodium, 0 / 224 mg", substring = true).assertExists()
     }
 
     @Test
