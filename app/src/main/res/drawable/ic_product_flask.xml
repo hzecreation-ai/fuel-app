@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Flasque souple : bouchon à valve, graduations ajourées. Dessin original de l'appli (ticket 032), teinté par le composable ProductIconBadge. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/white"
+        android:fillType="evenOdd"
+        android:pathData="M10,1.5h4v3h-4ZM9,5h6c0,1 3,2 3,5.5V19a3,3 0,0 1,-3,3H9a3,3 0,0 1,-3,-3V10.5C6,7 9,6 9,5ZM9,13h3v1.2H9ZM9,16h3v1.2H9Z" />
+</vector>

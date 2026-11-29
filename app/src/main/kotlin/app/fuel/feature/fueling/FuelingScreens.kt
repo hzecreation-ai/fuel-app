@@ -61,6 +61,7 @@ import app.fuel.feature.products.productSummary
 import app.fuel.feature.profile.labelRes
 import app.fuel.feature.session.SessionFormat
 import app.fuel.feature.session.text
+import app.fuel.ui.components.ProductIconBadge
 import app.fuel.ui.components.SubScreen
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -510,6 +511,7 @@ private fun PlanLineRow(line: PlanItem, onAdjust: (String, Boolean) -> Unit, isM
     }
     val type = stringResource(line.snapshot.type.labelRes())
     ListItem(
+        leadingContent = { ProductIconBadge(line.snapshot) },
         overlineContent = { Text(type) },
         headlineContent = { Text(line.snapshot.name) },
         supportingContent = {
@@ -556,6 +558,7 @@ private fun LibraryRow(product: ProductEntity, onAdd: (ProductEntity) -> Unit) {
     val star = if (product.isFavorite) "★ " else ""
     val addLabel = stringResource(R.string.fueling_add_product, product.name)
     ListItem(
+        leadingContent = { ProductIconBadge(product) },
         headlineContent = { Text(star + product.name) },
         supportingContent = {
             Text(stringResource(product.type.labelRes()) + " · " + productSummary(product))

@@ -61,6 +61,7 @@ import app.fuel.data.model.ProductType
 import app.fuel.feature.profile.CheckRow
 import app.fuel.feature.profile.ChoiceRow
 import app.fuel.feature.profile.SectionTitle
+import app.fuel.ui.components.ProductIconBadge
 import app.fuel.ui.components.SubScreen
 
 /** Étiquette de test de la liste (défilement jusqu'à un produit dans les tests Compose). */
@@ -234,6 +235,7 @@ private fun ProductRow(
     val overline = if (product.isBuiltIn) "$typeLabel · $badge" else typeLabel
     val favoriteDescription = stringResource(R.string.products_favorite_label, product.name)
     ListItem(
+        leadingContent = { ProductIconBadge(product) },
         overlineContent = { Text(overline) },
         headlineContent = { Text(product.name) },
         supportingContent = { Text(productSummary(product)) },
@@ -630,6 +632,8 @@ private fun ProductFields(
             onDone = { focusManager.clearFocus() }
         )
     }
+    // Ticket 032 : icône et couleur, pour reconnaître le produit d'un coup d'œil.
+    ProductIconFields(form, onEdit)
     CheckRow(
         label = stringResource(R.string.product_favorite),
         supporting = stringResource(R.string.product_favorite_help),

@@ -53,6 +53,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fuel.R
+import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
 import app.fuel.engine.schedule.HydrationTrack
@@ -61,6 +62,7 @@ import app.fuel.engine.schedule.IntakeSchedule
 import app.fuel.engine.schedule.ScheduledIntake
 import app.fuel.feature.session.SessionFormat
 import app.fuel.feature.session.text
+import app.fuel.ui.components.ProductIconBadge
 import app.fuel.ui.components.SubScreen
 import kotlinx.coroutines.launch
 
@@ -211,10 +213,13 @@ fun ScheduleContent(state: ScheduleUiState, actions: ScheduleActions) {
             if (schedule.intakes.isEmpty()) {
                 Text(stringResource(R.string.schedule_empty), modifier = Modifier.padding(vertical = 8.dp))
             }
+            // Ticket 032 : produits du plan par clé, pour afficher l'icône de chaque produit d'une prise.
+            val products = state.lines.associate { it.key to it.snapshot }
             schedule.intakes.forEach { intake ->
                 IntakeRow(
                     intake = intake,
                     schedule = schedule,
+                    products = products,
                     startAtMs = start,
                     editable = state.editable,
                     onMove = {
@@ -453,6 +458,7 @@ private fun Totals(state: ScheduleUiState, schedule: IntakeSchedule) {
 private fun IntakeRow(
     intake: ScheduledIntake,
     schedule: IntakeSchedule,
+    products: Map<String, ProductSnapshot>,
     startAtMs: Long,
     editable: Boolean,
     onMove: () -> Unit,
@@ -477,24 +483,36 @@ private fun IntakeRow(
             .padding(top = 8.dp)
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            // TalkBack lit la prise d'un seul tenant (heure relative, heure réelle, libellé, valeurs).
-            Column(Modifier.clearAndSetSemantics { contentDescription = description }) {
-                Text(
-                    stringResource(R.string.schedule_intake_time, relative, clock),
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Text(intake.label, style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    values,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (forbidden) {
+            Row(verticalAlignment = Alignment.Top) {
+                // TalkBack lit la prise d'un seul tenant (heure relative, heure réelle, libellé, valeurs).
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .clearAndSetSemantics { contentDescription = description }
+                ) {
                     Text(
-                        forbiddenText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        stringResource(R.string.schedule_intake_time, relative, clock),
+                        style = MaterialTheme.typography.titleMedium
                     )
+                    Text(intake.label, style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        values,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (forbidden) {
+                        Text(
+                            forbiddenText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+                // Ticket 032 : icône de chaque produit de la prise, libellée par son nom.
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(start = 8.dp)) {
+                    intake.portions.mapNotNull { products[it.item.id] }.distinct().take(MAX_INTAKE_ICONS).forEach {
+                        ProductIconBadge(it, size = 36.dp)
+                    }
                 }
             }
             if (editable) {
@@ -648,6 +666,13 @@ private fun AddDialog(state: ScheduleUiState, actions: ScheduleActions, onClose:
                                 )
                         ) {
                             RadioButton(selected = item.key == key, onClick = null)
+                            ProductIconBadge(
+                                icon = item.snapshot.displayIcon,
+                                accent = item.snapshot.accent,
+                                contentDescription = null, // le nom suit en texte
+                                modifier = Modifier.padding(start = 8.dp),
+                                size = 32.dp
+                            )
                             Text(item.snapshot.name, modifier = Modifier.padding(start = 8.dp))
                         }
                     }
@@ -688,3 +713,6 @@ private fun AddDialog(state: ScheduleUiState, actions: ScheduleActions, onClose:
         dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.schedule_cancel)) } }
     )
 }
+
+/** Icônes affichées au plus sur une prise (ticket 032) : le libellé nomme de toute façon tous les produits. */
+private const val MAX_INTAKE_ICONS = 3

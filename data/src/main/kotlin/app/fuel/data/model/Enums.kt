@@ -12,6 +12,56 @@ enum class Sport { CYCLING, RUNNING, TRAIL }
  */
 enum class ProductType { GEL, BAR, DRINK, FOOD, HOMEMADE_GEL, OTHER, SALT_TABLET }
 
+/**
+ * Icône d'un produit (ticket 032), choisie dans l'éditeur pour reconnaître ses produits d'un coup d'œil. L'ordre
+ * des constantes est celui de la grille de choix. `null` en base = icône par défaut du type ([defaultFor]).
+ */
+enum class ProductIcon {
+    GEL,
+    FLASK,
+    BAR,
+    WAFFLE,
+    BOTTLE,
+    TABLET,
+    BANANA,
+    PUREE,
+    CANDY,
+    CAFFEINE,
+    BAG;
+
+    companion object {
+        /** Icône par défaut d'un type (ticket 032, CA2) : celle des modèles génériques et des produits sans choix. */
+        fun defaultFor(type: ProductType): ProductIcon = when (type) {
+            ProductType.GEL, ProductType.HOMEMADE_GEL -> GEL
+            ProductType.BAR -> BAR
+            ProductType.DRINK -> BOTTLE
+            ProductType.SALT_TABLET -> TABLET
+            ProductType.FOOD -> BANANA
+            ProductType.OTHER -> BAG
+        }
+
+        /** Constante de nom [name], `null` si absent ou inconnu (donnée écrite par une version plus récente). */
+        fun fromName(name: String?): ProductIcon? = entries.firstOrNull { it.name == name }
+    }
+}
+
+/**
+ * Couleur d'accent de l'icône d'un produit (ticket 032), prise dans la palette validée (`docs/design/principes.md`)
+ * pour distinguer deux produits du même type. `null` en base = [GREEN]. L'ambre, réservé à la prochaine prise, n'en
+ * fait pas partie. La couleur ne porte jamais seule une information : le nom du produit reste affiché.
+ */
+enum class ProductAccent {
+    GREEN,
+    OCHRE,
+    RED,
+    SLATE;
+
+    companion object {
+        /** Constante de nom [name], `null` si absent ou inconnu. */
+        fun fromName(name: String?): ProductAccent? = entries.firstOrNull { it.name == name }
+    }
+}
+
 /** Mode de saisie de l'intensité d'une séance (CAL-1, CAL-2). */
 enum class IntensityMode {
     /** Facteur d'intensité IF (`intensityValue1`), VI facultatif (`intensityValue2`). */

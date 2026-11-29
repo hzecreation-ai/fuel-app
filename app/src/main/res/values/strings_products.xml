@@ -104,4 +104,27 @@
     <string name="product_unsaved_title">Abandonner les modifications ?</string>
     <string name="product_unsaved_text">Les changements de ce produit ne sont pas enregistrés.</string>
     <string name="product_unsaved_discard">Abandonner</string>
+
+    <!-- Ticket 032 : icône et couleur d'accent du produit. -->
+    <string name="product_icon">Icône</string>
+    <string name="product_icon_help">Pour reconnaître ce produit d\'un coup d\'œil. Par défaut : l\'icône de son type.</string>
+    <string name="product_icon_gel">Gel</string>
+    <string name="product_icon_flask">Flasque</string>
+    <string name="product_icon_bar">Barre</string>
+    <string name="product_icon_waffle">Gaufre</string>
+    <string name="product_icon_bottle">Boisson, bidon</string>
+    <string name="product_icon_tablet">Pastille, sel</string>
+    <string name="product_icon_banana">Banane, fruit</string>
+    <string name="product_icon_puree">Compote</string>
+    <string name="product_icon_candy">Bonbon, pâte de fruit</string>
+    <string name="product_icon_caffeine">Caféine</string>
+    <string name="product_icon_bag">Autre</string>
+    <string name="product_icon_choice">Icône : %1$s</string>
+    <string name="product_accent">Couleur de l\'icône</string>
+    <string name="product_accent_help">Pour distinguer deux produits du même type.</string>
+    <string name="product_accent_green">Vert</string>
+    <string name="product_accent_ochre">Ocre</string>
+    <string name="product_accent_red">Rouge</string>
+    <string name="product_accent_slate">Ardoise</string>
+    <string name="product_accent_choice">Couleur : %1$s</string>
 </resources>

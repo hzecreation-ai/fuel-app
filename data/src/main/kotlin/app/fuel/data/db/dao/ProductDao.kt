@@ -4,6 +4,8 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import app.fuel.data.db.entity.ProductEntity
+import app.fuel.data.model.ProductAccent
+import app.fuel.data.model.ProductIcon
 import app.fuel.data.model.ProductType
 import kotlinx.coroutines.flow.Flow
 
@@ -44,7 +46,8 @@ interface ProductDao {
     @Query(
         """
         UPDATE product SET name = :name, type = :type, carbsG = :carbsG, sodiumMg = :sodiumMg,
-            volumeMl = :volumeMl, caffeineMg = :caffeineMg, fructoseRatio = :fructoseRatio, isFavorite = :isFavorite
+            volumeMl = :volumeMl, caffeineMg = :caffeineMg, fructoseRatio = :fructoseRatio, isFavorite = :isFavorite,
+            icon = :icon, accent = :accent
         WHERE id = :id AND isBuiltIn = 0 AND deletedAt IS NULL
         """
     )
@@ -57,7 +60,9 @@ interface ProductDao {
         volumeMl: Double?,
         caffeineMg: Double?,
         fructoseRatio: Double?,
-        isFavorite: Boolean
+        isFavorite: Boolean,
+        icon: ProductIcon?,
+        accent: ProductAccent?
     ): Int
 
     /** Favori d'un produit de l'utilisateur ; sans effet sur un générique (modèle, ticket 029 CA1). */

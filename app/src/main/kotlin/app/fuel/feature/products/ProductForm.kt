@@ -1,6 +1,8 @@
 package app.fuel.feature.products
 
 import app.fuel.data.db.entity.ProductEntity
+import app.fuel.data.model.ProductAccent
+import app.fuel.data.model.ProductIcon
 import app.fuel.data.model.ProductType
 import app.fuel.engine.EngineParameters
 import java.math.BigDecimal
@@ -150,9 +152,16 @@ data class ProductForm(
     val caffeineText: String = "",
     val fructoseRatioText: String = "",
     val isFavorite: Boolean = false,
-    val drinkBasis: DrinkBasis = DrinkBasis.PER_CONTAINER
+    val drinkBasis: DrinkBasis = DrinkBasis.PER_CONTAINER,
+    /** Icône choisie (ticket 032), `null` = icône du type, qui suit alors un changement de type. */
+    val icon: ProductIcon? = null,
+    /** Accent de l'icône (ticket 032), `null` = vert. */
+    val accent: ProductAccent? = null
 ) {
     val fields: ProductTypeFields get() = ProductTypeFields.of(type)
+
+    /** Icône affichée : celle choisie, sinon celle du type (ticket 032, CA2). */
+    val displayIcon: ProductIcon get() = icon ?: ProductIcon.defaultFor(type)
 
     /** Glucides et sodium saisis par litre (boisson seulement). */
     val perLiter: Boolean get() = type == ProductType.DRINK && drinkBasis == DrinkBasis.PER_LITER
@@ -271,7 +280,9 @@ data class ProductForm(
             volumeMl = if (fields.volume) parse(volumeText, ProductLimits.VOLUME_ML).value else null,
             caffeineMg = if (fields.caffeine) parse(caffeineText, ProductLimits.CAFFEINE_MG).value else null,
             fructoseRatio = if (fields.fructoseRatio) parseRatio(fructoseRatioText).value else null,
-            isFavorite = isFavorite
+            isFavorite = isFavorite,
+            icon = icon,
+            accent = accent
         )
     }
 
@@ -292,7 +303,9 @@ data class ProductForm(
             volumeText = product.volumeMl?.let(::formatNumber).orEmpty(),
             caffeineText = product.caffeineMg?.let(::formatNumber).orEmpty(),
             fructoseRatioText = product.fructoseRatio?.let(::formatNumber).orEmpty(),
-            isFavorite = product.isFavorite
+            isFavorite = product.isFavorite,
+            icon = product.icon,
+            accent = product.accent
         )
 
         /** Suffixe du nom proposé pour une copie (ticket 027, CA2) ; l'appli n'existe qu'en français. */

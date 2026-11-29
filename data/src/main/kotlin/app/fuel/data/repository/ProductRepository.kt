@@ -22,10 +22,10 @@ class ProductRepository(private val dao: ProductDao, private val clock: () -> Lo
         dao.insert(product.copy(id = 0, isBuiltIn = false, builtInKey = null, deletedAt = null))
 
     /**
-     * Modifie les champs éditables d'un produit (nom, type, valeurs, favori). `isBuiltIn`, `builtInKey` et
-     * `deletedAt` de [product] sont ignorés : modifier ne restaure pas un produit supprimé. Les séances passées
-     * gardent leur instantané. Retourne `false` (rien modifié) si le produit n'existe pas, est un produit générique ou
-     * a été supprimé.
+     * Modifie les champs éditables d'un produit (nom, type, valeurs, favori, icône et accent, ticket 032).
+     * `isBuiltIn`, `builtInKey` et `deletedAt` de [product] sont ignorés : modifier ne restaure pas un produit
+     * supprimé. Les séances passées gardent leur instantané. Retourne `false` (rien modifié) si le produit n'existe
+     * pas, est un produit générique ou a été supprimé.
      */
     suspend fun update(product: ProductEntity): Boolean = dao.updateEditable(
         id = product.id,
@@ -36,7 +36,9 @@ class ProductRepository(private val dao: ProductDao, private val clock: () -> Lo
         volumeMl = product.volumeMl,
         caffeineMg = product.caffeineMg,
         fructoseRatio = product.fructoseRatio,
-        isFavorite = product.isFavorite
+        isFavorite = product.isFavorite,
+        icon = product.icon,
+        accent = product.accent
     ) > 0
 
     /** Tous les produits, y compris supprimés logiquement (export, ticket 017). */
