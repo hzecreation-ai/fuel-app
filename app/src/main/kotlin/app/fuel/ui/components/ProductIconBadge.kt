@@ -71,7 +71,7 @@ fun ProductAccent.labelRes(): Int = when (this) {
 
 /**
  * Couleur de l'accent dans la palette validée (`docs/design/principes.md`), en clair comme en sombre ; `null` = vert.
- * Toutes dépassent 6:1 sur la surface (bien au-delà des 3:1 demandés pour un pictogramme).
+ * Contraste ≥ 4,5:1 sur la pastille teintée, ≥ 6:1 sur la surface (au-delà des 3:1 demandés pour un pictogramme).
  */
 fun ProductAccent?.color(palette: FuelPalette): Color = when (this ?: ProductAccent.GREEN) {
     ProductAccent.GREEN -> palette.primary

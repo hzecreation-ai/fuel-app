@@ -566,7 +566,13 @@ private fun AddDialog(state: ScheduleUiState, actions: ScheduleActions, onClose:
                                 )
                         ) {
                             RadioButton(selected = item.key == key, onClick = null)
-                            ProductIconBadge(item.snapshot, modifier = Modifier.padding(start = 8.dp), size = 32.dp)
+                            ProductIconBadge(
+                                icon = item.snapshot.displayIcon,
+                                accent = item.snapshot.accent,
+                                contentDescription = null, // le nom suit en texte
+                                modifier = Modifier.padding(start = 8.dp),
+                                size = 32.dp
+                            )
                             Text(item.snapshot.name, modifier = Modifier.padding(start = 8.dp))
                         }
                     }

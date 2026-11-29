@@ -62,7 +62,14 @@ fun ProductIconFields(form: ProductForm, onEdit: ((ProductForm) -> ProductForm) 
                 selected = selected,
                 description = label,
                 selectedColor = form.accent.color(palette),
-                onClick = { onEdit { it.copy(icon = icon) } }
+                // Toucher le défaut (icône du type) ne modifie rien : elle continue de suivre le type.
+                onClick = {
+                    if (form.icon != null ||
+                        icon != ProductIcon.defaultFor(form.type)
+                    ) {
+                        onEdit { it.copy(icon = icon) }
+                    }
+                }
             ) {
                 ProductIconBadge(icon = icon, accent = form.accent, contentDescription = null, size = 44.dp)
             }
@@ -86,7 +93,13 @@ fun ProductIconFields(form: ProductForm, onEdit: ((ProductForm) -> ProductForm) 
                 selected = (form.accent ?: ProductAccent.GREEN) == accent,
                 description = label,
                 selectedColor = color,
-                onClick = { onEdit { it.copy(accent = accent) } }
+                onClick = {
+                    if (form.accent != null ||
+                        accent != ProductAccent.GREEN
+                    ) {
+                        onEdit { it.copy(accent = accent) }
+                    }
+                }
             ) {
                 Box(Modifier.size(32.dp).background(color, CircleShape))
             }

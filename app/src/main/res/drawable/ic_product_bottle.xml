@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Bidon : bouchon à pipette, corps cintré. Dessin original de l'appli (ticket 032), teinté par le composable ProductIcon. -->
+<!-- Bidon : bouchon à pipette, corps cintré. Dessin original de l'appli (ticket 032), teinté par le composable ProductIconBadge. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"

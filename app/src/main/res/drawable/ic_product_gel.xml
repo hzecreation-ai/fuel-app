@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Gel : sachet plat au coin prédécoupé, soudure et étiquette ajourées. Dessin original de l'appli (ticket 032), teinté par le composable ProductIcon. -->
+<!-- Gel : sachet plat au coin prédécoupé, soudure et étiquette ajourées. Dessin original de l'appli (ticket 032), teinté par le composable ProductIconBadge. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
