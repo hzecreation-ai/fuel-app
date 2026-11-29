@@ -926,3 +926,27 @@ Revue + QA du 28/11/2026, branche `feature/022-accueil-seances-intervals` (5b199
 - Liste réelle, calcul direct et enregistrement sur l'appareil, état 401 et cache hors ligne : il faut une vraie clé ou un faux serveur (D5, ticket 021).
 - TalkBack réel (ticket 020).
 - Après correction de BUG-028 : réactiver QA-I05.
+
+## 16. Icône des produits (032) — CA1 à CA5
+
+QA du 29/11/2026, branche `feature/032-icone-produit` (1b283d3). CA3 vérifié pour la liste des produits, la composition et les horaires seulement (frise 030, accueil 031, séance en cours 015 : dans leurs tickets).
+
+### 16.1 Cas automatiques
+
+| Id | Test | Cas |
+|---|---|---|
+| QA-IC00 | `ProductIconTest` (data, dev), `ProductFormIconTest`, `ProductIconScreenTest`, `ProductIconDisplayTest` (app, dev) | migration 3 → 4 + instantané v3, stockage/effacement, JSON par nom, noms inconnus (convertisseurs), défaut par type ; formulaire (type, réouverture, état sauvegardé) ; éditeur (présélection, choix enregistré, cases ≥ 48 dp) ; liste, composition (+ instantané enregistré), horaires |
+| QA-IC01 | `data/…/ProductIconQaTest` | base v3 réaliste (génériques, produit supprimé, séance avec prises + ressenti + intervalle, modèle de plan) → v4 : rien perdu, génériques non dupliqués, icône du type partout ; générique et produit supprimé non modifiables (icône comprise) |
+| QA-IC02 | `data/…/ProductIconQaTest` | chaîne complète v1 → v4 validée contre les schémas exportés |
+| QA-IC03 | `data/…/ProductIconQaTest` | noms inconnus écrits **en base** (`ROCKET`, `PINK`, chaîne vide, minuscules) relus par la liste observée et par id : `null`, icône du type, pas de plantage ; un nouveau choix les remplace |
+| QA-IC04 | `app/…/products/ProductIconQaTest` | éditeur : sans choix, la case sélectionnée suit le type (gel → boisson → pastille) ; après un choix, elle ne suit plus ; une seule case sélectionnée |
+| QA-IC05 | `app/…/products/ProductIconQaTest` | produit existant sans icône : icône du type présélectionnée sans « modification non enregistrée » ; changer seulement icône + couleur ⇒ modification détectée, enregistrée, autres champs intacts |
+| QA-IC06 | `app/…/products/ProductIconQaTest` | création à partir d'un modèle générique : icône du type, aucune icône enregistrée |
+| QA-IC07 | `app/…/products/ProductIconQaTest` | prise de 4 produits dans les horaires : 3 pastilles au plus |
+
+### 16.2 Non vérifié / à faire
+
+- Émulateur non lancé (vérifs automatiques Robolectric seulement) ; captures `ProductIconCaptureTest` relues : en sombre, titres et aides sont noirs sur fond sombre **dans la capture seulement** (le banc pose un `background`, pas de `Surface`, donc pas de couleur de contenu) — à ne pas prendre pour l'écran réel lors de la relecture designer.
+- Rouge d'accent = couleur d'erreur (rose clair en sombre) : choix à valider par le PO/designer.
+- Frise (030), accueil (031), séance en cours (015), export/import (017) : à vérifier dans leurs tickets.
+- Icône modifiée d'un produit déjà présent dans un plan non enregistré : non répercutée (même cause que BUG-031, comportement préexistant).

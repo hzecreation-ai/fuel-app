@@ -35,3 +35,22 @@ Ajouter à chaque produit un champ **icône**, choisi dans une **liste proposée
 - Auto (JBR 21 d'Android Studio, cf. `docs/tests.md`) : `./gradlew spotlessCheck lint test assembleDebug`. Tests ajoutés : `data/…/db/ProductIconTest` (migration 3 → 4 avec produits et instantané v3, stockage/modification/effacement, instantané JSON, noms inconnus, défaut par type), `app/…/products/ProductFormIconTest` (défaut et changement de type, enregistrement, réouverture, état sauvegardé), `ProductIconScreenTest` (présélection, choix icône + couleur enregistrés, cases ≥ 48 dp, liste), `app/…/fueling/ProductIconDisplayTest` (composition + instantané enregistré, horaires).
 - Captures : `FUEL_CAPTURES_DIR=docs/captures ./gradlew :app:testDebugUnitTest --tests "*ProductIconCaptureTest"` ⇒ `032-icones-clair.png`, `032-icones-sombre.png` (non versionnées).
 - Manuel : Produits → Ajouter → Gel : l'icône « Gel » est présélectionnée ; choisir « Caféine » et « Ocre », enregistrer ; la liste montre la pastille ocre. Composer le ravito : la pastille apparaît dans « Ajouter » et sur la ligne du plan ; Horaires : sur chaque prise. Un produit existant (avant mise à jour) garde l'icône de son type.
+
+## QA (29/11/2026)
+
+Worktree de revue sur `1b283d3` ; `./gradlew spotlessCheck lint test assembleDebug` (JBR 21) **vert**, tests 032 du développeur verts. Plan de test : `docs/tests.md` § 16.
+
+| CA | Verdict | Preuve |
+|---|---|---|
+| CA1 | OK | grille de 11 icônes originales + 4 couleurs ; sélection par cadre épais ; `ProductIconScreenTest`, QA-IC04 ; captures clair/sombre relues |
+| CA2 | OK | défaut par type, suit le type tant qu'aucun choix (QA-IC04), génériques et modèles sans icône enregistrée (QA-IC06), ancien produit ouvert sans « modification » parasite (QA-IC05) |
+| CA3 | OK (périmètre réduit) | liste, composition (« Ajouter » + lignes du plan), horaires (≤ 3 pastilles par prise, QA-IC07) ; frise 030, accueil 031, séance en cours 015 : hors de ce ticket |
+| CA4 | OK | migration 3 → 4 avec base réaliste (QA-IC01) et chaîne 1 → 4 (QA-IC02) ; noms inconnus en base et en JSON tolérés (QA-IC03) ; anciens instantanés relus avec l'icône du type |
+| CA5 | OK | pastilles libellées du nom du produit, cases « Icône : … » / « Couleur : … », cases 56 dp (≥ 48) |
+
+Tests ajoutés : `data/src/test/kotlin/app/fuel/data/db/ProductIconQaTest.kt` (3), `app/src/test/kotlin/app/fuel/feature/products/ProductIconQaTest.kt` (4).
+
+Aucun bug bloquant. Remarques :
+- Captures sombres (`ProductIconCaptureTest`) : titres et aides noirs sur fond sombre, artefact du banc (`background` sans `Surface`) — l'écran réel n'est pas concerné, mais la capture induit en erreur pour la relecture designer ; corriger le banc avec un `Surface`.
+- Le correctif de BUG-031 devra aussi répercuter l'icône et l'accent dans un plan non enregistré.
+- Non vérifié : émulateur / appareil réel.
