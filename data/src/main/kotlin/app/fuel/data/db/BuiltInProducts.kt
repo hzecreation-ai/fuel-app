@@ -69,6 +69,8 @@ object BuiltInProducts {
                 put("volumeMl", product.volumeMl)
                 put("caffeineMg", product.caffeineMg)
                 put("fructoseRatio", product.fructoseRatio)
+                put("icon", product.icon?.name)
+                put("accent", product.accent?.name)
                 put("isFavorite", product.isFavorite)
                 put("isBuiltIn", product.isBuiltIn)
                 put("builtInKey", product.builtInKey)

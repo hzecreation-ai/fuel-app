@@ -3,6 +3,8 @@ package app.fuel.data.db.entity
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import app.fuel.data.model.ProductAccent
+import app.fuel.data.model.ProductIcon
 import app.fuel.data.model.ProductType
 
 /**
@@ -15,6 +17,8 @@ import app.fuel.data.model.ProductType
  * produit de l'utilisateur.
  * @property deletedAt date de suppression (epoch ms) ou `null`.
  * @property fructoseRatio ratio glucose:fructose 1:x des glucides, `null` si inconnu (ticket 012, schéma v2).
+ * @property icon icône choisie, `null` = icône par défaut du type (ticket 032, schéma v4) ; voir [displayIcon].
+ * @property accent couleur d'accent de l'icône, `null` = vert de la palette (ticket 032, schéma v4).
  */
 @Entity(tableName = "product", indices = [Index(value = ["builtInKey"], unique = true)])
 data class ProductEntity(
@@ -29,5 +33,10 @@ data class ProductEntity(
     val isBuiltIn: Boolean = false,
     val builtInKey: String? = null,
     val deletedAt: Long? = null,
-    val fructoseRatio: Double? = null
-)
+    val fructoseRatio: Double? = null,
+    val icon: ProductIcon? = null,
+    val accent: ProductAccent? = null
+) {
+    /** Icône à afficher : celle choisie, sinon celle du type (ticket 032, CA2). */
+    val displayIcon: ProductIcon get() = icon ?: ProductIcon.defaultFor(type)
+}

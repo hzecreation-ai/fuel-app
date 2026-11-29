@@ -1,6 +1,7 @@
 package app.fuel.data.model
 
 import app.fuel.data.db.entity.ProductEntity
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -8,6 +9,9 @@ import kotlinx.serialization.Serializable
  * produit est modifié ou supprimé ensuite (RAV-1 CA3).
  *
  * Format JSON versionné par [formatVersion] ; les champs ajoutés plus tard doivent avoir une valeur par défaut.
+ *
+ * Icône et accent (ticket 032) sont écrits par **nom** (`"icon": "GEL"`) et relus de façon tolérante : absents
+ * (instantané plus ancien) ou inconnus (version plus récente), ils valent `null`, donc l'icône du type et le vert.
  */
 @Serializable
 data class ProductSnapshot(
@@ -19,8 +23,21 @@ data class ProductSnapshot(
     val caffeineMg: Double? = null,
     val formatVersion: Int = FORMAT_VERSION,
     /** Ratio glucose:fructose 1:x, `null` si inconnu (ajouté au ticket 012 ; absent des JSON plus anciens). */
-    val fructoseRatio: Double? = null
+    val fructoseRatio: Double? = null,
+    /** Nom de l'[icon] choisie (ticket 032), `null` = icône du type. */
+    @SerialName("icon") val iconName: String? = null,
+    /** Nom de l'[accent] choisi (ticket 032), `null` = vert. */
+    @SerialName("accent") val accentName: String? = null
 ) {
+    /** Icône choisie, `null` si aucune (ou inconnue). */
+    val icon: ProductIcon? get() = ProductIcon.fromName(iconName)
+
+    /** Accent choisi, `null` si aucun (ou inconnu). */
+    val accent: ProductAccent? get() = ProductAccent.fromName(accentName)
+
+    /** Icône à afficher : celle choisie, sinon celle du type (ticket 032, CA2). */
+    val displayIcon: ProductIcon get() = icon ?: ProductIcon.defaultFor(type)
+
     fun toJson(): String = PersistenceJson.encodeToString(serializer(), this)
 
     companion object {
@@ -35,7 +52,9 @@ data class ProductSnapshot(
             sodiumMg = product.sodiumMg,
             volumeMl = product.volumeMl,
             caffeineMg = product.caffeineMg,
-            fructoseRatio = product.fructoseRatio
+            fructoseRatio = product.fructoseRatio,
+            iconName = product.icon?.name,
+            accentName = product.accent?.name
         )
     }
 }
