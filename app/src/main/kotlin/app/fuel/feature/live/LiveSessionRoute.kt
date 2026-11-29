@@ -74,32 +74,3 @@ fun LiveSessionRoute(
         )
     )
 }
-
-/**
- * Fin de séance (TODO 016) : point d'entrée du formulaire de ressenti du ticket 016 (design 015, « Séance terminée »).
- * Le ticket 016 remplacera ce contenu (résumé, ressenti, « Enregistrer le ressenti » / « Plus tard ») ; la séance est
- * déjà `DONE`, rien n'est perdu si l'on quitte l'écran (SEC-11).
- */
-@Composable
-fun SessionDoneScreen(onBack: () -> Unit) {
-    Surface(Modifier.fillMaxSize()) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.padding(16.dp)
-        ) {
-            Text(
-                stringResource(R.string.done_title),
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.semantics { heading() }
-            )
-            // TODO 016 : formulaire de ressenti (énergie, estomac, soif, crampes, note) et résumé prévu / réalisé.
-            Text(stringResource(R.string.done_feedback_soon), style = MaterialTheme.typography.bodyLarge)
-            Button(
-                onClick = onBack,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-            ) { Text(stringResource(R.string.live_back_home)) }
-        }
-    }
-}

@@ -61,6 +61,12 @@ import app.fuel.feature.fueling.FuelingRoute
 import app.fuel.feature.fueling.FuelingViewModel
 import app.fuel.feature.fueling.ScheduleRoute
 import app.fuel.feature.fueling.ScheduleViewModel
+import app.fuel.feature.history.FeedbackRoute
+import app.fuel.feature.history.FeedbackViewModel
+import app.fuel.feature.history.HistoryRoute
+import app.fuel.feature.history.HistoryViewModel
+import app.fuel.feature.history.SessionRecordRoute
+import app.fuel.feature.history.SessionRecordViewModel
 import app.fuel.feature.home.HomeActions
 import app.fuel.feature.home.HomeScreen
 import app.fuel.feature.home.HomeViewModel
@@ -68,7 +74,6 @@ import app.fuel.feature.home.UpcomingItem
 import app.fuel.feature.home.UpcomingWeekScreen
 import app.fuel.feature.live.LiveSessionRoute
 import app.fuel.feature.live.LiveSessionViewModel
-import app.fuel.feature.live.SessionDoneScreen
 import app.fuel.feature.onboarding.AppGate
 import app.fuel.feature.onboarding.AppViewModel
 import app.fuel.feature.onboarding.OnboardingRoute
@@ -300,9 +305,63 @@ fun MainScaffold() {
                             }
                         )
                     } else {
-                        PlaceholderScreen(titleRes = destination.titleRes)
+                        // Ticket 016 : historique filtrable (HIS-3), fiche d'une séance au toucher.
+                        val container = appContainer()
+                        val viewModel: HistoryViewModel = viewModel(
+                            factory = viewModelFactory {
+                                initializer {
+                                    HistoryViewModel(
+                                        container.data.sessionRepository,
+                                        container.data.profileRepository,
+                                        // Filtres conservés si le système tue le processus.
+                                        savedState = createSavedStateHandle()
+                                    )
+                                }
+                            }
+                        )
+                        HistoryRoute(viewModel, onOpen = { id -> navController.navigate(recordRoute(id)) })
                     }
                 }
+            }
+            composable(
+                RECORD_ROUTE,
+                arguments = listOf(navArgument(ARG_SESSION_ID) { type = NavType.LongType })
+            ) { entry ->
+                val container = appContainer()
+                val sessionId = entry.arguments?.getLong(ARG_SESSION_ID) ?: 0L
+                val viewModel: SessionRecordViewModel = viewModel(
+                    factory = viewModelFactory {
+                        initializer {
+                            SessionRecordViewModel(
+                                sessionId,
+                                container.data.sessionRepository,
+                                container.data.profileRepository
+                            )
+                        }
+                    }
+                )
+                val context = LocalContext.current
+                val deletedMessage = stringResource(R.string.record_deleted)
+                SessionRecordRoute(
+                    viewModel,
+                    onBack = { navController.popBackStack() },
+                    onFeedback = { navController.navigate(recordFeedbackRoute(sessionId)) },
+                    // BUG-039 : fiche d'une séance démarrée entre-temps depuis l'accueil.
+                    onOpenLive = { navController.navigate(liveRoute(sessionId)) },
+                    onDeleted = {
+                        Toast.makeText(context.applicationContext, deletedMessage, Toast.LENGTH_SHORT).show()
+                        navController.popBackStack()
+                    }
+                )
+            }
+            composable(
+                RECORD_FEEDBACK_ROUTE,
+                arguments = listOf(navArgument(ARG_SESSION_ID) { type = NavType.LongType })
+            ) { entry ->
+                val sessionId = entry.arguments?.getLong(ARG_SESSION_ID) ?: 0L
+                val viewModel = feedbackViewModel(sessionId)
+                TrackUnsaved(entry.id, viewModel.state.collectAsStateWithLifecycle().value.hasUnsavedChanges, unsaved)
+                FeedbackRoute(viewModel, afterSession = false, onExit = { navController.popBackStack() })
             }
             composable(SETTINGS_PROFILE_ROUTE) { entry ->
                 val container = appContainer()
@@ -599,7 +658,7 @@ fun MainScaffold() {
                     // Liste des prises : écran des horaires, en lecture seule hors séance prévue (ticket 014).
                     onOpenIntakes = { navController.navigate(scheduleRoute(sessionId)) },
                     onCheckReminders = { navController.navigate(SETTINGS_REMINDERS_ROUTE) },
-                    // À l'arrêt : séance DONE, puis emplacement du formulaire de ressenti (ticket 016).
+                    // À l'arrêt : séance DONE, puis formulaire de ressenti ignorable (ticket 016).
                     onFinished = { id ->
                         navController.navigate(sessionDoneRoute(id)) {
                             popUpTo(TopLevelDestination.HOME.route)
@@ -610,9 +669,13 @@ fun MainScaffold() {
             composable(
                 SESSION_DONE_ROUTE,
                 arguments = listOf(navArgument(ARG_SESSION_ID) { type = NavType.LongType })
-            ) {
-                // TODO 016 : formulaire de ressenti (HIS-2) à la place de cet écran provisoire.
-                SessionDoneScreen(onBack = { navController.popBackStack() })
+            ) { entry ->
+                // Ticket 016 (HIS-2 CA1) : ressenti proposé à la fin de la séance ; « Plus tard » ne perd rien (la
+                // séance est déjà DONE, le ressenti reste à noter depuis l'historique).
+                val sessionId = entry.arguments?.getLong(ARG_SESSION_ID) ?: 0L
+                val viewModel = feedbackViewModel(sessionId)
+                TrackUnsaved(entry.id, viewModel.state.collectAsStateWithLifecycle().value.hasUnsavedChanges, unsaved)
+                FeedbackRoute(viewModel, afterSession = true, onExit = { navController.popBackStack() })
             }
             composable(SETTINGS_REMINDERS_ROUTE) {
                 val container = appContainer()
@@ -717,10 +780,20 @@ private const val LIVE_ROUTE = "live/{$ARG_SESSION_ID}"
 
 private fun liveRoute(sessionId: Long): String = "live/$sessionId"
 
-/** Fin de séance (ticket 015) : emplacement du formulaire de ressenti du ticket 016, sous-écran de l'accueil. */
+/** Fin de séance (ticket 015) : formulaire de ressenti du ticket 016, sous-écran de l'accueil. */
 private const val SESSION_DONE_ROUTE = "home/session/{$ARG_SESSION_ID}/done"
 
 private fun sessionDoneRoute(sessionId: Long): String = "home/session/$sessionId/done"
+
+/** Fiche d'une séance de l'historique (ticket 016), sous-écran de l'onglet Historique. */
+private const val RECORD_ROUTE = "history/session/{$ARG_SESSION_ID}"
+
+private fun recordRoute(sessionId: Long): String = "history/session/$sessionId"
+
+/** Ressenti noté ou modifié depuis la fiche (ticket 016). */
+private const val RECORD_FEEDBACK_ROUTE = "history/session/{$ARG_SESSION_ID}/feedback"
+
+private fun recordFeedbackRoute(sessionId: Long): String = "history/session/$sessionId/feedback"
 
 private const val SETTINGS_REMINDERS_ROUTE = "settings/reminders"
 private const val SETTINGS_WATCH_ROUTE = "settings/watch"
@@ -751,14 +824,22 @@ private const val PRODUCT_EDITOR_ROUTE =
 private fun productEditorRoute(id: Long = NO_PRODUCT, copyFrom: Long = NO_PRODUCT, type: ProductType? = null): String =
     "products/edit?$ARG_PRODUCT_ID=$id&$ARG_COPY_FROM=$copyFrom" + (type?.let { "&$ARG_PRODUCT_TYPE=" + it.name } ?: "")
 
-/** Écran vide provisoire, remplacé par les tickets fonctionnels. */
+/** Formulaire de ressenti d'une séance (ticket 016), saisie conservée si le système tue le processus. */
 @Composable
-private fun PlaceholderScreen(@StringRes titleRes: Int) {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(text = stringResource(titleRes))
+private fun feedbackViewModel(sessionId: Long): FeedbackViewModel {
+    val container = appContainer()
+    return viewModel(
+        factory = viewModelFactory {
+            initializer {
+                FeedbackViewModel(
+                    sessionId,
+                    container.data.sessionRepository,
+                    container.data.profileRepository,
+                    savedState = createSavedStateHandle()
+                )
+            }
         }
-    }
+    )
 }
 
 /** BUG-029 : signale à `MainScaffold` si l'écran [entryId] a des modifications non enregistrées. */

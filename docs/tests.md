@@ -1057,3 +1057,60 @@ Décision du porteur (29/11/2026) : l'appli prescrit, elle ne vérifie pas la co
 - Chemin `PendingIntent` → `NotificationActionReceiver` / `AlarmReceiver` (`goAsync` + `appScope`) non exécuté de bout en bout en test (logique vérifiée au niveau du contrôleur, câblage relu).
 - Changement manuel d'heure / de fuseau pendant la séance (plan en heure murale) : limite connue, non testée.
 - Mise à jour de l'appli **pendant** une séance démarrée avec une base v5 : `sipRemindersEnabled` nul ⇒ repli sur le profil courant (cas réservé aux versions de développement, aucune version publiée).
+
+## 20. Historique et ressenti (016) — HIS-1 CA1 à CA3, HIS-2 CA1 et CA2, HIS-3 CA1 et CA2
+
+QA du 29/11/2026, sur `feature/016-historique-ressenti` (18144a3).
+
+Tests écrits par le développeur :
+- `SessionHistoryTest` (`:data`) ;
+- `HistoryModelTest`, `HistoryViewModelTest`, `HistoryScreensTest` et `HistoryCaptureTest` (`feature/history/`).
+
+Tests ajoutés par la QA (`app/src/test/kotlin/app/fuel/feature/history/`) :
+- `HistoryQaTest` : Room en mémoire et **vrai `LiveSessionController`**, avec un `AlarmManager` Robolectric et des horloges simulées ;
+- `HistoryQaScreensTest` : écrans en mode sombre, cibles, contrastes, retour système dans un `NavHost`.
+
+Les tests de ViewModel suivent la règle BUG-036 : `viewModels.track` et `stopAll()` avant `db.close()`.
+
+Décision du porteur (29/11/2026) : l'appli prescrit, elle ne contrôle pas. Le réalisé vaut prises « Pris » déclarées + boisson **estimée** au rythme prévu, au prorata de la durée réelle et borné à 100 %. **Aucun cas de confirmation de boisson.**
+
+### 20.1 Cas automatiques
+
+| Id | Test | Cas | Statut |
+|---|---|---|---|
+| Q-HI01 | `HistoryQaTest` | séance déroulée par le contrôleur : gel « Pris », prise **mixte** (manger + boire, 30 g / 150 mL / 200 mg) « Pris », pause de 30 min, arrêt après 50 min de mouvement. Elle apparaît dans l'historique, `DONE`, avec 50 min de durée réelle, la 3ᵉ prise `MISSED` et aucun ressenti. Réalisé : 55 g / 150 mL / 200 mg + boisson estimée = piste × 50/120 (pause exclue) | passe |
+| Q-HI02 | `HistoryQaTest` | **produits supprimés** après la séance (gel supprimé logiquement, boisson effacée ⇒ `productId` nul) : prévu, réalisé, boisson prévue et libellés inchangés (instantanés) | passe |
+| Q-HI03 | `HistoryQaTest` | prises `MISSED` à l'arrêt. Prise mixte ⇒ « Pris » (glucides, eau et sodium comptés), puis « Pas pris » (`SKIPPED`, retirée), puis « Tout marquer « Pris » » ⇒ 3/3. Durée réelle = durée prévue ⇒ réalisé = prévu | passe |
+| Q-HI04 | `HistoryQaTest` | séance sans boisson emportée (gels seuls) : eau et sodium « À la soif », aucune estimation, glucides 25 / 50 g | passe |
+| Q-HI05 | `HistoryQaTest` | séance restaurée sur un autre appareil ⇒ « Interrompue » dans l'historique, corrigeable (« Tout marquer « Pris » ») | passe |
+| Q-HI05 bis | `HistoryQaTest` (réactivé) | interrompue restaurée **2 jours plus tard** : la durée réelle vaut 2 880 min et la boisson est estimée à 100 % | **passe — BUG-038 corrigé (016)** : durée bornée à la durée prévue, pas de g/h |
+| Q-HI06 | `HistoryQaTest` | séance prévue : présente dans l'historique (« Pas démarrée ») quand sa **fin prévue = maintenant**, absente 1 ms avant | passe |
+| Q-HI07 | `HistoryQaTest` | « Pas démarrée » : aucun réalisé ; corrections refusées (prises restées `PENDING`). « Enregistrer comme faite » ⇒ `DONE`, 120 min, départ = prévu, prises `MISSED`, liste mise à jour. Ensuite mixte « Pris », puis tout « Pris » ⇒ 80 g. Un 2ᵉ enregistrement est refusé | passe |
+| Q-HI08 | `HistoryQaTest` | filtre 7 jours (29/11, Paris) : séance à **minuit pile** le 23/11 incluse, à 23:59:59,999 le 22/11 exclue. Croisé sport × période : Vélo + 7 j ⇒ 1, Trail + 7 j ⇒ vide, Tout ⇒ 3 | passe |
+| Q-HI09 | `HistoryQaTest` | **fuseau** du téléphone (Tokyo) : la semaine commence à minuit heure de Tokyo. Une séance dans la semaine à Paris mais pas à Tokyo est exclue | passe |
+| Q-HI10 | `HistoryQaTest` | semaine à cheval sur un **changement d'heure** (29/03 et 25/10/2026) : début = minuit local (23:00Z ou 22:00Z selon la date) | passe |
+| Q-HI11 | `HistoryQaTest` | séance **en cours** puis **en pause** : « Marquer pris », « Tout marquer « Pris » » et « Enregistrer comme faite » sont refusés (statuts `FIRED` / `PENDING`, `RUNNING` conservés). Après l'arrêt, la correction est acceptée | passe |
+| Q-HI11 bis | `HistoryQaTest` (réactivé) | fiche ouverte quand la séance était « Pas démarrée », séance démarrée ensuite : la fiche affiche toujours « Pas démarrée » et **la suppression efface la séance en cours** | **passe — BUG-039 corrigé (016)** : fiche « en cours », suppression refusée en base |
+| Q-HI12 | `HistoryQaTest` | suppression depuis la fiche : séance, prises et ressenti supprimés (0 ligne `feedback`), la liste ouverte se met à jour, l'autre séance reste | passe |
+| Q-HI13 | `HistoryQaTest` | « Plus tard » : rien n'est enregistré (une note choisie mais pas enregistrée), séance `DONE`, liste « Ressenti à noter » | passe |
+| Q-HI14 | `HistoryQaTest` | **process death** en fin de séance (énergie + symptôme saisis) : saisie restaurée, puis un appui (confort) + Enregistrer ⇒ ressenti complet en base | passe |
+| Q-HI15 | `HistoryQaTest` | note collée de 2 000 caractères : coupée à 500, enregistrée | passe |
+| Q-HI16 | `HistoryQaTest` | séance supprimée pendant la saisie du ressenti : « introuvable », Enregistrer sans effet, sans plantage | passe |
+| Q-HI17 | `HistoryQaScreensTest` | **retour système** sur le formulaire de fin de séance (2 notes choisies) : retour à l'écran précédent, aucun ressenti enregistré, séance `DONE` | passe |
+| Q-HI18 | `HistoryQaScreensTest` | **mode sombre**, fiche (ressenti, 3 prises, « Tout marquer », « Supprimer »), liste (avec « Pas démarrée ») et formulaire : **tous** les éléments touchables ont une zone de toucher ≥ 48 × 48 dp, et les notes ≥ 56 dp. Les puces et le bouton Retour font visuellement 37 à 40 dp ; leur zone de toucher atteint 48 dp grâce à M3 | passe |
+| Q-HI19 | `HistoryQaScreensTest` | contrastes AA ≥ 4,5:1, en clair et en sombre : texte / carte, texte secondaire / carte et fond, statut « Pris », « Ressenti à noter », badge « Interrompue / Pas démarrée », « Supprimer », note choisie | passe |
+| Q-HI20 | `HistoryQaScreensTest` | valeurs extrêmes : nom de séance de 284 caractères, note de 500 caractères, durée nulle (g/h absent), notes hors échelle (0 et 9) : rendu sans plantage, « Supprimer » ≥ 48 dp | passe |
+
+Tests du développeur relancés, tous verts : formulaire en 2 appuis + Enregistrer (`HistoryScreensTest`, `HistoryViewModelTest`), filtres conservés à la mort du processus, pré-remplissage sans écrasement, confirmation de suppression (Annuler, puis Supprimer), « À la soif », estimation bornée.
+
+### 20.2 Vérifications visuelles (captures `HistoryCaptureTest`, 360 dp, clair et sombre)
+
+Fiche, liste et formulaire sont lisibles en sombre. Les valeurs sont toujours écrites à côté des barres, et les statuts des prises sont écrits (Pris / Non pris / Non confirmé).
+
+Remarque hors ticket : en sombre, les puces sélectionnées (« Tous », « 30 jours », symptômes) sont **mauves** et « Plus tard » est **bleu clair**. Ce sont les couleurs par défaut du schéma Material 3, pas celles de la palette vert sapin, et le fond des sous-écrans est légèrement violacé. Le report de la palette dans le schéma M3 est prévu au ticket 024. Ce n'est pas un bug du 016.
+
+### 20.3 Non vérifié / à faire
+
+- HIS-2 CA2 (≤ 30 s chronométré) : test d'usage du porteur (procédure dans la fiche 016).
+- Aucun essai sur émulateur ni sur appareil. Ne sont donc pas vérifiés : le parcours « Terminer » maintenu ⇒ formulaire réel, la vraie mort de processus (`adb shell am kill`) et le passage de minuit avec l'appli ouverte. Pour ce dernier cas, la période et « maintenant » ne sont recalculés qu'au changement de filtre ou au réabonnement, après plus de 5 s en arrière-plan : limite connue, mineure.
+- `recordAsDone` ne vérifie pas en base que la fin prévue est passée. Ce n'est pas atteignable depuis l'interface : seules les séances passées sont listées.

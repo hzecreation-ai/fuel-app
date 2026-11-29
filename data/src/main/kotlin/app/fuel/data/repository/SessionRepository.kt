@@ -13,6 +13,7 @@ import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.SessionUpdateResult
 import app.fuel.data.model.Sport
+import app.fuel.data.model.UserProfile
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 
@@ -38,6 +39,13 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
     /** Historique filtré (HIS-3 CA1) : [sport] `null` = tous ; période `[fromMs, toMs[` sur le départ prévu. */
     fun sessions(sport: Sport? = null, fromMs: Long = 0, toMs: Long = Long.MAX_VALUE): Flow<List<SessionEntity>> =
         dao.observeSessions(sport, fromMs, toMs)
+
+    /**
+     * Historique (HIS-3 CA1, ticket 016) : séances terminées, interrompues, ou prévues et passées sans démarrage ;
+     * [sport] `null` = tous ; à partir de [fromMs] (départ réel, sinon prévu) ; plus récentes d'abord.
+     */
+    fun history(sport: Sport? = null, fromMs: Long = 0, nowMs: Long = clock()): Flow<List<SessionDetails>> =
+        dao.observeHistory(sport, fromMs, nowMs)
 
     fun details(sessionId: Long): Flow<SessionDetails?> = dao.observeDetails(sessionId)
 
@@ -117,6 +125,34 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
     /** « Pris » / « Sauté » (RAP-1 CA4) ; `false` si la prise avait déjà ce statut (action répétée, ignorée). */
     suspend fun setIntakeStatus(intakeId: Long, status: IntakeStatus, actedAt: Long? = clock()): Boolean =
         dao.updateIntakeStatus(intakeId, status, actedAt) > 0
+
+    /**
+     * Correction d'une prise depuis l'historique (HIS-1 CA3, recette PO du 015) : [taken] vrai ⇒ `TAKEN`, faux ⇒
+     * `SKIPPED` (« non prise »). Seulement pour une séance terminée ou interrompue ; `false` si rien n'a changé.
+     */
+    suspend fun correctIntake(sessionId: Long, intakeId: Long, taken: Boolean): Boolean = dao.correctIntake(
+        sessionId,
+        intakeId,
+        if (taken) IntakeStatus.TAKEN else IntakeStatus.SKIPPED,
+        clock()
+    ) > 0
+
+    /** Toutes les prises d'une séance terminée ou interrompue marquées « Pris » ; retourne leur nombre. */
+    suspend fun markAllTaken(sessionId: Long): Int = dao.markAllTaken(sessionId, clock())
+
+    /**
+     * Séance prévue enregistrée comme faite a posteriori (HIS-1 CA1) ; `false` si elle n'est plus prévue. Les réglages
+     * des rappels absents de la séance sont figés avec ceux de [profile] (comme au démarrage, ticket 015).
+     */
+    suspend fun recordAsDone(sessionId: Long, profile: UserProfile): Boolean = dao.recordAsDone(
+        sessionId,
+        intervalMin = profile.reminderIntervalMin,
+        hydrationRhythmMin = profile.hydrationRhythmMin,
+        sipReminders = profile.sipRemindersEnabled
+    )
+
+    /** Suppression depuis l'historique (BUG-039) : refusée pour une séance en cours ; `true` si supprimée. */
+    suspend fun deleteIfNotActive(sessionId: Long): Boolean = dao.deleteIfNotActive(sessionId)
 
     /** Fin de séance : prises `PENDING` / `FIRED` → `MISSED` ; retourne leur nombre. */
     suspend fun markMissed(sessionId: Long): Int = dao.markMissed(sessionId)
