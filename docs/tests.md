@@ -2,7 +2,7 @@
 
 Tenu par l'agent `qa`. Références : `docs/besoins.md` (exigences, ENF-13), `docs/architecture.md` §11 (stratégie de test), tickets `docs/tickets/`.
 
-Historique : création le 25/11/2026 (QA ticket 003) ; § 3 moteur course/trail ajouté le 25/11/2026 (QA ticket 004) ; § 4 rappels ajouté le 25/11/2026 (QA tickets 001/002) ; § 5 hydratation/sodium ajouté le 25/11/2026 (QA ticket 005) ; § 6 écrans accueil/profil ajouté le 25/11/2026 (QA ticket 009).
+Historique : création le 25/11/2026 (QA ticket 003) ; § 3 moteur course/trail ajouté le 25/11/2026 (QA ticket 004) ; § 4 rappels ajouté le 25/11/2026 (QA tickets 001/002) ; § 5 hydratation/sodium ajouté le 25/11/2026 (QA ticket 005) ; § 6 écrans accueil/profil ajouté le 25/11/2026 (QA ticket 009) ; § 19 séance en cours ajouté le 29/11/2026 (QA ticket 015).
 
 ---
 
@@ -1017,3 +1017,43 @@ QA du 29/11/2026, branche `feature/031-accueil` (286bf13). Tests du développeur
 - Navigation de bout en bout (`MainScaffold` → écran ravito / horaires) : vérifiée au niveau des rappels de `HomeScreen` et par relecture du câblage, pas par un test d'intégration.
 - Appareil réel / émulateur (S25 du porteur, largeur réelle) : non lancés.
 - Validation des captures par le porteur (CA3).
+
+## 19. Séance en cours et rappels (015) — RAP-1 CA1 à CA5, RAP-2 CA1 à CA3, ENF-7, ENF-8, ENF-10
+
+QA du 29/11/2026, `feature/015-seance-en-cours` (4de34d9, après corrections de revue). Remplace les cas R-U02 / R-U03 du PoC (§ 4.1, classes retirées). Tests du développeur : `ReminderPlanTest`, `LiveRemindersTest`, `ReminderTextsTest`, `LiveSessionControllerTest`, `LiveSessionModelTest`, `LiveSessionScreenTest`, `LiveSessionBackgroundTest`, `HomeLiveCardTest`, `RemindersSettingsTest`, `FuelingDuringSessionTest`, `SchemaTest` (5 → 6). Tests QA : `LiveSessionControllerQaTest`, `ReminderNotificationsQaTest` (`reminders/`), `LiveSessionUndoQaTest` (`feature/live/`), `HomeLiveCardQaTest` (`feature/home/`), `LiveSessionMigrationQaTest` (`:data`). Robolectric API 36, Room en mémoire, **vrai `AlarmManager`** (`ShadowAlarmManager`), horloges murale et `elapsedRealtime` simulées ; une alarme livrée est retirée de la file à la main, comme le ferait le système.
+
+Décision du porteur (29/11/2026) : l'appli prescrit, elle ne vérifie pas la consommation ; cible linéaire, boisson estimée au rythme prévu. **Aucun cas de confirmation de boisson.**
+
+### 19.1 Cas automatiques
+
+| Id | Test | Cas | Statut |
+|---|---|---|---|
+| Q-LS01 | `LiveSessionControllerQaTest` | prises irrégulières (0:07, 0:25, 0:26, 0:58, 1:59) : une alarme exacte `ELAPSED_REALTIME_WAKEUP` + `AllowWhileIdle` à chaque heure ; notification « Gel » / « 25 g glucides · prise 1/5 » | passe |
+| Q-LS02 | `LiveSessionControllerQaTest` | **600 prises** toutes les 5 min (50 h) : 50 alarmes au démarrage ; 120 livraisons successives, jamais plus de 50 en attente, fenêtre = prises 121 à 170 ; redémarrage au milieu : 50 alarmes, aux bonnes heures | passe |
+| Q-LS03 | `LiveSessionControllerQaTest` | pause 10 min (avec plan de boisson) : plus aucune alarme, alarme en vol ignorée ; reprise : mêmes rappels décalés de **10 min exactement** ; 2ᵉ pause 3 min ⇒ 13 min cumulées ; reprise répétée sans effet | passe |
+| Q-LS04 | `LiveSessionControllerQaTest` | arrêt : aucune alarme restante (prises et rappels de boisson `h<n>`), `TAKEN` / `SKIPPED` gardés, `FIRED` / `PENDING` ⇒ `MISSED`, `DONE`, service arrêté ; alarme ou action tardive ignorée | passe |
+| Q-LS05 | `LiveSessionControllerQaTest` | Pris, Sauté, Pris, Pris, Sauté, Pris sur la même prise : statut final `TAKEN`, `actedAt` de la dernière action, une seule ligne, 25 g réalisés ; autres prises intactes | passe |
+| Q-LS05 bis | `LiveSessionControllerQaTest` | 40 actions Pris / Sauté **concurrentes** (montre + téléphone) : une seule ligne, statut final `TAKEN` ou `SKIPPED`, état publié = base (mutex) | passe |
+| Q-LS06 | `LiveSessionControllerQaTest` | « Annuler » : prise notifiée ⇒ `FIRED` (sans `actedAt`) ; jamais vers un statut final ; prise sautée en avance ⇒ alarme reprogrammée à la même heure | passe |
+| Q-LS06 bis | `LiveSessionControllerQaTest` (`@Ignore` BUG-037) | « Sauté » à 0:19:58 sur la prise de 0:20, « Annuler » à 0:20:02 : la prise devrait être notifiée | **échoue — BUG-037** |
+| Q-LS07 | `LiveSessionControllerQaTest` | redémarrage pendant une pause : aucune alarme ; reprise : alarmes décalées, converties sur la nouvelle horloge `elapsedRealtime` | passe |
+| Q-LS07 bis | `LiveSessionControllerQaTest` | `BootReceiver` reçoit `BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`, `SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED` (manifeste) | passe |
+| Q-LS08 | `LiveSessionControllerQaTest` | séance **en pause** restaurée sans marqueur d'appareil : `ABANDONED`, prises `MISSED`, aucune alarme, nouvelle séance démarrable | passe |
+| Q-LS09 | `LiveSessionControllerQaTest` | alarme exacte refusée : `setWindow` (mode dégradé) ; retard de 15 min pile ⇒ notifiée, 15 min + 1 s ⇒ `MISSED` | passe |
+| Q-LS10 | `LiveSessionControllerQaTest` | 600 prises au libellé de 58 caractères avec émojis, 1 234 g, plan de boisson + gorgées : tous les titres et textes ≤ 40 caractères, aucune demi-paire de substitution ; « 1234 g glucides · prise 600/600 » | passe |
+| Q-LS11 | `LiveSessionControllerQaTest` | règle des 5 min : 5 min pile ⇒ notifiée, 5 min + 1 s ⇒ `MISSED`, à l'alarme comme à la reprogrammation | passe |
+| Q-LS12 | `LiveSessionControllerQaTest` | **profil modifié pendant la séance** (intervalle 20 → 10, rythme 15 → 10, gorgées activées) : après une alarme, une pause / reprise et une reprogrammation complète, plan et heures des alarmes inchangés ; valeurs figées dans la séance | passe |
+| Q-LS13 | `ReminderNotificationsQaTest` | notification réellement publiée : titre et texte non tronqués en amont coupés à 40 (« … »), actions Pris / Sauté, canal « Prises », une seule notification de prise à la fois ; rappel de boisson seul sans action | passe |
+| Q-LS14 | `ReminderNotificationsQaTest` | notification du service : « Fiabilité réduite » en mode dégradé seulement ; `FLAG_LOCAL_ONLY` (non relayée) | passe |
+| Q-LS15 | `LiveSessionUndoQaTest` | message « Prise notée — Annuler » : « Annuler » à 4,5 s ⇒ `onUndo` ; « Prise sautée » disparaît après 5 s sans annulation | passe |
+| Q-LS16 | `HomeLiveCardQaTest` | 360 dp : carte « Séance en cours » (en pause, nom long) et bouton « + » (033) affichés, ≥ 48 dp, sans chevauchement ; chacun déclenche son action | passe |
+| Q-LS17 | `LiveSessionMigrationQaTest` | **v5 → v6** : séance en cours (prises `TAKEN` / `FIRED` / `PENDING` avec horodatages), séance terminée avec ressenti, séance prévue : tout conservé, `sipRemindersEnabled` nul, séance active retrouvée ; chaîne v1 → v6 | passe |
+
+« Composer » hors `PLANNED` : couvert par `FuelingDuringSessionTest` (dev : `RUNNING`, `PAUSED`, `DONE`, total inchangé après une prise `TAKEN`) ; `ABANDONED` exclu par construction (`EDITABLE_SESSION_STATUSES = {DRAFT, PLANNED}`, même garde dans `SessionDao.updateCalculation` / `deleteIfEditable`). L'accueil n'ouvre « Composer » que pour les séances `PLANNED` ; la carte « Séance en cours » ne le propose pas.
+
+### 19.2 Non vérifié / à faire
+
+- Essais sur appareil réel (protocole porteur du ticket 015 : dérive 6 h, mode avion, relais Forerunner 265S / Edge 1030, batterie ENF-8, redémarrage réel) : non exécutés ⇒ RAP-1 CA2, CA5, RAP-2 CA1, ENF-8 non cochés, risque R4 ouvert.
+- Chemin `PendingIntent` → `NotificationActionReceiver` / `AlarmReceiver` (`goAsync` + `appScope`) non exécuté de bout en bout en test (logique vérifiée au niveau du contrôleur, câblage relu).
+- Changement manuel d'heure / de fuseau pendant la séance (plan en heure murale) : limite connue, non testée.
+- Mise à jour de l'appli **pendant** une séance démarrée avec une base v5 : `sipRemindersEnabled` nul ⇒ repli sur le profil courant (cas réservé aux versions de développement, aucune version publiée).

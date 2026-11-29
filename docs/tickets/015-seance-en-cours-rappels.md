@@ -155,3 +155,45 @@ L'appli dit à l'athlète ce qu'il doit faire ; elle ne vérifie pas s'il l'a fa
 - **Recette PO, point 2** : après des prises manquées, l'écran affiche « N prises manquées — ne pas rattraper, reprenez au rythme prévu ».
 - M5 (dernière action gagnante) : accepté, inchangé.
 - Vérifications : `spotlessCheck lint test assembleDebug` vert (appli 503 tests, données 64, moteur 316, réseau 52) ; captures 015 régénérées (eau « À la soif »).
+
+## QA (29/11/2026)
+Branche `feature/015-seance-en-cours` (4de34d9). Plan et cas : `docs/tests.md` § 19 (Q-LS01 à Q-LS17).
+
+**Build** : `./gradlew spotlessCheck lint test assembleDebug` vert avec les tests QA (appli 524 tests dont 13 ignorés, données 66 dont 1 ignoré, moteur 316, réseau 52). Au premier passage (6810b87, avant corrections), `SessionEditViewModelTest > edits, step and pending confirmation survive process death` a échoué une fois (`AssertionError` l. 259, ticket 023, sans lien avec 015) ; vert au passage suivant : test instable, signalé, non corrigé.
+
+**Tests ajoutés** : `LiveSessionControllerQaTest` (15 cas, 1 `@Ignore` BUG-037), `ReminderNotificationsQaTest` (3), `LiveSessionUndoQaTest` (2), `HomeLiveCardQaTest` (1), `:data` `LiveSessionMigrationQaTest` (2).
+
+### Critères d'acceptation
+| Critère | Verdict QA | Preuve |
+|---|---|---|
+| RAP-1 CA1 (démarrer, notification produit + quantité) | **passe** | Q-LS01, Q-LS02 (600 prises ⇒ 50 alarmes, fenêtre glissante), Q-LS13 |
+| RAP-1 CA2 (verrouillé, arrière-plan, dérive ≤ 1 min / 6 h) | **non vérifiable ici** | essai porteur (étape 5) |
+| RAP-1 CA3 (pause / reprise décalée / arrêt) | **passe** | Q-LS03 (10 min ⇒ + 10 min exactement), Q-LS04, Q-LS07 |
+| RAP-1 CA4 (Pris / Sauté depuis la notification) | **passe, avec BUG-037 (mineur)** | Q-LS05 (séquence répétée ⇒ statut final unique), Q-LS05 bis (concurrence), Q-LS06, Q-LS15 (Annuler 5 s) |
+| RAP-1 CA5 (mode avion) | **non vérifiable ici** | aucun appel réseau dans le chemin des rappels (relu) ; essai porteur (étape 3) |
+| Redémarrage / mise à jour | **passe** | Q-LS02, Q-LS07, Q-LS07 bis, Q-LS17 (v5 → v6) ; dev `LiveSessionControllerTest` |
+| Rappels & batterie, mode dégradé | **passe** | Q-LS09, Q-LS14 ; dev `RemindersSettingsTest`, bandeau `LiveSessionScreenTest` |
+| RAP-2 CA2 (≤ 40 caractères) | **passe** | Q-LS10 (noms longs, émojis, 600 prises), Q-LS13 (notification publiée) |
+| RAP-2 CA1 / CA3 (relais, page d'aide) | CA3 **passe** (dev `RemindersSettingsTest`) ; CA1 **non vérifiable ici** | essai porteur |
+| ENF-8 (batterie) | **non vérifiable ici** | essai porteur (étape 5) |
+| Arrêt ⇒ `DONE` + écran de fin | **passe** | Q-LS04 ; dev `LiveSessionScreenTest` |
+| Restauration sans marqueur ⇒ `ABANDONED` | **passe** | Q-LS08 (séance en pause) ; exclusions `live_session.xml` relues dans `backup_rules.xml` et `data_extraction_rules.xml` |
+| Prise échue > 5 min ⇒ `MISSED` | **passe** | Q-LS11 (bornes 5 min / 5 min + 1 s, alarme et reprogrammation), Q-LS09 (15 min en dégradé) |
+| Profil modifié pendant la séance | **passe** | Q-LS12 (intervalle, rythme, gorgées : aucun rappel déplacé) |
+| « Composer » hors `PLANNED` | **passe** | dev `FuelingDuringSessionTest` ; `ABANDONED` exclu par `EDITABLE_SESSION_STATUSES` |
+| Carte séance en cours + bouton « + » (033) | **passe** | Q-LS16 (360 dp, sans chevauchement, ≥ 48 dp) |
+
+Accessibilité (niveau minimal) : libellés de la carte, du « + », de Pris / Sauté et de « Terminer » présents ; cibles ≥ 48 dp (≥ 72 dp pour Pris / Sauté) vérifiées par les tests.
+
+### Bugs
+- **BUG-037** (mineure) : « Annuler » après l'heure de la prise la remet `PENDING` sans alarme ni notification (`undo` ne reprogramme que le futur).
+
+### Protocole porteur : clair et exécutable, trois précisions à apporter
+1. Étape 5 : la dérive s'appuie sur `firedAtWall` « via l'export du ticket 017 », qui est **à faire**. En attendant : noter l'heure d'arrivée de chaque notification (photo de la montre ou historique des notifications) et la comparer aux heures de l'écran « Prises ».
+2. Étape 4 : après le redémarrage, **déverrouiller une fois** le téléphone (Android n'envoie `BOOT_COMPLETED` qu'après le premier déverrouillage ; l'appli n'est pas « direct boot ») ; c'est aussi une limite à connaître en course.
+3. Ajouter un essai court du mode dégradé (retirer « Alarmes et rappels » pendant une séance de 20 min : bandeau « Rappels peut-être en retard », rappels en retard de 10 min au plus).
+
+### Non vérifié
+Essais sur appareil réel (dérive 6 h, mode avion, relais Garmin, batterie, redémarrage réel) ; chemin `PendingIntent` → récepteurs (`goAsync`) de bout en bout ; changement d'heure manuel (limite connue).
+
+**Verdict QA** : recevable pour la partie automatisable, sous réserve de BUG-037 (mineur, non bloquant) ; cases RAP-1 CA2, CA5, RAP-2 CA1 et ENF-8 à cocher après les essais du porteur.
