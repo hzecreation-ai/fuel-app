@@ -295,7 +295,8 @@ data class HomeActions(
  * Accueil (architecture §7, maquette 022, revu au ticket 031) : séances à venir Intervals.icu en vignettes (026,
  * sans calcul affiché), séances prévues avec les icônes de leur plan ou l'invitation « Composer le ravito » et leur
  * origine, modèles, puis accès rapides (« Nouvelle séance », produits, historique). Tirer pour rafraîchir recharge
- * les séances Intervals.icu. La séance en cours (ticket 015) vient en tête.
+ * les séances Intervals.icu. La séance en cours (ticket 015) vient en tête. Bouton flottant « + » en bas à droite
+ * (ticket 033).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -340,7 +341,7 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp)
+                .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = HOME_FAB_CLEARANCE)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -384,6 +385,13 @@ fun HomeScreen(
             }
             QuickAccess(actions, onNewSession)
         }
+        // Ticket 033 : bouton flottant « + » en bas à droite, sur l'accueil uniquement.
+        HomeAddButton(
+            items = homeAddItems(onNewSession),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(16.dp)
+        )
     }
 }
 
