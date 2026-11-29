@@ -1,6 +1,9 @@
 package app.fuel.feature.fueling
 
 import androidx.annotation.StringRes
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -17,6 +20,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import app.fuel.R
 import app.fuel.data.model.ProductIcon
+import app.fuel.engine.EngineResult
+import app.fuel.engine.schedule.IntakeScheduler
 import app.fuel.feature.session.SessionFormat
 import app.fuel.testing.TimelineFixtures
 import app.fuel.ui.components.ShownProductIcon
@@ -84,7 +89,12 @@ class ScheduleTimelineScreenTest {
         composeRule.onAllNodes(hasText("09:30"), useUnmergedTree = true).assertCountEquals(1)
         val bottle = state.hydration!!.containers.first()
         composeRule.onNodeWithContentDescription(
-            text(R.string.timeline_bottle_marker, bottle.number, ScheduleFormat.relative(bottle.finishAtMinutes))
+            text(
+                R.string.timeline_bottle_marker,
+                bottle.number,
+                ScheduleFormat.relative(bottle.finishAtMinutes),
+                ScheduleFormat.clock(start, bottle.finishAtMinutes)
+            )
         ).assertExists()
 
         // Liste : les lignes du ticket 014 reviennent, les points disparaissent.
@@ -192,5 +202,97 @@ class ScheduleTimelineScreenTest {
             useUnmergedTree = true
         )
             .assertCountEquals(1)
+    }
+
+    @Test
+    fun `totals count the drink taken continuously, not only the intakes`() {
+        val state = TimelineFixtures.state()
+        val schedule = state.schedule!!
+        val drink = state.hydration!!
+        composeRule.setContent { FuelTheme { ScheduleContent(state, ScheduleActions()) } }
+
+        // Revue 030 : 1 000 mL de boisson bue en continu, jamais « 0 mL d'eau ».
+        assertEquals(1_000.0, drink.totalMl, 1e-9)
+        composeRule.onNodeWithText(
+            text(
+                R.string.schedule_totals,
+                SessionFormat.number(schedule.carbsGrams + drink.carbsGrams),
+                SessionFormat.number(schedule.waterMl + drink.totalMl),
+                SessionFormat.number(schedule.sodiumMg + drink.sodiumMg)
+            )
+        ).assertExists()
+        composeRule.onNodeWithText(
+            text(
+                R.string.schedule_totals_drink,
+                SessionFormat.number(drink.totalMl),
+                SessionFormat.number(drink.carbsGrams),
+                SessionFormat.number(drink.sodiumMg)
+            )
+        ).assertExists()
+        // Mêmes totaux que la comparaison au plan : aucun écart signalé.
+        composeRule.onAllNodes(hasText(text(R.string.schedule_totals_below), substring = true)).assertCountEquals(0)
+        composeRule.onAllNodes(hasText(text(R.string.schedule_totals_above), substring = true)).assertCountEquals(0)
+    }
+
+    @Test
+    fun `the detail closes when the schedule changes`() {
+        var current by mutableStateOf(TimelineFixtures.state())
+        composeRule.setContent { FuelTheme { ScheduleContent(current, ScheduleActions()) } }
+        val intake = current.schedule!!.intakes[1]
+        composeRule.onNodeWithContentDescription(pointDescription(intake)).performClick()
+        composeRule.onNodeWithText(text(R.string.timeline_detail_close)).assertExists()
+
+        // Suppression faite ailleurs (ex. depuis la liste) : les prises sont renumérotées, le détail se referme.
+        current = current.copy(
+            schedule = (IntakeScheduler().remove(current.schedule!!, 1) as EngineResult.Success).value
+        )
+        composeRule.waitForIdle()
+        composeRule.onAllNodes(hasText(text(R.string.timeline_detail_close))).assertCountEquals(0)
+        composeRule.onNodeWithText(text(R.string.timeline_hint)).assertExists()
+    }
+
+    @Test
+    fun `touching a grouped point shows the detail of all its intakes`() {
+        val base = TimelineFixtures.state()
+        val schedule = base.schedule!!
+        // Trois prises à 0:40, 0:41 et 0:42 : la 2e passe sur la rangée du haut, la 3e la rejoint (point « +1 »).
+        val moved = schedule.intakes.mapIndexed { i, intake ->
+            if (i in 1..2) intake.copy(atMinutes = schedule.intakes[0].atMinutes + i) else intake
+        }
+        val state = base.copy(schedule = schedule.copy(intakes = moved))
+        val (_, second, third) = moved
+        composeRule.setContent { FuelTheme { ScheduleContent(state, ScheduleActions()) } }
+
+        val relative = ScheduleFormat.relative(second.atMinutes)
+        val grouped = text(
+            R.string.timeline_point_grouped,
+            2,
+            relative,
+            ScheduleFormat.clock(start, second.atMinutes),
+            second.label + " · " + third.label + drink
+        )
+        composeRule.onNodeWithContentDescription(grouped).assertWidthIsAtLeast(48.dp).performClick()
+        listOf(second, third).forEach { intake ->
+            composeRule.onNodeWithText(
+                text(
+                    R.string.timeline_detail_title,
+                    ScheduleFormat.relative(intake.atMinutes),
+                    ScheduleFormat.clock(start, intake.atMinutes),
+                    intake.label + drink
+                )
+            ).assertExists()
+        }
+        // Le détail de la prise voisine (0:40, point à part) n'est pas mêlé au point regroupé.
+        val first = moved.first()
+        composeRule.onAllNodes(
+            hasText(
+                text(
+                    R.string.timeline_detail_title,
+                    ScheduleFormat.relative(first.atMinutes),
+                    ScheduleFormat.clock(start, first.atMinutes),
+                    first.label + drink
+                )
+            )
+        ).assertCountEquals(0)
     }
 }

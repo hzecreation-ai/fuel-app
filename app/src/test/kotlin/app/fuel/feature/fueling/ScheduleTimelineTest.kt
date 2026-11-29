@@ -29,7 +29,7 @@ class ScheduleTimelineTest {
 
         // 3,2 dp/min au moins : 180 min ⇒ 576 dp + marges, plus large que l'écran ⇒ défilement.
         assertEquals(3.2f, layout.dpPerMinute, 1e-4f)
-        assertEquals(2 * geometry.edgeDp + 576f, layout.widthDp, 1e-3f)
+        assertEquals(geometry.edgeDp + geometry.endDp + 576f, layout.widthDp, 1e-3f)
         assertTrue(layout.widthDp > 379f)
         assertEquals(intakes.size, layout.points.size)
         assertTrue(layout.points.all { !it.grouped && it.lane == 0 })
@@ -58,7 +58,8 @@ class ScheduleTimelineTest {
         val last = layout.points.last()
         assertEquals(geometry.edgeDp, first.xDp, 1e-3f)
         assertTrue(first.xDp - geometry.pointDp / 2 >= 0f)
-        assertTrue(last.xDp + geometry.pointDp / 2 <= layout.widthDp)
+        // À droite, place aussi pour la pastille « +N » du dernier point (revue 030).
+        assertTrue(last.xDp + geometry.pointDp / 2 + geometry.chipRoomDp <= layout.widthDp)
         assertEquals(120.0, last.atMinutes, 1e-9)
         // Graduations : 0:00 et l'arrivée sont toujours présentes.
         assertEquals(0.0, layout.ticks.first().minutes, 1e-9)
