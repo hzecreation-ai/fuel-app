@@ -15,6 +15,13 @@ import kotlinx.serialization.Serializable
  * @property maxIntakes nombre maximal de prises d'un échéancier. Défaut 600 : au-dessus des 575 créneaux possibles
  * (48 h toutes les 5 min), donc atteint seulement par des ajouts manuels (BUG-011). Les rappels n'en programment
  * que les prochaines (ticket 015, limite Android des alarmes).
+ * @property hydrationRhythmChoicesMinutes rythmes proposés pour boire en continu (ticket 028). Défaut 10, 15 ou 20 min
+ * (décision du porteur du 28/11/2026).
+ * @property defaultHydrationRhythmMinutes rythme par défaut. Défaut 10 min (ticket 028).
+ * @property minHydrationPlanMinutes en dessous, pas de plan de boisson imposé : on boit selon la soif. Défaut 60 min
+ * (ticket 028, CA5 : « < 60–75 min » ; borne basse retenue).
+ * @property reminderMergeWindowMinutes un rappel de boisson à moins de cet écart d'un rappel de prise est fusionné
+ * avec lui. Défaut 3 min (ticket 028, CA4).
  */
 @Serializable
 data class ScheduleParameters(
@@ -27,7 +34,11 @@ data class ScheduleParameters(
     val minDurationMinutes: Double = 1.0,
     val maxDurationMinutes: Double = 48.0 * 60.0,
     val maxQuantity: Double = 1_000.0,
-    val maxIntakes: Int = 600
+    val maxIntakes: Int = 600,
+    val hydrationRhythmChoicesMinutes: List<Double> = listOf(10.0, 15.0, 20.0),
+    val defaultHydrationRhythmMinutes: Double = 10.0,
+    val minHydrationPlanMinutes: Double = 60.0,
+    val reminderMergeWindowMinutes: Double = 3.0
 ) {
     init {
         val positives =
@@ -40,6 +51,11 @@ data class ScheduleParameters(
         require(noCarbLastMinutes.isFinite() && noCarbLastMinutes >= 0.0) { "noCarbLastMinutes must be >= 0" }
         require(maxLabelLength >= MIN_LABEL_LENGTH) { "maxLabelLength must be >= $MIN_LABEL_LENGTH" }
         require(maxDurationMinutes > minDurationMinutes) { "invalid duration range" }
+        require(hydrationRhythmChoicesMinutes.isNotEmpty()) { "hydration rhythm choices must not be empty" }
+        require(hydrationRhythmChoicesMinutes.all(::isPositiveFinite)) { "hydration rhythms must be finite and > 0" }
+        require(defaultHydrationRhythmMinutes in hydrationRhythmChoicesMinutes) { "default rhythm not in choices" }
+        require(minHydrationPlanMinutes.isFinite() && minHydrationPlanMinutes >= 0.0) { "invalid minHydrationPlan" }
+        require(reminderMergeWindowMinutes.isFinite() && reminderMergeWindowMinutes >= 0.0) { "invalid merge window" }
     }
 
     companion object {

@@ -62,6 +62,12 @@ fun InputError.formatArgs(p: EngineParameters = EngineParameters.DEFAULT): List<
 
     InputError.TOO_MANY_INTAKES -> listOf(p.schedule.maxIntakes.toString())
 
+    InputError.HYDRATION_RHYTHM_OUT_OF_RANGE ->
+        listOf(p.schedule.hydrationRhythmChoicesMinutes.joinToString(", ") { n(it) })
+
+    InputError.HYDRATION_RHYTHM_OUT_OF_RANGE ->
+        listOf(p.schedule.hydrationRhythmChoicesMinutes.joinToString(", ") { n(it) })
+
     else -> emptyList()
 }
 

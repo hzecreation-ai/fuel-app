@@ -39,7 +39,10 @@ data class ProfileForm(
     val otherSports: Set<Sport> = emptySet(),
     val ftpText: String = "",
     val weightText: String = "",
-    val sweatProfile: SweatProfile = SweatProfile.MEDIUM
+    val sweatProfile: SweatProfile = SweatProfile.MEDIUM,
+    // Ticket 028 : rythme pour boire (10, 15, 20 min) et option « gorgées » des rappels (désactivée par défaut).
+    val hydrationRhythmMin: Int = UserProfile.DEFAULT_HYDRATION_RHYTHM_MIN,
+    val sipRemindersEnabled: Boolean = false
 ) {
     /** Tous les sports pratiqués (sport principal compris). */
     val sports: Set<Sport> get() = otherSports + listOfNotNull(mainSport)
@@ -73,7 +76,9 @@ data class ProfileForm(
             sports = sports,
             ftpW = parseFtp(ftpText).getOrThrow(),
             weightKg = parseWeight(weightText).getOrThrow(),
-            sweatProfile = sweatProfile
+            sweatProfile = sweatProfile,
+            hydrationRhythmMin = hydrationRhythmMin,
+            sipRemindersEnabled = sipRemindersEnabled
         )
     }
 
@@ -84,7 +89,9 @@ data class ProfileForm(
             otherSports = profile.sports - setOfNotNull(profile.mainSport),
             ftpText = profile.ftpW?.toString().orEmpty(),
             weightText = profile.weightKg?.let(::formatWeight).orEmpty(),
-            sweatProfile = profile.sweatProfile
+            sweatProfile = profile.sweatProfile,
+            hydrationRhythmMin = profile.hydrationRhythmMin,
+            sipRemindersEnabled = profile.sipRemindersEnabled
         )
 
         /** Entier, signe moins toléré (un nombre négatif est « hors bornes », pas « pas un nombre »). */

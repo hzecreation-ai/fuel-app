@@ -298,6 +298,10 @@ fun FuelingContent(
             if (evaluation.gauge(Nutrient.WATER) == null) {
                 Text(stringResource(R.string.gauge_no_hydration), style = MaterialTheme.typography.bodyMedium)
             }
+            // Ticket 028, CA5 : sortie courte, pas de plan de boisson imposé.
+            if (isShortSession(targets.durationHours, evaluation.parameters)) {
+                Text(stringResource(R.string.fueling_short_session_drink), style = MaterialTheme.typography.bodyMedium)
+            }
         }
 
         Section(R.string.fueling_plan)
@@ -497,7 +501,13 @@ private fun FirstProductCard(library: List<ProductEntity>, onCreateProduct: ((Pr
 
 @Composable
 private fun PlanLineRow(line: PlanItem, onAdjust: (String, Boolean) -> Unit, isModel: Boolean = false) {
-    val quantity = SessionFormat.number(line.quantity, 2)
+    // Ticket 028, CA1 : une boisson s'affiche en volume (« 750 mL »), jamais « × 1,5 ».
+    val ml = line.drinkMl
+    val quantity = if (ml != null) {
+        stringResource(R.string.fueling_quantity_ml, SessionFormat.number(ml.toDouble()))
+    } else {
+        stringResource(R.string.fueling_quantity, SessionFormat.number(line.quantity, 2))
+    }
     val type = stringResource(line.snapshot.type.labelRes())
     ListItem(
         overlineContent = { Text(type) },
@@ -523,7 +533,7 @@ private fun PlanLineRow(line: PlanItem, onAdjust: (String, Boolean) -> Unit, isM
                 StepButton("−", stringResource(R.string.fueling_decrease, line.snapshot.name)) {
                     onAdjust(line.key, false)
                 }
-                Text(stringResource(R.string.fueling_quantity, quantity), style = MaterialTheme.typography.titleMedium)
+                Text(quantity, style = MaterialTheme.typography.titleMedium)
                 StepButton("+", stringResource(R.string.fueling_increase, line.snapshot.name)) {
                     onAdjust(line.key, true)
                 }

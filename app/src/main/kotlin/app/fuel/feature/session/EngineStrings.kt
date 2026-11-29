@@ -197,4 +197,5 @@ fun InputError.textRes(): Int = when (this) {
     InputError.INTAKE_TIME_OUT_OF_RANGE -> R.string.engine_error_intake_time_out_of_range
     InputError.TOO_MANY_INTAKES -> R.string.engine_error_too_many_intakes
     InputError.ITEM_ID_CONFLICT -> R.string.engine_error_item_id_conflict
+    InputError.HYDRATION_RHYTHM_OUT_OF_RANGE -> R.string.engine_error_hydration_rhythm_out_of_range
 }
