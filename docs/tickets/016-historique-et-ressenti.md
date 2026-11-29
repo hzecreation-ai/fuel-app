@@ -1,6 +1,6 @@
 # Ticket 016 — Historique et ressenti
 
-- **Statut** : à faire
+- **Statut** : en revue (branche `feature/016-historique-ressenti`, 29/11/2026)
 - **Taille** : M
 - **Dépendances** : 015
 - **Réf.** : architecture §5 et §7
@@ -9,11 +9,66 @@
 HIS-1, HIS-2, HIS-3.
 
 ## Critères d'acceptation
-- [ ] HIS-1 CA1 : séance terminée enregistrée automatiquement ; saisie a posteriori possible.
-- [ ] HIS-1 CA2 : glucides / eau / sodium réellement consommés calculés à partir des prises « Pris ».
-- [ ] HIS-1 CA3 : modification et suppression avec confirmation.
-- [ ] HIS-2 CA1 : formulaire post-séance ignorable (énergie 1–5, confort digestif 1–5, symptômes à cocher, texte libre).
-- [ ] HIS-2 CA2 : remplissable en ≤ 30 s (test d'usage chronométré).
-- [ ] HIS-3 CA1 : liste chronologique filtrable par sport et par période.
-- [ ] HIS-3 CA2 : fiche prévu vs réalisé + ressenti.
-- [ ] La fiche affiche l'origine de la séance (saisie manuelle ou nom de la séance Intervals.icu, ticket 018).
+- [x] HIS-1 CA1 : séance terminée enregistrée automatiquement ; saisie a posteriori possible.
+- [x] HIS-1 CA2 : glucides / eau / sodium réellement consommés calculés à partir des prises « Pris ».
+- [x] HIS-1 CA3 : modification et suppression avec confirmation.
+- [x] HIS-2 CA1 : formulaire post-séance ignorable (énergie 1–5, confort digestif 1–5, symptômes à cocher, texte libre).
+- [ ] HIS-2 CA2 : remplissable en ≤ 30 s (test d'usage chronométré) — **à faire par le porteur**, procédure ci-dessous.
+- [x] HIS-3 CA1 : liste chronologique filtrable par sport et par période.
+- [x] HIS-3 CA2 : fiche prévu vs réalisé + ressenti.
+- [x] La fiche affiche l'origine de la séance (saisie manuelle ou nom de la séance Intervals.icu, ticket 018).
+
+## Réalisation (développeur, 29/11/2026)
+
+### Ce qui a été fait
+- **Fin de séance** : l'écran provisoire « Séance terminée » (TODO 016 du 015) est remplacé par le **formulaire de ressenti** (même route `home/session/{id}/done`). En tête, un court résumé : durée, « Prises marquées « Pris » : 3 sur 5 », glucides réalisés sur prévus, avec la part de boisson estimée. « Plus tard » ne perd rien : la séance est déjà `DONE` et le ressenti peut être noté plus tard depuis l'historique.
+- **Formulaire de ressenti** (HIS-2) : énergie et confort digestif sur deux rangées de 5 grands boutons (56 dp, choix unique, chacun lu « Énergie : 4 sur 5, Bonne », libellé de la note écrit sous la rangée). Symptômes en cases à cocher (Nausée, Ballonnements, Crampes, Fringale, Envie pressante). Note libre facultative (500 caractères). « Enregistrer le ressenti » reste visible en bas et devient actif dès que les deux notes sont choisies : **deux appuis + Enregistrer suffisent**, aucun clavier obligatoire. Saisie conservée si le système tue le processus. En modification, le formulaire est pré-rempli et la date de première saisie est conservée. Confirmation BUG-029 si l'on change d'onglet avec une saisie non enregistrée.
+- **Onglet Historique** (HIS-3 CA1) : remplace l'écran vide. Filtres en puces (Sport : Tous / Vélo / Course à pied / Trail ; Période : 7 jours / 30 jours / 3 mois / 1 an / Tout), conservés à la mort du processus. Liste du plus récent au plus ancien (départ réel, sinon prévu) : icône du sport, nom (Intervals.icu) ou sport, logo Intervals.icu, date, durée réelle, « Glucides : 140 g sur 190 g prévus », « Énergie 4/5 · Digestion 3/5 » ou « Ressenti à noter », badge écrit « Interrompue » / « Pas démarrée ».
+- **Contenu de l'historique** : séances `DONE` et `ABANDONED`, plus les séances prévues **dont l'heure de fin prévue est passée sans démarrage** (`plannedStartAt + durée ≤ maintenant`). Les séances en cours n'y figurent pas : elles restent sur l'accueil.
+- **Saisie a posteriori** (HIS-1 CA1) : sur la fiche d'une séance « Pas démarrée », le bouton « Enregistrer comme faite » la passe `DONE`, déroulée comme prévu (départ et durée prévus, sans pause). Ses prises deviennent `MISSED` (« Non confirmé ») ; il reste à les cocher, une par une ou avec « Tout marquer « Pris » ».
+- **Fiche d'une séance** (HIS-3 CA2) :
+  - nom, date, sport, durée réelle (et prévue) ;
+  - **origine** : « Origine : saisie manuelle » ou « Origine : Intervals.icu — nom de la séance », avec le logo ;
+  - carte **Prévu et réalisé** : glucides, eau et sodium. Pour chacun, le prévu, le réalisé et une barre (coins arrondis, palette validée, valeur toujours écrite) ;
+  - nombre de prises « Pris », g/h réalisés comparés au besoin calculé, rappel que le réalisé est déclaratif ;
+  - carte **Ressenti** avec « Noter le ressenti » ou « Modifier le ressenti » ;
+  - **liste des prises** avec leur statut écrit (Pris / Non pris / Non confirmé) et le bouton « Marquer pris » / « Pas pris » (≥ 48 dp), plus « Tout marquer « Pris » » ;
+  - « Supprimer la séance » derrière une **confirmation** (séance, prises et ressenti supprimés en cascade).
+- **Calcul du réalisé** (décision du porteur du 29/11 : l'appli prescrit, elle ne contrôle pas), fait par `HistoryModel.recordOf`, fonction pure :
+  - prévu = toutes les prises + la boisson prévue (piste du 028) ;
+  - réalisé = somme des **lignes `TAKEN`**, en totaux de chaque ligne et jamais via `sessionItemId` (note du 014), + la boisson **estimée au rythme prévu**. Cette estimation vaut la piste × (durée réelle / durée prévue), bornée à 100 %. Elle est libellée « dont ~X estimé (boisson au rythme prévu) ». Aucune confirmation de boisson n'est demandée ;
+  - sans plan de boisson, l'eau (et le sodium s'il ne viendrait que de la boisson) affiche « À la soif », comme pendant la séance ;
+  - une séance non démarrée n'a aucun réalisé.
+- **Correction d'une prise après coup** (recette PO du 015, point 2) : une prise `MISSED` ou `SKIPPED` peut passer « Pris », et inversement (« Pas pris » ⇒ `SKIPPED`). La base refuse toute correction tant que la séance n'est pas terminée ou interrompue : une séance en cours, dont les rappels tournent, n'est jamais touchée.
+- **Données** (`:data`), **aucune migration** (le modèle `Feedback` existait déjà, base v6 inchangée) : `SessionDao.observeHistory`, `correctIntake`, `markAllTaken`, `recordAsDone` ; `SessionRepository.history`, `correctIntake`, `markAllTaken`, `recordAsDone`.
+- Accessibilité minimale : libellés des boutons de note, des corrections de prise (« Marquer pris : Barre à 0:40 ») et des filtres ; lignes prévu/réalisé lues d'un seul tenant ; cibles ≥ 48 dp (56 dp pour les notes et « Enregistrer ») ; aucune information portée par la couleur seule.
+
+### Fichiers
+- Nouveaux : `app/src/main/kotlin/app/fuel/feature/history/` (`HistoryModel.kt`, `HistoryViewModels.kt`, `HistoryScreens.kt`, `FeedbackScreen.kt`, `HistoryRoutes.kt`), `app/src/main/res/values/strings_history.xml`.
+- Modifiés : `data/.../dao/SessionDao.kt`, `data/.../repository/SessionRepository.kt`, `app/.../ui/FuelApp.kt` (onglet Historique, routes `history/session/{id}` et `history/session/{id}/feedback`, fin de séance), `app/.../feature/live/LiveSessionRoute.kt` (`SessionDoneScreen` provisoire retiré), `strings_live.xml` (chaînes provisoires retirées).
+- **Hors périmètre, signalé** : `app/src/test/.../ui/FuelAppTest.kt`. Le titre « Historique » double désormais le libellé de l'onglet ; le test vise l'onglet par son rôle et attend le texte de l'historique vide.
+
+### Écarts et points à valider
+- **Formulaire ≠ maquette 015** : la maquette proposait « Estomac » en 3 niveaux, « Soif » et « Crampes » Oui/Non. J'ai suivi HIS-2 CA1 et le modèle `Feedback` de l'architecture : énergie 1–5, confort digestif 1–5, symptômes à cocher (dont crampes), texte libre. Pas de question « Soif ». À valider par le designer et le PO.
+- Libellés des notes : énergie « Très faible · Faible · Correcte · Bonne · Excellente » (repris de la maquette) ; confort digestif « Très mauvais · Mauvais · Moyen · Bon · Parfait » (proposition, à valider).
+- « Modification » d'une séance terminée = ressenti + statut des prises. La durée réelle et les paramètres du calcul d'une séance terminée ne sont pas modifiables (023 CA4 : calcul en lecture seule).
+- « Pas pris » enregistre `SKIPPED` : l'origine `MISSED` (« Non confirmé ») d'une prise corrigée deux fois n'est pas gardée.
+- Saisie a posteriori limitée aux séances prévues dans l'appli. Créer de zéro une séance passée demanderait un sélecteur de date dans « Nouvelle séance » (hors périmètre, comme au 023).
+- Pas de graphique au-delà des barres prévu/réalisé (le graphique « g/h vs énergie » relève de HIS-4, V2).
+- Deux avertissements lint `PluralsCandidate` (« %1$d sur %2$d ») : faux positifs, laissés.
+
+### Comment tester
+- `./gradlew spotlessCheck lint test assembleDebug` — vert le 29/11/2026 (appli 554 tests dont 15 ignorés, données 74 dont 1 ignoré, moteur 316, réseau 52).
+- Tests ajoutés :
+  - `:data` `SessionHistoryTest` : contenu et ordre de l'historique, filtres sport/période sur le départ réel, enregistrement a posteriori, corrections refusées pendant une séance ou sur une autre séance, « tout pris », ressenti remplacé puis supprimé avec la séance ;
+  - `HistoryModelTest` : prévu/réalisé, prise mixte, estimation bornée, « à la soif », pastille de sel, non démarrée, périodes en heure de Paris, formulaire ;
+  - `HistoryViewModelTest` (Room en mémoire, `viewModels.track` + `stopAll()` avant `db.close()`) ;
+  - `HistoryScreensTest` (deux appuis + Enregistrer, cibles ≥ 56/48 dp, « Plus tard », filtres, origine, estimation, « À la soif », confirmation de suppression, « Enregistrer comme faite »).
+- Captures : `FUEL_CAPTURES_DIR=docs/captures ./gradlew :app:testDebugUnitTest --tests "*HistoryCaptureTest"` → `016-ressenti-{clair,sombre}.png`, `016-liste-{clair,sombre}.png`, `016-fiche-{clair,sombre}.png` (360 dp ; ignorées par git comme les autres captures).
+- Parcours manuel : démarrer une séance courte, marquer une prise, maintenir « Terminer » ⇒ formulaire. Le remplir ou toucher « Plus tard », puis ouvrir Historique ⇒ la séance, la fiche, « Marquer pris » sur une prise non confirmée (les totaux changent), « Modifier le ressenti », « Supprimer la séance » ⇒ confirmation.
+
+### Procédure du test d'usage chronométré (HIS-2 CA2, porteur)
+1. Sur le téléphone, terminer une séance (ou, plus vite : Historique › une séance › « Noter le ressenti »).
+2. Lancer un chronomètre au moment où le formulaire s'affiche.
+3. Choisir l'énergie, le confort digestif, cocher un symptôme (sans note libre), toucher « Enregistrer le ressenti ».
+4. Arrêter le chronomètre au retour à l'écran précédent. Attendu : ≤ 30 s. Refaire une fois avec des gants et une fois en marchant ; noter les temps ici et cocher la case si les trois essais passent.
