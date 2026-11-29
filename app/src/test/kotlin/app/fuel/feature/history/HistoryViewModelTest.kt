@@ -1,0 +1,223 @@
+package app.fuel.feature.history
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.test.core.app.ApplicationProvider
+import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.entity.FeedbackEntity
+import app.fuel.data.model.IntakeStatus
+import app.fuel.data.model.SessionStatus
+import app.fuel.data.model.Sport
+import app.fuel.data.model.Symptom
+import app.fuel.data.repository.PlannedIntake
+import app.fuel.data.repository.ProfileRepository
+import app.fuel.data.repository.SessionRepository
+import app.fuel.testing.LiveFixtures
+import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.inMemoryProfileRepository
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
+
+/** Ticket 016 : ViewModels de l'historique, de la fiche et du ressenti, sur une base Room en mémoire. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class HistoryViewModelTest {
+    @get:Rule
+    val mainDispatcher = MainDispatcherRule()
+
+    private val viewModels = ViewModelTracker()
+
+    // 29/11/2026 15:00 à Paris.
+    private val now = Instant.parse("2026-11-29T14:00:00Z")
+    private val clock = Clock.fixed(now, ZoneId.of("Europe/Paris"))
+    private val day = 24 * 3_600_000L
+    private lateinit var db: FuelDatabase
+    private lateinit var sessions: SessionRepository
+    private lateinit var profile: ProfileRepository
+
+    @Before
+    fun setUp() {
+        db = FuelDatabase.createInMemory(ApplicationProvider.getApplicationContext())
+        sessions = SessionRepository(db.sessionDao(), clock = { now.toEpochMilli() })
+        profile = inMemoryProfileRepository()
+    }
+
+    @After
+    fun tearDown() {
+        viewModels.stopAll()
+        db.close()
+    }
+
+    private fun waitFor(what: String, condition: () -> Boolean) {
+        repeat(500) {
+            ShadowLooper.idleMainLooper()
+            if (condition()) return
+            Thread.sleep(10)
+        }
+        throw AssertionError("condition jamais remplie : $what")
+    }
+
+    private fun create(
+        status: SessionStatus,
+        daysAgo: Int,
+        sport: Sport = Sport.CYCLING,
+        intakes: List<PlannedIntake> = emptyList()
+    ): Long = runBlocking {
+        val start = now.toEpochMilli() - daysAgo * day
+        val done = status == SessionStatus.DONE
+        sessions.create(
+            LiveFixtures.session(id = 0, status = status, startedAt = start.takeIf { done }).copy(
+                sport = sport,
+                plannedStartAt = start,
+                endedAt = (start + 2 * 3_600_000L).takeIf { done }
+            ),
+            intakes = intakes
+        )
+    }
+
+    private fun intake(offsetMin: Int, status: IntakeStatus) =
+        PlannedIntake(null, LiveFixtures.intake(0, offsetMin, status, sessionId = 0))
+
+    @Test
+    fun `history is filtered by sport and period, filters survive process death`() {
+        val ride = create(SessionStatus.DONE, daysAgo = 2)
+        val run = create(SessionStatus.DONE, daysAgo = 3, Sport.RUNNING)
+        val oldRide = create(SessionStatus.DONE, daysAgo = 60)
+        val savedState = SavedStateHandle()
+        val vm = viewModels.track(HistoryViewModel(sessions, profile, savedState, clock))
+        viewModels.launchInBackground { vm.state.collect {} }
+
+        waitFor("liste complète") { vm.state.value.records.map { it.session.id } == listOf(ride, run, oldRide) }
+
+        vm.selectSport(Sport.CYCLING)
+        waitFor("vélo seul") { vm.state.value.records.map { it.session.id } == listOf(ride, oldRide) }
+        vm.selectPeriod(HistoryPeriod.WEEK)
+        waitFor("vélo, 7 jours") { vm.state.value.records.map { it.session.id } == listOf(ride) }
+
+        val restored = viewModels.track(HistoryViewModel(sessions, profile, savedState, clock))
+        assertEquals(HistoryFilters(Sport.CYCLING, HistoryPeriod.WEEK), restored.state.value.filters)
+    }
+
+    @Test
+    fun `record corrects a missed intake to taken and updates the realized totals`() {
+        val id = create(
+            SessionStatus.DONE,
+            daysAgo = 1,
+            intakes = listOf(intake(20, IntakeStatus.TAKEN), intake(40, IntakeStatus.MISSED))
+        )
+        val vm = viewModels.track(SessionRecordViewModel(id, sessions, profile))
+        viewModels.launchInBackground { vm.state.collect {} }
+        waitFor("fiche") { vm.state.value.record != null }
+        assertEquals(25.0, vm.state.value.record!!.carbs.realized, 1e-9)
+
+        val missed = vm.state.value.record!!.intakes.last()
+        vm.setTaken(missed.id, true)
+        waitFor("prise corrigée") { vm.state.value.record!!.carbs.realized == 50.0 }
+        assertEquals(2, vm.state.value.record!!.takenCount)
+
+        vm.setTaken(missed.id, false)
+        waitFor("prise retirée") { vm.state.value.record!!.intakes.last().status == IntakeStatus.SKIPPED }
+        vm.markAllTaken()
+        waitFor("tout pris") { vm.state.value.record!!.takenCount == 2 }
+    }
+
+    @Test
+    fun `a past planned session is recorded as done afterwards, then its intakes confirmed`() {
+        val id = create(
+            SessionStatus.PLANNED,
+            daysAgo = 1,
+            intakes = listOf(intake(20, IntakeStatus.PENDING), intake(40, IntakeStatus.PENDING))
+        )
+        val vm = viewModels.track(SessionRecordViewModel(id, sessions, profile))
+        viewModels.launchInBackground { vm.state.collect {} }
+        waitFor("fiche") { vm.state.value.record?.kind == RecordKind.NOT_STARTED }
+
+        vm.recordAsDone()
+        waitFor("faite") { vm.state.value.record?.kind == RecordKind.DONE }
+        assertTrue(vm.state.value.record!!.intakes.all { it.status == IntakeStatus.MISSED })
+        vm.markAllTaken()
+        waitFor("prises confirmées") { vm.state.value.record!!.carbs.realized == 50.0 }
+    }
+
+    @Test
+    fun `deleting a session removes it and calls back`() {
+        val id = create(SessionStatus.DONE, daysAgo = 1)
+        val vm = viewModels.track(SessionRecordViewModel(id, sessions, profile))
+        var deleted = false
+        vm.delete { deleted = true }
+        waitFor("supprimée") { deleted }
+        assertNull(runBlocking { sessions.get(id) })
+    }
+
+    @Test
+    fun `feedback is saved in two taps, symptoms and comment optional`() {
+        val id = create(SessionStatus.DONE, daysAgo = 0)
+        val vm = viewModels.track(FeedbackViewModel(id, sessions, profile, SavedStateHandle(), clock))
+        viewModels.launchInBackground { vm.state.collect {} }
+        waitFor("chargé") { vm.state.value.record != null }
+
+        var saved = false
+        vm.save { saved = true }
+        ShadowLooper.idleMainLooper()
+        assertFalse("incomplet : rien n'est enregistré", saved)
+
+        vm.setEnergy(4)
+        vm.setDigestiveComfort(2)
+        vm.toggle(Symptom.BLOATING)
+        waitFor("modification en attente") { vm.state.value.hasUnsavedChanges }
+        vm.save { saved = true }
+        waitFor("enregistré") { saved }
+
+        val feedback = runBlocking { sessions.getDetails(id)!!.feedback!! }
+        assertEquals(FeedbackEntity(id, 4, 2, setOf(Symptom.BLOATING), null, now.toEpochMilli()), feedback)
+        waitFor("plus de modification en attente") { !vm.state.value.hasUnsavedChanges }
+    }
+
+    @Test
+    fun `editing prefills the saved feedback and keeps its creation date`() {
+        val id = create(SessionStatus.DONE, daysAgo = 2)
+        runBlocking { sessions.saveFeedback(FeedbackEntity(id, 2, 3, setOf(Symptom.CRAMPS), "Dur", createdAt = 42)) }
+        val vm = viewModels.track(FeedbackViewModel(id, sessions, profile, SavedStateHandle(), clock))
+        viewModels.launchInBackground { vm.state.collect {} }
+
+        waitFor("pré-rempli") { vm.currentForm.value == FeedbackForm(2, 3, setOf(Symptom.CRAMPS), "Dur") }
+        waitFor("ressenti existant chargé") { vm.state.value.editing }
+        vm.setEnergy(5)
+        var saved = false
+        vm.save { saved = true }
+        waitFor("enregistré") { saved }
+
+        val feedback = runBlocking { sessions.getDetails(id)!!.feedback!! }
+        assertEquals(5, feedback.energy)
+        assertEquals(42L, feedback.createdAt)
+    }
+
+    @Test
+    fun `an unsaved feedback survives process death and is not overwritten by the saved one`() {
+        val id = create(SessionStatus.DONE, daysAgo = 2)
+        runBlocking { sessions.saveFeedback(FeedbackEntity(id, 2, 3, createdAt = 42)) }
+        val savedState = SavedStateHandle()
+        val first = viewModels.track(FeedbackViewModel(id, sessions, profile, savedState, clock))
+        waitFor("pré-rempli") { first.currentForm.value.energy == 2 }
+        first.setEnergy(5)
+        first.setComment("Chaleur")
+
+        val restored = viewModels.track(FeedbackViewModel(id, sessions, profile, savedState, clock))
+        ShadowLooper.idleMainLooper()
+        assertEquals(FeedbackForm(5, 3, emptySet(), "Chaleur"), restored.currentForm.value)
+    }
+}

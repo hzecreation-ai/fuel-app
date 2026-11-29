@@ -66,7 +66,4 @@
     <string name="home_live_open">Ouvrir la séance</string>
     <string name="home_live_open_for">Ouvrir la séance en cours : %1$s</string>
 
-    <!-- Fin de séance : emplacement du formulaire de ressenti (ticket 016, à venir). -->
-    <string name="done_title">Séance terminée</string>
-    <string name="done_feedback_soon">Séance enregistrée dans l\'historique. Le formulaire de ressenti arrivera avec une prochaine version.</string>
 </resources>

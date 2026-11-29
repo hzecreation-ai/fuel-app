@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ticket 016 : historique (HIS-1, HIS-3) et ressenti (HIS-2). -->
+    <string name="history_screen_title">Historique</string>
+    <string name="history_filter_sport">Sport</string>
+    <string name="history_filter_period">Période</string>
+    <string name="history_sport_all">Tous</string>
+    <string name="history_period_week">7 jours</string>
+    <string name="history_period_month">30 jours</string>
+    <string name="history_period_quarter">3 mois</string>
+    <string name="history_period_year">1 an</string>
+    <string name="history_period_all">Tout</string>
+    <string name="history_empty">Aucune séance terminée pour l\'instant. Une séance arrêtée avec « Terminer », ou prévue et passée, apparaît ici.</string>
+    <string name="history_empty_filtered">Aucune séance pour ces filtres.</string>
+    <!-- Ligne de la liste : « Vélo · 2 h 05 ». -->
+    <string name="history_item_sport_duration">%1$s · %2$s</string>
+    <string name="history_item_carbs">Glucides : %1$s g sur %2$s g prévus</string>
+    <string name="history_item_carbs_no_plan">Glucides : %1$s g · sans plan</string>
+    <string name="history_item_feedback">Énergie %1$d/5 · Digestion %2$d/5</string>
+    <string name="history_item_no_feedback">Ressenti à noter</string>
+
+    <string name="history_kind_abandoned">Interrompue</string>
+    <string name="history_kind_not_started">Pas démarrée</string>
+
+    <!-- Fiche d'une séance. -->
+    <string name="record_title">Fiche de la séance</string>
+    <string name="record_not_found">Cette séance n\'existe plus.</string>
+    <string name="record_when">%1$s · %2$s</string>
+    <string name="record_duration">Durée : %1$s (prévue %2$s)</string>
+    <string name="record_origin_manual">Origine : saisie manuelle</string>
+    <string name="record_origin_intervals">Origine : Intervals.icu — %1$s</string>
+    <string name="record_origin_intervals_unnamed">Origine : Intervals.icu</string>
+    <string name="record_not_started_text">Séance prévue, jamais démarrée dans l\'appli. Faite quand même ? Enregistrez-la, puis cochez les prises faites.</string>
+    <string name="record_mark_done">Enregistrer comme faite</string>
+    <string name="record_abandoned_text">Séance interrompue (reprise impossible sur ce téléphone).</string>
+
+    <string name="record_planned_vs_realized">Prévu et réalisé</string>
+    <string name="record_column_planned">Prévu</string>
+    <string name="record_column_realized">Réalisé</string>
+    <string name="record_carbs">Glucides</string>
+    <string name="record_water">Eau</string>
+    <string name="record_sodium">Sodium</string>
+    <string name="record_value_g">%1$s g</string>
+    <string name="record_value_ml">%1$s mL</string>
+    <string name="record_value_mg">%1$s mg</string>
+    <string name="record_by_thirst">À la soif</string>
+    <string name="record_no_plan">Pas de plan</string>
+    <!-- Part de la boisson continue (028) : estimation au rythme prévu, jamais confirmée (décision du 29/11). -->
+    <string name="record_estimated">dont ~%1$s estimé (boisson au rythme prévu)</string>
+    <string name="record_row_description">%1$s : prévu %2$s, réalisé %3$s</string>
+    <string name="record_intakes_count">Prises marquées « Pris » : %1$d sur %2$d</string>
+    <string name="record_carbs_rate">Glucides réalisés : %1$s g/h (besoin calculé %2$s g/h)</string>
+    <string name="record_declarative_note">Le réalisé reprend les prises marquées « Pris ». La boisson n\'est pas confirmée : elle est estimée au rythme prévu.</string>
+
+    <string name="record_feedback_title">Ressenti</string>
+    <string name="record_feedback_none">Pas encore de ressenti.</string>
+    <string name="record_feedback_add">Noter le ressenti</string>
+    <string name="record_feedback_edit">Modifier le ressenti</string>
+    <string name="record_energy">Énergie : %1$d/5 · %2$s</string>
+    <string name="record_comfort">Confort digestif : %1$d/5 · %2$s</string>
+    <string name="record_symptoms">Symptômes : %1$s</string>
+    <string name="record_no_symptoms">Aucun symptôme</string>
+
+    <string name="record_intakes_title">Prises</string>
+    <string name="record_intakes_none">Aucune prise prévue.</string>
+    <string name="record_mark_all_taken">Tout marquer « Pris »</string>
+    <string name="record_intake_status_taken">Pris</string>
+    <string name="record_intake_status_skipped">Non pris</string>
+    <string name="record_intake_status_missed">Non confirmé</string>
+    <string name="record_intake_status_pending">Prévu</string>
+    <string name="record_intake_mark_taken">Marquer pris</string>
+    <string name="record_intake_mark_not_taken">Pas pris</string>
+    <string name="record_intake_mark_taken_for">Marquer pris : %1$s à %2$s</string>
+    <string name="record_intake_mark_not_taken_for">Marquer non pris : %1$s à %2$s</string>
+    <string name="record_intake_line">%1$s · %2$s</string>
+
+    <string name="record_delete">Supprimer la séance</string>
+    <string name="record_delete_title">Supprimer cette séance ?</string>
+    <string name="record_delete_text">La séance, ses prises et son ressenti seront effacés. Cette action est définitive.</string>
+    <string name="record_delete_confirm">Supprimer</string>
+    <string name="record_delete_cancel">Annuler</string>
+    <string name="record_deleted">Séance supprimée</string>
+
+    <!-- Ressenti (HIS-2) : rapide, grandes cibles, aucun clavier obligatoire. -->
+    <string name="feedback_title">Ressenti</string>
+    <string name="feedback_done_title">Séance terminée</string>
+    <string name="feedback_summary_duration">Durée : %1$s</string>
+    <string name="feedback_summary_carbs">Glucides : %1$s g sur %2$s g prévus</string>
+    <string name="feedback_summary_carbs_no_plan">Glucides : %1$s g</string>
+    <string name="feedback_question">Comment s\'est passée la séance ?</string>
+    <string name="feedback_energy">Énergie pendant la séance</string>
+    <string name="feedback_comfort">Confort digestif</string>
+    <string name="feedback_choose">Touchez une note de 1 à 5</string>
+    <string name="feedback_scale_choice">%1$s : %2$d sur 5, %3$s</string>
+    <string name="feedback_selected">%1$d · %2$s</string>
+    <string name="feedback_symptoms">Symptômes (facultatif)</string>
+    <string name="feedback_comment">Note libre (facultatif)</string>
+    <string name="feedback_comment_counter">%1$d / %2$d</string>
+    <string name="feedback_save">Enregistrer le ressenti</string>
+    <string name="feedback_later">Plus tard</string>
+    <string name="feedback_cancel">Annuler</string>
+    <string name="feedback_missing">Choisissez l\'énergie et le confort digestif pour enregistrer.</string>
+
+    <string name="energy_1">Très faible</string>
+    <string name="energy_2">Faible</string>
+    <string name="energy_3">Correcte</string>
+    <string name="energy_4">Bonne</string>
+    <string name="energy_5">Excellente</string>
+    <string name="comfort_1">Très mauvais</string>
+    <string name="comfort_2">Mauvais</string>
+    <string name="comfort_3">Moyen</string>
+    <string name="comfort_4">Bon</string>
+    <string name="comfort_5">Parfait</string>
+
+    <string name="symptom_nausea">Nausée</string>
+    <string name="symptom_bloating">Ballonnements</string>
+    <string name="symptom_cramps">Crampes</string>
+    <string name="symptom_bonk">Fringale</string>
+    <string name="symptom_urgency">Envie pressante</string>
+</resources>

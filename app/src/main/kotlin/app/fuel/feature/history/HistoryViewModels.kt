@@ -1,0 +1,242 @@
+package app.fuel.feature.history
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.fuel.data.db.entity.SessionDetails
+import app.fuel.data.model.Sport
+import app.fuel.data.model.Symptom
+import app.fuel.data.model.UserProfile
+import app.fuel.data.repository.ProfileRepository
+import app.fuel.data.repository.SessionRepository
+import app.fuel.reminders.LiveReminders
+import java.time.Clock
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+private const val STOP_TIMEOUT_MS = 5_000L
+
+/** Fiche calculée d'une séance, avec la piste hydratation de son plan (rythme de la séance, sinon du profil). */
+internal fun recordOf(details: SessionDetails, profile: UserProfile): SessionRecord =
+    HistoryModel.recordOf(details, LiveReminders.hydrationOf(details, profile))
+
+/** État de la liste de l'historique. */
+data class HistoryUi(
+    val loading: Boolean = true,
+    val filters: HistoryFilters = HistoryFilters(),
+    val records: List<SessionRecord> = emptyList()
+)
+
+/**
+ * Onglet « Historique » (HIS-3 CA1) : liste chronologique (plus récentes d'abord), filtrable par sport et par période.
+ * Filtres conservés si le système tue le processus.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class HistoryViewModel(
+    private val sessionRepository: SessionRepository,
+    profileRepository: ProfileRepository,
+    private val savedState: SavedStateHandle,
+    private val clock: Clock = Clock.systemDefaultZone()
+) : ViewModel() {
+    private val filters = MutableStateFlow(
+        HistoryFilters(
+            sport = savedState.get<String>(KEY_SPORT)?.let { name -> Sport.entries.firstOrNull { it.name == name } },
+            period = savedState.get<String>(KEY_PERIOD)
+                ?.let { name -> HistoryPeriod.entries.firstOrNull { it.name == name } }
+                ?: HistoryPeriod.ALL
+        )
+    )
+
+    val state: StateFlow<HistoryUi> = filters
+        .flatMapLatest { current ->
+            // Période et « maintenant » relus à chaque changement de filtre ou abonnement (retour au premier plan).
+            combine(
+                sessionRepository.history(current.sport, current.period.fromMs(clock), clock.millis()),
+                profileRepository.profile
+            ) { list, profile -> HistoryUi(false, current, list.map { recordOf(it, profile) }) }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), HistoryUi(filters = filters.value))
+
+    fun selectSport(sport: Sport?) = update(filters.value.copy(sport = sport))
+
+    fun selectPeriod(period: HistoryPeriod) = update(filters.value.copy(period = period))
+
+    private fun update(value: HistoryFilters) {
+        savedState[KEY_SPORT] = value.sport?.name
+        savedState[KEY_PERIOD] = value.period.name
+        filters.value = value
+    }
+
+    private companion object {
+        const val KEY_SPORT = "history.sport"
+        const val KEY_PERIOD = "history.period"
+    }
+}
+
+/** État de la fiche d'une séance. */
+data class SessionRecordUi(val loading: Boolean = true, val record: SessionRecord? = null) {
+    val notFound: Boolean get() = !loading && record == null
+}
+
+/**
+ * Fiche d'une séance (HIS-3 CA2) : prévu vs réalisé, ressenti, origine ; corrections des prises (« Pris » après coup,
+ * recette PO du 015), enregistrement a posteriori d'une séance prévue (HIS-1 CA1), suppression (HIS-1 CA3).
+ */
+class SessionRecordViewModel(
+    private val sessionId: Long,
+    private val sessionRepository: SessionRepository,
+    profileRepository: ProfileRepository
+) : ViewModel() {
+    val state: StateFlow<SessionRecordUi> = combine(
+        sessionRepository.details(sessionId),
+        profileRepository.profile
+    ) { details, profile -> SessionRecordUi(loading = false, record = details?.let { recordOf(it, profile) }) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SessionRecordUi())
+
+    /** Prise marquée « Pris » ([taken]) ou « Non prise » ; sans effet pendant la séance (vérifié par la base). */
+    fun setTaken(intakeId: Long, taken: Boolean) {
+        viewModelScope.launch { sessionRepository.correctIntake(sessionId, intakeId, taken) }
+    }
+
+    fun markAllTaken() {
+        viewModelScope.launch { sessionRepository.markAllTaken(sessionId) }
+    }
+
+    /** « Enregistrer comme faite » : séance prévue passée `DONE`, prises à confirmer. */
+    fun recordAsDone() {
+        viewModelScope.launch { sessionRepository.recordAsDone(sessionId) }
+    }
+
+    /** Suppression confirmée par l'écran (HIS-1 CA3) : séance, prises et ressenti ; puis [onDeleted]. */
+    fun delete(onDeleted: () -> Unit) {
+        viewModelScope.launch {
+            sessionRepository.delete(sessionId)
+            onDeleted()
+        }
+    }
+}
+
+/** État du formulaire de ressenti : fiche de la séance (résumé) et saisie. */
+data class FeedbackUi(
+    val loading: Boolean = true,
+    val record: SessionRecord? = null,
+    val form: FeedbackForm = FeedbackForm(),
+    val saving: Boolean = false
+) {
+    val notFound: Boolean get() = !loading && record == null
+
+    /** Un ressenti existe déjà : l'écran le modifie. */
+    val editing: Boolean get() = record?.feedback != null
+
+    /** Saisie différente du ressenti enregistré (confirmation avant de changer d'onglet, BUG-029). */
+    val hasUnsavedChanges: Boolean get() = !loading && record != null && form != FeedbackForm.of(record.feedback)
+}
+
+/**
+ * Formulaire de ressenti (HIS-2), à la fin du mode « Séance en cours » (ignorable : « Plus tard ») ou depuis la fiche
+ * (saisie ou modification après coup). Saisie conservée si le système tue le processus.
+ */
+class FeedbackViewModel(
+    private val sessionId: Long,
+    private val sessionRepository: SessionRepository,
+    profileRepository: ProfileRepository,
+    private val savedState: SavedStateHandle,
+    private val clock: Clock = Clock.systemDefaultZone()
+) : ViewModel() {
+    private val form = MutableStateFlow(restoredForm())
+    private val saving = MutableStateFlow(false)
+
+    val state: StateFlow<FeedbackUi> = combine(
+        sessionRepository.details(sessionId),
+        profileRepository.profile,
+        form,
+        saving
+    ) { details, profile, current, isSaving ->
+        FeedbackUi(
+            loading = false,
+            record = details?.let { recordOf(it, profile) },
+            form = current,
+            saving = isSaving
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), FeedbackUi(form = form.value))
+
+    /** Saisie en cours (pour les tests et l'écran sans abonnement). */
+    val currentForm: StateFlow<FeedbackForm> = form.asStateFlow()
+
+    init {
+        // Modification : formulaire pré-rempli une seule fois avec le ressenti enregistré (pas après une restauration).
+        if (savedState.get<Boolean>(KEY_LOADED) != true) {
+            viewModelScope.launch {
+                val existing = sessionRepository.getDetails(sessionId)?.feedback
+                if (savedState.get<Boolean>(KEY_LOADED) != true) {
+                    savedState[KEY_LOADED] = true
+                    if (existing != null) edit { FeedbackForm.of(existing) }
+                }
+            }
+        }
+    }
+
+    fun setEnergy(value: Int) = edit { it.copy(energy = value.takeIf { v -> v in FeedbackForm.SCALE }) }
+
+    fun setDigestiveComfort(value: Int) =
+        edit { it.copy(digestiveComfort = value.takeIf { v -> v in FeedbackForm.SCALE }) }
+
+    fun toggle(symptom: Symptom) = edit { it.toggle(symptom) }
+
+    fun setComment(value: String) = edit { it.copy(comment = value.take(FeedbackForm.COMMENT_MAX_LENGTH)) }
+
+    /** Enregistre le ressenti (date de première saisie conservée), puis [onSaved]. Incomplet : rien n'est fait. */
+    fun save(onSaved: () -> Unit) {
+        if (saving.value) return
+        val current = form.value
+        if (!current.canSave) return
+        saving.value = true
+        viewModelScope.launch {
+            try {
+                val createdAt = sessionRepository.getDetails(sessionId)?.feedback?.createdAt ?: clock.millis()
+                val entity = current.toEntity(sessionId, createdAt) ?: return@launch
+                if (sessionRepository.get(sessionId) == null) return@launch
+                sessionRepository.saveFeedback(entity)
+                onSaved()
+            } finally {
+                saving.value = false
+            }
+        }
+    }
+
+    private fun edit(change: (FeedbackForm) -> FeedbackForm) {
+        val next = change(form.value)
+        // Une saisie de l'utilisateur n'est jamais écrasée par le pré-remplissage encore en cours.
+        savedState[KEY_LOADED] = true
+        savedState[KEY_ENERGY] = next.energy
+        savedState[KEY_COMFORT] = next.digestiveComfort
+        savedState[KEY_SYMPTOMS] = ArrayList(next.symptoms.map { it.name }.sorted())
+        savedState[KEY_COMMENT] = next.comment
+        form.value = next
+    }
+
+    private fun restoredForm(): FeedbackForm = FeedbackForm(
+        energy = savedState.get<Int>(KEY_ENERGY),
+        digestiveComfort = savedState.get<Int>(KEY_COMFORT),
+        symptoms = savedState.get<ArrayList<String>>(KEY_SYMPTOMS).orEmpty()
+            .mapNotNull { name -> Symptom.entries.firstOrNull { it.name == name } }
+            .toSet(),
+        comment = savedState.get<String>(KEY_COMMENT).orEmpty()
+    )
+
+    private companion object {
+        const val KEY_LOADED = "feedback.loaded"
+        const val KEY_ENERGY = "feedback.energy"
+        const val KEY_COMFORT = "feedback.comfort"
+        const val KEY_SYMPTOMS = "feedback.symptoms"
+        const val KEY_COMMENT = "feedback.comment"
+    }
+}
