@@ -72,3 +72,30 @@ HIS-1, HIS-2, HIS-3.
 2. Lancer un chronomètre au moment où le formulaire s'affiche.
 3. Choisir l'énergie, le confort digestif, cocher un symptôme (sans note libre), toucher « Enregistrer le ressenti ».
 4. Arrêter le chronomètre au retour à l'écran précédent. Attendu : ≤ 30 s. Refaire une fois avec des gants et une fois en marchant ; noter les temps ici et cocher la case si les trois essais passent.
+
+## QA (29/11/2026, `feature/016-historique-ressenti` 18144a3)
+
+**Verdict : non conforme.** Un bug majeur est ouvert (BUG-039) et un bug mineur (BUG-038). Tous les autres critères vérifiables passent. HIS-2 CA2 reste au porteur.
+
+`./gradlew spotlessCheck lint test assembleDebug` est vert après les ajouts QA. Résultats : appli 580 tests dont 17 ignorés, données 74 dont 1 ignoré, moteur 316, réseau 52. Les 17 ignorés de l'appli = 15 existants + les 2 tests QA en attente des corrections BUG-038 et BUG-039. Détail des cas : `docs/tests.md` § 20.
+
+Tests ajoutés :
+- `HistoryQaTest` (20 cas, dont 2 `@Ignore`) ;
+- `HistoryQaScreensTest` (6 cas).
+
+| Critère | Vérification | Résultat |
+|---|---|---|
+| HIS-1 CA1 — séance terminée enregistrée automatiquement | contrôleur réel (start, prises, pause, stop) ⇒ séance dans l'historique (Q-HI01) ; interrompue listée (Q-HI05) | passe |
+| HIS-1 CA1 — saisie a posteriori | prévue passée ⇒ « Pas démarrée » à la fin prévue pile (Q-HI06) ⇒ « Enregistrer comme faite » ⇒ prises à confirmer (Q-HI07) | passe |
+| HIS-1 CA2 — réalisé = prises « Pris » | totaux de ligne, prise mixte, produits supprimés, boisson estimée au prorata de la durée réelle hors pauses, « À la soif » (Q-HI01 à Q-HI04) | passe. Durée faussée pour une séance interrompue : **BUG-038** (mineur) |
+| HIS-1 CA3 — modification et suppression avec confirmation | MISSED ⇒ Pris ⇒ Pas pris, « Tout marquer « Pris » » (Q-HI03), refus pendant la séance et la pause (Q-HI11), suppression en cascade (Q-HI12), confirmation (test du développeur) | passe, **sauf BUG-039** (majeur) : une séance en cours ouverte depuis la fiche est montrée « Pas démarrée » et supprimable |
+| HIS-2 CA1 — formulaire ignorable | 2 notes + Enregistrer, « Plus tard » (Q-HI13), retour système (Q-HI17), process death (Q-HI14), note de 500 caractères (Q-HI15), séance supprimée pendant la saisie (Q-HI16) | passe |
+| HIS-2 CA2 — ≤ 30 s | test d'usage chronométré | **non vérifié** (porteur) |
+| HIS-3 CA1 — liste filtrable | ordre, sport × période, minuit pile, fuseau, heure d'été (Q-HI08 à Q-HI10) | passe |
+| HIS-3 CA2 — fiche prévu vs réalisé + ressenti | fiche avec estimation libellée, ressenti, prises (test du développeur, captures), valeurs extrêmes (Q-HI20) | passe |
+| Origine de la séance | « Origine : Intervals.icu — nom » et logo (test du développeur, captures) | passe |
+| Accessibilité minimale | zones de toucher ≥ 48 dp pour **tous** les éléments touchables en sombre (Q-HI18), contrastes AA (Q-HI19), libellés des notes, des corrections et des filtres | passe |
+
+Remarque hors ticket : en sombre, les puces sélectionnées et « Plus tard » prennent les couleurs Material 3 par défaut (mauve et bleu), pas la palette. Cela relève du report de la palette dans le schéma M3 (ticket 024).
+
+Non vérifié : aucun essai sur émulateur ni sur appareil. Le parcours « Terminer » ⇒ formulaire, la vraie mort de processus et le passage de minuit appli ouverte ne sont pas exercés (voir `docs/tests.md` § 20.3).
