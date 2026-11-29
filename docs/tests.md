@@ -966,7 +966,7 @@ QA du 29/11/2026, branche `feature/030-frise-ravito` (7c4da2c). Tests du dévelo
 | QA-FR04 | `ScheduleTimelineLayoutQaTest` | départ 23:30 (Europe/Paris) : 23:30, 00:10, 02:30, 05:30 |
 | QA-FR05 | `ScheduleTimelineLayoutQaTest` | aucune prise ; prise NaN : frise vide valide, graduations présentes |
 | QA-FR06 | `ScheduleTimelineQaTest` | écran, 6 h 40 avec trois prises à 1 min d'écart : un point regroupé (« Prises regroupées (2) »), détail des deux prises ; dernière prise atteinte par défilement horizontal ; « 6:40 » gradué |
-| QA-FR07 | `ScheduleTimelineQaTest` | départ inconnu (`startAtMs = null`, composant) : graduations en temps de séance seulement, aucune heure réelle |
+| QA-FR07 | — | départ inconnu : **retiré** (revue 030, point 6 : `startAtMs` non nul, le départ prévu d'une séance est toujours connu ; branche supprimée) |
 | QA-FR08 | `ScheduleTimelineQaTest` | écran, départ 23:30 : graduations 23:30 … 02:30, détail d'une prise après minuit |
 | QA-FR09 | `ScheduleTimelineQaTest` | suppression de la prise sélectionnée depuis le détail : détail refermé, aucun autre détail ouvert, un point de moins |
 | QA-FR10 | `ScheduleTimelineQaTest` (`@Ignore` BUG-034) | détail ouvert sur la frise, suppression d'une prise antérieure dans la liste, retour frise : le détail d'une **autre** prise s'ouvre |

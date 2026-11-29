@@ -75,3 +75,18 @@ Remarques :
 - Départ inconnu (composant seulement, inatteignable dans l'appli) : « 0:40 · 0:40 » répété dans le libellé et le titre du détail.
 - `IntervalsDirectResultTest` intermittent : non reproduit (3 exécutions complètes vertes).
 - Non vérifié : émulateur / appareil réel.
+
+## Corrections après revue (développeur, 29/11/2026)
+1. « Total séance » = prises + boisson bue en continu (mêmes totaux que la comparaison au plan), suivi de « dont boisson en continu : 1 000 mL · 60 g de glucides · 500 mg de sodium ».
+2. Le détail de la frise se referme dès que l'échéancier change (recalcul, ajout, suppression, déplacement, depuis la liste comme la frise) : corrige **BUG-034**.
+3. Produits ex-æquo d'une prise triés par identifiant, comme `toPlannedIntakes`.
+4. Marge droite de la frise élargie de 10 dp (`TimelineGeometry.chipRoomDp`) : la pastille « +N » du dernier point n'est plus rognée.
+5. Repère de bidon / flasque : heure réelle ajoutée (« Bidon 1 : fini vers 1:30 (11:00) »).
+6. `startAtMs` non nul (le départ prévu est toujours connu) ; branches « départ inconnu » supprimées. Le test QA QA-FR07 qui couvrait ce cas a été retiré (`docs/tests.md`).
+7. Tests ajoutés : totaux de séance, fermeture du détail (suppression, ajout, recalcul, déplacement), point regroupé « +N » qui détaille toutes ses prises.
+
+Commit QA `85915e7` intégré ; `@Ignore` de BUG-034 retiré ; assertion de marge droite de `ScheduleTimelineLayoutQaTest` alignée sur le point 4.
+
+Vérification complète : `spotlessCheck lint test assembleDebug` vert (appli 424 tests, données 63, moteur 316, réseau 52 ; lint : 3 avertissements connus). Une exécution précédente a échoué de façon intermittente sur des tests accueil / session (`Dispatchers.Main is used concurrently`, `UncaughtExceptionsBeforeTest`) : la cause est une coroutine de `ProductEditorViewModel` (`ProductsViewModels.kt:163`) qui continue après la fermeture de la base en mémoire d'un test produits. Hors ticket 030, à traiter à part.
+
+Captures régénérées : `docs/captures/030-frise-clair.png`, `030-frise-sombre.png`, `030-liste-clair.png`.

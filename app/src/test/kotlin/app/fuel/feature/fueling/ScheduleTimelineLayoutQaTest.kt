@@ -63,7 +63,8 @@ class ScheduleTimelineLayoutQaTest {
         val layout = ScheduleTimeline.layout(180.0, intakes, availableWidthDp = 379f)
         assertConsistent(layout, intakes)
         assertEquals(geometry.edgeDp, layout.points.first().xDp, 1e-3f)
-        assertEquals(layout.widthDp - geometry.edgeDp, layout.points.maxOf { it.xDp }, 1e-3f)
+        // Marge droite = point entier + place de la pastille « +N » (revue 030, point 4).
+        assertEquals(layout.widthDp - geometry.endDp, layout.points.maxOf { it.xDp }, 1e-3f)
         assertTrue(layout.ticks.first().minutes == 0.0 && layout.ticks.last().end)
     }
 

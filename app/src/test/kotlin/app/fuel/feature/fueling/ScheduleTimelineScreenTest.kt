@@ -295,4 +295,58 @@ class ScheduleTimelineScreenTest {
             )
         ).assertCountEquals(0)
     }
+
+    /**
+     * BUG-034 : « Ajouter une prise », « Recalculer les horaires » et « Déplacer » depuis la liste renumérotent
+     * les prises ; le détail ouvert sur la frise se referme au lieu de montrer une autre prise.
+     */
+    @Test
+    fun `adding, recalculating or moving from the list closes the detail`() {
+        val scheduler = IntakeScheduler()
+        var current by mutableStateOf(TimelineFixtures.state())
+        val changes = mapOf<String, (ScheduleUiState) -> ScheduleUiState>(
+            "ajout à 0:30" to { s ->
+                val gel = TimelineFixtures.gel.line.copy(quantity = 1.0)
+                s.copy(schedule = (scheduler.add(s.schedule!!, 30.0, listOf(gel)) as EngineResult.Success).value)
+            },
+            "recalcul toutes les 30 min" to { s ->
+                val solids = s.lines.filter { it.drinkVolumeMl == null }
+                val names = s.lines.associate { it.key to it.snapshot.name }
+                val schedule = scheduler.schedule(solids.map { it.line }, 180.0, names, 30.0) as EngineResult.Success
+                s.copy(schedule = schedule.value)
+            },
+            "déplacement de la 1re prise à 1:50" to { s ->
+                s.copy(schedule = (scheduler.move(s.schedule!!, 1, 110.0) as EngineResult.Success).value)
+            }
+        )
+        composeRule.setContent {
+            FuelTheme {
+                ScheduleContent(
+                    current,
+                    ScheduleActions(onMove = { index, minutes ->
+                        current = current.copy(
+                            schedule = (
+                                scheduler.move(current.schedule!!, index, minutes.toDouble())
+                                    as EngineResult.Success
+                                ).value
+                        )
+                        true
+                    })
+                )
+            }
+        }
+        changes.forEach { (case, change) ->
+            val intake = current.schedule!!.intakes[1]
+            composeRule.onNodeWithContentDescription(pointDescription(intake)).performClick()
+            composeRule.onNodeWithText(text(R.string.timeline_detail_close)).assertExists()
+            current = change(current)
+            composeRule.waitForIdle()
+            assertEquals(
+                case,
+                0,
+                composeRule.onAllNodes(hasText(text(R.string.timeline_detail_close))).fetchSemanticsNodes().size
+            )
+            composeRule.onNodeWithText(text(R.string.timeline_hint)).assertExists()
+        }
+    }
 }

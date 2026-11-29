@@ -28,7 +28,6 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,7 +37,7 @@ import org.robolectric.annotation.Config
 
 /**
  * Recette QA du ticket 030 (frise) : cas limites non couverts par [ScheduleTimelineScreenTest] — séance de 6 h+
- * avec prises rapprochées, départ inconnu, passage de minuit, suppression de la prise sélectionnée, séance sans
+ * avec prises rapprochées, passage de minuit, suppression de la prise sélectionnée, séance sans
  * boisson, bascule Frise / Liste qui conserve les modifications. Les tests `@Ignore` documentent des bugs ouverts :
  * retirer l'annotation une fois corrigé.
  */
@@ -127,37 +126,6 @@ class ScheduleTimelineQaTest {
     }
 
     @Test
-    fun `unknown departure shows no real clock time on the timeline`() {
-        val state = TimelineFixtures.state()
-        val schedule = state.schedule!!
-        composeRule.setContent {
-            FuelTheme {
-                ScheduleTimelineSection(
-                    schedule = schedule,
-                    products = state.lines.associate { it.key to it.snapshot },
-                    restoredKeys = emptyMap(),
-                    hydration = state.hydration,
-                    sport = Sport.CYCLING,
-                    startAtMs = null,
-                    selected = 0,
-                    onSelect = {},
-                    editable = true,
-                    onMove = {},
-                    onRemove = {}
-                )
-            }
-        }
-        // Graduations en temps de séance seulement : aucune heure réelle « 09:30 » / « 12:30 ».
-        composeRule.onAllNodes(hasText("0:00"), useUnmergedTree = true).assertCountEquals(1)
-        composeRule.onAllNodes(hasText("3:00"), useUnmergedTree = true).assertCountEquals(1)
-        composeRule.onAllNodes(hasText("09:30"), useUnmergedTree = true).assertCountEquals(0)
-        composeRule.onAllNodes(hasText("12:30"), useUnmergedTree = true).assertCountEquals(0)
-        schedule.intakes.forEach { intake ->
-            composeRule.onAllNodes(hasContentDescription(pointDescription(intake, null))).assertCountEquals(1)
-        }
-    }
-
-    @Test
     fun `a 23 30 departure crosses midnight on ticks and in the detail`() {
         val start = LocalDateTime.of(2026, 11, 30, 23, 30).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val base = TimelineFixtures.state()
@@ -199,7 +167,6 @@ class ScheduleTimelineQaTest {
         composeRule.onNodeWithText(text(R.string.timeline_hint)).assertExists()
     }
 
-    @Ignore("BUG-034 : prise sélectionnée sur la frise non suivie après une renumérotation")
     @Test
     fun `a selection made on the timeline does not jump to another intake after a removal in the list`() {
         var state by mutableStateOf(TimelineFixtures.state())

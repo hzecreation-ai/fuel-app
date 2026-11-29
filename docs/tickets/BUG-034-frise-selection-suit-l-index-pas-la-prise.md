@@ -1,6 +1,6 @@
 # BUG-034 — Frise : la prise sélectionnée suit le numéro, pas la prise (détail d'une autre prise après une renumérotation)
 
-- **Statut** : ouvert — trouvé en QA du ticket 030 (29/11/2026)
+- **Statut** : corrigé (ticket 030) — trouvé en QA du ticket 030 (29/11/2026), corrigé le 29/11/2026 sur `feature/030-frise-ravito`
 - **Gravité** : mineure (affichage trompeur ; les actions du détail portent bien sur la prise affichée, rien n'est supprimé à tort)
 - **Lié à** : 030 (frise, CA2/CA3), 014 (liste, renumérotation des prises)
 
@@ -30,3 +30,10 @@ Remettre `selectedIntake` à 0 dès que l'échéancier change (ex. `LaunchedEffe
 
 ## Test
 `app/src/test/kotlin/app/fuel/feature/fueling/ScheduleTimelineQaTest.kt` — `a selection made on the timeline does not jump to another intake after a removal in the list` (`@Ignore("BUG-034 …")`, à réactiver).
+
+## Correction (développeur, 29/11/2026)
+`ScheduleContent` remet `selectedIntake` à 0 dès que l'échéancier change (`LaunchedEffect(schedule)` comparé au dernier échéancier affiché, gardé par `remember` : une rotation conserve la prise touchée). Tous les chemins sont couverts : suppression et déplacement depuis la liste ou la frise, « Ajouter une prise », « Recalculer les horaires ».
+
+Tests :
+- `ScheduleTimelineQaTest` — `a selection made on the timeline does not jump to another intake after a removal in the list` : `@Ignore` retiré, vert ;
+- `ScheduleTimelineScreenTest` — `the detail closes when the schedule changes` (suppression) et `adding, recalculating or moving from the list closes the detail` (ajout, recalcul toutes les 30 min, déplacement : changement d'échéancier simulé ; la saisie dans le dialogue « Déplacer » ne revient pas à l'idle sous Robolectric).
