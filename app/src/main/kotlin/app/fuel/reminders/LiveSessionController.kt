@@ -1,0 +1,363 @@
+package app.fuel.reminders
+
+import android.content.Context
+import android.os.SystemClock
+import androidx.core.content.edit
+import app.fuel.data.db.entity.ScheduledIntakeEntity
+import app.fuel.data.db.entity.SessionEntity
+import app.fuel.data.model.IntakeStatus
+import app.fuel.data.model.SessionStatus
+import app.fuel.data.model.UserProfile
+import app.fuel.data.repository.ProfileRepository
+import app.fuel.data.repository.SessionRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/** État de la séance en cours vu par les rappels : sert à la notification du service et aux décisions. */
+data class LiveSnapshot(
+    val session: SessionEntity,
+    val reminders: List<LiveReminder>,
+    val intakes: List<ScheduledIntakeEntity>
+) {
+    val statuses: Map<Long, IntakeStatus> get() = intakes.associate { it.id to it.status }
+
+    /** Prise sur laquelle agissent « Pris » / « Sauté ». */
+    val current: ScheduledIntakeEntity? get() = ReminderPlan.current(intakes)
+
+    /** Glucides des prises `TAKEN` (HIS-1 CA2). */
+    val realizedCarbsG: Double get() = intakes.filter { it.status == IntakeStatus.TAKEN }.sumOf { it.carbsG }
+
+    /** Prochain rappel à venir ou en attente de réponse. */
+    fun nextReminder(nowWallMs: Long): LiveReminder? {
+        val statuses = statuses
+        return reminders.sortedBy { it.offsetSec }.firstOrNull { reminder ->
+            when (val id = reminder.intakeId) {
+                null -> ReminderPlan.plannedWallMs(session, reminder.offsetSec) > nowWallMs
+                else -> statuses[id] == IntakeStatus.PENDING || statuses[id] == IntakeStatus.FIRED
+            }
+        }
+    }
+}
+
+/** Issue de « Démarrer la séance ». */
+sealed interface StartResult {
+    data object Started : StartResult
+
+    /** Une autre séance est déjà en cours ou en pause : l'écran l'ouvre au lieu d'en démarrer une seconde. */
+    data class OtherActive(val sessionId: Long) : StartResult
+
+    /** Séance absente ou pas au statut `PLANNED`. */
+    data object NotStartable : StartResult
+}
+
+/** Actions de l'écran « Séance en cours » (interface pour tester le ViewModel sans alarmes). */
+interface LiveSessionActions {
+    suspend fun pause()
+
+    suspend fun resume()
+
+    /** Arrête la séance en cours ; retourne son identifiant, `null` s'il n'y en avait pas. */
+    suspend fun stop(): Long?
+
+    /** « Pris » / « Sauté » ; retourne le statut précédent (pour « Annuler »), `null` si rien n'a changé. */
+    suspend fun decide(sessionId: Long, intakeId: Long, status: IntakeStatus): IntakeStatus?
+
+    /** « Annuler » (5 s) : remet la prise à son [previous] statut (`PENDING` ou `FIRED`). */
+    suspend fun undo(sessionId: Long, intakeId: Long, previous: IntakeStatus)
+}
+
+/** Effets Android de la séance en cours (notifications, service) : remplaçable dans les tests. */
+interface LiveEffects {
+    fun showReminder(sessionId: Long, reminder: LiveReminder)
+
+    fun cancelReminder(key: String)
+
+    fun cancelReminders()
+
+    /** Démarre ou met à jour le service « Séance en cours » ; [snapshot] nul : l'arrête. */
+    fun syncService(snapshot: LiveSnapshot?)
+}
+
+/**
+ * Appareil sur lequel la séance en cours a été démarrée (préférences **exclues des sauvegardes**). Une séance
+ * `RUNNING` / `PAUSED` restaurée depuis un autre téléphone n'a ni marqueur ni alarmes ici : elle est abandonnée
+ * (note M5 de la revue du ticket 008) au lieu d'être reprise avec des heures sans signification.
+ */
+open class LiveSessionDevice(context: Context) {
+    private val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    open fun owns(sessionId: Long): Boolean = prefs.getLong(KEY_SESSION, NONE) == sessionId
+
+    open fun mark(sessionId: Long) = prefs.edit { putLong(KEY_SESSION, sessionId) }
+
+    open fun clear() = prefs.edit { remove(KEY_SESSION) }
+
+    companion object {
+        /** `shared_prefs/live_session.xml` : exclu de `backup_rules.xml` et `data_extraction_rules.xml`. */
+        const val FILE = "live_session"
+        private const val KEY_SESSION = "session_id"
+        private const val NONE = -1L
+    }
+}
+
+/**
+ * Orchestration des rappels de la séance en cours (ticket 015, ADR 003 variante A) : démarrage, pause / reprise,
+ * arrêt, déclenchements, actions « Pris » / « Sauté », reprogrammation (redémarrage, mise à jour, ouverture).
+ *
+ * Persistance : Room (`SessionRepository`), qui remplace `SessionStore` du PoC. Les appels arrivent de l'écran, des
+ * récepteurs (`goAsync` + coroutine) et du service : un [Mutex] les sérialise. Les transitions de données sont déjà
+ * idempotentes (`markIntakeFired` sur `PENDING` seulement, `setIntakeStatus` ignore une action répétée).
+ */
+class LiveSessionController(
+    private val context: Context,
+    private val sessions: SessionRepository,
+    private val profiles: ProfileRepository,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val elapsedClock: () -> Long = SystemClock::elapsedRealtime,
+    // Même horloge que le contrôleur : heures prévues et déclenchements cohérents (et testables).
+    val scheduler: ReminderScheduler = ReminderScheduler(context, clock, elapsedClock),
+    private val device: LiveSessionDevice = LiveSessionDevice(context),
+    private val effects: LiveEffects = AndroidLiveEffects(context, scheduler, clock)
+) : LiveSessionActions {
+    private val mutex = Mutex()
+
+    private val _live = MutableStateFlow<LiveSnapshot?>(null)
+
+    /** Dernier état connu de la séance en cours (`null` sans séance active) ; lu par le service. */
+    val live: StateFlow<LiveSnapshot?> = _live.asStateFlow()
+
+    /** Mécanisme de la dernière alarme programmée ; `WINDOW` = mode dégradé (fiabilité réduite). */
+    @Volatile
+    var lastMechanism: ReminderScheduler.Mechanism? = null
+        private set
+
+    suspend fun start(sessionId: Long): StartResult = mutex.withLock {
+        val active = sessions.activeSession()
+        if (active != null) {
+            return if (active.id == sessionId) StartResult.Started else StartResult.OtherActive(active.id)
+        }
+        val session = sessions.get(sessionId)
+        if (session == null || session.status != SessionStatus.PLANNED) return StartResult.NotStartable
+        val started = session.copy(
+            status = SessionStatus.RUNNING,
+            startedAt = clock(),
+            pausedAt = null,
+            endedAt = null,
+            pausedTotalMs = 0
+        )
+        sessions.update(started)
+        device.mark(sessionId)
+        val snapshot = load(started) ?: return StartResult.NotStartable
+        scheduleUpcoming(snapshot)
+        publish(snapshot)
+        StartResult.Started
+    }
+
+    override suspend fun pause(): Unit = mutex.withLock {
+        val snapshot = activeSnapshot() ?: return
+        val session = snapshot.session
+        if (session.status != SessionStatus.RUNNING) return
+        scheduler.cancel(session.id, snapshot.reminders.map { it.key })
+        val paused = session.copy(status = SessionStatus.PAUSED, pausedAt = clock())
+        sessions.update(paused)
+        publish(snapshot.copy(session = paused))
+    }
+
+    override suspend fun resume(): Unit = mutex.withLock {
+        val snapshot = activeSnapshot() ?: return
+        val session = snapshot.session
+        if (session.status != SessionStatus.PAUSED) return
+        val pauseStart = session.pausedAt ?: clock()
+        // La durée de pause décale tous les rappels restants (RAP-1 CA3).
+        val resumed = session.copy(
+            status = SessionStatus.RUNNING,
+            pausedAt = null,
+            pausedTotalMs = session.pausedTotalMs + (clock() - pauseStart).coerceAtLeast(0)
+        )
+        sessions.update(resumed)
+        val updated = snapshot.copy(session = resumed)
+        scheduleUpcoming(updated)
+        publish(updated)
+    }
+
+    override suspend fun stop(): Long? = mutex.withLock {
+        val session = sessions.activeSession() ?: return null
+        val snapshot = load(session)
+        snapshot?.let { scheduler.cancel(session.id, it.reminders.map { r -> r.key }) }
+        finish(session, SessionStatus.DONE)
+        session.id
+    }
+
+    /** Alarme reçue pour le rappel [key]. Les alarmes d'une autre séance, ou hors séance `RUNNING`, sont ignorées. */
+    suspend fun onAlarm(sessionId: Long, key: String): Unit = mutex.withLock {
+        val snapshot = activeSnapshot() ?: return
+        if (snapshot.session.id != sessionId || snapshot.session.status != SessionStatus.RUNNING) return
+        val reminder = snapshot.reminders.firstOrNull { it.key == key } ?: return
+        val updated = fire(snapshot, reminder)
+        // Fenêtre glissante des ≈ 50 prochaines alarmes (note du ticket 007).
+        scheduleUpcoming(updated)
+        publish(updated)
+    }
+
+    /** Minuterie interne du service (mode dégradé, sans alarme exacte) : déclenche les prises échues. */
+    suspend fun fireDue(): Unit = mutex.withLock {
+        var snapshot = activeSnapshot() ?: return
+        val due = ReminderPlan.due(snapshot.session, snapshot.reminders, snapshot.statuses, clock())
+        if (due.isEmpty()) return
+        for (reminder in due) snapshot = fire(snapshot, reminder)
+        publish(snapshot)
+    }
+
+    override suspend fun decide(sessionId: Long, intakeId: Long, status: IntakeStatus): IntakeStatus? = mutex.withLock {
+        val snapshot = activeSnapshot() ?: return null
+        // Action d'une ancienne notification (séance arrêtée ou autre séance) : ignorée.
+        if (snapshot.session.id != sessionId) return null
+        val intake = snapshot.intakes.firstOrNull { it.id == intakeId } ?: return null
+        val reminderKey = "i$intakeId"
+        effects.cancelReminder(reminderKey)
+        if (intake.status == status || !sessions.setIntakeStatus(intakeId, status)) return null
+        // Prise faite en avance : son alarme n'a plus lieu d'être.
+        scheduler.cancel(sessionId, listOf(reminderKey))
+        reload(snapshot)?.let { publish(it) }
+        intake.status
+    }
+
+    override suspend fun undo(sessionId: Long, intakeId: Long, previous: IntakeStatus): Unit = mutex.withLock {
+        val snapshot = activeSnapshot() ?: return
+        if (snapshot.session.id != sessionId) return
+        if (previous != IntakeStatus.PENDING && previous != IntakeStatus.FIRED) return
+        sessions.setIntakeStatus(intakeId, previous, actedAt = null)
+        val updated = reload(snapshot) ?: return
+        // Remise à PENDING d'une prise future : son alarme est reprogrammée.
+        scheduleUpcoming(updated)
+        publish(updated)
+    }
+
+    /**
+     * Redémarrage, mise à jour de l'appli, changement de l'autorisation « Alarmes et rappels » ou ouverture de l'appli
+     * (filet après un arrêt forcé) : les prises échues depuis peu sont notifiées, les plus anciennes déclarées
+     * manquées, les suivantes reprogrammées. Une séance restaurée d'un autre appareil est abandonnée.
+     */
+    suspend fun reschedule(): Unit = mutex.withLock {
+        val session = sessions.activeSession()
+        if (session == null) {
+            _live.value = null
+            effects.syncService(null)
+            return
+        }
+        if (!device.owns(session.id)) {
+            finish(session, SessionStatus.ABANDONED)
+            return
+        }
+        var snapshot = load(session) ?: return
+        if (session.status == SessionStatus.RUNNING) {
+            val now = clock()
+            for (reminder in ReminderPlan.due(session, snapshot.reminders, snapshot.statuses, now)) {
+                val planned = ReminderPlan.plannedWallMs(session, reminder.offsetSec)
+                snapshot = if (now - planned > ReminderPlan.CATCH_UP_LIMIT_MS) {
+                    sessions.setIntakeStatus(reminder.intakeId!!, IntakeStatus.MISSED, actedAt = null)
+                    reload(snapshot) ?: snapshot
+                } else {
+                    fire(snapshot, reminder)
+                }
+            }
+            scheduleUpcoming(snapshot)
+        }
+        publish(snapshot)
+    }
+
+    /** Rafraîchit l'état publié (service relancé par le système, sans état en mémoire). */
+    suspend fun refresh(): Unit = mutex.withLock {
+        val snapshot = activeSnapshot()
+        publish(snapshot)
+    }
+
+    /** Programme l'alarme de test « dans 1 min » (écran Rappels & batterie). */
+    fun scheduleTest(): Pair<Long, ReminderScheduler.Mechanism> {
+        val at = clock() + TEST_DELAY_MS
+        return at to scheduler.scheduleTest(at)
+    }
+
+    private suspend fun fire(snapshot: LiveSnapshot, reminder: LiveReminder): LiveSnapshot {
+        val id = reminder.intakeId
+        if (id != null) {
+            // Déjà notifiée ou traitée (alarme répétée, rattrapage concurrent) : rien de plus.
+            if (!sessions.markIntakeFired(id, elapsedClock(), clock())) return snapshot
+        }
+        effects.showReminder(snapshot.session.id, reminder)
+        return if (id != null) reload(snapshot) ?: snapshot else snapshot
+    }
+
+    private suspend fun finish(session: SessionEntity, status: SessionStatus) {
+        val now = clock()
+        val pausedTotal = session.pausedTotalMs +
+            if (session.status == SessionStatus.PAUSED) (now - (session.pausedAt ?: now)).coerceAtLeast(0) else 0
+        sessions.markMissed(session.id)
+        sessions.update(session.copy(status = status, endedAt = now, pausedAt = null, pausedTotalMs = pausedTotal))
+        device.clear()
+        effects.cancelReminders()
+        _live.value = null
+        effects.syncService(null)
+    }
+
+    private fun scheduleUpcoming(snapshot: LiveSnapshot) {
+        val session = snapshot.session
+        for (reminder in ReminderPlan.upcoming(session, snapshot.reminders, snapshot.statuses, clock())) {
+            lastMechanism = scheduler.schedule(
+                session.id,
+                reminder.key,
+                ReminderPlan.plannedWallMs(session, reminder.offsetSec)
+            )
+        }
+    }
+
+    private fun publish(snapshot: LiveSnapshot?) {
+        _live.value = snapshot
+        effects.syncService(snapshot)
+    }
+
+    private suspend fun activeSnapshot(): LiveSnapshot? = sessions.activeSession()?.let { load(it) }
+
+    private suspend fun reload(snapshot: LiveSnapshot): LiveSnapshot? =
+        sessions.get(snapshot.session.id)?.let { load(it, snapshot.reminders) }
+
+    private suspend fun load(session: SessionEntity, reminders: List<LiveReminder>? = null): LiveSnapshot? {
+        val details = sessions.getDetails(session.id) ?: return null
+        val plan = reminders ?: LiveReminders.build(
+            details,
+            runCatching { profiles.current() }.getOrDefault(UserProfile()),
+            ReminderWording.of(context.resources, session.sport),
+            ReminderFormats.of(context.resources)
+        )
+        return LiveSnapshot(session, plan, details.orderedIntakes())
+    }
+
+    companion object {
+        const val TEST_DELAY_MS = 60_000L
+    }
+}
+
+/** Effets réels : notifications « Prises » et service de premier plan « Séance en cours ». */
+class AndroidLiveEffects(
+    private val context: Context,
+    private val scheduler: ReminderScheduler,
+    private val clock: () -> Long
+) : LiveEffects {
+    override fun showReminder(sessionId: Long, reminder: LiveReminder) =
+        ReminderNotifications.showReminder(context, sessionId, reminder)
+
+    override fun cancelReminder(key: String) = ReminderNotifications.cancelReminder(context, key)
+
+    override fun cancelReminders() = ReminderNotifications.cancelReminders(context)
+
+    override fun syncService(snapshot: LiveSnapshot?) {
+        if (snapshot == null) {
+            LiveSessionService.stop(context)
+        } else {
+            LiveSessionService.startOrUpdate(context, snapshot, !scheduler.canScheduleExact(), clock())
+        }
+    }
+}

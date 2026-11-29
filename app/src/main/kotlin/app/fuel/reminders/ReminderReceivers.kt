@@ -4,47 +4,75 @@ import android.app.AlarmManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import app.fuel.FuelApplication
+import app.fuel.data.model.IntakeStatus
+import kotlinx.coroutines.launch
 
-private val Context.reminderController: ReminderController
-    get() = (applicationContext as FuelApplication).container.reminderController
-
-/** Reçoit l'alarme d'une prise et publie la notification « Prises ». */
-class AlarmReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != ACTION_INTAKE) return
-        val sessionId = intent.getLongExtra(EXTRA_SESSION_ID, -1)
-        val index = intent.getIntExtra(EXTRA_INDEX, -1)
-        context.reminderController.onAlarm(sessionId, index)
-    }
-
-    companion object {
-        const val ACTION_INTAKE = "app.fuel.reminders.action.INTAKE"
-        const val EXTRA_SESSION_ID = "session_id"
-        const val EXTRA_INDEX = "index"
+/**
+ * Exécute [block] hors du thread principal (accès Room `suspend`) en gardant le récepteur vivant (`goAsync`) jusqu'à
+ * la fin, dans la limite des ~10 s accordées à une diffusion.
+ */
+private fun BroadcastReceiver.runAsync(context: Context, block: suspend (LiveSessionController) -> Unit) {
+    val pending = goAsync()
+    val container = (context.applicationContext as FuelApplication).container
+    container.appScope.launch {
+        try {
+            block(container.liveSession)
+        } catch (e: RuntimeException) {
+            Log.e("ReminderReceivers", "Traitement du rappel en échec", e)
+        } finally {
+            pending.finish()
+        }
     }
 }
 
-/** Actions « Pris » / « Sauté » de la notification (depuis le téléphone ou relayées par la montre). */
+/** Reçoit l'alarme d'un rappel et publie la notification « Prises » (ou le rappel de test). */
+class AlarmReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            ACTION_TEST -> ReminderNotifications.showTest(context)
+
+            ACTION_REMINDER -> {
+                val sessionId = intent.getLongExtra(EXTRA_SESSION_ID, -1)
+                val key = intent.getStringExtra(EXTRA_KEY) ?: return
+                runAsync(context) { it.onAlarm(sessionId, key) }
+            }
+        }
+    }
+
+    companion object {
+        const val ACTION_REMINDER = "app.fuel.reminders.action.REMINDER"
+        const val ACTION_TEST = "app.fuel.reminders.action.TEST"
+        const val EXTRA_SESSION_ID = "session_id"
+        const val EXTRA_KEY = "key"
+    }
+}
+
+/** Actions « Pris » / « Sauté » / « Pause » / « Reprendre » des notifications (téléphone ou montre). */
 class NotificationActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val taken = when (intent.action) {
-            ACTION_TAKEN -> true
-            ACTION_SKIPPED -> false
-            else -> return
+        val sessionId = intent.getLongExtra(EXTRA_SESSION_ID, -1)
+        when (intent.action) {
+            ACTION_TAKEN, ACTION_SKIPPED -> {
+                val intakeId = intent.getLongExtra(EXTRA_INTAKE_ID, -1)
+                val status = if (intent.action == ACTION_TAKEN) IntakeStatus.TAKEN else IntakeStatus.SKIPPED
+                runAsync(context) { it.decide(sessionId, intakeId, status) }
+            }
+
+            ACTION_PAUSE -> runAsync(context) { if (it.live.value?.session?.id in setOf(null, sessionId)) it.pause() }
+
+            ACTION_RESUME -> runAsync(context) { if (it.live.value?.session?.id in setOf(null, sessionId)) it.resume() }
         }
-        context.reminderController.onAction(
-            sessionId = intent.getLongExtra(EXTRA_SESSION_ID, -1),
-            index = intent.getIntExtra(EXTRA_INDEX, -1),
-            taken = taken
-        )
     }
 
     companion object {
         const val ACTION_TAKEN = "app.fuel.reminders.action.TAKEN"
         const val ACTION_SKIPPED = "app.fuel.reminders.action.SKIPPED"
+        const val ACTION_PAUSE = "app.fuel.reminders.action.PAUSE"
+        const val ACTION_RESUME = "app.fuel.reminders.action.RESUME"
         const val EXTRA_SESSION_ID = "session_id"
-        const val EXTRA_INDEX = "index"
+        const val EXTRA_INTAKE_ID = "intake_id"
     }
 }
 
@@ -58,7 +86,7 @@ class BootReceiver : BroadcastReceiver() {
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
             AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED
-            -> context.reminderController.reschedule(intent.action.orEmpty().substringAfterLast('.'))
+            -> runAsync(context) { it.reschedule() }
         }
     }
 }

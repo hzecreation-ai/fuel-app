@@ -10,14 +10,24 @@ import android.util.Log
 import androidx.core.net.toUri
 import app.fuel.MainActivity
 
+/** Méthode `AlarmManager` utilisée pour chaque rappel (ADR 003, variantes A et B du ticket 002). */
+enum class AlarmVariant {
+    /** Variante A, retenue : `setExactAndAllowWhileIdle` (horloge `ELAPSED_REALTIME_WAKEUP`). */
+    EXACT_ALLOW_WHILE_IDLE,
+
+    /** Variante B, en réserve : `setAlarmClock` (sort de Doze, affiche l'icône réveil). */
+    ALARM_CLOCK
+}
+
 /**
- * Programme une alarme par prise (ADR 003, option 3). Le mécanisme dépend de la variante et de
- * l'autorisation « Alarmes et rappels » : sans elle, repli sur `setWindow` (fiabilité réduite).
+ * Programme une alarme par rappel (ADR 003, option 3). Le mécanisme dépend de la variante et de l'autorisation
+ * « Alarmes et rappels » : sans elle, repli sur `setWindow` (fiabilité réduite).
  */
 class ReminderScheduler(
     private val context: Context,
     private val wallClock: () -> Long = System::currentTimeMillis,
-    private val elapsedClock: () -> Long = SystemClock::elapsedRealtime
+    private val elapsedClock: () -> Long = SystemClock::elapsedRealtime,
+    private val variant: AlarmVariant = AlarmVariant.EXACT_ALLOW_WHILE_IDLE
 ) {
     private val alarmManager: AlarmManager = context.getSystemService(AlarmManager::class.java)
 
@@ -26,18 +36,32 @@ class ReminderScheduler(
     fun canScheduleExact(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
 
-    /** Programme toutes les prises en attente ; retourne le mécanisme effectivement utilisé. */
-    fun scheduleAll(session: PocSession): Mechanism? =
-        ReminderPlan.pendingIndices(session).map { schedule(session, it) }.lastOrNull()
+    /** Programme le rappel [key] de la séance [sessionId] à l'heure murale [plannedWallMs]. */
+    fun schedule(sessionId: Long, key: String, plannedWallMs: Long): Mechanism =
+        set(plannedWallMs, alarmIntent(sessionId, key, PendingIntent.FLAG_UPDATE_CURRENT)!!)
 
-    fun schedule(session: PocSession, index: Int): Mechanism {
-        val plannedWall = ReminderPlan.plannedWallMs(session, index)
+    /** « Tester un rappel dans 1 min » (écran Rappels & batterie) : même mécanisme qu'un vrai rappel. */
+    fun scheduleTest(plannedWallMs: Long): Mechanism = set(plannedWallMs, testIntent())
+
+    /** Annule les alarmes des rappels [keys] de la séance [sessionId] (celles qui n'existent pas sont ignorées). */
+    fun cancel(sessionId: Long, keys: Collection<String>) {
+        for (key in keys) {
+            val pending = alarmIntent(sessionId, key, PendingIntent.FLAG_NO_CREATE) ?: continue
+            alarmManager.cancel(pending)
+            pending.cancel()
+        }
+    }
+
+    /** Vrai si l'alarme du rappel [key] est programmée (PendingIntent existant). */
+    fun isScheduled(sessionId: Long, key: String): Boolean =
+        alarmIntent(sessionId, key, PendingIntent.FLAG_NO_CREATE) != null
+
+    private fun set(plannedWall: Long, operation: PendingIntent): Mechanism {
         val nowWall = wallClock()
         val triggerElapsed = elapsedClock() + (plannedWall - nowWall).coerceAtLeast(0)
-        val operation = alarmIntent(session.id, index)
         if (canScheduleExact()) {
             try {
-                return when (session.variant) {
+                return when (variant) {
                     AlarmVariant.EXACT_ALLOW_WHILE_IDLE -> {
                         alarmManager.setExactAndAllowWhileIdle(
                             AlarmManager.ELAPSED_REALTIME_WAKEUP,
@@ -63,32 +87,24 @@ class ReminderScheduler(
         return Mechanism.WINDOW
     }
 
-    fun cancelAll(session: PocSession) {
-        for (index in 1..session.intakeCount) {
-            val pending = PendingIntent.getBroadcast(
-                context,
-                index,
-                baseIntent(index),
-                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
-            )
-            if (pending != null) {
-                alarmManager.cancel(pending)
-                pending.cancel()
-            }
-        }
-    }
-
-    private fun baseIntent(index: Int): Intent = Intent(context, AlarmReceiver::class.java)
-        .setAction(AlarmReceiver.ACTION_INTAKE)
-        // Donnée unique par prise : un PendingIntent distinct pour chacune.
-        .setData("fuel-poc://intake/$index".toUri())
-
-    private fun alarmIntent(sessionId: Long, index: Int): PendingIntent = PendingIntent.getBroadcast(
+    private fun alarmIntent(sessionId: Long, key: String, flag: Int): PendingIntent? = PendingIntent.getBroadcast(
         context,
-        index,
-        baseIntent(index)
+        0,
+        Intent(context, AlarmReceiver::class.java)
+            .setAction(AlarmReceiver.ACTION_REMINDER)
+            // Donnée unique par rappel : un PendingIntent distinct pour chacun, retrouvable pour l'annuler.
+            .setData("fuel://reminder/$sessionId/$key".toUri())
             .putExtra(AlarmReceiver.EXTRA_SESSION_ID, sessionId)
-            .putExtra(AlarmReceiver.EXTRA_INDEX, index),
+            .putExtra(AlarmReceiver.EXTRA_KEY, key),
+        flag or PendingIntent.FLAG_IMMUTABLE
+    )
+
+    private fun testIntent(): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        0,
+        Intent(context, AlarmReceiver::class.java)
+            .setAction(AlarmReceiver.ACTION_TEST)
+            .setData("fuel://reminder/test".toUri()),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
