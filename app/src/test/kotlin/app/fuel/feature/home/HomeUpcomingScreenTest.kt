@@ -6,8 +6,10 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -22,6 +24,7 @@ import app.fuel.data.model.Sport
 import app.fuel.engine.IntensityLevel
 import app.fuel.network.intervals.MissingField
 import app.fuel.network.intervals.PlannedWorkout
+import app.fuel.network.intervals.WorkoutSegment
 import app.fuel.ui.theme.FuelTheme
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -104,61 +107,97 @@ class HomeUpcomingScreenTest {
         fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString()
 
     @Test
-    fun `cards are grouped by day, read in one go, and show no calculation result`() {
+    fun `tiles are read in one go, without logo nor calculation result, and open the session`() {
         val opened = mutableListOf<UpcomingItem>()
         show(ready, HomeActions(onOpen = { opened += it }))
 
         composeRule.onNodeWithText(text(R.string.upcoming_title)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.upcoming_subtitle)).assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.upcoming_tomorrow)).assertIsDisplayed()
-        composeRule.onNodeWithText("Lundi 30 nov.").assertExists()
 
-        val card = composeRule.onNodeWithContentDescription("Sortie longue Z2", substring = true)
-        val spoken = card.description()
+        val tile = composeRule.onNodeWithContentDescription("Sortie longue Z2", substring = true)
         assertEquals(
-            "Demain 9 h 30, Sortie longue Z2, vélo, 2 h 30, IF 0,72. Séance Intervals.icu. Appuyer pour calculer.",
-            spoken
+            "vélo, 2 h 30, Sortie longue Z2, profil non détaillé. Demain 9 h 30. Appuyer pour calculer.",
+            tile.description().replaceFirstChar { it.lowercase() }
         )
-        card.assertHasClickAction().assertHeightIsAtLeast(72.dp)
-        // UI-1 : aucun chiffre de glucides, d'eau ni de sodium sur une carte (CA2).
+        tile.assertHasClickAction().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+        // 022 CA2 : aucun chiffre de glucides, d'eau ni de sodium ; 026 : origine annoncée par l'en-tête seulement.
         val units = Regex("""\d\s*(g|mL|mg)\b""")
-        composeRule.onAllNodesWithContentDescription("Séance Intervals.icu", substring = true)
+        composeRule.onAllNodesWithContentDescription("Appuyer pour", substring = true)
             .fetchSemanticsNodes()
             .forEach { node ->
                 val description = node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString()
                 assertFalse(description, units.containsMatchIn(description))
+                assertFalse(description, description.contains(text(R.string.origin_intervals)))
             }
 
-        card.performClick()
+        tile.performClick()
         assertEquals(listOf("1"), opened.map { it.workout.id })
     }
 
     @Test
-    fun `saved, incomplete and race cards carry their pill`() {
+    fun `saved, incomplete and race states are told by the tile`() {
         show(ready)
 
-        composeRule.onNodeWithText(text(R.string.upcoming_saved), useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithText(text(R.string.upcoming_needs_input), useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithText(text(R.string.upcoming_race, "A"), useUnmergedTree = true).assertExists()
         val saved = composeRule.onNodeWithContentDescription("Seuil 3 × 12 min", substring = true).description()
         assertTrue(saved, saved.endsWith(text(R.string.upcoming_card_saved)))
         val race = composeRule.onNodeWithContentDescription("Trail des Monts", substring = true).description()
         assertTrue(race, race.contains("Course A.") && race.endsWith(text(R.string.upcoming_card_needs_input)))
-        assertTrue(race, race.contains(text(R.string.upcoming_level, "tempo")))
     }
 
     @Test
-    fun `more than five sessions are folded`() {
+    fun `strip shows three tiles at most, then See all opens the week`() {
         val many = (1..8).map { i ->
             UpcomingItem(workout("$i", "Séance $i", "2026-11-29T0$i:00:00"), savedSessionId = null, needsInput = false)
         }
-        show(ready.copy(items = many))
+        var seeAll = 0
+        show(ready.copy(items = many), HomeActions(onSeeAll = { seeAll++ }))
 
-        composeRule.onNodeWithContentDescription("Séance 5,", substring = true).assertExists()
-        composeRule.onNodeWithContentDescription("Séance 6,", substring = true).assertDoesNotExist()
-        composeRule.onNodeWithText("Voir les 3 autres").performScrollTo().performClick()
-        composeRule.onNodeWithContentDescription("Séance 8,", substring = true).assertExists()
-        composeRule.onNodeWithText(text(R.string.upcoming_show_less)).assertExists()
+        composeRule.onNodeWithContentDescription("Séance 3,", substring = true).assertExists()
+        composeRule.onNodeWithContentDescription("Séance 4,", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(text(R.string.upcoming_see_all_description))
+            .assertHasClickAction()
+            .assertHeightIsAtLeast(48.dp)
+            .performScrollTo()
+            .performClick()
+        assertEquals(1, seeAll)
+    }
+
+    @Test
+    fun `week lists today to D+6, rest days included, and opens a session`() {
+        val opened = mutableListOf<UpcomingItem>()
+        val later = workout("9", "Sortie J+6", "2026-12-04T10:00:00")
+        val ui = ready.copy(items = ready.items + UpcomingItem(later, savedSessionId = null, needsInput = false))
+        var back = 0
+        composeRule.setContent {
+            FuelTheme {
+                UpcomingWeekScreen(ui, today, onOpen = { opened += it }, onBack = { back++ })
+            }
+        }
+
+        composeRule.onNodeWithText(text(R.string.upcoming_week_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.upcoming_today)).assertExists()
+        composeRule.onNodeWithText(text(R.string.upcoming_tomorrow)).assertExists()
+        composeRule.onNodeWithText("Lundi 30 nov.").assertExists()
+        composeRule.onNodeWithText("Vendredi 4 déc.").performScrollTo().assertExists()
+        composeRule.onNodeWithText("Samedi 5 déc.").assertDoesNotExist()
+        // Aujourd'hui, mardi 1er, mercredi 2 et jeudi 3 : sans séance.
+        assertEquals(
+            4,
+            composeRule.onAllNodesWithText(text(R.string.upcoming_week_rest)).fetchSemanticsNodes().size
+        )
+        composeRule.onNodeWithContentDescription("Sortie J+6", substring = true).performScrollTo().performClick()
+        assertEquals(listOf("9"), opened.map { it.workout.id })
+        composeRule.onNodeWithContentDescription(text(R.string.navigate_back)).performScrollTo().performClick()
+        assertEquals(1, back)
+    }
+
+    @Test
+    fun `chart describes the steps profile`() {
+        val steps = listOf(WorkoutSegment(3000.0, 65.0, 65.0), WorkoutSegment(120.0, 115.0, 115.0))
+        show(ready.copy(items = listOf(UpcomingItem(longRide.copy(segments = steps), null, false))))
+
+        val description = composeRule.onNodeWithContentDescription("Sortie longue Z2", substring = true).description()
+        assertTrue(description, description.contains(text(R.string.upcoming_profile_mixed, 2, 5)))
     }
 
     @Test
