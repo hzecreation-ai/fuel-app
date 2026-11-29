@@ -48,3 +48,22 @@ Revoir la présentation de la page d'accueil (hiérarchie, lisibilité, cohéren
 - Rendu des captures (pas de maquette préalable).
 - « Nouvelle séance » n'est plus en tête mais dans les accès rapides, en bas (ordre demandé au CA2 et maquette 022) : avec plusieurs séances prévues, il faut défiler pour l'atteindre.
 - Les boissons affichent leur volume en mL dans le badge (quantité du plan, pas un résultat de calcul) ; « +N » compte les produits au-delà de 5 icônes.
+
+## QA (29/11/2026)
+
+Worktree de revue sur `feature/031-accueil` (286bf13). Détail des cas : `docs/tests.md` §18 (QA-AC00 à QA-AC13).
+
+### Résultat
+- `spotlessCheck lint test assembleDebug` : **BUILD SUCCESSFUL** avant et après ajout des tests QA (après : app 458 tests dont 8 ignorés, data 63, network 52, engine 316 ; 0 échec). `UpcomingWorkoutsTest`, `IntervalsDirectResultTest`, `IntervalsPickTest` : aucun échec intermittent en 2 exécutions complètes.
+- Tests ajoutés : `PlanPreviewQaTest` (8, JVM), `HomePlannedCardQaTest` (10 + 1 `@Ignore` BUG-035, Compose 360 dp), `HomePlanViewModelQaTest` (5, Room en mémoire).
+
+### Critères
+- **CA1 — conforme, une réserve** : icônes du plan (icône du 032, sinon du type), badges (rien / « ×3 » / mL pour une boisson même seule), 5 / 6 / 12 produits (aucun « +N » / « +1 » / « +7 »), même produit sur plusieurs lignes additionné, produit supprimé après le plan toujours affiché (instantané), plan vide ou vidé ⇒ invitation « Composer le ravito » ambre ≥ 48 dp, navigation « Modifier / Composer le ravito » et « Horaires des prises » vers la bonne séance. Réserve : **BUG-035** (mineur) — sur un écran de 360 dp, « +N » passe seul sur une 2ᵉ ligne.
+- **CA2 — conforme** pour ce qui est codé : ordre Intervals → prévues → modèles → accès rapides (séance en cours : ticket 015, non codé), « Nouvelle séance » en bouton plein vert sapin dans les accès rapides, tonals de la palette, 24 / 12 / 16 dp, cartes 16 dp. Aucune séance prévue : section masquée, accès rapides atteignables.
+- **CA3 — conforme, validation porteur à faire** : mode sombre testé (icônes, badges, « +N », boutons), cibles ≥ 48 dp (y compris à 360 dp), aucun test existant de l'accueil modifié ni en échec, captures `031-*.png` régénérées et relues.
+
+### Non vérifié
+- Appareil réel / émulateur (largeur réelle du S25, défilement), navigation de bout en bout dans `MainScaffold` (rappels testés, câblage relu), séance en cours (015).
+
+### Verdict QA
+**Validé avec réserve** : BUG-035 (mineur, cosmétique) à corriger ou accepter par le porteur avant merge ; captures à valider par le porteur.

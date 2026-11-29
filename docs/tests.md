@@ -981,3 +981,39 @@ QA du 29/11/2026, branche `feature/030-frise-ravito` (7c4da2c). Tests du dévelo
 - Captures `030-*.png` relues (clair / sombre, détail ouvert) ; validation par le porteur à faire (CA4).
 - Émulateur / appareil réel : non lancés (défilement au doigt, gants).
 - `IntervalsDirectResultTest` (échec intermittent `UncaughtExceptionsBeforeTest` signalé par le dev) : non reproduit en 3 exécutions complètes.
+
+## 18. Accueil revu (031) — CA1 à CA3
+
+QA du 29/11/2026, branche `feature/031-accueil` (286bf13). Tests du développeur : `PlanPreviewTest` (4, JVM), `HomePlannedCardTest` (5, Compose), captures `HomeRedesignCaptureTest` (411 dp).
+
+### 18.1 Cas automatiques
+
+| Id | Test | Cas |
+|---|---|---|
+| QA-AC00 | `PlanPreviewTest`, `HomePlannedCardTest` (dev) | regroupement, ordre d'ajout, orphelins, illisibles ; badges unités / mL / rien ; 7 produits ⇒ 5 icônes + « +2 » ; invitation sans plan ; repli « Plan de ravito prêt » ; ordre Intervals → prévues → accès rapides |
+| QA-AC01 | `PlanPreviewQaTest`, `HomePlannedCardQaTest` | exactement **5** produits : 5 icônes, aucun « +N » |
+| QA-AC02 | `PlanPreviewQaTest`, `HomePlannedCardQaTest` | **6** produits : 5 premières icônes + « +1 » |
+| QA-AC03 | `PlanPreviewQaTest`, `HomePlannedCardQaTest` | **12** produits : 5 icônes + « +7 », les 12 noms lus dans la description d'un tenant |
+| QA-AC04 | `PlanPreviewQaTest`, `HomePlanViewModelQaTest` | même produit sur plusieurs lignes (base Room) : une icône, quantités additionnées (2 + 1 gels ⇒ « ×3 ») ; 6 lignes / 5 produits ⇒ pas de « +N » |
+| QA-AC05 | `PlanPreviewQaTest`, `HomePlanViewModelQaTest`, `HomePlannedCardQaTest` | boisson : mL même pour un contenant (« 500 mL »), lignes additionnées (1 + 0,5 ⇒ « 750 mL », 1 + 1,5 ⇒ 1 250 mL) ; volume 0 / NaN ⇒ unités ; volume sur un non-boisson ignoré |
+| QA-AC06 | `PlanPreviewQaTest`, `HomePlanViewModelQaTest` | produit **supprimé** (suppression logique) après création du plan : icône choisie, nom et quantité conservés (instantané) ; icône inconnue ⇒ icône du type |
+| QA-AC07 | `PlanPreviewQaTest`, `HomePlanViewModelQaTest`, `HomePlannedCardQaTest` | plan vide / vidé (`replacePlan` vide) : `hasPlan = false`, invitation « Composer le ravito », ni « Modifier le ravito » ni « Horaires » ; nouveau plan ⇒ icônes mises à jour |
+| QA-AC08 | `HomePlanViewModelQaTest`, `HomePlannedCardQaTest` | aucune séance prévue (séance terminée seulement) : liste vide, pas de section « Séances prévues », « Nouvelle séance » / produits / historique atteignables, ≥ 48 dp |
+| QA-AC09 | `HomePlanViewModelQaTest` | séance prévue **passée** : ce matin (08:00, il est 15:00) listée avec son plan ; hier exclue |
+| QA-AC10 | `HomePlannedCardQaTest` | navigation : 3 cartes, « Modifier le ravito » de la 2ᵉ ⇒ `onCompose(8)`, « Horaires des prises » de la 1ʳᵉ ⇒ `onSchedule(3)`, « Composer le ravito » de la 3ᵉ ⇒ `onCompose(9)` (câblage `FuelApp` → `fuelingRoute` / `scheduleRoute` inchangé, relu) |
+| QA-AC11 | `HomePlannedCardQaTest` | 360 dp : « Modifier le ravito » / « Horaires des prises » ≥ 48 dp, même hauteur, même ligne ; « Modifier la séance » / « Supprimer » ≥ 48 dp ; icônes et « +N » dans l'écran |
+| QA-AC12 | `HomePlannedCardQaTest` (`@Ignore` BUG-035) | 360 dp, 6 produits : « +1 » passe **seul** sur une 2ᵉ ligne |
+| QA-AC13 | `HomePlannedCardQaTest` | mode sombre : icônes (bouteille + gels), badge « 750 mL », « +2 », invitation et boutons ≥ 48 dp |
+
+### 18.2 Vérifications visuelles
+
+- Captures `031-accueil-clair.png` / `-sombre.png` régénérées (411 dp) et relues : ordre des sections, bouton ambre, badges lisibles, « +1 » sur la même ligne.
+- Capture QA à 360 dp (non versionnée) : « +1 » seul sur une 2ᵉ ligne (BUG-035) ; « Modifier le ravito » / « Horaires des prises » sur deux lignes, même hauteur ; espacement des icônes irrégulier quand un badge est large (« 1 500 mL »).
+- Contrastes (palette validée, couleurs du code) : badge `onPrimary`/`primary` et « +N » `onPrimaryContainer`/`primaryContainer` > 4,5:1 en clair et en sombre.
+
+### 18.3 Non vérifié / à faire
+
+- Séance en cours en tête : non codée (ticket 015), CA2 ne peut être vérifié que pour l'emplacement réservé.
+- Navigation de bout en bout (`MainScaffold` → écran ravito / horaires) : vérifiée au niveau des rappels de `HomeScreen` et par relecture du câblage, pas par un test d'intégration.
+- Appareil réel / émulateur (S25 du porteur, largeur réelle) : non lancés.
+- Validation des captures par le porteur (CA3).
