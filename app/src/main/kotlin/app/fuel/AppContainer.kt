@@ -13,8 +13,11 @@ import app.fuel.network.common.HttpClientFactory
 import app.fuel.network.intervals.IntervalsClient
 import app.fuel.network.weather.OpenMeteoClient
 import app.fuel.network.weather.WeatherProvider
-import app.fuel.reminders.ReminderController
+import app.fuel.reminders.LiveSessionController
 import io.ktor.client.HttpClient
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 /**
  * Conteneur de dépendances (DI manuelle, ADR 001), créé une seule fois par [FuelApplication].
@@ -25,8 +28,16 @@ class AppContainer(private val appContext: Context) {
     /** Données locales (ticket 008) : base Room, DataStore du profil, dépôts. Une seule instance par processus. */
     val data: DataModule by lazy { DataModule(appContext) }
 
-    /** Rappels pendant l'effort (ticket 002, PoC ; repris par le ticket 015). */
-    val reminderController: ReminderController by lazy { ReminderController(appContext) }
+    /**
+     * Portée de l'appli (vit autant que le processus) : traitements des récepteurs de rappels (`goAsync`) et du
+     * service, qui ne doivent pas dépendre d'un écran.
+     */
+    val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** Rappels de la séance en cours (ticket 015, ADR 003) : alarmes, notifications, service ; état en Room. */
+    val liveSession: LiveSessionController by lazy {
+        LiveSessionController(appContext, data.sessionRepository, data.profileRepository)
+    }
 
     /** Client HTTP unique de l'appli (moteur OkHttp), partagé par Open-Meteo et Intervals.icu (ticket 018). */
     val httpClient: HttpClient by lazy { HttpClientFactory.create() }

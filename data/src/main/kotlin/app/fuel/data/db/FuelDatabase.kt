@@ -38,13 +38,15 @@ import app.fuel.data.db.entity.SessionItemEntity
     // v3 (ticket 014, BUG-027) : colonne `session.intakeIntervalMin` (nullable), migration automatique sans perte.
     // v4 (ticket 028) : colonne `session.hydrationRhythmMin` (nullable), migration automatique sans perte.
     // v5 (ticket 032) : colonnes `product.icon` et `product.accent` (nullables), migration automatique sans perte.
-    version = 5,
+    // v6 (ticket 015) : colonne `session.sipRemindersEnabled` (nullable), migration automatique sans perte.
+    version = 6,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4),
-        AutoMigration(from = 4, to = 5)
+        AutoMigration(from = 4, to = 5),
+        AutoMigration(from = 5, to = 6)
     ]
 )
 @TypeConverters(Converters::class)

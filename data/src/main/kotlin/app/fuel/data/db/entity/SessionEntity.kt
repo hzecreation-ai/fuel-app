@@ -31,6 +31,10 @@ import app.fuel.engine.IntensityLevel
  * dont les horaires n'ont jamais été calculés (ou antérieure à la v3 de la base).
  *
  * [hydrationRhythmMin] : rythme (10, 15 ou 20 min) pour boire en continu (ticket 028) ; `null` = celui du profil.
+ *
+ * Rappels figés au démarrage (ticket 015, I1) : « Démarrer la séance » renseigne [intakeIntervalMin] et
+ * [hydrationRhythmMin] avec les valeurs effectives (profil si `null`) et [sipRemindersEnabled] avec l'option du
+ * profil ; les rappels sont ensuite toujours recalculés à partir de ces valeurs, jamais du profil courant.
  */
 @Entity(
     tableName = "session",
@@ -69,5 +73,7 @@ data class SessionEntity(
     // v3 (ticket 014, BUG-027) : intervalle des horaires des prises choisi pour la séance ; `null` = jamais choisi.
     val intakeIntervalMin: Int? = null,
     // v4 (ticket 028) : rythme (min) de la piste hydratation choisi pour la séance ; `null` = réglage du profil.
-    val hydrationRhythmMin: Int? = null
+    val hydrationRhythmMin: Int? = null,
+    // v6 (ticket 015) : option « gorgées » figée au démarrage de la séance ; `null` = séance non démarrée.
+    val sipRemindersEnabled: Boolean? = null
 )

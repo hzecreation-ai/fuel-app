@@ -87,6 +87,12 @@ private val DarkPalette = FuelPalette(
     skeleton = Color(0xFF2A302D)
 )
 
+/**
+ * Palette de la séance en cours (ticket 015, principes.md) : toujours sombre, fond noir pur (OLED, plein soleil),
+ * quel que soit le thème de l'appli.
+ */
+val LiveSessionPalette: FuelPalette = DarkPalette.copy(background = Color(0xFF000000))
+
 /** Palette 022 / 024 du thème courant. */
 val LocalFuelPalette = staticCompositionLocalOf { LightPalette }
 

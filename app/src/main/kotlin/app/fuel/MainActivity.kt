@@ -12,6 +12,7 @@ import app.fuel.feature.onboarding.AppGate
 import app.fuel.feature.onboarding.AppViewModel
 import app.fuel.ui.FuelApp
 import app.fuel.ui.theme.FuelTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val appViewModel: AppViewModel by viewModels {
@@ -28,7 +29,8 @@ class MainActivity : ComponentActivity() {
             // Filet de sécurité : un « arrêt forcé » (ou la veille profonde One UI) annule les alarmes sans
             // prévenir l'appli ; à chaque ouverture on reprogramme la séance en cours (sans effet s'il n'y en a pas).
             // Pas dans Application.onCreate : le processus démarre aussi pour les alarmes elles-mêmes.
-            (application as FuelApplication).container.reminderController.reschedule("APP_OPEN")
+            val container = (application as FuelApplication).container
+            container.appScope.launch { container.liveSession.reschedule() }
         }
         enableEdgeToEdge()
         setContent {
