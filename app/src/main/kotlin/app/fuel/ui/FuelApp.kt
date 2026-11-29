@@ -483,7 +483,6 @@ fun MainScaffold() {
                                 sessionId = sessionId,
                                 sessionRepository = container.data.sessionRepository,
                                 productRepository = container.data.productRepository,
-                                profileRepository = container.data.profileRepository,
                                 templateRepository = container.data.planTemplateRepository,
                                 // Plan en cours conservé si le système tue le processus.
                                 savedState = createSavedStateHandle(),

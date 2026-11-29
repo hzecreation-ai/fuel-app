@@ -46,8 +46,4 @@
     <string name="sweat_heavy">Forte</string>
     <string name="sweat_heavy_help">Tenue trempée, traces de sel blanches sur la peau ou les vêtements.</string>
 
-    <string name="profile_gel_ratio_title">Gels maison</string>
-    <string name="profile_gel_ratio_help">Rapport maltodextrine : fructose utilisé pour vos recettes. Par défaut 1:0,8.</string>
-    <!-- %1$s = part de fructose, ex. « 0,80 ». -->
-    <string name="profile_gel_ratio_value">Ratio 1:%1$s</string>
 </resources>

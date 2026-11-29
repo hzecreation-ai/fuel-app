@@ -9,24 +9,17 @@ import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.EDITABLE_SESSION_STATUSES
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.PersistenceJson
-import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.PlanTemplateRepository
 import app.fuel.data.repository.ProductRepository
-import app.fuel.data.repository.ProfileRepository
 import app.fuel.data.repository.SessionRepository
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.EngineResult
 import app.fuel.engine.InputError
 import app.fuel.engine.WarningCode
 import app.fuel.engine.composition.CompositionTargets
-import app.fuel.engine.composition.HomemadeGelCalculator
-import app.fuel.engine.composition.HomemadeGelInput
-import app.fuel.engine.composition.HomemadeGelResult
 import app.fuel.engine.composition.PlanComposer
 import app.fuel.engine.composition.PlanEvaluation
 import app.fuel.engine.composition.ProposalIssue
-import app.fuel.feature.products.ProductForm
-import app.fuel.feature.products.ProductLimits
 import app.fuel.feature.session.SessionCalculator
 import app.fuel.feature.session.SessionOutcome
 import app.fuel.feature.session.SessionRequest
@@ -38,16 +31,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
-
-/** Saisie de l'outil « gels maison » (RAV-3), texte brut. */
-@Serializable
-data class HomemadeGelForm(
-    val countText: String = "4",
-    val carbsPerGelText: String = "25",
-    val sodiumPerGelText: String = ""
-)
 
 /**
  * Message ponctuel affiché par l'écran (snackbar), puis consommé ; ses nombres sont dans
@@ -57,16 +41,10 @@ enum class FuelingMessage {
     PLAN_SAVED,
     TEMPLATE_SAVED,
 
-    /** Modèle appliqué ; `messageSkipped` produits ignorés (supprimés), `messageCount` gels maison retirés (M3). */
+    /** Modèle appliqué ; `messageSkipped` produits ignorés (supprimés). */
     TEMPLATE_APPLIED,
     WRITE_FAILED,
-    NO_FAVORITE,
-
-    /** `messageCount` gels maison ajoutés au plan (I3). */
-    GELS_ADDED,
-
-    /** La proposition n'a pas repris `messageCount` gels maison du plan (M3). */
-    PROPOSAL_REMOVED_HOMEMADE
+    NO_FAVORITE
 }
 
 /** D'où viennent les cibles affichées (revue 013, M1). */
@@ -85,7 +63,6 @@ enum class TargetsSource {
  * @property targets cibles de la séance ; `null` pendant le chargement. Voir [targetsSource].
  * @property evaluation jauges et avertissements du plan ; `null` si le moteur refuse le plan ([planErrors]).
  * @property issues raisons pour lesquelles la dernière proposition n'atteint pas une cible (RAV-2 CA2).
- * @property gelRatio ratio 1:x du profil (PRO-2) : la recette se met à jour dès qu'il change (PRO-2 CA2).
  * @property savedLines dernier plan enregistré, pour signaler les modifications non enregistrées.
  */
 data class FuelingUiState(
@@ -101,11 +78,6 @@ data class FuelingUiState(
     val issues: List<ProposalIssue> = emptyList(),
     val library: List<ProductEntity> = emptyList(),
     val templates: List<PlanTemplateWithItems> = emptyList(),
-    val gelForm: HomemadeGelForm = HomemadeGelForm(),
-    val gelRatio: Double = UserProfile.DEFAULT_GEL_RATIO_FRUCTOSE,
-    val gel: HomemadeGelResult? = null,
-    val gelErrors: List<InputError> = emptyList(),
-    val gelFormatError: Boolean = false,
     val saving: Boolean = false,
     val message: FuelingMessage? = null,
     val messageCount: Int = 0,
@@ -115,7 +87,6 @@ data class FuelingUiState(
     val hasPendingSchedule: Boolean = false
 ) {
     val hasUnsavedChanges: Boolean get() = !loading && lines != savedLines
-    val homemadeCount: Int? get() = gelForm.countText.trim().toIntOrNull()
 
     /**
      * BUG-031 : le plan **enregistré** d'une séance prévue utilise d'anciennes valeurs de produits (modifiés depuis) :
@@ -135,18 +106,17 @@ data class FuelingUiState(
 }
 
 /**
- * Composer le ravito d'une séance enregistrée (RAV-2, RAV-3, PRO-2 CA2) : jauges en direct (`PlanComposer.evaluate`),
- * « Proposer un plan » à partir des favoris (`proposePlan`), outil gels maison (`HomemadeGelCalculator`, ratio du
- * profil), modèles (RAV-2 CA3) et enregistrement dans la séance (`SessionRepository.replacePlan`).
+ * Composer le ravito d'une séance enregistrée (RAV-2) : jauges en direct (`PlanComposer.evaluate`), « Proposer un
+ * plan » à partir des favoris (`proposePlan`), modèles (RAV-2 CA3) et enregistrement dans la séance
+ * (`SessionRepository.replacePlan`). Un gel maison se déclare comme un produit ordinaire (ticket 029, CA6).
  *
  * [initialTemplateId] : séance créée « à partir d'un modèle » ; le modèle remplit le plan si la séance n'en a pas.
- * Le plan en cours et la saisie des gels maison sont gardés dans [savedState] (mort du processus).
+ * Le plan en cours est gardé dans [savedState] (mort du processus).
  */
 class FuelingViewModel(
     private val sessionId: Long,
     private val sessionRepository: SessionRepository,
     private val productRepository: ProductRepository,
-    private val profileRepository: ProfileRepository,
     private val templateRepository: PlanTemplateRepository,
     private val savedState: SavedStateHandle,
     private val initialTemplateId: Long? = null
@@ -155,7 +125,6 @@ class FuelingViewModel(
     val state: StateFlow<FuelingUiState> = _state.asStateFlow()
 
     private var composer = PlanComposer()
-    private var gelCalculator = HomemadeGelCalculator()
 
     init {
         viewModelScope.launch { load() }
@@ -167,12 +136,6 @@ class FuelingViewModel(
         }
         viewModelScope.launch {
             templateRepository.templates.collect { list -> _state.update { it.copy(templates = list) } }
-        }
-        viewModelScope.launch {
-            profileRepository.profile.collect { profile ->
-                _state.update { it.copy(gelRatio = profile.gelRatioFructose) }
-                recomputeGel()
-            }
         }
     }
 
@@ -188,13 +151,9 @@ class FuelingViewModel(
         }.getOrNull()
         val parameters = storedParameters ?: EngineParameters.DEFAULT
         composer = PlanComposer(parameters.composition)
-        gelCalculator = HomemadeGelCalculator(parameters.homemadeGel)
         val (targets, source) = targetsOf(session, parameters, parametersReadable = storedParameters != null)
         val savedLines = FuelingPlanOps.fromSession(details.items)
         val restored = restoredLines()
-        val gelForm = savedState.get<String>(KEY_GEL)?.let {
-            runCatching { PersistenceJson.decodeFromString(HomemadeGelForm.serializer(), it) }.getOrNull()
-        } ?: HomemadeGelForm()
         _state.update {
             it.copy(
                 loading = false,
@@ -204,14 +163,12 @@ class FuelingViewModel(
                 savedLines = savedLines,
                 hasPendingSchedule = details.intakes.any { intake -> intake.status == IntakeStatus.PENDING },
                 lines = restored ?: savedLines,
-                gelForm = gelForm,
                 parameters = parameters
             )
         }
         evaluate()
         // BUG-031 : produits modifiés depuis (bibliothèque déjà lue).
         refreshProducts()
-        recomputeGel()
         // Séance créée depuis un modèle : le plan vide est rempli par le modèle (une seule fois, non restauré).
         if (restored == null && savedLines.isEmpty() && initialTemplateId != null) {
             val template = templateRepository.template(initialTemplateId).first()
@@ -311,16 +268,11 @@ class FuelingViewModel(
         setLines(FuelingPlanOps.adjust(_state.value.lines, template.key, template.step, template))
     }
 
-    /**
-     * « Proposer un plan » (RAV-2 CA2) : composition gloutonne du moteur à partir des favoris **et** des gels maison
-     * déjà dans le plan. Remplace le plan en cours ; les gels maison non repris sont signalés (M3).
-     */
+    /** « Proposer un plan » (RAV-2 CA2) : composition gloutonne du moteur à partir des favoris ; remplace le plan. */
     fun propose() {
         val state = _state.value
         val targets = state.targets ?: return
-        val homemade = state.lines.filter { it.productId == null }
-        val candidates = state.library.filter { it.isFavorite }.map { PlanItem.of(it, 0.0) } +
-            homemade.map { it.copy(quantity = 0.0) }
+        val candidates = state.library.filter { it.isFavorite }.map { PlanItem.of(it, 0.0) }
         if (candidates.isEmpty()) {
             // Aucun favori du tout : message seul (le texte NO_CARB_FAVORITE parle de favoris existants, M7).
             _state.update { it.copy(issues = emptyList()) }
@@ -334,60 +286,10 @@ class FuelingViewModel(
                     byKey[line.item.id]?.copy(quantity = FuelingPlanOps.round(line.quantity))
                 }
                 setLines(lines, result.value.issues)
-                val dropped = homemade.count { old -> lines.none { it.key == old.key } }
-                if (dropped > 0) notify(FuelingMessage.PROPOSAL_REMOVED_HOMEMADE, count = dropped)
             }
 
             is EngineResult.Invalid -> _state.update { it.copy(planErrors = result.errors) }
         }
-    }
-
-    fun editGel(transform: (HomemadeGelForm) -> HomemadeGelForm) {
-        _state.update { it.copy(gelForm = transform(it.gelForm)) }
-        savedState[KEY_GEL] = PersistenceJson.encodeToString(HomemadeGelForm.serializer(), _state.value.gelForm)
-        recomputeGel()
-    }
-
-    /** Recette avec le ratio du **profil** (PRO-2) ; refaite à chaque changement de saisie ou de ratio. */
-    private fun recomputeGel() {
-        val state = _state.value
-        val count = state.gelForm.countText.trim().toIntOrNull()
-        val carbs = ProductForm.parse(state.gelForm.carbsPerGelText, ProductLimits.CARBS_G)
-        val sodium = ProductForm.parse(state.gelForm.sodiumPerGelText, ProductLimits.SODIUM_MG)
-        if (count == null || carbs.value == null || carbs.error != null || sodium.error != null) {
-            _state.update { it.copy(gel = null, gelErrors = emptyList(), gelFormatError = true) }
-            return
-        }
-        val input = HomemadeGelInput(
-            gelCount = count,
-            carbsPerGelGrams = carbs.value,
-            fructoseRatio = state.gelRatio,
-            sodiumPerGelMg = sodium.value ?: 0.0
-        )
-        when (val result = gelCalculator.calculate(input)) {
-            is EngineResult.Success ->
-                _state.update { it.copy(gel = result.value, gelErrors = emptyList(), gelFormatError = false) }
-
-            is EngineResult.Invalid ->
-                _state.update { it.copy(gel = null, gelErrors = result.errors, gelFormatError = false) }
-        }
-    }
-
-    /**
-     * Ajoute au plan les gels de la recette affichée (RAV-3 CA1). Une recette identique (même instantané) déjà
-     * dans le plan est complétée plutôt que dupliquée (revue 013, I3) ; sinon nouvelle ligne avec un identifiant
-     * propre (note M5 du 006). L'ajout est confirmé par un message.
-     */
-    fun addHomemadeGels(name: String) {
-        val state = _state.value
-        val gel = state.gel ?: return
-        val count = state.homemadeCount ?: return
-        val item = PlanItem.homemade(gel.recipe, count, name, FuelingPlanOps.nextHomemadeIndex(state.lines))
-        val same = state.lines.firstOrNull { it.productId == null && it.snapshot == item.snapshot }
-        setLines(
-            if (same == null) state.lines + item else FuelingPlanOps.adjust(state.lines, same.key, count.toDouble())
-        )
-        notify(FuelingMessage.GELS_ADDED, count = count)
     }
 
     /**
@@ -406,7 +308,7 @@ class FuelingViewModel(
 
     /**
      * Enregistre le plan comme modèle nommé (RAV-2 CA3). Seuls les produits de la bibliothèque y figurent (un modèle
-     * référence des produits) : les gels maison n'y sont pas repris (l'écran le dit).
+     * référence des produits) : les éléments sans produit (produit supprimé) n'y sont pas repris (l'écran le dit).
      */
     fun saveTemplate(name: String) {
         val state = _state.value
@@ -419,8 +321,8 @@ class FuelingViewModel(
     }
 
     /**
-     * Remplace le plan par le contenu d'un modèle. Les produits supprimés depuis sont ignorés et les gels maison du
-     * plan retirés : le message les compte (M3). Pas de mise à l'échelle de la durée (hypothèse D1).
+     * Remplace le plan par le contenu d'un modèle. Les produits supprimés depuis sont ignorés : le message les compte
+     * (M3). Pas de mise à l'échelle de la durée (hypothèse D1).
      */
     fun applyTemplate(template: PlanTemplateWithItems) {
         val state = _state.value
@@ -429,9 +331,8 @@ class FuelingViewModel(
             library[item.productId]?.let { PlanItem.of(it, item.quantity) }
         }
         val skipped = template.items.size - lines.size
-        val removedHomemade = state.lines.count { it.productId == null }
         setLines(lines)
-        notify(FuelingMessage.TEMPLATE_APPLIED, count = removedHomemade, skipped = skipped)
+        notify(FuelingMessage.TEMPLATE_APPLIED, skipped = skipped)
     }
 
     fun onMessageShown() = _state.update { it.copy(message = null, messageCount = 0, messageSkipped = 0) }
@@ -462,7 +363,6 @@ class FuelingViewModel(
 
     private companion object {
         const val KEY_LINES = "fueling_lines"
-        const val KEY_GEL = "fueling_gel"
         const val MINUTES_PER_HOUR = 60.0
 
         /** Écarts tolérés entre cibles recalculées et enregistrées (arrondis d'affichage). */

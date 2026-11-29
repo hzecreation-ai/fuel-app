@@ -27,7 +27,6 @@ import app.fuel.feature.session.SessionOutcome
 import app.fuel.feature.session.SessionRequest
 import app.fuel.feature.session.toSessionEntity
 import app.fuel.testing.MainDispatcherRule
-import app.fuel.testing.inMemoryProfileRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -35,9 +34,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -58,7 +55,6 @@ class FuelingViewModelTest {
     private lateinit var sessions: SessionRepository
     private lateinit var products: ProductRepository
     private lateinit var templates: PlanTemplateRepository
-    private val profiles = inMemoryProfileRepository()
     private var sessionId = 0L
 
     @Before
@@ -88,7 +84,7 @@ class FuelingViewModelTest {
     }
 
     private fun viewModel(savedState: SavedStateHandle = SavedStateHandle()) =
-        FuelingViewModel(sessionId, sessions, products, profiles, templates, savedState)
+        FuelingViewModel(sessionId, sessions, products, templates, savedState)
 
     private fun ready(vm: FuelingViewModel): FuelingUiState =
         await { vm.state.value.takeIf { !it.loading && it.evaluation != null && it.library.isNotEmpty() } }
@@ -191,51 +187,30 @@ class FuelingViewModelTest {
         if (carbs.status != GaugeStatus.IN_RANGE) assertTrue(ProposalIssue.CARB_TARGET_NOT_REACHED in state.issues)
     }
 
+    /**
+     * Ticket 029, CA6 : un plan enregistré avec un gel de l'ancien outil « gels maison » (élément sans produit, type
+     * `HOMEMADE_GEL`) se relit tel quel, sans planter ni modification en attente, et se réenregistre.
+     */
     @Test
-    fun `homemade gel recipe follows the profile ratio immediately (PRO-2 CA2)`() {
-        val vm = viewModel()
-        ready(vm)
-        val first = await { vm.state.value.gel }
-        assertEquals(0.8, vm.state.value.gelRatio, 0.0)
-        runBlocking { profiles.update { it.copy(gelRatioFructose = 0.5) } }
-        val second = await { vm.state.value.gel?.takeIf { vm.state.value.gelRatio == 0.5 } }
-        assertNotEquals(first.recipe.fructosePowderGrams, second.recipe.fructosePowderGrams)
-        // 4 gels de 25 g à 1:0,5 : 100 g dont 1/3 de fructose.
-        assertEquals(100.0 / 3.0, second.recipe.totalCarbsGrams / 3.0, 1e-6)
-
-        vm.editGel { it.copy(countText = "abc") }
-        assertNull(vm.state.value.gel)
-        assertTrue(vm.state.value.gelFormatError)
-        vm.editGel { it.copy(countText = "0") }
-        assertTrue(vm.state.value.gelErrors.isNotEmpty())
-    }
-
-    @Test
-    fun `saving the plan stores homemade gels without product and reloads it`() {
+    fun `a saved plan with a legacy homemade gel is still read and saved again`() {
+        val gel = ownGel()
+        val legacy = ProductSnapshot(name = "Gel maison 25 g", type = ProductType.HOMEMADE_GEL, carbsG = 25.0)
+        runBlocking {
+            sessions.replacePlan(sessionId, listOf(PlannedItem(gel, 1.0), PlannedItem(null, legacy, 4.0)), emptyList())
+        }
         val vm = viewModel()
         val state = ready(vm)
-        vm.addProduct(state.library.first { it.type == ProductType.BAR })
-        await { vm.state.value.gel }
-        vm.addHomemadeGels("Gel maison 25 g")
-        vm.editGel { it.copy(carbsPerGelText = "30", countText = "2") }
-        vm.addHomemadeGels("Gel maison 30 g")
-        assertEquals(listOf("p", "h1", "h2"), vm.state.value.lines.map { if (it.key.startsWith("p")) "p" else it.key })
-        assertTrue(vm.state.value.planErrors.isEmpty())
+        assertEquals(2, state.lines.size)
+        assertEquals(legacy, state.lines.single { it.productId == null }.snapshot)
+        assertEquals(25.0 + 4 * 25.0, state.evaluation!!.totals.carbsGrams, 1e-6)
+        assertTrue(state.planErrors.isEmpty())
+        assertFalse(state.hasUnsavedChanges)
 
+        vm.adjust(PlanItem.keyOf(gel), increase = true)
         vm.savePlan()
         await { vm.state.value.message?.takeIf { it == FuelingMessage.PLAN_SAVED } }
-        assertFalse(vm.state.value.hasUnsavedChanges)
-
         val items = runBlocking { sessions.details(sessionId).first() }!!.items
-        assertEquals(3, items.size)
-        val homemade = items.filter { it.productId == null }.map { ProductSnapshot.fromJson(it.productSnapshotJson) }
-        assertEquals(setOf("Gel maison 25 g", "Gel maison 30 g"), homemade.map { it.name }.toSet())
-
-        // Rechargement : le plan enregistré revient, sans modification en attente.
-        val reloaded = ready(viewModel())
-        assertEquals(3, reloaded.lines.size)
-        assertEquals(1.0 * 40 + 4 * 25.0 + 2 * 30.0, reloaded.evaluation!!.totals.carbsGrams, 1e-6)
-        assertFalse(reloaded.hasUnsavedChanges)
+        assertEquals(legacy, ProductSnapshot.fromJson(items.single { it.productId == null }.productSnapshotJson))
     }
 
     @Test
@@ -244,8 +219,6 @@ class FuelingViewModelTest {
         val state = ready(vm)
         val gel = state.library.first { it.type == ProductType.GEL }
         repeat(3) { vm.addProduct(gel) }
-        await { vm.state.value.gel }
-        vm.addHomemadeGels("Gel maison 25 g")
         vm.saveTemplate("Sortie longue 2 h")
         val template = await { vm.state.value.templates.firstOrNull() }
         assertEquals("Sortie longue 2 h", template.template.name)
@@ -262,12 +235,10 @@ class FuelingViewModelTest {
         val vm = viewModel(handle)
         val state = ready(vm)
         vm.addProduct(state.library.first { it.type == ProductType.GEL })
-        vm.editGel { it.copy(countText = "6") }
 
         val restored = SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })
         val again = ready(viewModel(restored))
         assertEquals(1, again.lines.size)
-        assertEquals("6", again.gelForm.countText)
         assertTrue(again.hasUnsavedChanges)
     }
 
@@ -292,20 +263,6 @@ class FuelingViewModelTest {
             composition = EngineParameters.DEFAULT.composition.copy(carbsSoftCapGramsPerHour = 110.0)
         )
         assertTrue(ProposalIssue.CARB_TARGET_ABOVE_SOFT_CAP.text(app.resources, custom).contains("110 g/h"))
-    }
-
-    @Test
-    fun `an identical homemade recipe is grouped and its addition announced (I3)`() {
-        val vm = viewModel()
-        ready(vm)
-        await { vm.state.value.gel }
-        vm.addHomemadeGels("Gel maison 25 g")
-        assertEquals(FuelingMessage.GELS_ADDED, vm.state.value.message)
-        assertEquals(4, vm.state.value.messageCount)
-        vm.onMessageShown()
-        vm.addHomemadeGels("Gel maison 25 g")
-        assertEquals(listOf("h1" to 8.0), vm.state.value.lines.map { it.key to it.quantity })
-        assertEquals(200.0, vm.state.value.evaluation!!.totals.carbsGrams, 1e-6)
     }
 
     @Test
@@ -337,11 +294,9 @@ class FuelingViewModelTest {
     }
 
     @Test
-    fun `applying a template reports skipped products and removed homemade gels (M3)`() {
+    fun `applying a template reports skipped products (M3)`() {
         val vm = viewModel()
         val state = ready(vm)
-        await { vm.state.value.gel }
-        vm.addHomemadeGels("Gel maison 25 g")
         val gel = state.library.first { it.type == ProductType.GEL }
         vm.applyTemplate(
             PlanTemplateWithItems(
@@ -355,28 +310,7 @@ class FuelingViewModelTest {
         val after = vm.state.value
         assertEquals(FuelingMessage.TEMPLATE_APPLIED, after.message)
         assertEquals(1, after.messageSkipped)
-        assertEquals(1, after.messageCount)
         assertEquals(listOf(PlanItem.keyOf(gel)), after.lines.map { it.key })
-    }
-
-    @Test
-    fun `a proposal that drops homemade gels says so (M3)`() {
-        val vm = viewModel()
-        ready(vm)
-        await { vm.state.value.gel }
-        vm.editGel { it.copy(countText = "1", carbsPerGelText = "5") }
-        vm.addHomemadeGels("Gel maison 5 g")
-        runBlocking { products.setFavorite(product(app.fuel.data.db.BuiltInProducts.KEY_BAR_40G).id, true) }
-        await { vm.state.value.takeIf { s -> s.library.any { it.isFavorite } } }
-        vm.onMessageShown()
-        vm.propose()
-        val state = vm.state.value
-        if (state.lines.none { it.productId == null }) {
-            assertEquals(FuelingMessage.PROPOSAL_REMOVED_HOMEMADE, state.message)
-            assertEquals(1, state.messageCount)
-        } else {
-            assertNull(state.message)
-        }
     }
 
     @Test
@@ -388,7 +322,7 @@ class FuelingViewModelTest {
                 session.copy(id = 0, targetCarbsGph = 70.0, targetWaterMlph = 400.0, targetSodiumMgph = 300.0)
             )
         }
-        val a = ready(FuelingViewModel(changed, sessions, products, profiles, templates, SavedStateHandle()))
+        val a = ready(FuelingViewModel(changed, sessions, products, templates, SavedStateHandle()))
         assertEquals(TargetsSource.SAVED, a.targetsSource)
         assertEquals(140.0, a.evaluation!!.gauge(Nutrient.CARBS)!!.targetTotal, 1e-6)
         assertEquals(800.0, a.evaluation!!.gauge(Nutrient.WATER)!!.targetTotal, 1e-6)
@@ -396,7 +330,7 @@ class FuelingViewModelTest {
 
         // Paramètres illisibles : cibles enregistrées, même si le calcul par défaut les retrouverait.
         val unreadable = runBlocking { sessions.create(session.copy(id = 0, paramsJson = "{not json")) }
-        val b = ready(FuelingViewModel(unreadable, sessions, products, profiles, templates, SavedStateHandle()))
+        val b = ready(FuelingViewModel(unreadable, sessions, products, templates, SavedStateHandle()))
         assertEquals(TargetsSource.SAVED, b.targetsSource)
         assertEquals(session.targetCarbsGph * 2, b.evaluation!!.gauge(Nutrient.CARBS)!!.targetTotal, 1e-6)
 
@@ -407,7 +341,7 @@ class FuelingViewModelTest {
     fun `a session created from a template starts with the template plan`() {
         val gel = product(app.fuel.data.db.BuiltInProducts.KEY_GEL_25G)
         val templateId = runBlocking { templates.save("Sortie 2 h", Sport.CYCLING, 120, mapOf(gel.id to 4.0)) }
-        val vm = FuelingViewModel(sessionId, sessions, products, profiles, templates, SavedStateHandle(), templateId)
+        val vm = FuelingViewModel(sessionId, sessions, products, templates, SavedStateHandle(), templateId)
         await { vm.state.value.lines.takeIf { it.isNotEmpty() } }
         assertEquals(listOf(PlanItem.keyOf(gel) to 4.0), vm.state.value.lines.map { it.key to it.quantity })
         assertTrue(vm.state.value.hasUnsavedChanges)

@@ -44,15 +44,6 @@
     <string name="engine_step_sodium_floor">Minimum de sodium</string>
     <string name="engine_step_sodium_target_per_hour">Sodium conseillé</string>
     <string name="engine_step_sodium_total">Sodium sur la séance</string>
-    <string name="engine_step_gel_total_carbs">Glucides du lot de gels</string>
-    <string name="engine_step_gel_fructose_ratio">Ratio maltodextrine : fructose</string>
-    <string name="engine_step_maltodextrin_carbs">Glucides apportés par la maltodextrine</string>
-    <string name="engine_step_fructose_carbs">Glucides apportés par le fructose</string>
-    <string name="engine_step_maltodextrin_powder">Maltodextrine à peser</string>
-    <string name="engine_step_fructose_powder">Fructose à peser</string>
-    <string name="engine_step_gel_water">Eau à ajouter</string>
-    <string name="engine_step_gel_salt">Sel à peser</string>
-    <string name="engine_step_gel_unit_mass">Poids approximatif d\'un gel</string>
     <string name="engine_unit_watts" formatted="true">%1$s W</string>
     <string name="engine_unit_ratio" formatted="true">%1$s</string>
     <string name="engine_unit_kilojoules_per_hour" formatted="true">%1$s kJ/h</string>
@@ -112,8 +103,6 @@
     <string name="engine_assumption_reference_body_mass" formatted="true">Poids non renseigné : poids de référence (%1$s kg).</string>
     <string name="engine_assumption_body_mass_used">Votre poids est utilisé pour la transpiration et la perte tolérée.</string>
     <string name="engine_assumption_carb_type_unknown">Certains produits n\'indiquent pas leur part de fructose : leurs glucides sont comptés comme du glucose.</string>
-    <string name="engine_assumption_default_fructose_ratio" formatted="true">Ratio maltodextrine : fructose non réglé : 1:%1$s par défaut.</string>
-    <string name="engine_assumption_powder_carb_content_assumed" formatted="true">Teneur en glucides des poudres supposée : maltodextrine %1$s %%, fructose %2$s %%.</string>
     <string name="engine_error_duration_not_positive">La durée doit être supérieure à zéro.</string>
     <string name="engine_error_duration_too_long" formatted="true">Durée trop longue pour le calcul (au plus %1$s h).</string>
     <string name="engine_error_ftp_out_of_range" formatted="true">La FTP du profil doit être comprise entre %1$s et %2$s W (Réglages, Profil sportif).</string>
@@ -144,9 +133,6 @@
     <string name="engine_error_quantity_out_of_range">Quantité non plausible.</string>
     <string name="engine_error_target_carbs_out_of_range">Cible de glucides invalide.</string>
     <string name="engine_error_target_duration_mismatch">La durée de la cible ne correspond pas à celle de la séance.</string>
-    <string name="engine_error_gel_count_out_of_range">Nombre de gels non plausible.</string>
-    <string name="engine_error_carbs_per_gel_out_of_range">Glucides par gel non plausibles.</string>
-    <string name="engine_error_sodium_per_gel_out_of_range">Sodium par gel non plausible.</string>
     <string name="engine_warning_items_not_scheduled">Certains produits n\'ont pas pu être placés dans l\'échéancier : la séance est trop courte pour les prendre.</string>
     <string name="engine_warning_intake_in_no_carb_window">Une prise de glucides tombe dans les toutes premières ou dernières minutes de la séance.</string>
     <string name="engine_error_interval_out_of_range" formatted="true">L\'intervalle entre deux prises doit être compris entre %1$s et %2$s min.</string>

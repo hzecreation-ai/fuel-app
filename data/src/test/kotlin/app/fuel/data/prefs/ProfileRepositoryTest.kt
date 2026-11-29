@@ -1,8 +1,14 @@
 package app.fuel.data.prefs
 
+import androidx.datastore.core.DataStore
 import androidx.datastore.core.okio.OkioStorage
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.PreferencesSerializer
+import androidx.datastore.preferences.core.doublePreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import app.fuel.data.model.Sport
 import app.fuel.data.model.SweatProfile
 import app.fuel.data.model.UserProfile
@@ -12,10 +18,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import okio.FileSystem
 import okio.Path.Companion.toOkioPath
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -59,7 +67,6 @@ class ProfileRepositoryTest {
             ftpW = 250,
             weightKg = 61.5,
             sweatProfile = SweatProfile.HEAVY,
-            gelRatioFructose = 0.5,
             reminderIntervalMin = 25,
             disclaimerAcceptedVersion = 1,
             intervalsAthleteId = "0"
@@ -106,9 +113,37 @@ class ProfileRepositoryTest {
         withRepository(file) { assertEquals(Sport.RUNNING, it.current().mainSport) }
     }
 
+    /**
+     * Ticket 029, CA6 : le réglage « ratio des gels maison » est retiré. Un profil qui le contient encore se relit
+     * normalement, et la clé disparaît à la prochaine écriture.
+     */
+    @Test
+    fun `legacy gel ratio is ignored, then removed at the next write`() = runTest {
+        val file = file()
+        val legacyKey = doublePreferencesKey("gelRatioFructose")
+        withDataStore(file) { store ->
+            store.edit {
+                it[legacyKey] = 0.5
+                it[stringPreferencesKey("mainSport")] = Sport.TRAIL.name
+            }
+        }
+        withRepository(file) { repository ->
+            assertEquals(Sport.TRAIL, repository.current().mainSport)
+            repository.update { it.copy(ftpW = 230) }
+        }
+        withDataStore(file) { store ->
+            val prefs = store.data.first()
+            assertNull(prefs[legacyKey])
+            assertEquals("230", prefs[intPreferencesKey("ftpW")].toString())
+        }
+    }
+
     private fun file(): File = File(folder.root, "profile.preferences_pb")
 
-    private suspend fun withRepository(file: File, block: suspend (ProfileRepository) -> Unit) {
+    private suspend fun withRepository(file: File, block: suspend (ProfileRepository) -> Unit) =
+        withDataStore(file) { block(ProfileRepository(it)) }
+
+    private suspend fun withDataStore(file: File, block: suspend (DataStore<Preferences>) -> Unit) {
         val job = SupervisorJob()
         val storage = OkioStorage(FileSystem.SYSTEM, PreferencesSerializer) { file.toOkioPath() }
         val dataStore = PreferenceDataStoreFactory.create(
@@ -117,7 +152,7 @@ class ProfileRepositoryTest {
             scope = CoroutineScope(Dispatchers.IO + job)
         )
         try {
-            block(ProfileRepository(dataStore))
+            block(dataStore)
         } finally {
             job.cancelAndJoin()
         }

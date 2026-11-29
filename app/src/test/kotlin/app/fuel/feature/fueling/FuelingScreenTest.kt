@@ -32,7 +32,6 @@ import app.fuel.feature.session.SessionOutcome
 import app.fuel.feature.session.SessionRequest
 import app.fuel.feature.session.toSessionEntity
 import app.fuel.testing.MainDispatcherRule
-import app.fuel.testing.inMemoryProfileRepository
 import app.fuel.ui.theme.FuelTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -89,7 +88,6 @@ class FuelingScreenTest {
             sessionId,
             sessions,
             products,
-            inMemoryProfileRepository(),
             PlanTemplateRepository(db.planTemplateDao()),
             SavedStateHandle()
         )
@@ -137,7 +135,6 @@ class FuelingScreenTest {
             sessionId,
             sessions,
             products,
-            inMemoryProfileRepository(),
             PlanTemplateRepository(db.planTemplateDao()),
             SavedStateHandle()
         )
@@ -163,7 +160,6 @@ class FuelingScreenTest {
             sessionId,
             sessions,
             products,
-            inMemoryProfileRepository(),
             PlanTemplateRepository(db.planTemplateDao()),
             SavedStateHandle()
         )

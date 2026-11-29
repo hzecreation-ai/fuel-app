@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -46,8 +45,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -77,8 +74,6 @@ fun FuelingRoute(viewModel: FuelingViewModel, onExit: () -> Unit, onSchedule: ((
         onPropose = viewModel::propose,
         onAdjust = viewModel::adjust,
         onAddProduct = viewModel::addProduct,
-        onEditGel = viewModel::editGel,
-        onAddGels = viewModel::addHomemadeGels,
         onSave = viewModel::savePlan,
         onSaveTemplate = viewModel::saveTemplate,
         onApplyTemplate = viewModel::applyTemplate,
@@ -89,7 +84,7 @@ fun FuelingRoute(viewModel: FuelingViewModel, onExit: () -> Unit, onSchedule: ((
 
 /**
  * Composer le ravito, sans état : cibles, trois jauges en direct (RAV-2 CA1), avertissements, plan (+ / −),
- * « Proposer un plan » (CA2), ajout depuis la bibliothèque, gels maison (RAV-3), modèles (CA3), enregistrement.
+ * « Proposer un plan » (CA2), ajout depuis la bibliothèque, modèles (CA3), enregistrement.
  */
 @Composable
 fun FuelingContent(
@@ -98,8 +93,6 @@ fun FuelingContent(
     onPropose: () -> Unit,
     onAdjust: (String, Boolean) -> Unit,
     onAddProduct: (ProductEntity) -> Unit,
-    onEditGel: ((HomemadeGelForm) -> HomemadeGelForm) -> Unit,
-    onAddGels: (String) -> Unit,
     onSave: () -> Unit,
     onSaveTemplate: (String) -> Unit,
     onApplyTemplate: (PlanTemplateWithItems) -> Unit,
@@ -330,7 +323,6 @@ fun FuelingContent(
         )
         state.library.forEach { product -> LibraryRow(product, onAddProduct) }
 
-        HomemadeGelSection(state, onEditGel, onAddGels)
         Spacer(Modifier.height(16.dp))
     }
 }
@@ -357,15 +349,9 @@ private fun messageText(resources: Resources, message: FuelingMessage, count: In
 
         FuelingMessage.NO_FAVORITE -> resources.getString(R.string.fueling_no_favorite)
 
-        FuelingMessage.GELS_ADDED -> resources.getQuantityString(R.plurals.fueling_gels_added, count, count)
-
-        FuelingMessage.PROPOSAL_REMOVED_HOMEMADE ->
-            resources.getQuantityString(R.plurals.fueling_homemade_removed, count, count)
-
         FuelingMessage.TEMPLATE_APPLIED -> buildList {
             add(resources.getString(R.string.fueling_template_applied))
             if (skipped > 0) add(resources.getQuantityString(R.plurals.fueling_template_skipped, skipped, skipped))
-            if (count > 0) add(resources.getQuantityString(R.plurals.fueling_homemade_removed, count, count))
         }.joinToString(" ")
     }
 
@@ -466,9 +452,7 @@ private fun PlanLineRow(line: PlanItem, onAdjust: (String, Boolean) -> Unit) {
     val quantity = SessionFormat.number(line.quantity, 2)
     val type = stringResource(line.snapshot.type.labelRes())
     ListItem(
-        overlineContent = {
-            Text(if (line.productId == null) stringResource(R.string.fueling_homemade_badge) else type)
-        },
+        overlineContent = { Text(type) },
         headlineContent = { Text(line.snapshot.name) },
         supportingContent = {
             // Ticket 027, CA1 : valeurs par unité (deux produits de même nom restent distinguables), puis total.
@@ -575,7 +559,7 @@ private fun TemplatesSection(
                     )
                     if (state.lines.any { it.productId == null }) {
                         Text(
-                            stringResource(R.string.fueling_template_homemade_note),
+                            stringResource(R.string.fueling_template_orphan_note),
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.padding(top = 8.dp)
                         )
@@ -635,93 +619,6 @@ private fun TemplatesSection(
             }
         )
     }
-}
-
-@Composable
-private fun HomemadeGelSection(
-    state: FuelingUiState,
-    onEditGel: ((HomemadeGelForm) -> HomemadeGelForm) -> Unit,
-    onAddGels: (String) -> Unit
-) {
-    val resources = LocalResources.current
-    Section(R.string.gel_title)
-    Text(
-        stringResource(R.string.gel_ratio, SessionFormat.number(state.gelRatio, 2)),
-        style = MaterialTheme.typography.bodyMedium
-    )
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        GelField(state.gelForm.countText, R.string.gel_count, KeyboardType.Number, Modifier.weight(1f)) { text ->
-            onEditGel { it.copy(countText = text) }
-        }
-        GelField(state.gelForm.carbsPerGelText, R.string.gel_carbs, KeyboardType.Decimal, Modifier.weight(1f)) { text ->
-            onEditGel { it.copy(carbsPerGelText = text) }
-        }
-    }
-    GelField(
-        state.gelForm.sodiumPerGelText,
-        R.string.gel_sodium,
-        KeyboardType.Decimal,
-        Modifier.fillMaxWidth()
-    ) { text ->
-        onEditGel { it.copy(sodiumPerGelText = text) }
-    }
-    val gel = state.gel
-    when {
-        gel != null -> {
-            val recipe = gel.recipe
-            val count = state.homemadeCount ?: 0
-            val perGel = SessionFormat.number(recipe.gel.carbsGrams, 1)
-            Card(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(
-                        stringResource(R.string.gel_recipe, count.toString(), perGel),
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                    Text(
-                        stringResource(R.string.gel_maltodextrin, SessionFormat.number(recipe.maltodextrinPowderGrams))
-                    )
-                    Text(stringResource(R.string.gel_fructose, SessionFormat.number(recipe.fructosePowderGrams)))
-                    Text(stringResource(R.string.gel_water, SessionFormat.number(recipe.waterMl)))
-                    if (recipe.saltGrams > 0.0) {
-                        Text(stringResource(R.string.gel_salt, SessionFormat.number(recipe.saltGrams, 1)))
-                    }
-                    Text(stringResource(R.string.gel_unit_mass, SessionFormat.number(recipe.gelUnitMassGrams)))
-                }
-            }
-            val name = stringResource(R.string.gel_item_name, perGel)
-            Button(
-                onClick = { onAddGels(name) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp)
-                    .heightIn(min = 48.dp)
-            ) { Text(stringResource(R.string.gel_add)) }
-        }
-
-        state.gelErrors.isNotEmpty() -> state.gelErrors.forEach {
-            Text(it.text(resources, state.parameters), color = MaterialTheme.colorScheme.error)
-        }
-
-        state.gelFormatError -> Text(stringResource(R.string.gel_invalid), color = MaterialTheme.colorScheme.error)
-    }
-}
-
-@Composable
-private fun GelField(
-    value: String,
-    @StringRes label: Int,
-    keyboardType: KeyboardType,
-    modifier: Modifier,
-    onChange: (String) -> Unit
-) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onChange,
-        label = { Text(stringResource(label)) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Next),
-        modifier = modifier.padding(top = 8.dp)
-    )
 }
 
 private const val TEMPLATE_NAME_MAX = 40

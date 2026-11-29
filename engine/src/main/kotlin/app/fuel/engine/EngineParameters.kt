@@ -8,8 +8,9 @@ import kotlinx.serialization.Serializable
  *
  * Blocs : [cycling] (vélo avec puissance, ticket 003), [perceivedEffort] (course, trail, vélo sans capteur,
  * ticket 004), [recovery] (conseil de récupération, ticket 004), [hydration] (eau et sodium, ticket 005),
- * [composition] et [homemadeGel] (ravito et gels maison, ticket 006), [schedule] (échéancier, ticket 007). Un
- * JSON ancien sans les nouveaux blocs se relit avec leurs valeurs par défaut.
+ * [composition] (ravito, ticket 006), [schedule] (échéancier, ticket 007). Un JSON ancien sans les nouveaux blocs
+ * se relit avec leurs valeurs par défaut ; un bloc retiré depuis (`homemadeGel`, gels maison, présent jusqu'à la
+ * version 1 du moteur — ticket 029) est ignoré à la lecture par `PersistenceJson` (`ignoreUnknownKeys`).
  *
  * **Persistance (obligatoire)** : toute sérialisation destinée à être stockée (séance, export) doit utiliser un
  * `Json` configuré avec `encodeDefaults = true` (le module `:data` fournit `PersistenceJson` dans ce sens). Sans
@@ -23,16 +24,8 @@ data class EngineParameters(
     val recovery: RecoveryParameters = RecoveryParameters(),
     val hydration: HydrationParameters = HydrationParameters(),
     val composition: CompositionParameters = CompositionParameters(),
-    val homemadeGel: HomemadeGelParameters = HomemadeGelParameters(),
     val schedule: ScheduleParameters = ScheduleParameters()
 ) {
-    init {
-        // Un gel maison doit rester utilisable dans la composition (revue 006, M6).
-        require(homemadeGel.maxFructoseRatio <= composition.maxItemFructoseRatio) {
-            "homemadeGel.maxFructoseRatio must be <= composition.maxItemFructoseRatio"
-        }
-    }
-
     companion object {
         /** Paramètres par défaut de la version [ENGINE_VERSION]. */
         val DEFAULT: EngineParameters = EngineParameters()

@@ -10,7 +10,7 @@ import kotlin.math.ceil
 import kotlin.math.floor
 
 /**
- * Bornes de saisie du profil (PRO-1 CA2, PRO-2 CA1). FTP et poids reprennent les garde-fous du moteur
+ * Bornes de saisie du profil (PRO-1 CA2). FTP et poids reprennent les garde-fous du moteur
  * (`EngineParameters.DEFAULT`) : une valeur acceptée ici est toujours acceptée par le calcul.
  */
 object ProfileLimits {
@@ -19,10 +19,6 @@ object ProfileLimits {
     }
     val WEIGHT_KG: ClosedFloatingPointRange<Double> =
         EngineParameters.DEFAULT.hydration.let { it.minBodyMassKg..it.maxBodyMassKg }
-    val GEL_RATIO_FRUCTOSE: ClosedFloatingPointRange<Double> = 0.0..1.0
-
-    /** Pas du curseur de ratio (1:0, 1:0,05 … 1:1). */
-    const val GEL_RATIO_STEP: Double = 0.05
 }
 
 /** Erreur d'un champ numérique ; le texte est choisi par l'écran (ENF-6). */
@@ -43,8 +39,7 @@ data class ProfileForm(
     val otherSports: Set<Sport> = emptySet(),
     val ftpText: String = "",
     val weightText: String = "",
-    val sweatProfile: SweatProfile = SweatProfile.MEDIUM,
-    val gelRatioFructose: Double = UserProfile.DEFAULT_GEL_RATIO_FRUCTOSE
+    val sweatProfile: SweatProfile = SweatProfile.MEDIUM
 ) {
     /** Tous les sports pratiqués (sport principal compris). */
     val sports: Set<Sport> get() = otherSports + listOfNotNull(mainSport)
@@ -66,8 +61,6 @@ data class ProfileForm(
         else -> copy(otherSports = otherSports + sport)
     }
 
-    fun withGelRatio(value: Double): ProfileForm = copy(gelRatioFructose = roundRatio(value))
-
     /**
      * Applique le formulaire au [profile] existant (les autres champs, dont l'avertissement accepté, sont
      * conservés). Lève [IllegalStateException] si le formulaire n'est pas valide : une valeur hors bornes n'est
@@ -80,8 +73,7 @@ data class ProfileForm(
             sports = sports,
             ftpW = parseFtp(ftpText).getOrThrow(),
             weightKg = parseWeight(weightText).getOrThrow(),
-            sweatProfile = sweatProfile,
-            gelRatioFructose = gelRatioFructose
+            sweatProfile = sweatProfile
         )
     }
 
@@ -92,8 +84,7 @@ data class ProfileForm(
             otherSports = profile.sports - setOfNotNull(profile.mainSport),
             ftpText = profile.ftpW?.toString().orEmpty(),
             weightText = profile.weightKg?.let(::formatWeight).orEmpty(),
-            sweatProfile = profile.sweatProfile,
-            gelRatioFructose = roundRatio(profile.gelRatioFructose)
+            sweatProfile = profile.sweatProfile
         )
 
         /** Entier, signe moins toléré (un nombre négatif est « hors bornes », pas « pas un nombre »). */
@@ -131,14 +122,6 @@ data class ProfileForm(
         fun formatWeight(value: Double): String =
             BigDecimal.valueOf(value).setScale(1, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
                 .replace('.', ',')
-
-        /** Ramène le ratio dans [0 ; 1] au pas de [ProfileLimits.GEL_RATIO_STEP]. */
-        fun roundRatio(value: Double): Double {
-            val steps = Math.round(value / ProfileLimits.GEL_RATIO_STEP)
-            val rounded = BigDecimal.valueOf(steps).multiply(BigDecimal.valueOf(ProfileLimits.GEL_RATIO_STEP))
-                .setScale(2, RoundingMode.HALF_UP).toDouble()
-            return rounded.coerceIn(ProfileLimits.GEL_RATIO_FRUCTOSE)
-        }
 
         private fun failure(error: FieldError): Result<Nothing> = Result.failure(FieldException(error))
     }

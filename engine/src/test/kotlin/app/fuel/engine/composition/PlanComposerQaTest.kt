@@ -3,7 +3,6 @@ package app.fuel.engine.composition
 import app.fuel.engine.CompositionParameters
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.EngineResult
-import app.fuel.engine.HomemadeGelParameters
 import app.fuel.engine.InputError
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.StepId
@@ -65,7 +64,7 @@ private fun PlanTotals.values() =
     listOf(carbsGrams, waterMl, sodiumMg, fructoseGrams, glucoseGrams, unknownTypeCarbsGrams)
 
 /**
- * Tests QA de la composition du ravito et des gels maison (ticket 006, RAV-2, RAV-3, R5). Identifiants `Q-…`
+ * Tests QA de la composition du ravito (ticket 006, RAV-2, R5). Identifiants `Q-…`
  * repris dans `docs/tests.md` § 7.
  */
 class PlanComposerQaTest {
@@ -539,126 +538,6 @@ class PlanComposerQaTest {
         }
     }
 
-    /** Q-G01 à Q-G05 : gels maison (RAV-3 CA1, PRO-2). */
-    @Nested
-    inner class HomemadeGels {
-        private val calculator = HomemadeGelCalculator()
-
-        private fun recipe(input: HomemadeGelInput) = qaOk(calculator.calculate(input)).recipe
-
-        @Test
-        fun `Q-G01 conservation of carbs on a grid`() {
-            for (count in listOf(1, 7, 100)) {
-                for (carbs in listOf(0.5, 25.0, 100.0)) {
-                    for (ratio in listOf(0.0, 0.25, 0.5, 0.8, 1.0)) {
-                        for (sodium in listOf(0.0, 100.0, 1_000.0)) {
-                            val r = recipe(HomemadeGelInput(count, carbs, ratio, sodium))
-                            val why = "$count $carbs $ratio $sodium"
-                            val values = listOf(
-                                r.totalCarbsGrams,
-                                r.maltodextrinPowderGrams,
-                                r.fructosePowderGrams,
-                                r.waterMl,
-                                r.saltGrams,
-                                r.gelUnitMassGrams
-                            )
-                            assertTrue(values.all { it.isFinite() && it >= 0.0 }, why)
-                            assertEquals(count * carbs, r.totalCarbsGrams, 1e-9, why)
-                            val carbsBack = r.maltodextrinPowderGrams * 0.95 + r.fructosePowderGrams
-                            assertEquals(r.totalCarbsGrams, carbsBack, 1e-9, why)
-                            assertEquals(ratio, r.fructosePowderGrams / (r.maltodextrinPowderGrams * 0.95), 1e-9, why)
-                            assertEquals(r.totalCarbsGrams * 0.6, r.waterMl, 1e-9, why)
-                            assertEquals(count * sodium / (1_000.0 * 22.99 / 58.44), r.saltGrams, 1e-9, why)
-                            val batch = r.maltodextrinPowderGrams + r.fructosePowderGrams + r.waterMl + r.saltGrams
-                            val mass = batch / count
-                            assertEquals(mass, r.gelUnitMassGrams, 1e-9, why)
-                            assertTrue(r.gelUnitMassGrams > carbs, why)
-                            assertEquals(FuelItem("homemade-gel", carbs, sodium, 0.0, ratio), r.gel)
-                        }
-                    }
-                }
-            }
-        }
-
-        @Test
-        fun `Q-G02 ratio 0 and 1`() {
-            val glucose = recipe(HomemadeGelInput(4, 30.0, 0.0))
-            assertEquals(0.0, glucose.fructosePowderGrams)
-            assertEquals(120.0 / 0.95, glucose.maltodextrinPowderGrams, 1e-9)
-            val even = recipe(HomemadeGelInput(4, 30.0, 1.0))
-            assertEquals(60.0, even.fructosePowderGrams, 1e-9)
-            assertEquals(60.0 / 0.95, even.maltodextrinPowderGrams, 1e-9)
-        }
-
-        @Test
-        fun `Q-G03 invalid inputs, all reported together`() {
-            val errors = qaKo(calculator.calculate(HomemadeGelInput(0, NAN, INF, -1.0)))
-            assertEquals(
-                listOf(
-                    InputError.GEL_COUNT_OUT_OF_RANGE,
-                    InputError.CARBS_PER_GEL_OUT_OF_RANGE,
-                    InputError.FRUCTOSE_RATIO_OUT_OF_RANGE,
-                    InputError.SODIUM_PER_GEL_OUT_OF_RANGE
-                ),
-                errors
-            )
-            assertEquals(
-                listOf(InputError.GEL_COUNT_OUT_OF_RANGE),
-                qaKo(calculator.calculate(HomemadeGelInput(101, 25.0)))
-            )
-            assertEquals(
-                listOf(InputError.GEL_COUNT_OUT_OF_RANGE),
-                qaKo(calculator.calculate(HomemadeGelInput(-3, 25.0)))
-            )
-            for (carbs in listOf(0.0, -1.0, 100.0001, INF)) {
-                assertEquals(
-                    listOf(InputError.CARBS_PER_GEL_OUT_OF_RANGE),
-                    qaKo(calculator.calculate(HomemadeGelInput(1, carbs)))
-                )
-            }
-            for (ratio in listOf(-0.01, 1.0001, NAN)) {
-                assertEquals(
-                    listOf(InputError.FRUCTOSE_RATIO_OUT_OF_RANGE),
-                    qaKo(calculator.calculate(HomemadeGelInput(1, 25.0, ratio)))
-                )
-            }
-            for (sodium in listOf(NAN, 1_000.01)) {
-                assertEquals(
-                    listOf(InputError.SODIUM_PER_GEL_OUT_OF_RANGE),
-                    qaKo(calculator.calculate(HomemadeGelInput(1, 25.0, sodiumPerGelMg = sodium)))
-                )
-            }
-        }
-
-        @Test
-        fun `Q-G04 gel parameters must be finite and coherent`() {
-            val builders = listOf<() -> HomemadeGelParameters>(
-                { HomemadeGelParameters(maxFructoseRatio = NAN) },
-                { HomemadeGelParameters(maxFructoseRatio = INF) },
-                { HomemadeGelParameters(defaultFructoseRatio = 1.2) },
-                { HomemadeGelParameters(defaultFructoseRatio = NAN) },
-                { HomemadeGelParameters(maltodextrinCarbFraction = 0.0) },
-                { HomemadeGelParameters(maltodextrinCarbFraction = NAN) },
-                { HomemadeGelParameters(fructoseCarbFraction = 1.01) },
-                { HomemadeGelParameters(waterMlPerGramCarb = INF) },
-                { HomemadeGelParameters(waterMlPerGramCarb = -0.1) },
-                { HomemadeGelParameters(maxGelCount = 0) },
-                { HomemadeGelParameters(maxCarbsPerGelGrams = INF) },
-                { HomemadeGelParameters(maxSodiumPerGelMg = NAN) }
-            )
-            builders.forEachIndexed { i, b -> assertThrows<IllegalArgumentException>("case $i") { b() } }
-        }
-
-        @Test
-        fun `Q-G05 a homemade gel in a plan counts its fructose`() {
-            val gel = recipe(HomemadeGelInput(10, 25.0)).gel
-            val e = qaOk(PlanComposer().evaluate(listOf(PlanLine(gel, 10.0)), CompositionTargets(3.0, 90.0)))
-            assertEquals(250.0 * 0.8 / 1.8, e.totals.fructoseGrams, 1e-9)
-            assertTrue(e.warnings.isEmpty())
-            assertTrue(e.assumptions.isEmpty())
-        }
-    }
-
     /** Q-S01, Q-NR1 : sérialisation et non-régression. */
     @Nested
     inner class ParametersAndNonRegression {
@@ -666,14 +545,13 @@ class PlanComposerQaTest {
         fun `Q-S01 modified composition blocks survive a persistence round trip`() {
             val json = Json { encodeDefaults = true }
             val custom = EngineParameters(
-                composition = CompositionParameters(inRangeTolerance = 0.15, maxProposalUnits = 50),
-                homemadeGel = HomemadeGelParameters(defaultFructoseRatio = 0.5, waterMlPerGramCarb = 0.8)
+                composition = CompositionParameters(inRangeTolerance = 0.15, maxProposalUnits = 50)
             )
             val text = json.encodeToString(EngineParameters.serializer(), custom)
             assertEquals(custom, json.decodeFromString(EngineParameters.serializer(), text))
             // Les défauts sont écrits (reproductibilité, ADR 006).
             val defaults = json.encodeToString(EngineParameters.serializer(), EngineParameters.DEFAULT)
-            val keys = listOf("inRangeTolerance", "maxProposalUnits", "maltodextrinCarbFraction", "waterMlPerGramCarb")
+            val keys = listOf("inRangeTolerance", "maxProposalUnits", "fallbackMaxWaterMlPerHour")
             for (key in keys) {
                 assertTrue("\"$key\"" in defaults, key)
             }

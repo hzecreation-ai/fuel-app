@@ -56,15 +56,6 @@ fun StepId.labelRes(): Int = when (this) {
     StepId.SODIUM_FLOOR -> R.string.engine_step_sodium_floor
     StepId.SODIUM_TARGET_PER_HOUR -> R.string.engine_step_sodium_target_per_hour
     StepId.SODIUM_TOTAL -> R.string.engine_step_sodium_total
-    StepId.GEL_TOTAL_CARBS -> R.string.engine_step_gel_total_carbs
-    StepId.GEL_FRUCTOSE_RATIO -> R.string.engine_step_gel_fructose_ratio
-    StepId.MALTODEXTRIN_CARBS -> R.string.engine_step_maltodextrin_carbs
-    StepId.FRUCTOSE_CARBS -> R.string.engine_step_fructose_carbs
-    StepId.MALTODEXTRIN_POWDER -> R.string.engine_step_maltodextrin_powder
-    StepId.FRUCTOSE_POWDER -> R.string.engine_step_fructose_powder
-    StepId.GEL_WATER -> R.string.engine_step_gel_water
-    StepId.GEL_SALT -> R.string.engine_step_gel_salt
-    StepId.GEL_UNIT_MASS -> R.string.engine_step_gel_unit_mass
 }
 
 @StringRes
@@ -167,8 +158,6 @@ fun AssumptionCode.textRes(): Int = when (this) {
     AssumptionCode.REFERENCE_BODY_MASS -> R.string.engine_assumption_reference_body_mass
     AssumptionCode.BODY_MASS_USED -> R.string.engine_assumption_body_mass_used
     AssumptionCode.CARB_TYPE_UNKNOWN -> R.string.engine_assumption_carb_type_unknown
-    AssumptionCode.DEFAULT_FRUCTOSE_RATIO -> R.string.engine_assumption_default_fructose_ratio
-    AssumptionCode.POWDER_CARB_CONTENT_ASSUMED -> R.string.engine_assumption_powder_carb_content_assumed
 }
 
 @StringRes
@@ -203,9 +192,6 @@ fun InputError.textRes(): Int = when (this) {
     InputError.QUANTITY_OUT_OF_RANGE -> R.string.engine_error_quantity_out_of_range
     InputError.TARGET_CARBS_OUT_OF_RANGE -> R.string.engine_error_target_carbs_out_of_range
     InputError.TARGET_DURATION_MISMATCH -> R.string.engine_error_target_duration_mismatch
-    InputError.GEL_COUNT_OUT_OF_RANGE -> R.string.engine_error_gel_count_out_of_range
-    InputError.CARBS_PER_GEL_OUT_OF_RANGE -> R.string.engine_error_carbs_per_gel_out_of_range
-    InputError.SODIUM_PER_GEL_OUT_OF_RANGE -> R.string.engine_error_sodium_per_gel_out_of_range
     InputError.INTERVAL_OUT_OF_RANGE -> R.string.engine_error_interval_out_of_range
     InputError.INTAKE_INDEX_OUT_OF_RANGE -> R.string.engine_error_intake_index_out_of_range
     InputError.INTAKE_TIME_OUT_OF_RANGE -> R.string.engine_error_intake_time_out_of_range

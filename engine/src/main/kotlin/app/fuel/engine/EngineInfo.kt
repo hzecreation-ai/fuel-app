@@ -12,8 +12,10 @@ package app.fuel.engine
  *   toute séance enregistrée, de la méthode sans capteur (course, trail, vélo sans capteur) et du conseil de
  *   récupération (ticket 004) — simples ajouts, aucune valeur vélo modifiée. Les tables course (D1 course) sont
  *   en attente de validation : si le porteur les modifie après la première séance enregistrée, passer à 2.
+ * - 2 : retrait des gels maison (ticket 029) — le bloc `homemadeGel` disparaît des paramètres sérialisés ; aucune
+ *   valeur ni formule de calcul modifiée. Les paramètres enregistrés en version 1 restent lisibles (bloc ignoré).
  */
-const val ENGINE_VERSION: Int = 1
+const val ENGINE_VERSION: Int = 2
 
 /** Informations sur le moteur de calcul (point d'accès historique du squelette, ticket 001). */
 object EngineInfo {

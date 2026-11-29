@@ -23,7 +23,7 @@ class ProfileViewModelTest {
         val viewModel = ProfileViewModel(repository)
         assertEquals("240", viewModel.state.value.form!!.ftpText)
 
-        viewModel.edit { it.copy(ftpText = "255", sweatProfile = SweatProfile.HEAVY).withGelRatio(1.0) }
+        viewModel.edit { it.copy(ftpText = "255", sweatProfile = SweatProfile.HEAVY) }
         assertFalse(viewModel.state.value.saved)
         viewModel.save()
 
@@ -31,7 +31,6 @@ class ProfileViewModelTest {
         val saved = repository.current()
         assertEquals(255, saved.ftpW)
         assertEquals(SweatProfile.HEAVY, saved.sweatProfile)
-        assertEquals(1.0, saved.gelRatioFructose, 0.0)
         assertEquals(1, saved.disclaimerAcceptedVersion)
 
         // Une nouvelle modification efface l'indication « enregistré ».

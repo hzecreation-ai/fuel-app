@@ -22,7 +22,6 @@ import app.fuel.feature.session.SessionOutcome
 import app.fuel.feature.session.SessionRequest
 import app.fuel.feature.session.toSessionEntity
 import app.fuel.testing.MainDispatcherRule
-import app.fuel.testing.inMemoryProfileRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -53,7 +52,6 @@ class FuelingQaTest {
     private lateinit var sessions: SessionRepository
     private lateinit var products: ProductRepository
     private lateinit var templates: PlanTemplateRepository
-    private val profiles = inMemoryProfileRepository()
 
     @Before
     fun setUp() {
@@ -83,7 +81,7 @@ class FuelingQaTest {
     }
 
     private fun viewModel(sessionId: Long) =
-        FuelingViewModel(sessionId, sessions, products, profiles, templates, SavedStateHandle())
+        FuelingViewModel(sessionId, sessions, products, templates, SavedStateHandle())
 
     private fun ready(vm: FuelingViewModel): FuelingUiState =
         await { vm.state.value.takeIf { !it.loading && it.evaluation != null && it.library.isNotEmpty() } }

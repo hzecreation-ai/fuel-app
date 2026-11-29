@@ -381,10 +381,6 @@ class PlanComposerTest {
                 { CompositionParameters(fallbackMaxWaterMlPerHour = Double.NaN) }
             )
             builders.forEachIndexed { i, b -> assertThrows<IllegalArgumentException>("case $i") { b() } }
-            // Revue 006 M6 : un gel maison doit rester accepté par la composition.
-            assertThrows<IllegalArgumentException> {
-                app.fuel.engine.EngineParameters(composition = CompositionParameters(maxItemFructoseRatio = 0.5))
-            }
         }
     }
 }

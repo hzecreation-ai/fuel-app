@@ -68,7 +68,7 @@ class ProfileFormTest {
             ftpText = "265",
             weightText = "68,2",
             sweatProfile = SweatProfile.HEAVY
-        ).withGelRatio(0.5)
+        )
 
         val profile = form.applyTo(saved)
 
@@ -78,17 +78,7 @@ class ProfileFormTest {
         assertEquals(265, profile.ftpW)
         assertEquals(68.2, profile.weightKg!!, 0.0)
         assertEquals(SweatProfile.HEAVY, profile.sweatProfile)
-        assertEquals(0.5, profile.gelRatioFructose, 0.0)
         assertEquals(form, ProfileForm.from(profile))
-    }
-
-    @Test
-    fun `gel ratio stays within 0 and 1 by steps of 0,05`() {
-        assertEquals(0.8, ProfileForm().gelRatioFructose, 0.0)
-        assertEquals(0.75, ProfileForm.roundRatio(0.7600001), 0.0)
-        assertEquals(0.0, ProfileForm.roundRatio(-0.3), 0.0)
-        assertEquals(1.0, ProfileForm.roundRatio(1.4), 0.0)
-        assertEquals("0,80", formatRatio(0.8))
     }
 
     @Test

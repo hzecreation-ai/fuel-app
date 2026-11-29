@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Composer le ravito, gels maison, modèles (ticket 013 : RAV-2, RAV-3, PRO-2 CA2). -->
+<!-- Composer le ravito, modèles (ticket 013 : RAV-2 ; gels maison retirés au ticket 029). -->
 <resources>
     <!-- Accueil : séances prévues -->
     <string name="home_planned_title">Séances prévues</string>
@@ -30,34 +30,17 @@
     <string name="fueling_plan">Votre plan</string>
     <string name="fueling_plan_empty">Le plan est vide : proposez un plan ou ajoutez des produits.</string>
     <string name="fueling_propose">Proposer un plan</string>
-    <string name="fueling_propose_help">À partir de vos produits favoris (et des gels maison déjà dans le plan). Remplace le plan en cours.</string>
+    <string name="fueling_propose_help">À partir de vos produits favoris. Remplace le plan en cours.</string>
     <string name="fueling_issues">La proposition n\'atteint pas tout :</string>
     <string name="fueling_quantity">× %1$s</string>
     <string name="fueling_line_values">%1$s g de glucides au total</string>
     <string name="fueling_increase">Ajouter %1$s</string>
     <string name="fueling_decrease">Retirer %1$s</string>
-    <string name="fueling_homemade_badge">Gel maison</string>
 
     <string name="fueling_add_title">Ajouter des produits</string>
     <string name="fueling_add_help">Favoris en premier. Gérez la liste dans l\'onglet Produits.</string>
     <string name="fueling_add">Ajouter</string>
     <string name="fueling_add_product">Ajouter %1$s au plan</string>
-
-    <!-- Gels maison (RAV-3) -->
-    <string name="gel_title">Gels maison</string>
-    <string name="gel_ratio">Ratio maltodextrine:fructose 1:%1$s (Réglages, Profil).</string>
-    <string name="gel_count">Nombre de gels</string>
-    <string name="gel_carbs">Glucides par gel (g)</string>
-    <string name="gel_sodium">Sodium par gel (mg) — facultatif</string>
-    <string name="gel_invalid">Saisissez un nombre entier de gels et des glucides par gel.</string>
-    <string name="gel_recipe">Pour %1$s gels de %2$s g de glucides :</string>
-    <string name="gel_maltodextrin">Maltodextrine : %1$s g</string>
-    <string name="gel_fructose">Fructose : %1$s g</string>
-    <string name="gel_water">Eau : %1$s mL</string>
-    <string name="gel_salt">Sel : %1$s g</string>
-    <string name="gel_unit_mass">Soit environ %1$s g par gel.</string>
-    <string name="gel_add">Ajouter ces gels au plan</string>
-    <string name="gel_item_name">Gel maison %1$s g</string>
 
     <!-- Enregistrement et modèles (RAV-2 CA3) -->
     <string name="fueling_save">Enregistrer le plan</string>
@@ -72,7 +55,7 @@
     <string name="fueling_apply_template">Utiliser un modèle</string>
     <string name="fueling_template_name">Nom du modèle</string>
     <string name="fueling_template_name_hint">Ex. : Sortie longue 3 h</string>
-    <string name="fueling_template_homemade_note">Les gels maison ne sont pas repris dans un modèle.</string>
+    <string name="fueling_template_orphan_note">Les produits supprimés de la bibliothèque ne sont pas repris dans un modèle.</string>
     <string name="fueling_template_saved">Modèle enregistré.</string>
     <string name="fueling_template_applied">Modèle appliqué : pensez à enregistrer le plan.</string>
     <string name="fueling_template_item">%1$s (%2$s, %3$s)</string>
@@ -80,14 +63,6 @@
     <plurals name="fueling_template_skipped">
         <item quantity="one">%d produit du modèle n\'existe plus : ignoré.</item>
         <item quantity="other">%d produits du modèle n\'existent plus : ignorés.</item>
-    </plurals>
-    <plurals name="fueling_homemade_removed">
-        <item quantity="one">%d gel maison retiré du plan.</item>
-        <item quantity="other">%d gels maison retirés du plan.</item>
-    </plurals>
-    <plurals name="fueling_gels_added">
-        <item quantity="one">%d gel maison ajouté au plan.</item>
-        <item quantity="other">%d gels maison ajoutés au plan.</item>
     </plurals>
 
     <!-- Cibles (revue 013, M1) -->

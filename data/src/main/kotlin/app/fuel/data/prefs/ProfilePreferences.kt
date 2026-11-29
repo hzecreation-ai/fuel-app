@@ -42,11 +42,13 @@ internal object ProfilePreferences {
     val FTP_W = intPreferencesKey("ftpW")
     val WEIGHT_KG = doublePreferencesKey("weightKg")
     val SWEAT_PROFILE = stringPreferencesKey("sweatProfile")
-    val GEL_RATIO_FRUCTOSE = doublePreferencesKey("gelRatioFructose")
     val REMINDER_INTERVAL_MIN = intPreferencesKey("reminderIntervalMin")
     val DISCLAIMER_ACCEPTED_VERSION = intPreferencesKey("disclaimerAcceptedVersion")
     val INTERVALS_ATHLETE_ID = stringPreferencesKey("intervalsAthleteId")
     val UNITS = stringPreferencesKey("units")
+
+    /** Ratio des gels maison (PRO-2), retiré au ticket 029 : effacé à la prochaine écriture du profil. */
+    val LEGACY_GEL_RATIO_FRUCTOSE = doublePreferencesKey("gelRatioFructose")
 
     fun read(prefs: Preferences): UserProfile = UserProfile(
         mainSport = prefs[MAIN_SPORT]?.let { enumOrNull<Sport>(it) },
@@ -54,7 +56,6 @@ internal object ProfilePreferences {
         ftpW = prefs[FTP_W],
         weightKg = prefs[WEIGHT_KG],
         sweatProfile = prefs[SWEAT_PROFILE]?.let { enumOrNull<SweatProfile>(it) } ?: SweatProfile.MEDIUM,
-        gelRatioFructose = prefs[GEL_RATIO_FRUCTOSE] ?: UserProfile.DEFAULT_GEL_RATIO_FRUCTOSE,
         reminderIntervalMin = prefs[REMINDER_INTERVAL_MIN] ?: UserProfile.DEFAULT_REMINDER_INTERVAL_MIN,
         disclaimerAcceptedVersion = prefs[DISCLAIMER_ACCEPTED_VERSION],
         intervalsAthleteId = prefs[INTERVALS_ATHLETE_ID],
@@ -68,11 +69,11 @@ internal object ProfilePreferences {
         prefs.putOrRemove(FTP_W, profile.ftpW)
         prefs.putOrRemove(WEIGHT_KG, profile.weightKg)
         prefs[SWEAT_PROFILE] = profile.sweatProfile.name
-        prefs[GEL_RATIO_FRUCTOSE] = profile.gelRatioFructose
         prefs[REMINDER_INTERVAL_MIN] = profile.reminderIntervalMin
         prefs.putOrRemove(DISCLAIMER_ACCEPTED_VERSION, profile.disclaimerAcceptedVersion)
         prefs.putOrRemove(INTERVALS_ATHLETE_ID, profile.intervalsAthleteId)
         prefs[UNITS] = profile.units.name
+        prefs.remove(LEGACY_GEL_RATIO_FRUCTOSE)
     }
 
     private fun <T> MutablePreferences.putOrRemove(key: Preferences.Key<T>, value: T?) {

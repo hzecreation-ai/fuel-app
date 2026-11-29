@@ -65,7 +65,7 @@ fuel/                                 (package provisoire : app.fuel — à remp
 │   ├── model/                         Sport, Intensity, Weather, SweatProfile, Product (valeurs), Targets…
 │   ├── carbs/                         CyclingPowerCalculator, PerceivedEffortCalculator, RecoveryAdvisor
 │   ├── hydration/                     HydrationCalculator (eau + sodium + garde-fous)
-│   ├── fueling/                       PlanComposer (jauges, proposition auto), HomemadeGelCalculator
+│   ├── fueling/                       PlanComposer (jauges, proposition auto)
 │   ├── schedule/                      IntakeScheduler (échéancier)
 │   └── params/                        EngineParameters (versionnés, valeurs par défaut sourcées)
 ├── data/              :data          Android library
@@ -83,7 +83,7 @@ fuel/                                 (package provisoire : app.fuel — à remp
     ├── ui/theme/, ui/components/      Thème, jauges, boutons ≥ 48 dp
     ├── feature/onboarding/            INF-1, PRO-1
     ├── feature/session/               Saisie séance (dont « Choisir une séance Intervals.icu »), résultat, détail du calcul
-    ├── feature/fueling/               Composition, gels maison, échéancier
+    ├── feature/fueling/               Composition, échéancier
     ├── feature/live/                  Écran « Séance en cours »
     ├── feature/history/               Liste, fiche, ressenti
     ├── feature/products/              Bibliothèque
@@ -107,7 +107,6 @@ Règles de dépendance : `app → network → data → engine`, `app → data`, 
 | `ftpW` | Int? | 50–600 (PRO-1 CA2) |
 | `weightKg` | Double? | 30–200 |
 | `sweatProfile` | enum `LIGHT, MEDIUM, HEAVY` | `MEDIUM` (PRO-1 CA3) |
-| `gelRatioFructose` | Double | ratio 1:x, x ∈ [0 ; 1], défaut 0,8 (PRO-2) |
 | `reminderIntervalMin` | Int | défaut 20 (RAV-4 CA1) |
 | `disclaimerAcceptedVersion` | Int? | INF-1 |
 | `intervalsAthleteId` | String? | INT-1 (`0` = athlète de la clé ; la clé, elle, est dans le coffre) |
@@ -190,9 +189,9 @@ Recommandation fixe paramétrable (24–30 g de glucides dans les 15 min) + text
 4. Sodium = concentration sudorale selon le profil × eau conseillée ; garde-fous **200–1 500 mg/h**.
 5. Le résultat porte ses hypothèses en clair (« 25 °C, 60 % d'humidité, profil moyen ») (HYD-1 CA3).
 
-### 6.5 Composition, gels maison, échéancier
+### 6.5 Composition, échéancier
 - `PlanComposer` : totaux vs cibles, état par nutriment `BELOW | IN_RANGE (±10 %) | ABOVE` (RAV-2 CA1) ; proposition automatique gloutonne à partir des favoris, déterministe donc testable (RAV-2 CA2). Recalcul < 100 ms (ENF-9).
-- `HomemadeGelCalculator` : glucides voulus + ratio 1:x ⇒ g maltodextrine, g fructose, eau suggérée (RAV-3).
+- Gels maison : outil retiré au ticket 029 (décision du porteur) ; un gel fait maison se déclare comme un produit ordinaire.
 - `IntakeScheduler` : prises toutes les N min (20 par défaut), aucune prise de glucides avant 10 min ni dans les 15 dernières (RAV-4 CA2), fusion manger + boire au même instant, libellé court ≤ 40 caractères (RAP-2 CA2).
 
 ---
@@ -209,13 +208,13 @@ Navigation Compose, une Activity, barre du bas à 4 onglets : **Accueil · Histo
 | Résultat | g/h + total, eau mL/h, sodium mg/h, hypothèses, récupération, lien « Détail du calcul » | CAL-1..3, HYD-1 |
 | Modifier la séance (ticket 023) | Formulaire « Nouvelle séance » pré-rempli depuis une séance `DRAFT`/`PLANNED` (accueil ou résultat), mise à jour du calcul sur la même séance (plan conservé ; horaires conservés si seul le départ change, sinon à recalculer après confirmation), « Supprimer la séance » | CAL-1/2, HYD-1, RAV-2/4 |
 | Détail du calcul | Étapes intermédiaires (kJ/h, NP, IF, % glucides, facteur, plafond…) | CAL-1 CA4 |
-| Composer le ravito | 3 jauges, ajout/retrait produits, « Proposer un plan », « Enregistrer comme modèle », gels maison | RAV-2, RAV-3 |
+| Composer le ravito | 3 jauges, ajout/retrait produits, « Proposer un plan », « Enregistrer comme modèle » | RAV-2 |
 | Échéancier | Liste des prises, déplacer/supprimer/ajouter, intervalle | RAV-4 |
 | Séance en cours | Chrono, prochaine prise (compte à rebours), boutons Pris/Sauté/Pause/Arrêt ≥ 48 dp, mode sombre | RAP-1 |
 | Ressenti (fin de séance, ignorable) | Énergie, confort digestif, symptômes, commentaire, ≤ 30 s | HIS-2 |
 | Historique / Fiche séance | Liste filtrable (sport, période) ; prévu vs réalisé, ressenti, origine (manuelle / nom de la séance Intervals.icu) | HIS-1, HIS-3 |
-| Produits | Bibliothèque, génériques fournis, favoris | RAV-1 |
-| Réglages | Profil, ratio gels, intervalle des rappels, **Rappels & batterie** (diagnostic + guide Samsung), **Intervals.icu** (identifiant, clé, test, déconnexion), Export/Import, Supprimer toutes mes données, À propos, Comment c'est calculé, Aide « rappels sur ma montre / mon compteur » | PRO-*, INT-1, HIS-5, ENF-4, INF-*, RAP-2 CA3 |
+| Produits | Mes produits (favoris), **Modèles** (génériques fournis, seulement pour créer un produit, ticket 029), création par type | RAV-1 |
+| Réglages | Profil, intervalle des rappels, **Rappels & batterie** (diagnostic + guide Samsung), **Intervals.icu** (identifiant, clé, test, déconnexion), Export/Import, Supprimer toutes mes données, À propos, Comment c'est calculé, Aide « rappels sur ma montre / mon compteur » | PRO-*, INT-1, HIS-5, ENF-4, INF-*, RAP-2 CA3 |
 
 ---
 

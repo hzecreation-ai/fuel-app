@@ -4,11 +4,6 @@ import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.db.entity.SessionItemEntity
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
-import app.fuel.engine.EngineResult
-import app.fuel.engine.composition.CompositionTargets
-import app.fuel.engine.composition.HomemadeGelCalculator
-import app.fuel.engine.composition.HomemadeGelInput
-import app.fuel.engine.composition.PlanComposer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -90,28 +85,7 @@ class FuelingPlanTest {
     }
 
     @Test
-    fun `two homemade gel recipes get distinct ids and the engine accepts both (note M5)`() {
-        val calculator = HomemadeGelCalculator()
-        fun recipe(carbs: Double) = (
-            calculator.calculate(
-                HomemadeGelInput(gelCount = 4, carbsPerGelGrams = carbs, fructoseRatio = 0.8)
-            ) as EngineResult.Success
-            )
-            .value.recipe
-        var lines = emptyList<PlanItem>()
-        lines = lines + PlanItem.homemade(recipe(25.0), 4, "Gel maison 25 g", FuelingPlanOps.nextHomemadeIndex(lines))
-        lines = lines + PlanItem.homemade(recipe(30.0), 2, "Gel maison 30 g", FuelingPlanOps.nextHomemadeIndex(lines))
-        assertEquals(listOf("h1", "h2"), lines.map { it.key })
-        assertEquals(0.8, lines.first().snapshot.fructoseRatio!!, 1e-9)
-        assertEquals(ProductType.HOMEMADE_GEL, lines.first().snapshot.type)
-
-        val result = PlanComposer().evaluate(lines.map { it.line }, CompositionTargets(2.0, 60.0))
-        assertTrue(result.toString(), result is EngineResult.Success)
-        assertEquals(160.0, (result as EngineResult.Success).value.totals.carbsGrams, 1e-6)
-    }
-
-    @Test
-    fun `a homemade gel becomes a planned item without product`() {
+    fun `a legacy homemade gel stays a planned item without product (ticket 029)`() {
         val line = PlanItem(
             "h1",
             null,

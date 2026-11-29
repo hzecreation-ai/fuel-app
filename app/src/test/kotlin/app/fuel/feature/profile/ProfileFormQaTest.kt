@@ -62,25 +62,12 @@ class ProfileFormQaTest {
         assertEquals(Sport.CYCLING, saved.mainSport)
     }
 
-    /** P-U05 : PRO-1 CA3 et PRO-2 CA1, valeurs par défaut d'un profil neuf. */
+    /** P-U05 : PRO-1 CA3, valeurs par défaut d'un profil neuf (ratio des gels maison retiré, ticket 029). */
     @Test
-    fun `defaults are medium sweat and ratio 1 to 0,8`() {
+    fun `defaults are medium sweat`() {
         val form = ProfileForm.from(UserProfile())
         assertEquals(SweatProfile.MEDIUM, form.sweatProfile)
-        assertEquals(0.8, form.gelRatioFructose, 0.0)
-        assertEquals("0,80", formatRatio(form.gelRatioFructose))
         assertEquals(3, SweatProfile.entries.size)
-    }
-
-    /** P-U06 : PRO-2 CA1, le ratio reste dans [1:0 ; 1:1], même depuis une valeur stockée hors bornes. */
-    @Test
-    fun `gel ratio is clamped to 0 and 1 and snapped to 0,05`() {
-        assertEquals(1.0, ProfileForm().withGelRatio(1.4).gelRatioFructose, 0.0)
-        assertEquals(0.0, ProfileForm().withGelRatio(-0.3).gelRatioFructose, 0.0)
-        assertEquals(0.55, ProfileForm().withGelRatio(0.56).gelRatioFructose, 0.0)
-        assertEquals(1.0, ProfileForm.from(UserProfile(gelRatioFructose = 3.0)).gelRatioFructose, 0.0)
-        assertEquals("1,00", formatRatio(1.0))
-        assertEquals("0,00", formatRatio(0.0))
     }
 
     /**
