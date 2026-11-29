@@ -112,6 +112,33 @@ class SchemaTest {
         }
     }
 
+    @Test
+    fun `v5 session is migrated to v6 without loss, with no frozen sips option yet (ticket 015)`() = runTest {
+        helper.createDatabase(5).use { connection ->
+            connection.execSQL(
+                "INSERT INTO session (sport, plannedStartAt, durationMin, intensityMode, weatherSource, status, " +
+                    "pausedTotalMs, origin, inputsJson, engineVersion, paramsJson, targetCarbsGph, " +
+                    "targetCarbsTotalG, targetWaterMlph, targetSodiumMgph, calcDetailsJson, intakeIntervalMin, " +
+                    "hydrationRhythmMin) VALUES ('CYCLING', 1000, 120, 'RPE', 'NONE', 'RUNNING', 0, 'MANUAL', '{}', " +
+                    "3, '{}', 60.0, 120.0, 500.0, 300.0, '{}', 20, 15)"
+            )
+        }
+        // Migration automatique 5 → 6 (colonne `session.sipRemindersEnabled`), validée contre le schéma exporté v6.
+        helper.runMigrationsAndValidate(6).close()
+
+        val db = Room.databaseBuilder(context, FuelDatabase::class.java, file.absolutePath).build()
+        try {
+            val session = db.sessionDao().getAllDetails().single().session
+            assertEquals(20, session.intakeIntervalMin)
+            assertEquals(15, session.hydrationRhythmMin)
+            assertNull(session.sipRemindersEnabled)
+            db.sessionDao().updateSession(session.copy(sipRemindersEnabled = true))
+            assertEquals(true, db.sessionDao().getSession(session.id)!!.sipRemindersEnabled)
+        } finally {
+            db.close()
+        }
+    }
+
     private companion object {
         const val TEST_DB = "schema-test.db"
     }

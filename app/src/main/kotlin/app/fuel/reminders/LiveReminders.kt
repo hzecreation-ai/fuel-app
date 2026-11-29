@@ -4,6 +4,7 @@ import android.content.res.Resources
 import app.fuel.R
 import app.fuel.data.db.entity.ScheduledIntakeEntity
 import app.fuel.data.db.entity.SessionDetails
+import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.PersistenceJson
 import app.fuel.data.model.UserProfile
 import app.fuel.engine.ENGINE_VERSION
@@ -45,12 +46,30 @@ data class ReminderFormats(val intakeText: String, val intakeTextNoCarbs: String
 object LiveReminders {
     private const val SECONDS_PER_MINUTE = 60.0
 
+    /**
+     * Paramètres des rappels figés au démarrage (ticket 015, I1) : intervalle effectif, rythme d'hydratation et
+     * option « gorgées » du profil à cet instant. Les rappels sont ensuite recalculés à partir de la séance seule :
+     * modifier le profil pendant la séance ne déplace aucun rappel.
+     */
+    fun frozen(session: SessionEntity, profile: UserProfile): SessionEntity = session.copy(
+        intakeIntervalMin = intervalOf(session, profile),
+        hydrationRhythmMin = rhythmOf(session, profile),
+        sipRemindersEnabled = session.sipRemindersEnabled ?: profile.sipRemindersEnabled
+    )
+
+    /** Intervalle des prises (min) : celui de la séance, sinon celui du profil. Même source pour la tolérance (M3). */
+    fun intervalOf(session: SessionEntity, profile: UserProfile): Int =
+        session.intakeIntervalMin ?: profile.reminderIntervalMin
+
+    private fun rhythmOf(session: SessionEntity, profile: UserProfile): Int =
+        session.hydrationRhythmMin?.takeIf { it in UserProfile.HYDRATION_RHYTHM_CHOICES_MIN }
+            ?: profile.hydrationRhythmMin
+
     /** Piste hydratation de la séance (ticket 028) : boissons du plan, rythme de la séance, sinon du profil. */
     fun hydrationOf(details: SessionDetails, profile: UserProfile): HydrationTrack? {
         val session = details.session
         val parameters = parametersOf(details)
-        val rhythm = session.hydrationRhythmMin?.takeIf { it in UserProfile.HYDRATION_RHYTHM_CHOICES_MIN }
-            ?: profile.hydrationRhythmMin
+        val rhythm = rhythmOf(session, profile)
         val lines = runCatching { FuelingPlanOps.fromSession(details.items) }.getOrDefault(emptyList())
         val result = HydrationRhythm(parameters.schedule).plan(
             lines.map { it.line },
@@ -68,9 +87,9 @@ object LiveReminders {
     ): List<LiveReminder> = build(
         rows = details.orderedIntakes(),
         durationMinutes = details.session.durationMin.toDouble(),
-        intervalMinutes = (details.session.intakeIntervalMin ?: profile.reminderIntervalMin).toDouble(),
+        intervalMinutes = intervalOf(details.session, profile).toDouble(),
         hydration = hydrationOf(details, profile),
-        sipsEnabled = profile.sipRemindersEnabled,
+        sipsEnabled = details.session.sipRemindersEnabled ?: profile.sipRemindersEnabled,
         parameters = parametersOf(details),
         wording = wording,
         formats = formats

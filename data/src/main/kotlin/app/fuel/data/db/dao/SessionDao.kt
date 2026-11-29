@@ -206,7 +206,8 @@ abstract class SessionDao {
                 endedAt = existing.endedAt,
                 pausedTotalMs = existing.pausedTotalMs,
                 intakeIntervalMin = existing.intakeIntervalMin,
-                hydrationRhythmMin = existing.hydrationRhythmMin
+                hydrationRhythmMin = existing.hydrationRhythmMin,
+                sipRemindersEnabled = existing.sipRemindersEnabled
             )
         )
         if (resetSchedule) deletePendingIntakesOf(sessionId)
