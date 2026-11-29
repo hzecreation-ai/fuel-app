@@ -72,6 +72,36 @@ private val CARD_SPACING = 12.dp
 private val MIN_TARGET = 48.dp
 private val WHEN_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM yyyy · HH:mm", Locale.FRANCE)
 
+/**
+ * Palette validée (`principes.md`) appliquée aux composants Material 3 des écrans de l'historique et du ressenti
+ * (puces, boutons, champ de saisie, barre de titre, dialogue) : le schéma M3 global n'est pas encore aligné (ticket
+ * 024) et donnait des puces mauves et des boutons bleus, surtout en mode sombre.
+ */
+@Composable
+internal fun HistoryTheme(content: @Composable () -> Unit) {
+    val palette = LocalFuelPalette.current
+    val scheme = MaterialTheme.colorScheme.copy(
+        primary = palette.primary,
+        onPrimary = palette.onPrimary,
+        primaryContainer = palette.primaryContainer,
+        onPrimaryContainer = palette.onPrimaryContainer,
+        secondaryContainer = palette.primaryContainer,
+        onSecondaryContainer = palette.onPrimaryContainer,
+        background = palette.background,
+        onBackground = palette.onSurface,
+        surface = palette.background,
+        onSurface = palette.onSurface,
+        onSurfaceVariant = palette.onSurfaceVariant,
+        surfaceContainer = palette.surface,
+        surfaceContainerHigh = palette.surface,
+        surfaceContainerHighest = palette.surface,
+        outline = palette.onSurfaceVariant,
+        outlineVariant = palette.outline,
+        error = palette.error
+    )
+    MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, content = content)
+}
+
 /** Date et heure de départ (« sam. 28 nov. 2026 · 09:30 »), dans le fuseau du téléphone. */
 internal fun formatWhen(epochMs: Long, zone: ZoneId = ZoneId.systemDefault()): String =
     WHEN_FORMAT.format(Instant.ofEpochMilli(epochMs).atZone(zone))
@@ -131,7 +161,7 @@ data class HistoryActions(
 
 /** Onglet « Historique » (HIS-3 CA1) : filtres sport et période, puis les séances, plus récentes d'abord. */
 @Composable
-fun HistoryContent(ui: HistoryUi, actions: HistoryActions = HistoryActions()) {
+fun HistoryContent(ui: HistoryUi, actions: HistoryActions = HistoryActions()) = HistoryTheme {
     val palette = LocalFuelPalette.current
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(CARD_SPACING),
@@ -260,7 +290,7 @@ private fun HistoryItemCard(record: SessionRecord, onOpen: (Long) -> Unit) {
                     style = MaterialTheme.typography.bodyMedium
                 )
                 KindBadge(record.kind)
-                if (record.kind != RecordKind.NOT_STARTED) {
+                if (record.correctable) {
                     Text(
                         if (record.hasPlan) {
                             stringResource(
@@ -299,6 +329,7 @@ private fun KindBadge(kind: RecordKind) {
         RecordKind.DONE -> return
         RecordKind.ABANDONED -> R.string.history_kind_abandoned
         RecordKind.NOT_STARTED -> R.string.history_kind_not_started
+        RecordKind.IN_PROGRESS -> R.string.history_kind_in_progress
     }
     val palette = LocalFuelPalette.current
     Text(
@@ -319,17 +350,20 @@ data class SessionRecordActions(
     val onMarkAllTaken: () -> Unit = {},
     val onRecordAsDone: () -> Unit = {},
     val onFeedback: () -> Unit = {},
-    val onDelete: () -> Unit = {}
+    val onDelete: () -> Unit = {},
+    /** Séance en cours (BUG-039) : ouvrir l'écran « Séance en cours ». */
+    val onOpenLive: () -> Unit = {}
 )
 
 /**
  * Fiche d'une séance (HIS-3 CA2) : origine, prévu vs réalisé (boisson « estimée »), ressenti, prises corrigeables,
- * suppression après confirmation (HIS-1 CA3).
+ * suppression après confirmation (HIS-1 CA3). Séance en cours (BUG-039) : lecture seule, lien vers l'écran de la
+ * séance ; ni « Enregistrer comme faite », ni corrections, ni suppression.
  */
 @Composable
-fun SessionRecordContent(ui: SessionRecordUi, actions: SessionRecordActions = SessionRecordActions()) {
+fun SessionRecordContent(ui: SessionRecordUi, actions: SessionRecordActions = SessionRecordActions()) = HistoryTheme {
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
-    if (confirmDelete) {
+    if (confirmDelete && ui.record?.deletable == true) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text(stringResource(R.string.record_delete_title)) },
@@ -366,18 +400,22 @@ fun SessionRecordContent(ui: SessionRecordUi, actions: SessionRecordActions = Se
                         color = LocalFuelPalette.current.onSurfaceVariant
                     )
 
+                    RecordKind.IN_PROGRESS -> InProgressCard(actions.onOpenLive)
+
                     RecordKind.DONE -> Unit
                 }
                 PlannedVsRealizedCard(record)
                 if (record.correctable) FeedbackCard(record.feedback, actions.onFeedback)
                 IntakesCard(record, actions)
-                TextButton(
-                    onClick = { confirmDelete = true },
-                    colors = ButtonDefaults.textButtonColors(contentColor = LocalFuelPalette.current.error),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = MIN_TARGET)
-                ) { Text(stringResource(R.string.record_delete)) }
+                if (record.deletable) {
+                    TextButton(
+                        onClick = { confirmDelete = true },
+                        colors = ButtonDefaults.textButtonColors(contentColor = LocalFuelPalette.current.error),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = MIN_TARGET)
+                    ) { Text(stringResource(R.string.record_delete)) }
+                }
             }
         }
     }
@@ -464,6 +502,20 @@ private fun NotStartedCard(onRecordAsDone: () -> Unit) {
     }
 }
 
+/** Séance démarrée depuis l'accueil pendant que sa fiche était ouverte (BUG-039) : elle se suit sur son écran. */
+@Composable
+private fun InProgressCard(onOpenLive: () -> Unit) {
+    RecordCard {
+        Text(stringResource(R.string.record_in_progress_text), style = MaterialTheme.typography.bodyLarge)
+        Button(
+            onClick = onOpenLive,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+        ) { Text(stringResource(R.string.record_open_live)) }
+    }
+}
+
 @Composable
 private fun PlannedVsRealizedCard(record: SessionRecord) {
     val palette = LocalFuelPalette.current
@@ -485,7 +537,7 @@ private fun PlannedVsRealizedCard(record: SessionRecord) {
                 style = MaterialTheme.typography.bodyMedium
             )
         }
-        record.realizedCarbsPerHour?.takeIf { record.kind != RecordKind.NOT_STARTED }?.let { rate ->
+        record.realizedCarbsPerHour?.let { rate ->
             Text(
                 stringResource(
                     R.string.record_carbs_rate,

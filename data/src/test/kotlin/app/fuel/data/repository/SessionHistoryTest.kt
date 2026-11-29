@@ -8,6 +8,7 @@ import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Sport
 import app.fuel.data.model.Symptom
+import app.fuel.data.model.UserProfile
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -89,7 +90,7 @@ class SessionHistoryTest {
             )
         )
 
-        assertTrue(sessions.recordAsDone(id))
+        assertTrue(sessions.recordAsDone(id, UserProfile()))
 
         val details = sessions.getDetails(id)!!
         assertEquals(SessionStatus.DONE, details.session.status)
@@ -97,14 +98,65 @@ class SessionHistoryTest {
         assertEquals(NOW - DAY + 180 * MINUTE, details.session.endedAt)
         assertTrue(details.intakes.all { it.status == IntakeStatus.MISSED })
         // Déjà faite : refusé, rien ne change.
-        assertFalse(sessions.recordAsDone(id))
+        assertFalse(sessions.recordAsDone(id, UserProfile()))
         assertEquals(NOW - DAY, sessions.get(id)!!.startedAt)
+    }
+
+    @Test
+    fun `recording afterwards freezes the effective reminder settings, the session's own first`() = runTest {
+        val profile = UserProfile(reminderIntervalMin = 25, hydrationRhythmMin = 15, sipRemindersEnabled = true)
+        val bare = create(SessionStatus.PLANNED, NOW - DAY)
+        val own = sessions.create(
+            TestData.session(plannedStartAt = NOW - DAY).copy(
+                status = SessionStatus.PLANNED,
+                intakeIntervalMin = 30,
+                hydrationRhythmMin = 20,
+                sipRemindersEnabled = false
+            )
+        )
+        // Rythme hors des choix proposés : remplacé par celui du profil.
+        val odd = sessions.create(
+            TestData.session(plannedStartAt = NOW - DAY).copy(status = SessionStatus.PLANNED, hydrationRhythmMin = 7)
+        )
+
+        listOf(bare, own, odd).forEach { assertTrue(sessions.recordAsDone(it, profile)) }
+
+        with(sessions.get(bare)!!) {
+            assertEquals(25, intakeIntervalMin)
+            assertEquals(15, hydrationRhythmMin)
+            assertEquals(true, sipRemindersEnabled)
+        }
+        with(sessions.get(own)!!) {
+            assertEquals(30, intakeIntervalMin)
+            assertEquals(20, hydrationRhythmMin)
+            assertEquals(false, sipRemindersEnabled)
+        }
+        assertEquals(15, sessions.get(odd)!!.hydrationRhythmMin)
+    }
+
+    @Test
+    fun `deletion from history is refused for a session in progress or paused`() = runTest {
+        val running = create(SessionStatus.RUNNING, NOW - HOUR, startedAt = NOW - HOUR)
+        val paused = create(SessionStatus.PAUSED, NOW - HOUR, startedAt = NOW - HOUR)
+        val done = create(SessionStatus.DONE, NOW - DAY, startedAt = NOW - DAY)
+        val planned = create(SessionStatus.PLANNED, NOW - DAY)
+
+        assertFalse(sessions.deleteIfNotActive(running))
+        assertFalse(sessions.deleteIfNotActive(paused))
+        assertTrue(sessions.deleteIfNotActive(done))
+        assertTrue(sessions.deleteIfNotActive(planned))
+        assertFalse(sessions.deleteIfNotActive(done))
+
+        assertEquals(SessionStatus.RUNNING, sessions.get(running)!!.status)
+        assertEquals(SessionStatus.PAUSED, sessions.get(paused)!!.status)
+        assertNull(sessions.get(done))
+        assertNull(sessions.get(planned))
     }
 
     @Test
     fun `a running session is never recorded as done afterwards`() = runTest {
         val id = create(SessionStatus.RUNNING, NOW - HOUR, startedAt = NOW - HOUR)
-        assertFalse(sessions.recordAsDone(id))
+        assertFalse(sessions.recordAsDone(id, UserProfile()))
         assertEquals(SessionStatus.RUNNING, sessions.get(id)!!.status)
     }
 

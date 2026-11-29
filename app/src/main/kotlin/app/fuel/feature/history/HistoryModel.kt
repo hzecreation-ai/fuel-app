@@ -17,11 +17,17 @@ enum class RecordKind {
     /** Terminée (mode « Séance en cours » ou enregistrée a posteriori). */
     DONE,
 
-    /** Interrompue (séance restaurée d'un autre appareil, ticket 015). */
+    /** Interrompue (séance restaurée d'un autre appareil, ticket 015) : fin réelle inconnue. */
     ABANDONED,
 
     /** Prévue, heure de fin passée, jamais démarrée : à enregistrer a posteriori (HIS-1 CA1). */
-    NOT_STARTED
+    NOT_STARTED,
+
+    /**
+     * En cours ou en pause (BUG-039) : fiche ouverte avant le démarrage depuis l'accueil. Ni correction, ni
+     * enregistrement a posteriori, ni suppression : elle se suit sur l'écran « Séance en cours ».
+     */
+    IN_PROGRESS
 }
 
 /**
@@ -64,12 +70,22 @@ data class SessionRecord(
 ) {
     val takenCount: Int get() = intakes.count { it.status == IntakeStatus.TAKEN }
 
-    /** Prises à corriger depuis la fiche : séance terminée ou interrompue seulement (jamais en cours). */
-    val correctable: Boolean get() = kind != RecordKind.NOT_STARTED
+    /** Prises et ressenti gérables depuis la fiche : séance terminée ou interrompue seulement (jamais en cours). */
+    val correctable: Boolean get() = kind == RecordKind.DONE || kind == RecordKind.ABANDONED
 
-    /** Glucides réalisés par heure de séance réelle ; `null` si la durée est nulle. */
+    /** Suppression proposée par la fiche : jamais pour une séance en cours (BUG-039). */
+    val deletable: Boolean get() = kind != RecordKind.IN_PROGRESS
+
+    /**
+     * Glucides réalisés par heure de séance réelle, seulement pour une séance terminée de durée non nulle : `null` pour
+     * une séance interrompue (fin réelle inconnue, BUG-038), non démarrée ou en cours.
+     */
     val realizedCarbsPerHour: Double?
-        get() = if (actualMinutes > 0) carbs.realized / (actualMinutes / MINUTES_PER_HOUR) else null
+        get() = if (kind == RecordKind.DONE && actualMinutes > 0) {
+            carbs.realized / (actualMinutes / MINUTES_PER_HOUR)
+        } else {
+            null
+        }
 
     /** Départ réel, sinon prévu (epoch ms). */
     val startMs: Long get() = session.startedAt ?: session.plannedStartAt
@@ -86,15 +102,24 @@ object HistoryModel {
     fun kindOf(session: SessionEntity): RecordKind = when (session.status) {
         SessionStatus.DONE -> RecordKind.DONE
         SessionStatus.ABANDONED -> RecordKind.ABANDONED
-        else -> RecordKind.NOT_STARTED
+        SessionStatus.RUNNING, SessionStatus.PAUSED -> RecordKind.IN_PROGRESS
+        SessionStatus.DRAFT, SessionStatus.PLANNED -> RecordKind.NOT_STARTED
     }
 
-    /** Durée réelle (min) hors pauses ; durée prévue sans début ou sans fin connus. */
+    /**
+     * Durée réelle (min) hors pauses ; durée prévue sans début ou sans fin connus. Séance interrompue (BUG-038) : sa
+     * fin enregistrée est l'heure de la restauration, pas celle de l'activité ; la durée est bornée à la durée prévue.
+     */
     fun actualMinutes(session: SessionEntity): Double {
         val started = session.startedAt
         val ended = session.endedAt
         if (started == null || ended == null) return session.durationMin.toDouble()
-        return ((ended - started - session.pausedTotalMs) / MS_PER_MINUTE).coerceAtLeast(0.0)
+        val minutes = ((ended - started - session.pausedTotalMs) / MS_PER_MINUTE).coerceAtLeast(0.0)
+        return if (session.status == SessionStatus.ABANDONED) {
+            minutes.coerceAtMost(session.durationMin.toDouble())
+        } else {
+            minutes
+        }
     }
 
     /**
@@ -111,8 +136,11 @@ object HistoryModel {
         val track = hydration?.takeIf { it.planned }
         val minutes = actualMinutes(session)
         val fraction = when {
-            kind == RecordKind.NOT_STARTED -> 0.0
+            // Pas d'estimation de boisson avant la fin de la séance.
+            kind == RecordKind.NOT_STARTED || kind == RecordKind.IN_PROGRESS -> 0.0
+
             session.durationMin > 0 -> (minutes / session.durationMin).coerceIn(0.0, 1.0)
+
             else -> 0.0
         }
         // Séance non démarrée : aucun réalisé, quels que soient les statuts (à enregistrer d'abord comme faite).
@@ -146,7 +174,11 @@ object HistoryModel {
     }
 }
 
-/** Période du filtre de l'historique (HIS-3 CA1), comptée en jours entiers jusqu'à aujourd'hui inclus. */
+/**
+ * Période du filtre de l'historique (HIS-3 CA1), en jours entiers jusqu'à aujourd'hui inclus. Toutes les périodes
+ * suivent la même règle : « 7 jours » commence à aujourd'hui − 6, « 3 mois » au lendemain du même jour il y a 3 mois
+ * (`minusMonths(3).plusDays(1)`), « 1 an » au lendemain du même jour il y a un an.
+ */
 enum class HistoryPeriod {
     WEEK,
     MONTH,
@@ -160,8 +192,8 @@ enum class HistoryPeriod {
         val first = when (this) {
             WEEK -> today.minusDays(6)
             MONTH -> today.minusDays(29)
-            QUARTER -> today.minusMonths(3)
-            YEAR -> today.minusYears(1)
+            QUARTER -> today.minusMonths(3).plusDays(1)
+            YEAR -> today.minusYears(1).plusDays(1)
             ALL -> return 0L
         }
         return first.atStartOfDay(clock.zone).toInstant().toEpochMilli()

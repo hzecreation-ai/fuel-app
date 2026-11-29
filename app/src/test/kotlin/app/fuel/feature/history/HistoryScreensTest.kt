@@ -232,6 +232,25 @@ class HistoryScreensTest {
     }
 
     @Test
+    fun `a session in progress links to the live screen and offers neither record as done nor delete`() {
+        var opened = false
+        val running = record(status = SessionStatus.RUNNING)
+        composeRule.setContent {
+            FuelTheme {
+                SessionRecordContent(
+                    SessionRecordUi(loading = false, record = running),
+                    SessionRecordActions(onOpenLive = { opened = true })
+                )
+            }
+        }
+        composeRule.onNodeWithText(text(R.string.record_mark_done)).assertDoesNotExist()
+        composeRule.onNodeWithText(text(R.string.record_delete)).assertDoesNotExist()
+        composeRule.onNodeWithText(text(R.string.record_intake_mark_taken)).assertDoesNotExist()
+        composeRule.onNodeWithText(text(R.string.record_open_live)).assertHeightIsAtLeast(48.dp).performClick()
+        assertTrue(opened)
+    }
+
+    @Test
     fun `a past unstarted session can be recorded as done`() {
         var recorded = false
         val pending = record(status = SessionStatus.PLANNED)

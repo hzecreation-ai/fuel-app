@@ -9,6 +9,7 @@ import app.fuel.data.model.IntakeKind
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Sport
+import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.PlannedIntake
 import app.fuel.data.repository.PlannedItem
 import app.fuel.data.repository.ProductRepository
@@ -355,8 +356,8 @@ class HistoryQaTest {
      * BUG-038 : une séance interrompue (restaurée d'un autre appareil) a pour fin l'heure de la **restauration** ;
      * restaurée 2 jours plus tard, sa « durée réelle » vaut 2 jours, sa boisson estimée 100 % et ses g/h réalisés
      * sont dérisoires. Attendu : durée inconnue (durée prévue ou bornée), estimation non gonflée.
+     * Corrigé au ticket 016 : durée bornée à la durée prévue, pas de g/h affiché pour une séance interrompue.
      */
-    @Ignore("BUG-038 : durée réelle d'une séance interrompue = jusqu'à la restauration")
     @Test
     fun `an interrupted session restored days later does not claim days of activity`() {
         val id = plannedWithDrink()
@@ -367,18 +368,7 @@ class HistoryQaTest {
         val record = HistoryModel.recordOf(details(id), null)
         assertEquals(RecordKind.ABANDONED, record.kind)
         assertTrue("durée réelle ${record.actualMinutes} min", record.actualMinutes <= 120.0)
-    }
-
-    @Test
-    fun `BUG-038 reproduction - interrupted two days later reports two days of activity`() {
-        val id = plannedWithDrink()
-        runBlocking { controller().start(id) }
-        advance(2 * day)
-        runBlocking { controller(MemoryDevice()).reschedule() }
-        val record = HistoryModel.recordOf(details(id), null)
-        // Constat actuel (BUG-038) : 2 880 min de « mouvement ». Ce test échouera quand le bug sera corrigé : le
-        // retirer et réactiver le test ignoré ci-dessus.
-        assertEquals(2 * 24 * 60.0, record.actualMinutes, 1e-6)
+        assertNull("g/h d'une séance interrompue", record.realizedCarbsPerHour)
     }
 
     // --- Séance prévue passée « Pas démarrée », puis « Enregistrer comme faite » ---
@@ -442,7 +432,7 @@ class HistoryQaTest {
         fiche.markAllTaken()
         waitFor("tout pris") { fiche.state.value.record!!.carbs.taken == 80.0 }
         // Une seconde fois : refusé (déjà faite).
-        assertFalse(runBlocking { sessions.recordAsDone(id) })
+        assertFalse(runBlocking { sessions.recordAsDone(id, UserProfile()) })
     }
 
     // --- Filtres sport × période aux bornes ---
@@ -538,9 +528,9 @@ class HistoryQaTest {
     /**
      * BUG-039 : la fiche d'une séance **en cours** (ouverte depuis l'historique quand elle était « Pas démarrée »,
      * puis démarrée depuis l'accueil) la présente comme « Pas démarrée » et laisse la supprimer : la suppression
-     * n'est pas gardée et efface la séance en cours.
+     * n'est pas gardée et efface la séance en cours. Corrigé au ticket 016 : état « en cours » suivi en direct,
+     * suppression refusée en base, `onDeleted` non appelé.
      */
-    @Ignore("BUG-039 : séance en cours vue « Pas démarrée » et supprimable depuis la fiche")
     @Test
     fun `the record of a running session is neither shown as not started nor deletable`() {
         val id = runBlocking {
@@ -551,31 +541,15 @@ class HistoryQaTest {
         waitFor("pas démarrée") { fiche.state.value.record?.kind == RecordKind.NOT_STARTED }
         runBlocking { controller().start(id) }
         waitFor("démarrée") { fiche.state.value.record?.session?.status == SessionStatus.RUNNING }
-        assertTrue(fiche.state.value.record!!.kind != RecordKind.NOT_STARTED)
-        var deleted = false
-        fiche.delete { deleted = true }
-        waitFor("rappel") { deleted }
+        val record = fiche.state.value.record!!
+        assertEquals(RecordKind.IN_PROGRESS, record.kind)
+        assertFalse(record.deletable)
+        assertFalse(record.correctable)
+        var result: Boolean? = null
+        fiche.delete { result = it }
+        waitFor("réponse de la suppression") { result != null }
+        assertEquals(false, result)
         assertNotNull(runBlocking { sessions.get(id) })
-    }
-
-    @Test
-    fun `BUG-039 reproduction - a running session opened from history is not started and gets deleted`() {
-        val id = runBlocking {
-            sessions.create(LiveFixtures.plannedEntity().copy(plannedStartAt = now - 3 * hour, durationMin = 120))
-        }
-        val fiche = viewModels.track(SessionRecordViewModel(id, sessions, profile))
-        viewModels.launchInBackground { fiche.state.collect {} }
-        waitFor("pas démarrée") { fiche.state.value.record?.kind == RecordKind.NOT_STARTED }
-        // Démarrée en retard depuis l'accueil (la séance du jour y reste proposée).
-        runBlocking { controller().start(id) }
-        waitFor("démarrée") { fiche.state.value.record?.session?.status == SessionStatus.RUNNING }
-        // Constat (BUG-039) : toujours « Pas démarrée » (bouton « Enregistrer comme faite » affiché)…
-        assertEquals(RecordKind.NOT_STARTED, fiche.state.value.record!!.kind)
-        // … et « Supprimer la séance » efface la séance en cours.
-        var deleted = false
-        fiche.delete { deleted = true }
-        waitFor("supprimée") { deleted }
-        assertNull(runBlocking { sessions.get(id) })
     }
 
     // --- Suppression ---
@@ -658,7 +632,7 @@ class HistoryQaTest {
     }
 
     @Test
-    fun `saving the feedback of a session deleted meanwhile does nothing and does not crash`() {
+    fun `saving the feedback of a session deleted meanwhile writes nothing and leaves the screen`() {
         val id = doneAt(now - hour, Sport.CYCLING)
         val vm = viewModels.track(FeedbackViewModel(id, sessions, profile, SavedStateHandle(), clockAt(now)))
         viewModels.launchInBackground { vm.state.collect {} }
@@ -667,11 +641,10 @@ class HistoryQaTest {
         vm.setDigestiveComfort(3)
         runBlocking { sessions.delete(id) }
         waitFor("introuvable") { vm.state.value.notFound }
-        var saved = false
-        vm.save { saved = true }
-        waitFor("fin de l'enregistrement") { !vm.state.value.saving }
-        ShadowLooper.idleMainLooper()
-        assertFalse(saved)
+        // Mineur 6 de la revue : l'écran se ferme au lieu d'un échec silencieux.
+        var left = false
+        vm.save { left = true }
+        waitFor("écran quitté") { left }
         assertNull(runBlocking { sessions.getDetails(id) })
     }
 }

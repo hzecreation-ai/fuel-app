@@ -134,6 +134,32 @@ class HistoryModelTest {
     }
 
     @Test
+    fun `an interrupted session ended at restore time is capped to its planned duration, without a rate (BUG-038)`() {
+        val restoredLater = done(SessionStatus.ABANDONED).copy(endedAt = 2 * 24 * 60 * min)
+        val record = HistoryModel.recordOf(details(restoredLater, intakes), track())
+
+        assertEquals(120.0, record.actualMinutes, 1e-9)
+        assertEquals(1_000.0, record.water.estimatedDrink, 1e-9)
+        assertNull(record.realizedCarbsPerHour)
+        // Une séance terminée normalement garde sa vraie durée, même au-delà du prévu.
+        assertEquals(200.0, HistoryModel.actualMinutes(done().copy(endedAt = 200 * min, pausedTotalMs = 0)), 1e-9)
+    }
+
+    @Test
+    fun `a session in progress is neither not started, correctable nor deletable (BUG-039)`() {
+        listOf(SessionStatus.RUNNING, SessionStatus.PAUSED).forEach { status ->
+            val record = HistoryModel.recordOf(details(done(status).copy(endedAt = null), intakes), track())
+            assertEquals(RecordKind.IN_PROGRESS, record.kind)
+            assertFalse(record.correctable)
+            assertFalse(record.deletable)
+            assertNull(record.realizedCarbsPerHour)
+            // Prises déjà « Pris » comptées, pas d'estimation de boisson avant la fin.
+            assertEquals(70.0, record.carbs.realized, 1e-9)
+        }
+        assertTrue(HistoryModel.recordOf(details(done(), intakes), null).deletable)
+    }
+
+    @Test
     fun `an interrupted session is correctable and keeps its feedback`() {
         val feedback = FeedbackEntity(1, 4, 2, setOf(Symptom.CRAMPS), createdAt = 0)
         val record = HistoryModel.recordOf(details(done(SessionStatus.ABANDONED), intakes, feedback), null)
@@ -158,8 +184,8 @@ class HistoryModelTest {
 
         assertEquals(start("2026-11-22T23:00:00Z"), HistoryPeriod.WEEK.fromMs(clock))
         assertEquals(start("2026-10-30T23:00:00Z"), HistoryPeriod.MONTH.fromMs(clock))
-        assertEquals(start("2026-08-28T22:00:00Z"), HistoryPeriod.QUARTER.fromMs(clock))
-        assertEquals(start("2025-11-28T23:00:00Z"), HistoryPeriod.YEAR.fromMs(clock))
+        assertEquals(start("2026-08-29T22:00:00Z"), HistoryPeriod.QUARTER.fromMs(clock))
+        assertEquals(start("2025-11-29T23:00:00Z"), HistoryPeriod.YEAR.fromMs(clock))
         assertEquals(0L, HistoryPeriod.ALL.fromMs(clock))
     }
 

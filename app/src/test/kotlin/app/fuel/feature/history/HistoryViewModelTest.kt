@@ -158,7 +158,7 @@ class HistoryViewModelTest {
         val id = create(SessionStatus.DONE, daysAgo = 1)
         val vm = viewModels.track(SessionRecordViewModel(id, sessions, profile))
         var deleted = false
-        vm.delete { deleted = true }
+        vm.delete { deleted = it }
         waitFor("supprimée") { deleted }
         assertNull(runBlocking { sessions.get(id) })
     }
@@ -204,6 +204,35 @@ class HistoryViewModelTest {
         val feedback = runBlocking { sessions.getDetails(id)!!.feedback!! }
         assertEquals(5, feedback.energy)
         assertEquals(42L, feedback.createdAt)
+    }
+
+    @Test
+    fun `saving the feedback of a session deleted meanwhile leaves the screen instead of failing silently`() {
+        val id = create(SessionStatus.DONE, daysAgo = 1)
+        val vm = viewModels.track(FeedbackViewModel(id, sessions, profile, SavedStateHandle(), clock))
+        vm.setEnergy(3)
+        vm.setDigestiveComfort(3)
+        runBlocking { sessions.delete(id) }
+
+        var left = false
+        vm.save { left = true }
+        waitFor("écran quitté") { left }
+        assertNull(runBlocking { sessions.getDetails(id) })
+    }
+
+    @Test
+    fun `recording afterwards freezes the reminder settings of the current profile`() {
+        runBlocking { profile.update { it.copy(reminderIntervalMin = 25, hydrationRhythmMin = 15) } }
+        val id = create(SessionStatus.PLANNED, daysAgo = 1).also {
+            runBlocking { sessions.update(sessions.get(it)!!.copy(intakeIntervalMin = null)) }
+        }
+        val vm = viewModels.track(SessionRecordViewModel(id, sessions, profile))
+        vm.recordAsDone()
+        waitFor("faite") { runBlocking { sessions.get(id)!!.status } == SessionStatus.DONE }
+        val session = runBlocking { sessions.get(id)!! }
+        assertEquals(25, session.intakeIntervalMin)
+        assertEquals(15, session.hydrationRhythmMin)
+        assertEquals(false, session.sipRemindersEnabled)
     }
 
     @Test

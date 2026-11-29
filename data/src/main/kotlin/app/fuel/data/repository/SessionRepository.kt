@@ -13,6 +13,7 @@ import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.SessionUpdateResult
 import app.fuel.data.model.Sport
+import app.fuel.data.model.UserProfile
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 
@@ -139,8 +140,19 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
     /** Toutes les prises d'une séance terminée ou interrompue marquées « Pris » ; retourne leur nombre. */
     suspend fun markAllTaken(sessionId: Long): Int = dao.markAllTaken(sessionId, clock())
 
-    /** Séance prévue enregistrée comme faite a posteriori (HIS-1 CA1) ; `false` si elle n'est plus prévue. */
-    suspend fun recordAsDone(sessionId: Long): Boolean = dao.recordAsDone(sessionId)
+    /**
+     * Séance prévue enregistrée comme faite a posteriori (HIS-1 CA1) ; `false` si elle n'est plus prévue. Les réglages
+     * des rappels absents de la séance sont figés avec ceux de [profile] (comme au démarrage, ticket 015).
+     */
+    suspend fun recordAsDone(sessionId: Long, profile: UserProfile): Boolean = dao.recordAsDone(
+        sessionId,
+        intervalMin = profile.reminderIntervalMin,
+        hydrationRhythmMin = profile.hydrationRhythmMin,
+        sipReminders = profile.sipRemindersEnabled
+    )
+
+    /** Suppression depuis l'historique (BUG-039) : refusée pour une séance en cours ; `true` si supprimée. */
+    suspend fun deleteIfNotActive(sessionId: Long): Boolean = dao.deleteIfNotActive(sessionId)
 
     /** Fin de séance : prises `PENDING` / `FIRED` → `MISSED` ; retourne leur nombre. */
     suspend fun markMissed(sessionId: Long): Int = dao.markMissed(sessionId)

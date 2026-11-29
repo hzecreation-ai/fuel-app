@@ -1,5 +1,6 @@
 package app.fuel.feature.history
 
+import android.database.sqlite.SQLiteConstraintException
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -38,6 +40,11 @@ data class HistoryUi(
 /**
  * Onglet « Historique » (HIS-3 CA1) : liste chronologique (plus récentes d'abord), filtrable par sport et par période.
  * Filtres conservés si le système tue le processus.
+ *
+ * « Maintenant » (début de la période et séances prévues dont la fin est passée) est lu **au changement de filtre ou au
+ * réabonnement** (retour au premier plan après plus de 5 s, `WhileSubscribed`), pas en continu : une séance prévue
+ * dont la fin passe pendant que la liste reste affichée n'y apparaît qu'au prochain de ces événements. Pas de
+ * minuterie permanente (batterie, et inactivité nécessaire aux tests Compose).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class HistoryViewModel(
@@ -93,7 +100,7 @@ data class SessionRecordUi(val loading: Boolean = true, val record: SessionRecor
 class SessionRecordViewModel(
     private val sessionId: Long,
     private val sessionRepository: SessionRepository,
-    profileRepository: ProfileRepository
+    private val profileRepository: ProfileRepository
 ) : ViewModel() {
     val state: StateFlow<SessionRecordUi> = combine(
         sessionRepository.details(sessionId),
@@ -110,17 +117,20 @@ class SessionRecordViewModel(
         viewModelScope.launch { sessionRepository.markAllTaken(sessionId) }
     }
 
-    /** « Enregistrer comme faite » : séance prévue passée `DONE`, prises à confirmer. */
+    /**
+     * « Enregistrer comme faite » : séance prévue passée `DONE`, prises à confirmer ; réglages des rappels figés avec
+     * ceux du profil courant (comme au démarrage, ticket 015).
+     */
     fun recordAsDone() {
-        viewModelScope.launch { sessionRepository.recordAsDone(sessionId) }
+        viewModelScope.launch { sessionRepository.recordAsDone(sessionId, profileRepository.profile.first()) }
     }
 
-    /** Suppression confirmée par l'écran (HIS-1 CA3) : séance, prises et ressenti ; puis [onDeleted]. */
-    fun delete(onDeleted: () -> Unit) {
-        viewModelScope.launch {
-            sessionRepository.delete(sessionId)
-            onDeleted()
-        }
+    /**
+     * Suppression confirmée par l'écran (HIS-1 CA3) : séance, prises et ressenti. Refusée en base pour une séance en
+     * cours ou en pause (BUG-039). [onResult] reçoit `true` seulement si la séance a été supprimée.
+     */
+    fun delete(onResult: (deleted: Boolean) -> Unit) {
+        viewModelScope.launch { onResult(sessionRepository.deleteIfNotActive(sessionId)) }
     }
 }
 
@@ -193,7 +203,11 @@ class FeedbackViewModel(
 
     fun setComment(value: String) = edit { it.copy(comment = value.take(FeedbackForm.COMMENT_MAX_LENGTH)) }
 
-    /** Enregistre le ressenti (date de première saisie conservée), puis [onSaved]. Incomplet : rien n'est fait. */
+    /**
+     * Enregistre le ressenti (date de première saisie conservée), puis [onSaved]. Incomplet : rien n'est fait. Séance
+     * supprimée pendant la saisie (mineur 6 de la revue) : rien à enregistrer, [onSaved] est appelé quand même pour
+     * quitter l'écran au lieu d'un échec silencieux.
+     */
     fun save(onSaved: () -> Unit) {
         if (saving.value) return
         val current = form.value
@@ -201,10 +215,15 @@ class FeedbackViewModel(
         saving.value = true
         viewModelScope.launch {
             try {
-                val createdAt = sessionRepository.getDetails(sessionId)?.feedback?.createdAt ?: clock.millis()
-                val entity = current.toEntity(sessionId, createdAt) ?: return@launch
-                if (sessionRepository.get(sessionId) == null) return@launch
-                sessionRepository.saveFeedback(entity)
+                val details = sessionRepository.getDetails(sessionId)
+                val entity = current.toEntity(sessionId, details?.feedback?.createdAt ?: clock.millis())
+                if (details != null && entity != null) {
+                    try {
+                        sessionRepository.saveFeedback(entity)
+                    } catch (_: SQLiteConstraintException) {
+                        // Séance supprimée entre la lecture et l'écriture (clé étrangère) : même issue que ci-dessus.
+                    }
+                }
                 onSaved()
             } finally {
                 saving.value = false

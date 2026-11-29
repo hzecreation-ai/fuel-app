@@ -21,6 +21,9 @@
 
     <string name="history_kind_abandoned">Interrompue</string>
     <string name="history_kind_not_started">Pas démarrée</string>
+    <string name="history_kind_in_progress">En cours</string>
+    <string name="record_in_progress_text">Séance en cours. Les prises se notent sur l\'écran de la séance ; la fiche sera complète une fois la séance terminée.</string>
+    <string name="record_open_live">Ouvrir la séance en cours</string>
 
     <!-- Fiche d'une séance. -->
     <string name="record_title">Fiche de la séance</string>

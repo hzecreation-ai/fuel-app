@@ -17,6 +17,7 @@ import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.SessionUpdateResult
 import app.fuel.data.model.Sport
+import app.fuel.data.model.UserProfile
 import kotlinx.coroutines.flow.Flow
 
 /** Accès aux séances, à leurs éléments, prises planifiées et ressentis. */
@@ -268,9 +269,18 @@ abstract class SessionDao {
      * Séance faite sans le mode « Séance en cours », enregistrée a posteriori (HIS-1 CA1, ticket 016) : une séance
      * encore prévue (`DRAFT`/`PLANNED`) passe `DONE`, déroulée comme prévu (départ prévu, durée prévue, sans pause) ;
      * ses prises deviennent `MISSED` (« non confirmées »), à marquer « Pris » ensuite. `false` sinon (rien n'est fait).
+     *
+     * Comme au démarrage (ticket 015, I1), les réglages effectifs sont figés sur la séance : intervalle des prises et
+     * rythme de la piste hydratation de la séance s'ils existent (rythme seulement s'il fait partie des choix),
+     * sinon [intervalMin] / [hydrationRhythmMin] du profil ; option « gorgées » de la séance, sinon [sipReminders].
      */
     @Transaction
-    open suspend fun recordAsDone(sessionId: Long): Boolean {
+    open suspend fun recordAsDone(
+        sessionId: Long,
+        intervalMin: Int,
+        hydrationRhythmMin: Int,
+        sipReminders: Boolean
+    ): Boolean {
         val existing = getSession(sessionId) ?: return false
         if (existing.status !in EDITABLE_SESSION_STATUSES) return false
         updateSession(
@@ -279,10 +289,27 @@ abstract class SessionDao {
                 startedAt = existing.plannedStartAt,
                 pausedAt = null,
                 endedAt = existing.plannedStartAt + existing.durationMin * MS_PER_MINUTE,
-                pausedTotalMs = 0
+                pausedTotalMs = 0,
+                intakeIntervalMin = existing.intakeIntervalMin ?: intervalMin,
+                hydrationRhythmMin = existing.hydrationRhythmMin
+                    ?.takeIf { it in UserProfile.HYDRATION_RHYTHM_CHOICES_MIN }
+                    ?: hydrationRhythmMin,
+                sipRemindersEnabled = existing.sipRemindersEnabled ?: sipReminders
             )
         )
         markMissed(sessionId)
+        return true
+    }
+
+    /**
+     * Suppression depuis l'historique (HIS-1 CA3, BUG-039) : refusée pour une séance en cours ou en pause, dont les
+     * rappels et le service tournent. `true` si la séance a été supprimée.
+     */
+    @Transaction
+    open suspend fun deleteIfNotActive(sessionId: Long): Boolean {
+        val existing = getSession(sessionId) ?: return false
+        if (existing.status == SessionStatus.RUNNING || existing.status == SessionStatus.PAUSED) return false
+        deleteSession(sessionId)
         return true
     }
 

@@ -18,13 +18,14 @@ fun HistoryRoute(viewModel: HistoryViewModel, onOpen: (Long) -> Unit) {
     )
 }
 
-/** Fiche d'une séance reliée à son ViewModel ; [onDeleted] après la suppression confirmée. */
+/** Fiche d'une séance reliée à son ViewModel ; [onDeleted] seulement si la suppression a eu lieu (BUG-039). */
 @Composable
 fun SessionRecordRoute(
     viewModel: SessionRecordViewModel,
     onBack: () -> Unit,
     onFeedback: () -> Unit,
-    onDeleted: () -> Unit
+    onDeleted: () -> Unit,
+    onOpenLive: () -> Unit = {}
 ) {
     val ui by viewModel.state.collectAsStateWithLifecycle()
     SessionRecordContent(
@@ -35,7 +36,8 @@ fun SessionRecordRoute(
             onMarkAllTaken = viewModel::markAllTaken,
             onRecordAsDone = viewModel::recordAsDone,
             onFeedback = onFeedback,
-            onDelete = { viewModel.delete(onDeleted) }
+            onDelete = { viewModel.delete { deleted -> if (deleted) onDeleted() } },
+            onOpenLive = onOpenLive
         )
     )
 }

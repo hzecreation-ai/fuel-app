@@ -346,6 +346,8 @@ fun MainScaffold() {
                     viewModel,
                     onBack = { navController.popBackStack() },
                     onFeedback = { navController.navigate(recordFeedbackRoute(sessionId)) },
+                    // BUG-039 : fiche d'une séance démarrée entre-temps depuis l'accueil.
+                    onOpenLive = { navController.navigate(liveRoute(sessionId)) },
                     onDeleted = {
                         Toast.makeText(context.applicationContext, deletedMessage, Toast.LENGTH_SHORT).show()
                         navController.popBackStack()
