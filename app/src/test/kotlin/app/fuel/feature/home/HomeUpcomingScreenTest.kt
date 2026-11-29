@@ -145,6 +145,31 @@ class HomeUpcomingScreenTest {
     }
 
     @Test
+    fun `visible badges follow the tile state`() {
+        assertEquals(emptyList<TileBadge>(), ready.items[0].badges())
+        assertEquals(listOf(TileBadge.Saved), ready.items[1].badges())
+        assertEquals(listOf(TileBadge.Race("A"), TileBadge.NeedsInput), ready.items[2].badges())
+        // Enregistrée prime sur « à compléter ».
+        assertEquals(listOf(TileBadge.Saved), UpcomingItem(longRide, 7L, needsInput = true).badges())
+
+        composeRule.setContent { FuelTheme { TileBadges(ready.items[2].badges() + TileBadge.Saved) } }
+        composeRule.onNodeWithText(text(R.string.upcoming_badge_race, "A")).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.upcoming_badge_needs_input)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.upcoming_badge_saved)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `strip tiles keep one height, with or without badges`() {
+        show(ready)
+
+        val heights = listOf("Sortie longue Z2", "Seuil 3 × 12 min", "Trail des Monts").map { name ->
+            composeRule.onNodeWithContentDescription(name, substring = true).fetchSemanticsNode().boundsInRoot.height
+        }
+        assertEquals(heights.toString(), 1, heights.distinct().size)
+        composeRule.onNodeWithContentDescription("Sortie longue Z2", substring = true).assertHeightIsAtLeast(88.dp)
+    }
+
+    @Test
     fun `strip shows three tiles at most, then See all opens the week`() {
         val many = (1..8).map { i ->
             UpcomingItem(workout("$i", "Séance $i", "2026-11-29T0$i:00:00"), savedSessionId = null, needsInput = false)

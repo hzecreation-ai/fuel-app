@@ -76,6 +76,7 @@ object WorkoutProfile {
     private const val MAX_REPS = 50
     private const val MAX_DEPTH = 4
     private const val MAX_SEGMENTS = 300
+    private const val MAX_VISITS = 5_000
     private const val MAX_PERCENT = 300.0
 
     /** Zone (1 à 7) d'une intensité en % FTP. */
@@ -92,7 +93,7 @@ object WorkoutProfile {
     ): List<WorkoutSegment> {
         val out = mutableListOf<WorkoutSegment>()
         val speed = speedMps?.takeIf { it.isFinite() && it > 0 } ?: DEFAULT_SPEED_MPS
-        flatten(doc?.steps.orEmpty(), depth = 0, ftpWatts, speed, out)
+        flatten(doc?.steps.orEmpty(), depth = 0, ftpWatts, speed, out, intArrayOf(MAX_VISITS))
         return out
     }
 
@@ -112,15 +113,17 @@ object WorkoutProfile {
         depth: Int,
         ftp: Double?,
         speed: Double,
-        out: MutableList<WorkoutSegment>
+        out: MutableList<WorkoutSegment>,
+        budget: IntArray
     ) {
         for (step in steps) {
-            if (out.size >= MAX_SEGMENTS) return
+            // Budget d'étapes visitées : des répétitions imbriquées sans étape valide restent bornées (pas 50⁴ tours).
+            if (out.size >= MAX_SEGMENTS || budget[0]-- <= 0) return
             val children = step.steps
             if (!children.isNullOrEmpty()) {
                 if (depth >= MAX_DEPTH) continue
                 val reps = step.reps?.takeIf { it.isFinite() }?.roundToInt()?.coerceIn(1, MAX_REPS) ?: 1
-                repeat(reps) { flatten(children, depth + 1, ftp, speed, out) }
+                repeat(reps) { flatten(children, depth + 1, ftp, speed, out, budget) }
             } else {
                 segmentOf(step, ftp, speed)?.let(out::add)
             }

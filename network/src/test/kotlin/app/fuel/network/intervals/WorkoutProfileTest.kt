@@ -101,6 +101,17 @@ class WorkoutProfileTest {
     }
 
     @Test
+    fun `nested repeats without valid step stay bounded`() {
+        // 4 niveaux × 50 répétitions × 20 étapes sans durée : sans budget, ~10¹¹ tours.
+        val empty = (1..20).joinToString(",") { """{"duration":0}""" }
+        var doc = """{"reps":50,"steps":[$empty]}"""
+        repeat(3) { doc = """{"reps":50,"steps":[$doc,$empty]}""" }
+        val started = System.nanoTime()
+        assertTrue(segments("""{"steps":[$doc]}""").isEmpty())
+        assertTrue((System.nanoTime() - started) < 2_000_000_000L)
+    }
+
+    @Test
     fun `zones, dominant and peak`() {
         assertEquals(1, WorkoutProfile.zoneOf(50.0))
         assertEquals(2, WorkoutProfile.zoneOf(55.0))

@@ -32,6 +32,10 @@
     <string name="upcoming_card_needs_input">À compléter. Appuyer pour compléter la séance.</string>
     <string name="upcoming_card_calculate">Appuyer pour calculer.</string>
     <string name="upcoming_card_race">Course %1$s.</string>
+    <!-- Pastilles visibles de la vignette (le texte lu reste celui des lignes ci-dessus). -->
+    <string name="upcoming_badge_saved">Déjà enregistrée</string>
+    <string name="upcoming_badge_needs_input">À compléter</string>
+    <string name="upcoming_badge_race">Course %1$s</string>
 
     <!-- CA8 : origine des séances. -->
     <string name="origin_intervals">Séance Intervals.icu</string>

@@ -8,10 +8,13 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -43,6 +46,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.fuel.R
@@ -58,7 +62,8 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val TILE_SHAPE = RoundedCornerShape(16.dp)
-private val TILE_WIDTH = 112.dp
+private val TILE_WIDTH = 120.dp
+private val BADGE_SHAPE = RoundedCornerShape(50)
 private val SPOKEN_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("H 'h' mm", Locale.FRANCE)
 
 /** Vignettes affichées dans le bandeau de l'accueil avant « Tout voir » (ticket 026, CA1). */
@@ -84,10 +89,79 @@ internal fun UpcomingStrip(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
+            // Vignettes de même hauteur, qu'elles aient des pastilles ou non.
+            .height(IntrinsicSize.Max)
     ) {
-        items.take(MAX_STRIP_TILES).forEach { item -> WorkoutTile(item, today, onClick = { onOpen(item) }) }
-        SeeAllTile(onSeeAll)
+        items.take(MAX_STRIP_TILES).forEach { item ->
+            WorkoutTile(item, today, onClick = { onOpen(item) }, modifier = Modifier.fillMaxHeight())
+        }
+        SeeAllTile(onSeeAll, Modifier.fillMaxHeight())
     }
+}
+
+/** Pastille visible d'une vignette (ticket 026) : l'état reste aussi dit dans la description (CA4). */
+internal sealed interface TileBadge {
+    data object Saved : TileBadge
+    data object NeedsInput : TileBadge
+    data class Race(val letter: String) : TileBadge
+}
+
+/** Pastilles d'une vignette, dans l'ordre d'affichage : course d'abord, puis l'état (enregistrée prime). */
+internal fun UpcomingItem.badges(): List<TileBadge> = buildList {
+    workout.raceLetter()?.let { add(TileBadge.Race(it)) }
+    when {
+        savedSessionId != null -> add(TileBadge.Saved)
+        needsInput -> add(TileBadge.NeedsInput)
+    }
+}
+
+@Composable
+internal fun TileBadges(badges: List<TileBadge>) {
+    if (badges.isEmpty()) return
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = Modifier.padding(vertical = 4.dp)
+    ) {
+        badges.forEach { TileBadgeChip(it) }
+    }
+}
+
+@Composable
+private fun TileBadgeChip(badge: TileBadge) {
+    val palette = LocalFuelPalette.current
+    val (label, background, content) = when (badge) {
+        TileBadge.Saved -> Triple(
+            stringResource(R.string.upcoming_badge_saved),
+            palette.primaryContainer,
+            palette.onPrimaryContainer
+        )
+
+        TileBadge.NeedsInput -> Triple(
+            stringResource(R.string.upcoming_badge_needs_input),
+            palette.belowTargetContainer,
+            palette.onSurface
+        )
+
+        is TileBadge.Race -> Triple(
+            stringResource(R.string.upcoming_badge_race, badge.letter),
+            // Neutre contrasté : l'ambre (tertiary) reste réservé au ravito.
+            palette.onSurface,
+            palette.surface
+        )
+    }
+    Text(
+        label,
+        fontSize = 10.sp,
+        lineHeight = 12.sp,
+        fontWeight = FontWeight.Medium,
+        color = content,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier
+            .background(background, BADGE_SHAPE)
+            .padding(horizontal = 5.dp, vertical = 1.dp)
+    )
 }
 
 /**
@@ -95,7 +169,7 @@ internal fun UpcomingStrip(
  * Intervals.icu est donnée par l'en-tête de la section). Un seul nœud cliquable lu d'un seul tenant (CA4).
  */
 @Composable
-internal fun WorkoutTile(item: UpcomingItem, today: LocalDate, onClick: () -> Unit) {
+internal fun WorkoutTile(item: UpcomingItem, today: LocalDate, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val palette = LocalFuelPalette.current
     val resources = LocalResources.current
     val workout = item.workout
@@ -125,7 +199,7 @@ internal fun WorkoutTile(item: UpcomingItem, today: LocalDate, onClick: () -> Un
             )
         )
     }.joinToString(" ")
-    TileFrame(spoken, onClick) {
+    TileFrame(spoken, onClick, modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 painterResource(workout.sport.iconRes()),
@@ -141,6 +215,7 @@ internal fun WorkoutTile(item: UpcomingItem, today: LocalDate, onClick: () -> Un
                 modifier = Modifier.padding(start = 6.dp)
             )
         }
+        TileBadges(item.badges())
         WorkoutChart(
             workout.segments,
             Modifier
@@ -152,9 +227,9 @@ internal fun WorkoutTile(item: UpcomingItem, today: LocalDate, onClick: () -> Un
 
 /** Vignette « Tout voir » : ouvre la semaine (CA3). */
 @Composable
-private fun SeeAllTile(onClick: () -> Unit) {
+private fun SeeAllTile(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val palette = LocalFuelPalette.current
-    TileFrame(stringResource(R.string.upcoming_see_all_description), onClick) {
+    TileFrame(stringResource(R.string.upcoming_see_all_description), onClick, modifier) {
         Icon(
             painterResource(R.drawable.ic_week),
             contentDescription = null,
@@ -171,16 +246,22 @@ private fun SeeAllTile(onClick: () -> Unit) {
 }
 
 @Composable
-private fun TileFrame(description: String, onClick: () -> Unit, content: @Composable () -> Unit) {
+private fun TileFrame(
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
     val palette = LocalFuelPalette.current
     Surface(
         shape = TILE_SHAPE,
         color = palette.surface,
         contentColor = palette.onSurface,
         border = BorderStroke(1.dp, palette.outline),
-        modifier = Modifier
+        modifier = modifier
             .width(TILE_WIDTH)
-            .height(88.dp)
+            // 88 dp sans pastille ; la vignette grandit d'une ligne de pastilles au besoin.
+            .heightIn(min = 88.dp)
             .clip(TILE_SHAPE)
             .clickable(role = Role.Button, onClick = onClick)
             .clearAndSetSemantics {
