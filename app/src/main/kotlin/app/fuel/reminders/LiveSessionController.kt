@@ -284,6 +284,30 @@ class LiveSessionController(
         publish(snapshot)
     }
 
+    /**
+     * « Supprimer toutes mes données » (ticket 017, ENF-4) : annule les alarmes et notifications de la séance en
+     * cours, arrête le service, efface le marqueur `live_session`, puis exécute [wipe] **sous le même verrou** : une
+     * alarme arrivée entre-temps attend, puis ne trouve plus de séance.
+     */
+    suspend fun <T> stopAllAndRun(wipe: suspend () -> T): T = mutex.withLock {
+        sessions.activeSession()?.let { session ->
+            load(session)?.let { snapshot -> scheduler.cancel(session.id, snapshot.reminders.map { it.key }) }
+        }
+        device.clear()
+        effects.cancelReminders()
+        _live.value = null
+        effects.syncService(null)
+        wipe()
+    }
+
+    /**
+     * Import (ticket 017) : [block] n'est exécuté, sous le verrou, que si **aucune** séance n'est en cours ou en pause
+     * (ses rappels tournent, l'import la remplacerait) ; `null` sinon.
+     */
+    suspend fun <T> runIfIdle(block: suspend () -> T): T? = mutex.withLock {
+        if (sessions.activeSession() != null) null else block()
+    }
+
     /** Programme l'alarme de test « dans 1 min » (écran Rappels & batterie). */
     fun scheduleTest(): Pair<Long, ReminderScheduler.Mechanism> {
         val at = clock() + TEST_DELAY_MS
