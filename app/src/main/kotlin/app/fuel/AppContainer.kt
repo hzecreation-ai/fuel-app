@@ -6,6 +6,8 @@ import app.fuel.feature.home.UpcomingWorkoutsRepository
 import app.fuel.feature.session.IntervalsPlannedWorkoutSource
 import app.fuel.feature.session.PlannedWorkoutSource
 import app.fuel.feature.session.SessionPrecalculator
+import app.fuel.feature.settings.AppDataManagement
+import app.fuel.feature.settings.DataManagement
 import app.fuel.feature.settings.IntervalsConnectionTester
 import app.fuel.location.AndroidCoarseLocationProvider
 import app.fuel.location.CoarseLocationProvider
@@ -62,6 +64,17 @@ class AppContainer(private val appContext: Context) {
     /** « Tester la connexion » (Réglages > Intervals.icu). */
     val intervalsConnectionTester: IntervalsConnectionTester by lazy {
         IntervalsConnectionTester { credentials, today -> intervalsClient.testConnection(credentials, today) }
+    }
+
+    /**
+     * Export / import et « Supprimer toutes mes données » (ticket 017) : la suppression arrête d'abord les rappels et
+     * le service de la séance en cours, puis vide les caches mémoire (séances Intervals.icu à venir, pré-calculs).
+     */
+    val dataManagement: DataManagement by lazy {
+        AppDataManagement(data.backup, liveSession) {
+            upcomingWorkouts.clear()
+            sessionPrecalculator.clear()
+        }
     }
 
     /** Position approximative ponctuelle pour la météo (ticket 011). */

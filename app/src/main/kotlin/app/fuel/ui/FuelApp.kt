@@ -87,6 +87,9 @@ import app.fuel.feature.session.NewSessionRoute
 import app.fuel.feature.session.NewSessionViewModel
 import app.fuel.feature.session.SessionPrefill
 import app.fuel.feature.settings.AboutScreen
+import app.fuel.feature.settings.ContentResolverFiles
+import app.fuel.feature.settings.DataSettingsRoute
+import app.fuel.feature.settings.DataSettingsViewModel
 import app.fuel.feature.settings.IntervalsSettingsRoute
 import app.fuel.feature.settings.IntervalsSettingsViewModel
 import app.fuel.feature.settings.ProfileRoute
@@ -228,7 +231,8 @@ fun MainScaffold() {
                             onOpenIntervals = { navController.navigate(SETTINGS_INTERVALS_ROUTE) },
                             onOpenAbout = { navController.navigate(SETTINGS_ABOUT_ROUTE) },
                             onOpenReminders = { navController.navigate(SETTINGS_REMINDERS_ROUTE) },
-                            onOpenWatchHelp = { navController.navigate(SETTINGS_WATCH_ROUTE) }
+                            onOpenWatchHelp = { navController.navigate(SETTINGS_WATCH_ROUTE) },
+                            onOpenData = { navController.navigate(SETTINGS_DATA_ROUTE) }
                         )
                     } else if (destination == TopLevelDestination.HOME) {
                         val home: HomeViewModel = viewModel(factory = homeViewModelFactory(appContainer()))
@@ -611,6 +615,17 @@ fun MainScaffold() {
                 )
                 IntervalsSettingsRoute(viewModel, onBack = { navController.popBackStack() })
             }
+            composable(SETTINGS_DATA_ROUTE) {
+                // Ticket 017 : export / import (sélecteur système) et suppression totale.
+                val container = appContainer()
+                val resolver = LocalContext.current.applicationContext.contentResolver
+                val viewModel: DataSettingsViewModel = viewModel(
+                    factory = viewModelFactory {
+                        initializer { DataSettingsViewModel(container.dataManagement, ContentResolverFiles(resolver)) }
+                    }
+                )
+                DataSettingsRoute(viewModel, onBack = { navController.popBackStack() })
+            }
             composable(SETTINGS_ABOUT_ROUTE) {
                 AboutScreen(onBack = { navController.popBackStack() })
             }
@@ -797,6 +812,7 @@ private fun recordFeedbackRoute(sessionId: Long): String = "history/session/$ses
 
 private const val SETTINGS_REMINDERS_ROUTE = "settings/reminders"
 private const val SETTINGS_WATCH_ROUTE = "settings/watch"
+private const val SETTINGS_DATA_ROUTE = "settings/data"
 private const val FUELING_ROUTE = "home/fueling/{$ARG_SESSION_ID}?$ARG_TEMPLATE={$ARG_TEMPLATE}"
 
 private fun fuelingRoute(sessionId: Long, templateId: Long? = null): String =
