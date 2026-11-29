@@ -116,6 +116,30 @@ Préparation : APK debug installé ; Réglages › Rappels & batterie tout au ve
 
 Si des retards > 1 min apparaissent : rejouer avec la variante B (`AlarmVariant.ALARM_CLOCK`, ADR 003) et le signaler.
 
+## Recette PO (29/11/2026)
+Recette métier des trois décisions du développeur, d'après le code (`feature/live/LiveSessionModel.progress`, `reminders/LiveSessionController.reschedule`). Les essais sur appareil (protocole ci-dessus) restent à faire.
+
+### 1. Cumuls « réalisé » pendant la séance : **à corriger** (deux points bloquants, un point à trancher par le porteur)
+Constat dans le code : réalisé = prises `TAKEN` + **toute** la piste hydratation (eau, mais aussi glucides et sodium de la boisson) × fraction du temps écoulé ; cible = débit × temps écoulé ; « OK » à ± débit × intervalle.
+- **Bloquant — eau « En retard » quand aucun plan de boisson n'est imposé.** Si la piste n'est pas prévue (sortie < 60–75 min, « buvez selon la soif », ticket 028), l'eau réalisée vaut 0 (les boissons ne sont plus dans les prises) alors que la cible reste `targetWaterMlph` × temps : l'écran affiche « En retard » en continu. C'est contraire au message « la soif reste le guide » et pousse à boire plus que la soif sur une sortie courte : risque d'excès d'eau (R5 ; boire selon la soif est la recommandation de référence quand la perte est modeste — ACSM 2007 et position de consensus hyponatrémie, Hew-Butler 2015). **Correction** : sans piste prévue, ligne Eau sans état « OK / En retard » (texte « À la soif ») ; idem sodium si sa seule source est la boisson. Ajouter un test.
+- **Bloquant — la part « boisson » n'est pas réalisée, elle est supposée.** Compter la piste au prorata du temps rend l'eau toujours « OK » par construction, même si le sportif n'a rien bu, et gonfle les glucides et le sodium « réalisés » (sur vélo, la boisson d'effort peut fournir une grande part des glucides). Ce n'est pas faux comme estimation, mais l'afficher comme « réalisé » avec un état « OK » est trompeur. **Correction minimale** : écrire que c'est une estimation (ex. « Eau ~600 mL · au rythme prévu », sans état OK/En retard pour l'eau) ; pour glucides et sodium, l'état doit être calculé sur les **prises confirmées** et la part boisson affichée à part ou marquée « dont boisson estimée ». À la fin de séance, l'historique (HIS-1 CA2) doit garder la même distinction (part boisson = estimation, corrigeable au ressenti 016, ex. « bidons bus : 2 / 3 »).
+- **À trancher par le porteur** : à terme, confirmer réellement la boisson (action « Bidon 1 fini ? Oui / Pas fini » sur le rappel « Bidon 1 à finir » du 028) plutôt qu'une estimation. Proposition PO : ticket séparé, après le MVP de 015.
+- **Amélioration conseillée (non bloquante)** : une cible linéaire (débit × temps depuis 0) affiche « En retard » avant la 1ʳᵉ prise si celle-ci est tardive (usage courant : pas de gel avant 20–45 min). Cible plus juste et plus compréhensible : **cumul prévu des prises déjà échues**, « En retard » s'il reste au moins une prise échue non prise en plus de la prise courante. La tolérance « une prise » actuelle est acceptable en attendant.
+- Pas d'alerte de sécurité « En avance » sur les glucides : acceptable ici (le plan est déjà borné en amont par le moteur) ; « En avance » reste en gris neutre, c'est bien.
+
+### 2. Prise échue depuis plus de 5 min à la reprogrammation ⇒ `MISSED` sans notification : **validé, avec deux compléments**
+- Ne pas rattraper les prises en retard est le bon choix de sécurité : notifier d'un coup 2 ou 3 prises après un redémarrage inciterait à enchaîner plusieurs gels, cause classique de troubles digestifs (R5 ; tolérance digestive liée à la quantité ingérée d'un coup, Jeukendrup 2014 / Costa 2017 — fourchette publiée). Seuil de 5 min : choix du projet, raisonnable.
+- **Complément 1** : à la réouverture de l'écran, un message court « 2 prises manquées pendant l'interruption — ne pas les rattraper, reprenez au rythme prévu ».
+- **Complément 2** : une prise `MISSED` doit rester corrigeable en « Pris » (le sportif a souvent mangé sans le téléphone), au moins depuis la liste « Prises » ou le ressenti 016 / HIS-1 CA3, sinon le réalisé est sous-estimé. Si non fait dans 015, le noter dans 016.
+
+### 3. Notification permanente avec l'heure de la prochaine prise (« à 12:15 ») : **validé**
+L'écran « Séance en cours » garde le compte à rebours ; la notification permanente n'est qu'un repère. Une montre Garmin affiche l'heure du jour, donc « à 12:15 » se compare d'un coup d'œil, et c'est la bonne réponse à ENF-8. Les rappels de prise eux-mêmes (qui sont ceux relayés sur la montre) ne sont pas concernés.
+
+### Décision PO
+Ticket **non recevable en l'état** sur le point 1 (deux corrections bloquantes, textes et tests associés) ; points 2 et 3 validés (compléments du point 2 : message de reprise souhaité dans 015, correction `MISSED` → « Pris » possible dans 016). À faire relire par un professionnel qualifié avant publication (Q12) : les messages liés à la boisson (« à la soif », estimation). Le porteur tranche la confirmation réelle des bidons et le modèle de cible (linéaire ou par prises échues).
+
+> Chef de projet : le porteur a ensuite tranché (section suivante) — l'appli prescrit, elle ne vérifie pas la consommation ; les points « boisson supposée » et « confirmation du bidon » du PO sont écartés, le cas « sans plan de boisson » est corrigé (« À la soif »).
+
 ## Décision du porteur (29/11/2026)
 L'appli dit à l'athlète ce qu'il doit faire ; elle ne vérifie pas s'il l'a fait. La cible reste linéaire (débit × temps écoulé). La boisson reste une estimation au rythme prévu (piste hydratation au prorata du temps), sans confirmation « bidon fini ». Sans plan de boisson (sortie courte, « à la soif »), l'eau n'a ni cible ni état : l'écran affiche « À la soif » ; de même pour le sodium quand aucune prise n'en apporte (il ne viendrait que de la boisson).
 

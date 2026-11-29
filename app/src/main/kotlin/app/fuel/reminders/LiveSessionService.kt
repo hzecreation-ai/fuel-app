@@ -39,6 +39,8 @@ class LiveSessionService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val snapshot = controller.live.value
         // startForegroundService impose d'appeler startForeground, même si l'on s'arrête aussitôt.
+        // M7 (revue 015) : si le premier plan est refusé lors d'une relance START_STICKY, reschedule() n'est pas
+        // appelé dans ce processus ; impact faible, les alarmes restent la source de vérité (relues à l'ouverture).
         if (!enterForeground(snapshot)) return START_NOT_STICKY
         running = true
         if (snapshot == null) {
