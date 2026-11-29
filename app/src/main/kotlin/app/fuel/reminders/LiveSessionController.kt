@@ -91,7 +91,8 @@ open class LiveSessionDevice(context: Context) {
 
     open fun owns(sessionId: Long): Boolean = prefs.getLong(KEY_SESSION, NONE) == sessionId
 
-    open fun mark(sessionId: Long) = prefs.edit { putLong(KEY_SESSION, sessionId) }
+    // Écriture synchrone (M1) : le marqueur doit être sur disque avant que le processus puisse être tué.
+    open fun mark(sessionId: Long) = prefs.edit(commit = true) { putLong(KEY_SESSION, sessionId) }
 
     open fun clear() = prefs.edit { remove(KEY_SESSION) }
 
@@ -141,7 +142,9 @@ class LiveSessionController(
         }
         val session = sessions.get(sessionId)
         if (session == null || session.status != SessionStatus.PLANNED) return StartResult.NotStartable
-        val started = session.copy(
+        // I1 : intervalle, rythme d'hydratation et option « gorgées » figés dans la séance au démarrage.
+        val profile = runCatching { profiles.current() }.getOrDefault(UserProfile())
+        val started = LiveReminders.frozen(session, profile).copy(
             status = SessionStatus.RUNNING,
             startedAt = clock(),
             pausedAt = null,
@@ -156,8 +159,17 @@ class LiveSessionController(
         StartResult.Started
     }
 
-    override suspend fun pause(): Unit = mutex.withLock {
+    override suspend fun pause() = pause(expectedSessionId = null)
+
+    override suspend fun resume() = resume(expectedSessionId = null)
+
+    /**
+     * Pause ; [expectedSessionId] non nul (action « Pause » d'une notification, M4) : sans effet si ce n'est pas la
+     * séance active (notification d'une séance terminée restée affichée).
+     */
+    suspend fun pause(expectedSessionId: Long?): Unit = mutex.withLock {
         val snapshot = activeSnapshot() ?: return
+        if (expectedSessionId != null && snapshot.session.id != expectedSessionId) return
         val session = snapshot.session
         if (session.status != SessionStatus.RUNNING) return
         scheduler.cancel(session.id, snapshot.reminders.map { it.key })
@@ -166,8 +178,10 @@ class LiveSessionController(
         publish(snapshot.copy(session = paused))
     }
 
-    override suspend fun resume(): Unit = mutex.withLock {
+    /** Reprise ; [expectedSessionId] : comme pour [pause]. */
+    suspend fun resume(expectedSessionId: Long?): Unit = mutex.withLock {
         val snapshot = activeSnapshot() ?: return
+        if (expectedSessionId != null && snapshot.session.id != expectedSessionId) return
         val session = snapshot.session
         if (session.status != SessionStatus.PAUSED) return
         val pauseStart = session.pausedAt ?: clock()
@@ -196,7 +210,7 @@ class LiveSessionController(
         val snapshot = activeSnapshot() ?: return
         if (snapshot.session.id != sessionId || snapshot.session.status != SessionStatus.RUNNING) return
         val reminder = snapshot.reminders.firstOrNull { it.key == key } ?: return
-        val updated = fire(snapshot, reminder)
+        val updated = fireOrMiss(snapshot, reminder)
         // Fenêtre glissante des ≈ 50 prochaines alarmes (note du ticket 007).
         scheduleUpcoming(updated)
         publish(updated)
@@ -207,7 +221,7 @@ class LiveSessionController(
         var snapshot = activeSnapshot() ?: return
         val due = ReminderPlan.due(snapshot.session, snapshot.reminders, snapshot.statuses, clock())
         if (due.isEmpty()) return
-        for (reminder in due) snapshot = fire(snapshot, reminder)
+        for (reminder in due) snapshot = fireOrMiss(snapshot, reminder)
         publish(snapshot)
     }
 
@@ -254,24 +268,11 @@ class LiveSessionController(
         }
         var snapshot = load(session) ?: return
         if (session.status == SessionStatus.RUNNING) {
-            val now = clock()
-            for (reminder in ReminderPlan.due(session, snapshot.reminders, snapshot.statuses, now)) {
-                val planned = ReminderPlan.plannedWallMs(session, reminder.offsetSec)
-                snapshot = if (now - planned > ReminderPlan.CATCH_UP_LIMIT_MS) {
-                    sessions.setIntakeStatus(reminder.intakeId!!, IntakeStatus.MISSED, actedAt = null)
-                    reload(snapshot) ?: snapshot
-                } else {
-                    fire(snapshot, reminder)
-                }
+            for (reminder in ReminderPlan.due(session, snapshot.reminders, snapshot.statuses, clock())) {
+                snapshot = fireOrMiss(snapshot, reminder)
             }
             scheduleUpcoming(snapshot)
         }
-        publish(snapshot)
-    }
-
-    /** Rafraîchit l'état publié (service relancé par le système, sans état en mémoire). */
-    suspend fun refresh(): Unit = mutex.withLock {
-        val snapshot = activeSnapshot()
         publish(snapshot)
     }
 
@@ -279,6 +280,25 @@ class LiveSessionController(
     fun scheduleTest(): Pair<Long, ReminderScheduler.Mechanism> {
         val at = clock() + TEST_DELAY_MS
         return at to scheduler.scheduleTest(at)
+    }
+
+    /**
+     * Règle des 5 min (recette PO point 2, M2), appliquée partout (alarme, minuterie, reprogrammation) : un rappel
+     * qui arrive trop tard n'est pas notifié ; la prise passe `MISSED` (« ne pas rattraper, reprenez au rythme
+     * prévu »), un rappel de boisson seul est ignoré. En mode dégradé, la fenêtre `setWindow` (≈ 10 min) est tolérée.
+     */
+    private suspend fun fireOrMiss(snapshot: LiveSnapshot, reminder: LiveReminder): LiveSnapshot {
+        val late = clock() - ReminderPlan.plannedWallMs(snapshot.session, reminder.offsetSec)
+        val limit = if (scheduler.canScheduleExact()) {
+            ReminderPlan.CATCH_UP_LIMIT_MS
+        } else {
+            ReminderPlan.DEGRADED_CATCH_UP_LIMIT_MS
+        }
+        if (late <= limit) return fire(snapshot, reminder)
+        val id = reminder.intakeId ?: return snapshot
+        if (snapshot.statuses[id] != IntakeStatus.PENDING) return snapshot
+        sessions.setIntakeStatus(id, IntakeStatus.MISSED, actedAt = null)
+        return reload(snapshot) ?: snapshot
     }
 
     private suspend fun fire(snapshot: LiveSnapshot, reminder: LiveReminder): LiveSnapshot {

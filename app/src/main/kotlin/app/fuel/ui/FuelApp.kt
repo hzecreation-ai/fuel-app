@@ -28,7 +28,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -95,7 +94,9 @@ import app.fuel.feature.settings.openAppNotificationSettings
 import app.fuel.reminders.ReminderNotifications
 import app.fuel.reminders.StartResult
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Onglets de la barre du bas (architecture §7). */
 enum class TopLevelDestination(
@@ -775,23 +776,28 @@ private fun TrackUnsaved(entryId: String, hasUnsavedChanges: Boolean, registry: 
 @Composable
 private fun rememberStartSession(container: AppContainer, navController: NavHostController): (Long) -> Unit {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val otherMessage = stringResource(R.string.live_start_other)
     val failedMessage = stringResource(R.string.live_start_failed)
     var pendingStart by rememberSaveable { mutableStateOf<Long?>(null) }
     val start: (Long) -> Unit = { sessionId ->
-        scope.launch {
-            when (val result = container.liveSession.start(sessionId)) {
-                StartResult.Started -> navController.navigate(liveRoute(sessionId)) {
-                    popUpTo(TopLevelDestination.HOME.route)
-                }
+        // I2 : démarrage dans la portée de l'appli, pour qu'il aille à son terme même si l'écran est quitté ou
+        // recréé pendant l'écriture ; seule la navigation revient sur le thread principal.
+        container.appScope.launch {
+            val result = container.liveSession.start(sessionId)
+            withContext(Dispatchers.Main) {
+                when (result) {
+                    StartResult.Started -> navController.navigate(liveRoute(sessionId)) {
+                        popUpTo(TopLevelDestination.HOME.route)
+                    }
 
-                is StartResult.OtherActive -> {
-                    Toast.makeText(context, otherMessage, Toast.LENGTH_LONG).show()
-                    navController.navigate(liveRoute(result.sessionId)) { popUpTo(TopLevelDestination.HOME.route) }
-                }
+                    is StartResult.OtherActive -> {
+                        Toast.makeText(context.applicationContext, otherMessage, Toast.LENGTH_LONG).show()
+                        navController.navigate(liveRoute(result.sessionId)) { popUpTo(TopLevelDestination.HOME.route) }
+                    }
 
-                StartResult.NotStartable -> Toast.makeText(context, failedMessage, Toast.LENGTH_LONG).show()
+                    StartResult.NotStartable ->
+                        Toast.makeText(context.applicationContext, failedMessage, Toast.LENGTH_LONG).show()
+                }
             }
         }
     }

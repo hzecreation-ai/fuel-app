@@ -32,6 +32,9 @@ object ReminderPlan {
     /** Au-delà de ce retard, une prise rattrapée (redémarrage, alarme perdue) est déclarée manquée sans notification. */
     const val CATCH_UP_LIMIT_MS = 5 * 60_000L
 
+    /** Mode dégradé (`setWindow`, fenêtre portée à 10 min par Android 12+) : 10 min de fenêtre + 5 min. */
+    const val DEGRADED_CATCH_UP_LIMIT_MS = 15 * 60_000L
+
     /**
      * Alarmes programmées à la fois (note du ticket 007) : Android limite le nombre d'alarmes en attente par appli
      * (≈ 500) alors qu'un échéancier peut compter 600 prises. Les suivantes sont programmées au fil des déclenchements.

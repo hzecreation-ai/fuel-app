@@ -52,10 +52,6 @@ class ReminderScheduler(
         }
     }
 
-    /** Vrai si l'alarme du rappel [key] est programmée (PendingIntent existant). */
-    fun isScheduled(sessionId: Long, key: String): Boolean =
-        alarmIntent(sessionId, key, PendingIntent.FLAG_NO_CREATE) != null
-
     private fun set(plannedWall: Long, operation: PendingIntent): Mechanism {
         val nowWall = wallClock()
         val triggerElapsed = elapsedClock() + (plannedWall - nowWall).coerceAtLeast(0)

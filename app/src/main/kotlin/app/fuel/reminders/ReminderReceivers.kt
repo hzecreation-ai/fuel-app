@@ -60,9 +60,10 @@ class NotificationActionReceiver : BroadcastReceiver() {
                 runAsync(context) { it.decide(sessionId, intakeId, status) }
             }
 
-            ACTION_PAUSE -> runAsync(context) { if (it.live.value?.session?.id in setOf(null, sessionId)) it.pause() }
+            // M4 : sans effet si la notification vient d'une autre séance que la séance active.
+            ACTION_PAUSE -> runAsync(context) { it.pause(expectedSessionId = sessionId) }
 
-            ACTION_RESUME -> runAsync(context) { if (it.live.value?.session?.id in setOf(null, sessionId)) it.resume() }
+            ACTION_RESUME -> runAsync(context) { it.resume(expectedSessionId = sessionId) }
         }
     }
 
