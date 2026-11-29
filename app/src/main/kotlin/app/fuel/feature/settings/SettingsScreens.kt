@@ -55,13 +55,14 @@ import app.fuel.feature.profile.SweatSection
 import app.fuel.ui.components.SubScreen
 import kotlinx.coroutines.launch
 
-/** Onglet Réglages (architecture §7) ; les autres entrées arrivent avec leurs tickets (015, 017, 018, 019). */
+/** Onglet Réglages (architecture §7) ; les autres entrées arrivent avec leurs tickets (017, 019). */
 @Composable
 fun SettingsScreen(
     onOpenProfile: () -> Unit,
     onOpenAbout: () -> Unit,
-    debugExtra: @Composable () -> Unit = {},
-    onOpenIntervals: () -> Unit = {}
+    onOpenIntervals: () -> Unit = {},
+    onOpenReminders: () -> Unit = {},
+    onOpenWatchHelp: () -> Unit = {}
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text(
@@ -76,6 +77,11 @@ fun SettingsScreen(
         // Ticket 018 : connexion Intervals.icu (clé API dans le coffre chiffré).
         SettingsEntry(R.string.settings_intervals, R.string.settings_intervals_summary, onOpenIntervals)
         HorizontalDivider()
+        // Ticket 015 : diagnostic des rappels (ADR 003) et aide au relais sur la montre / le compteur (RAP-2 CA3).
+        SettingsEntry(R.string.settings_reminders, R.string.settings_reminders_summary, onOpenReminders)
+        HorizontalDivider()
+        SettingsEntry(R.string.settings_watch_help, R.string.settings_watch_help_summary, onOpenWatchHelp)
+        HorizontalDivider()
         // PRO-4 : information seulement (métrique seul au MVP).
         ListItem(
             headlineContent = { Text(stringResource(R.string.settings_units)) },
@@ -83,7 +89,6 @@ fun SettingsScreen(
         )
         HorizontalDivider()
         SettingsEntry(R.string.settings_about, R.string.settings_about_summary, onOpenAbout)
-        debugExtra()
     }
 }
 

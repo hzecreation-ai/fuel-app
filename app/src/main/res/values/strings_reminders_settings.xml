@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Réglages › Rappels & batterie, aide montre / compteur (ticket 015, ADR 003, architecture §8.3 et §9). -->
+<resources>
+    <string name="settings_reminders">Rappels &amp; batterie</string>
+    <string name="settings_reminders_summary">Autorisations, batterie, tester un rappel</string>
+    <string name="settings_watch_help">Rappels sur ma montre / mon compteur</string>
+    <string name="settings_watch_help_summary">Relayer les rappels de prise</string>
+
+    <string name="reminders_title">Rappels &amp; batterie</string>
+    <string name="reminders_status_ok">Les rappels sont prêts.</string>
+    <string name="reminders_status_degraded">Fiabilité réduite : des rappels peuvent manquer ou arriver en retard.</string>
+    <string name="reminders_perm_notifications">Notifications</string>
+    <string name="reminders_notifications_ok">Autorisées</string>
+    <string name="reminders_notifications_ko">Bloquées : aucun rappel ne s\'affichera</string>
+    <string name="reminders_perm_exact">Alarmes et rappels</string>
+    <string name="reminders_exact_ok">Autorisées : rappels à l\'heure</string>
+    <string name="reminders_exact_ko">Refusées : rappels jusqu\'à 10 min en retard</string>
+    <string name="reminders_perm_battery">Optimisation de la batterie</string>
+    <string name="reminders_battery_ok">Désactivée pour l\'appli</string>
+    <string name="reminders_battery_ko">Active : le téléphone peut retarder les rappels</string>
+    <string name="reminders_fix">Régler</string>
+    <string name="reminders_fix_for">Régler : %1$s</string>
+
+    <string name="reminders_samsung_title">Téléphone Samsung</string>
+    <string name="reminders_brand_title">Batterie du téléphone</string>
+    <string name="reminders_brand_intro">Certains téléphones mettent les applis en veille. Sur un Samsung, par exemple :</string>
+    <string name="reminders_samsung_steps">1. Infos de l\'appli › Batterie : choisissez « Non restreinte ».\n2. Paramètres › Batterie › Limites d\'utilisation en arrière-plan › Applis jamais en veille : ajoutez l\'appli.\n3. Si l\'appli figure dans « Applis en veille » ou « Applis en veille prolongée », retirez-la.\nLes intitulés peuvent varier selon la version du téléphone.</string>
+    <string name="reminders_open_app_settings">Ouvrir les infos de l\'appli</string>
+
+    <string name="reminders_test_title">Tester un rappel</string>
+    <string name="reminders_test_intro">Programmez un rappel, verrouillez le téléphone et attendez : il doit sonner et vibrer comme pendant une séance.</string>
+    <string name="reminders_test_button">Tester un rappel dans 1 min</string>
+    <string name="reminders_test_scheduled">Rappel de test prévu à %1$s.</string>
+    <string name="reminders_test_scheduled_degraded">Rappel de test prévu vers %1$s (fiabilité réduite : jusqu\'à 10 min de retard).</string>
+
+    <string name="watch_help_title">Voir les rappels sur ma montre / mon compteur</string>
+    <string name="watch_intro">Les rappels de prise sont des notifications du téléphone. L\'appli qui accompagne votre montre ou votre compteur peut les afficher : il n\'y a rien à connecter dans cette appli.</string>
+    <string name="watch_garmin_title">Avec Garmin Connect</string>
+    <string name="watch_garmin_step1">1. Sur le téléphone, ouvrez Garmin Connect et choisissez votre montre ou votre compteur.</string>
+    <string name="watch_garmin_step2">2. Ouvrez le réglage des notifications du téléphone (souvent « Notifications intelligentes ») et activez-les, aussi pendant une activité.</string>
+    <string name="watch_garmin_step3">3. Dans la liste des applis dont les notifications sont transmises, autorisez cette appli.</string>
+    <string name="watch_garmin_step4">4. Gardez la montre ou le compteur connecté au téléphone en Bluetooth pendant la sortie.</string>
+    <string name="watch_phone_title">Côté téléphone</string>
+    <string name="watch_phone_text">Laissez actif le canal « Prises » : c\'est lui qui est relayé. Le canal « Séance en cours » (chrono, sans son) peut être coupé dans l\'appli de la montre pour ne pas l\'encombrer.</string>
+    <string name="watch_open_notifications">Réglages des notifications de l\'appli</string>
+    <string name="watch_other_title">Autres marques</string>
+    <string name="watch_other_text">Cherchez le réglage des notifications du téléphone dans l\'appli de votre montre ou de votre compteur et autorisez cette appli.</string>
+    <string name="watch_tip">Avant une longue sortie, faites un essai avec « Tester un rappel dans 1 min », montre au poignet.</string>
+</resources>
