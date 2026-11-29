@@ -45,13 +45,14 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
      * plafond conseillé × durée), ou 1 200 mL/h × durée sans estimation ; sodium ≤ min(cible + 10 %, 1 500 mg/h ×
      * durée), ou 1 500 mg/h × durée sans estimation.
      *
-     * 1. Eau (avec estimation) : boissons, la plus grande d'abord.
+     * 1. Eau (avec estimation) : boissons, la plus grande d'abord ; sautée pour une sortie courte (< 60 min,
+     *    ticket 028 : pas de boisson imposée).
      * 2. Glucides : produits sans eau, puis boissons si les solides ne suffisent pas ; au-delà de 60 g/h, les
      *    produits contenant du fructose passent en premier ; enfin un dernier ajout permis s'il rapproche de la
      *    cible **sans dépasser les plafonds**.
      * 3. Sodium (avec estimation) : produits sodés sans glucides ni eau (pastilles), même règle.
-     * Unités entières pour les solides, ½ bidon pour les boissons (BUG-030) ; chaque solide est essayé en premier à
-     * l'étape glucides. Les raisons d'échec sont dans [PlanProposal.issues].
+     * Unités entières pour les solides, pas de 250 mL pour les boissons (ticket 028) ; chaque solide est essayé
+     * en premier à l'étape glucides. Les raisons d'échec sont dans [PlanProposal.issues].
      */
     fun proposePlan(favorites: List<FuelItem>, targets: CompositionTargets): EngineResult<PlanProposal> {
         val errors = (validateTargets(targets) + validateItems(favorites)).distinct()
@@ -103,7 +104,9 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
         val carbStepCaps = caps(carbsCap, sodiumCap)
         val sodiumStepCaps = caps(carbsCap, sodiumUpper)
 
-        if (hydration != null) {
+        // Ticket 028, CA5 : sortie courte, pas de boisson imposée (on boit selon la soif) — étape eau sautée.
+        val shortSession = hours * MINUTES_PER_HOUR < parameters.minDrinkPlanMinutes - EPSILON
+        if (hydration != null && !shortSession) {
             val waterTarget = hydration.values.waterMlPerHour * hours
             val drinks = ordered.filter { it.isDrink }.sortedWith(compareBy({ -it.waterMl }, { it.id }))
             if (drinks.isEmpty()) {
@@ -173,7 +176,7 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
         return EngineResult.Success(PlanProposal(lines, evaluateValid(lines, targets), issues.toList()))
     }
 
-    /** Ajouts comptés en pas : ½ bidon pour une boisson (BUG-030, remplace l'hypothèse « bidons entiers »), 1 sinon. */
+    /** Ajouts comptés en pas : 250 mL pour une boisson (ticket 028 ; ½ bidon avant, BUG-030), 1 unité sinon. */
     private inner class ProposalState(private val favorites: List<FuelItem>, private val maxUnits: Int) {
         private val counts = LinkedHashMap<String, Int>().apply { favorites.forEach { put(it.id, 0) } }
         var units = 0.0
@@ -192,7 +195,7 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
             limitReached = saved.limitReached
         }
 
-        fun stepOf(item: FuelItem): Double = if (item.isDrink) DRINK_STEP else 1.0
+        fun stepOf(item: FuelItem): Double = if (item.isDrink) parameters.drinkStepMl / item.waterMl else 1.0
 
         fun lines(): List<PlanLine> = favorites.mapNotNull { item ->
             val count = counts.getValue(item.id)
@@ -380,7 +383,6 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
         const val ML_PER_LITER = 1_000.0
         const val EPSILON = 1e-9
 
-        /** Pas d'ajout d'une boisson dans une proposition : ½ bidon (BUG-030). */
-        const val DRINK_STEP = 0.5
+        const val MINUTES_PER_HOUR = 60.0
     }
 }

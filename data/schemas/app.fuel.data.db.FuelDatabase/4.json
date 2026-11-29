@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 4,
-    "identityHash": "212a0313c4910094955a3d9d7e91174c",
+    "identityHash": "46604d06b5068949c33671b6e09edbd3",
     "entities": [
       {
         "tableName": "product",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `type` TEXT NOT NULL, `carbsG` REAL NOT NULL, `sodiumMg` REAL, `volumeMl` REAL, `caffeineMg` REAL, `isFavorite` INTEGER NOT NULL, `isBuiltIn` INTEGER NOT NULL, `builtInKey` TEXT, `deletedAt` INTEGER, `fructoseRatio` REAL, `icon` TEXT, `accent` TEXT)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `type` TEXT NOT NULL, `carbsG` REAL NOT NULL, `sodiumMg` REAL, `volumeMl` REAL, `caffeineMg` REAL, `isFavorite` INTEGER NOT NULL, `isBuiltIn` INTEGER NOT NULL, `builtInKey` TEXT, `deletedAt` INTEGER, `fructoseRatio` REAL)",
         "fields": [
           {
             "fieldPath": "id",
@@ -73,16 +73,6 @@
             "fieldPath": "fructoseRatio",
             "columnName": "fructoseRatio",
             "affinity": "REAL"
-          },
-          {
-            "fieldPath": "icon",
-            "columnName": "icon",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "accent",
-            "columnName": "accent",
-            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -213,7 +203,7 @@
       },
       {
         "tableName": "session",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sport` TEXT NOT NULL, `plannedStartAt` INTEGER NOT NULL, `durationMin` INTEGER NOT NULL, `distanceKm` REAL, `elevationGainM` REAL, `intensityMode` TEXT NOT NULL, `intensityValue1` REAL, `intensityValue2` REAL, `intensityLevel` TEXT, `tempC` REAL, `humidityPct` REAL, `weatherSource` TEXT NOT NULL, `status` TEXT NOT NULL, `startedAt` INTEGER, `pausedAt` INTEGER, `endedAt` INTEGER, `pausedTotalMs` INTEGER NOT NULL, `origin` TEXT NOT NULL, `originExternalId` TEXT, `originName` TEXT, `inputsJson` TEXT NOT NULL, `engineVersion` INTEGER NOT NULL, `paramsJson` TEXT NOT NULL, `targetCarbsGph` REAL NOT NULL, `targetCarbsTotalG` REAL NOT NULL, `targetWaterMlph` REAL NOT NULL, `targetSodiumMgph` REAL NOT NULL, `calcDetailsJson` TEXT NOT NULL, `intakeIntervalMin` INTEGER)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sport` TEXT NOT NULL, `plannedStartAt` INTEGER NOT NULL, `durationMin` INTEGER NOT NULL, `distanceKm` REAL, `elevationGainM` REAL, `intensityMode` TEXT NOT NULL, `intensityValue1` REAL, `intensityValue2` REAL, `intensityLevel` TEXT, `tempC` REAL, `humidityPct` REAL, `weatherSource` TEXT NOT NULL, `status` TEXT NOT NULL, `startedAt` INTEGER, `pausedAt` INTEGER, `endedAt` INTEGER, `pausedTotalMs` INTEGER NOT NULL, `origin` TEXT NOT NULL, `originExternalId` TEXT, `originName` TEXT, `inputsJson` TEXT NOT NULL, `engineVersion` INTEGER NOT NULL, `paramsJson` TEXT NOT NULL, `targetCarbsGph` REAL NOT NULL, `targetCarbsTotalG` REAL NOT NULL, `targetWaterMlph` REAL NOT NULL, `targetSodiumMgph` REAL NOT NULL, `calcDetailsJson` TEXT NOT NULL, `intakeIntervalMin` INTEGER, `hydrationRhythmMin` INTEGER)",
         "fields": [
           {
             "fieldPath": "id",
@@ -380,6 +370,11 @@
           {
             "fieldPath": "intakeIntervalMin",
             "columnName": "intakeIntervalMin",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "hydrationRhythmMin",
+            "columnName": "hydrationRhythmMin",
             "affinity": "INTEGER"
           }
         ],
@@ -689,7 +684,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '212a0313c4910094955a3d9d7e91174c')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '46604d06b5068949c33671b6e09edbd3')"
     ]
   }
 }

@@ -54,6 +54,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fuel.R
 import app.fuel.data.model.ProductSnapshot
+import app.fuel.data.model.Sport
+import app.fuel.data.model.UserProfile
+import app.fuel.engine.schedule.HydrationTrack
 import app.fuel.engine.schedule.IntakeLabeler
 import app.fuel.engine.schedule.IntakeSchedule
 import app.fuel.engine.schedule.ScheduledIntake
@@ -69,6 +72,8 @@ data class ScheduleActions(
     val onIntervalText: (String) -> Unit = {},
     val onRegenerate: () -> Unit = {},
     val onSaveDefaultInterval: () -> Unit = {},
+    val onRhythm: (Int) -> Unit = {},
+    val onSaveDefaultRhythm: () -> Unit = {},
     val onMove: (Int, Int) -> Boolean = { _, _ -> false },
     val onRemove: (Int) -> Unit = {},
     val onAdd: (String, Double, Int) -> Boolean = { _, _, _ -> false },
@@ -89,6 +94,8 @@ fun ScheduleRoute(viewModel: ScheduleViewModel, onExit: () -> Unit, onStart: (()
             onIntervalText = viewModel::setIntervalText,
             onRegenerate = { viewModel.generate() },
             onSaveDefaultInterval = viewModel::saveIntervalAsDefault,
+            onRhythm = viewModel::setRhythm,
+            onSaveDefaultRhythm = viewModel::saveRhythmAsDefault,
             onMove = viewModel::move,
             onRemove = { viewModel.remove(it) },
             onAdd = viewModel::add,
@@ -118,6 +125,7 @@ fun ScheduleContent(state: ScheduleUiState, actions: ScheduleActions) {
                 ScheduleMessage.SAVED -> R.string.schedule_saved
                 ScheduleMessage.WRITE_FAILED -> R.string.schedule_write_failed
                 ScheduleMessage.DEFAULT_INTERVAL_SAVED -> R.string.schedule_default_saved
+                ScheduleMessage.DEFAULT_RHYTHM_SAVED -> R.string.schedule_default_rhythm_saved
             }
         )
         scope.launch { snackbar.showSnackbar(text) }
@@ -151,7 +159,7 @@ fun ScheduleContent(state: ScheduleUiState, actions: ScheduleActions) {
     schedule?.intakes?.firstOrNull { it.index == moving }?.let { intake ->
         MoveDialog(state, intake, actions) { moving = 0 }
     }
-    if (adding && schedule != null && state.lines.isNotEmpty()) {
+    if (adding && schedule != null && state.addableLines.isNotEmpty()) {
         AddDialog(state, actions) { adding = false }
     }
 
@@ -221,7 +229,7 @@ fun ScheduleContent(state: ScheduleUiState, actions: ScheduleActions) {
                     onRemove = { actions.onRemove(intake.index) }
                 )
             }
-            if (state.editable) {
+            if (state.editable && state.addableLines.isNotEmpty()) {
                 OutlinedButton(
                     onClick = {
                         actions.onClearEditErrors()
@@ -234,7 +242,98 @@ fun ScheduleContent(state: ScheduleUiState, actions: ScheduleActions) {
                 ) { Text(stringResource(R.string.schedule_add)) }
             }
         }
+        state.hydration?.let { HydrationSection(state, it, session.sport, start, actions) }
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+/**
+ * Piste « hydratation » (ticket 028, CA2–CA3, CA5) : débit continu, rythme réglable, repères « bidon / flasque fini
+ * vers… », la soif restant le guide ; sortie courte ou plan sans boisson : boire selon la soif.
+ */
+@Composable
+private fun HydrationSection(
+    state: ScheduleUiState,
+    track: HydrationTrack,
+    sport: Sport,
+    startAtMs: Long,
+    actions: ScheduleActions
+) {
+    Section(R.string.schedule_hydration_title)
+    when {
+        track.shortSession -> Text(stringResource(R.string.schedule_hydration_short))
+
+        !track.planned -> Text(stringResource(R.string.schedule_hydration_no_drink))
+
+        else -> {
+            Text(
+                stringResource(
+                    R.string.schedule_hydration_rhythm_text,
+                    SessionFormat.number(track.sipMl),
+                    SessionFormat.number(track.rhythmMinutes)
+                ),
+                style = MaterialTheme.typography.bodyLarge
+            )
+            Text(
+                stringResource(
+                    R.string.schedule_hydration_rate,
+                    SessionFormat.number(track.mlPerHour),
+                    SessionFormat.number(track.totalMl)
+                ),
+                style = MaterialTheme.typography.bodyMedium
+            )
+            val milestone = if (sport == Sport.CYCLING) {
+                R.string.schedule_hydration_bottle_done
+            } else {
+                R.string.schedule_hydration_flask_done
+            }
+            track.containers.forEach { container ->
+                Text(
+                    stringResource(
+                        milestone,
+                        container.number,
+                        SessionFormat.number(container.volumeMl),
+                        ScheduleFormat.relative(container.finishAtMinutes),
+                        ScheduleFormat.clock(startAtMs, container.finishAtMinutes)
+                    ),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+            Text(
+                stringResource(R.string.schedule_hydration_thirst),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+    if (!state.editable || track.shortSession || !track.planned) return
+    Text(
+        stringResource(R.string.schedule_hydration_rhythm_label),
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.padding(top = 8.dp)
+    )
+    Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        UserProfile.HYDRATION_RHYTHM_CHOICES_MIN.forEach { minutes ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .selectable(
+                        selected = minutes == state.rhythm,
+                        onClick = { actions.onRhythm(minutes) },
+                        role = Role.RadioButton
+                    )
+                    .padding(end = 8.dp)
+            ) {
+                RadioButton(selected = minutes == state.rhythm, onClick = null)
+                Text(stringResource(R.string.schedule_hydration_rhythm_choice, minutes))
+            }
+        }
+    }
+    if (state.rhythm != state.defaultRhythm) {
+        TextButton(onClick = actions.onSaveDefaultRhythm, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(stringResource(R.string.schedule_default_rhythm, state.rhythm))
+        }
     }
 }
 
@@ -540,8 +639,9 @@ private fun MoveDialog(state: ScheduleUiState, intake: ScheduledIntake, actions:
 
 @Composable
 private fun AddDialog(state: ScheduleUiState, actions: ScheduleActions, onClose: () -> Unit) {
-    var key by rememberSaveable { mutableStateOf(state.lines.first().key) }
-    val line = state.lines.firstOrNull { it.key == key } ?: state.lines.first()
+    val choices = state.addableLines
+    var key by rememberSaveable { mutableStateOf(choices.first().key) }
+    val line = choices.firstOrNull { it.key == key } ?: choices.first()
     var quantityText by rememberSaveable(key) { mutableStateOf(SessionFormat.number(line.step, 1)) }
     var timeText by rememberSaveable { mutableStateOf("") }
     var quantityInvalid by rememberSaveable { mutableStateOf(false) }
@@ -553,7 +653,7 @@ private fun AddDialog(state: ScheduleUiState, actions: ScheduleActions, onClose:
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(stringResource(R.string.schedule_add_product), style = MaterialTheme.typography.titleSmall)
                 Column(Modifier.selectableGroup()) {
-                    state.lines.forEach { item ->
+                    choices.forEach { item ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier

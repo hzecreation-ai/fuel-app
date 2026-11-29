@@ -193,7 +193,8 @@ Recommandation fixe paramétrable (24–30 g de glucides dans les 15 min) + text
 ### 6.5 Composition, échéancier
 - `PlanComposer` : totaux vs cibles, état par nutriment `BELOW | IN_RANGE (±10 %) | ABOVE` (RAV-2 CA1) ; proposition automatique gloutonne à partir des favoris, déterministe donc testable (RAV-2 CA2). Recalcul < 100 ms (ENF-9).
 - Gels maison : outil retiré au ticket 029 (décision du porteur) ; un gel fait maison se déclare comme un produit ordinaire.
-- `IntakeScheduler` : prises toutes les N min (20 par défaut), aucune prise de glucides avant 10 min ni dans les 15 dernières (RAV-4 CA2), fusion manger + boire au même instant, libellé court ≤ 40 caractères (RAP-2 CA2).
+- `IntakeScheduler` : prises toutes les N min (20 par défaut), aucune prise de glucides avant 10 min ni dans les 15 dernières (RAV-4 CA2), fusion manger + boire au même instant, libellé court ≤ 40 caractères (RAP-2 CA2). Depuis le ticket 028, l'appli ne lui confie plus que les solides et pastilles : les boissons ont leur propre piste.
+- `HydrationRhythm` (ticket 028) : boissons bues en continu — débit = volume ÷ durée, repère toutes les 10 / 15 / 20 min (10 par défaut), contenants « finis vers… » ; sortie < 60 min : pas de plan de boisson imposé. `ReminderPlanner` : rappels « prise + boire », « contenant à finir », option « gorgées » (désactivée par défaut), fusion à ± 3 min ; textes (≤ 40 caractères) côté appli (`ReminderTexts`), envoi au ticket 015. Boissons ajoutées / retirées par 250 mL (composition et proposition).
 
 ---
 

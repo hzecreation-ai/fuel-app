@@ -9,6 +9,8 @@ package app.fuel.data.model
  * @property mainSport `null` tant que l'accueil (PRO-1 CA1) n'a pas été fait.
  * @property intervalsAthleteId identifiant d'athlète Intervals.icu (`0` = athlète de la clé). La clé elle-même
  * est dans le coffre à secrets (ticket 018), jamais ici.
+ * @property hydrationRhythmMin rythme de la piste hydratation par défaut des séances (ticket 028).
+ * @property sipRemindersEnabled option « gorgées » des rappels (toutes les N min), désactivée par défaut (ticket 028).
  */
 data class UserProfile(
     val mainSport: Sport? = null,
@@ -19,7 +21,9 @@ data class UserProfile(
     val reminderIntervalMin: Int = DEFAULT_REMINDER_INTERVAL_MIN,
     val disclaimerAcceptedVersion: Int? = null,
     val intervalsAthleteId: String? = null,
-    val units: Units = Units.METRIC
+    val units: Units = Units.METRIC,
+    val hydrationRhythmMin: Int = DEFAULT_HYDRATION_RHYTHM_MIN,
+    val sipRemindersEnabled: Boolean = false
 ) {
     companion object {
         const val DEFAULT_REMINDER_INTERVAL_MIN: Int = 20
@@ -27,5 +31,9 @@ data class UserProfile(
         /** Bornes de l'intervalle des prises, alignées sur `ScheduleParameters` du moteur (5–120 min, BUG-026). */
         const val MIN_REMINDER_INTERVAL_MIN: Int = 5
         const val MAX_REMINDER_INTERVAL_MIN: Int = 120
+
+        /** Rythme pour boire en continu (ticket 028) : 10, 15 ou 20 min, 10 par défaut (`ScheduleParameters`). */
+        const val DEFAULT_HYDRATION_RHYTHM_MIN: Int = 10
+        val HYDRATION_RHYTHM_CHOICES_MIN: List<Int> = listOf(10, 15, 20)
     }
 }

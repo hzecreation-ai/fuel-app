@@ -23,7 +23,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Ticket 032 : icône et accent d'un produit. Migration 3 → 4 (colonnes nullables, aucune perte), stockage et
+ * Ticket 032 : icône et accent d'un produit. Migration 4 → 5 (colonnes nullables, aucune perte), stockage et
  * modification par le dépôt, instantané `ProductSnapshot` (anciens JSON relisibles, noms inconnus tolérés), icône par
  * défaut du type.
  */
@@ -41,9 +41,9 @@ class ProductIconTest {
     )
 
     @Test
-    fun `v3 products are migrated to v4 without loss, with no icon nor accent yet`() = runTest {
-        val snapshotV3 = """{"name":"Gel perso","type":"GEL","carbsG":22.0,"formatVersion":1,"fructoseRatio":0.8}"""
-        helper.createDatabase(3).use { c ->
+    fun `v4 products are migrated to v5 without loss, with no icon nor accent yet`() = runTest {
+        val snapshotV4 = """{"name":"Gel perso","type":"GEL","carbsG":22.0,"formatVersion":1,"fructoseRatio":0.8}"""
+        helper.createDatabase(4).use { c ->
             c.execSQL(
                 "INSERT INTO product (id, name, type, carbsG, sodiumMg, volumeMl, isFavorite, isBuiltIn, builtInKey, " +
                     "fructoseRatio) VALUES " +
@@ -59,11 +59,11 @@ class ProductIconTest {
             )
             c.execSQL(
                 "INSERT INTO session_item (id, sessionId, productId, productSnapshotJson, quantity) VALUES " +
-                    "(1, 1, 10, '$snapshotV3', 2.0)"
+                    "(1, 1, 10, '$snapshotV4', 2.0)"
             )
         }
-        // Migration automatique 3 → 4, validée contre le schéma exporté v4.
-        helper.runMigrationsAndValidate(4).close()
+        // Migration automatique 4 → 5, validée contre le schéma exporté v5.
+        helper.runMigrationsAndValidate(5).close()
 
         val db = Room.databaseBuilder(context, FuelDatabase::class.java, file.absolutePath).build()
         try {
@@ -86,7 +86,7 @@ class ProductIconTest {
             assertNull(snapshot.accent)
             assertEquals(ProductIcon.GEL, snapshot.displayIcon)
 
-            // Après migration, le dépôt enregistre une icône et un accent sur un produit v3.
+            // Après migration, le dépôt enregistre une icône et un accent sur un produit v4.
             val repository = ProductRepository(db.productDao())
             assertTrue(repository.update(gel.copy(icon = ProductIcon.FLASK, accent = ProductAccent.RED)))
             repository.get(10)!!.let {

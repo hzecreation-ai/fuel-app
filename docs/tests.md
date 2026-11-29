@@ -935,9 +935,9 @@ QA du 29/11/2026, branche `feature/032-icone-produit` (1b283d3). CA3 vérifié p
 
 | Id | Test | Cas |
 |---|---|---|
-| QA-IC00 | `ProductIconTest` (data, dev), `ProductFormIconTest`, `ProductIconScreenTest`, `ProductIconDisplayTest` (app, dev) | migration 3 → 4 + instantané v3, stockage/effacement, JSON par nom, noms inconnus (convertisseurs), défaut par type ; formulaire (type, réouverture, état sauvegardé) ; éditeur (présélection, choix enregistré, cases ≥ 48 dp) ; liste, composition (+ instantané enregistré), horaires |
-| QA-IC01 | `data/…/ProductIconQaTest` | base v3 réaliste (génériques, produit supprimé, séance avec prises + ressenti + intervalle, modèle de plan) → v4 : rien perdu, génériques non dupliqués, icône du type partout ; générique et produit supprimé non modifiables (icône comprise) |
-| QA-IC02 | `data/…/ProductIconQaTest` | chaîne complète v1 → v4 validée contre les schémas exportés |
+| QA-IC00 | `ProductIconTest` (data, dev), `ProductFormIconTest`, `ProductIconScreenTest`, `ProductIconDisplayTest` (app, dev) | migration 4 → 5 + instantané v4, stockage/effacement, JSON par nom, noms inconnus (convertisseurs), défaut par type ; formulaire (type, réouverture, état sauvegardé) ; éditeur (présélection, choix enregistré, cases ≥ 48 dp) ; liste, composition (+ instantané enregistré), horaires |
+| QA-IC01 | `data/…/ProductIconQaTest` | base v4 réaliste (génériques, produit supprimé, séance avec prises + ressenti + intervalle, rythme d'hydratation, modèle de plan) → v5 : rien perdu, génériques non dupliqués, icône du type partout ; générique et produit supprimé non modifiables (icône comprise) |
+| QA-IC02 | `data/…/ProductIconQaTest` | chaîne complète v1 → v5 validée contre les schémas exportés |
 | QA-IC03 | `data/…/ProductIconQaTest` | noms inconnus écrits **en base** (`ROCKET`, `PINK`, chaîne vide, minuscules) relus par la liste observée et par id : `null`, icône du type, pas de plantage ; un nouveau choix les remplace |
 | QA-IC04 | `app/…/products/ProductIconQaTest` | éditeur : sans choix, la case sélectionnée suit le type (gel → boisson → pastille) ; après un choix, elle ne suit plus ; une seule case sélectionnée |
 | QA-IC05 | `app/…/products/ProductIconQaTest` | produit existant sans icône : icône du type présélectionnée sans « modification non enregistrée » ; changer seulement icône + couleur ⇒ modification détectée, enregistrée, autres champs intacts |

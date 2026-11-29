@@ -33,6 +33,8 @@
     <string name="fueling_propose_help">À partir de vos produits favoris. Remplace le plan en cours.</string>
     <string name="fueling_issues">La proposition n\'atteint pas tout :</string>
     <string name="fueling_quantity">× %1$s</string>
+    <string name="fueling_quantity_ml">%1$s mL</string>
+    <string name="fueling_short_session_drink">Sortie courte : pas de plan de boisson imposé, buvez selon la soif.</string>
     <string name="fueling_line_values">%1$s g de glucides au total</string>
     <string name="fueling_increase">Ajouter %1$s</string>
     <string name="fueling_decrease">Retirer %1$s</string>

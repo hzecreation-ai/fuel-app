@@ -263,7 +263,7 @@ class FuelingViewModel(
         }
     }
 
-    /** + / − sur une ligne existante (pas de ½ pour une boisson, 1 sinon). */
+    /** + / − sur une ligne existante (250 mL pour une boisson, 1 sinon ; ticket 028). */
     fun adjust(key: String, increase: Boolean) {
         val line = _state.value.lines.firstOrNull { it.key == key } ?: return
         setLines(FuelingPlanOps.adjust(_state.value.lines, key, if (increase) line.step else -line.step))
@@ -271,7 +271,7 @@ class FuelingViewModel(
 
     fun remove(key: String) = setLines(_state.value.lines.filterNot { it.key == key })
 
-    /** Ajoute une unité d'un produit de la bibliothèque (ou ½ bidon) ; un modèle est refusé (ticket 029, CA1). */
+    /** Ajoute une unité d'un produit (250 mL pour une boisson) ; un modèle est refusé (ticket 029, CA1). */
     fun addProduct(product: ProductEntity) {
         if (product.isBuiltIn) return
         val template = PlanItem.of(product, 0.0)
@@ -296,7 +296,7 @@ class FuelingViewModel(
         when (val result = composer.proposePlan(candidates.map { it.fuelItem }, targets)) {
             is EngineResult.Success -> {
                 val lines = result.value.lines.mapNotNull { line ->
-                    byKey[line.item.id]?.copy(quantity = FuelingPlanOps.round(line.quantity))
+                    byKey[line.item.id]?.let { it.copy(quantity = FuelingPlanOps.roundFor(it, line.quantity)) }
                 }
                 setLines(lines, result.value.issues)
             }

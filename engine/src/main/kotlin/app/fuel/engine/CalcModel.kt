@@ -430,7 +430,12 @@ enum class InputError {
     TOO_MANY_INTAKES,
 
     /** Ajout : un identifiant déjà présent dans l'échéancier arrive avec d'autres valeurs (BUG-012). */
-    ITEM_ID_CONFLICT
+    ITEM_ID_CONFLICT,
+
+    // --- Hydratation en continu (ticket 028) ---
+
+    /** Rythme de boisson hors des choix proposés (10, 15 ou 20 min par défaut). */
+    HYDRATION_RHYTHM_OUT_OF_RANGE
 }
 
 /** Résultat d'un calculateur : succès, ou saisie invalide avec la liste des erreurs. */

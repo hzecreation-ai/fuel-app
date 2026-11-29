@@ -1,6 +1,6 @@
 # Ticket 023 — Modifier une séance enregistrée
 
-- **Statut** : en revue (développeur, 28/11/2026, branche `feature/023-modifier-seance`) — **prioritaire** (remarque du porteur en test sur son S25, 28/11/2026), à traiter avec / juste après le 022, avant le 015
+- **Statut** : terminé (fusionné, PR #3, 28–29/11/2026) ; était en revue (développeur, 28/11/2026, branche `feature/023-modifier-seance`) — **prioritaire** (remarque du porteur en test sur son S25, 28/11/2026), à traiter avec / juste après le 022, avant le 015
 - **Taille** : M
 - **Dépendances** : 010 (saisie/résultat, instantané), 013 (ravito), 014 (horaires), 008 (`SessionRepository`)
 - **Réf.** : CAL-1/2, HYD-1, RAV-2/4

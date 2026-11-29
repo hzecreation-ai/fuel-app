@@ -1,6 +1,6 @@
 # BUG-031 — Un produit modifié (ex. sodium) n'est pas répercuté dans un plan en cours de construction
 
-- **Statut** : en revue (branche `fix/BUG-031-produit-modifie`) — signalé par le porteur en test sur S25 (28/11/2026)
+- **Statut** : terminé (fusionné, PR #8, 28–29/11/2026) ; était en revue (branche `fix/BUG-031-produit-modifie`) — signalé par le porteur en test sur S25 (28/11/2026)
 - **Gravité** : moyenne
 - **Lié à** : 012 (produits), 013 (composition, instantané produit `ProductSnapshot`)
 

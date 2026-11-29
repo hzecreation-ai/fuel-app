@@ -1,6 +1,6 @@
 # Ticket 025 — Pré-calcul des séances au chargement de l'accueil
 
-- **Statut** : en revue — demandé par le porteur (28/11/2026), branche `feature/025-pre-calcul`
+- **Statut** : terminé (fusionné, PR #11, 28–29/11/2026) ; était en revue — demandé par le porteur (28/11/2026), branche `feature/025-pre-calcul`
 - **Taille** : S/M
 - **Dépendances** : 022 (séances Intervals sur l'accueil), 010 (calcul)
 - **Réf.** : ENF-9 (performance)

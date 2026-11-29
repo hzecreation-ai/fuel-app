@@ -41,6 +41,10 @@ abstract class SessionDao {
     @Query("UPDATE session SET intakeIntervalMin = :minutes WHERE id = :id")
     abstract suspend fun updateIntakeInterval(id: Long, minutes: Int?)
 
+    /** Rythme de la piste hydratation de la séance (ticket 028). */
+    @Query("UPDATE session SET hydrationRhythmMin = :minutes WHERE id = :id")
+    abstract suspend fun updateHydrationRhythm(id: Long, minutes: Int?)
+
     /** Historique (HIS-3 CA1), plus récentes d'abord ; [sport] `null` = tous ; période sur `plannedStartAt`. */
     @Query(
         """
@@ -161,16 +165,21 @@ abstract class SessionDao {
         )
     }
 
-    /** Horaires des prises enregistrés avec leur intervalle, atomiquement (ticket 014, BUG-027). */
+    /**
+     * Horaires des prises enregistrés avec leur intervalle (ticket 014, BUG-027) et le rythme de la piste
+     * hydratation (ticket 028), atomiquement.
+     */
     @Transaction
     open suspend fun replaceSchedule(
         sessionId: Long,
         items: List<SessionItemEntity>,
         intakes: List<Pair<Int?, ScheduledIntakeEntity>>,
-        intervalMinutes: Int?
+        intervalMinutes: Int?,
+        hydrationRhythmMinutes: Int? = null
     ) {
         replacePlan(sessionId, items, intakes)
         updateIntakeInterval(sessionId, intervalMinutes)
+        updateHydrationRhythm(sessionId, hydrationRhythmMinutes)
     }
 
     /**
@@ -196,7 +205,8 @@ abstract class SessionDao {
                 pausedAt = existing.pausedAt,
                 endedAt = existing.endedAt,
                 pausedTotalMs = existing.pausedTotalMs,
-                intakeIntervalMin = existing.intakeIntervalMin
+                intakeIntervalMin = existing.intakeIntervalMin,
+                hydrationRhythmMin = existing.hydrationRhythmMin
             )
         )
         if (resetSchedule) deletePendingIntakesOf(sessionId)

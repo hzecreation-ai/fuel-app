@@ -106,26 +106,29 @@ class ScheduleQaTest {
         val first = viewModel()
         ready(first)
         saveAndWait(first)
-        assertEquals(5, rows().size)
+        // Ticket 028 : 4 prises de gel (les bidons sont sur la piste hydratation).
+        assertEquals(4, rows().size)
 
         val vm = viewModel()
         val reopened = ready(vm).schedule!!
         assertTrue(vm.state.value.restoredFromSave)
         // Prise 2 déplacée sur la prise 1 (fusion de deux prises relues), puis un gel du plan ajouté.
         assertTrue(vm.move(2, reopened.intakes[0].atMinutes.toInt()))
-        assertEquals(4, vm.state.value.schedule!!.intakes.size)
+        assertEquals(3, vm.state.value.schedule!!.intakes.size)
         assertTrue(vm.add(PlanItem.keyOf(gel), 1.0, 50))
+        // Une boisson ne s'ajoute pas à une prise (piste hydratation).
+        assertFalse(vm.add(PlanItem.keyOf(drink), 0.5, 50))
         saveAndWait(vm)
 
         val saved = rows()
-        assertEquals(5, saved.size)
+        assertEquals(4, saved.size)
         assertTrue(saved.all { it.status == IntakeStatus.PENDING && it.sessionItemId != null })
         assertTrue(saved.all { it.label.length <= ScheduledIntakeEntity.LABEL_MAX_LENGTH })
-        // Totaux : le plan (160 g) plus le gel ajouté ; l'eau ne change pas.
-        assertEquals(185.0, saved.sumOf { it.carbsG }, 1e-9)
-        assertEquals(1_000.0, saved.sumOf { it.waterMl }, 1e-9)
-        // Prise fusionnée : boisson + gel.
-        assertEquals(IntakeKind.BOTH, saved.first().kind)
+        // Totaux des prises : les 4 gels du plan (100 g) plus le gel ajouté ; aucune eau dans les prises.
+        assertEquals(125.0, saved.sumOf { it.carbsG }, 1e-9)
+        assertEquals(0.0, saved.sumOf { it.waterMl }, 1e-9)
+        // Prise fusionnée : deux gels.
+        assertEquals(IntakeKind.EAT, saved.first().kind)
         // Le plan lui-même n'est ni doublé ni modifié.
         val items = runBlocking { sessions.getDetails(sessionId)!!.items }
         assertEquals(listOf(4.0, 2.0), FuelingPlanOps.fromSession(items).map { it.quantity })

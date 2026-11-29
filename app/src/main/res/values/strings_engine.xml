@@ -136,6 +136,7 @@
     <string name="engine_warning_items_not_scheduled">Certains produits n\'ont pas pu être placés dans l\'échéancier : la séance est trop courte pour les prendre.</string>
     <string name="engine_warning_intake_in_no_carb_window">Une prise de glucides tombe dans les toutes premières ou dernières minutes de la séance.</string>
     <string name="engine_error_interval_out_of_range" formatted="true">L\'intervalle entre deux prises doit être compris entre %1$s et %2$s min.</string>
+    <string name="engine_error_hydration_rhythm_out_of_range" formatted="true">Le rythme pour boire doit être l\'un de ces choix : %1$s min.</string>
     <string name="engine_error_intake_index_out_of_range">Cette prise n\'existe pas.</string>
     <string name="engine_error_intake_time_out_of_range">L\'heure de la prise doit se situer pendant la séance.</string>
     <string name="engine_error_too_many_intakes" formatted="true">Trop de prises dans l\'échéancier (au plus %1$s).</string>

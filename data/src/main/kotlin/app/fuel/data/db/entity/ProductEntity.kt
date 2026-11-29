@@ -17,8 +17,8 @@ import app.fuel.data.model.ProductType
  * produit de l'utilisateur.
  * @property deletedAt date de suppression (epoch ms) ou `null`.
  * @property fructoseRatio ratio glucose:fructose 1:x des glucides, `null` si inconnu (ticket 012, schéma v2).
- * @property icon icône choisie, `null` = icône par défaut du type (ticket 032, schéma v4) ; voir [displayIcon].
- * @property accent couleur d'accent de l'icône, `null` = vert de la palette (ticket 032, schéma v4).
+ * @property icon icône choisie, `null` = icône par défaut du type (ticket 032, schéma v5) ; voir [displayIcon].
+ * @property accent couleur d'accent de l'icône, `null` = vert de la palette (ticket 032, schéma v5).
  */
 @Entity(tableName = "product", indices = [Index(value = ["builtInKey"], unique = true)])
 data class ProductEntity(

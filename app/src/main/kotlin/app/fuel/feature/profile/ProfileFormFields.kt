@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import app.fuel.R
 import app.fuel.data.model.Sport
 import app.fuel.data.model.SweatProfile
+import app.fuel.data.model.UserProfile
 
 // Champs du formulaire de profil, partagés par l'accueil (ticket 009) et l'écran Profil des Réglages.
 // Accessibilité (ENF-10, ENF-11) : chaque ligne cliquable fait au moins 56 dp de haut et porte tout le libellé
@@ -203,4 +204,25 @@ private fun LabelColumn(label: String, supporting: String?) {
             )
         }
     }
+}
+
+/** Hydratation (ticket 028, CA3–CA4) : rythme par défaut des séances et option « gorgées » des rappels. */
+@Composable
+fun HydrationSection(form: ProfileForm, onRhythm: (Int) -> Unit, onSips: (Boolean) -> Unit) {
+    SectionTitle(R.string.profile_hydration_title)
+    Column(Modifier.selectableGroup()) {
+        UserProfile.HYDRATION_RHYTHM_CHOICES_MIN.forEach { minutes ->
+            ChoiceRow(
+                label = stringResource(R.string.profile_hydration_rhythm, minutes),
+                selected = minutes == form.hydrationRhythmMin,
+                onClick = { onRhythm(minutes) }
+            )
+        }
+    }
+    CheckRow(
+        label = stringResource(R.string.profile_sip_reminders),
+        supporting = stringResource(R.string.profile_sip_reminders_help),
+        checked = form.sipRemindersEnabled,
+        onCheckedChange = onSips
+    )
 }

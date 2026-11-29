@@ -1,11 +1,13 @@
 # Ticket 029 — Produits génériques = modèles de création uniquement ; saisie adaptée au type de produit
 
-- **Statut** : en revue — branche `feature/029-generiques-modeles` (29/11/2026) ; décision du porteur (28/11/2026)
+- **Statut** : terminé (fusionné, PR #14, 28–29/11/2026) ; était en revue — branche `feature/029-generiques-modeles` (29/11/2026) ; décision du porteur (28/11/2026)
 - **Taille** : M
 - **Dépendances** : 012 (produits), 027 (édition claire), 013 (composition), 006/BUG-030 (proposition)
 
 ## Décision du porteur
 Les produits génériques **ne doivent pas être utilisés dans un plan** : leurs valeurs moyennes fausseraient le calcul. Ils servent **seulement de modèles** pour créer un vrai produit, et prennent leur sens avec un écran de création **adapté au type de produit**.
+
+- Ratio fructose facultatif sur les boissons : validé par le porteur (29/11).
 
 ## Critères d'acceptation
 - [x] CA1 : un générique n'apparaît **pas** dans « Ajouter un produit » de la composition, ne peut **pas** être mis en favori, et n'est **jamais** proposé par « Proposer un plan ».

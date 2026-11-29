@@ -39,6 +39,10 @@
     <string name="profile_error_integer">Saisissez un nombre entier.</string>
 
     <string name="profile_sweat_title">Transpiration</string>
+    <string name="profile_hydration_title">Hydratation pendant l\'effort</string>
+    <string name="profile_hydration_rhythm">Boire toutes les %1$d min</string>
+    <string name="profile_sip_reminders">Rappels « gorgées »</string>
+    <string name="profile_sip_reminders_help">Un rappel à chaque gorgée, en plus de « Gel + boire » et « Bidon à finir ». Désactivé par défaut.</string>
     <string name="sweat_light">Légère</string>
     <string name="sweat_light_help">Vous transpirez peu, même quand il fait chaud.</string>
     <string name="sweat_medium">Moyenne</string>

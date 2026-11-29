@@ -5,12 +5,15 @@ import app.fuel.data.db.entity.SessionItemEntity
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
 import app.fuel.data.repository.PlannedItem
+import app.fuel.engine.CompositionParameters
 import app.fuel.engine.composition.FuelItem
 import app.fuel.engine.composition.GaugeStatus
 import app.fuel.engine.composition.PlanLine
 import app.fuel.feature.products.toFuelItem
 import java.math.BigDecimal
 import java.math.RoundingMode
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlinx.serialization.Serializable
 
 /**
@@ -22,7 +25,8 @@ import kotlinx.serialization.Serializable
  * - `s<id>` : élément d'une séance enregistrée sans produit en bibliothèque (ancien gel maison, produit purgé).
  * @property productId produit de la bibliothèque, `null` pour un élément orphelin (ancien gel maison compris).
  * @property snapshot valeurs par unité (copiées dans la séance à l'enregistrement).
- * @property quantity nombre d'unités (fractions possibles pour une boisson).
+ * @property quantity nombre d'unités ; pour une boisson, nombre de contenants (fraction possible : 250 mL d'un
+ * bidon de 750 mL = 1/3), toujours affiché en mL (ticket 028).
  */
 @Serializable
 data class PlanItem(val key: String, val productId: Long?, val snapshot: ProductSnapshot, val quantity: Double) {
@@ -30,13 +34,23 @@ data class PlanItem(val key: String, val productId: Long?, val snapshot: Product
 
     val line: PlanLine get() = PlanLine(fuelItem, quantity)
 
-    /** Pas d'ajout / retrait : ½ bidon pour une boisson, une unité sinon. */
-    val step: Double get() = stepFor(snapshot.type)
+    /** Volume d'un contenant de boisson (mL) ; `null` pour un autre produit (ou une boisson sans volume). */
+    val drinkVolumeMl: Double? get() = drinkVolumeOf(snapshot)
+
+    /** Volume total d'une boisson du plan (mL), arrondi au mL ; `null` pour un autre produit. */
+    val drinkMl: Long? get() = drinkVolumeMl?.let { Math.round(it * quantity) }
+
+    /** Pas d'ajout / retrait : 250 mL pour une boisson (ticket 028), une unité sinon. */
+    val step: Double get() = drinkVolumeMl?.let { DRINK_STEP_ML / it } ?: 1.0
 
     fun toPlannedItem(): PlannedItem = PlannedItem(productId, snapshot, quantity)
 
     companion object {
-        fun stepFor(type: ProductType): Double = if (type == ProductType.DRINK) 0.5 else 1.0
+        /** Pas d'une boisson (mL), comme la proposition du moteur (`CompositionParameters.drinkStepMl`). */
+        const val DRINK_STEP_ML: Double = 250.0
+
+        fun drinkVolumeOf(snapshot: ProductSnapshot): Double? =
+            snapshot.volumeMl?.takeIf { snapshot.type == ProductType.DRINK && it > 0.0 && it.isFinite() }
 
         fun keyOf(product: ProductEntity): String = "p${product.id}"
 
@@ -73,6 +87,12 @@ fun gaugeDecimals(planned: Double, target: Double, status: GaugeStatus, toleranc
     } ?: 2
 }
 
+/** Sortie courte (ticket 028, CA5) : sous `minDrinkPlanMinutes` (60 min), pas de plan de boisson imposé. */
+fun isShortSession(durationHours: Double, parameters: CompositionParameters): Boolean =
+    durationHours * MINUTES_PER_HOUR < parameters.minDrinkPlanMinutes - 1e-9
+
+private const val MINUTES_PER_HOUR = 60.0
+
 /** Opérations pures sur la liste des lignes (ordre conservé, une ligne par clé). */
 object FuelingPlanOps {
     /**
@@ -95,14 +115,22 @@ object FuelingPlanOps {
         return lines.filter { it.productId in models }.map { it.key }.toSet()
     }
 
-    /** Ajoute [delta] unités à la ligne [key] (créée depuis [template] si absente) ; une ligne à 0 disparaît. */
+    /**
+     * Ajoute [delta] unités à la ligne [key] (créée depuis [template] si absente) ; une ligne à 0 disparaît.
+     * Boisson (ticket 028) : [delta] compte des pas de 250 mL et le volume retombe sur un multiple de 250 mL
+     * (375 mL + 1 pas = 500 mL ; 375 mL − 1 pas = 250 mL).
+     */
     fun adjust(lines: List<PlanItem>, key: String, delta: Double, template: PlanItem? = null): List<PlanItem> {
         val existing = lines.firstOrNull { it.key == key }
         return if (existing == null) {
-            if (template == null || delta <= 0.0) lines else lines + template.copy(key = key, quantity = round(delta))
+            if (template == null || delta <= 0.0) {
+                lines
+            } else {
+                lines + template.copy(key = key, quantity = stepped(template.copy(quantity = 0.0), delta))
+            }
         } else {
-            val quantity = round(existing.quantity + delta)
-            if (quantity <= 0.0) {
+            val quantity = stepped(existing, delta)
+            if (quantity <= EPSILON) {
                 lines.filterNot { it.key == key }
             } else {
                 lines.map { if (it.key == key) it.copy(quantity = quantity) else it }
@@ -113,9 +141,26 @@ object FuelingPlanOps {
     /** Lignes d'une séance enregistrée ; deux éléments du même produit sont regroupés. */
     fun fromSession(items: List<SessionItemEntity>): List<PlanItem> =
         items.sortedBy { it.id }.map(PlanItem::of).groupBy { it.key }.map { (_, same) ->
-            same.first().copy(quantity = round(same.sumOf { it.quantity }))
+            val first = same.first()
+            first.copy(quantity = roundFor(first, same.sumOf { it.quantity }))
         }
+
+    /** [quantity] de [line] arrondie : au mL près pour une boisson, au centième sinon. */
+    fun roundFor(line: PlanItem, quantity: Double): Double {
+        val volume = line.drinkVolumeMl ?: return round(quantity)
+        return Math.round(quantity * volume) / volume
+    }
 
     /** Quantités arrondies au centième (évite 0,30000000004 après des ½). */
     fun round(value: Double): Double = BigDecimal.valueOf(value).setScale(2, RoundingMode.HALF_UP).toDouble()
+
+    private fun stepped(line: PlanItem, delta: Double): Double {
+        val volume = line.drinkVolumeMl ?: return round(line.quantity + delta)
+        val steps = Math.rint(delta / line.step)
+        val grid = line.quantity * volume / PlanItem.DRINK_STEP_ML
+        val base = if (steps > 0.0) floor(grid + EPSILON) else ceil(grid - EPSILON)
+        return maxOf(0.0, (base + steps) * PlanItem.DRINK_STEP_ML) / volume
+    }
+
+    private const val EPSILON = 1e-6
 }

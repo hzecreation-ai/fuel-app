@@ -24,8 +24,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * QA ticket 032 : migration d'une base v3 « réaliste » (génériques, produits de l'utilisateur dont un supprimé
- * logiquement, séance avec prises et ressenti, modèle de plan) vers v4, puis chaîne complète v1 → v4 ; noms d'icône
+ * QA ticket 032 : migration d'une base v4 « réaliste » (génériques, produits de l'utilisateur dont un supprimé
+ * logiquement, séance avec prises et ressenti, modèle de plan) vers v5, puis chaîne complète v1 → v5 ; noms d'icône
  * et d'accent inconnus écrits directement en base (version plus récente, import) relus sans planter.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -42,10 +42,10 @@ class ProductIconQaTest {
     )
 
     @Test
-    fun `realistic v3 database keeps sessions, intakes, templates and deleted products after migration to v4`() =
+    fun `realistic v4 database keeps sessions, intakes, templates and deleted products after migration to v5`() =
         runTest {
             val snapshot = """{"name":"Gel perso","type":"GEL","carbsG":22.0,"sodiumMg":50.0,"formatVersion":1}"""
-            helper.createDatabase(3).use { c ->
+            helper.createDatabase(4).use { c ->
                 c.execSQL(
                     "INSERT INTO product (id, name, type, carbsG, sodiumMg, volumeMl, isFavorite, isBuiltIn, " +
                         "builtInKey, deletedAt, fructoseRatio) VALUES " +
@@ -60,9 +60,10 @@ class ProductIconQaTest {
                 c.execSQL(
                     "INSERT INTO session (id, sport, plannedStartAt, durationMin, intensityMode, weatherSource, " +
                         "status, pausedTotalMs, origin, inputsJson, engineVersion, paramsJson, targetCarbsGph, " +
-                        "targetCarbsTotalG, targetWaterMlph, targetSodiumMgph, calcDetailsJson, intakeIntervalMin) " +
+                        "targetCarbsTotalG, targetWaterMlph, targetSodiumMgph, calcDetailsJson, intakeIntervalMin, " +
+                        "hydrationRhythmMin) " +
                         "VALUES (1, 'TRAIL', 1700000000000, 180, 'RPE', 'NONE', 'DONE', 0, 'MANUAL', '{}', 2, '{}', " +
-                        "60.0, 180.0, 500.0, 400.0, '{}', 25)"
+                        "60.0, 180.0, 500.0, 400.0, '{}', 25, 15)"
                 )
                 c.execSQL(
                     "INSERT INTO session_item (id, sessionId, productId, productSnapshotJson, quantity) VALUES " +
@@ -84,7 +85,7 @@ class ProductIconQaTest {
                     "INSERT INTO plan_template_item (templateId, productId, quantity) VALUES (1, 10, 2.0), (1, 2, 3.0)"
                 )
             }
-            helper.runMigrationsAndValidate(4).close()
+            helper.runMigrationsAndValidate(5).close()
 
             val db = Room.databaseBuilder(context, FuelDatabase::class.java, file.absolutePath).build()
             try {
@@ -107,6 +108,8 @@ class ProductIconQaTest {
                 assertNotNull(details)
                 details!!
                 assertEquals(25, details.session.intakeIntervalMin)
+                // Colonne de la v4 (ticket 028) conservée par la migration 4 → 5.
+                assertEquals(15, details.session.hydrationRhythmMin)
                 assertEquals(1, details.intakes.size)
                 assertNotNull(details.feedback)
                 val item = ProductSnapshot.fromJson(details.items.single().productSnapshotJson)
@@ -130,7 +133,7 @@ class ProductIconQaTest {
         }
 
     @Test
-    fun `a v1 database migrates through every version up to v4`() = runTest {
+    fun `a v1 database migrates through every version up to v5`() = runTest {
         helper.createDatabase(1).use { c ->
             c.execSQL(
                 "INSERT INTO product (id, name, type, carbsG, volumeMl, isFavorite, isBuiltIn, builtInKey) VALUES " +
@@ -138,7 +141,7 @@ class ProductIconQaTest {
                     "(10, 'Boisson maison', 'DRINK', 40.0, 750.0, 1, 0, NULL)"
             )
         }
-        helper.runMigrationsAndValidate(4).close()
+        helper.runMigrationsAndValidate(5).close()
 
         val db = Room.databaseBuilder(context, FuelDatabase::class.java, file.absolutePath).build()
         try {

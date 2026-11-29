@@ -56,16 +56,24 @@ class ProfileRepository(private val dataStore: DataStore<Preferences>) {
 
     /**
      * `sports ⊇ mainSport` ; intervalle des prises hors bornes (5–120 min) ramené au défaut de 20 min (BUG-026 :
-     * une valeur hors bornes empêchait de calculer les horaires des séances suivantes).
+     * une valeur hors bornes empêchait de calculer les horaires des séances suivantes) ; rythme de boisson hors choix
+     * ramené à 10 min (ticket 028).
      */
     private fun UserProfile.normalized(): UserProfile {
         val withSports = mainSport?.let { copy(sports = sports + it) } ?: this
         val intervalOk = reminderIntervalMin in
             UserProfile.MIN_REMINDER_INTERVAL_MIN..UserProfile.MAX_REMINDER_INTERVAL_MIN
-        return if (intervalOk) {
+        val withInterval = if (intervalOk) {
             withSports
         } else {
             withSports.copy(reminderIntervalMin = UserProfile.DEFAULT_REMINDER_INTERVAL_MIN)
+        }
+        // Ticket 028 : rythme hors des choix (10, 15, 20 min) ramené au défaut.
+        val rhythmOk = hydrationRhythmMin in UserProfile.HYDRATION_RHYTHM_CHOICES_MIN
+        return if (rhythmOk) {
+            withInterval
+        } else {
+            withInterval.copy(hydrationRhythmMin = UserProfile.DEFAULT_HYDRATION_RHYTHM_MIN)
         }
     }
 
