@@ -1,6 +1,6 @@
 # Ticket 029 — Produits génériques = modèles de création uniquement ; saisie adaptée au type de produit
 
-- **Statut** : en revue — branche `feature/029-generiques-modeles` (29/11/2026) ; décision du porteur (28/11/2026)
+- **Statut** : terminé (fusionné, PR #14, 28–29/11/2026) ; était en revue — branche `feature/029-generiques-modeles` (29/11/2026) ; décision du porteur (28/11/2026)
 - **Taille** : M
 - **Dépendances** : 012 (produits), 027 (édition claire), 013 (composition), 006/BUG-030 (proposition)
 

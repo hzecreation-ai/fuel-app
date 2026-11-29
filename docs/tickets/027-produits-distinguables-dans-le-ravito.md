@@ -1,6 +1,6 @@
 # Ticket 027 — Produits : distinguables dans le ravito et édition claire (modifier ou copier)
 
-- **Statut** : en revue (branche `feature/027-produits-distinguables`) — issu du retour du porteur (28/11/2026, ex-BUG-032)
+- **Statut** : terminé (fusionné, PR #7, 28–29/11/2026) ; était en revue (branche `feature/027-produits-distinguables`) — issu du retour du porteur (28/11/2026, ex-BUG-032)
 - **Taille** : S
 - **Dépendances** : 012 (produits), 013 (composition)
 

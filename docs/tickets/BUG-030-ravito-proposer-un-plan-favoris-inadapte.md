@@ -1,6 +1,6 @@
 # BUG-030 — « Proposer un plan » à partir des favoris donne un résultat inadapté
 
-- **Statut** : en revue (branche `fix/BUG-030-proposer-un-plan`) — signalé par le porteur en test sur S25 (28/11/2026)
+- **Statut** : terminé (fusionné, PR #9, 28–29/11/2026) ; était en revue (branche `fix/BUG-030-proposer-un-plan`) — signalé par le porteur en test sur S25 (28/11/2026)
 - **Gravité** : majeure (fonction cœur RAV-2)
 - **Lié à** : 006 (`PlanComposer.proposePlan`), 013 (écran composition)
 
