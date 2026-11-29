@@ -115,3 +115,19 @@ Préparation : APK debug installé ; Réglages › Rappels & batterie tout au ve
 5. **Longue durée (RAP-1 CA2, ENF-8)** : séance de 6 h, intervalle 20 min, écran éteint, téléphone en poche ou sur le cintre ; batterie notée au début et à la fin (Paramètres › Batterie) ; dérive = heure d'arrivée des notifications − heure prévue (Horaires des prises ; `firedAtWall` lisible via l'export du ticket 017). Attendu : dérive ≤ 1 min, ≤ 5 % de batterie.
 
 Si des retards > 1 min apparaissent : rejouer avec la variante B (`AlarmVariant.ALARM_CLOCK`, ADR 003) et le signaler.
+
+## Décision du porteur (29/11/2026)
+L'appli dit à l'athlète ce qu'il doit faire ; elle ne vérifie pas s'il l'a fait. La cible reste linéaire (débit × temps écoulé). La boisson reste une estimation au rythme prévu (piste hydratation au prorata du temps), sans confirmation « bidon fini ». Sans plan de boisson (sortie courte, « à la soif »), l'eau n'a ni cible ni état : l'écran affiche « À la soif » ; de même pour le sodium quand aucune prise n'en apporte (il ne viendrait que de la boisson).
+
+## Corrections après revue et recette (développeur, 29/11/2026)
+- **Eau « à la soif »** : sans plan de boisson, eau et sodium venant seulement de la boisson affichés « À la soif », sans cible, sans état ni barre (`ProgressState.BY_THIRST`).
+- **I1** : au démarrage, la séance fige l'intervalle effectif (`intakeIntervalMin`), le rythme d'hydratation (`hydrationRhythmMin`) et l'option « gorgées » (nouvelle colonne `session.sipRemindersEnabled`, **base v6**, migration automatique 5 → 6, schéma `6.json`, test `SchemaTest`) ; les rappels sont reconstruits depuis la séance seule. Test : activer « gorgées » ou changer le rythme pendant la séance ne déplace aucun rappel.
+- **I2** : « Démarrer la séance » s'exécute dans `AppContainer.appScope` ; seule la navigation revient sur le thread principal.
+- **M1** : marqueur d'appareil écrit avec `edit(commit = true)`.
+- **M2** : règle des 5 min appliquée partout (alarme, minuterie du mode dégradé, reprogrammation) : rappel trop tardif non notifié, prise `MISSED` (jamais une prise déjà faite) ; en mode dégradé la limite est de 15 min (fenêtre `setWindow` portée à 10 min + 5).
+- **M3** : la tolérance des cumuls utilise le même intervalle que les rappels (`LiveReminders.intervalOf`, figé au démarrage).
+- **M4** : « Pause » / « Reprendre » d'une notification n'agissent que si sa séance est la séance active.
+- **M6** : code mort retiré (`refresh()`, `ReminderScheduler.isScheduled`).
+- **Recette PO, point 2** : après des prises manquées, l'écran affiche « N prises manquées — ne pas rattraper, reprenez au rythme prévu ».
+- M5 (dernière action gagnante) : accepté, inchangé.
+- Vérifications : `spotlessCheck lint test assembleDebug` vert (appli 503 tests, données 64, moteur 316, réseau 52) ; captures 015 régénérées (eau « À la soif »).
