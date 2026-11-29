@@ -62,6 +62,7 @@ import app.fuel.feature.session.SessionFormat
 import app.fuel.reminders.ReminderPlan
 import app.fuel.ui.components.SubScreen
 import app.fuel.ui.theme.LocalFuelPalette
+import app.fuel.ui.theme.PaletteMaterialTheme
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -78,29 +79,7 @@ private val WHEN_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d 
  * 024) et donnait des puces mauves et des boutons bleus, surtout en mode sombre.
  */
 @Composable
-internal fun HistoryTheme(content: @Composable () -> Unit) {
-    val palette = LocalFuelPalette.current
-    val scheme = MaterialTheme.colorScheme.copy(
-        primary = palette.primary,
-        onPrimary = palette.onPrimary,
-        primaryContainer = palette.primaryContainer,
-        onPrimaryContainer = palette.onPrimaryContainer,
-        secondaryContainer = palette.primaryContainer,
-        onSecondaryContainer = palette.onPrimaryContainer,
-        background = palette.background,
-        onBackground = palette.onSurface,
-        surface = palette.background,
-        onSurface = palette.onSurface,
-        onSurfaceVariant = palette.onSurfaceVariant,
-        surfaceContainer = palette.surface,
-        surfaceContainerHigh = palette.surface,
-        surfaceContainerHighest = palette.surface,
-        outline = palette.onSurfaceVariant,
-        outlineVariant = palette.outline,
-        error = palette.error
-    )
-    MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, content = content)
-}
+internal fun HistoryTheme(content: @Composable () -> Unit) = PaletteMaterialTheme(content)
 
 /** Date et heure de départ (« sam. 28 nov. 2026 · 09:30 »), dans le fuseau du téléphone. */
 internal fun formatWhen(epochMs: Long, zone: ZoneId = ZoneId.systemDefault()): String =
