@@ -7,6 +7,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.sqlite.db.SupportSQLiteDatabase
+import app.fuel.data.db.dao.BackupDao
 import app.fuel.data.db.dao.PlanTemplateDao
 import app.fuel.data.db.dao.ProductDao
 import app.fuel.data.db.dao.SessionDao
@@ -39,7 +40,7 @@ import app.fuel.data.db.entity.SessionItemEntity
     // v4 (ticket 028) : colonne `session.hydrationRhythmMin` (nullable), migration automatique sans perte.
     // v5 (ticket 032) : colonnes `product.icon` et `product.accent` (nullables), migration automatique sans perte.
     // v6 (ticket 015) : colonne `session.sipRemindersEnabled` (nullable), migration automatique sans perte.
-    version = 6,
+    version = FuelDatabase.SCHEMA_VERSION,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -57,9 +58,15 @@ abstract class FuelDatabase : RoomDatabase() {
 
     abstract fun sessionDao(): SessionDao
 
+    /** Export / import et suppression de toutes les données (ticket 017) ; aucun changement de schéma. */
+    abstract fun backupDao(): BackupDao
+
     companion object {
         /** Fichier de la base (`databases/fuel.db`), inclus dans la sauvegarde Android (R10). */
         const val NAME: String = "fuel.db"
+
+        /** Version du schéma (`@Database.version`), écrite aussi dans les fichiers d'export (ticket 017). */
+        const val SCHEMA_VERSION: Int = 6
 
         /** Base de l'appli ; à créer **une seule fois** par processus (conteneur `DataModule`). */
         fun create(context: Context): FuelDatabase =

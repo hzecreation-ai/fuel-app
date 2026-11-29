@@ -1,6 +1,8 @@
 package app.fuel.data
 
 import android.content.Context
+import app.fuel.data.backup.DataBackup
+import app.fuel.data.db.BuiltInProducts
 import app.fuel.data.db.FuelDatabase
 import app.fuel.data.prefs.profileDataStore
 import app.fuel.data.repository.PlanTemplateRepository
@@ -36,4 +38,14 @@ class DataModule(context: Context) {
 
     /** Compte Intervals.icu (clé API dans le coffre). */
     val intervalsAccount: IntervalsAccountRepository by lazy { IntervalsAccountRepository(secretStore) }
+
+    /** Export / import JSON et « Supprimer toutes mes données » (ticket 017). */
+    val backup: DataBackup by lazy {
+        DataBackup(
+            dao = database.backupDao(),
+            profiles = profileRepository,
+            secrets = secretStore,
+            builtIns = { BuiltInProducts.all(appContext) }
+        )
+    }
 }
