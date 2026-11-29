@@ -19,6 +19,7 @@ import app.fuel.network.common.NetworkResult
 import app.fuel.network.intervals.MissingField
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
 import app.fuel.ui.theme.FuelTheme
 import java.time.Clock
@@ -48,6 +49,8 @@ import org.robolectric.annotation.Config
 class IntervalsPickTest {
     @get:Rule(order = 0)
     val mainDispatcher = MainDispatcherRule()
+
+    private val viewModels = ViewModelTracker()
 
     @get:Rule(order = 1)
     val composeRule = createComposeRule()
@@ -92,14 +95,19 @@ class IntervalsPickTest {
     }
 
     @After
-    fun tearDown() = db.close()
+    fun tearDown() {
+        viewModels.stopAll()
+        db.close()
+    }
 
-    private fun viewModel() = NewSessionViewModel(
-        profiles,
-        sessions,
-        clock,
-        savedState = SavedStateHandle(),
-        plannedWorkouts = source
+    private fun viewModel() = viewModels.track(
+        NewSessionViewModel(
+            profiles,
+            sessions,
+            clock,
+            savedState = SavedStateHandle(),
+            plannedWorkouts = source
+        )
     )
 
     private fun NewSessionViewModel.form() = requireNotNull(state.value.form)

@@ -17,13 +17,10 @@ import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
 import app.fuel.engine.IntensityLevel
 import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.ViewModelTracker
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -47,13 +44,14 @@ class HomePlanViewModelQaTest {
     @get:Rule
     val mainDispatcher = MainDispatcherRule()
 
+    private val viewModels = ViewModelTracker()
+
     // 29/11/2026 15:00 à Paris.
     private val now = Instant.parse("2026-11-29T14:00:00Z")
     private val clock = Clock.fixed(now, ZoneId.of("Europe/Paris"))
     private lateinit var db: FuelDatabase
     private lateinit var sessions: SessionRepository
     private lateinit var products: ProductRepository
-    private val scope = CoroutineScope(Dispatchers.Default)
 
     @Before
     fun setUp() {
@@ -64,7 +62,7 @@ class HomePlanViewModelQaTest {
 
     @After
     fun tearDown() {
-        scope.cancel()
+        viewModels.stopAll()
         db.close()
     }
 
@@ -96,8 +94,8 @@ class HomePlanViewModelQaTest {
     )
 
     private fun home(): HomeViewModel {
-        val vm = HomeViewModel(sessions, PlanTemplateRepository(db.planTemplateDao()), clock)
-        scope.launch { vm.planned.collect {} }
+        val vm = viewModels.track(HomeViewModel(sessions, PlanTemplateRepository(db.planTemplateDao()), clock))
+        viewModels.launchInBackground { vm.planned.collect {} }
         return vm
     }
 

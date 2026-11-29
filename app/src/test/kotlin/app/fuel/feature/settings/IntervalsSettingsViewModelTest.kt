@@ -6,9 +6,11 @@ import app.fuel.data.secrets.SecretStore
 import app.fuel.network.common.NetworkError
 import app.fuel.network.common.NetworkResult
 import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.ViewModelTracker
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -20,6 +22,11 @@ import org.junit.Test
 class IntervalsSettingsViewModelTest {
     @get:Rule
     val mainDispatcher = MainDispatcherRule()
+
+    private val viewModels = ViewModelTracker()
+
+    @After
+    fun tearDown() = viewModels.stopAll()
 
     /** Coffre en mémoire (le chiffrement réel est testé dans `:data`). */
     private class MemorySecretStore : SecretStore {
@@ -50,10 +57,12 @@ class IntervalsSettingsViewModelTest {
     private var answer: NetworkResult<Unit> = NetworkResult.Success(Unit)
     private val tested = mutableListOf<IntervalsCredentials>()
     private val viewModel by lazy {
-        IntervalsSettingsViewModel(account, { credentials, _ ->
-            tested += credentials
-            answer
-        })
+        viewModels.track(
+            IntervalsSettingsViewModel(account, { credentials, _ ->
+                tested += credentials
+                answer
+            })
+        )
     }
 
     private val key = "testkey123456"

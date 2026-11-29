@@ -35,6 +35,7 @@ import app.fuel.feature.home.HomeScreen
 import app.fuel.feature.home.HomeViewModel
 import app.fuel.feature.home.PlannedSession
 import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
 import app.fuel.ui.theme.FuelTheme
 import java.time.Clock
@@ -61,6 +62,8 @@ class SessionEditScreenTest {
     @get:Rule(order = 0)
     val mainDispatcher = MainDispatcherRule()
 
+    private val viewModels = ViewModelTracker()
+
     @get:Rule(order = 1)
     val composeRule = createComposeRule()
 
@@ -79,7 +82,10 @@ class SessionEditScreenTest {
     }
 
     @After
-    fun tearDown() = db.close()
+    fun tearDown() {
+        viewModels.stopAll()
+        db.close()
+    }
 
     private fun savedSession(): Long = runBlocking {
         val request = SessionRequest(
@@ -161,7 +167,9 @@ class SessionEditScreenTest {
     @Test
     fun `edit form, update with schedule confirmation, then result tells to recalculate the schedule`() {
         val id = savedSession()
-        val vm = NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle(), editSessionId = id)
+        val vm = viewModels.track(
+            NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle(), editSessionId = id)
+        )
         composeRule.setContent { FuelTheme { NewSessionRoute(vm, onExit = {}, onCompose = {}) } }
         waitFor { vm.state.value.form != null }
 
@@ -187,7 +195,9 @@ class SessionEditScreenTest {
     @Test
     fun `delete asks for confirmation then leaves`() {
         val id = savedSession()
-        val vm = NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle(), editSessionId = id)
+        val vm = viewModels.track(
+            NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle(), editSessionId = id)
+        )
         var left = false
         composeRule.setContent { FuelTheme { NewSessionRoute(vm, onExit = {}, onDeleted = { left = true }) } }
         waitFor { vm.state.value.form != null }
@@ -202,7 +212,7 @@ class SessionEditScreenTest {
     @Test
     fun `CA7 the home card deletes a planned session after confirmation`() {
         val id = savedSession()
-        val home = HomeViewModel(sessions, PlanTemplateRepository(db.planTemplateDao()), clock)
+        val home = viewModels.track(HomeViewModel(sessions, PlanTemplateRepository(db.planTemplateDao()), clock))
         var deleted = false
         composeRule.setContent {
             FuelTheme {
@@ -238,7 +248,9 @@ class SessionEditScreenTest {
     fun `a running session shows the read only message`() {
         val id = savedSession()
         runBlocking { sessions.updateStatus(id, SessionStatus.RUNNING) }
-        val vm = NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle(), editSessionId = id)
+        val vm = viewModels.track(
+            NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle(), editSessionId = id)
+        )
         composeRule.setContent { FuelTheme { NewSessionRoute(vm, onExit = {}) } }
         waitFor { vm.state.value.edit.unavailable != null }
 

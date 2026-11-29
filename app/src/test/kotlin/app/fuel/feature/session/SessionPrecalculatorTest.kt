@@ -18,6 +18,7 @@ import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.network.weather.WeatherForecast
 import app.fuel.network.weather.WeatherProvider
 import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
 import java.time.Clock
 import java.time.Instant
@@ -47,6 +48,8 @@ import org.robolectric.annotation.Config
 class SessionPrecalculatorTest {
     @get:Rule
     val mainDispatcher = MainDispatcherRule()
+
+    private val viewModels = ViewModelTracker()
 
     private lateinit var db: FuelDatabase
     private lateinit var sessions: SessionRepository
@@ -115,7 +118,10 @@ class SessionPrecalculatorTest {
     }
 
     @After
-    fun tearDown() = db.close()
+    fun tearDown() {
+        viewModels.stopAll()
+        db.close()
+    }
 
     private fun precompute(vararg workouts: PlannedWorkout) =
         runBlocking { precalculator.precompute(workouts.toList(), profile) }
@@ -180,15 +186,17 @@ class SessionPrecalculatorTest {
     fun `precomputed workout opens immediately on the result, without location or forecast`() {
         precompute(ride)
         val hanging = FakeLocation(hang = true)
-        val vm = NewSessionViewModel(
-            profiles,
-            sessions,
-            clock,
-            savedState = SavedStateHandle(),
-            weatherProvider = weather,
-            locationProvider = hanging,
-            intervalsWorkout = ride,
-            precalculator = precalculator
+        val vm = viewModels.track(
+            NewSessionViewModel(
+                profiles,
+                sessions,
+                clock,
+                savedState = SavedStateHandle(),
+                weatherProvider = weather,
+                locationProvider = hanging,
+                intervalsWorkout = ride,
+                precalculator = precalculator
+            )
         )
         // Pas d'attente de la position (bloquée ici) : le résultat arrive dès la lecture du profil.
         runBlocking { withTimeout(2_000) { vm.state.first { it.step == SessionStep.RESULT } } }
@@ -206,15 +214,17 @@ class SessionPrecalculatorTest {
 
     @Test
     fun `without precomputation the on-demand calculation still runs`() {
-        val vm = NewSessionViewModel(
-            profiles,
-            sessions,
-            clock,
-            savedState = SavedStateHandle(),
-            weatherProvider = weather,
-            locationProvider = location,
-            intervalsWorkout = ride,
-            precalculator = precalculator
+        val vm = viewModels.track(
+            NewSessionViewModel(
+                profiles,
+                sessions,
+                clock,
+                savedState = SavedStateHandle(),
+                weatherProvider = weather,
+                locationProvider = location,
+                intervalsWorkout = ride,
+                precalculator = precalculator
+            )
         )
         runBlocking { vm.state.first { it.form != null && !it.autoCalculating } }
         assertEquals(SessionStep.RESULT, vm.state.value.step)

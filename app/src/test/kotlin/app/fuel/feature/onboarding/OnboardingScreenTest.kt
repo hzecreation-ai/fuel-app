@@ -16,9 +16,11 @@ import app.fuel.R
 import app.fuel.data.model.Sport
 import app.fuel.feature.profile.ProfileForm
 import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
 import app.fuel.ui.theme.FuelTheme
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -34,6 +36,11 @@ class OnboardingScreenTest {
     @get:Rule
     val mainDispatcher = MainDispatcherRule()
 
+    private val viewModels = ViewModelTracker()
+
+    @After
+    fun tearDown() = viewModels.stopAll()
+
     @get:Rule
     val composeRule = createComposeRule()
 
@@ -42,7 +49,7 @@ class OnboardingScreenTest {
     @Test
     fun `disclaimer cannot be accepted until the box is checked`() {
         val repository = inMemoryProfileRepository()
-        val viewModel = OnboardingViewModel(repository)
+        val viewModel = viewModels.track(OnboardingViewModel(repository))
         composeRule.setContent { FuelTheme { OnboardingRoute(viewModel) } }
 
         composeRule.onNodeWithText(text(R.string.disclaimer_title)).assertIsDisplayed()
@@ -62,7 +69,7 @@ class OnboardingScreenTest {
     fun `sport then details, out of range FTP shows an error and blocks finishing`() {
         val repository = inMemoryProfileRepository()
         runTest { repository.update { it.copy(disclaimerAcceptedVersion = HealthDisclaimer.CURRENT_VERSION) } }
-        val viewModel = OnboardingViewModel(repository)
+        val viewModel = viewModels.track(OnboardingViewModel(repository))
         composeRule.setContent { FuelTheme { OnboardingRoute(viewModel) } }
 
         composeRule.onNodeWithText(text(R.string.sport_cycling)).performClick().assertIsSelected()

@@ -8,6 +8,7 @@ import app.fuel.data.model.Sport
 import app.fuel.data.repository.SessionRepository
 import app.fuel.engine.InputError
 import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
 import java.time.Clock
 import java.time.Instant
@@ -33,6 +34,8 @@ class NewSessionViewModelTest {
     @get:Rule
     val mainDispatcher = MainDispatcherRule()
 
+    private val viewModels = ViewModelTracker()
+
     private lateinit var db: FuelDatabase
     private lateinit var sessions: SessionRepository
     private val profiles = inMemoryProfileRepository()
@@ -46,15 +49,22 @@ class NewSessionViewModelTest {
     }
 
     @After
-    fun tearDown() = db.close()
+    fun tearDown() {
+        viewModels.stopAll()
+        db.close()
+    }
 
     private fun viewModel(handle: SavedStateHandle = SavedStateHandle()) =
-        NewSessionViewModel(profiles, sessions, clock, savedState = handle)
+        viewModels.track(NewSessionViewModel(profiles, sessions, clock, savedState = handle))
 
-    /** Attend la fin d'un enregistrement (Room écrit sur ses propres fils). */
-    private fun NewSessionViewModel.awaitSaved() {
+    /**
+     * Attend la fin d'un enregistrement (Room écrit sur ses propres fils) ; avec [handle], attend aussi que la
+     * séance enregistrée y soit écrite (BUG-036 : `persist()` suit la mise à jour de l'état, sur le fil de Room).
+     */
+    private fun NewSessionViewModel.awaitSaved(handle: SavedStateHandle? = null) {
         repeat(200) {
-            if (!state.value.saving && state.value.savedRecord != null) return
+            val persisted = handle == null || handle.get<String>("new_session_saved_record") != null
+            if (!state.value.saving && state.value.savedRecord != null && persisted) return
             Thread.sleep(10)
         }
         error("not saved")
@@ -123,7 +133,7 @@ class NewSessionViewModelTest {
         // Après enregistrement puis mort du processus : plus rien à confirmer.
         restored.calculate()
         restored.save()
-        restored.awaitSaved()
+        restored.awaitSaved(second)
         val again = viewModel(SavedStateHandle(second.keys().associateWith { second.get<Any>(it) }))
         assertFalse(again.state.value.hasUnsavedChanges)
     }
@@ -136,7 +146,7 @@ class NewSessionViewModelTest {
         first.calculate()
         first.showDetail()
         first.save()
-        first.awaitSaved()
+        first.awaitSaved(handle)
 
         // Nouveau processus : nouveau ViewModel avec l'état sauvegardé par le système.
         val restored = viewModel(SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) }))
