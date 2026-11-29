@@ -1,6 +1,6 @@
 # Ticket 015 — Séance en cours : rappels téléphone et relais montre/compteur
 
-- **Statut** : à faire
+- **Statut** : en revue (développeur, 29/11/2026)
 - **Taille** : L
 - **Dépendances** : 002 (variante retenue), 014
 - **Réf.** : ADR 003, architecture §8.3 et §9 ; ENF-7, ENF-8, ENF-10
@@ -12,16 +12,16 @@ Industrialiser la variante retenue au PoC dans le vrai écran « Séance en cour
 RAP-1 (CA1 à CA5), RAP-2 (CA1 à CA3).
 
 ## Critères d'acceptation
-- [ ] RAP-1 CA1 : « Démarrer » lance l'échéancier ; chaque prise déclenche une notification (produit + quantité).
+- [x] RAP-1 CA1 : « Démarrer » lance l'échéancier ; chaque prise déclenche une notification (produit + quantité).
 - [ ] RAP-1 CA2 : rappels écran verrouillé, appli en arrière-plan, dérive ≤ 1 min sur 6 h — protocole du ticket 002 rejoué sur S25 Ultra + émulateurs API 29, 33 et dernière.
-- [ ] RAP-1 CA3 : pause / reprise (rappels suivants décalés) / arrêt.
-- [ ] RAP-1 CA4 : actions « Pris » / « Sauté » depuis la notification, enregistrées dans l'historique.
+- [x] RAP-1 CA3 : pause / reprise (rappels suivants décalés) / arrêt.
+- [x] RAP-1 CA4 : actions « Pris » / « Sauté » depuis la notification, enregistrées dans l'historique.
 - [ ] RAP-1 CA5 : fonctionne en mode avion.
-- [ ] Survie au redémarrage du téléphone et à la mise à jour de l'appli (alarmes reprogrammées).
-- [ ] Écran « Rappels & batterie » : diagnostic des autorisations, liens système, guide Samsung, « Tester un rappel dans 1 min » ; mode dégradé signalé.
+- [x] Survie au redémarrage du téléphone et à la mise à jour de l'appli (alarmes reprogrammées).
+- [x] Écran « Rappels & batterie » : diagnostic des autorisations, liens système, guide Samsung, « Tester un rappel dans 1 min » ; mode dégradé signalé.
 - [ ] RAP-2 CA1 : relais vérifié sur Forerunner 265S et Edge 1030 ; RAP-2 CA2 : textes ≤ 40 caractères ; RAP-2 CA3 : page d'aide « Voir les rappels sur ma montre / mon compteur » (réglage du relais des notifications, étapes validées au PoC ; aucune intégration).
 - [ ] ENF-8 : ≤ 5 % de batterie sur 6 h (mesure jointe).
-- [ ] À l'arrêt : séance `DONE` et ouverture du formulaire de ressenti (ticket 016).
+- [x] À l'arrêt : séance `DONE` et ouverture du formulaire de ressenti (ticket 016). — emplacement provisoire « Séance terminée » (route `home/session/{id}/done`, marqué TODO 016).
 
 ## Notes héritées du ticket 002 (PoC, 25/11/2026)
 - Réutiliser `app/src/main/kotlin/app/fuel/reminders/` (variante A `setExactAndAllowWhileIdle` + FGS `specialUse`, ADR 003 « accepté (provisoire) »).
@@ -74,3 +74,44 @@ Ajouter un test : recomposer après une prise `TAKEN` ne change pas le total au 
   recalculer fusion, libellés, totaux et avertissements d'un échéancier relu. L'appli contourne aujourd'hui en
   « déplaçant » la première prise à sa propre heure (`ScheduleViewModel.load`), et `ITEMS_NOT_SCHEDULED` est perdu à
   la relecture (seul l'écart de totaux est signalé).
+
+## Réalisation (développeur, 29/11/2026)
+
+### Ce qui a été fait
+- **Écran « Séance en cours »** (`feature/live/`) selon la maquette 015 : fond noir forcé (palette `LiveSessionPalette`, SEC-1), pastille EN COURS / EN PAUSE · durée, chrono 72 sp tabulaire, « sur 2 h 30 · fin prévue 12:15 », carte ambre « Prochaine prise dans » (compte à rebours 64 sp, « MAINTENANT » quand échue, libellé 24 sp + **icône du produit** `ProductIconBadge` teintée pour la carte, 032 CA3), apports, « N prise(s) sans réponse », **Pris / Sauté ≥ 72 dp** (76 dp) avec haptique et message « Annuler » 5 s (remet la prise `PENDING`/`FIRED`), cumuls glucides / eau / sodium avec état écrit (OK / En retard / En avance), Pause ↔ Reprendre (plein en pause), « Prises » (horaires en lecture seule), **« Terminer » par appui long 1 s** avec anneau (appui court = « Maintenez pour terminer la séance » ; action d'appui long sémantique). Bandeau « Rappels peut-être en retard — Vérifier » → Rappels & batterie. Plein écran sans barre d'onglets, icônes de barre d'état claires ; retour = accueil, la séance continue.
+- **Démarrer la séance** branché (`onStart` de `ScheduleRoute`) : autorisation des notifications demandée à ce moment (Android 13+, note 009 ; refus = démarrage quand même, bandeau dégradé), puis séance `RUNNING` et ouverture de l'écran ; une autre séance déjà active est ouverte à la place (message).
+- **Accueil** : carte « Séance en cours » en tête (031 CA2), « Ouvrir la séance ».
+- **Rappels migrés vers Room** (`LiveSessionController`, remplace `ReminderController` + `SessionStore`) : variante A `setExactAndAllowWhileIdle` + FGS `specialUse` inchangés ; plan issu des `ScheduledIntakeEntity` (une prise = un rappel, clé `i<id>`) **plus les rappels de boisson du 028** (`ReminderPlanner` : « Gel + boire », « Bidon 1 à finir », gorgées en option — rappels de boisson seuls recalculés à l'identique, non enregistrés, clé `h<n>`, jamais rattrapés) ; texte « 25 g glucides · prise 4/9 » ; titres et textes ≤ 40 caractères ; **50 prochaines alarmes seulement**, fenêtre glissante à chaque déclenchement ; pause = alarmes annulées + `pausedAt` ; reprise = `pausedTotalMs` cumulé, rappels décalés ; arrêt = alarmes annulées, `markMissed`, `DONE`, `endedAt` (pause en cours comptée), service arrêté, puis écran « Séance terminée » (**TODO 016**). Mutex autour de toutes les transitions ; idempotence (alarme répétée, action montre + téléphone).
+- **Récepteurs** : `goAsync()` + coroutine dans la portée de l'appli (`AppContainer.appScope`) ; actions de notification Pris / Sauté / Pause / Reprendre ; action d'une autre séance ignorée.
+- **Reprogrammation** au démarrage du téléphone, à la mise à jour, à l'octroi d'« Alarmes et rappels » et à l'ouverture de l'appli : prises échues depuis < 5 min notifiées, plus anciennes `MISSED`, suivantes reprogrammées. **Séance restaurée d'un autre appareil ⇒ `ABANDONED`** : marqueur d'appareil `shared_prefs/live_session.xml` exclu des sauvegardes (revue 008, M5).
+- **Notifications** : la notification de prise précédente est annulée à chaque nouvelle (pas de regroupement) ; notification du service : « Prochaine à 12:15 : Gel + boire », glucides pris, chrono système, actions Pris / Sauté / Pause.
+- **Rappels & batterie** (Réglages) : état (prêt / fiabilité réduite), notifications, alarmes exactes, optimisation batterie avec « Régler » (écrans système, sans `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`), guide Samsung, « Tester un rappel dans 1 min » (même mécanisme qu'un vrai rappel, heure affichée), lien vers l'aide. **Aide « Voir les rappels sur ma montre / mon compteur »** (Réglages et Rappels & batterie) : texte original, étapes génériques Garmin Connect, aucune intégration.
+- **PoC retiré** : écran de debug et sa route, `SessionStore`, journal CSV, `FileProvider` + `file_paths.xml`, chaînes `poc_*` ; `backup_rules.xml` / `data_extraction_rules.xml` : exclusions du PoC remplacées par `live_session.xml` ; restes du PoC effacés au lancement (`reminder_poc.xml`, `files/reminders/`).
+- **Recomposer pendant la séance (M8 du 013)** : vérifié **et corrigé**. L'accueil n'ouvre « Composer » que pour les séances prévues, mais une séance Intervals.icu déjà enregistrée (tous statuts) s'ouvrait aussi sur la composition, dont `canSave` ne vérifiait pas le statut. `FuelingUiState.canSave` exige maintenant `DRAFT`/`PLANNED` (fichier du 013, 3 lignes) ; test : après une prise `TAKEN`, le total ne change pas au rechargement.
+- `FuelAppTest` (Réglages › À propos) : défilement ajouté, la liste des réglages ayant deux entrées de plus.
+
+### Écarts et points à valider
+- **Cumuls « réalisé »** : prises `TAKEN` + **piste hydratation comptée au prorata du temps** (les boissons ne sont plus dans les prises depuis le 028) ; cible = débit × temps écoulé ; « OK » à ± une prise (débit × intervalle). À valider par le PO.
+- Notification du service : heure de la prochaine prise (« à 12:15 ») au lieu d'un délai « 6 min » qui imposerait une mise à jour chaque minute (batterie).
+- Plan toujours en **heure murale** : un changement manuel d'heure pendant la séance décale les rappels (limite connue, note 002).
+- Option « Garder l'écran allumé » (design, désactivée par défaut) : non faite.
+- Formulaire de ressenti : ticket 016 (écran provisoire « Séance terminée »).
+- Étapes Garmin **génériques**, pas encore validées sur appareil (essais réels du PoC non faits).
+- Les captures `docs/captures/` sont ignorées par git (`.gitignore`), comme pour les autres tickets.
+
+### Comment tester
+- `./gradlew spotlessCheck lint test assembleDebug` — vert le 29/11/2026 (appli 486 tests, données 63, moteur 316, réseau 52).
+- Tests ciblés : `ReminderPlanTest`, `LiveRemindersTest`, `LiveSessionControllerTest` (Robolectric, Room en mémoire, vrai `AlarmManager` : démarrage, 50 alarmes, déclenchement unique, Pris / Sauté idempotents + Annuler, pause / reprise décalée, arrêt, redémarrage, restauration ⇒ `ABANDONED`, mode dégradé, test 1 min), `LiveSessionModelTest`, `LiveSessionScreenTest`, `LiveSessionBackgroundTest` (fond noir), `HomeLiveCardTest`, `RemindersSettingsTest`, `FuelingDuringSessionTest`.
+- Captures : `FUEL_CAPTURES_DIR=docs/captures ./gradlew :app:testDebugUnitTest --tests "*LiveSessionCaptureTest"` → `015-en-cours.png`, `015-pause.png`, `015-rappels-batterie.png` (360 dp).
+
+### Protocole d'essai court pour le porteur (S25 Ultra, Forerunner 265S, Edge 1030)
+Les cases RAP-1 CA2, CA5, RAP-2 CA1 et ENF-8 restent non cochées jusqu'à ces essais.
+
+Préparation : APK debug installé ; Réglages › Rappels & batterie tout au vert (notifications, Alarmes et rappels, batterie « Non restreinte » + « Applis jamais en veille ») ; Garmin Connect : notifications de l'appli autorisées (page d'aide).
+1. **Test 1 min** : « Tester un rappel dans 1 min », écran verrouillé, téléphone posé : sonnerie + vibration, notification sur la montre et sur l'Edge (photo des deux). Noter le retard.
+2. **Séance courte (RAP-1 CA1, CA3, CA4, RAP-2)** : séance de 1 h, intervalle 5 min (Horaires des prises), « Démarrer la séance ». Écran verrouillé, appli en arrière-plan. Vérifier : chaque prise notifiée à l'heure (± 1 min), titre lisible sur la montre et l'Edge **pendant une activité enregistrée**, pas de regroupement ; « Pris » depuis le téléphone, « Sauté » depuis la montre si proposé ; Pause 5 min puis Reprendre : prises suivantes 5 min plus tard ; appui long « Terminer » ⇒ « Séance terminée », plus de carte « Séance en cours » sur l'accueil.
+3. **Mode avion (RAP-1 CA5)** : rejouer l'étape 2 sur 20 min en mode avion (Bluetooth réactivé pour la montre).
+4. **Redémarrage** : séance de 1 h lancée, redémarrer le téléphone avant la 2ᵉ prise sans ouvrir l'appli : la prise suivante doit arriver à l'heure.
+5. **Longue durée (RAP-1 CA2, ENF-8)** : séance de 6 h, intervalle 20 min, écran éteint, téléphone en poche ou sur le cintre ; batterie notée au début et à la fin (Paramètres › Batterie) ; dérive = heure d'arrivée des notifications − heure prévue (Horaires des prises ; `firedAtWall` lisible via l'export du ticket 017). Attendu : dérive ≤ 1 min, ≤ 5 % de batterie.
+
+Si des retards > 1 min apparaissent : rejouer avec la variante B (`AlarmVariant.ALARM_CLOCK`, ADR 003) et le signaler.
