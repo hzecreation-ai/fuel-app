@@ -60,57 +60,58 @@ data class FeedbackActions(
  * facultative ; « Enregistrer » toujours visible en bas, actif dès que les deux notes sont choisies.
  */
 @Composable
-fun FeedbackContent(ui: FeedbackUi, afterSession: Boolean, actions: FeedbackActions = FeedbackActions()) {
-    val form = ui.form
-    SubScreen(
-        titleRes = if (afterSession) R.string.feedback_done_title else R.string.feedback_title,
-        onBack = actions.onDismiss,
-        bottomBar = { FeedbackButtons(form, ui.saving, afterSession, actions) }
-    ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-            modifier = Modifier.padding(vertical = 16.dp)
+fun FeedbackContent(ui: FeedbackUi, afterSession: Boolean, actions: FeedbackActions = FeedbackActions()) =
+    HistoryTheme {
+        val form = ui.form
+        SubScreen(
+            titleRes = if (afterSession) R.string.feedback_done_title else R.string.feedback_title,
+            onBack = actions.onDismiss,
+            bottomBar = { FeedbackButtons(form, ui.saving, afterSession, actions) }
         ) {
-            val record = ui.record
-            if (ui.notFound) {
-                Text(stringResource(R.string.record_not_found), style = MaterialTheme.typography.bodyLarge)
-                return@Column
-            }
-            if (afterSession && record != null) SessionSummary(record)
-            if (!afterSession && record != null) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+                modifier = Modifier.padding(vertical = 16.dp)
+            ) {
+                val record = ui.record
+                if (ui.notFound) {
+                    Text(stringResource(R.string.record_not_found), style = MaterialTheme.typography.bodyLarge)
+                    return@Column
+                }
+                if (afterSession && record != null) SessionSummary(record)
+                if (!afterSession && record != null) {
+                    Text(
+                        "${recordTitle(record)} · ${formatWhen(record.startMs)}",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = LocalFuelPalette.current.onSurfaceVariant
+                    )
+                }
                 Text(
-                    "${recordTitle(record)} · ${formatWhen(record.startMs)}",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = LocalFuelPalette.current.onSurfaceVariant
+                    stringResource(R.string.feedback_question),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { heading() }
+                )
+                ScaleQuestion(R.string.feedback_energy, form.energy, ::energyLabelRes, actions.onEnergy)
+                ScaleQuestion(R.string.feedback_comfort, form.digestiveComfort, ::comfortLabelRes, actions.onComfort)
+                SymptomsQuestion(form.symptoms, actions.onToggleSymptom)
+                OutlinedTextField(
+                    value = form.comment,
+                    onValueChange = actions.onComment,
+                    label = { Text(stringResource(R.string.feedback_comment)) },
+                    minLines = 2,
+                    supportingText = {
+                        Text(
+                            stringResource(
+                                R.string.feedback_comment_counter,
+                                form.comment.length,
+                                FeedbackForm.COMMENT_MAX_LENGTH
+                            )
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
-            Text(
-                stringResource(R.string.feedback_question),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { heading() }
-            )
-            ScaleQuestion(R.string.feedback_energy, form.energy, ::energyLabelRes, actions.onEnergy)
-            ScaleQuestion(R.string.feedback_comfort, form.digestiveComfort, ::comfortLabelRes, actions.onComfort)
-            SymptomsQuestion(form.symptoms, actions.onToggleSymptom)
-            OutlinedTextField(
-                value = form.comment,
-                onValueChange = actions.onComment,
-                label = { Text(stringResource(R.string.feedback_comment)) },
-                minLines = 2,
-                supportingText = {
-                    Text(
-                        stringResource(
-                            R.string.feedback_comment_counter,
-                            form.comment.length,
-                            FeedbackForm.COMMENT_MAX_LENGTH
-                        )
-                    )
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
         }
     }
-}
 
 /** Résumé de fin de séance (design 015) : durée, prises « Pris », glucides réalisés vs prévus. */
 @Composable
