@@ -101,6 +101,8 @@ class ScheduleScreenTest {
                 )
             }
         }
+        // Ticket 030 : la frise est affichée par défaut ; la liste détaillée est derrière la bascule.
+        composeRule.onNodeWithText(text(R.string.timeline_view_list)).performScrollTo().performClick()
         val first = current.schedule!!.intakes.first()
         // Heure relative + heure réelle, libellé et valeurs lus d'un seul tenant par TalkBack.
         val clock = ScheduleFormat.clock(0L, first.atMinutes)
