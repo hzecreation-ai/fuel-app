@@ -87,7 +87,7 @@ class IntervalsClient(private val httpClient: HttpClient, private val baseUrl: S
         const val BASE_URL = "https://intervals.icu"
         val CATEGORIES = listOf("WORKOUT", "RACE_A", "RACE_B", "RACE_C")
         const val FIELDS = "id,name,category,type,start_date_local,moving_time,icu_intensity,icu_ftp,joules," +
-            "icu_training_load,distance,indoor,carbs_per_hour"
+            "icu_training_load,distance,indoor,carbs_per_hour,workout_doc"
 
         /** Nombre de jours affichés : aujourd'hui + 6 (INT-1 CA2). */
         const val DAYS = 7L

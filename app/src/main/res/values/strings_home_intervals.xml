@@ -18,17 +18,16 @@
     <string name="upcoming_today">Aujourd\'hui</string>
     <string name="upcoming_tomorrow">Demain</string>
     <string name="upcoming_no_date">Date non indiquée</string>
-    <string name="upcoming_level">Niveau %1$s</string>
-    <string name="upcoming_saved">✓ Déjà enregistrée</string>
-    <string name="upcoming_needs_input">✎ À compléter</string>
-    <string name="upcoming_race">Course %1$s</string>
-    <plurals name="upcoming_show_more">
-        <item quantity="one">Voir l\'autre séance</item>
-        <item quantity="other">Voir les %1$d autres</item>
-    </plurals>
-    <string name="upcoming_show_less">Voir moins</string>
-    <!-- Lecture TalkBack d'une carte, d'un seul tenant (UI-2). -->
-    <string name="upcoming_card_description">%1$s %2$s, %3$s, %4$s, %5$s, %6$s.</string>
+    <!-- Ticket 026 : bandeau de vignettes, « Tout voir » et semaine. -->
+    <string name="upcoming_see_all">Tout voir</string>
+    <string name="upcoming_see_all_description">Tout voir : planning de la semaine</string>
+    <string name="upcoming_week_title">Semaine</string>
+    <string name="upcoming_week_rest">Aucune séance</string>
+    <string name="upcoming_profile_none">profil non détaillé</string>
+    <string name="upcoming_profile_no_target">profil sans cible d\'intensité</string>
+    <string name="upcoming_profile_steady">profil zone %1$d</string>
+    <string name="upcoming_profile_mixed">profil zone %1$d, jusqu\'à zone %2$d</string>
+    <!-- Lecture d'une vignette, d'un seul tenant (CA4). -->
     <string name="upcoming_card_saved">Déjà enregistrée. Appuyer pour ouvrir la séance.</string>
     <string name="upcoming_card_needs_input">À compléter. Appuyer pour compléter la séance.</string>
     <string name="upcoming_card_calculate">Appuyer pour calculer.</string>
