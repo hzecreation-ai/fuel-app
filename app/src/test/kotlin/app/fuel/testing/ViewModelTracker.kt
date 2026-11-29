@@ -32,12 +32,16 @@ class ViewModelTracker {
 
     fun stopAll() {
         val backgroundJob = background.coroutineContext.job
-        background.cancel()
-        awaitCompletion(listOf(backgroundJob))
         val jobs = viewModels.map { it.viewModelScope.coroutineContext.job }
+        // Tout annuler avant d'attendre : un dépassement de délai ne laisse aucun ViewModel actif.
+        background.cancel()
         jobs.forEach { it.cancel() }
-        awaitCompletion(jobs)
-        viewModels.clear()
+        try {
+            awaitCompletion(listOf(backgroundJob))
+            awaitCompletion(jobs)
+        } finally {
+            viewModels.clear()
+        }
     }
 
     /**
@@ -47,7 +51,9 @@ class ViewModelTracker {
      */
     private fun awaitCompletion(jobs: List<Job>) {
         if (jobs.all { it.isCompleted }) return
-        val onMainLooper = runCatching { Looper.myLooper() == Looper.getMainLooper() }.getOrDefault(false)
+        val onMainLooper = runCatching {
+            Looper.getMainLooper() != null && Looper.myLooper() == Looper.getMainLooper()
+        }.getOrDefault(false)
         val deadline = System.nanoTime() + STOP_TIMEOUT_NS
         while (jobs.any { !it.isCompleted }) {
             check(System.nanoTime() < deadline) { "coroutines de test toujours actives après annulation" }
