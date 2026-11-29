@@ -28,22 +28,10 @@ fun WarningCode.formatArgs(p: EngineParameters = EngineParameters.DEFAULT): List
 /** Arguments de format du texte d'une hypothèse. */
 fun AssumptionCode.formatArgs(p: EngineParameters = EngineParameters.DEFAULT): List<String> = when (this) {
     AssumptionCode.DEFAULT_VARIABILITY_INDEX -> listOf(n(p.cycling.defaultVariabilityIndex))
-
     AssumptionCode.DEFAULT_EFFORT_SPEED -> listOf(n(p.perceivedEffort.defaultEffortSpeedKmPerHour, 1))
-
     AssumptionCode.DEFAULT_TEMPERATURE -> listOf(n(p.hydration.defaultTemperatureCelsius, 1))
-
     AssumptionCode.DEFAULT_HUMIDITY -> listOf(n(p.hydration.defaultRelativeHumidityPercent))
-
     AssumptionCode.REFERENCE_BODY_MASS -> listOf(n(p.hydration.referenceBodyMassKg, 1))
-
-    AssumptionCode.DEFAULT_FRUCTOSE_RATIO -> listOf(n(p.homemadeGel.defaultFructoseRatio))
-
-    AssumptionCode.POWDER_CARB_CONTENT_ASSUMED -> listOf(
-        n(p.homemadeGel.maltodextrinCarbFraction * 100, 0),
-        n(p.homemadeGel.fructoseCarbFraction * 100, 0)
-    )
-
     else -> emptyList()
 }
 

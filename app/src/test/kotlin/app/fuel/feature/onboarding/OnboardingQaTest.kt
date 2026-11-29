@@ -81,14 +81,13 @@ class OnboardingQaTest {
         assertFalse(profile.state.value.saved)
         assertEquals(210, repository.current().ftpW)
 
-        profile.edit { it.copy(weightText = "68").withGelRatio(0.5) }
+        profile.edit { it.copy(weightText = "68") }
         profile.save()
         assertTrue(profile.state.value.saved)
 
         val reopened = ProfileViewModel(repository).state.value.form!!
         assertEquals("250", reopened.ftpText)
         assertEquals("68", reopened.weightText)
-        assertEquals(0.5, reopened.gelRatioFructose, 0.0)
         assertEquals(HealthDisclaimer.CURRENT_VERSION, repository.current().disclaimerAcceptedVersion)
     }
 }

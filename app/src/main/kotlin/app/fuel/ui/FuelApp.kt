@@ -51,6 +51,7 @@ import app.fuel.AppContainer
 import app.fuel.BuildConfig
 import app.fuel.FuelApplication
 import app.fuel.R
+import app.fuel.data.model.ProductType
 import app.fuel.data.model.Sport
 import app.fuel.feature.fueling.FuelingRoute
 import app.fuel.feature.fueling.FuelingViewModel
@@ -266,7 +267,12 @@ fun MainScaffold() {
                         )
                         ProductListRoute(
                             viewModel,
-                            onAdd = { navController.navigate(productEditorRoute()) },
+                            // Ticket 029, CA3 : type choisi d'abord, création à partir du modèle de ce type.
+                            onAdd = { type, model ->
+                                navController.navigate(
+                                    productEditorRoute(copyFrom = model?.id ?: NO_PRODUCT, type = type)
+                                )
+                            },
                             onOpen = { product ->
                                 // Un produit générique ne se modifie pas : on en crée une copie (ticket 012).
                                 navController.navigate(
@@ -419,12 +425,19 @@ fun MainScaffold() {
                     navArgument(ARG_COPY_FROM) {
                         type = NavType.LongType
                         defaultValue = NO_PRODUCT
+                    },
+                    navArgument(ARG_PRODUCT_TYPE) {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
                     }
                 )
             ) { entry ->
                 val container = appContainer()
                 val productId = entry.arguments?.getLong(ARG_PRODUCT_ID)?.takeIf { it != NO_PRODUCT }
                 val copyFrom = entry.arguments?.getLong(ARG_COPY_FROM)?.takeIf { it != NO_PRODUCT }
+                val productType = entry.arguments?.getString(ARG_PRODUCT_TYPE)
+                    ?.let { name -> ProductType.entries.firstOrNull { it.name == name } }
                 val viewModel: ProductEditorViewModel = viewModel(
                     factory = viewModelFactory {
                         initializer {
@@ -433,7 +446,8 @@ fun MainScaffold() {
                                 productId = productId,
                                 copyFromId = copyFrom,
                                 // Saisie conservée si le système tue le processus (revue 012, point 1).
-                                savedState = createSavedStateHandle()
+                                savedState = createSavedStateHandle(),
+                                initialType = productType
                             )
                         }
                     }
@@ -464,7 +478,6 @@ fun MainScaffold() {
                                 sessionId = sessionId,
                                 sessionRepository = container.data.sessionRepository,
                                 productRepository = container.data.productRepository,
-                                profileRepository = container.data.profileRepository,
                                 templateRepository = container.data.planTemplateRepository,
                                 // Plan en cours conservé si le système tue le processus.
                                 savedState = createSavedStateHandle(),
@@ -477,7 +490,11 @@ fun MainScaffold() {
                 FuelingRoute(
                     viewModel,
                     onExit = { navController.popBackStack() },
-                    onSchedule = { navController.navigate(scheduleRoute(sessionId)) }
+                    onSchedule = { navController.navigate(scheduleRoute(sessionId)) },
+                    // Ticket 029, CA5 : premier produit créé depuis la composition ; on y revient ensuite.
+                    onCreateProduct = { type, model ->
+                        navController.navigate(productEditorRoute(copyFrom = model?.id ?: NO_PRODUCT, type = type))
+                    }
                 )
             }
             composable(
@@ -636,11 +653,13 @@ private fun scheduleRoute(sessionId: Long): String = "home/schedule/$sessionId"
 private const val ARG_PRODUCT_ID = "id"
 private const val ARG_COPY_FROM = "from"
 private const val NO_PRODUCT = -1L
+private const val ARG_PRODUCT_TYPE = "type"
 private const val PRODUCT_EDITOR_ROUTE =
-    "products/edit?$ARG_PRODUCT_ID={$ARG_PRODUCT_ID}&$ARG_COPY_FROM={$ARG_COPY_FROM}"
+    "products/edit?$ARG_PRODUCT_ID={$ARG_PRODUCT_ID}&$ARG_COPY_FROM={$ARG_COPY_FROM}" +
+        "&$ARG_PRODUCT_TYPE={$ARG_PRODUCT_TYPE}"
 
-private fun productEditorRoute(id: Long = NO_PRODUCT, copyFrom: Long = NO_PRODUCT): String =
-    "products/edit?$ARG_PRODUCT_ID=$id&$ARG_COPY_FROM=$copyFrom"
+private fun productEditorRoute(id: Long = NO_PRODUCT, copyFrom: Long = NO_PRODUCT, type: ProductType? = null): String =
+    "products/edit?$ARG_PRODUCT_ID=$id&$ARG_COPY_FROM=$copyFrom" + (type?.let { "&$ARG_PRODUCT_TYPE=" + it.name } ?: "")
 
 /** Écran vide provisoire, remplacé par les tickets fonctionnels. */
 @Composable

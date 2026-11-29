@@ -2,6 +2,7 @@ package app.fuel.engine
 
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -51,7 +52,6 @@ class EngineParametersSerializationTest {
             "\"hydration\"",
             "\"baseSweatRateMlPerHourByProfile\"",
             "\"composition\"",
-            "\"homemadeGel\"",
             "\"schedule\""
         )
         for (key in keys) {
@@ -90,6 +90,30 @@ class EngineParametersSerializationTest {
     fun `JSON written before ticket 004 decodes with default new blocks`() {
         val decoded = Json.decodeFromString(EngineParameters.serializer(), """{"cycling":{}}""")
         assertEquals(EngineParameters.DEFAULT, decoded)
+    }
+
+    /**
+     * Ticket 029 : les paramètres enregistrés par la version 1 du moteur contiennent le bloc `homemadeGel` (gels
+     * maison, retiré). Relus avec `ignoreUnknownKeys` (configuration de `PersistenceJson`), ils redonnent les mêmes
+     * paramètres, et le bloc n'est plus écrit.
+     */
+    @Test
+    fun `parameters saved by engine version 1 with the homemade gel block are still readable`() {
+        val persistence = Json {
+            encodeDefaults = true
+            ignoreUnknownKeys = true
+        }
+        val current = persistence.encodeToString(EngineParameters.serializer(), EngineParameters.DEFAULT)
+        assertFalse("homemadeGel" in current)
+        val homemadeGel = """"homemadeGel":{"defaultFructoseRatio":0.8,"maxFructoseRatio":1.0,""" +
+            """"maltodextrinCarbFraction":0.95,"fructoseCarbFraction":1.0,"waterMlPerGramCarb":0.6,""" +
+            """"maxGelCount":100,"maxCarbsPerGelGrams":100.0,"maxSodiumPerGelMg":1000.0}"""
+        val version1 = current.replace(""""schedule":""", """$homemadeGel,"schedule":""")
+        assertTrue(homemadeGel in version1)
+        assertEquals(EngineParameters.DEFAULT, persistence.decodeFromString(EngineParameters.serializer(), version1))
+        val custom = version1.replace(""""inRangeTolerance":0.1""", """"inRangeTolerance":0.2""")
+        val decoded = persistence.decodeFromString(EngineParameters.serializer(), custom)
+        assertEquals(0.2, decoded.composition.inRangeTolerance)
     }
 
     @Test

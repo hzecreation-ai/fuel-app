@@ -13,7 +13,13 @@ interface ProductDao {
     @Query("SELECT * FROM product WHERE deletedAt IS NULL ORDER BY isFavorite DESC, name COLLATE NOCASE, id")
     fun observeActive(): Flow<List<ProductEntity>>
 
-    @Query("SELECT * FROM product WHERE deletedAt IS NULL AND isFavorite = 1 ORDER BY name COLLATE NOCASE, id")
+    /** Favoris de l'utilisateur ; un générique (modèle, ticket 029) n'en fait jamais partie. */
+    @Query(
+        """
+        SELECT * FROM product WHERE deletedAt IS NULL AND isFavorite = 1 AND isBuiltIn = 0
+        ORDER BY name COLLATE NOCASE, id
+        """
+    )
     fun observeFavorites(): Flow<List<ProductEntity>>
 
     /** Produit par identifiant, **y compris** supprimé logiquement (lecture d'un modèle ou d'une séance). */
@@ -54,7 +60,8 @@ interface ProductDao {
         isFavorite: Boolean
     ): Int
 
-    @Query("UPDATE product SET isFavorite = :favorite WHERE id = :id")
+    /** Favori d'un produit de l'utilisateur ; sans effet sur un générique (modèle, ticket 029 CA1). */
+    @Query("UPDATE product SET isFavorite = :favorite WHERE id = :id AND isBuiltIn = 0")
     suspend fun setFavorite(id: Long, favorite: Boolean)
 
     /** Suppression logique (RAV-1 CA3) ; retire aussi le produit des favoris (proposition auto, RAV-2 CA2). */

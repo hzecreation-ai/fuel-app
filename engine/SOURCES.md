@@ -172,23 +172,12 @@ projet** à partir des références ci-dessous, non reprise d'une source unique.
 - Chaleur humide : avertissement dès 27 °C si humidité ≥ 70 % (choix du projet, à valider par le porteur).
 - Durée minimale 1 min (BUG-003).
 
-## Composition du ravito et gels maison (RAV-2, RAV-3, ticket 006) — à valider (D1)
+## Composition du ravito (RAV-2, ticket 006) — à valider (D1)
 
 ### Transporteurs multiples (glucose > 60 g/h ⇒ fructose)
 - Jeukendrup 2014 (voir CAL-1) — vérifié : une seule source de glucides est oxydée à ≈ 60 g/h ; au-delà, mélanges
   à transporteurs multiples (glucose + fructose). Seuil `singleTransporterGlucoseLimitGramsPerHour = 60`.
 - Les glucides d'un produit dont le ratio n'est pas connu comptent comme glucose (choix prudent du projet).
-
-### Ratio maltodextrine:fructose 1:0,8 (gels maison, PRO-2)
-- O'Brien W. J., Stannard S. R., Clarke J. A., Rowlands D. S. (2013). Fructose-maltodextrin ratio governs exogenous
-  and other CHO oxidation and performance. *Med Sci Sports Exerc* 45(9):1814-1824 —
-  https://pubmed.ncbi.nlm.nih.gov/23949097/ (vérifié, abstract : ratio 0,8 > 0,5 et 1,25 pour l'oxydation exogène
-  et la puissance de sprint ; auteurs et pages vérifiés via Europe PMC).
-- O'Brien W. J., Rowlands D. S. (2011). Fructose-maltodextrin ratio in a carbohydrate-electrolyte solution
-  differentially affects exogenous carbohydrate oxidation rate, gut comfort, and performance. *Am J Physiol
-  Gastrointest Liver Physiol* 300(1):G181-G189 — https://pubmed.ncbi.nlm.nih.gov/21071509/
-  (oxydation 1,04 / 1,14 / 1,05 g/min pour 0,5 / 0,8 / 1,25 ; meilleur confort digestif à 0,8). Référence vérifiée
-  via Europe PMC (revue 006, M4 : corrige « Endocrinol Metab »).
 
 ### Concentration des boissons (indicateur de l'osmolalité)
 - Kerksick et al. 2017 (voir récupération) — vérifié : solution glucides-électrolytes à 6–8 % pendant l'effort
@@ -197,10 +186,10 @@ projet** à partir des références ci-dessous, non reprise d'une source unique.
 - Sodium d'une boisson > 1 500 mg/L (≈ 65 mmol/L) : au-delà de la sueur la plus salée usuelle (Baker 2016,
   18–71 mmol/L) — choix du projet.
 
-### Gels maison
-- Sel : 1 g de NaCl contient 1 000 × 22,99 / 58,44 ≈ 393 mg de sodium (masses molaires, donnée de chimie).
-- Teneur en glucides : maltodextrine 95 %, fructose 100 % — **[INCERTAIN]**, à lire sur l'étiquette.
-- Eau suggérée 0,6 mL par g de glucides (gel épais) — **choix du projet [INCERTAIN]**.
+### Gels maison (retirés, ticket 029)
+- L'outil « gels maison » (recette maltodextrine:fructose 1:0,8, sel, eau ; paramètres `homemadeGel`) a été retiré
+  en version 2 du moteur, sur décision du porteur (28/11/2026) : un gel maison se déclare comme un produit ordinaire
+  (type Gel). Les paramètres des séances enregistrées en version 1 restent lisibles (bloc ignoré à la lecture).
 
 ### Jauges et proposition
 - ± 10 % (RAV-2 CA1, hypothèse des besoins) ; proposition gloutonne déterministe (architecture §6.5) ; plafond

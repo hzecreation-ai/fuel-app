@@ -6,8 +6,11 @@ package app.fuel.data.model
 /** Sport d'une séance ou du profil (PRO-1). `TRIATHLON` arrivera en V2. */
 enum class Sport { CYCLING, RUNNING, TRAIL }
 
-/** Type de produit de ravitaillement (RAV-1). */
-enum class ProductType { GEL, BAR, DRINK, FOOD, HOMEMADE_GEL, OTHER }
+/**
+ * Type de produit de ravitaillement (RAV-1). `SALT_TABLET` (pastille de sel) ajouté au ticket 029. `FOOD` et
+ * `HOMEMADE_GEL` ne sont plus proposés à la création (ticket 029) mais restent lisibles (anciennes données).
+ */
+enum class ProductType { GEL, BAR, DRINK, FOOD, HOMEMADE_GEL, OTHER, SALT_TABLET }
 
 /** Mode de saisie de l'intensité d'une séance (CAL-1, CAL-2). */
 enum class IntensityMode {

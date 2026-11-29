@@ -25,6 +25,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -88,7 +89,7 @@ class ProductsViewModelsTest {
     private fun finished(viewModel: ProductEditorViewModel) = await { viewModel.state.value.takeIf { it.finished } }
 
     @Test
-    fun `list groups favorites, own products and generic products`() {
+    fun `list groups favorites, own products and models, a model never becomes a favorite`() {
         val ownId =
             runBlocking {
                 repository.add(ProductEntity(name = "Pâte de fruits", type = ProductType.FOOD, carbsG = 20.0))
@@ -98,14 +99,48 @@ class ProductsViewModelsTest {
 
         val state = runBlocking { withTimeout(5_000) { viewModel.state.first { it.loaded } } }
         assertEquals(listOf(ownId), state.own.map { it.id })
-        assertEquals(3, state.builtIn.size)
+        assertEquals(4, state.builtIn.size)
         assertTrue(state.favorites.isEmpty())
 
+        // Ticket 029, CA1 : un modèle ne devient pas favori ; un produit à soi, si.
         viewModel.setFavorite(bar.id, true)
+        viewModel.setFavorite(ownId, true)
         val after = runBlocking { withTimeout(5_000) { viewModel.state.first { it.favorites.isNotEmpty() } } }
-        assertEquals(listOf(bar.id), after.favorites.map { it.id })
-        assertEquals(2, after.builtIn.size)
-        assertEquals(listOf(bar.id), runBlocking { repository.favorites.first() }.map { it.id })
+        assertEquals(listOf(ownId), after.favorites.map { it.id })
+        assertEquals(4, after.builtIn.size)
+        assertEquals(listOf(ownId), runBlocking { repository.favorites.first() }.map { it.id })
+    }
+
+    /** Ticket 029, CA4 : un modèle marqué favori par une ancienne donnée reste dans « Modèles ». */
+    @Test
+    fun `a model flagged favorite by old data stays in the models section`() {
+        val gel = builtIn(BuiltInProducts.KEY_GEL_25G).copy(isFavorite = true)
+        val state = ProductListUiState.of(listOf(gel))
+        assertTrue(state.favorites.isEmpty())
+        assertEquals(listOf(gel), state.builtIn)
+        assertFalse(state.hasOwnProducts)
+    }
+
+    /** Ticket 029, CA3 : le modèle d'un type est le générique de ce type ; « Autre » n'en a pas. */
+    @Test
+    fun `each proposed type finds its model, except other`() {
+        val products = runBlocking { repository.products.first() }
+        assertEquals(BuiltInProducts.KEY_GEL_25G, modelFor(ProductType.GEL, products)!!.builtInKey)
+        assertEquals(BuiltInProducts.KEY_BAR_40G, modelFor(ProductType.BAR, products)!!.builtInKey)
+        assertEquals(BuiltInProducts.KEY_DRINK_500ML_60GPL, modelFor(ProductType.DRINK, products)!!.builtInKey)
+        assertEquals(BuiltInProducts.KEY_SALT_TABLET_200MG, modelFor(ProductType.SALT_TABLET, products)!!.builtInKey)
+        assertNull(modelFor(ProductType.OTHER, products))
+    }
+
+    /** Ticket 029, CA3 : création sans modèle, formulaire vide du type choisi. */
+    @Test
+    fun `a new product without model starts empty with the chosen type`() {
+        val state = editorReady(
+            viewModels.track(ProductEditorViewModel(repository, null, null, SavedStateHandle(), ProductType.OTHER))
+        )
+        assertEquals(ProductType.OTHER, state.form!!.type)
+        assertEquals("", state.form!!.carbsText)
+        assertFalse(state.hasUnsavedChanges)
     }
 
     @Test
@@ -224,7 +259,7 @@ class ProductsViewModelsTest {
         val copy = products.single { it.name == "Mon gel" }
         assertFalse(copy.isBuiltIn)
         assertEquals(30.0, copy.carbsG, 0.0)
-        assertEquals(4, products.size)
+        assertEquals(5, products.size)
     }
 
     @Test

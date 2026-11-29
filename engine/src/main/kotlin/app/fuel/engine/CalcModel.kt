@@ -164,36 +164,7 @@ enum class StepId {
     SODIUM_TARGET_PER_HOUR,
 
     /** Sodium sur la séance (mg). */
-    SODIUM_TOTAL,
-
-    // --- Gels maison (RAV-3, ticket 006), dans l'ordre d'affichage ---
-
-    /** Glucides totaux du lot = nombre de gels × glucides par gel (g). */
-    GEL_TOTAL_CARBS,
-
-    /** Ratio maltodextrine:fructose 1:x retenu. */
-    GEL_FRUCTOSE_RATIO,
-
-    /** Glucides apportés par la maltodextrine = total / (1 + x) (g). */
-    MALTODEXTRIN_CARBS,
-
-    /** Glucides apportés par le fructose = total × x / (1 + x) (g). */
-    FRUCTOSE_CARBS,
-
-    /** Poudre de maltodextrine à peser = glucides / teneur (g). */
-    MALTODEXTRIN_POWDER,
-
-    /** Fructose à peser = glucides / teneur (g). */
-    FRUCTOSE_POWDER,
-
-    /** Eau suggérée = glucides × mL par g (mL). */
-    GEL_WATER,
-
-    /** Sel (NaCl) à peser pour le sodium voulu = sodium / 0,393 (g). */
-    GEL_SALT,
-
-    /** Masse approximative d'un gel = (poudres + eau + sel) / nombre de gels (g ; 1 mL d'eau ≈ 1 g). */
-    GEL_UNIT_MASS
+    SODIUM_TOTAL
 }
 
 /** Une étape intermédiaire du calcul. */
@@ -353,16 +324,10 @@ enum class AssumptionCode {
     /** Poids saisi utilisé (sudation et déficit toléré). */
     BODY_MASS_USED,
 
-    // --- Composition et gels maison (ticket 006) ---
+    // --- Composition (ticket 006) ---
 
     /** Composition : des produits n'indiquent pas leur ratio glucose:fructose ; leurs glucides comptent comme glucose. */
-    CARB_TYPE_UNKNOWN,
-
-    /** Gels maison : ratio maltodextrine:fructose non fourni, valeur par défaut (1:0,8). */
-    DEFAULT_FRUCTOSE_RATIO,
-
-    /** Gels maison : teneur en glucides des poudres supposée (maltodextrine 95 %, fructose 100 %). */
-    POWDER_CARB_CONTENT_ASSUMED
+    CARB_TYPE_UNKNOWN
 }
 
 /** Erreurs de saisie (erreur typée, ticket 003). */
@@ -421,7 +386,7 @@ enum class InputError {
     /** Plan de boisson : sodium prévu négatif ou non fini. */
     PLANNED_SODIUM_INVALID,
 
-    // --- Composition et gels maison (ticket 006) ---
+    // --- Composition (ticket 006) ---
 
     /** Produit sans identifiant (chaîne vide). */
     ITEM_ID_BLANK,
@@ -438,7 +403,7 @@ enum class InputError {
     /** Eau par unité négative, non finie ou au-delà de `maxItemWaterMl`. */
     ITEM_WATER_OUT_OF_RANGE,
 
-    /** Ratio glucose:fructose 1:x négatif, non fini ou au-delà du maximum (produit ou gel maison). */
+    /** Ratio glucose:fructose 1:x négatif, non fini ou au-delà du maximum (produit). */
     FRUCTOSE_RATIO_OUT_OF_RANGE,
 
     /** Quantité négative, non finie ou au-delà de `maxQuantity`. */
@@ -449,15 +414,6 @@ enum class InputError {
 
     /** La durée des cibles diffère de celle de l'estimation hydratation fournie. */
     TARGET_DURATION_MISMATCH,
-
-    /** Gels maison : nombre de gels hors de 1 à `maxGelCount`. */
-    GEL_COUNT_OUT_OF_RANGE,
-
-    /** Gels maison : glucides par gel ≤ 0, non finis ou au-delà de `maxCarbsPerGelGrams`. */
-    CARBS_PER_GEL_OUT_OF_RANGE,
-
-    /** Gels maison : sodium par gel négatif, non fini ou au-delà de `maxSodiumPerGelMg`. */
-    SODIUM_PER_GEL_OUT_OF_RANGE,
 
     // --- Échéancier (RAV-4, ticket 007) ---
 

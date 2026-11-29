@@ -16,7 +16,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -26,15 +25,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.fuel.R
 import app.fuel.data.model.Sport
 import app.fuel.data.model.SweatProfile
-import java.util.Locale
-import kotlin.math.roundToInt
 
 // Champs du formulaire de profil, partagés par l'accueil (ticket 009) et l'écran Profil des Réglages.
 // Accessibilité (ENF-10, ENF-11) : chaque ligne cliquable fait au moins 56 dp de haut et porte tout le libellé
@@ -130,29 +126,6 @@ fun SweatSection(selected: SweatProfile, onSelect: (SweatProfile) -> Unit) {
         }
     }
 }
-
-@Composable
-fun GelRatioSection(value: Double, onChange: (Double) -> Unit) {
-    SectionTitle(R.string.profile_gel_ratio_title)
-    Text(stringResource(R.string.profile_gel_ratio_help), style = MaterialTheme.typography.bodyMedium)
-    val valueText = stringResource(R.string.profile_gel_ratio_value, formatRatio(value))
-    Text(valueText, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 8.dp))
-    val range = ProfileLimits.GEL_RATIO_FRUCTOSE
-    val steps = ((range.endInclusive - range.start) / ProfileLimits.GEL_RATIO_STEP).roundToInt() - 1
-    Slider(
-        value = value.toFloat(),
-        onValueChange = { onChange(it.toDouble()) },
-        valueRange = range.start.toFloat()..range.endInclusive.toFloat(),
-        steps = steps,
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .semantics { stateDescription = valueText }
-    )
-}
-
-/** « 0,80 » : deux décimales, virgule française. */
-fun formatRatio(value: Double): String = String.format(Locale.FRANCE, "%.2f", value)
 
 @Composable
 private fun NumberField(

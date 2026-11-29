@@ -32,7 +32,8 @@ import app.fuel.feature.session.SessionOutcome
 import app.fuel.feature.session.SessionRequest
 import app.fuel.feature.session.toSessionEntity
 import app.fuel.testing.MainDispatcherRule
-import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.ownCopiesOfModels
 import app.fuel.ui.theme.FuelTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -65,6 +66,18 @@ class FuelingScreenTest {
     private lateinit var sessions: SessionRepository
     private lateinit var products: ProductRepository
     private var sessionId = 0L
+    private lateinit var ownModels: Map<String, ProductEntity>
+    private val viewModels = ViewModelTracker()
+
+    private fun viewModel() = viewModels.track(
+        FuelingViewModel(
+            sessionId,
+            sessions,
+            products,
+            PlanTemplateRepository(db.planTemplateDao()),
+            SavedStateHandle()
+        )
+    )
 
     private fun text(@StringRes id: Int, vararg args: Any): String = RuntimeEnvironment.getApplication().let {
         if (args.isEmpty()) it.getString(id) else it.getString(id, *args)
@@ -75,23 +88,30 @@ class FuelingScreenTest {
         db = FuelDatabase.createInMemory(ApplicationProvider.getApplicationContext())
         sessions = SessionRepository(db.sessionDao())
         products = ProductRepository(db.productDao())
+        // Ticket 029 : produits de l'utilisateur (les modèles ne s'ajoutent pas à un plan).
+        ownModels = runBlocking { products.ownCopiesOfModels() }
         val request = SessionRequest(Sport.RUNNING, IntensityMode.RPE, durationMinutes = 90.0, rpe = 6)
         val calculation = (SessionCalculator().calculate(request) as SessionOutcome.Success).calculation
         sessionId = runBlocking { sessions.create(calculation.toSessionEntity(0L, WeatherSource.NONE)) }
     }
 
     @After
-    fun tearDown() = db.close()
+    fun tearDown() {
+        // Coroutines des ViewModels arrêtées avant de fermer la base (sinon erreur dans un test suivant).
+        viewModels.stopAll()
+        db.close()
+    }
 
     @Test
     fun `gauges, adding a product and saving the plan`() {
-        val viewModel = FuelingViewModel(
-            sessionId,
-            sessions,
-            products,
-            inMemoryProfileRepository(),
-            PlanTemplateRepository(db.planTemplateDao()),
-            SavedStateHandle()
+        val viewModel = viewModels.track(
+            FuelingViewModel(
+                sessionId,
+                sessions,
+                products,
+                PlanTemplateRepository(db.planTemplateDao()),
+                SavedStateHandle()
+            )
         )
         composeRule.setContent { FuelTheme { FuelingRoute(viewModel, onExit = {}) } }
         composeRule.waitUntil(5_000) {
@@ -126,6 +146,47 @@ class FuelingScreenTest {
         assertNull(viewModel.state.value.message)
     }
 
+    /** Ticket 029, CA1 et CA5 : sans produit à soi, pas de modèle à ajouter, mais « Créer mon premier produit ». */
+    @Test
+    fun `without own products the composition offers to create the first one from the models`() {
+        runBlocking { ownModels.values.forEach { products.delete(it.id) } }
+        val viewModel = viewModel()
+        var created: Pair<ProductType, ProductEntity?>? = null
+        composeRule.setContent {
+            FuelTheme {
+                FuelingRoute(viewModel, onExit = {}, onCreateProduct = { type, model -> created = type to model })
+            }
+        }
+        composeRule.waitUntil(5_000) {
+            viewModel.state.value.evaluation != null && viewModel.state.value.library.isNotEmpty()
+        }
+        composeRule.onNodeWithText(text(R.string.fueling_no_own_product)).performScrollTo().assertIsDisplayed()
+        // Aucun bouton « Ajouter » pour un modèle.
+        assertTrue(
+            composeRule.onAllNodes(hasContentDescription(text(R.string.fueling_add_product, "Gel 25 g")))
+                .fetchSemanticsNodes().isEmpty()
+        )
+        composeRule.onNodeWithText(text(R.string.fueling_create_first_product)).performScrollTo().performClick()
+        composeRule.onNodeWithText(text(R.string.product_type_gel)).performScrollTo().performClick()
+        assertEquals(ProductType.GEL, created!!.first)
+        assertEquals("Gel 25 g", created!!.second!!.name)
+        assertTrue(created!!.second!!.isBuiltIn)
+    }
+
+    /** Ticket 029, CA4 : un modèle resté dans un plan enregistré est signalé, sans planter. */
+    @Test
+    fun `a model left in a saved plan is flagged`() {
+        val model = runBlocking { products.products.first() }.first { it.isBuiltIn && it.type == ProductType.GEL }
+        runBlocking { sessions.replacePlan(sessionId, listOf(PlannedItem(model, 2.0)), emptyList()) }
+        val viewModel = viewModel()
+        composeRule.setContent { FuelTheme { FuelingRoute(viewModel, onExit = {}) } }
+        composeRule.waitUntil(5_000) {
+            viewModel.state.value.evaluation != null && viewModel.state.value.lines.isNotEmpty()
+        }
+        composeRule.onNodeWithText(text(R.string.fueling_model_line_warning)).performScrollTo().assertIsDisplayed()
+        assertEquals(setOf(PlanItem.keyOf(model)), viewModel.state.value.modelLineKeys)
+    }
+
     @Test
     fun `two products with the same name are told apart by their values (ticket 027 CA1)`() {
         val salty = ProductEntity(name = "Gel", type = ProductType.GEL, carbsG = 25.0, sodiumMg = 200.0)
@@ -133,13 +194,14 @@ class FuelingScreenTest {
             products.add(salty)
             products.add(salty.copy(sodiumMg = 50.0, caffeineMg = 75.0))
         }
-        val viewModel = FuelingViewModel(
-            sessionId,
-            sessions,
-            products,
-            inMemoryProfileRepository(),
-            PlanTemplateRepository(db.planTemplateDao()),
-            SavedStateHandle()
+        val viewModel = viewModels.track(
+            FuelingViewModel(
+                sessionId,
+                sessions,
+                products,
+                PlanTemplateRepository(db.planTemplateDao()),
+                SavedStateHandle()
+            )
         )
         composeRule.setContent { FuelTheme { FuelingRoute(viewModel, onExit = {}) } }
         composeRule.waitUntil(5_000) { viewModel.state.value.library.count { it.name == "Gel" } == 2 }
@@ -159,19 +221,20 @@ class FuelingScreenTest {
 
     @Test
     fun `saving a plan above a limit asks for confirmation and lists the warnings (I2)`() {
-        val viewModel = FuelingViewModel(
-            sessionId,
-            sessions,
-            products,
-            inMemoryProfileRepository(),
-            PlanTemplateRepository(db.planTemplateDao()),
-            SavedStateHandle()
+        val viewModel = viewModels.track(
+            FuelingViewModel(
+                sessionId,
+                sessions,
+                products,
+                PlanTemplateRepository(db.planTemplateDao()),
+                SavedStateHandle()
+            )
         )
         composeRule.setContent { FuelTheme { FuelingRoute(viewModel, onExit = {}) } }
         composeRule.waitUntil(5_000) {
             viewModel.state.value.evaluation != null && viewModel.state.value.library.isNotEmpty()
         }
-        val drink = viewModel.state.value.library.first { it.type == ProductType.DRINK }
+        val drink = viewModel.state.value.ownProducts.first { it.type == ProductType.DRINK }
         composeRule.runOnIdle { repeat(20) { viewModel.addProduct(drink) } }
         composeRule.waitUntil(5_000) { viewModel.state.value.excessWarnings.isNotEmpty() }
 

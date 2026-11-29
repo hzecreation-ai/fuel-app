@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.PersistenceJson
+import app.fuel.data.model.ProductType
 import app.fuel.data.repository.ProductRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,8 +18,16 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Bibliothèque groupée pour l'affichage : favoris (tous types), puis produits de l'utilisateur, puis produits
- * génériques non favoris. Chaque groupe est trié par nom (ordre du dépôt).
+ * Modèle (produit générique) du type [type] dans [products], `null` s'il n'y en a pas (« Autre », ou base créée
+ * avant l'ajout du modèle). Ticket 029, CA3 : il pré-remplit la création d'un produit de ce type.
+ */
+fun modelFor(type: ProductType, products: List<ProductEntity>): ProductEntity? =
+    products.firstOrNull { it.isBuiltIn && it.deletedAt == null && it.type == type }
+
+/**
+ * Bibliothèque groupée pour l'affichage : favoris de l'utilisateur, puis ses autres produits, puis les **modèles**
+ * (produits génériques, ticket 029 : jamais favoris, même si une ancienne donnée le dit). Chaque groupe est trié par
+ * nom (ordre du dépôt).
  *
  * @property loaded `false` tant que la base n'a pas répondu.
  * @property hasOwnProducts l'utilisateur a au moins un produit à lui (favori ou non).
@@ -32,8 +41,8 @@ data class ProductListUiState(
 ) {
     companion object {
         fun of(products: List<ProductEntity>): ProductListUiState {
-            val (favorites, others) = products.partition { it.isFavorite }
-            val (builtIn, own) = others.partition { it.isBuiltIn }
+            val (builtIn, mine) = products.partition { it.isBuiltIn }
+            val (favorites, own) = mine.partition { it.isFavorite }
             return ProductListUiState(
                 loaded = true,
                 favorites = favorites,
@@ -51,7 +60,7 @@ class ProductListViewModel(private val repository: ProductRepository) : ViewMode
         .map(ProductListUiState::of)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ProductListUiState())
 
-    /** Favori : utilisé par « Proposer un plan » (RAV-2 CA2). Permis aussi pour les produits génériques. */
+    /** Favori : utilisé par « Proposer un plan » (RAV-2 CA2). Sans effet sur un modèle (ticket 029, CA1). */
     fun setFavorite(id: Long, favorite: Boolean) {
         viewModelScope.launch { repository.setFavorite(id, favorite) }
     }
@@ -119,6 +128,7 @@ data class ProductEditorUiState(
  *
  * - [productId] renseigné : modification. Un produit **générique** n'est jamais modifié : l'éditeur passe en
  *   création d'une copie pré-remplie (même chose avec [copyFromId]).
+ * - Création sans source : formulaire vide du type [initialType] (choisi avant l'éditeur, ticket 029, CA3).
  * - Suppression logique : les séances passées gardent l'instantané du produit (RAV-1 CA3).
  * - La saisie en cours (texte brut) et l'affichage des erreurs sont gardés dans [savedState] : rien n'est perdu
  *   si le système tue le processus (revue 012, point 1).
@@ -127,7 +137,8 @@ class ProductEditorViewModel(
     private val repository: ProductRepository,
     private val productId: Long? = null,
     private val copyFromId: Long? = null,
-    private val savedState: SavedStateHandle
+    private val savedState: SavedStateHandle,
+    private val initialType: ProductType? = null
 ) : ViewModel() {
     private val _state = MutableStateFlow(ProductEditorUiState())
     val state: StateFlow<ProductEditorUiState> = _state.asStateFlow()
@@ -156,8 +167,9 @@ class ProductEditorViewModel(
     }
 
     private suspend fun load(): ProductEditorUiState {
-        val sourceId =
-            productId ?: copyFromId ?: return ProductEditorUiState(form = ProductForm(), savedForm = ProductForm())
+        val sourceId = productId ?: copyFromId ?: return ProductForm(type = initialType ?: ProductType.GEL).let {
+            ProductEditorUiState(form = it, savedForm = it)
+        }
         val source = repository.get(sourceId)?.takeIf { it.deletedAt == null }
             ?: return ProductEditorUiState(notFound = true)
         val form = ProductForm.from(source)

@@ -22,7 +22,7 @@ import app.fuel.feature.session.SessionOutcome
 import app.fuel.feature.session.SessionRequest
 import app.fuel.feature.session.toSessionEntity
 import app.fuel.testing.MainDispatcherRule
-import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.ownCopiesOfModels
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -53,7 +53,7 @@ class FuelingQaTest {
     private lateinit var sessions: SessionRepository
     private lateinit var products: ProductRepository
     private lateinit var templates: PlanTemplateRepository
-    private val profiles = inMemoryProfileRepository()
+    private lateinit var ownModels: Map<String, ProductEntity>
 
     @Before
     fun setUp() {
@@ -61,6 +61,7 @@ class FuelingQaTest {
         sessions = SessionRepository(db.sessionDao())
         products = ProductRepository(db.productDao())
         templates = PlanTemplateRepository(db.planTemplateDao())
+        ownModels = runBlocking { products.ownCopiesOfModels() }
     }
 
     @After
@@ -83,13 +84,13 @@ class FuelingQaTest {
     }
 
     private fun viewModel(sessionId: Long) =
-        FuelingViewModel(sessionId, sessions, products, profiles, templates, SavedStateHandle())
+        FuelingViewModel(sessionId, sessions, products, templates, SavedStateHandle())
 
     private fun ready(vm: FuelingViewModel): FuelingUiState =
         await { vm.state.value.takeIf { !it.loading && it.evaluation != null && it.library.isNotEmpty() } }
 
-    private fun product(key: String): ProductEntity =
-        runBlocking { products.products.first() }.first { it.builtInKey == key }
+    /** Produit de l'utilisateur copié du modèle [key] (ticket 029 : un modèle ne va pas dans un plan). */
+    private fun product(key: String): ProductEntity = ownModels.getValue(key)
 
     /** Q-F01 (R5) : les cibles de l'écran sont exactement celles enregistrées dans la séance. */
     @Test
@@ -184,9 +185,9 @@ class FuelingQaTest {
         val id = runBlocking { sessions.create(entity) }
         val vm = viewModel(id)
         val state = ready(vm)
-        val bar = state.library.first { it.builtInKey == BuiltInProducts.KEY_BAR_40G }
+        val bar = product(BuiltInProducts.KEY_BAR_40G)
         repeat(7) { vm.addProduct(bar) } // 280 g sur 2 h = 140 g/h
-        val drink = state.library.first { it.type == ProductType.DRINK }
+        val drink = state.ownProducts.first { it.type == ProductType.DRINK }
         repeat(14) { vm.addProduct(drink) } // 7 bidons = 3 500 mL sur 2 h = 1 750 mL/h
         val evaluation = vm.state.value.evaluation!!
         assertTrue(WarningCode.PLANNED_CARBS_ABOVE_SOFT_CAP in evaluation.warnings)
@@ -204,7 +205,7 @@ class FuelingQaTest {
         val id = runBlocking { sessions.create(entity) }
         val vm = viewModel(id)
         val state = ready(vm)
-        val gel = state.library.first { it.builtInKey == BuiltInProducts.KEY_GEL_25G }
+        val gel = product(BuiltInProducts.KEY_GEL_25G)
         val own = runBlocking {
             products.add(ProductEntity(name = "Barre QA", type = ProductType.BAR, carbsG = 30.0))
         }

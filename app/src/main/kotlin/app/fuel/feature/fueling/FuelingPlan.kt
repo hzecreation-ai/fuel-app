@@ -7,7 +7,6 @@ import app.fuel.data.model.ProductType
 import app.fuel.data.repository.PlannedItem
 import app.fuel.engine.composition.FuelItem
 import app.fuel.engine.composition.GaugeStatus
-import app.fuel.engine.composition.HomemadeGelRecipe
 import app.fuel.engine.composition.PlanLine
 import app.fuel.feature.products.toFuelItem
 import java.math.BigDecimal
@@ -19,10 +18,9 @@ import kotlinx.serialization.Serializable
  *
  * @property key identifiant **unique dans le plan**, aussi utilisé comme `FuelItem.id` pour le moteur :
  * - `p<id>` : produit de la bibliothèque ;
- * - `h<n>` : gel maison calculé par l'outil (note M5 du ticket 006 : jamais l'identifiant fixe
- *   `HomemadeGelCalculator.HOMEMADE_GEL_ID`, sinon deux recettes donnent `ITEM_ID_DUPLICATE`) ;
- * - `s<id>` : élément d'une séance enregistrée sans produit en bibliothèque (gel maison, produit purgé).
- * @property productId produit de la bibliothèque, `null` pour un gel maison ou un élément orphelin.
+ * - `h<n>` : gel maison de l'ancien outil (retiré au ticket 029), seulement dans un plan en cours restauré ;
+ * - `s<id>` : élément d'une séance enregistrée sans produit en bibliothèque (ancien gel maison, produit purgé).
+ * @property productId produit de la bibliothèque, `null` pour un élément orphelin (ancien gel maison compris).
  * @property snapshot valeurs par unité (copiées dans la séance à l'enregistrement).
  * @property quantity nombre d'unités (fractions possibles pour une boisson).
  */
@@ -52,23 +50,6 @@ data class PlanItem(val key: String, val productId: Long?, val snapshot: Product
             snapshot = ProductSnapshot.fromJson(item.productSnapshotJson),
             quantity = item.quantity
         )
-
-        /**
-         * Gel maison calculé par l'outil (RAV-3) : [count] gels, valeurs **par gel** reprises de la recette (glucides,
-         * sodium du sel ajouté, ratio utilisé). [index] rend la clé unique dans le plan.
-         */
-        fun homemade(recipe: HomemadeGelRecipe, count: Int, name: String, index: Int): PlanItem = PlanItem(
-            key = "h$index",
-            productId = null,
-            snapshot = ProductSnapshot(
-                name = name,
-                type = ProductType.HOMEMADE_GEL,
-                carbsG = recipe.gel.carbsGrams,
-                sodiumMg = recipe.gel.sodiumMg.takeIf { it > 0.0 },
-                fructoseRatio = recipe.gel.fructoseRatio
-            ),
-            quantity = count.toDouble()
-        )
     }
 }
 
@@ -96,7 +77,7 @@ fun gaugeDecimals(planned: Double, target: Double, status: GaugeStatus, toleranc
 object FuelingPlanOps {
     /**
      * BUG-031 : lignes rattachées à un produit de [library] (non supprimé) reprises avec ses valeurs à jour ;
-     * gels maison, produits supprimés ou absents gardent leur instantané. Renvoie [lines] si rien ne change.
+     * éléments sans produit, produits supprimés ou absents gardent leur instantané. Renvoie [lines] si rien ne change.
      */
     fun withCurrentProducts(lines: List<PlanItem>, library: List<ProductEntity>): List<PlanItem> {
         val byId = library.associateBy { it.id }
@@ -106,6 +87,12 @@ object FuelingPlanOps {
             if (snapshot == line.snapshot) line else line.copy(snapshot = snapshot)
         }
         return if (updated == lines) lines else updated
+    }
+
+    /** Clés des lignes rattachées à un modèle (produit générique) de [library] (ticket 029, CA4). */
+    fun modelLineKeys(lines: List<PlanItem>, library: List<ProductEntity>): Set<String> {
+        val models = library.filter { it.isBuiltIn }.map { it.id }.toSet()
+        return lines.filter { it.productId in models }.map { it.key }.toSet()
     }
 
     /** Ajoute [delta] unités à la ligne [key] (créée depuis [template] si absente) ; une ligne à 0 disparaît. */
@@ -128,12 +115,6 @@ object FuelingPlanOps {
         items.sortedBy { it.id }.map(PlanItem::of).groupBy { it.key }.map { (_, same) ->
             same.first().copy(quantity = round(same.sumOf { it.quantity }))
         }
-
-    /** Prochain indice libre pour un gel maison (`h<n>`). */
-    fun nextHomemadeIndex(lines: List<PlanItem>): Int {
-        val used = lines.filter { it.key.startsWith("h") }.mapNotNull { it.key.drop(1).toIntOrNull() }
-        return (used.maxOrNull() ?: 0) + 1
-    }
 
     /** Quantités arrondies au centième (évite 0,30000000004 après des ½). */
     fun round(value: Double): Double = BigDecimal.valueOf(value).setScale(2, RoundingMode.HALF_UP).toDouble()

@@ -25,7 +25,7 @@ data class ProfileUiState(
     val hasUnsavedChanges: Boolean get() = form != null && form != savedForm
 }
 
-/** Écran « Profil » des Réglages (PRO-1 CA4, PRO-2 CA1) : modification et enregistrement explicite. */
+/** Écran « Profil » des Réglages (PRO-1 CA4) : modification et enregistrement explicite. */
 class ProfileViewModel(private val repository: ProfileRepository) : ViewModel() {
     private val _state = MutableStateFlow(ProfileUiState())
     val state: StateFlow<ProfileUiState> = _state.asStateFlow()
