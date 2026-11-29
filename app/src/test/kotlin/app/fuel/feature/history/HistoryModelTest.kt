@@ -1,0 +1,198 @@
+package app.fuel.feature.history
+
+import app.fuel.data.db.entity.FeedbackEntity
+import app.fuel.data.db.entity.ScheduledIntakeEntity
+import app.fuel.data.db.entity.SessionDetails
+import app.fuel.data.db.entity.SessionEntity
+import app.fuel.data.model.IntakeStatus
+import app.fuel.data.model.SessionStatus
+import app.fuel.data.model.Symptom
+import app.fuel.engine.schedule.HydrationTrack
+import app.fuel.testing.LiveFixtures
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Ticket 016 : prévu vs réalisé (HIS-1 CA2, HIS-3 CA2), périodes du filtre, formulaire de ressenti. */
+class HistoryModelTest {
+    private val min = 60_000L
+
+    /** Séance de 2 h terminée après 1 h 30 de mouvement (10 min de pause). */
+    private fun done(status: SessionStatus = SessionStatus.DONE): SessionEntity = LiveFixtures.session(
+        status = status,
+        startedAt = 0,
+        durationMin = 120
+    ).copy(endedAt = 100 * min, pausedTotalMs = 10 * min)
+
+    private fun details(
+        session: SessionEntity,
+        intakes: List<ScheduledIntakeEntity>,
+        feedback: FeedbackEntity? = null
+    ) = SessionDetails(session, emptyList(), intakes, feedback)
+
+    /** Piste hydratation prévue : 1 000 mL, 40 g de glucides et 600 mg de sodium sur la séance. */
+    private fun track(planned: Boolean = true) = HydrationTrack(
+        durationMinutes = 120.0,
+        rhythmMinutes = 10.0,
+        planned = planned,
+        shortSession = !planned,
+        drinks = emptyList(),
+        totalMl = 1_000.0,
+        mlPerHour = 500.0,
+        sipMl = 83.0,
+        carbsGrams = 40.0,
+        sodiumMg = 600.0,
+        sipTimes = emptyList(),
+        containers = emptyList(),
+        engineVersion = 3
+    )
+
+    private val intakes = listOf(
+        LiveFixtures.intake(1, 20, IntakeStatus.TAKEN, carbs = 25.0).copy(sodiumMg = 100.0),
+        // Prise mixte : ses totaux comptent en entier, quel que soit `sessionItemId` (note du ticket 014).
+        LiveFixtures.intake(2, 40, IntakeStatus.TAKEN, carbs = 45.0).copy(sessionItemId = 9, waterMl = 150.0),
+        LiveFixtures.intake(3, 60, IntakeStatus.SKIPPED, carbs = 25.0),
+        LiveFixtures.intake(4, 80, IntakeStatus.MISSED, carbs = 25.0).copy(sodiumMg = 100.0)
+    )
+
+    @Test
+    fun `actual duration excludes pauses, planned duration without start or end`() {
+        assertEquals(90.0, HistoryModel.actualMinutes(done()), 1e-9)
+        assertEquals(120.0, HistoryModel.actualMinutes(done().copy(endedAt = null)), 1e-9)
+        assertEquals(0.0, HistoryModel.actualMinutes(done().copy(endedAt = 5 * min)), 1e-9)
+    }
+
+    @Test
+    fun `realized is the sum of taken lines plus the drink estimated over the actual duration`() {
+        val record = HistoryModel.recordOf(details(done(), intakes), track())
+
+        // Prévu : toutes les prises + toute la boisson prévue.
+        assertEquals(25.0 + 45 + 25 + 25 + 40, record.carbs.planned, 1e-9)
+        assertEquals(150.0 + 1_000, record.water.planned, 1e-9)
+        assertEquals(200.0 + 600, record.sodium.planned, 1e-9)
+        // Réalisé déclaratif : prises « Pris » seulement.
+        assertEquals(70.0, record.carbs.taken, 1e-9)
+        assertEquals(150.0, record.water.taken, 1e-9)
+        assertEquals(100.0, record.sodium.taken, 1e-9)
+        // Boisson estimée au rythme prévu : 90 min sur 120 = 3/4.
+        assertEquals(30.0, record.carbs.estimatedDrink, 1e-9)
+        assertEquals(750.0, record.water.estimatedDrink, 1e-9)
+        assertEquals(450.0, record.sodium.estimatedDrink, 1e-9)
+        assertEquals(100.0, record.carbs.realized, 1e-9)
+        assertEquals(2, record.takenCount)
+        assertTrue(record.drinkPlanned)
+        assertFalse(record.water.byThirst)
+        // 100 g en 1 h 30.
+        assertEquals(100.0 / 1.5, record.realizedCarbsPerHour!!, 1e-9)
+    }
+
+    @Test
+    fun `the drink estimate never exceeds the planned drink when the session ran longer`() {
+        val longer = done().copy(endedAt = 200 * min, pausedTotalMs = 0)
+        val record = HistoryModel.recordOf(details(longer, emptyList()), track())
+        assertEquals(1_000.0, record.water.estimatedDrink, 1e-9)
+    }
+
+    @Test
+    fun `without a drink plan water and sodium are by thirst and nothing is estimated`() {
+        val eatOnly = listOf(LiveFixtures.intake(1, 20, IntakeStatus.TAKEN, carbs = 25.0))
+        val record = HistoryModel.recordOf(details(done(), eatOnly), track(planned = false))
+
+        assertTrue(record.water.byThirst)
+        assertTrue(record.sodium.byThirst)
+        assertFalse(record.carbs.byThirst)
+        assertFalse(record.drinkPlanned)
+        assertEquals(0.0, record.water.estimatedDrink, 0.0)
+        assertEquals(25.0, record.carbs.realized, 1e-9)
+    }
+
+    @Test
+    fun `sodium brought by a tablet is not by thirst even without a drink plan`() {
+        val tablet = listOf(LiveFixtures.intake(1, 20, IntakeStatus.TAKEN, carbs = 0.0).copy(sodiumMg = 250.0))
+        val record = HistoryModel.recordOf(details(done(), tablet), null)
+        assertTrue(record.water.byThirst)
+        assertFalse(record.sodium.byThirst)
+        assertEquals(250.0, record.sodium.realized, 1e-9)
+    }
+
+    @Test
+    fun `a planned session never started has no realized value and is not correctable`() {
+        val planned = LiveFixtures.session(status = SessionStatus.PLANNED, startedAt = null)
+        val record = HistoryModel.recordOf(details(planned, intakes), track())
+
+        assertEquals(RecordKind.NOT_STARTED, record.kind)
+        assertFalse(record.correctable)
+        assertEquals(0.0, record.water.estimatedDrink, 0.0)
+        // Les statuts des prises ne comptent pas tant que la séance n'est pas enregistrée comme faite.
+        assertEquals(0.0, record.carbs.realized, 0.0)
+        assertEquals(120.0, record.actualMinutes, 1e-9)
+    }
+
+    @Test
+    fun `an interrupted session is correctable and keeps its feedback`() {
+        val feedback = FeedbackEntity(1, 4, 2, setOf(Symptom.CRAMPS), createdAt = 0)
+        val record = HistoryModel.recordOf(details(done(SessionStatus.ABANDONED), intakes, feedback), null)
+        assertEquals(RecordKind.ABANDONED, record.kind)
+        assertTrue(record.correctable)
+        assertEquals(feedback, record.feedback)
+    }
+
+    @Test
+    fun `a session without any plan says so`() {
+        val record = HistoryModel.recordOf(details(done(), emptyList()), null)
+        assertFalse(record.hasPlan)
+        assertEquals(0.0, record.carbs.planned, 0.0)
+    }
+
+    @Test
+    fun `periods start at midnight in the phone time zone, today included`() {
+        val zone = ZoneId.of("Europe/Paris")
+        // Dimanche 29/11/2026 15:00 à Paris.
+        val clock = Clock.fixed(Instant.parse("2026-11-29T14:00:00Z"), zone)
+        fun start(day: String) = Instant.parse(day).toEpochMilli()
+
+        assertEquals(start("2026-11-22T23:00:00Z"), HistoryPeriod.WEEK.fromMs(clock))
+        assertEquals(start("2026-10-30T23:00:00Z"), HistoryPeriod.MONTH.fromMs(clock))
+        assertEquals(start("2026-08-28T22:00:00Z"), HistoryPeriod.QUARTER.fromMs(clock))
+        assertEquals(start("2025-11-28T23:00:00Z"), HistoryPeriod.YEAR.fromMs(clock))
+        assertEquals(0L, HistoryPeriod.ALL.fromMs(clock))
+    }
+
+    @Test
+    fun `feedback needs both ratings, everything else is optional`() {
+        assertFalse(FeedbackForm().canSave)
+        assertFalse(FeedbackForm(energy = 3).canSave)
+        assertFalse(FeedbackForm(digestiveComfort = 3).canSave)
+        assertFalse(FeedbackForm(energy = 6, digestiveComfort = 3).canSave)
+        assertFalse(FeedbackForm(energy = 3, digestiveComfort = 0).canSave)
+        assertTrue(FeedbackForm(energy = 1, digestiveComfort = 5).canSave)
+        assertNull(FeedbackForm(energy = 3).toEntity(1, 0))
+        val tooLong = FeedbackForm(energy = 3, digestiveComfort = 3, comment = "x".repeat(501))
+        assertFalse(tooLong.canSave)
+    }
+
+    @Test
+    fun `feedback entity trims the comment and keeps the creation date`() {
+        val form = FeedbackForm(energy = 4, digestiveComfort = 2, comment = "  ")
+            .toggle(Symptom.NAUSEA)
+            .toggle(Symptom.BLOATING)
+            .toggle(Symptom.NAUSEA)
+        val entity = form.toEntity(sessionId = 7, createdAt = 123)!!
+        assertEquals(FeedbackEntity(7, 4, 2, setOf(Symptom.BLOATING), comment = null, createdAt = 123), entity)
+        assertEquals("Gel trop sucré", form.copy(comment = " Gel trop sucré ").toEntity(7, 0)!!.comment)
+    }
+
+    @Test
+    fun `form is prefilled from a saved feedback, empty otherwise`() {
+        val saved = FeedbackEntity(7, 5, 4, setOf(Symptom.URGENCY), comment = "RAS", createdAt = 1)
+        assertEquals(FeedbackForm(5, 4, setOf(Symptom.URGENCY), "RAS"), FeedbackForm.of(saved))
+        assertEquals(FeedbackForm(), FeedbackForm.of(null))
+        // Valeur hors échelle (import, ancienne version) : à choisir de nouveau.
+        assertNull(FeedbackForm.of(saved.copy(energy = 9)).energy)
+    }
+}
