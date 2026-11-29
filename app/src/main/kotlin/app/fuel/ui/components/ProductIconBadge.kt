@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -106,6 +108,7 @@ fun ProductIconBadge(
             .size(size)
             .background(color.copy(alpha = BACKGROUND_ALPHA), CircleShape)
             .semantics {
+                shownProductIcon = icon
                 if (contentDescription != null) {
                     this.contentDescription = contentDescription
                     role = Role.Image
@@ -142,3 +145,8 @@ fun ProductIconBadge(product: ProductSnapshot, modifier: Modifier = Modifier, si
 )
 
 private const val ICON_FRACTION = 0.6f
+
+/** Icône affichée par une [ProductIconBadge], exposée dans la sémantique pour les tests UI (ticket 032). */
+val ShownProductIcon: SemanticsPropertyKey<ProductIcon> = SemanticsPropertyKey("ShownProductIcon")
+
+private var SemanticsPropertyReceiver.shownProductIcon by ShownProductIcon

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Gel : sachet à languette déchirable, étiquette ajourée. Dessin original de l'appli (ticket 032), teinté par le composable ProductIcon. -->
+<!-- Gel : sachet plat au coin prédécoupé, soudure et étiquette ajourées. Dessin original de l'appli (ticket 032), teinté par le composable ProductIcon. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -8,5 +8,5 @@
     <path
         android:fillColor="@android:color/white"
         android:fillType="evenOdd"
-        android:pathData="M10,2h3.5l0.5,1.5L14,5l3,3v12a2,2 0,0 1,-2,2H9a2,2 0,0 1,-2,-2V8l3,-3ZM9.5,12h5v1.5h-5ZM9.5,15h5v1.5h-5Z" />
+        android:pathData="M5.5,3h9.5l3.5,3.5V20a1,1 0,0 1,-1,1H6.5a1,1 0,0 1,-1,-1ZM7.5,5.5h6v1.5h-6ZM7.5,10.5h9v5h-9Z" />
 </vector>
