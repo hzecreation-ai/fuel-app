@@ -55,3 +55,23 @@ CA4 : fait côté code (palette, icônes 032, mode sombre, cibles ≥ 48 dp) ; *
 ### Fichiers
 - Nouveaux : `app/src/main/kotlin/app/fuel/feature/fueling/ScheduleTimeline.kt`, `ScheduleTimelineView.kt`, `app/src/main/res/values/strings_timeline.xml` ; tests `ScheduleTimelineTest.kt`, `ScheduleTimelineScreenTest.kt`, `ScheduleTimelineCaptureTest.kt`, `app/src/test/kotlin/app/fuel/testing/TimelineFixtures.kt`.
 - Modifiés : `ScheduleScreens.kt` (bascule, frise), `ScheduleViewModel.kt` (`restoredKeys`), tests de la liste (appui sur « Liste »).
+
+## QA (29/11/2026)
+
+Worktree de revue sur `7c4da2c` ; `./gradlew spotlessCheck lint test assembleDebug` (JBR) **vert** (appli 421 tests dont 7 ignorés, données 63, moteur 316, réseau 52 ; lint 0 erreur, 3 avertissements connus). Plan de test : `docs/tests.md` § 17.
+
+| CA | Verdict | Preuve |
+|---|---|---|
+| CA1 | OK | frise 0:00 → arrivée, défilante (3 h, 6 h 30, 10 h), heures réelles si départ connu, aucune sinon (QA-FR07), passage de minuit (QA-FR04, QA-FR08) ; icône du produit principal + badge ; prises rapprochées décalées puis regroupées sans perte (QA-FR01, FR02, FR06) ; bande hydratation + repères « bidon fini », absents sans boisson (QA-FR11) |
+| CA2 | OK, avec BUG-034 | détail « 1:00 · 10:30 : … + boire », produits, glucides/eau/sodium, gorgées, actions ; suppression de la prise affichée referme le détail (QA-FR09) ; **BUG-034** : après une renumérotation hors de la frise (ex. suppression dans la liste), c'est le détail d'une autre prise qui s'ouvre |
+| CA3 | OK | bascule Frise / Liste, les modifications faites dans une vue se retrouvent dans l'autre (QA-FR12) |
+| CA4 | Code OK, validation porteur en attente | palette et icônes 032, captures clair/sombre relues (lisibles, contrastes corrects), points et boutons ≥ 48 dp, libellés des points et repères (accessibilité minimale) |
+
+Tests ajoutés : `app/src/test/kotlin/app/fuel/feature/fueling/ScheduleTimelineLayoutQaTest.kt` (5), `ScheduleTimelineQaTest.kt` (7 dont 1 `@Ignore` BUG-034).
+
+Bugs : **BUG-034** (mineur) — `docs/tickets/BUG-034-frise-selection-suit-l-index-pas-la-prise.md`.
+
+Remarques :
+- Départ inconnu (composant seulement, inatteignable dans l'appli) : « 0:40 · 0:40 » répété dans le libellé et le titre du détail.
+- `IntervalsDirectResultTest` intermittent : non reproduit (3 exécutions complètes vertes).
+- Non vérifié : émulateur / appareil réel.
