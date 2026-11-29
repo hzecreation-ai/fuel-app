@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -183,19 +185,51 @@ private fun EmptyState(onNewSession: () -> Unit) {
     }
 }
 
-/** Accès rapides (maquette 022, section C) ; « Nouvelle séance » est déjà le bouton principal en tête. */
+/**
+ * Accès rapides (maquette 022, section C ; ticket 031, CA2) : « Nouvelle séance » en bouton plein vert sapin,
+ * « Mes produits » et « Mon historique » en boutons tonals de la palette validée (fin des couleurs provisoires).
+ */
 @Composable
-internal fun QuickAccess(actions: HomeActions) {
-    SectionHeading(R.string.home_quick_access)
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        FilledTonalButton(onClick = actions.onOpenProducts, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(stringResource(R.string.home_quick_products))
+internal fun QuickAccess(actions: HomeActions, onNewSession: () -> Unit) {
+    val palette = LocalFuelPalette.current
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SectionHeading(R.string.home_quick_access)
+        Text(
+            stringResource(R.string.home_new_session_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.onSurfaceVariant
+        )
+        Button(
+            onClick = onNewSession,
+            colors = ButtonDefaults.buttonColors(containerColor = palette.primary, contentColor = palette.onPrimary),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+        ) {
+            Text(stringResource(R.string.home_new_session))
         }
-        FilledTonalButton(onClick = actions.onOpenHistory, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(stringResource(R.string.home_quick_history))
+        val tonal = ButtonDefaults.filledTonalButtonColors(
+            containerColor = palette.primaryContainer,
+            contentColor = palette.onPrimaryContainer
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilledTonalButton(
+                onClick = actions.onOpenProducts,
+                colors = tonal,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(stringResource(R.string.home_quick_products))
+            }
+            FilledTonalButton(
+                onClick = actions.onOpenHistory,
+                colors = tonal,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(stringResource(R.string.home_quick_history))
+            }
         }
     }
 }
