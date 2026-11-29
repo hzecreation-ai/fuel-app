@@ -7,6 +7,8 @@
 ## Décision du porteur
 Les produits génériques **ne doivent pas être utilisés dans un plan** : leurs valeurs moyennes fausseraient le calcul. Ils servent **seulement de modèles** pour créer un vrai produit, et prennent leur sens avec un écran de création **adapté au type de produit**.
 
+- Ratio fructose facultatif sur les boissons : validé par le porteur (29/11).
+
 ## Critères d'acceptation
 - [x] CA1 : un générique n'apparaît **pas** dans « Ajouter un produit » de la composition, ne peut **pas** être mis en favori, et n'est **jamais** proposé par « Proposer un plan ».
 - [x] CA2 : dans l'onglet Produits, les génériques sont regroupés dans une section « **Modèles** » distincte de « Mes produits » ; les toucher ouvre « Nouveau produit à partir de … » (027 CA4).
