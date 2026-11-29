@@ -174,6 +174,12 @@ class HomeViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
+    /** Séance en cours ou en pause (ticket 015), affichée en tête de l'accueil (ticket 031, CA2). */
+    val active: StateFlow<SessionEntity?> = sessionRepository.sessions()
+        .map { list -> list.firstOrNull { it.status == SessionStatus.RUNNING || it.status == SessionStatus.PAUSED } }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
     val templates: StateFlow<List<PlanTemplateWithItems>> = templateRepository.templates
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
@@ -289,7 +295,7 @@ data class HomeActions(
  * Accueil (architecture §7, maquette 022, revu au ticket 031) : séances à venir Intervals.icu en vignettes (026,
  * sans calcul affiché), séances prévues avec les icônes de leur plan ou l'invitation « Composer le ravito » et leur
  * origine, modèles, puis accès rapides (« Nouvelle séance », produits, historique). Tirer pour rafraîchir recharge
- * les séances Intervals.icu. La séance en cours viendra en tête avec le ticket 015.
+ * les séances Intervals.icu. La séance en cours (ticket 015) vient en tête.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -304,7 +310,9 @@ fun HomeScreen(
     actions: HomeActions = HomeActions(),
     today: LocalDate = LocalDate.now(),
     onEditSession: (Long) -> Unit = {},
-    onDeleteSession: (Long) -> Unit = {}
+    onDeleteSession: (Long) -> Unit = {},
+    active: SessionEntity? = null,
+    onOpenLive: (Long) -> Unit = {}
 ) {
     val palette = LocalFuelPalette.current
     // CA7 : séance dont la suppression attend confirmation (survit à la rotation).
@@ -326,7 +334,7 @@ fun HomeScreen(
             .background(palette.background)
     ) {
         // Ticket 031, CA2 : marges 16 dp, 24 dp entre sections, 12 dp entre cartes (principes.md) ; ordre : séance en
-        // cours (ticket 015, à venir), séances Intervals.icu en vignettes, séances prévues, modèles, accès rapides.
+        // cours (ticket 015), séances Intervals.icu en vignettes, séances prévues, modèles, accès rapides.
         Column(
             verticalArrangement = Arrangement.spacedBy(SECTION_SPACING),
             modifier = Modifier
@@ -355,6 +363,8 @@ fun HomeScreen(
                     }
                 }
             }
+            // Ticket 015 : séance en cours en tête (031, CA2).
+            active?.let { LiveSessionCard(it, onOpenLive) }
             if (upcoming.available) {
                 UpcomingSection(upcoming, actions, onNewSession, today)
             }
@@ -590,3 +600,42 @@ private val START_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d
 private val SECTION_SPACING = 24.dp
 private val CARD_SPACING = 12.dp
 private val CARD_SHAPE = RoundedCornerShape(16.dp)
+
+/** Séance en cours ou en pause (ticket 015), en tête de l'accueil : un appui la rouvre (plein écran, fond noir). */
+@Composable
+private fun LiveSessionCard(session: SessionEntity, onOpen: (Long) -> Unit) {
+    val palette = LocalFuelPalette.current
+    val name = session.originName?.takeIf { it.isNotBlank() } ?: stringResource(session.sport.labelRes())
+    val paused = session.status == SessionStatus.PAUSED
+    val status = stringResource(if (paused) R.string.home_live_paused else R.string.home_live_running, name)
+    val action = stringResource(R.string.home_live_open_for, name)
+    Card(
+        shape = CARD_SHAPE,
+        colors = CardDefaults.cardColors(
+            containerColor = palette.primaryContainer,
+            contentColor = palette.onPrimaryContainer
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                stringResource(R.string.home_live_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.semantics { heading() }
+            )
+            Text(status, style = MaterialTheme.typography.bodyLarge)
+            Button(
+                onClick = { onOpen(session.id) },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = palette.primary,
+                    contentColor = palette.onPrimary
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .semantics { contentDescription = action }
+            ) { Text(stringResource(R.string.home_live_open)) }
+        }
+    }
+}

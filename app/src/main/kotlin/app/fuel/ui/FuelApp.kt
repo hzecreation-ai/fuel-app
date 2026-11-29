@@ -1,6 +1,10 @@
 package app.fuel.ui
 
+import android.Manifest
+import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
@@ -10,9 +14,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -24,10 +28,12 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -48,7 +54,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.fuel.AppContainer
-import app.fuel.BuildConfig
 import app.fuel.FuelApplication
 import app.fuel.R
 import app.fuel.data.model.ProductType
@@ -62,6 +67,9 @@ import app.fuel.feature.home.HomeScreen
 import app.fuel.feature.home.HomeViewModel
 import app.fuel.feature.home.UpcomingItem
 import app.fuel.feature.home.UpcomingWeekScreen
+import app.fuel.feature.live.LiveSessionRoute
+import app.fuel.feature.live.LiveSessionViewModel
+import app.fuel.feature.live.SessionDoneScreen
 import app.fuel.feature.onboarding.AppGate
 import app.fuel.feature.onboarding.AppViewModel
 import app.fuel.feature.onboarding.OnboardingRoute
@@ -79,9 +87,15 @@ import app.fuel.feature.settings.IntervalsSettingsRoute
 import app.fuel.feature.settings.IntervalsSettingsViewModel
 import app.fuel.feature.settings.ProfileRoute
 import app.fuel.feature.settings.ProfileViewModel
+import app.fuel.feature.settings.ReminderDiagnostics
+import app.fuel.feature.settings.RemindersSettingsRoute
 import app.fuel.feature.settings.SettingsScreen
-import app.fuel.reminders.debug.ReminderPocScreen
+import app.fuel.feature.settings.WatchHelpScreen
+import app.fuel.feature.settings.openAppNotificationSettings
+import app.fuel.reminders.ReminderNotifications
+import app.fuel.reminders.StartResult
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 
 /** Onglets de la barre du bas (architecture §7). */
 enum class TopLevelDestination(
@@ -160,28 +174,33 @@ fun MainScaffold() {
         )
     }
 
+    // Séance en cours (ticket 015) : plein écran sur fond noir, sans barre d'onglets.
+    val liveScreen = currentRoute == LIVE_ROUTE
     Scaffold(
+        containerColor = if (liveScreen) Color.Black else MaterialTheme.colorScheme.background,
         bottomBar = {
-            NavigationBar {
-                TopLevelDestination.entries.forEach { destination ->
-                    // Un sous-écran (« settings/profile ») garde son onglet sélectionné.
-                    val selected = currentRoute == destination.route ||
-                        currentRoute?.startsWith(destination.route + "/") == true
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = {
-                            // BUG-029 : modifications en cours ⇒ confirmation commune avant de changer d'écran.
-                            val entryId = navController.currentBackStackEntry?.id
-                            if (unsaved[entryId] == true) {
-                                pendingTab = destination
-                            } else {
-                                openTab(navController, destination, discard = false)
-                            }
-                        },
-                        // Le libellé de l'onglet suffit à TalkBack : l'icône est décorative.
-                        icon = { Icon(painterResource(destination.iconRes), contentDescription = null) },
-                        label = { Text(stringResource(destination.labelRes)) }
-                    )
+            if (!liveScreen) {
+                NavigationBar {
+                    TopLevelDestination.entries.forEach { destination ->
+                        // Un sous-écran (« settings/profile ») garde son onglet sélectionné.
+                        val selected = currentRoute == destination.route ||
+                            currentRoute?.startsWith(destination.route + "/") == true
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = {
+                                // BUG-029 : modifications en cours ⇒ confirmation commune avant de changer d'écran.
+                                val entryId = navController.currentBackStackEntry?.id
+                                if (unsaved[entryId] == true) {
+                                    pendingTab = destination
+                                } else {
+                                    openTab(navController, destination, discard = false)
+                                }
+                            },
+                            // Le libellé de l'onglet suffit à TalkBack : l'icône est décorative.
+                            icon = { Icon(painterResource(destination.iconRes), contentDescription = null) },
+                            label = { Text(stringResource(destination.labelRes)) }
+                        )
+                    }
                 }
             }
         }
@@ -202,22 +221,14 @@ fun MainScaffold() {
                             onOpenProfile = { navController.navigate(SETTINGS_PROFILE_ROUTE) },
                             onOpenIntervals = { navController.navigate(SETTINGS_INTERVALS_ROUTE) },
                             onOpenAbout = { navController.navigate(SETTINGS_ABOUT_ROUTE) },
-                            debugExtra = {
-                                if (BuildConfig.DEBUG) {
-                                    // Accès provisoire à l'écran de debug du PoC des rappels (ticket 002).
-                                    OutlinedButton(
-                                        onClick = { navController.navigate(REMINDERS_POC_ROUTE) },
-                                        modifier = Modifier.padding(16.dp)
-                                    ) {
-                                        Text(stringResource(R.string.poc_open))
-                                    }
-                                }
-                            }
+                            onOpenReminders = { navController.navigate(SETTINGS_REMINDERS_ROUTE) },
+                            onOpenWatchHelp = { navController.navigate(SETTINGS_WATCH_ROUTE) }
                         )
                     } else if (destination == TopLevelDestination.HOME) {
                         val home: HomeViewModel = viewModel(factory = homeViewModelFactory(appContainer()))
                         val planned by home.planned.collectAsStateWithLifecycle()
                         val templates by home.templates.collectAsStateWithLifecycle()
+                        val active by home.active.collectAsStateWithLifecycle()
                         val upcoming by home.upcoming.collectAsStateWithLifecycle()
                         // CA6 : ouverture de l'accueil et retour au premier plan (requête limitée à 1 par minute).
                         LifecycleEventEffect(Lifecycle.Event.ON_START) { home.onStart() }
@@ -246,6 +257,9 @@ fun MainScaffold() {
                                     Toast.makeText(context, deletedMessage, Toast.LENGTH_SHORT).show()
                                 }
                             },
+                            // Ticket 015 : séance en cours en tête de l'accueil.
+                            active = active,
+                            onOpenLive = { id -> navController.navigate(liveRoute(id)) },
                             templates = templates,
                             // RAV-2 CA3 : séance pré-remplie (sport, durée) ; le modèle remplit ensuite le plan.
                             onNewSessionFromTemplate = { template ->
@@ -517,8 +531,11 @@ fun MainScaffold() {
                     }
                 )
                 TrackUnsaved(entry.id, viewModel.state.collectAsStateWithLifecycle().value.hasUnsavedChanges, unsaved)
-                // « Démarrer la séance » : branché par le ticket 015 (onStart).
-                ScheduleRoute(viewModel, onExit = { navController.popBackStack() })
+                // Ticket 015 : « Démarrer la séance » lance les rappels puis ouvre la séance en cours.
+                val startSession = rememberStartSession(container, navController)
+                ScheduleRoute(viewModel, onExit = {
+                    navController.popBackStack()
+                }, onStart = { startSession(sessionId) })
             }
             composable(SETTINGS_INTERVALS_ROUTE) {
                 val container = appContainer()
@@ -549,10 +566,68 @@ fun MainScaffold() {
                     onBack = { navController.popBackStack() }
                 )
             }
-            if (BuildConfig.DEBUG) {
-                composable(REMINDERS_POC_ROUTE) {
-                    ReminderPocScreen(appContainer().reminderController)
-                }
+            composable(
+                LIVE_ROUTE,
+                arguments = listOf(navArgument(ARG_SESSION_ID) { type = NavType.LongType })
+            ) { entry ->
+                val container = appContainer()
+                val context = LocalContext.current
+                val sessionId = entry.arguments?.getLong(ARG_SESSION_ID) ?: 0L
+                val viewModel: LiveSessionViewModel = viewModel(
+                    factory = viewModelFactory {
+                        initializer {
+                            LiveSessionViewModel(
+                                sessionId = sessionId,
+                                sessionRepository = container.data.sessionRepository,
+                                profileRepository = container.data.profileRepository,
+                                actions = container.liveSession,
+                                degraded = {
+                                    ReminderDiagnostics.read(
+                                        context.applicationContext,
+                                        container.liveSession.scheduler
+                                    )
+                                        .degraded
+                                }
+                            )
+                        }
+                    }
+                )
+                LiveSessionRoute(
+                    viewModel,
+                    onBack = { navController.popBackStack() },
+                    // Liste des prises : écran des horaires, en lecture seule hors séance prévue (ticket 014).
+                    onOpenIntakes = { navController.navigate(scheduleRoute(sessionId)) },
+                    onCheckReminders = { navController.navigate(SETTINGS_REMINDERS_ROUTE) },
+                    // À l'arrêt : séance DONE, puis emplacement du formulaire de ressenti (ticket 016).
+                    onFinished = { id ->
+                        navController.navigate(sessionDoneRoute(id)) {
+                            popUpTo(TopLevelDestination.HOME.route)
+                        }
+                    }
+                )
+            }
+            composable(
+                SESSION_DONE_ROUTE,
+                arguments = listOf(navArgument(ARG_SESSION_ID) { type = NavType.LongType })
+            ) {
+                // TODO 016 : formulaire de ressenti (HIS-2) à la place de cet écran provisoire.
+                SessionDoneScreen(onBack = { navController.popBackStack() })
+            }
+            composable(SETTINGS_REMINDERS_ROUTE) {
+                val container = appContainer()
+                RemindersSettingsRoute(
+                    scheduler = container.liveSession.scheduler,
+                    scheduleTest = container.liveSession::scheduleTest,
+                    onBack = { navController.popBackStack() },
+                    onOpenWatchHelp = { navController.navigate(SETTINGS_WATCH_ROUTE) }
+                )
+            }
+            composable(SETTINGS_WATCH_ROUTE) {
+                val context = LocalContext.current
+                WatchHelpScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenNotificationSettings = { openAppNotificationSettings(context) }
+                )
             }
         }
     }
@@ -630,10 +705,24 @@ private fun navigateToTab(
     }
 }
 
-private const val REMINDERS_POC_ROUTE = "reminders_poc"
-
 /** Composer le ravito d'une séance enregistrée (ticket 013), sous-écran de l'onglet Accueil ; modèle facultatif. */
 private const val ARG_SESSION_ID = "sessionId"
+
+/**
+ * Séance en cours (ticket 015) : plein écran, hors onglets (pas de barre du bas). Retour = accueil, la séance
+ * continue.
+ */
+private const val LIVE_ROUTE = "live/{$ARG_SESSION_ID}"
+
+private fun liveRoute(sessionId: Long): String = "live/$sessionId"
+
+/** Fin de séance (ticket 015) : emplacement du formulaire de ressenti du ticket 016, sous-écran de l'accueil. */
+private const val SESSION_DONE_ROUTE = "home/session/{$ARG_SESSION_ID}/done"
+
+private fun sessionDoneRoute(sessionId: Long): String = "home/session/$sessionId/done"
+
+private const val SETTINGS_REMINDERS_ROUTE = "settings/reminders"
+private const val SETTINGS_WATCH_ROUTE = "settings/watch"
 private const val FUELING_ROUTE = "home/fueling/{$ARG_SESSION_ID}?$ARG_TEMPLATE={$ARG_TEMPLATE}"
 
 private fun fuelingRoute(sessionId: Long, templateId: Long? = null): String =
@@ -676,4 +765,47 @@ private fun PlaceholderScreen(@StringRes titleRes: Int) {
 private fun TrackUnsaved(entryId: String, hasUnsavedChanges: Boolean, registry: MutableMap<String, Boolean>) {
     SideEffect { registry[entryId] = hasUnsavedChanges }
     DisposableEffect(entryId) { onDispose { registry.remove(entryId) } }
+}
+
+/**
+ * « Démarrer la séance » (ticket 015) : demande d'abord l'autorisation des notifications si besoin (Android 13+,
+ * note du ticket 009 : demandée au moment où les rappels servent), puis lance les rappels et ouvre la séance en
+ * cours. Une autre séance déjà en cours est ouverte à la place.
+ */
+@Composable
+private fun rememberStartSession(container: AppContainer, navController: NavHostController): (Long) -> Unit {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val otherMessage = stringResource(R.string.live_start_other)
+    val failedMessage = stringResource(R.string.live_start_failed)
+    var pendingStart by rememberSaveable { mutableStateOf<Long?>(null) }
+    val start: (Long) -> Unit = { sessionId ->
+        scope.launch {
+            when (val result = container.liveSession.start(sessionId)) {
+                StartResult.Started -> navController.navigate(liveRoute(sessionId)) {
+                    popUpTo(TopLevelDestination.HOME.route)
+                }
+
+                is StartResult.OtherActive -> {
+                    Toast.makeText(context, otherMessage, Toast.LENGTH_LONG).show()
+                    navController.navigate(liveRoute(result.sessionId)) { popUpTo(TopLevelDestination.HOME.route) }
+                }
+
+                StartResult.NotStartable -> Toast.makeText(context, failedMessage, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+    // Refus de l'autorisation : la séance démarre quand même (l'écran signale « Rappels peut-être en retard »).
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        pendingStart?.let(start)
+        pendingStart = null
+    }
+    return { sessionId ->
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !ReminderNotifications.canPost(context)) {
+            pendingStart = sessionId
+            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            start(sessionId)
+        }
+    }
 }

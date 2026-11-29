@@ -123,14 +123,14 @@ class FuelAppTest {
         composeRule.setContent { FuelTheme { MainScaffold() } }
 
         composeRule.onNodeWithText(text(R.string.tab_settings)).performClick()
-        composeRule.onNodeWithText(text(R.string.settings_units_summary)).assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.settings_about)).performClick()
+        composeRule.onNodeWithText(text(R.string.settings_units_summary)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.settings_about)).performScrollTo().performClick()
 
         composeRule.onNodeWithText(text(R.string.about_disclaimer_title)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.disclaimer_adults)).assertExists()
         composeRule.onNodeWithText(text(R.string.tab_settings)).assertIsSelected()
 
         composeRule.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
-        composeRule.onNodeWithText(text(R.string.settings_profile)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.settings_profile)).performScrollTo().assertIsDisplayed()
     }
 }
