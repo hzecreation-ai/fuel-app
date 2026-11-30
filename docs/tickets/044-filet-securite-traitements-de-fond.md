@@ -1,0 +1,87 @@
+# Ticket 044 — Filet de sécurité des traitements de fond
+
+- **Statut** : à faire (décision à valider par le porteur : points P1 à P3)
+- **Taille** : S (1 fichier nouveau, 6 lancements dans 5 fichiers, 4 à 5 tests ; aucune dépendance ni permission nouvelle)
+- **Branche** : `feature/044-filet-securite-traitements-de-fond`
+- **Réf.** : ADR 007, ADR 003 (rappels), ADR 001 (`AppContainer`), R4, ENF-3
+- **Dépendances** :
+  - BUG-053 mergé dans `develop` d'abord. Le ménage du PoC est encore lancé sans protection sur `develop` (`FuelApplication.kt:17`). Ce ticket le reprend en lui donnant un nom ; il ne refait pas la correction.
+  - Ticket 040 (démarrage d'une séance, `rememberStartSession`) : si 040 est en cours, livrer 044 **après** lui et rebaser, car les deux touchent `FuelApp.kt:877-917`.
+  - Aucune dépendance fonctionnelle à un autre ticket.
+
+## Objectif
+Aucune exception imprévue dans un traitement de fond (portée `appScope`, récepteurs, service) ne doit faire planter l'appli, **surtout pendant une séance**. Les erreurs restent visibles pour le développement (journal local, signal en debug, tests stricts), sans service externe de rapport de plantage.
+
+## Constat (revue de BUG-053, 30/11/2026 ; code lu sur `develop` @ 337c657)
+`appScope` = `CoroutineScope(SupervisorJob() + Dispatchers.Default)` **sans `CoroutineExceptionHandler`** (`AppContainer.kt:37`). Une exception non rattrapée dans un `appScope.launch` tue le processus.
+
+### Inventaire
+| # | Lieu | Traitement | Protection actuelle | Quand | Risque |
+|---|---|---|---|---|---|
+| 1 | `FuelApplication.kt:17` | `removePocLeftovers()` (fichiers) | aucune sur `develop` (corrigée par BUG-053) | **à chaque démarrage du processus**, y compris quand une alarme réveille l'appli pendant l'effort | **élevé**, critique si l'erreur se répète à chaque alarme |
+| 2 | `MainActivity.kt:33` | `liveSession.reschedule()` (Room, AlarmManager, notifications, service) | aucune | chaque ouverture de l'appli, donc aussi en pleine séance | **critique** pendant une séance |
+| 3 | `LiveSessionService.kt:32` | minuterie `controller.fireDue()` toutes les 15 s (mode dégradé, sans alarme exacte) | aucune | **pendant l'effort**, en boucle | **critique** : une erreur persistante relance le plantage toutes les 15 s, après chaque redémarrage `START_STICKY` |
+| 4 | `LiveSessionService.kt:49` | `controller.reschedule()` après relance `START_STICKY` | aucune | **pendant l'effort** (nouveau processus) | **critique** |
+| 5 | `ReminderReceivers.kt:16-28` (`runAsync`, `goAsync()` l. 17, `appScope.launch` l. 19) utilisé par `AlarmReceiver` l. 39, `NotificationActionReceiver` l. 60, 64, 66, `BootReceiver` l. 90 | `onAlarm`, `decide`, `pause`, `resume`, `reschedule` | `catch (RuntimeException)` + `finally { pending.finish() }` | **pendant l'effort** (rappels, « Pris », « Sauté », « Pause ») et au redémarrage | **faible** (résiduel) : une `Error` (`OutOfMemoryError`, `ExceptionInInitializerError`…) passe encore et fait planter ; le `catch` avale aussi la `CancellationException`. `finish()` est bien appelé dans tous les cas |
+| 6 | `FuelApp.kt:885` (`rememberStartSession`) | `liveSession.start(id)` puis navigation sur `Dispatchers.Main` | aucune | au départ de la séance | **élevé** : plantage au moment de partir, ou rien ne se passe sans message. La navigation peut aussi viser un `NavController` d'une activité détruite entre-temps |
+| 7 | `ReminderReceivers.kt:34` (`AlarmReceiver`, `ACTION_TEST`) | `showTest()` synchrone, hors coroutine | aucune | rappel de test « dans 1 min » | faible (hors séance) ; hors périmètre |
+
+Recherches négatives :
+- `GlobalScope` : aucune occurrence.
+- `CoroutineScope(` dans `src/main` : uniquement `AppContainer.kt:37`. Les autres sont dans les tests : `ViewModelTracker.kt:26`, `ProfileRepositoryTest.kt:165`, `SecretStore*Test.kt`.
+- Aucun `async` sur `appScope` ; aucun `CoroutineExceptionHandler` ni `setDefaultUncaughtExceptionHandler` dans le code.
+
+Hors périmètre : les `viewModelScope.launch` (≈ 60, liées à l'écran) et les `rememberCoroutineScope` (UI). Ils ont la même faiblesse, mais l'erreur survient alors pendant une action de l'utilisateur à l'écran. **Cas particulier** : `LiveSessionViewModel.kt:75, 83, 91, 95, 100` (`decide`, `undo`, `pause`, `resume`, `stop`) s'exécutent pendant l'effort. Voir P2.
+
+## Décision proposée (ADR 007)
+1. `appScope` = `SupervisorJob() + Dispatchers.Default + CoroutineName("app") + BackgroundErrors.handler`. Le gestionnaire est hérité par chaque `appScope.launch` (doc Kotlin, supervision).
+2. `BackgroundErrors` (nouveau, `app/src/main/kotlin/app/fuel/BackgroundErrors.kt`) :
+   - il journalise `Log.e("FuelBackground", …)` avec le nom de la coroutine et la pile ;
+   - il ne journalise aucune donnée personnelle ;
+   - il ne lève jamais d'exception lui-même ;
+   - son signalement est injectable pour les tests.
+3. Comportement en release : journal seul. En debug : journal + toast court « Erreur en arrière-plan : <nom> » (texte de debug, non traduit, non affiché en release), **sans plantage** (P1).
+4. `CoroutineName` explicite sur les 6 lancements : `poc-cleanup`, `open-reschedule`, `service-tick`, `service-restart`, `receiver-<action>`, `start-session`.
+5. `runAsync` :
+   - `goAsync()` reste uniquement ici ;
+   - `finish()` est appelé dans un `finally`, une fois, quelle que soit l'issue ;
+   - le `catch (RuntimeException)` est supprimé : l'erreur remonte au gestionnaire commun après `finish()` ;
+   - pour être testable sans Android, le cœur reçoit une fonction `finish: () -> Unit`.
+6. Démarrage d'une séance :
+   - `try/catch (Exception)` ciblé autour de `liveSession.start()`, en relançant `CancellationException` ;
+   - en cas d'échec : journal, puis toast `live_start_failed` (texte existant), sans navigation ni plantage ;
+   - la navigation finale ne doit pas pouvoir faire planter l'appli. Si l'écran a été détruit, l'échec est journalisé par le gestionnaire.
+7. Test d'architecture (garde-fou) sur `app/src/main` : il échoue s'il trouve `GlobalScope`, un `CoroutineScope(` hors `AppContainer.kt`, un `goAsync()` hors `runAsync`, ou un `appScope.launch` / `appScope.async` sans `CoroutineName`.
+8. Paragraphe ajouté à `docs/architecture.md` §9 (rappels) ou §10, qui renvoie à l'ADR 007 et énonce la règle pour le code futur.
+9. Pas de service externe de rapport de plantage (ENF-3), ni dépendance, permission ou envoi réseau nouveaux.
+
+## Critères d'acceptation
+- [ ] **CA1 — Pas de plantage** : une exception (`RuntimeException` **et** `Error`, par exemple `IllegalStateException` et `AssertionError`) levée dans un `appScope.launch` est transmise au signalement, et le processus de test survit. `appScope` reste actif : un `launch` suivant s'exécute normalement (test unitaire sur un `appScope` construit avec un signalement enregistreur).
+- [ ] **CA2 — Annulation** : une `CancellationException` n'est **pas** signalée comme une erreur.
+- [ ] **CA3 — Journal** : le message journalisé contient le `CoroutineName` du traitement et la classe de l'exception. Aucune clé, coordonnée ou valeur nutritionnelle n'y figure (relecture et test sur le format du message).
+- [ ] **CA4 — Gestionnaire sûr** : si le signal de debug lui-même échoue (toast impossible), le gestionnaire ne lève rien (test).
+- [ ] **CA5 — Debug / release** : avec `debug = true`, le signal visible est déclenché ; avec `debug = false`, seul le journal l'est (test sur le signalement injecté).
+- [ ] **CA6 — Récepteurs** : `finish()` est appelé **exactement une fois** dans trois cas : traitement réussi, traitement qui lève une `RuntimeException`, traitement qui lève une `Error`. Dans les deux derniers cas, l'erreur arrive au signalement commun (test du cœur de `runAsync` avec un `finish` factice).
+- [ ] **CA7 — Minuterie du service** : si `fireDue()` lève une exception à un tick, le tick suivant s'exécute quand même et la séance continue (test avec un contrôleur dont la première exécution échoue, ou test du lancement nommé `service-tick`).
+- [ ] **CA8 — Démarrage d'une séance** : si `liveSession.start()` lève une exception, l'appli affiche le message `live_start_failed`, ne navigue pas, ne plante pas, et la séance reste « prévue » (test Robolectric, même style que `FuelAppTest`).
+- [ ] **CA9 — Garde-fou** : le test d'architecture passe sur le code livré et **échoue** sur un fichier d'exemple fautif (`GlobalScope.launch`, `appScope.launch {` sans nom, `goAsync()` hors `runAsync`).
+- [ ] **CA10 — Pas de masquage en CI** : les tests qui lancent du travail sur `appScope` (contrôleur, récepteurs, service, `FuelAppTest`) utilisent le signalement **strict**, qui fait échouer le test sur toute erreur de fond inattendue.
+- [ ] **CA11 — Vie privée** : aucune dépendance ni permission ajoutée (diff de `libs.versions.toml`, des `build.gradle.kts` et du manifeste), aucun envoi réseau. ENF-3 respectée.
+- [ ] **CA12 — Non-régression** : les tests existants des rappels (`LiveSessionController*Test`, `ReminderNotificationsQaTest`, `FuelAppTest`) restent verts. La suite `spotlessCheck lint test assembleDebug` est verte.
+- [ ] **CA13 — Doc** : `docs/architecture.md` a son paragraphe « Traitements de fond » qui renvoie à l'ADR 007. L'ADR passe à « accepté » avec les choix du porteur (P1 à P3).
+- [ ] **CA14 — Vérification sur appareil** (QA, S25) : séance démarrée en mode dégradé (autorisation « Alarmes et rappels » retirée), rappels reçus, « Pris » depuis la notification, pause puis reprise. Pas de plantage, et `adb logcat -s FuelBackground` est vide.
+
+## Points à faire trancher par le porteur
+- **P1 — Debug** : en debug, faut-il un signal visible sans plantage (proposé, car les builds debug installés sur le S25 servent en vraies sorties) ou un plantage immédiat (« fail fast », plus strict mais risqué en sortie) ? En release, la journalisation seule est proposée.
+- **P2 — Séance en cours à l'écran** : faut-il appliquer le même gestionnaire aux 5 actions de `LiveSessionViewModel` (Pris, Annuler, Pause, Reprendre, Terminer), qui s'exécutent pendant l'effort ? Proposé : **oui** (+ 1 test, la taille reste S). Les autres `viewModelScope` restent hors périmètre.
+- **P3 — Journal local consultable** : plus tard (V2), un journal local des dernières erreurs, visible dans Réglages et jamais envoyé ? Proposé : **non** pour ce ticket. `adb logcat` suffit au développement.
+
+## Notes pour le développeur
+- Ne pas mettre de `withTimeout` dans `runAsync`. Couper un traitement sous le verrou du contrôleur est plus risqué que dépasser le délai de 10 s (ADR 007, conséquences).
+- La reprogrammation qui échoue n'est pas retentée immédiatement. Les alarmes déjà programmées restent la source de vérité (ADR 003).
+- Ne pas modifier le PoC ni la correction de BUG-053 au-delà du `CoroutineName`.
+
+## Décisions du porteur (30/11/2026)
+- **P1, version de développement** : une erreur de fond inattendue affiche un message court et l'appli continue, sans plantage. Les builds de développement servent en vraies sorties.
+- **P2, boutons de la séance en cours** : le filet couvre aussi les 5 actions de la séance en cours (Pris, Annuler, Pause, Reprendre, Terminer).
+- **P3, journal local des erreurs consultable dans Réglages** : reporté en V2, hors de ce ticket.
