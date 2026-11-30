@@ -1,6 +1,6 @@
 # Ticket 050 — « Proposer un plan » tient compte du stock disponible
 
-- **Statut** : à faire — demande du porteur (30/11/2026)
+- **Statut** : en revue — développé le 30/11/2026 (branche `feature/050-proposition-limitee-au-stock`)
 - **Taille** : M
 - **Dépendances** : 049 (stock des produits), BUG-042 (proposition de plan), 006 (moteur de composition)
 
@@ -12,9 +12,56 @@ Aujourd'hui, « Proposer un plan » ignore le stock : le moteur ne le connaît p
 - Un produit dont le stock n'est **pas suivi** (stock vide) et les **boissons** (pas de stock, ticket 049) sont **sans limite**.
 
 ## Critères d'acceptation
-- [ ] CA1 : le moteur reçoit, pour chaque favori, un nombre maximal d'unités (null = sans limite) et ne le dépasse jamais. Un produit à 0 n'est jamais proposé.
-- [ ] CA2 : quand le stock d'un produit est atteint, le moteur complète avec les autres favoris, selon les mêmes règles que BUG-042 : préférence sodium, plafonds, au plus 2 solides par heure.
-- [ ] CA3 : si la cible ne peut pas être atteinte à cause du stock, un motif dédié et tutoyé est affiché, par exemple « Stock insuffisant : il te manque des gels pour atteindre ta cible ». Il ne doit pas être confondu avec les autres raisons.
-- [ ] CA4 : le stock pris en compte est celui au moment de la proposition. Aucune réservation : le stock ne baisse qu'avec les prises « Pris » (049).
-- [ ] CA5 : sans aucun stock suivi, le plan est identique à celui d'aujourd'hui (non-régression BUG-042 et BUG-030, tests de propriétés). `ENGINE_VERSION` est incrémentée si l'ADR 006 l'exige.
-- [ ] CA6 : tests (épuisé écarté, limite atteinte puis complément, cible inatteignable avec motif, non suivi sans limite, boisson sans limite) ; couverture du moteur ≥ 90 %.
+- [x] CA1 : le moteur reçoit, pour chaque favori, un nombre maximal d'unités (null = sans limite) et ne le dépasse jamais. Un produit à 0 n'est jamais proposé.
+- [x] CA2 : quand le stock d'un produit est atteint, le moteur complète avec les autres favoris, selon les mêmes règles que BUG-042 : préférence sodium, plafonds, au plus 2 solides par heure.
+- [x] CA3 : si la cible ne peut pas être atteinte à cause du stock, un motif dédié et tutoyé est affiché, par exemple « Stock insuffisant : il te manque des gels pour atteindre ta cible ». Il ne doit pas être confondu avec les autres raisons.
+- [x] CA4 : le stock pris en compte est celui au moment de la proposition. Aucune réservation : le stock ne baisse qu'avec les prises « Pris » (049).
+- [x] CA5 : sans aucun stock suivi, le plan est identique à celui d'aujourd'hui (non-régression BUG-042 et BUG-030, tests de propriétés). `ENGINE_VERSION` est incrémentée si l'ADR 006 l'exige.
+- [x] CA6 : tests (épuisé écarté, limite atteinte puis complément, cible inatteignable avec motif, non suivi sans limite, boisson sans limite) ; couverture du moteur ≥ 90 %.
+
+## Réalisation (developpeur, 30/11/2026)
+
+### Moteur (`:engine`, reste pur)
+- `PlanComposer.proposePlan(favorites, targets, unitLimits = emptyMap())` : nouveau paramètre facultatif, la table des unités disponibles par identifiant de favori.
+  - Un favori absent de la table est **sans limite** (équivalent du `null` de CA1) ; une limite négative ou NaN vaut 0 ; une clé inconnue est ignorée.
+  - Contenants pour une boisson (le moteur reste général), même si l'appli n'en limite jamais.
+- **Limite appliquée à chaque ajout** (`ProposalState.inStock`, dans `fill`) : un pas de plus n'est candidat que s'il reste dans le stock. Toutes les étapes (eau, glucides, pastilles), tous les essais BUG-042 et la boucle « chaque solide en premier » (BUG-030) passent par là. Un favori à 0 n'est donc jamais proposé, et les autres favoris complètent avec exactement les mêmes règles : préférence sodium, plafonds, zones (BUG-069), garde-fou des 2 solides par heure. Un stock fractionnaire (2,5) donne des unités entières (2).
+- **Non-régression** : sans limite, aucun second calcul n'est fait et le chemin est identique à celui d'avant (`plan()` est l'ancien corps de `proposePlan`, déplacé sans changement).
+- **Diagnostic du stock (CA3)** : avec des limites, le moteur calcule aussi le plan sans limite et compare, nutriment par nutriment (glucides ; eau si l'étape eau a lieu ; sodium avec sa borne − 20 %).
+  - Un nutriment **sous sa zone** dans le plan limité, et **plus proche de sa cible** sans limite, est manqué à cause du stock : nouveau motif `STOCK_INSUFFICIENT`, placé en tête des raisons.
+  - Si le plan sans limite n'est pas sous la zone, le manque vient du stock seul : la raison habituelle de ce nutriment (`CARB_TARGET_NOT_REACHED`, `WATER_TARGET_NOT_REACHED`, `SODIUM_TARGET_NOT_REACHED`, `SODIUM_FAVORITE_NOT_USABLE`) est retirée, car elle serait fausse (« plus de sel t'éloignerait… »). Sinon elle est gardée à côté du motif stock (ex. cible au-dessus de 120 g/h **et** stock court).
+  - `PlanProposal.stockShortItemIds` : produits en cause, dans l'ordre des favoris. Ce sont ceux dont le plan sans limite prend plus que le stock, ou dont le stock est entièrement utilisé et qui apportent un nutriment manqué. À défaut (effet indirect du stock sur un essai BUG-042), tous ceux dont le stock est entièrement utilisé.
+- `ENGINE_VERSION` **reste à 5** : aucun paramètre ni valeur par défaut ne change (ADR 006), les cibles et les jauges sont identiques, et sans stock la proposition est la même. Le stock est une entrée de la proposition, pas un paramètre versionné ; il n'est pas enregistré dans la séance.
+
+### Appli
+- `FuelingPlanOps.stockLimits(products)` : limite = stock des favoris **suivis** (`Stock.tracks`, jamais une boisson) et renseignés ; stock vide = pas de clé = sans limite. Le stock lu est celui de la bibliothèque au moment du clic : aucune réservation (CA4), le décompte reste celui des prises « Pris » (049).
+- `FuelingViewModel.propose()` passe ces limites au moteur ; les noms des produits en cause vont dans `FuelingUiState.stockShortNames` (effacés par une nouvelle proposition, « Réinitialiser » ou un ajout à la main, comme les raisons).
+- Textes (`strings_fueling.xml`, tutoyés, à relire par le PO) :
+  - avec des produits : « Stock insuffisant pour atteindre ta cible : il ne te reste pas assez de Gel compté. La proposition n'utilise que ce que tu as en stock. » (noms joints par « , » et « et ») ;
+  - sans nom (cas de repli) : « Stock insuffisant : tes produits en stock ne suffisent pas pour atteindre ta cible. La proposition n'utilise que ce que tu as en stock. »
+
+### Exemples (avant → après)
+| Cas | Avant (stock ignoré) | Après |
+|---|---|---|
+| Cas n° 1 de BUG-042, Protein bar X épuisée (0) | ISO ta sodium 1 000 mL + bar X × 2 + bar × 4 (667 mg) | ISO ta sodium 1 000 mL + bar × 6 ; 160 g, 267 mg. Raisons : « Stock insuffisant… pas assez de Protein bar X » (plus de « Sodium sous la cible : … plus de sel t'éloignerait », qui serait faux) et l'eau un peu au-dessus |
+| Cas n° 1, Protein bar X en stock 1 | idem | ISO ta sodium 1 000 mL + bar X × 1 + bar × 5 ; 467 mg ; motif stock + eau au-dessus |
+| Gel 40 g (stock 2) et barre 20 g (non suivie), 2 h à 80 g/h | gel × 4 | gel × 2 + barre × 4, 160 g, aucune raison |
+| Gel 40 g (stock 1) et barre 20 g (stock 1), 2 h à 80 g/h | gel × 4 | gel × 1 + barre × 1, 60 g ; seul motif : stock (Gel et Barre cités) |
+| Gel 40 g (stock 2), 1 h à 150 g/h | gel × 3 (plafond 120 g/h) | gel × 2 ; stock **et** plafond (les deux raisons) |
+
+## Tests
+- `engine/.../composition/ProposalStockTest.kt` (nouveau, 13 tests) :
+  - sans stock = plan de BUG-042 ; une limite large ou sur un produit inconnu ne change rien ;
+  - produit épuisé écarté, sodium manqué ⇒ motif stock seul ; limite atteinte puis complément ; barre salée en stock 1 ;
+  - stock fractionnaire ; stock négatif ou NaN = 0 ; cible inatteignable à cause du stock ⇒ motif stock seul ; stock et plafond ⇒ les deux raisons ; limite sans effet ⇒ aucune raison ; boisson sans limite inchangée, boisson limitée respectée ;
+  - propriétés sur 1 500 tirages (graine 50) : `P-050-1` stock jamais dépassé et plafonds tenus ; `P-050-2` des limites au moins égales au plan sans limite ne changent rien ; `P-050-3` motif vrai (produits cités suivis par un stock, une jauge sous la cible), jamais de motif si le plan est inchangé, déterminisme quel que soit l'ordre des favoris.
+- Non-régression : `ProposalSodiumPropertiesTest`, `ProposalSodiumQaPropertiesTest`, `ProposalProductChoiceTest`, `PlanComposerTest`, `PlanComposerQaTest`, `ProposalRealisticCasesTest` verts **sans modification**.
+- `FuelingPlanTest` : limites issues du seul stock suivi (boisson et stock vide exclus) ; noms joints en français.
+- `FuelingViewModelTest` : proposition dans le stock, produit non suivi qui complète, produit épuisé écarté, motif et texte cités, effacés par « Réinitialiser » ; « chaque raison a un texte distinct » couvre le nouveau motif.
+- `./gradlew spotlessCheck lint test assembleDebug :engine:jacocoTestCoverageVerification` : **vert**. `:engine` : 356 tests, 0 ignoré, 0 échec ; couverture des instructions 98,5 % (15 771 sur 16 014 ; seuil 90 %). `:app` : 945 tests, dont 51 ignorés (déjà présents, captures d’écran), 0 échec.
+
+## Comment tester
+1. Sur le S25, cas n° 1 de BUG-042 (5 favoris, séance de 3 h). Mets le stock de Protein bar X à 0, puis « Proposer un plan ». Attendu : aucune Protein bar X ; ISO ta sodium 1 000 mL et Protein bar × 6 ; raison « Stock insuffisant pour atteindre ta cible : il ne te reste pas assez de Protein bar X… ».
+2. Mets ce stock à 1 : une seule Protein bar X proposée, les barres nature complètent.
+3. Vide le champ stock (non suivi) : plan identique à celui de BUG-042, sans motif stock.
+4. Vérifie qu'une boisson favorite est toujours proposée normalement, et qu'une proposition ne fait pas baisser le stock (seules les prises « Pris » le font).
