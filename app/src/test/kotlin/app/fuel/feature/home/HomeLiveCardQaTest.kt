@@ -43,7 +43,13 @@ class HomeLiveCardQaTest {
             .copy(originName = "Sortie très longue du dimanche avec les copains")
         composeRule.setContent {
             FuelTheme {
-                HomeScreen(onNewSession = { newSession++ }, active = session, onOpenLive = { opened = it })
+                // Ticket 038 : accueil plus haut que l'écran, sinon « Nouvelle séance » visible masque le « + ».
+                HomeScreen(
+                    onNewSession = { newSession++ },
+                    planned = LONG_HOME_PLANNED,
+                    active = session,
+                    onOpenLive = { opened = it }
+                )
             }
         }
         val card = composeRule.onNodeWithContentDescription(text(R.string.home_live_open_for, session.originName!!))

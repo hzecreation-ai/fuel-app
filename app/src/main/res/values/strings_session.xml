@@ -2,7 +2,6 @@
 <!-- Nouvelle séance, résultat, détail du calcul (ticket 010). Textes originaux. -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="fr">
     <string name="home_new_session">Nouvelle séance</string>
-    <string name="home_new_session_hint">Calculez vos glucides, votre eau et votre sodium pour la prochaine sortie.</string>
 
     <string name="session_title">Nouvelle séance</string>
     <string name="session_sport">Sport</string>

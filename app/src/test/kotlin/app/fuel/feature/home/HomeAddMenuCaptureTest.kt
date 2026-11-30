@@ -43,7 +43,7 @@ class HomeAddMenuCaptureTest {
     private fun capture(dark: Boolean, name: String) {
         composeRule.setContent {
             FuelTheme(darkTheme = dark) {
-                Surface { HomeScreen(onNewSession = {}) }
+                Surface { HomeScreen(onNewSession = {}, planned = LONG_HOME_PLANNED) }
             }
         }
         composeRule.onNodeWithContentDescription(RuntimeEnvironment.getApplication().getString(R.string.home_add))

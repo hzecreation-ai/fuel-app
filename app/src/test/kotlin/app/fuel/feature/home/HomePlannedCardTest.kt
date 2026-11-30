@@ -162,7 +162,7 @@ class HomePlannedCardTest {
     }
 
     @Test
-    fun `sections follow the order Intervals, planned, quick access`() {
+    fun `sections follow the order Intervals, planned, new session`() {
         composeRule.setContent {
             FuelTheme {
                 HomeScreen(
@@ -177,12 +177,9 @@ class HomePlannedCardTest {
         fun top(id: Int) = composeRule.onAllNodesWithText(text(id))[0].fetchSemanticsNode().positionInRoot.y
         val upcoming = top(R.string.upcoming_title)
         val planned = top(R.string.home_planned_title)
-        val quick = top(R.string.home_quick_access)
         val newSession = top(R.string.home_new_session)
-        assertTrue(
-            "$upcoming < $planned < $quick < $newSession",
-            upcoming < planned && planned < quick && quick < newSession
-        )
+        // Ticket 038 : plus de section « Accès rapides », « Nouvelle séance » termine l'accueil.
+        assertTrue("$upcoming < $planned < $newSession", upcoming < planned && planned < newSession)
         composeRule.onNodeWithText(text(R.string.home_new_session))
             .performScrollTo()
             .assertHasClickAction()

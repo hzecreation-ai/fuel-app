@@ -2,7 +2,7 @@
 
 Tenu par l'agent `qa`. Références : `docs/besoins.md` (exigences, ENF-13), `docs/architecture.md` §11 (stratégie de test), tickets `docs/tickets/`.
 
-Historique : création le 25/11/2026 (QA ticket 003) ; § 3 moteur course/trail ajouté le 25/11/2026 (QA ticket 004) ; § 4 rappels ajouté le 25/11/2026 (QA tickets 001/002) ; § 5 hydratation/sodium ajouté le 25/11/2026 (QA ticket 005) ; § 6 écrans accueil/profil ajouté le 25/11/2026 (QA ticket 009) ; § 19 séance en cours ajouté le 29/11/2026 (QA ticket 015).
+Historique : création le 25/11/2026 (QA ticket 003) ; § 3 moteur course/trail ajouté le 25/11/2026 (QA ticket 004) ; § 4 rappels ajouté le 25/11/2026 (QA tickets 001/002) ; § 5 hydratation/sodium ajouté le 25/11/2026 (QA ticket 005) ; § 6 écrans accueil/profil ajouté le 25/11/2026 (QA ticket 009) ; § 19 séance en cours ajouté le 29/11/2026 (QA ticket 015) ; § 22 accueil sans accès rapides ajouté le 30/11/2026 (QA ticket 038).
 
 ---
 
@@ -917,7 +917,7 @@ Revue + QA du 28/11/2026, branche `feature/022-accueil-seances-intervals` (5b199
 |---|---|---|
 | QA-IE01 | sans clé | ligne « Connecter Intervals.icu pour voir vos séances planifiées » → Réglages › Intervals.icu ; séances manuelles « Séance créée à la main », sans logo |
 | QA-IE02 | clé factice, mode avion | « Hors ligne — impossible de charger les séances. » + « Réessayer » ; reste de l'accueil utilisable ; clé absente de logcat |
-| QA-IE03 | sombre / clair, police 200 % | section lisible, rien de tronqué (accès rapides sur 2 lignes) ; barre de navigation coupée (préexistant) |
+| QA-IE03 | sombre / clair, police 200 % | section lisible, rien de tronqué (accès rapides sur 2 lignes ; section retirée par le ticket 038) ; barre de navigation coupée (préexistant) |
 | QA-IE04 | rotation | état conservé, pas de plantage |
 | QA-IE05 | « Déconnecter » | retour à la ligne « Connecter Intervals.icu » |
 
@@ -990,7 +990,7 @@ QA du 29/11/2026, branche `feature/031-accueil` (286bf13). Tests du développeur
 
 | Id | Test | Cas |
 |---|---|---|
-| QA-AC00 | `PlanPreviewTest`, `HomePlannedCardTest` (dev) | regroupement, ordre d'ajout, orphelins, illisibles ; badges unités / mL / rien ; 7 produits ⇒ 5 icônes + « +2 » ; invitation sans plan ; repli « Plan de ravito prêt » ; ordre Intervals → prévues → accès rapides |
+| QA-AC00 | `PlanPreviewTest`, `HomePlannedCardTest` (dev) | regroupement, ordre d'ajout, orphelins, illisibles ; badges unités / mL / rien ; 7 produits ⇒ 5 icônes + « +2 » ; invitation sans plan ; repli « Plan de ravito prêt » ; ordre Intervals → prévues → accès rapides (« Nouvelle séance » seul depuis le ticket 038, § 22) |
 | QA-AC01 | `PlanPreviewQaTest`, `HomePlannedCardQaTest` | exactement **5** produits : 5 icônes, aucun « +N » |
 | QA-AC02 | `PlanPreviewQaTest`, `HomePlannedCardQaTest` | **6** produits : 5 premières icônes + « +1 » |
 | QA-AC03 | `PlanPreviewQaTest`, `HomePlannedCardQaTest` | **12** produits : 5 icônes + « +7 », les 12 noms lus dans la description d'un tenant |
@@ -998,7 +998,7 @@ QA du 29/11/2026, branche `feature/031-accueil` (286bf13). Tests du développeur
 | QA-AC05 | `PlanPreviewQaTest`, `HomePlanViewModelQaTest`, `HomePlannedCardQaTest` | boisson : mL même pour un contenant (« 500 mL »), lignes additionnées (1 + 0,5 ⇒ « 750 mL », 1 + 1,5 ⇒ 1 250 mL) ; volume 0 / NaN ⇒ unités ; volume sur un non-boisson ignoré |
 | QA-AC06 | `PlanPreviewQaTest`, `HomePlanViewModelQaTest` | produit **supprimé** (suppression logique) après création du plan : icône choisie, nom et quantité conservés (instantané) ; icône inconnue ⇒ icône du type |
 | QA-AC07 | `PlanPreviewQaTest`, `HomePlanViewModelQaTest`, `HomePlannedCardQaTest` | plan vide / vidé (`replacePlan` vide) : `hasPlan = false`, invitation « Composer le ravito », ni « Modifier le ravito » ni « Horaires » ; nouveau plan ⇒ icônes mises à jour |
-| QA-AC08 | `HomePlanViewModelQaTest`, `HomePlannedCardQaTest` | aucune séance prévue (séance terminée seulement) : liste vide, pas de section « Séances prévues », « Nouvelle séance » / produits / historique atteignables, ≥ 48 dp |
+| QA-AC08 | `HomePlanViewModelQaTest`, `HomePlannedCardQaTest` | aucune séance prévue (séance terminée seulement) : liste vide, pas de section « Séances prévues », « Nouvelle séance » / produits / historique atteignables, ≥ 48 dp (produits / historique retirés de l'accueil par le ticket 038) |
 | QA-AC09 | `HomePlanViewModelQaTest` | séance prévue **passée** : ce matin (08:00, il est 15:00) listée avec son plan ; hier exclue |
 | QA-AC10 | `HomePlannedCardQaTest` | navigation : 3 cartes, « Modifier le ravito » de la 2ᵉ ⇒ `onCompose(8)`, « Horaires des prises » de la 1ʳᵉ ⇒ `onSchedule(3)`, « Composer le ravito » de la 3ᵉ ⇒ `onCompose(9)` (câblage `FuelApp` → `fuelingRoute` / `scheduleRoute` inchangé, relu) |
 | QA-AC11 | `HomePlannedCardQaTest` | 360 dp : « Modifier le ravito » / « Horaires des prises » ≥ 48 dp, même hauteur, même ligne ; « Modifier la séance » / « Supprimer » ≥ 48 dp ; icônes et « +N » dans l'écran |
@@ -1208,6 +1208,35 @@ Captures `037-attente.png`, `037-a-prendre.png` et `037-en-attente.png` : fond n
 - Aucun essai sur appareil ni sur la montre. Pris et Sauté depuis la notification ou la montre (CA3) ne sont vérifiés que par le chemin commun : le statut écrit en base.
 - Tick réel à la seconde et consommation de batterie sur appareil (le ticket n'ajoute aucun minuteur).
 - Lecture en plein soleil.
+---
+
+## 23. Accueil sans accès rapides, « + » contextuel (038) — CA1 à CA5
+
+Revue et QA du 30/11/2026 (une seule passe), tête de `feature/038-accueil-sans-acces-rapides`. Tests du développeur : `HomeAddButtonVisibilityTest` (6), captures `HomeAddButtonVisibilityCaptureTest` ; tests 031 / 033 / 015 mis à jour sur un accueil long (`LONG_HOME_PLANNED`, `HomeTestFixtures.kt`).
+
+### 22.1 Cas automatiques
+
+| Id | Test | Cas |
+|---|---|---|
+| QA-AR00 | `HomeAddButtonVisibilityTest` (dev) | règle `isAddButtonShown` (null / vrai ⇒ masqué, faux ⇒ affiché) ; bornes rognées (1 px ⇒ visible, vide ⇒ hors zone) ; plus de « Accès rapides », « Mes produits », « Mon historique » ni phrase d'aide ; « Nouvelle séance » ≥ 56 dp, pleine largeur aux marges près, cliquable ; accueil court ⇒ pas de « + » ; accueil long ⇒ « + » masqué puis revenu ; marge basse 16 dp |
+| QA-AR01 | `HomeAddButtonVisibilityQaTest` | accueil vide (aucune séance, pas d'Intervals) : « Nouvelle séance » affiché, pas de « + », pas de section « Séances prévues » |
+| QA-AR02 | `HomeAddButtonVisibilityQaTest` | séance en cours sur un accueil court : carte affichée en tête, pas de « + » |
+| QA-AR03 | `HomeAddButtonVisibilityQaTest` | séance en cours sur un accueil long : carte avant « Séances prévues », « + » affiché, masqué en bas |
+| QA-AR04 | `HomeAddButtonVisibilityQaTest` | `NavHost` : défilé en bas ⇒ autre écran ⇒ retour : défilement restauré, « Nouvelle séance » visible, « + » masqué ; il revient en remontant |
+| QA-AR05 | `HomeAddButtonVisibilityQaTest` | `NavHost` : aller-retour depuis le haut ⇒ « + » de nouveau affiché |
+| QA-AR06 | `HomeAddButtonVisibilityQaTest` | rotation (`StateRestorationTester`) en bas de l'accueil : « + » reste masqué |
+| QA-AR07 | `HomeAddButtonVisibilityQaTest` | menu « + » ouvert puis défilement jusqu'à « Nouvelle séance » : « + » et menu disparaissent ; en remontant, « + » revient, menu fermé |
+| QA-AR08 | `HomeAddButtonVisibilityQaTest` | rafraîchissement Intervals en cours (indicateur tiré) : la règle de visibilité s'applique toujours |
+| QA-AR09 | `HomeAddButtonVisibilityQaTest` | Intervals sans séance sur un accueil long : l'encart vide n'a plus de lien « Nouvelle séance » (décision du porteur du 30/11), seul le bouton de fin d'accueil existe ; « + » affiché en haut, masqué en bas |
+
+### 22.2 Vérifications visuelles
+
+- Captures `038-accueil-haut-avec-plus.png` / `038-accueil-bas-sans-plus.png` régénérées (411 dp, hors dépôt) et relues : « + » en bas à droite en haut d'accueil ; en bas, « Nouvelle séance » vert sapin pleine largeur, 16 dp dessous, pas de « + ».
+
+### 22.3 Non vérifié / à faire
+
+- Appareil réel (S25) : fluidité du fondu 150 ms au défilement rapide, police système agrandie, geste de tirer pour rafraîchir. Robolectric ne rend pas l'animation.
+- Mode sombre des captures 038 (non demandé par le CA5).
 
 ## 24. Météo sur la fenêtre départ → fin (BUG-033) — CA1 à CA4
 
