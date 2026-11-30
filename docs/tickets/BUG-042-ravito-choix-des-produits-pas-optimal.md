@@ -1,6 +1,6 @@
 # BUG-042 — Ravito : la proposition de plan ne fait pas le meilleur choix de produits
 
-- **Statut** : en revue (2ᵉ passage, branche `fix/BUG-042-choix-des-produits`, developpeur, 30/11/2026 : retours de la revue, de la QA et de la recette PO traités, BUG-067 à BUG-070 corrigés) — remarque du porteur (30/11/2026) ; cas n° 1 corrigé, cas n° 2 et 3 du porteur encore à relever
+- **Statut** : en revue (2ᵉ passage, branche `fix/BUG-042-choix-des-produits`, developpeur, 30/11/2026 : retours de la revue, de la QA et de la recette PO traités, BUG-067 à BUG-070 corrigés) — remarque du porteur (30/11/2026) ; cas n° 1 corrigé, cas n° 2 et 3 du porteur encore à relever ; revue et QA, seconde passe (30/11/2026) : validé, BUG-071 (mineur) ouvert
 - **Gravité** : majeure (cœur de l'appli)
 - **Dépendances** : 006 (moteur de composition), BUG-030 (proposition de plan revue), 028, 029
 
@@ -177,7 +177,7 @@ On atteindrait 800 mg en prenant 750 mL d'ISO ta sodium, 250 mL d'ISO ta et 3 ba
   - `CompositionModel.kt:126` et `:132` : la KDoc écrit « 250 mL » en dur, alors que le texte affiché lit `drinkStepMl`. C'est sans effet, mais à harmoniser.
   - `sodiumGap` recalcule `state.totals()` pour chaque candidat de chaque pas. C'est acceptable avec 200 unités au plus.
 - **Textes (D5) : OK.** Tutoiement, phrases claires, `%1$s` alimenté par `drinkStepMl` pour les deux raisons d'eau (`ProposalIssueTexts.kt:31-33`). Les retouches proposées par le PO restent à décider.
-- **Aucune mention d'IA** dans le diff ni dans les messages de commit.
+- **Règle de rédaction du projet respectée** dans le diff et les messages de commit (aucune mention d'outil, aucune ligne d'attribution).
 
 ### QA — commande complète
 `./gradlew spotlessCheck lint test assembleDebug :engine:jacocoTestCoverageVerification` : **vert**, avant comme après l'ajout des tests QA.
@@ -282,3 +282,100 @@ ISO ta avec 4 barres salées donnerait 800 mg, plus près de la cible. Mais les 
    - une seule raison, celle sur l’eau.
 2. Sans ISO ta sodium ni Protein bar X. Attendu : « Aucun de tes favoris ne contient de sodium : ajoute en favori… ».
 3. Sortie de 45 min avec un gel et une boisson électrolytes sans glucides comme seul favori salé. Attendu : « Sodium sous la cible : tes favoris salés ne sont pas proposés pour cette séance… ».
+
+## Revue et QA, seconde passe (30/11/2026)
+**Verdict : validé, avec une réserve non bloquante.** BUG-067 à BUG-070 sont corrigés : les cas des fiches ont été rejoués. Les décisions du porteur sont appliquées :
+- au plus 2 solides par heure quand l'eau salée remplace la boisson ;
+- jauge sodium « dans la cible » de − 20 % à + 10 %.
+
+Plafonds et déterminisme tiennent sur 6 000 tirages. Un défaut mineur est ouvert : **BUG-071**. La raison sodium ne dit rien du garde-fou des solides.
+
+### Revue de code (`PlanComposer.proposePlan`, après reprise)
+- **Référence et essais : OK.**
+  - Le plan de l'ordre habituel (`PlanComposer.kt:212`) est identique à celui d'avant BUG-042 quand il n'y a pas d'estimation hydratation ou pas de favori salé (`Q-042-1`, `Q-042-2`).
+  - Les essais ne le remplacent que si quatre conditions tiennent : glucides, eau, limite d'unités et garde-fou des solides (`:225-243`).
+- **Terminaison : OK.** Six compositions au plus, chacune bornée comme avant : 200 unités, boucle des « solides en premier ».
+- **Plafonds : OK.** Tout ajout passe par `withinCaps`, et les plafonds par étape sont inchangés. Vérifié par `P-042-1` et `Q-042-3`, chaleur extrême comprise.
+- **Déterminisme : OK.**
+  - À note et nombre d'unités égaux, l'ordre fixe des essais départage, et `minByOrNull` garde le premier candidat.
+  - Vérifié par `P-042-4` : favoris mélangés, raisons comprises.
+- **P-042-5, « pire » redéfini : acceptable.**
+  - « Dans la zone, tous les plans se valent » découle de la décision (b) du porteur : la jauge dit « dans la cible » de 80 à 110 %.
+  - Le sodium ne sort jamais de la zone quand la référence y était. Vérifié sur tous les tirages, pas seulement à glucides et eau égaux : `Q-042-3` (environ 2 600 tirages) et `P-042-5` (2 518).
+  - Hors de la zone, le sodium n'est jamais plus loin de la cible qu'avant.
+  - **Remarque pour le PO (non bloquante).** Dans la zone, le moteur départage au plus petit nombre d'unités, pas à la distance à la cible. Mesure sur 6 000 tirages, pour 2 642 plans dans la zone avant et après :
+    - le sodium s'éloigne de la cible dans 92 cas (3,5 %) ;
+    - il s'en éloigne de plus de 10 points dans 4 cas seulement ;
+    - exemple : 600 mg (100 %) devient 500 mg (83 %), avec une pastille de moins.
+
+    C'est conforme à D4 (« un peu sous la cible plutôt qu'au-dessus ») et à la simplicité (moins de produits).
+- **Garde-fou des 2 solides par heure : OK.**
+  - Il compte les gels et barres par heure (`solidUnits`, sans pastilles ni boissons), pour l'essai `ON_SODIUM` seulement (`:233-234`). La limite vient de `maxSolidsPerHourForDrinkSwap`.
+  - Barre de 20 g : échange refusé. Barre de 40 g : échange accepté (tests du développeur).
+  - `Q-042-4` : quand une eau sans glucides remplace la boisson sucrée, le plan garde au plus 2 solides par heure (échanges observés dans les tirages).
+- **BUG-069 : OK.**
+  - `preferred` garde la zone du choix habituel, et un essai qui fait sortir les glucides de la cible est refusé.
+  - Les deux cas de la fiche sont rejoués : 34 g, puis 120 g/h (`Q-042-6`).
+- **BUG-070 et `SODIUM_FAVORITE_NOT_USABLE` : OK.**
+  - Un favori salé est « utilisable » s'il s'agit d'une pastille, d'une boisson quand l'étape eau a lieu, ou d'un produit sucré quand il y a une cible de glucides (`:272-278`).
+  - Avec une cible de sodium, l'étape eau n'est sautée que pour une sortie courte. Le texte (« boisson sur une sortie courte, ou aliment salé sans cible de glucides ») couvre donc exactement les deux cas possibles.
+  - Le motif ne s'affiche que sous 80 % (`P-042-3`).
+- **Défaut BUG-071 (mineur).** L'eau salée peut être écartée par le garde-fou des solides : le plan reste alors à 0 mg de sodium. La raison affichée (« plus de sel t'éloignerait de la cible ou dépasserait un plafond ») ne dit pas pourquoi l'eau salée n'est pas proposée (`PlanComposer.kt:233`, `:280-283`).
+- **Remarques non bloquantes :**
+  - **ADR 006 et `ENGINE_VERSION` 5.**
+    - Des paramètres de version 4, sans les deux nouveaux champs, se relisent sans erreur. Ils prennent les valeurs par défaut de la version 5 (`Q-042-5`).
+    - Les cibles enregistrées ne changent pas : aucun paramètre d'hydratation ni de glucides n'est modifié.
+    - À la réouverture d'une ancienne séance, deux choses changent : la zone de la jauge sodium (− 20 %) et toute nouvelle proposition. Les lignes déjà enregistrées ne bougent pas.
+    - C'est la convention déjà retenue pour la version 3 : un champ absent prend la valeur par défaut. Une reproductibilité stricte demanderait qu'un champ absent vaille 0,10. Décision de l'architecte, si besoin.
+  - `docs/besoins.md`, RAV-2 CA1 (« ± 10 % ») : la zone sodium − 20 % / + 10 % reste à reporter (analyste).
+  - Le libellé de la jauge sodium arrondit les pourcentages à l'entier (`FuelingScreens.kt:470-472`). C'est sans effet avec les valeurs par défaut, 20 et 10.
+
+### Écran (jauge sodium)
+- Libellé « Dans la cible (− 20 % / + 10 %) », avec des valeurs lues dans les paramètres (`FuelingScreens.kt:468-476`). Vérifié par `FuelingViewModelTest`.
+- Couleurs inchangées selon l'état : sous la cible en `tertiary`, dans la cible en `primary`, au-dessus en `error`. L'état reste aussi écrit en toutes lettres.
+- Les décimales affichées tiennent compte de la borne basse du sodium (`gaugeDecimals`) : 79,6 mg sur 100 s'affiche avec une décimale, « sous la cible ».
+- Les raisons sodium n'apparaissent que sous 80 %. Elles utilisent la même borne et la même marge d'arrondi (`EPSILON`) que la jauge (`PlanComposer.kt:267-268`). Vérifié par `P-042-3` : raison sodium si et seulement si la jauge est « sous la cible ».
+
+### BUG-030 (test modifié) : modification légitime
+Dans `ProposalRealisticCasesTest`, cas « running 2 h » :
+- les quantités du plan sont toujours vérifiées, et inchangées ;
+- seul le diagnostic change : 430 mg pour 510 mg (84 %) entre désormais dans la zone sodium élargie (décision b), donc la raison sodium disparaît ;
+- le test vérifie maintenant que la jauge est « dans la cible ».
+
+Les 4 autres cas de BUG-030 ne sont pas modifiés.
+
+### QA — commande complète
+`./gradlew spotlessCheck lint test assembleDebug :engine:jacocoTestCoverageVerification` : **vert**.
+- `:engine` : 343 tests, 0 ignoré, 0 échec. Couverture des instructions : 98,4 % (15 185 sur 15 428 ; seuil 90 %).
+- `:app` : 842 tests, dont 46 ignorés (captures d'écran seulement), 0 échec. `hot run 1 h 30 - sodium in range` est réactivé et passe.
+
+### Tests ajoutés (seconde passe)
+`engine/src/test/kotlin/app/fuel/engine/composition/ProposalSodiumQaPropertiesTest.kt` : 3 000 nouveaux tirages (graine 2026), axés sur les cas limites :
+- 35 à 45 °C et 80 à 98 % d'humidité, gros transpireurs, sueur très salée ;
+- séances de 20 min à 10 h, jusqu'à 150 g/h ;
+- eau salée et boissons très salées.
+
+| ID | Vérification | Résultat |
+|---|---|---|
+| Q-042-1 | Sans estimation hydratation : plan identique à celui d'avant BUG-042 | passe |
+| Q-042-2 | Sans favori salé : plan identique à celui d'avant BUG-042 | passe |
+| Q-042-3 | Sur tous les tirages : glucides jamais sortis de la cible ni plus loin d'elle ; eau jamais plus loin ; sodium jamais pire (zone, puis distance) ; limite d'unités jamais atteinte si elle ne l'était pas avant | passe |
+| Q-042-4 | Eau sans glucides à la place de la boisson sucrée : au plus 2 solides par heure (échanges observés) | passe |
+| Q-042-5 | Paramètres de version 4, sans les deux nouveaux champs : relus et égaux aux valeurs par défaut | passe |
+| Q-042-6 | BUG-069, second cas (1 h, 130 g/h plafonné à 120 g/h) : 120 g, aucune raison glucides | passe |
+
+### Cas des fiches rejoués
+| Fiche | Cas | Résultat |
+|---|---|---|
+| BUG-067 | Eau plate, eau salée, barre salée ; 3 h | OK : eau plate gardée, 600 mg (comme avant) |
+| BUG-067 | Course de 1 h 30 à 31 °C | OK : flasque électrolytes et 3 gels nature, 1 350 mg (102 %) |
+| BUG-067 | Tirage à 201 % | OK : couvert par `P-042-5` et `Q-042-3` |
+| BUG-068 | Boisson légère et pastille ; 1 h | OK : eau plate, pastille et gel, 250 mg (98 %) |
+| BUG-069 | Gels de 34 g et 32 g ; 30 min | OK : 34 g, dans la cible |
+| BUG-069 | Gels de 60 g et 54 g ; 1 h, 130 g/h | OK : 120 g (`Q-042-6`) |
+| BUG-070 | Boisson salée seule sur 45 min ; barre salée sans cible de glucides | OK : `SODIUM_FAVORITE_NOT_USABLE`. Avec une pastille, la raison reste `SODIUM_TARGET_NOT_REACHED` |
+
+### Non vérifié
+- Aucun essai sur appareil (S25) : les 3 étapes de « Comment tester (mis à jour) » restent à faire par le porteur.
+- Pas de capture d'écran : retour à la ligne du texte de `SODIUM_FAVORITE_NOT_USABLE` (environ 200 caractères) et du libellé de la jauge sodium.
+- Relecture par le PO encore attendue : texte de `SODIUM_FAVORITE_NOT_USABLE`, abandon de « Sodium un peu sous la cible ».

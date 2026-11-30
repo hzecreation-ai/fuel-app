@@ -1627,7 +1627,7 @@ Stratégie : règle de statut testée au niveau données (`savedIntervalsSession
 | Q-BG23 | `spotlessCheck lint test assembleDebug` ; 2 passes `:app:testDebugUnitTest --rerun-tasks` | Gradle | OK ; 824 tests, 0 échec, 45 ignorés (chaque passe) |
 ## 36. Proposition : choix des produits selon le sodium (BUG-042) — revue et QA
 
-### 32.1 Propriétés (`ProposalSodiumPropertiesTest`, 3 000 tirages aléatoires, graine fixe)
+### 36.1 Propriétés (`ProposalSodiumPropertiesTest`, 3 000 tirages aléatoires, graine fixe)
 
 Les tirages couvrent :
 - des favoris variés : boissons avec ou sans glucides ni sodium, eau salée, gels et barres salés ou non, pastilles ;
@@ -1644,7 +1644,7 @@ Les tirages couvrent :
 | P-042-5 | À glucides et eau égaux, sodium jamais pire qu'avant la correction (référence : `LegacyPlanComposerBug042`, copie figée). « Pire » : sorti de la zone de la jauge sodium (− 20 % / + 10 %), ou plus loin de la cible en restant hors de la zone | échouait sur 10 tirages sur 2 445 (BUG-067, BUG-068) ; **passe** depuis leur correction (réactivé ; 2 518 tirages comparables) |
 | P-042-6 | Bilan : sodium meilleur ≥ 5 × pire ; sorties de cible ≤ 1 % | passe (après BUG-067/068 : meilleur 125, pire 0, aucune sortie de cible ; avant : plus près 259, plus loin 34, sorties sodium 7, glucides 6, eau 2) |
 
-### 32.2 Cas réalistes (`ProposalSodiumRealisticCasesTest`, cibles du calculateur)
+### 36.2 Cas réalistes (`ProposalSodiumRealisticCasesTest`, cibles du calculateur)
 
 | ID | Cas | Attendu | Résultat |
 |---|---|---|---|
@@ -1652,7 +1652,7 @@ Les tirages couvrent :
 | Q-SO2 | Même course | Sodium dans la cible | échouait (BUG-067 : 1 500 mg, 113 %) ; **passe** : flasque électrolytes × 3 et 3 gels nature, 1 350 mg (102 %) |
 | Q-SO3 | Trail de 6 h, RPE 5, 18 °C. Favoris : barres (nature, salée), compote, gel, Iso, Iso sodium, eau, pastille | Iso sodium plutôt qu'Iso ; 3 jauges dans la cible ; aucune raison ; plafonds respectés | passe (gel × 9, Iso sodium 3 000 mL, pastille × 2 ; 2 680 mg pour 2 802) |
 
-### 32.3 Cas limites (comportements observés inversés après correction, 30/11/2026)
+### 36.3 Cas limites (comportements observés inversés après correction, 30/11/2026)
 
 | ID | Cas | Obtenu avant | Après correction | Fiche |
 |---|---|---|---|---|
@@ -1663,6 +1663,29 @@ Les tirages couvrent :
 
 Suite complète `spotlessCheck lint test assembleDebug :engine:jacocoTestCoverageVerification` : **verte** (QA, avant correction). `:engine` : 335 tests (1 ignoré), couverture des instructions de 98 %. `:app` : 790 tests (45 ignorés). Après la correction de BUG-067 à BUG-070 (développeur, 30/11/2026) : verte, `:engine` sans test ignoré, couverture des instructions de 98,4 %.
 
-### 32.4 Non vérifié
+### 36.4 Seconde passe (`ProposalSodiumQaPropertiesTest`, 3 000 tirages, graine 2026, 30/11/2026)
+
+Tirages orientés vers les cas limites :
+- chaleur extrême : 35 à 45 °C, 80 à 98 % d'humidité, gros transpireur, sueur très salée ;
+- séances de 20 min à 10 h, cibles jusqu'à 150 g/h ;
+- eau salée sans glucides, boissons très salées.
+
+| ID | Vérification | Résultat |
+|---|---|---|
+| Q-042-1 | Sans estimation hydratation : plan identique à celui d'avant BUG-042 (`LegacyPlanComposerBug042`) | passe |
+| Q-042-2 | Sans favori salé : plan identique à celui d'avant BUG-042 | passe |
+| Q-042-3 | Sur tous les tirages, et pas seulement à glucides et eau égaux : <br>– glucides jamais sortis de la cible, ni plus loin d'elle s'ils étaient déjà hors cible ; <br>– eau jamais plus loin de la cible ; <br>– sodium jamais pire (zone − 20 % / + 10 %, puis distance) ; <br>– limite d'unités jamais atteinte si elle ne l'était pas avant | passe |
+| Q-042-4 | Garde-fou du porteur : une eau sans glucides qui remplace une boisson sucrée laisse au plus 2 solides par heure | passe |
+| Q-042-5 | ADR 006 : des paramètres de version 4, sans `sodiumLowerTolerance` ni `maxSolidsPerHourForDrinkSwap`, se relisent et prennent les défauts de la version 5 | passe |
+| Q-042-6 | BUG-069, second cas : gels de 60 g / 75 mg et 54 g / 175 mg, 1 h, 130 g/h. Attendu : 120 g, sans raison glucides | passe |
+| Q-042-7 | Sodium sous la zone, eau salée écartée par le garde-fou des 2 solides par heure : la raison doit le dire | **échoue** (raison générique « plus de sel t'éloignerait… ») : BUG-071, mineur |
+
+Suite complète `spotlessCheck lint test assembleDebug :engine:jacocoTestCoverageVerification` : **verte**.
+- `:engine` : 343 tests, 0 ignoré ; couverture des instructions 98,4 %.
+- `:app` : 842 tests, dont 46 ignorés (captures d'écran).
+
+Mesure pour le PO (6 000 tirages) : sur 2 642 plans où le sodium est dans la zone avant et après, il s'éloigne de la cible dans 92 cas, et de plus de 10 points dans 4 cas. En effet, dans la zone, le moteur départage au plus petit nombre d'unités.
+
+### 36.5 Non vérifié
 - Aucun essai sur appareil (S25).
-- Les nouveaux textes des raisons n'ont pas été relus en capture.
+- Les nouveaux textes des raisons et le libellé de la jauge sodium n'ont pas été relus en capture, notamment la longueur de `SODIUM_FAVORITE_NOT_USABLE`.
