@@ -1297,7 +1297,7 @@ Tests ajoutés par la QA :
 - `data/src/test/kotlin/app/fuel/data/backup/FeedbackBackupQaTest.kt` (4 cas, Room en mémoire) ;
 - `data/src/test/resources/backup/export-format1-ticket017.json` : **vrai** export au format 1. Il est produit par le code de `develop` avant 034 (`BackupCodec.encode` du ticket 017), sur 6 séances et 5 ressentis variés (tous les symptômes, une note de 500 caractères accentués, des guillemets, une note vide) ;
 - `app/src/test/kotlin/app/fuel/feature/history/FeedbackScalesQaTest.kt` (4 cas : vrai `FeedbackRoute`, ViewModel et Room) ;
-- `app/src/test/kotlin/app/fuel/feature/history/FeedbackLabelsWrapQaTest.kt` (3 cas en rendu natif, dont 2 `@Ignore` BUG-050).
+- `app/src/test/kotlin/app/fuel/feature/history/FeedbackLabelsWrapQaTest.kt` (3 cas en rendu natif, réactivés après correction de BUG-050).
 
 ### 26.1 Cas automatiques
 
@@ -1314,7 +1314,7 @@ Tests ajoutés par la QA :
 | Q-RS09 | ancien ressenti (forme 4, confort 2) : effort choisi, mort du processus, puis digestion et « Enregistrer » | forme pré-remplie, ancienne échelle et saisie restaurées, ancienne valeur gardée en base avant l'enregistrement, ligne « Ancienne échelle » masquée dès la réponse, puis ancienne valeur effacée et date de création conservée | passe |
 | Q-RS10 | police à 200 % : 14 tuiles, puis 3 réponses et « Enregistrer » | tuiles ≥ 56 × 48 dp, « Enregistrer » atteignable | passe |
 | Q-RS11 | libellés des tuiles à 360 dp, police à 100 % (rendu natif) | aucun mot coupé | passe |
-| Q-RS12 | même cas à 130 % et à 200 % | aucun mot coupé | **échoue** : BUG-050 (`@Ignore`) |
+| Q-RS12 | même cas à 130 % et à 200 % | aucun mot coupé | passe (BUG-050 corrigé) |
 
 Suite complète `spotlessCheck lint test assembleDebug` : **verte**. 1 215 tests, 36 ignorés : captures sans `FUEL_CAPTURES_DIR`, `@Ignore` antérieurs et les 2 de BUG-050.
 
