@@ -1114,3 +1114,59 @@ Remarque hors ticket : en sombre, les puces sélectionnées (« Tous », « 30 j
 - HIS-2 CA2 (≤ 30 s chronométré) : test d'usage du porteur (procédure dans la fiche 016).
 - Aucun essai sur émulateur ni sur appareil. Ne sont donc pas vérifiés : le parcours « Terminer » maintenu ⇒ formulaire réel, la vraie mort de processus (`adb shell am kill`) et le passage de minuit avec l'appli ouverte. Pour ce dernier cas, la période et « maintenant » ne sont recalculés qu'au changement de filtre ou au réabonnement, après plus de 5 s en arrière-plan : limite connue, mineure.
 - `recordAsDone` ne vérifie pas en base que la fin prévue est passée. Ce n'est pas atteignable depuis l'interface : seules les séances passées sont listées.
+
+## 21. Export, import et suppression totale (017) — HIS-5 CA1 et CA2, ENF-4, ENF-5, R10
+
+QA du 30/11/2026, sur `feature/017-export-import` (c55f6bb).
+
+Tests écrits par le développeur : `BackupFormatTest` et `DataBackupTest` (`:data`) ; `DataManagementTest`, `DataSettingsViewModelTest`, `DataSettingsScreenTest` et `DataSettingsCaptureTest` (`feature/settings/`).
+
+Tests ajoutés par la QA :
+- `data/src/test/kotlin/app/fuel/data/backup/BackupQaTest.kt` : Room en mémoire, plusieurs « appareils ». Chaque refus compare **base, profil et coffre** avant et après ;
+- `app/src/test/kotlin/app/fuel/feature/settings/DataSettingsQaTest.kt` : de bout en bout, avec le vrai `DataSettingsViewModel`, le vrai `AppDataManagement`, le vrai `LiveSessionController` (effets Android réels : alarmes et notifications Robolectric) et de vrais fichiers `file://` lus et écrits par `ContentResolverFiles` ;
+- `app/src/test/kotlin/app/fuel/feature/settings/DataSettingsScreenQaTest.kt` : écran et dialogues en mode sombre.
+
+Les tests de ViewModel suivent la règle BUG-036 : `viewModels.track` et `stopAll()` avant `db.close()`.
+
+### 21.1 Cas automatiques
+
+| Id | Test | Cas | Statut |
+|---|---|---|---|
+| Q-EX01 | `BackupQaTest` | **aller-retour sur une base riche**. Contenu : 4 génériques (dont un dans un modèle) ; 12 produits (icônes et accents variés, un renommé et modifié, deux supprimés logiquement dont un encore référencé par un modèle, un nom de plus de 300 caractères avec guillemets, antislash, emoji, `</script>` et retour à la ligne) ; 3 modèles (dont un vide) ; 60 séances terminées, interrompues, prévues et brouillons, dont 1 sur 3 venue d'Intervals.icu, à 41,5 °C et −8 °C ; éléments avec et sans produit ; prises mixtes `TAKEN` / `SKIPPED` / `MISSED` ; ressentis avec symptômes et note exotique. Export, import sur l'appareil B, export, import sur C : **tables identiques, identifiants compris**, 2ᵉ export identique au 1ᵉʳ octet pour octet, profil identique (hors avertissement et identifiant d'athlète) | passe |
+| Q-EX02 | `BackupQaTest` | séance **en pause** dans le fichier : importée `ABANDONED`, `endedAt` = début de la pause, `pausedAt` nul ; prises `FIRED` et `PENDING` ⇒ `MISSED`, `TAKEN` gardée ; aucune séance active après l'import ; tout le reste identique | passe |
+| Q-EX03 | `BackupQaTest` | **recherche brute** dans le texte du fichier : ni la clé API, ni un fragment de la clé, ni l'identifiant d'athlète (ni ses chiffres), ni « athlete », ni « disclaimer ». Les identifiants d'événements Intervals.icu (non secrets) restent | passe |
+| Q-EX04 | `BackupQaTest` | fichier **tronqué** en 41 points (de 1 caractère au dernier `}` retiré) : tous `INVALID`, base, profil et coffre inchangés | passe |
+| Q-EX05 | `BackupQaTest` | **mauvais formats** : vide, espaces, `null`, `[]`, chaîne, HTML, en-tête seul, `formatVersion` en texte, autre `format`, `formatVersion` 0, `schemaVersion` −1 : `INVALID`, rien ne change | passe |
+| Q-EX06 | `BackupQaTest` | **version future** (format 2, schéma 99) : `FUTURE_VERSION`, rien ne change | passe |
+| Q-EX07 | `BackupQaTest` | **version passée** du schéma (5) avec le même format : acceptée, aller-retour identique | passe |
+| Q-EX08 | `BackupQaTest` | **identifiants dupliqués**, ligne de modèle → produit inexistant, élément de séance → produit inexistant, prise → élément inexistant, identifiant 0 : `INVALID`, rien ne change | passe |
+| Q-EX09 | `BackupQaTest` | `NaN`, `Infinity`, `1e400`, `"NaN"` en texte : `INVALID`, rien ne change | passe |
+| Q-EX10 | `BackupQaTest` | **nombres négatifs** : glucides d'un produit ou d'une prise, durée de séance, quantité emportée, poids du profil | **échoue — BUG-040** : les 5 fichiers sont acceptés et l'import écrit les valeurs en base (test cible `@Ignore`, test de reproduction actif) |
+| Q-EX11 | `BackupQaTest` | fichier valide gonflé à environ 5 Mo (champ inconnu) : accepté, aller-retour identique | passe |
+| Q-EX12 | `DataSettingsQaTest` | **vrai fichier** : export par le ViewModel puis import, base identique (un ajout local fait entre-temps disparaît : c'est un remplacement) ; texte sans clé ni identifiant d'athlète ; ré-export sur un document plus long : il est tronqué (`"wt"`), sans reste de l'ancien contenu | passe |
+| Q-EX13 | `DataSettingsQaTest` | vrais fichiers abîmés (tiers d'un export, texte, vide, octets d'une archive zip, version 7) : message `INVALID` ou `FUTURE_VERSION`, aucune confirmation, « Remplacer » sans effet, base, profil et coffre inchangés | passe |
+| Q-EX14 | `DataSettingsQaTest` | fichier de **20 Mo + 1 octet** : `TOO_LARGE`, rien ne change ; fichier absent : `IO` ; fichier valide d'exactement 20 Mo : accepté | passe |
+| Q-EX15 | `DataSettingsQaTest` | fichier valide précédé d'un **BOM UTF-8** | **échoue — BUG-041** : refusé comme « abîmé » (constante `BOM` vide) |
+| Q-EX16 | `DataSettingsQaTest` | **import pendant une séance en cours** (vrai contrôleur) : la confirmation s'affiche, puis « Remplacer » ⇒ `SESSION_IN_PROGRESS`, base identique, séance `RUNNING`, même nombre d'alarmes | passe |
+| Q-EX17 | `DataSettingsQaTest` | export pendant une séance en cours, arrêt, puis import : la séance revient `ABANDONED`, aucune séance active, **aucune alarme** programmée, contrôleur sans séance | passe |
+| Q-EX18 | `DataSettingsQaTest` | **suppression totale**, avec une séance en cours et une notification « Prise » réellement affichée. Annuler à l'étape 1, puis à l'étape 2 ⇒ rien n'est effacé, l'appli reste prête. Puis Continuer › Tout supprimer ⇒ base vide sauf les 4 génériques, profil = `UserProfile()` donc `AppGate.ONBOARDING`, coffre vide, **aucune alarme ni notification**, contrôleur sans séance | passe |
+| Q-EX19 | `DataSettingsScreenQaTest` | **mode sombre** : Exporter, Importer, Supprimer, « Annuler » du dialogue d'import, « Annuler » de l'étape 1, « Tout supprimer » et « Annuler » de l'étape 2 font au moins 48 × 48 dp ; chaque annulation appelle la bonne action | passe |
+| Q-EX20 | `DataSettingsScreenQaTest` | les 5 raisons de refus (`BackupError`, liste exhaustive vérifiée) et les 3 échecs (import, suppression, export) sont écrits en toutes lettres | passe |
+
+Tests du développeur relancés, tous verts (dont `DataManagementTest` : la suppression annule alarmes, service et marqueur).
+
+### 21.2 Vérifications visuelles (captures `DataSettingsCaptureTest`, générées hors dépôt)
+
+En sombre, l'écran, la confirmation d'import, le fichier invalide et la dernière confirmation de suppression sont lisibles, dans la palette vert sapin. Le refus est écrit en rose dans un encadré (la couleur double le texte), « Tout supprimer » en rouge clair. Les dialogues apparaissent en haut de l'écran : c'est le rendu Robolectric, signalé par le développeur.
+
+### 21.3 Remarques
+
+- Une colonne JSON écrite avec un nombre non canonique (`2.50`) revient `2.5`. L'identité « octet pour octet » ne vaut donc que pour le JSON écrit par `PersistenceJson`, qui est toujours canonique. Sans conséquence.
+- La suppression totale ne remet pas à zéro la préférence « permission de localisation déjà demandée » (`WeatherSection`). Ce n'est pas une donnée personnelle.
+- L'alarme de test « dans 1 min » (Rappels & batterie) n'est pas annulée par la suppression. Elle ne porte aucune donnée.
+
+### 21.4 Non vérifié / à faire
+
+- Aucun essai sur émulateur ni sur appareil. Ne sont donc pas vérifiés : le vrai sélecteur système (Drive, Téléchargements), le passage entre deux émulateurs, le retrait effectif de la notification « Séance en cours » par l'arrêt du service de premier plan (Robolectric ne montre que `stopService` et l'annulation des notifications), et le retour visuel à l'onboarding dans `MainScaffold`.
+- Mort du processus entre la lecture du fichier et la confirmation (fichier à rechoisir : limite annoncée).
+- Échec de l'écriture du profil après la transaction (limite annoncée, non provoquée).

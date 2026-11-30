@@ -1,6 +1,6 @@
 # Ticket 016 — Historique et ressenti
 
-- **Statut** : en revue (branche `feature/016-historique-ressenti`, 29/11/2026)
+- **Statut** : terminé — fusionné dans develop (PR #23, 29/11/2026) ; test chronométré (HIS-2 CA2) à faire par le porteur
 - **Taille** : M
 - **Dépendances** : 015
 - **Réf.** : architecture §5 et §7

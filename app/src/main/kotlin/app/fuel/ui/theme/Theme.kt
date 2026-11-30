@@ -96,6 +96,36 @@ val LiveSessionPalette: FuelPalette = DarkPalette.copy(background = Color(0xFF00
 /** Palette 022 / 024 du thème courant. */
 val LocalFuelPalette = staticCompositionLocalOf { LightPalette }
 
+/**
+ * Palette validée (`principes.md`) appliquée aux composants Material 3 d'un écran (puces, boutons, champs, barre de
+ * titre, dialogues) tant que le schéma M3 global n'est pas aligné (ticket 024). Écrans 016 (historique, ressenti) et
+ * 017 (mes données).
+ */
+@Composable
+fun PaletteMaterialTheme(content: @Composable () -> Unit) {
+    val palette = LocalFuelPalette.current
+    val scheme = MaterialTheme.colorScheme.copy(
+        primary = palette.primary,
+        onPrimary = palette.onPrimary,
+        primaryContainer = palette.primaryContainer,
+        onPrimaryContainer = palette.onPrimaryContainer,
+        secondaryContainer = palette.primaryContainer,
+        onSecondaryContainer = palette.onPrimaryContainer,
+        background = palette.background,
+        onBackground = palette.onSurface,
+        surface = palette.background,
+        onSurface = palette.onSurface,
+        onSurfaceVariant = palette.onSurfaceVariant,
+        surfaceContainer = palette.surface,
+        surfaceContainerHigh = palette.surface,
+        surfaceContainerHighest = palette.surface,
+        outline = palette.onSurfaceVariant,
+        outlineVariant = palette.outline,
+        error = palette.error
+    )
+    MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, content = content)
+}
+
 /** Thème Material 3 de l'appli : suit le mode clair/sombre du système. */
 @Composable
 fun FuelTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {

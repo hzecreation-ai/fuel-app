@@ -43,6 +43,20 @@ class ReminderScheduler(
     /** « Tester un rappel dans 1 min » (écran Rappels & batterie) : même mécanisme qu'un vrai rappel. */
     fun scheduleTest(plannedWallMs: Long): Mechanism = set(plannedWallMs, testIntent())
 
+    /** Annule l'alarme de test « dans 1 min » si elle est programmée (« Supprimer toutes mes données », ticket 017). */
+    fun cancelTest() {
+        val pending = PendingIntent.getBroadcast(
+            context,
+            0,
+            Intent(context, AlarmReceiver::class.java)
+                .setAction(AlarmReceiver.ACTION_TEST)
+                .setData("fuel://reminder/test".toUri()),
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        ) ?: return
+        alarmManager.cancel(pending)
+        pending.cancel()
+    }
+
     /** Annule les alarmes des rappels [keys] de la séance [sessionId] (celles qui n'existent pas sont ignorées). */
     fun cancel(sessionId: Long, keys: Collection<String>) {
         for (key in keys) {

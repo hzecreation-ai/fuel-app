@@ -13,6 +13,7 @@ import app.fuel.data.repository.SessionRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -282,6 +283,38 @@ class LiveSessionController(
             scheduleUpcoming(snapshot)
         }
         publish(snapshot)
+    }
+
+    /**
+     * « Supprimer toutes mes données » (ticket 017, ENF-4) : annule les alarmes et notifications de la séance en
+     * cours, arrête le service, efface le marqueur `live_session`, puis exécute [wipe] **sous le même verrou** : une
+     * alarme arrivée entre-temps attend, puis ne trouve plus de séance.
+     */
+    suspend fun <T> stopAllAndRun(wipe: suspend () -> T): T = mutex.withLock {
+        sessions.activeSession()?.let { session ->
+            // Revue 017 (mineur 6) : alarmes annulées même si le plan ne peut pas être reconstruit (`load` nul ou en
+            // échec) : clés du plan s'il se charge, du dernier état publié, et une par prise de la séance.
+            val planned = runCatching { load(session)?.reminders }.getOrNull().orEmpty().map { it.key }
+            val published = _live.value?.takeIf { it.session.id == session.id }?.reminders.orEmpty().map { it.key }
+            val intakes = runCatching { sessions.intakes(session.id).first() }.getOrDefault(emptyList())
+                .map { "i${it.id}" }
+            scheduler.cancel(session.id, (planned + published + intakes).toSet())
+        }
+        // Alarme de test « dans 1 min » (Rappels & batterie) : elle sonnerait après l'effacement.
+        scheduler.cancelTest()
+        device.clear()
+        effects.cancelReminders()
+        _live.value = null
+        effects.syncService(null)
+        wipe()
+    }
+
+    /**
+     * Import (ticket 017) : [block] n'est exécuté, sous le verrou, que si **aucune** séance n'est en cours ou en pause
+     * (ses rappels tournent, l'import la remplacerait) ; `null` sinon.
+     */
+    suspend fun <T> runIfIdle(block: suspend () -> T): T? = mutex.withLock {
+        if (sessions.activeSession() != null) null else block()
     }
 
     /** Programme l'alarme de test « dans 1 min » (écran Rappels & batterie). */

@@ -62,7 +62,8 @@ fun SettingsScreen(
     onOpenAbout: () -> Unit,
     onOpenIntervals: () -> Unit = {},
     onOpenReminders: () -> Unit = {},
-    onOpenWatchHelp: () -> Unit = {}
+    onOpenWatchHelp: () -> Unit = {},
+    onOpenData: () -> Unit = {}
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text(
@@ -87,6 +88,9 @@ fun SettingsScreen(
             headlineContent = { Text(stringResource(R.string.settings_units)) },
             supportingContent = { Text(stringResource(R.string.settings_units_summary)) }
         )
+        HorizontalDivider()
+        // Ticket 017 : export / import JSON, « Supprimer toutes mes données » (HIS-5, ENF-4).
+        SettingsEntry(R.string.settings_data, R.string.settings_data_summary, onOpenData)
         HorizontalDivider()
         SettingsEntry(R.string.settings_about, R.string.settings_about_summary, onOpenAbout)
     }
