@@ -1,6 +1,6 @@
 # Ticket 035 — Icônes des produits : couleurs d'accent sans signification d'état
 
-- **Statut** : en revue — décision du porteur (30/11/2026)
+- **Statut** : terminé — fusionné dans develop (PR #26, 30/11/2026)
 - **Taille** : S
 - **Dépendances** : 032 (icône produit)
 

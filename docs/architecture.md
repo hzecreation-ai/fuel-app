@@ -140,7 +140,8 @@ ScheduledIntake(id PK, sessionId FK, sessionItemId?, plannedOffsetSec, kind[EAT|
         status[PENDING|FIRED|TAKEN|SKIPPED|MISSED], firedAtElapsed?, firedAtWall?, actedAt?)
         -- firedAt sert à mesurer la dérive (RAP-1 CA2)
 
-Feedback(sessionId PK/FK, energy 1–5, digestiveComfort 1–5, symptoms (set encodé), comment?, createdAt)
+Feedback(sessionId PK/FK, effort? 1–5, form? 1–5, digestion? 1–4, digestiveComfortLegacy? 1–5 (lecture seule), symptoms (set encodé), comment?, createdAt)
+  -- ticket 034 (base v7) : energy → form, digestiveComfort → digestiveComfortLegacy (migration automatique)
 ```
 
 Les séances planifiées Intervals.icu **ne sont pas stockées** : elles sont lues à la demande ; seule la séance de l'appli créée à partir de l'une d'elles garde `originExternalId` et `originName`.
@@ -153,7 +154,7 @@ Valeurs « réalisées » (HIS-1 CA2) : glucides / eau / sodium consommés = som
 
 ### 5.4 Export / import (HIS-5)
 
-Fichier JSON unique, indenté et lisible, `fuel-export-AAAAMMJJ.json` (ticket 017) : `{ format: "app.fuel.backup", formatVersion, schemaVersion, exportedAt, profile, products, templates, sessions[…avec items, intakes, feedback] }`. `formatVersion` est la version du format d'export, `schemaVersion` la version de la base Room au moment de l'export. Un fichier dont l'une des deux versions est plus récente que celles de l'appli est refusé (« version plus récente »). Les produits incluent les génériques et les produits supprimés logiquement. Les identifiants sont conservés. Les colonnes JSON des séances et les instantanés produit sont imbriqués.
+Fichier JSON unique, indenté et lisible, `fuel-export-AAAAMMJJ.json` (ticket 017) : `{ format: "app.fuel.backup", formatVersion, schemaVersion, exportedAt, profile, products, templates, sessions[…avec items, intakes, feedback] }`. `formatVersion` est la version du format d'export, `schemaVersion` la version de la base Room au moment de l'export. Un fichier dont l'une des deux versions est plus récente que celles de l'appli est refusé (« version plus récente »). Les produits incluent les génériques et les produits supprimés logiquement. Les identifiants sont conservés. Les colonnes JSON des séances et les instantanés produit sont imbriqués. Format 2 (ticket 034) : ressenti `effort`, `form`, `digestion`, `digestiveComfortLegacy` ; un fichier au format 1 (`energy`, `digestiveComfort`) reste importable avec la même correspondance que la migration de la base.
 
 **Exclus** : la clé Intervals.icu (coffre), l'identifiant d'athlète Intervals.icu, l'acceptation de l'avertissement santé (propre à la personne qui utilise le téléphone) et la localisation. Le fichier est écrit et lu via le *Storage Access Framework* (aucune permission de stockage).
 
@@ -217,7 +218,7 @@ Navigation Compose, une Activity, barre du bas à 4 onglets : **Accueil · Histo
 | Composer le ravito | 3 jauges, ajout/retrait produits, « Proposer un plan », « Enregistrer comme modèle » | RAV-2 |
 | Échéancier | Liste des prises, déplacer/supprimer/ajouter, intervalle | RAV-4 |
 | Séance en cours | Chrono, prochaine prise (compte à rebours), boutons Pris/Sauté/Pause/Arrêt ≥ 48 dp, mode sombre | RAP-1 |
-| Ressenti (fin de séance, ignorable) | Énergie, confort digestif, symptômes, commentaire, ≤ 30 s | HIS-2 |
+| Ressenti (fin de séance, ignorable) | Effort perçu, forme à la fin, digestion (émoticônes + libellés, ticket 034), symptômes, commentaire, ≤ 30 s | HIS-2 |
 | Historique / Fiche séance | Liste filtrable (sport, période) ; prévu vs réalisé, ressenti, origine (manuelle / nom de la séance Intervals.icu) | HIS-1, HIS-3 |
 | Produits | Mes produits (favoris), **Modèles** (génériques fournis, seulement pour créer un produit, ticket 029), création par type | RAV-1 |
 | Réglages | Profil, intervalle des rappels, **Rappels & batterie** (diagnostic + guide Samsung), **Intervals.icu** (identifiant, clé, test, déconnexion), Export/Import, Supprimer toutes mes données, À propos, Comment c'est calculé, Aide « rappels sur ma montre / mon compteur » | PRO-*, INT-1, HIS-5, ENF-4, INF-*, RAP-2 CA3 |

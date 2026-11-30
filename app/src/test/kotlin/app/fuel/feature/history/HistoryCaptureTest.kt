@@ -30,8 +30,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Captures du ticket 016 (`docs/captures/016-*.png`) : formulaire de ressenti, liste et fiche, en clair et en sombre,
- * à 360 dp de large. Ignoré sauf si `FUEL_CAPTURES_DIR` est définie.
+ * Captures du ressenti et de l'historique (`docs/captures/034-*.png`, ticket 034 ; à l'origine 016) : formulaire vide et
+ * rempli, liste et fiche (ressenti récent et ancien), en clair et en sombre, à 360 dp de large. Ignoré sauf si `FUEL_CAPTURES_DIR` est définie.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -109,7 +109,15 @@ class HistoryCaptureTest {
                 LiveFixtures.intake(4, 95, IntakeStatus.TAKEN, label = "Gel caféine"),
                 LiveFixtures.intake(5, 120, IntakeStatus.MISSED, label = "Gel citron")
             ),
-            FeedbackEntity(1, 4, 3, setOf(Symptom.BLOATING), comment = "Barre lourde à 45 min", createdAt = 0)
+            FeedbackEntity(
+                1,
+                effort = 4,
+                form = 4,
+                digestion = 2,
+                symptoms = setOf(Symptom.BLOATING),
+                comment = "Barre lourde à 45 min",
+                createdAt = 0
+            )
         ),
         track
     )
@@ -119,7 +127,8 @@ class HistoryCaptureTest {
             session(2, Sport.TRAIL, "2026-11-25T07:00:00Z", 240, null),
             emptyList(),
             listOf(LiveFixtures.intake(6, 30, IntakeStatus.TAKEN, label = "Purée de fruits", sessionId = 2)),
-            null
+            // Ressenti saisi avant le ticket 034 : énergie relue comme forme, ancien confort digestif.
+            FeedbackEntity(2, form = 3, digestiveComfortLegacy = 4, createdAt = 0)
         ),
         track
     )
@@ -135,18 +144,24 @@ class HistoryCaptureTest {
     )
 
     @Test
-    fun `feedback form after the session`() {
+    fun `feedback form after the session, nothing preselected`() {
+        show { FeedbackContent(FeedbackUi(loading = false, record = ride.copy(feedback = null)), afterSession = true) }
+        both("034-ressenti")
+    }
+
+    @Test
+    fun `feedback form filled`() {
         show {
             FeedbackContent(
                 FeedbackUi(
                     loading = false,
                     record = ride.copy(feedback = null),
-                    form = FeedbackForm(energy = 4, symptoms = setOf(Symptom.BLOATING))
+                    form = FeedbackForm(effort = 4, form = 4, digestion = 2, symptoms = setOf(Symptom.BLOATING))
                 ),
                 afterSession = true
             )
         }
-        both("016-ressenti")
+        both("034-ressenti-rempli")
     }
 
     @Test
@@ -160,12 +175,18 @@ class HistoryCaptureTest {
                 )
             )
         }
-        both("016-liste")
+        both("034-liste")
     }
 
     @Test
     fun `session record`() {
         show { SessionRecordContent(SessionRecordUi(loading = false, record = ride)) }
-        both("016-fiche")
+        both("034-fiche")
+    }
+
+    @Test
+    fun `session record with an old feedback`() {
+        show { SessionRecordContent(SessionRecordUi(loading = false, record = trail)) }
+        both("034-fiche-ancien")
     }
 }

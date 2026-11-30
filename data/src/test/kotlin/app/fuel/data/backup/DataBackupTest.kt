@@ -181,7 +181,7 @@ class DataBackupTest {
             )
         )
         sessions.saveFeedback(
-            FeedbackEntity(done, 4, 2, setOf(Symptom.CRAMPS, Symptom.NAUSEA), "Trop chaud", 9_500_000L)
+            FeedbackEntity(done, 4, 2, 3, null, setOf(Symptom.CRAMPS, Symptom.NAUSEA), "Trop chaud", 9_500_000L)
         )
         sessions.create(
             TestData.session(Sport.TRAIL, plannedStartAt = now + 86_400_000L).copy(

@@ -1315,3 +1315,72 @@ Défauts mineurs relevés (détail dans la fiche 036) : 7 chaînes du 018 orphel
 ### 25.3 Non vérifié / à faire
 
 - Aucun essai sur appareil (S25) : parcours Nouvelle séance › liste › séance enregistrée › retour, mode avion.
+## 26. Ressenti en 3 questions avec émoticônes (034) — CA1 à CA8
+
+Revue de code et QA du 30/11/2026, en une seule passe, sur `feature/034-ressenti-effort-forme` (d1be6ec, `develop` intégré).
+
+Tests écrits par le développeur :
+- `FeedbackMigrationTest` (`:data`) ;
+- `BackupFormatTest` (+3) ;
+- `FeedbackScalesTest`, `HistoryModelTest`, `HistoryScreensTest` et `HistoryViewModelTest`, mis à jour ;
+- `HistoryQaScreensTest`, `HistoryQaTest`, `BackupQaTest` et `DataBackupTest`, adaptés au nouveau modèle.
+
+Tests ajoutés par la QA :
+- `data/src/test/kotlin/app/fuel/data/db/FeedbackMigrationQaTest.kt` (1 cas, migration Robolectric) ;
+- `data/src/test/kotlin/app/fuel/data/backup/FeedbackBackupQaTest.kt` (4 cas, Room en mémoire) ;
+- `data/src/test/resources/backup/export-format1-ticket017.json` : **vrai** export au format 1. Il est produit par le code de `develop` avant 034 (`BackupCodec.encode` du ticket 017), sur 6 séances et 5 ressentis variés (tous les symptômes, une note de 500 caractères accentués, des guillemets, une note vide) ;
+- `app/src/test/kotlin/app/fuel/feature/history/FeedbackScalesQaTest.kt` (4 cas : vrai `FeedbackRoute`, ViewModel et Room) ;
+- `app/src/test/kotlin/app/fuel/feature/history/FeedbackLabelsWrapQaTest.kt` (3 cas en rendu natif, réactivés après correction de BUG-050).
+
+### 26.1 Cas automatiques
+
+| Id | Cas | Attendu | Statut |
+|---|---|---|---|
+| Q-RS01 | base v6 réaliste : 28 séances, les 25 combinaisons énergie × confort, tous les symptômes, une note de 500 caractères avec `'` et `"`, une note vide, une note nulle, 3 séances sans ressenti, un article et une prise | migration v6 → v7 sans perte : `form` = énergie, `digestiveComfortLegacy` = confort, `effort` et `digestion` nuls, symptômes, notes et dates identiques, autres tables intactes | passe |
+| Q-RS02 | même base, suppression d'une séance après migration | ressenti, articles et prises supprimés en cascade (clé étrangère recréée) | passe |
+| Q-RS03 | import du vrai export format 1 (017) | accepté : énergie → forme, confort → ancienne échelle, effort et digestion vides, symptômes et notes conservés | passe |
+| Q-RS04 | format 1 importé puis réexporté (format 2, schéma 7) puis réimporté sur un autre appareil | ressentis identiques | passe |
+| Q-RS05 | ancien ressenti modifié (effort, forme, digestion), exporté puis importé | `effort` et `digestion` dans le fichier, ancienne valeur effacée, identique après import | passe |
+| Q-RS06 | format 1 : énergie 9, confort 0, énergie `"trois"` ; `formatVersion` 3 | refus « fichier invalide » ; version future signalée comme telle | passe |
+| Q-RS07 | 3 réponses puis « Enregistrer » (4 appuis) sur le vrai écran | ressenti enregistré (effort 5, forme 1, digestion 2, date = maintenant), sortie de l'écran | passe |
+| Q-RS08 | une réponse puis « Plus tard » (cible ≥ 48 dp) | sortie, rien n'est enregistré, séance toujours terminée | passe |
+| Q-RS09 | ancien ressenti (forme 4, confort 2) : effort choisi, mort du processus, puis digestion et « Enregistrer » | forme pré-remplie, ancienne échelle et saisie restaurées, ancienne valeur gardée en base avant l'enregistrement, ligne « Ancienne échelle » masquée dès la réponse, puis ancienne valeur effacée et date de création conservée | passe |
+| Q-RS10 | police à 200 % : 14 tuiles, puis 3 réponses et « Enregistrer » | tuiles ≥ 56 × 48 dp, « Enregistrer » atteignable | passe |
+| Q-RS11 | libellés des tuiles à 360 dp, police à 100 % (rendu natif) | aucun mot coupé | passe |
+| Q-RS12 | même cas à 130 % et à 200 % | aucun mot coupé | passe (BUG-050 corrigé) |
+
+Suite complète `spotlessCheck lint test assembleDebug` : **verte**. 1 215 tests, 36 ignorés : captures sans `FUEL_CAPTURES_DIR`, `@Ignore` antérieurs et les 2 de BUG-050.
+
+### 26.2 Revue (points vérifiés sans défaut)
+
+- **Migration v6 → v7** (`FeedbackScalesMigration`) : migration automatique avec deux `@RenameColumn`. Le schéma 7 exporté recrée `feedback` avec des colonnes nullables, en gardant la clé étrangère `ON DELETE CASCADE`. `isWithinScales` est une propriété sans champ : ce n'est pas une colonne. La correspondance est conforme à la décision du PO (§ 4 de la fiche).
+- **Export/import** : `BACKUP_FORMAT_VERSION` = 2. Le format 1 est converti sur l'arbre JSON avant lecture (`BackupFormat.kt:461`), puis soumis aux mêmes bornes (`isWithinScales`, ligne 453). Un fichier refusé laisse la base intacte (transaction 017).
+- **ViewModel** :
+  - les 4 champs de réponse, dont `legacyDigestiveComfort`, sont sauvegardés dans `SavedStateHandle` ;
+  - le pré-remplissage n'écrase jamais une saisie ;
+  - `hasUnsavedChanges` reste juste pour un ancien ressenti.
+- **Formulaire** :
+  - aucune présélection ; « Enregistrer » s'active quand les 3 réponses sont données ;
+  - cibles de 56 dp et plus ; libellés `contentDescription` « Effort : Difficile » ;
+  - la couleur ne porte jamais seule l'information : libellé toujours écrit, réponse choisie en gras et sur un fond plein.
+- **Émoticônes** :
+  - 14 vecteurs au trait, d'une seule couleur, tête en « galet » ; ni visage jaune, ni rouge, ni visage triste pour l'effort ; pas de reprise identifiable d'une montre ;
+  - lisibles à 32 dp en clair et en sombre (captures QA) ;
+  - contrastes `primary`/`surface` et `onPrimary`/`primary` ≥ 4,5 déjà vérifiés par `HistoryQaScreensTest`.
+- **Historique** : la liste et la fiche n'affichent plus de note chiffrée. Un ancien ressenti affiche « Non noté », « Normale » et « Bon (ancienne échelle) ».
+- **Mentions** : aucune mention d'IA dans le diff ni dans les messages de commit.
+
+Remarques sans fiche de bug (à trancher par le porteur ou le designer) :
+- **Pictogramme « Rien à signaler »** (`ic_feeling_digestion_1.xml`) : à 32 dp, l'estomac vide ressemble à une flèche « actualiser ». Il serait plus lisible avec un signe de calme.
+- **Contrôles d'import assouplis** :
+  - un fichier au format 1 sans `energy` (ou avec `energy: null`) est maintenant accepté (forme vide), alors qu'il était refusé avant ;
+  - au format 2, un ressenti dont les 4 notes sont nulles est accepté. La séance n'est alors plus « Ressenti à noter » et affiche 3 « Non noté ».
+
+  Seul un fichier modifié à la main produit ces cas. Le risque est faible.
+- **Tutoiement dans le formulaire** (« Réponds aux 3 questions… », `strings_history.xml:108`) alors que le reste de l'appli vouvoie : déjà signalé par le développeur.
+
+### 26.3 Non vérifié / à faire
+
+- Aucun essai sur appareil (S25) : temps de saisie réel sous 30 s, lecture en plein soleil, police système réelle.
+- CA8 : les captures `docs/captures/034-*.png` (clair et sombre) restent à valider par le porteur. La QA les a régénérées et relues, sans défaut visuel à 100 %.
+- Choix du PO et du porteur (5 niveaux d'effort, repères du test de la parole) : ce sont des choix métier, ils ne sont pas vérifiés par la QA.

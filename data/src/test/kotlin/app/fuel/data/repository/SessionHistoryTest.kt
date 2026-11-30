@@ -224,20 +224,23 @@ class SessionHistoryTest {
     @Test
     fun `feedback is saved, replaced, and deleted with its session`() = runTest {
         val id = create(SessionStatus.DONE, NOW - DAY, startedAt = NOW - DAY)
-        sessions.saveFeedback(FeedbackEntity(id, energy = 2, digestiveComfort = 4, createdAt = NOW))
+        sessions.saveFeedback(FeedbackEntity(id, effort = 2, form = 2, digestion = 4, createdAt = NOW))
         sessions.saveFeedback(
             FeedbackEntity(
                 id,
-                4,
-                2,
-                setOf(Symptom.NAUSEA, Symptom.URGENCY),
+                effort = 3,
+                form = 4,
+                digestion = 2,
+                symptoms = setOf(Symptom.NAUSEA, Symptom.URGENCY),
                 comment = "Gel trop sucré",
                 createdAt = NOW
             )
         )
 
         val feedback = sessions.history().first().single().feedback!!
-        assertEquals(4, feedback.energy)
+        assertEquals(4, feedback.form)
+        assertEquals(3, feedback.effort)
+        assertEquals(2, feedback.digestion)
         assertEquals(setOf(Symptom.NAUSEA, Symptom.URGENCY), feedback.symptoms)
         assertEquals("Gel trop sucré", feedback.comment)
 

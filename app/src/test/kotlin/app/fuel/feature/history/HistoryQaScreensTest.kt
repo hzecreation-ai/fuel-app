@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteractionCollection
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -120,7 +121,9 @@ class HistoryQaScreensTest {
                 SessionRecordContent(
                     SessionRecordUi(
                         loading = false,
-                        record = record(feedback = FeedbackEntity(1, 4, 2, setOf(Symptom.CRAMPS), "RAS", createdAt = 0))
+                        record = record(
+                            feedback = FeedbackEntity(1, 4, 2, 1, null, setOf(Symptom.CRAMPS), "RAS", createdAt = 0)
+                        )
                     )
                 )
             }
@@ -155,11 +158,13 @@ class HistoryQaScreensTest {
             }
         }
         composeRule.onAllNodes(hasClickAction()).assertAllTargetsAtLeast48dp("ressenti (sombre)")
-        val energy = text(R.string.feedback_energy)
-        for (value in 1..5) {
-            composeRule.onNodeWithContentDescription(
-                text(R.string.feedback_scale_choice, energy, value, text(energyLabelRes(value)))
-            ).assertHeightIsAtLeast(56.dp)
+        // Ticket 034 : chaque tuile de réponse (émoticône + libellé) fait au moins 56 dp de haut et 48 dp de large.
+        FeedbackScale.entries.forEach { scale ->
+            scale.levels.forEach { value ->
+                composeRule.onNodeWithContentDescription(
+                    text(R.string.feedback_choice, text(scale.shortNameRes), text(scale.labelRes(value)!!))
+                ).performScrollTo().assertHeightIsAtLeast(56.dp).assertWidthIsAtLeast(48.dp)
+            }
         }
         composeRule.onNodeWithText(text(R.string.feedback_later)).assertHeightIsAtLeast(48.dp)
     }
@@ -203,7 +208,10 @@ class HistoryQaScreensTest {
     fun `very long names, a 500 character comment, zero duration and out of scale ratings still render`() {
         val longName = "Sortie très longue ".repeat(15).trim()
         val longComment = "x".repeat(FeedbackForm.COMMENT_MAX_LENGTH)
-        val odd = record(name = longName, feedback = FeedbackEntity(1, 0, 9, Symptom.entries.toSet(), longComment, 0))
+        val odd = record(
+            name = longName,
+            feedback = FeedbackEntity(1, 0, 9, 7, 6, Symptom.entries.toSet(), longComment, 0)
+        )
             .let { r -> r.copy(session = r.session.copy(durationMin = 0, endedAt = 0), actualMinutes = 0.0) }
         assertNull(odd.realizedCarbsPerHour)
         composeRule.setContent {
@@ -251,14 +259,12 @@ class HistoryQaScreensTest {
         }
         composeRule.onNodeWithText("ACCUEIL").performClick()
         composeRule.waitUntil(5_000) { vm.state.value.record != null }
-        val energy = text(R.string.feedback_energy)
-        val comfort = text(R.string.feedback_comfort)
         composeRule.onNodeWithContentDescription(
-            text(R.string.feedback_scale_choice, energy, 4, text(R.string.energy_4))
+            text(R.string.feedback_choice, text(R.string.feeling_effort), text(R.string.effort_4))
         ).performClick()
         composeRule.onNodeWithContentDescription(
-            text(R.string.feedback_scale_choice, comfort, 3, text(R.string.comfort_3))
-        ).performClick()
+            text(R.string.feedback_choice, text(R.string.feeling_form), text(R.string.form_3))
+        ).performScrollTo().performClick()
 
         composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
         composeRule.waitForIdle()

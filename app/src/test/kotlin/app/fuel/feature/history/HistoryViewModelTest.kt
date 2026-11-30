@@ -164,7 +164,7 @@ class HistoryViewModelTest {
     }
 
     @Test
-    fun `feedback is saved in two taps, symptoms and comment optional`() {
+    fun `feedback is saved with the three answers, symptoms and comment optional`() {
         val id = create(SessionStatus.DONE, daysAgo = 0)
         val vm = viewModels.track(FeedbackViewModel(id, sessions, profile, SavedStateHandle(), clock))
         viewModels.launchInBackground { vm.state.collect {} }
@@ -175,34 +175,41 @@ class HistoryViewModelTest {
         ShadowLooper.idleMainLooper()
         assertFalse("incomplet : rien n'est enregistré", saved)
 
-        vm.setEnergy(4)
-        vm.setDigestiveComfort(2)
+        vm.select(FeedbackScale.EFFORT, 4)
+        vm.select(FeedbackScale.FORM, 2)
+        vm.select(FeedbackScale.DIGESTION, 1)
         vm.toggle(Symptom.BLOATING)
         waitFor("modification en attente") { vm.state.value.hasUnsavedChanges }
         vm.save { saved = true }
         waitFor("enregistré") { saved }
 
         val feedback = runBlocking { sessions.getDetails(id)!!.feedback!! }
-        assertEquals(FeedbackEntity(id, 4, 2, setOf(Symptom.BLOATING), null, now.toEpochMilli()), feedback)
+        assertEquals(
+            FeedbackEntity(id, 4, 2, 1, null, setOf(Symptom.BLOATING), null, now.toEpochMilli()),
+            feedback
+        )
         waitFor("plus de modification en attente") { !vm.state.value.hasUnsavedChanges }
     }
 
     @Test
     fun `editing prefills the saved feedback and keeps its creation date`() {
         val id = create(SessionStatus.DONE, daysAgo = 2)
-        runBlocking { sessions.saveFeedback(FeedbackEntity(id, 2, 3, setOf(Symptom.CRAMPS), "Dur", createdAt = 42)) }
+        runBlocking {
+            sessions.saveFeedback(FeedbackEntity(id, 2, 3, 4, null, setOf(Symptom.CRAMPS), "Dur", createdAt = 42))
+        }
         val vm = viewModels.track(FeedbackViewModel(id, sessions, profile, SavedStateHandle(), clock))
         viewModels.launchInBackground { vm.state.collect {} }
 
-        waitFor("pré-rempli") { vm.currentForm.value == FeedbackForm(2, 3, setOf(Symptom.CRAMPS), "Dur") }
+        waitFor("pré-rempli") { vm.currentForm.value == FeedbackForm(2, 3, 4, null, setOf(Symptom.CRAMPS), "Dur") }
         waitFor("ressenti existant chargé") { vm.state.value.editing }
-        vm.setEnergy(5)
+        vm.select(FeedbackScale.EFFORT, 5)
         var saved = false
         vm.save { saved = true }
         waitFor("enregistré") { saved }
 
         val feedback = runBlocking { sessions.getDetails(id)!!.feedback!! }
-        assertEquals(5, feedback.energy)
+        assertEquals(5, feedback.effort)
+        assertEquals(3, feedback.form)
         assertEquals(42L, feedback.createdAt)
     }
 
@@ -210,8 +217,9 @@ class HistoryViewModelTest {
     fun `saving the feedback of a session deleted meanwhile leaves the screen instead of failing silently`() {
         val id = create(SessionStatus.DONE, daysAgo = 1)
         val vm = viewModels.track(FeedbackViewModel(id, sessions, profile, SavedStateHandle(), clock))
-        vm.setEnergy(3)
-        vm.setDigestiveComfort(3)
+        vm.select(FeedbackScale.EFFORT, 3)
+        vm.select(FeedbackScale.FORM, 3)
+        vm.select(FeedbackScale.DIGESTION, 3)
         runBlocking { sessions.delete(id) }
 
         var left = false
@@ -238,15 +246,15 @@ class HistoryViewModelTest {
     @Test
     fun `an unsaved feedback survives process death and is not overwritten by the saved one`() {
         val id = create(SessionStatus.DONE, daysAgo = 2)
-        runBlocking { sessions.saveFeedback(FeedbackEntity(id, 2, 3, createdAt = 42)) }
+        runBlocking { sessions.saveFeedback(FeedbackEntity(id, 2, 3, 4, createdAt = 42)) }
         val savedState = SavedStateHandle()
         val first = viewModels.track(FeedbackViewModel(id, sessions, profile, savedState, clock))
-        waitFor("pré-rempli") { first.currentForm.value.energy == 2 }
-        first.setEnergy(5)
+        waitFor("pré-rempli") { first.currentForm.value.effort == 2 }
+        first.select(FeedbackScale.EFFORT, 5)
         first.setComment("Chaleur")
 
         val restored = viewModels.track(FeedbackViewModel(id, sessions, profile, savedState, clock))
         ShadowLooper.idleMainLooper()
-        assertEquals(FeedbackForm(5, 3, emptySet(), "Chaleur"), restored.currentForm.value)
+        assertEquals(FeedbackForm(5, 3, 4, comment = "Chaleur"), restored.currentForm.value)
     }
 }
