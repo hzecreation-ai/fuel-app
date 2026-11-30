@@ -12,11 +12,11 @@
     <string name="profile_save">Enregistrer</string>
     <string name="profile_saved">Profil enregistré</string>
     <string name="profile_unsaved_title">Modifications non enregistrées</string>
-    <string name="profile_unsaved_text">Voulez-vous enregistrer vos modifications avant de quitter ?</string>
-    <string name="profile_unsaved_text_invalid">Certains champs sont en erreur : vos modifications ne peuvent pas être enregistrées.</string>
+    <string name="profile_unsaved_text">Veux-tu enregistrer tes modifications avant de quitter ?</string>
+    <string name="profile_unsaved_text_invalid">Certains champs sont en erreur : tes modifications ne peuvent pas être enregistrées.</string>
     <string name="profile_unsaved_discard">Quitter sans enregistrer</string>
     <string name="profile_unsaved_cancel">Annuler</string>
-    <string name="profile_fix_errors">Corrigez les champs en erreur pour enregistrer.</string>
+    <string name="profile_fix_errors">Corrige les champs en erreur pour enregistrer.</string>
 
     <string name="about_title">À propos</string>
     <!-- %1$s = numéro de version. -->
