@@ -24,7 +24,10 @@ import app.fuel.network.common.NetworkResult
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.testing.LiveFixtures
 import app.fuel.ui.theme.FuelTheme
+import java.time.Clock
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -51,9 +54,17 @@ class TabStackQaTest {
 
     private fun text(id: Int, vararg args: Any) = RuntimeEnvironment.getApplication().getString(id, *args)
 
+    /**
+     * BUG-079 : horloge fixe, midi du jour, pour l'accueil comme pour les données : la séance faite (3 h plus tôt) et la
+     * séance Intervals.icu tombent toujours le même jour, quelle que soit l'heure du test (avant : échec vers minuit).
+     */
+    private val clock: Clock = ZoneId.systemDefault().let { zone ->
+        Clock.fixed(LocalDate.now(zone).atTime(12, 0).atZone(zone).toInstant(), zone)
+    }
+
     private val workout = PlannedWorkout(
         id = "55000001", name = SESSION_NAME, category = "WORKOUT", typeLabel = "Ride", sport = Sport.CYCLING,
-        start = LocalDateTime.now(), durationMinutes = 90, intensityFactor = 0.72, level = null, ftpWatts = 250,
+        start = LocalDateTime.now(clock), durationMinutes = 90, intensityFactor = 0.72, level = null, ftpWatts = 250,
         plannedWorkJoules = null, distanceKm = null, trainingLoad = null, carbsPerHour = null, missing = emptySet()
     )
 
@@ -73,7 +84,7 @@ class TabStackQaTest {
         runBlocking {
             sessions.create(
                 LiveFixtures.plannedEntity().copy(
-                    plannedStartAt = System.currentTimeMillis() - 3 * 3_600_000L,
+                    plannedStartAt = clock.millis() - 3 * 3_600_000L,
                     status = SessionStatus.DONE,
                     origin = SessionOrigin.INTERVALS,
                     originExternalId = workout.id,
@@ -90,7 +101,8 @@ class TabStackQaTest {
             override suspend fun week(): NetworkResult<List<PlannedWorkout>> = NetworkResult.Success(listOf(workout))
         }
         app.container.replace("upcomingWorkouts", UpcomingWorkoutsRepository(source))
-        app.container.replace("sessionPrecalculator", SessionPrecalculator())
+        app.container.replace("clock", clock)
+        app.container.replace("sessionPrecalculator", SessionPrecalculator(clock = clock))
         composeRule.setContent { FuelTheme { MainScaffold() } }
         waitForText(text(R.string.home_title))
     }

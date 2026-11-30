@@ -4,6 +4,8 @@ import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.ProductAccent
 import app.fuel.data.model.ProductIcon
 import app.fuel.data.model.ProductType
+import app.fuel.data.model.Stock
+import app.fuel.data.model.StockChange
 import app.fuel.engine.EngineParameters
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -32,6 +34,9 @@ object ProductLimits {
     val VOLUME_ML: ClosedFloatingPointRange<Double> = 0.0..composition.maxItemWaterMl
     val CAFFEINE_MG: ClosedFloatingPointRange<Double> = 0.0..500.0
     val FRUCTOSE_RATIO: ClosedFloatingPointRange<Double> = 0.0..composition.maxItemFructoseRatio
+
+    /** Stock et seuil d'alerte, en unités (ticket 049) : 10 000 couvre largement un achat en gros. */
+    val STOCK: ClosedFloatingPointRange<Double> = 0.0..Stock.MAX
 
     /** Décimales conservées à l'enregistrement. */
     const val DECIMALS: Int = 2
@@ -156,7 +161,15 @@ data class ProductForm(
     /** Icône choisie (ticket 032), `null` = icône du type, qui suit alors un changement de type. */
     val icon: ProductIcon? = null,
     /** Accent de l'icône (ticket 032), `null` = vert. */
-    val accent: ProductAccent? = null
+    val accent: ProductAccent? = null,
+    /** Stock en unités (contenants pour une boisson), vide = non suivi (ticket 049). */
+    val stockText: String = "",
+    /** Seuil d'alerte « Stock bas », vide = aucun (ticket 049). */
+    val stockThresholdText: String = "",
+    /** Une valeur a été tapée dans le champ du stock : elle sera écrite telle quelle (BUG-078). */
+    val stockTyped: Boolean = false,
+    /** Variation des boutons −1, +1, « + N » depuis l'ouverture, ajoutée à la valeur en base (BUG-078). */
+    val stockDelta: Double = 0.0
 ) {
     val fields: ProductTypeFields get() = ProductTypeFields.of(type)
 
@@ -206,9 +219,88 @@ data class ProductForm(
     val fructoseRatioError: ProductFieldError?
         get() = if (fields.fructoseRatio) parseRatio(fructoseRatioText).error else null
 
+    /** Stock suivi possible : tout type sauf la boisson (décision du porteur, ticket 049). */
+    val tracksStock: Boolean get() = Stock.tracks(type)
+
+    val stockError: ProductFieldError?
+        get() = if (tracksStock) parse(stockText, ProductLimits.STOCK).error else null
+
+    val stockThresholdError: ProductFieldError?
+        get() = if (tracksStock) parse(stockThresholdText, ProductLimits.STOCK).error else null
+
     val isValid: Boolean
-        get() = listOf(nameError, carbsError, sodiumError, volumeError, caffeineError, fructoseRatioError)
-            .all { it == null }
+        get() = listOf(
+            nameError,
+            carbsError,
+            sodiumError,
+            volumeError,
+            caffeineError,
+            fructoseRatioError,
+            stockError,
+            stockThresholdError
+        ).all { it == null }
+
+    /** Stock affiché, `null` s'il est vide (non suivi) ou illisible. */
+    private val stockValue: Double? get() = parse(stockText, 0.0..Double.MAX_VALUE).value
+
+    private val stockReadable: Boolean get() = parse(stockText, 0.0..Double.MAX_VALUE).error == null
+
+    /** −1 possible : stock suivi et positif (−1 sur un produit non suivi ne démarre pas le suivi). */
+    val canRemoveStock: Boolean get() = stockReadable && (stockValue ?: 0.0) > 0.0
+
+    /** Unités qu'on peut encore ajouter avant [ProductLimits.STOCK] ; 0 si le stock saisi est illisible. */
+    val stockRoom: Double
+        get() = if (stockReadable) (ProductLimits.STOCK.endInclusive - (stockValue ?: 0.0)).coerceAtLeast(0.0) else 0.0
+
+    /** Valeur tapée dans le champ : elle sera écrite telle quelle (BUG-078). */
+    fun withStockText(text: String): ProductForm = copy(stockText = text, stockTyped = true, stockDelta = 0.0)
+
+    /**
+     * Boutons rapides du stock (ticket 049, CA2) : +1, −1, « + N » (réception d'un achat). Le champ montre le résultat,
+     * borné à [ProductLimits.STOCK] ; un stock vide part de 0 pour un ajout, un retrait n'y fait rien. Sauf si une valeur
+     * a été tapée, c'est la **variation** qui est enregistrée, ajoutée à la valeur en base (BUG-078) : un décompte fait
+     * pendant que la fiche est ouverte est gardé. Sans effet si le stock saisi n'est pas un nombre.
+     */
+    fun withStockDelta(delta: Double): ProductForm {
+        if (!stockReadable) return this
+        val current = stockValue
+        if (current == null && delta < 0.0) return this
+        val before = current ?: 0.0
+        val next = (before + delta).coerceIn(ProductLimits.STOCK)
+        val applied = BigDecimal.valueOf(next).subtract(BigDecimal.valueOf(before)).toDouble()
+        return copy(
+            stockText = formatNumber(next),
+            stockDelta = if (stockTyped) {
+                0.0
+            } else {
+                BigDecimal.valueOf(
+                    stockDelta
+                ).add(BigDecimal.valueOf(applied)).toDouble()
+            }
+        )
+    }
+
+    /**
+     * Ce que l'enregistrement doit faire du stock, [saved] étant le formulaire lu en base : rien, la valeur tapée, ou
+     * la variation des boutons (BUG-078). Jamais rien pour une boisson.
+     */
+    fun stockChange(saved: ProductForm?): StockChange = when {
+        !tracksStock -> StockChange.None
+        stockTyped -> if (stockText == saved?.stockText) StockChange.None else StockChange.Set(stockValue)
+        stockDelta != 0.0 -> StockChange.Add(stockDelta)
+        else -> StockChange.None
+    }
+
+    /**
+     * Saisie restaurée après la mort du processus, recalée sur [fresh] (relu en base) : sauf valeur tapée, le stock
+     * affiché redevient la valeur en base plus la variation des boutons, pour ne jamais réécrire un ancien stock.
+     */
+    fun rebasedOn(fresh: ProductForm): ProductForm {
+        if (stockTyped || !tracksStock) return this
+        val base = parse(fresh.stockText, 0.0..Double.MAX_VALUE).value
+        val text = if (base == null && stockDelta == 0.0) "" else formatNumber(Stock.added(base, stockDelta))
+        return copy(stockText = text)
+    }
 
     /** Volume valide (> 0) du contenant d'une boisson, sinon `null`. */
     private val drinkVolume: Double?
@@ -248,7 +340,15 @@ data class ProductForm(
         } else {
             this
         }
-        return base.copy(type = newType)
+        // Décision du porteur (ticket 049) : pas de stock pour une boisson ; passer en boisson l'efface.
+        val stockCleared = if (newType ==
+            ProductType.DRINK
+        ) {
+            base.copy(stockText = "", stockThresholdText = "", stockTyped = false, stockDelta = 0.0)
+        } else {
+            base
+        }
+        return stockCleared.copy(type = newType)
     }
 
     /**
@@ -282,7 +382,9 @@ data class ProductForm(
             fructoseRatio = if (fields.fructoseRatio) parseRatio(fructoseRatioText).value else null,
             isFavorite = isFavorite,
             icon = icon,
-            accent = accent
+            accent = accent,
+            stock = if (tracksStock) parse(stockText, ProductLimits.STOCK).value else null,
+            stockAlertThreshold = if (tracksStock) parse(stockThresholdText, ProductLimits.STOCK).value else null
         )
     }
 
@@ -305,7 +407,9 @@ data class ProductForm(
             fructoseRatioText = product.fructoseRatio?.let(::formatNumber).orEmpty(),
             isFavorite = product.isFavorite,
             icon = product.icon,
-            accent = product.accent
+            accent = product.accent,
+            stockText = product.stock?.let(::formatNumber).orEmpty(),
+            stockThresholdText = product.stockAlertThreshold?.let(::formatNumber).orEmpty()
         )
 
         /** Suffixe du nom proposé pour une copie (ticket 027, CA2) ; l'appli n'existe qu'en français. */

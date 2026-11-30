@@ -1772,3 +1772,45 @@ Stratégie :
 
 - Aucun essai sur appareil (S25) : plein soleil, gants, police système réelle.
 - CA4 (deux boutons sans plan, « Horaires » désactivé) et le sablier en ambre « ravito » : choix à valider par le porteur sur les captures.
+
+## 39. Stock des produits et seuil d'alerte (049) — revue et QA
+
+Stratégie :
+- DAO Room en mémoire (Robolectric) pour toutes les transitions de statut, dont des appels concurrents réels (`Dispatchers.Default`) ;
+- vrai `LiveSessionController` (« Pris » depuis la notification, « Annuler ») et vrai `ProductEditorViewModel` ouvert en même temps ;
+- vrai export du ticket 017 (`backup/export-format1-ticket017.json`) et aller-retour v8 entre deux bases.
+
+### 39.1 Cas de test
+
+| ID | Vérification | Moyen | Résultat (30/11/2026) |
+|---|---|---|---|
+| Q-SK1 | « Pris » retire la part ; répété : ignoré | `IntakeStockTest` (dév.) | OK |
+| Q-SK2 | Pris → Annuler → Pris (DAO et contrôleur de séance) : 9 / 10 / 9, `deducted` remis à `null` puis à 1 | `IntakeStockQaTest`, `ProductStockEditorQaTest` (QA) | OK |
+| Q-SK3 | 12 « Pris » simultanés (téléphone + montre + notification) sur deux prises, puis 12 « Annuler » simultanés, 5 fois : un seul décompte / une seule restitution | `IntakeStockQaTest` (QA) | OK |
+| Q-SK4 | « Pris » et « Sauté » en concurrence, 20 fois : stock conforme au statut final | `IntakeStockQaTest` (QA) | OK |
+| Q-SK5 | Séance terminée (MISSED sans effet) puis corrections en historique : Non prise, MISSED → Pris, répétée, « Tout marquer pris », tout repassé en Non prise ⇒ stock de départ | `IntakeStockQaTest` (QA) | OK |
+| Q-SK6 | Stock 1, prise de 2 : 0, `deducted` = 1 ; autre prise sur stock 0 : rien retiré ; annulation : rend 1 | `IntakeStockQaTest` (QA) | OK |
+| Q-SK7 | Achat saisi pendant qu'une prise est « Pris », puis annulation : achat gardé (3 → 2 → 12 → 13) ; stock vidé puis annulation : reste non suivi | `IntakeStockQaTest` (QA) | OK |
+| Q-SK8 | Trois tiers de bidon pris puis sautés : 3 → 2 → 3 exacts | `IntakeStockQaTest` (QA) | OK |
+| Q-SK9 | Prise mixte, générique, produit sans stock, prise manuelle | `IntakeStockTest` (dév.) | OK |
+| Q-SK10 | « Pris » depuis la notification pendant que l'éditeur est ouvert, puis enregistrement d'autres champs : décompte gardé | `ProductStockEditorQaTest` (QA) | OK |
+| Q-SK11 | Idem puis « + N » (10) : attendu 14 | `ProductStockEditorQaTest` (QA, réactivé) | OK après correction de BUG-078 (KO avant : 15) |
+| Q-SK12 | Migration 7 → 8 et 1 → 8 sans perte | `StockMigrationTest` (dév.) | OK |
+| Q-SK13 | Vrai export du 017 (+ une prise « Pris » au format de l'époque) importé : aucun stock, `portionsJson` nul ; stock saisi ensuite jamais touché par ces prises | `StockBackupQaTest` (QA) | OK |
+| Q-SK14 | Export v8 (stock 0 après plancher, seuil, `deducted`) importé sur une autre base ; correction « Non prise » répétée : rend 1 une seule fois | `StockBackupQaTest` (QA) | OK |
+| Q-SK15 | Refus : stock / seuil négatif, stock sur générique, part vers produit absent, retrait > quantité ; prise non « Pris » importée sans retrait | `StockBackupTest` (dév.) | OK |
+| Q-SK16 | Liste : « 12 en stock », « Stock bas », « Épuisé » écrits ; boutons ≥ 48 dp ; boisson sans stock (décision du porteur) | `ProductStockScreenTest` (dév.) | OK |
+| Q-SK17 | `spotlessCheck lint test assembleDebug` | Gradle | spotless, lint, assemble OK ; 1 497 tests, 1 échec (`TabStackQaTest`, indépendant, lié à l'heure ⇒ BUG-079), 53 ignorés |
+
+### 39.2 Non vérifié
+
+- Aucun essai sur appareil (S25) ni avec une vraie montre : la concurrence est vérifiée au niveau de la base, pas de bout en bout.
+- Captures `docs/captures/049-*.png` (clair / sombre) non générées pendant cette passe : à valider par le porteur.
+- Restauration après mort du processus avec l'éditeur ouvert (analyse de code seulement, voir BUG-078).
+
+### 39.3 Reprise développeur (30/11/2026)
+
+- Boissons sans stock (décision du porteur) : `IntakeStockTest`, `StockBackupTest`, `ProductStockTest`, `ProductStockScreenTest` ; `IntakeStockQaTest` « tiers de bidon » passé sur un produit « Autre » (les fractions d'unité restent possibles).
+- BUG-078 corrigé : Q-SK11 réactivé ; mort du processus couverte par `ProductStockTest` (sans action, puis avec « + N »).
+- Import borné à 10 000 (`StockBackupTest`) ; « + N » au-delà de 10 000 refusé avec un message, −1 inactif sur un produit non suivi ou à 0, +1 et « + N » inactifs au plafond (`ProductStockScreenTest`).
+- BUG-079 corrigé : `TabStackQaTest` sur horloge fixe (midi du jour).

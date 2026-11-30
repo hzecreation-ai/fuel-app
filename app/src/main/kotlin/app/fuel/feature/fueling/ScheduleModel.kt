@@ -4,6 +4,7 @@ import app.fuel.data.db.entity.ScheduledIntakeEntity
 import app.fuel.data.db.entity.SessionItemEntity
 import app.fuel.data.model.IntakeKind
 import app.fuel.data.model.IntakeStatus
+import app.fuel.data.model.Stock
 import app.fuel.data.repository.PlannedIntake
 import app.fuel.engine.ENGINE_VERSION
 import app.fuel.engine.ScheduleParameters
@@ -64,11 +65,20 @@ data class StoredSchedule(
 
 /**
  * Prise relue depuis la séance enregistrée : le moteur la voit comme un seul élément `r<n>` (valeurs = totaux de la
- * prise, quantité 1), car une ligne `ScheduledIntakeEntity` ne garde pas le détail des portions. [key] : clé du
- * produit principal dans le plan (via `sessionItemId`), [kind] et [label] : ceux enregistrés.
+ * prise, quantité 1). [key] : clé du produit principal dans le plan (via `sessionItemId`), [kind] et [label] : ceux
+ * enregistrés ; [portions] : part de chaque produit (ticket 049, pour le décompte du stock), reprise à l'enregistrement.
  */
 @Serializable
-data class RestoredIntake(val key: String?, val kind: IntakeKind, val label: String)
+data class RestoredIntake(
+    val key: String?,
+    val kind: IntakeKind,
+    val label: String,
+    val portions: List<StoredPortion> = emptyList()
+)
+
+/** Part d'un produit dans une prise relue (ticket 049) : [quantity] unités du produit [productId]. */
+@Serializable
+data class StoredPortion(val productId: Long, val quantity: Double)
 
 object ScheduleMapping {
     /** Préfixe des éléments relus (`r1`, `r2`…) : jamais une clé du plan (`p`, `h`, `s`). */
@@ -135,7 +145,8 @@ object ScheduleMapping {
 
     /**
      * Prises à enregistrer (statut `PENDING`, décalage `atMinutes` en secondes) : une ligne par prise, rattachée
-     * au produit principal de la prise (le plus de glucides, puis d'eau, puis de sodium) pour `replacePlan`.
+     * au produit principal de la prise (le plus de glucides, puis d'eau, puis de sodium) pour `replacePlan`, avec la
+     * part de chaque produit de la bibliothèque (ticket 049, [portionsOf]).
      */
     fun toPlannedIntakes(
         schedule: IntakeSchedule,
@@ -161,9 +172,31 @@ object ScheduleMapping {
                 carbsG = intake.carbsGrams,
                 waterMl = intake.waterMl,
                 sodiumMg = intake.sodiumMg,
-                status = IntakeStatus.PENDING
+                status = IntakeStatus.PENDING,
+                portionsJson = Stock.encode(Stock.portionsOf(portionsOf(intake, lines, restored)))
             )
         )
+    }
+
+    /**
+     * Unités de chaque produit de la bibliothèque dans [intake] (ticket 049) : une portion du plan compte pour son
+     * produit ([PlanItem.productId]) ; une prise relue (`r<n>`) reprend ses parts enregistrées, multipliées par sa
+     * quantité. Une portion sans produit (gel maison calculé, produit purgé) ne compte pas.
+     */
+    fun portionsOf(
+        intake: ScheduledIntake,
+        lines: List<PlanItem>,
+        restored: Map<String, RestoredIntake> = emptyMap()
+    ): List<Pair<Long, Double>> {
+        val productOfKey = lines.mapNotNull { line -> line.productId?.let { line.key to it } }.toMap()
+        return intake.portions.flatMap { portion ->
+            val info = restored[portion.item.id]
+            if (info != null) {
+                info.portions.map { it.productId to it.quantity * portion.quantity }
+            } else {
+                listOfNotNull(productOfKey[portion.item.id]?.let { it to portion.quantity })
+            }
+        }
     }
 
     /** `DRINK` : seulement des boissons ; `EAT` : seulement des solides ; `BOTH` sinon. */
@@ -197,7 +230,12 @@ object ScheduleMapping {
         val restored = mutableMapOf<String, RestoredIntake>()
         val intakes = pending.mapIndexed { i, row ->
             val id = "$RESTORED_PREFIX${i + 1}"
-            restored[id] = RestoredIntake(row.sessionItemId?.let { keyOfItem[it] }, row.kind, row.label)
+            restored[id] = RestoredIntake(
+                row.sessionItemId?.let { keyOfItem[it] },
+                row.kind,
+                row.label,
+                Stock.decode(row.portionsJson).map { StoredPortion(it.productId, it.quantity) }
+            )
             val item = FuelItem(id, row.carbsG, row.sodiumMg, row.waterMl)
             ScheduledIntake(
                 index = i + 1,

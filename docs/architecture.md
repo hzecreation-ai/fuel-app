@@ -117,7 +117,8 @@ Règles de dépendance : `app → network → data → engine`, `app → data`, 
 ```
 Product(id PK, name, type[GEL|BAR|DRINK|FOOD|HOMEMADE_GEL|OTHER], carbsG, sodiumMg?, volumeMl?,
         caffeineMg?, isFavorite, isBuiltIn, deletedAt?,            -- suppression logique (RAV-1 CA3)
-        icon?, accent?)                                            -- 032 : null = icône du type, vert de la palette
+        icon?, accent?,                                            -- 032 : null = icône du type, vert de la palette
+        stock?, stockAlertThreshold?)                              -- 049 : unités, null = non suivi ; jamais pour une boisson
 
 PlanTemplate(id PK, name, sport, durationMin, createdAt)          -- modèle réutilisable (RAV-2 CA3)
 PlanTemplateItem(templateId FK, productId FK, quantity)
@@ -137,8 +138,12 @@ SessionItem(id PK, sessionId FK, productId?, productSnapshotJson, quantity)
 
 ScheduledIntake(id PK, sessionId FK, sessionItemId?, plannedOffsetSec, kind[EAT|DRINK|BOTH],
         label (≤ 40 car.), carbsG, waterMl, sodiumMg,
-        status[PENDING|FIRED|TAKEN|SKIPPED|MISSED], firedAtElapsed?, firedAtWall?, actedAt?)
+        status[PENDING|FIRED|TAKEN|SKIPPED|MISSED], firedAtElapsed?, firedAtWall?, actedAt?,
+        portionsJson?)                                             -- 049 : [{productId, quantity, deducted?}], parts de chaque produit
         -- firedAt sert à mesurer la dérive (RAP-1 CA2)
+        -- 049 (base v8) : le stock suit les transitions de statut dans la transaction du DAO (SessionDao.syncStock) :
+        --   vers TAKEN, chaque produit au stock suivi perd sa part sans descendre sous 0 (retrait noté dans `deducted`) ;
+        --   depuis TAKEN, il récupère exactement `deducted`. Idempotent ; prise sans parts (manuelle, avant v8) ignorée.
 
 Feedback(sessionId PK/FK, effort? 1–5, form? 1–5, digestion? 1–4, digestiveComfortLegacy? 1–5 (lecture seule), symptoms (set encodé), comment?, createdAt)
   -- ticket 034 (base v7) : energy → form, digestiveComfort → digestiveComfortLegacy (migration automatique)
@@ -154,7 +159,7 @@ Valeurs « réalisées » (HIS-1 CA2) : glucides / eau / sodium consommés = som
 
 ### 5.4 Export / import (HIS-5)
 
-Fichier JSON unique, indenté et lisible, `fuel-export-AAAAMMJJ.json` (ticket 017) : `{ format: "app.fuel.backup", formatVersion, schemaVersion, exportedAt, profile, products, templates, sessions[…avec items, intakes, feedback] }`. `formatVersion` est la version du format d'export, `schemaVersion` la version de la base Room au moment de l'export. Un fichier dont l'une des deux versions est plus récente que celles de l'appli est refusé (« version plus récente »). Les produits incluent les génériques et les produits supprimés logiquement. Les identifiants sont conservés. Les colonnes JSON des séances et les instantanés produit sont imbriqués. Format 2 (ticket 034) : ressenti `effort`, `form`, `digestion`, `digestiveComfortLegacy` ; un fichier au format 1 (`energy`, `digestiveComfort`) reste importable avec la même correspondance que la migration de la base.
+Fichier JSON unique, indenté et lisible, `fuel-export-AAAAMMJJ.json` (ticket 017) : `{ format: "app.fuel.backup", formatVersion, schemaVersion, exportedAt, profile, products, templates, sessions[…avec items, intakes, feedback] }`. `formatVersion` est la version du format d'export, `schemaVersion` la version de la base Room au moment de l'export. Un fichier dont l'une des deux versions est plus récente que celles de l'appli est refusé (« version plus récente »). Les produits incluent les génériques et les produits supprimés logiquement. Les identifiants sont conservés. Les colonnes JSON des séances et les instantanés produit sont imbriqués. Format 2 (ticket 034) : ressenti `effort`, `form`, `digestion`, `digestiveComfortLegacy` ; un fichier au format 1 (`energy`, `digestiveComfort`) reste importable avec la même correspondance que la migration de la base. Ticket 049 (même format, champs facultatifs) : `stock` et `stockAlertThreshold` des produits, `portions` des prises ; un fichier sans eux s'importe sans stock suivi ; un stock sur une boisson est ignoré (pas de stock pour les boissons, décision du porteur) ; stock et seuil sont bornés à 10 000.
 
 **Exclus** : la clé Intervals.icu (coffre), l'identifiant d'athlète Intervals.icu, l'acceptation de l'avertissement santé (propre à la personne qui utilise le téléphone) et la localisation. Le fichier est écrit et lu via le *Storage Access Framework* (aucune permission de stockage).
 
@@ -336,3 +341,4 @@ Une exception imprévue dans un traitement de fond ne doit jamais faire planter 
 | 0.2 | 25/11/2026 | architecte | Alignement sur besoins v1.1 : seule intégration Intervals.icu (sélection d'une séance planifiée au calcul) ; retrait des autres intégrations et du relais serveur (aucun serveur) ; module `:integrations` réduit et renommé `:network` (Intervals.icu + Open-Meteo) ; tables de liens/cache d'activités supprimées ; décisions renumérotées (D1–D6) ; tickets renumérotés 001–021. FTP de référence du cas CAL-1 CA2 = 210 W (D2 tranchée). |
 | 0.3 | 30/11/2026 | développeur (ticket 017) | §5.4 : en-tête `format` / `formatVersion` / `schemaVersion`, exclusions (identifiant d'athlète, acceptation santé), import en remplacement complet (décision du porteur du 30/11). |
 | 0.4 | 30/11/2026 | développeur (ticket 044) | §9 : paragraphe « Traitements de fond » (ADR 007 accepté) : portée unique `appScope` avec gestionnaire commun, lancements nommés, récepteurs, garde-fou. |
+| 0.5 | 30/11/2026 | développeur (ticket 049) | §5.2 / §5.4 : stock et seuil d'alerte des produits, parts des prises (`portionsJson`), décompte transactionnel lié aux statuts ; base v8 ; export sans changement de format. |

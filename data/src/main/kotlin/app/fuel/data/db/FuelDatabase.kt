@@ -42,6 +42,8 @@ import app.fuel.data.db.entity.SessionItemEntity
     // v6 (ticket 015) : colonne `session.sipRemindersEnabled` (nullable), migration automatique sans perte.
     // v7 (ticket 034) : ressenti à 3 échelles (`feedback.effort`, `form`, `digestion`) ; `energy` renommée `form`,
     // `digestiveComfort` renommée `digestiveComfortLegacy` (lecture seule), migration automatique sans perte.
+    // v8 (ticket 049) : colonnes `product.stock`, `product.stockAlertThreshold` et `scheduled_intake.portionsJson`
+    // (nullables), migration automatique sans perte.
     version = FuelDatabase.SCHEMA_VERSION,
     exportSchema = true,
     autoMigrations = [
@@ -50,7 +52,8 @@ import app.fuel.data.db.entity.SessionItemEntity
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5),
         AutoMigration(from = 5, to = 6),
-        AutoMigration(from = 6, to = 7, spec = FeedbackScalesMigration::class)
+        AutoMigration(from = 6, to = 7, spec = FeedbackScalesMigration::class),
+        AutoMigration(from = 7, to = 8)
     ]
 )
 @TypeConverters(Converters::class)
@@ -69,7 +72,7 @@ abstract class FuelDatabase : RoomDatabase() {
         const val NAME: String = "fuel.db"
 
         /** Version du schéma (`@Database.version`), écrite aussi dans les fichiers d'export (ticket 017). */
-        const val SCHEMA_VERSION: Int = 7
+        const val SCHEMA_VERSION: Int = 8
 
         /** Base de l'appli ; à créer **une seule fois** par processus (conteneur `DataModule`). */
         fun create(context: Context): FuelDatabase =

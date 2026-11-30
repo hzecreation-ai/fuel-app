@@ -17,6 +17,7 @@ import app.fuel.network.weather.OpenMeteoClient
 import app.fuel.network.weather.WeatherProvider
 import app.fuel.reminders.LiveSessionController
 import io.ktor.client.HttpClient
+import java.time.Clock
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
@@ -31,6 +32,12 @@ import kotlinx.coroutines.SupervisorJob
 class AppContainer(private val appContext: Context, backgroundReporter: BackgroundErrorReporter) {
     /** Données locales (ticket 008) : base Room, DataStore du profil, dépôts. Une seule instance par processus. */
     val data: DataModule by lazy { DataModule(appContext) }
+
+    /**
+     * Horloge de l'accueil (jour courant, séances déjà enregistrées) ; remplaçable par une horloge fixe dans les tests
+     * pour qu'ils ne dépendent pas de l'heure (BUG-079).
+     */
+    val clock: Clock by lazy { Clock.systemDefaultZone() }
 
     /**
      * Gestionnaire commun des erreurs de fond (ticket 044, ADR 007) : journal local, message court en debug,

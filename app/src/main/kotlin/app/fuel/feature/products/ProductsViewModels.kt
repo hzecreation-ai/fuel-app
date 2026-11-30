@@ -152,7 +152,11 @@ class ProductEditorViewModel(
                 runCatching { PersistenceJson.decodeFromString(ProductForm.serializer(), it) }.getOrNull()
             }
             val ready = if (restored != null && loaded.form != null) {
-                loaded.copy(form = restored, showErrors = savedState.get<Boolean>(KEY_SHOW_ERRORS) == true)
+                // BUG-078 : stock recalé sur la base (relue), pour ne pas réécrire un stock lu avant un décompte.
+                loaded.copy(
+                    form = restored.rebasedOn(loaded.form),
+                    showErrors = savedState.get<Boolean>(KEY_SHOW_ERRORS) == true
+                )
             } else {
                 loaded
             }
@@ -184,7 +188,7 @@ class ProductEditorViewModel(
         } else {
             // Copie : nouveau produit de l'utilisateur, hors favoris tant qu'il ne le choisit pas, au nom distinct
             // (CA2). Quitter sans rien changer (simple consultation d'un générique) ne demande pas de confirmation.
-            val copy = form.copy(name = ProductForm.copyName(source.name), isFavorite = false)
+            val copy = form.copy(name = ProductForm.copyName(source.name), isFavorite = false, stockText = "")
             ProductEditorUiState(
                 mode = EditorMode.CREATE,
                 form = copy,
@@ -197,7 +201,8 @@ class ProductEditorViewModel(
 
     /**
      * Copie d'un produit personnel (CA4) : nouveau produit « Nom (copie) » à partir des valeurs saisies ; les
-     * modifications non enregistrées de l'original passent dans la copie (et restent signalées comme telles).
+     * modifications non enregistrées de l'original passent dans la copie (et restent signalées comme telles). Le stock
+     * reste celui de l'original : la copie part sans stock, seuil gardé (ticket 049).
      */
     private fun ProductEditorUiState.duplicated(): ProductEditorUiState {
         val saved = savedForm ?: return this
@@ -206,8 +211,14 @@ class ProductEditorViewModel(
         val name = ProductForm.copyName(saved.name)
         return copy(
             mode = EditorMode.CREATE,
-            form = current.copy(name = name, isFavorite = false),
-            savedForm = saved.copy(name = name, isFavorite = false),
+            form = current.copy(
+                name = name,
+                isFavorite = false,
+                stockText = "",
+                stockTyped = false,
+                stockDelta = 0.0
+            ),
+            savedForm = saved.copy(name = name, isFavorite = false, stockText = ""),
             sourceName = saved.name,
             editedId = null,
             plannedSessionsUsing = 0,
@@ -254,7 +265,14 @@ class ProductEditorViewModel(
             try {
                 when (current.mode) {
                     EditorMode.CREATE -> repository.add(form.toEntity())
-                    EditorMode.EDIT -> check(repository.update(form.toEntity(id = productId!!))) { "Not updated" }
+
+                    EditorMode.EDIT -> {
+                        // Ticket 049, BUG-078 : produit et stock dans une seule transaction ; le stock n'est écrit que
+                        // s'il a été touché, et les boutons ajoutent leur variation à la valeur en base (un décompte
+                        // fait pendant que la fiche était ouverte est gardé).
+                        val product = form.toEntity(id = productId!!)
+                        check(repository.update(product, form.stockChange(current.savedForm))) { "Not updated" }
+                    }
                 }
                 done = true
             } catch (e: CancellationException) {

@@ -9,6 +9,7 @@ import app.fuel.data.db.entity.ScheduledIntakeEntity
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.db.entity.SessionItemEntity
 import app.fuel.data.model.IntakeKind
+import app.fuel.data.model.IntakePortion
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.ProductAccent
@@ -18,6 +19,7 @@ import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Sport
+import app.fuel.data.model.Stock
 import app.fuel.data.model.SweatProfile
 import app.fuel.data.model.Symptom
 import app.fuel.data.model.Units
@@ -60,6 +62,9 @@ const val BACKUP_FORMAT_ID: String = "app.fuel.backup"
  * - 2 (ticket 034) : ressenti `effort` (1–5), `form` (1–5), `digestion` (1–4) et `digestiveComfortLegacy` (1–5),
  *   tous facultatifs. Un fichier version 1 reste importable : même correspondance que la migration de la base v6 → v7
  *   (`energy` → `form`, `digestiveComfort` → `digestiveComfortLegacy`, effort et digestion non notés).
+ *
+ * Ticket 049 (sans changement de version, ajouts facultatifs) : `stock` et `stockAlertThreshold` des produits,
+ * `portions` des prises. Un fichier qui ne les a pas s'importe sans stock suivi (et sans décompte des prises).
  */
 const val BACKUP_FORMAT_VERSION: Int = 2
 
@@ -150,7 +155,11 @@ internal data class BackupProduct(
     /** Nom de l'icône (ticket 032) ; inconnu ou absent = icône du type. */
     val icon: String? = null,
     /** Nom de l'accent (ticket 032) ; inconnu ou absent = vert. */
-    val accent: String? = null
+    val accent: String? = null,
+    /** Stock en unités (ticket 049) ; absent = non suivi. */
+    val stock: Double? = null,
+    /** Seuil d'alerte « Stock bas » (ticket 049) ; absent = aucun. */
+    val stockAlertThreshold: Double? = null
 ) {
     fun toEntity() = ProductEntity(
         id = id,
@@ -166,7 +175,11 @@ internal data class BackupProduct(
         deletedAt = deletedAt,
         fructoseRatio = fructoseRatio,
         icon = ProductIcon.fromName(icon),
-        accent = ProductAccent.fromName(accent)
+        accent = ProductAccent.fromName(accent),
+        // Décision du porteur (ticket 049) : un stock sur une boisson est ignoré, sans refuser le fichier.
+        // Bornés à Stock.MAX comme dans l'éditeur : un fichier retouché à la main reste enregistrable.
+        stock = stock.takeIf { Stock.tracks(type) }?.coerceAtMost(Stock.MAX),
+        stockAlertThreshold = stockAlertThreshold.takeIf { Stock.tracks(type) }?.coerceAtMost(Stock.MAX)
     )
 
     companion object {
@@ -184,7 +197,9 @@ internal data class BackupProduct(
             builtInKey = p.builtInKey,
             deletedAt = p.deletedAt,
             icon = p.icon?.name,
-            accent = p.accent?.name
+            accent = p.accent?.name,
+            stock = p.stock,
+            stockAlertThreshold = p.stockAlertThreshold
         )
     }
 }
@@ -266,7 +281,9 @@ internal data class BackupIntake(
     val status: IntakeStatus = IntakeStatus.PENDING,
     val firedAtElapsed: Long? = null,
     val firedAtWall: Long? = null,
-    val actedAt: Long? = null
+    val actedAt: Long? = null,
+    /** Part de chaque produit dans la prise et ce qui en est retiré du stock (ticket 049) ; absent = aucune. */
+    val portions: List<IntakePortion> = emptyList()
 )
 
 /** Ressenti (format 2, ticket 034) : notes absentes = non notées ; voir `FeedbackEntity` pour les échelles. */
@@ -450,6 +467,10 @@ internal object BackupCodec {
         if (c.sessionItems.any { it.productId != null && it.productId !in products }) return false
         val itemSession = c.sessionItems.associate { it.id to it.sessionId }
         if (c.intakes.any { it.sessionItemId != null && itemSession[it.sessionItemId] != it.sessionId }) return false
+        // Ticket 049 : les parts d'une prise désignent des produits du fichier.
+        if (c.intakes.any { intake -> Stock.decode(intake.portionsJson).any { it.productId !in products } }) {
+            return false
+        }
         // Ticket 034 : chaque note dans son échelle, et au moins une note (un ressenti sans aucune note est incohérent).
         return c.feedbacks.all { it.isWithinScales && it.hasAnyRating }
     }
@@ -497,7 +518,10 @@ internal object BackupCodec {
         val productsOk = c.products.all {
             it.carbsG >= 0.0 && it.sodiumMg.isNonNegative() && it.volumeMl.isNonNegative() &&
                 it.caffeineMg.isNonNegative() && it.fructoseRatio.isNonNegative() &&
-                (!it.isBuiltIn || it.builtInKey != null)
+                (!it.isBuiltIn || it.builtInKey != null) &&
+                // Ticket 049 : stock et seuil jamais négatifs ; un générique n'a pas de stock.
+                it.stock.isNonNegative() && it.stockAlertThreshold.isNonNegative() &&
+                (!it.isBuiltIn || (it.stock == null && it.stockAlertThreshold == null))
         }
         val templatesOk = c.templates.all { it.durationMin > 0 } && c.templateItems.all { it.quantity >= 0.0 }
         val sessionsOk = c.sessions.all {
@@ -507,7 +531,10 @@ internal object BackupCodec {
         }
         val itemsOk = c.sessionItems.all { it.quantity >= 0.0 }
         val intakesOk = c.intakes.all {
-            it.plannedOffsetSec >= 0 && it.carbsG >= 0.0 && it.waterMl >= 0.0 && it.sodiumMg >= 0.0
+            it.plannedOffsetSec >= 0 && it.carbsG >= 0.0 && it.waterMl >= 0.0 && it.sodiumMg >= 0.0 &&
+                Stock.decode(it.portionsJson).all { p ->
+                    p.quantity >= 0.0 && p.deducted.isNonNegative() && (p.deducted ?: 0.0) <= p.quantity
+                }
         }
         return profileOk && productsOk && templatesOk && sessionsOk && itemsOk && intakesOk
     }
@@ -632,7 +659,8 @@ internal object BackupCodec {
         status = status,
         firedAtElapsed = firedAtElapsed,
         firedAtWall = firedAtWall,
-        actedAt = actedAt
+        actedAt = actedAt,
+        portions = Stock.decode(portionsJson)
     )
 
     private fun BackupIntake.toEntity(sessionId: Long) = ScheduledIntakeEntity(
@@ -648,7 +676,11 @@ internal object BackupCodec {
         status = status,
         firedAtElapsed = firedAtElapsed,
         firedAtWall = firedAtWall,
-        actedAt = actedAt
+        actedAt = actedAt,
+        // Seule une prise « Pris » a quelque chose de retiré du stock (fichier modifié à la main sinon).
+        portionsJson = Stock.encode(
+            if (status == IntakeStatus.TAKEN) portions else portions.map { it.copy(deducted = null) }
+        )
     )
 
     private fun BackupFeedback.toEntity(sessionId: Long) = FeedbackEntity(
