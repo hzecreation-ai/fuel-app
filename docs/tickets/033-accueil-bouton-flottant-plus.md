@@ -25,3 +25,5 @@ Ajouter sur l'accueil un **bouton flottant « + »** pour créer une séance, et
 - `./gradlew spotlessCheck lint test assembleDebug`.
 - Captures : `FUEL_CAPTURES_DIR=<chemin absolu>/docs/captures ./gradlew :app:testDebugUnitTest --tests "*HomeAddMenuCaptureTest"` ⇒ `docs/captures/033-accueil-menu-plus-clair.png`, `033-accueil-menu-plus-sombre.png` (dossier ignoré par git). Le menu (fenêtre popup) est redessiné par-dessus l'écran ; l'ombre n'apparaît pas dans la capture logicielle.
 - Sur téléphone : accueil ⇒ « + » en bas à droite ⇒ « Séance » ⇒ saisie d'une nouvelle séance ; retour ou appui ailleurs ferme le menu ; faire défiler jusqu'en bas : « Mes produits / Mon historique » restent visibles au-dessus du bouton ; le bouton n'apparaît pas sur les autres onglets.
+
+**Décision du porteur (30/11/2026)** : le bouton « Nouvelle séance » des accès rapides est conservé, à côté du bouton « + ».
