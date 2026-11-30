@@ -36,7 +36,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -196,23 +195,13 @@ class DataSettingsQaTest {
         assertNotNull(viewModel.ui.value.message?.toString(), viewModel.ui.value.pendingImport)
     }
 
-    /** BUG-041 : le BOM UTF-8 annoncé n'est pas retiré (constante vide) : un fichier valide avec BOM est refusé. */
-    @Ignore("BUG-041")
+    /** BUG-041 (corrigé) : un fichier valide précédé du BOM UTF-8 est accepté. */
     @Test
     fun `a valid file starting with a UTF-8 BOM is accepted`() {
         val bom = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())
         viewModel.onImportSource(fileUri(bom + exported().toByteArray()))
         settle()
         assertNotNull(viewModel.ui.value.pendingImport)
-    }
-
-    @Test
-    fun `BUG-041 reproduction - a valid file with a UTF-8 BOM is refused as invalid`() {
-        val bom = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())
-        assertEquals(
-            DataMessage.ImportRefused(BackupError.INVALID),
-            refusedUnchanged(fileUri(bom + exported().toByteArray()))
-        )
     }
 
     private fun startSession(): Long = runBlocking {

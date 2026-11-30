@@ -102,7 +102,9 @@ class ContentResolverFiles(private val resolver: ContentResolver) : DocumentFile
 
     private companion object {
         const val BUFFER_SIZE = 64 * 1024
-        const val BOM = ""
+
+        // Échappement explicite (BUG-041) : le caractère invisible U+FEFF avait disparu du source.
+        const val BOM = "\uFEFF"
     }
 }
 
@@ -191,7 +193,16 @@ class DataSettingsViewModel(
                 refuse(BackupError.TOO_LARGE)
                 return@launchBusy
             }
-            when (val check = withContext(Dispatchers.Default) { management.check(text) }) {
+            // Revue 017 (mineur 4) : une erreur inattendue pendant la vérification = fichier abîmé, rien de modifié.
+            val check = try {
+                withContext(Dispatchers.Default) { management.check(text) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                refuse(BackupError.INVALID)
+                return@launchBusy
+            }
+            when (check) {
                 is BackupCheck.Invalid -> refuse(check.error)
 
                 is BackupCheck.Valid -> {

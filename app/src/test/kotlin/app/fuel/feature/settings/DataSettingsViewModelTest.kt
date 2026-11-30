@@ -51,10 +51,14 @@ class DataSettingsViewModelTest {
         val imported = mutableListOf<ParsedBackup>()
         var wipes = 0
         var sessionInProgress = false
+        var checkFails = false
 
         override suspend fun export(): String = backup.export()
 
-        override fun check(text: String): BackupCheck = backup.check(text)
+        override fun check(text: String): BackupCheck {
+            if (checkFails) error("erreur inattendue")
+            return backup.check(text)
+        }
 
         override suspend fun import(backup: ParsedBackup): ImportResult {
             if (sessionInProgress) return ImportResult.Failed(BackupError.SESSION_IN_PROGRESS)
@@ -194,6 +198,16 @@ class DataSettingsViewModelTest {
         assertEquals(DataMessage.ImportRefused(BackupError.IO), refusal("{}"))
         assertNull(viewModel.ui.value.pendingImport)
         assertTrue(management.imported.isEmpty())
+    }
+
+    @Test
+    fun `an unexpected error while checking the file is reported as an invalid file (review minor 4)`() {
+        management.checkFails = true
+        files.documents[source] = exported()
+        viewModel.onImportSource(source)
+        settle()
+        assertEquals(DataMessage.ImportRefused(BackupError.INVALID), viewModel.ui.value.message)
+        assertNull(viewModel.ui.value.pendingImport)
     }
 
     @Test
