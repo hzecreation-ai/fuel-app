@@ -102,14 +102,21 @@ internal fun UpcomingStrip(
 /** Pastille visible d'une vignette (ticket 026) : l'état reste aussi dit dans la description (CA4). */
 internal sealed interface TileBadge {
     data object Saved : TileBadge
+
+    /** Séance liée terminée (ticket 045) : remplace « Enregistrée », dans sa propre couleur. */
+    data object Done : TileBadge
     data object NeedsInput : TileBadge
     data class Race(val letter: String) : TileBadge
 }
 
-/** Pastilles d'une vignette, dans l'ordre d'affichage : course d'abord, puis l'état (enregistrée prime). */
+/**
+ * Pastilles d'une vignette, dans l'ordre d'affichage : course d'abord, puis l'état (terminée, sinon enregistrée,
+ * prime sur « À compléter »).
+ */
 internal fun UpcomingItem.badges(): List<TileBadge> = buildList {
     workout.raceLetter()?.let { add(TileBadge.Race(it)) }
     when {
+        savedSessionId != null && done -> add(TileBadge.Done)
         savedSessionId != null -> add(TileBadge.Saved)
         needsInput -> add(TileBadge.NeedsInput)
     }
@@ -135,6 +142,12 @@ private fun TileBadgeChip(badge: TileBadge) {
             stringResource(R.string.upcoming_badge_saved),
             palette.primaryContainer,
             palette.onPrimaryContainer
+        )
+
+        TileBadge.Done -> Triple(
+            stringResource(R.string.upcoming_badge_done),
+            palette.doneContainer,
+            palette.done
         )
 
         TileBadge.NeedsInput -> Triple(
@@ -194,6 +207,7 @@ internal fun WorkoutTile(item: UpcomingItem, today: LocalDate, onClick: () -> Un
         add(
             stringResource(
                 when {
+                    item.savedSessionId != null && item.done -> R.string.upcoming_card_done
                     item.savedSessionId != null -> R.string.upcoming_card_saved
                     item.needsInput -> R.string.upcoming_card_needs_input
                     else -> R.string.upcoming_card_calculate

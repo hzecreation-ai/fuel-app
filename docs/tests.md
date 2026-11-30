@@ -1297,8 +1297,8 @@ Tests ajoutés par la QA : `app/src/test/kotlin/app/fuel/feature/session/Interva
 
 | Id | Cas | Attendu | Statut |
 |---|---|---|---|
-| Q-IL01 | séance Intervals enregistrée puis supprimée de l'appli, puis rechoisie dans la liste | plus de pastille « Déjà enregistrée » ; appui ⇒ formulaire pré-rempli (origine Intervals), aucune séance ouverte ni créée | passe |
-| Q-IL02 | séance enregistrée pendant que la liste est affichée | pastille « Déjà enregistrée » affichée sans rouvrir la liste, `savedSessionId` = id enregistré | passe |
+| Q-IL01 | séance Intervals enregistrée puis supprimée de l'appli, puis rechoisie dans la liste | plus de pastille « Enregistrée » (ex-« Déjà enregistrée », ticket 045) ; appui ⇒ formulaire pré-rempli (origine Intervals), aucune séance ouverte ni créée | passe |
+| Q-IL02 | séance enregistrée pendant que la liste est affichée | pastille « Enregistrée » affichée sans rouvrir la liste, `savedSessionId` = id enregistré | passe |
 | Q-IL03 | événement sans heure (09:00 par défaut, BUG-033 R3) à côté d'une séance avec heure réelle | « (heure par défaut) » dans la description de la seule vignette concernée ; formulaire 27/11 à 09:00 | passe |
 | Q-IL04 | rotation (recréation de l'écran) liste ouverte | liste toujours ouverte, vignettes affichées, aucune nouvelle requête | passe |
 | Q-IL05 | hors ligne avec cache, puis retour en ligne + « Réessayer » | bandeau « Hors ligne — … dernière mise à jour », vignettes gardées ; puis bandeau retiré et liste remplacée | passe |
@@ -1551,8 +1551,38 @@ Suite complète `spotlessCheck lint test assembleDebug` : **verte**, aucun éche
 
 - Aucun essai sur appareil (S25).
 - Captures 046 (non versionnées) : validation par le porteur à faire.
+## 33. Accueil : vignette Intervals.icu « Terminée » et badge « Enregistrée » (045) — CA1 à CA4
 
-## 33. Filet de sécurité des traitements de fond (044) — CA1 à CA14
+Stratégie : règle de statut testée au niveau données (`savedIntervalsSessions`, `badges()`, `target()`), rendu et lecture en Compose, navigation de bout en bout sur `MainScaffold` (source Intervals.icu et pré-calcul remplacés, aucun appel réseau).
+
+### 33.1 Cas de test
+
+| ID | Vérification | Moyen | Résultat (30/11/2026) |
+|---|---|---|---|
+| Q-TE1 | Statut `DONE` ⇒ `done` ; `PLANNED`, `ABANDONED` ⇒ non ; passage à `DONE` suivi en direct | `UpcomingWorkoutsTest` | OK |
+| Q-TE2 | Pastilles : « Terminée » remplace « Enregistrée », prime sur « À compléter », « Course X » reste en tête ; `done` sans séance liée ⇒ aucune pastille | `UpcomingDoneTest` | OK |
+| Q-TE3 | Libellés « Enregistrée », « Terminée » et lectures tutoyées (« Appuie pour ouvrir la fiche de la séance. ») | `UpcomingDoneTest` | OK |
+| Q-TE4 | Couleur indigo : AA ≥ 4,5:1 sur pastille, carte et fond, clair et sombre ; teinte à ≥ 30° des autres états | `UpcomingDoneTest` + recalcul indépendant (clair 6,34 / 7,89 / 7,41 ; sombre 6,86 / 9,57 / 10,78) | OK |
+| Q-TE5 | Destination : terminée ⇒ fiche, enregistrée ⇒ séance, sinon calcul ; « Tout voir » et liste de Nouvelle séance (ni doublon ni pré-remplissage) | `UpcomingDoneTest`, `IntervalsPickTest` | OK |
+| Q-TE6 | Accueil, vignette « Terminée » ⇒ fiche (`home/record/{id}`), onglet Accueil sélectionné, Historique non ; retour ⇒ vignette | `HomeRecordNavQaTest` (QA) | OK |
+| Q-TE7 | Onglet Accueil touché depuis la fiche ⇒ accueil, sans confirmation | `HomeRecordNavQaTest` (QA) | OK |
+| Q-TE8 | Ressenti ouvert depuis la fiche de l'accueil, note saisie, onglet Historique ⇒ confirmation BUG-029 ; « Annuler » garde le formulaire, « Continuer » ouvre l'Historique | `HomeRecordNavQaTest` (QA) | OK |
+| Q-TE9 | Séance supprimée depuis la fiche ouverte de l'accueil ⇒ toast « Séance supprimée », retour à l'accueil (onglet Accueil), vignette sans « Terminée » ni « Enregistrée » | `HomeRecordNavQaTest` (QA) | OK |
+| Q-TE10 | Séance terminée puis réimportée (deux séances pour le même événement) : la plus récente décide (« Enregistrée », puis « Terminée » une fois finie) ; suppression de l'ancienne sans effet | `HomeRecordNavQaTest` (QA) | OK |
+| Q-TE11 | Captures clair / sombre (accueil, « Tout voir », Nouvelle séance) | `UpcomingDoneCaptureTest` | générées et relues (pastille indigo lisible, « Enregistrée » en vert) |
+
+### 33.2 Remarques
+
+- Séance abandonnée : reste « Enregistrée » et l'appui ouvre toujours la composition du ravito (comportement du 022, hors périmètre).
+- La maquette `docs/design/022-accueil.svg` affiche encore « ✓ Déjà enregistrée » (image d'archive, non modifiée).
+
+### 33.3 Non vérifié
+
+- Aucun essai sur appareil (S25).
+- Restauration après mort du processus sur `home/record/{id}` : vérifiée par lecture seulement (route à argument `Long`, même ViewModel que l'historique), pas de test automatique.
+- Captures 045 : validation par le porteur à faire.
+
+## 34. Filet de sécurité des traitements de fond (044) — CA1 à CA14
 
 ### 33.1 Cas de test
 

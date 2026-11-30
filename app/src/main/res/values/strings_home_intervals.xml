@@ -28,12 +28,15 @@
     <string name="upcoming_profile_steady">profil zone %1$d</string>
     <string name="upcoming_profile_mixed">profil zone %1$d, jusqu\'à zone %2$d</string>
     <!-- Lecture d'une vignette, d'un seul tenant (CA4). -->
-    <string name="upcoming_card_saved">Déjà enregistrée. Appuie pour ouvrir la séance.</string>
+    <string name="upcoming_card_saved">Enregistrée. Appuie pour ouvrir la séance.</string>
+    <!-- Ticket 045 : séance liée terminée, l'appui ouvre sa fiche (comme depuis l'historique). -->
+    <string name="upcoming_card_done">Terminée. Appuie pour ouvrir la fiche de la séance.</string>
     <string name="upcoming_card_needs_input">À compléter. Appuie pour compléter la séance.</string>
     <string name="upcoming_card_calculate">Appuie pour calculer.</string>
     <string name="upcoming_card_race">Course %1$s.</string>
     <!-- Pastilles visibles de la vignette (le texte lu reste celui des lignes ci-dessus). -->
-    <string name="upcoming_badge_saved">Déjà enregistrée</string>
+    <string name="upcoming_badge_saved">Enregistrée</string>
+    <string name="upcoming_badge_done">Terminée</string>
     <string name="upcoming_badge_needs_input">À compléter</string>
     <string name="upcoming_badge_race">Course %1$s</string>
 

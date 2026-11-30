@@ -150,5 +150,5 @@ Hors périmètre : les `viewModelScope.launch` (≈ 60, liées à l'écran) et l
 - **BUG-066 (corrigé)** : le journal ne contient plus ni le message de l'exception ni la pile brute. `BackgroundErrors.logText` = message + `cleanTrace` (classes et cadres pour l'exception, ses causes et ses exceptions supprimées, sans message, 40 cadres au plus, cycles coupés). L'exception n'est plus passée à `Log`. Tests : `BackgroundErrorsTest` CA3 (sortie complète), `BackgroundErrorsLogTest` (`ShadowLog`).
 - **BUG-064 (corrigé)** : `LiveReadyQaTest.pressStart` attend la demande du service, c'est-à-dire la fin de `publish` / `syncService`.
 - **Garde-fou** : lecture des chaînes. Un `//` ou un début de commentaire de bloc dans une chaîne ne masque plus le code, le contenu des chaînes est ignoré, le code des gabarits est gardé et les commentaires imbriqués sont gérés. `MainScope()` est interdit. 3 tests ajoutés.
-- `develop` intégré (conflit `docs/tests.md` : section 046 gardée en §32, celle-ci renumérotée §33).
+- `develop` intégré (conflit `docs/tests.md` : section 046 gardée en §32, celle-ci renumérotée §33, puis §34 après le merge du 045).
 - `spotlessCheck lint test assembleDebug` vert ; 2 passes `:app:testDebugUnitTest --rerun-tasks` vertes (824 tests, 0 échec, 45 ignorés).
