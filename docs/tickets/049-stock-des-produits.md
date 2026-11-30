@@ -53,3 +53,28 @@ Liste de courses, historique des achats, alerte avant une séance quand le plan 
 - Auto : `./gradlew spotlessCheck lint test assembleDebug`.
 - Captures : `FUEL_CAPTURES_DIR=docs/captures ./gradlew :app:testDebugUnitTest --tests '*ProductStockCaptureTest'` → `docs/captures/049-liste-clair.png`, `049-liste-sombre.png`, `049-editeur-clair.png`, `049-editeur-sombre.png` (non versionnées).
 - Manuel (appareil) : Produits → un gel → stock 5, seuil 3 → Enregistrer : « 5 en stock ». Composer le ravito d'une séance avec ce gel, enregistrer les horaires, démarrer la séance : « Pris » sur une prise d'un gel → 4 en stock ; « Annuler » → 5 ; « Pris » depuis la notification puis l'écran → un seul décompte. Terminer ; dans l'historique, « Non prise » puis « Pris » → le stock suit. Descendre à 3 → badge « Stock bas » ; à 0 → « Épuisé ». Exporter puis importer : stock et seuil conservés.
+
+## Revue et QA (30/11/2026)
+
+**Verdict : accepté avec réserve** (un bug mineur, BUG-078 ; le décompte lié aux prises est juste). Captures à valider par le porteur.
+
+### Revue de code
+- **Décompte (OK)** : toutes les transitions passent par `SessionDao` en `@Transaction` (lecture de la prise, écriture conditionnelle du statut, `syncStock`) : « Pris », « Sauté », « Annuler » (`LiveSessionController.decide` / `undo` → `updateIntakeStatus`), MISSED (`markMissed`, `fireOrMiss` : jamais depuis `TAKEN`, donc sans effet sur le stock), corrections et « Tout marquer pris » de l'historique. L'écriture conditionnelle `status != :status` rend la répétition sans effet ; deux actions simultanées (téléphone + montre + notification) sont sérialisées par la transaction Room : un seul décompte (vérifié avec 12 appels concurrents).
+- **Quantité retirée / restitution (OK)** : `deducted` mémorise ce qui a réellement été retiré (plancher 0) ; seul `deducted` est rendu ; un stock « plus suivi » entre-temps ne repart pas ; un achat saisi pendant qu'une prise est « Pris » est gardé à l'annulation. Tiers de bidon : 3 → 2 → 3 exacts.
+- **Génériques, produits sans stock, prises sans parts, prises mixtes (OK)**.
+- **Migration 7 → 8 (OK)** : automatique, colonnes nullables, schéma 8 exporté, test 7 → 8 et 1 → 8.
+- **Export / import (OK)** : format 2 inchangé, champs facultatifs ; vrai export du 017 importé sans stock et ses prises ne décomptent jamais ; refus cohérents (stock / seuil négatif, stock sur un générique, part vers un produit absent, retrait > quantité).
+- **Éditeur (réserve)** : enregistrer d'autres champs ne touche pas au stock décompté entre-temps (OK), mais +1, −1 et « + N » écrivent une valeur absolue calculée sur le stock lu à l'ouverture : un décompte concurrent est écrasé, de même après une mort du processus ⇒ **BUG-078** (`ProductForm.kt:236-241`, `ProductsViewModels.kt:154`, `:264-265`).
+- **UI (OK)** : badges écrits « Stock bas » / « Épuisé » + couleur (`belowTarget` / `belowTargetContainer`) ; boutons ≥ 48 dp avec libellé ; textes tutoyés ; aucune mention d'IA (code, chaînes, commits).
+
+### Remarques (non bloquantes, pour le PO / le développeur)
+1. « Le stock ne descend jamais sous 0 et l'appli le signale » : le seul signal est le badge « Épuisé » de la liste ; une prise qui n'a pu retirer qu'une partie (stock 1, prise de 2) n'est signalée nulle part. À trancher par le PO.
+2. `ProductsViewModels.kt:261-265` : `update` puis `setStock` dans deux transactions ; un échec de la seconde laisse le reste enregistré et affiche « erreur ».
+3. Import : stock et seuil non bornés à 10 000 (`BackupFormat.kt:521`) ; un fichier modifié à la main à 50 000 s'importe, puis l'éditeur refuse d'enregistrer le produit tant que le stock n'est pas corrigé.
+4. « + N » au-delà de 10 000 et −1 sur un produit non suivi : la valeur est ramenée en silence à 10 000 ; −1 sur un stock vide démarre le suivi à 0 (« Épuisé »).
+5. Boissons de la piste hydratation (028) non décomptées : point déjà ouvert pour le PO.
+
+### QA
+- `./gradlew spotlessCheck lint test assembleDebug` : spotless, lint et assemble OK ; **1 497 tests, 1 échec, 53 ignorés**. L'échec (`TabStackQaTest`, ticket 045) est indépendant du 049 et lié à l'heure (vers 23 h UTC) ⇒ **BUG-079**.
+- Tests ajoutés : `IntakeStockQaTest` (data, 8), `StockBackupQaTest` (data, 2), `ProductStockEditorQaTest` (app, 3 dont 1 `@Ignore` BUG-078). Détail : `docs/tests.md` §39.
+- Non vérifié : appareil réel (S25) et montre réelle, captures `049-*.png` (non générées ici, à valider par le porteur), mode sombre à l'œil.
