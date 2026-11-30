@@ -8,36 +8,36 @@
 Sur l'accueil, la carte d'une **séance prévue dont le plan de ravito est défini** doit permettre de **lancer la séance directement**, grâce à une **icône « lecture » (▶) en haut à droite de la carte**.
 
 ## Critères d'acceptation
-- [x] CA1 : icône ▶ en haut à droite de la carte, cible ≥ 48 dp, libellé « Démarrer la séance », uniquement sur une séance prévue avec un plan défini. Le logo d'origine Intervals.icu, aujourd'hui à cet endroit, est déplacé à côté du titre ou dans la ligne d'information, sans être supprimé.
-- [x] CA2 : un appui démarre la séance, comme « Démarrer la séance » depuis les horaires (015) : autorisation des notifications sur Android 13+, rappels programmés, ouverture de l'écran Séance en cours.
-- [x] CA3 : si les horaires des prises ne sont pas encore enregistrés, ils sont générés automatiquement avec l'intervalle par défaut avant le démarrage, comme le ferait l'écran Horaires. Sinon, ce sont les horaires enregistrés qui servent.
-- [x] CA4 : si une autre séance est déjà en cours, pas de second démarrage : message clair avec un accès à la séance en cours.
-- [x] CA5 : pas d'icône ▶ sur une séance sans plan (l'invitation « Composer le ravito » reste), ni sur une séance passée, ni sur une séance déjà en cours.
-- [x] CA6 : tests (icône visible ou masquée selon le cas, démarrage avec et sans horaires enregistrés, séance déjà en cours) ; captures `docs/captures/040-*.png`.
+> Révisés le 30/11/2026 après deux décisions du porteur : « le bouton ▶ n'apparaît que pour les séances dont tout a été défini, plan et horaires » (CA3) ; « le bouton doit juste ouvrir le même écran que quand une séance est démarrée, mais avec le bouton Démarrer au lieu de Terminer » (CA2).
 
-## Réalisation (développeur, 30/11/2026)
+- [x] CA1 : icône ▶ en haut à droite de la carte, cible ≥ 48 dp, libellé « Démarrer la séance », uniquement sur une séance prévue prête (CA3). Le logo d'origine Intervals.icu, aujourd'hui à cet endroit, est déplacé à côté du titre ou dans la ligne d'information, sans être supprimé.
+- [x] CA2 (révisé) : un appui sur ▶ **ne démarre pas** la séance : il ouvre l'écran Séance en cours en mode « prête » (même mise en page, fond noir, chrono à 0, première prise à son heure prévue, liste des prises par « Prises »). Pris / Sauté masqués ; en bas, un grand « Démarrer » à la place de Pause / Terminer. « Démarrer » lance le démarrage habituel (015 : autorisation des notifications sur Android 13+, rappels programmés) et l'écran passe en mode « en cours » sans changer de page. Retour : accueil, rien n'est démarré.
+- [x] CA3 (révisé) : ▶ seulement si la séance a un plan de ravito **et** des horaires des prises enregistrés et à jour ; pas de ▶ sur une carte « Horaires des prises à recalculer » (023). Aucun horaire n'est généré automatiquement.
+- [x] CA4 : si une autre séance est déjà en cours, « Démarrer » ne lance pas de second démarrage : message clair (« Une autre séance est déjà en cours. ») et ouverture de la séance en cours.
+- [x] CA5 : pas d'icône ▶ sur une séance sans plan (l'invitation « Composer le ravito » reste), ni sur une séance d'un jour passé (une séance du jour à l'heure dépassée garde ▶, décision du porteur), ni sur une séance déjà en cours.
+- [x] CA6 : tests (icône visible ou masquée selon plan et horaires, écran en mode prêt, Démarrer puis bascule en cours, retour sans démarrage, double appui sur Démarrer, autre séance en cours) ; captures `docs/captures/040-*.png`.
+
+## Réalisation (développeur, 30/11/2026, version finale)
 
 ### Ce qui a été fait
-- **CA1, CA5** (`feature/home/HomeScreen.kt`, `PlannedSessionStart.kt`) : bouton plein vert sapin ▶ (`ic_play`, 48 × 48 dp) en haut à droite de la carte, libellé « Démarrer la séance : <résumé de la séance> » (`strings_home_start.xml`), affiché seulement si `PlannedSessionStart.canStart` : plan défini, statut `PLANNED` (donc ni en cours, ni en pause, ni terminée), séance d'aujourd'hui ou plus tard. Le logo Intervals.icu passe dans la ligne d'information, devant le nom de la séance Intervals.icu (20 dp), sur toutes les cartes Intervals. Carte sans plan : inchangée (« Composer le ravito »). Aucune modification des vignettes Intervals.icu (ticket 036).
-- **CA2** (`ui/FuelApp.kt`) : l'appui passe par `rememberStartSession`, le chemin de « Démarrer la séance » des horaires (autorisation des notifications sur Android 13+, `LiveSessionController.start`, ouverture de l'écran Séance en cours) ; seul le démarrage proprement dit est injecté (`startLive`, par défaut `liveSession::start` : écran Horaires inchangé).
-- **CA3** (`feature/fueling/DefaultSchedule.kt`) : les règles de l'échéancier par défaut de `ScheduleViewModel` (paramètres figés, intervalle de la séance sinon du profil, rythme d'hydratation, calcul sans les boissons, piste hydratation, « horaires déjà enregistrés ») sont sorties dans `DefaultSchedule`, que le ViewModel utilise désormais (comportement inchangé). `DefaultScheduleWriter.ensureSaved` s'en sert pour enregistrer l'échéancier par défaut (`replaceSchedule`, comme « Enregistrer » de l'écran Horaires) quand la séance n'a pas d'horaires ; des horaires enregistrés sont gardés tels quels.
-- **CA4** (`PlannedSessionStarter`) : une autre séance en cours ou en pause ⇒ rien n'est écrit ni démarré ; message existant « Une autre séance est déjà en cours. » puis ouverture de la séance en cours (même comportement que depuis les horaires). Second appui sur la séance déjà démarrée : elle est rouverte.
+- **CA1, CA3, CA5** (`feature/home/HomeScreen.kt`, `PlannedSessionStart.kt`) : bouton plein vert sapin ▶ (`ic_play`, 48 × 48 dp) en haut à droite de la carte, libellé « Démarrer la séance : <séance> » (`strings_home_start.xml`). `PlannedSessionStart.canStart` : plan **et** horaires enregistrés (`PlannedSession.hasSchedule`), pas « à recalculer », statut `PLANNED`, séance d'aujourd'hui ou plus tard. `HomeViewModel` calcule `hasSchedule` avec la même règle que l'écran Horaires (`hasSavedSchedule`, sortie de `ScheduleViewModel` : des prises, ou un rythme enregistré pour un plan de boissons seules). Conséquence relevée au passage : un plan de boissons seules aux horaires enregistrés n'est plus marqué « Horaires des prises à recalculer ». Logo Intervals.icu dans la ligne d'information, devant le nom de la séance. Durée du résumé en espaces insécables (« 1 h 15 » jamais coupé).
+- **CA2** (`feature/live/*`, `ui/FuelApp.kt`) : ▶ navigue vers l'écran Séance en cours (`liveRoute`). Séance `PLANNED` ⇒ mode « prête » (`LiveSessionUi.ready`) : pastille « PRÊTE », chrono 0:00:00 et fin prévue si l'on part maintenant, carte « Prochaine prise dans » (jamais « À prendre » avant le départ), phrase d'aide tutoyée, cumuls à 0, « Démarrer » (76 dp) et « Prises ». « Démarrer » appelle `rememberStartSession(…, openOnStarted = false)` : même chemin que les horaires (autorisation, `LiveSessionController.start`) mais sans nouvelle navigation ; la séance lue dans Room passe `RUNNING` et l'écran bascule en mode « en cours ». Retour : `popBackStack`, rien n'est démarré.
+- **CA4** : `StartResult.OtherActive` ⇒ message existant et ouverture de la séance en cours (inchangé).
+- **BUG-052** : `SessionDao.replaceSchedule` (transaction) refuse d'écrire hors `DRAFT`/`PLANNED` et rend `false` ; `ScheduleViewModel.save` le signale comme un échec d'écriture. Double appui sur « Démarrer » : le verrou de `LiveSessionController.start` ne démarre qu'une fois (2e appui ⇒ même séance, rouverte sans message).
+- Retirés (plus de génération automatique) : `DefaultSchedule`, `DefaultScheduleWriter`, `PlannedSessionStarter` ; `ScheduleViewModel` revenu au code d'origine, sauf `hasSavedSchedule` (partagé avec l'accueil) et la prise en compte du refus de `replaceSchedule`.
 
 ### Comment tester
-- `./gradlew :app:testDebugUnitTest --tests "*PlannedSessionStartTest"` (JVM : plan, statuts, jour passé / aujourd'hui / plus tard).
-- `--tests "*HomeStartButtonTest"` (Compose : ▶ par carte, 48 dp, appui → bon id ; absent sans plan avec « Composer le ravito » présent ; absent sur une séance d'un jour passé ou en cours ; origine Intervals.icu toujours affichée et lue).
-- `--tests "*PlannedSessionStarterTest"` (Room en mémoire, vrai `LiveSessionController`, règle BUG-036) : sans horaires ⇒ prises enregistrées **identiques** à celles de l'écran Horaires ouvert puis enregistré, séance `RUNNING` ; horaires enregistrés gardés (mêmes prises) ; autre séance en cours ⇒ `OtherActive`, rien d'écrit ; séance sans plan ⇒ non démarrée.
-- Non-régression : `*ScheduleViewModelTest`, `*ScheduleQaTest`, tests de l'accueil.
-- Captures : `FUEL_CAPTURES_DIR=docs/captures ./gradlew :app:testDebugUnitTest --tests "*HomeStartCaptureTest"` ⇒ `docs/captures/040-accueil-lecture-clair.png`, `040-accueil-lecture-sombre.png`, `040-accueil-lecture-360dp.png`.
-- Sur appareil : séance prévue avec plan, sans horaires ⇒ ▶ ⇒ autorisation (Android 13+), écran Séance en cours avec les prises toutes les 20 min (réglage du profil).
-- `spotlessCheck lint test assembleDebug` : **BUILD SUCCESSFUL** (app 704 tests dont 33 ignorés, data 111, network 70, engine ; 0 échec).
+- `./gradlew :app:testDebugUnitTest --tests "*PlannedSessionStartTest"` (JVM : plan, horaires, « à recalculer », statuts, jour passé / du jour / plus tard).
+- `--tests "*HomeStartButtonTest"` (Compose : ▶ par carte, 48 dp ; absent sans plan, sans horaires, « à recalculer », jour passé, en cours / en pause ; durée insécable ; origine Intervals.icu).
+- `--tests "*PlannedSessionStartQaTest"` (Room, vrai `HomeViewModel` et `LiveSessionController`, règle BUG-036) : ▶ après enregistrement des horaires, absent avant ; plan modifié ⇒ « à recalculer », pas de ▶ ; boissons seules ; démarrage sans génération ; double appui ; autre séance en cours ; BUG-052 (enregistrement des horaires refusé une fois la séance démarrée) ; retour à l'accueil.
+- `--tests "*LiveReadyScreenTest"` (mode prêt : chrono 0, première prise à 20:00, ni Pris / Sauté ni Pause / Terminer ; « Démarrer » ≥ 72 dp ; bascule en mode « en cours » sur le même écran).
+- `--tests "*HomeStartFlowQaTest"` (bout en bout, `MainScaffold`) : ▶ ⇒ écran prêt, retour sans démarrage ; « Démarrer » avec autorisation refusée ⇒ séance démarrée, écran en cours, retour : carte « Séance en cours » ; double appui ; autre séance en cours ⇒ message et séance en cours ouverte.
+- Captures : `FUEL_CAPTURES_DIR=docs/captures ./gradlew :app:testDebugUnitTest --tests "*HomeStartCaptureTest"` ⇒ `040-accueil-lecture-clair.png`, `040-accueil-lecture-sombre.png`, `040-accueil-lecture-360dp.png` (cartes avec ▶), `040-ecran-pret.png` (écran en mode prêt).
+- Sur appareil : séance prévue avec plan et horaires ⇒ ▶ ⇒ écran noir « PRÊTE » ⇒ retour (rien ne démarre) ; ▶ ⇒ « Démarrer » ⇒ autorisation (Android 13+) ⇒ écran « EN COURS ».
 
 ### Points à valider
-- « Séance passée » interprétée comme une séance d'un **jour antérieur** : une séance du jour dont l'heure est dépassée garde ▶ (départ en retard). L'accueil ne liste de toute façon que les séances depuis le début de la journée.
-- Libellé lu : « Démarrer la séance : <séance> » (comme « Horaires des prises : <séance> »), pour distinguer les cartes.
-- Échéancier refusé par le moteur (cas rare, ex. trop de prises) : message existant « Cette séance ne peut pas être démarrée. » ; l'écran Horaires en donne la raison.
-- Sur les cartes à titre long, le titre passe sur deux lignes à côté de ▶ (pas d'ellipse).
-
+- Libellé de ▶ gardé : « Démarrer la séance : <séance> » (il ouvre l'écran prêt, le démarrage se fait par « Démarrer »).
+- Mode prêt : les cumuls « Réalisé / cible à 0:00 » restent affichés (même mise en page), à 0.
 ## Revue et QA (30/11/2026, une seule passe)
 
 Sur `feature/040-lancer-seance-depuis-accueil` (15f4ec8). Détail des cas : `docs/tests.md`, section 27.
@@ -71,3 +71,4 @@ Sur `feature/040-lancer-seance-depuis-accueil` (15f4ec8). Détail des cas : `doc
 - Durée du résumé de la carte en espaces insécables (« 1 h 15 » jamais coupé), carte prévue seulement.
 - Carte « Horaires des prises à recalculer » (023) : ▶ ouvre l'écran Horaires (échéancier recalculé, puis « Démarrer la séance » de cet écran) au lieu de démarrer ; libellé « Recalcule les horaires des prises avant de démarrer : <séance> ». Test ajouté.
 - Décisions du porteur appliquées : captures validées ; ▶ garde une séance du jour à l'heure dépassée ; nouveaux textes au tutoiement (`strings_home_start.xml`).
+- **Révision du 30/11 (décisions du porteur)** : ▶ seulement si plan et horaires enregistrés (plus de génération automatique, ▶ absent sur « à recalculer », l'ouverture des horaires ajoutée plus haut est retirée) ; ▶ ouvre l'écran Séance en cours en mode « prête » avec « Démarrer ». Voir « Réalisation (version finale) ».

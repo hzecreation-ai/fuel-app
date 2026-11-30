@@ -1317,36 +1317,41 @@ Défauts mineurs relevés (détail dans la fiche 036) : 7 chaînes du 018 orphel
 - Aucun essai sur appareil (S25) : parcours Nouvelle séance › liste › séance enregistrée › retour, mode avion.
 ## 27. Accueil : lancer une séance prévue depuis sa carte (040) — CA1 à CA6
 
-Revue + QA du 30/11/2026, sur `feature/040-lancer-seance-depuis-accueil` (15f4ec8), en une seule passe.
+Revue + QA du 30/11/2026 sur `feature/040-lancer-seance-depuis-accueil` (15f4ec8), puis section mise à jour le 30/11 après deux décisions du porteur : ▶ seulement si plan **et** horaires enregistrés (plus de génération automatique) ; ▶ ouvre l'écran Séance en cours en mode « prête », où « Démarrer » lance la séance. Les cas Q-ST03 et Q-ST04 de la première passe (génération automatique) n'ont plus d'objet ; Q-ST02 (course de la génération, BUG-052) est remplacé par Q-ST02b.
 
-Tests écrits par le développeur : `PlannedSessionStartTest` (4, JVM), `HomeStartButtonTest` (4, Compose), `PlannedSessionStarterTest` (4, Room + vrai `LiveSessionController`), `HomeStartCaptureTest` (captures).
-
-Tests ajoutés par la QA :
-- `app/src/test/kotlin/app/fuel/feature/home/PlannedSessionStarterQaTest.kt` (6 cas, Room en mémoire, règle BUG-036) ;
-- `app/src/test/kotlin/app/fuel/feature/home/HomeStartFlowQaTest.kt` (2 cas, appli réelle `MainScaffold`, Robolectric).
+Tests :
+- `PlannedSessionStartTest` (6, JVM) : condition d'affichage de ▶.
+- `HomeStartButtonTest` (8, Compose) : ▶ visible ou masqué selon plan, horaires, « à recalculer », jour, statut ; durée insécable ; origine Intervals.icu.
+- `PlannedSessionStartQaTest` (9, Room + vrais `HomeViewModel` et `LiveSessionController`, règle BUG-036 ; reprend les cas QA de `PlannedSessionStarterQaTest`, supprimé avec `PlannedSessionStarterTest`).
+- `LiveReadyScreenTest` (4, Compose) : écran en mode prêt.
+- `HomeStartFlowQaTest` (4, appli réelle `MainScaffold`, Robolectric).
+- `SessionUpdateTest` › `intake times are not replaced once the session is running or done` (data).
+- `HomeStartCaptureTest` (captures).
 
 ### 27.1 Cas automatiques
 
 | Id | Cas | Attendu | Statut |
 |---|---|---|---|
-| Q-ST01 | double appui successif (2e appui après le 1er démarrage) | `Started` deux fois, une seule séance active, prises inchangées (mêmes id) | passe |
-| Q-ST02 | double appui **concurrent** : 2e appui lit la séance avant l'écriture du 1er, écrit après son démarrage | prises de la séance en cours inchangées (rappels `i<id>` valides) | passe (BUG-052 corrigé) |
-| Q-ST03 | plan modifié (Ravito ⇒ prises effacées) après des horaires enregistrés, puis ▶ | échéancier par défaut recalculé pour le nouveau plan, identique à l'écran Horaires rouvert puis enregistré ; même intervalle | passe |
-| Q-ST04 | plan fait seulement de boissons, sans rythme enregistré | rythme enregistré comme par l'écran Horaires, séance démarrée | passe |
-| Q-ST05 | séance du jour à 09:00, il est 18:00 (heure dépassée, fin dépassée) | ▶ affiché, démarrage, `startedAt` = maintenant | passe |
+| Q-ST01 | double appui successif sur « Démarrer » (contrôleur) | `Started` deux fois, une seule séance active, prises inchangées (mêmes id) | passe |
+| Q-ST02b | écran Horaires ouvert, échéancier modifié, séance démarrée puis « Enregistrer » (BUG-052) | enregistrement refusé (« échec d'écriture »), prises de la séance en cours inchangées | passe |
+| Q-ST03b | plan modifié (Ravito ⇒ prises effacées) après des horaires enregistrés | carte « à recalculer », pas de ▶ | passe |
+| Q-ST04b | plan fait seulement de boissons, rythme enregistré par l'écran Horaires | ▶ affiché, pas « à recalculer », démarrage | passe |
+| Q-ST05 | séance du jour à 09:00, il est 18:00 (heure dépassée) | ▶ affiché (décision du porteur), démarrage, `startedAt` = maintenant | passe |
 | Q-ST06 | démarrage puis accueil (`HomeViewModel`) | séance absente de « Séances prévues », `active` = la séance | passe |
-| Q-ST07 | bout en bout : ▶, autorisation des notifications **refusée** (Android 13+) | autorisation demandée, séance `RUNNING` quand même, écran Séance en cours, prises enregistrées ; retour : carte « Séance en cours », plus de ▶ | passe |
-| Q-ST08 | bout en bout : deux appuis dans le même geste (60 ms) | une seule séance active, 4 prises, aucun toast | passe (la course de Q-ST02 n'est pas atteinte dans ce délai sous Robolectric) |
+| Q-ST07 | bout en bout : ▶ puis retour | écran « PRÊTE » avec « Démarrer », sans Pris / Sauté ; retour : accueil, séance `PLANNED`, aucune séance active | passe |
+| Q-ST08 | bout en bout : « Démarrer », autorisation des notifications **refusée** (Android 13+) | autorisation demandée, séance `RUNNING` quand même, même écran en mode « EN COURS » ; retour : carte « Séance en cours », plus de ▶ | passe |
+| Q-ST09 | bout en bout : deux appuis sur « Démarrer » dans le même geste (60 ms) | une seule séance active, prises inchangées (mêmes id), aucun message | passe |
+| Q-ST10 | bout en bout : autre séance déjà en cours, ▶ puis « Démarrer » | message « Une autre séance est déjà en cours. », séance en cours ouverte, la séance prévue reste `PLANNED` | passe |
+| Q-ST11 | plan sans horaires enregistrés | pas de ▶, « Horaires des prises » proposé ; ▶ après enregistrement | passe |
 
-Suite complète `spotlessCheck lint test assembleDebug` : verte (app 712 tests dont 34 ignorés, data 111, network 70, engine 317 ; 0 échec).
+Suite complète `spotlessCheck lint test assembleDebug` : verte (détail dans la fiche 040).
 
 ### 27.2 Revue (points vérifiés sans défaut)
 
-- `DefaultSchedule` : mêmes règles que l'ancien `ScheduleViewModel` (aucune régression de l'écran Horaires, tests 014/028 verts).
-- Chemin partagé `rememberStartSession` : refus de l'autorisation ⇒ démarrage quand même (comme 015) ; écran Horaires toujours sur `liveSession::start`.
-- Condition d'affichage : `PLANNED` + plan + jour ≥ aujourd'hui ; l'accueil ne liste que les séances `PLANNED` depuis le début du jour.
+- Démarrage : « Démarrer » de l'écran prêt passe par `rememberStartSession` (autorisation, `LiveSessionController.start`) sans nouvelle navigation ; écran Horaires inchangé.
+- Condition d'affichage : `PLANNED` + plan + horaires enregistrés (même règle que l'écran Horaires, `hasSavedSchedule`) + pas « à recalculer » + jour ≥ aujourd'hui.
+- `SessionDao.replaceSchedule` refuse d'écrire hors `DRAFT`/`PLANNED` (BUG-052).
 
 ### 27.3 Non vérifié / à faire
 
-- Essai sur appareil (S25) : boîte d'autorisation réelle, rappels, lisibilité du bouton en plein soleil.
-- Choix « séance passée = jour antérieur » (▶ gardé sur une séance du jour à l'heure dépassée) : à confirmer par le porteur.
+- Essai sur appareil (S25) : boîte d'autorisation réelle, rappels, écran prêt en plein soleil, bascule prêt ⇒ en cours.
