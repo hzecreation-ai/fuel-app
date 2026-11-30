@@ -1,6 +1,6 @@
 # BUG-033 — Météo : revoir la récupération et tenir compte de l'heure de départ (et de la durée)
 
-- **Statut** : en revue (30/11/2026) — signalé par le porteur en test sur S25 (29/11/2026) ; choix de CA2 à valider par le PO et le porteur
+- **Statut** : changements demandés (revue + QA du 30/11/2026 : BUG-044 à BUG-047) — signalé par le porteur en test sur S25 (29/11/2026) ; choix de CA2 à valider par le PO et le porteur
 - **Gravité** : majeure (les besoins en eau/sodium dépendent de la météo)
 - **Lié à** : 011 (Open-Meteo), 018/022 (séances Intervals : `start_date_local`), 025 (pré-calcul), 023 (modification du départ)
 
@@ -49,3 +49,36 @@ Inchangé : horizon jugé sur le **départ** avant toute position ni requête (m
 ### Comment tester
 - `gradlew spotlessCheck lint test assembleDebug` (vert).
 - Sur appareil : Nouvelle séance, 10:00, 2 h 30, « Récupérer la météo » ⇒ « Météo prévue de 10:00 à 12:30 : … ». Changer la durée en 4 h ⇒ « Départ modifié… » puis, 1,5 s après, « … de 10:00 à 14:00 ». Séance Intervals.icu sans heure ⇒ 09:00 et le message sous l'heure.
+
+## Revue et QA (30/11/2026, une seule passe, sur 1129217)
+
+**Verdict : changements demandés.** Suite `spotlessCheck lint test assembleDebug` verte avant et après les ajouts QA (1 144 tests, dont 5 nouveaux `@Ignore` liés aux bugs ci-dessous). Détail des cas : `docs/tests.md` §22.
+
+### Critères d'acceptation
+| CA | Verdict | Détail |
+|---|---|---|
+| CA1 | OK | Saisie, Intervals (fuseau local, `00:30` gardé, minuit / date seule ⇒ 09:00 + message), pré-calcul, modification : jamais « maintenant ». Voir R3, R4. |
+| CA2 | OK techniquement, **choix à valider PO / porteur** | Poids, bornes, demi-heures, minuit, changement d'heure, seuil 50 % vérifiés. |
+| CA3 | Partiel | Affichage et relance conformes dans le cas nominal. Défauts : BUG-045 (pas de relance si la fenêtre change pendant la 1re récupération ; relances à chaque saisie hors ligne), BUG-046 (relance appliquée après « Calculer »), R1, R2. |
+| CA4 | OK, un cas limite | Horizon jugé sur le départ, aucune requête au-delà / passé. BUG-047 : départ dans les dernières heures de l'horizon, fin au-delà ⇒ requête inutile. |
+| Tests | OK | Complétés par la QA (minuit, changement d'heure, 15 j 23 h, durée modifiée pendant une requête, Intervals 00:30). |
+
+### Bugs ouverts
+- **BUG-044** (moyenne) — séance enregistrée : décaler seulement le départ sans nouvelle prévision donne `TARGETS` (pic retiré de l'entrée moteur, `SessionForm.kt:283-284` vs `SessionEditing.kt:36`) ⇒ confirmation d'effacement des horaires ; régression 023 CA3.
+- **BUG-045** (mineure) — relance automatique : à chaque saisie tant que la prévision reste périmée (hors ligne), et absente si la fenêtre change pendant la 1re récupération (`NewSessionViewModel.kt:676-687`).
+- **BUG-046** (moyenne) — relance appliquée au formulaire après « Calculer » : résultat 21,2 °C, formulaire 26 °C `AUTO`, séance enregistrée `AUTO` avec des valeurs d'une autre fenêtre (`NewSessionViewModel.kt:676-687`, `:710`).
+- **BUG-047** (mineure) — fin hors horizon : requête dont l'échec est connu d'avance (`OpenMeteoClient.kt:70-73`).
+
+### Remarques (sans fiche, à arbitrer)
+- **R1** — Modification (023) : `forecastWindow` n'est ni enregistré ni reconstruit (`SessionEditing.kt:97`) ⇒ le texte affiché redevient « Prévision pour l'heure de départ, modifiable. » (`strings_session.xml:103`), faux depuis BUG-033.
+- **R2** — Durée seule changée : message « Départ modifié : … » (`strings_session.xml:122`) ; proposer « Départ ou durée modifiés ».
+- **R3** — Les vignettes de l'accueil (`UpcomingTiles.kt:190`) et la liste Intervals (`IntervalsSection.kt:169`) affichent 09:00 pour une séance sans heure, sans dire que c'est un défaut.
+- **R4** — « Minuit = sans heure » : une vraie séance à 00:00 passe à 09:00 (message affiché, modifiable) : risque faible, documenté. Effet de bord : une séance sans heure du jour, consultée après 10:00, a un départ « passé » ⇒ pas de météo au pré-calcul de l'accueil (message BUG-022). À trancher par le PO.
+- **R5** — Humidité inconnue à l'heure la plus chaude : l'avertissement prend l'humidité moyenne (`HydrationCalculator.kt:457`) ; acceptable.
+- **R6** — `ENGINE_VERSION` inchangé alors que la règle d'avertissement chaleur s'étend au pic : sans effet sur les entrées existantes (pic `null`), à noter pour la traçabilité.
+
+### Points vérifiés sans défaut
+Rétrocompatibilité des entrées enregistrées et format d'export 017 inchangé ; relance sans boîte de dialogue de permission, position approximative seulement ; anti-rebond 1,5 s (une requête pour une heure tapée chiffre par chiffre) ; BUG-019, BUG-020 et BUG-022 conservés (tests existants verts) ; aucune mention d'IA dans le code, les messages de commit ni la fiche.
+
+### Non vérifié
+Aucun essai sur appareil (S25).

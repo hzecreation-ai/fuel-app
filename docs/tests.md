@@ -1170,3 +1170,45 @@ En sombre, l'écran, la confirmation d'import, le fichier invalide et la derniè
 - Aucun essai sur émulateur ni sur appareil. Ne sont donc pas vérifiés : le vrai sélecteur système (Drive, Téléchargements), le passage entre deux émulateurs, le retrait effectif de la notification « Séance en cours » par l'arrêt du service de premier plan (Robolectric ne montre que `stopService` et l'annulation des notifications), et le retour visuel à l'onboarding dans `MainScaffold`.
 - Mort du processus entre la lecture du fichier et la confirmation (fichier à rechoisir : limite annoncée).
 - Échec de l'écriture du profil après la transaction (limite annoncée, non provoquée).
+
+## 22. Météo sur la fenêtre départ → fin (BUG-033) — CA1 à CA4
+
+Revue + QA du 30/11/2026, sur `fix/BUG-033-meteo-depart` (1129217), en une seule passe.
+
+Tests écrits par le développeur : `WeatherWindowTest` (6) et `StartTimeDefaultTest` (3) (`:network`), `HydrationCalculatorTest` (+1, `:engine`), `WeatherWindowFetchTest` (8) et `WeatherWindowCaptureTest` (`:app`). Mis à jour : `IntervalsClientQaTest` (date seule ⇒ 09:00).
+
+Tests ajoutés par la QA :
+- `network/src/test/kotlin/app/fuel/network/weather/WeatherWindowQaTest.kt` (6 cas, 1 `@Ignore`) ;
+- `network/src/test/kotlin/app/fuel/network/intervals/StartTimeDefaultQaTest.kt` (3 cas) ;
+- `app/src/test/kotlin/app/fuel/feature/session/WeatherWindowQaTest.kt` (8 cas, 4 `@Ignore`, Robolectric, règle BUG-036).
+
+### 22.1 Cas automatiques
+
+| Id | Cas | Attendu | Statut |
+|---|---|---|---|
+| Q-MW01 | séance de 6 h à cheval sur minuit (21:00 → 03:00) : poids 30 / 60 … / 30 min sur deux jours | moyenne 16 °C, min 13, pic 19 ; requête 20:00 UTC + 6 h ; affichage « 21:00 à 03:00 » | passe |
+| Q-MW02 | changement d'heure du 29/03/2026 (Paris), 01:00 + 3 h réelles | fenêtre en temps réel (UTC), affichage « 01:00 à 05:00 », moyenne 6,5 °C | passe |
+| Q-MW03 | départ à la demi-heure (10:30 → 11:30) ; 10:00 → 11:00 | un seul créneau (11 h) ; deux créneaux à 30 min | passe |
+| Q-MW04 | couverture exactement 50 % / 50 % − 1 min | accepté / `NoData` | passe |
+| Q-MW05 | départ dans 15 j 23 h, 6 h de séance (fin hors horizon) | `forecast_hours` plafonné à 384 (pas de 400), `NoData` | passe |
+| Q-MW06 | même cas : requête dont l'échec est connu d'avance | aucune position ni requête (CA4) | **échoue — BUG-047** (`@Ignore`) |
+| Q-MW07 | Intervals `00:30`, `00:30:00.000Z`, `00:01`, `00:00:30` | heure réelle gardée, pas de message « par défaut » ; formulaire « 00:30 » = 23:30 UTC la veille | passe |
+| Q-MW08 | Intervals `T00:00`, `T00:00:00.000`, date seule avec espaces | 09:00, `startTimeDefaulted` | passe |
+| Q-MW09 | durée changée pendant une **relance automatique** | réponse ignorée (BUG-020), nouvelle requête 4 h appliquée, « … à 14:00 » | passe |
+| Q-MW10 | durée changée pendant la **1re** récupération | relance pour la nouvelle fenêtre (CA3) | **échoue — BUG-045** (`@Ignore`) : message « Départ modifié » seul |
+| Q-MW11 | hors ligne, départ changé puis 2 saisies sans lien avec la fenêtre | une seule relance | **échoue — BUG-045** (`@Ignore`) : 4 requêtes au lieu de 2 |
+| Q-MW12 | départ changé puis « Calculer » avant 1,5 s | formulaire et résultat cohérents | **échoue — BUG-046** (`@Ignore`) : formulaire passé à 26 °C `AUTO`, résultat à 21,2 °C |
+| Q-MW13 | séance enregistrée avec prévision, départ seul décalé sans nouvelle prévision | `START_ONLY` (023 CA3) | **échoue — BUG-044** (`@Ignore`) : `TARGETS` (pic retiré de l'entrée moteur) |
+
+Suite complète `spotlessCheck lint test assembleDebug` : verte (1 144 tests, 33 ignorés dont les 5 ci-dessus).
+
+### 22.2 Revue (points vérifiés sans défaut)
+
+- Fenêtre pondérée : créneaux Open-Meteo en UTC (`timezone=GMT`, `unixtime`) ⇒ pas de piège de fuseau ni de changement d'heure ; demi-heures et fuseaux à :30 couverts par le poids (chevauchement d'une heure centrée).
+- Rétrocompatibilité : `peak…` facultatifs (`null` par défaut) dans `SessionRequest` et `HydrationInput` ; les entrées enregistrées avant BUG-033 se relisent (`ignoreUnknownKeys`, valeurs par défaut) et donnent le même résultat. Export 017 : aucun changement de format ; `inputsJson` contient simplement deux clés de plus.
+- Permissions : la relance n'ouvre jamais de boîte de dialogue (`hasPermission()` seulement) ; toujours la seule position approximative.
+
+### 22.3 Non vérifié / à faire
+
+- Aucun essai sur appareil (S25) : affichage réel de « Météo prévue de … à … », message sous l'heure Intervals, relance après 1,5 s.
+- Choix CA2 (moyenne pondérée + pic pour l'avertissement chaleur) : à valider par le PO et le porteur.
