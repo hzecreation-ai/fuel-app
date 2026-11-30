@@ -1385,7 +1385,7 @@ Remarques sans fiche de bug (à trancher par le porteur ou le designer) :
 - CA8 : les captures `docs/captures/034-*.png` (clair et sombre) restent à valider par le porteur. La QA les a régénérées et relues, sans défaut visuel à 100 %.
 - Choix du PO et du porteur (5 niveaux d'effort, repères du test de la parole) : ce sont des choix métier, ils ne sont pas vérifiés par la QA.
 
-## 27. Digestion illustrée par les visages de la forme (042) — CA1 à CA4
+## 29. Digestion illustrée par les visages de la forme (042) — CA1 à CA4
 
 Revue de code et QA du 30/11/2026, en une seule passe, sur `feature/042-digestion-emoticones` (b844715).
 
