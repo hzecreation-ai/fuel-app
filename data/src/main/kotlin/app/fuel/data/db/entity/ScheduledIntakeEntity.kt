@@ -19,6 +19,9 @@ import app.fuel.data.model.IntakeStatus
  * @property firedAtElapsed horloge `elapsedRealtime` au déclenchement (ms), pour mesurer la dérive (RAP-1 CA2).
  * @property firedAtWall heure murale au déclenchement (epoch ms).
  * @property actedAt heure de l'action « Pris » / « Sauté » (epoch ms).
+ * @property portionsJson part de chaque produit dans la prise et ce qui en a été retiré du stock (liste
+ * `IntakePortion`, ticket 049, schéma v8) ; `null` = prise sans produit connu (ajout manuel, prise enregistrée avant la
+ * v8), jamais décomptée.
  */
 @Entity(
     tableName = "scheduled_intake",
@@ -51,7 +54,8 @@ data class ScheduledIntakeEntity(
     val status: IntakeStatus = IntakeStatus.PENDING,
     val firedAtElapsed: Long? = null,
     val firedAtWall: Long? = null,
-    val actedAt: Long? = null
+    val actedAt: Long? = null,
+    val portionsJson: String? = null
 ) {
     companion object {
         /** Longueur maximale d'un libellé relayé sur la montre / le compteur (RAP-2 CA2). */

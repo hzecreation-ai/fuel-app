@@ -17,6 +17,7 @@ import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.SessionUpdateResult
 import app.fuel.data.model.Sport
+import app.fuel.data.model.Stock
 import app.fuel.data.model.UserProfile
 import kotlinx.coroutines.flow.Flow
 
@@ -131,12 +132,21 @@ abstract class SessionDao {
     )
     abstract suspend fun markFired(id: Long, firedAtElapsed: Long, firedAtWall: Long): Int
 
+    @Query("UPDATE scheduled_intake SET status = :status, actedAt = :actedAt WHERE id = :id AND status != :status")
+    protected abstract suspend fun writeIntakeStatus(id: Long, status: IntakeStatus, actedAt: Long?): Int
+
     /**
      * Action « Pris » / « Sauté » (RAP-1 CA4), ou correction depuis l'historique (HIS-1 CA3). Idempotente :
      * répéter la même action ne change rien (ni le statut ni `actedAt`). Retourne le nombre de lignes modifiées.
+     * Le stock des produits de la prise suit le changement de statut, dans la même transaction ([syncStock]).
      */
-    @Query("UPDATE scheduled_intake SET status = :status, actedAt = :actedAt WHERE id = :id AND status != :status")
-    abstract suspend fun updateIntakeStatus(id: Long, status: IntakeStatus, actedAt: Long?): Int
+    @Transaction
+    open suspend fun updateIntakeStatus(id: Long, status: IntakeStatus, actedAt: Long?): Int {
+        val before = getIntake(id) ?: return 0
+        val changed = writeIntakeStatus(id, status, actedAt)
+        if (changed > 0) syncStock(before, status)
+        return changed
+    }
 
     /**
      * Fin de séance : les prises encore en attente (`PENDING`) ou notifiées sans réponse (`FIRED`) deviennent
@@ -147,11 +157,6 @@ abstract class SessionDao {
     )
     abstract suspend fun markMissed(sessionId: Long): Int
 
-    /**
-     * Correction depuis la fiche d'historique (HIS-1 CA3, ticket 016) : n'agit que sur une prise de la séance
-     * [sessionId] **terminée ou interrompue** (jamais pendant la séance, dont les rappels sont en cours) et dont le
-     * statut change. Retourne le nombre de lignes modifiées.
-     */
     @Query(
         """
         UPDATE scheduled_intake SET status = :status, actedAt = :actedAt
@@ -159,9 +164,26 @@ abstract class SessionDao {
         AND sessionId IN (SELECT id FROM session WHERE status IN ('DONE', 'ABANDONED'))
         """
     )
-    abstract suspend fun correctIntake(sessionId: Long, intakeId: Long, status: IntakeStatus, actedAt: Long?): Int
+    protected abstract suspend fun writeCorrection(
+        sessionId: Long,
+        intakeId: Long,
+        status: IntakeStatus,
+        actedAt: Long?
+    ): Int
 
-    /** « Tout marquer pris » (ticket 016) : toutes les prises d'une séance terminée ou interrompue passent `TAKEN`. */
+    /**
+     * Correction depuis la fiche d'historique (HIS-1 CA3, ticket 016) : n'agit que sur une prise de la séance
+     * [sessionId] **terminée ou interrompue** (jamais pendant la séance, dont les rappels sont en cours) et dont le
+     * statut change. Le stock suit, dans la même transaction (ticket 049). Retourne le nombre de lignes modifiées.
+     */
+    @Transaction
+    open suspend fun correctIntake(sessionId: Long, intakeId: Long, status: IntakeStatus, actedAt: Long?): Int {
+        val before = getIntake(intakeId) ?: return 0
+        val changed = writeCorrection(sessionId, intakeId, status, actedAt)
+        if (changed > 0) syncStock(before, status)
+        return changed
+    }
+
     @Query(
         """
         UPDATE scheduled_intake SET status = 'TAKEN', actedAt = :actedAt
@@ -169,7 +191,66 @@ abstract class SessionDao {
         AND sessionId IN (SELECT id FROM session WHERE status IN ('DONE', 'ABANDONED'))
         """
     )
-    abstract suspend fun markAllTaken(sessionId: Long, actedAt: Long): Int
+    protected abstract suspend fun writeAllTaken(sessionId: Long, actedAt: Long): Int
+
+    /**
+     * « Tout marquer pris » (ticket 016) : toutes les prises d'une séance terminée ou interrompue passent `TAKEN` ;
+     * chacune décompte son stock (ticket 049), dans la même transaction. Retourne le nombre de prises modifiées.
+     */
+    @Transaction
+    open suspend fun markAllTaken(sessionId: Long, actedAt: Long): Int {
+        val before = getIntakes(sessionId).filter { it.status != IntakeStatus.TAKEN }
+        val changed = writeAllTaken(sessionId, actedAt)
+        // La condition sur la séance vaut pour toutes ses prises : aucune, ou toutes celles lues ci-dessus.
+        if (changed > 0) before.forEach { syncStock(it, IntakeStatus.TAKEN) }
+        return changed
+    }
+
+    // --- Stock des produits (ticket 049) ---
+
+    /** Stock suivi d'un produit de l'utilisateur ; `null` si non suivi, générique ou absent. */
+    @Query("SELECT stock FROM product WHERE id = :productId AND isBuiltIn = 0")
+    protected abstract suspend fun stockOf(productId: Long): Double?
+
+    @Query("UPDATE product SET stock = :stock WHERE id = :productId AND stock IS NOT NULL")
+    protected abstract suspend fun writeStock(productId: Long, stock: Double)
+
+    @Query("UPDATE scheduled_intake SET portionsJson = :portionsJson WHERE id = :intakeId")
+    protected abstract suspend fun writePortions(intakeId: Long, portionsJson: String?)
+
+    /**
+     * Stock des produits d'une prise après le passage de son statut de `before.status` à [status] (ticket 049, CA4),
+     * à appeler dans la transaction qui change le statut :
+     * - vers `TAKEN` : chaque produit au stock suivi perd sa part, sans descendre sous 0 ; la quantité réellement
+     *   retirée est notée dans la prise (`IntakePortion.deducted`) ;
+     * - depuis `TAKEN` (Pas pris, Sauté, Annuler) : chaque produit récupère exactement ce qui lui avait été retiré.
+     *
+     * Idempotent : une part déjà décomptée ne l'est pas deux fois, une part non décomptée n'est jamais rendue. Un
+     * produit sans stock suivi n'est pas décompté. Une prise sans parts (ajout manuel, enregistrée avant la v8) ne
+     * touche à rien.
+     */
+    private suspend fun syncStock(before: ScheduledIntakeEntity, status: IntakeStatus) {
+        val wasTaken = before.status == IntakeStatus.TAKEN
+        val isTaken = status == IntakeStatus.TAKEN
+        if (wasTaken == isTaken) return
+        val portions = Stock.decode(before.portionsJson)
+        if (portions.isEmpty()) return
+        val updated = portions.map { portion ->
+            if (isTaken) {
+                if (portion.deducted != null) return@map portion
+                val stock = stockOf(portion.productId) ?: return@map portion
+                val deducted = Stock.deductible(stock, portion.quantity)
+                writeStock(portion.productId, Stock.normalize(stock - deducted))
+                portion.copy(deducted = deducted)
+            } else {
+                val deducted = portion.deducted ?: return@map portion
+                // Stock effacé à la main entre-temps (plus suivi) : rien à rendre.
+                stockOf(portion.productId)?.let { writeStock(portion.productId, Stock.normalize(it + deducted)) }
+                portion.copy(deducted = null)
+            }
+        }
+        if (updated != portions) writePortions(before.id, Stock.encode(updated))
+    }
 
     /** Réalisé de la séance (HIS-1 CA2) : somme des prises `TAKEN`, zéro s'il n'y en a aucune. */
     @Query(
