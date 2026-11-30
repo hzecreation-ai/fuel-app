@@ -1716,3 +1716,27 @@ Mesure pour le PO (6 000 tirages) : sur 2 642 plans où le sodium est dans la zo
 ### 36.5 Non vérifié
 - Aucun essai sur appareil (S25).
 - Les nouveaux textes des raisons et le libellé de la jauge sodium n'ont pas été relus en capture, notamment la longueur de `SODIUM_FAVORITE_NOT_USABLE`.
+
+## 37. Pré-calcul gardé après la suppression d'une séance Intervals.icu (BUG-075) — CA1 à CA4
+
+Stratégie : accueil réel (`HomeViewModel`) sur Room en mémoire, Intervals.icu sur `MockEngine`, position et météo simulées et comptées (position bloquable pour prouver qu'aucun calcul n'est refait) ; ouverture par `NewSessionViewModel` comme depuis la vignette.
+
+### 37.1 Cas de test
+
+| ID | Vérification | Moyen | Résultat (30/11/2026) |
+|---|---|---|---|
+| Q-PS1 | Séance liée → terminée → supprimée (fiche) → appui ⇒ résultat aussitôt, ni position ni prévision | `PrecalculationAfterDeleteTest` (dév.) | OK (rouge sans la correction) |
+| Q-PS2 | Séance prévue supprimée depuis la carte (023) ⇒ pré-calcul disponible | `PrecalculationAfterDeleteTest` (dév.) | OK |
+| Q-PS3 | Séance interrompue supprimée ⇒ pré-calcul disponible | `PrecalculationAfterDeleteTest` (dév.) | OK |
+| Q-PS4 | Import sans la séance (017) ⇒ pré-calcul disponible | `PrecalculationAfterDeleteTest` (dév.) | OK |
+| Q-PS5 | Pré-calcul périmé (> 30 min) ⇒ refait dès la suppression (1 position, 1 prévision par événement périmé) | `PrecalculationAfterDeleteTest` (dév.) | OK |
+| Q-PS6 | Séance enregistrée périmée + actualisation ⇒ non recalculée, vignette « Terminée » → fiche (025/045) | `PrecalculationAfterDeleteTest` (dév.) | OK |
+| Q-PS7 | Profil modifié pendant que la séance existe, puis suppression ⇒ résultat du nouveau profil, jamais l'ancien | `PrecalculationAfterDeleteTest` (QA) | OK |
+| Q-PS8 | Événement modifié côté Intervals.icu pendant que la séance existe, puis suppression ⇒ pré-calcul du nouvel événement | `PrecalculationAfterDeleteTest` (QA) | OK |
+| Q-PS9 | Unitaire : enregistrées non calculées, pré-calcul gardé, oublié si sorti de la liste | `SessionPrecalculatorTest` (dév.) | OK |
+| Q-PS10 | Mutation (clé ignorée dans `get()`) ⇒ Q-PS7 et Q-PS8 échouent | essai manuel, code remis | OK |
+| Q-PS11 | `spotlessCheck lint test assembleDebug` ; 3 passes `--rerun-tasks` des tests ci-dessus et de `HomeRecordNavQaTest` | Gradle | OK |
+
+### 37.2 Non vérifié
+
+- Aucun essai sur appareil (S25) : ouverture immédiate ressentie, position réelle, cas périmé avec appui pendant la passe (limite connue, comportement du 025 CA2).

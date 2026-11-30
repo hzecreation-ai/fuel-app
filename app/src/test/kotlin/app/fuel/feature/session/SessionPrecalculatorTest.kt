@@ -176,6 +176,28 @@ class SessionPrecalculatorTest {
     }
 
     @Test
+    fun `saved workouts are not computed but their precomputation is kept (BUG-075)`() {
+        val other = ride.copy(id = "92000003", start = LocalDateTime.parse("2026-11-25T18:00:00"))
+        precompute(ride)
+        val calls = weather.calls
+
+        // Séance enregistrée : gardée telle quelle ; autre séance enregistrée jamais calculée : rien de calculé.
+        runBlocking { precalculator.precompute(listOf(ride, other), profile, saved = setOf(ride.id, other.id)) }
+        assertNotNull(cached())
+        assertNull(cached(other))
+        assertEquals(calls, weather.calls)
+
+        // Supprimée (plus enregistrée) : la même passe réutilise le pré-calcul, sans nouvelle prévision.
+        runBlocking { precalculator.precompute(listOf(ride, other), profile, saved = setOf(other.id)) }
+        assertNotNull(cached())
+        assertEquals(calls, weather.calls)
+
+        // Sortie de la liste : oubliée, enregistrée ou non.
+        runBlocking { precalculator.precompute(listOf(other), profile, saved = setOf(other.id)) }
+        assertNull(cached())
+    }
+
+    @Test
     fun `weather failure is not cached`() {
         weather.fail = true
         precompute(ride)
