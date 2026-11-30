@@ -57,3 +57,25 @@ Le constat n'est **pas reproduit** : les tests de bout en bout des chemins 1 et 
   4. Modifier un produit puis toucher Accueil ⇒ dialogue « Quitter sans enregistrer ? », Continuer ⇒ accueil.
   5. Produits → Dupliquer (sans modifier) → Accueil → Produits ⇒ l'éditeur de la copie est toujours là (les autres onglets gardent leur pile).
   6. Même chose dans « Nouvelle séance » et « Profil sportif » : toucher hors d'un champ ferme le clavier.
+
+## Revue et QA (30/11/2026, branche intégrant develop @ bad9c04)
+
+**Verdict : favorable.** Aucun défaut bloquant ; trois remarques mineures ci-dessous, sans fiche BUG.
+
+### Revue
+- `openTab` (`ui/FuelApp.kt:806-820`) : Accueil ⇒ `popBackStack("home", inclusive = false, saveState = …)`. L'accueil, destination de départ, est toujours en bas de la pile (la séance en cours `live/…` est empilée avec `popUpTo(home)` et n'a pas de barre d'onglets) : retour à la racine dans tous les cas, sous-écrans `home/...` compris (`home/record/{id}` du 045, Nouvelle séance, composition, horaires, « Tout voir »). L'écran « prêt » du 040 est la route `live/…`, sans barre : non concerné. Depuis un sous-écran de l'accueil, la pile n'est pas sauvegardée (`!inHomeTab`) ; depuis un autre onglet, elle l'est sauf « Continuer » (BUG-029 conservé). Autres onglets : `navigateToTab` inchangé, `saveState` faux en quittant l'accueil (pile jamais restaurée, rien ne s'accumule). Repli `navigate(home)` inatteignable en pratique, sans risque.
+- `popIfCurrent` (`ui/FuelApp.kt:823-824`) : comparaison par `id` d'entrée, correcte ; utilisé aussi pour la flèche retour de l'éditeur (toujours courant à ce moment).
+- `onTapOutside` (`ui/components/DismissKeyboard.kt:31`, `ui/components/SubScreen.kt:70`) : placé avant `verticalScroll`, donc parent du défilement et de tout le contenu ; les enfants traitent l'appui en premier (passe principale) ; `awaitFirstDown` exige un appui non consommé. Boutons, puces, lignes de choix, curseur, appui long, champs et défilement gardent leur geste (vérifié par tests). Tous les champs de saisie des onglets sont dans un `SubScreen` (le champ de nom de modèle du ravito est dans un dialogue, fenêtre à part).
+- Aucune mention d'IA dans le diff ni dans les messages de commit.
+
+### Remarques (mineures, non bloquantes)
+1. **Glissé horizontal sur une zone vide = appui** (`DismissKeyboard.kt:31`) : `detectTapGestures` n'annule pas l'appui sur un déplacement non consommé ; un glissé horizontal commencé hors d'un contrôle ferme le clavier. Sans gravité (même effet qu'un appui hors champ) ; documenté par un test.
+2. **Barre du bas des sous-écrans non couverte** (`SubScreen.kt:62`) : un appui sur une zone vide de `bottomBar` (ex. barre « Calculer ») ne ferme pas le clavier. Sans gravité.
+3. **Éditeur non fermé si l'enregistrement finit après un changement d'onglet** (`FuelApp.kt:515`, `ProductsScreens.kt:311-316`) : voulu (piste C). La pile Produits, sauvegardée, ramène l'éditeur au retour dans l'onglet ; `finished` relance alors le `LaunchedEffect` : l'éditeur se ferme, avec un 2e toast « Produit créé ». Course de quelques millisecondes, non provoquée en test.
+
+### QA — `spotlessCheck lint test assembleDebug` : OK, 844 tests, 0 échec (46 ignorés, déjà présents) — voir `docs/tests.md` §34
+Tests ajoutés :
+- `app/src/test/kotlin/app/fuel/ui/TabStackQaTest.kt` (5 tests, `MainScaffold`) : Historique → fiche → Accueil → Historique ⇒ fiche toujours là (deux fois de suite) ; fiche de l'accueil (`home/record`, 045) → Historique → Accueil ⇒ racine ; Réglages → Profil → Accueil → Réglages ⇒ profil restauré ; Accueil touché sur l'accueil ⇒ rien.
+- `app/src/test/kotlin/app/fuel/ui/components/SubScreenDismissKeyboardQaTest.kt` (7 tests, vrai `SubScreen`, clavier remplacé par un compteur) : texte ⇒ fermé ; champ, bouton, puce, ligne de choix, appui long ⇒ gardé et geste reçu ; curseur RPE glissé (1 ↔ 10) et touché ⇒ valeur changée, clavier gardé ; défilement du formulaire ⇒ défile, clavier gardé ; glissé horizontal hors contrôle ⇒ fermé (remarque 1).
+
+Non vérifié : essai sur appareil (S25) — fermeture effective du clavier, barre d'onglets visible ensuite, appuis avec gants ; sous Robolectric, un glissé commencé pile sur le bord d'un curseur placé dans le `SubScreen` tombe hors du curseur (artefact de coordonnées, identique sans BUG-055).

@@ -1581,3 +1581,30 @@ Stratégie : règle de statut testée au niveau données (`savedIntervalsSession
 - Aucun essai sur appareil (S25).
 - Restauration après mort du processus sur `home/record/{id}` : vérifiée par lecture seulement (route à argument `Long`, même ViewModel que l'historique), pas de test automatique.
 - Captures 045 : validation par le porteur à faire.
+
+## 34. Onglet Accueil toujours à la racine, clavier fermé hors des champs, fermeture de l'éditeur (BUG-055)
+
+Stratégie : navigation de bout en bout sur `MainScaffold` (Robolectric, source Intervals.icu remplacée) ; gestes sur le vrai `SubScreen` avec le clavier remplacé par un compteur (`LocalSoftwareKeyboardController`) ; `popIfCurrent` sur un `NavHost` de test.
+
+### 34.1 Cas de test
+
+| ID | Vérification | Moyen | Résultat (30/11/2026) |
+|---|---|---|---|
+| Q-AC1 | Dupliquer (enregistrée, non modifiée, modifiée + dialogue), rotations, autres onglets, puis Accueil ⇒ accueil | `ProductDuplicateNavigationTest` (dév.) | OK |
+| Q-AC2 | Sous-écran de l'accueil quitté pour Produits ⇒ Accueil donne la racine dès le 1er appui | `ProductDuplicateNavigationTest` (dév.) | OK |
+| Q-AC3 | Historique → fiche → Accueil → Historique ⇒ fiche conservée (deux allers-retours) ; Historique retouché ⇒ liste | `TabStackQaTest` (QA) | OK |
+| Q-AC4 | Fiche de l'accueil (`home/record`, 045) → Historique → Accueil ⇒ racine, pas la fiche | `TabStackQaTest` (QA) | OK |
+| Q-AC5 | Réglages → Profil → Accueil → Réglages ⇒ profil restauré | `TabStackQaTest` (QA) | OK |
+| Q-AC6 | Accueil touché sur l'accueil ⇒ rien ; Accueil depuis la fiche de l'accueil ⇒ racine (BUG-029) | `TabStackQaTest`, `HomeRecordNavQaTest` | OK |
+| Q-AC7 | `popIfCurrent` : éditeur au-dessus ⇒ fermé ; autre écran au-dessus ⇒ rien dépilé | `PopIfCurrentTest` (dév.) | OK |
+| Q-AC8 | Appui sur un texte ⇒ clavier fermé ; sur le champ ⇒ gardé | `SubScreenDismissKeyboardQaTest`, `DismissKeyboardTest` | OK |
+| Q-AC9 | Bouton, puce, ligne de choix, appui long : geste reçu, clavier gardé | `SubScreenDismissKeyboardQaTest` (QA) | OK |
+| Q-AC10 | Curseur RPE glissé (1 ↔ 10) et touché : valeur changée, clavier gardé | `SubScreenDismissKeyboardQaTest` (QA) | OK |
+| Q-AC11 | Défilement du formulaire commencé sur un texte : défile, clavier gardé | `SubScreenDismissKeyboardQaTest` (QA) | OK |
+| Q-AC12 | Glissé horizontal commencé hors d'un contrôle ⇒ clavier fermé (comportement constaté, sans gravité) | `SubScreenDismissKeyboardQaTest` (QA) | OK (documenté) |
+| Q-AC13 | `spotlessCheck lint test assembleDebug` | Gradle | OK |
+
+### 34.2 Non vérifié
+
+- Aucun essai sur appareil (S25) : fermeture effective du clavier (sous Robolectric la vue n'est jamais en mode tactile), barre d'onglets visible ensuite, gants.
+- Sous Robolectric, un glissé commencé pile sur le bord d'un curseur dans le `SubScreen` tombe hors de lui (artefact de coordonnées, identique sans BUG-055) : les tests partent de l'intérieur du curseur.
