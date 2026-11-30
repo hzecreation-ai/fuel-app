@@ -312,6 +312,12 @@ class FuelingViewModelTest {
             composition = EngineParameters.DEFAULT.composition.copy(carbsSoftCapGramsPerHour = 110.0)
         )
         assertTrue(ProposalIssue.CARB_TARGET_ABOVE_SOFT_CAP.text(app.resources, custom).contains("110 g/h"))
+        // BUG-042 : l'écart d'eau s'explique par le pas d'une boisson, lu dans les paramètres.
+        assertTrue(ProposalIssue.WATER_ABOVE_TARGET.text(app.resources).contains("250 mL"))
+        val step = EngineParameters.DEFAULT.copy(
+            composition = EngineParameters.DEFAULT.composition.copy(drinkStepMl = 200.0)
+        )
+        assertTrue(ProposalIssue.WATER_TARGET_NOT_REACHED.text(app.resources, step).contains("200 mL"))
     }
 
     @Test
