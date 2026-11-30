@@ -47,18 +47,29 @@ enum class ProductIcon {
 
 /**
  * Couleur d'accent de l'icône d'un produit (ticket 032), prise dans la palette validée (`docs/design/principes.md`)
- * pour distinguer deux produits du même type. `null` en base = [GREEN]. L'ambre, réservé à la prochaine prise, n'en
- * fait pas partie. La couleur ne porte jamais seule une information : le nom du produit reste affiché.
+ * pour distinguer deux produits du même type. `null` en base = [GREEN]. Ni l'ambre (réservé à la prochaine prise), ni
+ * les couleurs d'état (sous la cible, erreur) n'en font partie (ticket 035). La couleur ne porte jamais seule une
+ * information : le nom du produit reste affiché.
+ *
+ * Persistée par **nom** (base, instantanés JSON, export 017). Le ticket 035 a remplacé `OCHRE` par [TEAL] et `RED` par
+ * [PLUM] : les anciens noms restent lus grâce à [fromName] ; seuls les nouveaux sont écrits.
  */
 enum class ProductAccent {
     GREEN,
-    OCHRE,
-    RED,
+
+    /** Bleu canard (ticket 035, remplace l'ocre `OCHRE`). */
+    TEAL,
+
+    /** Prune (ticket 035, remplace le rouge `RED`). */
+    PLUM,
     SLATE;
 
     companion object {
-        /** Constante de nom [name], `null` si absent ou inconnu. */
-        fun fromName(name: String?): ProductAccent? = entries.firstOrNull { it.name == name }
+        /** Anciens noms persistés avant le ticket 035 → accent qui les remplace (lecture seule, sans migration). */
+        val LEGACY_NAMES: Map<String, ProductAccent> = mapOf("OCHRE" to TEAL, "RED" to PLUM)
+
+        /** Constante de nom [name] (ou d'un ancien nom de [LEGACY_NAMES]), `null` si absent ou inconnu. */
+        fun fromName(name: String?): ProductAccent? = entries.firstOrNull { it.name == name } ?: LEGACY_NAMES[name]
     }
 }
 
