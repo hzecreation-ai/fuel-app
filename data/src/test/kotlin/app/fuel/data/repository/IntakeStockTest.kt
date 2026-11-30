@@ -9,6 +9,7 @@ import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Stock
+import app.fuel.data.model.StockChange
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -218,6 +219,32 @@ class IntakeStockTest {
         assertEquals(10.0, stockOf(gel)!!, 0.0)
         assertEquals(4.0, stockOf(drink)!!, 0.0)
     }
+
+    @Test
+    fun `the editor adds the buttons variation to the stock in database, in the same transaction (BUG-078)`() =
+        runTest {
+            val gel = product("Gel", stock = 5.0)
+            val (_, intakes) = session(SessionStatus.RUNNING, listOf(gel to 1.0))
+            val opened = products.get(gel)!!
+            sessions.setIntakeStatus(intakes[0], IntakeStatus.TAKEN) // 4 en base
+
+            assertTrue(products.update(opened.copy(name = "Gel citron"), StockChange.Add(10.0)))
+            assertEquals(14.0, stockOf(gel)!!, 0.0)
+            assertEquals("Gel citron", products.get(gel)!!.name)
+            // Variation bornée à 0..10 000 ; une valeur tapée est écrite telle quelle.
+            products.update(opened, StockChange.Add(-100.0))
+            assertEquals(0.0, stockOf(gel)!!, 0.0)
+            products.update(opened, StockChange.Add(20_000.0))
+            assertEquals(Stock.MAX, stockOf(gel)!!, 0.0)
+            products.update(opened, StockChange.Set(7.0))
+            assertEquals(7.0, stockOf(gel)!!, 0.0)
+            products.update(opened, StockChange.None)
+            assertEquals(7.0, stockOf(gel)!!, 0.0)
+            // Produit non modifiable (générique) : rien n'est écrit, ni produit ni stock.
+            val generic = db.productDao().getAll().first { it.isBuiltIn }
+            assertFalse(products.update(generic, StockChange.Add(3.0)))
+            assertNull(db.productDao().getById(generic.id)!!.stock)
+        }
 
     @Test
     fun `a product changed into a drink loses its stock and threshold`() = runTest {

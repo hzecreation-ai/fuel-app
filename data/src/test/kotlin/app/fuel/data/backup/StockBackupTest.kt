@@ -123,6 +123,17 @@ class StockBackupTest {
     }
 
     @Test
+    fun `stock and threshold above 10 000 are capped on import`() {
+        val big = edit(encode(), product = {
+            it["stock"] = JsonPrimitive(50_000.0)
+            it["stockAlertThreshold"] = JsonPrimitive(20_000.0)
+        })
+        val product = valid(big).products.single()
+        assertEquals(Stock.MAX, product.stock!!, 0.0)
+        assertEquals(Stock.MAX, product.stockAlertThreshold!!, 0.0)
+    }
+
+    @Test
     fun `a stock on a drink is ignored on import, the file is still accepted (owner decision)`() {
         val drinkFile = edit(encode(), product = {
             it["type"] = JsonPrimitive("DRINK")

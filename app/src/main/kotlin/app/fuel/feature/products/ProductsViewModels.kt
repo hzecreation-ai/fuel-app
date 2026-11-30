@@ -152,7 +152,11 @@ class ProductEditorViewModel(
                 runCatching { PersistenceJson.decodeFromString(ProductForm.serializer(), it) }.getOrNull()
             }
             val ready = if (restored != null && loaded.form != null) {
-                loaded.copy(form = restored, showErrors = savedState.get<Boolean>(KEY_SHOW_ERRORS) == true)
+                // BUG-078 : stock recalé sur la base (relue), pour ne pas réécrire un stock lu avant un décompte.
+                loaded.copy(
+                    form = restored.rebasedOn(loaded.form),
+                    showErrors = savedState.get<Boolean>(KEY_SHOW_ERRORS) == true
+                )
             } else {
                 loaded
             }
@@ -207,7 +211,13 @@ class ProductEditorViewModel(
         val name = ProductForm.copyName(saved.name)
         return copy(
             mode = EditorMode.CREATE,
-            form = current.copy(name = name, isFavorite = false, stockText = ""),
+            form = current.copy(
+                name = name,
+                isFavorite = false,
+                stockText = "",
+                stockTyped = false,
+                stockDelta = 0.0
+            ),
             savedForm = saved.copy(name = name, isFavorite = false, stockText = ""),
             sourceName = saved.name,
             editedId = null,
@@ -257,13 +267,11 @@ class ProductEditorViewModel(
                     EditorMode.CREATE -> repository.add(form.toEntity())
 
                     EditorMode.EDIT -> {
+                        // Ticket 049, BUG-078 : produit et stock dans une seule transaction ; le stock n'est écrit que
+                        // s'il a été touché, et les boutons ajoutent leur variation à la valeur en base (un décompte
+                        // fait pendant que la fiche était ouverte est gardé).
                         val product = form.toEntity(id = productId!!)
-                        check(repository.update(product)) { "Not updated" }
-                        // Ticket 049 : le stock ne s'écrit que s'il a été changé ici ; sinon le décompte fait par une
-                        // prise pendant que l'éditeur était ouvert serait écrasé par la valeur lue à l'ouverture.
-                        if (form.tracksStock && form.stockText != current.savedForm?.stockText) {
-                            check(repository.setStock(product.id, product.stock)) { "Stock not updated" }
-                        }
+                        check(repository.update(product, form.stockChange(current.savedForm))) { "Not updated" }
                     }
                 }
                 done = true

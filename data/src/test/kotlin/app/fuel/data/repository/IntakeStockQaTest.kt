@@ -218,8 +218,9 @@ class IntakeStockQaTest {
     }
 
     @Test
-    fun `thirds of a bottle taken and undone come back to the exact stock`() {
-        val bottle = product(stock = 3.0, type = ProductType.DRINK)
+    fun `thirds of a unit taken and undone come back to the exact stock`() {
+        // Décision du porteur (30/11) : une boisson n'a plus de stock ; les fractions d'unité restent possibles (« Autre »).
+        val bottle = product(stock = 3.0, type = ProductType.OTHER)
         val third = 1.0 / 3.0
         val (_, intakes) = session(
             SessionStatus.RUNNING,

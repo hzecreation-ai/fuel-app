@@ -711,6 +711,7 @@ private fun StockFields(form: ProductForm, onEdit: ((ProductForm) -> ProductForm
     var adding by rememberSaveable { mutableStateOf(false) }
     if (adding) {
         StockAddDialog(
+            room = form.stockRoom,
             onAdd = { quantity ->
                 adding = false
                 onEdit { it.withStockDelta(quantity) }
@@ -722,7 +723,7 @@ private fun StockFields(form: ProductForm, onEdit: ((ProductForm) -> ProductForm
     Text(stringResource(R.string.product_stock_intro), style = MaterialTheme.typography.bodyMedium)
     DecimalField(
         value = form.stockText,
-        onValueChange = { text -> onEdit { it.copy(stockText = text) } },
+        onValueChange = { text -> onEdit { it.withStockText(text) } },
         labelRes = R.string.product_stock,
         helpRes = R.string.product_stock_help,
         error = form.stockError,
@@ -734,13 +735,20 @@ private fun StockFields(form: ProductForm, onEdit: ((ProductForm) -> ProductForm
             .fillMaxWidth()
             .padding(top = 4.dp)
     ) {
-        StockButton(R.string.product_stock_minus, R.string.product_stock_minus_label, Modifier.weight(1f)) {
+        // −1 inactif sur un produit non suivi ou à 0 ; +1 et « + N » inactifs au plafond (ticket 049).
+        val canAdd = form.stockRoom > 0.0
+        StockButton(
+            R.string.product_stock_minus,
+            R.string.product_stock_minus_label,
+            enabled = form.canRemoveStock,
+            modifier = Modifier.weight(1f)
+        ) {
             onEdit { it.withStockDelta(-1.0) }
         }
-        StockButton(R.string.product_stock_plus, R.string.product_stock_plus_label, Modifier.weight(1f)) {
+        StockButton(R.string.product_stock_plus, R.string.product_stock_plus_label, canAdd, Modifier.weight(1f)) {
             onEdit { it.withStockDelta(1.0) }
         }
-        StockButton(R.string.product_stock_add, R.string.product_stock_add_label, Modifier.weight(1f)) {
+        StockButton(R.string.product_stock_add, R.string.product_stock_add_label, canAdd, Modifier.weight(1f)) {
             adding = true
         }
     }
@@ -760,12 +768,14 @@ private fun StockFields(form: ProductForm, onEdit: ((ProductForm) -> ProductForm
 private fun StockButton(
     @StringRes text: Int,
     @StringRes label: Int,
+    enabled: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     val description = stringResource(label)
     OutlinedButton(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier
             .heightIn(min = 48.dp)
             .semantics { contentDescription = description }
@@ -774,11 +784,16 @@ private fun StockButton(
     }
 }
 
-/** « + N » : quantité reçue (> 0), ajoutée au stock saisi. */
+/**
+ * « + N » : quantité reçue (> 0), ajoutée au stock. Au-delà de la place restante [room] (plafond de 10 000), un message
+ * le dit et « Ajouter » reste inactif : la quantité n'est jamais ramenée au plafond en silence.
+ */
 @Composable
-private fun StockAddDialog(onAdd: (Double) -> Unit, onDismiss: () -> Unit) {
+private fun StockAddDialog(room: Double, onAdd: (Double) -> Unit, onDismiss: () -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
-    val quantity = ProductForm.parse(text, ProductLimits.STOCK).value?.takeIf { it > 0.0 }
+    val parsed = ProductForm.parse(text, 0.0..Double.MAX_VALUE).value?.takeIf { it > 0.0 }
+    val tooMuch = parsed != null && parsed > room
+    val quantity = parsed?.takeIf { !tooMuch }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.product_stock_add_title)) },
@@ -787,7 +802,16 @@ private fun StockAddDialog(onAdd: (Double) -> Unit, onDismiss: () -> Unit) {
                 value = text,
                 onValueChange = { text = it },
                 label = { Text(stringResource(R.string.product_stock_add_field)) },
-                supportingText = { Text(stringResource(R.string.product_stock_add_help)) },
+                supportingText = {
+                    Text(
+                        if (tooMuch) {
+                            stringResource(R.string.product_stock_add_too_much, ProductForm.formatNumber(room))
+                        } else {
+                            stringResource(R.string.product_stock_add_help)
+                        }
+                    )
+                },
+                isError = tooMuch,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { quantity?.let(onAdd) }),

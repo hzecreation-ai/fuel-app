@@ -5,6 +5,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -114,6 +116,53 @@ class ProductStockScreenTest {
         assertEquals("27", form.stockText)
 
         composeRule.onNodeWithText("Seuil d'alerte — facultatif").performScrollTo().assertIsDisplayed()
+    }
+
+    private fun editorWith(start: ProductForm, onChange: (ProductForm) -> Unit = {}) {
+        var form by mutableStateOf(start)
+        composeRule.setContent {
+            FuelTheme {
+                ProductEditorContent(
+                    state = ProductEditorUiState(mode = EditorMode.EDIT, form = form, savedForm = start),
+                    onEdit = { transform ->
+                        form = transform(form)
+                        onChange(form)
+                    },
+                    onSave = {},
+                    onDuplicate = {},
+                    onDelete = {},
+                    onBack = {}
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `minus one is disabled on a product without stock, plus one starts tracking`() {
+        var last: ProductForm? = null
+        editorWith(ProductForm(name = "Gel", type = ProductType.GEL, carbsText = "25")) { last = it }
+
+        composeRule.onNodeWithContentDescription("Retirer une unité du stock").performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription("Ajouter une unité au stock").performClick()
+        assertEquals("1", last?.stockText)
+        composeRule.onNodeWithContentDescription("Retirer une unité du stock").assertIsEnabled()
+    }
+
+    @Test
+    fun `a purchase beyond 10 000 is refused with a message`() {
+        editorWith(ProductForm(name = "Gel", type = ProductType.GEL, carbsText = "25", stockText = "9990"))
+
+        composeRule.onNodeWithContentDescription("Ajouter un achat au stock").performScrollTo().performClick()
+        composeRule.onNodeWithText("Quantité reçue").performTextInput("20")
+        composeRule.onNodeWithText("Le stock est limité à 10 000 : tu peux en ajouter 10 au plus.").assertIsDisplayed()
+        composeRule.onNodeWithText("Ajouter").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `plus buttons are disabled at the ceiling`() {
+        editorWith(ProductForm(name = "Gel", type = ProductType.GEL, carbsText = "25", stockText = "10000"))
+        composeRule.onNodeWithContentDescription("Ajouter une unité au stock").performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription("Ajouter un achat au stock").assertIsNotEnabled()
     }
 
     @Test

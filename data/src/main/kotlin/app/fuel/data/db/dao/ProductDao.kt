@@ -3,10 +3,13 @@ package app.fuel.data.db.dao
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Transaction
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.ProductAccent
 import app.fuel.data.model.ProductIcon
 import app.fuel.data.model.ProductType
+import app.fuel.data.model.Stock
+import app.fuel.data.model.StockChange
 import kotlinx.coroutines.flow.Flow
 
 /** Accès aux produits (RAV-1). Les listes n'incluent jamais les produits supprimés logiquement. */
@@ -80,6 +83,37 @@ interface ProductDao {
         "UPDATE product SET stock = :stock WHERE id = :id AND isBuiltIn = 0 AND deletedAt IS NULL AND type != 'DRINK'"
     )
     suspend fun setStock(id: Long, stock: Double?): Int
+
+    /**
+     * Enregistrement de l'éditeur (ticket 049, BUG-078), en **une seule transaction** : champs éditables
+     * ([updateEditable]) puis stock selon [change] — rien, valeur tapée, ou variation des boutons ajoutée à la valeur
+     * lue **en base** à cet instant (un décompte fait pendant que la fiche était ouverte est donc gardé). Retourne
+     * `false` (rien d'écrit) si le produit n'est pas modifiable. Le stock d'une boisson n'est jamais écrit.
+     */
+    @Transaction
+    suspend fun updateWithStock(product: ProductEntity, stockAlertThreshold: Double?, change: StockChange): Boolean {
+        val updated = updateEditable(
+            id = product.id,
+            name = product.name,
+            type = product.type,
+            carbsG = product.carbsG,
+            sodiumMg = product.sodiumMg,
+            volumeMl = product.volumeMl,
+            caffeineMg = product.caffeineMg,
+            fructoseRatio = product.fructoseRatio,
+            isFavorite = product.isFavorite,
+            icon = product.icon,
+            accent = product.accent,
+            stockAlertThreshold = stockAlertThreshold
+        ) > 0
+        if (!updated || !Stock.tracks(product.type)) return updated
+        when (change) {
+            StockChange.None -> Unit
+            is StockChange.Set -> setStock(product.id, change.stock?.let(Stock::normalize))
+            is StockChange.Add -> setStock(product.id, Stock.added(getById(product.id)?.stock, change.delta))
+        }
+        return true
+    }
 
     /** Favori d'un produit de l'utilisateur ; sans effet sur un générique (modèle, ticket 029 CA1). */
     @Query("UPDATE product SET isFavorite = :favorite WHERE id = :id AND isBuiltIn = 0")

@@ -149,4 +149,5 @@
     <string name="product_stock_add_field">Quantité reçue</string>
     <string name="product_stock_add_help">Elle s\'ajoute au stock actuel.</string>
     <string name="product_stock_add_confirm">Ajouter</string>
+    <string name="product_stock_add_too_much">Le stock est limité à 10 000 : tu peux en ajouter %1$s au plus.</string>
 </resources>

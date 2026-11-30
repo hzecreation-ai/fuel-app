@@ -24,7 +24,6 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,8 +34,7 @@ import org.robolectric.shadows.ShadowAlarmManager
 
 /**
  * QA ticket 049 (CA2, CA4) : « Pris » depuis la notification (contrôleur de séance) pendant que l'éditeur du produit
- * est ouvert, et enchaînement Pris → Annuler → Pris de la séance en cours. Les tests `@Ignore` documentent un bug
- * ouvert : retirer l'annotation une fois corrigé.
+ * est ouvert, et enchaînement Pris → Annuler → Pris de la séance en cours (BUG-078 corrigé : plus de test ignoré).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -170,8 +168,7 @@ class ProductStockEditorQaTest {
         assertEquals(3.0, saved.stockAlertThreshold!!, 0.0)
     }
 
-    /** BUG-078 : « + N » (achat reçu, « Elle s'ajoute au stock actuel ») écrit le stock lu à l'ouverture + N. */
-    @Ignore("BUG-078 : un décompte fait pendant que l'éditeur est ouvert est écrasé par « + N », +1 ou −1")
+    /** BUG-078 (corrigé) : « + N » ajoute sa variation au stock en base, le décompte fait entre-temps est gardé. */
     @Test
     fun `a purchase added while an intake was taken meanwhile keeps the deduction`() {
         val (gel, id, intakes) = runningSession(stock = 5.0)
@@ -182,7 +179,7 @@ class ProductStockEditorQaTest {
         editor.edit { it.withStockDelta(10.0) } // « + N » : 10 reçus
         saveAndWait(editor)
 
-        // Attendu : 4 + 10 = 14. Obtenu : 15 (5 lus à l'ouverture + 10), le gel pris est « rendu ».
+        // 4 + 10 = 14 : le gel pris reste décompté.
         assertEquals(14.0, stockOf(gel), 0.0)
         // « Annuler » ensuite rend le gel : 15.
         runBlocking { controller.undo(id, intakes[0], IntakeStatus.PENDING) }

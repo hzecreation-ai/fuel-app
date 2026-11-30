@@ -177,8 +177,9 @@ internal data class BackupProduct(
         icon = ProductIcon.fromName(icon),
         accent = ProductAccent.fromName(accent),
         // Décision du porteur (ticket 049) : un stock sur une boisson est ignoré, sans refuser le fichier.
-        stock = stock.takeIf { Stock.tracks(type) },
-        stockAlertThreshold = stockAlertThreshold.takeIf { Stock.tracks(type) }
+        // Bornés à Stock.MAX comme dans l'éditeur : un fichier retouché à la main reste enregistrable.
+        stock = stock.takeIf { Stock.tracks(type) }?.coerceAtMost(Stock.MAX),
+        stockAlertThreshold = stockAlertThreshold.takeIf { Stock.tracks(type) }?.coerceAtMost(Stock.MAX)
     )
 
     companion object {

@@ -19,8 +19,29 @@ import kotlinx.serialization.builtins.ListSerializer
 @Serializable
 data class IntakePortion(val productId: Long, val quantity: Double, val deducted: Double? = null)
 
+/**
+ * Modification du stock demandée par l'éditeur (ticket 049, BUG-078), appliquée dans la transaction qui enregistre le
+ * produit.
+ */
+sealed interface StockChange {
+    /** Le stock n'a pas été touché : la valeur en base (éventuellement décomptée entre-temps) est gardée. */
+    data object None : StockChange
+
+    /** Valeur tapée dans le champ : écrite telle quelle (`null` = plus suivi). */
+    data class Set(val stock: Double?) : StockChange
+
+    /** Boutons −1, +1, « + N » : variation ajoutée à la valeur **en base** au moment d'enregistrer. */
+    data class Add(val delta: Double) : StockChange
+}
+
 /** Calculs purs du stock des produits (ticket 049) ; testés sans Android. */
 object Stock {
+    /** Stock et seuil au plus (ticket 049) : 10 000 unités couvrent largement un achat en gros. */
+    const val MAX: Double = 10_000.0
+
+    /** [stock] (vide = 0) plus [delta], borné à 0..[MAX]. */
+    fun added(stock: Double?, delta: Double): Double = normalize(((stock ?: 0.0) + delta).coerceIn(0.0, MAX))
+
     /**
      * Un produit de ce type peut avoir un stock : tous sauf la boisson (décision du porteur du 30/11/2026). Une boisson
      * n'est jamais décomptée, même dans une prise mixte.
