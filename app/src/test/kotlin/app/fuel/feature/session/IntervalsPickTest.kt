@@ -29,6 +29,7 @@ import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.openIntervalsList
 import app.fuel.ui.theme.FuelTheme
 import java.time.Clock
 import java.time.Instant
@@ -262,7 +263,8 @@ class IntervalsPickTest {
         val vm = viewModel()
         composeRule.setContent { FuelTheme { NewSessionRoute(vm, onExit = {}) } }
 
-        composeRule.onNodeWithText(text(R.string.intervals_pick)).assertIsDisplayed().performClick()
+        composeRule.onNodeWithText(text(R.string.intervals_pick)).assertIsDisplayed()
+        composeRule.openIntervalsList(vm)
 
         // CA1 : regroupement par jour comme la semaine de l'accueil (aujourd'hui → J+6, jour vide indiqué).
         composeRule.onNodeWithText(text(R.string.upcoming_today)).assertIsDisplayed()
@@ -292,7 +294,7 @@ class IntervalsPickTest {
         var opened: Long? = null
         composeRule.setContent { FuelTheme { NewSessionRoute(vm, onExit = {}, onOpenSaved = { opened = it }) } }
 
-        composeRule.onNodeWithText(text(R.string.intervals_pick)).performClick()
+        composeRule.openIntervalsList(vm)
         val tile = composeRule.onNodeWithContentDescription("Sweet spot 3x15", substring = true)
         composeRule.waitUntil(5_000) { tile.description().endsWith(text(R.string.upcoming_card_saved)) }
         assertEquals(savedId, vm.upcoming.value.items.single { it.workout.id == ride.id }.savedSessionId)
@@ -313,7 +315,7 @@ class IntervalsPickTest {
         val vm = viewModel()
         composeRule.setContent { FuelTheme { NewSessionRoute(vm, onExit = {}) } }
 
-        composeRule.onNodeWithText(text(R.string.intervals_pick)).performClick()
+        composeRule.openIntervalsList(vm)
         composeRule.onNodeWithContentDescription(text(R.string.upcoming_loading)).assertIsDisplayed()
 
         gate.complete(Unit)
@@ -328,7 +330,7 @@ class IntervalsPickTest {
         val vm = viewModel()
         composeRule.setContent { FuelTheme { NewSessionRoute(vm, onExit = {}) } }
 
-        composeRule.onNodeWithText(text(R.string.intervals_pick)).performClick()
+        composeRule.openIntervalsList(vm)
         composeRule.onNodeWithText(text(R.string.upcoming_offline_empty)).assertIsDisplayed()
 
         source.result = NetworkResult.Success(listOf(ride))
@@ -346,7 +348,7 @@ class IntervalsPickTest {
         var connects = 0
         composeRule.setContent { FuelTheme { NewSessionRoute(vm, onExit = {}, onConnect = { connects++ }) } }
 
-        composeRule.onNodeWithText(text(R.string.intervals_pick)).performClick()
+        composeRule.openIntervalsList(vm)
         composeRule.onNodeWithText(text(R.string.upcoming_unauthorized)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.upcoming_check_key)).performClick()
         assertEquals(1, connects)
