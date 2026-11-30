@@ -9,6 +9,7 @@ Inspiré de **Git Flow** (branches `main` / `develop` / `feature` / `release` / 
 | `develop` | **Intégration de la prochaine version** : toujours compilable et verte | merge des PR `feature/*` validées par le tech lead |
 | `feature/NNN-titre` | Un ticket = une branche, créée depuis `develop` | le développeur du ticket |
 | `fix/BUG-NNN-titre` | Correction d'un bug trouvé sur `develop` | développeur |
+| `ci/titre` | Infra CI / build (workflow, réglages Gradle), créée depuis `develop` ; même cycle de PR qu'une feature | devops |
 | `release/X.Y.Z` | Stabilisation d'une version (numéro, notes de version, derniers correctifs) | tech lead / devops |
 | `hotfix/X.Y.Z` | Correctif urgent sur la production, depuis `main` | développeur, puis merge dans `main` **et** `develop` |
 
