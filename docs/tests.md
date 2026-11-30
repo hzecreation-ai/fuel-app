@@ -1740,3 +1740,32 @@ Stratégie : accueil réel (`HomeViewModel`) sur Room en mémoire, Intervals.icu
 ### 37.2 Non vérifié
 
 - Aucun essai sur appareil (S25) : ouverture immédiate ressentie, position réelle, cas périmé avec appui pendant la passe (limite connue, comportement du 025 CA2).
+## 38. Carte de séance prévue : boutons « Ravito » et « Horaires » avec état (047) — CA1 à CA6
+
+Stratégie :
+- logique pure (`PlannedSessionSteps`) ;
+- vrai `HomeViewModel` sur une base Room en mémoire avec le vrai écran Horaires, pour suivre les états au fil de la préparation ;
+- Compose à 360 dp ;
+- rendu natif à 100 / 130 / 200 % de police, pour la coupure des mots.
+
+### 38.1 Cas de test
+
+| ID | Vérification | Moyen | Résultat (30/11/2026) |
+|---|---|---|---|
+| Q-ST1 | Sans plan ⇒ deux sabliers, « Horaires » désactivé, « Ravito » ouvre la composition, plus d'invitation ambre | `PlannedSessionStepsTest`, `PlannedStepButtonsTest` (dév.) | OK |
+| Q-ST2 | Plan sans horaires ⇒ coche / sablier ; complet ⇒ deux coches | idem | OK |
+| Q-ST3 | Horaires « à recalculer » (023) ⇒ sablier, ligne « à recalculer » gardée | idem | OK |
+| Q-ST4 | « Horaires » fait ⇔ ▶ du 040 (8 combinaisons) | `PlannedSessionStepsTest` (dév.) | OK |
+| Q-ST5 | Ravito enregistré (complet) puis vidé ⇒ deux sabliers, « Horaires » désactivé, pas « à recalculer » | `PlannedStepsQaTest` (QA, base réelle) | OK |
+| Q-ST6 | Horaires effacés par un changement de plan puis recalculés et enregistrés ⇒ sablier puis coche, accord avec ▶ | `PlannedStepsQaTest` (QA) | OK |
+| Q-ST7 | Plan de boissons seules ⇒ « Ravito » fait ; « Horaires » fait une fois le rythme enregistré | `PlannedStepsQaTest` (QA) | OK |
+| Q-ST8 | Libellés lus avec l'état et la séance ; contrastes AA coche / sablier, clair et sombre | `PlannedStepButtonsTest` (dév.) | OK |
+| Q-ST9 | 360 dp, police 100 % : mots entiers, même taille, même ligne, ≥ 48 dp, icône entière | `PlannedStepButtonsWrapQaTest` (QA) | OK |
+| Q-ST10 | 360 dp, police 130 % et 200 % : idem | `PlannedStepButtonsWrapQaTest` (QA, `@Ignore`) | **KO** : « Horaire\|s » (130 %), « Ravit\|o », « Horai\|res » (200 %) ⇒ BUG-076 |
+| Q-ST11 | ▶, icônes et quantités du plan, « Modifier la séance / Supprimer » inchangés | `PlannedStepButtonsTest`, `HomeStartButtonTest`, `HomePlannedCardTest` | OK ; « Supprime\|r » à 200 % antérieur ⇒ BUG-077 |
+| Q-ST12 | `spotlessCheck lint test assembleDebug` | Gradle | OK ; 893 tests, 0 échec, 50 ignorés |
+
+### 38.2 Non vérifié
+
+- Aucun essai sur appareil (S25) : plein soleil, gants, police système réelle.
+- CA4 (deux boutons sans plan, « Horaires » désactivé) et le sablier en ambre « ravito » : choix à valider par le porteur sur les captures.

@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Horaires des prises (ticket 014 : RAV-4). -->
 <resources>
-    <string name="home_schedule">Horaires des prises</string>
-    <string name="home_schedule_for">Horaires des prises : %1$s</string>
     <string name="fueling_open_schedule">Horaires des prises</string>
     <string name="fueling_schedule_reset_title">Recalculer les horaires ?</string>
     <string name="fueling_schedule_reset_text">Cette séance a des horaires de prises enregistrés. Avec le nouveau plan, les horaires seront recalculés : tes ajustements seront perdus.</string>

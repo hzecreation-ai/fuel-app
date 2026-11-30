@@ -5,6 +5,4 @@
     <string name="home_plan_products">Plan de ravito : %1$s</string>
     <string name="home_plan_units">×%1$s</string>
     <string name="home_plan_more">+%1$d</string>
-    <string name="home_edit_plan">Modifier le ravito</string>
-    <string name="home_edit_plan_for">Modifier le ravito : %1$s</string>
 </resources>

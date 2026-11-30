@@ -79,11 +79,11 @@ class HomeStartButtonTest {
     }
 
     @Test
-    fun `no play icon without a plan, the compose invitation stays`() {
+    fun `no play icon without a plan, the Ravito button stays`() {
         show(listOf(withPlan(1), plannedFixture(2)))
 
         composeRule.onAllNodes(startButtons).assertCountEquals(1)
-        composeRule.onNodeWithText(text(R.string.home_compose)).assertHasClickAction()
+        composeRule.onAllNodesWithText(text(R.string.home_step_plan))[1].assertHasClickAction()
     }
 
     @Test
@@ -92,7 +92,7 @@ class HomeStartButtonTest {
         show(listOf(withPlan(1)), today = day.plusDays(1))
 
         composeRule.onAllNodes(startButtons).assertCountEquals(0)
-        composeRule.onNodeWithText(text(R.string.home_edit_plan)).assertExists()
+        composeRule.onNodeWithText(text(R.string.home_step_plan)).assertExists()
     }
 
     @Test
@@ -111,7 +111,7 @@ class HomeStartButtonTest {
         show(listOf(withPlan(1), withPlan(2).copy(hasSchedule = false)))
 
         composeRule.onAllNodes(startButtons).assertCountEquals(1)
-        composeRule.onAllNodesWithText(text(R.string.home_schedule)).assertCountEquals(2)
+        composeRule.onAllNodesWithText(text(R.string.home_step_schedule)).assertCountEquals(2)
     }
 
     @Test
