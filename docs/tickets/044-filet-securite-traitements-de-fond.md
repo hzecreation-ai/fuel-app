@@ -110,3 +110,37 @@ Hors périmètre : les `viewModelScope.launch` (≈ 60, liées à l'écran) et l
 2. Garde-fou : ajoute temporairement `GlobalScope.launch {}` ou `container.appScope.launch { }` dans un fichier de `src/main` ⇒ `BackgroundScopeGuardTest` échoue.
 3. CA14 (QA, S25) : retire l'autorisation « Alarmes et rappels », démarre une séance (mode dégradé), reçois les rappels, « Pris » depuis la notification, pause puis reprise. Aucun plantage et `adb logcat -s FuelBackground` reste vide.
 4. Signal de debug (facultatif) : en build debug, une erreur de fond provoquée affiche « Erreur en arrière-plan : <nom> » sans fermer l'appli ; en release, seul le journal `FuelBackground` l'enregistre.
+
+## Revue et QA (relecteur + QA, 30/11/2026, HEAD 38c0029 + `develop` intégré)
+
+### Verdict
+**Favorable avec réserve.** Le filet est correct et bien testé (CA1 à CA7, CA9 à CA13 vérifiés). Réserve : **BUG-065** (démarrage en échec partiel, CA8 non tenu dans ce cas), à corriger de préférence dans ce ticket. BUG-064 (test instable préexistant) et BUG-066 (pile journalisée avec le message de l'exception) ne bloquent pas.
+
+### Revue de code
+- **`BackgroundErrors`** : `handle` ignore `CancellationException`, lit `CoroutineName` (repli `sans-nom`), protège le signalement ; `reporter` protège journal et signal séparément (`runSafely` attrape `Throwable`). Ne lève jamais : OK. Ligne de message = nom + classe seulement : OK. **Mais** `Log.e(TAG, msg, error)` ajoute la pile, dont la 1re ligne est `classe: message` → le message de l'exception est journalisé (`BackgroundErrors.kt:47` et `:60`, `FuelApp.kt:954`) : **BUG-066** (mineure). Aucune valeur métier n'est construite dans les messages des traitements concernés (contrôleur, récepteurs, service) : risque latent seulement.
+- **Toast debug** (`FuelApplication.kt:34-42`) : posté sur le thread principal via `Handler(Looper.getMainLooper())`, appel protégé deux fois (`runSafely` + `catch (RuntimeException)`). Release : `BuildConfig.DEBUG` faux ⇒ journal seul. OK. Remarque : une erreur persistante de `service-tick` affiche un toast toutes les 15 s en debug (accepté par P1).
+- **`runAsync` / `launchUntilFinished`** : `finish()` dans `finally` + `invokeOnCompletion` derrière un `AtomicBoolean` ⇒ exactement une fois (succès, exception, `Error`, annulation en cours, annulation avant démarrage, `finish()` qui lève). L'erreur arrive au gestionnaire après `finish()`. `goAsync()` reste seul dans `runAsync`. OK. Remarque préexistante : `goAsync()` est appelé avant la lecture du conteneur (`ReminderReceivers.kt:20-21`) ; un échec du cast laisserait la diffusion sans `finish()` (théorique).
+- **Démarrage de séance** (`FuelApp.kt:906-955`) : `startOrNull` relance `CancellationException`, rattrape `Exception`, journalise, toast `live_start_failed`, pas de navigation ; `Error` et navigation vont au gestionnaire. OK. **Mais** `LiveSessionController.start` n'est pas atomique : un échec après `sessions.update(RUNNING)` laisse une séance « en cours » sans service (ni alarmes selon l'endroit), avec un message d'échec ; le second appui renvoie `Started` sans reprogrammer : **BUG-065** (moyenne), reproduit par un test sonde.
+- **`LiveSessionViewModel`** : 5 actions avec `CoroutineName` + gestionnaire ; `viewModelScope` est supervisé, l'écran reste utilisable (testé). OK.
+- **Garde-fou** (`BackgroundScopeGuardTest`) : pas de faux positif sur le code livré ; détecte `appScope.launch {` réel (sonde dans `src/main` ⇒ `QaProbe.kt:7 : appScope.launch sans CoroutineName`). Limites (remarques, non bloquant) : l'expression des commentaires (`BackgroundScopeGuardTest.kt:76`) traite `//` et `/*` **dans une chaîne** comme un commentaire (`"fuel://…"` masque la fin de la ligne ; un futur `"image/*"` masquerait tout jusqu'au prochain `*/`) ⇒ faux négatifs possibles ; `MainScope()` et un alias (`val s = container.appScope; s.launch {}`) ne sont pas détectés.
+- **`StrictFuelApplication` + `robolectric.properties`** : s'applique à tous les tests Robolectric de `:app` ; aucun test n'utilise `@Config(application = …)` ; `FuelApplication` est `open` et `createBackgroundReporter` `protected open`. Sonde volontairement fautive ⇒ le test échoue (`Erreur de fond inattendue dans « qa-probe »`). N'affaiblit pas les tests ; limite : une erreur de fond survenue **après** la fin d'un test (travail encore en vol) est retenue par l'ancienne appli et perdue sans échec.
+- **Vie privée / dépendances** : `libs.versions.toml`, `build.gradle.kts`, manifeste inchangés ; aucun réseau. Aucune mention d'IA dans le diff ni les messages de commit.
+- Commentaire périmé de `removePocLeftovers` (« sans gestionnaire d'exceptions ») mis à jour par la QA (commentaire seul).
+
+### Critères d'acceptation
+| CA | Résultat | Preuve |
+|---|---|---|
+| CA1 | OK | `BackgroundErrorsTest` CA1 ; QA : 200 échecs simultanés (exceptions et `StackOverflowError`) tous signalés, portée active (`BackgroundErrorsQaTest`) |
+| CA2 | OK | `BackgroundErrorsTest` CA2 ; QA : portée annulée pendant un récepteur ⇒ rien de signalé |
+| CA3 | OK pour la ligne de message ; pile avec message : BUG-066 | `BackgroundErrorsTest` CA3, relecture |
+| CA4 | OK | `BackgroundErrorsTest` CA4 |
+| CA5 | OK | `BackgroundErrorsTest` CA5, relecture de `createBackgroundReporter` |
+| CA6 | OK | `BackgroundErrorsTest` (5 cas + `finish()` en échec) ; QA : annulation de la portée pendant l'attente ⇒ `finish()` une fois |
+| CA7 | OK | `ServiceTickResilienceTest` |
+| CA8 | OK si l'échec précède l'écriture ; **KO en échec partiel** (BUG-065) | `StartSessionFailureTest` ; sonde QA sur `LiveSessionController` |
+| CA9 | OK | `BackgroundScopeGuardTest` ; sonde dans `src/main` détectée ; QA : formes multilignes, `start =`, `context =`, `launchUntilFinished` (`BackgroundErrorsQaTest`) |
+| CA10 | OK | `robolectric.properties`, sonde Robolectric en échec comme attendu, `LiveSessionViewModelTest` strict |
+| CA11 | OK | diff des fichiers de build et du manifeste vide |
+| CA12 | OK, avec 1 échec instable préexistant (BUG-064) | `spotlessCheck lint test assembleDebug` vert (2 passes) ; `:app:testDebugUnitTest --rerun-tasks` : passe 1 = 802 tests, 1 échec `LiveReadyQaTest` (BUG-064, sans lien avec 044, classe seule verte 4 fois sur 4) ; passe 2 = 805 tests, 0 échec, 44 ignorés |
+| CA13 | OK | `docs/architecture.md` §9 « Traitements de fond », ADR 007 « accepté » avec P1 à P3 |
+| CA14 | **non vérifié** (appareil S25 non utilisé dans cette passe) | |

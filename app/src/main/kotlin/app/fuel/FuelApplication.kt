@@ -47,9 +47,10 @@ open class FuelApplication : Application() {
  * Ticket 015 : le PoC des rappels (ticket 002) laissait une séance de test (`reminder_poc.xml`) et son journal CSV
  * (`files/reminders/`) ; ils ne servent plus et ne sont plus exclus des sauvegardes.
  *
- * BUG-053 : simple ménage, il ne doit **jamais** lever. Lancé dans `appScope` (sans gestionnaire d'exceptions), un
- * échec (fichier verrouillé, contexte indisponible…) ferait planter l'appli au démarrage ; sous Robolectric, il
- * tombait dans un test suivant (`UncaughtExceptionsBeforeTest`). Les restes seront supprimés au prochain démarrage.
+ * BUG-053 : simple ménage, il ne doit **jamais** lever. Lancé dans `appScope` sous le nom `poc-cleanup` ; depuis le
+ * ticket 044 (ADR 007), un échec y serait signalé par le gestionnaire commun sans planter, mais compterait comme une
+ * erreur de fond (message en debug, échec des tests Robolectric stricts). Un échec attendu (fichier verrouillé,
+ * contexte indisponible…) est donc rattrapé ici ; les restes seront supprimés au prochain démarrage.
  *
  * @return `true` si le ménage s'est fait sans erreur.
  */
