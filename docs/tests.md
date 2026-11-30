@@ -1527,9 +1527,34 @@ Suite complète `spotlessCheck lint test assembleDebug` : **verte**, aucun éche
 - Aucun essai sur appareil (S25).
 - Captures 043 : validation par le porteur à faire.
 
-## 32. Filet de sécurité des traitements de fond (044) — CA1 à CA14
+## 32. Ravito : « Proposer un plan » devient « Réinitialiser » (046) — CA1 à CA5
 
 ### 32.1 Cas de test
+
+| ID | Vérification | Moyen | Résultat (30/11/2026) |
+|---|---|---|---|
+| Q-RZ1 | Après « Proposer un plan », le bouton affiche « Réinitialiser » (icône décorative + libellé), aide tutoyée, cible ≥ 48 dp | `FuelingScreenTest`, `FuelingResetQaTest` (`assertHeightIsAtLeast(48.dp)`), captures | OK |
+| Q-RZ2 | « Réinitialiser » : plan vide, raisons de la proposition effacées, jauges à 0, sans confirmation | `FuelingViewModelTest`, `FuelingScreenTest` | OK |
+| Q-RZ3 | Plan proposé retouché (+ / −, ajout) ⇒ reste « Réinitialiser » ; vidé à la main ⇒ « Proposer un plan », un ajout ensuite n'en refait pas une proposition | `FuelingViewModelTest` | OK |
+| Q-RZ4 | Proposer → réinitialiser → proposer à nouveau : même plan, mêmes raisons, « Réinitialiser » revient ; rien en base ; pas de modification non enregistrée quand la séance n'avait pas de plan | `FuelingResetQaTest` | OK |
+| Q-RZ5 | Séance au plan enregistré → proposer → réinitialiser → retour ⇒ dialogue « Quitter sans enregistrer le plan ? » ; « Quitter » ⇒ la séance garde son plan | `FuelingResetQaTest` | OK |
+| Q-RZ6 | Même cas → « Enregistrer le plan » ⇒ plan vide en base, plus de modification, retour direct sans dialogue | `FuelingResetQaTest` | OK |
+| Q-RZ7 | Rotation (composition recréée, ViewModel conservé) : « Réinitialiser » et son aide toujours affichés | `FuelingResetQaTest` (`StateRestorationTester`) | OK |
+| Q-RZ8 | Mort du processus : indicateur restauré avec le plan ; après réinitialisation, restauré à faux | `FuelingViewModelTest` | OK |
+| Q-RZ9 | Appliquer un modèle ⇒ « Proposer un plan » (choix à valider par le porteur) | `FuelingViewModelTest` | OK |
+| Q-RZ10 | Produit du plan proposé modifié dans Produits (BUG-031) : lignes à jour, « Réinitialiser » et raisons gardés | `FuelingResetQaTest` | OK |
+| Q-RZ11 | Séance démarrée (`RUNNING`) : réinitialiser ne permet pas d'enregistrer, la base est inchangée | `FuelingResetQaTest` | OK |
+| Q-RZ12 | Mode clair et sombre | `FuelingResetCaptureTest` (6 captures `046-*`) | OK, relues (sombre) |
+| Q-RZ13 | `spotlessCheck lint test assembleDebug` | Gradle | OK |
+
+### 32.2 Non vérifié
+
+- Aucun essai sur appareil (S25).
+- Captures 046 (non versionnées) : validation par le porteur à faire.
+
+## 33. Filet de sécurité des traitements de fond (044) — CA1 à CA14
+
+### 33.1 Cas de test
 
 | ID | Vérification | Moyen | Résultat (30/11/2026) |
 |---|---|---|---|
@@ -1551,11 +1576,11 @@ Suite complète `spotlessCheck lint test assembleDebug` : **verte**, aucun éche
 | Q-BG16 | Tests Robolectric stricts : une erreur de fond inattendue fait échouer le test | sonde QA `QaProbeStrictTest` (retirée) | OK (`Erreur de fond inattendue dans « qa-probe »`) |
 | Q-BG17 | Aucune dépendance, permission ni envoi réseau | diff `libs.versions.toml`, `build.gradle.kts`, manifeste | OK (vide) |
 
-### 32.2 Limites connues (non bloquantes)
+### 33.2 Limites connues (non bloquantes)
 - Garde-fou textuel : `//` ou `/*` dans une chaîne pris pour un commentaire (faux négatifs possibles) ; `MainScope()` et alias de `appScope` non détectés.
 - Tests stricts : une erreur de fond survenue après la fin d'un test est perdue sans échec.
 
-### 32.3 Non vérifié
+### 33.3 Non vérifié
 - CA14 sur appareil (S25, mode dégradé, `adb logcat -s FuelBackground` vide).
 - Suite : `spotlessCheck lint test assembleDebug` verte ; `--rerun-tasks` : 805 tests, 0 échec (passe 2) ; passe 1 : 1 échec instable `LiveReadyQaTest` (BUG-064).
 - Toast de debug réel sur appareil.

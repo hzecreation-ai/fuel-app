@@ -84,9 +84,17 @@ data class FuelingUiState(
     val messageSkipped: Int = 0,
     val parameters: EngineParameters = EngineParameters.DEFAULT,
     /** La séance a des horaires enregistrés (prises `PENDING`) : réenregistrer le plan les recalcule (revue 014). */
-    val hasPendingSchedule: Boolean = false
+    val hasPendingSchedule: Boolean = false,
+    /** Le plan en cours vient de « Proposer un plan » (ticket 046), retouché ou non depuis. */
+    val proposed: Boolean = false
 ) {
     val hasUnsavedChanges: Boolean get() = !loading && lines != savedLines
+
+    /**
+     * Ticket 046 : le bouton « Proposer un plan » devient « Réinitialiser » tant que le plan proposé n'est pas vide,
+     * même retouché à la main (CA3).
+     */
+    val showReset: Boolean get() = proposed && lines.isNotEmpty()
 
     /** Produits qu'on peut ajouter au plan : ceux de l'utilisateur, jamais les modèles (ticket 029, CA1). */
     val ownProducts: List<ProductEntity> get() = library.filterNot { it.isBuiltIn }
@@ -177,6 +185,7 @@ class FuelingViewModel(
                 savedLines = savedLines,
                 hasPendingSchedule = details.intakes.any { intake -> intake.status == IntakeStatus.PENDING },
                 lines = restored ?: savedLines,
+                proposed = restored != null && savedState.get<Boolean>(KEY_PROPOSED) == true,
                 parameters = parameters
             )
         }
@@ -250,9 +259,19 @@ class FuelingViewModel(
         runCatching { PersistenceJson.decodeFromString(ListSerializer(PlanItem.serializer()), it) }.getOrNull()
     }
 
-    private fun setLines(lines: List<PlanItem>, issues: List<ProposalIssue> = emptyList()) {
-        _state.update { it.copy(lines = lines, issues = issues) }
+    /**
+     * [proposed] : par défaut, l'origine « proposée » est gardée tant que le plan n'est pas vide (ticket 046, CA3) ;
+     * gardée avec le plan dans [savedState] (mort du processus).
+     */
+    private fun setLines(
+        lines: List<PlanItem>,
+        issues: List<ProposalIssue> = emptyList(),
+        proposed: Boolean = _state.value.proposed
+    ) {
+        val keepProposed = proposed && lines.isNotEmpty()
+        _state.update { it.copy(lines = lines, issues = issues, proposed = keepProposed) }
         savedState[KEY_LINES] = PersistenceJson.encodeToString(ListSerializer(PlanItem.serializer()), lines)
+        savedState[KEY_PROPOSED] = keepProposed
         evaluate()
     }
 
@@ -303,12 +322,19 @@ class FuelingViewModel(
                 val lines = result.value.lines.mapNotNull { line ->
                     byKey[line.item.id]?.let { it.copy(quantity = FuelingPlanOps.roundFor(it, line.quantity)) }
                 }
-                setLines(lines, result.value.issues)
+                setLines(lines, result.value.issues, proposed = true)
             }
 
             is EngineResult.Invalid -> _state.update { it.copy(planErrors = result.errors) }
         }
     }
+
+    /**
+     * « Réinitialiser » (ticket 046, CA2) : vide le plan en cours, immédiatement et sans confirmation (décision du
+     * porteur) ; jauges à zéro, raisons de la proposition effacées. Rien n'est écrit en base avant « Enregistrer »
+     * (CA4) ; le bouton redevient « Proposer un plan ».
+     */
+    fun reset() = setLines(emptyList(), proposed = false)
 
     /**
      * Enregistre le plan dans la séance (`replacePlan`) ; l'échéancier viendra du ticket 014. Refusé si le moteur
@@ -352,7 +378,8 @@ class FuelingViewModel(
             library[item.productId]?.let { PlanItem.of(it, item.quantity) }
         }
         val skipped = template.items.size - lines.size
-        setLines(lines)
+        // Le plan vient du modèle, plus de la proposition : le bouton redevient « Proposer un plan » (ticket 046).
+        setLines(lines, proposed = false)
         notify(FuelingMessage.TEMPLATE_APPLIED, skipped = skipped)
     }
 
@@ -384,6 +411,7 @@ class FuelingViewModel(
 
     private companion object {
         const val KEY_LINES = "fueling_lines"
+        const val KEY_PROPOSED = "fueling_proposed"
         const val MINUTES_PER_HOUR = 60.0
 
         /** Écarts tolérés entre cibles recalculées et enregistrées (arrondis d'affichage). */
