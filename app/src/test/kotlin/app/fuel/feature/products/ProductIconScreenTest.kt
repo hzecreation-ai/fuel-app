@@ -107,7 +107,7 @@ class ProductIconScreenTest {
             .performClick()
             .assertIsSelected()
         composeRule.onNodeWithContentDescription(iconCell(ProductIcon.GEL)).assertIsNotSelected()
-        composeRule.onNodeWithContentDescription(accentCell(ProductAccent.OCHRE)).performScrollTo()
+        composeRule.onNodeWithContentDescription(accentCell(ProductAccent.TEAL)).performScrollTo()
             .assertWidthIsAtLeast(48.dp)
             .assertHeightIsAtLeast(48.dp)
             .performClick()
@@ -117,7 +117,7 @@ class ProductIconScreenTest {
         composeRule.waitUntil(5_000) { exited }
         val saved = runBlocking { repository.products.first() }.single { !it.isBuiltIn }
         assertEquals(ProductIcon.CAFFEINE, saved.icon)
-        assertEquals(ProductAccent.OCHRE, saved.accent)
+        assertEquals(ProductAccent.TEAL, saved.accent)
     }
 
     @Test

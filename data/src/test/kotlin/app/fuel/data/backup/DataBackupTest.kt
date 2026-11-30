@@ -139,7 +139,7 @@ class DataBackupTest {
                 fructoseRatio = 0.8,
                 isFavorite = true,
                 icon = ProductIcon.FLASK,
-                accent = ProductAccent.OCHRE
+                accent = ProductAccent.TEAL
             )
         )
         val drink = products.add(

@@ -39,7 +39,7 @@ object TimelineFixtures {
             carbsG = 25.0,
             caffeineMg = 75.0,
             iconName = ProductIcon.CAFFEINE.name,
-            accentName = ProductAccent.OCHRE.name
+            accentName = ProductAccent.TEAL.name
         ),
         1.0
     )
