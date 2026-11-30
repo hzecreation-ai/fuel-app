@@ -135,7 +135,6 @@
     <string name="product_stock_section">Stock</string>
     <string name="product_stock_intro">Chaque prise marquée « Pris » le décompte. Laisse vide si tu ne veux pas le suivre.</string>
     <string name="product_stock">En stock (unités) — facultatif</string>
-    <string name="product_stock_drink">En stock (contenants) — facultatif</string>
     <string name="product_stock_help">Corrige-le quand tu veux.</string>
     <string name="product_stock_threshold">Seuil d\'alerte — facultatif</string>
     <string name="product_stock_threshold_help">« Stock bas » s\'affiche quand il en reste autant ou moins.</string>

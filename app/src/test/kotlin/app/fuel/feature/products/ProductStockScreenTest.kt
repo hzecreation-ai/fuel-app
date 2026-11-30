@@ -117,7 +117,7 @@ class ProductStockScreenTest {
     }
 
     @Test
-    fun `a drink counts its stock in containers`() {
+    fun `a drink has no stock section in the editor (owner decision)`() {
         val form = ProductForm(name = "Boisson", type = ProductType.DRINK, carbsText = "40", volumeText = "500")
         composeRule.setContent {
             FuelTheme {
@@ -131,6 +131,26 @@ class ProductStockScreenTest {
                 )
             }
         }
-        composeRule.onNodeWithText("En stock (contenants) — facultatif").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Favori").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("En stock (unités) — facultatif").assertDoesNotExist()
+        composeRule.onNodeWithText("Seuil d'alerte — facultatif").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Ajouter un achat au stock").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a drink shows neither stock nor badge in the list, even with a stale stock`() {
+        val drink = product(
+            6,
+            "Boisson iso",
+            stock = 0.0,
+            threshold = 2.0
+        ).copy(type = ProductType.DRINK, volumeMl = 500.0)
+        val state = ProductListUiState.of(listOf(drink))
+        composeRule.setContent {
+            FuelTheme { ProductListContent(state, onAdd = { _, _ -> }, onOpen = {}, onFavoriteChange = { _, _ -> }) }
+        }
+        composeRule.onNodeWithTag(PRODUCT_LIST_TAG).performScrollToNode(hasText("Boisson iso"))
+        assertEquals(0, composeRule.onAllNodesWithText("en stock", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("Épuisé").fetchSemanticsNodes().size)
     }
 }

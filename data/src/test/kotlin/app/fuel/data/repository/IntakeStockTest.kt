@@ -200,6 +200,36 @@ class IntakeStockTest {
         assertEquals(24.0, stockOf(gel)!!, 0.0)
     }
 
+    @Test
+    fun `a drink never has a stock and is never counted, even in a mixed intake (owner decision)`() = runTest {
+        val gel = product("Gel", stock = 10.0)
+        val drink = product("Boisson", stock = 4.0, type = ProductType.DRINK)
+        // Créée sans stock, et le stock ne s'écrit pas à la main.
+        assertNull(stockOf(drink))
+        assertFalse(products.setStock(drink, 4.0))
+        // Même une ligne qui en aurait un (ancienne donnée) n'est pas décomptée.
+        db.openHelper.writableDatabase.execSQL("UPDATE product SET stock = 4.0 WHERE id = $drink")
+        val (_, intakes) = session(SessionStatus.RUNNING, listOf(gel to 1.0, drink to 0.5))
+
+        sessions.setIntakeStatus(intakes[0], IntakeStatus.TAKEN)
+        assertEquals(9.0, stockOf(gel)!!, 0.0)
+        assertEquals(4.0, stockOf(drink)!!, 0.0)
+        sessions.setIntakeStatus(intakes[0], IntakeStatus.SKIPPED)
+        assertEquals(10.0, stockOf(gel)!!, 0.0)
+        assertEquals(4.0, stockOf(drink)!!, 0.0)
+    }
+
+    @Test
+    fun `a product changed into a drink loses its stock and threshold`() = runTest {
+        val id = products.add(
+            ProductEntity(name = "Iso", type = ProductType.OTHER, carbsG = 30.0, stock = 6.0, stockAlertThreshold = 2.0)
+        )
+        assertTrue(products.update(products.get(id)!!.copy(type = ProductType.DRINK, volumeMl = 500.0)))
+        val drink = products.get(id)!!
+        assertNull(drink.stock)
+        assertNull(drink.stockAlertThreshold)
+    }
+
     private companion object {
         const val NOW = 1_700_000_000_000L
     }

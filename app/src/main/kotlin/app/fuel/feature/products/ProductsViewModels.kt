@@ -261,7 +261,7 @@ class ProductEditorViewModel(
                         check(repository.update(product)) { "Not updated" }
                         // Ticket 049 : le stock ne s'écrit que s'il a été changé ici ; sinon le décompte fait par une
                         // prise pendant que l'éditeur était ouvert serait écrasé par la valeur lue à l'ouverture.
-                        if (form.stockText != current.savedForm?.stockText) {
+                        if (form.tracksStock && form.stockText != current.savedForm?.stockText) {
                             check(repository.setStock(product.id, product.stock)) { "Stock not updated" }
                         }
                     }

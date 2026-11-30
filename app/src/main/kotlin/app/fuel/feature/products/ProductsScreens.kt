@@ -251,7 +251,9 @@ private fun ProductRow(
             Column {
                 Text(productSummary(product))
                 // Ticket 049, CA3 : stock sous le produit, « Stock bas » / « Épuisé » en toutes lettres.
-                if (!product.isBuiltIn) StockLine(product.stock, product.stockAlertThreshold)
+                if (!product.isBuiltIn && Stock.tracks(product.type)) {
+                    StockLine(product.stock, product.stockAlertThreshold)
+                }
             }
         },
         trailingContent = {
@@ -696,7 +698,8 @@ private fun ProductFields(
         checked = form.isFavorite,
         onCheckedChange = { checked -> onEdit { it.copy(isFavorite = checked) } }
     )
-    StockFields(form, onEdit)
+    // Décision du porteur (ticket 049) : pas de stock pour une boisson.
+    if (form.tracksStock) StockFields(form, onEdit)
 }
 
 /**
@@ -720,7 +723,7 @@ private fun StockFields(form: ProductForm, onEdit: ((ProductForm) -> ProductForm
     DecimalField(
         value = form.stockText,
         onValueChange = { text -> onEdit { it.copy(stockText = text) } },
-        labelRes = if (form.type == ProductType.DRINK) R.string.product_stock_drink else R.string.product_stock,
+        labelRes = R.string.product_stock,
         helpRes = R.string.product_stock_help,
         error = form.stockError,
         rangeErrorRes = R.string.product_error_stock_range

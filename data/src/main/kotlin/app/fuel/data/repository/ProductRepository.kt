@@ -18,15 +18,19 @@ class ProductRepository(private val dao: ProductDao, private val clock: () -> Lo
 
     suspend fun get(id: Long): ProductEntity? = dao.getById(id)
 
-    /** Crée un produit de l'utilisateur, avec son stock et son seuil éventuels (ticket 049) ; retourne son identifiant. */
+    /**
+     * Crée un produit de l'utilisateur, avec son stock et son seuil éventuels (ticket 049 ; jamais pour une boisson,
+     * décision du porteur) ; retourne son identifiant.
+     */
     suspend fun add(product: ProductEntity): Long = dao.insert(
         product.copy(
             id = 0,
             isBuiltIn = false,
             builtInKey = null,
             deletedAt = null,
-            stock = product.stock?.let(Stock::normalize),
-            stockAlertThreshold = product.stockAlertThreshold?.let(Stock::normalize)
+            stock = product.stock?.takeIf { Stock.tracks(product.type) }?.let(Stock::normalize),
+            stockAlertThreshold = product.stockAlertThreshold?.takeIf { Stock.tracks(product.type) }
+                ?.let(Stock::normalize)
         )
     )
 

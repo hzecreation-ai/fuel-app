@@ -45,12 +45,15 @@ interface ProductDao {
      *
      * Le stock n'est pas modifié ici (ticket 049) : il est décompté par les prises pendant que l'éditeur est ouvert,
      * et ne s'écrit que s'il a été changé à la main ([setStock]). Le seuil d'alerte, lui, n'est jamais décompté.
+     * Une boisson n'a ni stock ni seuil (décision du porteur, ticket 049) : passer en boisson les efface.
      */
     @Query(
         """
         UPDATE product SET name = :name, type = :type, carbsG = :carbsG, sodiumMg = :sodiumMg,
             volumeMl = :volumeMl, caffeineMg = :caffeineMg, fructoseRatio = :fructoseRatio, isFavorite = :isFavorite,
-            icon = :icon, accent = :accent, stockAlertThreshold = :stockAlertThreshold
+            icon = :icon, accent = :accent,
+            stock = CASE WHEN :type = 'DRINK' THEN NULL ELSE stock END,
+            stockAlertThreshold = CASE WHEN :type = 'DRINK' THEN NULL ELSE :stockAlertThreshold END
         WHERE id = :id AND isBuiltIn = 0 AND deletedAt IS NULL
         """
     )
@@ -71,9 +74,11 @@ interface ProductDao {
 
     /**
      * Stock corrigé à la main (ticket 049, CA1–CA2) : `null` = non suivi. Seulement pour un produit de l'utilisateur
-     * non supprimé ; retourne le nombre de lignes modifiées.
+     * non supprimé, jamais pour une boisson ; retourne le nombre de lignes modifiées.
      */
-    @Query("UPDATE product SET stock = :stock WHERE id = :id AND isBuiltIn = 0 AND deletedAt IS NULL")
+    @Query(
+        "UPDATE product SET stock = :stock WHERE id = :id AND isBuiltIn = 0 AND deletedAt IS NULL AND type != 'DRINK'"
+    )
     suspend fun setStock(id: Long, stock: Double?): Int
 
     /** Favori d'un produit de l'utilisateur ; sans effet sur un générique (modèle, ticket 029 CA1). */

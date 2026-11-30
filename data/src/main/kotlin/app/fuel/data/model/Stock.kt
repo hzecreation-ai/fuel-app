@@ -21,7 +21,13 @@ data class IntakePortion(val productId: Long, val quantity: Double, val deducted
 
 /** Calculs purs du stock des produits (ticket 049) ; testés sans Android. */
 object Stock {
-    /** Précision gardée en base : 6 décimales, assez pour un tiers de bidon. */
+    /**
+     * Un produit de ce type peut avoir un stock : tous sauf la boisson (décision du porteur du 30/11/2026). Une boisson
+     * n'est jamais décomptée, même dans une prise mixte.
+     */
+    fun tracks(type: ProductType): Boolean = type != ProductType.DRINK
+
+    /** Précision gardée en base : 6 décimales, assez pour une fraction d'unité. */
     private const val SCALE = 1_000_000.0
 
     /**

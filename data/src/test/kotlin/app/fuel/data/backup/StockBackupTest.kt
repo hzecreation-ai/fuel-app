@@ -122,6 +122,19 @@ class StockBackupTest {
         assertEquals(listOf(IntakePortion(10, 2.0, deducted = null)), portions)
     }
 
+    @Test
+    fun `a stock on a drink is ignored on import, the file is still accepted (owner decision)`() {
+        val drinkFile = edit(encode(), product = {
+            it["type"] = JsonPrimitive("DRINK")
+            it["volumeMl"] = JsonPrimitive(500.0)
+            it["stock"] = JsonPrimitive(-3.0)
+        })
+        val drink = valid(drinkFile).products.single()
+        assertEquals(ProductType.DRINK, drink.type)
+        assertNull(drink.stock)
+        assertNull(drink.stockAlertThreshold)
+    }
+
     private companion object {
         val invalid = BackupCheck.Invalid(BackupError.INVALID)
     }

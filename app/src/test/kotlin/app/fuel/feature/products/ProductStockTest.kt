@@ -96,6 +96,34 @@ class ProductStockTest {
     }
 
     @Test
+    fun `a drink has no stock, switching to drink clears it (owner decision)`() {
+        val gelWithStock = gelForm.copy(stockText = "12", stockThresholdText = "3")
+        val drink = gelWithStock.copy(volumeText = "500").withType(ProductType.DRINK)
+        assertEquals("", drink.stockText)
+        assertEquals("", drink.stockThresholdText)
+        assertFalse(drink.tracksStock)
+        // Une saisie restée invalide sur une boisson ne bloque pas l'enregistrement et n'est pas écrite.
+        val stale = drink.copy(stockText = "-5", stockThresholdText = "abc")
+        assertTrue(stale.isValid)
+        assertNull(stale.toEntity().stock)
+        assertNull(stale.toEntity().stockAlertThreshold)
+    }
+
+    @Test
+    fun `editing a product into a drink erases its stock in the database`() {
+        val id = runBlocking { repository.add(gelForm.copy(stockText = "10", stockThresholdText = "3").toEntity()) }
+        val viewModel = editor(productId = id)
+        ready(viewModel)
+        viewModel.edit { it.copy(volumeText = "500").withType(ProductType.DRINK) }
+        viewModel.save()
+        finished(viewModel)
+        val saved = runBlocking { repository.get(id)!! }
+        assertEquals(ProductType.DRINK, saved.type)
+        assertNull(saved.stock)
+        assertNull(saved.stockAlertThreshold)
+    }
+
+    @Test
     fun `a saved product reopens with its stock and threshold`() {
         val product = ProductEntity(name = "Gel", type = ProductType.GEL, carbsG = 25.0, stock = 2.666667)
         val form = ProductForm.from(product.copy(stockAlertThreshold = 3.0))

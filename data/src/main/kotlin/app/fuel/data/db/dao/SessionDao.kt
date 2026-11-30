@@ -209,7 +209,7 @@ abstract class SessionDao {
     // --- Stock des produits (ticket 049) ---
 
     /** Stock suivi d'un produit de l'utilisateur ; `null` si non suivi, générique ou absent. */
-    @Query("SELECT stock FROM product WHERE id = :productId AND isBuiltIn = 0")
+    @Query("SELECT stock FROM product WHERE id = :productId AND isBuiltIn = 0 AND type != 'DRINK'")
     protected abstract suspend fun stockOf(productId: Long): Double?
 
     @Query("UPDATE product SET stock = :stock WHERE id = :productId AND stock IS NOT NULL")

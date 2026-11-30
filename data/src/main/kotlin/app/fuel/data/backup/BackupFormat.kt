@@ -176,8 +176,9 @@ internal data class BackupProduct(
         fructoseRatio = fructoseRatio,
         icon = ProductIcon.fromName(icon),
         accent = ProductAccent.fromName(accent),
-        stock = stock,
-        stockAlertThreshold = stockAlertThreshold
+        // Décision du porteur (ticket 049) : un stock sur une boisson est ignoré, sans refuser le fichier.
+        stock = stock.takeIf { Stock.tracks(type) },
+        stockAlertThreshold = stockAlertThreshold.takeIf { Stock.tracks(type) }
     )
 
     companion object {

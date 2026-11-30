@@ -4,6 +4,7 @@ import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.ProductAccent
 import app.fuel.data.model.ProductIcon
 import app.fuel.data.model.ProductType
+import app.fuel.data.model.Stock
 import app.fuel.engine.EngineParameters
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -213,9 +214,14 @@ data class ProductForm(
     val fructoseRatioError: ProductFieldError?
         get() = if (fields.fructoseRatio) parseRatio(fructoseRatioText).error else null
 
-    val stockError: ProductFieldError? get() = parse(stockText, ProductLimits.STOCK).error
+    /** Stock suivi possible : tout type sauf la boisson (décision du porteur, ticket 049). */
+    val tracksStock: Boolean get() = Stock.tracks(type)
 
-    val stockThresholdError: ProductFieldError? get() = parse(stockThresholdText, ProductLimits.STOCK).error
+    val stockError: ProductFieldError?
+        get() = if (tracksStock) parse(stockText, ProductLimits.STOCK).error else null
+
+    val stockThresholdError: ProductFieldError?
+        get() = if (tracksStock) parse(stockThresholdText, ProductLimits.STOCK).error else null
 
     val isValid: Boolean
         get() = listOf(
@@ -278,7 +284,15 @@ data class ProductForm(
         } else {
             this
         }
-        return base.copy(type = newType)
+        // Décision du porteur (ticket 049) : pas de stock pour une boisson ; passer en boisson l'efface.
+        val stockCleared = if (newType ==
+            ProductType.DRINK
+        ) {
+            base.copy(stockText = "", stockThresholdText = "")
+        } else {
+            base
+        }
+        return stockCleared.copy(type = newType)
     }
 
     /**
@@ -313,8 +327,8 @@ data class ProductForm(
             isFavorite = isFavorite,
             icon = icon,
             accent = accent,
-            stock = parse(stockText, ProductLimits.STOCK).value,
-            stockAlertThreshold = parse(stockThresholdText, ProductLimits.STOCK).value
+            stock = if (tracksStock) parse(stockText, ProductLimits.STOCK).value else null,
+            stockAlertThreshold = if (tracksStock) parse(stockThresholdText, ProductLimits.STOCK).value else null
         )
     }
 
