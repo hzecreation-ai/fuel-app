@@ -980,7 +980,10 @@ QA du 29/11/2026, branche `feature/030-frise-ravito` (7c4da2c). Tests du dévelo
 - BUG-034 : mêmes effets présumés après « Ajouter une prise », « Recalculer les horaires » et « Déplacer » depuis la liste (même cause, non testés un par un).
 - Captures `030-*.png` relues (clair / sombre, détail ouvert) ; validation par le porteur à faire (CA4).
 - Émulateur / appareil réel : non lancés (défilement au doigt, gants).
-- `IntervalsDirectResultTest` (échec intermittent `UncaughtExceptionsBeforeTest` signalé par le dev) : non reproduit en 3 exécutions complètes.
+- `IntervalsDirectResultTest` (échec intermittent `UncaughtExceptionsBeforeTest` signalé par le dev) : non reproduit en 3 exécutions complètes ; causes traitées par BUG-036 (ViewModels non arrêtés, corrigé PR #22).
+- BUG-053 (30/11/2026, revue + QA) : deux nouvelles causes d'instabilité depuis les tests sur plusieurs JVM (PR #30). (1) `UncaughtExceptionsBeforeTest` dans `ProfileScreenTest`, venu de `FuelApplication.removePocLeftovers` exécuté après le démontage de l'appli d'un test précédent : le ménage ne lève plus (`try/catch`, journalisé), couvert par `PocLeftoversTest` (3 cas, dont contexte inutilisable `ContextWrapper(null)`). (2) Vignette « Sweet spot 3x15 » introuvable dans `IntervalsPickQaTest` : la liste était lue avant la première émission de Room ; les 11 ouvertures de la liste (`IntervalsPickQaTest`, `IntervalsPickTest`, `IntervalsCaptureTest`) passent par `openIntervalsList(vm)` (`waitUntil` 5 s sur `upcoming.available`), aucune assertion retirée. Vérifié : `spotlessCheck lint test assembleDebug` vert, 2 passes complètes `--rerun-tasks` vertes (722 tests, 0 échec, 34 ignorés préexistants), aucune trace `UncaughtExceptionsBeforeTest`, « Exception in thread », « already-closed » ni « used concurrently » dans les rapports XML. Échecs d'origine non reproductibles à la demande : stabilité constatée, pas prouvée.
+- Règle (BUG-053) : un écran qui affiche un flux lu dans Room se lit après un `waitUntil` sur l'état du ViewModel, pas seulement après `waitForIdle`.
+- Hors périmètre BUG-053 : les autres lancements dans `appScope` (`MainActivity`, `LiveSessionService`, `ReminderReceivers`, `FuelApp`) n'ont pas de gestionnaire d'exceptions (à examiner par l'architecte).
 
 ## 18. Accueil revu (031) — CA1 à CA3
 
