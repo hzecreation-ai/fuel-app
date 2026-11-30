@@ -1,6 +1,6 @@
 # BUG-055 — Onglet « Accueil » sans effet après la duplication d'un produit (non reproduit)
 
-- **Statut** : en revue (branche `fix/BUG-055-accueil-apres-duplication`) — **non reproduit** ; signalé par le porteur sur le S25 (30/11/2026)
+- **Statut** : en revue (branche `fix/BUG-055-accueil-apres-duplication`) — constat **non reproduit** ; pistes B, A et C corrigées après décision (30/11/2026) ; signalé par le porteur sur le S25 (30/11/2026)
 - **Gravité** : majeure si confirmé (navigation bloquée)
 - **Lié à** : BUG-029 (changement d'onglet et dialogue « Quitter sans enregistrer ? »), 027 et 029 (éditeur de produit, « Dupliquer »), 038 (accueil)
 
@@ -22,36 +22,38 @@ Après avoir **créé un produit en dupliquant un autre** (« Dupliquer » dans 
 Écrire un test Compose couvrant les chemins 1 et 2 de bout en bout (`MainScaffold`). S'il échoue, corriger. Sinon, fermer comme non reproduit, avec la remarque sur le clavier.
 
 ## Analyse (30/11)
-**Non reproduit** : les 12 tests de bout en bout ci-dessous passent sur develop sans modification du code de l'appli.
+Le constat n'est **pas reproduit** : les tests de bout en bout des chemins 1 et 2 passent sur develop sans changement. La lecture du code et un test ont fait ressortir trois pistes (A, B, C), tranchées le 30/11 puis corrigées.
 
-### Tests ajoutés (non-régression) — `app/src/test/kotlin/app/fuel/ui/ProductDuplicateNavigationTest.kt`
-`MainScaffold` réel sous Robolectric, base du conteneur de l'appli (neuve à chaque test ; aucun ViewModel créé hors écran ni base fermée par le test, règle BUG-036 sans objet). Produit personnel « Gel maison BUG055 » créé avant chaque test.
-1. Produits → produit → Dupliquer → Créer le produit → Accueil ⇒ accueil, sans dialogue (piste 1).
-2. Dupliquer **sans modifier** → Accueil ⇒ accueil **directement** : une copie non modifiée est une simple consultation (règle du ticket 027, comme la copie d'un générique), donc pas de dialogue ; la pile Produits est gardée (l'éditeur de la copie revient avec l'onglet Produits), Produits retouché ⇒ liste, puis Accueil ⇒ accueil.
-3. Dupliquer **puis modifier** → Accueil ⇒ dialogue ; Annuler garde l'éditeur ; Continuer ⇒ accueil, copie non enregistrée et non restaurée ensuite (piste 2).
-4. Copie enregistrée, puis copie et original ouverts et refermés (flèche retour) → Accueil ⇒ accueil.
-5. Copie enregistrée puis rouverte, Accueil depuis l'éditeur ⇒ accueil.
-6. Après duplication : Historique, Réglages, puis Accueil ⇒ chaque écran s'affiche.
-7. Dupliquer et modifier → Historique ⇒ dialogue, Continuer ⇒ historique, puis Accueil ⇒ accueil.
-8. Rotation après Dupliquer, puis enregistrement et Accueil ⇒ accueil.
-9. Rotation après Dupliquer et modification ⇒ Accueil demande toujours confirmation, Continuer ⇒ accueil.
-10. Rotation une fois la copie enregistrée ⇒ Accueil ⇒ accueil.
-11. Sous-écran de l'accueil (« Nouvelle séance ») laissé pour l'onglet Produits, duplication enregistrée ⇒ 1er appui sur Accueil : le sous-écran laissé est rouvert ; 2e appui : accueil (voir piste B).
-12. « Créer le produit » puis « Accueil » aussitôt (horloge Compose arrêtée) ⇒ Accueil marche ensuite, la copie est dans la liste (voir piste C).
+- **Marqueur `unsaved` (piste 3 de la fiche)** : `TrackUnsaved` écrit `hasUnsavedChanges` à chaque composition et retire l'entrée quand elle quitte la composition. Après l'enregistrement, `finished` rend `hasUnsavedChanges` faux avant même la fermeture de l'éditeur ; l'onglet ne consulte que l'entrée courante. Après une rotation, la table est remplie de nouveau par les écrans. Pas de cas où elle reste vraie à tort.
+- **Dupliquer sans modifier** puis Accueil : pas de dialogue, par conception (copie non modifiée = simple consultation, ticket 027, comme la copie d'un générique) ; la pile Produits (éditeur de la copie) est gardée.
+- **A. Clavier (piste la plus probable du constat)** : `adjustResize` + bord à bord ; la barre d'onglets n'est pas remontée au-dessus du clavier. Après « Dupliquer », on renomme la copie : le clavier ouvert couvre la barre et l'appui sur « Accueil » tombe sur le clavier.
+- **B. Pile de l'onglet Accueil restaurée** (constaté en test) : `navigateToTab` restaurait la pile laissée dans l'onglet Accueil (`saveState`/`restoreState`). Un sous-écran de l'accueil ouvert avant de passer par Produits (Nouvelle séance, composition, « Tout voir »…) revenait au 1er appui sur Accueil ; il fallait un 2e appui pour l'accueil.
+- **C. Fermeture de l'éditeur** : après enregistrement, `onExit = { navController.popBackStack() }` dépilait l'entrée du dessus, quelle qu'elle soit. Un enregistrement fini pendant la transition vers un autre onglet aurait pu dépiler l'écran arrivé (l'accueil) à la place de l'éditeur. Non provoqué en test.
 
-### Lecture du code (`ui/FuelApp.kt`, `feature/products/`)
-- **Marqueur `unsaved` (piste 3)** : `TrackUnsaved` écrit `hasUnsavedChanges` à chaque composition et retire l'entrée quand elle quitte la composition. Après l'enregistrement, `finished` rend `hasUnsavedChanges` faux avant même la fermeture de l'éditeur ; l'onglet ne consulte que l'entrée **courante** (`currentBackStackEntry.id`) : une valeur restée sur une autre entrée est sans effet. Après une rotation, la table est recréée puis remplie de nouveau par les écrans. Pas de cas où elle reste vraie à tort.
-- **`saveState` / `restoreState` / `launchSingleTop`** : l'onglet n'est sans effet que si l'on est déjà à la racine de cet onglet (`launchSingleTop`, voulu). Depuis un sous-écran de l'onglet courant, `openTab` revient à sa racine (BUG-029). Depuis un autre onglet, `navigateToTab` **restaure la pile laissée dans l'onglet visé** (voir piste B).
-- **Dialogue** : `pendingTab` est sauvegardé (`rememberSaveable`) ; Annuler/Continuer le referment toujours.
-
-### Pistes restantes pour le constat du porteur
-- **A. Clavier (la plus probable)** : `adjustResize` + bord à bord ; la barre d'onglets n'est pas remontée au-dessus du clavier (`consumeWindowInsets` sur le contenu seulement). Après « Dupliquer », le porteur renomme en général la copie : le clavier ouvert couvre la barre, l'appui sur « Accueil » tombe sur le clavier et « ne fait rien ». Rien à corriger dans la navigation ; une amélioration possible (à arbitrer par le PO/designer) serait de fermer le clavier quand on touche hors d'un champ, ou après « Créer le produit ».
-- **B. Pile de l'onglet Accueil restaurée** : comportement voulu par `navigateToTab` (chaque onglet garde sa pile). Si un sous-écran de l'accueil était ouvert avant de passer par Produits (séance, composition, « Tout voir »…), le premier appui sur Accueil le rouvre au lieu de la racine ; un second appui ramène à l'accueil (test 11). Le porteur peut l'avoir perçu comme « Accueil ne ramène pas à l'accueil ». À trancher par le PO si l'onglet Accueil doit toujours ramener à sa racine (changement de comportement, hors de ce ticket).
-- **C. Enregistrement fini pendant la transition** (lecture seule, non reproduit) : la fermeture de l'éditeur après enregistrement (`ProductEditorRoute`, `onExit = { navController.popBackStack() }`) dépile **l'entrée du dessus**, quelle qu'elle soit. Si l'écriture se terminait alors que l'éditeur, déjà quitté par l'onglet Accueil, était encore composé (transition), l'accueil pourrait être dépilé à sa place. Le test 12 ne le provoque pas (moment exact de fin d'écriture non maîtrisé sous Robolectric). Durcissement possible, si le cas réapparaît : ne dépiler que si l'entrée de l'éditeur est encore la courante.
+## Décisions (30/11)
+- **B** (choix du chef de projet, le porteur n'a pas de préférence) : depuis un autre onglet, un appui sur **Accueil ramène toujours à la racine de l'accueil** ; la pile de l'onglet Accueil n'est plus restaurée. Le dialogue « Quitter sans enregistrer ? » est conservé. Les autres onglets gardent leur comportement (pile gardée et restaurée).
+- **A** (décision du porteur) : dans l'éditeur de produit, un appui hors d'un champ ferme le clavier ; il est aussi fermé à l'appui sur « Créer le produit » / « Enregistrer ». Généralisé aux autres formulaires (séance, profil…) par le composant commun `SubScreen`.
+- **C** : ne fermer l'éditeur que s'il est encore l'écran affiché.
 
 ## Correction
-Aucune modification du code de l'appli (non reproduit). Tests conservés comme non-régression.
+- `ui/FuelApp.kt`, `openTab` : onglet Accueil ⇒ `popBackStack("home", inclusive = false, saveState = …)` (l'accueil, destination de départ, est toujours en bas de la pile), plus de `restoreState` pour l'accueil. La pile de l'onglet quitté est gardée, sauf modifications abandonnées (Continuer) ou si c'est la pile de l'accueil elle-même. Quitter l'onglet Accueil pour un autre onglet ne sauvegarde plus sa pile (elle ne serait jamais restaurée). Autres onglets : inchangés (`navigateToTab`).
+- `ui/FuelApp.kt`, `NavController.popIfCurrent(entry)` : l'éditeur de produit se ferme seulement si son entrée est encore la courante (`currentBackStackEntry.id == entry.id`).
+- `ui/components/DismissKeyboard.kt` (nouveau) : `rememberDismissKeyboard()` (masque le clavier, retire le focus) et `Modifier.onTapOutside` (appui non consommé par un champ, un bouton ou un élément cliquable).
+- `ui/components/SubScreen.kt` : contenu de tous les sous-écrans avec `onTapOutside(dismissKeyboard)` ⇒ éditeur de produit, séance (nouvelle / modification), profil, ressenti, horaires, réglages.
+- `feature/products/ProductsScreens.kt` : « Créer le produit » / « Enregistrer » ferment le clavier avant d'enregistrer (utile aussi quand l'enregistrement est refusé : les erreurs sont visibles).
+
+## Tests
+- `app/src/test/kotlin/app/fuel/ui/ProductDuplicateNavigationTest.kt` (13 tests, `MainScaffold` réel sous Robolectric, base du conteneur de l'appli neuve à chaque test ; aucun ViewModel hors écran ni base fermée par le test, règle BUG-036 sans objet) : Dupliquer → Créer le produit → Accueil ; Dupliquer sans modifier → Accueil (pas de dialogue, éditeur de la copie restauré par l'onglet Produits) ; Dupliquer et modifier → Accueil (dialogue, Annuler, Continuer) ; copie et original rouverts/refermés ; Accueil depuis l'éditeur de la copie ; Historique et Réglages ; Dupliquer et modifier → Historique ; 3 cas de rotation ; **Nouvelle séance → Produits → duplication → Accueil ⇒ accueil dès le 1er appui** ; Nouvelle séance → Produits → Accueil, puis Produits → Accueil ; « Créer le produit » puis Accueil aussitôt.
+- `app/src/test/kotlin/app/fuel/ui/PopIfCurrentTest.kt` (3 tests) : éditeur au-dessus ⇒ fermé ; autre écran au-dessus ⇒ rien dépilé ; éditeur quitté pour la racine de l'accueil ⇒ l'accueil n'est pas dépilé.
+- `app/src/test/kotlin/app/fuel/ui/components/DismissKeyboardTest.kt` (3 tests) : appui sur un texte ⇒ fermeture ; appui sur le champ ⇒ il garde le focus ; appui sur un bouton ⇒ clic reçu, pas de fermeture par le conteneur. Limite : sous Robolectric la vue n'est jamais en mode tactile et Compose redonne aussitôt le focus au premier champ après `clearFocus()` ; la fermeture effective du clavier se vérifie sur l'appareil.
+- `FuelAppTest` (BUG-029) inchangé et vert.
 
 ## Comment tester
-- `./gradlew :app:testDebugUnitTest --tests "app.fuel.ui.ProductDuplicateNavigationTest"` (12 tests).
-- Sur l'appareil : Produits → un produit personnel → Dupliquer → renommer → **fermer le clavier** → Créer le produit → Accueil ⇒ accueil. Refaire sans fermer le clavier : l'appui sur la zone de la barre tombe sur le clavier (piste A).
+- `./gradlew :app:testDebugUnitTest --tests "app.fuel.ui.*"`.
+- Sur l'appareil :
+  1. Accueil → « Nouvelle séance » → onglet Produits → un produit personnel → Dupliquer → Créer le produit → **Accueil** ⇒ accueil dès le 1er appui.
+  2. Produits → un produit → Dupliquer → renommer (clavier ouvert) → toucher une zone vide ou un texte du formulaire ⇒ le clavier se ferme, la barre d'onglets est visible ; toucher un autre champ ⇒ le clavier reste.
+  3. Vider le nom → « Enregistrer » ⇒ clavier fermé, message d'erreur visible.
+  4. Modifier un produit puis toucher Accueil ⇒ dialogue « Quitter sans enregistrer ? », Continuer ⇒ accueil.
+  5. Produits → Dupliquer (sans modifier) → Accueil → Produits ⇒ l'éditeur de la copie est toujours là (les autres onglets gardent leur pile).
+  6. Même chose dans « Nouvelle séance » et « Profil sportif » : toucher hors d'un champ ferme le clavier.

@@ -44,6 +44,8 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -539,7 +541,9 @@ fun MainScaffold() {
                 TrackUnsaved(entry.id, viewModel.state.collectAsStateWithLifecycle().value.hasUnsavedChanges, unsaved)
                 ProductEditorRoute(
                     viewModel,
-                    onExit = { navController.popBackStack() }
+                    // BUG-055 : l'enregistrement peut finir après un changement d'onglet (éditeur encore composé
+                    // pendant la transition) : on ne dépile que si l'éditeur est encore l'écran affiché.
+                    onExit = { navController.popIfCurrent(entry) }
                 )
             }
             composable(
@@ -769,13 +773,29 @@ private fun intervalsSessionRoute(eventId: String): String =
 /**
  * Onglet touché dans la barre du bas (BUG-029) : depuis un sous-écran de ce même onglet, retour à sa racine ;
  * sinon changement d'onglet. [discard] : modifications abandonnées, la pile quittée n'est pas gardée.
+ *
+ * BUG-055 : l'onglet Accueil ramène **toujours** à la racine de l'accueil, sa pile n'est jamais restaurée. Elle
+ * n'est donc pas gardée quand on la quitte pour un autre onglet ; les autres onglets gardent la leur.
  */
 private fun openTab(navController: NavHostController, destination: TopLevelDestination, discard: Boolean) {
     val route = navController.currentBackStackEntry?.destination?.route
+    val home = TopLevelDestination.HOME.route
+    val inHomeTab = route == home || route?.startsWith("$home/") == true
+    if (destination == TopLevelDestination.HOME) {
+        // L'accueil, destination de départ, est toujours en bas de la pile : on dépile jusqu'à lui. La pile de
+        // l'onglet quitté est gardée (restaurée en y revenant), sauf modifications abandonnées.
+        val popped = navController.popBackStack(home, inclusive = false, saveState = !discard && !inHomeTab)
+        if (!popped && route != home) navController.navigate(home) { launchSingleTop = true }
+        return
+    }
     val inSubScreen = route?.startsWith(destination.route + "/") == true
     if (inSubScreen && navController.popBackStack(destination.route, inclusive = false)) return
-    navigateToTab(navController, destination, saveState = !discard && !inSubScreen)
+    navigateToTab(navController, destination, saveState = !discard && !inSubScreen && !inHomeTab)
 }
+
+/** Ferme l'écran [entry] s'il est encore celui du dessus ; sinon rien (BUG-055). */
+internal fun NavController.popIfCurrent(entry: NavBackStackEntry): Boolean =
+    currentBackStackEntry?.id == entry.id && popBackStack()
 
 /**
  * Onglet principal (barre du bas) : une seule instance, état de l'onglet restauré.
