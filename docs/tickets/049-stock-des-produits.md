@@ -12,6 +12,8 @@ Dans le menu Produits, l'athlète connaît son **stock** de chaque produit et su
 - **Réapprovisionnement** : un **seuil d'alerte par produit** affiche un badge « Stock bas » quand le stock passe sous ce seuil. Pas de liste de courses, ni d'historique des achats, ni d'alerte avant séance pour le moment.
 - **Boissons** : **pas de gestion de stock pour les boissons**. Pour un produit de type boisson : ni section Stock ni seuil dans l'éditeur, ni « X en stock » ni badge dans la liste, aucun décompte (y compris dans une prise mixte) ; à l'import, un stock sur une boisson est ignoré sans refuser le fichier. Un produit qui passe au type boisson perd son stock et son seuil.
 - **Suppression d'une séance** : supprimer une séance **ne rend pas** le stock (ce qui a été pris est consommé).
+- **Retrait partiel (remarque 1 de la QA)** : accepté. Une prise qui ne peut retirer qu'une partie (stock 1, prise de 2) n'est pas signalée pour l'instant ; seul le badge « Épuisé » de la liste montre le stock à 0.
+- **Revue + QA** : acceptées avec réserve ; réserve levée par la correction de BUG-078 (voir plus bas).
 
 ## Critères d'acceptation
 - [x] CA1 : chaque produit personnel a un **stock** (facultatif, en unités ; **pas de stock pour une boisson**, décision du porteur du 30/11). Les génériques et modèles n'ont pas de stock.
@@ -90,3 +92,13 @@ Liste de courses, historique des achats, alerte avant une séance quand le plan 
   - import : stock et seuil d'une boisson ignorés (même négatifs), le fichier reste accepté.
 - Libellé « En stock (contenants) » retiré.
 - Tests ajoutés : `IntakeStockTest` (boisson jamais décomptée, même dans une prise mixte ; `setStock` refusé ; passage en boisson qui efface), `StockBackupTest` (stock d'une boisson ignoré à l'import), `ProductStockTest` (formulaire et éditeur qui passent en boisson), `ProductStockScreenTest` (pas de section Stock dans l'éditeur, ni stock ni badge dans la liste).
+
+## Suites de la revue et de la QA (développeur, 30/11/2026)
+- **BUG-078 corrigé** : les boutons −1, +1, « + N » enregistrent une **variation** ajoutée à la valeur en base au moment d'enregistrer ; une valeur tapée est écrite telle quelle ; rien n'est écrit si le stock n'a pas été touché. Produit et stock sont enregistrés dans **une seule transaction** (`ProductDao.updateWithStock`, remarque 2). Après la mort du processus, la saisie restaurée est recalée sur la base (`ProductForm.rebasedOn`). Test QA réactivé.
+- **BUG-079 corrigé** (indépendant du 049) : horloge de l'accueil injectable (`AppContainer.clock`), `TabStackQaTest` sur horloge fixe.
+- **Remarque 3** : à l'import, stock et seuil bornés à 10 000 (un fichier retouché à la main reste enregistrable).
+- **Remarque 4** : « + N » au-delà de 10 000 affiche « Le stock est limité à 10 000 : tu peux en ajouter N au plus. » et « Ajouter » reste inactif ; +1 et « + N » inactifs au plafond ; −1 inactif sur un produit non suivi (ne démarre pas le suivi) ou à 0.
+- **Remarque 1** : acceptée, rien n'est signalé pour l'instant (voir « Décisions »).
+- **Remarque 5** : sans objet (boissons sans stock).
+- Test QA `IntakeStockQaTest` « tiers de bidon » passé sur un produit « Autre » (une boisson n'a plus de stock ; les fractions d'unité restent possibles).
+- Fichiers : `data/model/Stock.kt` (`StockChange`, `Stock.MAX`, `Stock.added`), `db/dao/ProductDao.kt`, `repository/ProductRepository.kt`, `backup/BackupFormat.kt` ; `app/.../AppContainer.kt`, `ui/FuelApp.kt`, `feature/products/ProductForm.kt`, `ProductsViewModels.kt`, `ProductsScreens.kt`, `res/values/strings_products.xml` ; tests `ProductStockTest`, `ProductStockScreenTest`, `ProductStockEditorQaTest`, `IntakeStockTest`, `IntakeStockQaTest`, `StockBackupTest`, `TabStackQaTest` ; fiches BUG-078, BUG-079, `docs/tests.md` §39.3.
