@@ -23,3 +23,107 @@ L'inspiration est fonctionnelle seulement. Les libellés, les émoticônes et le
 - [ ] CA6 : persistance avec une migration Room automatique (schéma exporté, test). Les ressentis déjà saisis (énergie 1–5, confort 1–5) restent lisibles et affichés dans l'historique, avec une correspondance documentée (par exemple énergie → forme).
 - [ ] CA7 : la fiche de séance de l'historique (016) et l'export/import (017) suivent le nouveau modèle.
 - [ ] CA8 : cibles ≥ 48 dp, accessibilité minimale (libellés). Captures `docs/captures/034-*.png` en clair et en sombre, validées par le porteur.
+
+## Décision PO (30/11/2026)
+
+Ce sont des propositions du PO. Le porteur tranche, en particulier sur les points marqués **[à valider porteur]**.
+
+Sources :
+- Borg 1982 (échelle CR-10) ;
+- Foster et al. 2001, *J Strength Cond Res* (sRPE : effort de séance × durée) ;
+- Haddad et al. 2017, *Front Neurosci* (revue de validité du sRPE) ;
+- Pfeiffer et al. 2012, *Med Sci Sports Exerc* (troubles digestifs en endurance : un trouble est « sévère » quand il gêne la performance) ;
+- Costa et al. 2017, *Aliment Pharmacol Ther* (évaluation des symptômes digestifs à l'effort).
+
+### 1. Effort perçu : échelle de 1 à 10, avec 5 regroupements illustrés
+- **Choix : 10 niveaux, stockés de 1 à 10** (`rpe`, entier, nullable). C'est l'adaptation CR-10 utilisée pour le sRPE, l'échelle d'effort de séance la plus validée en endurance (consensus, Foster 2001, Haddad 2017). Une échelle à 5 niveaux interdirait plus tard une charge de séance comparable aux outils des entraîneurs. Le 0 (« repos ») de Foster est retiré : une séance enregistrée a forcément demandé un effort (choix du projet).
+- **Usage futur, hors 034** : charge de séance = `rpe` × durée réelle en minutes, hors pauses. Ne rien afficher en 034, mais garder la donnée exploitable.
+- **Saisie en 1 appui** : une grille de 2 rangées de 5 boutons numérotés (1 à 5, puis 6 à 10), d'au moins 56 dp. Au-dessus, **5 émoticônes**, une par paire de niveaux. Sous la grille, le libellé et le repère du niveau choisi. Sur 360 dp, une rangée de 10 ne tient pas à 48 dp.
+- **Consigne** sous la question, une ligne : « Note la séance dans son ensemble, pas seulement la fin. » Foster recommande de noter la séance dans sa globalité. La noter tout de suite à la fin, et non 30 min après, reste un écart acceptable (fourchette publiée).
+- **Libellés** (choix du projet, textes originaux). Le repère « parole » s'appuie sur le test de la parole, un usage courant en endurance.
+
+| Niveau | Groupe (émoticône) | Libellé | Repère affiché |
+|---|---|---|---|
+| 1 | Très facile | Très facile | Récupération, aucun effort ressenti |
+| 2 | Très facile | Facile | Tu parles sans gêne |
+| 3 | Modéré | Modéré | Tu parles encore en phrases |
+| 4 | Modéré | Assez soutenu | Le souffle commence à se faire sentir |
+| 5 | Soutenu | Soutenu | Phrases courtes seulement |
+| 6 | Soutenu | Difficile | Il faut s'appliquer pour tenir |
+| 7 | Très difficile | Très difficile | Quelques mots à la fois |
+| 8 | Très difficile | Très dur à tenir | Tu as dû t'accrocher |
+| 9 | Maximal | Extrêmement difficile | Presque rien en réserve |
+| 10 | Maximal | Maximal | Impossible d'en faire plus |
+
+- Question : « Comment as-tu trouvé la séance ? » (CA1, inchangée).
+
+### 2. Forme à la fin : 5 niveaux
+- Question : « Ta forme à la fin de la séance ? ». Les libellés s'accordent avec « forme » : aucun accord selon le genre de la personne (P2 est une traileuse).
+- Stockage `form`, de 1 à 5 (nullable).
+
+| Niveau | Libellé | Repère affiché |
+|---|---|---|
+| 1 | Très faible | Plus rien dans les jambes |
+| 2 | Faible | Fatigue marquée |
+| 3 | Normale | Comme d'habitude après ce type de séance |
+| 4 | Forte | De la réserve |
+| 5 | Très forte | Encore beaucoup de réserve |
+
+- Les deux questions mesurent deux choses différentes. On peut finir une séance « Très difficile » avec une forme « Forte », et c'est ce croisement qui intéresse une appli de nutrition. Une forme « Très faible » après une séance modérée est un signal possible de sous-alimentation, à exploiter dans HIS-4 (V2). Aucun conseil n'est donné en 034.
+
+### 3. Confort digestif : 3ᵉ question compacte, à 4 niveaux
+- **Choix : une vraie question, pas une simple case parmi les symptômes.** C'est la donnée qui permet de juger un plan glucidique : la tolérance digestive est le premier facteur limitant au-delà de 60 g/h (consensus). Une case à cocher ne distingue pas « rien » de « pas répondu ».
+- **4 niveaux, sans milieu neutre.** La digestion se mesure de « aucun trouble » à « trouble sévère », pas entre deux pôles. Le haut de l'échelle est défini par l'**impact sur l'effort**, comme le critère « sévère » de Pfeiffer 2012 : c'est plus fiable et plus utile qu'un « mauvais » abstrait. Choix du projet, fondé sur une fourchette publiée.
+- Question : « Ta digestion pendant la séance ? ». Stockage `digestion`, de 1 à 4 (nullable).
+
+| Niveau | Libellé |
+|---|---|
+| 1 | Rien à signaler |
+| 2 | Gêne légère |
+| 3 | Gêne marquée |
+| 4 | J'ai dû ralentir ou m'arrêter |
+
+- **Symptômes** : ils restent facultatifs et visibles sous la question. Le PO propose deux changements **[à valider porteur]** :
+  - remplacer « Crampes » par **« Crampes musculaires »** : ce mot est ambigu en français, entre crampe musculaire et crampe d'estomac ;
+  - ajouter **« Maux de ventre »**.
+
+  Le reste est inchangé : Nausée, Ballonnements, Fringale, Envie pressante.
+- **Nombre d'appuis (correction de CA5) [à valider porteur]** : 3 choix + « Enregistrer », soit **4 appuis**, toujours en moins de 30 s et sans clavier. « Enregistrer » s'active quand les 3 questions ont une réponse. **Aucune présélection** : une digestion présélectionnée à « Rien à signaler » enregistrerait des « aucun trouble » qui n'ont jamais été déclarés. « Plus tard » est conservé.
+
+### 4. Correspondance des anciens ressentis (CA6)
+- **Énergie 1–5 → forme 1–5, valeur pour valeur** : Très faible → Très faible, Faible → Faible, Correcte → Normale, Bonne → Forte, Excellente → Très forte. L'échelle et le sens sont les mêmes, la migration peut donc copier les valeurs. Le libellé « Correcte » devient « Normale ».
+- **Confort digestif 1–5 : aucune conversion.** L'ancienne échelle n'avait pas de repère « impact sur l'effort ». Convertir vers 4 niveaux inventerait une précision qu'on n'a pas (« Bon » peut vouloir dire « rien » ou « gêne légère »). L'ancienne valeur est conservée telle quelle, en lecture seule. La fiche l'affiche « Digestion (ancienne échelle) : Bon, 4 sur 5 », et `digestion` reste vide. Si l'utilisateur modifie ce ressenti, la nouvelle question s'affiche sans réponse, et la valeur ancienne est gardée tant qu'aucune nouvelle réponse ne la remplace.
+- **Effort perçu** : il reste vide pour les anciennes séances (« Effort non noté »). Aucune valeur n'est inventée.
+- **Export/import (017)** : il porte `rpe`, `form`, `digestion` et le champ ancien `digestiveComfortLegacy`. Un ancien export importé suit la même correspondance. Les noms de colonnes sont laissés à l'architecte et au développeur.
+- **Liste de l'historique** : afficher « Effort 7/10 · Forme Forte · Digestion : Gêne légère ». La digestion est toujours écrite en clair et jamais en note chiffrée, pour qu'on ne lise pas « 1/4 » comme une mauvaise note.
+
+### 5. Émoticônes (indications pour le designer, à valider par le porteur)
+- **Style propre à l'appli** : un trait vectoriel dans le style des icônes de l'appli, sur la palette validée. Pas de visage jaune façon emoji standard. On ne reprend ni la forme, ni la couleur, ni la disposition des visages d'une montre ou d'une appli existante (ENF-12). Le libellé texte est toujours présent et la couleur ne porte jamais seule l'information (CA3).
+- **Effort (5 groupes)** : les visages expriment l'**intensité, pas un jugement**. Une séance très dure n'est pas une mauvaise séance : ne pas utiliser de rouge « danger » ni de visage triste.
+  1. Très facile : visage détendu, yeux mi-clos, léger sourire.
+  2. Modéré : yeux ouverts, sourire discret.
+  3. Soutenu : bouche droite, sourcils un peu froncés, l'air concentré.
+  4. Très difficile : dents serrées, yeux plissés, une goutte de sueur.
+  5. Maximal : yeux fermés serrés, bouche grande ouverte (souffle court), deux gouttes.
+- **Forme (5 niveaux)** : les visages expriment l'énergie restante.
+  1. Très faible : paupières tombantes, bouche ondulée, tête un peu penchée.
+  2. Faible : yeux fatigués, coins de la bouche vers le bas.
+  3. Normale : visage neutre, bouche droite.
+  4. Forte : sourire franc.
+  5. Très forte : grand sourire, sourcils levés, yeux bien ouverts.
+- **Digestion (4 niveaux)** : utiliser un **pictogramme de ventre ou d'estomac**, pas un visage, pour ne pas confondre cette question avec les deux autres :
+  1. ventre calme ;
+  2. une petite onde ;
+  3. deux ondes ;
+  4. trois ondes avec un signe d'arrêt.
+- Toutes les émoticônes doivent être lisibles à 32 dp, en clair et en sombre, en plein soleil (contraste AA).
+
+### Santé (R5)
+- Rien de prescriptif en 034. Par la suite, des troubles digestifs « Gêne marquée » ou pires, répétés, ou une forme « Très faible » fréquente pourraient déclencher un message suggérant un entraînement de l'intestin ou l'avis d'un professionnel. Tout texte de ce type devra être relu par un professionnel de santé qualifié avant publication (Q12).
+
+## Décision du porteur (30/11/2026)
+Réponses du porteur aux points marqués « à valider » par le PO :
+- **Effort perçu sur 5 niveaux simples**, et non 1 à 10 : très facile, facile, modéré, difficile, très difficile. La charge de séance future se calculera sur cette échelle à 5 niveaux.
+- **3 questions** : effort, forme à la fin et digestion (4 niveaux, proposition du PO). L'écart avec CA5 est accepté : 4 appuis avec « Enregistrer », toujours en moins de 30 s.
+- **Symptômes** : liste inchangée (pas de « Crampes musculaires » ni de « Maux de ventre »).
+- **Remarque du porteur** : « il faut revoir le système de note de la séance, surtout l'affichage ». Le ticket revoit donc aussi l'affichage du ressenti dans la fiche de séance de l'historique (016) et dans la liste : émoticônes et libellés plutôt que des notes chiffrées.
