@@ -1,6 +1,6 @@
 # Ticket 046 — Ravito : « Proposer un plan » devient « Réinitialiser » dès que le plan contient un produit
 
-- **Statut** : en revue — branche `feature/046-reinitialiser-plan`, puis correctif `fix/046-reinitialiser-plan-existant` (nouvelle règle du porteur, 30/11) ; captures à valider par le porteur
+- **Statut** : terminé — fusionné dans develop (PR #39, 30/11/2026) ; règle de « Réinitialiser » révisée par le porteur (PR #47)
 - **Taille** : S
 - **Dépendances** : 013 (composition du ravito), BUG-030 (proposition de plan)
 

@@ -1,6 +1,6 @@
 # Ticket 045 — Accueil : vignette Intervals.icu « Terminée » et badge « Enregistrée »
 
-- **Statut** : en revue — développé le 30/11/2026 (branche `feature/045-vignette-terminee`)
+- **Statut** : terminé — fusionné dans develop (30/11/2026)
 - **Taille** : S
 - **Dépendances** : 026 (vignettes Intervals.icu), 036 (liste de Nouvelle séance), 016 (séance terminée)
 
