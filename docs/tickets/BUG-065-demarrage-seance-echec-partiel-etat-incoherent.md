@@ -1,6 +1,6 @@
 # BUG-065 — Démarrage d'une séance en échec partiel : séance « en cours » sans service ni rappels, message « échec »
 
-- **Statut** : ouvert (30/11/2026, revue et QA du ticket 044)
+- **Statut** : corrigé (ticket 044, 30/11/2026), branche `feature/044-filet-securite`
 - **Gravité** : moyenne (rare : il faut une exception après l'écriture en base ; mais touche R4 pendant l'effort)
 - **Lié à** : ticket 044 (CA8, ADR 007 §6), ticket 015 (`LiveSessionController.start`), ADR 003
 
@@ -27,3 +27,14 @@ java.lang.AssertionError: expected:<PLANNED> but was:<RUNNING>
 - Dans `LiveSessionController.start`, en cas d'échec après `sessions.update`, remettre la séance à `PLANNED` (et `device.clear()`, annuler les alarmes posées) avant de relancer ; ou
 - dans le chemin d'échec de `rememberStartSession`, lancer `liveSession.reschedule()` (nommé), et/ou faire reprogrammer par `start` quand la séance active est la même (`active.id == sessionId`).
 - Ajouter le test ci-dessus (contrôleur dont `syncService` ou `scheduleUpcoming` échoue une fois) aux tests du contrôleur.
+
+## Correction (ticket 044, 30/11/2026)
+Première option retenue. `LiveSessionController.start` défait un démarrage interrompu **sous le même verrou** (`undoStart`) : toute exception après l'écriture `RUNNING` (`device.mark`, `load`, `scheduleUpcoming`, `publish` / `syncService`), annulation comprise, entraîne les étapes suivantes :
+- la séance est remise telle qu'avant (statut `PLANNED`, sans `startedAt` ni réglages figés) ;
+- le marqueur `live_session` est effacé ;
+- les alarmes sont annulées (clés du plan chargé et une par prise) ;
+- l'état publié est vidé et le service est arrêté (`syncService(null)`).
+
+Ensuite, l'exception est relancée. `startOrNull` affiche alors « live_start_failed », et cette fois c'est exact : rien n'a démarré. Chaque étape est tentée même si une autre échoue (échecs rattachés en `suppressed`), hors annulation (`NonCancellable`). Le cas « plan introuvable » après l'écriture (`load` nul) est défait de la même façon et renvoie `NotStartable`.
+
+Test : `LiveSessionControllerTest` › « BUG-065 - a start failing after RUNNING is undone, the next start really starts ». Le premier `syncService` lève ; ensuite la séance est `PLANNED` et `startedAt` est inchangé, sans marqueur, sans alarme, sans état publié et avec le service arrêté. Le second `start` renvoie `Started` : séance `RUNNING`, marqueur posé, service publié, 3 alarmes programmées.

@@ -1,6 +1,8 @@
 package app.fuel
 
 import android.util.Log
+import java.util.Collections
+import java.util.IdentityHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
@@ -44,21 +46,51 @@ object BackgroundErrors {
             reporter.report(name, error)
         } catch (failure: Throwable) {
             // Le signalement lui-même a échoué : on n'a plus rien de sûr à faire, surtout ne rien relancer.
-            runSafely { Log.e(TAG, "Signalement impossible pour $name", failure) }
+            runSafely { Log.e(TAG, "Signalement impossible pour $name\n${cleanTrace(failure)}") }
         }
     }
 
     /**
      * Message du journal : nom du traitement et classe de l'exception, **jamais** son message ni aucune donnée de
-     * l'utilisateur (clé, coordonnées, contenu de séance). La pile suit, dans le journal local seulement.
+     * l'utilisateur (clé, coordonnées, contenu de séance).
      */
     fun message(name: String, error: Throwable): String =
         "Traitement de fond en échec : $name (${error.javaClass.name})"
 
-    /** Journal local (`Log.e`, étiquette [TAG]) avec la pile. */
+    /**
+     * Texte complet journalisé : [message] puis la pile **nettoyée** ([cleanTrace]). BUG-066 : on ne passe jamais
+     * l'exception elle-même à `Log`, qui ajouterait `toString()`, donc son message, à chaque niveau de la pile.
+     */
+    fun logText(name: String, error: Throwable): String = message(name, error) + "\n" + cleanTrace(error)
+
+    /** Journal local (`Log.e`, étiquette [TAG]) : [logText], sans l'exception brute. */
     fun log(name: String, error: Throwable) {
-        Log.e(TAG, message(name, error), error)
+        Log.e(TAG, logText(name, error))
     }
+
+    /**
+     * Pile sans aucun message (BUG-066) : pour l'exception, ses causes et ses exceptions supprimées, la classe puis
+     * les cadres (`at …`), au plus [MAX_FRAMES] par exception. Les cycles de causes sont coupés.
+     */
+    fun cleanTrace(error: Throwable): String = buildString {
+        val seen = Collections.newSetFromMap(IdentityHashMap<Throwable, Boolean>())
+        fun appendThrowable(throwable: Throwable, prefix: String, indent: String) {
+            if (!seen.add(throwable)) {
+                append("$indent$prefix[cycle] ${throwable.javaClass.name}\n")
+                return
+            }
+            append("$indent$prefix${throwable.javaClass.name}\n")
+            val frames = throwable.stackTrace
+            frames.take(MAX_FRAMES).forEach { append("$indent\tat $it\n") }
+            if (frames.size > MAX_FRAMES) append("$indent\t… ${frames.size - MAX_FRAMES} de plus\n")
+            throwable.suppressed.forEach { appendThrowable(it, "Suppressed: ", "$indent\t") }
+            throwable.cause?.let { appendThrowable(it, "Caused by: ", indent) }
+        }
+        appendThrowable(error, "", "")
+    }.trimEnd()
+
+    /** Nombre maximal de cadres journalisés par exception. */
+    const val MAX_FRAMES = 40
 
     /**
      * Signalement de l'appli : journal toujours ; avec [debug], en plus, [signal] (message court visible, sans

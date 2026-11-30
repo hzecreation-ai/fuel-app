@@ -30,7 +30,7 @@ Documentation vérifiée le 30/11/2026 :
 ## Décision
 1. **Un seul point d'entrée pour le fond** : `appScope`, construit avec `SupervisorJob() + Dispatchers.Default + CoroutineName("app") + gestionnaire commun`. Interdits dans `src/main` : `GlobalScope`, tout autre `CoroutineScope(...)` hors `AppContainer`, `async` sur `appScope` (l'erreur échapperait au gestionnaire).
 2. **Gestionnaire commun** (`BackgroundErrors`, package `app.fuel`) :
-   - il journalise en local avec `Log.e` (tag `FuelBackground`) le nom de la coroutine (`CoroutineName`), la classe de l'exception et la pile ;
+   - il journalise en local avec `Log.e` (tag `FuelBackground`) le nom de la coroutine (`CoroutineName`), la classe de l'exception et la pile **nettoyée** : classes et cadres, sans aucun message d'exception (BUG-066) ;
    - il ne journalise jamais de données personnelles : pas de clé, pas de coordonnées, pas de contenu de séance. Un identifiant technique (id de séance) est toléré ;
    - il **ne lève jamais d'exception lui-même** : tout son corps est protégé, sinon il ferait planter l'appli à son tour ;
    - le signalement est injectable (`reporter`). Les tests unitaires utilisent un signalement **strict** qui fait échouer le test sur toute erreur de fond inattendue, pour qu'aucun bug ne soit masqué en CI.
@@ -61,3 +61,7 @@ Documentation vérifiée le 30/11/2026 :
 - `AppContainer.appScopeOf(...)` construit la portée ; `AppContainer.backgroundErrors` est partagé avec `LiveSessionViewModel`.
 - Noms des récepteurs, plus fins que `receiver-action` : `receiver-alarm`, `receiver-taken`, `receiver-skipped`, `receiver-pause`, `receiver-resume`, `receiver-boot`. Actions de la séance en cours : `live-decide`, `live-undo`, `live-pause`, `live-resume`, `live-stop`. Un lancement sans nom hérite du nom `app` de la portée.
 - Tests : `StrictFuelApplication` (appli de tous les tests Robolectric, via `src/test/resources/robolectric.properties`) retient chaque erreur de fond et fait échouer le test en fin d'exécution (`TestLifecycleApplication.afterTest`). Garde-fou : `BackgroundScopeGuardTest`.
+- Corrections après revue (30/11/2026) :
+  - BUG-066 : pile journalisée sans message (`BackgroundErrors.cleanTrace`), et l'exception n'est plus passée à `Log` ;
+  - BUG-065 : `LiveSessionController.start` défait un démarrage interrompu sous son verrou ;
+  - garde-fou : il lit les chaînes (un `//` ou un début de commentaire de bloc n'y masque plus le code) et interdit `MainScope()`.

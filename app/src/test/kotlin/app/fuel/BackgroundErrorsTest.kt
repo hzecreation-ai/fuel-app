@@ -57,14 +57,35 @@ class BackgroundErrorsTest {
     }
 
     @Test
-    fun `CA3 - log message has the name and the exception class, never the exception message`() {
-        val error = IllegalArgumentException("clé abc123, 48.85,2.35, 60 g/h")
+    fun `CA3 - full log output has the name, classes and frames, never any exception message (BUG-066)`() {
+        val cause = java.io.IOException("fichier /data/clé abc123")
+        val error = IllegalArgumentException("clé abc123, 48.85,2.35, 60 g/h", cause)
+        error.addSuppressed(IllegalStateException("suppressed 48.85"))
 
-        val message = BackgroundErrors.message("receiver-taken", error)
+        val output = BackgroundErrors.logText("receiver-taken", error)
 
-        assertTrue(message.contains("receiver-taken"))
-        assertTrue(message.contains("java.lang.IllegalArgumentException"))
-        listOf("abc123", "48.85", "2.35", "60 g/h", "clé").forEach { assertFalse(it, message.contains(it)) }
+        assertTrue(output.startsWith(BackgroundErrors.message("receiver-taken", error)))
+        assertTrue(output.contains("java.lang.IllegalArgumentException"))
+        assertTrue(output.contains("Suppressed: java.lang.IllegalStateException"))
+        assertTrue(output.contains("Caused by: java.io.IOException"))
+        assertTrue(output.contains("\tat app.fuel.BackgroundErrorsTest."))
+        listOf("abc123", "48.85", "2.35", "60 g/h", "clé", "/data", "suppressed").forEach {
+            assertFalse("« $it » journalisé :\n$output", output.contains(it))
+        }
+    }
+
+    @Test
+    fun `clean trace stops on a cause cycle and caps the frames`() {
+        val first = IllegalStateException("a")
+        val second = IllegalArgumentException("b", first)
+        first.initCause(second)
+        first.stackTrace = Array(BackgroundErrors.MAX_FRAMES + 5) { StackTraceElement("C", "m", "F.kt", it) }
+
+        val output = BackgroundErrors.cleanTrace(first)
+
+        assertTrue(output.contains("[cycle] java.lang.IllegalStateException"))
+        assertTrue(output.contains("… 5 de plus"))
+        assertEquals(BackgroundErrors.MAX_FRAMES, output.lines().count { it.contains("at C.m") })
     }
 
     @Test

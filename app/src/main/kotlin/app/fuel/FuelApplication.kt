@@ -37,7 +37,7 @@ open class FuelApplication : Application() {
                 Toast.makeText(this, BackgroundErrors.debugText(name), Toast.LENGTH_SHORT).show()
             } catch (e: RuntimeException) {
                 // Message de debug impossible : l'erreur est déjà journalisée, on ne fait rien de plus.
-                Log.w(BackgroundErrors.TAG, "Message de debug impossible", e)
+                Log.w(BackgroundErrors.TAG, "Message de debug impossible\n${BackgroundErrors.cleanTrace(e)}")
             }
         }
     }

@@ -144,3 +144,11 @@ Hors périmètre : les `viewModelScope.launch` (≈ 60, liées à l'écran) et l
 | CA12 | OK, avec 1 échec instable préexistant (BUG-064) | `spotlessCheck lint test assembleDebug` vert (2 passes) ; `:app:testDebugUnitTest --rerun-tasks` : passe 1 = 802 tests, 1 échec `LiveReadyQaTest` (BUG-064, sans lien avec 044, classe seule verte 4 fois sur 4) ; passe 2 = 805 tests, 0 échec, 44 ignorés |
 | CA13 | OK | `docs/architecture.md` §9 « Traitements de fond », ADR 007 « accepté » avec P1 à P3 |
 | CA14 | **non vérifié** (appareil S25 non utilisé dans cette passe) | |
+
+## Corrections après revue (développeur, 30/11/2026)
+- **BUG-065 (corrigé)** : `LiveSessionController.start` défait un démarrage interrompu après l'écriture `RUNNING`, sous le même verrou (`undoStart`, hors annulation). La séance est remise telle qu'avant (`PLANNED`), le marqueur est effacé, les alarmes annulées, l'état publié vidé et le service arrêté, puis l'exception est relancée. Un second « Démarrer » démarre vraiment. Test : `LiveSessionControllerTest` (BUG-065). CA8 tenu aussi en échec partiel.
+- **BUG-066 (corrigé)** : le journal ne contient plus ni le message de l'exception ni la pile brute. `BackgroundErrors.logText` = message + `cleanTrace` (classes et cadres pour l'exception, ses causes et ses exceptions supprimées, sans message, 40 cadres au plus, cycles coupés). L'exception n'est plus passée à `Log`. Tests : `BackgroundErrorsTest` CA3 (sortie complète), `BackgroundErrorsLogTest` (`ShadowLog`).
+- **BUG-064 (corrigé)** : `LiveReadyQaTest.pressStart` attend la demande du service, c'est-à-dire la fin de `publish` / `syncService`.
+- **Garde-fou** : lecture des chaînes. Un `//` ou un début de commentaire de bloc dans une chaîne ne masque plus le code, le contenu des chaînes est ignoré, le code des gabarits est gardé et les commentaires imbriqués sont gérés. `MainScope()` est interdit. 3 tests ajoutés.
+- `develop` intégré (conflit `docs/tests.md` : section 046 gardée en §32, celle-ci renumérotée §33).
+- `spotlessCheck lint test assembleDebug` vert ; 2 passes `:app:testDebugUnitTest --rerun-tasks` vertes (824 tests, 0 échec, 45 ignorés).

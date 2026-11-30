@@ -1577,10 +1577,21 @@ Suite complète `spotlessCheck lint test assembleDebug` : **verte**, aucun éche
 | Q-BG17 | Aucune dépendance, permission ni envoi réseau | diff `libs.versions.toml`, `build.gradle.kts`, manifeste | OK (vide) |
 
 ### 33.2 Limites connues (non bloquantes)
-- Garde-fou textuel : `//` ou `/*` dans une chaîne pris pour un commentaire (faux négatifs possibles) ; `MainScope()` et alias de `appScope` non détectés.
+- Garde-fou textuel : un alias de `appScope` (`val s = container.appScope; s.launch {}`) n'est pas détecté. (`//` ou `/*` dans une chaîne et `MainScope()` : corrigés, voir 33.4.)
 - Tests stricts : une erreur de fond survenue après la fin d'un test est perdue sans échec.
 
 ### 33.3 Non vérifié
 - CA14 sur appareil (S25, mode dégradé, `adb logcat -s FuelBackground` vide).
 - Suite : `spotlessCheck lint test assembleDebug` verte ; `--rerun-tasks` : 805 tests, 0 échec (passe 2) ; passe 1 : 1 échec instable `LiveReadyQaTest` (BUG-064).
 - Toast de debug réel sur appareil.
+
+### 33.4 Corrections après revue (30/11/2026)
+
+| ID | Vérification | Moyen | Résultat |
+|---|---|---|---|
+| Q-BG18 | BUG-065 : premier `syncService` en échec ⇒ séance `PLANNED`, sans marqueur, alarme, état publié ni service ; second `start` ⇒ `Started`, service publié, 3 alarmes | `LiveSessionControllerTest` (BUG-065) | OK |
+| Q-BG19 | BUG-066 : sortie complète du journal = nom + classes + cadres (`Caused by:`, `Suppressed:`), sans aucun message d'exception ; cycles coupés, 40 cadres au plus | `BackgroundErrorsTest` CA3 et pile nettoyée | OK |
+| Q-BG20 | BUG-066 : `Log.e` reçoit le texte nettoyé sans exception jointe (y compris « Signalement impossible ») | `BackgroundErrorsLogTest` (`ShadowLog`) | OK |
+| Q-BG21 | BUG-064 : `LiveReadyQaTest` attend la fin du démarrage (service demandé) avant de finir un test | 2 passes `--rerun-tasks` | OK |
+| Q-BG22 | Garde-fou : `//` et `/*` dans une chaîne ne masquent plus le code ; contenu des chaînes ignoré ; code des gabarits `${…}` gardé ; commentaires imbriqués ; `MainScope()` interdit | `BackgroundScopeGuardTest` (3 nouveaux tests) | OK |
+| Q-BG23 | `spotlessCheck lint test assembleDebug` ; 2 passes `:app:testDebugUnitTest --rerun-tasks` | Gradle | OK ; 824 tests, 0 échec, 45 ignorés (chaque passe) |

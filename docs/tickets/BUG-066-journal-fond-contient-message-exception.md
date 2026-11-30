@@ -1,6 +1,6 @@
 # BUG-066 — Journal `FuelBackground` : la pile contient le message de l'exception
 
-- **Statut** : ouvert (30/11/2026, revue du ticket 044) ; à trancher par l'architecte / le porteur
+- **Statut** : corrigé (ticket 044, 30/11/2026), branche `feature/044-filet-securite`
 - **Gravité** : mineure (journal local seulement, aucun envoi ; aucune donnée personnelle connue dans les messages actuels)
 - **Lié à** : ticket 044 (CA3), ADR 007 §2, ENF-3
 
@@ -18,3 +18,14 @@ Les exceptions actuelles des traitements de fond viennent de Room, SQLite, `Alar
 
 ## Correction proposée
 Soit journaliser une pile « nettoyée » : pour chaque exception de la chaîne, classe + cadres (`stackTrace`), sans `message` ; soit assumer la pile complète et corriger la formulation (ticket, KDoc, ADR « jamais son message ») pour dire « la pile, message compris, reste locale ».
+
+## Correction (ticket 044, 30/11/2026)
+Première option retenue : la pile est nettoyée.
+- `BackgroundErrors.log` journalise `logText(name, error)`, c'est-à-dire le message (nom du traitement et classe), puis `cleanTrace(error)`. `Log.e` ne reçoit **plus l'exception**, il n'ajoute donc plus `toString()`.
+- `cleanTrace` reprend, pour l'exception, ses causes (`Caused by:`) et ses exceptions supprimées (`Suppressed:`), la classe puis les cadres `at …`, **sans aucun message**. Elle garde au plus 40 cadres par exception et coupe les cycles de causes.
+- Même traitement pour « Signalement impossible » (`BackgroundErrors.handle`) et pour l'échec du toast de debug (`FuelApplication`). `startOrNull` passe par `log`.
+
+Tests :
+- `BackgroundErrorsTest` CA3 vérifie la **sortie complète** (`logText`) : nom, classes, `Caused by:`, `Suppressed:`, cadres présents ; aucun fragment des messages de l'exception, de sa cause ni de l'exception supprimée.
+- `BackgroundErrorsTest` vérifie aussi la coupure des cycles et le plafond de cadres.
+- `BackgroundErrorsLogTest` (Robolectric, `ShadowLog`) : l'entrée `FuelBackground` n'a pas d'exception jointe et son texte est exactement `logText`, y compris pour « Signalement impossible ».

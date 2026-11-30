@@ -7,8 +7,8 @@ import org.junit.Test
 
 /**
  * Garde-fou des traitements de fond (ticket 044, ADR 007, CA9) : parcourt `app/src/main` et échoue s'il y trouve
- * `GlobalScope`, un `CoroutineScope(` hors de `AppContainer.kt`, un `goAsync()` hors de `runAsync`, un
- * `appScope.async` ou un `appScope.launch` sans `CoroutineName`. Les commentaires sont ignorés.
+ * `GlobalScope`, `MainScope()`, un `CoroutineScope(` hors de `AppContainer.kt`, un `goAsync()` hors de `runAsync`,
+ * un `appScope.async` ou un `appScope.launch` sans `CoroutineName`. Commentaires et contenu des chaînes ignorés.
  */
 class BackgroundScopeGuardTest {
     @Test
@@ -69,26 +69,73 @@ class BackgroundScopeGuardTest {
         assertEquals(emptyList<String>(), BackgroundScopeRules.violations("AppContainer.kt", container))
         assertEquals(1, BackgroundScopeRules.violations("Other.kt", receivers).count { it.contains("goAsync") })
     }
+
+    @Test
+    fun `comment markers inside strings do not hide code, string contents are ignored`() {
+        val sample = """
+            fun f(container: AppContainer) {
+                val url = "https://api.example"; container.appScope.launch { work() }
+                val pattern = "/*"
+                GlobalScope.launch { work() }
+                val end = "*/"
+                val text = "GlobalScope.launch { } et appScope.launch { } dans un texte"
+                val quote = '"'
+                val raw = ""${'"'}// pas un commentaire ""${'"'}; MainScope()
+                /* commentaire /* imbriqué */ GlobalScope */
+                val template = "nom : ${'$'}{CoroutineScope(job)}"
+            }
+        """.trimIndent()
+
+        val violations = BackgroundScopeRules.violations("Sample.kt", sample)
+
+        assertEquals(
+            setOf(
+                "Sample.kt:2 : appScope.launch sans CoroutineName",
+                "Sample.kt:4 : GlobalScope interdit",
+                "Sample.kt:8 : MainScope() interdit",
+                "Sample.kt:10 : CoroutineScope( hors d'AppContainer interdit"
+            ),
+            violations.toSet()
+        )
+        assertEquals(violations.joinToString("\n"), 4, violations.size)
+    }
+
+    @Test
+    fun `MainScope is forbidden`() {
+        val violations = BackgroundScopeRules.violations("Sample.kt", "val scope = MainScope()\nval s = MainScope ()")
+
+        assertEquals(listOf("Sample.kt:1 : MainScope() interdit", "Sample.kt:2 : MainScope() interdit"), violations)
+    }
+
+    @Test
+    fun `code only keeps positions and lines`() {
+        val source = "a // b\n\"c\" /* d\ne */ f"
+
+        val code = BackgroundScopeRules.codeOnly(source)
+
+        assertEquals(source.length, code.length)
+        assertEquals("a     \n\" \"     \n     f", code)
+    }
 }
 
 /** Règles de l'ADR 007 appliquées à un fichier source Kotlin ; retourne une ligne par violation. */
 internal object BackgroundScopeRules {
-    private val comments = Regex("""/\*.*?\*/|//[^\n]*""", RegexOption.DOT_MATCHES_ALL)
     private val globalScope = Regex("""\bGlobalScope\b""")
+    private val mainScope = Regex("""\bMainScope\s*\(""")
     private val newScope = Regex("""\bCoroutineScope\s*\(""")
     private val goAsync = Regex("""\bgoAsync\s*\(""")
     private val runAsync = Regex("""fun\s+BroadcastReceiver\.runAsync\s*\(""")
     private val appScopeLaunch = Regex("""\bappScope\s*\.\s*(launch|async)\b""")
 
     fun violations(fileName: String, source: String): List<String> {
-        // Commentaires remplacés par des blancs de même longueur : les positions (et les lignes) restent justes.
-        val code = comments.replace(source) { match -> match.value.replace(Regex("[^\n]"), " ") }
+        val code = codeOnly(source)
         val found = mutableListOf<String>()
         fun add(index: Int, rule: String) {
             found += "$fileName:${code.substring(0, index).count { it == '\n' } + 1} : $rule"
         }
 
         globalScope.findAll(code).forEach { add(it.range.first, "GlobalScope interdit") }
+        mainScope.findAll(code).forEach { add(it.range.first, "MainScope() interdit") }
         if (fileName != "AppContainer.kt") {
             newScope.findAll(code).forEach { add(it.range.first, "CoroutineScope( hors d'AppContainer interdit") }
         }
@@ -104,6 +151,157 @@ internal object BackgroundScopeRules {
             }
         }
         return found
+    }
+
+    /** Lecture en cours : code (accolades ouvertes, pour fermer un gabarit `${…}`), chaîne `"` ou chaîne brute. */
+    private class Mode(val kind: Kind) {
+        var braces = 0
+    }
+
+    private enum class Kind { CODE, STRING, RAW }
+
+    /**
+     * Source réduite au code : commentaires de ligne et de bloc (imbriqués compris) et contenu des chaînes et des
+     * caractères remplacés par des blancs, retours à la ligne gardés (positions et numéros de ligne inchangés). Un
+     * `//` ou un début de commentaire de bloc dans une chaîne n'ouvre pas de commentaire ; le code des gabarits
+     * `${…}` est gardé.
+     */
+    fun codeOnly(source: String): String {
+        val out = StringBuilder(source)
+        val length = source.length
+        fun blank(from: Int, to: Int) {
+            for (k in from until minOf(to, length)) if (out[k] != '\n') out[k] = ' '
+        }
+        val stack = ArrayDeque<Mode>().apply { addLast(Mode(Kind.CODE)) }
+        var i = 0
+        while (i < length) {
+            val mode = stack.last()
+            i = if (mode.kind == Kind.CODE) {
+                readCode(source, i, mode, stack, ::blank)
+            } else {
+                readString(source, i, mode, stack, ::blank)
+            }
+        }
+        return out.toString()
+    }
+
+    /** Lit le code à la position [i] ; retourne la position suivante. */
+    private fun readCode(source: String, i: Int, mode: Mode, stack: ArrayDeque<Mode>, blank: (Int, Int) -> Unit): Int {
+        val c = source[i]
+        val next = source.getOrNull(i + 1)
+        return when {
+            c == '/' && next == '/' -> {
+                val end = source.indexOf('\n', i).let { if (it < 0) source.length else it }
+                blank(i, end)
+                end
+            }
+
+            c == '/' && next == '*' -> {
+                val end = blockCommentEnd(source, i)
+                blank(i, end)
+                end
+            }
+
+            source.startsWith("\"\"\"", i) -> {
+                stack.addLast(Mode(Kind.RAW))
+                i + 3
+            }
+
+            c == '"' -> {
+                stack.addLast(Mode(Kind.STRING))
+                i + 1
+            }
+
+            c == '\'' -> {
+                val end = source.indexOf('\'', if (next == '\\') i + 3 else i + 2).let {
+                    if (it < 0) source.length else it
+                }
+                blank(i + 1, end)
+                end + 1
+            }
+
+            c == '{' -> {
+                mode.braces++
+                i + 1
+            }
+
+            c == '}' && mode.braces == 0 && stack.size > 1 -> {
+                // Fin d'un gabarit `${…}` : retour dans la chaîne.
+                stack.removeLast()
+                i + 1
+            }
+
+            c == '}' -> {
+                mode.braces--
+                i + 1
+            }
+
+            else -> i + 1
+        }
+    }
+
+    /** Lit une chaîne (`"` ou brute) à la position [i] ; retourne la position suivante. */
+    private fun readString(
+        source: String,
+        i: Int,
+        mode: Mode,
+        stack: ArrayDeque<Mode>,
+        blank: (Int, Int) -> Unit
+    ): Int {
+        val c = source[i]
+        return when {
+            mode.kind == Kind.STRING && c == '\\' -> {
+                blank(i, i + 2)
+                i + 2
+            }
+
+            mode.kind == Kind.STRING && c == '"' -> {
+                stack.removeLast()
+                i + 1
+            }
+
+            mode.kind == Kind.RAW && source.startsWith("\"\"\"", i) -> {
+                // Une chaîne brute peut finir par plus de trois guillemets : les trois derniers la ferment.
+                var end = i + 3
+                while (end < source.length && source[end] == '"') end++
+                blank(i, end - 3)
+                stack.removeLast()
+                end
+            }
+
+            c == '$' && source.getOrNull(i + 1) == '{' -> {
+                stack.addLast(Mode(Kind.CODE))
+                i + 2
+            }
+
+            else -> {
+                blank(i, i + 1)
+                i + 1
+            }
+        }
+    }
+
+    /** Fin (exclue) du commentaire de bloc qui commence en [start], commentaires imbriqués compris. */
+    private fun blockCommentEnd(source: String, start: Int): Int {
+        var depth = 0
+        var j = start
+        while (j < source.length) {
+            when {
+                source.startsWith("/*", j) -> {
+                    depth++
+                    j += 2
+                }
+
+                source.startsWith("*/", j) -> {
+                    depth--
+                    j += 2
+                    if (depth == 0) return j
+                }
+
+                else -> j++
+            }
+        }
+        return source.length
     }
 
     /** Corps de `runAsync` (de sa déclaration à la première accolade fermante en début de ligne). */

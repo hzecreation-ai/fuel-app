@@ -1,6 +1,6 @@
 # BUG-064 — Test instable `LiveReadyQaTest` : service lancé par le test précédent
 
-- **Statut** : ouvert (30/11/2026, QA du ticket 044)
+- **Statut** : corrigé (ticket 044, 30/11/2026), branche `feature/044-filet-securite`
 - **Gravité** : mineure (tests seulement, aucun effet dans l'appli) ; gêne la CI
 - **Lié à** : ticket 040 (QA du mode « prête »), BUG-036 et BUG-053 (tests instables), ticket 044 (tests stricts)
 
@@ -26,3 +26,8 @@ Ordre d'exécution : `ready screen…`, `process death…`, puis `rotation…`. 
 
 ## Correction proposée
 Dans `LiveReadyQaTest`, attendre la fin du démarrage avant de terminer un test (`waitUntil { shadowOf(app).peekNextStartedService() != null }` ou attente du `live` du contrôleur non nul) ; ou vider `peekNextStartedService` / `getNextStartedService` en début de `assertNothingStarted`.
+
+## Correction (ticket 044, 30/11/2026)
+`LiveReadyQaTest.pressStart` attend désormais la fin complète du démarrage : après le statut `RUNNING` et l'écran « en cours », il attend la demande du service (`shadowOf(app).peekNextStartedService() != null`), c'est-à-dire la fin de `publish` → `syncService`. Aucun appel du démarrage ne reste en cours dans `appScope` à la fin du test, donc rien ne tombe dans le test suivant. Le code de l'appli n'est pas modifié.
+
+Vérification : suite `:app:testDebugUnitTest --rerun-tasks`, 2 passes complètes vertes.
