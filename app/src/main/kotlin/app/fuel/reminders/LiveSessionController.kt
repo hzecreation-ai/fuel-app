@@ -10,12 +10,14 @@ import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.ProfileRepository
 import app.fuel.data.repository.SessionRepository
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** État de la séance en cours vu par les rappels : sert à la notification du service et aux décisions. */
 data class LiveSnapshot(
@@ -153,12 +155,57 @@ class LiveSessionController(
             pausedTotalMs = 0
         )
         sessions.update(started)
-        device.mark(sessionId)
-        val snapshot = load(started) ?: return StartResult.NotStartable
-        scheduleUpcoming(snapshot)
-        publish(snapshot)
+        var snapshot: LiveSnapshot? = null
+        try {
+            device.mark(sessionId)
+            snapshot = load(started)
+            if (snapshot == null) {
+                undoStart(session, null)
+                return StartResult.NotStartable
+            }
+            scheduleUpcoming(snapshot)
+            publish(snapshot)
+        } catch (e: Throwable) {
+            // BUG-065 : échec après l'écriture `RUNNING` (service refusé, `AlarmManager`…) : la séance redevient
+            // « prévue » et tout le reste est défait, pour qu'un nouvel appui sur « Démarrer » reparte de zéro.
+            undoStart(session, snapshot, e)
+            throw e
+        }
         StartResult.Started
     }
+
+    /**
+     * BUG-065 : défait un démarrage interrompu, sous le verrou de [start] : séance remise telle qu'avant
+     * ([planned], statut `PLANNED`), marqueur effacé, alarmes annulées, état publié vidé et service arrêté. Hors
+     * annulation (il doit aller au bout) ; chaque étape est tentée même si une autre échoue, et ses échecs sont
+     * rattachés à [cause] sans la masquer.
+     */
+    private suspend fun undoStart(planned: SessionEntity, snapshot: LiveSnapshot?, cause: Throwable? = null) =
+        withContext(NonCancellable) {
+            fun attempt(step: () -> Unit) {
+                try {
+                    step()
+                } catch (e: Exception) {
+                    cause?.addSuppressed(e)
+                }
+            }
+            try {
+                sessions.update(planned)
+            } catch (e: Exception) {
+                cause?.addSuppressed(e)
+            }
+            attempt { device.clear() }
+            val intakeKeys = try {
+                sessions.intakes(planned.id).first().map { "i${it.id}" }
+            } catch (e: Exception) {
+                cause?.addSuppressed(e)
+                emptyList()
+            }
+            val keys = snapshot?.reminders.orEmpty().map { it.key } + intakeKeys
+            attempt { scheduler.cancel(planned.id, keys.toSet()) }
+            attempt { _live.value = null }
+            attempt { effects.syncService(null) }
+        }
 
     override suspend fun pause() = pause(expectedSessionId = null)
 

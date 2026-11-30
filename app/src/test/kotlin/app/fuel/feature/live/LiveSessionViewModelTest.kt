@@ -1,6 +1,7 @@
 package app.fuel.feature.live
 
 import androidx.test.core.app.ApplicationProvider
+import app.fuel.BackgroundErrors
 import app.fuel.data.db.FuelDatabase
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.SessionStatus
@@ -8,6 +9,7 @@ import app.fuel.data.repository.SessionRepository
 import app.fuel.reminders.LiveSessionActions
 import app.fuel.testing.LiveFixtures
 import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.StrictBackgroundReporter
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
 import kotlinx.coroutines.delay
@@ -15,6 +17,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -39,6 +43,32 @@ class LiveSessionViewModelTest {
     private val viewModels = ViewModelTracker()
 
     private val now = 21 * 60_000L
+
+    // Ticket 044 (CA10) : signalement strict ; une erreur d'action inattendue fait échouer le test.
+    private val reporter = StrictBackgroundReporter()
+    private val strictErrors = BackgroundErrors.handler(reporter)
+
+    /** Ticket 044 : les 5 actions échouent tant que [failing] est vrai (`Error` pour « Pris », sinon exception). */
+    private inner class FailingActions : LiveSessionActions {
+        @Volatile
+        var failing = true
+        private val delegate = StatusActions()
+
+        private fun failIfNeeded() = check(!failing) { "panne simulée" }
+
+        override suspend fun pause() = failIfNeeded()
+
+        override suspend fun resume() = failIfNeeded()
+
+        override suspend fun stop(): Long? = failIfNeeded().let { null }
+
+        override suspend fun decide(sessionId: Long, intakeId: Long, status: IntakeStatus): IntakeStatus? {
+            if (failing) throw AssertionError("panne simulée")
+            return delegate.decide(sessionId, intakeId, status)
+        }
+
+        override suspend fun undo(sessionId: Long, intakeId: Long, previous: IntakeStatus) = failIfNeeded()
+    }
 
     /** Contrôleur réduit à l'écriture du statut, comme le vrai (`LiveSessionController.decide` / `undo`). */
     private inner class StatusActions : LiveSessionActions {
@@ -69,6 +99,50 @@ class LiveSessionViewModelTest {
     fun tearDown() {
         viewModels.stopAll()
         db.close()
+        reporter.assertNone()
+    }
+
+    /** Séance en cours avec 3 prises, la première « À prendre » ; retourne son id et celui de la première prise. */
+    private fun runningWithDueIntake(): Pair<Long, Long> = runBlocking {
+        val id = sessions.create(LiveFixtures.plannedEntity(), intakes = LiveFixtures.plannedIntakes(3))
+        sessions.update(sessions.get(id)!!.copy(status = SessionStatus.RUNNING, startedAt = 0))
+        val intake = sessions.getDetails(id)!!.intakes.minBy { it.plannedOffsetSec }
+        sessions.setIntakeStatus(intake.id, IntakeStatus.FIRED, actedAt = null)
+        id to intake.id
+    }
+
+    @Test
+    fun `ticket 044 - a failing action is reported under its name, no crash, the next action works`() {
+        val (id, firstIntake) = runningWithDueIntake()
+        val actions = FailingActions()
+        val vm = viewModels.track(
+            LiveSessionViewModel(id, sessions, inMemoryProfileRepository(), actions, strictErrors)
+        )
+        viewModels.launchInBackground { vm.state.collect {} }
+        await { vm.state.value.current?.status == IntakeStatus.FIRED }
+
+        vm.taken()
+        vm.undo(LiveDecision(firstIntake, IntakeStatus.TAKEN, IntakeStatus.FIRED, "gel"))
+        vm.pause()
+        vm.resume()
+        var finished: Long? = null
+        vm.finish { finished = it }
+        await { reporter.size() == 5 }
+
+        val reported = reporter.drain()
+        assertEquals(
+            setOf("live-decide", "live-undo", "live-pause", "live-resume", "live-stop"),
+            reported.map { it.first }.toSet()
+        )
+        assertTrue(reported.first { it.first == "live-decide" }.second is AssertionError)
+        assertNull(finished)
+        assertNull(vm.decision.value)
+
+        // L'écran reste utilisable : « Pris » suivant pris en compte.
+        actions.failing = false
+        vm.taken()
+        await { vm.decision.value != null }
+        assertEquals(firstIntake, vm.decision.value!!.intakeId)
     }
 
     private fun await(condition: () -> Boolean) = runBlocking {
@@ -89,7 +163,9 @@ class LiveSessionViewModelTest {
             sessions.setIntakeStatus(intake.id, IntakeStatus.FIRED, actedAt = null)
             intake
         }
-        val vm = viewModels.track(LiveSessionViewModel(id, sessions, inMemoryProfileRepository(), StatusActions()))
+        val vm = viewModels.track(
+            LiveSessionViewModel(id, sessions, inMemoryProfileRepository(), StatusActions(), strictErrors)
+        )
         viewModels.launchInBackground { vm.state.collect {} }
 
         await { vm.state.value.current?.status == IntakeStatus.FIRED }

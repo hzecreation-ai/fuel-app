@@ -54,6 +54,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.fuel.AppContainer
+import app.fuel.BackgroundErrors
 import app.fuel.FuelApplication
 import app.fuel.R
 import app.fuel.data.model.ProductType
@@ -105,6 +106,8 @@ import app.fuel.feature.settings.openAppNotificationSettings
 import app.fuel.reminders.ReminderNotifications
 import app.fuel.reminders.StartResult
 import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -631,6 +634,7 @@ fun MainScaffold() {
                                 sessionRepository = container.data.sessionRepository,
                                 profileRepository = container.data.profileRepository,
                                 actions = container.liveSession,
+                                backgroundErrors = container.backgroundErrors,
                                 degraded = {
                                     ReminderDiagnostics.read(
                                         context.applicationContext,
@@ -906,12 +910,17 @@ private fun TrackUnsaved(entryId: String, hasUnsavedChanges: Boolean, registry: 
  * cours. Une autre séance déjà en cours est ouverte à la place. Ticket 040 : sert aussi à « Démarrer » de l'écran
  * Séance en cours en mode « prête » ; [openOnStarted] faux : l'écran, déjà affiché, passe en mode « en cours » sans
  * changer de page.
+ *
+ * Ticket 044 (ADR 007) : un démarrage en échec affiche « live_start_failed », sans navigation ni plantage ; la
+ * séance reste « prévue ». Une erreur de la navigation finale (écran détruit entre-temps) est signalée par le
+ * gestionnaire commun de `appScope`. [startSession] est remplaçable dans les tests.
  */
 @Composable
-private fun rememberStartSession(
+internal fun rememberStartSession(
     container: AppContainer,
     navController: NavHostController,
-    openOnStarted: Boolean = true
+    openOnStarted: Boolean = true,
+    startSession: suspend (Long) -> StartResult = { container.liveSession.start(it) }
 ): (Long) -> Unit {
     val context = LocalContext.current
     val otherMessage = stringResource(R.string.live_start_other)
@@ -920,10 +929,12 @@ private fun rememberStartSession(
     val start: (Long) -> Unit = { sessionId ->
         // I2 : démarrage dans la portée de l'appli, pour qu'il aille à son terme même si l'écran est quitté ou
         // recréé pendant l'écriture ; seule la navigation revient sur le thread principal.
-        container.appScope.launch {
-            val result = container.liveSession.start(sessionId)
+        container.appScope.launch(CoroutineName(START_SESSION)) {
+            val result = startOrNull(sessionId, startSession)
             withContext(Dispatchers.Main) {
                 when (result) {
+                    null -> Toast.makeText(context.applicationContext, failedMessage, Toast.LENGTH_LONG).show()
+
                     StartResult.Started -> if (openOnStarted) {
                         navController.navigate(liveRoute(sessionId)) { popUpTo(TopLevelDestination.HOME.route) }
                     }
@@ -952,4 +963,20 @@ private fun rememberStartSession(
             start(sessionId)
         }
     }
+}
+
+/** Nom du traitement de fond du démarrage d'une séance (ADR 007), visible dans `adb logcat -s FuelBackground`. */
+internal const val START_SESSION = "start-session"
+
+/**
+ * Démarrage protégé (ADR 007, `try/catch` ciblé) : `null` si [startSession] lève une exception, journalisée sans
+ * donnée personnelle. L'annulation est relancée, jamais avalée ; une `Error` remonte au gestionnaire commun.
+ */
+internal suspend fun startOrNull(sessionId: Long, startSession: suspend (Long) -> StartResult): StartResult? = try {
+    startSession(sessionId)
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    BackgroundErrors.log(START_SESSION, e)
+    null
 }

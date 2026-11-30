@@ -50,6 +50,9 @@ class LiveSessionControllerTest {
         var service: LiveSnapshot? = null
         var serviceStops = 0
 
+        /** BUG-065 : nombre de publications du service à faire échouer (démarrage refusé, par exemple). */
+        var failingStarts = 0
+
         override fun showReminder(sessionId: Long, reminder: LiveReminder) {
             shown += reminder.key
         }
@@ -59,6 +62,10 @@ class LiveSessionControllerTest {
         override fun cancelReminders() = Unit
 
         override fun syncService(snapshot: LiveSnapshot?) {
+            if (snapshot != null && failingStarts > 0) {
+                failingStarts--
+                throw IllegalStateException("service refusé")
+            }
             service = snapshot
             if (snapshot == null) serviceStops++
         }
@@ -128,6 +135,32 @@ class LiveSessionControllerTest {
         assertEquals(listOf(20, 40, 60).map { elapsed0 + it * min }, alarms.map { it.triggerAtMs }.sorted())
         assertEquals(id, effects.service?.session?.id)
         assertEquals(ReminderScheduler.Mechanism.EXACT_ALLOW_WHILE_IDLE, controller.lastMechanism)
+    }
+
+    @Test
+    fun `BUG-065 - a start failing after RUNNING is undone, the next start really starts`() {
+        val id = planned(3)
+        val before = session(id)
+        effects.failingStarts = 1
+
+        val failure = runCatching { runBlocking { controller.start(id) } }.exceptionOrNull()
+
+        assertTrue(failure is IllegalStateException)
+        assertEquals(before.startedAt, session(id).startedAt)
+        assertEquals(before.intakeIntervalMin, session(id).intakeIntervalMin)
+        assertEquals(SessionStatus.PLANNED, session(id).status)
+        assertNull(device.id)
+        assertTrue("alarmes annulées", alarms.isEmpty())
+        assertNull(controller.live.value)
+        assertNull(effects.service)
+        assertTrue(effects.serviceStops >= 1)
+
+        assertEquals(StartResult.Started, runBlocking { controller.start(id) })
+        assertEquals(SessionStatus.RUNNING, session(id).status)
+        assertEquals(id, device.id)
+        assertEquals(id, effects.service?.session?.id)
+        assertEquals(id, controller.live.value?.session?.id)
+        assertEquals(3, alarms.size)
     }
 
     @Test

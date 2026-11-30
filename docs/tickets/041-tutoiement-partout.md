@@ -1,6 +1,6 @@
 # Ticket 041 — Tutoiement dans toute l'appli
 
-- **Statut** : en revue — branche `feature/041-tutoiement` (décision du porteur du 30/11/2026)
+- **Statut** : terminé — fusionné dans develop (30/11/2026)
 - **Taille** : S/M
 - **Dépendances** : à lancer une fois fusionnés les tickets en cours (034, 036, 040), pour limiter les conflits sur les fichiers de textes
 

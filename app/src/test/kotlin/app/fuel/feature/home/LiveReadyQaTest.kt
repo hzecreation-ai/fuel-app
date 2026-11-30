@@ -84,6 +84,10 @@ class LiveReadyQaTest {
         composeRule.onNode(startButton).performScrollTo().performClick()
         waitUntil { status(id) == SessionStatus.RUNNING }
         waitForText(text(R.string.live_status_running))
+        // BUG-064 : `RUNNING` est écrit avant `scheduleUpcoming` puis `publish` → `syncService`. On attend la fin
+        // du démarrage (service demandé) : sinon ce dernier appel, encore en cours dans `appScope`, tombe dans le
+        // test suivant et y fait croire à un service lancé avant « Démarrer ».
+        waitUntil { shadowOf(app).peekNextStartedService() != null }
     }
 
     private fun assertNothingStarted(id: Long) {
