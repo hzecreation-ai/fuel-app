@@ -25,3 +25,13 @@ Sur la carte d'une séance prévue avec son ravito, **la quantité de chaque pro
 2. Accueil : badges « ×1 », « ×3 » et « 500 mL » sous les icônes.
 3. Avec 6 produits ou plus sur un écran de 360 dp : rangée sur une ligne, « +N » juste.
 4. Auto : `./gradlew test --tests "app.fuel.feature.home.*"` ; captures : `FUEL_CAPTURES_DIR=<dossier> ./gradlew :app:testDebugUnitTest --tests "*HomeRedesignCaptureTest"`.
+
+## Revue et QA (30/11/2026)
+**Verdict : conforme, aucun défaut bloquant.** `spotlessCheck lint test assembleDebug` : vert (0 échec ; tests de l'accueil : `HomePlannedCardQaTest` 12, `HomePlannedCardTest` 6, `PlanPreviewTest` 6, `PlanPreviewQaTest` 8).
+- **CA1 — conforme** : `badge` renvoie toujours `Units` (« ×1 », « ×3 », « ×0,5 ») ou `Millilitres` ; boisson inchangée (500 mL pour 1 contenant, 250 mL pour 0,5, boisson sans volume utilisable → unités).
+- **CA2 — conforme** : la largeur de « ×1 » est mesurée comme les autres badges (elle reste sous les 40 dp de l'icône, donc `fittingCount` n'est pas affecté). Capture 360 dp régénérée : 4 icônes + « +2 » sur une ligne, sans débordement. Nouveau test 360 dp : un badge par icône, « +N » juste et sur la ligne.
+- **CA3 — conforme** : la description lue donne « Gel citron ×1 », y compris pour les produits cachés dans « +N » (test à 12 produits).
+- **CA4 — conforme** : les tests du 031 sont adaptés sans être affaiblis (l'assertion « ×1 absent » devient « ×1 présent », descriptions avec « ×1 »). Captures `043-*.png` (clair, sombre, 360 dp) régénérées et relues. Elles restent à valider par le porteur.
+- `PlanQuantity.None` : `grep` sur `app/`, `data/` et `network/` ne trouve plus aucun usage. `text()` n'est plus nullable et le `when` est exhaustif.
+- Remarque mineure (non bloquante) : le test 360 dp ne fixe pas le nombre d'icônes attendu. Le test BUG-035 voisin vérifie déjà 5 icônes et « +2 ».
+- Non vérifié : essai sur appareil (S25).
