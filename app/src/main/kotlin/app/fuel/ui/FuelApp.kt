@@ -757,7 +757,8 @@ private fun homeViewModelFactory(container: AppContainer) = viewModelFactory {
             container.data.planTemplateRepository,
             upcomingRepository = container.upcomingWorkouts,
             profileRepository = container.data.profileRepository,
-            precalculator = container.sessionPrecalculator
+            precalculator = container.sessionPrecalculator,
+            clock = container.clock
         )
     }
 }
