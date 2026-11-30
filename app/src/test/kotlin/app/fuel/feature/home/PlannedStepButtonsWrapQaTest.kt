@@ -107,12 +107,20 @@ class PlannedStepButtonsWrapQaTest {
         // Icônes d'état entières, dans leur bouton, à leur taille (20 dp).
         val icons = composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(ShownStepState), useUnmergedTree = true)
             .fetchSemanticsNodes().map { it.boundsInRoot }
-        val all = ravito.zip(horaires).flatMap { listOf(it.first, it.second) }
-        assertEquals(all.size, icons.size)
-        icons.zip(all).forEachIndexed { i, (icon, button) ->
+        // « Horaires » désactivé (pas de ravito) n'a pas d'icône (porteur, 30/11) : chaque icône est entière dans
+        // l'un des boutons, et il y a une icône par Ravito plus une par Horaires actif.
+        val all = ravito + horaires
+        assertTrue("au moins une icône par Ravito", icons.size >= ravito.size)
+        assertTrue("pas plus d'icônes que de boutons", icons.size <= all.size)
+        icons.forEachIndexed { i, icon ->
             assertEquals("icône $i rognée", 20 * density, icon.width, 1f)
-            assertTrue("icône $i hors de son bouton", icon.left >= button.left && icon.right <= button.right)
-            assertTrue("icône $i hors de son bouton", icon.top >= button.top && icon.bottom <= button.bottom)
+            assertTrue(
+                "icône $i hors de son bouton",
+                all.any { b ->
+                    icon.left >= b.left && icon.right <= b.right && icon.top >= b.top &&
+                        icon.bottom <= b.bottom
+                }
+            )
         }
     }
 

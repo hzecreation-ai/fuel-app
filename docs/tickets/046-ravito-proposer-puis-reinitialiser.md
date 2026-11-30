@@ -1,6 +1,6 @@
 # Ticket 046 — Ravito : « Proposer un plan » devient « Réinitialiser » une fois le plan proposé
 
-- **Statut** : en revue — branche `feature/046-reinitialiser-plan` ; captures à valider par le porteur
+- **Statut** : terminé — fusionné dans develop (30/11/2026)
 - **Taille** : S
 - **Dépendances** : 013 (composition du ravito), BUG-030 (proposition de plan)
 

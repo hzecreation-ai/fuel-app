@@ -1,6 +1,6 @@
 # Ticket 047 — Carte de séance prévue : boutons « Ravito » et « Horaires » au même style, avec un état fait / en attente
 
-- **Statut** : en revue — demande du porteur (30/11/2026) ; captures à valider par le porteur avant le merge
+- **Statut** : terminé — fusionné dans develop (30/11/2026)
 - **Taille** : S
 - **Dépendances** : 031 (cartes « Séances prévues »), 040 (▶ si plan et horaires), 043 (icônes du plan)
 
@@ -81,3 +81,6 @@ Le porteur a validé les captures, le sablier ambre et le comportement sans plan
 - Tests : `@Ignore` BUG-076 retirés de `PlannedStepButtonsWrapQaTest` (qui contrôle aussi « Supprimer ») ; ajout de `CardButtonLayoutTest` (JVM) ; `PlannedStepButtonsTest` vérifie la raison lue sur « Horaires » désactivé (et son absence quand le bouton est actif).
 - Captures régénérées : `047-carte-etapes-clair.png`, `047-carte-etapes-sombre.png`, `047-carte-etapes-360dp.png`, et la nouvelle `047-carte-etapes-360dp-police-200.png`.
 - `./gradlew spotlessCheck lint test assembleDebug` : BUILD SUCCESSFUL.
+
+## Décision du porteur (30/11/2026, après le merge)
+Quand le ravito n'est pas fait, le bouton « Horaires » est grisé **et sans icône**. On n'affiche donc jamais deux sabliers en même temps. Le CA4 est modifié en conséquence.

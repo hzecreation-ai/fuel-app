@@ -1,6 +1,6 @@
 # Ticket 039 — CI : accélérer le pipeline GitHub Actions
 
-- **Statut** : en revue (PR #30, changements demandés par le tech lead puis appliqués)
+- **Statut** : terminé — fusionné dans develop (30/11/2026)
 - **Taille** : S
 - **Branche** : `ci/acceleration-pipeline`
 - **Réf.** : `.github/workflows/ci.yml`, `docs/deploiement.md` (section « Intégration continue »)

@@ -1,6 +1,6 @@
 # BUG-042 — Ravito : la proposition de plan ne fait pas le meilleur choix de produits
 
-- **Statut** : en revue (2ᵉ passage, branche `fix/BUG-042-choix-des-produits`, developpeur, 30/11/2026 : retours de la revue, de la QA et de la recette PO traités, BUG-067 à BUG-070 corrigés) — remarque du porteur (30/11/2026) ; cas n° 1 corrigé, cas n° 2 et 3 du porteur encore à relever ; revue et QA, seconde passe (30/11/2026) : validé, BUG-071 (mineur) ouvert
+- **Statut** : corrigé — fusionné dans develop (30/11/2026)
 - **Gravité** : majeure (cœur de l'appli)
 - **Dépendances** : 006 (moteur de composition), BUG-030 (proposition de plan revue), 028, 029
 

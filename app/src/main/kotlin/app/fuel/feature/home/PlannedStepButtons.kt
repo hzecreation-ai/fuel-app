@@ -150,9 +150,10 @@ private fun StepButton(spec: StepSpec, summary: String, style: TextStyle, onClic
             .heightIn(min = 48.dp)
             .semantics { contentDescription = description }
     ) {
-        // Icône décorative pour la lecture vocale (l'état est dans le libellé du bouton) ; couleur gardée même
-        // désactivé : l'état reste lisible.
-        val icon: @Composable () -> Unit = {
+        // Icône décorative pour la lecture vocale (l'état est dans le libellé du bouton). Bouton désactivé (pas encore
+        // de ravito) : aucune icône, pour ne jamais afficher deux sabliers à la fois (porteur, 30/11).
+        val icon: @Composable () -> Unit = icon@{
+            if (!spec.enabled) return@icon
             Icon(
                 painterResource(if (done) R.drawable.ic_step_done else R.drawable.ic_step_pending),
                 contentDescription = null,
@@ -165,7 +166,12 @@ private fun StepButton(spec: StepSpec, summary: String, style: TextStyle, onClic
         if (spec.iconAbove) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 icon()
-                Text(spec.label, style = style, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+                Text(
+                    spec.label,
+                    style = style,
+                    textAlign = TextAlign.Center,
+                    modifier = if (spec.enabled) Modifier.padding(top = 4.dp) else Modifier
+                )
             }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -174,7 +180,7 @@ private fun StepButton(spec: StepSpec, summary: String, style: TextStyle, onClic
                     spec.label,
                     style = style,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(start = CardButtonLayout.ICON_GAP_DP.dp)
+                    modifier = if (spec.enabled) Modifier.padding(start = CardButtonLayout.ICON_GAP_DP.dp) else Modifier
                 )
             }
         }

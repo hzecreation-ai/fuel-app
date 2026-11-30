@@ -117,7 +117,8 @@ class PlannedStepButtonsTest {
         // Plus d'invitation ambre « Composer le ravito » (031) : remplacée par les deux boutons.
         composeRule.onNodeWithText(text(R.string.home_compose)).assertDoesNotExist()
         composeRule.onNodeWithText(text(R.string.home_plan_none)).assertExists()
-        assertEquals(listOf(StepState.PENDING, StepState.PENDING), shownStates())
+        // « Horaires » désactivé : pas d'icône, un seul sablier affiché (porteur, 30/11).
+        assertEquals(listOf(StepState.PENDING), shownStates())
         assertTrue(ravito().description().startsWith("Ravito : en attente."))
         assertTrue(
             horaires().description().startsWith("Horaires : en attente. Ajoute d'abord des produits au ravito.")
@@ -178,9 +179,9 @@ class PlannedStepButtonsTest {
 
         composeRule.onAllNodes(hasText(text(R.string.home_step_plan))).assertCountEquals(3)
         composeRule.onAllNodes(hasText(text(R.string.home_step_schedule))).assertCountEquals(3)
+        // Sans plan : « Horaires » désactivé sans icône (porteur, 30/11).
         assertEquals(
             listOf(
-                StepState.PENDING,
                 StepState.PENDING,
                 StepState.DONE,
                 StepState.PENDING,
