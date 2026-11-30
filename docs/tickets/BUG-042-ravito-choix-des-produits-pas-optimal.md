@@ -120,3 +120,67 @@ On atteindrait 800 mg en prenant 750 mL d'ISO ta sodium, 250 mL d'ISO ta et 3 ba
    - message sodium : « Sodium sous la cible : avec tes favoris, plus de sel… ».
 2. Retire ISO ta sodium et Protein bar X des favoris, puis relance la proposition. Attendu : « Aucun de tes favoris ne contient de sodium… ».
 3. Remets Protein bar X en favori, sans ISO ta sodium. Attendu : 4 barres salées et 2 nature, sodium dans la cible.
+
+## Revue et QA (30/11/2026)
+**Verdict : à reprendre (changements demandés).** Le cas n° 1 du porteur est corrigé, et les plafonds, le pas de 250 mL et le déterminisme tiennent sur 3 000 tirages aléatoires. Mais la préférence sodium, gloutonne, peut donner un sodium **plus loin de la cible qu'avant**, à glucides et eau égaux (BUG-067, BUG-068, majeurs). Le diagnostic sodium reste faux dans un cas (BUG-070, mineur).
+
+### Revue de code (`PlanComposer.proposePlan`)
+- **Terminaison : OK.**
+  - Chaque tour de `fill` ajoute un pas ou s'arrête (`PlanComposer.kt:313-332`), dans la limite de 200 unités.
+  - `compose` est appelé au plus deux fois, et la boucle des « solides en premier » (BUG-030) est bornée par le nombre de favoris.
+- **Plafonds : OK.**
+  - Tout choix, préféré ou non, est pris dans `allowed = usable.filter(withinCaps)` (`:319`).
+  - Les plafonds par étape sont inchangés (`:99-110`).
+  - Vérifié par les propriétés `P-042-1` et `Q-P01`, `Q-P08`, `Q-P09`, `Q-P10`.
+- **Déterminisme : OK.** Les favoris sont triés par identifiant (`:66`), et `minByOrNull` garde le premier à égalité (`:311`). Vérifié par `P-042-4`, avec des favoris mélangés au hasard et les raisons comparées dans l'ordre.
+- **Pas de 250 mL et BUG-030 : OK.** `stepOf` est inchangé, et le dernier ajout reste sous les plafonds. `ProposalRealisticCasesTest` (5 cas de BUG-030), `PlanComposerTest` et `HydrationRhythmTest` sont verts sans modification.
+- **Raisons établies sur le plan final : OK** (`:220-246`). Le sens de l'écart d'eau est juste, et « la quantité la plus proche » se vérifie (`P-042-3`). `NO_SODIUM_FAVORITE` n'est émis que si le sodium est sous la cible, comme le demande la recette PO.
+- **Défauts :**
+  1. **BUG-067 (majeur)** — `:115-121` et `:206-218`.
+     - La préférence sodium est locale : l'étape eau remplit le sodium sans compter celui des solides, qui viendront de toute façon.
+     - Le premier essai n'est jamais comparé au plan obtenu dans l'ordre habituel.
+     - Résultat : le sodium dépasse la cible (144 %, 201 % sur un tirage), plus loin qu'avant.
+  2. **BUG-068 (majeur)** — même cause.
+     - Une boisson un peu salée retenue à l'étape eau fait refuser la pastille, à cause du plafond cible + 10 % de l'étape pastilles.
+     - Résultat : 75 mg au lieu de 250 mg.
+  3. **BUG-069 (mineur)** — `:281-282` et `:310-312`. Le choix « comparable à ± 10 % » (D1) peut faire sortir les glucides de la cible, alors qu'ils sont le premier critère.
+  4. **BUG-070 (mineur)** — `:239-244`. « Plus de sel t'éloignerait de la cible ou dépasserait un plafond » s'affiche quand le seul favori salé ne peut pas être proposé : boisson sur une sortie de moins de 60 min, ou solide salé avec une cible de glucides à 0.
+- **Remarques (non bloquantes) :**
+  - `CompositionModel.kt:126` et `:132` : la KDoc écrit « 250 mL » en dur, alors que le texte affiché lit `drinkStepMl`. C'est sans effet, mais à harmoniser.
+  - `sodiumGap` recalcule `state.totals()` pour chaque candidat de chaque pas. C'est acceptable avec 200 unités au plus.
+- **Textes (D5) : OK.** Tutoiement, phrases claires, `%1$s` alimenté par `drinkStepMl` pour les deux raisons d'eau (`ProposalIssueTexts.kt:31-33`). Les retouches proposées par le PO restent à décider.
+- **Aucune mention d'IA** dans le diff ni dans les messages de commit.
+
+### QA — commande complète
+`./gradlew spotlessCheck lint test assembleDebug :engine:jacocoTestCoverageVerification` : **vert**, avant comme après l'ajout des tests QA.
+- `:engine` : 335 tests, dont 1 ignoré (`P-042-5`, BUG-067/068), 0 échec. Couverture des instructions : 98 % (seuil 90 %).
+- `:app` : 790 tests, dont 45 ignorés (44 déjà présents + `hot run 1 h 30 - sodium in range`, BUG-067), 0 échec.
+
+### Tests ajoutés (QA)
+- `engine/.../composition/ProposalSodiumPropertiesTest.kt` : 3 000 tirages aléatoires, graine fixe. Favoris variés : boissons avec ou sans glucides ni sodium, eau salée, gels et barres salés ou non, pastilles. Séances de 30 min à 10 h, de 0 à 40 °C, avec ou sans estimation hydratation.
+  - `P-042-1` : aucun plafond dépassé (120 g/h ; plafond d'eau conseillé ou 1 200 mL/h ; sodium maximal). **Passe.**
+  - `P-042-2` : boissons par 250 mL, unités entières, 200 unités au plus. **Passe.**
+  - `P-042-3` : raisons vraies. Jamais `NO_SODIUM_FAVORITE` s'il existe un favori salé, jamais `SODIUM_TARGET_NOT_REACHED` sans favori salé. Sens de l'écart d'eau juste, « quantité la plus proche » vraie. Raison sodium si et seulement si la jauge est « sous la cible ». **Passe.**
+  - `P-042-4` : même plan et mêmes raisons, quel que soit l'ordre des favoris. **Passe.**
+  - `P-042-5` : sodium jamais plus loin de la cible qu'avant, à glucides et eau égaux. Référence : copie figée de l'ancien moteur, `LegacyPlanComposerBug042.kt`, en test seulement. **Échoue** sur 10 tirages des 2 445 comparables, d'où `@Disabled` (BUG-067, BUG-068).
+  - `P-042-6` (bilan) : le sodium est plus près de la cible dans 259 tirages et plus loin dans 34. Il entre dans la cible 98 fois. Sorties de cible : sodium 7, glucides 6, eau 2. **Passe** (seuils : plus près ≥ 5 × plus loin ; sorties ≤ 1 %).
+  - Comportements observés `BUG-067` à `BUG-070`, à inverser une fois corrigés.
+- `app/.../fueling/ProposalSodiumRealisticCasesTest.kt` : 2 cas réalistes, avec les cibles du calculateur.
+  - **Course de 1 h 30 à 31 °C**, gros transpireur : 60 g, 1 559 mL, 1 325 mg.
+    - La flasque électrolytes remplace l'eau plate, sans pastille ; glucides et eau dans la cible, plafonds respectés. **Passe.**
+    - Sodium à 1 500 mg (113 %) au lieu de 1 350 mg possibles (102 %) : **BUG-067** (test `@Ignore` et comportement observé).
+  - **Trail de 6 h à 18 °C** : 450 g, 3 297 mL, 2 802 mg. Gel × 9, Iso sodium 3 000 mL (pas d'Iso nature), pastille × 2 ; les trois jauges dans la cible, aucune raison, plafonds respectés. **Passe.**
+
+### Critères (cas n° 1 et constats)
+| Constat ou exigence | Résultat |
+|---|---|
+| Constat 1 : entre deux produits équivalents, le plus proche du sodium cible l'emporte | **OK pour le cas n° 1** (ISO ta sodium, barres X). Régressions sur d'autres jeux : BUG-067, BUG-068 |
+| Constat 2 : message sodium vrai | **OK** pour le cas n° 1 et sans favori salé. Encore faux si le favori salé ne peut pas être proposé : BUG-070 |
+| Constat 3 : eau à 1 000 mL expliquée | **OK** (`WATER_ABOVE_TARGET`, 250 mL lu dans les paramètres) |
+| Plafonds glucides, sodium et eau jamais dépassés | **OK** (`P-042-1`, `Q-P01`/`Q-P08`/`Q-P09`/`Q-P10`) |
+| Pas de 250 mL, BUG-030 non régressé | **OK** |
+| Déterminisme (ordre des favoris) | **OK** (`P-042-4`) |
+
+### Non vérifié
+- Aucun essai sur appareil (S25) : les 3 étapes de « Comment tester » restent à faire par le porteur.
+- Affichage des nouveaux textes à l'écran (longueur, retour à la ligne) : non relu en capture.
