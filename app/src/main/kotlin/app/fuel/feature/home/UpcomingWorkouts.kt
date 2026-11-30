@@ -1,17 +1,28 @@
 package app.fuel.feature.home
 
+import app.fuel.data.model.SessionOrigin
+import app.fuel.data.model.UserProfile
+import app.fuel.data.repository.SessionRepository
 import app.fuel.feature.session.PlannedWorkoutSource
+import app.fuel.feature.session.needsInput
 import app.fuel.network.common.NetworkError
 import app.fuel.network.common.NetworkResult
 import app.fuel.network.intervals.PlannedWorkout
+import java.time.Clock
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 
@@ -130,6 +141,46 @@ class UpcomingWorkoutsRepository(
         const val MIN_INTERVAL_MS: Long = 60_000L
     }
 }
+
+/**
+ * Séances à venir prêtes à afficher, avec leurs pastilles « Déjà enregistrée » et « À compléter » : même calcul pour
+ * l'accueil (022, 026) et pour la liste « Choisir une séance Intervals.icu » de Nouvelle séance (036, CA1 à CA3).
+ *
+ * @param saved séances déjà enregistrées depuis Intervals.icu ([savedIntervalsSessions]).
+ */
+fun UpcomingWorkoutsRepository.ui(saved: Flow<Map<String, Long>>, profile: Flow<UserProfile>): Flow<UpcomingUi> =
+    combine(connected, state, saved, profile) { connected, snapshot, savedIds, userProfile ->
+        if (!connected) {
+            UpcomingUi(available = true)
+        } else {
+            UpcomingUi(
+                available = true,
+                connected = true,
+                loading = snapshot.loading,
+                loaded = snapshot.workouts != null,
+                items = snapshot.workouts.orEmpty().map { workout ->
+                    UpcomingItem(workout, savedIds[workout.id], workout.needsInput(userProfile))
+                },
+                error = snapshot.error,
+                lastUpdateMillis = snapshot.fetchedAtMillis
+            )
+        }
+    }
+
+/**
+ * Séances Intervals.icu déjà enregistrées (tous statuts, depuis le début du jour courant) : id externe → id local
+ * (022 CA4, 036 CA2). Le jour est recalculé à chaque abonnement (revue M9).
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+fun SessionRepository.savedIntervalsSessions(clock: Clock): Flow<Map<String, Long>> =
+    flow { emit(LocalDate.now(clock).atStartOfDay(clock.zone).toInstant().toEpochMilli()) }
+        .flatMapLatest { fromMs -> sessions(fromMs = fromMs) }
+        .map { list ->
+            list.filter { it.origin == SessionOrigin.INTERVALS && it.originExternalId != null }
+                .sortedBy { it.id }
+                .associate { it.originExternalId!! to it.id }
+        }
+        .distinctUntilChanged()
 
 /** Intercalaire de jour : aujourd'hui, demain, ou le jour en clair. */
 sealed interface DayHeader {

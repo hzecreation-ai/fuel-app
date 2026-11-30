@@ -431,8 +431,9 @@ fun MainScaffold() {
                                 // Ticket 011 : bouton « Récupérer la météo ».
                                 weatherProvider = container.weatherProvider,
                                 locationProvider = container.locationProvider,
-                                // Ticket 018 : « Choisir une séance Intervals.icu ».
-                                plannedWorkouts = container.plannedWorkouts,
+                                // Ticket 018 : « Choisir une séance Intervals.icu », liste partagée avec l'accueil
+                                // (même cache mémoire, ticket 036).
+                                upcomingWorkouts = container.upcomingWorkouts,
                                 prefill = prefill,
                                 intervalsWorkout = intervalsWorkout,
                                 precalculator = container.sessionPrecalculator
@@ -449,7 +450,11 @@ fun MainScaffold() {
                         navController.navigate(fuelingRoute(sessionId, templateId)) {
                             popUpTo(NEW_SESSION_ROUTE) { inclusive = true }
                         }
-                    }
+                    },
+                    // Ticket 036, CA2 : séance Intervals.icu déjà enregistrée ⇒ elle s'ouvre (comme sur l'accueil),
+                    // pas de doublon ; le retour ramène à la liste.
+                    onOpenSaved = { sessionId -> navController.navigate(fuelingRoute(sessionId)) },
+                    onConnect = { navController.navigate(SETTINGS_INTERVALS_ROUTE) }
                 )
             }
             composable(

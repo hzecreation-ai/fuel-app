@@ -70,7 +70,8 @@ data class IntervalsError(@StringRes val messageRes: Int, val retryAfterSeconds:
 }
 
 /**
- * État du choix d'une séance Intervals.icu (non sauvegardé : la liste est relue à la demande, rien n'est stocké).
+ * État du choix d'une séance Intervals.icu (non sauvegardé, rien n'est stocké). La liste elle-même vient du cache
+ * mémoire partagé avec l'accueil (`NewSessionViewModel.upcoming`, ticket 036).
  *
  * @property applied séance choisie, affichée au-dessus du formulaire (nom, champs à compléter, FTP, cible glucides).
  * @property incomplete ouverte depuis l'accueil sans pouvoir être calculée (ticket 022, CA3c) : bandeau
@@ -79,9 +80,6 @@ data class IntervalsError(@StringRes val messageRes: Int, val retryAfterSeconds:
 data class IntervalsUi(
     val available: Boolean = false,
     val listOpen: Boolean = false,
-    val loading: Boolean = false,
-    val workouts: List<PlannedWorkout> = emptyList(),
-    val error: IntervalsError? = null,
     val applied: PlannedWorkout? = null,
     val incomplete: Boolean = false
 )
