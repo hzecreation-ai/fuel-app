@@ -167,3 +167,28 @@ Réponses du porteur aux points marqués « à valider » par le PO :
 - À 200 % de taille de police, les libellés des tuiles (environ 59 dp de large) se coupent en cours de mot. Le libellé complet reste lu par l'accessibilité.
 - `docs/architecture.md` (§ 5.2, § 5.4, tableau des écrans) a été mis à jour pour le nouveau modèle : à relire par l'architecte.
 - Les captures 016 ne sont plus régénérées (le test produit désormais les captures 034).
+
+## Revue et QA (30/11/2026)
+
+Une seule passe, revue de code et QA (décision du porteur), sur d1be6ec avec `develop` intégré. Détail dans `docs/tests.md` § 26.
+
+**Verdict : à corriger avant merge**, pour un seul défaut, BUG-050 (majeur, lisibilité). Le reste est conforme. La suite `spotlessCheck lint test assembleDebug` est verte : 1 215 tests, 36 ignorés.
+
+| CA | Résultat |
+|---|---|
+| CA1 | conforme à la décision du porteur : effort sur 5 niveaux, avec la consigne Foster |
+| CA2 | conforme : 5 niveaux, « Normale » au milieu |
+| CA3 | partiel : 14 émoticônes originales, lisibles à 32 dp en clair et en sombre, libellé toujours écrit. En revanche, les libellés sont **coupés au milieu des mots dès 130 % de police** (BUG-050) |
+| CA4 | conforme : digestion en 3ᵉ question à 4 niveaux, symptômes et note facultatifs |
+| CA5 | conforme : 4 appuis (écart accepté par le porteur), aucune présélection, « Plus tard » n'enregistre rien (Q-RS07, Q-RS08) |
+| CA6 | conforme : migration v6 → v7 automatique et sans perte sur une base réaliste, cascade conservée, correspondance documentée (Q-RS01, Q-RS02) |
+| CA7 | conforme : fiche et liste sans note chiffrée ; vrai export au format 1 importé ; aller-retour au format 2 ; ancien ressenti modifié puis exporté et importé (Q-RS03 à Q-RS06) |
+| CA8 | cibles ≥ 56 dp, y compris à 200 % (Q-RS10) ; libellés d'accessibilité présents. **Captures à valider par le porteur** |
+
+Bug ouvert :
+- BUG-050 : libellés des tuiles coupés au milieu des mots dès 130 % de police.
+
+Remarques à trancher (pas de bug) :
+- le pictogramme « Rien à signaler » ressemble à une flèche « actualiser » ;
+- import plus permissif : format 1 sans `energy`, ressenti au format 2 entièrement vide ;
+- tutoiement du formulaire, alors que le reste de l'appli vouvoie.
