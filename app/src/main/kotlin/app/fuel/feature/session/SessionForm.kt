@@ -301,11 +301,10 @@ data class SessionForm(
             sweatProfile = profile.sweatProfile,
             bodyMassKg = profile.weightKg,
             plannedWorkJoules = plannedWorkJoulesInUse.takeIf { power },
-            // Heure la plus chaude : gardée tant que température et humidité sont celles de la prévision, même si le
-            // départ a bougé depuis (BUG-044 : départ seul décalé ⇒ mêmes cibles, avertissement chaleur conservé).
-            // Une saisie manuelle l'efface ([withManualTemperature]).
-            peakTemperatureCelsius = forecastPeakTemperature.takeIf { weatherSource != WeatherSource.NONE },
-            peakRelativeHumidityPercent = forecastPeakHumidity.takeIf { weatherSource != WeatherSource.NONE }
+            // Heure la plus chaude : seulement avec la prévision de la fenêtre saisie (décision du porteur, BUG-044) ;
+            // départ ou durée modifiés ⇒ nouvelle prévision (relance, ou avant « Calculer »), sinon plus de pic.
+            peakTemperatureCelsius = forecastPeakTemperature.takeIf { weatherSource == WeatherSource.AUTO },
+            peakRelativeHumidityPercent = forecastPeakHumidity.takeIf { weatherSource == WeatherSource.AUTO }
         )
     }
 

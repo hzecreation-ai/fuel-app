@@ -387,7 +387,24 @@ class NewSessionViewModel(
     fun selectSport(sport: Sport) = edit { it.withSport(sport, _state.value.hasFtp) }
 
     /** Calcule ; passe au résultat si la saisie est valide, sinon affiche les erreurs et désigne le premier champ. */
-    fun calculate() = calculate(silent = false)
+    fun calculate() {
+        // Décision du porteur (BUG-044) : départ ou durée modifiés ⇒ prévision du nouveau créneau, puis calcul.
+        // Une récupération en cours est attendue ; hors ligne, une seule tentative par fenêtre (BUG-045).
+        if (_state.value.weather != WeatherFetch.Loading && !needsWeatherRefresh()) {
+            calculate(silent = false)
+            return
+        }
+        weatherRefresh?.cancel()
+        weatherRefresh = null
+        viewModelScope.launch {
+            _state.first { it.weather != WeatherFetch.Loading }
+            if (needsWeatherRefresh()) {
+                fetchWeather()
+                _state.first { it.weather != WeatherFetch.Loading }
+            }
+            calculate(silent = false)
+        }
+    }
 
     private fun calculate(silent: Boolean) {
         val state = _state.value

@@ -1193,15 +1193,16 @@ Tests ajoutés par la QA :
 | Q-MW05 | départ dans 15 j 23 h : 6 h de séance (fin hors horizon) ; 1 h de séance | 6 h : `TOO_FAR` sans requête (BUG-047) ; 1 h : `forecast_hours` plafonné à 384 (pas de 400), prévision | passe |
 | Q-MW06 | même cas : requête dont l'échec est connu d'avance | aucune position ni requête (CA4) | passe (BUG-047 corrigé) |
 | Q-MW07 | Intervals `00:30`, `00:30:00.000Z`, `00:01`, `00:00:30` | heure réelle gardée, pas de message « par défaut » ; formulaire « 00:30 » = 23:30 UTC la veille | passe |
-| Q-MW08 | Intervals `T00:00`, `T00:00:00.000`, date seule avec espaces | 09:00, `startTimeDefaulted` | passe |
+| Q-MW08 | Intervals `T00:00`, `T00:00:00`, `T00:00:00.000` ; date seule avec espaces | minuit gardé (00:00, pas de défaut, décision du porteur 30/11) ; date seule ⇒ 09:00, `startTimeDefaulted` | passe |
 | Q-MW09 | durée changée pendant une **relance automatique** | réponse ignorée (BUG-020), nouvelle requête 4 h appliquée, « … à 14:00 » | passe |
 | Q-MW10 | durée changée pendant la **1re** récupération | relance pour la nouvelle fenêtre (CA3) | passe (BUG-045 corrigé ; assertion « réponse ignorée » vérifiée avant la relance) |
 | Q-MW11 | hors ligne, départ changé puis 2 saisies sans lien avec la fenêtre | une seule relance | passe (BUG-045 corrigé) |
 | Q-MW12 | départ changé puis « Calculer » avant 1,5 s | formulaire et résultat cohérents | passe (BUG-046 corrigé) |
-| Q-MW13 | séance enregistrée avec prévision, départ seul décalé sans nouvelle prévision | `START_ONLY` (023 CA3) | passe (BUG-044 corrigé) |
+| Q-MW13 | séance enregistrée avec prévision, départ seul décalé puis « Calculer » | prévision du nouveau créneau récupérée avant le calcul ; même prévision ⇒ `START_ONLY`, autre prévision ⇒ `TARGETS` ; hors ligne ⇒ pas de pic (décision du porteur 30/11) | passe |
 
 Suite complète `spotlessCheck lint test assembleDebug` : verte (1 144 tests, 33 ignorés dont les 5 ci-dessus).
 Correction des retours (développeur, 30/11/2026) : BUG-044 à BUG-047 corrigés, les 5 tests réactivés. Tests ajoutés : `SessionEditingTest` (+2 : fenêtre reconstruite et départ seul décalé, message « durée modifiée »). Q-MW05 et Q-MW10 adaptés au comportement corrigé (voir fiche BUG-033).
+Décisions du porteur (30/11/2026) appliquées : départ décalé ⇒ nouvelle prévision puis calcul (Q-MW13 réécrit, + `moved start without a new forecast drops the hottest hour`), minuit gardé (Q-MW08 réécrit), fenêtre validée.
 
 ### 23.2 Revue (points vérifiés sans défaut)
 

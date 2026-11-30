@@ -139,7 +139,7 @@ class SessionEditingTest {
     }
 
     @Test
-    fun `reopened forecast shows its window and keeps the hottest hour, start-only move keeps targets (BUG-033)`() {
+    fun `reopened forecast shows its window and keeps the hottest hour until the start moves (BUG-033)`() {
         val withPeak = ride.copy(peakTemperatureCelsius = 31.0, peakRelativeHumidityPercent = 40.0)
         val start = at(26, 10, 0)
         val session = saved(withPeak, start, WeatherSource.AUTO)
@@ -153,14 +153,16 @@ class SessionEditingTest {
         val record = SavedSessionRecord(session.id, requireNotNull(form.toRequest(profile)), start)
         assertEquals(31.0, SessionEditing.storedRequest(session).peakTemperatureCelsius)
 
-        // BUG-044 : départ seul décalé ⇒ même entrée moteur (pic gardé avec les valeurs de la prévision).
-        val moved = form.copy(startTimeText = "11:00")
-        val change = SessionEditing.changeOf(record, requireNotNull(moved.toRequest(profile)), at(26, 11, 0))
-        assertEquals(SessionChange.START_ONLY, change)
-        assertEquals(31.0, moved.toRequest(profile)?.peakTemperatureCelsius)
+        // Rien de changé : même entrée moteur, pic compris.
+        assertEquals(31.0, record.request.peakTemperatureCelsius)
+        assertEquals(SessionChange.NONE, SessionEditing.changeOf(record, requireNotNull(form.toRequest(profile)), start))
 
-        // Température saisie à la main : plus de pic.
-        assertNull(moved.withManualTemperature("20").toRequest(profile)?.peakTemperatureCelsius)
+        // Décision du porteur (BUG-044) : départ décalé sans nouvelle prévision ⇒ plus de pic (prévision périmée),
+        // donc cibles à recalculer ; « Calculer » récupère d'abord la prévision du nouveau créneau (ViewModel).
+        val moved = form.copy(startTimeText = "11:00")
+        assertNull(moved.toRequest(profile)?.peakTemperatureCelsius)
+        val change = SessionEditing.changeOf(record, requireNotNull(moved.toRequest(profile)), at(26, 11, 0))
+        assertEquals(SessionChange.TARGETS, change)
     }
 
     @Test

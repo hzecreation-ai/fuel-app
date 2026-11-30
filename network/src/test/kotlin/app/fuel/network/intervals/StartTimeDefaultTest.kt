@@ -13,7 +13,10 @@ class StartTimeDefaultTest {
         PlannedWorkoutMapper.map(EventDto(id = 1, type = "Ride", startDateLocal = text))
 
     @Test
-    fun `planned time is kept as local time`() {
+    fun `planned time is kept as local time, midnight included`() {
+        val midnight = startOf("2026-12-02T00:00:00Z")
+        assertEquals(LocalDateTime.parse("2026-12-02T00:00:00"), midnight.start)
+        assertFalse(midnight.startTimeDefaulted)
         val workout = startOf("2026-12-02T10:00:00")
 
         assertEquals(LocalDateTime.parse("2026-12-02T10:00:00"), workout.start)
@@ -22,7 +25,7 @@ class StartTimeDefaultTest {
 
     @Test
     fun `event without time starts at 09_00 by default, flagged`() {
-        for (text in listOf("2026-12-02", "2026-12-02T00:00:00", "2026-12-02T00:00:00Z")) {
+        for (text in listOf("2026-12-02", " 2026-12-02 ")) {
             val workout = startOf(text)
 
             assertEquals(text, LocalDateTime.parse("2026-12-02T09:00:00"), workout.start)

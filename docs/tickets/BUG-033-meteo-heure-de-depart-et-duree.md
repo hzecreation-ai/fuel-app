@@ -1,6 +1,6 @@
 # BUG-033 — Météo : revoir la récupération et tenir compte de l'heure de départ (et de la durée)
 
-- **Statut** : en revue (30/11/2026, retours de revue + QA corrigés : BUG-044 à BUG-047, R1, R2, R3, R6) — signalé par le porteur en test sur S25 (29/11/2026) ; choix de CA2 et de BUG-044 à valider par le PO et le porteur
+- **Statut** : en revue (30/11/2026, retours de revue + QA corrigés : BUG-044 à BUG-047, R1, R2, R3, R6) — signalé par le porteur en test sur S25 (29/11/2026) ; décisions du porteur du 30/11 appliquées (fenêtre validée, minuit gardé, départ décalé ⇒ nouvelle prévision)
 - **Gravité** : majeure (les besoins en eau/sodium dépendent de la météo)
 - **Lié à** : 011 (Open-Meteo), 018/022 (séances Intervals : `start_date_local`), 025 (pré-calcul), 023 (modification du départ)
 
@@ -9,7 +9,7 @@ Le porteur demande de revoir la récupération de la météo et de prendre en co
 
 ## À vérifier / corriger
 - [x] CA1 : la prévision utilisée correspond **au jour et à l'heure de départ de la séance** dans tous les parcours : saisie manuelle (jour + heure), séance Intervals.icu (date/heure planifiée de l'événement, fuseau local), pré-calcul de l'accueil (025), modification d'une séance (023) — et jamais à « maintenant ». Si l'événement Intervals n'a pas d'heure (journée entière), utiliser une heure par défaut documentée (ex. 09:00) et l'afficher.
-- [x] CA2 (choix à valider) : tenir compte de la **durée** : température et humidité **sur toute la fenêtre départ → fin** (ex. moyenne et maximum horaires), et non une seule heure ; les besoins utilisent une valeur représentative (proposition : moyenne pondérée, avertissement chaleur sur le maximum) — à faire valider par le PO/porteur.
+- [x] CA2 (validé par le porteur le 30/11) : tenir compte de la **durée** : température et humidité **sur toute la fenêtre départ → fin** (ex. moyenne et maximum horaires), et non une seule heure ; les besoins utilisent une valeur représentative (proposition : moyenne pondérée, avertissement chaleur sur le maximum) — à faire valider par le PO/porteur.
 - [x] CA3 : l'écran affiche clairement « Météo prévue de 10:00 à 12:30 : 18–24 °C, 60 % » et la source (auto/manuel) ; changer le départ ou la durée relance la récupération (BUG-019 conservé).
 - [x] CA4 : départ au-delà de l'horizon (16 jours) ou passé : messages existants (BUG-022) ; pas de requête inutile.
 - [x] Tests : fuseau, heure Intervals, journée entière, fenêtre multi-heures, changement de départ/durée.
@@ -19,9 +19,9 @@ Le porteur demande de revoir la récupération de la météo et de prendre en co
 ### CA1 — jour et heure de départ, dans tous les parcours
 - Saisie manuelle, Intervals.icu (liste du 018 et ouverture directe du 022), pré-calcul de l'accueil (025) et modification (023) passent tous par `SessionForm.startAtMillis` (jour + heure saisis, fuseau de l'appareil) : jamais « maintenant ».
 - Intervals.icu : `start_date_local` est une heure **locale** ; elle est convertie dans le fuseau de l'appareil (test : 07:00 à New York ⇒ 12:00 UTC).
-- **Événement sans heure** (date seule `2026-11-27`, ou minuit `T00:00:00` tel qu'Intervals.icu enregistre une journée entière) : départ à **09:00** heure locale (`PlannedWorkoutMapper.DEFAULT_START_TIME`), drapeau `PlannedWorkout.startTimeDefaulted`. Sous le champ Heure : « Heure non précisée dans Intervals.icu : départ à 09:00 par défaut, modifiable. » (disparaît dès que l'heure est changée). Auparavant, la date seule n'était pas lue du tout (départ inconnu). Limite : une séance réellement planifiée à minuit est traitée comme « sans heure ».
+- **Événement sans heure** (date seule `2026-11-27` ; une heure à minuit `T00:00:00` reste 00:00, décision du porteur du 30/11) : départ à **09:00** heure locale (`PlannedWorkoutMapper.DEFAULT_START_TIME`), drapeau `PlannedWorkout.startTimeDefaulted`. Sous le champ Heure : « Heure non précisée dans Intervals.icu : départ à 09:00 par défaut, modifiable. » (disparaît dès que l'heure est changée). Auparavant, la date seule n'était pas lue du tout (départ inconnu).
 
-### CA2 — fenêtre départ → fin (choix proposé, **à valider PO / porteur**)
+### CA2 — fenêtre départ → fin (**validé par le porteur le 30/11/2026** : moyenne pondérée pour les besoins, maximum pour l'alerte chaleur)
 - Requête Open-Meteo jusqu'à l'heure de fin (`forecast_hours` couvre la fin), une seule requête.
 - Chaque valeur horaire vaut pour l'heure centrée sur son créneau (t − 30 min ; t + 30 min) ; son **poids** = durée de cette heure comprise dans la séance. Ex. 10:00 → 12:30 : 10 h pèse 30 min, 11 h et 12 h 60 min chacune.
 - **Besoins** : température et humidité = **moyennes pondérées** (champs du formulaire, modifiables).
@@ -40,7 +40,7 @@ Inchangé : horizon jugé sur le **départ** avant toute position ni requête (m
 - `network/.../weather/WeatherProvider.kt` : `WeatherForecast` (min, pic, humidité au pic ; valeurs par défaut compatibles), `forecastFor(lat, lon, départ, durée)` (par défaut : `forecastAt`).
 - `network/.../weather/OpenMeteoClient.kt` : `forecastFor`, `forecast_hours` jusqu'à la fin.
 - `network/.../weather/WeatherWindow.kt` (nouveau) : calcul pondéré, pur.
-- `network/.../intervals/PlannedWorkoutMapper.kt` : date seule / minuit ⇒ 09:00, `startTimeDefaulted`.
+- `network/.../intervals/PlannedWorkoutMapper.kt` : date seule ⇒ 09:00 (minuit gardé), `startTimeDefaulted`.
 - `engine/.../hydration/HydrationInput.kt`, `HydrationCalculator.kt` : pic pour l'avertissement chaleur.
 - `app/.../session/SessionCalculator.kt` (`SessionRequest.peak…`), `SessionForm.kt` (`ForecastWindow`, `withForecast`, `endAtMillis`, `weatherWindowKey`, `defaultedStartTimeText`, `summary`), `IntervalsPick.kt`, `SessionEditing.kt`, `SessionPrecalculator.kt`, `NewSessionViewModel.kt` (fenêtre, relance), `NewSessionScreens.kt`, `WeatherSection.kt`, `res/values/strings_session.xml`.
 - Tests : `network/.../weather/WeatherWindowTest.kt` (6), `network/.../intervals/StartTimeDefaultTest.kt` (3), `engine/.../HydrationCalculatorTest.kt` (+1), `app/.../session/WeatherWindowFetchTest.kt` (8 : fenêtre, moyenne/pic, changement de durée, de départ, sans permission, fuseau, journée entière, pré-calcul), `app/.../session/WeatherWindowCaptureTest.kt` (capture).
@@ -73,7 +73,7 @@ Inchangé : horizon jugé sur le **départ** avant toute position ni requête (m
 - **R1** — Modification (023) : `forecastWindow` n'est ni enregistré ni reconstruit (`SessionEditing.kt:97`) ⇒ le texte affiché redevient « Prévision pour l'heure de départ, modifiable. » (`strings_session.xml:103`), faux depuis BUG-033.
 - **R2** — Durée seule changée : message « Départ modifié : … » (`strings_session.xml:122`) ; proposer « Départ ou durée modifiés ».
 - **R3** — Les vignettes de l'accueil (`UpcomingTiles.kt:190`) et la liste Intervals (`IntervalsSection.kt:169`) affichent 09:00 pour une séance sans heure, sans dire que c'est un défaut.
-- **R4** — « Minuit = sans heure » : une vraie séance à 00:00 passe à 09:00 (message affiché, modifiable) : risque faible, documenté. Effet de bord : une séance sans heure du jour, consultée après 10:00, a un départ « passé » ⇒ pas de météo au pré-calcul de l'accueil (message BUG-022). À trancher par le PO.
+- **R4** (levée le 30/11 : minuit gardé, voir « Décisions du porteur ») — « Minuit = sans heure » : une vraie séance à 00:00 passe à 09:00 (message affiché, modifiable) : risque faible, documenté. Effet de bord : une séance sans heure du jour, consultée après 10:00, a un départ « passé » ⇒ pas de météo au pré-calcul de l'accueil (message BUG-022). À trancher par le PO.
 - **R5** — Humidité inconnue à l'heure la plus chaude : l'avertissement prend l'humidité moyenne (`HydrationCalculator.kt:457`) ; acceptable.
 - **R6** — `ENGINE_VERSION` inchangé alors que la règle d'avertissement chaleur s'étend au pic : sans effet sur les entrées existantes (pic `null`), à noter pour la traçabilité.
 
@@ -84,7 +84,7 @@ Rétrocompatibilité des entrées enregistrées et format d'export 017 inchangé
 Aucun essai sur appareil (S25).
 
 ## Correction des retours de revue et QA (développeur, 30/11/2026)
-- **BUG-044** : le pic suit les valeurs de la prévision (gardé si le départ bouge, effacé par une saisie manuelle). Départ seul décalé ⇒ `START_ONLY`, avertissement chaleur conservé. À confirmer par le PO.
+- **BUG-044** : *remplacé par la décision du porteur, voir plus bas.*
 - **BUG-045** : une seule relance automatique par fenêtre tentée (`lastFetchWindowKey`). Relance aussi quand la fenêtre change pendant la 1re récupération. Jamais par-dessus une météo saisie à la main.
 - **BUG-046** : un calcul réussi annule la relance en attente. Pas de relance hors du formulaire ; une réponse arrivée sur le résultat est ignorée. « Modifier les paramètres » relance si besoin.
 - **BUG-047** : `WeatherProvider.coverage(départ, durée)`. Une séance couverte à moins de 50 % par l'horizon donne le message d'horizon, sans position ni requête (formulaire, pré-calcul, client).
@@ -94,3 +94,9 @@ Aucun essai sur appareil (S25).
 - **R6** : `ENGINE_VERSION` passe à 4 (convention ADR 006 : changement de règle du moteur, ici l'avertissement chaleur sur le pic ; sans pic, résultat identique à la v3).
 - R4, R5 : inchangés, comme demandé.
 - Tests QA réactivés (5). Deux tests QA ont été adaptés au comportement corrigé : `departure in 15 days 23 h with the end beyond the horizon` (6 h ⇒ `TOO_FAR`, plafond 384 vérifié avec 1 h) et `duration changed during the very first request` (réponse ignorée vérifiée avant la relance, puis prévision 4 h appliquée). Ajout : `SessionEditingTest` (+2). `docs/tests.md` : section renumérotée §23 (la §22 est prise par le 037 sur une autre branche).
+
+## Décisions du porteur appliquées (30/11/2026)
+1. **Départ seul décalé** : la météo est relancée (prévision du nouveau créneau), puis le calcul est refait. « Calculer » récupère d'abord la prévision si la fenêtre a changé. Le pic n'est plus gardé avec une prévision périmée (`peak…` seulement en source `AUTO`). Pour une séance enregistrée, des valeurs identiques donnent `START_ONLY` et des valeurs changées donnent `TARGETS`, avec la proposition de réinitialiser les horaires (comportement 023, accepté). Détail dans BUG-044.
+2. **Fenêtre** validée : moyenne horaire pondérée pour les besoins, maximum (heure la plus chaude) pour l'alerte chaleur.
+3. **Minuit** : un événement Intervals.icu à `T00:00:00` garde 00:00. Seule une date sans heure passe à 09:00 par défaut, avec le message. R4 est donc levée, son effet de bord compris : une séance « sans heure » de minuit n'est plus déplacée à 09:00. Tests : `StartTimeDefaultTest`, `StartTimeDefaultQaTest` (cas « minuit = journée entière » remplacé).
+4. `docs/tests.md` : section renumérotée §24 après fusion de `develop` (§22 = 037, §23 = 038).

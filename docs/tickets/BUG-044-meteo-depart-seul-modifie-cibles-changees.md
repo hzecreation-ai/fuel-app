@@ -34,5 +34,10 @@ Le PO doit dire si l'avertissement chaleur doit survivre à un départ décalé 
 ## Test
 `app/src/test/kotlin/app/fuel/feature/session/WeatherWindowQaTest.kt` › `moving only the start of a saved session with a forecast is still a start-only change` (`@Ignore("BUG-044")`), à réactiver.
 
-## Correction (30/11/2026, branche BUG-033)
-Première piste retenue : l'heure la plus chaude **suit les valeurs de la prévision**, et non la fraîcheur de la fenêtre. `SessionForm.toRequest` garde `peak…` tant que la météo n'est pas vide. Seule une saisie manuelle de la température ou de l'humidité l'efface (`withManualTemperature` / `withManualHumidity`, utilisés par l'écran). En modification, `SessionEditing.formOf` relit toujours le pic de l'entrée enregistrée. Résultat : un départ seul décalé donne la même entrée moteur, donc `START_ONLY`, et l'avertissement chaleur est conservé (même moyenne, même pic). À confirmer par le PO : l'avertissement survit à un départ décalé sans nouvelle prévision, comme la température moyenne. Test réactivé ; `SessionEditingTest` (+1).
+## Correction (30/11/2026, branche BUG-033) — décision du porteur
+Le porteur a tranché le 30/11 : **un départ seul décalé relance la météo (prévision du nouveau créneau) et recalcule**. Le pic n'est pas gardé avec une prévision périmée.
+- `SessionForm.toRequest` ne transmet `peak…` que si la source est `AUTO` (prévision de la fenêtre saisie).
+- `NewSessionViewModel.calculate()` : si la fenêtre a changé depuis la dernière récupération (position déjà autorisée, météo venue de la prévision), la prévision du nouveau créneau est récupérée **avant** le calcul. Une récupération en cours est attendue. Hors ligne, il n'y a qu'une tentative par fenêtre (BUG-045), puis le calcul se fait avec les valeurs gardées, en source `MANUAL`, sans pic.
+- Conséquence pour une séance enregistrée : même prévision ⇒ même entrée moteur ⇒ `START_ONLY`, horaires conservés. Prévision différente ou absente ⇒ `TARGETS` ⇒ proposition de réinitialiser les horaires : c'est le comportement normal du 023, accepté par le porteur.
+
+Tests : `WeatherWindowQaTest` › `moving only the start of a saved session fetches the new slot, start-only when the forecast is the same` (remplace le test `@Ignore`) et `moved start without a new forecast drops the hottest hour (owner decision)` ; `SessionEditingTest` (pic retiré quand le départ bouge sans nouvelle prévision).

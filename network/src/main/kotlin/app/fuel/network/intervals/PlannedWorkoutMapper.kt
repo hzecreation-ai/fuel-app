@@ -126,11 +126,10 @@ object PlannedWorkoutMapper {
             if (durationMinutes == null) add(MissingField.DURATION)
             if (intensity == null) add(MissingField.INTENSITY)
         }
-        val parsed = event.startDateLocal?.let(::parseLocal)
-        // Événement sans heure (date seule, ou minuit tel que l'enregistre Intervals.icu) : départ par défaut
-        // documenté, signalé à l'écran (BUG-033 CA1).
-        val timeMissing = parsed != null && parsed.toLocalTime() == LocalTime.MIDNIGHT
-        val start = if (timeMissing) parsed?.toLocalDate()?.atTime(DEFAULT_START_TIME) else parsed
+        // Événement sans heure (date seule `2026-11-27`) : départ par défaut documenté, signalé à l'écran (BUG-033
+        // CA1). Une heure à minuit (`T00:00:00`) est une vraie heure et reste 00:00 (décision du porteur, 30/11).
+        val dateOnly = event.startDateLocal?.let(::parseDateOnly)
+        val start = dateOnly?.atTime(DEFAULT_START_TIME) ?: event.startDateLocal?.let(::parseLocal)
         return PlannedWorkout(
             id = event.id?.toString().orEmpty(),
             name = event.name?.trim()?.takeIf { it.isNotEmpty() },
@@ -138,7 +137,7 @@ object PlannedWorkoutMapper {
             typeLabel = event.type,
             sport = sport,
             start = start,
-            startTimeDefaulted = start != null && timeMissing,
+            startTimeDefaulted = dateOnly != null,
             durationMinutes = durationMinutes,
             intensityFactor = intensity?.takeIf { sport == Sport.CYCLING },
             level = intensity?.let(::levelOf),
@@ -161,14 +160,16 @@ object PlannedWorkoutMapper {
 
     private const val DATE_ONLY_LENGTH = 10
 
-    /** `2026-11-26T09:30:00[.000][Z]` ; date seule `2026-11-27` ⇒ minuit (sans heure). */
+    /** Date seule `2026-11-27` (événement sans heure) ; `null` sinon. */
+    private fun parseDateOnly(text: String): LocalDate? = try {
+        text.trim().takeIf { it.length == DATE_ONLY_LENGTH }?.let(LocalDate::parse)
+    } catch (e: DateTimeParseException) {
+        null
+    }
+
+    /** `2026-11-26T09:30:00[.000][Z]`. */
     private fun parseLocal(text: String): LocalDateTime? = try {
-        val trimmed = text.trim().removeSuffix("Z")
-        if (trimmed.length == DATE_ONLY_LENGTH) {
-            LocalDate.parse(trimmed).atStartOfDay()
-        } else {
-            LocalDateTime.parse(trimmed.take(19))
-        }
+        LocalDateTime.parse(text.trim().removeSuffix("Z").take(19))
     } catch (e: DateTimeParseException) {
         null
     }

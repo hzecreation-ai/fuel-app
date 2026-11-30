@@ -31,6 +31,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -303,7 +304,7 @@ class WeatherWindowQaTest {
         vm.fill()
         vm.fetchWeather()
 
-        // Départ déplacé puis « Calculer » tout de suite (avant la relance) : calcul sur 21,2 °C, météo MANUAL.
+        // Départ déplacé puis « Calculer » tout de suite (avant la relance) : prévision de 14:00 récupérée d.abord.
         weather.next = forecast(26.0)
         vm.edit { it.copy(startTimeText = "14:00") }
         vm.calculate()
@@ -323,29 +324,57 @@ class WeatherWindowQaTest {
     // ---------------------------------------------------------------------------------------------------------
     // Modification d'une séance enregistrée (023 CA3) : départ seul modifié
     // ---------------------------------------------------------------------------------------------------------
-
+    /**
+     * Décision du porteur (30/11, BUG-044) : départ seul décalé ⇒ prévision du nouveau créneau puis calcul ; cibles
+     * inchangées si la prévision est la même (`START_ONLY`), sinon `TARGETS` (proposition d'effacer les horaires, 023).
+     */
     @Test
-    fun `moving only the start of a saved session with a forecast is still a start-only change`() {
+    fun `moving only the start of a saved session fetches the new slot, start-only when the forecast is the same`() {
         val vm = viewModel()
         vm.fill()
         vm.fetchWeather()
-        val saved = requireNotNull(vm.form().toRequest(profile))
-        val start = requireNotNull(vm.form().startAtMillis(clock.instant(), paris))
-        val record = SavedSessionRecord(1, saved, start)
-
-        // Départ décalé d'une heure, aucune nouvelle prévision (hors ligne, ou avant la relance) : mêmes valeurs.
-        val moved = vm.form().copy(startTimeText = "11:00")
-        val request = requireNotNull(moved.toRequest(profile))
-        assertEquals(saved.temperatureCelsius, request.temperatureCelsius)
-        assertEquals(saved.relativeHumidityPercent, request.relativeHumidityPercent)
-
-        val change = SessionEditing.changeOf(
-            record,
-            request,
-            requireNotNull(moved.startAtMillis(clock.instant(), paris))
+        vm.calculate()
+        val record = SavedSessionRecord(
+            1,
+            requireNotNull(vm.state.value.calculation).request,
+            requireNotNull(vm.state.value.calculationStartAtMillis)
         )
+        vm.editParameters()
 
-        // 023 CA3 : départ seul ⇒ horaires de prises conservés ; ici le pic retiré change l'entrée moteur (BUG-044).
-        assertEquals(SessionChange.START_ONLY, change)
+        // Même prévision pour 11:00 : « Calculer » la récupère d'abord, entrée moteur identique.
+        vm.edit { it.copy(startTimeText = "11:00") }
+        vm.calculate()
+        assertEquals(2, weather.calls.size)
+        assertEquals(Instant.parse("2026-11-25T10:00:00Z"), weather.calls.last().first)
+        val same = requireNotNull(vm.state.value.calculation).request
+        assertEquals(31.0, requireNotNull(same.peakTemperatureCelsius), 1e-9)
+        val start = requireNotNull(vm.state.value.calculationStartAtMillis)
+        assertEquals(SessionChange.START_ONLY, SessionEditing.changeOf(record, same, start))
+
+        // Prévision différente pour 12:00 : cibles changées.
+        vm.editParameters()
+        weather.next = forecast(25.0, peak = 33.0)
+        vm.edit { it.copy(startTimeText = "12:00") }
+        vm.calculate()
+        val other = requireNotNull(vm.state.value.calculation).request
+        assertEquals(25.0, requireNotNull(other.temperatureCelsius), 1e-9)
+        val moved = requireNotNull(vm.state.value.calculationStartAtMillis)
+        assertEquals(SessionChange.TARGETS, SessionEditing.changeOf(record, other, moved))
+    }
+
+    @Test
+    fun `moved start without a new forecast drops the hottest hour (owner decision)`() {
+        val vm = viewModel()
+        vm.fill()
+        vm.fetchWeather()
+
+        // Hors ligne : la nouvelle tentative échoue ; valeurs gardées, source MANUAL, plus de pic.
+        weather.failure = NetworkError.NoNetwork
+        vm.edit { it.copy(startTimeText = "11:00") }
+        vm.calculate()
+
+        assertEquals(2, weather.calls.size)
+        assertEquals(WeatherSource.MANUAL, vm.form().weatherSource)
+        assertNull(requireNotNull(vm.state.value.calculation).request.peakTemperatureCelsius)
     }
 }

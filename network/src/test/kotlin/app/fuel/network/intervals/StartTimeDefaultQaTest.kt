@@ -27,11 +27,14 @@ class StartTimeDefaultQaTest {
     }
 
     @Test
-    fun `midnight in other notations is treated as an all-day event`() {
-        for (text in listOf("2026-12-02T00:00", "2026-12-02T00:00:00.000", " 2026-12-02 ")) {
+    fun `midnight is a real time, only a date without time is defaulted (owner decision 30_11)`() {
+        for (text in listOf("2026-12-02T00:00", "2026-12-02T00:00:00", "2026-12-02T00:00:00.000")) {
             val workout = startOf(text)
-            assertEquals(text, LocalDateTime.parse("2026-12-02T09:00:00"), workout.start)
-            assertTrue(text, workout.startTimeDefaulted)
+            assertEquals(text, LocalDateTime.parse("2026-12-02T00:00:00"), workout.start)
+            assertFalse(text, workout.startTimeDefaulted)
         }
+        val dateOnly = startOf(" 2026-12-02 ")
+        assertEquals(LocalDateTime.parse("2026-12-02T09:00:00"), dateOnly.start)
+        assertTrue(dateOnly.startTimeDefaulted)
     }
 }
