@@ -39,3 +39,32 @@ Quand on appuie sur « Nouvelle séance » puis qu'on choisit « depuis Interval
 - Non-régression de l'accueil : `--tests "*HomeUpcomingScreenTest" --tests "*UpcomingQaTest"`.
 - Captures (non versionnées) : `FUEL_CAPTURES_DIR=docs/captures ./gradlew :app:testDebugUnitTest --tests "*IntervalsPickCaptureTest"` produit `036-liste-clair.png`, `036-liste-sombre.png`, `036-hors-ligne-clair.png` et `036-non-connecte-sombre.png`.
 - Sur appareil (Intervals.icu connecté) : enregistrer une séance depuis l'accueil, puis faire Nouvelle séance › « Choisir une séance Intervals.icu ». Les vignettes sont groupées par jour et celle qui est enregistrée porte « Déjà enregistrée ». La toucher ouvre son ravito ; le retour ramène à la liste. Toucher une autre séance pré-remplit le formulaire. En mode avion : « Hors ligne — … » + « Réessayer ».
+
+## Revue et QA (30/11/2026, une seule passe)
+
+**Verdict : favorable, aucun bug.** `./gradlew spotlessCheck lint test assembleDebug` : BUILD SUCCESSFUL. `IntervalsPickTest` 11/11, `HomeUpcomingScreenTest` et `UpcomingQaTest` verts (accueil sans régression), `IntervalsPickQaTest` (ajouté) 5/5. Captures `036-*.png` regénérées et relues (clair, sombre, hors ligne, non connecté) : conformes.
+
+### Revue de code
+- **Extraction** : `UpcomingStates` reprend à l'identique le `when` de `UpcomingSection` (bandeau d'erreur, vignettes fantômes, « aucune séance ») ; `UpcomingDays` reprend à l'identique le regroupement de `UpcomingWeekScreen` ; `ErrorBanner` reçoit deux lambdas au lieu de `HomeActions`. Aucune copie de composant. `HomeViewModel.upcoming` et `NewSessionViewModel.upcoming` passent par le même `UpcomingWorkoutsRepository.ui(...)` : même calcul des pastilles. Recompositions : rien de nouveau (lambda `content` stable, `today` lu une fois par composition).
+- **Cache partagé** : une seule instance (`AppContainer.upcomingWorkouts`). Ouverture ⇒ `refresh(force = false)` (fraîcheur 1 min, règle CA6 du 022) ; « Réessayer » ⇒ `refresh(force = true)`. Concurrence accueil / Nouvelle séance : `Mutex.tryLock` (`UpcomingWorkouts.kt:87`), jamais deux requêtes ; un « Réessayer » touché pendant une requête de l'accueil est ignoré, mais la réponse en cours s'affiche (acceptable). Clé changée : `AppContainer.kt:75` vide le cache ; déconnexion : `refresh` vide le cache et la liste affiche « Connecter Intervals.icu ». Requête annulée en quittant l'écran : BUG-028 déjà traité dans le dépôt.
+- **Séance enregistrée** : correspondance par id d'événement Intervals (`originExternalId`), base observée (`savedIntervalsSessions`) ⇒ la pastille apparaît / disparaît en direct (enregistrement, suppression). Appui ⇒ `fuelingRoute(id)`, même route que l'accueil (`FuelApp.kt:733`) ; pas de `popUpTo`, donc le retour ramène à la liste encore ouverte (état dans le ViewModel). Liste absente en mode modification (`NewSessionScreens.kt:244`) : pas de conflit avec une séance en cours d'édition.
+- **Aucune mention d'IA** dans le diff ni dans les messages de commit.
+
+### Défauts mineurs (non bloquants, pas de fiche BUG)
+- **R1 — chaînes orphelines** (`app/src/main/res/values/strings_intervals.xml:37-41, 47, 49`) : `intervals_loading`, `intervals_empty`, `intervals_retry`, `intervals_manual`, `intervals_manual_possible`, `intervals_no_intensity`, `intervals_if` n'ont plus aucune référence (code ni tests ; lint ne le signale pas). **À supprimer** dans ce ticket : pas de dossier de traduction, aucun risque.
+- **R2 — description des vignettes** (`UpcomingTiles.kt:199`) : « Appuyer pour calculer. » alors qu'ici l'appui pré-remplit le formulaire. Déjà signalé dans « Points à valider » ; à trancher par le porteur.
+- **R3 — pas d'indicateur d'actualisation** quand une requête part alors que des séances sont déjà affichées (l'accueil a l'indicateur de « tirer pour rafraîchir »). Effet : « Réessayer » hors ligne avec cache ne montre rien pendant la requête. Cosmétique.
+- **R4 — 429** : l'ancien écran du 018 donnait « réessayez dans N min » ; l'accueil (et donc la liste) affiche « Intervals.icu ne répond pas. ». Conforme au CA3 (états identiques à l'accueil) ; perte d'information signalée.
+
+### Cas ajoutés par la QA (`app/src/test/kotlin/app/fuel/feature/session/IntervalsPickQaTest.kt`)
+- séance enregistrée puis supprimée de l'appli, puis rechoisie : plus de pastille, pré-remplissage, aucune séance créée ni ouverte ;
+- séance enregistrée pendant que la liste est affichée : la pastille « Déjà enregistrée » apparaît ;
+- heure par défaut 09:00 (BUG-033) : « (heure par défaut) » dans la description de la vignette (pas pour une heure réelle), formulaire pré-rempli à 09:00 ;
+- rotation (`StateRestorationTester`) : liste toujours ouverte, vignettes affichées, aucune nouvelle requête ;
+- hors ligne avec cache puis retour en ligne : bandeau « Hors ligne — … dernière mise à jour », vignettes gardées ; « Réessayer » en ligne ⇒ bandeau retiré, liste mise à jour.
+
+### Critères d'acceptation
+- CA1 : vérifié (composants partagés, regroupement par jour, ordre reçu).
+- CA2 : vérifié (pastille identique, ouverture sans doublon, y compris après suppression).
+- CA3 : vérifié (chargement, hors ligne avec et sans cache, clé refusée, service, aucune séance, non connecté).
+- CA4 : vérifié en tests et captures (sombre, cibles ≥ 48 dp). Non vérifié : essai sur appareil (S25).
