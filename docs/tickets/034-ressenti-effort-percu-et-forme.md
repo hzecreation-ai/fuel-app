@@ -163,8 +163,8 @@ Réponses du porteur aux points marqués « à valider » par le PO :
 - Captures (clair et sombre), générées par `HistoryCaptureTest` avec `FUEL_CAPTURES_DIR` : `docs/captures/034-ressenti-*`, `034-ressenti-rempli-*`, `034-liste-*`, `034-fiche-*`, `034-fiche-ancien-*`.
 
 ### Points à surveiller
-- Tutoiement dans le formulaire, comme dans le ticket, alors que le reste de l'appli vouvoie (« Touchez… », « Enregistrez-la… »). Harmonisation à trancher.
-- À 200 % de taille de police, les libellés des tuiles (environ 59 dp de large) se coupent en cours de mot. Le libellé complet reste lu par l'accessibilité.
+- Tutoiement : tranché par le porteur le 30/11 (tutoiement partout) ; le formulaire le garde, le reste de l'appli passe au tutoiement au ticket 041.
+- Libellés coupés au milieu des mots dès 130 % de police : BUG-050, corrigé (disposition adaptative, voir la fiche du bug).
 - `docs/architecture.md` (§ 5.2, § 5.4, tableau des écrans) a été mis à jour pour le nouveau modèle : à relire par l'architecte.
 - Les captures 016 ne sont plus régénérées (le test produit désormais les captures 034).
 
@@ -192,3 +192,9 @@ Remarques à trancher (pas de bug) :
 - le pictogramme « Rien à signaler » ressemble à une flèche « actualiser » ;
 - import plus permissif : format 1 sans `energy`, ressenti au format 2 entièrement vide ;
 - tutoiement du formulaire, alors que le reste de l'appli vouvoie.
+
+### Corrections après revue et QA (développeur, 30/11/2026)
+- **BUG-050** corrigé : les tuiles passent sur une rangée, puis deux rangées équilibrées, puis en liste verticale selon la place, et aucun mot n'est coupé à 100, 130 et 200 % à 360 dp. Les tests QA sont réactivés.
+- **Pictogramme de digestion** redessiné : l'estomac est désormais une silhouette fermée (deux parois d'œsophage, petite courbure), sans bout enroulé, donc il ne ressemble plus à une flèche « actualiser ». « Rien à signaler » est un ventre calme sans onde. Les niveaux 2 à 4 gardent leurs ondes et le signe d'arrêt, sur la même silhouette.
+- **Import** : au format 2, un ressenti dont les 4 notes sont absentes est refusé comme incohérent (`FeedbackEntity.hasAnyRating`). Test : `BackupFormatTest > a format 2 feedback without any rating is refused`.
+- Captures 034 régénérées.
