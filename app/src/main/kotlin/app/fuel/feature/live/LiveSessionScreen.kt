@@ -444,7 +444,8 @@ private fun DecisionButtons(
     val label = current?.label.orEmpty()
     val takenFor = stringResource(R.string.live_taken_for, label)
     val skippedFor = stringResource(R.string.live_skipped_for, label)
-    val enabled = current != null && !paused
+    // Actifs aussi en pause (décision du porteur, 30/11) : comme l'action « Pris » de la notification.
+    val enabled = current != null
     // SEC-3 : ≥ 72 dp de haut, demi-largeur, 12 dp d'écart ; plus hauts et contour de « Sauté » plus marqué quand une
     // prise est à prendre (ticket 037, CA1).
     val height = if (due) 88.dp else 76.dp

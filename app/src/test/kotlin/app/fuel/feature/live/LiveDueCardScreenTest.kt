@@ -3,7 +3,7 @@ package app.fuel.feature.live
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -89,7 +89,7 @@ class LiveDueCardScreenTest {
     }
 
     @Test
-    fun `in pause the due card keeps Pris and Sauté disabled, as before 037`() {
+    fun `in pause the due card keeps Pris and Sauté enabled (porteur, 30 nov)`() {
         val intakes = listOf(LiveFixtures.intake(1, 20, IntakeStatus.FIRED, label = "Gel citron"))
         composeRule.setContent {
             FuelTheme(darkTheme = false) {
@@ -97,8 +97,8 @@ class LiveDueCardScreenTest {
             }
         }
         composeRule.onNodeWithText("−10:00").assertExists()
-        composeRule.onNodeWithContentDescription(text(R.string.live_taken_for, "Gel citron")).assertIsNotEnabled()
-        composeRule.onNodeWithContentDescription(text(R.string.live_skipped_for, "Gel citron")).assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription(text(R.string.live_taken_for, "Gel citron")).assertIsEnabled()
+        composeRule.onNodeWithContentDescription(text(R.string.live_skipped_for, "Gel citron")).assertIsEnabled()
     }
 
     @Test

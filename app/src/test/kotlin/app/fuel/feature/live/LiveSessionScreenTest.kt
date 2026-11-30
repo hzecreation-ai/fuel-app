@@ -177,7 +177,8 @@ class LiveSessionScreenTest {
         composeRule.onNodeWithText(text(R.string.live_suspended)).assertExists()
         // Chrono figé au début de la pause.
         composeRule.onNodeWithText("0:30:00").assertExists()
-        composeRule.onNodeWithContentDescription(text(R.string.live_taken_for, "Gel citron")).assertIsNotEnabled()
+        // Pris / Sauté restent actifs en pause (décision du porteur, 30/11).
+        composeRule.onNodeWithContentDescription(text(R.string.live_taken_for, "Gel citron")).assertIsEnabled()
         composeRule.onNodeWithText(text(R.string.live_resume)).performScrollTo().performClick()
         assertEquals(1, resumed)
     }
