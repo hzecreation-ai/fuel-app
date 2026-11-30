@@ -109,8 +109,15 @@ data class PlannedSession(
  *
  * @property savedSessionId séance déjà enregistrée depuis cet événement (même id externe, CA4) : l'appui l'ouvre.
  * @property needsInput calcul direct impossible (CA3c) : pastille « À compléter », l'appui ouvre le formulaire.
+ * @property done la séance enregistrée est terminée (ticket 045) : pastille « Terminée », l'appui ouvre sa fiche
+ *   (comme depuis l'historique).
  */
-data class UpcomingItem(val workout: PlannedWorkout, val savedSessionId: Long?, val needsInput: Boolean)
+data class UpcomingItem(
+    val workout: PlannedWorkout,
+    val savedSessionId: Long?,
+    val needsInput: Boolean,
+    val done: Boolean = false
+)
 
 /**
  * Section « Séances à venir » (ticket 022).
@@ -198,8 +205,9 @@ class HomeViewModel(
     val templates: StateFlow<List<PlanTemplateWithItems>> = templateRepository.templates
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
-    /** Séances Intervals.icu déjà enregistrées (tous statuts, depuis aujourd'hui) : id externe → id local (CA4). */
-    private val savedByExternalId: Flow<Map<String, Long>> = sessionRepository.savedIntervalsSessions(clock)
+    /** Séances Intervals.icu déjà enregistrées (tous statuts, depuis aujourd'hui) : id externe → séance locale (CA4). */
+    private val savedByExternalId: Flow<Map<String, SavedIntervalsSession>> =
+        sessionRepository.savedIntervalsSessions(clock)
 
     // Même calcul que la liste « Choisir une séance Intervals.icu » de Nouvelle séance (ticket 036).
     val upcoming: StateFlow<UpcomingUi> = (
