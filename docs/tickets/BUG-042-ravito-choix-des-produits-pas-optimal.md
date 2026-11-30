@@ -121,6 +121,34 @@ On atteindrait 800 mg en prenant 750 mL d'ISO ta sodium, 250 mL d'ISO ta et 3 ba
 2. Retire ISO ta sodium et Protein bar X des favoris, puis relance la proposition. Attendu : « Aucun de tes favoris ne contient de sodium… ».
 3. Remets Protein bar X en favori, sans ISO ta sodium. Attendu : 4 barres salées et 2 nature, sodium dans la cible.
 
+## Recette PO (30/11/2026)
+**Verdict : validé pour le cas n° 1**, avec deux réserves non bloquantes (D2, texte « sous la cible ») et deux sujets à trancher par le porteur. Le ticket reste ouvert pour les cas n° 2 et 3.
+
+### Qualité du plan proposé (cas n° 1)
+- Calculs vérifiés : ISO ta sodium 1 000 mL = 40 g et 267 mg (200 mg / 750 mL) ; 2 barres X = 400 mg ; 4 barres nature = 80 g. Total : 160 g (96 % de la cible), 1 000 mL (111 %), 667 mg (87 %). Conforme à l'attente du porteur.
+- Physiologiquement, le plan est **bon** : 53 g/h de glucides, 333 mL/h, 222 mg/h de sodium, soit environ 220 mg/L de liquide bu. C'est cohérent pour 3 h à 20 °C. Pour comparaison, les repères publiés pour les efforts de plus de 2 h vont d'environ 300 à 600 mg/h (ACSM 2007 ; Thomas, Erdman, Burke 2016), avec une large variabilité individuelle (fourchette publiée).
+- Remarque hors périmètre : 6 barres « protéinées » en 3 h, c'est 120 g de glucides en solide. Les protéines et les graisses ralentissent la vidange gastrique et augmentent le risque de troubles digestifs à intensité élevée (Pfeiffer 2012 ; Jeukendrup 2017). Le moteur respecte les favoris du porteur, donc ce n'est pas un défaut de BUG-042. À reprendre dans le critère « varier les textures / part liquide-solide » de l'analyse PO (cas n° 2 et 3).
+
+### Décisions
+- **D1 — « Comparable » = glucides et eau à ± 10 % par pas : validé.** C'est simple, déterministe et aligné sur les jauges. Choix du projet [INCERTAIN] sur la valeur exacte, sans enjeu de santé.
+- **D2 — Eau salée sans glucides à la place de la boisson sucrée : validé sous réserve.** Dans l'exemple, on passe de 6 à 8 barres en 3 h (2,7/h), tous les glucides venant alors du solide. Sur 3 h à 20 °C, quelques centaines de mg de sodium pèsent moins sur la performance et le confort que la tolérance digestive des glucides. Le consensus est que les glucides sont mieux tolérés en partie sous forme liquide, et que le sodium ne prévient pas l'hyponatrémie, dont la cause principale est l'excès d'eau (Hew-Butler 2015). **Proposition** : ne pas bloquer BUG-042, mais ouvrir un ticket de suivi pour ajouter un garde-fou à cet échange. Par exemple, il ne serait accepté que si le nombre d'unités solides par heure n'augmente pas, ou s'il reste au plus à 2 par heure. Valeur à fixer : choix du projet [INCERTAIN], **décision du porteur**.
+- **D3 — Pas de recherche du « meilleur mélange » : validé.** Gagner 133 mg en 3 h (667 → 800 mg) est physiologiquement négligeable face à la variabilité de la sudation et de la concentration en sodium de la sueur (Baker 2017 : de 1 à plus de 3 fois selon les individus). Moins de produits différents, c'est plus simple à préparer et à suivre pendant l'effort.
+- **D4 — Sodium un peu sous la cible plutôt qu'au-dessus : validé.**
+  - Les deux options sont à égale distance : 98 mg sous la cible contre 102 mg au-dessus. Aucune n'est risquée : 867 mg en 3 h (289 mg/h) resterait sous les repères usuels.
+  - En cas d'égalité, rester un peu en dessous est le bon réflexe. La cible de sodium est une estimation très incertaine (sueur non mesurée), et l'excès de sel n'apporte pas de bénéfice démontré, mais ajoute de la soif et une charge digestive (pastilles, barres salées).
+  - **Tolérance proposée** : garder la règle « plus proche de la cible ». À distance quasi égale (écart de moins de 5 % de la cible entre les deux options), retenir l'option sous la cible. C'est le comportement actuel : le documenter comme règle, sans changer le code.
+  - **À trancher par le porteur (suivi possible)** : élargir la zone « dans la cible » de la jauge **sodium seulement**, par exemple à − 20 % / + 10 %, au lieu de ± 10 %. La justification est l'incertitude de l'estimation. Avec cette zone, 667 mg (87 %) serait affiché « dans la cible » au lieu de « sous la cible », ce qui évite une alerte inutile. Choix du projet [INCERTAIN].
+- **D5 — Textes : validés avec retouches mineures.** Le tutoiement est respecté et le ton prescrit sans contrôler.
+  - `WATER_ABOVE_TARGET` : OK. Proposition : « Eau un peu au-dessus de la cible : les boissons se comptent par 250 mL, c'est la quantité la plus proche de ta cible. »
+  - `WATER_TARGET_NOT_REACHED` : OK.
+  - `SODIUM_TARGET_NOT_REACHED` : correct, mais il peut inquiéter pour un écart de 13 %. Proposition : « Sodium un peu sous la cible : avec tes favoris, plus de sel t'éloignerait de la cible ou dépasserait un plafond. » À utiliser quand le sodium est à 80 % de la cible ou plus ; sinon garder « Sodium sous la cible ».
+  - `NO_SODIUM_FAVORITE` : OK sur le fond. Formulation plus fluide : « Aucun de tes favoris ne contient de sodium : ajoute en favori une pastille de sel ou une boisson salée. » **Condition** : ne l'afficher que si le sodium du plan est sous la cible, pour ne pas pousser au sel sur une séance courte ou fraîche. À vérifier par la QA.
+
+### Points pour le porteur
+1. Garde-fou de D2 (nombre maximal de solides par heure quand l'eau salée remplace la boisson sucrée) : ticket de suivi ou non.
+2. Zone « dans la cible » plus large vers le bas pour le sodium (− 20 % / + 10 %) : oui ou non.
+3. Rappel R5/Q12 : les seuils sodium et la logique D2 relèvent du conseil santé. Ils sont à faire relire par un professionnel qualifié (diététicien du sport ou médecin) avant publication.
+
 ## Revue et QA (30/11/2026)
 **Verdict : à reprendre (changements demandés).** Le cas n° 1 du porteur est corrigé, et les plafonds, le pas de 250 mL et le déterminisme tiennent sur 3 000 tirages aléatoires. Mais la préférence sodium, gloutonne, peut donner un sodium **plus loin de la cible qu'avant**, à glucides et eau égaux (BUG-067, BUG-068, majeurs). Le diagnostic sodium reste faux dans un cas (BUG-070, mineur).
 
