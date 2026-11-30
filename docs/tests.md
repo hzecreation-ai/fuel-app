@@ -1385,7 +1385,7 @@ Remarques sans fiche de bug (à trancher par le porteur ou le designer) :
 - CA8 : les captures `docs/captures/034-*.png` (clair et sombre) restent à valider par le porteur. La QA les a régénérées et relues, sans défaut visuel à 100 %.
 - Choix du PO et du porteur (5 niveaux d'effort, repères du test de la parole) : ce sont des choix métier, ils ne sont pas vérifiés par la QA.
 
-## 27. Écran bloqué et indicateur pendant « Calculer » (BUG-054) — CA1 à CA5
+## 30. Écran bloqué et indicateur pendant « Calculer » (BUG-054) — CA1 à CA5
 
 Stratégie : la météo est simulée par une barrière (`CompletableDeferred`), ce qui retient le calcul aussi longtemps que voulu. Les règles sont vérifiées sur le ViewModel (Room en mémoire) et à l'écran (`NewSessionRoute`, Robolectric). Le retour système passe par l'`OnBackPressedDispatcher` réel.
 

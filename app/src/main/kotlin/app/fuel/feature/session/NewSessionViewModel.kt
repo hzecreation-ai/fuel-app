@@ -441,9 +441,12 @@ class NewSessionViewModel(
                 }
                 calculate(silent = false)
             } finally {
-                // Fin, erreur ou annulation : l'écran est toujours débloqué.
-                calculationJob = null
-                _state.update { it.copy(calculating = false) }
+                // Fin, erreur ou annulation : l'écran est toujours débloqué, sauf si un calcul plus récent a pris
+                // le relais (revue BUG-054).
+                if (calculationJob === coroutineContext[Job]) {
+                    calculationJob = null
+                    _state.update { it.copy(calculating = false) }
+                }
             }
         }
     }
