@@ -57,7 +57,7 @@ private val TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("H:mm",
 
 /** Section « Séances à venir (Intervals.icu) » : états de la maquette 022, séances en bandeau de vignettes (026). */
 @Composable
-internal fun UpcomingSection(ui: UpcomingUi, actions: HomeActions, onNewSession: () -> Unit, today: LocalDate) {
+internal fun UpcomingSection(ui: UpcomingUi, actions: HomeActions, today: LocalDate) {
     val palette = LocalFuelPalette.current
     if (!ui.connected) {
         ConnectRow(actions.onConnect)
@@ -75,7 +75,7 @@ internal fun UpcomingSection(ui: UpcomingUi, actions: HomeActions, onNewSession:
         ui.error?.let { ErrorBanner(it, ui, actions) }
         when {
             !ui.loaded && ui.error == null -> LoadingSkeletons()
-            ui.loaded && ui.items.isEmpty() && ui.error == null -> EmptyState(onNewSession)
+            ui.loaded && ui.items.isEmpty() && ui.error == null -> EmptyState()
             ui.items.isEmpty() -> Unit
             else -> UpcomingStrip(ui.items, today, actions.onOpen, actions.onSeeAll)
         }
@@ -171,12 +171,7 @@ private fun LoadingSkeletons() {
 }
 
 @Composable
-private fun EmptyState(onNewSession: () -> Unit) {
-    val palette = LocalFuelPalette.current
-    Column {
-        Text(stringResource(R.string.upcoming_empty), color = palette.onSurface)
-        TextButton(onClick = onNewSession, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(stringResource(R.string.home_new_session), color = palette.primary)
-        }
-    }
+private fun EmptyState() {
+    // Décision du porteur (30/11, ticket 038) : texte seul, sans lien « Nouvelle séance » (bouton en fin d'accueil).
+    Text(stringResource(R.string.upcoming_empty), color = LocalFuelPalette.current.onSurface)
 }

@@ -1,6 +1,7 @@
 package app.fuel.feature.home
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -178,15 +179,20 @@ class HomeAddButtonVisibilityQaTest {
     }
 
     @Test
-    fun `intervals empty state new session link at the top does not hide the add button on a long home`() {
-        // Observation (à arbitrer) : seul le bouton de fin d'accueil compte, pas le lien de l'état vide Intervals.
+    fun `intervals empty state has no new session link, the add button shows at the top of a long home`() {
+        // Décision du porteur (30/11) : pas de lien « Nouvelle séance » dans l'encart Intervals.icu ; seul le bouton
+        // de fin d'accueil existe et masque le « + ».
         val empty = UpcomingUi(available = true, connected = true, loaded = true)
         composeRule.setContent {
             FuelTheme { HomeScreen(onNewSession = {}, planned = LONG_HOME_PLANNED, upcoming = empty) }
         }
 
-        composeRule.onAllNodesWithText(text(R.string.home_new_session))[0].assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.upcoming_empty)).assertIsDisplayed()
+        composeRule.onAllNodesWithText(text(R.string.home_new_session)).assertCountEquals(1)
         addButton().assertIsDisplayed()
+
+        scrollToEnd()
+        addButton().assertDoesNotExist()
     }
 
     @Composable

@@ -373,7 +373,7 @@ fun HomeScreen(
             // Ticket 015 : séance en cours en tête (031, CA2).
             active?.let { LiveSessionCard(it, onOpenLive) }
             if (upcoming.available) {
-                UpcomingSection(upcoming, actions, onNewSession, today)
+                UpcomingSection(upcoming, actions, today)
             }
             if (planned.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(CARD_SPACING)) {
