@@ -1387,6 +1387,56 @@ Remarques sans fiche de bug (à trancher par le porteur ou le designer) :
 - Aucun essai sur appareil (S25) : temps de saisie réel sous 30 s, lecture en plein soleil, police système réelle.
 - CA8 : les captures `docs/captures/034-*.png` (clair et sombre) restent à valider par le porteur. La QA les a régénérées et relues, sans défaut visuel à 100 %.
 - Choix du PO et du porteur (5 niveaux d'effort, repères du test de la parole) : ce sont des choix métier, ils ne sont pas vérifiés par la QA.
+## 27. Accueil : lancer une séance prévue depuis sa carte (040) — CA1 à CA6
+
+Revue + QA du 30/11/2026 sur `feature/040-lancer-seance-depuis-accueil` (15f4ec8), puis section mise à jour le 30/11 après deux décisions du porteur : ▶ seulement si plan **et** horaires enregistrés (plus de génération automatique) ; ▶ ouvre l'écran Séance en cours en mode « prête », où « Démarrer » lance la séance. Les cas Q-ST03 et Q-ST04 de la première passe (génération automatique) n'ont plus d'objet ; Q-ST02 (course de la génération, BUG-052) est remplacé par Q-ST02b.
+
+Tests :
+- `PlannedSessionStartTest` (6, JVM) : condition d'affichage de ▶.
+- `HomeStartButtonTest` (8, Compose) : ▶ visible ou masqué selon plan, horaires, « à recalculer », jour, statut ; durée insécable ; origine Intervals.icu.
+- `PlannedSessionStartQaTest` (9, Room + vrais `HomeViewModel` et `LiveSessionController`, règle BUG-036 ; reprend les cas QA de `PlannedSessionStarterQaTest`, supprimé avec `PlannedSessionStarterTest`).
+- `LiveReadyScreenTest` (4, Compose) : écran en mode prêt.
+- `HomeStartFlowQaTest` (4, appli réelle `MainScaffold`, Robolectric).
+- `LiveReadyQaTest` (4, appli réelle `MainScaffold`, Robolectric ; QA de la version révisée) : rotation et mort du processus en mode prêt, aucun rappel ni notification ni service avant « Démarrer », horaires modifiés entre l'accueil et « Démarrer ».
+- `SessionUpdateTest` › `intake times are not replaced once the session is running or done` (data).
+- `HomeStartCaptureTest` (captures).
+
+### 27.1 Cas automatiques
+
+| Id | Cas | Attendu | Statut |
+|---|---|---|---|
+| Q-ST01 | double appui successif sur « Démarrer » (contrôleur) | `Started` deux fois, une seule séance active, prises inchangées (mêmes id) | passe |
+| Q-ST02b | écran Horaires ouvert, échéancier modifié, séance démarrée puis « Enregistrer » (BUG-052) | enregistrement refusé (« échec d'écriture »), prises de la séance en cours inchangées | passe |
+| Q-ST03b | plan modifié (Ravito ⇒ prises effacées) après des horaires enregistrés | carte « à recalculer », pas de ▶ | passe |
+| Q-ST04b | plan fait seulement de boissons, rythme enregistré par l'écran Horaires | ▶ affiché, pas « à recalculer », démarrage | passe |
+| Q-ST05 | séance du jour à 09:00, il est 18:00 (heure dépassée) | ▶ affiché (décision du porteur), démarrage, `startedAt` = maintenant | passe |
+| Q-ST06 | démarrage puis accueil (`HomeViewModel`) | séance absente de « Séances prévues », `active` = la séance | passe |
+| Q-ST07 | bout en bout : ▶ puis retour | écran « PRÊTE » avec « Démarrer », sans Pris / Sauté ; retour : accueil, séance `PLANNED`, aucune séance active | passe |
+| Q-ST08 | bout en bout : « Démarrer », autorisation des notifications **refusée** (Android 13+) | autorisation demandée, séance `RUNNING` quand même, même écran en mode « EN COURS » ; retour : carte « Séance en cours », plus de ▶ | passe |
+| Q-ST09 | bout en bout : deux appuis sur « Démarrer » dans le même geste (60 ms) | une seule séance active, prises inchangées (mêmes id), aucun message | passe |
+| Q-ST10 | bout en bout : autre séance déjà en cours, ▶ puis « Démarrer » | message « Une autre séance est déjà en cours. », séance en cours ouverte, la séance prévue reste `PLANNED` | passe |
+| Q-ST11 | plan sans horaires enregistrés | pas de ▶, « Horaires des prises » proposé ; ▶ après enregistrement | passe |
+| Q-ST12 | écran prêt affiché (3 s de chrono), puis « Démarrer » | avant : séance `PLANNED`, aucune séance active, **aucune alarme** programmée, **aucune notification**, aucun service lancé ; après : rappels programmés | passe |
+| Q-ST13 | rotation (état sauvegardé puis restauré, ViewModels gardés) sur l'écran prêt | toujours « PRÊTE » avec « Démarrer », rien de démarré ; « Démarrer » fonctionne ensuite | passe |
+| Q-ST14 | mort du processus sur l'écran prêt (ViewModels perdus, pile de navigation restaurée, base gardée) | rouvert en mode « PRÊTE », rien de démarré ; « Démarrer » fonctionne ensuite | passe (simulation Robolectric : magasin de ViewModels vidé ; l'`Application` et le contrôleur restent en mémoire) |
+| Q-ST15 | horaires réenregistrés (3 prises / 30 min au lieu de 4 / 20 min) pendant que l'écran prêt est affiché, puis « Démarrer » | l'écran prêt passe de « 20:00 » à « 30:00 » sans action ; la séance démarre avec les nouvelles prises (mêmes id, décalages 30 / 60 / 90 min, intervalle 30) | passe |
+
+Suite complète `spotlessCheck lint test assembleDebug` : verte (détail dans la fiche 040).
+
+### 27.2 Revue (points vérifiés sans défaut)
+
+- Démarrage : « Démarrer » de l'écran prêt passe par `rememberStartSession` (autorisation, `LiveSessionController.start`) sans nouvelle navigation ; écran Horaires inchangé.
+- Condition d'affichage : `PLANNED` + plan + horaires enregistrés (même règle que l'écran Horaires, `hasSavedSchedule`) + pas « à recalculer » + jour ≥ aujourd'hui.
+- `SessionDao.replaceSchedule` refuse d'écrire hors `DRAFT`/`PLANNED` (BUG-052).
+- Revue de la version révisée (`c78feaa`) : `LiveSessionUi.ready` (statut `PLANNED`) n'est vrai que pour une séance jamais démarrée ; aucun autre chemin n'ouvre `liveRoute` sur une séance `PLANNED` (avant : « pas de séance en cours »). Modes en cours / en pause (015, 037) inchangés : `ActiveContent`, `cardState` hors mode prêt et `StatusRow` par défaut identiques. Chrono à 0 (`startedAt` nul), aucune prise « À prendre » avant le départ.
+- Bascule prête ⇒ en cours : pilotée par le flux Room du `LiveSessionViewModel` (statut `RUNNING`), sans navigation (`openOnStarted = false`) ; `OtherActive` ⇒ message et ouverture de l'autre séance avec `popUpTo(HOME)` (l'écran prêt quitte la pile) ; `NotStartable` ⇒ message.
+- `hasSavedSchedule` partagé : mêmes lignes (`FuelingPlanOps.fromSession`) que l'écran Horaires. Effet sur le 023 : un plan de boissons seules aux horaires enregistrés n'est plus marqué « à recalculer » (faux positif auparavant : intervalle enregistré mais jamais de prises) ; cohérent avec l'écran Horaires.
+- Code mort retiré (`DefaultSchedule`, `DefaultScheduleWriter`, `PlannedSessionStarter` absents du code) ; textes tutoyés ; aucune mention d'IA.
+
+### 27.3 Non vérifié / à faire
+
+- Essai sur appareil (S25) : boîte d'autorisation réelle, rappels, écran prêt en plein soleil, bascule prêt ⇒ en cours, vraie rotation et vraie mort du processus (option « Ne pas conserver les activités »).
+- Cas limite non joignable par l'interface aujourd'hui : prises effacées pendant que l'écran prêt est affiché (l'écran Horaires ne mène pas au Ravito) ⇒ la carte afficherait « Plus de prise prévue » et « Démarrer » lancerait la séance sans prises (CA3 n'est pas revérifié au démarrage).
 
 ## 28. Tutoiement dans toute l'appli (041) — CA1 à CA5
 

@@ -268,6 +268,9 @@ fun MainScaffold() {
                             // Ticket 015 : séance en cours en tête de l'accueil.
                             active = active,
                             onOpenLive = { id -> navController.navigate(liveRoute(id)) },
+                            // Ticket 040 : « lecture » d'une carte prête (plan et horaires enregistrés) ⇒ écran Séance
+                            // en cours en mode « prête », sans rien démarrer (décision du porteur du 30/11).
+                            onStartSession = { id -> navController.navigate(liveRoute(id)) },
                             templates = templates,
                             // RAV-2 CA3 : séance pré-remplie (sport, durée) ; le modèle remplit ensuite le plan.
                             onNewSessionFromTemplate = { template ->
@@ -670,6 +673,7 @@ fun MainScaffold() {
                         }
                     }
                 )
+                val startFromReady = rememberStartSession(container, navController, openOnStarted = false)
                 LiveSessionRoute(
                     viewModel,
                     onBack = { navController.popBackStack() },
@@ -681,7 +685,9 @@ fun MainScaffold() {
                         navController.navigate(sessionDoneRoute(id)) {
                             popUpTo(TopLevelDestination.HOME.route)
                         }
-                    }
+                    },
+                    // Ticket 040 : « Démarrer » du mode « prête » ; l'écran reste affiché et passe « en cours ».
+                    onStart = { startFromReady(sessionId) }
                 )
             }
             composable(
@@ -871,10 +877,16 @@ private fun TrackUnsaved(entryId: String, hasUnsavedChanges: Boolean, registry: 
 /**
  * « Démarrer la séance » (ticket 015) : demande d'abord l'autorisation des notifications si besoin (Android 13+,
  * note du ticket 009 : demandée au moment où les rappels servent), puis lance les rappels et ouvre la séance en
- * cours. Une autre séance déjà en cours est ouverte à la place.
+ * cours. Une autre séance déjà en cours est ouverte à la place. Ticket 040 : sert aussi à « Démarrer » de l'écran
+ * Séance en cours en mode « prête » ; [openOnStarted] faux : l'écran, déjà affiché, passe en mode « en cours » sans
+ * changer de page.
  */
 @Composable
-private fun rememberStartSession(container: AppContainer, navController: NavHostController): (Long) -> Unit {
+private fun rememberStartSession(
+    container: AppContainer,
+    navController: NavHostController,
+    openOnStarted: Boolean = true
+): (Long) -> Unit {
     val context = LocalContext.current
     val otherMessage = stringResource(R.string.live_start_other)
     val failedMessage = stringResource(R.string.live_start_failed)
@@ -886,8 +898,8 @@ private fun rememberStartSession(container: AppContainer, navController: NavHost
             val result = container.liveSession.start(sessionId)
             withContext(Dispatchers.Main) {
                 when (result) {
-                    StartResult.Started -> navController.navigate(liveRoute(sessionId)) {
-                        popUpTo(TopLevelDestination.HOME.route)
+                    StartResult.Started -> if (openOnStarted) {
+                        navController.navigate(liveRoute(sessionId)) { popUpTo(TopLevelDestination.HOME.route) }
                     }
 
                     is StartResult.OtherActive -> {

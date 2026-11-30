@@ -37,6 +37,8 @@ fun LiveSessionRoute(
     onOpenIntakes: () -> Unit,
     onCheckReminders: () -> Unit,
     onFinished: (Long) -> Unit,
+    // Ticket 040 : « Démarrer » du mode « prête » (séance prévue ouverte depuis « lecture » de l'accueil).
+    onStart: () -> Unit = {},
     clock: () -> Long = System::currentTimeMillis
 ) {
     // Fond noir : icônes claires dans la barre d'état, rétablies en quittant l'écran.
@@ -70,7 +72,8 @@ fun LiveSessionRoute(
             onFinish = { viewModel.finish(onFinished) },
             onOpenIntakes = onOpenIntakes,
             onCheckReminders = onCheckReminders,
-            onBack = onBack
+            onBack = onBack,
+            onStart = onStart
         )
     )
 }
