@@ -55,6 +55,7 @@ import app.fuel.R
 import app.fuel.data.db.entity.PlanTemplateWithItems
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.ProductType
+import app.fuel.engine.CompositionParameters
 import app.fuel.engine.composition.GaugeStatus
 import app.fuel.engine.composition.Nutrient
 import app.fuel.engine.composition.NutrientGauge
@@ -300,8 +301,8 @@ fun FuelingContent(
         Section(R.string.fueling_gauges)
         val evaluation = state.evaluation
         if (evaluation != null) {
-            val tolerance = evaluation.parameters.inRangeTolerance
-            Nutrient.entries.forEach { nutrient -> evaluation.gauge(nutrient)?.let { Gauge(it, tolerance) } }
+            val parameters = evaluation.parameters
+            Nutrient.entries.forEach { nutrient -> evaluation.gauge(nutrient)?.let { Gauge(it, parameters) } }
             if (evaluation.gauge(Nutrient.WATER) == null) {
                 Text(stringResource(R.string.gauge_no_hydration), style = MaterialTheme.typography.bodyMedium)
             }
@@ -438,7 +439,7 @@ private fun WarningsReminder(state: FuelingUiState) {
 
 /** Jauge : libellé, prévu / cible, barre, état en texte (pas seulement en couleur), lue d'un seul tenant. */
 @Composable
-private fun Gauge(gauge: NutrientGauge, tolerance: Double) {
+private fun Gauge(gauge: NutrientGauge, parameters: CompositionParameters) {
     val (label, format) = when (gauge.nutrient) {
         Nutrient.CARBS -> R.string.gauge_carbs to R.string.gauge_value_g
         Nutrient.WATER -> R.string.gauge_water to R.string.gauge_value_ml
@@ -451,7 +452,10 @@ private fun Gauge(gauge: NutrientGauge, tolerance: Double) {
     }
     val labelText = stringResource(label)
     // M5 : assez de décimales pour que la valeur affichée soit cohérente avec l'état écrit.
-    val decimals = gaugeDecimals(gauge.plannedTotal, gauge.targetTotal, gauge.status, tolerance)
+    val tolerance = parameters.inRangeTolerance
+    // BUG-042 : zone du sodium élargie vers le bas (− 20 % / + 10 %).
+    val lowerTolerance = if (gauge.nutrient == Nutrient.SODIUM) parameters.sodiumLowerTolerance else tolerance
+    val decimals = gaugeDecimals(gauge.plannedTotal, gauge.targetTotal, gauge.status, tolerance, lowerTolerance)
     val valueText = stringResource(
         format,
         // Arrondi au demi supérieur avant mise en forme, comme `gaugeDecimals` (NumberFormat arrondit au pair).
@@ -461,7 +465,15 @@ private fun Gauge(gauge: NutrientGauge, tolerance: Double) {
         ),
         SessionFormat.number(gauge.targetTotal)
     )
-    val status = stringResource(statusText)
+    val status = if (gauge.status == GaugeStatus.IN_RANGE && gauge.nutrient == Nutrient.SODIUM) {
+        stringResource(
+            R.string.gauge_in_range_sodium,
+            SessionFormat.number(lowerTolerance * PERCENT),
+            SessionFormat.number(tolerance * PERCENT)
+        )
+    } else {
+        stringResource(statusText)
+    }
     Column(
         Modifier
             .fillMaxWidth()
@@ -702,3 +714,6 @@ private fun TemplatesSection(
 }
 
 private const val TEMPLATE_NAME_MAX = 40
+
+/** Fraction → pourcentage (zone de la jauge sodium). */
+private const val PERCENT = 100.0

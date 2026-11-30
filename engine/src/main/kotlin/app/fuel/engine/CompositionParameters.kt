@@ -38,6 +38,12 @@ import kotlinx.serialization.Serializable
  * @property minDrinkPlanMinutes en dessous de cette durée, la proposition n'impose pas de boisson (on boit selon la
  * soif). Défaut 60 min (ticket 028, CA5 : « < 60–75 min » ; borne basse retenue), aligné sur
  * `ScheduleParameters.minHydrationPlanMinutes`.
+ * @property sodiumLowerTolerance demi-largeur basse de la zone « dans la cible » de la jauge **sodium** seulement.
+ * Défaut 0,20 (− 20 % / + 10 %) : décision du porteur du 30/11/2026 (BUG-042), l'estimation du sodium étant très
+ * incertaine (sueur non mesurée) — choix du projet.
+ * @property maxSolidsPerHourForDrinkSwap la proposition ne remplace une boisson sucrée par une boisson choisie sur
+ * son seul sodium (eau salée) que si le plan garde au plus ce nombre de solides (gels, barres) par heure. Défaut 2 :
+ * décision du porteur du 30/11/2026 (BUG-042, D2) — choix du projet.
  */
 @Serializable
 data class CompositionParameters(
@@ -59,7 +65,9 @@ data class CompositionParameters(
     val fallbackMaxWaterMlPerHour: Double = 1_200.0,
     val fallbackMaxSodiumMgPerHour: Double = 1_500.0,
     val drinkStepMl: Double = 250.0,
-    val minDrinkPlanMinutes: Double = 60.0
+    val minDrinkPlanMinutes: Double = 60.0,
+    val sodiumLowerTolerance: Double = 0.20,
+    val maxSolidsPerHourForDrinkSwap: Double = 2.0
 ) {
     init {
         val positives = listOf(
@@ -79,11 +87,14 @@ data class CompositionParameters(
             maxTargetCarbsGramsPerHour,
             fallbackMaxWaterMlPerHour,
             fallbackMaxSodiumMgPerHour,
-            drinkStepMl
+            drinkStepMl,
+            sodiumLowerTolerance,
+            maxSolidsPerHourForDrinkSwap
         )
         require(positives.all(::isPositiveFinite)) { "composition parameters must be finite and > 0" }
         require(minDurationHours < maxDurationHours) { "invalid duration range" }
         require(inRangeTolerance < 1.0) { "inRangeTolerance must be < 1" }
+        require(sodiumLowerTolerance < 1.0) { "sodiumLowerTolerance must be < 1" }
         require(maxProposalUnits > 0) { "maxProposalUnits must be > 0" }
         require(minDrinkPlanMinutes.isFinite() && minDrinkPlanMinutes >= 0.0) { "minDrinkPlanMinutes must be >= 0" }
     }
