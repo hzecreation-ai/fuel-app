@@ -68,50 +68,58 @@ class SessionPrecalculator(
     /**
      * Pré-calcule, hors du thread principal, les séances absentes du cache ou périmées ; oublie celles qui ne sont
      * plus dans [workouts]. Annulable (accueil quitté) : rien n'est écrit pour une séance interrompue.
+     *
+     * [saved] : événements déjà enregistrés dans l'appli. Ils ne sont pas calculés (ni position ni prévision pour
+     * eux) mais leur pré-calcul est **gardé** (BUG-075) : si la séance est supprimée, l'appui suivant sur la vignette
+     * le réutilise ; s'il a vieilli entre-temps, la passe relancée par la suppression le refait.
      */
-    suspend fun precompute(workouts: List<PlannedWorkout>, profile: UserProfile) = withContext(dispatcher) {
-        val ids = workouts.mapTo(HashSet()) { it.id }
-        cache.keys.retainAll(ids)
-        var here: Coordinates? = null
-        var located = false
-        for (workout in workouts) {
-            if (workout.needsInput(profile) || get(workout, profile, calculator.parameters) != null) continue
-            val key = Key(workout, profile, calculator.parameters, weatherAllowed)
-            val now = clock.instant()
-            var form = SessionForm.initial(profile, now, clock.zone)
-                .prefilled(workout.toPrefill(profile, clock.zone), profile, now, clock.zone)
-            val startMillis = form.startAtMillis(now, clock.zone) ?: continue
-            val provider = weatherProvider
-            // Même fenêtre départ → fin que « Récupérer la météo » (BUG-033), horizon jugé sur la fenêtre (BUG-047).
-            val endMillis = form.endAtMillis(startMillis)
-            if (key.weatherAllowed && provider != null &&
-                provider.coverage(
-                    Instant.ofEpochMilli(startMillis),
-                    Duration.ofMillis(endMillis - startMillis)
-                ) == ForecastCoverage.COVERED
-            ) {
-                // Une seule position pour toutes les séances ; échec ⇒ pas de cache (nouvel essai à l'ouverture).
-                if (!located) {
-                    here = locationProvider?.current()
-                    located = true
+    suspend fun precompute(workouts: List<PlannedWorkout>, profile: UserProfile, saved: Set<String> = emptySet()) =
+        withContext(dispatcher) {
+            val ids = workouts.mapTo(HashSet()) { it.id }
+            cache.keys.retainAll(ids)
+            var here: Coordinates? = null
+            var located = false
+            for (workout in workouts) {
+                val skipped = workout.id in saved || workout.needsInput(profile)
+                if (skipped || get(workout, profile, calculator.parameters) != null) continue
+                val key = Key(workout, profile, calculator.parameters, weatherAllowed)
+                val now = clock.instant()
+                var form = SessionForm.initial(profile, now, clock.zone)
+                    .prefilled(workout.toPrefill(profile, clock.zone), profile, now, clock.zone)
+                val startMillis = form.startAtMillis(now, clock.zone) ?: continue
+                val provider = weatherProvider
+                // Même fenêtre départ → fin que « Récupérer la météo » (BUG-033), horizon jugé sur la fenêtre
+                // (BUG-047).
+                val endMillis = form.endAtMillis(startMillis)
+                if (key.weatherAllowed && provider != null &&
+                    provider.coverage(
+                        Instant.ofEpochMilli(startMillis),
+                        Duration.ofMillis(endMillis - startMillis)
+                    ) == ForecastCoverage.COVERED
+                ) {
+                    // Une seule position pour toutes les séances ; échec ⇒ pas de cache (nouvel essai à
+                    // l'ouverture).
+                    if (!located) {
+                        here = locationProvider?.current()
+                        located = true
+                    }
+                    val position = here ?: continue
+                    val forecast = provider.forecastFor(
+                        position.latitude,
+                        position.longitude,
+                        Instant.ofEpochMilli(startMillis),
+                        Duration.ofMillis(endMillis - startMillis)
+                    )
+                    if (forecast !is NetworkResult.Success) continue
+                    form = form.withForecast(forecast.value, startMillis, endMillis)
                 }
-                val position = here ?: continue
-                val forecast = provider.forecastFor(
-                    position.latitude,
-                    position.longitude,
-                    Instant.ofEpochMilli(startMillis),
-                    Duration.ofMillis(endMillis - startMillis)
-                )
-                if (forecast !is NetworkResult.Success) continue
-                form = form.withForecast(forecast.value, startMillis, endMillis)
-            }
-            val outcome = form.toRequest(profile)?.let(calculator::calculate)
-            if (outcome is SessionOutcome.Success) {
-                cache[workout.id] =
-                    Entry(key, clock.millis(), PrecomputedSession(form, outcome.calculation, startMillis))
+                val outcome = form.toRequest(profile)?.let(calculator::calculate)
+                if (outcome is SessionOutcome.Success) {
+                    cache[workout.id] =
+                        Entry(key, clock.millis(), PrecomputedSession(form, outcome.calculation, startMillis))
+                }
             }
         }
-    }
 
     /** Déconnexion d'Intervals.icu : plus aucune séance du compte en mémoire. */
     fun clear() = cache.clear()
