@@ -21,9 +21,13 @@ class FeedbackScalesTest {
             assertTrue("$scale : libellés", labels.all { it != null } && labels.toSet().size == labels.size)
             assertTrue("$scale : émoticônes", icons.all { it != null } && icons.toSet().size == icons.size)
         }
-        // Aucune émoticône partagée entre deux questions.
-        val all = FeedbackScale.entries.flatMap { s -> s.levels.map { s.iconRes(it) } }
-        assertEquals(all.size, all.toSet().size)
+        // Effort et forme ne partagent aucune émoticône ; la digestion reprend celles de la forme (ticket 042).
+        val effortAndForm = listOf(FeedbackScale.EFFORT, FeedbackScale.FORM).flatMap { s ->
+            s.levels.map { s.iconRes(it) }
+        }
+        assertEquals(effortAndForm.size, effortAndForm.toSet().size)
+        val formIcons = FeedbackScale.FORM.levels.map { FeedbackScale.FORM.iconRes(it) }.toSet()
+        assertTrue(FeedbackScale.DIGESTION.levels.all { FeedbackScale.DIGESTION.iconRes(it) in formIcons })
     }
 
     @Test
@@ -35,7 +39,17 @@ class FeedbackScalesTest {
         assertEquals(R.string.form_3, FeedbackScale.FORM.labelRes(3))
         assertEquals(R.string.digestion_4, FeedbackScale.DIGESTION.labelRes(4))
         assertEquals(R.drawable.ic_feeling_effort_5, FeedbackScale.EFFORT.iconRes(5))
-        assertEquals(R.drawable.ic_feeling_digestion_1, FeedbackScale.DIGESTION.iconRes(1))
+        // Ticket 042 : la digestion reprend les visages de la forme, de serein à mal en point.
+        assertEquals(
+            listOf(
+                R.drawable.ic_feeling_form_4,
+                R.drawable.ic_feeling_form_3,
+                R.drawable.ic_feeling_form_2,
+                R.drawable.ic_feeling_form_1
+            ),
+            FeedbackScale.DIGESTION.levels.map { FeedbackScale.DIGESTION.iconRes(it) }
+        )
+        assertNull(FeedbackScale.DIGESTION.iconRes(5))
         // Repères : effort et forme seulement.
         assertEquals(R.string.effort_hint_3, FeedbackScale.EFFORT.hintRes(3))
         assertEquals(R.string.form_hint_1, FeedbackScale.FORM.hintRes(1))
