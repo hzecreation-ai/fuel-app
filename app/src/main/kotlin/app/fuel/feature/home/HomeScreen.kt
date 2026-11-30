@@ -468,7 +468,8 @@ private fun PlannedSessionCard(
         R.string.home_planned_item,
         stringResource(session.sport.labelRes()),
         START_FORMAT.format(Instant.ofEpochMilli(session.plannedStartAt).atZone(ZoneId.systemDefault())),
-        SessionFormat.duration(resources, session.durationMin.toDouble())
+        // Ticket 040 : durée insécable (« 1 h 15 » jamais coupé en fin de ligne, titre resserré par « lecture »).
+        SessionFormat.duration(resources, session.durationMin.toDouble()).replace(' ', NO_BREAK_SPACE)
     )
     val fromIntervals = session.origin == SessionOrigin.INTERVALS
     val origin = stringResource(if (fromIntervals) R.string.origin_intervals else R.string.origin_manual)
@@ -505,10 +506,16 @@ private fun PlannedSessionCard(
                     }
                 }
                 if (onStart != null) {
-                    // Ticket 040, CA1 : « lecture » en haut à droite, cible 48 dp, libellé lu avec la séance.
-                    val startAction = stringResource(R.string.home_start_for, summary)
+                    // Ticket 040, CA1 : « lecture » en haut à droite, cible 48 dp, libellé lu avec la séance. Horaires
+                    // effacés par une modification des besoins (023) : « lecture » ouvre les horaires à recalculer
+                    // (puis « Démarrer la séance » de cet écran) et le dit dans son libellé.
+                    val outdated = item.scheduleOutdated
+                    val startAction = stringResource(
+                        if (outdated) R.string.home_start_outdated_for else R.string.home_start_for,
+                        summary
+                    )
                     FilledIconButton(
-                        onClick = { onStart(session.id) },
+                        onClick = { if (outdated) onSchedule(session.id) else onStart(session.id) },
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = palette.primary,
                             contentColor = palette.onPrimary
@@ -667,6 +674,7 @@ private val START_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d
 private val SECTION_SPACING = 24.dp
 private val CARD_SPACING = 12.dp
 private val CARD_SHAPE = RoundedCornerShape(16.dp)
+private const val NO_BREAK_SPACE = ' '
 
 /** Séance en cours ou en pause (ticket 015), en tête de l'accueil : un appui la rouvre (plein écran, fond noir). */
 @Composable

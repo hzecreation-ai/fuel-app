@@ -64,3 +64,10 @@ Sur `feature/040-lancer-seance-depuis-accueil` (15f4ec8). Détail des cas : `doc
 
 ### Non vérifié
 - Essai sur appareil (S25) : vraie boîte d'autorisation, notifications réelles, rendu du bouton en plein soleil.
+
+## Corrections après revue et QA (développeur, 30/11/2026)
+- **BUG-052 corrigé** (voir sa fiche) : écriture des horaires refusée dans la transaction hors `DRAFT`/`PLANNED`, second appui ⇒ séance rouverte sans message d'échec. Test QA du double appui concurrent réactivé.
+- `HomeStartButtonTest` : cas « jour passé » et « en cours / en pause » séparés (chacun avec un témoin).
+- Durée du résumé de la carte en espaces insécables (« 1 h 15 » jamais coupé), carte prévue seulement.
+- Carte « Horaires des prises à recalculer » (023) : ▶ ouvre l'écran Horaires (échéancier recalculé, puis « Démarrer la séance » de cet écran) au lieu de démarrer ; libellé « Recalcule les horaires des prises avant de démarrer : <séance> ». Test ajouté.
+- Décisions du porteur appliquées : captures validées ; ▶ garde une séance du jour à l'heure dépassée ; nouveaux textes au tutoiement (`strings_home_start.xml`).

@@ -86,11 +86,55 @@ class HomeStartButtonTest {
     }
 
     @Test
-    fun `no play icon on a session from a past day or already running`() {
-        val running = withPlan(2).let { it.copy(session = it.session.copy(status = SessionStatus.RUNNING)) }
-        show(listOf(withPlan(1), running), today = day.plusDays(1))
+    fun `no play icon on a session from a past day`() {
+        // Même séance démarrable le jour même : seule la date change.
+        show(listOf(withPlan(1)), today = day.plusDays(1))
 
         composeRule.onAllNodes(startButtons).assertCountEquals(0)
+        composeRule.onNodeWithText(text(R.string.home_edit_plan)).assertExists()
+    }
+
+    @Test
+    fun `no play icon on a session already running or paused`() {
+        val running = withPlan(2).let { it.copy(session = it.session.copy(status = SessionStatus.RUNNING)) }
+        val paused = withPlan(3).let { it.copy(session = it.session.copy(status = SessionStatus.PAUSED)) }
+        // Le jour de la séance : seul le statut empêche « lecture » ; la carte démarrable sert de témoin.
+        show(listOf(withPlan(1), running, paused))
+
+        composeRule.onAllNodes(startButtons).assertCountEquals(1)
+    }
+
+    @Test
+    fun `intake times to recompute - play opens the schedule and says so`() {
+        val outdated = withPlan(5).copy(scheduleOutdated = true)
+        val scheduled = mutableListOf<Long>()
+        val started = mutableListOf<Long>()
+        composeRule.setContent {
+            FuelTheme {
+                HomeScreen(
+                    onNewSession = {},
+                    planned = listOf(outdated),
+                    today = day,
+                    onSchedule = { scheduled += it },
+                    onStartSession = { started += it }
+                )
+            }
+        }
+        val label = RuntimeEnvironment.getApplication().getString(R.string.home_start_outdated_for, "")
+
+        composeRule.onNode(hasContentDescription(label, substring = true))
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+        assertEquals(listOf(5L), scheduled)
+        assertEquals(emptyList<Long>(), started)
+    }
+
+    @Test
+    fun `the duration of the card summary does not break across lines`() {
+        show(listOf(withPlan(1)))
+
+        // Fixture de 90 min : « 1 h 30 » avec des espaces insécables.
+        composeRule.onNodeWithText("1 h 30", substring = true).assertExists()
     }
 
     @Test
