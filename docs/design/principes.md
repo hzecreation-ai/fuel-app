@@ -33,6 +33,17 @@ Quatre accents servent à distinguer deux produits du même type (`ProductAccent
 
 Exigences : ≥ 3:1 pour le pictogramme sur la carte et sur le fond, ≥ 4,5:1 sur la pastille teintée ; toutes tenues (vérifiées par `ProductAccentColorTest`). Bleu canard (teinte ≈ 191° en clair, 193° en sombre) et prune (≈ 312° / 297°) restent à plus de 30° de teinte du vert, de l'ambre « ravito », de « sous la cible » et de « erreur ». Le nom du produit accompagne toujours la pastille.
 
+### Statut « Terminée » des séances Intervals.icu (ticket 045)
+
+Pastille d'une vignette dont la séance liée est terminée (statut `DONE`) : mot « Terminée » en **bleu indigo** sur une pastille indigo pâle (`FuelPalette.done` / `doneContainer`). Couleur propre, distincte de la pastille « Enregistrée » (vert sapin sur `primaryContainer`), de « À compléter » (ambre pâle), de l'ambre « ravito », de l'erreur et des teintes d'icônes (teinte ≈ 230°, à plus de 30° de toutes ; bleu canard le plus proche, ≈ 37°).
+
+| Rôle | Clair | / pastille | / carte | / fond | Sombre | / pastille | / carte | / fond |
+|---|---|---|---|---|---|---|---|---|
+| done (texte) | `#3A4A9F` | 6,3 | 7,9 | 7,4 | `#B4C0FF` | 6,9 | 9,6 | 10,8 |
+| doneContainer (pastille) | `#E1E5FF` | — | — | — | `#28316A` | — | — | — |
+
+Toutes ≥ 4,5:1 (AA texte normal), vérifiées par `UpcomingDoneTest`. Le mot « Terminée » est toujours affiché et lu : la couleur ne porte jamais seule l'information.
+
 **Règle couleur** : une couleur n'est jamais le seul porteur d'information — toujours doublée d'une icône et/ou d'un mot (« sous la cible », « OK », « au-dessus »).
 
 ## Typographie (Roboto / Roboto Flex, chiffres tabulaires `fontFeatureSettings = "tnum"`)

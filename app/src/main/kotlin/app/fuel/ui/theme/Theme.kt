@@ -48,6 +48,12 @@ data class FuelPalette(
     val belowTarget: Color,
     val belowTargetContainer: Color,
     val error: Color,
+    /**
+     * Statut « Terminée » d'une séance Intervals.icu (ticket 045) : texte [done] sur pastille [doneContainer], bleu
+     * indigo distinct des états de cible, de l'ambre « ravito » et des teintes d'icônes. Toujours doublé du mot.
+     */
+    val done: Color,
+    val doneContainer: Color,
     /** Teintes propres aux icônes de produits (ticket 035), sans signification d'état. */
     val iconTeal: Color,
     val iconPlum: Color,
@@ -69,6 +75,8 @@ private val LightPalette = FuelPalette(
     belowTarget = Color(0xFF7A5200),
     belowTargetContainer = Color(0xFFFBEFD6),
     error = Color(0xFFB3261E),
+    done = Color(0xFF3A4A9F),
+    doneContainer = Color(0xFFE1E5FF),
     iconTeal = Color(0xFF00677F),
     iconPlum = Color(0xFF7B3A6E),
     skeleton = Color(0xFFECEFED)
@@ -89,6 +97,8 @@ private val DarkPalette = FuelPalette(
     belowTarget = Color(0xFFF2C14E),
     belowTargetContainer = Color(0xFF3A2C00),
     error = Color(0xFFFFB4AB),
+    done = Color(0xFFB4C0FF),
+    doneContainer = Color(0xFF28316A),
     iconTeal = Color(0xFF6FCFEA),
     iconPlum = Color(0xFFDDA6E0),
     skeleton = Color(0xFF2A302D)

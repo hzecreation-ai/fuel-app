@@ -196,28 +196,66 @@ class UpcomingWorkoutsTest {
         )
     )
 
-    private fun savedIntervalsSession(externalId: String): Long = runBlocking {
-        sessions.create(
-            SessionEntity(
-                sport = Sport.CYCLING,
-                plannedStartAt = Instant.parse("2026-11-26T08:30:00Z").toEpochMilli(),
-                durationMin = 150,
-                intensityMode = IntensityMode.IF,
-                intensityValue1 = 0.72,
-                status = SessionStatus.PLANNED,
-                origin = SessionOrigin.INTERVALS,
-                originExternalId = externalId,
-                originName = "Sortie longue Z2",
-                inputsJson = "{}",
-                engineVersion = 1,
-                paramsJson = "{}",
-                targetCarbsGph = 60.0,
-                targetCarbsTotalG = 150.0,
-                targetWaterMlph = 500.0,
-                targetSodiumMgph = 500.0,
-                calcDetailsJson = "{}"
+    private fun savedIntervalsSession(externalId: String, status: SessionStatus = SessionStatus.PLANNED): Long =
+        runBlocking {
+            sessions.create(
+                SessionEntity(
+                    sport = Sport.CYCLING,
+                    plannedStartAt = Instant.parse("2026-11-26T08:30:00Z").toEpochMilli(),
+                    durationMin = 150,
+                    intensityMode = IntensityMode.IF,
+                    intensityValue1 = 0.72,
+                    status = status,
+                    origin = SessionOrigin.INTERVALS,
+                    originExternalId = externalId,
+                    originName = "Sortie longue Z2",
+                    inputsJson = "{}",
+                    engineVersion = 1,
+                    paramsJson = "{}",
+                    targetCarbsGph = 60.0,
+                    targetCarbsTotalG = 150.0,
+                    targetWaterMlph = 500.0,
+                    targetSodiumMgph = 500.0,
+                    calcDetailsJson = "{}"
+                )
             )
+        }
+
+    @Test
+    fun `a linked session is flagged done only once finished (045)`() = runTest {
+        val planned = savedIntervalsSession("92000001")
+        val finished = savedIntervalsSession("92000003", SessionStatus.DONE)
+        val abandoned = savedIntervalsSession("92000004", SessionStatus.ABANDONED)
+
+        assertEquals(
+            mapOf(
+                "92000001" to SavedIntervalsSession(planned, done = false),
+                "92000003" to SavedIntervalsSession(finished, done = true),
+                "92000004" to SavedIntervalsSession(abandoned, done = false)
+            ),
+            sessions.savedIntervalsSessions(clock).first()
         )
+        // Fin de la séance : l'événement est désormais signalé « Terminée ».
+        sessions.updateStatus(planned, SessionStatus.DONE)
+        assertTrue(sessions.savedIntervalsSessions(clock).first().getValue("92000001").done)
+    }
+
+    @Test
+    fun `home view model flags a finished linked session as done (045)`() {
+        val finished = savedIntervalsSession("92000001", SessionStatus.DONE)
+        runBlocking { intervals.connect() }
+        val home = homeViewModel()
+        val collector = viewModels.launchInBackground { home.upcoming.collect {} }
+        try {
+            waitFor { home.upcoming.value.loaded && home.upcoming.value.items.any { it.done } }
+            val byId = home.upcoming.value.items.associateBy { it.workout.id }
+            val item = byId.getValue("92000001")
+            assertEquals(finished, item.savedSessionId)
+            assertEquals(UpcomingTarget.Record(finished), item.target())
+            assertFalse(byId.getValue("92000003").done)
+        } finally {
+            collector.cancel()
+        }
     }
 
     @Test
