@@ -7,6 +7,7 @@
 ## Besoin (porteur)
 - La dernière section de l'accueil, « Accès rapides », est supprimée. On ne garde que le bouton **« Nouvelle séance »**. « Mes produits » et « Mon historique » sont déjà accessibles par les onglets du bas.
 - Le **bouton flottant « + »** doit **disparaître dès que le bouton « Nouvelle séance » apparaît à l'écran**, et réapparaître quand il en sort (par défilement).
+- **Décision du porteur (30/11) : pas de lien Nouvelle séance dans l'encart Intervals.icu.** L'encart vide « Aucune séance planifiée ces 7 prochains jours. » garde son texte, sans bouton. Le « + » garde la règle du 038 : masqué quand le bouton « Nouvelle séance » du bas est visible.
 
 ## Critères d'acceptation
 - [x] CA1 : plus de titre « Accès rapides » ni de texte d'aide, ni de boutons « Mes produits » et « Mon historique ». « Nouvelle séance » reste en fin d'accueil, bouton plein vert sapin de 56 dp, pleine largeur.
@@ -49,7 +50,7 @@
 - **CA5 — conforme** : tests présents, captures régénérées et relues (hors dépôt, à valider par le porteur).
 
 ### Observations (non bloquantes, à arbitrer)
-1. Le lien « Nouvelle séance » de l'état vide Intervals (`UpcomingSection.kt:178`) n'est pas pris en compte : sur un accueil long sans séance Intervals, ce lien et le « + » sont visibles ensemble en haut d'écran (QA-AR09 fixe ce comportement). Lecture littérale du CA2 (« le bouton Nouvelle séance » = celui de fin d'accueil) : conforme. Au PO de dire si c'est voulu.
+1. Le lien « Nouvelle séance » de l'état vide Intervals (`UpcomingSection.kt:178`) n'est pas pris en compte : sur un accueil long sans séance Intervals, ce lien et le « + » sont visibles ensemble en haut d'écran (QA-AR09 fixe ce comportement). Lecture littérale du CA2 (« le bouton Nouvelle séance » = celui de fin d'accueil) : conforme. Au PO de dire si c'est voulu. **Tranché** : voir « Décision du porteur (30/11) » ci-dessous.
 2. Sur un accueil long, le « + » apparaît en fondu à chaque arrivée sur l'accueil (état initial `null`, donc masqué, puis affiché après le premier placement). Effet de 150 ms, sans gêne ; à confirmer sur le S25.
 
 ### Non vérifié
@@ -57,3 +58,8 @@
 
 ### Ajouts QA
 - `app/src/test/kotlin/app/fuel/feature/home/HomeAddButtonVisibilityQaTest.kt` (QA-AR01 à AR09) ; `docs/tests.md` § 23 ; notes « retiré par le ticket 038 » dans `docs/design/principes.md` et `docs/design/022-accueil-seances-a-venir.md`.
+
+## Correctif après décision du porteur (30/11, branche `fix/038-encart-intervals-sans-lien`)
+- `UpcomingSection.kt` : `EmptyState` n'affiche plus que son texte ; le paramètre `onNewSession` est retiré de `EmptyState` et de `UpcomingSection` (appel mis à jour dans `HomeScreen.kt`). Détection du « + » inchangée (un seul bouton suivi).
+- Tests : QA-AR09 (`HomeAddButtonVisibilityQaTest`) vérifie désormais l'encart sans lien, un seul « Nouvelle séance », « + » affiché en haut et masqué en bas ; `HomeUpcomingScreenTest` « empty week » vérifie l'absence du lien. `docs/tests.md` (QA-AR09) mis à jour.
+- Comment tester : `./gradlew :app:testDebugUnitTest --tests "app.fuel.feature.home.*"` ; sur téléphone, Intervals connecté sans séance sur 7 jours ⇒ l'encart affiche le texte seul.

@@ -1227,7 +1227,7 @@ Revue et QA du 30/11/2026 (une seule passe), tête de `feature/038-accueil-sans-
 | QA-AR06 | `HomeAddButtonVisibilityQaTest` | rotation (`StateRestorationTester`) en bas de l'accueil : « + » reste masqué |
 | QA-AR07 | `HomeAddButtonVisibilityQaTest` | menu « + » ouvert puis défilement jusqu'à « Nouvelle séance » : « + » et menu disparaissent ; en remontant, « + » revient, menu fermé |
 | QA-AR08 | `HomeAddButtonVisibilityQaTest` | rafraîchissement Intervals en cours (indicateur tiré) : la règle de visibilité s'applique toujours |
-| QA-AR09 | `HomeAddButtonVisibilityQaTest` | Intervals sans séance (lien « Nouvelle séance » de l'état vide en haut) sur un accueil long : le « + » reste affiché, seul le bouton de fin d'accueil compte (observation, voir fiche 038) |
+| QA-AR09 | `HomeAddButtonVisibilityQaTest` | Intervals sans séance sur un accueil long : l'encart vide n'a plus de lien « Nouvelle séance » (décision du porteur du 30/11), seul le bouton de fin d'accueil existe ; « + » affiché en haut, masqué en bas |
 
 ### 22.2 Vérifications visuelles
 
