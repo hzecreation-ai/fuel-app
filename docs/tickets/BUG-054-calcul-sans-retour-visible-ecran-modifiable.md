@@ -1,6 +1,6 @@
 # BUG-054 — Séance : « Calculer » sans retour visible, écran toujours modifiable pendant le calcul
 
-- **Statut** : en revue (30/11/2026, branche `fix/BUG-054-calcul-sans-retour-visible`) — signalé par le porteur sur le S25 (30/11/2026)
+- **Statut** : corrigé — fusionné dans develop (30/11/2026)
 - **Gravité** : majeure (confusion, double calcul, résultat incohérent possible)
 - **Lié à** : 010 (saisie, résultat), 023 (modifier une séance), BUG-033 et BUG-046 (depuis BUG-033, « Calculer » peut d'abord récupérer la nouvelle prévision météo, donc le calcul dure parfois plusieurs secondes)
 

@@ -4,27 +4,22 @@ import android.app.AlarmManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.util.Log
 import app.fuel.FuelApplication
 import app.fuel.data.model.IntakeStatus
-import kotlinx.coroutines.launch
+import app.fuel.launchUntilFinished
 
 /**
  * Exécute [block] hors du thread principal (accès Room `suspend`) en gardant le récepteur vivant (`goAsync`) jusqu'à
- * la fin, dans la limite des ~10 s accordées à une diffusion.
+ * la fin, dans la limite des ~10 s accordées à une diffusion. Seul appel autorisé à `goAsync()` (ADR 007).
+ *
+ * Ticket 044 : `finish()` est appelé une seule fois quelle que soit l'issue ; une erreur (y compris une `Error`)
+ * remonte ensuite au gestionnaire commun de `appScope` (journal, sans plantage) sous le nom [name]. Pas de
+ * `withTimeout` : couper un traitement sous le verrou du contrôleur serait plus risqué que dépasser le délai.
  */
-private fun BroadcastReceiver.runAsync(context: Context, block: suspend (LiveSessionController) -> Unit) {
+private fun BroadcastReceiver.runAsync(context: Context, name: String, block: suspend (LiveSessionController) -> Unit) {
     val pending = goAsync()
     val container = (context.applicationContext as FuelApplication).container
-    container.appScope.launch {
-        try {
-            block(container.liveSession)
-        } catch (e: RuntimeException) {
-            Log.e("ReminderReceivers", "Traitement du rappel en échec", e)
-        } finally {
-            pending.finish()
-        }
-    }
+    container.appScope.launchUntilFinished(name, finish = pending::finish) { block(container.liveSession) }
 }
 
 /** Reçoit l'alarme d'un rappel et publie la notification « Prises » (ou le rappel de test). */
@@ -36,7 +31,7 @@ class AlarmReceiver : BroadcastReceiver() {
             ACTION_REMINDER -> {
                 val sessionId = intent.getLongExtra(EXTRA_SESSION_ID, -1)
                 val key = intent.getStringExtra(EXTRA_KEY) ?: return
-                runAsync(context) { it.onAlarm(sessionId, key) }
+                runAsync(context, "receiver-alarm") { it.onAlarm(sessionId, key) }
             }
         }
     }
@@ -57,13 +52,14 @@ class NotificationActionReceiver : BroadcastReceiver() {
             ACTION_TAKEN, ACTION_SKIPPED -> {
                 val intakeId = intent.getLongExtra(EXTRA_INTAKE_ID, -1)
                 val status = if (intent.action == ACTION_TAKEN) IntakeStatus.TAKEN else IntakeStatus.SKIPPED
-                runAsync(context) { it.decide(sessionId, intakeId, status) }
+                val name = if (status == IntakeStatus.TAKEN) "receiver-taken" else "receiver-skipped"
+                runAsync(context, name) { it.decide(sessionId, intakeId, status) }
             }
 
             // M4 : sans effet si la notification vient d'une autre séance que la séance active.
-            ACTION_PAUSE -> runAsync(context) { it.pause(expectedSessionId = sessionId) }
+            ACTION_PAUSE -> runAsync(context, "receiver-pause") { it.pause(expectedSessionId = sessionId) }
 
-            ACTION_RESUME -> runAsync(context) { it.resume(expectedSessionId = sessionId) }
+            ACTION_RESUME -> runAsync(context, "receiver-resume") { it.resume(expectedSessionId = sessionId) }
         }
     }
 
@@ -87,7 +83,7 @@ class BootReceiver : BroadcastReceiver() {
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
             AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED
-            -> runAsync(context) { it.reschedule() }
+            -> runAsync(context, "receiver-boot") { it.reschedule() }
         }
     }
 }

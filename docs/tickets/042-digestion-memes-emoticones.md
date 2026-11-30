@@ -1,6 +1,6 @@
 # Ticket 042 — Ressenti : digestion illustrée par les mêmes émoticônes que l'effort et la forme
 
-- **Statut** : en revue — branche `feature/042-digestion-emoticones` ; captures à valider par le porteur (demande du 30/11/2026)
+- **Statut** : terminé — fusionné dans develop (30/11/2026)
 - **Taille** : S
 - **Dépendances** : 034 (ressenti en 3 questions)
 

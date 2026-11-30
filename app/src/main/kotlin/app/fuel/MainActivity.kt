@@ -12,6 +12,7 @@ import app.fuel.feature.onboarding.AppGate
 import app.fuel.feature.onboarding.AppViewModel
 import app.fuel.ui.FuelApp
 import app.fuel.ui.theme.FuelTheme
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -30,7 +31,7 @@ class MainActivity : ComponentActivity() {
             // prévenir l'appli ; à chaque ouverture on reprogramme la séance en cours (sans effet s'il n'y en a pas).
             // Pas dans Application.onCreate : le processus démarre aussi pour les alarmes elles-mêmes.
             val container = (application as FuelApplication).container
-            container.appScope.launch { container.liveSession.reschedule() }
+            container.appScope.launch(CoroutineName("open-reschedule")) { container.liveSession.reschedule() }
         }
         enableEdgeToEdge()
         setContent {

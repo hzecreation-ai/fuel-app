@@ -1582,7 +1582,51 @@ Stratégie : règle de statut testée au niveau données (`savedIntervalsSession
 - Restauration après mort du processus sur `home/record/{id}` : vérifiée par lecture seulement (route à argument `Long`, même ViewModel que l'historique), pas de test automatique.
 - Captures 045 : validation par le porteur à faire.
 
-## 34. Onglet Accueil toujours à la racine, clavier fermé hors des champs, fermeture de l'éditeur (BUG-055)
+## 34. Filet de sécurité des traitements de fond (044) — CA1 à CA14
+
+### 33.1 Cas de test
+
+| ID | Vérification | Moyen | Résultat (30/11/2026) |
+|---|---|---|---|
+| Q-BG1 | `RuntimeException` et `Error` dans `appScope.launch` signalées sous leur nom, portée toujours active | `BackgroundErrorsTest` CA1 | OK |
+| Q-BG2 | 200 échecs simultanés (exceptions et `StackOverflowError`) : 200 signalements distincts, portée active | `BackgroundErrorsQaTest` (QA) | OK |
+| Q-BG3 | `CancellationException` jamais signalée (levée ou annulation) | `BackgroundErrorsTest` CA2 | OK |
+| Q-BG4 | Ligne de journal = nom + classe, sans message ni donnée | `BackgroundErrorsTest` CA3 | OK ; la pile ajoutée par `Log.e` contient le message : BUG-066 |
+| Q-BG5 | Signalement, journal ou toast qui lèvent : rien ne remonte | `BackgroundErrorsTest` CA4 | OK |
+| Q-BG6 | Debug : journal + signal ; release : journal seul | `BackgroundErrorsTest` CA5 | OK |
+| Q-BG7 | `finish()` du récepteur exactement une fois : succès, exception, `Error`, annulation, annulation avant démarrage, `finish()` qui lève | `BackgroundErrorsTest` CA6 | OK |
+| Q-BG8 | Portée annulée pendant un récepteur en attente : `finish()` une fois, rien signalé | `BackgroundErrorsQaTest` (QA) | OK |
+| Q-BG9 | Tick `service-tick` en échec, ticks suivants exécutés | `ServiceTickResilienceTest` | OK |
+| Q-BG10 | Démarrage en échec (exception) : toast `live_start_failed`, pas de navigation, séance « prévue » ; `Error` signalée `start-session` | `StartSessionFailureTest` | OK |
+| Q-BG11 | Démarrage en échec **après** l'écriture `RUNNING` (service refusé) | sonde QA sur `LiveSessionController` (retirée) | **KO** : séance `RUNNING`, second `start` = `Started` sans service : BUG-065 |
+| Q-BG12 | 5 actions de la séance en cours en échec : signalées sous leur nom, écran utilisable | `LiveSessionViewModelTest` | OK |
+| Q-BG13 | Garde-fou : code livré conforme ; exemples fautifs détectés ; formes autorisées acceptées | `BackgroundScopeGuardTest` | OK |
+| Q-BG14 | Garde-fou : `appScope.launch { }` ajouté dans `src/main` détecté | sonde QA `QaProbe.kt` (retirée) | OK (`QaProbe.kt:7 : appScope.launch sans CoroutineName`) |
+| Q-BG15 | Garde-fou : forme multiligne, `start =` sans nom (violations), `context = CoroutineName`, `launchUntilFinished` (acceptés) | `BackgroundErrorsQaTest` (QA) | OK |
+| Q-BG16 | Tests Robolectric stricts : une erreur de fond inattendue fait échouer le test | sonde QA `QaProbeStrictTest` (retirée) | OK (`Erreur de fond inattendue dans « qa-probe »`) |
+| Q-BG17 | Aucune dépendance, permission ni envoi réseau | diff `libs.versions.toml`, `build.gradle.kts`, manifeste | OK (vide) |
+
+### 33.2 Limites connues (non bloquantes)
+- Garde-fou textuel : un alias de `appScope` (`val s = container.appScope; s.launch {}`) n'est pas détecté. (`//` ou `/*` dans une chaîne et `MainScope()` : corrigés, voir 33.4.)
+- Tests stricts : une erreur de fond survenue après la fin d'un test est perdue sans échec.
+
+### 33.3 Non vérifié
+- CA14 sur appareil (S25, mode dégradé, `adb logcat -s FuelBackground` vide).
+- Suite : `spotlessCheck lint test assembleDebug` verte ; `--rerun-tasks` : 805 tests, 0 échec (passe 2) ; passe 1 : 1 échec instable `LiveReadyQaTest` (BUG-064).
+- Toast de debug réel sur appareil.
+
+### 33.4 Corrections après revue (30/11/2026)
+
+| ID | Vérification | Moyen | Résultat |
+|---|---|---|---|
+| Q-BG18 | BUG-065 : premier `syncService` en échec ⇒ séance `PLANNED`, sans marqueur, alarme, état publié ni service ; second `start` ⇒ `Started`, service publié, 3 alarmes | `LiveSessionControllerTest` (BUG-065) | OK |
+| Q-BG19 | BUG-066 : sortie complète du journal = nom + classes + cadres (`Caused by:`, `Suppressed:`), sans aucun message d'exception ; cycles coupés, 40 cadres au plus | `BackgroundErrorsTest` CA3 et pile nettoyée | OK |
+| Q-BG20 | BUG-066 : `Log.e` reçoit le texte nettoyé sans exception jointe (y compris « Signalement impossible ») | `BackgroundErrorsLogTest` (`ShadowLog`) | OK |
+| Q-BG21 | BUG-064 : `LiveReadyQaTest` attend la fin du démarrage (service demandé) avant de finir un test | 2 passes `--rerun-tasks` | OK |
+| Q-BG22 | Garde-fou : `//` et `/*` dans une chaîne ne masquent plus le code ; contenu des chaînes ignoré ; code des gabarits `${…}` gardé ; commentaires imbriqués ; `MainScope()` interdit | `BackgroundScopeGuardTest` (3 nouveaux tests) | OK |
+| Q-BG23 | `spotlessCheck lint test assembleDebug` ; 2 passes `:app:testDebugUnitTest --rerun-tasks` | Gradle | OK ; 824 tests, 0 échec, 45 ignorés (chaque passe) |
+
+## 35. Onglet Accueil toujours à la racine, clavier fermé hors des champs, fermeture de l'éditeur (BUG-055)
 
 Stratégie : navigation de bout en bout sur `MainScaffold` (Robolectric, source Intervals.icu remplacée) ; gestes sur le vrai `SubScreen` avec le clavier remplacé par un compteur (`LocalSoftwareKeyboardController`) ; `popIfCurrent` sur un `NavHost` de test.
 

@@ -1,6 +1,6 @@
 # Ticket 043 — Accueil : quantité de chaque produit du plan toujours affichée, même « ×1 »
 
-- **Statut** : en revue — demande du porteur (30/11/2026)
+- **Statut** : terminé — fusionné dans develop (30/11/2026)
 - **Taille** : XS
 - **Dépendances** : 031 (rangée d'icônes des produits du plan)
 
