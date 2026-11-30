@@ -309,7 +309,8 @@ class FuelingViewModelTest {
         runBlocking { sessions.replacePlan(sessionId, listOf(PlannedItem(gel, 2.0)), emptyList()) }
         favorites()
         val vm = viewModel()
-        assertFalse(readyWithFavorites(vm).showReset)
+        // Plan enregistré rouvert : « Réinitialiser » d'emblée (décision du porteur, 30/11).
+        assertTrue(readyWithFavorites(vm).showReset)
 
         vm.propose()
         assertTrue(vm.state.value.lines.isNotEmpty())
@@ -338,32 +339,61 @@ class FuelingViewModelTest {
     fun `emptying a proposed plan by hand brings back propose (046 CA3)`() {
         favorites()
         val vm = viewModel()
-        readyWithFavorites(vm)
+        assertFalse(readyWithFavorites(vm).showReset)
         vm.propose()
         assertTrue(vm.state.value.showReset)
-        vm.state.value.lines.map { it.key }.forEach(vm::remove)
+        val keys = vm.state.value.lines.map { it.key }
+        // Tant qu'il reste un produit, le bouton reste « Réinitialiser ».
+        keys.dropLast(1).forEach { key ->
+            vm.remove(key)
+            assertTrue(vm.state.value.showReset)
+        }
+        vm.remove(keys.last())
+        assertTrue(vm.state.value.lines.isEmpty())
         assertFalse(vm.state.value.showReset)
-        assertFalse(vm.state.value.proposed)
-        // Un produit ajouté ensuite à la main n'est pas une proposition.
+        // Un produit ajouté ensuite à la main suffit à remettre « Réinitialiser » (décision du porteur, 30/11).
         vm.addProduct(ownGel())
-        assertFalse(vm.state.value.showReset)
+        assertTrue(vm.state.value.showReset)
     }
 
     @Test
-    fun `adding products by hand or applying a template keeps propose (046)`() {
+    fun `any non empty plan shows reset, whatever its origin (046)`() {
         val vm = viewModel()
         val gel = ready(vm).ownProducts.first { it.type == ProductType.GEL }
-        vm.addProduct(gel)
         assertFalse(vm.state.value.showReset)
-
-        favorites()
-        readyWithFavorites(vm)
-        vm.propose()
+        // Ajout à la main.
+        vm.addProduct(gel)
         assertTrue(vm.state.value.showReset)
         vm.saveTemplate("Modèle")
         val template = await { vm.state.value.templates.firstOrNull() }
-        vm.applyTemplate(template)
+        vm.reset()
         assertFalse(vm.state.value.showReset)
+
+        // Modèle appliqué.
+        vm.applyTemplate(template)
+        assertEquals(listOf(PlanItem.keyOf(gel) to 1.0), vm.state.value.lines.map { it.key to it.quantity })
+        assertTrue(vm.state.value.showReset)
+        // Modèle sans produit retrouvé (produit supprimé) : plan vide, « Proposer un plan ».
+        runBlocking { products.delete(gel.id) }
+        await { vm.state.value.takeIf { s -> s.library.none { it.id == gel.id } } }
+        vm.applyTemplate(template)
+        assertTrue(vm.state.value.lines.isEmpty())
+        assertFalse(vm.state.value.showReset)
+    }
+
+    /** Ticket 046 (porteur, 30/11) : plan déjà enregistré rouvert, par exemple depuis « Ravito » de l'accueil. */
+    @Test
+    fun `a saved plan reopened shows reset at once (046)`() {
+        val gel = ownGel()
+        runBlocking { sessions.replacePlan(sessionId, listOf(PlannedItem(gel, 2.0)), emptyList()) }
+        val state = ready(viewModel())
+        assertEquals(listOf(2.0), state.lines.map { it.quantity })
+        assertFalse(state.hasUnsavedChanges)
+        assertTrue(state.showReset)
+
+        // Séance sans plan : « Proposer un plan ».
+        sessionId = runBlocking { sessions.create(sessions.details(sessionId).first()!!.session.copy(id = 0)) }
+        assertFalse(ready(viewModel()).showReset)
     }
 
     @Test
