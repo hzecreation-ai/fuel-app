@@ -4,6 +4,7 @@ import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.db.entity.SessionItemEntity
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
+import app.fuel.data.model.Stock
 import app.fuel.data.repository.PlannedItem
 import app.fuel.engine.CompositionParameters
 import app.fuel.engine.composition.FuelItem
@@ -101,6 +102,16 @@ private const val MINUTES_PER_HOUR = 60.0
 
 /** Opérations pures sur la liste des lignes (ordre conservé, une ligne par clé). */
 object FuelingPlanOps {
+    /**
+     * Ticket 050 : unités disponibles par clé de plan, pour limiter « Proposer un plan » au stock. Seuls les produits
+     * dont le stock est suivi y figurent (stock renseigné, type suivi : jamais une boisson, `Stock.tracks`) ; les
+     * autres sont sans limite. Le stock lu est celui du moment : aucune réservation.
+     */
+    fun stockLimits(products: List<ProductEntity>): Map<String, Double> = products
+        .filter { Stock.tracks(it.type) }
+        .mapNotNull { product -> product.stock?.let { PlanItem.keyOf(product) to it } }
+        .toMap()
+
     /**
      * BUG-031 : lignes rattachées à un produit de [library] (non supprimé) reprises avec ses valeurs à jour ;
      * éléments sans produit, produits supprimés ou absents gardent leur instantané. Renvoie [lines] si rien ne change.

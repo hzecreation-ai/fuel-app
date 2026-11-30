@@ -111,4 +111,25 @@ class FuelingPlanTest {
         assertEquals(3.0, planned.quantity, 0.0)
         assertEquals("Gel maison", planned.snapshot.name)
     }
+
+    /** Ticket 050 : seul le stock suivi limite la proposition ; boisson et stock vide sont sans limite. */
+    @Test
+    fun `stock limits come from tracked stock only`() {
+        val soldOut = ProductEntity(id = 3, name = "Barre", type = ProductType.BAR, carbsG = 40.0, stock = 0.0)
+        val tablet = ProductEntity(id = 4, name = "Pastille", type = ProductType.SALT_TABLET, carbsG = 0.0, stock = 2.5)
+        val untracked = gel.copy(stock = null)
+        // Une ancienne donnée pourrait porter un stock sur une boisson : il est ignoré (Stock.tracks).
+        val drinkWithStock = drink.copy(stock = 1.0)
+        val limits = FuelingPlanOps.stockLimits(listOf(soldOut, tablet, untracked, drinkWithStock))
+        assertEquals(mapOf("p3" to 0.0, "p4" to 2.5), limits)
+    }
+
+    @Test
+    fun `product names are joined in French`() {
+        val and = { head: String, last: String -> "$head et $last" }
+        assertEquals("", joinNames(emptyList(), and))
+        assertEquals("Gel", joinNames(listOf("Gel"), and))
+        assertEquals("Gel et Barre", joinNames(listOf("Gel", "Barre"), and))
+        assertEquals("Gel, Barre et Pastille", joinNames(listOf("Gel", "Barre", "Pastille"), and))
+    }
 }
