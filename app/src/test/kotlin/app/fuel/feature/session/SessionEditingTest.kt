@@ -139,6 +139,43 @@ class SessionEditingTest {
     }
 
     @Test
+    fun `reopened forecast shows its window and keeps the hottest hour, start-only move keeps targets (BUG-033)`() {
+        val withPeak = ride.copy(peakTemperatureCelsius = 31.0, peakRelativeHumidityPercent = 40.0)
+        val start = at(26, 10, 0)
+        val session = saved(withPeak, start, WeatherSource.AUTO)
+        val form = SessionEditing.formOf(session, hasFtp = true, now, zone)
+
+        // R1 : fenêtre reconstruite (10:00 → 12:30, moyenne enregistrée), pas « heure de départ ».
+        assertEquals(
+            ForecastWindowSummary("10:00", "12:30", "24,5", "60"),
+            requireNotNull(form.forecastWindow).summary(zone)
+        )
+        val record = SavedSessionRecord(session.id, requireNotNull(form.toRequest(profile)), start)
+        assertEquals(31.0, SessionEditing.storedRequest(session).peakTemperatureCelsius)
+
+        // BUG-044 : départ seul décalé ⇒ même entrée moteur (pic gardé avec les valeurs de la prévision).
+        val moved = form.copy(startTimeText = "11:00")
+        val change = SessionEditing.changeOf(record, requireNotNull(moved.toRequest(profile)), at(26, 11, 0))
+        assertEquals(SessionChange.START_ONLY, change)
+        assertEquals(31.0, moved.toRequest(profile)?.peakTemperatureCelsius)
+
+        // Température saisie à la main : plus de pic.
+        assertNull(moved.withManualTemperature("20").toRequest(profile)?.peakTemperatureCelsius)
+    }
+
+    @Test
+    fun `only the duration changed is told apart from a moved start (R2 of BUG-033)`() {
+        val form = SessionEditing.formOf(saved(ride, at(26, 10, 0), WeatherSource.AUTO), hasFtp = true, now, zone)
+
+        val longer = form.copy(durationHoursText = "4", durationMinutesText = "0")
+        assertTrue(longer.forecastOutdated)
+        assertTrue(longer.forecastDurationOnlyChanged)
+        val moved = form.copy(startTimeText = "11:00")
+        assertTrue(moved.forecastOutdated)
+        assertFalse(moved.forecastDurationOnlyChanged)
+    }
+
+    @Test
     fun `a power mode falls back to the sport default when the profile has no FTP anymore`() {
         val form = SessionEditing.formOf(saved(ride, at(26, 9, 30)), hasFtp = false, now, zone)
         assertEquals(IntensityMode.LEVEL, form.intensityMode)

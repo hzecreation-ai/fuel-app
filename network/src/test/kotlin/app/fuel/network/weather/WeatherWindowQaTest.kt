@@ -15,7 +15,6 @@ import java.time.ZoneOffset
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 
 /** QA BUG-033 : fenêtre météo à cheval sur minuit, au changement d'heure, en fin d'horizon (16 jours). */
@@ -95,15 +94,17 @@ class WeatherWindowQaTest {
         val client = OpenMeteoClient(HttpClientFactory.create(engine), Clock.fixed(now, ZoneOffset.UTC))
 
         assertEquals(ForecastCoverage.COVERED, client.coverage(start))
-        val result = client.forecastFor(48.86, 2.35, start, Duration.ofHours(6))
+        // 30 min couvertes sur 6 h : hors horizon, sans requête (BUG-047, test suivant).
+        assertEquals(ForecastCoverage.TOO_FAR, client.coverage(start, Duration.ofHours(6)))
+        // 30 min sur 1 h (seuil de 50 % atteint) : requête, forecast_hours plafonné à 384 (pas d'erreur 400).
+        assertEquals(ForecastCoverage.COVERED, client.coverage(start, Duration.ofHours(1)))
+        val result = client.forecastFor(48.86, 2.35, start, Duration.ofHours(1))
 
-        // forecast_hours plafonné à 384 (pas d'erreur 400) ; 30 min couvertes sur 6 h ⇒ pas de prévision.
         assertEquals("384", requests.single().url.parameters["forecast_hours"])
-        assertEquals(NetworkResult.Failure(NetworkError.NoData), result)
+        assertEquals(10.0, (result as NetworkResult.Success).value.temperatureCelsius, 1e-9)
     }
 
     @Test
-    @Ignore("BUG-047")
     fun `departure in 15 days 23 h - a request known to be useless should not be sent`() = runTest {
         val now = at("2026-12-01T08:10:00Z")
         val start = at("2026-12-17T07:00:00Z")

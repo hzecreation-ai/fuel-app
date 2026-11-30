@@ -170,7 +170,7 @@ class WeatherWindowFetchTest {
         assertEquals(21.2, hydration.conditions.temperatureCelsius, 1e-9)
 
         // Valeur saisie à la main : plus de pic de prévision.
-        vm.edit { it.copy(temperatureText = "20", weatherFromForecast = false) }
+        vm.edit { it.withManualTemperature("20") }
         val manual = requireNotNull(vm.form().toRequest(UserProfile(mainSport = Sport.CYCLING, ftpW = 210)))
         assertNull(manual.peakTemperatureCelsius)
     }

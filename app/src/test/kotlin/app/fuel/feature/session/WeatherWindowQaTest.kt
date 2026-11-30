@@ -33,7 +33,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -43,8 +42,8 @@ import org.robolectric.annotation.Config
 /**
  * QA BUG-033 : cas limites de la météo sur la fenêtre départ → fin (durée modifiée pendant une requête, séance à
  * cheval sur minuit, changement d'heure, heure Intervals.icu à 00:30, relances hors ligne, modification d'une
- * séance enregistrée, calcul lancé avant la relance). Les tests `@Ignore` documentent des bugs ouverts : retirer
- * l'annotation une fois corrigé.
+ * séance enregistrée, calcul lancé avant la relance). Les tests des bugs BUG-044 à BUG-047, corrigés,
+ * protègent contre leur retour.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -181,7 +180,6 @@ class WeatherWindowQaTest {
     }
 
     @Test
-    @Ignore("BUG-045")
     fun `duration changed during the very first request - the new window is fetched too`() {
         val vm = viewModel()
         vm.fill()
@@ -193,12 +191,18 @@ class WeatherWindowQaTest {
         weather.next = forecast(15.0)
         vm.edit { it.copy(durationHoursText = "4", durationMinutesText = "0") }
         gate.complete(Unit)
-        advance()
+        dispatcher.scheduler.runCurrent()
 
         // BUG-020 conservé : la réponse 2 h 30 n'est pas appliquée.
         assertEquals("", vm.form().temperatureText)
-        // CA3 : « changer la durée relance la récupération » ; ici seul le message « Départ modifié » reste (BUG-045).
+
+        advance()
+
+        // CA3 : « changer la durée relance la récupération », même pendant la 1re requête (BUG-045).
         assertEquals("aucune relance après un changement pendant la 1re requête (BUG-045)", 2, weather.calls.size)
+        assertEquals(Duration.ofHours(4), weather.calls.last().second)
+        assertEquals("15", vm.form().temperatureText)
+        assertEquals(WeatherSource.AUTO, vm.form().weatherSource)
     }
 
     // ---------------------------------------------------------------------------------------------------------
@@ -265,7 +269,6 @@ class WeatherWindowQaTest {
     // ---------------------------------------------------------------------------------------------------------
 
     @Test
-    @Ignore("BUG-045")
     fun `offline - one automatic retry per window change, not one per unrelated edit`() {
         val vm = viewModel()
         vm.fill()
@@ -295,7 +298,6 @@ class WeatherWindowQaTest {
     // ---------------------------------------------------------------------------------------------------------
 
     @Test
-    @Ignore("BUG-046")
     fun `calculation done before the automatic refresh stays consistent with the form`() {
         val vm = viewModel()
         vm.fill()
@@ -323,7 +325,6 @@ class WeatherWindowQaTest {
     // ---------------------------------------------------------------------------------------------------------
 
     @Test
-    @Ignore("BUG-044")
     fun `moving only the start of a saved session with a forecast is still a start-only change`() {
         val vm = viewModel()
         vm.fill()
