@@ -41,10 +41,6 @@
     <string name="origin_intervals">Séance Intervals.icu</string>
     <string name="origin_manual">Séance créée à la main</string>
 
-    <string name="home_quick_access">Accès rapides</string>
-    <string name="home_quick_products">Mes produits</string>
-    <string name="home_quick_history">Mon historique</string>
-
     <!-- Résultat calculé directement (CA3). -->
     <string name="result_from_intervals">Depuis Intervals.icu · %1$s · %2$s</string>
     <string name="result_weather_unknown">Météo inconnue : calcul pour %1$s °C et %2$s %% d\'humidité.</string>

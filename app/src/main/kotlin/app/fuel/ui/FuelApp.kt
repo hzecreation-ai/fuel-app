@@ -251,9 +251,7 @@ fun MainScaffold() {
                                 onRefresh = home::refresh,
                                 // Ticket 026 : « Tout voir » ⇒ planning de la semaine.
                                 onSeeAll = { navController.navigate(HOME_WEEK_ROUTE) },
-                                onConnect = { navController.navigate(SETTINGS_INTERVALS_ROUTE) },
-                                onOpenProducts = { navigateToTab(navController, TopLevelDestination.PRODUCTS) },
-                                onOpenHistory = { navigateToTab(navController, TopLevelDestination.HISTORY) }
+                                onConnect = { navController.navigate(SETTINGS_INTERVALS_ROUTE) }
                             ),
                             onNewSession = { navController.navigate(NEW_SESSION_BASE) },
                             planned = planned,
@@ -769,7 +767,7 @@ private fun openTab(navController: NavHostController, destination: TopLevelDesti
 }
 
 /**
- * Onglet principal (barre du bas, accès rapides de l'accueil) : une seule instance, état de l'onglet restauré.
+ * Onglet principal (barre du bas) : une seule instance, état de l'onglet restauré.
  * [saveState] faux : la pile de l'onglet quitté est abandonnée (modifications non enregistrées, BUG-029).
  */
 private fun navigateToTab(
