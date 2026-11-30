@@ -228,6 +228,8 @@ class HomeViewModel(
             viewModelScope.launch {
                 // Ticket 025 : à chaque liste reçue (ouverture, actualisation) ou profil modifié, pré-calcul en
                 // arrière-plan des séances non encore enregistrées ; rien de plus n'est affiché sur l'accueil.
+                // BUG-075 : les séances enregistrées ne sont pas calculées mais leur pré-calcul est gardé ; une
+                // suppression (fiche, carte, import) relance la passe, qui le réutilise ou le refait s'il a vieilli.
                 combine(
                     upcomingRepository.state.map { it.workouts to it.fetchedAtMillis }.distinctUntilChanged(),
                     savedByExternalId,
@@ -237,7 +239,7 @@ class HomeViewModel(
                         if (workouts == null) {
                             precalculator.clear()
                         } else {
-                            precalculator.precompute(workouts.filter { it.id !in saved }, profile)
+                            precalculator.precompute(workouts, profile, saved = saved.keys)
                         }
                     }
             }
