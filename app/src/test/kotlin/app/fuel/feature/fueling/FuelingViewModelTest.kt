@@ -413,5 +413,10 @@ class FuelingViewModelTest {
         assertEquals(1, gaugeDecimals(110.4, 100.0, GaugeStatus.ABOVE, 0.10))
         assertEquals(0, gaugeDecimals(100.4, 100.0, GaugeStatus.IN_RANGE, 0.10))
         assertEquals(2, gaugeDecimals(89.996, 100.0, GaugeStatus.BELOW, 0.10))
+        // BUG-042 : jauge sodium « dans la cible » dès 80 % ; 79,6 mg sur 100 se lirait « 80 mg ».
+        assertEquals(0, gaugeDecimals(85.0, 100.0, GaugeStatus.IN_RANGE, 0.10, 0.20))
+        assertEquals(1, gaugeDecimals(79.6, 100.0, GaugeStatus.BELOW, 0.10, 0.20))
+        val app = RuntimeEnvironment.getApplication()
+        assertEquals("Dans la cible (− 20 % / + 10 %)", app.getString(R.string.gauge_in_range_sodium, "20", "10"))
     }
 }
