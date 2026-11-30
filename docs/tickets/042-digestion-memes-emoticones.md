@@ -37,3 +37,13 @@ Sur la page de ressenti, les icônes de la question **digestion** (estomac avec 
 - `./gradlew spotlessCheck lint test assembleDebug` : vert.
 - Captures (non versionnées) : `FUEL_CAPTURES_DIR=<chemin>/docs/captures ./gradlew testDebugUnitTest --tests "*HistoryCaptureTest"` → `042-ressenti-*`, `042-ressenti-rempli-*`, `042-fiche-*`, `042-fiche-ancien-*`, `042-liste-*`, en `-clair` et `-sombre`.
 - Sur appareil : terminer une séance, vérifier les 4 visages de la digestion dans le formulaire, puis dans la fiche et la liste de l'historique.
+
+## Revue et QA (30/11/2026)
+Revue de code et QA en une seule passe sur `b844715`. **Verdict : favorable, aucun défaut bloquant, aucun bug ouvert.**
+- CA1 : correspondance 1 → `form_4`, 2 → `form_3`, 3 → `form_2`, 4 → `form_1`, progression de serein à mal en point ; « Très forte » (`form_5`) non repris, ni rouge ni visage alarmant. Vérifié par `FeedbackScalesTest` et sur les captures.
+- CA2 : formulaire, liste et fiche passent par `FeedbackScale.iconRes` ; l'ancienne échelle reste sans émoticône (captures `042-fiche-ancien-*`, `042-liste-*`).
+- CA3 : plus aucune référence à `ic_feeling_digestion_*` dans le code, les tests et les ressources.
+- CA4 : libellés et disposition inchangés. Le test adapté n'est pas affaibli : il vérifie maintenant les 4 niveaux au lieu d'un seul, et l'unicité dans chaque question est conservée. Captures `042-*` régénérées en clair et en sombre, sans défaut visuel ; elles restent à valider par le porteur.
+- `spotlessCheck lint test assembleDebug` : vert. Aucune mention d'IA dans le diff ni dans les commits.
+- Remarques mineures : un même visage sert à « Normale » (forme) et à « Gêne légère » (digestion), ce que le porteur a voulu ; dans `docs/tests.md`, le § 26.2 compte encore 14 émoticônes (il en reste 10). Détail au § 27 de `docs/tests.md`.
+- Non vérifié : essai sur appareil (S25).
