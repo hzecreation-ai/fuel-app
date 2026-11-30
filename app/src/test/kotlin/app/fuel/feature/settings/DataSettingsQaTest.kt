@@ -5,6 +5,7 @@ import android.app.AlarmManager
 import android.app.Application
 import android.app.NotificationManager
 import android.net.Uri
+import app.fuel.data.backup.BACKUP_FORMAT_VERSION
 import app.fuel.data.backup.BACKUP_MAX_BYTES
 import app.fuel.data.backup.BackupError
 import app.fuel.data.backup.DataBackup
@@ -169,7 +170,8 @@ class DataSettingsQaTest {
             "pas du json".toByteArray() to BackupError.INVALID,
             byteArrayOf() to BackupError.INVALID,
             byteArrayOf(0x50, 0x4B, 0x03, 0x04, 0x00, 0x7F) to BackupError.INVALID, // une archive zip
-            text.replace("\"formatVersion\": 1", "\"formatVersion\": 7").toByteArray() to BackupError.FUTURE_VERSION
+            text.replace("\"formatVersion\": $BACKUP_FORMAT_VERSION", "\"formatVersion\": 7").toByteArray() to
+                BackupError.FUTURE_VERSION
         )
         for ((bytes, error) in cases) {
             assertEquals(DataMessage.ImportRefused(error), refusedUnchanged(fileUri(bytes)))

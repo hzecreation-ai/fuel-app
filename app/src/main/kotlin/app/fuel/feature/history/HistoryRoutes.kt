@@ -53,8 +53,7 @@ fun FeedbackRoute(viewModel: FeedbackViewModel, afterSession: Boolean, onExit: (
         ui,
         afterSession,
         FeedbackActions(
-            onEnergy = viewModel::setEnergy,
-            onComfort = viewModel::setDigestiveComfort,
+            onSelect = viewModel::select,
             onToggleSymptom = viewModel::toggle,
             onComment = viewModel::setComment,
             onSave = { viewModel.save(onExit) },

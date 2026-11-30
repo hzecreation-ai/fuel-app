@@ -21,8 +21,11 @@ import app.fuel.data.model.Symptom
 import app.fuel.data.model.UserProfile
 import java.io.File
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -69,7 +72,7 @@ class BackupFormatTest {
                     .copy(id = 20L + i, sessionId = 3, sessionItemId = 7)
             },
             feedbacks = if (status == SessionStatus.DONE) {
-                listOf(FeedbackEntity(3, 4, 3, setOf(Symptom.CRAMPS, Symptom.BLOATING), "Chaud", 99L))
+                listOf(FeedbackEntity(3, 4, 3, 2, null, setOf(Symptom.CRAMPS, Symptom.BLOATING), "Chaud", 99L))
             } else {
                 emptyList()
             }
@@ -182,8 +185,8 @@ class BackupFormatTest {
         assertEquals(BackupError.INVALID, error(encode(other)))
         // Identifiants en double.
         assertEquals(BackupError.INVALID, error(encode(content().copy(products = listOf(gel, gel)))))
-        // Note de ressenti hors 1–5.
-        val badNote = content().copy(feedbacks = content().feedbacks.map { it.copy(energy = 6) })
+        // Note de ressenti hors de son échelle (digestion 1–4, ticket 034).
+        val badNote = content().copy(feedbacks = content().feedbacks.map { it.copy(digestion = 5) })
         assertEquals(BackupError.INVALID, error(encode(badNote)))
         // Instantané produit illisible.
         val badSnapshot =
@@ -270,5 +273,79 @@ class BackupFormatTest {
         for (column in columns) {
             with(BackupCodec) { assertEquals(column, embed(column).toColumn()) }
         }
+    }
+
+    /** Ticket 034 : le ressenti du fichier porte les 3 nouvelles échelles et l'ancienne digestion. */
+    @Test
+    fun `feedback is exported with effort, form, digestion and the legacy comfort`() {
+        val legacy = FeedbackEntity(3, effort = null, form = 3, digestiveComfortLegacy = 4, createdAt = 5L)
+        val text = encode(content().copy(feedbacks = listOf(legacy)))
+        val feedback = Json.parseToJsonElement(text).jsonObject["sessions"]!!.jsonArray[0].jsonObject["feedback"]!!
+            .jsonObject
+        assertEquals(JsonPrimitive(3), feedback["form"])
+        assertEquals(JsonPrimitive(4), feedback["digestiveComfortLegacy"])
+        assertEquals(JsonNull, feedback["effort"])
+        assertEquals(JsonNull, feedback["digestion"])
+        assertFalse("aucun ancien nom", "energy" in feedback || "digestiveComfort" in feedback)
+        assertEquals(listOf(legacy), valid(text).content.feedbacks)
+    }
+
+    /** Ticket 034 (CA6, CA7) : un export au format 1 reste importable, avec la même correspondance que la base. */
+    @Test
+    fun `a format 1 file is imported with energy as form and the comfort kept as legacy`() {
+        val current = Json.parseToJsonElement(encode()).jsonObject
+        val session = current["sessions"]!!.jsonArray[0].jsonObject
+        val oldFeedback = JsonObject(
+            mapOf(
+                "energy" to JsonPrimitive(2),
+                "digestiveComfort" to JsonPrimitive(5),
+                "symptoms" to Json.parseToJsonElement("""["CRAMPS"]"""),
+                "comment" to JsonPrimitive("Ancien"),
+                "createdAt" to JsonPrimitive(77)
+            )
+        )
+        val v1 = JsonObject(
+            current + mapOf(
+                "formatVersion" to JsonPrimitive(1),
+                "schemaVersion" to JsonPrimitive(6),
+                "sessions" to JsonArray(listOf(JsonObject(session + ("feedback" to oldFeedback))))
+            )
+        ).toString()
+        assertEquals(
+            listOf(
+                FeedbackEntity(
+                    sessionId = 3,
+                    effort = null,
+                    form = 2,
+                    digestion = null,
+                    digestiveComfortLegacy = 5,
+                    symptoms = setOf(Symptom.CRAMPS),
+                    comment = "Ancien",
+                    createdAt = 77
+                )
+            ),
+            valid(v1).content.feedbacks
+        )
+        // Format 1 abîmé : énergie hors 1–5, toujours refusée après conversion.
+        val bad = v1.replace("\"energy\":2", "\"energy\":6")
+        assertEquals(BackupError.INVALID, error(bad))
+    }
+
+    @Test
+    fun `every feedback scale is bounded at import`() {
+        val base = content()
+        fun with(change: (FeedbackEntity) -> FeedbackEntity) = base.copy(feedbacks = base.feedbacks.map(change))
+        listOf<(FeedbackEntity) -> FeedbackEntity>(
+            { it.copy(effort = 0) },
+            { it.copy(effort = 6) },
+            { it.copy(form = 0) },
+            { it.copy(form = 6) },
+            { it.copy(digestion = 0) },
+            { it.copy(digestion = 5) },
+            { it.copy(digestiveComfortLegacy = 6) }
+        ).forEachIndexed { i, change -> assertEquals("cas $i", BackupError.INVALID, error(encode(with(change)))) }
+        // Bornes incluses, notes absentes acceptées.
+        valid(encode(with { it.copy(effort = 5, form = 1, digestion = 4, digestiveComfortLegacy = 1) }))
+        valid(encode(with { it.copy(effort = null, form = null, digestion = null) }))
     }
 }

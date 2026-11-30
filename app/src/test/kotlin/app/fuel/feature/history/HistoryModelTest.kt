@@ -161,7 +161,7 @@ class HistoryModelTest {
 
     @Test
     fun `an interrupted session is correctable and keeps its feedback`() {
-        val feedback = FeedbackEntity(1, 4, 2, setOf(Symptom.CRAMPS), createdAt = 0)
+        val feedback = FeedbackEntity(1, 4, 2, 1, null, setOf(Symptom.CRAMPS), createdAt = 0)
         val record = HistoryModel.recordOf(details(done(SessionStatus.ABANDONED), intakes, feedback), null)
         assertEquals(RecordKind.ABANDONED, record.kind)
         assertTrue(record.correctable)
@@ -190,35 +190,74 @@ class HistoryModelTest {
     }
 
     @Test
-    fun `feedback needs both ratings, everything else is optional`() {
+    fun `feedback needs the three answers, everything else is optional`() {
         assertFalse(FeedbackForm().canSave)
-        assertFalse(FeedbackForm(energy = 3).canSave)
-        assertFalse(FeedbackForm(digestiveComfort = 3).canSave)
-        assertFalse(FeedbackForm(energy = 6, digestiveComfort = 3).canSave)
-        assertFalse(FeedbackForm(energy = 3, digestiveComfort = 0).canSave)
-        assertTrue(FeedbackForm(energy = 1, digestiveComfort = 5).canSave)
-        assertNull(FeedbackForm(energy = 3).toEntity(1, 0))
-        val tooLong = FeedbackForm(energy = 3, digestiveComfort = 3, comment = "x".repeat(501))
+        assertFalse(FeedbackForm(effort = 3, form = 3).canSave)
+        assertFalse(FeedbackForm(effort = 3, digestion = 1).canSave)
+        assertFalse(FeedbackForm(form = 3, digestion = 1).canSave)
+        // Bornes de chaque échelle : effort et forme 1–5, digestion 1–4.
+        assertFalse(FeedbackForm(effort = 6, form = 3, digestion = 1).canSave)
+        assertFalse(FeedbackForm(effort = 3, form = 0, digestion = 1).canSave)
+        assertFalse(FeedbackForm(effort = 3, form = 3, digestion = 5).canSave)
+        assertTrue(FeedbackForm(effort = 1, form = 5, digestion = 4).canSave)
+        assertTrue(FeedbackForm(effort = 5, form = 1, digestion = 1).canSave)
+        assertNull(FeedbackForm(effort = 3).toEntity(1, 0))
+        val tooLong = FeedbackForm(effort = 3, form = 3, digestion = 1, comment = "x".repeat(501))
         assertFalse(tooLong.canSave)
+        // Une ancienne note de digestion ne suffit pas : la nouvelle question attend une réponse.
+        assertFalse(FeedbackForm(effort = 3, form = 3, legacyDigestiveComfort = 4).canSave)
+    }
+
+    @Test
+    fun `answers outside a scale are not kept`() {
+        val form = FeedbackForm()
+            .with(FeedbackScale.EFFORT, 4)
+            .with(FeedbackScale.FORM, 2)
+            .with(FeedbackScale.DIGESTION, 3)
+        assertEquals(FeedbackForm(effort = 4, form = 2, digestion = 3), form)
+        assertNull(form.with(FeedbackScale.DIGESTION, 5).digestion)
+        assertNull(form.with(FeedbackScale.EFFORT, 0).effort)
+        assertEquals(4, form.valueOf(FeedbackScale.EFFORT))
+        assertEquals(2, form.valueOf(FeedbackScale.FORM))
+        assertEquals(3, form.valueOf(FeedbackScale.DIGESTION))
     }
 
     @Test
     fun `feedback entity trims the comment and keeps the creation date`() {
-        val form = FeedbackForm(energy = 4, digestiveComfort = 2, comment = "  ")
+        val form = FeedbackForm(effort = 4, form = 2, digestion = 1, comment = "  ")
             .toggle(Symptom.NAUSEA)
             .toggle(Symptom.BLOATING)
             .toggle(Symptom.NAUSEA)
         val entity = form.toEntity(sessionId = 7, createdAt = 123)!!
-        assertEquals(FeedbackEntity(7, 4, 2, setOf(Symptom.BLOATING), comment = null, createdAt = 123), entity)
+        assertEquals(
+            FeedbackEntity(7, effort = 4, form = 2, digestion = 1, symptoms = setOf(Symptom.BLOATING), createdAt = 123),
+            entity
+        )
         assertEquals("Gel trop sucré", form.copy(comment = " Gel trop sucré ").toEntity(7, 0)!!.comment)
     }
 
     @Test
     fun `form is prefilled from a saved feedback, empty otherwise`() {
-        val saved = FeedbackEntity(7, 5, 4, setOf(Symptom.URGENCY), comment = "RAS", createdAt = 1)
-        assertEquals(FeedbackForm(5, 4, setOf(Symptom.URGENCY), "RAS"), FeedbackForm.of(saved))
+        val saved = FeedbackEntity(7, 3, 5, 4, null, setOf(Symptom.URGENCY), comment = "RAS", createdAt = 1)
+        assertEquals(FeedbackForm(3, 5, 4, null, setOf(Symptom.URGENCY), "RAS"), FeedbackForm.of(saved))
         assertEquals(FeedbackForm(), FeedbackForm.of(null))
-        // Valeur hors échelle (import, ancienne version) : à choisir de nouveau.
-        assertNull(FeedbackForm.of(saved.copy(energy = 9)).energy)
+        // Valeur hors échelle (import abîmé) : à choisir de nouveau.
+        assertNull(FeedbackForm.of(saved.copy(effort = 9)).effort)
+        assertNull(FeedbackForm.of(saved.copy(digestion = 5)).digestion)
+    }
+
+    /** CA6 : un ressenti d'avant le ticket 034 (énergie → forme, ancien confort gardé) se modifie sans rien inventer. */
+    @Test
+    fun `an old feedback keeps its form, shows its old comfort and is replaced on save`() {
+        val old =
+            FeedbackEntity(7, form = 3, digestiveComfortLegacy = 4, symptoms = setOf(Symptom.CRAMPS), createdAt = 1)
+        val form = FeedbackForm.of(old)
+        assertEquals(FeedbackForm(form = 3, legacyDigestiveComfort = 4, symptoms = setOf(Symptom.CRAMPS)), form)
+        assertFalse("effort et digestion à choisir", form.canSave)
+        val saved = form.with(FeedbackScale.EFFORT, 2).with(FeedbackScale.DIGESTION, 1).toEntity(7, old.createdAt)!!
+        assertEquals(
+            FeedbackEntity(7, 2, 3, 1, null, setOf(Symptom.CRAMPS), null, createdAt = 1),
+            saved
+        )
     }
 }

@@ -6,7 +6,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -66,8 +68,13 @@ class HistoryScreensTest {
         return HistoryModel.recordOf(SessionDetails(session, emptyList(), intakes, feedback), track)
     }
 
+    /** Description lue d'une tuile de réponse : « Effort : Difficile ». */
+    private fun choice(scale: FeedbackScale, value: Int) =
+        text(R.string.feedback_choice, text(scale.shortNameRes), text(scale.labelRes(value)!!))
+
+    /** Ticket 034 (CA5) : 3 choix + « Enregistrer », sans clavier ; aucune présélection. */
     @Test
-    fun `feedback is filled with two taps, without the keyboard, and saved`() {
+    fun `feedback is filled with three taps and save, without the keyboard`() {
         var form by mutableStateOf(FeedbackForm())
         var saved = false
         composeRule.setContent {
@@ -76,29 +83,34 @@ class HistoryScreensTest {
                     FeedbackUi(loading = false, record = record(), form = form),
                     afterSession = true,
                     FeedbackActions(
-                        onEnergy = { form = form.copy(energy = it) },
-                        onComfort = { form = form.copy(digestiveComfort = it) },
+                        onSelect = { scale, value -> form = form.with(scale, value) },
                         onToggleSymptom = { form = form.toggle(it) },
                         onSave = { saved = true }
                     )
                 )
             }
         }
-        val energy = text(R.string.feedback_energy)
-        val comfort = text(R.string.feedback_comfort)
         composeRule.onNodeWithText(text(R.string.feedback_save)).assertIsNotEnabled()
+        composeRule.onNodeWithText(text(R.string.feedback_missing)).assertExists()
+        // Aucune présélection : aucune tuile choisie au départ.
+        FeedbackScale.entries.forEach { scale ->
+            scale.levels.forEach { composeRule.onNodeWithContentDescription(choice(scale, it)).assertIsNotSelected() }
+        }
 
-        composeRule.onNodeWithContentDescription(
-            text(R.string.feedback_scale_choice, energy, 4, text(R.string.energy_4))
-        )
+        composeRule.onNodeWithContentDescription(choice(FeedbackScale.EFFORT, 4))
             .assertHeightIsAtLeast(56.dp)
+            .assertWidthIsAtLeast(48.dp)
             .performClick()
             .assertIsSelected()
-        composeRule.onNodeWithContentDescription(
-            text(R.string.feedback_scale_choice, comfort, 2, text(R.string.comfort_2))
-        )
+        composeRule.onNodeWithText(text(R.string.effort_hint_4)).assertExists()
+        composeRule.onNodeWithContentDescription(choice(FeedbackScale.FORM, 2)).performScrollTo().performClick()
+        composeRule.onNodeWithText(text(R.string.form_hint_2)).assertExists()
+        composeRule.onNodeWithText(text(R.string.feedback_save)).assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription(choice(FeedbackScale.DIGESTION, 4))
+            .performScrollTo()
+            .assertHeightIsAtLeast(56.dp)
+            .assertWidthIsAtLeast(48.dp)
             .performClick()
-        composeRule.onNodeWithText(text(R.string.feedback_selected, 4, text(R.string.energy_4))).assertExists()
         composeRule.onNodeWithText(text(R.string.symptom_bloating)).performScrollTo()
             .assertHeightIsAtLeast(48.dp)
             .performClick()
@@ -107,7 +119,27 @@ class HistoryScreensTest {
             text(R.string.feedback_save)
         ).assertIsEnabled().assertHeightIsAtLeast(56.dp).performClick()
         assertTrue(saved)
-        assertEquals(FeedbackForm(4, 2, setOf(Symptom.BLOATING)), form)
+        assertEquals(FeedbackForm(effort = 4, form = 2, digestion = 4, symptoms = setOf(Symptom.BLOATING)), form)
+    }
+
+    /** CA6 : modifier un ancien ressenti montre l'ancienne digestion pour mémoire, sans la convertir. */
+    @Test
+    fun `editing an old feedback shows its old digestive comfort`() {
+        val old = FeedbackEntity(1, form = 3, digestiveComfortLegacy = 4, createdAt = 0)
+        composeRule.setContent {
+            FuelTheme {
+                FeedbackContent(
+                    FeedbackUi(loading = false, record = record(feedback = old), form = FeedbackForm.of(old)),
+                    afterSession = false
+                )
+            }
+        }
+        composeRule.onNodeWithContentDescription(choice(FeedbackScale.FORM, 3)).assertIsSelected()
+        composeRule.onNodeWithContentDescription(choice(FeedbackScale.EFFORT, 3)).assertIsNotSelected()
+        composeRule.onNodeWithText(text(R.string.feedback_legacy_comfort, text(R.string.comfort_4)))
+            .performScrollTo()
+            .assertExists()
+        composeRule.onNodeWithText(text(R.string.feedback_save)).assertIsNotEnabled()
     }
 
     @Test
@@ -136,7 +168,7 @@ class HistoryScreensTest {
         var opened: Long? = null
         var sport: Sport? = Sport.RUNNING
         var period: HistoryPeriod? = null
-        val done = record(feedback = FeedbackEntity(1, 4, 3, createdAt = 0))
+        val done = record(feedback = FeedbackEntity(1, effort = 4, form = 3, digestion = 2, createdAt = 0))
         val pending = record(status = SessionStatus.PLANNED).let {
             it.copy(session = it.session.copy(id = 2, originName = "Fractionné", startedAt = null))
         }
@@ -151,7 +183,13 @@ class HistoryScreensTest {
                 )
             }
         }
-        composeRule.onNodeWithText(text(R.string.history_item_feedback, 4, 3)).assertExists()
+        // Ticket 034 : émoticônes et libellés, aucune note chiffrée.
+        listOf(
+            text(R.string.feeling_value, text(R.string.feeling_effort), text(R.string.effort_4)),
+            text(R.string.feeling_value, text(R.string.feeling_form), text(R.string.form_3)),
+            text(R.string.feeling_value, text(R.string.feeling_digestion), text(R.string.digestion_2))
+        ).forEach { composeRule.onNodeWithContentDescription(it).assertExists() }
+        composeRule.onNodeWithText("/5", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText(text(R.string.history_kind_not_started)).assertExists()
         composeRule.onNodeWithContentDescription(
             "${text(R.string.history_filter_sport)} : ${text(R.string.history_sport_all)}"
@@ -266,5 +304,36 @@ class HistoryScreensTest {
         composeRule.onNodeWithText(text(R.string.record_intake_mark_taken)).assertDoesNotExist()
         composeRule.onNodeWithText(text(R.string.record_mark_done)).assertHeightIsAtLeast(48.dp).performClick()
         assertTrue(recorded)
+    }
+
+    /** Ticket 034 (CA6, CA7) : fiche d'un nouveau ressenti et d'un ancien (énergie → forme, ancienne échelle). */
+    @Test
+    fun `record shows each feeling with its label, old feedbacks included`() {
+        val ui = mutableStateOf(
+            SessionRecordUi(
+                loading = false,
+                record = record(feedback = FeedbackEntity(1, effort = 5, form = 4, digestion = 3, createdAt = 0))
+            )
+        )
+        composeRule.setContent { FuelTheme { SessionRecordContent(ui.value) } }
+        fun shown(caption: String, value: String) =
+            composeRule.onNodeWithContentDescription(text(R.string.feeling_value, caption, value))
+                .performScrollTo()
+                .assertExists()
+        shown(text(R.string.feeling_effort), text(R.string.effort_5))
+        shown(text(R.string.feeling_form), text(R.string.form_4))
+        shown(text(R.string.feeling_digestion), text(R.string.digestion_3))
+
+        ui.value = SessionRecordUi(
+            loading = false,
+            record = record(feedback = FeedbackEntity(1, form = 3, digestiveComfortLegacy = 4, createdAt = 0))
+        )
+        shown(text(R.string.feeling_effort), text(R.string.feeling_not_rated))
+        shown(text(R.string.feeling_form), text(R.string.form_3))
+        shown(
+            text(R.string.feeling_legacy_caption, text(R.string.feeling_digestion)),
+            text(R.string.comfort_4)
+        )
+        composeRule.onNodeWithText(text(R.string.record_feedback_edit)).performScrollTo().assertExists()
     }
 }

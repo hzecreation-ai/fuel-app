@@ -16,7 +16,6 @@
     <string name="history_item_sport_duration">%1$s · %2$s</string>
     <string name="history_item_carbs">Glucides : %1$s g sur %2$s g prévus</string>
     <string name="history_item_carbs_no_plan">Glucides : %1$s g · sans plan</string>
-    <string name="history_item_feedback">Énergie %1$d/5 · Digestion %2$d/5</string>
     <string name="history_item_no_feedback">Ressenti à noter</string>
 
     <string name="history_kind_abandoned">Interrompue</string>
@@ -59,8 +58,10 @@
     <string name="record_feedback_none">Pas encore de ressenti.</string>
     <string name="record_feedback_add">Noter le ressenti</string>
     <string name="record_feedback_edit">Modifier le ressenti</string>
-    <string name="record_energy">Énergie : %1$d/5 · %2$s</string>
-    <string name="record_comfort">Confort digestif : %1$d/5 · %2$s</string>
+    <!-- Ticket 034 : une ligne par question, émoticône + libellé, jamais de note chiffrée. -->
+    <string name="feeling_value">%1$s : %2$s</string>
+    <string name="feeling_not_rated">Non noté</string>
+    <string name="feeling_legacy_caption">%1$s (ancienne échelle)</string>
     <string name="record_symptoms">Symptômes : %1$s</string>
     <string name="record_no_symptoms">Aucun symptôme</string>
 
@@ -90,25 +91,54 @@
     <string name="feedback_summary_duration">Durée : %1$s</string>
     <string name="feedback_summary_carbs">Glucides : %1$s g sur %2$s g prévus</string>
     <string name="feedback_summary_carbs_no_plan">Glucides : %1$s g</string>
-    <string name="feedback_question">Comment s\'est passée la séance ?</string>
-    <string name="feedback_energy">Énergie pendant la séance</string>
-    <string name="feedback_comfort">Confort digestif</string>
-    <string name="feedback_choose">Touchez une note de 1 à 5</string>
-    <string name="feedback_scale_choice">%1$s : %2$d sur 5, %3$s</string>
-    <string name="feedback_selected">%1$d · %2$s</string>
+    <!-- Ticket 034 : 3 questions, une émoticône et un libellé par niveau, aucune présélection. -->
+    <string name="feedback_effort_question">Comment as-tu trouvé la séance ?</string>
+    <string name="feedback_effort_instruction">Note la séance dans son ensemble, pas seulement la fin.</string>
+    <string name="feedback_form_question">Ta forme à la fin de la séance ?</string>
+    <string name="feedback_digestion_question">Ta digestion pendant la séance ?</string>
+    <string name="feedback_legacy_comfort">Ancienne échelle : %1$s. Ta réponse la remplacera.</string>
+    <!-- Lu par l'accessibilité pour chaque choix : « Effort : Difficile ». -->
+    <string name="feedback_choice">%1$s : %2$s</string>
     <string name="feedback_symptoms">Symptômes (facultatif)</string>
     <string name="feedback_comment">Note libre (facultatif)</string>
     <string name="feedback_comment_counter">%1$d / %2$d</string>
     <string name="feedback_save">Enregistrer le ressenti</string>
     <string name="feedback_later">Plus tard</string>
     <string name="feedback_cancel">Annuler</string>
-    <string name="feedback_missing">Choisissez l\'énergie et le confort digestif pour enregistrer.</string>
+    <string name="feedback_missing">Réponds aux 3 questions pour enregistrer.</string>
 
-    <string name="energy_1">Très faible</string>
-    <string name="energy_2">Faible</string>
-    <string name="energy_3">Correcte</string>
-    <string name="energy_4">Bonne</string>
-    <string name="energy_5">Excellente</string>
+    <!-- Noms courts des questions (historique). -->
+    <string name="feeling_effort">Effort</string>
+    <string name="feeling_form">Forme</string>
+    <string name="feeling_digestion">Digestion</string>
+    <!-- Effort perçu, 5 niveaux simples (décision du porteur du 30/11/2026) ; repère du test de la parole. -->
+    <string name="effort_1">Très facile</string>
+    <string name="effort_2">Facile</string>
+    <string name="effort_3">Modéré</string>
+    <string name="effort_4">Difficile</string>
+    <string name="effort_5">Très difficile</string>
+    <string name="effort_hint_1">Aucun effort ressenti</string>
+    <string name="effort_hint_2">Tu parles sans gêne</string>
+    <string name="effort_hint_3">Tu parles encore en phrases</string>
+    <string name="effort_hint_4">Phrases courtes seulement</string>
+    <string name="effort_hint_5">Quelques mots à la fois, rien en réserve</string>
+    <!-- Forme à la fin : accord avec « forme », jamais avec la personne. -->
+    <string name="form_1">Très faible</string>
+    <string name="form_2">Faible</string>
+    <string name="form_3">Normale</string>
+    <string name="form_4">Forte</string>
+    <string name="form_5">Très forte</string>
+    <string name="form_hint_1">Plus rien dans les jambes</string>
+    <string name="form_hint_2">Fatigue marquée</string>
+    <string name="form_hint_3">Comme d\'habitude après ce type de séance</string>
+    <string name="form_hint_4">De la réserve</string>
+    <string name="form_hint_5">Encore beaucoup de réserve</string>
+    <!-- Digestion : 4 niveaux sans milieu neutre, le plus haut défini par l'impact sur l'effort. -->
+    <string name="digestion_1">Rien à signaler</string>
+    <string name="digestion_2">Gêne légère</string>
+    <string name="digestion_3">Gêne marquée</string>
+    <string name="digestion_4">J\'ai dû ralentir ou m\'arrêter</string>
+    <!-- Ancien confort digestif (ticket 016), lecture seule. -->
     <string name="comfort_1">Très mauvais</string>
     <string name="comfort_2">Mauvais</string>
     <string name="comfort_3">Moyen</string>

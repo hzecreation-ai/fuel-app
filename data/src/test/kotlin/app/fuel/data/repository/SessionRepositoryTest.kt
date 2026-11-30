@@ -165,8 +165,9 @@ class SessionRepositoryTest {
         sessions.saveFeedback(
             FeedbackEntity(
                 sessionId = sessionId,
-                energy = 4,
-                digestiveComfort = 2,
+                effort = 3,
+                form = 4,
+                digestion = 2,
                 symptoms = setOf(Symptom.NAUSEA, Symptom.CRAMPS),
                 comment = "Trop de gels",
                 createdAt = NOW
@@ -275,7 +276,9 @@ class SessionRepositoryTest {
             items = listOf(PlannedItem(gel, 1.0)),
             intakes = listOf(PlannedIntake(0, TestData.intake(600, 25.0)))
         )
-        sessions.saveFeedback(FeedbackEntity(sessionId = sessionId, energy = 3, digestiveComfort = 3, createdAt = NOW))
+        sessions.saveFeedback(
+            FeedbackEntity(sessionId = sessionId, effort = 3, form = 3, digestion = 1, createdAt = NOW)
+        )
 
         sessions.delete(sessionId)
 
