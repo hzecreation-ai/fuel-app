@@ -43,3 +43,40 @@ Faut-il, au-delà d'un certain retard (par exemple 15 min), proposer « Sauté �
 3. Pause : le compte se fige ; Reprendre : il repart de la même valeur.
 4. Appuyer sur Pris (ou Sauté, ou l'action de la notification / de la montre) : retour à « Prochaine prise dans … ». « Annuler » dans les 5 s : retour à « À prendre ».
 5. Laisser deux rappels sans réponse : la carte montre la plus ancienne et « +1 en attente ».
+
+## Revue et QA (30/11/2026)
+
+Une seule passe revue de code + QA (décision du porteur), sur `feature/037-carte-a-prendre` (4771062). Détail des cas : `docs/tests.md`, section 22.
+
+**Verdict : favorable, aucun bug bloquant ni majeur.** Aucune fiche BUG ouverte.
+
+### Revue de code
+- `cardState` et `overdueMs` sont justes. L'écart est calculé en temps de séance : `elapsedMs` se fige en pause, et `pausedTotalMs` décale l'heure prévue après la reprise. Il est borné à 0 (jamais « −− »), y compris quand l'horloge murale est antérieure au départ. `DUE` couvre aussi une prise `PENDING` dont l'heure est passée sans notification (alarme en retard). Elle passera `MISSED` à l'arrivée de l'alarme au-delà de 5 min (15 min en mode dégradé) : règle du contrôleur, inchangée.
+- Plusieurs prises en attente : `ReminderPlan.current` prend la plus ancienne `FIRED`. Pris sur celle-ci fait apparaître la suivante (toujours « À prendre »). « Annuler » rétablit l'ordre.
+- Tick à la seconde : aucun nouveau minuteur, la route recompose déjà l'écran chaque seconde pour le chrono. Le coût ajouté est négligeable : `current` trie la liste des prises (une vingtaine d'éléments) 3 fois par seconde.
+- Lisibilité : titre 22 sp, compte 64 sp à chiffres tabulaires, signe U+2212, pastille « +N en attente » au même contraste que la carte. « −1:05:00 » tient sur une ligne à 360 dp, même avec la police à 130 %. Pris et Sauté font 88 dp.
+- Aucune mention d'IA dans le code, les chaînes ou les messages de commit.
+
+### Remarques (non bloquantes)
+1. **En pause, la carte affiche « À prendre » mais Pris et Sauté restent désactivés** (`LiveSessionScreen.kt`, `DecisionButtons` : `enabled = current != null && !paused`, comportement du 015 conservé). Pourtant, l'action « Pris » de la notification fonctionne en pause, car `LiveSessionController.decide` ne vérifie pas le statut. Cas réel : l'athlète s'arrête au café et mange son gel pendant la pause. Le PO ou le porteur doit trancher. Le comportement actuel est fixé par un test (`LiveDueCardScreenTest`).
+2. **Les deux états de la carte se ressemblent au premier coup d'œil** : même fond ambre, même mise en page. Seuls la bordure claire de 4 dp, le titre et le signe « − » les distinguent (voir `037-attente.png` et `037-a-prendre.png`). C'est conforme au CA1 (« par exemple … bordure »), mais un fond inversé ou une icône d'alerte se verrait mieux en plein effort. Avis du designer ou du porteur bienvenu.
+3. Le tableau des états du design 015 indique « Pause → carte prise : Rappels suspendus ». C'est désormais faux quand une prise attend une réponse : la carte affiche « À prendre » avec la mention « Rappels suspendus ». La maquette est à mettre à jour.
+4. Lisibilité du code : `NextIntakeCard` reçoit `ui`, `current` et `state`, qui font doublon. Les branches `UPCOMING` et `DUE` testent `current != null`, déjà garanti par `cardState`. Dans `LiveSessionModelTest`, spotless a coupé `pausedAt = if (sessionStatus == SessionStatus.PAUSED)` sur plusieurs lignes, ce qui se lit mal. Cosmétique.
+
+### QA — critères d'acceptation
+| CA | Résultat | Preuve |
+|---|---|---|
+| CA1 | passe | `LiveSessionScreenTest` (étiquette, titre, icône, Pris ≥ 88 dp), capture `037-a-prendre.png` |
+| CA2 | passe | `LiveSessionModelTest` (format, figé en pause, reprise, > 1 h), `LiveDueCardScreenTest` (−1:05:00 sur une ligne à 360 dp) |
+| CA3 | passe à l'écran ; notification et montre non vérifiées sur appareil | `LiveSessionViewModelTest` (Room : Pris, Annuler, Sauté) ; la notification et la montre écrivent le même statut via `LiveSessionController` |
+| CA4 | passe | `LiveSessionModelTest` (plus ancienne, `MISSED` exclue, Pris sur la plus ancienne ⇒ la suivante), `LiveDueCardScreenTest` (transition à l'écran, 12 prises en attente) |
+| CA5 | passe | « À prendre » et « − » toujours présents (tests), captures sur fond noir |
+| CA6 | passe | tests listés ; captures `docs/captures/037-*.png` générées hors dépôt (`captures/` est ignoré par git) |
+
+Tests ajoutés par la QA :
+- 5 cas dans `LiveSessionModelTest` : prise notifiée juste avant une pause, prise échue non notifiée, deux prises en attente puis Pris, Sauté et Annuler, retard > 1 h, horloge antérieure au départ ;
+- `LiveDueCardScreenTest` : 4 cas sur un écran de 360 dp.
+
+`./gradlew spotlessCheck lint test assembleDebug` : vert avant et après les ajouts.
+
+Non vérifié : essai sur appareil (S25) et sur la montre, rendu en plein soleil.

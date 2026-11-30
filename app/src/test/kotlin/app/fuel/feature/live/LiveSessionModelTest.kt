@@ -231,4 +231,95 @@ class LiveSessionModelTest {
             )
         )
     }
+
+    // Ticket 037, revue et QA : cas limites.
+
+    private fun overdue(ui: LiveSessionUi, nowMs: Long): String =
+        LiveSessionModel.formatOverdue(LiveSessionModel.overdueMs(ui.session!!, ui.current!!, nowMs))
+
+    private fun LiveSessionUi.withStatus(id: Long, status: IntakeStatus) =
+        copy(intakes = intakes.map { if (it.id == id) it.copy(status = status) else it })
+
+    @Test
+    fun `intake notified right before a pause is due with a frozen gap of zero`() {
+        // Alarme reçue à 20:00, pause à 20:00 : « À prendre », « −0:00 » figé quelle que soit l'heure murale.
+        val ui = LiveSessionUi(
+            loading = false,
+            session = session(status = SessionStatus.PAUSED, startedAt = 0, pausedAt = 20 * min),
+            intakes = listOf(intake(1, 20, IntakeStatus.FIRED), intake(2, 40))
+        )
+        assertEquals(IntakeCardState.DUE, ui.cardState(45 * min))
+        assertEquals("−0:00", overdue(ui, 45 * min))
+        // Notifiée avant l'heure prévue (fenêtre d'alarme, horloge) puis pause : « −0:00 », jamais un écart négatif.
+        val early = ui.copy(session = session(status = SessionStatus.PAUSED, startedAt = 0, pausedAt = 19 * min))
+        assertEquals(IntakeCardState.DUE, early.cardState(45 * min))
+        assertEquals("−0:00", overdue(early, 45 * min))
+    }
+
+    @Test
+    fun `pending intake whose time has passed without notification is due, even in pause`() {
+        val running = LiveSessionUi(
+            loading = false,
+            session = session(startedAt = 0),
+            intakes = listOf(intake(1, 20), intake(2, 40))
+        )
+        assertEquals(IntakeCardState.UPCOMING, running.cardState(20 * min - 1))
+        assertEquals(IntakeCardState.DUE, running.cardState(20 * min))
+        assertEquals(0, running.unanswered)
+        assertEquals("−3:00", overdue(running, 23 * min))
+        val paused = running.copy(session = session(status = SessionStatus.PAUSED, startedAt = 0, pausedAt = 21 * min))
+        assertEquals(IntakeCardState.DUE, paused.cardState(50 * min))
+        assertEquals("−1:00", overdue(paused, 50 * min))
+        // Pause avant l'heure : « Rappels suspendus », pas « À prendre ».
+        val pausedBefore =
+            running.copy(session = session(status = SessionStatus.PAUSED, startedAt = 0, pausedAt = 19 * min))
+        assertEquals(IntakeCardState.SUSPENDED, pausedBefore.cardState(50 * min))
+    }
+
+    @Test
+    fun `two unanswered intakes, taking the oldest shows the next one still due`() {
+        val now = 41 * min
+        val before = LiveSessionUi(
+            loading = false,
+            session = session(startedAt = 0),
+            intakes = listOf(intake(1, 20, IntakeStatus.FIRED), intake(2, 40, IntakeStatus.FIRED), intake(3, 60))
+        )
+        assertEquals(1L, before.current?.id)
+        assertEquals(1, before.unanswered)
+        assertEquals("−21:00", overdue(before, now))
+        val after = before.withStatus(1, IntakeStatus.TAKEN)
+        assertEquals(2L, after.current?.id)
+        assertEquals(0, after.unanswered)
+        assertEquals(IntakeCardState.DUE, after.cardState(now))
+        assertEquals("−1:00", overdue(after, now))
+        // Puis Sauté sur la seconde : retour à l'attente de la 3e.
+        assertEquals(IntakeCardState.UPCOMING, after.withStatus(2, IntakeStatus.SKIPPED).cardState(now))
+        // Annuler sur la plus ancienne : elle redevient la carte, la seconde repasse en « +1 en attente ».
+        val undone = after.withStatus(1, IntakeStatus.FIRED)
+        assertEquals(1L, undone.current?.id)
+        assertEquals(1, undone.unanswered)
+    }
+
+    @Test
+    fun `delay beyond one hour switches to h-mm-ss, pauses excluded`() {
+        // Prévue à 0:20, 1:40 d'heure murale dont 15 min de pause terminée ⇒ 1:25 de séance ⇒ −1:05:00.
+        val ui = LiveSessionUi(
+            loading = false,
+            session = session(startedAt = 0, pausedTotalMs = 15 * min),
+            intakes = listOf(intake(1, 20, IntakeStatus.FIRED))
+        )
+        assertEquals("−1:05:00", overdue(ui, 100 * min))
+        assertEquals("−10:00:00", LiveSessionModel.formatOverdue(10 * 3_600_000L))
+    }
+
+    @Test
+    fun `wall clock before the start never yields a negative gap, no session means no card`() {
+        val ui = LiveSessionUi(
+            loading = false,
+            session = session(startedAt = 60 * min),
+            intakes = listOf(intake(1, 20, IntakeStatus.FIRED))
+        )
+        assertEquals("−0:00", overdue(ui, 0))
+        assertEquals(IntakeCardState.NONE, LiveSessionUi(loading = false).cardState(0))
+    }
 }
