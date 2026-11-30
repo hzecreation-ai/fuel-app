@@ -28,3 +28,28 @@
 
 ## Hors périmètre (signalé, non modifié)
 - `docs/tests.md` (Q-IL01, Q-IL02) et `docs/design/022-accueil-seances-a-venir.md` citent encore « Déjà enregistrée » : à mettre à jour par la QA et le designer.
+
+## Revue et QA (30/11/2026)
+
+**Verdict : accepté**, aucun défaut bloquant ni majeur, aucune fiche BUG ouverte.
+
+### Revue de code
+- Statut : seul `DONE` donne « Terminée » ; `ABANDONED`, `RUNNING`/`PAUSED` et `PLANNED` restent « Enregistrée » (`UpcomingWorkouts.kt`, `savedIntervalsSessions`). Plusieurs séances pour un même événement : la plus récente (id le plus grand) décide, règle documentée.
+- Pastilles : « Course X » d'abord, puis « Terminée » > « Enregistrée » > « À compléter » ; `done` sans séance liée n'affiche rien (`UpcomingTiles.kt`). Lecture et pastille cohérentes avec `target()`.
+- Destination partagée `UpcomingItem.target()` utilisée par l'accueil, « Tout voir » (`upcomingRoute`) et la liste de Nouvelle séance (`when` exhaustif).
+- Route `home/record/{id}` (et `…/feedback`) : même composable et même ViewModel que `history/session/{id}` (`recordScreens`, `FuelApp.kt:336-337`) ; préfixe `home/` ⇒ onglet Accueil sélectionné, onglet Accueil ⇒ retour à la racine, `TrackUnsaved` conservé sur le ressenti (BUG-029), retour et suppression par `popBackStack`. Mort du processus : route à argument `Long`, restaurable (lu, non testé).
+- Couleur indigo : contrastes recalculés indépendamment — clair `#3A4A9F` : 6,34 (pastille), 7,89 (carte), 7,41 (fond) ; sombre `#B4C0FF` : 6,86, 9,57, 10,78. Teinte ≈ 230°. Le mot reste toujours affiché et lu.
+- Textes tutoyés ; aucune mention d'IA dans le code, les docs ni les messages de commit.
+
+### Remarques (mineures, non bloquantes)
+- `NewSessionScreens.kt:87` : `onOpenRecord` vaut par défaut `onOpenSaved` ; un futur appelant qui l'oublierait ouvrirait la composition du ravito d'une séance terminée sans erreur visible. Seul appelant actuel correct.
+- Séance abandonnée : « Enregistrée » et l'appui ouvre la composition du ravito (comportement du 022, hors périmètre ; à trancher par le PO si gênant).
+- `docs/design/022-accueil.svg` affiche encore « ✓ Déjà enregistrée » (maquette d'archive, non modifiée).
+- Captures `docs/captures/045-*.png` non versionnées (`.gitignore`) : régénérées et relues par la QA, validation porteur à faire.
+
+### QA
+- `./gradlew spotlessCheck lint test assembleDebug` : vert (app : 801 tests, 0 échec, 45 ignorés ; aucune trace BUG-036).
+- Tests ajoutés : `app/src/test/kotlin/app/fuel/ui/HomeRecordNavQaTest.kt` (`MainScaffold` réel, source Intervals.icu et pré-calcul remplacés) : vignette « Terminée » ⇒ fiche sous l'onglet Accueil puis retour ; onglet Accueil depuis la fiche ; ressenti depuis la fiche + onglet Historique ⇒ confirmation BUG-029 ; suppression depuis la fiche ⇒ toast, accueil, vignette sans statut ; séance terminée puis réimportée.
+- CA1 : OK. CA2 : OK (code et docs ; `docs/tests.md` Q-IL01/Q-IL02 et `docs/design/022-accueil-seances-a-venir.md` renommés). CA3 : OK (accueil, « Tout voir », Nouvelle séance). CA4 : OK (tests ; captures générées, validation porteur à faire).
+- Non vérifié : appareil (S25), mort du processus sur `home/record/{id}`.
+- Plan de test : `docs/tests.md` § 33.
