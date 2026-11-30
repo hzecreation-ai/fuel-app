@@ -3,8 +3,11 @@ package app.fuel.feature.products
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -37,7 +41,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -58,12 +64,14 @@ import app.fuel.R
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
+import app.fuel.data.model.Stock
 import app.fuel.feature.profile.CheckRow
 import app.fuel.feature.profile.ChoiceRow
 import app.fuel.feature.profile.SectionTitle
 import app.fuel.ui.components.ProductIconBadge
 import app.fuel.ui.components.SubScreen
 import app.fuel.ui.components.rememberDismissKeyboard
+import app.fuel.ui.theme.LocalFuelPalette
 
 /** Étiquette de test de la liste (défilement jusqu'à un produit dans les tests Compose). */
 const val PRODUCT_LIST_TAG: String = "product_list"
@@ -239,7 +247,13 @@ private fun ProductRow(
         leadingContent = { ProductIconBadge(product) },
         overlineContent = { Text(overline) },
         headlineContent = { Text(product.name) },
-        supportingContent = { Text(productSummary(product)) },
+        supportingContent = {
+            Column {
+                Text(productSummary(product))
+                // Ticket 049, CA3 : stock sous le produit, « Stock bas » / « Épuisé » en toutes lettres.
+                if (!product.isBuiltIn) StockLine(product.stock, product.stockAlertThreshold)
+            }
+        },
         trailingContent = {
             if (!product.isBuiltIn) {
                 IconToggleButton(
@@ -270,6 +284,42 @@ private fun ProductRow(
             )
     )
     HorizontalDivider()
+}
+
+/**
+ * « 12 en stock », suivi du badge « Stock bas » (stock ≤ seuil) ou « Épuisé » (stock à 0, plancher du décompte) :
+ * la couleur n'est jamais seule, le mot est toujours écrit (ticket 049, CA3–CA4). Rien si le stock n'est pas suivi.
+ */
+@Composable
+fun StockLine(stock: Double?, threshold: Double?) {
+    if (stock == null) return
+    val badge = when {
+        Stock.isEmpty(stock) -> R.string.products_stock_empty
+        Stock.isLow(stock, threshold) -> R.string.products_stock_low
+        else -> null
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(top = 4.dp)
+    ) {
+        Text(
+            stringResource(R.string.products_stock_count, ProductForm.formatNumber(stock)),
+            style = MaterialTheme.typography.bodyMedium
+        )
+        if (badge != null) {
+            val palette = LocalFuelPalette.current
+            Text(
+                stringResource(badge),
+                style = MaterialTheme.typography.labelLarge,
+                color = palette.belowTarget,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(palette.belowTargetContainer)
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
+            )
+        }
+    }
 }
 
 /** « 25 g de glucides · 500 mL · 200 mg de sodium · 50 mg de caféine · glucose:fructose 1:0,8 ». */
@@ -645,6 +695,108 @@ private fun ProductFields(
         supporting = stringResource(R.string.product_favorite_help),
         checked = form.isFavorite,
         onCheckedChange = { checked -> onEdit { it.copy(isFavorite = checked) } }
+    )
+    StockFields(form, onEdit)
+}
+
+/**
+ * Stock et seuil d'alerte (ticket 049, CA1–CA2), avec les boutons rapides −1, +1 et « + N » (réception d'un achat) ;
+ * ils modifient la saisie, enregistrée avec le reste du produit.
+ */
+@Composable
+private fun StockFields(form: ProductForm, onEdit: ((ProductForm) -> ProductForm) -> Unit) {
+    var adding by rememberSaveable { mutableStateOf(false) }
+    if (adding) {
+        StockAddDialog(
+            onAdd = { quantity ->
+                adding = false
+                onEdit { it.withStockDelta(quantity) }
+            },
+            onDismiss = { adding = false }
+        )
+    }
+    SectionTitle(R.string.product_stock_section)
+    Text(stringResource(R.string.product_stock_intro), style = MaterialTheme.typography.bodyMedium)
+    DecimalField(
+        value = form.stockText,
+        onValueChange = { text -> onEdit { it.copy(stockText = text) } },
+        labelRes = if (form.type == ProductType.DRINK) R.string.product_stock_drink else R.string.product_stock,
+        helpRes = R.string.product_stock_help,
+        error = form.stockError,
+        rangeErrorRes = R.string.product_error_stock_range
+    )
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp)
+    ) {
+        StockButton(R.string.product_stock_minus, R.string.product_stock_minus_label, Modifier.weight(1f)) {
+            onEdit { it.withStockDelta(-1.0) }
+        }
+        StockButton(R.string.product_stock_plus, R.string.product_stock_plus_label, Modifier.weight(1f)) {
+            onEdit { it.withStockDelta(1.0) }
+        }
+        StockButton(R.string.product_stock_add, R.string.product_stock_add_label, Modifier.weight(1f)) {
+            adding = true
+        }
+    }
+    DecimalField(
+        value = form.stockThresholdText,
+        onValueChange = { text -> onEdit { it.copy(stockThresholdText = text) } },
+        labelRes = R.string.product_stock_threshold,
+        helpRes = R.string.product_stock_threshold_help,
+        error = form.stockThresholdError,
+        rangeErrorRes = R.string.product_error_stock_range,
+        imeAction = ImeAction.Done
+    )
+}
+
+/** Bouton rapide du stock : ≥ 48 dp, libellé d'accessibilité explicite (« Ajouter une unité au stock »). */
+@Composable
+private fun StockButton(
+    @StringRes text: Int,
+    @StringRes label: Int,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val description = stringResource(label)
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .semantics { contentDescription = description }
+    ) {
+        Text(stringResource(text))
+    }
+}
+
+/** « + N » : quantité reçue (> 0), ajoutée au stock saisi. */
+@Composable
+private fun StockAddDialog(onAdd: (Double) -> Unit, onDismiss: () -> Unit) {
+    var text by rememberSaveable { mutableStateOf("") }
+    val quantity = ProductForm.parse(text, ProductLimits.STOCK).value?.takeIf { it > 0.0 }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.product_stock_add_title)) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                label = { Text(stringResource(R.string.product_stock_add_field)) },
+                supportingText = { Text(stringResource(R.string.product_stock_add_help)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { quantity?.let(onAdd) }),
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { quantity?.let(onAdd) }, enabled = quantity != null) {
+                Text(stringResource(R.string.product_stock_add_confirm))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.product_cancel)) } }
     )
 }
 

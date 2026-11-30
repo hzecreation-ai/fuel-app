@@ -184,7 +184,7 @@ class ProductEditorViewModel(
         } else {
             // Copie : nouveau produit de l'utilisateur, hors favoris tant qu'il ne le choisit pas, au nom distinct
             // (CA2). Quitter sans rien changer (simple consultation d'un générique) ne demande pas de confirmation.
-            val copy = form.copy(name = ProductForm.copyName(source.name), isFavorite = false)
+            val copy = form.copy(name = ProductForm.copyName(source.name), isFavorite = false, stockText = "")
             ProductEditorUiState(
                 mode = EditorMode.CREATE,
                 form = copy,
@@ -197,7 +197,8 @@ class ProductEditorViewModel(
 
     /**
      * Copie d'un produit personnel (CA4) : nouveau produit « Nom (copie) » à partir des valeurs saisies ; les
-     * modifications non enregistrées de l'original passent dans la copie (et restent signalées comme telles).
+     * modifications non enregistrées de l'original passent dans la copie (et restent signalées comme telles). Le stock
+     * reste celui de l'original : la copie part sans stock, seuil gardé (ticket 049).
      */
     private fun ProductEditorUiState.duplicated(): ProductEditorUiState {
         val saved = savedForm ?: return this
@@ -206,8 +207,8 @@ class ProductEditorViewModel(
         val name = ProductForm.copyName(saved.name)
         return copy(
             mode = EditorMode.CREATE,
-            form = current.copy(name = name, isFavorite = false),
-            savedForm = saved.copy(name = name, isFavorite = false),
+            form = current.copy(name = name, isFavorite = false, stockText = ""),
+            savedForm = saved.copy(name = name, isFavorite = false, stockText = ""),
             sourceName = saved.name,
             editedId = null,
             plannedSessionsUsing = 0,
@@ -254,7 +255,16 @@ class ProductEditorViewModel(
             try {
                 when (current.mode) {
                     EditorMode.CREATE -> repository.add(form.toEntity())
-                    EditorMode.EDIT -> check(repository.update(form.toEntity(id = productId!!))) { "Not updated" }
+
+                    EditorMode.EDIT -> {
+                        val product = form.toEntity(id = productId!!)
+                        check(repository.update(product)) { "Not updated" }
+                        // Ticket 049 : le stock ne s'écrit que s'il a été changé ici ; sinon le décompte fait par une
+                        // prise pendant que l'éditeur était ouvert serait écrasé par la valeur lue à l'ouverture.
+                        if (form.stockText != current.savedForm?.stockText) {
+                            check(repository.setStock(product.id, product.stock)) { "Stock not updated" }
+                        }
+                    }
                 }
                 done = true
             } catch (e: CancellationException) {

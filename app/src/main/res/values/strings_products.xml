@@ -127,4 +127,27 @@
     <string name="product_accent_plum">Prune</string>
     <string name="product_accent_slate">Ardoise</string>
     <string name="product_accent_choice">Couleur : %1$s</string>
+
+    <!-- Ticket 049 : stock et seuil d'alerte. -->
+    <string name="products_stock_count">%1$s en stock</string>
+    <string name="products_stock_low">Stock bas</string>
+    <string name="products_stock_empty">Épuisé</string>
+    <string name="product_stock_section">Stock</string>
+    <string name="product_stock_intro">Chaque prise marquée « Pris » le décompte. Laisse vide si tu ne veux pas le suivre.</string>
+    <string name="product_stock">En stock (unités) — facultatif</string>
+    <string name="product_stock_drink">En stock (contenants) — facultatif</string>
+    <string name="product_stock_help">Corrige-le quand tu veux.</string>
+    <string name="product_stock_threshold">Seuil d\'alerte — facultatif</string>
+    <string name="product_stock_threshold_help">« Stock bas » s\'affiche quand il en reste autant ou moins.</string>
+    <string name="product_error_stock_range">Entre 0 et 10 000.</string>
+    <string name="product_stock_minus">−1</string>
+    <string name="product_stock_plus">+1</string>
+    <string name="product_stock_add">+ N</string>
+    <string name="product_stock_minus_label">Retirer une unité du stock</string>
+    <string name="product_stock_plus_label">Ajouter une unité au stock</string>
+    <string name="product_stock_add_label">Ajouter un achat au stock</string>
+    <string name="product_stock_add_title">Ajouter un achat</string>
+    <string name="product_stock_add_field">Quantité reçue</string>
+    <string name="product_stock_add_help">Elle s\'ajoute au stock actuel.</string>
+    <string name="product_stock_add_confirm">Ajouter</string>
 </resources>

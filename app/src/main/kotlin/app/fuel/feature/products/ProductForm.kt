@@ -33,6 +33,9 @@ object ProductLimits {
     val CAFFEINE_MG: ClosedFloatingPointRange<Double> = 0.0..500.0
     val FRUCTOSE_RATIO: ClosedFloatingPointRange<Double> = 0.0..composition.maxItemFructoseRatio
 
+    /** Stock et seuil d'alerte, en unités (ticket 049) : 10 000 couvre largement un achat en gros. */
+    val STOCK: ClosedFloatingPointRange<Double> = 0.0..10_000.0
+
     /** Décimales conservées à l'enregistrement. */
     const val DECIMALS: Int = 2
 }
@@ -156,7 +159,11 @@ data class ProductForm(
     /** Icône choisie (ticket 032), `null` = icône du type, qui suit alors un changement de type. */
     val icon: ProductIcon? = null,
     /** Accent de l'icône (ticket 032), `null` = vert. */
-    val accent: ProductAccent? = null
+    val accent: ProductAccent? = null,
+    /** Stock en unités (contenants pour une boisson), vide = non suivi (ticket 049). */
+    val stockText: String = "",
+    /** Seuil d'alerte « Stock bas », vide = aucun (ticket 049). */
+    val stockThresholdText: String = ""
 ) {
     val fields: ProductTypeFields get() = ProductTypeFields.of(type)
 
@@ -206,9 +213,32 @@ data class ProductForm(
     val fructoseRatioError: ProductFieldError?
         get() = if (fields.fructoseRatio) parseRatio(fructoseRatioText).error else null
 
+    val stockError: ProductFieldError? get() = parse(stockText, ProductLimits.STOCK).error
+
+    val stockThresholdError: ProductFieldError? get() = parse(stockThresholdText, ProductLimits.STOCK).error
+
     val isValid: Boolean
-        get() = listOf(nameError, carbsError, sodiumError, volumeError, caffeineError, fructoseRatioError)
-            .all { it == null }
+        get() = listOf(
+            nameError,
+            carbsError,
+            sodiumError,
+            volumeError,
+            caffeineError,
+            fructoseRatioError,
+            stockError,
+            stockThresholdError
+        ).all { it == null }
+
+    /**
+     * Boutons rapides du stock (ticket 049, CA2) : +1, −1, « + N » (réception d'un achat). Un stock vide part de 0 ; le
+     * résultat reste dans [ProductLimits.STOCK] (jamais négatif). Sans effet si le stock saisi n'est pas un nombre.
+     */
+    fun withStockDelta(delta: Double): ProductForm {
+        val parsed = parse(stockText, 0.0..Double.MAX_VALUE)
+        if (parsed.error != null) return this
+        val next = ((parsed.value ?: 0.0) + delta).coerceIn(ProductLimits.STOCK)
+        return copy(stockText = formatNumber(next))
+    }
 
     /** Volume valide (> 0) du contenant d'une boisson, sinon `null`. */
     private val drinkVolume: Double?
@@ -282,7 +312,9 @@ data class ProductForm(
             fructoseRatio = if (fields.fructoseRatio) parseRatio(fructoseRatioText).value else null,
             isFavorite = isFavorite,
             icon = icon,
-            accent = accent
+            accent = accent,
+            stock = parse(stockText, ProductLimits.STOCK).value,
+            stockAlertThreshold = parse(stockThresholdText, ProductLimits.STOCK).value
         )
     }
 
@@ -305,7 +337,9 @@ data class ProductForm(
             fructoseRatioText = product.fructoseRatio?.let(::formatNumber).orEmpty(),
             isFavorite = product.isFavorite,
             icon = product.icon,
-            accent = product.accent
+            accent = product.accent,
+            stockText = product.stock?.let(::formatNumber).orEmpty(),
+            stockThresholdText = product.stockAlertThreshold?.let(::formatNumber).orEmpty()
         )
 
         /** Suffixe du nom proposé pour une copie (ticket 027, CA2) ; l'appli n'existe qu'en français. */
