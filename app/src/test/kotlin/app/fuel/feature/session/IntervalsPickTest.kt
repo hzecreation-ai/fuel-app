@@ -17,6 +17,7 @@ import app.fuel.R
 import app.fuel.data.db.FuelDatabase
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.SessionOrigin
+import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Sport
 import app.fuel.data.repository.SessionRepository
 import app.fuel.engine.IntensityLevel
@@ -305,6 +306,30 @@ class IntervalsPickTest {
         // Ni pré-remplissage ni nouvelle séance : la liste reste ouverte pour le retour.
         assertNull(vm.state.value.intervals.applied)
         assertTrue(vm.state.value.intervals.listOpen)
+        assertEquals(1, runBlocking { sessions.sessions().first() }.size)
+    }
+
+    @Test
+    fun `a finished workout reads Terminee and opens its record, not the saved session (045)`() {
+        val savedId = saveFromList(ride)
+        runBlocking { sessions.updateStatus(savedId, SessionStatus.DONE) }
+        val vm = viewModel()
+        var record: Long? = null
+        var saved: Long? = null
+        composeRule.setContent {
+            FuelTheme { NewSessionRoute(vm, onExit = {}, onOpenSaved = { saved = it }, onOpenRecord = { record = it }) }
+        }
+
+        composeRule.openIntervalsList(vm)
+        val tile = composeRule.onNodeWithContentDescription("Sweet spot 3x15", substring = true)
+        composeRule.waitUntil(5_000) { tile.description().endsWith(text(R.string.upcoming_card_done)) }
+        assertTrue(vm.upcoming.value.items.single { it.workout.id == ride.id }.done)
+
+        tile.performScrollTo().performClick()
+
+        assertEquals(savedId, record)
+        assertNull(saved)
+        assertNull(vm.state.value.intervals.applied)
         assertEquals(1, runBlocking { sessions.sessions().first() }.size)
     }
 

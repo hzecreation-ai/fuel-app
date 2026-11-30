@@ -62,6 +62,8 @@ import app.fuel.engine.CalcStep
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.SweatProfile
+import app.fuel.feature.home.UpcomingTarget
+import app.fuel.feature.home.target
 import app.fuel.feature.profile.ChoiceRow
 import app.fuel.feature.profile.SPORTS
 import app.fuel.feature.profile.SectionTitle
@@ -72,8 +74,8 @@ import kotlin.math.roundToInt
 /**
  * Parcours « Nouvelle séance » relié à son ViewModel ; [onExit] quitte le parcours. [onCompose] (ticket 013) :
  * une fois la séance enregistrée, le bouton du résultat devient « Composer le ravito » (identifiant de la séance).
- * Liste Intervals.icu (ticket 036) : [onOpenSaved] ouvre une séance déjà enregistrée, [onConnect] Réglages ›
- * Intervals.icu (« Connecter Intervals.icu », « Vérifier la clé »).
+ * Liste Intervals.icu (ticket 036) : [onOpenSaved] ouvre une séance déjà enregistrée, [onOpenRecord] la fiche d'une
+ * séance terminée (ticket 045), [onConnect] Réglages › Intervals.icu (« Connecter Intervals.icu », « Vérifier la clé »).
  */
 @Composable
 fun NewSessionRoute(
@@ -82,6 +84,7 @@ fun NewSessionRoute(
     onCompose: ((Long) -> Unit)? = null,
     onDeleted: () -> Unit = onExit,
     onOpenSaved: (Long) -> Unit = {},
+    onOpenRecord: (Long) -> Unit = onOpenSaved,
     onConnect: () -> Unit = {}
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -120,10 +123,14 @@ fun NewSessionRoute(
         state.intervals.listOpen -> IntervalsListContent(
             upcoming = upcoming,
             today = viewModel.today,
-            // CA2 : une séance déjà enregistrée s'ouvre telle quelle (pas de doublon) ; sinon formulaire pré-rempli.
+            // CA2 : une séance déjà enregistrée s'ouvre telle quelle (pas de doublon), une séance terminée sur sa fiche
+            // (ticket 045, CA3) ; sinon formulaire pré-rempli.
             onPick = { item ->
-                val savedId = item.savedSessionId
-                if (savedId != null) onOpenSaved(savedId) else viewModel.pickWorkout(item.workout)
+                when (val target = item.target()) {
+                    is UpcomingTarget.Record -> onOpenRecord(target.sessionId)
+                    is UpcomingTarget.Saved -> onOpenSaved(target.sessionId)
+                    is UpcomingTarget.Calculate -> viewModel.pickWorkout(item.workout)
+                }
             },
             onRetry = viewModel::refreshIntervals,
             onConnect = onConnect,

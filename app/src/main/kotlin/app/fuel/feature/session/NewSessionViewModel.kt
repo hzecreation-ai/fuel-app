@@ -190,7 +190,7 @@ class NewSessionViewModel(
 
     /**
      * Ticket 036 : séances de la liste « Choisir une séance Intervals.icu », calculées comme sur l'accueil (même cache
-     * mémoire, mêmes pastilles « Déjà enregistrée » / « À compléter », mêmes états d'erreur et de connexion).
+     * mémoire, mêmes pastilles « Enregistrée » / « Terminée » / « À compléter », mêmes états d'erreur et de connexion).
      */
     val upcoming: StateFlow<UpcomingUi> = (
         upcomingWorkouts?.ui(sessionRepository.savedIntervalsSessions(clock), profileRepository.profile)

@@ -111,9 +111,10 @@ internal fun IntervalsFormSection(
 
 /**
  * Liste « Choisir une séance Intervals.icu » des 7 prochains jours, présentée comme sur l'accueil (ticket 036) :
- * vignettes du 026 groupées par jour (comme la semaine de « Tout voir »), pastilles « Déjà enregistrée » / « À
- * compléter », et mêmes états que l'accueil (non connecté, chargement, hors ligne, clé refusée, service, aucune séance).
- * [onPick] reçoit la séance touchée : l'appelant ouvre la séance enregistrée ou pré-remplit le formulaire.
+ * vignettes du 026 groupées par jour (comme la semaine de « Tout voir »), pastilles « Enregistrée » / « Terminée »
+ * (ticket 045) / « À compléter », et mêmes états que l'accueil (non connecté, chargement, hors ligne, clé refusée,
+ * service, aucune séance). [onPick] reçoit la séance touchée : l'appelant ouvre la fiche de la séance terminée, la
+ * séance enregistrée, ou pré-remplit le formulaire ([UpcomingItem.target]).
  */
 @Composable
 internal fun IntervalsListContent(

@@ -16,7 +16,8 @@ Accueil ──appui ligne──▶ [données complètes ?]
    │                          │            ├─ Modifier les paramètres ─▶ Nouvelle séance pré-remplie
    │                          │            └─ Enregistrer ─▶ snackbar « Séance enregistrée » + bouton « Composer le ravito » ─▶ 013
    │                          └─ non ─▶ Nouvelle séance pré-remplie, champs « À compléter » ─▶ Calculer ─▶ Résultat
-   ├─ ligne « Déjà enregistrée » ─▶ Détail de la séance existante (pas de doublon)
+   ├─ ligne « Enregistrée » ─▶ Détail de la séance existante (pas de doublon)
+   ├─ ligne « Terminée » (ticket 045) ─▶ Fiche de la séance (comme depuis l'historique)
    ├─ sans clé ─▶ ligne « Connecter Intervals.icu » ─▶ Réglages › Intervals.icu
    └─ hors ligne / erreur ─▶ bandeau non bloquant + cache de session
 ```
@@ -34,7 +35,8 @@ Barre du haut : titre « Accueil » (nom de l'appli quand D4 tranché), icône A
   - ligne 1 (16 sp Medium) : nom Intervals, 1 ligne max (ellipse autorisée sur le nom seulement) ;
   - ligne 2 (14 sp, onSurfaceVariant) : `icône sport · 9:30 · 2 h 30 · IF 0,72` (ou « Niveau modéré » si pas d'IF) ;
   - à droite : chevron `›` ; pour une course : pastille « Course A » (B, C) ;
-  - si déjà enregistrée : pastille primary « Déjà enregistrée » (icône coche) à la place du chevron ;
+  - si déjà enregistrée : pastille primary « Enregistrée » (icône coche ; ex-« Déjà enregistrée », ticket 045) à la place du chevron ;
+  - si la séance enregistrée est terminée (ticket 045) : pastille « Terminée » en indigo (`FuelPalette.done`), l'appui ouvre sa fiche ;
   - si donnée manquante détectée : pastille « À compléter » (icône crayon, couleur « sous la cible »).
   - **Aucun chiffre de glucides / eau / sodium** (CA2).
   - TalkBack, lu d'un tenant : « Demain 9 h 30, Sortie longue Z2, vélo, 2 heures 30, IF 0,72. Appuyer pour calculer. »
@@ -62,7 +64,7 @@ Même écran que le 010, avec :
 - **Bandeau météo** si position non autorisée : icône info + « Météo inconnue : calcul pour 20 °C et 50 % d'humidité. » + « Utiliser ma position ». Si météo auto : « Météo prévue : 14 °C, 70 % (Lyon). »
 - Trois **tuiles** glucides / eau / sodium (proposition 024 : icône + chiffre 36 sp + total), avertissements de sécurité **avant** les tuiles s'il y en a (couleur error + icône).
 - Barre d'actions basse fixe : bouton plein « Enregistrer » + bouton texte « Modifier les paramètres ».
-- Après Enregistrer : le bouton devient « Composer le ravito » (plein, tertiary) ; snackbar « Séance enregistrée ». Second retour arrière → Accueil, la carte affiche « Déjà enregistrée ».
+- Après Enregistrer : le bouton devient « Composer le ravito » (plein, tertiary) ; snackbar « Séance enregistrée ». Second retour arrière → Accueil, la carte affiche « Enregistrée ».
 - Calcul en cours (< 1 s attendu) : indicateur linéaire sous la barre du haut, tuiles en squelette.
 
 ## Écran 3 — Nouvelle séance pré-remplie (cas « donnée manquante », CA3c)
@@ -76,7 +78,7 @@ Même écran que le 010, avec :
 - [ ] UI-2 : chaque carte est un seul nœud cliquable ≥ 72 dp de haut, `contentDescription` fusionné au format ci-dessus.
 - [ ] UI-3 : appui sur une séance complète → écran Résultat affiché sans passer par le formulaire (test de navigation) ; bandeau « Depuis Intervals.icu » présent.
 - [ ] UI-4 : appui sur une séance incomplète → formulaire avec le bandeau et au moins un champ en état « À compléter », focus dessus.
-- [ ] UI-5 : séance déjà enregistrée → pastille « Déjà enregistrée » et navigation vers le détail existant (aucune nouvelle ligne en base).
+- [ ] UI-5 : séance déjà enregistrée → pastille « Enregistrée » et navigation vers le détail existant (aucune nouvelle ligne en base).
 - [ ] UI-6 : chaque état du tableau (chargement, vide, sans clé, hors ligne avec/sans cache, 401, erreur) a son test Compose avec le texte exact ; le reste de l'accueil reste cliquable dans tous ces états.
 - [ ] UI-7 : après « Enregistrer », le bouton principal devient « Composer le ravito » et ouvre le 013 sur cette séance.
 - [ ] UI-8 : clair et sombre conformes à `principes.md` ; aucun texte tronqué à 200 % de taille de police (nom exclu).
