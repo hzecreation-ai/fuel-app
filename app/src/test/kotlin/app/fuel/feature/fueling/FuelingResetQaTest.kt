@@ -51,7 +51,7 @@ import org.robolectric.annotation.Config
 
 /**
  * QA du ticket 046 (« Proposer un plan » devient « Réinitialiser ») : proposer → réinitialiser → proposer à nouveau,
- * séance au plan enregistré réinitialisée puis quittée (confirmation) ou enregistrée (plan vide en base), rotation,
+ * séance au plan enregistré (« Réinitialiser » d'emblée) réinitialisée puis quittée (confirmation) ou enregistrée (plan vide en base), rotation,
  * produit modifié (BUG-031), séance démarrée (rien d'enregistrable), cible tactile.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -138,8 +138,9 @@ class FuelingResetQaTest {
         awaitReady(vm)
         composeRule.waitUntil(5_000) { vm.state.value.savedLines.isNotEmpty() }
 
-        composeRule.onNodeWithText(text(R.string.fueling_propose)).performScrollTo().performClick()
-        composeRule.waitUntil(5_000) { vm.state.value.showReset }
+        // Plan enregistré rouvert : « Réinitialiser » d'emblée, plus de « Proposer un plan » (porteur, 30/11).
+        assertTrue(vm.state.value.showReset)
+        composeRule.onAllNodesWithText(text(R.string.fueling_propose)).assertCountEquals(0)
         composeRule.onNodeWithText(text(R.string.fueling_reset)).performScrollTo().performClick()
         composeRule.waitUntil(5_000) { vm.state.value.lines.isEmpty() }
         assertTrue(vm.state.value.hasUnsavedChanges)
@@ -162,8 +163,9 @@ class FuelingResetQaTest {
         awaitReady(vm)
         composeRule.waitUntil(5_000) { vm.state.value.savedLines.isNotEmpty() }
 
-        composeRule.onNodeWithText(text(R.string.fueling_propose)).performScrollTo().performClick()
-        composeRule.waitUntil(5_000) { vm.state.value.showReset }
+        // Plan enregistré rouvert : « Réinitialiser » d'emblée, plus de « Proposer un plan » (porteur, 30/11).
+        assertTrue(vm.state.value.showReset)
+        composeRule.onAllNodesWithText(text(R.string.fueling_propose)).assertCountEquals(0)
         composeRule.onNodeWithText(text(R.string.fueling_reset)).performScrollTo().performClick()
         composeRule.waitUntil(5_000) { vm.state.value.lines.isEmpty() }
         assertEquals(listOf(3.0), savedItems().map { it.quantity })
