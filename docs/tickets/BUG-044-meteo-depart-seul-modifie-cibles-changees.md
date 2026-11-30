@@ -1,6 +1,6 @@
 # BUG-044 — Modification d'une séance : décaler seulement le départ efface les horaires de prises (pic météo retiré)
 
-- **Statut** : ouvert. Trouvé en revue + QA de BUG-033 le 30/11/2026, sur `fix/BUG-033-meteo-depart` (1129217).
+- **Statut** : corrigé (BUG-033), 30/11/2026. Trouvé en revue + QA de BUG-033 le 30/11/2026, sur `fix/BUG-033-meteo-depart` (1129217).
 - **Gravité** : moyenne. Régression du ticket 023 CA3 (« départ seul modifié ⇒ plan et horaires conservés ») introduite par BUG-033. Les cibles affichées sont identiques, mais l'appli annonce que les besoins ont changé et propose d'effacer les horaires enregistrés. L'avertissement chaleur venu de l'heure la plus chaude disparaît aussi sans signal.
 - **Lié à** : BUG-033 (CA2, champs `peak…`), 023 (CA3), BUG-019.
 
@@ -33,3 +33,6 @@ Le PO doit dire si l'avertissement chaleur doit survivre à un départ décalé 
 
 ## Test
 `app/src/test/kotlin/app/fuel/feature/session/WeatherWindowQaTest.kt` › `moving only the start of a saved session with a forecast is still a start-only change` (`@Ignore("BUG-044")`), à réactiver.
+
+## Correction (30/11/2026, branche BUG-033)
+Première piste retenue : l'heure la plus chaude **suit les valeurs de la prévision**, et non la fraîcheur de la fenêtre. `SessionForm.toRequest` garde `peak…` tant que la météo n'est pas vide. Seule une saisie manuelle de la température ou de l'humidité l'efface (`withManualTemperature` / `withManualHumidity`, utilisés par l'écran). En modification, `SessionEditing.formOf` relit toujours le pic de l'entrée enregistrée. Résultat : un départ seul décalé donne la même entrée moteur, donc `START_ONLY`, et l'avertissement chaleur est conservé (même moyenne, même pic). À confirmer par le PO : l'avertissement survit à un départ décalé sans nouvelle prévision, comme la température moyenne. Test réactivé ; `SessionEditingTest` (+1).

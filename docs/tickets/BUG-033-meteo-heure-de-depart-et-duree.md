@@ -1,6 +1,6 @@
 # BUG-033 — Météo : revoir la récupération et tenir compte de l'heure de départ (et de la durée)
 
-- **Statut** : changements demandés (revue + QA du 30/11/2026 : BUG-044 à BUG-047) — signalé par le porteur en test sur S25 (29/11/2026) ; choix de CA2 à valider par le PO et le porteur
+- **Statut** : en revue (30/11/2026, retours de revue + QA corrigés : BUG-044 à BUG-047, R1, R2, R3, R6) — signalé par le porteur en test sur S25 (29/11/2026) ; choix de CA2 et de BUG-044 à valider par le PO et le porteur
 - **Gravité** : majeure (les besoins en eau/sodium dépendent de la météo)
 - **Lié à** : 011 (Open-Meteo), 018/022 (séances Intervals : `start_date_local`), 025 (pré-calcul), 023 (modification du départ)
 
@@ -52,7 +52,7 @@ Inchangé : horizon jugé sur le **départ** avant toute position ni requête (m
 
 ## Revue et QA (30/11/2026, une seule passe, sur 1129217)
 
-**Verdict : changements demandés.** Suite `spotlessCheck lint test assembleDebug` verte avant et après les ajouts QA (1 144 tests, dont 5 nouveaux `@Ignore` liés aux bugs ci-dessous). Détail des cas : `docs/tests.md` §22.
+**Verdict : changements demandés.** Suite `spotlessCheck lint test assembleDebug` verte avant et après les ajouts QA (1 144 tests, dont 5 nouveaux `@Ignore` liés aux bugs ci-dessous). Détail des cas : `docs/tests.md` §23.
 
 ### Critères d'acceptation
 | CA | Verdict | Détail |
@@ -82,3 +82,15 @@ Rétrocompatibilité des entrées enregistrées et format d'export 017 inchangé
 
 ### Non vérifié
 Aucun essai sur appareil (S25).
+
+## Correction des retours de revue et QA (développeur, 30/11/2026)
+- **BUG-044** : le pic suit les valeurs de la prévision (gardé si le départ bouge, effacé par une saisie manuelle). Départ seul décalé ⇒ `START_ONLY`, avertissement chaleur conservé. À confirmer par le PO.
+- **BUG-045** : une seule relance automatique par fenêtre tentée (`lastFetchWindowKey`). Relance aussi quand la fenêtre change pendant la 1re récupération. Jamais par-dessus une météo saisie à la main.
+- **BUG-046** : un calcul réussi annule la relance en attente. Pas de relance hors du formulaire ; une réponse arrivée sur le résultat est ignorée. « Modifier les paramètres » relance si besoin.
+- **BUG-047** : `WeatherProvider.coverage(départ, durée)`. Une séance couverte à moins de 50 % par l'horizon donne le message d'horizon, sans position ni requête (formulaire, pré-calcul, client).
+- **R1** : en modification, la fenêtre est reconstruite (départ et fin enregistrés, moyenne et humidité) : « Météo prévue de 10:00 à 12:30 : 24,5 °C, 60 %. » L'écart horaire n'étant pas enregistré, la moyenne est affichée. Texte de repli « Prévision pour la séance, modifiable. »
+- **R2** : « Durée modifiée : récupérez à nouveau la météo, ou vérifiez les valeurs. » quand seule la durée change (sous les champs et quand une réponse est ignorée).
+- **R3** : liste Intervals « jeu. 27 nov. · 09:00 (heure par défaut) » et description vocale des vignettes « … 9 h 00 (heure par défaut). » (les vignettes n'affichent pas l'heure à l'écran).
+- **R6** : `ENGINE_VERSION` passe à 4 (convention ADR 006 : changement de règle du moteur, ici l'avertissement chaleur sur le pic ; sans pic, résultat identique à la v3).
+- R4, R5 : inchangés, comme demandé.
+- Tests QA réactivés (5). Deux tests QA ont été adaptés au comportement corrigé : `departure in 15 days 23 h with the end beyond the horizon` (6 h ⇒ `TOO_FAR`, plafond 384 vérifié avec 1 h) et `duration changed during the very first request` (réponse ignorée vérifiée avant la relance, puis prévision 4 h appliquée). Ajout : `SessionEditingTest` (+2). `docs/tests.md` : section renumérotée §23 (la §22 est prise par le 037 sur une autre branche).

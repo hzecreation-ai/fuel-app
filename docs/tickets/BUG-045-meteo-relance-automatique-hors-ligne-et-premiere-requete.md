@@ -1,6 +1,6 @@
 # BUG-045 — Météo : relance automatique à chaque saisie hors ligne, absente si la fenêtre change pendant la 1re récupération
 
-- **Statut** : ouvert. Trouvé en revue + QA de BUG-033 le 30/11/2026, sur `fix/BUG-033-meteo-depart` (1129217).
+- **Statut** : corrigé (BUG-033), 30/11/2026. Trouvé en revue + QA de BUG-033 le 30/11/2026, sur `fix/BUG-033-meteo-depart` (1129217).
 - **Gravité** : mineure (requêtes et positions demandées en trop hors ligne, message d'échec qui réapparaît sans action de l'utilisateur ; dans le 2e cas, contournement : toucher « Récupérer la météo »).
 - **Lié à** : BUG-033 (CA3), BUG-019, BUG-020.
 
@@ -34,3 +34,6 @@ Mémoriser la fenêtre pour laquelle la relance a été tentée (ne relancer que
 
 ## Tests
 `app/src/test/kotlin/app/fuel/feature/session/WeatherWindowQaTest.kt` › `offline - one automatic retry per window change, not one per unrelated edit` et `duration changed during the very first request - the new window is fetched too` (`@Ignore("BUG-045")`), à réactiver.
+
+## Correction (30/11/2026, branche BUG-033)
+`NewSessionViewModel` retient la fenêtre de la dernière récupération tentée (`lastFetchWindowKey`, positionné à chaque `fetchWeather`, même en cas d'échec d'horizon). La relance automatique (`needsWeatherRefresh`) n'a lieu que si la fenêtre actuelle en diffère, si les valeurs météo viennent de la prévision ou sont vides (jamais par-dessus une saisie manuelle) et si la position est déjà autorisée. Cas A : une seule tentative par changement de fenêtre. Cas B : un changement pendant la 1re récupération relance après la réponse ignorée. Une séance rouverte part de la fenêtre enregistrée. Les 2 tests sont réactivés. L'assertion « réponse 2 h 30 non appliquée » du cas B est vérifiée juste après la réponse, avant la relance : la nouvelle prévision 4 h est ensuite appliquée.

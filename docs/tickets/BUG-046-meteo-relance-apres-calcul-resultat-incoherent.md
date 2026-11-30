@@ -1,6 +1,6 @@
 # BUG-046 — Météo : la relance arrive après « Calculer » et rend le formulaire incohérent avec le résultat (enregistré « AUTO » à tort)
 
-- **Statut** : ouvert. Trouvé en revue + QA de BUG-033 le 30/11/2026, sur `fix/BUG-033-meteo-depart` (1129217).
+- **Statut** : corrigé (BUG-033), 30/11/2026. Trouvé en revue + QA de BUG-033 le 30/11/2026, sur `fix/BUG-033-meteo-depart` (1129217).
 - **Gravité** : moyenne. Parcours naturel : changer l'heure puis toucher « Calculer » tout de suite. Le résultat affiché reste juste pour les valeurs calculées, mais la séance est enregistrée avec la source « AUTO » sur des valeurs qui ne sont pas la prévision de sa fenêtre (contraire à BUG-019 / R8), et le formulaire change en arrière-plan.
 - **Lié à** : BUG-033 (CA3, relance après 1,5 s), BUG-019, 023.
 
@@ -22,3 +22,6 @@ Annuler `weatherRefresh` dans `calculate()` (et ne pas relancer hors de l'étape
 
 ## Test
 `app/src/test/kotlin/app/fuel/feature/session/WeatherWindowQaTest.kt` › `calculation done before the automatic refresh stays consistent with the form` (`@Ignore("BUG-046")`), à réactiver.
+
+## Correction (30/11/2026, branche BUG-033)
+`calculate()` annule la relance en attente dès qu'un calcul réussit. La relance ne part qu'à l'étape `FORM`. `applyForecast` ignore toute réponse arrivée hors du formulaire. Résultat et séance enregistrée gardent donc les valeurs calculées, avec la source `MANUAL` (message BUG-019). « Modifier les paramètres » (retour au formulaire) relance la récupération pour la fenêtre modifiée. Test réactivé.
