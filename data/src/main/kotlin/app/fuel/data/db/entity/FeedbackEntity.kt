@@ -48,6 +48,10 @@ data class FeedbackEntity(
             (digestion == null || digestion in DIGESTION_RANGE) &&
             (digestiveComfortLegacy == null || digestiveComfortLegacy in LEGACY_COMFORT_RANGE)
 
+    /** Au moins une note est présente (l'appli n'enregistre jamais de ressenti sans note ; contrôle de l'import). */
+    val hasAnyRating: Boolean
+        get() = effort != null || form != null || digestion != null || digestiveComfortLegacy != null
+
     companion object {
         /** Effort perçu : très facile, facile, modéré, difficile, très difficile. */
         val EFFORT_RANGE: IntRange = 1..5

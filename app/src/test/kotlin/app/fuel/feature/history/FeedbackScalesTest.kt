@@ -95,4 +95,20 @@ class FeedbackScalesTest {
             FeelingDisplay.of(FeedbackEntity(1, effort = 9, form = 0, digestiveComfortLegacy = 7, createdAt = 0))
         )
     }
+
+    /** BUG-050 : une rangée si le mot le plus large tient, sinon deux rangées équilibrées, sinon liste verticale. */
+    @Test
+    fun `tile layout keeps every word whole`() {
+        // 360 dp moins les marges d'écran : 328 dp ; 5 tuiles ⇒ (328 − 32) / 5 − 4 = 55,2 dp de texte.
+        assertEquals(55.2f, TileLayout.textWidth(328f, 5), 0.01f)
+        assertEquals(5, TileLayout.columnsFor(328f, widestWordDp = 50f, levelCount = 5))
+        assertEquals(4, TileLayout.columnsFor(328f, widestWordDp = 50f, levelCount = 4))
+        // Mot trop large pour une rangée : 3 + 2 ((328 − 16) / 3 − 4 = 100 dp) ou 2 + 2.
+        assertEquals(3, TileLayout.columnsFor(328f, widestWordDp = 80f, levelCount = 5))
+        assertEquals(2, TileLayout.columnsFor(328f, widestWordDp = 80f, levelCount = 4))
+        // Plus large encore : liste verticale.
+        assertNull(TileLayout.columnsFor(328f, widestWordDp = 120f, levelCount = 5))
+        // Écran plus large : tout tient sur une rangée.
+        assertEquals(5, TileLayout.columnsFor(600f, widestWordDp = 80f, levelCount = 5))
+    }
 }

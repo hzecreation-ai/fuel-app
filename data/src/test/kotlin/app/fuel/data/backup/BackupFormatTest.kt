@@ -346,6 +346,23 @@ class BackupFormatTest {
         ).forEachIndexed { i, change -> assertEquals("cas $i", BackupError.INVALID, error(encode(with(change)))) }
         // Bornes incluses, notes absentes acceptées.
         valid(encode(with { it.copy(effort = 5, form = 1, digestion = 4, digestiveComfortLegacy = 1) }))
-        valid(encode(with { it.copy(effort = null, form = null, digestion = null) }))
+        valid(encode(with { it.copy(effort = null, form = 2, digestion = null) }))
+    }
+
+    /** Ticket 034 (revue) : au format 2, un ressenti dont les 4 notes sont absentes est incohérent et refusé. */
+    @Test
+    fun `a format 2 feedback without any rating is refused`() {
+        val base = content()
+        val empty = base.copy(
+            feedbacks = base.feedbacks.map {
+                it.copy(effort = null, form = null, digestion = null, digestiveComfortLegacy = null)
+            }
+        )
+        assertEquals(BackupError.INVALID, error(encode(empty)))
+        // Même refus pour un fichier écrit à la main, sans aucune clé de note.
+        val text = encode().replace(Regex("\"(effort|form|digestion|digestiveComfortLegacy)\": [0-9]+"), "\"$1\": null")
+        assertEquals(BackupError.INVALID, error(text))
+        // Une seule note suffit (ancien ressenti importé : forme et ancienne digestion seulement).
+        valid(encode(base.copy(feedbacks = base.feedbacks.map { it.copy(effort = null, digestion = null) })))
     }
 }

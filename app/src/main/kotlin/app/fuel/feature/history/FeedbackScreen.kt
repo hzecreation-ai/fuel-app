@@ -1,10 +1,12 @@
 package app.fuel.feature.history
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,8 +25,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -32,6 +36,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.fuel.R
@@ -184,17 +190,7 @@ private fun ScaleQuestion(
                 color = palette.onSurfaceVariant
             )
         }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(TILE_SPACING),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min)
-                .selectableGroup()
-        ) {
-            scale.levels.forEach { value ->
-                ScaleTile(scale, value, value == selected, { onSelect(scale, value) }, Modifier.weight(1f))
-            }
-        }
+        ScaleChoices(scale, selected, onSelect)
         scale.hintRes(selected)?.let { hint ->
             Text(
                 stringResource(hint),
@@ -206,37 +202,143 @@ private fun ScaleQuestion(
     }
 }
 
+/**
+ * Tuiles d'une question, disposées pour qu'aucun libellé ne soit coupé au milieu d'un mot (BUG-050) : le mot le plus
+ * large des libellés (mesuré en gras, à la taille de police du téléphone) doit tenir dans une tuile. Sinon on passe de
+ * toutes les tuiles sur une rangée à deux rangées équilibrées (3 + 2, 2 + 2), puis à une liste verticale « émoticône +
+ * libellé ». Les libellés passent à la ligne entre les mots seulement ; les cibles gardent au moins 56 dp de haut.
+ */
 @Composable
-private fun ScaleTile(scale: FeedbackScale, value: Int, isSelected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+private fun ScaleChoices(scale: FeedbackScale, selected: Int?, onSelect: (FeedbackScale, Int) -> Unit) {
+    val style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
+    val labels = scale.levels.map { stringResource(scale.labelRes(it) ?: R.string.feeling_not_rated) }
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val widestWordDp = remember(labels, style, density) {
+        val px = labels.flatMap { it.split(' ') }.maxOf { word ->
+            measurer.measure(word, style, softWrap = false, maxLines = 1).size.width
+        }
+        with(density) { px.toDp().value }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val columns = TileLayout.columnsFor(maxWidth.value, widestWordDp, scale.levels.size)
+        Column(
+            verticalArrangement = Arrangement.spacedBy(TILE_SPACING),
+            modifier = Modifier
+                .fillMaxWidth()
+                .selectableGroup()
+        ) {
+            if (columns == null) {
+                scale.levels.forEach { value ->
+                    ScaleTile(
+                        scale,
+                        value,
+                        value == selected,
+                        { onSelect(scale, value) },
+                        Modifier.fillMaxWidth(),
+                        horizontal = true
+                    )
+                }
+            } else {
+                scale.levels.chunked(columns).forEach { row ->
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(TILE_SPACING),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min)
+                    ) {
+                        row.forEach { value ->
+                            ScaleTile(scale, value, value == selected, { onSelect(scale, value) }, Modifier.weight(1f))
+                        }
+                        // Dernière rangée incomplète : tuiles de même largeur que les autres.
+                        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Choix de la disposition des tuiles (BUG-050), pur et testé en JVM. Largeurs en dp. */
+internal object TileLayout {
+    /** Écart entre deux tuiles. */
+    const val SPACING_DP: Float = 8f
+
+    /** Marge intérieure horizontale d'une tuile, de chaque côté. */
+    const val PADDING_DP: Float = 2f
+
+    /** Marge de sécurité (arrondis de mesure). */
+    private const val MARGIN_DP: Float = 1f
+
+    /** Largeur de texte utile d'une tuile quand [columns] tuiles se partagent [availableDp]. */
+    fun textWidth(availableDp: Float, columns: Int): Float =
+        (availableDp - SPACING_DP * (columns - 1)) / columns - 2 * PADDING_DP
+
+    /**
+     * Nombre de tuiles par rangée pour que le mot le plus large ([widestWordDp]) tienne dans une tuile ; `null` ⇒ liste
+     * verticale (une tuile pleine largeur par niveau).
+     */
+    fun columnsFor(availableDp: Float, widestWordDp: Float, levelCount: Int): Int? =
+        // Toutes les tuiles sur une rangée, puis deux rangées équilibrées (5 ⇒ 3 + 2, 4 ⇒ 2 + 2).
+        listOf(levelCount, (levelCount + 1) / 2)
+            .filter { it in 1..levelCount }
+            .distinct()
+            .firstOrNull { textWidth(availableDp, it) >= widestWordDp + MARGIN_DP }
+}
+
+/**
+ * Tuile d'un niveau : émoticône au-dessus du libellé, ou à sa gauche en liste verticale ([horizontal]). Le libellé
+ * passe à la ligne entre les mots seulement (la disposition garantit que chaque mot tient).
+ */
+@Composable
+private fun ScaleTile(
+    scale: FeedbackScale,
+    value: Int,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    horizontal: Boolean = false
+) {
     val palette = LocalFuelPalette.current
     val label = stringResource(scale.labelRes(value) ?: return)
+    val iconRes = scale.iconRes(value) ?: return
     val description = stringResource(R.string.feedback_choice, stringResource(scale.shortNameRes), label)
+    val tint = if (isSelected) palette.onPrimary else palette.primary
+    val weight = if (isSelected) FontWeight.Bold else FontWeight.Normal
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = if (isSelected) palette.primary else palette.surface,
         contentColor = if (isSelected) palette.onPrimary else palette.onSurface,
         border = if (isSelected) null else ButtonDefaults.outlinedButtonBorder(enabled = true),
         modifier = modifier
-            .fillMaxHeight()
+            .then(if (horizontal) Modifier else Modifier.fillMaxHeight())
             .heightIn(min = TILE_MIN_HEIGHT)
             .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick)
             .semantics { contentDescription = description }
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.padding(horizontal = 2.dp, vertical = 8.dp)
-        ) {
-            FeelingIcon(
-                scale.iconRes(value) ?: return@Column,
-                tint = if (isSelected) palette.onPrimary else palette.primary
-            )
-            Text(
-                label,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                textAlign = TextAlign.Center
-            )
+        if (horizontal) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                FeelingIcon(iconRes, tint = tint)
+                Text(label, style = MaterialTheme.typography.bodyLarge, fontWeight = weight)
+            }
+        } else {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.padding(horizontal = TileLayout.PADDING_DP.dp, vertical = 8.dp)
+            ) {
+                FeelingIcon(iconRes, tint = tint)
+                Text(
+                    label,
+                    style = MaterialTheme.typography.bodyMedium.copy(lineBreak = LineBreak.Heading),
+                    fontWeight = weight,
+                    textAlign = TextAlign.Center
+                )
+            }
         }
     }
 }

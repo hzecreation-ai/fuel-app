@@ -16,7 +16,6 @@ import app.fuel.ui.theme.FuelTheme
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,7 +27,7 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * QA ticket 034 (CA3, lisibilité) : les libellés des tuiles ne doivent pas être coupés au milieu d'un mot, à 360 dp
  * de large, en taille de police normale et à 200 %. Rendu natif (mesure réelle du texte, contrairement au rendu
- * Robolectric par défaut). Les tests `@Ignore` documentent BUG-050 : retirer l'annotation une fois corrigé.
+ * Robolectric par défaut). Couvre BUG-050 (corrigé au ticket 034) à 100, 130 et 200 %.
  * Avec `FUEL_CAPTURES_DIR`, écrit aussi `034-qa-police-*.png`.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -99,7 +98,6 @@ class FeedbackLabelsWrapQaTest {
     }
 
     @Test
-    @Ignore("BUG-050 : libellés des tuiles coupés au milieu d'un mot dès 130 % de police")
     @Config(fontScale = 1.3f)
     fun `at 130 percent font size no tile label is cut in the middle of a word`() {
         showForm()
@@ -108,7 +106,6 @@ class FeedbackLabelsWrapQaTest {
     }
 
     @Test
-    @Ignore("BUG-050 : libellés des tuiles coupés au milieu d'un mot dès 130 % de police")
     @Config(fontScale = 2.0f)
     fun `at 200 percent font size no tile label is cut in the middle of a word`() {
         showForm()

@@ -450,7 +450,8 @@ internal object BackupCodec {
         if (c.sessionItems.any { it.productId != null && it.productId !in products }) return false
         val itemSession = c.sessionItems.associate { it.id to it.sessionId }
         if (c.intakes.any { it.sessionItemId != null && itemSession[it.sessionItemId] != it.sessionId }) return false
-        return c.feedbacks.all { it.isWithinScales }
+        // Ticket 034 : chaque note dans son échelle, et au moins une note (un ressenti sans aucune note est incohérent).
+        return c.feedbacks.all { it.isWithinScales && it.hasAnyRating }
     }
 
     /**
