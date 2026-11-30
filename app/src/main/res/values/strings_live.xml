@@ -16,8 +16,8 @@
     <string name="live_waiting">+%1$d en attente</string>
 
     <plurals name="live_missed">
-        <item quantity="one">%1$d prise manquée — ne pas rattraper, reprenez au rythme prévu</item>
-        <item quantity="other">%1$d prises manquées — ne pas rattraper, reprenez au rythme prévu</item>
+        <item quantity="one">%1$d prise manquée — ne rattrape pas, reprends au rythme prévu</item>
+        <item quantity="other">%1$d prises manquées — ne rattrape pas, reprends au rythme prévu</item>
     </plurals>
 
     <string name="live_taken">✓ Pris</string>
@@ -44,8 +44,8 @@
     <string name="live_resume">Reprendre</string>
     <string name="live_intakes">Prises</string>
     <string name="live_finish">Terminer</string>
-    <string name="live_finish_hint">Maintenir 1 s</string>
-    <string name="live_finish_help">Maintenez pour terminer la séance</string>
+    <string name="live_finish_hint">Maintiens 1 s</string>
+    <string name="live_finish_help">Maintiens pour terminer la séance</string>
     <string name="live_finish_action">Terminer la séance</string>
 
     <string name="live_degraded_banner">Rappels peut-être en retard</string>
