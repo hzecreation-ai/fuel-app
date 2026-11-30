@@ -1,6 +1,6 @@
 # Ticket 034 — Ressenti de fin de séance : effort perçu et forme, avec émoticônes
 
-- **Statut** : à faire — demande du porteur (30/11/2026) ; captures validées par le porteur avant merge
+- **Statut** : en revue — branche `feature/034-ressenti-effort-forme` ; captures à valider par le porteur avant merge
 - **Taille** : M
 - **Dépendances** : 016 (formulaire de ressenti, historique)
 - **Réf.** : HIS-2, docs/design/principes.md
@@ -127,3 +127,43 @@ Réponses du porteur aux points marqués « à valider » par le PO :
 - **3 questions** : effort, forme à la fin et digestion (4 niveaux, proposition du PO). L'écart avec CA5 est accepté : 4 appuis avec « Enregistrer », toujours en moins de 30 s.
 - **Symptômes** : liste inchangée (pas de « Crampes musculaires » ni de « Maux de ventre »).
 - **Remarque du porteur** : « il faut revoir le système de note de la séance, surtout l'affichage ». Le ticket revoit donc aussi l'affichage du ressenti dans la fiche de séance de l'historique (016) et dans la liste : émoticônes et libellés plutôt que des notes chiffrées.
+
+## Réalisation (développeur, 30/11/2026)
+
+### Ce qui a été fait
+- **Modèle (`data`)** : `FeedbackEntity` passe à `effort` (1–5), `form` (1–5), `digestion` (1–4) et `digestiveComfortLegacy` (1–5, lecture seule), tous nullables, avec leurs bornes (`EFFORT_RANGE`…) et `isWithinScales`. Nom `effort` plutôt que `rpe` : l'échelle n'est plus le CR-10 (décision du porteur).
+- **Migration Room v6 → v7 automatique** (`FeedbackScalesMigration`, `@RenameColumn`) : `energy` → `form` (valeur pour valeur), `digestiveComfort` → `digestiveComfortLegacy` ; `effort` et `digestion` vides. Schéma `data/schemas/…/7.json` exporté.
+- **Export/import (017)** : `BACKUP_FORMAT_VERSION` = 2, ressenti `{ effort, form, digestion, digestiveComfortLegacy, symptoms, comment, createdAt }`. Un fichier au format 1 est converti avant lecture (`energy` → `form`, `digestiveComfort` → `digestiveComfortLegacy`), puis contrôlé comme les autres. Chaque note est vérifiée dans son échelle, sinon le fichier est refusé.
+- **Formulaire** : 3 questions (« Comment as-tu trouvé la séance ? » avec la consigne Foster, « Ta forme à la fin de la séance ? », « Ta digestion pendant la séance ? »). Chaque question est une rangée de tuiles avec une émoticône de 32 dp et un libellé, de 56 dp de haut au moins et espacées de 8 dp. Aucune présélection. Le repère du niveau choisi s'affiche dessous (effort et forme). Symptômes inchangés. « Enregistrer » s'active quand les 3 questions ont une réponse (4 appuis). « Plus tard » est conservé.
+- **Ancien ressenti modifié** : la forme est pré-remplie, l'effort et la digestion restent à choisir, et l'ancienne note s'affiche (« Ancienne échelle : Bon. Ta réponse la remplacera. »). À l'enregistrement, la nouvelle digestion remplace l'ancienne valeur.
+- **Historique** : il n'y a plus de note chiffrée.
+  - Liste : 3 colonnes « Effort / émoticône / Difficile ».
+  - Fiche : une ligne par question (émoticône, nom, libellé).
+  - Ancien ressenti : « Effort : Non noté » et « Forme : Normale ». La digestion s'affiche « Bon (ancienne échelle) » dans la liste et « Digestion (ancienne échelle) : Bon » dans la fiche, sans émoticône.
+- **Émoticônes** : 14 dessins vectoriels originaux au trait (`res/drawable/ic_feeling_*.xml`), teintés vert sapin (`primary`), ou `onPrimary` sur la tuile choisie.
+  - Tête en « galet » (carré très arrondi), sans visage jaune ni rouge, à 7,5:1 de contraste en clair comme en sombre.
+  - Visages d'effort et de forme selon les indications du PO, ramenées à 5 niveaux d'effort : la goutte apparaît à « Difficile », 2 gouttes à « Très difficile ».
+  - Digestion : estomac avec 0 à 3 ondes et un signe d'arrêt au niveau 4.
+- **Repères d'effort (5 niveaux, choix du projet à valider)** : à partir du test de la parole proposé par le PO :
+  - Très facile : aucun effort ressenti ;
+  - Facile : tu parles sans gêne ;
+  - Modéré : tu parles encore en phrases ;
+  - Difficile : phrases courtes seulement ;
+  - Très difficile : quelques mots à la fois, rien en réserve.
+
+### Comment tester
+- `./gradlew spotlessCheck lint test assembleDebug`.
+- Tests ajoutés ou modifiés :
+  - `FeedbackMigrationTest` (v6 → v7, cascade conservée) ;
+  - `BackupFormatTest` (format 2, import d'un fichier au format 1, bornes) ;
+  - `FeedbackScalesTest`, `HistoryModelTest` (ancien ressenti) ;
+  - `HistoryScreensTest` (3 choix + enregistrer, aucune présélection, tuiles ≥ 56 × 48 dp, fiche ancien et nouveau ressenti) ;
+  - `HistoryQaScreensTest`, `HistoryQaTest`, `HistoryViewModelTest`.
+- À la main : terminer une séance, remplir les 3 questions en moins de 30 s, puis vérifier la liste et la fiche. Avec une base créée avant ce ticket, les anciens ressentis doivent s'afficher « Effort : Non noté », avec la forme et la digestion en « ancienne échelle ». Exporter, puis réimporter : rien ne doit changer. Importer un ancien export (format 1) : il doit être accepté.
+- Captures (clair et sombre), générées par `HistoryCaptureTest` avec `FUEL_CAPTURES_DIR` : `docs/captures/034-ressenti-*`, `034-ressenti-rempli-*`, `034-liste-*`, `034-fiche-*`, `034-fiche-ancien-*`.
+
+### Points à surveiller
+- Tutoiement dans le formulaire, comme dans le ticket, alors que le reste de l'appli vouvoie (« Touchez… », « Enregistrez-la… »). Harmonisation à trancher.
+- À 200 % de taille de police, les libellés des tuiles (environ 59 dp de large) se coupent en cours de mot. Le libellé complet reste lu par l'accessibilité.
+- `docs/architecture.md` (§ 5.2, § 5.4, tableau des écrans) a été mis à jour pour le nouveau modèle : à relire par l'architecte.
+- Les captures 016 ne sont plus régénérées (le test produit désormais les captures 034).
