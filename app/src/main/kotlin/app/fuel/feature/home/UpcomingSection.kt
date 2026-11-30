@@ -72,18 +72,37 @@ internal fun UpcomingSection(ui: UpcomingUi, actions: HomeActions, today: LocalD
                 color = palette.onSurfaceVariant
             )
         }
-        ui.error?.let { ErrorBanner(it, ui, actions) }
-        when {
-            !ui.loaded && ui.error == null -> LoadingSkeletons()
-            ui.loaded && ui.items.isEmpty() && ui.error == null -> EmptyState()
-            ui.items.isEmpty() -> Unit
-            else -> UpcomingStrip(ui.items, today, actions.onOpen, actions.onSeeAll)
+        UpcomingStates(ui, onConnect = actions.onConnect, onRetry = actions.onRefresh) {
+            UpcomingStrip(ui.items, today, actions.onOpen, actions.onSeeAll)
         }
     }
 }
 
+/**
+ * États d'une liste de séances à venir connectée, communs à l'accueil et à la liste « Choisir une séance
+ * Intervals.icu » de Nouvelle séance (ticket 036, CA3) : bandeau d'erreur (hors ligne, clé refusée, service), vignettes
+ * fantômes pendant le premier chargement, texte « aucune séance », sinon [content] (les séances). À placer dans une
+ * colonne ; le cas « non connecté » est [ConnectRow].
+ */
 @Composable
-private fun ConnectRow(onConnect: () -> Unit) {
+internal fun UpcomingStates(
+    ui: UpcomingUi,
+    onConnect: () -> Unit,
+    onRetry: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    ui.error?.let { ErrorBanner(it, ui, onConnect, onRetry) }
+    when {
+        !ui.loaded && ui.error == null -> LoadingSkeletons()
+        ui.loaded && ui.items.isEmpty() && ui.error == null -> EmptyState()
+        ui.items.isEmpty() -> Unit
+        else -> content()
+    }
+}
+
+/** « Connecter Intervals.icu » (accueil et liste de Nouvelle séance, ticket 036) : ouvre Réglages › Intervals.icu. */
+@Composable
+internal fun ConnectRow(onConnect: () -> Unit) {
     val palette = LocalFuelPalette.current
     val title = stringResource(R.string.upcoming_connect)
     val help = stringResource(R.string.upcoming_connect_help)
@@ -110,7 +129,7 @@ private fun ConnectRow(onConnect: () -> Unit) {
 }
 
 @Composable
-private fun ErrorBanner(error: UpcomingError, ui: UpcomingUi, actions: HomeActions) {
+private fun ErrorBanner(error: UpcomingError, ui: UpcomingUi, onConnect: () -> Unit, onRetry: () -> Unit) {
     val palette = LocalFuelPalette.current
     val message = when (error) {
         UpcomingError.OFFLINE -> ui.lastUpdateMillis?.takeIf { ui.loaded }?.let { millis ->
@@ -139,11 +158,11 @@ private fun ErrorBanner(error: UpcomingError, ui: UpcomingUi, actions: HomeActio
                     .semantics { liveRegion = LiveRegionMode.Polite }
             )
             if (error == UpcomingError.UNAUTHORIZED) {
-                TextButton(onClick = actions.onConnect, modifier = Modifier.heightIn(min = 48.dp)) {
+                TextButton(onClick = onConnect, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.upcoming_check_key), color = palette.primary)
                 }
             } else {
-                TextButton(onClick = actions.onRefresh, modifier = Modifier.heightIn(min = 48.dp)) {
+                TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.upcoming_retry), color = palette.primary)
                 }
             }

@@ -1282,6 +1282,39 @@ Décisions du porteur (30/11/2026) appliquées : départ décalé ⇒ nouvelle p
 - Aucun essai sur appareil (S25) : affichage réel de « Météo prévue de … à … », message sous l'heure Intervals, relance après 1,5 s.
 - Choix CA2 (moyenne pondérée + pic pour l'avertissement chaleur) : validé par le porteur le 30/11/2026.
 
+## 25. Liste Intervals.icu de Nouvelle séance présentée comme l'accueil (036) — CA1 à CA4
+
+Revue + QA du 30/11/2026, sur `feature/036-liste-intervals-nouvelle-seance` (c69c1ff, develop intégré), en une seule passe.
+
+Tests écrits par le développeur : `IntervalsPickTest` (11, réécrit) et `IntervalsPickCaptureTest` (captures `036-*.png`, non versionnées). Non-régression de l'accueil : `HomeUpcomingScreenTest`, `UpcomingQaTest`.
+
+Tests ajoutés par la QA : `app/src/test/kotlin/app/fuel/feature/session/IntervalsPickQaTest.kt` (5 cas, Robolectric, source factice).
+
+### 25.1 Cas automatiques
+
+| Id | Cas | Attendu | Statut |
+|---|---|---|---|
+| Q-IL01 | séance Intervals enregistrée puis supprimée de l'appli, puis rechoisie dans la liste | plus de pastille « Déjà enregistrée » ; appui ⇒ formulaire pré-rempli (origine Intervals), aucune séance ouverte ni créée | passe |
+| Q-IL02 | séance enregistrée pendant que la liste est affichée | pastille « Déjà enregistrée » affichée sans rouvrir la liste, `savedSessionId` = id enregistré | passe |
+| Q-IL03 | événement sans heure (09:00 par défaut, BUG-033 R3) à côté d'une séance avec heure réelle | « (heure par défaut) » dans la description de la seule vignette concernée ; formulaire 27/11 à 09:00 | passe |
+| Q-IL04 | rotation (recréation de l'écran) liste ouverte | liste toujours ouverte, vignettes affichées, aucune nouvelle requête | passe |
+| Q-IL05 | hors ligne avec cache, puis retour en ligne + « Réessayer » | bandeau « Hors ligne — … dernière mise à jour », vignettes gardées ; puis bandeau retiré et liste remplacée | passe |
+
+Couverts par le développeur (`IntervalsPickTest`) : pré-remplissage, cache partagé (pas de requête en moins d'1 min, « Réessayer » forcé), regroupement par jour, cibles ≥ 48 dp, séance enregistrée ouverte sans doublon (liste gardée pour le retour), chargement, hors ligne sans cache, clé refusée, liste vide, déconnexion.
+
+Suite complète `spotlessCheck lint test assembleDebug` : verte.
+
+### 25.2 Revue (points vérifiés sans défaut)
+
+- Composants de l'accueil extraits sans copie (`UpcomingStates`, `UpcomingDays`, `ConnectRow`) ; calcul `UpcomingWorkoutsRepository.ui` commun à l'accueil et à Nouvelle séance.
+- Concurrence : une seule requête à la fois (`Mutex.tryLock`) ; clé changée ou déconnexion ⇒ cache vidé.
+- Séance enregistrée ⇒ même route que l'accueil, retour vers la liste.
+
+Défauts mineurs relevés (détail dans la fiche 036) : 7 chaînes du 018 orphelines à supprimer, « Appuyer pour calculer. » trompeur ici, pas d'indicateur d'actualisation avec cache, message 429 moins précis qu'au 018.
+
+### 25.3 Non vérifié / à faire
+
+- Aucun essai sur appareil (S25) : parcours Nouvelle séance › liste › séance enregistrée › retour, mode avion.
 ## 27. Accueil : lancer une séance prévue depuis sa carte (040) — CA1 à CA6
 
 Revue + QA du 30/11/2026, sur `feature/040-lancer-seance-depuis-accueil` (15f4ec8), en une seule passe.
@@ -1289,7 +1322,7 @@ Revue + QA du 30/11/2026, sur `feature/040-lancer-seance-depuis-accueil` (15f4ec
 Tests écrits par le développeur : `PlannedSessionStartTest` (4, JVM), `HomeStartButtonTest` (4, Compose), `PlannedSessionStarterTest` (4, Room + vrai `LiveSessionController`), `HomeStartCaptureTest` (captures).
 
 Tests ajoutés par la QA :
-- `app/src/test/kotlin/app/fuel/feature/home/PlannedSessionStarterQaTest.kt` (6 cas, 1 `@Ignore("BUG-052")`, Room en mémoire, règle BUG-036) ;
+- `app/src/test/kotlin/app/fuel/feature/home/PlannedSessionStarterQaTest.kt` (6 cas, Room en mémoire, règle BUG-036) ;
 - `app/src/test/kotlin/app/fuel/feature/home/HomeStartFlowQaTest.kt` (2 cas, appli réelle `MainScaffold`, Robolectric).
 
 ### 27.1 Cas automatiques
@@ -1297,7 +1330,7 @@ Tests ajoutés par la QA :
 | Id | Cas | Attendu | Statut |
 |---|---|---|---|
 | Q-ST01 | double appui successif (2e appui après le 1er démarrage) | `Started` deux fois, une seule séance active, prises inchangées (mêmes id) | passe |
-| Q-ST02 | double appui **concurrent** : 2e appui lit la séance avant l'écriture du 1er, écrit après son démarrage | prises de la séance en cours inchangées (rappels `i<id>` valides) | **échoue** (BUG-052) : `expected:<[1, 2, 3, 4]> but was:<[5, 6, 7, 8]>` |
+| Q-ST02 | double appui **concurrent** : 2e appui lit la séance avant l'écriture du 1er, écrit après son démarrage | prises de la séance en cours inchangées (rappels `i<id>` valides) | passe (BUG-052 corrigé) |
 | Q-ST03 | plan modifié (Ravito ⇒ prises effacées) après des horaires enregistrés, puis ▶ | échéancier par défaut recalculé pour le nouveau plan, identique à l'écran Horaires rouvert puis enregistré ; même intervalle | passe |
 | Q-ST04 | plan fait seulement de boissons, sans rythme enregistré | rythme enregistré comme par l'écran Horaires, séance démarrée | passe |
 | Q-ST05 | séance du jour à 09:00, il est 18:00 (heure dépassée, fin dépassée) | ▶ affiché, démarrage, `startedAt` = maintenant | passe |

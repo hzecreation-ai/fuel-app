@@ -12,6 +12,10 @@ import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.ProfileRepository
 import app.fuel.data.repository.SessionRepository
 import app.fuel.engine.InputError
+import app.fuel.feature.home.UpcomingUi
+import app.fuel.feature.home.UpcomingWorkoutsRepository
+import app.fuel.feature.home.savedIntervalsSessions
+import app.fuel.feature.home.ui
 import app.fuel.feature.session.SessionForm.Companion.prefilled
 import app.fuel.location.CoarseLocationProvider
 import app.fuel.network.common.NetworkResult
@@ -21,12 +25,16 @@ import app.fuel.network.weather.WeatherProvider
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -162,7 +170,7 @@ class NewSessionViewModel(
     private val savedState: SavedStateHandle,
     private val weatherProvider: WeatherProvider? = null,
     private val locationProvider: CoarseLocationProvider? = null,
-    private val plannedWorkouts: PlannedWorkoutSource? = null,
+    private val upcomingWorkouts: UpcomingWorkoutsRepository? = null,
     private val intervalsWorkout: PlannedWorkout? = null,
     private val editSessionId: Long? = null,
     private val precalculator: SessionPrecalculator? = null
@@ -177,6 +185,18 @@ class NewSessionViewModel(
     )
     val state: StateFlow<NewSessionUiState> = _state.asStateFlow()
 
+    /**
+     * Ticket 036 : séances de la liste « Choisir une séance Intervals.icu », calculées comme sur l'accueil (même cache
+     * mémoire, mêmes pastilles « Déjà enregistrée » / « À compléter », mêmes états d'erreur et de connexion).
+     */
+    val upcoming: StateFlow<UpcomingUi> = (
+        upcomingWorkouts?.ui(sessionRepository.savedIntervalsSessions(clock), profileRepository.profile)
+            ?: flowOf(UpcomingUi())
+        ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), UpcomingUi())
+
+    /** Jour courant de l'horloge du parcours : regroupement par jour de la liste Intervals.icu (ticket 036). */
+    val today: LocalDate get() = LocalDate.now(clock)
+
     /** Relance de la météo après un changement de départ ou de durée (BUG-033 CA3). */
     private var weatherRefresh: Job? = null
 
@@ -190,7 +210,7 @@ class NewSessionViewModel(
         viewModelScope.launch {
             profileRepository.profile.collect { profile -> onProfile(profile) }
         }
-        plannedWorkouts?.let { source ->
+        upcomingWorkouts?.let { source ->
             viewModelScope.launch {
                 source.connected.collect { connected ->
                     _state.update { it.copy(intervals = it.intervals.copy(available = connected)) }
@@ -581,33 +601,20 @@ class NewSessionViewModel(
     // Séance planifiée Intervals.icu (ticket 018)
     // -----------------------------------------------------------------------------------------------------
 
-    /** « Choisir une séance Intervals.icu » : ouvre la liste et charge les 7 prochains jours. */
+    /**
+     * « Choisir une séance Intervals.icu » : ouvre la liste des 7 prochains jours. Même règle que l'accueil (022, CA6) :
+     * la liste déjà reçue s'affiche aussitôt, et une requête part seulement si la précédente date d'au moins 1 min.
+     */
     fun openIntervals() {
-        if (plannedWorkouts == null) return
+        val repository = upcomingWorkouts ?: return
         _state.update { it.copy(intervals = it.intervals.copy(listOpen = true)) }
-        loadIntervals()
+        viewModelScope.launch { repository.refresh(force = false) }
     }
 
-    fun loadIntervals() {
-        val source = plannedWorkouts ?: return
-        if (_state.value.intervals.loading) return
-        _state.update { it.copy(intervals = it.intervals.copy(loading = true, error = null)) }
-        viewModelScope.launch {
-            val result = source.week()
-            _state.update { state ->
-                val ui = state.intervals.copy(loading = false)
-                state.copy(
-                    intervals = when (result) {
-                        is NetworkResult.Success -> ui.copy(workouts = result.value, error = null)
-
-                        is NetworkResult.Failure -> ui.copy(
-                            workouts = emptyList(),
-                            error = IntervalsError.of(result.error)
-                        )
-                    }
-                )
-            }
-        }
+    /** « Réessayer » de la liste (ticket 036, CA3) : requête forcée, comme sur l'accueil. */
+    fun refreshIntervals() {
+        val repository = upcomingWorkouts ?: return
+        viewModelScope.launch { repository.refresh(force = true) }
     }
 
     fun closeIntervals() = _state.update { it.copy(intervals = it.intervals.copy(listOpen = false)) }
@@ -786,6 +793,7 @@ class NewSessionViewModel(
 
         /** Pause de saisie avant de relancer la météo (évite une requête par chiffre tapé, BUG-033). */
         const val WEATHER_REFRESH_DELAY_MS = 1_500L
+        const val STOP_TIMEOUT_MS = 5_000L
         const val KEY_PRISTINE = "new_session_pristine_form"
         const val KEY_STEP = "new_session_step"
         const val KEY_RECORD = "new_session_saved_record"
