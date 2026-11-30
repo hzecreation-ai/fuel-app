@@ -27,3 +27,33 @@
 - `./gradlew :app:testDebugUnitTest --tests "app.fuel.feature.home.*"`
 - Captures : `FUEL_CAPTURES_DIR=<chemin>/docs/captures ./gradlew :app:testDebugUnitTest --tests "app.fuel.feature.home.HomeAddButtonVisibilityCaptureTest"`
 - Sur téléphone : accueil avec plusieurs séances prévues ⇒ « + » visible en haut ; défiler jusqu'à « Nouvelle séance » ⇒ le « + » disparaît en fondu ; remonter ⇒ il revient. Accueil vide ⇒ pas de « + ». Onglets Produits et Historique inchangés.
+
+## Revue et QA (30/11/2026, une seule passe)
+
+**Verdict : favorable, aucun bug bloquant.** `./gradlew spotlessCheck lint test assembleDebug` : BUILD SUCCESSFUL (tests inchangés de la tête 038, plus `HomeAddButtonVisibilityQaTest` : 9/9).
+
+### Revue de code
+- **Détection de visibilité** (`HomeScreen.kt:394`) : `boundsInWindow()` n'est rognée que par les parents qui découpent (couche `clip`) ; c'est le cas de `verticalScroll` (`clipScrollableContainer`), puis de la fenêtre. La zone utile s'arrête au-dessus de la barre d'onglets (`NavHost` déjà décalé par `innerPadding`), donc un bouton passé sous la barre compte bien comme hors zone. `onGloballyPositioned` est rappelé à chaque déplacement (défilement, données chargées après coup, police agrandie qui allonge l'accueil) : la règle suit. Le « + » est posé par-dessus la liste sans la redimensionner : pas de boucle d'oscillation.
+- **Tirer pour rafraîchir** : l'indicateur M3 se superpose au contenu sans le décaler ; vérifié par QA-AR08. **Rotation / retour de navigation** : l'état (`remember`, `HomeScreen.kt:325`) repart de `null` puis est recalculé au premier placement ; le défilement (`rememberScrollState`) est restauré, le « + » reste masqué (QA-AR04 à AR06). **Clavier** : aucun champ sur l'accueil, sans objet.
+- **Recompositions** : l'état n'est lu que dans la lambda `shown` (`HomeScreen.kt:400`), donc seul `ContextualHomeAddButton` est recomposé ; réécrire la même valeur à chaque image ne déclenche rien.
+- **Animation** (`HomeAddMenu.kt:104`) : fondu + échelle 150 ms, conforme au CA2. Le menu ouvert disparaît avec le « + » et se rouvre fermé (QA-AR07).
+- **`onOpenProducts` / `onOpenHistory`** retirés de `HomeActions` et de `FuelApp.kt` : plus aucun appelant ; `navigateToTab` reste utilisé par la barre d'onglets (`FuelApp.kt:766`). Pas de régression : Produits et Historique restent accessibles par les onglets.
+- **Tests 031 / 033 / 015 modifiés** : aucun affaibli. Les assertions retirées portent sur les éléments supprimés (« Mes produits », « Mon historique », titre « Accès rapides ») ; le test 033 « Nouvelle séance toujours là » est repris, en plus strict (56 dp, pleine largeur, clic), dans `HomeAddButtonVisibilityTest`. Passer les tests 033 / 015 sur un accueil long est nécessaire, puisque le « + » est désormais masqué sur un accueil court.
+- Chaînes supprimées : plus aucune référence (pas de dossier de traduction). Aucune mention d'IA dans le diff ni dans les commits.
+
+### Critères d'acceptation
+- **CA1 — conforme** : section, phrase d'aide et deux boutons absents ; « Nouvelle séance » en fin d'accueil, plein vert sapin, ≥ 56 dp, pleine largeur (QA-AR00, capture bas).
+- **CA2 — conforme** : masqué dès 1 px visible, réapparition, animation 150 ms, accueil court sans « + » (QA-AR00 à AR09). L'animation elle-même n'est pas rendue par Robolectric.
+- **CA3 — conforme** : marge basse 16 dp mesurée. Quand le « + » est affiché, il recouvre le bas de la dernière carte visible, mais un défilement de quelques pixels fait apparaître « Nouvelle séance » et masque le « + » : rien n'est inaccessible.
+- **CA4 — conforme** (tests) : séance en cours en tête (QA-AR02 / AR03), vignettes Intervals, séances prévues, modèles (tests 022 / 026 / 031 verts), onglets inchangés (relecture `FuelApp.kt`).
+- **CA5 — conforme** : tests présents, captures régénérées et relues (hors dépôt, à valider par le porteur).
+
+### Observations (non bloquantes, à arbitrer)
+1. Le lien « Nouvelle séance » de l'état vide Intervals (`UpcomingSection.kt:178`) n'est pas pris en compte : sur un accueil long sans séance Intervals, ce lien et le « + » sont visibles ensemble en haut d'écran (QA-AR09 fixe ce comportement). Lecture littérale du CA2 (« le bouton Nouvelle séance » = celui de fin d'accueil) : conforme. Au PO de dire si c'est voulu.
+2. Sur un accueil long, le « + » apparaît en fondu à chaque arrivée sur l'accueil (état initial `null`, donc masqué, puis affiché après le premier placement). Effet de 150 ms, sans gêne ; à confirmer sur le S25.
+
+### Non vérifié
+- Appareil réel : fluidité au défilement rapide, police système 200 %, tirer pour rafraîchir au doigt.
+
+### Ajouts QA
+- `app/src/test/kotlin/app/fuel/feature/home/HomeAddButtonVisibilityQaTest.kt` (QA-AR01 à AR09) ; `docs/tests.md` § 22 ; notes « retiré par le ticket 038 » dans `docs/design/principes.md` et `docs/design/022-accueil-seances-a-venir.md`.

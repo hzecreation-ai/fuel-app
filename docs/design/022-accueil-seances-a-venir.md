@@ -6,7 +6,7 @@
 L'accueil actuel ne met rien en avant : pour calculer une séance déjà planifiée dans Intervals.icu, il faut passer par Réglages / liste 018 puis le formulaire. Le résultat (capture 010) est une suite de cartes grises identiques, sans hiérarchie.
 
 ## Proposition
-Accueil = tableau de bord court : (1) séance en cours ou prochaine prise si une séance tourne, (2) **Séances à venir (Intervals.icu)**, (3) accès rapides. Un appui sur une séance → **Résultat calculé directement** (CA3).
+Accueil = tableau de bord court : (1) séance en cours ou prochaine prise si une séance tourne, (2) **Séances à venir (Intervals.icu)**, (3) accès rapides (*retirés par le ticket 038 : seul reste le bouton « Nouvelle séance » en fin d'accueil*). Un appui sur une séance → **Résultat calculé directement** (CA3).
 
 ## Parcours
 
@@ -51,6 +51,8 @@ Barre du haut : titre « Accueil » (nom de l'appli quand D4 tranché), icône A
 | Erreur 401 | « Clé Intervals.icu refusée. » + « Vérifier la clé » → Réglages |
 | Autre erreur | « Intervals.icu ne répond pas. » + « Réessayer » |
 | Rafraîchissement | indicateur pull-to-refresh M3 seulement ; la liste reste affichée |
+
+> **Retiré par le ticket 038 (30/11/2026)** : plus de section « Accès rapides ». L'accueil se termine par « Nouvelle séance » (bouton plein vert sapin 56 dp, pleine largeur) ; le « + » du ticket 033 est masqué tant que ce bouton est visible. Texte d'origine conservé ci-dessous pour l'historique.
 
 **Section C — Accès rapides** : 3 boutons tonals ≥ 48 dp sur une ligne (2 lignes si police agrandie) : « Nouvelle séance », « Mes produits », « Historique ».
 
