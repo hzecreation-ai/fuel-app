@@ -8,14 +8,14 @@
     <string name="tab_products">Produits</string>
     <string name="tab_settings">Réglages</string>
 
-    <string name="home_title">Bienvenue ! Préparez votre prochaine séance.</string>
+    <string name="home_title">Bienvenue ! Prépare ta prochaine séance.</string>
     <string name="history_title">Aucune séance pour l\'instant.</string>
-    <string name="products_title">Votre bibliothèque de produits.</string>
-    <string name="settings_title">Vos réglages.</string>
+    <string name="products_title">Ta bibliothèque de produits.</string>
+    <string name="settings_title">Tes réglages.</string>
 
     <!-- BUG-029 : onglet touché depuis un écran aux modifications non enregistrées. -->
     <string name="leave_unsaved_title">Quitter sans enregistrer ?</string>
-    <string name="leave_unsaved_text">Vos modifications seront perdues.</string>
+    <string name="leave_unsaved_text">Tes modifications seront perdues.</string>
     <string name="leave_unsaved_continue">Continuer</string>
     <string name="leave_unsaved_cancel">Annuler</string>
 </resources>

@@ -1384,3 +1384,21 @@ Remarques sans fiche de bug (à trancher par le porteur ou le designer) :
 - Aucun essai sur appareil (S25) : temps de saisie réel sous 30 s, lecture en plein soleil, police système réelle.
 - CA8 : les captures `docs/captures/034-*.png` (clair et sombre) restent à valider par le porteur. La QA les a régénérées et relues, sans défaut visuel à 100 %.
 - Choix du PO et du porteur (5 niveaux d'effort, repères du test de la parole) : ce sont des choix métier, ils ne sont pas vérifiés par la QA.
+
+## 28. Tutoiement dans toute l'appli (041) — CA1 à CA5
+
+### 27.1 Cas de test
+
+| ID | Vérification | Moyen | Résultat (30/11/2026) |
+|---|---|---|---|
+| Q-TU1 | Aucun « vous / votre / vos » dans les textes | `grep -rniE "\b(vous\|votre\|vos)\b"` sur `app/src`, `data/src` (XML, Kotlin, tests) | OK : seule une assertion négative héritée (« Calculez vos glucides » absent, 038) |
+| Q-TU2 | Aucun impératif en « -ez » restant dans `res/values` | grep des mots en `ez` | OK |
+| Q-TU3 | Relecture des 140 textes : conjugaison (« Crées-en », « Ajoutes-en »), accords, sens inchangé (santé, prises manquées, hyponatrémie) | relecture du diff | OK, aucune faute |
+| Q-TU4 | Boutons et titres à l'infinitif, notifications neutres (« Boire ~x mL ») inchangés | relecture | OK (choix documenté dans `principes.md`) |
+| Q-TU5 | Non-troncature à 360 dp, notifications ≤ 40 caractères | tests existants + captures `TutoiementCaptureTest` | OK |
+| Q-TU6 | Tests mis à jour (prises manquées, « Appuie pour calculer ») | `./gradlew test` | OK |
+
+### 27.2 Non vérifié
+
+- Aucun essai sur appareil (S25).
+- Réacceptation de l'avertissement santé (`HealthDisclaimer.CURRENT_VERSION` non incrémentée) : à trancher par le porteur.

@@ -3,19 +3,19 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="fr">
     <!-- Avertissement santé (INF-1, risque R5). Changer le fond du texte => incrémenter HealthDisclaimer.CURRENT_VERSION. -->
     <string name="disclaimer_title">Avant de commencer</string>
-    <string name="disclaimer_estimates">Cette appli calcule des estimations générales de glucides, d\'eau et de sodium, à partir de méthodes publiées et de vos réglages. Ce sont des repères, pas des prescriptions : vos besoins réels varient selon votre corps, la chaleur, votre entraînement et votre tolérance digestive.</string>
+    <string name="disclaimer_estimates">Cette appli calcule des estimations générales de glucides, d\'eau et de sodium, à partir de méthodes publiées et de tes réglages. Ce sont des repères, pas des prescriptions : tes besoins réels varient selon ton corps, la chaleur, ton entraînement et ta tolérance digestive.</string>
     <string name="disclaimer_not_medical">Elle ne remplace pas l\'avis d\'un médecin, d\'un diététicien ou d\'un autre professionnel de santé.</string>
-    <string name="disclaimer_conditions">Demandez un avis médical avant de l\'utiliser si vous avez une maladie ou un traitement qui agit sur la glycémie, les reins, le cœur ou la tension (par exemple diabète, insuffisance rénale, hypertension), si vous êtes enceinte ou allaitez, ou si vous avez des troubles du comportement alimentaire.</string>
+    <string name="disclaimer_conditions">Demande un avis médical avant de l\'utiliser si tu as une maladie ou un traitement qui agit sur la glycémie, les reins, le cœur ou la tension (par exemple diabète, insuffisance rénale, hypertension), si tu es enceinte ou allaites, ou si tu as des troubles du comportement alimentaire.</string>
     <string name="disclaimer_adults">Elle s\'adresse aux adultes et n\'est pas adaptée aux moins de 18 ans.</string>
-    <string name="disclaimer_water">Boire beaucoup plus que nécessaire peut être dangereux (hyponatrémie). Ne dépassez pas les quantités d\'eau indiquées, et arrêtez l\'effort en cas de malaise, de nausées fortes, de confusion ou de maux de tête.</string>
-    <string name="disclaimer_test">Essayez toujours une nouvelle stratégie de ravitaillement à l\'entraînement, jamais pour la première fois le jour d\'une course.</string>
+    <string name="disclaimer_water">Boire beaucoup plus que nécessaire peut être dangereux (hyponatrémie). Ne dépasse pas les quantités d\'eau indiquées, et arrête l\'effort en cas de malaise, de nausées fortes, de confusion ou de maux de tête.</string>
+    <string name="disclaimer_test">Essaie toujours une nouvelle stratégie de ravitaillement à l\'entraînement, jamais pour la première fois le jour d\'une course.</string>
     <string name="disclaimer_checkbox">J\'ai lu ces informations et je les accepte</string>
     <string name="disclaimer_accept">Accepter et continuer</string>
-    <string name="disclaimer_accept_hint">Cochez la case pour continuer.</string>
+    <string name="disclaimer_accept_hint">Coche la case pour continuer.</string>
 
     <string name="onboarding_progress" tools:ignore="PluralsCandidate">Étape %1$d sur %2$d</string>
-    <string name="onboarding_sport_title">Votre sport</string>
-    <string name="onboarding_sport_intro">Choisissez le sport que vous pratiquez le plus. Vous pourrez tout modifier plus tard dans les Réglages.</string>
+    <string name="onboarding_sport_title">Ton sport</string>
+    <string name="onboarding_sport_intro">Choisis le sport que tu pratiques le plus. Tu pourras tout modifier plus tard dans les Réglages.</string>
     <string name="onboarding_details_title">Quelques précisions</string>
     <string name="onboarding_details_intro">Tout est facultatif sur cet écran. Ces valeurs affinent les calculs.</string>
     <string name="onboarding_next">Continuer</string>
@@ -35,8 +35,8 @@
     <string name="profile_weight_label">Poids (kg)</string>
     <string name="profile_weight_help">Facultatif. Entre 30 et 200 kg.</string>
     <string name="profile_weight_error_range">Le poids doit être compris entre 30 et 200 kg.</string>
-    <string name="profile_error_number">Saisissez un nombre.</string>
-    <string name="profile_error_integer">Saisissez un nombre entier.</string>
+    <string name="profile_error_number">Saisis un nombre.</string>
+    <string name="profile_error_integer">Saisis un nombre entier.</string>
 
     <string name="profile_sweat_title">Transpiration</string>
     <string name="profile_hydration_title">Hydratation pendant l\'effort</string>
@@ -44,7 +44,7 @@
     <string name="profile_sip_reminders">Rappels « gorgées »</string>
     <string name="profile_sip_reminders_help">Un rappel à chaque gorgée, en plus de « Gel + boire » et « Bidon à finir ». Désactivé par défaut.</string>
     <string name="sweat_light">Légère</string>
-    <string name="sweat_light_help">Vous transpirez peu, même quand il fait chaud.</string>
+    <string name="sweat_light_help">Tu transpires peu, même quand il fait chaud.</string>
     <string name="sweat_medium">Moyenne</string>
     <string name="sweat_medium_help">Transpiration habituelle. Choix par défaut.</string>
     <string name="sweat_heavy">Forte</string>
