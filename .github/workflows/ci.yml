@@ -1,17 +1,30 @@
 # CI : mise en forme, Android Lint, tests unitaires et APK debug sur chaque push et pull request.
+# Mesures, choix de cache et gains attendus : docs/deploiement.md, section « Intégration continue ».
 name: CI
 
 on:
+  # `develop` en plus de `main` : le merge d'une PR alimente le cache Gradle que les PR suivantes relisent
+  # (une PR ne peut lire que les caches de sa branche cible ou de la branche par défaut).
   push:
-    branches: [main]
+    branches: [main, develop]
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
+  # Les PR ne touchant que de la documentation ne déclenchent pas la CI (aucun check obligatoire sur le dépôt ;
+  # si une protection de branche en exige un un jour, voir docs/deploiement.md).
   pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
 
 permissions:
   contents: read
 
+# Un nouveau push sur une PR annule le run en cours de cette PR. Sur main/develop, on laisse finir :
+# c'est ce run qui écrit le cache.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -27,9 +40,22 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      # Valide le wrapper, active le cache Gradle (dépendances + build cache).
+      # Valide le wrapper et met en cache le Gradle User Home (dépendances, transformations d'AAR, build cache).
+      # Écriture uniquement sur push main/develop, lecture par les PR (avant : jamais écrit, chaque run à froid).
+      # Secret facultatif GRADLE_ENCRYPTION_KEY : s'il existe, le cache de configuration est aussi conservé.
       - name: Configurer Gradle
         uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: ${{ github.event_name != 'push' }}
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      # Robolectric télécharge ses jars Android (~200 Mo pour l'API 36) dans ~/.m2, hors du cache Gradle.
+      - name: Cache des jars Robolectric
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: robolectric-
 
       # Le SDK Android préinstallé sur ubuntu-latest suffit ; on s'assure que la plateforme 36 est là.
       - name: Installer la plateforme Android 36
@@ -38,6 +64,10 @@ jobs:
       # Le dépôt est créé sous Windows : le bit exécutable de gradlew peut manquer.
       - name: Rendre gradlew exécutable
         run: chmod +x gradlew
+
+      # Trace des ressources du runner (cœurs, mémoire) pour interpréter les durées.
+      - name: Ressources du runner
+        run: nproc && free -h
 
       - name: Vérifier, tester et construire
         run: ./gradlew spotlessCheck lint test assembleDebug --stacktrace
