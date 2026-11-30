@@ -1527,6 +1527,30 @@ Suite complète `spotlessCheck lint test assembleDebug` : **verte**, aucun éche
 - Aucun essai sur appareil (S25).
 - Captures 043 : validation par le porteur à faire.
 
+## 32. Ravito : « Proposer un plan » devient « Réinitialiser » (046) — CA1 à CA5
+
+### 32.1 Cas de test
+
+| ID | Vérification | Moyen | Résultat (30/11/2026) |
+|---|---|---|---|
+| Q-RZ1 | Après « Proposer un plan », le bouton affiche « Réinitialiser » (icône décorative + libellé), aide tutoyée, cible ≥ 48 dp | `FuelingScreenTest`, `FuelingResetQaTest` (`assertHeightIsAtLeast(48.dp)`), captures | OK |
+| Q-RZ2 | « Réinitialiser » : plan vide, raisons de la proposition effacées, jauges à 0, sans confirmation | `FuelingViewModelTest`, `FuelingScreenTest` | OK |
+| Q-RZ3 | Plan proposé retouché (+ / −, ajout) ⇒ reste « Réinitialiser » ; vidé à la main ⇒ « Proposer un plan », un ajout ensuite n'en refait pas une proposition | `FuelingViewModelTest` | OK |
+| Q-RZ4 | Proposer → réinitialiser → proposer à nouveau : même plan, mêmes raisons, « Réinitialiser » revient ; rien en base ; pas de modification non enregistrée quand la séance n'avait pas de plan | `FuelingResetQaTest` | OK |
+| Q-RZ5 | Séance au plan enregistré → proposer → réinitialiser → retour ⇒ dialogue « Quitter sans enregistrer le plan ? » ; « Quitter » ⇒ la séance garde son plan | `FuelingResetQaTest` | OK |
+| Q-RZ6 | Même cas → « Enregistrer le plan » ⇒ plan vide en base, plus de modification, retour direct sans dialogue | `FuelingResetQaTest` | OK |
+| Q-RZ7 | Rotation (composition recréée, ViewModel conservé) : « Réinitialiser » et son aide toujours affichés | `FuelingResetQaTest` (`StateRestorationTester`) | OK |
+| Q-RZ8 | Mort du processus : indicateur restauré avec le plan ; après réinitialisation, restauré à faux | `FuelingViewModelTest` | OK |
+| Q-RZ9 | Appliquer un modèle ⇒ « Proposer un plan » (choix à valider par le porteur) | `FuelingViewModelTest` | OK |
+| Q-RZ10 | Produit du plan proposé modifié dans Produits (BUG-031) : lignes à jour, « Réinitialiser » et raisons gardés | `FuelingResetQaTest` | OK |
+| Q-RZ11 | Séance démarrée (`RUNNING`) : réinitialiser ne permet pas d'enregistrer, la base est inchangée | `FuelingResetQaTest` | OK |
+| Q-RZ12 | Mode clair et sombre | `FuelingResetCaptureTest` (6 captures `046-*`) | OK, relues (sombre) |
+| Q-RZ13 | `spotlessCheck lint test assembleDebug` | Gradle | OK |
+
+### 32.2 Non vérifié
+
+- Aucun essai sur appareil (S25).
+- Captures 046 (non versionnées) : validation par le porteur à faire.
 ## 33. Accueil : vignette Intervals.icu « Terminée » et badge « Enregistrée » (045) — CA1 à CA4
 
 Stratégie : règle de statut testée au niveau données (`savedIntervalsSessions`, `badges()`, `target()`), rendu et lecture en Compose, navigation de bout en bout sur `MainScaffold` (source Intervals.icu et pré-calcul remplacés, aucun appel réseau).

@@ -31,6 +31,9 @@
     <string name="fueling_plan_empty">Le plan est vide : propose un plan ou ajoute des produits.</string>
     <string name="fueling_propose">Proposer un plan</string>
     <string name="fueling_propose_help">À partir de tes produits favoris. Remplace le plan en cours.</string>
+    <!-- Ticket 046 : une fois le plan proposé, le bouton vide le plan (immédiat, sans confirmation). -->
+    <string name="fueling_reset">Réinitialiser</string>
+    <string name="fueling_reset_help">Vide le plan pour repartir de zéro. La séance ne change qu\'à l\'enregistrement.</string>
     <string name="fueling_issues">La proposition n\'atteint pas tout :</string>
     <string name="fueling_quantity">× %1$s</string>
     <string name="fueling_quantity_ml">%1$s mL</string>
