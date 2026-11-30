@@ -11,5 +11,5 @@
 ## Critères d'acceptation
 - [ ] CA1 : une séance Intervals.icu liée à une séance de l'appli au statut DONE affiche « Terminée » sur sa vignette, à la place de « Enregistrée », dans une couleur propre à la palette. Le texte est toujours présent, la couleur ne porte jamais seule l'information. Contraste AA en clair et en sombre.
 - [ ] CA2 : le badge « Déjà enregistrée » est renommé « Enregistrée » partout : accueil, liste « Tout voir », liste de Nouvelle séance (036), descriptions d'accessibilité.
-- [ ] CA3 : même règle dans la liste de Nouvelle séance (036). Toucher une séance terminée ouvre sa fiche dans l'historique ; le comportement exact est à confirmer avec le porteur.
+- [ ] CA3 : même règle dans la liste de Nouvelle séance (036). **Décision du porteur (30/11)** : toucher une vignette « Terminée », depuis l'accueil, « Tout voir » ou la liste de Nouvelle séance, ouvre la même page que la séance touchée dans l'historique (fiche de séance du 016/034).
 - [ ] CA4 : tests (statuts Enregistrée et Terminée, couleur, libellés) ; captures `docs/captures/045-*.png`.
