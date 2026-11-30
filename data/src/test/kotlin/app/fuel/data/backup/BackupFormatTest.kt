@@ -207,18 +207,55 @@ class BackupFormatTest {
             val statuses = listOf(IntakeStatus.TAKEN, IntakeStatus.FIRED, IntakeStatus.PENDING, IntakeStatus.SKIPPED)
             val c = content(status, statuses)
             val paused = if (status == SessionStatus.PAUSED) 2_000_000L else null
-            val text = encode(c.copy(sessions = c.sessions.map { it.copy(pausedAt = paused) }))
+            val sessions = c.sessions.map { it.copy(pausedAt = paused, pausedTotalMs = 300_000L) }
+            val text = BackupCodec.encode(profile, c.copy(sessions = sessions), schema, exportedAt = 50_000_000L)
             val parsed = valid(text).content
             val session = parsed.sessions.single()
             assertEquals(SessionStatus.ABANDONED, session.status)
             assertNull(session.pausedAt)
-            // Fin = début de la pause en cours, sinon fin prévue (jamais l'heure de l'import).
-            assertEquals(paused ?: (1_000_000L + 180 * 60_000L), session.endedAt)
+            // Fin = début de la pause en cours, sinon fin prévue + pauses terminées (jamais l'heure de l'import).
+            assertEquals(paused ?: (1_000_000L + 180 * 60_000L + 300_000L), session.endedAt)
             assertEquals(
                 listOf(IntakeStatus.TAKEN, IntakeStatus.MISSED, IntakeStatus.MISSED, IntakeStatus.SKIPPED),
                 parsed.intakes.map(ScheduledIntakeEntity::status)
             )
         }
+    }
+
+    @Test
+    fun `an interrupted session never ends after the export (review minor 3)`() {
+        val c = content(SessionStatus.RUNNING)
+        // Export 10 min après le départ d'une séance de 3 h : fin bornée à l'heure de l'export.
+        val text = BackupCodec.encode(profile, c, schema, exportedAt = 1_600_000L)
+        assertEquals(1_600_000L, valid(text).content.sessions.single().endedAt)
+    }
+
+    @Test
+    fun `negative or impossible values are refused (BUG-040)`() {
+        val base = content()
+        val cases = mapOf(
+            "glucides négatifs" to base.copy(products = listOf(gel.copy(carbsG = -1.0))),
+            "sodium négatif" to base.copy(products = listOf(gel.copy(sodiumMg = -1.0))),
+            "générique sans clé" to base.copy(products = listOf(gel.copy(isBuiltIn = true, builtInKey = null))),
+            "durée nulle" to base.copy(sessions = base.sessions.map { it.copy(durationMin = 0) }),
+            "durée de modèle négative" to base.copy(templates = base.templates.map { it.copy(durationMin = -5) }),
+            "quantité de modèle négative" to
+                base.copy(templateItems = base.templateItems.map { it.copy(quantity = -1.0) }),
+            "quantité emportée négative" to base.copy(
+                sessionItems = base.sessionItems.map {
+                    it.copy(quantity = -2.0)
+                }
+            ),
+            "décalage négatif" to base.copy(intakes = base.intakes.map { it.copy(plannedOffsetSec = -60) }),
+            "eau négative" to base.copy(intakes = base.intakes.map { it.copy(waterMl = -100.0) })
+        )
+        cases.forEach { (label, c) -> assertEquals(label, BackupError.INVALID, error(encode(c))) }
+        val profiles = listOf(profile.copy(ftpW = 20), profile.copy(ftpW = 5000), profile.copy(weightKg = -70.0))
+        profiles.forEach { p ->
+            assertEquals(p.toString(), BackupError.INVALID, error(BackupCodec.encode(p, base, schema, 1L)))
+        }
+        // Zéros légitimes : produit sans glucides (pastille de sel), prise d'eau seule.
+        valid(encode(base.copy(products = listOf(gel.copy(carbsG = 0.0)))))
     }
 
     @Test

@@ -23,7 +23,10 @@ import app.fuel.data.model.Symptom
 import app.fuel.data.model.Units
 import app.fuel.data.model.UserProfile
 import app.fuel.data.model.WeatherSource
+import app.fuel.engine.EngineParameters
 import app.fuel.engine.IntensityLevel
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -366,7 +369,9 @@ internal object BackupCodec {
             return BackupCheck.Invalid(BackupError.INVALID)
         }
         val content = toContent(file) ?: return BackupCheck.Invalid(BackupError.INVALID)
-        if (!isConsistent(content)) return BackupCheck.Invalid(BackupError.INVALID)
+        if (!isConsistent(content) || !isPlausible(file.profile, content)) {
+            return BackupCheck.Invalid(BackupError.INVALID)
+        }
         val summary = BackupSummary(
             exportedAt = file.exportedAt,
             products = content.products.count { !it.isBuiltIn && it.deletedAt == null },
@@ -394,7 +399,7 @@ internal object BackupCodec {
             val active = session.status == SessionStatus.RUNNING || session.status == SessionStatus.PAUSED
             sessions += if (active) {
                 sessionIntakes = sessionIntakes.map { it.missedIfPending() }
-                session.interrupted()
+                session.interrupted(file.exportedAt)
             } else {
                 session
             }
@@ -440,16 +445,53 @@ internal object BackupCodec {
 
     private val NOTE_RANGE = 1..5
 
+    /** Bornes de l'écran Profil (PRO-1 CA2, `ProfileLimits`), issues des garde-fous du moteur. */
+    private val FTP_RANGE: IntRange = EngineParameters.DEFAULT.cycling.let {
+        ceil(it.minFtpWatts).toInt()..floor(it.maxFtpWatts).toInt()
+    }
+    private val WEIGHT_RANGE: ClosedFloatingPointRange<Double> =
+        EngineParameters.DEFAULT.hydration.let { it.minBodyMassKg..it.maxBodyMassKg }
+
+    private fun Double?.isNonNegative() = this == null || this >= 0.0
+
+    /**
+     * BUG-040 : valeurs impossibles à saisir dans l'appli (négatives, durée nulle, profil hors bornes, générique sans
+     * clé), qui fausseraient totaux, historique ou calculs une fois écrites en base. Un export de l'appli n'en contient
+     * jamais : le fichier est refusé comme abîmé.
+     */
+    private fun isPlausible(profile: BackupProfile, c: DatabaseContent): Boolean {
+        val profileOk = (profile.ftpW == null || profile.ftpW in FTP_RANGE) &&
+            (profile.weightKg == null || profile.weightKg in WEIGHT_RANGE)
+        val productsOk = c.products.all {
+            it.carbsG >= 0.0 && it.sodiumMg.isNonNegative() && it.volumeMl.isNonNegative() &&
+                it.caffeineMg.isNonNegative() && it.fructoseRatio.isNonNegative() &&
+                (!it.isBuiltIn || it.builtInKey != null)
+        }
+        val templatesOk = c.templates.all { it.durationMin > 0 } && c.templateItems.all { it.quantity >= 0.0 }
+        val sessionsOk = c.sessions.all {
+            it.durationMin > 0 && it.pausedTotalMs >= 0 && it.distanceKm.isNonNegative() &&
+                it.elevationGainM.isNonNegative() && it.targetCarbsGph >= 0.0 && it.targetCarbsTotalG >= 0.0 &&
+                it.targetWaterMlph >= 0.0 && it.targetSodiumMgph >= 0.0
+        }
+        val itemsOk = c.sessionItems.all { it.quantity >= 0.0 }
+        val intakesOk = c.intakes.all {
+            it.plannedOffsetSec >= 0 && it.carbsG >= 0.0 && it.waterMl >= 0.0 && it.sodiumMg >= 0.0
+        }
+        return profileOk && productsOk && templatesOk && sessionsOk && itemsOk && intakesOk
+    }
+
     /**
      * Séance en cours ou en pause dans le fichier : jamais reprise comme active ici (pas d'alarmes, heures sans
      * signification sur ce téléphone, comme une séance restaurée par la sauvegarde Android, ticket 015). Elle devient
-     * « Interrompue », terminée à sa dernière heure connue (pause en cours, sinon fin prévue).
+     * « Interrompue », terminée à sa dernière heure connue : début de la pause en cours, sinon fin prévue décalée des
+     * pauses terminées, bornée à l'heure de l'export (la séance ne peut pas avoir duré au-delà).
      */
-    private fun SessionEntity.interrupted(): SessionEntity {
+    private fun SessionEntity.interrupted(exportedAt: Long): SessionEntity {
         val start = startedAt ?: plannedStartAt
+        val plannedEnd = start + durationMin * MS_PER_MINUTE + pausedTotalMs
         return copy(
             status = SessionStatus.ABANDONED,
-            endedAt = endedAt ?: pausedAt ?: (start + durationMin * MS_PER_MINUTE),
+            endedAt = endedAt ?: pausedAt ?: plannedEnd.coerceAtMost(exportedAt).coerceAtLeast(start),
             pausedAt = null
         )
     }

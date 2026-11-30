@@ -44,7 +44,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -435,25 +434,12 @@ class BackupQaTest {
         "poids négatif" to minimal(profile = """{"mainSport":"CYCLING","weightKg":-70.0}""")
     )
 
-    @Ignore("BUG-040")
     @Test
     fun `negative or impossible quantities are refused (BUG-040)`() {
         val phone = device().apply { fillRich(withPaused = false) }
         impossibleValues().forEach { (label, text) ->
             assertRefusedAndUnchanged(phone, text, BackupError.INVALID, label)
         }
-    }
-
-    @Test
-    fun `BUG-040 reproduction - negative values are accepted and written to the database`() {
-        val phone = device().apply { fillRich(withPaused = false) }
-        val accepted = impossibleValues().filter { (_, text) -> phone.backup.check(text) is BackupCheck.Valid }.keys
-        assertEquals(impossibleValues().keys, accepted)
-        val text = impossibleValues().getValue("glucides du produit négatifs")
-        assertTrue(phone.import(text) is ImportResult.Imported)
-        assertEquals(-25.0, phone.content().products.single { it.id == 100L }.carbsG, 0.0)
-        // La base d'origine (60 séances) a été remplacée par ce fichier.
-        assertEquals(1, phone.content().sessions.size)
     }
 
     @Test
