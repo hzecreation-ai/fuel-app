@@ -40,3 +40,34 @@ Sur la carte d'une séance prévue, les deux boutons **« Modifier le ravito »*
 - CA4 : deux boutons sans plan (à la place de l'invitation ambre) et « Horaires » désactivé.
 - Sablier en ambre « ravito » (`tertiary`) plutôt qu'une teinte orange dédiée.
 - `principes.md` ne mentionne pas encore le rôle `inTarget` comme couleur de coche d'étape (hors périmètre, à ajouter par le designer si souhaité).
+
+## Revue et QA (30/11/2026, sur 59d3267)
+
+**Verdict : à corriger avant merge (BUG-076)**. Le code est propre et la règle fait / en attente est juste. Un seul défaut bloquant : la lisibilité quand la police est agrandie.
+
+### Revue de code
+- **Règles fait / en attente** : justes. `hasPlan` = au moins un élément dans le plan (`HomeScreen.kt:174`). Un plan de boissons seules compte donc comme « Ravito » fait. Il passe « Horaires » fait dès que le rythme d'hydratation est enregistré (`hasSavedSchedule`). Avec des horaires « à recalculer » (023) ⇒ sablier. Plan vidé ⇒ sablier sur les deux, « Horaires » désactivé. Les séances en cours ou terminées ne sont pas dans la liste (filtre `PLANNED`). Une séance du jour à l'heure passée garde ses coches et le ▶ (règle 040 inchangée).
+- **Règle partagée avec le ▶** : `canStart` délègue à `PlannedSessionSteps.schedule` (`PlannedSessionStart.kt:19`). La condition est identique à l'ancienne (`hasPlan && hasSchedule && !scheduleOutdated`), donc le comportement du 040 ne change pas. Les 8 combinaisons sont vérifiées par `PlannedSessionStepsTest`, et en base réelle par `PlannedStepsQaTest`.
+- **Chaînes supprimées** (`home_edit_plan(_for)`, `home_schedule(_for)`, `home_compose_for`) : plus aucune référence dans `app/src` (il n'y a que `values/`). `home_compose` reste utilisé ailleurs. Les tests sont adaptés.
+- **Couleur `inTarget`** : `#1E6B3A` / `#7DD99A`, les valeurs de `principes.md`. Contraste sur la carte (`surface`) : 6,5 / 9,8. Il est vérifié par un test.
+- **Icônes** : tracés Material « check_circle » et « hourglass_empty » (Apache 2.0, mention dans le XML). C'est conforme.
+- **Accessibilité** : l'état est dans le libellé du bouton (« Ravito : fait. … »), donc la couleur n'est jamais seule. Les cibles font ≥ 48 dp. Les textes ne tutoient ni ne vouvoient (pas de verbe). Le diff et les commits ne contiennent aucune mention d'IA.
+- **Remarques non bloquantes** :
+  - `PlannedStepButtons.kt:32` : la clé `ShownStepState` est publique et sert seulement aux tests. Elle pourrait être `internal`.
+  - `PlannedStepButtons.kt:83-84` : quand « Horaires » est désactivé, le libellé passe au gris M3 (38 %) mais le sablier reste orange. C'est voulu (l'état reste lisible), mais l'appli n'explique pas pourquoi le bouton est inactif. À trancher par le porteur avec CA4.
+  - `PlannedStepButtons.kt:97` : l'ambre `tertiary` sert désormais aussi au sablier de « Horaires ». `principes.md:15` le réserve à la « prochaine prise » et à l'invitation 031. Le designer doit mettre la doc à jour si le porteur valide.
+  - L'icône reste à 20 dp quand la police est à 200 % : elle est petite à côté du texte, mais lisible.
+
+### QA
+- `./gradlew spotlessCheck lint test assembleDebug` : BUILD SUCCESSFUL. 893 tests, 0 échec, 50 ignorés (48 captures + 2 `@Ignore` BUG-076).
+- CA1 : OK à 100 % (même taille, même ligne, ≥ 48 dp, 360 dp). **KO à 130 % et 200 %** : les libellés sont coupés au milieu du mot (« Horaire|s », « Ravit|o », « Horai|res ») ⇒ **BUG-076**.
+- CA2 : OK (couleurs, contrastes AA clair et sombre, état lu).
+- CA3 : OK (logique pure + vraie base Room : plan vidé, recalcul, boissons seules).
+- CA4 : OK sur le fonctionnement (« Ravito » ouvre la composition, « Horaires » désactivé). Le choix reste à confirmer par le porteur sur les captures.
+- CA5 : OK (▶, icônes et quantités du plan, « à recalculer », « Modifier la séance / Supprimer »).
+- CA6 : tests présents. Les captures `PlannedStepsCaptureTest` ont été générées et relues (clair, sombre, 360 dp). Elles ne sont pas versionnées et sont à fournir au porteur.
+- Tests ajoutés :
+  - `PlannedStepsQaTest` (vraie base) : ravito enregistré puis vidé ⇒ sabliers ; horaires à recalculer puis recalculés ⇒ coche ; boissons seules ; accord avec le ▶ à chaque étape.
+  - `PlannedStepButtonsWrapQaTest` (rendu natif, 360 dp, police 100 / 130 / 200 %) : mots entiers, même taille, icône entière dans son bouton.
+- Hors périmètre : « Supprime|r » est coupé à 200 % (ligne 023, antérieure au 047) ⇒ **BUG-077** (mineur).
+- Non vérifié : aucun essai sur appareil (S25), ni en plein soleil ni avec des gants.
