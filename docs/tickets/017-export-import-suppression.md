@@ -1,6 +1,6 @@
 # Ticket 017 — Export / import et suppression totale des données
 
-- **Statut** : en revue (développeur, 29/11/2026, branche `feature/017-export-import`)
+- **Statut** : en revue — corrections de la revue et de la QA faites le 30/11/2026 (BUG-040, BUG-041 corrigés), branche `feature/017-export-import`
 - **Taille** : S
 - **Dépendances** : 016
 - **Réf.** : ADR 002, architecture §5.4 ; ENF-4, ENF-5, R10
@@ -96,3 +96,19 @@ Tests ajoutés :
 | Accessibilité minimale | mode sombre : tous les boutons de l'écran et des dialogues (dont les « Annuler ») ≥ 48 × 48 dp (Q-EX19) ; libellés texte ; captures sombres lisibles | passe |
 
 Non vérifié : aucun essai sur émulateur ni sur appareil (vrai sélecteur système, deux émulateurs, retrait effectif de la notification de premier plan, retour visuel à l'onboarding). Voir `docs/tests.md` § 21.4.
+
+## Corrections après revue et QA (développeur, 30/11/2026)
+- **Décision du porteur (30/11/2026)** : l'import fait un **remplacement complet après confirmation**, sans fusion. C'est la stratégie déjà en place, et elle est maintenant reportée dans `docs/architecture.md` §5.4.
+- **BUG-041 (mineur)** : la constante du BOM est désormais écrite sous forme d'échappement (`"\uFEFF"`). Le caractère invisible avait disparu du source. Le test QA est réactivé, le test de reproduction retiré, et `ContentResolverFilesTest` est ajouté (BOM retiré, taille bornée, réécriture qui tronque). Corrigé.
+- **BUG-040 (mineur)** : `BackupCodec.isPlausible` refuse comme « abîmé » un fichier qui contient :
+  - des valeurs négatives : glucides, sodium, volume, caféine, ratio des produits, quantités des modèles et des produits emportés, glucides, eau et sodium des prises, distance, D+, cibles et pauses des séances ;
+  - une durée de séance ou de modèle ≤ 0 ;
+  - un `plannedOffsetSec` < 0 ;
+  - une FTP ou un poids hors des bornes de l'écran Profil (mêmes garde-fous du moteur) ;
+  - un générique (`isBuiltIn`) sans `builtInKey` (mineur 5 de la revue).
+
+  Les zéros légitimes restent acceptés (pastille de sel sans glucides, prise d'eau seule). Le test QA est réactivé, le test de reproduction retiré, et un test est ajouté dans `BackupFormatTest`. Corrigé.
+- **Mineur 3** : une séance `RUNNING` importée se termine à `départ + durée + pauses terminées`, borné à l'heure de l'export (jamais avant le départ). Une séance en pause se termine toujours au début de sa pause.
+- **Mineur 4** : une erreur inattendue pendant la vérification du fichier affiche « fichier abîmé » au lieu de faire planter l'écran.
+- **Mineur 6 et remarque QA** : la suppression totale annule aussi l'alarme de test « dans 1 min » (`ReminderScheduler.cancelTest`). Les alarmes de la séance en cours sont annulées même si son plan ne peut pas être reconstruit, à partir de l'union des clés du plan, du dernier état publié et de chaque prise de la séance.
+- Vérifications : `spotlessCheck lint test assembleDebug` est vert le 30/11/2026. Appli : 633 tests, dont 26 ignorés (les 11 captures et les 15 ignorés hérités ; il ne reste aucun test 017 ignoré). Données : 107 tests, dont 1 ignoré (hérité). Moteur : 316. Réseau : 52.

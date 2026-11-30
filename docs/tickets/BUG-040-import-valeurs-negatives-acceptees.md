@@ -1,6 +1,6 @@
 # BUG-040 — Import : des valeurs négatives ou impossibles sont acceptées et remplacent la base
 
-- **Statut** : ouvert. Trouvé en QA du ticket 017 le 30/11/2026, sur `feature/017-export-import` (c55f6bb).
+- **Statut** : corrigé (ticket 017, 30/11/2026). Trouvé en QA du ticket 017 le 30/11/2026, sur `feature/017-export-import` (c55f6bb).
 - **Gravité** : mineure. Il faut un fichier modifié à la main ou produit par un autre outil : un export de l'appli ne contient jamais ces valeurs. Mais le fichier **remplace toute la base**, et ces valeurs ne peuvent ensuite être saisies ni corrigées depuis l'interface (glucides négatifs dans les totaux du réalisé, durée négative dans l'historique, poids négatif dans le profil utilisé par le moteur).
 - **Lié à** : 017 (CA « Fichier invalide ⇒ message clair, aucune donnée modifiée »), HIS-5.
 
@@ -22,3 +22,6 @@ Dans `BackupCodec.isConsistent` (ou à la conversion), refuser les nombres néga
 
 ## Test
 `BackupQaTest` › `negative or impossible quantities are refused (BUG-040)` (`@Ignore` BUG-040) est à réactiver. Il faut alors supprimer le test « reproduction » voisin.
+
+## Correction (développeur, ticket 017, 30/11/2026)
+`BackupCodec.isPlausible` refuse un fichier qui contient des valeurs négatives (produits, quantités, prises, séances), une durée ≤ 0, un `plannedOffsetSec` < 0, une FTP ou un poids hors des bornes de l'écran Profil, ou un générique sans `builtInKey`. Le fichier est refusé comme « abîmé » et rien n'est modifié. Le test QA est réactivé et le test de reproduction retiré. Le cas est aussi couvert par `BackupFormatTest` › `negative or impossible values are refused (BUG-040)`.

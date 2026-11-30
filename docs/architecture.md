@@ -153,7 +153,11 @@ Valeurs « réalisées » (HIS-1 CA2) : glucides / eau / sodium consommés = som
 
 ### 5.4 Export / import (HIS-5)
 
-Fichier JSON unique `fuel-export-AAAAMMJJ.json` : `{ formatVersion, exportedAt, profile, products, templates, sessions[…avec items, intakes, feedback] }`. **Exclus** : clé Intervals.icu, localisation. Écrit/lu via le *Storage Access Framework* (aucune permission de stockage). Import = remplacement complet après confirmation.
+Fichier JSON unique, indenté et lisible, `fuel-export-AAAAMMJJ.json` (ticket 017) : `{ format: "app.fuel.backup", formatVersion, schemaVersion, exportedAt, profile, products, templates, sessions[…avec items, intakes, feedback] }`. `formatVersion` est la version du format d'export, `schemaVersion` la version de la base Room au moment de l'export. Un fichier dont l'une des deux versions est plus récente que celles de l'appli est refusé (« version plus récente »). Les produits incluent les génériques et les produits supprimés logiquement. Les identifiants sont conservés. Les colonnes JSON des séances et les instantanés produit sont imbriqués.
+
+**Exclus** : la clé Intervals.icu (coffre), l'identifiant d'athlète Intervals.icu, l'acceptation de l'avertissement santé (propre à la personne qui utilise le téléphone) et la localisation. Le fichier est écrit et lu via le *Storage Access Framework* (aucune permission de stockage).
+
+**Import = remplacement complet après confirmation, sans fusion** (décision du porteur, 30/11/2026). Le fichier est entièrement vérifié avant toute écriture (versions, références, valeurs plausibles), puis la base est remplacée en une seule transaction et le profil mis à jour. Le coffre n'est pas touché. L'import est refusé pendant une séance en cours. Une séance en cours dans le fichier est importée « Interrompue ».
 
 Sauvegarde Android automatique (R10) : **activée** pour la base Room et le DataStore profil, **exclue** pour le coffre à secrets (`dataExtractionRules` / `fullBackupContent`).
 
@@ -319,3 +323,4 @@ Le **ticket 002 (PoC)** valide ce design sur S25 Ultra + émulateurs API 29/33/d
 |---|---|---|---|
 | 0.1 | 24/11/2026 | architecte | Première proposition. |
 | 0.2 | 25/11/2026 | architecte | Alignement sur besoins v1.1 : seule intégration Intervals.icu (sélection d'une séance planifiée au calcul) ; retrait des autres intégrations et du relais serveur (aucun serveur) ; module `:integrations` réduit et renommé `:network` (Intervals.icu + Open-Meteo) ; tables de liens/cache d'activités supprimées ; décisions renumérotées (D1–D6) ; tickets renumérotés 001–021. FTP de référence du cas CAL-1 CA2 = 210 W (D2 tranchée). |
+| 0.3 | 30/11/2026 | développeur (ticket 017) | §5.4 : en-tête `format` / `formatVersion` / `schemaVersion`, exclusions (identifiant d'athlète, acceptation santé), import en remplacement complet (décision du porteur du 30/11). |
