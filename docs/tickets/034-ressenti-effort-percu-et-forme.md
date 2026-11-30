@@ -1,6 +1,6 @@
 # Ticket 034 — Ressenti de fin de séance : effort perçu et forme, avec émoticônes
 
-- **Statut** : en revue — branche `feature/034-ressenti-effort-forme` ; captures à valider par le porteur avant merge
+- **Statut** : terminé — fusionné dans develop (30/11/2026)
 - **Taille** : M
 - **Dépendances** : 016 (formulaire de ressenti, historique)
 - **Réf.** : HIS-2, docs/design/principes.md

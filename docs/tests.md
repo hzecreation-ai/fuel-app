@@ -1297,8 +1297,8 @@ Tests ajoutés par la QA : `app/src/test/kotlin/app/fuel/feature/session/Interva
 
 | Id | Cas | Attendu | Statut |
 |---|---|---|---|
-| Q-IL01 | séance Intervals enregistrée puis supprimée de l'appli, puis rechoisie dans la liste | plus de pastille « Déjà enregistrée » ; appui ⇒ formulaire pré-rempli (origine Intervals), aucune séance ouverte ni créée | passe |
-| Q-IL02 | séance enregistrée pendant que la liste est affichée | pastille « Déjà enregistrée » affichée sans rouvrir la liste, `savedSessionId` = id enregistré | passe |
+| Q-IL01 | séance Intervals enregistrée puis supprimée de l'appli, puis rechoisie dans la liste | plus de pastille « Enregistrée » (ex-« Déjà enregistrée », ticket 045) ; appui ⇒ formulaire pré-rempli (origine Intervals), aucune séance ouverte ni créée | passe |
+| Q-IL02 | séance enregistrée pendant que la liste est affichée | pastille « Enregistrée » affichée sans rouvrir la liste, `savedSessionId` = id enregistré | passe |
 | Q-IL03 | événement sans heure (09:00 par défaut, BUG-033 R3) à côté d'une séance avec heure réelle | « (heure par défaut) » dans la description de la seule vignette concernée ; formulaire 27/11 à 09:00 | passe |
 | Q-IL04 | rotation (recréation de l'écran) liste ouverte | liste toujours ouverte, vignettes affichées, aucune nouvelle requête | passe |
 | Q-IL05 | hors ligne avec cache, puis retour en ligne + « Réessayer » | bandeau « Hors ligne — … dernière mise à jour », vignettes gardées ; puis bandeau retiré et liste remplacée | passe |
@@ -1527,7 +1527,105 @@ Suite complète `spotlessCheck lint test assembleDebug` : **verte**, aucun éche
 - Aucun essai sur appareil (S25).
 - Captures 043 : validation par le porteur à faire.
 
-## 32. Proposition : choix des produits selon le sodium (BUG-042) — revue et QA
+## 32. Ravito : « Proposer un plan » devient « Réinitialiser » (046) — CA1 à CA5
+
+### 32.1 Cas de test
+
+| ID | Vérification | Moyen | Résultat (30/11/2026) |
+|---|---|---|---|
+| Q-RZ1 | Après « Proposer un plan », le bouton affiche « Réinitialiser » (icône décorative + libellé), aide tutoyée, cible ≥ 48 dp | `FuelingScreenTest`, `FuelingResetQaTest` (`assertHeightIsAtLeast(48.dp)`), captures | OK |
+| Q-RZ2 | « Réinitialiser » : plan vide, raisons de la proposition effacées, jauges à 0, sans confirmation | `FuelingViewModelTest`, `FuelingScreenTest` | OK |
+| Q-RZ3 | Plan proposé retouché (+ / −, ajout) ⇒ reste « Réinitialiser » ; vidé à la main ⇒ « Proposer un plan », un ajout ensuite n'en refait pas une proposition | `FuelingViewModelTest` | OK |
+| Q-RZ4 | Proposer → réinitialiser → proposer à nouveau : même plan, mêmes raisons, « Réinitialiser » revient ; rien en base ; pas de modification non enregistrée quand la séance n'avait pas de plan | `FuelingResetQaTest` | OK |
+| Q-RZ5 | Séance au plan enregistré → proposer → réinitialiser → retour ⇒ dialogue « Quitter sans enregistrer le plan ? » ; « Quitter » ⇒ la séance garde son plan | `FuelingResetQaTest` | OK |
+| Q-RZ6 | Même cas → « Enregistrer le plan » ⇒ plan vide en base, plus de modification, retour direct sans dialogue | `FuelingResetQaTest` | OK |
+| Q-RZ7 | Rotation (composition recréée, ViewModel conservé) : « Réinitialiser » et son aide toujours affichés | `FuelingResetQaTest` (`StateRestorationTester`) | OK |
+| Q-RZ8 | Mort du processus : indicateur restauré avec le plan ; après réinitialisation, restauré à faux | `FuelingViewModelTest` | OK |
+| Q-RZ9 | Appliquer un modèle ⇒ « Proposer un plan » (choix à valider par le porteur) | `FuelingViewModelTest` | OK |
+| Q-RZ10 | Produit du plan proposé modifié dans Produits (BUG-031) : lignes à jour, « Réinitialiser » et raisons gardés | `FuelingResetQaTest` | OK |
+| Q-RZ11 | Séance démarrée (`RUNNING`) : réinitialiser ne permet pas d'enregistrer, la base est inchangée | `FuelingResetQaTest` | OK |
+| Q-RZ12 | Mode clair et sombre | `FuelingResetCaptureTest` (6 captures `046-*`) | OK, relues (sombre) |
+| Q-RZ13 | `spotlessCheck lint test assembleDebug` | Gradle | OK |
+
+### 32.2 Non vérifié
+
+- Aucun essai sur appareil (S25).
+- Captures 046 (non versionnées) : validation par le porteur à faire.
+## 33. Accueil : vignette Intervals.icu « Terminée » et badge « Enregistrée » (045) — CA1 à CA4
+
+Stratégie : règle de statut testée au niveau données (`savedIntervalsSessions`, `badges()`, `target()`), rendu et lecture en Compose, navigation de bout en bout sur `MainScaffold` (source Intervals.icu et pré-calcul remplacés, aucun appel réseau).
+
+### 33.1 Cas de test
+
+| ID | Vérification | Moyen | Résultat (30/11/2026) |
+|---|---|---|---|
+| Q-TE1 | Statut `DONE` ⇒ `done` ; `PLANNED`, `ABANDONED` ⇒ non ; passage à `DONE` suivi en direct | `UpcomingWorkoutsTest` | OK |
+| Q-TE2 | Pastilles : « Terminée » remplace « Enregistrée », prime sur « À compléter », « Course X » reste en tête ; `done` sans séance liée ⇒ aucune pastille | `UpcomingDoneTest` | OK |
+| Q-TE3 | Libellés « Enregistrée », « Terminée » et lectures tutoyées (« Appuie pour ouvrir la fiche de la séance. ») | `UpcomingDoneTest` | OK |
+| Q-TE4 | Couleur indigo : AA ≥ 4,5:1 sur pastille, carte et fond, clair et sombre ; teinte à ≥ 30° des autres états | `UpcomingDoneTest` + recalcul indépendant (clair 6,34 / 7,89 / 7,41 ; sombre 6,86 / 9,57 / 10,78) | OK |
+| Q-TE5 | Destination : terminée ⇒ fiche, enregistrée ⇒ séance, sinon calcul ; « Tout voir » et liste de Nouvelle séance (ni doublon ni pré-remplissage) | `UpcomingDoneTest`, `IntervalsPickTest` | OK |
+| Q-TE6 | Accueil, vignette « Terminée » ⇒ fiche (`home/record/{id}`), onglet Accueil sélectionné, Historique non ; retour ⇒ vignette | `HomeRecordNavQaTest` (QA) | OK |
+| Q-TE7 | Onglet Accueil touché depuis la fiche ⇒ accueil, sans confirmation | `HomeRecordNavQaTest` (QA) | OK |
+| Q-TE8 | Ressenti ouvert depuis la fiche de l'accueil, note saisie, onglet Historique ⇒ confirmation BUG-029 ; « Annuler » garde le formulaire, « Continuer » ouvre l'Historique | `HomeRecordNavQaTest` (QA) | OK |
+| Q-TE9 | Séance supprimée depuis la fiche ouverte de l'accueil ⇒ toast « Séance supprimée », retour à l'accueil (onglet Accueil), vignette sans « Terminée » ni « Enregistrée » | `HomeRecordNavQaTest` (QA) | OK |
+| Q-TE10 | Séance terminée puis réimportée (deux séances pour le même événement) : la plus récente décide (« Enregistrée », puis « Terminée » une fois finie) ; suppression de l'ancienne sans effet | `HomeRecordNavQaTest` (QA) | OK |
+| Q-TE11 | Captures clair / sombre (accueil, « Tout voir », Nouvelle séance) | `UpcomingDoneCaptureTest` | générées et relues (pastille indigo lisible, « Enregistrée » en vert) |
+
+### 33.2 Remarques
+
+- Séance abandonnée : reste « Enregistrée » et l'appui ouvre toujours la composition du ravito (comportement du 022, hors périmètre).
+- La maquette `docs/design/022-accueil.svg` affiche encore « ✓ Déjà enregistrée » (image d'archive, non modifiée).
+
+### 33.3 Non vérifié
+
+- Aucun essai sur appareil (S25).
+- Restauration après mort du processus sur `home/record/{id}` : vérifiée par lecture seulement (route à argument `Long`, même ViewModel que l'historique), pas de test automatique.
+- Captures 045 : validation par le porteur à faire.
+
+## 34. Filet de sécurité des traitements de fond (044) — CA1 à CA14
+
+### 33.1 Cas de test
+
+| ID | Vérification | Moyen | Résultat (30/11/2026) |
+|---|---|---|---|
+| Q-BG1 | `RuntimeException` et `Error` dans `appScope.launch` signalées sous leur nom, portée toujours active | `BackgroundErrorsTest` CA1 | OK |
+| Q-BG2 | 200 échecs simultanés (exceptions et `StackOverflowError`) : 200 signalements distincts, portée active | `BackgroundErrorsQaTest` (QA) | OK |
+| Q-BG3 | `CancellationException` jamais signalée (levée ou annulation) | `BackgroundErrorsTest` CA2 | OK |
+| Q-BG4 | Ligne de journal = nom + classe, sans message ni donnée | `BackgroundErrorsTest` CA3 | OK ; la pile ajoutée par `Log.e` contient le message : BUG-066 |
+| Q-BG5 | Signalement, journal ou toast qui lèvent : rien ne remonte | `BackgroundErrorsTest` CA4 | OK |
+| Q-BG6 | Debug : journal + signal ; release : journal seul | `BackgroundErrorsTest` CA5 | OK |
+| Q-BG7 | `finish()` du récepteur exactement une fois : succès, exception, `Error`, annulation, annulation avant démarrage, `finish()` qui lève | `BackgroundErrorsTest` CA6 | OK |
+| Q-BG8 | Portée annulée pendant un récepteur en attente : `finish()` une fois, rien signalé | `BackgroundErrorsQaTest` (QA) | OK |
+| Q-BG9 | Tick `service-tick` en échec, ticks suivants exécutés | `ServiceTickResilienceTest` | OK |
+| Q-BG10 | Démarrage en échec (exception) : toast `live_start_failed`, pas de navigation, séance « prévue » ; `Error` signalée `start-session` | `StartSessionFailureTest` | OK |
+| Q-BG11 | Démarrage en échec **après** l'écriture `RUNNING` (service refusé) | sonde QA sur `LiveSessionController` (retirée) | **KO** : séance `RUNNING`, second `start` = `Started` sans service : BUG-065 |
+| Q-BG12 | 5 actions de la séance en cours en échec : signalées sous leur nom, écran utilisable | `LiveSessionViewModelTest` | OK |
+| Q-BG13 | Garde-fou : code livré conforme ; exemples fautifs détectés ; formes autorisées acceptées | `BackgroundScopeGuardTest` | OK |
+| Q-BG14 | Garde-fou : `appScope.launch { }` ajouté dans `src/main` détecté | sonde QA `QaProbe.kt` (retirée) | OK (`QaProbe.kt:7 : appScope.launch sans CoroutineName`) |
+| Q-BG15 | Garde-fou : forme multiligne, `start =` sans nom (violations), `context = CoroutineName`, `launchUntilFinished` (acceptés) | `BackgroundErrorsQaTest` (QA) | OK |
+| Q-BG16 | Tests Robolectric stricts : une erreur de fond inattendue fait échouer le test | sonde QA `QaProbeStrictTest` (retirée) | OK (`Erreur de fond inattendue dans « qa-probe »`) |
+| Q-BG17 | Aucune dépendance, permission ni envoi réseau | diff `libs.versions.toml`, `build.gradle.kts`, manifeste | OK (vide) |
+
+### 33.2 Limites connues (non bloquantes)
+- Garde-fou textuel : un alias de `appScope` (`val s = container.appScope; s.launch {}`) n'est pas détecté. (`//` ou `/*` dans une chaîne et `MainScope()` : corrigés, voir 33.4.)
+- Tests stricts : une erreur de fond survenue après la fin d'un test est perdue sans échec.
+
+### 33.3 Non vérifié
+- CA14 sur appareil (S25, mode dégradé, `adb logcat -s FuelBackground` vide).
+- Suite : `spotlessCheck lint test assembleDebug` verte ; `--rerun-tasks` : 805 tests, 0 échec (passe 2) ; passe 1 : 1 échec instable `LiveReadyQaTest` (BUG-064).
+- Toast de debug réel sur appareil.
+
+### 33.4 Corrections après revue (30/11/2026)
+
+| ID | Vérification | Moyen | Résultat |
+|---|---|---|---|
+| Q-BG18 | BUG-065 : premier `syncService` en échec ⇒ séance `PLANNED`, sans marqueur, alarme, état publié ni service ; second `start` ⇒ `Started`, service publié, 3 alarmes | `LiveSessionControllerTest` (BUG-065) | OK |
+| Q-BG19 | BUG-066 : sortie complète du journal = nom + classes + cadres (`Caused by:`, `Suppressed:`), sans aucun message d'exception ; cycles coupés, 40 cadres au plus | `BackgroundErrorsTest` CA3 et pile nettoyée | OK |
+| Q-BG20 | BUG-066 : `Log.e` reçoit le texte nettoyé sans exception jointe (y compris « Signalement impossible ») | `BackgroundErrorsLogTest` (`ShadowLog`) | OK |
+| Q-BG21 | BUG-064 : `LiveReadyQaTest` attend la fin du démarrage (service demandé) avant de finir un test | 2 passes `--rerun-tasks` | OK |
+| Q-BG22 | Garde-fou : `//` et `/*` dans une chaîne ne masquent plus le code ; contenu des chaînes ignoré ; code des gabarits `${…}` gardé ; commentaires imbriqués ; `MainScope()` interdit | `BackgroundScopeGuardTest` (3 nouveaux tests) | OK |
+| Q-BG23 | `spotlessCheck lint test assembleDebug` ; 2 passes `:app:testDebugUnitTest --rerun-tasks` | Gradle | OK ; 824 tests, 0 échec, 45 ignorés (chaque passe) |
+## 36. Proposition : choix des produits selon le sodium (BUG-042) — revue et QA
 
 ### 32.1 Propriétés (`ProposalSodiumPropertiesTest`, 3 000 tirages aléatoires, graine fixe)
 

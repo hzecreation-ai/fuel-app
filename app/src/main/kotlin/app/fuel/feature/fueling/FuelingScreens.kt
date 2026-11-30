@@ -13,11 +13,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
@@ -40,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -91,13 +94,15 @@ fun FuelingRoute(
         onApplyTemplate = viewModel::applyTemplate,
         onMessageShown = viewModel::onMessageShown,
         onSchedule = onSchedule,
-        onCreateProduct = onCreateProduct
+        onCreateProduct = onCreateProduct,
+        onReset = viewModel::reset
     )
 }
 
 /**
  * Composer le ravito, sans état : cibles, trois jauges en direct (RAV-2 CA1), avertissements, plan (+ / −),
- * « Proposer un plan » (CA2), ajout depuis la bibliothèque, modèles (CA3), enregistrement.
+ * « Proposer un plan » (CA2), qui devient « Réinitialiser » une fois le plan proposé ([onReset], ticket 046), ajout
+ * depuis la bibliothèque, modèles (CA3), enregistrement.
  */
 @Composable
 fun FuelingContent(
@@ -111,7 +116,8 @@ fun FuelingContent(
     onApplyTemplate: (PlanTemplateWithItems) -> Unit,
     onMessageShown: () -> Unit,
     onSchedule: (() -> Unit)? = null,
-    onCreateProduct: ((ProductType, ProductEntity?) -> Unit)? = null
+    onCreateProduct: ((ProductType, ProductEntity?) -> Unit)? = null,
+    onReset: () -> Unit = {}
 ) {
     val resources = LocalResources.current
     val snackbar = remember { SnackbarHostState() }
@@ -307,14 +313,23 @@ fun FuelingContent(
         }
 
         Section(R.string.fueling_plan)
+        // Ticket 046 : plan proposé (même retouché) ⇒ « Réinitialiser », qui vide le plan sans confirmation.
+        val reset = state.showReset
         OutlinedButton(
-            onClick = onPropose,
+            onClick = if (reset) onReset else onPropose,
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
-        ) { Text(stringResource(R.string.fueling_propose)) }
+        ) {
+            if (reset) {
+                // Décoratif : le libellé du bouton suffit.
+                Icon(painterResource(R.drawable.ic_restart), contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.size(8.dp))
+            }
+            Text(stringResource(if (reset) R.string.fueling_reset else R.string.fueling_propose))
+        }
         Text(
-            stringResource(R.string.fueling_propose_help),
+            stringResource(if (reset) R.string.fueling_reset_help else R.string.fueling_propose_help),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

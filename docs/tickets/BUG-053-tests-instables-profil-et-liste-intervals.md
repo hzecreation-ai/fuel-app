@@ -1,6 +1,6 @@
 # BUG-053 — Tests instables : nettoyage du PoC au démarrage et liste Intervals.icu de Nouvelle séance
 
-- **Statut** : en revue (branche `fix/BUG-053-tests-instables`, commits 0e2f113 et 7972252)
+- **Statut** : corrigé — fusionné dans develop (30/11/2026)
 - **Gravité** : majeure pour l'équipe (CI rouge au hasard, relances, défauts réels masqués) ; défaut appli mineur (voir cause 1)
 - **Lié à** : BUG-036 (même famille), ticket 015 (nettoyage du PoC), ticket 036 (liste Intervals.icu de Nouvelle séance), PR #30 (`maxParallelForks`)
 

@@ -45,6 +45,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -53,6 +54,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.fuel.AppContainer
+import app.fuel.BackgroundErrors
 import app.fuel.FuelApplication
 import app.fuel.R
 import app.fuel.data.model.ProductType
@@ -71,7 +73,9 @@ import app.fuel.feature.home.HomeActions
 import app.fuel.feature.home.HomeScreen
 import app.fuel.feature.home.HomeViewModel
 import app.fuel.feature.home.UpcomingItem
+import app.fuel.feature.home.UpcomingTarget
 import app.fuel.feature.home.UpcomingWeekScreen
+import app.fuel.feature.home.target
 import app.fuel.feature.live.LiveSessionRoute
 import app.fuel.feature.live.LiveSessionViewModel
 import app.fuel.feature.onboarding.AppGate
@@ -102,6 +106,8 @@ import app.fuel.feature.settings.openAppNotificationSettings
 import app.fuel.reminders.ReminderNotifications
 import app.fuel.reminders.StartResult
 import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -328,46 +334,10 @@ fun MainScaffold() {
                     }
                 }
             }
-            composable(
-                RECORD_ROUTE,
-                arguments = listOf(navArgument(ARG_SESSION_ID) { type = NavType.LongType })
-            ) { entry ->
-                val container = appContainer()
-                val sessionId = entry.arguments?.getLong(ARG_SESSION_ID) ?: 0L
-                val viewModel: SessionRecordViewModel = viewModel(
-                    factory = viewModelFactory {
-                        initializer {
-                            SessionRecordViewModel(
-                                sessionId,
-                                container.data.sessionRepository,
-                                container.data.profileRepository
-                            )
-                        }
-                    }
-                )
-                val context = LocalContext.current
-                val deletedMessage = stringResource(R.string.record_deleted)
-                SessionRecordRoute(
-                    viewModel,
-                    onBack = { navController.popBackStack() },
-                    onFeedback = { navController.navigate(recordFeedbackRoute(sessionId)) },
-                    // BUG-039 : fiche d'une séance démarrée entre-temps depuis l'accueil.
-                    onOpenLive = { navController.navigate(liveRoute(sessionId)) },
-                    onDeleted = {
-                        Toast.makeText(context.applicationContext, deletedMessage, Toast.LENGTH_SHORT).show()
-                        navController.popBackStack()
-                    }
-                )
-            }
-            composable(
-                RECORD_FEEDBACK_ROUTE,
-                arguments = listOf(navArgument(ARG_SESSION_ID) { type = NavType.LongType })
-            ) { entry ->
-                val sessionId = entry.arguments?.getLong(ARG_SESSION_ID) ?: 0L
-                val viewModel = feedbackViewModel(sessionId)
-                TrackUnsaved(entry.id, viewModel.state.collectAsStateWithLifecycle().value.hasUnsavedChanges, unsaved)
-                FeedbackRoute(viewModel, afterSession = false, onExit = { navController.popBackStack() })
-            }
+            // Fiche d'une séance (ticket 016) : depuis l'historique, et depuis l'accueil pour une séance Intervals.icu
+            // terminée (ticket 045, CA3 : même page, l'onglet Accueil reste sélectionné).
+            recordScreens(navController, unsaved, RECORD_BASE)
+            recordScreens(navController, unsaved, HOME_RECORD_BASE)
             composable(SETTINGS_PROFILE_ROUTE) { entry ->
                 val container = appContainer()
                 val viewModel: ProfileViewModel = viewModel(
@@ -457,6 +427,8 @@ fun MainScaffold() {
                     // Ticket 036, CA2 : séance Intervals.icu déjà enregistrée ⇒ elle s'ouvre (comme sur l'accueil),
                     // pas de doublon ; le retour ramène à la liste.
                     onOpenSaved = { sessionId -> navController.navigate(fuelingRoute(sessionId)) },
+                    // Ticket 045, CA3 : séance terminée ⇒ sa fiche, comme depuis l'historique.
+                    onOpenRecord = { sessionId -> navController.navigate(homeRecordRoute(sessionId)) },
                     onConnect = { navController.navigate(SETTINGS_INTERVALS_ROUTE) }
                 )
             }
@@ -662,6 +634,7 @@ fun MainScaffold() {
                                 sessionRepository = container.data.sessionRepository,
                                 profileRepository = container.data.profileRepository,
                                 actions = container.liveSession,
+                                backgroundErrors = container.backgroundErrors,
                                 degraded = {
                                     ReminderDiagnostics.read(
                                         context.applicationContext,
@@ -721,6 +694,57 @@ fun MainScaffold() {
     }
 }
 
+/**
+ * Fiche d'une séance (ticket 016) et son ressenti, sous-écrans de l'onglet dont la route commence par [base]
+ * (« history/session » depuis l'historique, « home/record » depuis une vignette Intervals.icu terminée, ticket 045).
+ */
+private fun NavGraphBuilder.recordScreens(
+    navController: NavHostController,
+    unsaved: MutableMap<String, Boolean>,
+    base: String
+) {
+    composable(
+        "$base/{$ARG_SESSION_ID}",
+        arguments = listOf(navArgument(ARG_SESSION_ID) { type = NavType.LongType })
+    ) { entry ->
+        val container = appContainer()
+        val sessionId = entry.arguments?.getLong(ARG_SESSION_ID) ?: 0L
+        val viewModel: SessionRecordViewModel = viewModel(
+            factory = viewModelFactory {
+                initializer {
+                    SessionRecordViewModel(
+                        sessionId,
+                        container.data.sessionRepository,
+                        container.data.profileRepository
+                    )
+                }
+            }
+        )
+        val context = LocalContext.current
+        val deletedMessage = stringResource(R.string.record_deleted)
+        SessionRecordRoute(
+            viewModel,
+            onBack = { navController.popBackStack() },
+            onFeedback = { navController.navigate("$base/$sessionId/feedback") },
+            // BUG-039 : fiche d'une séance démarrée entre-temps depuis l'accueil.
+            onOpenLive = { navController.navigate(liveRoute(sessionId)) },
+            onDeleted = {
+                Toast.makeText(context.applicationContext, deletedMessage, Toast.LENGTH_SHORT).show()
+                navController.popBackStack()
+            }
+        )
+    }
+    composable(
+        "$base/{$ARG_SESSION_ID}/feedback",
+        arguments = listOf(navArgument(ARG_SESSION_ID) { type = NavType.LongType })
+    ) { entry ->
+        val sessionId = entry.arguments?.getLong(ARG_SESSION_ID) ?: 0L
+        val viewModel = feedbackViewModel(sessionId)
+        TrackUnsaved(entry.id, viewModel.state.collectAsStateWithLifecycle().value.hasUnsavedChanges, unsaved)
+        FeedbackRoute(viewModel, afterSession = false, onExit = { navController.popBackStack() })
+    }
+}
+
 /** Accueil : séances à venir (ticket 022), pré-calcul (025) ; partagé avec la semaine (026). */
 private fun homeViewModelFactory(container: AppContainer) = viewModelFactory {
     initializer {
@@ -734,9 +758,15 @@ private fun homeViewModelFactory(container: AppContainer) = viewModelFactory {
     }
 }
 
-/** Appui sur une séance à venir : séance déjà enregistrée ouverte (022 CA4), sinon résultat calculé (CA3). */
-private fun upcomingRoute(item: UpcomingItem): String =
-    item.savedSessionId?.let { fuelingRoute(it) } ?: intervalsSessionRoute(item.workout.id)
+/**
+ * Appui sur une séance à venir : fiche de la séance terminée (045 CA3), séance déjà enregistrée ouverte (022 CA4),
+ * sinon résultat calculé (CA3).
+ */
+private fun upcomingRoute(item: UpcomingItem): String = when (val target = item.target()) {
+    is UpcomingTarget.Record -> homeRecordRoute(target.sessionId)
+    is UpcomingTarget.Saved -> fuelingRoute(target.sessionId)
+    is UpcomingTarget.Calculate -> intervalsSessionRoute(target.eventId)
+}
 
 /** Planning de la semaine Intervals.icu (« Tout voir », ticket 026), sous-écran de l'onglet Accueil. */
 private const val HOME_WEEK_ROUTE = "home/week"
@@ -809,15 +839,15 @@ private const val SESSION_DONE_ROUTE = "home/session/{$ARG_SESSION_ID}/done"
 
 private fun sessionDoneRoute(sessionId: Long): String = "home/session/$sessionId/done"
 
-/** Fiche d'une séance de l'historique (ticket 016), sous-écran de l'onglet Historique. */
-private const val RECORD_ROUTE = "history/session/{$ARG_SESSION_ID}"
+/** Fiche d'une séance de l'historique (ticket 016), sous-écran de l'onglet Historique ; ressenti en « …/feedback ». */
+private const val RECORD_BASE = "history/session"
 
-private fun recordRoute(sessionId: Long): String = "history/session/$sessionId"
+private fun recordRoute(sessionId: Long): String = "$RECORD_BASE/$sessionId"
 
-/** Ressenti noté ou modifié depuis la fiche (ticket 016). */
-private const val RECORD_FEEDBACK_ROUTE = "history/session/{$ARG_SESSION_ID}/feedback"
+/** Même fiche ouverte depuis une vignette Intervals.icu terminée (ticket 045), sous-écran de l'onglet Accueil. */
+private const val HOME_RECORD_BASE = "home/record"
 
-private fun recordFeedbackRoute(sessionId: Long): String = "history/session/$sessionId/feedback"
+private fun homeRecordRoute(sessionId: Long): String = "$HOME_RECORD_BASE/$sessionId"
 
 private const val SETTINGS_REMINDERS_ROUTE = "settings/reminders"
 private const val SETTINGS_WATCH_ROUTE = "settings/watch"
@@ -880,12 +910,17 @@ private fun TrackUnsaved(entryId: String, hasUnsavedChanges: Boolean, registry: 
  * cours. Une autre séance déjà en cours est ouverte à la place. Ticket 040 : sert aussi à « Démarrer » de l'écran
  * Séance en cours en mode « prête » ; [openOnStarted] faux : l'écran, déjà affiché, passe en mode « en cours » sans
  * changer de page.
+ *
+ * Ticket 044 (ADR 007) : un démarrage en échec affiche « live_start_failed », sans navigation ni plantage ; la
+ * séance reste « prévue ». Une erreur de la navigation finale (écran détruit entre-temps) est signalée par le
+ * gestionnaire commun de `appScope`. [startSession] est remplaçable dans les tests.
  */
 @Composable
-private fun rememberStartSession(
+internal fun rememberStartSession(
     container: AppContainer,
     navController: NavHostController,
-    openOnStarted: Boolean = true
+    openOnStarted: Boolean = true,
+    startSession: suspend (Long) -> StartResult = { container.liveSession.start(it) }
 ): (Long) -> Unit {
     val context = LocalContext.current
     val otherMessage = stringResource(R.string.live_start_other)
@@ -894,10 +929,12 @@ private fun rememberStartSession(
     val start: (Long) -> Unit = { sessionId ->
         // I2 : démarrage dans la portée de l'appli, pour qu'il aille à son terme même si l'écran est quitté ou
         // recréé pendant l'écriture ; seule la navigation revient sur le thread principal.
-        container.appScope.launch {
-            val result = container.liveSession.start(sessionId)
+        container.appScope.launch(CoroutineName(START_SESSION)) {
+            val result = startOrNull(sessionId, startSession)
             withContext(Dispatchers.Main) {
                 when (result) {
+                    null -> Toast.makeText(context.applicationContext, failedMessage, Toast.LENGTH_LONG).show()
+
                     StartResult.Started -> if (openOnStarted) {
                         navController.navigate(liveRoute(sessionId)) { popUpTo(TopLevelDestination.HOME.route) }
                     }
@@ -926,4 +963,20 @@ private fun rememberStartSession(
             start(sessionId)
         }
     }
+}
+
+/** Nom du traitement de fond du démarrage d'une séance (ADR 007), visible dans `adb logcat -s FuelBackground`. */
+internal const val START_SESSION = "start-session"
+
+/**
+ * Démarrage protégé (ADR 007, `try/catch` ciblé) : `null` si [startSession] lève une exception, journalisée sans
+ * donnée personnelle. L'annulation est relancée, jamais avalée ; une `Error` remonte au gestionnaire commun.
+ */
+internal suspend fun startOrNull(sessionId: Long, startSession: suspend (Long) -> StartResult): StartResult? = try {
+    startSession(sessionId)
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    BackgroundErrors.log(START_SESSION, e)
+    null
 }

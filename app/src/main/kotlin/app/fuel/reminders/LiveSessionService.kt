@@ -12,6 +12,7 @@ import android.util.Log
 import androidx.annotation.VisibleForTesting
 import androidx.core.content.ContextCompat
 import app.fuel.FuelApplication
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.launch
 
 /**
@@ -29,7 +30,8 @@ class LiveSessionService : Service() {
         override fun run() {
             // Dès que l'autorisation est accordée, les alarmes exactes prennent le relais : la minuterie s'arrête.
             if (controller.scheduler.canScheduleExact()) return
-            container.appScope.launch { controller.fireDue() }
+            // Ticket 044 : une erreur à un tick est signalée sans plantage ; le tick suivant est déjà reprogrammé.
+            container.appScope.launch(CoroutineName(TICK_NAME)) { controller.fireDue() }
             handler.postDelayed(this, TIMER_PERIOD_MS)
         }
     }
@@ -46,7 +48,7 @@ class LiveSessionService : Service() {
         if (snapshot == null) {
             // Relancé par le système (START_STICKY) dans un nouveau processus : l'état est relu en base ; le
             // contrôleur met à jour ou arrête le service.
-            container.appScope.launch { controller.reschedule() }
+            container.appScope.launch(CoroutineName(RESTART_NAME)) { controller.reschedule() }
         }
         handler.removeCallbacks(tick)
         if (!controller.scheduler.canScheduleExact()) handler.postDelayed(tick, TIMER_PERIOD_MS)
@@ -90,6 +92,10 @@ class LiveSessionService : Service() {
     companion object {
         private const val TAG = "LiveSessionService"
         private const val TIMER_PERIOD_MS = 15_000L
+
+        /** Noms des traitements de fond du service (ADR 007), visibles dans `adb logcat -s FuelBackground`. */
+        internal const val TICK_NAME = "service-tick"
+        internal const val RESTART_NAME = "service-restart"
 
         /**
          * Vrai tant que le service tourne au premier plan dans ce processus. Remis à faux dès [stop] : un démarrage
