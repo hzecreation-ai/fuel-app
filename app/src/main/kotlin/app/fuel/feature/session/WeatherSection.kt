@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import app.fuel.R
+import java.time.ZoneId
 
 /** Actions météo de l'écran Nouvelle séance (ticket 011) ; vides par défaut (aperçus, tests de la saisie). */
 data class WeatherActions(
@@ -150,7 +151,7 @@ internal fun WeatherFetchSection(weather: WeatherFetch, actions: WeatherActions)
 
 /** Attribution exigée par la licence CC BY 4.0 d'Open-Meteo, affichée quand les valeurs viennent du service. */
 @Composable
-internal fun WeatherAttribution(url: String?, outdated: Boolean = false) {
+internal fun WeatherAttribution(url: String?, outdated: Boolean = false, window: ForecastWindow? = null) {
     val label = stringResource(R.string.weather_attribution)
     val text = buildAnnotatedString {
         if (url == null) {
@@ -165,10 +166,20 @@ internal fun WeatherAttribution(url: String?, outdated: Boolean = false) {
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-            stringResource(if (outdated) R.string.weather_departure_changed else R.string.weather_forecast_filled),
-            style = MaterialTheme.typography.bodyMedium
-        )
+        val summary = when {
+            outdated -> stringResource(R.string.weather_departure_changed)
+
+            window != null -> window.summary(ZoneId.systemDefault()).let { s ->
+                if (s.humidity == null) {
+                    stringResource(R.string.weather_window_no_humidity, s.from, s.to, s.temperatures)
+                } else {
+                    stringResource(R.string.weather_window, s.from, s.to, s.temperatures, s.humidity)
+                }
+            } + " " + stringResource(R.string.weather_window_means)
+
+            else -> stringResource(R.string.weather_forecast_filled)
+        }
+        Text(summary, style = MaterialTheme.typography.bodyMedium)
         Text(text, style = MaterialTheme.typography.bodySmall)
     }
 }

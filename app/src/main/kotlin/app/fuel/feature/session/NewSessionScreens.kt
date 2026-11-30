@@ -272,7 +272,9 @@ fun SessionFormContent(
             form.startTimeText,
             { text -> onEdit { it.copy(startTimeText = text) } },
             R.string.session_start_time,
-            keyboardType = KeyboardType.Text
+            keyboardType = KeyboardType.Text,
+            // Séance Intervals.icu sans heure : départ par défaut affiché (BUG-033 CA1).
+            helpRes = R.string.session_start_time_defaulted.takeIf { form.startTimeDefaulted }
         )
 
         SectionTitle(R.string.session_duration)
@@ -347,7 +349,14 @@ fun SessionFormContent(
         }
         // Valeurs venues du service : attribution ; départ modifié depuis ⇒ plus « AUTO », message (BUG-019).
         if (form.weatherFromForecast && form.weatherSource != WeatherSource.NONE) {
-            WeatherAttribution(weatherActions.attributionUrl, outdated = form.forecastOutdated)
+            WeatherAttribution(
+                weatherActions.attributionUrl,
+                outdated = form.forecastOutdated,
+                window = form.forecastWindow
+            )
+        } else if (form.weatherSource == WeatherSource.MANUAL) {
+            // Source de la météo toujours indiquée (BUG-033 CA3).
+            Text(stringResource(R.string.weather_source_manual), style = MaterialTheme.typography.bodyMedium)
         }
 
         if (state.engineErrors.isNotEmpty()) {

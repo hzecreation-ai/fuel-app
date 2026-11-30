@@ -6,6 +6,7 @@ import app.fuel.data.model.UserProfile
 import app.fuel.data.model.WeatherSource
 import app.fuel.engine.InputError
 import app.fuel.engine.IntensityLevel
+import app.fuel.network.weather.WeatherForecast
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -30,6 +31,19 @@ enum class SessionField {
     HUMIDITY
 }
 
+/**
+ * Prévision affichée sous la météo (BUG-033 CA3) : fenêtre départ → fin, écart des températures horaires, humidité
+ * moyenne. Les champs du formulaire gardent les moyennes (valeurs utilisées par le calcul).
+ */
+@Serializable
+data class ForecastWindow(
+    val startMillis: Long,
+    val endMillis: Long,
+    val minTemperatureCelsius: Double,
+    val maxTemperatureCelsius: Double,
+    val humidityPercent: Double?
+)
+
 /** Problème de format d'un champ (les bornes sont vérifiées par le moteur, cf. [fieldOf]). */
 enum class FieldIssue { REQUIRED, INVALID }
 
@@ -50,7 +64,9 @@ data class SessionPrefill(
     val distanceKm: Double? = null,
     val elevationGainM: Double? = null,
     val plannedWorkJoules: Double? = null,
-    val origin: SessionOriginInfo = SessionOriginInfo()
+    val origin: SessionOriginInfo = SessionOriginInfo(),
+    /** Heure de [startAtMillis] mise par défaut (événement sans heure, BUG-033) : à signaler. */
+    val startTimeDefaulted: Boolean = false
 )
 
 /**
@@ -87,8 +103,28 @@ data class SessionForm(
      */
     val startDateIso: String? = null,
     /** Durée et intensité au moment du pré-remplissage du travail prévu (BUG-024) ; voir [plannedWorkJoulesInUse]. */
-    val plannedWorkBasis: String? = null
+    val plannedWorkBasis: String? = null,
+    /** Fenêtre et écart de la prévision affichés (« Météo prévue de 10:00 à 12:30 : 18–24 °C, 60 % », BUG-033). */
+    val forecastWindow: ForecastWindow? = null,
+    /** Heure la plus chaude de la prévision : avertissement chaleur (BUG-033 CA2). */
+    val forecastPeakTemperature: Double? = null,
+    val forecastPeakHumidity: Double? = null,
+    /**
+     * Heure de départ mise par défaut (séance Intervals.icu sans heure, BUG-033 CA1) : message affiché tant que
+     * [startTimeText] la garde.
+     */
+    val defaultedStartTimeText: String? = null
 ) {
+    /** Départ par défaut toujours en place (séance Intervals.icu sans heure). */
+    val startTimeDefaulted: Boolean
+        get() = defaultedStartTimeText != null && defaultedStartTimeText == startTimeText
+
+    /**
+     * Fenêtre de la prévision (départ + durée) sous une forme comparable : changer le départ **ou la durée** rend la
+     * prévision périmée (BUG-019, BUG-033 CA3).
+     */
+    val weatherWindowKey: String get() = "$departureKey ${parseDuration().getOrNull()}"
+
     /** Ce dont dépend la cohérence du travail prévu : sport, mode, durée, IF, puissance moyenne, VI. */
     val intensityBasis: String
         get() = listOf(
@@ -117,7 +153,7 @@ data class SessionForm(
 
     /** Prévision récupérée pour un autre départ que celui saisi : valeurs gardées, mais plus `AUTO` (BUG-019). */
     val forecastOutdated: Boolean
-        get() = weatherFromForecast && forecastDeparture != null && forecastDeparture != departureKey
+        get() = weatherFromForecast && forecastDeparture != null && forecastDeparture != weatherWindowKey
 
     val weatherSource: WeatherSource
         get() = when {
@@ -138,12 +174,37 @@ data class SessionForm(
         temperatureText = formatDecimal(temperatureCelsius),
         humidityText = relativeHumidityPercent?.let(::formatDecimal).orEmpty(),
         weatherFromForecast = true,
-        forecastDeparture = departureKey
+        forecastDeparture = weatherWindowKey,
+        forecastWindow = null,
+        forecastPeakTemperature = null,
+        forecastPeakHumidity = null
     )
+
+    /**
+     * Prévision sur la fenêtre [startMillis] → [endMillis] (BUG-033) : moyennes dans les champs (besoins), écart et
+     * fenêtre pour l'affichage, heure la plus chaude pour l'avertissement chaleur.
+     */
+    fun withForecast(forecast: WeatherForecast, startMillis: Long, endMillis: Long): SessionForm =
+        withWeather(forecast.temperatureCelsius, forecast.relativeHumidityPercent).copy(
+            forecastWindow = ForecastWindow(
+                startMillis = startMillis,
+                endMillis = endMillis,
+                minTemperatureCelsius = forecast.minTemperatureCelsius,
+                maxTemperatureCelsius = forecast.peakTemperatureCelsius,
+                humidityPercent = forecast.relativeHumidityPercent
+            ),
+            forecastPeakTemperature = forecast.peakTemperatureCelsius,
+            forecastPeakHumidity = forecast.peakRelativeHumidityPercent
+        )
+
+    /** Fin de la séance (epoch ms) : départ + durée saisie (durée absente ⇒ départ seul). */
+    fun endAtMillis(startMillis: Long): Long =
+        startMillis + (parseDuration().getOrNull() ?: 0).toLong() * MILLIS_PER_MINUTE
 
     /** Ce qui ne doit pas avoir changé pendant une récupération de la météo pour en appliquer la réponse (BUG-020). */
     val weatherFetchKey: String
-        get() = listOf(departureKey, temperatureText, humidityText, weatherFromForecast.toString()).joinToString("|")
+        get() = listOf(weatherWindowKey, temperatureText, humidityText, weatherFromForecast.toString())
+            .joinToString("|")
 
     /** Trail : D+ saisi sans distance, donc inutilisé (message sous le champ, R8). */
     val elevationIgnored: Boolean
@@ -217,7 +278,10 @@ data class SessionForm(
             relativeHumidityPercent = parseDecimal(humidityText),
             sweatProfile = profile.sweatProfile,
             bodyMassKg = profile.weightKg,
-            plannedWorkJoules = plannedWorkJoulesInUse.takeIf { power }
+            plannedWorkJoules = plannedWorkJoulesInUse.takeIf { power },
+            // Heure la plus chaude : seulement si les valeurs sont celles de la prévision actuelle (BUG-033).
+            peakTemperatureCelsius = forecastPeakTemperature.takeIf { weatherSource == WeatherSource.AUTO },
+            peakRelativeHumidityPercent = forecastPeakHumidity.takeIf { weatherSource == WeatherSource.AUTO }
         )
     }
 
@@ -240,6 +304,7 @@ data class SessionForm(
 
     companion object {
         const val DEFAULT_RPE: Int = 5
+        private const val MILLIS_PER_MINUTE = 60_000L
 
         /** Modes proposés : IF et Pmoy + VI seulement pour le vélo avec une FTP dans le profil (CAL-1). */
         fun availableModes(sport: Sport, hasFtp: Boolean): List<IntensityMode> = if (sport == Sport.CYCLING && hasFtp) {
@@ -291,6 +356,7 @@ data class SessionForm(
                     startDateIso = date.takeIf { it.isAfter(today.plusDays(1)) }?.toString(),
                     startTimeText = start.toLocalTime().format(TIME_FORMAT)
                 )
+                if (prefill.startTimeDefaulted) form = form.copy(defaultedStartTimeText = form.startTimeText)
             }
             prefill.durationMinutes?.let {
                 form = form.copy(durationHoursText = (it / 60).toString(), durationMinutesText = (it % 60).toString())
@@ -358,4 +424,20 @@ data class SessionForm(
             else -> null
         }
     }
+}
+
+/** Textes de « Météo prévue de 10:00 à 12:30 : 18–24 °C, 60 % » (BUG-033 CA3). */
+data class ForecastWindowSummary(val from: String, val to: String, val temperatures: String, val humidity: String?)
+
+/** Heures dans le fuseau [zone] ; écart arrondi au degré (« 18–24 », une seule valeur s'il n'y a pas d'écart). */
+fun ForecastWindow.summary(zone: ZoneId): ForecastWindowSummary {
+    val time = DateTimeFormatter.ofPattern("HH:mm")
+    val low = SessionFormat.number(minTemperatureCelsius)
+    val high = SessionFormat.number(maxTemperatureCelsius)
+    return ForecastWindowSummary(
+        from = Instant.ofEpochMilli(startMillis).atZone(zone).format(time),
+        to = Instant.ofEpochMilli(endMillis).atZone(zone).format(time),
+        temperatures = if (low == high) low else "$low–$high",
+        humidity = humidityPercent?.let { SessionFormat.number(it) }
+    )
 }

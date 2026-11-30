@@ -2,7 +2,9 @@ package app.fuel.network.intervals
 
 import app.fuel.data.model.Sport
 import app.fuel.engine.IntensityLevel
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.format.DateTimeParseException
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -43,6 +45,8 @@ enum class MissingField { SPORT, DURATION, INTENSITY }
  * @property intensityFactor IF en fraction (0,72), normalisé depuis `icu_intensity` (pourcentage, D5).
  * @property level niveau équivalent (course, trail, ou vélo sans FTP dans le profil).
  * @property segments étapes à plat pour le mini-graphique de l'accueil (ticket 026) ; vide sans étapes.
+ * @property startTimeDefaulted événement sans heure : [start] vaut le jour à
+ * [PlannedWorkoutMapper.DEFAULT_START_TIME] (BUG-033), à signaler à l'utilisateur.
  */
 data class PlannedWorkout(
     val id: String,
@@ -60,7 +64,8 @@ data class PlannedWorkout(
     val trainingLoad: Int?,
     val carbsPerHour: Int?,
     val missing: Set<MissingField>,
-    val segments: List<WorkoutSegment> = emptyList()
+    val segments: List<WorkoutSegment> = emptyList(),
+    val startTimeDefaulted: Boolean = false
 )
 
 /** Correspondance `Event` → [PlannedWorkout] (table de l'ADR 004). Pure, testée sur fixtures. */
@@ -121,13 +126,19 @@ object PlannedWorkoutMapper {
             if (durationMinutes == null) add(MissingField.DURATION)
             if (intensity == null) add(MissingField.INTENSITY)
         }
+        val parsed = event.startDateLocal?.let(::parseLocal)
+        // Événement sans heure (date seule, ou minuit tel que l'enregistre Intervals.icu) : départ par défaut
+        // documenté, signalé à l'écran (BUG-033 CA1).
+        val timeMissing = parsed != null && parsed.toLocalTime() == LocalTime.MIDNIGHT
+        val start = if (timeMissing) parsed?.toLocalDate()?.atTime(DEFAULT_START_TIME) else parsed
         return PlannedWorkout(
             id = event.id?.toString().orEmpty(),
             name = event.name?.trim()?.takeIf { it.isNotEmpty() },
             category = event.category,
             typeLabel = event.type,
             sport = sport,
-            start = event.startDateLocal?.let(::parseLocal),
+            start = start,
+            startTimeDefaulted = start != null && timeMissing,
             durationMinutes = durationMinutes,
             intensityFactor = intensity?.takeIf { sport == Sport.CYCLING },
             level = intensity?.let(::levelOf),
@@ -145,8 +156,19 @@ object PlannedWorkoutMapper {
         )
     }
 
+    /** Heure de départ retenue pour un événement sans heure (BUG-033) : 09:00, heure locale. */
+    val DEFAULT_START_TIME: LocalTime = LocalTime.of(9, 0)
+
+    private const val DATE_ONLY_LENGTH = 10
+
+    /** `2026-11-26T09:30:00[.000][Z]` ; date seule `2026-11-27` ⇒ minuit (sans heure). */
     private fun parseLocal(text: String): LocalDateTime? = try {
-        LocalDateTime.parse(text.trim().removeSuffix("Z").take(19))
+        val trimmed = text.trim().removeSuffix("Z")
+        if (trimmed.length == DATE_ONLY_LENGTH) {
+            LocalDate.parse(trimmed).atStartOfDay()
+        } else {
+            LocalDateTime.parse(trimmed.take(19))
+        }
     } catch (e: DateTimeParseException) {
         null
     }

@@ -93,8 +93,11 @@ object SessionEditing {
         val auto = session.weatherSource == WeatherSource.AUTO
         return base.copy(
             weatherFromForecast = auto,
-            // Prévision liée au départ enregistré : déplacer le départ la rend « plus AUTO » (BUG-019).
-            forecastDeparture = base.departureKey.takeIf { auto },
+            // Prévision liée au départ et à la durée enregistrés : les changer la rend « plus AUTO » (BUG-019, BUG-033).
+            forecastDeparture = base.weatherWindowKey.takeIf { auto },
+            // Heure la plus chaude gardée dans l'entrée moteur : même calcul tant que rien ne change (BUG-033).
+            forecastPeakTemperature = request.peakTemperatureCelsius.takeIf { auto },
+            forecastPeakHumidity = request.peakRelativeHumidityPercent.takeIf { auto },
             plannedWorkBasis = base.plannedWorkJoules?.let { base.intensityBasis }
         )
     }

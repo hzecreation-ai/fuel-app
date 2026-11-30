@@ -60,7 +60,10 @@ data class SessionRequest(
     val sweatProfile: app.fuel.data.model.SweatProfile? = null,
     val bodyMassKg: Double? = null,
     val plannedWorkJoules: Double? = null,
-    val formatVersion: Int = FORMAT_VERSION
+    val formatVersion: Int = FORMAT_VERSION,
+    /** Heure la plus chaude de la prévision (BUG-033) : avertissement chaleur seulement ; `null` sinon. */
+    val peakTemperatureCelsius: Double? = null,
+    val peakRelativeHumidityPercent: Double? = null
 ) {
     /** Calcul « vélo avec puissance » (CAL-1) plutôt que méthode sans capteur (CAL-2). */
     val usesPower: Boolean get() = sport == Sport.CYCLING && intensityMode in POWER_MODES
@@ -173,7 +176,9 @@ class SessionCalculator(val parameters: EngineParameters = EngineParameters.DEFA
             temperatureCelsius = request.temperatureCelsius,
             relativeHumidityPercent = request.relativeHumidityPercent,
             sweatProfile = request.sweatProfile?.let { EngineSweatProfile.valueOf(it.name) },
-            bodyMassKg = request.bodyMassKg
+            bodyMassKg = request.bodyMassKg,
+            peakTemperatureCelsius = request.peakTemperatureCelsius,
+            peakRelativeHumidityPercent = request.peakRelativeHumidityPercent
         )
 
     /**

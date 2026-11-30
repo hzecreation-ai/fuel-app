@@ -10,6 +10,7 @@ import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.network.weather.ForecastCoverage
 import app.fuel.network.weather.WeatherProvider
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineDispatcher
@@ -90,13 +91,16 @@ class SessionPrecalculator(
                     located = true
                 }
                 val position = here ?: continue
-                val forecast = provider.forecastAt(
+                // Même fenêtre départ → fin que « Récupérer la météo » (BUG-033).
+                val endMillis = form.endAtMillis(startMillis)
+                val forecast = provider.forecastFor(
                     position.latitude,
                     position.longitude,
-                    Instant.ofEpochMilli(startMillis)
+                    Instant.ofEpochMilli(startMillis),
+                    Duration.ofMillis(endMillis - startMillis)
                 )
                 if (forecast !is NetworkResult.Success) continue
-                form = form.withWeather(forecast.value.temperatureCelsius, forecast.value.relativeHumidityPercent)
+                form = form.withForecast(forecast.value, startMillis, endMillis)
             }
             val outcome = form.toRequest(profile)?.let(calculator::calculate)
             if (outcome is SessionOutcome.Success) {

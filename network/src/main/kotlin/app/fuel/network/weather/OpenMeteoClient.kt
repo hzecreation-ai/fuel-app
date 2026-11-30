@@ -55,14 +55,22 @@ class OpenMeteoClient(
         latitude: Double,
         longitude: Double,
         startAt: Instant
+    ): NetworkResult<WeatherForecast> = forecastFor(latitude, longitude, startAt, Duration.ZERO)
+
+    override suspend fun forecastFor(
+        latitude: Double,
+        longitude: Double,
+        startAt: Instant,
+        duration: Duration
     ): NetworkResult<WeatherForecast> {
         if (!latitude.isFinite() || latitude !in -90.0..90.0 || !longitude.isFinite() || longitude !in -180.0..180.0) {
             return NetworkResult.Failure(NetworkError.InvalidRequest)
         }
+        // Horizon jugé sur le départ (BUG-022) : départ passé ou trop lointain ⇒ aucune requête (BUG-033 CA4).
         if (coverage(startAt) != ForecastCoverage.COVERED) return NetworkResult.Failure(NetworkError.NoData)
-        val hoursAhead = hoursAhead(startAt)
-        // +1 pour inclure le créneau visé (l'heure courante est l'indice 0), +1 de marge d'horloge.
-        val forecastHours = (hoursAhead + 2).coerceIn(1, MAX_FORECAST_HOURS)
+        val endAt = startAt.plus(if (duration.isNegative) Duration.ZERO else duration)
+        // +1 pour inclure le dernier créneau de la fenêtre (l'heure courante est l'indice 0), +1 de marge d'horloge.
+        val forecastHours = (hoursAhead(endAt) + 2).coerceIn(1, MAX_FORECAST_HOURS)
 
         return httpClient.safeGet(
             url = baseUrl,
@@ -75,25 +83,30 @@ class OpenMeteoClient(
                 parameter("past_hours", PAST_HOURS)
                 parameter("forecast_hours", forecastHours)
             }
-        ) { body -> pick(HttpClientFactory.json.decodeFromString<ForecastResponse>(body), startAt) }
+        ) { body -> pick(HttpClientFactory.json.decodeFromString<ForecastResponse>(body), startAt, endAt) }
     }
 
-    private fun pick(response: ForecastResponse, startAt: Instant): NetworkResult<WeatherForecast> {
+    private fun pick(response: ForecastResponse, startAt: Instant, endAt: Instant): NetworkResult<WeatherForecast> {
         val hourly = response.hourly ?: return NetworkResult.Failure(NetworkError.InvalidResponse)
         val size = hourly.time.size
         if (hourly.temperature.size != size || hourly.humidity.size != size) {
             return NetworkResult.Failure(NetworkError.InvalidResponse)
         }
-        // Créneau le plus proche du départ, à ±30 min au plus (le plus tôt en cas d'égalité).
-        val start = startAt.epochSecond
-        val index = hourly.time.indices
-            .filter { abs(hourly.time[it] - start) <= HALF_HOUR.seconds }
-            .minByOrNull { abs(hourly.time[it] - start) }
+        val slots = hourly.time.indices.map {
+            HourlySlot(hourly.time[it], hourly.temperature[it], hourly.humidity[it]?.takeIf { h -> h in 0.0..100.0 })
+        }
+        return if (endAt == startAt) atStart(slots, startAt.epochSecond) else WeatherWindow.of(slots, startAt, endAt)
+    }
+
+    /** Départ seul : créneau le plus proche, à ±30 min au plus (le plus tôt en cas d'égalité). */
+    private fun atStart(slots: List<HourlySlot>, start: Long): NetworkResult<WeatherForecast> {
+        val slot = slots
+            .filter { abs(it.time - start) <= HALF_HOUR.seconds }
+            .minByOrNull { abs(it.time - start) }
             ?: return NetworkResult.Failure(NetworkError.NoData)
         // Les derniers créneaux de l'horizon peuvent être `null` (modèles pas encore disponibles).
-        val temperature = hourly.temperature[index] ?: return NetworkResult.Failure(NetworkError.NoData)
-        val humidity = hourly.humidity[index]?.takeIf { it in 0.0..100.0 }
-        return NetworkResult.Success(WeatherForecast(temperature, humidity, Instant.ofEpochSecond(hourly.time[index])))
+        val temperature = slot.temperature ?: return NetworkResult.Failure(NetworkError.NoData)
+        return NetworkResult.Success(WeatherForecast(temperature, slot.humidity, Instant.ofEpochSecond(slot.time)))
     }
 
     @Serializable
