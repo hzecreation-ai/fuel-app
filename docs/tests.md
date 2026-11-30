@@ -1434,3 +1434,21 @@ Suite complète `spotlessCheck lint test assembleDebug` : verte (détail dans la
 
 - Essai sur appareil (S25) : boîte d'autorisation réelle, rappels, écran prêt en plein soleil, bascule prêt ⇒ en cours, vraie rotation et vraie mort du processus (option « Ne pas conserver les activités »).
 - Cas limite non joignable par l'interface aujourd'hui : prises effacées pendant que l'écran prêt est affiché (l'écran Horaires ne mène pas au Ravito) ⇒ la carte afficherait « Plus de prise prévue » et « Démarrer » lancerait la séance sans prises (CA3 n'est pas revérifié au démarrage).
+
+## 28. Tutoiement dans toute l'appli (041) — CA1 à CA5
+
+### 27.1 Cas de test
+
+| ID | Vérification | Moyen | Résultat (30/11/2026) |
+|---|---|---|---|
+| Q-TU1 | Aucun « vous / votre / vos » dans les textes | `grep -rniE "\b(vous\|votre\|vos)\b"` sur `app/src`, `data/src` (XML, Kotlin, tests) | OK : seule une assertion négative héritée (« Calculez vos glucides » absent, 038) |
+| Q-TU2 | Aucun impératif en « -ez » restant dans `res/values` | grep des mots en `ez` | OK |
+| Q-TU3 | Relecture des 140 textes : conjugaison (« Crées-en », « Ajoutes-en »), accords, sens inchangé (santé, prises manquées, hyponatrémie) | relecture du diff | OK, aucune faute |
+| Q-TU4 | Boutons et titres à l'infinitif, notifications neutres (« Boire ~x mL ») inchangés | relecture | OK (choix documenté dans `principes.md`) |
+| Q-TU5 | Non-troncature à 360 dp, notifications ≤ 40 caractères | tests existants + captures `TutoiementCaptureTest` | OK |
+| Q-TU6 | Tests mis à jour (prises manquées, « Appuie pour calculer ») | `./gradlew test` | OK |
+
+### 27.2 Non vérifié
+
+- Aucun essai sur appareil (S25).
+- Réacceptation de l'avertissement santé (`HealthDisclaimer.CURRENT_VERSION` non incrémentée) : à trancher par le porteur.

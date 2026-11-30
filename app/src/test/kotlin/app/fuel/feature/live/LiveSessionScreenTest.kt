@@ -142,7 +142,7 @@ class LiveSessionScreenTest {
             LiveFixtures.intake(3, 40)
         )
         show(ui(intakes = intakes))
-        composeRule.onNodeWithText("2 prises manquées — ne pas rattraper, reprenez au rythme prévu").assertExists()
+        composeRule.onNodeWithText("2 prises manquées — ne rattrape pas, reprends au rythme prévu").assertExists()
     }
 
     @Test

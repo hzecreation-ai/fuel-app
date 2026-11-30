@@ -32,7 +32,7 @@
     <string name="record_origin_manual">Origine : saisie manuelle</string>
     <string name="record_origin_intervals">Origine : Intervals.icu — %1$s</string>
     <string name="record_origin_intervals_unnamed">Origine : Intervals.icu</string>
-    <string name="record_not_started_text">Séance prévue, jamais démarrée dans l\'appli. Faite quand même ? Enregistrez-la, puis cochez les prises faites.</string>
+    <string name="record_not_started_text">Séance prévue, jamais démarrée dans l\'appli. Faite quand même ? Enregistre-la, puis coche les prises faites.</string>
     <string name="record_mark_done">Enregistrer comme faite</string>
     <string name="record_abandoned_text">Séance interrompue (reprise impossible sur ce téléphone).</string>
 

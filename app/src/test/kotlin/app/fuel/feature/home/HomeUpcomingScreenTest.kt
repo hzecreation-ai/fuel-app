@@ -117,13 +117,13 @@ class HomeUpcomingScreenTest {
 
         val tile = composeRule.onNodeWithContentDescription("Sortie longue Z2", substring = true)
         assertEquals(
-            "vélo, 2 h 30, Sortie longue Z2, profil non détaillé. Demain 9 h 30. Appuyer pour calculer.",
+            "vélo, 2 h 30, Sortie longue Z2, profil non détaillé. Demain 9 h 30. Appuie pour calculer.",
             tile.description().replaceFirstChar { it.lowercase() }
         )
         tile.assertHasClickAction().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
         // 022 CA2 : aucun chiffre de glucides, d'eau ni de sodium ; 026 : origine annoncée par l'en-tête seulement.
         val units = Regex("""\d\s*(g|mL|mg)\b""")
-        composeRule.onAllNodesWithContentDescription("Appuyer pour", substring = true)
+        composeRule.onAllNodesWithContentDescription("Appuie pour", substring = true)
             .fetchSemanticsNodes()
             .forEach { node ->
                 val description = node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString()

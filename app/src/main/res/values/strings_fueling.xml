@@ -27,24 +27,24 @@
 
 
     <!-- Plan -->
-    <string name="fueling_plan">Votre plan</string>
-    <string name="fueling_plan_empty">Le plan est vide : proposez un plan ou ajoutez des produits.</string>
+    <string name="fueling_plan">Ton plan</string>
+    <string name="fueling_plan_empty">Le plan est vide : propose un plan ou ajoute des produits.</string>
     <string name="fueling_propose">Proposer un plan</string>
-    <string name="fueling_propose_help">À partir de vos produits favoris. Remplace le plan en cours.</string>
+    <string name="fueling_propose_help">À partir de tes produits favoris. Remplace le plan en cours.</string>
     <string name="fueling_issues">La proposition n\'atteint pas tout :</string>
     <string name="fueling_quantity">× %1$s</string>
     <string name="fueling_quantity_ml">%1$s mL</string>
-    <string name="fueling_short_session_drink">Sortie courte : pas de plan de boisson imposé, buvez selon la soif.</string>
+    <string name="fueling_short_session_drink">Sortie courte : pas de plan de boisson imposé, bois selon la soif.</string>
     <string name="fueling_line_values">%1$s g de glucides au total</string>
     <string name="fueling_increase">Ajouter %1$s</string>
     <string name="fueling_decrease">Retirer %1$s</string>
 
     <string name="fueling_add_title">Ajouter des produits</string>
-    <string name="fueling_add_help">Vos produits, favoris en premier. Gérez la liste dans l\'onglet Produits.</string>
+    <string name="fueling_add_help">Tes produits, favoris en premier. Gère la liste dans l\'onglet Produits.</string>
     <!-- Ticket 029 : les modèles (génériques) ne s'ajoutent pas à un plan. -->
-    <string name="fueling_no_own_product">Vous n\'avez pas encore de produit à vous. Les modèles de l\'appli ne s\'ajoutent pas à un plan : leurs valeurs moyennes fausseraient le calcul.</string>
+    <string name="fueling_no_own_product">Tu n\'as pas encore de produit à toi. Les modèles de l\'appli ne s\'ajoutent pas à un plan : leurs valeurs moyennes fausseraient le calcul.</string>
     <string name="fueling_create_first_product">Créer mon premier produit</string>
-    <string name="fueling_model_line_warning">Produit modèle : remplacez-le par un de vos produits</string>
+    <string name="fueling_model_line_warning">Produit modèle : remplace-le par un de tes produits</string>
     <string name="fueling_add">Ajouter</string>
     <string name="fueling_add_product">Ajouter %1$s au plan</string>
 
@@ -54,8 +54,8 @@
     <!-- BUG-031 : produits modifiés depuis l'enregistrement du plan. -->
     <string name="fueling_products_changed">Des produits de ce plan ont été modifiés depuis son enregistrement. Le plan affiché utilise déjà les nouvelles valeurs.</string>
     <string name="fueling_products_update">Mettre à jour le plan avec les nouvelles valeurs</string>
-    <string name="fueling_write_failed">L\'enregistrement a échoué. Le plan est conservé : réessayez.</string>
-    <string name="fueling_no_favorite">Aucun favori : mettez des produits en favori dans l\'onglet Produits.</string>
+    <string name="fueling_write_failed">L\'enregistrement a échoué. Le plan est conservé : réessaie.</string>
+    <string name="fueling_no_favorite">Aucun favori : mets des produits en favori dans l\'onglet Produits.</string>
     <string name="fueling_templates">Modèles</string>
     <string name="fueling_save_template">Enregistrer comme modèle</string>
     <string name="fueling_apply_template">Utiliser un modèle</string>
@@ -63,7 +63,7 @@
     <string name="fueling_template_name_hint">Ex. : Sortie longue 3 h</string>
     <string name="fueling_template_orphan_note">Les produits supprimés de la bibliothèque ne sont pas repris dans un modèle.</string>
     <string name="fueling_template_saved">Modèle enregistré.</string>
-    <string name="fueling_template_applied">Modèle appliqué : pensez à enregistrer le plan.</string>
+    <string name="fueling_template_applied">Modèle appliqué : pense à enregistrer le plan.</string>
     <string name="fueling_template_item">%1$s (%2$s, %3$s)</string>
     <string name="fueling_template_no_scaling">Les quantités du modèle sont reprises telles quelles, sans adaptation à la durée de cette séance.</string>
     <plurals name="fueling_template_skipped">
@@ -79,7 +79,7 @@
     <string name="fueling_warnings_count">À savoir (%1$d) :</string>
     <string name="fueling_item_warning">%1$s : %2$s</string>
     <string name="fueling_excess_title">Ce plan dépasse des limites</string>
-    <string name="fueling_excess_text">Vérifiez avant d\'enregistrer :</string>
+    <string name="fueling_excess_text">Vérifie avant d\'enregistrer :</string>
     <string name="fueling_excess_confirm">Enregistrer quand même</string>
     <string name="fueling_excess_cancel">Ajuster le plan</string>
     <string name="fueling_cannot_save">Le plan ne peut pas être enregistré tant qu\'il n\'est pas corrigé.</string>
@@ -98,10 +98,10 @@
     <string name="fueling_unsaved_discard">Quitter</string>
 
     <!-- Raisons d'échec de « Proposer un plan » (ProposalIssue). -->
-    <string name="proposal_issue_no_carb_favorite">Vos favoris n\'apportent pas de glucides : mettez aussi un gel, une barre ou une boisson sucrée en favori.</string>
+    <string name="proposal_issue_no_carb_favorite">Tes favoris n\'apportent pas de glucides : mets aussi un gel, une barre ou une boisson sucrée en favori.</string>
     <string name="proposal_issue_carb_target_not_reached">Glucides hors de la cible à ± 10 %% : unités trop grosses, ou plafond atteint (%1$s g/h, eau, sodium).</string>
-    <string name="proposal_issue_carb_target_above_soft_cap">Votre cible dépasse %1$s g/h : la proposition s\'arrête à %1$s g/h.</string>
-    <string name="proposal_issue_no_drink_favorite">Aucun de vos favoris n\'est une boisson : mettez une boisson en favori pour couvrir l\'eau.</string>
+    <string name="proposal_issue_carb_target_above_soft_cap">Ta cible dépasse %1$s g/h : la proposition s\'arrête à %1$s g/h.</string>
+    <string name="proposal_issue_no_drink_favorite">Aucun de tes favoris n\'est une boisson : mets une boisson en favori pour couvrir l\'eau.</string>
     <string name="proposal_issue_water_target_not_reached">Eau hors de la cible à ± 10 % : bidons trop gros, plafond conseillé ou glucides des boissons.</string>
     <string name="proposal_issue_sodium_target_not_reached">Sodium sous la cible : aucun favori ne permet de le compléter.</string>
     <string name="proposal_issue_unit_limit_reached">Nombre maximal de produits atteint pour la proposition.</string>
