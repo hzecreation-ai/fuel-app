@@ -30,7 +30,7 @@ import app.fuel.ui.theme.LocalFuelPalette
 internal val FEELING_ICON_SIZE: Dp = 32.dp
 
 /**
- * Émoticône (ou pictogramme d'estomac) d'un niveau du ressenti, au trait, dans une seule couleur de la palette
+ * Émoticône d'un niveau du ressenti, au trait, dans une seule couleur de la palette
  * validée (vert sapin, ou sa couleur « sur » quand la tuile est choisie). Décorative : le libellé est toujours écrit
  * à côté, la couleur ne porte jamais seule l'information.
  */

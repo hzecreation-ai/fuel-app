@@ -1374,7 +1374,7 @@ Suite complète `spotlessCheck lint test assembleDebug` : **verte**. 1 215 tests
 - **Mentions** : aucune mention d'IA dans le diff ni dans les messages de commit.
 
 Remarques sans fiche de bug (à trancher par le porteur ou le designer) :
-- **Pictogramme « Rien à signaler »** (`ic_feeling_digestion_1.xml`) : à 32 dp, l'estomac vide ressemble à une flèche « actualiser ». Il serait plus lisible avec un signe de calme.
+- **Pictogramme « Rien à signaler »** (`ic_feeling_digestion_1.xml`) : remarque **périmée**. Le ticket 042 a supprimé les pictogrammes d'estomac : la digestion reprend désormais les visages de la forme (voir § 27).
 - **Contrôles d'import assouplis** :
   - un fichier au format 1 sans `energy` (ou avec `energy: null`) est maintenant accepté (forme vide), alors qu'il était refusé avant ;
   - au format 2, un ressenti dont les 4 notes sont nulles est accepté. La séance n'est alors plus « Ressenti à noter » et affiche 3 « Non noté ».
@@ -1479,3 +1479,31 @@ Suite complète `spotlessCheck lint test assembleDebug` : **verte**. 1 246 tests
 
 ### 27.2 Non vérifié / à faire
 - Essai sur le S25 : réseau lent ou mode avion, option « Ne pas conserver les activités », lisibilité de l'indicateur animé en plein soleil.
+## 29. Digestion illustrée par les visages de la forme (042) — CA1 à CA4
+
+Revue de code et QA du 30/11/2026, en une seule passe, sur `feature/042-digestion-emoticones` (b844715).
+
+Aucun test ajouté par la QA : `FeedbackScalesTest` vérifie déjà la correspondance exacte des 4 niveaux et l'absence d'émoticône hors échelle. Le test du 034 « aucune émoticône partagée » est restreint à effort et forme, mais pas affaibli : il vérifie maintenant toute la liste de la digestion au lieu du seul niveau 1. L'unicité à l'intérieur de chaque question est conservée.
+
+### 27.1 Cas vérifiés
+
+| Id | Cas | Attendu | Statut |
+|---|---|---|---|
+| Q-DG01 | niveaux 1 → 4 de la digestion | `ic_feeling_form_4` (sourire), `_3` (neutre), `_2` (bouche vers le bas), `_1` (tête penchée) : progression de serein à mal en point ; « Très forte » (`_5`) non repris | passe (`FeedbackScalesTest`) |
+| Q-DG02 | niveau 0 ou 5, valeur nulle | aucune émoticône | passe (`FeedbackScalesTest`) |
+| Q-DG03 | formulaire, liste, fiche (clair et sombre, 360 dp) | mêmes visages, vert sapin, aucun rouge, libellés entiers (BUG-050) | passe (captures `042-*` régénérées et relues) |
+| Q-DG04 | ancien ressenti (« ancienne échelle ») dans la liste et la fiche | pas d'émoticône pour la digestion, libellé « Bon (ancienne échelle) » | passe (captures `042-fiche-ancien-*`, `042-liste-*` ; `FeelingDisplay.LegacyComfort` n'a pas d'icône) |
+| Q-DG05 | références à `ic_feeling_digestion_*` | aucune dans le code, les tests et les ressources (seules la fiche 042 et une remarque périmée du § 26 les nomment) | passe |
+
+Suite complète `spotlessCheck lint test assembleDebug` : **verte**, aucun échec.
+
+### 27.2 Remarques
+
+- Le même visage sert à deux réponses de sens différent : « Normale » (forme) et « Gêne légère » (digestion), « Forte » et « Rien à signaler ». C'est le choix voulu par le porteur (page homogène) ; le libellé reste toujours écrit à côté.
+- Le § 26.2 compte « 14 vecteurs » d'émoticônes : il en reste 10 depuis le 042.
+- La fiche 034 (§ « Digestion : pictogramme de ventre ou d'estomac ») décrit l'état avant le 042 : c'est un historique, non modifié.
+
+### 27.3 Non vérifié / à faire
+
+- Aucun essai sur appareil (S25).
+- Captures `docs/captures/042-*.png` à valider par le porteur.

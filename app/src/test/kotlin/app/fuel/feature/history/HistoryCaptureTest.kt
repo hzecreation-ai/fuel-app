@@ -30,7 +30,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Captures du ressenti et de l'historique (`docs/captures/034-*.png`, ticket 034 ; à l'origine 016) : formulaire vide et
+ * Captures du ressenti et de l'historique (`docs/captures/042-*.png`, ticket 042 ; à l'origine 016, puis 034) : formulaire vide et
  * rempli, liste et fiche (ressenti récent et ancien), en clair et en sombre, à 360 dp de large. Ignoré sauf si `FUEL_CAPTURES_DIR` est définie.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -146,7 +146,7 @@ class HistoryCaptureTest {
     @Test
     fun `feedback form after the session, nothing preselected`() {
         show { FeedbackContent(FeedbackUi(loading = false, record = ride.copy(feedback = null)), afterSession = true) }
-        both("034-ressenti")
+        both("042-ressenti")
     }
 
     @Test
@@ -161,7 +161,7 @@ class HistoryCaptureTest {
                 afterSession = true
             )
         }
-        both("034-ressenti-rempli")
+        both("042-ressenti-rempli")
     }
 
     @Test
@@ -175,18 +175,18 @@ class HistoryCaptureTest {
                 )
             )
         }
-        both("034-liste")
+        both("042-liste")
     }
 
     @Test
     fun `session record`() {
         show { SessionRecordContent(SessionRecordUi(loading = false, record = ride)) }
-        both("034-fiche")
+        both("042-fiche")
     }
 
     @Test
     fun `session record with an old feedback`() {
         show { SessionRecordContent(SessionRecordUi(loading = false, record = trail)) }
-        both("034-fiche-ancien")
+        both("042-fiche-ancien")
     }
 }
