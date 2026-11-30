@@ -15,7 +15,8 @@ object PlannedSessionStart {
      */
     fun canStart(item: PlannedSession, today: LocalDate, zone: ZoneId = ZoneId.systemDefault()): Boolean {
         val session = item.session
-        if (!item.hasPlan || !item.hasSchedule || item.scheduleOutdated) return false
+        // Même règle que la coche de « Horaires » (ticket 047).
+        if (PlannedSessionSteps.schedule(item) != StepState.DONE) return false
         if (session.status != SessionStatus.PLANNED) return false
         return !Instant.ofEpochMilli(session.plannedStartAt).atZone(zone).toLocalDate().isBefore(today)
     }

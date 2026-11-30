@@ -49,6 +49,11 @@ data class FuelPalette(
     val belowTargetContainer: Color,
     val error: Color,
     /**
+     * État « dans la cible » (`principes.md`) ; ticket 047 : coche verte d'une étape faite (« Ravito », « Horaires »).
+     * Toujours doublée d'un libellé lu à voix haute.
+     */
+    val inTarget: Color,
+    /**
      * Statut « Terminée » d'une séance Intervals.icu (ticket 045) : texte [done] sur pastille [doneContainer], bleu
      * indigo distinct des états de cible, de l'ambre « ravito » et des teintes d'icônes. Toujours doublé du mot.
      */
@@ -75,6 +80,7 @@ private val LightPalette = FuelPalette(
     belowTarget = Color(0xFF7A5200),
     belowTargetContainer = Color(0xFFFBEFD6),
     error = Color(0xFFB3261E),
+    inTarget = Color(0xFF1E6B3A),
     done = Color(0xFF3A4A9F),
     doneContainer = Color(0xFFE1E5FF),
     iconTeal = Color(0xFF00677F),
@@ -97,6 +103,7 @@ private val DarkPalette = FuelPalette(
     belowTarget = Color(0xFFF2C14E),
     belowTargetContainer = Color(0xFF3A2C00),
     error = Color(0xFFFFB4AB),
+    inTarget = Color(0xFF7DD99A),
     done = Color(0xFFB4C0FF),
     doneContainer = Color(0xFF28316A),
     iconTeal = Color(0xFF6FCFEA),

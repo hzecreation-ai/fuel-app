@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ticket 047 : boutons « Ravito » et « Horaires » de la carte d'une séance prévue, avec leur état. -->
+    <string name="home_step_plan">Ravito</string>
+    <string name="home_step_schedule">Horaires</string>
+    <string name="home_step_done">fait</string>
+    <string name="home_step_pending">en attente</string>
+    <!-- Lu à voix haute : « Ravito : fait. Vélo · lun. 30 nov. 17:30 · 3 h ». -->
+    <string name="home_step_for">%1$s : %2$s. %3$s</string>
+</resources>

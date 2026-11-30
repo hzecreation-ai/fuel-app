@@ -5,7 +5,6 @@
     <string name="home_planned_title">Séances prévues</string>
     <string name="home_planned_item">%1$s · %2$s · %3$s</string>
     <string name="home_compose">Composer le ravito</string>
-    <string name="home_compose_for">Composer le ravito : %1$s</string>
 
     <string name="fueling_title">Composer le ravito</string>
     <string name="fueling_not_found">Cette séance n\'existe plus.</string>

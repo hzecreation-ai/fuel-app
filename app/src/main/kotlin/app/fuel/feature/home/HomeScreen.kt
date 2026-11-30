@@ -4,12 +4,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -48,7 +45,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -286,7 +282,7 @@ data class HomeActions(
 
 /**
  * Accueil (architecture §7, maquette 022, revu au ticket 031) : séances à venir Intervals.icu en vignettes (026,
- * sans calcul affiché), séances prévues avec les icônes de leur plan ou l'invitation « Composer le ravito » et leur
+ * sans calcul affiché), séances prévues avec les icônes de leur plan, « Ravito » et « Horaires » (047) et leur
  * origine, modèles, puis le bouton « Nouvelle séance » (ticket 038 : plus d'accès rapides, produits et historique
  * passent par les onglets). Tirer pour rafraîchir recharge les séances Intervals.icu. La séance en cours (ticket 015)
  * vient en tête. Bouton flottant « + » en bas à droite (ticket 033), masqué tant que « Nouvelle séance » est visible
@@ -511,11 +507,9 @@ private fun PlannedSessionCard(
                     }
                 }
             }
-            if (item.hasPlan) {
-                PlannedWithPlan(item, summary, onCompose, onSchedule)
-            } else {
-                PlannedWithoutPlan(session.id, summary, onCompose)
-            }
+            PlanState(item)
+            // Ticket 047 : « Ravito » et « Horaires », même style, avec leur état (remplacent aussi l'invitation 031).
+            PlannedStepButtons(item, summary, onCompose, onSchedule)
             // Ticket 023 : formulaire pré-rempli (mise à jour sur la même séance) ; suppression confirmée (CA7).
             val editAction = stringResource(R.string.session_edit_for, summary)
             val deleteAction = stringResource(R.string.session_delete_for, summary)
@@ -542,22 +536,23 @@ private fun PlannedSessionCard(
 }
 
 /**
- * Séance prévue avec un plan (ticket 031, CA1) : icônes des produits du plan (repli sur « Plan de ravito prêt » si
- * aucun n'est lisible), puis « Modifier le ravito » et « Horaires des prises » (ticket 014).
+ * État du plan d'une séance prévue (ticket 031, CA1) : icônes des produits du plan (repli sur « Plan de ravito prêt »
+ * si aucun n'est lisible), « Pas encore de plan de ravito » sans plan, et « Horaires des prises à recalculer »
+ * (ticket 023).
  */
 @Composable
-private fun PlannedWithPlan(
-    item: PlannedSession,
-    summary: String,
-    onCompose: (Long) -> Unit,
-    onSchedule: (Long) -> Unit
-) {
+private fun PlanState(item: PlannedSession) {
     val palette = LocalFuelPalette.current
-    val id = item.session.id
-    if (item.plan.isNotEmpty()) {
-        PlanIconsRow(item.plan)
-    } else {
-        Text(
+    when {
+        !item.hasPlan -> Text(
+            stringResource(R.string.home_plan_none),
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.onSurfaceVariant
+        )
+
+        item.plan.isNotEmpty() -> PlanIconsRow(item.plan)
+
+        else -> Text(
             stringResource(R.string.home_plan_ready),
             style = MaterialTheme.typography.bodyMedium,
             color = palette.onSurfaceVariant
@@ -570,53 +565,6 @@ private fun PlannedWithPlan(
             color = palette.onSurface
         )
     }
-    val editPlan = stringResource(R.string.home_edit_plan_for, summary)
-    val scheduleAction = stringResource(R.string.home_schedule_for, summary)
-    val colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.primary)
-    val border = BorderStroke(1.dp, palette.primary)
-    // Même hauteur pour les deux boutons, même si un libellé passe sur deux lignes.
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
-        OutlinedButton(
-            onClick = { onCompose(id) },
-            colors = colors,
-            border = border,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .heightIn(min = 48.dp)
-                .semantics { contentDescription = editPlan }
-        ) { Text(stringResource(R.string.home_edit_plan), textAlign = TextAlign.Center) }
-        OutlinedButton(
-            onClick = { onSchedule(id) },
-            colors = colors,
-            border = border,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .heightIn(min = 48.dp)
-                .semantics { contentDescription = scheduleAction }
-        ) { Text(stringResource(R.string.home_schedule), textAlign = TextAlign.Center) }
-    }
-}
-
-/** Séance prévue sans plan (ticket 031, CA1) : invitation « Composer le ravito », en ambre (réservé au ravito). */
-@Composable
-private fun PlannedWithoutPlan(sessionId: Long, summary: String, onCompose: (Long) -> Unit) {
-    val palette = LocalFuelPalette.current
-    val action = stringResource(R.string.home_compose_for, summary)
-    Text(
-        stringResource(R.string.home_plan_none),
-        style = MaterialTheme.typography.bodyMedium,
-        color = palette.onSurfaceVariant
-    )
-    Button(
-        onClick = { onCompose(sessionId) },
-        colors = ButtonDefaults.buttonColors(containerColor = palette.tertiary, contentColor = palette.onTertiary),
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .semantics { contentDescription = action }
-    ) { Text(stringResource(R.string.home_compose)) }
 }
 
 @Composable

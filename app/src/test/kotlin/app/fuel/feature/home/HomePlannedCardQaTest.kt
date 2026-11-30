@@ -5,6 +5,8 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -133,13 +135,13 @@ class HomePlannedCardQaTest {
     }
 
     @Test
-    fun `an emptied plan brings back the compose invitation`() {
+    fun `an emptied plan shows Ravito pending and Horaires disabled (ticket 047)`() {
         // Plan vidé puis enregistré : plus aucun élément, hasPlan = false (HomeViewModel).
         show(listOf(PlannedSession(session(1), hasPlan = false, plan = emptyList())))
 
-        composeRule.onNodeWithText(text(R.string.home_compose)).assertHasClickAction()
-        composeRule.onNodeWithText(text(R.string.home_edit_plan)).assertDoesNotExist()
-        composeRule.onNodeWithText(text(R.string.home_schedule)).assertDoesNotExist()
+        composeRule.onNodeWithText(text(R.string.home_compose)).assertDoesNotExist()
+        composeRule.onNodeWithText(text(R.string.home_step_plan)).assertHasClickAction().assertIsEnabled()
+        composeRule.onNodeWithText(text(R.string.home_step_schedule)).assertIsNotEnabled()
         assertEquals(0, iconCount())
     }
 
@@ -169,11 +171,11 @@ class HomePlannedCardQaTest {
             onSchedule = { scheduled = it }
         )
 
-        composeRule.onAllNodesWithText(text(R.string.home_edit_plan))[1].performScrollTo().performClick()
+        composeRule.onAllNodesWithText(text(R.string.home_step_plan))[1].performScrollTo().performClick()
         assertEquals(8L, composed)
-        composeRule.onAllNodesWithText(text(R.string.home_schedule))[0].performScrollTo().performClick()
+        composeRule.onAllNodesWithText(text(R.string.home_step_schedule))[0].performScrollTo().performClick()
         assertEquals(3L, scheduled)
-        composeRule.onNodeWithText(text(R.string.home_compose)).performScrollTo().performClick()
+        composeRule.onAllNodesWithText(text(R.string.home_step_plan))[2].performScrollTo().performClick()
         assertEquals(9L, composed)
     }
 
@@ -181,9 +183,9 @@ class HomePlannedCardQaTest {
     fun `buttons of a card with a plan are at least 48 dp, side by side on a narrow screen`() {
         show(listOf(PlannedSession(session(1), hasPlan = true, plan = plan(6))))
 
-        val edit = composeRule.onNodeWithText(text(R.string.home_edit_plan))
+        val edit = composeRule.onNodeWithText(text(R.string.home_step_plan))
             .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp).fetchSemanticsNode().boundsInRoot
-        val schedule = composeRule.onNodeWithText(text(R.string.home_schedule))
+        val schedule = composeRule.onNodeWithText(text(R.string.home_step_schedule))
             .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp).fetchSemanticsNode().boundsInRoot
         // Même hauteur (IntrinsicSize.Min), même ligne.
         assertEquals(edit.height, schedule.height, 1f)
@@ -252,7 +254,8 @@ class HomePlannedCardQaTest {
         )
         composeRule.onNodeWithText(text(R.string.fueling_quantity_ml, "750"), useUnmergedTree = true).assertExists()
         assertTrue(moreExists(2))
-        composeRule.onNodeWithText(text(R.string.home_compose)).assertHeightIsAtLeast(48.dp)
-        composeRule.onNodeWithText(text(R.string.home_edit_plan)).assertHeightIsAtLeast(48.dp)
+        // Ticket 047 : « Ravito » sur les deux cartes (avec et sans plan), 48 dp chacun.
+        composeRule.onAllNodesWithText(text(R.string.home_step_plan))[0].assertHeightIsAtLeast(48.dp)
+        composeRule.onAllNodesWithText(text(R.string.home_step_plan))[1].assertHeightIsAtLeast(48.dp)
     }
 }

@@ -6,6 +6,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -87,9 +88,10 @@ class HomePlannedCardTest {
             onSchedule = { opened += it }
         )
 
-        // Seule la séance avec un plan propose « Horaires des prises ».
-        composeRule.onAllNodesWithText(text(R.string.home_schedule)).assertCountEquals(1)
-        composeRule.onNodeWithText(text(R.string.home_schedule))
+        // Ticket 047 : « Horaires » sur les deux cartes, utilisable seulement avec un plan.
+        composeRule.onAllNodesWithText(text(R.string.home_step_schedule)).assertCountEquals(2)
+        composeRule.onAllNodesWithText(text(R.string.home_step_schedule))[1].assertIsNotEnabled().performClick()
+        composeRule.onAllNodesWithText(text(R.string.home_step_schedule))[0]
             .assertHasClickAction()
             .assertHeightIsAtLeast(48.dp)
             .performClick()
@@ -119,12 +121,12 @@ class HomePlannedCardTest {
         ).assertExists()
         // Plus d'invitation : on modifie le plan existant.
         composeRule.onNodeWithText(text(R.string.home_compose)).assertDoesNotExist()
-        composeRule.onNodeWithText(text(R.string.home_edit_plan))
+        composeRule.onNodeWithText(text(R.string.home_step_plan))
             .assertHasClickAction()
             .assertHeightIsAtLeast(48.dp)
             .performClick()
         assertEquals(1L, composed)
-        composeRule.onNodeWithText(text(R.string.home_schedule)).assertHeightIsAtLeast(48.dp)
+        composeRule.onNodeWithText(text(R.string.home_step_schedule)).assertHeightIsAtLeast(48.dp)
     }
 
     @Test
@@ -140,13 +142,13 @@ class HomePlannedCardTest {
     }
 
     @Test
-    fun `without a plan the card invites to compose the ravito`() {
+    fun `without a plan the Ravito button opens the composition (ticket 047)`() {
         var composed = 0L
         show(listOf(PlannedSession(session(4), hasPlan = false)), onCompose = { composed = it })
 
         composeRule.onNodeWithText(text(R.string.home_plan_none)).assertExists()
         assertEquals(0, composeRule.onAllNodes(iconNodes, useUnmergedTree = true).fetchSemanticsNodes().size)
-        composeRule.onNodeWithText(text(R.string.home_compose))
+        composeRule.onNodeWithText(text(R.string.home_step_plan))
             .assertHasClickAction()
             .assertHeightIsAtLeast(48.dp)
             .performClick()
@@ -158,7 +160,7 @@ class HomePlannedCardTest {
         show(listOf(PlannedSession(session(1), hasPlan = true)))
 
         composeRule.onNodeWithText(text(R.string.home_plan_ready)).assertExists()
-        composeRule.onNodeWithText(text(R.string.home_edit_plan)).assertExists()
+        composeRule.onNodeWithText(text(R.string.home_step_plan)).assertExists()
     }
 
     @Test
