@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BUG-054 : « Calculer » en cours, écran bloqué. Fichier séparé (textes du ticket 041 modifiés en parallèle). -->
+<resources>
+    <!-- Libellé de l'indicateur qui remplace le bouton « Calculer » pendant le calcul. -->
+    <string name="session_calculating">Calcul en cours</string>
+</resources>

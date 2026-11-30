@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -21,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +44,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -84,10 +87,12 @@ fun NewSessionRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val upcoming by viewModel.upcoming.collectAsStateWithLifecycle()
     val edit = state.edit
-    BackHandler(
-        enabled = edit.unavailable == null && (state.step != SessionStep.FORM || state.intervals.listOpen)
-    ) { viewModel.back() }
     val onBack = { if (!viewModel.back()) onExit() }
+    // Pendant le calcul (BUG-054), le retour système passe aussi par le ViewModel : calcul annulé, puis sortie.
+    BackHandler(
+        enabled = edit.unavailable == null &&
+            (state.step != SessionStep.FORM || state.intervals.listOpen || state.calculating)
+    ) { onBack() }
     // Position de défilement de la saisie gardée au retour du résultat (R14).
     val formScroll = rememberScrollState()
     val calculation = state.calculation
@@ -189,6 +194,8 @@ fun SessionFormContent(
     onDelete: (() -> Unit)? = null
 ) {
     val targets = remember { FieldTargets() }
+    // BUG-054 : écran bloqué pendant le calcul (champs, choix, météo, Intervals.icu, suppression) ; le retour reste.
+    val enabled = !state.calculating
     // « Calculer » refusé : défiler jusqu'au premier champ en erreur et lui donner le focus ; à défaut (erreur
     // sans champ, ex. FTP du profil), jusqu'à la carte « À corriger » (BUG-016).
     LaunchedEffect(state.errorFocusRequest) {
@@ -204,7 +211,14 @@ fun SessionFormContent(
         titleRes = if (state.edit.editing) R.string.session_edit_title else R.string.session_title,
         onBack = onBack,
         scrollState = scrollState,
-        bottomBar = { BottomAction(R.string.session_calculate, enabled = state.form != null, onClick = onCalculate) }
+        bottomBar = {
+            BottomAction(
+                R.string.session_calculate,
+                enabled = state.form != null,
+                onClick = onCalculate,
+                busy = state.calculating
+            )
+        }
     ) {
         val form = state.form ?: return@SubScreen
         val issues = if (state.showErrors) form.fieldIssues() else emptyMap()
@@ -235,20 +249,24 @@ fun SessionFormContent(
             errorRes = issueOf(field),
             helpRes = helpRes,
             highlight = field in engineFields,
+            enabled = enabled,
             keyboardType = keyboardType,
             imeAction = imeAction,
             modifier = modifier.focusRequester(targets.focus.getValue(field))
         )
 
         // Choisir une autre séance Intervals.icu remplacerait la séance modifiée : pas proposé en modification (023).
-        if (!state.edit.editing) IntervalsFormSection(state.intervals, state.profile, intervalsActions)
+        if (!state.edit.editing) IntervalsFormSection(state.intervals, state.profile, intervalsActions, enabled)
 
         SectionTitle(R.string.session_sport)
         Column(Modifier.selectableGroup()) {
             SPORTS.forEach { sport ->
-                ChoiceRow(stringResource(sport.labelRes()), selected = form.sport == sport, onClick = {
-                    onSport(sport)
-                })
+                ChoiceRow(
+                    stringResource(sport.labelRes()),
+                    selected = form.sport == sport,
+                    onClick = { onSport(sport) },
+                    enabled = enabled
+                )
             }
         }
 
@@ -258,6 +276,7 @@ fun SessionFormContent(
                 FilterChip(
                     selected = form.startDate == null && form.startDay == day,
                     onClick = { onEdit { it.copy(startDay = day, startDateIso = null) } },
+                    enabled = enabled,
                     label = {
                         Text(
                             stringResource(
@@ -275,7 +294,7 @@ fun SessionFormContent(
             }
             // Date précise d'une séance Intervals.icu au-delà de demain (ticket 018).
             form.startDate?.let { date ->
-                FilterChip(selected = true, onClick = {}, label = { Text(SessionFormat.day(date)) })
+                FilterChip(selected = true, onClick = {}, enabled = enabled, label = { Text(SessionFormat.day(date)) })
             }
         }
         field(
@@ -303,6 +322,7 @@ fun SessionFormContent(
                 onValueChange = { text -> onEdit { it.copy(durationMinutesText = text) } },
                 labelRes = R.string.session_duration_minutes,
                 highlight = SessionField.DURATION in engineFields || issues.containsKey(SessionField.DURATION),
+                enabled = enabled,
                 keyboardType = KeyboardType.Number,
                 modifier = Modifier.weight(1f)
             )
@@ -325,7 +345,7 @@ fun SessionFormContent(
             )
         }
 
-        IntensitySection(state, form, onEdit) { f, value, change, label ->
+        IntensitySection(state, form, onEdit, enabled) { f, value, change, label ->
             field(f, value, change, label)
         }
 
@@ -339,7 +359,7 @@ fun SessionFormContent(
             ),
             style = MaterialTheme.typography.bodyMedium
         )
-        if (state.weatherAvailable) WeatherFetchSection(state.weather, weatherActions)
+        if (state.weatherAvailable) WeatherFetchSection(state.weather, weatherActions, enabled)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             field(
                 SessionField.TEMPERATURE,
@@ -383,7 +403,7 @@ fun SessionFormContent(
                     .semantics { liveRegion = LiveRegionMode.Polite }
             )
         }
-        onDelete?.let { DeleteSessionButton(it) }
+        onDelete?.let { DeleteSessionButton(it, enabled) }
         Column(Modifier.padding(bottom = 16.dp)) {}
     }
 }
@@ -393,6 +413,7 @@ private fun IntensitySection(
     state: NewSessionUiState,
     form: SessionForm,
     onEdit: ((SessionForm) -> SessionForm) -> Unit,
+    enabled: Boolean,
     field: @Composable (SessionField, String, (String) -> Unit, Int) -> Unit
 ) {
     SectionTitle(R.string.session_intensity)
@@ -402,7 +423,8 @@ private fun IntensitySection(
             ChoiceRow(
                 label = stringResource(mode.labelRes()),
                 selected = form.intensityMode == mode,
-                onClick = { onEdit { it.copy(intensityMode = mode) } }
+                onClick = { onEdit { it.copy(intensityMode = mode) } },
+                enabled = enabled
             )
         }
     }
@@ -448,6 +470,7 @@ private fun IntensitySection(
                 onValueChange = { value -> onEdit { it.copy(rpe = value.roundToInt().coerceIn(1, 10)) } },
                 valueRange = 1f..10f,
                 steps = 8,
+                enabled = enabled,
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
@@ -462,7 +485,8 @@ private fun IntensitySection(
                     label = stringResource(labelRes),
                     supporting = stringResource(helpRes),
                     selected = form.level == level,
-                    onClick = { onEdit { it.copy(level = level) } }
+                    onClick = { onEdit { it.copy(level = level) } },
+                    enabled = enabled
                 )
             }
         }
@@ -494,6 +518,7 @@ private fun SessionTextField(
     @StringRes errorRes: Int? = null,
     @StringRes helpRes: Int? = null,
     highlight: Boolean = false,
+    enabled: Boolean = true,
     keyboardType: KeyboardType = KeyboardType.Number,
     imeAction: ImeAction = ImeAction.Next
 ) {
@@ -502,6 +527,7 @@ private fun SessionTextField(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
+        enabled = enabled,
         label = { Text(stringResource(labelRes)) },
         supportingText = supporting?.let { { Text(stringResource(it)) } },
         isError = errorRes != null || highlight,
@@ -514,20 +540,36 @@ private fun SessionTextField(
     )
 }
 
+/**
+ * Action principale en bas d'écran. [busy] (BUG-054) : le texte laisse place à un indicateur de chargement, dans le
+ * même bouton (même taille), désactivé et libellé « Calcul en cours » ; un second appui est impossible.
+ */
 @Composable
-private fun BottomAction(@StringRes textRes: Int, enabled: Boolean, onClick: () -> Unit) {
+private fun BottomAction(@StringRes textRes: Int, enabled: Boolean, onClick: () -> Unit, busy: Boolean = false) {
+    val busyLabel = stringResource(R.string.session_calculating)
     Surface(tonalElevation = 3.dp) {
         Button(
             onClick = onClick,
-            enabled = enabled,
+            enabled = enabled && !busy,
             modifier = Modifier
                 .fillMaxWidth()
                 // Au-dessus du clavier (même correction que BUG-005 ; API ≤ 29 : adjustResize, BUG-015).
                 .windowInsetsPadding(WindowInsets.ime)
                 .padding(horizontal = 16.dp, vertical = 12.dp)
                 .heightIn(min = 48.dp)
+                .then(if (busy) Modifier.semantics { contentDescription = busyLabel } else Modifier)
         ) {
-            Text(stringResource(textRes))
+            if (busy) {
+                CircularProgressIndicator(
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.primary,
+                    // Anneau toujours visible, même au premier instant de l'animation (lecture en plein soleil).
+                    trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f),
+                    modifier = Modifier.size(24.dp)
+                )
+            } else {
+                Text(stringResource(textRes))
+            }
         }
     }
 }
