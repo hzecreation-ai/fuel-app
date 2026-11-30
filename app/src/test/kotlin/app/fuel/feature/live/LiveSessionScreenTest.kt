@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -90,15 +91,47 @@ class LiveSessionScreenTest {
     }
 
     @Test
-    fun `due intake shows MAINTENANT and unanswered ones are counted`() {
+    fun `notified intake turns the card into À prendre with a negative countdown and the others waiting (037)`() {
         val intakes = listOf(
-            LiveFixtures.intake(1, 20, IntakeStatus.FIRED),
+            LiveFixtures.intake(1, 20, IntakeStatus.FIRED, label = "Gel citron").copy(sessionItemId = 7),
             LiveFixtures.intake(2, 30, IntakeStatus.FIRED),
             LiveFixtures.intake(3, 60)
         )
         show(ui(intakes = intakes))
-        composeRule.onNodeWithText(text(R.string.live_now)).assertExists()
-        composeRule.onNodeWithText("1 prise sans réponse").assertExists()
+        composeRule.onNodeWithTag(LIVE_CARD_DUE_TAG).assertExists()
+        composeRule.onNodeWithTag(LIVE_CARD_TAG).assertDoesNotExist()
+        composeRule.onNodeWithText(text(R.string.live_to_take)).assertExists()
+        composeRule.onNodeWithText(text(R.string.live_next_in)).assertDoesNotExist()
+        // Plus ancienne prise (0:20) à 0:33:40 : −13:40.
+        composeRule.onNodeWithText("−13:40").assertExists()
+        composeRule.onNodeWithText("Gel citron").assertExists()
+        composeRule.onNodeWithText("+1 en attente").assertExists()
+        composeRule.onAllNodes(
+            SemanticsMatcher.expectValue(ShownProductIcon, ProductIcon.FLASK),
+            useUnmergedTree = true
+        )
+            .assertCountEquals(1)
+        composeRule.onNodeWithContentDescription(text(R.string.live_taken_for, "Gel citron"))
+            .assertIsEnabled()
+            .assertHeightIsAtLeast(88.dp)
+    }
+
+    @Test
+    fun `waiting card shows the countdown, without À prendre (037)`() {
+        show(ui())
+        composeRule.onNodeWithTag(LIVE_CARD_TAG).assertExists()
+        composeRule.onNodeWithText(text(R.string.live_to_take)).assertDoesNotExist()
+        composeRule.onNodeWithText("+1 en attente").assertDoesNotExist()
+    }
+
+    @Test
+    fun `paused with an unanswered intake keeps À prendre with the gap frozen (037)`() {
+        val intakes = listOf(LiveFixtures.intake(1, 20, IntakeStatus.FIRED), LiveFixtures.intake(2, 40))
+        // Pause à 0:30 (voir ui()) : −10:00 quelle que soit l'heure murale.
+        show(ui(status = SessionStatus.PAUSED, intakes = intakes), now = 50 * min)
+        composeRule.onNodeWithText(text(R.string.live_to_take)).assertExists()
+        composeRule.onNodeWithText("−10:00").assertExists()
+        composeRule.onNodeWithText(text(R.string.live_suspended)).assertExists()
     }
 
     @Test
@@ -144,7 +177,8 @@ class LiveSessionScreenTest {
         composeRule.onNodeWithText(text(R.string.live_suspended)).assertExists()
         // Chrono figé au début de la pause.
         composeRule.onNodeWithText("0:30:00").assertExists()
-        composeRule.onNodeWithContentDescription(text(R.string.live_taken_for, "Gel citron")).assertIsNotEnabled()
+        // Pris / Sauté restent actifs en pause (décision du porteur, 30/11).
+        composeRule.onNodeWithContentDescription(text(R.string.live_taken_for, "Gel citron")).assertIsEnabled()
         composeRule.onNodeWithText(text(R.string.live_resume)).performScrollTo().performClick()
         assertEquals(1, resumed)
     }
