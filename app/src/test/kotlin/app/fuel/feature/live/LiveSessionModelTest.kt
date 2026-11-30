@@ -140,4 +140,95 @@ class LiveSessionModelTest {
         assertEquals(1L, ui.current?.id)
         assertEquals(1, ui.unanswered)
     }
+
+    // Ticket 037 : carte « À prendre » et compte à rebours négatif.
+
+    @Test
+    fun `overdue time is formatted with a minus sign, h-mm-ss beyond one hour`() {
+        assertEquals("−0:00", LiveSessionModel.formatOverdue(0))
+        assertEquals("−0:45", LiveSessionModel.formatOverdue(45_999))
+        assertEquals("−2:10", LiveSessionModel.formatOverdue(130_000))
+        assertEquals("−59:59", LiveSessionModel.formatOverdue(3_599_999))
+        assertEquals("−1:02:03", LiveSessionModel.formatOverdue(3_723_000))
+        // Jamais de « −−» : une durée négative compte pour zéro.
+        assertEquals("−0:00", LiveSessionModel.formatOverdue(-5_000))
+    }
+
+    @Test
+    fun `overdue time counts from the planned time and is frozen during a pause`() {
+        val gel = intake(1, 20, IntakeStatus.FIRED)
+        val running = session(startedAt = 0)
+        assertEquals(0L, LiveSessionModel.overdueMs(running, gel, 19 * min))
+        assertEquals(130_000L, LiveSessionModel.overdueMs(running, gel, 22 * min + 10_000))
+        // Pause à 22:10 : l'écart reste figé à −2:10, quelle que soit l'heure murale.
+        val paused = session(status = SessionStatus.PAUSED, startedAt = 0, pausedAt = 22 * min + 10_000)
+        assertEquals(130_000L, LiveSessionModel.overdueMs(paused, gel, 40 * min))
+        // Reprise après 10 min de pause : l'écart repart de −2:10.
+        val resumed = session(startedAt = 0, pausedTotalMs = 10 * min)
+        assertEquals(131_000L, LiveSessionModel.overdueMs(resumed, gel, 32 * min + 11_000))
+    }
+
+    @Test
+    fun `card switches to due when the intake is notified and back once answered or undone`() {
+        val now = 21 * min
+        fun ui(status: IntakeStatus, sessionStatus: SessionStatus = SessionStatus.RUNNING) = LiveSessionUi(
+            loading = false,
+            session = session(
+                status = sessionStatus,
+                startedAt = 0,
+                pausedAt = if (sessionStatus ==
+                    SessionStatus.PAUSED
+                ) {
+                    now
+                } else {
+                    null
+                }
+            ),
+            intakes = listOf(intake(1, 20, status), intake(2, 40))
+        )
+        assertEquals(IntakeCardState.DUE, ui(IntakeStatus.FIRED).cardState(now))
+        // Pris ou Sauté (écran, notification, montre) : retour à « Prochaine prise dans … ».
+        assertEquals(IntakeCardState.UPCOMING, ui(IntakeStatus.TAKEN).cardState(now))
+        assertEquals(IntakeCardState.UPCOMING, ui(IntakeStatus.SKIPPED).cardState(now))
+        // « Annuler » remet la prise FIRED : la carte redevient « À prendre ».
+        assertEquals(IntakeCardState.DUE, ui(IntakeStatus.FIRED).cardState(now))
+        // En pause, une prise sans réponse reste à prendre (écart figé) ; sinon les rappels sont suspendus.
+        assertEquals(IntakeCardState.DUE, ui(IntakeStatus.FIRED, SessionStatus.PAUSED).cardState(now))
+        assertEquals(IntakeCardState.SUSPENDED, ui(IntakeStatus.TAKEN, SessionStatus.PAUSED).cardState(now))
+        val noMore =
+            LiveSessionUi(
+                loading = false,
+                session = session(startedAt = 0),
+                intakes = listOf(intake(1, 20, IntakeStatus.TAKEN))
+            )
+        assertEquals(IntakeCardState.NONE, noMore.cardState(now))
+    }
+
+    @Test
+    fun `several unanswered intakes show the oldest one and count the others, missed ones are not waiting`() {
+        val ui = LiveSessionUi(
+            loading = false,
+            session = session(startedAt = 0),
+            intakes = listOf(
+                intake(1, 20, IntakeStatus.MISSED),
+                intake(3, 60, IntakeStatus.FIRED),
+                intake(2, 40, IntakeStatus.FIRED),
+                intake(4, 80, IntakeStatus.FIRED),
+                intake(5, 100)
+            )
+        )
+        assertEquals(2L, ui.current?.id)
+        assertEquals(2, ui.unanswered)
+        assertEquals(IntakeCardState.DUE, ui.cardState(61 * min))
+        assertEquals(
+            "−21:00",
+            LiveSessionModel.formatOverdue(
+                LiveSessionModel.overdueMs(
+                    ui.session!!,
+                    ui.current!!,
+                    61 * min
+                )
+            )
+        )
+    }
 }
