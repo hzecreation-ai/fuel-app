@@ -35,3 +35,22 @@ Sur l'écran de composition du ravito, après un appui sur **« Proposer un plan
 - Tests ciblés : `./gradlew :app:testDebugUnitTest --tests "*FuelingViewModelTest*" --tests "*FuelingScreenTest*"` — proposer puis réinitialiser (base inchangée, jauges à zéro), plan proposé retouché puis vidé à la main, ajout manuel et modèle, mort du processus.
 - Captures (non versionnées) : `FUEL_CAPTURES_DIR=<chemin>/docs/captures ./gradlew :app:testDebugUnitTest --tests "*FuelingResetCaptureTest" --rerun` → `046-avant-*`, `046-propose-*`, `046-reinitialise-*`, en `-clair` et `-sombre`.
 - Sur l'appareil : séance prévue avec au moins un favori → Composer le ravito → « Proposer un plan » → le bouton devient « Réinitialiser » ; + / − sur une ligne → il reste « Réinitialiser » ; « Réinitialiser » → plan vide, jauges à 0, bouton « Proposer un plan » ; quitter sans enregistrer → la séance garde son ancien plan.
+
+## Revue et QA (30/11/2026)
+
+**Verdict : favorable**, aucun bug bloquant ; aucune fiche BUG ouverte.
+
+### Revue
+- Indicateur `proposed` cohérent : mis à vrai seulement par `propose()` (proposition non vide), gardé par `setLines` tant que le plan n'est pas vide (+ / −, ajout, retrait, mise à jour des produits BUG-031 qui garde aussi les raisons), remis à faux par `reset()`, un plan vidé ou un modèle appliqué ; sauvegardé dans le `SavedStateHandle` et relu seulement si le plan l'est aussi (pas d'indicateur orphelin).
+- `reset()` passe par `setLines` : aucune écriture en base ; un plan enregistré réinitialisé est une modification non enregistrée (dialogue de sortie BUG-029 et « Enregistrer » inchangés) ; sans plan enregistré, rien à confirmer.
+- Séance démarrée : `canSave` faux, `savePlan()` refusé, base inchangée (comme « Proposer un plan » avant 046).
+- Textes tutoyés ; icône `restart_alt` Material (Apache 2.0, commentée comme les autres) ; icône décorative (`contentDescription = null`), taille 18 dp conforme ; aucune mention d'IA (code, fiche, commits).
+- Remarques mineures (pas de bug, à trancher par le porteur si besoin) :
+  - `FuelingViewModel.kt:337` : après « Enregistrer » d'un plan proposé, le bouton reste « Réinitialiser » ; en rouvrant l'écran (nouveau ViewModel), le même plan affiche « Proposer un plan ». L'indicateur décrit la session d'édition, pas le plan enregistré : conforme à la fiche, mais à connaître.
+  - Séance démarrée (préexistant, hors 046) : « Proposer un plan » / « Réinitialiser » restent actifs alors que rien n'est enregistrable ; quitter déclenche « Quitter sans enregistrer le plan ? ».
+
+### QA
+- `./gradlew spotlessCheck lint test assembleDebug` : vert.
+- Ajout de `app/src/test/kotlin/app/fuel/feature/fueling/FuelingResetQaTest.kt` (6 tests, verts) : proposer → réinitialiser → proposer à nouveau ; plan enregistré → réinitialiser → quitter ⇒ dialogue, séance inchangée ; → Enregistrer ⇒ plan vide en base ; rotation (bouton, aide, ≥ 48 dp) ; produit modifié (BUG-031) ; séance démarrée.
+- CA1 à CA4 : vérifiés (voir `docs/tests.md` § 32). CA5 : tests présents ; captures `046-*` générées et relues (sombre), validation du porteur à faire.
+- Non vérifié : essai sur S25.
