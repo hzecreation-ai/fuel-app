@@ -5,17 +5,15 @@
     <string name="live_status_paused">EN PAUSE · %1$s</string>
     <string name="live_subline">sur %1$s · fin prévue %2$s</string>
     <string name="live_next_in">Prochaine prise dans</string>
-    <string name="live_now">MAINTENANT</string>
+    <!-- Ticket 037 : carte de la prise notifiée, sans réponse. -->
+    <string name="live_to_take">À prendre</string>
     <string name="live_suspended">Rappels suspendus</string>
     <string name="live_no_more">Plus de prise prévue</string>
     <string name="live_end_in">Fin prévue dans %1$s</string>
     <string name="live_supply_carbs">%1$s g glucides</string>
     <string name="live_supply_water">%1$s mL</string>
     <string name="live_supply_sodium">%1$s mg sodium</string>
-    <plurals name="live_unanswered">
-        <item quantity="one">%1$d prise sans réponse</item>
-        <item quantity="other">%1$d prises sans réponse</item>
-    </plurals>
+    <string name="live_waiting">+%1$d en attente</string>
 
     <plurals name="live_missed">
         <item quantity="one">%1$d prise manquée — ne pas rattraper, reprenez au rythme prévu</item>
