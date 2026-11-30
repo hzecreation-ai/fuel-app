@@ -8,7 +8,7 @@
         <item quantity="many">Frise de la séance, de 0:00 à %1$s : %2$d prises.</item>
         <item quantity="other">Frise de la séance, de 0:00 à %1$s : %2$d prises.</item>
     </plurals>
-    <string name="timeline_hint">Touchez une prise pour voir son détail. Faites glisser la frise pour la parcourir.</string>
+    <string name="timeline_hint">Touche une prise pour voir son détail. Fais glisser la frise pour la parcourir.</string>
     <string name="timeline_point">Prise à %1$s · %2$s : %3$s. Afficher le détail.</string>
     <string name="timeline_point_grouped">Prises regroupées (%1$d) à partir de %2$s · %3$s : %4$s. Afficher le détail.</string>
     <string name="timeline_point_selected">Détail affiché</string>

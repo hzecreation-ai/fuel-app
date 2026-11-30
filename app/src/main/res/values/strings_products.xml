@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Bibliothèque de produits (ticket 012, RAV-1). -->
 <resources>
-    <string name="products_intro">Vos gels, barres et boissons, avec leurs valeurs par unité. Mettez en favori ceux que vous emportez : « Proposer un plan » s\'en servira.</string>
+    <string name="products_intro">Tes gels, barres et boissons, avec leurs valeurs par unité. Mets en favori ceux que tu emportes : « Proposer un plan » s\'en servira.</string>
     <string name="products_add">Ajouter un produit</string>
     <string name="products_section_favorites">Favoris</string>
     <string name="products_section_own">Mes produits</string>
     <!-- Ticket 029 : les génériques sont des modèles de création, jamais utilisés dans un plan. -->
     <string name="products_section_builtin">Modèles</string>
-    <string name="products_builtin_help">Valeurs moyennes fournies par l\'appli, pour créer vos produits : touchez un modèle pour partir de ses valeurs. Un modèle ne s\'ajoute pas à un plan.</string>
+    <string name="products_builtin_help">Valeurs moyennes fournies par l\'appli, pour créer tes produits : touche un modèle pour partir de ses valeurs. Un modèle ne s\'ajoute pas à un plan.</string>
     <string name="products_empty_own">Aucun produit personnel pour l\'instant.</string>
     <string name="products_builtin_badge">Modèle</string>
     <string name="products_open_edit">Modifier</string>
@@ -51,7 +51,7 @@
     <string name="product_new_title">Nouveau produit</string>
     <string name="product_edit_title">Modifier le produit</string>
     <string name="product_not_found">Ce produit n\'existe plus.</string>
-    <string name="product_copy_info">Modèle : vos valeurs créeront un nouveau produit, le modèle reste inchangé.</string>
+    <string name="product_copy_info">Modèle : tes valeurs créeront un nouveau produit, le modèle reste inchangé.</string>
     <string name="product_copy_title">Nouveau produit à partir de « %1$s »</string>
     <string name="product_create">Créer le produit</string>
     <string name="product_duplicate">Dupliquer</string>
@@ -64,8 +64,8 @@
     <string name="product_values_per_unit">Valeurs pour une unité (un gel, une barre, un bidon…).</string>
     <string name="product_name">Nom</string>
     <string name="product_name_help">40 caractères au plus.</string>
-    <string name="product_name_help_copy">Renommez la copie pour la reconnaître dans vos plans.</string>
-    <string name="product_name_taken">Un produit porte déjà ce nom. Vous pouvez enregistrer quand même.</string>
+    <string name="product_name_help_copy">Renomme la copie pour la reconnaître dans tes plans.</string>
+    <string name="product_name_taken">Un produit porte déjà ce nom. Tu peux enregistrer quand même.</string>
     <string name="product_type">Type</string>
     <string name="product_values">Valeurs par unité</string>
     <string name="product_carbs">Glucides (g)</string>
@@ -75,20 +75,20 @@
     <string name="product_volume">Volume (mL) — facultatif</string>
     <string name="product_volume_drink">Volume (mL)</string>
     <string name="product_volume_help">De 0 à 3 000 mL. Seul le volume d\'une boisson compte comme de l\'eau bue.</string>
-    <string name="product_volume_help_drink">Obligatoire pour une boisson, jusqu\'à 3 000 mL : c\'est l\'eau que vous buvez.</string>
+    <string name="product_volume_help_drink">Obligatoire pour une boisson, jusqu\'à 3 000 mL : c\'est l\'eau que tu bois.</string>
     <string name="product_caffeine">Caféine (mg) — facultatif</string>
     <string name="product_caffeine_help">De 0 à 500 mg.</string>
     <string name="product_ratio">Ratio glucose:fructose 1:x — facultatif</string>
-    <string name="product_ratio_help">Fructose pour 1 g de glucose : saisissez x pour un ratio 1:x, de 0 à 2 (ex. 0,8). Une étiquette « 2:1 » donne 0,5. Laissez vide si vous ne le connaissez pas.</string>
+    <string name="product_ratio_help">Fructose pour 1 g de glucose : saisis x pour un ratio 1:x, de 0 à 2 (ex. 0,8). Une étiquette « 2:1 » donne 0,5. Laisse vide si tu ne le connais pas.</string>
     <string name="product_favorite">Favori</string>
     <string name="product_favorite_help">Utilisé par « Proposer un plan ».</string>
     <string name="product_save">Enregistrer</string>
     <string name="product_delete">Supprimer le produit</string>
-    <string name="product_fix_errors">Corrigez les champs signalés en rouge pour enregistrer.</string>
-    <string name="product_write_failed">L\'enregistrement a échoué. Vos saisies sont conservées : réessayez.</string>
+    <string name="product_fix_errors">Corrige les champs signalés en rouge pour enregistrer.</string>
+    <string name="product_write_failed">L\'enregistrement a échoué. Tes saisies sont conservées : réessaie.</string>
 
     <string name="product_error_required">Champ obligatoire.</string>
-    <string name="product_error_number">Saisissez un nombre (virgule acceptée).</string>
+    <string name="product_error_number">Saisis un nombre (virgule acceptée).</string>
     <string name="product_error_too_long">40 caractères au plus.</string>
     <string name="product_error_carbs_range">Entre 0 et 500 g.</string>
     <string name="product_error_sodium_range">Entre 0 et 5 000 mg.</string>
@@ -98,7 +98,7 @@
     <string name="product_error_ratio_range">Entre 0 et 2.</string>
 
     <string name="product_delete_title">Supprimer « %1$s » ?</string>
-    <string name="product_delete_text">Il disparaîtra de votre bibliothèque et des favoris. Les séances passées qui l\'utilisent restent lisibles.</string>
+    <string name="product_delete_text">Il disparaîtra de ta bibliothèque et des favoris. Les séances passées qui l\'utilisent restent lisibles.</string>
     <string name="product_delete_confirm">Supprimer</string>
     <string name="product_cancel">Annuler</string>
     <string name="product_unsaved_title">Abandonner les modifications ?</string>
