@@ -1,6 +1,6 @@
 # BUG-076 — Carte de séance prévue : « Ravito » et « Horaires » coupés au milieu du mot dès 130 % de police
 
-- **Statut** : ouvert. Trouvé en revue + QA du ticket 047 le 30/11/2026, sur `feature/047-boutons-ravito-horaires-statut` (59d3267).
+- **Statut** : corrigé (ticket 047), le 30/11/2026. Trouvé en revue + QA du ticket 047 le 30/11/2026, sur `feature/047-boutons-ravito-horaires-statut` (59d3267).
 - **Gravité** : majeure pour la lisibilité (principe « lisible à l'effort », même famille que BUG-050), sans perte de données. 130 % est un réglage courant (« Grande » sur Samsung). Bloque le merge du 047 tant que le porteur n'a pas tranché.
 - **Lié à** : ticket 047 (CA1, CA2), BUG-050 (même défaut sur le ressenti, corrigé au 034).
 
@@ -32,3 +32,9 @@ Captures QA (scratchpad, non versionnées) : `047-qa-police-100.png`, `047-qa-po
 - `at 200 percent font size labels are whole and buttons aligned`.
 
 Les deux tests sont en `@Ignore("BUG-076 …")` : il faudra retirer l'annotation une fois le bug corrigé. Le cas à 100 % passe.
+
+## Correction (développeur, 30/11/2026, ticket 047)
+- `feature/home/CardButtonLayout.kt` (pur, `CardButtonLayout.stepLayout`) : le mot le plus large de « Ravito » / « Horaires », mesuré au style des boutons et à la taille de police du téléphone, doit tenir dans la largeur de texte d'un bouton. Sinon on passe de « côte à côte, icône devant » à « côte à côte, icône au-dessus », puis à « l'un sous l'autre, pleine largeur ». Même approche que `TileLayout` du 034.
+- `PlannedStepButtons.kt` : marge intérieure ramenée de 24 à 12 dp, `LineBreak.Heading` sur les libellés, cibles toujours ≥ 48 dp.
+- Résultat à 360 dp : 100 % et 130 % ⇒ côte à côte, icône devant ; 200 % ⇒ côte à côte, icône au-dessus. Aucun mot coupé.
+- Tests : `@Ignore` retirés de `PlannedStepButtonsWrapQaTest` (100, 130 et 200 % verts) ; `CardButtonLayoutTest` (JVM, seuils des trois dispositions).

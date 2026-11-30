@@ -7,4 +7,6 @@
     <string name="home_step_pending">en attente</string>
     <!-- Lu à voix haute : « Ravito : fait. Vélo · lun. 30 nov. 17:30 · 3 h ». -->
     <string name="home_step_for">%1$s : %2$s. %3$s</string>
+    <!-- « Horaires » désactivé (pas de plan) : la raison est lue avec l'état. -->
+    <string name="home_step_disabled_for">%1$s : %2$s. Ajoute d\'abord des produits au ravito. %3$s</string>
 </resources>

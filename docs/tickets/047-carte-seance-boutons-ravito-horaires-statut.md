@@ -71,3 +71,13 @@ Sur la carte d'une séance prévue, les deux boutons **« Modifier le ravito »*
   - `PlannedStepButtonsWrapQaTest` (rendu natif, 360 dp, police 100 / 130 / 200 %) : mots entiers, même taille, icône entière dans son bouton.
 - Hors périmètre : « Supprime|r » est coupé à 200 % (ligne 023, antérieure au 047) ⇒ **BUG-077** (mineur).
 - Non vérifié : aucun essai sur appareil (S25), ni en plein soleil ni avec des gants.
+
+## Corrections après revue et QA (développeur, 30/11/2026)
+Le porteur a validé les captures, le sablier ambre et le comportement sans plan (CA4).
+- **BUG-076** (bloquant) corrigé : disposition adaptative des boutons « Ravito » / « Horaires » (`CardButtonLayout.kt`), marge intérieure de 12 dp, `LineBreak.Heading`. À 360 dp : côte à côte avec l'icône devant à 100 % et 130 %, icône au-dessus à 200 % ; l'un sous l'autre seulement si le mot ne tient toujours pas.
+- **BUG-077** corrigé : « Modifier la séance / Supprimer » passent l'un sous l'autre quand « Supprimer » ne tient pas (200 % à 360 dp), via `PlannedSessionActions`.
+- `ShownStepState` passé en `internal`.
+- « Horaires » désactivé : la description lue devient « Horaires : en attente. Ajoute d'abord des produits au ravito. <séance> ».
+- Tests : `@Ignore` BUG-076 retirés de `PlannedStepButtonsWrapQaTest` (qui contrôle aussi « Supprimer ») ; ajout de `CardButtonLayoutTest` (JVM) ; `PlannedStepButtonsTest` vérifie la raison lue sur « Horaires » désactivé (et son absence quand le bouton est actif).
+- Captures régénérées : `047-carte-etapes-clair.png`, `047-carte-etapes-sombre.png`, `047-carte-etapes-360dp.png`, et la nouvelle `047-carte-etapes-360dp-police-200.png`.
+- `./gradlew spotlessCheck lint test assembleDebug` : BUILD SUCCESSFUL.

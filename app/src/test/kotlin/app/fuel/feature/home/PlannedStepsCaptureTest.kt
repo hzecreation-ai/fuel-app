@@ -30,8 +30,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Captures du ticket 047 (`docs/captures/047-*.png`) : trois cartes « Séances prévues » (sans plan, plan sans
- * horaires, complète avec ▶), boutons « Ravito » et « Horaires » avec leur état ; clair, sombre et 360 dp. Données
- * inventées. Ignoré sans `FUEL_CAPTURES_DIR`.
+ * horaires, complète avec ▶), boutons « Ravito » et « Horaires » avec leur état ; clair, sombre, 360 dp et 360 dp à
+ * 200 % de police. Données inventées. Ignoré sans `FUEL_CAPTURES_DIR`.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -128,5 +128,17 @@ class PlannedStepsCaptureTest {
             }
         }
         save("047-carte-etapes-360dp.png")
+    }
+
+    /** BUG-076 / BUG-077 : police à 200 %, 360 dp : icône au-dessus du libellé, actions l'une sous l'autre. */
+    @Test
+    @Config(qualifiers = "w360dp-h2400dp-xxhdpi", fontScale = 2.0f)
+    fun `step buttons on a 360 dp screen at 200 percent font size`() {
+        composeRule.setContent {
+            FuelTheme(darkTheme = false) {
+                Surface { HomeScreen(onNewSession = {}, planned = planned, today = today, onStartSession = {}) }
+            }
+        }
+        save("047-carte-etapes-360dp-police-200.png")
     }
 }

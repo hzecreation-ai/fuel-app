@@ -26,6 +26,7 @@ import app.fuel.ui.theme.FuelPalette
 import app.fuel.ui.theme.FuelTheme
 import app.fuel.ui.theme.LocalFuelPalette
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -118,7 +119,9 @@ class PlannedStepButtonsTest {
         composeRule.onNodeWithText(text(R.string.home_plan_none)).assertExists()
         assertEquals(listOf(StepState.PENDING, StepState.PENDING), shownStates())
         assertTrue(ravito().description().startsWith("Ravito : en attente."))
-        assertTrue(horaires().description().startsWith("Horaires : en attente."))
+        assertTrue(
+            horaires().description().startsWith("Horaires : en attente. Ajoute d'abord des produits au ravito.")
+        )
 
         horaires().assertIsNotEnabled().performClick()
         assertEquals(0L, scheduled)
@@ -134,6 +137,7 @@ class PlannedStepButtonsTest {
         assertEquals(listOf(StepState.DONE, StepState.PENDING), shownStates())
         assertTrue(ravito().description().startsWith("Ravito : fait."))
         assertTrue(horaires().description().startsWith("Horaires : en attente."))
+        assertFalse(horaires().description().contains("Ajoute d'abord"))
         horaires().assertIsEnabled().performClick()
         assertEquals(2L, scheduled)
     }

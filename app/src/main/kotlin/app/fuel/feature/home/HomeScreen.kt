@@ -511,26 +511,7 @@ private fun PlannedSessionCard(
             // Ticket 047 : « Ravito » et « Horaires », même style, avec leur état (remplacent aussi l'invitation 031).
             PlannedStepButtons(item, summary, onCompose, onSchedule)
             // Ticket 023 : formulaire pré-rempli (mise à jour sur la même séance) ; suppression confirmée (CA7).
-            val editAction = stringResource(R.string.session_edit_for, summary)
-            val deleteAction = stringResource(R.string.session_delete_for, summary)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(
-                    onClick = { onEdit(session.id) },
-                    colors = ButtonDefaults.textButtonColors(contentColor = palette.primary),
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .semantics { contentDescription = editAction }
-                ) { Text(stringResource(R.string.session_edit)) }
-                TextButton(
-                    onClick = { onDelete(session.id) },
-                    colors = ButtonDefaults.textButtonColors(contentColor = palette.error),
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .semantics { contentDescription = deleteAction }
-                ) { Text(stringResource(R.string.session_delete_confirm)) }
-            }
+            PlannedSessionActions(session.id, summary, onEdit, onDelete)
         }
     }
 }

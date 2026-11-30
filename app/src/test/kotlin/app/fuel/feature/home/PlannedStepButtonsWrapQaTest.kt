@@ -19,7 +19,6 @@ import app.fuel.ui.theme.FuelTheme
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,7 +32,7 @@ import org.robolectric.annotation.GraphicsMode
  * « Horaires » ne sont jamais coupés au milieu du mot, l'icône d'état reste entière dans son bouton, les deux boutons
  * gardent la même taille, côte à côte, ≥ 48 dp. Rendu natif (mesure réelle du texte). Trois cartes : sans plan
  * (« Horaires » désactivé), plan sans horaires, complète. Avec `FUEL_CAPTURES_DIR`, écrit `047-qa-police-*.png`.
- * Les cas à 130 % et 200 % sont en `@Ignore` (BUG-076) : retirer l'annotation une fois le bug corrigé.
+ * Les cas à 130 % et 200 % étaient en `@Ignore` (BUG-076), corrigé au ticket 047 (disposition adaptative).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -117,7 +116,9 @@ class PlannedStepButtonsWrapQaTest {
         }
     }
 
+    // BUG-077 : « Supprimer » (ligne du ticket 023) contrôlé de la même façon.
     private fun cuts() = midWordBreaks(text(R.string.home_step_plan)) +
+        midWordBreaks(text(R.string.session_delete_confirm)) +
         midWordBreaks(text(R.string.home_step_schedule))
 
     @Test
@@ -130,7 +131,6 @@ class PlannedStepButtonsWrapQaTest {
 
     @Test
     @Config(fontScale = 1.3f)
-    @Ignore("BUG-076 : « Horaire|s » coupé à 130 %, 360 dp")
     fun `at 130 percent font size labels are whole and buttons aligned`() {
         show()
         capture("047-qa-police-130.png")
@@ -140,7 +140,6 @@ class PlannedStepButtonsWrapQaTest {
 
     @Test
     @Config(fontScale = 2.0f)
-    @Ignore("BUG-076 : « Ravit|o » et « Horai|res » coupés à 200 %, 360 dp")
     fun `at 200 percent font size labels are whole and buttons aligned`() {
         show()
         capture("047-qa-police-200.png")
