@@ -1,6 +1,6 @@
 # Ticket 037 — Séance en cours : carte de la prise notifiée et compte à rebours négatif
 
-- **Statut** : en revue — demande du porteur (30/11/2026)
+- **Statut** : terminé — fusionné dans develop (PR #27, 30/11/2026)
 - **Taille** : S
 - **Dépendances** : 015 (écran Séance en cours)
 - **Réf.** : docs/design/015-seance-en-cours.md, docs/design/principes.md (règles pour l'effort)

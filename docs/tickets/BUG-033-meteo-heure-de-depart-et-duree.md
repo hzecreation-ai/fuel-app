@@ -1,6 +1,6 @@
 # BUG-033 — Météo : revoir la récupération et tenir compte de l'heure de départ (et de la durée)
 
-- **Statut** : en revue (30/11/2026, retours de revue + QA corrigés : BUG-044 à BUG-047, R1, R2, R3, R6) — signalé par le porteur en test sur S25 (29/11/2026) ; décisions du porteur du 30/11 appliquées (fenêtre validée, minuit gardé, départ décalé ⇒ nouvelle prévision)
+- **Statut** : corrigé — fusionné dans develop (PR #28, 30/11/2026)
 - **Gravité** : majeure (les besoins en eau/sodium dépendent de la météo)
 - **Lié à** : 011 (Open-Meteo), 018/022 (séances Intervals : `start_date_local`), 025 (pré-calcul), 023 (modification du départ)
 
