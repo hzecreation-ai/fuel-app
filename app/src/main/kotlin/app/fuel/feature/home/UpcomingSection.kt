@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -14,9 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -181,55 +177,6 @@ private fun EmptyState(onNewSession: () -> Unit) {
         Text(stringResource(R.string.upcoming_empty), color = palette.onSurface)
         TextButton(onClick = onNewSession, modifier = Modifier.heightIn(min = 48.dp)) {
             Text(stringResource(R.string.home_new_session), color = palette.primary)
-        }
-    }
-}
-
-/**
- * Accès rapides (maquette 022, section C ; ticket 031, CA2) : « Nouvelle séance » en bouton plein vert sapin,
- * « Mes produits » et « Mon historique » en boutons tonals de la palette validée (fin des couleurs provisoires).
- */
-@Composable
-internal fun QuickAccess(actions: HomeActions, onNewSession: () -> Unit) {
-    val palette = LocalFuelPalette.current
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionHeading(R.string.home_quick_access)
-        Text(
-            stringResource(R.string.home_new_session_hint),
-            style = MaterialTheme.typography.bodyMedium,
-            color = palette.onSurfaceVariant
-        )
-        Button(
-            onClick = onNewSession,
-            colors = ButtonDefaults.buttonColors(containerColor = palette.primary, contentColor = palette.onPrimary),
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-        ) {
-            Text(stringResource(R.string.home_new_session))
-        }
-        val tonal = ButtonDefaults.filledTonalButtonColors(
-            containerColor = palette.primaryContainer,
-            contentColor = palette.onPrimaryContainer
-        )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            FilledTonalButton(
-                onClick = actions.onOpenProducts,
-                colors = tonal,
-                modifier = Modifier.heightIn(min = 48.dp)
-            ) {
-                Text(stringResource(R.string.home_quick_products))
-            }
-            FilledTonalButton(
-                onClick = actions.onOpenHistory,
-                colors = tonal,
-                modifier = Modifier.heightIn(min = 48.dp)
-            ) {
-                Text(stringResource(R.string.home_quick_history))
-            }
         }
     }
 }
