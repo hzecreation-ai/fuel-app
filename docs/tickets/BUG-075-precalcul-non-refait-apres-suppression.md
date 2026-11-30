@@ -58,3 +58,34 @@ Pré-calcul périmé (séance supprimée plus de 30 min après le dernier calcul
 - `app/src/main/kotlin/app/fuel/feature/home/HomeScreen.kt` (`HomeViewModel` : liste complète + `saved`)
 - `app/src/test/kotlin/app/fuel/feature/home/PrecalculationAfterDeleteTest.kt` (nouveau)
 - `app/src/test/kotlin/app/fuel/feature/session/SessionPrecalculatorTest.kt` (1 test)
+
+## Revue et QA (30/11/2026)
+
+**Verdict : favorable**, aucun défaut bloquant, aucune fiche BUG ouverte.
+
+### Revue de code
+- `SessionPrecalculator.precompute(workouts, profile, saved)` : un événement de `saved` est sauté **avant** `get()` et avant toute position ou prévision ; la position reste demandée une seule fois par passe, et seulement si un événement non enregistré doit être calculé. Aucun calcul ni requête pour les séances enregistrées, même quand leur pré-calcul a vieilli (vérifié par le test 025 de la PR).
+- Cache borné : `retainAll` porte désormais sur toute la liste de l'accueil (enregistrées comprises) au lieu des seules non enregistrées. La borne reste celle de la liste à venir (horizon du 022) ; l'entrée gardée ne contient ni clé ni position. `clear()` à la déconnexion inchangé.
+- Fraîcheur et invalidation : l'entrée gardée passe toujours par `get()` (même événement, même profil, mêmes paramètres, même permission, moins de 30 min). Pendant que la séance existe, une entrée périmée ou devenue fausse (profil ou événement modifié) est conservée mais **jamais servie** ; elle est refaite dès la suppression. Même fenêtre départ → fin pour la prévision (BUG-033), horizon jugé sur la fenêtre (BUG-047) : code déplacé à l'identique (réindentation seule).
+- `HomeViewModel` : une seule ligne changée, la passe reste relancée par `savedIntervalsSessions` (tous les chemins de suppression) ; `UpcomingItem.done` et `target()` intacts (045).
+- Limite connue (pré-calcul périmé, appui avant la fin de la passe) : correctement signalée, comportement du 025 CA2, à arbitrer par le porteur si besoin.
+- Aucune mention d'IA dans le diff ni dans les messages de commit.
+
+### QA
+- `./gradlew spotlessCheck lint test assembleDebug` : vert (aucun échec).
+- `PrecalculationAfterDeleteTest` (dev, 6 tests) : vérifié **rouge** en remettant l'ancien appel `precompute(workouts.filter { it.id !in saved }, profile)` (6 échecs sur 8 en comptant les tests QA), vert avec la correction.
+- Tests ajoutés (QA) dans `PrecalculationAfterDeleteTest` :
+  - `QA profile changed while the session exists, then deleted…` : profil modifié (sudation, poids) pendant que la séance terminée existe ⇒ l'ancien pré-calcul n'est pas servi ; après suppression, la passe le refait avec le nouveau profil (résultat différent), l'appui ouvre ce résultat sans calcul à la demande ni nouvelle prévision.
+  - `QA Intervals event changed while the session exists, then deleted…` : événement modifié côté Intervals.icu (75 → 90 min) puis actualisation, séance toujours enregistrée ⇒ rien de calculé, vignette toujours « Terminée » ; après suppression, pré-calcul refait pour le nouvel événement, ouvert tel quel.
+  - Contrôle par mutation : en neutralisant la comparaison de clé dans `get()`, les deux tests échouent (puis code remis).
+- 3 passes `--rerun-tasks` de `PrecalculationAfterDeleteTest`, `SessionPrecalculatorTest`, `HomeRecordNavQaTest` : vertes.
+
+| CA | Résultat | Preuve |
+|---|---|---|
+| CA1 | OK | `after deleting a finished linked session…` (rouge sans la correction) |
+| CA2 | OK | cause relue dans le code (filtre + `retainAll`), confirmée par le test rouge |
+| CA3 | OK | fiche (016/045), carte (023), interrompue, import (017) ; suppression totale sans objet |
+| CA4 | OK | séance enregistrée périmée non recalculée, une position par passe, « Terminée » → fiche ; profil / événement modifiés ⇒ jamais d'ancien résultat |
+
+### Non vérifié
+- Aucun essai sur appareil (S25) : ressenti de l'ouverture immédiate, position réelle (`AndroidCoarseLocationProvider`), passe périmée en conditions réelles.

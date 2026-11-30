@@ -9,6 +9,7 @@ import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Sport
+import app.fuel.data.model.SweatProfile
 import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.PlanTemplateRepository
 import app.fuel.data.repository.SessionRepository
@@ -24,6 +25,7 @@ import app.fuel.network.weather.WeatherForecast
 import app.fuel.network.weather.WeatherProvider
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.MockIntervals
+import app.fuel.testing.MockIntervals.Companion.json
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
 import java.time.Clock
@@ -37,6 +39,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -338,6 +341,75 @@ class PrecalculationAfterDeleteTest {
         // 045 : la vignette reste « Terminée » et ouvre la fiche.
         assertTrue(item(home)!!.done)
         assertTrue(item(home)!!.target() is UpcomingTarget.Record)
+    }
+
+    // ---------------------------------------------------------------------------------------------------------
+    // QA (revue BUG-075) : pré-calcul gardé mais devenu faux pendant que la séance existait
+    // ---------------------------------------------------------------------------------------------------------
+
+    @Test
+    fun `QA profile changed while the session exists, then deleted, the tile opens a result for the new profile`() {
+        val (home, id) = precomputedThenSavedAndDone()
+        val before = precomputed()!!.calculation
+
+        // Profil modifié pendant que la séance enregistrée existe : l'ancien pré-calcul ne vaut plus.
+        runBlocking { profiles.update { it.copy(sweatProfile = SweatProfile.HEAVY, weightKg = 82.0) } }
+        val updated = runBlocking { profiles.profile.first { it.sweatProfile == SweatProfile.HEAVY } }
+        waitFor { home.upcoming.value.loaded }
+        assertNull(precalculator.get(workout(), updated, EngineParameters.DEFAULT))
+
+        assertTrue(runBlocking { sessions.deleteIfNotActive(id) })
+        waitFor { item(home)?.savedSessionId == null }
+        // Refait par l'accueil avec le nouveau profil (jamais l'ancien résultat servi).
+        waitFor { precalculator.get(workout(), updated, EngineParameters.DEFAULT) != null }
+        assertNull(precalculator.get(workout(), profile, EngineParameters.DEFAULT))
+        val fresh = precalculator.get(workout(), updated, EngineParameters.DEFAULT)!!.calculation
+        assertNotEquals(before, fresh)
+
+        val forecasts = weather.calls.get()
+        val vm = openFromTile(home)
+        runBlocking { withTimeout(2_000) { vm.state.first { it.step == SessionStep.RESULT } } }
+        assertFalse(vm.state.value.autoCalculating)
+        assertEquals(updated, vm.state.value.profile)
+        assertEquals(fresh, vm.state.value.calculation)
+        assertEquals(forecasts, weather.calls.get())
+    }
+
+    @Test
+    fun `QA Intervals event changed while the session exists, then deleted, the tile opens the new event`() {
+        val (home, id) = precomputedThenSavedAndDone()
+        val old = workout()
+        val before = precomputed()!!
+
+        // Événement modifié côté Intervals.icu (75 → 90 min) puis liste actualisée, séance toujours enregistrée.
+        val changed = MockIntervals.WEEK_JSON.replace(
+            "\"start_date_local\": \"2026-11-25T18:00:00\", \"moving_time\": 4500",
+            "\"start_date_local\": \"2026-11-25T18:00:00\", \"moving_time\": 5400"
+        )
+        assertNotEquals(MockIntervals.WEEK_JSON, changed)
+        intervals.handler = { json(changed) }
+        nowMillis += 2 * 60_000L
+        home.refresh()
+        waitFor { repository.state.value.fetchedAtMillis == nowMillis && !repository.state.value.loading }
+        val updated = workout()
+        assertNotEquals(old, updated)
+        // Séance encore enregistrée : rien de calculé pour le nouvel événement, l'ancien résultat n'est pas servi.
+        assertNull(precalculator.get(updated, profile, EngineParameters.DEFAULT))
+        assertTrue(item(home)!!.done)
+
+        assertTrue(runBlocking { sessions.deleteIfNotActive(id) })
+        waitFor { item(home)?.savedSessionId == null }
+        waitFor { precalculator.get(updated, profile, EngineParameters.DEFAULT) != null }
+        val fresh = precalculator.get(updated, profile, EngineParameters.DEFAULT)!!
+        assertNotEquals(before.form, fresh.form)
+        assertNotEquals(before.calculation, fresh.calculation)
+
+        val forecasts = weather.calls.get()
+        val vm = openFromTile(home)
+        runBlocking { withTimeout(2_000) { vm.state.first { it.step == SessionStep.RESULT } } }
+        assertFalse(vm.state.value.autoCalculating)
+        assertEquals(fresh.calculation, vm.state.value.calculation)
+        assertEquals(forecasts, weather.calls.get())
     }
 
     private companion object {
