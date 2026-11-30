@@ -11,8 +11,8 @@ import app.fuel.data.db.entity.FeedbackEntity
  *
  * - [EFFORT] : effort perçu de la séance, 5 niveaux simples (très facile → très difficile).
  * - [FORM] : forme à la fin, 5 niveaux (très faible → très forte, « normale » au milieu).
- * - [DIGESTION] : 4 niveaux sans milieu neutre, le plus haut défini par l'impact sur l'effort ; pictogramme
- *   d'estomac, pas de visage, pour ne pas la confondre avec les deux autres questions.
+ * - [DIGESTION] : 4 niveaux sans milieu neutre, le plus haut défini par l'impact sur l'effort. Mêmes visages que
+ *   la forme, de serein à mal en point (ticket 042, demande du porteur du 30/11/2026 : page homogène).
  */
 enum class FeedbackScale(
     val range: IntRange,
@@ -74,11 +74,13 @@ enum class FeedbackScale(
         shortNameRes = R.string.feeling_digestion,
         labels = listOf(R.string.digestion_1, R.string.digestion_2, R.string.digestion_3, R.string.digestion_4),
         hints = null,
+        // Visages de la forme réutilisés (ticket 042) : sourire, neutre, coins de la bouche vers le bas, tête penchée
+        // à la bouche ondulée. Ni rouge ni visage alarmant : la teinte reste celle de FeelingIcon.
         icons = listOf(
-            R.drawable.ic_feeling_digestion_1,
-            R.drawable.ic_feeling_digestion_2,
-            R.drawable.ic_feeling_digestion_3,
-            R.drawable.ic_feeling_digestion_4
+            R.drawable.ic_feeling_form_4,
+            R.drawable.ic_feeling_form_3,
+            R.drawable.ic_feeling_form_2,
+            R.drawable.ic_feeling_form_1
         )
     );
 
@@ -96,7 +98,7 @@ enum class FeedbackScale(
     @StringRes
     fun hintRes(value: Int?): Int? = value?.takeIf { it in range }?.let { hints?.get(it - range.first) }
 
-    /** Émoticône (ou pictogramme) d'un niveau ; `null` hors échelle. */
+    /** Émoticône d'un niveau ; `null` hors échelle. */
     @DrawableRes
     fun iconRes(value: Int?): Int? = value?.takeIf { it in range }?.let { icons[it - range.first] }
 

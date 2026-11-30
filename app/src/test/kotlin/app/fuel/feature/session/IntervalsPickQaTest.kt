@@ -26,6 +26,7 @@ import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.openIntervalsList
 import app.fuel.ui.theme.FuelTheme
 import java.time.Clock
 import java.time.Instant
@@ -141,7 +142,7 @@ class IntervalsPickQaTest {
         var opened: Long? = null
         composeRule.setContent { FuelTheme { NewSessionRoute(vm, onExit = {}, onOpenSaved = { opened = it }) } }
 
-        composeRule.onNodeWithText(text(R.string.intervals_pick)).performClick()
+        composeRule.openIntervalsList(vm)
         val tile = composeRule.onNodeWithContentDescription("Sweet spot 3x15", substring = true)
         tile.performScrollTo().assertIsDisplayed()
         assertTrue(tile.description(), !tile.description().contains(text(R.string.upcoming_card_saved)))
@@ -159,7 +160,7 @@ class IntervalsPickQaTest {
     fun `badge appears as soon as the session is saved while the list is shown`() {
         val vm = viewModel()
         composeRule.setContent { FuelTheme { NewSessionRoute(vm, onExit = {}) } }
-        composeRule.onNodeWithText(text(R.string.intervals_pick)).performClick()
+        composeRule.openIntervalsList(vm)
         val tile = composeRule.onNodeWithContentDescription("Sweet spot 3x15", substring = true)
         tile.performScrollTo().assertIsDisplayed()
         assertTrue(!tile.description().endsWith(text(R.string.upcoming_card_saved)))
@@ -175,7 +176,7 @@ class IntervalsPickQaTest {
     fun `default 09-00 start is flagged on the tile and prefilled at 09-00`() {
         val vm = viewModel()
         composeRule.setContent { FuelTheme { NewSessionRoute(vm, onExit = {}) } }
-        composeRule.onNodeWithText(text(R.string.intervals_pick)).performClick()
+        composeRule.openIntervalsList(vm)
 
         val tile = composeRule.onNodeWithContentDescription("Endurance sans heure", substring = true)
         tile.performScrollTo().assertIsDisplayed()
@@ -195,7 +196,7 @@ class IntervalsPickQaTest {
         val vm = viewModel()
         val restoration = StateRestorationTester(composeRule)
         restoration.setContent { FuelTheme { NewSessionRoute(vm, onExit = {}) } }
-        composeRule.onNodeWithText(text(R.string.intervals_pick)).performClick()
+        composeRule.openIntervalsList(vm)
         composeRule.onNodeWithContentDescription("Sweet spot 3x15", substring = true).performScrollTo()
             .assertIsDisplayed()
         val calls = source.calls
@@ -214,7 +215,7 @@ class IntervalsPickQaTest {
     fun `offline with cache keeps the tiles with the last update, back online retry clears the banner`() {
         val vm = viewModel()
         composeRule.setContent { FuelTheme { NewSessionRoute(vm, onExit = {}) } }
-        composeRule.onNodeWithText(text(R.string.intervals_pick)).performClick()
+        composeRule.openIntervalsList(vm)
         composeRule.onNodeWithContentDescription("Sweet spot 3x15", substring = true).performScrollTo()
             .assertIsDisplayed()
 

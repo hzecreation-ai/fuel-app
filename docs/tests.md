@@ -980,7 +980,10 @@ QA du 29/11/2026, branche `feature/030-frise-ravito` (7c4da2c). Tests du dévelo
 - BUG-034 : mêmes effets présumés après « Ajouter une prise », « Recalculer les horaires » et « Déplacer » depuis la liste (même cause, non testés un par un).
 - Captures `030-*.png` relues (clair / sombre, détail ouvert) ; validation par le porteur à faire (CA4).
 - Émulateur / appareil réel : non lancés (défilement au doigt, gants).
-- `IntervalsDirectResultTest` (échec intermittent `UncaughtExceptionsBeforeTest` signalé par le dev) : non reproduit en 3 exécutions complètes.
+- `IntervalsDirectResultTest` (échec intermittent `UncaughtExceptionsBeforeTest` signalé par le dev) : non reproduit en 3 exécutions complètes ; causes traitées par BUG-036 (ViewModels non arrêtés, corrigé PR #22).
+- BUG-053 (30/11/2026, revue + QA) : deux nouvelles causes d'instabilité depuis les tests sur plusieurs JVM (PR #30). (1) `UncaughtExceptionsBeforeTest` dans `ProfileScreenTest`, venu de `FuelApplication.removePocLeftovers` exécuté après le démontage de l'appli d'un test précédent : le ménage ne lève plus (`try/catch`, journalisé), couvert par `PocLeftoversTest` (3 cas, dont contexte inutilisable `ContextWrapper(null)`). (2) Vignette « Sweet spot 3x15 » introuvable dans `IntervalsPickQaTest` : la liste était lue avant la première émission de Room ; les 11 ouvertures de la liste (`IntervalsPickQaTest`, `IntervalsPickTest`, `IntervalsCaptureTest`) passent par `openIntervalsList(vm)` (`waitUntil` 5 s sur `upcoming.available`), aucune assertion retirée. Vérifié : `spotlessCheck lint test assembleDebug` vert, 2 passes complètes `--rerun-tasks` vertes (722 tests, 0 échec, 34 ignorés préexistants), aucune trace `UncaughtExceptionsBeforeTest`, « Exception in thread », « already-closed » ni « used concurrently » dans les rapports XML. Échecs d'origine non reproductibles à la demande : stabilité constatée, pas prouvée.
+- Règle (BUG-053) : un écran qui affiche un flux lu dans Room se lit après un `waitUntil` sur l'état du ViewModel, pas seulement après `waitForIdle`.
+- Hors périmètre BUG-053 : les autres lancements dans `appScope` (`MainActivity`, `LiveSessionService`, `ReminderReceivers`, `FuelApp`) n'ont pas de gestionnaire d'exceptions (à examiner par l'architecte).
 
 ## 18. Accueil revu (031) — CA1 à CA3
 
@@ -1371,7 +1374,7 @@ Suite complète `spotlessCheck lint test assembleDebug` : **verte**. 1 215 tests
 - **Mentions** : aucune mention d'IA dans le diff ni dans les messages de commit.
 
 Remarques sans fiche de bug (à trancher par le porteur ou le designer) :
-- **Pictogramme « Rien à signaler »** (`ic_feeling_digestion_1.xml`) : à 32 dp, l'estomac vide ressemble à une flèche « actualiser ». Il serait plus lisible avec un signe de calme.
+- **Pictogramme « Rien à signaler »** (`ic_feeling_digestion_1.xml`) : remarque **périmée**. Le ticket 042 a supprimé les pictogrammes d'estomac : la digestion reprend désormais les visages de la forme (voir § 27).
 - **Contrôles d'import assouplis** :
   - un fichier au format 1 sans `energy` (ou avec `energy: null`) est maintenant accepté (forme vide), alors qu'il était refusé avant ;
   - au format 2, un ressenti dont les 4 notes sont nulles est accepté. La séance n'est alors plus « Ressenti à noter » et affiche 3 « Non noté ».
@@ -1384,6 +1387,56 @@ Remarques sans fiche de bug (à trancher par le porteur ou le designer) :
 - Aucun essai sur appareil (S25) : temps de saisie réel sous 30 s, lecture en plein soleil, police système réelle.
 - CA8 : les captures `docs/captures/034-*.png` (clair et sombre) restent à valider par le porteur. La QA les a régénérées et relues, sans défaut visuel à 100 %.
 - Choix du PO et du porteur (5 niveaux d'effort, repères du test de la parole) : ce sont des choix métier, ils ne sont pas vérifiés par la QA.
+## 27. Accueil : lancer une séance prévue depuis sa carte (040) — CA1 à CA6
+
+Revue + QA du 30/11/2026 sur `feature/040-lancer-seance-depuis-accueil` (15f4ec8), puis section mise à jour le 30/11 après deux décisions du porteur : ▶ seulement si plan **et** horaires enregistrés (plus de génération automatique) ; ▶ ouvre l'écran Séance en cours en mode « prête », où « Démarrer » lance la séance. Les cas Q-ST03 et Q-ST04 de la première passe (génération automatique) n'ont plus d'objet ; Q-ST02 (course de la génération, BUG-052) est remplacé par Q-ST02b.
+
+Tests :
+- `PlannedSessionStartTest` (6, JVM) : condition d'affichage de ▶.
+- `HomeStartButtonTest` (8, Compose) : ▶ visible ou masqué selon plan, horaires, « à recalculer », jour, statut ; durée insécable ; origine Intervals.icu.
+- `PlannedSessionStartQaTest` (9, Room + vrais `HomeViewModel` et `LiveSessionController`, règle BUG-036 ; reprend les cas QA de `PlannedSessionStarterQaTest`, supprimé avec `PlannedSessionStarterTest`).
+- `LiveReadyScreenTest` (4, Compose) : écran en mode prêt.
+- `HomeStartFlowQaTest` (4, appli réelle `MainScaffold`, Robolectric).
+- `LiveReadyQaTest` (4, appli réelle `MainScaffold`, Robolectric ; QA de la version révisée) : rotation et mort du processus en mode prêt, aucun rappel ni notification ni service avant « Démarrer », horaires modifiés entre l'accueil et « Démarrer ».
+- `SessionUpdateTest` › `intake times are not replaced once the session is running or done` (data).
+- `HomeStartCaptureTest` (captures).
+
+### 27.1 Cas automatiques
+
+| Id | Cas | Attendu | Statut |
+|---|---|---|---|
+| Q-ST01 | double appui successif sur « Démarrer » (contrôleur) | `Started` deux fois, une seule séance active, prises inchangées (mêmes id) | passe |
+| Q-ST02b | écran Horaires ouvert, échéancier modifié, séance démarrée puis « Enregistrer » (BUG-052) | enregistrement refusé (« échec d'écriture »), prises de la séance en cours inchangées | passe |
+| Q-ST03b | plan modifié (Ravito ⇒ prises effacées) après des horaires enregistrés | carte « à recalculer », pas de ▶ | passe |
+| Q-ST04b | plan fait seulement de boissons, rythme enregistré par l'écran Horaires | ▶ affiché, pas « à recalculer », démarrage | passe |
+| Q-ST05 | séance du jour à 09:00, il est 18:00 (heure dépassée) | ▶ affiché (décision du porteur), démarrage, `startedAt` = maintenant | passe |
+| Q-ST06 | démarrage puis accueil (`HomeViewModel`) | séance absente de « Séances prévues », `active` = la séance | passe |
+| Q-ST07 | bout en bout : ▶ puis retour | écran « PRÊTE » avec « Démarrer », sans Pris / Sauté ; retour : accueil, séance `PLANNED`, aucune séance active | passe |
+| Q-ST08 | bout en bout : « Démarrer », autorisation des notifications **refusée** (Android 13+) | autorisation demandée, séance `RUNNING` quand même, même écran en mode « EN COURS » ; retour : carte « Séance en cours », plus de ▶ | passe |
+| Q-ST09 | bout en bout : deux appuis sur « Démarrer » dans le même geste (60 ms) | une seule séance active, prises inchangées (mêmes id), aucun message | passe |
+| Q-ST10 | bout en bout : autre séance déjà en cours, ▶ puis « Démarrer » | message « Une autre séance est déjà en cours. », séance en cours ouverte, la séance prévue reste `PLANNED` | passe |
+| Q-ST11 | plan sans horaires enregistrés | pas de ▶, « Horaires des prises » proposé ; ▶ après enregistrement | passe |
+| Q-ST12 | écran prêt affiché (3 s de chrono), puis « Démarrer » | avant : séance `PLANNED`, aucune séance active, **aucune alarme** programmée, **aucune notification**, aucun service lancé ; après : rappels programmés | passe |
+| Q-ST13 | rotation (état sauvegardé puis restauré, ViewModels gardés) sur l'écran prêt | toujours « PRÊTE » avec « Démarrer », rien de démarré ; « Démarrer » fonctionne ensuite | passe |
+| Q-ST14 | mort du processus sur l'écran prêt (ViewModels perdus, pile de navigation restaurée, base gardée) | rouvert en mode « PRÊTE », rien de démarré ; « Démarrer » fonctionne ensuite | passe (simulation Robolectric : magasin de ViewModels vidé ; l'`Application` et le contrôleur restent en mémoire) |
+| Q-ST15 | horaires réenregistrés (3 prises / 30 min au lieu de 4 / 20 min) pendant que l'écran prêt est affiché, puis « Démarrer » | l'écran prêt passe de « 20:00 » à « 30:00 » sans action ; la séance démarre avec les nouvelles prises (mêmes id, décalages 30 / 60 / 90 min, intervalle 30) | passe |
+
+Suite complète `spotlessCheck lint test assembleDebug` : verte (détail dans la fiche 040).
+
+### 27.2 Revue (points vérifiés sans défaut)
+
+- Démarrage : « Démarrer » de l'écran prêt passe par `rememberStartSession` (autorisation, `LiveSessionController.start`) sans nouvelle navigation ; écran Horaires inchangé.
+- Condition d'affichage : `PLANNED` + plan + horaires enregistrés (même règle que l'écran Horaires, `hasSavedSchedule`) + pas « à recalculer » + jour ≥ aujourd'hui.
+- `SessionDao.replaceSchedule` refuse d'écrire hors `DRAFT`/`PLANNED` (BUG-052).
+- Revue de la version révisée (`c78feaa`) : `LiveSessionUi.ready` (statut `PLANNED`) n'est vrai que pour une séance jamais démarrée ; aucun autre chemin n'ouvre `liveRoute` sur une séance `PLANNED` (avant : « pas de séance en cours »). Modes en cours / en pause (015, 037) inchangés : `ActiveContent`, `cardState` hors mode prêt et `StatusRow` par défaut identiques. Chrono à 0 (`startedAt` nul), aucune prise « À prendre » avant le départ.
+- Bascule prête ⇒ en cours : pilotée par le flux Room du `LiveSessionViewModel` (statut `RUNNING`), sans navigation (`openOnStarted = false`) ; `OtherActive` ⇒ message et ouverture de l'autre séance avec `popUpTo(HOME)` (l'écran prêt quitte la pile) ; `NotStartable` ⇒ message.
+- `hasSavedSchedule` partagé : mêmes lignes (`FuelingPlanOps.fromSession`) que l'écran Horaires. Effet sur le 023 : un plan de boissons seules aux horaires enregistrés n'est plus marqué « à recalculer » (faux positif auparavant : intervalle enregistré mais jamais de prises) ; cohérent avec l'écran Horaires.
+- Code mort retiré (`DefaultSchedule`, `DefaultScheduleWriter`, `PlannedSessionStarter` absents du code) ; textes tutoyés ; aucune mention d'IA.
+
+### 27.3 Non vérifié / à faire
+
+- Essai sur appareil (S25) : boîte d'autorisation réelle, rappels, écran prêt en plein soleil, bascule prêt ⇒ en cours, vraie rotation et vraie mort du processus (option « Ne pas conserver les activités »).
+- Cas limite non joignable par l'interface aujourd'hui : prises effacées pendant que l'écran prêt est affiché (l'écran Horaires ne mène pas au Ravito) ⇒ la carte afficherait « Plus de prise prévue » et « Démarrer » lancerait la séance sans prises (CA3 n'est pas revérifié au démarrage).
 
 ## 28. Tutoiement dans toute l'appli (041) — CA1 à CA5
 
@@ -1402,3 +1455,74 @@ Remarques sans fiche de bug (à trancher par le porteur ou le designer) :
 
 - Aucun essai sur appareil (S25).
 - Réacceptation de l'avertissement santé (`HealthDisclaimer.CURRENT_VERSION` non incrémentée) : à trancher par le porteur.
+## 30. Écran bloqué et indicateur pendant « Calculer » (BUG-054) — CA1 à CA5
+
+Stratégie : la météo est simulée par une barrière (`CompletableDeferred`), ce qui retient le calcul aussi longtemps que voulu. Les règles sont vérifiées sur le ViewModel (Room en mémoire) et à l'écran (`NewSessionRoute`, Robolectric). Le retour système passe par l'`OnBackPressedDispatcher` réel.
+
+Tests du développeur : `CalculatingLockTest` (7 cas), `CalculatingScreenTest` (3 cas), `CalculatingCaptureTest` (captures).
+Tests ajoutés par la QA : `app/src/test/kotlin/app/fuel/feature/session/CalculatingQaTest.kt` (8 cas).
+
+### 27.1 Cas automatiques
+
+| Id | Cas | Attendu | Statut |
+|---|---|---|---|
+| Q-CL01 | modification d'une séance enregistrée avec 2 prises (023), durée changée, « Calculer » pendant la météo, puis retour | écran quitté, aucun résultat, séance et horaires identiques en base, pas de confirmation affichée | passe |
+| Q-CL02 | même séance, calcul mené à terme puis « Enregistrer » | « Supprimer » ignoré pendant le calcul ; résultat avec la prévision attendue ; confirmation avant d'effacer les horaires, horaires intacts avant la confirmation | passe |
+| Q-CL03 | calcul annulé par le retour puis relancé aussitôt (même ViewModel) | le nouveau calcul reste bloqué jusqu'à son résultat | passe |
+| Q-CL04 | séance Intervals.icu choisie dans la liste (météo en cours), « Calculer », puis « Utiliser la FTP » et saisie | ignorés ; une seule requête météo ; résultat d'origine Intervals.icu (CA4) | passe |
+| Q-CL05 | retour **système** pendant le calcul | une seule sortie, calcul annulé, rien en base | passe |
+| Q-CL06 | résultat ouvert depuis l'accueil (022) : retour système depuis le détail, puis depuis le résultat | détail → résultat ; résultat → sortie du parcours (avant BUG-054, le retour système ne faisait rien : le test échoue sur l'ancien code) | passe |
+| Q-CL07 | 022, « Modifier les paramètres », « Calculer », retour système | retour au formulaire (022 CA3b), pas de sortie | passe |
+| Q-CL08 | rotation (recréation de l'écran, même ViewModel) pendant le calcul | indicateur « Calcul en cours » toujours affiché et inactif, champs inactifs ; puis résultat | passe |
+
+Suite complète `spotlessCheck lint test assembleDebug` : **verte**. 1 246 tests, 36 ignorés.
+
+### 27.2 Non vérifié / à faire
+- Essai sur le S25 : réseau lent ou mode avion, option « Ne pas conserver les activités », lisibilité de l'indicateur animé en plein soleil.
+## 29. Digestion illustrée par les visages de la forme (042) — CA1 à CA4
+
+Revue de code et QA du 30/11/2026, en une seule passe, sur `feature/042-digestion-emoticones` (b844715).
+
+Aucun test ajouté par la QA : `FeedbackScalesTest` vérifie déjà la correspondance exacte des 4 niveaux et l'absence d'émoticône hors échelle. Le test du 034 « aucune émoticône partagée » est restreint à effort et forme, mais pas affaibli : il vérifie maintenant toute la liste de la digestion au lieu du seul niveau 1. L'unicité à l'intérieur de chaque question est conservée.
+
+### 27.1 Cas vérifiés
+
+| Id | Cas | Attendu | Statut |
+|---|---|---|---|
+| Q-DG01 | niveaux 1 → 4 de la digestion | `ic_feeling_form_4` (sourire), `_3` (neutre), `_2` (bouche vers le bas), `_1` (tête penchée) : progression de serein à mal en point ; « Très forte » (`_5`) non repris | passe (`FeedbackScalesTest`) |
+| Q-DG02 | niveau 0 ou 5, valeur nulle | aucune émoticône | passe (`FeedbackScalesTest`) |
+| Q-DG03 | formulaire, liste, fiche (clair et sombre, 360 dp) | mêmes visages, vert sapin, aucun rouge, libellés entiers (BUG-050) | passe (captures `042-*` régénérées et relues) |
+| Q-DG04 | ancien ressenti (« ancienne échelle ») dans la liste et la fiche | pas d'émoticône pour la digestion, libellé « Bon (ancienne échelle) » | passe (captures `042-fiche-ancien-*`, `042-liste-*` ; `FeelingDisplay.LegacyComfort` n'a pas d'icône) |
+| Q-DG05 | références à `ic_feeling_digestion_*` | aucune dans le code, les tests et les ressources (seules la fiche 042 et une remarque périmée du § 26 les nomment) | passe |
+
+Suite complète `spotlessCheck lint test assembleDebug` : **verte**, aucun échec.
+
+### 27.2 Remarques
+
+- Le même visage sert à deux réponses de sens différent : « Normale » (forme) et « Gêne légère » (digestion), « Forte » et « Rien à signaler ». C'est le choix voulu par le porteur (page homogène) ; le libellé reste toujours écrit à côté.
+- Le § 26.2 compte « 14 vecteurs » d'émoticônes : il en reste 10 depuis le 042.
+- La fiche 034 (§ « Digestion : pictogramme de ventre ou d'estomac ») décrit l'état avant le 042 : c'est un historique, non modifié.
+
+### 27.3 Non vérifié / à faire
+
+- Aucun essai sur appareil (S25).
+- Captures `docs/captures/042-*.png` à valider par le porteur.
+
+## 31. Accueil : quantité toujours affichée, « ×1 » compris (043) — CA1 à CA4
+
+### 31.1 Cas de test
+
+| ID | Vérification | Moyen | Résultat (30/11/2026) |
+|---|---|---|---|
+| Q-QT1 | 1 unité → `Units(1.0)` (« ×1 ») ; 3 → « ×3 » ; 0,5 → « ×0,5 » | `PlanPreviewTest` | OK |
+| Q-QT2 | Boisson toujours en mL (1 contenant → 500 mL, 0,5 → 250 mL) ; volume nul ou NaN → unités, « ×1 » compris | `PlanPreviewTest`, `PlanPreviewQaTest` | OK |
+| Q-QT3 | Badge « ×1 » visible sous l'icône, boisson « 500 mL » | `HomePlannedCardQaTest` | OK |
+| Q-QT4 | Description d'accessibilité avec « ×1 » pour chaque produit, y compris ceux cachés dans « +N » (12 produits) | `HomePlannedCardTest`, `HomePlannedCardQaTest` | OK |
+| Q-QT5 | 360 dp, 7 produits à ×1 : un badge par icône, « +N » juste, tout sur une ligne, sans débordement | `HomePlannedCardQaTest` (nouveau test) + capture `043-accueil-360dp.png` | OK (4 icônes + « +2 » dans la capture) |
+| Q-QT6 | `PlanQuantity.None` n'est plus utilisé nulle part | `grep` sur `app/`, `data/` et `network/` | OK |
+| Q-QT7 | Mode clair et sombre | captures `043-accueil-clair.png`, `043-accueil-sombre.png` | OK, relues |
+
+### 31.2 Non vérifié
+
+- Aucun essai sur appareil (S25).
+- Captures 043 : validation par le porteur à faire.

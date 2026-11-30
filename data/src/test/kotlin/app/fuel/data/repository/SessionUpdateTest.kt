@@ -152,4 +152,27 @@ class SessionUpdateTest {
         assertTrue(sessions.sessions().first().isEmpty())
         assertTrue(sessions.intakes(id).first().isEmpty())
     }
+
+    /** BUG-052 : une séance démarrée garde ses prises (ses rappels sont programmés sur leurs identifiants). */
+    @Test
+    fun `intake times are not replaced once the session is running or done`() = runTest {
+        val id = plannedWithSchedule()
+        val gel = sessions.getDetails(id)!!.items.single()
+        val before = sessions.getDetails(id)!!.intakes.map { it.id }
+        for (status in listOf(SessionStatus.RUNNING, SessionStatus.PAUSED, SessionStatus.DONE)) {
+            sessions.update(sessions.get(id)!!.copy(status = status))
+            val written = sessions.replaceSchedule(
+                id,
+                emptyList(),
+                listOf(PlannedIntake(null, TestData.intake(600, 10.0))),
+                intervalMinutes = 10
+            )
+            assertFalse(status.name, written)
+            val details = sessions.getDetails(id)!!
+            assertEquals(status.name, before, details.intakes.map { it.id })
+            assertEquals(listOf(gel.id), details.items.map { it.id })
+            assertEquals(25, details.session.intakeIntervalMin)
+        }
+        assertFalse(sessions.replaceSchedule(404L, emptyList(), emptyList(), intervalMinutes = 10))
+    }
 }

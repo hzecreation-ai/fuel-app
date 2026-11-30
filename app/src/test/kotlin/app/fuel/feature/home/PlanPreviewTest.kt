@@ -54,8 +54,8 @@ class PlanPreviewTest {
     }
 
     @Test
-    fun `badge tells units, drinks in mL, nothing for a single unit`() {
-        assertEquals(PlanQuantity.None, PlanPreviewItem("a", gel, 1.0).badge)
+    fun `043 badge always tells the quantity, x1 included, drinks in mL`() {
+        assertEquals(PlanQuantity.Units(1.0), PlanPreviewItem("a", gel, 1.0).badge)
         assertEquals(PlanQuantity.Units(3.0), PlanPreviewItem("a", gel, 3.0).badge)
         assertEquals(PlanQuantity.Units(0.5), PlanPreviewItem("a", gel, 0.5).badge)
         // Ticket 028 : une boisson se lit toujours en mL, même pour un seul contenant.

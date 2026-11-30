@@ -3,6 +3,7 @@ package app.fuel.feature.fueling
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.fuel.data.db.entity.SessionDetails
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.PersistenceJson
 import app.fuel.data.model.SessionStatus
@@ -141,6 +142,14 @@ data class ScheduleUiState(
     }
 }
 
+/**
+ * Horaires des prises enregistrés : des prises, ou un rythme enregistré pour un plan fait seulement de boissons (aucune
+ * prise : le rythme vaut horaires enregistrés). Partagé avec l'accueil, qui n'affiche « lecture » qu'à cette condition
+ * (ticket 040).
+ */
+fun hasSavedSchedule(details: SessionDetails, lines: List<PlanItem>): Boolean = details.intakes.isNotEmpty() ||
+    (details.session.hydrationRhythmMin != null && lines.all { it.drinkVolumeMl != null })
+
 /** Intervalle accepté par le moteur (`ScheduleParameters`). */
 fun inIntervalRange(minutes: Int, parameters: EngineParameters): Boolean =
     minutes >= parameters.schedule.minIntervalMinutes && minutes <= parameters.schedule.maxIntervalMinutes
@@ -201,9 +210,7 @@ class ScheduleViewModel(
                 sipRemindersEnabled = profile.sipRemindersEnabled,
                 hydration = hydrationOf(lines, session.durationMin.toDouble(), rhythm),
                 editable = session.status == SessionStatus.PLANNED,
-                // Plan fait seulement de boissons : aucune prise, le rythme enregistré vaut horaires enregistrés.
-                hasSaved = savedRows.isNotEmpty() ||
-                    (session.hydrationRhythmMin != null && lines.all { it.drinkVolumeMl != null })
+                hasSaved = hasSavedSchedule(details, lines)
             )
         }
         val stored = savedState.get<String>(KEY_SCHEDULE)?.let {
@@ -447,14 +454,14 @@ class ScheduleViewModel(
         viewModelScope.launch {
             var done = false
             try {
-                sessionRepository.replaceSchedule(
+                // Séance démarrée entre-temps (BUG-052) : rien d'écrit, signalé comme un échec d'écriture.
+                done = sessionRepository.replaceSchedule(
                     sessionId,
                     lines.map { it.toPlannedItem() },
                     intakes,
                     schedule.intervalMinutes.roundToInt(),
                     state.rhythm
                 )
-                done = true
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

@@ -179,4 +179,35 @@ class HomeRedesignCaptureTest {
         }
         save("031-accueil-360dp.png")
     }
+
+    /** Ticket 043 : badge « ×1 » sous « Gel caféine » (« Banane », 6ᵉ produit, est dans « +1 »), clair et sombre. */
+    @Test
+    fun `043 quantity x1 always shown`() {
+        val dark = mutableStateOf(false)
+        composeRule.setContent {
+            FuelTheme(darkTheme = dark.value) {
+                Surface {
+                    HomeScreen(onNewSession = {}, planned = planned, upcoming = upcoming, today = today)
+                }
+            }
+        }
+        save("043-accueil-clair.png")
+
+        dark.value = true
+        save("043-accueil-sombre.png")
+    }
+
+    /** Ticket 043 (CA2) : à 360 dp, badges « ×1 » compris, la rangée et « +N » restent sur une ligne. */
+    @Test
+    @Config(qualifiers = "w360dp-h1400dp-xxhdpi")
+    fun `043 quantity x1 always shown on a 360 dp screen`() {
+        composeRule.setContent {
+            FuelTheme(darkTheme = false) {
+                Surface {
+                    HomeScreen(onNewSession = {}, planned = planned, upcoming = upcoming, today = today)
+                }
+            }
+        }
+        save("043-accueil-360dp.png")
+    }
 }

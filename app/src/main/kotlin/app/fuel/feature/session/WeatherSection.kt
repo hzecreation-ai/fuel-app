@@ -75,9 +75,10 @@ private fun Context.markLocationAsked() =
 /**
  * Bouton « Récupérer la météo » : au premier appui, explication puis demande de la permission **approximative**
  * (jamais la précise, jamais en arrière-plan). Échec ⇒ message non bloquant, la saisie manuelle reste possible.
+ * [enabled] à `false` pendant le calcul (BUG-054) : bouton et actions du message inactifs.
  */
 @Composable
-internal fun WeatherFetchSection(weather: WeatherFetch, actions: WeatherActions) {
+internal fun WeatherFetchSection(weather: WeatherFetch, actions: WeatherActions, enabled: Boolean = true) {
     val context = LocalContext.current
     val activity = LocalActivity.current
     var showRationale by rememberSaveable { mutableStateOf(false) }
@@ -100,7 +101,7 @@ internal fun WeatherFetchSection(weather: WeatherFetch, actions: WeatherActions)
                 else -> showRationale = true
             }
         },
-        enabled = !loading,
+        enabled = enabled && !loading,
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
@@ -118,11 +119,19 @@ internal fun WeatherFetchSection(weather: WeatherFetch, actions: WeatherActions)
                 Text(stringResource(weather.failure.messageRes), style = MaterialTheme.typography.bodyMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (weather.failure == WeatherFailure.PERMISSION_DENIED) {
-                        TextButton(onClick = { context.openAppSettings() }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        TextButton(
+                            onClick = { context.openAppSettings() },
+                            enabled = enabled,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
                             Text(stringResource(R.string.weather_open_settings))
                         }
                     }
-                    TextButton(onClick = actions.onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                    TextButton(
+                        onClick = actions.onDismiss,
+                        enabled = enabled,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
                         Text(stringResource(R.string.weather_dismiss))
                     }
                 }

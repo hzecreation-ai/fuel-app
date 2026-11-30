@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -162,20 +163,29 @@ private fun NumberField(
     )
 }
 
+/** Choix exclusif ; [enabled] à `false` : grisé et inactif (écran bloqué pendant un calcul, BUG-054). */
 @Composable
-fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit, supporting: String? = null) {
+fun ChoiceRow(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    supporting: String? = null,
+    enabled: Boolean = true
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
+            .selectable(selected = selected, enabled = enabled, onClick = onClick, role = Role.RadioButton)
     ) {
-        RadioButton(selected = selected, onClick = null)
-        LabelColumn(label, supporting)
+        RadioButton(selected = selected, onClick = null, enabled = enabled)
+        LabelColumn(label, supporting, enabled)
     }
 }
+
+private const val DISABLED_ALPHA = 0.38f
 
 @Composable
 fun CheckRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, supporting: String? = null) {
@@ -193,14 +203,20 @@ fun CheckRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit
 }
 
 @Composable
-private fun LabelColumn(label: String, supporting: String?) {
+private fun LabelColumn(label: String, supporting: String?, enabled: Boolean = true) {
+    // Inactif : opacité « désactivé » de Material 3 (38 %), comme le bouton radio.
+    val alpha = if (enabled) 1f else DISABLED_ALPHA
     Column(Modifier.padding(vertical = 8.dp)) {
-        Text(label, style = MaterialTheme.typography.bodyLarge)
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (enabled) Color.Unspecified else MaterialTheme.colorScheme.onSurface.copy(alpha = alpha)
+        )
         if (supporting != null) {
             Text(
                 supporting,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha)
             )
         }
     }
