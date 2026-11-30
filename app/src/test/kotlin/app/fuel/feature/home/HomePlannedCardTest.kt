@@ -115,7 +115,7 @@ class HomePlannedCardTest {
         composeRule.onNodeWithText(text(R.string.fueling_quantity_ml, "750"), useUnmergedTree = true).assertExists()
         // Lue d'un tenant, quantités comprises.
         composeRule.onNodeWithContentDescription(
-            text(R.string.home_plan_products, "Gel citron ×3, Boisson iso 750 mL, Pastille sel")
+            text(R.string.home_plan_products, "Gel citron ×3, Boisson iso 750 mL, Pastille sel ×1")
         ).assertExists()
         // Plus d'invitation : on modifie le plan existant.
         composeRule.onNodeWithText(text(R.string.home_compose)).assertDoesNotExist()
