@@ -70,11 +70,17 @@ data class PlanItem(val key: String, val productId: Long?, val snapshot: Product
 /**
  * Décimales d'affichage d'une jauge (revue 013, M5) : le moins possible (0 à 2), mais assez pour que la valeur
  * affichée soit du même côté des bornes ± [tolerance] que l'état calculé (pas de « 90 g sur 100 g — Sous la cible »
- * pour 89,6 g).
+ * pour 89,6 g). [lowerTolerance] : borne basse propre au sodium (− 20 %, BUG-042), [tolerance] sinon.
  */
-fun gaugeDecimals(planned: Double, target: Double, status: GaugeStatus, tolerance: Double): Int {
+fun gaugeDecimals(
+    planned: Double,
+    target: Double,
+    status: GaugeStatus,
+    tolerance: Double,
+    lowerTolerance: Double = tolerance
+): Int {
     if (target <= 0.0) return 0
-    val lower = target * (1.0 - tolerance)
+    val lower = target * (1.0 - lowerTolerance)
     val upper = target * (1.0 + tolerance)
     return (0..2).firstOrNull { decimals ->
         val shown = BigDecimal.valueOf(planned).setScale(decimals, RoundingMode.HALF_UP).toDouble()

@@ -406,6 +406,12 @@ class FuelingViewModelTest {
             composition = EngineParameters.DEFAULT.composition.copy(carbsSoftCapGramsPerHour = 110.0)
         )
         assertTrue(ProposalIssue.CARB_TARGET_ABOVE_SOFT_CAP.text(app.resources, custom).contains("110 g/h"))
+        // BUG-042 : l'écart d'eau s'explique par le pas d'une boisson, lu dans les paramètres.
+        assertTrue(ProposalIssue.WATER_ABOVE_TARGET.text(app.resources).contains("250 mL"))
+        val step = EngineParameters.DEFAULT.copy(
+            composition = EngineParameters.DEFAULT.composition.copy(drinkStepMl = 200.0)
+        )
+        assertTrue(ProposalIssue.WATER_TARGET_NOT_REACHED.text(app.resources, step).contains("200 mL"))
     }
 
     @Test
@@ -501,5 +507,10 @@ class FuelingViewModelTest {
         assertEquals(1, gaugeDecimals(110.4, 100.0, GaugeStatus.ABOVE, 0.10))
         assertEquals(0, gaugeDecimals(100.4, 100.0, GaugeStatus.IN_RANGE, 0.10))
         assertEquals(2, gaugeDecimals(89.996, 100.0, GaugeStatus.BELOW, 0.10))
+        // BUG-042 : jauge sodium « dans la cible » dès 80 % ; 79,6 mg sur 100 se lirait « 80 mg ».
+        assertEquals(0, gaugeDecimals(85.0, 100.0, GaugeStatus.IN_RANGE, 0.10, 0.20))
+        assertEquals(1, gaugeDecimals(79.6, 100.0, GaugeStatus.BELOW, 0.10, 0.20))
+        val app = RuntimeEnvironment.getApplication()
+        assertEquals("Dans la cible (− 20 % / + 10 %)", app.getString(R.string.gauge_in_range_sodium, "20", "10"))
     }
 }

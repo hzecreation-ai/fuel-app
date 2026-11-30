@@ -208,9 +208,11 @@ class PlanComposerQaTest {
         fun `Q-P04 gauges are consistent with ratio and tolerance`() {
             forEachProposal { name, _, t, p ->
                 for (g in p.evaluation.gauges) {
+                    // BUG-042 (décision du porteur du 30/11/2026) : jauge sodium « dans la cible » de − 20 % à + 10 %.
+                    val low = if (g.nutrient == Nutrient.SODIUM) 0.8 else 0.9
                     val expected = when {
                         g.targetTotal == 0.0 -> if (g.plannedTotal == 0.0) GaugeStatus.IN_RANGE else GaugeStatus.ABOVE
-                        g.plannedTotal < g.targetTotal * 0.9 - EPS -> GaugeStatus.BELOW
+                        g.plannedTotal < g.targetTotal * low - EPS -> GaugeStatus.BELOW
                         g.plannedTotal > g.targetTotal * 1.1 + EPS -> GaugeStatus.ABOVE
                         else -> GaugeStatus.IN_RANGE
                     }
@@ -249,16 +251,29 @@ class PlanComposerQaTest {
                 if (water.status != GaugeStatus.IN_RANGE && water.targetTotal > 0.0) {
                     val explained = listOf(
                         ProposalIssue.WATER_TARGET_NOT_REACHED,
+                        ProposalIssue.WATER_ABOVE_TARGET,
                         ProposalIssue.NO_DRINK_FAVORITE,
                         ProposalIssue.UNIT_LIMIT_REACHED
                     )
                     assertTrue(explained.any { it in p.issues }, why)
                 }
+                // BUG-042 : une raison n'est donnée que si elle est vraie (sens de l'écart, favori salé ou non).
+                val below = ProposalIssue.WATER_TARGET_NOT_REACHED in p.issues
+                val above = ProposalIssue.WATER_ABOVE_TARGET in p.issues
+                if (water.status != GaugeStatus.BELOW) assertFalse(below, why)
+                if (water.status != GaugeStatus.ABOVE) assertFalse(above, why)
                 val sodium = p.evaluation.gauge(Nutrient.SODIUM)!!
+                val noSalt = favorites.none { it.sodiumMg > 0.0 }
                 if (sodium.status == GaugeStatus.BELOW) {
-                    val explained = listOf(ProposalIssue.SODIUM_TARGET_NOT_REACHED, ProposalIssue.UNIT_LIMIT_REACHED)
-                    assertTrue(explained.any { it in p.issues }, why)
+                    // BUG-070 : favori salé qui ne peut pas être proposé ⇒ motif dédié.
+                    val reasons = if (noSalt) {
+                        listOf(ProposalIssue.NO_SODIUM_FAVORITE)
+                    } else {
+                        listOf(ProposalIssue.SODIUM_TARGET_NOT_REACHED, ProposalIssue.SODIUM_FAVORITE_NOT_USABLE)
+                    }
+                    assertTrue(reasons.any { it in p.issues } || ProposalIssue.UNIT_LIMIT_REACHED in p.issues, why)
                 }
+                if (!noSalt) assertFalse(ProposalIssue.NO_SODIUM_FAVORITE in p.issues, why)
             }
         }
 
@@ -403,7 +418,8 @@ class PlanComposerQaTest {
                 listOf(
                     ProposalIssue.NO_DRINK_FAVORITE,
                     ProposalIssue.NO_CARB_FAVORITE,
-                    ProposalIssue.SODIUM_TARGET_NOT_REACHED
+                    // BUG-042 : aucun favori ne contient de sodium (raison exacte, plus « cible non atteinte »).
+                    ProposalIssue.NO_SODIUM_FAVORITE
                 ),
                 p.issues
             )

@@ -25,6 +25,7 @@ RAV-2 (CA1 à CA3), RAV-3, PRO-2 CA2.
 - **Jauges (RAV-2 CA1)** :
   - `PlanComposer.evaluate` est relancé à chaque modification ;
   - chaque jauge montre le prévu et la cible, une barre et l'état **en texte** (« Sous la cible », « Dans la cible (± 10 %) », « Au-dessus de la cible ») ;
+  - BUG-042 (décision du porteur du 30/11/2026) : pour le **sodium** seulement, la zone « dans la cible » va de − 20 % à + 10 % (« Dans la cible (− 20 % / + 10 %) », valeurs lues dans `CompositionParameters.sodiumLowerTolerance` et `inRangeTolerance`) ;
   - TalkBack lit la jauge d'un seul tenant ;
   - les avertissements du plan et des produits sont traduits avec `WarningCode.text` (ticket 010) ; les erreurs du moteur sont affichées.
 - **Plan** :

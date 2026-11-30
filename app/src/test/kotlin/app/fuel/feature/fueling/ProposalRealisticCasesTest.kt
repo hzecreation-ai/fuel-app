@@ -74,14 +74,14 @@ class ProposalRealisticCasesTest {
     }
 
     @Test
-    fun `running 2 h - carbs in range, water and sodium below with their reasons`() {
+    fun `running 2 h - carbs in range, water below with its reason`() {
         val (_, p) = propose(SessionRequest(Sport.RUNNING, IntensityMode.RPE, durationMinutes = 120.0, rpe = 6))
         assertEquals(mapOf("1" to 1.0, "2" to 1.0, "3" to 1.0, "4" to 2.0), p.quantities())
         assertEquals(GaugeStatus.IN_RANGE, p.status(Nutrient.CARBS))
-        assertEquals(
-            listOf(ProposalIssue.WATER_TARGET_NOT_REACHED, ProposalIssue.SODIUM_TARGET_NOT_REACHED),
-            p.issues
-        )
+        // BUG-042 : sodium 430 mg pour 510 (84 %), dans la zone sodium élargie à − 20 % (décision du porteur du
+        // 30/11/2026) ⇒ plus de raison sodium.
+        assertEquals(GaugeStatus.IN_RANGE, p.status(Nutrient.SODIUM))
+        assertEquals(listOf(ProposalIssue.WATER_TARGET_NOT_REACHED), p.issues)
         p.assertSafe()
     }
 
