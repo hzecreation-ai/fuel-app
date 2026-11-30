@@ -324,6 +324,7 @@ class WeatherWindowQaTest {
     // ---------------------------------------------------------------------------------------------------------
     // Modification d'une séance enregistrée (023 CA3) : départ seul modifié
     // ---------------------------------------------------------------------------------------------------------
+
     /**
      * Décision du porteur (30/11, BUG-044) : départ seul décalé ⇒ prévision du nouveau créneau puis calcul ; cibles
      * inchangées si la prévision est la même (`START_ONLY`), sinon `TARGETS` (proposition d'effacer les horaires, 023).

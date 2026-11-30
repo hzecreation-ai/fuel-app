@@ -155,7 +155,10 @@ class SessionEditingTest {
 
         // Rien de changé : même entrée moteur, pic compris.
         assertEquals(31.0, record.request.peakTemperatureCelsius)
-        assertEquals(SessionChange.NONE, SessionEditing.changeOf(record, requireNotNull(form.toRequest(profile)), start))
+        assertEquals(
+            SessionChange.NONE,
+            SessionEditing.changeOf(record, requireNotNull(form.toRequest(profile)), start)
+        )
 
         // Décision du porteur (BUG-044) : départ décalé sans nouvelle prévision ⇒ plus de pic (prévision périmée),
         // donc cibles à recalculer ; « Calculer » récupère d'abord la prévision du nouveau créneau (ViewModel).
