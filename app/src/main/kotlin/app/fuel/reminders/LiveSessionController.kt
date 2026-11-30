@@ -325,7 +325,7 @@ class LiveSessionController(
 
     /**
      * Règle des 5 min (recette PO point 2, M2), appliquée partout (alarme, minuterie, reprogrammation) : un rappel
-     * qui arrive trop tard n'est pas notifié ; la prise passe `MISSED` (« ne pas rattraper, reprenez au rythme
+     * qui arrive trop tard n'est pas notifié ; la prise passe `MISSED` (« ne rattrape pas, reprends au rythme
      * prévu »), un rappel de boisson seul est ignoré. En mode dégradé, la fenêtre `setWindow` (≈ 10 min) est tolérée.
      */
     private suspend fun fireOrMiss(snapshot: LiveSnapshot, reminder: LiveReminder): LiveSnapshot {

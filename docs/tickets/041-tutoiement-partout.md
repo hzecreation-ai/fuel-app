@@ -30,3 +30,15 @@
 2. `grep -niE "\b(vous|votre|vos)\b" app/src/main/res/values/strings*.xml` : aucun résultat.
 3. Captures : `FUEL_CAPTURES_DIR=$PWD/docs/captures FUEL_CAPTURES_SUFFIX=apres ./gradlew :app:testDebugUnitTest --tests "app.fuel.feature.TutoiementCaptureTest"`.
 4. Sur téléphone : parcourir l'accueil du premier lancement, Réglages › Rappels & batterie, l'aide montre, une séance en cours avec prises manquées, des messages d'erreur (Intervals.icu, météo, import).
+
+## Revue et QA (30/11/2026)
+
+**Verdict : validé.** Aucune faute de français dans les textes modifiés.
+
+- `./gradlew spotlessCheck lint test assembleDebug` : **BUILD SUCCESSFUL** (dont non-troncature à 360 dp et longueur des notifications).
+- Relecture des 140 textes : tutoiement cohérent, impératifs corrects (« Crées-en », « Ajoutes-en », « Réessaie », « Vérifie-la », « Termine-la »), accords justes (« la montre ou le compteur connecté »), apostrophes échappées, pluriels (`one`/`many`/`other`) cohérents. Sens inchangé pour les textes de santé et de sécurité (avertissement, hyponatrémie, chaleur, prises manquées « ne rattrape pas, reprends au rythme prévu »).
+- `grep` « vous / votre / vos » : rien dans `res/values` ni dans le Kotlin applicatif. Reste une assertion négative de test (`HomeAddButtonVisibilityTest`, « Calculez vos glucides » absent, section supprimée en 038) : conservée volontairement.
+- Captures régénérées à 360 dp (avertissement, sport, aide montre, séance en cours) : aucun texte tronqué.
+- Corrections faites en revue (commentaires seulement) : citations de l'ancien texte mises à jour dans `LiveSessionController.kt` (KDoc « ne rattrape pas, reprends… ») et `FuelingViewModelTest.kt` (« tes favoris… »).
+- Remarques (sans bug) : les consignes de boisson restent à l'infinitif (« Boire ~x mL… », notifications et frise), neutres et conformes à `principes.md`. Le porteur décide s'il faut faire réaccepter l'avertissement santé (version non incrémentée).
+- Non vérifié : essai sur téléphone.
