@@ -1,6 +1,6 @@
 # Ticket 040 — Accueil : lancer une séance prévue depuis sa carte (icône « lecture »)
 
-- **Statut** : en revue — demande du porteur (30/11/2026), développé le 30/11/2026 (branche `feature/040-lancer-seance-depuis-accueil`)
+- **Statut** : terminé — fusionné dans develop (30/11/2026)
 - **Taille** : S
 - **Dépendances** : 015 (séance en cours, `LiveSessionController.start`), 031 (cartes « Séances prévues »), 014 (horaires des prises)
 

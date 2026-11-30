@@ -1,6 +1,6 @@
 # Ticket 036 — Nouvelle séance : liste Intervals.icu présentée comme sur l'accueil
 
-- **Statut** : en revue — demande du porteur (30/11/2026), développé le 30/11/2026 (branche `feature/036-liste-intervals-nouvelle-seance`)
+- **Statut** : terminé — fusionné dans develop (30/11/2026)
 - **Taille** : S/M
 - **Dépendances** : 022 et 026 (séances Intervals.icu sur l'accueil, vignettes), 018 (Intervals.icu)
 
