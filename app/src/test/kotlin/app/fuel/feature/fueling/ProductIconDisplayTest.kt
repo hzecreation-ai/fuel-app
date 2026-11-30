@@ -90,7 +90,7 @@ class ProductIconDisplayTest {
                     type = ProductType.OTHER,
                     carbsG = 20.0,
                     icon = ProductIcon.CANDY,
-                    accent = ProductAccent.RED
+                    accent = ProductAccent.PLUM
                 )
             )
         }
@@ -122,7 +122,7 @@ class ProductIconDisplayTest {
         val item = runBlocking { sessions.details(sessionId).first() }!!.items.single()
         val snapshot = ProductSnapshot.fromJson(item.productSnapshotJson)
         assertEquals(ProductIcon.CANDY, snapshot.icon)
-        assertEquals(ProductAccent.RED, snapshot.accent)
+        assertEquals(ProductAccent.PLUM, snapshot.accent)
     }
 
     @Test

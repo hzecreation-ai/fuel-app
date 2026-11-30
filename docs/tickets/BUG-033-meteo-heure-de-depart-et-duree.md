@@ -52,7 +52,7 @@ Inchangé : horizon jugé sur le **départ** avant toute position ni requête (m
 
 ## Revue et QA (30/11/2026, une seule passe, sur 1129217)
 
-**Verdict : changements demandés.** Suite `spotlessCheck lint test assembleDebug` verte avant et après les ajouts QA (1 144 tests, dont 5 nouveaux `@Ignore` liés aux bugs ci-dessous). Détail des cas : `docs/tests.md` §23.
+**Verdict : changements demandés.** Suite `spotlessCheck lint test assembleDebug` verte avant et après les ajouts QA (1 144 tests, dont 5 nouveaux `@Ignore` liés aux bugs ci-dessous). Détail des cas : `docs/tests.md` §24.
 
 ### Critères d'acceptation
 | CA | Verdict | Détail |
@@ -93,7 +93,7 @@ Aucun essai sur appareil (S25).
 - **R3** : liste Intervals « jeu. 27 nov. · 09:00 (heure par défaut) » et description vocale des vignettes « … 9 h 00 (heure par défaut). » (les vignettes n'affichent pas l'heure à l'écran).
 - **R6** : `ENGINE_VERSION` passe à 4 (convention ADR 006 : changement de règle du moteur, ici l'avertissement chaleur sur le pic ; sans pic, résultat identique à la v3).
 - R4, R5 : inchangés, comme demandé.
-- Tests QA réactivés (5). Deux tests QA ont été adaptés au comportement corrigé : `departure in 15 days 23 h with the end beyond the horizon` (6 h ⇒ `TOO_FAR`, plafond 384 vérifié avec 1 h) et `duration changed during the very first request` (réponse ignorée vérifiée avant la relance, puis prévision 4 h appliquée). Ajout : `SessionEditingTest` (+2). `docs/tests.md` : section renumérotée §23 (la §22 est prise par le 037 sur une autre branche).
+- Tests QA réactivés (5). Deux tests QA ont été adaptés au comportement corrigé : `departure in 15 days 23 h with the end beyond the horizon` (6 h ⇒ `TOO_FAR`, plafond 384 vérifié avec 1 h) et `duration changed during the very first request` (réponse ignorée vérifiée avant la relance, puis prévision 4 h appliquée). Ajout : `SessionEditingTest` (+2). `docs/tests.md` : section §24 (§22 = 037, §23 = 038).
 
 ## Décisions du porteur appliquées (30/11/2026)
 1. **Départ seul décalé** : la météo est relancée (prévision du nouveau créneau), puis le calcul est refait. « Calculer » récupère d'abord la prévision si la fenêtre a changé. Le pic n'est plus gardé avec une prévision périmée (`peak…` seulement en source `AUTO`). Pour une séance enregistrée, des valeurs identiques donnent `START_ONLY` et des valeurs changées donnent `TARGETS`, avec la proposition de réinitialiser les horaires (comportement 023, accepté). Détail dans BUG-044.

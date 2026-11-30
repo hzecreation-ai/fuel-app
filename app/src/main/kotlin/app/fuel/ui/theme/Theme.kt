@@ -48,6 +48,9 @@ data class FuelPalette(
     val belowTarget: Color,
     val belowTargetContainer: Color,
     val error: Color,
+    /** Teintes propres aux icônes de produits (ticket 035), sans signification d'état. */
+    val iconTeal: Color,
+    val iconPlum: Color,
     val skeleton: Color
 )
 
@@ -66,6 +69,8 @@ private val LightPalette = FuelPalette(
     belowTarget = Color(0xFF7A5200),
     belowTargetContainer = Color(0xFFFBEFD6),
     error = Color(0xFFB3261E),
+    iconTeal = Color(0xFF00677F),
+    iconPlum = Color(0xFF7B3A6E),
     skeleton = Color(0xFFECEFED)
 )
 
@@ -84,6 +89,8 @@ private val DarkPalette = FuelPalette(
     belowTarget = Color(0xFFF2C14E),
     belowTargetContainer = Color(0xFF3A2C00),
     error = Color(0xFFFFB4AB),
+    iconTeal = Color(0xFF6FCFEA),
+    iconPlum = Color(0xFFDDA6E0),
     skeleton = Color(0xFF2A302D)
 )
 

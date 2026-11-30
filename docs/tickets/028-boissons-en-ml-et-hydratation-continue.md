@@ -1,6 +1,6 @@
 # Ticket 028 — Boissons en mL (pas de 250 mL) et hydratation en rythme continu
 
-- **Statut** : en revue — branche `feature/028-boissons-hydratation` (29/11/2026) ; décisions du porteur (28/11/2026), après avis du Product Owner
+- **Statut** : terminé — fusionné dans develop (PR #15, 29/11/2026)
 - **Taille** : M
 - **Dépendances** : 006/BUG-030 (½ bidons), 007 (échéancier), 013 (composition), 014 (horaires), 015 (rappels)
 - **Réf.** : RAV-2, RAV-4, RAP-1/RAP-2, HYD-1, R5

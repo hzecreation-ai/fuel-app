@@ -41,7 +41,7 @@ class BackupFormatTest {
         sodiumMg = 50.0,
         isFavorite = true,
         icon = ProductIcon.FLASK,
-        accent = ProductAccent.OCHRE
+        accent = ProductAccent.TEAL
     )
     private val snapshotJson = ProductSnapshot.of(gel).toJson()
 
@@ -194,7 +194,7 @@ class BackupFormatTest {
     @Test
     fun `unknown icon or accent falls back to the type icon and green`() {
         val text = encode().replace("\"icon\": \"FLASK\"", "\"icon\": \"ROCKET\"")
-            .replace("\"accent\": \"OCHRE\"", "\"accent\": \"PINK\"")
+            .replace("\"accent\": \"TEAL\"", "\"accent\": \"PINK\"")
         val product = valid(text).content.products.single()
         assertNull(product.icon)
         assertNull(product.accent)

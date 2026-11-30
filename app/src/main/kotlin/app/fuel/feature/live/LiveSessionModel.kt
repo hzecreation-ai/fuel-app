@@ -15,6 +15,13 @@ import app.fuel.reminders.ReminderPlan
  */
 enum class ProgressState { OK, BEHIND, AHEAD, BY_THIRST }
 
+/**
+ * État de la carte du haut (ticket 037) : [DUE] dès qu'une prise est notifiée (ou son heure atteinte) et tant que
+ * l'athlète n'a pas répondu, même en pause (l'écart est alors figé) ; sinon [SUSPENDED] en pause, [UPCOMING] avant la
+ * prochaine prise, [NONE] s'il n'y en a plus.
+ */
+enum class IntakeCardState { UPCOMING, DUE, SUSPENDED, NONE }
+
 /** Réalisé et cible à l'instant pour un nutriment. */
 data class NutrientProgress(val realized: Double, val target: Double, val state: ProgressState)
 
@@ -46,7 +53,10 @@ data class LiveSessionUi(
     /** Prise sur laquelle agissent « Pris » / « Sauté ». */
     val current: ScheduledIntakeEntity? get() = ReminderPlan.current(intakes)
 
-    /** Prises notifiées restées sans réponse, hors la prise courante (ligne « 1 prise sans réponse »). */
+    /**
+     * Prises notifiées restées sans réponse, hors la prise courante (« +N en attente » de la carte « À prendre »,
+     * ticket 037, CA4). Les prises `MISSED` n'en font pas partie.
+     */
     val unanswered: Int get() = intakes.count { it.status == IntakeStatus.FIRED } -
         if (current?.status == IntakeStatus.FIRED) 1 else 0
 
@@ -55,18 +65,56 @@ data class LiveSessionUi(
      * rattraper, reprenez au rythme prévu ».
      */
     val missed: Int get() = intakes.count { it.status == IntakeStatus.MISSED }
+
+    /** État de la carte du haut à [nowMs] (ticket 037). */
+    fun cardState(nowMs: Long): IntakeCardState {
+        val session = session ?: return IntakeCardState.NONE
+        val current = current
+        return when {
+            current != null && LiveSessionModel.isDue(session, current, nowMs) -> IntakeCardState.DUE
+            paused -> IntakeCardState.SUSPENDED
+            current == null -> IntakeCardState.NONE
+            else -> IntakeCardState.UPCOMING
+        }
+    }
 }
 
 /** Calculs de l'écran « Séance en cours », purs et testés en JVM. */
 object LiveSessionModel {
     private const val MS_PER_MINUTE = 60_000.0
     private const val MINUTES_PER_HOUR = 60.0
+    private const val MS_PER_SECOND = 1_000L
+    private const val SECONDS_PER_MINUTE = 60L
+    private const val SECONDS_PER_HOUR = 3_600L
+
+    /** Signe moins typographique (U+2212), plus lisible que le trait d'union. */
+    const val MINUS = "−"
 
     fun elapsedMs(session: SessionEntity, nowMs: Long): Long = ReminderPlan.elapsedMs(session, nowMs)
 
     /** Temps restant avant la prise [intake] (ms, négatif si échue). */
     fun countdownMs(session: SessionEntity, intake: ScheduledIntakeEntity, nowMs: Long): Long =
         intake.plannedOffsetSec * 1_000L - elapsedMs(session, nowMs)
+
+    /**
+     * Temps écoulé depuis l'heure prévue de [intake] (ms, 0 si elle n'est pas encore échue), en temps de séance : figé
+     * pendant une pause (ticket 037, CA2).
+     */
+    fun overdueMs(session: SessionEntity, intake: ScheduledIntakeEntity, nowMs: Long): Long =
+        (-countdownMs(session, intake, nowMs)).coerceAtLeast(0)
+
+    /**
+     * Compte à rebours négatif de la carte « À prendre » : « −0:45 », « −2:10 », « −1:02:03 » au-delà d'une heure
+     * (secondes entières écoulées ; signe moins typographique U+2212 toujours présent, CA5).
+     */
+    fun formatOverdue(ms: Long): String {
+        val totalSeconds = ms.coerceAtLeast(0) / MS_PER_SECOND
+        val hours = totalSeconds / SECONDS_PER_HOUR
+        val minutes = totalSeconds % SECONDS_PER_HOUR / SECONDS_PER_MINUTE
+        val seconds = totalSeconds % SECONDS_PER_MINUTE
+        val time = if (hours > 0) "%d:%02d:%02d".format(hours, minutes, seconds) else "%d:%02d".format(minutes, seconds)
+        return MINUS + time
+    }
 
     /** Prise à faire maintenant : notifiée, ou heure atteinte. */
     fun isDue(session: SessionEntity, intake: ScheduledIntakeEntity, nowMs: Long): Boolean =

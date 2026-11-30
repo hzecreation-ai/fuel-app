@@ -1,6 +1,6 @@
 # Ticket 033 — Accueil : bouton flottant « + » avec menu
 
-- **Statut** : en revue (développeur, 29/11/2026, branche `feature/033-accueil-bouton-plus`) — demande du porteur (29/11/2026) ; captures à valider par le porteur avant merge
+- **Statut** : terminé — fusionné dans develop (PR #20, 29/11/2026) ; captures validées par le porteur
 - **Taille** : S
 - **Dépendances** : 031 (accueil revu)
 - **Réf.** : ENF-10, docs/design/principes.md

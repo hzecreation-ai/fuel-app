@@ -1171,7 +1171,45 @@ En sombre, l'écran, la confirmation d'import, le fichier invalide et la derniè
 - Mort du processus entre la lecture du fichier et la confirmation (fichier à rechoisir : limite annoncée).
 - Échec de l'écriture du profil après la transaction (limite annoncée, non provoquée).
 
-## 23. Météo sur la fenêtre départ → fin (BUG-033) — CA1 à CA4
+## 22. Séance en cours : carte « À prendre » et compte à rebours négatif (037) — CA1 à CA6
+
+Revue et QA du 30/11/2026 (une seule passe), sur `feature/037-carte-a-prendre` (4771062).
+
+Tests écrits par le développeur : `LiveSessionModelTest`, `LiveSessionScreenTest`, `LiveSessionViewModelTest` (Room en mémoire, règle BUG-036), `LiveDueCardCaptureTest` (`FUEL_CAPTURES_DIR`).
+
+Tests ajoutés par la QA : 5 cas à la fin de `LiveSessionModelTest` et `app/src/test/kotlin/app/fuel/feature/live/LiveDueCardScreenTest.kt` (écran de 360 dp).
+
+### 22.1 Cas automatiques
+
+| Id | Test | Cas | Statut |
+|---|---|---|---|
+| Q-AP01 | `LiveSessionModelTest` | format : −0:00, −0:45, −2:10, −59:59, −1:02:03 ; valeur négative ⇒ −0:00 | passe |
+| Q-AP02 | `LiveSessionModelTest` | écart depuis l'heure prévue, figé en pause, repris à la même valeur après la pause | passe |
+| Q-AP03 | `LiveSessionModelTest` | états : `FIRED` ⇒ `DUE` ; `TAKEN` ou `SKIPPED` ⇒ `UPCOMING` ; Annuler ⇒ `DUE` ; pause ⇒ `DUE` ou `SUSPENDED` ; plus de prise ⇒ `NONE` | passe |
+| Q-AP04 | `LiveSessionModelTest` | plusieurs `FIRED` : la plus ancienne est montrée, `MISSED` exclue du compte | passe |
+| Q-AP05 | `LiveSessionModelTest` (QA) | prise notifiée juste avant une pause, ou avant l'heure prévue : `DUE`, « −0:00 » figé | passe |
+| Q-AP06 | `LiveSessionModelTest` (QA) | prise `PENDING` échue sans notification : `DUE` à l'heure pile, non comptée « en attente » ; en pause, `DUE` si la pause commence après l'heure, `SUSPENDED` si elle commence avant | passe |
+| Q-AP07 | `LiveSessionModelTest` (QA) | deux prises en attente : Pris sur la plus ancienne ⇒ la suivante s'affiche en « À prendre » à −1:00, sans « +N » ; Sauté ⇒ attente de la 3ᵉ ; Annuler ⇒ la plus ancienne revient avec « +1 » | passe |
+| Q-AP08 | `LiveSessionModelTest` (QA) | retard > 1 h avec une pause terminée : −1:05:00 ; −10:00:00 | passe |
+| Q-AP09 | `LiveSessionModelTest` (QA) | horloge murale antérieure au départ : −0:00 ; pas de séance ⇒ `NONE` | passe |
+| Q-AP10 | `LiveSessionScreenTest` | carte « À prendre » : étiquette, −13:40, produit et icône, « +1 en attente », Pris ≥ 88 dp ; carte d'attente sans « À prendre » ; en pause : −10:00 figé et « Rappels suspendus » | passe |
+| Q-AP11 | `LiveDueCardScreenTest` (QA) | à 360 dp, « −1:05:00 » tient sur une seule ligne (vérifié aussi avec la police à 130 %, essai non conservé) | passe |
+| Q-AP12 | `LiveDueCardScreenTest` (QA) | à l'écran, Pris sur la plus ancienne de deux prises ⇒ la suivante, sans pastille ; puis Sauté ⇒ « Prochaine prise dans » | passe |
+| Q-AP13 | `LiveDueCardScreenTest` (QA) | pause avec une prise à prendre : Pris et Sauté désactivés (comportement du 015, voir la remarque 1 du ticket) | passe |
+| Q-AP14 | `LiveDueCardScreenTest` (QA) | libellé de 67 caractères et 12 prises en attente : « À prendre » sur une ligne, « +11 en attente », −27:00 | passe |
+| Q-AP15 | `LiveSessionViewModelTest` | Room : Pris ⇒ `UPCOMING`, Annuler ⇒ `DUE`, Sauté ⇒ `UPCOMING` | passe |
+
+### 22.2 Vérifications visuelles (captures `LiveDueCardCaptureTest`, 360 dp, hors dépôt)
+
+Captures `037-attente.png`, `037-a-prendre.png` et `037-en-attente.png` : fond noir, carte ambre lisible. La bordure claire, « À prendre », le signe « − » et la pastille « +2 en attente » sont nets. Les deux états se ressemblent (même fond) : voir la remarque 2 du ticket.
+
+### 22.3 Non vérifié / à faire
+
+- Aucun essai sur appareil ni sur la montre. Pris et Sauté depuis la notification ou la montre (CA3) ne sont vérifiés que par le chemin commun : le statut écrit en base.
+- Tick réel à la seconde et consommation de batterie sur appareil (le ticket n'ajoute aucun minuteur).
+- Lecture en plein soleil.
+
+## 24. Météo sur la fenêtre départ → fin (BUG-033) — CA1 à CA4
 
 Revue + QA du 30/11/2026, sur `fix/BUG-033-meteo-depart` (1129217), en une seule passe.
 
@@ -1182,7 +1220,7 @@ Tests ajoutés par la QA :
 - `network/src/test/kotlin/app/fuel/network/intervals/StartTimeDefaultQaTest.kt` (3 cas) ;
 - `app/src/test/kotlin/app/fuel/feature/session/WeatherWindowQaTest.kt` (8 cas, 4 `@Ignore`, Robolectric, règle BUG-036).
 
-### 23.1 Cas automatiques
+### 24.1 Cas automatiques
 
 | Id | Cas | Attendu | Statut |
 |---|---|---|---|
@@ -1204,13 +1242,13 @@ Suite complète `spotlessCheck lint test assembleDebug` : verte (1 144 tests, 33
 Correction des retours (développeur, 30/11/2026) : BUG-044 à BUG-047 corrigés, les 5 tests réactivés. Tests ajoutés : `SessionEditingTest` (+2 : fenêtre reconstruite et départ seul décalé, message « durée modifiée »). Q-MW05 et Q-MW10 adaptés au comportement corrigé (voir fiche BUG-033).
 Décisions du porteur (30/11/2026) appliquées : départ décalé ⇒ nouvelle prévision puis calcul (Q-MW13 réécrit, + `moved start without a new forecast drops the hottest hour`), minuit gardé (Q-MW08 réécrit), fenêtre validée.
 
-### 23.2 Revue (points vérifiés sans défaut)
+### 24.2 Revue (points vérifiés sans défaut)
 
 - Fenêtre pondérée : créneaux Open-Meteo en UTC (`timezone=GMT`, `unixtime`) ⇒ pas de piège de fuseau ni de changement d'heure ; demi-heures et fuseaux à :30 couverts par le poids (chevauchement d'une heure centrée).
 - Rétrocompatibilité : `peak…` facultatifs (`null` par défaut) dans `SessionRequest` et `HydrationInput` ; les entrées enregistrées avant BUG-033 se relisent (`ignoreUnknownKeys`, valeurs par défaut) et donnent le même résultat. Export 017 : aucun changement de format ; `inputsJson` contient simplement deux clés de plus.
 - Permissions : la relance n'ouvre jamais de boîte de dialogue (`hasPermission()` seulement) ; toujours la seule position approximative.
 
-### 23.3 Non vérifié / à faire
+### 24.3 Non vérifié / à faire
 
 - Aucun essai sur appareil (S25) : affichage réel de « Météo prévue de … à … », message sous l'heure Intervals, relance après 1,5 s.
-- Choix CA2 (moyenne pondérée + pic pour l'avertissement chaleur) : à valider par le PO et le porteur.
+- Choix CA2 (moyenne pondérée + pic pour l'avertissement chaleur) : validé par le porteur le 30/11/2026.

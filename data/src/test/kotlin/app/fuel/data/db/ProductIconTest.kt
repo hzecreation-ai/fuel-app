@@ -88,10 +88,10 @@ class ProductIconTest {
 
             // Après migration, le dépôt enregistre une icône et un accent sur un produit v4.
             val repository = ProductRepository(db.productDao())
-            assertTrue(repository.update(gel.copy(icon = ProductIcon.FLASK, accent = ProductAccent.RED)))
+            assertTrue(repository.update(gel.copy(icon = ProductIcon.FLASK, accent = ProductAccent.PLUM)))
             repository.get(10)!!.let {
                 assertEquals(ProductIcon.FLASK, it.icon)
-                assertEquals(ProductAccent.RED, it.accent)
+                assertEquals(ProductAccent.PLUM, it.accent)
             }
         } finally {
             db.close()
@@ -117,16 +117,16 @@ class ProductIconTest {
                     type = ProductType.BAR,
                     carbsG = 22.0,
                     icon = ProductIcon.WAFFLE,
-                    accent = ProductAccent.OCHRE
+                    accent = ProductAccent.TEAL
                 )
             )
             val saved = repository.get(id)!!
             assertEquals(ProductIcon.WAFFLE, saved.displayIcon)
-            assertEquals(ProductAccent.OCHRE, saved.accent)
+            assertEquals(ProductAccent.TEAL, saved.accent)
 
             val snapshot = ProductSnapshot.of(saved)
             assertEquals(ProductIcon.WAFFLE, snapshot.icon)
-            assertEquals(ProductAccent.OCHRE, snapshot.accent)
+            assertEquals(ProductAccent.TEAL, snapshot.accent)
             assertEquals(snapshot, ProductSnapshot.fromJson(snapshot.toJson()))
 
             assertTrue(repository.update(saved.copy(icon = null, accent = null)))
@@ -168,7 +168,7 @@ class ProductIconTest {
         assertNull(converters.stringToIcon("ROCKET"))
         assertNull(converters.stringToIcon(null))
         assertNull(converters.iconToString(null))
-        assertEquals(ProductAccent.RED, converters.stringToAccent(converters.accentToString(ProductAccent.RED)))
+        assertEquals(ProductAccent.PLUM, converters.stringToAccent(converters.accentToString(ProductAccent.PLUM)))
         assertNull(converters.stringToAccent("PINK"))
     }
 

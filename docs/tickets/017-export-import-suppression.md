@@ -1,6 +1,6 @@
 # Ticket 017 — Export / import et suppression totale des données
 
-- **Statut** : en revue — corrections de la revue et de la QA faites le 30/11/2026 (BUG-040, BUG-041 corrigés), branche `feature/017-export-import`
+- **Statut** : terminé — fusionné dans develop (PR #24, 30/11/2026)
 - **Taille** : S
 - **Dépendances** : 016
 - **Réf.** : ADR 002, architecture §5.4 ; ENF-4, ENF-5, R10

@@ -109,6 +109,11 @@ const val FINISH_HOLD_MS: Int = 1_000
 /** Durée du message « Annuler » après Pris / Sauté (principes.md, règle 5). */
 const val UNDO_DELAY_MS: Long = 5_000
 
+/** Étiquettes de test de la carte du haut : en attente, ou « À prendre » (ticket 037). */
+const val LIVE_CARD_TAG = "live_card"
+const val LIVE_CARD_DUE_TAG = "live_card_due"
+private val DUE_BORDER = 4.dp
+
 /** Étiquette de test de la racine (fond noir vérifié par SEC-1). */
 const val LIVE_ROOT_TAG = "live_root"
 
@@ -203,14 +208,8 @@ private fun ActiveContent(
     StatusRow(session, ui.paused, nowMs, palette)
     Chrono(session, ui.paused, nowMs, palette)
     val current = ui.current
-    NextIntakeCard(ui, session, current, nowMs)
-    if (ui.unanswered > 0) {
-        Text(
-            pluralStringResource(R.plurals.live_unanswered, ui.unanswered, ui.unanswered),
-            fontSize = 16.sp,
-            color = palette.onSurfaceVariant
-        )
-    }
+    val cardState = ui.cardState(nowMs)
+    NextIntakeCard(ui, session, current, cardState, nowMs)
     if (ui.missed > 0) {
         // Recette PO point 2 : après des prises manquées, ne pas rattraper.
         Text(
@@ -219,7 +218,7 @@ private fun ActiveContent(
             color = palette.belowTarget
         )
     }
-    DecisionButtons(current, ui.paused, actions, palette)
+    DecisionButtons(current, ui.paused, cardState == IntakeCardState.DUE, actions, palette)
     ProgressSection(ui, session, nowMs, palette)
     BottomBar(ui.paused, actions, palette)
 }
@@ -309,23 +308,37 @@ private fun Chrono(session: SessionEntity, paused: Boolean, nowMs: Long, palette
     }
 }
 
+/**
+ * Carte du haut (design 015, zone 3 ; ticket 037) : « Prochaine prise dans … » en attente, puis « À prendre » avec un
+ * compte à rebours négatif dès que la prise est notifiée, jusqu'à « Pris » ou « Sauté ». La couleur n'est jamais le
+ * seul signal (CA5) : titre « À prendre » et signe « − » toujours présents, bordure claire en plus de l'ambre.
+ */
 @Composable
-private fun NextIntakeCard(ui: LiveSessionUi, session: SessionEntity, current: ScheduledIntakeEntity?, nowMs: Long) {
+private fun NextIntakeCard(
+    ui: LiveSessionUi,
+    session: SessionEntity,
+    current: ScheduledIntakeEntity?,
+    state: IntakeCardState,
+    nowMs: Long
+) {
     val palette = LocalFuelPalette.current
     val resources = LocalResources.current
     val ink = palette.onTertiary
+    val due = state == IntakeCardState.DUE
     Column(
         verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier
             .fillMaxWidth()
             .clip(CARD_SHAPE)
             .background(palette.tertiary)
+            .then(if (due) Modifier.border(DUE_BORDER, palette.onSurface, CARD_SHAPE) else Modifier)
+            .testTag(if (due) LIVE_CARD_DUE_TAG else LIVE_CARD_TAG)
             .padding(20.dp)
     ) {
-        when {
-            ui.paused -> Text(stringResource(R.string.live_suspended), fontSize = 24.sp, color = ink)
+        when (state) {
+            IntakeCardState.SUSPENDED -> Text(stringResource(R.string.live_suspended), fontSize = 24.sp, color = ink)
 
-            current == null -> {
+            IntakeCardState.NONE -> {
                 Text(
                     stringResource(R.string.live_no_more),
                     fontSize = 24.sp,
@@ -343,41 +356,68 @@ private fun NextIntakeCard(ui: LiveSessionUi, session: SessionEntity, current: S
                 )
             }
 
-            else -> {
-                val due = LiveSessionModel.isDue(session, current, nowMs)
+            IntakeCardState.UPCOMING -> if (current != null) {
                 Text(stringResource(R.string.live_next_in), fontSize = 16.sp, color = ink)
                 // SEC-2 : compte à rebours 64 sp, chiffres tabulaires.
-                Text(
-                    if (due) {
-                        stringResource(R.string.live_now)
-                    } else {
-                        ReminderPlan.formatCountdown(LiveSessionModel.countdownMs(session, current, nowMs))
-                    },
-                    fontSize = 64.sp,
-                    fontWeight = FontWeight.Bold,
-                    style = TNUM,
-                    color = ink
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    // Ticket 032, CA3 : icône du produit principal de la prise, teintée pour la carte ambre.
-                    current.sessionItemId?.let { ui.products[it] }?.let { product ->
-                        ProductIconBadge(
-                            icon = product.displayIcon,
-                            accent = product.accent,
-                            contentDescription = null,
-                            size = 48.dp,
-                            tint = ink
+                BigFigure(ReminderPlan.formatCountdown(LiveSessionModel.countdownMs(session, current, nowMs)), ink)
+                IntakeWhat(ui, current, ink)
+            }
+
+            IntakeCardState.DUE -> if (current != null) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        stringResource(R.string.live_to_take),
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = ink,
+                        modifier = Modifier
+                            .weight(1f)
+                            .semantics { heading() }
+                    )
+                    // CA4 : la carte montre la plus ancienne prise sans réponse, les suivantes sont comptées.
+                    if (ui.unanswered > 0) {
+                        Text(
+                            stringResource(R.string.live_waiting, ui.unanswered),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.tertiary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(ink)
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
-                    Text(current.label, fontSize = 24.sp, fontWeight = FontWeight.Medium, color = ink, maxLines = 2)
                 }
-                Text(supply(current), fontSize = 14.sp, color = ink)
+                // CA2 : temps écoulé depuis l'heure prévue, en temps de séance (figé en pause).
+                BigFigure(LiveSessionModel.formatOverdue(LiveSessionModel.overdueMs(session, current, nowMs)), ink)
+                IntakeWhat(ui, current, ink)
+                if (ui.paused) Text(stringResource(R.string.live_suspended), fontSize = 16.sp, color = ink)
             }
         }
     }
+}
+
+@Composable
+private fun BigFigure(text: String, ink: Color) {
+    Text(text, fontSize = 64.sp, fontWeight = FontWeight.Bold, style = TNUM, color = ink)
+}
+
+/** Quoi prendre : icône du produit principal (ticket 032, CA3), libellé et apports. */
+@Composable
+private fun IntakeWhat(ui: LiveSessionUi, current: ScheduledIntakeEntity, ink: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        current.sessionItemId?.let { ui.products[it] }?.let { product ->
+            ProductIconBadge(
+                icon = product.displayIcon,
+                accent = product.accent,
+                contentDescription = null,
+                size = 48.dp,
+                tint = ink
+            )
+        }
+        Text(current.label, fontSize = 24.sp, fontWeight = FontWeight.Medium, color = ink, maxLines = 2)
+    }
+    Text(supply(current), fontSize = 14.sp, color = ink)
 }
 
 @Composable
@@ -396,6 +436,7 @@ private fun supply(intake: ScheduledIntakeEntity): String {
 private fun DecisionButtons(
     current: ScheduledIntakeEntity?,
     paused: Boolean,
+    due: Boolean,
     actions: LiveScreenActions,
     palette: FuelPalette
 ) {
@@ -403,8 +444,11 @@ private fun DecisionButtons(
     val label = current?.label.orEmpty()
     val takenFor = stringResource(R.string.live_taken_for, label)
     val skippedFor = stringResource(R.string.live_skipped_for, label)
-    val enabled = current != null && !paused
-    // SEC-3 : ≥ 72 dp de haut, demi-largeur, 12 dp d'écart.
+    // Actifs aussi en pause (décision du porteur, 30/11) : comme l'action « Pris » de la notification.
+    val enabled = current != null
+    // SEC-3 : ≥ 72 dp de haut, demi-largeur, 12 dp d'écart ; plus hauts et contour de « Sauté » plus marqué quand une
+    // prise est à prendre (ticket 037, CA1).
+    val height = if (due) 88.dp else 76.dp
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
         Button(
             onClick = {
@@ -421,7 +465,7 @@ private fun DecisionButtons(
             ),
             modifier = Modifier
                 .weight(1f)
-                .heightIn(min = 76.dp)
+                .heightIn(min = height)
                 .semantics { contentDescription = takenFor }
         ) { Text(stringResource(R.string.live_taken), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
         OutlinedButton(
@@ -431,14 +475,14 @@ private fun DecisionButtons(
             },
             enabled = enabled,
             shape = CARD_SHAPE,
-            border = BorderStroke(2.dp, palette.onSurfaceVariant),
+            border = BorderStroke(2.dp, if (due && enabled) palette.onSurface else palette.onSurfaceVariant),
             colors = ButtonDefaults.outlinedButtonColors(
                 contentColor = palette.onSurface,
                 disabledContentColor = palette.onSurfaceVariant
             ),
             modifier = Modifier
                 .weight(1f)
-                .heightIn(min = 76.dp)
+                .heightIn(min = height)
                 .semantics { contentDescription = skippedFor }
         ) { Text(stringResource(R.string.live_skipped), fontSize = 24.sp, fontWeight = FontWeight.Medium) }
     }
