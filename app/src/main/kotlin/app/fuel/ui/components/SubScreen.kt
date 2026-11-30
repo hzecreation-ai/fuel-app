@@ -42,6 +42,7 @@ fun SubScreen(
     title: String? = null,
     content: @Composable () -> Unit
 ) {
+    val dismissKeyboard = rememberDismissKeyboard()
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = {
@@ -65,6 +66,8 @@ fun SubScreen(
             Column(
                 Modifier
                     .fillMaxSize()
+                    // BUG-055 : appui hors d'un champ ⇒ clavier fermé (il masque la barre d'onglets).
+                    .onTapOutside(dismissKeyboard)
                     // BUG-018 : le contenu rétrécit au-dessus du clavier, donc le champ saisi défile en vue.
                     // consumeWindowInsets(padding) : quand la barre du bas suit déjà le clavier (écrans du 010),
                     // sa hauteur compte déjà la marge du clavier ; on ne l'ajoute pas une seconde fois.

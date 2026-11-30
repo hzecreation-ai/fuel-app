@@ -63,6 +63,7 @@ import app.fuel.feature.profile.ChoiceRow
 import app.fuel.feature.profile.SectionTitle
 import app.fuel.ui.components.ProductIconBadge
 import app.fuel.ui.components.SubScreen
+import app.fuel.ui.components.rememberDismissKeyboard
 
 /** Étiquette de test de la liste (défilement jusqu'à un produit dans les tests Compose). */
 const val PRODUCT_LIST_TAG: String = "product_list"
@@ -336,6 +337,7 @@ fun ProductEditorContent(
     onDelete: () -> Unit,
     onBack: () -> Unit
 ) {
+    val dismissKeyboard = rememberDismissKeyboard()
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val requestBack = { if (state.hasUnsavedChanges) confirmLeave = true else onBack() }
@@ -429,7 +431,11 @@ fun ProductEditorContent(
             )
         }
         Button(
-            onClick = onSave,
+            // BUG-055 : clavier fermé à l'enregistrement (il masque la barre d'onglets et les erreurs).
+            onClick = {
+                dismissKeyboard()
+                onSave()
+            },
             enabled = !state.saving,
             modifier = Modifier
                 .fillMaxWidth()
