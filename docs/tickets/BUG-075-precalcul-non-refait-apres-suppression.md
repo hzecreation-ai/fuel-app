@@ -1,6 +1,6 @@
 # BUG-075 — Après la suppression d'une séance terminée, l'écran « Calcul en cours » revient sur la vignette Intervals.icu
 
-- **Statut** : en revue — corrigé le 30/11/2026 (branche `fix/BUG-075-precalcul-apres-suppression`) ; signalé par le porteur sur le S25 (30/11/2026)
+- **Statut** : corrigé — fusionné dans develop (30/11/2026)
 - **Gravité** : moyenne (lenteur, écran noir que le ticket 025 devait supprimer)
 - **Lié à** : 025 (pré-calcul des séances Intervals.icu), 022 (calcul direct depuis la vignette), 045 (vignette « Terminée »), 016 (suppression depuis l'historique)
 

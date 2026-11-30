@@ -1,6 +1,6 @@
 # BUG-055 — Onglet « Accueil » sans effet après la duplication d'un produit (non reproduit)
 
-- **Statut** : en revue (branche `fix/BUG-055-accueil-apres-duplication`) — constat **non reproduit** ; pistes B, A et C corrigées après décision (30/11/2026) ; signalé par le porteur sur le S25 (30/11/2026)
+- **Statut** : corrigé — fusionné dans develop (30/11/2026)
 - **Gravité** : majeure si confirmé (navigation bloquée)
 - **Lié à** : BUG-029 (changement d'onglet et dialogue « Quitter sans enregistrer ? »), 027 et 029 (éditeur de produit, « Dupliquer »), 038 (accueil)
 

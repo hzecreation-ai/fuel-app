@@ -1,6 +1,6 @@
 # Ticket 044 — Filet de sécurité des traitements de fond
 
-- **Statut** : en revue (30/11/2026 ; décisions du porteur P1 à P3 appliquées)
+- **Statut** : terminé — fusionné dans develop (30/11/2026)
 - **Taille** : S (1 fichier nouveau, 6 lancements dans 5 fichiers, 4 à 5 tests ; aucune dépendance ni permission nouvelle)
 - **Branche** : `feature/044-filet-securite`
 - **Réf.** : ADR 007, ADR 003 (rappels), ADR 001 (`AppContainer`), R4, ENF-3
