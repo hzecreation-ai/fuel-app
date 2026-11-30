@@ -1,6 +1,6 @@
 # BUG-067 — Proposition : la boisson salée est choisie sans compter le sodium des solides, le sodium finit au-dessus de la cible
 
-- **Statut** : ouvert (QA, 30/11/2026, revue de BUG-042)
+- **Statut** : corrigé (BUG-042, developpeur, 30/11/2026) ; ouvert par la QA le 30/11/2026 (revue de BUG-042)
 - **Gravité** : majeure (cœur de l'appli : régression de la correction BUG-042 sur certains jeux de favoris, plafonds respectés)
 - **Lié à** : BUG-042 (choix des produits selon le sodium), 006, BUG-030, BUG-068
 
@@ -37,3 +37,9 @@ Garder la règle de BUG-042, mais **comparer le plan final à celui de l'ordre h
 - `app/.../fueling/ProposalSodiumRealisticCasesTest.kt` :
   - `hot run 1 h 30 - sodium in range` (`@Ignore`, à réactiver) ;
   - `hot run 1 h 30 - observed sodium above the target (BUG-067)` (à inverser).
+
+## Correction (developpeur, 30/11/2026, dans BUG-042)
+Le plan de l’ordre habituel (sans préférence sodium, celui d’avant BUG-042) sert désormais de référence. Les essais avec préférence sodium (boisson seule, solides seuls, ou les deux) ne le remplacent que s’ils ne dégradent ni les glucides ni l’eau et que leur sodium est meilleur. Détail dans la fiche BUG-042, section « Reprise après revue, QA et recette ».
+- Cas de la fiche : eau plate gardée, 600 mg (comme avant BUG-042).
+- Course de 1 h 30 à 31 °C : flasque électrolytes et 3 gels nature, 1 350 mg (102 %).
+- `P-042-5` réactivé et vert ; tests « observés » inversés.

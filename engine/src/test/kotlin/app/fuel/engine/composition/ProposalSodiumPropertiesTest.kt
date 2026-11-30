@@ -16,10 +16,12 @@ import kotlin.random.Random
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 
 private const val P_EPS = 1e-6
+
+/** Bas de la zone « dans la cible » de la jauge sodium (− 20 %, décision du porteur du 30/11/2026). */
+private const val SODIUM_LOWER = 0.20
 
 /** Nombre de tirages aléatoires (graine fixe : le test est reproductible). */
 private const val P_RUNS = 3_000
@@ -158,8 +160,11 @@ class ProposalSodiumPropertiesTest {
             }
             if (ProposalIssue.WATER_TARGET_NOT_REACHED in p.issues) assertEquals(GaugeStatus.BELOW, water!!.status, why)
             val sodium = p.evaluation.gauge(Nutrient.SODIUM)
+            // BUG-070 : motif dédié quand le favori salé ne peut pas être proposé ; jamais sans favori salé.
+            if (!salty) assertFalse(ProposalIssue.SODIUM_FAVORITE_NOT_USABLE in p.issues, why)
             val sodiumReason = ProposalIssue.SODIUM_TARGET_NOT_REACHED in p.issues ||
-                ProposalIssue.NO_SODIUM_FAVORITE in p.issues
+                ProposalIssue.NO_SODIUM_FAVORITE in p.issues ||
+                ProposalIssue.SODIUM_FAVORITE_NOT_USABLE in p.issues
             if (sodium != null && d.targets.durationHours > 0.0) {
                 assertEquals(sodium.status == GaugeStatus.BELOW, sodiumReason, why)
             }
@@ -187,16 +192,28 @@ class ProposalSodiumPropertiesTest {
         val sodiumTarget = h.values.sodiumMgPerHour * draw.targets.durationHours
         val sameCarbsAndWater = abs(after.carbsGrams - before.carbsGrams) <= P_EPS &&
             abs(after.waterMl - before.waterMl) <= P_EPS
-        val sodiumWorse = abs(sodiumTarget - after.sodiumMg) > abs(sodiumTarget - before.sodiumMg) + P_EPS
-        val sodiumBetter = abs(sodiumTarget - after.sodiumMg) < abs(sodiumTarget - before.sodiumMg) - P_EPS
+        private val inBandBefore = inRange(before.sodiumMg, sodiumTarget, SODIUM_LOWER)
+        private val inBandAfter = inRange(after.sodiumMg, sodiumTarget, SODIUM_LOWER)
+        private val closer = abs(sodiumTarget - after.sodiumMg) < abs(sodiumTarget - before.sodiumMg) - P_EPS
+        private val farther = abs(sodiumTarget - after.sodiumMg) > abs(sodiumTarget - before.sodiumMg) + P_EPS
+
+        /**
+         * Sodium pire : sorti de la zone de la jauge (− 20 % / + 10 %, décision du porteur du 30/11/2026), ou plus
+         * loin de la cible en restant hors de la zone. Dans la zone, tous les plans se valent (le moteur départage
+         * alors par le nombre d'unités, puis en préférant la boisson salée : cas n° 1). Un sodium entré dans la zone
+         * est meilleur, même un peu plus loin de la cible.
+         */
+        val sodiumWorse = (inBandBefore && !inBandAfter) || (!inBandBefore && !inBandAfter && farther)
+        val sodiumBetter = (!inBandBefore && inBandAfter) || (!inBandBefore && !inBandAfter && closer)
 
         /** Dans la cible avant, hors de la cible après. */
-        fun left(target: Double, before: Double, after: Double) = inRange(before, target) && !inRange(after, target)
+        fun left(target: Double, before: Double, after: Double, lower: Double = 0.1) =
+            inRange(before, target, lower) && !inRange(after, target, lower)
 
         override fun toString() = "avant $before / après $after ; cibles $carbsTarget g, $waterTarget mL, " +
             "$sodiumTarget mg ; ${draw.favorites} ${draw.targets.durationHours} h"
 
-        private fun inRange(v: Double, t: Double) = v >= t * 0.9 - P_EPS && v <= t * 1.1 + P_EPS
+        private fun inRange(v: Double, t: Double, lower: Double) = v >= t * (1 - lower) - P_EPS && v <= t * 1.1 + P_EPS
     }
 
     private val comparisons: List<Comparison> by lazy {
@@ -210,11 +227,10 @@ class ProposalSodiumPropertiesTest {
     }
 
     /**
-     * Propriété demandée : à glucides et eau égaux, le sodium n'est jamais plus loin de la cible qu'avant la
-     * correction. **Échoue** sur 10 tirages des 2 445 comparables : sodium des solides ignoré au choix de la boisson
-     * (BUG-067), boisson un peu salée qui bloque la pastille (BUG-068).
+     * Propriété demandée : à glucides et eau égaux, le sodium n'est jamais pire qu'avant la correction (zone de la
+     * jauge, puis distance à la cible). Échouait sur 10 tirages des 2 445 comparables avant la correction de BUG-067
+     * et BUG-068 (plan de l'ordre habituel désormais pris comme référence).
      */
-    @Disabled("BUG-067, BUG-068 : le sodium peut finir plus loin de la cible qu'avant la correction")
     @Test
     fun `P-042-5 sodium never worse than before at equal carbs and water`() {
         val comparable = comparisons.filter { it.sameCarbsAndWater }
@@ -224,16 +240,17 @@ class ProposalSodiumPropertiesTest {
 
     /**
      * Bilan de la correction sur les mêmes tirages (actif) : le sodium se rapproche de la cible bien plus souvent
-     * qu'il ne s'en éloigne, et les sorties de cible restent rares. Mesuré le 30/11/2026 sur 2 700 tirages : sodium
-     * plus près 259 fois, plus loin 34 fois ; entré dans la cible 98 fois ; sorti de la cible : sodium 7, glucides 6,
-     * eau 2.
+     * qu'il ne s'en éloigne, et les sorties de cible restent rares. Mesuré sur 2 700 tirages, avant la correction de
+     * BUG-067/068 : plus près 259, plus loin 34, sorties sodium 7, glucides 6, eau 2. Après (zone sodium − 20 % /
+     * + 10 %) : meilleur 125, pire 0, aucune sortie de cible.
      */
     @Test
     fun `P-042-6 overall the fix brings sodium closer far more often than farther`() {
         val better = comparisons.count { it.sodiumBetter }
         val worse = comparisons.count { it.sodiumWorse }
         assertTrue(better >= 5 * worse, "plus près $better, plus loin $worse")
-        val leftSodium = comparisons.count { it.left(it.sodiumTarget, it.before.sodiumMg, it.after.sodiumMg) }
+        val leftSodium =
+            comparisons.count { it.left(it.sodiumTarget, it.before.sodiumMg, it.after.sodiumMg, SODIUM_LOWER) }
         val leftCarbs = comparisons.count { it.left(it.carbsTarget, it.before.carbsGrams, it.after.carbsGrams) }
         val leftWater = comparisons.count { it.left(it.waterTarget, it.before.waterMl, it.after.waterMl) }
         assertTrue(leftSodium + leftCarbs + leftWater <= comparisons.size / 100, "$leftSodium $leftCarbs $leftWater")
@@ -257,12 +274,12 @@ class ProposalSodiumPropertiesTest {
         ok(legacy.proposePlan(favorites, targets)) to ok(composer.proposePlan(favorites, targets))
 
     /**
-     * Comportement observé — BUG-067 (3 h ; cibles 180 g, 900 mL, 765 mg) : eau plate, eau salée 250 mg / 500 mL,
-     * barre salée 30 g / 100 mg. L'eau salée est prise à l'étape eau (500 mg), puis les 6 barres ajoutent 600 mg :
-     * 1 100 mg (144 %) au lieu de 600 mg (78 %) avant, à glucides et eau égaux. À inverser une fois corrigé.
+     * BUG-067 corrigé (3 h ; cibles 180 g, 900 mL, 765 mg) : eau plate, eau salée 250 mg / 500 mL, barre salée
+     * 30 g / 100 mg. Avant la correction de BUG-067 : eau salée puis 6 barres salées, 1 100 mg (144 %). Désormais le
+     * plan de l'ordre habituel (eau plate, 600 mg) est gardé : l'essai avec préférence sodium est plus loin de la cible.
      */
     @Test
-    fun `BUG-067 observed - salty water then salty bars overshoot the sodium target`() {
+    fun `BUG-067 salty water is not chosen when salty bars already bring the sodium`() {
         val favorites = listOf(
             FuelItem("1", 0.0, 0.0, 500.0),
             FuelItem("2", 0.0, 250.0, 500.0),
@@ -272,17 +289,17 @@ class ProposalSodiumPropertiesTest {
         assertEquals(before.evaluation.totals.carbsGrams, after.evaluation.totals.carbsGrams, P_EPS)
         assertEquals(before.evaluation.totals.waterMl, after.evaluation.totals.waterMl, P_EPS)
         assertEquals(600.0, before.evaluation.totals.sodiumMg, P_EPS)
-        assertEquals(1_100.0, after.evaluation.totals.sodiumMg, P_EPS)
-        assertEquals(GaugeStatus.ABOVE, after.evaluation.gauge(Nutrient.SODIUM)!!.status)
+        assertEquals(600.0, after.evaluation.totals.sodiumMg, P_EPS)
+        assertFalse("2" in after.lines.map { it.item.id })
     }
 
     /**
-     * Comportement observé — BUG-068 (1 h ; cibles 30 g, 300 mL, 255 mg) : eau plate, boisson légère 150 mg / 500 mL,
-     * pastille 250 mg, gel 25 g. 250 mL de boisson légère (75 mg) empêchent la pastille (325 mg > 255 + 10 %) :
-     * 75 mg au lieu de 250 mg avant. À inverser une fois corrigé.
+     * BUG-068 corrigé (1 h ; cibles 30 g, 300 mL, 255 mg) : eau plate, boisson légère 150 mg / 500 mL, pastille
+     * 250 mg, gel 25 g. Avant : boisson légère (75 mg) qui bloquait la pastille. Désormais : eau plate, pastille et
+     * gel, 250 mg (98 %), comme avant BUG-042.
      */
     @Test
-    fun `BUG-068 observed - a lightly salted drink blocks the salt capsule`() {
+    fun `BUG-068 a lightly salted drink no longer blocks the salt capsule`() {
         val favorites = listOf(
             FuelItem("1", 0.0, 0.0, 500.0),
             FuelItem("2", 0.0, 150.0, 500.0),
@@ -291,36 +308,50 @@ class ProposalSodiumPropertiesTest {
         )
         val (before, after) = beforeAndAfter(favorites, CompositionTargets(1.0, 30.0, mildHydration(60.0)))
         assertEquals(250.0, before.evaluation.totals.sodiumMg, P_EPS)
-        assertEquals(75.0, after.evaluation.totals.sodiumMg, P_EPS)
-        assertEquals(GaugeStatus.BELOW, after.evaluation.gauge(Nutrient.SODIUM)!!.status)
+        assertEquals(250.0, after.evaluation.totals.sodiumMg, P_EPS)
+        assertEquals(GaugeStatus.IN_RANGE, after.evaluation.gauge(Nutrient.SODIUM)!!.status)
+        assertEquals(before.issues, after.issues)
     }
 
     /**
-     * Comportement observé — BUG-069 (30 min, sueur peu salée ; cibles 37,5 g et 100 mg) : gel 34 g / 175 mg et gel
-     * 32 g / 50 mg, « comparables » à ± 10 %. Le gel le moins salé l'emporte : 32 g (85 %, hors cible) au lieu de
-     * 34 g (91 %, dans la cible). À inverser une fois corrigé.
+     * BUG-069 corrigé (30 min, sueur peu salée ; cibles 37,5 g et 100 mg) : gel 34 g / 175 mg et gel 32 g / 50 mg,
+     * « comparables » à ± 10 %. Le gel de 32 g ferait sortir les glucides de la cible : le choix habituel est gardé,
+     * 34 g (91 %).
      */
     @Test
-    fun `BUG-069 observed - a comparable product moves carbs out of range`() {
+    fun `BUG-069 a comparable product never moves carbs out of range`() {
         val favorites = listOf(FuelItem("1", 34.0, 175.0, fructoseRatio = 0.8), FuelItem("2", 32.0, 50.0))
         val targets = CompositionTargets(0.5, 75.0, mildHydration(30.0, SweatSaltiness.LOW))
         val (before, after) = beforeAndAfter(favorites, targets)
         assertEquals(GaugeStatus.IN_RANGE, before.evaluation.gauge(Nutrient.CARBS)!!.status)
-        assertEquals(32.0, after.evaluation.totals.carbsGrams, P_EPS)
-        assertEquals(GaugeStatus.BELOW, after.evaluation.gauge(Nutrient.CARBS)!!.status)
-        assertTrue(ProposalIssue.CARB_TARGET_NOT_REACHED in after.issues, "${after.issues}")
+        assertEquals(34.0, after.evaluation.totals.carbsGrams, P_EPS)
+        assertEquals(GaugeStatus.IN_RANGE, after.evaluation.gauge(Nutrient.CARBS)!!.status)
+        assertFalse(ProposalIssue.CARB_TARGET_NOT_REACHED in after.issues, "${after.issues}")
     }
 
     /**
-     * Comportement observé — BUG-070 : le seul favori salé est une boisson, non proposée pour une sortie de 45 min
-     * (ticket 028). « Plus de sel t'éloignerait de la cible ou dépasserait un plafond » est faux : 250 mL de cette
-     * boisson (150 mg) rapprocheraient le sodium de la cible, sous les plafonds. À inverser une fois corrigé.
+     * BUG-070 corrigé : le seul favori salé est une boisson sans glucides, jamais proposée pour une sortie de 45 min
+     * (ticket 028). La raison n'est plus « plus de sel t'éloignerait… » mais `SODIUM_FAVORITE_NOT_USABLE`. Même chose
+     * pour une barre salée quand la cible de glucides est de 0 g.
      */
     @Test
-    fun `BUG-070 observed - sodium reason is wrong when the salty favorite is not usable`() {
+    fun `BUG-070 sodium reason is true when the salty favorite is not usable`() {
         val favorites = listOf(FuelItem("1", 25.0), FuelItem("2", 0.0, 300.0, 500.0))
         val p = ok(composer.proposePlan(favorites, CompositionTargets(0.75, 40.0, mildHydration(45.0))))
         assertEquals(0.0, p.evaluation.totals.sodiumMg, P_EPS)
-        assertTrue(ProposalIssue.SODIUM_TARGET_NOT_REACHED in p.issues, "${p.issues}")
+        assertTrue(ProposalIssue.SODIUM_FAVORITE_NOT_USABLE in p.issues, "${p.issues}")
+        assertFalse(ProposalIssue.SODIUM_TARGET_NOT_REACHED in p.issues, "${p.issues}")
+        val bar =
+            ok(
+                composer.proposePlan(
+                    listOf(FuelItem("3", 30.0, 200.0)),
+                    CompositionTargets(0.75, 0.0, mildHydration(45.0))
+                )
+            )
+        assertEquals(listOf(ProposalIssue.SODIUM_FAVORITE_NOT_USABLE), bar.issues)
+        // Une pastille, elle, est toujours proposable : la raison reste « plus de sel… » si elle ne suffit pas.
+        val capsule = FuelItem("4", 0.0, 5_000.0)
+        val blocked = ok(composer.proposePlan(listOf(capsule), CompositionTargets(0.75, 0.0, mildHydration(45.0))))
+        assertEquals(listOf(ProposalIssue.SODIUM_TARGET_NOT_REACHED), blocked.issues)
     }
 }

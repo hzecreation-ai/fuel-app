@@ -22,8 +22,13 @@ package app.fuel.engine
  * - 4 : météo sur la fenêtre de la séance (BUG-033) — l'avertissement chaleur est aussi évalué sur l'heure la plus
  *   chaude (`HydrationInput.peakTemperatureCelsius` / `peakRelativeHumidityPercent`, facultatifs). Aucun paramètre
  *   ni seuil modifié ; sans pic (entrées antérieures), résultat identique à la version 3.
+ * - 5 : choix des produits selon le sodium (BUG-042, décisions du porteur du 30/11/2026) — nouveaux paramètres
+ *   sérialisés `composition.sodiumLowerTolerance` (jauge sodium « dans la cible » de − 20 % à + 10 %) et
+ *   `composition.maxSolidsPerHourForDrinkSwap` (2 solides par heure) ; la proposition départage les produits
+ *   comparables par le sodium, sans jamais faire moins bien que l'ordre habituel. Plafonds inchangés. Les paramètres
+ *   des versions antérieures restent lisibles (champs absents = valeurs par défaut).
  */
-const val ENGINE_VERSION: Int = 4
+const val ENGINE_VERSION: Int = 5
 
 /** Informations sur le moteur de calcul (point d'accès historique du squelette, ticket 001). */
 object EngineInfo {

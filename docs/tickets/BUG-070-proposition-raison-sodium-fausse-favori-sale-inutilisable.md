@@ -1,6 +1,6 @@
 # BUG-070 — Proposition : raison sodium encore fausse quand le seul favori salé ne peut pas être proposé
 
-- **Statut** : ouvert (QA, 30/11/2026, revue de BUG-042)
+- **Statut** : corrigé (BUG-042, developpeur, 30/11/2026) ; ouvert par la QA le 30/11/2026 (revue de BUG-042)
 - **Gravité** : mineure (texte d'explication trompeur ; plan inchangé)
 - **Lié à** : BUG-042 (constat 2 : diagnostic faux), 028 (CA5 : pas de boisson imposée sous 60 min)
 
@@ -27,3 +27,6 @@ Tester « un favori salé **utilisable** » plutôt que « un favori salé » : 
 
 ## Tests
 `engine/.../composition/ProposalSodiumPropertiesTest.kt` : `BUG-070 observed - sodium reason is wrong when the salty favorite is not usable`. Comportement actuel, à inverser une fois corrigé.
+
+## Correction (developpeur, 30/11/2026, dans BUG-042)
+Un favori salé ne compte que s’il peut être proposé : pastille (toujours), boisson si l’étape eau a lieu, produit sucré salé (gel, barre, boisson sucrée) si la cible de glucides n’est pas nulle. Sinon, nouveau motif `SODIUM_FAVORITE_NOT_USABLE` : « Sodium sous la cible : tes favoris salés ne sont pas proposés pour cette séance (boisson sur une sortie courte, ou aliment salé sans cible de glucides). Ajoute en favori une pastille de sel si besoin. » (texte à relire par le PO). Test inversé : `BUG-070 sodium reason is true when the salty favorite is not usable`.

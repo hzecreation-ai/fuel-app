@@ -123,25 +123,31 @@ enum class ProposalIssue {
     NO_DRINK_FAVORITE,
 
     /**
-     * Eau sous la cible − 10 % : 250 mL de plus éloigneraient de la cible ou dépasseraient un plafond (eau conseillée,
-     * glucides ou sodium des boissons).
+     * Eau sous la cible − 10 % : un pas de boisson de plus (`CompositionParameters.drinkStepMl`) éloignerait de la
+     * cible ou dépasserait un plafond (eau conseillée, glucides ou sodium des boissons).
      */
     WATER_TARGET_NOT_REACHED,
 
     /**
-     * Eau au-dessus de la cible + 10 %, sous le plafond conseillé : les boissons se comptent par 250 mL et c'est la
-     * quantité la plus proche de la cible (BUG-042).
+     * Eau au-dessus de la cible + 10 %, sous le plafond conseillé : les boissons se comptent par pas de
+     * `CompositionParameters.drinkStepMl` et c'est la quantité la plus proche de la cible (BUG-042).
      */
     WATER_ABOVE_TARGET,
 
     /**
-     * Sodium sous la cible alors que des favoris en contiennent : en ajouter éloignerait de la cible ou dépasserait
-     * un plafond (BUG-042 ; sans aucun favori salé, c'est [NO_SODIUM_FAVORITE]).
+     * Sodium sous la zone de la jauge (`sodiumLowerTolerance`) alors qu'un favori salé peut être proposé : en ajouter
+     * éloignerait de la cible ou dépasserait un plafond (BUG-042).
      */
     SODIUM_TARGET_NOT_REACHED,
 
-    /** Sodium sous la cible et aucun favori ne contient de sodium (BUG-042). */
+    /** Sodium sous la zone de la jauge et aucun favori ne contient de sodium (BUG-042). */
     NO_SODIUM_FAVORITE,
+
+    /**
+     * Sodium sous la zone de la jauge ; des favoris en contiennent, mais aucun ne peut être proposé pour cette
+     * séance : boisson sans glucides sur une sortie courte (ticket 028), aliment salé sans cible de glucides (BUG-070).
+     */
+    SODIUM_FAVORITE_NOT_USABLE,
 
     /** Nombre maximal d'unités atteint. */
     UNIT_LIMIT_REACHED

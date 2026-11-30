@@ -196,6 +196,14 @@ projet** à partir des références ci-dessous, non reprise d'une source unique.
   d'eau conseillé du ticket 005 jamais dépassé par une proposition.
 - Plafonds de la proposition (revue 006, BUG-006 à 008) : glucides ≤ 120 g/h, sodium ≤ 1 500 mg/h, eau ≤ plafond
   conseillé (ou 1 200 mL/h sans estimation hydratation) ; cible glucides acceptée jusqu'à 150 g/h — choix du projet.
+- Jauge sodium « dans la cible » de − 20 % à + 10 % (`sodiumLowerTolerance = 0,20`, version 5) : décision du porteur
+  du 30/11/2026 (BUG-042), justifiée par l'incertitude de l'estimation (sueur non mesurée ; concentration en sodium
+  de la sueur variable de 1 à plus de 3 fois selon les individus, Baker 2017) — choix du projet [INCERTAIN].
+- Proposition (BUG-042) : entre produits comparables (glucides et eau à ± 10 % par pas), le plus proche du sodium
+  cible ; jamais moins bien en sodium que l'ordre habituel. Une boisson choisie sur son seul sodium (eau salée à la
+  place d'une boisson sucrée) n'est retenue que si le plan garde au plus 2 solides par heure
+  (`maxSolidsPerHourForDrinkSwap = 2`, décision du porteur du 30/11/2026 : tolérance digestive des glucides
+  solides, Pfeiffer 2012, Jeukendrup 2017 selon la recette PO) — choix du projet [INCERTAIN].
 
 ## Échéancier des prises (RAV-4, ticket 007) — à valider (D1)
 - Intervalle 20 min, aucune prise de glucides dans les 10 premières ni les 15 dernières minutes : **hypothèses des

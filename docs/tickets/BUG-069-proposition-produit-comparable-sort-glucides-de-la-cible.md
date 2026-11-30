@@ -1,6 +1,6 @@
 # BUG-069 — Proposition : un produit « comparable » choisi pour le sodium fait sortir les glucides de la cible
 
-- **Statut** : ouvert (QA, 30/11/2026, revue de BUG-042)
+- **Statut** : corrigé (BUG-042, developpeur, 30/11/2026) ; ouvert par la QA le 30/11/2026 (revue de BUG-042)
 - **Gravité** : mineure (rare ; glucides 5 à 10 % plus bas ; plafonds respectés)
 - **Lié à** : BUG-042 (décision D1 : « comparable » = glucides et eau à ± 10 % par pas)
 
@@ -27,3 +27,6 @@ Dans `ProposalState.fill`, n'accepter un produit comparable **que si le total ap
 
 ## Tests
 `engine/.../composition/ProposalSodiumPropertiesTest.kt` : `BUG-069 observed - a comparable product moves carbs out of range`. Comportement actuel, à inverser une fois corrigé.
+
+## Correction (developpeur, 30/11/2026, dans BUG-042)
+Dans `ProposalState.fill`, un produit comparable ne remplace le choix habituel que s’il laisse le total dans la même zone (sous, dans ou au-dessus de la cible) ; sinon le choix habituel est gardé. En plus, un plan avec préférence sodium est refusé s’il fait sortir les glucides de la cible alors que le plan de l’ordre habituel les y gardait. Cas de la fiche : gel de 34 g, dans la cible. Test inversé : `BUG-069 a comparable product never moves carbs out of range`.

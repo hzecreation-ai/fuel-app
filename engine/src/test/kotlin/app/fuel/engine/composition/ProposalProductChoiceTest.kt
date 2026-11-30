@@ -83,10 +83,11 @@ class ProposalProductChoiceTest {
         assertEquals(1_000.0, totals.waterMl, EPS)
         assertEquals(2_000.0 / 3.0, totals.sodiumMg, EPS)
         assertEquals(GaugeStatus.IN_RANGE, p.status(Nutrient.CARBS))
-        // 667 mg pour 765 : une 3ᵉ barre salée donnerait 867 mg, plus loin de la cible.
-        assertEquals(GaugeStatus.BELOW, p.status(Nutrient.SODIUM))
-        // Le diagnostic dit vrai : des favoris salés existent ; l'eau dépasse à cause du pas de 250 mL.
-        assertEquals(listOf(ProposalIssue.WATER_ABOVE_TARGET, ProposalIssue.SODIUM_TARGET_NOT_REACHED), p.issues)
+        // 667 mg pour 765 (87 %) : dans la zone sodium (− 20 % / + 10 %, décision du porteur du 30/11/2026). Une 3ᵉ
+        // barre salée donnerait 867 mg (113 %), au-dessus.
+        assertEquals(GaugeStatus.IN_RANGE, p.status(Nutrient.SODIUM))
+        // Seule raison : l'eau dépasse à cause du pas de 250 mL.
+        assertEquals(listOf(ProposalIssue.WATER_ABOVE_TARGET), p.issues)
         p.assertSafe()
         // Indépendant de l'ordre des favoris et des identifiants.
         assertEquals(p.quantities(), propose(listOf(BAR_SALTY, BAR, ISO_SODIUM, ISO, GAUME)).quantities())
@@ -125,11 +126,13 @@ class ProposalProductChoiceTest {
     }
 
     /**
-     * Forte chaleur (32 °C, 60 %, gros transpireur, sueur salée) : la boisson salée est préférée, sans jamais
-     * dépasser le sodium maximal ni le plafond d'eau conseillé ; les pastilles complètent.
+     * Forte chaleur (32 °C, 60 %, gros transpireur, sueur salée ; cible 4 500 mg = 1 500 mg/h) : aucun plafond
+     * dépassé, les trois jauges dans la cible. Le plan de l'ordre habituel (ISO ta + barres nature + 17 pastilles,
+     * 4 250 mg) et celui qui préfère le sodium (ISO ta sodium + barres salées + 9 pastilles, 4 117 mg) sont tous deux
+     * dans la zone sodium : le plus court (8 pastilles de moins) l'emporte.
      */
     @Test
-    fun `hot conditions - salty drink first, caps respected`() {
+    fun `hot conditions - salty drink and fewer capsules, caps respected`() {
         val hot = hydration(
             HydrationInput(
                 180.0,
@@ -144,9 +147,8 @@ class ProposalProductChoiceTest {
         val caps = FuelItem("6", carbsGrams = 0.0, sodiumMg = 250.0)
         val targets = CompositionTargets(3.0, 80.0, hot)
         val p = propose(listOf(GAUME, ISO, ISO_SODIUM, BAR, BAR_SALTY, caps), targets)
-        val q = p.quantities()
-        assertFalse("2" in q, "$q")
-        assertTrue(q.getValue("3") > 0.0, "$q")
+        assertEquals(mapOf("3" to 13.0 / 3.0, "5" to 5.0, "6" to 9.0), p.quantities())
+        assertEquals(3_250.0 * 200.0 / 750.0 + 5 * 200.0 + 9 * 250.0, p.evaluation.totals.sodiumMg, EPS)
         assertTrue(Nutrient.entries.all { p.status(it) == GaugeStatus.IN_RANGE }, "${p.evaluation.gauges}")
         val maxSodium = HydrationParameters().maxSodiumMgPerHour
         assertTrue(p.evaluation.perHour.sodiumMg <= maxSodium + EPS)
@@ -154,18 +156,29 @@ class ProposalProductChoiceTest {
     }
 
     /**
-     * Décision à valider (PO) : une eau salée sans glucides remplace la boisson sucrée seulement si les solides
-     * gardent les glucides dans la cible (ici 8 barres au lieu de 6) et que le sodium s'en rapproche.
+     * D2 et décision du porteur (30/11/2026) : une eau salée sans glucides remplace la boisson sucrée si les solides
+     * gardent les glucides dans la cible, si le sodium s'en rapproche, et si le plan reste à 2 solides par heure au
+     * plus. Barres de 40 g : 4 barres en 3 h (1,3/h) ⇒ échange accepté.
      */
     @Test
-    fun `a salty drink without carbs is chosen when solids keep the carbs in range`() {
+    fun `a salty drink without carbs is chosen when at most 2 solids per hour`() {
         val salted = FuelItem("7", carbsGrams = 0.0, sodiumMg = 300.0, waterMl = 500.0)
-        val p = propose(listOf(ISO, salted, BAR))
-        assertEquals(mapOf("7" to 2.0, "4" to 8.0), p.quantities())
+        val bar40 = FuelItem("8", carbsGrams = 40.0)
+        val p = propose(listOf(ISO, salted, bar40))
+        assertEquals(mapOf("7" to 2.0, "8" to 4.0), p.quantities())
         assertEquals(600.0, p.evaluation.totals.sodiumMg, EPS)
         assertEquals(GaugeStatus.IN_RANGE, p.status(Nutrient.CARBS))
         assertEquals(listOf(ProposalIssue.WATER_ABOVE_TARGET, ProposalIssue.SODIUM_TARGET_NOT_REACHED), p.issues)
         p.assertSafe()
+    }
+
+    /** Même échange avec des barres de 20 g : 8 barres en 3 h (2,7/h) ⇒ refusé, la boisson sucrée reste. */
+    @Test
+    fun `a salty drink without carbs is refused above 2 solids per hour`() {
+        val salted = FuelItem("7", carbsGrams = 0.0, sodiumMg = 300.0, waterMl = 500.0)
+        val p = propose(listOf(ISO, salted, BAR))
+        assertEquals(mapOf("2" to 4.0 / 3.0, "4" to 6.0), p.quantities())
+        assertEquals(listOf(ProposalIssue.WATER_ABOVE_TARGET, ProposalIssue.SODIUM_TARGET_NOT_REACHED), p.issues)
     }
 
     /** Sans solide, la boisson sucrée reste : l'eau salée ferait perdre les glucides de la boisson. */
@@ -175,5 +188,21 @@ class ProposalProductChoiceTest {
         val p = propose(listOf(ISO, salted))
         assertEquals(mapOf("2" to 4.0 / 3.0), p.quantities())
         assertTrue(ProposalIssue.CARB_TARGET_NOT_REACHED in p.issues, "${p.issues}")
+    }
+
+    /** Jauge sodium : − 20 % / + 10 % (décision du porteur), les autres jauges restent à ± 10 %. */
+    @Test
+    fun `sodium gauge is in range from 80 to 110 percent`() {
+        fun sodium(mg: Double) = (
+            composer.evaluate(listOf(PlanLine(FuelItem("s", 0.0, mg), 1.0)), TARGETS_CASE_1) as EngineResult.Success
+            ).value.gauge(Nutrient.SODIUM)!!.status
+        assertEquals(GaugeStatus.BELOW, sodium(611.0))
+        assertEquals(GaugeStatus.IN_RANGE, sodium(612.0))
+        assertEquals(GaugeStatus.IN_RANGE, sodium(841.5))
+        assertEquals(GaugeStatus.ABOVE, sodium(842.0))
+        val carbs = (
+            composer.evaluate(listOf(PlanLine(GAUME, 10.0)), TARGETS_CASE_1) as EngineResult.Success
+            ).value.gauge(Nutrient.CARBS)!!
+        assertEquals(GaugeStatus.BELOW, carbs.status) // 150 g pour 167 : 89,8 %
     }
 }

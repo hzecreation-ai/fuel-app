@@ -20,6 +20,7 @@ fun ProposalIssue.textRes(): Int = when (this) {
     ProposalIssue.WATER_ABOVE_TARGET -> R.string.proposal_issue_water_above_target
     ProposalIssue.SODIUM_TARGET_NOT_REACHED -> R.string.proposal_issue_sodium_target_not_reached
     ProposalIssue.NO_SODIUM_FAVORITE -> R.string.proposal_issue_no_sodium_favorite
+    ProposalIssue.SODIUM_FAVORITE_NOT_USABLE -> R.string.proposal_issue_sodium_favorite_not_usable
     ProposalIssue.UNIT_LIMIT_REACHED -> R.string.proposal_issue_unit_limit_reached
 }
 

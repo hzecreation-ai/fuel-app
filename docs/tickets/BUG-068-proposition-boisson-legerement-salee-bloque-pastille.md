@@ -1,6 +1,6 @@
 # BUG-068 — Proposition : une boisson légèrement salée empêche la pastille de sel
 
-- **Statut** : ouvert (QA, 30/11/2026, revue de BUG-042)
+- **Statut** : corrigé (BUG-042, developpeur, 30/11/2026) ; ouvert par la QA le 30/11/2026 (revue de BUG-042)
 - **Gravité** : majeure (le sodium passe de « dans la cible » à 29 % de la cible ; régression de BUG-042)
 - **Lié à** : BUG-042, BUG-067, BUG-007 (plafond sodium à cible + 10 % à l'étape pastilles)
 
@@ -25,3 +25,6 @@ Même correctif que BUG-067 : comparer le plan final avec celui de l'ordre habit
 `engine/.../composition/ProposalSodiumPropertiesTest.kt` :
 - `BUG-068 observed - a lightly salted drink blocks the salt capsule` : comportement actuel, à inverser une fois corrigé ;
 - `P-042-5` : `@Disabled`, à réactiver.
+
+## Correction (developpeur, 30/11/2026, dans BUG-042)
+Même correctif que BUG-067 : le plan de l’ordre habituel sert de référence et n’est remplacé que par un plan meilleur en sodium. Cas de la fiche : eau plate, pastille et gel, 250 mg (98 %). Test inversé : `BUG-068 a lightly salted drink no longer blocks the salt capsule`.

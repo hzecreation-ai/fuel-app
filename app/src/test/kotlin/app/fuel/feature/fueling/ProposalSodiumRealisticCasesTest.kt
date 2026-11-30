@@ -19,7 +19,6 @@ import app.fuel.feature.session.SessionRequest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 
 /**
@@ -107,23 +106,15 @@ class ProposalSodiumRealisticCasesTest {
     }
 
     /**
-     * Attendu, non obtenu (BUG-067) : avec 1 200 mg déjà apportés par les flasques, le gel électrolytes (+ 200 mg)
-     * est pris au premier gel, puis 2 gels nature : 1 500 mg (113 %, au-dessus de la cible) alors que 3 gels nature
-     * donneraient 1 350 mg (102 %).
+     * BUG-067 corrigé : avec 1 200 mg déjà apportés par les flasques, le gel électrolytes n'est plus pris
+     * (1 500 mg, 113 %, au-dessus) : 3 gels nature, 1 350 mg (102 %).
      */
-    @Ignore("BUG-067 : sodium à 113 % de la cible, 3 gels nature donneraient 102 %")
     @Test
     fun `hot run 1 h 30 - sodium in range`() {
         val (_, p) = propose(hotRun, runFavorites)
+        assertEquals(mapOf("1" to 3.0, "4" to 3.0), p.quantities())
+        assertEquals(1_350.0, p.evaluation.totals.sodiumMg, 1e-9)
         assertEquals(GaugeStatus.IN_RANGE, p.status(Nutrient.SODIUM))
-    }
-
-    @Test
-    fun `hot run 1 h 30 - observed sodium above the target (BUG-067)`() {
-        val (_, p) = propose(hotRun, runFavorites)
-        assertEquals(mapOf("1" to 2.0, "2" to 1.0, "4" to 3.0), p.quantities())
-        assertEquals(1_500.0, p.evaluation.totals.sodiumMg, 1e-9)
-        assertEquals(GaugeStatus.ABOVE, p.status(Nutrient.SODIUM))
     }
 
     /** 6 h de trail, RPE 5, 18 °C, 60 %, 70 kg ⇒ 75 g/h, 3 297 mL, 2 802 mg. */

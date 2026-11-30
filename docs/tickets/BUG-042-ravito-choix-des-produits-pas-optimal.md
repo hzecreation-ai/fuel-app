@@ -1,6 +1,6 @@
 # BUG-042 — Ravito : la proposition de plan ne fait pas le meilleur choix de produits
 
-- **Statut** : en revue (branche `fix/BUG-042-choix-des-produits`, developpeur, 30/11/2026) — remarque du porteur (30/11/2026) ; cas n° 1 corrigé, cas n° 2 et 3 du porteur encore à relever
+- **Statut** : en revue (2ᵉ passage, branche `fix/BUG-042-choix-des-produits`, developpeur, 30/11/2026 : retours de la revue, de la QA et de la recette PO traités, BUG-067 à BUG-070 corrigés) — remarque du porteur (30/11/2026) ; cas n° 1 corrigé, cas n° 2 et 3 du porteur encore à relever
 - **Gravité** : majeure (cœur de l'appli)
 - **Dépendances** : 006 (moteur de composition), BUG-030 (proposition de plan revue), 028, 029
 
@@ -212,3 +212,73 @@ On atteindrait 800 mg en prenant 750 mL d'ISO ta sodium, 250 mL d'ISO ta et 3 ba
 ### Non vérifié
 - Aucun essai sur appareil (S25) : les 3 étapes de « Comment tester » restent à faire par le porteur.
 - Affichage des nouveaux textes à l'écran (longueur, retour à la ligne) : non relu en capture.
+
+## Reprise après revue, QA et recette (developpeur, 30/11/2026)
+Cette section remplace « Correction », « Résultat sur le cas n° 1 » et « Comment tester » plus haut quand ils divergent.
+
+### Choix des produits (BUG-067, BUG-068, BUG-069)
+1. **Le plan de l’ordre habituel sert de référence.** Le moteur calcule d’abord le plan sans préférence sodium : c’est exactement celui d’avant BUG-042.
+2. **Cinq essais avec préférence sodium** sont ensuite comparés à cette référence :
+   - boisson parmi les boissons comparables, solides départagés par le sodium ;
+   - même boisson, solides dans l’ordre habituel ;
+   - boisson choisie sur son seul sodium (eau salée par exemple), solides départagés par le sodium ;
+   - même boisson, solides dans l’ordre habituel ;
+   - boisson habituelle, solides départagés par le sodium.
+
+   Les deux essais « boisson sur son seul sodium » n’ont lieu que s’il y a au moins deux boissons et une étape eau.
+3. **Un essai remplace la référence seulement s’il remplit toutes ces conditions :**
+   - les glucides restent dans la cible si la référence y était, sinon ils ne s’éloignent pas ;
+   - l’eau ne s’éloigne pas de sa cible ;
+   - la limite d’unités n’est pas atteinte, sauf si elle l’était déjà ;
+   - pour une boisson choisie sur son seul sodium : **2 solides par heure au plus** (décision du porteur, paramètre `maxSolidsPerHourForDrinkSwap`) ;
+   - **son sodium est meilleur.** Dans la zone de la jauge, la note vaut 0 ; hors de la zone, c’est l’écart à la cible. À note égale, le plan avec le moins d’unités l’emporte, puis le premier essai.
+4. **Le sodium n’est donc jamais pire qu’avant**, à glucides et eau égaux. Il est seulement « pire » s’il sort de la zone, ou s’il s’éloigne de la cible en restant hors de la zone. `P-042-5` est réactivé et passe ; sur 2 700 tirages, le sodium est meilleur 125 fois, pire 0 fois, sans aucune sortie de cible.
+5. **BUG-069.** Dans `fill`, un produit comparable ne remplace le choix habituel que s’il laisse le total dans la même zone que lui (sous la cible, dans la cible ou au-dessus).
+
+### Diagnostic (BUG-070)
+Un favori salé ne compte que s’il peut être proposé :
+- une pastille, toujours ;
+- une boisson, si l’étape eau a lieu ;
+- un produit sucré et salé, si la cible de glucides n’est pas nulle.
+
+Sinon, le nouveau motif `SODIUM_FAVORITE_NOT_USABLE` s’affiche.
+
+### Décisions du porteur appliquées (30/11/2026)
+- **(a) Garde-fou des solides** : voir le point 3 ci-dessus. Par exemple, avec ISO ta, une eau salée et une barre de 20 g, il faudrait 8 barres en 3 h (2,7 par heure) : l’échange est refusé et ISO ta reste. Avec une barre de 40 g, il en faut 4 (1,3 par heure) : l’échange est accepté.
+- **(b) Jauge sodium « dans la cible » de − 20 % à + 10 %**, pour le sodium seulement (paramètre `sodiumLowerTolerance`).
+  - À l’écran, la jauge affiche « Dans la cible (− 20 % / + 10 %) », avec les valeurs lues dans les paramètres.
+  - Les raisons sodium (`SODIUM_TARGET_NOT_REACHED`, `NO_SODIUM_FAVORITE`, `SODIUM_FAVORITE_NOT_USABLE`) ne s’affichent que sous 80 %, c’est-à-dire quand la jauge est « sous la cible ».
+  - Le remplissage par pastilles vise toujours la cible − 10 % : la zone élargie ne fait pas proposer moins de sel.
+  - Fiche du ticket 013 et `engine/SOURCES.md` mis à jour. `docs/architecture.md` ne décrit pas la zone des jauges. En revanche, `docs/besoins.md` (RAV-2 CA1, « ± 10 % [HYPOTHÈSE] ») reste à mettre à jour par l’analyste.
+- **Cohérence avec D4** (« un peu sous la cible plutôt qu’au-dessus ») : dans le cas n° 1, 667 mg (87 %) est désormais « dans la cible », alors que 867 mg (113 %) serait « au-dessus ». La zone élargie confirme donc ce choix.
+- `ENGINE_VERSION` passe à 5 : deux nouveaux paramètres sérialisés, et un changement de résultat de la jauge sodium et de la proposition (ADR 006).
+
+### Textes (D5, retouches du PO)
+- `WATER_ABOVE_TARGET` : « … c’est la quantité la plus proche de ta cible. »
+- `NO_SODIUM_FAVORITE` : « Aucun de tes favoris ne contient de sodium : ajoute en favori une pastille de sel ou une boisson salée. »
+- **« Sodium un peu sous la cible » (à partir de 80 %) : non appliqué, car ce cas ne peut plus se produire.** Avec la zone − 20 % (décision b), la jauge est « dans la cible » dès 80 % et aucune raison sodium ne s’affiche. Le message n’apparaît donc que sous 80 %, où le texte actuel « Sodium sous la cible : … » convient. À confirmer par le PO.
+- Nouveau `SODIUM_FAVORITE_NOT_USABLE` (texte à relire par le PO) : « Sodium sous la cible : tes favoris salés ne sont pas proposés pour cette séance (boisson sur une sortie courte, ou aliment salé sans cible de glucides). Ajoute en favori une pastille de sel si besoin. »
+- La KDoc de `ProposalIssue` ne contient plus de « 250 mL » en dur : elle renvoie à `drinkStepMl`.
+
+### Résultat sur le cas n° 1 (après reprise)
+| | Avant BUG-042 | Après |
+|---|---|---|
+| Plan | ISO ta 1 000 mL + Protein bar × 6 | **ISO ta sodium 1 000 mL** + Protein bar X × 2 + Protein bar × 4 |
+| Glucides / eau / sodium | 160 g / 1 000 mL / 0 mg | 160 g / 1 000 mL / 667 mg (87 %) |
+| Jauges | glucides dans la cible, eau au-dessus, sodium sous la cible | glucides dans la cible, eau au-dessus, **sodium dans la cible** |
+| Raisons | eau, sodium « aucun favori… » (faux) | seulement « Eau un peu au-dessus de la cible : les boissons se comptent par 250 mL, c’est la quantité la plus proche de ta cible. » |
+
+ISO ta avec 4 barres salées donnerait 800 mg, plus près de la cible. Mais les deux plans sont dans la zone et ont autant d’unités : l’essai « boisson salée » passe en premier et l’emporte, conformément à l’attente du porteur.
+
+### Autres cas réglés par cette reprise
+- Forte chaleur (test moteur) : ISO ta sodium, barres salées et 9 pastilles, contre 17 pastilles dans l’ordre habituel. Les deux plans sont dans la zone ; le moteur retient celui qui a le moins d’unités.
+- Course de 1 h 30 à 31 °C (QA) : flasque électrolytes et 3 gels nature, 1 350 mg (102 %).
+- Course de 2 h de BUG-030 : 430 mg pour 510 mg (84 %), désormais dans la cible. La raison sodium disparaît ; le test est mis à jour.
+
+### Comment tester (mis à jour)
+1. Cas n° 1 sur le S25. Attendu :
+   - ISO ta sodium 1 000 mL, Protein bar X × 2, Protein bar × 4 ;
+   - jauge sodium « Dans la cible (− 20 % / + 10 %) » ;
+   - une seule raison, celle sur l’eau.
+2. Sans ISO ta sodium ni Protein bar X. Attendu : « Aucun de tes favoris ne contient de sodium : ajoute en favori… ».
+3. Sortie de 45 min avec un gel et une boisson électrolytes sans glucides comme seul favori salé. Attendu : « Sodium sous la cible : tes favoris salés ne sont pas proposés pour cette séance… ».

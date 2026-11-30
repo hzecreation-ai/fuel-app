@@ -1541,29 +1541,29 @@ Les tirages couvrent :
 |---|---|---|
 | P-042-1 | Aucun plafond dépassé : 120 g/h ; plafond d'eau conseillé et 1 200 mL/h ; sodium maximal ; aucun avertissement `PLANNED_*_ABOVE_*` | passe |
 | P-042-2 | Boissons par 250 mL, solides en unités entières, 200 unités au plus | passe |
-| P-042-3 | Raisons vraies : `NO_SODIUM_FAVORITE` seulement sans favori salé, `SODIUM_TARGET_NOT_REACHED` seulement avec ; eau au-dessus ⇒ « quantité la plus proche » vraie ; raison sodium ⇔ jauge « sous la cible » | passe |
+| P-042-3 | Raisons vraies : `NO_SODIUM_FAVORITE` seulement sans favori salé, `SODIUM_TARGET_NOT_REACHED` et `SODIUM_FAVORITE_NOT_USABLE` (BUG-070) seulement avec ; eau au-dessus ⇒ « quantité la plus proche » vraie ; raison sodium ⇔ jauge « sous la cible » | passe |
 | P-042-4 | Même plan et mêmes raisons quel que soit l'ordre des favoris | passe |
-| P-042-5 | À glucides et eau égaux, sodium jamais plus loin de la cible qu'avant la correction (référence : `LegacyPlanComposerBug042`, copie figée) | **échoue : 10 tirages sur 2 445 — BUG-067, BUG-068** (`@Disabled`) |
-| P-042-6 | Bilan : sodium plus près ≥ 5 × plus loin ; sorties de cible ≤ 1 % | passe (plus près 259, plus loin 34 ; sorties : sodium 7, glucides 6, eau 2) |
+| P-042-5 | À glucides et eau égaux, sodium jamais pire qu'avant la correction (référence : `LegacyPlanComposerBug042`, copie figée). « Pire » : sorti de la zone de la jauge sodium (− 20 % / + 10 %), ou plus loin de la cible en restant hors de la zone | échouait sur 10 tirages sur 2 445 (BUG-067, BUG-068) ; **passe** depuis leur correction (réactivé ; 2 518 tirages comparables) |
+| P-042-6 | Bilan : sodium meilleur ≥ 5 × pire ; sorties de cible ≤ 1 % | passe (après BUG-067/068 : meilleur 125, pire 0, aucune sortie de cible ; avant : plus près 259, plus loin 34, sorties sodium 7, glucides 6, eau 2) |
 
 ### 32.2 Cas réalistes (`ProposalSodiumRealisticCasesTest`, cibles du calculateur)
 
 | ID | Cas | Attendu | Résultat |
 |---|---|---|---|
 | Q-SO1 | Course de 1 h 30, RPE 7, 31 °C, 60 %, gros transpireur. Favoris : gel 22 g / 50 mg, gel électrolytes, flasque eau, flasque électrolytes 400 mg / 500 mL, pastille | Flasque électrolytes plutôt qu'eau plate ; glucides et eau dans la cible ; plafonds respectés | passe |
-| Q-SO2 | Même course | Sodium dans la cible | **échoue — BUG-067** : 1 500 mg (113 %), alors que 3 gels nature donneraient 1 350 mg (`@Ignore`) |
+| Q-SO2 | Même course | Sodium dans la cible | échouait (BUG-067 : 1 500 mg, 113 %) ; **passe** : flasque électrolytes × 3 et 3 gels nature, 1 350 mg (102 %) |
 | Q-SO3 | Trail de 6 h, RPE 5, 18 °C. Favoris : barres (nature, salée), compote, gel, Iso, Iso sodium, eau, pastille | Iso sodium plutôt qu'Iso ; 3 jauges dans la cible ; aucune raison ; plafonds respectés | passe (gel × 9, Iso sodium 3 000 mL, pastille × 2 ; 2 680 mg pour 2 802) |
 
-### 32.3 Cas limites et comportements observés (à inverser une fois corrigés)
+### 32.3 Cas limites (comportements observés inversés après correction, 30/11/2026)
 
-| ID | Cas | Obtenu | Fiche |
-|---|---|---|---|
-| Q-SO4 | Eau plate, eau salée et barre salée ; 3 h | 1 100 mg (144 %), contre 600 mg avant | BUG-067 |
-| Q-SO5 | Eau plate, boisson légère (150 mg / 500 mL), pastille 250 mg ; 1 h | 75 mg sans pastille, contre 250 mg avant | BUG-068 |
-| Q-SO6 | Gels de 34 g / 175 mg et 32 g / 50 mg ; 30 min, cible de 37,5 g | 32 g, hors de la cible (34 g avant) | BUG-069 |
-| Q-SO7 | Seul favori salé : une boisson, sur une sortie de 45 min | Raison « plus de sel t'éloignerait… », fausse | BUG-070 |
+| ID | Cas | Obtenu avant | Après correction | Fiche |
+|---|---|---|---|---|
+| Q-SO4 | Eau plate, eau salée et barre salée ; 3 h | 1 100 mg (144 %), contre 600 mg avant BUG-042 | eau plate gardée, 600 mg | BUG-067 corrigé |
+| Q-SO5 | Eau plate, boisson légère (150 mg / 500 mL), pastille 250 mg ; 1 h | 75 mg sans pastille, contre 250 mg avant | eau plate et pastille, 250 mg | BUG-068 corrigé |
+| Q-SO6 | Gels de 34 g / 175 mg et 32 g / 50 mg ; 30 min, cible de 37,5 g | 32 g, hors de la cible (34 g avant) | 34 g, dans la cible | BUG-069 corrigé |
+| Q-SO7 | Seul favori salé : une boisson, sur une sortie de 45 min (ou barre salée sans cible de glucides) | Raison « plus de sel t'éloignerait… », fausse | `SODIUM_FAVORITE_NOT_USABLE` | BUG-070 corrigé |
 
-Suite complète `spotlessCheck lint test assembleDebug :engine:jacocoTestCoverageVerification` : **verte**. `:engine` : 335 tests (1 ignoré), couverture des instructions de 98 %. `:app` : 790 tests (45 ignorés).
+Suite complète `spotlessCheck lint test assembleDebug :engine:jacocoTestCoverageVerification` : **verte** (QA, avant correction). `:engine` : 335 tests (1 ignoré), couverture des instructions de 98 %. `:app` : 790 tests (45 ignorés). Après la correction de BUG-067 à BUG-070 (développeur, 30/11/2026) : verte, `:engine` sans test ignoré, couverture des instructions de 98,4 %.
 
 ### 32.4 Non vérifié
 - Aucun essai sur appareil (S25).
