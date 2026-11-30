@@ -73,3 +73,26 @@ HIS-5 (CA1, CA2) ; ENF-4 (suppression en un geste).
   2. Sur un second émulateur (ou après « Supprimer toutes mes données ») : terminer l'onboarding, puis Importer ce fichier › vérifier la confirmation › Remplacer. On doit retrouver l'historique, les produits (icônes) et les modèles. La clé Intervals.icu est à ressaisir.
   3. Modifier `formatVersion` dans le fichier (par ex. 99) puis réimporter : le message « version plus récente » doit s'afficher, sans aucun changement.
   4. Démarrer une séance puis tenter un import : il doit être refusé. Ensuite, « Supprimer toutes mes données » › Continuer › Tout supprimer : la notification « Séance en cours » doit disparaître, aucun rappel ne doit sonner, et l'appli doit revenir à l'onboarding.
+
+## QA (30/11/2026, `feature/017-export-import` c55f6bb)
+
+**Verdict : conforme avec réserves.** Tous les critères d'acceptation passent sur les fichiers produits par l'appli. Deux bugs **mineurs** sont ouverts sur des fichiers modifiés hors de l'appli : BUG-040 (valeurs négatives acceptées) et BUG-041 (BOM UTF-8 non retiré). Aucun bloquant ni majeur.
+
+`./gradlew spotlessCheck lint test assembleDebug` est vert après les ajouts QA. Résultats : appli 629 tests dont 27 ignorés, données 106 dont 2 ignorés, moteur 316, réseau 52. Le 27ᵉ ignoré de l'appli est le test cible de BUG-041, le 2ᵉ des données celui de BUG-040. Détail des cas : `docs/tests.md` § 21.
+
+Tests ajoutés :
+- `BackupQaTest` (`:data`, 13 cas, dont 1 `@Ignore`) ;
+- `DataSettingsQaTest` (9 cas, dont 1 `@Ignore`) ;
+- `DataSettingsScreenQaTest` (5 cas).
+
+| Critère | Vérification | Résultat |
+|---|---|---|
+| HIS-5 CA1 — fichier JSON unique, versionné, lisible | en-tête `format` / `formatVersion` / `schemaVersion`, JSON indenté, colonnes imbriquées (tests du développeur) ; vrai fichier écrit par `ContentResolverFiles`, tronqué au ré-export (Q-EX12) | passe. Sélecteur système réel non exercé (pas d'émulateur) |
+| HIS-5 CA2 — aller-retour = identité | base riche (60 séances de tous statuts, produits modifiés, supprimés, icônes, modèles, prises mixtes, ressentis, séances Intervals.icu, textes exotiques) sur trois « appareils », 2ᵉ export identique au 1ᵉʳ (Q-EX01) ; de bout en bout par le ViewModel (Q-EX12) ; séance en pause revenue interrompue (Q-EX02, Q-EX17) ; version passée du schéma (Q-EX07) ; 5 Mo (Q-EX11) | passe |
+| Aucun secret | recherche brute : ni clé, ni fragment de clé, ni identifiant d'athlète (Q-EX03, Q-EX12) ; coffre de l'appareil qui importe intact (test du développeur) | passe |
+| Fichier invalide ou futur ⇒ message clair, rien ne change | tronqué en 41 points, mauvais formats, versions futures, identifiants dupliqués, références cassées, NaN et infinis, plus de 20 Mo, fichier absent : base, profil et coffre comparés avant et après (Q-EX04 à Q-EX09, Q-EX13, Q-EX14) ; textes de tous les refus (Q-EX20) | passe, **sauf** : nombres négatifs acceptés (**BUG-040**, mineur) ; fichier valide avec BOM refusé à tort (**BUG-041**, mineur) |
+| Import pendant une séance en cours | refusé de bout en bout, séance et alarmes intactes (Q-EX16) | passe |
+| ENF-4 — suppression totale, double confirmation | annulation à chaque étape sans effet, puis base vide sauf génériques, profil remis à zéro ⇒ onboarding, coffre vide, alarmes et notification « Prise » retirées, contrôleur sans séance (Q-EX18, `DataManagementTest`) | passe |
+| Accessibilité minimale | mode sombre : tous les boutons de l'écran et des dialogues (dont les « Annuler ») ≥ 48 × 48 dp (Q-EX19) ; libellés texte ; captures sombres lisibles | passe |
+
+Non vérifié : aucun essai sur émulateur ni sur appareil (vrai sélecteur système, deux émulateurs, retrait effectif de la notification de premier plan, retour visuel à l'onboarding). Voir `docs/tests.md` § 21.4.
