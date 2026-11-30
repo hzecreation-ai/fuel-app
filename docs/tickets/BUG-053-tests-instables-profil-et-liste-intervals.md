@@ -27,7 +27,7 @@ Deux causes indépendantes, aucune n'est un état partagé entre classes de test
 - `app/src/main/kotlin/app/fuel/FuelApplication.kt` : `removePocLeftovers(context)` sortie de la classe (fonction `internal`), ne lève **jamais** (`try/catch`, avertissement journalisé, renvoie `false`) ; les restes seront supprimés au démarrage suivant.
 - `app/src/test/kotlin/app/fuel/PocLeftoversTest.kt` (nouveau) : suppression des préférences et du dossier du PoC, cas « rien à supprimer », contexte inutilisable (`ContextWrapper(null)`, même `NullPointerException` qu'une appli démontée) sans exception.
 - `app/src/test/kotlin/app/fuel/testing/IntervalsListWaits.kt` (nouveau) : `ComposeTestRule.openIntervalsList(vm)` clique « Choisir une séance Intervals.icu » puis attend (`waitUntil`, 5 s) la première valeur combinée (`vm.upcoming.value.available`, jamais vrai dans la valeur initiale).
-- `IntervalsPickQaTest`, `IntervalsPickTest`, `IntervalsCaptureTest` : ouverture de la liste par `openIntervalsList` (10 tests).
+- `IntervalsPickQaTest`, `IntervalsPickTest`, `IntervalsCaptureTest` : ouverture de la liste par `openIntervalsList` (11 tests).
 - Aucun `@Ignore`, aucune relance automatique, aucune modification de `ViewModelTracker` (les ViewModels de ces tests étaient déjà suivis et arrêtés, BUG-036).
 
 ## Comment tester
