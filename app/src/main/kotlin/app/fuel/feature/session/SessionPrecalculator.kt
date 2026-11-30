@@ -82,8 +82,13 @@ class SessionPrecalculator(
                 .prefilled(workout.toPrefill(profile, clock.zone), profile, now, clock.zone)
             val startMillis = form.startAtMillis(now, clock.zone) ?: continue
             val provider = weatherProvider
+            // Même fenêtre départ → fin que « Récupérer la météo » (BUG-033), horizon jugé sur la fenêtre (BUG-047).
+            val endMillis = form.endAtMillis(startMillis)
             if (key.weatherAllowed && provider != null &&
-                provider.coverage(Instant.ofEpochMilli(startMillis)) == ForecastCoverage.COVERED
+                provider.coverage(
+                    Instant.ofEpochMilli(startMillis),
+                    Duration.ofMillis(endMillis - startMillis)
+                ) == ForecastCoverage.COVERED
             ) {
                 // Une seule position pour toutes les séances ; échec ⇒ pas de cache (nouvel essai à l'ouverture).
                 if (!located) {
@@ -91,8 +96,6 @@ class SessionPrecalculator(
                     located = true
                 }
                 val position = here ?: continue
-                // Même fenêtre départ → fin que « Récupérer la météo » (BUG-033).
-                val endMillis = form.endAtMillis(startMillis)
                 val forecast = provider.forecastFor(
                     position.latitude,
                     position.longitude,

@@ -100,7 +100,7 @@
     <string name="weather_fetch">Récupérer la météo</string>
     <string name="weather_fetching">Récupération de la météo…</string>
     <string name="weather_attribution">Données météo : Open-Meteo.com</string>
-    <string name="weather_forecast_filled">Prévision pour l\'heure de départ, modifiable.</string>
+    <string name="weather_forecast_filled">Prévision pour la séance, modifiable.</string>
     <string name="weather_window">Météo prévue de %1$s à %2$s : %3$s °C, %4$s %%.</string>
     <string name="weather_window_no_humidity">Météo prévue de %1$s à %2$s : %3$s °C.</string>
     <string name="weather_window_means">Moyennes utilisées pour le calcul, modifiables.</string>
@@ -120,5 +120,6 @@
     <string name="weather_error_past_start">Ce départ est déjà passé : pas de prévision. Vérifiez le jour et l\'heure, ou saisissez la température.</string>
     <string name="weather_error_no_forecast">Pas de prévision disponible pour cette heure : saisissez la température.</string>
     <string name="weather_departure_changed">Départ modifié : récupérez à nouveau la météo, ou vérifiez les valeurs.</string>
+    <string name="weather_duration_changed">Durée modifiée : récupérez à nouveau la météo, ou vérifiez les valeurs.</string>
     <string name="weather_error_service">Service météo indisponible : saisissez la température à la main.</string>
 </resources>

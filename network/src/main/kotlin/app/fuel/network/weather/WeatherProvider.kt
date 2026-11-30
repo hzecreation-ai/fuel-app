@@ -51,6 +51,12 @@ interface WeatherProvider {
     fun coverage(startAt: Instant): ForecastCoverage = ForecastCoverage.COVERED
 
     /**
+     * Comme [coverage], pour toute la fenêtre [startAt] → [startAt] + [duration] : `TOO_FAR` aussi quand la part de
+     * la séance dans l'horizon est trop faible pour une prévision (BUG-047), sans position ni requête.
+     */
+    fun coverage(startAt: Instant, duration: Duration): ForecastCoverage = coverage(startAt)
+
+    /**
      * Température et humidité prévues à [latitude]/[longitude] pour [startAt].
      * Les coordonnées sont arrondies (~1 km) avant envoi et ne sont conservées nulle part (HYD-2 CA3).
      */

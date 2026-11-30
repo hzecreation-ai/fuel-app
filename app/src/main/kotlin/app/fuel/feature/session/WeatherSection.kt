@@ -151,7 +151,12 @@ internal fun WeatherFetchSection(weather: WeatherFetch, actions: WeatherActions)
 
 /** Attribution exigée par la licence CC BY 4.0 d'Open-Meteo, affichée quand les valeurs viennent du service. */
 @Composable
-internal fun WeatherAttribution(url: String?, outdated: Boolean = false, window: ForecastWindow? = null) {
+internal fun WeatherAttribution(
+    url: String?,
+    outdated: Boolean = false,
+    window: ForecastWindow? = null,
+    durationOnly: Boolean = false
+) {
     val label = stringResource(R.string.weather_attribution)
     val text = buildAnnotatedString {
         if (url == null) {
@@ -167,6 +172,8 @@ internal fun WeatherAttribution(url: String?, outdated: Boolean = false, window:
     }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         val summary = when {
+            outdated && durationOnly -> stringResource(R.string.weather_duration_changed)
+
             outdated -> stringResource(R.string.weather_departure_changed)
 
             window != null -> window.summary(ZoneId.systemDefault()).let { s ->

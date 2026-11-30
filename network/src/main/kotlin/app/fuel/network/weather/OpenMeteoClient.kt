@@ -44,6 +44,22 @@ class OpenMeteoClient(
         }
     }
 
+    override fun coverage(startAt: Instant, duration: Duration): ForecastCoverage {
+        val onStart = coverage(startAt)
+        if (onStart != ForecastCoverage.COVERED || duration.isNegative || duration.isZero) return onStart
+        // Dernier créneau disponible : heure courante + 383 h, valable jusqu'à sa demi-heure suivante (BUG-047).
+        val horizonEnd = clock.instant().truncatedTo(ChronoUnit.HOURS)
+            .plus(Duration.ofHours(MAX_FORECAST_HOURS - 1))
+            .plus(HALF_HOUR)
+        val endAt = startAt.plus(duration)
+        val inside = Duration.between(startAt, minOf(endAt, horizonEnd)).toMillis().coerceAtLeast(0)
+        return if (inside < duration.toMillis() * WeatherWindow.MIN_COVERED_SHARE) {
+            ForecastCoverage.TOO_FAR
+        } else {
+            ForecastCoverage.COVERED
+        }
+    }
+
     /** Heures entre l'heure courante et l'heure ronde la plus proche du départ (10 h 40 ⇒ 11 h). */
     private fun hoursAhead(startAt: Instant): Long {
         val currentHour = clock.instant().truncatedTo(ChronoUnit.HOURS)
@@ -66,9 +82,10 @@ class OpenMeteoClient(
         if (!latitude.isFinite() || latitude !in -90.0..90.0 || !longitude.isFinite() || longitude !in -180.0..180.0) {
             return NetworkResult.Failure(NetworkError.InvalidRequest)
         }
-        // Horizon jugé sur le départ (BUG-022) : départ passé ou trop lointain ⇒ aucune requête (BUG-033 CA4).
-        if (coverage(startAt) != ForecastCoverage.COVERED) return NetworkResult.Failure(NetworkError.NoData)
-        val endAt = startAt.plus(if (duration.isNegative) Duration.ZERO else duration)
+        // Départ passé ou trop lointain (BUG-022), ou séance surtout au-delà de l'horizon (BUG-047) : aucune requête.
+        val window = if (duration.isNegative) Duration.ZERO else duration
+        if (coverage(startAt, window) != ForecastCoverage.COVERED) return NetworkResult.Failure(NetworkError.NoData)
+        val endAt = startAt.plus(window)
         // +1 pour inclure le dernier créneau de la fenêtre (l'heure courante est l'indice 0), +1 de marge d'horloge.
         val forecastHours = (hoursAhead(endAt) + 2).coerceIn(1, MAX_FORECAST_HOURS)
 

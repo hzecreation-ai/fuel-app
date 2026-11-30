@@ -95,9 +95,19 @@ object SessionEditing {
             weatherFromForecast = auto,
             // Prévision liée au départ et à la durée enregistrés : les changer la rend « plus AUTO » (BUG-019, BUG-033).
             forecastDeparture = base.weatherWindowKey.takeIf { auto },
-            // Heure la plus chaude gardée dans l'entrée moteur : même calcul tant que rien ne change (BUG-033).
-            forecastPeakTemperature = request.peakTemperatureCelsius.takeIf { auto },
-            forecastPeakHumidity = request.peakRelativeHumidityPercent.takeIf { auto },
+            // Heure la plus chaude gardée dans l'entrée moteur, avec les valeurs qu'elle accompagne : même entrée tant
+            // que rien ne change (BUG-033, BUG-044).
+            forecastPeakTemperature = request.peakTemperatureCelsius,
+            forecastPeakHumidity = request.peakRelativeHumidityPercent,
+            // Fenêtre affichée reconstruite (R1) : l'écart horaire n'est pas enregistré, la moyenne est affichée.
+            forecastWindow = ForecastWindow(
+                startMillis = session.plannedStartAt,
+                endMillis = base.endAtMillis(session.plannedStartAt),
+                minTemperatureCelsius = null,
+                maxTemperatureCelsius = null,
+                humidityPercent = request.relativeHumidityPercent,
+                meanTemperatureCelsius = request.temperatureCelsius
+            ).takeIf { auto && request.temperatureCelsius != null },
             plannedWorkBasis = base.plannedWorkJoules?.let { base.intensityBasis }
         )
     }

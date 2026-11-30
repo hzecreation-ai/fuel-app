@@ -333,7 +333,7 @@ fun SessionFormContent(
             field(
                 SessionField.TEMPERATURE,
                 form.temperatureText,
-                { text -> onEdit { it.copy(temperatureText = text, weatherFromForecast = false) } },
+                { text -> onEdit { it.withManualTemperature(text) } },
                 R.string.session_temperature,
                 modifier = Modifier.weight(1f),
                 keyboardType = KeyboardType.Text
@@ -341,7 +341,7 @@ fun SessionFormContent(
             field(
                 SessionField.HUMIDITY,
                 form.humidityText,
-                { text -> onEdit { it.copy(humidityText = text, weatherFromForecast = false) } },
+                { text -> onEdit { it.withManualHumidity(text) } },
                 R.string.session_humidity,
                 modifier = Modifier.weight(1f),
                 imeAction = ImeAction.Done
@@ -352,6 +352,7 @@ fun SessionFormContent(
             WeatherAttribution(
                 weatherActions.attributionUrl,
                 outdated = form.forecastOutdated,
+                durationOnly = form.forecastDurationOnlyChanged,
                 window = form.forecastWindow
             )
         } else if (form.weatherSource == WeatherSource.MANUAL) {

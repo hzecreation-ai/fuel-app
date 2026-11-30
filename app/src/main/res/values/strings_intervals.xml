@@ -42,6 +42,7 @@
     <string name="intervals_unnamed">Séance sans nom</string>
     <string name="intervals_sport_unknown">Sport non reconnu</string>
     <string name="intervals_no_start">Heure non indiquée</string>
+    <string name="intervals_default_time">(heure par défaut)</string>
     <string name="intervals_no_duration">durée à saisir</string>
     <string name="intervals_no_intensity">intensité à choisir</string>
     <!-- %1$s = facteur d'intensité (0,72). -->

@@ -25,7 +25,9 @@ internal data class HourlySlot(val time: Long, val temperature: Double?, val hum
  */
 internal object WeatherWindow {
     private const val HALF_HOUR_SECONDS = 1800L
-    private const val MIN_COVERED_SHARE = 0.5
+
+    /** Part minimale de la séance couverte par des créneaux connus (sinon `NoData`). */
+    const val MIN_COVERED_SHARE = 0.5
 
     fun of(slots: List<HourlySlot>, startAt: Instant, endAt: Instant): NetworkResult<WeatherForecast> {
         val start = startAt.epochSecond

@@ -39,9 +39,11 @@ enum class SessionField {
 data class ForecastWindow(
     val startMillis: Long,
     val endMillis: Long,
-    val minTemperatureCelsius: Double,
-    val maxTemperatureCelsius: Double,
-    val humidityPercent: Double?
+    /** Écart des températures horaires ; `null` pour une séance rouverte (non enregistré, R1) : moyenne affichée. */
+    val minTemperatureCelsius: Double?,
+    val maxTemperatureCelsius: Double?,
+    val humidityPercent: Double?,
+    val meanTemperatureCelsius: Double? = null
 )
 
 /** Problème de format d'un champ (les bornes sont vérifiées par le moteur, cf. [fieldOf]). */
@@ -154,6 +156,26 @@ data class SessionForm(
     /** Prévision récupérée pour un autre départ que celui saisi : valeurs gardées, mais plus `AUTO` (BUG-019). */
     val forecastOutdated: Boolean
         get() = weatherFromForecast && forecastDeparture != null && forecastDeparture != weatherWindowKey
+
+    /** Prévision périmée parce que seule la durée a changé (message propre, R2 de BUG-033). */
+    val forecastDurationOnlyChanged: Boolean
+        get() = forecastOutdated && forecastDeparture?.let { departureOf(it) } == departureKey
+
+    /**
+     * Température saisie à la main : plus la prévision, donc ni fenêtre ni heure la plus chaude (BUG-033, BUG-044 :
+     * le pic suit les valeurs de la prévision, pas la fraîcheur de la fenêtre).
+     */
+    fun withManualTemperature(text: String): SessionForm = copy(temperatureText = text).manualWeather()
+
+    /** Humidité saisie à la main (voir [withManualTemperature]). */
+    fun withManualHumidity(text: String): SessionForm = copy(humidityText = text).manualWeather()
+
+    private fun manualWeather(): SessionForm = copy(
+        weatherFromForecast = false,
+        forecastWindow = null,
+        forecastPeakTemperature = null,
+        forecastPeakHumidity = null
+    )
 
     val weatherSource: WeatherSource
         get() = when {
@@ -279,9 +301,11 @@ data class SessionForm(
             sweatProfile = profile.sweatProfile,
             bodyMassKg = profile.weightKg,
             plannedWorkJoules = plannedWorkJoulesInUse.takeIf { power },
-            // Heure la plus chaude : seulement si les valeurs sont celles de la prévision actuelle (BUG-033).
-            peakTemperatureCelsius = forecastPeakTemperature.takeIf { weatherSource == WeatherSource.AUTO },
-            peakRelativeHumidityPercent = forecastPeakHumidity.takeIf { weatherSource == WeatherSource.AUTO }
+            // Heure la plus chaude : gardée tant que température et humidité sont celles de la prévision, même si le
+            // départ a bougé depuis (BUG-044 : départ seul décalé ⇒ mêmes cibles, avertissement chaleur conservé).
+            // Une saisie manuelle l'efface ([withManualTemperature]).
+            peakTemperatureCelsius = forecastPeakTemperature.takeIf { weatherSource != WeatherSource.NONE },
+            peakRelativeHumidityPercent = forecastPeakHumidity.takeIf { weatherSource != WeatherSource.NONE }
         )
     }
 
@@ -304,6 +328,9 @@ data class SessionForm(
 
     companion object {
         const val DEFAULT_RPE: Int = 5
+
+        /** Départ d'une clé de fenêtre ([weatherWindowKey] = départ + durée). */
+        fun departureOf(windowKey: String): String = windowKey.substringBeforeLast(' ')
         private const val MILLIS_PER_MINUTE = 60_000L
 
         /** Modes proposés : IF et Pmoy + VI seulement pour le vélo avec une FTP dans le profil (CAL-1). */
@@ -432,12 +459,17 @@ data class ForecastWindowSummary(val from: String, val to: String, val temperatu
 /** Heures dans le fuseau [zone] ; écart arrondi au degré (« 18–24 », une seule valeur s'il n'y a pas d'écart). */
 fun ForecastWindow.summary(zone: ZoneId): ForecastWindowSummary {
     val time = DateTimeFormatter.ofPattern("HH:mm")
-    val low = SessionFormat.number(minTemperatureCelsius)
-    val high = SessionFormat.number(maxTemperatureCelsius)
+    val low = minTemperatureCelsius?.let { SessionFormat.number(it) }
+    val high = maxTemperatureCelsius?.let { SessionFormat.number(it) }
+    val temperatures = when {
+        low == null || high == null -> meanTemperatureCelsius?.let { SessionFormat.number(it, 1) }.orEmpty()
+        low == high -> low
+        else -> "$low–$high"
+    }
     return ForecastWindowSummary(
         from = Instant.ofEpochMilli(startMillis).atZone(zone).format(time),
         to = Instant.ofEpochMilli(endMillis).atZone(zone).format(time),
-        temperatures = if (low == high) low else "$low–$high",
+        temperatures = temperatures,
         humidity = humidityPercent?.let { SessionFormat.number(it) }
     )
 }
