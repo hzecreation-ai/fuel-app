@@ -1281,3 +1281,39 @@ Décisions du porteur (30/11/2026) appliquées : départ décalé ⇒ nouvelle p
 
 - Aucun essai sur appareil (S25) : affichage réel de « Météo prévue de … à … », message sous l'heure Intervals, relance après 1,5 s.
 - Choix CA2 (moyenne pondérée + pic pour l'avertissement chaleur) : validé par le porteur le 30/11/2026.
+
+## 27. Accueil : lancer une séance prévue depuis sa carte (040) — CA1 à CA6
+
+Revue + QA du 30/11/2026, sur `feature/040-lancer-seance-depuis-accueil` (15f4ec8), en une seule passe.
+
+Tests écrits par le développeur : `PlannedSessionStartTest` (4, JVM), `HomeStartButtonTest` (4, Compose), `PlannedSessionStarterTest` (4, Room + vrai `LiveSessionController`), `HomeStartCaptureTest` (captures).
+
+Tests ajoutés par la QA :
+- `app/src/test/kotlin/app/fuel/feature/home/PlannedSessionStarterQaTest.kt` (6 cas, 1 `@Ignore("BUG-052")`, Room en mémoire, règle BUG-036) ;
+- `app/src/test/kotlin/app/fuel/feature/home/HomeStartFlowQaTest.kt` (2 cas, appli réelle `MainScaffold`, Robolectric).
+
+### 27.1 Cas automatiques
+
+| Id | Cas | Attendu | Statut |
+|---|---|---|---|
+| Q-ST01 | double appui successif (2e appui après le 1er démarrage) | `Started` deux fois, une seule séance active, prises inchangées (mêmes id) | passe |
+| Q-ST02 | double appui **concurrent** : 2e appui lit la séance avant l'écriture du 1er, écrit après son démarrage | prises de la séance en cours inchangées (rappels `i<id>` valides) | **échoue** (BUG-052) : `expected:<[1, 2, 3, 4]> but was:<[5, 6, 7, 8]>` |
+| Q-ST03 | plan modifié (Ravito ⇒ prises effacées) après des horaires enregistrés, puis ▶ | échéancier par défaut recalculé pour le nouveau plan, identique à l'écran Horaires rouvert puis enregistré ; même intervalle | passe |
+| Q-ST04 | plan fait seulement de boissons, sans rythme enregistré | rythme enregistré comme par l'écran Horaires, séance démarrée | passe |
+| Q-ST05 | séance du jour à 09:00, il est 18:00 (heure dépassée, fin dépassée) | ▶ affiché, démarrage, `startedAt` = maintenant | passe |
+| Q-ST06 | démarrage puis accueil (`HomeViewModel`) | séance absente de « Séances prévues », `active` = la séance | passe |
+| Q-ST07 | bout en bout : ▶, autorisation des notifications **refusée** (Android 13+) | autorisation demandée, séance `RUNNING` quand même, écran Séance en cours, prises enregistrées ; retour : carte « Séance en cours », plus de ▶ | passe |
+| Q-ST08 | bout en bout : deux appuis dans le même geste (60 ms) | une seule séance active, 4 prises, aucun toast | passe (la course de Q-ST02 n'est pas atteinte dans ce délai sous Robolectric) |
+
+Suite complète `spotlessCheck lint test assembleDebug` : verte (app 712 tests dont 34 ignorés, data 111, network 70, engine 317 ; 0 échec).
+
+### 27.2 Revue (points vérifiés sans défaut)
+
+- `DefaultSchedule` : mêmes règles que l'ancien `ScheduleViewModel` (aucune régression de l'écran Horaires, tests 014/028 verts).
+- Chemin partagé `rememberStartSession` : refus de l'autorisation ⇒ démarrage quand même (comme 015) ; écran Horaires toujours sur `liveSession::start`.
+- Condition d'affichage : `PLANNED` + plan + jour ≥ aujourd'hui ; l'accueil ne liste que les séances `PLANNED` depuis le début du jour.
+
+### 27.3 Non vérifié / à faire
+
+- Essai sur appareil (S25) : boîte d'autorisation réelle, rappels, lisibilité du bouton en plein soleil.
+- Choix « séance passée = jour antérieur » (▶ gardé sur une séance du jour à l'heure dépassée) : à confirmer par le porteur.

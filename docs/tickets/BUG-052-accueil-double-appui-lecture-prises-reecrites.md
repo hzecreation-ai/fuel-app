@@ -1,0 +1,33 @@
+# BUG-052 — Accueil : double appui rapide sur ▶, prises de la séance en cours réécrites ou message d'échec
+
+- **Statut** : ouvert. Trouvé en revue + QA du ticket 040 le 30/11/2026, sur `feature/040-lancer-seance-depuis-accueil` (15f4ec8).
+- **Gravité** : mineure (fenêtre de temps étroite : deux appuis à quelques millisecondes, ou au moment exact où le premier démarrage s'écrit ; mais conséquence silencieuse pendant la séance : rappels perdus).
+- **Lié à** : ticket 040 (CA2, CA3), ticket 015 (rappels).
+
+## Cause
+`PlannedSessionStarter.start` (`app/src/main/kotlin/app/fuel/feature/home/PlannedSessionStart.kt:39-45`) fait « séance active ? » puis `DefaultScheduleWriter.ensureSaved` **hors** du verrou de `LiveSessionController.start` ; `ensureSaved` (`app/src/main/kotlin/app/fuel/feature/fueling/DefaultSchedule.kt:130-155`) lit la séance, calcule puis appelle `replaceSchedule` sans revérifier le statut, et `SessionDao.replaceSchedule` (`data/.../dao/SessionDao.kt:214-225`) n'en vérifie aucun. `rememberStartSession` (`app/src/main/kotlin/app/fuel/ui/FuelApp.kt`) n'empêche pas un second lancement tant que le premier n'est pas terminé, et ▶ reste affiché et actif pendant tout le démarrage.
+
+## Étapes
+1. Séance prévue avec plan, sans horaires enregistrés, autorisation des notifications déjà donnée.
+2. Appuyer deux fois très vite sur ▶ de sa carte.
+
+### Cas A (reproduit en test, déterministe)
+Le 2e appui lit la séance (pas d'horaires) avant l'écriture du 1er ; le 1er enregistre les prises, démarre la séance et programme les rappels (clés `i<id de prise>`) ; le 2e enregistre alors son échéancier sur la séance **RUNNING** : les prises `PENDING` sont supprimées et recréées avec de nouveaux identifiants.
+
+### Cas B (par lecture du code, non reproduit de façon déterministe)
+Le 2e appui voit « aucune séance active » juste avant que le 1er passe la séance à `RUNNING`, puis `ensureSaved` la lit `RUNNING` ⇒ `false` ⇒ `NotStartable` ⇒ toast « Cette séance ne peut pas être démarrée. » alors que l'écran Séance en cours s'ouvre.
+
+## Attendu
+Une seule séance démarrée, prises et rappels intacts ; aucun message d'échec (au pire, la séance en cours est rouverte).
+
+## Obtenu (cas A)
+```
+AssertionError: les prises de la séance en cours ont été réécrites par le 2e appui expected:<[1, 2, 3, 4]> but was:<[5, 6, 7, 8]>
+```
+Les alarmes programmées visent `i1`…`i4`, qui n'existent plus ; `i5`…`i8` n'ont pas d'alarme ⇒ rappels de prise perdus ou incohérents pendant la séance.
+
+## Piste
+Sérialiser le démarrage depuis l'accueil : par exemple, enregistrer l'échéancier par défaut et démarrer sous le même verrou que `LiveSessionController.start` (ou un `Mutex` dans `PlannedSessionStarter` qui couvre tout `start`), et dans `ensureSaved`/la transaction, ne rien écrire si la séance n'est plus `PLANNED`. Un `ensureSaved` qui trouve la séance déjà active (même id) devrait rendre « déjà démarrée » plutôt que `NotStartable`. Éventuellement, ignorer les appuis tant qu'un démarrage est en cours.
+
+## Test
+`app/src/test/kotlin/app/fuel/feature/home/PlannedSessionStarterQaTest.kt` › `concurrent double tap - the second tap must not rewrite the intakes of the running session` (`@Ignore("BUG-052")`), à réactiver après correction.

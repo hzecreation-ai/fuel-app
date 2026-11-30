@@ -37,3 +37,30 @@ Sur l'accueil, la carte d'une **séance prévue dont le plan de ravito est défi
 - Libellé lu : « Démarrer la séance : <séance> » (comme « Horaires des prises : <séance> »), pour distinguer les cartes.
 - Échéancier refusé par le moteur (cas rare, ex. trop de prises) : message existant « Cette séance ne peut pas être démarrée. » ; l'écran Horaires en donne la raison.
 - Sur les cartes à titre long, le titre passe sur deux lignes à côté de ▶ (pas d'ellipse).
+
+## Revue et QA (30/11/2026, une seule passe)
+
+Sur `feature/040-lancer-seance-depuis-accueil` (15f4ec8). Détail des cas : `docs/tests.md`, section 27.
+
+**Verdict : favorable sous réserve de BUG-052 (mineur).** `./gradlew spotlessCheck lint test assembleDebug` : BUILD SUCCESSFUL, avant et après l'ajout des tests QA (`PlannedSessionStarterQaTest` 6 cas dont 1 `@Ignore("BUG-052")`, `HomeStartFlowQaTest` 2 cas de bout en bout, stables sur 3 exécutions).
+
+### Critères d'acceptation
+- CA1 : vérifié (▶ 48 × 48 dp, libellé « Démarrer la séance : <séance> », logo Intervals.icu 20 dp dans la ligne d'information ; captures `040-accueil-lecture-{clair,sombre,360dp}` régénérées et relues : rien ne déborde, contraste vert sapin / blanc). Captures non versionnées (`captures/` ignoré) : à fournir au porteur.
+- CA2 : vérifié de bout en bout (`MainScaffold`) : autorisation demandée sur Android 13+, **refus ⇒ séance démarrée quand même**, écran Séance en cours ouvert, prises enregistrées.
+- CA3 : vérifié, y compris plan **modifié après** des horaires enregistrés (prises effacées par le Ravito ⇒ échéancier par défaut recalculé, identique à l'écran Horaires) et plan fait seulement de boissons (rythme enregistré).
+- CA4 : vérifié (tests du développeur) ; même séance déjà démarrée ⇒ rouverte.
+- CA5 : vérifié ; séance du jour à l'heure dépassée ⇒ ▶ gardé et démarrage (choix du développeur, à confirmer par le porteur) ; après démarrage puis retour à l'accueil : ▶ disparu, carte « Séance en cours » en tête (ViewModel et bout en bout).
+- CA6 : vérifié.
+
+### Revue de code
+- Extraction `DefaultSchedule` : équivalence ligne à ligne avec l'ancien code de `ScheduleViewModel` (paramètres, intervalle séance/profil, rythme, `hasSaved`, calcul sans boissons, piste hydratation) ; `*ScheduleViewModelTest` et `*ScheduleQaTest` verts. Aucune régression de l'écran Horaires.
+- `ensureSaved` : `replaceSchedule` est transactionnel, mais la lecture, le calcul et l'écriture ne le sont pas ensemble et le statut n'est pas revérifié à l'écriture ⇒ **BUG-052** (double appui rapide : prises de la séance en cours réécrites, rappels perdus ; ou toast « ne peut pas être démarrée »). Course avec l'écran Horaires ouvert : impossible en pratique (l'accueil est caché tant que l'écran Horaires est affiché, son ViewModel est détruit en le quittant).
+- Chemin de démarrage partagé : `rememberStartSession` réutilisé, seul `startLive` injecté ; défaut `liveSession::start` ⇒ écran Horaires inchangé.
+- Remarques (non bloquantes) :
+  1. `HomeStartButtonTest` › `no play icon on a session from a past day or already running` : la séance en cours y est aussi d'un jour passé ; le cas « en cours aujourd'hui » n'est couvert que par `PlannedSessionStartTest` (JVM). Par ailleurs l'accueil n'affiche pas les séances non `PLANNED`, la garde est donc défensive.
+  2. Carte « Horaires à recalculer » (ticket 023) : ▶ recalcule silencieusement les horaires par défaut avec l'intervalle enregistré ; cohérent avec CA3, à signaler au porteur.
+  3. Capture 411 dp : « 1 h / 15 » coupé en fin de titre à côté de ▶ (déjà signalé par le développeur) ; une espace insécable dans la durée l'éviterait.
+- Aucune mention d'IA dans le code, les commits ni la PR.
+
+### Non vérifié
+- Essai sur appareil (S25) : vraie boîte d'autorisation, notifications réelles, rendu du bouton en plein soleil.
