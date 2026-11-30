@@ -58,6 +58,15 @@ Tout doit rester lisible sans troncature à **échelle de police 200 %** (sinon 
 5. Retour haptique à chaque action (Pris / Sauté / Pause), et un message d'annulation 5 s (« Annuler »).
 6. Aucun texte informatif uniquement par couleur, aucun geste fin (glisser précis, double appui) obligatoire.
 
+## Ton et rédaction
+
+**Ton : tutoiement partout** (décision du porteur du 30/11/2026, ticket 041). Tous les textes visibles (écrans, dialogues, messages d'erreur, notifications, aides, avertissement santé, libellés lus par l'accessibilité) tutoient l'utilisateur.
+- Pronoms et possessifs : « tu, te, ton, ta, tes » ; jamais « vous, votre, vos ».
+- Consignes à l'impératif, 2ᵉ personne du singulier : « Choisis », « Vérifie », « Réessaie », « Saisis », « Appuie pour… », « Ajoutes-en une ».
+- Boutons et titres d'actions : infinitif court (« Enregistrer », « Tester un rappel »). Les libellés à la 1ʳᵉ personne du point de vue de l'utilisateur (« Mes données », « Mes produits ») restent tels quels.
+- Phrases courtes et naturelles ; notifications ≤ 40 caractères.
+- Textes de santé et de sécurité : le tutoiement change la forme, jamais le fond (relecture par un professionnel qualifié toujours prévue, Q12).
+
 ## Validation du porteur (28/11/2026)
 Les 4 décisions sont **validées** : identité vert sapin + ambre réservé au ravito ; séance en cours toujours sur fond noir (écran allumé en option, désactivé par défaut) ; « Terminer » par appui long 1 s, Pris/Sauté en grands boutons avec « Annuler » 5 s ; accueil en tableau de bord (séance en cours, séances Intervals groupées par jour, accès rapides ; *section « Accès rapides » retirée par le ticket 038, l'accueil se termine par le bouton « Nouvelle séance », produits et historique passent par les onglets*). Logo Intervals.icu : utilisé tel quel pour l'usage personnel, à revoir avant publication.
 

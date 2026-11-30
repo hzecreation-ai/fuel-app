@@ -217,7 +217,7 @@ class FuelingViewModelTest {
         val vm = viewModel()
         ready(vm)
         vm.propose()
-        // Aucun favori : message seul, pas de raison « vos favoris n'apportent pas de glucides » (revue M7).
+        // Aucun favori : message seul, pas de raison « tes favoris n'apportent pas de glucides » (revue M7).
         assertTrue(vm.state.value.issues.isEmpty())
         assertEquals(FuelingMessage.NO_FAVORITE, vm.state.value.message)
 

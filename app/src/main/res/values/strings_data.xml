@@ -5,14 +5,14 @@
     <string name="settings_data_summary">Exporter, importer, tout supprimer</string>
 
     <string name="data_title">Mes données</string>
-    <string name="data_intro">Vos données restent sur ce téléphone. Exportez-les pour les garder ou les reprendre sur un autre téléphone.</string>
+    <string name="data_intro">Tes données restent sur ce téléphone. Exporte-les pour les garder ou les reprendre sur un autre téléphone.</string>
 
     <string name="data_export_title">Exporter mes données</string>
-    <string name="data_export_text">Un fichier JSON avec votre profil, vos produits, vos modèles de ravito et votre historique (séances, prises, ressentis). Votre clé Intervals.icu n\'y figure jamais.</string>
+    <string name="data_export_text">Un fichier JSON avec ton profil, tes produits, tes modèles de ravito et ton historique (séances, prises, ressentis). Ta clé Intervals.icu n\'y figure jamais.</string>
     <string name="data_export_button">Exporter</string>
 
     <string name="data_import_title">Importer une sauvegarde</string>
-    <string name="data_import_text">Remplace toutes les données de ce téléphone par celles du fichier. Votre clé Intervals.icu n\'est pas modifiée.</string>
+    <string name="data_import_text">Remplace toutes les données de ce téléphone par celles du fichier. Ta clé Intervals.icu n\'est pas modifiée.</string>
     <string name="data_import_button">Importer un fichier</string>
 
     <string name="data_wipe_title">Effacer ce téléphone</string>
@@ -25,18 +25,18 @@
     <string name="data_busy_wiping">Suppression en cours…</string>
 
     <string name="data_msg_exported">Export terminé : le fichier est enregistré.</string>
-    <string name="data_msg_export_failed">L\'export a échoué : le fichier n\'a pas pu être écrit. Réessayez ou choisissez un autre emplacement.</string>
+    <string name="data_msg_export_failed">L\'export a échoué : le fichier n\'a pas pu être écrit. Réessaie ou choisis un autre emplacement.</string>
     <!-- %1$d produits, %2$d modèles, %3$d séances. -->
     <string name="data_msg_imported">Import terminé. Produits : %1$d · Modèles : %2$d · Séances : %3$d.</string>
     <string name="data_msg_invalid">Import impossible : ce fichier n\'est pas une sauvegarde de l\'appli, ou il est abîmé. Aucune donnée n\'a été modifiée.</string>
-    <string name="data_msg_future">Import impossible : ce fichier vient d\'une version plus récente de l\'appli. Mettez l\'appli à jour, puis réessayez. Aucune donnée n\'a été modifiée.</string>
+    <string name="data_msg_future">Import impossible : ce fichier vient d\'une version plus récente de l\'appli. Mets l\'appli à jour, puis réessaie. Aucune donnée n\'a été modifiée.</string>
     <string name="data_msg_too_large">Import impossible : le fichier est trop volumineux pour être une sauvegarde de l\'appli. Aucune donnée n\'a été modifiée.</string>
     <string name="data_msg_io">Import impossible : le fichier n\'a pas pu être lu. Aucune donnée n\'a été modifiée.</string>
-    <string name="data_msg_session_in_progress">Import impossible pendant une séance en cours. Terminez-la, puis réessayez. Aucune donnée n\'a été modifiée.</string>
-    <string name="data_msg_import_failed">L\'import n\'a pas pu se terminer. Vérifiez vos données, puis réessayez.</string>
-    <string name="data_msg_wipe_failed">La suppression n\'a pas pu se terminer. Réessayez.</string>
+    <string name="data_msg_session_in_progress">Import impossible pendant une séance en cours. Termine-la, puis réessaie. Aucune donnée n\'a été modifiée.</string>
+    <string name="data_msg_import_failed">L\'import n\'a pas pu se terminer. Vérifie tes données, puis réessaie.</string>
+    <string name="data_msg_wipe_failed">La suppression n\'a pas pu se terminer. Réessaie.</string>
 
-    <string name="data_import_confirm_title">Remplacer vos données ?</string>
+    <string name="data_import_confirm_title">Remplacer tes données ?</string>
     <!-- %1$s = date et heure de l'export. -->
     <string name="data_import_confirm_date">Sauvegarde du %1$s.</string>
     <!-- %1$d produits, %2$d modèles, %3$d séances. -->
@@ -45,8 +45,8 @@
     <string name="data_import_confirm">Remplacer mes données</string>
     <string name="data_cancel">Annuler</string>
 
-    <string name="data_wipe_first_title">Supprimer toutes vos données ?</string>
-    <string name="data_wipe_first_text">Profil, produits, modèles, séances, prises, ressentis et clé Intervals.icu seront effacés de ce téléphone. Une séance en cours sera arrêtée et ses rappels annulés. Pensez à exporter vos données avant.</string>
+    <string name="data_wipe_first_title">Supprimer toutes tes données ?</string>
+    <string name="data_wipe_first_text">Profil, produits, modèles, séances, prises, ressentis et clé Intervals.icu seront effacés de ce téléphone. Une séance en cours sera arrêtée et ses rappels annulés. Pense à exporter tes données avant.</string>
     <string name="data_wipe_continue">Continuer</string>
     <string name="data_wipe_final_title">Dernière confirmation</string>
     <string name="data_wipe_final_text">La suppression est définitive : rien ne pourra être récupéré sans fichier d\'export.</string>
