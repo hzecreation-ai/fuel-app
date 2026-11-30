@@ -17,6 +17,8 @@ import app.fuel.network.weather.OpenMeteoClient
 import app.fuel.network.weather.WeatherProvider
 import app.fuel.reminders.LiveSessionController
 import io.ktor.client.HttpClient
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,15 +28,22 @@ import kotlinx.coroutines.SupervisorJob
  *
  * Les dépôts, clients HTTP et planificateurs y sont ajoutés par les tickets, sous forme de propriétés `by lazy`.
  */
-class AppContainer(private val appContext: Context) {
+class AppContainer(private val appContext: Context, backgroundReporter: BackgroundErrorReporter) {
     /** Données locales (ticket 008) : base Room, DataStore du profil, dépôts. Une seule instance par processus. */
     val data: DataModule by lazy { DataModule(appContext) }
 
     /**
-     * Portée de l'appli (vit autant que le processus) : traitements des récepteurs de rappels (`goAsync`) et du
-     * service, qui ne doivent pas dépendre d'un écran.
+     * Gestionnaire commun des erreurs de fond (ticket 044, ADR 007) : journal local, message court en debug,
+     * signalement strict dans les tests. Aussi utilisé par les actions de la séance en cours (décision P2).
      */
-    val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val backgroundErrors: CoroutineExceptionHandler = BackgroundErrors.handler(backgroundReporter)
+
+    /**
+     * Portée de l'appli (vit autant que le processus) : traitements des récepteurs de rappels (`goAsync`) et du
+     * service, qui ne doivent pas dépendre d'un écran. Seule portée de fond autorisée (ADR 007) : chaque
+     * `appScope.launch` porte un `CoroutineName` ; une erreur imprévue y est signalée sans faire planter l'appli.
+     */
+    val appScope: CoroutineScope = appScopeOf(backgroundErrors)
 
     /** Rappels de la séance en cours (ticket 015, ADR 003) : alarmes, notifications, service ; état en Room. */
     val liveSession: LiveSessionController by lazy {
@@ -80,3 +89,11 @@ class AppContainer(private val appContext: Context) {
     /** Position approximative ponctuelle pour la météo (ticket 011). */
     val locationProvider: CoarseLocationProvider by lazy { AndroidCoarseLocationProvider(appContext) }
 }
+
+/**
+ * Construit la portée de fond de l'appli (ADR 007) : supervision (l'échec d'un traitement n'annule pas les autres),
+ * `Dispatchers.Default`, nom `app` et gestionnaire commun [errors]. Seul `CoroutineScope(...)` autorisé dans
+ * `src/main` (garde-fou `BackgroundScopeGuardTest`) ; séparé pour être testé sans Android.
+ */
+internal fun appScopeOf(errors: CoroutineExceptionHandler): CoroutineScope =
+    CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineName("app") + errors)

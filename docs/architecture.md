@@ -269,6 +269,16 @@ Conception :
 
 Le **ticket 002 (PoC)** valide ce design sur S25 Ultra + émulateurs API 29/33/dernière, sur 6 h écran éteint, avant l'écran définitif (ticket 015).
 
+### Traitements de fond — détail ADR 007 (ticket 044)
+Une exception imprévue dans un traitement de fond ne doit jamais faire planter l'appli, surtout pendant une séance. Règles pour tout code nouveau :
+- **Une seule portée de fond** : `AppContainer.appScope` (`SupervisorJob` + `Dispatchers.Default` + `CoroutineName("app")` + gestionnaire commun `BackgroundErrors`). Interdits dans `src/main` : `GlobalScope`, tout autre `CoroutineScope(...)` hors `AppContainer.kt`, `appScope.async` (l'erreur échapperait au gestionnaire).
+- **Chaque `appScope.launch` porte un `CoroutineName`** (`poc-cleanup`, `open-reschedule`, `service-tick`, `service-restart`, `receiver-*`, `start-session`) : c'est le nom visible dans `adb logcat -s FuelBackground`.
+- **Gestionnaire commun** : journal local (nom du traitement, classe de l'exception, pile ; jamais de donnée personnelle), message court « Erreur en arrière-plan : <nom> » en debug sans plantage (décision P1), signalement **strict** dans les tests Robolectric (`StrictFuelApplication`, déclarée dans `src/test/resources/robolectric.properties`) qui fait échouer le test. Aucun service externe (ENF-3).
+- **Récepteurs** : `goAsync()` seulement dans `runAsync` ; `finish()` une fois quelle que soit l'issue, l'erreur remonte ensuite au gestionnaire commun. Pas de `withTimeout`.
+- **`try/catch` ciblé** seulement quand l'utilisateur attend une réponse (démarrage d'une séance : message `live_start_failed`) ; dans du code `suspend`, rattraper `Exception` en relançant `CancellationException`, jamais de `runCatching` nu.
+- Les `viewModelScope` restent hors de cette règle, sauf les 5 actions de la séance en cours (`LiveSessionViewModel`, décision P2) qui reçoivent `AppContainer.backgroundErrors`.
+- Garde-fou automatique : `BackgroundScopeGuardTest` (tests unitaires de `:app`).
+
 ---
 
 ## 10. Sécurité et vie privée
@@ -325,3 +335,4 @@ Le **ticket 002 (PoC)** valide ce design sur S25 Ultra + émulateurs API 29/33/d
 | 0.1 | 24/11/2026 | architecte | Première proposition. |
 | 0.2 | 25/11/2026 | architecte | Alignement sur besoins v1.1 : seule intégration Intervals.icu (sélection d'une séance planifiée au calcul) ; retrait des autres intégrations et du relais serveur (aucun serveur) ; module `:integrations` réduit et renommé `:network` (Intervals.icu + Open-Meteo) ; tables de liens/cache d'activités supprimées ; décisions renumérotées (D1–D6) ; tickets renumérotés 001–021. FTP de référence du cas CAL-1 CA2 = 210 W (D2 tranchée). |
 | 0.3 | 30/11/2026 | développeur (ticket 017) | §5.4 : en-tête `format` / `formatVersion` / `schemaVersion`, exclusions (identifiant d'athlète, acceptation santé), import en remplacement complet (décision du porteur du 30/11). |
+| 0.4 | 30/11/2026 | développeur (ticket 044) | §9 : paragraphe « Traitements de fond » (ADR 007 accepté) : portée unique `appScope` avec gestionnaire commun, lancements nommés, récepteurs, garde-fou. |

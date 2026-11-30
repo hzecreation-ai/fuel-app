@@ -10,6 +10,9 @@ import app.fuel.data.repository.ProfileRepository
 import app.fuel.data.repository.SessionRepository
 import app.fuel.reminders.LiveReminders
 import app.fuel.reminders.LiveSessionActions
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -29,6 +32,7 @@ data class LiveDecision(val intakeId: Long, val status: IntakeStatus, val previo
  * Écran « Séance en cours » (RAP-1) : état lu en direct dans Room (séance, prises, produits), actions déléguées au
  * contrôleur des rappels ([actions]), qui garde alarmes, notifications et service cohérents.
  *
+ * @param backgroundErrors gestionnaire commun des erreurs de fond (`AppContainer.backgroundErrors`, ADR 007).
  * @param degraded vrai si les rappels risquent d'être en retard (autorisation d'alarme exacte ou notifications
  * refusées) ; relu à chaque chargement.
  */
@@ -37,6 +41,7 @@ class LiveSessionViewModel(
     sessionRepository: SessionRepository,
     profileRepository: ProfileRepository,
     private val actions: LiveSessionActions,
+    private val backgroundErrors: CoroutineExceptionHandler,
     private val degraded: () -> Boolean = { false }
 ) : ViewModel() {
     val state: StateFlow<LiveSessionUi> = combine(
@@ -72,7 +77,7 @@ class LiveSessionViewModel(
 
     private fun decide(status: IntakeStatus) {
         val intake = state.value.current ?: return
-        viewModelScope.launch {
+        viewModelScope.launch(action("live-decide")) {
             val previous = actions.decide(sessionId, intake.id, status) ?: return@launch
             _decision.value = LiveDecision(intake.id, status, previous, intake.label)
         }
@@ -80,7 +85,7 @@ class LiveSessionViewModel(
 
     /** « Annuler » du message de 5 s : la prise retrouve son statut précédent. */
     fun undo(decision: LiveDecision) {
-        viewModelScope.launch { actions.undo(sessionId, decision.intakeId, decision.previous) }
+        viewModelScope.launch(action("live-undo")) { actions.undo(sessionId, decision.intakeId, decision.previous) }
     }
 
     fun onDecisionShown() {
@@ -88,17 +93,23 @@ class LiveSessionViewModel(
     }
 
     fun pause() {
-        viewModelScope.launch { actions.pause() }
+        viewModelScope.launch(action("live-pause")) { actions.pause() }
     }
 
     fun resume() {
-        viewModelScope.launch { actions.resume() }
+        viewModelScope.launch(action("live-resume")) { actions.resume() }
     }
 
     /** « Terminer » (appui long 1 s) : séance `DONE`, puis [onFinished] avec son identifiant. */
     fun finish(onFinished: (Long) -> Unit) {
-        viewModelScope.launch { actions.stop()?.let(onFinished) }
+        viewModelScope.launch(action("live-stop")) { actions.stop()?.let(onFinished) }
     }
+
+    /**
+     * Ticket 044, décision P2 du porteur : les 5 actions (Pris / Sauté, Annuler, Pause, Reprendre, Terminer)
+     * s'exécutent pendant l'effort ; une erreur imprévue y est signalée par le gestionnaire commun, sans plantage.
+     */
+    private fun action(name: String): CoroutineContext = CoroutineName(name) + backgroundErrors
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
