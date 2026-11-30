@@ -204,29 +204,60 @@ enum class HistoryPeriod {
 data class HistoryFilters(val sport: Sport? = null, val period: HistoryPeriod = HistoryPeriod.ALL)
 
 /**
- * Saisie du ressenti (HIS-2 CA1) : énergie et confort digestif de 1 à 5, symptômes cochés, note libre facultative.
- * Pensé pour ≤ 30 s (CA2) : deux appuis suffisent pour enregistrer, aucun clavier obligatoire.
+ * Saisie du ressenti (HIS-2 CA1, ticket 034) : effort perçu (1–5), forme à la fin (1–5), digestion (1–4), symptômes
+ * cochés, note libre facultative. Aucune présélection : une digestion « Rien à signaler » par défaut enregistrerait un
+ * « aucun trouble » jamais déclaré. Pensé pour ≤ 30 s (CA5) : 3 choix + « Enregistrer », aucun clavier obligatoire.
+ *
+ * @property legacyDigestiveComfort ancien confort digestif 1–5 d'un ressenti saisi avant le ticket 034, montré pour
+ * mémoire sous la question « digestion » ; jamais converti, remplacé par la nouvelle réponse à l'enregistrement.
  */
 data class FeedbackForm(
-    val energy: Int? = null,
-    val digestiveComfort: Int? = null,
+    val effort: Int? = null,
+    val form: Int? = null,
+    val digestion: Int? = null,
+    val legacyDigestiveComfort: Int? = null,
     val symptoms: Set<Symptom> = emptySet(),
     val comment: String = ""
 ) {
-    /** Les deux notes sont choisies et la note libre ne dépasse pas [COMMENT_MAX_LENGTH]. */
+    /** Les trois questions ont une réponse dans leur échelle et la note libre ne dépasse pas [COMMENT_MAX_LENGTH]. */
     val canSave: Boolean
-        get() = energy in SCALE && digestiveComfort in SCALE && comment.length <= COMMENT_MAX_LENGTH
+        get() = FeedbackScale.EFFORT.accepts(effort) &&
+            FeedbackScale.FORM.accepts(form) &&
+            FeedbackScale.DIGESTION.accepts(digestion) &&
+            comment.length <= COMMENT_MAX_LENGTH
+
+    /** Réponse choisie pour [scale]. */
+    fun valueOf(scale: FeedbackScale): Int? = when (scale) {
+        FeedbackScale.EFFORT -> effort
+        FeedbackScale.FORM -> form
+        FeedbackScale.DIGESTION -> digestion
+    }
+
+    /** Réponse [value] à [scale] ; hors échelle ⇒ aucune réponse. */
+    fun with(scale: FeedbackScale, value: Int): FeedbackForm {
+        val checked = value.takeIf { scale.accepts(it) }
+        return when (scale) {
+            FeedbackScale.EFFORT -> copy(effort = checked)
+            FeedbackScale.FORM -> copy(form = checked)
+            FeedbackScale.DIGESTION -> copy(digestion = checked)
+        }
+    }
 
     fun toggle(symptom: Symptom): FeedbackForm =
         copy(symptoms = if (symptom in symptoms) symptoms - symptom else symptoms + symptom)
 
-    /** Ressenti à enregistrer, `null` si incomplet ; note vide ⇒ `null` ; [createdAt] conservé à la modification. */
+    /**
+     * Ressenti à enregistrer, `null` si incomplet ; note vide ⇒ `null` ; [createdAt] conservé à la modification.
+     * L'ancien confort digestif est remplacé par la réponse à la nouvelle question (décision PO du 30/11).
+     */
     fun toEntity(sessionId: Long, createdAt: Long): FeedbackEntity? {
         if (!canSave) return null
         return FeedbackEntity(
             sessionId = sessionId,
-            energy = energy ?: return null,
-            digestiveComfort = digestiveComfort ?: return null,
+            effort = effort,
+            form = form,
+            digestion = digestion,
+            digestiveComfortLegacy = null,
             symptoms = symptoms,
             comment = comment.trim().takeIf { it.isNotEmpty() },
             createdAt = createdAt
@@ -234,14 +265,21 @@ data class FeedbackForm(
     }
 
     companion object {
-        val SCALE: IntRange = 1..5
         const val COMMENT_MAX_LENGTH: Int = 500
 
-        /** Formulaire pré-rempli depuis un ressenti enregistré (modification) ; vide sinon. */
+        /**
+         * Formulaire pré-rempli depuis un ressenti enregistré (modification) ; vide sinon. Une note hors échelle
+         * (valeur abîmée) reste sans réponse ; un ancien ressenti garde sa forme (ex-énergie) et montre son ancien
+         * confort digestif, effort et digestion restent à choisir.
+         */
         fun of(feedback: FeedbackEntity?): FeedbackForm = feedback?.let {
             FeedbackForm(
-                energy = it.energy.takeIf { value -> value in SCALE },
-                digestiveComfort = it.digestiveComfort.takeIf { value -> value in SCALE },
+                effort = it.effort?.takeIf { value -> FeedbackScale.EFFORT.accepts(value) },
+                form = it.form?.takeIf { value -> FeedbackScale.FORM.accepts(value) },
+                digestion = it.digestion?.takeIf { value -> FeedbackScale.DIGESTION.accepts(value) },
+                legacyDigestiveComfort = it.digestiveComfortLegacy?.takeIf { value ->
+                    value in FeedbackEntity.LEGACY_COMFORT_RANGE
+                },
                 symptoms = it.symptoms,
                 comment = it.comment.orEmpty()
             )

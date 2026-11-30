@@ -1,6 +1,6 @@
 # Ticket 038 — Accueil : retirer les accès rapides, bouton « + » masqué quand « Nouvelle séance » est visible
 
-- **Statut** : en revue — demande du porteur (30/11/2026), développé le 30/11/2026
+- **Statut** : terminé — fusionné dans develop (PR #29, 30/11/2026)
 - **Taille** : S
 - **Dépendances** : 031 (accueil revu), 033 (bouton « + »)
 

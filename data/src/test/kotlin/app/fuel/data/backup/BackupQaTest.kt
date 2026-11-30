@@ -192,7 +192,16 @@ class BackupQaTest {
             )
             if (status == SessionStatus.DONE) {
                 sessions.saveFeedback(
-                    FeedbackEntity(id, 1 + n % 5, 5 - n % 5, Symptom.entries.take(n % 4).toSet(), weird, now)
+                    FeedbackEntity(
+                        id,
+                        1 + n % 5,
+                        5 - n % 5,
+                        1 + n % 4,
+                        null,
+                        Symptom.entries.take(n % 4).toSet(),
+                        weird,
+                        now
+                    )
                 )
             }
         }
@@ -342,9 +351,12 @@ class BackupQaTest {
     fun `future versions are reported as future, nothing changes`() {
         val phone = device().apply { fillRich(withPaused = false) }
         val text = phone.exportText()
-        val future = text.replace("\"formatVersion\": 1", "\"formatVersion\": 2")
+        val future = text.replace(
+            "\"formatVersion\": $BACKUP_FORMAT_VERSION",
+            "\"formatVersion\": ${BACKUP_FORMAT_VERSION + 1}"
+        )
         val schema = text.replace("\"schemaVersion\": ${FuelDatabase.SCHEMA_VERSION}", "\"schemaVersion\": 99")
-        assertRefusedAndUnchanged(phone, future, BackupError.FUTURE_VERSION, "format 2")
+        assertRefusedAndUnchanged(phone, future, BackupError.FUTURE_VERSION, "format suivant")
         assertRefusedAndUnchanged(phone, schema, BackupError.FUTURE_VERSION, "schéma 99")
     }
 

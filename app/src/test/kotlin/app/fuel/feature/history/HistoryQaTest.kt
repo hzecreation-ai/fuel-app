@@ -559,7 +559,7 @@ class HistoryQaTest {
         val id = doneAt(now - day, Sport.CYCLING)
         val other = doneAt(now - 2 * day, Sport.RUNNING)
         runBlocking {
-            sessions.saveFeedback(app.fuel.data.db.entity.FeedbackEntity(id, 3, 3, createdAt = now))
+            sessions.saveFeedback(app.fuel.data.db.entity.FeedbackEntity(id, 3, 3, 1, createdAt = now))
         }
         val list = history(clockAt(now))
         waitFor("deux séances") { list.ids() == listOf(id, other) }
@@ -582,7 +582,7 @@ class HistoryQaTest {
         val vm = viewModels.track(FeedbackViewModel(id, sessions, profile, SavedStateHandle(), clockAt(now)))
         viewModels.launchInBackground { vm.state.collect {} }
         waitFor("chargé") { vm.state.value.record != null }
-        vm.setEnergy(4)
+        vm.select(FeedbackScale.EFFORT, 4)
         // « Plus tard » : l'écran sort sans appeler save().
         val list = history(clockAt(now))
         waitFor("listée") { list.ids() == listOf(id) }
@@ -591,27 +591,30 @@ class HistoryQaTest {
     }
 
     @Test
-    fun `a feedback in progress after the session survives process death and is saved with two more taps`() {
+    fun `a feedback in progress after the session survives process death and is saved with one more tap`() {
         val id = doneAt(now - hour, Sport.CYCLING)
         val savedState = SavedStateHandle()
         val first = viewModels.track(FeedbackViewModel(id, sessions, profile, savedState, clockAt(now)))
         waitFor("chargé") { savedState.get<Boolean>("feedback.loaded") == true }
-        first.setEnergy(2)
+        first.select(FeedbackScale.FORM, 2)
+        first.select(FeedbackScale.EFFORT, 5)
         first.toggle(app.fuel.data.model.Symptom.CRAMPS)
 
         // Processus tué : nouveau ViewModel sur le même état sauvegardé.
         val restored = viewModels.track(FeedbackViewModel(id, sessions, profile, savedState, clockAt(now)))
         viewModels.launchInBackground { restored.state.collect {} }
         waitFor("restauré") { restored.state.value.record != null }
-        assertEquals(2, restored.currentForm.value.energy)
+        assertEquals(2, restored.currentForm.value.form)
+        assertEquals(5, restored.currentForm.value.effort)
         assertFalse(restored.state.value.form.canSave)
-        restored.setDigestiveComfort(5)
+        restored.select(FeedbackScale.DIGESTION, 4)
         var saved = false
         restored.save { saved = true }
         waitFor("enregistré") { saved }
         val feedback = details(id).feedback!!
-        assertEquals(2, feedback.energy)
-        assertEquals(5, feedback.digestiveComfort)
+        assertEquals(2, feedback.form)
+        assertEquals(5, feedback.effort)
+        assertEquals(4, feedback.digestion)
         assertEquals(setOf(app.fuel.data.model.Symptom.CRAMPS), feedback.symptoms)
     }
 
@@ -621,8 +624,9 @@ class HistoryQaTest {
         val vm = viewModels.track(FeedbackViewModel(id, sessions, profile, SavedStateHandle(), clockAt(now)))
         viewModels.launchInBackground { vm.state.collect {} }
         waitFor("chargé") { vm.state.value.record != null }
-        vm.setEnergy(3)
-        vm.setDigestiveComfort(3)
+        vm.select(FeedbackScale.EFFORT, 3)
+        vm.select(FeedbackScale.FORM, 3)
+        vm.select(FeedbackScale.DIGESTION, 3)
         vm.setComment("é".repeat(2_000))
         assertEquals(FeedbackForm.COMMENT_MAX_LENGTH, vm.currentForm.value.comment.length)
         var saved = false
@@ -637,8 +641,9 @@ class HistoryQaTest {
         val vm = viewModels.track(FeedbackViewModel(id, sessions, profile, SavedStateHandle(), clockAt(now)))
         viewModels.launchInBackground { vm.state.collect {} }
         waitFor("chargé") { vm.state.value.record != null }
-        vm.setEnergy(3)
-        vm.setDigestiveComfort(3)
+        vm.select(FeedbackScale.EFFORT, 3)
+        vm.select(FeedbackScale.FORM, 3)
+        vm.select(FeedbackScale.DIGESTION, 3)
         runBlocking { sessions.delete(id) }
         waitFor("introuvable") { vm.state.value.notFound }
         // Mineur 6 de la revue : l'écran se ferme au lieu d'un échec silencieux.

@@ -194,10 +194,8 @@ class FeedbackViewModel(
         }
     }
 
-    fun setEnergy(value: Int) = edit { it.copy(energy = value.takeIf { v -> v in FeedbackForm.SCALE }) }
-
-    fun setDigestiveComfort(value: Int) =
-        edit { it.copy(digestiveComfort = value.takeIf { v -> v in FeedbackForm.SCALE }) }
+    /** Réponse [value] à la question [scale] (effort, forme ou digestion, ticket 034). */
+    fun select(scale: FeedbackScale, value: Int) = edit { it.with(scale, value) }
 
     fun toggle(symptom: Symptom) = edit { it.toggle(symptom) }
 
@@ -235,16 +233,20 @@ class FeedbackViewModel(
         val next = change(form.value)
         // Une saisie de l'utilisateur n'est jamais écrasée par le pré-remplissage encore en cours.
         savedState[KEY_LOADED] = true
-        savedState[KEY_ENERGY] = next.energy
-        savedState[KEY_COMFORT] = next.digestiveComfort
+        savedState[KEY_EFFORT] = next.effort
+        savedState[KEY_FORM] = next.form
+        savedState[KEY_DIGESTION] = next.digestion
+        savedState[KEY_LEGACY_COMFORT] = next.legacyDigestiveComfort
         savedState[KEY_SYMPTOMS] = ArrayList(next.symptoms.map { it.name }.sorted())
         savedState[KEY_COMMENT] = next.comment
         form.value = next
     }
 
     private fun restoredForm(): FeedbackForm = FeedbackForm(
-        energy = savedState.get<Int>(KEY_ENERGY),
-        digestiveComfort = savedState.get<Int>(KEY_COMFORT),
+        effort = savedState.get<Int>(KEY_EFFORT),
+        form = savedState.get<Int>(KEY_FORM),
+        digestion = savedState.get<Int>(KEY_DIGESTION),
+        legacyDigestiveComfort = savedState.get<Int>(KEY_LEGACY_COMFORT),
         symptoms = savedState.get<ArrayList<String>>(KEY_SYMPTOMS).orEmpty()
             .mapNotNull { name -> Symptom.entries.firstOrNull { it.name == name } }
             .toSet(),
@@ -253,8 +255,10 @@ class FeedbackViewModel(
 
     private companion object {
         const val KEY_LOADED = "feedback.loaded"
-        const val KEY_ENERGY = "feedback.energy"
-        const val KEY_COMFORT = "feedback.comfort"
+        const val KEY_EFFORT = "feedback.effort"
+        const val KEY_FORM = "feedback.form"
+        const val KEY_DIGESTION = "feedback.digestion"
+        const val KEY_LEGACY_COMFORT = "feedback.legacyComfort"
         const val KEY_SYMPTOMS = "feedback.symptoms"
         const val KEY_COMMENT = "feedback.comment"
     }

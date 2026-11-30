@@ -53,8 +53,15 @@ import kotlinx.serialization.json.intOrNull
 /** Identifiant du format, pour reconnaître un fichier de l'appli. */
 const val BACKUP_FORMAT_ID: String = "app.fuel.backup"
 
-/** Version courante du format d'export. */
-const val BACKUP_FORMAT_VERSION: Int = 1
+/**
+ * Version courante du format d'export.
+ *
+ * - 1 (ticket 017) : ressenti `energy` et `digestiveComfort` (1–5, obligatoires).
+ * - 2 (ticket 034) : ressenti `effort` (1–5), `form` (1–5), `digestion` (1–4) et `digestiveComfortLegacy` (1–5),
+ *   tous facultatifs. Un fichier version 1 reste importable : même correspondance que la migration de la base v6 → v7
+ *   (`energy` → `form`, `digestiveComfort` → `digestiveComfortLegacy`, effort et digestion non notés).
+ */
+const val BACKUP_FORMAT_VERSION: Int = 2
 
 /** Taille maximale d'un fichier lu à l'import (20 Mo) : bien au-delà d'années d'historique. */
 const val BACKUP_MAX_BYTES: Int = 20 * 1024 * 1024
@@ -262,10 +269,13 @@ internal data class BackupIntake(
     val actedAt: Long? = null
 )
 
+/** Ressenti (format 2, ticket 034) : notes absentes = non notées ; voir `FeedbackEntity` pour les échelles. */
 @Serializable
 internal data class BackupFeedback(
-    val energy: Int,
-    val digestiveComfort: Int,
+    val effort: Int? = null,
+    val form: Int? = null,
+    val digestion: Int? = null,
+    val digestiveComfortLegacy: Int? = null,
     val symptoms: List<Symptom> = emptyList(),
     val comment: String? = null,
     val createdAt: Long
@@ -363,7 +373,7 @@ internal object BackupCodec {
             return BackupCheck.Invalid(BackupError.FUTURE_VERSION)
         }
         val file = try {
-            BackupJson.decodeFromJsonElement(BackupFile.serializer(), root)
+            BackupJson.decodeFromJsonElement(BackupFile.serializer(), upgradeToCurrentFormat(root, formatVersion))
         } catch (e: IllegalArgumentException) {
             // `SerializationException` (champ manquant, type ou énumération inconnue…) en hérite.
             return BackupCheck.Invalid(BackupError.INVALID)
@@ -422,7 +432,7 @@ internal object BackupCodec {
         )
     }
 
-    /** Identifiants uniques, références existantes, notes du ressenti de 1 à 5. */
+    /** Identifiants uniques, références existantes, notes du ressenti dans leurs échelles (ticket 034). */
     private fun isConsistent(c: DatabaseContent): Boolean {
         val productIds = c.products.map { it.id }
         val templateIds = c.templates.map { it.id }
@@ -440,10 +450,32 @@ internal object BackupCodec {
         if (c.sessionItems.any { it.productId != null && it.productId !in products }) return false
         val itemSession = c.sessionItems.associate { it.id to it.sessionId }
         if (c.intakes.any { it.sessionItemId != null && itemSession[it.sessionItemId] != it.sessionId }) return false
-        return c.feedbacks.all { it.energy in NOTE_RANGE && it.digestiveComfort in NOTE_RANGE }
+        // Ticket 034 : chaque note dans son échelle, et au moins une note (un ressenti sans aucune note est incohérent).
+        return c.feedbacks.all { it.isWithinScales && it.hasAnyRating }
     }
 
-    private val NOTE_RANGE = 1..5
+    /**
+     * Fichier d'un format antérieur → format courant, sur l'arbre JSON avant lecture. Version 1 (ticket 017) : le
+     * ressenti `{ energy, digestiveComfort }` devient `{ form, digestiveComfortLegacy }`, comme la migration de la
+     * base v6 → v7 (ticket 034). Les clés absentes ou déjà nouvelles sont laissées telles quelles.
+     */
+    fun upgradeToCurrentFormat(root: JsonObject, formatVersion: Int): JsonObject {
+        if (formatVersion >= FEEDBACK_SCALES_FORMAT) return root
+        val sessions = root["sessions"] as? JsonArray ?: return root
+        val upgraded = sessions.map { session ->
+            val obj = session as? JsonObject ?: return@map session
+            val feedback = obj["feedback"] as? JsonObject ?: return@map session
+            val renamed = feedback.mapKeys { (key, _) -> LEGACY_FEEDBACK_KEYS[key] ?: key }
+            JsonObject(obj + ("feedback" to JsonObject(renamed)))
+        }
+        return JsonObject(root + ("sessions" to JsonArray(upgraded)))
+    }
+
+    /** Première version du format avec les échelles du ticket 034. */
+    private const val FEEDBACK_SCALES_FORMAT = 2
+
+    /** Clés du ressenti au format 1 → clés actuelles (même valeur). */
+    private val LEGACY_FEEDBACK_KEYS = mapOf("energy" to "form", "digestiveComfort" to "digestiveComfortLegacy")
 
     /** Bornes de l'écran Profil (PRO-1 CA2, `ProfileLimits`), issues des garde-fous du moteur. */
     private val FTP_RANGE: IntRange = EngineParameters.DEFAULT.cycling.let {
@@ -542,8 +574,10 @@ internal object BackupCodec {
         intakes = intakes.sortedBy { it.id }.map { it.toBackup() },
         feedback = feedback?.let {
             BackupFeedback(
-                energy = it.energy,
-                digestiveComfort = it.digestiveComfort,
+                effort = it.effort,
+                form = it.form,
+                digestion = it.digestion,
+                digestiveComfortLegacy = it.digestiveComfortLegacy,
                 symptoms = it.symptoms.sortedBy { symptom -> symptom.ordinal },
                 comment = it.comment,
                 createdAt = it.createdAt
@@ -619,8 +653,10 @@ internal object BackupCodec {
 
     private fun BackupFeedback.toEntity(sessionId: Long) = FeedbackEntity(
         sessionId = sessionId,
-        energy = energy,
-        digestiveComfort = digestiveComfort,
+        effort = effort,
+        form = form,
+        digestion = digestion,
+        digestiveComfortLegacy = digestiveComfortLegacy,
         symptoms = symptoms.toSet(),
         comment = comment,
         createdAt = createdAt

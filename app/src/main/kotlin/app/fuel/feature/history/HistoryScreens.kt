@@ -103,29 +103,6 @@ internal fun Symptom.labelRes(): Int = when (this) {
     Symptom.URGENCY -> R.string.symptom_urgency
 }
 
-private val ENERGY_LABELS = listOf(
-    R.string.energy_1,
-    R.string.energy_2,
-    R.string.energy_3,
-    R.string.energy_4,
-    R.string.energy_5
-)
-private val COMFORT_LABELS = listOf(
-    R.string.comfort_1,
-    R.string.comfort_2,
-    R.string.comfort_3,
-    R.string.comfort_4,
-    R.string.comfort_5
-)
-
-/** Libellé d'une note d'énergie (1 à 5). */
-@StringRes
-internal fun energyLabelRes(value: Int): Int = ENERGY_LABELS[(value - 1).coerceIn(0, ENERGY_LABELS.lastIndex)]
-
-/** Libellé d'une note de confort digestif (1 à 5). */
-@StringRes
-internal fun comfortLabelRes(value: Int): Int = COMFORT_LABELS[(value - 1).coerceIn(0, COMFORT_LABELS.lastIndex)]
-
 /** Titre d'une séance : nom de la séance Intervals.icu, sinon le sport. */
 @Composable
 internal fun recordTitle(record: SessionRecord): String =
@@ -286,15 +263,16 @@ private fun HistoryItemCard(record: SessionRecord, onOpen: (Long) -> Unit) {
                         style = MaterialTheme.typography.bodyMedium
                     )
                     val feedback = record.feedback
-                    Text(
-                        if (feedback != null) {
-                            stringResource(R.string.history_item_feedback, feedback.energy, feedback.digestiveComfort)
-                        } else {
-                            stringResource(R.string.history_item_no_feedback)
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (feedback != null) palette.onSurface else palette.belowTarget
-                    )
+                    if (feedback != null) {
+                        // Ticket 034 : émoticônes et libellés, plus de note chiffrée.
+                        FeelingStrip(feedback, Modifier.padding(top = 6.dp))
+                    } else {
+                        Text(
+                            stringResource(R.string.history_item_no_feedback),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.belowTarget
+                        )
+                    }
                 }
             }
         }
@@ -616,22 +594,7 @@ private fun FeedbackCard(feedback: FeedbackEntity?, onFeedback: () -> Unit) {
         if (feedback == null) {
             Text(stringResource(R.string.record_feedback_none), style = MaterialTheme.typography.bodyLarge)
         } else {
-            Text(
-                stringResource(
-                    R.string.record_energy,
-                    feedback.energy,
-                    stringResource(energyLabelRes(feedback.energy))
-                ),
-                style = MaterialTheme.typography.bodyLarge
-            )
-            Text(
-                stringResource(
-                    R.string.record_comfort,
-                    feedback.digestiveComfort,
-                    stringResource(comfortLabelRes(feedback.digestiveComfort))
-                ),
-                style = MaterialTheme.typography.bodyLarge
-            )
+            FeelingRows(feedback)
             val symptoms = Symptom.entries.filter { it in feedback.symptoms }.map { stringResource(it.labelRes()) }
             Text(
                 if (symptoms.isEmpty()) {

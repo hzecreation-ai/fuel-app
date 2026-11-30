@@ -1,0 +1,354 @@
+{
+    "format": "app.fuel.backup",
+    "formatVersion": 1,
+    "schemaVersion": 6,
+    "exportedAt": 1701000000000,
+    "profile": {
+        "mainSport": "CYCLING",
+        "sports": [
+            "CYCLING"
+        ],
+        "ftpW": 210,
+        "weightKg": 68.5,
+        "sweatProfile": "HEAVY",
+        "reminderIntervalMin": 20,
+        "units": "METRIC",
+        "hydrationRhythmMin": 10,
+        "sipRemindersEnabled": false
+    },
+    "products": [
+        {
+            "id": 10,
+            "name": "Gel citron",
+            "type": "GEL",
+            "carbsG": 25.0,
+            "sodiumMg": 50.0,
+            "volumeMl": null,
+            "caffeineMg": null,
+            "fructoseRatio": null,
+            "isFavorite": false,
+            "isBuiltIn": false,
+            "builtInKey": null,
+            "deletedAt": null,
+            "icon": null,
+            "accent": null
+        }
+    ],
+    "templates": [],
+    "sessions": [
+        {
+            "id": 1,
+            "sport": "CYCLING",
+            "plannedStartAt": 1000000,
+            "durationMin": 180,
+            "distanceKm": null,
+            "elevationGainM": null,
+            "intensityMode": "IF",
+            "intensityValue1": 0.7,
+            "intensityValue2": null,
+            "intensityLevel": null,
+            "tempC": null,
+            "humidityPct": null,
+            "weatherSource": "NONE",
+            "status": "DONE",
+            "startedAt": 1700086400000,
+            "pausedAt": null,
+            "endedAt": 1700093600000,
+            "pausedTotalMs": 0,
+            "origin": "MANUAL",
+            "originExternalId": null,
+            "originName": null,
+            "intakeIntervalMin": null,
+            "hydrationRhythmMin": null,
+            "sipRemindersEnabled": null,
+            "engineVersion": 1,
+            "inputs": {
+                "sport": "CYCLING",
+                "durationMin": 120
+            },
+            "params": {
+                "engineVersion": 1
+            },
+            "calcDetails": [],
+            "targetCarbsGph": 80.0,
+            "targetCarbsTotalG": 240.0,
+            "targetWaterMlph": 600.0,
+            "targetSodiumMgph": 500.0,
+            "items": [
+                {
+                    "id": 7,
+                    "productId": 10,
+                    "product": {
+                        "name": "Gel citron",
+                        "type": "GEL",
+                        "carbsG": 25.0,
+                        "sodiumMg": 50.0,
+                        "volumeMl": null,
+                        "caffeineMg": null,
+                        "formatVersion": 1,
+                        "fructoseRatio": null,
+                        "icon": null,
+                        "accent": null
+                    },
+                    "quantity": 2.0
+                }
+            ],
+            "intakes": [],
+            "feedback": {
+                "energy": 1,
+                "digestiveComfort": 1,
+                "symptoms": [
+                    "NAUSEA",
+                    "URGENCY"
+                ],
+                "comment": "Vomi au km 80, \"gel\" trop sucré",
+                "createdAt": 1
+            }
+        },
+        {
+            "id": 2,
+            "sport": "CYCLING",
+            "plannedStartAt": 1000000,
+            "durationMin": 180,
+            "distanceKm": null,
+            "elevationGainM": null,
+            "intensityMode": "IF",
+            "intensityValue1": 0.7,
+            "intensityValue2": null,
+            "intensityLevel": null,
+            "tempC": null,
+            "humidityPct": null,
+            "weatherSource": "NONE",
+            "status": "DONE",
+            "startedAt": 1700172800000,
+            "pausedAt": null,
+            "endedAt": 1700180000000,
+            "pausedTotalMs": 0,
+            "origin": "MANUAL",
+            "originExternalId": null,
+            "originName": null,
+            "intakeIntervalMin": null,
+            "hydrationRhythmMin": null,
+            "sipRemindersEnabled": null,
+            "engineVersion": 1,
+            "inputs": {
+                "sport": "CYCLING",
+                "durationMin": 120
+            },
+            "params": {
+                "engineVersion": 1
+            },
+            "calcDetails": [],
+            "targetCarbsGph": 80.0,
+            "targetCarbsTotalG": 240.0,
+            "targetWaterMlph": 600.0,
+            "targetSodiumMgph": 500.0,
+            "items": [],
+            "intakes": [],
+            "feedback": {
+                "energy": 2,
+                "digestiveComfort": 3,
+                "symptoms": [],
+                "comment": null,
+                "createdAt": 2
+            }
+        },
+        {
+            "id": 3,
+            "sport": "CYCLING",
+            "plannedStartAt": 1000000,
+            "durationMin": 180,
+            "distanceKm": null,
+            "elevationGainM": null,
+            "intensityMode": "IF",
+            "intensityValue1": 0.7,
+            "intensityValue2": null,
+            "intensityLevel": null,
+            "tempC": null,
+            "humidityPct": null,
+            "weatherSource": "NONE",
+            "status": "DONE",
+            "startedAt": 1700259200000,
+            "pausedAt": null,
+            "endedAt": 1700266400000,
+            "pausedTotalMs": 0,
+            "origin": "MANUAL",
+            "originExternalId": null,
+            "originName": null,
+            "intakeIntervalMin": null,
+            "hydrationRhythmMin": null,
+            "sipRemindersEnabled": null,
+            "engineVersion": 1,
+            "inputs": {
+                "sport": "CYCLING",
+                "durationMin": 120
+            },
+            "params": {
+                "engineVersion": 1
+            },
+            "calcDetails": [],
+            "targetCarbsGph": 80.0,
+            "targetCarbsTotalG": 240.0,
+            "targetWaterMlph": 600.0,
+            "targetSodiumMgph": 500.0,
+            "items": [],
+            "intakes": [],
+            "feedback": {
+                "energy": 3,
+                "digestiveComfort": 5,
+                "symptoms": [
+                    "CRAMPS"
+                ],
+                "comment": "RAS",
+                "createdAt": 3
+            }
+        },
+        {
+            "id": 4,
+            "sport": "CYCLING",
+            "plannedStartAt": 1000000,
+            "durationMin": 180,
+            "distanceKm": null,
+            "elevationGainM": null,
+            "intensityMode": "IF",
+            "intensityValue1": 0.7,
+            "intensityValue2": null,
+            "intensityLevel": null,
+            "tempC": null,
+            "humidityPct": null,
+            "weatherSource": "NONE",
+            "status": "DONE",
+            "startedAt": 1700345600000,
+            "pausedAt": null,
+            "endedAt": 1700352800000,
+            "pausedTotalMs": 0,
+            "origin": "MANUAL",
+            "originExternalId": null,
+            "originName": null,
+            "intakeIntervalMin": null,
+            "hydrationRhythmMin": null,
+            "sipRemindersEnabled": null,
+            "engineVersion": 1,
+            "inputs": {
+                "sport": "CYCLING",
+                "durationMin": 120
+            },
+            "params": {
+                "engineVersion": 1
+            },
+            "calcDetails": [],
+            "targetCarbsGph": 80.0,
+            "targetCarbsTotalG": 240.0,
+            "targetWaterMlph": 600.0,
+            "targetSodiumMgph": 500.0,
+            "items": [],
+            "intakes": [],
+            "feedback": {
+                "energy": 4,
+                "digestiveComfort": 2,
+                "symptoms": [
+                    "BLOATING",
+                    "BONK"
+                ],
+                "comment": "",
+                "createdAt": 4
+            }
+        },
+        {
+            "id": 5,
+            "sport": "CYCLING",
+            "plannedStartAt": 1000000,
+            "durationMin": 180,
+            "distanceKm": null,
+            "elevationGainM": null,
+            "intensityMode": "IF",
+            "intensityValue1": 0.7,
+            "intensityValue2": null,
+            "intensityLevel": null,
+            "tempC": null,
+            "humidityPct": null,
+            "weatherSource": "NONE",
+            "status": "DONE",
+            "startedAt": 1700432000000,
+            "pausedAt": null,
+            "endedAt": 1700439200000,
+            "pausedTotalMs": 0,
+            "origin": "MANUAL",
+            "originExternalId": null,
+            "originName": null,
+            "intakeIntervalMin": null,
+            "hydrationRhythmMin": null,
+            "sipRemindersEnabled": null,
+            "engineVersion": 1,
+            "inputs": {
+                "sport": "CYCLING",
+                "durationMin": 120
+            },
+            "params": {
+                "engineVersion": 1
+            },
+            "calcDetails": [],
+            "targetCarbsGph": 80.0,
+            "targetCarbsTotalG": 240.0,
+            "targetWaterMlph": 600.0,
+            "targetSodiumMgph": 500.0,
+            "items": [],
+            "intakes": [],
+            "feedback": {
+                "energy": 5,
+                "digestiveComfort": 4,
+                "symptoms": [
+                    "NAUSEA",
+                    "BLOATING",
+                    "CRAMPS",
+                    "BONK",
+                    "URGENCY"
+                ],
+                "comment": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+                "createdAt": 5
+            }
+        },
+        {
+            "id": 6,
+            "sport": "CYCLING",
+            "plannedStartAt": 1000000,
+            "durationMin": 180,
+            "distanceKm": null,
+            "elevationGainM": null,
+            "intensityMode": "IF",
+            "intensityValue1": 0.7,
+            "intensityValue2": null,
+            "intensityLevel": null,
+            "tempC": null,
+            "humidityPct": null,
+            "weatherSource": "NONE",
+            "status": "DONE",
+            "startedAt": 1700518400000,
+            "pausedAt": null,
+            "endedAt": 1700525600000,
+            "pausedTotalMs": 0,
+            "origin": "MANUAL",
+            "originExternalId": null,
+            "originName": null,
+            "intakeIntervalMin": null,
+            "hydrationRhythmMin": null,
+            "sipRemindersEnabled": null,
+            "engineVersion": 1,
+            "inputs": {
+                "sport": "CYCLING",
+                "durationMin": 120
+            },
+            "params": {
+                "engineVersion": 1
+            },
+            "calcDetails": [],
+            "targetCarbsGph": 80.0,
+            "targetCarbsTotalG": 240.0,
+            "targetWaterMlph": 600.0,
+            "targetSodiumMgph": 500.0,
+            "items": [],
+            "intakes": [],
+            "feedback": null
+        }
+    ]
+}
