@@ -166,7 +166,9 @@ internal fun IntervalsListContent(
 private fun WorkoutRow(workout: PlannedWorkout, onClick: () -> Unit) {
     val sport = workout.sport?.let { stringResource(it.labelRes()) } ?: workout.typeLabel
         ?: stringResource(R.string.intervals_sport_unknown)
-    val start = workout.start?.let { "${SessionFormat.day(it.toLocalDate())} · ${TIME_FORMAT.format(it)}" }
+    // Heure par défaut d'un événement sans heure signalée (R3 de BUG-033).
+    val defaulted = if (workout.startTimeDefaulted) " " + stringResource(R.string.intervals_default_time) else ""
+    val start = workout.start?.let { "${SessionFormat.day(it.toLocalDate())} · ${TIME_FORMAT.format(it)}$defaulted" }
         ?: stringResource(R.string.intervals_no_start)
     val details = buildList {
         add(sport)

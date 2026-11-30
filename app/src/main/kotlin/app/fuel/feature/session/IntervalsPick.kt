@@ -103,6 +103,7 @@ fun PlannedWorkout.toPrefill(profile: UserProfile, zone: ZoneId): SessionPrefill
     return SessionPrefill(
         sport = sport,
         startAtMillis = start?.atZone(zone)?.toInstant()?.toEpochMilli(),
+        startTimeDefaulted = startTimeDefaulted,
         durationMinutes = durationMinutes,
         intensityMode = when {
             ifUsable -> IntensityMode.IF

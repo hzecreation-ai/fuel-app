@@ -16,6 +16,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.util.Base64
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -104,11 +105,11 @@ class IntervalsClientQaTest {
         assertEquals(LocalDateTime.parse("2026-11-26T14:30:00"), noType.start)
         assertEquals(1, noType.durationMinutes)
 
-        // Sans identifiant : écarté. Date sans heure : départ inconnu, rangé en dernier.
+        // Sans identifiant : écarté. Date sans heure : départ par défaut à 09:00, signalé (BUG-033 CA1).
         assertEquals(7, list.size)
-        val dateOnly = list.last()
-        assertEquals("82000008", dateOnly.id)
-        assertNull(dateOnly.start)
+        val dateOnly = byId.getValue("82000008")
+        assertEquals(LocalTime.of(9, 0), dateOnly.start?.toLocalTime())
+        assertTrue(dateOnly.startTimeDefaulted)
         assertEquals(Sport.RUNNING, dateOnly.sport)
         assertNull(dateOnly.intensityFactor)
         assertEquals(IntensityLevel.TEMPO, dateOnly.level)

@@ -19,7 +19,10 @@ import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.network.weather.WeatherForecast
 import app.fuel.network.weather.WeatherProvider
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -173,6 +176,12 @@ class NewSessionViewModel(
         )
     )
     val state: StateFlow<NewSessionUiState> = _state.asStateFlow()
+
+    /** Relance de la météo après un changement de départ ou de durée (BUG-033 CA3). */
+    private var weatherRefresh: Job? = null
+
+    /** Fenêtre (départ + durée) de la dernière récupération tentée (BUG-045). */
+    private var lastFetchWindowKey: String? = null
 
     // Déclaré avant `init` : le profil peut être reçu (et la lecture lancée) pendant l'initialisation.
     private var editLoadStarted = false
@@ -346,6 +355,8 @@ class NewSessionViewModel(
     fun editParameters() {
         _state.update { it.copy(step = SessionStep.FORM, openedOnResult = false) }
         persist()
+        // Retour au formulaire : une prévision périmée peut de nouveau être relancée (BUG-033 CA3).
+        refreshOutdatedForecast()
     }
 
     private fun persist() {
@@ -370,12 +381,30 @@ class NewSessionViewModel(
                 ?: state
         }
         persist()
+        refreshOutdatedForecast()
     }
 
     fun selectSport(sport: Sport) = edit { it.withSport(sport, _state.value.hasFtp) }
 
     /** Calcule ; passe au résultat si la saisie est valide, sinon affiche les erreurs et désigne le premier champ. */
-    fun calculate() = calculate(silent = false)
+    fun calculate() {
+        // Décision du porteur (BUG-044) : départ ou durée modifiés ⇒ prévision du nouveau créneau, puis calcul.
+        // Une récupération en cours est attendue ; hors ligne, une seule tentative par fenêtre (BUG-045).
+        if (_state.value.weather != WeatherFetch.Loading && !needsWeatherRefresh()) {
+            calculate(silent = false)
+            return
+        }
+        weatherRefresh?.cancel()
+        weatherRefresh = null
+        viewModelScope.launch {
+            _state.first { it.weather != WeatherFetch.Loading }
+            if (needsWeatherRefresh()) {
+                fetchWeather()
+                _state.first { it.weather != WeatherFetch.Loading }
+            }
+            calculate(silent = false)
+        }
+    }
 
     private fun calculate(silent: Boolean) {
         val state = _state.value
@@ -394,6 +423,11 @@ class NewSessionViewModel(
                 )
             }
             return
+        }
+        if (!silent) {
+            // Passage au résultat : plus de relance météo qui changerait le formulaire en arrière-plan (BUG-046).
+            weatherRefresh?.cancel()
+            weatherRefresh = null
         }
         val start = form.startAtMillis(clock.instant(), clock.zone) ?: clock.millis()
         _state.update {
@@ -634,8 +668,14 @@ class NewSessionViewModel(
             return
         }
         val startAt = Instant.ofEpochMilli(startMillis)
-        // Horizon vérifié avant la position : pas d'attente inutile (R7), message propre au départ passé (BUG-022).
-        WeatherFailure.of(provider.coverage(startAt))?.let {
+        // Fenêtre tentée : pas de nouvelle relance automatique tant qu'elle ne change pas (BUG-045).
+        lastFetchWindowKey = form.weatherWindowKey
+        // Toute la fenêtre départ → fin, pas une seule heure (BUG-033 CA2).
+        val endMillis = form.endAtMillis(startMillis)
+        val duration = Duration.ofMillis(endMillis - startMillis)
+        // Horizon vérifié avant la position : pas d'attente inutile (R7), message propre au départ passé (BUG-022),
+        // séance surtout au-delà de l'horizon (BUG-047).
+        WeatherFailure.of(provider.coverage(startAt, duration))?.let {
             failWeather(it)
             return
         }
@@ -651,35 +691,72 @@ class NewSessionViewModel(
                 failWeather(WeatherFailure.NO_LOCATION)
                 return@launch
             }
-            when (val result = provider.forecastAt(here.latitude, here.longitude, startAt)) {
-                is NetworkResult.Success -> applyForecast(result.value, launchedFor)
+            when (val result = provider.forecastFor(here.latitude, here.longitude, startAt, duration)) {
+                is NetworkResult.Success -> applyForecast(result.value, launchedFor, startMillis, endMillis)
                 is NetworkResult.Failure -> failWeather(WeatherFailure.of(result.error))
             }
         }
     }
 
     /**
+     * Départ ou durée modifiés après une prévision ou pendant une récupération (BUG-033 CA3) : nouvelle
+     * récupération après une courte pause de saisie, si la position est déjà autorisée (aucune boîte de dialogue) ;
+     * sinon le message « Départ modifié » (BUG-019) reste affiché. Revenir à la fenêtre d'origine annule la relance.
+     * - Une seule tentative par fenêtre : hors ligne, les autres saisies ne relancent rien (BUG-045).
+     * - Jamais par-dessus une météo saisie à la main, ni une fois le résultat affiché (BUG-046).
+     */
+    private fun refreshOutdatedForecast() {
+        weatherRefresh?.cancel()
+        weatherRefresh = null
+        if (!needsWeatherRefresh()) return
+        weatherRefresh = viewModelScope.launch {
+            delay(WEATHER_REFRESH_DELAY_MS)
+            _state.first { it.weather != WeatherFetch.Loading }
+            if (needsWeatherRefresh()) fetchWeather()
+        }
+    }
+
+    private fun needsWeatherRefresh(): Boolean {
+        val state = _state.value
+        val form = state.form ?: return false
+        if (weatherProvider == null || locationProvider?.hasPermission() != true) return false
+        if (state.step != SessionStep.FORM) return false
+        // Valeurs venues de la prévision, ou encore vides : rien de saisi à la main à écraser.
+        val fromForecast = form.weatherFromForecast ||
+            (form.temperatureText.isBlank() && form.humidityText.isBlank())
+        // Fenêtre de la dernière tentative ; à défaut (séance rouverte), celle de la prévision enregistrée.
+        val lastWindow = lastFetchWindowKey ?: form.forecastDeparture.takeIf { form.weatherFromForecast }
+        return fromForecast && lastWindow != null && lastWindow != form.weatherWindowKey &&
+            form.startAtMillis(clock.instant(), clock.zone) != null
+    }
+
+    /**
      * Applique la prévision seulement si ni la météo ni le départ n'ont changé depuis le lancement (BUG-020) :
      * une saisie faite pendant le chargement l'emporte ; un départ modifié demande une nouvelle récupération.
      */
-    private fun applyForecast(forecast: WeatherForecast, launchedFor: String) {
+    private fun applyForecast(forecast: WeatherForecast, launchedFor: String, startMillis: Long, endMillis: Long) {
         val form = _state.value.form ?: return
+        // Résultat déjà affiché : le formulaire ne change plus en arrière-plan (BUG-046).
+        if (_state.value.step != SessionStep.FORM) {
+            _state.update { it.copy(weather = WeatherFetch.Idle) }
+            return
+        }
         if (form.weatherFetchKey != launchedFor) {
-            val departureChanged = form.departureKey != launchedFor.substringBefore('|')
-            _state.update {
-                it.copy(
-                    weather = if (departureChanged) {
-                        WeatherFetch.Failed(WeatherFailure.DEPARTURE_CHANGED)
-                    } else {
-                        WeatherFetch.Idle
-                    }
-                )
+            val launchedWindow = launchedFor.substringBefore('|')
+            val failure = when {
+                form.weatherWindowKey == launchedWindow -> null
+
+                // Seule la durée a changé : message propre (R2).
+                form.departureKey == SessionForm.departureOf(launchedWindow) -> WeatherFailure.DURATION_CHANGED
+
+                else -> WeatherFailure.DEPARTURE_CHANGED
             }
+            _state.update { it.copy(weather = failure?.let(WeatherFetch::Failed) ?: WeatherFetch.Idle) }
             return
         }
         _state.update { state ->
             state.copy(
-                form = state.form?.withWeather(forecast.temperatureCelsius, forecast.relativeHumidityPercent),
+                form = state.form?.withForecast(forecast, startMillis, endMillis),
                 engineErrors = emptyList(),
                 weather = WeatherFetch.Idle
             )
@@ -706,6 +783,9 @@ class NewSessionViewModel(
 
     private companion object {
         const val KEY_FORM = NEW_SESSION_FORM_KEY
+
+        /** Pause de saisie avant de relancer la météo (évite une requête par chiffre tapé, BUG-033). */
+        const val WEATHER_REFRESH_DELAY_MS = 1_500L
         const val KEY_PRISTINE = "new_session_pristine_form"
         const val KEY_STEP = "new_session_step"
         const val KEY_RECORD = "new_session_saved_record"

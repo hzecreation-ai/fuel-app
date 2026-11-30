@@ -19,8 +19,11 @@ package app.fuel.engine
  *   `defaultHydrationRhythmMinutes`, `minHydrationPlanMinutes`, `reminderMergeWindowMinutes`) ; la proposition
  *   ajoute les boissons par 250 mL (au lieu du ½ bidon) et n'en impose plus sous 60 min. Plafonds inchangés. Les
  *   paramètres des versions 1 et 2 restent lisibles (champs absents = valeurs par défaut).
+ * - 4 : météo sur la fenêtre de la séance (BUG-033) — l'avertissement chaleur est aussi évalué sur l'heure la plus
+ *   chaude (`HydrationInput.peakTemperatureCelsius` / `peakRelativeHumidityPercent`, facultatifs). Aucun paramètre
+ *   ni seuil modifié ; sans pic (entrées antérieures), résultat identique à la version 3.
  */
-const val ENGINE_VERSION: Int = 3
+const val ENGINE_VERSION: Int = 4
 
 /** Informations sur le moteur de calcul (point d'accès historique du squelette, ticket 001). */
 object EngineInfo {

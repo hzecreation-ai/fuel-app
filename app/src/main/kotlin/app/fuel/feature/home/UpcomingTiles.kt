@@ -187,7 +187,9 @@ internal fun WorkoutTile(item: UpcomingItem, today: LocalDate, onClick: () -> Un
                 profileDescription(workout.segments)
             ).joinToString(", ") + "."
         )
-        add(workout.start?.let { "$day ${SPOKEN_TIME.format(it)}." } ?: "$day.")
+        // Heure par défaut d'un événement sans heure signalée (R3 de BUG-033).
+        val defaulted = if (workout.startTimeDefaulted) " " + stringResource(R.string.intervals_default_time) else ""
+        add(workout.start?.let { "$day ${SPOKEN_TIME.format(it)}$defaulted." } ?: "$day.")
         workout.raceLetter()?.let { add(stringResource(R.string.upcoming_card_race, it)) }
         add(
             stringResource(

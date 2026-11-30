@@ -24,6 +24,9 @@ enum class WeatherFailure(@StringRes val messageRes: Int) {
 
     /** Départ modifié pendant la récupération : prévision ignorée (BUG-020). */
     DEPARTURE_CHANGED(R.string.weather_departure_changed),
+
+    /** Seule la durée a changé pendant la récupération (R2 de BUG-033). */
+    DURATION_CHANGED(R.string.weather_duration_changed),
     SERVICE(R.string.weather_error_service);
 
     companion object {

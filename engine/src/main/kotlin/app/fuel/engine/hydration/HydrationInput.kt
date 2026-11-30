@@ -27,6 +27,9 @@ sealed interface HydrationIntensity {
  * @property sweatProfile profil de transpiration (PRO) ; `null` ⇒ défaut, signalé.
  * @property sweatSaltiness salinité de la sueur ; `null` ⇒ défaut, signalé.
  * @property bodyMassKg poids facultatif ; `null` ⇒ poids de référence (facteur neutre), signalé.
+ * @property peakTemperatureCelsius / [peakRelativeHumidityPercent] heure la plus chaude de la séance (météo sur la
+ * fenêtre départ → fin, BUG-033) : l'avertissement chaleur est aussi évalué sur ces valeurs ; la sudation reste
+ * calculée sur [temperatureCelsius] / [relativeHumidityPercent] (moyennes). `null` ⇒ ignoré.
  */
 data class HydrationInput(
     val durationMinutes: Double,
@@ -35,5 +38,7 @@ data class HydrationInput(
     val relativeHumidityPercent: Double? = null,
     val sweatProfile: SweatProfile? = null,
     val sweatSaltiness: SweatSaltiness? = null,
-    val bodyMassKg: Double? = null
+    val bodyMassKg: Double? = null,
+    val peakTemperatureCelsius: Double? = null,
+    val peakRelativeHumidityPercent: Double? = null
 )

@@ -9,6 +9,7 @@
     <string name="session_today">Aujourd\'hui</string>
     <string name="session_tomorrow">Demain</string>
     <string name="session_start_time">Heure (HH:MM)</string>
+    <string name="session_start_time_defaulted">Heure non précisée dans Intervals.icu : départ à 09:00 par défaut, modifiable.</string>
     <string name="session_duration">Durée</string>
     <string name="session_duration_hours">Heures</string>
     <string name="session_duration_minutes">Minutes</string>
@@ -98,7 +99,11 @@
     <string name="weather_fetch">Récupérer la météo</string>
     <string name="weather_fetching">Récupération de la météo…</string>
     <string name="weather_attribution">Données météo : Open-Meteo.com</string>
-    <string name="weather_forecast_filled">Prévision pour l\'heure de départ, modifiable.</string>
+    <string name="weather_forecast_filled">Prévision pour la séance, modifiable.</string>
+    <string name="weather_window">Météo prévue de %1$s à %2$s : %3$s °C, %4$s %%.</string>
+    <string name="weather_window_no_humidity">Météo prévue de %1$s à %2$s : %3$s °C.</string>
+    <string name="weather_window_means">Moyennes utilisées pour le calcul, modifiables.</string>
+    <string name="weather_source_manual">Météo saisie à la main.</string>
     <string name="weather_rationale_title">Position approximative</string>
     <string name="weather_rationale_text">Pour la prévision au lieu de départ, l\'appli lit une seule fois votre position approximative. Elle est envoyée arrondie (à environ 1 km près) au service Open-Meteo pour la prévision, puis oubliée : elle n\'est pas enregistrée. Seules la température et l\'humidité sont gardées dans la séance. Vous pouvez aussi saisir la météo à la main.</string>
     <string name="weather_rationale_continue">Continuer</string>
@@ -114,5 +119,6 @@
     <string name="weather_error_past_start">Ce départ est déjà passé : pas de prévision. Vérifiez le jour et l\'heure, ou saisissez la température.</string>
     <string name="weather_error_no_forecast">Pas de prévision disponible pour cette heure : saisissez la température.</string>
     <string name="weather_departure_changed">Départ modifié : récupérez à nouveau la météo, ou vérifiez les valeurs.</string>
+    <string name="weather_duration_changed">Durée modifiée : récupérez à nouveau la météo, ou vérifiez les valeurs.</string>
     <string name="weather_error_service">Service météo indisponible : saisissez la température à la main.</string>
 </resources>

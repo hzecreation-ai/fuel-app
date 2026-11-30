@@ -108,10 +108,14 @@ class HydrationCalculator(private val parameters: HydrationParameters = EnginePa
 
         step(StepId.TEMPERATURE, temperature, StepUnit.CELSIUS)
         step(StepId.RELATIVE_HUMIDITY, humidity, StepUnit.PERCENT)
-        val hot = temperature >= parameters.heatStressTemperatureCelsius
-        val hotAndHumid = temperature >= parameters.heatStressHumidTemperatureCelsius &&
-            humidity >= parameters.heatStressHumidityPercent
-        if (hot || hotAndHumid) warnings += WarningCode.HEAT_STRESS
+        // Chaleur : moyenne de la séance, ou heure la plus chaude de la fenêtre météo si connue (BUG-033).
+        val peakTemperature = input.peakTemperatureCelsius
+        val peakHumidity = input.peakRelativeHumidityPercent ?: humidity
+        if (heatStress(temperature, humidity) ||
+            (peakTemperature != null && heatStress(peakTemperature, peakHumidity))
+        ) {
+            warnings += WarningCode.HEAT_STRESS
+        }
 
         val base =
             step(
@@ -225,6 +229,14 @@ class HydrationCalculator(private val parameters: HydrationParameters = EnginePa
             )
         )
     }
+
+    /** Chaleur (≥ 30 °C) ou chaleur humide (≥ 27 °C et ≥ 70 %), seuils de [HydrationParameters]. */
+    private fun heatStress(temperature: Double, humidity: Double): Boolean =
+        temperature >= parameters.heatStressTemperatureCelsius ||
+            (
+                temperature >= parameters.heatStressHumidTemperatureCelsius &&
+                    humidity >= parameters.heatStressHumidityPercent
+                )
 
     private fun intensityIndex(intensity: HydrationIntensity, warnings: MutableList<WarningCode>): Double =
         when (intensity) {
