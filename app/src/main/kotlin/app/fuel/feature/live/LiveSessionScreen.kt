@@ -100,7 +100,9 @@ data class LiveScreenActions(
     val onOpenIntakes: () -> Unit = {},
     /** Bandeau « Rappels peut-être en retard — Vérifier » : écran Rappels & batterie. */
     val onCheckReminders: () -> Unit = {},
-    val onBack: () -> Unit = {}
+    val onBack: () -> Unit = {},
+    /** « Démarrer » du mode « prête » (ticket 040) : chemin de démarrage habituel (autorisation, rappels). */
+    val onStart: () -> Unit = {}
 )
 
 /** Durée de l'appui long sur « Terminer » (principes.md, décision du porteur). */
@@ -175,6 +177,7 @@ fun LiveSessionContent(
             ) {
                 when {
                     ui.loading -> Unit
+                    session != null && ui.ready -> ReadyContent(ui, session, nowMs, actions, palette)
                     session == null || !ui.active -> NotActive(actions.onBack)
                     else -> ActiveContent(ui, session, nowMs, actions, palette)
                 }
@@ -223,6 +226,52 @@ private fun ActiveContent(
     BottomBar(ui.paused, actions, palette)
 }
 
+/**
+ * Mode « prête » (ticket 040, décision du porteur du 30/11) : même mise en page que la séance en cours, chrono à 0 et
+ * fin prévue si l'on part maintenant, première prise à son heure prévue ; pas de Pris / Sauté tant que la séance n'est
+ * pas démarrée ; en bas, un grand « Démarrer » à la place de Pause / Terminer. Une fois démarrée (séance `RUNNING`
+ * lue dans Room), l'écran passe en mode « en cours » sans changer de page.
+ */
+@Composable
+private fun ReadyContent(
+    ui: LiveSessionUi,
+    session: SessionEntity,
+    nowMs: Long,
+    actions: LiveScreenActions,
+    palette: FuelPalette
+) {
+    StatusRow(session, paused = false, nowMs = nowMs, palette = palette, ready = true)
+    Chrono(session, paused = false, nowMs = nowMs, palette = palette)
+    NextIntakeCard(ui, session, ui.current, ui.cardState(nowMs), nowMs)
+    Text(stringResource(R.string.live_ready_hint), fontSize = 16.sp, color = palette.onSurfaceVariant)
+    ProgressSection(ui, session, nowMs, palette)
+    val haptic = LocalHapticFeedback.current
+    val startFor = stringResource(R.string.live_start_for, sessionName(session))
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Button(
+            onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                actions.onStart()
+            },
+            shape = CARD_SHAPE,
+            colors = ButtonDefaults.buttonColors(containerColor = palette.primary, contentColor = palette.onPrimary),
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = 76.dp)
+                .semantics { contentDescription = startFor }
+        ) { Text(stringResource(R.string.live_start), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+        TextButton(
+            onClick = actions.onOpenIntakes,
+            colors = ButtonDefaults.textButtonColors(contentColor = palette.primary),
+            modifier = Modifier.heightIn(min = 56.dp)
+        ) { Text(stringResource(R.string.live_intakes), fontSize = 16.sp) }
+    }
+}
+
 @Composable
 private fun DegradedBanner(onCheck: () -> Unit, palette: FuelPalette) {
     Row(
@@ -247,12 +296,22 @@ private fun DegradedBanner(onCheck: () -> Unit, palette: FuelPalette) {
 }
 
 @Composable
-private fun StatusRow(session: SessionEntity, paused: Boolean, nowMs: Long, palette: FuelPalette) {
-    val pill = if (paused) {
-        val pauseMs = (nowMs - (session.pausedAt ?: nowMs)).coerceAtLeast(0)
-        stringResource(R.string.live_status_paused, ReminderPlan.formatCountdown(pauseMs))
-    } else {
-        stringResource(R.string.live_status_running)
+private fun StatusRow(
+    session: SessionEntity,
+    paused: Boolean,
+    nowMs: Long,
+    palette: FuelPalette,
+    ready: Boolean = false
+) {
+    val pill = when {
+        ready -> stringResource(R.string.live_status_ready)
+
+        paused -> {
+            val pauseMs = (nowMs - (session.pausedAt ?: nowMs)).coerceAtLeast(0)
+            stringResource(R.string.live_status_paused, ReminderPlan.formatCountdown(pauseMs))
+        }
+
+        else -> stringResource(R.string.live_status_running)
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(

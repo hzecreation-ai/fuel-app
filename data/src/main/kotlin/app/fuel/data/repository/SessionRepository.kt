@@ -78,7 +78,8 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
     /**
      * Horaires des prises (ticket 014) : comme [replacePlan], et enregistre l'intervalle qui les a produits
      * (`SessionEntity.intakeIntervalMin`, BUG-027) et le rythme de la piste hydratation
-     * (`SessionEntity.hydrationRhythmMin`, ticket 028), dans la même transaction.
+     * (`SessionEntity.hydrationRhythmMin`, ticket 028), dans la même transaction. `false` : séance absente ou plus
+     * `DRAFT`/`PLANNED` (démarrée entre-temps, BUG-052), rien n'est écrit.
      */
     suspend fun replaceSchedule(
         sessionId: Long,
@@ -86,7 +87,7 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
         intakes: List<PlannedIntake>,
         intervalMinutes: Int?,
         hydrationRhythmMinutes: Int? = null
-    ) = dao.replaceSchedule(
+    ): Boolean = dao.replaceSchedule(
         sessionId,
         items.toEntities(),
         intakes.map { it.itemIndex to it.intake },

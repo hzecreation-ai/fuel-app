@@ -69,9 +69,10 @@ fun DeleteSessionDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
 
 /** Bouton « Supprimer la séance » en bas du formulaire d'une séance enregistrée (CA6), couleur d'erreur. */
 @Composable
-internal fun DeleteSessionButton(onClick: () -> Unit) {
+internal fun DeleteSessionButton(onClick: () -> Unit, enabled: Boolean = true) {
     OutlinedButton(
         onClick = onClick,
+        enabled = enabled,
         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
         modifier = Modifier
             .fillMaxWidth()

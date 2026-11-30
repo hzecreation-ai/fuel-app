@@ -34,9 +34,17 @@ import java.time.LocalDate
 /** Actions Intervals.icu de l'écran Nouvelle séance ; vides par défaut (tests de la saisie). */
 data class IntervalsActions(val onOpen: () -> Unit = {}, val onUseFtp: () -> Unit = {})
 
-/** Haut du formulaire : bouton de choix et séance appliquée (champs à compléter, FTP, cible indicative). */
+/**
+ * Haut du formulaire : bouton de choix et séance appliquée (champs à compléter, FTP, cible indicative). [enabled] à
+ * `false` pendant le calcul (BUG-054).
+ */
 @Composable
-internal fun IntervalsFormSection(intervals: IntervalsUi, profile: UserProfile, actions: IntervalsActions) {
+internal fun IntervalsFormSection(
+    intervals: IntervalsUi,
+    profile: UserProfile,
+    actions: IntervalsActions,
+    enabled: Boolean = true
+) {
     // Ticket 022 (CA3c) : séance de l'accueil impossible à calculer telle quelle.
     intervals.applied?.takeIf { intervals.incomplete }?.let { workout ->
         IntervalsIncompleteNotice(
@@ -48,6 +56,7 @@ internal fun IntervalsFormSection(intervals: IntervalsUi, profile: UserProfile, 
     if (!intervals.available) return
     OutlinedButton(
         onClick = actions.onOpen,
+        enabled = enabled,
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
@@ -80,7 +89,11 @@ internal fun IntervalsFormSection(intervals: IntervalsUi, profile: UserProfile, 
             val profileFtp = profile.ftpW
             if (icuFtp != null && profileFtp == null) {
                 Text(stringResource(R.string.intervals_ftp_offer, icuFtp), style = MaterialTheme.typography.bodyMedium)
-                TextButton(onClick = actions.onUseFtp, modifier = Modifier.heightIn(min = 48.dp)) {
+                TextButton(
+                    onClick = actions.onUseFtp,
+                    enabled = enabled,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
                     Text(stringResource(R.string.intervals_ftp_use, icuFtp))
                 }
             } else if (icuFtp != null && profileFtp != null && icuFtp != profileFtp) {
