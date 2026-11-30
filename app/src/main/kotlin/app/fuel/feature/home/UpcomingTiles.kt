@@ -369,7 +369,6 @@ internal fun DayHeader.text(): String = when (this) {
 @Composable
 fun UpcomingWeekScreen(ui: UpcomingUi, today: LocalDate, onOpen: (UpcomingItem) -> Unit, onBack: () -> Unit) {
     val palette = LocalFuelPalette.current
-    val byDay = ui.items.groupBy { it.workout.start?.toLocalDate() }
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier
@@ -408,11 +407,22 @@ fun UpcomingWeekScreen(ui: UpcomingUi, today: LocalDate, onOpen: (UpcomingItem) 
             )
             return@Column
         }
-        val days = (0 until DAYS_IN_WEEK).map { today.plusDays(it.toLong()) }
-        val undated = byDay[null].orEmpty()
-        days.forEach { date -> WeekDay(DayHeader.of(date, today), byDay[date].orEmpty(), today, onOpen) }
-        if (undated.isNotEmpty()) WeekDay(DayHeader.Unknown, undated, today, onOpen)
+        UpcomingDays(ui.items, today, onOpen)
     }
+}
+
+/**
+ * Séances groupées par jour (aujourd'hui → J+6, jour sans séance indiqué, puis séances sans date), en vignettes,
+ * dans l'ordre reçu : semaine de l'accueil (026) et liste « Choisir une séance Intervals.icu » (036, CA1).
+ * À placer dans une colonne.
+ */
+@Composable
+internal fun UpcomingDays(items: List<UpcomingItem>, today: LocalDate, onOpen: (UpcomingItem) -> Unit) {
+    val byDay = items.groupBy { it.workout.start?.toLocalDate() }
+    val days = (0 until DAYS_IN_WEEK).map { today.plusDays(it.toLong()) }
+    val undated = byDay[null].orEmpty()
+    days.forEach { date -> WeekDay(DayHeader.of(date, today), byDay[date].orEmpty(), today, onOpen) }
+    if (undated.isNotEmpty()) WeekDay(DayHeader.Unknown, undated, today, onOpen)
 }
 
 @Composable

@@ -4,8 +4,10 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import app.fuel.R
@@ -13,6 +15,7 @@ import app.fuel.data.db.FuelDatabase
 import app.fuel.data.model.Sport
 import app.fuel.data.repository.SessionRepository
 import app.fuel.engine.IntensityLevel
+import app.fuel.feature.home.UpcomingWorkoutsRepository
 import app.fuel.feature.settings.IntervalsSettingsContent
 import app.fuel.feature.settings.IntervalsSettingsState
 import app.fuel.feature.settings.IntervalsStatus
@@ -145,7 +148,7 @@ class IntervalsCaptureTest {
                 SessionRepository(db.sessionDao()),
                 clock,
                 savedState = SavedStateHandle(),
-                plannedWorkouts = FixtureSource(week)
+                upcomingWorkouts = UpcomingWorkoutsRepository(FixtureSource(week))
             )
         )
         composeRule.setContent { FuelTheme { NewSessionRoute(vm, onExit = {}) } }
@@ -153,7 +156,7 @@ class IntervalsCaptureTest {
         composeRule.waitForIdle()
         save("018-liste-seances.png")
 
-        composeRule.onNodeWithText("Sweet spot 3x15").performClick()
+        composeRule.onNodeWithContentDescription("Sweet spot 3x15", substring = true).performScrollTo().performClick()
         composeRule.waitForIdle()
         save("018-seance-preremplie.png")
     }

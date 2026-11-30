@@ -69,15 +69,20 @@ import kotlin.math.roundToInt
 /**
  * Parcours « Nouvelle séance » relié à son ViewModel ; [onExit] quitte le parcours. [onCompose] (ticket 013) :
  * une fois la séance enregistrée, le bouton du résultat devient « Composer le ravito » (identifiant de la séance).
+ * Liste Intervals.icu (ticket 036) : [onOpenSaved] ouvre une séance déjà enregistrée, [onConnect] Réglages ›
+ * Intervals.icu (« Connecter Intervals.icu », « Vérifier la clé »).
  */
 @Composable
 fun NewSessionRoute(
     viewModel: NewSessionViewModel,
     onExit: () -> Unit,
     onCompose: ((Long) -> Unit)? = null,
-    onDeleted: () -> Unit = onExit
+    onDeleted: () -> Unit = onExit,
+    onOpenSaved: (Long) -> Unit = {},
+    onConnect: () -> Unit = {}
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val upcoming by viewModel.upcoming.collectAsStateWithLifecycle()
     val edit = state.edit
     BackHandler(
         enabled = edit.unavailable == null && (state.step != SessionStep.FORM || state.intervals.listOpen)
@@ -106,11 +111,17 @@ fun NewSessionRoute(
         // Ticket 022 : séance de l'accueil, météo puis calcul (pas de formulaire affiché entre-temps).
         state.autoCalculating -> CalculatingContent(onBack = onExit)
 
-        // Ticket 018 : liste des séances planifiées Intervals.icu.
+        // Ticket 018, présentée comme sur l'accueil (ticket 036) : séances planifiées Intervals.icu.
         state.intervals.listOpen -> IntervalsListContent(
-            intervals = state.intervals,
-            onPick = viewModel::pickWorkout,
-            onRetry = viewModel::loadIntervals,
+            upcoming = upcoming,
+            today = viewModel.today,
+            // CA2 : une séance déjà enregistrée s'ouvre telle quelle (pas de doublon) ; sinon formulaire pré-rempli.
+            onPick = { item ->
+                val savedId = item.savedSessionId
+                if (savedId != null) onOpenSaved(savedId) else viewModel.pickWorkout(item.workout)
+            },
+            onRetry = viewModel::refreshIntervals,
+            onConnect = onConnect,
             onBack = viewModel::closeIntervals
         )
 

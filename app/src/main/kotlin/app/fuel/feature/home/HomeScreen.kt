@@ -187,41 +187,13 @@ class HomeViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
     /** Séances Intervals.icu déjà enregistrées (tous statuts, depuis aujourd'hui) : id externe → id local (CA4). */
-    private val savedByExternalId: Flow<Map<String, Long>> = startOfDay
-        .flatMapLatest { fromMs -> sessionRepository.sessions(fromMs = fromMs) }
-        .map { list ->
-            list.filter { it.origin == SessionOrigin.INTERVALS && it.originExternalId != null }
-                .sortedBy { it.id }
-                .associate { it.originExternalId!! to it.id }
-        }
-        .distinctUntilChanged()
+    private val savedByExternalId: Flow<Map<String, Long>> = sessionRepository.savedIntervalsSessions(clock)
 
-    val upcoming: StateFlow<UpcomingUi> = if (upcomingRepository == null) {
-        flowOf(UpcomingUi())
-    } else {
-        combine(
-            upcomingRepository.connected,
-            upcomingRepository.state,
-            savedByExternalId,
-            profileRepository?.profile ?: flowOf(UserProfile())
-        ) { connected, snapshot, saved, profile ->
-            if (!connected) {
-                UpcomingUi(available = true)
-            } else {
-                UpcomingUi(
-                    available = true,
-                    connected = true,
-                    loading = snapshot.loading,
-                    loaded = snapshot.workouts != null,
-                    items = snapshot.workouts.orEmpty().map { workout ->
-                        UpcomingItem(workout, saved[workout.id], workout.needsInput(profile))
-                    },
-                    error = snapshot.error,
-                    lastUpdateMillis = snapshot.fetchedAtMillis
-                )
-            }
-        }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), UpcomingUi())
+    // Même calcul que la liste « Choisir une séance Intervals.icu » de Nouvelle séance (ticket 036).
+    val upcoming: StateFlow<UpcomingUi> = (
+        upcomingRepository?.ui(savedByExternalId, profileRepository?.profile ?: flowOf(UserProfile()))
+            ?: flowOf(UpcomingUi())
+        ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), UpcomingUi())
 
     init {
         upcomingRepository?.let { repository ->
