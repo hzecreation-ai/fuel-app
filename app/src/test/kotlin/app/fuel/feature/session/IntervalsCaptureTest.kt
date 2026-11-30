@@ -24,6 +24,7 @@ import app.fuel.network.intervals.MissingField
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.openIntervalsList
 import app.fuel.ui.theme.FuelTheme
 import java.io.File
 import java.time.Clock
@@ -152,7 +153,7 @@ class IntervalsCaptureTest {
             )
         )
         composeRule.setContent { FuelTheme { NewSessionRoute(vm, onExit = {}) } }
-        composeRule.onNodeWithText(text(R.string.intervals_pick)).performClick()
+        composeRule.openIntervalsList(vm)
         composeRule.waitForIdle()
         save("018-liste-seances.png")
 
