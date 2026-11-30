@@ -50,11 +50,18 @@ jobs:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       # Robolectric télécharge ses jars Android (~200 Mo pour l'API 36) dans ~/.m2, hors du cache Gradle.
-      - name: Cache des jars Robolectric
-        uses: actions/cache@v6
+      # Clé = version de Robolectric (catalogue) : les jars ne changent qu'avec elle. Restauration sur tous les runs,
+      # sauvegarde seulement sur push main/develop (étape après le build), comme le cache Gradle.
+      - name: Version de Robolectric
+        id: robolectric-version
+        run: echo "version=$(sed -n 's/^robolectric = "\(.*\)"$/\1/p' gradle/libs.versions.toml)" >> "$GITHUB_OUTPUT"
+
+      - name: Restaurer les jars Robolectric
+        id: robolectric-cache
+        uses: actions/cache/restore@v6
         with:
           path: ~/.m2/repository/org/robolectric
-          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+          key: robolectric-${{ steps.robolectric-version.outputs.version }}
           restore-keys: robolectric-
 
       # Le SDK Android préinstallé sur ubuntu-latest suffit ; on s'assure que la plateforme 36 est là.
@@ -71,6 +78,13 @@ jobs:
 
       - name: Vérifier, tester et construire
         run: ./gradlew spotlessCheck lint test assembleDebug --stacktrace
+
+      - name: Sauvegarder les jars Robolectric
+        if: github.event_name == 'push' && steps.robolectric-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ steps.robolectric-version.outputs.version }}
 
       - name: Publier l'APK debug
         uses: actions/upload-artifact@v7

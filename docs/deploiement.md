@@ -27,7 +27,7 @@ Fichier : `.github/workflows/ci.yml`. Un seul job `build` sur `ubuntu-latest` : 
 | Cache | Contenu | Écrit par | Lu par |
 |---|---|---|---|
 | `gradle/actions/setup-gradle` | Gradle User Home : distribution Gradle, dépendances, transformations d'AAR (dex, desugaring), build cache local | push `develop` / `main` | tous les runs (une PR lit les caches de sa branche cible et de `main`) |
-| `actions/cache` `robolectric-*` | jars Android de Robolectric (`~/.m2/repository/org/robolectric`, ~200 Mo pour l'API 36), téléchargés hors de Gradle | premier run qui ne le trouve pas | tous les runs |
+| `actions/cache/restore` + `save` `robolectric-<version>` | jars Android de Robolectric (`~/.m2/repository/org/robolectric`, ~200 Mo pour l'API 36), téléchargés hors de Gradle ; clé = version de Robolectric du catalogue | push `develop` / `main` | tous les runs |
 | Cache de configuration Gradle | graphe de tâches | push `develop` / `main`, **seulement si** le secret `GRADLE_ENCRYPTION_KEY` existe | tous les runs |
 
 **Étape facultative pour le porteur** (gain ~20-40 s par run) : créer le secret de dépôt `GRADLE_ENCRYPTION_KEY` (Settings > Secrets and variables > Actions), valeur générée localement par `openssl rand -base64 16`. Sans ce secret, tout fonctionne, seul le cache de configuration n'est pas conservé.
@@ -62,7 +62,7 @@ Points vérifiés sans problème : pas de double exécution (`lint` = `lintDebug
 
 ### Changements (branche `ci/acceleration-pipeline`)
 1. Push sur `develop` déclenche la CI ; cache écrit sur push `main`/`develop`, lu par les PR (`cache-read-only` explicite).
-2. Cache des jars Robolectric.
+2. Cache des jars Robolectric (clé = version de Robolectric ; restauré partout, sauvegardé seulement sur push `develop`/`main`).
 3. Cache de configuration conservé si le secret `GRADLE_ENCRYPTION_KEY` existe.
 4. PR/push « docs seules » ignorés (`paths-ignore`).
 5. Annulation des runs obsolètes limitée aux PR (les runs `develop`/`main` vont au bout pour écrire le cache).
