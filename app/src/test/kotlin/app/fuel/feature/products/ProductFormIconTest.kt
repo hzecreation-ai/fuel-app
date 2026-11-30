@@ -26,12 +26,12 @@ class ProductFormIconTest {
 
     @Test
     fun `a chosen icon and accent are kept across a type change and saved`() {
-        val chosen = gel.copy(icon = ProductIcon.CAFFEINE, accent = ProductAccent.OCHRE)
+        val chosen = gel.copy(icon = ProductIcon.CAFFEINE, accent = ProductAccent.TEAL)
         assertEquals(ProductIcon.CAFFEINE, chosen.withType(ProductType.BAR).displayIcon)
 
         val entity = chosen.toEntity(id = 7)
         assertEquals(ProductIcon.CAFFEINE, entity.icon)
-        assertEquals(ProductAccent.OCHRE, entity.accent)
+        assertEquals(ProductAccent.TEAL, entity.accent)
     }
 
     @Test
@@ -42,11 +42,11 @@ class ProductFormIconTest {
             type = ProductType.BAR,
             carbsG = 22.0,
             icon = ProductIcon.WAFFLE,
-            accent = ProductAccent.RED
+            accent = ProductAccent.PLUM
         )
         val form = ProductForm.from(product)
         assertEquals(ProductIcon.WAFFLE, form.icon)
-        assertEquals(ProductAccent.RED, form.accent)
+        assertEquals(ProductAccent.PLUM, form.accent)
         assertEquals(product.copy(id = 0), form.toEntity())
 
         // Un ancien produit sans icône s'ouvre avec l'icône de son type.

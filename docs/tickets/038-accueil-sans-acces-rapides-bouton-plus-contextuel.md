@@ -56,4 +56,4 @@
 - Appareil réel : fluidité au défilement rapide, police système 200 %, tirer pour rafraîchir au doigt.
 
 ### Ajouts QA
-- `app/src/test/kotlin/app/fuel/feature/home/HomeAddButtonVisibilityQaTest.kt` (QA-AR01 à AR09) ; `docs/tests.md` § 22 ; notes « retiré par le ticket 038 » dans `docs/design/principes.md` et `docs/design/022-accueil-seances-a-venir.md`.
+- `app/src/test/kotlin/app/fuel/feature/home/HomeAddButtonVisibilityQaTest.kt` (QA-AR01 à AR09) ; `docs/tests.md` § 23 ; notes « retiré par le ticket 038 » dans `docs/design/principes.md` et `docs/design/022-accueil-seances-a-venir.md`.

@@ -165,7 +165,7 @@ class ProductIconQaTest {
                     type = ProductType.GEL,
                     carbsG = 25.0,
                     icon = ProductIcon.FLASK,
-                    accent = ProductAccent.RED
+                    accent = ProductAccent.PLUM
                 )
             )
             db.openHelper.writableDatabase.execSQL(

@@ -1,6 +1,6 @@
 # BUG-036 — Tests instables : coroutines de ViewModels encore actives après la fermeture de la base
 
-- **Statut** : en revue (développeur, 29/11/2026), branche `fix/BUG-036-tests-instables` (partie de `develop`)
+- **Statut** : corrigé — fusionné dans develop (PR #22, 29/11/2026)
 - **Gravité** : majeure pour l'équipe (CI rouge au hasard, relances, défauts réels masqués) ; aucun effet sur l'appli
 - **Lié à** : 030 (signalé dans le ticket), 022, 031 ; `docs/tests.md` § 17.2
 
