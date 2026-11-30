@@ -291,6 +291,100 @@ class FuelingViewModelTest {
         assertTrue(again.hasUnsavedChanges)
     }
 
+    private fun favorites() {
+        runBlocking {
+            products.setFavorite(product(app.fuel.data.db.BuiltInProducts.KEY_GEL_25G).id, true)
+            products.setFavorite(product(app.fuel.data.db.BuiltInProducts.KEY_DRINK_500ML_60GPL).id, true)
+        }
+    }
+
+    private fun readyWithFavorites(vm: FuelingViewModel): FuelingUiState = await {
+        vm.state.value.takeIf { s -> !s.loading && s.evaluation != null && s.library.count { it.isFavorite } == 2 }
+    }
+
+    /** Ticket 046, CA1 à CA4 : proposer, retoucher, réinitialiser ; rien en base avant « Enregistrer ». */
+    @Test
+    fun `propose then reset empties the plan without touching the saved session (046)`() {
+        val gel = ownGel()
+        runBlocking { sessions.replacePlan(sessionId, listOf(PlannedItem(gel, 2.0)), emptyList()) }
+        favorites()
+        val vm = viewModel()
+        assertFalse(readyWithFavorites(vm).showReset)
+
+        vm.propose()
+        assertTrue(vm.state.value.lines.isNotEmpty())
+        assertTrue(vm.state.value.showReset)
+        // Retouche à la main : le bouton reste « Réinitialiser » (CA3).
+        vm.addProduct(gel)
+        vm.adjust(vm.state.value.lines.first().key, increase = true)
+        assertTrue(vm.state.value.showReset)
+
+        vm.reset()
+        val state = vm.state.value
+        assertTrue(state.lines.isEmpty())
+        assertTrue(state.issues.isEmpty())
+        assertFalse(state.showReset)
+        // Jauges à zéro (CA2).
+        assertEquals(0.0, state.evaluation!!.totals.carbsGrams, 0.0)
+        Nutrient.entries.forEach { n -> state.evaluation!!.gauge(n)?.let { assertEquals(0.0, it.plannedTotal, 0.0) } }
+        // Rien n'est écrit avant « Enregistrer » (CA4) ; le plan vide reste une modification à enregistrer.
+        val items = runBlocking { sessions.details(sessionId).first() }!!.items
+        assertEquals(listOf(2.0), items.map { it.quantity })
+        assertTrue(state.hasUnsavedChanges)
+        assertTrue(state.canSave)
+    }
+
+    @Test
+    fun `emptying a proposed plan by hand brings back propose (046 CA3)`() {
+        favorites()
+        val vm = viewModel()
+        readyWithFavorites(vm)
+        vm.propose()
+        assertTrue(vm.state.value.showReset)
+        vm.state.value.lines.map { it.key }.forEach(vm::remove)
+        assertFalse(vm.state.value.showReset)
+        assertFalse(vm.state.value.proposed)
+        // Un produit ajouté ensuite à la main n'est pas une proposition.
+        vm.addProduct(ownGel())
+        assertFalse(vm.state.value.showReset)
+    }
+
+    @Test
+    fun `adding products by hand or applying a template keeps propose (046)`() {
+        val vm = viewModel()
+        val gel = ready(vm).ownProducts.first { it.type == ProductType.GEL }
+        vm.addProduct(gel)
+        assertFalse(vm.state.value.showReset)
+
+        favorites()
+        readyWithFavorites(vm)
+        vm.propose()
+        assertTrue(vm.state.value.showReset)
+        vm.saveTemplate("Modèle")
+        val template = await { vm.state.value.templates.firstOrNull() }
+        vm.applyTemplate(template)
+        assertFalse(vm.state.value.showReset)
+    }
+
+    @Test
+    fun `the reset button survives process death (046)`() {
+        favorites()
+        val handle = SavedStateHandle()
+        val vm = viewModel(handle)
+        readyWithFavorites(vm)
+        vm.propose()
+        val proposed = vm.state.value.lines
+
+        val again = ready(viewModel(SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })))
+        assertEquals(proposed, again.lines)
+        assertTrue(again.showReset)
+
+        vm.reset()
+        val third = ready(viewModel(SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })))
+        assertTrue(third.lines.isEmpty())
+        assertFalse(third.showReset)
+    }
+
     @Test
     fun `an unknown session is reported`() {
         sessionId = 999

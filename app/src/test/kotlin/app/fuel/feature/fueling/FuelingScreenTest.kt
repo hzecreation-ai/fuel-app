@@ -258,6 +258,29 @@ class FuelingScreenTest {
         assertEquals(1, runBlocking { sessions.details(sessionId).first() }!!.items.size)
     }
 
+    /** Ticket 046 : « Proposer un plan » devient « Réinitialiser », qui vide le plan d'un appui, sans confirmation. */
+    @Test
+    fun `propose turns into reset, which empties the plan at once`() {
+        runBlocking {
+            products.setFavorite(ownModels.getValue(app.fuel.data.db.BuiltInProducts.KEY_GEL_25G).id, true)
+        }
+        val viewModel = viewModel()
+        composeRule.setContent { FuelTheme { FuelingRoute(viewModel, onExit = {}) } }
+        composeRule.waitUntil(5_000) {
+            viewModel.state.value.evaluation != null && viewModel.state.value.library.any { it.isFavorite }
+        }
+        composeRule.onNodeWithText(text(R.string.fueling_propose)).performScrollTo().performClick()
+        composeRule.waitUntil(5_000) { viewModel.state.value.lines.isNotEmpty() }
+        composeRule.onAllNodesWithText(text(R.string.fueling_propose)).assertCountEquals(0)
+
+        composeRule.onNodeWithText(text(R.string.fueling_reset)).performScrollTo().assertIsDisplayed().performClick()
+        composeRule.waitUntil(5_000) { viewModel.state.value.lines.isEmpty() }
+        composeRule.onNodeWithText(text(R.string.fueling_propose)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.fueling_plan_empty)).performScrollTo().assertIsDisplayed()
+        // Rien n'est écrit en base avant « Enregistrer » (CA4).
+        assertTrue(runBlocking { sessions.details(sessionId).first() }!!.items.isEmpty())
+    }
+
     @Test
     fun `home lists planned sessions with their plan state and templates`() {
         val session = runBlocking { sessions.details(sessionId).first() }!!.session
