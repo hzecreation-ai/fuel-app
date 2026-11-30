@@ -1653,11 +1653,11 @@ Stratégie : navigation de bout en bout sur `MainScaffold` (Robolectric, source 
 - Aucun essai sur appareil (S25) : fermeture effective du clavier (sous Robolectric la vue n'est jamais en mode tactile), barre d'onglets visible ensuite, gants.
 - Sous Robolectric, un glissé commencé pile sur le bord d'un curseur dans le `SubScreen` tombe hors de lui (artefact de coordonnées, identique sans BUG-055) : les tests partent de l'intérieur du curseur.
 
-## 36. Pré-calcul gardé après la suppression d'une séance Intervals.icu (BUG-075) — CA1 à CA4
+## 37. Pré-calcul gardé après la suppression d'une séance Intervals.icu (BUG-075) — CA1 à CA4
 
 Stratégie : accueil réel (`HomeViewModel`) sur Room en mémoire, Intervals.icu sur `MockEngine`, position et météo simulées et comptées (position bloquable pour prouver qu'aucun calcul n'est refait) ; ouverture par `NewSessionViewModel` comme depuis la vignette.
 
-### 36.1 Cas de test
+### 37.1 Cas de test
 
 | ID | Vérification | Moyen | Résultat (30/11/2026) |
 |---|---|---|---|
@@ -1673,6 +1673,6 @@ Stratégie : accueil réel (`HomeViewModel`) sur Room en mémoire, Intervals.icu
 | Q-PS10 | Mutation (clé ignorée dans `get()`) ⇒ Q-PS7 et Q-PS8 échouent | essai manuel, code remis | OK |
 | Q-PS11 | `spotlessCheck lint test assembleDebug` ; 3 passes `--rerun-tasks` des tests ci-dessus et de `HomeRecordNavQaTest` | Gradle | OK |
 
-### 36.2 Non vérifié
+### 37.2 Non vérifié
 
 - Aucun essai sur appareil (S25) : ouverture immédiate ressentie, position réelle, cas périmé avec appui pendant la passe (limite connue, comportement du 025 CA2).
