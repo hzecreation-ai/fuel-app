@@ -40,6 +40,8 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        // Tests Robolectric répartis sur plusieurs JVM : moitié des cœurs, plafonnée à 4 (mémoire ; 1 sur un runner 2 cœurs).
+        unitTests.all { it.maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4) }
     }
 }
 
