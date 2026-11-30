@@ -1,6 +1,6 @@
 # Ticket 049 — Stock des produits et seuil d'alerte
 
-- **Statut** : à faire — demande du porteur (30/11/2026) ; captures validées par le porteur avant le merge
+- **Statut** : en revue — développeur (30/11/2026), branche `feature/049-stock-produits` ; captures à valider par le porteur avant le merge
 - **Taille** : M
 - **Dépendances** : 012, 027 et 029 (produits), 016 (prises « Pris » en fin de séance), 017 (export et import), 032 (icônes)
 
@@ -12,12 +12,44 @@ Dans le menu Produits, l'athlète connaît son **stock** de chaque produit et su
 - **Réapprovisionnement** : un **seuil d'alerte par produit** affiche un badge « Stock bas » quand le stock passe sous ce seuil. Pas de liste de courses, ni d'historique des achats, ni d'alerte avant séance pour le moment.
 
 ## Critères d'acceptation
-- [ ] CA1 : chaque produit personnel a un **stock** (facultatif, en unités ; une boisson se compte en contenants ou doses selon son unité de saisie, ticket 029). Les génériques et modèles n'ont pas de stock.
-- [ ] CA2 : l'éditeur de produit permet de saisir le stock et le **seuil d'alerte** (facultatif). Des boutons rapides +1, −1 et « + N » (réception d'un achat) se trouvent sur la fiche ou dans la liste.
-- [ ] CA3 : dans la liste des produits, le stock s'affiche sous chaque produit (« 12 en stock »). Le badge « **Stock bas** » apparaît quand stock ≤ seuil, avec du texte : la couleur n'est jamais seule.
-- [ ] CA4 : **décompte automatique** quand une prise passe à « Pris » (séance en cours, notification ou montre, fiche de l'historique). On retire la quantité de ce produit dans la prise ; une prise mixte décompte chaque produit. Si la prise repasse à « Pas pris » ou est annulée, le stock est rétabli : aucun double décompte, idempotent. Le stock ne descend jamais sous 0 et l'appli le signale. Un produit sans stock renseigné n'est pas décompté.
-- [ ] CA5 : persistance avec une migration Room automatique (schéma exporté, test). Export et import (017) incluent le stock et le seuil ; les anciens fichiers restent importables.
-- [ ] CA6 : mode sombre, cibles ≥ 48 dp, textes tutoyés ; tests (décompte, annulation, prise mixte, plancher à 0, migration, import) ; captures `docs/captures/049-*.png` (liste avec stock et « Stock bas », éditeur ; clair et sombre).
+- [x] CA1 : chaque produit personnel a un **stock** (facultatif, en unités ; une boisson se compte en contenants ou doses selon son unité de saisie, ticket 029). Les génériques et modèles n'ont pas de stock.
+- [x] CA2 : l'éditeur de produit permet de saisir le stock et le **seuil d'alerte** (facultatif). Des boutons rapides +1, −1 et « + N » (réception d'un achat) se trouvent sur la fiche ou dans la liste.
+- [x] CA3 : dans la liste des produits, le stock s'affiche sous chaque produit (« 12 en stock »). Le badge « **Stock bas** » apparaît quand stock ≤ seuil, avec du texte : la couleur n'est jamais seule.
+- [x] CA4 : **décompte automatique** quand une prise passe à « Pris » (séance en cours, notification ou montre, fiche de l'historique). On retire la quantité de ce produit dans la prise ; une prise mixte décompte chaque produit. Si la prise repasse à « Pas pris » ou est annulée, le stock est rétabli : aucun double décompte, idempotent. Le stock ne descend jamais sous 0 et l'appli le signale. Un produit sans stock renseigné n'est pas décompté.
+- [x] CA5 : persistance avec une migration Room automatique (schéma exporté, test). Export et import (017) incluent le stock et le seuil ; les anciens fichiers restent importables.
+- [x] CA6 : mode sombre, cibles ≥ 48 dp, textes tutoyés ; tests (décompte, annulation, prise mixte, plancher à 0, migration, import) ; captures `docs/captures/049-*.png` (liste avec stock et « Stock bas », éditeur ; clair et sombre).
 
 ## Hors périmètre (pour plus tard)
 Liste de courses, historique des achats, alerte avant une séance quand le plan dépasse le stock.
+
+## Réalisation (développeur, 30/11/2026)
+
+### Données (`:data`, base v8, migration automatique 7 → 8)
+- `ProductEntity.stock` et `stockAlertThreshold` (nullables, `null` = non suivi / aucun seuil). Un générique n'en a jamais (le DAO refuse d'écrire son stock, l'import refuse un générique avec stock).
+- `ScheduledIntakeEntity.portionsJson` : liste `IntakePortion(productId, quantity, deducted?)`, une par produit de la bibliothèque présent dans la prise (prises mixtes comprises). Écrite par `ScheduleMapping.toPlannedIntakes` à l'enregistrement des horaires ; conservée quand les horaires enregistrés sont relus puis réenregistrés (`RestoredIntake.portions`).
+- Décompte dans la **même transaction Room** que le changement de statut : `SessionDao.updateIntakeStatus` (séance en cours : écran, notification, montre, « Annuler »), `correctIntake` et `markAllTaken` (fiche de l'historique) sont devenus `@Transaction` et appellent `syncStock`. Vers `TAKEN` : chaque produit au stock suivi perd sa part, au plus son stock (plancher 0) ; la quantité réellement retirée est notée dans `deducted`. Depuis `TAKEN` : le produit récupère exactement `deducted`. Idempotent (une part décomptée ne l'est pas deux fois, une part non décomptée n'est jamais rendue) ; un produit sans stock n'est pas décompté.
+- Calculs purs dans `Stock` (`data/model/Stock.kt`) : plancher, arrondi à 6 décimales ramené à l'entier à moins de 1e-4 près (trois tiers de bidon retirés de 3 donnent 2, pas 2,000001), parts, seuil.
+- Éditeur : `ProductRepository.update` écrit le seuil mais **pas** le stock ; le stock passe par `setStock`, appelé seulement si la saisie du stock a changé. Un décompte fait pendant que l'éditeur est ouvert n'est donc pas écrasé.
+- Export / import (017) : `stock`, `stockAlertThreshold` des produits et `portions` des prises, champs facultatifs, **format inchangé (2)**. Les anciens fichiers s'importent sans stock suivi. Refusés : stock ou seuil négatif, stock sur un générique, part qui désigne un produit absent du fichier ou dont le retrait dépasse la quantité. Une prise importée qui n'est pas « Pris » perd son retrait noté.
+
+### Écrans (`feature/products`)
+- Liste : « 12 en stock » sous chaque produit personnel suivi ; badge écrit « Stock bas » (stock ≤ seuil) ou « Épuisé » (stock à 0 : c'est le signal du plancher), couleurs « sous la cible » de la palette (`belowTarget` sur `belowTargetContainer`, déjà vérifiées AA). Rien pour un modèle ni pour un produit non suivi.
+- Éditeur : section « Stock » en fin de fiche : « En stock (unités) » (« (contenants) » pour une boisson), boutons −1, +1, « + N » (dialogue « Ajouter un achat », quantité reçue ajoutée au stock), « Seuil d'alerte ». Boutons ≥ 48 dp avec libellé d'accessibilité. Bornes 0 à 10 000. Une copie (« Dupliquer » ou à partir d'un modèle) part sans stock, seuil gardé.
+
+### Limites et points pour le PO / le porteur
+- **Boissons de la piste hydratation (ticket 028)** : elles ne sont pas des prises (pas de « Pris »), donc **pas décomptées automatiquement** ; leur stock se corrige à la main. Seules les prises de l'échéancier (gels, barres, pastilles, autres) le sont. À trancher : décompter les bidons du plan en fin de séance ?
+- Prises enregistrées **avant** ce ticket (sans parts) et ajouts manuels : jamais décomptés. Réenregistrer les horaires d'une séance prévue lui donne ses parts.
+- Supprimer une séance ne rend pas le stock (ce qui a été pris est consommé).
+- Le plancher à 0 est signalé par le badge « Épuisé » de la liste, pas par un message pendant la séance (l'écran de séance reste centré sur la prise).
+- Le stock affiché est arrondi à 2 décimales (une boisson prise par 250 mL d'un bidon de 750 mL laisse des tiers).
+
+### Fichiers
+- `data/` : `model/Stock.kt` (nouveau), `db/entity/ProductEntity.kt`, `db/entity/ScheduledIntakeEntity.kt`, `db/FuelDatabase.kt` (v8), `db/dao/ProductDao.kt`, `db/dao/SessionDao.kt`, `repository/ProductRepository.kt`, `backup/BackupFormat.kt`, `schemas/…/8.json` (nouveau).
+- `app/` : `feature/fueling/ScheduleModel.kt`, `feature/products/ProductForm.kt`, `ProductsViewModels.kt`, `ProductsScreens.kt`, `res/values/strings_products.xml`.
+- Docs : `docs/architecture.md` (§5.2, §5.4, historique 0.5), cette fiche.
+- Tests ajoutés : `data` — `StockTest`, `IntakeStockTest` (décompte, répétition, Annuler, Sauté, prise mixte, plancher 0, produit sans stock, générique, corrections et « Tout marquer pris » de l'historique, éditeur qui n'écrase pas le décompte), `StockMigrationTest` (7 → 8 et 1 → 8), `StockBackupTest` (aller-retour, ancien fichier, refus) ; `app` — `ProductStockTest` (formulaire, boutons, éditeur), `ProductStockScreenTest` (liste, badges, boutons ≥ 48 dp, boisson en contenants), `ScheduleStockTest` (parts des prises mixtes, relecture), `LiveStockTest` (`decide` / `undo` du contrôleur de séance), `ProductStockCaptureTest` (captures).
+
+## Comment tester
+- Auto : `./gradlew spotlessCheck lint test assembleDebug`.
+- Captures : `FUEL_CAPTURES_DIR=docs/captures ./gradlew :app:testDebugUnitTest --tests '*ProductStockCaptureTest'` → `docs/captures/049-liste-clair.png`, `049-liste-sombre.png`, `049-editeur-clair.png`, `049-editeur-sombre.png` (non versionnées).
+- Manuel (appareil) : Produits → un gel → stock 5, seuil 3 → Enregistrer : « 5 en stock ». Composer le ravito d'une séance avec ce gel, enregistrer les horaires, démarrer la séance : « Pris » sur une prise d'un gel → 4 en stock ; « Annuler » → 5 ; « Pris » depuis la notification puis l'écran → un seul décompte. Terminer ; dans l'historique, « Non prise » puis « Pris » → le stock suit. Descendre à 3 → badge « Stock bas » ; à 0 → « Épuisé ». Exporter puis importer : stock et seuil conservés.
