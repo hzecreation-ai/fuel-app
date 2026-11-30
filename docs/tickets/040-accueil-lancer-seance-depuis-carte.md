@@ -65,6 +65,31 @@ Sur `feature/040-lancer-seance-depuis-accueil` (15f4ec8). Détail des cas : `doc
 ### Non vérifié
 - Essai sur appareil (S25) : vraie boîte d'autorisation, notifications réelles, rendu du bouton en plein soleil.
 
+### Revue et QA de la version révisée (30/11/2026, une seule passe)
+
+Sur `c78feaa` (tête de `feature/040-lancer-seance-depuis-accueil`, develop intégré). Détail : `docs/tests.md`, section 27 (Q-ST12 à Q-ST15 ajoutés).
+
+**Verdict : favorable, aucun bug.** `./gradlew spotlessCheck lint test assembleDebug` : BUILD SUCCESSFUL avant et après l'ajout de `LiveReadyQaTest` (4 cas) ; tests de bout en bout du 040 (`LiveReadyQaTest`, `HomeStartFlowQaTest`) stables sur 3 exécutions forcées.
+
+Critères d'acceptation révisés :
+- CA1 : vérifié (tests développeur `HomeStartButtonTest`, inchangé depuis la passe précédente).
+- CA2 : vérifié de bout en bout : ▶ ⇒ écran « PRÊTE » sans démarrage ; **aucune alarme, notification ni service** tant que « Démarrer » n'est pas appuyé (Q-ST12) ; « Démarrer » ⇒ autorisation (Android 13+), rappels programmés, même écran en mode « EN COURS » ; retour sans démarrer. Rotation (Q-ST13) et mort du processus (Q-ST14, simulée) sur l'écran prêt : toujours prêt, rien de démarré, « Démarrer » fonctionne ensuite. Horaires réenregistrés pendant l'écran prêt (Q-ST15) : affichage mis à jour, la séance démarre avec les nouvelles prises.
+- CA3 : vérifié (▶ absent sans horaires, sur « à recalculer » ; plus aucune génération : `DefaultSchedule`, `DefaultScheduleWriter`, `PlannedSessionStarter` absents du code).
+- CA4, CA5, CA6 : vérifiés (tests du développeur et Q-ST10).
+
+Revue de code :
+- Mode prêt sans effet de bord sur 015 / 037 : `LiveSessionUi.ready` = statut `PLANNED`, seul cas qui affichait auparavant « pas de séance en cours » ; `ActiveContent`, `cardState` hors mode prêt et `StatusRow` par défaut inchangés.
+- Bascule prête ⇒ en cours : flux Room du ViewModel, sans navigation (`rememberStartSession(openOnStarted = false)`, `FuelApp.kt:676`, `:690`) ; écran Horaires inchangé (valeur par défaut `true`). Autre séance en cours : message, l'écran prêt quitte la pile (`popUpTo(HOME)`).
+- `hasSavedSchedule` partagé (`ScheduleViewModel.kt:150`, `HomeScreen.kt:174`) : mêmes lignes que l'écran Horaires. Effet sur le 023 **correct** : un plan de boissons seules aux horaires enregistrés n'est plus marqué « à recalculer » (faux positif : l'intervalle est enregistré mais un tel plan n'a jamais de prises), comme l'écran Horaires qui le dit enregistré.
+- BUG-052 toujours couvert : garde transactionnelle de `SessionDao.replaceSchedule`, `SessionUpdateTest` et Q-ST02b verts.
+- Textes tutoyés (`strings_live_ready.xml`, `strings_home_start.xml`) ; aucune mention d'IA (code, commits).
+- Remarques (non bloquantes, pas de fiche) :
+  1. « Démarrer » ne revérifie pas CA3 (`LiveSessionScreen.kt:258`) : si les prises étaient effacées pendant l'écran prêt, la séance démarrerait sans prises (carte « Plus de prise prévue » visible). Aucun chemin de l'interface ne le permet aujourd'hui (l'écran Horaires ne mène pas au Ravito).
+  2. Plan mixte aux horaires enregistrés, puis réduit à des boissons seules dans le Ravito : le rythme enregistré reste, la carte garde ▶ sans repasser par l'écran Horaires (règle d'origine de l'écran Horaires, `ScheduleViewModel.kt:150`). À signaler au porteur.
+  3. Refus BUG-052 affiché « Enregistrement impossible. Réessayez. » (`ScheduleViewModel.kt:458`, texte existant `schedule_write_failed`, au vouvoiement) : réessayer échouera toujours pour une séance démarrée ; cas rarissime.
+
+Non vérifié : essai sur appareil (S25) : vraie rotation et vraie mort du processus (« Ne pas conserver les activités »), boîte d'autorisation, notifications réelles, écran prêt en plein soleil.
+
 ## Corrections après revue et QA (développeur, 30/11/2026)
 - **BUG-052 corrigé** (voir sa fiche) : écriture des horaires refusée dans la transaction hors `DRAFT`/`PLANNED`, second appui ⇒ séance rouverte sans message d'échec. Test QA du double appui concurrent réactivé.
 - `HomeStartButtonTest` : cas « jour passé » et « en cours / en pause » séparés (chacun avec un témoin).
