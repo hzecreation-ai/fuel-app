@@ -50,6 +50,12 @@ data class LiveSessionUi(
 
     val active: Boolean get() = session?.status == SessionStatus.RUNNING || paused
 
+    /**
+     * Mode « prête » (ticket 040, décision du porteur du 30/11) : séance prévue, pas encore démarrée, ouverte depuis
+     * « lecture » de l'accueil ; même écran, chrono à 0, « Démarrer » à la place de Pause / Terminer.
+     */
+    val ready: Boolean get() = session?.status == SessionStatus.PLANNED
+
     /** Prise sur laquelle agissent « Pris » / « Sauté ». */
     val current: ScheduledIntakeEntity? get() = ReminderPlan.current(intakes)
 
@@ -71,9 +77,15 @@ data class LiveSessionUi(
         val session = session ?: return IntakeCardState.NONE
         val current = current
         return when {
+            // Pas encore démarrée (ticket 040) : rien n'est dû, même une prise prévue au départ.
+            ready -> if (current == null) IntakeCardState.NONE else IntakeCardState.UPCOMING
+
             current != null && LiveSessionModel.isDue(session, current, nowMs) -> IntakeCardState.DUE
+
             paused -> IntakeCardState.SUSPENDED
+
             current == null -> IntakeCardState.NONE
+
             else -> IntakeCardState.UPCOMING
         }
     }

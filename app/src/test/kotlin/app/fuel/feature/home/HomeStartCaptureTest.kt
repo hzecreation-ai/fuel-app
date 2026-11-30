@@ -14,6 +14,10 @@ import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Sport
 import app.fuel.engine.IntensityLevel
+import app.fuel.feature.live.LiveScreenActions
+import app.fuel.feature.live.LiveSessionContent
+import app.fuel.feature.live.LiveSessionUi
+import app.fuel.testing.LiveFixtures
 import app.fuel.ui.theme.FuelTheme
 import java.io.File
 import java.time.LocalDate
@@ -31,7 +35,8 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * Captures du ticket 040 (`docs/captures/040-*.png`) : « Séances prévues » avec l'icône « lecture » sur les séances
  * avec un plan (l'une venue d'Intervals.icu, logo dans la ligne d'information, l'autre créée à la main) et sans
- * icône sur la séance sans plan ; clair, sombre et 360 dp. Données inventées. Ignoré sans `FUEL_CAPTURES_DIR`.
+ * icône sur la séance sans plan ; clair, sombre et 360 dp ; puis l'écran Séance en cours en mode « prête » ouvert par
+ * ▶. Données inventées. Ignoré sans `FUEL_CAPTURES_DIR`.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -77,6 +82,7 @@ class HomeStartCaptureTest {
         PlannedSession(
             session(1, "2026-11-30T17:30:00", 180, Sport.CYCLING, SessionOrigin.INTERVALS, "Sortie longue des cols"),
             hasPlan = true,
+            hasSchedule = true,
             plan = listOf(
                 PlanPreviewItem("p1", product("Gel citron", ProductType.GEL, "GEL", null), 4.0),
                 PlanPreviewItem("p2", product("Boisson iso", ProductType.DRINK, "BOTTLE", "SLATE", 500.0), 2.0),
@@ -86,6 +92,7 @@ class HomeStartCaptureTest {
         PlannedSession(
             session(2, "2026-12-01T07:00:00", 75, Sport.RUNNING, SessionOrigin.MANUAL, null),
             hasPlan = true,
+            hasSchedule = true,
             plan = listOf(PlanPreviewItem("p1", product("Gel citron", ProductType.GEL, "GEL", null), 2.0))
         ),
         PlannedSession(
@@ -127,5 +134,26 @@ class HomeStartCaptureTest {
             }
         }
         save("040-accueil-lecture-360dp.png")
+    }
+
+    /** Écran Séance en cours en mode « prête », ouvert par ▶ (décision du porteur du 30/11). */
+    @Test
+    @Config(qualifiers = "w360dp-h1000dp-xxhdpi")
+    fun `ready screen opened by the play icon`() {
+        val gel = ProductSnapshot("Gel 25 g", ProductType.GEL, carbsG = 25.0)
+        val ui = LiveSessionUi(
+            loading = false,
+            session = LiveFixtures.session(status = SessionStatus.PLANNED, startedAt = null, durationMin = 180)
+                .copy(originName = "Sortie longue des cols", targetCarbsGph = 80.0, targetSodiumMgph = 350.0),
+            intakes = (1L..8L).map {
+                LiveFixtures.intake(it, 20 * it.toInt(), label = "Gel 25 g").copy(sessionItemId = 1)
+            },
+            products = mapOf(1L to gel)
+        )
+        val now = LocalDateTime.parse("2026-11-30T17:25:00").atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        composeRule.setContent {
+            FuelTheme(darkTheme = false) { LiveSessionContent(ui, now, LiveScreenActions()) }
+        }
+        save("040-ecran-pret.png")
     }
 }

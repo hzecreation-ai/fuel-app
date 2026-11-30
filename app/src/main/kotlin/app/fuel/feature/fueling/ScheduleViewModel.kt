@@ -3,6 +3,7 @@ package app.fuel.feature.fueling
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.fuel.data.db.entity.SessionDetails
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.PersistenceJson
 import app.fuel.data.model.SessionStatus
@@ -85,7 +86,7 @@ data class ScheduleUiState(
 
     /** Des prises, ou au moins une piste hydratation (plan fait seulement de boissons, ticket 028). */
     private val hasSomethingToSave: Boolean
-        get() = DefaultSchedule.hasSomethingToSave(schedule, hydration)
+        get() = schedule?.intakes?.isNotEmpty() == true || hydration?.planned == true
 
     /** Produits que l'on peut ajouter à une prise : les boissons ont leur piste à part (ticket 028, CA2). */
     val addableLines: List<PlanItem> get() = lines.filter { it.drinkVolumeMl == null }
@@ -141,6 +142,14 @@ data class ScheduleUiState(
     }
 }
 
+/**
+ * Horaires des prises enregistrés : des prises, ou un rythme enregistré pour un plan fait seulement de boissons (aucune
+ * prise : le rythme vaut horaires enregistrés). Partagé avec l'accueil, qui n'affiche « lecture » qu'à cette condition
+ * (ticket 040).
+ */
+fun hasSavedSchedule(details: SessionDetails, lines: List<PlanItem>): Boolean = details.intakes.isNotEmpty() ||
+    (details.session.hydrationRhythmMin != null && lines.all { it.drinkVolumeMl != null })
+
 /** Intervalle accepté par le moteur (`ScheduleParameters`). */
 fun inIntervalRange(minutes: Int, parameters: EngineParameters): Boolean =
     minutes >= parameters.schedule.minIntervalMinutes && minutes <= parameters.schedule.maxIntervalMinutes
@@ -176,13 +185,17 @@ class ScheduleViewModel(
             return
         }
         val session = details.session
-        val parameters = DefaultSchedule.parametersOf(session)
+        val parameters = runCatching {
+            PersistenceJson.decodeFromString(EngineParameters.serializer(), session.paramsJson)
+        }.getOrNull() ?: EngineParameters.DEFAULT
         scheduler = IntakeScheduler(parameters.schedule)
         hydrationRhythm = HydrationRhythm(parameters.schedule)
         val profile = runCatching { profileRepository.current() }.getOrDefault(UserProfile())
         val profileInterval = profile.reminderIntervalMin
         // Rythme : celui de l'état sauvegardé, sinon celui de la séance, sinon celui du profil (ticket 028, CA3).
-        val rhythm = savedState.get<Int>(KEY_RHYTHM) ?: DefaultSchedule.rhythmOf(session, profile)
+        val rhythm = savedState.get<Int>(KEY_RHYTHM)
+            ?: session.hydrationRhythmMin?.takeIf { it in UserProfile.HYDRATION_RHYTHM_CHOICES_MIN }
+            ?: profile.hydrationRhythmMin
         val lines = FuelingPlanOps.fromSession(details.items)
         val savedRows = details.intakes
         _state.update {
@@ -197,8 +210,7 @@ class ScheduleViewModel(
                 sipRemindersEnabled = profile.sipRemindersEnabled,
                 hydration = hydrationOf(lines, session.durationMin.toDouble(), rhythm),
                 editable = session.status == SessionStatus.PLANNED,
-                // Plan fait seulement de boissons : aucune prise, le rythme enregistré vaut horaires enregistrés.
-                hasSaved = DefaultSchedule.hasSaved(details, lines)
+                hasSaved = hasSavedSchedule(details, lines)
             )
         }
         val stored = savedState.get<String>(KEY_SCHEDULE)?.let {
@@ -243,9 +255,10 @@ class ScheduleViewModel(
             }
 
             lines.isNotEmpty() -> {
-                // Même intervalle par défaut que le démarrage depuis l'accueil (ticket 040, CA3).
-                val defaultInterval = DefaultSchedule.intervalOf(session, parameters, profileInterval)
-                _state.update { it.copy(intervalText = intervalText ?: defaultInterval.toString()) }
+                val sessionInterval = session.intakeIntervalMin?.takeIf { inIntervalRange(it, parameters) }
+                _state.update {
+                    it.copy(intervalText = intervalText ?: (sessionInterval ?: profileInterval).toString())
+                }
                 generate(dirty = true)
             }
         }
@@ -255,8 +268,15 @@ class ScheduleViewModel(
     private fun namesOf(lines: List<PlanItem>): Map<String, String> = lines.associate { it.key to it.snapshot.name }
 
     /** Piste hydratation des boissons du plan ; `null` si le moteur la refuse (durée hors bornes). */
-    private fun hydrationOf(lines: List<PlanItem>, durationMinutes: Double, rhythm: Int): HydrationTrack? =
-        DefaultSchedule.hydrationOf(hydrationRhythm, lines, durationMinutes, rhythm)
+    private fun hydrationOf(lines: List<PlanItem>, durationMinutes: Double, rhythm: Int): HydrationTrack? = (
+        hydrationRhythm.plan(
+            lines.map {
+                it.line
+            },
+            durationMinutes,
+            rhythm.toDouble()
+        ) as? EngineResult.Success
+        )?.value
 
     /**
      * Change le rythme de la piste hydratation de la séance (10, 15 ou 20 min) : le débit horaire et le total ne
@@ -336,8 +356,12 @@ class ScheduleViewModel(
         }
         if (state.lines.isEmpty() || state.session == null) return
         // Ticket 028, CA2 : les boissons sortent des créneaux de prise (piste hydratation séparée).
-        // Même calcul que le démarrage depuis l'accueil (ticket 040, CA3).
-        val result = DefaultSchedule.compute(scheduler, state.lines, state.session.durationMin.toDouble(), interval)
+        val result = scheduler.schedule(
+            lines = state.addableLines.map { it.line },
+            durationMinutes = state.session.durationMin.toDouble(),
+            names = namesOf(state.lines),
+            intervalMinutes = interval.toDouble()
+        )
         when (result) {
             is EngineResult.Success -> {
                 restored = emptyMap()

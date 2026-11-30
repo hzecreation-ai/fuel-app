@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Ticket 040 : icône « lecture » sur la carte d'une séance prévue avec un plan (libellé lu avec la séance). -->
+    <!-- Ticket 040 : icône « lecture » sur la carte d'une séance prévue prête (plan et horaires enregistrés). -->
     <string name="home_start_for">Démarrer la séance : %1$s</string>
-    <!-- Horaires effacés par une modification des besoins (ticket 023) : « lecture » ouvre les horaires d'abord. -->
-    <string name="home_start_outdated_for">Recalcule les horaires des prises avant de démarrer : %1$s</string>
 </resources>

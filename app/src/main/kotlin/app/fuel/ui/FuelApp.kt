@@ -57,7 +57,6 @@ import app.fuel.FuelApplication
 import app.fuel.R
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.Sport
-import app.fuel.feature.fueling.DefaultScheduleWriter
 import app.fuel.feature.fueling.FuelingRoute
 import app.fuel.feature.fueling.FuelingViewModel
 import app.fuel.feature.fueling.ScheduleRoute
@@ -71,7 +70,6 @@ import app.fuel.feature.history.SessionRecordViewModel
 import app.fuel.feature.home.HomeActions
 import app.fuel.feature.home.HomeScreen
 import app.fuel.feature.home.HomeViewModel
-import app.fuel.feature.home.PlannedSessionStarter
 import app.fuel.feature.home.UpcomingItem
 import app.fuel.feature.home.UpcomingWeekScreen
 import app.fuel.feature.live.LiveSessionRoute
@@ -246,20 +244,6 @@ fun MainScaffold() {
                         LifecycleEventEffect(Lifecycle.Event.ON_START) { home.onStart() }
                         val context = LocalContext.current
                         val deletedMessage = stringResource(R.string.session_deleted)
-                        // Ticket 040 : « lecture » sur une carte prévue, même chemin que les horaires (CA2), avec
-                        // les horaires par défaut enregistrés d'abord s'il n'y en a pas (CA3).
-                        val container = appContainer()
-                        val starter = remember(container) {
-                            PlannedSessionStarter(
-                                container.data.sessionRepository,
-                                DefaultScheduleWriter(
-                                    container.data.sessionRepository,
-                                    container.data.profileRepository
-                                ),
-                                container.liveSession::start
-                            )
-                        }
-                        val startPlanned = rememberStartSession(container, navController, starter::start)
                         HomeScreen(
                             upcoming = upcoming,
                             actions = HomeActions(
@@ -284,7 +268,9 @@ fun MainScaffold() {
                             // Ticket 015 : séance en cours en tête de l'accueil.
                             active = active,
                             onOpenLive = { id -> navController.navigate(liveRoute(id)) },
-                            onStartSession = startPlanned,
+                            // Ticket 040 : « lecture » d'une carte prête (plan et horaires enregistrés) ⇒ écran Séance
+                            // en cours en mode « prête », sans rien démarrer (décision du porteur du 30/11).
+                            onStartSession = { id -> navController.navigate(liveRoute(id)) },
                             templates = templates,
                             // RAV-2 CA3 : séance pré-remplie (sport, durée) ; le modèle remplit ensuite le plan.
                             onNewSessionFromTemplate = { template ->
@@ -687,6 +673,7 @@ fun MainScaffold() {
                         }
                     }
                 )
+                val startFromReady = rememberStartSession(container, navController, openOnStarted = false)
                 LiveSessionRoute(
                     viewModel,
                     onBack = { navController.popBackStack() },
@@ -698,7 +685,9 @@ fun MainScaffold() {
                         navController.navigate(sessionDoneRoute(id)) {
                             popUpTo(TopLevelDestination.HOME.route)
                         }
-                    }
+                    },
+                    // Ticket 040 : « Démarrer » du mode « prête » ; l'écran reste affiché et passe « en cours ».
+                    onStart = { startFromReady(sessionId) }
                 )
             }
             composable(
@@ -888,14 +877,15 @@ private fun TrackUnsaved(entryId: String, hasUnsavedChanges: Boolean, registry: 
 /**
  * « Démarrer la séance » (ticket 015) : demande d'abord l'autorisation des notifications si besoin (Android 13+,
  * note du ticket 009 : demandée au moment où les rappels servent), puis lance les rappels et ouvre la séance en
- * cours. Une autre séance déjà en cours est ouverte à la place. [startLive] : démarrage proprement dit (ticket 040 :
- * depuis l'accueil, horaires par défaut enregistrés d'abord si besoin).
+ * cours. Une autre séance déjà en cours est ouverte à la place. Ticket 040 : sert aussi à « Démarrer » de l'écran
+ * Séance en cours en mode « prête » ; [openOnStarted] faux : l'écran, déjà affiché, passe en mode « en cours » sans
+ * changer de page.
  */
 @Composable
 private fun rememberStartSession(
     container: AppContainer,
     navController: NavHostController,
-    startLive: suspend (Long) -> StartResult = container.liveSession::start
+    openOnStarted: Boolean = true
 ): (Long) -> Unit {
     val context = LocalContext.current
     val otherMessage = stringResource(R.string.live_start_other)
@@ -905,11 +895,11 @@ private fun rememberStartSession(
         // I2 : démarrage dans la portée de l'appli, pour qu'il aille à son terme même si l'écran est quitté ou
         // recréé pendant l'écriture ; seule la navigation revient sur le thread principal.
         container.appScope.launch {
-            val result = startLive(sessionId)
+            val result = container.liveSession.start(sessionId)
             withContext(Dispatchers.Main) {
                 when (result) {
-                    StartResult.Started -> navController.navigate(liveRoute(sessionId)) {
-                        popUpTo(TopLevelDestination.HOME.route)
+                    StartResult.Started -> if (openOnStarted) {
+                        navController.navigate(liveRoute(sessionId)) { popUpTo(TopLevelDestination.HOME.route) }
                     }
 
                     is StartResult.OtherActive -> {

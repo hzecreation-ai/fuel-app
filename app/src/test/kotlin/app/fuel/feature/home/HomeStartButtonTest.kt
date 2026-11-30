@@ -28,7 +28,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-/** Ticket 040, CA1 et CA5 : icône « lecture » sur la carte d'une séance prévue (Compose, 411 dp). */
+/** Ticket 040, CA1, CA3, CA5 : « lecture » sur une carte prête, plan et horaires enregistrés (Compose, 411 dp). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp")
 class HomeStartButtonTest {
@@ -49,6 +49,7 @@ class HomeStartButtonTest {
             it.copy(
                 session = it.session.copy(origin = origin, originName = name),
                 hasPlan = true,
+                hasSchedule = true,
                 plan = listOf(PlanPreviewItem("p1", gel, 2.0))
             )
         }
@@ -105,28 +106,21 @@ class HomeStartButtonTest {
     }
 
     @Test
-    fun `intake times to recompute - play opens the schedule and says so`() {
-        val outdated = withPlan(5).copy(scheduleOutdated = true)
-        val scheduled = mutableListOf<Long>()
-        val started = mutableListOf<Long>()
-        composeRule.setContent {
-            FuelTheme {
-                HomeScreen(
-                    onNewSession = {},
-                    planned = listOf(outdated),
-                    today = day,
-                    onSchedule = { scheduled += it },
-                    onStartSession = { started += it }
-                )
-            }
-        }
-        val label = RuntimeEnvironment.getApplication().getString(R.string.home_start_outdated_for, "")
+    fun `no play icon with a plan but no saved intake times, intake times button stays`() {
+        // Décision du porteur (30/11) : « lecture » seulement si plan et horaires enregistrés.
+        show(listOf(withPlan(1), withPlan(2).copy(hasSchedule = false)))
 
-        composeRule.onNode(hasContentDescription(label, substring = true))
-            .assertHeightIsAtLeast(48.dp)
-            .performClick()
-        assertEquals(listOf(5L), scheduled)
-        assertEquals(emptyList<Long>(), started)
+        composeRule.onAllNodes(startButtons).assertCountEquals(1)
+        composeRule.onAllNodesWithText(text(R.string.home_schedule)).assertCountEquals(2)
+    }
+
+    @Test
+    fun `no play icon when intake times are to be recomputed (ticket 023)`() {
+        val outdated = withPlan(5).copy(hasSchedule = false, scheduleOutdated = true)
+        show(listOf(withPlan(1), outdated))
+
+        composeRule.onAllNodes(startButtons).assertCountEquals(1)
+        composeRule.onNodeWithText(text(R.string.home_schedule_outdated)).assertExists()
     }
 
     @Test

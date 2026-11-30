@@ -61,6 +61,8 @@ import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.PlanTemplateRepository
 import app.fuel.data.repository.ProfileRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.feature.fueling.FuelingPlanOps
+import app.fuel.feature.fueling.hasSavedSchedule
 import app.fuel.feature.profile.labelRes
 import app.fuel.feature.session.DeleteSessionDialog
 import app.fuel.feature.session.SessionFormat
@@ -91,13 +93,15 @@ import kotlinx.coroutines.launch
 /**
  * Séance prévue affichée sur l'accueil ; [hasPlan] : un plan de ravito y est déjà enregistré (revue 013, M9) ;
  * [scheduleOutdated] : ses horaires de prises ont été effacés par une modification des besoins (ticket 023) ;
- * [plan] : produits du plan, montrés en icônes sur la carte (ticket 031, CA1).
+ * [plan] : produits du plan, montrés en icônes sur la carte (ticket 031, CA1) ; [hasSchedule] : horaires des prises
+ * enregistrés (ticket 040 : condition de « lecture »).
  */
 data class PlannedSession(
     val session: SessionEntity,
     val hasPlan: Boolean,
     val scheduleOutdated: Boolean = false,
-    val plan: List<PlanPreviewItem> = emptyList()
+    val plan: List<PlanPreviewItem> = emptyList(),
+    val hasSchedule: Boolean = false
 )
 
 /**
@@ -165,12 +169,17 @@ class HomeViewModel(
                         sessionRepository.details(session.id)
                             .map { details ->
                                 val hasPlan = details?.items?.isNotEmpty() == true
+                                // Ticket 040 : même règle que l'écran Horaires (plan de boissons seules : rythme).
+                                val hasSchedule = hasPlan && details != null && runCatching {
+                                    hasSavedSchedule(details, FuelingPlanOps.fromSession(details.items))
+                                }.getOrDefault(details.intakes.isNotEmpty())
                                 PlannedSession(
                                     session,
                                     hasPlan = hasPlan,
                                     // Horaires déjà calculés une fois (intervalle connu), puis effacés (ticket 023).
-                                    scheduleOutdated = hasPlan && details?.intakes?.isEmpty() == true &&
-                                        details.session.intakeIntervalMin != null,
+                                    scheduleOutdated = hasPlan && !hasSchedule &&
+                                        details?.session?.intakeIntervalMin != null,
+                                    hasSchedule = hasSchedule,
                                     plan = details?.items?.let(PlanPreviews::itemsOf).orEmpty()
                                 )
                             }
@@ -478,16 +487,10 @@ private fun PlannedSessionCard(
                     }
                 }
                 if (onStart != null) {
-                    // Ticket 040, CA1 : « lecture » en haut à droite, cible 48 dp, libellé lu avec la séance. Horaires
-                    // effacés par une modification des besoins (023) : « lecture » ouvre les horaires à recalculer
-                    // (puis « Démarrer la séance » de cet écran) et le dit dans son libellé.
-                    val outdated = item.scheduleOutdated
-                    val startAction = stringResource(
-                        if (outdated) R.string.home_start_outdated_for else R.string.home_start_for,
-                        summary
-                    )
+                    // Ticket 040, CA1 : « lecture » en haut à droite, cible 48 dp, libellé lu avec la séance.
+                    val startAction = stringResource(R.string.home_start_for, summary)
                     FilledIconButton(
-                        onClick = { if (outdated) onSchedule(session.id) else onStart(session.id) },
+                        onClick = { onStart(session.id) },
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = palette.primary,
                             contentColor = palette.onPrimary
