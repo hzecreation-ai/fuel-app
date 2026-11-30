@@ -255,7 +255,7 @@ class ProductDuplicateNavigationTest {
     }
 
     @Test
-    fun `home sub-screen left for products, duplicate saved - home tab restores it, a second tap goes home`() {
+    fun `home sub-screen left for products, duplicate saved - home tab goes home at the first tap`() {
         composeRule.setContent { FuelTheme { MainScaffold() } }
         // Sous-écran de l'accueil (« Nouvelle séance », sans modification) quitté par l'onglet Produits.
         composeRule.onNodeWithText(text(R.string.home_new_session)).performClick()
@@ -263,12 +263,22 @@ class ProductDuplicateNavigationTest {
         openAndDuplicate()
         saveCopy()
 
-        // Chaque onglet garde sa pile (`navigateToTab`, `restoreState`) : le premier appui rouvre le sous-écran
-        // laissé dans l'onglet Accueil, onglet Accueil sélectionné ; le second ramène à la racine (BUG-029).
+        // Décision du 30/11 : la pile de l'onglet Accueil n'est pas restaurée, l'accueil s'affiche dès le 1er appui.
         tab(R.string.tab_home).performClick()
-        waitForNoText(text(R.string.products_title))
-        tab(R.string.tab_home).assertIsSelected()
-        composeRule.onNodeWithText(text(R.string.home_title)).assertDoesNotExist()
+        assertHome()
+    }
+
+    @Test
+    fun `home sub-screen left for products - home at the first tap, again after a return to products`() {
+        composeRule.setContent { FuelTheme { MainScaffold() } }
+        composeRule.onNodeWithText(text(R.string.home_new_session)).performClick()
+        waitForNoText(text(R.string.home_title))
+        showProducts()
+
+        tab(R.string.tab_home).performClick()
+        assertHome()
+        // L'onglet Produits garde sa pile : la liste revient, puis Accueil ramène encore à l'accueil.
+        showProducts()
         tab(R.string.tab_home).performClick()
         assertHome()
     }
