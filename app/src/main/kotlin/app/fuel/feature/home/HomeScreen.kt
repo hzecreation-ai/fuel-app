@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -20,8 +21,10 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -315,7 +318,8 @@ fun HomeScreen(
     onEditSession: (Long) -> Unit = {},
     onDeleteSession: (Long) -> Unit = {},
     active: SessionEntity? = null,
-    onOpenLive: (Long) -> Unit = {}
+    onOpenLive: (Long) -> Unit = {},
+    onStartSession: (Long) -> Unit = {}
 ) {
     val palette = LocalFuelPalette.current
     // CA7 : séance dont la suppression attend confirmation (survit à la rotation).
@@ -379,7 +383,9 @@ fun HomeScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(CARD_SPACING)) {
                     SectionHeading(R.string.home_planned_title)
                     planned.forEach { item ->
-                        PlannedSessionCard(item, onCompose, onSchedule, onEditSession) { pendingDelete = it }
+                        // Ticket 040 : « lecture » seulement sur une séance démarrable (CA1, CA5).
+                        val onStart = onStartSession.takeIf { PlannedSessionStart.canStart(item, today) }
+                        PlannedSessionCard(item, onCompose, onSchedule, onEditSession, onStart) { pendingDelete = it }
                     }
                 }
             }
@@ -452,6 +458,7 @@ private fun PlannedSessionCard(
     onCompose: (Long) -> Unit,
     onSchedule: (Long) -> Unit,
     onEdit: (Long) -> Unit,
+    onStart: ((Long) -> Unit)?,
     onDelete: (Long) -> Unit
 ) {
     val resources = LocalResources.current
@@ -479,16 +486,39 @@ private fun PlannedSessionCard(
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.semantics { contentDescription = "$summary. $origin" }
                     )
-                    session.originName?.takeIf { fromIntervals }?.let {
-                        Text(it, style = MaterialTheme.typography.bodyMedium, color = palette.onSurfaceVariant)
+                    // Ticket 040, CA1 : logo d'origine dans la ligne d'information (le coin est pris par « lecture »).
+                    if (fromIntervals) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(top = 4.dp)
+                        ) {
+                            IntervalsLogo(Modifier.size(20.dp))
+                            session.originName?.let {
+                                Text(
+                                    it,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = palette.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 8.dp)
+                                )
+                            }
+                        }
                     }
                 }
-                if (fromIntervals) {
-                    IntervalsLogo(
-                        Modifier
+                if (onStart != null) {
+                    // Ticket 040, CA1 : « lecture » en haut à droite, cible 48 dp, libellé lu avec la séance.
+                    val startAction = stringResource(R.string.home_start_for, summary)
+                    FilledIconButton(
+                        onClick = { onStart(session.id) },
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = palette.primary,
+                            contentColor = palette.onPrimary
+                        ),
+                        modifier = Modifier
                             .padding(start = 8.dp)
-                            .heightIn(max = 24.dp)
-                    )
+                            .size(48.dp)
+                    ) {
+                        Icon(painterResource(R.drawable.ic_play), contentDescription = startAction)
+                    }
                 }
             }
             if (item.hasPlan) {

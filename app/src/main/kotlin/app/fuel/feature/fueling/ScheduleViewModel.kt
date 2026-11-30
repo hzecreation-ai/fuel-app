@@ -85,7 +85,7 @@ data class ScheduleUiState(
 
     /** Des prises, ou au moins une piste hydratation (plan fait seulement de boissons, ticket 028). */
     private val hasSomethingToSave: Boolean
-        get() = schedule?.intakes?.isNotEmpty() == true || hydration?.planned == true
+        get() = DefaultSchedule.hasSomethingToSave(schedule, hydration)
 
     /** Produits que l'on peut ajouter à une prise : les boissons ont leur piste à part (ticket 028, CA2). */
     val addableLines: List<PlanItem> get() = lines.filter { it.drinkVolumeMl == null }
@@ -176,17 +176,13 @@ class ScheduleViewModel(
             return
         }
         val session = details.session
-        val parameters = runCatching {
-            PersistenceJson.decodeFromString(EngineParameters.serializer(), session.paramsJson)
-        }.getOrNull() ?: EngineParameters.DEFAULT
+        val parameters = DefaultSchedule.parametersOf(session)
         scheduler = IntakeScheduler(parameters.schedule)
         hydrationRhythm = HydrationRhythm(parameters.schedule)
         val profile = runCatching { profileRepository.current() }.getOrDefault(UserProfile())
         val profileInterval = profile.reminderIntervalMin
         // Rythme : celui de l'état sauvegardé, sinon celui de la séance, sinon celui du profil (ticket 028, CA3).
-        val rhythm = savedState.get<Int>(KEY_RHYTHM)
-            ?: session.hydrationRhythmMin?.takeIf { it in UserProfile.HYDRATION_RHYTHM_CHOICES_MIN }
-            ?: profile.hydrationRhythmMin
+        val rhythm = savedState.get<Int>(KEY_RHYTHM) ?: DefaultSchedule.rhythmOf(session, profile)
         val lines = FuelingPlanOps.fromSession(details.items)
         val savedRows = details.intakes
         _state.update {
@@ -202,8 +198,7 @@ class ScheduleViewModel(
                 hydration = hydrationOf(lines, session.durationMin.toDouble(), rhythm),
                 editable = session.status == SessionStatus.PLANNED,
                 // Plan fait seulement de boissons : aucune prise, le rythme enregistré vaut horaires enregistrés.
-                hasSaved = savedRows.isNotEmpty() ||
-                    (session.hydrationRhythmMin != null && lines.all { it.drinkVolumeMl != null })
+                hasSaved = DefaultSchedule.hasSaved(details, lines)
             )
         }
         val stored = savedState.get<String>(KEY_SCHEDULE)?.let {
@@ -248,10 +243,9 @@ class ScheduleViewModel(
             }
 
             lines.isNotEmpty() -> {
-                val sessionInterval = session.intakeIntervalMin?.takeIf { inIntervalRange(it, parameters) }
-                _state.update {
-                    it.copy(intervalText = intervalText ?: (sessionInterval ?: profileInterval).toString())
-                }
+                // Même intervalle par défaut que le démarrage depuis l'accueil (ticket 040, CA3).
+                val defaultInterval = DefaultSchedule.intervalOf(session, parameters, profileInterval)
+                _state.update { it.copy(intervalText = intervalText ?: defaultInterval.toString()) }
                 generate(dirty = true)
             }
         }
@@ -261,15 +255,8 @@ class ScheduleViewModel(
     private fun namesOf(lines: List<PlanItem>): Map<String, String> = lines.associate { it.key to it.snapshot.name }
 
     /** Piste hydratation des boissons du plan ; `null` si le moteur la refuse (durée hors bornes). */
-    private fun hydrationOf(lines: List<PlanItem>, durationMinutes: Double, rhythm: Int): HydrationTrack? = (
-        hydrationRhythm.plan(
-            lines.map {
-                it.line
-            },
-            durationMinutes,
-            rhythm.toDouble()
-        ) as? EngineResult.Success
-        )?.value
+    private fun hydrationOf(lines: List<PlanItem>, durationMinutes: Double, rhythm: Int): HydrationTrack? =
+        DefaultSchedule.hydrationOf(hydrationRhythm, lines, durationMinutes, rhythm)
 
     /**
      * Change le rythme de la piste hydratation de la séance (10, 15 ou 20 min) : le débit horaire et le total ne
@@ -349,12 +336,8 @@ class ScheduleViewModel(
         }
         if (state.lines.isEmpty() || state.session == null) return
         // Ticket 028, CA2 : les boissons sortent des créneaux de prise (piste hydratation séparée).
-        val result = scheduler.schedule(
-            lines = state.addableLines.map { it.line },
-            durationMinutes = state.session.durationMin.toDouble(),
-            names = namesOf(state.lines),
-            intervalMinutes = interval.toDouble()
-        )
+        // Même calcul que le démarrage depuis l'accueil (ticket 040, CA3).
+        val result = DefaultSchedule.compute(scheduler, state.lines, state.session.durationMin.toDouble(), interval)
         when (result) {
             is EngineResult.Success -> {
                 restored = emptyMap()
