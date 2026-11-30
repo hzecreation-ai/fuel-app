@@ -1507,3 +1507,22 @@ Suite complète `spotlessCheck lint test assembleDebug` : **verte**, aucun éche
 
 - Aucun essai sur appareil (S25).
 - Captures `docs/captures/042-*.png` à valider par le porteur.
+
+## 31. Accueil : quantité toujours affichée, « ×1 » compris (043) — CA1 à CA4
+
+### 31.1 Cas de test
+
+| ID | Vérification | Moyen | Résultat (30/11/2026) |
+|---|---|---|---|
+| Q-QT1 | 1 unité → `Units(1.0)` (« ×1 ») ; 3 → « ×3 » ; 0,5 → « ×0,5 » | `PlanPreviewTest` | OK |
+| Q-QT2 | Boisson toujours en mL (1 contenant → 500 mL, 0,5 → 250 mL) ; volume nul ou NaN → unités, « ×1 » compris | `PlanPreviewTest`, `PlanPreviewQaTest` | OK |
+| Q-QT3 | Badge « ×1 » visible sous l'icône, boisson « 500 mL » | `HomePlannedCardQaTest` | OK |
+| Q-QT4 | Description d'accessibilité avec « ×1 » pour chaque produit, y compris ceux cachés dans « +N » (12 produits) | `HomePlannedCardTest`, `HomePlannedCardQaTest` | OK |
+| Q-QT5 | 360 dp, 7 produits à ×1 : un badge par icône, « +N » juste, tout sur une ligne, sans débordement | `HomePlannedCardQaTest` (nouveau test) + capture `043-accueil-360dp.png` | OK (4 icônes + « +2 » dans la capture) |
+| Q-QT6 | `PlanQuantity.None` n'est plus utilisé nulle part | `grep` sur `app/`, `data/` et `network/` | OK |
+| Q-QT7 | Mode clair et sombre | captures `043-accueil-clair.png`, `043-accueil-sombre.png` | OK, relues |
+
+### 31.2 Non vérifié
+
+- Aucun essai sur appareil (S25).
+- Captures 043 : validation par le porteur à faire.

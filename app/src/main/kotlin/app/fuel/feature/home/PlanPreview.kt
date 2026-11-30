@@ -33,7 +33,6 @@ import app.fuel.feature.fueling.PlanItem
 import app.fuel.feature.session.SessionFormat
 import app.fuel.ui.components.ProductIconBadge
 import app.fuel.ui.theme.LocalFuelPalette
-import kotlin.math.abs
 
 /**
  * Produit du plan de ravito d'une séance prévue, affiché en icône sur l'accueil (ticket 031, CA1).
@@ -43,26 +42,20 @@ import kotlin.math.abs
  * @property quantity nombre d'unités ; pour une boisson, nombre de contenants (affiché en mL, ticket 028).
  */
 data class PlanPreviewItem(val key: String, val snapshot: ProductSnapshot, val quantity: Double) {
-    /** Quantité affichée dans le badge de l'icône. */
+    /** Quantité affichée dans le badge de l'icône, toujours présente, « ×1 » compris (ticket 043, CA1). */
     val badge: PlanQuantity
         get() {
             val volume = PlanItem.drinkVolumeOf(snapshot)
-            return when {
-                volume != null -> PlanQuantity.Millilitres(Math.round(volume * quantity))
-                abs(quantity - 1.0) < EPSILON -> PlanQuantity.None
-                else -> PlanQuantity.Units(quantity)
+            return if (volume != null) {
+                PlanQuantity.Millilitres(Math.round(volume * quantity))
+            } else {
+                PlanQuantity.Units(quantity)
             }
         }
-
-    private companion object {
-        const val EPSILON = 1e-6
-    }
 }
 
-/** Badge de quantité d'une icône : rien pour une unité, « ×3 » pour des unités, « 750 mL » pour une boisson. */
+/** Badge de quantité d'une icône : « ×1 », « ×3 », « ×0,5 » pour des unités, « 750 mL » pour une boisson (ticket 043). */
 sealed interface PlanQuantity {
-    data object None : PlanQuantity
-
     data class Units(val count: Double) : PlanQuantity
 
     data class Millilitres(val ml: Long) : PlanQuantity
@@ -113,10 +106,9 @@ object PlanPreviews {
     }
 }
 
-/** Texte du badge, `null` sans badge (quantités au centième, comme l'écran de composition). */
+/** Texte du badge (quantités au centième, comme l'écran de composition). */
 @Composable
-private fun PlanQuantity.text(): String? = when (this) {
-    PlanQuantity.None -> null
+private fun PlanQuantity.text(): String = when (this) {
     is PlanQuantity.Units -> stringResource(R.string.home_plan_units, SessionFormat.number(count, 2))
     is PlanQuantity.Millilitres -> stringResource(R.string.fueling_quantity_ml, SessionFormat.number(ml.toDouble()))
 }
@@ -129,10 +121,7 @@ private fun PlanQuantity.text(): String? = when (this) {
  */
 @Composable
 internal fun PlanIconsRow(items: List<PlanPreviewItem>, modifier: Modifier = Modifier) {
-    val parts = items.map { item ->
-        val quantity = item.badge.text()
-        if (quantity == null) item.snapshot.name else "${item.snapshot.name} $quantity"
-    }
+    val parts = items.map { item -> "${item.snapshot.name} ${item.badge.text()}" }
     val description = stringResource(R.string.home_plan_products, parts.joinToString(", "))
     val candidates = items.take(PlanPreviews.MAX_ICONS)
     val badges = candidates.map { it.badge.text() }
@@ -143,9 +132,8 @@ internal fun PlanIconsRow(items: List<PlanPreviewItem>, modifier: Modifier = Mod
         // Largeur de chaque icône, badge compris (texte mesuré sans le composer : rien d'invisible dans l'arbre).
         val widths = with(density) {
             badges.map { badge ->
-                val badgeWidth = badge?.let {
-                    measurer.measure(it, badgeStyle, maxLines = 1).size.width + (BADGE_PADDING * 2).roundToPx()
-                } ?: 0
+                val badgeWidth =
+                    measurer.measure(badge, badgeStyle, maxLines = 1).size.width + (BADGE_PADDING * 2).roundToPx()
                 maxOf(ICON_SIZE.roundToPx(), badgeWidth)
             }
         }
@@ -188,22 +176,20 @@ private fun MoreChip(hidden: Int) {
 
 /** Icône d'un produit et, dessous, son badge de quantité [quantity] (chevauche le bas de la pastille). */
 @Composable
-private fun PlanIcon(item: PlanPreviewItem, quantity: String?, style: TextStyle) {
+private fun PlanIcon(item: PlanPreviewItem, quantity: String, style: TextStyle) {
     val palette = LocalFuelPalette.current
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         ProductIconBadge(item.snapshot.displayIcon, item.snapshot.accent, contentDescription = null, size = ICON_SIZE)
-        if (quantity != null) {
-            Text(
-                quantity,
-                style = style,
-                color = palette.onPrimary,
-                maxLines = 1,
-                modifier = Modifier
-                    .offset(y = (-BADGE_OVERLAP))
-                    .background(palette.primary, RoundedCornerShape(10.dp))
-                    .padding(horizontal = BADGE_PADDING)
-            )
-        }
+        Text(
+            quantity,
+            style = style,
+            color = palette.onPrimary,
+            maxLines = 1,
+            modifier = Modifier
+                .offset(y = (-BADGE_OVERLAP))
+                .background(palette.primary, RoundedCornerShape(10.dp))
+                .padding(horizontal = BADGE_PADDING)
+        )
     }
 }
 

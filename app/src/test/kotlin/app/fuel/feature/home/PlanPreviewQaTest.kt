@@ -72,7 +72,7 @@ class PlanPreviewQaTest {
         assertEquals(PlanQuantity.Millilitres(500), PlanPreviewItem("d", drink, 1.0).badge)
         assertEquals(PlanQuantity.Millilitres(250), PlanPreviewItem("d", drink, 0.5).badge)
         assertEquals(PlanQuantity.Units(2.0), PlanPreviewItem("d", drink.copy(volumeMl = 0.0), 2.0).badge)
-        assertEquals(PlanQuantity.None, PlanPreviewItem("d", drink.copy(volumeMl = Double.NaN), 1.0).badge)
+        assertEquals(PlanQuantity.Units(1.0), PlanPreviewItem("d", drink.copy(volumeMl = Double.NaN), 1.0).badge)
         // Volume renseigné sur un produit qui n'est pas une boisson : compté en unités.
         assertEquals(PlanQuantity.Units(2.0), PlanPreviewItem("g", gel.copy(volumeMl = 60.0), 2.0).badge)
     }

@@ -115,17 +115,20 @@ class HomePlannedCardQaTest {
         assertTrue(moreExists(7))
         val description = composeRule.onNodeWithContentDescription("Gel 12", substring = true)
             .fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString()
-        assertTrue(description, (1..12).all { description.contains("Gel $it,") || description.endsWith("Gel $it") })
+        assertTrue(
+            description,
+            (1..12).all { description.contains("Gel $it ×1,") || description.endsWith("Gel $it ×1") }
+        )
     }
 
     @Test
-    fun `a drink shows its volume in mL even for one container, a single unit has no badge`() {
+    fun `043 a drink shows its volume in mL even for one container, a single unit shows x1`() {
         val plan = listOf(PlanPreviewItem("p1", drink, 1.0), PlanPreviewItem("p2", gel, 1.0))
         show(listOf(PlannedSession(session(1), hasPlan = true, plan = plan)))
 
         composeRule.onNodeWithText(text(R.string.fueling_quantity_ml, "500"), useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithText("×1", useUnmergedTree = true).assertDoesNotExist()
-        composeRule.onNodeWithContentDescription(text(R.string.home_plan_products, "Boisson iso 500 mL, Gel citron"))
+        composeRule.onNodeWithText("×1", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithContentDescription(text(R.string.home_plan_products, "Boisson iso 500 mL, Gel citron ×1"))
             .assertExists()
     }
 
@@ -213,6 +216,23 @@ class HomePlannedCardQaTest {
         val icons = composeRule.onAllNodes(iconNodes, useUnmergedTree = true).fetchSemanticsNodes()
         val more = composeRule.onNodeWithText("+1", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         assertTrue("$more sous ${icons.first().boundsInRoot}", more.top < icons.first().boundsInRoot.bottom)
+    }
+
+    /** Ticket 043 (CA2) : avec un badge « ×1 » sous chaque icône, la rangée tient sur une ligne et « +N » est juste. */
+    @Test
+    fun `043 on a 360 dp screen every icon shows x1 and plus N stays right and on the line`() {
+        show(listOf(PlannedSession(session(1), hasPlan = true, plan = plan(7))))
+
+        val icons = composeRule.onAllNodes(iconNodes, useUnmergedTree = true).fetchSemanticsNodes()
+        val badges = composeRule.onAllNodesWithText("×1", useUnmergedTree = true).fetchSemanticsNodes()
+        assertEquals(icons.size, badges.size)
+        assertTrue(moreExists(7 - icons.size))
+        val root = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+        val more = composeRule.onNodeWithText("+${7 - icons.size}", useUnmergedTree = true).fetchSemanticsNode()
+            .boundsInRoot
+        val top = icons.first().boundsInRoot
+        assertTrue("$more sur la ligne de $top", more.top < top.bottom && more.right <= root.right)
+        (icons + badges).forEach { assertTrue("${it.boundsInRoot} dans $root", it.boundsInRoot.right <= root.right) }
     }
 
     @Test
