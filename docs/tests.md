@@ -1455,3 +1455,27 @@ Suite complète `spotlessCheck lint test assembleDebug` : verte (détail dans la
 
 - Aucun essai sur appareil (S25).
 - Réacceptation de l'avertissement santé (`HealthDisclaimer.CURRENT_VERSION` non incrémentée) : à trancher par le porteur.
+## 30. Écran bloqué et indicateur pendant « Calculer » (BUG-054) — CA1 à CA5
+
+Stratégie : la météo est simulée par une barrière (`CompletableDeferred`), ce qui retient le calcul aussi longtemps que voulu. Les règles sont vérifiées sur le ViewModel (Room en mémoire) et à l'écran (`NewSessionRoute`, Robolectric). Le retour système passe par l'`OnBackPressedDispatcher` réel.
+
+Tests du développeur : `CalculatingLockTest` (7 cas), `CalculatingScreenTest` (3 cas), `CalculatingCaptureTest` (captures).
+Tests ajoutés par la QA : `app/src/test/kotlin/app/fuel/feature/session/CalculatingQaTest.kt` (8 cas).
+
+### 27.1 Cas automatiques
+
+| Id | Cas | Attendu | Statut |
+|---|---|---|---|
+| Q-CL01 | modification d'une séance enregistrée avec 2 prises (023), durée changée, « Calculer » pendant la météo, puis retour | écran quitté, aucun résultat, séance et horaires identiques en base, pas de confirmation affichée | passe |
+| Q-CL02 | même séance, calcul mené à terme puis « Enregistrer » | « Supprimer » ignoré pendant le calcul ; résultat avec la prévision attendue ; confirmation avant d'effacer les horaires, horaires intacts avant la confirmation | passe |
+| Q-CL03 | calcul annulé par le retour puis relancé aussitôt (même ViewModel) | le nouveau calcul reste bloqué jusqu'à son résultat | passe |
+| Q-CL04 | séance Intervals.icu choisie dans la liste (météo en cours), « Calculer », puis « Utiliser la FTP » et saisie | ignorés ; une seule requête météo ; résultat d'origine Intervals.icu (CA4) | passe |
+| Q-CL05 | retour **système** pendant le calcul | une seule sortie, calcul annulé, rien en base | passe |
+| Q-CL06 | résultat ouvert depuis l'accueil (022) : retour système depuis le détail, puis depuis le résultat | détail → résultat ; résultat → sortie du parcours (avant BUG-054, le retour système ne faisait rien : le test échoue sur l'ancien code) | passe |
+| Q-CL07 | 022, « Modifier les paramètres », « Calculer », retour système | retour au formulaire (022 CA3b), pas de sortie | passe |
+| Q-CL08 | rotation (recréation de l'écran, même ViewModel) pendant le calcul | indicateur « Calcul en cours » toujours affiché et inactif, champs inactifs ; puis résultat | passe |
+
+Suite complète `spotlessCheck lint test assembleDebug` : **verte**. 1 246 tests, 36 ignorés.
+
+### 27.2 Non vérifié / à faire
+- Essai sur le S25 : réseau lent ou mode avion, option « Ne pas conserver les activités », lisibilité de l'indicateur animé en plein soleil.

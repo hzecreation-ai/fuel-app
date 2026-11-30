@@ -97,6 +97,8 @@ data class SessionEditUi(
  * @property weather état de « Récupérer la météo » (ticket 011) ; non sauvegardé (rien à restaurer).
  * @property weatherAvailable bouton météo proposé (fournisseur et localisation branchés).
  * @property autoCalculating calcul direct d'une séance Intervals.icu en cours (météo puis calcul, ticket 022).
+ * @property calculating « Calculer » en cours (attente de la météo puis calcul, BUG-054) : écran bloqué, bouton
+ * remplacé par l'indicateur de chargement. Non sauvegardé : après la mort du processus, l'écran n'est jamais bloqué.
  * @property pristineForm saisie de référence (ouverture ou dernier enregistrement) pour [hasUnsavedChanges].
  * @property openedOnResult parcours ouvert directement sur le résultat (ticket 022, CA3) : le retour depuis le
  * résultat quitte le parcours, tant que « Modifier les paramètres » n'a pas été utilisé.
@@ -117,6 +119,7 @@ data class NewSessionUiState(
     val weatherAvailable: Boolean = false,
     val intervals: IntervalsUi = IntervalsUi(),
     val autoCalculating: Boolean = false,
+    val calculating: Boolean = false,
     val openedOnResult: Boolean = false,
     val edit: SessionEditUi = SessionEditUi(),
     val pristineForm: SessionForm? = null
@@ -199,6 +202,9 @@ class NewSessionViewModel(
 
     /** Relance de la météo après un changement de départ ou de durée (BUG-033 CA3). */
     private var weatherRefresh: Job? = null
+
+    /** « Calculer » en attente de la météo (BUG-054) : annulé par le retour. */
+    private var calculationJob: Job? = null
 
     /** Fenêtre (départ + durée) de la dernière récupération tentée (BUG-045). */
     private var lastFetchWindowKey: String? = null
@@ -396,6 +402,8 @@ class NewSessionViewModel(
     }
 
     fun edit(transform: (SessionForm) -> SessionForm) {
+        // Écran bloqué pendant le calcul (BUG-054) : la saisie ne change plus sous le calcul.
+        if (_state.value.calculating) return
         _state.update { state ->
             state.form?.let { state.copy(form = transform(it).dropStalePlannedWork(), engineErrors = emptyList()) }
                 ?: state
@@ -406,24 +414,48 @@ class NewSessionViewModel(
 
     fun selectSport(sport: Sport) = edit { it.withSport(sport, _state.value.hasFtp) }
 
-    /** Calcule ; passe au résultat si la saisie est valide, sinon affiche les erreurs et désigne le premier champ. */
+    /**
+     * Calcule ; passe au résultat si la saisie est valide, sinon affiche les erreurs et désigne le premier champ.
+     *
+     * BUG-054 : un seul calcul à la fois. Quand il faut d'abord attendre la météo, [NewSessionUiState.calculating]
+     * bloque l'écran jusqu'au résultat ou aux erreurs ; [back] l'annule sans rien enregistrer.
+     */
     fun calculate() {
+        val current = _state.value
+        if (current.calculating || current.autoCalculating || current.form == null) return
         // Décision du porteur (BUG-044) : départ ou durée modifiés ⇒ prévision du nouveau créneau, puis calcul.
         // Une récupération en cours est attendue ; hors ligne, une seule tentative par fenêtre (BUG-045).
-        if (_state.value.weather != WeatherFetch.Loading && !needsWeatherRefresh()) {
+        if (current.weather != WeatherFetch.Loading && !needsWeatherRefresh()) {
             calculate(silent = false)
             return
         }
         weatherRefresh?.cancel()
         weatherRefresh = null
-        viewModelScope.launch {
-            _state.first { it.weather != WeatherFetch.Loading }
-            if (needsWeatherRefresh()) {
-                fetchWeather()
+        _state.update { it.copy(calculating = true) }
+        calculationJob = viewModelScope.launch {
+            try {
                 _state.first { it.weather != WeatherFetch.Loading }
+                if (needsWeatherRefresh()) {
+                    startWeatherFetch()
+                    _state.first { it.weather != WeatherFetch.Loading }
+                }
+                calculate(silent = false)
+            } finally {
+                // Fin, erreur ou annulation : l'écran est toujours débloqué, sauf si un calcul plus récent a pris
+                // le relais (revue BUG-054).
+                if (calculationJob === coroutineContext[Job]) {
+                    calculationJob = null
+                    _state.update { it.copy(calculating = false) }
+                }
             }
-            calculate(silent = false)
         }
+    }
+
+    /** Retour pendant le calcul (BUG-054) : plus de résultat ni d'erreur à venir ; rien n'est enregistré. */
+    private fun cancelCalculation() {
+        calculationJob?.cancel()
+        calculationJob = null
+        _state.update { it.copy(calculating = false) }
     }
 
     private fun calculate(silent: Boolean) {
@@ -436,6 +468,7 @@ class NewSessionViewModel(
             val errors = (outcome as? SessionOutcome.Invalid)?.errors.orEmpty()
             _state.update {
                 it.copy(
+                    calculating = false,
                     showErrors = true,
                     engineErrors = errors,
                     firstErrorField = form.firstErrorField(errors),
@@ -452,6 +485,8 @@ class NewSessionViewModel(
         val start = form.startAtMillis(clock.instant(), clock.zone) ?: clock.millis()
         _state.update {
             it.copy(
+                // Résultat et déblocage dans la même mise à jour : jamais de formulaire bloqué sur le résultat.
+                calculating = false,
                 showErrors = false,
                 engineErrors = emptyList(),
                 firstErrorField = null,
@@ -468,8 +503,12 @@ class NewSessionViewModel(
         persist()
     }
 
-    /** Retour dans le parcours ; `false` si on est déjà sur la saisie (l'appelant quitte l'écran). */
+    /**
+     * Retour dans le parcours ; `false` si on est déjà sur la saisie (l'appelant quitte l'écran). Pendant le calcul
+     * (BUG-054), le calcul est d'abord annulé : l'écran est quitté sans résultat ni enregistrement.
+     */
     fun back(): Boolean {
+        if (_state.value.calculating) cancelCalculation()
         if (_state.value.intervals.listOpen) {
             closeIntervals()
             return true
@@ -567,7 +606,7 @@ class NewSessionViewModel(
 
     /** « Supprimer la séance » : demande confirmation ; seulement pour une séance enregistrée. */
     fun requestDelete() {
-        if (_state.value.savedRecord == null) return
+        if (_state.value.savedRecord == null || _state.value.calculating) return
         _state.update { it.copy(edit = it.edit.copy(confirmDelete = true)) }
         persist()
     }
@@ -607,6 +646,7 @@ class NewSessionViewModel(
      */
     fun openIntervals() {
         val repository = upcomingWorkouts ?: return
+        if (_state.value.calculating) return
         _state.update { it.copy(intervals = it.intervals.copy(listOpen = true)) }
         viewModelScope.launch { repository.refresh(force = false) }
     }
@@ -648,6 +688,7 @@ class NewSessionViewModel(
 
     /** Profil sans FTP : adopte celle d'Intervals.icu (`icu_ftp`), puis ré-applique la séance (IF utilisable). */
     fun useIntervalsFtp() {
+        if (_state.value.calculating) return
         val workout = _state.value.intervals.applied ?: return
         val ftp = workout.ftpWatts ?: return
         viewModelScope.launch {
@@ -662,9 +703,14 @@ class NewSessionViewModel(
 
     /**
      * « Récupérer la météo » : à appeler une fois la permission de localisation approximative accordée
-     * (sinon [onLocationPermissionDenied]). Sans effet pendant un chargement.
+     * (sinon [onLocationPermissionDenied]). Sans effet pendant un chargement, ni pendant le calcul (BUG-054).
      */
     fun fetchWeather() {
+        if (_state.value.calculating) return
+        startWeatherFetch()
+    }
+
+    private fun startWeatherFetch() {
         val provider = weatherProvider ?: return
         val location = locationProvider ?: return
         val form = _state.value.form ?: return
