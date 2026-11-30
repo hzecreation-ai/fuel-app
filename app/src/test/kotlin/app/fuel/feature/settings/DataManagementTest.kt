@@ -149,6 +149,14 @@ class DataManagementTest {
     }
 
     @Test
+    fun `delete all also cancels the pending test alarm (review minor 6)`() {
+        controller.scheduleTest()
+        assertEquals(1, alarms.size)
+        runBlocking { management.wipeAll() }
+        assertTrue(alarms.isEmpty())
+    }
+
+    @Test
     fun `delete all without a running session works too`() {
         runBlocking {
             profiles.update { UserProfile(mainSport = Sport.TRAIL, disclaimerAcceptedVersion = 1) }
