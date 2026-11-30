@@ -17,7 +17,9 @@ fun ProposalIssue.textRes(): Int = when (this) {
     ProposalIssue.CARB_TARGET_ABOVE_SOFT_CAP -> R.string.proposal_issue_carb_target_above_soft_cap
     ProposalIssue.NO_DRINK_FAVORITE -> R.string.proposal_issue_no_drink_favorite
     ProposalIssue.WATER_TARGET_NOT_REACHED -> R.string.proposal_issue_water_target_not_reached
+    ProposalIssue.WATER_ABOVE_TARGET -> R.string.proposal_issue_water_above_target
     ProposalIssue.SODIUM_TARGET_NOT_REACHED -> R.string.proposal_issue_sodium_target_not_reached
+    ProposalIssue.NO_SODIUM_FAVORITE -> R.string.proposal_issue_no_sodium_favorite
     ProposalIssue.UNIT_LIMIT_REACHED -> R.string.proposal_issue_unit_limit_reached
 }
 
@@ -25,6 +27,10 @@ fun ProposalIssue.textRes(): Int = when (this) {
 fun ProposalIssue.formatArgs(p: EngineParameters = EngineParameters.DEFAULT): List<String> = when (this) {
     ProposalIssue.CARB_TARGET_NOT_REACHED, ProposalIssue.CARB_TARGET_ABOVE_SOFT_CAP ->
         listOf(SessionFormat.number(p.composition.carbsSoftCapGramsPerHour))
+
+    // BUG-042 : le pas d'une boisson (250 mL) explique l'écart d'eau.
+    ProposalIssue.WATER_TARGET_NOT_REACHED, ProposalIssue.WATER_ABOVE_TARGET ->
+        listOf(SessionFormat.number(p.composition.drinkStepMl))
 
     else -> emptyList()
 }

@@ -122,11 +122,26 @@ enum class ProposalIssue {
     /** Une cible d'eau existe mais aucun favori n'apporte d'eau. */
     NO_DRINK_FAVORITE,
 
-    /** Eau hors de ± 10 % (unités trop grosses, plafond conseillé ou glucides des boissons). */
+    /**
+     * Eau sous la cible − 10 % : 250 mL de plus éloigneraient de la cible ou dépasseraient un plafond (eau conseillée,
+     * glucides ou sodium des boissons).
+     */
     WATER_TARGET_NOT_REACHED,
 
-    /** Sodium sous la cible et aucun favori ne permet de le compléter. */
+    /**
+     * Eau au-dessus de la cible + 10 %, sous le plafond conseillé : les boissons se comptent par 250 mL et c'est la
+     * quantité la plus proche de la cible (BUG-042).
+     */
+    WATER_ABOVE_TARGET,
+
+    /**
+     * Sodium sous la cible alors que des favoris en contiennent : en ajouter éloignerait de la cible ou dépasserait
+     * un plafond (BUG-042 ; sans aucun favori salé, c'est [NO_SODIUM_FAVORITE]).
+     */
     SODIUM_TARGET_NOT_REACHED,
+
+    /** Sodium sous la cible et aucun favori ne contient de sodium (BUG-042). */
+    NO_SODIUM_FAVORITE,
 
     /** Nombre maximal d'unités atteint. */
     UNIT_LIMIT_REACHED

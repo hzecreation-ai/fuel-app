@@ -249,16 +249,25 @@ class PlanComposerQaTest {
                 if (water.status != GaugeStatus.IN_RANGE && water.targetTotal > 0.0) {
                     val explained = listOf(
                         ProposalIssue.WATER_TARGET_NOT_REACHED,
+                        ProposalIssue.WATER_ABOVE_TARGET,
                         ProposalIssue.NO_DRINK_FAVORITE,
                         ProposalIssue.UNIT_LIMIT_REACHED
                     )
                     assertTrue(explained.any { it in p.issues }, why)
                 }
+                // BUG-042 : une raison n'est donnée que si elle est vraie (sens de l'écart, favori salé ou non).
+                val below = ProposalIssue.WATER_TARGET_NOT_REACHED in p.issues
+                val above = ProposalIssue.WATER_ABOVE_TARGET in p.issues
+                if (water.status != GaugeStatus.BELOW) assertFalse(below, why)
+                if (water.status != GaugeStatus.ABOVE) assertFalse(above, why)
                 val sodium = p.evaluation.gauge(Nutrient.SODIUM)!!
+                val noSalt = favorites.none { it.sodiumMg > 0.0 }
                 if (sodium.status == GaugeStatus.BELOW) {
-                    val explained = listOf(ProposalIssue.SODIUM_TARGET_NOT_REACHED, ProposalIssue.UNIT_LIMIT_REACHED)
-                    assertTrue(explained.any { it in p.issues }, why)
+                    val reason =
+                        if (noSalt) ProposalIssue.NO_SODIUM_FAVORITE else ProposalIssue.SODIUM_TARGET_NOT_REACHED
+                    assertTrue(reason in p.issues || ProposalIssue.UNIT_LIMIT_REACHED in p.issues, why)
                 }
+                if (!noSalt) assertFalse(ProposalIssue.NO_SODIUM_FAVORITE in p.issues, why)
             }
         }
 
@@ -403,7 +412,8 @@ class PlanComposerQaTest {
                 listOf(
                     ProposalIssue.NO_DRINK_FAVORITE,
                     ProposalIssue.NO_CARB_FAVORITE,
-                    ProposalIssue.SODIUM_TARGET_NOT_REACHED
+                    // BUG-042 : aucun favori ne contient de sodium (raison exacte, plus « cible non atteinte »).
+                    ProposalIssue.NO_SODIUM_FAVORITE
                 ),
                 p.issues
             )

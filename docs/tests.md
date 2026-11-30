@@ -515,7 +515,7 @@ favoris (référence, gels seuls, boissons seules, gros produits, très petits p
 | Q-P02 | totaux = somme des lignes (glucides, eau, sodium, fructose, glucose) ; débits = totaux / durée ; évaluation = `evaluate(lignes)` | passe |
 | Q-P03 | aucune sortie NaN ni infinie ; quantités entières > 0 ; ≤ 200 unités | passe |
 | Q-P04 | statut de jauge cohérent avec prévu / cible ± 10 % (bornes incluses, cible 0) ; 1 ou 3 jauges | passe |
-| Q-P05 | toute cible glucides / eau / sodium non atteinte est expliquée (`ProposalIssue`) ; jamais `CARB_TARGET_NOT_REACHED` si la jauge est dans la cible | passe |
+| Q-P05 | toute cible glucides / eau / sodium non atteinte est expliquée (`ProposalIssue`) ; jamais `CARB_TARGET_NOT_REACHED` si la jauge est dans la cible ; raisons vraies : eau sous / au-dessus selon la jauge, `NO_SODIUM_FAVORITE` seulement sans favori salé (BUG-042) | passe |
 | Q-P06 | déterministe ; mêmes quantités si l'ordre des favoris est inversé ; lignes dans l'ordre des favoris | passe |
 | Q-P07 | cible atteignable (produit de 1 g) ⇒ jauge glucides dans la cible, aucun échec | passe |
 | Q-P08 | glucides proposés ≤ 120 g/h | **échoue — BUG-006** (`@Disabled`) |
@@ -526,7 +526,7 @@ favoris (référence, gels seuls, boissons seules, gros produits, très petits p
 
 | Id | Cas | Attendu |
 |---|---|---|
-| Q-L01 | aucun favori, avec hydratation | `NO_DRINK_FAVORITE`, `NO_CARB_FAVORITE`, `SODIUM_TARGET_NOT_REACHED` |
+| Q-L01 | aucun favori, avec hydratation | `NO_DRINK_FAVORITE`, `NO_CARB_FAVORITE`, `NO_SODIUM_FAVORITE` (BUG-042) |
 | Q-L02 | favoris : id vide, NaN, sodium négatif, eau ∞, ratio NaN, id en double ; durée −1, cible −∞ | les 8 erreurs ensemble, sans doublon |
 | Q-L03 | durée NaN / ∞ / −∞, cible ∞ / −0,1, quantité ±∞ / −0,0001 ; bornes pile (1 000 unités, 48 h, produit 500 g / 5 000 mg / 3 000 mL / ratio 2) | erreurs typées ; bornes acceptées |
 | Q-L04 | durée des cibles ≠ durée de l'estimation hydratation | 1e-7 h toléré ; 1e-5 h ⇒ `TARGET_DURATION_MISMATCH` |

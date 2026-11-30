@@ -102,7 +102,9 @@
     <string name="proposal_issue_carb_target_not_reached">Glucides hors de la cible à ± 10 %% : unités trop grosses, ou plafond atteint (%1$s g/h, eau, sodium).</string>
     <string name="proposal_issue_carb_target_above_soft_cap">Ta cible dépasse %1$s g/h : la proposition s\'arrête à %1$s g/h.</string>
     <string name="proposal_issue_no_drink_favorite">Aucun de tes favoris n\'est une boisson : mets une boisson en favori pour couvrir l\'eau.</string>
-    <string name="proposal_issue_water_target_not_reached">Eau hors de la cible à ± 10 % : bidons trop gros, plafond conseillé ou glucides des boissons.</string>
-    <string name="proposal_issue_sodium_target_not_reached">Sodium sous la cible : aucun favori ne permet de le compléter.</string>
+    <string name="proposal_issue_water_target_not_reached">Eau sous la cible : %1$s mL de boisson en plus t\'éloigneraient de la cible ou dépasseraient un plafond (eau, glucides, sodium).</string>
+    <string name="proposal_issue_water_above_target">Eau un peu au-dessus de la cible : les boissons se comptent par %1$s mL, c\'est la quantité la plus proche.</string>
+    <string name="proposal_issue_sodium_target_not_reached">Sodium sous la cible : avec tes favoris, plus de sel t\'éloignerait de la cible ou dépasserait un plafond.</string>
+    <string name="proposal_issue_no_sodium_favorite">Aucun de tes favoris ne contient de sodium : mets une pastille de sel ou une boisson salée en favori.</string>
     <string name="proposal_issue_unit_limit_reached">Nombre maximal de produits atteint pour la proposition.</string>
 </resources>
