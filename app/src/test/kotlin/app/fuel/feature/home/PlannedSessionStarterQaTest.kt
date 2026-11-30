@@ -46,7 +46,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -206,7 +205,6 @@ class PlannedSessionStarterQaTest {
         assertEquals(id, runBlocking { sessions.activeSession() }!!.id)
     }
 
-    @Ignore("BUG-052")
     @Test
     fun `concurrent double tap - the second tap must not rewrite the intakes of the running session`() {
         val id = planned()
@@ -222,7 +220,8 @@ class PlannedSessionStarterQaTest {
             assertEquals(SessionStatus.RUNNING, session(id).status)
 
             gate.complete(Unit)
-            withTimeout(5_000) { second.await() }
+            // Pas de message d'échec (BUG-052, cas B) : la séance en cours est simplement rouverte.
+            assertEquals(StartResult.Started, withTimeout(5_000) { second.await() })
 
             // Les rappels programmés portent les identifiants des prises (`i<id>`) : ils doivent rester valides.
             assertEquals(

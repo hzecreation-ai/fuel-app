@@ -430,14 +430,14 @@ class ScheduleViewModel(
         viewModelScope.launch {
             var done = false
             try {
-                sessionRepository.replaceSchedule(
+                // Séance démarrée entre-temps (BUG-052) : rien d'écrit, signalé comme un échec d'écriture.
+                done = sessionRepository.replaceSchedule(
                     sessionId,
                     lines.map { it.toPlannedItem() },
                     intakes,
                     schedule.intervalMinutes.roundToInt(),
                     state.rhythm
                 )
-                done = true
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

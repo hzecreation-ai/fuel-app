@@ -3,6 +3,7 @@ package app.fuel.feature.home
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.repository.SessionRepository
 import app.fuel.feature.fueling.DefaultScheduleWriter
+import app.fuel.feature.fueling.ScheduleReadiness
 import app.fuel.reminders.StartResult
 import java.time.Instant
 import java.time.LocalDate
@@ -27,7 +28,9 @@ object PlannedSessionStart {
  *
  * - CA4 : une autre séance déjà en cours ou en pause ⇒ [StartResult.OtherActive], sans rien écrire ni démarrer ;
  * - CA3 : horaires des prises absents ⇒ échéancier par défaut enregistré d'abord ([DefaultScheduleWriter], même
- *   calcul que l'écran Horaires), sinon horaires enregistrés gardés ; refus du moteur ⇒ [StartResult.NotStartable].
+ *   calcul que l'écran Horaires), sinon horaires enregistrés gardés ; refus du moteur ⇒ [StartResult.NotStartable] ;
+ * - BUG-052 (double appui) : l'écriture des horaires revérifie le statut dans sa transaction ; une séance démarrée
+ *   entre-temps n'est pas réécrite et le contrôleur décide (même séance ⇒ rouverte, sans message d'échec).
  */
 class PlannedSessionStarter(
     private val sessions: SessionRepository,
@@ -40,7 +43,11 @@ class PlannedSessionStarter(
             // Séance déjà démarrée (double appui) : le contrôleur la rouvre simplement.
             return if (active.id == sessionId) startLive(sessionId) else StartResult.OtherActive(active.id)
         }
-        if (!schedules.ensureSaved(sessionId)) return StartResult.NotStartable
-        return startLive(sessionId)
+        return when (schedules.ensureSaved(sessionId)) {
+            ScheduleReadiness.REFUSED -> StartResult.NotStartable
+
+            // Démarrée entre-temps (ou par un autre appui) : `start` la rouvre si c'est elle, sous son verrou.
+            ScheduleReadiness.READY, ScheduleReadiness.NOT_PLANNED -> startLive(sessionId)
+        }
     }
 }

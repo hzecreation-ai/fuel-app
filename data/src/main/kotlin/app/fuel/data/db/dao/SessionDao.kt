@@ -209,7 +209,8 @@ abstract class SessionDao {
 
     /**
      * Horaires des prises enregistrés avec leur intervalle (ticket 014, BUG-027) et le rythme de la piste
-     * hydratation (ticket 028), atomiquement.
+     * hydratation (ticket 028), atomiquement. Seulement pour une séance `DRAFT`/`PLANNED` (BUG-052 : une séance
+     * démarrée entre-temps garde ses prises, sur lesquelles ses rappels sont programmés) ; `false` sinon.
      */
     @Transaction
     open suspend fun replaceSchedule(
@@ -218,10 +219,13 @@ abstract class SessionDao {
         intakes: List<Pair<Int?, ScheduledIntakeEntity>>,
         intervalMinutes: Int?,
         hydrationRhythmMinutes: Int? = null
-    ) {
+    ): Boolean {
+        val status = getSession(sessionId)?.status ?: return false
+        if (status !in EDITABLE_SESSION_STATUSES) return false
         replacePlan(sessionId, items, intakes)
         updateIntakeInterval(sessionId, intervalMinutes)
         updateHydrationRhythm(sessionId, hydrationRhythmMinutes)
+        return true
     }
 
     /**

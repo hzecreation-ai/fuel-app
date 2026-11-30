@@ -69,6 +69,21 @@ object DefaultSchedule {
         schedule?.intakes?.isNotEmpty() == true || hydration?.planned == true
 }
 
+/** Issue de [DefaultScheduleWriter.ensureSaved]. */
+enum class ScheduleReadiness {
+    /** Horaires enregistrés (déjà, ou à l'instant) : la séance peut démarrer. */
+    READY,
+
+    /**
+     * La séance n'est plus `PLANNED` (démarrée entre-temps par un autre appui, BUG-052) : rien n'est écrit, le
+     * démarrage décide (séance rouverte, autre séance en cours, ou séance non démarrable).
+     */
+    NOT_PLANNED,
+
+    /** Séance introuvable, sans plan, ou échéancier refusé par le moteur (l'écran Horaires en montrerait la raison). */
+    REFUSED
+}
+
 /**
  * Ticket 040, CA3 : avant un démarrage depuis l'accueil, enregistre l'échéancier **par défaut** d'une séance prévue
  * qui a un plan mais pas encore d'horaires, exactement comme l'écran « Horaires des prises » à son ouverture suivie
@@ -78,16 +93,13 @@ class DefaultScheduleWriter(
     private val sessionRepository: SessionRepository,
     private val profileRepository: ProfileRepository
 ) {
-    /**
-     * `true` : la séance a des horaires enregistrés (déjà, ou à l'instant) ; `false` : séance introuvable, pas au
-     * statut `PLANNED`, sans plan, ou échéancier refusé par le moteur (l'écran Horaires en montrerait la raison).
-     */
-    suspend fun ensureSaved(sessionId: Long): Boolean {
-        val details = sessionRepository.getDetails(sessionId) ?: return false
+    suspend fun ensureSaved(sessionId: Long): ScheduleReadiness {
+        val details = sessionRepository.getDetails(sessionId) ?: return ScheduleReadiness.REFUSED
         val session = details.session
-        if (session.status != SessionStatus.PLANNED || details.items.isEmpty()) return false
+        if (session.status != SessionStatus.PLANNED) return ScheduleReadiness.NOT_PLANNED
+        if (details.items.isEmpty()) return ScheduleReadiness.REFUSED
         val lines = FuelingPlanOps.fromSession(details.items)
-        if (DefaultSchedule.hasSaved(details, lines)) return true
+        if (DefaultSchedule.hasSaved(details, lines)) return ScheduleReadiness.READY
         val parameters = DefaultSchedule.parametersOf(session)
         val profile = runCatching { profileRepository.current() }.getOrDefault(UserProfile())
         val interval = DefaultSchedule.intervalOf(session, parameters, profile.reminderIntervalMin)
@@ -96,16 +108,18 @@ class DefaultScheduleWriter(
         val schedule = (
             DefaultSchedule.compute(IntakeScheduler(parameters.schedule), lines, duration, interval)
                 as? EngineResult.Success
-            )?.value ?: return false
+            )?.value ?: return ScheduleReadiness.REFUSED
         val hydration = DefaultSchedule.hydrationOf(HydrationRhythm(parameters.schedule), lines, duration, rhythm)
-        if (!DefaultSchedule.hasSomethingToSave(schedule, hydration)) return false
-        sessionRepository.replaceSchedule(
+        if (!DefaultSchedule.hasSomethingToSave(schedule, hydration)) return ScheduleReadiness.REFUSED
+        // BUG-052 : la transaction revérifie le statut ; une séance démarrée entre la lecture et l'écriture (double
+        // appui) garde ses prises, sur lesquelles ses rappels sont déjà programmés.
+        val saved = sessionRepository.replaceSchedule(
             sessionId,
             lines.map { it.toPlannedItem() },
             ScheduleMapping.toPlannedIntakes(schedule, lines),
             schedule.intervalMinutes.roundToInt(),
             rhythm
         )
-        return true
+        return if (saved) ScheduleReadiness.READY else ScheduleReadiness.NOT_PLANNED
     }
 }

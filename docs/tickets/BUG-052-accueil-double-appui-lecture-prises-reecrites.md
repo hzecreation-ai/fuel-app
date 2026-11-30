@@ -1,6 +1,6 @@
 # BUG-052 — Accueil : double appui rapide sur ▶, prises de la séance en cours réécrites ou message d'échec
 
-- **Statut** : ouvert. Trouvé en revue + QA du ticket 040 le 30/11/2026, sur `feature/040-lancer-seance-depuis-accueil` (15f4ec8).
+- **Statut** : corrigé (ticket 040, 30/11/2026). Trouvé en revue + QA du ticket 040 le 30/11/2026, sur `feature/040-lancer-seance-depuis-accueil` (15f4ec8).
 - **Gravité** : mineure (fenêtre de temps étroite : deux appuis à quelques millisecondes, ou au moment exact où le premier démarrage s'écrit ; mais conséquence silencieuse pendant la séance : rappels perdus).
 - **Lié à** : ticket 040 (CA2, CA3), ticket 015 (rappels).
 
@@ -31,3 +31,9 @@ Sérialiser le démarrage depuis l'accueil : par exemple, enregistrer l'échéan
 
 ## Test
 `app/src/test/kotlin/app/fuel/feature/home/PlannedSessionStarterQaTest.kt` › `concurrent double tap - the second tap must not rewrite the intakes of the running session` (`@Ignore("BUG-052")`), à réactiver après correction.
+
+## Correction (développeur, 30/11/2026)
+- `SessionDao.replaceSchedule` (transaction) revérifie le statut : hors `DRAFT`/`PLANNED`, rien n'est écrit et l'appel rend `false` (`SessionRepository.replaceSchedule` aussi). Une séance démarrée entre la lecture et l'écriture garde donc ses prises et ses rappels. `ScheduleViewModel.save` traite ce refus comme un échec d'écriture.
+- `DefaultScheduleWriter.ensureSaved` rend une issue (`ScheduleReadiness`) : `READY`, `NOT_PLANNED` (séance plus `PLANNED`, ou écriture refusée), `REFUSED` (sans plan, moteur). `PlannedSessionStarter` ne rend `NotStartable` que pour `REFUSED` ; pour `NOT_PLANNED`, il laisse `LiveSessionController.start` décider sous son verrou (même séance ⇒ `Started`, rouverte sans message d'échec : cas B).
+- Pas de verrou commun autour de `ensureSaved` + `start` : la vérification atomique dans la transaction suffit (le contrôleur passe la séance à `RUNNING` avant de charger les prises : une écriture concurrente a lieu soit avant, et les rappels visent les nouvelles prises, soit après, et elle est refusée).
+- Tests : `PlannedSessionStarterQaTest` › `concurrent double tap…` réactivé, avec en plus « 2e appui ⇒ `Started` » ; `SessionUpdateTest` › `intake times are not replaced once the session is running or done` (data).
