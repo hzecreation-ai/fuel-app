@@ -2,6 +2,12 @@ package app.fuel.feature.home
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.DropdownMenu
@@ -17,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -28,7 +35,7 @@ data class HomeAddItem(@StringRes val labelRes: Int, @DrawableRes val iconRes: I
 
 /**
  * Éléments du menu « + » (CA3) : une liste, pour en ajouter d'autres plus tard sans refonte. Pour l'instant
- * « Séance » seulement, qui mène au même écran que « Nouvelle séance » des accès rapides (CA2).
+ * « Séance » seulement, qui mène au même écran que le bouton « Nouvelle séance » de l'accueil (CA2).
  */
 fun homeAddItems(onNewSession: () -> Unit): List<HomeAddItem> = listOf(
     HomeAddItem(R.string.home_add_session, R.drawable.ic_session, onNewSession)
@@ -76,5 +83,30 @@ fun HomeAddButton(items: List<HomeAddItem>, modifier: Modifier = Modifier) {
 
 private val MIN_ITEM_HEIGHT = 48.dp
 
-/** Marge basse de la liste de l'accueil : le bouton (56 dp) et ses marges (16 dp) ne masquent rien (CA1). */
-internal val HOME_FAB_CLEARANCE = 88.dp
+/** Durée de l'apparition ou de la disparition du « + » (ticket 038, CA2 : animation courte). */
+internal const val ADD_BUTTON_ANIMATION_MS = 150
+
+/**
+ * Ticket 038, CA2 : le « + » n'est affiché que si « Nouvelle séance » est connu et hors de la zone affichée. Tant que
+ * le bouton n'est pas encore placé (`null`), le « + » reste masqué : sur un accueil court, il n'apparaît jamais.
+ */
+internal fun isAddButtonShown(newSessionVisible: Boolean?): Boolean = newSessionVisible == false
+
+/** Partie visible d'un élément (bornes déjà rognées par ses parents, dont la zone de défilement) : non vide. */
+internal fun Rect.isPartlyShown(): Boolean = width > 0f && height > 0f
+
+/**
+ * « + » de l'accueil affiché ou masqué selon [shown] (ticket 038), par un fondu et une mise à l'échelle courts.
+ * [shown] est lu ici seulement : un changement ne recompose que ce bouton, pas tout l'accueil.
+ */
+@Composable
+fun ContextualHomeAddButton(shown: () -> Boolean, items: List<HomeAddItem>, modifier: Modifier = Modifier) {
+    AnimatedVisibility(
+        visible = shown(),
+        enter = fadeIn(tween(ADD_BUTTON_ANIMATION_MS)) + scaleIn(tween(ADD_BUTTON_ANIMATION_MS)),
+        exit = fadeOut(tween(ADD_BUTTON_ANIMATION_MS)) + scaleOut(tween(ADD_BUTTON_ANIMATION_MS)),
+        modifier = modifier
+    ) {
+        HomeAddButton(items)
+    }
+}

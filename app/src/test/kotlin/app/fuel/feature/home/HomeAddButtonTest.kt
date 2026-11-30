@@ -21,7 +21,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-/** Ticket 033 : bouton flottant « + » de l'accueil et son menu. */
+/** Ticket 033 : bouton flottant « + » de l'accueil et son menu (accueil long : le « + » est affiché, ticket 038). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp")
 class HomeAddButtonTest {
@@ -32,7 +32,7 @@ class HomeAddButtonTest {
 
     private fun show(onNewSession: () -> Unit = {}) {
         composeRule.setContent {
-            FuelTheme { HomeScreen(onNewSession = onNewSession) }
+            FuelTheme { HomeScreen(onNewSession = onNewSession, planned = LONG_HOME_PLANNED) }
         }
     }
 
@@ -116,11 +116,4 @@ class HomeAddButtonTest {
 
     /** Fenêtre du menu ouvert (popup Compose). */
     private fun popup() = windowRootViews().single { it.javaClass.name.contains("Popup") }
-
-    @Test
-    fun `quick access new session button is still there`() {
-        show()
-
-        composeRule.onNodeWithText(text(R.string.home_new_session)).assertHasClickAction()
-    }
 }

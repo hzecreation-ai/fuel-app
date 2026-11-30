@@ -30,11 +30,14 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -276,7 +279,7 @@ class HomeViewModel(
 }
 
 /**
- * Actions de la section « Séances à venir » et des accès rapides ; vides par défaut (tests des autres sections).
+ * Actions de la section « Séances à venir » ; vides par défaut (tests des autres sections).
  *
  * @property onOpen appui sur une séance : séance existante (CA4), résultat calculé (CA3) ou formulaire (CA3c).
  * @property onConnect « Connecter Intervals.icu » / « Vérifier la clé » : Réglages › Intervals.icu.
@@ -286,17 +289,16 @@ data class HomeActions(
     val onRefresh: () -> Unit = {},
     /** « Tout voir » du bandeau : planning de la semaine (ticket 026). */
     val onSeeAll: () -> Unit = {},
-    val onConnect: () -> Unit = {},
-    val onOpenProducts: () -> Unit = {},
-    val onOpenHistory: () -> Unit = {}
+    val onConnect: () -> Unit = {}
 )
 
 /**
  * Accueil (architecture §7, maquette 022, revu au ticket 031) : séances à venir Intervals.icu en vignettes (026,
  * sans calcul affiché), séances prévues avec les icônes de leur plan ou l'invitation « Composer le ravito » et leur
- * origine, modèles, puis accès rapides (« Nouvelle séance », produits, historique). Tirer pour rafraîchir recharge
- * les séances Intervals.icu. La séance en cours (ticket 015) vient en tête. Bouton flottant « + » en bas à droite
- * (ticket 033).
+ * origine, modèles, puis le bouton « Nouvelle séance » (ticket 038 : plus d'accès rapides, produits et historique
+ * passent par les onglets). Tirer pour rafraîchir recharge les séances Intervals.icu. La séance en cours (ticket 015)
+ * vient en tête. Bouton flottant « + » en bas à droite (ticket 033), masqué tant que « Nouvelle séance » est visible
+ * (ticket 038).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -318,6 +320,9 @@ fun HomeScreen(
     val palette = LocalFuelPalette.current
     // CA7 : séance dont la suppression attend confirmation (survit à la rotation).
     var pendingDelete by rememberSaveable { mutableStateOf<Long?>(null) }
+    // Ticket 038, CA2 : visibilité de « Nouvelle séance » dans la zone affichée (null tant qu'il n'est pas placé).
+    // Écrire la même valeur à chaque image du défilement n'invalide rien : seul un changement recompose le « + ».
+    var newSessionVisible by remember { mutableStateOf<Boolean?>(null) }
     pendingDelete?.let { id ->
         DeleteSessionDialog(
             onConfirm = {
@@ -335,13 +340,14 @@ fun HomeScreen(
             .background(palette.background)
     ) {
         // Ticket 031, CA2 : marges 16 dp, 24 dp entre sections, 12 dp entre cartes (principes.md) ; ordre : séance en
-        // cours (ticket 015), séances Intervals.icu en vignettes, séances prévues, modèles, accès rapides.
+        // cours (ticket 015), séances Intervals.icu en vignettes, séances prévues, modèles, « Nouvelle séance » (038).
+        // Ticket 038, CA3 : marge basse de 16 dp seulement, le « + » étant masqué quand le bas de l'accueil s'affiche.
         Column(
             verticalArrangement = Arrangement.spacedBy(SECTION_SPACING),
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = HOME_FAB_CLEARANCE)
+                .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -367,7 +373,7 @@ fun HomeScreen(
             // Ticket 015 : séance en cours en tête (031, CA2).
             active?.let { LiveSessionCard(it, onOpenLive) }
             if (upcoming.available) {
-                UpcomingSection(upcoming, actions, onNewSession, today)
+                UpcomingSection(upcoming, actions, today)
             }
             if (planned.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(CARD_SPACING)) {
@@ -383,15 +389,38 @@ fun HomeScreen(
                     templates.forEach { template -> TemplateCard(template, onNewSessionFromTemplate) }
                 }
             }
-            QuickAccess(actions, onNewSession)
+            NewSessionButton(
+                onNewSession,
+                Modifier.onGloballyPositioned { newSessionVisible = it.boundsInWindow().isPartlyShown() }
+            )
         }
-        // Ticket 033 : bouton flottant « + » en bas à droite, sur l'accueil uniquement.
-        HomeAddButton(
+        // Ticket 033 : bouton flottant « + » en bas à droite, sur l'accueil uniquement ; ticket 038 : masqué tant que
+        // « Nouvelle séance » est visible. L'état n'est lu que dans ce bouton, seul recomposé à chaque changement.
+        ContextualHomeAddButton(
+            shown = { isAddButtonShown(newSessionVisible) },
             items = homeAddItems(onNewSession),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(16.dp)
         )
+    }
+}
+
+/**
+ * « Nouvelle séance » en fin d'accueil (maquette 022 ; tickets 031 et 038, CA1) : bouton plein vert sapin de 56 dp,
+ * pleine largeur.
+ */
+@Composable
+private fun NewSessionButton(onNewSession: () -> Unit, modifier: Modifier = Modifier) {
+    val palette = LocalFuelPalette.current
+    Button(
+        onClick = onNewSession,
+        colors = ButtonDefaults.buttonColors(containerColor = palette.primary, contentColor = palette.onPrimary),
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+    ) {
+        Text(stringResource(R.string.home_new_session))
     }
 }
 

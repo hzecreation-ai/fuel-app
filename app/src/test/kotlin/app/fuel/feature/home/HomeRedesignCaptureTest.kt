@@ -32,7 +32,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Captures du ticket 031 (`docs/captures/031-accueil-*.png`) : accueil réaliste en clair et en sombre, 2 séances
- * Intervals.icu en vignettes, 2 séances prévues (l'une avec un plan de 6 produits, l'autre sans plan), accès rapides.
+ * Intervals.icu en vignettes, 2 séances prévues (l'une avec un plan de 6 produits, l'autre sans plan),
+ * « Nouvelle séance ».
  * Données inventées, aucun appel réseau. L'écran réel est posé dans une `Surface` (barre du bas) : idem ici.
  * Ignoré sauf si `FUEL_CAPTURES_DIR` est définie.
  */

@@ -141,7 +141,7 @@ class HomePlannedCardQaTest {
     }
 
     @Test
-    fun `without any planned session the section is hidden and quick access stays reachable`() {
+    fun `without any planned session the section is hidden and new session stays reachable`() {
         show(emptyList())
 
         composeRule.onNodeWithText(text(R.string.home_planned_title)).assertDoesNotExist()
@@ -150,8 +150,6 @@ class HomePlannedCardQaTest {
             .performScrollTo()
             .assertHasClickAction()
             .assertHeightIsAtLeast(48.dp)
-        composeRule.onNodeWithText(text(R.string.home_quick_products)).assertHeightIsAtLeast(48.dp)
-        composeRule.onNodeWithText(text(R.string.home_quick_history)).assertHeightIsAtLeast(48.dp)
     }
 
     @Test

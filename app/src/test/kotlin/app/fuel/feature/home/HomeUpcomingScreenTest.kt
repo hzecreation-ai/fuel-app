@@ -3,6 +3,7 @@ package app.fuel.feature.home
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -234,10 +235,12 @@ class HomeUpcomingScreenTest {
     }
 
     @Test
-    fun `empty week`() {
+    fun `empty week shows its text without a new session link`() {
         show(UpcomingUi(available = true, connected = true, loaded = true))
 
         composeRule.onNodeWithText(text(R.string.upcoming_empty)).assertIsDisplayed()
+        // Ticket 038, décision du porteur (30/11) : seul le bouton « Nouvelle séance » de fin d'accueil reste.
+        composeRule.onAllNodesWithText(text(R.string.home_new_session)).assertCountEquals(1)
     }
 
     @Test
