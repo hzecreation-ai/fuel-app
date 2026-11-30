@@ -20,6 +20,19 @@
 
 Toutes les paires texte/fond dépassent **4,5:1 (AA texte normal)** ; la plupart dépassent 7:1 (AAA). Mode **Séance en cours** : fond `#000000` pur (OLED, économie batterie, 21:1 avec le blanc).
 
+### Couleurs d'accent des icônes de produits (tickets 032 et 035)
+
+Quatre accents servent à distinguer deux produits du même type (`ProductAccent`). Ce sont des **teintes décoratives, sans signification d'état** : ni l'ambre « ravito », ni « sous la cible », ni « erreur » n'en font partie (décision du porteur du 30/11/2026, ticket 035, qui a remplacé l'ocre et le rouge du ticket 032). Le pictogramme est dessiné dans la teinte, sur une pastille de la même teinte à 14 % d'opacité.
+
+| Accent | Clair | / carte | / fond | / pastille (carte · fond) | Sombre | / carte | / fond | / pastille (carte · fond) |
+|---|---|---|---|---|---|---|---|---|
+| Vert (défaut) = primary | `#1F5F4A` | 7,5 | 7,1 | 6,1 · 5,7 | `#7FD6B4` | 9,8 | 11,0 | 7,2 · 8,3 |
+| **Bleu canard** (`TEAL`, ex-`OCHRE`) | `#00677F` | 6,5 | 6,1 | 5,2 · 4,9 | `#6FCFEA` | 9,5 | 10,7 | 7,0 · 8,1 |
+| **Prune** (`PLUM`, ex-`RED`) | `#7B3A6E` | 7,9 | 7,4 | 6,3 · 5,9 | `#DDA6E0` | 8,5 | 9,6 | 6,4 · 7,5 |
+| Ardoise = onSurfaceVariant | `#4A524E` | 8,1 | 7,6 | 6,5 · 6,1 | `#B5BDB8` | 8,8 | 9,9 | 6,6 · 7,7 |
+
+Exigences : ≥ 3:1 pour le pictogramme sur la carte et sur le fond, ≥ 4,5:1 sur la pastille teintée ; toutes tenues (vérifiées par `ProductAccentColorTest`). Bleu canard (teinte ≈ 191° en clair, 193° en sombre) et prune (≈ 312° / 297°) restent à plus de 30° de teinte du vert, de l'ambre « ravito », de « sous la cible » et de « erreur ». Le nom du produit accompagne toujours la pastille.
+
 **Règle couleur** : une couleur n'est jamais le seul porteur d'information — toujours doublée d'une icône et/ou d'un mot (« sous la cible », « OK », « au-dessus »).
 
 ## Typographie (Roboto / Roboto Flex, chiffres tabulaires `fontFeatureSettings = "tnum"`)

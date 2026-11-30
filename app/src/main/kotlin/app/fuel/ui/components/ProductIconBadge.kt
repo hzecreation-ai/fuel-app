@@ -64,24 +64,25 @@ fun ProductIcon.labelRes(): Int = when (this) {
 @StringRes
 fun ProductAccent.labelRes(): Int = when (this) {
     ProductAccent.GREEN -> R.string.product_accent_green
-    ProductAccent.OCHRE -> R.string.product_accent_ochre
-    ProductAccent.RED -> R.string.product_accent_red
+    ProductAccent.TEAL -> R.string.product_accent_teal
+    ProductAccent.PLUM -> R.string.product_accent_plum
     ProductAccent.SLATE -> R.string.product_accent_slate
 }
 
 /**
  * Couleur de l'accent dans la palette validée (`docs/design/principes.md`), en clair comme en sombre ; `null` = vert.
  * Contraste ≥ 4,5:1 sur la pastille teintée, ≥ 6:1 sur la surface (au-delà des 3:1 demandés pour un pictogramme).
+ * Bleu canard et prune sont des teintes propres aux icônes, sans signification d'état (ticket 035).
  */
 fun ProductAccent?.color(palette: FuelPalette): Color = when (this ?: ProductAccent.GREEN) {
     ProductAccent.GREEN -> palette.primary
-    ProductAccent.OCHRE -> palette.belowTarget
-    ProductAccent.RED -> palette.error
+    ProductAccent.TEAL -> palette.iconTeal
+    ProductAccent.PLUM -> palette.iconPlum
     ProductAccent.SLATE -> palette.onSurfaceVariant
 }
 
 /** Opacité du disque de fond, teinté de l'accent (l'icône pleine reste lisible dessus). */
-private const val BACKGROUND_ALPHA = 0.14f
+internal const val BACKGROUND_ALPHA = 0.14f
 
 /**
  * Pastille ronde de l'icône d'un produit (ticket 032), à réutiliser partout où un produit apparaît (liste, ravito,
