@@ -21,6 +21,11 @@ Rendre l'appli plus agréable, lisible et cohérente, en particulier pendant l'e
 - [ ] Lisibilité en extérieur : contrastes WCAG AA vérifiés, tailles de texte, cibles ≥ 48 dp.
 - [ ] Revue d'originalité avant publication (ENF-12).
 
+## Préparation (01/12/2026)
+Ticket reporté par le porteur. Pour qu'une refonte future reste fluide, voir l'**ADR 009** (`docs/decisions/009-interface-remplacable.md`, statut proposé) :
+- règles R1 à R5 pour tous les nouveaux tickets : pas de couleur ni de taille de texte en dur dans `feature/`, composants maison pour ce qui se répète, écrans sans logique, ViewModels sans Android, tests indépendants du style ;
+- préparation P1 (un seul thème de couleurs, effet visible, taille S), P2 (jetons typographie et dimensions, S), P3 (petit kit de composants maison, S à M), P4 (garde-fou automatique, optionnel, XS). Ces chantiers sont à transformer en tickets après validation du porteur.
+
 ## Critères d'acceptation
 - [ ] Maquettes ou captures avant/après validées par le porteur avant implémentation.
 - [ ] Mode clair et sombre conformes, contrastes AA, aucune régression des tests UI existants.
