@@ -114,6 +114,6 @@
     <string name="proposal_issue_unit_limit_reached">Nombre maximal de produits atteint pour la proposition.</string>
     <!-- Ticket 050 : la proposition n'utilise pas plus que le stock. -->
     <string name="proposal_issue_stock_insufficient">Stock insuffisant : tes produits en stock ne suffisent pas pour atteindre ta cible. La proposition n\'utilise que ce que tu as en stock.</string>
-    <string name="proposal_issue_stock_insufficient_products">Stock insuffisant pour atteindre ta cible : il ne te reste pas assez de %1$s. La proposition n\'utilise que ce que tu as en stock.</string>
+    <string name="proposal_issue_stock_insufficient_products">Stock insuffisant pour atteindre ta cible (produits en cause : %1$s). La proposition n\'utilise que ce que tu as en stock.</string>
     <string name="list_and">%1$s et %2$s</string>
 </resources>

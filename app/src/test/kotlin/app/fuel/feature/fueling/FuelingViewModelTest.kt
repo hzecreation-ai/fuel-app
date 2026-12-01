@@ -283,7 +283,7 @@ class FuelingViewModelTest {
             stockShortNames = soldOut.stockShortNames
         )
         assertEquals(
-            "Stock insuffisant pour atteindre ta cible : il ne te reste pas assez de Gel compté. " +
+            "Stock insuffisant pour atteindre ta cible (produits en cause : Gel compté). " +
                 "La proposition n'utilise que ce que tu as en stock.",
             text
         )
