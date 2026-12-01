@@ -88,3 +88,21 @@ Branche `feature/059-kit-formes-nutriments-jauges`. Fichiers neufs uniquement da
 1. `./gradlew :app:testDebugUnitTest --tests "app.fuel.ui.components.*"`.
 2. Générer les captures (commande ci-dessus) et comparer avant / après.
 3. Sur le S25 : onglet Produits (boisson en arche, pastille de sel en gemme, gel en fleur) et Composer le ravito.
+
+## Revue + QA (01/12/2026)
+Verdict : **à corriger avant le merge** (un bug majeur, BUG-104) ; le reste est conforme. Détail des cas : `docs/tests.md` §51.
+
+### Revue
+- Conforme aux spécifications : tracés de la fleur et de la gemme identiques caractère par caractère au §1.4, arche `RoundedCornerShape(50, 50, 14, 14)`, sans `MaterialShapes` ni dépendance ; tailles 36 / 44 / 56 / 92 / 116 et jauge 100 avec liseré à 115 % (§1.5) ; couleurs choisies par le sens (R2), aucune couleur en dur hors du thème ; logique dans des fonctions pures (R3).
+- Nutriment principal : règles du PO appliquées dans l'ordre, bornes 5 g / 100 mg justes ; un gel saisi sans glucides mais à ≥ 100 mg de sodium devient une gemme (règle 3 lue littéralement, « autre type ») : conforme au tableau.
+- Jauge : niveau plafonné, débord seulement à l'état `Above` choisi par l'appelant (tolérance hors du composant, comme demandé) ; chiffre dessiné deux fois et découpé au niveau, copie du dessous hors de l'arbre ; animation `tween(300 ms × échelle système)` (0 ms si « Supprimer les animations »). L'échelle est lue une fois par contexte (`remember`) : un changement du réglage n'est pris qu'à la recréation de l'activité (acceptable).
+- Hypothèses : paramètre `nutrient` en dernier avec fleur par défaut : sûr pour les appels existants (signature et sémantique inchangées, tests de la pastille verts sans modification) ; **effet visible** à faire valider par le porteur : une boisson reste une fleur sur l'accueil, la frise, la séance en cours et un appel des horaires jusqu'aux tickets 063, 067, 069, 070. `Hero` en clair (forme encre, chiffre citron) : cohérent avec « le citron n'est jamais posé sur une surface claire », à confirmer par le designer. `OnAmber` : contraste 10,1 (sombre) et 6,3 (clair). Noms `ic_gauge_*` / `ic_nutrient_*` : clairs.
+- BUG-101 (U+202F → U+00A0) : sûr. Remplacement à l'affichage seulement, longueur du texte inchangée, idempotent ; les appelants continuent de formater en français. Conséquence pour les tickets d'écran : un test qui cherche le chiffre d'un badge ou d'une jauge doit chercher la version élargie (`NutrientKit.widenThousands(format(...))`), pas la sortie brute du format. La phrase d'état reste celle de l'appelant (non élargie) : l'appelant doit séparer nombre et unité par U+00A0 (sinon « Manque 500 / mL » à la ligne, visible dans la capture à 100 %).
+- Mineur, non corrigé : `spotlessApply` remet les constantes d'espace en caractères littéraux invisibles ; leurs points de code sont désormais vérifiés par un test.
+
+### QA
+- CA1 à CA4, CA6, CA7 : OK. CA5 (200 %) : OK, y compris avec des valeurs d'ultra (« 12 500 / 18 000 mL »).
+- **BUG-104** (majeure) : entre 100 et 130 % de police (jauge encore « dans la forme »), « / 1 500 mL » et « / 1 250 mg » sont rognés par la forme (« ml », « mç ») ; la pastille d'état touche le chiffre « 1 400 ». Tests `@Ignore("BUG-104 …")` dans `NutrientKitComposeQaTest`, capture `059-kit-clair-130.png`. Correctif à décider avec le designer (pas un défaut « sûr » à corriger en QA).
+- Tests ajoutés : `NutrientKitQaTest` (8, JVM), `NutrientKitComposeQaTest` (7 dont 2 ignorés pour BUG-104), variante 130 % du catalogue (`NutrientKitCaptureTest`).
+- Non vérifié : rendu et animation sur le S25, accord du porteur sur les captures avant / après.
+- Build : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` vert (appli 1 145 tests dont 67 ignorés, données 158, moteur 439, 0 échec). Fusion avec develop (061) : aucun conflit de code ; conflit textuel attendu en fin de `docs/tests.md` (§50 de develop et §51 ici) : garder les deux sections dans l'ordre.

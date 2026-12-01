@@ -44,7 +44,7 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * Catalogue du ticket 059 (`docs/captures/059-kit-*.png`, non versionnées) : formes de 16 à 116 dp, badges dans
  * chaque variante et taille, jauges dans chaque état, pastilles de produit par type. En clair, en sombre, à 100 % et
- * 200 % de police (écran de 360 dp). Données inventées. Ignoré sauf si `FUEL_CAPTURES_DIR` est définie.
+ * 200 % de police, plus 130 % en clair (écran de 360 dp). Données inventées. Ignoré sauf si `FUEL_CAPTURES_DIR` est définie.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -64,7 +64,10 @@ class NutrientKitCaptureTest {
         LIGHT("clair", false, 1f),
         DARK("sombre", true, 1f),
         LIGHT_200("clair-200", false, 2f),
-        DARK_200("sombre-200", true, 2f)
+        DARK_200("sombre-200", true, 2f),
+
+        // QA 059 : dernière échelle où le chiffre reste dans la forme (débords contre les bords de la forme).
+        LIGHT_130("clair-130", false, 1.3f)
     }
 
     private fun save(name: String) {
