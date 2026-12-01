@@ -1814,3 +1814,30 @@ Stratégie :
 - BUG-078 corrigé : Q-SK11 réactivé ; mort du processus couverte par `ProductStockTest` (sans action, puis avec « + N »).
 - Import borné à 10 000 (`StockBackupTest`) ; « + N » au-delà de 10 000 refusé avec un message, −1 inactif sur un produit non suivi ou à 0, +1 et « + N » inactifs au plafond (`ProductStockScreenTest`).
 - BUG-079 corrigé : `TabStackQaTest` sur horloge fixe (midi du jour).
+
+## 40. Proposition limitée au stock (050) — revue et QA
+
+Stratégie :
+- moteur : cas ciblés et propriétés sur 1 200 tirages (graine 5050) où **tous** les produits peuvent avoir un stock, boissons et pastilles comprises, en demi-unités ;
+- appli : vraie base Room en mémoire et vraie séance vélo de 2 h (cibles glucides, eau, sodium) ; captures Robolectric du motif.
+
+### 40.1 Cas de test
+
+| ID | Vérification | Moyen | Résultat (01/12/2026) |
+|---|---|---|---|
+| Q-050-1 | Gel, barre, pastille tous à 0 : plan vide, `STOCK_INSUFFICIENT` en tête, pas de raison glucides, 3 produits cités dans l'ordre ; « aucune boisson » et « sodium sous la cible » (vraie aussi sans limite : 600 mg sur 765) gardées | `ProposalStockQaTest` | OK |
+| Q-050-1b | Barre salée en stock 2, pastille à 0 (le plan sans limite dépasse la cible sodium) : motif stock attendu, pas de raison sodium fausse | `ProposalStockQaTest` (`@Disabled`) | **KO** ⇒ BUG-080 |
+| Q-050-2 | Solides épuisés, boisson non suivie : la boisson reste, n'est jamais citée | `ProposalStockQaTest` | OK |
+| Q-050-3 | Pastille suivie (stock 1, 1,9, 0) : jamais au-delà, glucides et eau inchangés, pastille citée | `ProposalStockQaTest` | OK |
+| Q-050-4 | Plan mixte gel limité à 2 + boisson sans limite | `ProposalStockQaTest` | OK |
+| Q-050-5 | Propriété : stock jamais dépassé (boissons et pastilles comprises), unités entières pour les solides | `ProposalStockQaTest` | OK |
+| Q-050-6 | Propriété : motif stock toujours en tête, sans doublon ; un nutriment sous la cible a toujours une raison ; une raison retirée l'est seulement si le plan sans limite atteint la zone | `ProposalStockQaTest` | OK |
+| Q-050-7 | Appli : pastille suivie (stock 1 puis 1,9) : 1 pastille, motif et nom cités, stock inchangé après proposition | `FuelingStockProposalQaTest` | OK |
+| Q-050-8 | Appli : gel en stock 2 + boisson (stock saisi ignoré à l'enregistrement) : gel × 2, boisson complète, jamais citée, stock inchangé | `FuelingStockProposalQaTest` | OK |
+| Q-050-9 | Appli : 3 favoris à 0 : plan vide, 3 noms joints « A, B et C », effacés par « Réinitialiser » | `FuelingStockProposalQaTest` | OK |
+| Q-050-10 | Capture : motif à 3 noms longs, 100 % / 200 %, clair / sombre | `FuelingStockCaptureTest` (`FUEL_CAPTURES_DIR`) | OK (retour à la ligne correct) |
+| Q-050-11 | `spotlessCheck lint test assembleDebug :engine:jacocoTestCoverageVerification` | Gradle | OK : engine 363 tests (1 ignoré), app 949 (52 ignorés), 0 échec ; couverture 98,5 % |
+
+### 40.2 Non vérifié
+- Aucun essai sur le S25.
+- Élision « de » / « d' » devant un nom à voyelle : constatée à la lecture, sans test (BUG-081, formulation à trancher par le PO).

@@ -65,3 +65,36 @@ Aujourd'hui, « Proposer un plan » ignore le stock : le moteur ne le connaît p
 2. Mets ce stock à 1 : une seule Protein bar X proposée, les barres nature complètent.
 3. Vide le champ stock (non suivi) : plan identique à celui de BUG-042, sans motif stock.
 4. Vérifie qu'une boisson favorite est toujours proposée normalement, et qu'une proposition ne fait pas baisser le stock (seules les prises « Pris » le font).
+
+## Revue et QA (qa, 01/12/2026)
+
+**Verdict : à reprendre (mineur)** — le stock n'est jamais dépassé et la non-régression est tenue ; un cas de motif faux (BUG-080, moyenne) et une faute d'élision (BUG-081, mineure) à corriger ou à arbitrer avant clôture.
+
+### Revue de code
+- **Limite jamais dépassée** : le seul point d'ajout du moteur est `ProposalState.fill` (`PlanComposer.kt:506`), filtré par `inStock` (`:496`). Eau, glucides, pastilles, les 5 essais BUG-042 et la boucle « chaque solide en premier » passent tous par là : OK. `restore()` ne réinitialise que les compteurs, la limite est relue à chaque pas : OK.
+- **Stock fractionnaire** : `(n + 1) × pas ≤ limite` ⇒ 2,5 donne 2, 1,9 donne 1 (pastille) : OK. Négatif / NaN ⇒ 0 : OK.
+- **Boissons et non suivis** : `FuelingPlanOps.stockLimits` ne garde que `Stock.tracks` (jamais une boisson) et un stock renseigné : OK. La boisson n'est jamais citée (Q-050-2, Q-050-8).
+- **Motif `STOCK_INSUFFICIENT`** : en tête, les raisons habituelles retirées seulement si le plan sans limite atteint la zone : cohérent dans les cas testés (dont les 1 200 tirages de Q-050-6 : tout nutriment sous la cible garde une raison). **Défaut** : `PlanComposer.kt:336` exige que le plan sans limite soit « plus proche » de la cible ; s'il la dépasse largement (barres salées), le manque n'est pas attribué au stock et « plus de sel t'éloignerait de la cible » s'affiche à tort ⇒ **BUG-080**.
+- **Produits cités** : ordre des favoris, c'est-à-dire de la bibliothèque (alphabétique), pas l'ordre de création : à savoir pour la recette.
+- **Non-régression** : sans limite, un seul calcul, chemin identique (`plan()` = ancien corps) ; tests BUG-042 / BUG-030 / propriétés verts sans modification : OK.
+- **Performance** : double calcul seulement si au moins un favori proposé a un stock suivi ; coût négligeable (suite moteur de 363 tests en quelques secondes, dont 2 × 1 200 et 3 × 1 500 tirages).
+- **`ENGINE_VERSION`** (avis) : rester à 5 est conforme à l'ADR 006 (incrément au changement d'une valeur par défaut ; aucun paramètre ni formule d'évaluation changé, le stock n'est pas enregistré dans la séance). Nuance : la version 4 (BUG-033) avait été incrémentée pour une entrée facultative ajoutée ; suggestion non bloquante : ajouter une ligne à l'historique d'`EngineInfo.kt` disant que le ticket 050 n'incrémente pas, et pourquoi.
+- **Textes** : tutoyés ; « pas assez de » sans élision devant une voyelle (« de Isostar ») ⇒ **BUG-081**.
+- Aucune mention d'IA dans le code, les textes ni les messages de commit.
+
+### QA
+- `./gradlew spotlessCheck lint test assembleDebug :engine:jacocoTestCoverageVerification` : **vert** (avant et après ajout des tests QA). `:engine` : 363 tests, 1 ignoré (BUG-080), 0 échec ; couverture des instructions 98,5 % (15 771 / 16 014). `:app` : 949 tests, 52 ignorés (captures sans `FUEL_CAPTURES_DIR`, `@Ignore` antérieurs), 0 échec.
+- Tests ajoutés : `engine/.../composition/ProposalStockQaTest.kt` (Q-050-1 à 6), `app/.../fueling/FuelingStockProposalQaTest.kt` (Q-050-7 à 9), `app/.../fueling/FuelingStockCaptureTest.kt` (captures). Détail dans `docs/tests.md`, section 40.
+- Captures `docs/captures/050-qa-motif-stock-{100,200}-{clair,sombre}.png` (dossier ignoré par git) : motif citant 3 produits aux noms longs, retour à la ligne correct à 100 % et 200 %, rien de coupé.
+
+| CA | Résultat |
+|---|---|
+| CA1 limite jamais dépassée, 0 jamais proposé | OK (P-050-1, Q-050-5 avec boissons et pastilles limitées) |
+| CA2 complément par les autres favoris | OK (tests du développeur, Q-050-2, Q-050-4, Q-050-8) |
+| CA3 motif dédié, tutoyé, vrai | **Partiel** : OK dans les cas courants ; faux / absent si le plan sans limite dépasse la cible sodium (BUG-080) ; élision (BUG-081) |
+| CA4 stock du moment, aucune réservation | OK (stock relu après proposition, Q-050-7 et 8) |
+| CA5 non-régression, `ENGINE_VERSION` | OK ; version 5 gardée, conforme à l'ADR 006 |
+| CA6 tests, couverture ≥ 90 % | OK (98,5 %) |
+
+### Non vérifié
+- Aucun essai sur le S25 (étapes « Comment tester ») : vérifié en Robolectric seulement.
