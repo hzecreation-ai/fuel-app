@@ -202,6 +202,7 @@ class ProposalStockQaTest {
             if (sodium != null && sodium.status == GaugeStatus.BELOW) {
                 val usual = p.issues.any {
                     it == ProposalIssue.SODIUM_TARGET_NOT_REACHED ||
+                        it == ProposalIssue.SODIUM_DRINK_SWAP_TOO_MANY_SOLIDS ||
                         it == ProposalIssue.NO_SODIUM_FAVORITE ||
                         it == ProposalIssue.SODIUM_FAVORITE_NOT_USABLE
                 }

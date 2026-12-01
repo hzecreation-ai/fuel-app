@@ -151,6 +151,7 @@ class ProposalSodiumPropertiesTest {
             val salty = d.favorites.any { it.sodiumMg > 0.0 }
             if (salty) assertFalse(ProposalIssue.NO_SODIUM_FAVORITE in p.issues, why)
             if (!salty) assertFalse(ProposalIssue.SODIUM_TARGET_NOT_REACHED in p.issues, why)
+            if (!salty) assertFalse(ProposalIssue.SODIUM_DRINK_SWAP_TOO_MANY_SOLIDS in p.issues, why)
             val water = p.evaluation.gauge(Nutrient.WATER)
             if (ProposalIssue.WATER_ABOVE_TARGET in p.issues) {
                 assertEquals(GaugeStatus.ABOVE, water!!.status, why)
@@ -164,6 +165,7 @@ class ProposalSodiumPropertiesTest {
             // BUG-070 : motif dédié quand le favori salé ne peut pas être proposé ; jamais sans favori salé.
             if (!salty) assertFalse(ProposalIssue.SODIUM_FAVORITE_NOT_USABLE in p.issues, why)
             val sodiumReason = ProposalIssue.SODIUM_TARGET_NOT_REACHED in p.issues ||
+                ProposalIssue.SODIUM_DRINK_SWAP_TOO_MANY_SOLIDS in p.issues ||
                 ProposalIssue.NO_SODIUM_FAVORITE in p.issues ||
                 ProposalIssue.SODIUM_FAVORITE_NOT_USABLE in p.issues
             if (sodium != null && d.targets.durationHours > 0.0) {
@@ -278,9 +280,11 @@ class ProposalSodiumPropertiesTest {
      * BUG-067 corrigé (3 h ; cibles 180 g, 900 mL, 765 mg) : eau plate, eau salée 250 mg / 500 mL, barre salée
      * 30 g / 100 mg. Avant la correction de BUG-067 : eau salée puis 6 barres salées, 1 100 mg (144 %). Désormais le
      * plan de l'ordre habituel (eau plate, 600 mg) est gardé : l'essai avec préférence sodium est plus loin de la cible.
+     * BUG-084 : les 600 mg (78 %) restent sous la zone ; l'essai « glucides d'abord » compose les 6 barres salées, puis
+     * l'eau en complétant le sodium : 250 mL d'eau salée seulement, 725 mg (95 %, dans la zone), mêmes glucides et eau.
      */
     @Test
-    fun `BUG-067 salty water is not chosen when salty bars already bring the sodium`() {
+    fun `BUG-067 and BUG-084 salty bars first, then a single portion of salty water brings the sodium in range`() {
         val favorites = listOf(
             FuelItem("1", 0.0, 0.0, 500.0),
             FuelItem("2", 0.0, 250.0, 500.0),
@@ -290,8 +294,10 @@ class ProposalSodiumPropertiesTest {
         assertEquals(before.evaluation.totals.carbsGrams, after.evaluation.totals.carbsGrams, P_EPS)
         assertEquals(before.evaluation.totals.waterMl, after.evaluation.totals.waterMl, P_EPS)
         assertEquals(600.0, before.evaluation.totals.sodiumMg, P_EPS)
-        assertEquals(600.0, after.evaluation.totals.sodiumMg, P_EPS)
-        assertFalse("2" in after.lines.map { it.item.id })
+        // Ni 1 100 mg (BUG-067) ni 600 mg : une seule portion d'eau salée (BUG-084).
+        assertEquals(725.0, after.evaluation.totals.sodiumMg, P_EPS)
+        assertEquals(0.5, after.lines.single { it.item.id == "2" }.quantity, P_EPS)
+        assertEquals(GaugeStatus.IN_RANGE, after.evaluation.gauge(Nutrient.SODIUM)!!.status)
     }
 
     /**
