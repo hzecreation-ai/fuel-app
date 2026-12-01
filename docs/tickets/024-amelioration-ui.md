@@ -1,6 +1,6 @@
 # Ticket 024 — Amélioration de l'interface (UI / design)
 
-- **Statut** : en cours — demandé par le porteur (28/11/2026) ; retours reçus le 01/12/2026 ; **directions visuelles proposées, choix du porteur attendu**
+- **Statut** : en cours — demandé par le porteur (28/11/2026) ; retours reçus le 01/12/2026 ; **direction J « Expressif » retenue par le porteur (01/12/2026)** ; spécifications détaillées en cours
 - **Taille** : M
 - **Dépendances** : 009, 010, 012, 013, 014 (écrans existants) ; à coordonner avec 020 (finitions accessibilité/perf) et 022/023
 - **Réf.** : ENF-10, ENF-11, ENF-12 (originalité, pas de ressemblance avec Bike Fuel)
@@ -75,6 +75,15 @@ Icône d'appli : une proposition sans texte par direction (en haut à droite de 
   - L « Immersif » : la prochaine séance en plein écran (heure géante, profil d'intensité), le reste dans une feuille qui se tire.
   - M « Plein jour » : clair d'abord, blocs encre à chiffres citron, jauges « niveau à bulle ».
 - **Question au porteur** : quelle direction retenir parmi J, K, L et M (ou AB1, AB2), avec d'éventuels emprunts ?
+
+## Décision du porteur (01/12/2026, soir) : direction J « Expressif »
+- Le porteur retient **J « Expressif »**, sans emprunt demandé aux autres directions. Maquette : `docs/design/024-direction-j-expressif.svg`, rendu `docs/design/rendus/024-j-expressif.png`.
+- Rappel : ces maquettes illustrent le thème, ce n'est pas le résultat final. Le porteur valide les maquettes détaillées avant le code, puis chaque écran sur son téléphone.
+- Suite :
+  1. le designer écrit la fiche de J, les spécifications (`docs/design/024-j-specs.md` : jetons, kit de composants, règles pour tous les écrans) et une deuxième planche pour les écrans pas encore maquettés ;
+  2. l'architecte fait passer l'ADR 009 de « proposé » à « accepté » et découpe en tickets : thème (P1), jetons (P2), kit de composants (P3), puis les écrans par lots ;
+  3. boucle habituelle par ticket (développeur, puis revue et QA), avec installation sur le S25.
+- Le nom et l'icône de l'appli (D4) restent à décider : l'icône viendra avec le ticket 021.
 
 ## Pistes déjà identifiées par l'équipe
 - [ ] Identité visuelle : nom et icône définitifs (dépend de D4), palette de couleurs propre à l'appli (clair + sombre), typographie et espacements cohérents sur tous les écrans.
