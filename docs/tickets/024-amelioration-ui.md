@@ -35,12 +35,33 @@ Quatre territoires nouveaux, chacun différent de A à D par sa structure et pas
 
 | Direction | Maquette |
 |---|---|
-| E « Cockpit » (tableau de bord à tuiles, sombre, mini-graphiques, bouton rond Démarrer ; esprit Garmin) — **recommandée** | `docs/design/024-direction-e-cockpit.svg` |
+| E « Cockpit » (tableau de bord à tuiles, sombre, mini-graphiques, bouton rond Démarrer ; esprit Garmin) — recommandée dans la 2e série | `docs/design/024-direction-e-cockpit.svg` |
 | F « Peloton » (clair chaleureux, corail profond, illustration de paysage, cartes d'activité ; esprit Strava) | `docs/design/024-direction-f-peloton.svg` |
 | G « Aurore » (dégradés, verre dépoli, chiffre géant ; déconseillée pour l'extérieur) | `docs/design/024-direction-g-aurore.svg` |
 | H « Affiche » (aplats outremer, jaune et noir, sans arrondi, typographie énorme ; lisibilité maximale) | `docs/design/024-direction-h-affiche.svg` |
 
 **Question au porteur** : quelles sont tes deux préférées parmi A à H ? Pour chacune, une chose que tu aimes et une chose que tu n'aimes pas. On pourra combiner des éléments de plusieurs directions.
+
+### Retour du porteur sur les 8 directions (01/12/2026)
+« J'adore les couleurs de A et le design de B. »
+
+### Mélange A + B (designer, 01/12/2026)
+La palette de A (fond sombre, citron électrique, chiffres condensés) est appliquée à la structure de B (« Bonjour ! », bande de la semaine, grande carte arrondie, tuiles par nutriment, pastilles d'état, « Voir le plan » et « Démarrer », anneaux au ravito, résultat en trois cartes). Détails, palettes et contrastes : section « Mélange A + B » de `docs/design/024-directions.md`.
+
+| Variante | Maquette (accueil, résultat, ravito en sombre + accueil clair + séance en cours) |
+|---|---|
+| AB1 « Citron nuit » : fidèle, citron seul accent, nutriments en teintes sombres, anneaux colorés selon l'état | `docs/design/024-direction-ab1-citron-nuit.svg` |
+| AB2 « Citron vif » : en-tête citron plein, une couleur vive par nutriment, anneaux colorés selon le nutriment, état en pastille | `docs/design/024-direction-ab2-citron-vif.svg` |
+
+Décisions proposées, à confirmer par le porteur :
+- le citron sert aux actions ; **l'ambre reste la couleur du ravito et de la prochaine prise** (28/11) ;
+- « À composer » (ambre, icône « carré + ») est distinct de « sous la cible » (jaune, flèche vers le bas) ;
+- en clair, le citron passe sur un bouton encre et le vert olive `#4A6B00` sert aux liens ;
+- la séance en cours reste sur fond noir.
+
+Recommandation du designer : AB1, avec l'en-tête citron plein d'AB2.
+
+**Question au porteur** : AB1, AB2, ou AB1 avec l'en-tête citron d'AB2 ?
 
 Icône d'appli : une proposition sans texte par direction (en haut à droite de chaque SVG). Elle sera finalisée après le choix du nom (D4).
 

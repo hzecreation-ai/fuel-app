@@ -22,6 +22,9 @@
 | F « Peloton » (clair chaleureux, illustré, cartes d'activité) | `024-direction-f-peloton.svg` | Accueil, Résultat, Ravito (clair) + Accueil (sombre) |
 | G « Aurore » (dégradés, verre dépoli, grands chiffres) | `024-direction-g-aurore.svg` | Accueil, Résultat, Ravito (sombre) + Accueil (clair) |
 | H « Affiche » (aplats francs, typographie énorme) | `024-direction-h-affiche.svg` | Accueil, Résultat, Ravito (clair) + Accueil (sombre) |
+| **Mélange A + B (01/12/2026, après « j'adore les couleurs de A et le design de B »)** | | |
+| AB1 « Citron nuit » (fidèle) | `024-direction-ab1-citron-nuit.svg` | Accueil, Résultat, Ravito (sombre) + Accueil (clair) + Séance en cours |
+| AB2 « Citron vif » (interprétation du designer) | `024-direction-ab2-citron-vif.svg` | Accueil, Résultat, Ravito (sombre) + Accueil (clair) + Séance en cours |
 
 Chaque fichier est un SVG autonome (1590 × 940, ou 1980 × 940 pour C) : on l'ouvre dans un navigateur, y compris sur le téléphone, et on zoome. Les écrans font 360 × 780, soit 1 px = 1 dp. Les polices citées sont celles visées. Si elles ne sont pas installées, le SVG se rabat sur Roboto ou Arial, et les titres larges sont contraints pour ne pas déborder. Le rendu exact des chiffres condensés peut donc varier un peu.
 
@@ -356,6 +359,108 @@ Le jaune signal n'est pas le jaune-vert fluo des marques de course à pied : c'e
 
 ---
 
+# Mélange A + B (01/12/2026)
+
+**Retour du porteur sur les 8 directions** : « j'adore les couleurs de A et le design de B ». On reprend donc :
+- **les couleurs de A « Compteur »** : fond sombre, accent citron électrique, chiffres condensés très lisibles ;
+- **la structure de B « Épuré »** : accueil « Bonjour ! » avec la bande de la semaine, grande carte très arrondie pour la prochaine séance, tuiles douces par nutriment, pastilles « Ravito prêt » et « Horaires prêts », boutons « Voir le plan » et « Démarrer », anneaux au ravito, résultat en trois grandes cartes par nutriment.
+
+Deux variantes sont proposées. Chacune montre l'accueil, le résultat et le ravito en sombre, l'accueil en clair et la séance en cours. Mode sombre par défaut ; le mode clair suit le réglage du téléphone, comme aujourd'hui.
+
+| Variante | Fichier | En une phrase |
+|---|---|---|
+| **AB1 « Citron nuit »** (fidèle) | `024-direction-ab1-citron-nuit.svg` | Le citron est le seul accent. Les nutriments sont en teintes sombres discrètes (olive, pétrole, prune) et l'en-tête de la carte est olive foncé. Les anneaux prennent la couleur de l'état. |
+| **AB2 « Citron vif »** (interprétation) | `024-direction-ab2-citron-vif.svg` | L'en-tête de la prochaine séance est en citron plein. Chaque nutriment a une couleur vive (glucides citron, eau cyan, sodium magenta) et les anneaux prennent la couleur du nutriment. L'état est porté par une pastille sous l'anneau, et un repère blanc marque la cible. |
+
+## Décisions de couleur (valables pour AB1 et AB2)
+- **Citron `#C8F03C` = les actions** : Démarrer, Enregistrer, +, onglet actif, liens. En AB2 il sert aussi pour les glucides (le carburant).
+- **Ravito et prochaine prise = ambre**, comme décidé le 28/11 : `#FFB870` en sombre, `#9A4A00` en clair. Raisons :
+  1. la séance en cours validée (carte ambre « Prochaine prise dans ») reste inchangée ;
+  2. le citron est déjà pris par les actions : si le ravito était citron aussi, « Composer le ravito » ressemblerait à « Démarrer » ;
+  3. l'ambre et le citron sont bien distincts (teintes d'environ 30° et 76°).
+
+  Cela règle le point de A, qui faisait du citron la couleur du ravito.
+- **« À composer » ≠ « sous la cible »** :
+  - « À composer » est une invitation au ravito : pastille **ambre** avec l'icône « carré + » (`#FFB870` sur `#3A2410` en sombre, `#9A4A00` sur `#FFE3C7` en clair). Elle n'apparaît que dans les listes de séances.
+  - « Sous la cible » est un état de jauge : pastille **jaune** avec la flèche vers le bas (`#FFE066` sur `#3A3410` en sombre, `#6B5A00` sur `#FFF4B8` en clair). Elle n'apparaît que sur le ravito et la séance en cours.
+  - Les deux se distinguent par la teinte (environ 30° contre 50°), par l'icône, par le mot et par l'écran où elles apparaissent.
+- **Dans la cible** = vert `#5BE38A` en sombre et `#1E6B3A` en clair (environ 140°, loin du citron à 76°). **Au-dessus** = corail `#FF7A6E` en sombre et `#B3261E` en clair. Chaque état est toujours doublé d'une icône et d'un mot.
+- **Mode clair** : le citron sur blanc ne passe pas (**1,3:1**). En clair, on utilise donc :
+  - pour les actions, un bouton **encre `#14171A` avec un libellé citron** (13,7:1) ;
+  - pour les liens et le texte d'accent, un **vert olive `#4A6B00`** (6,2:1 sur blanc) ;
+  - pour l'en-tête de la carte, **olive pâle `#EEF7CF`** en AB1, ou **encre** avec un texte citron en AB2.
+
+## Palette et contrastes
+
+**Commun AB1 / AB2, sombre** : fond `#0A0C0F`, surface `#181C20`, surface 2 `#1E2329`.
+- texte `#F5F7F5` : 15,8 sur surface, 14,6 sur surface 2 ;
+- texte secondaire `#A0A8B0` : 7,1 et 6,6 ;
+- citron `#C8F03C` : 13,0 et 12,0 ; encre `#0A0C0F` sur citron : 14,8 ;
+- ambre sur surface : 10,1.
+
+**Commun AB1 / AB2, clair** : fond `#F4F5F0`, surface `#FFFFFF`, surface 2 `#F1F2EE`.
+- texte `#0E1113` : 18,9 sur surface, 17,3 sur fond ;
+- texte secondaire `#4A5058` : 8,1, 7,4 et 7,2 ;
+- encre `#14171A` avec citron : 13,7 ;
+- olive `#4A6B00` : 6,2 sur surface, 5,6 sur fond.
+
+| Élément | AB1 sombre | AB1 clair | AB2 sombre | AB2 clair |
+|---|---|---|---|---|
+| En-tête de la carte « prochaine séance » | `#2A3311`, titre citron 10,1, secondaire 5,5 | `#EEF7CF`, titre `#3D5800` 7,3, secondaire 7,3 | **citron plein**, texte encre 14,8, secondaire `#2A3311` 10,1 | **encre `#14171A`**, « Demain » citron 13,7, titre 16,6, secondaire `#A0A8B0` 7,5 |
+| Glucides (libellé / tuile) | `#E3F59A` sur `#262A12` : 12,5 | `#4A6B00` sur `#F1F6DA` : 5,6 | `#C8F03C` sur `#1E2329` : 12,0 | `#4A6B00` sur `#F1F2EE` : 5,5 |
+| Eau | `#9FE3EE` sur `#12262A` : 11,0 | `#00677F` sur `#E2F3F5` : 5,7 | `#4FD1E8` : 8,7 | `#00677F` : 5,8 |
+| Sodium | `#E2B8F0` sur `#241A2A` : 9,8 | `#7B3A6E` sur `#F4E8F6` : 6,7 | `#F08CFF` : 7,5 | `#9C2C9E` : 5,7 |
+| Pictogramme sur pastille du nutriment | — | — | encre sur citron 14,8, sur cyan 10,7, sur magenta 9,2 | blanc sur olive 6,2, sur pétrole 6,5, sur magenta 6,4 |
+| Couleur des anneaux | **état** (vert, jaune, corail) | — | **nutriment**, plus un repère blanc pour la cible | — |
+
+| États (texte sur pastille) | Sombre | Clair |
+|---|---|---|
+| Dans la cible | `#5BE38A` sur `#173A28` : 7,7 | `#1E6B3A` sur `#DDF3E4` : 5,6 |
+| Sous la cible | `#FFE066` sur `#3A3410` : 9,6 | `#6B5A00` sur `#FFF4B8` : 6,1 |
+| Au-dessus | `#FF7A6E` sur `#46182A` : 5,8 | `#B3261E` sur `#FCE3E0` : 5,3 |
+| Ravito / À composer | `#FFB870` sur `#3A2410` : 8,6 | `#9A4A00` sur `#FFE3C7` : 5,1 |
+
+**Séance en cours** (AB1 et AB2), toujours sur noir `#000000` :
+- texte `#F5F7F5` : 19,4 ; chronomètre blanc en AB1, citron en AB2 (16,0) ;
+- carte « Prochaine prise » ambre `#FFB870` avec le texte `#2B1700` : 10,1 ;
+- bouton **Pris citron** avec le texte encre : 14,8 ; « En retard » en jaune `#FFE066` avec flèche : 16,1.
+
+Pire contraste de texte normal : **5,1** (ambre sur sa pastille en clair). Tout le reste est ≥ 5,3.
+
+## Typographie (licences)
+- Texte : **Manrope** (Google Fonts, SIL OFL 1.1), Regular, SemiBold et ExtraBold. Elle vient de B.
+- Chiffres : **Saira Condensed** Bold (Google Fonts, SIL OFL 1.1), chiffres tabulaires. Elle vient de A.
+- Les deux polices sont à embarquer dans `res/font`. Les replis sont Roboto et Roboto Condensed.
+- Échelle :
+  - chiffre géant 88 à 92 sp (chrono, compte à rebours) ;
+  - chiffre clé 46 sp (résultat) et 32 à 34 sp (tuiles) ;
+  - titre 28 sp (« Bonjour ! ») et 24 sp ;
+  - corps 16 sp ;
+  - légendes 14 sp minimum ; seuls les libellés de la barre de navigation sont à 12 sp (norme M3).
+
+## Formes et composants maison (pour P3 de l'ADR 009)
+- Rayons : carte 24 à 28 dp, tuile 18 dp, pilule pour les boutons et les pastilles. Pas d'ombre en sombre. Ombre douce en clair (4 dp, flou 16 dp, opacité 8 %).
+- `WeekStrip` : 7 jours de 40 × 60 dp. Aujourd'hui est en citron (encre en clair), un point marque les jours qui ont une séance. La bande est **seulement informative**, les jours ne sont pas cliquables : 7 jours dans 320 dp ne laissent pas 48 dp de large par jour. Pour voir les séances, on passe par « Tout voir ». Si on rend un jour cliquable plus tard, il faudra une bande qui défile.
+- `NextSessionCard` : en-tête de 96 dp (pastille du sport, jour et heure, nom, sport, durée et source), 3 `NutrientTile`, 2 `StatusPill`, puis les boutons « Voir le plan » (tonal en AB1, contour en AB2) et « Démarrer » (citron, 52 dp).
+- `NutrientTile` (96 × 88 dp) et `NutrientResultCard` (328 × 104 dp), paramétrés par le nutriment et non par une couleur (règle R2).
+- `ProgressRing` : rayon 38, trait de 10 dp, arc plus clair au-delà de 100 %. En AB2, avec un repère de cible. Toujours accompagné de son `StatusChip` (icône et mot, ou écart chiffré « − 500 mL » ou « + 150 mg »).
+- `Stepper` en pilule de 136 × 48 dp (−, quantité, + citron).
+- `StatusPill`, `PrimaryButton` (citron, ou encre en clair), `TonalButton`, `OutlineButton`. Barre de navigation avec un indicateur citron.
+- Icônes : Material Symbols Rounded (Apache 2.0), plus les pictogrammes produits existants. Nouvelle icône « carré + » pour « À composer ».
+
+## AB1 ou AB2 ?
+| | AB1 « Citron nuit » | AB2 « Citron vif » |
+|---|---|---|
+| Fidélité à « les couleurs de A » | **forte** (un seul accent) | moyenne (cyan et magenta en plus) |
+| Repérer un nutriment d'un coup d'œil | par le mot et une teinte discrète | **par une couleur vive** (citron, cyan, magenta) |
+| Prochaine séance | carte sombre avec en-tête olive | **en-tête citron plein, très visible** |
+| Risque | un peu sage | le citron sert à la fois aux actions et aux glucides ; plus de couleurs à tenir |
+| Effort | M | M (identique, seules les valeurs changent) |
+
+**Recommandation du designer** : partir d'**AB1**, qui reste la plus fidèle au retour du porteur, et lui ajouter **l'en-tête citron plein d'AB2** pour la prochaine séance, qui répond directement à la gêne « l'accueil ne met pas assez en avant la prochaine séance ». Si le porteur préfère reconnaître les nutriments par leur couleur, AB2 complète est tout à fait viable.
+
+---
+
 ## Icône d'appli (en attendant le nom, D4)
 Le nom n'est pas tranché, donc chaque proposition est **sans lettre ni mot**. Chaque icône apparaît en haut à droite de son SVG.
 
@@ -369,6 +474,8 @@ Le nom n'est pas tranché, donc chaque proposition est **sans lettre ni mot**. C
 | F | Fond corail, colline corail clair, soleil jaune, goutte blanche. |
 | G | Fond en dégradé nuit avec halos rose et bleu, goutte en dégradé rose vers bleu. |
 | H | Carré outremer, bande jaune en bas, goutte blanche, trait noir (aplats, angles droits). |
+| AB1 | Fond nuit, disque citron, goutte encre, point ambre (le ravito). |
+| AB2 | Fond citron, disque encre, goutte citron, deux points cyan et magenta (eau, sodium). |
 
 À faire une fois D4 tranché : vérifier l'icône adaptative Android (avant-plan dans la zone sûre de 66 dp, version monochrome pour Android 13 et plus), puis faire la revue d'originalité (ENF-12) avant publication. La goutte est un symbole courant : on vérifiera qu'aucune marque proche du domaine sportif n'utilise une composition voisine.
 
