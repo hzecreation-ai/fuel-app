@@ -338,15 +338,24 @@ internal fun WorkoutChart(segments: List<WorkoutSegment>, modifier: Modifier = M
 private fun heightOf(percent: Double?): Float =
     percent?.let { (it / CHART_MAX_PERCENT).toFloat().coerceIn(MIN_HEIGHT, 1f) } ?: NEUTRAL_HEIGHT
 
-/** Zones 1-2 : vert clair ; 3 : vert sapin ; 4 : ocre ; 5 et plus : rouge (la hauteur double la couleur). */
+/**
+ * Zones 1-2 : vert clair ; 3 : vert sapin ; 4 : ocre ; 5 et plus : rouge (la hauteur double la couleur).
+ * Ticket 020 (ENF-10) : le vert clair des zones 1-2 passe de 45 % à 70 % d'opacité ; à 45 %, la barre n'avait que
+ * 2,1:1 de contraste sur le fond clair (3:1 demandé pour un élément graphique, `ThemeContrastTest`).
+ */
 internal fun FuelPalette.zoneColor(zone: Int): Color = when {
-    zone <= 2 -> primary.copy(alpha = 0.45f)
+    zone <= 2 -> primary.copy(alpha = LIGHT_ZONE_ALPHA)
     zone == 3 -> primary
     zone == 4 -> belowTarget
     else -> error
 }
 
-private fun FuelPalette.neutralBar(): Color = onSurfaceVariant.copy(alpha = 0.35f)
+// BUG-091 : à 35 % la barre neutre n'avait que 1,8:1 (clair) ; 75 % la porte au-dessus de 3:1 (`ThemeContrastTest`).
+private fun FuelPalette.neutralBar(): Color = onSurfaceVariant.copy(alpha = NEUTRAL_BAR_ALPHA)
+
+internal const val NEUTRAL_BAR_ALPHA = 0.75f
+
+private const val LIGHT_ZONE_ALPHA = 0.7f
 
 /** Description textuelle du graphique (CA4) : « profil zone 2, jusqu'à zone 5 », « profil non détaillé »… */
 @Composable
