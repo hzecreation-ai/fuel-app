@@ -11,7 +11,7 @@ L'accueil dit d'abord la prochaine séance : un titre en phrase (« Demain à 08
 
 ## Périmètre
 - `feature/home/HomeHeadlineModel.kt` (nouveau, **pur**, testé en JVM) : choisit la séance la plus proche et compose le titre.
-  - Règles proposées (à confirmer par le PO au démarrage, réponse notée ici) : candidates = séances prévues de l'appli **et** séances Intervals.icu à venir non enregistrées, hors séances terminées ; la plus proche par heure de départ ; séance en cours prioritaire.
+  - Règles proposées (**tranchées par le PO le 01/12/2026 : la section « Décisions du PO » fait foi**) : candidates = séances prévues de l'appli **et** séances Intervals.icu à venir non enregistrées, hors séances terminées ; la plus proche par heure de départ ; séance en cours prioritaire.
   - Verbe par sport : vélo « tu roules », course à pied et trail « tu cours », sinon « tu t'entraînes ». Jour : « Aujourd'hui », « Demain », sinon le jour de la semaine (« Samedi »), au-delà de 6 jours la date. Deux séances le même jour : la plus proche, puis « + 1 autre séance » en 2e ligne (proposition).
   - Variantes : séance en cours, aucune séance (« Rien de prévu. »), chargement.
 - `feature/home/HomeHeadline.kt`, `feature/home/HeroBlock.kt` (nouveaux) : titre `displaySmall` (1re ligne `accentText`), réduction automatique jusqu'à 24 sp puis 3 à 4 lignes ; bloc héros = `SegmentedItem` héros + 3 `NutrientBadge` + `StatusPill` d'étapes + `ActionPair` en base.
@@ -35,6 +35,50 @@ Bande de la semaine, liste « à venir », modèles, états vide / erreur / char
 ## Tests existants impactés
 - `R.string.home_title` (« Bienvenue ! … ») disparaît : environ 15 recherches dans 6 fichiers (`FuelAppTest`, `OnboardingFlowTest`, `TabStackQaTest`, `ProductDuplicateNavigationTest`, `HomeAddButtonVisibility*`) s'en servent comme repère « on est sur l'accueil ». Remplacement par une étiquette de test stable sur le titre (`HomeTestTags.HEADLINE`), permise par ADR 009 J5.
 - Tests de la carte de séance prévue et de démarrage (`HomePlannedCard*`, `PlannedSessionStart*`, `HomeStartFlowQaTest`, `HomeLiveCard*`, `PlannedStepButtonsTest`) : les libellés renommés par J (« Composer le ravito », « Caler les horaires », « Voir le plan », « Démarrer », « Reprendre ») sont listés ici et les tests mis à jour dans la PR ; les descriptions d'accessibilité existantes sont gardées quand c'est possible.
+
+## Décisions du PO (01/12/2026)
+Décision déléguée par le porteur (question 3 des spécifications J, partie « règles du titre »). Elle remplace les « règles proposées » du périmètre. Tout est calculé dans `HomeHeadlineModel` (pur, horloge et fuseau injectés).
+
+**D1 — Séances candidates au bloc héros**
+1. Séance **en cours ou en pause** (statut `RUNNING` / `PAUSED`) : toujours prioritaire, quelle que soit l'heure des autres.
+2. Sinon, parmi :
+   - les séances de l'appli au statut `PLANNED` affichées par l'accueil (départ depuis le début du jour courant, règle actuelle du `HomeViewModel`) ;
+   - les séances Intervals.icu de la dernière liste reçue **non liées** à une séance de l'appli (`savedSessionId == null`) et **avec une date de départ** (`start != null`). Une séance Intervals.icu déjà enregistrée est représentée par la séance de l'appli (pas de doublon) ; une séance terminée n'est jamais candidate.
+3. On retient la candidate de départ le plus tôt **dont la fin prévue n'est pas passée** (départ + durée > maintenant). Durée inconnue (Intervals.icu) : fin prévue = départ + 60 min.
+4. Égalité d'heure de départ : la séance de l'appli passe avant celle d'Intervals.icu (elle est déjà préparée) ; entre deux séances de l'appli, la plus petite id.
+5. Le choix se fait d'abord sur les séances de l'appli ; quand la liste Intervals.icu arrive, le bloc peut changer **une fois** si une séance Intervals.icu est plus proche (accepté). Hors ligne ou en erreur : dernière liste connue, sinon séances de l'appli seules. Variante « chargement » du titre seulement si aucune séance de l'appli n'est candidate et que la première liste Intervals.icu est en cours.
+
+**D2 — Cas particuliers**
+- **Séance du jour en retard** (départ passé, fin prévue pas encore passée, non démarrée) : elle reste au héros, titre normal (« Aujourd'hui à 08:30, … ») ; à la place du compte à rebours : « Prévue il y a 25 min » (fait, sans reproche). « Démarrer » reste possible (règle 040 inchangée).
+- **Séance du jour dont la fin prévue est passée sans démarrage** : n'est plus au héros (le sportif a sans doute roulé sans l'appli ou renoncé) ; elle reste dans la liste de l'accueil jusqu'à minuit (règle actuelle), puis passe dans l'historique en « Pas démarrée » (053). Une séance « Pas démarrée » d'un jour passé n'est **jamais** au héros.
+- **Aucune candidate** : variante « aucune séance » : titre « Rien de prévu. » + `EmptyState` du §3.2 (« Rien de prévu. On planifie ? »). Cela vaut aussi s'il reste une séance du jour dont la fin prévue est passée (elle reste visible dans la liste dessous).
+- **Deux séances ou plus le même jour que la séance du héros** : le héros montre la plus proche (D1) ; le titre n'en parle pas ; une ligne `bodyMedium` sous le titre dit « Et 1 autre séance aujourd'hui » / « Et 2 autres séances demain » / « Et 1 autre séance samedi » (on compte les candidates du même jour calendaire, hors séance du héros et hors séances dont la fin est passée). Pas de ligne si le héros est une séance en cours.
+
+**D3 — Titre en phrase** (2 lignes : ligne 1 en `accentText` = quand, ligne 2 = quoi et durée)
+| Cas | Ligne 1 | Ligne 2 |
+|---|---|---|
+| Aujourd'hui | « Aujourd'hui à 08:30, » | « tu roules 2 h 30. » |
+| Demain | « Demain à 08:30, » | idem |
+| J+2 à J+6 | « Samedi à 08:30, » | idem |
+| J+7 et au-delà | « Lundi 15 déc. à 08:30, » | idem |
+| Heure inconnue (Intervals.icu, `startTimeDefaulted`) | « Demain, » | idem |
+| Durée inconnue | idem | « tu roules. » |
+| Séance en cours | « En ce moment, » | « tu roules depuis 1 h 12. » |
+| Séance en pause | « En pause, » | « après 1 h 12 de séance. » |
+| Aucune séance | « Rien de prévu. » (une ligne) | — |
+
+- **Verbe par sport** : `CYCLING` → « tu roules » ; `RUNNING` → « tu cours » ; `TRAIL` → « tu cours … en trail » (« tu cours 3 h 00 en trail. », pour que le titre dise le sport, CA1) ; sport inconnu (`sport == null` d'Intervals.icu) → « tu t'entraînes ». « tu nages » n'est pas utilisé tant que la natation n'existe pas dans `Sport`.
+- Jours comptés en **jours calendaires** dans le fuseau de l'horloge (pas en tranches de 24 h) : correct à minuit et au changement d'heure. Heure au format 24 h « 08:30 » ; jour de la semaine en minuscule après « Et 1 autre séance » et avec majuscule en tête de titre ; date « Lundi 15 déc. » (même format que `DayHeader`).
+- Durée : format existant `SessionFormat.duration` (« 45 min », « 2 h 30 ») ; durée écoulée de la séance en cours hors pauses.
+- Pas de point d'exclamation, pas de jugement, tutoiement.
+
+**Critères de recette ajoutés** (complètent CA1, tests JVM de `HomeHeadlineModel`) :
+- [ ] R1 : une séance en cours l'emporte sur une séance prévue plus tôt dans la journée.
+- [ ] R2 : à heure égale, une séance de l'appli l'emporte sur une séance Intervals.icu ; une séance Intervals.icu déjà enregistrée n'est jamais au héros en double.
+- [ ] R3 : séance du jour à 08:30 de 2 h, maintenant 09:00 → au héros, « Prévue il y a 30 min » ; maintenant 10:31 → pas au héros (la suivante, ou « Rien de prévu. »).
+- [ ] R4 : deux séances demain → héros = la plus tôt, ligne « Et 1 autre séance demain ».
+- [ ] R5 : un trail donne « tu cours … en trail. », un sport inconnu « tu t'entraînes … ».
+- [ ] R6 : 23:59 → 00:01 : « Demain » devient « Aujourd'hui » ; nuit du changement d'heure : le jour reste juste.
 
 ## Captures et validation du porteur
 - Captures avant / après, clair et sombre, 100 % et 200 % : accueil avec séance prête, ravito à faire, horaires à faire, séance Intervals.icu non enregistrée, séance en cours, aucune séance → `docs/captures/063-*.png` (`HomeCaptureTest`, `HomeRedesignCaptureTest` à compléter).
