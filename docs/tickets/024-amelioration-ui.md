@@ -1,6 +1,6 @@
 # Ticket 024 — Amélioration de l'interface (UI / design)
 
-- **Statut** : en cours — demandé par le porteur (28/11/2026) ; retours reçus le 01/12/2026 ; **direction J « Expressif » retenue par le porteur (01/12/2026)** ; spécifications détaillées en cours
+- **Statut** : en cours — demandé par le porteur (28/11/2026) ; retours reçus le 01/12/2026 ; **direction J « Expressif » retenue par le porteur (01/12/2026)** ; spécifications validées ; découpé en tickets 056 à 080 (section « Découpage »)
 - **Taille** : M
 - **Dépendances** : 009, 010, 012, 013, 014 (écrans existants) ; à coordonner avec 020 (finitions accessibilité/perf) et 022/023
 - **Réf.** : ENF-10, ENF-11, ENF-12 (originalité, pas de ressemblance avec Bike Fuel)
@@ -113,3 +113,74 @@ Ticket reporté par le porteur. Pour qu'une refonte future reste fluide, voir l'
   - Q1 police : **Google Sans Flex embarquée** (OFL 1.1).
   - Q3, Q4, Q6, Q10 : propositions du designer retenues par défaut (titre en phrase, citron par défaut pour les produits, trois boutons à la séance en cours, « + » contextuel dans Produits), à revoir sur le téléphone. Q5 au PO, Q7 à l'architecte, Q9 avec le 021.
 - Agents de développement, revue et QA : modèle Opus (décision du porteur).
+
+## Découpage (architecte, 01/12/2026)
+ADR 009 passée à « accepté » et complétée (section « Application à la direction J » : thème maison, police embarquée, kit, navigation, règles des tickets, réponse à Q7). Q7 : **pas de montée** vers Material 3 1.5 / compileSdk 37 pendant le 024 ; ticket devops à créer après la clôture.
+
+### Tickets
+| # | Titre | Taille | Dépend de |
+|---|---|---|---|
+| 056 | Thème J : une seule source de couleurs (P1) | M | — |
+| 057 | Typographie, police Google Sans Flex, dimensions, formes, mouvement (P2) | M | — |
+| 058 | Kit 1/3 : boutons, paire d'actions, blocs connectés, messages (P3) | M | 056, 057 |
+| 059 | Kit 2/3 : formes de nutriment, badges, jauges, pastille de produit (P3) | M | 056, 057 |
+| 060 | Kit 3/3 : choix en groupe, compteur, champs, bande de la semaine (P3) | M | 056, 057 |
+| 061 | Garde-fou automatique des valeurs visuelles en dur (P4) | S | 057 |
+| 062 | Coque de navigation : barre flottante, « + », barre masquée sur les détails | M | 056, 057 (058 souhaitable) |
+| 063 | Accueil 1/2 : titre en phrase et bloc héros | L | 058, 059, 062 |
+| 064 | Accueil 2/2 : semaine, séances à venir, états, « Tout voir » | M | 063, 060 |
+| 065 | Résultat et détail du calcul | M | 058, 059 |
+| 066 | Composer le ravito | M/L | 058, 059, 060 |
+| 067 | Séance en cours 1/2 : chiffres, carte de la prise, actions | M | 058, 059 |
+| 068 | Séance en cours 2/2 : frise ondulée et cumuls | S/M | 067, 059 |
+| 069 | Horaires 1/2 : écran, intervalle, liste, prise choisie | M | 058, 060 |
+| 070 | Horaires 2/2 : frise des prises | M | 058, 059, 060 |
+| 071 | Historique : liste et fiche | M/L | 058, 059, 060, 062, réponse PO (Q5) |
+| 072 | Séance terminée et ressenti | S/M | 058, 059 |
+| 073 | Produits 1/2 : liste | M | 058, 059, 060, 062 |
+| 074 | Produits 2/2 : éditeur | M | 073, 060 |
+| 075 | Nouvelle séance et modification | M/L | 065, 058, 060 |
+| 076 | Choisir une séance Intervals.icu | S | 058 |
+| 077 | Premier lancement et profil | M | 058, 059, 060 |
+| 078 | Réglages 1/2 : menu, profil, Intervals.icu, rappels | M | 058, 060, 062 |
+| 079 | Réglages 2/2 : mes données, « À propos », méthode | S/M | 058 |
+| 080 | Clôture : nettoyage, garde-fou vide, captures, documentation | S | 056 à 079 |
+
+### Ordre et parallélisme
+1. **Fondations** : 056 ∥ 057 (fichiers distincts ; une ligne commune dans `FuelTheme`, le second à merger rebase). Effet visible sur toute l'appli : validation du porteur sur le S25.
+2. **Kit, garde-fou, coque** : 058 ∥ 059 ∥ 060 ∥ 061 ∥ 062. Les trois kits ne créent que des fichiers neufs dans `ui/components` ; leurs catalogues de captures sont montrés ensemble au porteur. 062 touche `FuelApp.kt`, `SubScreen.kt` et, au minimum, les 4 écrans racines : il passe avant 063, 071, 073, 078.
+3. **Écrans de la planche 1** (en parallèle, fichiers disjoints) : accueil 063 → 064 ; résultat 065 ; ravito 066 ; séance en cours 067 → 068.
+4. **Écrans de la planche 2** (en parallèle) : horaires 069 ∥ 070 ; historique 071 ∥ ressenti 072 ; produits 073 → 074 ; nouvelle séance 075 (après 065) ∥ Intervals.icu 076.
+5. **Premier lancement et réglages** : 077 ∥ 078 ∥ 079.
+6. **Clôture** : 080.
+
+Les étapes 3 à 5 ne dépendent que des fondations, du kit et de la coque : elles peuvent toutes démarrer dès l'étape 2 terminée. L'ordre 3 → 4 → 5 est une priorité (écrans les plus vus d'abord), pas une contrainte.
+
+**Partage des fichiers entre tickets parallèles** (chaque fichier a un seul propriétaire) :
+- `feature/session/NewSessionScreens.kt` : 065 en sort le résultat dans son premier commit (`ResultScreens.kt`), puis seul 075 y touche.
+- Horaires : 069 possède `ScheduleScreens.kt`, 070 possède `ScheduleTimelineView.kt` et `ScheduleTimeline.kt`.
+- Historique : 071 possède `HistoryScreens.kt`, `HistoryRoutes.kt`, `ReplanPanel.kt`, `FeelingViews.kt` ; 072 possède `FeedbackScreen.kt`, `FeedbackScales.kt`.
+- Nouvelle séance : 075 possède le formulaire, `WeatherSection.kt`, `SessionEditScreens.kt` ; 076 possède `IntervalsSection.kt`, `IntervalsPick.kt`.
+- Réglages : 077 possède `feature/onboarding/*` et `ProfileFormFields.kt` ; 078 possède `SettingsScreens.kt`, `IntervalsSettings.kt`, `RemindersSettings.kt` ; 079 possède les données, « À propos » et la méthode.
+- `ui/FuelApp.kt` : seulement 056 (une ligne) et 062 ; un ticket d'écran n'y modifie au plus que l'appel de son écran (nouveau paramètre avec valeur par défaut).
+- `ui/components` : un ticket d'écran peut corriger un composant du kit (petite modification + test) ; si deux tickets en ont besoin, le premier mergé gagne et l'autre rebase.
+- Textes : les nouveaux textes vont dans un fichier propre au ticket (`res/values/strings_<écran>.xml`) pour éviter les conflits sur `strings.xml`.
+
+### Impact sur les tests existants et risque de régression
+- **Ce qui ne bouge pas** : moteur, données, ViewModels et modèles purs (`…Model`) ne sont pas modifiés par les tickets d'écran ; leurs tests restent tels quels. Les tests d'interface cherchent par texte ou description (R5) et aucun ne vérifie une couleur ou une position : ils survivent à un changement de style tant que les libellés restent.
+- **Textes cherchés par les tests** : les libellés existants sont conservés (spécifications §4). Exceptions connues :
+  - `home_title` (« Bienvenue ! … », environ 15 recherches dans 6 fichiers) disparaît au 063 : remplacé par une étiquette de test stable sur le titre en phrase ;
+  - libellés de la carte de séance renommés par J (« Composer le ravito », « Caler les horaires », « Voir le plan », « Démarrer », « Reprendre ») : listés et tests mis à jour dans le 063 ;
+  - tout autre libellé renommé est listé dans son ticket, avec ses tests mis à jour dans la même PR.
+- **Comportements retirés par décision du porteur** (062) : bouton « Nouvelle séance » et « + » contextuel de l'accueil (033, 038), changement d'onglet depuis un sous-écran (BUG-029) : tests adaptés ou retirés avec la raison, notée dans le ticket et dans `docs/tests.md`. La protection des modifications non enregistrées au **retour** est vérifiée écran par écran.
+- **Sémantique du kit** : les choix groupés gardent l'état sélectionné (`assertIsSelected`), les compteurs gardent les descriptions de leurs boutons, les champs restent trouvables par leur libellé (critères de 060) : les tests qui manipulent puces, boutons radio et champs restent valables.
+- **Mise en page** : la nouvelle police et les tailles de J peuvent faire échouer des tests de non-troncature ou d'écartement (ressenti, frise, boutons de carte) : on corrige l'écran, jamais le seuil.
+- **Contrastes** : `ThemeContrastTest` est réécrit au 056 et reste la barrière AA ; `AccessibilityAuditTest` (libellés, cibles ≥ 48 dp, clair et sombre) doit rester vert à chaque PR.
+- **Stratégie** : une PR par ticket, petite ; suite complète verte avant merge (`spotlessCheck lint test assembleDebug`) ; aucun test retiré sans raison écrite ; garde-fou 061 dont la liste d'exceptions se vide ; captures avant / après (clair, sombre, 200 %) et installation sur le S25 avant chaque merge visible ; backlog gelé pendant le 024, donc pas de conflit avec d'autres fonctions. L'appli doit rester utilisable et conforme AA **à chaque merge** (mélange ancienne mise en page / nouvelles couleurs entre 056 et les tickets d'écran).
+- **Risque à surveiller** : rendu de la police variable par Robolectric (captures) ; vérifié au 057, sinon captures sur émulateur ou sur le S25.
+
+### Questions ouvertes issues du découpage
+- **PO** (063) : la séance mise en avant par le titre et le bloc héros est-elle la plus proche parmi les séances de l'appli **et** les séances Intervals.icu non enregistrées ? Proposition : oui, séance en cours prioritaire.
+- **PO** (059) : nutriment principal d'un produit pour la forme de sa pastille. Proposition : boisson → arche, pastille de sel → gemme, sinon fleur.
+- **PO** (071) : question 5 des spécifications (tolérance « Comme prévu », libellés d'écart).
+- **Porteur, à la validation du 064** : un appui sur un jour de la bande de la semaine fait-il défiler jusqu'à ses séances (proposition), ou la bande reste-t-elle indicative ?
