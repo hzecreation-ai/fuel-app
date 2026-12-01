@@ -17,3 +17,6 @@ Quand une séance passe au statut **« Pas démarrée »** (fin prévue dépass�
 - [ ] Action « Replanifier » visible sur une séance « Pas démarrée ».
 - [ ] Nouveau départ choisi ⇒ séance « prévue », plan conservé, horaires et météo recalculés.
 - [ ] Comportement défini pour une séance Intervals.icu.
+
+## Note du porteur (01/12/2026) : repenser l'utilité de cette fonctionnalité
+Avant de planifier ce ticket, se demander **si l'appli doit vraiment proposer cette fonctionnalité**. Il existe déjà un moyen de replanifier : **supprimer la séance de l'historique, puis la recréer**, depuis « Nouvelle séance » ou depuis Intervals.icu. Les questions ouvertes ci-dessus restent valables si le ticket est retenu.
