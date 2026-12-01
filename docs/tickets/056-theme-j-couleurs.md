@@ -72,3 +72,28 @@ Typographie et police (057), composants (058 à 060), mise en page des écrans (
 - Observé sur les captures, hors périmètre (écrans repris aux tickets 063 et suivants) : l'écran Ravito écrit « Sous la cible » avec `colorScheme.tertiary` (ambre), alors que J réserve l'ambre au ravito et donne `below` (jaune) à cet état.
 - CA4, barre d'état : déjà gérée par `LiveSessionRoute` (icônes claires), non modifiée et non couverte par un test JVM ; à vérifier sur le S25.
 - Validation du porteur sur le S25 à faire avant le merge.
+
+## Revue + QA (01/12/2026)
+
+**Verdict : favorable au merge**, sous réserve de l'accord du porteur sur le S25 (captures et rendu réel), comme prévu par le ticket. BUG-098 est à décider et ne bloque pas.
+
+### Revue de code
+- Conforme aux §1.1–1.2 et à l'ADR 009 J1 : une seule source (`FuelPalette` → `toColorScheme`), noms hérités gardés avec les valeurs de J, pas de couleurs dynamiques, mode du téléphone, `LiveSessionPalette` = dernière ligne du §1.2. `LightColors`, `DarkColors`, `PaletteMaterialTheme` et `HistoryTheme` supprimés ; les écrans historique / ressenti / mes données ne font que perdre l'enveloppe (aucun texte ni comportement touché).
+- Hypothèses du développeur acceptées : rôles dérivés cohérents ; `surfaceTint` = fond (pas de teinte d'élévation, §1.6) ; `onError` (7,7:1 / 6,5:1) et `inversePrimary` (olive sur clair, citron sur charbon) conformes AA. Elles sont désormais figées par `ThemeJQaTest`.
+- Tests modifiés hors liste : légitimes. `PlannedStepButtonsTest` ne change que la valeur attendue de `inTarget` sombre (le contraste reste vérifié). `UpcomingDoneTest` saute l'écart de **teinte** pour les couleurs quasi neutres (charbon, blanc cassé), qui n'ont pas de teinte significative ; l'inégalité reste vérifiée et `inTarget` est ajouté : rien n'est masqué.
+- Couleurs en dur : aucune dans le Kotlin hors `ui/theme`. Restent les fonds de l'écran de démarrage dans `res/values*/colors_splash.xml` (ancienne palette) → **BUG-098**.
+- Remarque non bloquante : `FuelTheme` reconstruit le `ColorScheme` à chaque recomposition (rare : racine de l'appli). Des schémas précalculés éviteraient l'allocation ; non modifié pour ne pas élargir le conflit attendu avec le 057 sur l'appel `MaterialTheme(…)`.
+
+### QA (détail : `docs/tests.md` §48)
+- CA1 : OK pour le code ; BUG-098 (écran de démarrage) à décider.
+- CA2 : OK (`ThemeValuesTest`).
+- CA3 : OK après correction de **BUG-097** : la carte « séance Intervals.icu appliquée » posait le texte d'erreur sur le conteneur tonal (4,08:1 en sombre) ; elle prend la carte `surfaceContainer` (6,7:1). Paires des cartes par défaut et tonales ajoutées.
+- CA4 : OK (fond `#000000`, écran entièrement sur `LiveSessionPalette`) ; icônes de la barre d'état à vérifier sur le S25.
+- CA5 : OK, complété (aucun rôle de contenu du schéma clair en citron).
+- CA6 : OK, complété (`FuelTheme()` suit le qualificatif `night` du téléphone ; bascule en cours d'exécution).
+- CA7 : OK : suite complète verte, `AccessibilityAuditTest` clair et sombre, aucun texte modifié.
+- Ajouts : `ThemeJQaTest` (8 tests) ; correction `IntervalsSection.kt` (couleur de fond de la carte seulement).
+- Hors périmètre, noté au ticket 066 : « Sous la cible » en ambre et « Dans la cible » en `primary` sur l'écran Ravito.
+
+### Build
+`spotlessApply` puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` : BUILD SUCCESSFUL. Appli 1 080 tests (57 ignorés), données 158 (1 ignoré), moteur 439 ; 0 échec ; lint 0 erreur.

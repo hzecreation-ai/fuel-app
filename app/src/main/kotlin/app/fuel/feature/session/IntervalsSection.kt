@@ -65,7 +65,8 @@ internal fun IntervalsFormSection(
     }
     val applied = intervals.applied ?: return
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        // BUG-097 : carte et non conteneur tonal (texte d'erreur des champs manquants ≥ 4,5:1 en sombre).
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         modifier = Modifier
             .fillMaxWidth()
             .semantics { liveRegion = LiveRegionMode.Polite }

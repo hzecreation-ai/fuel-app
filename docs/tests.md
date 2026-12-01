@@ -2097,3 +2097,41 @@ Stratégie :
 - CA3 « réapparaît sur l'accueil » : vérifié par la requête de l'accueil (`PLANNED` depuis le début du jour, triées, limitées à `MAX`) et par la base, pas par un test de l'écran d'accueil.
 - Synchronisation réelle Intervals.icu (CA5) : vérifiée par lecture de l'import du 022 et par `savedIntervalsSessions`, pas contre le service.
 - Prévision réelle Open-Meteo pour le nouveau départ (faux fournisseurs en test).
+
+## 48. Thème J, couleurs (056) — revue et QA
+
+Stratégie :
+- valeurs : chaque rôle du `ColorScheme` et de `FuelPalette` comparé aux §1.1 et §1.2 de `docs/design/024-j-specs.md`, en clair et en sombre, et la palette fixe de la séance en cours ;
+- contrastes : paires texte / fond (≥ 4,5:1) et pictogrammes (≥ 3:1) du schéma, de la palette et de la séance en cours ; paires décoratives mesurées sans seuil ; en plus, paires réellement posées par les écrans hors du schéma standard (cartes `Card()` par défaut sur `surfaceContainerHighest`, cartes tonales `secondaryContainer`) ;
+- mode : `FuelTheme()` sans paramètre sous le qualificatif Robolectric `night` / `notnight` (mode du téléphone), bascule du mode en cours d'exécution ;
+- rôles dérivés (hypothèses du développeur) figés par test ; aucune couleur en dur (`HardcodedColorsGuardTest`, relecture des `res/values*`) ;
+- non-régression : suite complète, dont `AccessibilityAuditTest` en clair et en sombre.
+
+### 48.1 Cas de test
+
+| ID | Vérification | Moyen | Résultat (01/12/2026) |
+|---|---|---|---|
+| Q-056-1 | CA1 : `LightColors`, `DarkColors`, `PaletteMaterialTheme`, `HistoryTheme` supprimés ; schéma construit en entier depuis la palette (`toColorScheme`) | lecture, `grep` | OK |
+| Q-056-2 | CA1 : aucune couleur en dur dans le Kotlin hors `ui/theme` (liste d'exceptions vide) | `HardcodedColorsGuardTest` | OK |
+| Q-056-3 | CA1 : couleurs des ressources XML | relecture `res/values*` | **BUG-098** : fond de l'écran de démarrage resté au bleu provisoire (à décider) |
+| Q-056-4 | CA2 : rôles du schéma (§1.1) et de la palette (§1.2), clair et sombre | `ThemeValuesTest` | OK |
+| Q-056-5 | Rôles dérivés : `surfaceTint` = fond (pas de teinte d'élévation), `secondary` = `primary`, `surfaceVariant` = piste, `scrim` noir, `onError`, `inversePrimary` | `ThemeJQaTest` › `derived Material 3 roles follow the palette` | OK |
+| Q-056-6 | Toutes les couleurs du schéma et des trois palettes sont opaques | `ThemeJQaTest` › `every scheme and palette color is opaque` | OK |
+| Q-056-7 | CA3 : 227 paires AA du schéma, de la palette et de la séance en cours ; paires décoratives listées à part | `ThemeContrastTest` | OK (0 sous le seuil) |
+| Q-056-8 | CA3 : cartes `Card()` par défaut (`surfaceContainerHighest`) : `onSurface`, `onSurfaceVariant`, `primary`, `error` | `ThemeJQaTest` › `text on default and tonal cards meets AA` | OK (≥ 5,19:1) |
+| Q-056-9 | CA3 : carte tonale de la séance Intervals.icu appliquée, texte d'erreur « À compléter : … » | idem | **BUG-097** : 4,08:1 en sombre ; corrigé (carte `surfaceContainer`, 6,7:1) ; garde-fou `applied Intervals card does not put error text on the tonal container` |
+| Q-056-10 | CA4 : séance en cours sur `#000000` (palette fixe, `MainScaffold`), boutons et textes de l'écran lus dans `LiveSessionPalette` (aucun rôle Material 3 par défaut) | `ThemeValuesTest`, lecture de `LiveSessionScreen.kt` | OK ; icônes claires de la barre d'état : non couvert par un test (voir 48.2) |
+| Q-056-11 | CA5 : citron absent en clair (`primary`, `accentText`, `onContainerAccent`, accent produit par défaut) | `ThemeValuesTest` | OK |
+| Q-056-12 | CA5 : aucun rôle de contenu du schéma clair ne vaut le citron ; il n'est posé que sur le charbon (`onPrimary` / `primary`, `inversePrimary` / `inverseSurface`) ; usages de `onPrimary` dans les écrans tous sur `primary` | `ThemeJQaTest` › `no light content role is lime…`, lecture | OK |
+| Q-056-13 | CA6 : `FuelTheme(darkTheme = true/false)` | `ThemeValuesTest` | OK |
+| Q-056-14 | CA6 : `FuelTheme()` suit le mode du téléphone (qualificatifs `night` / `notnight`) | `ThemeJQaTest` › `default theme is … mode` | OK |
+| Q-056-15 | Changement de mode en cours d'exécution : palette et schéma suivent | `ThemeJQaTest` › `switching mode at runtime…` | OK |
+| Q-056-16 | Tests modifiés hors liste : `PlannedStepButtonsTest` (valeur attendue de `inTarget` sombre `#5BE38A`, contraste toujours vérifié) ; `UpcomingDoneTest` (écart de teinte ignoré pour les couleurs quasi neutres, égalité toujours vérifiée, `inTarget` ajouté) | lecture | Légitimes : la teinte d'un gris n'a pas de sens ; aucune régression masquée |
+| Q-056-17 | CA7 : suite complète, `AccessibilityAuditTest` clair et sombre, aucun texte modifié | Gradle | voir Q-056-18 |
+| Q-056-18 | `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` | Gradle | OK : appli 1 080 tests (57 ignorés), données 158 (1 ignoré), moteur 439 ; 0 échec ; lint 0 erreur (5 avertissements) |
+
+### 48.2 Non vérifié
+- Rendu sur le S25 en clair et en sombre (captures Robolectric seulement) et accord du porteur, à faire avant le merge.
+- Icônes claires de la barre d'état pendant la séance en cours en mode clair (`LiveSessionRoute`, inchangé, sans test JVM) : à voir sur le S25.
+- Écran de démarrage (BUG-098) : non testable en JVM.
+- Hors périmètre, noté au ticket 066 : jauges du Ravito « Sous la cible » en ambre (`tertiary`) et « Dans la cible » en `primary` au lieu de `below` / `inTarget`.
