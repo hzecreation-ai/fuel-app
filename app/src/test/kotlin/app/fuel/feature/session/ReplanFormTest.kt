@@ -62,4 +62,32 @@ class ReplanFormTest {
         // Demain se lit toujours par rapport au jour courant.
         assertEquals(at(LocalDate.of(2026, 12, 3), 8, 0), form.startAtMillis(afterMidnight, zone))
     }
+
+    // --- Revue + QA du 01/12/2026 (docs/tests.md §47) : heure d'été / d'hiver ---
+
+    @Test
+    fun `Q-053-F1 a start in the spring-forward gap moves to the next valid hour`() {
+        val beforeChange = ZonedDateTime.of(2027, 3, 27, 12, 0, 0, 0, zone).toInstant()
+        // Dimanche 28 mars 2027 : 02:00 → 03:00 à Paris, 02:30 n'existe pas.
+        val form = ReplanForm(ReplanDay.TOMORROW, null, "02:30")
+        assertNull(form.issue(beforeChange, zone))
+        assertEquals(Instant.parse("2027-03-28T01:30:00Z").toEpochMilli(), form.startAtMillis(beforeChange, zone))
+    }
+
+    @Test
+    fun `Q-053-F2 a start in the autumn overlap keeps the first occurrence`() {
+        val beforeChange = ZonedDateTime.of(2026, 10, 24, 12, 0, 0, 0, zone).toInstant()
+        // Dimanche 25 octobre 2026 : 02:30 existe deux fois ; la première (heure d'été) est retenue.
+        val form = ReplanForm(ReplanDay.TOMORROW, null, "02:30")
+        assertEquals(Instant.parse("2026-10-25T00:30:00Z").toEpochMilli(), form.startAtMillis(beforeChange, zone))
+    }
+
+    @Test
+    fun `Q-053-F3 the original time is proposed in the local zone, seconds dropped`() {
+        val withSeconds = ZonedDateTime.of(2026, 11, 30, 18, 30, 42, 0, zone).toInstant().toEpochMilli()
+        assertEquals(ReplanForm(ReplanDay.TODAY, null, "18:30"), ReplanForm.initial(withSeconds, now, zone))
+        // Heure d'origine égale à l'heure actuelle : départ non futur, demain est proposé.
+        val sameMinute = ZonedDateTime.of(2026, 11, 30, 12, 0, 0, 0, zone).toInstant().toEpochMilli()
+        assertEquals(ReplanDay.TOMORROW, ReplanForm.initial(sameMinute, now, zone).day)
+    }
 }

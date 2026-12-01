@@ -66,3 +66,47 @@ Notification de séance manquée ; déplacer l'événement sur Intervals.icu (04
 - Météo `AUTO` sans position déjà autorisée : pas de demande de permission depuis la fiche ; valeurs gardées (message « Prévision indisponible »).
 - Séance impossible à recalculer avec le profil actuel (cas très rare) : message invitant à la supprimer puis la recréer, rien n'est modifié.
 - Pas d'essai sur appareil.
+
+## Revue + QA (01/12/2026)
+
+**Verdict : favorable, à merger** après décision sur BUG-096 (mineur, peut aussi être traité plus tard). BUG-095 corrigé dans cette passe.
+
+### Revue du code
+- Architecture respectée : `SessionReplanner` réutilise le chemin du 023 (`SessionEditing.formOf`, `SessionCalculator`, `toSessionEntity`, `changeOf`, `updateCalculation` sur la même ligne), aucune modification de `:data`, aucune migration. Le replanificateur ne connaît pas le client Intervals.icu (CA5).
+- Dates : `startDateIso` toujours renseignée dans le formulaire reconstruit, donc « Demain » ou une date libre ne retombent jamais sur aujourd'hui. Heure d'été / d'hiver : `ZonedDateTime.of` décale un départ inexistant (02:30 ⇒ 03:30) et garde la première occurrence d'une heure doublée ; la reconversion dans le replanificateur retombe sur le même instant (tests F1, F2). Minuit : erreur recalculée sur le jour courant à chaque action et à la restauration.
+- Météo : `AUTO` ⇒ prévision seulement si l'horizon est couvert et la position déjà autorisée ; sinon valeurs gardées et météo manuelle (`forecastOutdated`, BUG-019). Manuelle ⇒ aucun appel.
+- Mort du processus : choix, erreur, confirmation, échec et message final dans le `SavedStateHandle` ; `working` ne l'est pas (au pire, une seconde validation replanifie de nouveau la même séance, sans doublon).
+- Accessibilité minimale : bouton 56 dp avec libellé, puces, champ et boutons ≥ 48 dp, couleurs de la palette ; textes au tutoiement.
+- Remarques sans gravité (non corrigées) : la date du calendrier est lue en UTC (convention du composant, correct) ; une exception non prévue dans `replan` (ex. position) remonterait comme au 023 (pas de `try/catch`) ; le message final ne signale pas que les cibles ont changé quand il n'y avait pas de prises à effacer (le ravito sera réévalué à l'ouverture de « Composer le ravito »).
+
+### Hypothèses du développeur
+1. Choix dans la fiche plutôt qu'en boîte de dialogue : d'accord (tests Compose possibles, clavier lisible).
+2. Heure au clavier : d'accord, CA2 ne demande le sélecteur Material 3 que pour la date.
+3. **Confirmation « Recalculer les horaires ? » seulement si une cible change** : **juste**. Les horaires (`fueling`) ne dépendent que des cibles (glucides/h, glucides totaux, eau/h, sodium/h), de la durée (inchangée) et du plan ; ni la température ni l'heure la plus chaude n'y entrent. Une prévision qui ne bouge pas les cibles laisse donc des horaires valides : les effacer serait une perte inutile des ajustements. C'est plus fin que le 023 (qui demande dès que l'entrée moteur change) mais sans risque. En revanche, l'entrée moteur compare aussi le **profil** : le texte de la confirmation accusait la météo seule ⇒ **BUG-095** (corrigé).
+4. Refus de la confirmation ⇒ rien n'est modifié : d'accord.
+5. Pas de demande de permission depuis la fiche : d'accord (« Prévision indisponible »).
+6. Profil courant pris en compte comme au 023 : d'accord, mais une FTP retirée change le mode d'intensité en silence ⇒ **BUG-096** (à décider).
+
+### Critères d'acceptation
+| CA | Résultat | Preuve |
+|---|---|---|
+| CA1 | OK | `ReplanScreenTest` (bouton, 56 dp, libellé, seulement « Pas démarrée ») |
+| CA2 | OK | `ReplanFormTest`, `ReplanViewModelTest`, `ReplanScreenTest` (heure passée, date passée après minuit, calendrier) |
+| CA3 | OK | `SessionReplannerTest` (même id, plan, décalages) ; accueil vérifié par la requête (`PLANNED` depuis le début du jour), pas par un test d'écran |
+| CA4 | OK | `SessionReplannerTest` (AUTO rafraîchie, indisponible : réseau / position / horizon, manuelle sans appel, confirmation) |
+| CA5 | OK | `SessionReplannerTest` (origine, id externe, `savedIntervalsSessions`, pas de doublon), lecture du code (aucune écriture) |
+| CA6 | OK | `SessionReplannerTest` (sort de l'historique puis y revient) |
+| CA7 | OK | `strings_replan.xml`, `ReplanViewModelTest` (mort du processus, y compris le message final) |
+
+### Tests ajoutés (docs/tests.md §47)
+`ReplanFormTest` F1 à F3 (heure d'été, d'hiver, proposition initiale), `SessionReplannerTest` R1 à R6 (position refusée, hors horizon, sans plan, profil modifié, double replanification, constat BUG-096), `ReplanViewModelTest` V1 à V3 (message après mort du processus, séance supprimée, actions choix fermé), `ReplanScreenTest` S1 à S3 (échec, état « en cours », texte BUG-095).
+
+### Bugs
+- **BUG-095** (mineur, corrigé) : la confirmation « Recalculer les horaires ? » accusait la météo alors que le profil peut être la cause.
+- **BUG-096** (mineur, ouvert, à décider) : FTP retirée du profil ⇒ séance en IF replanifiée en mode « niveau » sans le dire.
+
+### Build
+`spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` : OK (appli 1 063 tests dont 53 ignorés, données 158 dont 1 ignoré, moteur 439 ; 0 échec ; lint 0 erreur).
+
+### Non vérifié
+Parcours manuel sur le S25 ; synchronisation Intervals.icu réelle ; prévision Open-Meteo réelle.

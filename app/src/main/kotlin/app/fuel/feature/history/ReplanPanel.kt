@@ -168,7 +168,10 @@ internal fun ReplanPanel(ui: ReplanUi, autoWeather: Boolean, fromIntervals: Bool
     }
 }
 
-/** La nouvelle météo change les besoins alors que des horaires sont enregistrés : règle du 023 (CA3). */
+/**
+ * Les besoins changent (nouvelle météo, ou profil modifié depuis l'enregistrement : BUG-095) alors que des horaires
+ * sont enregistrés : règle du 023 (CA3).
+ */
 @Composable
 private fun ScheduleResetDialog(actions: ReplanActions) {
     AlertDialog(

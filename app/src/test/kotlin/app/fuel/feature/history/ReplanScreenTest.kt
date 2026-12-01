@@ -2,6 +2,7 @@ package app.fuel.feature.history
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -177,5 +178,55 @@ class ReplanScreenTest {
         assertTrue(message.contains(text(R.string.replan_done_schedule_reset)))
         val plain = replanDoneMessage(resources, ReplanDone(0L, scheduleReset = false, ReplanWeather.NOT_AUTO))
         assertEquals(text(R.string.replan_done, formatWhen(0L)), plain)
+    }
+
+    // --- Revue + QA du 01/12/2026 (docs/tests.md §47) ---
+
+    @Test
+    fun `Q-053-S1 a deleted session shows its message and validate is disabled, cancel stays`() {
+        var dismissed = false
+        composeRule.setContent {
+            FuelTheme {
+                SessionRecordContent(
+                    SessionRecordUi(loading = false, record = record()),
+                    replan = ReplanUi(
+                        form = ReplanForm(ReplanDay.TOMORROW, null, "09:30"),
+                        today = today,
+                        failure = ReplanFailure.NOT_FOUND
+                    ),
+                    replanActions = ReplanActions(onDismiss = { dismissed = true })
+                )
+            }
+        }
+        composeRule.onNodeWithText(text(R.string.replan_failure_not_found)).assertExists()
+        composeRule.onNodeWithText(text(R.string.replan_confirm)).assertIsNotEnabled()
+        composeRule.onNodeWithText(text(R.string.replan_cancel)).assertHeightIsAtLeast(48.dp).performClick()
+        assertTrue(dismissed)
+    }
+
+    @Test
+    fun `Q-053-S2 while working, the choice is locked and the button says so`() {
+        composeRule.setContent {
+            FuelTheme {
+                SessionRecordContent(
+                    SessionRecordUi(loading = false, record = record(weather = WeatherSource.MANUAL)),
+                    replan = ReplanUi(
+                        form = ReplanForm(ReplanDay.TOMORROW, null, "09:30"),
+                        today = today,
+                        working = true
+                    )
+                )
+            }
+        }
+        composeRule.onNodeWithText(text(R.string.replan_working)).assertIsNotEnabled()
+        composeRule.onNodeWithText(text(R.string.replan_today)).assertIsNotEnabled()
+        composeRule.onNodeWithText(text(R.string.replan_cancel)).assertIsNotEnabled()
+        // Météo saisie à la main : pas d'annonce d'une nouvelle prévision.
+        composeRule.onNodeWithText(text(R.string.replan_weather_auto)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `Q-053-S3 the reset dialog does not blame the weather only (BUG-095)`() {
+        assertTrue(text(R.string.replan_reset_text).contains("profil"))
     }
 }

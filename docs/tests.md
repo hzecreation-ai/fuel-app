@@ -2054,3 +2054,46 @@ Les corrections sont la recette PO (trois variantes, « eau plate », gain d'au 
 | Q-055-17 | Réactivé, OK |
 | Q-055-18 | Appli : variante « sodium » (Q-055-A1), conseil suivi avec une EAU de 500 mL (Q-055-A3), les trois textes (Q-055-A4), eau minérale (Q-055-A5) |
 | Q-055-19 | OK : moteur 439 tests (0 ignoré), appli 1 025 (53 ignorés), données 158 (1 ignoré), réseau 70 ; 0 échec |
+
+## 47. Replanifier une séance « Pas démarrée » (053) — revue et QA
+
+Stratégie :
+- logique pure (`ReplanForm`) : jour, heure, départ futur seulement, minuit, heure d'été / d'hiver (Europe/Paris) ;
+- `SessionReplanner` sur Room en mémoire : même id, plan et prises gardés, historique (CA6), Intervals.icu (CA5), météo `AUTO` contre manuelle, prévision indisponible (réseau, position non autorisée, hors horizon), séance sans plan, profil modifié, double replanification ;
+- ViewModel : `SavedStateHandle` (mort du processus pendant le choix, la confirmation et après la réussite), séance supprimée ou démarrée entre-temps ;
+- Compose (Robolectric) : bouton ≥ 48 dp avec libellé, puces, calendrier Material 3, mentions, confirmation, échec, état « en cours ».
+
+### 47.1 Cas de test
+
+| ID | Vérification | Moyen | Résultat (01/12/2026) |
+|---|---|---|---|
+| Q-053-1 | CA1 : « Replanifier » (≥ 48 dp, libellé « Replanifier la séance : … ») seulement sur une séance « Pas démarrée », sous « Enregistrer comme faite » | `ReplanScreenTest` | OK |
+| Q-053-2 | CA2 : Aujourd'hui / Demain / Autre date (calendrier M3, jours passés non sélectionnables), heure ; heure passée refusée avec message | `ReplanFormTest`, `ReplanViewModelTest`, `ReplanScreenTest` | OK |
+| Q-053-3 | CA2 : date du calendrier devenue passée après minuit ; « Demain » relu par rapport au jour courant | `ReplanFormTest` | OK |
+| Q-053-F1/F2 | Heure d'été : 02:30 le 28/03/2027 ⇒ 03:30 ; heure d'hiver : 02:30 le 25/10/2026 ⇒ première occurrence (UTC+2) | `ReplanFormTest` | OK |
+| Q-053-F3 | Proposition initiale : heure d'origine sans secondes ; heure égale à maintenant ⇒ demain | `ReplanFormTest` | OK |
+| Q-053-4 | CA3 / CA6 : même id, une seule séance, plan et décalages des prises gardés ; sort de l'historique, y revient si de nouveau manquée | `SessionReplannerTest` | OK |
+| Q-053-R5 | Deux replanifications de suite : une seule séance, dernier départ, prises gardées | `SessionReplannerTest` | OK |
+| Q-053-5 | CA5 : séance Intervals.icu, origine / id externe / nom gardés, toujours reliée à l'événement (`savedIntervalsSessions`), pas de doublon ; aucun client Intervals dans le replanificateur | `SessionReplannerTest`, lecture du code | OK |
+| Q-053-6 | CA4 : météo `AUTO` récupérée, confirmation avant d'effacer les horaires si les cibles changent ; même prévision ou cibles inchangées ⇒ horaires gardés | `SessionReplannerTest`, `ReplanViewModelTest` | OK |
+| Q-053-7 | CA4 : prévision indisponible (réseau) ⇒ valeurs gardées, météo manuelle | `SessionReplannerTest` | OK |
+| Q-053-R1 | CA4 : position non autorisée ⇒ aucun appel, valeurs gardées (« Prévision indisponible ») | `SessionReplannerTest` | OK |
+| Q-053-R2 | CA4 : départ hors horizon (30 jours) ⇒ aucun appel, valeurs gardées | `SessionReplannerTest` | OK |
+| Q-053-8 | CA4 : météo manuelle inchangée, aucun appel réseau | `SessionReplannerTest` | OK |
+| Q-053-R3 | Séance sans plan ni prises, cibles changées : replanifiée sans confirmation | `SessionReplannerTest` | OK |
+| Q-053-R4 | Profil modifié (transpiration abondante), météo manuelle : confirmation demandée ; texte de la confirmation | `SessionReplannerTest`, `ReplanScreenTest` Q-053-S3 | OK après correction de **BUG-095** (le texte accusait la météo) |
+| Q-053-R6 | FTP retirée du profil, séance en IF : replanifiée en silence en mode « niveau » | `SessionReplannerTest` (constat) | **Constat : BUG-096** (à décider) |
+| Q-053-9 | CA7 : choix, erreur, confirmation conservés à la mort du processus ; « Annuler » ne modifie rien | `ReplanViewModelTest` | OK |
+| Q-053-V1 | CA7 : message final conservé à la mort du processus, rendu une seule fois | `ReplanViewModelTest` | OK |
+| Q-053-V2 | Séance supprimée entre-temps : « Cette séance n'existe plus », rien créé ; Valider désactivé, Annuler actif (Q-053-S1) | `ReplanViewModelTest`, `ReplanScreenTest` | OK |
+| Q-053-V3 | Actions ignorées tant que le choix est fermé | `ReplanViewModelTest` | OK |
+| Q-053-S2 | Pendant l'enregistrement : puces, Annuler et Valider désactivés, « Replanification… » ; pas de mention météo pour une météo manuelle | `ReplanScreenTest` | OK |
+| Q-053-10 | Séance démarrée entre-temps : refus | `ReplanViewModelTest`, `SessionReplannerTest` | OK |
+| Q-053-11 | CA7 : textes au tutoiement dans `strings_replan.xml`, aucune couleur en dur (palette du thème) | lecture | OK |
+| Q-053-12 | `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` | Gradle | OK : appli 1 063 tests (53 ignorés), données 158 (1 ignoré), moteur 439 ; 0 échec ; lint 0 erreur |
+
+### 47.2 Non vérifié
+- Parcours manuel sur le S25 (Toast, clavier de l'heure, calendrier, retour à la liste, accueil « Séances prévues »).
+- CA3 « réapparaît sur l'accueil » : vérifié par la requête de l'accueil (`PLANNED` depuis le début du jour, triées, limitées à `MAX`) et par la base, pas par un test de l'écran d'accueil.
+- Synchronisation réelle Intervals.icu (CA5) : vérifiée par lecture de l'import du 022 et par `savedIntervalsSessions`, pas contre le service.
+- Prévision réelle Open-Meteo pour le nouveau départ (faux fournisseurs en test).

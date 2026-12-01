@@ -28,7 +28,7 @@
     <string name="replan_failure_invalid">Cette séance ne peut pas être recalculée avec ton profil actuel. Supprime-la, puis recrée-la.</string>
 
     <string name="replan_reset_title">Recalculer les horaires ?</string>
-    <string name="replan_reset_text">La météo prévue pour ce nouveau départ change tes besoins. Ton ravito est conservé et sera réévalué, mais les horaires des prises enregistrés seront effacés : tu les recalculeras depuis « Horaires des prises ». Tes ajustements d\'horaires seront perdus.</string>
+    <string name="replan_reset_text">Pour ce nouveau départ, tes besoins changent (météo prévue, ou profil modifié depuis l\'enregistrement de la séance). Ton ravito est conservé et sera réévalué, mais les horaires des prises enregistrés seront effacés : tu les recalculeras depuis « Horaires des prises ». Tes ajustements d\'horaires seront perdus.</string>
     <string name="replan_reset_confirm">Mettre à jour</string>
     <string name="replan_reset_cancel">Annuler</string>
 

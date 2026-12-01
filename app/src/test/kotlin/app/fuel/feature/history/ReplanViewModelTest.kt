@@ -33,6 +33,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -243,6 +244,49 @@ class ReplanViewModelTest {
         vm.confirm()
         waitFor("refus") { vm.state.value.failure != null }
         assertEquals(ReplanFailure.NOT_EDITABLE, vm.state.value.failure)
+        assertEquals(missedStart, session(id).plannedStartAt)
+    }
+
+    // --- Revue + QA du 01/12/2026 (docs/tests.md §47) ---
+
+    @Test
+    fun `Q-053-V1 the final message survives process death until shown (CA7)`() {
+        val id = missed()
+        val handle = SavedStateHandle()
+        val vm = viewModel(id, handle)
+        vm.open(missedStart)
+        vm.confirm()
+        waitFor("replanifiée") { vm.state.value.done != null }
+
+        // Mort du processus avant l'affichage du message : il est rendu à la reprise, une seule fois.
+        val restored = viewModel(id, handle)
+        assertEquals(vm.state.value.done, restored.state.value.done)
+        assertFalse(restored.state.value.open)
+        restored.consumeDone()
+        assertNull(viewModel(id, handle).state.value.done)
+    }
+
+    @Test
+    fun `Q-053-V2 a session deleted meanwhile is reported, nothing is created`() {
+        val id = missed()
+        runBlocking { sessions.delete(id) }
+        val vm = viewModel(id)
+        vm.open(missedStart)
+        vm.confirm()
+        waitFor("refus") { vm.state.value.failure != null }
+        assertEquals(ReplanFailure.NOT_FOUND, vm.state.value.failure)
+        assertTrue(vm.state.value.open)
+        assertTrue(runBlocking { sessions.sessions().first() }.isEmpty())
+    }
+
+    @Test
+    fun `Q-053-V3 editing is ignored while the choice is closed`() {
+        val id = missed()
+        val vm = viewModel(id)
+        vm.setTime("18:00")
+        vm.selectDay(ReplanDay.TODAY)
+        vm.confirm()
+        assertFalse(vm.state.value.open)
         assertEquals(missedStart, session(id).plannedStartAt)
     }
 }

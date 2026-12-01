@@ -22,6 +22,7 @@ import app.fuel.location.CoarseLocationProvider
 import app.fuel.location.Coordinates
 import app.fuel.network.common.NetworkError
 import app.fuel.network.common.NetworkResult
+import app.fuel.network.weather.ForecastCoverage
 import app.fuel.network.weather.WeatherForecast
 import app.fuel.network.weather.WeatherProvider
 import java.time.Clock
@@ -284,5 +285,118 @@ class SessionReplannerTest {
         val done = missedSession(status = SessionStatus.DONE)
         assertEquals(ReplanResult.NotEditable, replanner().replan(done, newStart, profile))
         assertEquals(missedStart, details(done).session.plannedStartAt)
+    }
+
+    // --- Revue + QA du 01/12/2026 (docs/tests.md §47) ---
+
+    /** Position non autorisée : aucune demande depuis la fiche (Q-053-R1). */
+    private object NoPermission : CoarseLocationProvider {
+        override fun hasPermission() = false
+
+        override suspend fun current() = Coordinates(45.76, 4.84)
+    }
+
+    /** Fournisseur dont l'horizon ne couvre pas le départ (Q-053-R2). */
+    private class TooFarWeather : WeatherProvider {
+        override val attributionUrl = "https://open-meteo.com/"
+        val calls = AtomicInteger()
+
+        override fun coverage(startAt: Instant): ForecastCoverage = ForecastCoverage.TOO_FAR
+
+        override suspend fun forecastAt(
+            latitude: Double,
+            longitude: Double,
+            startAt: Instant
+        ): NetworkResult<WeatherForecast> {
+            calls.incrementAndGet()
+            return NetworkResult.Success(WeatherForecast(31.0, 40.0, startAt))
+        }
+    }
+
+    @Test
+    fun `Q-053-R1 automatic weather without location permission is kept, no call (CA4)`() = runBlocking {
+        val id = missedSession(ride.copy(temperatureCelsius = 12.0, relativeHumidityPercent = 70.0), WeatherSource.AUTO)
+        val weather = FakeWeather(temperature = 31.0)
+
+        val result = SessionReplanner(sessions, weather, NoPermission, clock = clock).replan(id, newStart, profile)
+
+        assertEquals(ReplanResult.Replanned(newStart, scheduleReset = false, ReplanWeather.KEPT), result)
+        assertEquals(0, weather.calls.get())
+        assertEquals(12.0, details(id).session.tempC!!, 0.0)
+        assertEquals(2, details(id).intakes.size)
+    }
+
+    @Test
+    fun `Q-053-R2 automatic weather beyond the forecast horizon is kept, no call (CA4)`() = runBlocking {
+        val id = missedSession(ride.copy(temperatureCelsius = 12.0, relativeHumidityPercent = 70.0), WeatherSource.AUTO)
+        val weather = TooFarWeather()
+        val farStart = at(31, 12, 7, 0)
+
+        val result = SessionReplanner(sessions, weather, Here, clock = clock).replan(id, farStart, profile)
+
+        assertEquals(ReplanResult.Replanned(farStart, scheduleReset = false, ReplanWeather.KEPT), result)
+        assertEquals(0, weather.calls.get())
+        assertEquals(farStart, details(id).session.plannedStartAt)
+        assertEquals(12.0, details(id).session.tempC!!, 0.0)
+    }
+
+    @Test
+    fun `Q-053-R3 a session without plan nor schedule is replanned without confirmation`() = runBlocking {
+        val cool = ride.copy(durationMinutes = 240.0, temperatureCelsius = 12.0, relativeHumidityPercent = 70.0)
+        val calculation = (SessionCalculator().calculate(cool) as SessionOutcome.Success).calculation
+        val id = sessions.create(calculation.toSessionEntity(missedStart, WeatherSource.AUTO, SessionOriginInfo()))
+
+        val result = replanner(FakeWeather(temperature = 31.0)).replan(id, newStart, profile)
+
+        // Les cibles changent, mais aucune prise à effacer : pas de confirmation.
+        assertEquals(ReplanResult.Replanned(newStart, scheduleReset = false, ReplanWeather.REFRESHED), result)
+        val after = details(id)
+        assertEquals(newStart, after.session.plannedStartAt)
+        assertTrue(after.items.isEmpty())
+        assertTrue(after.intakes.isEmpty())
+    }
+
+    @Test
+    fun `Q-053-R4 a profile changed since saving changes the needs even with manual weather (BUG-095)`() = runBlocking {
+        val hot = ride.copy(durationMinutes = 240.0, temperatureCelsius = 28.0, relativeHumidityPercent = 60.0)
+        val id = missedSession(hot, WeatherSource.MANUAL)
+        val sweaty = profile.copy(sweatProfile = SweatProfile.HEAVY)
+        val weather = FakeWeather(temperature = 5.0)
+
+        // Météo saisie à la main : aucune prévision ; c'est le profil qui change les besoins (règle du 023).
+        assertEquals(ReplanResult.ConfirmScheduleReset, replanner(weather).replan(id, newStart, sweaty))
+        assertEquals(0, weather.calls.get())
+        assertEquals(missedStart, details(id).session.plannedStartAt)
+
+        val result = replanner(weather).replan(id, newStart, sweaty, resetConfirmed = true)
+        assertEquals(ReplanResult.Replanned(newStart, scheduleReset = true, ReplanWeather.NOT_AUTO), result)
+        assertTrue(details(id).intakes.isEmpty())
+    }
+
+    @Test
+    fun `Q-053-R5 replanning twice keeps one session and the last start`() = runBlocking {
+        val id = missedSession()
+        val later = at(3, 12, 18, 45)
+
+        replanner().replan(id, newStart, profile)
+        val result = replanner().replan(id, later, profile)
+
+        assertEquals(ReplanResult.Replanned(later, scheduleReset = false, ReplanWeather.NOT_AUTO), result)
+        assertEquals(1, sessions.sessions().first().size)
+        assertEquals(later, details(id).session.plannedStartAt)
+        assertEquals(listOf(1800, 3600), details(id).intakes.map { it.plannedOffsetSec })
+    }
+
+    @Test
+    fun `Q-053-R6 BUG-096 observed - FTP removed from the profile silently changes the intensity mode`() = runBlocking {
+        // Séance vélo en IF (0,70) sans prise enregistrée ; la FTP a été retirée du profil depuis.
+        val calculation = (SessionCalculator().calculate(ride) as SessionOutcome.Success).calculation
+        val id = sessions.create(calculation.toSessionEntity(missedStart, WeatherSource.NONE, SessionOriginInfo()))
+
+        val result = replanner().replan(id, newStart, profile.copy(ftpW = null))
+
+        // Constat : replanifiée sans rien dire, en mode « niveau » par défaut au lieu de l'IF saisi.
+        assertEquals(ReplanResult.Replanned(newStart, scheduleReset = false, ReplanWeather.NOT_AUTO), result)
+        assertEquals(IntensityMode.LEVEL, details(id).session.intensityMode)
     }
 }
