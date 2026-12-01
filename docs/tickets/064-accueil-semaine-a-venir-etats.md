@@ -29,3 +29,6 @@ Sous le bloc héros : la semaine en bande de 7 jours, puis les séances à venir
 
 ## Captures et validation du porteur
 Captures avant / après, clair et sombre, 100 % et 200 % : accueil complet (semaine chargée, vide, hors ligne), « Tout voir » → `docs/captures/064-*.png`. Installation sur le S25 ; accord du porteur noté ici avant le merge.
+
+## Décision du porteur (01/12/2026)
+Un appui sur un jour de la bande de la semaine fait **défiler jusqu'aux séances de ce jour** (proposition de l'architecte retenue). La bande devient donc interactive : chaque jour doit offrir une cible d'au moins 48 dp (bande qui défile ou cible élargie, à régler avec les spécifications 024-j-specs.md).
