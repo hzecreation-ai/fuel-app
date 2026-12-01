@@ -69,12 +69,15 @@ class MethodAboutQaTest {
             R.string.about_intervals_link,
             R.string.about_icons_link,
             R.string.about_apache_link,
-            R.string.about_mit_link
+            R.string.about_mit_link,
+            R.string.about_bsd_link,
+            R.string.about_mpl_link,
+            R.string.about_public_suffix_link
         ).forEach { composeRule.onNodeWithText(text(it)).performScrollTo().performClick() }
         composeRule.waitForIdle()
-        assertEquals(6, attempts)
+        assertEquals(9, attempts)
         // L'écran est toujours là après les échecs.
-        composeRule.onNodeWithText(text(R.string.about_slf4j_notice)).performScrollTo()
+        composeRule.onNodeWithText(text(R.string.about_protobuf_notice)).performScrollTo()
     }
 
     @Test
@@ -88,7 +91,7 @@ class MethodAboutQaTest {
         listOf(R.string.about_open_meteo_link, R.string.about_intervals_link, R.string.about_mit_link).forEach {
             composeRule.onNodeWithText(text(it)).performScrollTo().assertHeightIsAtLeast(48.dp)
         }
-        composeRule.onNodeWithText(text(R.string.about_slf4j_notice)).performScrollTo()
+        composeRule.onNodeWithText(text(R.string.about_protobuf_notice)).performScrollTo()
     }
 
     @Test
@@ -179,5 +182,45 @@ class MethodAboutQaTest {
     fun `engine v6 - sodium target can fall below the 200 mg per hour quoted by the page (BUG-085)`() {
         val h = hydration(60.0, SweatProfile.LIGHT, IntensityLevel.VERY_EASY, 0.0)
         assertTrue("sodium ${h.values.sodiumMgPerHour}", h.values.sodiumMgPerHour < 200.0)
+    }
+
+    /** Correction de BUG-085 : la page décrit les deux comportements ci-dessus fixés sur le moteur v6. */
+    @Test
+    fun `method page names the advised maximum and the sodium exception (BUG-085 fixed)`() {
+        val short = text(R.string.method_proposal_short, "250")
+        val caps = text(R.string.method_proposal_caps, "120", "1 500")
+        listOf(short, caps).forEach {
+            assertTrue(it, it.contains("le maximum d'eau conseillé"))
+            assertTrue(it, !it.contains("l'eau conseillée"))
+        }
+        val sodium = text(R.string.method_hydration_sodium, "850", "200", "1 500")
+        assertTrue(sodium, sodium.contains("entre 200 et 1 500 mg/h (moins si l'eau conseillée est très faible"))
+        assertTrue(sodium, sodium.contains("jamais plus salé que la sueur la plus salée"))
+    }
+
+    /** Correction de BUG-086 : licences de Protocol Buffers et de la Public Suffix List présentes, avec leur avis. */
+    @Test
+    fun `about cites Protocol Buffers and the Public Suffix List (BUG-086 fixed)`() {
+        val licenses = Attributions.LIBRARIES.associate { it.name to it.license }
+        assertEquals(
+            Attributions.License.BSD_3_CLAUSE,
+            licenses.entries.single { it.key.startsWith("Protocol Buffers") }.value
+        )
+        assertEquals(
+            Attributions.License.MPL_2_0,
+            licenses.entries.single { it.key.startsWith("Public Suffix List") }.value
+        )
+        listOf("kotlinx-io", "atomicfu", "JetBrains annotations").forEach { name ->
+            val cited = Attributions.LIBRARIES.any { name in it.name && it.license == Attributions.License.APACHE_2_0 }
+            assertTrue(name, cited)
+        }
+        val notice = text(R.string.about_protobuf_notice)
+        assertTrue(notice.startsWith("Copyright 2008 Google Inc. All rights reserved."))
+        assertTrue(notice.contains("Redistributions in binary form must reproduce the above copyright notice"))
+
+        composeRule.setContent { FuelTheme { AboutScreen(onBack = {}, onOpenUrl = {}) } }
+        composeRule.onNodeWithText(text(R.string.about_public_suffix_source)).performScrollTo()
+        composeRule.onNodeWithText(text(R.string.about_bsd_notice_intro)).performScrollTo()
+        composeRule.onNodeWithText(notice).performScrollTo()
     }
 }

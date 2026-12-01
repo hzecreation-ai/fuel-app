@@ -97,3 +97,11 @@ INF-2, INF-1 CA2.
 3. `method_recovery_text` : « Prends %1$s à %2$s g de glucides dans les %3$s minutes qui suivent : c'est une première collation, un repère choisi par l'appli, et ton repas suivant complète la récupération. Si tu refais une séance dans les heures qui suivent, il t'en faudra nettement plus. » Dernier item de `method_sources` : « Kerksick et al. (ISSN), J Int Soc Sports Nutr, 2017 : moment des prises, concentration des boissons, recharge en glucides après l'effort. »
 
 **Décision du porteur (01/12/2026)** : le repère de récupération (24–30 g dans les 15 min) est gardé, présenté comme un choix de l'appli. Une relecture de la page par un professionnel de santé reste à faire avant publication (Q12/R5).
+
+## Corrections après revue, QA et recette (développeur, 01/12/2026)
+- **Recette PO** : textes appliqués tels quels — `method_perceived_examples` (« aucun glucide n'est demandé »), `method_hydration_water` (hyponatrémie expliquée : « sodium du sang trop bas »), `method_recovery_text` (« un repère choisi par l'appli », « il t'en faudra nettement plus » si une séance suit) et dernier item de `method_sources` (Kerksick 2017 : « recharge en glucides après l'effort »). Repère de récupération gardé (décision du porteur).
+- **BUG-085 corrigé** : « maximum d'eau conseillé » dans `method_proposal_short` et `method_proposal_caps` ; exception du plancher de sodium dans `method_hydration_sodium`. Valeurs toujours lues dans `MethodFacts`.
+- **BUG-086 corrigé** : Protocol Buffers (BSD 3-Clause, avis reproduit), Public Suffix List (MPL 2.0, lien vers la forme source), kotlinx-io, atomicfu et JetBrains annotations (Apache 2.0) ajoutés à « À propos ». Génération automatique : ticket 021.
+- **ADR 009, R2** : `AboutHeading` / `AboutParagraph` déplacés dans `ui/components/SectionHeader.kt` sous les noms `SectionHeader` et `BodyParagraph` (même rendu).
+- Tests : listes de liens portées à 9 (`AboutMethodScreensTest`, `MethodAboutQaTest`) ; deux tests ajoutés dans `MethodAboutQaTest` (BUG-085 et BUG-086 corrigés) ; tests moteur de la QA inchangés.
+- `./gradlew spotlessCheck lint test assembleDebug :engine:jacocoTestCoverageVerification` : **BUILD SUCCESSFUL** — appli 998 tests (53 ignorés), moteur 386 (1 ignoré, BUG-084), 0 échec ; lint 0 erreur (5 avertissements antérieurs).

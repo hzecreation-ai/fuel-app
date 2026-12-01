@@ -14,6 +14,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.fuel.R
 import app.fuel.feature.session.SessionFormat
+import app.fuel.ui.components.BodyParagraph
+import app.fuel.ui.components.SectionHeader
 import app.fuel.ui.components.SubScreen
 
 /**
@@ -29,7 +31,7 @@ fun MethodScreen(onBack: () -> Unit, facts: MethodFacts = remember { MethodFacts
         Paragraph(stringResource(R.string.method_estimate))
 
         with(facts.cycling) {
-            AboutHeading(R.string.method_cycling_title)
+            SectionHeader(R.string.method_cycling_title)
             Paragraph(stringResource(R.string.method_cycling_intensity))
             Paragraph(
                 stringResource(
@@ -66,7 +68,7 @@ fun MethodScreen(onBack: () -> Unit, facts: MethodFacts = remember { MethodFacts
         }
 
         with(facts.perceived) {
-            AboutHeading(R.string.method_perceived_title)
+            SectionHeader(R.string.method_perceived_title)
             Paragraph(stringResource(R.string.method_perceived_table))
             Paragraph(
                 stringResource(
@@ -87,7 +89,7 @@ fun MethodScreen(onBack: () -> Unit, facts: MethodFacts = remember { MethodFacts
         }
 
         with(facts.hydration) {
-            AboutHeading(R.string.method_hydration_title)
+            SectionHeader(R.string.method_hydration_title)
             Paragraph(
                 stringResource(
                     R.string.method_hydration_sweat,
@@ -125,7 +127,7 @@ fun MethodScreen(onBack: () -> Unit, facts: MethodFacts = remember { MethodFacts
         }
 
         with(facts.proposal) {
-            AboutHeading(R.string.method_proposal_title)
+            SectionHeader(R.string.method_proposal_title)
             Paragraph(stringResource(R.string.method_proposal_rules, num(drinkStepMl)))
             Paragraph(
                 stringResource(R.string.method_proposal_fructose, num(singleTransporterGlucoseLimitGramsPerHour))
@@ -144,7 +146,7 @@ fun MethodScreen(onBack: () -> Unit, facts: MethodFacts = remember { MethodFacts
         }
 
         with(facts.schedule) {
-            AboutHeading(R.string.method_schedule_title)
+            SectionHeader(R.string.method_schedule_title)
             Paragraph(
                 stringResource(
                     R.string.method_schedule_solids,
@@ -168,7 +170,7 @@ fun MethodScreen(onBack: () -> Unit, facts: MethodFacts = remember { MethodFacts
         }
 
         with(facts.recovery) {
-            AboutHeading(R.string.method_recovery_title)
+            SectionHeader(R.string.method_recovery_title)
             Paragraph(
                 stringResource(
                     R.string.method_recovery_text,
@@ -179,7 +181,7 @@ fun MethodScreen(onBack: () -> Unit, facts: MethodFacts = remember { MethodFacts
             )
         }
 
-        AboutHeading(R.string.method_sources_title)
+        SectionHeader(R.string.method_sources_title)
         Paragraph(stringResource(R.string.method_sources_intro))
         stringArrayResource(R.array.method_sources).forEach { source ->
             Text(
@@ -189,7 +191,7 @@ fun MethodScreen(onBack: () -> Unit, facts: MethodFacts = remember { MethodFacts
             )
         }
 
-        AboutHeading(R.string.method_version_title)
+        SectionHeader(R.string.method_version_title)
         Paragraph(stringResource(R.string.method_version_text, facts.engineVersion.toString()))
         Spacer(Modifier.height(16.dp))
     }
@@ -197,7 +199,7 @@ fun MethodScreen(onBack: () -> Unit, facts: MethodFacts = remember { MethodFacts
 
 @Composable
 private fun Paragraph(text: String) {
-    AboutParagraph(text, Modifier.padding(bottom = 8.dp))
+    BodyParagraph(text, Modifier.padding(bottom = 8.dp))
 }
 
 /** Nombre affiché à la française (« 1 200 », « 0,7 »). */

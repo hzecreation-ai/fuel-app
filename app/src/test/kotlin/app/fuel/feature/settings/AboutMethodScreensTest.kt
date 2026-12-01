@@ -109,7 +109,10 @@ class AboutMethodScreensTest {
             R.string.about_intervals_link to Attributions.INTERVALS_URL,
             R.string.about_icons_link to Attributions.MATERIAL_ICONS_URL,
             R.string.about_apache_link to "https://www.apache.org/licenses/LICENSE-2.0",
-            R.string.about_mit_link to "https://opensource.org/license/mit"
+            R.string.about_mit_link to "https://opensource.org/license/mit",
+            R.string.about_bsd_link to "https://opensource.org/license/bsd-3-clause",
+            R.string.about_mpl_link to "https://mozilla.org/MPL/2.0/",
+            R.string.about_public_suffix_link to "https://publicsuffix.org/list/"
         ).forEach { (label, url) ->
             composeRule.onNodeWithText(text(label))
                 .performScrollTo()
@@ -117,7 +120,7 @@ class AboutMethodScreensTest {
                 .performClick()
             assertEquals(url, opened.last())
         }
-        assertEquals(6, opened.size)
+        assertEquals(9, opened.size)
     }
 
     @Test

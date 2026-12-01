@@ -1,6 +1,6 @@
 # BUG-085 — Page « Comment c'est calculé » : « eau conseillée » écrit à la place du « maximum conseillé », plancher de sodium inexact
 
-- **Statut** : ouvert — constaté pendant la revue et QA du ticket 019 le 01/12/2026 (branche `feature/019-pages-methode-apropos`).
+- **Statut** : corrigé (01/12/2026, branche `feature/019-pages-methode-apropos`) — constaté pendant la revue et QA du ticket 019 le 01/12/2026.
 - **Gravité** : faible (texte d'explication seulement ; aucun calcul faux). À corriger avant clôture du 019, car INF-2 CA1 demande une description fidèle du moteur.
 - **Lié à** : ticket 019 (INF-2 CA1), BUG-082 (effort court, jauge « bois selon ta soif »), ticket 005 (plancher de sodium, revue 005 M4).
 
@@ -22,3 +22,11 @@ Textes seulement (aucune valeur nouvelle à lire : `MethodFacts` a déjà ce qu'
 1. « … si même %1$s mL dépassent le maximum d'eau conseillé pour la séance, aucune boisson n'est imposée : bois selon ta soif. »
 2. « Plafonds jamais dépassés : %1$s g/h de glucides, le maximum d'eau conseillé et %2$s mg/h de sodium. »
 3. « Il reste entre %2$s et %3$s mg/h (moins si l'eau conseillée est très faible : jamais plus salé que la sueur la plus salée). »
+
+## Correction (développeur, 01/12/2026)
+Textes seulement (`app/src/main/res/values/strings_method.xml`), valeurs toujours lues dans `MethodFacts` :
+1. `method_proposal_short` : « Sur un effort très court, si même %1$s mL dépassent le maximum d'eau conseillé pour la séance, aucune boisson n'est imposée : bois selon ta soif. »
+2. `method_proposal_caps` : « Plafonds jamais dépassés : %1$s g/h de glucides, le maximum d'eau conseillé et %2$s mg/h de sodium. »
+3. `method_hydration_sodium` : « Il reste entre %2$s et %3$s mg/h (moins si l'eau conseillée est très faible : jamais plus salé que la sueur la plus salée). »
+
+Tests : les deux tests moteur de la QA restent tels quels (ils fixent le comportement décrit) ; nouveau test `method page names the advised maximum and the sodium exception (BUG-085 fixed)` dans `MethodAboutQaTest`.
