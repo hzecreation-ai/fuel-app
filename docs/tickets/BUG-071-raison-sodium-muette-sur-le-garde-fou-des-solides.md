@@ -67,3 +67,31 @@ Le stock ne change pas la raison. Si le plan sans limite a le motif dédié et l
 - `./gradlew spotlessCheck lint test assembleDebug :engine:jacocoTestCoverageVerification`.
 - Ciblé : `./gradlew :engine:test --tests "*ProposalProductChoiceTest*"`, puis `:app:testDebugUnitTest --tests "*FuelingViewModelTest*"`.
 - Manuel (S25) : séance de 3 h, 20 °C, 50 %, profil et salinité moyens, 70 kg, favoris ISO ta, eau salée (0 g, 300 mg, 500 mL) et Protein bar (20 g), puis « Proposer un plan ». Attendu : même plan (ISO ta 1 000 mL + Protein bar × 6) et la nouvelle raison sodium.
+
+## Revue et QA (qa, 01/12/2026)
+
+**Verdict BUG-071 : changements demandés (mineur)** — la raison dédiée s'affiche aussi quand aucun favori boisson n'est salé, avec un texte faux (« ta boisson salée… ») : **BUG-090**. Le reste est conforme.
+
+### Revue de code
+- **Conditions** : un essai `ON_SODIUM` est noté dans `BlockedSwap` s'il garde glucides, eau et stock, améliore le sodium et n'est écarté **que** par la règle des solides (`PlanComposer.kt:353-355` pour les essais BUG-042, `PlanComposer.kt:516-519` pour les essais « glucides d'abord »). Le motif remplace la raison générique si le sodium final est sous la zone, que l'essai noté aurait fait mieux et qu'il demandait plus de solides que le plan retenu (`PlanComposer.kt:417-422`). Dans les deux boucles, « écarté par les solides » implique bien plus de 2 solides par heure : le « plus de 2 » du texte est vrai.
+- **Défaut BUG-090** : l'essai `ON_SODIUM` choisit la boisson « à eau égale » qui rapproche le sodium de la cible. Avec une eau **plate**, il remplace la boisson sucrée par l'eau, et ce sont les barres salées qui améliorent le sodium. Rien ne vérifie qu'une boisson salée est en jeu. Cas : cas n° 1 de BUG-042 avec ISO ta, eau plate et barre salée 20 g / 100 mg ⇒ 600 mg (78 %) et « ta boisson salée, à la place de ta boisson sucrée… » sans aucune boisson salée.
+- **Texte** (`strings_fueling.xml:113`) : tutoyé, clair. La valeur « 2 » est lue dans `composition.maxSolidsPerHourForDrinkSwap` (`ProposalIssueTexts.kt:38-40`), vérifiée avec 3 dans `FuelingViewModelTest`. Libellé à valider par le PO.
+- **Stock (052)** (`PlanComposer.kt:138-145`) : si le plan sans limite a le motif dédié, il est gardé à la place de la raison générique ; si le manque vient du stock seul, il est retiré avec les autres raisons sodium. Propriété Q-071-P2 (1 500 tirages) : quand le stock ne change pas le plan, la raison sodium est identique. Point PO : eau salée à 0 en stock (Q-071-1), la raison dit encore « ta boisson salée… demanderait plus de 2 gels ou barres ». C'est vrai sans stock et conforme à 052 (pas de message de stock), mais l'utilisateur n'a pas cette boisson sous la main.
+- Aucune mention d'IA dans les commits ni dans le diff.
+
+### Critères d'acceptation (section « Attendu »)
+| Critère | Résultat |
+|---|---|
+| Plan inchangé (ISO ta 1 000 mL + Protein bar × 6, 0 mg) | OK (`ProposalProductChoiceTest`) |
+| La raison dit pourquoi l'eau salée n'est pas proposée | OK avec une eau salée en favori ; **KO sans boisson salée** (texte faux, BUG-090) |
+| Valeur lue dans `maxSolidsPerHourForDrinkSwap` | OK (`FuelingViewModelTest`, valeur 3) |
+| Libellé validé par le PO | Non vérifiable par la QA : en attente |
+
+### Tests ajoutés (QA)
+`engine/src/test/kotlin/app/fuel/engine/composition/ProposalBug084QaTest.kt` : Q-071-1 (eau salée à 0 en stock : même plan, même raison), Q-071-P1 (motif seulement avec un sodium sous la zone et au moins deux boissons, jamais avec la raison générique), Q-071-P2 (052), et deux tests `@Disabled("BUG-090")` qui échouent si réactivés.
+
+### Exécution
+Voir la fiche BUG-084 (même PR) : build complet vert, 0 échec.
+
+### Non vérifié
+- Aucun essai sur le S25 ; aucune capture de la nouvelle raison.

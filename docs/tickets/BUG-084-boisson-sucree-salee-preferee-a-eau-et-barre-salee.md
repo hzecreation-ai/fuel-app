@@ -69,3 +69,34 @@ L'ADR 006 incrémente la version à chaque changement d'une **valeur par défaut
 - `./gradlew spotlessCheck lint test assembleDebug :engine:jacocoTestCoverageVerification`.
 - Ciblé : `./gradlew :engine:test --tests "*ProposalShortSessionQaTest*" --tests "*ProposalSodiumPropertiesTest*"`.
 - Manuel (S25) : sortie de 45 min, 38 °C, 80 %, gros transpireur, effort « course », avec les 6 favoris du constat de BUG-082, puis « Proposer un plan ». Attendu : EAU 500 mL + Protein bar X, 20 g, 500 mL, 200 mg.
+
+## Revue et QA (qa, 01/12/2026)
+
+**Verdict BUG-084 : conforme.** Aucun défaut sur l'essai BUG-084 lui-même. La PR #58 porte aussi BUG-071, qui a un défaut de texte (BUG-090, mineur) : voir la fiche BUG-071.
+
+### Revue de code
+- **Place de l'essai** (`PlanComposer.kt:364-374`) : lancé après les essais sodium de BUG-042 et `state.restore(chosen)`, seulement si l'étape eau est prévue, avec au moins une boisson et un favori salé, glucides **dans** leur zone et sodium **hors** de la sienne (`sodiumScore > EPSILON`). Comparé au plan retenu (`reference = chosen`).
+- **Conditions** (`PlanComposer.kt:505-520`) : glucides dans la zone ; eau pas plus loin de la cible que le plan retenu ; sodium **strictement** meilleur (`score.first < sodium(ref) - EPSILON`, à égalité le plan reste) ; aucune limite de stock nouvelle (`!limitReached || refLimit`) ; solides ≤ 2/h ou pas plus que le plan retenu (BUG-083). Conforme à la fiche.
+- **Déterminisme** : ordre fixe des essais, départage sodium puis unités puis premier essai. Vérifié avec l'ordre inverse des favoris (45 min, 2 h, plusieurs barres salées, barres salées identiques).
+- **`ENGINE_VERSION` = 6** (`EngineInfo.kt:42-45`) : conforme à l'ADR 006, qui ne versionne que les valeurs par défaut. Aucun paramètre ni défaut ne change. Le plan d'une séance n'est calculé que sur « Proposer un plan » (`FuelingViewModel.kt:311`), puis enregistré ; il n'est pas recalculé. Précédents : 050, 052 et l'essai de BUG-082. Nuance (déjà relevée dans BUG-082) : relancer « Proposer un plan » sur une séance enregistrée applique le nouvel algorithme.
+- **Test figé BUG-067 modifié** (`ProposalSodiumPropertiesTest.kt:279-301`) : **légitime**. La fiche BUG-067 attendait « un sodium au moins aussi proche de la cible qu'avant, à glucides et eau égaux ». 725 mg (95 %, dans la zone) est meilleur que 600 mg (78 %) et loin des 1 100 mg (144 %) du défaut ; c'est la seconde piste de BUG-067 (viser la cible moins le sodium des solides). Mineur : le nom du test (`BUG-067 salty water is not chosen when salty bars already bring the sodium`, ligne 287) est devenu faux, puisque 250 mL d'eau salée sont désormais proposés. À renommer.
+- **Référence figée** `LegacyPlanComposerBug084.kt` : identique à `PlanComposer.kt` de 5b811fe, au nom de classe et à la KDoc près (vérifié par `diff`).
+- Aucune mention d'IA dans les commits ni dans le diff.
+
+### Critères d'acceptation (section « Attendu »)
+| Critère | Résultat |
+|---|---|
+| 45 min à la chaleur : EAU 500 mL + Protein bar X, 20 g, 500 mL, 200 mg | OK (`ProposalShortSessionQaTest` réactivé, plan exact, ordre inverse) |
+| 55 min : EAU 1 000 mL + Protein bar X, 200 mg | OK |
+| Glucides et eau identiques, aucun plafond dépassé | OK (Q-084-P1 sur 2 500 tirages, Q-084-P2 sur 1 500 tirages) |
+| Sans barre salée ou barre salée à 0 en stock : plan inchangé | OK |
+| Validation métier PO (« eau + barre salée » prime sur une boisson d'effort aux mêmes glucides) | Non vérifiable par la QA : en attente du PO |
+
+### Tests ajoutés (QA)
+`engine/src/test/kotlin/app/fuel/engine/composition/ProposalBug084QaTest.kt` : chaleur extrême 45 °C / 98 % (Q-084-1), chaleur 2 h à 60 g/h (Q-084-2), eau plate et barre salée à 0 en stock (Q-084-3, Q-084-4), plusieurs barres salées (Q-084-5, Q-084-6), boisson sucrée et salée seule (Q-084-7), sortie de 4 h (Q-084-8), propriété Q-084-P2 (jamais moins bon que le moteur d'avant). Détail : `docs/tests.md` § 43.
+
+### Exécution
+`./gradlew spotlessCheck lint test assembleDebug :engine:jacocoTestCoverageVerification` : **BUILD SUCCESSFUL**. Engine 405 tests (2 ignorés : BUG-090), app 975 (53 ignorés, relancés avec `--rerun`), data 158 (1 ignoré), réseau 70 ; 0 échec. Couverture moteur 98,5 % (16 314 / 16 568 instructions).
+
+### Non vérifié
+- Aucun essai sur le S25 (parcours manuel de la fiche).
