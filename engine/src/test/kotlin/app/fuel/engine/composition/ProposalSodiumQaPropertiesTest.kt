@@ -109,17 +109,29 @@ class ProposalSodiumQaPropertiesTest {
         }
     }
 
-    /** Aucun favori salé : aucun essai sodium, le plan est exactement celui d'avant BUG-042. */
+    /**
+     * Aucun favori salé : aucun essai sodium, le plan est exactement celui d'avant BUG-042 — sauf l'essai « glucides
+     * d'abord, puis eau » de BUG-082, qui ne change le plan que pour mettre dans la zone des glucides qui en étaient
+     * sortis, sans éloigner l'eau de sa cible.
+     */
     @Test
     fun `Q-042-2 without salty favorite the plan is unchanged`() {
         val subset = draws.filter { d -> d.favorites.none { it.sodiumMg > 0.0 } }
         assertTrue(subset.size > 100, "${subset.size}")
         for (d in subset) {
-            assertEquals(
-                quantities(ok(legacy.proposePlan(d.favorites, d.targets))),
-                quantities(ok(composer.proposePlan(d.favorites, d.targets))),
-                "$d"
-            )
+            val before = ok(legacy.proposePlan(d.favorites, d.targets))
+            val after = ok(composer.proposePlan(d.favorites, d.targets))
+            if (quantities(before) == quantities(after)) continue
+            val h = requireNotNull(d.targets.hydration) { "$d" }
+            val hours = d.targets.durationHours
+            val carbsTarget = d.targets.carbsGramsPerHour * hours
+            val waterTarget = h.values.waterMlPerHour * hours
+            val b = before.evaluation.totals
+            val a = after.evaluation.totals
+            val why = "avant $b / après $a ; $d"
+            assertFalse(inBand(b.carbsGrams, carbsTarget, 0.1), why)
+            assertTrue(inBand(a.carbsGrams, carbsTarget, 0.1), why)
+            assertTrue(abs(waterTarget - a.waterMl) <= abs(waterTarget - b.waterMl) + Q_EPS, why)
         }
     }
 
@@ -167,7 +179,8 @@ class ProposalSodiumQaPropertiesTest {
 
     /**
      * Garde-fou du porteur (30/11/2026) : une eau sans glucides qui n'était pas dans le plan d'avant ne peut venir
-     * que de l'essai « boisson choisie sur son seul sodium » ; le plan garde alors au plus 2 solides par heure.
+     * que de l'essai « boisson choisie sur son seul sodium » ou de l'essai « glucides d'abord » (BUG-082) ; le plan
+     * garde alors au plus 2 solides par heure, ou pas plus de solides qu'avant (exception de BUG-083).
      */
     @Test
     fun `Q-042-4 a carb-free drink swap keeps at most 2 solids per hour`() {
@@ -181,14 +194,18 @@ class ProposalSodiumQaPropertiesTest {
             val sweetBefore = before.lines.any { it.item.isDrink && it.item.carbsGrams > 0.0 }
             if (!swapped || !sweetBefore) continue
             swaps++
-            val solids = after.lines.filter { !it.item.isDrink && it.item.carbsGrams > 0.0 }.sumOf { it.quantity }
+            val solids = solidUnits(after)
             assertTrue(
-                solids / d.targets.durationHours <= parameters.maxSolidsPerHourForDrinkSwap + Q_EPS,
+                solids / d.targets.durationHours <= parameters.maxSolidsPerHourForDrinkSwap + Q_EPS ||
+                    solids <= solidUnits(before) + Q_EPS,
                 "$solids solides ; ${after.lines} ; $d"
             )
         }
         assertTrue(swaps > 0, "aucun échange boisson sucrée → eau sans glucides observé")
     }
+
+    private fun solidUnits(p: PlanProposal): Double =
+        p.lines.filter { !it.item.isDrink && it.item.carbsGrams > 0.0 }.sumOf { it.quantity }
 
     /**
      * BUG-069, second cas de la fiche (1 h, cible de 130 g/h plafonnée à 120 g/h) : gels de 60 g / 75 mg et de

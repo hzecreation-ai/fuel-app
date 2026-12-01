@@ -306,7 +306,8 @@ fun FuelingContent(
             if (evaluation.gauge(Nutrient.WATER) == null) {
                 Text(stringResource(R.string.gauge_no_hydration), style = MaterialTheme.typography.bodyMedium)
             }
-            // Ticket 028, CA5 : sortie courte, pas de plan de boisson imposé.
+            // Ticket 028, CA5 : sortie courte, pas de plan de boisson imposé. Depuis BUG-082, seulement pour une séance
+            // enregistrée en version 5 ou avant (seuil 60 min), dont la proposition ne propose pas d'eau.
             if (isShortSession(targets.durationHours, evaluation.parameters)) {
                 Text(stringResource(R.string.fueling_short_session_drink), style = MaterialTheme.typography.bodyMedium)
             }
@@ -449,8 +450,13 @@ private fun Gauge(gauge: NutrientGauge, parameters: CompositionParameters) {
     }
     val (statusText, color) = when (gauge.status) {
         GaugeStatus.BELOW -> R.string.gauge_below to MaterialTheme.colorScheme.tertiary
+
         GaugeStatus.IN_RANGE -> R.string.gauge_in_range to MaterialTheme.colorScheme.primary
+
         GaugeStatus.ABOVE -> R.string.gauge_above to MaterialTheme.colorScheme.error
+
+        // BUG-082 : effort trop court pour une portion de boisson, état neutre (pas une alerte).
+        GaugeStatus.BY_THIRST -> R.string.gauge_by_thirst to MaterialTheme.colorScheme.onSurfaceVariant
     }
     val labelText = stringResource(label)
     // M5 : assez de décimales pour que la valeur affichée soit cohérente avec l'état écrit.

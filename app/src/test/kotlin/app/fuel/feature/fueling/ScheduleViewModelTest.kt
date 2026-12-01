@@ -5,14 +5,17 @@ import androidx.test.core.app.ApplicationProvider
 import app.fuel.data.db.FuelDatabase
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.db.entity.ScheduledIntakeEntity
+import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.IntensityMode
+import app.fuel.data.model.PersistenceJson
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Sport
 import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.PlannedItem
 import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.engine.EngineParameters
 import app.fuel.engine.InputError
 import app.fuel.engine.WarningCode
 import app.fuel.feature.session.SessionCalculator
@@ -344,14 +347,19 @@ class ScheduleViewModelTest {
         assertTrue(reminders.none { it.sipMl != null })
     }
 
-    /** Ticket 028, CA5 : sortie de 45 min ⇒ pas de plan de boisson imposé. */
+    /**
+     * Ticket 028, CA5 : séance de 45 min enregistrée avec les paramètres de la version 5 (seuil 60 min) ⇒ pas de plan
+     * de boisson imposé, même avec une boisson au plan (règle de la séance gardée, ADR 006).
+     */
     @Test
-    fun `short session has no imposed drink plan`() {
-        val request = SessionRequest(Sport.RUNNING, IntensityMode.RPE, durationMinutes = 45.0, rpe = 5)
-        val calculation = (SessionCalculator().calculate(request) as SessionOutcome.Success).calculation
+    fun `short session saved with version 5 parameters has no imposed drink plan`() {
+        val entity = shortSessionEntity()
+        val v5 = EngineParameters.DEFAULT.copy(
+            schedule = EngineParameters.DEFAULT.schedule.copy(minHydrationPlanMinutes = 60.0)
+        )
         val shortId = runBlocking {
             sessions.create(
-                calculation.toSessionEntity(0L, WeatherSource.NONE),
+                entity.copy(paramsJson = PersistenceJson.encodeToString(EngineParameters.serializer(), v5)),
                 items = listOf(PlannedItem(drink, 1.0))
             )
         }
@@ -360,5 +368,24 @@ class ScheduleViewModelTest {
         assertTrue(hydration.shortSession)
         assertFalse(hydration.planned)
         assertTrue(state.reminders.isEmpty())
+    }
+
+    /** BUG-082 : depuis la version 6, la boisson au plan d'une sortie de 45 min est suivie (piste, rappels). */
+    @Test
+    fun `short session with a drink has a drink plan`() {
+        val shortId = runBlocking {
+            sessions.create(shortSessionEntity(), items = listOf(PlannedItem(drink, 1.0)))
+        }
+        val state = ready(viewModel(id = shortId))
+        val hydration = state.hydration!!
+        assertFalse(hydration.shortSession)
+        assertTrue(hydration.planned)
+        assertTrue(hydration.containers.isNotEmpty())
+    }
+
+    private fun shortSessionEntity(): SessionEntity {
+        val request = SessionRequest(Sport.RUNNING, IntensityMode.RPE, durationMinutes = 45.0, rpe = 5)
+        val calculation = (SessionCalculator().calculate(request) as SessionOutcome.Success).calculation
+        return calculation.toSessionEntity(0L, WeatherSource.NONE)
     }
 }

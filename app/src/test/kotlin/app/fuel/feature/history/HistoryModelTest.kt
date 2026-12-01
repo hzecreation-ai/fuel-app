@@ -7,6 +7,10 @@ import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Symptom
+import app.fuel.engine.EngineResult
+import app.fuel.engine.composition.FuelItem
+import app.fuel.engine.composition.PlanLine
+import app.fuel.engine.schedule.HydrationRhythm
 import app.fuel.engine.schedule.HydrationTrack
 import app.fuel.testing.LiveFixtures
 import java.time.Clock
@@ -109,6 +113,21 @@ class HistoryModelTest {
         assertFalse(record.drinkPlanned)
         assertEquals(0.0, record.water.estimatedDrink, 0.0)
         assertEquals(25.0, record.carbs.realized, 1e-9)
+    }
+
+    /** BUG-082 : sortie de 45 min avec 250 mL d'eau au plan (version 6) : eau prévue et estimée, plus « À la soif ». */
+    @Test
+    fun `short session with a drink in the plan is not by thirst`() {
+        val short = LiveFixtures.session(status = SessionStatus.DONE, startedAt = 0, durationMin = 45)
+            .copy(endedAt = 45 * min)
+        val water = FuelItem("w", 0.0, 0.0, 750.0)
+        val result = HydrationRhythm().plan(listOf(PlanLine(water, 1.0 / 3.0)), 45.0, 10.0)
+        val record = HistoryModel.recordOf(details(short, emptyList()), (result as EngineResult.Success).value)
+        assertFalse(record.water.byThirst)
+        assertFalse(record.sodium.byThirst)
+        assertTrue(record.drinkPlanned)
+        assertEquals(250.0, record.water.planned, 1e-9)
+        assertEquals(250.0, record.water.estimatedDrink, 1e-9)
     }
 
     @Test

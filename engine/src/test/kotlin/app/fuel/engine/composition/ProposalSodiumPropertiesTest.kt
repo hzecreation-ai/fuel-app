@@ -1,5 +1,6 @@
 package app.fuel.engine.composition
 
+import app.fuel.engine.CompositionParameters
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.EngineResult
 import app.fuel.engine.IntensityLevel
@@ -330,17 +331,23 @@ class ProposalSodiumPropertiesTest {
     }
 
     /**
-     * BUG-070 corrigé : le seul favori salé est une boisson sans glucides, jamais proposée pour une sortie de 45 min
-     * (ticket 028). La raison n'est plus « plus de sel t'éloignerait… » mais `SODIUM_FAVORITE_NOT_USABLE`. Même chose
-     * pour une barre salée quand la cible de glucides est de 0 g.
+     * BUG-070 corrigé : avec les paramètres de la version 5, le seul favori salé est une boisson sans glucides, jamais
+     * proposée pour une sortie de 45 min (ticket 028). La raison n'est plus « plus de sel t'éloignerait… » mais
+     * `SODIUM_FAVORITE_NOT_USABLE`. Même chose pour une barre salée quand la cible de glucides est de 0 g. Depuis
+     * BUG-082 (version 6), la boisson salée est proposée aussi en sortie courte.
      */
     @Test
     fun `BUG-070 sodium reason is true when the salty favorite is not usable`() {
         val favorites = listOf(FuelItem("1", 25.0), FuelItem("2", 0.0, 300.0, 500.0))
-        val p = ok(composer.proposePlan(favorites, CompositionTargets(0.75, 40.0, mildHydration(45.0))))
+        val targets = CompositionTargets(0.75, 40.0, mildHydration(45.0))
+        val v5 = PlanComposer(CompositionParameters(minDrinkPlanMinutes = 60.0))
+        val p = ok(v5.proposePlan(favorites, targets))
         assertEquals(0.0, p.evaluation.totals.sodiumMg, P_EPS)
         assertTrue(ProposalIssue.SODIUM_FAVORITE_NOT_USABLE in p.issues, "${p.issues}")
         assertFalse(ProposalIssue.SODIUM_TARGET_NOT_REACHED in p.issues, "${p.issues}")
+        val v6 = ok(composer.proposePlan(favorites, targets))
+        assertTrue(v6.lines.any { it.item.id == "2" }, "${v6.lines}")
+        assertFalse(ProposalIssue.SODIUM_FAVORITE_NOT_USABLE in v6.issues, "${v6.issues}")
         val bar =
             ok(
                 composer.proposePlan(
@@ -348,10 +355,11 @@ class ProposalSodiumPropertiesTest {
                     CompositionTargets(0.75, 0.0, mildHydration(45.0))
                 )
             )
-        assertEquals(listOf(ProposalIssue.SODIUM_FAVORITE_NOT_USABLE), bar.issues)
+        // Depuis BUG-082, l'eau est attendue aussi en sortie courte : sans boisson en favori, la raison s'ajoute.
+        assertEquals(listOf(ProposalIssue.NO_DRINK_FAVORITE, ProposalIssue.SODIUM_FAVORITE_NOT_USABLE), bar.issues)
         // Une pastille, elle, est toujours proposable : la raison reste « plus de sel… » si elle ne suffit pas.
         val capsule = FuelItem("4", 0.0, 5_000.0)
         val blocked = ok(composer.proposePlan(listOf(capsule), CompositionTargets(0.75, 0.0, mildHydration(45.0))))
-        assertEquals(listOf(ProposalIssue.SODIUM_TARGET_NOT_REACHED), blocked.issues)
+        assertEquals(listOf(ProposalIssue.NO_DRINK_FAVORITE, ProposalIssue.SODIUM_TARGET_NOT_REACHED), blocked.issues)
     }
 }

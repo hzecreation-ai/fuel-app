@@ -45,8 +45,12 @@ data class CompositionTargets(
 /** Nutriments suivis par les jauges (RAV-2 CA1). */
 enum class Nutrient { CARBS, WATER, SODIUM }
 
-/** État d'une jauge. */
-enum class GaugeStatus { BELOW, IN_RANGE, ABOVE }
+/**
+ * État d'une jauge. [BY_THIRST] (jauge Eau seulement, BUG-082) : aucune boisson n'est attendue (effort trop court pour
+ * qu'une portion tienne sous le plafond conseillé, ou sortie courte d'une séance en version 5) et le plan n'en contient
+ * pas — état neutre, « bois selon ta soif », jamais une alerte.
+ */
+enum class GaugeStatus { BELOW, IN_RANGE, ABOVE, BY_THIRST }
 
 /**
  * Jauge d'un nutriment : totaux prévu et cible sur la séance, [ratio] = prévu / cible (`null` si la cible est 0).
@@ -145,12 +149,20 @@ enum class ProposalIssue {
 
     /**
      * Sodium sous la zone de la jauge ; des favoris en contiennent, mais aucun ne peut être proposé pour cette
-     * séance : boisson sans glucides sur une sortie courte (ticket 028), aliment salé sans cible de glucides (BUG-070).
+     * séance : boisson sans glucides sur une sortie courte (ticket 028), boisson dont la portion dépasse le plafond
+     * conseillé (BUG-082), aliment salé sans cible de glucides (BUG-070).
      */
     SODIUM_FAVORITE_NOT_USABLE,
 
     /** Nombre maximal d'unités atteint. */
-    UNIT_LIMIT_REACHED
+    UNIT_LIMIT_REACHED,
+
+    /**
+     * Effort trop court : une portion de boisson (`CompositionParameters.drinkStepMl`) dépasserait le plafond d'eau
+     * conseillé de la séance. Aucune boisson n'est proposée ; texte neutre « bois selon ta soif » à la place de
+     * [WATER_TARGET_NOT_REACHED] et [NO_DRINK_FAVORITE] (BUG-082, décision du porteur du 01/12/2026).
+     */
+    SHORT_EFFORT_DRINK_BY_THIRST
 }
 
 /**

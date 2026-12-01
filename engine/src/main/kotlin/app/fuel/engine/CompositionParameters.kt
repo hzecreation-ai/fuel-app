@@ -36,14 +36,16 @@ import kotlinx.serialization.Serializable
  * @property drinkStepMl pas d'ajout / retrait d'une boisson, dans la composition comme dans la proposition.
  * Défaut 250 mL (ticket 028, décision du porteur du 28/11/2026 ; remplace le ½ bidon de BUG-030).
  * @property minDrinkPlanMinutes en dessous de cette durée, la proposition n'impose pas de boisson (on boit selon la
- * soif). Défaut 60 min (ticket 028, CA5 : « < 60–75 min » ; borne basse retenue), aligné sur
- * `ScheduleParameters.minHydrationPlanMinutes`.
+ * soif). Défaut 0 min depuis la version 6 : l'eau est proposée même en sortie courte (BUG-082, décision du porteur du
+ * 01/12/2026) ; 60 min jusqu'à la version 5 (ticket 028, CA5). Aligné sur `ScheduleParameters.minHydrationPlanMinutes`.
  * @property sodiumLowerTolerance demi-largeur basse de la zone « dans la cible » de la jauge **sodium** seulement.
  * Défaut 0,20 (− 20 % / + 10 %) : décision du porteur du 30/11/2026 (BUG-042), l'estimation du sodium étant très
  * incertaine (sueur non mesurée) — choix du projet.
  * @property maxSolidsPerHourForDrinkSwap la proposition ne remplace une boisson sucrée par une boisson choisie sur
- * son seul sodium (eau salée) que si le plan garde au plus ce nombre de solides (gels, barres) par heure. Défaut 2 :
- * décision du porteur du 30/11/2026 (BUG-042, D2) — choix du projet.
+ * son seul sodium (eau salée) que si le plan garde au plus ce nombre de solides (gels, barres) par heure. Même borne
+ * pour l'essai « glucides d'abord, puis eau » (BUG-082), qui l'accepte aussi s'il n'a pas plus de solides que le plan
+ * de référence (BUG-083 : un seul solide sur moins de 30 min). Défaut 2 : décision du porteur du 30/11/2026 (BUG-042,
+ * D2) — choix du projet.
  */
 @Serializable
 data class CompositionParameters(
@@ -65,7 +67,7 @@ data class CompositionParameters(
     val fallbackMaxWaterMlPerHour: Double = 1_200.0,
     val fallbackMaxSodiumMgPerHour: Double = 1_500.0,
     val drinkStepMl: Double = 250.0,
-    val minDrinkPlanMinutes: Double = 60.0,
+    val minDrinkPlanMinutes: Double = 0.0,
     val sodiumLowerTolerance: Double = 0.20,
     val maxSolidsPerHourForDrinkSwap: Double = 2.0
 ) {

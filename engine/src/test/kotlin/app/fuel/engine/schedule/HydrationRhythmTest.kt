@@ -1,5 +1,6 @@
 package app.fuel.engine.schedule
 
+import app.fuel.engine.CompositionParameters
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.EngineResult
 import app.fuel.engine.InputError
@@ -98,16 +99,30 @@ class HydrationRhythmTest {
             assertEquals(listOf(60.0, 120.0, 180.0), t.containers.map { it.finishAtMinutes })
         }
 
-        /** CA5 : sortie courte (< 60 min) ⇒ pas de plan de boisson imposé ; les totaux restent connus. */
+        /**
+         * CA5 (paramètres de la version 5, seuil 60 min) : sortie courte ⇒ pas de plan de boisson imposé ; les totaux
+         * restent connus. Rejouable pour une séance enregistrée en version 5 (ADR 006).
+         */
         @Test
-        fun `short session has no imposed drink plan`() {
-            val t = track(45.0, H_BOTTLE to 1.0)
+        fun `short session has no imposed drink plan with version 5 parameters`() {
+            val v5 = HydrationRhythm(ScheduleParameters(minHydrationPlanMinutes = 60.0))
+            val t = success(v5.plan(listOf(PlanLine(H_BOTTLE, 1.0)), 45.0))
             assertFalse(t.planned)
             assertTrue(t.shortSession)
             assertTrue(t.sipTimes.isEmpty())
             assertTrue(t.containers.isEmpty())
             assertEquals(500.0, t.totalMl, 1e-9)
-            assertTrue(track(60.0, H_BOTTLE to 1.0).planned)
+            assertTrue(success(v5.plan(listOf(PlanLine(H_BOTTLE, 1.0)), 60.0)).planned)
+        }
+
+        /** BUG-082 : depuis la version 6, une boisson au plan d'une sortie de 45 min est suivie (piste, repères). */
+        @Test
+        fun `short session with a drink in the plan is planned`() {
+            val t = track(45.0, H_BOTTLE to 0.5)
+            assertTrue(t.planned)
+            assertFalse(t.shortSession)
+            assertEquals(listOf(10.0, 20.0, 30.0, 40.0), t.sipTimes)
+            assertEquals(listOf(ContainerMilestone(1, "bottle", 250.0, 45.0)), t.containers)
         }
 
         @Test
@@ -137,8 +152,9 @@ class HydrationRhythmTest {
             assertEquals(10.0, p.schedule.defaultHydrationRhythmMinutes)
             assertEquals(3.0, p.schedule.reminderMergeWindowMinutes)
             assertEquals(250.0, p.composition.drinkStepMl)
-            // Même seuil de sortie courte pour la proposition et la piste hydratation.
+            // Même seuil de sortie courte pour la proposition et la piste hydratation ; 0 depuis BUG-082.
             assertEquals(p.composition.minDrinkPlanMinutes, p.schedule.minHydrationPlanMinutes)
+            assertEquals(0.0, p.schedule.minHydrationPlanMinutes)
             // Plafond d'eau inchangé (D1).
             assertEquals(1_200.0, p.composition.fallbackMaxWaterMlPerHour)
         }
@@ -201,15 +217,26 @@ class HydrationRhythmTest {
             assertEquals(listOf(76.9), reminders.filter { it.sipMl != null }.map { it.atMinutes })
         }
 
-        /** CA5 : sortie courte ⇒ aucun rappel de boisson, prises sans « + boire ». */
+        /** CA5 (version 5) : sortie courte ⇒ aucun rappel de boisson, prises sans « + boire ». */
         @Test
-        fun `short session has no drink reminder`() {
+        fun `short session has no drink reminder with version 5 parameters`() {
             val lines = listOf(PlanLine(H_GEL, 1.0), PlanLine(H_BOTTLE, 1.0))
             val schedule = success(scheduler.schedule(lines.filterNot { it.item.isDrink }, 50.0))
-            val track = success(rhythm.plan(lines, 50.0))
+            val v5 = HydrationRhythm(ScheduleParameters(minHydrationPlanMinutes = 60.0))
+            val track = success(v5.plan(lines, 50.0))
             val reminders = planner.plan(schedule, track, sipsEnabled = true)
             assertTrue(reminders.isNotEmpty())
             assertTrue(reminders.all { it.intake != null && !it.drink && it.container == null })
+        }
+
+        /** BUG-082 : une boisson au plan d'une sortie courte donne « + boire » aux prises. */
+        @Test
+        fun `short session with a drink has drink reminders`() {
+            val lines = listOf(PlanLine(H_GEL, 1.0), PlanLine(H_BOTTLE, 1.0))
+            val schedule = success(scheduler.schedule(lines.filterNot { it.item.isDrink }, 50.0))
+            val reminders = planner.plan(schedule, success(rhythm.plan(lines, 50.0)))
+            assertTrue(reminders.isNotEmpty())
+            assertTrue(reminders.filter { it.intake != null }.all { it.drink })
         }
 
         private fun assertNotNullAt(reminders: List<PlannedReminder>, at: Double) {
@@ -246,9 +273,18 @@ class HydrationRhythmTest {
             assertEquals(0.0, abs(ml / 250.0 - Math.rint(ml / 250.0)), 1e-6, "$ml mL")
         }
 
-        /** CA5 : sous 60 min, pas de boisson imposée ; au-delà, l'eau est proposée. */
+        /** BUG-082 : depuis la version 6, l'eau est aussi proposée sous 60 min. */
         @Test
-        fun `short session proposes no drink for water`() {
+        fun `short session proposes a drink for water`() {
+            val short =
+                success(composer.proposePlan(listOf(H_GEL, H_WATER), CompositionTargets(0.75, 30.0, hydration(45.0))))
+            assertTrue(short.lines.any { it.item.isDrink }, "${short.lines}")
+        }
+
+        /** CA5 (paramètres de la version 5) : sous 60 min, pas de boisson imposée ; au-delà, l'eau est proposée. */
+        @Test
+        fun `short session proposes no drink for water with version 5 parameters`() {
+            val composer = PlanComposer(CompositionParameters(minDrinkPlanMinutes = 60.0))
             val short =
                 success(composer.proposePlan(listOf(H_GEL, H_WATER), CompositionTargets(0.75, 30.0, hydration(45.0))))
             assertTrue(short.lines.none { it.item.isDrink }, "${short.lines}")

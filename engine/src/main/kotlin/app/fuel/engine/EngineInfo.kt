@@ -33,8 +33,14 @@ package app.fuel.engine
  *   donc pas de nouvelle version.
  * - (5, inchangée) motif « stock insuffisant » retiré (ticket 052) : seules les raisons affichées changent ; plans,
  *   jauges et paramètres sont identiques.
+ * - 6 : eau proposée aussi en sortie courte (BUG-082, décision du porteur du 01/12/2026) — valeurs par défaut
+ *   `composition.minDrinkPlanMinutes` et `schedule.minHydrationPlanMinutes` passées de 60 à 0 min : la proposition
+ *   ajoute une boisson pour la cible d'eau quelle que soit la durée, et la piste hydratation suit cette boisson. Quand
+ *   l'eau d'abord fait sortir les glucides de leur zone, un essai « glucides d'abord, puis eau » (en général l'eau
+ *   seule) est retenu s'il fait mieux sans rien dégrader. Plafonds inchangés. Une séance enregistrée en version 5
+ *   garde ses paramètres (60 min) et donc l'ancienne règle.
  */
-const val ENGINE_VERSION: Int = 5
+const val ENGINE_VERSION: Int = 6
 
 /** Informations sur le moteur de calcul (point d'accès historique du squelette, ticket 001). */
 object EngineInfo {

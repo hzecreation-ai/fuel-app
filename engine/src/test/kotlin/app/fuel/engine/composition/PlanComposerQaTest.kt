@@ -210,7 +210,13 @@ class PlanComposerQaTest {
                 for (g in p.evaluation.gauges) {
                     // BUG-042 (décision du porteur du 30/11/2026) : jauge sodium « dans la cible » de − 20 % à + 10 %.
                     val low = if (g.nutrient == Nutrient.SODIUM) 0.8 else 0.9
+                    // BUG-082 (décision du porteur) : sans boisson, jauge Eau neutre si aucune portion ne tient sous
+                    // le plafond conseillé.
+                    val ceiling = t.hydration?.step(StepId.WATER_CEILING)?.times(t.durationHours)
+                    val byThirst = g.nutrient == Nutrient.WATER && g.plannedTotal == 0.0 &&
+                        ceiling != null && ceiling < 250.0 - EPS
                     val expected = when {
+                        byThirst -> GaugeStatus.BY_THIRST
                         g.targetTotal == 0.0 -> if (g.plannedTotal == 0.0) GaugeStatus.IN_RANGE else GaugeStatus.ABOVE
                         g.plannedTotal < g.targetTotal * low - EPS -> GaugeStatus.BELOW
                         g.plannedTotal > g.targetTotal * 1.1 + EPS -> GaugeStatus.ABOVE
@@ -241,18 +247,21 @@ class PlanComposerQaTest {
                 if (favorites.none { it.carbsGrams > 0.0 } && t.carbsGramsPerHour > 0.0) {
                     assertTrue(ProposalIssue.NO_CARB_FAVORITE in p.issues, why)
                 }
-                // Ticket 028, CA5 : sous 60 min, pas de boisson imposée, donc rien à expliquer côté eau.
-                if (t.durationHours < 1.0) {
+                // BUG-082 : l'eau est proposée quelle que soit la durée (plus d'exception « sortie courte » du 028),
+                // ses raisons s'appliquent donc aussi sous 60 min.
+                val water = p.evaluation.gauge(Nutrient.WATER) ?: return@forEachProposal
+                // Jauge neutre (effort trop court) : la raison est neutre aussi, jamais « eau sous la cible ».
+                if (water.status == GaugeStatus.BY_THIRST) {
+                    assertTrue(ProposalIssue.SHORT_EFFORT_DRINK_BY_THIRST in p.issues, why)
                     assertFalse(ProposalIssue.WATER_TARGET_NOT_REACHED in p.issues, why)
                     assertFalse(ProposalIssue.NO_DRINK_FAVORITE in p.issues, why)
-                    return@forEachProposal
                 }
-                val water = p.evaluation.gauge(Nutrient.WATER) ?: return@forEachProposal
                 if (water.status != GaugeStatus.IN_RANGE && water.targetTotal > 0.0) {
                     val explained = listOf(
                         ProposalIssue.WATER_TARGET_NOT_REACHED,
                         ProposalIssue.WATER_ABOVE_TARGET,
                         ProposalIssue.NO_DRINK_FAVORITE,
+                        ProposalIssue.SHORT_EFFORT_DRINK_BY_THIRST,
                         ProposalIssue.UNIT_LIMIT_REACHED
                     )
                     assertTrue(explained.any { it in p.issues }, why)
