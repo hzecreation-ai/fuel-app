@@ -14,7 +14,6 @@ import kotlin.random.Random
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 
 private const val Q84_EPS = 1e-6
@@ -323,7 +322,6 @@ class ProposalBug084QaTest {
      * favori boisson contient du sodium. Ici (cas n° 1 de BUG-042 avec une eau plate et une barre salée de 100 mg),
      * aucune boisson n'est salée : c'est l'eau plate + plus de barres salées qui est écartée par la règle des solides.
      */
-    @Disabled("BUG-090")
     @Test
     fun `BUG-090 no salty drink - the dedicated reason must not talk about a salty drink`() {
         val t = CompositionTargets(
@@ -340,7 +338,6 @@ class ProposalBug084QaTest {
     }
 
     /** BUG-090 (tirages) : raison dédiée seulement avec une boisson salée en favori. */
-    @Disabled("BUG-090")
     @Test
     fun `BUG-090 the dedicated reason only with a salty drink favorite`() {
         for (d in draws) {

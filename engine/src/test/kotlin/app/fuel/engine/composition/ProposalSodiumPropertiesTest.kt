@@ -284,7 +284,7 @@ class ProposalSodiumPropertiesTest {
      * l'eau en complétant le sodium : 250 mL d'eau salée seulement, 725 mg (95 %, dans la zone), mêmes glucides et eau.
      */
     @Test
-    fun `BUG-067 salty water is not chosen when salty bars already bring the sodium`() {
+    fun `BUG-067 and BUG-084 salty bars first, then a single portion of salty water brings the sodium in range`() {
         val favorites = listOf(
             FuelItem("1", 0.0, 0.0, 500.0),
             FuelItem("2", 0.0, 250.0, 500.0),

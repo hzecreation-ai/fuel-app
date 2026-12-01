@@ -350,7 +350,10 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
                 val score = sodiumScore(t, sodiumTarget)
                 val better = score < bestScore - EPSILON ||
                     (abs(score - bestScore) <= EPSILON && state.units < bestUnits - EPSILON)
-                if (carbsKept && waterKept && !solidsKept && limitKept && score < bestScore - EPSILON) {
+                // BUG-090 : seulement si l'essai contient vraiment une boisson salée (sinon, c'est l'eau plate et des
+                // solides salés en plus qui sont écartés, et la raison dédiée parlerait d'une boisson salée absente).
+                val swapBlocked = carbsKept && waterKept && !solidsKept && limitKept && saltyDrinkIn(state.lines())
+                if (swapBlocked && score < bestScore - EPSILON) {
                     blocked.record(score, solidUnits(state.lines()))
                 }
                 if (carbsKept && waterKept && solidsKept && limitKept && better) {
@@ -439,7 +442,7 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
     /**
      * BUG-071 : essai « boisson choisie sur le sodium » écarté **seulement** par la règle des 2 solides par heure
      * (décision D2) alors qu'il aurait amélioré le sodium : sa note sodium ([sodiumScore], la meilleure de ces essais)
-     * et le nombre de solides qu'il demandait.
+     * et le nombre de solides qu'il demandait. BUG-090 : seuls les essais qui contiennent une boisson salée sont notés.
      */
     private class BlockedSwap {
         var score = Double.MAX_VALUE
@@ -513,7 +516,8 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
             val othersKept = inRange(t.carbsGrams, goals.carbsTarget, parameters.inRangeTolerance) &&
                 abs(goals.waterTarget - t.waterMl) <= abs(goals.waterTarget - ref.waterMl) + EPSILON &&
                 (!limitReached || refLimit)
-            val swap = choice.drink == DrinkChoice.ON_SODIUM
+            // BUG-090 : un essai noté pour la raison dédiée contient vraiment une boisson salée.
+            val swap = choice.drink == DrinkChoice.ON_SODIUM && saltyDrinkIn(lines())
             if (swap && othersKept && !solidsKept && score.first < sodium(ref) - EPSILON) {
                 blocked.record(score.first, solids)
             }
@@ -784,6 +788,9 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
         val inBand = inRange(totals.sodiumMg, target, parameters.inRangeTolerance, parameters.sodiumLowerTolerance)
         return if (inBand) 0.0 else abs(target - totals.sodiumMg)
     }
+
+    /** BUG-090 : le plan contient une boisson qui apporte du sodium. */
+    private fun saltyDrinkIn(lines: List<PlanLine>): Boolean = lines.any { it.item.isDrink && it.item.sodiumMg > 0.0 }
 
     /** Unités d'aliments solides apportant des glucides (gels, barres), hors pastilles et boissons. */
     private fun solidUnits(lines: List<PlanLine>): Double =

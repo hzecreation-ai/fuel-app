@@ -490,8 +490,9 @@ class FuelingViewModelTest {
         // BUG-071 : raison tutoyée, garde-fou des solides par heure lu dans les paramètres.
         val swap = ProposalIssue.SODIUM_DRINK_SWAP_TOO_MANY_SOLIDS
         assertEquals(
-            "Sodium sous la cible : ta boisson salée, à la place de ta boisson sucrée, demanderait plus de 2 gels ou " +
-                "barres par heure. Une boisson sucrée et salée ou une pastille de sel conviendraient mieux.",
+            "Sodium sous la cible : remplacer ta boisson sucrée par ta boisson salée obligerait à prendre plus de 2 " +
+                "gels ou barres par heure pour tes glucides. Ajoute à tes favoris une boisson sucrée et salée ou des " +
+                "pastilles de sel.",
             swap.text(app.resources)
         )
         val solids = EngineParameters.DEFAULT.copy(

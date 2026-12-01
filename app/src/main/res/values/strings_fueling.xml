@@ -110,7 +110,7 @@
     <string name="proposal_issue_water_target_not_reached">Eau sous la cible : %1$s mL de boisson en plus t\'éloigneraient de la cible ou dépasseraient un plafond (eau, glucides, sodium).</string>
     <string name="proposal_issue_water_above_target">Eau un peu au-dessus de la cible : les boissons se comptent par %1$s mL, c\'est la quantité la plus proche de ta cible.</string>
     <string name="proposal_issue_sodium_target_not_reached">Sodium sous la cible : avec tes favoris, plus de sel t\'éloignerait de la cible ou dépasserait un plafond.</string>
-    <string name="proposal_issue_sodium_drink_swap_too_many_solids">Sodium sous la cible : ta boisson salée, à la place de ta boisson sucrée, demanderait plus de %1$s gels ou barres par heure. Une boisson sucrée et salée ou une pastille de sel conviendraient mieux.</string>
+    <string name="proposal_issue_sodium_drink_swap_too_many_solids">Sodium sous la cible : remplacer ta boisson sucrée par ta boisson salée obligerait à prendre plus de %1$s gels ou barres par heure pour tes glucides. Ajoute à tes favoris une boisson sucrée et salée ou des pastilles de sel.</string>
     <string name="proposal_issue_no_sodium_favorite">Aucun de tes favoris ne contient de sodium : ajoute en favori une pastille de sel ou une boisson salée.</string>
     <string name="proposal_issue_sodium_favorite_not_usable">Sodium sous la cible : tes favoris salés ne sont pas proposés pour cette séance (boisson sur une sortie courte, ou aliment salé sans cible de glucides). Ajoute en favori une pastille de sel si besoin.</string>
     <string name="proposal_issue_unit_limit_reached">Nombre maximal de produits atteint pour la proposition.</string>
