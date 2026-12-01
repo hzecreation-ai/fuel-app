@@ -109,17 +109,29 @@ class ProposalSodiumQaPropertiesTest {
         }
     }
 
-    /** Aucun favori salé : aucun essai sodium, le plan est exactement celui d'avant BUG-042. */
+    /**
+     * Aucun favori salé : aucun essai sodium, le plan est exactement celui d'avant BUG-042 — sauf l'essai « glucides
+     * d'abord, puis eau » de BUG-082, qui ne change le plan que pour mettre dans la zone des glucides qui en étaient
+     * sortis, sans éloigner l'eau de sa cible.
+     */
     @Test
     fun `Q-042-2 without salty favorite the plan is unchanged`() {
         val subset = draws.filter { d -> d.favorites.none { it.sodiumMg > 0.0 } }
         assertTrue(subset.size > 100, "${subset.size}")
         for (d in subset) {
-            assertEquals(
-                quantities(ok(legacy.proposePlan(d.favorites, d.targets))),
-                quantities(ok(composer.proposePlan(d.favorites, d.targets))),
-                "$d"
-            )
+            val before = ok(legacy.proposePlan(d.favorites, d.targets))
+            val after = ok(composer.proposePlan(d.favorites, d.targets))
+            if (quantities(before) == quantities(after)) continue
+            val h = requireNotNull(d.targets.hydration) { "$d" }
+            val hours = d.targets.durationHours
+            val carbsTarget = d.targets.carbsGramsPerHour * hours
+            val waterTarget = h.values.waterMlPerHour * hours
+            val b = before.evaluation.totals
+            val a = after.evaluation.totals
+            val why = "avant $b / après $a ; $d"
+            assertFalse(inBand(b.carbsGrams, carbsTarget, 0.1), why)
+            assertTrue(inBand(a.carbsGrams, carbsTarget, 0.1), why)
+            assertTrue(abs(waterTarget - a.waterMl) <= abs(waterTarget - b.waterMl) + Q_EPS, why)
         }
     }
 

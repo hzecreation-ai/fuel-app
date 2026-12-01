@@ -81,11 +81,12 @@ class DrinkMlTest {
         assertEquals(2.33, FuelingPlanOps.roundFor(PlanItem.of(gel, 0.0), 2.333), 0.0)
     }
 
-    /** CA5 : sortie courte sous 60 min. */
+    /** CA5 (paramètres de la version 5) : sortie courte sous 60 min ; depuis BUG-082 (version 6), plus de seuil. */
     @Test
     fun `short session threshold`() {
-        val p = EngineParameters.DEFAULT.composition
-        assertTrue(isShortSession(0.75, p))
-        assertFalse(isShortSession(1.0, p))
+        val v5 = EngineParameters.DEFAULT.composition.copy(minDrinkPlanMinutes = 60.0)
+        assertTrue(isShortSession(0.75, v5))
+        assertFalse(isShortSession(1.0, v5))
+        assertFalse(isShortSession(0.75, EngineParameters.DEFAULT.composition))
     }
 }

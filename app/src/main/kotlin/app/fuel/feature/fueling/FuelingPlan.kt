@@ -94,7 +94,11 @@ fun gaugeDecimals(
     } ?: 2
 }
 
-/** Sortie courte (ticket 028, CA5) : sous `minDrinkPlanMinutes` (60 min), pas de plan de boisson imposé. */
+/**
+ * Sortie courte (ticket 028, CA5) : sous `minDrinkPlanMinutes`, pas de plan de boisson imposé. Seuil de 60 min pour une
+ * séance enregistrée jusqu'à la version 5 du moteur ; 0 depuis BUG-082 (l'eau est proposée quelle que soit la durée) :
+ * jamais vrai pour une séance récente.
+ */
 fun isShortSession(durationHours: Double, parameters: CompositionParameters): Boolean =
     durationHours * MINUTES_PER_HOUR < parameters.minDrinkPlanMinutes - 1e-9
 

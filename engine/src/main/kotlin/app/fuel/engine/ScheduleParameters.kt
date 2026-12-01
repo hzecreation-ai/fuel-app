@@ -18,8 +18,9 @@ import kotlinx.serialization.Serializable
  * @property hydrationRhythmChoicesMinutes rythmes proposés pour boire en continu (ticket 028). Défaut 10, 15 ou 20 min
  * (décision du porteur du 28/11/2026).
  * @property defaultHydrationRhythmMinutes rythme par défaut. Défaut 10 min (ticket 028).
- * @property minHydrationPlanMinutes en dessous, pas de plan de boisson imposé : on boit selon la soif. Défaut 60 min
- * (ticket 028, CA5 : « < 60–75 min » ; borne basse retenue).
+ * @property minHydrationPlanMinutes en dessous, pas de plan de boisson imposé : on boit selon la soif. Défaut 0 min
+ * depuis la version 6 (BUG-082 : une boisson au plan est suivie même en sortie courte) ; 60 min jusqu'à la version 5
+ * (ticket 028, CA5).
  * @property reminderMergeWindowMinutes un rappel de boisson à moins de cet écart d'un rappel de prise est fusionné
  * avec lui. Défaut 3 min (ticket 028, CA4).
  */
@@ -37,7 +38,7 @@ data class ScheduleParameters(
     val maxIntakes: Int = 600,
     val hydrationRhythmChoicesMinutes: List<Double> = listOf(10.0, 15.0, 20.0),
     val defaultHydrationRhythmMinutes: Double = 10.0,
-    val minHydrationPlanMinutes: Double = 60.0,
+    val minHydrationPlanMinutes: Double = 0.0,
     val reminderMergeWindowMinutes: Double = 3.0
 ) {
     init {

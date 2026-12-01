@@ -306,7 +306,8 @@ fun FuelingContent(
             if (evaluation.gauge(Nutrient.WATER) == null) {
                 Text(stringResource(R.string.gauge_no_hydration), style = MaterialTheme.typography.bodyMedium)
             }
-            // Ticket 028, CA5 : sortie courte, pas de plan de boisson imposé.
+            // Ticket 028, CA5 : sortie courte, pas de plan de boisson imposé. Depuis BUG-082, seulement pour une séance
+            // enregistrée en version 5 ou avant (seuil 60 min), dont la proposition ne propose pas d'eau.
             if (isShortSession(targets.durationHours, evaluation.parameters)) {
                 Text(stringResource(R.string.fueling_short_session_drink), style = MaterialTheme.typography.bodyMedium)
             }

@@ -241,12 +241,8 @@ class PlanComposerQaTest {
                 if (favorites.none { it.carbsGrams > 0.0 } && t.carbsGramsPerHour > 0.0) {
                     assertTrue(ProposalIssue.NO_CARB_FAVORITE in p.issues, why)
                 }
-                // Ticket 028, CA5 : sous 60 min, pas de boisson imposée, donc rien à expliquer côté eau.
-                if (t.durationHours < 1.0) {
-                    assertFalse(ProposalIssue.WATER_TARGET_NOT_REACHED in p.issues, why)
-                    assertFalse(ProposalIssue.NO_DRINK_FAVORITE in p.issues, why)
-                    return@forEachProposal
-                }
+                // BUG-082 : l'eau est proposée quelle que soit la durée (plus d'exception « sortie courte » du 028),
+                // ses raisons s'appliquent donc aussi sous 60 min.
                 val water = p.evaluation.gauge(Nutrient.WATER) ?: return@forEachProposal
                 if (water.status != GaugeStatus.IN_RANGE && water.targetTotal > 0.0) {
                     val explained = listOf(
