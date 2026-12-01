@@ -1,6 +1,6 @@
 # BUG-096 — Replanifier : FTP retirée du profil ⇒ l'intensité passe en silence de l'IF au « niveau » par défaut
 
-- **Statut** : ouvert, **à décider** (constaté en revue + QA du ticket 053, PR #62, 01/12/2026)
+- **Statut** : fermé, comportement conservé — décision du porteur (01/12/2026) ; constaté en revue + QA du ticket 053, PR #62
 - **Gravité** : mineure (cas rare : FTP retirée du profil après l'enregistrement d'une séance vélo en IF ou puissance)
 - **Lié à** : ticket 053, ticket 023 (`SessionEditing.formOf` : « un mode puissance n'est gardé que si le profil a encore une FTP »)
 
@@ -23,3 +23,6 @@ Test (constat, passe) : `SessionReplannerTest` › `Q-053-R6 BUG-096 observed - 
 
 ## Piste
 Dans `SessionReplanner`, si `form.intensityMode != storedRequest(session).intensityMode`, renvoyer `ReplanResult.Invalid` (message existant). Changement limité, mais c'est un choix produit : laissé au chef de projet / PO.
+
+## Décision du porteur (01/12/2026)
+On laisse le comportement actuel : la replanification reste possible même si le mode d'intensité passe de % de FTP à « niveau ». Aucune correction. Le test R6 (`SessionReplannerTest`) garde la trace de ce comportement.
