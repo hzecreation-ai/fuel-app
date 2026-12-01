@@ -107,3 +107,6 @@ Commande : `FUEL_CAPTURES_DIR=docs/captures FUEL_CAPTURES_SUFFIX=apres ./gradlew
 ### Bugs
 - BUG-100 (moyenne, préexistant, au 067) — séance en cours à 200 % : mots coupés.
 - BUG-101 (mineure, designer, au kit 058 à 060) — espace fine des milliers peu visible.
+
+## Mesure sur le S25 (CA6, chef de projet, 01/12/2026)
+Après fusion de 056 et 057, `scripts/cold-start.sh 10` sur le S25 (téléphone déverrouillé) : min 386 ms, médiane 390 ms, max 450 ms. Exigence ENF-9 (≤ 2 000 ms) tenue ; aucun effet mesurable de la police embarquée (0,39 à 0,45 s avant).
