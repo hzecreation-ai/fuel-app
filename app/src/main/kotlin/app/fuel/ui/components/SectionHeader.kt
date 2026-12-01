@@ -1,6 +1,7 @@
 package app.fuel.ui.components
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
@@ -10,11 +11,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -63,11 +64,14 @@ fun SectionHeader(
             )
         }
         if (hasAction) {
-            TextButton(
-                onClick = { onAction?.invoke() },
+            // BUG-108 : pas de marge intérieure latérale (celle d'un `TextButton` décalait le lien de 12 dp quand il
+            // passe sous le titre) ; le texte est sur le bord de la zone, qui garde ≥ 48 × 48 dp.
+            Box(
+                contentAlignment = Alignment.CenterStart,
                 modifier = Modifier
                     .heightIn(min = FuelDimens.minTouchTarget)
                     .widthIn(min = FuelDimens.minTouchTarget)
+                    .clickable(role = Role.Button, onClick = { onAction?.invoke() })
                     .semantics { if (actionDescription != null) contentDescription = actionDescription }
             ) {
                 Text(

@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -106,5 +107,16 @@ class KitFontScaleTest {
         val pill = composeRule.onNodeWithText(KitCatalog.TRAILING_PILL, useUnmergedTree = true).getBoundsInRoot()
         assertTrue("pastille sous le titre (${pill.top} / ${title.bottom})", pill.top >= title.bottom)
         composeRule.onNodeWithTag(KitCatalog.TAG).assertExists()
+    }
+
+    @Test
+    fun `BUG-108 the link under the title starts on the title edge and keeps a 48 dp button target`() {
+        show { SectionHeader("Prochaine séance", actionLabel = "Tout voir", onAction = {}) }
+        val title = composeRule.onNode(isHeading(), useUnmergedTree = true).getBoundsInRoot()
+        val linkText = composeRule.onNodeWithText("Tout voir", useUnmergedTree = true).getBoundsInRoot()
+        val target = composeRule.onNode(hasText("Tout voir") and isButton).getBoundsInRoot()
+        assertTrue("lien sous le titre", linkText.top >= title.bottom)
+        assertEquals("bord gauche commun", title.left.value, linkText.left.value, 0.5f)
+        assertTrue((target.right - target.left).value >= 47.5f && (target.bottom - target.top).value >= 47.5f)
     }
 }
