@@ -25,6 +25,7 @@ private val PW_ISO_SODIUM = FuelItem("3", carbsGrams = 30.0, sodiumMg = 200.0, w
 private val PW_BAR = FuelItem("4", carbsGrams = 20.0)
 private val PW_BAR_SALTY = FuelItem("5", carbsGrams = 20.0, sodiumMg = 200.0)
 private val PW_WATER = FuelItem("6", carbsGrams = 0.0, waterMl = 750.0)
+private val PW_WATER_500 = FuelItem("6", carbsGrams = 0.0, waterMl = 500.0)
 private val PW_NO_WATER = listOf(PW_ISO, PW_ISO_SODIUM, PW_GAUME, PW_BAR, PW_BAR_SALTY)
 
 private fun pwHydration(minutes: Double, hot: Boolean = false): HydrationResult = (
@@ -44,13 +45,16 @@ private fun pwHydration(minutes: Double, hot: Boolean = false): HydrationResult 
 private fun pwTargets(minutes: Double, hot: Boolean = false, carbs: Double = 19.0) =
     CompositionTargets(minutes / 60.0, carbs / (minutes / 60.0), pwHydration(minutes, hot))
 
+/** Vrai si l'une des trois variantes du conseil « eau plate » (055) figure dans les raisons. */
+private fun List<ProposalIssue>.hasAdvice(): Boolean = any { it.isPlainWaterAdvice }
+
 /**
  * Ticket 055 : sans favori d'eau plate, quand une boisson sucrée apporte l'eau et fait sortir les glucides ou le sodium
- * de leur zone, la proposition ajoute le conseil [ProposalIssue.ADD_PLAIN_WATER_FAVORITE] ; le plan ne change pas.
+ * de leur zone, la proposition ajoute un conseil « eau plate » ([ProposalIssue.isPlainWaterAdvice]) ; le plan ne
+ * change pas.
  */
 class ProposalPlainWaterAdviceTest {
     private val composer = PlanComposer()
-    private val advice = ProposalIssue.ADD_PLAIN_WATER_FAVORITE
 
     private fun propose(
         favorites: List<FuelItem>,
@@ -64,9 +68,14 @@ class ProposalPlainWaterAdviceTest {
 
     // --- Définition de l'eau plate ---
 
+    /** BUG-094 : une boisson sans glucides, au plus 50 mg de sodium par litre (eaux minérales peu salées comprises). */
     @Test
-    fun `plain water is a drink without carbs nor sodium`() {
+    fun `plain water is a drink without carbs and at most 50 mg of sodium per liter`() {
         assertTrue(PW_WATER.isPlainWater)
+        assertTrue(FuelItem("mineral", carbsGrams = 0.0, sodiumMg = 5.0, waterMl = 500.0).isPlainWater)
+        assertTrue(FuelItem("limit", carbsGrams = 0.0, sodiumMg = 37.5, waterMl = 750.0).isPlainWater)
+        assertFalse(FuelItem("above", carbsGrams = 0.0, sodiumMg = 38.0, waterMl = 750.0).isPlainWater)
+        assertFalse(FuelItem("sweet", carbsGrams = 0.5, waterMl = 750.0).isPlainWater)
         assertFalse(FuelItem("salty water", carbsGrams = 0.0, sodiumMg = 250.0, waterMl = 500.0).isPlainWater)
         assertFalse(PW_ISO.isPlainWater)
         assertFalse(PW_ISO_SODIUM.isPlainWater)
@@ -91,9 +100,9 @@ class ProposalPlainWaterAdviceTest {
         assertEquals(GaugeStatus.IN_RANGE, p.status(Nutrient.WATER))
         assertEquals(GaugeStatus.ABOVE, p.status(Nutrient.CARBS))
         assertEquals(GaugeStatus.BELOW, p.status(Nutrient.SODIUM))
-        assertTrue(advice in p.issues, "${p.issues}")
+        assertTrue(p.issues.hasAdvice(), "${p.issues}")
         assertTrue(ProposalIssue.CARB_TARGET_NOT_REACHED in p.issues, "${p.issues}")
-        assertEquals(advice, p.issues.last())
+        assertEquals(ProposalIssue.ADD_PLAIN_WATER_FOR_CARBS_AND_SODIUM, p.issues.last())
         // Déterminisme.
         assertEquals(p, propose(PW_NO_WATER, pwTargets(55.0)))
     }
@@ -103,7 +112,7 @@ class ProposalPlainWaterAdviceTest {
     fun `CA2 with plain water the plan is right and there is no advice`() {
         val p = propose(PW_NO_WATER + PW_WATER, pwTargets(55.0))
         assertEquals(mapOf("5" to 1.0, "6" to 250.0 / 750.0), p.quantities())
-        assertFalse(advice in p.issues, "${p.issues}")
+        assertFalse(p.issues.hasAdvice(), "${p.issues}")
     }
 
     /** CA2 : un favori d'eau plate, même à 0 en stock, empêche le conseil (la règle du 052 s'applique). */
@@ -112,7 +121,7 @@ class ProposalPlainWaterAdviceTest {
         val limits = mapOf(PW_WATER.id to 0.0)
         val p = propose(PW_NO_WATER + PW_WATER, pwTargets(55.0), limits)
         assertTrue(p.lines.none { it.item.id == PW_WATER.id }, "${p.lines}")
-        assertFalse(advice in p.issues, "${p.issues}")
+        assertFalse(p.issues.hasAdvice(), "${p.issues}")
         // Aucun motif « stock » (052) : les autres raisons restent celles du plan.
         assertTrue(p.issues.none { "STOCK" in it.name }, "${p.issues}")
     }
@@ -126,7 +135,7 @@ class ProposalPlainWaterAdviceTest {
         assertEquals(mapOf("iso+" to 250.0 / 750.0), p.quantities())
         assertEquals(GaugeStatus.IN_RANGE, p.status(Nutrient.CARBS))
         assertEquals(GaugeStatus.IN_RANGE, p.status(Nutrient.SODIUM))
-        assertFalse(advice in p.issues, "${p.issues}")
+        assertFalse(p.issues.hasAdvice(), "${p.issues}")
     }
 
     /** Seule une boisson sucrée, dans la zone des glucides (45 min à la chaleur) : pas de conseil sur les glucides. */
@@ -137,7 +146,7 @@ class ProposalPlainWaterAdviceTest {
         assertEquals(GaugeStatus.IN_RANGE, p.status(Nutrient.CARBS))
         // Sodium sous la zone, mais aucun favori salé : une eau plate n'y changerait rien.
         assertTrue(ProposalIssue.NO_SODIUM_FAVORITE in p.issues, "${p.issues}")
-        assertFalse(advice in p.issues, "${p.issues}")
+        assertFalse(p.issues.hasAdvice(), "${p.issues}")
     }
 
     /**
@@ -152,15 +161,58 @@ class ProposalPlainWaterAdviceTest {
         assertEquals(mapOf("3" to 250.0 / 750.0), p.quantities())
         assertEquals(GaugeStatus.IN_RANGE, p.status(Nutrient.CARBS))
         assertEquals(GaugeStatus.BELOW, p.status(Nutrient.SODIUM))
-        assertFalse(advice in p.issues, "${p.issues}")
+        assertFalse(p.issues.hasAdvice(), "${p.issues}")
         // Avec un gel salé de 10 g, l'eau plate permettrait gel + eau, dans la zone : le conseil est donné.
         val saltyGel = FuelItem("8", carbsGrams = 10.0, sodiumMg = 200.0)
         val q = propose(PW_NO_WATER + saltyGel, targets)
         assertEquals(p.lines, q.lines)
-        assertTrue(advice in q.issues, "${q.issues}")
+        assertEquals(ProposalIssue.ADD_PLAIN_WATER_FOR_SODIUM, q.issues.last(), "${q.issues}")
         val withWater = propose(PW_NO_WATER + saltyGel + PW_WATER, targets)
         assertEquals(mapOf("6" to 250.0 / 750.0, "8" to 1.0), withWater.quantities())
-        assertFalse(advice in withWater.issues, "${withWater.issues}")
+        assertFalse(withWater.issues.hasAdvice(), "${withWater.issues}")
+    }
+
+    // --- CA4 : la variante ne cite que les jauges qui gagnent vraiment (rentrent dans la zone ou écart − 25 %) ---
+
+    /**
+     * Glucides seuls : 45 min, ISO ta sodium, barre de 20 g et pastille de 100 mg. ISO ta sodium 250 mL + pastille :
+     * 10 g (sous la zone), 167 mg (dans la zone). Une eau plate de 500 mL laisserait place à la barre : 20 g, dans la
+     * zone ; le sodium, déjà dans la sienne, n'est pas cité.
+     */
+    @Test
+    fun `CA4 carbs only variant`() {
+        val pill = FuelItem("9", carbsGrams = 0.0, sodiumMg = 100.0)
+        val favorites = listOf(PW_ISO_SODIUM, PW_BAR, pill)
+        val targets = pwTargets(45.0)
+        val p = propose(favorites, targets)
+        assertEquals(mapOf("3" to 250.0 / 750.0, "9" to 1.0), p.quantities())
+        assertEquals(GaugeStatus.BELOW, p.status(Nutrient.CARBS))
+        assertEquals(GaugeStatus.IN_RANGE, p.status(Nutrient.SODIUM))
+        assertEquals(ProposalIssue.ADD_PLAIN_WATER_FOR_CARBS, p.issues.last(), "${p.issues}")
+        assertEquals(1, p.issues.count { it.isPlainWaterAdvice })
+        // Conseil tenu avec une vraie eau plate de 500 mL : les glucides rentrent dans leur zone.
+        val after = propose(favorites + PW_WATER_500, targets)
+        assertEquals(GaugeStatus.IN_RANGE, after.status(Nutrient.CARBS))
+        assertFalse(after.issues.hasAdvice(), "${after.issues}")
+    }
+
+    /**
+     * Sodium seul : 1 h 30, ISO ta (sans sodium), Gaume et Protein bar X. ISO ta 500 mL : 20 g (dans la zone), 0 mg.
+     * Une eau plate de 500 mL laisserait place à la barre salée : le sodium se rapproche nettement de sa zone ; les
+     * glucides, déjà dans la leur, ne sont pas cités.
+     */
+    @Test
+    fun `CA4 sodium only variant`() {
+        val favorites = listOf(PW_ISO, PW_GAUME, PW_BAR_SALTY)
+        val targets = pwTargets(90.0)
+        val p = propose(favorites, targets)
+        assertEquals(mapOf("2" to 500.0 / 750.0), p.quantities())
+        assertEquals(GaugeStatus.IN_RANGE, p.status(Nutrient.CARBS))
+        assertEquals(GaugeStatus.BELOW, p.status(Nutrient.SODIUM))
+        assertEquals(ProposalIssue.ADD_PLAIN_WATER_FOR_SODIUM, p.issues.last(), "${p.issues}")
+        val after = propose(favorites + PW_WATER_500, targets)
+        assertTrue(after.evaluation.totals.sodiumMg > p.evaluation.totals.sodiumMg, "${after.lines}")
+        assertEquals(GaugeStatus.IN_RANGE, after.status(Nutrient.CARBS))
     }
 
     /** Une eau salée n'est pas une eau plate : le conseil reste possible, mais seulement s'il est vrai. */
@@ -169,18 +221,18 @@ class ProposalPlainWaterAdviceTest {
         val saltyWater = FuelItem("7", carbsGrams = 0.0, sodiumMg = 250.0, waterMl = 500.0)
         val withSalty = PW_NO_WATER + saltyWater
         val p = propose(withSalty, pwTargets(55.0))
-        if (advice in p.issues) {
+        if (p.issues.hasAdvice()) {
             assertTrue(p.lines.any { it.item.isDrink && it.item.carbsGrams > 0.0 }, "${p.lines}")
         }
         // Avec en plus une eau plate, jamais de conseil.
-        assertFalse(advice in propose(withSalty + PW_WATER, pwTargets(55.0)).issues)
+        assertFalse(propose(withSalty + PW_WATER, pwTargets(55.0)).issues.hasAdvice())
     }
 
     /** Sans estimation hydratation (pas de cible d'eau), jamais de conseil. */
     @Test
     fun `no hydration estimate - no advice`() {
         val p = propose(PW_NO_WATER, CompositionTargets(55.0 / 60.0, 19.0 / (55.0 / 60.0)))
-        assertFalse(advice in p.issues, "${p.issues}")
+        assertFalse(p.issues.hasAdvice(), "${p.issues}")
     }
 
     /** Effort trop court pour une portion : aucune boisson au plan, raison neutre seule (BUG-082), pas de conseil. */
@@ -188,17 +240,18 @@ class ProposalPlainWaterAdviceTest {
     fun `very short effort - no drink, no advice`() {
         val p = propose(PW_NO_WATER, pwTargets(20.0))
         assertTrue(p.lines.none { it.item.isDrink }, "${p.lines}")
-        assertFalse(advice in p.issues, "${p.issues}")
+        assertFalse(p.issues.hasAdvice(), "${p.issues}")
     }
 
     /** L'eau plate fictive n'entre jamais dans le plan, même si un favori porte déjà son identifiant. */
     @Test
     fun `the probe never leaks into the plan, even with a colliding id`() {
-        val colliding = PW_ISO_SODIUM.copy(id = "plain-water-probe")
+        val probeId = "￿plain-water-probe"
+        val colliding = PW_ISO_SODIUM.copy(id = probeId)
         val favorites = listOf(PW_ISO, colliding, PW_GAUME, PW_BAR, PW_BAR_SALTY)
         val p = propose(favorites, pwTargets(55.0))
-        assertEquals(mapOf("1" to 1.0, "plain-water-probe" to 250.0 / 750.0), p.quantities())
-        assertTrue(advice in p.issues, "${p.issues}")
+        assertEquals(mapOf("1" to 1.0, probeId to 250.0 / 750.0), p.quantities())
+        assertTrue(p.issues.hasAdvice(), "${p.issues}")
         assertTrue(p.lines.all { it.item in favorites }, "${p.lines}")
     }
 
@@ -227,7 +280,7 @@ class ProposalPlainWaterAdviceTest {
             val p = propose(favorites, targets)
             val why = "run $run, $minutes min, hot=$hot, $favorites -> ${p.lines} ${p.issues}"
             assertTrue(p.lines.all { it.item in favorites }, why)
-            if (advice in p.issues) {
+            if (p.issues.hasAdvice()) {
                 given++
                 assertTrue(favorites.none { it.isPlainWater }, why)
                 assertTrue(p.lines.any { it.item.isDrink && it.item.carbsGrams > 0.0 }, why)
@@ -235,7 +288,7 @@ class ProposalPlainWaterAdviceTest {
                     p.status(Nutrient.SODIUM) != GaugeStatus.IN_RANGE
                 assertTrue(outOfZone, why)
                 val plain = FuelItem("plain", carbsGrams = 0.0, waterMl = 750.0)
-                assertFalse(advice in propose(favorites + plain, targets).issues, why)
+                assertFalse(propose(favorites + plain, targets).issues.hasAdvice(), why)
             }
             assertEquals(p, propose(favorites, targets), why)
         }

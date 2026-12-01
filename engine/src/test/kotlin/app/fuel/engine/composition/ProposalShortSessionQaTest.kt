@@ -394,7 +394,7 @@ class ProposalShortSessionQaTest {
                 // BUG-071 : la raison générique peut devenir la raison dédiée (même sens : sodium sous la zone).
                 val swap = ProposalIssue.SODIUM_DRINK_SWAP_TOO_MANY_SOLIDS
                 // Ticket 055 : le conseil « eau plate » est postérieur au moteur de référence, il n'est pas comparé.
-                val afterIssues = (after.issues - ProposalIssue.ADD_PLAIN_WATER_FAVORITE)
+                val afterIssues = after.issues.filterNot { it.isPlainWaterAdvice }
                     .map { if (it == swap) ProposalIssue.SODIUM_TARGET_NOT_REACHED else it }
                 // Sinon, seul le diagnostic du stock (052) peut changer : il compare au plan sans limite, qui a pu
                 // changer.

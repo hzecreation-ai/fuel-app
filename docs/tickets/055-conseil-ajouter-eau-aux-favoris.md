@@ -1,6 +1,6 @@
 # 055 — Conseiller d'ajouter de l'eau aux favoris
 
-- **Statut** : en revue — développé le 01/12/2026 (branche `feature/055-conseil-favori-eau`). Demandé par le porteur le 01/12/2026, sur proposition du PO (recette de BUG-082 et BUG-084). Faible priorité.
+- **Statut** : en revue — développé le 01/12/2026, corrigé après revue, QA et recette PO le 01/12/2026 (branche `feature/055-conseil-favori-eau`). Demandé par le porteur le 01/12/2026, sur proposition du PO (recette de BUG-082 et BUG-084). Faible priorité.
 - **Dépendances** : BUG-082, BUG-084.
 
 ## Contexte
@@ -16,6 +16,8 @@ Quand aucun favori d'eau plate n'existe et qu'une boisson sucrée couvre l'eau e
 - [x] CA3 : le plan proposé ne change pas : seule la raison est ajoutée.
 
 ## Réalisation (developpeur, 01/12/2026)
+
+> Première version. Le texte, la définition de l'« eau plate », l'eau fictive et le seuil de gain ont changé ensuite : voir « Corrections après revue et recette » en fin de fiche.
 
 ### Définition de l'« eau plate »
 `FuelItem.isPlainWater` : une **boisson** (`waterMl > 0`) **sans glucides ni sodium** (`carbsGrams == 0` et `sodiumMg == 0`). Dans l'appli, c'est un produit de type Boisson avec 0 g de glucides et un sodium à 0 ou vide (un sodium vide compte pour 0, voir `ProductFuelMapping`). Une eau salée (sodium > 0) ou une boisson sucrée n'est pas une eau plate.
@@ -67,16 +69,19 @@ Quand aucun favori d'eau plate n'existe et qu'une boisson sucrée couvre l'eau e
 - `./gradlew spotlessCheck lint test assembleDebug :engine:jacocoTestCoverageVerification` : vert. Moteur : 419 tests ; appli : 1 022 (53 ignorés, comme avant) ; données : 158 ; réseau : 70 ; 0 échec.
 
 ## Comment tester
+Mis à jour après les corrections (eau de **500 mL**, textes « eau plate », trois variantes).
 1. Favoris, **sans eau plate** : ISO ta sodium (boisson, 30 g, 200 mg, 750 mL), Gel salé (gel, 10 g, 200 mg), Protein bar X (barre, 20 g, 200 mg).
 2. Crée une course de 55 min à RPE 3, sans météo (~ 11 g de glucides, 275 mL, 234 mg), puis « Proposer un plan ».
-3. Attendu : ISO ta sodium 250 mL, jauge sodium en dessous de sa zone. La dernière raison affichée est « Ajoute de l'eau à tes favoris pour mieux ajuster les glucides et le sodium. ».
-4. Ajoute une EAU (boisson, 0 g, sodium vide, 750 mL) aux favoris, puis propose à nouveau : EAU 250 mL + Gel salé, et le conseil disparaît.
-5. Garde l'EAU en favori avec un stock de 0 : le conseil ne s'affiche toujours pas.
-6. Sur une sortie où glucides et sodium sont dans leur zone, ou sur un effort très court (« bois selon ta soif ») : pas de conseil.
+3. Attendu : ISO ta sodium 250 mL, glucides dans leur zone, sodium en dessous. La dernière raison affichée est « Ajoute de l'eau plate à tes favoris pour mieux ajuster le sodium. » (seul le sodium gagne, CA4).
+4. Ajoute une EAU de **500 mL** (boisson, 0 g, sodium vide) aux favoris, puis propose à nouveau : l'EAU et le Gel salé entrent dans le plan, le sodium rentre dans sa zone et le conseil disparaît (conseil tenu, BUG-093).
+5. Garde l'EAU en favori avec un stock de 0 : le conseil ne s'affiche toujours pas (CA2).
+6. Remplace l'EAU par une eau minérale saisie avec son sodium (boisson, 0 g, 5 mg, 500 mL) : pas de conseil (BUG-094 : jusqu'à 50 mg/L, c'est une eau plate).
+7. Variantes « glucides et sodium » et « glucides » : favoris du constat (ISO ta, ISO ta sodium, Gaume, barre, Protein bar X) sur une sortie de 55 min à ~ 19 g donnent « … les glucides et le sodium. » ; ISO ta sodium, barre de 20 g et pastille de sel de 100 mg sur 45 min facile donnent « … les glucides. » (vérifiés par les tests moteur, les cibles exactes dépendant de la séance).
+8. Sur une sortie où glucides et sodium sont dans leur zone, sur un effort très court (« bois selon ta soif »), ou quand une eau plate ne changerait presque rien (gain < 25 %) : pas de conseil.
 
 ### Non vérifié
 - Parcours manuel sur le S25 et capture d'écran de la raison.
-- Étape 4 de « Comment tester » : le plan « EAU 250 mL + Gel salé » vient du test moteur équivalent (`no advice when plain water would not give a better plan`), pas du test appli.
+- Étape 7 : vérifiée par les tests moteur (`ProposalPlainWaterAdviceTest`), pas par un test appli.
 
 ## Revue et QA (qa, 01/12/2026)
 
@@ -135,9 +140,53 @@ Quand aucun favori d'eau plate n'existe et qu'une boisson sucrée couvre l'eau e
 2. **Gain qui compte** : une jauge n'est citée, et le conseil n'est donné, que si elle rentre dans sa zone ou si son écart à la zone baisse d'au moins 25 %.
 
 **Critères ajoutés**
-- [ ] CA4 : le texte ne nomme que les jauges rapprochées de leur zone (gain qui compte). Un test par variante, dont le cas « gel salé » qui doit donner le sodium seul.
-- [ ] CA5 : les textes disent « eau plate ».
+- [x] CA4 : le texte ne nomme que les jauges rapprochées de leur zone (gain qui compte). Un test par variante, dont le cas « gel salé » qui doit donner le sodium seul.
+- [x] CA5 : les textes disent « eau plate ».
 
 **Choix du chef de projet pour BUG-093 et BUG-094 (01/12/2026)**
 - BUG-093 : l'eau plate fictive prend **500 mL**, le volume de bouteille le plus courant, et se range à l'étape eau comme une vraie eau de 500 mL, sans passer en premier. Le conseil n'est donné que s'il est tenu avec une vraie eau plate de 500 mL. La section « Comment tester » utilise une eau de 500 mL.
 - BUG-094 : une « eau plate » est une boisson sans glucides dont le sodium ne dépasse pas **50 mg/L**, ce qui couvre les eaux minérales peu salées.
+
+## Corrections après revue et recette (developpeur, 01/12/2026)
+
+### Trois variantes du texte (décision 1 du porteur, CA4, CA5)
+- `ProposalIssue.ADD_PLAIN_WATER_FAVORITE` est remplacé par trois motifs : `ADD_PLAIN_WATER_FOR_CARBS_AND_SODIUM`, `ADD_PLAIN_WATER_FOR_CARBS`, `ADD_PLAIN_WATER_FOR_SODIUM`. La propriété `ProposalIssue.isPlainWaterAdvice` les regroupe. Une seule variante au plus, toujours en dernière raison.
+- Textes (`strings_fueling.xml`), tous tutoyés et avec « eau plate » :
+  - « Ajoute de l'eau plate à tes favoris pour mieux ajuster les glucides et le sodium. »
+  - « Ajoute de l'eau plate à tes favoris pour mieux ajuster les glucides. »
+  - « Ajoute de l'eau plate à tes favoris pour mieux ajuster le sodium. »
+
+### Gain qui compte (décision 2 du porteur)
+- Une jauge (glucides ou sodium) n'est citée, et le conseil n'est donné, que si, dans le plan avec eau plate, elle **rentre dans sa zone** ou si son **écart à la zone baisse d'au moins 25 %** (`MIN_ADVICE_GAIN`). L'écart à la zone est maintenant la distance au **bord** de la zone le plus proche (et non plus à la cible), au sens littéral de la décision.
+- Les garde-fous de la première version restent : le plan avec eau plate doit contenir l'eau, et aucune jauge glucides, sodium ou eau ne doit s'y éloigner de sa zone.
+- Exemple : 1 h à la chaleur, 30 g/h (Q-055-2). L'eau plate ferait passer le sodium de 200 à 267 mg pour une zone qui commence à 816 mg, soit un écart réduit de 11 % seulement. Il n'y a donc plus de conseil.
+
+### BUG-093 : eau fictive de 500 mL, rangée comme une vraie eau
+- L'eau fictive fait **500 mL** (`PLAIN_WATER_PROBE_ML`) et n'est plus « plus grande que toutes les boissons ». Son identifiant commence par le plus grand caractère possible (`￿`). Elle passe ainsi **après** les boissons de même volume, comme une eau que l'utilisateur ajoute après coup. Le conseil n'est donc donné que s'il est tenu avec une vraie eau plate de 500 mL.
+- Mesure de la QA, adaptée : sur 3 000 tirages, 148 conseils. Après l'ajout d'une vraie eau plate de 500, 750 ou 1 000 mL, le plan reste inchangé **0 fois** sur 148, avec chacun des trois volumes. Avant la correction, c'était 152, 83 et 0 fois sur 370. Le test vérifie 0 pour 500 mL ; 750 et 1 000 mL sont seulement affichés.
+- Les cas 2 h et 10 h à la chaleur (constat de BUG-093, Q-055-5) ne donnent plus de conseil : une eau plate n'y change pas le plan.
+
+### BUG-094 : définition de l'eau plate
+- `FuelItem.isPlainWater` : boisson à **0 g de glucides** et au plus **50 mg de sodium par litre** (`FuelItem.PLAIN_WATER_MAX_SODIUM_MG_PER_LITER`). Les eaux minérales peu salées comptent donc comme eau plate. Ce n'est pas un paramètre de calcul : il ne sert qu'au conseil et ne change ni plan ni jauge (`ENGINE_VERSION` reste 6).
+
+### Performance
+- `ProposalState.totals()` garde ses totaux en mémoire jusqu'au prochain changement du plan en cours. Les plafonds relisaient ces totaux pour chaque candidat, en recalculant toutes les lignes. Le résultat est identique : le différentiel Q-055-1 avec le moteur d'avant le ticket (3 000 tirages) passe.
+- Pire cas Q-055-14 (40 favoris, stock, conseil évalué, JVM) : médiane **17 ms**, contre 55 ms en revue et 33 ms avant le ticket 055. Toutes les propositions en profitent : la proposition à 40 favoris d'ENF-9 est à 2,2 ms.
+
+### Tests
+- Moteur, `ProposalPlainWaterAdviceTest` :
+  - une variante par cas : « glucides et sodium » (CA1, 55 min), « sodium » (cas du gel salé, et ISO ta sur 1 h 30) et « glucides » (45 min, ISO ta sodium, barre et pastille) ;
+  - conseil tenu avec une vraie eau de 500 mL ;
+  - définition de l'eau plate (50 mg/L : 37,5 mg pour 750 mL compte, 38 mg ne compte pas).
+- Moteur, `ProposalPlainWaterAdviceQaTest` :
+  - tests BUG-093 et BUG-094 réactivés : « pas de conseil quand une vraie eau ne changerait pas le plan » (2 h à la chaleur), « conseil tenu avec une EAU de 500 mL » (55 min), « eau minérale peu salée en favori » ;
+  - tests « observed » supprimés, mesure BUG-093 adaptée ;
+  - Q-055-2 et Q-055-5 mis à jour (plus de conseil, voir plus haut).
+- Appli, `FuelingPlainWaterAdviceTest` :
+  - Q-055-A1 : variante « sodium », texte exact ;
+  - Q-055-A2 : EAU de 500 mL à stock 0 ;
+  - Q-055-A3 (nouveau) : conseil suivi avec une EAU de 500 mL, l'eau entre au plan et le sodium rentre dans sa zone ;
+  - Q-055-A4 (nouveau) : les trois textes ;
+  - Q-055-A5 (nouveau) : eau minérale à 5 mg pour 500 mL.
+- `ProposalStockTest` P-050-3 et `ProposalShortSessionQaTest` Q-084-P1 ignorent toutes les variantes du conseil (`isPlainWaterAdvice`).
+- `./gradlew spotlessCheck lint test assembleDebug :engine:jacocoTestCoverageVerification` : vert. Moteur 439 tests (0 ignoré), appli 1 025 (53 ignorés, comme avant), données 158 (1 ignoré), réseau 70 ; 0 échec.

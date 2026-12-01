@@ -1,6 +1,6 @@
 # BUG-094 — « Ajoute de l'eau à tes favoris » alors qu'une eau minérale est en favori
 
-- **Statut** : ouvert — constaté pendant la revue et QA du ticket 055 le 01/12/2026 (PR #61, avant merge).
+- **Statut** : corrigé (01/12/2026, branche `feature/055-conseil-favori-eau`) — constaté pendant la revue et QA du ticket 055 le 01/12/2026 (PR #61, avant merge).
 - **Gravité** : mineure (texte de conseil contradictoire ; plan correct, sûr et inchangé).
 - **Lié à** : ticket 055 (définition de l'eau plate, `FuelItem.isPlainWater`).
 
@@ -27,3 +27,13 @@ Lors d'un balayage exploratoire (3 000 tirages, non conservé dans les tests), u
 ## Piste (developpeur, à trancher avec le PO)
 - Compter comme eau plate une boisson sans glucides dont le sodium est faible (par exemple moins de 100 mg/L, ou en dessous du seuil d'une « eau salée » utile) ;
 - ou ne pas donner le conseil dès qu'un favori est une boisson sans glucides.
+
+## Correction (developpeur, 01/12/2026)
+Choix du chef de projet : une « eau plate » est une boisson **sans glucides** dont le sodium ne dépasse pas **50 mg/L**.
+- `FuelItem.isPlainWater` : `isDrink && carbsGrams == 0 && sodiumMg ≤ 50 × waterMl / 1 000`. La constante est `FuelItem.PLAIN_WATER_MAX_SODIUM_MG_PER_LITER`. Elle sert seulement au conseil du ticket 055 : plans, jauges et `ENGINE_VERSION` (6) ne changent pas.
+- Constat (eau minérale de 5 mg pour 500 mL, soit 10 mg/L, en favori) : plus de conseil.
+- Tests :
+  - `ProposalPlainWaterAdviceQaTest`, `BUG-094 no advice to add water when a low-sodium water is a favorite`, réactivé : il vérifie aussi les limites (25 mg pour 500 mL est une eau plate, 30 mg ne l'est pas) ;
+  - `ProposalPlainWaterAdviceTest`, `plain water is a drink without carbs and at most 50 mg of sodium per liter` ;
+  - appli : `FuelingPlainWaterAdviceTest` Q-055-A5.
+- Le test « observed » est supprimé.

@@ -26,10 +26,24 @@ data class FuelItem(
     val isDrink: Boolean get() = waterMl > 0.0
 
     /**
-     * Vrai pour une eau plate (ticket 055) : une boisson ([isDrink]) sans glucides ni sodium (`carbsGrams` et
-     * `sodiumMg` à 0). Une eau salée ou une boisson sucrée n'en est pas une.
+     * Vrai pour une eau plate (ticket 055, BUG-094) : une boisson ([isDrink]) sans glucides, dont le sodium ne dépasse
+     * pas [PLAIN_WATER_MAX_SODIUM_MG_PER_LITER] (eaux minérales peu salées comprises). Une eau salée ou une boisson
+     * sucrée n'en est pas une.
      */
-    val isPlainWater: Boolean get() = isDrink && carbsGrams == 0.0 && sodiumMg == 0.0
+    val isPlainWater: Boolean
+        get() = isDrink && carbsGrams == 0.0 &&
+            sodiumMg <= PLAIN_WATER_MAX_SODIUM_MG_PER_LITER * waterMl / ML_PER_LITER
+
+    companion object {
+        /**
+         * Sodium maximal d'une eau plate, en mg par litre (BUG-094, choix du chef de projet du 01/12/2026) : couvre
+         * les eaux minérales peu salées (environ 5 à 20 mg/L). Ce n'est pas un paramètre de calcul : il ne sert qu'au
+         * conseil du ticket 055 et ne change ni plan ni jauge.
+         */
+        const val PLAIN_WATER_MAX_SODIUM_MG_PER_LITER = 50.0
+
+        private const val ML_PER_LITER = 1_000.0
+    }
 }
 
 /** Une ligne du plan : [quantity] unités de [item] (fractions acceptées, ex. ½ bidon). */
@@ -178,12 +192,27 @@ enum class ProposalIssue {
      */
     SHORT_EFFORT_DRINK_BY_THIRST,
 
-    /**
-     * Conseil (ticket 055) : aucun favori n'est une eau plate ([FuelItem.isPlainWater]), une boisson sucrée du plan
-     * apporte l'eau et les glucides ou le sodium sortent de leur zone ; une eau plate en favori aurait permis un plan
-     * plus juste. Le plan proposé n'en est pas modifié.
+    /*
+     * Conseils « ajoute de l'eau plate à tes favoris » (ticket 055, décisions du porteur du 01/12/2026) : aucun favori
+     * n'est une eau plate ([FuelItem.isPlainWater]), une boisson sucrée du plan apporte l'eau, et avec une eau plate de
+     * 500 mL en favori (BUG-093) le plan rapprocherait nettement les jauges citées de leur zone
+     * (elles y rentrent, ou leur écart à la zone baisse d'au moins 25 %). Une seule variante au plus, selon les jauges
+     * rapprochées ; le plan proposé n'en est pas modifié.
      */
-    ADD_PLAIN_WATER_FAVORITE
+
+    /** Conseil 055 : une eau plate rapprocherait les glucides **et** le sodium de leur zone. */
+    ADD_PLAIN_WATER_FOR_CARBS_AND_SODIUM,
+
+    /** Conseil 055 : une eau plate rapprocherait les glucides seuls de leur zone. */
+    ADD_PLAIN_WATER_FOR_CARBS,
+
+    /** Conseil 055 : une eau plate rapprocherait le sodium seul de sa zone. */
+    ADD_PLAIN_WATER_FOR_SODIUM;
+
+    /** Vrai pour l'une des trois variantes du conseil « eau plate » (ticket 055). */
+    val isPlainWaterAdvice: Boolean
+        get() = this == ADD_PLAIN_WATER_FOR_CARBS_AND_SODIUM || this == ADD_PLAIN_WATER_FOR_CARBS ||
+            this == ADD_PLAIN_WATER_FOR_SODIUM
 }
 
 /**

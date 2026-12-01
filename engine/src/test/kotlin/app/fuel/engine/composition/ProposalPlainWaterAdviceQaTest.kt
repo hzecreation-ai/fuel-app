@@ -12,7 +12,6 @@ import kotlin.random.Random
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 
 private const val QW_EPS = 1e-6
@@ -29,6 +28,7 @@ private val QW_ISO_SODIUM = FuelItem("3", carbsGrams = 30.0, sodiumMg = 200.0, w
 private val QW_BAR = FuelItem("4", carbsGrams = 20.0)
 private val QW_BAR_SALTY = FuelItem("5", carbsGrams = 20.0, sodiumMg = 200.0)
 private val QW_WATER = FuelItem("6", carbsGrams = 0.0, waterMl = 750.0)
+private val QW_WATER_500 = FuelItem("6", carbsGrams = 0.0, waterMl = 500.0)
 private val QW_TAILWIND = FuelItem("7", carbsGrams = 25.0, sodiumMg = 300.0, waterMl = 500.0)
 private val QW_NO_WATER = listOf(QW_ISO, QW_ISO_SODIUM, QW_GAUME, QW_BAR, QW_BAR_SALTY)
 
@@ -48,14 +48,16 @@ private fun qwHydration(minutes: Double, hot: Boolean): HydrationResult = (
 private fun qwTargets(minutes: Double, carbsPerHour: Double, hot: Boolean = false) =
     CompositionTargets(minutes / 60.0, carbsPerHour, qwHydration(minutes, hot))
 
+/** Vrai si l'une des trois variantes du conseil « eau plate » (055) figure dans les raisons. */
+private fun List<ProposalIssue>.hasAdvice(): Boolean = any { it.isPlainWaterAdvice }
+
 /**
  * Ticket 055, revue et QA : conseil « ajoute de l'eau à tes favoris ». Différentiel avec le moteur d'avant le ticket
  * ([LegacyPlanComposerTicket055]) pour CA3, cas limites (chaleur, sortie longue, plusieurs boissons sucrées, stock,
- * aucun favori), coût en performance, et défauts BUG-093 / BUG-094 (tests désactivés tant qu'ils ne sont pas corrigés).
+ * aucun favori), coût en performance, et défauts BUG-093 / BUG-094 (corrigés, tests réactivés).
  */
 class ProposalPlainWaterAdviceQaTest {
     private val composer = PlanComposer()
-    private val advice = ProposalIssue.ADD_PLAIN_WATER_FAVORITE
 
     private fun ok(result: EngineResult<PlanProposal>): PlanProposal = (result as EngineResult.Success).value
 
@@ -114,11 +116,11 @@ class ProposalPlainWaterAdviceQaTest {
             val why = "run $run, $minutes min, hot=$hot, $carbsPerHour g/h, $favorites $limits -> ${after.issues}"
             assertEquals(before.lines, after.lines, why)
             assertEquals(before.evaluation, after.evaluation, why)
-            assertEquals(before.issues, after.issues - advice, why)
-            assertTrue(after.issues.count { it == advice } <= 1, why)
-            if (advice in after.issues) {
+            assertEquals(before.issues, after.issues.filterNot { it.isPlainWaterAdvice }, why)
+            assertTrue(after.issues.count { it.isPlainWaterAdvice } <= 1, why)
+            if (after.issues.hasAdvice()) {
                 given++
-                assertEquals(advice, after.issues.last(), why)
+                assertTrue(after.issues.last().isPlainWaterAdvice, why)
                 assertTrue(favorites.none { it.isPlainWater }, why)
                 assertTrue(after.sugaryDrink(), why)
                 assertTrue(after.outOfZone(), why)
@@ -132,19 +134,21 @@ class ProposalPlainWaterAdviceQaTest {
 
     /**
      * Q-055-2 : 1 h à la chaleur (course, 38 °C, 80 %, sueur abondante), 30 g/h : ISO ta sodium 750 mL seul (30 g,
-     * 750 mL sur 1 200, 200 mg sur 1 020). Le conseil est donné ; avec une EAU de 750 mL, le plan change et le conseil
-     * disparaît.
+     * 750 mL sur 1 200, 200 mg sur 1 020). Avec une eau plate de 500 mL, le plan deviendrait ISO ta sodium 250 mL +
+     * Protein bar X + EAU 750 mL : sodium 267 mg, écart à la zone (816 mg) de 616 à 549 mg, soit − 11 %. Ce n'est pas un
+     * gain qui compte (≥ 25 %, décision du porteur) : pas de conseil.
      */
     @Test
-    fun `Q-055-2 heat - one hour, advice given and kept once water is added`() {
+    fun `Q-055-2 heat - one hour, a small sodium gain gives no advice`() {
         val targets = qwTargets(60.0, 30.0, hot = true)
         val p = propose(QW_NO_WATER, targets)
         assertEquals(mapOf("3" to 1.0), p.quantities())
         assertEquals(GaugeStatus.BELOW, p.status(Nutrient.SODIUM))
-        assertEquals(advice, p.issues.last(), "${p.issues}")
-        val q = propose(QW_NO_WATER + QW_WATER, targets)
-        assertFalse(advice in q.issues, "${q.issues}")
-        assertTrue(q.lines.any { it.item == QW_WATER }, "${q.lines}")
+        assertFalse(p.issues.hasAdvice(), "${p.issues}")
+        val q = propose(QW_NO_WATER + QW_WATER_500, targets)
+        assertTrue(q.lines.any { it.item == QW_WATER_500 }, "${q.lines}")
+        assertEquals(800.0 / 3.0, q.evaluation.totals.sodiumMg, QW_EPS)
+        assertFalse(q.issues.hasAdvice(), "${q.issues}")
     }
 
     /** Q-055-3 : chaleur, boissons sucrées seules en favori, glucides dans la zone, pas de solide salé : pas de conseil. */
@@ -153,7 +157,7 @@ class ProposalPlainWaterAdviceQaTest {
         val p = propose(listOf(QW_ISO, QW_ISO_SODIUM), qwTargets(90.0, 40.0, hot = true))
         assertEquals(GaugeStatus.IN_RANGE, p.status(Nutrient.CARBS))
         assertEquals(GaugeStatus.BELOW, p.status(Nutrient.SODIUM))
-        assertFalse(advice in p.issues, "${p.issues}")
+        assertFalse(p.issues.hasAdvice(), "${p.issues}")
     }
 
     // --- Sortie longue ---
@@ -164,22 +168,22 @@ class ProposalPlainWaterAdviceQaTest {
         val p = propose(QW_NO_WATER, qwTargets(360.0, 70.0))
         assertEquals(GaugeStatus.IN_RANGE, p.status(Nutrient.CARBS))
         assertEquals(GaugeStatus.IN_RANGE, p.status(Nutrient.SODIUM))
-        assertFalse(advice in p.issues, "${p.issues}")
+        assertFalse(p.issues.hasAdvice(), "${p.issues}")
     }
 
     /**
-     * Q-055-5 : 10 h à la chaleur, 80 g/h : ISO ta sodium 11 L + 19 Gaume, sodium 2 933 mg sur 10 200 ; le conseil est
-     * donné, une seule fois, en dernier ; le plan reste celui du moteur d'avant.
+     * Q-055-5 : 10 h à la chaleur, 80 g/h : ISO ta sodium 11 L + 19 Gaume, sodium 2 933 mg sur 10 200. Une eau plate de
+     * 500 mL ne change pas le plan (BUG-093) : pas de conseil ; le plan reste celui du moteur d'avant.
      */
     @Test
-    fun `Q-055-5 very long hot ride - advice given once`() {
+    fun `Q-055-5 very long hot ride - no advice when water would change nothing`() {
         val targets = qwTargets(600.0, 80.0, hot = true)
         val p = propose(QW_NO_WATER, targets)
         assertEquals(p.lines, ok(LegacyPlanComposerTicket055().proposePlan(QW_NO_WATER, targets)).lines)
         assertEquals(11_000.0, p.evaluation.totals.waterMl, QW_EPS)
         assertEquals(GaugeStatus.BELOW, p.status(Nutrient.SODIUM))
-        assertEquals(1, p.issues.count { it == advice })
-        assertEquals(advice, p.issues.last())
+        assertFalse(p.issues.hasAdvice(), "${p.issues}")
+        assertEquals(p.lines, propose(QW_NO_WATER + QW_WATER_500, targets).lines)
     }
 
     // --- Plusieurs boissons sucrées ---
@@ -193,7 +197,7 @@ class ProposalPlainWaterAdviceQaTest {
         val p = propose(listOf(QW_ISO, QW_ISO_SODIUM, QW_TAILWIND, QW_GAUME), qwTargets(55.0, 20.0))
         assertEquals(mapOf("7" to 0.5), p.quantities())
         assertTrue(p.outOfZone())
-        assertFalse(advice in p.issues, "${p.issues}")
+        assertFalse(p.issues.hasAdvice(), "${p.issues}")
     }
 
     /** Q-055-7 : plusieurs boissons sucrées, 3 h à 20 °C : ISO + barres salées, eau au-dessus, pas de conseil. */
@@ -201,7 +205,7 @@ class ProposalPlainWaterAdviceQaTest {
     fun `Q-055-7 several sugary drinks on a long ride - no advice when carbs and sodium are in zone`() {
         val p = propose(listOf(QW_ISO, QW_ISO_SODIUM, QW_TAILWIND, QW_GAUME, QW_BAR_SALTY), qwTargets(180.0, 60.0))
         assertEquals(GaugeStatus.IN_RANGE, p.status(Nutrient.CARBS))
-        assertFalse(advice in p.issues, "${p.issues}")
+        assertFalse(p.issues.hasAdvice(), "${p.issues}")
     }
 
     // --- Stock ---
@@ -212,7 +216,7 @@ class ProposalPlainWaterAdviceQaTest {
         val limits = QW_NO_WATER.associate { it.id to 0.0 }
         val p = propose(QW_NO_WATER + QW_WATER, qwTargets(55.0, 20.7), limits)
         assertEquals(mapOf("6" to 250.0 / 750.0), p.quantities())
-        assertFalse(advice in p.issues, "${p.issues}")
+        assertFalse(p.issues.hasAdvice(), "${p.issues}")
     }
 
     /** Q-055-9 : une eau plate seule en favori : pas de boisson sucrée, pas de conseil. */
@@ -220,7 +224,7 @@ class ProposalPlainWaterAdviceQaTest {
     fun `Q-055-9 plain water as the only favorite - no advice`() {
         val p = propose(listOf(QW_WATER), qwTargets(120.0, 60.0))
         assertTrue(ProposalIssue.NO_CARB_FAVORITE in p.issues, "${p.issues}")
-        assertFalse(advice in p.issues, "${p.issues}")
+        assertFalse(p.issues.hasAdvice(), "${p.issues}")
     }
 
     /**
@@ -234,8 +238,8 @@ class ProposalPlainWaterAdviceQaTest {
         val empty = propose(QW_NO_WATER + gel, targets, mapOf("8" to 0.0))
         val one = propose(QW_NO_WATER + gel, targets, mapOf("8" to 1.0))
         assertEquals(empty.lines, one.lines)
-        assertFalse(advice in empty.issues, "${empty.issues}")
-        assertTrue(advice in one.issues, "${one.issues}")
+        assertFalse(empty.issues.hasAdvice(), "${empty.issues}")
+        assertTrue(one.issues.hasAdvice(), "${one.issues}")
     }
 
     /** Q-055-11 : les boissons sucrées à 0 en stock : plus de boisson sucrée au plan, pas de conseil. */
@@ -243,7 +247,7 @@ class ProposalPlainWaterAdviceQaTest {
     fun `Q-055-11 sugary drinks out of stock - no advice`() {
         val p = propose(QW_NO_WATER, qwTargets(55.0, 19.0 / (55.0 / 60.0)), mapOf("2" to 0.0, "3" to 0.0))
         assertFalse(p.sugaryDrink(), "${p.lines}")
-        assertFalse(advice in p.issues, "${p.issues}")
+        assertFalse(p.issues.hasAdvice(), "${p.issues}")
     }
 
     // --- Aucun favori ---
@@ -258,7 +262,7 @@ class ProposalPlainWaterAdviceQaTest {
             none.issues
         )
         val solids = propose(listOf(QW_GAUME, QW_BAR_SALTY), qwTargets(120.0, 60.0))
-        assertFalse(advice in solids.issues, "${solids.issues}")
+        assertFalse(solids.issues.hasAdvice(), "${solids.issues}")
     }
 
     /** Q-055-13 : pas de cible de glucides (0 g/h) : boissons sucrées écartées, pas de conseil. */
@@ -266,7 +270,7 @@ class ProposalPlainWaterAdviceQaTest {
     fun `Q-055-13 no carbs target - no advice`() {
         val p = propose(QW_NO_WATER, qwTargets(120.0, 0.0))
         assertFalse(p.sugaryDrink(), "${p.lines}")
-        assertFalse(advice in p.issues, "${p.issues}")
+        assertFalse(p.issues.hasAdvice(), "${p.issues}")
     }
 
     // --- Performance (seuils du ticket 020) ---
@@ -312,63 +316,60 @@ class ProposalPlainWaterAdviceQaTest {
         return times[times.size / 2]
     }
 
-    // --- Défauts trouvés (tests désactivés jusqu'à correction) ---
+    // --- Défauts trouvés en revue (BUG-093, BUG-094), corrigés ---
 
     /**
-     * BUG-093 : le conseil promet un meilleur plan, mais l'utilisateur qui ajoute une vraie EAU de 750 mL (celle de
-     * « Comment tester ») obtient **le même plan** : 2 h à la chaleur, 60 g/h. L'eau fictive (1 000 mL, plus grande que
-     * toutes les boissons) passe en premier à l'étape eau ; une vraie eau de même volume que la boisson sucrée passe
-     * après elle (ordre par identifiant).
+     * BUG-093 : 2 h à la chaleur, 60 g/h, favoris du constat. Avant la correction, le conseil était donné, puis une EAU
+     * ajoutée laissait le plan inchangé. Le conseil est maintenant sondé avec une eau plate de 500 mL rangée comme une
+     * eau ajoutée après coup : ici, elle ne change pas le plan, donc pas de conseil.
      */
-    @Disabled("BUG-093 : le conseil n'est pas tenu avec une eau de 750 mL")
     @Test
-    fun `BUG-093 adding a 750 mL plain water must change the plan after the advice`() {
+    fun `BUG-093 no advice when a real plain water would not change the plan`() {
         val targets = qwTargets(120.0, 60.0, hot = true)
         val before = propose(QW_NO_WATER, targets)
-        assertTrue(advice in before.issues, "${before.issues}")
-        val after = propose(QW_NO_WATER + QW_WATER, targets)
-        assertTrue(after.lines != before.lines, "même plan après avoir suivi le conseil : ${after.lines}")
-    }
-
-    /** Constat de BUG-093 tel qu'il est aujourd'hui (passe) : même plan, le conseil disparaît sans effet. */
-    @Test
-    fun `BUG-093 observed - same plan after following the advice`() {
-        val targets = qwTargets(120.0, 60.0, hot = true)
-        val before = propose(QW_NO_WATER, targets)
-        assertTrue(advice in before.issues, "${before.issues}")
-        val after = propose(QW_NO_WATER + QW_WATER, targets)
-        assertEquals(before.lines, after.lines)
-        assertFalse(advice in after.issues)
+        assertFalse(before.issues.hasAdvice(), "${before.issues}")
+        for (water in listOf(QW_WATER_500, QW_WATER)) {
+            assertEquals(before.lines, propose(QW_NO_WATER + water, targets).lines, "$water")
+        }
     }
 
     /**
-     * BUG-094 : une eau minérale peu salée (5 mg de sodium par bidon de 500 mL) n'est pas une « eau plate » : avec elle en
-     * favori, 45 min à 20 °C, 30 g/h, le plan est ISO ta sodium 250 mL + Gaume et l'appli dit « Ajoute de l'eau à tes
-     * favoris », alors qu'il y en a une.
+     * BUG-093 : le conseil, quand il est donné (CA1 du ticket, 55 min), est tenu avec une vraie EAU de 500 mL : le plan
+     * change, contient l'eau, les jauges citées rentrent dans leur zone, et le conseil disparaît.
      */
-    @Disabled("BUG-094 : conseil d'ajouter de l'eau alors qu'une eau minérale est en favori")
+    @Test
+    fun `BUG-093 the advice is kept with a real 500 mL plain water`() {
+        val targets = qwTargets(55.0, 19.0 / (55.0 / 60.0))
+        val before = propose(QW_NO_WATER, targets)
+        assertEquals(ProposalIssue.ADD_PLAIN_WATER_FOR_CARBS_AND_SODIUM, before.issues.last(), "${before.issues}")
+        val after = propose(QW_NO_WATER + QW_WATER_500, targets)
+        assertEquals(mapOf("5" to 1.0, "6" to 0.5), after.quantities())
+        assertEquals(GaugeStatus.IN_RANGE, after.status(Nutrient.CARBS))
+        assertEquals(GaugeStatus.IN_RANGE, after.status(Nutrient.SODIUM))
+        assertFalse(after.issues.hasAdvice(), "${after.issues}")
+    }
+
+    /**
+     * BUG-094 : une eau minérale peu salée (5 mg de sodium par bidon de 500 mL, soit 10 mg/L ≤ 50 mg/L) est une eau
+     * plate : avec elle en favori, 45 min à 20 °C, 30 g/h, pas de conseil. À 60 mg/L, ce n'est plus une eau plate.
+     */
     @Test
     fun `BUG-094 no advice to add water when a low-sodium water is a favorite`() {
         val mineral = FuelItem("6", carbsGrams = 0.0, sodiumMg = 5.0, waterMl = 500.0)
+        assertTrue(mineral.isPlainWater)
+        assertTrue(FuelItem("6", carbsGrams = 0.0, sodiumMg = 25.0, waterMl = 500.0).isPlainWater)
+        assertFalse(FuelItem("6", carbsGrams = 0.0, sodiumMg = 30.0, waterMl = 500.0).isPlainWater)
         val p = propose(QW_NO_WATER + mineral, qwTargets(45.0, 30.0))
-        assertFalse(advice in p.issues, "${p.lines} ${p.issues}")
-    }
-
-    /** Constat de BUG-094 tel qu'il est aujourd'hui (passe). */
-    @Test
-    fun `BUG-094 observed - advice with a low-sodium water favorite`() {
-        val mineral = FuelItem("6", carbsGrams = 0.0, sodiumMg = 5.0, waterMl = 500.0)
-        val p = propose(QW_NO_WATER + mineral, qwTargets(45.0, 30.0))
-        assertEquals(mapOf("3" to 250.0 / 750.0, "1" to 1.0), p.quantities())
-        assertTrue(advice in p.issues, "${p.issues}")
+        assertFalse(p.issues.hasAdvice(), "${p.lines} ${p.issues}")
     }
 
     /**
-     * Mesure de BUG-093 (passe, informative) : sur des tirages où le conseil est donné, part des cas où une vraie eau
-     * plate de 500, 750 ou 1 000 mL ajoutée aux favoris ne change pas le plan.
+     * Mesure de BUG-093 : sur des tirages où le conseil est donné, une vraie eau plate de 500 mL ajoutée aux favoris
+     * (identifiant suivant, comme dans l'appli) change **toujours** le plan et le conseil disparaît. Les volumes 750 et
+     * 1 000 mL sont mesurés pour information.
      */
     @Test
-    fun `BUG-093 measure - how often following the advice changes nothing`() {
+    fun `BUG-093 measure - following the advice with a 500 mL water always changes the plan`() {
         for (volume in listOf(500.0, 750.0, 1_000.0)) {
             val random = Random(11)
             var given = 0
@@ -388,14 +389,15 @@ class ProposalPlainWaterAdviceQaTest {
                 val hot = random.nextBoolean()
                 val targets = qwTargets(minutes, random.nextInt(20, 100).toDouble(), hot)
                 val p = propose(favorites, targets)
-                if (advice in p.issues) {
+                if (p.issues.hasAdvice()) {
                     given++
                     val water = FuelItem("${n + 1}", carbsGrams = 0.0, waterMl = volume)
                     if (propose(favorites + water, targets).lines == p.lines) unchanged++
                 }
             }
             println("BUG-093 eau de $volume mL : conseil $given fois, plan inchangé $unchanged fois")
-            if (volume >= 1_000.0) assertEquals(0, unchanged)
+            assertTrue(given > 0, "conseil jamais donné")
+            if (volume == 500.0) assertEquals(0, unchanged)
         }
     }
 }

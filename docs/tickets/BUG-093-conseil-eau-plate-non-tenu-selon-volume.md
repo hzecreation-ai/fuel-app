@@ -1,6 +1,6 @@
 # BUG-093 — Conseil « ajoute de l'eau à tes favoris » : après l'ajout d'une eau de 750 mL, le plan ne change pas
 
-- **Statut** : ouvert — constaté pendant la revue et QA du ticket 055 le 01/12/2026 (PR #61, avant merge).
+- **Statut** : corrigé (01/12/2026, branche `feature/055-conseil-favori-eau`) — constaté pendant la revue et QA du ticket 055 le 01/12/2026 (PR #61, avant merge).
 - **Gravité** : moyenne. Le conseil est trompeur : l'utilisateur ajoute de l'eau pour rien, et la raison disparaît sans que le plan s'améliore. Le plan reste correct et sûr.
 - **Lié à** : ticket 055 (condition 5 « le conseil est vrai »), BUG-082 (étape eau), BUG-071 (raison « trop de solides »).
 
@@ -37,3 +37,14 @@ Tests dans `engine/src/test/kotlin/app/fuel/engine/composition/ProposalPlainWate
 - Sonder avec une eau fictive **défavorisée** dans l'ordre (petit volume, identifiant trié en dernier), pour que le conseil reste vrai quel que soit le volume de l'eau ajoutée ;
 - ou, dans l'étape eau, préférer l'eau plate à volume égal (changement d'algorithme, donc de plans : `ENGINE_VERSION` et ADR 006) ;
 - ou préciser le texte (« un bidon d'eau plus grand que ta boisson sucrée »), ce qui paraît peu naturel.
+
+## Correction (developpeur, 01/12/2026)
+Choix du chef de projet : l'eau fictive fait **500 mL** et se range comme une vraie eau de 500 mL.
+- `PlanComposer.plainWaterProbe` : eau plate de 500 mL (`PLAIN_WATER_PROBE_ML`), dont l'identifiant commence par `￿`. Elle passe donc **après** les boissons de même volume, comme une eau ajoutée après coup. Le conseil n'est donné que si le plan obtenu avec elle contient l'eau et rapproche nettement les jauges citées de leur zone (gain qui compte, ticket 055). Il est donc tenu avec une vraie eau plate de 500 mL.
+- Constat : 2 h à la chaleur, 60 g/h, favoris du ticket 055. L'eau plate ne change pas le plan, donc **plus de conseil**. Il en va de même sur 10 h à la chaleur, 80 g/h (Q-055-5).
+- Mesure (`BUG-093 measure - following the advice with a 500 mL water always changes the plan`, 3 000 tirages, 148 conseils) : le plan reste inchangé 0 fois sur 148 avec une eau de 500, de 750 ou de 1 000 mL. Avant la correction, c'était 152, 83 et 0 fois sur 370. Le test vérifie le cas de 500 mL.
+- Tests réactivés dans `ProposalPlainWaterAdviceQaTest` :
+  - `BUG-093 no advice when a real plain water would not change the plan` : le constat ;
+  - `BUG-093 the advice is kept with a real 500 mL plain water` : 55 min, le conseil est suivi d'un meilleur plan.
+- Le test « observed » est supprimé. Côté appli, `FuelingPlainWaterAdviceTest` Q-055-A3 vérifie le conseil suivi avec une EAU de 500 mL.
+- « Comment tester » du ticket 055 utilise une eau de 500 mL.

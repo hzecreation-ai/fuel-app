@@ -2040,3 +2040,17 @@ Stratégie :
 - Parcours manuel sur le S25 et capture de la raison.
 - Temps de « Proposer un plan » sur ART : sous JVM, le pire cas passe de ~ 32 à ~ 55 ms ; avec le facteur 10 à 30 du ticket 020, il dépasserait 100 ms sur téléphone (le moteur d'avant aussi). À mesurer sur le S25.
 - Justesse métier du conseil (quand le donner) : recette PO.
+
+### 46.3 Après correction (developpeur, 01/12/2026)
+Les corrections sont la recette PO (trois variantes, « eau plate », gain d'au moins 25 %), BUG-093 (eau fictive de 500 mL rangée comme une vraie eau) et BUG-094 (eau plate : 0 g et 50 mg/L au plus). Détail dans la fiche 055.
+
+| ID | Nouveau résultat |
+|---|---|
+| Q-055-2 | Plus de conseil : l'eau plate ne réduirait l'écart du sodium à sa zone que de 11 % (moins de 25 %) |
+| Q-055-5 | Plus de conseil : une eau plate ne change pas le plan |
+| Q-055-14 | Médiane 17 ms (moteur d'avant : 33 ms), grâce aux totaux gardés en mémoire dans `ProposalState` |
+| Q-055-15 | Réactivé, OK : 2 h à la chaleur, pas de conseil, et le plan est le même avec une eau de 500 ou 750 mL. Nouveau test : conseil tenu avec une EAU de 500 mL (55 min) |
+| Q-055-16 | Plan inchangé après le conseil : 0, 0 et 0 fois sur 148 (eau de 500, 750 et 1 000 mL). Le test vérifie 0 pour 500 mL |
+| Q-055-17 | Réactivé, OK |
+| Q-055-18 | Appli : variante « sodium » (Q-055-A1), conseil suivi avec une EAU de 500 mL (Q-055-A3), les trois textes (Q-055-A4), eau minérale (Q-055-A5) |
+| Q-055-19 | OK : moteur 439 tests (0 ignoré), appli 1 025 (53 ignorés), données 158 (1 ignoré), réseau 70 ; 0 échec |

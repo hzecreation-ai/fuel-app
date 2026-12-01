@@ -37,8 +37,9 @@ import org.robolectric.annotation.Config
 /**
  * Ticket 055 : « Proposer un plan » sur une vraie sortie de 55 min, course facile (Room en mémoire, cibles du moteur :
  * ~ 11 g de glucides, 275 mL, 234 mg), favoris sans eau plate. ISO ta sodium 250 mL apporte l'eau (10 g, 67 mg) : le
- * sodium sort de sa zone, alors qu'avec une eau plate le gel salé l'y ramènerait. La raison « Ajoute de l'eau à tes
- * favoris… » s'affiche, tutoyée. Avec une eau plate en favori, même à 0 en stock, elle n'apparaît pas.
+ * sodium sort de sa zone, alors qu'avec une eau plate le gel salé l'y ramènerait. La raison « Ajoute de l'eau plate à
+ * tes favoris pour mieux ajuster le sodium. » s'affiche. Avec une eau plate en favori, même à 0 en stock, ou une eau
+ * minérale peu salée, elle n'apparaît pas.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -127,20 +128,50 @@ class FuelingPlainWaterAdviceTest {
 
     private fun FuelingUiState.status(nutrient: Nutrient) = evaluation!!.gauge(nutrient)!!.status
 
+    private val resources get() = ApplicationProvider.getApplicationContext<android.content.Context>().resources
+
+    /** CA4 : seul le sodium gagne (le gel salé, permis par l'eau plate) ⇒ variante « le sodium ». CA5 : « eau plate ». */
     @Test
-    fun `Q-055-A1 no plain water favorite - the sugary drink brings the water and the advice is shown`() {
+    fun `Q-055-A1 no plain water favorite - the sodium variant is shown`() {
         val s = proposed(favorites = 3)
         assertTrue("${s.lines}", s.lines.any { it.productId == iso.id && it.quantity > 0.0 })
         assertEquals(GaugeStatus.IN_RANGE, s.status(Nutrient.WATER))
-        val outOfZone = s.status(Nutrient.CARBS) != GaugeStatus.IN_RANGE ||
-            s.status(Nutrient.SODIUM) != GaugeStatus.IN_RANGE
-        assertTrue("${s.evaluation!!.gauges}", outOfZone)
-        assertTrue("${s.issues}", ProposalIssue.ADD_PLAIN_WATER_FAVORITE in s.issues)
-        val resources = ApplicationProvider.getApplicationContext<android.content.Context>().resources
+        assertEquals(GaugeStatus.IN_RANGE, s.status(Nutrient.CARBS))
+        assertEquals(GaugeStatus.BELOW, s.status(Nutrient.SODIUM))
+        assertEquals("${s.issues}", ProposalIssue.ADD_PLAIN_WATER_FOR_SODIUM, s.issues.last())
+        assertEquals(1, s.issues.count { it.isPlainWaterAdvice })
         val texts = s.issues.map { it.text(resources, s.parameters) }
-        assertTrue(
-            "$texts",
-            "Ajoute de l'eau à tes favoris pour mieux ajuster les glucides et le sodium." in texts
+        assertTrue("$texts", "Ajoute de l'eau plate à tes favoris pour mieux ajuster le sodium." in texts)
+    }
+
+    /** BUG-093 : le conseil est tenu avec une vraie eau plate de 500 mL, sodium vide (le gel salé entre au plan). */
+    @Test
+    fun `Q-055-A3 following the advice with a 500 mL plain water changes the plan`() {
+        val before = proposed(favorites = 3)
+        assertTrue("${before.issues}", before.issues.any { it.isPlainWaterAdvice })
+        val water = add(
+            ProductEntity(name = "EAU", type = ProductType.DRINK, carbsG = 0.0, volumeMl = 500.0, isFavorite = true)
+        )
+        val after = proposed(favorites = 4)
+        assertTrue("${after.lines}", after.lines.any { it.productId == water.id && it.quantity > 0.0 })
+        assertEquals(GaugeStatus.IN_RANGE, after.status(Nutrient.SODIUM))
+        assertFalse("${after.issues}", after.issues.any { it.isPlainWaterAdvice })
+    }
+
+    /** CA4 et CA5 : les trois variantes, tutoyées, disent « eau plate » et ne citent que leurs jauges. */
+    @Test
+    fun `Q-055-A4 the three variants say plain water`() {
+        assertEquals(
+            "Ajoute de l'eau plate à tes favoris pour mieux ajuster les glucides et le sodium.",
+            ProposalIssue.ADD_PLAIN_WATER_FOR_CARBS_AND_SODIUM.text(resources)
+        )
+        assertEquals(
+            "Ajoute de l'eau plate à tes favoris pour mieux ajuster les glucides.",
+            ProposalIssue.ADD_PLAIN_WATER_FOR_CARBS.text(resources)
+        )
+        assertEquals(
+            "Ajoute de l'eau plate à tes favoris pour mieux ajuster le sodium.",
+            ProposalIssue.ADD_PLAIN_WATER_FOR_SODIUM.text(resources)
         )
     }
 
@@ -151,12 +182,29 @@ class FuelingPlainWaterAdviceTest {
                 name = "EAU",
                 type = ProductType.DRINK,
                 carbsG = 0.0,
-                volumeMl = 750.0,
+                volumeMl = 500.0,
                 isFavorite = true,
                 stock = 0.0
             )
         )
         val s = proposed(favorites = 4)
-        assertFalse("${s.issues}", ProposalIssue.ADD_PLAIN_WATER_FAVORITE in s.issues)
+        assertFalse("${s.issues}", s.issues.any { it.isPlainWaterAdvice })
+    }
+
+    /** BUG-094 : une eau minérale saisie avec son sodium (10 mg/L) compte comme eau plate : pas de conseil. */
+    @Test
+    fun `Q-055-A5 a mineral water favorite prevents the advice`() {
+        add(
+            ProductEntity(
+                name = "Eau minérale",
+                type = ProductType.DRINK,
+                carbsG = 0.0,
+                sodiumMg = 5.0,
+                volumeMl = 500.0,
+                isFavorite = true
+            )
+        )
+        val s = proposed(favorites = 4)
+        assertFalse("${s.issues}", s.issues.any { it.isPlainWaterAdvice })
     }
 }
