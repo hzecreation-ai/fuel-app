@@ -2002,3 +2002,41 @@ Stratégie :
 - Batterie sur 6 h (ENF-8) et essai réel en mode avion (ENF-2) : porteur.
 - Recalcul des jauges sur ART (téléphone) : seulement l'ordre de grandeur, déduit de la JVM.
 - Lecture en plein soleil, gants : hors audit automatique.
+
+## 46. Conseil « ajoute de l'eau à tes favoris » (055) — revue et QA
+
+Stratégie :
+- CA3 par différentiel : le moteur du ticket est comparé à `LegacyPlanComposerTicket055` (copie figée de `PlanComposer` de develop, d917390) sur 3 000 tirages (0 à 6 favoris, 20 min à 10 h, 20 °C ou 38 °C, sans estimation hydratation une fois sur 8, stock limité une fois sur deux). Lignes, totaux, jauges et raisons doivent être identiques, au conseil près ;
+- cas limites ciblés, avec les favoris du constat de BUG-082 (identifiants numériques comme dans l'appli) : chaleur, sortie longue et très longue, plusieurs boissons sucrées, eau plate seule en stock, aucun favori, pas de cible de glucides, favori utile à 0 en stock ;
+- le conseil doit être **tenu** : on ajoute une vraie eau plate (500, 750, 1 000 mL) aux favoris et on regarde si le plan change ;
+- performance : pire cas du conseil (40 favoris sans eau plate, stock renseigné, 8 h à la chaleur), médiane comparée au seuil de 100 ms du ticket 020 et au moteur d'avant ;
+- appli : tests Robolectric du développeur (`FuelingPlainWaterAdviceTest`, texte tutoyé exact).
+
+### 46.1 Cas de test
+
+| ID | Vérification | Moyen | Résultat (01/12/2026) |
+|---|---|---|---|
+| Q-055-1 | CA3 : plan, totaux, jauges et autres raisons identiques au moteur d'avant ; conseil au plus une fois, en dernier, seulement sans eau plate, avec une boisson sucrée au plan, une jauge glucides ou sodium hors zone et une estimation hydratation (3 000 tirages) | `ProposalPlainWaterAdviceQaTest` | OK |
+| Q-055-2 | Chaleur (38 °C, 80 %, sueur abondante), 1 h à 30 g/h : ISO ta sodium 750 mL, sodium sous la zone, conseil ; avec une EAU de 750 mL, le plan change et le conseil disparaît | `ProposalPlainWaterAdviceQaTest` | OK |
+| Q-055-3 | Chaleur, 1 h 30, boissons sucrées seules en favori, glucides dans la zone : pas de conseil | `ProposalPlainWaterAdviceQaTest` | OK |
+| Q-055-4 | Sortie longue, 6 h à 20 °C, 70 g/h : glucides et sodium dans la zone, pas de conseil | `ProposalPlainWaterAdviceQaTest` | OK |
+| Q-055-5 | Très longue sortie à la chaleur, 10 h à 80 g/h : plan identique au moteur d'avant (11 L), conseil une seule fois, en dernier | `ProposalPlainWaterAdviceQaTest` | OK (mais conseil non tenu : BUG-093) |
+| Q-055-6 | Plusieurs boissons sucrées (ISO ta, ISO ta sodium, Tailwind 500 mL) + Gaume, 55 min : Tailwind ½, jauges hors zone, aucune eau plate n'aiderait : pas de conseil | `ProposalPlainWaterAdviceQaTest` | OK |
+| Q-055-7 | Plusieurs boissons sucrées, 3 h : glucides dans la zone, pas de conseil | `ProposalPlainWaterAdviceQaTest` | OK |
+| Q-055-8 | Eau plate seule en stock (autres favoris à 0) : EAU 250 mL, pas de conseil | `ProposalPlainWaterAdviceQaTest` | OK |
+| Q-055-9 | Eau plate seule en favori : `NO_CARB_FAVORITE`, pas de conseil | `ProposalPlainWaterAdviceQaTest` | OK |
+| Q-055-10 | Favori utile (gel salé) à 0 en stock : pas de conseil ; 1 en stock : conseil ; même plan | `ProposalPlainWaterAdviceQaTest` | OK |
+| Q-055-11 | Boissons sucrées à 0 en stock : pas de boisson sucrée au plan, pas de conseil | `ProposalPlainWaterAdviceQaTest` | OK |
+| Q-055-12 | Aucun favori : plan vide, `NO_DRINK_FAVORITE`, `NO_CARB_FAVORITE`, `NO_SODIUM_FAVORITE`, pas d'erreur ; solides seulement : pas de conseil | `ProposalPlainWaterAdviceQaTest` | OK |
+| Q-055-13 | Pas de cible de glucides (0 g/h) : boissons sucrées écartées, pas de conseil | `ProposalPlainWaterAdviceQaTest` | OK |
+| Q-055-14 | Performance, pire cas du conseil (40 favoris, stock, 8 h chaleur, conditions 1 à 4 réunies) : médiane ≤ 100 ms | `ProposalPlainWaterAdviceQaTest` ×3 | OK : médiane 54,7 / 55,2 / 55,2 ms (moteur d'avant 31,3 / 32,9 / 31,8 ms, soit + 70 %) ; `GaugeRecalculationPerformanceTest` inchangé (5,2-6,6 ms) |
+| Q-055-15 | Conseil tenu : 2 h à la chaleur, 60 g/h ; après ajout d'une EAU de 750 mL, le plan doit changer | `ProposalPlainWaterAdviceQaTest` (`@Disabled`) | **KO : BUG-093** (même plan) |
+| Q-055-16 | Mesure : plan inchangé après le conseil, avec une eau de 500 / 750 / 1 000 mL (3 000 tirages, 370 conseils) | `ProposalPlainWaterAdviceQaTest` | 152 / 83 / 0 fois (BUG-093) |
+| Q-055-17 | Eau minérale (5 mg / 500 mL) en favori, 45 min, 30 g/h : pas de conseil « ajoute de l'eau » | `ProposalPlainWaterAdviceQaTest` (`@Disabled`) | **KO : BUG-094** |
+| Q-055-18 | Appli : texte tutoyé exact (Q-055-A1), EAU à 0 en stock (Q-055-A2), texte distinct des autres | `FuelingPlainWaterAdviceTest`, `FuelingViewModelTest` | OK |
+| Q-055-19 | `spotlessCheck lint test assembleDebug :engine:jacocoTestCoverageVerification` | Gradle | OK : moteur 438 (2 ignorés : BUG-093, BUG-094), appli 1 022 (53 ignorés), data 158 (1 ignoré), réseau 70 ; 0 échec ; lint 0 erreur ; couverture moteur 98,5 % |
+
+### 46.2 Non vérifié
+- Parcours manuel sur le S25 et capture de la raison.
+- Temps de « Proposer un plan » sur ART : sous JVM, le pire cas passe de ~ 32 à ~ 55 ms ; avec le facteur 10 à 30 du ticket 020, il dépasserait 100 ms sur téléphone (le moteur d'avant aussi). À mesurer sur le S25.
+- Justesse métier du conseil (quand le donner) : recette PO.
