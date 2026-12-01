@@ -5,9 +5,11 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -50,6 +52,7 @@ import app.fuel.feature.profile.MeasurementsSection
 import app.fuel.feature.profile.OtherSportsSection
 import app.fuel.feature.profile.ProfileForm
 import app.fuel.feature.profile.SweatSection
+import app.fuel.ui.components.LocalBottomBarClearance
 import app.fuel.ui.components.SubScreen
 import kotlinx.coroutines.launch
 
@@ -95,6 +98,8 @@ fun SettingsScreen(
         SettingsEntry(R.string.settings_method, R.string.settings_method_summary, onOpenMethod)
         HorizontalDivider()
         SettingsEntry(R.string.settings_about, R.string.settings_about_summary, onOpenAbout)
+        // Ticket 062 : la dernière entrée n'est jamais cachée par la barre flottante.
+        Spacer(Modifier.height(LocalBottomBarClearance.current))
     }
 }
 
@@ -123,8 +128,8 @@ fun ProfileRoute(viewModel: ProfileViewModel, onBack: () -> Unit) {
 
 /**
  * Écran Profil sans état. Quitter avec des modifications non enregistrées (flèche ou retour système) demande
- * confirmation : Enregistrer / Quitter sans enregistrer / Annuler. (Changer d'onglet par la barre du bas ne
- * le demande pas : limite acceptée.)
+ * confirmation : Enregistrer / Quitter sans enregistrer / Annuler. Pas de barre d'onglets sur ce sous-écran
+ * (ticket 062) : le retour est la seule sortie.
  */
 @Composable
 fun ProfileContent(

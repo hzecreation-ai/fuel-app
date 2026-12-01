@@ -32,7 +32,7 @@ class HomeLiveCardTest {
         var opened: Long? = null
         val session = LiveFixtures.session(id = 42).copy(originName = "Sortie longue")
         composeRule.setContent {
-            FuelTheme { HomeScreen(onNewSession = {}, active = session, onOpenLive = { opened = it }) }
+            FuelTheme { HomeScreen(active = session, onOpenLive = { opened = it }) }
         }
         composeRule.onNodeWithText(text(R.string.home_live_title)).assertExists()
         composeRule.onNodeWithText(text(R.string.home_live_running, "Sortie longue")).assertExists()
@@ -45,13 +45,13 @@ class HomeLiveCardTest {
     @Test
     fun `paused session is labelled as paused`() {
         val session = LiveFixtures.session(status = SessionStatus.PAUSED).copy(originName = "Fractionné")
-        composeRule.setContent { FuelTheme { HomeScreen(onNewSession = {}, active = session) } }
+        composeRule.setContent { FuelTheme { HomeScreen(active = session) } }
         composeRule.onNodeWithText(text(R.string.home_live_paused, "Fractionné")).assertExists()
     }
 
     @Test
     fun `no card without a session in progress`() {
-        composeRule.setContent { FuelTheme { HomeScreen(onNewSession = {}) } }
+        composeRule.setContent { FuelTheme { HomeScreen() } }
         composeRule.onNodeWithText(text(R.string.home_live_title)).assertDoesNotExist()
     }
 }

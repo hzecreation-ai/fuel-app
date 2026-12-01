@@ -8,6 +8,7 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -39,9 +40,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
- * QA de BUG-055 (décision B) : l'onglet Accueil ramène toujours à la racine de l'accueil, les autres onglets gardent
- * leur pile (Historique → fiche, Réglages → profil), y compris quand on passe par l'accueil. Appli réelle
- * (`MainScaffold`, Robolectric), source Intervals.icu remplacée (aucun appel réseau).
+ * QA de BUG-055 (décision B), revue au ticket 062 (barre d'onglets absente des sous-écrans) : on sort d'un sous-écran
+ * par le retour, puis l'onglet Accueil ramène toujours à la racine de l'accueil, les autres onglets à leur racine,
+ * y compris en passant par l'accueil. Appli réelle (`MainScaffold`, Robolectric), source Intervals.icu remplacée.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp")
@@ -116,12 +117,26 @@ class TabStackQaTest {
     private fun backArrows() =
         composeRule.onAllNodesWithContentDescription(text(R.string.navigate_back)).fetchSemanticsNodes().size
 
+    private fun back() {
+        composeRule.waitForIdle()
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+    }
+
+    /** Ticket 062 : aucune barre d'onglets sur un sous-écran. */
+    private fun assertNoTabBar() {
+        check(
+            composeRule.onAllNodes(hasText(text(R.string.tab_home)) and isSelectable()).fetchSemanticsNodes().isEmpty()
+        ) {
+            "barre d'onglets affichée sur un sous-écran"
+        }
+    }
+
     private fun assertHomeRoot() {
         waitForText(text(R.string.home_title))
         tab(R.string.tab_home).assertIsSelected()
         waitFor { backArrows() == 0 }
         check(count(text(R.string.record_title)) == 0) { "fiche encore affichée" }
-        check(count(text(R.string.leave_unsaved_title)) == 0) { "dialogue inattendu" }
     }
 
     private fun openHistoryRecord() {
@@ -132,46 +147,58 @@ class TabStackQaTest {
     }
 
     @Test
-    fun `history record, home tab, history tab - the record is still shown`() {
+    fun `history record has no tab bar, back returns to the list, then home and history again show the list`() {
         doneSession()
         show()
         openHistoryRecord()
+        assertNoTabBar()
+
+        back()
+        waitFor { count(text(R.string.record_title)) == 0 }
+        waitForText(SESSION_NAME)
+        tab(R.string.tab_history).assertIsSelected()
 
         tab(R.string.tab_home).performClick()
         assertHomeRoot()
-
         tab(R.string.tab_history).performClick()
-        waitForText(text(R.string.record_title))
+        waitForText(SESSION_NAME)
         tab(R.string.tab_history).assertIsSelected()
-        // Onglet courant retouché : retour à la liste de l'historique (BUG-029), puis Accueil fonctionne encore.
+        check(count(text(R.string.record_title)) == 0) { "fiche restaurée à tort" }
+        // Onglet courant retouché sur sa racine : rien ne change, puis Accueil fonctionne encore.
         tab(R.string.tab_history).performClick()
-        waitFor { count(text(R.string.record_title)) == 0 }
         waitForText(SESSION_NAME)
         tab(R.string.tab_home).performClick()
         assertHomeRoot()
     }
 
     @Test
-    fun `history record, home, history twice - the history stack is kept each time`() {
+    fun `history, home, history twice - the history root comes back each time`() {
         doneSession()
         show()
         openHistoryRecord()
+        back()
+        waitForText(SESSION_NAME)
 
         repeat(2) {
             tab(R.string.tab_home).performClick()
             assertHomeRoot()
             tab(R.string.tab_history).performClick()
-            waitForText(text(R.string.record_title))
+            waitForText(SESSION_NAME)
+            tab(R.string.tab_history).assertIsSelected()
         }
     }
 
     @Test
-    fun `home record (045) left for history - home tab shows the home root, not the record`() {
+    fun `home record (045) closed by back, then history and home - home tab shows the home root`() {
         doneSession()
         show()
         waitFor { composeRule.onAllNodes(doneTile).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNode(doneTile).performClick()
         waitForText(text(R.string.record_title))
+        assertNoTabBar()
+
+        back()
+        assertHomeRoot()
 
         tab(R.string.tab_history).performClick()
         waitForText(SESSION_NAME)
@@ -183,19 +210,42 @@ class TabStackQaTest {
     }
 
     @Test
-    fun `settings profile, home tab, settings tab - the profile is restored`() {
+    fun `settings profile has no tab bar, back returns to settings, home then settings shows the settings root`() {
         show()
         tab(R.string.tab_settings).performClick()
         waitForText(text(R.string.settings_profile))
         composeRule.onNodeWithText(text(R.string.settings_profile)).performScrollTo().performClick()
         waitFor { backArrows() == 1 }
+        assertNoTabBar()
+
+        back()
+        waitFor { backArrows() == 0 }
+        tab(R.string.tab_settings).assertIsSelected()
 
         tab(R.string.tab_home).performClick()
         assertHomeRoot()
 
         tab(R.string.tab_settings).performClick()
-        waitFor { backArrows() == 1 }
+        waitForText(text(R.string.settings_profile))
         tab(R.string.tab_settings).assertIsSelected()
+        check(backArrows() == 0) { "sous-écran restauré à tort" }
+    }
+
+    @Test
+    fun `plus from history opens new session, back returns to history`() {
+        show()
+        tab(R.string.tab_history).performClick()
+        tab(R.string.tab_history).assertIsSelected()
+
+        composeRule.onNodeWithContentDescription(text(R.string.home_add)).performClick()
+        waitForText(text(R.string.session_title))
+        assertNoTabBar()
+
+        back()
+        waitFor { backArrows() == 0 }
+        tab(R.string.tab_history).assertIsSelected()
+        tab(R.string.tab_home).performClick()
+        assertHomeRoot()
     }
 
     @Test

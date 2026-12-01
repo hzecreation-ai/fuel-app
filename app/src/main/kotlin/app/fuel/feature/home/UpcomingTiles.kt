@@ -55,6 +55,8 @@ import app.fuel.feature.profile.labelRes
 import app.fuel.feature.session.SessionFormat
 import app.fuel.network.intervals.WorkoutProfile
 import app.fuel.network.intervals.WorkoutSegment
+import app.fuel.ui.components.SubScreen
+import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.FuelPalette
 import app.fuel.ui.theme.LocalFuelPalette
 import java.time.LocalDate
@@ -392,45 +394,27 @@ internal fun DayHeader.text(): String = when (this) {
 @Composable
 fun UpcomingWeekScreen(ui: UpcomingUi, today: LocalDate, onOpen: (UpcomingItem) -> Unit, onBack: () -> Unit) {
     val palette = LocalFuelPalette.current
-    Column(
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier
-            .fillMaxSize()
-            .background(palette.background)
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    painterResource(R.drawable.ic_arrow_back),
-                    contentDescription = stringResource(R.string.navigate_back),
-                    tint = palette.onSurface
-                )
-            }
-            Column(Modifier.padding(start = 4.dp)) {
-                Text(
-                    stringResource(R.string.upcoming_week_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = palette.onSurface,
-                    modifier = Modifier.semantics { heading() }
-                )
-                Text(
-                    stringResource(R.string.upcoming_subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.onSurfaceVariant
-                )
-            }
-        }
-        if (!ui.loaded) {
-            // Rien de reçu encore (chargement ou échec) : pas de semaine « vide » trompeuse.
+    // Ticket 062 : barre du haut de J, comme tous les sous-écrans (pas de barre d'onglets).
+    SubScreen(titleRes = R.string.upcoming_week_title, onBack = onBack) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
+            modifier = Modifier.padding(bottom = FuelDimens.screenMargin)
+        ) {
             Text(
-                stringResource(if (ui.error == null) R.string.upcoming_loading else R.string.upcoming_error),
-                color = palette.onSurface
+                stringResource(R.string.upcoming_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.onSurfaceVariant
             )
-            return@Column
+            if (!ui.loaded) {
+                // Rien de reçu encore (chargement ou échec) : pas de semaine « vide » trompeuse.
+                Text(
+                    stringResource(if (ui.error == null) R.string.upcoming_loading else R.string.upcoming_error),
+                    color = palette.onSurface
+                )
+                return@Column
+            }
+            UpcomingDays(ui.items, today, onOpen)
         }
-        UpcomingDays(ui.items, today, onOpen)
     }
 }
 

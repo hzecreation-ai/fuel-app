@@ -156,7 +156,7 @@ class HomeRedesignCaptureTest {
         composeRule.setContent {
             FuelTheme(darkTheme = dark.value) {
                 Surface {
-                    HomeScreen(onNewSession = {}, planned = planned, upcoming = upcoming, today = today)
+                    HomeScreen(planned = planned, upcoming = upcoming, today = today)
                 }
             }
         }
@@ -173,7 +173,7 @@ class HomeRedesignCaptureTest {
         composeRule.setContent {
             FuelTheme(darkTheme = false) {
                 Surface {
-                    HomeScreen(onNewSession = {}, planned = planned, upcoming = upcoming, today = today)
+                    HomeScreen(planned = planned, upcoming = upcoming, today = today)
                 }
             }
         }
@@ -187,7 +187,7 @@ class HomeRedesignCaptureTest {
         composeRule.setContent {
             FuelTheme(darkTheme = dark.value) {
                 Surface {
-                    HomeScreen(onNewSession = {}, planned = planned, upcoming = upcoming, today = today)
+                    HomeScreen(planned = planned, upcoming = upcoming, today = today)
                 }
             }
         }
@@ -204,7 +204,7 @@ class HomeRedesignCaptureTest {
         composeRule.setContent {
             FuelTheme(darkTheme = false) {
                 Surface {
-                    HomeScreen(onNewSession = {}, planned = planned, upcoming = upcoming, today = today)
+                    HomeScreen(planned = planned, upcoming = upcoming, today = today)
                 }
             }
         }

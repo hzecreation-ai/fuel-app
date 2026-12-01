@@ -1241,6 +1241,8 @@ Revue et QA du 30/11/2026 (une seule passe), tête de `feature/038-accueil-sans-
 - Appareil réel (S25) : fluidité du fondu 150 ms au défilement rapide, police système agrandie, geste de tirer pour rafraîchir. Robolectric ne rend pas l'animation.
 - Mode sombre des captures 038 (non demandé par le CA5).
 
+> Mise à jour du ticket 062 (01/12/2026) : tests **retirés**, fonction remplacée par décision du porteur (Q10 du 024, ADR 009 J4). Le bouton « Nouvelle séance » de fin d'accueil et le « + » contextuel (033, 038) n'existent plus : « Nouvelle séance » s'ouvre par le « + » de la barre flottante, visible sur les 4 écrans racines. Retirés : `HomeAddButtonTest`, `HomeAddButtonVisibilityTest`, `HomeAddButtonVisibilityQaTest` (QA-AR00 à QA-AR09), `HomeAddMenuCaptureTest`, `HomeAddButtonVisibilityCaptureTest`, et l'audit du menu « Ajouter » (`AccessibilityAuditExtraScreensTest`). Le « + » est couvert par `FuelAppTest`, `TabStackQaTest`, `NavigationShellTest` et `HomeLiveCardQaTest` ; il est audité avec les écrans racines (`AccessibilityAuditTest`). De même, la confirmation BUG-029 au changement d'onglet depuis un sous-écran (Q-TE8, Q-AC6 ci-dessous) est **retirée** : la barre n'existe plus sur les sous-écrans, la confirmation est inatteignable ; les scénarios sont réécrits (retour, puis changement d'onglet depuis la racine) dans `TabStackQaTest`, `ProductDuplicateNavigationTest`, `HomeRecordNavQaTest` et `FuelAppTest`.
+
 ## 24. Météo sur la fenêtre départ → fin (BUG-033) — CA1 à CA4
 
 Revue + QA du 30/11/2026, sur `fix/BUG-033-meteo-depart` (1129217), en une seule passe.
@@ -1569,7 +1571,7 @@ Stratégie : règle de statut testée au niveau données (`savedIntervalsSession
 | Q-TE5 | Destination : terminée ⇒ fiche, enregistrée ⇒ séance, sinon calcul ; « Tout voir » et liste de Nouvelle séance (ni doublon ni pré-remplissage) | `UpcomingDoneTest`, `IntervalsPickTest` | OK |
 | Q-TE6 | Accueil, vignette « Terminée » ⇒ fiche (`home/record/{id}`), onglet Accueil sélectionné, Historique non ; retour ⇒ vignette | `HomeRecordNavQaTest` (QA) | OK |
 | Q-TE7 | Onglet Accueil touché depuis la fiche ⇒ accueil, sans confirmation | `HomeRecordNavQaTest` (QA) | OK |
-| Q-TE8 | Ressenti ouvert depuis la fiche de l'accueil, note saisie, onglet Historique ⇒ confirmation BUG-029 ; « Annuler » garde le formulaire, « Continuer » ouvre l'Historique | `HomeRecordNavQaTest` (QA) | OK |
+| Q-TE8 | Ressenti ouvert depuis la fiche de l'accueil, note saisie, onglet Historique ⇒ confirmation BUG-029 ; « Annuler » garde le formulaire, « Continuer » ouvre l'Historique | `HomeRecordNavQaTest` (QA) | OK ; retiré au 062 (voir § 23) |
 | Q-TE9 | Séance supprimée depuis la fiche ouverte de l'accueil ⇒ toast « Séance supprimée », retour à l'accueil (onglet Accueil), vignette sans « Terminée » ni « Enregistrée » | `HomeRecordNavQaTest` (QA) | OK |
 | Q-TE10 | Séance terminée puis réimportée (deux séances pour le même événement) : la plus récente décide (« Enregistrée », puis « Terminée » une fois finie) ; suppression de l'ancienne sans effet | `HomeRecordNavQaTest` (QA) | OK |
 | Q-TE11 | Captures clair / sombre (accueil, « Tout voir », Nouvelle séance) | `UpcomingDoneCaptureTest` | générées et relues (pastille indigo lisible, « Enregistrée » en vert) |
@@ -1642,7 +1644,7 @@ Stratégie : navigation de bout en bout sur `MainScaffold` (Robolectric, source 
 | Q-AC3 | Historique → fiche → Accueil → Historique ⇒ fiche conservée (deux allers-retours) ; Historique retouché ⇒ liste | `TabStackQaTest` (QA) | OK |
 | Q-AC4 | Fiche de l'accueil (`home/record`, 045) → Historique → Accueil ⇒ racine, pas la fiche | `TabStackQaTest` (QA) | OK |
 | Q-AC5 | Réglages → Profil → Accueil → Réglages ⇒ profil restauré | `TabStackQaTest` (QA) | OK |
-| Q-AC6 | Accueil touché sur l'accueil ⇒ rien ; Accueil depuis la fiche de l'accueil ⇒ racine (BUG-029) | `TabStackQaTest`, `HomeRecordNavQaTest` | OK |
+| Q-AC6 | Accueil touché sur l'accueil ⇒ rien ; Accueil depuis la fiche de l'accueil ⇒ racine (BUG-029) | `TabStackQaTest`, `HomeRecordNavQaTest` | OK ; réécrit au 062 (voir § 23) |
 | Q-AC7 | `popIfCurrent` : éditeur au-dessus ⇒ fermé ; autre écran au-dessus ⇒ rien dépilé | `PopIfCurrentTest` (dév.) | OK |
 | Q-AC8 | Appui sur un texte ⇒ clavier fermé ; sur le champ ⇒ gardé | `SubScreenDismissKeyboardQaTest`, `DismissKeyboardTest` | OK |
 | Q-AC9 | Bouton, puce, ligne de choix, appui long : geste reçu, clavier gardé | `SubScreenDismissKeyboardQaTest` (QA) | OK |

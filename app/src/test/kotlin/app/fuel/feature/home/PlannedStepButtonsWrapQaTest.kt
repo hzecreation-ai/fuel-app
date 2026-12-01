@@ -52,7 +52,7 @@ class PlannedStepButtonsWrapQaTest {
 
     private fun show() {
         composeRule.setContent {
-            FuelTheme(darkTheme = false) { Surface { HomeScreen(onNewSession = {}, planned = cards) } }
+            FuelTheme(darkTheme = false) { Surface { HomeScreen(planned = cards) } }
         }
         composeRule.waitForIdle()
     }

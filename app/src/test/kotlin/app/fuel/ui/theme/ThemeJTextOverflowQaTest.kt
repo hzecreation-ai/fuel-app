@@ -139,7 +139,7 @@ class ThemeJTextOverflowQaTest {
             ),
             PlannedSession(session(2, "2026-12-02T12:15:00", 75, Sport.RUNNING, null), hasPlan = false)
         )
-        show { HomeScreen(onNewSession = {}, planned = planned, today = LocalDate.parse("2026-11-28")) }
+        show { HomeScreen(planned = planned, today = LocalDate.parse("2026-11-28")) }
         assertNoDefect()
     }
 
