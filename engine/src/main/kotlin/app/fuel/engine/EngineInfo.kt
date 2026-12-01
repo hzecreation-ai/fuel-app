@@ -43,6 +43,8 @@ package app.fuel.engine
  *   (BUG-084) : seul l'algorithme de la proposition change, retenu seulement s'il améliore le sodium sans rien
  *   dégrader. Aucun paramètre ni valeur par défaut ne change (l'ADR 006 ne versionne que les valeurs par défaut),
  *   cibles et jauges sont identiques, et le plan d'une séance enregistrée reste celui qui a été enregistré.
+ * - (6, inchangée) conseil « ajoute de l'eau à tes favoris » (ticket 055) : seule une raison est ajoutée ; plans,
+ *   jauges et paramètres sont identiques.
  */
 const val ENGINE_VERSION: Int = 6
 

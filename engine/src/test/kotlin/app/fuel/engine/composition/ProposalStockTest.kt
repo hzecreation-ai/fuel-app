@@ -231,8 +231,12 @@ class ProposalStockTest {
         for (d in draws) {
             val p = propose(d.favorites, d.targets, d.limits)
             val free = propose(d.favorites, d.targets)
-            // Plan inchangé par le stock : mêmes raisons qu'avant le ticket 050.
-            if (p.lines == free.lines) assertEquals(free.issues, p.issues, "$d")
+            // Plan inchangé par le stock : mêmes raisons qu'avant le ticket 050. Ticket 055 : seul le conseil « eau
+            // plate » peut différer, car il n'est donné que si le plan avec eau plate est possible avec ce stock.
+            if (p.lines == free.lines) {
+                fun withoutAdvice(issues: List<ProposalIssue>) = issues.filterNot { it.isPlainWaterAdvice }
+                assertEquals(withoutAdvice(free.issues), withoutAdvice(p.issues), "$d")
+            }
             for (nutrient in listOf(Nutrient.CARBS, Nutrient.SODIUM)) {
                 val below = p.evaluation.gauge(nutrient)?.status == GaugeStatus.BELOW
                 val freeBelow = free.evaluation.gauge(nutrient)?.status == GaugeStatus.BELOW
