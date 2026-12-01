@@ -87,3 +87,13 @@ INF-2, INF-1 CA2.
 ### Non vérifié
 - Aucun essai sur téléphone (ouverture réelle des liens dans le navigateur, défilement à 200 % sur le S25).
 - Licences des bibliothèques embarquées par repaquetage autres que Tink (vérification faite sur Tink et OkHttp seulement).
+
+## Recette PO (01/12/2026)
+
+**Verdict : favorable, sous réserve de 3 corrections de texte** (reprises dans les corrections après revue). Bike Fuel n'est pas cité, ce qui respecte la règle du projet.
+
+1. `method_perceived_examples` : « Repères : jusqu'à %1$s min d'effort, aucun glucide n'est demandé ; 2 h en tempo donnent %2$s g/h ; 4 h au niveau course, %3$s g/h. Le plafond est de %4$s g/h. » (l'eau reste conseillée sous 30 min).
+2. `method_hydration_water` : « L'eau conseillée vise à limiter la perte de poids à %1$s %% sur la séance, sans jamais dépasser %2$s %% de la sueur estimée : boire plus que ce que tu perds en sueur peut provoquer une hyponatrémie (sodium du sang trop bas), un trouble grave. Elle reste entre %3$s et %4$s mL/h, et la limite liée à ta sueur passe avant ce minimum. »
+3. `method_recovery_text` : « Prends %1$s à %2$s g de glucides dans les %3$s minutes qui suivent : c'est une première collation, un repère choisi par l'appli, et ton repas suivant complète la récupération. Si tu refais une séance dans les heures qui suivent, il t'en faudra nettement plus. » Dernier item de `method_sources` : « Kerksick et al. (ISSN), J Int Soc Sports Nutr, 2017 : moment des prises, concentration des boissons, recharge en glucides après l'effort. »
+
+**Décision du porteur (01/12/2026)** : le repère de récupération (24–30 g dans les 15 min) est gardé, présenté comme un choix de l'appli. Une relecture de la page par un professionnel de santé reste à faire avant publication (Q12/R5).
