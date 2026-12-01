@@ -23,9 +23,12 @@ import app.fuel.data.model.SessionStatus
 import app.fuel.data.repository.PlannedItem
 import app.fuel.testing.AccessibilityAudit
 import app.fuel.testing.LiveFixtures
+import app.fuel.testing.resetProductionProfile
 import app.fuel.ui.theme.FuelTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,6 +54,14 @@ class AccessibilityAuditTest {
     private val sessions get() = app.container.data.sessionRepository
 
     private fun text(id: Int, vararg args: Any) = RuntimeEnvironment.getApplication().getString(id, *args)
+
+    // Le premier lancement accepte l'avertissement santé dans le vrai DataStore du profil, partagé par toute la JVM
+    // de test : on repart d'un profil vide et on le vide à la fin (sinon `FuelAppTest` ne voit plus l'avertissement).
+    @Before
+    fun startFromAnEmptyProfile() = resetProductionProfile()
+
+    @After
+    fun leaveAnEmptyProfile() = resetProductionProfile()
 
     private lateinit var density: Density
     private val report = mutableListOf<String>()

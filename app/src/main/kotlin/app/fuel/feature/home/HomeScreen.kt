@@ -226,16 +226,20 @@ class HomeViewModel(
                 // arrière-plan des séances non encore enregistrées ; rien de plus n'est affiché sur l'accueil.
                 // BUG-075 : les séances enregistrées ne sont pas calculées mais leur pré-calcul est gardé ; une
                 // suppression (fiche, carte, import) relance la passe, qui le réutilise ou le refait s'il a vieilli.
+                // Ticket 020 : seuls les identifiants des séances enregistrées comptent ; une même entrée ne relance pas
+                // la passe. Room réémet la liste à chaque écriture des tables liées (statut, prises, plan) : sans ce
+                // filtre, `collectLatest` annulait la passe en cours et la refaisait (position demandée deux fois).
                 combine(
                     upcomingRepository.state.map { it.workouts to it.fetchedAtMillis }.distinctUntilChanged(),
-                    savedByExternalId,
+                    savedByExternalId.map { it.keys }.distinctUntilChanged(),
                     profileRepository?.profile ?: flowOf(UserProfile())
-                ) { (workouts, _), saved, profile -> Triple(workouts, saved, profile) }
-                    .collectLatest { (workouts, saved, profile) ->
-                        if (workouts == null) {
+                ) { (workouts, fetchedAt), savedIds, profile -> PrecalcInput(workouts, fetchedAt, savedIds, profile) }
+                    .distinctUntilChanged()
+                    .collectLatest { input ->
+                        if (input.workouts == null) {
                             precalculator.clear()
                         } else {
-                            precalculator.precompute(workouts, profile, saved = saved.keys)
+                            precalculator.precompute(input.workouts, input.profile, saved = input.savedIds)
                         }
                     }
             }
@@ -628,3 +632,11 @@ private fun LiveSessionCard(session: SessionEntity, onOpen: (Long) -> Unit) {
         }
     }
 }
+
+/** Entrée d'une passe de pré-calcul de l'accueil (ticket 025) : une même entrée ne relance pas la passe (ticket 020). */
+private data class PrecalcInput(
+    val workouts: List<PlannedWorkout>?,
+    val fetchedAtMillis: Long?,
+    val savedIds: Set<String>,
+    val profile: UserProfile
+)

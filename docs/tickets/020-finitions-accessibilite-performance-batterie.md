@@ -184,3 +184,20 @@ La justification est recevable : profil des bibliothèques déjà présent dans 
 - Nouveau : `app/src/test/kotlin/app/fuel/ui/AccessibilityAuditExtraScreensTest.kt`.
 - Modifiés : `AccessibilityAuditTest.kt` (BUG-092), `AccessibilityAuditRulesTest.kt` (dialogue, limite de la marge), `ThemeContrastTest.kt` (pastilles, barre neutre, références), `HardcodedColorsGuardTest.kt` (expression élargie), `OfflineJourneyTest.kt` (compteurs par service), `scripts/cold-start.sh` (exécutable).
 - Bugs : BUG-091 (ouvert), BUG-092 (corrigé dans les tests).
+
+## Correction CI (développeur, 01/12/2026) — PR #60
+
+### Échec de `FuelAppTest.firstLaunchShowsTheHealthDisclaimer`
+- **Cause, confirmée par un test sonde** (écriture du profil dans un test, lecture dans le suivant : la valeur est retrouvée) : le DataStore du profil (`Context.profileDataStore`, délégué `preferencesDataStore`) est créé une seule fois par processus et garde ses données en mémoire. Sous Robolectric, il survit d'un test à l'autre dans la même JVM, alors que l'application et ses fichiers sont recréés.
+- Le test « first launch… » de `AccessibilityAuditTest` accepte l'avertissement santé via `FuelApp()`. Quand il passe avant `FuelAppTest` dans la même JVM (ordre variable en CI), l'avertissement n'apparaît plus.
+- **Correction** :
+  - nouvel outil `testing/ProductionProfile.kt` (`resetProductionProfile()`), qui vide ce DataStore ;
+  - `AccessibilityAuditTest` le vide avant et après chaque test ;
+  - `FuelAppTest` le vide avant chaque test et ne dépend donc plus de l'ordre.
+
+### Échec de `PrecalculationAfterDeleteTest:312` (une position de trop)
+- **Cause** (sensible à la charge) : l'accueil relançait une passe de pré-calcul à **chaque** réémission de la liste des séances enregistrées. Room réémet cette liste à chaque écriture d'une table liée (statut, plan, prises), et `collectLatest` annulait alors la passe en cours, après la demande de position, pour la refaire. Selon le moment où ces réémissions arrivaient, la position était demandée deux fois.
+- **Correction dans le code** (`HomeScreen.kt`) : la passe ne dépend plus que des identifiants des séances enregistrées, de la liste reçue, de son heure et du profil, avec `distinctUntilChanged`. Une réémission identique ou un simple changement de statut ne relance plus rien. Cela évite aussi des demandes de position inutiles sur le téléphone.
+
+### Vérification
+`./gradlew :app:testDebugUnitTest --rerun` lancé deux fois : 1020 tests, 53 ignorés, 0 échec à chaque fois. `spotlessCheck lint assembleDebug` OK.

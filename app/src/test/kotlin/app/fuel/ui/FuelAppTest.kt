@@ -13,7 +13,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import app.fuel.R
+import app.fuel.testing.resetProductionProfile
 import app.fuel.ui.theme.FuelTheme
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,6 +32,10 @@ class FuelAppTest {
     val composeRule = createComposeRule()
 
     private fun text(@StringRes id: Int) = RuntimeEnvironment.getApplication().getString(id)
+
+    // Ticket 020 : le DataStore du profil est partagé par toute la JVM de test ; on part d'un premier lancement.
+    @Before
+    fun startFromAFirstLaunch() = resetProductionProfile()
 
     @Test
     fun firstLaunchShowsTheHealthDisclaimer() {
