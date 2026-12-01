@@ -239,7 +239,7 @@ Pour chaque écran : ce qui change, hiérarchie, composants, états, critères d
 | 2 | Barre flottante : les planches la masquent sur les écrans de détail, alors qu'elle est visible partout aujourd'hui. Garde-t-on le comportement actuel (l'action du bas se place alors au-dessus de la barre) ? | porteur, architecte |
 | 3 | Titre en phrase de l'accueil : validé ? Verbes par sport (« tu roules », « tu cours », « tu nages », sinon « tu t'entraînes »), cas de deux séances le même jour, impact sur les tests qui cherchent « Bienvenue ». | porteur, PO, QA |
 | 4 | Teintes d'accent des produits (tickets 032 et 035) : le vert par défaut disparaît avec la nouvelle palette. Proposition : garder bleu canard, prune et ardoise pour le pictogramme, et citron par défaut. | porteur |
-| 5 | Tolérance de « Dans la cible » et libellés d'état de l'historique (« 50 g de moins », « Comme prévu ») : à confirmer côté métier. | PO |
+| 5 | [x] Tolérance de « Dans la cible » et libellés d'état de l'historique (« 50 g de moins », « Comme prévu ») : **tranché par le PO le 01/12/2026** (mêmes bornes que le ravito, comparaison au prévu, libellés « Comme prévu » / « 50 g de moins » / « 50 g de plus ») : voir `docs/tickets/071-historique-liste-et-fiche.md`, section « Décisions du PO (01/12/2026) ». | PO |
 | 6 | Séance en cours : confirmer la rangée à trois boutons connectés (Pause, Prises, Terminer) et l'écart de 8 dp entre Pris et Sauté (au lieu de 12 dans le design 015). | porteur |
 | 7 | Montée vers Material 3 1.5 et compileSdk 37 : rien ne l'exige pour J. La planifier quand même pour remplacer les composants maison ? | architecte, devops |
 | 8 | Mode par défaut : suivre le système, ou sombre d'office (le clair est prévu et dessiné pour l'accueil seulement) ? | porteur |
