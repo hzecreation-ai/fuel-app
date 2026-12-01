@@ -104,3 +104,12 @@ Ticket reporté par le porteur. Pour qu'une refonte future reste fluide, voir l'
 - [ ] Maquettes ou captures avant/après validées par le porteur avant implémentation.
 - [ ] Mode clair et sombre conformes, contrastes AA, aucune régression des tests UI existants.
 - [ ] Captures `docs/captures/024-*.png` des écrans modifiés.
+
+## Validation du porteur (01/12/2026, soir)
+- Maquettes de J validées pour lancer le code : planche 1 (v6) et planche 2 (`docs/design/024-direction-j-expressif-2.svg`), spécifications `docs/design/024-j-specs.md`.
+- Réponses aux questions ouvertes des spécifications :
+  - Q8 mode par défaut : **suivre le réglage du téléphone** (la séance en cours reste toujours sur fond noir).
+  - Q2 barre d'onglets : **masquée sur les écrans de détail**, comme sur les planches.
+  - Q1 police : **Google Sans Flex embarquée** (OFL 1.1).
+  - Q3, Q4, Q6, Q10 : propositions du designer retenues par défaut (titre en phrase, citron par défaut pour les produits, trois boutons à la séance en cours, « + » contextuel dans Produits), à revoir sur le téléphone. Q5 au PO, Q7 à l'architecte, Q9 avec le 021.
+- Agents de développement, revue et QA : modèle Opus (décision du porteur).
