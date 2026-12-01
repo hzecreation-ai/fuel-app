@@ -1,6 +1,6 @@
 # BUG-083 — Sortie de moins de 30 min : l'essai « glucides d'abord » est rejeté pour un seul solide, les glucides sortent de la zone
 
-- **Statut** : ouvert — constaté pendant la revue et QA de BUG-082 le 01/12/2026.
+- **Statut** : corrigé (01/12/2026, dans la branche de BUG-082) — constaté pendant la revue et QA de BUG-082 le 01/12/2026.
 - **Gravité** : moyenne (plan moins bon que celui disponible, sur le cas même de BUG-082, à la chaleur ; aucun plafond dépassé).
 - **Lié à** : BUG-082 (essai « glucides d'abord »), BUG-042 (décision D2 : au plus 2 solides par heure).
 
@@ -24,3 +24,6 @@ expected: <{5=1.0, 6=0.3333333333333333}> but was: <{3=0.3333333333333333, 1=1.0
 
 ## Piste
 Coder l'exception annoncée : accepter l'essai si `solidUnits(essai) ≤ solidUnits(référence)` ou si `≤ 2 par heure`. Puis réactiver le test.
+
+## Correction (développeur, 01/12/2026)
+Exception codée dans `PlanComposer.carbsFirst` : l'essai est accepté si `solidUnits(essai) ≤ solidUnits(référence)` **ou** s'il a au plus 2 solides par heure (`maxSolidsPerHourForDrinkSwap`, dont la KDoc est mise à jour). Le test `ProposalShortSessionQaTest` « BUG-083 hot 28 min… » est réactivé et passe : Protein bar X + EAU 250 mL. Les propriétés Q-042-4 et Q-082-P2 admettent la même exception (pas plus de solides qu'avant). Build complet vert.

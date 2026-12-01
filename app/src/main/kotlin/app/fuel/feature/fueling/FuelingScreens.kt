@@ -450,8 +450,13 @@ private fun Gauge(gauge: NutrientGauge, parameters: CompositionParameters) {
     }
     val (statusText, color) = when (gauge.status) {
         GaugeStatus.BELOW -> R.string.gauge_below to MaterialTheme.colorScheme.tertiary
+
         GaugeStatus.IN_RANGE -> R.string.gauge_in_range to MaterialTheme.colorScheme.primary
+
         GaugeStatus.ABOVE -> R.string.gauge_above to MaterialTheme.colorScheme.error
+
+        // BUG-082 : effort trop court pour une portion de boisson, état neutre (pas une alerte).
+        GaugeStatus.BY_THIRST -> R.string.gauge_by_thirst to MaterialTheme.colorScheme.onSurfaceVariant
     }
     val labelText = stringResource(label)
     // M5 : assez de décimales pour que la valeur affichée soit cohérente avec l'état écrit.

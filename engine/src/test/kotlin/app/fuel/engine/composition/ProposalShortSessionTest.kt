@@ -12,6 +12,7 @@ import app.fuel.engine.hydration.HydrationInput
 import app.fuel.engine.hydration.HydrationIntensity
 import app.fuel.engine.hydration.HydrationResult
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -122,7 +123,8 @@ class ProposalShortSessionTest {
 
     /**
      * CA2 : pas de 250 mL et plafond conseillé (R5) de 10 à 55 min. Le premier pas de 250 mL est proposé dès qu'il
-     * tient sous le plafond conseillé de la séance ; sinon aucune boisson, et la raison « eau sous la cible ».
+     * tient sous le plafond conseillé de la séance ; sinon aucune boisson, raison neutre « effort court » et jauge Eau
+     * neutre (décision du porteur, recette PO point 4).
      */
     @Test
     fun `short sessions - steps of 250 mL, never above the advised ceiling`() {
@@ -136,9 +138,48 @@ class ProposalShortSessionTest {
             assertEquals(0.0, water % 250.0, SH_EPS, why)
             assertTrue(water <= ceiling + SH_EPS, why)
             assertEquals(if (ceiling >= 250.0 - SH_EPS) 250.0 else 0.0, water, SH_EPS, why)
-            if (water == 0.0) assertTrue(ProposalIssue.WATER_TARGET_NOT_REACHED in p.issues, why)
+            if (water == 0.0) {
+                assertTrue(ProposalIssue.SHORT_EFFORT_DRINK_BY_THIRST in p.issues, why)
+                assertFalse(ProposalIssue.WATER_TARGET_NOT_REACHED in p.issues, why)
+                assertEquals(GaugeStatus.BY_THIRST, p.status(Nutrient.WATER), why)
+            } else {
+                assertFalse(ProposalIssue.SHORT_EFFORT_DRINK_BY_THIRST in p.issues, why)
+                assertTrue(p.status(Nutrient.WATER) != GaugeStatus.BY_THIRST, why)
+            }
             p.assertSafe()
         }
+    }
+
+    /**
+     * Décision du porteur (recette PO, point 4) : effort de 20 min (plafond 160 mL), sans boisson en favori. Raison
+     * neutre seule (ni « aucune boisson en favori », ni « eau sous la cible ») ; la boisson salée n'est pas comptée
+     * comme proposable pour le sodium (BUG-070).
+     */
+    @Test
+    fun `very short effort - neutral reason replaces drink reasons`() {
+        val targets = CompositionTargets(20.0 / 60.0, 0.0, shortHydration(20.0))
+        val noDrink = propose(listOf(BAR), targets)
+        assertEquals(
+            listOf(ProposalIssue.SHORT_EFFORT_DRINK_BY_THIRST, ProposalIssue.NO_SODIUM_FAVORITE),
+            noDrink.issues
+        )
+        val saltyWater = FuelItem("7", carbsGrams = 0.0, sodiumMg = 300.0, waterMl = 500.0)
+        val salty = propose(listOf(saltyWater), targets)
+        assertEquals(
+            listOf(ProposalIssue.SHORT_EFFORT_DRINK_BY_THIRST, ProposalIssue.SODIUM_FAVORITE_NOT_USABLE),
+            salty.issues
+        )
+        assertEquals(GaugeStatus.BY_THIRST, salty.status(Nutrient.WATER))
+    }
+
+    /** La jauge neutre ne cache jamais une boisson ajoutée à la main : 250 mL en 20 min reste « au-dessus ». */
+    @Test
+    fun `a drink added by hand on a very short effort keeps a normal gauge`() {
+        val targets = CompositionTargets(20.0 / 60.0, 0.0, shortHydration(20.0))
+        val evaluation = (composer.evaluate(listOf(PlanLine(WATER, 1.0 / 3.0)), targets) as EngineResult.Success).value
+        assertEquals(GaugeStatus.ABOVE, evaluation.gauge(Nutrient.WATER)!!.status)
+        val empty = (composer.evaluate(emptyList(), targets) as EngineResult.Success).value
+        assertEquals(GaugeStatus.BY_THIRST, empty.gauge(Nutrient.WATER)!!.status)
     }
 
     /** ADR 006 : une séance enregistrée avec les paramètres de la version 5 garde l'ancienne règle (reproductible). */
@@ -148,5 +189,7 @@ class ProposalShortSessionTest {
         val p = propose(CASE, with = v5)
         assertEquals(mapOf("5" to 1.0), p.quantities())
         assertEquals(0.0, EngineParameters.DEFAULT.composition.minDrinkPlanMinutes, SH_EPS)
+        // Pas de boisson attendue sur cette séance : la jauge Eau est neutre, plus « sous la cible ».
+        assertEquals(GaugeStatus.BY_THIRST, p.status(Nutrient.WATER))
     }
 }

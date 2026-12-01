@@ -42,8 +42,10 @@ import kotlinx.serialization.Serializable
  * Défaut 0,20 (− 20 % / + 10 %) : décision du porteur du 30/11/2026 (BUG-042), l'estimation du sodium étant très
  * incertaine (sueur non mesurée) — choix du projet.
  * @property maxSolidsPerHourForDrinkSwap la proposition ne remplace une boisson sucrée par une boisson choisie sur
- * son seul sodium (eau salée) que si le plan garde au plus ce nombre de solides (gels, barres) par heure. Défaut 2 :
- * décision du porteur du 30/11/2026 (BUG-042, D2) — choix du projet.
+ * son seul sodium (eau salée) que si le plan garde au plus ce nombre de solides (gels, barres) par heure. Même borne
+ * pour l'essai « glucides d'abord, puis eau » (BUG-082), qui l'accepte aussi s'il n'a pas plus de solides que le plan
+ * de référence (BUG-083 : un seul solide sur moins de 30 min). Défaut 2 : décision du porteur du 30/11/2026 (BUG-042,
+ * D2) — choix du projet.
  */
 @Serializable
 data class CompositionParameters(

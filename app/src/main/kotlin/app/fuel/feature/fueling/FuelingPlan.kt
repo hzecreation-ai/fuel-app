@@ -80,7 +80,7 @@ fun gaugeDecimals(
     tolerance: Double,
     lowerTolerance: Double = tolerance
 ): Int {
-    if (target <= 0.0) return 0
+    if (target <= 0.0 || status == GaugeStatus.BY_THIRST) return 0
     val lower = target * (1.0 - lowerTolerance)
     val upper = target * (1.0 + tolerance)
     return (0..2).firstOrNull { decimals ->

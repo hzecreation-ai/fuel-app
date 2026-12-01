@@ -90,7 +90,10 @@ class ProposalShortSessionQaTest {
         val t = targets(20.0)
         val p = ok(composer.proposePlan(Q_CASE, t))
         assertEquals(0.0, p.evaluation.totals.waterMl, QS_EPS)
-        assertTrue(ProposalIssue.WATER_TARGET_NOT_REACHED in p.issues, "${p.issues}")
+        // Décision du porteur (recette PO, point 4) : raison neutre et jauge Eau neutre, pas « Eau sous la cible ».
+        assertTrue(ProposalIssue.SHORT_EFFORT_DRINK_BY_THIRST in p.issues, "${p.issues}")
+        assertFalse(ProposalIssue.WATER_TARGET_NOT_REACHED in p.issues, "${p.issues}")
+        assertEquals(GaugeStatus.BY_THIRST, p.status(Nutrient.WATER))
         assertEquals(GaugeStatus.IN_RANGE, p.status(Nutrient.CARBS))
         assertSafe(p, t, "${p.lines}")
     }
@@ -101,7 +104,8 @@ class ProposalShortSessionQaTest {
         assertEquals(240.0, t.hydration!!.step(StepId.WATER_CEILING)!! * 0.5, QS_EPS)
         val p = ok(composer.proposePlan(Q_CASE, t))
         assertEquals(mapOf("5" to 1.0), p.quantities())
-        assertTrue(ProposalIssue.WATER_TARGET_NOT_REACHED in p.issues, "${p.issues}")
+        assertEquals(listOf(ProposalIssue.SHORT_EFFORT_DRINK_BY_THIRST), p.issues)
+        assertEquals(GaugeStatus.BY_THIRST, p.status(Nutrient.WATER))
     }
 
     @Test
@@ -153,10 +157,9 @@ class ProposalShortSessionQaTest {
 
     /**
      * BUG-083 : à la chaleur, 26 à 29 min, favoris du constat. Attendu : Protein bar X + EAU 250 mL (1 solide, comme le
-     * plan retenu), 20 g, 200 mg. Obtenu : ISO ta sodium 250 mL + Gaume, 25 g (au-dessus de la zone) et 67 mg :
-     * l'essai « glucides d'abord » est rejeté car 1 solide en 28 min fait 2,14 solides par heure.
+     * plan retenu), 20 g, 200 mg. Avant la correction : ISO ta sodium 250 mL + Gaume, 25 g (au-dessus de la zone) et
+     * 67 mg : l'essai « glucides d'abord » était rejeté car 1 solide en 28 min fait 2,14 solides par heure.
      */
-    @Disabled("BUG-083")
     @Test
     fun `BUG-083 hot 28 min - carbs first is not rejected for one solid`() {
         val t = targets(28.0, hot = true)
@@ -274,7 +277,7 @@ class ProposalShortSessionQaTest {
      * Hors sortie courte (≥ 60 min, seuil sans effet), un plan changé par l'essai « glucides d'abord » n'est jamais
      * pire que le plan final d'avant (essais BUG-042 compris) : glucides restés dans la zone, ou entrés, ou plus
      * proches ; eau pas plus loin de sa cible ; sodium pas moins bon ; pas de limite de stock nouvelle ; au plus
-     * 2 solides par heure.
+     * 2 solides par heure, ou pas plus de solides qu'avant (exception de BUG-083).
      */
     @Test
     fun `Q-082-P2 outside short sessions the plan is never worse than before`() {
@@ -305,7 +308,11 @@ class ProposalShortSessionQaTest {
             }
             assertTrue(abs(waterTarget - a.waterMl) <= abs(waterTarget - b.waterMl) + QS_EPS, why)
             assertTrue(sodiumScore(a, sodiumTarget) <= sodiumScore(b, sodiumTarget) + QS_EPS, why)
-            assertTrue(solidsPerHour(after, hours) <= parameters.maxSolidsPerHourForDrinkSwap + QS_EPS, why)
+            assertTrue(
+                solidsPerHour(after, hours) <= parameters.maxSolidsPerHourForDrinkSwap + QS_EPS ||
+                    solidsPerHour(after, hours) <= solidsPerHour(before, hours) + QS_EPS,
+                why
+            )
             if (ProposalIssue.UNIT_LIMIT_REACHED !in before.issues) {
                 assertFalse(ProposalIssue.UNIT_LIMIT_REACHED in after.issues, why)
             }
@@ -330,7 +337,9 @@ class ProposalShortSessionQaTest {
             if (d.favorites.any { it.isDrink }) {
                 assertFalse(ProposalIssue.NO_DRINK_FAVORITE in after.issues, why)
             } else {
-                assertTrue(ProposalIssue.NO_DRINK_FAVORITE in after.issues, why)
+                // Effort trop court pour une portion : raison neutre à la place (décision du porteur, point 4).
+                val drinkReasons = listOf(ProposalIssue.NO_DRINK_FAVORITE, ProposalIssue.SHORT_EFFORT_DRINK_BY_THIRST)
+                assertTrue(drinkReasons.any { it in after.issues }, why)
             }
         }
         assertTrue(withDrink > 100, "$withDrink")

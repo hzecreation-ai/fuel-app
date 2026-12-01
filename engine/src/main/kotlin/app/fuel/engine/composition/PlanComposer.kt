@@ -9,6 +9,7 @@ import app.fuel.engine.InputError
 import app.fuel.engine.StepId
 import app.fuel.engine.WarningCode
 import app.fuel.engine.hydration.HydrationPlanChecker
+import app.fuel.engine.hydration.HydrationResult
 import kotlin.math.abs
 
 /**
@@ -64,9 +65,9 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
      *
      * BUG-082 : si les glucides de ce plan de référence sortent de leur zone (une boisson sucrée prise d'abord pour
      * l'eau, puis un solide entier qui déborde), les glucides sont composés d'abord, puis l'eau avec une boisson qui ne
-     * les fait pas sortir de la zone (en général l'eau seule). Ce plan ne remplace la référence que s'il rapproche les
-     * glucides de leur zone sans dégrader l'eau ni le sodium, sans dépasser 2 solides par heure (sauf s'il n'en a pas
-     * plus que la référence) ; les essais BUG-042 sont ensuite comparés à lui.
+     * les fait pas sortir de la zone (en général l'eau seule). Ce plan ne remplace la référence que s'il met les
+     * glucides dans leur zone sans dégrader l'eau ni le sodium, avec au plus 2 solides par heure ou pas plus de solides
+     * que la référence (BUG-083) ; les essais BUG-042 sont ensuite comparés à lui.
      *
      * Ticket 050 : [unitLimits] donne, par identifiant de favori, le nombre maximal d'unités disponibles (stock ;
      * contenants pour une boisson). Un favori absent de la table est sans limite ; une limite négative ou NaN vaut 0.
@@ -339,8 +340,14 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
 
         // Raisons, établies sur le plan final (BUG-042 : le diagnostic doit être vrai).
         val totals = state.totals()
+        // BUG-082 (décision du porteur, recette PO point 4) : effort trop court pour qu'une portion de boisson tienne
+        // sous le plafond conseillé ⇒ raison neutre « bois selon ta soif », ni « eau sous la cible » ni « aucune
+        // boisson en favori ».
+        val drinkFits = parameters.drinkStepMl <= waterCeiling + EPSILON
         if (waterPlanned) {
             when {
+                !drinkFits -> issues += ProposalIssue.SHORT_EFFORT_DRINK_BY_THIRST
+
                 allDrinks.isEmpty() -> issues += ProposalIssue.NO_DRINK_FAVORITE
 
                 totals.waterMl < waterTarget * (1.0 - tolerance) - EPSILON ->
@@ -360,12 +367,14 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
             totals.sodiumMg < sodiumTarget * (1.0 - parameters.sodiumLowerTolerance) - EPSILON
         ) {
             // BUG-070 : un favori salé ne compte que si une étape peut le proposer (boisson : étape eau ou boisson
-            // sucrée à l'étape glucides ; aliment salé : cible de glucides ; pastille : toujours).
+            // sucrée à l'étape glucides ; aliment salé : cible de glucides ; pastille : toujours). BUG-082 : une boisson
+            // n'est jamais proposable si sa portion ne tient pas sous le plafond conseillé.
             val usable = favorites.any { item ->
+                val carbStep = item.carbsGrams > 0.0 && carbsTarget > 0.0
                 item.sodiumMg > 0.0 && (
                     item in capsules ||
-                        (item.isDrink && waterPlanned) ||
-                        (item.carbsGrams > 0.0 && carbsTarget > 0.0)
+                        (item.isDrink && drinkFits && (waterPlanned || carbStep)) ||
+                        (!item.isDrink && carbStep)
                     )
             }
             issues += when {
@@ -399,9 +408,9 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
      * BUG-082 : essais « glucides d'abord, eau ensuite », comparés au plan de référence [reference] (eau d'abord),
      * dont les glucides sont hors de leur zone. Un essai n'est retenu que si ses glucides sont **dans** la zone, sans
      * éloigner l'eau de sa cible, sans dégrader le sodium (zone de la jauge, puis écart), sans atteindre une limite
-     * que la référence n'atteignait pas et avec au plus 2 solides par heure (même règle que l'échange de boisson de
-     * BUG-042, décision D2). Le meilleur : sodium, puis le moins d'unités, puis le premier essayé. Sans essai retenu,
-     * la référence reste.
+     * que la référence n'atteignait pas, avec au plus 2 solides par heure (même règle que l'échange de boisson de
+     * BUG-042, décision D2) ou pas plus de solides que la référence (BUG-083 : un seul solide sur moins de 30 min).
+     * Le meilleur : sodium, puis le moins d'unités, puis le premier essayé. Sans essai retenu, la référence reste.
      */
     private fun ProposalState.carbsFirst(
         reference: ProposalState.Saved,
@@ -414,6 +423,7 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
         restore(reference)
         val ref = totals()
         val refLimit = limitReached
+        val refSolids = solidUnits(lines())
         var best = reference
         var bestScore: Pair<Double, Double>? = null
         val drinkChoices = listOf(DrinkChoice.USUAL, DrinkChoice.SODIUM_AMONG_COMPARABLE) +
@@ -423,11 +433,15 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
             val saved = compose(choice)
             val t = totals()
             val score = sodium(t) to units
+            // D2 (BUG-042) : au plus 2 solides par heure, sauf si l'essai n'en a pas plus que la référence (BUG-083).
+            val solids = solidUnits(lines())
+            val solidsKept = solids <= refSolids + EPSILON ||
+                solids / goals.hours <= parameters.maxSolidsPerHourForDrinkSwap + EPSILON
             val accepted = inRange(t.carbsGrams, goals.carbsTarget, parameters.inRangeTolerance) &&
                 abs(goals.waterTarget - t.waterMl) <= abs(goals.waterTarget - ref.waterMl) + EPSILON &&
                 score.first <= sodium(ref) + EPSILON &&
                 (!limitReached || refLimit) &&
-                solidUnits(lines()) / goals.hours <= parameters.maxSolidsPerHourForDrinkSwap + EPSILON
+                solidsKept
             val better = bestScore?.let { b ->
                 score.first < b.first - EPSILON || (abs(score.first - b.first) <= EPSILON && score.second < b.second)
             } ?: true
@@ -571,7 +585,12 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
         val gauges = mutableListOf(gauge(Nutrient.CARBS, totals.carbsGrams, carbsTarget, tolerance))
         val warnings = mutableListOf<WarningCode>()
         if (hydration != null) {
-            gauges += gauge(Nutrient.WATER, totals.waterMl, hydration.values.waterMlPerHour * hours, tolerance)
+            val water = gauge(Nutrient.WATER, totals.waterMl, hydration.values.waterMlPerHour * hours, tolerance)
+            gauges += if (totals.waterMl <= EPSILON && drinkByThirst(hours, hydration)) {
+                water.copy(status = GaugeStatus.BY_THIRST)
+            } else {
+                water
+            }
             // Décision du porteur (30/11/2026, BUG-042) : zone du sodium élargie vers le bas (− 20 % / + 10 %).
             gauges += gauge(
                 Nutrient.SODIUM,
@@ -628,6 +647,17 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
             engineVersion = ENGINE_VERSION,
             parameters = parameters
         )
+    }
+
+    /**
+     * BUG-082 (décision du porteur, recette PO point 4) : aucune boisson n'est attendue — effort trop court pour
+     * qu'une portion (`drinkStepMl`) tienne sous le plafond conseillé de la séance, ou sortie courte selon les
+     * paramètres de la séance (`minDrinkPlanMinutes`, version 5). Jauge Eau neutre ([GaugeStatus.BY_THIRST]).
+     */
+    private fun drinkByThirst(hours: Double, hydration: HydrationResult): Boolean {
+        val ceiling = requireNotNull(hydration.step(StepId.WATER_CEILING)) { "hydration has no water ceiling" }
+        val short = hours * MINUTES_PER_HOUR < parameters.minDrinkPlanMinutes - EPSILON
+        return short || parameters.drinkStepMl > ceiling * hours + EPSILON
     }
 
     private fun totalsOf(lines: List<PlanLine>): PlanTotals {
