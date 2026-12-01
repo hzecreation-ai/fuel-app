@@ -56,3 +56,34 @@ INF-2, INF-1 CA2.
 - `export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"` puis `./gradlew spotlessCheck lint test assembleDebug :engine:jacocoTestCoverageVerification` : **BUILD SUCCESSFUL** (01/12/2026) — appli 990 tests (53 ignorés), moteur 386 (1 ignoré, BUG-084), 0 échec ; lint 0 erreur (5 avertissements antérieurs).
 - Tests ciblés : `MethodFactsTest` (valeurs du moteur v6, exemple vélo ≈ 35 g/h et ≈ 50 g, suivi de paramètres modifiés, pourcentages, liste « 10, 15 ou 20 ») ; `AboutMethodScreensTest` (sections, valeurs dans les phrases, sources, liens ≥ 48 dp et URL ouvertes, tutoiement, aucun « Bike Fuel ») ; `FuelAppTest.settingsOpensTheMethodPageAndGoesBack`.
 - Manuel (non fait, pas d'appareil) : Réglages > « Comment c'est calculé » (défilement, lisibilité à 200 % de police) ; Réglages > « À propos » : chaque bouton ouvre la bonne page dans le navigateur.
+
+## Revue et QA (01/12/2026)
+
+**Verdict : à corriger avant fusion** (deux défauts de texte, aucun de code). Build et tests verts.
+
+### Commande
+`./gradlew spotlessCheck lint test assembleDebug :engine:jacocoTestCoverageVerification` : **BUILD SUCCESSFUL** — appli 996 tests (53 ignorés, dont 6 nouveaux de QA), moteur 386 (1 ignoré, BUG-084), data 158 (1 ignoré), réseau 70 ; 0 échec ; lint 0 erreur, 5 avertissements antérieurs ; couverture moteur vérifiée.
+
+### Critères d'acceptation
+| Critère | Résultat |
+|---|---|
+| INF-2 CA1 : chaque méthode décrite en texte original, sources, version du moteur | **Partiel** : structure, sources et version OK ; les valeurs viennent toutes de `MethodFacts` (test anti-nombre en dur ajouté) ; vélo, course/trail, eau, horaires (028), stock (050), sodium et 2 solides/h (BUG-042), « glucides d'abord » (BUG-082) fidèles au moteur v6. **Trois phrases inexactes : BUG-085** (« eau conseillée » au lieu du « maximum conseillé » dans l'effort court et les plafonds ; plancher de sodium « 200 mg/h » pas toujours vrai). |
+| À propos : avertissement santé, version, licences, attributions | **Partiel** : Open-Meteo CC BY 4.0 (liens site et licence), Intervals.icu (mention de marque, non-affiliation), version appli et moteur, avertissement santé : OK. Avis MIT de SLF4J identique au `LICENSE.txt` du jar 2.0.19 : OK. **Licences manquantes : BUG-086** (Protocol Buffers BSD 3-Clause, embarqué par DataStore et par Tink ; Public Suffix List MPL 2.0, embarquée par OkHttp). |
+| Originalité (aucun texte, nom ni design de Bike Fuel) | OK : aucune occurrence de « Bike Fuel » dans `app/src/main` ; textes propres ; méthode attribuée à Pulford / CTS (point 1 de la fiche : choix à confirmer par le porteur). |
+| Material Icons, licence Apache 2.0 | OK (texte + lien vers le dépôt Google). |
+
+### Revue
+- Tutoiement partout (test existant + relecture) ; aucune mention d'IA dans le code, les textes ni les commits.
+- Cibles : liens `OutlinedButton` pleine largeur, `heightIn(min = 48.dp)`, vérifiés à 100 % et à 200 % de police (nouveau test). Flèche retour commune : zone tactile Material 48 dp.
+- Sans navigateur : `runCatching` autour de `openUri` ; nouveau test avec un `UriHandler` qui lève `ActivityNotFoundException` sur les 6 liens : pas de plantage.
+- ADR 009 (statut « proposé », règles applicables dès validation) : R1 respectée (aucune couleur ni `.sp` en dur, styles du thème). Remarques non bloquantes : `AboutHeading` / `AboutParagraph` (`AboutScreen.kt:89-104`) servent à deux écrans, candidats à `ui/components` (R2, `SectionHeader` de P3) ; `AboutScreen` lit `BuildConfig` et `ENGINE_VERSION` (`AboutScreen.kt:41,45`) et `MethodScreen` calcule ses faits par défaut (`MethodScreen.kt:25`) : écarts mineurs à R3 (calcul pur, testé).
+- Nombres restant dans les phrases : échelle « de 1 à 10 », « 1 km » du km-effort, durées d'exemple (1 h, 2 h, 4 h) choisies par la page — acceptables. Dans les sources, « jusqu'à 120 g/h » et « 4 kcal » décrivent les publications citées.
+- « un quart environ » (`strings_method.xml:18`) se déduit de 1 kJ ≈ 1 kcal : à relire si `kcalPerMechanicalKj` change.
+- Hors périmètre, relevé : `method_hydration` (`strings_session.xml:95`, ancien texte de la séance) cite encore des nombres en dur et dit « ne dépasse jamais la perte de sueur estimée » (le moteur dit 80 %).
+
+### Tests ajoutés
+`app/src/test/kotlin/app/fuel/feature/settings/MethodAboutQaTest.kt` (6 tests) : sans navigateur, police 200 % (À propos et Méthode), aucun nombre en dur hors des paramètres, deux tests moteur qui fixent le comportement contredit par la page (BUG-085).
+
+### Non vérifié
+- Aucun essai sur téléphone (ouverture réelle des liens dans le navigateur, défilement à 200 % sur le S25).
+- Licences des bibliothèques embarquées par repaquetage autres que Tink (vérification faite sur Tink et OkHttp seulement).

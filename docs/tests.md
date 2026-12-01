@@ -1907,3 +1907,32 @@ Stratégie :
 ### 42.2 Non vérifié
 - Aucun essai sur le S25 (parcours manuel de la fiche BUG-082 : composition, horaires, séance en cours, historique).
 - Captures de la composition et de la séance en cours d'une sortie courte avec eau : non faites (les écrans suivent `HydrationTrack.planned`, vérifié au niveau des modèles et des ViewModels).
+
+## 43. Pages « Comment c'est calculé » et « À propos » (019) — revue et QA
+
+Stratégie :
+- textes : chaque phrase de la page Méthode confrontée au moteur v6 (`PlanComposer`, `HydrationCalculator`, `IntakeScheduler`) ; valeurs lues dans `MethodFacts` ; test qui refuse tout chiffre hors des paramètres (exceptions listées) ;
+- attributions : relevé `:app:dependencies --configuration releaseRuntimeClasspath`, contenu des jars repaquetés (Tink, OkHttp) et de l'APK, comparaison avec `Attributions.LIBRARIES` ; avis MIT de SLF4J comparé au `LICENSE.txt` du jar ;
+- cas limites : téléphone sans navigateur, police à 200 %, cibles ≥ 48 dp.
+
+### 43.1 Cas de test
+
+| ID | Vérification | Moyen | Résultat (01/12/2026) |
+|---|---|---|---|
+| Q-019-1 | Sections, valeurs du moteur dans les phrases, exemple vélo calculé, 13 sources, version, retour | `AboutMethodScreensTest` | OK |
+| Q-019-2 | Faits = paramètres v6 ; suivent des paramètres modifiés ; pas d'exemple si les paramètres le refusent ; pourcentages, « 10, 15 ou 20 » | `MethodFactsTest` | OK |
+| Q-019-3 | Aucun chiffre en dur dans les phrases (hors « de 1 à 10 », « 1 km », durées d'exemple) | `MethodAboutQaTest` | OK |
+| Q-019-4 | À propos : versions, avertissement, Open-Meteo CC BY 4.0, Intervals.icu, Material Icons Apache 2.0, bibliothèques, avis SLF4J, 6 liens ≥ 48 dp vers la bonne URL | `AboutMethodScreensTest` | OK |
+| Q-019-5 | Sans navigateur (`ActivityNotFoundException` sur chaque lien) : pas de plantage, écran toujours affiché | `MethodAboutQaTest` | OK |
+| Q-019-6 | Police à 200 % : liens ≥ 48 dp, avis SLF4J et dernière section de la Méthode atteignables | `MethodAboutQaTest` | OK |
+| Q-019-7 | Tutoiement, aucun « Bike Fuel » | `AboutMethodScreensTest` + recherche dans `app/src/main` | OK |
+| Q-019-8 | Réglages → « Comment c'est calculé » → retour | `FuelAppTest`, `AboutMethodScreensTest` | OK |
+| Q-019-9 | « Si même 250 mL dépassent l'eau conseillée, aucune boisson » : 45 min, sueur moyenne, 20 °C ⇒ 250 mL proposés pour 225 mL conseillés (maximum 360 mL) | `MethodAboutQaTest` (comportement moteur) + relecture | **KO texte : BUG-085** |
+| Q-019-10 | « Sodium entre 200 et 1 500 mg/h » : 1 h, profil léger, très facile, 0 °C ⇒ moins de 200 mg/h | `MethodAboutQaTest` | **KO texte : BUG-085** |
+| Q-019-11 | Licences = dépendances release : Protocol Buffers (BSD 3-Clause, DataStore et Tink) et Public Suffix List (MPL 2.0, OkHttp) absentes | Gradle + APK | **KO : BUG-086** |
+| Q-019-12 | Avis MIT de SLF4J identique au `META-INF/LICENSE.txt` de `slf4j-api-2.0.19.jar` | comparaison manuelle | OK |
+| Q-019-13 | `spotlessCheck lint test assembleDebug :engine:jacocoTestCoverageVerification` | Gradle | OK : appli 996 (53 ignorés), moteur 386 (1 ignoré), data 158 (1 ignoré), réseau 70 ; 0 échec ; lint 0 erreur |
+
+### 43.2 Non vérifié
+- Aucun essai sur le S25 (ouverture réelle des liens, lecture en plein soleil, défilement).
+- Bibliothèques repaquetées autres que celles de Tink et d'OkHttp.
