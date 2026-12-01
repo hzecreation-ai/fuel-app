@@ -241,7 +241,11 @@ class ProposalStockTest {
                     val reasons = if (nutrient == Nutrient.CARBS) {
                         listOf(ProposalIssue.CARB_TARGET_NOT_REACHED)
                     } else {
-                        listOf(ProposalIssue.SODIUM_TARGET_NOT_REACHED, ProposalIssue.SODIUM_FAVORITE_NOT_USABLE)
+                        listOf(
+                            ProposalIssue.SODIUM_TARGET_NOT_REACHED,
+                            ProposalIssue.SODIUM_DRINK_SWAP_TOO_MANY_SOLIDS,
+                            ProposalIssue.SODIUM_FAVORITE_NOT_USABLE
+                        )
                     }
                     assertTrue(reasons.none { it in p.issues }, "${p.issues} $d")
                 }

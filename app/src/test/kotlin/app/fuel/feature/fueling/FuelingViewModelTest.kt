@@ -487,6 +487,18 @@ class FuelingViewModelTest {
             composition = EngineParameters.DEFAULT.composition.copy(drinkStepMl = 200.0)
         )
         assertTrue(ProposalIssue.WATER_TARGET_NOT_REACHED.text(app.resources, step).contains("200 mL"))
+        // BUG-071 : raison tutoyée, garde-fou des solides par heure lu dans les paramètres.
+        val swap = ProposalIssue.SODIUM_DRINK_SWAP_TOO_MANY_SOLIDS
+        assertEquals(
+            "Sodium sous la cible : remplacer ta boisson sucrée par ta boisson salée obligerait à prendre plus de 2 " +
+                "gels ou barres par heure pour tes glucides. Ajoute à tes favoris une boisson sucrée et salée ou des " +
+                "pastilles de sel.",
+            swap.text(app.resources)
+        )
+        val solids = EngineParameters.DEFAULT.copy(
+            composition = EngineParameters.DEFAULT.composition.copy(maxSolidsPerHourForDrinkSwap = 3.0)
+        )
+        assertTrue(swap.text(app.resources, solids).contains("plus de 3 gels"))
     }
 
     @Test

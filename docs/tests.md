@@ -1708,7 +1708,7 @@ Tirages orientés vers les cas limites :
 | Q-042-4 | Garde-fou du porteur : une eau sans glucides qui remplace une boisson sucrée laisse au plus 2 solides par heure | passe |
 | Q-042-5 | ADR 006 : des paramètres de version 4, sans `sodiumLowerTolerance` ni `maxSolidsPerHourForDrinkSwap`, se relisent et prennent les défauts de la version 5 | passe |
 | Q-042-6 | BUG-069, second cas : gels de 60 g / 75 mg et 54 g / 175 mg, 1 h, 130 g/h. Attendu : 120 g, sans raison glucides | passe |
-| Q-042-7 | Sodium sous la zone, eau salée écartée par le garde-fou des 2 solides par heure : la raison doit le dire | **échoue** (raison générique « plus de sel t'éloignerait… ») : BUG-071, mineur |
+| Q-042-7 | Sodium sous la zone, eau salée écartée par le garde-fou des 2 solides par heure : la raison doit le dire | passe depuis BUG-071 (01/12/2026 : raison dédiée `SODIUM_DRINK_SWAP_TOO_MANY_SOLIDS`, voir § 43) ; texte faux sans boisson salée en favori : BUG-090 |
 
 Suite complète `spotlessCheck lint test assembleDebug :engine:jacocoTestCoverageVerification` : **verte**.
 - `:engine` : 343 tests, 0 ignoré ; couverture des instructions 98,4 %.
@@ -1895,7 +1895,7 @@ Stratégie :
 | Q-082-5 | 55 min sans favori d'eau : la boisson sucrée apporte l'eau (250 mL, dans la cible) ; glucides 25 g / 19 et sodium 67 / 234 hors zone (v5 : barre salée seule, 20 g et 200 mg) — compromis à valider par le PO | `ProposalShortSessionQaTest` | OK (point PO) |
 | Q-082-6 | Seule boisson sucrée, 45 min à la chaleur : 500 mL, 20 g dans la zone, sous le plafond | `ProposalShortSessionQaTest` | OK |
 | Q-082-7 | 26 à 29 min à la chaleur, favoris du constat : attendu Protein bar X + EAU 250 mL | `ProposalShortSessionQaTest` (`@Disabled`) | **KO : BUG-083** (ISO ta sodium 250 mL + Gaume, 25 g, 67 mg) |
-| Q-082-8 | 45 min à la chaleur : attendu EAU 500 mL + Protein bar X (200 mg) | `ProposalShortSessionQaTest` (`@Disabled`) | **KO : BUG-084** (ISO ta sodium 500 mL, 133 mg ; antérieur à BUG-082) |
+| Q-082-8 | 45 min à la chaleur : attendu EAU 500 mL + Protein bar X (200 mg) | `ProposalShortSessionQaTest` (réactivé) | OK depuis BUG-084 (01/12/2026, voir § 43) ; avant : ISO ta sodium 500 mL, 133 mg |
 | Q-082-P1 | Propriété : glucides ≤ 120 g/h, eau ≤ plafond conseillé (1 200 mL/h sans estimation), sodium ≤ 1 500 mg/h, boissons par pas de 250 mL, stock jamais dépassé ; deux appels ⇒ même plan | `ProposalShortSessionQaTest` | OK |
 | Q-082-P2 | Propriété, ≥ 60 min : plan différent de develop ⇒ glucides restés / entrés dans la zone ou plus proches, eau pas plus loin, sodium pas moins bon, ≤ 2 solides par heure, pas de limite de stock nouvelle | `ProposalShortSessionQaTest` | OK |
 | Q-082-P3 | Propriété, < 60 min : l'eau jamais plus loin de sa cible qu'avec les paramètres v5 ; « aucune boisson en favori » si et seulement si aucune boisson | `ProposalShortSessionQaTest` | OK |
@@ -1908,7 +1908,41 @@ Stratégie :
 - Aucun essai sur le S25 (parcours manuel de la fiche BUG-082 : composition, horaires, séance en cours, historique).
 - Captures de la composition et de la séance en cours d'une sortie courte avec eau : non faites (les écrans suivent `HydrationTrack.planned`, vérifié au niveau des modèles et des ViewModels).
 
-## 43. Pages « Comment c'est calculé » et « À propos » (019) — revue et QA
+## 43. Eau + barre salée quand le sodium est hors zone (BUG-084) et raison « trop de solides » (BUG-071) — revue et QA
+
+Stratégie :
+- moteur : cas ciblés avec les favoris du constat de BUG-082 (chaleur 38 °C / 80 % et extrême 45 °C / 98 %, gros transpireur ; 45 min, 55 min, 2 h, 4 h ; stock à 0 ; plusieurs barres salées ; boisson sucrée et salée seule) et cas n° 1 de BUG-042 pour BUG-071 ;
+- propriétés sur 1 500 tirages (graine 8471 ; 30 min à 4 h ; 5 à 45 °C ; stock sur un tirage sur deux), comparées à `LegacyPlanComposerBug084` (copie figée de develop, 5b811fe) ; Q-084-P1 du développeur (2 500 tirages) en plus ;
+- appli : texte tutoyé et valeur lue dans les paramètres (`FuelingViewModelTest`).
+
+### 43.1 Cas de test
+
+| ID | Vérification | Moyen | Résultat (01/12/2026) |
+|---|---|---|---|
+| Q-084-1 | Chaleur extrême (45 °C, 98 %), 45 min : eau plate + barre salée (200 mg), pas d'ISO ta sodium, glucides dans la zone, jamais moins bon qu'avant | `ProposalBug084QaTest` | OK |
+| Q-084-2 | Chaleur, 2 h à 60 g/h : jamais moins bon qu'avant, plafonds, même plan dans l'ordre inverse des favoris | `ProposalBug084QaTest` | OK |
+| Q-084-3 | Eau plate à 0 en stock, 45 min : jamais proposée ; jamais moins bon qu'avant | `ProposalBug084QaTest` | OK |
+| Q-084-4 | Barre salée à 0 en stock, 55 min : plan identique à avant (ISO ta sodium gardée) | `ProposalBug084QaTest` | OK |
+| Q-084-5 | Deux barres salées (200 et 350 mg) : la plus proche de la cible (350 mg) ; ordre inverse identique | `ProposalBug084QaTest` | OK |
+| Q-084-6 | Deux barres salées identiques : choix déterministe, deux appels identiques | `ProposalBug084QaTest` | OK |
+| Q-084-7 | Boisson sucrée et salée seule (avec ou sans eau plate), 30 min à 4 h : plan et raisons identiques à avant | `ProposalBug084QaTest` | OK |
+| Q-084-8 | Sortie de 4 h (40, 60, 90 g/h ; chaleur et tempéré ; barre salée limitée à 3 ; avec pastille) : jamais moins bon qu'avant, ≤ 2 solides/h ou pas plus qu'avant | `ProposalBug084QaTest` | OK |
+| Q-084-P2 | Propriété : plan changé ⇒ glucides dans la zone avant et après, eau pas plus loin, sodium strictement meilleur, solides ≤ 2/h ou pas plus, pas de limite de stock nouvelle ; plafonds, pas de 250 mL et stock respectés | `ProposalBug084QaTest` | OK |
+| Q-084-9 | Test figé BUG-067 modifié (600 → 725 mg, dans la zone) : légitime, la fiche BUG-067 demandait « au moins aussi proche » ; nom du test devenu faux (`ProposalSodiumPropertiesTest.kt:287`) | relecture | OK (renommage conseillé) |
+| Q-084-10 | `ENGINE_VERSION` gardée à 6 : aucune valeur par défaut ne change (ADR 006) ; plan calculé seulement sur « Proposer un plan » puis enregistré | relecture | OK |
+| Q-071-1 | Cas n° 1 de BUG-042, eau salée à 0 en stock : même plan, même raison dédiée qu'avec un stock suffisant (052) | `ProposalBug084QaTest` | OK (point PO : la raison parle d'une boisson hors stock) |
+| Q-071-P1 | Propriété : raison dédiée ⇒ sodium sous la zone, au moins deux boissons en favori, jamais avec la raison générique | `ProposalBug084QaTest` | OK |
+| Q-071-P2 | Propriété (052) : un stock qui ne change pas le plan ne change pas la raison sodium | `ProposalBug084QaTest` | OK |
+| Q-071-2 | Sans boisson salée en favori (ISO ta, eau plate, barre salée 100 mg ; 3 h) : la raison ne doit pas parler de « ta boisson salée » | `ProposalBug084QaTest` (`@Disabled`) | **KO : BUG-090** (raison dédiée affichée) |
+| Q-071-P3 | Propriété : raison dédiée ⇒ au moins un favori boisson salé | `ProposalBug084QaTest` (`@Disabled`) | **KO : BUG-090** |
+| Q-071-3 | Texte tutoyé exact, « 2 » lu dans `maxSolidsPerHourForDrinkSwap` (3 ⇒ « plus de 3 gels ») | `FuelingViewModelTest` | OK |
+| Q-084-11 | `spotlessCheck lint test assembleDebug :engine:jacocoTestCoverageVerification` | Gradle | OK : engine 405 tests (2 ignorés : BUG-090), app 975 (53 ignorés, relancés avec `--rerun`), data 158 (1 ignoré), réseau 70 ; 0 échec ; couverture moteur 98,5 % (16 314 / 16 568) |
+
+### 43.2 Non vérifié
+- Aucun essai sur le S25 (parcours manuels des fiches BUG-084 et BUG-071), aucune capture de la nouvelle raison.
+- Validation métier par le PO : priorité « eau + barre salée » sur une boisson d'effort aux mêmes glucides (BUG-084) ; libellé de la raison dédiée (BUG-071).
+
+## 44. Pages « Comment c'est calculé » et « À propos » (019) — revue et QA
 
 Stratégie :
 - textes : chaque phrase de la page Méthode confrontée au moteur v6 (`PlanComposer`, `HydrationCalculator`, `IntakeScheduler`) ; valeurs lues dans `MethodFacts` ; test qui refuse tout chiffre hors des paramètres (exceptions listées) ;

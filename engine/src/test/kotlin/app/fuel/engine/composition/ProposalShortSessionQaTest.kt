@@ -17,7 +17,6 @@ import kotlin.random.Random
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 
 private const val QS_EPS = 1e-6
@@ -169,15 +168,48 @@ class ProposalShortSessionQaTest {
 
     /**
      * BUG-084 : à la chaleur, 45 min, favoris du constat. Attendu : EAU 500 mL + Protein bar X (20 g, 500 mL, 200 mg).
-     * Obtenu : ISO ta sodium 500 mL seule (20 g, 500 mL, 133 mg), sodium plus loin de sa cible (479 mg).
+     * Avant la correction : ISO ta sodium 500 mL seule (20 g, 500 mL, 133 mg), sodium plus loin de sa cible (479 mg).
      */
-    @Disabled("BUG-084")
     @Test
     fun `BUG-084 hot 45 min - plain water and salty bar beat the salty sugary drink`() {
         val t = targets(45.0, hot = true)
         val p = ok(composer.proposePlan(Q_CASE, t))
         assertEquals(200.0, p.evaluation.totals.sodiumMg, QS_EPS)
         assertEquals(500.0, p.evaluation.totals.waterMl, QS_EPS)
+        assertEquals(mapOf("5" to 1.0, "6" to 500.0 / 750.0), p.quantities())
+        assertEquals(GaugeStatus.IN_RANGE, p.status(Nutrient.CARBS))
+        assertSafe(p, t, "${p.lines}")
+        // Déterminisme, quel que soit l'ordre des favoris.
+        assertEquals(p.quantities(), ok(composer.proposePlan(Q_CASE.reversed(), t)).quantities())
+    }
+
+    /**
+     * BUG-084 : même cas à 55 min. Avant : EAU 500 mL + ISO ta sodium 500 mL (20 g, 1 000 mL, 133 mg). Après : EAU
+     * 1 000 mL + Protein bar X (20 g, 1 000 mL, 200 mg).
+     */
+    @Test
+    fun `BUG-084 hot 55 min - plain water and salty bar beat the salty sugary drink`() {
+        val t = targets(55.0, hot = true)
+        val p = ok(composer.proposePlan(Q_CASE, t))
+        assertEquals(mapOf("5" to 1.0, "6" to 1_000.0 / 750.0), p.quantities())
+        assertEquals(200.0, p.evaluation.totals.sodiumMg, QS_EPS)
+        assertSafe(p, t, "${p.lines}")
+    }
+
+    /** BUG-084 : sans solide salé, rien ne change, la boisson sucrée et salée reste (le sodium ne serait pas meilleur). */
+    @Test
+    fun `BUG-084 hot 45 min - without a salty bar the salty sugary drink stays`() {
+        val t = targets(45.0, hot = true)
+        val p = ok(composer.proposePlan(listOf(Q_WATER, Q_ISO, Q_ISO_SODIUM, Q_GAUME, Q_BAR), t))
+        assertEquals(mapOf("3" to 500.0 / 750.0), p.quantities())
+    }
+
+    /** BUG-084 : le stock du 050 est respecté ; sans barre salée en stock, la boisson sucrée et salée reste. */
+    @Test
+    fun `BUG-084 hot 45 min - no salty bar in stock keeps the salty sugary drink`() {
+        val t = targets(45.0, hot = true)
+        val p = ok(composer.proposePlan(Q_CASE, t, mapOf("5" to 0.0)))
+        assertEquals(mapOf("3" to 500.0 / 750.0), p.quantities())
     }
 
     // --- Propriétés -----------------------------------------------------------------------------------------------
@@ -343,5 +375,60 @@ class ProposalShortSessionQaTest {
             }
         }
         assertTrue(withDrink > 100, "$withDrink")
+    }
+
+    /**
+     * BUG-084 : par rapport au moteur d'avant la correction ([LegacyPlanComposerBug084]), toutes durées, un plan changé
+     * avait ses glucides dans la zone et son sodium hors de la sienne ; il garde les glucides dans la zone, l'eau pas
+     * plus loin, un sodium **strictement** meilleur, aucune limite de stock nouvelle, au plus 2 solides par heure ou
+     * pas plus qu'avant (BUG-083).
+     */
+    @Test
+    fun `Q-084-P1 the salty bar trial only changes a plan for a better sodium`() {
+        val before084 = LegacyPlanComposerBug084()
+        var changed = 0
+        for (d in draws) {
+            val before = ok(before084.proposePlan(d.favorites, d.targets, d.limits))
+            val after = ok(composer.proposePlan(d.favorites, d.targets, d.limits))
+            if (before.quantities() == after.quantities()) {
+                // BUG-071 : la raison générique peut devenir la raison dédiée (même sens : sodium sous la zone).
+                val swap = ProposalIssue.SODIUM_DRINK_SWAP_TOO_MANY_SOLIDS
+                val afterIssues = after.issues.map { if (it == swap) ProposalIssue.SODIUM_TARGET_NOT_REACHED else it }
+                // Sinon, seul le diagnostic du stock (052) peut changer : il compare au plan sans limite, qui a pu
+                // changer.
+                val sodiumReasons =
+                    listOf(ProposalIssue.SODIUM_TARGET_NOT_REACHED, ProposalIssue.SODIUM_FAVORITE_NOT_USABLE)
+                assertEquals(before.issues - sodiumReasons, afterIssues - sodiumReasons, "$d")
+                if (before.issues != afterIssues) assertTrue(d.limits.isNotEmpty(), "$d")
+                continue
+            }
+            changed++
+            val hours = d.targets.durationHours
+            val carbsTarget = d.targets.carbsGramsPerHour * hours
+            val h = requireNotNull(d.targets.hydration) { "$d" }
+            val waterTarget = h.values.waterMlPerHour * hours
+            val sodiumTarget = h.values.sodiumMgPerHour * hours
+            val b = before.evaluation.totals
+            val a = after.evaluation.totals
+            val why = "avant ${before.lines} $b / après ${after.lines} $a ; $d"
+            assertTrue(inBand(b.carbsGrams, carbsTarget), why)
+            assertTrue(sodiumScore(b, sodiumTarget) > 0.0, why)
+            assertTrue(inBand(a.carbsGrams, carbsTarget), why)
+            assertTrue(abs(waterTarget - a.waterMl) <= abs(waterTarget - b.waterMl) + QS_EPS, why)
+            assertTrue(sodiumScore(a, sodiumTarget) < sodiumScore(b, sodiumTarget) - QS_EPS, why)
+            assertTrue(
+                solidsPerHour(after, hours) <= parameters.maxSolidsPerHourForDrinkSwap + QS_EPS ||
+                    solidsPerHour(after, hours) <= solidsPerHour(before, hours) + QS_EPS,
+                why
+            )
+            if (ProposalIssue.UNIT_LIMIT_REACHED !in before.issues) {
+                assertFalse(ProposalIssue.UNIT_LIMIT_REACHED in after.issues, why)
+            }
+            for (line in after.lines) {
+                val limit = d.limits[line.item.id] ?: continue
+                assertTrue(line.quantity <= limit + QS_EPS, "stock $why")
+            }
+        }
+        assertTrue(changed > 0, "aucun plan changé : propriété vide")
     }
 }

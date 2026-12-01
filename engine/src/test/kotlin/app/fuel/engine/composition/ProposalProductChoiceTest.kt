@@ -172,13 +172,44 @@ class ProposalProductChoiceTest {
         p.assertSafe()
     }
 
-    /** Même échange avec des barres de 20 g : 8 barres en 3 h (2,7/h) ⇒ refusé, la boisson sucrée reste. */
+    /**
+     * Même échange avec des barres de 20 g : 8 barres en 3 h (2,7/h) ⇒ refusé, la boisson sucrée reste. BUG-071 : la
+     * raison dit que l'eau salée est écartée par le garde-fou des solides (plus « plus de sel t'éloignerait… »).
+     */
     @Test
     fun `a salty drink without carbs is refused above 2 solids per hour`() {
         val salted = FuelItem("7", carbsGrams = 0.0, sodiumMg = 300.0, waterMl = 500.0)
         val p = propose(listOf(ISO, salted, BAR))
         assertEquals(mapOf("2" to 4.0 / 3.0, "4" to 6.0), p.quantities())
-        assertEquals(listOf(ProposalIssue.WATER_ABOVE_TARGET, ProposalIssue.SODIUM_TARGET_NOT_REACHED), p.issues)
+        assertEquals(0.0, p.evaluation.totals.sodiumMg, EPS)
+        assertEquals(
+            listOf(ProposalIssue.WATER_ABOVE_TARGET, ProposalIssue.SODIUM_DRINK_SWAP_TOO_MANY_SOLIDS),
+            p.issues
+        )
+        // Même raison quand le stock limite un favori sans changer le plan (ticket 052).
+        val stocked = (
+            composer.proposePlan(listOf(ISO, salted, BAR), TARGETS_CASE_1, mapOf("4" to 6.0)) as
+                EngineResult.Success
+            ).value
+        assertEquals(p.quantities(), stocked.quantities())
+        assertEquals(p.issues, stocked.issues)
+    }
+
+    /**
+     * BUG-071 : sans barre (aucun solide), l'eau salée n'est pas écartée par le garde-fou des solides mais parce
+     * qu'elle ferait perdre les glucides : la raison dédiée n'apparaît pas. Avec des barres de 40 g, l'échange est
+     * retenu : pas de raison dédiée non plus.
+     */
+    @Test
+    fun `the too many solids reason only when the solids rule alone blocks the salty drink`() {
+        val salted = FuelItem("7", carbsGrams = 0.0, sodiumMg = 300.0, waterMl = 500.0)
+        val noSolid = propose(listOf(ISO, salted))
+        assertFalse(ProposalIssue.SODIUM_DRINK_SWAP_TOO_MANY_SOLIDS in noSolid.issues, "${noSolid.issues}")
+        val bigBars = propose(listOf(ISO, salted, FuelItem("8", carbsGrams = 40.0)))
+        assertFalse(ProposalIssue.SODIUM_DRINK_SWAP_TOO_MANY_SOLIDS in bigBars.issues, "${bigBars.issues}")
+        // Une pastille comble le sodium : plus de raison sodium du tout.
+        val tablet = propose(listOf(ISO, salted, BAR, FuelItem("9", carbsGrams = 0.0, sodiumMg = 250.0)))
+        assertFalse(ProposalIssue.SODIUM_DRINK_SWAP_TOO_MANY_SOLIDS in tablet.issues, "${tablet.issues}")
     }
 
     /** Sans solide, la boisson sucrée reste : l'eau salée ferait perdre les glucides de la boisson. */
