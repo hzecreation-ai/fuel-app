@@ -1,6 +1,6 @@
 # Ticket 060 — Kit J (3/3) : choix en groupe, compteur, champs de saisie, bande de la semaine (P3)
 
-- **Statut** : en revue
+- **Statut** : revue + QA faites (01/12/2026), favorable ; BUG-106 ouvert (mineur)
 - **Taille** : M
 - **Dépendances** : 056, 057
 - **Réf.** : ticket 024 ; ADR 009 (R2, J3) ; `docs/design/024-j-specs.md` §2 lignes `ChoiceGroup`, `QuantityStepper`, `FuelTextField` / `FuelNumberField`, `WeekStrip`
@@ -67,3 +67,25 @@ Catalogue montré au porteur avec 058 et 059 ; retours notés ici. Pas d'install
 1. `./gradlew :app:testDebugUnitTest --tests "app.fuel.ui.components.*"`.
 2. Captures : commande ci-dessus, puis regarder `docs/captures/060-kit-*.png` (clair, sombre, 200 %).
 3. Pas d'installation nécessaire : aucun écran ne les utilise encore.
+
+## Revue + QA (01/12/2026)
+
+**Verdict : favorable au merge**, avec un défaut mineur fiché (BUG-106) qui ne bloque pas : aucun écran n'utilise encore `selected` de la bande ; à régler avant ou pendant le 064.
+
+### Revue
+- Conforme au §2 de `024-j-specs.md` (états, hauteurs 48/56, cellule 44 × 52, contour 2 dp, plafond 130 %, coins 16 du champ, fond `surfaceContainerHigh`) et à l'ADR 009 : aucune couleur en dur, jetons `FuelDimens` / `FuelShapes`, valeurs propres dans les objets `…Defaults`, règles pures testées en JVM (R3).
+- Garde-fou 061 : compatible. Les composants sont dans `ui/components/`, hors du périmètre scanné (`feature/`) ; fusion d'essai avec develop sans conflit de code, garde-fous verts sur l'arbre fusionné. Seul `docs/tests.md` entrera en conflit textuel trivial en fin de fichier (§50 sur develop, §52 ici) : garder les deux sections.
+- Hypothèses de la fiche :
+  - champ sur `BasicTextField` : accepté (raison valable en Material 3 1.4). Clavier, action IME, texte indicatif et état d'erreur de la sémantique : vérifiés par test ; sélection du texte (moteur standard de `BasicTextField`) et affichage réel du clavier : non vérifiés (pas d'écran) ;
+  - libellé dans le bloc : conforme à la planche 2 ; à confirmer par le designer comme écrit ;
+  - jour vide non appuyable : défendable (rien vers quoi défiler) mais **s'écarte de la lettre** de la décision du porteur au 064 (« chaque jour doit offrir une cible d'au moins 48 dp ») ; à faire confirmer au 064 ;
+  - mise en page maison des choix en rangées (`WrappingRows`) : correcte, couverte par les tests JVM et 200 % ; les coins ne suivent pas les rangées (remarque visuelle) ;
+  - valeurs dans les objets `…Defaults` : compatibles avec le garde-fou 061.
+- Code : appui long du compteur propre (annulation au défilement, arrêt quand le bouton se désactive, effet d'appui toujours relâché) ; rien de bloquant.
+
+### QA
+Section §52 de `docs/tests.md` (Q-060-1 à Q-060-16). Tous les critères vérifiés : CA1 à CA6 OK. Tests ajoutés : `KitInputsQaTest` (cas limites : aucune sélection, liste vide, IME, texte indicatif, borne haute en appui long, bande non interactive, aujourd'hui choisi, changement de mois), `KitInputsLargeFontQaTest` (200 % extrêmes), `KitInputsContrastQaTest` (contrastes AA de chaque état, clair et sombre).
+
+- Cibles ≥ 48 dp : OK (choix, boutons du compteur, jours appuyables). Contrastes AA : OK sauf contour du jour choisi sur aujourd'hui (**BUG-106**). Police 200 % sur 360 dp : aucun mot coupé.
+- Remarques sans fiche : pictogrammes petits à 200 % ; coins du groupe en plusieurs rangées.
+- Suite complète verte : appli 1 149 tests (63 ignorés), données 158, moteur 439, 0 échec ; lint sans remarque sur les fichiers du ticket ; APK debug construit.
