@@ -137,4 +137,19 @@ class FuelAppTest {
         composeRule.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
         composeRule.onNodeWithText(text(R.string.settings_profile)).performScrollTo().assertIsDisplayed()
     }
+
+    @Test
+    fun settingsOpensTheMethodPageAndGoesBack() {
+        composeRule.setContent { FuelTheme { MainScaffold() } }
+
+        composeRule.onNodeWithText(text(R.string.tab_settings)).performClick()
+        composeRule.onNodeWithText(text(R.string.settings_method)).performScrollTo().performClick()
+
+        // Ticket 019 : la page s'ouvre dans l'onglet Réglages.
+        composeRule.onNodeWithText(text(R.string.method_cycling_title)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.tab_settings)).assertIsSelected()
+
+        composeRule.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
+        composeRule.onNodeWithText(text(R.string.settings_method_summary)).performScrollTo().assertIsDisplayed()
+    }
 }

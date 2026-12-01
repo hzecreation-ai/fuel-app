@@ -43,9 +43,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.fuel.BuildConfig
 import app.fuel.R
-import app.fuel.feature.onboarding.DisclaimerText
 import app.fuel.feature.profile.HydrationSection
 import app.fuel.feature.profile.MainSportSection
 import app.fuel.feature.profile.MeasurementsSection
@@ -55,7 +53,7 @@ import app.fuel.feature.profile.SweatSection
 import app.fuel.ui.components.SubScreen
 import kotlinx.coroutines.launch
 
-/** Onglet Réglages (architecture §7) ; les autres entrées arrivent avec leurs tickets (017, 019). */
+/** Onglet Réglages (architecture §7). */
 @Composable
 fun SettingsScreen(
     onOpenProfile: () -> Unit,
@@ -63,7 +61,8 @@ fun SettingsScreen(
     onOpenIntervals: () -> Unit = {},
     onOpenReminders: () -> Unit = {},
     onOpenWatchHelp: () -> Unit = {},
-    onOpenData: () -> Unit = {}
+    onOpenData: () -> Unit = {},
+    onOpenMethod: () -> Unit = {}
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text(
@@ -91,6 +90,9 @@ fun SettingsScreen(
         HorizontalDivider()
         // Ticket 017 : export / import JSON, « Supprimer toutes mes données » (HIS-5, ENF-4).
         SettingsEntry(R.string.settings_data, R.string.settings_data_summary, onOpenData)
+        HorizontalDivider()
+        // Ticket 019 : méthodes et sources (INF-2), puis à propos (version, attributions, licences).
+        SettingsEntry(R.string.settings_method, R.string.settings_method_summary, onOpenMethod)
         HorizontalDivider()
         SettingsEntry(R.string.settings_about, R.string.settings_about_summary, onOpenAbout)
     }
@@ -221,28 +223,4 @@ private fun UnsavedChangesDialog(canSave: Boolean, onSave: () -> Unit, onDiscard
             }
         }
     )
-}
-
-/** « À propos » : version et avertissement santé (INF-1 CA2). Sources et attributions : ticket 019. */
-@Composable
-fun AboutScreen(onBack: () -> Unit) {
-    SubScreen(titleRes = R.string.about_title, onBack = onBack) {
-        Text(
-            stringResource(R.string.app_name),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(top = 8.dp)
-        )
-        Text(
-            stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
-            style = MaterialTheme.typography.bodyMedium
-        )
-        Text(
-            stringResource(R.string.about_disclaimer_title),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier
-                .padding(top = 24.dp, bottom = 8.dp)
-                .semantics { heading() }
-        )
-        DisclaimerText()
-    }
 }

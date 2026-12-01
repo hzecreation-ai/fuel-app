@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ticket 019 : « À propos » — version, attributions des données et services, pictogrammes, licences open source. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="fr">
+    <!-- %1$s = version du moteur de calcul. -->
+    <string name="about_engine_version" formatted="true">Moteur de calcul : version %1$s</string>
+
+    <string name="about_services_title">Données et services</string>
+    <string name="about_open_meteo">Données météo : Open-Meteo.com, sous licence Creative Commons Attribution 4.0 International (CC BY 4.0). La prévision est demandée à Open-Meteo pour l\'heure et le lieu de départ d\'une séance.</string>
+    <string name="about_open_meteo_link">Ouvrir open-meteo.com</string>
+    <string name="about_cc_by_link">Lire la licence CC BY 4.0</string>
+    <string name="about_intervals">Séances planifiées : Intervals.icu, lues avec ta propre clé d\'accès. Intervals.icu, son nom et son logo appartiennent à leur éditeur. Cette appli n\'est ni affiliée à Intervals.icu ni approuvée par lui.</string>
+    <string name="about_intervals_link">Ouvrir intervals.icu</string>
+
+    <string name="about_icons_title">Pictogrammes</string>
+    <string name="about_icons">Plusieurs pictogrammes (onglets, ajout, lecture, actualisation, sports…) viennent de Material Icons, de Google, sous licence Apache 2.0. Les icônes des produits et du ressenti sont des dessins originaux de l\'appli.</string>
+    <string name="about_icons_link">Ouvrir Material Icons</string>
+
+    <string name="about_licenses_title">Licences open source</string>
+    <string name="about_licenses_intro">L\'appli s\'appuie sur ces bibliothèques open source :</string>
+    <!-- %1$s = bibliothèque ; %2$s = licence. -->
+    <string name="about_license_item" formatted="true">%1$s : %2$s</string>
+    <string name="about_apache_link">Lire la licence Apache 2.0</string>
+    <string name="about_mit_link">Lire la licence MIT</string>
+    <string name="about_mit_notice_intro">Avis de licence de SLF4J (licence MIT) :</string>
+    <!-- Texte légal reproduit tel quel (condition de la licence MIT) : ne pas traduire. -->
+    <string name="about_slf4j_notice" translatable="false">Copyright (c) 2004-2023 QOS.ch. All rights reserved.\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</string>
+</resources>

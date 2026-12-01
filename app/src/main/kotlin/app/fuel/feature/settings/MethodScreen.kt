@@ -1,0 +1,214 @@
+package app.fuel.feature.settings
+
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import app.fuel.R
+import app.fuel.feature.session.SessionFormat
+import app.fuel.ui.components.SubScreen
+
+/**
+ * « Comment c'est calculé » (INF-2 CA1, ticket 019) : texte original décrivant chaque méthode du moteur (vélo,
+ * course / trail, eau et sodium, proposition de plan, horaires, récupération), ses sources et sa version.
+ * Les valeurs citées viennent de [MethodFacts], donc des paramètres réels du moteur.
+ */
+@Composable
+fun MethodScreen(onBack: () -> Unit, facts: MethodFacts = remember { MethodFacts.from() }) {
+    val resources = LocalResources.current
+    SubScreen(titleRes = R.string.method_title, onBack = onBack) {
+        Paragraph(stringResource(R.string.method_intro, facts.engineVersion.toString()))
+        Paragraph(stringResource(R.string.method_estimate))
+
+        with(facts.cycling) {
+            AboutHeading(R.string.method_cycling_title)
+            Paragraph(stringResource(R.string.method_cycling_intensity))
+            Paragraph(
+                stringResource(
+                    R.string.method_cycling_energy,
+                    num(kcalPerKj, 1),
+                    num(lowIntensityFactor, 2),
+                    methodPercent(lowCarbShare),
+                    num(highIntensityFactor, 2),
+                    methodPercent(highCarbShare),
+                    num(kcalPerGramCarb)
+                )
+            )
+            Paragraph(
+                stringResource(
+                    R.string.method_cycling_replacement,
+                    methodPercent(replacementAt1h),
+                    methodPercent(replacementAt2h),
+                    methodPercent(replacementAt4h),
+                    num(softCapGramsPerHour)
+                )
+            )
+            example?.let {
+                Paragraph(
+                    stringResource(
+                        R.string.method_cycling_example,
+                        num(it.ftpWatts),
+                        SessionFormat.duration(resources, it.durationMinutes),
+                        num(it.intensityFactor, 2),
+                        num(it.gramsPerHour),
+                        num(it.totalGrams)
+                    )
+                )
+            }
+        }
+
+        with(facts.perceived) {
+            AboutHeading(R.string.method_perceived_title)
+            Paragraph(stringResource(R.string.method_perceived_table))
+            Paragraph(
+                stringResource(
+                    R.string.method_perceived_examples,
+                    num(noIntakeUpToMinutes),
+                    num(tempoAt2hGramsPerHour),
+                    num(raceAt4hGramsPerHour),
+                    num(softCapGramsPerHour)
+                )
+            )
+            Paragraph(
+                stringResource(
+                    R.string.method_perceived_trail,
+                    num(elevationMetersPerEffortKm),
+                    num(defaultEffortSpeedKmPerHour, 1)
+                )
+            )
+        }
+
+        with(facts.hydration) {
+            AboutHeading(R.string.method_hydration_title)
+            Paragraph(
+                stringResource(
+                    R.string.method_hydration_sweat,
+                    num(lightSweatMlPerHour),
+                    num(mediumSweatMlPerHour),
+                    num(heavySweatMlPerHour),
+                    num(referenceTemperatureCelsius, 1),
+                    num(referenceHumidityPercent)
+                )
+            )
+            Paragraph(
+                stringResource(
+                    R.string.method_hydration_water,
+                    methodPercent(allowedBodyMassLoss),
+                    methodPercent(maxReplacementOfSweat),
+                    num(minWaterMlPerHour),
+                    num(maxWaterMlPerHour)
+                )
+            )
+            Paragraph(
+                stringResource(
+                    R.string.method_hydration_sodium,
+                    num(sweatSodiumMgPerLiter),
+                    num(minSodiumMgPerHour),
+                    num(maxSodiumMgPerHour)
+                )
+            )
+            Paragraph(
+                stringResource(
+                    R.string.method_hydration_weather,
+                    num(defaultTemperatureCelsius, 1),
+                    num(defaultHumidityPercent)
+                )
+            )
+        }
+
+        with(facts.proposal) {
+            AboutHeading(R.string.method_proposal_title)
+            Paragraph(stringResource(R.string.method_proposal_rules, num(drinkStepMl)))
+            Paragraph(
+                stringResource(R.string.method_proposal_fructose, num(singleTransporterGlucoseLimitGramsPerHour))
+            )
+            Paragraph(stringResource(R.string.method_proposal_sodium, num(maxSolidsPerHourForDrinkSwap, 1)))
+            Paragraph(stringResource(R.string.method_proposal_caps, num(carbsCapGramsPerHour), num(sodiumCapMgPerHour)))
+            Paragraph(
+                stringResource(
+                    R.string.method_proposal_gauges,
+                    methodPercent(inRangeTolerance),
+                    methodPercent(sodiumLowerTolerance),
+                    methodPercent(inRangeTolerance)
+                )
+            )
+            Paragraph(stringResource(R.string.method_proposal_short, num(drinkStepMl)))
+        }
+
+        with(facts.schedule) {
+            AboutHeading(R.string.method_schedule_title)
+            Paragraph(
+                stringResource(
+                    R.string.method_schedule_solids,
+                    num(intervalMinutes),
+                    num(noCarbFirstMinutes),
+                    num(noCarbLastMinutes)
+                )
+            )
+            Paragraph(
+                stringResource(
+                    R.string.method_schedule_drinks,
+                    num(defaultHydrationRhythmMinutes),
+                    methodChoiceList(
+                        hydrationRhythmChoicesMinutes.map {
+                            num(it)
+                        },
+                        stringResource(R.string.method_list_or)
+                    )
+                )
+            )
+        }
+
+        with(facts.recovery) {
+            AboutHeading(R.string.method_recovery_title)
+            Paragraph(
+                stringResource(
+                    R.string.method_recovery_text,
+                    num(minCarbGrams),
+                    num(maxCarbGrams),
+                    num(withinMinutes)
+                )
+            )
+        }
+
+        AboutHeading(R.string.method_sources_title)
+        Paragraph(stringResource(R.string.method_sources_intro))
+        stringArrayResource(R.array.method_sources).forEach { source ->
+            Text(
+                "• $source",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+
+        AboutHeading(R.string.method_version_title)
+        Paragraph(stringResource(R.string.method_version_text, facts.engineVersion.toString()))
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun Paragraph(text: String) {
+    AboutParagraph(text, Modifier.padding(bottom = 8.dp))
+}
+
+/** Nombre affiché à la française (« 1 200 », « 0,7 »). */
+private fun num(value: Double, maxDecimals: Int = 0): String = SessionFormat.number(value, maxDecimals)
+
+/** Part 0–1 affichée en pourcentage, sans le signe (« 0,8 » ⇒ « 80 »). */
+internal fun methodPercent(fraction: Double): String = SessionFormat.number(fraction * 100)
+
+/** « 10, 15 ou 20 » : liste de choix, la dernière valeur reliée par [or]. */
+internal fun methodChoiceList(values: List<String>, or: String): String = when (values.size) {
+    0 -> ""
+    1 -> values.single()
+    else -> values.dropLast(1).joinToString(", ") + " $or " + values.last()
+}
