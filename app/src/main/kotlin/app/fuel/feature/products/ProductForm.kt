@@ -228,6 +228,12 @@ data class ProductForm(
     val stockThresholdError: ProductFieldError?
         get() = if (tracksStock) parse(stockThresholdText, ProductLimits.STOCK).error else null
 
+    /**
+     * Stock possible mais laissé vide : le produit sera proposé sans limite (ticket 050). Ticket 052 : à la création,
+     * l'éditeur le rappelle avant d'enregistrer. Jamais vrai pour une boisson (pas de stock).
+     */
+    val stockLeftEmpty: Boolean get() = tracksStock && stockText.isBlank()
+
     val isValid: Boolean
         get() = listOf(
             nameError,

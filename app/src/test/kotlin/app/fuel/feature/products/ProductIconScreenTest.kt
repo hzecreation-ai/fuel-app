@@ -114,6 +114,8 @@ class ProductIconScreenTest {
             .assertIsSelected()
 
         composeRule.onNodeWithText(text(R.string.product_save)).performScrollTo().performClick()
+        // Ticket 052 : stock laissé vide à la création ⇒ rappel, « Continuer » enregistre.
+        composeRule.onNodeWithText(text(R.string.product_stock_reminder_continue)).performClick()
         composeRule.waitUntil(5_000) { exited }
         val saved = runBlocking { repository.products.first() }.single { !it.isBuiltIn }
         assertEquals(ProductIcon.CAFFEINE, saved.icon)

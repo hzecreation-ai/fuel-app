@@ -90,6 +90,14 @@ class ProductsViewModelsTest {
 
     private fun finished(viewModel: ProductEditorViewModel) = await { viewModel.state.value.takeIf { it.finished } }
 
+    /** Ticket 052 : création d'un produit au stock vide ⇒ rappel d'abord, puis « Continuer ». */
+    private fun saveWithoutStock(viewModel: ProductEditorViewModel) {
+        viewModel.save()
+        assertTrue(viewModel.state.value.stockReminder)
+        assertFalse(viewModel.state.value.saving)
+        viewModel.saveWithoutStock()
+    }
+
     @Test
     fun `list groups favorites, own products and models, a model never becomes a favorite`() {
         val ownId =
@@ -218,14 +226,14 @@ class ProductsViewModelsTest {
         editorReady(viewModel)
         viewModel.edit { it.copy(name = "Gel", carbsText = "20") }
 
-        viewModel.save()
+        saveWithoutStock(viewModel)
         val state = await { viewModel.state.value.takeIf { it.writeFailed } }
         assertFalse(state.saving)
         assertFalse(state.finished)
         assertEquals("Gel", state.form!!.name)
 
         writesFail = false
-        viewModel.save()
+        saveWithoutStock(viewModel)
         finished(viewModel)
         assertTrue(runBlocking { repository.products.first() }.any { it.name == "Gel" && !it.isBuiltIn })
     }
@@ -265,7 +273,8 @@ class ProductsViewModelsTest {
         assertFalse(viewModel.state.value.finished)
 
         viewModel.edit { it.copy(name = "Mon gel", carbsText = "30") }
-        viewModel.save()
+        // Ticket 052 : une copie de générique est une création ⇒ rappel du stock.
+        saveWithoutStock(viewModel)
         finished(viewModel)
 
         val products = runBlocking { repository.products.first() }
@@ -320,7 +329,7 @@ class ProductsViewModelsTest {
         await { viewModel.state.value.libraryNames.takeIf { it.isNotEmpty() } }
         viewModel.edit { it.copy(name = " gel 25 G ", carbsText = "25") }
         assertTrue(viewModel.state.value.nameTaken)
-        viewModel.save()
+        saveWithoutStock(viewModel)
         finished(viewModel)
         assertEquals(2, runBlocking { repository.products.first() }.count { it.name.equals("gel 25 g", true) })
     }
@@ -365,7 +374,8 @@ class ProductsViewModelsTest {
         assertEquals("Gel perso (copie)", editorReady(restored).form!!.name)
         assertEquals(EditorMode.CREATE, restored.state.value.mode)
 
-        viewModel.save()
+        // Ticket 052 : « Dupliquer » fait une création, la copie part sans stock ⇒ rappel.
+        saveWithoutStock(viewModel)
         finished(viewModel)
         val products = runBlocking { repository.products.first() }
         assertEquals(20.0, products.single { it.id == id }.carbsG, 0.0)
