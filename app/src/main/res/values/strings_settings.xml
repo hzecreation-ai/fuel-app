@@ -6,7 +6,7 @@
     <string name="settings_units">Unités</string>
     <string name="settings_units_summary">Métriques : km, m, °C, kg, mL, mg, g</string>
     <string name="settings_about">À propos</string>
-    <string name="settings_about_summary">Version, avertissement santé</string>
+    <string name="settings_about_summary">Version, avertissement santé, attributions et licences</string>
 
     <string name="profile_title">Profil sportif</string>
     <string name="profile_save">Enregistrer</string>

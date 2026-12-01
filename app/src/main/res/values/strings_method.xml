@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Ticket 019 : page « Comment c'est calculé » (INF-2 CA1). Texte original du projet, tutoyé (ticket 041).
+  Les nombres (%n$s) sont lus dans les paramètres du moteur (MethodFacts) : ne jamais les écrire en dur ici.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="fr">
+    <string name="settings_method">Comment c\'est calculé</string>
+    <string name="settings_method_summary">Méthodes, sources et version du moteur de calcul</string>
+
+    <string name="method_title">Comment c\'est calculé</string>
+    <!-- %1$s = version du moteur de calcul. -->
+    <string name="method_intro" formatted="true">Les quantités proposées sont des estimations, calculées sur ton téléphone, sans connexion, à partir de publications scientifiques et de ton profil. Cette page explique d\'où elles viennent. Les valeurs citées sont celles de la version %1$s du moteur de calcul.</string>
+    <string name="method_estimate">Ce sont des repères de départ, pas des mesures de ton corps : ajuste-les avec ton expérience et teste-les à l\'entraînement.</string>
+
+    <string name="method_cycling_title">Vélo avec capteur de puissance</string>
+    <string name="method_cycling_intensity">Tout part de la puissance prévue. La puissance normalisée (NP) vaut la puissance moyenne multipliée par l\'indice de variabilité, et l\'intensité (IF) vaut NP divisée par ta FTP. Si la séance vient d\'Intervals.icu avec un travail prévu en kilojoules, ce travail est utilisé directement.</string>
+    <!-- %1$s = kcal par kJ ; %2$s / %3$s = IF bas et part glucidique ; %4$s / %5$s = IF haut et part ; %6$s = kcal par gramme. -->
+    <string name="method_cycling_energy" formatted="true">Chaque kilojoule produit sur les pédales correspond à environ %1$s kcal dépensée, car tes muscles ne transforment qu\'un quart environ de l\'énergie dépensée en mouvement. La part de cette dépense fournie par les glucides augmente avec l\'intensité : %3$s %% à IF %2$s, jusqu\'à %5$s %% à IF %4$s. Un gramme de glucides apporte %6$s kcal.</string>
+    <!-- %1$s / %2$s / %3$s = part à remplacer pour 1 h, 2 h et 4 h ; %4$s = plafond en g/h. -->
+    <string name="method_cycling_replacement" formatted="true">Tu n\'as pas à remplacer tout ce que tu brûles : ton corps a des réserves. La part à compenser grandit avec la durée : %1$s %% pour 1 h, %2$s %% pour 2 h, %3$s %% pour 4 h. La cible horaire est plafonnée à %4$s g/h.</string>
+    <!-- %1$s = FTP ; %2$s = durée ; %3$s = IF ; %4$s = cible g/h ; %5$s = total g. -->
+    <string name="method_cycling_example" formatted="true">Exemple : avec une FTP de %1$s W, une sortie de %2$s à IF %3$s donne environ %4$s g/h, soit %5$s g au total.</string>
+
+    <string name="method_perceived_title">Course, trail et vélo sans capteur</string>
+    <string name="method_perceived_table">Sans mesure de puissance, la cible est lue dans un tableau durée × intensité construit à partir des recommandations publiées. Tu donnes l\'intensité en effort perçu (de 1 à 10) ou en niveau : très facile, facile, tempo, seuil ou course. Plus l\'effort est facile, plus ton corps utilise ses graisses, et moins il lui faut de glucides.</string>
+    <!-- %1$s = durée sans prise (min) ; %2$s = g/h pour 2 h en tempo ; %3$s = g/h pour 4 h au niveau course ; %4$s = plafond. -->
+    <string name="method_perceived_examples" formatted="true">Repères : jusqu\'à %1$s min d\'effort, aucun glucide n\'est demandé ; 2 h en tempo donnent %2$s g/h ; 4 h au niveau course, %3$s g/h. Le plafond est de %4$s g/h.</string>
+    <!-- %1$s = mètres de D+ par km-effort ; %2$s = vitesse par défaut en km-effort/h. -->
+    <string name="method_perceived_trail" formatted="true">En trail, si tu ne connais pas ta durée, elle est estimée en kilomètres-effort : la distance, plus 1 km pour chaque %1$s m de dénivelé positif, à %2$s km-effort/h par défaut. Une durée que tu saisis passe toujours avant.</string>
+
+    <string name="method_hydration_title">Eau et sodium</string>
+    <!-- %1$s / %2$s / %3$s = sueur des profils léger, moyen, fort ; %4$s = °C ; %5$s = humidité. -->
+    <string name="method_hydration_sweat" formatted="true">L\'appli estime d\'abord ta perte de sueur : %1$s, %2$s ou %3$s mL/h selon ton profil (léger, moyen ou fort), à %4$s °C et %5$s %% d\'humidité. Elle l\'ajuste ensuite selon la température, l\'humidité, l\'intensité et ton poids si tu l\'as renseigné.</string>
+    <!-- %1$s = perte de poids tolérée (%) ; %2$s = part maximale de la sueur (%) ; %3$s / %4$s = eau min et max (mL/h). -->
+    <string name="method_hydration_water" formatted="true">L\'eau conseillée vise à limiter la perte de poids à %1$s %% sur la séance, sans jamais dépasser %2$s %% de la sueur estimée : boire plus que ce que tu perds en sueur peut provoquer une hyponatrémie (sodium du sang trop bas), un trouble grave. Elle reste entre %3$s et %4$s mL/h, et la limite liée à ta sueur passe avant ce minimum.</string>
+    <!-- %1$s = sodium moyen de la sueur (mg/L) ; %2$s / %3$s = sodium min et max (mg/h). -->
+    <string name="method_hydration_sodium" formatted="true">Le sodium suit la teneur en sel moyenne de la sueur (%1$s mg par litre), appliquée à l\'eau conseillée. Il reste entre %2$s et %3$s mg/h (moins si l\'eau conseillée est très faible : jamais plus salé que la sueur la plus salée). Ajouter du sel ne protège pas d\'un excès d\'eau.</string>
+    <!-- %1$s = °C ; %2$s = humidité (%). -->
+    <string name="method_hydration_weather" formatted="true">La température et l\'humidité viennent de la prévision pour l\'heure et le lieu de départ, ou de ta saisie. Sans météo, l\'appli prend %1$s °C et %2$s %% d\'humidité.</string>
+
+    <string name="method_proposal_title">« Proposer un plan »</string>
+    <!-- %1$s = pas des boissons (mL). -->
+    <string name="method_proposal_rules" formatted="true">La proposition n\'utilise que tes favoris, en unités entières (les boissons par %1$s mL), et jamais plus que le stock que tu as renseigné. Elle couvre d\'abord l\'eau avec une boisson, puis les glucides (les produits solides avant les boissons), enfin le sodium, avec des pastilles si besoin.</string>
+    <!-- %1$s = limite de glucose (g/h). -->
+    <string name="method_proposal_fructose" formatted="true">Au-delà de %1$s g/h de glucides, les produits qui contiennent du fructose passent en premier : l\'intestin absorbe mieux un mélange de glucose et de fructose qu\'un seul sucre.</string>
+    <!-- %1$s = nombre maximal de solides par heure. -->
+    <string name="method_proposal_sodium" formatted="true">Entre deux produits équivalents, l\'appli prend celui qui rapproche le plus du sodium visé. Une boisson salée sans sucre ne remplace une boisson sucrée que si le plan garde au plus %1$s produits solides par heure. Si une boisson sucrée fait déborder les glucides, l\'appli essaie aussi de couvrir les glucides d\'abord, puis l\'eau, le plus souvent avec de l\'eau seule.</string>
+    <!-- %1$s = plafond glucides (g/h) ; %2$s = plafond sodium (mg/h). -->
+    <string name="method_proposal_caps" formatted="true">Plafonds jamais dépassés : %1$s g/h de glucides, le maximum d\'eau conseillé et %2$s mg/h de sodium.</string>
+    <!-- %1$s = tolérance des jauges (%) ; %2$s = tolérance basse du sodium (%) ; %3$s = tolérance haute (%). -->
+    <string name="method_proposal_gauges" formatted="true">Une jauge est « dans la cible » à plus ou moins %1$s %% pour les glucides et l\'eau, et de moins %2$s %% à plus %3$s %% pour le sodium, dont l\'estimation est plus incertaine.</string>
+    <!-- %1$s = pas des boissons (mL). -->
+    <string name="method_proposal_short" formatted="true">Sur un effort très court, si même %1$s mL dépassent le maximum d\'eau conseillé pour la séance, aucune boisson n\'est imposée : bois selon ta soif.</string>
+
+    <string name="method_schedule_title">Horaires des prises</string>
+    <!-- %1$s = intervalle (min) ; %2$s = minutes sans glucides au départ ; %3$s = minutes sans glucides à la fin. -->
+    <string name="method_schedule_solids" formatted="true">Les produits solides et les pastilles sont répartis toutes les %1$s min (réglable), sans glucides dans les %2$s premières ni les %3$s dernières minutes.</string>
+    <!-- %1$s = rythme par défaut (min) ; %2$s = rythmes au choix (« 10, 15 ou 20 »). -->
+    <string name="method_schedule_drinks" formatted="true">Les boissons se boivent en continu : quelques gorgées toutes les %1$s min (%2$s min au choix), avec un repère quand un bidon ou une flasque doit être fini. La soif reste ton guide.</string>
+    <!-- Liaison entre les deux derniers rythmes : « 10, 15 ou 20 ». -->
+    <string name="method_list_or">ou</string>
+
+    <string name="method_recovery_title">Après l\'effort</string>
+    <!-- %1$s / %2$s = glucides min et max (g) ; %3$s = délai (min). -->
+    <string name="method_recovery_text" formatted="true">Prends %1$s à %2$s g de glucides dans les %3$s minutes qui suivent : c\'est une première collation, un repère choisi par l\'appli, et ton repas suivant complète la récupération. Si tu refais une séance dans les heures qui suivent, il t\'en faudra nettement plus.</string>
+
+    <string name="method_sources_title">Sources</string>
+    <string name="method_sources_intro">Les formules sont réécrites à partir de ces publications. Les tableaux et les seuils sont une calibration propre à l\'appli : certains restent à faire relire par un professionnel de santé.</string>
+    <string-array name="method_sources">
+        <item>Adam Pulford, Carmichael Training Systems (CTS) : apport en glucides dimensionné à partir des kilojoules du capteur de puissance (articles trainright.com et podcast The Time-Crunched Cyclist).</item>
+        <item>Ettema et Lorås, Eur J Appl Physiol, 2009 : rendement du pédalage.</item>
+        <item>Brooks et Mercier, J Appl Physiol, 1994 ; Romijn et al., Am J Physiol, 1993 ; van Loon et al., J Physiol, 2001 : part des glucides et des graisses selon l\'intensité.</item>
+        <item>FAO, Food and Nutrition Paper 77, 2003 : 4 kcal par gramme de glucides.</item>
+        <item>Jeukendrup, Sports Med, 2014 ; Thomas, Erdman et Burke (ACSM), Med Sci Sports Exerc, 2016 : glucides pendant l\'effort selon la durée, mélange glucose et fructose.</item>
+        <item>Viribay et al., Nutrients, 2020 ; Podlogar et Wallis, Sports Med, 2022 : apports élevés, jusqu\'à 120 g/h.</item>
+        <item>Pfeiffer et al., Med Sci Sports Exerc, 2012 : apports et troubles digestifs en compétition.</item>
+        <item>Borg, Med Sci Sports Exerc, 1982 ; Foster et al., J Strength Cond Res, 2001 : échelle d\'effort perçu.</item>
+        <item>ITRA (kilomètre-effort) ; Scarf, J Sports Sci, 2007 : équivalence entre distance et dénivelé.</item>
+        <item>Sawka et al. (ACSM), Med Sci Sports Exerc, 2007 : hydratation à l\'effort.</item>
+        <item>Hew-Butler et al., Clin J Sport Med, 2015 ; Hoffman et Stuempfle, Med Sci Sports Exerc, 2015 : hyponatrémie liée à l\'effort.</item>
+        <item>Barnes et al., J Sports Sci, 2019 ; Baker, Sports Med, 2017 ; Baker et al., J Sports Sci, 2016 : débit de sueur et sodium de la sueur.</item>
+        <item>Kerksick et al. (ISSN), J Int Soc Sports Nutr, 2017 : moment des prises, concentration des boissons, recharge en glucides après l\'effort.</item>
+    </string-array>
+
+    <string name="method_version_title">Version du moteur</string>
+    <!-- %1$s = version du moteur de calcul. -->
+    <string name="method_version_text" formatted="true">Moteur de calcul : version %1$s. Une séance enregistrée garde la version et les réglages de son calcul : elle donne toujours le même résultat, même après une mise à jour de l\'appli.</string>
+</resources>

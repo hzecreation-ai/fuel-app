@@ -98,6 +98,7 @@ import app.fuel.feature.settings.DataSettingsRoute
 import app.fuel.feature.settings.DataSettingsViewModel
 import app.fuel.feature.settings.IntervalsSettingsRoute
 import app.fuel.feature.settings.IntervalsSettingsViewModel
+import app.fuel.feature.settings.MethodScreen
 import app.fuel.feature.settings.ProfileRoute
 import app.fuel.feature.settings.ProfileViewModel
 import app.fuel.feature.settings.ReminderDiagnostics
@@ -240,7 +241,8 @@ fun MainScaffold() {
                             onOpenAbout = { navController.navigate(SETTINGS_ABOUT_ROUTE) },
                             onOpenReminders = { navController.navigate(SETTINGS_REMINDERS_ROUTE) },
                             onOpenWatchHelp = { navController.navigate(SETTINGS_WATCH_ROUTE) },
-                            onOpenData = { navController.navigate(SETTINGS_DATA_ROUTE) }
+                            onOpenData = { navController.navigate(SETTINGS_DATA_ROUTE) },
+                            onOpenMethod = { navController.navigate(SETTINGS_METHOD_ROUTE) }
                         )
                     } else if (destination == TopLevelDestination.HOME) {
                         val home: HomeViewModel = viewModel(factory = homeViewModelFactory(appContainer()))
@@ -611,6 +613,10 @@ fun MainScaffold() {
             composable(SETTINGS_ABOUT_ROUTE) {
                 AboutScreen(onBack = { navController.popBackStack() })
             }
+            composable(SETTINGS_METHOD_ROUTE) {
+                // Ticket 019 : « Comment c'est calculé » (INF-2).
+                MethodScreen(onBack = { navController.popBackStack() })
+            }
             composable(HOME_WEEK_ROUTE) { entry ->
                 // Ticket 026 : même ViewModel (et même cache) que l'accueil, donc aucune requête de plus (CA3).
                 val homeEntry = remember(entry) { navController.getBackStackEntry(TopLevelDestination.HOME.route) }
@@ -778,6 +784,7 @@ private const val HOME_WEEK_ROUTE = "home/week"
 
 private const val SETTINGS_PROFILE_ROUTE = "settings/profile"
 private const val SETTINGS_ABOUT_ROUTE = "settings/about"
+private const val SETTINGS_METHOD_ROUTE = "settings/method"
 private const val SETTINGS_INTERVALS_ROUTE = "settings/intervals"
 
 /**
