@@ -2165,7 +2165,7 @@ Stratégie :
 | Q-057-15 | `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` | Gradle | voir 49.2 |
 
 ### 49.2 Mesures et non vérifié
-- Suite complète : RESULTAT_SUITE.
+- Suite complète : vert : appli 1 084 tests (58 ignorés, dont les captures et Q-057-11), données 158 (1 ignoré), moteur 439 ; 0 échec. Lint : 5 avertissements, tous préexistants, aucun dans les fichiers du 057. APK debug mesuré ici : 48 769 979 octets (la fiche note 49 721 192 ; écart lié à l'état du build, la police compressée pèse 1,8 Mo dans l'APK).
 - CA6 (démarrage à froid ≤ 2 s sur le S25) : **à faire sur appareil** (`adb shell am start -W -n app.fuel/.MainActivity`, `TotalTime`).
 - Rendu de l'arrondi sur le S25 et en API 28 (émulateur) : non vérifié ici.
 - Les 43 tailles en `sp` écrites en dur (chrono, compte à rebours…) gardent la police du système : hors périmètre (061 et tickets d'écran).

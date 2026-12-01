@@ -1,6 +1,6 @@
 # Ticket 057 — Thème J : typographie, police Google Sans Flex, dimensions, formes, mouvement (P2)
 
-- **Statut** : en revue — développé le 01/12/2026 (branche `feature/057-theme-j-typographie-police`) ; mesure de démarrage et essai sur le S25 à faire
+- **Statut** : revue + QA favorable (01/12/2026), branche `feature/057-theme-j-typographie-police` ; démarrage à froid (CA6) et essai sur le S25 à faire avant le merge
 - **Taille** : M
 - **Dépendances** : 024. Peut démarrer avec 056 (voir parallélisme).
 - **Réf.** : ticket 024 ; ADR 009 (R1, J2) ; `docs/design/024-j-specs.md` §1.3 à §1.7 ; ENF-9, ENF-12
@@ -99,7 +99,7 @@ Commande : `FUEL_CAPTURES_DIR=docs/captures FUEL_CAPTURES_SUFFIX=apres ./gradlew
 ### QA
 - CA1, CA2, CA3 : OK (`ThemeJTokensTest`, relecture des tableaux).
 - CA4 : OK (`AboutFontTest` ; licence comparée à la source).
-- CA5 : OK (aucun fichier Gradle touché ; APK debug après : TAILLE_APK).
+- CA5 : OK (aucun fichier Gradle touché ; APK debug après : 48 769 979 octets mesurés ici, contre 49 721 192 notés par le développeur ; écart lié à l'état du build, la police compressée pèse 1,8 Mo dans l'APK).
 - **CA6 : à faire sur appareil** (S25, démarrage à froid).
 - CA7 : OK, suite complète verte (voir `docs/tests.md` §49). Nouveau test `ThemeJTextOverflowQaTest` : à 200 % en 360 dp, aucun texte tronqué, débordant ou coupé au milieu d'un mot sur l'accueil, le résultat (16 h, 42 °C), les réglages et « À propos ». La séance en cours a des mots coupés (« Glucides », « Pause », « Terminer ») : **BUG-100**, **préexistant** (même constat avec la typographie d'avant 057), test ignoré jusqu'au 067.
 - CA8 : OK, planche regardée : police, graisse 800 et arrondi visibles sous Robolectric.
