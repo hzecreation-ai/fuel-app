@@ -1,6 +1,6 @@
 # Ticket 061 — Garde-fou automatique des valeurs visuelles en dur (P4)
 
-- **Statut** : à faire
+- **Statut** : en revue
 - **Taille** : S
 - **Dépendances** : 057 (les jetons de texte doivent exister pour que la règle soit applicable)
 - **Réf.** : ADR 009 (R1, J5, P4) ; modèle : `BackgroundScopeGuardTest` (ADR 007)
@@ -26,3 +26,35 @@ Aucun.
 
 ## Captures et validation du porteur
 Sans effet visible : pas de capture ni de validation sur le téléphone.
+
+## Réalisation (developpeur, 01/12/2026)
+- **Test** : `app/src/test/kotlin/app/fuel/ui/theme/VisualTokensGuardTest.kt` (tests unitaires de `:app`, donc dans la tâche `test` de la CI). Il parcourt `app/src/main/kotlin/app/fuel/feature/` et applique `VisualTokenRules` (objet du même fichier) au code seul : commentaires et contenu des chaînes sont effacés par `BackgroundScopeRules.codeOnly` (garde-fou 044, réutilisé tel quel, non modifié) ; le code des gabarits `${…}` reste vérifié.
+- **Motifs interdits** : un nombre suivi de `.sp` (`16.sp`, `1.5.sp`, `20f.sp`), l'importation `androidx.compose.ui.unit.sp` (attrape aussi `taille.sp` sur une variable), `Color(0x`, `Color.Black`, `Color.White`, `FontFamily(`, toute mention de `PaletteMaterialTheme` (importation comprise).
+- **Message d'échec** : une ligne par violation, `chemin/Fichier.kt:ligne : motif (raison)`, précédée du rappel de la règle R1 (où prendre couleurs, tailles et polices).
+- **Liste d'exceptions** (par fichier, avec le ticket qui la retire), relevé fait au démarrage sur `develop` après 056 et 057 ; elle confirme la liste prévue :
+
+| Fichier (`feature/…`) | Contenu relevé | Retrait |
+|---|---|---|
+| `fueling/ScheduleTimelineView.kt` | 4 × `.sp` + import | 070 |
+| `home/PlanPreview.kt` | 2 × `.sp` + import | 063 |
+| `home/UpcomingSection.kt` | import `sp` seul (inutilisé) | 064 |
+| `home/UpcomingTiles.kt` | 4 × `.sp` + import | 064 |
+| `live/LiveSessionScreen.kt` | 33 × `.sp` + import | 067 |
+
+  Aucune couleur en dur, aucun `FontFamily(` ni `PaletteMaterialTheme` dans `feature/` (déjà nettoyés par 056 / 057).
+- **CA3** : `every exception is still needed` échoue si un fichier de la liste n'a plus aucun motif interdit, ou s'il a été renommé ou supprimé.
+- **Hors périmètre** : `docs/tests.md` non modifié (section à rédiger par la QA, consigne du chef de projet) ; aucun fichier de `main/` touché ; `HardcodedColorsGuardTest` (couleurs dans tout `app/`) inchangé et complémentaire. Les `dp` restent tolérés (R1) : le contrôle des marges, écarts et rayons via `FuelDimens` / `FuelShapes` n'est pas automatisé.
+
+### Couverture des critères
+| CA | Test |
+|---|---|
+| CA1 | `a hardcoded color or text size is reported with its file and line`, `sp unit import and PaletteMaterialTheme are reported` |
+| CA2 | `comments, strings and allowed forms are not reported` (commentaires de ligne, KDoc, commentaires imbriqués, chaînes simples et brutes, caractère `'"'`, `16.dp`, `spacedBy`, `row1.spacing`, `Color.Unspecified`, `Color.Transparent`, `…typography.bodyLarge.fontFamily`), `code inside a string template is still checked` |
+| CA3 | `every exception is still needed` |
+| CA4 | classe complète en 0,23 s (rapport JUnit) ; tâche `testDebugUnitTest` déjà lancée par la CI |
+
+### Comment tester
+`./gradlew :app:testDebugUnitTest --tests "app.fuel.ui.theme.VisualTokensGuardTest"`. Vérification manuelle : ajouter `Text("x", fontSize = 16.sp)` dans un fichier de `feature/` hors liste (ex. `home/HomeScreen.kt`) → échec avec fichier et ligne ; retirer une ligne de la liste d'exceptions → échec ; vider tous les `.sp` d'un fichier listé sans retirer sa ligne → échec « exception devenue inutile ».
+
+### Build
+`./gradlew spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` : vert (`:app` : 1 107 tests, 0 échec, 62 ignorés).
