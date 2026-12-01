@@ -1,0 +1,181 @@
+package app.fuel.feature.history
+
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.dp
+import app.fuel.R
+import app.fuel.data.db.entity.SessionDetails
+import app.fuel.data.model.SessionOrigin
+import app.fuel.data.model.SessionStatus
+import app.fuel.data.model.WeatherSource
+import app.fuel.feature.session.ReplanDay
+import app.fuel.feature.session.ReplanForm
+import app.fuel.feature.session.ReplanIssue
+import app.fuel.feature.session.ReplanWeather
+import app.fuel.testing.LiveFixtures
+import app.fuel.ui.theme.FuelTheme
+import java.time.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+/** Ticket 053 : bouton « Replanifier » de la fiche (CA1) et choix du nouveau départ dans la fiche (CA2). */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "w360dp-h1400dp")
+class ReplanScreenTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val today = LocalDate.of(2026, 12, 1)
+
+    private fun text(id: Int, vararg args: Any) = RuntimeEnvironment.getApplication().getString(id, *args)
+
+    private fun record(
+        status: SessionStatus = SessionStatus.PLANNED,
+        weather: WeatherSource = WeatherSource.NONE,
+        origin: SessionOrigin = SessionOrigin.MANUAL
+    ): SessionRecord {
+        val session = LiveFixtures.session(status = status, startedAt = null, durationMin = 120).copy(
+            plannedStartAt = 1_000L,
+            weatherSource = weather,
+            origin = origin,
+            originName = "Sortie Z2".takeIf { origin == SessionOrigin.INTERVALS }
+        )
+        return HistoryModel.recordOf(SessionDetails(session, emptyList(), emptyList(), null), null)
+    }
+
+    @Test
+    fun `replan is offered next to record as done on a not started session only (CA1)`() {
+        var openedWith: Long? = null
+        val shown = mutableStateOf(record())
+        composeRule.setContent {
+            FuelTheme {
+                SessionRecordContent(
+                    SessionRecordUi(loading = false, record = shown.value),
+                    replanActions = ReplanActions(onOpen = { openedWith = it })
+                )
+            }
+        }
+        composeRule.onNodeWithText(text(R.string.record_mark_done)).assertHeightIsAtLeast(48.dp)
+        composeRule.onNodeWithContentDescription(text(R.string.replan_action_for, text(R.string.sport_cycling)))
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+        assertEquals(1_000L, openedWith)
+
+        shown.value = record(status = SessionStatus.DONE)
+        composeRule.onNodeWithText(text(R.string.replan_action)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the panel offers today, tomorrow and a calendar date, and explains a refused start (CA2)`() {
+        val ui = mutableStateOf(ReplanUi(form = ReplanForm(ReplanDay.TOMORROW, null, "09:30"), today = today))
+        val days = mutableListOf<ReplanDay>()
+        var time = ""
+        var confirmed = false
+        composeRule.setContent {
+            FuelTheme {
+                SessionRecordContent(
+                    SessionRecordUi(loading = false, record = record()),
+                    replan = ui.value,
+                    replanActions = ReplanActions(
+                        onSelectDay = { days += it },
+                        onTime = { time = it },
+                        onConfirm = { confirmed = true }
+                    )
+                )
+            }
+        }
+        composeRule.onNodeWithText(text(R.string.replan_title)).assertExists()
+        composeRule.onNodeWithText(text(R.string.record_mark_done)).assertDoesNotExist()
+        composeRule.onNodeWithText(text(R.string.replan_tomorrow)).assertIsSelected()
+        composeRule.onNodeWithText(text(R.string.replan_today)).assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(listOf(ReplanDay.TODAY), days)
+        composeRule.onNodeWithText("09:30").performTextReplacement("10:00")
+        assertEquals("10:00", time)
+        composeRule.onNodeWithText(text(R.string.replan_confirm)).assertHeightIsAtLeast(48.dp).performClick()
+        assertTrue(confirmed)
+
+        ui.value = ui.value.copy(
+            form = ReplanForm(ReplanDay.TODAY, null, "10:00"),
+            issue = ReplanIssue.PAST_START,
+            showErrors = true
+        )
+        composeRule.onNodeWithText(text(R.string.replan_error_past)).assertExists()
+    }
+
+    @Test
+    fun `other date opens the Material 3 calendar`() {
+        composeRule.setContent {
+            FuelTheme {
+                SessionRecordContent(
+                    SessionRecordUi(loading = false, record = record()),
+                    replan = ReplanUi(form = ReplanForm(ReplanDay.TOMORROW, null, "09:30"), today = today)
+                )
+            }
+        }
+        composeRule.onNodeWithText(text(R.string.replan_other_date)).assertHeightIsAtLeast(48.dp).performClick()
+        composeRule.onNodeWithText(text(R.string.replan_date_ok)).assertExists().performClick()
+        composeRule.onNodeWithText(text(R.string.replan_date_ok)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `automatic weather and Intervals sessions are explained, a chosen date is shown`() {
+        composeRule.setContent {
+            FuelTheme {
+                SessionRecordContent(
+                    SessionRecordUi(
+                        loading = false,
+                        record = record(weather = WeatherSource.AUTO, origin = SessionOrigin.INTERVALS)
+                    ),
+                    replan = ReplanUi(form = ReplanForm(ReplanDay.OTHER, "2026-12-05", "08:00"), today = today)
+                )
+            }
+        }
+        composeRule.onNodeWithText(text(R.string.replan_weather_auto)).assertExists()
+        composeRule.onNodeWithText(text(R.string.replan_intervals)).assertExists()
+        composeRule.onNodeWithContentDescription(text(R.string.replan_other_date_for, "sam. 5 déc."))
+            .assertIsSelected()
+    }
+
+    @Test
+    fun `the schedule reset confirmation is asked in a dialog`() {
+        var confirmed = false
+        composeRule.setContent {
+            FuelTheme {
+                SessionRecordContent(
+                    SessionRecordUi(loading = false, record = record()),
+                    replan = ReplanUi(
+                        form = ReplanForm(ReplanDay.TOMORROW, null, "09:30"),
+                        today = today,
+                        confirmScheduleReset = true
+                    ),
+                    replanActions = ReplanActions(onConfirmScheduleReset = { confirmed = true })
+                )
+            }
+        }
+        composeRule.onNodeWithText(text(R.string.replan_reset_text)).assertExists()
+        composeRule.onNodeWithText(text(R.string.replan_reset_confirm)).performClick()
+        assertTrue(confirmed)
+    }
+
+    @Test
+    fun `the final message gives the new start, then weather and schedule news`() {
+        val resources = RuntimeEnvironment.getApplication().resources
+        val message = replanDoneMessage(resources, ReplanDone(0L, scheduleReset = true, ReplanWeather.KEPT))
+        assertTrue(message.contains(text(R.string.replan_done_weather_kept)))
+        assertTrue(message.contains(text(R.string.replan_done_schedule_reset)))
+        val plain = replanDoneMessage(resources, ReplanDone(0L, scheduleReset = false, ReplanWeather.NOT_AUTO))
+        assertEquals(text(R.string.replan_done, formatWhen(0L)), plain)
+    }
+}
