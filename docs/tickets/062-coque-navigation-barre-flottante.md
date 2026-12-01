@@ -72,3 +72,26 @@ Restyle du contenu des écrans (063 et suivants).
 - **À trancher (PO / porteur)** : Nouvelle séance, Modifier la séance et Ressenti n'ont pas de confirmation au retour ; avant le 062, seul le changement d'onglet demandait confirmation. Avec la barre masquée, aucune perte par changement d'onglet n'est possible, mais le retour ferme sans demander (comportement inchangé). Faut-il ajouter une confirmation au retour (ticket à part) ?
 - En clair, la pilule (`surfaceContainerHigh` `#F1F2EE` sur fond `#F4F5F0`) se détache surtout par son ombre, que Robolectric ne dessine pas ; à juger sur le S25.
 - Le diff de `FuelApp.kt` est gros surtout par réindentation (le `NavHost` est passé dans une `Box`) : `git diff -w` pour le relire.
+
+## Revue + QA (01/12/2026)
+
+Une seule passe sur `4c2988f` (worktree de revue), `git diff -w` relu en entier ; détail des cas dans `docs/tests.md` § 54.
+
+### Revue de code
+- **Navigation** : `openTab` simplifié correctement (appelé seulement depuis une racine) ; BUG-055 conservé (l'accueil n'est jamais restauré : `saveState = !onHome` ; les autres racines gardent leur état, vérifié par un filtre de l'Historique conservé, QA-NS04). `popIfCurrent` inchangé, couvert par `ProductDuplicateNavigationTest` (retour pendant l'écriture). « + » hors Produits : `navigate(home/new-session)` s'empile sur l'onglet d'origine ; la suite (ravito, horaires, démarrage avec `popUpTo(home)`) reste cohérente. « + » de Produits : drapeau `rememberSaveable` acquitté par la liste, se rouvre à chaque appui (QA-NS03).
+- **BUG-029** : retrait justifié (inatteignable, CA1 le prouve) ; le registre `unsaved`, `TrackUnsaved` et les textes `leave_unsaved_*` partent proprement.
+- **`LocalBottomBarClearance`** : fourni par `RootScreen` sur les 4 racines seulement, 0 ailleurs ; utilisé en marge de fin par les 4 écrans. Hypothèse « encart système déjà retiré par `MainScaffold` » exacte (le `Box` reçoit `innerPadding` et le consomme).
+- **Tests retirés / réécrits** : raisons justes (fonction supprimée par le porteur, Q10 ; dialogue inatteignable). Aucun comportement utile perdu, sauf la protection de saisie au changement d'onglet pour Nouvelle séance, Modifier la séance et Ressenti, qui n'ont pas de confirmation au retour (**état noté pour le PO**, pas un bug du 062 : comportement du retour inchangé).
+- **Hypothèses de la fiche** : marge du bas et zone de gestes, pas de dégradé, clic sémantique dans les tests, `UpcomingTiles.kt` passé sur `SubScreen` (hors liste mais nécessaire au CA7) : acceptées.
+- **Compatibilité** : fusion d'essai avec `develop` (061) sans conflit de code, garde-fou 061 vert sur la fusion ; seul `docs/tests.md` risque un conflit de fin de fichier (§ 50 du 061 et § 54 ajoutés tous deux en fin) : garder les deux. Fusion d'essai avec 058, 059, 060 : sans conflit textuel. Point d'intégration à suivre avec 058 : `FloatingBottomAction` (encarts `navigationBars ∪ ime`) dans l'emplacement `bottomBar` de `SubScreen`, dont le contenu applique déjà `imePadding`.
+- **Corrigé en QA** : `res/drawable/ic_session.xml` supprimé (devenu inutilisé avec le menu « Ajouter », avertissement lint `UnusedResources` ajouté par le 062).
+- Captures `062-*` regardées : barre et « + » corrects en clair, sombre et 200 % ; fin de liste Produits visible au-dessus de la barre ; barre du haut de J sur « À propos ». En clair, la pilule se détache à peine du fond (ombre absente sous Robolectric) : à juger sur le S25.
+
+### QA
+- CA1 : OK. CA2 : OK. CA3 : OK. CA4 : OK (et à 200 % sur 360 dp : libellés entiers, cibles ≥ 48 dp, QA-NS01, mutation du plafond 130 % détectée). CA5 : OK pour profil, ravito, horaires, éditeur ; **Nouvelle séance, Modifier la séance, Ressenti sans protection au retour** (état inchangé, décision PO). CA6 : OK. CA7 : OK (titre long à 200 % passe à la ligne, QA-NS02).
+- Ajouté : `app/src/test/kotlin/app/fuel/ui/NavigationShellQaTest.kt` (QA-NS01 à QA-NS05).
+- Suite complète `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` : verte ; appli 1 086 tests (61 ignorés : captures), 0 échec.
+- Non vérifié : S25 (ombre de la pilule en clair, zone de gestes, retour système, accord du porteur).
+- Bugs : aucun ouvert (BUG-110 et BUG-111 non utilisés).
+
+**Verdict : favorable au merge**, sous réserve de l'essai sur le S25 et de l'accord du porteur ; décision PO à prendre à part sur la protection au retour de Nouvelle séance, Modifier la séance et Ressenti.
