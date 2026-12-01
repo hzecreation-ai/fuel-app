@@ -2169,3 +2169,29 @@ Stratégie :
 - CA6 (démarrage à froid ≤ 2 s sur le S25) : **à faire sur appareil** (`adb shell am start -W -n app.fuel/.MainActivity`, `TotalTime`).
 - Rendu de l'arrondi sur le S25 et en API 28 (émulateur) : non vérifié ici.
 - Les 43 tailles en `sp` écrites en dur (chrono, compte à rebours…) gardent la police du système : hors périmètre (061 et tickets d'écran).
+
+## 50. Garde-fou des valeurs visuelles en dur (061) — revue et QA
+
+Stratégie :
+- règles (JVM) : `VisualTokenRules` appliqué à des textes d'exemple : chaque motif interdit signalé avec fichier et ligne ; aucun faux positif dans les commentaires (ligne, bloc, KDoc, imbriqués), les chaînes (simples, brutes, `\$` échappé, guillemet échappé, caractères `'\''`, `'A'`), les gabarits contenant des chaînes, les identifiants qui contiennent les motifs (`spacing`, `whiteColor`, `fontFamilyName`…) ; le code des gabarits `${…}` reste contrôlé (`VisualTokensGuardTest`, `VisualTokensGuardQaTest`) ;
+- vrai code (mutations manuelles, annulées) : un `16.sp` et un `Color(0xFF…)` ajoutés à `home/HomeScreen.kt` ; l'importation `sp` retirée de `home/UpcomingSection.kt` (exception devenue inutile).
+
+### 50.1 Cas de test
+
+| ID | Vérification | Moyen | Résultat (01/12/2026) |
+|---|---|---|---|
+| Q-061-1 | CA1 : `16.sp`, `1.5.sp`, `20f.sp`, `16 .sp`, `Color(0x…)` (même sur plusieurs lignes), `Color.Black/White`, `Color . White`, `FontFamily(`, importation `unit.sp` (y compris `as`), `PaletteMaterialTheme` signalés avec fichier et ligne | `VisualTokensGuardTest`, `VisualTokensGuardQaTest` | OK |
+| Q-061-2 | CA1 sur le vrai code : `16.sp` + `Color(0xFF112233)` dans `HomeScreen.kt` → échec « `home/HomeScreen.kt:3 : import …sp`, `:645 : 16.sp`, `:646 : Color(0x` » précédé du rappel R1 | mutation manuelle | OK |
+| Q-061-3 | CA2 : commentaires, chaînes, `\$` échappé, guillemets échappés, caractères, gabarits imbriqués, identifiants proches, `dp`, `Color.Unspecified/Transparent`, `…typography.….fontFamily` : rien de signalé | idem | OK |
+| Q-061-4 | Code dans un gabarit `${…}` (chaîne simple ou brute, `if` dans le gabarit) et après un guillemet échappé : signalé | `VisualTokensGuardQaTest` | OK |
+| Q-061-5 | CA3 : `UpcomingSection.kt` sans son importation `sp` → « exception devenue inutile … (ticket 064) » ; fichier renommé ou supprimé → idem (`scanned[it]` nul) | mutation manuelle, lecture | OK |
+| Q-061-6 | Liste d'exceptions = relevé réel (5 fichiers, tickets 063, 064, 067, 070 ; les mêmes que la fiche) | test vert + `grep` | OK |
+| Q-061-7 | Faux négatifs : `TextUnit(…, TextUnitType.Sp)`, `FontFamily.Monospace/Serif/…`, `Color(0X…)` | `VisualTokensGuardQaTest` | **BUG-102** (mineure, corrigé en QA) |
+| Q-061-8 | CA4 : dans `:app:testDebugUnitTest` (tâche `test` de la CI) ; durée 0,25 s + 0,06 s | rapport JUnit | OK |
+| Q-061-9 | `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` | Gradle | OK (voir 50.2) |
+
+### 50.2 Mesures et non vérifié
+- Suite complète : vert : appli 1 112 tests (62 ignorés), données 158 (1 ignoré), moteur 439 ; 0 échec. Lint : 5 avertissements préexistants.
+- Couleurs par composantes (`Color(red = …)`, `Color.Red`…) : contrôlées par `HardcodedColorsGuardTest` (020), pas par ce garde-fou. Importation joker `unit.*` : refusée par ktlint. `.em` et `FontFamily.Default` : permis.
+- Une exception couvre **tout** le fichier : un motif d'un autre type ajouté dans un fichier listé (ex. une couleur dans `LiveSessionScreen.kt`) n'est pas signalé par ce test (la couleur l'est par `HardcodedColorsGuardTest`).
+- Les jetons de marges, écarts et rayons (`FuelDimens`, `FuelShapes`) ne sont pas contrôlés automatiquement (R1 tolère les `dp`).

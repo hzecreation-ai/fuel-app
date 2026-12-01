@@ -156,9 +156,13 @@ internal object VisualTokenRules {
     private val rules = listOf(
         Regex("""\b\d+(?:\.\d+)?[fF]?\s*\.\s*sp\b""") to "taille de texte en dur",
         Regex("""\bimport\s+androidx\.compose\.ui\.unit\.sp\b""") to "taille de texte en dur",
-        Regex("""\bColor\s*\(\s*0x""") to "couleur en dur",
+        // QA 061 (BUG-102) : `TextUnit(16f, TextUnitType.Sp)` contourne `.sp`.
+        Regex("""\bTextUnitType\s*\.\s*Sp\b""") to "taille de texte en dur",
+        Regex("""\bColor\s*\(\s*0[xX]""") to "couleur en dur",
         Regex("""\bColor\s*\.\s*(?:Black|White)\b""") to "couleur en dur",
         Regex("""\bFontFamily\s*\(""") to "police en dur",
+        // QA 061 (BUG-102) : familles génériques du système, hors de la police du thème.
+        Regex("""\bFontFamily\s*\.\s*(?:Monospace|Serif|SansSerif|Cursive)\b""") to "police en dur",
         Regex("""\bPaletteMaterialTheme\b""") to "thème supprimé, ADR 009 J1"
     )
 
