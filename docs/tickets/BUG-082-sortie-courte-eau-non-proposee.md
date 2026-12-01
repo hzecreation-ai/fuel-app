@@ -83,3 +83,40 @@ Règle unique : **c'est la boisson au plan qui décide, plus la durée.**
   2. Horaires : section Hydratation avec « Bidon 1 (250 mL) fini vers 0:55 ».
   3. Démarrer la séance : l'eau affiche une cible et un état, pas « À la soif ». Retirer l'eau du plan d'une autre sortie courte : « À la soif » revient.
   4. La séance du constat (enregistrée en version 5) garde l'ancien comportement tant qu'elle n'est pas modifiée puis réenregistrée.
+
+## Revue et QA (qa, 01/12/2026)
+
+**Verdict : changements demandés** — un défaut dans le nouvel essai « glucides d'abord » (BUG-083, moyenne), à corriger avant le merge. Le reste est conforme ; BUG-084 (faible) est antérieur et peut être traité à part.
+
+### Revue de code
+- **Seuil** : `minDrinkPlanMinutes` et `minHydrationPlanMinutes` à 0 (`CompositionParameters.kt:68`, `ScheduleParameters.kt:41`), `ENGINE_VERSION` = 6 avec sa ligne d'historique (`EngineInfo.kt:36-43`) : conforme à l'ADR 006 (changement de valeur par défaut). Les séances v5 relisent leurs paramètres (60 min) dans `FuelingViewModel`, `ScheduleViewModel` et `LiveReminders.hydrationOf` : composition, horaires, séance en cours et historique suivent la même règle. Vérifié par `FuelingShortSessionQaTest` (v6 : eau proposée, pas de texte ; v5 : pas d'eau, texte gardé).
+- **Essai « glucides d'abord »** (`PlanComposer.kt:300-304`, `406-440`) : lancé seulement si les glucides du plan habituel sont hors zone, avec au moins une boisson ; déterministe (ordre fixe, départage sodium puis unités puis premier essai) ; les plafonds restent ceux des étapes (l'eau après les glucides est bornée à cible glucides + 10 %) ; le stock du 050 est respecté (`!limitReached || refLimit`). Propriétés Q-082-P1 et P2 vertes.
+- **Défaut BUG-083** : `PlanComposer.kt:430` exige toujours ≤ 2 solides par heure, alors que la KDoc (`PlanComposer.kt:68-69`) annonce « sauf s'il n'en a pas plus que la référence ». Sous 30 min, un seul solide dépasse 2 par heure : l'essai est rejeté même quand la référence a autant de solides. Avec les favoris du constat, de 26 à 29 min à la chaleur : ISO ta sodium 250 mL + Gaume (25 g hors zone, 67 mg) au lieu de Protein bar X + EAU 250 mL.
+- **BUG-084** (antérieur, révélé ici) : quand ISO ta met déjà les glucides dans la zone, « eau + barre salée » n'est jamais essayé ; 45 min à la chaleur : ISO ta sodium 500 mL (133 mg) au lieu de EAU 500 mL + Protein bar X (200 mg, cible 479).
+- **Mineur, non bloquant** :
+  - la KDoc de `maxSolidsPerHourForDrinkSwap` (`CompositionParameters.kt:44`) ne parle que de l'échange de boisson de BUG-042, or le paramètre sert aussi à l'essai BUG-082 ;
+  - la fiche dit qu'une séance v5 « garde l'ancienne règle ». C'est vrai pour le seuil, mais l'essai « glucides d'abord » (algorithme, non versionné) s'applique aussi à une séance v5 de 60 min ou plus quand on y relance « Proposer un plan ». C'est conforme à l'ADR 006 (seuls les défauts sont versionnés), mais à formuler ainsi.
+- **Q-042-2 modifié** : légitime. L'essai BUG-082 est un changement voulu ; la nouvelle assertion (glucides entrés dans la zone, eau pas plus loin) est juste. Q-082-P2 la complète (sodium, solides, stock, toutes séances de 60 min ou plus, favoris salés compris).
+- **Affichages** : le texte « Sortie courte… » n'apparaît plus que pour les paramètres v5 ; « À la soif » (015, 016) dépend de `HydrationTrack.planned`, vrai dès qu'une boisson est au plan. Cohérent.
+- Aucune mention d'IA dans les commits ni dans le diff.
+
+### Critères d'acceptation
+| CA | Résultat |
+|---|---|
+| CA1 | OK : `ProposalShortSessionTest` « real case » (Protein bar X + EAU 250 mL, 3 jauges dans la cible, aucune raison) |
+| CA2 | OK : étape eau identique à une sortie longue (pas de 250 mL, plafond, stock) ; raison « aucune boisson » aussi en sortie courte ; texte retiré pour une séance v6 (Q-082-A1) |
+| CA3 | **Partiel** : eau seule quand les glucides sont couverts (45 et 55 min, 30 min à la chaleur) ; KO de 26 à 29 min à la chaleur (BUG-083) ; sodium non optimal quand une boisson sucrée couvre déjà les glucides (BUG-084, antérieur) |
+| CA4 | OK au niveau des modèles et des ViewModels (`LiveSessionModelTest`, `HistoryModelTest`, `ScheduleViewModelTest`) ; non vérifié sur le S25 |
+| CA5 | OK : non-régression verte (BUG-030, BUG-042, 050, 052, propriétés) ; `ENGINE_VERSION` 6. Validation métier PO en attente (voir aussi Q-082-5 : sans favori d'eau, l'eau prime et les glucides et le sodium sortent de leur zone) |
+
+### Tests ajoutés (QA)
+- `engine/.../composition/ProposalShortSessionQaTest.kt` : 20, 30, 45 min (calme et chaleur), sans favori d'eau, seule boisson sucrée à la chaleur, BUG-083 et BUG-084 (`@Disabled`, échouent si réactivés), propriétés Q-082-P1 (plafonds, pas de 250 mL, stock, déterminisme), P2 (jamais pire que develop à partir de 60 min), P3 (sortie courte : eau jamais plus loin de sa cible qu'en v5).
+- `engine/.../composition/LegacyPlanComposerBug082.kt` : copie figée du moteur de develop (1f25359), référence de P2 et P3.
+- `app/.../fueling/FuelingShortSessionQaTest.kt` : sortie de 45 min, Room en mémoire, v6 et v5.
+
+### Exécution
+`./gradlew spotlessCheck lint test assembleDebug :engine:jacocoTestCoverageVerification` : **BUILD SUCCESSFUL**. Moteur 384 tests (2 ignorés : BUG-083, BUG-084), appli 973 (53 ignorés), données 158 (1 ignoré), réseau 70 ; 0 échec. Couverture moteur 98,5 % (15 935 / 16 182 instructions).
+
+### Non vérifié
+- Parcours manuel sur le S25 (composition, horaires « Bidon 1 (250 mL) fini vers… », séance en cours, historique).
+- Captures d'écran d'une sortie courte avec eau.

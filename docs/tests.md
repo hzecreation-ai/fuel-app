@@ -1876,3 +1876,34 @@ Stratégie :
 ### 41.2 Non vérifié
 - Aucun essai sur le S25 (clavier qui s'ouvre ou non au focus du champ « En stock » après « Annuler », défilement réel jusqu'au champ).
 - Mort du processus entre « Annuler » et la prise de focus : `focusStock` n'est pas sauvegardé, le focus est perdu (sans conséquence : le dialogue est fermé, la saisie gardée).
+
+## 42. Eau proposée même en sortie courte (BUG-082) — revue et QA
+
+Stratégie :
+- moteur : cas ciblés avec les favoris exacts du constat (20, 30, 45, 55 min ; calme et chaleur 38 °C / 80 % / gros transpireur ; sans favori d'eau ; seule boisson sucrée) ;
+- propriétés sur 2 500 tirages (graine 8282 ; durées 10 à 59 min et 1 à 5 h ; chaleur extrême jusqu'à 45 °C / 98 % ; stock du 050 sur un tirage sur trois) ; référence « avant » : `LegacyPlanComposerBug082`, copie figée du moteur de develop (1f25359) ;
+- appli : vraie base Room en mémoire, vraie sortie course de 45 min, `FuelingViewModel` (paramètres v6 et v5).
+
+### 42.1 Cas de test
+
+| ID | Vérification | Moyen | Résultat (01/12/2026) |
+|---|---|---|---|
+| Q-082-1 | 20 min au calme : 250 mL dépasse le plafond conseillé (160 mL) ⇒ pas de boisson, raison « eau sous la cible », glucides dans la zone | `ProposalShortSessionQaTest` | OK |
+| Q-082-2 | 30 min au calme : plafond 240 mL < 250 ⇒ Protein bar X seule, raison « eau sous la cible » | `ProposalShortSessionQaTest` | OK |
+| Q-082-3 | 30 min à la chaleur : Protein bar X + EAU 250 mL (2 solides par heure tout juste) | `ProposalShortSessionQaTest` | OK |
+| Q-082-4 | 45 min au calme : Protein bar X + EAU 250 mL, seule raison « eau un peu au-dessus » ; glucides et sodium dans la zone ; déterministe | `ProposalShortSessionQaTest` | OK |
+| Q-082-5 | 55 min sans favori d'eau : la boisson sucrée apporte l'eau (250 mL, dans la cible) ; glucides 25 g / 19 et sodium 67 / 234 hors zone (v5 : barre salée seule, 20 g et 200 mg) — compromis à valider par le PO | `ProposalShortSessionQaTest` | OK (point PO) |
+| Q-082-6 | Seule boisson sucrée, 45 min à la chaleur : 500 mL, 20 g dans la zone, sous le plafond | `ProposalShortSessionQaTest` | OK |
+| Q-082-7 | 26 à 29 min à la chaleur, favoris du constat : attendu Protein bar X + EAU 250 mL | `ProposalShortSessionQaTest` (`@Disabled`) | **KO : BUG-083** (ISO ta sodium 250 mL + Gaume, 25 g, 67 mg) |
+| Q-082-8 | 45 min à la chaleur : attendu EAU 500 mL + Protein bar X (200 mg) | `ProposalShortSessionQaTest` (`@Disabled`) | **KO : BUG-084** (ISO ta sodium 500 mL, 133 mg ; antérieur à BUG-082) |
+| Q-082-P1 | Propriété : glucides ≤ 120 g/h, eau ≤ plafond conseillé (1 200 mL/h sans estimation), sodium ≤ 1 500 mg/h, boissons par pas de 250 mL, stock jamais dépassé ; deux appels ⇒ même plan | `ProposalShortSessionQaTest` | OK |
+| Q-082-P2 | Propriété, ≥ 60 min : plan différent de develop ⇒ glucides restés / entrés dans la zone ou plus proches, eau pas plus loin, sodium pas moins bon, ≤ 2 solides par heure, pas de limite de stock nouvelle | `ProposalShortSessionQaTest` | OK |
+| Q-082-P3 | Propriété, < 60 min : l'eau jamais plus loin de sa cible qu'avec les paramètres v5 ; « aucune boisson en favori » si et seulement si aucune boisson | `ProposalShortSessionQaTest` | OK |
+| Q-082-A1 | Appli, sortie de 45 min récente : EAU 250 mL proposée, pas de texte « Sortie courte… » (`isShortSession` faux), seuil 0 | `FuelingShortSessionQaTest` | OK |
+| Q-082-A2 | Appli, sortie de 45 min enregistrée avec les paramètres v5 : pas d'eau, texte « Sortie courte… » gardé (ADR 006) | `FuelingShortSessionQaTest` | OK |
+| Q-082-9 | Q-042-2 modifié par le développeur : le plan ne change que pour mettre les glucides dans la zone sans éloigner l'eau — légitime (l'essai BUG-082 est voulu) ; Q-082-P2 le complète avec sodium, solides et stock | relecture | OK |
+| Q-082-10 | `spotlessCheck lint test assembleDebug :engine:jacocoTestCoverageVerification` | Gradle | OK : engine 384 tests (2 ignorés : BUG-083, BUG-084), app 973 (53 ignorés), data 158 (1 ignoré), réseau 70 ; 0 échec ; couverture moteur 98,5 % (15 935 / 16 182) |
+
+### 42.2 Non vérifié
+- Aucun essai sur le S25 (parcours manuel de la fiche BUG-082 : composition, horaires, séance en cours, historique).
+- Captures de la composition et de la séance en cours d'une sortie courte avec eau : non faites (les écrans suivent `HydrationTrack.planned`, vérifié au niveau des modèles et des ViewModels).
