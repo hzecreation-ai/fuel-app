@@ -2135,3 +2135,37 @@ Stratégie :
 - Icônes claires de la barre d'état pendant la séance en cours en mode clair (`LiveSessionRoute`, inchangé, sans test JVM) : à voir sur le S25.
 - Écran de démarrage (BUG-098) : non testable en JVM.
 - Hors périmètre, noté au ticket 066 : jauges du Ravito « Sous la cible » en ambre (`tertiary`) et « Dans la cible » en `primary` au lieu de `below` / `inTarget`.
+
+## 49. Thème J : typographie, police, dimensions, formes (057) — revue et QA
+
+Stratégie :
+- jetons (JVM) : valeurs du §1.3 à §1.7 relues une à une contre la spécification (`ThemeJTokensTest`) ;
+- police : fichier comparé à la source officielle (empreinte git et taille de `ofl/googlesansflex` au commit noté dans la fiche), texte de la licence comparé octet par octet à `OFL.txt` ;
+- rendu (Robolectric, graphisme natif) : police, graisse et arrondi visibles (`FontRenderingTest` + planche regardée à l'œil) ;
+- non-troncature à 200 % avec la nouvelle police, sur l'écran le plus étroit (360 dp) : tous les textes de l'accueil, du résultat (16 h, 42 °C, 90 % d'humidité : grands nombres), de la séance en cours (10 h), des réglages et de « À propos » (`ThemeJTextOverflowQaTest`, nouveau) : ni « … », ni débordement de la boîte, ni mot coupé au milieu. Chaque défaut trouvé est comparé à la typographie Material par défaut (état avant 057) pour séparer régression et défaut préexistant.
+
+### 49.1 Cas de test
+
+| ID | Vérification | Moyen | Résultat (01/12/2026) |
+|---|---|---|---|
+| Q-057-1 | CA1 : deux familles du même fichier, `ROND` 0 (texte) / 100 (titres, chiffres), une `Font` par graisse ; `tnum` sur les 8 styles de chiffres, pas sur le texte | `ThemeJTokensTest` | OK |
+| Q-057-2 | CA2 : tailles, interlignes, graisses du §1.3 ; styles non cités alignés ; rien sous 14 sp sauf `labelSmall` (12) | `ThemeJTokensTest`, relecture du tableau | OK |
+| Q-057-3 | CA3 : `FuelDimens` (§1.5, + §1.6), `FuelShapes` (§1.4 sans formes de nutriment), `Shapes` M3 8/10/16/24/36, `FuelMotion` 150/200/300 et échelle 0 ⇒ 0 ms | `ThemeJTokensTest` | OK |
+| Q-057-4 | CA4 : licence dans l'APK (`res/raw`), identique à `OFL.txt` officiel ; section « Police » dans « À propos », liens ≥ 48 dp vers la police et la licence | `AboutFontTest`, `diff` avec la source | OK |
+| Q-057-5 | Police non modifiée : empreinte `1d8d8ae5…`, 3 910 784 octets, identiques à `google/fonts` (commit `fa826bb`) | `git hash-object`, API GitHub | OK |
+| Q-057-6 | CA5 : aucun fichier Gradle modifié ; APK debug après | `git diff --stat`, taille de l'APK | OK (voir 49.2) |
+| Q-057-7 | CA8 : rendu Robolectric (système ≠ 400 ≠ 800 ≠ 800 arrondi) ; planche regardée : police, graisse, arrondi corrects | `FontRenderingTest` | OK |
+| Q-057-8 | Accueil à 200 %, 360 dp : aucun texte abîmé | `ThemeJTextOverflowQaTest` | OK |
+| Q-057-9 | Résultat à 200 %, 360 dp, 16 h et 42 °C (« 18 350 mL au total »…) | `ThemeJTextOverflowQaTest` | OK |
+| Q-057-10 | Réglages et « À propos » (texte de la licence compris) à 200 %, 360 dp | `ThemeJTextOverflowQaTest` | OK |
+| Q-057-11 | Séance en cours à 200 %, 360 et 411 dp | `ThemeJTextOverflowQaTest` (ignoré) | **BUG-100** (« Glucides », « Pause », « Terminer » coupés ; préexistant, même constat sans 057) |
+| Q-057-12 | Tests de mise en page existants avec la nouvelle police (`FeedbackLabelsWrapQaTest`, `PlannedStepButtonsWrapQaTest`, `ScheduleTimelineLayoutQaTest`, `CardButtonLayoutTest`) | Gradle | OK |
+| Q-057-13 | Séparateur de milliers U+202F lisible | capture accueil | **BUG-101** (mineure, à décider au kit 058 à 060) |
+| Q-057-14 | Textes au tutoiement, accessibilité minimale (liens 48 dp), aucune dépendance ajoutée | lecture, `AboutFontTest` | OK |
+| Q-057-15 | `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` | Gradle | voir 49.2 |
+
+### 49.2 Mesures et non vérifié
+- Suite complète : RESULTAT_SUITE.
+- CA6 (démarrage à froid ≤ 2 s sur le S25) : **à faire sur appareil** (`adb shell am start -W -n app.fuel/.MainActivity`, `TotalTime`).
+- Rendu de l'arrondi sur le S25 et en API 28 (émulateur) : non vérifié ici.
+- Les 43 tailles en `sp` écrites en dur (chrono, compte à rebours…) gardent la police du système : hors périmètre (061 et tickets d'écran).

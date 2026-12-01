@@ -80,3 +80,30 @@ Commande : `FUEL_CAPTURES_DIR=docs/captures FUEL_CAPTURES_SUFFIX=apres ./gradlew
 2. Installer l'APK debug : les textes passent en Google Sans Flex, titres arrondis et graisse 800 (« Résultat », « Séances prévues », chiffres des cartes du résultat).
 3. Réglages → À propos → section « Police » : mention, deux liens, texte de la licence.
 4. Réglages du téléphone → taille de police au maximum : les écrans restent lisibles, sans texte tronqué.
+
+## Revue + QA (01/12/2026)
+
+**Verdict : favorable au merge, sous réserve du CA6 et de l'accord du porteur sur le S25** (déjà listés « À faire avant le merge »). Aucun défaut bloquant dans le code du ticket.
+
+### Revue
+- Conforme au §1.3 à §1.7 et à l'ADR 009 J2 : tableau du §1.3 relu ligne à ligne (tailles, interlignes, graisses, `ROND`), §1.4 sans les formes de nutriment, §1.5 complet (+ élévations et dégradé du §1.6), §1.7 (150 / 200 / 300 ms, échelle 0 ⇒ 0 ms). Graisses 600 (lien, unité) et 700 (onglet actif) bien déclarées dans la famille texte.
+- **Police non modifiée** : empreinte git `1d8d8ae5…` et 3 910 784 octets identiques au dépôt `google/fonts` au commit `fa826bb` (vérifié par l'API GitHub). `res/raw/ofl_google_sans_flex.txt` identique à `OFL.txt` officiel (fins de ligne mises à part). `TRADEMARKS.md` du dépôt relu : citer le nom dans « À propos » est permis (aucune affiliation suggérée) ; pas de nom de police réservé dans l'OFL.
+- **API expérimentale** : `@OptIn(ExperimentalTextApi::class)` limité à `FuelFonts.font`, seul appel à `FontVariation.Setting("ROND", …)`. Correct.
+- **Noms `FuelDimens.kt` / `FuelMotion.kt`** : accepté (règle ktlint `filename`) ; les objets gardent les noms de l'ADR.
+- **Espacement des lettres 0 sp** : accepté comme hypothèse ; à confirmer par le designer sur les captures du S25.
+- **`Shapes` M3 alignées 8/10/16/24/36** : accepté. Remarque pour le kit : les champs de saisie Material prennent `extraSmall` (8 dp) alors que le §1.4 dit 16 dp (`radiusBadge`) ; à régler dans le composant de champ (058 à 060), pas en déplaçant `extraSmall` (menus, info-bulles).
+- **Espace fine U+202F** : pas à corriger au 057 (fichier de police intouchable, caractère venu du format de la langue). À traiter au composant de chiffre du kit, décision du designer : **BUG-101** (mineure).
+- **Poids de l'APK +2,67 Mo** (police compressée à 1,8 Mo) : acceptable pour une appli hors ligne. Piste plus tard : réduire le fichier (Latin seul, axes `opsz`, `wdth`, `slnt` figés) diviserait sa taille, mais c'est une version modifiée au sens de l'OFL et des marques Google : décision à part, pas au 057.
+- Remarque sans suite : `FuelTextStyles()` est recréé à chaque recomposition de `FuelTheme`, mais l'égalité de la `data class` évite toute invalidation.
+
+### QA
+- CA1, CA2, CA3 : OK (`ThemeJTokensTest`, relecture des tableaux).
+- CA4 : OK (`AboutFontTest` ; licence comparée à la source).
+- CA5 : OK (aucun fichier Gradle touché ; APK debug après : TAILLE_APK).
+- **CA6 : à faire sur appareil** (S25, démarrage à froid).
+- CA7 : OK, suite complète verte (voir `docs/tests.md` §49). Nouveau test `ThemeJTextOverflowQaTest` : à 200 % en 360 dp, aucun texte tronqué, débordant ou coupé au milieu d'un mot sur l'accueil, le résultat (16 h, 42 °C), les réglages et « À propos ». La séance en cours a des mots coupés (« Glucides », « Pause », « Terminer ») : **BUG-100**, **préexistant** (même constat avec la typographie d'avant 057), test ignoré jusqu'au 067.
+- CA8 : OK, planche regardée : police, graisse 800 et arrondi visibles sous Robolectric.
+
+### Bugs
+- BUG-100 (moyenne, préexistant, au 067) — séance en cours à 200 % : mots coupés.
+- BUG-101 (mineure, designer, au kit 058 à 060) — espace fine des milliers peu visible.
