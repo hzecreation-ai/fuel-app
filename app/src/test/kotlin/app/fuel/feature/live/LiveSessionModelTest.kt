@@ -105,6 +105,24 @@ class LiveSessionModelTest {
         assertEquals(60.0, progress.carbs.target, 1e-9)
     }
 
+    /**
+     * BUG-082 : sortie de 45 min avec 250 mL d'eau au plan (paramètres par défaut, version 6) : l'eau a sa cible et son
+     * état, plus « À la soif ».
+     */
+    @Test
+    fun `short session with a drink in the plan is not by thirst`() {
+        val s = session(startedAt = 0, durationMin = 45)
+        val water = FuelItem("w", 0.0, 0.0, 750.0)
+        val result = HydrationRhythm().plan(listOf(PlanLine(water, 1.0 / 3.0)), 45.0, 10.0)
+        val track = (result as EngineResult.Success).value
+        assertTrue(track.planned)
+        val progress = LiveSessionModel.progress(s, emptyList(), track, 30 * min)
+        assertEquals(250.0 * 30.0 / 45.0, progress.water.realized, 1e-6)
+        assertTrue(progress.water.target > 0.0)
+        assertTrue(progress.water.state != ProgressState.BY_THIRST)
+        assertTrue(progress.sodium.state != ProgressState.BY_THIRST)
+    }
+
     @Test
     fun `tolerance uses the interval given by the reminders source (M3)`() {
         val s = session(startedAt = 0, intervalMin = null)
