@@ -361,44 +361,49 @@
   <circle cx="65.6" cy="222" r="8.5" fill="#C8F03C"/><circle cx="107.2" cy="222" r="8.5" fill="#C8F03C"/><circle cx="148.8" cy="222" r="8.5" fill="#C8F03C"/>
   <path d="M62 222.3l2.5 2.5 4.6-5M103.6 222.3l2.5 2.5 4.6-5M145.2 222.3l2.5 2.5 4.6-5" fill="none" stroke="#0A0C0F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
   <circle cx="190.4" cy="222" r="10" fill="#FFB870" stroke="#000000" stroke-width="3"/>
-  <circle cx="232" cy="222" r="6.5" fill="#000000" stroke="#FFB870" stroke-width="2.5"/><circle cx="273.6" cy="222" r="6.5" fill="#000000" stroke="#FFB870" stroke-width="2.5"/><circle cx="315.2" cy="222" r="6.5" fill="#000000" stroke="#FFB870" stroke-width="2.5"/>
+  <circle cx="232" cy="222" r="6.5" fill="#000000" stroke="#FFB870" stroke-width="2.5"/><circle cx="273.6" cy="222" r="6.5" fill="#000000" stroke="#FFB870" stroke-width="2.5"/>
   <!-- prochaine prise : carte ambre -->
-  <rect x="16" y="244" width="328" height="208" rx="36" fill="#FFB870"/>
-  <text x="36" y="280" font-size="16" class="m" fill="#2B1700">Prochaine prise dans</text>
-  <text x="34" y="358" font-size="70" class="num" fill="#2B1700">7:15</text>
-  <use xlink:href="#p-flower" transform="translate(242,332) scale(.56)" fill="#2B1700"/>
-  <use xlink:href="#i-gel" x="229" y="319" width="26" height="26" color="#FFB870"/>
-  <use xlink:href="#p-arch" transform="translate(302,332) scale(.56)" fill="#2B1700"/>
-  <use xlink:href="#i-bottle" x="289" y="320" width="26" height="26" color="#FFB870"/>
-  <text x="36" y="408" font-size="22" class="hd" fill="#2B1700">Gel + 150 mL d'eau</text>
-  <text x="36" y="434" font-size="15" class="m" fill="#2B1700">25 g de glucides · 100 mg de sodium</text>
+  <rect x="16" y="244" width="328" height="188" rx="36" fill="#FFB870"/>
+  <text x="36" y="278" font-size="16" class="m" fill="#2B1700">Prochaine prise dans</text>
+  <text x="34" y="350" font-size="70" class="num" fill="#2B1700">7:15</text>
+  <use xlink:href="#p-flower" transform="translate(242,326) scale(.56)" fill="#2B1700"/>
+  <use xlink:href="#i-gel" x="229" y="313" width="26" height="26" color="#FFB870"/>
+  <use xlink:href="#p-arch" transform="translate(302,326) scale(.56)" fill="#2B1700"/>
+  <use xlink:href="#i-bottle" x="289" y="314" width="26" height="26" color="#FFB870"/>
+  <text x="36" y="390" font-size="22" class="hd" fill="#2B1700">Gel + 150 mL d'eau</text>
+  <text x="36" y="414" font-size="15" class="m" fill="#2B1700">25 g de glucides · 100 mg de sodium</text>
   <!-- Pris / Sauté -->
-  <rect x="16" y="464" width="160" height="76" rx="38" fill="#C8F03C"/>
-  <use xlink:href="#i-check" x="48" y="488" width="28" height="28" color="#0A0C0F"/>
-  <text x="88" y="511" font-size="26" class="hd" fill="#0A0C0F">Pris</text>
-  <rect x="184" y="464" width="160" height="76" rx="24" fill="none" stroke="#A0A8B0" stroke-width="2"/>
-  <text x="264" y="511" font-size="24" text-anchor="middle" class="hd" fill="#F5F7F5">Sauté</text>
-  <!-- réalisé / cible -->
-  <text x="20" y="570" font-size="14" fill="#A0A8B0">Réalisé / cible à 1:12</text>
-  <use xlink:href="#p-flower" transform="translate(38,604) scale(.36)" fill="#5BE38A"/>
-  <use xlink:href="#i-check" x="29" y="595" width="18" height="18" color="#0A0C0F"/>
-  <text x="66" y="602" font-size="16" class="m" fill="#F5F7F5">Glucides</text>
-  <text x="258" y="602" font-size="26" text-anchor="end" class="num" fill="#F5F7F5">75<tspan font-size="15" class="u" fill="#A0A8B0"> / 91 g</tspan></text>
-  <text x="340" y="602" font-size="15" text-anchor="end" class="b" fill="#5BE38A">OK</text>
-  <rect x="66" y="612" width="274" height="8" rx="4" fill="#2A3037"/><rect x="66" y="612" width="226" height="8" rx="4" fill="#5BE38A"/>
-  <use xlink:href="#p-gem" transform="translate(38,654) scale(.36)" fill="#FFE066"/>
-  <use xlink:href="#i-down" x="29" y="645" width="18" height="18" color="#0A0C0F"/>
-  <text x="66" y="652" font-size="16" class="m" fill="#F5F7F5">Sodium</text>
-  <text x="258" y="652" font-size="26" text-anchor="end" class="num" fill="#F5F7F5">350<tspan font-size="15" class="u" fill="#A0A8B0"> / 606 mg</tspan></text>
-  <text x="340" y="652" font-size="15" text-anchor="end" class="b" fill="#FFE066">En retard</text>
-  <rect x="66" y="662" width="274" height="8" rx="4" fill="#2A3037"/><rect x="66" y="662" width="158" height="8" rx="4" fill="#FFE066"/>
-  <!-- Pause / Terminer -->
-  <path d="M44 694H166A10 10 0 0 1 176 704V740A10 10 0 0 1 166 750H44A28 28 0 0 1 16 722A28 28 0 0 1 44 694Z" fill="#1E2329"/>
-  <use xlink:href="#i-pause" x="56" y="712" width="20" height="20" color="#F5F7F5"/>
-  <text x="84" y="728" font-size="18" class="hd" fill="#F5F7F5">Pause</text>
-  <path d="M194 694H316A28 28 0 0 1 344 722A28 28 0 0 1 316 750H194A10 10 0 0 1 184 740V704A10 10 0 0 1 194 694Z" fill="none" stroke="#FF7A6E" stroke-width="2"/>
-  <text x="264" y="728" font-size="18" text-anchor="middle" class="hd" fill="#FF7A6E">Terminer</text>
-  <text x="264" y="769" font-size="14" text-anchor="middle" fill="#A0A8B0">Maintenir 1 s</text>
+  <rect x="16" y="444" width="160" height="76" rx="38" fill="#C8F03C"/>
+  <use xlink:href="#i-check" x="48" y="468" width="28" height="28" color="#0A0C0F"/>
+  <text x="88" y="491" font-size="26" class="hd" fill="#0A0C0F">Pris</text>
+  <rect x="184" y="444" width="160" height="76" rx="24" fill="none" stroke="#A0A8B0" stroke-width="2"/>
+  <text x="264" y="491" font-size="24" text-anchor="middle" class="hd" fill="#F5F7F5">Sauté</text>
+  <!-- réalisé / cible : forme = nutriment, couleur + icône + mot = état -->
+  <text x="20" y="548" font-size="14" fill="#A0A8B0">Réalisé / cible à 1:12</text>
+  <use xlink:href="#p-flower" transform="translate(36,578) scale(.32)" fill="#5BE38A"/>
+  <use xlink:href="#i-check" x="28" y="570" width="16" height="16" color="#0A0C0F"/>
+  <text x="62" y="577" font-size="16" class="m" fill="#F5F7F5">Glucides</text>
+  <text x="258" y="577" font-size="24" text-anchor="end" class="num" fill="#F5F7F5">75<tspan font-size="14" class="u" fill="#A0A8B0"> / 91 g</tspan></text>
+  <text x="340" y="577" font-size="15" text-anchor="end" class="b" fill="#5BE38A">OK</text>
+  <rect x="62" y="586" width="278" height="8" rx="4" fill="#2A3037"/><rect x="62" y="586" width="229" height="8" rx="4" fill="#5BE38A"/>
+  <use xlink:href="#p-arch" transform="translate(36,618) scale(.32)" fill="#2A3037"/>
+  <text x="62" y="623" font-size="16" class="m" fill="#F5F7F5">Eau</text>
+  <text x="340" y="623" font-size="15" text-anchor="end" fill="#A0A8B0">À la soif</text>
+  <use xlink:href="#p-gem" transform="translate(36,656) scale(.32)" fill="#FFE066"/>
+  <use xlink:href="#i-down" x="28" y="648" width="16" height="16" color="#0A0C0F"/>
+  <text x="62" y="655" font-size="16" class="m" fill="#F5F7F5">Sodium</text>
+  <text x="258" y="655" font-size="24" text-anchor="end" class="num" fill="#F5F7F5">350<tspan font-size="14" class="u" fill="#A0A8B0"> / 606 mg</tspan></text>
+  <text x="340" y="655" font-size="15" text-anchor="end" class="b" fill="#FFE066">En retard</text>
+  <rect x="62" y="664" width="278" height="8" rx="4" fill="#2A3037"/><rect x="62" y="664" width="161" height="8" rx="4" fill="#FFE066"/>
+  <!-- Pause / Prises / Terminer -->
+  <path d="M44 694H106A10 10 0 0 1 116 704V740A10 10 0 0 1 106 750H44A28 28 0 0 1 16 722A28 28 0 0 1 44 694Z" fill="#1E2329"/>
+  <use xlink:href="#i-pause" x="29" y="713" width="18" height="18" color="#F5F7F5"/>
+  <text x="51" y="728" font-size="17" class="hd" fill="#F5F7F5">Pause</text>
+  <rect x="124" y="694" width="104" height="56" rx="10" fill="#1E2329"/>
+  <text x="176" y="728" font-size="17" text-anchor="middle" class="hd" fill="#F5F7F5">Prises</text>
+  <path d="M246 694H316A28 28 0 0 1 344 722A28 28 0 0 1 316 750H246A10 10 0 0 1 236 740V704A10 10 0 0 1 246 694Z" fill="none" stroke="#FF7A6E" stroke-width="2"/>
+  <text x="290" y="728" font-size="17" text-anchor="middle" class="hd" fill="#FF7A6E">Terminer</text>
+  <text x="290" y="769" font-size="14" text-anchor="middle" fill="#A0A8B0">Maintenir 1 s</text>
 </g><rect width="360" height="780" rx="30" fill="none" stroke="#3A3F45" stroke-width="2"/></g>
 
 <g font-size="15" fill="#1A1D21" font-weight="700">
@@ -409,5 +414,5 @@
   <text x="1770" y="904" text-anchor="middle">5 · Séance en cours — toujours noir</text>
 </g>
 <text x="30" y="928" font-size="13" fill="#3A4048">Forme = nutriment (fleur, arche, gemme). Couleur = état. Citron = action. Ambre = ravito et prochaine prise. Police : Google Sans Flex (OFL), chiffres tabulaires arrondis, repli Segoe UI / Roboto. Valeurs d'exemple communes. Détails : 024-direction-j-expressif.md.</text>
-<text x="1950" y="928" font-size="12" text-anchor="end" fill="#8A9098">v5</text>
+<text x="1950" y="928" font-size="12" text-anchor="end" fill="#8A9098">v6</text>
 </svg>
