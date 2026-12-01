@@ -106,3 +106,6 @@ Verdict : **à corriger avant le merge** (un bug majeur, BUG-104) ; le reste est
 - Tests ajoutés : `NutrientKitQaTest` (8, JVM), `NutrientKitComposeQaTest` (7 dont 2 ignorés pour BUG-104), variante 130 % du catalogue (`NutrientKitCaptureTest`).
 - Non vérifié : rendu et animation sur le S25, accord du porteur sur les captures avant / après.
 - Build : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` vert (appli 1 145 tests dont 67 ignorés, données 158, moteur 439, 0 échec). Fusion avec develop (061) : aucun conflit de code ; conflit textuel attendu en fin de `docs/tests.md` (§50 de develop et §51 ici) : garder les deux sections dans l'ordre.
+
+### Correction de BUG-104 (développeur, 01/12/2026)
+Jauge en ligne dès 115 % de police, ou dès qu'une valeur ne tient pas dans la forme (mesure du chiffre à sa plus petite taille et de « / cible unité ») ; pastille d'état décalée hors du coin et contenu descendu : plus de recouvrement avec le chiffre. Tests `@Ignore` réactivés (attendus adaptés à la décision) et cas 100 / 110 / 115 % ajoutés. Détail dans `docs/tickets/BUG-104-jauge-cible-coupee-police-130.md`.

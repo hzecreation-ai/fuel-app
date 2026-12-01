@@ -56,8 +56,19 @@ object NutrientKit {
         else -> GaugeVisual(level = level(realized, target), overflow = state == GaugeState.Above)
     }
 
-    /** Vrai si la police du téléphone dépasse 130 % : badges et jauges passent en présentation en ligne. */
+    /** Vrai si la police du téléphone dépasse 130 % : les badges passent en présentation en ligne. */
     fun usesInlineLayout(fontScale: Float): Boolean = fontScale > INLINE_FONT_SCALE
+
+    /**
+     * BUG-104 (décision du chef de projet, délégation du porteur, 01/12/2026) : la jauge passe en ligne dès 115 % de
+     * police ; entre 115 et 130 %, « / cible unité » ne tenait plus dans la forme de 100 dp.
+     */
+    const val GAUGE_INLINE_FONT_SCALE: Float = 1.15f
+
+    /** Vrai si la jauge passe en présentation en ligne (dès 115 %, à l'arrondi de l'échelle près). */
+    fun usesGaugeInlineLayout(fontScale: Float): Boolean = fontScale >= GAUGE_INLINE_FONT_SCALE - SCALE_EPSILON
+
+    private const val SCALE_EPSILON: Float = 0.001f
 
     /**
      * BUG-101 : dans Google Sans Flex, l'espace fine des milliers se voit à peine (« 1 500 » lu « 1500 »). Les

@@ -62,6 +62,18 @@ class NutrientKitTest {
         assertTrue(NutrientKit.usesInlineLayout(2f))
     }
 
+    @Test
+    fun `gauges go inline from 115 percent font scale (BUG-104)`() {
+        assertFalse(NutrientKit.usesGaugeInlineLayout(1f))
+        assertFalse(NutrientKit.usesGaugeInlineLayout(1.1f))
+        assertTrue(NutrientKit.usesGaugeInlineLayout(1.15f))
+        assertTrue(NutrientKit.usesGaugeInlineLayout(1.1499999f))
+        assertTrue(NutrientKit.usesGaugeInlineLayout(1.3f))
+        assertTrue(NutrientKit.usesGaugeInlineLayout(2f))
+        // Les badges gardent leur seuil de 130 %.
+        assertFalse(NutrientKit.usesInlineLayout(1.15f))
+    }
+
     // BUG-101 : espace des milliers visible dans les chiffres du kit.
 
     @Test

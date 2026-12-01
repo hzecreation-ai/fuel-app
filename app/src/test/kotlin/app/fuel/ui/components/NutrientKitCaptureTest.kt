@@ -66,7 +66,7 @@ class NutrientKitCaptureTest {
         LIGHT_200("clair-200", false, 2f),
         DARK_200("sombre-200", true, 2f),
 
-        // QA 059 : dernière échelle où le chiffre reste dans la forme (débords contre les bords de la forme).
+        // QA 059 et BUG-104 : badges encore dans la forme, jauges déjà en ligne (dès 115 %).
         LIGHT_130("clair-130", false, 1.3f)
     }
 
@@ -211,7 +211,7 @@ class NutrientKitCaptureTest {
                     "150 mg de trop"
                 )
             }
-            if (LocalDensity.current.fontScale > NutrientKit.INLINE_FONT_SCALE) {
+            if (NutrientKit.usesGaugeInlineLayout(LocalDensity.current.fontScale)) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { gauges() }
             } else {
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) { gauges() }

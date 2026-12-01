@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,7 +33,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import app.fuel.R
@@ -47,8 +50,9 @@ import app.fuel.ui.theme.LocalFuelPalette
  * 100 % ([NutrientKit.level]). Dedans : le chiffre et « / cible », dessinés deux fois et découpés au niveau pour
  * rester lisibles sur la partie pleine comme sur la partie vide. En haut à droite : l'icône de l'état. Dessous : le
  * nom du nutriment et la phrase d'état. À l'état `Above`, la forme à 115 % déborde derrière (liseré).
- * Le niveau monte ou descend en 300 ms, sans animation si « Supprimer les animations » est actif. Au-delà de 130 %
- * de police : une ligne (jauge 56 sans texte, nom, « 1 000 / 1 500 mL », phrase d'état).
+ * Le niveau monte ou descend en 300 ms, sans animation si « Supprimer les animations » est actif. Dès 115 % de police
+ * (BUG-104 ; 130 % pour les badges), ou si une valeur ne tient pas dans la forme : une ligne (jauge 56 sans texte, nom,
+ * « 1 000 / 1 500 mL », phrase d'état).
  *
  * @param value réalisé, mis en forme par l'appelant (ex. « 1 000 »).
  * @param targetValue cible, mise en forme par l'appelant (ex. « 1 500 »).
@@ -82,8 +86,11 @@ fun ShapeGauge(
     val figure = NutrientKit.widenThousands(value)
     val targetFigure = NutrientKit.widenThousands(targetValue)
     val name = stringResource(nutrient.labelRes())
-
-    if (NutrientKit.usesInlineLayout(LocalDensity.current.fontScale)) {
+    val targetLine = stringResource(R.string.gauge_target, targetFigure, unit)
+    // BUG-104 : en ligne dès 115 % de police, ou dès que le chiffre (à sa plus petite taille) ou « / cible unité » ne
+    // tient pas dans la forme (ex. cible à 5 chiffres) : jamais de valeur rognée par la forme.
+    val fitsInShape = rememberFitsInShape(figure, targetLine)
+    if (NutrientKit.usesGaugeInlineLayout(LocalDensity.current.fontScale) || !fitsInShape) {
         Row(
             modifier = modifier,
             verticalAlignment = Alignment.CenterVertically,
@@ -111,9 +118,17 @@ fun ShapeGauge(
     Column(modifier = modifier.width(FuelDimens.gauge), horizontalAlignment = Alignment.CenterHorizontally) {
         Box {
             GaugeShape(nutrient, FuelDimens.gauge, level, visual.overflow, colors) { color ->
-                GaugeFigures(figure, targetFigure, unit, color)
+                GaugeFigures(figure, targetLine, color)
             }
-            if (state != GaugeState.Empty) StateDot(state, Modifier.align(Alignment.TopEnd))
+            // Pastille à cheval sur le coin (rendu J), décalée vers l'extérieur pour ne pas toucher le chiffre.
+            if (state != GaugeState.Empty) {
+                StateDot(
+                    state,
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = STATE_DOT_OUTSET, y = -STATE_DOT_OUTSET)
+                )
+            }
         }
         Text(
             text = name,
@@ -186,23 +201,56 @@ private fun GaugeShape(
     }
 }
 
-/** Chiffre du réalisé et « / cible unité » dessous. */
+/**
+ * Chiffre du réalisé et « / cible unité » dessous, descendus de [FIGURES_TOP_SHIFT] pour laisser de l'air sous la
+ * pastille d'état.
+ */
 @Composable
-private fun GaugeFigures(figure: String, targetFigure: String, unit: String, color: Color) {
+private fun GaugeFigures(figure: String, targetLine: String, color: Color) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.padding(horizontal = FuelDimens.targetGap)
+        modifier = Modifier.padding(start = FIGURES_SIDE, end = FIGURES_SIDE, top = FIGURES_TOP_SHIFT)
     ) {
         FitFigure(figure, FuelTheme.textStyles.figureSmall, color)
         Text(
-            text = stringResource(R.string.gauge_target, targetFigure, unit),
-            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+            text = targetLine,
+            style = targetLineStyle(),
             color = color,
             maxLines = 1,
             softWrap = false
         )
     }
 }
+
+@Composable
+private fun targetLineStyle(): TextStyle = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold)
+
+/**
+ * Le chiffre à sa plus petite taille (`figureDay`, celle où `FitFigure` s'arrête de réduire) et la ligne « / cible
+ * unité » (taille fixe, plancher de 14 sp du §1.3) tiennent-ils dans la largeur utile de la forme ?
+ */
+@Composable
+private fun rememberFitsInShape(figure: String, targetLine: String): Boolean {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val figureStyle = FuelTheme.textStyles.figureDay
+    val targetStyle = targetLineStyle()
+    return remember(figure, targetLine, density, figureStyle, targetStyle) {
+        val usable = with(density) { (FuelDimens.gauge - FIGURES_SIDE * 2).roundToPx() }
+        fun width(text: String, style: TextStyle) =
+            measurer.measure(text, style, softWrap = false, maxLines = 1, density = density).size.width
+        width(figure, figureStyle) <= usable && width(targetLine, targetStyle) <= usable
+    }
+}
+
+/** Marge intérieure de chaque côté du contenu d'une jauge (le contour se resserre près des bords). */
+private val FIGURES_SIDE = FuelDimens.targetGap
+
+/** Décalage du contenu vers le bas, sous la pastille d'état. */
+private val FIGURES_TOP_SHIFT = FuelDimens.targetGap
+
+/** Décalage de la pastille d'état vers l'extérieur du coin haut droit. */
+private val STATE_DOT_OUTSET = FuelDimens.targetGap
 
 /** Échelle d'animation du système : 0 si « Supprimer les animations » est actif (§1.7). */
 @Composable

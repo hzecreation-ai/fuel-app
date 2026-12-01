@@ -22,9 +22,9 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import app.fuel.R
 import app.fuel.engine.composition.Nutrient
+import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.FuelTheme
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,9 +34,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * QA du ticket 059 (docs/tests.md §51) : cas limites des badges et jauges en Compose. Police à 130 % (dernière échelle
- * où le chiffre reste dans la forme), très longues valeurs (ultra de 24 h), valeurs à 200 % qui passent à la ligne
- * sans couper un nombre, badge d'état sans état.
+ * QA du ticket 059 (docs/tests.md §51) : cas limites des badges et jauges en Compose. Police à 110, 115 et 130 %
+ * (BUG-104 : jauge en ligne dès 115 %, badges dans la forme jusqu'à 130 %), très longues valeurs (ultra de 24 h),
+ * valeurs à 200 % qui passent à la ligne sans couper un nombre, badge d'état sans état.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -109,45 +109,95 @@ class NutrientKitComposeQaTest {
         }
     }
 
-    @Ignore("BUG-104 : « / cible unité » coupée dans la jauge entre 100 et 130 % de police")
+    @Composable
+    private fun OrdinaryGauges() {
+        ShapeGauge(Nutrient.WATER, 1_000.0, 1_500.0, GaugeState.Below, "1${N}000", "1${N}500", "mL", "Manque 500${W}mL")
+        ShapeGauge(
+            Nutrient.SODIUM,
+            1_400.0,
+            1_250.0,
+            GaugeState.Above,
+            "1${N}400",
+            "1${N}250",
+            "mg",
+            "150${W}mg de trop"
+        )
+    }
+
+    /** BUG-104 : à 130 %, la jauge est en ligne (dès 115 %) et sa cible reste entière. */
     @Test
     fun `at 130 percent ordinary gauge targets are not cut`() {
-        show(1.3f) {
-            Row {
-                ShapeGauge(
-                    Nutrient.WATER,
-                    1_000.0,
-                    1_500.0,
-                    GaugeState.Below,
-                    "1${N}000",
-                    "1${N}500",
-                    "mL",
-                    "Manque 500${W}mL"
-                )
-                ShapeGauge(
-                    Nutrient.SODIUM,
-                    1_400.0,
-                    1_250.0,
-                    GaugeState.Above,
-                    "1${N}400",
-                    "1${N}250",
-                    "mg",
-                    "150${W}mg de trop"
-                )
-            }
-        }
-        composeRule.onNodeWithText(text(R.string.gauge_target, "1${W}500", "mL")).assertIsDisplayed()
+        show(1.3f) { Column { OrdinaryGauges() } }
+        composeRule.onNodeWithText(text(R.string.gauge_inline_values, "1${W}000", "1${W}500", "mL")).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.gauge_inline_values, "1${W}400", "1${W}250", "mg")).assertIsDisplayed()
+        composeRule.onAllNodesWithText(text(R.string.gauge_target, "1${W}500", "mL")).assertCountEquals(0)
         assertNoDefect()
     }
 
-    @Ignore("BUG-104 : « / cible unité » coupée dans la jauge entre 100 et 130 % de police")
+    /** BUG-104 : à 130 %, les valeurs d'ultra restent entières (présentation en ligne, jauges empilées). */
     @Test
-    fun `at 130 percent gauges keep figures inside the shape without overflow`() {
-        show(1.3f) { LongGauges() }
-        // Encore dans la forme : pastilles d'état présentes, pas de texte « en ligne ».
+    fun `at 130 percent long gauges stay whole without overflow`() {
+        show(1.3f) { LongGauges(inRow = false) }
         composeRule.onNodeWithContentDescription(text(R.string.gauge_state_above)).assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.gauge_target, "18${W}000", "mL")).assertIsDisplayed()
-        composeRule.onNodeWithText("12${W}500").assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.gauge_inline_values, "12${W}500", "18${W}000", "mL"))
+            .assertIsDisplayed()
+        assertNoDefect()
+    }
+
+    /** BUG-104 : la bascule de la jauge se fait dès 115 % (les badges gardent 130 %). */
+    @Test
+    fun `at 115 percent gauges go inline`() {
+        show(1.15f) { Column { OrdinaryGauges() } }
+        composeRule.onNodeWithText(text(R.string.gauge_inline_values, "1${W}000", "1${W}500", "mL")).assertIsDisplayed()
+        assertNoDefect()
+    }
+
+    /**
+     * BUG-104 : sous 115 %, la jauge reste dans la forme ; la cible est entière et la pastille d'état ne touche pas le
+     * chiffre (aucun recouvrement de leurs boîtes).
+     */
+    @Test
+    fun `at 100 percent targets fit in the shape and the state dot keeps clear of the figure`() =
+        assertInShapeWithClearDot(1f)
+
+    @Test
+    fun `at 110 percent targets fit in the shape and the state dot keeps clear of the figure`() =
+        assertInShapeWithClearDot(1.1f)
+
+    private fun assertInShapeWithClearDot(scale: Float) {
+        show(scale) { Row { OrdinaryGauges() } }
+        composeRule.onNodeWithText(text(R.string.gauge_target, "1${W}500", "mL")).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.gauge_target, "1${W}250", "mg")).assertIsDisplayed()
+        // La description est portée par l'icône (16 dp) : on reprend la pastille entière (28 dp) autour.
+        val icon = composeRule.onNodeWithContentDescription(text(R.string.gauge_state_above))
+            .fetchSemanticsNode().boundsInRoot
+        val dot = with(composeRule.density) {
+            icon.inflate(((FuelDimens.statusPillHeight - FuelDimens.iconInPill) / 2).toPx())
+        }
+        val figure = composeRule.onNodeWithText("1${W}400").fetchSemanticsNode().boundsInRoot
+        assertTrue("pastille sur le chiffre à $scale : $dot / $figure", !dot.overlaps(figure))
+        assertNoDefect()
+    }
+
+    /** BUG-104 : une cible qui ne tient pas dans la forme (ici 6 chiffres) fait passer la jauge en ligne. */
+    @Test
+    fun `a target too wide for the shape goes inline at 100 percent`() {
+        show(1f) {
+            Row {
+                ShapeGauge(
+                    Nutrient.WATER,
+                    12_500.0,
+                    180_000.0,
+                    GaugeState.Below,
+                    "12${N}500",
+                    "180${N}000",
+                    "mL",
+                    "Manque beaucoup"
+                )
+            }
+        }
+        composeRule.onNodeWithText(text(R.string.gauge_inline_values, "12${W}500", "180${W}000", "mL"))
+            .assertIsDisplayed()
         assertNoDefect()
     }
 
