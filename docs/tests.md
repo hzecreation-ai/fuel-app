@@ -1817,27 +1817,62 @@ Stratégie :
 
 ## 40. Proposition limitée au stock (050) — revue et QA
 
+> Mise à jour du ticket 052 (01/12/2026) : le motif `STOCK_INSUFFICIENT`, la liste des produits en cause (`stockShortItemIds`, `stockShortNames`) et leurs textes sont **retirés**. Quand le stock seul empêche d'atteindre une cible, la raison habituelle du nutriment (devenue fausse) reste masquée et aucun message n'est ajouté : les jauges suffisent. Les lignes ci-dessous décrivent le comportement actuel ; voir aussi § 41.
+
 Stratégie :
 - moteur : cas ciblés et propriétés sur 1 200 tirages (graine 5050) où **tous** les produits peuvent avoir un stock, boissons et pastilles comprises, en demi-unités ;
-- appli : vraie base Room en mémoire et vraie séance vélo de 2 h (cibles glucides, eau, sodium) ; captures Robolectric du motif.
+- appli : vraie base Room en mémoire et vraie séance vélo de 2 h (cibles glucides, eau, sodium) ; captures Robolectric de la proposition.
 
 ### 40.1 Cas de test
 
 | ID | Vérification | Moyen | Résultat (01/12/2026) |
 |---|---|---|---|
-| Q-050-1 | Gel, barre, pastille tous à 0 : plan vide, `STOCK_INSUFFICIENT` en tête, pas de raison glucides, 3 produits cités dans l'ordre ; « aucune boisson » et « sodium sous la cible » (vraie aussi sans limite : 600 mg sur 765) gardées | `ProposalStockQaTest` | OK |
-| Q-050-1b | Barre salée en stock 2, pastille à 0 (le plan sans limite dépasse la cible sodium) : motif stock attendu, pas de raison sodium fausse | `ProposalStockQaTest` | OK (BUG-080 corrigé) |
-| Q-050-2 | Solides épuisés, boisson non suivie : la boisson reste, n'est jamais citée | `ProposalStockQaTest` | OK |
-| Q-050-3 | Pastille suivie (stock 1, 1,9, 0) : jamais au-delà, glucides et eau inchangés, pastille citée | `ProposalStockQaTest` | OK |
+| Q-050-1 | Gel, barre, pastille tous à 0 : plan vide, pas de raison glucides (fausse) ; seules « aucune boisson » et « sodium sous la cible » (vraie aussi sans limite : 600 mg sur 765) restent | `ProposalStockQaTest` | OK (052) |
+| Q-050-1b | Barre salée en stock 2, pastille à 0 (le plan sans limite dépasse la cible sodium) : pas de raison sodium fausse, seule « aucune boisson » reste ; même chose tout à 0 | `ProposalStockQaTest` | OK (BUG-080 corrigé ; 052 sans motif) |
+| Q-050-2 | Solides épuisés, boisson non suivie : la boisson reste ; pas de raison glucides fausse | `ProposalStockQaTest` | OK (052) |
+| Q-050-3 | Pastille suivie (stock 1, 1,9, 0) : jamais au-delà, glucides et eau inchangés ; épuisée : ni « aucun favori salé », ni raison sodium fausse si le plan sans limite atteint la zone | `ProposalStockQaTest` | OK (052) |
 | Q-050-4 | Plan mixte gel limité à 2 + boisson sans limite | `ProposalStockQaTest` | OK |
 | Q-050-5 | Propriété : stock jamais dépassé (boissons et pastilles comprises), unités entières pour les solides | `ProposalStockQaTest` | OK |
-| Q-050-6 | Propriété : motif stock toujours en tête, sans doublon ; un nutriment sous la cible a toujours une raison ; une raison retirée l'est seulement si le plan sans limite atteint la zone | `ProposalStockQaTest` | OK |
-| Q-050-7 | Appli : pastille suivie (stock 1 puis 1,9) : 1 pastille, motif et nom cités, stock inchangé après proposition | `FuelingStockProposalQaTest` | OK |
-| Q-050-8 | Appli : gel en stock 2 + boisson (stock saisi ignoré à l'enregistrement) : gel × 2, boisson complète, jamais citée, stock inchangé | `FuelingStockProposalQaTest` | OK |
-| Q-050-9 | Appli : 3 favoris à 0 : plan vide, 3 noms joints « A, B et C », effacés par « Réinitialiser » | `FuelingStockProposalQaTest` | OK |
-| Q-050-10 | Capture : motif à 3 noms longs, 100 % / 200 %, clair / sombre | `FuelingStockCaptureTest` (`FUEL_CAPTURES_DIR`) | OK (retour à la ligne correct) |
+| Q-050-6 | Propriété : raisons sans doublon ; un nutriment sous la cible sans raison habituelle l'est à cause du stock seul (le plan sans limite atteint la zone) | `ProposalStockQaTest` | OK (052) |
+| Q-050-7 | Appli : pastille suivie (stock 1 puis 1,9) : 1 pastille, aucun texte de raison ne contient « stock », stock inchangé après proposition | `FuelingStockProposalQaTest` | OK (052) |
+| Q-050-8 | Appli : gel en stock 2 + boisson (stock saisi ignoré à l'enregistrement) : gel × 2, boisson complète, aucun texte de stock, stock inchangé | `FuelingStockProposalQaTest` | OK (052) |
+| Q-050-9 | Appli : 3 favoris à 0 : plan vide, pas de raison glucides, « aucune boisson » gardée, aucun texte de stock ; « Réinitialiser » efface les raisons | `FuelingStockProposalQaTest` | OK (052) |
+| Q-050-10 | Capture : 3 produits épuisés aux noms longs, 100 % / 200 %, clair / sombre ; depuis 052 `052-proposition-sans-message-stock-*.png`, sans motif stock | `FuelingStockCaptureTest` (`FUEL_CAPTURES_DIR`) | OK (052) |
 | Q-050-11 | `spotlessCheck lint test assembleDebug :engine:jacocoTestCoverageVerification` | Gradle | OK : engine 363 tests (1 ignoré), app 949 (52 ignorés), 0 échec ; couverture 98,5 % |
 
 ### 40.2 Non vérifié
 - Aucun essai sur le S25.
-- Élision « de » / « d' » devant un nom à voyelle (BUG-081) : corrigée par une formulation sans élision (« produits en cause : … »), vérifiée par `FuelingViewModelTest`.
+- Élision « de » / « d' » devant un nom à voyelle (BUG-081) : sans objet depuis le ticket 052 (texte supprimé).
+
+## 41. Pas de message de stock, rappel de saisie du stock à la création (052) — revue et QA
+
+Stratégie :
+- moteur : `ProposalStockTest` et `ProposalStockQaTest` (§ 40) revus : plus aucun motif stock, raison fausse masquée (BUG-080), raisons hors stock gardées, stock jamais dépassé ;
+- appli, proposition : aucun texte de raison ne contient « stock » (vraie base Room, séance vélo 2 h) ;
+- appli, éditeur : ViewModel (`SavedStateHandle`, Room en mémoire) et écran Compose sous Robolectric ; captures du dialogue.
+
+### 41.1 Cas de test
+
+| ID | Vérification | Moyen | Résultat (01/12/2026) |
+|---|---|---|---|
+| Q-052-0a | CA1 : `STOCK_INSUFFICIENT`, `stockShortItemIds`, `stockShortNames`, `joinNames`, `proposal_issue_stock_insufficient*`, `list_and` absents du code et des ressources | recherche dans `*.kt` / `*.xml` | OK |
+| Q-052-0b | CA1/CA2 : stock seul en cause ⇒ aucune raison (« an unreachable target because of stock shows no reason ») ; plafond 120 g/h ⇒ raisons gardées ; sodium vrai sans limite ⇒ gardé | `ProposalStockTest`, `ProposalStockQaTest` | OK |
+| Q-052-0c | CA2 : propriétés P-050-1/2, Q-050-5 (stock jamais dépassé, stock vide et boissons sans limite) inchangées ; P-050-3 : plan identique au plan libre ⇒ mêmes raisons ; déterminisme | `ProposalStockTest`, `ProposalStockQaTest` | OK |
+| Q-052-0d | `stockLeftEmpty` : vide ou espaces ⇒ vrai ; 0 ⇒ faux ; boisson ⇒ faux ; tous les autres types ⇒ vrai | `ProductStockReminderTest` (dév.) | OK |
+| Q-052-0e | Création sans stock : rappel, rien d'écrit ; « Continuer » enregistre sans stock ; « Annuler » ferme, garde la saisie, demande le focus ; stock saisi ensuite ⇒ pas de rappel | `ProductStockReminderTest`, `ProductStockReminderScreenTest` (dév.) | OK |
+| Q-052-0f | Pas de rappel : boisson, modification, stock 0 ; formulaire invalide ⇒ erreurs d'abord | `ProductStockReminderTest`, `ProductStockReminderScreenTest` (dév.) | OK |
+| Q-052-0g | Copie de générique et « Dupliquer » ⇒ rappel ; mort du processus pendant le dialogue ⇒ dialogue restauré | `ProductStockReminderTest` (dév.) | OK |
+| Q-052-0h | Échec d'écriture après « Continuer » : saisie gardée, nouvel essai ⇒ rappel redemandé puis enregistrement | `ProductsViewModelsTest` | OK |
+| Q-052-0i | Écran : boutons « Annuler » / « Continuer » ≥ 48 dp ; « Annuler » ⇒ champ « En stock » focalisé | `ProductStockReminderScreenTest` (dév.) | OK |
+| Q-052-1 | Double appui sur « Continuer » (+ « Enregistrer ») : un seul produit | `ProductStockReminderQaTest` | OK |
+| Q-052-2 | Stock fait d'espaces : rappel, « Continuer » ⇒ stock nul | `ProductStockReminderQaTest` | OK |
+| Q-052-3 | « Dupliquer » + rappel, mort du processus : copie restaurée en création, dialogue restauré, copie sans stock, original inchangé (5) | `ProductStockReminderQaTest` | OK |
+| Q-052-4 | « Annuler » puis mort du processus : pas de dialogue, saisie gardée, rien d'écrit | `ProductStockReminderQaTest` | OK |
+| Q-052-5 | Copie ouverte par `copyFromId` (générique) : création, rappel, enregistrée sans stock | `ProductStockReminderQaTest` | OK |
+| Q-052-6 | Retour système sur le dialogue = « Annuler » : dialogue fermé, champ Stock focalisé, rien d'écrit, éditeur ouvert | `ProductStockReminderQaTest` | OK |
+| Q-052-7 | Captures `052-rappel-stock-{clair,sombre}.png`, `052-proposition-sans-message-stock-{100,200}-{clair,sombre}.png` : texte tutoyé/neutre lisible, aucun message stock, seules « aucune boisson » et « aucun favori salé » | `ProductStockReminderCaptureTest`, `FuelingStockCaptureTest` (`FUEL_CAPTURES_DIR`) | OK (relues) |
+| Q-052-8 | `spotlessCheck lint test assembleDebug :engine:jacocoTestCoverageVerification` | Gradle | OK : engine 363 tests, 0 échec ; app 968 (53 ignorés), 0 échec ; couverture moteur 98,5 % (15 538 / 15 781) |
+
+### 41.2 Non vérifié
+- Aucun essai sur le S25 (clavier qui s'ouvre ou non au focus du champ « En stock » après « Annuler », défilement réel jusqu'au champ).
+- Mort du processus entre « Annuler » et la prise de focus : `focusStock` n'est pas sauvegardé, le focus est perdu (sans conséquence : le dialogue est fermé, la saisie gardée).
