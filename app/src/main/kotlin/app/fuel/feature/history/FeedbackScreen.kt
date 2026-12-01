@@ -72,56 +72,55 @@ data class FeedbackActions(
  * les trois questions ont une réponse (4 appuis en tout).
  */
 @Composable
-fun FeedbackContent(ui: FeedbackUi, afterSession: Boolean, actions: FeedbackActions = FeedbackActions()) =
-    HistoryTheme {
-        val form = ui.form
-        SubScreen(
-            titleRes = if (afterSession) R.string.feedback_done_title else R.string.feedback_title,
-            onBack = actions.onDismiss,
-            bottomBar = { FeedbackButtons(form, ui.saving, afterSession, actions) }
+fun FeedbackContent(ui: FeedbackUi, afterSession: Boolean, actions: FeedbackActions = FeedbackActions()) {
+    val form = ui.form
+    SubScreen(
+        titleRes = if (afterSession) R.string.feedback_done_title else R.string.feedback_title,
+        onBack = actions.onDismiss,
+        bottomBar = { FeedbackButtons(form, ui.saving, afterSession, actions) }
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+            modifier = Modifier.padding(vertical = 16.dp)
         ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(20.dp),
-                modifier = Modifier.padding(vertical = 16.dp)
-            ) {
-                val record = ui.record
-                if (ui.notFound) {
-                    Text(stringResource(R.string.record_not_found), style = MaterialTheme.typography.bodyLarge)
-                    return@Column
-                }
-                if (afterSession && record != null) SessionSummary(record)
-                if (!afterSession && record != null) {
-                    Text(
-                        "${recordTitle(record)} · ${formatWhen(record.startMs)}",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = LocalFuelPalette.current.onSurfaceVariant
-                    )
-                }
-                ScaleQuestion(FeedbackScale.EFFORT, form.effort, actions.onSelect)
-                ScaleQuestion(FeedbackScale.FORM, form.form, actions.onSelect)
-                ScaleQuestion(FeedbackScale.DIGESTION, form.digestion, actions.onSelect) {
-                    if (form.digestion == null) LegacyComfortNote(form.legacyDigestiveComfort)
-                }
-                SymptomsQuestion(form.symptoms, actions.onToggleSymptom)
-                OutlinedTextField(
-                    value = form.comment,
-                    onValueChange = actions.onComment,
-                    label = { Text(stringResource(R.string.feedback_comment)) },
-                    minLines = 2,
-                    supportingText = {
-                        Text(
-                            stringResource(
-                                R.string.feedback_comment_counter,
-                                form.comment.length,
-                                FeedbackForm.COMMENT_MAX_LENGTH
-                            )
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth()
+            val record = ui.record
+            if (ui.notFound) {
+                Text(stringResource(R.string.record_not_found), style = MaterialTheme.typography.bodyLarge)
+                return@Column
+            }
+            if (afterSession && record != null) SessionSummary(record)
+            if (!afterSession && record != null) {
+                Text(
+                    "${recordTitle(record)} · ${formatWhen(record.startMs)}",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = LocalFuelPalette.current.onSurfaceVariant
                 )
             }
+            ScaleQuestion(FeedbackScale.EFFORT, form.effort, actions.onSelect)
+            ScaleQuestion(FeedbackScale.FORM, form.form, actions.onSelect)
+            ScaleQuestion(FeedbackScale.DIGESTION, form.digestion, actions.onSelect) {
+                if (form.digestion == null) LegacyComfortNote(form.legacyDigestiveComfort)
+            }
+            SymptomsQuestion(form.symptoms, actions.onToggleSymptom)
+            OutlinedTextField(
+                value = form.comment,
+                onValueChange = actions.onComment,
+                label = { Text(stringResource(R.string.feedback_comment)) },
+                minLines = 2,
+                supportingText = {
+                    Text(
+                        stringResource(
+                            R.string.feedback_comment_counter,
+                            form.comment.length,
+                            FeedbackForm.COMMENT_MAX_LENGTH
+                        )
+                    )
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
+}
 
 /** Résumé de fin de séance (design 015) : durée, prises « Pris », glucides réalisés vs prévus. */
 @Composable

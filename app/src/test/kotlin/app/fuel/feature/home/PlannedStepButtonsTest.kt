@@ -202,7 +202,7 @@ class PlannedStepButtonsTest {
         }
         composeRule.waitForIdle()
         assertEquals(Color(0xFF1E6B3A), light.inTarget)
-        assertEquals(Color(0xFF7DD99A), dark.inTarget)
+        assertEquals(Color(0xFF5BE38A), dark.inTarget)
         for ((mode, p) in listOf("clair" to light, "sombre" to dark)) {
             listOf("coche" to p.inTarget, "sablier" to p.tertiary).forEach { (what, color) ->
                 val ratio = contrast(color, p.surface)

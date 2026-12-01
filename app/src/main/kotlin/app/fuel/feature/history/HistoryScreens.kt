@@ -63,7 +63,6 @@ import app.fuel.feature.session.SessionFormat
 import app.fuel.reminders.ReminderPlan
 import app.fuel.ui.components.SubScreen
 import app.fuel.ui.theme.LocalFuelPalette
-import app.fuel.ui.theme.PaletteMaterialTheme
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -73,14 +72,6 @@ private val CARD_SHAPE = RoundedCornerShape(16.dp)
 private val CARD_SPACING = 12.dp
 private val MIN_TARGET = 48.dp
 private val WHEN_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM yyyy · HH:mm", Locale.FRANCE)
-
-/**
- * Palette validée (`principes.md`) appliquée aux composants Material 3 des écrans de l'historique et du ressenti
- * (puces, boutons, champ de saisie, barre de titre, dialogue) : le schéma M3 global n'est pas encore aligné (ticket
- * 024) et donnait des puces mauves et des boutons bleus, surtout en mode sombre.
- */
-@Composable
-internal fun HistoryTheme(content: @Composable () -> Unit) = PaletteMaterialTheme(content)
 
 /** Date et heure de départ (« sam. 28 nov. 2026 · 09:30 »), dans le fuseau du téléphone. */
 internal fun formatWhen(epochMs: Long, zone: ZoneId = ZoneId.systemDefault()): String =
@@ -118,7 +109,7 @@ data class HistoryActions(
 
 /** Onglet « Historique » (HIS-3 CA1) : filtres sport et période, puis les séances, plus récentes d'abord. */
 @Composable
-fun HistoryContent(ui: HistoryUi, actions: HistoryActions = HistoryActions()) = HistoryTheme {
+fun HistoryContent(ui: HistoryUi, actions: HistoryActions = HistoryActions()) {
     val palette = LocalFuelPalette.current
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(CARD_SPACING),
@@ -324,7 +315,7 @@ fun SessionRecordContent(
     actions: SessionRecordActions = SessionRecordActions(),
     replan: ReplanUi = ReplanUi(),
     replanActions: ReplanActions = ReplanActions()
-) = HistoryTheme {
+) {
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     if (confirmDelete && ui.record?.deletable == true) {
         AlertDialog(

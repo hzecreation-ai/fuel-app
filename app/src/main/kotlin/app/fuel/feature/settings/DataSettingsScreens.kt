@@ -36,7 +36,6 @@ import app.fuel.data.backup.BackupError
 import app.fuel.data.backup.BackupSummary
 import app.fuel.ui.components.SubScreen
 import app.fuel.ui.theme.LocalFuelPalette
-import app.fuel.ui.theme.PaletteMaterialTheme
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -96,7 +95,7 @@ fun DataSettingsContent(
     ui: DataSettingsUi,
     actions: DataSettingsActions = DataSettingsActions(),
     zone: ZoneId = ZoneId.systemDefault()
-) = PaletteMaterialTheme {
+) {
     ui.pendingImport?.let { ImportConfirmDialog(it, zone, actions) }
     when (ui.wipeStep) {
         WipeStep.FIRST -> WipeDialog(

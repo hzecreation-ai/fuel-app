@@ -572,7 +572,7 @@ private fun ProgressBar(label: String, valueRes: Int, value: NutrientProgress, p
         return
     }
     val (stateRes, color) = when (value.state) {
-        ProgressState.OK -> R.string.live_state_ok to Color(0xFF7DD99A)
+        ProgressState.OK -> R.string.live_state_ok to palette.inTarget
         ProgressState.BEHIND -> R.string.live_state_behind to palette.belowTarget
         ProgressState.AHEAD -> R.string.live_state_ahead to palette.onSurfaceVariant
         ProgressState.BY_THIRST -> R.string.live_by_thirst to palette.onSurfaceVariant

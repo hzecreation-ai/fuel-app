@@ -70,12 +70,13 @@ fun ProductAccent.labelRes(): Int = when (this) {
 }
 
 /**
- * Couleur de l'accent dans la palette validée (`docs/design/principes.md`), en clair comme en sombre ; `null` = vert.
- * Contraste ≥ 4,5:1 sur la pastille teintée, ≥ 6:1 sur la surface (au-delà des 3:1 demandés pour un pictogramme).
+ * Couleur de l'accent dans la palette J, en clair comme en sombre ; `null` = défaut (ticket 056, Q4 : citron en sombre,
+ * olive `accentText` en clair, le citron n'étant jamais posé sur une surface claire).
+ * Contraste ≥ 4,5:1 sur la pastille teintée et sur le fond (au-delà des 3:1 demandés pour un pictogramme).
  * Bleu canard et prune sont des teintes propres aux icônes, sans signification d'état (ticket 035).
  */
 fun ProductAccent?.color(palette: FuelPalette): Color = when (this ?: ProductAccent.GREEN) {
-    ProductAccent.GREEN -> palette.primary
+    ProductAccent.GREEN -> palette.accentText
     ProductAccent.TEAL -> palette.iconTeal
     ProductAccent.PLUM -> palette.iconPlum
     ProductAccent.SLATE -> palette.onSurfaceVariant

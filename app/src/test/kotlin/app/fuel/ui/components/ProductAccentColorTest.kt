@@ -21,7 +21,8 @@ import org.robolectric.annotation.Config
 
 /**
  * Ticket 035 : couleurs d'accent des icônes de produits. Contrastes (≥ 3:1 pictogramme / fond, ≥ 4,5:1 sur la pastille
- * teintée) en clair et en sombre, et teintes bleu canard / prune distinctes des couleurs d'état et de l'ambre.
+ * teintée) en clair et en sombre, et teintes bleu canard / prune distinctes des couleurs d'état et de l'ambre. Ticket
+ * 056 : l'accent par défaut suit `accentText` (citron en sombre, olive en clair).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -64,7 +65,8 @@ class ProductAccentColorTest {
                 "sous la cible" to p.belowTarget,
                 "erreur" to p.error,
                 "ambre ravito" to p.tertiary,
-                "vert (Pris, dans la cible)" to p.primary
+                "vert (dans la cible)" to p.inTarget,
+                "accent par défaut (citron ou olive)" to p.accentText
             )
             for (accent in listOf(ProductAccent.TEAL, ProductAccent.PLUM)) {
                 val color = accent.color(p)
@@ -82,7 +84,8 @@ class ProductAccentColorTest {
         for (p in listOf(light, dark)) {
             assertEquals(ProductAccent.entries.size, ProductAccent.entries.map { it.color(p) }.distinct().size)
         }
-        assertEquals(light.primary, (null as ProductAccent?).color(light))
+        assertEquals(light.accentText, (null as ProductAccent?).color(light))
+        assertEquals(dark.accentText, (null as ProductAccent?).color(dark))
     }
 
     private fun contrast(a: Color, b: Color): Double {
