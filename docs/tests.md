@@ -2169,3 +2169,41 @@ Stratégie :
 - CA6 (démarrage à froid ≤ 2 s sur le S25) : **à faire sur appareil** (`adb shell am start -W -n app.fuel/.MainActivity`, `TotalTime`).
 - Rendu de l'arrondi sur le S25 et en API 28 (émulateur) : non vérifié ici.
 - Les 43 tailles en `sp` écrites en dur (chrono, compte à rebours…) gardent la police du système : hors périmètre (061 et tickets d'écran).
+
+## 53. Kit J : boutons, paire d'actions, blocs, messages (058) — revue et QA
+
+Revue + QA en une passe le 01/12/2026, PR #75 (worktree détaché sur `feature/058-kit-actions-blocs-messages`). Stratégie :
+- règles pures (JVM, `KitRulesTest`) : rayons, tailles, animation d'appui, empilement de la paire, positions des groupes, contrastes AA de chaque variante en clair et en sombre ;
+- sémantique et cibles (Robolectric, `KitComposeTest`, `FloatingBottomActionTest`) ;
+- texte réel (Robolectric, **graphisme natif** obligatoire : sans lui, le texte n'est pas vraiment mesuré et un libellé de 160 caractères tient dans 56 dp) : `KitFontScaleTest` (200 %), `KitQaTest` et `KitFontScaleQaTest` (nouveaux, cas limites) ;
+- captures `docs/captures/058-kit-*.png` regardées (clair, sombre, 100 %, 200 %) ;
+- fusion d'essai avec `develop` (garde-fou 061) sans commit ; comparaison avec les branches 059 et 060.
+
+### 53.1 Cas de test
+
+| ID | Vérification | Moyen | Résultat (01/12/2026) |
+|---|---|---|---|
+| Q-058-1 | CA1 : composants paramétrés par le sens ; aucune couleur, taille de texte ni valeur système en dur dans les 9 fichiers du kit (seuls `Color.Transparent`, poids 1/2 et opacités 38 / 12 % nommées) | relecture, recherche `Color(0x`, `.sp`, `\d+.dp` | OK |
+| Q-058-2 | CA2 : toute cible du catalogue ≥ 48 dp (clair et sombre) ; rôle bouton, libellé, état désactivé ; pastille lue par son mot, non cliquable | `KitComposeTest` | OK |
+| Q-058-3 | CA2 : libellés vides (bouton, pastille, paire) sans plantage, cible 48 et pastille 28 gardées | `KitQaTest` | OK |
+| Q-058-4 | CA3 : 200 %, 360 dp : aucun texte du catalogue tronqué, débordant ou coupé dans un mot ; paire en colonne, principal en bas, ≥ 56 dp | `KitFontScaleTest` | OK |
+| Q-058-5 | CA3 : paire **moyenne** empilée (passe à 56 dp), paire sans secondaire, bandeau d'erreur, état vide et pastilles longues à 200 % | `KitFontScaleQaTest` | OK |
+| Q-058-6 | §2 `SectionHeader` à 200 % : lien sous un titre long, cible 48 | `KitFontScaleQaTest` | OK ; lien décalé de 12 dp → **BUG-108** |
+| Q-058-7 | Textes très longs (≈ 160 caractères) dans bouton, bandeau, pastille, bloc d'info, ligne avec élément de fin, clair et sombre : grandissent en hauteur, aucune ellipse | `KitQaTest` | OK |
+| Q-058-8 | CA4 : chargement : même largeur, non cliquable, état et indicateur annoncés ; dans une paire : principal bloqué, secondaire utilisable, partage 1/3 – 2/3 gardé | `KitComposeTest`, `KitQaTest` | OK |
+| Q-058-9 | CA5 : dernier élément d'une `LazyColumn` / colonne défilante au-dessus du dégradé ; champ amené à l'écran au-dessus de l'action, clavier fermé ou ouvert ; paire empilée en sombre | `FloatingBottomActionTest`, `KitQaTest` | OK |
+| Q-058-10 | CA6 : appui 150 ms, `snap` à l'échelle 0 ; `ANIMATOR_DURATION_SCALE` lu ; appui sur une moitié de paire : aucune largeur ne change (§1.7) | `KitRulesTest`, `KitComposeTest`, `KitQaTest` | OK (rendu animé sur appareil non regardé) |
+| Q-058-11 | CA7 : `SectionHeader(@StringRes)` gardé, titres « titre », tests « À propos » et méthode verts | suite complète | OK |
+| Q-058-12 | CA8 : 12 captures (3 pages × clair / sombre × 100 / 200 %) | lecture des images | OK (indicateur de chargement figé en « , » sous Robolectric, attendu) |
+| Q-058-13 | Contrastes AA : chaque variante de bouton, pastille, bloc, bandeau, clair et sombre | `KitRulesTest` | OK |
+| Q-058-14 | Lignes fantômes : 0, 1 et 7 lignes, annonce « Chargement en cours » | `KitQaTest` | OK |
+| Q-058-15 | Ligne et pied d'action désactivés : aucun appel | `KitQaTest` | OK |
+| Q-058-16 | Bandeau sans « Réessayer », état vide sans action : aucun élément cliquable | `KitQaTest` | OK |
+| Q-058-17 | Fusion d'essai avec `develop` (061) : compile, `VisualTokensGuard*` et kit verts (le garde-fou ne lit que `feature/`) | Gradle, fusion annulée | OK |
+| Q-058-18 | Doublons avec 059 / 060 : aucune collision de noms ; 5 pictogrammes et l'opacité 38 % en double ; `SegmentedItem(selected)` ≠ `ChoiceGroup` (liste vs choix unique) | comparaison des branches | **BUG-109** |
+| Q-058-19 | Tutoiement, aucune mention d'IA, aucune dépendance ajoutée | lecture | OK |
+| Q-058-20 | `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` | Gradle | OK (voir 53.2) |
+
+### 53.2 Mesures et non vérifié
+- Suite complète verte : appli 1 155 tests (65 ignorés : captures sans `FUEL_CAPTURES_DIR`), données 158 (1 ignoré), moteur 439 ; 0 échec. Lint : 5 avertissements préexistants, aucun dans `ui/components`.
+- Non vérifié : animation d'appui et anneau de chargement sur appareil ; réglage « Supprimer les animations » sur le S25 (lecture du réglage testée sous Robolectric seulement) ; encart clavier réel (le test force `imeVisible`).

@@ -1,6 +1,6 @@
 # Ticket 058 — Kit J (1/3) : boutons, paire d'actions, blocs connectés, messages (P3)
 
-- **Statut** : en revue
+- **Statut** : revue + QA favorable (01/12/2026), en attente de la décision de PR et des retours du porteur sur le catalogue
 - **Taille** : M
 - **Dépendances** : 056, 057
 - **Réf.** : ticket 024 ; ADR 009 (R2, J3) ; `docs/design/024-j-specs.md` §2 (règle commune « 200 % »), lignes `FuelButton`, `ActionPair`, `SegmentedGroup`, `SectionHeader`, `InfoBlock`, `StatusPill`, `EmptyState` / `ErrorBanner` / `LoadingBlock` ; §1.6, §1.7
@@ -79,3 +79,32 @@ Commande : `FUEL_CAPTURES_DIR=<chemin absolu>/docs/captures ./gradlew :app:testD
 1. `./gradlew :app:testDebugUnitTest --tests "app.fuel.ui.components.*"`.
 2. Captures : commande ci-dessus, puis ouvrir `docs/captures/058-kit-*.png` (clair, sombre, 200 %).
 3. Rendu de l'appli inchangé : aucun écran n'utilise encore le kit (hors `SectionHeader`, au rendu identique).
+
+## Revue + QA (01/12/2026)
+
+**Verdict : favorable à la fusion.** Les 8 critères d'acceptation sont vérifiés ; deux défauts mineurs en fiche, aucun bloquant. Détail des cas : `docs/tests.md` §53.
+
+### Revue
+- **Specs §1 / §2, ADR 009** : composants paramétrés par le sens (R2), jetons partout (R1 : aucune couleur, taille de texte ni valeur système en dur ; seules `Color.Transparent` et les opacités Material 38 / 12 % nommées), règles pures testées en JVM (R3). Pas de `ViewModel`, pas de texte en dur hors catalogue de test (R4, R5).
+- **Hypothèses de la fiche, acceptées** :
+  - libellés de la paire en `titleMedium` / `titleSmall` avec 8 dp de marge : justifié par la largeur du tiers ; le bouton géant seul garde `titleLarge` ;
+  - règle d'empilement « > 2 lignes **ou** mot plus large que la place » : plus stricte que la spec, cohérente avec « aucun mot coupé ». La 2ᵉ ligne d'un bouton n'est pas comptée : à 200 %, « Voir le / plan / 6 prises » tient sur 3 lignes dans le tiers sans empiler (capture `058-kit-actions-clair-200.png`) ; conforme à la spec, à montrer au porteur ;
+  - `Danger` en second (« Supprimer » + « Recalculer ») : conforme aux §3.3 et §3.13 ;
+  - dégradé du héros approché par `surfaceContainerHigh` → `surface` (#1E2329 → #181C20 au lieu de #1F252A → #15191D) : écart à peine visible, jeton à ajouter si le porteur le demande ;
+  - contours `Outline` / `Danger` à 2 dp, état vide provisoire (forme tonale 116 dp, remplaçable par `illustration` au 059) : OK ;
+  - action du bas : la zone du contenu s'arrête au-dessus de l'action (le contenu ne passe pas *sous* le bouton, seulement sous le dégradé), dégradé retiré clavier ouvert : plus sûr que la spec pour CA5, accepté ;
+  - animations : Compose applique déjà l'échelle système ; le `snap` à l'échelle 0 est redondant mais sans effet de bord.
+- **Doublons avec 059 / 060** : pas de collision de noms Kotlin (vérifié sur les trois branches). `SegmentedItem(selected = true)` et `ChoiceGroup` (060) ne font pas le même travail (ligne de liste vs choix unique à sémantique radio) : pas de doublon de composant, mais un écran de choix vertical devra passer par `ChoiceGroup` (ou ajouter la sémantique `selectable`), pas par `SegmentedItem`. Pictogrammes (coche, flèches, erreur) et opacité 38 % en double → **BUG-109**.
+- **Garde-fou 061** : fusion d'essai avec `develop` sans commit, compile, `VisualTokensGuardTest` / `VisualTokensGuardQaTest` et tests du kit verts. Le garde-fou ne lit que `feature/` : il ne couvre pas `ui/components` (relu à la main, propre).
+- **Captures** regardées (12) : rendu conforme aux planches ; lien de `SectionHeader` décalé une fois passé sous le titre → **BUG-108**.
+- Remarques non bloquantes : `SegmentRow` et `ActionPair` supposent une largeur bornée (pas d'usage dans une rangée défilante horizontale) ; contour d'un bouton `Outline` / `Danger` désactivé en `outline` (filet décoratif, presque invisible en clair : admis pour un élément désactivé).
+
+### QA
+- Tests existants : verts. Ajoutés : `KitQaTest` (9, 100 %, graphisme natif) et `KitFontScaleQaTest` (3, 200 %) : appui sans changement de largeur, chargement dans une paire, paire sans secondaire (seule et en base de héros), paire moyenne empilée à 56 dp, lien de section à 200 %, textes de 160 caractères, libellés vides, 0 / 1 / 7 lignes fantômes, éléments désactivés, bandeau sans action, action du bas avec paire empilée en sombre.
+- Cibles ≥ 48 dp, contrastes AA, 200 % sur 360 dp : OK. Tutoiement OK, aucune mention d'IA.
+- Suite complète `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` : verte ; appli 1 155 tests (65 ignorés), données 158 (1), moteur 439, 0 échec ; lint : 5 avertissements préexistants, aucun dans le kit.
+- Non vérifié : animation et anneau de chargement sur appareil, « Supprimer les animations » sur le S25, clavier réel.
+
+### Bugs
+- **BUG-108** (mineure) : `SectionHeader`, lien décalé de 12 dp quand il passe sous le titre.
+- **BUG-109** (mineure) : pictogrammes et opacité « désactivé » en double entre 058, 059 et 060.
