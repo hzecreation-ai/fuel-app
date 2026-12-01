@@ -56,6 +56,7 @@ import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.Sport
 import app.fuel.data.model.Symptom
+import app.fuel.data.model.WeatherSource
 import app.fuel.feature.home.IntervalsLogo
 import app.fuel.feature.profile.labelRes
 import app.fuel.feature.session.SessionFormat
@@ -318,7 +319,12 @@ data class SessionRecordActions(
  * séance ; ni « Enregistrer comme faite », ni corrections, ni suppression.
  */
 @Composable
-fun SessionRecordContent(ui: SessionRecordUi, actions: SessionRecordActions = SessionRecordActions()) = HistoryTheme {
+fun SessionRecordContent(
+    ui: SessionRecordUi,
+    actions: SessionRecordActions = SessionRecordActions(),
+    replan: ReplanUi = ReplanUi(),
+    replanActions: ReplanActions = ReplanActions()
+) = HistoryTheme {
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     if (confirmDelete && ui.record?.deletable == true) {
         AlertDialog(
@@ -349,7 +355,7 @@ fun SessionRecordContent(ui: SessionRecordUi, actions: SessionRecordActions = Se
             ) {
                 RecordHeader(record)
                 when (record.kind) {
-                    RecordKind.NOT_STARTED -> NotStartedCard(actions.onRecordAsDone)
+                    RecordKind.NOT_STARTED -> NotStartedCard(record, actions.onRecordAsDone, replan, replanActions)
 
                     RecordKind.ABANDONED -> Text(
                         stringResource(R.string.record_abandoned_text),
@@ -447,15 +453,39 @@ private fun CardTitle(@StringRes titleRes: Int) {
 }
 
 @Composable
-private fun NotStartedCard(onRecordAsDone: () -> Unit) {
+private fun NotStartedCard(
+    record: SessionRecord,
+    onRecordAsDone: () -> Unit,
+    replan: ReplanUi,
+    replanActions: ReplanActions
+) {
     RecordCard {
         Text(stringResource(R.string.record_not_started_text), style = MaterialTheme.typography.bodyLarge)
+        if (replan.open) {
+            // Ticket 053 (CA2) : choix du nouveau départ à la place des actions.
+            ReplanPanel(
+                replan,
+                autoWeather = record.session.weatherSource == WeatherSource.AUTO,
+                fromIntervals = record.session.origin == SessionOrigin.INTERVALS,
+                actions = replanActions
+            )
+            return@RecordCard
+        }
         Button(
             onClick = onRecordAsDone,
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
         ) { Text(stringResource(R.string.record_mark_done)) }
+        // Ticket 053 (CA1) : replanifier la séance manquée, à côté de « Enregistrer comme faite ».
+        val description = stringResource(R.string.replan_action_for, recordTitle(record))
+        OutlinedButton(
+            onClick = { replanActions.onOpen(record.session.plannedStartAt) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .semantics { contentDescription = description }
+        ) { Text(stringResource(R.string.replan_action)) }
     }
 }
 

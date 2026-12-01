@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Replanifier une séance « Pas démarrée » (ticket 053). -->
+<resources>
+    <string name="replan_action">Replanifier</string>
+    <string name="replan_action_for">Replanifier la séance : %1$s</string>
+    <string name="replan_title">Replanifier la séance</string>
+    <string name="replan_text">Choisis le nouveau départ. Ton plan de ravito et tes horaires de prises sont gardés, décalés sur ce départ.</string>
+    <string name="replan_day">Jour de départ</string>
+    <string name="replan_today">Aujourd\'hui</string>
+    <string name="replan_tomorrow">Demain</string>
+    <string name="replan_other_date">Autre date</string>
+    <string name="replan_other_date_for">Autre date : %1$s. Changer la date</string>
+    <string name="replan_time">Heure de départ (hh:mm)</string>
+    <string name="replan_weather_auto">La météo sera récupérée de nouveau pour ce départ.</string>
+    <string name="replan_intervals">Séance Intervals.icu : seule l\'appli change, rien n\'est modifié sur Intervals.icu.</string>
+    <string name="replan_confirm">Valider</string>
+    <string name="replan_working">Replanification…</string>
+    <string name="replan_cancel">Annuler</string>
+    <string name="replan_date_ok">Choisir cette date</string>
+    <string name="replan_date_cancel">Annuler</string>
+
+    <string name="replan_error_date">Choisis une date dans le calendrier.</string>
+    <string name="replan_error_time">Saisis une heure valide, par exemple 07:30.</string>
+    <string name="replan_error_past">Ce départ est déjà passé : choisis une heure ou un jour à venir.</string>
+
+    <string name="replan_failure_not_found">Cette séance n\'existe plus.</string>
+    <string name="replan_failure_not_editable">Cette séance a démarré ou est terminée : elle ne peut plus être replanifiée.</string>
+    <string name="replan_failure_invalid">Cette séance ne peut pas être recalculée avec ton profil actuel. Supprime-la, puis recrée-la.</string>
+
+    <string name="replan_reset_title">Recalculer les horaires ?</string>
+    <string name="replan_reset_text">Pour ce nouveau départ, tes besoins changent (météo prévue, ou profil modifié depuis l\'enregistrement de la séance). Ton ravito est conservé et sera réévalué, mais les horaires des prises enregistrés seront effacés : tu les recalculeras depuis « Horaires des prises ». Tes ajustements d\'horaires seront perdus.</string>
+    <string name="replan_reset_confirm">Mettre à jour</string>
+    <string name="replan_reset_cancel">Annuler</string>
+
+    <string name="replan_done">Séance replanifiée : %1$s.</string>
+    <string name="replan_done_weather_refreshed">Météo mise à jour pour ce départ.</string>
+    <string name="replan_done_weather_kept">Prévision indisponible : météo précédente gardée.</string>
+    <string name="replan_done_schedule_reset">Horaires des prises à recalculer.</string>
+</resources>

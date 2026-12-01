@@ -69,6 +69,7 @@ import app.fuel.feature.history.FeedbackRoute
 import app.fuel.feature.history.FeedbackViewModel
 import app.fuel.feature.history.HistoryRoute
 import app.fuel.feature.history.HistoryViewModel
+import app.fuel.feature.history.ReplanViewModel
 import app.fuel.feature.history.SessionRecordRoute
 import app.fuel.feature.history.SessionRecordViewModel
 import app.fuel.feature.home.HomeActions
@@ -92,6 +93,7 @@ import app.fuel.feature.session.NEW_SESSION_FORM_KEY
 import app.fuel.feature.session.NewSessionRoute
 import app.fuel.feature.session.NewSessionViewModel
 import app.fuel.feature.session.SessionPrefill
+import app.fuel.feature.session.SessionReplanner
 import app.fuel.feature.settings.AboutScreen
 import app.fuel.feature.settings.ContentResolverFiles
 import app.fuel.feature.settings.DataSettingsRoute
@@ -730,6 +732,25 @@ private fun NavGraphBuilder.recordScreens(
                 }
             }
         )
+        // Ticket 053 : « Replanifier » une séance « Pas démarrée » (météo de nouveau si elle était automatique).
+        val replanViewModel: ReplanViewModel = viewModel(
+            factory = viewModelFactory {
+                initializer {
+                    ReplanViewModel(
+                        sessionId,
+                        SessionReplanner(
+                            container.data.sessionRepository,
+                            weatherProvider = container.weatherProvider,
+                            locationProvider = container.locationProvider,
+                            clock = container.clock
+                        ),
+                        container.data.profileRepository,
+                        createSavedStateHandle(),
+                        container.clock
+                    )
+                }
+            }
+        )
         val context = LocalContext.current
         val deletedMessage = stringResource(R.string.record_deleted)
         SessionRecordRoute(
@@ -740,6 +761,12 @@ private fun NavGraphBuilder.recordScreens(
             onOpenLive = { navController.navigate(liveRoute(sessionId)) },
             onDeleted = {
                 Toast.makeText(context.applicationContext, deletedMessage, Toast.LENGTH_SHORT).show()
+                navController.popBackStack()
+            },
+            replanViewModel = replanViewModel,
+            // La séance redevient prévue : elle quitte l'historique (CA6), on revient à la liste.
+            onReplanned = { message ->
+                Toast.makeText(context.applicationContext, message, Toast.LENGTH_LONG).show()
                 navController.popBackStack()
             }
         )

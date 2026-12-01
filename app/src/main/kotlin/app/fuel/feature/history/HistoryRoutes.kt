@@ -1,7 +1,9 @@
 package app.fuel.feature.history
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** Onglet « Historique » relié à son ViewModel. */
@@ -18,16 +20,30 @@ fun HistoryRoute(viewModel: HistoryViewModel, onOpen: (Long) -> Unit) {
     )
 }
 
-/** Fiche d'une séance reliée à son ViewModel ; [onDeleted] seulement si la suppression a eu lieu (BUG-039). */
+/**
+ * Fiche d'une séance reliée à son ViewModel ; [onDeleted] seulement si la suppression a eu lieu (BUG-039).
+ * [onReplanned] : séance « Pas démarrée » replanifiée (ticket 053), avec le message à afficher.
+ */
 @Composable
 fun SessionRecordRoute(
     viewModel: SessionRecordViewModel,
     onBack: () -> Unit,
     onFeedback: () -> Unit,
     onDeleted: () -> Unit,
-    onOpenLive: () -> Unit = {}
+    onOpenLive: () -> Unit = {},
+    replanViewModel: ReplanViewModel? = null,
+    onReplanned: (message: String) -> Unit = {}
 ) {
     val ui by viewModel.state.collectAsStateWithLifecycle()
+    val replan = replanViewModel?.state?.collectAsStateWithLifecycle()?.value ?: ReplanUi()
+    val resources = LocalResources.current
+    val done = replan.done
+    LaunchedEffect(done) {
+        if (done != null && replanViewModel != null) {
+            replanViewModel.consumeDone()
+            onReplanned(replanDoneMessage(resources, done))
+        }
+    }
     SessionRecordContent(
         ui,
         SessionRecordActions(
@@ -38,7 +54,20 @@ fun SessionRecordRoute(
             onFeedback = onFeedback,
             onDelete = { viewModel.delete { deleted -> if (deleted) onDeleted() } },
             onOpenLive = onOpenLive
-        )
+        ),
+        replan = replan,
+        replanActions = replanViewModel?.let { vm ->
+            ReplanActions(
+                onOpen = vm::open,
+                onSelectDay = vm::selectDay,
+                onPickDate = vm::pickDate,
+                onTime = vm::setTime,
+                onConfirm = vm::confirm,
+                onDismiss = vm::dismiss,
+                onConfirmScheduleReset = vm::confirmScheduleReset,
+                onDismissScheduleReset = vm::dismissScheduleReset
+            )
+        } ?: ReplanActions()
     )
 }
 
