@@ -50,3 +50,25 @@
 ## Hors périmètre, à signaler
 - `docs/tests.md` § 40 (lignes Q-050-x) décrit encore le motif `STOCK_INSUFFICIENT` : à mettre à jour par la QA.
 - Fiches 050, BUG-080 et BUG-081 non modifiées (historique) : le texte de BUG-081 n'existe plus.
+
+## Revue et QA (01/12/2026)
+
+**Verdict : favorable, aucun bug bloquant ni mineur (pas de fiche BUG).**
+
+### Revue
+- CA1 : motif `STOCK_INSUFFICIENT`, `stockShortItemIds`, `stockShortNames`, `joinNames`, textes `proposal_issue_stock_insufficient*` et `list_and` retirés sans reste (recherche dans le code et les ressources). `withStockDiagnosis` devient `withoutStockReasons` : même condition de retrait qu'avant (plan limité sous la zone, plan libre pas sous la zone, BUG-080 compris), plus aucun ajout. Champs `favorites` de `Planned` et `amount(item, …)` supprimés proprement.
+- Raisons hors stock conservées (plafond 120 g/h, aucune boisson, sodium vrai sans limite) ; limites (`unitLimits`, `FuelingPlanOps.stockLimits`) non modifiées ; `ENGINE_VERSION` inchangée, justifiée.
+- Dialogue : création seulement (`mode == CREATE`, copies de générique, `copyFromId` et « Dupliquer » comprises) ; jamais pour une boisson (`Stock.tracks`), à la modification ni pour un stock à 0 ; formulaire invalide ⇒ erreurs d'abord. « Annuler » et le retour système ferment et mettent le focus sur « En stock » ; « Continuer » protégé contre le double appui (`stockReminder` remis à faux avant l'écriture). Dialogue gardé après la mort du processus. Après un échec d'écriture, un nouvel essai redemande la confirmation (choix documenté, acceptable).
+- Tests adaptés non affaiblis : les assertions sur le motif sont remplacées par des assertions plus fortes (liste exacte des raisons, aucun texte contenant « stock », plan identique au plan libre ⇒ mêmes raisons).
+- Textes : « Stock non renseigné : le produit sera proposé sans limite. », « Annuler », « Continuer » ; aucune mention d'IA dans le code, la fiche ou les commits.
+
+Remarques (non bloquantes) :
+- `ProductsViewModels.kt` (`cancelStockReminder`) : `focusStock` n'est pas gardé dans le `SavedStateHandle` ; une mort du processus juste après « Annuler » perd le focus. Sans conséquence.
+- `PlanComposer.kt` : le KDoc de `Planned` parle encore de « diagnostic du stock (ticket 050) », toujours exact.
+
+### QA
+- `./gradlew spotlessCheck lint test assembleDebug :engine:jacocoTestCoverageVerification` : vert. `:engine` 363 tests, 0 échec, couverture 98,5 % (15 538 / 15 781) ; `:app` 968 tests (53 ignorés), 0 échec.
+- Ajout : `ProductStockReminderQaTest` (Q-052-1 à Q-052-6 : double appui, stock en espaces, « Dupliquer » + mort du processus, « Annuler » + mort du processus, copie par `copyFromId`, retour système = Annuler). Tous verts.
+- Captures régénérées et relues : `052-rappel-stock-{clair,sombre}.png` (dialogue lisible, deux boutons), `052-proposition-sans-message-stock-*.png` (aucun message stock, seules « aucune boisson » et « aucun favori salé »).
+- `docs/tests.md` : § 40 mis à jour (motif retiré), § 41 ajouté.
+- Non vérifié : essai sur le S25 (clavier au focus, défilement réel jusqu'au champ).
