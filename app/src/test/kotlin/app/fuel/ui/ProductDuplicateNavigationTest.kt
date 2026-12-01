@@ -84,6 +84,8 @@ class ProductDuplicateNavigationTest {
     /** « Créer le produit » : la copie est enregistrée et l'éditeur se ferme sur la liste. */
     private fun saveCopy() {
         composeRule.onNodeWithText(text(R.string.product_create)).performScrollTo().performClick()
+        // Ticket 052 : la copie part sans stock ⇒ rappel, « Continuer » enregistre.
+        composeRule.onNodeWithText(text(R.string.product_stock_reminder_continue)).performClick()
         waitForText(text(R.string.products_title))
         waitForNoText(text(R.string.product_copy_title, PRODUCT))
         assertEquals(listOf(PRODUCT, copyName).sorted(), ownProductNames().sorted())
@@ -288,11 +290,13 @@ class ProductDuplicateNavigationTest {
         composeRule.setContent { FuelTheme { MainScaffold() } }
         openAndDuplicate()
 
-        // « Créer le produit » puis « Accueil » aussitôt, horloge Compose arrêtée : l'écriture (fil de Room) se termine
-        // après l'appui, au plus près de la transition vers l'accueil (moment exact non garanti sous Robolectric).
-        composeRule.onNodeWithText(text(R.string.product_create)).performScrollTo()
+        // « Créer le produit », « Continuer » du rappel de stock (ticket 052) puis « Accueil » aussitôt, horloge Compose
+        // arrêtée : l'écriture (fil de Room) se termine après l'appui, au plus près de la transition vers l'accueil
+        // (moment exact non garanti sous Robolectric).
+        composeRule.onNodeWithText(text(R.string.product_create)).performScrollTo().performClick()
+        waitForText(text(R.string.product_stock_reminder_text))
         composeRule.mainClock.autoAdvance = false
-        composeRule.onNodeWithText(text(R.string.product_create)).performClick()
+        composeRule.onNodeWithText(text(R.string.product_stock_reminder_continue)).performClick()
         tab(R.string.tab_home).performClick()
         val deadline = System.currentTimeMillis() + 10_000
         while (ownProductNames().size < 2) {

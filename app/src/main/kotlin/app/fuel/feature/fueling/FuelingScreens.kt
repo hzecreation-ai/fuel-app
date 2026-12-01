@@ -338,7 +338,7 @@ fun FuelingContent(
                 Column(Modifier.padding(16.dp)) {
                     Text(stringResource(R.string.fueling_issues), style = MaterialTheme.typography.titleSmall)
                     state.issues.forEach {
-                        Text("• " + it.text(resources, state.parameters, state.stockShortNames))
+                        Text("• " + it.text(resources, state.parameters))
                     }
                 }
             }

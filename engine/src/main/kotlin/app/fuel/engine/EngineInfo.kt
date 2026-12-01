@@ -31,6 +31,8 @@ package app.fuel.engine
  *   disponibles par favori. Aucun paramètre, valeur par défaut, cible ni jauge ne change ; sans stock, la proposition
  *   est identique. Le stock est une entrée du moment, non enregistrée dans la séance : rien à rendre reproductible,
  *   donc pas de nouvelle version.
+ * - (5, inchangée) motif « stock insuffisant » retiré (ticket 052) : seules les raisons affichées changent ; plans,
+ *   jauges et paramètres sont identiques.
  */
 const val ENGINE_VERSION: Int = 5
 

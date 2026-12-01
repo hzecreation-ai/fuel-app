@@ -39,11 +39,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -75,6 +78,9 @@ import app.fuel.ui.theme.LocalFuelPalette
 
 /** Étiquette de test de la liste (défilement jusqu'à un produit dans les tests Compose). */
 const val PRODUCT_LIST_TAG: String = "product_list"
+
+/** Champ « En stock » de l'éditeur (ticket 052 : focus après « Annuler » du rappel de stock). */
+const val PRODUCT_STOCK_FIELD_TAG: String = "product_stock_field"
 
 @StringRes
 fun ProductType.labelRes(): Int = when (this) {
@@ -372,13 +378,16 @@ fun ProductEditorRoute(viewModel: ProductEditorViewModel, onExit: () -> Unit) {
         onSave = viewModel::save,
         onDuplicate = viewModel::duplicate,
         onDelete = viewModel::delete,
-        onBack = onExit
+        onBack = onExit,
+        onSaveWithoutStock = viewModel::saveWithoutStock,
+        onCancelStockReminder = viewModel::cancelStockReminder,
+        onStockFocused = viewModel::stockFocused
     )
 }
 
 /**
  * Éditeur sans état. Quitter avec des modifications non enregistrées demande confirmation ; supprimer aussi
- * (RAV-1 CA3).
+ * (RAV-1 CA3). Ticket 052 : rappel « Stock non renseigné » à la création ([ProductEditorUiState.stockReminder]).
  */
 @Composable
 fun ProductEditorContent(
@@ -387,7 +396,10 @@ fun ProductEditorContent(
     onSave: () -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onSaveWithoutStock: () -> Unit = {},
+    onCancelStockReminder: () -> Unit = {},
+    onStockFocused: () -> Unit = {}
 ) {
     val dismissKeyboard = rememberDismissKeyboard()
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
@@ -432,6 +444,8 @@ fun ProductEditorContent(
         )
     }
 
+    if (state.stockReminder) StockReminderDialog(onContinue = onSaveWithoutStock, onCancel = onCancelStockReminder)
+
     // Ticket 027, CA4 : le titre dit ce que fera l'enregistrement (modifier ce produit ou en créer un nouveau).
     val title = if (state.mode == EditorMode.EDIT) R.string.product_edit_title else R.string.product_new_title
     val copyTitle = state.sourceName?.let { stringResource(R.string.product_copy_title, it) }
@@ -465,7 +479,9 @@ fun ProductEditorContent(
             showErrors = state.showErrors,
             onEdit = onEdit,
             nameHelp = if (state.sourceName != null) R.string.product_name_help_copy else R.string.product_name_help,
-            nameTaken = state.nameTaken
+            nameTaken = state.nameTaken,
+            focusStock = state.focusStock,
+            onStockFocused = onStockFocused
         )
         // Message seulement après une tentative d'enregistrement : les champs en cause sont alors en rouge (BUG-017).
         if (state.showErrors && !form.isValid) {
@@ -530,7 +546,9 @@ private fun ProductFields(
     showErrors: Boolean,
     onEdit: ((ProductForm) -> ProductForm) -> Unit,
     @StringRes nameHelp: Int = R.string.product_name_help,
-    nameTaken: Boolean = false
+    nameTaken: Boolean = false,
+    focusStock: Boolean = false,
+    onStockFocused: () -> Unit = {}
 ) {
     val isDrink = form.type == ProductType.DRINK
     val focusManager = LocalFocusManager.current
@@ -699,7 +717,29 @@ private fun ProductFields(
         onCheckedChange = { checked -> onEdit { it.copy(isFavorite = checked) } }
     )
     // Décision du porteur (ticket 049) : pas de stock pour une boisson.
-    if (form.tracksStock) StockFields(form, onEdit)
+    if (form.tracksStock) StockFields(form, onEdit, focusStock, onStockFocused)
+}
+
+/**
+ * Ticket 052 : rappel à la création d'un produit dont le stock est laissé vide. « Continuer » enregistre sans stock,
+ * « Annuler » (ou retour) revient au champ Stock. Boutons d'au moins 48 dp.
+ */
+@Composable
+private fun StockReminderDialog(onContinue: () -> Unit, onCancel: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        text = { Text(stringResource(R.string.product_stock_reminder_text)) },
+        confirmButton = {
+            TextButton(onClick = onContinue, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.product_stock_reminder_continue))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.product_cancel))
+            }
+        }
+    )
 }
 
 /**
@@ -707,8 +747,20 @@ private fun ProductFields(
  * ils modifient la saisie, enregistrée avec le reste du produit.
  */
 @Composable
-private fun StockFields(form: ProductForm, onEdit: ((ProductForm) -> ProductForm) -> Unit) {
+private fun StockFields(
+    form: ProductForm,
+    onEdit: ((ProductForm) -> ProductForm) -> Unit,
+    focusStock: Boolean,
+    onStockFocused: () -> Unit
+) {
     var adding by rememberSaveable { mutableStateOf(false) }
+    // Ticket 052 : « Annuler » du rappel de stock met le focus sur le champ (il défile alors jusqu'à lui).
+    val stockFocus = remember { FocusRequester() }
+    LaunchedEffect(focusStock) {
+        if (!focusStock) return@LaunchedEffect
+        stockFocus.requestFocus()
+        onStockFocused()
+    }
     if (adding) {
         StockAddDialog(
             room = form.stockRoom,
@@ -727,7 +779,8 @@ private fun StockFields(form: ProductForm, onEdit: ((ProductForm) -> ProductForm
         labelRes = R.string.product_stock,
         helpRes = R.string.product_stock_help,
         error = form.stockError,
-        rangeErrorRes = R.string.product_error_stock_range
+        rangeErrorRes = R.string.product_error_stock_range,
+        modifier = Modifier.focusRequester(stockFocus).testTag(PRODUCT_STOCK_FIELD_TAG)
     )
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -841,7 +894,8 @@ private fun DecimalField(
     @StringRes rangeErrorRes: Int,
     showRequired: Boolean = true,
     imeAction: ImeAction = ImeAction.Next,
-    onDone: () -> Unit = {}
+    onDone: () -> Unit = {},
+    modifier: Modifier = Modifier
 ) {
     val visibleError = when (error) {
         ProductFieldError.REQUIRED, ProductFieldError.DRINK_VOLUME_REQUIRED -> error.takeIf { showRequired }
@@ -864,7 +918,7 @@ private fun DecimalField(
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = imeAction),
         keyboardActions = KeyboardActions(onDone = { onDone() }),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(top = 8.dp)
     )

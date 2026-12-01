@@ -123,13 +123,4 @@ class FuelingPlanTest {
         val limits = FuelingPlanOps.stockLimits(listOf(soldOut, tablet, untracked, drinkWithStock))
         assertEquals(mapOf("p3" to 0.0, "p4" to 2.5), limits)
     }
-
-    @Test
-    fun `product names are joined in French`() {
-        val and = { head: String, last: String -> "$head et $last" }
-        assertEquals("", joinNames(emptyList(), and))
-        assertEquals("Gel", joinNames(listOf("Gel"), and))
-        assertEquals("Gel et Barre", joinNames(listOf("Gel", "Barre"), and))
-        assertEquals("Gel, Barre et Pastille", joinNames(listOf("Gel", "Barre", "Pastille"), and))
-    }
 }

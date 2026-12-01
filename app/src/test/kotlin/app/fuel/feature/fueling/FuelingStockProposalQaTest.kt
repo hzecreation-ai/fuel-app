@@ -36,7 +36,7 @@ import org.robolectric.annotation.Config
 
 /**
  * Ticket 050, revue et QA : « Proposer un plan » limité au stock, sur une vraie base (Room en mémoire) et une vraie
- * séance vélo de 2 h (cibles glucides, eau et sodium du moteur).
+ * séance vélo de 2 h (cibles glucides, eau et sodium du moteur). Ticket 052 : aucune raison ne parle du stock.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -100,8 +100,14 @@ class FuelingStockProposalQaTest {
     private fun FuelingUiState.quantityOf(product: ProductEntity): Double =
         lines.singleOrNull { it.productId == product.id }?.quantity ?: 0.0
 
+    /** Ticket 052 : aucun texte affiché ne parle du stock. */
+    private fun assertNoStockText(state: FuelingUiState) {
+        val resources = RuntimeEnvironment.getApplication().resources
+        state.issues.map { it.text(resources) }.forEach { assertFalse(it, it.contains("stock", ignoreCase = true)) }
+    }
+
     @Test
-    fun `Q-050-7 a tracked salt tablet is limited to its stock and named when it runs short`() {
+    fun `Q-050-7 a tracked salt tablet is limited to its stock, without a stock message`() {
         val gel = add(ProductEntity(name = "Gel QA", type = ProductType.GEL, carbsG = 25.0, isFavorite = true))
         val drink = add(
             ProductEntity(name = "Eau QA", type = ProductType.DRINK, carbsG = 0.0, volumeMl = 500.0, isFavorite = true)
@@ -123,8 +129,7 @@ class FuelingStockProposalQaTest {
         assertEquals(1.0, s.quantityOf(tablet), 0.0)
         assertTrue(s.quantityOf(gel) > 0.0)
         assertTrue(s.quantityOf(drink) > 0.0)
-        assertTrue("${s.issues}", ProposalIssue.STOCK_INSUFFICIENT in s.issues)
-        assertEquals(listOf("Pastille comptée"), s.stockShortNames)
+        assertNoStockText(s)
         // CA4 : la proposition ne réserve rien.
         assertEquals(1.0, runBlocking { products.get(tablet.id)!!.stock }!!, 0.0)
 
@@ -157,13 +162,12 @@ class FuelingStockProposalQaTest {
         val s = vm.state.value
         assertEquals(2.0, s.quantityOf(gel), 0.0)
         assertTrue("${s.lines}", s.quantityOf(drink) > 0.0)
-        assertFalse(s.stockShortNames.contains("Boisson QA"))
-        if (ProposalIssue.STOCK_INSUFFICIENT in s.issues) assertEquals(listOf("Gel compté"), s.stockShortNames)
+        assertNoStockText(s)
         assertEquals(2.0, runBlocking { products.get(gel.id)!!.stock }!!, 0.0)
     }
 
     @Test
-    fun `Q-050-9 every favorite sold out - empty plan, stock reason with the three names`() {
+    fun `Q-050-9 every favorite sold out - empty plan, no stock message, no false carbs reason`() {
         val names = listOf("Gel énergie citron vert", "Barre céréales abricot", "Pâte de fruits coing")
         val types = listOf(ProductType.GEL, ProductType.BAR, ProductType.FOOD)
         names.zip(types).forEach { (name, type) ->
@@ -173,18 +177,13 @@ class FuelingStockProposalQaTest {
         vm.propose()
         val s = vm.state.value
         assertTrue("${s.lines}", s.lines.isEmpty())
-        assertEquals(ProposalIssue.STOCK_INSUFFICIENT, s.issues.first())
+        // Ticket 052 : les jauges suffisent ; la raison glucides, fausse (sans stock la cible est atteinte), reste
+        // masquée. Les raisons sans rapport avec le stock (pas de boisson, pas de favori salé) restent.
         assertFalse(ProposalIssue.CARB_TARGET_NOT_REACHED in s.issues)
-        // Ordre des favoris = ordre de la bibliothèque (alphabétique).
-        assertEquals(names.sorted(), s.stockShortNames)
-        val text = ProposalIssue.STOCK_INSUFFICIENT.text(
-            RuntimeEnvironment.getApplication().resources,
-            stockShortNames = s.stockShortNames
-        )
-        assertTrue(text, text.contains("Barre céréales abricot, Gel énergie citron vert et Pâte de fruits coing"))
-        // « Réinitialiser » efface le motif et les noms (comme les autres raisons).
+        assertTrue("${s.issues}", ProposalIssue.NO_DRINK_FAVORITE in s.issues)
+        assertNoStockText(s)
+        // « Réinitialiser » efface les raisons.
         vm.reset()
         assertTrue(vm.state.value.issues.isEmpty())
-        assertTrue(vm.state.value.stockShortNames.isEmpty())
     }
 }

@@ -160,6 +160,8 @@ class ProductsScreenTest {
         composeRule.onNodeWithText(text(R.string.product_error_required)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.product_sodium_required)).performScrollTo().performTextInput("215")
         composeRule.onNodeWithText(text(R.string.product_save)).performScrollTo().performClick()
+        // Ticket 052 : stock laissé vide à la création ⇒ rappel, « Continuer » enregistre.
+        composeRule.onNodeWithText(text(R.string.product_stock_reminder_continue)).performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) { exited }
         val saved = runBlocking { repository.products.first() }.single { !it.isBuiltIn }
         assertEquals(ProductType.SALT_TABLET, saved.type)
@@ -313,6 +315,8 @@ class ProductsScreenTest {
         composeRule.onNodeWithText("Gel perso (copie)").assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithText(text(R.string.product_delete)).fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithText(text(R.string.product_create)).performScrollTo().performClick()
+        // Ticket 052 : stock laissé vide à la création ⇒ rappel, « Continuer » enregistre.
+        composeRule.onNodeWithText(text(R.string.product_stock_reminder_continue)).performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) { exited }
         assertEquals(text(R.string.product_created), ShadowToast.getTextOfLatestToast())
         assertEquals(2, runBlocking { repository.products.first() }.count { it.name.startsWith("Gel perso") })

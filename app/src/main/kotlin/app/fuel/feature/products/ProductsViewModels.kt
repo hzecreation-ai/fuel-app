@@ -92,6 +92,8 @@ enum class EditorMode {
  * @property libraryNames noms des produits non supprimés par identifiant (avertissement de doublon, ticket 027, CA3).
  * @property editedId produit modifié (mode `EDIT`), exclu de la recherche de doublon.
  * @property plannedSessionsUsing séances prévues dont le plan contient le produit modifié (ticket 027, CA4).
+ * @property stockReminder ticket 052 : dialogue « Stock non renseigné » affiché (création d'un produit au stock vide).
+ * @property focusStock ticket 052 : « Annuler » du dialogue ; l'écran met le focus sur le champ Stock puis le signale.
  */
 data class ProductEditorUiState(
     val mode: EditorMode = EditorMode.CREATE,
@@ -107,7 +109,9 @@ data class ProductEditorUiState(
     val deleted: Boolean = false,
     val libraryNames: Map<Long, String> = emptyMap(),
     val editedId: Long? = null,
-    val plannedSessionsUsing: Int = 0
+    val plannedSessionsUsing: Int = 0,
+    val stockReminder: Boolean = false,
+    val focusStock: Boolean = false
 ) {
     val hasUnsavedChanges: Boolean get() = form != null && form != savedForm && !finished
 
@@ -155,7 +159,8 @@ class ProductEditorViewModel(
                 // BUG-078 : stock recalé sur la base (relue), pour ne pas réécrire un stock lu avant un décompte.
                 loaded.copy(
                     form = restored.rebasedOn(loaded.form),
-                    showErrors = savedState.get<Boolean>(KEY_SHOW_ERRORS) == true
+                    showErrors = savedState.get<Boolean>(KEY_SHOW_ERRORS) == true,
+                    stockReminder = savedState.get<Boolean>(KEY_STOCK_REMINDER) == true
                 )
             } else {
                 loaded
@@ -244,18 +249,47 @@ class ProductEditorViewModel(
         val state = _state.value
         state.form?.let { savedState[KEY_FORM] = PersistenceJson.encodeToString(ProductForm.serializer(), it) }
         savedState[KEY_SHOW_ERRORS] = state.showErrors
+        savedState[KEY_STOCK_REMINDER] = state.stockReminder
     }
 
     /**
      * Enregistre si le formulaire est valide ; une valeur hors bornes n'est jamais enregistrée. Sinon, les champs
      * en cause sont signalés. Une erreur d'écriture est affichée et le bouton redevient utilisable.
+     *
+     * Ticket 052 : à la création (copie comprise) d'un produit dont le stock est laissé vide (jamais une boisson), le
+     * dialogue « Stock non renseigné » est d'abord affiché ; « Continuer » ([saveWithoutStock]) enregistre, « Annuler »
+     * ([cancelStockReminder]) revient au champ Stock. Pas de rappel à la modification.
      */
-    fun save() {
+    fun save() = save(remindStock = true)
+
+    /** « Continuer » du rappel de stock (ticket 052) : enregistre le produit sans stock (proposé sans limite). */
+    fun saveWithoutStock() {
+        if (!_state.value.stockReminder) return
+        _state.update { it.copy(stockReminder = false) }
+        persist()
+        save(remindStock = false)
+    }
+
+    /** « Annuler » du rappel de stock (ticket 052) : ferme le dialogue et demande le focus sur le champ Stock. */
+    fun cancelStockReminder() {
+        _state.update { it.copy(stockReminder = false, focusStock = true) }
+        persist()
+    }
+
+    /** L'écran a mis le focus sur le champ Stock. */
+    fun stockFocused() = _state.update { it.copy(focusStock = false) }
+
+    private fun save(remindStock: Boolean) {
         val current = _state.value
         val form = current.form ?: return
         if (current.saving || current.finished) return
         if (!form.isValid) {
             _state.update { it.copy(showErrors = true) }
+            persist()
+            return
+        }
+        if (remindStock && current.mode == EditorMode.CREATE && form.stockLeftEmpty) {
+            _state.update { it.copy(stockReminder = true) }
             persist()
             return
         }
@@ -322,5 +356,6 @@ class ProductEditorViewModel(
         const val KEY_FORM = "product_form"
         const val KEY_SHOW_ERRORS = "product_show_errors"
         const val KEY_DUPLICATED = "product_duplicated"
+        const val KEY_STOCK_REMINDER = "product_stock_reminder"
     }
 }

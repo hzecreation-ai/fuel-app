@@ -238,10 +238,11 @@ class FuelingViewModelTest {
 
     /**
      * Ticket 050 : la proposition ne dépasse pas le stock du moment ; un produit épuisé est écarté, un produit non
-     * suivi est sans limite, et le motif « stock insuffisant » cite les produits en cause.
+     * suivi est sans limite. Ticket 052 : aucun message « stock insuffisant » (les raisons masquées ou gardées sont
+     * vérifiées dans le moteur, `ProposalStockTest`).
      */
     @Test
-    fun `propose stays within the stock and names what is missing (050)`() {
+    fun `propose stays within the stock without any stock message (050, 052)`() {
         val (gel, bar) = runBlocking {
             val gel = products.add(
                 ProductEntity(
@@ -262,9 +263,8 @@ class FuelingViewModelTest {
         vm.propose()
         val withBar = vm.state.value
         assertEquals(1.0, withBar.lines.single { it.productId == gel.id }.quantity, 0.0)
-        // La barre (stock non suivi) complète les glucides : pas de motif « stock ».
+        // La barre (stock non suivi) complète les glucides.
         assertTrue(withBar.lines.single { it.productId == bar.id }.quantity > 0.0)
-        assertFalse(ProposalIssue.STOCK_INSUFFICIENT in withBar.issues)
 
         runBlocking {
             products.setFavorite(bar.id, false)
@@ -276,20 +276,9 @@ class FuelingViewModelTest {
         vm.propose()
         val soldOut = vm.state.value
         assertTrue(soldOut.lines.isEmpty())
-        assertTrue(ProposalIssue.STOCK_INSUFFICIENT in soldOut.issues)
-        assertEquals(listOf("Gel compté"), soldOut.stockShortNames)
-        val text = ProposalIssue.STOCK_INSUFFICIENT.text(
-            RuntimeEnvironment.getApplication().resources,
-            stockShortNames = soldOut.stockShortNames
-        )
-        assertEquals(
-            "Stock insuffisant pour atteindre ta cible (produits en cause : Gel compté). " +
-                "La proposition n'utilise que ce que tu as en stock.",
-            text
-        )
-        // Réinitialiser efface aussi les produits cités.
-        vm.reset()
-        assertTrue(vm.state.value.stockShortNames.isEmpty())
+        // Aucun texte de stock (ticket 052) : les jauges suffisent.
+        val resources = RuntimeEnvironment.getApplication().resources
+        soldOut.issues.map { it.text(resources) }.forEach { assertFalse(it, it.contains("stock", ignoreCase = true)) }
     }
 
     /**
