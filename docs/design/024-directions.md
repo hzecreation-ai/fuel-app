@@ -6,6 +6,7 @@
 ## Ce que le porteur a demandé (01/12/2026)
 - Voir une direction **« Sport énergique »** (fond sombre, accent vif, gros chiffres, look compteur ou montre GPS), une direction **« Épuré clair »** (blanc, cartes arrondies, couleurs douces, look appli santé), et 1 ou 2 propositions du designer.
 - Ce qui gêne aujourd'hui : un look **daté, « Material par défaut », sans identité**, et un **accueil qui ne met pas assez en avant la prochaine séance**.
+- Après avoir vu A à D (01/12/2026) : « je veux d'autres propositions ! », sans préciser ce qui déplaît. D'où la 2e série E à H, qui explore d'autres territoires.
 - Inspirations aimées : Strava et Garmin Connect, **dans l'esprit seulement**. Aucune reprise de leurs couleurs exactes (l'orange vif de l'un, le bleu de l'autre ne sont utilisés dans aucune direction), de leurs logos ou de leurs mises en page. Rien de Bike Fuel (ENF-12).
 
 ## Les maquettes
@@ -16,6 +17,11 @@
 | B « Épuré » (appli santé) | `024-direction-b-epure.svg` | Accueil, Résultat, Ravito (clair) + Accueil (sombre) |
 | C « Deux temps » (designer, **recommandée**) | `024-direction-c-deux-temps.svg` | Accueil, Résultat, Ravito (clair) + Accueil (sombre) + Séance en cours |
 | D « Topo » (designer) | `024-direction-d-topo.svg` | Accueil, Résultat, Ravito (clair) + Accueil (sombre) |
+| **2e série (01/12/2026, après « je veux d'autres propositions »)** | | |
+| E « Cockpit » (tableau de bord à tuiles, sombre) | `024-direction-e-cockpit.svg` | Accueil, Résultat, Ravito (sombre) + Accueil (clair) |
+| F « Peloton » (clair chaleureux, illustré, cartes d'activité) | `024-direction-f-peloton.svg` | Accueil, Résultat, Ravito (clair) + Accueil (sombre) |
+| G « Aurore » (dégradés, verre dépoli, grands chiffres) | `024-direction-g-aurore.svg` | Accueil, Résultat, Ravito (sombre) + Accueil (clair) |
+| H « Affiche » (aplats francs, typographie énorme) | `024-direction-h-affiche.svg` | Accueil, Résultat, Ravito (clair) + Accueil (sombre) |
 
 Chaque fichier est un SVG autonome (1590 × 940, ou 1980 × 940 pour C) : on l'ouvre dans un navigateur, y compris sur le téléphone, et on zoome. Les écrans font 360 × 780, soit 1 px = 1 dp. Les polices citées sont celles visées. Si elles ne sont pas installées, le SVG se rabat sur Roboto ou Arial, et les titres larges sont contraints pour ne pas déborder. Le rendu exact des chiffres condensés peut donc varier un peu.
 
@@ -205,6 +211,151 @@ Le turquoise remplace l'ambre pour le ravito, parce qu'un ocre se confondrait av
 
 ---
 
+# Deuxième série : directions E à H (01/12/2026)
+
+Le porteur a vu A à D et demande d'autres propositions, sans dire ce qui lui déplaît. La deuxième série explore donc des **territoires que A à D n'ont pas couverts**. Ce ne sont pas des variantes de palette : chaque direction change la structure des écrans (tuiles, illustrations, verre, aplats), pas seulement les couleurs. Le contenu, les valeurs d'exemple et les règles communes (section plus haut) restent les mêmes.
+
+## Direction E — « Cockpit » (tableau de bord à tuiles)
+
+**Intention.** L'accueil devient un tableau de bord fait de **tuiles de tailles variées**, comme l'écran d'une montre GPS qu'on configure : une grande tuile pour la prochaine séance, des tuiles moyennes pour chaque nutriment, une tuile « Semaine » avec un mini-graphique. Chaque donnée a sa place fixe, et un gros bouton rond « Démarrer » complète l'ensemble.
+
+En quoi elle diffère de A : A est un seul grand panneau, avec un seul accent et des chiffres condensés. E est une **grille modulaire**, avec une couleur par nutriment, des graphiques (profil de séance, glucides heure par heure, semaine) et des jauges **verticales**.
+
+### Palette
+| Rôle | Sombre (mode principal) | Clair |
+|---|---|---|
+| background / tuile | `#0B0F14` / `#161C24` | `#EEF1F5` / `#FFFFFF` |
+| texte | `#F1F4F8` — 15,5 sur tuile | `#111827` — 18,7 sur tuile |
+| texte secondaire | `#9BA6B4` — 6,9 | `#4B5563` — 7,6 sur tuile, 6,7 sur fond |
+| primary pervenche (actions) | `#8C9EFF` — 6,9 sur tuile ; `#0B0F14` dessus : 7,8 | `#3346C7` — 7,4 sur tuile, 6,6 sur fond ; blanc dessus : 7,4 |
+| glucides / eau / sodium | `#FFB25B` 9,6 · `#4FD1E8` 9,5 · `#F08CFF` 8,1 | `#9A5200` 5,9 · `#00677F` 6,5 · `#9C2C9E` 6,4 |
+| dans / sous / au-dessus (texte sur pastille) | `#6EE7A0` sur `#173A28` 8,2 · `#FFE066` sur `#3A3410` 9,6 · `#FF6B81` sur `#46182A` 5,4 | `#1E6B3A` sur `#DDF3E4` 5,6 · `#7A5200` sur `#FBEFD6` 6,1 · `#B3261E` sur `#FCE3E0` 5,3 |
+
+La pervenche reste éloignée du bleu Garmin : elle est plus violette et plus claire.
+
+### Typographie, formes, icônes
+- **Space Grotesk** (Google Fonts, OFL 1.1) pour tout, Bold pour les chiffres (38 à 72 sp). Une seule police à embarquer.
+- Tuiles avec un rayon de 20 dp, un écart de 8 dp et aucune ombre. Boutons rectangulaires arrondis à 12 ou 16 dp. **Bouton Démarrer rond de 68 dp.**
+- Graphiques simples dessinés en Canvas : barres du profil de séance, glucides par heure, séances de la semaine. Jauges verticales de 40 dp de large avec un trait de cible.
+- Icônes : Material Symbols Rounded (Apache 2.0), dans la couleur du nutriment.
+
+### Ce qui change sur l'accueil
+« Ton tableau de bord ». Une grande tuile « PROCHAINE SÉANCE » (nom, demain 08:30, profil d'intensité, « Ravito et horaires prêts », bouton rond Démarrer). Puis 4 tuiles moyennes : Glucides, Eau, Sodium, Semaine (3 séances, 6 h 45). Enfin la tuile « Ensuite ».
+
+### Avantages et risques
+- **+** C'est la direction la plus proche de l'**esprit Garmin Connect** aimé par le porteur, sans reprendre sa mise en page. Beaucoup d'information se lit d'un coup d'œil, et les tuiles se réutilisent dans l'historique et le résultat.
+- **+** La grille est extensible : on peut ajouter plus tard une tuile (météo, objectif de la semaine) sans refaire l'écran.
+- **−** Le fond sombre se lit moins bien en plein soleil pendant la préparation (même remarque que A). Le mode clair est prévu.
+- **−** L'écran est dense : il faut une règle stricte pour qu'une seule tuile domine, celle de la prochaine séance.
+- **−** L'orange des glucides et le jaune « sous la cible » sont proches. Le mot et l'icône d'état restent obligatoires.
+- **Effort** : **M**. Composants `DashboardTile`, `MiniBarChart` et `VerticalGauge`, une police, la tuile Semaine (données déjà connues).
+
+## Direction F — « Peloton » (clair, chaleureux, illustré)
+
+**Intention.** Une appli chaleureuse et motivante : fond crème, corail profond, une **illustration de paysage** (soleil, collines, route, cycliste) en tête de la prochaine séance, des **cartes d'activité** qui défilent pour la semaine, et des en-têtes pleins colorés sur le résultat et le ravito. L'esprit communautaire de Strava, sans fonction sociale ni ses couleurs.
+
+### Palette
+| Rôle | Clair (mode principal) | Sombre |
+|---|---|---|
+| background / surface | `#FFF8F3` crème / `#FFFFFF` | `#1A1412` / `#2A211D` |
+| texte | `#2A1A14` — 16,7 sur surface, 15,9 sur fond | `#FBEFE8` — 14,0 |
+| texte secondaire | `#6B5248` — 7,2 / 6,8 | `#CBB5AA` — 8,1 |
+| corail profond (boutons, en-têtes) | `#C2412D` ; texte blanc dessus : 5,1 | `#FF8A70` — 6,9 sur surface ; `#3A0E05` dessus : 8,1 |
+| texte d'accent (liens, sur pastille) | `#9E2F1E` — 7,3 sur blanc, 6,0 sur pastille `#FFE4DC` | `#FF8A70` sur `#4A2018` : 6,0 |
+| illustration | `#FF7A59`, `#C2412D`, soleil `#FFC93C`, ciel `#FFD9C7` → `#FFF1E6` (**décoratif**, ne porte aucune information) | ciel `#3B2230` → `#5A2E2A` |
+| dans / sous / au-dessus | `#1E6B3A` 5,6 · `#7A5200` sur `#FFF0C9` 6,1 · `#9E1B1B` sur `#FDE2E2` 6,5 | `#7DD99A` · `#F2C14E` · `#FFB4AB` (≥ 7) |
+
+Le corail retenu est un **brique foncé** (`#C2412D`), loin de l'orange vif et saturé de Strava. L'erreur est un rouge plus sombre (`#9E1B1B`), toujours accompagné d'une icône et d'un mot.
+
+### Typographie, formes, icônes
+- **Poppins** (Google Fonts, OFL 1.1), de Regular à Bold. Une seule police.
+- Cartes rayon 24 dp avec une ombre douce, boutons en pilule, cartes d'activité de 152 × 156 dp en défilement horizontal.
+- **Illustrations vectorielles maison** : une par sport (vélo, course, trail, natation…), en `VectorDrawable`. Le drapeau marque la cible sur les jauges.
+- Icônes : Material Symbols Rounded (Apache 2.0).
+
+### Ce qui change sur l'accueil
+« Salut ! Ta prochaine sortie : demain. » Une grande carte avec l'illustration, la pastille « DEMAIN · 08:30 », le nom, trois statistiques, « Ravito et horaires prêts » et un bouton Démarrer pleine largeur. Dessous, « Cette semaine » : des cartes d'activité qui défilent (Course à pied, Trail…) avec leur pastille « Ravito à faire » ou « Ravito prêt ».
+
+### Avantages et risques
+- **+** La plus chaleureuse et la plus « grand public » : elle donne envie d'ouvrir l'appli. Le fond clair est très lisible en plein soleil.
+- **+** Rompt nettement avec le « Material par défaut » grâce aux illustrations et aux en-têtes colorés.
+- **−** **Coût des illustrations** : il en faut une par sport, cohérentes entre elles, et vérifiées pour l'originalité (ENF-12).
+- **−** Le corail est proche du rouge d'erreur. La règle « mot et icône » doit être stricte.
+- **−** Les cartes qui défilent horizontalement cachent une partie des séances. « Tout voir » reste indispensable.
+- **Effort** : **M à L**. Une police, illustrations à produire, en-têtes colorés, cartes d'activité.
+
+## Direction G — « Aurore » (dégradés et verre dépoli)
+
+**Intention.** Une appli très actuelle : fond en **dégradé profond** (nuit violette vers bleu), halos de couleur, cartes en **verre translucide**, boutons en dégradé rose vers bleu, et un **chiffre géant** pour l'heure de départ. L'effet « waouh », avec beaucoup de profondeur.
+
+### Palette
+| Rôle | Sombre (mode principal) | Clair |
+|---|---|---|
+| fond | dégradé `#1B1446` → `#3B1560` → `#0E2A5C`, halos `#FF4FB0` et `#4F8CFF` à 25 % | dégradé `#FFE3D3` → `#E9D9FF` → `#D3E8FF`, halos pêche et lilas |
+| carte en verre | blanc à 8 %, bord blanc à 18 % | blanc à 72 %, bord blanc |
+| texte | `#FFFFFF` — **≥ 8,0** dans le pire cas (verre sur halo rose) | `#1E1640` — ≥ 12,8 |
+| texte secondaire | `#E6E0FA` — ≥ 6,3 | `#4A4466` — ≥ 6,8 |
+| texte d'accent | `#FFB8EC` — ≥ 5,1 | `#5B2BB5` — ≥ 6,4 |
+| bouton dégradé | `#FF7AD9` → `#7AA8FF`, texte `#1A0F3D` : ≥ 7,5 | `#7B3FE4` → `#B8336F`, texte blanc : ≥ 5,6 |
+| chiffres en dégradé (≥ 40 sp seulement) | `#FFB8EC` → `#A8C8FF` : ≥ 4,7 | `#1E1640` (pas de dégradé en clair) |
+| dans / sous / au-dessus | `#7CF0B0` 5,7 · `#FFD166` 5,6 · `#FFB3BE` **4,75** | `#136B3C` 5,3 · `#7A4E00` 5,9 · `#B0213A` 5,45 |
+
+Les contrastes sont calculés sur **le point le plus clair** sous la carte (verre posé sur un halo). C'est la direction où ils sont le plus fragiles : un halo déplacé peut faire chuter un ratio. Les halos devront être fixes et testés.
+
+### Typographie, formes, icônes
+- **Sora** (Google Fonts, OFL 1.1), Bold pour les chiffres, jusqu'à 84 sp pour l'heure de départ.
+- Cartes rayon 24 à 32 dp, pilules partout, aucune ombre (la profondeur vient du verre et des halos).
+- Flou d'arrière-plan : `Modifier.blur` n'existe qu'à partir d'Android 12 (API 31). Avant, ou si on ne veut pas de bibliothèque, on utilise un verre simplement translucide, sans flou, comme dans la maquette. Le vrai effet de verre dépoli demanderait une bibliothèque (par exemple Haze, Apache 2.0), à valider par l'architecte.
+- Icônes : Material Symbols Rounded, blanches.
+
+### Ce qui change sur l'accueil
+« Prochaine séance ». Une carte en verre avec « DEMAIN · VÉLO », une pastille « dans 21 h 12 », l'heure **08:30 en 84 sp**, le nom, trois statistiques, « Ravito et horaires prêts » et un bouton Démarrer en dégradé. Dessous, « Ensuite » en lignes de verre.
+
+### Avantages et risques
+- **+** C'est la plus « moderne » et la plus spectaculaire. Le grand chiffre de départ rend la prochaine séance impossible à manquer.
+- **−** C'est la **pire en plein soleil** : fond sombre, transparence et dégradés perdent du contraste sous les reflets.
+- **−** Les contrastes dépendent de ce qui passe sous le verre. Ils sont fragiles, et une capture d'écran n'en garantit pas d'autre.
+- **−** Le rendu varie selon la version d'Android (flou), et les dégradés plus le flou coûtent du GPU et un peu de batterie.
+- **−** C'est une mode du moment : le style risque de vieillir vite, alors que le porteur trouve justement le look actuel daté.
+- **Effort** : **L**. Fond et halos, verre (avec ou sans bibliothèque), boutons et chiffres en dégradé (`Brush`), tests de contraste sur plusieurs fonds.
+
+## Direction H — « Affiche » (aplats francs, typographie énorme)
+
+**Intention.** L'appli comme une **affiche de course** : grands aplats de couleur franche (bleu outremer, jaune signal, noir, blanc), **aucun arrondi**, titres et chiffres géants en capitales condensées. L'heure de départ fait 128 sp. On voit l'écran à deux mètres.
+
+### Palette
+| Rôle | Clair (mode principal) | Sombre |
+|---|---|---|
+| fond | papier `#FAFAF7` | `#0E0E10` |
+| texte | encre `#111111` — 18,1 | `#FFFFFF` — 19,2 |
+| texte secondaire | `#4D4D4D` — 8,1 | `#B8B8B8` — 9,7 |
+| bloc bleu outremer | `#2337C6`, blanc dessus : 8,6, jaune dessus : 6,6 | `#3D52E0`, blanc dessus : 6,0, jaune dessus : 4,6 (**gros texte seulement**) |
+| bloc jaune signal | `#FFE14D`, encre dessus : 14,5 | idem |
+| liens | `#2337C6` — 8,3 | `#9DA8FF` — 8,7 |
+| états (boîte pleine, texte encre) | vert `#7EE2A8` 12,0 · orange `#FFA94D` 9,9 · rouge `#FF6B6B` 6,8 | idem |
+| barre de navigation | noire `#111111`, onglet actif jaune avec icône encre, libellés `#C8C8C8` 11,3 | noire `#000000` |
+
+Le jaune signal n'est pas le jaune-vert fluo des marques de course à pied : c'est un jaune franc, associé à l'outremer. Ce couple n'appartient à aucune des inspirations.
+
+### Typographie, formes, icônes
+- **Anton** (titres et chiffres, Google Fonts, OFL 1.1) et **Archivo** (texte, OFL 1.1). Deux polices à embarquer.
+- **Angles droits partout** (rayon 0), filets épais de 2 à 3 dp, bandes pleine largeur. Boutons = bandes jaunes de 60 à 68 dp de haut.
+- Jauges : barre noire dans un cadre, trait et triangle bleus pour la cible, état dans une boîte de couleur pleine avec un mot en capitales (« DANS LA CIBLE », « MANQUE 500 ML », « TROP : +150 MG »).
+- Icônes : Material Symbols Sharp (Apache 2.0), traits épais.
+
+### Ce qui change sur l'accueil
+« MAR 1 DÉC ». Un bloc bleu pleine largeur : « DEMAIN » en jaune, **08:30 en 128 sp**, « SORTIE LONGUE DES COLS ». Sous le bloc, une bande jaune « DÉMARRER ▶ » de 64 dp. Puis trois chiffres géants séparés par des filets, une bande noire « RAVITO ET HORAIRES PRÊTS », et la liste « ENSUITE ».
+
+### Avantages et risques
+- **+** C'est la **meilleure lisibilité d'un coup d'œil et en plein soleil**, avec des contrastes très élevés (≥ 6,0 partout pour le texte normal). Les cibles sont énormes, idéales avec des gants.
+- **+** L'identité est la plus mémorable, à l'opposé du « Material par défaut ».
+- **−** Le style est clivant : on l'aime ou on le trouve agressif. Les capitales partout se lisent moins bien dans les textes longs (« À savoir » reste en casse normale).
+- **−** Les capitales doivent être appliquées à l'affichage (`uppercase()`), et non écrites en dur dans `strings.xml`. Les tests d'interface qui cherchent un texte devront chercher sa version en capitales (R5), ou on gardera la casse normale dans les zones testées.
+- **−** L'orange « sous la cible » sert aussi pour « À composer » : à séparer dans les spécifications détaillées.
+- **Effort** : **M**. Deux polices, formes à angle droit (simples), bandes pleine largeur, gestion des capitales.
+
+---
+
 ## Icône d'appli (en attendant le nom, D4)
 Le nom n'est pas tranché, donc chaque proposition est **sans lettre ni mot**. Chaque icône apparaît en haut à droite de son SVG.
 
@@ -214,6 +365,10 @@ Le nom n'est pas tranché, donc chaque proposition est **sans lettre ni mot**. C
 | B | Fond indigo pâle, disque indigo, goutte blanche, petit point pêche. |
 | C | Fond sapin, goutte ambre, frise de trois points blancs sur une ligne menthe. |
 | D | Fond sable, trois lignes de niveau, goutte bleu nuit, point turquoise. |
+| E | Fond nuit, quatre tuiles (orange, cyan, rose, et une tuile ronde pervenche avec un triangle « démarrer »). |
+| F | Fond corail, colline corail clair, soleil jaune, goutte blanche. |
+| G | Fond en dégradé nuit avec halos rose et bleu, goutte en dégradé rose vers bleu. |
+| H | Carré outremer, bande jaune en bas, goutte blanche, trait noir (aplats, angles droits). |
 
 À faire une fois D4 tranché : vérifier l'icône adaptative Android (avant-plan dans la zone sûre de 66 dp, version monochrome pour Android 13 et plus), puis faire la revue d'originalité (ENF-12) avant publication. La goutte est un symbole courant : on vérifiera qu'aucune marque proche du domaine sportif n'utilise une composition voisine.
 
@@ -221,26 +376,36 @@ Le nom n'est pas tranché, donc chaque proposition est **sans lettre ni mot**. C
 
 ## Tableau comparatif
 
-| Critère | A Compteur | B Épuré | C Deux temps | D Topo |
-|---|---|---|---|---|
-| Répond à « look daté, sans identité » | ★★★ | ★★ | ★★ à ★★★ | ★★★ |
-| Prochaine séance mise en avant | ★★★ | ★★★ | ★★★ (+ frise) | ★★★ (+ profil) |
-| Lecture d'un coup d'œil (gros chiffres) | ★★★ | ★★ | ★★★ | ★★ à ★★★ |
-| Préparation en plein soleil | ★ (fond sombre) | ★★★ | ★★★ | ★★★ |
-| Cohérence préparation ↔ séance en cours (noire) | ★★★ | ★ | ★★ | ★ à ★★ |
-| Respect de la palette validée le 28/11 | Non (ravito citron) | Partiel (ambre = glucides) | **Oui** | Non (ravito turquoise) |
-| Marge de contraste (pire paire de texte) | 5,3 | 5,2 | 5,1 | 5,2 |
-| Polices à embarquer | 2 | 1 | 1 (ou 0) | 2 |
-| Effort de développement (après P1 à P3) | M | M à L | **S à M** | M |
-| Risque de ressemblance (Strava, Garmin, Bike Fuel) | faible (le citron n'est pas leur couleur) | faible | faible | très faible |
+Notation de ★ (faible) à ★★★ (fort). Pour l'effort, S < M < L, toujours après la préparation P1 à P3 de l'ADR 009.
 
-## Ma recommandation : **C « Deux temps »**, en lui empruntant un peu de A
-1. C traite les deux gênes du porteur. L'accueil donne la vedette à la prochaine séance, et l'appli gagne une identité qui lui est propre : carte forêt, frise des prises, chiffres condensés.
-2. C respecte les usages réels. On prépare au calme, souvent dehors ou en pleine lumière : il faut un fond clair. On agit à l'effort : écran noir et chiffres géants, déjà validés.
-3. C garde les décisions du 28/11 (vert sapin, ambre réservé au ravito). C'est la direction la moins chère et la moins risquée, puisque P1 de l'ADR 009 pose déjà sa palette.
-4. **Emprunts possibles à A**, si le porteur veut plus d'énergie : les étiquettes en capitales espacées, les champs de données séparés par des filets sur le résultat, et les jauges segmentées en séance en cours seulement. Ils se combinent avec C sans changer la palette.
+| Critère | A Compteur | B Épuré | C Deux temps | D Topo | E Cockpit | F Peloton | G Aurore | H Affiche |
+|---|---|---|---|---|---|---|---|---|
+| Rompt avec « daté, sans identité » | ★★★ | ★★ | ★★ | ★★★ | ★★★ | ★★★ | ★★★ | ★★★ |
+| Prochaine séance mise en avant | ★★★ | ★★★ | ★★★ | ★★★ | ★★★ | ★★★ | ★★★ | ★★★ (128 sp) |
+| Esprit des inspirations aimées | Garmin (compteur) | — | — | — | **Garmin** (tuiles, données) | **Strava** (chaleur, cartes d'activité) | — | affiche sportive |
+| Lecture d'un coup d'œil | ★★★ | ★★ | ★★★ | ★★ | ★★★ | ★★ | ★★ | ★★★ |
+| Préparation en plein soleil | ★ | ★★★ | ★★★ | ★★★ | ★ (sombre) / ★★★ (clair) | ★★★ | ★ | ★★★ |
+| Pire contraste de texte normal | 5,3 | 5,2 | 5,1 | 5,2 | 5,3 | 5,1 | **4,75** (fragile) | 6,0 |
+| Garde la palette du 28/11 | non | partiel | **oui** | non | non | non | non | non |
+| Polices à embarquer | 2 | 1 | 1 (ou 0) | 2 | 1 | 1 | 1 | 2 |
+| Éléments spéciaux à produire | jauges segmentées | anneaux, ombres | frise mini | lignes de niveau, profil | tuiles, mini-graphiques | **illustrations par sport** | **verre, halos, dégradés** | capitales, aplats |
+| Effort | M | M à L | **S à M** | M | M | M à L | **L** | M |
+| Risque que le style vieillisse vite | moyen | moyen | faible | faible | faible | moyen | **fort** | moyen |
+| Risque de ressemblance (Strava, Garmin, Bike Fuel) | faible | faible | faible | très faible | faible (pas leur bleu ni leur grille) | faible à moyen (corail, à surveiller) | faible | faible |
 
-Si le porteur préfère clairement une ambiance sombre et « sport » partout, **A** est la meilleure alternative. Il faudra alors décider à nouveau de la couleur du ravito.
+## Ma recommandation (mise à jour après la 2e série) : **E « Cockpit »**, avec l'accueil clair possible
+1. **E correspond à ce que le porteur aime** : l'esprit tableau de bord de Garmin Connect, avec des données, des graphiques et des tuiles. Il ne reprend pourtant ni la grille, ni les couleurs, ni les composants de Garmin.
+2. **Elle traite les deux gênes.** L'identité est forte (grille de tuiles, couleur par nutriment, bouton rond Démarrer). La tuile de la prochaine séance domine l'accueil.
+3. **Elle reste raisonnable à construire (M).** Les tuiles sont un composant simple, réutilisable dans l'historique et le résultat. Les mini-graphiques sont du Canvas élémentaire. Il n'y a qu'une police à embarquer.
+4. **Elle s'accorde avec la séance en cours (noire)** en mode sombre, et son mode clair existe pour préparer au soleil.
+
+**Alternatives** :
+- **F « Peloton »**, si le porteur préfère la chaleur et l'énergie « Strava » : fond clair très lisible, mais il faut produire des illustrations.
+- **H « Affiche »**, s'il veut la lisibilité maximale et un style très marqué.
+- **C « Deux temps »** reste l'option la moins chère et la plus fidèle aux décisions du 28/11.
+- Je **déconseille G** pour une appli d'effort en extérieur : contrastes fragiles, lecture au soleil difficile, coût élevé, style vite démodé.
+
+**Pour converger plus vite** : le plus utile serait que le porteur nomme ses **deux préférées parmi A à H**, avec pour chacune une chose qu'il aime et une chose qu'il n'aime pas. On peut ensuite combiner des éléments, par exemple les tuiles de E avec l'heure géante de H, ou les illustrations de F sur la carte de E.
 
 ---
 

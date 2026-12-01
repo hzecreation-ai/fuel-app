@@ -24,8 +24,23 @@ Document : `docs/design/024-directions.md`. Il contient pour chaque direction l'
 |---|---|
 | A « Compteur » (sport énergique, sombre, citron électrique) | `docs/design/024-direction-a-compteur.svg` |
 | B « Épuré » (appli santé, blanc, pastels, anneaux) | `docs/design/024-direction-b-epure.svg` |
-| C « Deux temps » (préparation claire vert sapin, effort noir ; palette du 28/11 conservée) — **recommandée** | `docs/design/024-direction-c-deux-temps.svg` (+ séance en cours) |
+| C « Deux temps » (préparation claire vert sapin, effort noir ; palette du 28/11 conservée) — recommandée dans la 1re série | `docs/design/024-direction-c-deux-temps.svg` (+ séance en cours) |
 | D « Topo » (carnet de route, sable et bleu nuit, étiquette nutritionnelle) | `docs/design/024-direction-d-topo.svg` |
+
+### Retour du porteur sur A à D (01/12/2026)
+« Je veux d'autres propositions ! » Il n'a pas précisé ce qui lui déplaît. Le reste est inchangé : le look actuel est daté, l'accueil n'est pas assez centré sur la prochaine séance, et il aime l'esprit Strava et Garmin Connect (sans rien copier).
+
+### 2e série (designer, 01/12/2026)
+Quatre territoires nouveaux, chacun différent de A à D par sa structure et pas seulement par sa palette. Les sections E à H, le tableau comparatif A à H et la recommandation mise à jour sont dans `docs/design/024-directions.md`.
+
+| Direction | Maquette |
+|---|---|
+| E « Cockpit » (tableau de bord à tuiles, sombre, mini-graphiques, bouton rond Démarrer ; esprit Garmin) — **recommandée** | `docs/design/024-direction-e-cockpit.svg` |
+| F « Peloton » (clair chaleureux, corail profond, illustration de paysage, cartes d'activité ; esprit Strava) | `docs/design/024-direction-f-peloton.svg` |
+| G « Aurore » (dégradés, verre dépoli, chiffre géant ; déconseillée pour l'extérieur) | `docs/design/024-direction-g-aurore.svg` |
+| H « Affiche » (aplats outremer, jaune et noir, sans arrondi, typographie énorme ; lisibilité maximale) | `docs/design/024-direction-h-affiche.svg` |
+
+**Question au porteur** : quelles sont tes deux préférées parmi A à H ? Pour chacune, une chose que tu aimes et une chose que tu n'aimes pas. On pourra combiner des éléments de plusieurs directions.
 
 Icône d'appli : une proposition sans texte par direction (en haut à droite de chaque SVG). Elle sera finalisée après le choix du nom (D4).
 
