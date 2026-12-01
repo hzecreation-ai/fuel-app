@@ -120,3 +120,17 @@ Règle unique : **c'est la boisson au plan qui décide, plus la durée.**
 ### Non vérifié
 - Parcours manuel sur le S25 (composition, horaires « Bidon 1 (250 mL) fini vers… », séance en cours, historique).
 - Captures d'écran d'une sortie courte avec eau.
+
+## Recette PO (01/12/2026)
+
+**Verdict : accepté**, avec un point tranché par le porteur (point 4).
+
+1. **Suppression du seuil de durée (60 → 0 min) : validé.** Sous ~60 min, boire n'améliore guère la performance mais n'est pas néfaste si l'on reste sous la perte de sueur (ACSM 2007, Thomas/Erdman/Burke 2016). La mention « la soif reste le guide » est gardée dans la section Hydratation, y compris en sortie courte.
+2. **250 mL sur 30 à 45 min (R5) : validé, sans risque d'hyperhydratation.** Le plafond reste à 0,8 × la perte estimée : on termine toujours en léger déficit (Hew-Butler 2015). Environ 80 mL toutes les 10 min, c'est confortable.
+3. **Pas plus petit (150 mL) : non retenu.** Le pas de 250 mL est l'unité du 028. « Eau un peu au-dessus de la cible » entre ~31 et ~45 min est acceptable, car la cible n'est pas un minimum.
+4. **Aucune portion possible sous le plafond (effort très court) :** la raison « Eau sous la cible… » est inutilement alarmante. **Décision du porteur (01/12/2026) : texte neutre**, par exemple « Effort court : bois selon ta soif », et pas de jauge Eau en alerte dans ce cas. Traité dans ce ticket.
+5. **Essai « glucides d'abord, puis eau », y compris en sortie longue : validé.** Les garde-fous sont corrects (eau, sodium, stock, au plus 2 solides/h, glucides ≤ cible + 10 %, plafond de 120 g/h inchangé).
+6. **Sodium et cas réel : validé** (200 mg et 250 mL d'eau pour 55 min facile).
+7. **Écrans et versions : validé.** « À la soif » ne s'affiche que s'il n'y a aucune boisson au plan. Les séances v5 gardent l'ancien seuil (ADR 006).
+
+Rappel : la relecture des plafonds d'eau (1 200 mL/h, 0,8 × perte) par un diététicien ou un médecin du sport reste à faire avant publication (R5/Q12, ticket 028).
