@@ -21,6 +21,7 @@ fun ProposalIssue.textRes(): Int = when (this) {
     ProposalIssue.SODIUM_TARGET_NOT_REACHED -> R.string.proposal_issue_sodium_target_not_reached
     ProposalIssue.NO_SODIUM_FAVORITE -> R.string.proposal_issue_no_sodium_favorite
     ProposalIssue.SODIUM_FAVORITE_NOT_USABLE -> R.string.proposal_issue_sodium_favorite_not_usable
+    ProposalIssue.STOCK_INSUFFICIENT -> R.string.proposal_issue_stock_insufficient
     ProposalIssue.UNIT_LIMIT_REACHED -> R.string.proposal_issue_unit_limit_reached
 }
 
@@ -36,7 +37,26 @@ fun ProposalIssue.formatArgs(p: EngineParameters = EngineParameters.DEFAULT): Li
     else -> emptyList()
 }
 
-fun ProposalIssue.text(resources: Resources, p: EngineParameters = EngineParameters.DEFAULT): String {
+/**
+ * Texte de la raison. [stockShortNames] : noms des produits dont le stock manque (ticket 050) ; cités par
+ * [ProposalIssue.STOCK_INSUFFICIENT] s'il y en a, sinon le texte reste général.
+ */
+fun ProposalIssue.text(
+    resources: Resources,
+    p: EngineParameters = EngineParameters.DEFAULT,
+    stockShortNames: List<String> = emptyList()
+): String {
+    if (this == ProposalIssue.STOCK_INSUFFICIENT && stockShortNames.isNotEmpty()) {
+        val names = joinNames(stockShortNames) { head, last -> resources.getString(R.string.list_and, head, last) }
+        return resources.getString(R.string.proposal_issue_stock_insufficient_products, names)
+    }
     val args = formatArgs(p)
     return if (args.isEmpty()) resources.getString(textRes()) else resources.getString(textRes(), *args.toTypedArray())
+}
+
+/** « A », « A et B », « A, B et C » : [and] relie le début de la liste au dernier nom. */
+fun joinNames(names: List<String>, and: (head: String, last: String) -> String): String = when (names.size) {
+    0 -> ""
+    1 -> names.single()
+    else -> and(names.dropLast(1).joinToString(", "), names.last())
 }

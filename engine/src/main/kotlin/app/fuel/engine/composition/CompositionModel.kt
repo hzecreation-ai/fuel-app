@@ -149,9 +149,27 @@ enum class ProposalIssue {
      */
     SODIUM_FAVORITE_NOT_USABLE,
 
+    /**
+     * Stock insuffisant (ticket 050) : un nutriment reste sous sa zone parce que des favoris sont limités par leur
+     * stock ; sans ces limites, le plan s'en approcherait. Les produits en cause sont dans
+     * [PlanProposal.stockShortItemIds]. Remplace la raison habituelle du nutriment quand, sans limite, il serait dans
+     * la cible.
+     */
+    STOCK_INSUFFICIENT,
+
     /** Nombre maximal d'unités atteint. */
     UNIT_LIMIT_REACHED
 }
 
-/** Plan proposé : lignes (ordre des favoris), évaluation et raisons d'échec éventuelles. */
-data class PlanProposal(val lines: List<PlanLine>, val evaluation: PlanEvaluation, val issues: List<ProposalIssue>)
+/**
+ * Plan proposé : lignes (ordre des favoris), évaluation et raisons d'échec éventuelles.
+ *
+ * @property stockShortItemIds avec [ProposalIssue.STOCK_INSUFFICIENT] : favoris dont tout le stock est utilisé et qui
+ * apportent un nutriment manqué à cause du stock, dans l'ordre des favoris ; vide sinon (ticket 050).
+ */
+data class PlanProposal(
+    val lines: List<PlanLine>,
+    val evaluation: PlanEvaluation,
+    val issues: List<ProposalIssue>,
+    val stockShortItemIds: List<String> = emptyList()
+)

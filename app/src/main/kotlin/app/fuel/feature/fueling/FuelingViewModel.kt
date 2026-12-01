@@ -63,6 +63,7 @@ enum class TargetsSource {
  * @property targets cibles de la séance ; `null` pendant le chargement. Voir [targetsSource].
  * @property evaluation jauges et avertissements du plan ; `null` si le moteur refuse le plan ([planErrors]).
  * @property issues raisons pour lesquelles la dernière proposition n'atteint pas une cible (RAV-2 CA2).
+ * @property stockShortNames noms des produits dont le stock manque, cités par `STOCK_INSUFFICIENT` (ticket 050).
  * @property savedLines dernier plan enregistré, pour signaler les modifications non enregistrées.
  */
 data class FuelingUiState(
@@ -76,6 +77,7 @@ data class FuelingUiState(
     val evaluation: PlanEvaluation? = null,
     val planErrors: List<InputError> = emptyList(),
     val issues: List<ProposalIssue> = emptyList(),
+    val stockShortNames: List<String> = emptyList(),
     val library: List<ProductEntity> = emptyList(),
     val templates: List<PlanTemplateWithItems> = emptyList(),
     val saving: Boolean = false,
@@ -249,15 +251,19 @@ class FuelingViewModel(
         val state = _state.value
         if (state.loading || state.session?.status !in EDITABLE_SESSION_STATUSES) return
         val lines = FuelingPlanOps.withCurrentProducts(state.lines, state.library)
-        if (lines !== state.lines) setLines(lines, state.issues)
+        if (lines !== state.lines) setLines(lines, state.issues, state.stockShortNames)
     }
 
     private fun restoredLines(): List<PlanItem>? = savedState.get<String>(KEY_LINES)?.let {
         runCatching { PersistenceJson.decodeFromString(ListSerializer(PlanItem.serializer()), it) }.getOrNull()
     }
 
-    private fun setLines(lines: List<PlanItem>, issues: List<ProposalIssue> = emptyList()) {
-        _state.update { it.copy(lines = lines, issues = issues) }
+    private fun setLines(
+        lines: List<PlanItem>,
+        issues: List<ProposalIssue> = emptyList(),
+        stockShortNames: List<String> = emptyList()
+    ) {
+        _state.update { it.copy(lines = lines, issues = issues, stockShortNames = stockShortNames) }
         savedState[KEY_LINES] = PersistenceJson.encodeToString(ListSerializer(PlanItem.serializer()), lines)
         evaluate()
     }
@@ -291,25 +297,29 @@ class FuelingViewModel(
 
     /**
      * « Proposer un plan » (RAV-2 CA2) : composition gloutonne du moteur à partir des favoris de l'utilisateur, jamais
-     * des modèles (ticket 029, CA1, même marqués favoris par une ancienne donnée) ; remplace le plan.
+     * des modèles (ticket 029, CA1, même marqués favoris par une ancienne donnée) ; remplace le plan. Ticket 050 :
+     * limitée au stock du moment des favoris suivis (boissons et produits non suivis sans limite).
      */
     fun propose() {
         val state = _state.value
         val targets = state.targets ?: return
-        val candidates = state.ownProducts.filter { it.isFavorite }.map { PlanItem.of(it, 0.0) }
+        val favorites = state.ownProducts.filter { it.isFavorite }
+        val candidates = favorites.map { PlanItem.of(it, 0.0) }
         if (candidates.isEmpty()) {
             // Aucun favori du tout : message seul (le texte NO_CARB_FAVORITE parle de favoris existants, M7).
-            _state.update { it.copy(issues = emptyList()) }
+            _state.update { it.copy(issues = emptyList(), stockShortNames = emptyList()) }
             notify(FuelingMessage.NO_FAVORITE)
             return
         }
         val byKey = candidates.associateBy { it.key }
-        when (val result = composer.proposePlan(candidates.map { it.fuelItem }, targets)) {
+        val limits = FuelingPlanOps.stockLimits(favorites)
+        when (val result = composer.proposePlan(candidates.map { it.fuelItem }, targets, limits)) {
             is EngineResult.Success -> {
                 val lines = result.value.lines.mapNotNull { line ->
                     byKey[line.item.id]?.let { it.copy(quantity = FuelingPlanOps.roundFor(it, line.quantity)) }
                 }
-                setLines(lines, result.value.issues)
+                val short = result.value.stockShortItemIds.mapNotNull { byKey[it]?.snapshot?.name }
+                setLines(lines, result.value.issues, short)
             }
 
             is EngineResult.Invalid -> _state.update { it.copy(planErrors = result.errors) }

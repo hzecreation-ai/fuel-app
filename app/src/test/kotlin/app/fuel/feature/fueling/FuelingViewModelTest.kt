@@ -237,6 +237,62 @@ class FuelingViewModelTest {
     }
 
     /**
+     * Ticket 050 : la proposition ne dépasse pas le stock du moment ; un produit épuisé est écarté, un produit non
+     * suivi est sans limite, et le motif « stock insuffisant » cite les produits en cause.
+     */
+    @Test
+    fun `propose stays within the stock and names what is missing (050)`() {
+        val (gel, bar) = runBlocking {
+            val gel = products.add(
+                ProductEntity(
+                    name = "Gel compté",
+                    type = ProductType.GEL,
+                    carbsG = 40.0,
+                    isFavorite = true,
+                    stock = 1.0
+                )
+            )
+            val bar = products.add(
+                ProductEntity(name = "Barre libre", type = ProductType.BAR, carbsG = 20.0, isFavorite = true)
+            )
+            products.get(gel)!! to products.get(bar)!!
+        }
+        val vm = viewModel()
+        await { vm.state.value.takeIf { s -> !s.loading && s.library.count { it.isFavorite } == 2 } }
+        vm.propose()
+        val withBar = vm.state.value
+        assertEquals(1.0, withBar.lines.single { it.productId == gel.id }.quantity, 0.0)
+        // La barre (stock non suivi) complète les glucides : pas de motif « stock ».
+        assertTrue(withBar.lines.single { it.productId == bar.id }.quantity > 0.0)
+        assertFalse(ProposalIssue.STOCK_INSUFFICIENT in withBar.issues)
+
+        runBlocking {
+            products.setFavorite(bar.id, false)
+            products.update(gel, app.fuel.data.model.StockChange.Set(0.0))
+        }
+        await {
+            vm.state.value.takeIf { s -> s.library.count { it.isFavorite } == 1 && s.library.any { it.stock == 0.0 } }
+        }
+        vm.propose()
+        val soldOut = vm.state.value
+        assertTrue(soldOut.lines.isEmpty())
+        assertTrue(ProposalIssue.STOCK_INSUFFICIENT in soldOut.issues)
+        assertEquals(listOf("Gel compté"), soldOut.stockShortNames)
+        val text = ProposalIssue.STOCK_INSUFFICIENT.text(
+            RuntimeEnvironment.getApplication().resources,
+            stockShortNames = soldOut.stockShortNames
+        )
+        assertEquals(
+            "Stock insuffisant pour atteindre ta cible (produits en cause : Gel compté). " +
+                "La proposition n'utilise que ce que tu as en stock.",
+            text
+        )
+        // Réinitialiser efface aussi les produits cités.
+        vm.reset()
+        assertTrue(vm.state.value.stockShortNames.isEmpty())
+    }
+
+    /**
      * Ticket 029, CA6 : un plan enregistré avec un gel de l'ancien outil « gels maison » (élément sans produit, type
      * `HOMEMADE_GEL`) se relit tel quel, sans planter ni modification en attente, et se réenregistre.
      */
