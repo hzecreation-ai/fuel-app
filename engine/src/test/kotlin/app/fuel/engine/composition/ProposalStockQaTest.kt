@@ -12,7 +12,6 @@ import kotlin.random.Random
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 
 private const val Q_EPS = 1e-6
@@ -76,11 +75,10 @@ class ProposalStockQaTest {
 
     /**
      * BUG-080 : avec une barre salée, le plan sans limite dépasse la cible sodium (9 barres salées, 1 800 mg pour
-     * 765 mg) ; le diagnostic ne compte alors pas le sodium comme manqué à cause du stock (le plan sans limite n'est
-     * pas « plus proche »). Pastille épuisée et 2 barres salées en stock : 0 mg, aucun motif stock, et la raison
-     * « plus de sel t'éloignerait de la cible » est affichée, ce qui est faux.
+     * 765 mg). Avant correction, le sodium n'était pas compté comme manqué à cause du stock (le plan sans limite n'est
+     * pas « plus proche ») : 0 mg, aucun motif stock, et la raison fausse « plus de sel t'éloignerait de la cible ».
+     * Corrigé : un plan sans limite qui n'est pas sous la zone suffit à attribuer le manque au stock.
      */
-    @Disabled("BUG-080")
     @Test
     fun `Q-050-1b a free plan above the sodium target must not hide the stock reason`() {
         val favorites = listOf(Q_GEL, Q_BAR, Q_SALTY_BAR, Q_TABLET)

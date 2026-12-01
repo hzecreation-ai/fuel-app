@@ -96,8 +96,9 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
 
     /**
      * Ticket 050 : compare le plan limité par le stock ([limited]) au plan sans limite ([free]). Un nutriment sous sa
-     * zone dans [limited] et plus proche de sa cible dans [free] est manqué « à cause du stock » : motif
-     * [ProposalIssue.STOCK_INSUFFICIENT] (en tête), et la raison habituelle du nutriment est retirée si [free] l'atteint.
+     * zone dans [limited], et pas sous la zone ou plus proche de sa cible dans [free], est manqué « à cause du stock »
+     * (BUG-080 : un plan sans limite au-dessus de la cible compte aussi) : motif [ProposalIssue.STOCK_INSUFFICIENT]
+     * (en tête), et la raison habituelle du nutriment est retirée si [free] n'est pas sous la zone.
      */
     private fun withStockDiagnosis(limited: Planned, free: Planned, limits: Map<String, Double>): Planned {
         val tolerance = parameters.inRangeTolerance
@@ -111,9 +112,13 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
             val mine = amount(limited.totals, nutrient)
             val theirs = amount(free.totals, nutrient)
             val bottom = target * (1.0 - lower)
-            if (target > 0.0 && mine < bottom - EPSILON && abs(target - theirs) < abs(target - mine) - EPSILON) {
+            // BUG-080 : le plan sans limite peut dépasser la zone (barres salées à volonté) ; s'il n'est pas sous la
+            // zone, le manque vient bien du stock, même s'il est plus loin de la cible.
+            val freeReaches = theirs >= bottom - EPSILON
+            val freeCloser = abs(target - theirs) < abs(target - mine) - EPSILON
+            if (target > 0.0 && mine < bottom - EPSILON && (freeReaches || freeCloser)) {
                 short += nutrient
-                if (theirs >= bottom - EPSILON) removed += reasons
+                if (freeReaches) removed += reasons
             }
         }
         check(Nutrient.CARBS, limited.carbsTarget, tolerance, listOf(ProposalIssue.CARB_TARGET_NOT_REACHED))

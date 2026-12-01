@@ -27,6 +27,10 @@ package app.fuel.engine
  *   `composition.maxSolidsPerHourForDrinkSwap` (2 solides par heure) ; la proposition départage les produits
  *   comparables par le sodium, sans jamais faire moins bien que l'ordre habituel. Plafonds inchangés. Les paramètres
  *   des versions antérieures restent lisibles (champs absents = valeurs par défaut).
+ * - (5, inchangée) proposition limitée au stock (ticket 050) : `PlanComposer.proposePlan` reçoit en plus les unités
+ *   disponibles par favori. Aucun paramètre, valeur par défaut, cible ni jauge ne change ; sans stock, la proposition
+ *   est identique. Le stock est une entrée du moment, non enregistrée dans la séance : rien à rendre reproductible,
+ *   donc pas de nouvelle version.
  */
 const val ENGINE_VERSION: Int = 5
 
