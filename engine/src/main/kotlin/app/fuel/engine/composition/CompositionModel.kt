@@ -24,6 +24,12 @@ data class FuelItem(
 ) {
     /** Vrai si le produit apporte de l'eau (boisson). */
     val isDrink: Boolean get() = waterMl > 0.0
+
+    /**
+     * Vrai pour une eau plate (ticket 055) : une boisson ([isDrink]) sans glucides ni sodium (`carbsGrams` et
+     * `sodiumMg` à 0). Une eau salée ou une boisson sucrée n'en est pas une.
+     */
+    val isPlainWater: Boolean get() = isDrink && carbsGrams == 0.0 && sodiumMg == 0.0
 }
 
 /** Une ligne du plan : [quantity] unités de [item] (fractions acceptées, ex. ½ bidon). */
@@ -170,7 +176,14 @@ enum class ProposalIssue {
      * conseillé de la séance. Aucune boisson n'est proposée ; texte neutre « bois selon ta soif » à la place de
      * [WATER_TARGET_NOT_REACHED] et [NO_DRINK_FAVORITE] (BUG-082, décision du porteur du 01/12/2026).
      */
-    SHORT_EFFORT_DRINK_BY_THIRST
+    SHORT_EFFORT_DRINK_BY_THIRST,
+
+    /**
+     * Conseil (ticket 055) : aucun favori n'est une eau plate ([FuelItem.isPlainWater]), une boisson sucrée du plan
+     * apporte l'eau et les glucides ou le sodium sortent de leur zone ; une eau plate en favori aurait permis un plan
+     * plus juste. Le plan proposé n'en est pas modifié.
+     */
+    ADD_PLAIN_WATER_FAVORITE
 }
 
 /**

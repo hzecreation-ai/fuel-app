@@ -24,6 +24,7 @@ fun ProposalIssue.textRes(): Int = when (this) {
     ProposalIssue.SODIUM_FAVORITE_NOT_USABLE -> R.string.proposal_issue_sodium_favorite_not_usable
     ProposalIssue.UNIT_LIMIT_REACHED -> R.string.proposal_issue_unit_limit_reached
     ProposalIssue.SHORT_EFFORT_DRINK_BY_THIRST -> R.string.proposal_issue_short_effort_drink_by_thirst
+    ProposalIssue.ADD_PLAIN_WATER_FAVORITE -> R.string.proposal_issue_add_plain_water_favorite
 }
 
 /** Valeurs citées par le texte, lues dans les paramètres du moteur (jamais écrites en dur, revue 013 M7). */

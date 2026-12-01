@@ -115,4 +115,5 @@
     <string name="proposal_issue_sodium_favorite_not_usable">Sodium sous la cible : tes favoris salés ne sont pas proposés pour cette séance (boisson sur une sortie courte, ou aliment salé sans cible de glucides). Ajoute en favori une pastille de sel si besoin.</string>
     <string name="proposal_issue_unit_limit_reached">Nombre maximal de produits atteint pour la proposition.</string>
     <string name="proposal_issue_short_effort_drink_by_thirst">Effort court : bois selon ta soif.</string>
+    <string name="proposal_issue_add_plain_water_favorite">Ajoute de l\'eau à tes favoris pour mieux ajuster les glucides et le sodium.</string>
 </resources>

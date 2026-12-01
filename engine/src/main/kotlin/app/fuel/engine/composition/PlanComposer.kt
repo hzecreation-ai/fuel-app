@@ -81,6 +81,10 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
      *
      * Ticket 052 : aucun motif « stock insuffisant » (les jauges suffisent, décision du porteur). Si un nutriment
      * reste sous sa zone à cause du stock seul, sa raison habituelle, devenue fausse, est retirée.
+     *
+     * Ticket 055 : sans favori d'eau plate ([FuelItem.isPlainWater]), si une boisson sucrée du plan apporte l'eau et
+     * que les glucides ou le sodium sortent de leur zone, le conseil [ProposalIssue.ADD_PLAIN_WATER_FAVORITE] est
+     * ajouté quand une eau plate aurait permis un meilleur plan ([plainWaterAdvice]). Le plan proposé ne change pas.
      */
     fun proposePlan(
         favorites: List<FuelItem>,
@@ -102,10 +106,71 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
             withoutStockReasons(limited, plan(favorites, targets, emptyMap()))
         }
         val lines = result.lines
+        val issues = result.issues + plainWaterAdvice(favorites, targets, limits, result)
         return EngineResult.Success(
-            PlanProposal(lines, evaluateValid(lines, targets), result.issues)
+            PlanProposal(lines, evaluateValid(lines, targets), issues)
         )
     }
+
+    /**
+     * Ticket 055 (demande du porteur, recette PO de BUG-082 et BUG-084) : conseil « ajoute de l'eau à tes favoris ».
+     * Il n'est donné que si toutes ces conditions sont réunies :
+     * - une cible d'eau est proposée ([Planned.waterPlanned]) et aucun favori n'est une eau plate
+     *   ([FuelItem.isPlainWater]) ; un favori d'eau plate, même à 0 en stock, l'empêche (le stock relève du 052) ;
+     * - le plan contient une boisson sucrée (glucides > 0), qui apporte donc l'eau ;
+     * - la jauge glucides ou la jauge sodium est hors de sa zone (± 10 % ; sodium − 20 % / + 10 %) ;
+     * - le conseil est vrai : avec une eau plate en plus dans les favoris (mêmes limites de stock), le plan proposé
+     *   aurait des glucides et un sodium au moins aussi proches de leur zone, l'un des deux strictement plus proche,
+     *   sans éloigner l'eau de la sienne, et ce plan contient l'eau plate. Le conseil n'apparaît donc pas quand une eau
+     *   plate n'y changerait rien (par exemple sodium trop bas sans aucun favori salé, ou favori utile à 0 en stock).
+     * Le plan proposé n'est jamais modifié : seule la raison est ajoutée (CA3).
+     */
+    private fun plainWaterAdvice(
+        favorites: List<FuelItem>,
+        targets: CompositionTargets,
+        limits: Map<String, Double>,
+        planned: Planned
+    ): List<ProposalIssue> {
+        val sodiumTarget = planned.sodiumTarget
+        val tolerance = parameters.inRangeTolerance
+        fun carbsGap(totals: PlanTotals) = zoneGap(totals.carbsGrams, planned.carbsTarget, tolerance)
+        fun waterGap(totals: PlanTotals) = zoneGap(totals.waterMl, planned.waterTarget, tolerance)
+        fun sodiumGap(totals: PlanTotals) =
+            sodiumTarget?.let { zoneGap(totals.sodiumMg, it, tolerance, parameters.sodiumLowerTolerance) } ?: 0.0
+
+        val current = planned.totals
+        val sugaryDrinkInPlan = planned.lines.any { it.item.isDrink && it.item.carbsGrams > 0.0 }
+        val outOfZone = carbsGap(current) > EPSILON || sodiumGap(current) > EPSILON
+        if (!planned.waterPlanned || favorites.any { it.isPlainWater } || !sugaryDrinkInPlan || !outOfZone) {
+            return emptyList()
+        }
+        val water = plainWaterProbe(favorites)
+        val probePlan = plan(favorites + water, targets, limits)
+        // Le meilleur plan doit venir de l'eau plate elle-même, pas d'un autre chemin de la composition gloutonne.
+        if (probePlan.lines.none { it.item == water }) return emptyList()
+        val probe = probePlan.totals
+        val notWorse = carbsGap(probe) <= carbsGap(current) + EPSILON &&
+            sodiumGap(probe) <= sodiumGap(current) + EPSILON &&
+            waterGap(probe) <= waterGap(current) + EPSILON
+        val better = carbsGap(probe) < carbsGap(current) - EPSILON || sodiumGap(probe) < sodiumGap(current) - EPSILON
+        return if (notWorse && better) listOf(ProposalIssue.ADD_PLAIN_WATER_FAVORITE) else emptyList()
+    }
+
+    /**
+     * Eau plate fictive de [plainWaterAdvice] (jamais proposée ni affichée) : identifiant absent des favoris, sans
+     * limite de stock, et volume plus grand que celui des boissons en favori pour être essayée en premier à l'étape eau.
+     */
+    private fun plainWaterProbe(favorites: List<FuelItem>): FuelItem {
+        val ids = favorites.map { it.id }.toSet()
+        var id = PLAIN_WATER_PROBE_ID
+        while (id in ids) id += "_"
+        val volume = (favorites.filter { it.isDrink }.maxOfOrNull { it.waterMl } ?: 0.0) + parameters.drinkStepMl
+        return FuelItem(id, carbsGrams = 0.0, waterMl = volume)
+    }
+
+    /** Écart de [value] à la zone de [target] (− [lower] / + [upper]) : 0 dans la zone, sinon l'écart à la cible. */
+    private fun zoneGap(value: Double, target: Double, upper: Double, lower: Double = upper): Double =
+        if (inRange(value, target, upper, lower)) 0.0 else abs(target - value)
 
     /**
      * Tickets 050 et 052 : compare le plan limité par le stock ([limited]) au plan sans limite ([free]). Un nutriment
@@ -855,5 +920,8 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
         const val EPSILON = 1e-9
 
         const val MINUTES_PER_HOUR = 60.0
+
+        /** Identifiant de l'eau plate fictive du ticket 055 (jamais proposée ni affichée). */
+        const val PLAIN_WATER_PROBE_ID = "plain-water-probe"
     }
 }
