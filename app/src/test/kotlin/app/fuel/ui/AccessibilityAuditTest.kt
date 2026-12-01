@@ -1,0 +1,214 @@
+package app.fuel.ui
+
+import android.Manifest
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
+import app.fuel.FuelApplication
+import app.fuel.R
+import app.fuel.data.model.SessionStatus
+import app.fuel.data.repository.PlannedItem
+import app.fuel.testing.AccessibilityAudit
+import app.fuel.testing.LiveFixtures
+import app.fuel.ui.theme.FuelTheme
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowAlarmManager
+
+/**
+ * Ticket 020 (ENF-10, ENF-11, niveau minimal) : audit automatique des écrans de l'appli réelle (`MainScaffold`,
+ * données d'exemple), en thème clair puis sombre : chaque élément actionnable a un libellé et une cible ≥ 48 dp, chaque
+ * image porteuse de sens a une description (`AccessibilityAudit`). Tous les écarts de tous les écrans sont listés
+ * ensemble en cas d'échec.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "w411dp-h891dp")
+class AccessibilityAuditTest {
+    @get:Rule
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    private val app get() = RuntimeEnvironment.getApplication() as FuelApplication
+    private val sessions get() = app.container.data.sessionRepository
+
+    private fun text(id: Int, vararg args: Any) = RuntimeEnvironment.getApplication().getString(id, *args)
+
+    private lateinit var density: Density
+    private val report = mutableListOf<String>()
+    private val audited = mutableListOf<String>()
+
+    private fun waitUntil(condition: () -> Boolean) = composeRule.waitUntil(timeoutMillis = 10_000, condition)
+
+    private fun waitForText(value: String) =
+        waitUntil { composeRule.onAllNodesWithText(value).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun audit(screen: String) {
+        composeRule.waitForIdle()
+        audited += screen
+        AccessibilityAudit.violations(composeRule, density).distinct().forEach { report += "[$screen] $it" }
+    }
+
+    /** Ouvre l'élément libellé [label] (texte), audite [screen], puis revient en arrière. */
+    private fun visit(label: String, screen: String, ready: String? = null, back: Boolean = true) {
+        try {
+            composeRule.onAllNodes(hasText(label) and hasClickAction()).onFirst().scrollIfPossible().performClick()
+            ready?.let(::waitForText)
+            audit(screen)
+        } catch (e: Throwable) {
+            report += "[$screen] navigation impossible : ${e.message?.lineSequence()?.firstOrNull()}"
+        }
+        if (back) goBack()
+    }
+
+    /** Fait défiler jusqu'au nœud s'il est dans une liste défilante (pas pour une barre de titre). */
+    private fun SemanticsNodeInteraction.scrollIfPossible(): SemanticsNodeInteraction = apply {
+        runCatching { performScrollTo() }
+    }
+
+    private fun goBack() {
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+    }
+
+    private fun tab(id: Int) {
+        composeRule.onAllNodes(hasText(text(id)) and hasClickAction()).onFirst().performClick()
+        composeRule.waitForIdle()
+    }
+
+    private fun seed() = runBlocking {
+        val gel = app.container.data.productRepository.products.first().first { it.builtInKey == "generic_gel_25g" }
+        val now = System.currentTimeMillis()
+        // Séance prévue dans une heure, avec plan et horaires : carte complète de l'accueil, ▶, Ravito, Horaires.
+        sessions.create(
+            LiveFixtures.plannedEntity().copy(plannedStartAt = now + 3_600_000),
+            items = listOf(PlannedItem(gel, 4.0)),
+            intakes = LiveFixtures.plannedIntakes(4)
+        )
+        // Séance passée : une ligne dans l'historique.
+        sessions.create(
+            LiveFixtures.plannedEntity().copy(
+                status = SessionStatus.DONE,
+                plannedStartAt = now - 86_400_000,
+                startedAt = now - 86_400_000,
+                endedAt = now - 86_400_000 + 7_200_000
+            ),
+            items = listOf(PlannedItem(gel, 4.0)),
+            intakes = LiveFixtures.plannedIntakes(4)
+        )
+    }
+
+    private fun runAudit(dark: Boolean) {
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        seed()
+        composeRule.setContent {
+            density = LocalDensity.current
+            FuelTheme(darkTheme = dark) { MainScaffold() }
+        }
+        val play = hasContentDescription(text(R.string.schedule_start) + " :", substring = true)
+        waitUntil { composeRule.onAllNodes(play).fetchSemanticsNodes().isNotEmpty() }
+        audit("Accueil")
+        // Menu « Ajouter » : bouton masqué tant que « Nouvelle séance » est visible (ticket 038) ; cible de 48 dp
+        // vérifiée par HomeAddButtonTest.
+
+        visit(text(R.string.home_new_session), "Nouvelle séance", ready = text(R.string.session_title))
+        visit(text(R.string.home_step_plan), "Ravito")
+        visit(text(R.string.home_step_schedule), "Horaires")
+        try {
+            composeRule.onNode(play).scrollIfPossible().performClick()
+            waitForText(text(R.string.live_status_ready))
+            audit("Séance prête")
+            composeRule.onNode(hasText(text(R.string.live_start))).scrollIfPossible().performClick()
+            waitForText(text(R.string.live_status_running))
+            audit("Séance en cours")
+        } catch (e: Throwable) {
+            report += "[Séance] navigation impossible : ${e.message?.lineSequence()?.firstOrNull()}"
+        }
+        goBack()
+
+        tab(R.string.tab_history)
+        audit("Historique")
+        try {
+            composeRule
+                .onAllNodes(hasClickAction() and hasText(text(R.string.history_item_no_feedback), substring = true))
+                .onFirst().scrollIfPossible().performClick()
+            waitForText(text(R.string.record_feedback_add))
+            audit("Fiche de séance")
+            visit(text(R.string.record_feedback_add), "Ressenti")
+            goBack()
+        } catch (e: Throwable) {
+            report += "[Fiche de séance] navigation impossible : ${e.message?.lineSequence()?.firstOrNull()}"
+        }
+
+        tab(R.string.tab_products)
+        waitForText(text(R.string.products_add))
+        audit("Produits")
+        visit(text(R.string.products_add), "Choix du type", back = false)
+        visit(text(R.string.product_type_other), "Éditeur de produit", ready = text(R.string.product_name))
+        goBack()
+
+        tab(R.string.tab_settings)
+        audit("Réglages")
+        visit(text(R.string.settings_profile), "Profil")
+        visit(text(R.string.settings_reminders), "Rappels et batterie")
+        visit(text(R.string.settings_watch_help), "Montre")
+        visit(text(R.string.settings_intervals), "Intervals.icu")
+        visit(text(R.string.settings_data), "Mes données")
+        visit(text(R.string.settings_method), "Méthode")
+        visit(text(R.string.settings_about), "À propos")
+
+        val theme = if (dark) "sombre" else "clair"
+        println("Audit accessibilité (thème $theme) : ${audited.size} écrans — ${audited.joinToString()}")
+        if (report.isNotEmpty()) {
+            throw AssertionError("Thème $theme : ${report.size} écart(s)\n" + report.joinToString("\n"))
+        }
+    }
+
+    @Test
+    fun `every screen passes the minimal accessibility audit in light theme`() = runAudit(dark = false)
+
+    @Test
+    fun `every screen passes the minimal accessibility audit in dark theme`() = runAudit(dark = true)
+
+    /** Premier lancement : avertissement santé puis premier écran du profil, dans les deux thèmes. */
+    @Test
+    fun `first launch screens pass the minimal accessibility audit in both themes`() {
+        var dark by mutableStateOf(false)
+        composeRule.setContent {
+            density = LocalDensity.current
+            FuelTheme(darkTheme = dark) { FuelApp() }
+        }
+        for (theme in listOf(false, true)) {
+            dark = theme
+            waitForText(text(R.string.disclaimer_title))
+            audit("Avertissement santé (${if (theme) "sombre" else "clair"})")
+        }
+        composeRule.onNodeWithText(text(R.string.disclaimer_checkbox)).performClick()
+        composeRule.onNodeWithText(text(R.string.disclaimer_accept)).performClick()
+        for (theme in listOf(false, true)) {
+            dark = theme
+            waitForText(text(R.string.onboarding_sport_title))
+            audit("Profil, premier écran (${if (theme) "sombre" else "clair"})")
+        }
+        if (report.isNotEmpty()) throw AssertionError("${report.size} écart(s)\n" + report.joinToString("\n"))
+    }
+}
