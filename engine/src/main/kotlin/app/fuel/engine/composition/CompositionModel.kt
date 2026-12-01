@@ -144,6 +144,14 @@ enum class ProposalIssue {
      */
     SODIUM_TARGET_NOT_REACHED,
 
+    /**
+     * Sodium sous la zone de la jauge : une boisson choisie sur le sodium (eau salée à la place de la boisson sucrée)
+     * l'aurait rapproché de la cible, mais demandait plus de gels ou barres que le plan retenu, au-delà de
+     * `CompositionParameters.maxSolidsPerHourForDrinkSwap` par heure (décision D2 de BUG-042). Remplace
+     * [SODIUM_TARGET_NOT_REACHED] dans ce cas (BUG-071).
+     */
+    SODIUM_DRINK_SWAP_TOO_MANY_SOLIDS,
+
     /** Sodium sous la zone de la jauge et aucun favori ne contient de sodium (BUG-042). */
     NO_SODIUM_FAVORITE,
 

@@ -151,6 +151,7 @@ class ProposalSodiumPropertiesTest {
             val salty = d.favorites.any { it.sodiumMg > 0.0 }
             if (salty) assertFalse(ProposalIssue.NO_SODIUM_FAVORITE in p.issues, why)
             if (!salty) assertFalse(ProposalIssue.SODIUM_TARGET_NOT_REACHED in p.issues, why)
+            if (!salty) assertFalse(ProposalIssue.SODIUM_DRINK_SWAP_TOO_MANY_SOLIDS in p.issues, why)
             val water = p.evaluation.gauge(Nutrient.WATER)
             if (ProposalIssue.WATER_ABOVE_TARGET in p.issues) {
                 assertEquals(GaugeStatus.ABOVE, water!!.status, why)
@@ -164,6 +165,7 @@ class ProposalSodiumPropertiesTest {
             // BUG-070 : motif dédié quand le favori salé ne peut pas être proposé ; jamais sans favori salé.
             if (!salty) assertFalse(ProposalIssue.SODIUM_FAVORITE_NOT_USABLE in p.issues, why)
             val sodiumReason = ProposalIssue.SODIUM_TARGET_NOT_REACHED in p.issues ||
+                ProposalIssue.SODIUM_DRINK_SWAP_TOO_MANY_SOLIDS in p.issues ||
                 ProposalIssue.NO_SODIUM_FAVORITE in p.issues ||
                 ProposalIssue.SODIUM_FAVORITE_NOT_USABLE in p.issues
             if (sodium != null && d.targets.durationHours > 0.0) {

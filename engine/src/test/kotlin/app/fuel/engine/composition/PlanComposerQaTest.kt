@@ -278,7 +278,11 @@ class PlanComposerQaTest {
                     val reasons = if (noSalt) {
                         listOf(ProposalIssue.NO_SODIUM_FAVORITE)
                     } else {
-                        listOf(ProposalIssue.SODIUM_TARGET_NOT_REACHED, ProposalIssue.SODIUM_FAVORITE_NOT_USABLE)
+                        listOf(
+                            ProposalIssue.SODIUM_TARGET_NOT_REACHED,
+                            ProposalIssue.SODIUM_DRINK_SWAP_TOO_MANY_SOLIDS,
+                            ProposalIssue.SODIUM_FAVORITE_NOT_USABLE
+                        )
                     }
                     assertTrue(reasons.any { it in p.issues } || ProposalIssue.UNIT_LIMIT_REACHED in p.issues, why)
                 }

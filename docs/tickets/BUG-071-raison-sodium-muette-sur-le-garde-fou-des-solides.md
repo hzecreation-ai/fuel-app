@@ -1,6 +1,6 @@
 # BUG-071 — Proposition : la raison sodium ne dit pas que l'eau salée est écartée par le garde-fou des 2 solides par heure
 
-- **Statut** : ouvert (QA, 30/11/2026, seconde passe de BUG-042)
+- **Statut** : en revue (correction le 01/12/2026) — ouvert par la QA le 30/11/2026, seconde passe de BUG-042
 - **Gravité** : mineure (texte d'explication incomplet ; plan correct et sûr, conforme à la décision du porteur)
 - **Lié à** : BUG-042 (décision du porteur du 30/11/2026 : ≤ 2 solides/h pour l'échange boisson → eau salée), BUG-070 (diagnostic vrai)
 
@@ -24,3 +24,46 @@ ISO ta 1 000 mL et Protein bar × 6 : 160 g, 1 000 mL, **0 mg (0 %)**. Raisons :
 
 ## Piste (developpeur)
 Dans `PlanComposer.proposePlan`, retenir si un essai `ON_SODIUM` a été écarté **seulement** par `solidsKept` (`PlanComposer.kt:233`) et aurait amélioré le sodium. Si le sodium du plan final est sous la zone, émettre alors un motif dédié (par exemple `SODIUM_DRINK_SWAP_TOO_MANY_SOLIDS`), avec la valeur lue dans `maxSolidsPerHourForDrinkSwap`.
+
+## Correction (développeur, 01/12/2026)
+
+### Règle
+Nouveau motif `ProposalIssue.SODIUM_DRINK_SWAP_TOO_MANY_SOLIDS`. `PlanComposer` note chaque essai « boisson choisie sur le sodium » (`DrinkChoice.ON_SODIUM`, essais de BUG-042 et essais « glucides d'abord » de BUG-082 / BUG-084) qui :
+- garde les glucides, l'eau et le stock ;
+- améliore le sodium par rapport au plan de référence ;
+- n'est écarté **que** par la règle des 2 solides par heure (décision D2).
+
+Le motif remplace `SODIUM_TARGET_NOT_REACHED` si, sur le plan final, le sodium reste sous sa zone, que l'essai noté aurait fait mieux, et qu'il demandait plus de gels ou barres que le plan retenu. Les autres cas gardent la raison générique : pas de solide du tout (l'eau salée ferait perdre les glucides), échange retenu (barres de 40 g), sodium comblé par une pastille.
+
+Le plan proposé ne change pas (décision du porteur) : seule la raison change.
+
+### Texte (tutoyé, à valider par le PO)
+« Sodium sous la cible : ta boisson salée, à la place de ta boisson sucrée, demanderait plus de 2 gels ou barres par heure. Une boisson sucrée et salée ou une pastille de sel conviendraient mieux. »
+
+Le « 2 » est lu dans `composition.maxSolidsPerHourForDrinkSwap` (paramètres de la séance), jamais écrit en dur. « Ta boisson salée » plutôt que « ton eau salée » : la boisson choisie sur le sodium peut aussi contenir un peu de glucides.
+
+### Stock (050, 052)
+Le stock ne change pas la raison. Si le plan sans limite a le motif dédié et le plan limité la raison générique, le motif dédié est gardé : l'échange demande plus de 2 solides par heure avec ou sans stock, et le stock ne fait que l'empêcher davantage. Si le manque de sodium vient du stock seul, le motif est retiré comme les autres raisons sodium.
+
+### Cas réel, avant / après (cas n° 1 de BUG-042 : 3 h, 20 °C, 50 %, profil et salinité moyens, 70 kg ; cibles 167 g, 900 mL, 765 mg ; favoris ISO ta, eau salée 300 mg / 500 mL, Protein bar 20 g)
+| | Avant | Après |
+|---|---|---|
+| Plan | ISO ta 1 000 mL + Protein bar × 6 : 160 g, 1 000 mL, 0 mg | identique |
+| Raisons | `WATER_ABOVE_TARGET`, `SODIUM_TARGET_NOT_REACHED` (« plus de sel t'éloignerait de la cible ou dépasserait un plafond ») | `WATER_ABOVE_TARGET`, **`SODIUM_DRINK_SWAP_TOO_MANY_SOLIDS`** (« ta boisson salée, à la place de ta boisson sucrée, demanderait plus de 2 gels ou barres par heure… ») |
+
+`ENGINE_VERSION` reste 6 : aucun plan, paramètre ni valeur par défaut ne change ; seule une raison affichée change (même cas que le ticket 052).
+
+### Fichiers modifiés
+- `engine/src/main/kotlin/app/fuel/engine/composition/CompositionModel.kt` : nouveau motif `SODIUM_DRINK_SWAP_TOO_MANY_SOLIDS`, KDoc.
+- `engine/src/main/kotlin/app/fuel/engine/composition/PlanComposer.kt` : suivi des essais écartés par la seule règle des solides (`BlockedSwap`), motif sur le plan final, cohérence avec le stock (`withoutStockReasons`).
+- `app/src/main/kotlin/app/fuel/feature/fueling/ProposalIssueTexts.kt`, `app/src/main/res/values/strings_fueling.xml` : texte et valeur lue dans les paramètres.
+- Tests moteur : `ProposalProductChoiceTest` (cas réel : nouvelle raison, même plan, même raison avec un stock qui ne change pas le plan ; cas sans motif dédié : sans solide, barres de 40 g, pastille). Propriétés mises à jour pour accepter le motif comme raison sodium : `PlanComposerQaTest` (Q-P05), `ProposalSodiumPropertiesTest` (P-042-3 : jamais sans favori salé), `ProposalStockQaTest` (Q-050-6), `ProposalStockTest` (P-050-3), `ProposalShortSessionQaTest` (Q-084-P1).
+- Test appli : `FuelingViewModelTest` (texte exact tutoyé ; valeur lue dans les paramètres).
+
+### Non modifié, à signaler
+- `docs/tests.md` (QA) : la ligne Q-042-7 indique encore « échoue : BUG-071 ».
+
+### Comment tester
+- `./gradlew spotlessCheck lint test assembleDebug :engine:jacocoTestCoverageVerification`.
+- Ciblé : `./gradlew :engine:test --tests "*ProposalProductChoiceTest*"`, puis `:app:testDebugUnitTest --tests "*FuelingViewModelTest*"`.
+- Manuel (S25) : séance de 3 h, 20 °C, 50 %, profil et salinité moyens, 70 kg, favoris ISO ta, eau salée (0 g, 300 mg, 500 mL) et Protein bar (20 g), puis « Proposer un plan ». Attendu : même plan (ISO ta 1 000 mL + Protein bar × 6) et la nouvelle raison sodium.

@@ -391,11 +391,15 @@ class ProposalShortSessionQaTest {
             val before = ok(before084.proposePlan(d.favorites, d.targets, d.limits))
             val after = ok(composer.proposePlan(d.favorites, d.targets, d.limits))
             if (before.quantities() == after.quantities()) {
-                // Seul le diagnostic du stock (052) peut changer : il compare au plan sans limite, qui a pu changer.
+                // BUG-071 : la raison générique peut devenir la raison dédiée (même sens : sodium sous la zone).
+                val swap = ProposalIssue.SODIUM_DRINK_SWAP_TOO_MANY_SOLIDS
+                val afterIssues = after.issues.map { if (it == swap) ProposalIssue.SODIUM_TARGET_NOT_REACHED else it }
+                // Sinon, seul le diagnostic du stock (052) peut changer : il compare au plan sans limite, qui a pu
+                // changer.
                 val sodiumReasons =
                     listOf(ProposalIssue.SODIUM_TARGET_NOT_REACHED, ProposalIssue.SODIUM_FAVORITE_NOT_USABLE)
-                assertEquals(before.issues - sodiumReasons, after.issues - sodiumReasons, "$d")
-                if (before.issues != after.issues) assertTrue(d.limits.isNotEmpty(), "$d")
+                assertEquals(before.issues - sodiumReasons, afterIssues - sodiumReasons, "$d")
+                if (before.issues != afterIssues) assertTrue(d.limits.isNotEmpty(), "$d")
                 continue
             }
             changed++

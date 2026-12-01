@@ -19,6 +19,7 @@ fun ProposalIssue.textRes(): Int = when (this) {
     ProposalIssue.WATER_TARGET_NOT_REACHED -> R.string.proposal_issue_water_target_not_reached
     ProposalIssue.WATER_ABOVE_TARGET -> R.string.proposal_issue_water_above_target
     ProposalIssue.SODIUM_TARGET_NOT_REACHED -> R.string.proposal_issue_sodium_target_not_reached
+    ProposalIssue.SODIUM_DRINK_SWAP_TOO_MANY_SOLIDS -> R.string.proposal_issue_sodium_drink_swap_too_many_solids
     ProposalIssue.NO_SODIUM_FAVORITE -> R.string.proposal_issue_no_sodium_favorite
     ProposalIssue.SODIUM_FAVORITE_NOT_USABLE -> R.string.proposal_issue_sodium_favorite_not_usable
     ProposalIssue.UNIT_LIMIT_REACHED -> R.string.proposal_issue_unit_limit_reached
@@ -33,6 +34,10 @@ fun ProposalIssue.formatArgs(p: EngineParameters = EngineParameters.DEFAULT): Li
     // BUG-042 : le pas d'une boisson (250 mL) explique l'écart d'eau.
     ProposalIssue.WATER_TARGET_NOT_REACHED, ProposalIssue.WATER_ABOVE_TARGET ->
         listOf(SessionFormat.number(p.composition.drinkStepMl))
+
+    // BUG-071 : le garde-fou des solides par heure (décision D2 de BUG-042).
+    ProposalIssue.SODIUM_DRINK_SWAP_TOO_MANY_SOLIDS ->
+        listOf(SessionFormat.number(p.composition.maxSolidsPerHourForDrinkSwap))
 
     else -> emptyList()
 }
