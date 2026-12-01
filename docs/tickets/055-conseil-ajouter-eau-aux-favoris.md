@@ -119,3 +119,25 @@ Quand aucun favori d'eau plate n'existe et qu'une boisson sucrée couvre l'eau e
 - Parcours manuel sur le S25 et capture de la raison.
 - Temps de « Proposer un plan » sur téléphone dans le pire cas (voir Performance).
 - Justesse métier de quand donner le conseil : recette PO.
+
+## Recette PO (01/12/2026)
+
+**Verdict : règle validée (le conseil doit être vrai), texte à corriger.**
+- Les trois exclusions sont justes : aucun favori salé ; 55 min facile, où une barre de 20 g serait un excès ; cas BUG-071. La clause « l'eau ne s'éloigne pas de sa zone » est indispensable (R5). Pas de conseil si le produit qui aiderait est à 0 en stock : c'est cohérent avec 052 et avec « prescrire, pas contrôler ».
+- Le texte n'est pas toujours vrai. Avec un gel salé en favori, seul le sodium s'améliore. Il faut aussi écrire « eau plate », car un utilisateur qui a déjà une eau salée en favori ne comprendrait pas « ajoute de l'eau ».
+- C'est un conseil d'usage de l'appli, pas une recommandation santé : il n'a pas besoin de la relecture Q12.
+
+**Décisions du porteur (01/12/2026)**
+1. **Trois variantes**, choisies selon ce que le plan avec eau plate rapproche de sa zone :
+   - « Ajoute de l'eau plate à tes favoris pour mieux ajuster les glucides et le sodium. »
+   - « Ajoute de l'eau plate à tes favoris pour mieux ajuster les glucides. »
+   - « Ajoute de l'eau plate à tes favoris pour mieux ajuster le sodium. »
+2. **Gain qui compte** : une jauge n'est citée, et le conseil n'est donné, que si elle rentre dans sa zone ou si son écart à la zone baisse d'au moins 25 %.
+
+**Critères ajoutés**
+- [ ] CA4 : le texte ne nomme que les jauges rapprochées de leur zone (gain qui compte). Un test par variante, dont le cas « gel salé » qui doit donner le sodium seul.
+- [ ] CA5 : les textes disent « eau plate ».
+
+**Choix du chef de projet pour BUG-093 et BUG-094 (01/12/2026)**
+- BUG-093 : l'eau plate fictive prend **500 mL**, le volume de bouteille le plus courant, et se range à l'étape eau comme une vraie eau de 500 mL, sans passer en premier. Le conseil n'est donné que s'il est tenu avec une vraie eau plate de 500 mL. La section « Comment tester » utilise une eau de 500 mL.
+- BUG-094 : une « eau plate » est une boisson sans glucides dont le sodium ne dépasse pas **50 mg/L**, ce qui couvre les eaux minérales peu salées.
