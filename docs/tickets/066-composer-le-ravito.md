@@ -28,3 +28,6 @@ Trois formes qui se remplissent en tête (la forme pleine = la cible ; elle déb
 
 ## Captures et validation du porteur
 Captures avant / après, clair et sombre, 100 % et 200 % : plan vide, plan sous la cible, dans la cible, au-dessus, avec avertissement → `docs/captures/066-*.png`. Installation sur le S25 ; accord du porteur noté ici avant le merge.
+
+## Remarque reçue de la revue + QA du ticket 056 (01/12/2026)
+Constat sur le thème J (PR #69), écran Ravito actuel, à traiter dans ce ticket (hors périmètre du 056, non corrigé) : la jauge « Sous la cible » s'écrit en `colorScheme.tertiary`, donc en **ambre**, alors que J réserve l'ambre au ravito et donne `below` (jaune `#FFE066` / `#6B5A00`, `palette.belowTarget`) à cet état. De même, « Dans la cible » utilise `colorScheme.primary` (citron en sombre, charbon en clair) au lieu de `inTarget`. Source : `FuelingScreens.kt`, fonction `Gauge` (`GaugeStatus.BELOW` / `IN_RANGE`). Les contrastes restent conformes ; seul le sens des couleurs est faux. À reprendre avec `ShapeGauge` (`InTarget`, `Below`, `Above`).

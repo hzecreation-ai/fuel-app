@@ -127,7 +127,8 @@ class UpcomingDoneTest {
             // Couleur propre : ni la pastille « Enregistrée », ni « À compléter », ni l'ambre, ni l'erreur.
             val others = mapOf(
                 "Enregistrée" to p.onPrimaryContainer,
-                "vert" to p.primary,
+                "action (citron ou charbon)" to p.primary,
+                "dans la cible" to p.inTarget,
                 "À compléter" to p.belowTarget,
                 "ambre ravito" to p.tertiary,
                 "erreur" to p.error,
@@ -136,6 +137,9 @@ class UpcomingDoneTest {
             )
             others.forEach { (what, color) ->
                 assertNotEquals("$mode : Terminée = $what", color, p.done)
+                // Ticket 056 : une couleur presque neutre (texte charbon, bouton charbon en clair) n'a pas de teinte
+                // comparable ; elle se distingue de l'indigo par sa clarté (écart de teinte vérifié seulement pour les couleurs franches).
+                if (chroma(color) < NEUTRAL_CHROMA) return@forEach
                 val distance = hueDistance(p.done, color)
                 assertTrue("$mode, Terminée trop proche de $what : $distance°", distance >= MIN_HUE_DISTANCE)
             }
@@ -149,6 +153,8 @@ class UpcomingDoneTest {
         val lb = b.luminance() + 0.05
         return (maxOf(la, lb) / minOf(la, lb)).toDouble()
     }
+
+    private fun chroma(c: Color): Float = maxOf(c.red, c.green, c.blue) - minOf(c.red, c.green, c.blue)
 
     private fun hueDistance(a: Color, b: Color): Float {
         val d = abs(hue(a) - hue(b))
@@ -170,5 +176,6 @@ class UpcomingDoneTest {
     private companion object {
         const val AA_TEXT = 4.5
         const val MIN_HUE_DISTANCE = 30f
+        const val NEUTRAL_CHROMA = 0.1f
     }
 }

@@ -32,7 +32,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -110,6 +109,7 @@ import app.fuel.feature.settings.WatchHelpScreen
 import app.fuel.feature.settings.openAppNotificationSettings
 import app.fuel.reminders.ReminderNotifications
 import app.fuel.reminders.StartResult
+import app.fuel.ui.theme.LiveSessionPalette
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineName
@@ -197,7 +197,7 @@ fun MainScaffold() {
     // Séance en cours (ticket 015) : plein écran sur fond noir, sans barre d'onglets.
     val liveScreen = currentRoute == LIVE_ROUTE
     Scaffold(
-        containerColor = if (liveScreen) Color.Black else MaterialTheme.colorScheme.background,
+        containerColor = if (liveScreen) LiveSessionPalette.background else MaterialTheme.colorScheme.background,
         bottomBar = {
             if (!liveScreen) {
                 NavigationBar {

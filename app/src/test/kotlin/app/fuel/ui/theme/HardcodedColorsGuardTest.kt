@@ -11,8 +11,7 @@ import org.junit.Test
  * dans les deux modes (texte sombre sur fond sombre, ou l'inverse). Les ressources (`res/`) sont vérifiées aussi :
  * pas de couleur claire forcée dans une mise en page XML.
  *
- * Exceptions connues, toutes sur l'écran Séance en cours, **toujours sombre** (fond noir) quel que soit le thème :
- * elles sont sombres en clair comme en sombre et seront remplacées par la palette au chantier P1 de l'ADR 009.
+ * Ticket 056 (ADR 009 J1) : plus aucune exception ; la séance en cours lit sa palette fixe (`LiveSessionPalette`).
  */
 class HardcodedColorsGuardTest {
     private val root = listOf(File("src/main"), File("app/src/main")).first { it.isDirectory }
@@ -42,12 +41,7 @@ class HardcodedColorsGuardTest {
             .forEach { assertTrue(it, !hardcoded.containsMatchIn(it)) }
     }
 
-    private val allowed = setOf(
-        // Fond noir de la séance en cours (= LiveSessionPalette.background).
-        "ui/FuelApp.kt: Color.Black",
-        // État « OK » de la séance en cours (= LiveSessionPalette.inTarget).
-        "feature/live/LiveSessionScreen.kt: Color(0xFF7DD99A)"
-    )
+    private val allowed = emptySet<String>()
 
     @Test
     fun `screens take every color from the theme`() {
