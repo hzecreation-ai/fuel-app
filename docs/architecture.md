@@ -212,6 +212,8 @@ Recommandation fixe paramétrable (24–30 g de glucides dans les 15 min) + text
 
 Navigation Compose, une Activity, barre du bas à 4 onglets : **Accueil · Historique · Produits · Réglages**.
 
+**Refonte 024, direction J (ADR 009, section « Application à la direction J »)** : thème Material 3 maison (`FuelPalette`, `FuelTextStyles`, `FuelDimens`, `FuelShapes`, police Google Sans Flex embarquée), mode qui suit le téléphone, séance en cours toujours noire ; composants communs dans `ui/components` ; barre d'onglets **flottante**, dessinée par-dessus le contenu et **affichée seulement sur les 4 écrans racines** (masquée sur les écrans de détail), avec un bouton « + » accolé (Nouvelle séance, ou nouveau produit dans l'onglet Produits). Tickets 056 à 080.
+
 | Écran | Contenu | Stories |
 |---|---|---|
 | Onboarding (1ᵉʳ lancement) | Avertissement santé (acceptation obligatoire) → sport principal → FTP/poids/transpiration (facultatifs) → autorisation notifications → guide rappels/batterie | INF-1, PRO-1 |
@@ -342,3 +344,4 @@ Une exception imprévue dans un traitement de fond ne doit jamais faire planter 
 | 0.3 | 30/11/2026 | développeur (ticket 017) | §5.4 : en-tête `format` / `formatVersion` / `schemaVersion`, exclusions (identifiant d'athlète, acceptation santé), import en remplacement complet (décision du porteur du 30/11). |
 | 0.4 | 30/11/2026 | développeur (ticket 044) | §9 : paragraphe « Traitements de fond » (ADR 007 accepté) : portée unique `appScope` avec gestionnaire commun, lancements nommés, récepteurs, garde-fou. |
 | 0.5 | 30/11/2026 | développeur (ticket 049) | §5.2 / §5.4 : stock et seuil d'alerte des produits, parts des prises (`portionsJson`), décompte transactionnel lié aux statuts ; base v8 ; export sans changement de format. |
+| 0.6 | 01/12/2026 | architecte (ticket 024) | §7 : refonte J (ADR 009 acceptée) : thème maison, kit `ui/components`, barre d'onglets flottante visible seulement sur les 4 écrans racines. |
