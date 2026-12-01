@@ -100,3 +100,9 @@ L'ADR 006 incrémente la version à chaque changement d'une **valeur par défaut
 
 ### Non vérifié
 - Aucun essai sur le S25 (parcours manuel de la fiche).
+
+## Recette PO (01/12/2026)
+
+- **BUG-084 : favorable.** Cas BUG-067 (3 h, de 600 à 725 mg) accepté : glucides et eau inchangés, sodium dans la zone (95 %), aucun risque R5. Cas de 45 et 55 min à la chaleur (EAU + Protein bar X) acceptés. Réserve non bloquante : le gain de sodium est faible sous 1 h, et une barre protéinée à 38 °C est moins bien tolérée qu'une boisson, mais l'appli prescrit à partir des favoris de l'utilisateur.
+- **BUG-071 : favorable, avec le texte reformulé par le PO, validé par le porteur (01/12/2026)** : « Sodium sous la cible : remplacer ta boisson sucrée par ta boisson salée obligerait à prendre plus de %1$s gels ou barres par heure pour tes glucides. Ajoute à tes favoris une boisson sucrée et salée ou des pastilles de sel. »
+- Point laissé ouvert par BUG-082 (55 min sans favori d'eau) : compromis accepté. Le message d'aide fait l'objet du ticket 055, demandé par le porteur.
