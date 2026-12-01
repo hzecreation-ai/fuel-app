@@ -1,6 +1,6 @@
 # Ticket 059 — Kit J (2/3) : formes de nutriment, badges, jauges, pastille de produit (P3)
 
-- **Statut** : à faire
+- **Statut** : en revue (développeur, 01/12/2026)
 - **Taille** : M
 - **Dépendances** : 056, 057
 - **Réf.** : ticket 024 ; ADR 009 (R2, J2, J3) ; `docs/design/024-j-specs.md` §1.4 (tracés), §2 lignes `NutrientShape`, `NutrientBadge`, `ShapeGauge`, §3.7, §3.13 ; RAV-1, RAV-2
@@ -52,3 +52,39 @@ Tests JVM attendus (complètent CA6) : un cas par `ProductType` (y compris `FOOD
 ## Captures et validation du porteur
 - Catalogue montré au porteur avec 058 et 060.
 - **Effet visible** : les pastilles de produit changent de forme sur tous les écrans (ravito, horaires, produits, séance en cours). Captures avant / après de la liste des produits et du ravito → `docs/captures/059-*.png` ; installation sur le S25 ; accord du porteur noté ici avant le merge.
+
+## Réalisation (développeur, 01/12/2026)
+Branche `feature/059-kit-formes-nutriments-jauges`. Fichiers neufs uniquement dans `ui/components` (plus `ProductIconBadge.kt`, prévu au périmètre) ; aucun écran, ni `FuelApp.kt`, ni thème, ni ViewModel, moteur ou données modifiés.
+
+### Ce qui est fait
+- `NutrientShape.kt` : `NutrientShape.Flower` / `Arch` / `Gem` et `NutrientShape.of(nutrient)`. Fleur et gemme depuis les tracés du §1.4 (`PathParser`, tracé analysé une fois, mis à l'échelle dans `createOutline`) ; arche en `RoundedCornerShape(50, 50, 14, 14 %)`. Nom (`labelRes`) et pictogramme (`iconRes`) de chaque nutriment. Le nutriment est l'énumération existante du moteur (`app.fuel.engine.composition.Nutrient`), lue seulement.
+- `NutrientKitModel.kt` (logique pure, JVM) : `GaugeState` (`InTarget`, `Below`, `Above`, `Empty`), `NutrientKit.level` (réalisé ÷ cible plafonné à 100 %, cible nulle ou invalide sans plantage), `gaugeVisual` (débordement seulement à l'état `Above` choisi par l'appelant), `usesInlineLayout` (> 130 %), `mainNutrient` (règles du PO), `widenThousands` (BUG-101), couleurs choisies selon le sens : `gaugeColors`, `stateColor`, `badgeColors`.
+- `NutrientBadge.kt` : variantes `Tonal`, `Hero` (citron en sombre ; encre et chiffre citron en clair, le citron n'étant jamais posé sur une surface claire), `State` (conteneur et couleur d'état + icône + mot), `OnAmber` (forme brune, contenu ambre, comme la carte de la prochaine prise du rendu) ; tailles 36, 44, 56 (pictogramme) et 92, 116 (chiffre + unité, chiffre réduit automatiquement jusqu'à `figureDay`, jamais tronqué). Mot du nutriment toujours dessous ; au-delà de 130 % : forme 36 + « Glucides — 75 g/h » à côté.
+- `ShapeGauge.kt` : forme qui se remplit par le bas, piste, chiffre et « / cible » dessinés deux fois et découpés au niveau (la copie du dessous est hors de l'arbre d'accessibilité), pastille d'état en haut à droite (icône décrite par le mot de l'état), nom et phrase d'état (fournie par l'appelant) dessous ; forme à 115 % derrière à l'état `Above` ; niveau animé en 300 ms (`FuelMotion.duration` avec l'échelle d'animation du système : 0 ms si « Supprimer les animations »). Au-delà de 130 % : une ligne (jauge 56 sans texte, nom, « 1 000 / 1 500 mL », icône + phrase d'état).
+- `ProductIconBadge` : fond teinté de l'accent dans la forme du nutriment principal au lieu du disque. Les surcharges `ProductEntity` / `ProductSnapshot` calculent la forme (`mainNutrient`) ; la surcharge de base reçoit un paramètre `nutrient` **ajouté en dernier avec une valeur par défaut** (glucides) : appels existants inchangés, sémantique (`ShownProductIcon`, description) inchangée.
+- BUG-101 traité dans les chiffres du kit : U+202F remplacée par U+00A0 à l'affichage (badges et jauges). Les autres écrans ne changent pas.
+- Ressources : `res/values/strings_nutrient_kit.xml` (noms, mots d'état, formats) ; pictogrammes `ic_nutrient_carbs` (éclair), `ic_nutrient_water` (goutte), `ic_nutrient_sodium` (grains), dessins originaux ; icônes d'état `ic_gauge_in_target`, `ic_gauge_below`, `ic_gauge_above` (Material, Apache 2.0).
+
+### Tests
+- `NutrientKitTest` (JVM) : CA3 (vide, plein, au-dessus, cible nulle/négative/NaN, `Empty`), bascule 130 %, BUG-101, CA6 + décision du PO (un cas par `ProductType` dont `FOOD` et `HOMEMADE_GEL`, boisson 0 g / 80 g / salée, pastille sans sodium, `OTHER` 0 g / 200 mg et 0 g / 0 mg, bornes 5 g et 100 mg, sodium nul, entité et instantané).
+- `NutrientKitContrastTest` (JVM) : CA4, chiffre sur partie pleine et vide pour chaque état, icône d'état, phrase d'état sur carte et fond, contenu de chaque variante de badge, en clair et en sombre.
+- `NutrientShapeTest` (Robolectric, graphisme natif) : CA1, bornes réelles (contour rasterisé) de la fleur et de la gemme, sommets et creux de chaque lobe, rayons de l'arche, mise à l'échelle 16 → 116.
+- `NutrientKitComposeTest` (360 dp) : CA2 (mot du nutriment, chiffre une seule fois dans l'arbre, descriptions des icônes d'état, phrase d'état, mot d'état des badges) ; CA5 à `fontScale = 2` (présentation en ligne, aucun texte tronqué, débordant ou coupé).
+- Tests existants de la pastille (`ProductIconDisplayTest`, `ProductIconQaTest`, `ProductAccentColorTest`, `ProductIconScreenTest`) et `ThemeContrastTest` verts sans modification.
+
+### Captures (non versionnées, `docs/captures/`)
+- Catalogue (CA7) : `059-kit-clair.png`, `059-kit-sombre.png`, `059-kit-clair-200.png`, `059-kit-sombre-200.png` (`NutrientKitCaptureTest`).
+- Avant / après de la pastille : `059-produits-{clair,sombre}-{avant,apres}.png`, `059-ravito-{clair,sombre}-{avant,apres}.png` (`ProductShapeCaptureTest`).
+- Commande : `FUEL_CAPTURES_DIR=<chemin>/docs/captures FUEL_CAPTURES_SUFFIX=apres ./gradlew :app:testDebugUnitTest --tests "app.fuel.ui.components.*CaptureTest"`.
+
+### Hypothèses et points à trancher
+- **Appels de la pastille qui ne passent que l'icône** (fleur par défaut tant qu'un ticket d'écran ne passe pas `nutrient = snapshot.mainNutrient`) : `PlanPreview.kt` (063), `ScheduleTimelineView.kt` ×3 (070), `ScheduleScreens.kt:725` (069), `LiveSessionScreen.kt` (067), `ProductIconPicker.kt` (074, grille d'icônes : la fleur y est acceptable). Une boisson y garde donc la fleur jusqu'à ces tickets. Les listes produits, ravito et le choix de la prise (`ScheduleScreens.kt:570`) ont déjà la bonne forme.
+- `Hero` en clair : forme encre, chiffre citron (`primary` / `onPrimary`), faute de maquette claire du résultat.
+- `OnAmber` : forme brune `onTertiary`, contenu ambre `tertiary` (rendu de la séance en cours).
+- Phrase d'état : couleur de l'état sur la carte ou le fond (`Empty` : `onSurfaceVariant`), sans limite de lignes (aucune troncature).
+- Le test automatique de « Supprimer les animations » se limite à `FuelMotion.duration` (057) ; la jauge lit `Settings.Global.ANIMATOR_DURATION_SCALE`.
+
+### Comment tester
+1. `./gradlew :app:testDebugUnitTest --tests "app.fuel.ui.components.*"`.
+2. Générer les captures (commande ci-dessus) et comparer avant / après.
+3. Sur le S25 : onglet Produits (boisson en arche, pastille de sel en gemme, gel en fleur) et Composer le ravito.

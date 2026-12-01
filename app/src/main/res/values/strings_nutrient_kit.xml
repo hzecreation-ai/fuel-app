@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ticket 059 : kit des formes de nutriment, badges et jauges (direction J). Tutoiement. -->
+<resources>
+    <string name="nutrient_name_carbs">Glucides</string>
+    <string name="nutrient_name_water">Eau</string>
+    <string name="nutrient_name_sodium">Sodium</string>
+    <!-- Mot d'état, aussi description de l'icône d'état (un état = couleur + icône + mot). -->
+    <string name="gauge_state_in_target">Dans la cible</string>
+    <string name="gauge_state_below">Sous la cible</string>
+    <string name="gauge_state_above">Au-dessus de la cible</string>
+    <!-- Valeur et unité, séparées par une espace insécable. Ex. « 75 g/h ». -->
+    <string name="nutrient_value_unit">%1$s %2$s</string>
+    <!-- Badge en ligne (police au-delà de 130 %) : « Glucides — 75 g/h ». -->
+    <string name="nutrient_badge_inline">%1$s — %2$s</string>
+    <!-- Cible sous le chiffre d'une jauge : « / 1 500 mL ». -->
+    <string name="gauge_target">/ %1$s %2$s</string>
+    <!-- Jauge en ligne : « 1 000 / 1 500 mL ». -->
+    <string name="gauge_inline_values">%1$s / %2$s %3$s</string>
+</resources>
