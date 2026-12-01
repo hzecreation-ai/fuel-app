@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import app.fuel.data.model.ProductAccent
+import app.fuel.feature.home.NEUTRAL_BAR_ALPHA
 import app.fuel.feature.home.zoneColor
 import app.fuel.testing.WcagContrast
 import app.fuel.testing.WcagContrast.NON_TEXT_AA
@@ -206,7 +207,6 @@ class ThemeContrastTest {
         ratios.forEach { (name, ratio) -> assertTrue("$name : %.2f:1".format(ratio), ratio > 1.3) }
     }
 
-    @Ignore("BUG-091 : barre neutre du profil des séances à venir sous 3:1, décision du porteur attendue")
     @Test
     fun `neutral bar of the upcoming workout profile meets 3 to 1`() {
         val failures = neutralBarRatios().filter { (_, ratio) -> ratio < NON_TEXT_AA }
@@ -230,10 +230,5 @@ class ThemeContrastTest {
         // QA 020 : #777777 sur blanc = 4,48:1 (juste sous AA), #595959 sur blanc = 7,00:1 (valeurs WebAIM).
         assertEquals(4.48, WcagContrast.ratio(Color(0xFF777777), Color.White), 0.01)
         assertEquals(7.0, WcagContrast.ratio(Color(0xFF595959), Color.White), 0.01)
-    }
-
-    private companion object {
-        /** Opacité de `UpcomingTiles.neutralBar` (recopiée : la fonction est privée). */
-        const val NEUTRAL_BAR_ALPHA = 0.35f
     }
 }

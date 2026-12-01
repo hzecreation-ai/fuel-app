@@ -350,7 +350,10 @@ internal fun FuelPalette.zoneColor(zone: Int): Color = when {
     else -> error
 }
 
-private fun FuelPalette.neutralBar(): Color = onSurfaceVariant.copy(alpha = 0.35f)
+// BUG-091 : à 35 % la barre neutre n'avait que 1,8:1 (clair) ; 75 % la porte au-dessus de 3:1 (`ThemeContrastTest`).
+private fun FuelPalette.neutralBar(): Color = onSurfaceVariant.copy(alpha = NEUTRAL_BAR_ALPHA)
+
+internal const val NEUTRAL_BAR_ALPHA = 0.75f
 
 private const val LIGHT_ZONE_ALPHA = 0.7f
 

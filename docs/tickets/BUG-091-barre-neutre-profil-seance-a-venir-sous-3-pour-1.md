@@ -1,6 +1,6 @@
 # BUG-091 — Profil d'une séance à venir : la barre neutre (intensité inconnue) n'a que 1,8:1 de contraste en thème clair
 
-- **Statut** : ouvert — constaté pendant la revue et QA du ticket 020 le 01/12/2026 (PR #60, avant merge). Décision du porteur attendue (point 3 de la fiche 020).
+- **Statut** : corrigé (01/12/2026)
 - **Gravité** : mineure (élément graphique sans information d'intensité ; la vignette est lue par sa description ; la durée reste lisible en texte).
 - **Lié à** : ticket 020 (ENF-10, contrastes AA, niveau minimal), ticket 026 (profil des séances à venir), `UpcomingTiles.kt`.
 
@@ -26,3 +26,6 @@ Test désactivé `@Ignore("BUG-091 …")` dans `app/src/test/kotlin/app/fuel/ui/
 - Opacité portée à environ 60 % (≈ 3:1 en clair, à confirmer par le test) ; ou `outline` plein si la teinte doit rester discrète.
 - La formule est recopiée dans le test (`NEUTRAL_BAR_ALPHA`, fonction privée) : la rendre `internal` pour que le test lise la vraie valeur, puis réactiver le test.
 - Si le porteur décide de la laisser ainsi (repère de durée décoratif) : supprimer le test ignoré et noter la décision dans la fiche 020.
+
+## Correction (01/12/2026)
+Opacité de la barre neutre passée de 35 % à 75 % (`NEUTRAL_BAR_ALPHA`, partagée avec `ThemeContrastTest`) : au-dessus de 3:1 en clair et en sombre. Le test qui était ignoré est réactivé et passe.
