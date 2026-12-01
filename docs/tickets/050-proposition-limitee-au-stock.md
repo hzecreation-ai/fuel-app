@@ -1,6 +1,6 @@
 # Ticket 050 — « Proposer un plan » tient compte du stock disponible
 
-- **Statut** : en revue — développé le 30/11/2026 (branche `feature/050-proposition-limitee-au-stock`)
+- **Statut** : en revue — développé le 30/11/2026, BUG-080 et BUG-081 corrigés le 01/12/2026 (branche `feature/050-proposition-limitee-au-stock`)
 - **Taille** : M
 - **Dépendances** : 049 (stock des produits), BUG-042 (proposition de plan), 006 (moteur de composition)
 
@@ -37,13 +37,13 @@ Aujourd'hui, « Proposer un plan » ignore le stock : le moteur ne le connaît p
 - `FuelingPlanOps.stockLimits(products)` : limite = stock des favoris **suivis** (`Stock.tracks`, jamais une boisson) et renseignés ; stock vide = pas de clé = sans limite. Le stock lu est celui de la bibliothèque au moment du clic : aucune réservation (CA4), le décompte reste celui des prises « Pris » (049).
 - `FuelingViewModel.propose()` passe ces limites au moteur ; les noms des produits en cause vont dans `FuelingUiState.stockShortNames` (effacés par une nouvelle proposition, « Réinitialiser » ou un ajout à la main, comme les raisons).
 - Textes (`strings_fueling.xml`, tutoyés, à relire par le PO) :
-  - avec des produits : « Stock insuffisant pour atteindre ta cible : il ne te reste pas assez de Gel compté. La proposition n'utilise que ce que tu as en stock. » (noms joints par « , » et « et ») ;
+  - avec des produits : « Stock insuffisant pour atteindre ta cible (produits en cause : Gel compté). La proposition n'utilise que ce que tu as en stock. » (BUG-081 : sans élision) (noms joints par « , » et « et ») ;
   - sans nom (cas de repli) : « Stock insuffisant : tes produits en stock ne suffisent pas pour atteindre ta cible. La proposition n'utilise que ce que tu as en stock. »
 
 ### Exemples (avant → après)
 | Cas | Avant (stock ignoré) | Après |
 |---|---|---|
-| Cas n° 1 de BUG-042, Protein bar X épuisée (0) | ISO ta sodium 1 000 mL + bar X × 2 + bar × 4 (667 mg) | ISO ta sodium 1 000 mL + bar × 6 ; 160 g, 267 mg. Raisons : « Stock insuffisant… pas assez de Protein bar X » (plus de « Sodium sous la cible : … plus de sel t'éloignerait », qui serait faux) et l'eau un peu au-dessus |
+| Cas n° 1 de BUG-042, Protein bar X épuisée (0) | ISO ta sodium 1 000 mL + bar X × 2 + bar × 4 (667 mg) | ISO ta sodium 1 000 mL + bar × 6 ; 160 g, 267 mg. Raisons : « Stock insuffisant… (produits en cause : Protein bar X) » (plus de « Sodium sous la cible : … plus de sel t'éloignerait », qui serait faux) et l'eau un peu au-dessus |
 | Cas n° 1, Protein bar X en stock 1 | idem | ISO ta sodium 1 000 mL + bar X × 1 + bar × 5 ; 467 mg ; motif stock + eau au-dessus |
 | Gel 40 g (stock 2) et barre 20 g (non suivie), 2 h à 80 g/h | gel × 4 | gel × 2 + barre × 4, 160 g, aucune raison |
 | Gel 40 g (stock 1) et barre 20 g (stock 1), 2 h à 80 g/h | gel × 4 | gel × 1 + barre × 1, 60 g ; seul motif : stock (Gel et Barre cités) |
@@ -61,7 +61,7 @@ Aujourd'hui, « Proposer un plan » ignore le stock : le moteur ne le connaît p
 - `./gradlew spotlessCheck lint test assembleDebug :engine:jacocoTestCoverageVerification` : **vert**. `:engine` : 356 tests, 0 ignoré, 0 échec ; couverture des instructions 98,5 % (15 771 sur 16 014 ; seuil 90 %). `:app` : 945 tests, dont 51 ignorés (déjà présents, captures d’écran), 0 échec.
 
 ## Comment tester
-1. Sur le S25, cas n° 1 de BUG-042 (5 favoris, séance de 3 h). Mets le stock de Protein bar X à 0, puis « Proposer un plan ». Attendu : aucune Protein bar X ; ISO ta sodium 1 000 mL et Protein bar × 6 ; raison « Stock insuffisant pour atteindre ta cible : il ne te reste pas assez de Protein bar X… ».
+1. Sur le S25, cas n° 1 de BUG-042 (5 favoris, séance de 3 h). Mets le stock de Protein bar X à 0, puis « Proposer un plan ». Attendu : aucune Protein bar X ; ISO ta sodium 1 000 mL et Protein bar × 6 ; raison « Stock insuffisant pour atteindre ta cible (produits en cause : Protein bar X)… ».
 2. Mets ce stock à 1 : une seule Protein bar X proposée, les barres nature complètent.
 3. Vide le champ stock (non suivi) : plan identique à celui de BUG-042, sans motif stock.
 4. Vérifie qu'une boisson favorite est toujours proposée normalement, et qu'une proposition ne fait pas baisser le stock (seules les prises « Pris » le font).
@@ -98,3 +98,9 @@ Aujourd'hui, « Proposer un plan » ignore le stock : le moteur ne le connaît p
 
 ### Non vérifié
 - Aucun essai sur le S25 (étapes « Comment tester ») : vérifié en Robolectric seulement.
+
+## Reprise après revue et QA (developpeur, 01/12/2026)
+- **BUG-080 corrigé** (`PlanComposer.withStockDiagnosis`) : un nutriment sous sa zone est manqué à cause du stock si le plan sans limite n'est **pas sous la zone** (même au-dessus de la cible) **ou** s'il est plus proche de la cible. Dans le premier cas, la raison habituelle du nutriment est retirée. Exemple de la fiche : motif stock en tête, plus de « plus de sel t'éloignerait… », pastille épuisée citée. `Q-050-1b` réactivé.
+- **BUG-081 corrigé** : formulation sans élision, « Stock insuffisant pour atteindre ta cible (produits en cause : X et Y). La proposition n'utilise que ce que tu as en stock. » Texte à relire par le PO.
+- **`EngineInfo.kt`** : une ligne d'historique explique pourquoi le ticket 050 garde `ENGINE_VERSION` à 5.
+- `./gradlew spotlessCheck lint test assembleDebug :engine:jacocoTestCoverageVerification` : **vert**. `:engine` : 363 tests, 0 ignoré, 0 échec ; couverture des instructions 98,5 % (15 785 sur 16 028). `:app` : 949 tests, 52 ignorés (captures et `@Ignore` antérieurs), 0 échec.

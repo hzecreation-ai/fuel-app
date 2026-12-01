@@ -1,6 +1,6 @@
 # BUG-080 — Motif « stock insuffisant » absent, et raison sodium fausse, quand le plan sans limite dépasse la cible sodium
 
-- **Statut** : ouvert — constaté pendant la revue et QA du ticket 050 le 01/12/2026.
+- **Statut** : corrigé (ticket 050) — constaté pendant la revue et QA du ticket 050 le 01/12/2026, corrigé le même jour.
 - **Gravité** : moyenne (le plan respecte bien le stock, mais l'explication affichée est fausse ; CA3 du ticket 050 « motif vrai » non tenu dans ce cas).
 - **Lié à** : ticket 050 (proposition limitée au stock), BUG-042 / BUG-070 (raisons vraies).
 
@@ -31,3 +31,9 @@ if (target > 0.0 && mine < bottom - EPSILON &&
 ```
 
 Avec ce changement, `Q-050-1b` passe et toute la suite `:engine:test` reste verte (dont `ProposalStockTest`, P-050-1 à 3, et les tests de non-régression BUG-042).
+
+## Correction (developpeur, 01/12/2026, dans le ticket 050)
+La piste de la QA est appliquée dans `PlanComposer.withStockDiagnosis` : un nutriment sous sa zone est manqué à cause du stock si le plan sans limite **n'est pas sous la zone** (même au-dessus de la cible) **ou** s'il est plus proche de la cible. Dans le premier cas, la raison habituelle du nutriment est retirée.
+- Cas 1 : motif `STOCK_INSUFFICIENT` en tête, plus de raison sodium fausse, pastille et barre salée citées.
+- Cas 2 (tout à 0) : même chose, la pastille est citée.
+- `Q-050-1b` est réactivé et passe ; toute la suite `:engine` reste verte (`ProposalStockTest`, P-050-1 à 3, non-régression BUG-042).

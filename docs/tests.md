@@ -1826,7 +1826,7 @@ Stratégie :
 | ID | Vérification | Moyen | Résultat (01/12/2026) |
 |---|---|---|---|
 | Q-050-1 | Gel, barre, pastille tous à 0 : plan vide, `STOCK_INSUFFICIENT` en tête, pas de raison glucides, 3 produits cités dans l'ordre ; « aucune boisson » et « sodium sous la cible » (vraie aussi sans limite : 600 mg sur 765) gardées | `ProposalStockQaTest` | OK |
-| Q-050-1b | Barre salée en stock 2, pastille à 0 (le plan sans limite dépasse la cible sodium) : motif stock attendu, pas de raison sodium fausse | `ProposalStockQaTest` (`@Disabled`) | **KO** ⇒ BUG-080 |
+| Q-050-1b | Barre salée en stock 2, pastille à 0 (le plan sans limite dépasse la cible sodium) : motif stock attendu, pas de raison sodium fausse | `ProposalStockQaTest` | OK (BUG-080 corrigé) |
 | Q-050-2 | Solides épuisés, boisson non suivie : la boisson reste, n'est jamais citée | `ProposalStockQaTest` | OK |
 | Q-050-3 | Pastille suivie (stock 1, 1,9, 0) : jamais au-delà, glucides et eau inchangés, pastille citée | `ProposalStockQaTest` | OK |
 | Q-050-4 | Plan mixte gel limité à 2 + boisson sans limite | `ProposalStockQaTest` | OK |
@@ -1840,4 +1840,4 @@ Stratégie :
 
 ### 40.2 Non vérifié
 - Aucun essai sur le S25.
-- Élision « de » / « d' » devant un nom à voyelle : constatée à la lecture, sans test (BUG-081, formulation à trancher par le PO).
+- Élision « de » / « d' » devant un nom à voyelle (BUG-081) : corrigée par une formulation sans élision (« produits en cause : … »), vérifiée par `FuelingViewModelTest`.
