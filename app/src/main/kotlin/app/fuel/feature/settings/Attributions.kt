@@ -15,7 +15,8 @@ object Attributions {
         MIT("MIT", "https://opensource.org/license/mit"),
         BSD_3_CLAUSE("BSD 3-Clause", "https://opensource.org/license/bsd-3-clause"),
         MPL_2_0("MPL 2.0", "https://mozilla.org/MPL/2.0/"),
-        CC_BY_4_0("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/")
+        CC_BY_4_0("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"),
+        OFL_1_1("SIL Open Font License 1.1", "https://openfontlicense.org")
     }
 
     /** Une bibliothèque open source embarquée et sa licence. */
@@ -31,6 +32,14 @@ object Attributions {
     /** Pictogrammes Material Icons (Google), repris dans `res/drawable` (commentaire « licence Apache 2.0 »). */
     const val MATERIAL_ICONS_URL: String = "https://github.com/google/material-design-icons"
     val MATERIAL_ICONS_LICENSE: License = License.APACHE_2_0
+
+    /**
+     * Police Google Sans Flex (ticket 057), embarquée non modifiée dans `res/font`, avec le texte de sa licence dans
+     * `res/raw/ofl_google_sans_flex.txt`. Source : dépôt officiel Google Fonts, dossier `ofl/googlesansflex`.
+     */
+    const val FONT_NAME: String = "Google Sans Flex"
+    val FONT_LICENSE: License = License.OFL_1_1
+    const val FONT_URL: String = "https://github.com/google/fonts/tree/main/ofl/googlesansflex"
 
     /** Forme source de la Public Suffix List (exigence de la MPL 2.0). */
     const val PUBLIC_SUFFIX_URL: String = "https://publicsuffix.org/list/"

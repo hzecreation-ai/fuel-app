@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ticket 057 : « À propos » — police Google Sans Flex (SIL Open Font License 1.1). -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="fr">
+    <string name="about_font_title">Police</string>
+    <!-- %1$s = nom de la police ; %2$s = licence. -->
+    <string name="about_font_item" formatted="true">%1$s — %2$s</string>
+    <string name="about_font">Les textes de l\'appli s\'affichent avec la police Google Sans Flex, de Google, utilisée sans modification. Son texte de licence est livré avec l\'appli et reproduit ci-dessous.</string>
+    <string name="about_font_link">Ouvrir Google Sans Flex</string>
+    <string name="about_ofl_link">Lire la licence SIL OFL 1.1</string>
+    <string name="about_font_notice_intro">Avis de licence de Google Sans Flex (SIL Open Font License 1.1) :</string>
+</resources>
