@@ -1,6 +1,6 @@
 # Ticket 024 — Amélioration de l'interface (UI / design)
 
-- **Statut** : à faire — demandé par le porteur (28/11/2026) ; **retours précis du porteur à compléter** avant de lancer
+- **Statut** : en cours — demandé par le porteur (28/11/2026) ; retours reçus le 01/12/2026 ; **directions visuelles proposées, choix du porteur attendu**
 - **Taille** : M
 - **Dépendances** : 009, 010, 012, 013, 014 (écrans existants) ; à coordonner avec 020 (finitions accessibilité/perf) et 022/023
 - **Réf.** : ENF-10, ENF-11, ENF-12 (originalité, pas de ressemblance avec Bike Fuel)
@@ -8,8 +8,28 @@
 ## Objectif
 Rendre l'appli plus agréable, lisible et cohérente, en particulier pendant l'effort et en extérieur.
 
-## Retours du porteur (à compléter)
-- [ ] _(à remplir : écrans ou détails qui ne plaisent pas, inspirations, couleurs souhaitées…)_
+## Retours du porteur (01/12/2026)
+- **Priorité** : le porteur veut moderniser toute l'appli. Le reste du projet est gelé tant que le 024 n'est pas terminé.
+- **Ambiances à voir** :
+  - un exemple « Sport énergique » : fond sombre, couleur vive d'accent, gros chiffres, look compteur de vélo ou montre GPS ;
+  - un exemple « Épuré clair » : beaucoup de blanc, cartes arrondies, couleurs douces, look appli santé moderne ;
+  - les propositions du designer (1 ou 2 directions de plus).
+- **Ce qui gêne** : les couleurs et le look sont datés (« Material par défaut », sans identité) ; l'accueil ne met pas assez en avant la prochaine séance.
+- **Inspirations aimées** : Strava et Garmin Connect, dans l'esprit seulement. Ne copier ni leurs couleurs exactes, ni leurs logos, ni leurs mises en page reconnaissables. Rien de Bike Fuel (nom, design, textes).
+
+## Directions proposées (designer, 01/12/2026)
+Document : `docs/design/024-directions.md`. Il contient pour chaque direction l'intention, la palette clair et sombre avec les contrastes AA, la typographie et sa licence, les formes, les icônes, les changements de l'accueil, les avantages et risques, l'effort, ainsi que le tableau comparatif, la recommandation et les critères d'acceptation des écrans Accueil, Résultat et Ravito.
+
+| Direction | Maquette (Accueil, Résultat, Ravito + autre mode) |
+|---|---|
+| A « Compteur » (sport énergique, sombre, citron électrique) | `docs/design/024-direction-a-compteur.svg` |
+| B « Épuré » (appli santé, blanc, pastels, anneaux) | `docs/design/024-direction-b-epure.svg` |
+| C « Deux temps » (préparation claire vert sapin, effort noir ; palette du 28/11 conservée) — **recommandée** | `docs/design/024-direction-c-deux-temps.svg` (+ séance en cours) |
+| D « Topo » (carnet de route, sable et bleu nuit, étiquette nutritionnelle) | `docs/design/024-direction-d-topo.svg` |
+
+Icône d'appli : une proposition sans texte par direction (en haut à droite de chaque SVG). Elle sera finalisée après le choix du nom (D4).
+
+**Décision attendue du porteur** : choisir une direction, avec d'éventuels emprunts à une autre. A et D remettent en cause l'ambre « ravito » validé le 28/11 : c'est à trancher si l'une d'elles est retenue. Ensuite : spécifications détaillées de la direction retenue, puis P1 à P3 (ADR 009), puis implémentation.
 
 ## Pistes déjà identifiées par l'équipe
 - [ ] Identité visuelle : nom et icône définitifs (dépend de D4), palette de couleurs propre à l'appli (clair + sombre), typographie et espacements cohérents sur tous les écrans.
