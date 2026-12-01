@@ -37,9 +37,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Captures QA du ticket 050 (`050-qa-motif-stock-*.png`) : motif « stock insuffisant » citant 3 produits épuisés aux
- * noms longs (retour à la ligne), en clair et en sombre, police 100 % et 200 %. Ignoré sauf si `FUEL_CAPTURES_DIR`
- * est définie.
+ * Captures du ticket 052 (`052-proposition-sans-message-stock-*.png`, autrefois `050-qa-motif-stock-*.png`) : 3
+ * produits épuisés, aucun message « stock insuffisant » (les jauges suffisent), seules les raisons sans rapport avec
+ * le stock restent ; en clair et en sombre, police 100 % et 200 %. Ignoré sauf si `FUEL_CAPTURES_DIR` est définie.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -77,7 +77,7 @@ class FuelingStockCaptureTest {
     }
 
     @Test
-    fun `stock reason naming three sold out products`() {
+    fun `three sold out products give no stock message`() {
         val database = FuelDatabase.createInMemory(ApplicationProvider.getApplicationContext()).also { db = it }
         val sessions = SessionRepository(database.sessionDao())
         val products = ProductRepository(database.productDao())
@@ -117,14 +117,14 @@ class FuelingStockCaptureTest {
             vm.state.value.evaluation != null && vm.state.value.library.count { it.isFavorite } == 3
         }
         vm.propose()
-        composeRule.waitUntil(5_000) { ProposalIssue.STOCK_INSUFFICIENT in vm.state.value.issues }
+        composeRule.waitUntil(5_000) { ProposalIssue.NO_DRINK_FAVORITE in vm.state.value.issues }
 
         for ((scale, label) in listOf(1f to "100", 2f to "200")) {
             fontScale.value = scale
             dark.value = false
-            save("050-qa-motif-stock-$label-clair.png")
+            save("052-proposition-sans-message-stock-$label-clair.png")
             dark.value = true
-            save("050-qa-motif-stock-$label-sombre.png")
+            save("052-proposition-sans-message-stock-$label-sombre.png")
         }
     }
 }

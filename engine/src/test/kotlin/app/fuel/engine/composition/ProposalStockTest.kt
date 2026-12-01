@@ -46,8 +46,8 @@ private val TARGETS_160 = CompositionTargets(2.0, 80.0)
 
 /**
  * Ticket 050 : « Proposer un plan » n'utilise pas plus d'unités qu'il n'y en a en stock ; un favori épuisé est écarté,
- * les autres complètent selon les règles de BUG-042, et un motif dédié dit quand le stock empêche d'atteindre la
- * cible.
+ * les autres complètent selon les règles de BUG-042. Ticket 052 : aucun motif « stock » ; quand le stock seul empêche
+ * d'atteindre une cible, la raison habituelle de ce nutriment, devenue fausse, est retirée.
  */
 class ProposalStockTest {
     private val composer = PlanComposer()
@@ -80,9 +80,8 @@ class ProposalStockTest {
         assertEquals(GaugeStatus.IN_RANGE, p.status(Nutrient.CARBS))
         // Sodium à 267 mg (35 %) : c'est le stock qui manque (sans limite, 667 mg dans la zone).
         assertEquals(GaugeStatus.BELOW, p.status(Nutrient.SODIUM))
-        assertEquals(ProposalIssue.STOCK_INSUFFICIENT, p.issues.first())
-        assertFalse(ProposalIssue.SODIUM_TARGET_NOT_REACHED in p.issues)
-        assertEquals(listOf("5"), p.stockShortItemIds)
+        // Aucun motif stock ; « plus de sel t'éloignerait de la cible » serait faux : retiré. L'eau reste expliquée.
+        assertEquals(listOf(ProposalIssue.WATER_ABOVE_TARGET), p.issues)
     }
 
     @Test
@@ -92,7 +91,6 @@ class ProposalStockTest {
         assertEquals(mapOf("gel" to 2.0, "bar" to 4.0), p.quantities())
         assertEquals(160.0, p.evaluation.totals.carbsGrams, S_EPS)
         assertTrue(p.issues.isEmpty(), "${p.issues}")
-        assertTrue(p.stockShortItemIds.isEmpty())
     }
 
     @Test
@@ -101,8 +99,8 @@ class ProposalStockTest {
         assertEquals(mapOf("3" to 4.0 / 3.0, "4" to 5.0, "5" to 1.0), p.quantities())
         // 467 mg (61 %) au lieu de 667 mg : le stock de barres salées manque.
         assertEquals(467.0, p.evaluation.totals.sodiumMg, 1.0)
-        assertEquals(listOf(ProposalIssue.STOCK_INSUFFICIENT, ProposalIssue.WATER_ABOVE_TARGET), p.issues)
-        assertEquals(listOf("5"), p.stockShortItemIds)
+        assertEquals(GaugeStatus.BELOW, p.status(Nutrient.SODIUM))
+        assertEquals(listOf(ProposalIssue.WATER_ABOVE_TARGET), p.issues)
     }
 
     @Test
@@ -120,17 +118,16 @@ class ProposalStockTest {
     }
 
     @Test
-    fun `an unreachable target because of stock gets its own reason`() {
+    fun `an unreachable target because of stock shows no reason`() {
         val p = propose(listOf(GEL_40, BAR_20), TARGETS_160, mapOf("gel" to 1.0, "bar" to 1.0))
         assertEquals(mapOf("gel" to 1.0, "bar" to 1.0), p.quantities())
         assertEquals(GaugeStatus.BELOW, p.status(Nutrient.CARBS))
-        // Sans limite, la cible serait atteinte : seul le motif « stock » est donné.
-        assertEquals(listOf(ProposalIssue.STOCK_INSUFFICIENT), p.issues)
-        assertEquals(listOf("gel", "bar"), p.stockShortItemIds)
+        // Sans limite, la cible serait atteinte : aucune raison, la jauge suffit (ticket 052).
+        assertTrue(p.issues.isEmpty(), "${p.issues}")
     }
 
     @Test
-    fun `stock and cap together - both reasons are given`() {
+    fun `stock and cap together - the cap reasons stay`() {
         // 1 h à 150 g/h : sans limite, le plafond de 120 g/h laisse les glucides sous la cible − 10 % (135 g).
         val targets = CompositionTargets(1.0, 150.0)
         val free = propose(listOf(GEL_40), targets)
@@ -138,13 +135,9 @@ class ProposalStockTest {
         assertTrue(ProposalIssue.CARB_TARGET_NOT_REACHED in free.issues)
         val p = propose(listOf(GEL_40), targets, mapOf("gel" to 2.0))
         assertEquals(mapOf("gel" to 2.0), p.quantities())
-        assertEquals(listOf("gel"), p.stockShortItemIds)
+        // Sans limite, les glucides restent sous la cible : ces raisons, sans rapport avec le stock, restent vraies.
         assertEquals(
-            listOf(
-                ProposalIssue.STOCK_INSUFFICIENT,
-                ProposalIssue.CARB_TARGET_ABOVE_SOFT_CAP,
-                ProposalIssue.CARB_TARGET_NOT_REACHED
-            ),
+            listOf(ProposalIssue.CARB_TARGET_ABOVE_SOFT_CAP, ProposalIssue.CARB_TARGET_NOT_REACHED),
             p.issues
         )
     }
@@ -165,7 +158,6 @@ class ProposalStockTest {
         val p = propose(CASE_1, TARGETS_CASE_1, mapOf("2" to 0.0, "3" to 1.0))
         assertEquals(1.0, p.quantities().getValue("3"), S_EPS)
         assertTrue(p.evaluation.totals.waterMl <= 750.0 + S_EPS)
-        assertTrue(ProposalIssue.STOCK_INSUFFICIENT in p.issues)
         assertFalse(ProposalIssue.WATER_TARGET_NOT_REACHED in p.issues)
     }
 
@@ -234,28 +226,31 @@ class ProposalStockTest {
     }
 
     @Test
-    fun `P-050-3 the stock reason is true and deterministic`() {
-        var shortCount = 0
+    fun `P-050-3 no stock reason, false reasons hidden, other reasons kept, deterministic`() {
+        var hiddenCount = 0
         for (d in draws) {
             val p = propose(d.favorites, d.targets, d.limits)
             val free = propose(d.favorites, d.targets)
-            val short = ProposalIssue.STOCK_INSUFFICIENT in p.issues
-            if (short) {
-                shortCount++
-                assertTrue(p.stockShortItemIds.isNotEmpty(), "$d")
-                assertTrue(p.stockShortItemIds.all { it in d.limits }, "$d")
-                assertTrue(p.evaluation.gauges.any { it.status == GaugeStatus.BELOW }, "$d")
-            } else {
-                assertTrue(p.stockShortItemIds.isEmpty(), "$d")
+            // Plan inchangé par le stock : mêmes raisons qu'avant le ticket 050.
+            if (p.lines == free.lines) assertEquals(free.issues, p.issues, "$d")
+            for (nutrient in listOf(Nutrient.CARBS, Nutrient.SODIUM)) {
+                val below = p.evaluation.gauge(nutrient)?.status == GaugeStatus.BELOW
+                val freeBelow = free.evaluation.gauge(nutrient)?.status == GaugeStatus.BELOW
+                if (below && !freeBelow) {
+                    hiddenCount++
+                    val reasons = if (nutrient == Nutrient.CARBS) {
+                        listOf(ProposalIssue.CARB_TARGET_NOT_REACHED)
+                    } else {
+                        listOf(ProposalIssue.SODIUM_TARGET_NOT_REACHED, ProposalIssue.SODIUM_FAVORITE_NOT_USABLE)
+                    }
+                    assertTrue(reasons.none { it in p.issues }, "${p.issues} $d")
+                }
             }
-            // Sans aucune limite effective, jamais de motif « stock ».
-            if (p == free) assertFalse(short, "$d")
             // Même plan et mêmes raisons quel que soit l'ordre des favoris.
             val shuffled = propose(d.favorites.shuffled(Random(d.favorites.size)), d.targets, d.limits)
             assertEquals(p.quantities(), shuffled.quantities(), "$d")
             assertEquals(p.issues, shuffled.issues, "$d")
-            assertEquals(p.stockShortItemIds.toSet(), shuffled.stockShortItemIds.toSet(), "$d")
         }
-        assertTrue(shortCount > 50, "$shortCount")
+        assertTrue(hiddenCount > 50, "$hiddenCount")
     }
 }

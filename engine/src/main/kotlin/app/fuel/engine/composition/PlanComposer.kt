@@ -65,9 +65,10 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
      * Ticket 050 : [unitLimits] donne, par identifiant de favori, le nombre maximal d'unités disponibles (stock ;
      * contenants pour une boisson). Un favori absent de la table est sans limite ; une limite négative ou NaN vaut 0.
      * Aucun ajout ne dépasse sa limite (un favori à 0 n'est jamais proposé) : les autres favoris complètent, avec les
-     * mêmes règles. Si un nutriment reste sous sa zone alors que le plan sans limite s'en approcherait,
-     * [ProposalIssue.STOCK_INSUFFICIENT] est ajouté et les favoris en cause sont dans
-     * [PlanProposal.stockShortItemIds]. Sans limite, le plan est exactement celui d'avant.
+     * mêmes règles. Sans limite, le plan est exactement celui d'avant.
+     *
+     * Ticket 052 : aucun motif « stock insuffisant » (les jauges suffisent, décision du porteur). Si un nutriment
+     * reste sous sa zone à cause du stock seul, sa raison habituelle, devenue fausse, est retirée.
      */
     fun proposePlan(
         favorites: List<FuelItem>,
@@ -86,40 +87,29 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
         val result = if (limits.isEmpty()) {
             limited
         } else {
-            withStockDiagnosis(limited, plan(favorites, targets, emptyMap()), limits)
+            withoutStockReasons(limited, plan(favorites, targets, emptyMap()))
         }
         val lines = result.lines
         return EngineResult.Success(
-            PlanProposal(lines, evaluateValid(lines, targets), result.issues, result.stockShortItemIds)
+            PlanProposal(lines, evaluateValid(lines, targets), result.issues)
         )
     }
 
     /**
-     * Ticket 050 : compare le plan limité par le stock ([limited]) au plan sans limite ([free]). Un nutriment sous sa
-     * zone dans [limited], et pas sous la zone ou plus proche de sa cible dans [free], est manqué « à cause du stock »
-     * (BUG-080 : un plan sans limite au-dessus de la cible compte aussi) : motif [ProposalIssue.STOCK_INSUFFICIENT]
-     * (en tête), et la raison habituelle du nutriment est retirée si [free] n'est pas sous la zone.
+     * Tickets 050 et 052 : compare le plan limité par le stock ([limited]) au plan sans limite ([free]). Un nutriment
+     * sous sa zone dans [limited] mais pas dans [free] (même au-dessus de la cible, BUG-080) est manqué à cause du
+     * stock seul : sa raison habituelle (« sous la cible : … plus t'éloignerait de la cible ») serait fausse et elle
+     * est retirée. Aucun motif n'est ajouté : les jauges montrent le manque. Les autres raisons restent.
      */
-    private fun withStockDiagnosis(limited: Planned, free: Planned, limits: Map<String, Double>): Planned {
+    private fun withoutStockReasons(limited: Planned, free: Planned): Planned {
         val tolerance = parameters.inRangeTolerance
-        val short = mutableSetOf<Nutrient>()
         val removed = mutableSetOf<ProposalIssue>()
 
-        // Un nutriment : cible, borne basse de sa zone, raisons habituelles s'il est manqué. Ces raisons expliquent un
-        // manque (« sous la cible ») : si le plan sans limite n'est pas sous la zone, le manque vient du stock seul et
-        // elles seraient fausses.
         fun check(nutrient: Nutrient, target: Double, lower: Double, reasons: List<ProposalIssue>) {
-            val mine = amount(limited.totals, nutrient)
-            val theirs = amount(free.totals, nutrient)
             val bottom = target * (1.0 - lower)
-            // BUG-080 : le plan sans limite peut dépasser la zone (barres salées à volonté) ; s'il n'est pas sous la
-            // zone, le manque vient bien du stock, même s'il est plus loin de la cible.
-            val freeReaches = theirs >= bottom - EPSILON
-            val freeCloser = abs(target - theirs) < abs(target - mine) - EPSILON
-            if (target > 0.0 && mine < bottom - EPSILON && (freeReaches || freeCloser)) {
-                short += nutrient
-                if (freeReaches) removed += reasons
-            }
+            val limitedShort = amount(limited.totals, nutrient) < bottom - EPSILON
+            val freeReaches = amount(free.totals, nutrient) >= bottom - EPSILON
+            if (target > 0.0 && limitedShort && freeReaches) removed += reasons
         }
         check(Nutrient.CARBS, limited.carbsTarget, tolerance, listOf(ProposalIssue.CARB_TARGET_NOT_REACHED))
         if (limited.waterPlanned) {
@@ -129,32 +119,13 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
             val reasons = listOf(ProposalIssue.SODIUM_TARGET_NOT_REACHED, ProposalIssue.SODIUM_FAVORITE_NOT_USABLE)
             check(Nutrient.SODIUM, target, parameters.sodiumLowerTolerance, reasons)
         }
-        if (short.isEmpty()) return limited
-        // Produits en cause : le plan sans limite en prend plus que le stock, ou leur stock est entièrement utilisé et
-        // ils apportent un nutriment manqué à cause du stock. À défaut (effet indirect : le stock a fait changer un
-        // essai de BUG-042), tous ceux dont le stock est entièrement utilisé.
-        fun quantity(plan: Planned, item: FuelItem) = plan.lines.firstOrNull { it.item == item }?.quantity ?: 0.0
-        val usedUp = limited.favorites.filter { item ->
-            limits[item.id]?.let { quantity(limited, item) + stepOf(item) > it + EPSILON } == true
-        }
-        val shortItems = limited.favorites.filter { item ->
-            val limit = limits[item.id] ?: return@filter false
-            quantity(free, item) > limit + EPSILON || (item in usedUp && short.any { amount(item, it) > 0.0 })
-        }.ifEmpty { usedUp }
-        val issues = listOf(ProposalIssue.STOCK_INSUFFICIENT) + limited.issues.filterNot { it in removed }
-        return limited.copy(issues = issues, stockShortItemIds = shortItems.map { it.id })
+        return if (removed.isEmpty()) limited else limited.copy(issues = limited.issues.filterNot { it in removed })
     }
 
     private fun amount(totals: PlanTotals, nutrient: Nutrient): Double = when (nutrient) {
         Nutrient.CARBS -> totals.carbsGrams
         Nutrient.WATER -> totals.waterMl
         Nutrient.SODIUM -> totals.sodiumMg
-    }
-
-    private fun amount(item: FuelItem, nutrient: Nutrient): Double = when (nutrient) {
-        Nutrient.CARBS -> item.carbsGrams
-        Nutrient.WATER -> item.waterMl
-        Nutrient.SODIUM -> item.sodiumMg
     }
 
     /**
@@ -381,7 +352,6 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
         if (state.limitReached) issues += ProposalIssue.UNIT_LIMIT_REACHED
 
         return Planned(
-            favorites = favorites,
             lines = state.lines(),
             totals = totals,
             issues = issues.toList(),
@@ -394,15 +364,13 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
 
     /** Résultat de [plan] : lignes, totaux, raisons et cibles utiles au diagnostic du stock (ticket 050). */
     private data class Planned(
-        val favorites: List<FuelItem>,
         val lines: List<PlanLine>,
         val totals: PlanTotals,
         val issues: List<ProposalIssue>,
         val carbsTarget: Double,
         val waterTarget: Double,
         val sodiumTarget: Double?,
-        val waterPlanned: Boolean,
-        val stockShortItemIds: List<String> = emptyList()
+        val waterPlanned: Boolean
     )
 
     /** Pas d'ajout : 250 mL pour une boisson (ticket 028 ; ½ bidon avant, BUG-030), 1 unité sinon. */
