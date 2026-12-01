@@ -278,6 +278,8 @@ class ProposalSodiumPropertiesTest {
      * BUG-067 corrigé (3 h ; cibles 180 g, 900 mL, 765 mg) : eau plate, eau salée 250 mg / 500 mL, barre salée
      * 30 g / 100 mg. Avant la correction de BUG-067 : eau salée puis 6 barres salées, 1 100 mg (144 %). Désormais le
      * plan de l'ordre habituel (eau plate, 600 mg) est gardé : l'essai avec préférence sodium est plus loin de la cible.
+     * BUG-084 : les 600 mg (78 %) restent sous la zone ; l'essai « glucides d'abord » compose les 6 barres salées, puis
+     * l'eau en complétant le sodium : 250 mL d'eau salée seulement, 725 mg (95 %, dans la zone), mêmes glucides et eau.
      */
     @Test
     fun `BUG-067 salty water is not chosen when salty bars already bring the sodium`() {
@@ -290,8 +292,10 @@ class ProposalSodiumPropertiesTest {
         assertEquals(before.evaluation.totals.carbsGrams, after.evaluation.totals.carbsGrams, P_EPS)
         assertEquals(before.evaluation.totals.waterMl, after.evaluation.totals.waterMl, P_EPS)
         assertEquals(600.0, before.evaluation.totals.sodiumMg, P_EPS)
-        assertEquals(600.0, after.evaluation.totals.sodiumMg, P_EPS)
-        assertFalse("2" in after.lines.map { it.item.id })
+        // Ni 1 100 mg (BUG-067) ni 600 mg : une seule portion d'eau salée (BUG-084).
+        assertEquals(725.0, after.evaluation.totals.sodiumMg, P_EPS)
+        assertEquals(0.5, after.lines.single { it.item.id == "2" }.quantity, P_EPS)
+        assertEquals(GaugeStatus.IN_RANGE, after.evaluation.gauge(Nutrient.SODIUM)!!.status)
     }
 
     /**

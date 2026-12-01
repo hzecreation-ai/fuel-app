@@ -39,6 +39,10 @@ package app.fuel.engine
  *   l'eau d'abord fait sortir les glucides de leur zone, un essai « glucides d'abord, puis eau » (en général l'eau
  *   seule) est retenu s'il fait mieux sans rien dégrader. Plafonds inchangés. Une séance enregistrée en version 5
  *   garde ses paramètres (60 min) et donc l'ancienne règle.
+ * - (6, inchangée) « eau + solide salé » essayé aussi quand les glucides sont déjà dans leur zone mais pas le sodium
+ *   (BUG-084) : seul l'algorithme de la proposition change, retenu seulement s'il améliore le sodium sans rien
+ *   dégrader. Aucun paramètre ni valeur par défaut ne change (l'ADR 006 ne versionne que les valeurs par défaut),
+ *   cibles et jauges sont identiques, et le plan d'une séance enregistrée reste celui qui a été enregistré.
  */
 const val ENGINE_VERSION: Int = 6
 

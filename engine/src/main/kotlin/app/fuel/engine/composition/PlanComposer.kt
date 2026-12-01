@@ -69,6 +69,11 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
      * glucides dans leur zone sans dégrader l'eau ni le sodium, avec au plus 2 solides par heure ou pas plus de solides
      * que la référence (BUG-083) ; les essais BUG-042 sont ensuite comparés à lui.
      *
+     * BUG-084 : si, après les essais BUG-042, les glucides sont dans leur zone mais pas le sodium (une boisson sucrée,
+     * même salée, à la place de « eau + barre salée »), les essais « glucides d'abord » sont relancés, comparés au plan
+     * retenu. Un essai ne le remplace que s'il **améliore** le sodium, avec les mêmes autres conditions : le plan n'est
+     * jamais moins bon qu'avant.
+     *
      * Ticket 050 : [unitLimits] donne, par identifiant de favori, le nombre maximal d'unités disponibles (stock ;
      * contenants pour une boisson). Un favori absent de la table est sans limite ; une limite négative ou NaN vaut 0.
      * Aucun ajout ne dépasse sa limite (un favori à 0 n'est jamais proposé) : les autres favoris complètent, avec les
@@ -298,12 +303,14 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
         // sodium égal, le moins d'unités l'emporte, puis le premier essai (boisson salée avant solides salés). Le
         // sodium n'est donc jamais pire qu'avant, à glucides et eau égaux.
         var chosen = compose(Choice(DrinkChoice.USUAL, false))
+        val goals = Goals(carbsTarget, waterTarget, sodiumTarget, hours)
+        val severalDrinks = allDrinks.size > 1
         if (waterPlanned && allDrinks.isNotEmpty() && !inRange(state.totals().carbsGrams, carbsTarget, tolerance)) {
-            val goals = Goals(carbsTarget, waterTarget, sodiumTarget, hours)
-            chosen = state.carbsFirst(chosen, ::compose, goals, severalDrinks = allDrinks.size > 1)
+            chosen = state.carbsFirst(chosen, ::compose, goals, severalDrinks, sodiumGainRequired = false)
             state.restore(chosen)
         }
-        if (sodiumTarget != null && favorites.any { it.sodiumMg > 0.0 }) {
+        val salty = favorites.any { it.sodiumMg > 0.0 }
+        if (sodiumTarget != null && salty) {
             val reference = state.totals()
             val referenceLimit = state.limitReached
             var bestScore = sodiumScore(reference, sodiumTarget)
@@ -337,6 +344,17 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
             }
         }
         state.restore(chosen)
+        // BUG-084 : glucides dans leur zone mais sodium hors de la sienne (une boisson sucrée, même salée, à la place
+        // de « eau + solide salé ») : les essais « glucides d'abord » sont aussi lancés, comparés au plan retenu, et un
+        // essai ne le remplace que s'il améliore le sodium sans rien dégrader (eau, glucides dans la zone, stock, au
+        // plus 2 solides par heure ou pas plus qu'avant). Le plan n'est donc jamais moins bon qu'avant BUG-084.
+        val sodiumOut = sodiumTarget != null && sodiumScore(state.totals(), sodiumTarget) > EPSILON
+        if (waterPlanned && allDrinks.isNotEmpty() && salty && sodiumOut &&
+            inRange(state.totals().carbsGrams, carbsTarget, tolerance)
+        ) {
+            chosen = state.carbsFirst(chosen, ::compose, goals, severalDrinks, sodiumGainRequired = true)
+            state.restore(chosen)
+        }
 
         // Raisons, établies sur le plan final (BUG-042 : le diagnostic doit être vrai).
         val totals = state.totals()
@@ -411,12 +429,17 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
      * que la référence n'atteignait pas, avec au plus 2 solides par heure (même règle que l'échange de boisson de
      * BUG-042, décision D2) ou pas plus de solides que la référence (BUG-083 : un seul solide sur moins de 30 min).
      * Le meilleur : sodium, puis le moins d'unités, puis le premier essayé. Sans essai retenu, la référence reste.
+     *
+     * BUG-084 : avec [sodiumGainRequired], [reference] est le plan retenu après les essais BUG-042 (glucides dans leur
+     * zone, sodium hors de la sienne) ; mêmes conditions, mais un essai n'est retenu que s'il **améliore** le sodium ;
+     * à sodium égal, la référence reste.
      */
     private fun ProposalState.carbsFirst(
         reference: ProposalState.Saved,
         compose: (Choice) -> ProposalState.Saved,
         goals: Goals,
-        severalDrinks: Boolean
+        severalDrinks: Boolean,
+        sodiumGainRequired: Boolean
     ): ProposalState.Saved {
         fun sodium(totals: PlanTotals) = goals.sodiumTarget?.let { sodiumScore(totals, it) } ?: 0.0
 
@@ -437,10 +460,15 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
             val solids = solidUnits(lines())
             val solidsKept = solids <= refSolids + EPSILON ||
                 solids / goals.hours <= parameters.maxSolidsPerHourForDrinkSwap + EPSILON
+            val sodiumKept = if (sodiumGainRequired) {
+                score.first < sodium(ref) - EPSILON
+            } else {
+                score.first <= sodium(ref) + EPSILON
+            }
             val accepted = inRange(t.carbsGrams, goals.carbsTarget, parameters.inRangeTolerance) &&
                 abs(goals.waterTarget - t.waterMl) <= abs(goals.waterTarget - ref.waterMl) + EPSILON &&
-                score.first <= sodium(ref) + EPSILON &&
                 (!limitReached || refLimit) &&
+                sodiumKept &&
                 solidsKept
             val better = bestScore?.let { b ->
                 score.first < b.first - EPSILON || (abs(score.first - b.first) <= EPSILON && score.second < b.second)
