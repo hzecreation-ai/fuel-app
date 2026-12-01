@@ -67,6 +67,15 @@ Icône d'appli : une proposition sans texte par direction (en haut à droite de 
 
 **Décision attendue du porteur** : choisir une direction, avec d'éventuels emprunts à une autre. A et D remettent en cause l'ambre « ravito » validé le 28/11 : c'est à trancher si l'une d'elles est retenue. Ensuite : spécifications détaillées de la direction retenue, puis P1 à P3 (ADR 009), puis implémentation.
 
+## 3e série (01/12/2026, soir) : J, K, L, M
+- **Retour du porteur après AB1 et AB2** : il ne choisit pas encore et demande « d'autres exemples ».
+- Quatre nouvelles maquettes, chacune sur un territoire différent, toutes avec les couleurs de A et la douceur de B. Brief : `docs/design/024-serie3-brief.md`. Détail : `docs/design/024-directions.md`, section « Troisième série ». Rendus fidèles (vraies polices) : `docs/design/rendus/`.
+  - J « Expressif » : Material 3 Expressive poussé (titre en phrase, une forme par nutriment, boutons géants, barre flottante).
+  - K « Cadran » : un grand arc gradué porte la prochaine séance, se remplit pendant l'effort et sert de jauge au ravito.
+  - L « Immersif » : la prochaine séance en plein écran (heure géante, profil d'intensité), le reste dans une feuille qui se tire.
+  - M « Plein jour » : clair d'abord, blocs encre à chiffres citron, jauges « niveau à bulle ».
+- **Question au porteur** : quelle direction retenir parmi J, K, L et M (ou AB1, AB2), avec d'éventuels emprunts ?
+
 ## Pistes déjà identifiées par l'équipe
 - [ ] Identité visuelle : nom et icône définitifs (dépend de D4), palette de couleurs propre à l'appli (clair + sombre), typographie et espacements cohérents sur tous les écrans.
 - [ ] Accueil plus « tableau de bord » : prochaine séance mise en avant, séances à venir (022), accès rapides (nouvelle séance, ravito, horaires).

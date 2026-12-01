@@ -561,3 +561,21 @@ Les critères ci-dessous sont **testables par le développeur et la QA**. Ils se
 2. Le designer rédige `024-<direction>-specs.md` : jetons exacts (couleurs, typographie, formes, dimensions), composants maison (carte de tête, chiffre clé, jauge, pastille d'état, frise miniature), et maquettes des autres écrans (Horaires, Produits, Historique, Réglages, Nouvelle séance, états vides).
 3. L'architecte et le développeur réalisent P1 à P3 de l'ADR 009, puis appliquent les jetons. Les captures avant/après (`docs/captures/024-*.png`) sont validées par le porteur.
 4. Textes nouveaux à créer dans `strings.xml` (tutoiement) : « Prochaine séance », « Ensuite », « Tout voir », « Démarrer », « Voir le plan », « Ravito prêt », « Horaires prêts », « Ravito à composer », « Horaires à générer », « Calculer mes besoins », « Après l'effort et hypothèses ». Les tests d'interface qui cherchent les anciens libellés de l'accueil seront à mettre à jour (R5).
+
+## Troisième série — J, K, L, M (01/12/2026, soir)
+
+Après AB1 et AB2, le porteur a demandé « d'autres exemples ». Quatre designers ont travaillé chacun sur un territoire (brief : `024-serie3-brief.md`). Les quatre maquettes gardent les couleurs de A et la douceur de B, et montrent cinq écrans : accueil, résultat, ravito, accueil dans l'autre mode, séance en cours. Leurs polices sont chargées par `@import` : le rendu fidèle est le PNG de `rendus/`.
+
+| Direction | Maquette et rendu | Idée | Fiche |
+|---|---|---|---|
+| J « Expressif » | `024-direction-j-expressif.svg`, `rendus/024-j-expressif.png` | Material 3 Expressive poussé : titre en phrase (« Demain à 08:30, tu roules 2 h 30. »), une forme par nutriment (fleur, arche, gemme), paires de boutons géantes, barre flottante, progression ondulée. | à écrire si la direction est retenue |
+| K « Cadran » | `024-direction-k-cadran.svg`, `rendus/024-k-cadran.png` | Un arc de 210° gradué porte la prochaine séance (départ au centre, prises en graduations ambre), se remplit pendant la séance et devient « cadran d'équilibre » au ravito. | `024-direction-k-cadran.md` |
+| L « Immersif » | `024-direction-l-immersif.svg`, `rendus/024-l-immersif.png` | La prochaine séance prend tout l'écran : heure de départ géante, profil d'intensité en ligne lumineuse, prises en points ambre. Le reste vit dans une feuille qui se tire ; navigation en pilule flottante. | à écrire si la direction est retenue |
+| M « Plein jour » | `024-direction-m-plein-jour.svg`, `rendus/024-m-plein-jour.png` | Clair d'abord : un bloc encre à chiffres citron porte la prochaine séance, le résultat et le ravito (jauges « niveau à bulle »), puis devient tout l'écran pendant l'effort. | `024-direction-m-plein-jour.md` |
+
+Points à régler dans les spécifications de la direction retenue :
+- **Nombre de prises** : l'accueil annonce 6 prises et la frise de la séance en cours en montre 7 (3 faites, 1 en cours, 3 à venir). L'écart vient du brief ; à harmoniser.
+- **J et L** : les designers ont été interrompus avant d'écrire leur fiche. Sur J, le chef de projet a corrigé à l'écran 5 la largeur du chrono et le chevauchement du compte à rebours avec deux pictogrammes.
+- **L** : prévoir le repli du héros pour une séance sans profil d'intensité (saisie à la main).
+- **K** : échelles des jauges du résultat et libellés reformulés (« OK », « Pas assez », « Trop ») à valider par le PO ; repli à prévoir pour la police à 200 %.
+- **Outil de rendu** : `scripts/render-maquettes.sh` produit la vue d'ensemble et un zoom par écran dans `rendus/`.
