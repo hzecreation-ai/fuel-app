@@ -118,3 +118,69 @@ Périmètre confié : ENF-9 (recalcul des jauges, préparation de la mesure du d
   - `--tests '*HardcodedColorsGuardTest*'` ;
   - `--tests '*OfflineJourneyTest*'`.
 - Manuel : les trois protocoles ci-dessus (porteur).
+
+## Revue et QA (01/12/2026, revue de code et QA fusionnées)
+
+**Verdict : favorable, avec réserves.** Le code de production (une ligne, `UpcomingTiles.kt`) est juste. Les outils de test sont solides et stables. Un test du ticket était instable (BUG-092, corrigé dans les tests par la QA). Un contraste reste sous le seuil, à trancher par le porteur (BUG-091). ENF-8, la mesure du démarrage sur le S25 et l'essai réel en mode avion restent à faire par le porteur.
+
+### Commandes
+- `./gradlew spotlessCheck lint test assembleDebug :engine:jacocoTestCoverageVerification` : **BUILD SUCCESSFUL**, 2 passages complets de suite avec `--rerun-tasks` après les ajouts de la QA. Appli 1 020 tests (54 ignorés), moteur 407, data 158 (1 ignoré), réseau 70 ; 0 échec. Lint : 0 erreur (avertissements antérieurs : 5 appli, 1 data, 1 réseau). Couverture du moteur vérifiée.
+- Le **1er passage complet** (avant correction) a échoué : `AccessibilityAuditTest` thème clair, « [Fiche de séance] navigation impossible : Failed to inject touch input. » → **BUG-092**.
+
+### Performance (ENF-9) — 3 passages de suite (`--rerun`)
+| Passage | Moteur, jauges 40 lignes (médiane / p95 / pire) | Moteur, « Proposer un plan » 40 favoris | Écran Ravito, « + / − » 12 lignes |
+|---|---|---|---|
+| 1 | 0,018 / 0,044 / 0,30 ms | 7,9 / 10,4 / 10,5 ms | 0,054 / 0,18 / 0,83 ms |
+| 2 | 0,025 / 0,079 / 0,25 ms | 7,9 / 10,0 / 12,2 ms | 0,062 / 0,18 / 0,26 ms |
+| 3 | 0,032 / 0,087 / 0,33 ms | 7,9 / 10,1 / 10,2 ms | 0,065 / 0,18 / 0,43 ms |
+
+- **Fiabilité en CI** : bonne. Les assertions portent sur la médiane et le 95e centile après échauffement, pas sur le pire essai. Marges : × 300 sur le budget de 10 ms (jauges), × 12 sur 100 ms (proposition, médiane), × 500 (écran Ravito). Un runner 5 fois plus lent reste très loin des seuils. Le test de l'écran vérifie aussi que chaque appui recalcule bien les jauges (`check(evaluation !== before)`) : il ne peut pas mesurer du vide.
+- **Pertinence des seuils** : ces tests protègent contre une régression d'algorithme (complexité). Ils ne prouvent pas les 100 ms **sur téléphone** : la JVM d'un PC n'est pas ART. Le budget de 10 ms sur la médiane du moteur compense en partie. La preuve sur appareil reste la mesure du porteur.
+- Détail : le moteur affiche les nombres avec une virgule (JUnit 5, locale fr) et l'appli avec un point (Robolectric, locale en-US). C'est sans effet.
+
+### Accessibilité minimale (ENF-10 / ENF-11)
+- **Taille de mise en page plutôt que `touchBoundsInRoot`** : choix justifié. Compose étend la zone tactile de tout élément cliquable à 48 dp : la règle ne trouverait jamais rien. La mise en page inclut la marge `minimumInteractiveComponentSize` de Material 3, qui est la vraie intention. Limite (documentée par un test QA) : une marge extérieure posée **avant** le clic (`Modifier.padding(12.dp).size(24.dp).clickable`) passe l'audit. L'audit garantit donc une zone tactile de 48 dp, pas un élément **visible** de 48 dp. C'est le niveau minimal décidé par le porteur.
+- **Règle « image annoncée sans description »** : quasi vide par construction. Compose ne pose `Role.Image` que si une description existe. Sans effet pratique, car les icônes porteuses de sens sont vérifiées par les tests des tickets.
+- **Couverture complétée par la QA** (`AccessibilityAuditExtraScreensTest`, clair et sombre) : menu « Ajouter » de l'accueil, planning de la semaine, dialogues de confirmation « Supprimer la séance » et « Effacer les horaires ». **0 écart.** La QA a aussi vérifié que l'audit lit les fenêtres de dialogue : un bouton fautif dans un `AlertDialog` est bien trouvé (`AccessibilityAuditRulesTest`).
+- **Robustesse** (BUG-092) : l'historique et le Ravito étaient audités sans attendre leurs données Room. La QA a ajouté les attentes. Les messages d'échec donnent maintenant la cause.
+
+### Contrastes
+- **Calcul WCAG** : juste. `Color.luminance()` de Compose applique la formule de luminance relative sRGB. Le seuil de linéarisation 0,04045 au lieu de 0,03928 est sans effet sur 8 bits. Composition alpha correcte : l'avant-plan est posé sur le fond. Valeurs de référence ajoutées par la QA : #777777 sur blanc = 4,48:1, #595959 = 7,00:1.
+- **Correction `UpcomingTiles.kt`** : bonne. Zones 1-2 à 70 % = 3,4:1 en clair. Elle passe par une constante nommée. Le test lit la vraie fonction `zoneColor`.
+- **Barre neutre « intensité inconnue »** mesurée : **1,78:1 en clair, 2,22:1 en sombre** (estimée à 1,6:1 dans la fiche). Sous 3:1 → **BUG-091**, test `@Ignore` prêt, décision du porteur.
+- **Ajout de la QA** : pictogramme d'un produit sur sa pastille teintée (`ProductIconBadge`, 4 accents, 2 fonds, 2 thèmes) : 16 paires, toutes ≥ 3:1. Total : 218 paires.
+
+### `HardcodedColorsGuardTest`
+- Comparaison **exacte** avec la liste des exceptions : une exception devenue inutile fait aussi échouer le test. Les 2 exceptions sont justifiées : écran toujours noir, valeurs identiques à `LiveSessionPalette`, remplacement prévu au P1 de l'ADR 009, qui les cite nommément.
+- **Renforcé par la QA** : l'expression ne voyait que `Color(0x…)` et les couleurs nommées. Elle voit maintenant aussi `Color(red = …)`, `Color(0.1f, …)`, `Color(255, …)`, `Color.hsv/hsl` et `parseColor`, avec un test de l'expression elle-même. Aucun nouveau cas dans le code.
+- Limite restante : seuls les pictogrammes de `res/drawable` sont lus, pas d'éventuels `drawable-*`. Aucun n'existe aujourd'hui.
+
+### `OfflineJourneyTest` (ENF-2)
+- La simulation est fidèle au niveau HTTP. Les **vrais** clients Ktor (Open-Meteo, Intervals.icu) sont branchés sur un moteur qui lève `UnknownHostException`, l'erreur typique du mode avion. Le test ne simule pas `ConnectivityManager` ; l'appli ne l'utilise pas (recherche dans `app/src/main`), donc rien ne manque. Ravito, horaires et prise passent par les méthodes des ViewModels et du contrôleur, pas par des appuis à l'écran (déjà couverts par les tests des tickets).
+- **Corrigé par la QA** : le compteur commun `networkAttempts >= 2` passait aussi avec 2 essais du **même** service. Il y a maintenant un compteur par service, chacun ≥ 1.
+- **Tutoiement** : « Pas de connexion : saisis la température à la main. » est tutoyé. « Hors ligne — impossible de charger les séances. », « Pas de connexion à Internet. » et « Réessayer » sont impersonnels. Aucun vouvoiement.
+
+### `scripts/cold-start.sh`
+- Correct : `am start -W -n app.fuel/app.fuel.MainActivity` (paquet et activité vérifiés), arrêt forcé avant chaque essai, médiane juste en nombre pair ou impair. Vérifié avec un faux `adb` : 4 essais 1500/900/1200/2100 → médiane 1350 ; 3 essais → 1200. Aucun secret : le protocole renvoie à la clé de debug locale, jamais au dépôt.
+- La QA l'a rendu exécutable (`100755`) ; il était en `100644`, donc `scripts/cold-start.sh 10` échouait hors Git Bash.
+- Remarques mineures : avec plusieurs appareils sans `ANDROID_SERIAL`, le message dit « Aucun appareil adb disponible » ; avec 0 essai, le script s'arrête sur une variable vide. Sans conséquence avec le protocole.
+
+### Baseline Profile
+La justification est recevable : profil des bibliothèques déjà présent dans l'APK release, génération impossible sans appareil en CI. À reconsidérer seulement si la mesure du S25 dépasse 2 s.
+
+### Critères d'acceptation
+| Critère | Résultat |
+|---|---|
+| ENF-9 recalcul des jauges ≤ 100 ms | **OK** sous JVM (3 passages stables) ; sur appareil, seulement l'ordre de grandeur |
+| ENF-9 démarrage à froid ≤ 2 s (S25, émulateur) | **Non vérifié** : appareil requis. Script prêt et vérifié |
+| ENF-10 cibles ≥ 48 dp | **OK** (zone de mise en page, 20 écrans + premier lancement + menu, planning et dialogues, 2 thèmes) |
+| ENF-10 contraste AA | **OK pour 218 paires** ; **KO barre neutre** (BUG-091, décision du porteur) |
+| ENF-10 mode sombre complet | **OK** (garde-fou des couleurs, `values-night`) |
+| ENF-11 libellés (niveau minimal, sans TalkBack) | **OK** |
+| ENF-2 parcours en mode avion | **OK** en test ; essai réel par le porteur |
+| ENF-8 batterie 6 h | **Non vérifié** : protocole prêt, mesure du porteur |
+
+### Fichiers de la QA
+- Nouveau : `app/src/test/kotlin/app/fuel/ui/AccessibilityAuditExtraScreensTest.kt`.
+- Modifiés : `AccessibilityAuditTest.kt` (BUG-092), `AccessibilityAuditRulesTest.kt` (dialogue, limite de la marge), `ThemeContrastTest.kt` (pastilles, barre neutre, références), `HardcodedColorsGuardTest.kt` (expression élargie), `OfflineJourneyTest.kt` (compteurs par service), `scripts/cold-start.sh` (exécutable).
+- Bugs : BUG-091 (ouvert), BUG-092 (corrigé dans les tests).

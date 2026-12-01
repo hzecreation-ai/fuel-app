@@ -17,9 +17,30 @@ import org.junit.Test
 class HardcodedColorsGuardTest {
     private val root = listOf(File("src/main"), File("app/src/main")).first { it.isDirectory }
 
+    /**
+     * `Color(0x…)`, constructeurs par composantes (QA 020 : `Color(red = …)`, `Color(0.2f, …)`, `Color(255, …)`,
+     * `Color.hsv/hsl`, `parseColor`) et couleurs nommées.
+     */
     private val hardcoded = Regex(
-        """Color\(0x[0-9A-Fa-f]+\)|Color\.(White|Black|Gray|LightGray|DarkGray|Red|Green|Blue|Yellow|Cyan|Magenta)\b"""
+        """\bColor\(\s*(?:0x[0-9A-Fa-f]+|red\s*=[^)]*|[0-9][0-9.]*f?\s*,[^)]*)\)|""" +
+            """Color\.(White|Black|Gray|LightGray|DarkGray|Red|Green|Blue|Yellow|Cyan|Magenta|hsv|hsl)\b|parseColor"""
     )
+
+    @Test
+    fun `the guard recognizes every way of writing a fixed color`() {
+        val samples = listOf(
+            "Color(0xFF7DD99A)",
+            "Color(red = 0.1f, green = 0.2f, blue = 0.3f)",
+            "Color(0.1f, 0.2f, 0.3f)",
+            "Color(255, 0, 0)",
+            "Color.White",
+            "Color.hsv(120f, 0.5f, 0.5f)",
+            "android.graphics.Color.parseColor(\"#FF0000\")"
+        )
+        samples.forEach { assertTrue(it, hardcoded.containsMatchIn(it)) }
+        listOf("palette.primary", "Color.Unspecified", "Color.Transparent", "MaterialTheme.colorScheme.error")
+            .forEach { assertTrue(it, !hardcoded.containsMatchIn(it)) }
+    }
 
     private val allowed = setOf(
         // Fond noir de la séance en cours (= LiveSessionPalette.background).

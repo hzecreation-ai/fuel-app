@@ -102,14 +102,15 @@ class OfflineJourneyTest {
     private val profiles = inMemoryProfileRepository()
     private lateinit var controller: LiveSessionController
 
-    /** Toute requête HTTP échoue comme en mode avion ; on compte les tentatives. */
-    private var networkAttempts = 0
+    /** Toute requête HTTP échoue comme en mode avion ; on compte les tentatives de chaque service (QA 020). */
+    private var weatherAttempts = 0
+    private var intervalsAttempts = 0
     private val offlineEngine = MockEngine {
-        networkAttempts++
+        weatherAttempts++
         throw UnknownHostException("mode avion")
     }
     private val intervals = MockIntervals(clock) {
-        networkAttempts++
+        intervalsAttempts++
         throw UnknownHostException("mode avion")
     }
 
@@ -276,7 +277,9 @@ class OfflineJourneyTest {
         assertTrue("séance terminée absente de l'export", SessionStatus.DONE.name in exported)
 
         // Le réseau a bien été tenté (météo, Intervals.icu) et a échoué proprement ; aucune erreur de fond.
-        assertTrue("aucune tentative réseau : le test ne prouve rien", networkAttempts >= 2)
+        // QA 020 : chacun des deux services séparément (un compteur commun passait avec deux essais du même service).
+        assertTrue("météo jamais tentée : le test ne prouve rien", weatherAttempts >= 1)
+        assertTrue("Intervals.icu jamais tenté : le test ne prouve rien", intervalsAttempts >= 1)
         assertEquals(1, runBlocking { sessions.sessions().first() }.size)
     }
 

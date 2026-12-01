@@ -1970,3 +1970,35 @@ Stratégie :
 ### 43.2 Non vérifié
 - Aucun essai sur le S25 (ouverture réelle des liens, lecture en plein soleil, défilement).
 - Bibliothèques repaquetées autres que celles de Tink et d'OkHttp.
+
+## 45. Finitions : accessibilité minimale, performance, hors ligne (020) — revue et QA
+
+Stratégie :
+- performance : mesures JVM (médiane et 95e centile après échauffement, jamais le pire essai), lancées 3 fois de suite pour vérifier la stabilité ; la preuve sur appareil reste manuelle (démarrage à froid, `scripts/cold-start.sh`) ;
+- accessibilité minimale (décision du porteur du 28/11/2026) : audit automatique de l'arbre sémantique de toutes les fenêtres (libellés, cible de mise en page ≥ 48 dp), en clair et en sombre ; contrastes calculés sur les paires de couleurs réellement utilisées ; garde-fou des couleurs en dur ;
+- hors ligne : vrais clients HTTP sur un moteur qui lève `UnknownHostException`, avec une tentative vérifiée par service ;
+- cas limites : machine chargée (suite complète en parallèle), dialogues et menus (fenêtres à part), éléments semi-transparents (composition alpha), plan de 40 lignes.
+
+### 45.1 Cas de test
+
+| ID | Vérification | Moyen | Résultat (01/12/2026) |
+|---|---|---|---|
+| Q-020-1 | Recalcul des jauges, 40 lignes, 8 h, 3 jauges : médiane ≤ 10 ms, p95 ≤ 100 ms | `GaugeRecalculationPerformanceTest` ×3 | OK (médiane 0,02-0,03 ms) |
+| Q-020-2 | « Proposer un plan », 40 favoris : médiane ≤ 100 ms | `GaugeRecalculationPerformanceTest` ×3 | OK (médiane 7,9 ms, pire 12,2 ms) |
+| Q-020-3 | « + / − » de l'écran Ravito (ViewModel réel, Room, JSON d'état) : médiane et p95 ≤ 100 ms ; chaque appui recalcule | `FuelingRecalculationPerformanceTest` ×3 | OK (médiane 0,05-0,07 ms) |
+| Q-020-4 | Audit des 20 écrans de l'appli réelle + premier lancement, clair et sombre | `AccessibilityAuditTest` | OK après BUG-092 (instable avant) |
+| Q-020-5 | Menu « Ajouter », planning de la semaine, dialogues « Supprimer la séance » et « Effacer les horaires », clair et sombre | `AccessibilityAuditExtraScreensTest` | OK |
+| Q-020-6 | L'audit trouve un bouton sans libellé et une cible de 24 dp, y compris dans un dialogue ; une marge avant le clic compte (limite documentée) | `AccessibilityAuditRulesTest` | OK |
+| Q-020-7 | Calcul WCAG : 21:1, 1:1, #767676 4,54:1, #777777 4,48:1, #595959 7,00:1, blanc 50 % sur noir | `ThemeContrastTest` | OK |
+| Q-020-8 | 218 paires (schéma M3, pont, palette, barres de zones, pastilles des produits, séance en cours) ≥ 4,5:1 ou 3:1 | `ThemeContrastTest` | OK |
+| Q-020-9 | Barre neutre du profil d'une séance à venir ≥ 3:1 | `ThemeContrastTest` (`@Ignore`) | **KO : BUG-091** (1,78:1 clair, 2,22:1 sombre) |
+| Q-020-10 | Aucune couleur en dur hors thème (toutes les écritures de `Color`), aucune mise en page XML, pictogrammes teintables | `HardcodedColorsGuardTest` | OK (2 exceptions justifiées) |
+| Q-020-11 | Parcours complet sans réseau ; météo **et** Intervals.icu tentés ; messages clairs et tutoyés | `OfflineJourneyTest` | OK |
+| Q-020-12 | `cold-start.sh` : médiane paire/impaire, `TotalTime` avec fins de ligne `\r`, exécutable, aucun secret | faux `adb` + relecture | OK |
+| Q-020-13 | `spotlessCheck lint test assembleDebug :engine:jacocoTestCoverageVerification` | Gradle (2 passages `--rerun-tasks`) | OK : appli 1 020 (54 ignorés), moteur 407, data 158 (1 ignoré), réseau 70 ; 0 échec ; lint 0 erreur |
+
+### 45.2 Non vérifié
+- Démarrage à froid sur le S25 et sur un émulateur milieu de gamme (ENF-9) : protocole de la fiche 020.
+- Batterie sur 6 h (ENF-8) et essai réel en mode avion (ENF-2) : porteur.
+- Recalcul des jauges sur ART (téléphone) : seulement l'ordre de grandeur, déduit de la JVM.
+- Lecture en plein soleil, gants : hors audit automatique.

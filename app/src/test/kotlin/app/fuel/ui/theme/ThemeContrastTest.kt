@@ -5,12 +5,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import app.fuel.data.model.ProductAccent
 import app.fuel.feature.home.zoneColor
 import app.fuel.testing.WcagContrast
 import app.fuel.testing.WcagContrast.NON_TEXT_AA
 import app.fuel.testing.WcagContrast.TEXT_AA
+import app.fuel.ui.components.BACKGROUND_ALPHA
+import app.fuel.ui.components.color
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -132,7 +137,16 @@ class ThemeContrastTest {
                 Pair("$prefix $fore / $back", color.compositeOver(ground), ground, NON_TEXT_AA)
             }
         }
-        return text + nonText
+        // QA 020 : pictogramme d'un produit sur sa pastille teintée (`ProductIconBadge`, disque de l'accent à 14 %),
+        // pour les quatre accents, la pastille étant posée sur le fond d'écran ou sur une carte.
+        val badges = ProductAccent.entries.flatMap { accent ->
+            val icon = accent.color(p)
+            grounds.map { (back, ground) ->
+                val disc = icon.copy(alpha = BACKGROUND_ALPHA).compositeOver(ground)
+                Pair("$prefix pastille $accent / $back", icon, disc, NON_TEXT_AA)
+            }
+        }
+        return text + nonText + badges
     }
 
     /** Séance en cours (ticket 015) : toujours sombre, fond noir, quel que soit le thème. */
@@ -174,6 +188,31 @@ class ThemeContrastTest {
         assertEquals("Contrastes sous le seuil AA :\n" + failures.joinToString("\n"), emptyList<String>(), failures)
     }
 
+    /**
+     * QA 020 : barre neutre du profil d'une séance à venir (intensité inconnue, `UpcomingTiles.neutralBar`, privée :
+     * la formule `onSurfaceVariant` à 35 % est recopiée ici), posée sur la vignette (`palette.surface`).
+     */
+    private fun neutralBarRatios(): List<kotlin.Pair<String, Double>> =
+        listOf("clair" to light.palette, "sombre" to dark.palette).map { (mode, p) ->
+            val bar = p.onSurfaceVariant.copy(alpha = NEUTRAL_BAR_ALPHA).compositeOver(p.surface)
+            "[$mode] barre neutre / surface" to WcagContrast.ratio(bar, p.surface)
+        }
+
+    @Test
+    fun `neutral bar of the upcoming workout profile is measured`() {
+        val ratios = neutralBarRatios()
+        ratios.forEach { (name, ratio) -> println("QA 020 $name : %.2f:1".format(ratio)) }
+        // Visible malgré tout (> 1,3:1) : la barre sert de repère de durée.
+        ratios.forEach { (name, ratio) -> assertTrue("$name : %.2f:1".format(ratio), ratio > 1.3) }
+    }
+
+    @Ignore("BUG-091 : barre neutre du profil des séances à venir sous 3:1, décision du porteur attendue")
+    @Test
+    fun `neutral bar of the upcoming workout profile meets 3 to 1`() {
+        val failures = neutralBarRatios().filter { (_, ratio) -> ratio < NON_TEXT_AA }
+        assertEquals(emptyList<kotlin.Pair<String, Double>>(), failures)
+    }
+
     @Test
     fun `the WCAG ratio matches reference values`() {
         assertEquals(21.0, WcagContrast.ratio(Color.Black, Color.White), 1e-6)
@@ -188,5 +227,13 @@ class ThemeContrastTest {
         )
         // Blanc à 50 % sur noir ≈ #808080 (5,3:1 sur noir).
         assertEquals(5.32, WcagContrast.ratio(Color.White.copy(alpha = 0.5f), Color.Black), 0.05)
+        // QA 020 : #777777 sur blanc = 4,48:1 (juste sous AA), #595959 sur blanc = 7,00:1 (valeurs WebAIM).
+        assertEquals(4.48, WcagContrast.ratio(Color(0xFF777777), Color.White), 0.01)
+        assertEquals(7.0, WcagContrast.ratio(Color(0xFF595959), Color.White), 0.01)
+    }
+
+    private companion object {
+        /** Opacité de `UpcomingTiles.neutralBar` (recopiée : la fonction est privée). */
+        const val NEUTRAL_BAR_ALPHA = 0.35f
     }
 }

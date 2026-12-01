@@ -74,7 +74,7 @@ class AccessibilityAuditTest {
             ready?.let(::waitForText)
             audit(screen)
         } catch (e: Throwable) {
-            report += "[$screen] navigation impossible : ${e.message?.lineSequence()?.firstOrNull()}"
+            report += "[$screen] navigation impossible : ${reason(e)}"
         }
         if (back) goBack()
     }
@@ -83,6 +83,10 @@ class AccessibilityAuditTest {
     private fun SemanticsNodeInteraction.scrollIfPossible(): SemanticsNodeInteraction = apply {
         runCatching { performScrollTo() }
     }
+
+    /** Message d'échec avec sa cause (QA 020 : la 1re ligne seule, « Failed to inject touch input. », la cachait). */
+    private fun reason(e: Throwable): String =
+        e.message.orEmpty().lineSequence().filter { it.isNotBlank() }.take(2).joinToString(" ")
 
     private fun goBack() {
         composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
@@ -131,7 +135,8 @@ class AccessibilityAuditTest {
         // vérifiée par HomeAddButtonTest.
 
         visit(text(R.string.home_new_session), "Nouvelle séance", ready = text(R.string.session_title))
-        visit(text(R.string.home_step_plan), "Ravito")
+        // QA 020 : attendre le chargement (jauges), sinon l'audit peut porter sur un écran encore vide.
+        visit(text(R.string.home_step_plan), "Ravito", ready = text(R.string.fueling_gauges))
         visit(text(R.string.home_step_schedule), "Horaires")
         try {
             composeRule.onNode(play).scrollIfPossible().performClick()
@@ -141,11 +146,16 @@ class AccessibilityAuditTest {
             waitForText(text(R.string.live_status_running))
             audit("Séance en cours")
         } catch (e: Throwable) {
-            report += "[Séance] navigation impossible : ${e.message?.lineSequence()?.firstOrNull()}"
+            report += "[Séance] navigation impossible : ${reason(e)}"
         }
         goBack()
 
         tab(R.string.tab_history)
+        // QA 020 (BUG-092) : la liste vient de Room, hors de l'horloge de Compose : l'attendre avant l'audit et le clic.
+        waitUntil {
+            composeRule.onAllNodes(hasText(text(R.string.history_item_no_feedback), substring = true))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
         audit("Historique")
         try {
             composeRule
@@ -156,7 +166,7 @@ class AccessibilityAuditTest {
             visit(text(R.string.record_feedback_add), "Ressenti")
             goBack()
         } catch (e: Throwable) {
-            report += "[Fiche de séance] navigation impossible : ${e.message?.lineSequence()?.firstOrNull()}"
+            report += "[Fiche de séance] navigation impossible : ${reason(e)}"
         }
 
         tab(R.string.tab_products)
