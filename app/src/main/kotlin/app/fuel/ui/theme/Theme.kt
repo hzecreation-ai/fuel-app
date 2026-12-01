@@ -243,6 +243,11 @@ fun FuelPalette.toColorScheme(dark: Boolean): ColorScheme = ColorScheme(
 fun FuelTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     val palette = if (darkTheme) DarkPalette else LightPalette
     CompositionLocalProvider(LocalFuelPalette provides palette) {
-        MaterialTheme(colorScheme = palette.toColorScheme(darkTheme), content = content)
+        MaterialTheme(
+            colorScheme = palette.toColorScheme(darkTheme),
+            // Ticket 057 : typographie, styles de chiffres et formes de la direction J.
+            typography = FuelTypography,
+            shapes = FuelMaterialShapes
+        ) { CompositionLocalProvider(LocalFuelTextStyles provides FuelTextStyles(), content = content) }
     }
 }

@@ -10,7 +10,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -24,7 +26,8 @@ import app.fuel.ui.components.SubScreen
 
 /**
  * « À propos » (INF-1 CA2, ticket 019) : nom et version de l'appli, version du moteur, avertissement santé,
- * attributions (Open-Meteo CC BY 4.0, Intervals.icu, Material Icons Apache 2.0) et licences open source.
+ * attributions (Open-Meteo CC BY 4.0, Intervals.icu, Material Icons Apache 2.0, police Google Sans Flex SIL OFL 1.1,
+ * ticket 057) et licences open source.
  *
  * [onOpenUrl] ouvre un lien externe ; par défaut, le navigateur du téléphone (un téléphone sans navigateur ne
  * fait rien plutôt que de planter).
@@ -62,6 +65,22 @@ fun AboutScreen(onBack: () -> Unit, onOpenUrl: ((String) -> Unit)? = null) {
         BodyParagraph(stringResource(R.string.about_icons))
         LinkButton(R.string.about_icons_link) { open(Attributions.MATERIAL_ICONS_URL) }
 
+        // Ticket 057 : police embarquée ; l'OFL 1.1 demande que la licence accompagne chaque copie de la police.
+        SectionHeader(R.string.about_font_title)
+        Text(
+            stringResource(R.string.about_font_item, Attributions.FONT_NAME, Attributions.FONT_LICENSE.label),
+            style = MaterialTheme.typography.bodyMedium
+        )
+        BodyParagraph(stringResource(R.string.about_font), Modifier.padding(top = 4.dp))
+        LinkButton(R.string.about_font_link) { open(Attributions.FONT_URL) }
+        LinkButton(R.string.about_ofl_link) { open(Attributions.FONT_LICENSE.url) }
+        BodyParagraph(stringResource(R.string.about_font_notice_intro), Modifier.padding(top = 12.dp))
+        Text(
+            fontLicenseText(),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+
         SectionHeader(R.string.about_licenses_title)
         BodyParagraph(stringResource(R.string.about_licenses_intro))
         Attributions.LIBRARIES.forEach { library ->
@@ -78,6 +97,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenUrl: ((String) -> Unit)? = null) {
                 Attributions.License.BSD_3_CLAUSE -> R.string.about_bsd_link
                 Attributions.License.MPL_2_0 -> R.string.about_mpl_link
                 Attributions.License.CC_BY_4_0 -> R.string.about_cc_by_link
+                Attributions.License.OFL_1_1 -> R.string.about_ofl_link
             }
             LinkButton(label) { open(license.url) }
         }
@@ -112,4 +132,13 @@ private fun LinkButton(@StringRes label: Int, onClick: () -> Unit) {
             .padding(top = 8.dp)
             .heightIn(min = 48.dp)
     ) { Text(stringResource(label)) }
+}
+
+/** Texte de la licence de la police, lu dans `res/raw` (le fichier livré avec l'appli). */
+@Composable
+private fun fontLicenseText(): String {
+    val resources = LocalResources.current
+    return remember(resources) {
+        resources.openRawResource(R.raw.ofl_google_sans_flex).bufferedReader().use { it.readText() }.trim()
+    }
 }
