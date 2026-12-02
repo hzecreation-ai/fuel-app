@@ -158,6 +158,28 @@ class BackupFormatTest {
     }
 
     @Test
+    fun `trained gut setting is exported and imported, off when the file predates it (ticket 097)`() {
+        val on = BackupCodec.encode(profile.copy(trainedGut = true), content(), schema, 1_234L)
+        assertTrue(on.contains("\"trainedGut\": true"))
+        assertTrue(valid(on).profile.applyTo(UserProfile()).trainedGut)
+
+        val off = BackupCodec.encode(profile, content(), schema, 1_234L)
+        assertTrue(off.contains("\"trainedGut\": false"))
+        assertFalse(valid(off).profile.applyTo(UserProfile(trainedGut = true)).trainedGut)
+
+        // Fichier d'avant le 097 : la clé manque, le réglage revient à « désactivé », sans changement de version.
+        val older = edit(on) { root ->
+            root["profile"] = JsonObject(root.getValue("profile").jsonObject - "trainedGut")
+        }
+        assertFalse(older.contains("trainedGut"))
+        assertFalse(valid(older).profile.applyTo(UserProfile(trainedGut = true)).trainedGut)
+        assertEquals(
+            JsonPrimitive(BACKUP_FORMAT_VERSION),
+            Json.parseToJsonElement(on).jsonObject["formatVersion"]
+        )
+    }
+
+    @Test
     fun `QA 081 a file from a newer app with an unknown profile setting still imports (no version change)`() {
         // Le 081 ajoute une clé au profil sans changer de version : une version plus ancienne doit ignorer les clés
         // qu'elle ne connaît pas (BackupJson.ignoreUnknownKeys, depuis le 017). Simulé ici par une clé future.

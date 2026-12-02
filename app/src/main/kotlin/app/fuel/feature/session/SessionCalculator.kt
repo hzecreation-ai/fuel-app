@@ -41,6 +41,8 @@ import kotlinx.serialization.Serializable
  * @property temperatureCelsius / [relativeHumidityPercent] saisis (ou météo, ticket 011) ; `null` ⇒ défaut moteur.
  * @property bodyMassKg poids du profil ; `null` ⇒ poids de référence.
  * @property plannedWorkJoules travail prévu d'une séance Intervals.icu (ticket 018), vélo avec puissance.
+ * @property trainedGut réglage « intestin entraîné » du profil au moment du calcul (ticket 097), vélo avec puissance
+ *   seulement (plafond des glucides selon la durée) ; absent d'une entrée enregistrée avant = faux.
  */
 @Serializable
 data class SessionRequest(
@@ -63,7 +65,8 @@ data class SessionRequest(
     val formatVersion: Int = FORMAT_VERSION,
     /** Heure la plus chaude de la prévision (BUG-033) : avertissement chaleur seulement ; `null` sinon. */
     val peakTemperatureCelsius: Double? = null,
-    val peakRelativeHumidityPercent: Double? = null
+    val peakRelativeHumidityPercent: Double? = null,
+    val trainedGut: Boolean = false
 ) {
     /** Calcul « vélo avec puissance » (CAL-1) plutôt que méthode sans capteur (CAL-2). */
     val usesPower: Boolean get() = sport == Sport.CYCLING && intensityMode in POWER_MODES
@@ -218,7 +221,8 @@ class SessionCalculator(val parameters: EngineParameters = EngineParameters.DEFA
             durationMinutes = request.durationMinutes ?: 0.0,
             ftpWatts = request.ftpWatts ?: 0.0,
             intensity = intensity,
-            plannedWorkJoules = request.plannedWorkJoules
+            plannedWorkJoules = request.plannedWorkJoules,
+            trainedGut = request.trainedGut
         )
         return when (val result = cycling.calculate(input)) {
             is EngineResult.Invalid -> result

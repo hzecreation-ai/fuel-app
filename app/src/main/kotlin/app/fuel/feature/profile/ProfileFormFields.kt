@@ -32,6 +32,7 @@ import app.fuel.R
 import app.fuel.data.model.Sport
 import app.fuel.data.model.SweatProfile
 import app.fuel.data.model.UserProfile
+import app.fuel.feature.session.SessionFormat
 import app.fuel.ui.components.ChoiceGroup
 import app.fuel.ui.components.ChoiceGroupVariant
 import app.fuel.ui.components.ChoiceOption
@@ -280,3 +281,27 @@ fun HydrationSection(form: ProfileForm, onRhythm: (Int) -> Unit, onSips: (Boolea
         modifier = Modifier.padding(top = FuelDimens.targetGap)
     )
 }
+
+/**
+ * Glucides pendant l'effort (ticket 097) : réglage « intestin entraîné », désactivé par défaut. L'aide cite les
+ * plafonds lus dans le moteur ([TrainedGutFacts]) ; la case occupe toute la ligne (≥ 56 dp).
+ */
+@Composable
+fun CarbToleranceSection(form: ProfileForm, onTrainedGut: (Boolean) -> Unit) {
+    val facts = TrainedGutFacts.from()
+    SectionHeader(R.string.profile_carbs_title)
+    CheckRow(
+        label = stringResource(R.string.profile_trained_gut),
+        supporting = stringResource(
+            R.string.profile_trained_gut_help,
+            SessionFormat.number(facts.usualCapGramsPerHour),
+            SessionFormat.number(facts.trainedCapGramsPerHour),
+            (facts.fromMinutes / MINUTES_PER_HOUR).toString(),
+            "%02d".format(facts.fromMinutes % MINUTES_PER_HOUR)
+        ),
+        checked = form.trainedGut,
+        onCheckedChange = onTrainedGut
+    )
+}
+
+private const val MINUTES_PER_HOUR = 60

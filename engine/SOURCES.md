@@ -39,14 +39,42 @@ Les formules sont réimplémentées à partir des publications ; aucun texte ni 
 - Ces références servent de **repères de comparaison**, pas de règle appliquée : elles donnent des g/h par
   durée, indépendamment de la puissance. Notre méthode part de la dépense mesurée, donc de la puissance absolue :
   proche des repères à FTP 210 W et intensité modérée, elle peut les dépasser à haute intensité ou haute FTP
-  (jusqu'au plafond doux de 120 g/h) et rester en dessous pour un effort faible.
-- Paliers : calibration du projet (1 h 25 ⇒ 0,44, cas CAL-1 CA2), **validés par le porteur (D1 vélo, 25/11/2026)**.
+  et rester en dessous pour un effort faible. Depuis le moteur v7 (ticket 097), le plafond selon la durée
+  (ci-dessous) borne ces dépassements.
+- Paliers : calibration du projet (1 h 25 ⇒ 0,44, cas CAL-1 CA2), **validés par le porteur (D1 vélo, 25/11/2026)** ;
+  conservés au ticket 097 (option A du porteur, 02/12/2026).
 
-### Plafond doux 120 g/h (`softCapGramsPerHour`)
+### Plafond doux absolu 120 g/h (`softCapGramsPerHour`)
 - Viribay A. et al. (2020). Effects of 120 g/h of carbohydrates intake during a mountain marathon on
   exercise-induced muscle damage in elite runners. *Nutrients* 12(5):1367.
 - Podlogar T., Wallis G. A. (2022). New horizons in carbohydrate research and application for endurance
   athletes. *Sports Med* 52(Suppl 1):5-23.
+- Depuis le moteur v7, c'est la borne haute de tous les plafonds ; la valeur des athlètes à l'intestin entraîné,
+  pas un repère grand public (étude du PO, `docs/revues/2026-12-02-etude-calcul-glucides.md` §1.4).
+
+### Plafond selon la durée (`softCapByDurationHours`, `trainedGutSoftCapByDurationHours`, ticket 097, moteur v7)
+Décision du porteur P2 (02/12/2026). Plafond appliqué = min(120 g/h, table selon la durée), interpolation linéaire,
+bornée aux extrémités.
+
+| Durée | Intestin non entraîné (défaut) | Intestin entraîné (réglage du profil) |
+|---|---|---|
+| ≤ 1 h 15 | 60 g/h | 60 g/h |
+| 2 h | 80 g/h | 80 g/h |
+| ≥ 2 h 30 | 90 g/h | 120 g/h |
+
+- 60 g/h : limite d'oxydation des glucides ingérés avec un seul transporteur (glucose) ; ≈ 90 g/h avec glucose +
+  fructose au-delà de 2 h 30 — Jeukendrup A. (2014), *Sports Med* 44(Suppl 1):S25-S33
+  (https://pmc.ncbi.nlm.nih.gov/articles/PMC4008807) ; Thomas, Erdman & Burke (2016), ACSM/AND/DC (ci-dessus).
+- 80 g/h à 2 h : optimum ≈ 78 g/h sur 2 h d'effort suivies d'un contre-la-montre — Smith J. W. et al. (2013).
+  Curvilinear dose-response relationship of carbohydrate (0-120 g·h⁻¹) and performance. *Med Sci Sports Exerc*
+  45:336-341 (PMID 22968309 ; résumé lu via Europe PMC, fourchette publiée).
+- Risque digestif au-delà (R5) : Pfeiffer B. et al. (2012). Nutritional intake and gastrointestinal problems during
+  competitive endurance events. *Med Sci Sports Exerc* 44:344-351.
+- 120 g/h à partir de 2 h 30 si l'intestin est entraîné : Podlogar & Wallis (2022) ; Viribay et al. (2020) (ci-dessus).
+- **[INCERTAIN]** Paliers exacts = choix du projet, comme la montée de 80 à 120 g/h entre 2 h et 2 h 30 pour l'intestin
+  entraîné (lecture littérale de l'étude du PO) ; relecture par un diététicien ou un médecin du sport avant
+  publication (Q12).
+- Un bloc `cycling` enregistré avant la v7 ne contient pas ces tables : relu, il garde son plafond fixe (PRO-3 CA2).
 
 ### Garde-fous de saisie
 - FTP 50–600 W, VI 1–2, durée 0–24 h, IF ≤ 1,5 : bornes de plausibilité fixées par le projet (ticket 003).

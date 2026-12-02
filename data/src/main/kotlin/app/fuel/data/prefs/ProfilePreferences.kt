@@ -53,6 +53,9 @@ internal object ProfilePreferences {
     /** Ticket 081 : produits du ravito sur les séances planifiées (désactivé si absent). */
     val SHOW_PLAN_PRODUCTS = booleanPreferencesKey("showPlanProducts")
 
+    /** Ticket 097 : intestin entraîné (plafond des glucides vélo plus haut sur sortie longue) ; désactivé si absent. */
+    val TRAINED_GUT = booleanPreferencesKey("trainedGut")
+
     /** Ratio des gels maison (PRO-2), retiré au ticket 029 : effacé à la prochaine écriture du profil. */
     val LEGACY_GEL_RATIO_FRUCTOSE = doublePreferencesKey("gelRatioFructose")
 
@@ -68,7 +71,8 @@ internal object ProfilePreferences {
         units = prefs[UNITS]?.let { enumOrNull<Units>(it) } ?: Units.METRIC,
         hydrationRhythmMin = prefs[HYDRATION_RHYTHM_MIN] ?: UserProfile.DEFAULT_HYDRATION_RHYTHM_MIN,
         sipRemindersEnabled = prefs[SIP_REMINDERS_ENABLED] ?: false,
-        showPlanProducts = prefs[SHOW_PLAN_PRODUCTS] ?: false
+        showPlanProducts = prefs[SHOW_PLAN_PRODUCTS] ?: false,
+        trainedGut = prefs[TRAINED_GUT] ?: false
     )
 
     /** Écrit tout le profil ; un champ `null` est retiré du fichier. */
@@ -85,6 +89,7 @@ internal object ProfilePreferences {
         prefs[HYDRATION_RHYTHM_MIN] = profile.hydrationRhythmMin
         prefs[SIP_REMINDERS_ENABLED] = profile.sipRemindersEnabled
         prefs[SHOW_PLAN_PRODUCTS] = profile.showPlanProducts
+        prefs[TRAINED_GUT] = profile.trainedGut
         prefs.remove(LEGACY_GEL_RATIO_FRUCTOSE)
     }
 

@@ -309,6 +309,8 @@ data class SessionForm(
             sweatProfile = profile.sweatProfile,
             bodyMassKg = profile.weightKg,
             plannedWorkJoules = plannedWorkJoulesInUse.takeIf { power },
+            // Ticket 097 : le réglage ne concerne que le vélo avec puissance (la course garde sa matrice).
+            trainedGut = power && profile.trainedGut,
             // Heure la plus chaude : seulement avec la prévision de la fenêtre saisie (décision du porteur, BUG-044) ;
             // départ ou durée modifiés ⇒ nouvelle prévision (relance, ou avant « Calculer »), sinon plus de pic.
             peakTemperatureCelsius = forecastPeakTemperature.takeIf { weatherSource == WeatherSource.AUTO },

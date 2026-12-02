@@ -63,7 +63,8 @@
     <string name="engine_unit_milligrams_per_liter" formatted="true">%1$s mg/L</string>
     <string name="engine_unit_milligrams_per_hour" formatted="true">%1$s mg/h</string>
     <string name="engine_unit_milligrams" formatted="true">%1$s mg</string>
-    <string name="engine_warning_capped_at_soft_cap">Le calcul dépasse le plafond conseillé : la cible a été ramenée à ce plafond. Au-delà, l\'intestin absorbe mal les glucides chez la plupart des sportifs.</string>
+    <!-- Ticket 097 : la raison du plafond (absorption intestinale selon la durée), au tutoiement ; commun vélo et course. -->
+    <string name="engine_warning_capped_at_soft_cap">Ta cible est ramenée au plafond conseillé pour une sortie de cette durée : au-delà, ton intestin risque de ne pas suivre et tu t\'exposes à des troubles digestifs. Un intestin entraîné à de forts apports en absorbe davantage.</string>
     <string name="engine_warning_intensity_below_table">Intensité très faible, en dehors du tableau de calcul : la valeur la plus basse du tableau a été utilisée.</string>
     <string name="engine_warning_intensity_above_table">Intensité très élevée, en dehors du tableau de calcul : la valeur la plus haute du tableau a été utilisée.</string>
     <string name="engine_warning_duration_above_table">Séance plus longue que le tableau de calcul : la valeur de la plus longue durée a été utilisée.</string>

@@ -38,6 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fuel.R
 import app.fuel.data.repository.ProfileRepository
 import app.fuel.data.secrets.IntervalsAccountRepository
+import app.fuel.feature.profile.CarbToleranceSection
 import app.fuel.feature.profile.HydrationSection
 import app.fuel.feature.profile.MainSportSection
 import app.fuel.feature.profile.MeasurementsSection
@@ -313,6 +314,8 @@ fun ProfileContent(
             onRhythm = { minutes -> onEdit { it.copy(hydrationRhythmMin = minutes) } },
             onSips = { enabled -> onEdit { it.copy(sipRemindersEnabled = enabled) } }
         )
+        // Ticket 097 : intestin entraîné (plafond des glucides vélo selon la durée).
+        CarbToleranceSection(form, onTrainedGut = { enabled -> onEdit { it.copy(trainedGut = enabled) } })
         if (!form.isValid) {
             // Phrase sous les champs ; « Enregistrer » est désactivé tant qu'une valeur est hors bornes.
             Text(
