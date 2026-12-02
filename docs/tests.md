@@ -2172,7 +2172,6 @@ Stratégie :
 - Rendu de l'arrondi sur le S25 et en API 28 (émulateur) : non vérifié ici.
 - Les 43 tailles en `sp` écrites en dur (chrono, compte à rebours…) gardent la police du système : hors périmètre (061 et tickets d'écran).
 
-<<<<<<< HEAD
 ## 50. Garde-fou des valeurs visuelles en dur (061) — revue et QA
 
 Stratégie :
@@ -2308,37 +2307,6 @@ Revue + QA en une passe le 01/12/2026, PR #75 (worktree détaché sur `feature/0
 ### 53.2 Mesures et non vérifié
 - Suite complète verte : appli 1 155 tests (65 ignorés : captures sans `FUEL_CAPTURES_DIR`), données 158 (1 ignoré), moteur 439 ; 0 échec. Lint : 5 avertissements préexistants, aucun dans `ui/components`.
 - Non vérifié : animation d'appui et anneau de chargement sur appareil ; réglage « Supprimer les animations » sur le S25 (lecture du réglage testée sous Robolectric seulement) ; encart clavier réel (le test force `imeVisible`).
-=======
-## 54. Coque J : barre flottante, « + », barre masquée sur les détails (062) — revue et QA
-
-Revue + QA du 01/12/2026 (une seule passe), tête `4c2988f` de `feature/062-coque-navigation-barre-flottante`. Stratégie : navigation de bout en bout sur `MainScaffold` (Robolectric, 360 × 640 et 411 × 891), rendu natif du texte (`GraphicsMode.NATIVE`) pour les cas de police à 200 %, mutation à la main des points sensibles (plafond de police de la barre).
-
-Tests retirés ou réécrits (raison vérifiée) : les tests du bouton « Nouvelle séance » et du « + » contextuel (033, 038) testaient une fonction supprimée par décision du porteur (Q10) ; la confirmation BUG-029 au changement d'onglet est inatteignable (aucune barre sur un sous-écran, prouvé par `NavigationShellTest` CA1). Les scénarios BUG-055 sont gardés sous leur nouvelle forme (retour pendant l'écriture de la copie, `popIfCurrent` : la liste reste affichée ; l'accueil n'est jamais restauré ; les autres onglets gardent leur racine). Aucun comportement utile perdu, hormis la protection de saisie au changement d'onglet de Nouvelle séance, Modifier la séance et Ressenti (voir Q-062-6).
-
-| # | Cas | Test | Résultat |
-|---|---|---|---|
-| Q-062-1 | CA1, CA6 : barre sur les 4 racines, absente de 18 écrans (Nouvelle séance, ravito, horaires, séance prête, fiche, ressenti, éditeur, 7 sous-écrans des réglages) | `NavigationShellTest` (dév.) | OK |
-| Q-062-2 | CA2 : bas du dernier élément ≤ haut de la barre après défilement complet, 4 racines | `NavigationShellTest` (dév.) | OK |
-| Q-062-3 | CA3 : « + » Accueil, Historique, Réglages ⇒ Nouvelle séance, retour ⇒ onglet d'origine ; Produits ⇒ choix du type ⇒ éditeur, pas de réouverture au retour | `FuelAppTest`, `TabStackQaTest`, `NavigationShellTest` | OK |
-| Q-062-4 | CA4 : libellés inchangés, état sélectionné (rôle onglet), libellé gras + indicateur, cibles ≥ 48 dp, « + » ≥ 48 dp, description « Nouveau produit » | `NavigationShellTest` (dév.), lecture | OK |
-| Q-062-5 | CA5 : retour protégé sur profil, ravito, horaires, éditeur de produit (aussi après rotation) | `ProfileScreenTest`, `FuelingResetQaTest`, `ScheduleBackProtectionTest`, `ProductDuplicateNavigationTest` | OK |
-| Q-062-6 | CA5 : Nouvelle séance, Modifier la séance, Ressenti | `HomeRecordNavQaTest` (retour du ressenti ⇒ fermé sans enregistrer) | **non protégés au retour** (comme avant le 062) ; seule la confirmation au changement d'onglet les protégeait, elle disparaît avec la barre. À trancher par le PO (ticket à part) |
-| Q-062-7 | CA7 : barre du haut de J sur tous les sous-écrans (dont « Tout voir »), flèche « Retour » | `NavigationShellTest`, `TabStackQaTest`, lecture de `SubScreen.kt` et `UpcomingTiles.kt` | OK |
-| QA-NS01 | Police 200 %, 360 dp : barre entière dans l'écran, 4 libellés sur une ligne sans coupure, cibles ≥ 48 dp ; plafond 130 % retiré à la main ⇒ le test échoue (« Accueil coupé ») | `NavigationShellQaTest` (QA) | OK |
-| QA-NS02 | Barre du haut à 200 % avec un titre long : passe à la ligne sans coupure, flèche ≥ 48 dp, aucune barre d'onglets | `NavigationShellQaTest` (QA) | OK |
-| QA-NS03 | « + » de Produits appuyé, « Annuler », rappuyé (×2) : le choix se rouvre ; Accueil puis Produits : pas de réouverture | `NavigationShellQaTest` (QA) | OK |
-| QA-NS04 | Filtre « 1 an » de l'Historique gardé après Produits puis après Accueil (`saveState` des racines) | `NavigationShellQaTest` (QA) | OK |
-| QA-NS05 | « + » depuis Historique, retour ⇒ Historique, retour ⇒ Accueil (destination de départ) | `NavigationShellQaTest` (QA) | OK |
-| Q-062-8 | Fusion d'essai avec `develop` (061 fusionné) : sans conflit ; garde-fou 061 (`VisualTokensGuard*`) vert sur la fusion. Fusion d'essai avec 058, 059, 060 : sans conflit textuel | git, Gradle | OK |
-| Q-062-9 | Lint : ressource `ic_session` devenue inutilisée (menu « Ajouter » supprimé) | lint | corrigé en QA (fichier supprimé) |
-| Q-062-10 | Tutoiement, textes (« Nouveau produit », « Retour », « Ajouter »), aucune mention d'IA | lecture | OK |
-
-### 54.1 Non vérifié, à suivre
-- S25 : ombre de la pilule en clair (`#F1F2EE` sur `#F4F5F0`, Robolectric ne dessine pas l'ombre : sur les captures la pilule se distingue à peine), zone de gestes, retour système, fluidité. Accord du porteur à noter dans la fiche.
-- Élément de liste racine amené au plus juste (`performScrollTo`, accessibilité) : il peut finir sous la barre ; sans effet au doigt (hypothèse de la fiche, acceptée).
-- Intégration du 058 (`FloatingBottomAction` dans l'emplacement `bottomBar` de `SubScreen`) : `FloatingBottomAction` applique `navigationBars ∪ ime` alors que `MainScaffold` consomme déjà les encarts et que le contenu de `SubScreen` applique `imePadding` : à vérifier au ticket qui les branche (double marge clavier possible).
->>>>>>> origin/feature/062-coque-navigation-barre-flottante
-
 ## 54. Coque J : barre flottante, « + », barre masquée sur les détails (062) — revue et QA
 
 Revue + QA du 01/12/2026 (une seule passe), tête `4c2988f` de `feature/062-coque-navigation-barre-flottante`. Stratégie : navigation de bout en bout sur `MainScaffold` (Robolectric, 360 × 640 et 411 × 891), rendu natif du texte (`GraphicsMode.NATIVE`) pour les cas de police à 200 %, mutation à la main des points sensibles (plafond de police de la barre).
