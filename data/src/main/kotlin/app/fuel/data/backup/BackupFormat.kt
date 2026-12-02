@@ -20,13 +20,13 @@ import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Sport
 import app.fuel.data.model.Stock
-import app.fuel.data.model.SweatProfile
 import app.fuel.data.model.Symptom
 import app.fuel.data.model.Units
 import app.fuel.data.model.UserProfile
 import app.fuel.data.model.WeatherSource
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.SweatProfile
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlinx.serialization.SerialName

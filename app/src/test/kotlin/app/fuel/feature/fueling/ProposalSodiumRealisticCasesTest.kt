@@ -4,8 +4,8 @@ import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.Sport
-import app.fuel.data.model.SweatProfile
 import app.fuel.engine.EngineResult
+import app.fuel.engine.SweatProfile
 import app.fuel.engine.composition.CompositionTargets
 import app.fuel.engine.composition.GaugeStatus
 import app.fuel.engine.composition.Nutrient

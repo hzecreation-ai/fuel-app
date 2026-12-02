@@ -1,5 +1,7 @@
 package app.fuel.data.model
 
+import app.fuel.engine.SweatProfile
+
 /**
  * Profil et réglages de l'utilisateur (architecture §5.1), stockés dans le DataStore `profile`.
  *

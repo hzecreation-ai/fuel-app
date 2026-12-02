@@ -94,7 +94,7 @@ class SessionEditScreenTest {
             durationMinutes = 90.0,
             ftpWatts = 210.0,
             intensityFactor = 0.7,
-            sweatProfile = app.fuel.data.model.SweatProfile.MEDIUM
+            sweatProfile = app.fuel.engine.SweatProfile.MEDIUM
         )
         val calculation = (SessionCalculator().calculate(request) as SessionOutcome.Success).calculation
         val products = ProductRepository(db.productDao())

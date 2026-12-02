@@ -30,8 +30,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.fuel.R
 import app.fuel.data.model.Sport
-import app.fuel.data.model.SweatProfile
 import app.fuel.data.model.UserProfile
+import app.fuel.engine.SweatProfile
 import app.fuel.ui.components.ChoiceGroup
 import app.fuel.ui.components.ChoiceGroupVariant
 import app.fuel.ui.components.ChoiceOption

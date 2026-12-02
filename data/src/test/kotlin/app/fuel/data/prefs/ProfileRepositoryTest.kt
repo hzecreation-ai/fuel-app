@@ -10,9 +10,9 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.fuel.data.model.Sport
-import app.fuel.data.model.SweatProfile
 import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.ProfileRepository
+import app.fuel.engine.SweatProfile
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -108,6 +108,32 @@ class ProfileRepositoryTest {
         // Second « processus » : nouvelle instance sur le même fichier.
         withRepository(file) { repository ->
             assertEquals(saved.copy(sports = setOf(Sport.RUNNING, Sport.TRAIL)), repository.current())
+        }
+    }
+
+    /** Ticket 086 : le profil de sudation écrit avant le ticket (nom de l'entrée) se relit et se réécrit à l'identique. */
+    @Test
+    fun `sweat profile stored before 086 is read back unchanged`() = runTest {
+        val key = stringPreferencesKey("sweatProfile")
+        for (profile in SweatProfile.entries) {
+            val file = File(folder.root, "sweat-${profile.name}.preferences_pb")
+            withDataStore(file) { store -> store.edit { it[key] = profile.name } }
+            withRepository(file) { repository ->
+                assertEquals(profile, repository.current().sweatProfile)
+                repository.update { it.copy(ftpW = 230) }
+            }
+            withDataStore(file) { store -> assertEquals(profile.name, store.data.first()[key]) }
+        }
+    }
+
+    /** QA 086 : une valeur inconnue (ou vide) retombe sur MEDIUM, comme avant le ticket, sans planter. */
+    @Test
+    fun `unknown stored sweat profile falls back to MEDIUM (QA 086)`() = runTest {
+        val key = stringPreferencesKey("sweatProfile")
+        listOf("EXTREME", "", "heavy").forEachIndexed { index, raw ->
+            val file = File(folder.root, "sweat-unknown-$index.preferences_pb")
+            withDataStore(file) { store -> store.edit { it[key] = raw } }
+            withRepository(file) { repository -> assertEquals(SweatProfile.MEDIUM, repository.current().sweatProfile) }
         }
     }
 

@@ -1,9 +1,9 @@
 package app.fuel.feature.profile
 
 import app.fuel.data.model.Sport
-import app.fuel.data.model.SweatProfile
 import app.fuel.data.model.UserProfile
 import app.fuel.engine.EngineParameters
+import app.fuel.engine.SweatProfile
 import java.math.BigDecimal
 import java.math.RoundingMode
 import kotlin.math.ceil

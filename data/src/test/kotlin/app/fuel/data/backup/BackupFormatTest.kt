@@ -16,9 +16,9 @@ import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Sport
-import app.fuel.data.model.SweatProfile
 import app.fuel.data.model.Symptom
 import app.fuel.data.model.UserProfile
+import app.fuel.engine.SweatProfile
 import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -138,6 +138,16 @@ class BackupFormatTest {
         val current = UserProfile(disclaimerAcceptedVersion = 2, intervalsAthleteId = "0")
         val restored = valid(text).profile.applyTo(current)
         assertEquals(profile.copy(disclaimerAcceptedVersion = 2, intervalsAthleteId = "0"), restored)
+    }
+
+    /** Ticket 086 : le profil de sudation du fichier 017 reste le nom de l'entrée, relu à l'identique. */
+    @Test
+    fun `sweat profile is exported by name and read back unchanged (ticket 086)`() {
+        for (sweat in SweatProfile.entries) {
+            val text = BackupCodec.encode(profile.copy(sweatProfile = sweat), content(), schema, 1_234L)
+            assertTrue(text.contains("\"sweatProfile\": \"${sweat.name}\""))
+            assertEquals(sweat, valid(text).profile.applyTo(UserProfile()).sweatProfile)
+        }
     }
 
     @Test
