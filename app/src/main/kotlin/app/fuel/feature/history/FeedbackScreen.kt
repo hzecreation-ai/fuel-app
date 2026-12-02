@@ -64,7 +64,8 @@ data class FeedbackActions(
  *
  * Rapide (ticket 034, ≤ 30 s, sans clavier) : une question par bloc ([FeelingScale], aucune présélection), symptômes
  * en bascules, note libre facultative ; paire « Plus tard » + « Enregistrer le ressenti » flottante, toujours visible,
- * le principal actif dès que les trois questions ont une réponse (4 appuis en tout).
+ * le principal actif dès qu'une information est donnée (une réponse, un symptôme ou une note, ticket 099) ; les
+ * questions restées sans réponse s'enregistrent vides.
  *
  * BUG-112 : avec une saisie non enregistrée ([FeedbackUi.hasUnsavedChanges]), la flèche, le retour système, « Plus
  * tard » et « Annuler » demandent confirmation ; sans saisie, sortie directe. La boîte survit à la rotation.

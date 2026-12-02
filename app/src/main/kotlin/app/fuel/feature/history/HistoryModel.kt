@@ -207,6 +207,7 @@ data class HistoryFilters(val sport: Sport? = null, val period: HistoryPeriod = 
  * Saisie du ressenti (HIS-2 CA1, ticket 034) : effort perçu (1–5), forme à la fin (1–5), digestion (1–4), symptômes
  * cochés, note libre facultative. Aucune présélection : une digestion « Rien à signaler » par défaut enregistrerait un
  * « aucun trouble » jamais déclaré. Pensé pour ≤ 30 s (CA5) : 3 choix + « Enregistrer », aucun clavier obligatoire.
+ * Ticket 099 : chaque question est facultative ; une question sans réponse s'enregistre vide (`null`), jamais devinée.
  *
  * @property legacyDigestiveComfort ancien confort digestif 1–5 d'un ressenti saisi avant le ticket 034, montré pour
  * mémoire sous la question « digestion » ; jamais converti, remplacé par la nouvelle réponse à l'enregistrement.
@@ -219,12 +220,18 @@ data class FeedbackForm(
     val symptoms: Set<Symptom> = emptySet(),
     val comment: String = ""
 ) {
-    /** Les trois questions ont une réponse dans leur échelle et la note libre ne dépasse pas [COMMENT_MAX_LENGTH]. */
+    /**
+     * Au moins une information donnée (ticket 099) : une réponse dans l'échelle d'une question, un symptôme coché ou
+     * une note non vide. L'ancien confort digestif seul n'en est pas une (ce n'est pas une saisie).
+     */
+    val hasAnswer: Boolean
+        get() = FeedbackScale.entries.any { it.accepts(valueOf(it)) } ||
+            symptoms.isNotEmpty() ||
+            comment.isNotBlank()
+
+    /** Au moins une information ([hasAnswer]) et une note libre qui ne dépasse pas [COMMENT_MAX_LENGTH]. */
     val canSave: Boolean
-        get() = FeedbackScale.EFFORT.accepts(effort) &&
-            FeedbackScale.FORM.accepts(form) &&
-            FeedbackScale.DIGESTION.accepts(digestion) &&
-            comment.length <= COMMENT_MAX_LENGTH
+        get() = hasAnswer && comment.length <= COMMENT_MAX_LENGTH
 
     /** Réponse choisie pour [scale]. */
     fun valueOf(scale: FeedbackScale): Int? = when (scale) {
@@ -247,17 +254,20 @@ data class FeedbackForm(
         copy(symptoms = if (symptom in symptoms) symptoms - symptom else symptoms + symptom)
 
     /**
-     * Ressenti à enregistrer, `null` si incomplet ; note vide ⇒ `null` ; [createdAt] conservé à la modification.
-     * L'ancien confort digestif est remplacé par la réponse à la nouvelle question (décision PO du 30/11).
+     * Ressenti à enregistrer, `null` sans aucune information ([canSave]) ; question sans réponse (ou hors échelle) ⇒
+     * `null` (ticket 099) ; note vide ⇒ `null` ; [createdAt] conservé à la modification. L'ancien confort digestif est
+     * remplacé par la réponse à la nouvelle question (décision PO du 30/11) ; sans réponse à la digestion, il est gardé
+     * tel quel plutôt que perdu.
      */
     fun toEntity(sessionId: Long, createdAt: Long): FeedbackEntity? {
         if (!canSave) return null
+        val answeredDigestion = digestion?.takeIf { FeedbackScale.DIGESTION.accepts(it) }
         return FeedbackEntity(
             sessionId = sessionId,
-            effort = effort,
-            form = form,
-            digestion = digestion,
-            digestiveComfortLegacy = null,
+            effort = effort?.takeIf { FeedbackScale.EFFORT.accepts(it) },
+            form = form?.takeIf { FeedbackScale.FORM.accepts(it) },
+            digestion = answeredDigestion,
+            digestiveComfortLegacy = if (answeredDigestion == null) legacyDigestiveComfort else null,
             symptoms = symptoms,
             comment = comment.trim().takeIf { it.isNotEmpty() },
             createdAt = createdAt

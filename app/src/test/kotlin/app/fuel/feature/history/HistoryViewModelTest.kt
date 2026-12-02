@@ -191,6 +191,27 @@ class HistoryViewModelTest {
         waitFor("plus de modification en attente") { !vm.state.value.hasUnsavedChanges }
     }
 
+    /** Ticket 099 CA1/CA2 : une seule réponse suffit ; les autres questions s'enregistrent vides. */
+    @Test
+    fun `a partial feedback is saved with the unanswered questions left empty`() {
+        val id = create(SessionStatus.DONE, daysAgo = 0)
+        val vm = viewModels.track(FeedbackViewModel(id, sessions, profile, SavedStateHandle(), clock))
+        viewModels.launchInBackground { vm.state.collect {} }
+        waitFor("chargé") { vm.state.value.record != null }
+        assertFalse("rien de saisi", vm.state.value.form.canSave)
+
+        vm.select(FeedbackScale.FORM, 2)
+        waitFor("une réponse") { vm.state.value.form.canSave }
+        var saved = false
+        vm.save { saved = true }
+        waitFor("enregistré") { saved }
+
+        assertEquals(
+            FeedbackEntity(id, form = 2, createdAt = now.toEpochMilli()),
+            runBlocking { sessions.getDetails(id)!!.feedback }
+        )
+    }
+
     @Test
     fun `editing prefills the saved feedback and keeps its creation date`() {
         val id = create(SessionStatus.DONE, daysAgo = 2)
