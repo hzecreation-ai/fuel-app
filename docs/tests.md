@@ -2230,3 +2230,40 @@ Stratégie :
 - `spotlessApply` réécrit les échappements `' '` / `' '` en caractères littéraux : les constantes restent nommées et commentées, leurs points de code sont vérifiés par `NutrientKitQaTest`.
 - Écrans qui n'appellent la pastille qu'avec l'icône (`PlanPreview`, `ScheduleTimelineView` ×3, `ScheduleScreens.kt:725`, `LiveSessionScreen`, `ProductIconPicker`) : fleur par défaut, donc une boisson y reste une fleur jusqu'aux tickets 063, 067, 069, 070, 074. Non testé ici (hors périmètre).
 - Rendu sur le S25, animation réelle, échelle de police intermédiaire 115 % : non vérifiés.
+
+## 52. Kit J de saisie : choix, compteur, champs, semaine (060) — revue et QA
+
+Stratégie :
+- sémantique (Robolectric) : les nouveaux composants exposent la même sémantique que les boutons radio, puces, boutons « − / + » et `OutlinedTextField` qu'ils remplacent, pour que les tests des écrans (063 à 079) restent valables (`KitInputsTest`, `KitInputsQaTest`) ;
+- règles pures (JVM) : rangées du groupe de choix, lettres et dates lues de la bande (`ChoiceGroupModelTest`, `WeekStripModelTest`) ;
+- grande police (graphisme natif, 360 dp, 200 %) : aucun texte tronqué, débordant ni coupé au milieu d'un mot, y compris cas extrêmes (`KitInputsLargeFontTest`, `KitInputsLargeFontQaTest`) ;
+- contrastes AA des paires de couleurs réellement employées par chaque état, en clair et en sombre (`KitInputsContrastQaTest`) ;
+- captures du catalogue regardées à l'œil (clair, sombre, 100 %, 200 %) ;
+- compatibilité avec develop (garde-fou 061) : fusion d'essai sans commit, garde-fous verts.
+
+### 52.1 Cas de test
+
+| ID | Vérification | Moyen | Résultat (01/12/2026) |
+|---|---|---|---|
+| Q-060-1 | CA1 : `assertIsSelected` / `assertIsNotSelected` sur le libellé, rôle `RadioButton`, `selectableGroup`, une seule coche qui suit la sélection, option désactivée, filtres qui défilent | `KitInputsTest` | OK |
+| Q-060-2 | Choix : aucune sélection (`null`) → aucune option choisie, aucune coche ; liste vide sans plantage ; option choisie mais désactivée | `KitInputsQaTest` | OK |
+| Q-060-3 | CA2 : ±1 par appui, « − » désactivé à 0, appui long qui répète puis s'arrête au relâcher et à 0, boutons 48 × 48 rôle `Button` avec la description de l'écran, erreur sous la ligne | `KitInputsTest` | OK |
+| Q-060-4 | Compteur : appui long sur « + » arrêté à la borne haute (`incrementEnabled` passe à faux à 12) | `KitInputsQaTest` | OK |
+| Q-060-5 | CA3 : champ trouvé par son libellé, saisie, ≥ 56 dp, état `Error` + phrase (+ icône, lue à l'œil), désactivé | `KitInputsTest` | OK |
+| Q-060-6 | Champ : clavier et action IME de l'écran transmis (`ImeAction.Next` → `onNext`) ; champ vide : libellé trouvé et texte indicatif affiché ; l'erreur remplace l'aide | `KitInputsQaTest` | OK |
+| Q-060-7 | CA4 : 7 descriptions complètes (« aujourd’hui, mardi 1er décembre, 1 séance »), cellules ≥ 44 × 52, cible ≥ 48 de large quand la bande est interactive, appui → date, `selected` | `KitInputsTest` | OK |
+| Q-060-8 | Bande : sans `onDayClick`, aucun jour appuyable ; aujourd'hui choisi lu « sélectionné » et appuyable ; semaine à cheval sur deux mois (« vendredi 1er janvier ») | `KitInputsQaTest` | OK |
+| Q-060-9 | CA5 : catalogue à 200 % sans texte abîmé ; choix en plusieurs rangées ; libellé et aide du champ sur plusieurs lignes ; bande plafonnée à 130 % (même hauteur à 200 %), 52 dp à 100 % | `KitInputsLargeFontTest` | OK |
+| Q-060-10 | 200 % extrêmes : option plus large que l'écran (coupée entre deux mots, reste dans l'écran, ≥ 48 dp) ; compteur « × 999 » + longue erreur (boutons toujours 48 dp) ; champ au long libellé, unité « mL/h » et erreur | `KitInputsLargeFontQaTest` | OK |
+| Q-060-11 | Contrastes AA (texte 4,5, pictogramme/point/contour 3) de chaque état des quatre composants, clair et sombre | `KitInputsContrastQaTest` | OK |
+| Q-060-12 | Contour du jour choisi sur la pilule d'aujourd'hui | calcul (≈ 1,05:1 clair, 1,2:1 sombre) | **BUG-106** (mineure) |
+| Q-060-13 | Audit d'accessibilité minimale du catalogue (libellés, cibles), clair et sombre | `KitInputsTest` (`assertAccessible`) | OK |
+| Q-060-14 | CA6 : captures `060-kit-{clair,sombre,clair-200,sombre-200}.png` regardées | œil | OK (remarques en 52.2) |
+| Q-060-15 | Fusion d'essai avec develop (061) : aucun conflit de code ; `VisualTokensGuardTest`, `VisualTokensGuardQaTest`, `HardcodedColorsGuardTest` verts sur l'arbre fusionné (les composants sont hors de `feature/`) | `git merge --no-commit` | OK |
+| Q-060-16 | `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` | Gradle | OK (voir 52.2) |
+
+### 52.2 Mesures, remarques et non vérifié
+- Suite complète : vert : appli 1 149 tests (63 ignorés), données 158 (1 ignoré), moteur 439 ; 0 échec. Lint : 6 remarques, toutes hors des fichiers du 060. APK debug : 48 904 030 octets.
+- Remarques visuelles (captures, sans fiche) : à 200 %, les pictogrammes (coche, icône d'erreur, sport) gardent leur taille en dp et paraissent petits à côté du texte ; l'icône d'erreur est calée sur la première ligne. Dans le groupe de choix en plusieurs rangées, les coins suivent l'ordre des options, pas les rangées (une rangée peut finir par un coin intérieur). À regarder par le designer à l'adoption (065, 066).
+- Bande interactive : un jour **vide** n'est pas appuyable (hypothèse du développeur) alors que la décision du porteur au 064 dit « chaque jour doit offrir une cible d'au moins 48 dp » ; à confirmer par le porteur au 064. Sur un écran plus étroit que 360 dp, les cibles de 48 dp de deux jours voisins se chevauchent un peu (0,7 dp à 360 dp).
+- Comportement réel du clavier (affichage, champ gardé au-dessus du clavier), appui long au doigt et rendu sur le S25 : non vérifiés ici (aucun écran n'utilise encore ces composants ; à vérifier aux tickets d'écran).
