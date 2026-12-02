@@ -54,6 +54,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -175,7 +176,7 @@ class FeedbackJQaTest {
         composeRule.onNodeWithContentDescription(choice(FeedbackScale.EFFORT, 3)).assertIsSelected()
     }
 
-    // --- « Annuler » depuis la fiche ---
+    // --- « Quitter » depuis la fiche (« Annuler » avant BUG-133) ---
 
     @Test
     fun `cancel from the record leaves directly without change and asks first with one`() {
@@ -188,13 +189,16 @@ class FeedbackJQaTest {
         composeRule.waitUntil(5_000) { vm.currentForm.value.effort == 2 && vm.state.value.record != null }
         composeRule.waitForIdle()
 
-        // Pré-rempli, rien de changé : « Annuler » sort directement.
+        // Pré-rempli, rien de changé : « Quitter » sort directement.
+        // BUG-133 : le bouton de l'écran ne porte pas le même mot que le choix « rester » de la boîte.
+        assertEquals("Quitter", text(R.string.feedback_cancel))
+        assertNotEquals(text(R.string.feedback_unsaved_stay), text(R.string.feedback_cancel))
         composeRule.onNodeWithText(text(R.string.feedback_cancel)).assertHeightIsAtLeast(48.dp).performClick()
         composeRule.waitForIdle()
         dialogTitle().assertDoesNotExist()
         assertEquals(1, exits)
 
-        // Un symptôme coché : « Annuler » ⇒ boîte ; « Annuler » de la boîte garde ; « Quitter » n'écrit rien.
+        // Un symptôme coché : « Quitter » ⇒ boîte ; « Annuler » de la boîte garde ; son « Quitter » n'écrit rien.
         composeRule.onNodeWithText(text(Symptom.CRAMPS.labelRes())).performScrollTo().performClick()
         composeRule.waitUntil(5_000) { vm.state.value.hasUnsavedChanges }
         composeRule.onNodeWithText(text(R.string.feedback_cancel)).performClick()

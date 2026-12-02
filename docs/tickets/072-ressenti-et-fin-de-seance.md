@@ -43,7 +43,7 @@ Branche `feature/072-ressenti-et-fin-de-seance` (partie de `integration/024-vagu
   - `FeedbackScalesQaTest` « later leaves without saving… » et `HistoryQaScreensTest` « system back on the feedback form… » : une réponse étant donnée, ils passent désormais par la boîte (« Quitter ») — comportement voulu par BUG-112.
 
 ### Libellés
-Aucun libellé existant renommé (`feedback_save`, `feedback_later`, `feedback_cancel`, `feedback_missing`, descriptions « Effort : … » conservés). `feedback_summary_carbs` et `record_estimated` ne s'affichent plus en fin de séance quand il y a un plan (remplacés par les jauges) ; `feedback_summary_carbs` reste utilisé hors jauges.
+**Libellé renommé (BUG-133, 02/12/2026)** : `feedback_cancel` « Annuler » → « Quitter » (bouton de l'écran ouvert depuis la fiche) ; `FeedbackJQaTest` suit la ressource et vérifie le nouveau texte. Autres libellés inchangés (`feedback_save`, `feedback_later`, `feedback_missing`, descriptions « Effort : … » conservés). `feedback_summary_carbs` et `record_estimated` ne s'affichent plus en fin de séance quand il y a un plan (remplacés par les jauges) ; `feedback_summary_carbs` reste utilisé hors jauges.
 
 ### Captures
 `docs/captures/072-{avant,apres}-{fin-de-seance,fin-de-seance-rempli,depuis-historique}-{100,200}-{clair,sombre}.png` (360 dp, rendu natif). La boîte de confirmation (fenêtre à part) n'est pas capturée.
@@ -54,7 +54,7 @@ Aucun libellé existant renommé (`feedback_save`, `feedback_later`, `feedback_c
 
 ### Hypothèses et points à signaler
 - **Écart signalé (QA du 069)** : dans la boîte « Quitter sans enregistrer ? » des horaires (`ScheduleScreens.kt`, ticket 069/070), « Quitter » est en `Danger` et « Annuler » en texte, contraire à BUG-112 (« l'action destructrice n'est pas mise en avant »). Non corrigé ici (fichier hors périmètre) ; la boîte du ressenti suit BUG-112 (deux boutons texte).
-- « Annuler » (ressenti ouvert depuis la fiche) passe par la même boîte que « Plus tard » quand il y a une saisie (il jette la saisie lui aussi). La boîte a alors aussi un « Annuler » (texte imposé par BUG-112) : à confirmer par le PO si ce doublon gêne.
+- « Quitter » (ressenti ouvert depuis la fiche, « Annuler » avant BUG-133) passe par la même boîte que « Plus tard » quand il y a une saisie (il jette la saisie lui aussi).
 - Le kit n'a pas de choix multiple (`ChoiceGroup` est à choix unique) : les symptômes sont des bascules locales au style du `ChoiceGroup` (tonal + coche + contour). Si d'autres écrans en ont besoin, à remonter dans le kit.
 - La jauge du résumé reprend la logique d'affichage de la jauge de la fiche (071, privée dans `HistoryScreens.kt`) : duplication d'environ 60 lignes, à factoriser dans un fichier commun après fusion (hors périmètre ici).
 - Trait de 2 dp compris « à la taille affichée » (32 dp, `FEELING_ICON_SIZE` du 071) : 1,5 sur la grille de 24.
@@ -70,6 +70,6 @@ Tête relue : `f41f7a7` (comparée à `origin/develop`). Détail des cas : `docs
 - Jauges de fin de séance : `RecordComparisonModel`, mêmes phrases que la fiche, aucun jugement (prescrire, pas contrôler). **Duplication levée en QA** : les jauges de la fiche (071) et du résumé (072) sont désormais dans `feature/history/RecordGauges.kt` (`RecordGaugesRow`, `RecordNutrientGauge`, `gapTexts`, `unitOf`), déplacement sans changement de rendu ni de lecture (suite complète verte).
 - Pictogrammes : trait uniforme de 1,5 sur 24 (2 dp à 32 dp), dessins originaux. Contrastes AA clair et sombre vérifiés.
 - Code : rien hors périmètre (ViewModel, modèle, routes inchangés) ; aucune valeur visuelle en dur ajoutée ; `TileLayout` déplacé tel quel.
-- **BUG-133** (mineur, à trancher par le PO) : depuis la fiche, « Annuler » puis, dans la boîte, un second « Annuler » qui veut dire « rester ». Proposition : renommer le bouton de l'écran en « Quitter » (la boîte reste celle de BUG-112).
+- **BUG-133** (mineur) — **corrigé** : bouton de l'écran renommé « Quitter » (décision du 02/12/2026) : depuis la fiche, « Annuler » puis, dans la boîte, un second « Annuler » qui veut dire « rester ». Proposition : renommer le bouton de l'écran en « Quitter » (la boîte reste celle de BUG-112).
 - Écart connu, non refiché : boîte des horaires (`ScheduleScreens.kt`) avec « Quitter » en `Danger`.
 - Suite complète : appli 1 512 tests (96 ignorés), données 158 (1 ignoré), moteur 439 ; spotlessCheck, lintDebug, assembleDebug verts.
