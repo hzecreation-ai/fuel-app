@@ -202,7 +202,12 @@ class FuelingScreenTest {
             )
         )
         composeRule.setContent { FuelTheme { FuelingRoute(viewModel, onExit = {}) } }
-        composeRule.waitUntil(5_000) { viewModel.state.value.library.count { it.name == "Gel" } == 2 }
+        // BUG-175 : attendre aussi la fin du chargement de la séance ; sinon `load()` peut arriver après les ajouts et
+        // remettre le plan enregistré (vide) à leur place.
+        composeRule.waitUntil(5_000) {
+            val state = viewModel.state.value
+            state.evaluation != null && state.library.count { it.name == "Gel" } == 2
+        }
         viewModel.state.value.library.filter { it.name == "Gel" }.forEach(viewModel::addProduct)
 
         val separator = text(R.string.products_summary_separator)

@@ -483,8 +483,9 @@ internal object BackupCodec {
         if (c.intakes.any { intake -> Stock.decode(intake.portionsJson).any { it.productId !in products } }) {
             return false
         }
-        // Ticket 034 : chaque note dans son échelle, et au moins une note (un ressenti sans aucune note est incohérent).
-        return c.feedbacks.all { it.isWithinScales && it.hasAnyRating }
+        // Ticket 034 : chaque note dans son échelle. Ticket 099 (BUG-174) : au moins une information (note, symptôme ou
+        // note libre) ; un ressenti entièrement vide est incohérent.
+        return c.feedbacks.all { it.isWithinScales && it.hasAnyInformation }
     }
 
     /**

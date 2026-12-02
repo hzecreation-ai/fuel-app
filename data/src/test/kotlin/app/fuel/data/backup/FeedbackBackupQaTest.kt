@@ -172,4 +172,36 @@ class FeedbackBackupQaTest {
         val future = format1.replace("\"formatVersion\": 1,", "\"formatVersion\": 3,")
         assertEquals(BackupCheck.Invalid(BackupError.FUTURE_VERSION), phone.backup.check(future))
     }
+
+    /**
+     * QA ticket 099 (CA2, CA5) : des ressentis partiels (une seule réponse, symptômes seuls, note seule, ancien confort
+     * gardé sans réponse à la digestion) s'exportent et se réimportent à l'identique ; une question absente n'est
+     * jamais écrite 0 dans le fichier.
+     */
+    @Test
+    fun `partial feedbacks are exported and reimported unchanged`() {
+        val phone = device()
+        phone.import(format1)
+        val partials = listOf(
+            FeedbackEntity(1, effort = 4, createdAt = 11),
+            FeedbackEntity(2, symptoms = setOf(Symptom.CRAMPS), createdAt = 12),
+            FeedbackEntity(3, comment = "Chaud", createdAt = 13),
+            FeedbackEntity(4, effort = 2, digestiveComfortLegacy = 4, createdAt = 14),
+            FeedbackEntity(5, digestion = 1, createdAt = 15)
+        )
+        runBlocking { partials.forEach { phone.db.sessionDao().upsertFeedback(it) } }
+        assertEquals(partials, phone.feedbacks())
+        val exported = runBlocking { phone.backup.export() }
+        val onlyEffort = Json.parseToJsonElement(exported).jsonObject["sessions"]!!.jsonArray
+            .map { it.jsonObject }
+            .first { (it["id"] as JsonPrimitive).content == "1" }["feedback"] as JsonObject
+        assertEquals(JsonPrimitive(4), onlyEffort["effort"])
+        listOf("form", "digestion").forEach { key ->
+            val value = onlyEffort[key]
+            assertTrue("$key absent ou nul, jamais 0 : $value", value == null || value.toString() == "null")
+        }
+        val other = device()
+        other.import(exported)
+        assertEquals(partials, other.feedbacks())
+    }
 }

@@ -42,6 +42,9 @@
     <!-- Ticket 034 : une ligne par question, émoticône + libellé, jamais de note chiffrée. -->
     <string name="feeling_value">%1$s : %2$s</string>
     <string name="feeling_not_rated">Non noté</string>
+    <!-- Ticket 099 : tuile de la fiche sans réponse ; « — » affiché, « non renseigné » lu. -->
+    <string name="feeling_not_filled_value">—</string>
+    <string name="feeling_not_filled">non renseigné</string>
     <string name="feeling_legacy_caption">%1$s (ancienne échelle)</string>
     <string name="record_symptoms">Symptômes : %1$s</string>
     <string name="record_no_symptoms">Aucun symptôme</string>
@@ -85,7 +88,8 @@
     <string name="feedback_later">Plus tard</string>
     <!-- BUG-133 : « Quitter » (et non « Annuler ») pour ne pas répéter le « Annuler » de la boîte, de sens opposé. -->
     <string name="feedback_cancel">Quitter</string>
-    <string name="feedback_missing">Réponds aux 3 questions pour enregistrer.</string>
+    <!-- Ticket 099 : un ressenti partiel s'enregistre dès qu'une information est donnée. -->
+    <string name="feedback_missing">Donne au moins une réponse, un symptôme ou une note pour enregistrer.</string>
 
     <!-- Noms courts des questions (historique). -->
     <string name="feeling_effort">Effort</string>

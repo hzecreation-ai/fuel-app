@@ -607,7 +607,8 @@ class HistoryQaTest {
         waitFor("restauré") { restored.state.value.record != null }
         assertEquals(2, restored.state.value.form.form)
         assertEquals(5, restored.state.value.form.effort)
-        assertFalse(restored.state.value.form.canSave)
+        // Ticket 099 : la saisie partielle restaurée peut déjà s'enregistrer.
+        assertTrue(restored.state.value.form.canSave)
         restored.select(FeedbackScale.DIGESTION, 4)
         var saved = false
         restored.save { saved = true }

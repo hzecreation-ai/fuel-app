@@ -3215,3 +3215,34 @@ Revue + QA du 02/12/2026, tête `e502b85` de `feature/097-plafond-glucides-duree
 - Téléphone (S25) : bascule réelle, export / import d'un vrai fichier, séance vélo 3 h IF 0,76 FTP 300 W ⇒ 90 puis ≈ 102 g/h ; séance enregistrée avant la mise à jour relue à l'identique.
 
 Suite complète : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` verte (app 1888 tests, 0 échec, 147 ignorés = captures ; data 166 ; engine 463 ; network 82).
+## 84. Ressenti partiel, « — » pour une question sans réponse, tuiles modifiables (099) — revue et QA
+
+Revue + QA du 02/12/2026, tête `52b511b` de `feature/099-ressenti-partiel` (PR #127). CA5 réduit par le chef de projet : aucun calcul n'utilise le ressenti ; une réponse vide ne doit provoquer d'erreur nulle part (affichage, export / import, migration).
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-099-1 | CA1 : rien de saisi → « Enregistrer le ressenti » inactif + rappel au tutoiement ; une réponse, un symptôme ou une note l'active et efface le rappel | `HistoryModelTest`, `HistoryScreensTest`, `FeedbackPartialQaTest` (symptôme seul, note seule) | OK |
+| Q-099-2 | CA1, cas limites : note faite d'espaces → inactif ; décocher le seul symptôme → de nouveau inactif ; valeur hors échelle ≠ réponse ; ancien confort seul ≠ saisie ; note > 500 caractères → inactif | `HistoryModelTest`, `FeedbackPartialQaTest` | OK (ajouté en QA pour l'écran) |
+| Q-099-3 | CA2 : questions sans réponse enregistrées `null` (jamais 0 ni valeur devinée), note rognée ; par le ViewModel jusqu'à Room | `HistoryModelTest`, `HistoryViewModelTest` | OK |
+| Q-099-4 | CA2 : export / import d'un ressenti partiel (note seule, symptômes seuls, note libre seule, digestion seule, ancien confort gardé) à l'identique ; question absente jamais écrite 0 | `FeedbackBackupQaTest` (QA 099) | **Échec → BUG-174, corrigé en QA** (l'import refusait tout le fichier si un ressenti n'avait que des symptômes ou une note) |
+| Q-099-5 | CA2 : contrôle de l'import — ressenti entièrement vide (ni note, ni symptôme, ni note libre, ou note blanche) refusé ; symptômes seuls ou note seule acceptés | `BackupFormatTest` « a format 2 feedback without any information is refused » | OK (adapté en QA, BUG-174) |
+| Q-099-6 | CA3 : tuile de la fiche sans réponse = visage neutre + « — », lue « Effort : non renseigné » ; la réponse donnée garde émoticône et libellé | `FeedbackPartialScreenTest`, `HistoryScreensTest`, captures `099-apres-fiche-*` | OK |
+| Q-099-7 | CA3 (consigne du porteur « sinon une marque non renseigné ») : la **liste de l'historique** montre la même marque « — » (lue « non renseigné ») au lieu de « Non noté » | `FeedbackPartialQaTest` (history list) | Corrigé en QA (`FeelingStrip`) |
+| Q-099-8 | Hypothèse 1 : ancien confort gardé si la digestion reste sans réponse, remplacé sinon ; affiché « (ancienne échelle) », pas « non renseigné » | `HistoryModelTest`, `FeedbackPartialQaTest`, `FeedbackBackupQaTest` | OK |
+| Q-099-9 | CA4 : chaque tuile (Effort, Forme, Digestion) et la carte symptômes / note sont des boutons ≥ 48 dp avec l'action « Modifier le ressenti » et ouvrent la modification, à 100 % et 200 % ; ressenti fait d'un seul symptôme : carte cliquable | `FeedbackPartialScreenTest` | OK |
+| Q-099-10 | CA5 : affichage d'une réponse absente = « non noté », jamais 0 ; aucune statistique, comparaison ni conseil ne lit le ressenti (lecture du code) ; aucune migration (champs déjà facultatifs) | `HistoryModelTest`, lecture | OK |
+| Q-099-11 | CA6 : police 200 % sur 360 dp, tuiles empilées, rien de coupé ; formulaire vide à 200 % : rappel sur trois lignes, boutons lisibles | captures `099-apres-*-200-*` (rendu natif) | OK |
+| Q-099-12 | CA6 : contrastes AA clair et sombre — « — » et icône neutre en `onSurfaceVariant` sur `surfaceContainer` | `FeedbackJQaTest` (paire déjà contrôlée) | OK |
+| Q-099-13 | Tests instables signalés : `FuelingScreenTest` (course entre bibliothèque et chargement de la séance) ; `FeedbackJScreenTest` | suite complète ×3 | Corrigé (Fueling) / non reproduit (FeedbackJ) → BUG-175 |
+
+### 84.1 Points tranchés ou à suivre
+- Signe « — » à confirmer à la recette (le porteur a écrit « .. ») : une seule chaîne, `feeling_not_filled_value`, sert désormais à la fiche **et** à la liste.
+- « Aucun symptôme » reste affiché pour un ressenti partiel (on ne distingue pas « aucun » de « pas répondu » pour des cases à cocher) — hypothèse 2 du développeur, acceptable.
+- `feeling_not_rated` (« Non noté ») ne sert plus qu'en repli interne de `valueText()` (libellé introuvable) : plus affiché pour une question sans réponse.
+
+### 84.2 Non vérifié, à suivre (S25)
+- Fin de séance réelle avec une seule réponse, puis fiche et liste ; toucher chaque tuile et la carte avec des gants.
+- Export puis import d'un vrai fichier contenant un ressenti « symptômes seuls » (BUG-174).
+- Lecture de « — » au soleil.
+
+Suite complète : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` verte (app 1891 tests, 0 échec, 149 ignorés = captures ; data 165 ; network 82 ; engine 439), puis `:app:testDebugUnitTest --rerun` vert deux fois.

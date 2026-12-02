@@ -415,19 +415,32 @@ class BackupFormatTest {
         valid(encode(with { it.copy(effort = null, form = 2, digestion = null) }))
     }
 
-    /** Ticket 034 (revue) : au format 2, un ressenti dont les 4 notes sont absentes est incohérent et refusé. */
+    /**
+     * Ticket 034 (revue) : au format 2, un ressenti entièrement vide est incohérent et refusé. Ticket 099 (BUG-174) :
+     * « vide » = ni note, ni symptôme, ni note libre ; un ressenti partiel fait de symptômes ou d'une note est valide.
+     */
     @Test
-    fun `a format 2 feedback without any rating is refused`() {
+    fun `a format 2 feedback without any information is refused`() {
         val base = content()
-        val empty = base.copy(
+        val noRating = base.copy(
             feedbacks = base.feedbacks.map {
                 it.copy(effort = null, form = null, digestion = null, digestiveComfortLegacy = null)
             }
         )
+        val empty = noRating.copy(feedbacks = noRating.feedbacks.map { it.copy(symptoms = emptySet(), comment = null) })
         assertEquals(BackupError.INVALID, error(encode(empty)))
-        // Même refus pour un fichier écrit à la main, sans aucune clé de note.
-        val text = encode().replace(Regex("\"(effort|form|digestion|digestiveComfortLegacy)\": [0-9]+"), "\"$1\": null")
+        // Même refus pour un fichier écrit à la main, sans aucune clé de note, sans symptôme ni note libre.
+        val text = encode(base.copy(feedbacks = base.feedbacks.map { it.copy(symptoms = emptySet(), comment = null) }))
+            .replace(Regex("\"(effort|form|digestion|digestiveComfortLegacy)\": [0-9]+"), "\"$1\": null")
         assertEquals(BackupError.INVALID, error(text))
+        // Une note libre faite d'espaces n'est pas une information.
+        assertEquals(
+            BackupError.INVALID,
+            error(encode(empty.copy(feedbacks = empty.feedbacks.map { it.copy(comment = "   ") })))
+        )
+        // Ticket 099 : symptômes seuls, ou note libre seule, sont valides.
+        valid(encode(noRating.copy(feedbacks = noRating.feedbacks.map { it.copy(comment = null) })))
+        valid(encode(noRating.copy(feedbacks = noRating.feedbacks.map { it.copy(symptoms = emptySet()) })))
         // Une seule note suffit (ancien ressenti importé : forme et ancienne digestion seulement).
         valid(encode(base.copy(feedbacks = base.feedbacks.map { it.copy(effort = null, digestion = null) })))
     }
