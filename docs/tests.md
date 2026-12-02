@@ -2170,6 +2170,67 @@ Stratégie :
 - Rendu de l'arrondi sur le S25 et en API 28 (émulateur) : non vérifié ici.
 - Les 43 tailles en `sp` écrites en dur (chrono, compte à rebours…) gardent la police du système : hors périmètre (061 et tickets d'écran).
 
+## 50. Garde-fou des valeurs visuelles en dur (061) — revue et QA
+
+Stratégie :
+- règles (JVM) : `VisualTokenRules` appliqué à des textes d'exemple : chaque motif interdit signalé avec fichier et ligne ; aucun faux positif dans les commentaires (ligne, bloc, KDoc, imbriqués), les chaînes (simples, brutes, `\$` échappé, guillemet échappé, caractères `'\''`, `'A'`), les gabarits contenant des chaînes, les identifiants qui contiennent les motifs (`spacing`, `whiteColor`, `fontFamilyName`…) ; le code des gabarits `${…}` reste contrôlé (`VisualTokensGuardTest`, `VisualTokensGuardQaTest`) ;
+- vrai code (mutations manuelles, annulées) : un `16.sp` et un `Color(0xFF…)` ajoutés à `home/HomeScreen.kt` ; l'importation `sp` retirée de `home/UpcomingSection.kt` (exception devenue inutile).
+
+### 50.1 Cas de test
+
+| ID | Vérification | Moyen | Résultat (01/12/2026) |
+|---|---|---|---|
+| Q-061-1 | CA1 : `16.sp`, `1.5.sp`, `20f.sp`, `16 .sp`, `Color(0x…)` (même sur plusieurs lignes), `Color.Black/White`, `Color . White`, `FontFamily(`, importation `unit.sp` (y compris `as`), `PaletteMaterialTheme` signalés avec fichier et ligne | `VisualTokensGuardTest`, `VisualTokensGuardQaTest` | OK |
+| Q-061-2 | CA1 sur le vrai code : `16.sp` + `Color(0xFF112233)` dans `HomeScreen.kt` → échec « `home/HomeScreen.kt:3 : import …sp`, `:645 : 16.sp`, `:646 : Color(0x` » précédé du rappel R1 | mutation manuelle | OK |
+| Q-061-3 | CA2 : commentaires, chaînes, `\$` échappé, guillemets échappés, caractères, gabarits imbriqués, identifiants proches, `dp`, `Color.Unspecified/Transparent`, `…typography.….fontFamily` : rien de signalé | idem | OK |
+| Q-061-4 | Code dans un gabarit `${…}` (chaîne simple ou brute, `if` dans le gabarit) et après un guillemet échappé : signalé | `VisualTokensGuardQaTest` | OK |
+| Q-061-5 | CA3 : `UpcomingSection.kt` sans son importation `sp` → « exception devenue inutile … (ticket 064) » ; fichier renommé ou supprimé → idem (`scanned[it]` nul) | mutation manuelle, lecture | OK |
+| Q-061-6 | Liste d'exceptions = relevé réel (5 fichiers, tickets 063, 064, 067, 070 ; les mêmes que la fiche) | test vert + `grep` | OK |
+| Q-061-7 | Faux négatifs : `TextUnit(…, TextUnitType.Sp)`, `FontFamily.Monospace/Serif/…`, `Color(0X…)` | `VisualTokensGuardQaTest` | **BUG-102** (mineure, corrigé en QA) |
+| Q-061-8 | CA4 : dans `:app:testDebugUnitTest` (tâche `test` de la CI) ; durée 0,25 s + 0,06 s | rapport JUnit | OK |
+| Q-061-9 | `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` | Gradle | OK (voir 50.2) |
+
+### 50.2 Mesures et non vérifié
+- Suite complète : vert : appli 1 112 tests (62 ignorés), données 158 (1 ignoré), moteur 439 ; 0 échec. Lint : 5 avertissements préexistants.
+- Couleurs par composantes (`Color(red = …)`, `Color.Red`…) : contrôlées par `HardcodedColorsGuardTest` (020), pas par ce garde-fou. Importation joker `unit.*` : refusée par ktlint. `.em` et `FontFamily.Default` : permis.
+- Une exception couvre **tout** le fichier : un motif d'un autre type ajouté dans un fichier listé (ex. une couleur dans `LiveSessionScreen.kt`) n'est pas signalé par ce test (la couleur l'est par `HardcodedColorsGuardTest`).
+- Les jetons de marges, écarts et rayons (`FuelDimens`, `FuelShapes`) ne sont pas contrôlés automatiquement (R1 tolère les `dp`).
+
+## 51. Kit J : formes de nutriment, badges, jauges, pastille de produit (059) — revue et QA
+
+Stratégie :
+- logique pure (JVM) : niveau de jauge (0, plein, au-dessus, cible nulle, négative, NaN, infinie, valeurs d'ultra de 24 h), état `Above` décidé par l'appelant, bascule en ligne strictement au-delà de 130 % (1,29 / 1,3 / 1,31 / NaN), nutriment principal (règles du PO dans l'ordre, bornes 5 g / 100 mg, valeurs NaN ou négatives), BUG-101 (sortie réelle de `NumberFormat` français, idempotence, longueur conservée, points de code des constantes) (`NutrientKitTest`, `NutrientKitQaTest`) ;
+- tracés : chaînes de la fleur et de la gemme comparées caractère par caractère au §1.4 ; contours rasterisés de 16 à 116 dp (`NutrientShapeTest`) ;
+- contrastes (JVM) : chaque paire de couleurs des jauges et badges, en clair et en sombre (`NutrientKitContrastTest`) ;
+- Compose (Robolectric, graphisme natif, 360 dp) : mot du nutriment et de l'état, icônes décrites, chiffre une seule fois dans l'arbre ; à 100, 130 et 200 % : aucun texte tronqué, débordant, coupé dans un mot ni entre un nombre et ses milliers ou son unité, y compris avec des valeurs d'ultra (« 12 500 / 18 000 mL ») (`NutrientKitComposeTest`, `NutrientKitComposeQaTest`) ;
+- captures regardées : catalogue clair / sombre à 100 et 200 %, **plus 130 %** (variante ajoutée), avant / après des listes produits et ravito.
+
+### 51.1 Cas de test
+
+| ID | Vérification | Moyen | Résultat (01/12/2026) |
+|---|---|---|---|
+| Q-059-1 | CA1 : tracés identiques au §1.4 ; arche `RoundedCornerShape(50, 50, 14, 14)` ; bornes, sommets et creux ; 16 → 116 dp | comparaison des chaînes, `NutrientShapeTest` | OK |
+| Q-059-2 | CA2 : mot du nutriment sous / à côté de chaque badge et jauge ; état = couleur + icône décrite + mot, à chaque taille de badge (36 à 116) ; badge d'état sans état ou `Empty` : ni icône ni mot d'état, nom présent | `NutrientKitComposeTest`, `NutrientKitComposeQaTest` | OK |
+| Q-059-3 | CA3 : 0 → vide, réalisé = cible → plein, au-dessus → plein + débord (`Above`) ; cible nulle, négative, NaN, infinie sans plantage ; niveau toujours dans [0, 1] | `NutrientKitTest`, `NutrientKitQaTest` | OK |
+| Q-059-4 | CA4 : chiffre sur partie pleine et vide, icône d'état, phrase sur carte et fond, contenu de chaque variante, clair et sombre (AA) | `NutrientKitContrastTest` | OK |
+| Q-059-5 | CA5 : 200 %, 360 dp : badges et jauges en ligne, aucune valeur tronquée ; valeurs longues : retour à la ligne seulement autour de « / » | `NutrientKitComposeTest`, `NutrientKitComposeQaTest` | OK |
+| Q-059-6 | 130 % (dernière échelle « dans la forme ») : badges 92 / 116 avec « 14 400 mg », « 1 250 mL/h » | `NutrientKitComposeQaTest` | OK |
+| Q-059-7 | 130 % : jauges, « / 1 500 mL », « / 1 250 mg », « / 18 000 mL » | `NutrientKitComposeQaTest` (2 tests ignorés), capture `059-kit-clair-130.png` | **BUG-104** (majeure : unité ou nombre rognés par la forme) |
+| Q-059-8 | CA6 : `ProductIconDisplayTest`, `ProductIconQaTest`, `ProductAccentColorTest`, `ProductIconScreenTest`, `ThemeContrastTest` verts sans modification ; une forme par `ProductType` ; cas du PO (boisson 0 / 80 g / salée, pastille sans sodium, `OTHER` 0 g / 200 mg et 0 / 0, bornes) | Gradle, `NutrientKitTest` | OK |
+| Q-059-9 | CA7 : catalogue clair / sombre, 100 / 200 % ; avant / après produits et ravito | captures regardées | OK (lisibles ; à 100 % la pastille d'état frôle le chiffre « 1 400 », à 130 % elle le touche : noté dans BUG-104) |
+| Q-059-10 | Jauge : chiffre dessiné deux fois et découpé au niveau, copie du dessous hors de l'arbre | lecture, `onAllNodesWithText(...).assertCountEquals(1)` | OK |
+| Q-059-11 | Animation 300 ms / 0 ms (« Supprimer les animations ») | lecture (`tween(FuelMotion.duration(FILL_MS, échelle système))`) ; `FuelMotion` testé au 057 | non vérifié sur appareil |
+| Q-059-12 | BUG-101 : U+202F → U+00A0 à l'affichage seulement, longueur inchangée ; les valeurs transmises par l'appelant restent formatées en français | `NutrientKitQaTest` | OK |
+| Q-059-13 | Compatibilité avec develop (061 : garde-fou de `feature/`) : aucun fichier de `feature/` modifié, `git merge-tree` sans conflit de code | git | OK (conflit textuel attendu en fin de `docs/tests.md` : §50 et §51 ajoutés au même endroit) |
+| Q-059-14 | Tutoiement, accessibilité minimale, aucune valeur visuelle en dur hors du thème, aucune dépendance | lecture | OK |
+| Q-059-15 | `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` | Gradle | OK (voir 51.2) |
+
+### 51.2 Mesures et non vérifié
+- Suite complète : vert : appli 1 145 tests (67 ignorés, dont les captures et les 2 tests de BUG-104), données 158 (1 ignoré), moteur 439 ; 0 échec. Lint : avertissements préexistants seulement, aucun dans les fichiers du 059. APK debug : 48 892 039 octets.
+- `spotlessApply` réécrit les échappements `' '` / `' '` en caractères littéraux : les constantes restent nommées et commentées, leurs points de code sont vérifiés par `NutrientKitQaTest`.
+- Écrans qui n'appellent la pastille qu'avec l'icône (`PlanPreview`, `ScheduleTimelineView` ×3, `ScheduleScreens.kt:725`, `LiveSessionScreen`, `ProductIconPicker`) : fleur par défaut, donc une boisson y reste une fleur jusqu'aux tickets 063, 067, 069, 070, 074. Non testé ici (hors périmètre).
+- Rendu sur le S25, animation réelle, échelle de police intermédiaire 115 % : non vérifiés.
+
 ## 52. Kit J de saisie : choix, compteur, champs, semaine (060) — revue et QA
 
 Stratégie :
