@@ -39,5 +39,12 @@ Après un appui sur « Récupérer la météo », le bouton passe à « Récupé
 
 **Points à signaler**
 - CA2 contraste : le bouton est en état **désactivé** du kit (38 % d'opacité, §2), comme avant et selon la décision du porteur ; les composants inactifs sont exemptés de l'exigence de contraste WCAG. Le libellé reste lisible sur les captures (clair et sombre). Pas de changement de couleur fait ici.
-- `docs/design/024-j-specs.md` §3 (formulaire de séance) dit encore « météo en chargement (ligne fantôme) » : hors de mon périmètre, à mettre à jour par le designer.
+- `docs/design/024-j-specs.md` §3 (formulaire de séance) disait « météo en chargement (ligne fantôme) » : corrigé en revue + QA.
 - Aucun libellé renommé.
+
+## Revue + QA (02/12/2026)
+- **Revue** : diff minimal et correct (`LoadingBlock` et son import retirés de `WeatherSection.kt`, KDoc à jour, kit intact). Ancien test remplacé à juste titre : il exigeait la ligne fantôme ; les 3 nouveaux tests couvrent CA1, CA2 et l'absence de saut (ce dernier aurait échoué avant le correctif).
+- **QA** : CA1, CA2 (cible ; contraste = état désactivé exempté, lisible sur les captures), CA3 : OK. Captures après relues (clair, sombre, 200 %) : bouton grisé seul, champs dessous. Pas de régression : échec / hors ligne, saisie manuelle, BUG-054, BUG-019 / BUG-033. Détail : `docs/tests.md` §75.
+- `docs/design/024-j-specs.md` §3 mis à jour (« ligne fantôme » retirée).
+- Suite complète verte (1785 tests, 0 échec). Non vérifié : S25.
+- Aucun bug ouvert. **Verdict : OK pour merge.**

@@ -2957,3 +2957,18 @@ Revue + QA du 02/12/2026 (une seule passe), tête `3ddea26` de `fix/BUG-155-156-
 - Retour à l'accueil : la séance réapparaît « prévue » et prête à démarrer ; redémarrage immédiat : chrono à 0, prises en attente ; stock du produit rendu ; rien dans l'historique.
 - Mort du processus réelle (« Ne pas conserver les activités ») avec la boîte ouverte.
 - Lisibilité de la croix en plein soleil.
+
+## 75. Météo : plus de ligne fantôme pendant la récupération (BUG-158) — revue et QA
+
+Revue + QA du 02/12/2026, tête `8d4ccae` de `fix/BUG-158-meteo-chargement` (PR #111). Diff : retrait de `LoadingBlock(rows = 1)` (et de son import) dans `WeatherSection.kt`, KDoc à jour ; kit inchangé (`LoadingBlock` reste utilisé par l'historique, l'accueil, Intervals.icu). Décision du porteur : le bouton grisé seul suffit.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-158-1 | CA1 : pendant la récupération, bouton « Récupération de la météo… » inactif, aucun nœud « Chargement en cours », aucun indicateur de progression ; champs affichés | `SessionFormJScreenTest` (BUG-158 CA1) | OK |
+| Q-158-2 | CA2 : bouton en chargement ≥ 48 dp ; contraste : état désactivé du kit (38 %), exempté AA, lisible sur les captures clair / sombre / 200 % | `SessionFormJScreenTest` (BUG-158 CA2), captures | OK |
+| Q-158-3 | Aucun saut : position du champ Température identique au repos, en chargement, puis au retour (échouerait avec l'ancienne ligne fantôme) | `SessionFormJScreenTest` (BUG-158 nothing moves) | OK |
+| Q-158-4 | Ancien test « shows a ghost line » remplacé à juste titre (il exigeait le comportement retiré) ; aucun autre test ne dépendait de la ligne | `grep kit_loading` | OK |
+| Q-158-5 | Non-régression : échec / hors ligne (bloc jaune, champs saisissables), saisie manuelle, BUG-054 (bouton inactif pendant le calcul), BUG-019 / BUG-033 (fenêtre météo, heure par défaut) | `SessionFormJScreenTest`, `WeatherFetch*Test`, `WeatherWindow*Test`, `Calculating*Test`, `IntervalsPick*Test` | OK |
+| Q-158-6 | Spécification `024-j-specs.md` §3 alignée sur la décision du porteur | lecture | Corrigé en QA |
+
+Suite complète : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` verte (1785 tests, 0 échec, 145 ignorés = captures). Non vérifié : rendu sur le S25.
