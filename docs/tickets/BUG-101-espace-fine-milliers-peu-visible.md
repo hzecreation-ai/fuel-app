@@ -20,3 +20,6 @@ Le fichier de police ne doit pas être modifié (ADR 009 J2) et le caractère vi
 ## Pistes (designer)
 - Dans le composant de chiffre du kit (058 à 060) : remplacer U+202F par U+00A0 (espace insécable normale, plus large) à l'affichage, ou ajouter un `letterSpacing` local autour du séparateur.
 - Ou accepter le dessin de la police (ne rien faire) et retirer la phrase du §1.3.
+
+## Suite (développeur, ticket 059, 01/12/2026)
+Première piste appliquée dans les chiffres du kit de 059 (`NutrientBadge`, `ShapeGauge`) : U+202F remplacée par U+00A0 à l'affichage (`NutrientKit.widenThousands`, testé). Les écrans qui adoptent ces composants en profitent ; les autres textes ne changent pas. Statut du bug à décider par le designer après la revue de 059.
