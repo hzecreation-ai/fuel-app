@@ -5,8 +5,10 @@ import app.fuel.data.model.SessionStatus
 import app.fuel.testing.LiveFixtures.intake
 import app.fuel.testing.LiveFixtures.session
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Frise ondulée de la séance en cours (ticket 068). Séance de 2 h, prises toutes les 20 min. */
@@ -100,6 +102,24 @@ class WavyTimelineModelTest {
         assertEquals(first, WavyTimelineModel.of(running, intakes, 3 * step + 1_000))
         assertEquals(first, WavyTimelineModel.of(running, intakes, 3 * step + 7_000))
         assertNotEquals(first, WavyTimelineModel.of(running, intakes, 4 * step))
+    }
+
+    @Test
+    fun `six intakes over 2 h stay pearls, 64 intakes over 16 h become ticks (BUG-130)`() {
+        // Piste de 308 dp (360 dp − 2 × 16 dp de marge − 2 × 10 dp de retrait), seuil de 12 dp entre deux perles.
+        val track = 308f
+        val gap = 12f
+        val short = WavyTimelineModel.of(session(startedAt = 0), plan(*Array(6) { IntakeStatus.PENDING }), 30 * min)
+        assertEquals(6, short.total)
+        assertFalse(WavyTimelineModel.usesTicks(short.pearls, track, gap))
+        val ultraIntakes = (1..64).map { intake(it.toLong(), 15 * it) }
+        val ultra = WavyTimelineModel.of(session(startedAt = 0, durationMin = 16 * 60), ultraIntakes, 30 * min)
+        assertEquals(64, ultra.total)
+        assertTrue(WavyTimelineModel.usesTicks(ultra.pearls, track, gap))
+        // Seuil : dès que deux perles voisines sont à moins de 12 dp ; une seule perle n'en fait jamais.
+        val close = listOf(Pearl(0.5f, PearlKind.DONE), Pearl(0.5f + 11f / track, PearlKind.UPCOMING))
+        assertTrue(WavyTimelineModel.usesTicks(close, track, gap))
+        assertFalse(WavyTimelineModel.usesTicks(close.take(1), track, gap))
     }
 
     @Test

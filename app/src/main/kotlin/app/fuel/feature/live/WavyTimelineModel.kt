@@ -66,6 +66,14 @@ object WavyTimelineModel {
     fun fraction(value: Double, total: Double): Float =
         if (total > 0.0) (value / total).coerceIn(0.0, 1.0).toFloat() else 0f
 
+    /**
+     * BUG-130 (décision du chef de projet, délégation du porteur, 02/12/2026) : vrai si deux perles voisines sont à
+     * moins de [minGap] l'une de l'autre sur une piste de [trackWidth] (même unité) ; les prises autres que la prise
+     * en cours deviennent alors des traits fins, pour que l'onde reste visible. Une seule perle : jamais.
+     */
+    fun usesTicks(pearls: List<Pearl>, trackWidth: Float, minGap: Float): Boolean =
+        pearls.map { it.position }.sorted().zipWithNext { a, b -> (b - a) * trackWidth }.any { it < minGap }
+
     /** Arrondi par défaut au pas de [STEPS]. */
     fun quantize(fraction: Float): Float = (floor(fraction.toDouble() * STEPS) / STEPS).toFloat()
 

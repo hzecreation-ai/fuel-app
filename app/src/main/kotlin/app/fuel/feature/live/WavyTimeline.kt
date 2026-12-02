@@ -6,11 +6,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -36,6 +38,16 @@ private val PEARL = FuelDimens.gridUnit * 4
 private val PEARL_STROKE = FuelDimens.iconStroke
 
 /**
+ * BUG-130 : écart minimal entre deux perles pleines lisibles ; en dessous, traits verticaux de 2 dp (12 dp de haut
+ * pour une prise faite, 6 dp pour une sautée) ; une prise à venir n'est qu'un filet ambre de 1 dp (« creux »).
+ */
+private val PEARL_MIN_GAP = FuelDimens.gridUnit * 3
+private val TICK_WIDTH = FuelDimens.gridUnit * 0.5f
+private val TICK_TALL = FuelDimens.gridUnit * 3
+private val TICK_SHORT = FuelDimens.gridUnit * 1.5f
+private val TICK_THIN = FuelDimens.gridUnit * 0.25f
+
+/**
  * Frise de la séance en cours (ticket 068) : onde citron = temps écoulé, piste plate = reste, une perle par prise.
  * L'onde est **fixe** (§1.7, ENF-8) : aucune animation, elle n'avance qu'avec [state] (au plus un pas de
  * [WavyTimelineModel.STEPS] à la fois) ; grisée en pause. Faite et sautée se distinguent sans la couleur (coche /
@@ -55,6 +67,8 @@ fun WavyTimeline(state: TimelineState, paused: Boolean, modifier: Modifier = Mod
         modifier
             .fillMaxWidth()
             .height(TIMELINE_HEIGHT)
+            // Couche de dessin propre : un redessin du reste de l'écran (chrono, chaque seconde) ne refait pas la frise.
+            .graphicsLayer()
             .clearAndSetSemantics { contentDescription = description }
     ) {
         val inset = PEARL_CURRENT.toPx() / 2
@@ -67,7 +81,13 @@ fun WavyTimeline(state: TimelineState, paused: Boolean, modifier: Modifier = Mod
         if (split > start) drawPath(wavePath(start, split, cy), wave, style = Stroke(stroke, cap = StrokeCap.Round))
         // Perles « en cours » dessinées en dernier : sur un plan serré, la suivante ne les recouvre pas (BUG-129).
         val (current, others) = state.pearls.partition { it.kind == PearlKind.CURRENT }
-        (others + current).forEach { drawPearl(it, Offset(start + width * it.position, cy), palette) }
+        // BUG-130 : sur un plan serré (perles à moins de 12 dp), traits fins au lieu de perles, l'onde reste visible.
+        val ticks = WavyTimelineModel.usesTicks(state.pearls, width, PEARL_MIN_GAP.toPx())
+        others.forEach {
+            val center = Offset(start + width * it.position, cy)
+            if (ticks) drawTick(it, center, palette) else drawPearl(it, center, palette)
+        }
+        current.forEach { drawPearl(it, Offset(start + width * it.position, cy), palette) }
     }
 }
 
@@ -121,4 +141,21 @@ private fun DrawScope.drawPearl(pearl: Pearl, center: Offset, palette: FuelPalet
             drawCircle(palette.tertiary, radius - line / 2, center, style = ring)
         }
     }
+}
+
+/**
+ * Prise en trait vertical fin (BUG-130, plan serré) : faite = trait citron plein, haut ; sautée ou manquée = trait
+ * gris court (se distingue de « faite » sans la couleur, CA4) ; à venir = filet ambre de 1 dp (contour seul). La prise
+ * en cours reste une perle ([drawPearl]).
+ */
+private fun DrawScope.drawTick(pearl: Pearl, center: Offset, palette: FuelPalette) {
+    val width = (if (pearl.kind == PearlKind.UPCOMING) TICK_THIN else TICK_WIDTH).toPx()
+    val height = (if (pearl.kind == PearlKind.SKIPPED) TICK_SHORT else TICK_TALL).toPx()
+    val color = when (pearl.kind) {
+        PearlKind.DONE -> palette.primary
+        PearlKind.SKIPPED -> palette.onSurfaceVariant
+        PearlKind.UPCOMING -> palette.tertiary
+        PearlKind.CURRENT -> return drawPearl(pearl, center, palette)
+    }
+    drawRect(color, Offset(center.x - width / 2, center.y - height / 2), Size(width, height))
 }

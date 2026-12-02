@@ -63,7 +63,7 @@ Branche `feature/068-seance-en-cours-frise-et-cumuls`, partie de `integration/02
 - « En avance » en neutre (gris + flèche vers le haut) plutôt qu'en corail « au-dessus » : être en avance sur une cible linéaire n'est pas une alerte.
 - Prises manquées (`MISSED`) dessinées comme sautées ; prises notifiées sans réponse dessinées « en cours » comme la prise courante.
 - Mode « prête » : débits de la séance plutôt que cumuls à zéro.
-- Pour des prises très rapprochées sur une longue séance, les perles peuvent se chevaucher (leur nombre reste exact) ; la liste « Prises » reste la vue détaillée.
+- ~~Perles qui se chevauchent sur une longue séance~~ : réglé par BUG-130 (traits fins sous 12 dp d'écart, prise en cours en perle ; `graphicsLayer` sur la frise).
 
 ### Fichiers
 - Nouveaux : `feature/live/WavyTimeline.kt`, `feature/live/WavyTimelineModel.kt`, `res/values/strings_live_cumuls.xml`, tests `WavyTimelineModelTest`, `LiveSessionWaveScreenTest`, `LiveSessionWaveCaptureTest`, `ui/components/KitLiveAdditionsTest`.
