@@ -197,9 +197,11 @@ class AccessibilityAuditTest {
         }
 
         tab(R.string.tab_products)
-        waitForText(text(R.string.products_add))
+        waitForText(text(R.string.products_intro))
         audit("Produits")
-        visit(text(R.string.products_add), "Choix du type", back = false)
+        // Ticket 073 : le bouton « Ajouter un produit » est retiré, le « + » de la barre ouvre le choix du type.
+        composeRule.onNodeWithContentDescription(text(R.string.nav_add_product)).performClick()
+        audit("Choix du type")
         visit(text(R.string.product_type_other), "Éditeur de produit", ready = text(R.string.product_name))
         goBack()
 

@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -64,7 +65,8 @@ class FuelAppTest {
         composeRule.onNodeWithText(text(R.string.history_empty)).assertIsDisplayed()
 
         composeRule.onNodeWithText(text(R.string.tab_products)).performClick()
-        composeRule.onNodeWithText(text(R.string.products_title)).assertIsDisplayed()
+        // Ticket 073 : le titre « Produits » reprend le libellé de l'onglet ; on vise le titre par son rôle.
+        composeRule.onNode(hasText(text(R.string.products_title)) and isHeading()).assertIsDisplayed()
 
         composeRule.onNodeWithText(text(R.string.tab_home)).performClick()
         composeRule.onNodeWithText(text(R.string.tab_home)).assertIsSelected()
@@ -101,7 +103,7 @@ class FuelAppTest {
     fun plusOnProductsOpensTheTypeChoiceThenTheEditor() {
         composeRule.setContent { FuelTheme { MainScaffold() } }
         composeRule.onNodeWithText(text(R.string.tab_products)).performClick()
-        waitForText(text(R.string.products_add))
+        waitForText(text(R.string.products_intro))
 
         // Ticket 062 (Q10) : dans l'onglet Produits, le « + » ajoute un produit (choix du type d'abord, ticket 029).
         composeRule.onNodeWithContentDescription(text(R.string.nav_add_product)).performClick()
@@ -110,7 +112,7 @@ class FuelAppTest {
         composeRule.onNode(hasText(text(R.string.tab_products)) and isSelectable()).assertDoesNotExist()
 
         composeRule.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
-        waitForText(text(R.string.products_add))
+        waitForText(text(R.string.products_intro))
         composeRule.onNode(hasText(text(R.string.tab_products)) and isSelectable()).assertIsSelected()
         // Le choix du type ne se rouvre pas tout seul au retour sur la liste.
         composeRule.onNodeWithText(text(R.string.product_type_choice_title)).assertDoesNotExist()

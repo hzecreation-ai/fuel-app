@@ -9,7 +9,7 @@
     <string name="tab_settings">Réglages</string>
 
     <string name="history_title">Aucune séance pour l\'instant.</string>
-    <string name="products_title">Ta bibliothèque de produits.</string>
+    <string name="products_title">Produits</string>
     <string name="settings_title">Tes réglages.</string>
 
 </resources>

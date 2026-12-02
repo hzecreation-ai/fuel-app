@@ -135,7 +135,7 @@ class NavigationShellQaTest {
     fun `plus on products reopens the type choice after it was dismissed`() {
         show()
         tab(R.string.tab_products).performClick()
-        waitForText(text(R.string.products_add))
+        waitForText(text(R.string.products_intro))
         repeat(2) {
             composeRule.onNodeWithContentDescription(text(R.string.nav_add_product)).performClick()
             waitForText(text(R.string.product_type_choice_title))
@@ -147,7 +147,7 @@ class NavigationShellQaTest {
         tab(R.string.tab_home).performClick()
         composeRule.waitForHome()
         tab(R.string.tab_products).performClick()
-        waitForText(text(R.string.products_add))
+        waitForText(text(R.string.products_intro))
         composeRule.onNodeWithText(text(R.string.product_type_choice_title)).assertDoesNotExist()
     }
 
@@ -162,7 +162,7 @@ class NavigationShellQaTest {
         composeRule.onNode(hasContentDescription(year) and isSelected()).assertExists()
 
         tab(R.string.tab_products).performClick()
-        waitForText(text(R.string.products_add))
+        waitForText(text(R.string.products_intro))
         tab(R.string.tab_history).performClick()
         waitForText(text(R.string.history_filter_period))
         composeRule.onNode(hasContentDescription(year) and isSelected()).assertExists()
