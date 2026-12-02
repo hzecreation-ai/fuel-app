@@ -11,7 +11,7 @@ import app.fuel.engine.EngineResult
 import app.fuel.engine.InputError
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.StepId
-import app.fuel.engine.SweatProfile as EngineSweatProfile
+import app.fuel.engine.SweatProfile
 import app.fuel.engine.WarningCode
 import app.fuel.engine.cycling.CarbValues
 import app.fuel.engine.cycling.CyclingCarbCalculator
@@ -57,7 +57,7 @@ data class SessionRequest(
     val elevationGainM: Double? = null,
     val temperatureCelsius: Double? = null,
     val relativeHumidityPercent: Double? = null,
-    val sweatProfile: app.fuel.data.model.SweatProfile? = null,
+    val sweatProfile: SweatProfile? = null,
     val bodyMassKg: Double? = null,
     val plannedWorkJoules: Double? = null,
     val formatVersion: Int = FORMAT_VERSION,
@@ -175,7 +175,7 @@ class SessionCalculator(val parameters: EngineParameters = EngineParameters.DEFA
             intensity = intensity,
             temperatureCelsius = request.temperatureCelsius,
             relativeHumidityPercent = request.relativeHumidityPercent,
-            sweatProfile = request.sweatProfile?.let { EngineSweatProfile.valueOf(it.name) },
+            sweatProfile = request.sweatProfile,
             bodyMassKg = request.bodyMassKg,
             peakTemperatureCelsius = request.peakTemperatureCelsius,
             peakRelativeHumidityPercent = request.peakRelativeHumidityPercent
