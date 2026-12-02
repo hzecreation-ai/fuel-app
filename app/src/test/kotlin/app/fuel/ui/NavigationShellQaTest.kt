@@ -151,7 +151,14 @@ class NavigationShellQaTest {
         composeRule.onNodeWithText(text(R.string.product_type_choice_title)).assertDoesNotExist()
     }
 
-    /** QA-NS04 : filtre de l'Historique gardé après un passage par Produits puis par l'Accueil (pile sauvegardée). */
+    /**
+     * QA-NS04 : filtre de l'Historique gardé après un passage par Produits puis par l'Accueil (pile sauvegardée).
+     *
+     * Le filtre choisi n'apparaît sélectionné qu'à la réponse de la requête Room (`HistoryViewModel` : `filters` →
+     * `flatMapLatest` → `history(…)`), sur un fil d'arrière-plan que `waitForIdle` n'attend pas : on attend donc la
+     * sélection (QA du 066, test instable en suite complète, machine chargée). Les vérifications au retour restent
+     * immédiates : l'état gardé par le ViewModel doit être là dès l'affichage.
+     */
     @Test
     fun `history filter is kept when leaving for another tab and coming back`() {
         show()
@@ -159,6 +166,9 @@ class NavigationShellQaTest {
         val year = text(R.string.history_filter_period) + " : " + text(R.string.history_period_year)
         waitForText(text(R.string.history_filter_period))
         composeRule.onNodeWithContentDescription(year).performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodes(hasContentDescription(year) and isSelected()).fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNode(hasContentDescription(year) and isSelected()).assertExists()
 
         tab(R.string.tab_products).performClick()

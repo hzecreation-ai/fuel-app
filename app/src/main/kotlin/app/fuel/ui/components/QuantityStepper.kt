@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -58,6 +60,9 @@ object QuantityStepperDefaults {
 
     /** Opacité d'un bouton désactivé (§2 : 38 %). */
     const val DISABLED_ALPHA: Float = 0.38f
+
+    /** Le compteur passe sur deux lignes au plus (nombre / unité) avant de rétrécir (BUG-119). */
+    const val COUNTER_MAX_LINES: Int = 2
 }
 
 /**
@@ -123,12 +128,22 @@ fun QuantityStepper(
                 shape = RoundedCornerShape(topStart = outer, bottomStart = outer, topEnd = inner, bottomEnd = inner),
                 onClick = onDecrement
             )
+            // BUG-119 : le compteur est mesuré après les deux boutons (poids), qui gardent toujours 48 dp ; s'il manque
+            // de place (police à 200 %, « 2 250 mL »), il passe sur deux lignes puis rétrécit, jamais coupé.
+            val figure = FuelTheme.textStyles.figureXSmall
             Text(
                 countText,
-                style = FuelTheme.textStyles.figureXSmall,
+                style = figure,
                 color = if (error != null) palette.error else palette.onSurface,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(min = QuantityStepperDefaults.counterMinWidth)
+                maxLines = QuantityStepperDefaults.COUNTER_MAX_LINES,
+                autoSize = TextAutoSize.StepBased(
+                    minFontSize = MaterialTheme.typography.labelLarge.fontSize,
+                    maxFontSize = figure.fontSize
+                ),
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .widthIn(min = QuantityStepperDefaults.counterMinWidth)
             )
             StepperButton(
                 iconRes = R.drawable.ic_add,

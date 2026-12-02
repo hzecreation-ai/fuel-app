@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Composer le ravito, direction J (ticket 066). Tutoiement ; espace insécable entre un nombre et son unité. -->
+<resources>
+    <!-- Sous le titre des jauges, qui restent visibles pendant le défilement du plan. -->
+    <string name="fueling_j_gauges_hint">Forme pleine = cible atteinte</string>
+    <!-- Phrase d'état d'une jauge : « Manque 500 mL », « 150 mg de trop ». -->
+    <string name="fueling_j_gauge_missing">Manque %1$s %2$s</string>
+    <string name="fueling_j_gauge_excess">%1$s %2$s de trop</string>
+    <string name="fueling_j_unit_g">g</string>
+    <string name="fueling_j_unit_ml">mL</string>
+    <string name="fueling_j_unit_mg">mg</string>
+    <!-- Plan vide (remplace « Le plan est vide : propose un plan ou ajoute des produits. »). -->
+    <string name="fueling_j_plan_empty">Ajoute un produit ou laisse-toi proposer un plan</string>
+    <!-- Rappel près de « Enregistrer le plan » ; le détail est dans un bloc sous le plan. -->
+    <string name="fueling_j_reminder_errors">Plan à corriger : le détail est sous le plan.</string>
+    <plurals name="fueling_j_reminder_warnings">
+        <item quantity="one">%1$d point à vérifier : le détail est sous le plan.</item>
+        <item quantity="other">%1$d points à vérifier : le détail est sous le plan.</item>
+    </plurals>
+</resources>
