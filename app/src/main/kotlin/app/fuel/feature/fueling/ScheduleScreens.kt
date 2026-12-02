@@ -272,30 +272,30 @@ fun ScheduleContent(state: ScheduleUiState, actions: ScheduleActions) {
         snackbar = snackbar,
         floatingAction = floatingAction
     ) {
-            ScheduleBody(
-                state = state,
-                actions = actions,
-                view = view,
-                onView = { view = it },
-                selectedIntake = selectedIntake,
-                onSelect = { selectedIntake = it },
-                onRegenerate = {
-                    // Spécifications J §3.8 : recalcul après des horaires retouchés à la main → confirmation.
-                    if (handEdited || state.restoredFromSave) confirmRegenerate = true else regenerate()
-                },
-                onMove = {
-                    actions.onClearEditErrors()
-                    // Les prises sont renumérotées après un déplacement : le détail se referme.
-                    selectedIntake = 0
-                    moving = it
-                },
-                onRemove = { removing = it },
-                onAdd = {
-                    actions.onClearEditErrors()
-                    adding = true
-                }
-            )
-            Spacer(Modifier.height(FuelDimens.sectionGap))
+        ScheduleBody(
+            state = state,
+            actions = actions,
+            view = view,
+            onView = { view = it },
+            selectedIntake = selectedIntake,
+            onSelect = { selectedIntake = it },
+            onRegenerate = {
+                // Spécifications J §3.8 : recalcul après des horaires retouchés à la main → confirmation.
+                if (handEdited || state.restoredFromSave) confirmRegenerate = true else regenerate()
+            },
+            onMove = {
+                actions.onClearEditErrors()
+                // Les prises sont renumérotées après un déplacement : le détail se referme.
+                selectedIntake = 0
+                moving = it
+            },
+            onRemove = { removing = it },
+            onAdd = {
+                actions.onClearEditErrors()
+                adding = true
+            }
+        )
+        Spacer(Modifier.height(FuelDimens.sectionGap))
     }
 }
 
