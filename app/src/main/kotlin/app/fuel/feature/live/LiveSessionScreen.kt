@@ -600,9 +600,37 @@ private fun RowButton(text: String, onClick: () -> Unit, palette: FuelPalette) {
 }
 
 /**
- * Rangée de boutons aux largeurs proportionnelles à [weights], ou colonne de boutons en pleine largeur si l'un d'eux
- * ne tient pas dans sa part sans couper un mot (largeur intrinsèque minimale, celle du plus long mot) : aucun mot
- * coupé à 200 %.
+ * Partage de la largeur d'une rangée de boutons (BUG-113, décision du chef de projet par délégation du porteur,
+ * 02/12/2026) : parts proportionnelles aux poids ; un bouton dont le plus long mot ne tient pas dans sa part prend la
+ * largeur qu'il lui faut et les autres se partagent le reste, toujours selon leurs poids. Logique pure, testée en JVM.
+ */
+internal object RowSplit {
+    /**
+     * Largeurs des cellules pour une place libre [free] (écarts déjà retirés), largeurs minimales [mins] (plus long
+     * mot et marges, déjà portées à la cible tactile) et [weights] ; `null` si les minimums ne tiennent pas ensemble
+     * (il faut alors empiler). La somme des largeurs vaut [free].
+     */
+    fun widths(free: Int, mins: List<Int>, weights: List<Float>): List<Int>? {
+        require(mins.size == weights.size && mins.isNotEmpty())
+        if (mins.sum() > free) return null
+        val fixed = BooleanArray(mins.size)
+        var cells: List<Int>
+        do {
+            val rest = free - mins.indices.filter { fixed[it] }.sumOf { mins[it] }
+            val total = weights.indices.filter { !fixed[it] }.sumOf { weights[it].toDouble() }
+            cells = mins.indices.map { i -> if (fixed[i]) mins[i] else (rest * weights[i] / total).toInt() }
+            val tooSmall = mins.indices.filter { !fixed[it] && cells[it] < mins[it] }
+            tooSmall.forEach { fixed[it] = true }
+        } while (tooSmall.isNotEmpty())
+        // Pixels perdus à l'arrondi : donnés à la dernière cellule libre (ou à la dernière).
+        val last = mins.indices.lastOrNull { !fixed[it] } ?: mins.lastIndex
+        return cells.mapIndexed { i, w -> if (i == last) w + free - cells.sum() else w }
+    }
+}
+
+/**
+ * Rangée de boutons partagée par [RowSplit] (aucun mot coupé, cible ≥ 48 dp) ; colonne de boutons en pleine largeur
+ * seulement en dernier recours, quand les largeurs minimales ne tiennent pas ensemble (police très agrandie, BUG-100).
  * [centered] : alignement vertical des boutons de hauteurs différentes dans la rangée (sinon en haut).
  */
 @Composable
@@ -611,10 +639,10 @@ private fun AdaptiveRow(weights: List<Float>, centered: Boolean, content: @Compo
         val gap = FuelDimens.targetGap.roundToPx()
         val width = constraints.maxWidth
         val free = (width - gap * (measurables.size - 1)).coerceAtLeast(0)
-        val total = weights.take(measurables.size).sum()
-        val cells = measurables.indices.map { (free * weights[it] / total).toInt() }
-        val fits = measurables.withIndex().all { (i, m) -> m.minIntrinsicWidth(Constraints.Infinity) <= cells[i] }
-        if (fits) {
+        val touch = FuelDimens.minTouchTarget.roundToPx()
+        val mins = measurables.map { maxOf(it.minIntrinsicWidth(Constraints.Infinity), touch) }
+        val cells = RowSplit.widths(free, mins, weights.take(measurables.size))
+        if (cells != null) {
             val placeables = measurables.mapIndexed { i, m -> m.measure(Constraints.fixedWidth(cells[i])) }
             val height = placeables.maxOf { it.height }
             layout(width, height) {

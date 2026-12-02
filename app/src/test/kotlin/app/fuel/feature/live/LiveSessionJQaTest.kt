@@ -21,7 +21,6 @@ import app.fuel.testing.LiveFixtures
 import app.fuel.ui.theme.FuelTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -227,7 +226,6 @@ class LiveSessionJLayoutQaTest {
     }
 
     @Test
-    @Ignore("BUG-113 : en pause, « Reprendre » ne tient pas dans son tiers à 100 % sur 360 dp, la rangée s'empile")
     fun `paused - Reprendre, Prises, Terminer stay on one row at 100 percent`() {
         show(
             Qa067.ui(IntakeStatus.TAKEN, status = SessionStatus.PAUSED, pausedAt = 72 * Qa067.MIN),
