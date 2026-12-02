@@ -1,6 +1,6 @@
 # Ticket 080 — Clôture de la refonte 024 : nettoyage, contrôle d'ensemble, documentation
 
-- **Statut** : en revue (développeur, 02/12/2026) — clôture du 024 et dégel du backlog à prononcer par le porteur après le parcours sur le S25
+- **Statut** : en revue (développeur, 02/12/2026), PR #113 — clôture du 024 et dégel du backlog à prononcer par le porteur après le parcours sur le S25
 - **Taille** : S
 - **Dépendances** : 056 à 079
 - **Réf.** : ticket 024 (critères d'acceptation) ; ADR 009 (J1, J5) ; ENF-10, ENF-11, ENF-12
