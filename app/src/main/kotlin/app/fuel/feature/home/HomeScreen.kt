@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -26,6 +27,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.max
@@ -444,6 +446,20 @@ internal fun IntervalsLogo(modifier: Modifier = Modifier) {
         contentDescription = null,
         tint = Color.Unspecified,
         modifier = modifier
+    )
+}
+
+/**
+ * Logo Intervals.icu d'une séance venue d'Intervals.icu sur l'accueil (ticket 064, CA8 du 022) : à côté du mot
+ * « Intervals.icu », décoratif (le mot est lu), taille d'icône en badge, étiquette [HomeTestTags.INTERVALS_LOGO].
+ */
+@Composable
+internal fun IntervalsMark(modifier: Modifier = Modifier) {
+    IntervalsLogo(
+        modifier
+            .padding(start = FuelDimens.gridUnit)
+            .size(FuelDimens.iconInBadge)
+            .testTag(HomeTestTags.INTERVALS_LOGO)
     )
 }
 

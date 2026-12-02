@@ -130,7 +130,7 @@ private fun AppHero(item: PlannedSession, timing: HeroTiming?, actions: HeroActi
                 verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
                 modifier = Modifier.padding(FuelDimens.blockPadding)
             ) {
-                HeroHeader(session.sport, name, subtitle) {
+                HeroHeader(session.sport, name, subtitle, fromIntervals = session.origin == SessionOrigin.INTERVALS) {
                     // Ticket 064 : « Caler les horaires » aussi au menu d'une séance prête (recaler sans passer par
                     // le plan), comme sur une ligne de la liste.
                     HeroMenu(
@@ -281,7 +281,13 @@ private fun IntervalsHero(item: UpcomingItem, timing: HeroTiming?, actions: Hero
                 verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
                 modifier = Modifier.padding(FuelDimens.blockPadding)
             ) {
-                HeroHeader(workout.sport, name, subtitle(sportLabel, timing, fromIntervals = true), trailing = null)
+                HeroHeader(
+                    workout.sport,
+                    name,
+                    subtitle(sportLabel, timing, fromIntervals = true),
+                    trailing = null,
+                    fromIntervals = true
+                )
                 if (item.needsInput) {
                     StatusPill(StatusPillState.Neutral, stringResource(R.string.upcoming_badge_needs_input))
                 }
@@ -325,8 +331,15 @@ private fun LiveBanner(session: SessionEntity, headline: Headline, actions: Hero
 
 /** En-tête : badge du sport, nom (`titleMedium`), sous-titre « Vélo · dans 21 h 12 », élément de fin (menu « ⋮ »). */
 @Composable
-private fun HeroHeader(sport: Sport?, name: String, subtitle: String, trailing: (@Composable () -> Unit)?) {
+private fun HeroHeader(
+    sport: Sport?,
+    name: String,
+    subtitle: String,
+    fromIntervals: Boolean = false,
+    trailing: (@Composable () -> Unit)?
+) {
     val palette = LocalFuelPalette.current
+    val large = NutrientKit.usesInlineLayout(LocalDensity.current.fontScale)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             contentAlignment = Alignment.Center,
@@ -349,7 +362,18 @@ private fun HeroHeader(sport: Sport?, name: String, subtitle: String, trailing: 
                 .padding(start = FuelDimens.blockGap)
         ) {
             Text(name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = palette.onSurfaceVariant)
+            // Ticket 064 : logo Intervals.icu à côté du mot (CA8 du 022), décoratif.
+            Row(verticalAlignment = Alignment.Top) {
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.onSurfaceVariant,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (fromIntervals && !large) IntervalsMark()
+            }
+            // Police agrandie : logo sous le sous-titre (« Intervals.icu » jamais coupé).
+            if (fromIntervals && large) IntervalsMark(Modifier.padding(top = FuelShapes.gapConnected))
         }
         trailing?.invoke()
     }

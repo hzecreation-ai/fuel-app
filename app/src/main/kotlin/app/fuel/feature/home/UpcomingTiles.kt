@@ -161,7 +161,9 @@ internal fun spokenWorkout(item: UpcomingItem, today: LocalDate): String {
         )
         // Heure par défaut d'un événement sans heure signalée (R3 de BUG-033).
         val defaulted = if (workout.startTimeDefaulted) " " + stringResource(R.string.intervals_default_time) else ""
-        add(workout.start?.let { "$day ${SPOKEN_TIME.format(it)}$defaulted." } ?: "$day.")
+        // BUG-127 : minuit pile (heure inconnue, sans heure affichée) : le jour seul, jamais « 0 h 00 ».
+        val midnight = HomeHeadlineModel.timeUnknown(workout) && !workout.startTimeDefaulted
+        add(workout.start?.takeUnless { midnight }?.let { "$day ${SPOKEN_TIME.format(it)}$defaulted." } ?: "$day.")
         workout.raceLetter()?.let { add(stringResource(R.string.upcoming_card_race, it)) }
         add(
             stringResource(
@@ -214,7 +216,8 @@ internal fun IntervalsRow(
             sport = workout.sport,
             day = workout.start?.toLocalDate(),
             showDay = showDay,
-            details = listOfNotNull(sport, time?.let(HomeHeadlineModel::time), duration, INTERVALS_NAME)
+            details = listOfNotNull(sport, time?.let(HomeHeadlineModel::time), duration, INTERVALS_NAME),
+            fromIntervals = true
         )
         val badges = item.badges()
         if (badges.isNotEmpty()) {
@@ -318,7 +321,8 @@ internal fun AppRow(row: WeekRow.App, position: SegmentPosition, actions: AppRow
                 HomeHeadlineModel.time(row.time),
                 durationText(session.durationMin),
                 INTERVALS_NAME.takeIf { fromIntervals }
-            )
+            ),
+            fromIntervals = fromIntervals
         )
         if (pill != null && pillText != null) {
             StatusPill(pill.first, pillText, Modifier.padding(top = FuelDimens.targetGap))
@@ -345,7 +349,14 @@ private fun stepPill(item: PlannedSession): Pair<StatusPillState, Int>? = when (
  * et le nom a jusqu'à [LARGE_FONT_NAME_LINES] lignes.
  */
 @Composable
-private fun RowTexts(name: String, sport: Sport?, day: LocalDate?, showDay: Boolean, details: List<String>) {
+private fun RowTexts(
+    name: String,
+    sport: Sport?,
+    day: LocalDate?,
+    showDay: Boolean,
+    details: List<String>,
+    fromIntervals: Boolean
+) {
     val palette = LocalFuelPalette.current
     val large = largeFont()
     if (large && showDay) {
@@ -377,9 +388,14 @@ private fun RowTexts(name: String, sport: Sport?, day: LocalDate?, showDay: Bool
         Text(
             details.joinToString(SEPARATOR),
             style = MaterialTheme.typography.bodyMedium,
-            color = palette.onSurfaceVariant
+            color = palette.onSurfaceVariant,
+            modifier = Modifier.weight(1f, fill = false)
         )
+        // Logo Intervals.icu à côté du mot (CA8 du 022), décoratif ; rien pour une séance créée à la main.
+        if (fromIntervals && !large) IntervalsMark()
     }
+    // Police agrandie : le logo passe sous le détail, pour que « Intervals.icu » ne soit jamais coupé.
+    if (fromIntervals && large) IntervalsMark(Modifier.padding(top = FuelShapes.gapConnected))
 }
 
 /** Police du téléphone au-delà de 130 % (même seuil que les badges de nutriment). */
@@ -524,7 +540,7 @@ fun UpcomingWeekScreen(ui: UpcomingUi, today: LocalDate, onOpen: (UpcomingItem) 
                 if (ui.error == null) UpcomingLoading() else ErrorBanner(stringResource(R.string.upcoming_error))
                 return@Column
             }
-            UpcomingDays(ui.items, today, onOpen)
+            UpcomingDays(ui.items, today, onOpen, knownTimeFirst = true)
         }
     }
 }
@@ -535,8 +551,16 @@ fun UpcomingWeekScreen(ui: UpcomingUi, today: LocalDate, onOpen: (UpcomingItem) 
  * CA1). À placer dans une colonne.
  */
 @Composable
-internal fun UpcomingDays(items: List<UpcomingItem>, today: LocalDate, onOpen: (UpcomingItem) -> Unit) {
-    val byDay = items.groupBy { it.workout.start?.toLocalDate() }
+internal fun UpcomingDays(
+    items: List<UpcomingItem>,
+    today: LocalDate,
+    onOpen: (UpcomingItem) -> Unit,
+    knownTimeFirst: Boolean = false
+) {
+    // BUG-127 : « Tout voir » ([knownTimeFirst]) range chaque jour comme l'accueil, heures connues d'abord (par heure)
+    // puis heures inconnues ; la liste de Nouvelle séance garde l'ordre reçu (à revoir au 076).
+    val ordered = if (knownTimeFirst) items.sortedWith(UpcomingOrder.KNOWN_TIME_FIRST) else items
+    val byDay = ordered.groupBy { it.workout.start?.toLocalDate() }
     val days = (0 until DAYS_AHEAD).map { today.plusDays(it.toLong()) }
     val undated = byDay[null].orEmpty()
     days.forEach { date -> WeekDay(DayHeader.of(date, today), byDay[date].orEmpty(), today, onOpen) }
@@ -581,3 +605,13 @@ private fun WeekDay(header: DayHeader, items: List<UpcomingItem>, today: LocalDa
 }
 
 private const val DAYS_AHEAD = 7
+
+/** Ordre des séances Intervals.icu d'un jour (BUG-127), même règle que [HomeWeekModel] et le bloc héros (BUG-115). */
+internal object UpcomingOrder {
+    val KNOWN_TIME_FIRST: Comparator<UpcomingItem> = compareBy(
+        { it.workout.start?.toLocalDate() == null },
+        { it.workout.start?.toLocalDate() },
+        { HomeHeadlineModel.timeUnknown(it.workout) },
+        { it.workout.start }
+    )
+}
