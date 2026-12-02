@@ -153,8 +153,18 @@ class AccessibilityAuditTest {
         }
         goBack()
         // QA 020 : attendre le chargement (jauges), sinon l'audit peut porter sur un écran encore vide.
-        visit(text(R.string.home_step_plan), "Ravito", ready = text(R.string.fueling_gauges))
-        visit(text(R.string.home_step_schedule), "Horaires")
+        // Ticket 063 : la séance prête est au bloc héros (« Voir le plan » + « Démarrer ») ; ses horaires s'ouvrent
+        // depuis l'écran du plan.
+        visit(text(R.string.home_hero_see_plan), "Ravito", ready = text(R.string.fueling_gauges))
+        try {
+            composeRule.onAllNodes(hasText(text(R.string.home_hero_see_plan)) and hasClickAction()).onFirst()
+                .scrollIfPossible().performClick()
+            waitForText(text(R.string.fueling_gauges))
+            visit(text(R.string.fueling_open_schedule), "Horaires")
+        } catch (e: Throwable) {
+            report += "[Horaires] navigation impossible : ${reason(e)}"
+        }
+        goBack()
         try {
             composeRule.onNode(play).scrollIfPossible().performClick()
             waitForText(text(R.string.live_status_ready))

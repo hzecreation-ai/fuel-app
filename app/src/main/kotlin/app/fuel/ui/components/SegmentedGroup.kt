@@ -207,6 +207,38 @@ fun SegmentedItem(
 }
 
 /**
+ * Surface libre d'un groupe connecté (ticket 063) : mêmes coins, fond et profondeur qu'un [SegmentedItem], contenu au
+ * choix de l'écran (bloc héros de l'accueil : en-tête, badges de nutriment, pastilles). [tone] `Ravito` : conteneur
+ * ambre (bandeau de la séance en cours), contenu en `onTertiaryContainer`.
+ */
+@Composable
+fun SegmentedBlock(
+    position: SegmentPosition,
+    modifier: Modifier = Modifier,
+    hero: Boolean = false,
+    tone: SegmentTone = SegmentTone.Card,
+    content: @Composable () -> Unit
+) {
+    val palette = LocalFuelPalette.current
+    val ravito = tone == SegmentTone.Ravito
+    SegmentSurface(
+        position = position,
+        modifier = modifier,
+        hero = hero,
+        container = if (ravito) palette.tertiaryContainer else null
+    ) {
+        if (ravito) {
+            CompositionLocalProvider(LocalContentColor provides palette.onTertiaryContainer, content = content)
+        } else {
+            content()
+        }
+    }
+}
+
+/** Sens du fond d'un [SegmentedBlock] : carte (défaut) ou ravito (ambre). */
+enum class SegmentTone { Card, Ravito }
+
+/**
  * Pied d'action tonal d'un groupe connecté (« Proposer un plan », §2) : dernière surface, libellé et icône centrés,
  * rôle bouton, hauteur ≥ 56 dp.
  */

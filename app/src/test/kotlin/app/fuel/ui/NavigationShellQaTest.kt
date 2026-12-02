@@ -22,6 +22,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import app.fuel.R
+import app.fuel.feature.home.waitForHome
 import app.fuel.testing.resetProductionProfile
 import app.fuel.ui.components.SubScreen
 import app.fuel.ui.theme.FuelTheme
@@ -81,7 +82,7 @@ class NavigationShellQaTest {
 
     private fun show() {
         composeRule.setContent { FuelTheme { MainScaffold() } }
-        waitForText(text(R.string.home_title))
+        composeRule.waitForHome()
     }
 
     /** QA-NS01 : police 200 % sur 360 dp, la barre tient entière, libellés sur une ligne sans coupure, cibles ≥ 48. */
@@ -144,7 +145,7 @@ class NavigationShellQaTest {
         }
         // Changement d'onglet puis retour : le choix ne se rouvre pas tout seul.
         tab(R.string.tab_home).performClick()
-        waitForText(text(R.string.home_title))
+        composeRule.waitForHome()
         tab(R.string.tab_products).performClick()
         waitForText(text(R.string.products_add))
         composeRule.onNodeWithText(text(R.string.product_type_choice_title)).assertDoesNotExist()
@@ -167,7 +168,7 @@ class NavigationShellQaTest {
         composeRule.onNode(hasContentDescription(year) and isSelected()).assertExists()
 
         tab(R.string.tab_home).performClick()
-        waitForText(text(R.string.home_title))
+        composeRule.waitForHome()
         tab(R.string.tab_history).performClick()
         waitForText(text(R.string.history_filter_period))
         composeRule.onNode(hasContentDescription(year) and isSelected()).assertExists()
@@ -187,7 +188,7 @@ class NavigationShellQaTest {
         tab(R.string.tab_history).assertIsSelected()
 
         back()
-        waitForText(text(R.string.home_title))
+        composeRule.waitForHome()
         tab(R.string.tab_home).assertIsSelected()
     }
 }

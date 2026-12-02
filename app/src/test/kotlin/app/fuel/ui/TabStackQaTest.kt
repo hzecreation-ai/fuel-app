@@ -19,6 +19,7 @@ import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Sport
 import app.fuel.feature.home.UpcomingWorkoutsRepository
+import app.fuel.feature.home.waitForHome
 import app.fuel.feature.session.PlannedWorkoutSource
 import app.fuel.feature.session.SessionPrecalculator
 import app.fuel.network.common.NetworkResult
@@ -105,7 +106,7 @@ class TabStackQaTest {
         app.container.replace("clock", clock)
         app.container.replace("sessionPrecalculator", SessionPrecalculator(clock = clock))
         composeRule.setContent { FuelTheme { MainScaffold() } }
-        waitForText(text(R.string.home_title))
+        composeRule.waitForHome()
     }
 
     private fun waitFor(condition: () -> Boolean) = composeRule.waitUntil(timeoutMillis = 10_000, condition)
@@ -133,7 +134,7 @@ class TabStackQaTest {
     }
 
     private fun assertHomeRoot() {
-        waitForText(text(R.string.home_title))
+        composeRule.waitForHome()
         tab(R.string.tab_home).assertIsSelected()
         waitFor { backArrows() == 0 }
         check(count(text(R.string.record_title)) == 0) { "fiche encore affichée" }

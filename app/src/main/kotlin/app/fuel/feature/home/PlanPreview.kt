@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,10 +20,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.fuel.R
 import app.fuel.data.db.entity.SessionItemEntity
 import app.fuel.data.model.ProductSnapshot
@@ -32,6 +29,8 @@ import app.fuel.feature.fueling.FuelingPlanOps
 import app.fuel.feature.fueling.PlanItem
 import app.fuel.feature.session.SessionFormat
 import app.fuel.ui.components.ProductIconBadge
+import app.fuel.ui.theme.FuelDimens
+import app.fuel.ui.theme.FuelShapes
 import app.fuel.ui.theme.LocalFuelPalette
 
 /**
@@ -126,7 +125,8 @@ internal fun PlanIconsRow(items: List<PlanPreviewItem>, modifier: Modifier = Mod
     val candidates = items.take(PlanPreviews.MAX_ICONS)
     val badges = candidates.map { it.badge.text() }
     val measurer = rememberTextMeasurer()
-    val badgeStyle = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold)
+    // Ticket 063 : style du thème (14 sp, graisse 700), plus de taille en dur.
+    val badgeStyle = MaterialTheme.typography.labelLarge
     val density = LocalDensity.current
     BoxWithConstraints(modifier.clearAndSetSemantics { contentDescription = description }) {
         // Largeur de chaque icône, badge compris (texte mesuré sans le composer : rien d'invisible dans l'arbre).
@@ -166,8 +166,6 @@ private fun MoreChip(hidden: Int) {
         Text(
             stringResource(R.string.home_plan_more, hidden),
             style = MaterialTheme.typography.labelLarge,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold,
             color = palette.onPrimaryContainer,
             maxLines = 1
         )
@@ -187,13 +185,13 @@ private fun PlanIcon(item: PlanPreviewItem, quantity: String, style: TextStyle) 
             maxLines = 1,
             modifier = Modifier
                 .offset(y = (-BADGE_OVERLAP))
-                .background(palette.primary, RoundedCornerShape(10.dp))
+                .background(palette.primary, FuelShapes.innerLarge)
                 .padding(horizontal = BADGE_PADDING)
         )
     }
 }
 
 private val ICON_SIZE = 40.dp
-private val ICON_SPACING = 8.dp
-private val BADGE_OVERLAP = 8.dp
+private val ICON_SPACING = FuelDimens.targetGap
+private val BADGE_OVERLAP = FuelDimens.targetGap
 private val BADGE_PADDING = 6.dp

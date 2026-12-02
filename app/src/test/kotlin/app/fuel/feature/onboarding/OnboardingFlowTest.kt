@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -16,6 +17,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fuel.R
 import app.fuel.data.model.Sport
 import app.fuel.data.repository.ProfileRepository
+import app.fuel.feature.home.HomeTestTags
 import app.fuel.feature.profile.ProfileForm
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
@@ -94,7 +96,7 @@ class OnboardingFlowTest {
         composeRule.onNodeWithText(text(R.string.profile_ftp_label)).performTextInput("250")
         composeRule.onNodeWithText(text(R.string.onboarding_finish)).performClick()
 
-        composeRule.onNodeWithText(text(R.string.home_title)).assertIsDisplayed()
+        composeRule.onNodeWithTag(HomeTestTags.HEADLINE).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.tab_home)).assertIsSelected()
         runTest {
             val saved = repository.current()

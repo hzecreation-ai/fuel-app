@@ -9,12 +9,14 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import app.fuel.R
+import app.fuel.feature.home.HomeTestTags
 import app.fuel.testing.resetProductionProfile
 import app.fuel.ui.theme.FuelTheme
 import org.junit.Before
@@ -53,7 +55,7 @@ class FuelAppTest {
     fun startsOnHomeAndNavigatesBetweenTabs() {
         composeRule.setContent { FuelTheme { MainScaffold() } }
 
-        composeRule.onNodeWithText(text(R.string.home_title)).assertIsDisplayed()
+        composeRule.onNodeWithTag(HomeTestTags.HEADLINE).assertIsDisplayed()
 
         composeRule.onNodeWithText(text(R.string.tab_history)).performClick()
         // Ticket 016 : le titre de l'écran reprend « Historique » ; on vise l'onglet par son rôle.
@@ -87,11 +89,11 @@ class FuelAppTest {
         // Ticket 062 : « + » de la barre flottante (remplace le bouton « Nouvelle séance » de l'accueil).
         composeRule.onNodeWithContentDescription(text(R.string.home_add)).performClick()
         waitForText(text(R.string.session_title))
-        composeRule.onNodeWithText(text(R.string.home_title)).assertDoesNotExist()
+        composeRule.onNodeWithTag(HomeTestTags.HEADLINE).assertDoesNotExist()
         composeRule.onNode(hasText(text(R.string.tab_home)) and isSelectable()).assertDoesNotExist()
 
         composeRule.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
-        composeRule.onNodeWithText(text(R.string.home_title)).assertIsDisplayed()
+        composeRule.onNodeWithTag(HomeTestTags.HEADLINE).assertIsDisplayed()
         composeRule.onNode(hasText(text(R.string.tab_home)) and isSelectable()).assertIsSelected()
     }
 
