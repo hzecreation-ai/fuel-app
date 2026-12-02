@@ -138,7 +138,7 @@ class NavigationShellCaptureTest {
         save("$variant-historique")
 
         open(text(R.string.tab_products))
-        waitForText(text(R.string.products_add))
+        waitForText(text(R.string.products_intro))
         save("$variant-produits")
         repeat(SWIPES) { composeRule.onNodeWithTag(PRODUCT_LIST_TAG).performTouchInput { swipeUp() } }
         save("$variant-produits-fin")

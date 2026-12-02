@@ -25,10 +25,8 @@ class VisualTokensGuardTest {
      */
     private val exceptions = mapOf(
         "fueling/ScheduleTimelineView.kt" to "070",
-        "home/PlanPreview.kt" to "063",
         "home/UpcomingSection.kt" to "064",
-        "home/UpcomingTiles.kt" to "064",
-        "live/LiveSessionScreen.kt" to "067"
+        "home/UpcomingTiles.kt" to "064"
     )
 
     private fun scan(): Map<String, List<String>> {

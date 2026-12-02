@@ -44,6 +44,13 @@ import app.fuel.ui.theme.LocalFuelPalette
  * défilant, action du bas facultative ([bottomBar]). Pas de barre d'onglets sur un sous-écran (ADR 009 J4, ticket
  * 062) : on en sort par la flèche ou le retour système. Les marges système sont déjà appliquées par `MainScaffold`.
  * [title] remplace [titleRes] quand le titre dépend des données (ticket 027).
+ *
+ * [floatingAction] (ticket 065) : action du bas flottante du kit J (`FloatingBottomAction` : dégradé de 32 dp, élévation,
+ * au-dessus de l'encart système et du clavier) ; le contenu défilant s'arrête au-dessus d'elle. Si elle est donnée,
+ * [bottomBar] est ignoré.
+ *
+ * [header] (ticket 066) : bloc posé sous la barre du haut, **hors du défilement** (il reste visible pendant que le
+ * contenu défile ; ex. les jauges du ravito). Marges latérales de l'écran appliquées.
  */
 @Composable
 fun SubScreen(
@@ -53,12 +60,20 @@ fun SubScreen(
     bottomBar: @Composable () -> Unit = {},
     scrollState: ScrollState = rememberScrollState(),
     title: String? = null,
+    floatingAction: (@Composable () -> Unit)? = null,
+    header: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
+    val barTitle = title ?: stringResource(titleRes)
+    val topBar: @Composable () -> Unit = { SubScreenTopBarWithHeader(barTitle, onBack, header) }
+    if (floatingAction != null) {
+        FloatingSubScreen(topBar, snackbar, scrollState, floatingAction, content)
+        return
+    }
     val dismissKeyboard = rememberDismissKeyboard()
     Scaffold(
         contentWindowInsets = WindowInsets(0),
-        topBar = { SubScreenTopBar(title ?: stringResource(titleRes), onBack) },
+        topBar = topBar,
         bottomBar = bottomBar,
         snackbarHost = { snackbar?.let { SnackbarHost(it) } }
     ) { padding ->
@@ -77,6 +92,45 @@ fun SubScreen(
                     .padding(horizontal = FuelDimens.screenMargin)
             ) {
                 content()
+            }
+        }
+    }
+}
+
+/**
+ * Sous-écran à action flottante : la barre du haut, puis [FloatingBottomAction] qui pose l'action au-dessus de
+ * l'encart système et du clavier. Pas d'`imePadding` sur le contenu : la zone de contenu s'arrête déjà au-dessus de
+ * l'action, elle-même au-dessus du clavier (pas de double marge, cf. `docs/tests.md` § 058).
+ */
+@Composable
+private fun FloatingSubScreen(
+    topBar: @Composable () -> Unit,
+    snackbar: SnackbarHostState?,
+    scrollState: ScrollState,
+    action: @Composable () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val dismissKeyboard = rememberDismissKeyboard()
+    Scaffold(
+        contentWindowInsets = WindowInsets(0),
+        topBar = topBar
+    ) { padding ->
+        Surface(Modifier.padding(padding)) {
+            FloatingBottomAction(action = action, modifier = Modifier.fillMaxSize()) { end ->
+                Box(Modifier.fillMaxSize()) {
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .onTapOutside(dismissKeyboard)
+                            .verticalScroll(scrollState)
+                            .padding(horizontal = FuelDimens.screenMargin)
+                            .padding(end)
+                    ) {
+                        content()
+                    }
+                    // Message éphémère posé au-dessus de l'action, jamais sur elle.
+                    snackbar?.let { SnackbarHost(it, Modifier.align(Alignment.BottomCenter)) }
+                }
             }
         }
     }
@@ -125,6 +179,21 @@ private fun SubScreenTopBar(title: String, onBack: () -> Unit) {
                     .padding(horizontal = FuelDimens.gridUnit, vertical = FuelDimens.gridUnit)
                     .semantics { heading() }
             )
+        }
+    }
+}
+
+/** Barre du haut, puis le bloc épinglé facultatif ([header], ticket 066), hors du défilement. */
+@Composable
+private fun SubScreenTopBarWithHeader(title: String, onBack: () -> Unit, header: (@Composable () -> Unit)?) {
+    if (header == null) {
+        SubScreenTopBar(title, onBack)
+        return
+    }
+    Surface(color = LocalFuelPalette.current.background, contentColor = LocalFuelPalette.current.onSurface) {
+        Column {
+            SubScreenTopBar(title, onBack)
+            Box(Modifier.fillMaxWidth().padding(horizontal = FuelDimens.screenMargin)) { header() }
         }
     }
 }

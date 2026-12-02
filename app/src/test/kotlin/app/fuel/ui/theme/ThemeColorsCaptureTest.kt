@@ -163,7 +163,7 @@ class ThemeColorsCaptureTest {
         save("$mode-historique")
 
         open(text(R.string.tab_products))
-        waitForText(text(R.string.products_add))
+        waitForText(text(R.string.products_intro))
         save("$mode-produits")
 
         open(text(R.string.tab_settings))

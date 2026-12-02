@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Ticket 040 : écran Séance en cours en mode « prête » (séance prévue, pas encore démarrée). -->
-    <string name="live_status_ready">PRÊTE</string>
+    <string name="live_status_ready">Prête</string>
     <string name="live_start">Démarrer</string>
     <string name="live_start_for">Démarrer la séance : %1$s</string>
     <string name="live_ready_hint">Appuie sur Démarrer au moment de partir : le chrono et les rappels partent à cet instant.</string>

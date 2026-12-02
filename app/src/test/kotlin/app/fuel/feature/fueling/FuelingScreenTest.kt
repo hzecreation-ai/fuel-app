@@ -121,7 +121,7 @@ class FuelingScreenTest {
             .assertExists()
         // Trois jauges (glucides, eau, sodium), toutes sous la cible avec un plan vide.
         composeRule.onAllNodes(hasContentDescription(text(R.string.gauge_below), substring = true)).assertCountEquals(3)
-        composeRule.onNodeWithText(text(R.string.fueling_plan_empty)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.fueling_j_plan_empty)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithContentDescription(
             text(R.string.fueling_add_product, "Gel 25 g")
         ).performScrollTo().performClick()
@@ -276,7 +276,7 @@ class FuelingScreenTest {
         composeRule.onNodeWithText(text(R.string.fueling_reset)).performScrollTo().assertIsDisplayed().performClick()
         composeRule.waitUntil(5_000) { viewModel.state.value.lines.isEmpty() }
         composeRule.onNodeWithText(text(R.string.fueling_propose)).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.fueling_plan_empty)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.fueling_j_plan_empty)).performScrollTo().assertIsDisplayed()
         // Rien n'est écrit en base avant « Enregistrer » (CA4).
         assertTrue(runBlocking { sessions.details(sessionId).first() }!!.items.isEmpty())
     }

@@ -3,6 +3,7 @@ package app.fuel.feature.session
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -82,8 +83,9 @@ class NewSessionFlowTest {
         composeRule.onNodeWithText(text(R.string.session_if)).performScrollTo().performTextInput("0,70")
         composeRule.onNodeWithText(text(R.string.session_calculate)).performClick()
 
-        composeRule.onNodeWithText(text(R.string.result_per_hour_g, "35")).assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.result_how)).performScrollTo().performClick()
+        // Ticket 065 : le besoin par heure est dans la forme (chiffre et unité séparés), segment lu d'un bloc.
+        composeRule.onNode(hasText(text(R.string.nutrient_name_carbs)) and hasText("35")).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.result_j_more)).performScrollTo().performClick()
         composeRule.onNodeWithText(text(R.string.detail_carbs)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.engine_step_normalized_power)).assertExists()
 
@@ -135,7 +137,7 @@ class NewSessionFlowTest {
         viewModel.calculate()
 
         composeRule.onNodeWithText(
-            "• " + text(R.string.engine_warning_heat_stress)
+            text(R.string.engine_warning_heat_stress)
         ).performScrollTo().assertIsDisplayed()
     }
 }

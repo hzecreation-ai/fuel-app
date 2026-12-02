@@ -173,13 +173,13 @@ class NavigationShellTest {
         assertTabBar("Historique")
         composeRule.onAllNodes(hasClickAction() and hasText(text(R.string.history_item_no_feedback), substring = true))
             .onFirst().performClick()
-        waitForText(text(R.string.record_feedback_add))
+        waitForText(text(R.string.history_j_feedback_add))
         assertNoTabBar("Fiche de séance")
-        visit(text(R.string.record_feedback_add), "Ressenti", ready = text(R.string.feedback_comment))
+        visit(text(R.string.history_j_feedback_add), "Ressenti", ready = text(R.string.feedback_comment))
         back()
 
         tab(R.string.tab_products).performClick()
-        waitForText(text(R.string.products_add))
+        waitForText(text(R.string.products_intro))
         assertTabBar("Produits")
         composeRule.onNodeWithContentDescription(text(R.string.nav_add_product)).performClick()
         visit(text(R.string.product_type_other), "Éditeur de produit", ready = text(R.string.product_name))
@@ -237,7 +237,7 @@ class NavigationShellTest {
         assertLastItemAboveTheBar("Historique")
 
         tab(R.string.tab_products).performClick()
-        waitForText(text(R.string.products_add))
+        waitForText(text(R.string.products_intro))
         assertLastItemAboveTheBar("Produits")
 
         tab(R.string.tab_settings).performClick()
@@ -271,7 +271,7 @@ class NavigationShellTest {
             .assertWidthIsAtLeast(48.dp)
 
         tab(R.string.tab_products).performClick()
-        waitForText(text(R.string.products_add))
+        waitForText(text(R.string.products_intro))
         tab(R.string.tab_products).assertIsSelected()
         listOf(R.string.tab_home, R.string.tab_history, R.string.tab_settings).forEach { tab(it).assertIsNotSelected() }
         // « + » de l'onglet Produits : description propre.

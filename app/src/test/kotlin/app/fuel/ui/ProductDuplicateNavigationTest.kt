@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -18,6 +19,8 @@ import app.fuel.FuelApplication
 import app.fuel.R
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.ProductType
+import app.fuel.feature.home.HomeTestTags
+import app.fuel.feature.home.waitForHome
 import app.fuel.ui.theme.FuelTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -88,14 +91,14 @@ class ProductDuplicateNavigationTest {
         composeRule.onNodeWithText(text(R.string.product_create)).performScrollTo().performClick()
         // Ticket 052 : la copie part sans stock ⇒ rappel, « Continuer » enregistre.
         composeRule.onNodeWithText(text(R.string.product_stock_reminder_continue)).performClick()
-        waitForText(text(R.string.products_title))
+        waitForText(text(R.string.products_intro))
         waitForNoText(text(R.string.product_copy_title, PRODUCT))
         assertEquals(listOf(PRODUCT, copyName).sorted(), ownProductNames().sorted())
     }
 
     private fun assertHome() {
-        waitForText(text(R.string.home_title))
-        composeRule.onNodeWithText(text(R.string.home_title)).assertIsDisplayed()
+        composeRule.waitForHome()
+        composeRule.onNodeWithTag(HomeTestTags.HEADLINE).assertIsDisplayed()
         tab(R.string.tab_home).assertIsSelected()
     }
 
@@ -133,13 +136,13 @@ class ProductDuplicateNavigationTest {
         // Copie non modifiée : simple consultation, pas de confirmation (ticket 027).
         back()
         waitForNoText(text(R.string.product_copy_title, PRODUCT))
-        waitForText(text(R.string.products_title))
+        waitForText(text(R.string.products_intro))
         assertEquals(listOf(PRODUCT), ownProductNames())
 
         tab(R.string.tab_home).performClick()
         assertHome()
         tab(R.string.tab_products).performClick()
-        waitForText(text(R.string.products_title))
+        waitForText(text(R.string.products_intro))
         composeRule.onNodeWithText(text(R.string.product_copy_title, PRODUCT)).assertDoesNotExist()
         tab(R.string.tab_home).performClick()
         assertHome()
@@ -160,7 +163,7 @@ class ProductDuplicateNavigationTest {
 
         composeRule.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
         composeRule.onNodeWithText(text(R.string.product_unsaved_discard)).performClick()
-        waitForText(text(R.string.products_title))
+        waitForText(text(R.string.products_intro))
         assertEquals(listOf(PRODUCT), ownProductNames())
 
         tab(R.string.tab_home).performClick()
@@ -195,7 +198,7 @@ class ProductDuplicateNavigationTest {
         saveCopy()
 
         tab(R.string.tab_history).performClick()
-        waitForText(text(R.string.history_empty))
+        waitForText(text(R.string.history_j_empty))
         tab(R.string.tab_settings).performClick()
         waitForText(text(R.string.settings_profile))
         tab(R.string.tab_home).performClick()
@@ -231,7 +234,7 @@ class ProductDuplicateNavigationTest {
         back()
         composeRule.onNodeWithText(text(R.string.product_unsaved_title)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.product_unsaved_discard)).performClick()
-        waitForText(text(R.string.products_title))
+        waitForText(text(R.string.products_intro))
         tab(R.string.tab_home).performClick()
         assertHome()
     }
@@ -244,7 +247,7 @@ class ProductDuplicateNavigationTest {
         saveCopy()
 
         tester.emulateSavedInstanceStateRestore()
-        waitForText(text(R.string.products_title))
+        waitForText(text(R.string.products_intro))
 
         tab(R.string.tab_home).performClick()
         assertHome()
@@ -255,7 +258,7 @@ class ProductDuplicateNavigationTest {
         composeRule.setContent { FuelTheme { MainScaffold() } }
         // Sous-écran de l'accueil (« Nouvelle séance » par le « + », sans modification), fermé par le retour.
         composeRule.onNodeWithContentDescription(text(R.string.home_add)).performClick()
-        waitForNoText(text(R.string.home_title))
+        composeRule.waitForHome(present = false)
         back()
         assertHome()
         openAndDuplicate()

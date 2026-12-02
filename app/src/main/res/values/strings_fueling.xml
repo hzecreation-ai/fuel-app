@@ -30,7 +30,6 @@
 
     <!-- Plan -->
     <string name="fueling_plan">Ton plan</string>
-    <string name="fueling_plan_empty">Le plan est vide : propose un plan ou ajoute des produits.</string>
     <string name="fueling_propose">Proposer un plan</string>
     <string name="fueling_propose_help">À partir de tes produits favoris. Remplace le plan en cours.</string>
     <!-- Ticket 046 : une fois le plan proposé, le bouton vide le plan (immédiat, sans confirmation). -->

@@ -153,8 +153,18 @@ class AccessibilityAuditTest {
         }
         goBack()
         // QA 020 : attendre le chargement (jauges), sinon l'audit peut porter sur un écran encore vide.
-        visit(text(R.string.home_step_plan), "Ravito", ready = text(R.string.fueling_gauges))
-        visit(text(R.string.home_step_schedule), "Horaires")
+        // Ticket 063 : la séance prête est au bloc héros (« Voir le plan » + « Démarrer ») ; ses horaires s'ouvrent
+        // depuis l'écran du plan.
+        visit(text(R.string.home_hero_see_plan), "Ravito", ready = text(R.string.fueling_gauges))
+        try {
+            composeRule.onAllNodes(hasText(text(R.string.home_hero_see_plan)) and hasClickAction()).onFirst()
+                .scrollIfPossible().performClick()
+            waitForText(text(R.string.fueling_gauges))
+            visit(text(R.string.fueling_open_schedule), "Horaires")
+        } catch (e: Throwable) {
+            report += "[Horaires] navigation impossible : ${reason(e)}"
+        }
+        goBack()
         try {
             composeRule.onNode(play).scrollIfPossible().performClick()
             waitForText(text(R.string.live_status_ready))
@@ -178,18 +188,20 @@ class AccessibilityAuditTest {
             composeRule
                 .onAllNodes(hasClickAction() and hasText(text(R.string.history_item_no_feedback), substring = true))
                 .onFirst().scrollIfPossible().performClick()
-            waitForText(text(R.string.record_feedback_add))
+            waitForText(text(R.string.history_j_feedback_add))
             audit("Fiche de séance")
-            visit(text(R.string.record_feedback_add), "Ressenti")
+            visit(text(R.string.history_j_feedback_add), "Ressenti")
             goBack()
         } catch (e: Throwable) {
             report += "[Fiche de séance] navigation impossible : ${reason(e)}"
         }
 
         tab(R.string.tab_products)
-        waitForText(text(R.string.products_add))
+        waitForText(text(R.string.products_intro))
         audit("Produits")
-        visit(text(R.string.products_add), "Choix du type", back = false)
+        // Ticket 073 : le bouton « Ajouter un produit » est retiré, le « + » de la barre ouvre le choix du type.
+        composeRule.onNodeWithContentDescription(text(R.string.nav_add_product)).performClick()
+        audit("Choix du type")
         visit(text(R.string.product_type_other), "Éditeur de produit", ready = text(R.string.product_name))
         goBack()
 

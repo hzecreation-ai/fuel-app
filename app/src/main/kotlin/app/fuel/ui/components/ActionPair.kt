@@ -13,6 +13,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -82,7 +84,8 @@ internal object ActionPairLayout {
 /**
  * Paire d'actions du kit J (§2 `ActionPair`) : pilule coupée en deux, secondaire à gauche (≈ 1/3), principal à droite
  * (≈ 2/3), écart 4. Sans [secondaryText], le principal occupe toute la pilule. Si un libellé dépasse 2 lignes (police
- * agrandie), les deux boutons s'empilent en pleine largeur, le principal en bas.
+ * agrandie), les deux boutons s'empilent en pleine largeur, le principal en bas. [primaryDescription] et
+ * [secondaryDescription] précisent une action dont le libellé seul est ambigu (ticket 063 : « Démarrer la séance : … »).
  */
 @Composable
 fun ActionPair(
@@ -100,7 +103,9 @@ fun ActionPair(
     secondarySecondLine: String? = null,
     secondaryEnabled: Boolean = true,
     size: FuelButtonSize = FuelButtonSize.Giant,
-    placement: ActionPairPlacement = ActionPairPlacement.Standalone
+    placement: ActionPairPlacement = ActionPairPlacement.Standalone,
+    primaryDescription: String? = null,
+    secondaryDescription: String? = null
 ) {
     // Principal en `titleMedium`, secondaire en `titleSmall` (moitié étroite, cf. planche P1).
     val labelStyle = MaterialTheme.typography.titleMedium
@@ -125,7 +130,7 @@ fun ActionPair(
             FuelButtonImpl(
                 text = secondaryText.orEmpty(),
                 onClick = onSecondary,
-                modifier = buttonModifier,
+                modifier = buttonModifier.described(secondaryDescription),
                 variant = secondary.variant,
                 size = buttonSize,
                 icon = null,
@@ -143,7 +148,7 @@ fun ActionPair(
             FuelButtonImpl(
                 text = primaryText,
                 onClick = onPrimary,
-                modifier = buttonModifier,
+                modifier = buttonModifier.described(primaryDescription),
                 variant = primary.variant,
                 size = buttonSize,
                 icon = primaryIcon,
@@ -190,6 +195,10 @@ fun ActionPair(
         }
     }
 }
+
+/** Description lue à la place du libellé (ex. « Démarrer la séance : … »), si elle est donnée. */
+private fun Modifier.described(description: String?): Modifier =
+    if (description == null) this else semantics { contentDescription = description }
 
 /** Mesure le libellé dans la largeur [available] : nombre de lignes et largeur du mot le plus long. */
 private fun fit(measurer: TextMeasurer, text: String, style: TextStyle, available: Dp, density: Density): LabelFit {

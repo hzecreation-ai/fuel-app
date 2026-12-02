@@ -207,6 +207,75 @@ fun SegmentedItem(
 }
 
 /**
+ * Surface libre d'un groupe connecté (ticket 063) : mêmes coins, fond et profondeur qu'un [SegmentedItem], contenu au
+ * choix de l'écran (bloc héros de l'accueil : en-tête, badges de nutriment, pastilles). [tone] `Ravito` : conteneur
+ * ambre (bandeau de la séance en cours), contenu en `onTertiaryContainer`. Cliquable si [onClick] est donné (ticket
+ * 071 : ligne de l'historique ; l'appelant garantit alors la hauteur ≥ 56 dp et la marge intérieure).
+ */
+@Composable
+fun SegmentedBlock(
+    position: SegmentPosition,
+    modifier: Modifier = Modifier,
+    hero: Boolean = false,
+    tone: SegmentTone = SegmentTone.Card,
+    onClick: (() -> Unit)? = null,
+    content: @Composable () -> Unit
+) {
+    val palette = LocalFuelPalette.current
+    val ravito = tone == SegmentTone.Ravito
+    SegmentSurface(
+        position = position,
+        modifier = modifier,
+        hero = hero,
+        container = if (ravito) palette.tertiaryContainer else null,
+        onClick = onClick
+    ) {
+        if (ravito) {
+            CompositionLocalProvider(LocalContentColor provides palette.onTertiaryContainer, content = content)
+        } else {
+            content()
+        }
+    }
+}
+
+/** Sens du fond d'un [SegmentedBlock] : carte (défaut) ou ravito (ambre). */
+enum class SegmentTone { Card, Ravito }
+
+/**
+ * Ligne d'un groupe connecté au contenu libre (ticket 073 : nom, type, valeurs par unité et stock d'un produit) :
+ * mêmes surface, marges, hauteur minimale et règle de l'élément de fin que la ligne à titre et sous-titre.
+ */
+@Composable
+fun SegmentedItem(
+    position: SegmentPosition,
+    modifier: Modifier = Modifier,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    onClick: (() -> Unit)? = null,
+    selected: Boolean = false,
+    enabled: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    SegmentSurface(
+        position = position,
+        modifier = modifier,
+        selected = selected,
+        enabled = enabled,
+        onClick = onClick
+    ) {
+        SegmentRow(
+            leading = leading,
+            trailing = trailing,
+            modifier = Modifier
+                .heightIn(min = FuelDimens.listItemMin)
+                .padding(horizontal = FuelDimens.blockPadding, vertical = GapLarge)
+        ) {
+            Column(content = content)
+        }
+    }
+}
+
+/**
  * Pied d'action tonal d'un groupe connecté (« Proposer un plan », §2) : dernière surface, libellé et icône centrés,
  * rôle bouton, hauteur ≥ 56 dp.
  */
@@ -250,7 +319,7 @@ fun SegmentedFooterAction(
 
 /**
  * Ligne début / texte / fin. L'élément de fin est mesuré une fois avec toute la largeur après le début ; s'il ne
- * laisse pas 96 dp au texte, il passe sous le texte, aligné sur lui.
+ * laisse pas 96 dp au texte (ni la largeur de son mot le plus long), il passe sous le texte, aligné sur lui.
  */
 @Composable
 internal fun SegmentRow(
@@ -278,7 +347,12 @@ internal fun SegmentRow(
             leadingWidth = leadingWidth,
             trailingWidth = trailingWidth,
             gap = gap,
-            minText = SegmentLayout.MinTextWidth.roundToPx()
+            // Au moins 96 dp, et jamais moins que le mot le plus long du texte : à 200 %, « Minimum » ou
+            // « mécanique » ne sont pas coupés en deux, la valeur passe dessous (QA 065).
+            minText = maxOf(
+                SegmentLayout.MinTextWidth.roundToPx(),
+                textMeasurables.maxOfOrNull { it.minIntrinsicWidth(Constraints.Infinity) } ?: 0
+            )
         )
         val textWidth = if (below || trailingWidth == 0) afterLeading else afterLeading - trailingWidth - gap
         val textPlaceables = textMeasurables.map {

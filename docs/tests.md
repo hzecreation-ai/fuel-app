@@ -1413,14 +1413,14 @@ Tests :
 | Q-ST04b | plan fait seulement de boissons, rythme enregistré par l'écran Horaires | ▶ affiché, pas « à recalculer », démarrage | passe |
 | Q-ST05 | séance du jour à 09:00, il est 18:00 (heure dépassée) | ▶ affiché (décision du porteur), démarrage, `startedAt` = maintenant | passe |
 | Q-ST06 | démarrage puis accueil (`HomeViewModel`) | séance absente de « Séances prévues », `active` = la séance | passe |
-| Q-ST07 | bout en bout : ▶ puis retour | écran « PRÊTE » avec « Démarrer », sans Pris / Sauté ; retour : accueil, séance `PLANNED`, aucune séance active | passe |
-| Q-ST08 | bout en bout : « Démarrer », autorisation des notifications **refusée** (Android 13+) | autorisation demandée, séance `RUNNING` quand même, même écran en mode « EN COURS » ; retour : carte « Séance en cours », plus de ▶ | passe |
+| Q-ST07 | bout en bout : ▶ puis retour | écran « Prête » avec « Démarrer », sans Pris / Sauté ; retour : accueil, séance `PLANNED`, aucune séance active | passe |
+| Q-ST08 | bout en bout : « Démarrer », autorisation des notifications **refusée** (Android 13+) | autorisation demandée, séance `RUNNING` quand même, même écran en mode « En cours » ; retour : carte « Séance en cours », plus de ▶ | passe |
 | Q-ST09 | bout en bout : deux appuis sur « Démarrer » dans le même geste (60 ms) | une seule séance active, prises inchangées (mêmes id), aucun message | passe |
 | Q-ST10 | bout en bout : autre séance déjà en cours, ▶ puis « Démarrer » | message « Une autre séance est déjà en cours. », séance en cours ouverte, la séance prévue reste `PLANNED` | passe |
 | Q-ST11 | plan sans horaires enregistrés | pas de ▶, « Horaires des prises » proposé ; ▶ après enregistrement | passe |
 | Q-ST12 | écran prêt affiché (3 s de chrono), puis « Démarrer » | avant : séance `PLANNED`, aucune séance active, **aucune alarme** programmée, **aucune notification**, aucun service lancé ; après : rappels programmés | passe |
-| Q-ST13 | rotation (état sauvegardé puis restauré, ViewModels gardés) sur l'écran prêt | toujours « PRÊTE » avec « Démarrer », rien de démarré ; « Démarrer » fonctionne ensuite | passe |
-| Q-ST14 | mort du processus sur l'écran prêt (ViewModels perdus, pile de navigation restaurée, base gardée) | rouvert en mode « PRÊTE », rien de démarré ; « Démarrer » fonctionne ensuite | passe (simulation Robolectric : magasin de ViewModels vidé ; l'`Application` et le contrôleur restent en mémoire) |
+| Q-ST13 | rotation (état sauvegardé puis restauré, ViewModels gardés) sur l'écran prêt | toujours « Prête » avec « Démarrer », rien de démarré ; « Démarrer » fonctionne ensuite | passe |
+| Q-ST14 | mort du processus sur l'écran prêt (ViewModels perdus, pile de navigation restaurée, base gardée) | rouvert en mode « Prête », rien de démarré ; « Démarrer » fonctionne ensuite | passe (simulation Robolectric : magasin de ViewModels vidé ; l'`Application` et le contrôleur restent en mémoire) |
 | Q-ST15 | horaires réenregistrés (3 prises / 30 min au lieu de 4 / 20 min) pendant que l'écran prêt est affiché, puis « Démarrer » | l'écran prêt passe de « 20:00 » à « 30:00 » sans action ; la séance démarre avec les nouvelles prises (mêmes id, décalages 30 / 60 / 90 min, intervalle 30) | passe |
 
 Suite complète `spotlessCheck lint test assembleDebug` : verte (détail dans la fiche 040).
@@ -2335,3 +2335,213 @@ Tests retirés ou réécrits (raison vérifiée) : les tests du bouton « Nouvel
 - S25 : ombre de la pilule en clair (`#F1F2EE` sur `#F4F5F0`, Robolectric ne dessine pas l'ombre : sur les captures la pilule se distingue à peine), zone de gestes, retour système, fluidité. Accord du porteur à noter dans la fiche.
 - Élément de liste racine amené au plus juste (`performScrollTo`, accessibilité) : il peut finir sous la barre ; sans effet au doigt (hypothèse de la fiche, acceptée).
 - Intégration du 058 (`FloatingBottomAction` dans l'emplacement `bottomBar` de `SubScreen`) : `FloatingBottomAction` applique `navigationBars ∪ ime` alors que `MainScaffold` consomme déjà les encarts et que le contenu de `SubScreen` applique `imePadding` : à vérifier au ticket qui les branche (double marge clavier possible).
+
+## 55. Séance en cours J (1/2) : chiffres, carte de prise, actions (067, BUG-100) — revue et QA
+
+Revue + QA en une passe le 02/12/2026, PR #79, tête `7d70b74` de `feature/067-seance-en-cours-chiffres-prise-actions` (comparée à `origin/integration/024-etape2`). Stratégie : relecture du diff (aucun ViewModel, modèle, rappel ni notification touché ; garde-fou 061 sans exception pour `feature/live/`) ; Robolectric graphisme natif à 360 dp, 100 % et 200 %, sur tous les états (attente, prise due avec « +N en attente », pause, rappels dégradés, « prête », libellés très longs, retard > 1 h) ; captures du développeur regardées (clair, sombre, 200 %) ; test de rangée relancé à 384 et 411 dp.
+
+Libellés modifiés (clés inchangées) : « EN COURS » → « En cours », « EN PAUSE · 3:10 » → « En pause · 3:10 », « PRÊTE » → « Prête » ; Q-ST07, Q-ST08, Q-ST13, Q-ST14 mis à jour. Espace insécable entre nombre et unité (« 25 g glucides », « Maintiens 1 s »).
+
+| ID | Vérification | Moyen | Résultat (02/12/2026) |
+|---|---|---|---|
+| Q-067-1 | CA1 : chrono « 9:59:30 » ≥ 64 sp (78 mesuré), compte à rebours « −21:10 » ≥ 56 sp (70), dans les bords, 360 dp 100 % ; « −1:05:00 » réduit mais ≥ 48 sp | `LiveSessionJScreenTest` (dév.) | OK |
+| Q-067-2 | CA1 à 200 % : chiffres géants plafonnés à 100 % de police, sur une ligne et dans l'écran (« 1:05:00 », « −45:00 », « 9:59:00 », « −8:39:00 ») | `LiveSessionJLargeFontQaTest` (QA) | OK |
+| Q-067-3 | CA2 : « Pris » / « Sauté » mêmes bornes appui maintenu, ≥ 72 dp, sans chevauchement | `LiveSessionJScreenTest` (dév.) | OK |
+| Q-067-4 | CA2 : prise due → 88 dp (ticket 037), même rangée, écart 8 dp ; en attente ≥ 72 dp | `LiveSessionJLayoutQaTest` (QA) | OK |
+| Q-067-5 | CA3 : « Terminer » appui d'1 s, appui court = aide ; « Annuler » 5 s (Pris et Sauté) ; code de `HoldToFinish` et du message identique à avant (seuls styles et jetons changent) | `LiveSessionScreenTest`, `LiveSessionUndoQaTest`, relecture | OK |
+| Q-067-6 | CA4 : fond noir et palette fixe en thème clair (palette fixe aussi donnée à `MaterialTheme` : message « Annuler » sombre) ; contrastes des nouvelles paires (pastille pause, « +N en attente », bandeau corail, chrono à 60 %) | `LiveSessionBackgroundTest`, `ThemeContrastTest`, captures clair | OK |
+| Q-067-7 | CA5 : aucune animation infinie dans `feature/live/` (relecture : aucune `InfiniteTransition` ni `repeatable`) ; écran au repos sans avancer l'horloge ; l'anneau de « Terminer » ne tourne que pendant l'appui | `LiveSessionJScreenTest`, relecture | OK |
+| Q-067-8 | CA6 : pause (pastille jaune « En pause · 3:10 », chrono à 60 %, « Reprendre » citron, « Rappels suspendus »), rappels dégradés (bandeau corail en haut, « Vérifier »), « prête » (« Prête » ambre, « Démarrer » citron) ; SEC-1 à SEC-12 | `LiveSessionScreenTest`, `LiveReadyScreenTest`, `LiveDueCardScreenTest`, captures | OK |
+| Q-067-9 | §3.9 : rangée Pause / Prises / Terminer sur une rangée de 56 dp, écart 8, à 100 % sur 360 dp | `LiveSessionJLayoutQaTest` (QA) | OK en séance ; **BUG-113** en pause (« Reprendre » trop large, la rangée s'empile ; tient à 384 et 411 dp) |
+| Q-067-10 | CA7 / garde-fou 061 : aucune taille en `sp`, `dp` littéral ni couleur en dur dans `feature/live/` ; exception retirée | `VisualTokensGuardTest`, `grep` | OK |
+| Q-067-11 | BUG-100 : 200 %, 360 dp, aucun mot coupé (test réactivé) ; en plus : prise due + 2 en attente, libellé de 70 caractères, nom de séance long, pause, rappels dégradés (clair), « prête » : texte entier, cibles ≥ 48 dp dans l'écran | `ThemeJTextOverflowQaTest`, `LiveSessionJLargeFontQaTest` (QA) | OK |
+| Q-067-12 | `ui/theme/Type.kt` : deux `TextUnit` (`displayChronoMinSize`, `displayCountdownMinSize`) ajoutés à `FuelTextStyles`, hors de la table `all` ; aucun style existant modifié | relecture | OK (hors périmètre strict, justifié : sinon une taille en `sp` dans `feature/`) |
+| Q-067-13 | Tutoiement (« Maintiens 1 s », « Appuie sur Démarrer »), aucune mention d'IA | lecture | OK |
+| Q-067-14 | `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` | Gradle | voir 55.1 |
+
+### 55.1 Mesures, remarques et non vérifié
+- Plafond de police à 100 % pour les seuls chiffres géants : accepté. Ils font 56 à 78 sp, plus que tout texte courant agrandi à 200 % (16 sp × 2 = 32 sp) ; sans plafond ils ne tiendraient pas sur 360 dp. Une police réduite (85 %) les réduit encore (chrono 66 sp, compte à rebours 59,5 sp : toujours au-dessus de CA1).
+- Mode « prête » : cumuls « 0 / 0 g ✓ OK » (cibles nulles à 0:00) : comportement du 040, inchangé par le 067 ; la refonte des cumuls est au 068.
+- Libellé du produit sans limite de lignes (avant : 2 lignes max) : un libellé très long allonge la carte mais reste entier.
+- Non vérifié (téléphone) : essai dehors (plein soleil, gants), appui long réel sur « Terminer », vibration, rendu de la police Flex sur le S25 ; accord du porteur à noter dans la fiche avant le merge.
+
+## 56. Accueil J (1/2) : titre en phrase et bloc héros (063) — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `9808d54` de `feature/063-accueil-titre-et-bloc-heros` (PR #82). Stratégie : modèle pur `HomeHeadlineModel` en JVM (cas limites de minuit, changements d'heure, hors ligne, chargement, fusion appli / Intervals.icu) ; haut de l'accueil sous Robolectric à 360 dp avec rendu natif du texte (`GraphicsMode.NATIVE`) : mots coupés, textes rognés (ligne en « … », fin non affichée, ligne plus large que le texte), cibles ≥ 48 dp en zone tactile réelle, hors écran, pour 7 variantes × clair / sombre × 100 % / 200 % ; contrastes calculés sur les palettes.
+
+Tests modifiés par le développeur (raison vérifiée) : `home_title` remplacé par l'étiquette stable `HomeTestTags.HEADLINE` (`waitForHome()`), carte « Séance en cours » remplacée par le bandeau (description « Ouvrir la séance en cours : … » gardée, durée écoulée et pause vérifiées), `AccessibilityAuditTest` passe par « Voir le plan » puis « Horaires des prises ». Aucun test retiré, aucun comportement perdu : reprise de la séance en cours, démarrage (040), suppression avec confirmation (023), séance Intervals.icu non enregistrée (calcul direct, 022). Les anciens tests de cartes (`HomePlannedCard*`, `PlannedStepButtons*`) portent désormais sur les séances **hors héros** (départ en 1970 : jamais au héros, D2), toujours affichées en carte jusqu'au 064. Q-LS16 et Q-ST08 (§ plus haut) parlent de la « carte Séance en cours » : c'est le bandeau ambre depuis le 063.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-063-1 | CA1 : jour, heure, sport, durée ; aujourd'hui, demain, jour de la semaine, date, chaque sport, sport inconnu, deux séances le même jour, en cours, aucune ; minuit, changements d'heure | `HomeHeadlineModelTest` (dév., 20 cas), `HomeHeroBlockTest` | OK |
+| Q-063-2 | R1 à R6 (décisions du PO) | `HomeHeadlineModelTest` (dév.) | OK |
+| Q-063-3 | Minuit pile (23:59:59.999 → 00:00) ; J+7 « Mardi 8 déc. » / « mardi 8 déc. » et compte en jours ; départ à la minute même ⇒ « C'est l'heure » (`Late(0)`) ; nuit du passage à l'heure d'hiver : séance du 26/10 à 00:30 vue le 25 à 23:45 ⇒ « Demain », « dans 45 min » | `HomeHeadlineModelQaTest` (QA) | OK |
+| Q-063-4 | Hors ligne / en erreur : la dernière liste Intervals.icu nourrit le héros ; « chargement » seulement si aucune séance de l'appli, connecté et première liste en cours (pas au rafraîchissement, pas sans clé) | `HomeHeadlineModelQaTest` (QA) | OK |
+| Q-063-5 | Séance en pause prioritaire sur une séance Intervals.icu due et une séance de l'appli, sans ligne « Et 1 autre » ; autres séances du jour : appli + Intervals.icu mélangées, séance Intervals.icu liée comptée une fois ; séance `DONE` jamais candidate ; séance de 23:00 à 02:00 : au héros jusqu'à minuit seulement (D2 « jamais un jour passé ») | `HomeHeadlineModelQaTest` (QA) | OK |
+| Q-063-6 | Séance Intervals.icu **sans heure** (09:00 par défaut) : compte à rebours et « Prévue il y a 30 min » calculés sur 09:00, sortie du héros à 10:00 | test jetable sur `HomeHeadlineModel` | **BUG-115** |
+| Q-063-7 | CA2 : trois besoins dans leur forme, mot dessous, unité plus petite ; en lignes à 200 % | `HomeHeroBlockTest`, captures | OK |
+| Q-063-8 | CA3 : paire selon l'étape (ravito, horaires, prête ; horaires à recalculer ⇒ « Caler les horaires » + pastille jaune) ; tests du 047 verts | `HomeHeroBlockTest`, `PlannedStepButtonsTest` | OK |
+| Q-063-9 | CA4 : menu « ⋮ » 48 dp, « Modifier la séance » et « Supprimer » ; confirmation de suppression ; à 200 % le menu s'ouvre, entrées ≥ 48 dp et entières | `HomeHeroBlockTest`, `HomeHeroQaTest` (QA) | OK |
+| Q-063-10 | CA5 : bandeau ambre « Séance en cours · 1:12 » / « Séance en pause · 1:00 » (hors pauses), « Reprendre » ouvre la séance | `HomeLiveCardTest`, `HomeStartFlowQaTest` | OK |
+| Q-063-11 | CA6 : 360 dp, police 100 % et 200 %, clair et sombre, variantes prête, ravito, horaires à recalculer, Intervals.icu à compléter (nom long, sport inconnu), en pause (nom long), aucune séance, trail 10 h 30 + « Et 2 autres séances samedi » : aucun mot coupé, aucun texte rogné, cibles ≥ 48 dp, rien hors écran (titre, héros, bandeau) | `HomeHeroQaTest` (QA) | OK |
+| Q-063-12 | Contrastes AA clair / sombre : titre (`accentText`, `onSurface` sur fond), « Et 1 autre séance », sous-titre sur carte et sur le haut du dégradé sombre, bandeau ambre, « Supprimer » du menu ; icône du sport ≥ 3:1 | `HomeHeroQaTest` (QA) | OK |
+| Q-063-13 | CA7 : `HomeViewModel` : une ligne (`intakeCount` = taille des prises déjà lues avec la séance, aucune requête de plus) ; aucun dépôt touché ; garde-fou 061 vert, exception `PlanPreview.kt` retirée | lecture, `VisualTokensGuardTest` | OK |
+| Q-063-14 | `FuelApp.kt` : deux changements (titre de l'onglet Accueil sur `tab_home`, champ `titleRes` jamais lu ; `onNewSession` de l'état vide) | lecture | OK |
+| Q-063-15 | Kit : `ActionPair` (descriptions facultatives, libellé toujours trouvable), `SegmentedBlock` + `SegmentTone.Ravito` | `KitHomeHeroTest` (dév.) | OK |
+| Q-063-16 | Fusion d'essai avec 065 (PR #81) : **aucun conflit textuel** mais deux `SegmentedBlock` (065 vers la ligne 152, 063 vers la ligne 209) ; la fusion compile (surcharges) ; les 3 appels du 065 sont compatibles avec la version du 063 (sur-ensemble, `tone = Card` par défaut = même surface) | git, `:app:compileDebugKotlin`, fusion annulée | à faire à la fusion : **supprimer la version du 065** |
+| Q-063-17 | Prescrire, pas contrôler ; tutoiement ; pas de jugement (« Prévue il y a… », fait) ; aucune mention d'IA | lecture | OK |
+| Q-063-18 | Lint : 4 nouvelles `UnusedResources` (`home_live_title`, `home_live_running`, `home_live_paused`, `home_live_open` dans `strings_live.xml`, fichier du 067) | lint | à retirer au 080 (noté dans la fiche du dév.) |
+| Q-063-19 | `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` | Gradle | OK (appli 1 300 tests, 69 ignorés ; données 158 ; moteur 439 ; 0 échec) |
+
+### 56.1 Non vérifié, à suivre
+- S25 : lecture en plein soleil du bloc héros et du bandeau ambre ; minute qui avance (compte à rebours) écran ouvert ; menu « ⋮ » au doigt ; « Reprendre » après une vraie séance ; accord du porteur à noter dans la fiche.
+- 064 : vignette Intervals.icu « À compléter » rognée (« … ») à 200 % sur 360 dp dans « Séances à venir » (préexistant, hors 063) ; la vignette de la séance du héros reste aussi dans le bandeau.
+
+## 57. Résultat et détail du calcul (065) — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `3c3b2cb` de `feature/065-resultat-et-detail-du-calcul` (PR #81). Stratégie : relecture du diff contre `integration/024-etape2`, comparaison ligne à ligne du commit de déplacement, tests Compose sur 360 × 780 dp, rendu natif du texte (`GraphicsMode.NATIVE`) pour les cas limites (16 h, 42 °C, 90 % d'humidité, sueur forte, 110 kg, nom de séance Intervals.icu de 85 caractères), police à 100 % et 200 %, clair et sombre.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-065-1 | Commit `3edaa59` = déplacement pur : lignes retirées de `NewSessionScreens.kt` et ajoutées à `ResultScreens.kt` identiques (au retrait près), seuls changements : `private` → `internal` de `MessageCard` et `BottomAction`, en-tête et imports ; `NewSessionScreens.kt` non touché ensuite | `git show`, comparaison triée | OK |
+| Q-065-2 | Kit : `SubScreen(floatingAction)` sans double marge (`MainScaffold` consomme ses encarts, `FloatingBottomAction` applique `navigationBars ∪ ime`, pas d'`imePadding` sur le contenu) ; `SegmentedBlock` = `SegmentSurface` public ; `NutrientBadge(showName = false)` : défaut `true`, aucun appel existant modifié | lecture, `KitResultAdditionsTest` (dév.) | OK |
+| Q-065-3 | Textes de santé : aucun fichier `strings_engine.xml` modifié ; avertissements affichés mot pour mot (`code.text`), seule la puce « • » disparaît | `ResultScreenQaTest` « health warnings keep their engine text », `git diff` | OK |
+| Q-065-4 | CA1 : trois besoins et trois totaux au-dessus de l'action, manuel, Intervals.icu + chaleur (dév.), et nom Intervals.icu très long + météo connue + « Horaires à recalculer » (QA) | `ResultScreenTest`, `ResultScreenQaTest` | OK |
+| Q-065-5 | CA2 : unité plus petite que le chiffre (forme et total) ; fleur seul aplat citron hors bouton (arche et gemme en tonal) | `ResultScreenTest`, captures | OK |
+| Q-065-6 | CA3 : avertissement entre le totem et le conseil, icône + texte | `ResultScreenTest` | OK ; sur le résultat Intervals.icu, il passe sous le pli alors qu'il était avant les chiffres (022) → **BUG-117** |
+| Q-065-7 | CA4 : à 200 %, forme de 36 dp et valeurs en lignes ; aucun texte tronqué, débordant ou coupé au milieu d'un mot, résultat Intervals.icu extrême | `ResultScreenTest`, `ResultScreenQaTest`, `ThemeJTextOverflowQaTest` | OK |
+| Q-065-8 | Valeurs extrêmes à 100 % (« 16 h », totaux à 5 chiffres, réduction automatique du total), clair et sombre : aucun texte abîmé | `ResultScreenQaTest` | OK |
+| Q-065-9 | CA5 : détail à 200 % (calcul à la puissance, 16 h) : « Travail mécaniq\|ue par heure », « Minimu\|m d'eau », « Minim\|um de sodium » coupés au milieu du mot : la règle du kit (`SegmentRow`) gardait la valeur à droite dès qu'il restait 96 dp au libellé | `ResultScreenQaTest` « detail of a power calculation at 200 percent » | **corrigé en QA** : la place minimale du libellé est le maximum de 96 dp et de son mot le plus long (`minIntrinsicWidth`), sinon la valeur passe dessous ; test rouge avant, vert après ; tests du kit verts |
+| Q-065-10 | CA5 : valeurs alignées à droite, chiffres tabulaires (`figureXSmall`), à 100 % ; détail à 100 % sans défaut de texte | `ResultScreenTest`, `ResultScreenQaTest` | OK |
+| Q-065-11 | CA6 : enregistrer, « Modifier » (formulaire pré-rempli, `editParameters`, aussi en saisie manuelle), « Composer le ravito » une fois enregistrée, lien vers le détail, enregistrement en cours ⇒ deux actions désactivées ; parcours existants | `ResultScreenTest`, `NewSessionFlowTest`, `IntervalsDirectResultTest`, `SessionEditScreenTest`, `Calculating*Test` | OK |
+| Q-065-12 | « Après l'effort » et hypothèses déplacés vers le détail : rien de perdu (récupération, hypothèses, méthode, version du moteur au détail ; conditions retenues et « Ce sont des estimations… » restent au résultat) ; un appui de plus pour la récupération | lecture, `ResultScreenTest` CA5 | OK, hypothèse 2 à valider par le PO |
+| Q-065-13 | Avertissements en `Safety` : `EXPECTED_LOSS_ABOVE_TARGET` (risque réel) pertinent ; `WATER_LIMITED_BY_SWEAT_LOSS` est un garde-fou informatif (« l'eau conseillée ne dépasse jamais ta perte… ») : le corail peut inquiéter à tort ; `HEAT_STRESS` (malaise, vertiges) reste en `Warning` par la spec | lecture, `ResultScreenModelTest` | à trancher par le PO (hypothèse 1) |
+| Q-065-14 | Nom de séance Intervals.icu en titre **et** dans le bandeau de source | captures | **BUG-118** (mineur) |
+| Q-065-15 | Cibles ≥ 48 dp (paire, lien, retour) ; contrastes : jetons du kit déjà mesurés (056, 058, 059), aucune couleur en dur dans `feature/` (garde-fou 061 vert) | `ResultScreenTest`, `VisualTokensGuard*` | OK (pas de mesure de contraste propre à l'écran) |
+| Q-065-16 | Lint : 12 chaînes devenues inutilisées (`result_per_hour_*`, `result_total_*`, `result_how`, `detail_hydration`…), nettoyage prévu au 080 | lint | avertissements, acceptés |
+
+Suite complète verte : appli 1 284 tests (73 ignorés : captures sans `FUEL_CAPTURES_DIR`), données 158 (1 ignoré), moteur 439 ; 0 échec ; `spotlessCheck`, `lintDebug`, `assembleDebug` OK.
+
+### 57.1 Non vérifié, à suivre
+- S25 : lecture du totem en plein soleil, dégradé et ombre de la paire flottante, retour système depuis le détail, clavier sans objet (aucun champ).
+- Fusion avec les autres tickets d'écran qui modifient `SegmentedGroup.kt` ou `SubScreen.kt` (`floatingAction`) : conflits possibles, le premier mergé gagne.
+
+## 58. Composer le ravito en direction J (066) — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `bccf9cd` de `feature/066-composer-le-ravito` (relue contre la branche du 065, qu'elle intègre). Stratégie : modèle pur `FuelingGaugeModel` relu contre le moteur (`GaugeStatus`, `gaugeDecimals`, cible 0, `BY_THIRST`) ; écran sur un petit téléphone (360 × 640 dp), graphisme natif (mesure réelle de Google Sans Flex), plan chargé (nom de produit très long, 4 500 mL de boisson, au-dessus de la cible, avertissements) ; police de 100 à 200 % par `LocalDensity`.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-066-1 | Phrase d'état : manque, de trop, dans la cible, décimales M5, cible arrondie, plan vide, soif, écart trop petit, épinglage selon la police | `FuelingGaugeModelTest` (dév.) | OK |
+| Q-066-2 | Plan vide : `EmptyState` et « Manque 90 g » ; « + » ⇒ jauges à jour ; jauges et bouton visibles après défilement ; 200 % en lignes ; avertissements sous le plan + rappel | `FuelingJScreenTest` (dév.) | OK |
+| Q-066-3 | Libellé renommé `fueling_plan_empty` ⇒ `fueling_j_plan_empty` | `FuelingScreenTest` | OK |
+| QA-066-01 | 100, 110, 130 % sur 360 dp : aucun texte coupé, tronqué ni débordant | `FuelingJQaTest` (QA) | OK |
+| QA-066-01b | 200 % sur 360 dp : idem | `FuelingJQaTest` (QA, ignoré) | **KO : BUG-120** (noms coupés dans la bibliothèque) et BUG-119 |
+| QA-066-02 | Toutes les cibles cliquables ≥ 48 × 48 dp à 100 % (taille de mise en page, non rognée) | `FuelingJQaTest` (QA) | OK |
+| QA-066-02b | Idem à 200 % | `FuelingJQaTest` (QA, ignoré) | **KO : BUG-119** (« + » du bidon à 16 dp) |
+| QA-066-03 | Eau au-dessus : description « Au-dessus de la cible » + « … de trop », phrase affichée (CA1, CA3) | `FuelingJQaTest` (QA) | OK |
+| QA-066-04 | Jauges épinglées sur 360 × 640 dp : place laissée au plan ≥ 130 dp (une ligne) — mesuré 250 dp à 100 %, 219 dp à 110 % | `FuelingJQaTest` (QA) | OK |
+| QA-066-05 | Retour **système** avec un plan non enregistré ⇒ confirmation, l'écran reste (CA7) ; flèche : `FuelingResetQaTest` | `FuelingJQaTest` (QA) | OK |
+| Q-066-4 | Remarque de la QA du 056 (sens des couleurs des jauges) | lecture, captures | corrigée |
+| Q-066-5 | Doublon du kit avec le 073 (ligne à contenu libre) | lecture, fusion d’essai (`git merge-tree`) avec `feature/073-produits-liste` | unifié en QA (surcharge `SegmentedItem` du 073 reprise à l’identique) : `SegmentedGroup.kt` fusionne sans conflit, une seule copie ; seul conflit : `docs/tests.md` (sections ajoutées en fin, trivial) |
+| Q-066-6 | QA-NS04 instable en suite complète | requête Room ralentie de 400 ms : échec reproduit ; test corrigé (attente de la sélection) | corrigé (test fautif) |
+| Q-066-7 | Garde-fou 061, spotless, lint, suites app (1 300 tests, 76 ignorés, 0 échec), data, engine, assemble | Gradle | OK |
+
+### 58.1 Non vérifié, à suivre
+- S25 : délai réel « + » ⇒ jauges (< 300 ms), appui long, état vert « Dans la cible » (absent des captures), jauges épinglées pendant le défilement et avec le clavier (dialogue du nom d'un modèle), séparation visuelle entre jauges épinglées et contenu défilant.
+- Réactiver QA-066-01b et QA-066-02b après BUG-119 et BUG-120.
+
+## 59. Horaires des prises J (1/2) : écran, intervalle, liste (069) — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `325d7c7` de `feature/069-horaires-ecran-et-liste` (PR #85). Stratégie : tests Compose sans état sur `ScheduleContent` avec l'état réaliste `TimelineFixtures` (3 h de vélo, 7 prises, 2 bidons) ; recréation de l'écran par `StateRestorationTester` ; police 200 % sur 360 dp en rendu natif (`GraphicsMode.NATIVE`), clair et sombre ; captures du développeur (clair, sombre, 100 %, 200 %).
+
+Tests modifiés par le développeur (raison vérifiée) : `ScheduleScreenTest`, `ScheduleTimelineScreenTest` et `ScheduleTimelineQaTest` (fichiers du 070) ajoutent seulement le clic sur « Supprimer la prise » de la nouvelle confirmation ; l'avertissement du moteur est cherché en `substring` car il est regroupé dans le bloc « À savoir ». Légitime, aucun comportement perdu, aucun test retiré.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-069-1 | CA1 : nombre de prises du titre = points de la frise = lignes de la liste ; sous-titre départ / fin ; « Aucune prise sur 3 h 00 » à zéro | `ScheduleScreenJTest` (dév.) | OK (accueil : pas encore de compteur, à compléter au 063) |
+| Q-069-2 | CA2 : « Déplacer » et « Supprimer » de chaque prise ≥ 48 × 48 dp, actifs, en vue Liste ; rythme « Boire toutes les 10 / 15 / 20 min » ≥ 48 dp et rappel `onRhythm` | `ScheduleScreenJTest` (dév.), `ScheduleScreenJQaTest` (QA) | OK |
+| Q-069-3 | CA3 : heure de course (`figureSmall`) et « à 10:10 » pour chaque prise ; description complète de la ligne conservée | `ScheduleScreenJTest`, `ScheduleScreenTest` | OK |
+| Q-069-4 | CA4 : « Supprimer » en `Danger` (contour corail), confirmation « Supprimer cette prise ? », « Annuler » garde la prise ; aussi depuis la carte de la frise ; ambre absent de l'écran hors frise (`InfoBlock Warning` = jaune « sous la cible », pas le `tertiary`) | `ScheduleScreenJTest`, tests de la frise, lecture | OK |
+| Q-069-5 | CA5 : recalcul direct sans retouche ; confirmé après un déplacement, une suppression confirmée, ou des horaires relus d'un enregistrement | `ScheduleScreenJTest` (dév.), `ScheduleScreenJQaTest` (QA) | OK |
+| Q-069-6 | CA5 : la marque « retouché à la main » survit à la recréation de l'écran (rotation, mort du processus : `rememberSaveable`) | `ScheduleScreenJQaTest` (QA) | OK : l'hypothèse de la fiche (« perdu si le système tue le processus ») est trop prudente |
+| Q-069-7 | CA5 : retour avec modifications ⇒ « Quitter sans enregistrer ? », sans modification ⇒ sortie directe | `ScheduleScreenTest`, `ScheduleBackProtectionTest` | OK |
+| Q-069-8 | CA6 : 200 %, 360 dp, clair : heures et apports entiers, aucun mot coupé, aucune unité séparée de son nombre, police réellement agrandie | `ScheduleScreenJTest` (dév.) | OK après correction QA du test : l'expression `"^(g|mL|mg|min|h)\b"` contenait un retour arrière (chaîne non brute), le contrôle des unités ne vérifiait rien |
+| Q-069-9 | CA6 : 200 %, 360 dp, **sombre**, écran entier en vue Liste (intervalle, totaux, prises, hydratation) : aucune ellipse, aucun texte plus large que son nœud, aucun mot coupé ni unité orpheline | `ScheduleScreenJQaTest` (QA) | OK |
+| Q-069-10 | « Démarrer la séance » en bouton géant (≥ 56 dp) une fois enregistré, sans « Enregistrer » ; inactif avec message tant que 015 n'est pas branché | `ScheduleScreenJQaTest` (QA), `ScheduleScreenTest` | OK |
+| Q-069-11 | Lecture seule (séance en cours) : bloc « Séance en cours… », liste complète, ni intervalle, ni Déplacer / Supprimer / Ajouter / Recalculer / Enregistrer / Démarrer, ni choix du rythme | `ScheduleScreenJTest` (dév.), lecture, capture | OK |
+| Q-069-12 | Compteur d'intervalle ±5 min, bornes du moteur, valeur hors pas ramenée au multiple voisin ; « Horaires à recalculer » (même règle que l'accueil) ; état vide avec action | `ScheduleIntervalStepsTest`, `ScheduleScreenJTest` (dév.) | OK |
+| Q-069-13 | Pastilles des produits à la forme du nutriment principal (liste : surcharge `ProductSnapshot` → `mainNutrient` ; dialogue d'ajout : `nutrient = snapshot.mainNutrient`) | lecture, captures | OK |
+| Q-069-14 | Espaces insécables nombre / unité | lecture | corrigé en QA : « Bidon / Flasque N (500 mL) » n'en avait pas |
+| Q-069-15 | Garde-fou 061, aucun ViewModel / moteur / donnée modifié, fichiers dans le périmètre (`ScheduleScreens.kt`, textes, tests) | `VisualTokensGuard*`, `git diff` | OK |
+
+### 59.1 Notes de revue
+- **Action flottante** : l'écran enveloppe `SubScreen` dans `FloatingBottomAction` et consomme `WindowInsets.ime` pour le contenu, ce qui annule `imePadding` de `SubScreen` : **pas de double marge** aujourd'hui (et aucun champ de saisie sur l'écran principal : les champs sont dans des dialogues). À la fusion du 065 (`SubScreen(floatingAction = …)`) : basculer sur ce paramètre et **retirer** l'enveloppe et le `consumeWindowInsets`, sinon double marge clavier et double dégradé.
+- **Recalcul refusé par le moteur** (ex. trop de prises) après une confirmation : la marque « retouché » est remise à zéro alors que les horaires retouchés restent ; un recalcul suivant ne redemande pas. L'utilisateur a déjà accepté de les perdre : sans gravité, noté.
+- **Boîte « Quitter sans enregistrer ? »** : « Quitter » est désormais en `Danger` (contour corail), « Annuler » en texte. BUG-112 demande que l'action destructrice ne soit pas mise en avant sur les autres écrans : harmoniser au moment du BUG-112 (décision PO / designer).
+- **Piège Robolectric (pour les tickets suivants)** : avec `@Config(qualifiers = "w360dp-h800dp")` en rendu par défaut (mesures de texte factices), un `AlertDialog` contenant un champ de texte ne devient jamais « au repos » (`waitForIdle` sans fin). Garder les tests de dialogue à champ sur la configuration par défaut ; les tests 200 % / 360 dp en `GraphicsMode.NATIVE`.
+- **Mesure du texte rogné** : pour un texte centré (`TextAlign.Center`, compteur « 20 min »), `getLineRight` est exprimé dans la largeur offerte et non dans celle du nœud ; comparer la **largeur** de la ligne (`right − left`) à celle du nœud.
+
+### 59.2 Non vérifié, à suivre
+- S25 : compteur ±5 au doigt (appui long qui répète), « Recalculer » avec confirmation après un déplacement, « Supprimer » confirmé depuis la liste et la frise, geste retour avec modifications, lecture seule depuis « Prises » d'une séance démarrée ; dégradé et ombre de l'action flottante. Accord du porteur à noter dans la fiche.
+- Frise à 200 % (« Supprim/er » coupé, heures qui se chevauchent) : relève du 070 (bascule en Liste au-delà de 130 %) ; la vue Liste, elle, est propre à 200 % (Q-069-9).
+- « Ajouter » sur la rangée Frise / Liste (§3.8) : au 070.
+
+## 60. Historique J : liste et fiche (071) — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `940f698` de `feature/071-historique-liste-et-fiche` (PR #84). Stratégie : modèle pur `RecordComparisonModel` relu contre les décisions du PO (D1 à D4) et testé aux bornes ; écrans sous Robolectric (360 × 780 et 360 × 2400), rendu natif du texte (`GraphicsMode.NATIVE`) à 200 % pour mesurer les mots réellement coupés ; captures avant / après du développeur relues (clair, sombre, 100 et 200 %). Tests QA : `HistoryJQaTest` (15 actifs, 2 ignorés avec référence de bug).
+
+Libellés renommés (« Ajoute ton ressenti », « Rien sur cette période », description « Modifier le ressenti » du lien « Modifier », description de jauge à la place de « Prévu / Réalisé ») : tests mis à jour, aucun retiré, aucun comportement perdu. Anciennes chaînes laissées dans `strings_history.xml` (fichier partagé avec le 072) : à nettoyer au 080.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-071-1 | CA1 : ligne entière cliquable ≥ 56 dp, ouvre la fiche ; ressenti en mots | `HistoryJScreensTest` (dév.) | OK |
+| Q-071-2 | CA2 : coche + couleur sur le filtre actif ; filtres gardés (SavedStateHandle inchangé) ; « Sport : Tous » / « Période : 1 an » lus | `HistoryJScreensTest`, `HistoryViewModelTest`, `NavigationShellQaTest` | OK |
+| Q-071-3 | CA3 : barre flottante de 120 dp simulée, 8 lignes, défilement au bout : bas de la dernière ligne ≤ haut de la barre | `HistoryJQaTest` (QA) | OK |
+| Q-071-4 | CA4 : 360 × 780, 100 % : les trois jauges **entières** dans l'écran sans défiler (bornes, pas seulement « affichées ») ; « dont ≈ … estimés » écrit | `HistoryJQaTest` (QA), `HistoryJScreensTest` | OK |
+| Q-071-5 | CA5 : « Supprimer » demande confirmation ; « Replanifier » et « Enregistrer comme faite » ≥ 56 dp ; description « Replanifier la séance : … » ; parcours 053 (calendrier, heure, refus des départs passés, Intervals) vert | `HistoryJScreensTest`, `HistoryQaScreensTest`, `ReplanScreenTest`, `ReplanViewModelTest`, `HistoryJQaTest` | OK |
+| Q-071-6 | CA6, R1 à R4, R6 : bornes incluses, sodium − 20 / + 10 %, eau comparée à 10 mL près, « À la soif » sans flèche, « Non prévu », plus courte à 89 % et pas à 90 % ; tolérance lue dans `paramsJson` (défauts si illisible) | `RecordComparisonModelTest` (dév.) | OK |
+| Q-071-7 | R5 : aucun « cible », « trop », « pas assez », « bien » dans `strings_history_j.xml` ; lecture des autres chaînes de la fiche (`strings_history.xml`) : aucune non plus | `HistoryJScreensTest`, lecture | OK |
+| Q-071-8 | Cas limites du modèle : NaN, négatifs ⇒ « Non prévu » ; 12 000 / 9 000 mL ⇒ « 3 000 mL de moins » ; prévu de 4 mL (affiché 0) ⇒ « Non prévu » ou « hors plan » ; séance interrompue ⇒ fin inconnue, jamais « plus courte » | `HistoryJQaTest` (QA) | OK |
+| Q-071-9 | CA7 : 200 %, jauges en lignes, aucune valeur tronquée ; ultra de 16 h (milliers, 40 caractères, tous les symptômes, note longue), à la soif, interrompue, pas démarrée, replanification, filtres sans résultat : aucun mot coupé | `HistoryJQaTest` (QA), `HistoryJScreensTest` | OK sauf Q-071-10 et Q-071-11 |
+| Q-071-10 | Liste à 200 % : pastille « Interrompue » coupée « Interrompu\|e » | `HistoryJQaTest` (ignoré) | **BUG-123** |
+| Q-071-11 | Fiche à 200 % : nom de prise coupé (« Barre amand\|e ») quand la pastille « Marquer pris » est à droite (régression du 071) | `HistoryJQaTest` (ignoré) | **BUG-124** |
+| Q-071-12 | Mini-jauge d'une séance sans glucides prévus (« Non prévu ») : flèche « en dessous » dessinée, contraste ≈ 1,3:1 | lecture + capture QA | **BUG-123** |
+| Q-071-13 | Contrastes AA clair et sombre : pastille « Pris » (`inTarget` sur `inTargetContainer`), « Marquer pris » (`onContainerAccent` sur `primaryContainer`) ≥ 4,5 ; flèche de la mini-jauge ≥ 3 sur les états colorés | `HistoryJQaTest` (QA) | OK |
+| Q-071-14 | Attente ajoutée dans `NavigationShellQaTest` (filtre « 1 an ») : `waitUntil` sur l'option sélectionnée après le clic (l'état revient du ViewModel après la requête Room) ; les deux retours suivants lisent l'état déjà en mémoire du ViewModel gardé (`saveState`), sans attente nécessaire ; « Tout » n'existe que dans l'historique | lecture, test vert | OK, suffisant |
+| Q-071-15 | Kit : `ChoiceOption.description`, `ActionPair.primaryDescription`/`secondaryDescription`, `ShapeGauge.targetValue` nullable, `SegmentedBlock` : rétrocompatibles ; conflit avec 063 et 065 (voir la fiche, « Revue + QA ») | lecture, `git diff` | à fusionner à la main |
+
+### 60.1 Non vérifié, à suivre
+- S25 : lisibilité en plein soleil de la mini-jauge fleur (24 dp), défilement des filtres au pouce, calendrier de replanification réel, « Enregistrer comme faite » puis correction des prises ; accord du porteur à noter dans la fiche.
+- Phrase de bilan vide si aucun nutriment n'est compté alors qu'un plan existe (prises sans glucides, eau ni sodium) : un `Text("")` est posé ; cas quasi impossible, sans effet visible.
+
+## 61. Produits J (1/2) : liste (073) — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `d0e3b8b` de `feature/073-produits-liste`, comparée à `origin/integration/024-etape2`. Stratégie : tests du développeur relus, rendu natif du texte (`GraphicsMode.NATIVE`) à 200 % sur 360 dp, ajout de `ProductListQaTest` (dialogue du choix du type à 200 %, contrastes), suite complète, comparaison avec le worktree du 066 (ravito) qui partage le choix du type.
+
+Tests modifiés (raison vérifiée) : `products_add` retiré ⇒ les tests qui attendaient le bouton attendent `products_intro`, l'audit d'accessibilité ouvre le choix par le « + » (`nav_add_product`), `ProductsScreenTest` (029 CA3) passe par « Crée ton premier produit » ; l'ouverture par le « + » reste couverte par `FuelAppTest`, `NavigationShellTest`, `NavigationShellQaTest` (QA-NS03). `products_favorite_label` ⇒ `products_favorite_add` / `_remove` (le test de bascule vérifie maintenant aussi le changement de description). Aucun test retiré, aucun comportement utile perdu.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-073-1 | CA1 : étoile pleine + « Retirer des favoris : X », vide + « Ajouter aux favoris : X », bascule, cible ≥ 48 dp, pas d'étoile sur un modèle | `ProductListScreenTest`, `ProductsScreenTest` | OK |
+| Q-073-2 | CA2 : deux gels distincts par le nom (sans limite de lignes), « type · précision », valeurs, stock | `ProductListScreenTest` | OK |
+| Q-073-3 | CA3 : liste à 200 %, 360 dp : aucun texte tronqué, débordant ou coupé dans un mot ; valeurs entières (espace insécable avant l'unité, milliers insécables) | `ProductListScreenTest`, `ProductListValuesTest` | OK |
+| Q-073-4 | CA4 : dernière ligne au-dessus de la marge de la barre flottante | `ProductListScreenTest` | OK |
+| Q-073-5 | CA5 : création par type, copie d'un modèle, ouverture, stock (049), pastilles (059), navigation | `ProductsScreenTest`, `ProductStockScreenTest`, `ProductIconQaTest`, `ProductDuplicateNavigationTest`, `FuelAppTest`, `NavigationShell*`, `AccessibilityAuditTest` | OK |
+| QA-PL01 | Choix du type à 200 %, 360 dp, clair et sombre : police réellement agrandie dans le dialogue, aucun texte coupé, tronqué ou débordant (garde-fou : les textes du dialogue sont bien mesurés) | `ProductListQaTest` (QA) | OK |
+| QA-PL02 | Choix du type à 200 % : les 5 options et « Annuler » atteignables, ≥ 48 dp ; « Boisson » rend le type et son modèle ; « Annuler » ferme | `ProductListQaTest` (QA) | OK |
+| QA-PL03 | Choix du type sans modèle : modèle `null`, aucune ligne « À partir du modèle » | `ProductListQaTest` (QA) | OK |
+| QA-PL04 | Contrastes AA clair et sombre : textes (nom, précision, aide, « Crée ton premier produit », « Stock bas » / « Épuisé ») ≥ 4,5 ; étoiles et formes des nutriments ≥ 3 | `ProductListQaTest` (QA) | OK |
+| QA-PL05 | « glucose:fructose » : espace sans chasse (U+200B) après « glucose: » dans `products_detail_ratio` seulement ; le résumé du ravito (`products_summary_ratio`) garde le texte simple | `ProductListQaTest` (QA) | OK (voir 61.1) |
+| Q-073-6 | Garde-fou 061 : aucune valeur visuelle en dur ajoutée (les `.dp` restants sont dans l'éditeur, 074) | `VisualTokensGuard*`, lecture | OK |
+| Q-073-7 | Kit : `SegmentedItem` à contenu libre (même surface, ≥ 56 dp, un seul bouton) | `SegmentedItemContentTest` | OK ; **doublon avec le 066** ⇒ BUG-125 |
+| Q-073-8 | Choix du type partagé avec le ravito : signature inchangée, `FuelingScreenTest` (« Crée ton premier produit » ⇒ « Gel ») vert | suite complète | OK |
+| Q-073-9 | « Prescrire, pas contrôler » : le stock reste une information (texte + pastille), ne bloque ni le favori ni l'ouverture ; logique `Stock` inchangée | lecture | OK |
+| Q-073-10 | Suite complète : appli 1 269 tests (71 ignorés), données 158 (1), moteur 439 ; lint sans nouvel avertissement | Gradle | OK au 2e passage ; 1er passage : échec instable de QA-NS04 ⇒ BUG-126 |
+
+### 61.1 Points tranchés ou à suivre
+- « glucose:fructose » : la coupure invisible n'est permise qu'après les deux-points, jamais dans un mot ; à 200 % on lit « glucose: / fructose 1:0,8 » (capture `073-liste-sombre-200`). Acceptable ; un lecteur d'écran ignore U+200B. Un test qui chercherait « glucose:fructose » en clair dans la liste ne le trouvera pas : passer par la ressource.
+- « Stock bas » et « Épuisé » de même couleur (`StatusPill` `Below`, jaune + flèche) : acceptable, le mot porte la différence (règle « couleur + icône + mot »), comme au 049 ; un rouge pour « Épuisé » en ferait une alerte, contraire à « prescrire, pas contrôler ». À confirmer par le PO s'il souhaite distinguer.
+- Contour en pointillé de « Crée ton premier produit » : `outline` (`#E3E6E0` sur `#F4F5F0`, environ 1,1:1), à peine visible en clair. Décoratif selon les specs (§1, `outlineVariant`), le texte citron identifie le bouton : conforme AA, à regarder sur le S25.
+- Fleur (glucides) et gemme (sodium) à 12 dp : peu distinguables à 100 % sur les captures ; l'unité (g / mg) lève le doute. À regarder sur le S25.
+- Non vérifié : rendu du dialogue sur appareil (fenêtre, police du système), ombre des lignes en clair, appui sur l'étoile avec gants.

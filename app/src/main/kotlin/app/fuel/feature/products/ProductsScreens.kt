@@ -6,7 +6,9 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,11 +17,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -27,10 +30,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconToggleButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -46,10 +47,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -63,19 +71,35 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fuel.R
 import app.fuel.data.db.entity.ProductEntity
+import app.fuel.data.model.ProductIcon
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.Stock
 import app.fuel.feature.profile.CheckRow
 import app.fuel.feature.profile.ChoiceRow
 import app.fuel.feature.profile.SectionTitle
+import app.fuel.ui.components.FuelButton
+import app.fuel.ui.components.FuelButtonSize
+import app.fuel.ui.components.FuelButtonVariant
 import app.fuel.ui.components.LocalBottomBarClearance
+import app.fuel.ui.components.NutrientKit
+import app.fuel.ui.components.NutrientShape
 import app.fuel.ui.components.ProductIconBadge
+import app.fuel.ui.components.SectionHeader
+import app.fuel.ui.components.SegmentPosition
+import app.fuel.ui.components.SegmentedGroup
+import app.fuel.ui.components.SegmentedItem
+import app.fuel.ui.components.StatusPill
+import app.fuel.ui.components.StatusPillState
 import app.fuel.ui.components.SubScreen
+import app.fuel.ui.components.labelRes
 import app.fuel.ui.components.rememberDismissKeyboard
+import app.fuel.ui.theme.FuelDimens
+import app.fuel.ui.theme.FuelShapes
 import app.fuel.ui.theme.LocalFuelPalette
 
 /** Étiquette de test de la liste (défilement jusqu'à un produit dans les tests Compose). */
@@ -83,6 +107,13 @@ const val PRODUCT_LIST_TAG: String = "product_list"
 
 /** Champ « En stock » de l'éditeur (ticket 052 : focus après « Annuler » du rappel de stock). */
 const val PRODUCT_STOCK_FIELD_TAG: String = "product_stock_field"
+
+/** Forme du nutriment devant une valeur par unité, à 100 % de police (fleur 40 g, arche 500 mL, gemme 350,5 mg). */
+private val UnitValueShapeSize = FuelDimens.gridUnit * 3
+
+/** Tirets du contour de la ligne « Crée ton premier produit » (grille de 4 dp). */
+private val DashLength = FuelDimens.gridUnit * 2
+private val DashGap = FuelDimens.gridUnit
 
 @StringRes
 fun ProductType.labelRes(): Int = when (this) {
@@ -97,7 +128,8 @@ fun ProductType.labelRes(): Int = when (this) {
 
 /**
  * Choix du type d'un nouveau produit (ticket 029, CA3) : Gel, Barre, Boisson, Pastille de sel, Autre. [onPick]
- * reçoit le type et le modèle (générique) de ce type pris dans [products], `null` s'il n'y en a pas.
+ * reçoit le type et le modèle (générique) de ce type pris dans [products], `null` s'il n'y en a pas. Ticket 073 :
+ * options en groupe connecté du kit, chacune avec la pastille à la forme du nutriment du type.
  */
 @Composable
 fun ProductTypeDialog(
@@ -105,25 +137,51 @@ fun ProductTypeDialog(
     onPick: (ProductType, ProductEntity?) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val palette = LocalFuelPalette.current
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.product_type_choice_title)) },
         text = {
-            Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
-                Text(stringResource(R.string.product_type_choice_help), style = MaterialTheme.typography.bodyMedium)
-                PRODUCT_TYPES.forEach { type ->
-                    val model = modelFor(type, products)
-                    ChoiceRow(
-                        label = stringResource(type.labelRes()),
-                        supporting = model?.let { stringResource(R.string.product_type_choice_model, it.name) },
-                        selected = false,
-                        onClick = { onPick(type, model) }
-                    )
+            Column(
+                verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    stringResource(R.string.product_type_choice_help),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.onSurfaceVariant
+                )
+                SegmentedGroup {
+                    PRODUCT_TYPES.forEachIndexed { index, type ->
+                        val model = modelFor(type, products)
+                        SegmentedItem(
+                            title = stringResource(type.labelRes()),
+                            subtitle = model?.let { stringResource(R.string.product_type_choice_model, it.name) },
+                            position = SegmentPosition.of(index, PRODUCT_TYPES.size),
+                            leading = {
+                                ProductIconBadge(
+                                    icon = ProductIcon.defaultFor(type),
+                                    accent = null,
+                                    contentDescription = null,
+                                    size = FuelDimens.nutrientBadgeXSmall,
+                                    nutrient = NutrientKit.mainNutrient(type, model?.carbsG ?: 0.0, model?.sodiumMg)
+                                )
+                            },
+                            onClick = { onPick(type, model) }
+                        )
+                    }
                 }
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.product_cancel)) } }
+        dismissButton = {
+            FuelButton(
+                text = stringResource(R.string.product_cancel),
+                onClick = onDismiss,
+                variant = FuelButtonVariant.Text,
+                size = FuelButtonSize.Medium
+            )
+        }
     )
 }
 
@@ -155,6 +213,11 @@ fun ProductListRoute(
     )
 }
 
+/**
+ * Liste J (ticket 073, `024-j-specs.md` §3.13) : titre d'onglet et phrase d'aide, puis « Favoris », « Mes produits »
+ * et « Modèles » en groupes connectés. On ajoute un produit par le « + » de la barre (ticket 062) ou, tant qu'on n'en
+ * a aucun, par la ligne en pointillé « Crée ton premier produit ».
+ */
 @Composable
 fun ProductListContent(
     state: ProductListUiState,
@@ -165,7 +228,7 @@ fun ProductListContent(
     onTypeChoiceHandled: () -> Unit = {}
 ) {
     var choosingType by rememberSaveable { mutableStateOf(false) }
-    // Ticket 062 : demande de la coque (« + » de la barre) ⇒ même choix du type que « Ajouter un produit ».
+    // Ticket 062 : demande de la coque (« + » de la barre) ⇒ choix du type.
     LaunchedEffect(typeChoiceRequested) {
         if (typeChoiceRequested) {
             choosingType = true
@@ -182,145 +245,259 @@ fun ProductListContent(
             onDismiss = { choosingType = false }
         )
     }
-    // Ticket 062 : la fin de la liste n'est pas cachée par la barre flottante.
+    val palette = LocalFuelPalette.current
+    // Ticket 062 (CA4 du 073) : la dernière ligne n'est pas cachée par la barre flottante.
     LazyColumn(
-        contentPadding = PaddingValues(bottom = LocalBottomBarClearance.current),
+        contentPadding = PaddingValues(
+            start = FuelDimens.screenMargin,
+            end = FuelDimens.screenMargin,
+            top = FuelDimens.screenMargin,
+            bottom = max(FuelDimens.screenMargin, LocalBottomBarClearance.current)
+        ),
         modifier = Modifier.fillMaxSize().testTag(PRODUCT_LIST_TAG)
     ) {
-        item {
-            Text(
-                text = stringResource(R.string.products_title),
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier
-                    .padding(start = 16.dp, end = 16.dp, top = 16.dp)
-                    .semantics { heading() }
-            )
-            Text(
-                text = stringResource(R.string.products_intro),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-            )
-            Button(
-                onClick = { choosingType = true },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .heightIn(min = 48.dp)
-            ) {
-                Text(stringResource(R.string.products_add))
+        item(key = "header") {
+            Column(verticalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit)) {
+                Text(
+                    text = stringResource(R.string.products_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.semantics { heading() }
+                )
+                Text(
+                    text = stringResource(R.string.products_intro),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.onSurfaceVariant
+                )
             }
         }
         if (!state.loaded) return@LazyColumn
         if (state.favorites.isNotEmpty()) {
-            item { ListSection(R.string.products_section_favorites) }
-            items(state.favorites, key = { it.id }) { ProductRow(it, onOpen, onFavoriteChange) }
+            sectionHeader(R.string.products_section_favorites)
+            productRows(state.favorites, onOpen, onFavoriteChange)
         }
         // « Mes produits » : masqué quand tous les produits de l'utilisateur sont déjà dans les favoris (revue 012, 8).
         if (!state.hasOwnProducts) {
-            item {
-                ListSection(R.string.products_section_own)
-                Text(
-                    stringResource(R.string.products_empty_own),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                )
-            }
+            sectionHeader(R.string.products_section_own)
+            item(key = "own_empty") { CreateFirstProductRow(onClick = { choosingType = true }) }
         } else if (state.own.isNotEmpty()) {
-            item { ListSection(R.string.products_section_own) }
-            items(state.own, key = { it.id }) { ProductRow(it, onOpen, onFavoriteChange) }
+            sectionHeader(R.string.products_section_own)
+            productRows(state.own, onOpen, onFavoriteChange)
         }
         if (state.builtIn.isNotEmpty()) {
-            item {
-                ListSection(R.string.products_section_builtin)
-                Text(
-                    stringResource(R.string.products_builtin_help),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                )
-            }
-            // Ticket 029, CA1 : un modèle ne se met pas en favori (pas d'étoile).
-            items(state.builtIn, key = { it.id }) { ProductRow(it, onOpen, onFavoriteChange) }
+            sectionHeader(R.string.products_section_builtin, help = R.string.products_builtin_help)
+            // Ticket 029, CA1 : un modèle ne se met pas en favori (pas d'étoile) ; un appui crée une copie.
+            productRows(state.builtIn, onOpen, onFavoriteChange)
         }
     }
 }
 
-@Composable
-private fun ListSection(@StringRes title: Int) {
-    Text(
-        text = stringResource(title),
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier
-            .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp)
-            .semantics { heading() }
-    )
+private fun LazyListScope.sectionHeader(@StringRes title: Int, @StringRes help: Int? = null) {
+    item(key = "section_$title") {
+        Column(Modifier.padding(bottom = FuelDimens.gridUnit * 2)) {
+            SectionHeader(title)
+            if (help != null) {
+                Text(
+                    stringResource(help),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = LocalFuelPalette.current.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+/** Produits d'une section en groupe connecté (écart de 4 dp, coins selon la place de la ligne). */
+private fun LazyListScope.productRows(
+    products: List<ProductEntity>,
+    onOpen: (ProductEntity) -> Unit,
+    onFavoriteChange: (Long, Boolean) -> Unit
+) {
+    itemsIndexed(products, key = { _, product -> product.id }) { index, product ->
+        ProductRow(
+            product = product,
+            position = SegmentPosition.of(index, products.size),
+            onOpen = onOpen,
+            onFavoriteChange = onFavoriteChange,
+            modifier = if (index > 0) Modifier.padding(top = FuelShapes.gapConnected) else Modifier
+        )
+    }
 }
 
 /**
- * Une ligne : nom, type (et « Modèle »), résumé des valeurs. Toute la ligne ouvre l'éditeur (≥ 56 dp) ;
- * l'étoile est une cible séparée de 48 dp, au libellé fixe « Favori : X » ; TalkBack ajoute l'état coché / non
- * coché de la bascule (une seule annonce de l'état, revue 012 point 7). Un modèle (générique) n'a pas d'étoile
- * (ticket 029, CA1).
+ * Une ligne : pastille à la forme du nutriment principal, nom (jamais tronqué, CA2), type et précision, valeurs par
+ * unité précédées de la forme de leur nutriment, stock si suivi (ticket 049) ; étoile de favori à droite (cible
+ * 48 dp, CA1), absente d'un modèle (ticket 029, CA1). Toute la ligne ouvre l'éditeur (une copie pour un modèle).
  */
 @Composable
 private fun ProductRow(
     product: ProductEntity,
+    position: SegmentPosition,
     onOpen: (ProductEntity) -> Unit,
-    onFavoriteChange: (Long, Boolean) -> Unit
+    onFavoriteChange: (Long, Boolean) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val typeLabel = stringResource(product.type.labelRes())
-    val badge = stringResource(R.string.products_builtin_badge)
-    val overline = if (product.isBuiltIn) "$typeLabel · $badge" else typeLabel
-    val favoriteDescription = stringResource(R.string.products_favorite_label, product.name)
-    ListItem(
-        leadingContent = { ProductIconBadge(product) },
-        overlineContent = { Text(overline) },
-        headlineContent = { Text(product.name) },
-        supportingContent = {
-            Column {
-                Text(productSummary(product))
-                // Ticket 049, CA3 : stock sous le produit, « Stock bas » / « Épuisé » en toutes lettres.
-                if (!product.isBuiltIn && Stock.tracks(product.type)) {
-                    StockLine(product.stock, product.stockAlertThreshold)
-                }
-            }
+    val palette = LocalFuelPalette.current
+    SegmentedItem(
+        position = position,
+        modifier = modifier,
+        leading = { ProductIconBadge(product, size = FuelDimens.nutrientBadgeSmall) },
+        trailing = if (product.isBuiltIn) {
+            null
+        } else {
+            { FavoriteStar(product, onFavoriteChange) }
         },
-        trailingContent = {
-            if (!product.isBuiltIn) {
-                IconToggleButton(
-                    checked = product.isFavorite,
-                    onCheckedChange = { onFavoriteChange(product.id, it) },
-                    modifier = Modifier.semantics { contentDescription = favoriteDescription }
-                ) {
-                    Icon(
-                        painterResource(if (product.isFavorite) R.drawable.ic_star else R.drawable.ic_star_border),
-                        contentDescription = null,
-                        tint = if (product.isFavorite) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        }
-                    )
-                }
-            }
-        },
-        modifier = Modifier
-            .heightIn(min = 56.dp)
-            .clickable(
-                role = Role.Button,
-                onClickLabel = stringResource(
-                    if (product.isBuiltIn) R.string.products_open_copy else R.string.products_open_edit
-                ),
-                onClick = { onOpen(product) }
-            )
-    )
-    HorizontalDivider()
+        onClick = { onOpen(product) }
+    ) {
+        Text(product.name, style = MaterialTheme.typography.titleSmall)
+        Text(
+            productDetails(product),
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.onSurfaceVariant
+        )
+        UnitValues(
+            ProductListValues.unitValues(product.type, product.carbsG, product.volumeMl, product.sodiumMg)
+        )
+        // Ticket 049, CA3 : stock sous le produit, « Stock bas » / « Épuisé » en toutes lettres.
+        if (!product.isBuiltIn && Stock.tracks(product.type)) {
+            StockLine(product.stock, product.stockAlertThreshold)
+        }
+    }
+}
+
+/** « Boisson · glucose:fructose 1:0,8 », « Gel · Modèle », « Gel · 75 mg de caféine ». */
+@Composable
+private fun productDetails(product: ProductEntity): String {
+    val parts = buildList {
+        add(stringResource(product.type.labelRes()))
+        if (product.isBuiltIn) add(stringResource(R.string.products_builtin_badge))
+        product.caffeineMg?.let {
+            add(stringResource(R.string.products_detail_caffeine, ProductListValues.format(it)))
+        }
+        product.fructoseRatio?.let {
+            add(stringResource(R.string.products_detail_ratio, ProductForm.formatNumber(it)))
+        }
+    }
+    return parts.joinToString(stringResource(R.string.products_summary_separator))
 }
 
 /**
- * « 12 en stock », suivi du badge « Stock bas » (stock ≤ seuil) ou « Épuisé » (stock à 0, plancher du décompte) :
+ * Valeurs par unité, chacune précédée de la petite forme de son nutriment (nommée pour l'accessibilité : « Glucides,
+ * 40 g »). Elles passent à la ligne entières (espace insécable avant l'unité) : jamais d'ellipse (CA3).
+ */
+@Composable
+private fun UnitValues(values: List<UnitValue>) {
+    if (values.isEmpty()) return
+    val palette = LocalFuelPalette.current
+    // La forme suit la police (12 dp à 100 %, 24 dp à 200 %) : elle reste reconnaissable à côté du chiffre.
+    val shapeSize = UnitValueShapeSize * LocalDensity.current.fontScale
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
+        verticalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit),
+        itemVerticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(top = FuelDimens.gridUnit)
+    ) {
+        values.forEach { value ->
+            val nutrientName = stringResource(value.nutrient.labelRes())
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit + FuelDimens.gridUnit / 2)
+            ) {
+                Box(
+                    Modifier
+                        .size(shapeSize)
+                        .background(palette.onSurface, NutrientShape.of(value.nutrient))
+                        .semantics { contentDescription = nutrientName }
+                )
+                Text(
+                    stringResource(value.unit.labelRes(), value.amount),
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+        }
+    }
+}
+
+@StringRes
+private fun UnitValueUnit.labelRes(): Int = when (this) {
+    UnitValueUnit.GRAM -> R.string.products_value_g
+    UnitValueUnit.MILLILITER -> R.string.products_value_ml
+    UnitValueUnit.MILLIGRAM -> R.string.products_value_mg
+}
+
+/**
+ * Étoile de favori (CA1) : pleine pour un favori, avec la description de l'action (« Retirer des favoris : X » ou
+ * « Ajouter aux favoris : X ») ; bascule de 48 dp, l'état coché reste lisible par les tests.
+ */
+@Composable
+private fun FavoriteStar(product: ProductEntity, onFavoriteChange: (Long, Boolean) -> Unit) {
+    val palette = LocalFuelPalette.current
+    val description = stringResource(
+        if (product.isFavorite) R.string.products_favorite_remove else R.string.products_favorite_add,
+        product.name
+    )
+    IconToggleButton(
+        checked = product.isFavorite,
+        onCheckedChange = { onFavoriteChange(product.id, it) },
+        modifier = Modifier
+            .size(FuelDimens.minTouchTarget)
+            .semantics { contentDescription = description }
+    ) {
+        Icon(
+            painterResource(if (product.isFavorite) R.drawable.ic_star else R.drawable.ic_star_border),
+            contentDescription = null,
+            tint = if (product.isFavorite) palette.accentText else palette.onSurfaceVariant,
+            modifier = Modifier.size(FuelDimens.icon)
+        )
+    }
+}
+
+/** « Mes produits » vide : ligne en pointillé « + Crée ton premier produit », qui ouvre le choix du type. */
+@Composable
+private fun CreateFirstProductRow(onClick: () -> Unit) {
+    val palette = LocalFuelPalette.current
+    val shape = FuelShapes.outer
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit * 2),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = FuelDimens.listItemMin)
+            .dashedBorder(palette.outline, shape)
+            .clip(shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = FuelDimens.blockPadding, vertical = FuelDimens.gridUnit * 3)
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_add),
+            contentDescription = null,
+            tint = palette.accentText,
+            modifier = Modifier.size(FuelDimens.icon)
+        )
+        Text(
+            stringResource(R.string.products_empty_own),
+            style = MaterialTheme.typography.titleSmall,
+            color = palette.accentText
+        )
+    }
+}
+
+/** Contour en tirets de 8 dp séparés de 4, épaisseur d'un trait d'icône (2 dp). */
+private fun Modifier.dashedBorder(color: Color, shape: Shape): Modifier = drawBehind {
+    val stroke = Stroke(
+        width = FuelDimens.iconStroke.toPx(),
+        pathEffect = PathEffect.dashPathEffect(floatArrayOf(DashLength.toPx(), DashGap.toPx()))
+    )
+    val inset = stroke.width / 2
+    val outline = shape.createOutline(
+        size.copy(width = size.width - stroke.width, height = size.height - stroke.width),
+        layoutDirection,
+        this
+    )
+    translate(inset, inset) { drawOutline(outline, color, style = stroke) }
+}
+
+/**
+ * « 12 en stock », suivi de la pastille « Stock bas » (stock ≤ seuil) ou « Épuisé » (stock à 0, plancher du décompte) :
  * la couleur n'est jamais seule, le mot est toujours écrit (ticket 049, CA3–CA4). Rien si le stock n'est pas suivi.
  */
 @Composable
@@ -331,27 +508,18 @@ fun StockLine(stock: Double?, threshold: Double?) {
         Stock.isLow(stock, threshold) -> R.string.products_stock_low
         else -> null
     }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.padding(top = 4.dp)
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(FuelDimens.targetGap),
+        verticalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit),
+        itemVerticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(top = FuelDimens.gridUnit)
     ) {
         Text(
-            stringResource(R.string.products_stock_count, ProductForm.formatNumber(stock)),
-            style = MaterialTheme.typography.bodyMedium
+            stringResource(R.string.products_stock_count, ProductListValues.format(stock)),
+            style = MaterialTheme.typography.bodyMedium,
+            color = LocalFuelPalette.current.onSurfaceVariant
         )
-        if (badge != null) {
-            val palette = LocalFuelPalette.current
-            Text(
-                stringResource(badge),
-                style = MaterialTheme.typography.labelLarge,
-                color = palette.belowTarget,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(palette.belowTargetContainer)
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
-            )
-        }
+        if (badge != null) StatusPill(StatusPillState.Below, stringResource(badge))
     }
 }
 

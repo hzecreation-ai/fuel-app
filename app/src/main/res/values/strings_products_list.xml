@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ticket 073 : liste des produits de la direction J (valeurs par unité, favoris). -->
+<resources>
+    <!-- Valeur par unité, après la petite forme de son nutriment ; espace insécable entre nombre et unité. -->
+    <string name="products_value_g">%1$s g</string>
+    <string name="products_value_ml">%1$s mL</string>
+    <string name="products_value_mg">%1$s mg</string>
+    <!-- Rapport des sucres : coupure permise après « glucose: » (espace sans chasse), sinon le mot déborde à 200 %. -->
+    <string name="products_detail_ratio">glucose:​fructose 1:%1$s</string>
+    <!-- Précision après le type : « Gel · 75 mg de caféine ». -->
+    <string name="products_detail_caffeine">%1$s mg de caféine</string>
+    <!-- Étoile : la description dit l'action, selon l'état (CA1). -->
+    <string name="products_favorite_add">Ajouter aux favoris : %1$s</string>
+    <string name="products_favorite_remove">Retirer des favoris : %1$s</string>
+</resources>

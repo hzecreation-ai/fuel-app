@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Ticket 071 : historique J, liste et fiche d'une séance. Tutoiement. L'historique compare au plan, il ne juge pas
+    la consommation (décisions du PO du 01/12/2026) : jamais « cible », « trop », « pas assez » ni « bien ».
+    Entre un nombre et son unité : espace insécable (U+00A0).
+-->
+<resources>
+    <!-- Liste : compteur sous le titre. « 3 séances sur 30 jours ». -->
+    <plurals name="history_j_count">
+        <item quantity="one">%1$d séance sur %2$s</item>
+        <item quantity="other">%1$d séances sur %2$s</item>
+    </plurals>
+    <plurals name="history_j_count_all">
+        <item quantity="one">%1$d séance en tout</item>
+        <item quantity="other">%1$d séances en tout</item>
+    </plurals>
+    <string name="history_j_empty">Pas encore de séance. Ta première sortie arrivera ici.</string>
+    <string name="history_j_empty_filtered">Rien sur cette période</string>
+    <string name="history_j_show_all">Tout afficher</string>
+    <string name="history_j_status_done">Terminée</string>
+    <!-- Mini-jauge de la ligne : « 140 / 190 g de glucides ». -->
+    <string name="history_j_item_carbs">%1$s / %2$s g de glucides</string>
+    <!-- Lu pour la mini-jauge : « Glucides : 140 g sur 190 g prévus, 50 g de moins ». -->
+    <string name="history_j_item_carbs_description">Glucides : %1$s g sur %2$s g prévus, %3$s</string>
+
+    <!-- Fiche : « réalisé sur prévu ». -->
+    <string name="history_j_realized_on_planned">Réalisé sur prévu</string>
+    <string name="history_j_unit_g">g</string>
+    <string name="history_j_unit_ml">mL</string>
+    <string name="history_j_unit_mg">mg</string>
+    <!-- Phrases d'état sous une jauge (D2) : courte affichée, longue lue. %1$s = nombre, %2$s = unité. -->
+    <string name="history_j_gap_as_planned">Comme prévu</string>
+    <string name="history_j_gap_less">%1$s %2$s de moins</string>
+    <string name="history_j_gap_less_description">%1$s %2$s de moins que prévu</string>
+    <string name="history_j_gap_more">%1$s %2$s de plus</string>
+    <string name="history_j_gap_more_description">%1$s %2$s de plus que prévu</string>
+    <string name="history_j_gap_off_plan">%1$s %2$s hors plan</string>
+    <string name="history_j_gap_off_plan_description">%1$s %2$s pris hors plan</string>
+    <string name="history_j_gap_not_planned">Non prévu</string>
+    <string name="history_j_gap_by_thirst">À la soif</string>
+    <string name="history_j_gap_by_thirst_description">Bu à la soif, sans plan</string>
+    <!-- Part estimée (boisson au rythme prévu, jamais confirmée) : « dont ≈ 400 mL estimés ». -->
+    <string name="history_j_estimated">dont ≈ %1$s %2$s estimés</string>
+    <!-- Lu pour une jauge : « Eau : 1 000 mL réalisés sur 1 500 mL prévus ». -->
+    <string name="history_j_gauge_description">%1$s : %2$s %4$s réalisés sur %3$s %4$s prévus</string>
+    <string name="history_j_gauge_description_by_thirst">%1$s : %2$s %3$s réalisés</string>
+
+    <!-- Bilan sous les jauges (D3). -->
+    <string name="history_j_summary_as_planned">Ravito pris comme prévu.</string>
+    <string name="history_j_summary_gaps_1">Écart au plan : %1$s.</string>
+    <string name="history_j_summary_gaps_2">Écart au plan : %1$s et %2$s.</string>
+    <string name="history_j_summary_gaps_3">Écart au plan : %1$s, %2$s et %3$s.</string>
+    <string name="history_j_nutrient_carbs">glucides</string>
+    <string name="history_j_nutrient_water">eau</string>
+    <string name="history_j_nutrient_sodium">sodium</string>
+    <string name="history_j_summary_shorter">Séance plus courte que prévu (%1$s au lieu de %2$s).</string>
+    <string name="history_j_summary_unknown_end">Fin de séance inconnue : le réalisé est une estimation.</string>
+    <string name="history_j_no_plan">Pas de plan de ravito pour cette séance.</string>
+
+    <!-- Ressenti et prises. -->
+    <string name="history_j_feedback_edit_link">Modifier</string>
+    <string name="history_j_feedback_add">Ajoute ton ressenti</string>
+</resources>

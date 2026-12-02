@@ -29,6 +29,8 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import app.fuel.R
@@ -36,13 +38,17 @@ import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.FuelShapes
 import app.fuel.ui.theme.LocalFuelPalette
 
-/** Une option d'un [ChoiceGroup] : sa valeur, son libellé (déjà traduit), une icône facultative. */
+/**
+ * Une option d'un [ChoiceGroup] : sa valeur, son libellé (déjà traduit), une icône facultative. [description] précise
+ * l'option quand son libellé seul est ambigu (« Sport : Tous », ticket 071) ; le libellé reste cherchable par texte.
+ */
 @Immutable
 data class ChoiceOption<T>(
     val value: T,
     val label: String,
     @DrawableRes val icon: Int? = null,
-    val enabled: Boolean = true
+    val enabled: Boolean = true,
+    val description: String? = null
 )
 
 /** Sens de l'option choisie : tonal par défaut ; plein (citron en sombre) pour le choix principal d'un formulaire. */
@@ -194,6 +200,7 @@ private fun <T> ChoiceItem(
             .clip(shape)
             .background(container)
             .selectable(selected = selected, enabled = option.enabled, role = Role.RadioButton, onClick = onClick)
+            .then(option.description?.let { Modifier.semantics { contentDescription = it } } ?: Modifier)
             .alpha(if (option.enabled) 1f else ChoiceGroupDefaults.DISABLED_ALPHA)
             .padding(horizontal = FuelDimens.blockPadding, vertical = FuelDimens.gridUnit * 2),
         horizontalAlignment = Alignment.CenterHorizontally,

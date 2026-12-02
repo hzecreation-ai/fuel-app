@@ -26,6 +26,7 @@ import app.fuel.data.model.Symptom
 import app.fuel.engine.schedule.HydrationTrack
 import app.fuel.feature.session.SessionFormat
 import app.fuel.testing.LiveFixtures
+import app.fuel.ui.components.NutrientKit
 import app.fuel.ui.theme.FuelTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -208,7 +209,7 @@ class HistoryScreensTest {
         composeRule.setContent {
             FuelTheme { HistoryContent(HistoryUi(loading = false, filters = HistoryFilters(sport = Sport.TRAIL))) }
         }
-        composeRule.onNodeWithText(text(R.string.history_empty_filtered)).assertExists()
+        composeRule.onNodeWithText(text(R.string.history_j_empty_filtered)).assertExists()
     }
 
     @Test
@@ -223,16 +224,16 @@ class HistoryScreensTest {
             }
         }
         composeRule.onNodeWithText(text(R.string.record_origin_intervals, "Sortie longue Z2")).assertExists()
+        // Ticket 071 : jauge lue d'un seul tenant, réalisé sur prévu, phrase d'état et part estimée.
+        val litres = SessionFormat.number(1_000.0)
         composeRule.onNodeWithContentDescription(
-            text(
-                R.string.record_row_description,
-                text(R.string.record_water),
-                "${SessionFormat.number(1_000.0)} mL",
-                "${SessionFormat.number(1_000.0)} mL"
-            ) +
-                ", " + text(R.string.record_estimated, "${SessionFormat.number(1_000.0)} mL")
+            listOf(
+                text(R.string.history_j_gauge_description, text(R.string.nutrient_name_water), litres, litres, "mL"),
+                text(R.string.history_j_gap_as_planned),
+                text(R.string.history_j_estimated, NutrientKit.widenThousands(litres), "mL")
+            ).joinToString(", ")
         ).assertExists()
-        composeRule.onNodeWithText(text(R.string.record_feedback_add)).performScrollTo().assertExists()
+        composeRule.onNodeWithText(text(R.string.history_j_feedback_add)).performScrollTo().assertExists()
         composeRule.onNodeWithContentDescription(text(R.string.record_intake_mark_taken_for, "Barre", "0:40"))
             .performScrollTo()
             .assertHeightIsAtLeast(48.dp)
@@ -246,7 +247,8 @@ class HistoryScreensTest {
             FuelTheme { SessionRecordContent(SessionRecordUi(loading = false, record = record(drink = false))) }
         }
         composeRule.onNodeWithContentDescription(
-            text(R.string.record_row_description, text(R.string.record_water), text(R.string.record_by_thirst), "0 mL")
+            text(R.string.history_j_gauge_description_by_thirst, text(R.string.nutrient_name_water), "0", "mL") +
+                ", " + text(R.string.history_j_gap_by_thirst_description)
         ).assertExists()
     }
 
@@ -300,7 +302,7 @@ class HistoryScreensTest {
                 )
             }
         }
-        composeRule.onNodeWithText(text(R.string.record_feedback_add)).assertDoesNotExist()
+        composeRule.onNodeWithText(text(R.string.history_j_feedback_add)).assertDoesNotExist()
         composeRule.onNodeWithText(text(R.string.record_intake_mark_taken)).assertDoesNotExist()
         composeRule.onNodeWithText(text(R.string.record_mark_done)).assertHeightIsAtLeast(48.dp).performClick()
         assertTrue(recorded)
@@ -334,6 +336,6 @@ class HistoryScreensTest {
             text(R.string.feeling_legacy_caption, text(R.string.feeling_digestion)),
             text(R.string.comfort_4)
         )
-        composeRule.onNodeWithText(text(R.string.record_feedback_edit)).performScrollTo().assertExists()
+        composeRule.onNodeWithContentDescription(text(R.string.record_feedback_edit)).performScrollTo().assertExists()
     }
 }

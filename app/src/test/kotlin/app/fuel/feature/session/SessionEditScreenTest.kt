@@ -184,7 +184,7 @@ class SessionEditScreenTest {
         waitFor { vm.state.value.saveStatus == SaveStatus.SAVED }
 
         composeRule.onNodeWithText(text(R.string.session_schedule_to_recalculate), substring = true).assertExists()
-        composeRule.onNodeWithText(text(R.string.session_edit)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.result_j_edit)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.home_compose)).assertIsDisplayed()
         val details = runBlocking { sessions.getDetails(id)!! }
         assertEquals(150, details.session.durationMin)

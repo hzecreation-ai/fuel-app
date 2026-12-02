@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import app.fuel.data.model.ProductAccent
 import app.fuel.feature.home.NEUTRAL_BAR_ALPHA
 import app.fuel.feature.home.zoneColor
+import app.fuel.feature.live.PAUSED_CHRONO_ALPHA
 import app.fuel.testing.WcagContrast
 import app.fuel.testing.WcagContrast.NON_TEXT_AA
 import app.fuel.testing.WcagContrast.TEXT_AA
@@ -205,7 +206,15 @@ class ThemeContrastTest {
             // Bouton « Pause » et piste (`skeleton` = `surfaceContainerHigh`).
             "onSurface / skeleton" to (p.onSurface to p.skeleton),
             "onSurfaceVariant / skeleton" to (p.onSurfaceVariant to p.skeleton),
-            "error / skeleton" to (p.error to p.skeleton)
+            "error / skeleton" to (p.error to p.skeleton),
+            // Ticket 067 : pastille « En pause » jaune, « +N en attente », bandeau des rappels dégradés.
+            "onPrimary / belowTarget" to (p.onPrimary to p.belowTarget),
+            "tertiary / onTertiary" to (p.tertiary to p.onTertiary),
+            "onErrorContainer / errorContainer" to (p.onErrorContainer to p.errorContainer),
+            "error / errorContainer" to (p.error to p.errorContainer),
+            // Chrono en pause : texte clair à 60 % d'opacité sur le noir.
+            "onSurface 60 % / background" to
+                (p.onSurface.copy(alpha = PAUSED_CHRONO_ALPHA).compositeOver(p.background) to p.background)
         )
     }
 

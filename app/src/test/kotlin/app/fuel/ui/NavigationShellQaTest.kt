@@ -22,6 +22,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import app.fuel.R
+import app.fuel.feature.home.waitForHome
 import app.fuel.testing.resetProductionProfile
 import app.fuel.ui.components.SubScreen
 import app.fuel.ui.theme.FuelTheme
@@ -81,7 +82,7 @@ class NavigationShellQaTest {
 
     private fun show() {
         composeRule.setContent { FuelTheme { MainScaffold() } }
-        waitForText(text(R.string.home_title))
+        composeRule.waitForHome()
     }
 
     /** QA-NS01 : police 200 % sur 360 dp, la barre tient entière, libellés sur une ligne sans coupure, cibles ≥ 48. */
@@ -134,7 +135,7 @@ class NavigationShellQaTest {
     fun `plus on products reopens the type choice after it was dismissed`() {
         show()
         tab(R.string.tab_products).performClick()
-        waitForText(text(R.string.products_add))
+        waitForText(text(R.string.products_intro))
         repeat(2) {
             composeRule.onNodeWithContentDescription(text(R.string.nav_add_product)).performClick()
             waitForText(text(R.string.product_type_choice_title))
@@ -144,32 +145,43 @@ class NavigationShellQaTest {
         }
         // Changement d'onglet puis retour : le choix ne se rouvre pas tout seul.
         tab(R.string.tab_home).performClick()
-        waitForText(text(R.string.home_title))
+        composeRule.waitForHome()
         tab(R.string.tab_products).performClick()
-        waitForText(text(R.string.products_add))
+        waitForText(text(R.string.products_intro))
         composeRule.onNodeWithText(text(R.string.product_type_choice_title)).assertDoesNotExist()
     }
 
-    /** QA-NS04 : filtre de l'Historique gardé après un passage par Produits puis par l'Accueil (pile sauvegardée). */
+    /**
+     * QA-NS04 : filtre de l'Historique gardé après un passage par Produits puis par l'Accueil (pile sauvegardée).
+     *
+     * Le filtre choisi n'apparaît sélectionné qu'à la réponse de la requête Room (`HistoryViewModel` : `filters` →
+     * `flatMapLatest` → `history(…)`), sur un fil d'arrière-plan que `waitForIdle` n'attend pas : on attend donc la
+     * sélection (QA du 066, test instable en suite complète, machine chargée). Les vérifications au retour restent
+     * immédiates : l'état gardé par le ViewModel doit être là dès l'affichage.
+     */
     @Test
     fun `history filter is kept when leaving for another tab and coming back`() {
         show()
         tab(R.string.tab_history).performClick()
         val year = text(R.string.history_filter_period) + " : " + text(R.string.history_period_year)
-        waitForText(text(R.string.history_filter_period))
+        waitForText(text(R.string.history_period_all))
         composeRule.onNodeWithContentDescription(year).performScrollTo().performClick()
+        // Le filtre revient du ViewModel (requête en base) : attendre l'état au lieu de compter sur le minutage.
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodes(hasContentDescription(year) and isSelected()).fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNode(hasContentDescription(year) and isSelected()).assertExists()
 
         tab(R.string.tab_products).performClick()
-        waitForText(text(R.string.products_add))
+        waitForText(text(R.string.products_intro))
         tab(R.string.tab_history).performClick()
-        waitForText(text(R.string.history_filter_period))
+        waitForText(text(R.string.history_period_all))
         composeRule.onNode(hasContentDescription(year) and isSelected()).assertExists()
 
         tab(R.string.tab_home).performClick()
-        waitForText(text(R.string.home_title))
+        composeRule.waitForHome()
         tab(R.string.tab_history).performClick()
-        waitForText(text(R.string.history_filter_period))
+        waitForText(text(R.string.history_period_all))
         composeRule.onNode(hasContentDescription(year) and isSelected()).assertExists()
     }
 
@@ -178,16 +190,16 @@ class NavigationShellQaTest {
     fun `back from new session opened on history returns to history, then back again to home`() {
         show()
         tab(R.string.tab_history).performClick()
-        waitForText(text(R.string.history_filter_period))
+        waitForText(text(R.string.history_period_all))
         composeRule.onNodeWithContentDescription(text(R.string.home_add)).performClick()
         waitForText(text(R.string.session_title))
 
         back()
-        waitForText(text(R.string.history_filter_period))
+        waitForText(text(R.string.history_period_all))
         tab(R.string.tab_history).assertIsSelected()
 
         back()
-        waitForText(text(R.string.home_title))
+        composeRule.waitForHome()
         tab(R.string.tab_home).assertIsSelected()
     }
 }

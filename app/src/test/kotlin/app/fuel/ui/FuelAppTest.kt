@@ -5,16 +5,19 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import app.fuel.R
+import app.fuel.feature.home.HomeTestTags
 import app.fuel.testing.resetProductionProfile
 import app.fuel.ui.theme.FuelTheme
 import org.junit.Before
@@ -53,16 +56,17 @@ class FuelAppTest {
     fun startsOnHomeAndNavigatesBetweenTabs() {
         composeRule.setContent { FuelTheme { MainScaffold() } }
 
-        composeRule.onNodeWithText(text(R.string.home_title)).assertIsDisplayed()
+        composeRule.onNodeWithTag(HomeTestTags.HEADLINE).assertIsDisplayed()
 
         composeRule.onNodeWithText(text(R.string.tab_history)).performClick()
         // Ticket 016 : le titre de l'écran reprend « Historique » ; on vise l'onglet par son rôle.
         composeRule.onNode(hasText(text(R.string.tab_history)) and isSelectable()).assertIsSelected()
-        waitForText(text(R.string.history_empty))
-        composeRule.onNodeWithText(text(R.string.history_empty)).assertIsDisplayed()
+        waitForText(text(R.string.history_j_empty))
+        composeRule.onNodeWithText(text(R.string.history_j_empty)).assertIsDisplayed()
 
         composeRule.onNodeWithText(text(R.string.tab_products)).performClick()
-        composeRule.onNodeWithText(text(R.string.products_title)).assertIsDisplayed()
+        // Ticket 073 : le titre « Produits » reprend le libellé de l'onglet ; on vise le titre par son rôle.
+        composeRule.onNode(hasText(text(R.string.products_title)) and isHeading()).assertIsDisplayed()
 
         composeRule.onNodeWithText(text(R.string.tab_home)).performClick()
         composeRule.onNodeWithText(text(R.string.tab_home)).assertIsSelected()
@@ -87,11 +91,11 @@ class FuelAppTest {
         // Ticket 062 : « + » de la barre flottante (remplace le bouton « Nouvelle séance » de l'accueil).
         composeRule.onNodeWithContentDescription(text(R.string.home_add)).performClick()
         waitForText(text(R.string.session_title))
-        composeRule.onNodeWithText(text(R.string.home_title)).assertDoesNotExist()
+        composeRule.onNodeWithTag(HomeTestTags.HEADLINE).assertDoesNotExist()
         composeRule.onNode(hasText(text(R.string.tab_home)) and isSelectable()).assertDoesNotExist()
 
         composeRule.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
-        composeRule.onNodeWithText(text(R.string.home_title)).assertIsDisplayed()
+        composeRule.onNodeWithTag(HomeTestTags.HEADLINE).assertIsDisplayed()
         composeRule.onNode(hasText(text(R.string.tab_home)) and isSelectable()).assertIsSelected()
     }
 
@@ -99,7 +103,7 @@ class FuelAppTest {
     fun plusOnProductsOpensTheTypeChoiceThenTheEditor() {
         composeRule.setContent { FuelTheme { MainScaffold() } }
         composeRule.onNodeWithText(text(R.string.tab_products)).performClick()
-        waitForText(text(R.string.products_add))
+        waitForText(text(R.string.products_intro))
 
         // Ticket 062 (Q10) : dans l'onglet Produits, le « + » ajoute un produit (choix du type d'abord, ticket 029).
         composeRule.onNodeWithContentDescription(text(R.string.nav_add_product)).performClick()
@@ -108,7 +112,7 @@ class FuelAppTest {
         composeRule.onNode(hasText(text(R.string.tab_products)) and isSelectable()).assertDoesNotExist()
 
         composeRule.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
-        waitForText(text(R.string.products_add))
+        waitForText(text(R.string.products_intro))
         composeRule.onNode(hasText(text(R.string.tab_products)) and isSelectable()).assertIsSelected()
         // Le choix du type ne se rouvre pas tout seul au retour sur la liste.
         composeRule.onNodeWithText(text(R.string.product_type_choice_title)).assertDoesNotExist()
