@@ -126,6 +126,17 @@ class ProfileRepositoryTest {
         }
     }
 
+    /** QA 086 : une valeur inconnue (ou vide) retombe sur MEDIUM, comme avant le ticket, sans planter. */
+    @Test
+    fun `unknown stored sweat profile falls back to MEDIUM (QA 086)`() = runTest {
+        val key = stringPreferencesKey("sweatProfile")
+        listOf("EXTREME", "", "heavy").forEachIndexed { index, raw ->
+            val file = File(folder.root, "sweat-unknown-$index.preferences_pb")
+            withDataStore(file) { store -> store.edit { it[key] = raw } }
+            withRepository(file) { repository -> assertEquals(SweatProfile.MEDIUM, repository.current().sweatProfile) }
+        }
+    }
+
     @Test
     fun `clearing optional values removes them`() = runTest {
         withRepository(file()) { repository ->

@@ -1,6 +1,6 @@
 # Ticket 086 — Un seul profil de sudation (plantage latent)
 
-- **Statut** : en revue — issu de la revue de conception (02/12/2026)
+- **Statut** : revue + QA vertes — issu de la revue de conception (02/12/2026)
 - **Taille** : S
 - **Priorité** : 1
 
@@ -33,3 +33,26 @@ Source : revue de conception du tech lead, `docs/revues/2026-12-02-revue-concept
 
 ### Libellés
 - Aucun nouveau texte.
+
+## Revue + QA (02/12/2026)
+**Verdict : vert, prêt à fusionner.** Détail : `docs/tests.md` §79.
+
+### Revue
+- Périmètre respecté : `:data`, `SessionCalculator`, imports des écrans Profil / Accueil, KDoc du moteur ; aucun écran ni texte modifié, aucune valeur moteur ni `ENGINE_VERSION` touchée (pas de `SOURCES.md` à mettre à jour).
+- CA1 : seule `enum class SweatProfile` restante dans `:engine` ; `:data` l'utilise (dépendance `api` déjà en place, comme `IntensityLevel`).
+- CA2 : plus de `valueOf(name)` ni d'alias `EngineSweatProfile`.
+- CA3 : formats inchangés. Les deux énumérations avaient les mêmes entrées, aucune n'avait `@SerialName` : kotlinx.serialization écrit toujours le nom de l'entrée (Room `inputsJson`, export 017), DataStore passe par `name` / `enumOrNull` (repli MEDIUM inchangé). Hypothèse « pas de colonne Room dédiée » confirmée (profil seulement dans `inputsJson`).
+- Tests modifiés : imports seulement, aucun retiré.
+- Remarque mineure (sans suite) : la KDoc supprimée de `:data` citait PRO-1 CA3 et le défaut MEDIUM ; l'information reste dans `UserProfile` et `BackupProfile` (défaut MEDIUM).
+
+### QA (ajouts)
+- `SweatProfileQaTest` (app) : `inputsJson` complet d'avant le 086 relu puis réécrit octet pour octet (LIGHT / MEDIUM / HEAVY / `null`) ; séance relue ⇒ hydratation identique à une saisie neuve.
+- `SweatProfileBackupQaTest` (data) : vrai export du 017 (profil HEAVY) relu HEAVY.
+- `ProfileRepositoryTest` : valeur DataStore inconnue, vide ou en minuscules ⇒ MEDIUM sans plantage.
+- Suite complète verte (app 1883, data 168, engine 439, network 82 ; 0 échec).
+
+### Bugs
+Aucun (BUG-164 et BUG-165 non utilisés).
+
+### À vérifier sur le S25
+Mise à jour par-dessus une version installée avec un profil « Fort » : profil conservé, séances enregistrées identiques, ancien export réimportable.

@@ -3080,3 +3080,24 @@ Revue + QA du 02/12/2026, tête `9dcb3b6` de `feature/081-reglage-produits-sur-s
 - Lecture des pastilles au soleil et avec des gants ; police système 200 %.
 
 Suite complète : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` verte (app 1863 tests, 0 échec, 147 ignorés = captures ; data 164 ; engine 439).
+
+## 79. Un seul profil de sudation (086) — revue et QA
+
+Revue + QA du 02/12/2026, tête `aea3014` de `feature/086-profil-sudation-unique` (PR #122). Diff : suppression de `app.fuel.data.model.SweatProfile` ; `UserProfile`, `ProfilePreferences`, `BackupProfile` et `SessionRequest` utilisent `app.fuel.engine.SweatProfile` ; fin du `valueOf(it.name)` dans `SessionCalculator` ; KDoc du moteur ; tests : imports seulement + nouveaux tests. Aucune valeur moteur ni `ENGINE_VERSION` modifiée, aucun écran changé, aucun texte nouveau.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-086-1 | CA1 : une seule énumération (`grep "enum class SweatProfile"` ⇒ `:engine` seul), utilisée par `:data` (profil, DataStore, export) | lecture, compilation | OK |
+| Q-086-2 | CA2 : plus aucun `valueOf(name)` ni alias `EngineSweatProfile` ; le profil de la saisie arrive tel quel au moteur, LIGHT < MEDIUM < HEAVY, `null` ⇒ défaut MEDIUM | `grep`, `SweatProfileCompatibilityTest` | OK |
+| Q-086-3 | CA3 DataStore : valeur écrite avant le ticket relue puis réécrite à l'identique | `ProfileRepositoryTest` (sweat profile stored before 086) | OK |
+| Q-086-4 | CA3 DataStore, cas limites : valeur inconnue (`EXTREME`), vide, mauvaise casse (`heavy`) ⇒ MEDIUM sans plantage (comportement d'avant inchangé) | `ProfileRepositoryTest` (unknown stored sweat profile, QA 086) | Ajouté en QA, OK |
+| Q-086-5 | CA3 Room : `inputsJson` complet d'avant le ticket (tous champs, `encodeDefaults`) relu puis réécrit **octet pour octet**, pour LIGHT / MEDIUM / HEAVY et pour `null` | `SweatProfileQaTest` | Ajouté en QA, OK |
+| Q-086-6 | CA3 Room : séance ancienne relue ⇒ hydratation identique à une saisie neuve (chaleur 31 °C) | `SweatProfileQaTest` | Ajouté en QA, OK |
+| Q-086-7 | CA3 export 017 : écrit par le nom, relu à l'identique ; **vrai** fichier du 017 (profil HEAVY) relu HEAVY | `BackupFormatTest` (ticket 086), `SweatProfileBackupQaTest` | OK (second ajouté en QA) |
+| Q-086-8 | Noms des entrées figés (`LIGHT`, `MEDIUM`, `HEAVY`) ; KDoc du moteur prévient qu'un renommage casse les données | `SweatProfileCompatibilityTest` | OK |
+| Q-086-9 | Tests existants : imports seulement, aucun retiré ; suite complète verte | Gradle | voir ci-dessous |
+
+### 79.1 Non vérifié, à suivre (S25)
+- Mise à jour par-dessus une version installée avec un profil « Fort » : le profil reste « Fort », les séances enregistrées s'ouvrent avec la même hydratation, un ancien export se réimporte.
+
+Suite complète : `spotlessApply` puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` verte (app 1883 tests, 0 échec, 146 ignorés = captures ; data 168, 0 échec, 1 ignoré ; engine 439 ; network 82).
