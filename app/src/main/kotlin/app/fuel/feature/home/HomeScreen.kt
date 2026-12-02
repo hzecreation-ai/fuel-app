@@ -1,57 +1,39 @@
 package app.fuel.feature.home
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.fuel.R
 import app.fuel.data.db.entity.PlanTemplateWithItems
 import app.fuel.data.db.entity.SessionEntity
-import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.PlanTemplateRepository
@@ -59,11 +41,8 @@ import app.fuel.data.repository.ProfileRepository
 import app.fuel.data.repository.SessionRepository
 import app.fuel.feature.fueling.FuelingPlanOps
 import app.fuel.feature.fueling.hasSavedSchedule
-import app.fuel.feature.profile.labelRes
 import app.fuel.feature.session.DeleteSessionDialog
-import app.fuel.feature.session.SessionFormat
 import app.fuel.feature.session.SessionPrecalculator
-import app.fuel.feature.session.needsInput
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.ui.components.LocalBottomBarClearance
 import app.fuel.ui.theme.FuelDimens
@@ -294,12 +273,13 @@ data class HomeActions(
 )
 
 /**
- * Accueil (architecture §7, maquette 022, revu au ticket 031) : séances à venir Intervals.icu en vignettes (026,
- * sans calcul affiché), séances prévues avec les icônes de leur plan, « Ravito » et « Horaires » (047) et leur
- * origine, puis modèles. Tirer pour rafraîchir recharge les séances Intervals.icu. Ticket 063 : en tête, le titre en
- * phrase et le bloc héros de la séance la plus proche ([HomeHeadlineModel], horloge [clock]) ; la séance en cours y
- * devient un bandeau ambre (remplace la carte du ticket 015) et la séance du héros n'est pas répétée dans la liste.
- * « Nouvelle séance » s'ouvre par le « + » de la barre flottante (ticket 062) ou par l'état vide ([onNewSession]).
+ * Accueil (architecture §7, refondu aux tickets 063 et 064, direction J) : titre en phrase et bloc héros de la séance
+ * la plus proche ([HomeHeadlineModel], horloge [clock]), bandeau d'erreur Intervals.icu sous le titre, puis « Cette
+ * semaine » : bande des 7 jours (un appui sur un jour fait défiler jusqu'à ses séances, décision du porteur) et
+ * séances à venir de l'appli et d'Intervals.icu en liste segmentée ([HomeWeekModel], sans calcul affiché pour une
+ * séance Intervals.icu non enregistrée, 022 CA2), enfin les modèles. La séance du bloc héros n'est pas répétée dans la
+ * liste. Tirer pour rafraîchir recharge les séances Intervals.icu. « Nouvelle séance » s'ouvre par le « + » de la
+ * barre flottante (ticket 062) ou par l'état vide ([onNewSession]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -333,6 +313,12 @@ fun HomeScreen(
         HomeHeadlineModel.state(planned, upcoming, active, nowMs, clock.zone)
     }
     val heroApp = (headline.subject as? HeroSubject.App)?.planned
+    // Ticket 064 : liste « Cette semaine » (séance du héros exclue) et bande des 7 jours.
+    val rows = remember(planned, upcoming.items, headline.subject, clock) {
+        HomeWeekModel.rows(planned, upcoming.items, headline.subject, clock.zone)
+    }
+    val heroDate = HomeWeekModel.heroDate(headline.subject, clock.zone)
+    val days = remember(today, rows, heroDate) { HomeWeekModel.days(today, rows, heroDate) }
     // CA7 : séance dont la suppression attend confirmation (survit à la rotation).
     var pendingDelete by rememberSaveable { mutableStateOf<Long?>(null) }
     pendingDelete?.let { id ->
@@ -344,6 +330,18 @@ fun HomeScreen(
             onDismiss = { pendingDelete = null }
         )
     }
+    // Décision du porteur (01/12/2026) : un appui sur un jour de la bande fait défiler jusqu'à ses séances (première
+    // ligne du jour, sinon le bloc héros si c'est sa seule séance) ; le jour choisi est entouré.
+    var selectedEpochDay by rememberSaveable { mutableStateOf<Long?>(null) }
+    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val placements = remember { ScrollTargets() }
+    val onDayClick: (LocalDate) -> Unit = { date ->
+        selectedEpochDay = date.toEpochDay()
+        val target = HomeWeekModel.firstRowOf(date, rows)?.let { placements.rows[it] }
+            ?: placements.hero.takeIf { heroDate == date }
+        placements.offsetOf(target)?.let { y -> scope.launch { scrollState.animateScrollTo(y) } }
+    }
     PullToRefreshBox(
         isRefreshing = upcoming.refreshing,
         onRefresh = actions.onRefresh,
@@ -351,14 +349,15 @@ fun HomeScreen(
             .fillMaxSize()
             .background(palette.background)
     ) {
-        // Ticket 031, CA2 : marges 16 dp, 24 dp entre sections, 12 dp entre cartes (principes.md) ; ordre : séance en
-        // cours (ticket 015), séances Intervals.icu en vignettes, séances prévues, modèles. Ticket 062 : marge de fin
-        // portée à la hauteur de la barre flottante, pour que le dernier élément ne soit jamais caché.
+        // Marges 16 dp, 12 dp entre blocs ; l'écart avant un titre de section (24 dp) est porté par `SectionHeader`.
+        // Ticket 062 : marge de fin portée à la hauteur de la barre flottante, pour que le dernier élément ne soit
+        // jamais caché (064 CA3).
         Column(
-            verticalArrangement = Arrangement.spacedBy(SECTION_SPACING),
+            verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
+                .onGloballyPositioned { placements.content = it }
                 .padding(
                     start = FuelDimens.screenMargin,
                     top = FuelDimens.screenMargin,
@@ -367,66 +366,73 @@ fun HomeScreen(
                 )
         ) {
             // Ticket 063 : titre en phrase puis bloc héros de la séance la plus proche (décisions du PO, D1 à D3).
-            Column(verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap)) {
-                Row(verticalAlignment = Alignment.Top) {
-                    HomeHeadline(headline, Modifier.weight(1f))
-                    if (upcoming.available && upcoming.connected) {
-                        IconButton(onClick = actions.onRefresh) {
-                            Icon(
-                                painterResource(R.drawable.ic_refresh),
-                                contentDescription = stringResource(R.string.upcoming_refresh),
-                                tint = palette.accentText
-                            )
-                        }
+            Row(verticalAlignment = Alignment.Top) {
+                HomeHeadline(headline, Modifier.weight(1f))
+                if (upcoming.available && upcoming.connected) {
+                    IconButton(onClick = actions.onRefresh) {
+                        Icon(
+                            painterResource(R.drawable.ic_refresh),
+                            contentDescription = stringResource(R.string.upcoming_refresh),
+                            tint = palette.accentText
+                        )
                     }
                 }
-                HeroBlock(
-                    headline,
-                    HeroActions(
+            }
+            // §3.2 : échec d'Intervals.icu sous le titre ; le reste de l'accueil reste utilisable (064 CA4).
+            if (upcoming.available && upcoming.connected) {
+                UpcomingErrorBanner(upcoming, onConnect = actions.onConnect, onRetry = actions.onRefresh)
+            }
+            HeroBlock(
+                headline,
+                HeroActions(
+                    onCompose = onCompose,
+                    onSchedule = onSchedule,
+                    onEdit = onEditSession,
+                    onDelete = { pendingDelete = it },
+                    onStart = heroApp?.takeIf { PlannedSessionStart.canStart(it, today) }?.let { onStartSession },
+                    onOpenLive = onOpenLive,
+                    onOpenUpcoming = actions.onOpen,
+                    onNewSession = onNewSession
+                ),
+                Modifier.onGloballyPositioned { placements.hero = it }
+            )
+            Column {
+                HomeWeekSection(
+                    rows = rows,
+                    days = days,
+                    showWeek = rows.isNotEmpty() || heroDate != null,
+                    ui = upcoming,
+                    actions = actions,
+                    appActions = AppRowActions(
                         onCompose = onCompose,
                         onSchedule = onSchedule,
                         onEdit = onEditSession,
                         onDelete = { pendingDelete = it },
-                        onStart = heroApp?.takeIf { PlannedSessionStart.canStart(it, today) }?.let { onStartSession },
-                        onOpenLive = onOpenLive,
-                        onOpenUpcoming = actions.onOpen,
-                        onNewSession = onNewSession
-                    )
+                        onStart = onStartSession
+                    ),
+                    today = today,
+                    selected = selectedEpochDay?.let(LocalDate::ofEpochDay),
+                    onDayClick = onDayClick,
+                    onRowPlaced = { index, coordinates -> placements.rows[index] = coordinates }
                 )
             }
-            if (upcoming.available) {
-                UpcomingSection(upcoming, actions, today)
-            }
-            // La séance du bloc héros n'est pas répétée dans la liste (le 064 reprend la liste).
-            val others = planned.filter { it.session.id != heroApp?.session?.id }
-            if (others.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(CARD_SPACING)) {
-                    SectionHeading(R.string.home_planned_title)
-                    others.forEach { item ->
-                        // Ticket 040 : « lecture » seulement sur une séance démarrable (CA1, CA5).
-                        val onStart = onStartSession.takeIf { PlannedSessionStart.canStart(item, today) }
-                        PlannedSessionCard(item, onCompose, onSchedule, onEditSession, onStart) { pendingDelete = it }
-                    }
-                }
-            }
-            if (templates.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(CARD_SPACING)) {
-                    SectionHeading(R.string.home_templates_title)
-                    templates.forEach { template -> TemplateCard(template, onNewSessionFromTemplate) }
-                }
-            }
+            Column { TemplatesSection(templates, onNewSessionFromTemplate) }
         }
     }
 }
 
-@Composable
-internal fun SectionHeading(titleRes: Int) {
-    Text(
-        stringResource(titleRes),
-        style = MaterialTheme.typography.titleMedium,
-        color = LocalFuelPalette.current.onSurface,
-        modifier = Modifier.semantics { heading() }
-    )
+/** Positions mémorisées pour le défilement vers un jour (ticket 064) : contenu défilant, bloc héros, lignes. */
+private class ScrollTargets {
+    var content: LayoutCoordinates? = null
+    var hero: LayoutCoordinates? = null
+    val rows: MutableMap<Int, LayoutCoordinates> = mutableMapOf()
+
+    /** Défilement qui amène [target] en haut de l'écran, marge comprise (`null` : pas encore placé). */
+    fun offsetOf(target: LayoutCoordinates?): Int? {
+        val origin = content?.takeIf { it.isAttached } ?: return null
+        val placed = target?.takeIf { it.isAttached } ?: return null
+        return origin.localPositionOf(placed, Offset.Zero).y.toInt().coerceAtLeast(0)
+    }
 }
 
 /** Marqueur d'origine (CA8) : logo Intervals.icu, rien pour une séance créée à la main. */
@@ -434,147 +440,11 @@ internal fun SectionHeading(titleRes: Int) {
 internal fun IntervalsLogo(modifier: Modifier = Modifier) {
     Icon(
         painterResource(R.drawable.ic_intervals_icu),
-        // Annoncé avec le texte de la carte (lecture d'un seul tenant).
+        // Annoncé avec le texte de la ligne (lecture d'un seul tenant).
         contentDescription = null,
         tint = Color.Unspecified,
         modifier = modifier
     )
-}
-
-@Composable
-private fun PlannedSessionCard(
-    item: PlannedSession,
-    onCompose: (Long) -> Unit,
-    onSchedule: (Long) -> Unit,
-    onEdit: (Long) -> Unit,
-    onStart: ((Long) -> Unit)?,
-    onDelete: (Long) -> Unit
-) {
-    val palette = LocalFuelPalette.current
-    val session = item.session
-    val summary = plannedSummary(session)
-    val fromIntervals = session.origin == SessionOrigin.INTERVALS
-    val origin = stringResource(if (fromIntervals) R.string.origin_intervals else R.string.origin_manual)
-    Card(
-        shape = CARD_SHAPE,
-        colors = CardDefaults.cardColors(containerColor = palette.surface, contentColor = palette.onSurface),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f)) {
-                    // CA8 : l'origine est lue avec le résumé (« … Séance Intervals.icu » / « Séance créée à la main »).
-                    Text(
-                        summary,
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.semantics { contentDescription = "$summary. $origin" }
-                    )
-                    // Ticket 040, CA1 : logo d'origine dans la ligne d'information (le coin est pris par « lecture »).
-                    if (fromIntervals) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(top = 4.dp)
-                        ) {
-                            IntervalsLogo(Modifier.size(20.dp))
-                            session.originName?.let {
-                                Text(
-                                    it,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = palette.onSurfaceVariant,
-                                    modifier = Modifier.padding(start = 8.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-                if (onStart != null) {
-                    // Ticket 040, CA1 : « lecture » en haut à droite, cible 48 dp, libellé lu avec la séance.
-                    val startAction = stringResource(R.string.home_start_for, summary)
-                    FilledIconButton(
-                        onClick = { onStart(session.id) },
-                        colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = palette.primary,
-                            contentColor = palette.onPrimary
-                        ),
-                        modifier = Modifier
-                            .padding(start = 8.dp)
-                            .size(48.dp)
-                    ) {
-                        Icon(painterResource(R.drawable.ic_play), contentDescription = startAction)
-                    }
-                }
-            }
-            PlanState(item)
-            // Ticket 047 : « Ravito » et « Horaires », même style, avec leur état (remplacent aussi l'invitation 031).
-            PlannedStepButtons(item, summary, onCompose, onSchedule)
-            // Ticket 023 : formulaire pré-rempli (mise à jour sur la même séance) ; suppression confirmée (CA7).
-            PlannedSessionActions(session.id, summary, onEdit, onDelete)
-        }
-    }
-}
-
-/**
- * État du plan d'une séance prévue (ticket 031, CA1) : icônes des produits du plan (repli sur « Plan de ravito prêt »
- * si aucun n'est lisible), « Pas encore de plan de ravito » sans plan, et « Horaires des prises à recalculer »
- * (ticket 023).
- */
-@Composable
-private fun PlanState(item: PlannedSession) {
-    val palette = LocalFuelPalette.current
-    when {
-        !item.hasPlan -> Text(
-            stringResource(R.string.home_plan_none),
-            style = MaterialTheme.typography.bodyMedium,
-            color = palette.onSurfaceVariant
-        )
-
-        item.plan.isNotEmpty() -> PlanIconsRow(item.plan)
-
-        else -> Text(
-            stringResource(R.string.home_plan_ready),
-            style = MaterialTheme.typography.bodyMedium,
-            color = palette.onSurfaceVariant
-        )
-    }
-    if (item.scheduleOutdated) {
-        Text(
-            stringResource(R.string.home_schedule_outdated),
-            style = MaterialTheme.typography.bodyMedium,
-            color = palette.onSurface
-        )
-    }
-}
-
-@Composable
-private fun TemplateCard(template: PlanTemplateWithItems, onNewSession: (PlanTemplateWithItems) -> Unit) {
-    val resources = LocalResources.current
-    val palette = LocalFuelPalette.current
-    val summary = stringResource(
-        R.string.home_template_item,
-        template.template.name,
-        stringResource(template.template.sport.labelRes()),
-        SessionFormat.duration(resources, template.template.durationMin.toDouble())
-    )
-    val action = stringResource(R.string.home_template_new_session_for, template.template.name)
-    Card(
-        shape = CARD_SHAPE,
-        colors = CardDefaults.cardColors(containerColor = palette.surface, contentColor = palette.onSurface),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(summary, style = MaterialTheme.typography.bodyLarge)
-            OutlinedButton(
-                onClick = { onNewSession(template) },
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.primary),
-                border = BorderStroke(1.dp, palette.primary),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp)
-                    .heightIn(min = 48.dp)
-                    .semantics { contentDescription = action }
-            ) { Text(stringResource(R.string.home_template_new_session)) }
-        }
-    }
 }
 
 /** Départ d'une séance prévue dans son résumé (« mar. 1 déc. 08:30 »), fuseau du téléphone. */
@@ -585,10 +455,6 @@ internal object PlannedSummaryFormat {
         FORMAT.format(Instant.ofEpochMilli(epochMs).atZone(zone))
 }
 
-/** Espacements et rayon des cartes (`docs/design/principes.md`, ticket 031). */
-private val SECTION_SPACING = FuelDimens.sectionGap
-private val CARD_SPACING = FuelDimens.blockGap
-private val CARD_SHAPE = RoundedCornerShape(16.dp)
 private const val MINUTE_MS = 60_000L
 
 /** Entrée d'une passe de pré-calcul de l'accueil (ticket 025) : une même entrée ne relance pas la passe (ticket 020). */

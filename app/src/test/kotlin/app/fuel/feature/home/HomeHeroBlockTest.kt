@@ -1,6 +1,7 @@
 package app.fuel.feature.home
 
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -8,6 +9,7 @@ import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -141,8 +143,11 @@ class HomeHeroBlockTest {
         composeRule.onNodeWithText(text(R.string.home_hero_edit)).performClick()
         assertEquals(listOf(5L), calls.composed)
         assertEquals(listOf(5L), calls.edited)
-        // La séance du héros n'est pas répétée en carte dessous.
-        composeRule.onNodeWithText(text(R.string.home_planned_title)).assertDoesNotExist()
+        // La séance du héros n'est pas répétée en ligne dessous (ticket 064).
+        composeRule.onAllNodesWithContentDescription(
+            text(R.string.origin_manual),
+            substring = true
+        ).assertCountEquals(0)
     }
 
     @Test
@@ -242,8 +247,8 @@ class HomeHeroBlockTest {
         composeRule.onNodeWithText(
             plural(R.plurals.home_headline_others, 1, 1, text(R.string.home_headline_others_tomorrow))
         ).assertExists()
-        // L'autre séance reste en carte dessous (liste reprise au ticket 064).
-        composeRule.onNodeWithText(text(R.string.home_planned_title)).assertExists()
+        // L'autre séance est une ligne de la liste « Cette semaine » (ticket 064).
+        composeRule.onNodeWithContentDescription(text(R.string.origin_manual), substring = true).assertExists()
     }
 
     @Test

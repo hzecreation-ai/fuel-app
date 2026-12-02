@@ -1,6 +1,6 @@
 # Ticket 064 — Accueil J (2/2) : bande de la semaine, séances à venir, états, « Tout voir »
 
-- **Statut** : à faire
+- **Statut** : en revue (02/12/2026)
 - **Taille** : M
 - **Dépendances** : 063 (mêmes fichiers), 060 (`WeekStrip`)
 - **Réf.** : ticket 024 ; `docs/design/024-j-specs.md` §2 (`WeekStrip`, `SegmentedGroup`, `StatusPill`, `EmptyState`, `ErrorBanner`, `LoadingBlock`), §3.2 ; planche 1 écrans 1 et 4 ; tickets 022, 025, 026, 036, 043, 045, RAV-2 (modèles)
@@ -32,3 +32,42 @@ Captures avant / après, clair et sombre, 100 % et 200 % : accueil complet (sema
 
 ## Décision du porteur (01/12/2026)
 Un appui sur un jour de la bande de la semaine fait **défiler jusqu'aux séances de ce jour** (proposition de l'architecte retenue). La bande devient donc interactive : chaque jour doit offrir une cible d'au moins 48 dp (bande qui défile ou cible élargie, à régler avec les spécifications 024-j-specs.md).
+
+## Réalisation (développeur, 02/12/2026)
+
+Branche `feature/064-accueil-semaine-a-venir-etats` (partie d'`integration/024-vague1`). Comprend aussi **BUG-115**, **BUG-106** et la vignette « À compléter » rognée à 200 % (QA du 063).
+
+### Fait
+- `feature/home/HomeWeekModel.kt` (nouveau, **pur**, testé en JVM) : semaine du lundi au dimanche (CA1), lignes de la liste = séances prévues de l'appli + séances Intervals.icu, **sans** la séance du bloc héros, et sans doublon (une séance Intervals.icu enregistrée présente dans la liste de l'appli n'est montrée qu'une fois, par sa ligne de l'appli) ; ordre : jour, heure connue avant heure inconnue (comme BUG-115), heure, appli d'abord, séances sans date à la fin ; nombre de séances par jour pour la bande (héros compris) ; première ligne d'un jour (cible du défilement).
+- `HomeScreen.kt` : titre → bandeau d'erreur Intervals.icu (sous le titre, §3.2) → bloc héros → « Cette semaine » (`SectionHeader` + « Tout voir » si Intervals.icu est connecté) → `WeekStrip` interactive → liste segmentée → « Partir d'un modèle ». **Décision du porteur** : un appui sur un jour fait défiler jusqu'à sa première séance (ou jusqu'au bloc héros si c'est sa seule séance) et entoure le jour ; les jours sans séance ne sont pas des cibles (règle du kit 060). Marge de fin de 062 conservée (CA3).
+- `UpcomingTiles.kt` : ligne Intervals.icu (`IntervalsRow`) et ligne de l'appli (`AppRow`), `SegmentedItem` ≥ 56 dp : jour (« ven. » / « 4 »), nom (2 lignes puis « … » sur le nom seulement ; au-delà de 130 % de police, le jour passe au-dessus du nom et le nom a 4 lignes), icône du sport + « Vélo · 09:30 · 2 h 30 · Intervals.icu » (heure absente si inconnue), pastilles `StatusPill` (« Terminée » indigo, « Enregistrée », « À compléter », « Course A » ; appli : « À composer » ambre, « Horaires à caler », « Horaires à recalculer »), profil d'intensité du 026 **conservé** sous les lignes Intervals.icu qui ont des étapes. « Tout voir » (`UpcomingWeekScreen`) : même ligne, groupée par jour, barre du haut de J, chargement en `LoadingBlock`, échec en `ErrorBanner`.
+- `UpcomingSection.kt` : section de l'accueil, modèles en liste segmentée (même action, même libellé lu « Nouvelle séance avec le modèle … »), états communs avec la liste de Nouvelle séance (076) : `ErrorBanner` (hors ligne avec l'heure, clé refusée → « Vérifier la clé », service → « Réessayer »), `LoadingBlock` (« Chargement des séances »), « Connecter Intervals.icu » en ligne segmentée.
+- Ligne d'une séance de l'appli (remplace les cartes 031 / 047) : l'appui ouvre son plan (même écran que « Ravito » avant, et qu'une séance Intervals.icu enregistrée) ; « lecture » 48 dp si elle est prête (040) ; menu « ⋮ » : « Caler les horaires » (dès qu'un ravito existe), « Modifier la séance », « Supprimer » (confirmation 023). Le menu du bloc héros d'une séance prête propose aussi « Caler les horaires ».
+- `CardButtonLayout.kt`, `PlannedStepButtons.kt` **supprimés** (plus aucun usage), avec `PlanIconsRow` (rangée d'icônes du plan, `PlanPreview.kt` ne garde que le modèle pur), `strings_home.xml`, `strings_home_steps.xml`, `ic_step_done`, `ic_step_pending`, `ic_week`.
+- Garde-fou 061 : exceptions `UpcomingSection.kt` et `UpcomingTiles.kt` retirées (il ne reste que `ScheduleTimelineView.kt`, 070).
+- Textes : `res/values/strings_home_week.xml` (tutoiement sans objet) ; BUG-115 dans `strings_home_j.xml`.
+
+### Libellés renommés ou retirés (tests mis à jour dans la PR)
+- « Séances à venir » + « Intervals.icu · 7 prochains jours » et « Séances prévues » (accueil) → **« Cette semaine »** (`home_week_title`). `upcoming_title` / `upcoming_subtitle` restent pour « Tout voir » et la liste de Nouvelle séance ; `home_planned_title`, `home_plan_ready`, `home_plan_none`, `home_template_item`, `home_template_new_session` (`strings_fueling.xml`, fichier du 066) et `session_delete_for` (`strings_session_edit.xml`, 075) deviennent inutilisés : **à retirer au 080** (lint `UnusedResources`).
+- Boutons « Ravito » / « Horaires » de la carte (`home_step_*`) → appui sur la ligne et « Caler les horaires » au menu « ⋮ » ; « Modifier la séance » / « Supprimer » (boutons) → menu « ⋮ ». Pastilles « À composer », « Horaires à caler », « Horaires à recalculer ».
+- Vignette « Tout voir » → lien « Tout voir » du titre de section (même description « Tout voir : planning de la semaine »).
+- « Nouvelle séance avec ce modèle » (bouton) → ligne du modèle (description inchangée).
+
+### Tests
+- Nouveaux : `HomeWeekModelTest` (JVM, CA1 et liste), `HomeHeadlineUnknownTimeTest` (JVM, BUG-115 CA1 à CA8 + changement d'heure), `HomeWeekListTest` (Compose 360 dp : descriptions de la bande, défilement vers un jour et jour entouré, ligne de l'appli et son menu, modèle, BUG-115 CA9), `HomeWeekCaptureTest` (captures).
+- Mis à jour : `HomeUpcomingScreenTest` (lignes au lieu des vignettes ; la liste montre toutes les séances, plus de limite à 3 ; la semaine vide n'est plus dite deux fois : seul l'état vide du héros), `HomeStartButtonTest`, `HomeHeroBlockTest`, `HomeHeroQaTest` (périmètre borné à « Cette semaine »), `FuelingScreenTest`, `SessionEditScreenTest`, `NavigationShellTest`, `ThemeColorsCaptureTest`, `KitInputsContrastQaTest` et `KitInputsCatalog` (BUG-106), `VisualTokensGuardTest`.
+- **Retirés, avec raison** : `CardButtonLayoutTest`, `PlannedStepButtonsTest`, `PlannedStepButtonsWrapQaTest` (composants supprimés : la ligne J n'a plus de boutons d'étape ; l'état des étapes est couvert par `PlannedSessionStepsTest`, `PlannedStepsQaTest` et les pastilles de `HomeStartButtonTest`) ; `HomePlannedCardTest`, `HomePlannedCardQaTest` (carte et rangée d'icônes du plan supprimées ; le regroupement des produits reste testé par `PlanPreviewTest` / `PlanPreviewQaTest`, l'appui et le menu par `HomeWeekListTest`, l'origine par `HomeUpcomingScreenTest`).
+
+### Comment tester
+- `./gradlew :app:testDebugUnitTest --tests "app.fuel.feature.home.*"` (dont `HomeWeekModelTest`, `HomeHeadlineUnknownTimeTest`, `HomeWeekListTest`).
+- Suite complète verte le 02/12/2026 : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug`.
+- Captures : `FUEL_CAPTURES_DIR=<chemin absolu> ./gradlew :app:testDebugUnitTest --tests "app.fuel.feature.home.HomeWeekCaptureTest"` → `docs/captures/064-apres-{semaine,vide,hors-ligne,tout-voir}-{clair,sombre,200}.png` ; avant (même test sur `1c90909`, `FUEL_CAPTURES_STAGE=avant`) : `064-avant-*.png`. Fenêtre de 360 × 2200 dp pour montrer tout l'accueil.
+- Sur le S25 : appui sur un jour de la bande (défilement, contour, y compris aujourd'hui), ligne d'une séance (plan), menu « ⋮ », « lecture » d'une séance prête, « Tout voir », mode avion (bandeau), clé effacée (« Connecter Intervals.icu »).
+
+### Hypothèses (à valider en revue / par le PO et le porteur)
+- Ligne d'une séance de l'appli : appui = plan (« Composer le ravito ») ; « Caler les horaires », « Modifier », « Supprimer » au menu « ⋮ » ; « lecture » gardée sur la ligne (040). La rangée d'icônes des produits (031) disparaît, remplacée par la pastille d'étape (comme le bloc héros du 063) ; `PlannedSession.plan` reste calculé par le ViewModel (à revoir au 080).
+- Profil d'intensité (026) gardé sous la ligne (24 dp) quand la séance a des étapes ; sans étapes, plus de barre neutre.
+- La liste montre toutes les séances connues (appli : 5 au plus, règle du ViewModel ; Intervals.icu : 7 jours) ; la bande ne montre que la semaine en cours, « Tout voir » les 7 prochains jours d'Intervals.icu.
+- Heure inconnue (date seule ou minuit pile, BUG-115) : aussi sans heure dans les lignes de l'accueil et de « Tout voir ».
+- Semaine vide : l'état vide du bloc héros suffit (pas de bande vide, pas de second message) ; sans clé : ligne « Connecter Intervals.icu ».
+- Bandeau d'erreur sous le titre (§3.2), au-dessus du bloc héros.

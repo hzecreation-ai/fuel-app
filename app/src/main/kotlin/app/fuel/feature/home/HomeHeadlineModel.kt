@@ -3,6 +3,7 @@ package app.fuel.feature.home
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Sport
+import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.reminders.ReminderPlan
 import java.time.DayOfWeek
 import java.time.Instant
@@ -63,6 +64,12 @@ sealed interface HeroTiming {
 
     /** Départ passé de [minutes] minutes, fin prévue pas encore passée (« Prévue il y a 25 min »). */
     data class Late(val minutes: Long) : HeroTiming
+
+    /**
+     * Heure inconnue (BUG-115, E2.4) : le jour seulement, [days] jours calendaires d'écart (« aujourd'hui »,
+     * « demain », « dans 3 jours »), jamais d'heures ni de minutes.
+     */
+    data class Day(val days: Long) : HeroTiming
 }
 
 /** Titre en phrase de l'accueil (D3) : quand (ligne 1, accent), quoi et durée (ligne 2). */
@@ -120,7 +127,17 @@ object HomeHeadlineModel {
         val durationMin: Int?
     )
 
-    private val ORDER = compareBy<Candidate>({ it.startMs }, { !it.fromApp }, { it.appId })
+    /**
+     * Ordre entre candidates (BUG-115, E2.2) : jour calendaire d'abord ; le même jour, heure connue avant heure
+     * inconnue ; puis D1.4 (départ, appli avant Intervals.icu, plus petite id).
+     */
+    private fun order(zone: ZoneId) = compareBy<Candidate>(
+        { dateOf(it.startMs, zone) },
+        { !it.timeKnown },
+        { it.startMs },
+        { !it.fromApp },
+        { it.appId }
+    )
 
     /**
      * @param planned séances prévues de l'accueil (`HomeViewModel.planned`).
@@ -150,7 +167,7 @@ object HomeHeadlineModel {
         val candidates = (appCandidates + upcoming.items.mapNotNull { intervalsCandidate(it, zone) })
             // D2 : jamais une séance d'un jour passé ; la fin prévue ne doit pas être passée.
             .filter { !dateOf(it.startMs, zone).isBefore(today) && it.endMs > nowMs }
-            .sortedWith(ORDER)
+            .sortedWith(order(zone))
         val hero = candidates.firstOrNull()
         if (hero == null) {
             val loading = upcoming.connected && upcoming.loading && !upcoming.loaded
@@ -167,7 +184,9 @@ object HomeHeadlineModel {
                 durationMin = hero.durationMin
             ),
             subject = hero.subject,
-            timing = timing(hero.startMs, nowMs, ChronoUnit.DAYS.between(today, heroDate)),
+            timing = ChronoUnit.DAYS.between(today, heroDate).let { days ->
+                if (hero.timeKnown) timing(hero.startMs, nowMs, days) else HeroTiming.Day(days)
+            },
             othersCount = others,
             othersDay = day.takeIf { others > 0 }
         )
@@ -188,22 +207,42 @@ object HomeHeadlineModel {
         )
     }
 
-    /** Séance Intervals.icu non liée à l'appli, non terminée, datée (D1.2). */
+    /**
+     * Séance Intervals.icu non liée à l'appli, non terminée, datée (D1.2). Heure inconnue (BUG-115, E1) : fin prévue
+     * au début du jour suivant dans le fuseau [zone] (E2.1, correct au changement d'heure), quelle que soit la durée.
+     */
     private fun intervalsCandidate(item: UpcomingItem, zone: ZoneId): Candidate? {
         if (item.savedSessionId != null || item.done) return null
         val start = item.workout.start ?: return null
         val startMs = start.atZone(zone).toInstant().toEpochMilli()
         val duration = item.workout.durationMinutes?.takeIf { it > 0 }
+        val timeKnown = !timeUnknown(item.workout)
+        val endMs = if (timeKnown) {
+            startMs + (duration ?: UNKNOWN_DURATION_MIN) * MS_PER_MINUTE
+        } else {
+            start.toLocalDate().plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        }
         return Candidate(
             subject = HeroSubject.Intervals(item),
             startMs = startMs,
-            endMs = startMs + (duration ?: UNKNOWN_DURATION_MIN) * MS_PER_MINUTE,
+            endMs = endMs,
             fromApp = false,
             appId = Long.MAX_VALUE,
-            timeKnown = !item.workout.startTimeDefaulted,
+            timeKnown = timeKnown,
             verb = HeadlineVerb.of(item.workout.sport),
             durationMin = duration
         )
+    }
+
+    /**
+     * Heure inconnue d'une séance Intervals.icu sur l'accueil (BUG-115, E1) : date seule (départ par défaut du mapper,
+     * BUG-033) ou départ local à minuit pile. Choix du projet [INCERTAIN] : une séance posée sans heure précise arrive
+     * souvent à 00:00 ; le mapper et le formulaire gardent minuit comme vraie heure (décision du porteur du 30/11).
+     * Une séance de l'appli a toujours une heure connue (E1).
+     */
+    fun timeUnknown(workout: PlannedWorkout): Boolean {
+        val start = workout.start ?: return true
+        return workout.startTimeDefaulted || (start.hour == 0 && start.minute == 0)
     }
 
     private fun dateOf(ms: Long, zone: ZoneId): LocalDate = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()

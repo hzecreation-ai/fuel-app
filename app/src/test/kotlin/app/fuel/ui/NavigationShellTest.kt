@@ -156,8 +156,13 @@ class NavigationShellTest {
         waitForText(text(R.string.session_title))
         assertNoTabBar("Nouvelle séance")
         back()
-        visit(text(R.string.home_step_plan), "Ravito", ready = text(R.string.fueling_gauges))
-        visit(text(R.string.home_step_schedule), "Horaires")
+        // Ticket 064 : la séance prête est au bloc héros (« Voir le plan », « Caler les horaires » au menu « ⋮ »).
+        visit(text(R.string.home_hero_see_plan), "Ravito", ready = text(R.string.fueling_gauges))
+        composeRule.onAllNodes(
+            hasContentDescription(text(R.string.home_hero_more_for).substringBefore("%"), substring = true)
+        )
+            .onFirst().also { runCatching { it.performScrollTo() } }.performClick()
+        visit(text(R.string.home_hero_schedule), "Horaires")
         // CA6 : séance prête puis en cours, plein écran sans barre.
         composeRule.onAllNodes(play).onFirst().also { runCatching { it.performScrollTo() } }.performClick()
         waitForText(text(R.string.live_status_ready))

@@ -108,35 +108,35 @@ class HomeUpcomingScreenTest {
         fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString()
 
     @Test
-    fun `tiles are read in one go, without logo nor calculation result, and open the session`() {
+    fun `rows are read in one go, without calculation result, and open the session`() {
         val opened = mutableListOf<UpcomingItem>()
         show(ready, HomeActions(onOpen = { opened += it }))
 
-        composeRule.onNodeWithText(text(R.string.upcoming_title)).assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.upcoming_subtitle)).assertIsDisplayed()
+        // Ticket 064 : « Cette semaine » remplace « Séances à venir » ; l'origine est écrite dans chaque ligne.
+        composeRule.onNodeWithText(text(R.string.home_week_title)).assertIsDisplayed()
 
-        val tile = composeRule.onNodeWithContentDescription("Sortie longue Z2", substring = true)
+        val row = composeRule.onNodeWithContentDescription("Sortie longue Z2", substring = true)
         assertEquals(
             "vélo, 2 h 30, Sortie longue Z2, profil non détaillé. Demain 9 h 30. Appuie pour calculer.",
-            tile.description().replaceFirstChar { it.lowercase() }
+            row.description().replaceFirstChar { it.lowercase() }
         )
-        tile.assertHasClickAction().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
-        // 022 CA2 : aucun chiffre de glucides, d'eau ni de sodium ; 026 : origine annoncée par l'en-tête seulement.
+        // CA2 : une ligne entière cliquable ≥ 56 dp.
+        row.assertHasClickAction().assertHeightIsAtLeast(56.dp).assertWidthIsAtLeast(200.dp)
+        // 022 CA2 : aucun chiffre de glucides, d'eau ni de sodium.
         val units = Regex("""\d\s*(g|mL|mg)\b""")
         composeRule.onAllNodesWithContentDescription("Appuie pour", substring = true)
             .fetchSemanticsNodes()
             .forEach { node ->
                 val description = node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString()
                 assertFalse(description, units.containsMatchIn(description))
-                assertFalse(description, description.contains(text(R.string.origin_intervals)))
             }
 
-        tile.performClick()
+        row.performScrollTo().performClick()
         assertEquals(listOf("1"), opened.map { it.workout.id })
     }
 
     @Test
-    fun `saved, incomplete and race states are told by the tile`() {
+    fun `saved, incomplete and race states are told by the row`() {
         show(ready)
 
         val saved = composeRule.onNodeWithContentDescription("Seuil 3 × 12 min", substring = true).description()
@@ -146,7 +146,7 @@ class HomeUpcomingScreenTest {
     }
 
     @Test
-    fun `visible badges follow the tile state`() {
+    fun `visible badges follow the row state`() {
         assertEquals(emptyList<TileBadge>(), ready.items[0].badges())
         assertEquals(listOf(TileBadge.Saved), ready.items[1].badges())
         assertEquals(listOf(TileBadge.Race("A"), TileBadge.NeedsInput), ready.items[2].badges())
@@ -160,26 +160,17 @@ class HomeUpcomingScreenTest {
     }
 
     @Test
-    fun `strip tiles keep one height, with or without badges`() {
-        show(ready)
-
-        val heights = listOf("Sortie longue Z2", "Seuil 3 × 12 min", "Trail des Monts").map { name ->
-            composeRule.onNodeWithContentDescription(name, substring = true).fetchSemanticsNode().boundsInRoot.height
-        }
-        assertEquals(heights.toString(), 1, heights.distinct().size)
-        composeRule.onNodeWithContentDescription("Sortie longue Z2", substring = true).assertHeightIsAtLeast(88.dp)
-    }
-
-    @Test
-    fun `strip shows three tiles at most, then See all opens the week`() {
+    fun `every session of the week is listed, See all opens the week`() {
+        // Ticket 064 : plus de bandeau limité à 3 vignettes ; la liste montre toutes les séances, « Tout voir » ouvre
+        // le planning groupé par jour.
         val many = (1..8).map { i ->
             UpcomingItem(workout("$i", "Séance $i", "2026-11-29T0$i:00:00"), savedSessionId = null, needsInput = false)
         }
         var seeAll = 0
         show(ready.copy(items = many), HomeActions(onSeeAll = { seeAll++ }))
 
-        composeRule.onNodeWithContentDescription("Séance 3,", substring = true).assertExists()
-        composeRule.onNodeWithContentDescription("Séance 4,", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Séance 1,", substring = true).assertExists()
+        composeRule.onNodeWithContentDescription("Séance 8,", substring = true).assertExists()
         composeRule.onNodeWithContentDescription(text(R.string.upcoming_see_all_description))
             .assertHasClickAction()
             .assertHeightIsAtLeast(48.dp)
@@ -235,10 +226,14 @@ class HomeUpcomingScreenTest {
     }
 
     @Test
-    fun `empty week shows its text without a new session link`() {
+    fun `empty week says it once, by the empty state of the hero block`() {
         show(UpcomingUi(available = true, connected = true, loaded = true))
 
-        composeRule.onNodeWithText(text(R.string.upcoming_empty)).assertIsDisplayed()
+        // Ticket 064 : l'état vide du bloc héros (« Rien de prévu. On planifie ? ») dit déjà qu'il n'y a rien ; la
+        // liste ne le répète pas (ni bande vide, ni « Aucune séance planifiée… »).
+        composeRule.onNodeWithText(text(R.string.home_hero_empty)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.upcoming_empty)).assertDoesNotExist()
+        composeRule.onNodeWithText(text(R.string.home_week_title)).assertDoesNotExist()
         // Ticket 038 puis 062 : pas de lien « Nouvelle séance » dans la semaine vide (le « + » de la barre suffit).
         composeRule.onAllNodesWithText("Nouvelle séance").assertCountEquals(0)
     }

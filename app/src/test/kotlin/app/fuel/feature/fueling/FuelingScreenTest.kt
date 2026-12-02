@@ -293,9 +293,11 @@ class FuelingScreenTest {
                 )
             }
         }
-        composeRule.onNodeWithText(text(R.string.home_planned_title)).assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.home_plan_none)).assertIsDisplayed()
-        composeRule.onAllNodesWithText(text(R.string.home_step_plan))[0].performClick()
+        // Ticket 064 : ligne de la liste « Cette semaine », pastille « À composer », l'appui ouvre le ravito.
+        composeRule.onNodeWithText(text(R.string.home_week_title)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(text(R.string.home_week_to_compose), substring = true)
+            .assertIsDisplayed()
+            .performClick()
         assertEquals(sessionId, opened)
     }
 

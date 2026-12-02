@@ -141,12 +141,17 @@ class ThemeColorsCaptureTest {
         }
         save("$mode-accueil")
 
-        open(text(R.string.home_step_plan))
+        // Ticket 064 : la séance prête est au bloc héros (« Voir le plan », « Caler les horaires » au menu « ⋮ »).
+        open(text(R.string.home_hero_see_plan))
         waitForText(text(R.string.fueling_gauges))
         save("$mode-ravito")
         goBack()
 
-        open(text(R.string.home_step_schedule))
+        composeRule.onAllNodes(
+            hasContentDescription(text(R.string.home_hero_more_for).substringBefore("%"), substring = true)
+        )
+            .onFirst().performClick()
+        open(text(R.string.home_hero_schedule))
         save("$mode-horaires")
         goBack()
 

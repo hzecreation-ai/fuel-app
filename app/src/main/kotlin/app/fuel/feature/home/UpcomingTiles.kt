@@ -1,40 +1,29 @@
 package app.fuel.feature.home
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -45,31 +34,36 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.fuel.R
+import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.Sport
 import app.fuel.feature.profile.labelRes
 import app.fuel.feature.session.SessionFormat
 import app.fuel.network.intervals.WorkoutProfile
 import app.fuel.network.intervals.WorkoutSegment
+import app.fuel.ui.components.ErrorBanner
+import app.fuel.ui.components.NutrientKit
+import app.fuel.ui.components.SegmentPosition
+import app.fuel.ui.components.SegmentedGroup
+import app.fuel.ui.components.SegmentedItem
+import app.fuel.ui.components.StatusPill
+import app.fuel.ui.components.StatusPillState
 import app.fuel.ui.components.SubScreen
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.FuelPalette
+import app.fuel.ui.theme.FuelShapes
+import app.fuel.ui.theme.FuelTheme
 import app.fuel.ui.theme.LocalFuelPalette
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val TILE_SHAPE = RoundedCornerShape(16.dp)
-private val TILE_WIDTH = 120.dp
-private val BADGE_SHAPE = RoundedCornerShape(50)
 private val SPOKEN_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("H 'h' mm", Locale.FRANCE)
-
-/** Vignettes affichées dans le bandeau de l'accueil avant « Tout voir » (ticket 026, CA1). */
-internal const val MAX_STRIP_TILES = 3
+private val SHORT_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE", Locale.FRANCE)
 
 /** Intensité pleine hauteur du mini-graphique (% du seuil) ; au-delà, la barre est plafonnée. */
 private const val CHART_MAX_PERCENT = 150.0
@@ -78,30 +72,22 @@ private const val CHART_MAX_PERCENT = 150.0
 private const val NEUTRAL_HEIGHT = 0.4f
 private const val MIN_HEIGHT = 0.12f
 
-/** Bandeau horizontal : 3 vignettes au plus puis « Tout voir » (ticket 026, CA1). */
-@Composable
-internal fun UpcomingStrip(
-    items: List<UpcomingItem>,
-    today: LocalDate,
-    onOpen: (UpcomingItem) -> Unit,
-    onSeeAll: () -> Unit
-) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            // Vignettes de même hauteur, qu'elles aient des pastilles ou non.
-            .height(IntrinsicSize.Max)
-    ) {
-        items.take(MAX_STRIP_TILES).forEach { item ->
-            WorkoutTile(item, today, onClick = { onOpen(item) }, modifier = Modifier.fillMaxHeight())
-        }
-        SeeAllTile(onSeeAll, Modifier.fillMaxHeight())
-    }
-}
+/** Hauteur du profil d'intensité sous une ligne de séance Intervals.icu (ticket 064 : profil du 026 conservé). */
+private val CHART_HEIGHT = FuelDimens.icon
+private val CHART_RADIUS = 3.dp
+private val CHART_GAP = 1.dp
 
-/** Pastille visible d'une vignette (ticket 026) : l'état reste aussi dit dans la description (CA4). */
+/** Largeur minimale de la colonne du jour d'une ligne (« ven. » au-dessus de « 4 »), pour aligner les lignes. */
+private val DAY_COLUMN_MIN = 40.dp
+
+/** Lignes du nom d'une séance (CA6), puis en police agrandie au-delà de 130 %. */
+private const val NAME_LINES = 2
+private const val LARGE_FONT_NAME_LINES = 4
+
+private const val SEPARATOR = " · "
+private const val INTERVALS_NAME = "Intervals.icu"
+
+/** Pastille visible d'une séance Intervals.icu (ticket 026) : l'état reste aussi dit dans la description (CA4). */
 internal sealed interface TileBadge {
     data object Saved : TileBadge
 
@@ -112,7 +98,7 @@ internal sealed interface TileBadge {
 }
 
 /**
- * Pastilles d'une vignette, dans l'ordre d'affichage : course d'abord, puis l'état (terminée, sinon enregistrée,
+ * Pastilles d'une séance, dans l'ordre d'affichage : course d'abord, puis l'état (terminée, sinon enregistrée,
  * prime sur « À compléter »).
  */
 internal fun UpcomingItem.badges(): List<TileBadge> = buildList {
@@ -124,68 +110,39 @@ internal fun UpcomingItem.badges(): List<TileBadge> = buildList {
     }
 }
 
+/**
+ * Pastilles d'état d'une séance Intervals.icu (ticket 064 : `StatusPill` du kit, jamais tronquées, elles passent à la
+ * ligne) : « Terminée » indigo (045), « Enregistrée » verte, « À compléter » et « Course A » neutres.
+ */
 @Composable
 internal fun TileBadges(badges: List<TileBadge>) {
     if (badges.isEmpty()) return
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-        modifier = Modifier.padding(vertical = 4.dp)
+        horizontalArrangement = Arrangement.spacedBy(FuelDimens.targetGap),
+        verticalArrangement = Arrangement.spacedBy(FuelDimens.connectedTargetGap)
     ) {
-        badges.forEach { TileBadgeChip(it) }
+        badges.forEach { badge ->
+            when (badge) {
+                TileBadge.Saved -> StatusPill(StatusPillState.Ready, stringResource(R.string.upcoming_badge_saved))
+
+                TileBadge.Done -> StatusPill(StatusPillState.Done, stringResource(R.string.upcoming_badge_done))
+
+                TileBadge.NeedsInput ->
+                    StatusPill(StatusPillState.Neutral, stringResource(R.string.upcoming_badge_needs_input))
+
+                is TileBadge.Race ->
+                    StatusPill(StatusPillState.Neutral, stringResource(R.string.upcoming_badge_race, badge.letter))
+            }
+        }
     }
-}
-
-@Composable
-private fun TileBadgeChip(badge: TileBadge) {
-    val palette = LocalFuelPalette.current
-    val (label, background, content) = when (badge) {
-        TileBadge.Saved -> Triple(
-            stringResource(R.string.upcoming_badge_saved),
-            palette.primaryContainer,
-            palette.onPrimaryContainer
-        )
-
-        TileBadge.Done -> Triple(
-            stringResource(R.string.upcoming_badge_done),
-            palette.doneContainer,
-            palette.done
-        )
-
-        TileBadge.NeedsInput -> Triple(
-            stringResource(R.string.upcoming_badge_needs_input),
-            palette.belowTargetContainer,
-            palette.onSurface
-        )
-
-        is TileBadge.Race -> Triple(
-            stringResource(R.string.upcoming_badge_race, badge.letter),
-            // Neutre contrasté : l'ambre (tertiary) reste réservé au ravito.
-            palette.onSurface,
-            palette.surface
-        )
-    }
-    Text(
-        label,
-        fontSize = 10.sp,
-        lineHeight = 12.sp,
-        fontWeight = FontWeight.Medium,
-        color = content,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier
-            .background(background, BADGE_SHAPE)
-            .padding(horizontal = 5.dp, vertical = 1.dp)
-    )
 }
 
 /**
- * Vignette d'une séance : icône du sport, durée et mini-graphique des étapes, rien d'autre (pas de logo : l'origine
- * Intervals.icu est donnée par l'en-tête de la section). Un seul nœud cliquable lu d'un seul tenant (CA4).
+ * Lecture d'une séance Intervals.icu d'un seul tenant (026, CA4) : sport, durée, nom, profil, jour et heure, course,
+ * puis ce que fait l'appui. Aucun chiffre de besoin (022, CA2) ; l'origine est dite par la ligne visible.
  */
 @Composable
-internal fun WorkoutTile(item: UpcomingItem, today: LocalDate, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val palette = LocalFuelPalette.current
+internal fun spokenWorkout(item: UpcomingItem, today: LocalDate): String {
     val resources = LocalResources.current
     val workout = item.workout
     val sport = workout.sport?.let { stringResource(it.labelRes()) } ?: workout.typeLabel
@@ -193,7 +150,7 @@ internal fun WorkoutTile(item: UpcomingItem, today: LocalDate, onClick: () -> Un
     val duration = workout.durationMinutes?.let { SessionFormat.duration(resources, it.toDouble()) }
     val name = workout.name ?: stringResource(R.string.intervals_unnamed)
     val day = DayHeader.of(workout.start?.toLocalDate(), today).text()
-    val spoken = buildList {
+    return buildList {
         add(
             listOf(
                 sport,
@@ -217,81 +174,245 @@ internal fun WorkoutTile(item: UpcomingItem, today: LocalDate, onClick: () -> Un
             )
         )
     }.joinToString(" ")
-    TileFrame(spoken, onClick, modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                painterResource(workout.sport.iconRes()),
-                contentDescription = null,
-                tint = palette.primary,
-                modifier = Modifier.size(22.dp)
-            )
-            Text(
-                duration ?: "–",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium,
-                color = palette.onSurface,
-                modifier = Modifier.padding(start = 6.dp)
-            )
-        }
-        TileBadges(item.badges())
-        WorkoutChart(
-            workout.segments,
-            Modifier
-                .fillMaxWidth()
-                .height(36.dp)
-        )
-    }
 }
 
-/** Vignette « Tout voir » : ouvre la semaine (CA3). */
+/**
+ * Ligne d'une séance Intervals.icu (ticket 064, §2 `SegmentedItem`) : jour ([showDay]), nom (2 lignes au plus, puis
+ * « … » sur le nom seulement), sport (icône + mot), heure ([time], absente si inconnue), durée et « Intervals.icu » en
+ * toutes lettres, pastilles d'état, profil d'intensité (026). Une seule cible ≥ 56 dp, lue d'un seul tenant ; même
+ * destination que l'ancienne vignette ([onClick] : calcul direct, séance enregistrée, ou fiche si terminée).
+ */
 @Composable
-private fun SeeAllTile(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val palette = LocalFuelPalette.current
-    TileFrame(stringResource(R.string.upcoming_see_all_description), onClick, modifier) {
-        Icon(
-            painterResource(R.drawable.ic_week),
-            contentDescription = null,
-            tint = palette.primary,
-            modifier = Modifier.size(24.dp)
-        )
-        Text(
-            stringResource(R.string.upcoming_see_all),
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Medium,
-            color = palette.primary
-        )
-    }
-}
-
-@Composable
-private fun TileFrame(
-    description: String,
+internal fun IntervalsRow(
+    item: UpcomingItem,
+    position: SegmentPosition,
+    today: LocalDate,
+    time: LocalTime?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    content: @Composable () -> Unit
+    showDay: Boolean = true
 ) {
-    val palette = LocalFuelPalette.current
-    Surface(
-        shape = TILE_SHAPE,
-        color = palette.surface,
-        contentColor = palette.onSurface,
-        border = BorderStroke(1.dp, palette.outline),
-        modifier = modifier
-            .width(TILE_WIDTH)
-            // 88 dp sans pastille ; la vignette grandit d'une ligne de pastilles au besoin.
-            .heightIn(min = 88.dp)
-            .clip(TILE_SHAPE)
-            .clickable(role = Role.Button, onClick = onClick)
-            .clearAndSetSemantics {
-                contentDescription = description
-                role = Role.Button
-                onClick { onClick().let { true } }
-            }
+    val workout = item.workout
+    val sport = workout.sport?.let { stringResource(it.labelRes()) } ?: workout.typeLabel?.takeIf { it.isNotBlank() }
+        ?: stringResource(R.string.intervals_sport_unknown)
+    val name = workout.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.intervals_unnamed)
+    val duration = workout.durationMinutes?.takeIf { it > 0 }?.let { durationText(it) }
+    val spoken = spokenWorkout(item, today)
+    SegmentedItem(
+        position = position,
+        modifier = modifier.clearAndSetSemantics {
+            contentDescription = spoken
+            role = Role.Button
+            onClick { onClick().let { true } }
+        },
+        leading = dayLeading(workout.start?.toLocalDate(), showDay),
+        trailing = { ChevronIcon() },
+        onClick = onClick
     ) {
-        Column(
-            verticalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
-        ) { content() }
+        RowTexts(
+            name = name,
+            sport = workout.sport,
+            day = workout.start?.toLocalDate(),
+            showDay = showDay,
+            details = listOfNotNull(sport, time?.let(HomeHeadlineModel::time), duration, INTERVALS_NAME)
+        )
+        val badges = item.badges()
+        if (badges.isNotEmpty()) {
+            Column(Modifier.padding(top = FuelDimens.targetGap)) { TileBadges(badges) }
+        }
+        if (workout.segments.isNotEmpty()) {
+            WorkoutChart(
+                workout.segments,
+                Modifier
+                    .padding(top = FuelDimens.targetGap)
+                    .fillMaxWidth()
+                    .height(CHART_HEIGHT)
+            )
+        }
+    }
+}
+
+/**
+ * Actions d'une ligne de séance de l'appli (ticket 064) : l'appui ouvre son plan ([onCompose] : « Composer le
+ * ravito », comme une séance Intervals.icu enregistrée) ; « Démarrer » d'une séance prête ([onStart], ticket 040) ;
+ * menu « ⋮ » : « Caler les horaires », « Modifier la séance », « Supprimer » (confirmation, 023).
+ */
+internal data class AppRowActions(
+    val onCompose: (Long) -> Unit = {},
+    val onSchedule: (Long) -> Unit = {},
+    val onEdit: (Long) -> Unit = {},
+    val onDelete: (Long) -> Unit = {},
+    val onStart: ((Long) -> Unit)? = null
+)
+
+/**
+ * Ligne d'une séance prévue de l'appli (ticket 064, remplace la carte des tickets 031 et 047) : jour, nom (2 lignes au
+ * plus), sport, heure, durée, origine, pastille de l'étape à faire (« À composer » ambre, « Horaires à caler »,
+ * « Horaires à recalculer »), « Démarrer » si elle est prête (040), menu « ⋮ ».
+ */
+@Composable
+internal fun AppRow(row: WeekRow.App, position: SegmentPosition, actions: AppRowActions, today: LocalDate) {
+    val palette = LocalFuelPalette.current
+    val item = row.planned
+    val session = item.session
+    val id = session.id
+    val summary = plannedSummary(session)
+    val sport = stringResource(session.sport.labelRes())
+    val fromIntervals = session.origin == SessionOrigin.INTERVALS
+    val name = session.originName?.takeIf { it.isNotBlank() } ?: sport
+    val origin = stringResource(if (fromIntervals) R.string.origin_intervals else R.string.origin_manual)
+    val pill = stepPill(item)
+    val pillText = pill?.let { stringResource(it.second) }
+    // CA8 du 022 : l'origine est lue avec le résumé ; puis l'étape à faire. Le nom d'abord s'il y en a un.
+    val described = if (pillText != null) {
+        stringResource(R.string.home_week_app_row, summary, origin, pillText)
+    } else {
+        stringResource(R.string.home_week_app_row_ready, summary, origin)
+    }
+    val spoken = session.originName?.takeIf { it.isNotBlank() }?.let { "$it. $described" } ?: described
+    val onStart = actions.onStart?.takeIf { PlannedSessionStart.canStart(item, today) }
+    SegmentedItem(
+        position = position,
+        modifier = Modifier.semantics { contentDescription = spoken },
+        leading = dayLeading(row.date, showDay = true),
+        trailing = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onStart != null) {
+                    // Ticket 040 : « lecture » d'une séance prête, cible 48 dp, libellé lu avec la séance.
+                    FilledIconButton(
+                        onClick = { onStart(id) },
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = palette.primary,
+                            contentColor = palette.onPrimary
+                        ),
+                        modifier = Modifier.size(FuelDimens.minTouchTarget)
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.ic_play),
+                            contentDescription = stringResource(R.string.home_start_for, summary),
+                            modifier = Modifier.size(FuelDimens.icon)
+                        )
+                    }
+                }
+                HeroMenu(
+                    summary,
+                    onEdit = { actions.onEdit(id) },
+                    onDelete = { actions.onDelete(id) },
+                    onSchedule = if (PlannedSessionSteps.scheduleEnabled(item)) {
+                        { actions.onSchedule(id) }
+                    } else {
+                        null
+                    }
+                )
+            }
+        },
+        onClick = { actions.onCompose(id) }
+    ) {
+        RowTexts(
+            name = name,
+            sport = session.sport,
+            day = row.date,
+            showDay = true,
+            details = listOfNotNull(
+                sport,
+                HomeHeadlineModel.time(row.time),
+                durationText(session.durationMin),
+                INTERVALS_NAME.takeIf { fromIntervals }
+            )
+        )
+        if (pill != null && pillText != null) {
+            StatusPill(pill.first, pillText, Modifier.padding(top = FuelDimens.targetGap))
+        }
+    }
+}
+
+/** Pastille de l'étape à faire (logique du 047) ; `null` si la séance est prête. */
+private fun stepPill(item: PlannedSession): Pair<StatusPillState, Int>? = when (item.heroStep()) {
+    HeroStep.COMPOSE -> StatusPillState.ToCompose to R.string.home_week_to_compose
+
+    HeroStep.SCHEDULE -> if (item.scheduleOutdated) {
+        StatusPillState.Below to R.string.home_hero_schedule_outdated
+    } else {
+        StatusPillState.Neutral to R.string.home_hero_schedule_todo
+    }
+
+    HeroStep.READY -> null
+}
+
+/**
+ * Nom puis « icône Vélo · 09:30 · 2 h 30 · Intervals.icu ». Nom sur 2 lignes au plus, puis « … » sur le nom seulement
+ * (CA6) ; au-delà de 130 % de police, le jour passe au-dessus du nom (la colonne du jour prendrait la place du texte)
+ * et le nom a jusqu'à [LARGE_FONT_NAME_LINES] lignes.
+ */
+@Composable
+private fun RowTexts(name: String, sport: Sport?, day: LocalDate?, showDay: Boolean, details: List<String>) {
+    val palette = LocalFuelPalette.current
+    val large = largeFont()
+    if (large && showDay) {
+        Text(
+            day?.let {
+                "${SHORT_DAY.format(it)}$NO_BREAK${it.dayOfMonth}"
+            } ?: stringResource(R.string.home_week_no_day),
+            style = MaterialTheme.typography.labelLarge,
+            color = palette.onSurfaceVariant
+        )
+    }
+    Text(
+        name,
+        style = MaterialTheme.typography.titleSmall,
+        maxLines = if (large) LARGE_FONT_NAME_LINES else NAME_LINES,
+        overflow = TextOverflow.Ellipsis
+    )
+    // Icône alignée sur la première ligne quand le détail passe à la ligne (police agrandie).
+    Row(verticalAlignment = Alignment.Top) {
+        Icon(
+            painterResource(sport.iconRes()),
+            // Décoratif : le sport est écrit juste à côté.
+            contentDescription = null,
+            tint = palette.onSurfaceVariant,
+            modifier = Modifier
+                .padding(top = FuelShapes.gapConnected, end = FuelDimens.gridUnit)
+                .size(FuelDimens.iconInPill)
+        )
+        Text(
+            details.joinToString(SEPARATOR),
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.onSurfaceVariant
+        )
+    }
+}
+
+/** Police du téléphone au-delà de 130 % (même seuil que les badges de nutriment). */
+@Composable
+private fun largeFont(): Boolean = NutrientKit.usesInlineLayout(LocalDensity.current.fontScale)
+
+/** Colonne du jour en début de ligne, sauf sans jour ([showDay]) ou en grande police (jour au-dessus du nom). */
+@Composable
+private fun dayLeading(date: LocalDate?, showDay: Boolean): (@Composable () -> Unit)? = if (showDay && !largeFont()) {
+    { DayColumn(date) }
+} else {
+    null
+}
+
+/** Jour d'une ligne : « ven. » au-dessus de « 4 » (maquette) ; « – » pour une séance sans date. */
+@Composable
+private fun DayColumn(date: LocalDate?) {
+    val palette = LocalFuelPalette.current
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.widthIn(min = DAY_COLUMN_MIN)
+    ) {
+        if (date == null) {
+            Text(stringResource(R.string.home_week_no_day), style = FuelTheme.textStyles.figureDay)
+        } else {
+            Text(
+                SHORT_DAY.format(date),
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            Text(date.dayOfMonth.toString(), style = FuelTheme.textStyles.figureDay)
+        }
     }
 }
 
@@ -305,13 +426,13 @@ internal fun WorkoutChart(segments: List<WorkoutSegment>, modifier: Modifier = M
     val description = profileDescription(segments)
     Canvas(modifier.semantics { contentDescription = description }) {
         val total = segments.sumOf { it.durationSec }
-        val radius = CornerRadius(3.dp.toPx())
+        val radius = CornerRadius(CHART_RADIUS.toPx())
         if (segments.isEmpty() || total <= 0.0) {
             val h = size.height * NEUTRAL_HEIGHT
             drawRoundRect(palette.neutralBar(), Offset(0f, size.height - h), Size(size.width, h), radius)
             return@Canvas
         }
-        val gap = if (segments.size > 1) 1.dp.toPx() else 0f
+        val gap = if (segments.size > 1) CHART_GAP.toPx() else 0f
         var x = 0f
         segments.forEach { segment ->
             val w = (segment.durationSec / total * size.width).toFloat()
@@ -372,13 +493,6 @@ internal fun profileDescription(segments: List<WorkoutSegment>): String {
     }
 }
 
-private fun Sport?.iconRes(): Int = when (this) {
-    Sport.CYCLING -> R.drawable.ic_sport_cycling
-    Sport.RUNNING -> R.drawable.ic_sport_running
-    Sport.TRAIL -> R.drawable.ic_sport_trail
-    null -> R.drawable.ic_sport_other
-}
-
 @Composable
 internal fun DayHeader.text(): String = when (this) {
     DayHeader.Today -> stringResource(R.string.upcoming_today)
@@ -388,8 +502,8 @@ internal fun DayHeader.text(): String = when (this) {
 }
 
 /**
- * « Tout voir » : planning des 7 jours (aujourd'hui → J+6), séances du jour en vignettes, jour sans séance indiqué
- * (CA3). Affiche la liste déjà chargée par l'accueil : aucune requête de plus.
+ * « Tout voir » : planning des 7 jours (aujourd'hui → J+6), séances du jour en liste segmentée, jour sans séance
+ * indiqué (026 CA3, 064 CA5), barre du haut de J. Affiche la liste déjà chargée par l'accueil : aucune requête de plus.
  */
 @Composable
 fun UpcomingWeekScreen(ui: UpcomingUi, today: LocalDate, onOpen: (UpcomingItem) -> Unit, onBack: () -> Unit) {
@@ -407,10 +521,7 @@ fun UpcomingWeekScreen(ui: UpcomingUi, today: LocalDate, onOpen: (UpcomingItem) 
             )
             if (!ui.loaded) {
                 // Rien de reçu encore (chargement ou échec) : pas de semaine « vide » trompeuse.
-                Text(
-                    stringResource(if (ui.error == null) R.string.upcoming_loading else R.string.upcoming_error),
-                    color = palette.onSurface
-                )
+                if (ui.error == null) UpcomingLoading() else ErrorBanner(stringResource(R.string.upcoming_error))
                 return@Column
             }
             UpcomingDays(ui.items, today, onOpen)
@@ -419,14 +530,14 @@ fun UpcomingWeekScreen(ui: UpcomingUi, today: LocalDate, onOpen: (UpcomingItem) 
 }
 
 /**
- * Séances groupées par jour (aujourd'hui → J+6, jour sans séance indiqué, puis séances sans date), en vignettes,
- * dans l'ordre reçu : semaine de l'accueil (026) et liste « Choisir une séance Intervals.icu » (036, CA1).
- * À placer dans une colonne.
+ * Séances groupées par jour (aujourd'hui → J+6, jour sans séance indiqué, puis séances sans date), en liste
+ * segmentée, dans l'ordre reçu : semaine de l'accueil (026, 064) et liste « Choisir une séance Intervals.icu » (036,
+ * CA1). À placer dans une colonne.
  */
 @Composable
 internal fun UpcomingDays(items: List<UpcomingItem>, today: LocalDate, onOpen: (UpcomingItem) -> Unit) {
     val byDay = items.groupBy { it.workout.start?.toLocalDate() }
-    val days = (0 until DAYS_IN_WEEK).map { today.plusDays(it.toLong()) }
+    val days = (0 until DAYS_AHEAD).map { today.plusDays(it.toLong()) }
     val undated = byDay[null].orEmpty()
     days.forEach { date -> WeekDay(DayHeader.of(date, today), byDay[date].orEmpty(), today, onOpen) }
     if (undated.isNotEmpty()) WeekDay(DayHeader.Unknown, undated, today, onOpen)
@@ -435,13 +546,14 @@ internal fun UpcomingDays(items: List<UpcomingItem>, today: LocalDate, onOpen: (
 @Composable
 private fun WeekDay(header: DayHeader, items: List<UpcomingItem>, today: LocalDate, onOpen: (UpcomingItem) -> Unit) {
     val palette = LocalFuelPalette.current
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(FuelDimens.targetGap)) {
         Text(
             header.text(),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Medium,
-            color = palette.primary,
-            modifier = Modifier.semantics { heading() }
+            style = MaterialTheme.typography.titleMedium,
+            color = palette.onSurface,
+            modifier = Modifier
+                .padding(top = FuelDimens.targetGap)
+                .semantics { heading() }
         )
         if (items.isEmpty()) {
             Text(
@@ -450,14 +562,22 @@ private fun WeekDay(header: DayHeader, items: List<UpcomingItem>, today: LocalDa
                 color = palette.onSurfaceVariant
             )
         } else {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items.forEach { item -> WorkoutTile(item, today, onClick = { onOpen(item) }) }
+            SegmentedGroup {
+                items.forEachIndexed { index, item ->
+                    IntervalsRow(
+                        item = item,
+                        position = SegmentPosition.of(index, items.size),
+                        today = today,
+                        time = item.workout.start
+                            ?.takeUnless { HomeHeadlineModel.timeUnknown(item.workout) }
+                            ?.toLocalTime(),
+                        onClick = { onOpen(item) },
+                        showDay = false
+                    )
+                }
             }
         }
     }
 }
 
-private const val DAYS_IN_WEEK = 7
+private const val DAYS_AHEAD = 7

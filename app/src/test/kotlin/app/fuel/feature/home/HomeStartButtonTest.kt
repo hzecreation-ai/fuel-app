@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -28,7 +29,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-/** Ticket 040, CA1, CA3, CA5 : « lecture » sur une carte prête, plan et horaires enregistrés (Compose, 411 dp). */
+/**
+ * Ticket 040, CA1, CA3, CA5 (ligne de la liste depuis le 064) : « lecture » sur une séance prête, plan et horaires
+ * enregistrés (Compose, 411 dp).
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp")
 class HomeStartButtonTest {
@@ -79,11 +83,14 @@ class HomeStartButtonTest {
     }
 
     @Test
-    fun `no play icon without a plan, the Ravito button stays`() {
+    fun `no play icon without a plan, the row tells the ravito to compose`() {
         show(listOf(withPlan(1), plannedFixture(2)))
 
         composeRule.onAllNodes(startButtons).assertCountEquals(1)
-        composeRule.onAllNodesWithText(text(R.string.home_step_plan))[1].assertHasClickAction()
+        composeRule.onNodeWithContentDescription(
+            text(R.string.home_week_to_compose),
+            substring = true
+        ).assertHasClickAction()
     }
 
     @Test
@@ -92,7 +99,7 @@ class HomeStartButtonTest {
         show(listOf(withPlan(1)), today = day.plusDays(1))
 
         composeRule.onAllNodes(startButtons).assertCountEquals(0)
-        composeRule.onNodeWithText(text(R.string.home_step_plan)).assertExists()
+        composeRule.onNodeWithContentDescription(text(R.string.origin_manual), substring = true).assertExists()
     }
 
     @Test
@@ -106,12 +113,13 @@ class HomeStartButtonTest {
     }
 
     @Test
-    fun `no play icon with a plan but no saved intake times, intake times button stays`() {
+    fun `no play icon with a plan but no saved intake times, the row tells the times to set`() {
         // Décision du porteur (30/11) : « lecture » seulement si plan et horaires enregistrés.
         show(listOf(withPlan(1), withPlan(2).copy(hasSchedule = false)))
 
         composeRule.onAllNodes(startButtons).assertCountEquals(1)
-        composeRule.onAllNodesWithText(text(R.string.home_step_schedule)).assertCountEquals(2)
+        composeRule.onAllNodesWithContentDescription(text(R.string.home_hero_schedule_todo), substring = true)
+            .assertCountEquals(1)
     }
 
     @Test
@@ -120,7 +128,10 @@ class HomeStartButtonTest {
         show(listOf(withPlan(1), outdated))
 
         composeRule.onAllNodes(startButtons).assertCountEquals(1)
-        composeRule.onNodeWithText(text(R.string.home_schedule_outdated)).assertExists()
+        composeRule.onNodeWithContentDescription(
+            text(R.string.home_hero_schedule_outdated),
+            substring = true
+        ).assertExists()
     }
 
     @Test

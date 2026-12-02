@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Ticket 031 : accueil revu, icônes des produits du plan sur les cartes « Séances prévues ». -->
-<resources>
-    <!-- Lecture d'un tenant de la rangée d'icônes : « Plan de ravito : Gel citron ×3, Boisson 750 mL ». -->
-    <string name="home_plan_products">Plan de ravito : %1$s</string>
-    <string name="home_plan_units">×%1$s</string>
-    <string name="home_plan_more">+%1$d</string>
-</resources>
