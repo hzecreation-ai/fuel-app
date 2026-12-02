@@ -1,6 +1,6 @@
 # BUG-123 — Historique (liste) : pastille « Interrompue » coupée à 200 %, flèche pâle sur la mini-jauge « Non prévu »
 
-- **Statut** : à faire (dans le 071, avant fusion)
+- **Statut** : corrigé (071, 02/12/2026)
 - **Gravité** : mineure (lisibilité, pas de perte de donnée, pas de risque santé)
 - **Lié à** : 071 (CA7, D2, D4), kit `StatusPill`, `GaugeState.Empty`
 - **Trouvé par** : revue + QA du 071 (02/12/2026), `HistoryJQaTest`
@@ -37,3 +37,8 @@ Laisser la pastille d'état sortir de la colonne centrale à grande police (sous
 
 ### Correctif attendu
 Pas d'icône pour `GaugeState.Empty` dans la mini-jauge (comme le kit).
+
+## Correction (02/12/2026)
+- Au-delà de 130 % de police, la pastille d'état sort de la colonne centrale et passe sous la ligne, sur toute sa largeur (`HistoryRow`, `HistoryScreens.kt`).
+- Mini-jauge : aucune icône pour `GaugeState.Empty` (« Non prévu »), piste seule comme dans le kit.
+- Test `list at 200 percent keeps the interrupted pill whole` (`HistoryJQaTest`) réactivé, vert.

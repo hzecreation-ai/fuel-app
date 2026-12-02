@@ -63,6 +63,7 @@ import app.fuel.ui.components.ChoiceOption
 import app.fuel.ui.components.EmptyState
 import app.fuel.ui.components.FuelButton
 import app.fuel.ui.components.FuelButtonVariant
+import app.fuel.ui.components.GaugeState
 import app.fuel.ui.components.InfoBlock
 import app.fuel.ui.components.InfoBlockVariant
 import app.fuel.ui.components.LoadingBlock
@@ -242,81 +243,89 @@ private fun HistoryRow(record: SessionRecord, position: SegmentPosition, onOpen:
     val resources = LocalResources.current
     val session = record.session
     val start = Instant.ofEpochMilli(record.startMs).atZone(ZoneId.systemDefault())
+    // BUG-123 : à grande police, la colonne centrale est trop étroite pour « Interrompue » : la pastille passe sous
+    // la ligne, sur toute sa largeur.
+    val pillBelow = NutrientKit.usesInlineLayout(LocalDensity.current.fontScale)
     SegmentedBlock(position = position, onClick = { onOpen(session.id) }) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
-            modifier = Modifier
+        Column(
+            Modifier
                 .fillMaxWidth()
                 .heightIn(min = FuelDimens.listItemMin)
                 .padding(FuelDimens.blockPadding)
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    DAY_NAME_FORMAT.format(start),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.onSurfaceVariant
-                )
-                Text(DAY_NUMBER_FORMAT.format(start), style = FuelTheme.textStyles.figureDay)
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        recordTitle(record),
-                        style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    if (session.origin == SessionOrigin.INTERVALS) {
-                        IntervalsLogo(
-                            Modifier
-                                .padding(start = FuelDimens.targetGap)
-                                .heightIn(max = FuelDimens.iconInBadge)
-                        )
-                    }
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit)
-                ) {
-                    Icon(
-                        painterResource(session.sport.iconRes()),
-                        contentDescription = null,
-                        tint = palette.onSurfaceVariant,
-                        modifier = Modifier.size(FuelDimens.iconInPill)
-                    )
-                    Text(
-                        stringResource(
-                            R.string.history_item_sport_duration,
-                            stringResource(session.sport.labelRes()),
-                            durationText(resources, record.actualMinutes)
-                        ),
+                        DAY_NAME_FORMAT.format(start),
                         style = MaterialTheme.typography.bodyMedium,
                         color = palette.onSurfaceVariant
                     )
+                    Text(DAY_NUMBER_FORMAT.format(start), style = FuelTheme.textStyles.figureDay)
                 }
-                if (record.correctable) {
-                    CarbsLine(record)
-                    val feedback = record.feedback
-                    if (feedback != null) {
-                        // Ticket 034 : libellés en mots, jamais de note chiffrée.
-                        FeelingStrip(feedback)
-                    } else {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            stringResource(R.string.history_item_no_feedback),
+                            recordTitle(record),
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (session.origin == SessionOrigin.INTERVALS) {
+                            IntervalsLogo(
+                                Modifier
+                                    .padding(start = FuelDimens.targetGap)
+                                    .heightIn(max = FuelDimens.iconInBadge)
+                            )
+                        }
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit)
+                    ) {
+                        Icon(
+                            painterResource(session.sport.iconRes()),
+                            contentDescription = null,
+                            tint = palette.onSurfaceVariant,
+                            modifier = Modifier.size(FuelDimens.iconInPill)
+                        )
+                        Text(
+                            stringResource(
+                                R.string.history_item_sport_duration,
+                                stringResource(session.sport.labelRes()),
+                                durationText(resources, record.actualMinutes)
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = palette.onSurfaceVariant
                         )
                     }
+                    if (record.correctable) {
+                        CarbsLine(record)
+                        val feedback = record.feedback
+                        if (feedback != null) {
+                            // Ticket 034 : libellés en mots, jamais de note chiffrée.
+                            FeelingStrip(feedback)
+                        } else {
+                            Text(
+                                stringResource(R.string.history_item_no_feedback),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = palette.onSurfaceVariant
+                            )
+                        }
+                    }
+                    if (!pillBelow) KindPill(record.kind, Modifier.padding(top = FuelDimens.gridUnit))
                 }
-                KindPill(record.kind, Modifier.padding(top = FuelDimens.gridUnit))
+                Icon(
+                    painterResource(R.drawable.ic_kit_chevron_right),
+                    contentDescription = null,
+                    tint = palette.onSurfaceVariant,
+                    modifier = Modifier
+                        .align(Alignment.CenterVertically)
+                        .size(FuelDimens.icon)
+                )
             }
-            Icon(
-                painterResource(R.drawable.ic_kit_chevron_right),
-                contentDescription = null,
-                tint = palette.onSurfaceVariant,
-                modifier = Modifier
-                    .align(Alignment.CenterVertically)
-                    .size(FuelDimens.icon)
-            )
+            if (pillBelow) KindPill(record.kind, Modifier.padding(top = FuelDimens.targetGap))
         }
     }
 }
@@ -354,12 +363,15 @@ private fun CarbsLine(record: SessionRecord) {
                 .clip(NutrientShape.Flower)
                 .background(stateColor(palette, state))
         ) {
-            Icon(
-                painterResource(state.iconRes()),
-                contentDescription = null,
-                tint = palette.gaugeFillText,
-                modifier = Modifier.size(FuelDimens.iconInPill)
-            )
+            // BUG-123 : « Non prévu » (`Empty`) n'a pas d'icône, comme dans le kit : piste seule.
+            if (state != GaugeState.Empty) {
+                Icon(
+                    painterResource(state.iconRes()),
+                    contentDescription = null,
+                    tint = palette.gaugeFillText,
+                    modifier = Modifier.size(FuelDimens.iconInPill)
+                )
+            }
         }
         Text(
             stringResource(R.string.history_j_item_carbs, realized, planned),

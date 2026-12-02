@@ -1,6 +1,6 @@
 # BUG-124 — Fiche d'une séance : noms de prise coupés au milieu d'un mot à 200 %
 
-- **Statut** : à faire (dans le 071, avant fusion)
+- **Statut** : corrigé (071, 02/12/2026)
 - **Gravité** : moyenne (lisibilité de la liste des prises à grande police ; pas de perte de donnée)
 - **Lié à** : 071 (CA7, règle « police 200 % sur 360 dp : aucun mot coupé »), kit `SegmentedItem` (seuil de 96 dp)
 - **Régression** : oui, introduite par le 071 (l'ancienne ligne de prise n'avait pas de colonne d'heure à gauche)
@@ -27,3 +27,6 @@ Avec un nom de 40 caractères (« Purée de patate douce et sel de Guérande »)
 ## Pistes (au développeur ; le choix kit / écran est à trancher)
 - Écran : à grande police (≥ 130 %), mettre la pastille sous le titre (pleine largeur) et/ou l'heure au-dessus du nom.
 - Kit : seuil de passage de la fin sous le titre proportionnel à l'échelle de police (ou mesuré sur le mot le plus long, comme `ActionPair`).
+
+## Correction (02/12/2026)
+Correction du kit reprise à l'identique de la QA du 065 (commit 74d7451) : `SegmentRow` garde au texte au moins la largeur de son mot le plus long, sinon la pastille « Marquer pris » passe sous le nom. Test `record at 200 percent keeps a two word intake name whole` (`HistoryJQaTest`) réactivé, vert ; capture `071-apres-fiche-prises-200-*.png`.

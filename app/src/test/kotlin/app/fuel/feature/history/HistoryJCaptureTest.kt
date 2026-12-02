@@ -10,7 +10,10 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
+import app.fuel.R
 import app.fuel.data.db.entity.FeedbackEntity
 import app.fuel.data.db.entity.SessionDetails
 import app.fuel.data.db.entity.SessionEntity
@@ -197,6 +200,18 @@ class HistoryJCaptureTest {
     fun `done session record`() {
         show { SessionRecordContent(SessionRecordUi(loading = false, record = ride)) }
         all("fiche")
+    }
+
+    /** Liste des prises de la fiche à 200 % (BUG-124), défilée jusqu'au pied « Tout marquer « Pris » ». */
+    @Test
+    fun `intakes of the record at 200 percent`() {
+        show { SessionRecordContent(SessionRecordUi(loading = false, record = ride)) }
+        fontScale.floatValue = 2f
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.record_mark_all_taken)).performScrollTo()
+        dark.value = false
+        save("071-$prefix-fiche-prises-200-clair.png")
+        dark.value = true
+        save("071-$prefix-fiche-prises-200-sombre.png")
     }
 
     @Test

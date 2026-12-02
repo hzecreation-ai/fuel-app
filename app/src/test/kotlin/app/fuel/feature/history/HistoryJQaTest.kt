@@ -43,7 +43,6 @@ import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -207,7 +206,6 @@ class HistoryJQaTest {
     }
 
     @Test
-    @Ignore("BUG-123 : pastille « Interrompue » coupée « Interrompu|e » à 200 % dans la ligne de la liste")
     fun `list at 200 percent keeps the interrupted pill whole`() {
         show { HistoryContent(HistoryUi(loading = false, records = listOf(abandoned))) }
         assertNoDefect("liste, séance interrompue")
@@ -228,9 +226,6 @@ class HistoryJQaTest {
     }
 
     @Test
-    @Ignore(
-        "BUG-124 : nom de prise coupé au milieu d'un mot à 200 % (« Barre amand|e »), pastille « Marquer pris » à droite"
-    )
     fun `record at 200 percent keeps a two word intake name whole`() {
         val label = "Barre amande"
         show { SessionRecordContent(SessionRecordUi(loading = false, record = ultra(label))) }

@@ -265,7 +265,7 @@ fun SegmentedFooterAction(
 
 /**
  * Ligne début / texte / fin. L'élément de fin est mesuré une fois avec toute la largeur après le début ; s'il ne
- * laisse pas 96 dp au texte, il passe sous le texte, aligné sur lui.
+ * laisse pas 96 dp au texte (ni la largeur de son mot le plus long), il passe sous le texte, aligné sur lui.
  */
 @Composable
 internal fun SegmentRow(
@@ -293,7 +293,12 @@ internal fun SegmentRow(
             leadingWidth = leadingWidth,
             trailingWidth = trailingWidth,
             gap = gap,
-            minText = SegmentLayout.MinTextWidth.roundToPx()
+            // Au moins 96 dp, et jamais moins que le mot le plus long du texte : à 200 %, « Minimum » ou
+            // « mécanique » ne sont pas coupés en deux, la valeur passe dessous (QA 065).
+            minText = maxOf(
+                SegmentLayout.MinTextWidth.roundToPx(),
+                textMeasurables.maxOfOrNull { it.minIntrinsicWidth(Constraints.Infinity) } ?: 0
+            )
         )
         val textWidth = if (below || trailingWidth == 0) afterLeading else afterLeading - trailingWidth - gap
         val textPlaceables = textMeasurables.map {
