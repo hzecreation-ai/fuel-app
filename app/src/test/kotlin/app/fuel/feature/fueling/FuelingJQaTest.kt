@@ -42,7 +42,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -175,7 +174,6 @@ class FuelingJQaTest {
 
     /** QA-066-01b : à 200 %, sur 360 dp, aucun texte coupé, tronqué ni débordant (CA5). */
     @Test
-    @Ignore("BUG-120 : noms de produit coupés au milieu d'un mot dans la bibliothèque à 200 % ; à réactiver")
     fun `every text stays whole on 360 dp at 200 percent with a loaded plan`() = assertTextsWhole(listOf(2f))
 
     /** QA-066-02 : toutes les cibles cliquables font au moins 48 × 48 dp à 100 % (CA4). */
@@ -184,7 +182,6 @@ class FuelingJQaTest {
 
     /** QA-066-02b : toutes les cibles cliquables font au moins 48 × 48 dp à 200 % (CA4). */
     @Test
-    @Ignore("BUG-119 : « + » du compteur écrasé à 16 dp de large à 200 % (boisson en mL) ; à réactiver")
     fun `every clickable target is at least 48 dp at 200 percent`() = assertTargets(listOf(2f))
 
     private fun assertTargets(scales: List<Float>) {

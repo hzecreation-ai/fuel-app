@@ -7,6 +7,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
@@ -146,5 +147,15 @@ class FuelingJCaptureTest {
             .performScrollTo()
         dark.value = true
         save("066-$tag-defile-sombre-100.png")
+        // BUG-119 et BUG-120 : compteur d'une boisson et bibliothèque à 200 %.
+        scale.value = 2f
+        composeRule.onNodeWithContentDescription(
+            RuntimeEnvironment.getApplication().getString(R.string.fueling_increase, drink.name)
+        ).performScrollTo()
+        save("066-$tag-compteur-sombre-200.png")
+        composeRule.onNodeWithContentDescription(
+            RuntimeEnvironment.getApplication().getString(R.string.fueling_add_product, drink.name)
+        ).performScrollTo()
+        save("066-$tag-bibliotheque-sombre-200.png")
     }
 }

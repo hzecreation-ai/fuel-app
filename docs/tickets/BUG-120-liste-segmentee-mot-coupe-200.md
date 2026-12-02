@@ -1,6 +1,6 @@
 # BUG-120 — Liste segmentée à 200 % : nom de produit coupé au milieu d'un mot à côté du bouton « Ajouter »
 
-- **Statut** : à faire
+- **Statut** : corrigé (02/12/2026)
 - **Gravité** : mineure (lisibilité en grande police, aucune perte de fonction)
 - **Lié à** : 066 (CA5 ; bibliothèque « Ajouter des produits »), kit (`SegmentedGroup.kt` : `SegmentLayout.MinTextWidth`, `SegmentRow`), probablement 073 (liste des produits) et tout écran qui pose un élément de fin large à côté d'un titre
 - **Trouvé par** : revue + QA du 066 (02/12/2026), test `FuelingJQaTest` QA-066-01b (ignoré en attendant le correctif)
@@ -23,3 +23,6 @@ Les lignes du plan (compteur) ne sont pas touchées : leur compteur passe déjà
 
 ## Piste
 Faire grandir la largeur minimale du texte avec la police (ex. `MinTextWidth × fontScale` au point d'appel de `trailingBelow`, ou un seuil propre à la grande police), pour que l'élément de fin passe sous le titre. Changement du kit : vérifier les autres écrans qui utilisent `SegmentedItem` avec un élément de fin (065, 073…). Réactiver ensuite QA-066-01b.
+
+## Correction (développeur, 02/12/2026)
+Même cause que celle corrigée par la QA du 065 dans `SegmentRow` (le texte garde au moins la largeur de son mot le plus long, sinon l'élément de fin passe dessous) : correction récupérée en fusionnant `origin/feature/065-resultat-et-detail-du-calcul` (commit 74d7451), sans réécriture. `FuelingJQaTest` QA-066-01b réactivé et vert. Capture : `docs/captures/066-apres-bibliotheque-sombre-200.png` (« Ajouter » passe sous le nom).

@@ -97,3 +97,8 @@ Une seule passe (revue de code et QA), tête `bccf9cd` de `feature/066-composer-
 
 ### Reste à vérifier sur le S25
 CA2 (300 ms au doigt, appui long sur « + »), débordement et flèche en vrai, état vert « Dans la cible », jauges épinglées pendant le défilement et clavier (nom d'un modèle), police 200 % après BUG-119, accord du porteur.
+
+### Correctifs après revue + QA (02/12/2026)
+- BUG-119 (« + » écrasé à 200 %) : corrigé dans `QuantityStepper` (boutons mesurés d'abord, compteur sur deux lignes puis réduit) ; test du kit `QuantityStepperNarrowTest`.
+- BUG-120 (mots coupés à 200 %) : correction de `SegmentRow` du 065 récupérée par fusion de `origin/feature/065-resultat-et-detail-du-calcul`.
+- `FuelingJQaTest` QA-066-01b et QA-066-02b réactivés ; captures `066-apres-compteur-sombre-200.png` et `066-apres-bibliotheque-sombre-200.png` ajoutées.

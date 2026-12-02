@@ -1,6 +1,6 @@
 # BUG-119 — Ravito à 200 % : le « + » du compteur d'une boisson est écrasé à 16 dp de large
 
-- **Statut** : à faire
+- **Statut** : corrigé (02/12/2026)
 - **Gravité** : majeure (bouton principal de l'écran presque inutilisable en grande police, cible < 48 dp ; pas de risque santé)
 - **Lié à** : 066 (CA4, CA5), kit 060 (`QuantityStepper`), `SegmentedGroup.kt` (`SegmentRow`)
 - **Trouvé par** : revue + QA du 066 (02/12/2026), test `FuelingJQaTest` QA-066-02b (ignoré en attendant le correctif)
@@ -20,3 +20,7 @@ Le compteur passe bien sous le nom, mais la rangée « − 2 250 mL + » est plu
 - Mesurer les deux boutons avant le compteur (ex. `Modifier.weight(1f, fill = false)` sur le texte) pour garantir 48 dp ;
 - et, pour que le compteur ne soit pas coupé (« 2 250 m|L »), réduire sa taille de police quand la place manque (comme le chrono de la séance en cours), ou l'écrire en deux lignes nombre / unité.
 - Réactiver `FuelingJQaTest` « every clickable target is at least 48 dp at 200 percent » et « every text stays whole … at 200 percent ».
+
+## Correction (développeur, 02/12/2026)
+Dans le kit (`ui/components/QuantityStepper.kt`) : le compteur porte un poids (`weight(1f, fill = false)`), donc il est mesuré **après** les deux boutons, qui gardent toujours 48 × 48 dp. S'il manque de place, le compteur passe sur deux lignes au plus (« 4 500 / mL ») puis rétrécit (`TextAutoSize`, jusqu'à 14 sp, plancher du §1.3) ; jamais coupé ni tronqué.
+Tests : `QuantityStepperNarrowTest` (kit, 2 : « 2 250 mL » sur 200 dp et « 12 250 mL » sur 150 dp à 200 %) ; `FuelingJQaTest` QA-066-02b réactivé. Capture : `docs/captures/066-apres-compteur-sombre-200.png`.
