@@ -51,6 +51,8 @@ enum class MissingField { SPORT, DURATION, INTENSITY }
  * [PlannedWorkoutMapper.DEFAULT_START_TIME] (BUG-033), à signaler à l'utilisateur.
  * @property description texte de la séance tel qu'écrit dans Intervals.icu (ticket 082) ; `null` s'il est vide.
  * @property steps étapes structurées, répétitions gardées (ticket 082, détail) ; vide sans étapes.
+ * @property blocksPowerFraction vélo : puissance moyenne déduite des blocs, en fraction de la FTP (ticket 096,
+ * [WorkoutAveragePower]) ; `null` si les blocs ne permettent pas une déduction fiable. [plannedWorkJoules] prime.
  */
 data class PlannedWorkout(
     val id: String,
@@ -71,7 +73,8 @@ data class PlannedWorkout(
     val segments: List<WorkoutSegment> = emptyList(),
     val startTimeDefaulted: Boolean = false,
     val description: String? = null,
-    val steps: List<WorkoutStep> = emptyList()
+    val steps: List<WorkoutStep> = emptyList(),
+    val blocksPowerFraction: Double? = null
 )
 
 /** Correspondance `Event` → [PlannedWorkout] (table de l'ADR 004). Pure, testée sur fixtures. */
@@ -159,7 +162,10 @@ object PlannedWorkoutMapper {
                 speedMps = event.distance?.let { d -> event.movingTime?.takeIf { it > 0 }?.let { d / it } }
             ),
             description = event.description?.trim()?.takeIf { it.isNotEmpty() },
-            steps = WorkoutSteps.steps(event.workoutDoc, ftpWatts = event.icuFtp?.takeIf { it.isFinite() && it > 0 })
+            steps = WorkoutSteps.steps(event.workoutDoc, ftpWatts = event.icuFtp?.takeIf { it.isFinite() && it > 0 }),
+            blocksPowerFraction = intensity?.takeIf { sport == Sport.CYCLING }?.let {
+                WorkoutAveragePower.fraction(event.workoutDoc, event.icuFtp, event.movingTime, it)
+            }
         )
     }
 

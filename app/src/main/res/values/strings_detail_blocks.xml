@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Détail du calcul (ticket 096) : puissance moyenne déduite des blocs de la séance Intervals.icu, sans « joules ». -->
+    <string name="detail_blocks_average_power">Puissance moyenne déduite des blocs de ta séance</string>
+</resources>

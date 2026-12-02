@@ -28,7 +28,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.fuel.R
-import app.fuel.engine.CalcStep
 import app.fuel.engine.SweatProfile
 import app.fuel.engine.composition.Nutrient
 import app.fuel.feature.profile.labelRes
@@ -347,7 +346,7 @@ fun DetailContent(calculation: SessionCalculation, onBack: () -> Unit) {
         }
         ResultScreenModel.detailSections(calculation.carbs.steps, calculation.hydration.steps).forEach { section ->
             NutrientSectionHeader(section.nutrient)
-            StepList(section.steps)
+            StepList(ResultScreenModel.detailRows(section, calculation.request.blocksAveragePowerWatts))
         }
         SectionHeader(R.string.detail_method)
         val methods = if (calculation.request.usesPower) {
@@ -396,18 +395,24 @@ private fun NutrientSectionHeader(nutrient: Nutrient) {
  * droite ; un libellé long passe à la ligne, et la valeur passe sous lui s'il ne lui reste pas la place (kit).
  */
 @Composable
-private fun StepList(steps: List<CalcStep>) {
+private fun StepList(rows: List<DetailRow>) {
     val resources = LocalResources.current
     SegmentedGroup {
-        steps.forEachIndexed { index, step ->
+        rows.forEachIndexed { index, row ->
+            val (label, value) = when (row) {
+                is DetailRow.Engine -> stringResource(row.step.id.labelRes()) to SessionFormat.step(resources, row.step)
+
+                is DetailRow.BlocksAveragePower -> stringResource(R.string.detail_blocks_average_power) to
+                    stringResource(R.string.engine_unit_watts, SessionFormat.number(row.watts))
+            }
             SegmentedItem(
-                title = stringResource(step.id.labelRes()),
-                position = SegmentPosition.of(index, steps.size),
+                title = label,
+                position = SegmentPosition.of(index, rows.size),
                 // Une ligne = un seul nœud « libellé : valeur ».
                 modifier = Modifier.semantics(mergeDescendants = true) {},
                 trailing = {
                     Text(
-                        SessionFormat.step(resources, step),
+                        value,
                         style = FuelTheme.textStyles.figureXSmall,
                         textAlign = TextAlign.End
                     )

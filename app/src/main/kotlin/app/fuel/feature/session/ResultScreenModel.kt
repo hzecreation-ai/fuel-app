@@ -9,6 +9,14 @@ import app.fuel.ui.components.InfoBlockVariant
 /** Étapes du calcul d'un nutriment, pour une section du détail (ticket 065, §3.6). */
 data class NutrientSteps(val nutrient: Nutrient, val steps: List<CalcStep>)
 
+/** Ligne du détail du calcul : étape du moteur, ou donnée d'entrée propre à l'appli (ticket 096). */
+sealed interface DetailRow {
+    data class Engine(val step: CalcStep) : DetailRow
+
+    /** Puissance moyenne déduite des blocs de la séance Intervals.icu (ticket 096), en watts. */
+    data class BlocksAveragePower(val watts: Double) : DetailRow
+}
+
 /** Ce que l'écran « Action du bas » du résultat propose (ticket 065, §3.5). */
 enum class ResultPrimaryAction {
     /** « Enregistrer la séance », « Mettre à jour la séance » ou « Séance enregistrée » (désactivé). */
@@ -67,6 +75,18 @@ object ResultScreenModel {
             NutrientSteps(Nutrient.WATER, water),
             NutrientSteps(Nutrient.SODIUM, sodium)
         ).filter { it.steps.isNotEmpty() }
+    }
+
+    /**
+     * Lignes d'une section du détail : les étapes du moteur, et pour les glucides la puissance moyenne déduite des
+     * blocs de la séance Intervals.icu (ticket 096), placée juste avant le travail par heure qui en découle.
+     */
+    fun detailRows(section: NutrientSteps, blocksAveragePowerWatts: Double?): List<DetailRow> {
+        val rows: List<DetailRow> = section.steps.map(DetailRow::Engine)
+        if (section.nutrient != Nutrient.CARBS || blocksAveragePowerWatts == null) return rows
+        val index = section.steps.indexOfFirst { it.id == StepId.WORK_PER_HOUR_FROM_PLANNED_WORK }
+        if (index < 0) return rows
+        return rows.toMutableList().apply { add(index, DetailRow.BlocksAveragePower(blocksAveragePowerWatts)) }
     }
 
     /** Action principale : « Composer le ravito » dès que la séance enregistrée le permet, sinon l'enregistrement. */

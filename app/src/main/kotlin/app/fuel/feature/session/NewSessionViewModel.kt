@@ -829,7 +829,7 @@ class NewSessionViewModel(
     private fun SessionForm.dropStalePlannedWork(): SessionForm = if (plannedWorkJoules != null &&
         plannedWorkJoulesInUse == null
     ) {
-        copy(plannedWorkJoules = null, plannedWorkBasis = null)
+        copy(plannedWorkJoules = null, blocksAveragePowerWatts = null, plannedWorkBasis = null)
     } else {
         this
     }
