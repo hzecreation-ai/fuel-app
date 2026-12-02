@@ -11,6 +11,7 @@ import app.fuel.data.repository.PlannedItem
 import app.fuel.data.repository.SessionRepository
 import app.fuel.testing.LiveFixtures
 import app.fuel.testing.inMemoryProfileRepository
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -59,7 +60,11 @@ class LiveSessionControllerTest {
 
         override fun cancelReminder(key: String) = Unit
 
-        override fun cancelReminders() = Unit
+        var remindersCleared = 0
+
+        override fun cancelReminders() {
+            remindersCleared++
+        }
 
         override fun syncService(snapshot: LiveSnapshot?) {
             if (snapshot != null && failingStarts > 0) {
@@ -279,6 +284,129 @@ class LiveSessionControllerTest {
         assertNull(effects.service)
         assertNull(device.id)
         assertNull(runBlocking { controller.stop() })
+    }
+
+    @Test
+    fun `BUG-155 - cancel makes the session planned again, clears alarms, notifications and service`() {
+        val id = planned(3)
+        val startedAt = now
+        runBlocking { controller.start(id) }
+        val (first) = intakes(id)
+        advance(20 * min)
+        runBlocking { controller.onAlarm(id, "i${first.id}") }
+        runBlocking { controller.decide(id, first.id, IntakeStatus.TAKEN) }
+        advance(min)
+        runBlocking { controller.pause() }
+        val stopsBefore = effects.serviceStops
+
+        assertEquals(id, runBlocking { controller.cancel() })
+
+        val cancelled = session(id)
+        assertEquals(SessionStatus.PLANNED, cancelled.status)
+        assertNull(cancelled.startedAt)
+        assertNull(cancelled.pausedAt)
+        assertNull(cancelled.endedAt)
+        assertTrue(intakes(id).all { it.status == IntakeStatus.PENDING && it.actedAt == null })
+        assertTrue(alarms.isEmpty())
+        assertNull(effects.service)
+        assertNull(controller.live.value)
+        assertEquals(stopsBefore + 1, effects.serviceStops)
+        assertEquals(1, effects.remindersCleared)
+        assertNull(device.id)
+        // Rien à annuler ensuite ; une alarme en retard de la séance annulée est ignorée.
+        assertNull(runBlocking { controller.cancel() })
+        runBlocking { controller.onAlarm(id, "i${intakes(id)[1].id}") }
+        assertEquals(listOf("i${first.id}"), effects.shown)
+        // La séance prévue peut être redémarrée normalement.
+        assertEquals(StartResult.Started, runBlocking { controller.start(id) })
+        assertEquals(3, alarms.size)
+        assertTrue(session(id).startedAt!! > startedAt)
+    }
+
+    @Test
+    fun `BUG-155 - cancel of a running session also works without pause`() {
+        val id = planned(2)
+        runBlocking { controller.start(id) }
+        assertEquals(2, alarms.size)
+        assertEquals(id, runBlocking { controller.cancel() })
+        assertEquals(SessionStatus.PLANNED, session(id).status)
+        assertTrue(alarms.isEmpty())
+        assertNull(effects.service)
+    }
+
+    @Test
+    fun `BUG-155 QA - a finished session cannot be cancelled, nothing changes`() {
+        val id = planned(2)
+        runBlocking { controller.start(id) }
+        advance(5 * min)
+        runBlocking { controller.stop() }
+        val before = session(id)
+        val statusesBefore = intakes(id).map { it.status }
+        assertNull(runBlocking { controller.cancel() })
+        assertEquals(before, session(id))
+        assertEquals(statusesBefore, intakes(id).map { it.status })
+    }
+
+    @Test
+    fun `BUG-155 QA - two cancels at once - one wins, effects run once`() {
+        val id = planned(2)
+        runBlocking { controller.start(id) }
+        val results = runBlocking {
+            val a = async { controller.cancel() }
+            val b = async { controller.cancel() }
+            listOf(a.await(), b.await())
+        }
+        assertEquals(listOf(id), results.filterNotNull())
+        assertEquals(1, effects.remindersCleared)
+        assertEquals(SessionStatus.PLANNED, session(id).status)
+    }
+
+    @Test
+    fun `BUG-155 QA - late notification actions of the cancelled session are ignored`() {
+        val id = planned(3)
+        runBlocking { controller.start(id) }
+        val (first, second) = intakes(id)
+        advance(20 * min)
+        runBlocking { controller.onAlarm(id, "i${first.id}") }
+        runBlocking { controller.cancel() }
+        // « Pris », « Annuler », « Pause », « Reprendre » d'une notification restée affichée : rien ne bouge.
+        assertNull(runBlocking { controller.decide(id, first.id, IntakeStatus.TAKEN) })
+        runBlocking { controller.undo(id, second.id, IntakeStatus.PENDING) }
+        runBlocking { controller.pause(expectedSessionId = id) }
+        runBlocking { controller.resume(expectedSessionId = id) }
+        runBlocking { controller.fireDue() }
+        assertEquals(SessionStatus.PLANNED, session(id).status)
+        assertTrue(intakes(id).all { it.status == IntakeStatus.PENDING })
+        assertTrue(alarms.isEmpty())
+        assertNull(effects.service)
+    }
+
+    @Test
+    fun `BUG-155 QA - process killed right after the database write - next launch stops the service`() {
+        val id = planned(3)
+        runBlocking { controller.start(id) }
+        val (first, second) = intakes(id)
+        advance(20 * min)
+        runBlocking { controller.onAlarm(id, "i${first.id}") }
+        runBlocking { controller.decide(id, first.id, IntakeStatus.TAKEN) }
+        // Mort du processus entre la transaction et les effets : la base est à jour, rien d'autre.
+        assertTrue(runBlocking { sessions.cancelStart(id) })
+        assertTrue(alarms.isNotEmpty())
+        // Relance (ouverture de l'appli ou redémarrage du service) : nouveau contrôleur, filet `reschedule`.
+        controller = newController()
+        runBlocking { controller.reschedule() }
+        assertNull(effects.service)
+        assertNull(controller.live.value)
+        // Alarme restée dans AlarmManager : elle arrive et est ignorée.
+        advance(20 * min)
+        val shownBefore = effects.shown.toList()
+        runBlocking { controller.onAlarm(id, "i${second.id}") }
+        assertEquals(shownBefore, effects.shown)
+        assertTrue(intakes(id).all { it.status == IntakeStatus.PENDING })
+        // La séance redevenue prévue se redémarre normalement (marqueur réécrit).
+        assertEquals(StartResult.Started, runBlocking { controller.start(id) })
+        assertEquals(id, device.id)
+        assertEquals(SessionStatus.RUNNING, session(id).status)
     }
 
     @Test

@@ -9,9 +9,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -261,10 +260,17 @@ internal data class AppRowActions(
 /**
  * Ligne d'une séance prévue de l'appli (ticket 064, remplace la carte des tickets 031 et 047) : jour, nom (2 lignes au
  * plus), sport, heure, durée, origine, pastille de l'étape à faire (« À composer » ambre, « Horaires à caler »,
- * « Horaires à recalculer »), « Démarrer » si elle est prête (040), menu « ⋮ ».
+ * « Horaires à recalculer »), « Démarrer » si elle est prête (040), menu « ⋮ », puis le profil d'intensité de son
+ * événement Intervals.icu ([segments], BUG-137 : comme une ligne Intervals.icu ; rien sans étapes).
  */
 @Composable
-internal fun AppRow(row: WeekRow.App, position: SegmentPosition, actions: AppRowActions, today: LocalDate) {
+internal fun AppRow(
+    row: WeekRow.App,
+    position: SegmentPosition,
+    actions: AppRowActions,
+    today: LocalDate,
+    segments: List<WorkoutSegment> = emptyList()
+) {
     val palette = LocalFuelPalette.current
     val item = row.planned
     val session = item.session
@@ -291,18 +297,17 @@ internal fun AppRow(row: WeekRow.App, position: SegmentPosition, actions: AppRow
         trailing = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (onStart != null) {
-                    // Ticket 040 : « lecture » d'une séance prête, cible 48 dp, libellé lu avec la séance.
-                    FilledIconButton(
+                    // Ticket 040 : « lecture » d'une séance prête, cible 48 dp, libellé lu avec la séance. BUG-139
+                    // (porteur) : le triangle seul, sans disque plein ; citron en sombre, olive en clair (le citron
+                    // sur blanc n'atteint pas 3:1) : `accentText`.
+                    IconButton(
                         onClick = { onStart(id) },
-                        colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = palette.primary,
-                            contentColor = palette.onPrimary
-                        ),
                         modifier = Modifier.size(FuelDimens.minTouchTarget)
                     ) {
                         Icon(
                             painterResource(R.drawable.ic_play),
                             contentDescription = stringResource(R.string.home_start_for, summary),
+                            tint = palette.accentText,
                             modifier = Modifier.size(FuelDimens.icon)
                         )
                     }
@@ -336,6 +341,27 @@ internal fun AppRow(row: WeekRow.App, position: SegmentPosition, actions: AppRow
         if (pill != null && pillText != null) {
             StatusPill(pill.first, pillText, Modifier.padding(top = FuelDimens.targetGap))
         }
+        if (segments.isNotEmpty()) {
+            WorkoutChart(
+                segments,
+                Modifier
+                    .padding(top = FuelDimens.targetGap)
+                    .fillMaxWidth()
+                    .height(CHART_HEIGHT)
+            )
+        }
+    }
+}
+
+/**
+ * BUG-137 : étapes d'intensité de l'événement Intervals.icu d'où vient chaque séance enregistrée (id de la séance →
+ * étapes), prises dans la liste des séances à venir déjà chargée (aucune requête de plus). Une séance dont l'événement
+ * n'a pas d'étapes n'y figure pas : sa ligne n'affiche aucun profil.
+ */
+internal fun stepsBySavedSession(items: List<UpcomingItem>): Map<Long, List<WorkoutSegment>> = buildMap {
+    items.forEach { item ->
+        val id = item.savedSessionId
+        if (id != null && item.workout.segments.isNotEmpty() && id !in this) put(id, item.workout.segments)
     }
 }
 
@@ -565,8 +591,8 @@ internal fun UpcomingDays(
     onOpen: (UpcomingItem) -> Unit,
     knownTimeFirst: Boolean = false
 ) {
-    // BUG-127 : « Tout voir » ([knownTimeFirst]) range chaque jour comme l'accueil, heures connues d'abord (par heure)
-    // puis heures inconnues ; la liste de Nouvelle séance garde l'ordre reçu (à revoir au 076).
+    // BUG-127 : « Tout voir » (064) et la liste de Nouvelle séance (076) passent [knownTimeFirst] : chaque jour rangé
+    // comme l'accueil, heures connues d'abord (par heure) puis heures inconnues. Sans lui : ordre reçu.
     val ordered = if (knownTimeFirst) items.sortedWith(UpcomingOrder.KNOWN_TIME_FIRST) else items
     val byDay = ordered.groupBy { it.workout.start?.toLocalDate() }
     val days = (0 until DAYS_AHEAD).map { today.plusDays(it.toLong()) }

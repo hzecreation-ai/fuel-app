@@ -1,5 +1,6 @@
 package app.fuel.feature.profile
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -8,13 +9,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,10 +32,18 @@ import app.fuel.R
 import app.fuel.data.model.Sport
 import app.fuel.data.model.SweatProfile
 import app.fuel.data.model.UserProfile
+import app.fuel.ui.components.ChoiceGroup
+import app.fuel.ui.components.ChoiceGroupVariant
+import app.fuel.ui.components.ChoiceOption
+import app.fuel.ui.components.FuelNumberField
+import app.fuel.ui.components.SectionHeader
+import app.fuel.ui.theme.FuelDimens
+import app.fuel.ui.theme.LocalFuelPalette
 
-// Champs du formulaire de profil, partagés par l'accueil (ticket 009) et l'écran Profil des Réglages.
-// Accessibilité (ENF-10, ENF-11) : chaque ligne cliquable fait au moins 56 dp de haut et porte tout le libellé
-// (le bouton radio / la case n'est pas cliquable seul : TalkBack lit « Vélo, bouton radio, sélectionné »).
+// Champs du formulaire de profil, partagés par l'accueil (tickets 009, 077) et l'écran Profil des Réglages.
+// Direction J (ticket 077) : sport, transpiration et rythme pour boire en `ChoiceGroup` (sémantique de boutons radio
+// conservée), FTP et poids en `FuelNumberField` (erreur sous le champ : contour + icône + phrase). Cibles ≥ 48 dp
+// (56 pour les tuiles à icône et les cases à cocher).
 
 /** Sports proposés au MVP (le triathlon arrive en V2). */
 val SPORTS: List<Sport> = listOf(Sport.CYCLING, Sport.RUNNING, Sport.TRAIL)
@@ -48,6 +55,15 @@ fun Sport.labelRes(): Int = when (this) {
     Sport.TRAIL -> R.string.sport_trail
 }
 
+/** Pictogramme du sport sur sa tuile (mêmes dessins que les vignettes de l'accueil, ticket 026). */
+@DrawableRes
+private fun Sport.tileIcon(): Int = when (this) {
+    Sport.CYCLING -> R.drawable.ic_sport_cycling
+    Sport.RUNNING -> R.drawable.ic_sport_running
+    Sport.TRAIL -> R.drawable.ic_sport_trail
+}
+
+/** Titre de section de l'ancien style, gardé pour les écrans qui l'utilisent encore (nouvelle séance). */
 @Composable
 fun SectionTitle(@StringRes textRes: Int, modifier: Modifier = Modifier) {
     Text(
@@ -59,21 +75,25 @@ fun SectionTitle(@StringRes textRes: Int, modifier: Modifier = Modifier) {
     )
 }
 
+/**
+ * Sport principal en grandes tuiles (ticket 077, §3.1) : `ChoiceGroup` à icône, choix en couleur d'action pleine
+ * (citron en sombre, encre en clair) **et** coche. Sémantique de boutons radio conservée (`assertIsSelected`).
+ */
 @Composable
 fun MainSportSection(selected: Sport?, onSelect: (Sport) -> Unit) {
-    SectionTitle(R.string.profile_main_sport)
-    Column(Modifier.selectableGroup()) {
-        SPORTS.forEach { sport ->
-            ChoiceRow(label = stringResource(sport.labelRes()), selected = sport == selected, onClick = {
-                onSelect(sport)
-            })
-        }
-    }
+    SectionHeader(R.string.profile_main_sport)
+    ChoiceGroup(
+        options = SPORTS.map { ChoiceOption(it, stringResource(it.labelRes()), icon = it.tileIcon()) },
+        selected = selected,
+        onSelect = onSelect,
+        variant = ChoiceGroupVariant.Prominent
+    )
 }
 
+/** Autres sports pratiqués : choix multiple, une case par sport (le `ChoiceGroup` est à choix unique). */
 @Composable
 fun OtherSportsSection(form: ProfileForm, onToggle: (Sport) -> Unit) {
-    SectionTitle(R.string.profile_other_sports)
+    SectionHeader(R.string.profile_other_sports)
     SPORTS.filter { it != form.mainSport }.forEach { sport ->
         CheckRow(
             label = stringResource(sport.labelRes()),
@@ -83,84 +103,84 @@ fun OtherSportsSection(form: ProfileForm, onToggle: (Sport) -> Unit) {
     }
 }
 
+/**
+ * FTP et poids en champs de J (ticket 077) : libellé au-dessus, valeur en chiffres, aide dessous ; en erreur,
+ * contour corail + icône + phrase sous le champ (CA5). Les deux restent facultatifs : un champ vide n'est jamais en
+ * erreur. Les champs sont empilés (rien à replier à 200 %).
+ */
 @Composable
 fun MeasurementsSection(form: ProfileForm, onFtpChange: (String) -> Unit, onWeightChange: (String) -> Unit) {
-    NumberField(
-        value = form.ftpText,
-        onValueChange = onFtpChange,
-        labelRes = R.string.profile_ftp_label,
-        helpRes = R.string.profile_ftp_help,
-        error = form.ftpError,
-        rangeErrorRes = R.string.profile_ftp_error_range,
-        notANumberRes = R.string.profile_error_integer,
-        keyboardType = KeyboardType.Number,
-        imeAction = ImeAction.Next
-    )
-    NumberField(
-        value = form.weightText,
-        onValueChange = onWeightChange,
-        labelRes = R.string.profile_weight_label,
-        helpRes = R.string.profile_weight_help,
-        error = form.weightError,
-        rangeErrorRes = R.string.profile_weight_error_range,
-        notANumberRes = R.string.profile_error_number,
-        keyboardType = KeyboardType.Decimal,
-        imeAction = ImeAction.Done
-    )
+    val focusManager = LocalFocusManager.current
+    Column(
+        verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
+        modifier = Modifier.padding(top = FuelDimens.sectionGap)
+    ) {
+        FuelNumberField(
+            value = form.ftpText,
+            onValueChange = onFtpChange,
+            label = stringResource(R.string.profile_ftp_label),
+            supportingText = stringResource(R.string.profile_ftp_help),
+            error = form.ftpError?.let {
+                stringResource(it.messageRes(R.string.profile_error_integer, R.string.profile_ftp_error_range))
+            },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+            modifier = Modifier.fillMaxWidth()
+        )
+        FuelNumberField(
+            value = form.weightText,
+            onValueChange = onWeightChange,
+            label = stringResource(R.string.profile_weight_label),
+            supportingText = stringResource(R.string.profile_weight_help),
+            error = form.weightError?.let {
+                stringResource(it.messageRes(R.string.profile_error_number, R.string.profile_weight_error_range))
+            },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+            // « OK » sur le dernier champ ferme le clavier (BUG-005).
+            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
 }
 
+/** Phrase d'erreur d'un champ numérique : saisie illisible ou hors bornes. */
+@StringRes
+private fun FieldError.messageRes(@StringRes notANumber: Int, @StringRes outOfRange: Int): Int = when (this) {
+    FieldError.NOT_A_NUMBER -> notANumber
+    FieldError.OUT_OF_RANGE -> outOfRange
+}
+
+/**
+ * Transpiration en `ChoiceGroup` (Légère, Moyenne, Forte) ; l'explication du niveau choisi est écrite dessous (les
+ * tuiles ne portent que le mot).
+ */
 @Composable
 fun SweatSection(selected: SweatProfile, onSelect: (SweatProfile) -> Unit) {
-    SectionTitle(R.string.profile_sweat_title)
-    Column(Modifier.selectableGroup()) {
-        SweatProfile.entries.forEach { level ->
-            val (label, help) = when (level) {
-                SweatProfile.LIGHT -> R.string.sweat_light to R.string.sweat_light_help
-                SweatProfile.MEDIUM -> R.string.sweat_medium to R.string.sweat_medium_help
-                SweatProfile.HEAVY -> R.string.sweat_heavy to R.string.sweat_heavy_help
-            }
-            ChoiceRow(
-                label = stringResource(label),
-                supporting = stringResource(help),
-                selected = level == selected,
-                onClick = { onSelect(level) }
-            )
-        }
-    }
+    SectionHeader(R.string.profile_sweat_title)
+    ChoiceGroup(
+        options = SweatProfile.entries.map { ChoiceOption(it, stringResource(it.labelRes())) },
+        selected = selected,
+        onSelect = onSelect
+    )
+    Text(
+        stringResource(selected.helpRes()),
+        style = MaterialTheme.typography.bodyMedium,
+        color = LocalFuelPalette.current.onSurfaceVariant,
+        modifier = Modifier.padding(top = FuelDimens.targetGap)
+    )
 }
 
-@Composable
-private fun NumberField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    @StringRes labelRes: Int,
-    @StringRes helpRes: Int,
-    error: FieldError?,
-    @StringRes rangeErrorRes: Int,
-    @StringRes notANumberRes: Int,
-    keyboardType: KeyboardType,
-    imeAction: ImeAction
-) {
-    val supporting = when (error) {
-        null -> helpRes
-        FieldError.NOT_A_NUMBER -> notANumberRes
-        FieldError.OUT_OF_RANGE -> rangeErrorRes
-    }
-    val focusManager = LocalFocusManager.current
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(stringResource(labelRes)) },
-        supportingText = { Text(stringResource(supporting)) },
-        isError = error != null,
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
-        // « OK » sur le dernier champ ferme le clavier (BUG-005).
-        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp)
-    )
+@StringRes
+private fun SweatProfile.labelRes(): Int = when (this) {
+    SweatProfile.LIGHT -> R.string.sweat_light
+    SweatProfile.MEDIUM -> R.string.sweat_medium
+    SweatProfile.HEAVY -> R.string.sweat_heavy
+}
+
+@StringRes
+private fun SweatProfile.helpRes(): Int = when (this) {
+    SweatProfile.LIGHT -> R.string.sweat_light_help
+    SweatProfile.MEDIUM -> R.string.sweat_medium_help
+    SweatProfile.HEAVY -> R.string.sweat_heavy_help
 }
 
 /** Choix exclusif ; [enabled] à `false` : grisé et inactif (écran bloqué pendant un calcul, BUG-054). */
@@ -187,12 +207,19 @@ fun ChoiceRow(
 
 private const val DISABLED_ALPHA = 0.38f
 
+/** Case à cocher sur toute la ligne (≥ 56 dp, le libellé fait partie de la cible). */
 @Composable
-fun CheckRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, supporting: String? = null) {
+fun CheckRow(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    supporting: String? = null,
+    modifier: Modifier = Modifier
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .toggleable(value = checked, onValueChange = onCheckedChange, role = Role.Checkbox)
@@ -222,23 +249,35 @@ private fun LabelColumn(label: String, supporting: String?, enabled: Boolean = t
     }
 }
 
-/** Hydratation (ticket 028, CA3–CA4) : rythme par défaut des séances et option « gorgées » des rappels. */
+/**
+ * Hydratation (ticket 028, CA3–CA4) : rythme par défaut des séances et option « gorgées » des rappels. Rythme en
+ * `ChoiceGroup` « Boire toutes les » 10 / 15 / 20 min (comme l'écran des horaires, ticket 069) ; chaque option garde
+ * la phrase entière en description.
+ */
 @Composable
 fun HydrationSection(form: ProfileForm, onRhythm: (Int) -> Unit, onSips: (Boolean) -> Unit) {
-    SectionTitle(R.string.profile_hydration_title)
-    Column(Modifier.selectableGroup()) {
-        UserProfile.HYDRATION_RHYTHM_CHOICES_MIN.forEach { minutes ->
-            ChoiceRow(
-                label = stringResource(R.string.profile_hydration_rhythm, minutes),
-                selected = minutes == form.hydrationRhythmMin,
-                onClick = { onRhythm(minutes) }
+    SectionHeader(R.string.profile_hydration_title)
+    Text(
+        stringResource(R.string.profile_hydration_rhythm_label),
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.padding(bottom = FuelDimens.targetGap)
+    )
+    ChoiceGroup(
+        options = UserProfile.HYDRATION_RHYTHM_CHOICES_MIN.map { minutes ->
+            ChoiceOption(
+                minutes,
+                stringResource(R.string.profile_hydration_rhythm_choice, minutes),
+                description = stringResource(R.string.profile_hydration_rhythm, minutes)
             )
-        }
-    }
+        },
+        selected = form.hydrationRhythmMin,
+        onSelect = onRhythm
+    )
     CheckRow(
         label = stringResource(R.string.profile_sip_reminders),
         supporting = stringResource(R.string.profile_sip_reminders_help),
         checked = form.sipRemindersEnabled,
-        onCheckedChange = onSips
+        onCheckedChange = onSips,
+        modifier = Modifier.padding(top = FuelDimens.targetGap)
     )
 }

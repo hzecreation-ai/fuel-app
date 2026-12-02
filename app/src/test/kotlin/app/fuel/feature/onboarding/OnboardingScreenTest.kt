@@ -72,7 +72,7 @@ class OnboardingScreenTest {
         val viewModel = viewModels.track(OnboardingViewModel(repository))
         composeRule.setContent { FuelTheme { OnboardingRoute(viewModel) } }
 
-        composeRule.onNodeWithText(text(R.string.sport_cycling)).performClick().assertIsSelected()
+        composeRule.onNodeWithText(text(R.string.sport_cycling)).performScrollTo().performClick().assertIsSelected()
         composeRule.onNodeWithText(text(R.string.onboarding_next)).assertIsEnabled().performClick()
 
         composeRule.onNodeWithText(text(R.string.onboarding_details_title)).assertIsDisplayed()

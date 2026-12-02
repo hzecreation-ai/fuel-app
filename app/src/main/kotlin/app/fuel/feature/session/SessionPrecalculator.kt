@@ -85,7 +85,9 @@ class SessionPrecalculator(
                 val key = Key(workout, profile, calculator.parameters, weatherAllowed)
                 val now = clock.instant()
                 var form = SessionForm.initial(profile, now, clock.zone)
-                    .prefilled(workout.toPrefill(profile, clock.zone), profile, now, clock.zone)
+                    // Consultation sans enregistrement (BUG-115) : départ par défaut gardé (BUG-154 : seul le formulaire
+                    // demande l'heure).
+                    .prefilled(workout.toPrefill(profile, clock.zone), profile, now, clock.zone, askUnknownTime = false)
                 val startMillis = form.startAtMillis(now, clock.zone) ?: continue
                 val provider = weatherProvider
                 // Même fenêtre départ → fin que « Récupérer la météo » (BUG-033), horizon jugé sur la fenêtre

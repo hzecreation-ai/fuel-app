@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.fuel.R
@@ -61,7 +62,10 @@ object FuelTextFieldDefaults {
  * dessous. Fond `surfaceContainerHigh`, coins 16 dp, hauteur ≥ 56 dp. Actif : contour 2 dp de la couleur d'action.
  * Erreur : contour corail, icône **et** phrase (jamais la couleur seule), et état d'erreur pour l'accessibilité.
  * Avertissement non bloquant ([warning], BUG-135) : phrase jaune « sous la cible » + icône d'avertissement, à la place
- * de l'aide, sans contour ni état d'erreur ; une erreur passe devant.
+ * de l'aide, sans contour ni état d'erreur ; une erreur passe devant. [visualTransformation] (ticket 078) : masque
+ * d'affichage (clé API en points, identifiant athlète en partie masqué), la valeur saisie restant intacte.
+ * [errorOutline] (ticket 075) : contour corail sans phrase, pour le second champ d'une même donnée dont la phrase est
+ * déjà sous le premier (durée en heures + minutes).
  *
  * Construit sur `BasicTextField`, le moteur des `TextField` Material 3, avec un habillage maison : Material 3 1.4
  * ne place le libellé au-dessus (`TextFieldLabelPosition.Above`) que dans sa variante `TextFieldState`, alors que les
@@ -84,13 +88,15 @@ fun FuelTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
-    warning: String? = null
+    warning: String? = null,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    errorOutline: Boolean = false
 ) {
     val palette = LocalFuelPalette.current
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val borderColor = when {
-        error != null -> palette.error
+        error != null || errorOutline -> palette.error
         focused && enabled -> palette.primary
         else -> null
     }
@@ -105,6 +111,7 @@ fun FuelTextField(
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
         singleLine = singleLine,
+        visualTransformation = visualTransformation,
         interactionSource = interaction,
         cursorBrush = SolidColor(palette.primary),
         decorationBox = { innerTextField ->
@@ -171,7 +178,8 @@ fun FuelNumberField(
     placeholder: String? = null,
     enabled: Boolean = true,
     keyboardOptions: KeyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-    keyboardActions: KeyboardActions = KeyboardActions.Default
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    errorOutline: Boolean = false
 ) {
     FuelTextField(
         value = value,
@@ -186,7 +194,8 @@ fun FuelNumberField(
         singleLine = true,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
-        textStyle = FuelTheme.textStyles.figureSmall
+        textStyle = FuelTheme.textStyles.figureSmall,
+        errorOutline = errorOutline
     )
 }
 

@@ -49,12 +49,12 @@
     <string name="intervals_missing_duration">durée</string>
     <string name="intervals_missing_intensity">intensité</string>
     <!-- %1$d = FTP en W. -->
-    <string name="intervals_ftp_offer">Ton profil n\'a pas de FTP. Intervals.icu indique %1$d W.</string>
-    <string name="intervals_ftp_use">Utiliser %1$d W comme FTP</string>
+    <string name="intervals_ftp_offer">Ton profil n\'a pas de FTP. Intervals.icu indique %1$d W.</string>
+    <string name="intervals_ftp_use">Utiliser %1$d W comme FTP</string>
     <!-- %1$d = FTP du profil, %2$d = FTP Intervals.icu. -->
-    <string name="intervals_ftp_both">FTP du profil : %1$d W (utilisée). Intervals.icu : %2$d W.</string>
+    <string name="intervals_ftp_both">FTP du profil : %1$d W (utilisée). Intervals.icu : %2$d W.</string>
     <!-- %1$d = g/h. -->
-    <string name="intervals_carbs_info">Cible saisie dans Intervals.icu : %1$d g/h (pour information).</string>
+    <string name="intervals_carbs_info">Cible saisie dans Intervals.icu : %1$d g/h (pour information).</string>
 
     <string name="intervals_error_unauthorized">Clé API refusée par Intervals.icu : vérifie-la dans Réglages.</string>
     <string name="intervals_error_not_found">Identifiant athlète introuvable : essaie 0.</string>

@@ -1,6 +1,6 @@
 # BUG-154 — Séance Intervals.icu sans heure enregistrée dans l'appli : départ affiché « 00:00 » (ou 09:00)
 
-- **Statut** : à faire
+- **Statut** : corrigé (02/12/2026, avec le 075 : date seule uniquement, décision du porteur)
 - **Gravité** : mineure pour l'affichage, mais l'heure inventée fausse la météo prévue et les horaires des prises (voir « Pourquoi »)
 - **Trouvé** : porteur sur le S25 (capture, 02/12/2026), analyse au BUG-137
 - **Lié à** : BUG-115 (règle E1, « Limite connue »), BUG-033 (départ par défaut 09:00), BUG-137, 075, 076, 023, décision du porteur du 30/11 (minuit)
@@ -46,3 +46,11 @@ Une séance Intervals.icu posée sans heure (date seule, ou `T00:00:00`) puis **
 
 ## Décision du porteur (02/12/2026)
 Minuit : **garder 00:00** comme vraie heure (décision du 30/11 maintenue). Seule une séance Intervals.icu **avec une date seule** (`startTimeDefaulted`) laisse le champ heure vide à l'enregistrement. Une séance posée à 00:00 est pré-remplie à 00:00. Les critères sur minuit sont donc retirés de ce ticket ; sur l'accueil, la règle de BUG-115 (00:00 = heure inconnue pour une séance NON enregistrée) reste inchangée.
+
+## Correction (développeur, 02/12/2026, avec le 075)
+Selon la décision du porteur : seule une séance Intervals.icu à **date seule** (`startTimeDefaulted`) laisse l'heure vide ; 00:00 reste une vraie heure.
+- `SessionForm.prefilled` : date seule ⇒ `startTimeText` vide, `defaultedStartTimeText` vide (l'aide reste tant que le champ est vide). Nouveau paramètre `askUnknownTime` (vrai par défaut) ; le pré-calcul de l'accueil (`SessionPrecalculator`, consultation sans enregistrement, BUG-115) passe `false` et garde 09:00 — une ligne hors du périmètre du 075, signalée.
+- Texte `session_start_time_defaulted` : « Heure non précisée dans Intervals.icu : indique ton heure de départ. »
+- « Calculer » sans heure : erreur « Champ obligatoire. » sur le champ heure (règle existante) ; la météo n'est cherchée qu'une fois l'heure saisie (« Indique d'abord une heure de départ valide. »).
+- Tests : `SessionFormUnknownTimeTest` (CA1, CA3 avec 00:00 / 00:30 / 08:15, CA4, CA5, CA6), `SessionFormJScreenTest` (CA7 à 200 %, CA4 sur l'écran) ; adaptés (CA8) : `WeatherWindowFetchTest` (date seule : formulaire vide, pré-calcul à 09:00), `IntervalsPickQaTest` (tuile « par défaut » gardée, formulaire à heure vide). Tests BUG-115 et 023 inchangés et verts.
+- Limite : une séance à date seule ouverte depuis l'accueil **avec** un pré-calcul s'affiche sur le résultat (022) calculé à 09:00 ; l'« Enregistrer » du résultat garde alors 09:00 (« Modifier les paramètres » montre l'aide). Sans pré-calcul, le formulaire s'ouvre et demande l'heure. Reste : CA9 (S25).

@@ -23,6 +23,8 @@ fun LiveSessionRoute(
     onFinished: (Long) -> Unit,
     // Ticket 040 : « Démarrer » du mode « prête » (séance prévue ouverte depuis « lecture » de l'accueil).
     onStart: () -> Unit = {},
+    // BUG-155 : « Annuler la séance » confirmé : la séance redevient prévue, retour à l'accueil.
+    onCancelled: () -> Unit = onBack,
     clock: () -> Long = System::currentTimeMillis
 ) {
     // Fond noir : icônes claires dans la barre d'état, rétablies en quittant l'écran.
@@ -57,7 +59,8 @@ fun LiveSessionRoute(
             onOpenIntakes = onOpenIntakes,
             onCheckReminders = onCheckReminders,
             onBack = onBack,
-            onStart = onStart
+            onStart = onStart,
+            onCancel = { viewModel.cancel(onCancelled) }
         )
     )
 }

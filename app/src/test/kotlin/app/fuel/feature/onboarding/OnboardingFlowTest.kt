@@ -66,7 +66,7 @@ class OnboardingFlowTest {
         val viewModel = viewModels.track(OnboardingViewModel(repository))
         composeRule.setContent { FuelTheme { OnboardingRoute(viewModel) } }
 
-        composeRule.onNodeWithText(text(R.string.sport_trail)).performClick()
+        composeRule.onNodeWithText(text(R.string.sport_trail)).performScrollTo().performClick()
         composeRule.onNodeWithText(text(R.string.onboarding_next)).performClick()
         composeRule.onNodeWithText(text(R.string.onboarding_progress, 3, 3)).assertIsDisplayed()
 
@@ -91,7 +91,7 @@ class OnboardingFlowTest {
 
         composeRule.onNodeWithText(text(R.string.disclaimer_checkbox)).performScrollTo().performClick()
         composeRule.onNodeWithText(text(R.string.disclaimer_accept)).performClick()
-        composeRule.onNodeWithText(text(R.string.sport_cycling)).performClick()
+        composeRule.onNodeWithText(text(R.string.sport_cycling)).performScrollTo().performClick()
         composeRule.onNodeWithText(text(R.string.onboarding_next)).performClick()
         composeRule.onNodeWithText(text(R.string.profile_ftp_label)).performTextInput("250")
         composeRule.onNodeWithText(text(R.string.onboarding_finish)).performClick()

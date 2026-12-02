@@ -398,6 +398,46 @@ abstract class SessionDao {
         return true
     }
 
+    /** Toutes les prises de la séance remises « en attente », sans trace de rappel ni d'action (BUG-155). */
+    @Query(
+        """
+        UPDATE scheduled_intake SET status = 'PENDING', firedAtElapsed = NULL, firedAtWall = NULL, actedAt = NULL
+        WHERE sessionId = :sessionId
+        """
+    )
+    protected abstract suspend fun writeAllPending(sessionId: Long): Int
+
+    /**
+     * Annulation d'une séance démarrée par erreur (BUG-155, décision du porteur du 02/12/2026), atomiquement : une
+     * séance `RUNNING` / `PAUSED` redevient `PLANNED` (même id), comme avant le démarrage :
+     * - dates de démarrage, de pause et de fin effacées, cumul des pauses à zéro, option « gorgées » remise à `null`
+     *   (« séance non démarrée ») ; intervalle et rythme d'hydratation, figés au démarrage, sont conservés ;
+     * - toutes ses prises redeviennent `PENDING` (notification, « Pris », « Sauté », « Manquée » effacés) ; le stock
+     *   retiré par une prise « Pris » est rendu ([syncStock], ticket 049) ;
+     * - le plan (éléments) et les horaires des prises ne changent pas ; aucune entrée d'historique n'est créée.
+     *
+     * `false` si la séance n'existe pas ou n'est ni en cours ni en pause (rien n'est modifié).
+     */
+    @Transaction
+    open suspend fun cancelStart(sessionId: Long): Boolean {
+        val existing = getSession(sessionId) ?: return false
+        if (existing.status != SessionStatus.RUNNING && existing.status != SessionStatus.PAUSED) return false
+        updateSession(
+            existing.copy(
+                status = SessionStatus.PLANNED,
+                startedAt = null,
+                pausedAt = null,
+                endedAt = null,
+                pausedTotalMs = 0,
+                sipRemindersEnabled = null
+            )
+        )
+        val taken = getIntakes(sessionId).filter { it.status == IntakeStatus.TAKEN }
+        writeAllPending(sessionId)
+        taken.forEach { syncStock(it, IntakeStatus.PENDING) }
+        return true
+    }
+
     /** Crée une séance avec ses éléments et son échéancier, atomiquement ; retourne son identifiant. */
     @Transaction
     open suspend fun insertSessionWithPlan(

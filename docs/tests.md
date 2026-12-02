@@ -2698,3 +2698,262 @@ Tests modifiés par le développeur (raison vérifiée) : `performScrollTo()` re
 - S25 : clavier réel ouvert sur le champ du bas (seuil, sodium d'une boisson) : champ et phrase d'erreur visibles entre la barre du haut et la paire ; à 200 % avec la paire empilée, la zone visible restante (environ 780 − barre − clavier − paire) doit encore montrer un champ entier.
 - S25 : dialogue « + N » à 200 % sur l'appareil (piège Robolectric ci-dessus : le rendu réel n'a pas pu être testé en 360 dp).
 - Lisibilité en plein soleil de l'aperçu (fond de la pastille à 14 % de l'accent) et de la coche de la case choisie ; accord du porteur à noter dans la fiche.
+
+## 67. Accueil : profil d'intensité d'une séance enregistrée (BUG-137) et « Démarrer » en triangle seul (BUG-139) — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `67284c9` de `fix/BUG-137-139-accueil-lignes` (PR #97), comparée à `origin/develop`. Stratégie : relecture du diff (`UpcomingTiles.kt` : `AppRow`, `stepsBySavedSession` ; `UpcomingSection.kt`), du chemin des données (`UpcomingWorkoutsRepository.ui`, `savedIntervalsSessions`, `HomeWeekModel.rows`) et de l'analyse « 00:00 » (mapper, formulaire, `SessionEntity`, `HomeHeadlineModel.timeUnknown`) ; tests du développeur relus (`HomeWeekRowsFixTest`, rendu natif) ; captures avant / après relues (clair, sombre, 200 %) ; ajout de `HomeWeekRowsFixQaTest` (10 tests, cas limites de la correspondance et 200 %) ; suite complète.
+
+Aucun ViewModel, modèle pur, donnée ni texte modifié ; aucune valeur visuelle en dur (jetons `FuelDimens`, `palette.accentText`) ; aucun test retiré ni libellé renommé.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-137-1 | CA1 : séance de l'appli importée d'Intervals.icu avec étapes ⇒ profil sur sa ligne, une seule ligne (pas de doublon) | `HomeWeekRowsFixTest` | OK |
+| Q-137-2 | CA2 : événement sans étapes, séance manuelle ⇒ aucun profil | `HomeWeekRowsFixTest` | OK |
+| Q-137-3 | CA3 : 200 %, 360 dp : profil affiché et large ; ligne prête : triangle 48 dp et profil dans l'écran ; textes de la ligne contrôlés sur capture (lus d'un seul tenant, hors arbre : voir §62) — « Tempo 20 / min » passe à la ligne entre deux mots | `HomeWeekRowsFixTest`, `HomeWeekRowsFixQaTest` (QA), captures | OK |
+| Q-137-4 | Événement supprimé d'Intervals.icu (absent de la liste reçue) : la ligne de la séance reste, sans profil | `HomeWeekRowsFixQaTest` (QA) | OK (limite documentée) |
+| Q-137-5 | Deux séances liées au même événement : l'événement pointe vers la plus récente (id le plus grand, `savedIntervalsSessions`) ; elle seule a le profil, l'autre non ; l'événement n'est pas répété | `HomeWeekRowsFixQaTest` (QA) | OK — limite, voir 67.1 |
+| Q-137-6 | Hors ligne avec liste déjà reçue : profil conservé ; hors ligne sans liste, ou sans clé : ligne sans profil, rien ne plante | `HomeWeekRowsFixQaTest` (QA) | OK |
+| Q-137-7 | Événement lié à une séance absente de la semaine : la ligne Intervals.icu garde son profil ; séance enregistrée au bloc héros : événement non répété, pas de profil inventé (héros hors périmètre) | `HomeWeekRowsFixQaTest` (QA) | OK |
+| Q-137-8 | `stepsBySavedSession` : premier événement avec étapes gagne, un événement sans étapes n'écrase rien, liste vide ⇒ rien | `HomeWeekRowsFixTest`, `HomeWeekRowsFixQaTest` | OK |
+| Q-137-9 | Aucune requête réseau de plus : la correspondance est calculée (`remember(ui.items)`) sur la liste déjà dans `UpcomingUi` ; aucun appel au dépôt ajouté | lecture du diff | OK |
+| Q-137-10 | Analyse « 00:00 » de la fiche (non corrigé, décision PO) | lecture | Juste, avec une précision : voir 67.1 |
+| Q-139-1 | CA1 : triangle seul, sans disque plein, clair et sombre (rendu réel : < 30 % de la cible, fond de la ligne au-dessus du triangle) | `HomeWeekRowsFixTest` | OK |
+| Q-139-2 | CA2 : cible 48 × 48 dp (100 % et 200 %), même action (bonne séance), description « Démarrer la séance : … » inchangée (aucune ressource modifiée), une seule par ligne prête | `HomeWeekRowsFixTest`, `HomeWeekRowsFixQaTest` (QA) | OK |
+| Q-139-3 | CA3 : olive `#4A6B00` en clair (≈ 6:1 sur la ligne), citron `#C8F03C` en sombre (≈ 13:1), jamais le citron sur blanc | `HomeWeekRowsFixTest`, captures | OK |
+| Q-139-4 | Bouton géant « Démarrer » du bloc héros inchangé | lecture du diff | OK |
+| Q-137-139 | Suite complète : appli 1 601 tests (106 ignorés), données 158 (1), moteur 439 ; spotless, lint et assemblage verts | Gradle | OK |
+
+### 67.1 Points tranchés ou à suivre
+- **Deux séances liées au même événement** : seule la plus récente a le profil (la correspondance part de l'événement, qui ne connaît qu'une séance). Cas rare (l'appli ouvre la séance déjà enregistrée au lieu d'en créer une autre, 036 CA2) ; acceptable, pas de fiche de bug.
+- **Analyse « 00:00 »** : juste (l'enregistrement perd « heure inconnue » ; `SessionEntity` n'a que `plannedStartAt`). Précision pour le PO : le cas exact du porteur (« 00:00 ») est un événement à minuit pile, pour lequel `startTimeDefaulted` est **faux** ; le formulaire ne le marque donc pas comme heure par défaut. L'option 1 de la fiche (« heure pré-remplie par défaut non changée ») ne corrigerait que le cas 09:00 si elle s'appuie sur `startTimeDefaulted` ; pour couvrir 00:00 il faut s'appuyer sur `HomeHeadlineModel.timeUnknown(workout)` (date seule **ou** minuit pile) au pré-remplissage.
+- Le profil d'une séance enregistrée dépend de la liste Intervals.icu en mémoire : absent au démarrage hors ligne, présent dès la première liste reçue.
+
+### 67.2 Non vérifié, à suivre
+- S25 : séance Intervals.icu à étapes enregistrée sans ravito ⇒ profil sous « À composer » ; séance prête ⇒ triangle olive (clair) / citron (sombre), appui avec gants, lisibilité en plein soleil du triangle olive.
+
+## 68. BUG-138 : croix « Fermer » du parcours plan / ravito / horaires — revue et QA
+
+Revue + QA du 02/12/2026 (PR #99). Kit : paramètre facultatif `onClose` de `SubScreen` (croix à droite du titre, même `TopBarIconButton` que la flèche, 48 dp). Navigation : `NavController.closeFlow(entry)` (`ui/FuelApp.kt`) déduit l'onglet d'origine de la pile (l'onglet autre que l'accueil présent dans la pile, sinon l'accueil) puis dépile jusqu'à sa racine sans garder le parcours. Aucun ViewModel, moteur ni donnée touché ; aucun test retiré ; aucun libellé renommé (nouveau texte `navigate_close` « Fermer »).
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-138-1 | CA1 : croix présente sur « Composer le ravito » (aussi « Voir le plan », même route) et « Horaires des prises », cible ≥ 48 dp ; absente si l'écran ne reçoit pas `onClose` | `CloseFlowScreensTest` (dév.) | OK |
+| Q-138-2 | CA2 : accueil → « Voir le plan » → « Horaires des prises » → croix ⇒ accueil seul dans la pile ; le retour système ferme ensuite l'activité (appli réelle) | `CloseFlowNavTest`, `CloseFlowTest` (dév.) | OK |
+| Q-138-3 | CA3 : modifications non enregistrées ⇒ boîte BUG-112 (ravito : « Quitter sans enregistrer ? », horaires : « Quitter sans enregistrer les horaires ? ») ; « Annuler » reste ; « Quitter » ferme tout le parcours si la boîte vient de la croix, revient d'un écran si elle vient de la flèche ou du retour système | `CloseFlowScreensTest` (dév. + QA) | OK |
+| Q-138-4 | CA3 : boîte ouverte par la croix, puis rotation / restauration d'état : « Quitter » ferme toujours le parcours (`leaveByClose` en `rememberSaveable`) | `CloseFlowScreensTest` (QA) | OK |
+| Q-138-5 | Croix puis « Annuler », puis flèche puis « Quitter » : un seul écran en arrière (l'origine de la boîte est bien réécrite) | `CloseFlowScreensTest` (QA) | OK |
+| Q-138-6 | CA4 : parcours ouvert depuis l'onglet Historique (« + ») ⇒ retour à la racine Historique ; depuis Réglages ⇒ Réglages | `CloseFlowTest` (dév.), `CloseFlowPathsTest` (QA) | OK |
+| Q-138-7 | Piles réellement produites par `openTab` (`saveState` faux depuis l'accueil) : Historique → Produits → Historique puis parcours ⇒ Historique ; Historique → Accueil puis parcours depuis l'accueil ⇒ accueil (l'onglet quitté n'est plus dans la pile, pas de faux « Historique ») ; « Voir tout » (semaine) → plan ⇒ racine de l'accueil | `CloseFlowPathsTest` (QA) | OK |
+| Q-138-8 | Horaires ouverts depuis la séance en cours (« Liste des prises ») ⇒ accueil (l'écran Séance en cours est dépilé comme par son retour ; la séance continue, ses rappels ne dépendent pas de l'écran) ; séance en cours ouverte depuis une fiche de l'historique ⇒ racine Historique | `CloseFlowPathsTest` (QA), lecture de `LIVE_ROUTE` | OK |
+| Q-138-9 | Restauration d'état (rotation, mort du processus) : identifiants d'entrées conservés, `closeFlow` retrouve l'onglet d'origine | `CloseFlowPathsTest` (QA, `StateRestorationTester`) | OK |
+| Q-138-10 | Garde BUG-055 : rien si l'écran n'est plus au-dessus, second appui sans effet | `CloseFlowTest` (dév.) | OK |
+| Q-138-11 | Lien profond / notification : aucune route ouverte par une notification (elles ouvrent l'appli sur son état courant) : sans objet | lecture (`ReminderNotifications`, `MainActivity`) | sans objet |
+| Q-138-12 | 200 % sur 360 dp, clair et sombre : le titre passe à la ligne entre la flèche et la croix, aucun mot coupé ; croix `onSurface` sur le fond (même contraste que la flèche) | captures du dév. `BUG-138-*-apres-200-*` | OK |
+| Q-138-13 | Garde-fou 061, fichiers dans le périmètre, suite complète : appli 1 605 tests (107 ignorés), données 158 (1), moteur 439 ; spotless, lint, assemblage verts | Gradle | OK |
+
+### 68.1 Points tranchés ou à suivre
+- **Déduction de l'onglet d'origine** : juste tant que la pile garde la forme « accueil en bas, au plus un autre onglet juste au-dessus », ce que garantissent `openTab` / `navigateToTab` (dépile jusqu'au départ, une seule instance par onglet). Elle casserait si un jour un sous-écran naviguait vers une route d'onglet sans `popUpTo` (aucun cas aujourd'hui). Solution plus robuste si besoin : un argument de route `origin` porté par la nouvelle séance, le ravito, les horaires et la séance en cours (environ 7 appels de `navigate` à modifier) ; pas nécessaire aujourd'hui. `CloseFlowPathsTest` recopie `openTab` : à tenir alignée si `openTab` change.
+- Horaires ouverts depuis la séance en cours : la croix saute l'écran Séance en cours et ramène à l'accueil (choix du développeur, cohérent avec « Retour = accueil » de cet écran). À confirmer par le porteur sur le S25.
+- Le résultat de la Nouvelle séance (075, en parallèle) pourra recevoir la croix : passer `onClose` à son `SubScreen` et brancher `closeFlow(entry)`.
+- Test instable constaté hors périmètre : `FuelingScreenTest` « two products with the same name are told apart… » a échoué une fois dans la suite complète (ligne du plan introuvable), puis passe seul (2 fois) et dans la suite relancée. Probable course entre le chargement de la séance et `addProduct` dans le test (le test n'attend que la bibliothèque). Non lié au BUG-138.
+
+### 68.2 Non vérifié, à suivre
+- S25 : parcours complet depuis l'onglet Historique (« + » → nouvelle séance → ravito → croix) dans l'appli réelle (couvert ici sur un graphe réduit reproduisant `openTab`).
+- S25 : croix depuis « Liste des prises » pendant une séance réelle : la séance et ses rappels continuent, la vignette « en cours » de l'accueil ramène à la séance.
+
+## 69. Nouvelle séance et modification J (075) et BUG-112 (partie « Nouvelle séance / Modifier la séance ») — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `83a20b6` de `feature/075-nouvelle-seance-et-modification` (PR #105), comparée à `origin/develop` (fusion sans conflit avec la tête `e4cde64`, documents seulement depuis la base). Stratégie : tests du développeur relus et rejoués (`NewSessionBackTest`, `SessionFormJScreenTest`, `SessionFormLayoutTest`, `FuelTextFieldOutlineTest`), ajout de `SessionFormQaTest` (8 tests, rendu natif) sur le vrai `NewSessionRoute` + Room : modification (sans rien toucher, « Recalculer » non enregistré, « Mettre à jour la séance », mort du processus), retour système non intercepté, chaleur extrême, police 200 % sur 360 dp, contrastes ; captures du développeur relues (clair, sombre, 100 et 200 %).
+
+Tests modifiés par le développeur (raison vérifiée) : `SessionEditScreenTest` (« Calculer » ⇒ « Recalculer » en modification ; `performScrollTo()` retiré devant « Supprimer la séance », désormais dans la paire flottante, `assertIsDisplayed` plus strict) ; `CalculatingScreenTest` et `CalculatingQaTest` (retour pendant le calcul avec saisie ⇒ calcul annulé puis boîte, passage par « Quitter » ; sortie unique et base vide toujours vérifiées). Aucun test retiré.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-075-1 | CA1 : sport, jour, mode d'intensité et type de séance en `ChoiceGroup` (rôle radio, état sélectionné exposé) ; plus aucun `RadioButton` / `FilterChip` / `OutlinedTextField` | `SessionFormJScreenTest`, `SessionFormTest`, `git diff` | OK |
+| Q-075-2 | CA2 : contenu au-dessus de l'action flottante (kit du 065), focus du premier champ en erreur (BUG-016) | tests existants (`SessionFormTest`, BUG-016) | OK en test ; clavier réel non simulable (S25) |
+| Q-075-3 | CA3 : erreur de format **et** borne du moteur sous leur champ (contour + icône + phrase, état d'erreur), une seule fois ; « À corriger » ne garde que les erreurs sans champ affiché (FTP du profil, vitesse trail) ; durée : phrase sous « Heures », contour sur « Minutes » (`errorOutline`) | `SessionFormJScreenTest`, `SessionFormLayoutTest`, `FuelTextFieldOutlineTest` | OK |
+| Q-075-4 | Chaleur extrême : 60 °C ⇒ `TEMPERATURE_OUT_OF_RANGE` écrit une seule fois, sous « Température » (dans le bloc météo), aucun bloc « À corriger », rien d'enregistré | `SessionFormQaTest` (QA) | OK |
+| Q-075-5 | CA4 : 100 % côte à côte, 200 % empilés (durée, distance / D+, température / humidité ; seuil > 130 %) | `SessionFormJScreenTest`, `SessionFormLayoutTest` | OK |
+| Q-075-6 | 200 % sur 360 dp, rendu natif : trail en erreur (heure illisible, durée manquante, distance illisible, 60 °C, FTP), météo hors ligne, paire « Supprimer la séance » + action ; boîte de modification : aucun mot coupé, rien de tronqué ni débordant ; boutons de la boîte ≥ 48 dp | `SessionFormQaTest` (QA) | OK |
+| Q-075-7 | Météo : chargement (bouton « Récupération de la météo… » inactif + ligne fantôme) ; échec hors ligne / service / position / horizon ⇒ bloc jaune « Météo indisponible : saisis-la » + cause, champs modifiables ; messages d'action sur la saisie (heure manquante, départ / durée modifiés) sans ce titre ; attribution Open-Meteo (lien `accentText`), « Météo saisie à la main. », rappel « Facultatif… » sans source ; règles BUG-019 / BUG-033 inchangées (logique non touchée, tests `Weather*` verts) | `SessionFormJScreenTest`, `SessionFormLayoutTest`, `Weather*Test`, lecture | OK |
+| Q-075-8 | Kit : `errorOutline` (075) et `warning` (074, BUG-135) coexistent dans `FuelTextField` (une erreur passe devant l'avertissement ; contour corail sans phrase ni état d'erreur) ; fusion avec develop sans conflit | `FuelTextFieldOutlineTest`, tests du kit, `git merge-tree` | OK |
+| Q-075-9 | CA6 / 023 : « Recalculer », paire « Supprimer la séance » (`Danger`) + « Recalculer », confirmations de suppression et d'effacement des horaires inchangées ; départ seul ⇒ horaires gardés, besoins modifiés ⇒ confirmation | `SessionEditScreenTest`, `CalculatingQaTest`, `SessionEditingTest` | OK |
+| Q-075-10 | Modification : « Recalculer » non enregistré ⇒ retour du résultat sans boîte, puis boîte depuis la saisie ; « Mettre à jour la séance » ⇒ plus de boîte, durée mise à jour en base, pas de doublon | `SessionFormQaTest` (QA) | OK |
+| Q-075-11 | Contrastes AA clair et sombre : valeur et libellé du champ, phrase et contour d'erreur (fond et bloc météo), lien Open-Meteo, aides, bloc jaune (texte et triangle), bloc « À corriger » | `SessionFormQaTest` (QA) | OK |
+| Q-075-12 | Garde-fou 061 (aucune valeur visuelle en dur dans `feature/`) ; aucun ViewModel, moteur, donnée ni modèle modifié ; `IntervalsSection.kt` / `IntervalsPick.kt` (076) non touchés ; libellés existants conservés (aucune ressource retirée) | `VisualTokensGuard*`, `git diff` | OK |
+| Q-B112-1 | CA1 : retour système avec saisie ⇒ boîte ; « Annuler » garde ; « Quitter » ⇒ sortie, rien en base | `NewSessionBackTest` | OK |
+| Q-B112-2 | CA2 : flèche ⇒ même boîte | `NewSessionBackTest` | OK |
+| Q-B112-3 | CA3 : nouvelle séance non touchée (même pré-remplie) ⇒ sortie directe ; retour système **non intercepté** (passe à la navigation) | `NewSessionBackTest`, `SessionFormQaTest` (QA) | OK |
+| Q-B112-3b | CA3 en modification : « Modifier la séance » ouverte puis quittée sans rien toucher ⇒ sortie directe | `SessionFormQaTest` (QA, `@Ignore`) | **BUG-144** : la boîte s'affiche |
+| Q-B112-4 | CA4 : résultat ⇒ saisie sans boîte ; saisie modifiée ⇒ boîte ; après « Enregistrer » ⇒ pas de boîte ; résultat ouvert depuis l'accueil (022) ⇒ sortie directe | `NewSessionBackTest`, `CalculatingQaTest` | OK |
+| Q-B112-5 | CA5 : texte de modification, « Quitter » ⇒ base inchangée ; pas de boîte après suppression confirmée | `NewSessionBackTest` | OK |
+| Q-B112-8 | CA8 : rotation et mort du processus (nouveau ViewModel nourri du seul `SavedStateHandle`), nouvelle séance **et modification** | `NewSessionBackTest`, `SessionFormQaTest` (QA) | OK |
+| Q-B112-9 | CA9 : textes exacts du tableau en ressources (tutoiement) ; « Quitter » / « Annuler » en boutons texte de même variante (aucun mis en avant), ≥ 48 dp à 200 % | lecture, `SessionFormQaTest` (QA) | OK |
+| Q-075-13 | Suite complète : appli 1 624 tests (113 ignorés), données 158 (1), moteur 439 ; spotless, lint et assemblage verts | Gradle | OK |
+
+### 69.1 Points tranchés ou à suivre
+- **Hypothèse 1 (retour pendant le calcul avec une saisie)** : règle proposée à retenir — **calcul annulé, puis boîte** (implémentation actuelle). Le retour pendant le calcul sort du parcours (`back()` renvoie `false`, BUG-054 CA2) : c'est donc une sortie, pas un retour interne ; la saisie est protégée comme partout ailleurs, et « Annuler » laisse le formulaire intact (relancer « Calculer » coûte un appui). Le « calcul annulé » cité parmi les retours internes de BUG-112 ne vise que l'annulation elle-même, pas la sortie. À acter par le PO dans BUG-112.
+- Hypothèse 2 (séance Intervals.icu choisie **depuis** l'écran = saisie) : cohérente (geste fait sur l'écran) ; à acter par le PO.
+- Bloc jaune hors ligne : titre « Météo indisponible : saisis-la » au-dessus de « Pas de connexion : saisis la température à la main. » — « saisis » deux fois ; cosmétique, à voir avec le PO.
+- Dialogue d'explication de la permission météo resté en `TextButton` Material (hors kit) ; inchangé, sans effet visible notable.
+- **BUG-154** (heure vide à l'enregistrement d'une séance à date seule) : non fait ici. Simple côté écran (l'aide sous le champ heure est déjà branchée sur `startTimeDefaulted`) mais l'essentiel est dans `SessionForm.kt` (pré-remplissage, modèle hors périmètre du 075) et les tests BUG-033 : ticket à part juste après la fusion, taille S, sans conflit.
+
+### 69.2 Non vérifié, à suivre
+- S25 (BUG-112 CA10) : geste retour depuis le bord et flèche sur « Nouvelle séance » et « Modifier la séance » ; clavier réel ouvert sur « Humidité » (champ visible au-dessus de « Calculer », 075 CA2), à 100 et 200 % ; mode avion ⇒ bloc jaune ; accord du porteur à noter dans la fiche.
+- À 200 % en modification, la paire empilée occupe environ 170 dp en bas d'écran (capture `075-modification-*-200-bas`) : rien n'est caché, mais la zone utile est réduite ; à regarder sur le S25.
+
+## 70. Choisir une séance Intervals.icu J (076) et BUG-127 (liste de Nouvelle séance) — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `11538b3` de `feature/076-choisir-une-seance-intervals` (PR #95), comparée à `origin/develop`. Stratégie : écrans sans état (`IntervalsListContent`, `IntervalsFormSection`) sous Robolectric en rendu natif (`GraphicsMode.NATIVE`), 360 dp et police 200 %, fixtures volontairement dures (noms de 50 caractères, séance sans nom ni sport, ultra de 26 h, minuit, toutes les pastilles, tous les états) ; contrastes calculés sur `LightPalette` / `DarkPalette` ; parcours de bout en bout avec ViewModel et la **vraie** source Intervals.icu sur `MockEngine` (clé inventée, réponse 401) pour CA3 ; captures du développeur relues puis régénérées. Tests QA : `IntervalsPickJQaTest` (5), `IntervalsPickJFlowQaTest` (1). Tests du développeur : `IntervalsSectionJTest` (4), `IntervalsPickJCaptureTest` (captures). Aucun test existant modifié ni retiré ; aucun libellé renommé.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-076-1 | CA1 : ligne de séance ≥ 56 dp, cliquable, renvoie la séance touchée ; ligne « Choisir une séance Intervals.icu » du formulaire ≥ 56 dp ; tout élément cliquable de la liste, de ses 6 états et de la séance appliquée ≥ 48 × 48 dp (bouton FTP 48 dp) | `IntervalsSectionJTest`, `IntervalsPickJQaTest` | OK |
+| Q-076-2 | CA2 : jour écrit en titre (« Aujourd'hui », « Demain », « Dimanche 6 déc. »), « Aucune séance » pour un jour vide ; pastilles avec icône + mot | `IntervalsSectionJTest`, captures | OK |
+| Q-076-3 | CA3 : clé refusée (401 réel sur `MockEngine`) ⇒ bandeau « Clé Intervals.icu refusée. » + « Vérifier la clé » (ouvre les réglages) ; retour ⇒ formulaire affiché, **saisie identique** (heure 07:30, 3 h 45) ; erreurs 429 / hors ligne gardent la saisie manuelle | `IntervalsPickJFlowQaTest` (QA), `IntervalsPickTest` | OK |
+| Q-076-4 | CA4 : séance enregistrée ⇒ ouverture de la séance existante sans doublon (036) ; terminée ⇒ « Terminée » et sa fiche (045) ; non enregistrée ⇒ pré-remplissage, séance appliquée sous la ligne de choix | `IntervalsPickTest`, `IntervalsPickQaTest` (inchangés) | OK |
+| Q-076-5 | BUG-127 : le même jour, séance de minuit reçue en premier rangée **après** la séance à heure connue ; description lue sans « 0 h 00 » | `IntervalsSectionJTest`, capture `076-liste-clair.png` | OK |
+| Q-076-6 | BUG-054 : ligne de choix **et** bouton « Utiliser 250 W comme FTP » désactivés pendant le calcul | `IntervalsSectionJTest`, `IntervalsPickJQaTest` (QA) | OK |
+| Q-076-7 | BUG-097 : séance appliquée posée sur la carte (`surface`), plus sur le conteneur tonal ; erreur 6,54 (clair) / 6,74 (sombre), secondaire 8,14 / 7,12, texte 18,95 / 15,91, libellé du bouton tonal 6,56 / 7,90 | `IntervalsPickJQaTest` (QA), `ThemeJQaTest` | OK |
+| Q-076-8 | 200 %, 360 dp : liste (noms de 50 caractères, séance sans nom ni sport, toutes les pastilles), états vide / clé refusée / hors ligne / service / non connecté / chargement, séance appliquée (FTP proposée, deux FTP, tous champs manquants) : aucun texte tronqué, débordant ou coupé dans un mot ; **jamais un nombre séparé de son unité** (W, g/h, h, min, km) | `IntervalsPickJQaTest` (QA) | OK — le contrôle échoue bien avec les textes de develop (« indique 250 \| W. ») : l'espace insécable du 076 corrige un vrai défaut |
+| Q-076-9 | La clé Intervals.icu n'est jamais écrite à l'écran (arbre sémantique complet, clé inventée `MockIntervals.FAKE_KEY`) ; aucune clé dans les tests ni les captures du 076 (sources relues, fixtures sans compte) | `IntervalsPickJFlowQaTest` (QA), lecture | OK |
+| Q-076-10 | Garde-fou 061 (jetons `FuelDimens` dans `IntervalsSection.kt`), aucun ViewModel / moteur / donnée / modèle modifié ; `UpcomingTiles.kt` (064) touché pour un commentaire seulement | `VisualTokensGuard*`, `git diff` | OK |
+| Q-076-11 | Icône du bouton « Vérifier la clé » (bandeau clé refusée) | captures `076-erreur-cle-*.png` | **BUG-146** (mineur, kit + accueil) : flèche « Réessayer » sur un bouton qui ouvre les réglages |
+| Q-076-12 | Captures du 018 (`IntervalsCaptureTest` « list then prefilled form », avec `FUEL_CAPTURES_DIR`) | Gradle | **BUG-147** (mineur, outillage) : échoue aussi sur develop, pas une régression du 076 |
+| Q-076-13 | Suite complète, spotless, lint, assemblage | Gradle | voir la fiche 076 |
+
+### 70.1 Points tranchés ou à suivre
+- **Hypothèses du développeur** (libellés de §3.4 remplacés par ceux de l'accueil) : jugées justes. « Enregistrée » plutôt que « Déjà planifiée » : même liste, mêmes pastilles que l'accueil et « Tout voir » ; « Déjà planifiée » entrerait en collision avec « Pas encore planifiée » et le titre « Séances planifiées ». Texte vide de l'accueil : même sens. « Vérifier la clé » plutôt que « Ouvrir les réglages » : plus précis ; pour une erreur **réseau**, « Réessayer » est l'action juste (ouvrir les réglages n'y ferait rien). Proposition : corriger §3.4 des specs (PO) plutôt que l'écran.
+- La capture `076-formulaire-applique-200.png` du développeur était antérieure à l'espace insécable (« 250 / W. ») ; régénérée par la QA : « 250 W. » reste groupé.
+- À 200 %, « Pas encore planifiée » passe sur deux lignes dans sa pastille (mots entiers) ; lisible, mais la pastille devient haute. Même composant que l'accueil.
+- Jeton `FuelDimens.targetGap` employé comme interligne de la séance appliquée : valeur juste, nom de jeton détourné (cosmétique).
+- **Conflit avec le 075** : aucune ligne commune (le 076 ne touche pas `NewSessionScreens.kt` ; signature de `IntervalsFormSection` inchangée). Risque visuel : la ligne de choix est désormais un `SegmentedGroup` à elle seule ; si le 075 l'enveloppe dans son propre groupe ou ajoute une marge, double carte ou double espacement. Le 075 doit l'appeler telle quelle en première ligne du formulaire.
+
+### 70.2 Non vérifié, à suivre
+- S25 avec le compte du porteur : ordre réel d'une semaine Intervals.icu (séance sans heure ou à minuit), ouverture d'une séance enregistrée / terminée, retour après un hors-ligne réel avec saisie en cours.
+- Lisibilité en plein soleil du logo Intervals.icu (rouge) à côté du texte de la ligne de choix.
+
+## 71. Premier lancement et profil J (077) — revue et QA
+
+Tests modifiés par le développeur (raison vérifiée) : `performScrollTo()` ajouté avant l'appui sur un sport (`OnboardingScreenTest`, `OnboardingFlowTest`) : sur l'écran Robolectric par défaut (320 × 470 dp) les tuiles sont sous l'illustration et donc sous l'action flottante. Aucun test retiré, aucun comportement perdu. Aucun libellé renommé ; trois ajoutés (`onboarding_shapes_code`, `profile_hydration_rhythm_label`, `profile_hydration_rhythm_choice`).
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| QA-077-01 | CA2 : case cochée à l'écran ⇒ « Accepter et continuer » actif et consigne retirée ; décochée ⇒ inactif, consigne revenue | `OnboardingJQaTest`, `OnboardingJScreenTest` (dév.) | OK |
+| QA-077-02 | CA5 : saisie réelle « 700 » en FTP ⇒ phrase sous le champ, état d'erreur, « Terminer » inactif ; champ vidé ⇒ plus d'erreur, « Terminer » actif ; poids « 12 » ⇒ erreur, « 72,5 » ⇒ accepté | `OnboardingJQaTest` (QA), `OnboardingJScreenTest` (dév.) | OK |
+| QA-077-03 | CA3 : chaque étape à 200 %, 360 × 780 dp, sombre (avertissement non coché, nouvelle version seule, sport vide, sport choisi + autre sport, précisions en erreur) : aucune ellipse, aucun texte rogné, aucun mot coupé (rendu natif) ; toutes les cibles ≥ 48 dp | `OnboardingJQaTest` (QA) | OK |
+| QA-077-04 | Profil des réglages (champs partagés) à 200 %, 360 dp, avec FTP en erreur : aucune coupe, cibles ≥ 48 dp | `OnboardingJQaTest` (QA) | OK |
+| QA-077-05 | Rythme pour boire du profil en `ChoiceGroup` « 10 / 15 / 20 min », phrase entière en description, choix appliqué au formulaire et marqué ; case « gorgées » toujours active (aucun test UI ne couvrait cette section) | `OnboardingJQaTest` (QA) | OK |
+| QA-077-06 | Contrastes AA clair et sombre (paires de la palette) : progression / consigne / code des formes, texte santé dans son bloc, libellé et valeur d'un champ, phrase d'erreur, tuiles, action ≥ 4,5 ; contour d'erreur, pictogramme de l'illustration ≥ 3 | `OnboardingJQaTest` (QA) ; fond et action mesurés sur le rendu par `OnboardingJScreenTest` (CA1) | OK |
+| QA-077-07 | « 600 » et « W. » séparés sur deux lignes à 200 % (capture du profil) : espace insécable entre nombre et unité dans les aides et erreurs FTP / poids | `OnboardingJQaTest` (QA) | Corrigé en QA (petit défaut sûr) |
+| QA-077-08 | CA4 : texte santé identique à une copie de référence, version 1 ; aucune ressource `disclaimer_*` modifiée (`git diff`) ; « À propos » affiche toujours le texte | `OnboardingJScreenTest` (dév.), `AboutMethodScreensTest`, `git diff` | OK |
+| QA-077-09 | Parcours complet et mort du processus : acceptation enregistrée dès l'étape 1, relance ⇒ étape « sport » (saisie non terminée perdue, limite connue O-U02) ; profil enregistré une fois à la fin, relu par les réglages | `OnboardingViewModelTest`, `OnboardingQaTest`, `OnboardingFlowTest` | OK (comportement inchangé) |
+| QA-077-10 | Revue : aucun ViewModel, moteur, donnée, modèle pur ni composant du kit modifié ; garde-fou 061 ; API des champs partagés inchangée (signatures `MainSportSection`, `OtherSportsSection`, `MeasurementsSection`, `SweatSection`, `HydrationSection` ; `CheckRow` et `DisclaimerText` gagnent un `modifier` facultatif) ; fusion sans conflit avec `develop` et avec la branche du 079 ; le travail en cours du 078 appelle les mêmes signatures | `git diff`, `git merge-tree`, `VisualTokensGuard*` | OK |
+| QA-077-11 | Suite complète : appli 1 604 tests (112 ignorés), données 158 (1), moteur 439 ; spotless, lint et assemblage verts | Gradle | OK |
+
+### 71.1 Points tranchés ou à suivre
+- **Étapes « notifications, guide rappels et batterie »** citées au périmètre : elles n'existent pas dans l'accueil actuel (3 étapes ; l'autorisation des notifications est demandée au premier démarrage d'une séance). Les ajouter changerait le parcours et le ViewModel, contraire au §4 du 024 (« parcours inchangés »). Progression « sur 3 » juste ; le texte du ticket (« 2 sur 4 ») est à corriger ou un ticket à part à ouvrir (PO / porteur).
+- `DisclaimerText` : 12 dp de moins sous le dernier paragraphe dans « À propos » (079), suivi d'un `SectionHeader` qui pose son propre écart : acceptable.
+- Transpiration : seule l'explication du niveau **choisi** est affichée (avant : les trois) ; choix de présentation, sans perte d'information pour le niveau retenu.
+
+### 71.2 Non vérifié, à suivre
+- S25 : clavier réel ouvert à l'étape 3 : « Retour » / « Terminer » au-dessus du clavier ; à 200 %, paire empilée + clavier : la zone restante doit montrer un champ entier et sa phrase d'erreur.
+- S25 : parcours après effacement des données (accord du porteur), et mort réelle du processus (« Ne pas conserver les activités ») à l'étape 3.
+
+## 72. Réglages J (1/2) : menu, profil, Intervals.icu, rappels et montre (078) — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `d644fdf` de `feature/078-reglages-menu-intervals-rappels` (PR #106), comparée à `origin/develop` (qui n'a avancé qu'en docs depuis la base de la branche). Stratégie : écrans sans état sous Robolectric en rendu natif (`GraphicsMode.NATIVE`), 360 dp, 200 %, clair et sombre, **toutes les scènes dans un seul test** (menu, profil avec FTP hors bornes, Intervals.icu clé refusée, Intervals.icu clé gardée sans test + coffre réinitialisé, rappels tout refusé hors Samsung, rappels Samsung, aide montre) : aucune ellipse, aucune ligne plus large que son nœud, aucun mot coupé, toute cible cliquable ≥ 48 × 48 dp ; route « Rappels & batterie » reliée au vrai `ReminderScheduler` (alarmes exactes refusées par `ShadowAlarmManager`) pour vérifier les écrans système ouverts ; menu relié à un vrai `IntervalsAccountRepository` sur coffre en mémoire. Captures avant / après du développeur relues. Tests QA : `SettingsJQaTest` (4 + 1 ignoré, BUG-150).
+
+Test modifié par le développeur : `AccessibilityAuditTest.visit` clique par action sémantique (`OnClick`) au lieu d'un appui simulé. Raison vérifiée : `performScrollTo` pose la ligne « Mes données » en bas de la zone visible, sous la barre flottante qui reçoit l'appui ; un utilisateur fait défiler davantage (dernière ligne au-dessus de la barre : `SettingsJScreensTest`). Légitime, mêmes visites et mêmes audits ; le test ne vérifie plus qu'un élément visité est atteignable au doigt (couvert ailleurs par les tests « dernière ligne au-dessus de la barre » des écrans).
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-078-1 | CA1 : clé API en points ; identifiant athlète masqué (« i9•••54 ») dans la phrase et dans le champ, valeur sémantique comprise ; « 0 » lisible ; aucun secret dans le menu (pastille « Connecté » / « Non connecté » seulement) ; captures sans vrai compte (identifiant inventé, champ de clé vide) ; aucun `Log` dans `feature/settings` | `SettingsJScreensTest`, `SettingsMenuTest` (dév.), `SettingsJQaTest` (QA), `IntervalsSettingsQaTest`, `SecretBackupRulesQaTest` | OK — sauf **BUG-150** (modifier l'identifiant enregistré le révèle presque entier ; copier le champ masqué donne l'identifiant complet) |
+| Q-078-2 | « Déconnecter » : confirmation (`Danger` + « Annuler »), « Annuler » ne fait rien ; coffre vidé (comportement du 018 inchangé, ViewModel non modifié) ; un test en cours ne ressuscite pas la clé (BUG-025) ; menu repassé à « Non connecté » | `SettingsJScreensTest`, `IntervalsSettingsViewModelTest`, `IntervalsSettingsQaTest`, `SettingsJQaTest` | OK |
+| Q-078-3 | CA2 : lignes du menu ≥ 56 dp, chacune ouvre son écran, « Unités » sans appui ni chevron ; dernière ligne au-dessus de la barre flottante une fois au bout | `SettingsJScreensTest`, `SettingsMenuTest` | OK |
+| Q-078-4 | CA3 : « Déconnecter » en `Danger` (jamais citron), dialogue de confirmation ; « Quitter sans enregistrer » du profil en bouton texte, dans un dialogue (c'est la confirmation) | `SettingsJScreensTest`, lecture, captures | OK |
+| Q-078-5 | CA4 : diagnostic, chaque état = couleur + icône + mot (« OK » vert/coche, « À régler » jaune/triangle, « Bloquant » corail/erreur ; global « Prêts », « Fiabilité réduite », « Bloqués ») ; `Warning` et `Problem` du kit AA clair et sombre, icônes distinctes | `SettingsJScreensTest`, `SettingsMenuTest`, `KitRulesTest` | OK — **BUG-151** : en état « Bloqués », la phrase dessous dit « Fiabilité réduite : des rappels peuvent manquer… » |
+| Q-078-6 | Boutons « Régler » : présents seulement si l'autorisation manque, ≥ 48 dp, lus « Régler : … » ; alarmes exactes ⇒ `ACTION_REQUEST_SCHEDULE_EXACT_ALARM` avec `package:` de l'appli ; batterie ⇒ `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` ; « infos de l'appli » ⇒ `ACTION_APPLICATION_DETAILS_SETTINGS` ; notifications (Android 13+, permission absente) ⇒ demande de permission (inchangé) | `RemindersSettingsTest`, `SettingsJQaTest` (QA) | OK (intents identiques à develop) |
+| Q-078-7 | CA5 : textes inchangés, aucun libellé renommé ; parcours connexion / test / déconnexion inchangés ; boutons en chargement pendant leur test ; cause de l'échec en `ErrorBanner` | tests existants verts, `SettingsJScreensTest` | OK |
+| Q-078-8 | 200 %, 360 dp, clair et sombre : 7 scènes (13 à 27 textes chacune, jusqu'à 15 lignes) sans texte coupé ni rogné, cibles ≥ 48 dp | `SettingsJQaTest` (QA) | OK (voir 72.1, mise en page « Régler ») |
+| Q-078-9 | Garde-fou 061 (aucune valeur visuelle en dur dans `feature/settings`), aucun ViewModel / moteur / donnée modifié ; `FuelApp.kt` : une seule ligne (`values = rememberSettingsMenuValues(…)`) ; `ProfileFormFields.kt` (077) intact | `HardcodedColorsGuardTest`, `git diff` | OK |
+| Q-078-10 | Suite complète : appli 1 614 tests (115 ignorés), données 158 (1), moteur 439 ; spotless, lint et assemblage verts | Gradle | OK |
+
+### 72.1 Points tranchés ou à suivre
+- **Conflit avec le 075** (vérifié par `git merge-tree`) : `FuelTextField.kt`, les deux branches ajoutent un paramètre en fin de signature (`visualTransformation` ici, `errorOutline` au 075) et une phrase dans le KDoc. Résolution triviale (garder les deux) à faire par le second mergé. Aucun conflit avec 076, 077 (`ProfileFormFields.kt`), 079.
+- **Place du 081** : commentaire dans `SettingsMenu.groups` (thème « Affichage » entre « Séances et rappels » et « Tes données et l'appli ») ; positions calculées. Il faudra une ligne à interrupteur dans `SettingsRow` (aujourd'hui : chevron ou rien).
+- Rappels à 200 % : avec « Régler » à droite, la phrase d'état se resserre dans une colonne étroite (« Refusées : / rappels / jusqu'à 10 min / en retard ») ; pour la batterie, le bouton passe sous le texte. Pas de mot coupé, mais mise en page inégale d'une ligne à l'autre ; esthétique, à voir avec le porteur.
+- Pastille globale « Fiabilité réduite » suivie de la phrase « Fiabilité réduite : … » : redite (notée dans BUG-151).
+
+### 72.2 Non vérifié, à suivre (S25)
+- Retour des écrans système : refuser « Alarmes et rappels », revenir ⇒ pastille « À régler », menu « Fiabilité réduite » ; réaccorder ⇒ « Prêts » (relecture au retour non testable sous Robolectric).
+- « Régler » des notifications après deux refus (Android ne montre plus la demande : bouton sans effet visible ; comportement antérieur au 078).
+- Remplissage automatique (gestionnaire de mots de passe) sur le champ « Clé API » : proposition d'enregistrer la clé ?
+- Lisibilité en plein soleil des pastilles jaunes « À régler » ; accord du porteur à noter dans la fiche.
+
+## 73. Réglages J (2/2) : mes données, « À propos », « Comment c'est calculé » (079) — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `46b8c8a` de `feature/079-reglages-donnees-apropos-methode` (PR #96), comparée à `origin/develop`. Stratégie : écrans sans état (`DataSettingsContent`, `AboutScreen`, `MethodScreen`) sous Robolectric en rendu natif, 360 dp, **police à 200 % par la configuration** (`@Config(fontScale = 2.0f)`) : contrairement aux captures du développeur (`LocalDensity`), les boîtes de dialogue, fenêtres à part, en héritent ; contrastes calculés sur les palettes claire et sombre avec la vraie couleur de fond des boîtes (`AlertDialogDefaults.containerColor`) ; citron recherché pixel par pixel dans le dessin des fenêtres ; captures du développeur relues. Tests QA : `SettingsDataTextJQaTest` (7, plus 1 ignoré pour BUG-152).
+
+Aucun test modifié ni retiré par le développeur ; aucun libellé renommé ; `git diff origin/develop...HEAD -- app/src/main/res` vide.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-079-1 | CA1 : « Supprimer toutes mes données » en `Danger` (contour et libellé corail) ; aucun pixel citron dans ce bouton ni dans « Continuer », « Tout supprimer », « Remplacer mes données », clair et sombre ; témoin : « Exporter » en sombre (citron) est bien détecté | `SettingsDataTextJQaTest` | OK |
+| Q-079-2 | CA1 / ENF-4 : double confirmation inchangée (Supprimer ⇒ étape 1 « Continuer » / « Annuler » ⇒ étape 2 « Tout supprimer » / « Annuler ») ; import confirmé ou annulé ; boutons désactivés pendant une opération | `DataSettingsScreenTest`, `DataSettingsScreenQaTest`, `DataSettingsViewModelTest`, `SettingsDataTextJQaTest` | OK |
+| Q-079-3 | États : en cours (4 opérations : phrase annoncée, barre, bouton de l'opération en chargement), réussi (export, import avec contenu), échec (5 refus, import, export, suppression) écrits en toutes lettres | `DataSettingsScreenTest`, `DataSettingsScreenQaTest`, `SettingsDataTextJQaTest` | OK |
+| Q-079-4 | CA2 : textes de santé, de méthode et licences inchangés (aucune ressource ni `res/raw` modifiée ; `MethodFacts.kt`, `Attributions.kt`, ViewModel inchangés) | `git diff`, `AboutMethodScreensTest`, `MethodAboutQaTest`, `AboutFontTest` | OK |
+| Q-079-5 | CA3 : 200 %, 360 dp, clair et sombre : « Mes données » dans ses 17 états, « À propos », « Comment c'est calculé » : aucun texte tronqué, débordant ni coupé dans un mot | `SettingsDataTextJQaTest`, `ThemeJTextOverflowQaTest` | OK |
+| Q-079-6 | CA3 : boîtes à 200 % réels (import, suppression 1 et 2), clair et sombre : textes entiers, boutons ≥ 48 dp et dans la boîte | `SettingsDataTextJQaTest` | OK |
+| Q-079-7 | Boîte d'import à 200 % : les deux boutons ne se chevauchent pas | `SettingsDataTextJQaTest` (ignoré) | **BUG-152** (mineur, préexistant depuis le 017) |
+| Q-079-8 | CA3 : titres annoncés comme titres (trois blocs de « Mes données », sections d'« À propos » et de la méthode) | `SettingsDataTextJQaTest` | OK |
+| Q-079-9 | CA4 : attribution Open-Meteo (CC BY 4.0, liens) et police Google Sans Flex (SIL OFL 1.1, texte complet) présentes ; liens ≥ 48 dp, rôle bouton, sans navigateur sans plantage | `AboutMethodScreensTest`, `AboutFontTest`, `MethodAboutQaTest` | OK |
+| Q-079-10 | Contrastes AA clair et sombre : textes ≥ 4,5 (intro, blocs, Danger, Outline, Primary, message réussi, bandeau d'erreur, titre / texte / boutons des boîtes, liens) ; graphiques ≥ 3 (coche, icône d'erreur, barre sur sa piste, contour Danger, chevron) | `SettingsDataTextJQaTest` | OK |
+| Q-079-11 | Garde-fou 061 (aucune valeur visuelle en dur dans les trois fichiers), kit réutilisé (`SegmentedBlock`, `FuelButton`, `ErrorBanner`, `InfoBlock`, `SectionHeader`), fichiers dans le périmètre | `VisualTokensGuard*`, lecture | OK |
+| Q-079-12 | Suite complète, spotless, lint, assemblage | Gradle | voir 73.2 |
+
+### 73.1 Notes de revue
+- **« Remplacer mes données » en `Danger`** : juste. L'import efface tout ce qui n'est pas dans le fichier (texte de la boîte) : c'est une action destructrice au sens du §3.14, comme « Tout supprimer » et la suppression d'un produit (074). La règle BUG-112 (« l'action destructrice n'est pas mise en avant ») vise les boîtes « Quitter sans enregistrer ? », pas celles-ci.
+- « Annuler » des boîtes est en bouton texte `accentText` : citron en sombre. Ce n'est pas l'action destructrice (CA1 respecté) ; cohérent avec les autres boîtes du kit.
+- Le message d'échec passe dans l'`ErrorBanner` du kit (`bodyMedium`, avant `bodyLarge`) : choix du kit, lisible, accepté.
+- Captures du développeur : à 200 %, ses boîtes restent à 100 % (il l'indique) ; les dessins de la QA à 200 % réels montrent BUG-152.
+- **Conflit avec le 078** (en cours, non poussé, relu dans `C:\DEV\claude\fuel-078`) : aucun fichier commun ; seul nom `internal` ajouté par le 079 dans le paquet `feature.settings` : `ReadingText` (absent du 078). Les autres aides sont `private`. Conflit textuel attendu seulement en fin de `docs/tests.md` si le 078 y ajoute sa section.
+
+### 73.2 Mesures et non vérifié
+- Suite complète : voir la fiche 079, section « Revue + QA ».
+- S25 : boîtes à la police du système réelle (200 %) — import (BUG-152), suppression ; barre de progression réelle (figée sous Robolectric) ; liens ouverts dans le navigateur ; accord du porteur à noter dans la fiche.
+
+## 74. Séance en cours : annuler une séance démarrée (BUG-155) et cumuls du tout début (BUG-156) — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `3ddea26` de `fix/BUG-155-156-seance-en-cours` (PR #107), comparée à `origin/develop`. Stratégie : dépôt sur Room en mémoire (transaction `cancelStart`) ; contrôleur sur vraie base et vrai `AlarmManager` Robolectric (alarmes, service, notifications, marqueur, actions tardives, mort du processus simulée entre la transaction et les effets) ; ViewModel ; écran sans état sous Robolectric en rendu natif, 360 dp et police 200 % (mesure ligne par ligne, pas `hasVisualOverflow`, cf. `ThemeJTextOverflowQaTest`) ; contrastes calculés sur `LiveSessionPalette` ; captures avant / après du développeur relues. Tests QA ajoutés : `LiveSessionCancelQaTest` (6), 4 tests « BUG-155 QA » dans `LiveSessionControllerTest`.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-155-1 | CA1 : croix en cours et en pause, ≥ 48 dp, absente en mode « prête » | `LiveSessionCancelScreenTest` (dév.) | OK |
+| Q-155-2 | Croix gris clair sur noir ≥ 3:1 ; boîte : boutons texte de même couleur (`accentText`) ≥ 4,5 sur le fond de la boîte, texte ≥ 4,5 ; aucune mise en avant de « Annuler la séance » | `LiveSessionCancelQaTest`, captures | OK |
+| Q-155-3 | CA2 : « Continuer » ferme la boîte, rien n'est fait ; retour (bouton système) sur la boîte : idem | `LiveSessionCancelScreenTest`, `LiveSessionCancelQaTest` | OK |
+| Q-155-4 | CA3 : seule la confirmation annule ; contrôleur : `PLANNED` même id, dates effacées, alarmes vides, service arrêté, notifications retirées, marqueur effacé, état publié vidé ; ViewModel : retour à l'accueil une seule fois, erreur remontée « live-cancel » sans navigation | `LiveSessionCancelScreenTest`, `LiveSessionControllerTest`, `LiveSessionViewModelTest` | OK |
+| Q-155-5 | CA4 : plan (éléments), heures et quantités des prises, intervalle et rythme conservés ; prises `PENDING` sans `firedAt*` / `actedAt` ; stock du « Pris » rendu (049) ; rien dans l'historique ; séance en pause annulée, pause effacée | `SessionCancelStartTest` | OK |
+| Q-155-6 | Refus : `DRAFT`, `PLANNED`, `DONE`, `ABANDONED`, id inconnu ⇒ `false`, rien d'écrit ; contrôleur après « Terminer » ⇒ `null`, séance et prises inchangées | `SessionCancelStartTest`, `LiveSessionControllerTest` (QA) | OK |
+| Q-155-7 | Double appui : deux `cancel()` simultanés ⇒ un seul gagne, effets une seule fois ; second appui du ViewModel sans navigation | `LiveSessionControllerTest` (QA), `LiveSessionViewModelTest` | OK |
+| Q-155-8 | Actions tardives d'une notification restée affichée (« Pris », « Annuler », « Pause », « Reprendre », minuterie, alarme) : ignorées, séance toujours prévue | `LiveSessionControllerTest` (QA + dév.) | OK |
+| Q-155-9 | Mort du processus juste après la transaction : au relancement, `reschedule` arrête le service ; l'alarme restée programmée est ignorée ; la séance redémarre, marqueur réécrit | `LiveSessionControllerTest` (QA) | OK |
+| Q-155-10 | CA5 : boîte gardée après restauration d'état (rotation / mort du processus), sans annulation | `LiveSessionCancelScreenTest` | OK |
+| Q-155-11 | Police 200 %, 360 dp, clair et sombre : titre, texte et deux boutons de la boîte entiers, aucun mot coupé (les boutons s'empilent) | `LiveSessionCancelQaTest`, captures | OK |
+| Q-156-1 | CA1 / CA2 : à 0:00, 0:09, 0:30 trois cumuls « À venir », barre vide, aucun « OK » ; chaque cumul quitte l'état neutre quand sa cible atteint le pas (1 g, 10 mL, 10 mg) ; prise réelle des premières secondes affichée | `LiveSessionModelTest`, `LiveSessionCancelScreenTest` (dév.) | OK — voir 74.1 (boisson au prorata) |
+| Q-156-2 | CA3 : barre = réalisé ÷ cible **affichés**, bornée [0, 1] (0/0, 0/50, 25/50, 45/60, 90/60, 0,4/1,2, 1,4/2,6, négatif, NaN, cible nulle) ; vide en « À venir » / « À la soif » | `LiveSessionModelTest` (dév.) | OK |
+| Q-156-3 | CA4 : « À venir » neutre (badge neutre, gris), débit de la séance affiché, aucun jugement ; 200 % : « 80 g/h », « 500 mL/h », « 350 mg/h », « À venir » entiers | `LiveSessionCancelQaTest`, captures | OK |
+| Q-156-4 | Nutriment sans débit (glucides 0 g/h, séance ≤ 30 min ou facile) : « 0 / 0 g OK » toute la séance ; « 25 / 0 g OK » barre pleine après une prise | lecture, matrice du moteur | **BUG-157** (mineur, décision PO) |
+| Q-155-12 | Garde-fou 061, fichiers touchés : `feature/live`, contrôleur, DAO + dépôt (méthode atomique demandée par la fiche), `FuelApp.kt` (seul paramètre `onCancelled`), textes et icône propres | `git diff`, `VisualTokensGuard*` | OK |
+
+### 74.1 Points tranchés ou à suivre
+- **Hypothèse 1 de BUG-156 (avis QA pour le PO)** : la boisson en continu reste comptée au prorata ; l'eau et le sodium affichent donc « OK » et une barre pleine dès 1 min 15 – 1 min 30 sans prise notée. C'est cohérent avec le ticket 028 et « prescrire, pas contrôler » (l'appli ne demande pas de confirmer chaque gorgée) ; le CA1 n'est respecté qu'au sens « pas de barre tant que la cible ne se lit pas ». Avis : garder le modèle, mais le PO doit valider explicitement cette lecture du CA1 (sinon changement de modèle à part).
+- **Horaires figés conservés** (hypothèse BUG-155) : intervalle et rythme d'hydratation restent ceux figés au démarrage ; si le rythme venait du profil (`null`), il ne suit plus le profil après l'annulation. `undoStart` (BUG-065) remet la séance exactement à l'identique, ce que `cancelStart` ne peut pas faire sans colonne. Conséquence mineure, à confirmer par le PO.
+- **Conflit attendu** : `FuelApp.kt` est aussi touché par BUG-138 (`closeFlow`) ; ajout ici limité au paramètre `onCancelled` de la route `live/{id}` : conflit textuel probable mais trivial au second merge.
+- Rotation pendant l'écriture (quelques ms) : le rappel `onCancelled` capture l'ancien `NavController` ; l'écran resterait alors en mode « prête ». Cas théorique, non fiché.
+
+### 74.2 Non vérifié, à suivre (S25)
+- Notification permanente « Séance en cours » et notifications de prise réellement retirées ; aucun service resté vivant (`adb shell dumpsys activity services app.fuel`).
+- Retour à l'accueil : la séance réapparaît « prévue » et prête à démarrer ; redémarrage immédiat : chrono à 0, prises en attente ; stock du produit rendu ; rien dans l'historique.
+- Mort du processus réelle (« Ne pas conserver les activités ») avec la boîte ouverte.
+- Lisibilité de la croix en plein soleil.

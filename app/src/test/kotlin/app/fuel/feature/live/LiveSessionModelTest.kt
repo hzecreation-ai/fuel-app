@@ -138,6 +138,65 @@ class LiveSessionModelTest {
         )
     }
 
+    // BUG-156 : au démarrage, ni « OK » ni barre remplie tant que la cible cumulée ne se lit pas.
+
+    @Test
+    fun `BUG-156 CA1 CA2 - at 0 00 and 0 09 every cumul is not yet, with an empty bar`() {
+        val s = session(startedAt = 0)
+        for (now in listOf(0L, 9_000L, 30_000L)) {
+            val progress = LiveSessionModel.progress(s, emptyList(), bottles(), now)
+            for (value in listOf(progress.carbs, progress.water, progress.sodium)) {
+                assertEquals("à $now ms", ProgressState.NOT_YET, value.state)
+                assertEquals("à $now ms", 0f, value.barLevel, 0f)
+            }
+        }
+    }
+
+    @Test
+    fun `BUG-156 CA2 - each cumul leaves the neutral state once its target reaches the display step`() {
+        val s = session(startedAt = 0)
+        // 60 g/h : 1 g à 1:00. 500 mL/h : 10 mL à 1:12. 400 mg/h : 10 mg à 1:30. À 1:10, seuls les glucides.
+        val atMinute = LiveSessionModel.progress(s, emptyList(), bottles(), 70_000L)
+        assertEquals(ProgressState.OK, atMinute.carbs.state)
+        assertEquals(ProgressState.NOT_YET, atMinute.water.state)
+        assertEquals(ProgressState.NOT_YET, atMinute.sodium.state)
+        val later = LiveSessionModel.progress(s, emptyList(), bottles(), 100_000L)
+        assertEquals(ProgressState.OK, later.water.state)
+        assertEquals(ProgressState.OK, later.sodium.state)
+        // Barre = réalisé / cible affichés : « 14 / 14 mL » à 1:40 (bidons bus au prorata) ⇒ pleine.
+        assertEquals(1f, later.water.barLevel, 0f)
+    }
+
+    @Test
+    fun `BUG-156 - a real intake taken in the first seconds is shown, never hidden as not yet`() {
+        val s = session(startedAt = 0)
+        val early = listOf(intake(1, 0, IntakeStatus.TAKEN))
+        val carbs = LiveSessionModel.progress(s, early, null, 9_000L).carbs
+        assertEquals(ProgressState.AHEAD, carbs.state)
+        assertEquals(1f, carbs.barLevel, 0f)
+    }
+
+    @Test
+    fun `BUG-156 CA3 - bar level is realized over target as displayed, within 0 and 1`() {
+        assertEquals(0f, LiveSessionModel.barLevel(0.0, 0.0), 0f)
+        assertEquals(0f, LiveSessionModel.barLevel(0.0, 50.0), 0f)
+        assertEquals(0.5f, LiveSessionModel.barLevel(25.0, 50.0), 1e-6f)
+        assertEquals(0.75f, LiveSessionModel.barLevel(45.0, 60.0), 1e-6f)
+        assertEquals(1f, LiveSessionModel.barLevel(60.0, 60.0), 0f)
+        assertEquals(1f, LiveSessionModel.barLevel(90.0, 60.0), 0f)
+        // Valeurs affichées : « 0 / 1 g » ⇒ vide ; « 1 / 3 g » ⇒ un tiers.
+        assertEquals(0f, LiveSessionModel.barLevel(0.4, 1.2), 0f)
+        assertEquals(1f / 3f, LiveSessionModel.barLevel(1.4, 2.6), 1e-6f)
+        // Bornes : rien de négatif ni d'invalide ; nutriment sans cible : pleine dès qu'il y a quelque chose.
+        assertEquals(0f, LiveSessionModel.barLevel(-3.0, 10.0), 0f)
+        assertEquals(0f, LiveSessionModel.barLevel(Double.NaN, 10.0), 0f)
+        assertEquals(0f, LiveSessionModel.barLevel(10.0, Double.NaN), 0f)
+        assertEquals(1f, LiveSessionModel.barLevel(5.0, 0.0), 0f)
+        // État neutre ou « à la soif » : barre vide, quelle que soit la valeur.
+        assertEquals(0f, NutrientProgress(5.0, 10.0, ProgressState.NOT_YET).barLevel, 0f)
+        assertEquals(0f, NutrientProgress(5.0, 0.0, ProgressState.BY_THIRST).barLevel, 0f)
+    }
+
     @Test
     fun `missed intakes are counted for the do-not-catch-up line`() {
         val ui = LiveSessionUi(

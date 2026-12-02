@@ -8,12 +8,15 @@ import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.UserProfile
 import app.fuel.engine.schedule.HydrationTrack
 import app.fuel.reminders.ReminderPlan
+import kotlin.math.roundToLong
 
 /**
  * État d'un cumul par rapport à la cible du moment (design 015, SEC-5 : toujours doublé d'un mot). [BY_THIRST] :
  * aucun plan de boisson (sortie courte, « à la soif ») : ni cible ni état, l'écran affiche « À la soif ».
+ * [NOT_YET] (BUG-156) : tout début de séance, cible cumulée encore sous le pas d'affichage et rien de pris : état
+ * neutre « À venir », barre vide, jamais « OK ».
  */
-enum class ProgressState { OK, BEHIND, AHEAD, BY_THIRST }
+enum class ProgressState { OK, BEHIND, AHEAD, BY_THIRST, NOT_YET }
 
 /**
  * État de la carte du haut (ticket 037) : [DUE] dès qu'une prise est notifiée (ou son heure atteinte) et tant que
@@ -23,7 +26,14 @@ enum class ProgressState { OK, BEHIND, AHEAD, BY_THIRST }
 enum class IntakeCardState { UPCOMING, DUE, SUSPENDED, NONE }
 
 /** Réalisé et cible à l'instant pour un nutriment. */
-data class NutrientProgress(val realized: Double, val target: Double, val state: ProgressState)
+data class NutrientProgress(val realized: Double, val target: Double, val state: ProgressState) {
+    /** Remplissage de la barre (BUG-156) : vide en état neutre, sinon [LiveSessionModel.barLevel]. */
+    val barLevel: Float
+        get() = when (state) {
+            ProgressState.NOT_YET, ProgressState.BY_THIRST -> 0f
+            else -> LiveSessionModel.barLevel(realized, target)
+        }
+}
 
 /** Cumuls « réalisé / cible à cet instant » : glucides (g), eau (mL), sodium (mg). */
 data class LiveProgress(val carbs: NutrientProgress, val water: NutrientProgress, val sodium: NutrientProgress)
@@ -99,6 +109,14 @@ object LiveSessionModel {
     private const val SECONDS_PER_MINUTE = 60L
     private const val SECONDS_PER_HOUR = 3_600L
 
+    /**
+     * Pas d'affichage des cumuls (BUG-156) : sous ce seuil, la cible cumulée ne se lit pas encore (« 0 / 0 g »,
+     * « 1 / 1 mL » au bout de quelques secondes). Glucides en g, eau en mL, sodium en mg.
+     */
+    const val CARBS_STEP_G = 1.0
+    const val WATER_STEP_ML = 10.0
+    const val SODIUM_STEP_MG = 10.0
+
     /** Signe moins typographique (U+2212), plus lisible que le trait d'union. */
     const val MINUS = "−"
 
@@ -137,12 +155,30 @@ object LiveSessionModel {
         nowMs + (session.durationMin * MS_PER_MINUTE).toLong() - elapsedMs(session, nowMs)
 
     /**
+     * Remplissage de la barre d'un cumul (BUG-156, CA3) : réalisé ÷ cible, borné à [0, 1], calculé sur les valeurs
+     * **affichées** (arrondies à l'unité) pour que la barre dise la même chose que le texte : « 0 / 1 g » laisse la
+     * barre vide. Rien de réalisé : vide ; cible nulle (nutriment sans débit) : pleine dès qu'il y a quelque chose.
+     */
+    fun barLevel(realized: Double, target: Double): Float {
+        if (realized.isNaN() || target.isNaN()) return 0f
+        val shownRealized = realized.roundToLong()
+        val shownTarget = target.roundToLong()
+        return when {
+            shownRealized <= 0L -> 0f
+            shownTarget <= 0L -> 1f
+            else -> (shownRealized.toDouble() / shownTarget).coerceIn(0.0, 1.0).toFloat()
+        }
+    }
+
+    /**
      * Réalisé vs cible à l'instant (design 015, zone 5) :
      * - réalisé = prises `TAKEN` (HIS-1 CA2) + piste hydratation au prorata du temps écoulé (les boissons sont bues en
      *   continu depuis le ticket 028 et ne sont plus dans les prises) ;
      * - cible = débit de la séance × temps écoulé (borné à la durée prévue) ;
      * - « OK » à plus ou moins une prise près : tolérance = débit × intervalle des prises (les prises sont espacées,
-     *   on est normalement « en retard » d'une prise juste avant la suivante).
+     *   on est normalement « en retard » d'une prise juste avant la suivante) ;
+     * - « À venir » (BUG-156) : tant que la cible cumulée est sous le pas d'affichage ([CARBS_STEP_G],
+     *   [WATER_STEP_ML], [SODIUM_STEP_MG]) et qu'aucune prise réelle n'apporte ce nutriment, ni « OK » ni barre.
      */
     fun progress(
         session: SessionEntity,
@@ -163,11 +199,13 @@ object LiveSessionModel {
         val byThirst = NutrientProgress(0.0, 0.0, ProgressState.BY_THIRST)
         val noDrinkPlan = track == null
         val sodiumByThirst = noDrinkPlan && intakes.none { it.sodiumMg > 0.0 }
-        fun of(realized: Double, ratePerHour: Double): NutrientProgress {
+        fun of(fromIntakes: Double, fromTrack: Double, ratePerHour: Double, step: Double): NutrientProgress {
+            val realized = fromIntakes + fromTrack
             val target = ratePerHour * hours
             val tolerance = ratePerHour * intervalHours
             val state = when {
                 !(ratePerHour > 0.0) -> ProgressState.OK
+                target < step && !(fromIntakes > 0.0) -> ProgressState.NOT_YET
                 realized < target - tolerance -> ProgressState.BEHIND
                 realized > target + tolerance -> ProgressState.AHEAD
                 else -> ProgressState.OK
@@ -175,16 +213,26 @@ object LiveSessionModel {
             return NutrientProgress(realized, target, state)
         }
         return LiveProgress(
-            carbs = of(taken.sumOf { it.carbsG } + (track?.carbsGrams ?: 0.0) * fraction, session.targetCarbsGph),
+            carbs = of(
+                taken.sumOf { it.carbsG },
+                (track?.carbsGrams ?: 0.0) * fraction,
+                session.targetCarbsGph,
+                CARBS_STEP_G
+            ),
             water = if (noDrinkPlan) {
                 byThirst
             } else {
-                of(taken.sumOf { it.waterMl } + track.totalMl * fraction, session.targetWaterMlph)
+                of(taken.sumOf { it.waterMl }, track.totalMl * fraction, session.targetWaterMlph, WATER_STEP_ML)
             },
             sodium = if (sodiumByThirst) {
                 byThirst
             } else {
-                of(taken.sumOf { it.sodiumMg } + (track?.sodiumMg ?: 0.0) * fraction, session.targetSodiumMgph)
+                of(
+                    taken.sumOf { it.sodiumMg },
+                    (track?.sodiumMg ?: 0.0) * fraction,
+                    session.targetSodiumMgph,
+                    SODIUM_STEP_MG
+                )
             }
         )
     }

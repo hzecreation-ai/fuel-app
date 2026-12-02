@@ -97,6 +97,7 @@ import app.fuel.feature.settings.RemindersSettingsRoute
 import app.fuel.feature.settings.SettingsScreen
 import app.fuel.feature.settings.WatchHelpScreen
 import app.fuel.feature.settings.openAppNotificationSettings
+import app.fuel.feature.settings.rememberSettingsMenuValues
 import app.fuel.reminders.ReminderNotifications
 import app.fuel.reminders.StartResult
 import app.fuel.ui.components.FloatingNavBar
@@ -203,7 +204,11 @@ fun MainScaffold() {
                                     onOpenReminders = { navController.navigate(SETTINGS_REMINDERS_ROUTE) },
                                     onOpenWatchHelp = { navController.navigate(SETTINGS_WATCH_ROUTE) },
                                     onOpenData = { navController.navigate(SETTINGS_DATA_ROUTE) },
-                                    onOpenMethod = { navController.navigate(SETTINGS_METHOD_ROUTE) }
+                                    onOpenMethod = { navController.navigate(SETTINGS_METHOD_ROUTE) },
+                                    // Ticket 078 : valeurs actuelles du menu (Intervals.icu, rappels).
+                                    values = appContainer().let {
+                                        rememberSettingsMenuValues(it.data.intervalsAccount, it.liveSession.scheduler)
+                                    }
                                 )
                             } else if (destination == TopLevelDestination.HOME) {
                                 val home: HomeViewModel = viewModel(factory = homeViewModelFactory(appContainer()))
@@ -519,7 +524,9 @@ fun MainScaffold() {
                         // Ticket 029, CA5 : premier produit créé depuis la composition ; on y revient ensuite.
                         onCreateProduct = { type, model ->
                             navController.navigate(productEditorRoute(copyFrom = model?.id ?: NO_PRODUCT, type = type))
-                        }
+                        },
+                        // BUG-138 : croix « Fermer » ⇒ racine de l'onglet d'origine, pile du parcours vidée.
+                        onClose = { navController.closeFlow(entry) }
                     )
                 }
                 composable(
@@ -543,9 +550,13 @@ fun MainScaffold() {
                     )
                     // Ticket 015 : « Démarrer la séance » lance les rappels puis ouvre la séance en cours.
                     val startSession = rememberStartSession(container, navController)
-                    ScheduleRoute(viewModel, onExit = {
-                        navController.popBackStack()
-                    }, onStart = { startSession(sessionId) })
+                    ScheduleRoute(
+                        viewModel,
+                        onExit = { navController.popBackStack() },
+                        onStart = { startSession(sessionId) },
+                        // BUG-138 : croix « Fermer » ⇒ racine de l'onglet d'origine, pile du parcours vidée.
+                        onClose = { navController.closeFlow(entry) }
+                    )
                 }
                 composable(SETTINGS_INTERVALS_ROUTE) {
                     val container = appContainer()
@@ -634,7 +645,13 @@ fun MainScaffold() {
                             }
                         },
                         // Ticket 040 : « Démarrer » du mode « prête » ; l'écran reste affiché et passe « en cours ».
-                        onStart = { startFromReady(sessionId) }
+                        onStart = { startFromReady(sessionId) },
+                        // BUG-155 : séance annulée, redevenue prévue : retour à l'accueil, où elle réapparaît.
+                        onCancelled = {
+                            if (!navController.popBackStack(TopLevelDestination.HOME.route, inclusive = false)) {
+                                navController.navigate(TopLevelDestination.HOME.route)
+                            }
+                        }
                     )
                 }
                 composable(
@@ -853,6 +870,23 @@ private fun openTab(navController: NavHostController, destination: TopLevelDesti
 /** Ferme l'écran [entry] s'il est encore celui du dessus ; sinon rien (BUG-055). */
 internal fun NavController.popIfCurrent(entry: NavBackStackEntry): Boolean =
     currentBackStackEntry?.id == entry.id && popBackStack()
+
+/**
+ * BUG-138 : « Fermer » d'un écran du parcours d'une séance ([entry] : plan/ravito, horaires) ramène à l'écran racine
+ * de l'onglet d'origine, en dépilant tout le parcours sans le garder. La pile a l'accueil (départ) en bas et au plus
+ * un autre onglet au-dessus (`navigateToTab` dépile jusqu'au départ) : l'onglet d'origine est cet autre onglet s'il
+ * est présent, sinon l'accueil. Rien si [entry] n'est plus l'écran du dessus (même garde que [popIfCurrent], BUG-055).
+ */
+internal fun NavController.closeFlow(
+    entry: NavBackStackEntry,
+    roots: List<String> = TopLevelDestination.entries.map { it.route }
+): Boolean {
+    if (currentBackStackEntry?.id != entry.id) return false
+    val start = graph.findStartDestination().route
+    val present = roots.filter { route -> runCatching { getBackStackEntry(route) }.isSuccess }
+    val root = present.firstOrNull { it != start } ?: present.firstOrNull() ?: return false
+    return popBackStack(root, inclusive = false)
+}
 
 /**
  * Onglet principal (barre du bas) : une seule instance, état de l'onglet restauré.

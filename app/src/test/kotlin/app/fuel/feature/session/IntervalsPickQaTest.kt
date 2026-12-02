@@ -173,7 +173,7 @@ class IntervalsPickQaTest {
     }
 
     @Test
-    fun `default 09-00 start is flagged on the tile and prefilled at 09-00`() {
+    fun `default 09-00 start is flagged on the tile and the form asks for the time (BUG-154)`() {
         val vm = viewModel()
         composeRule.setContent { FuelTheme { NewSessionRoute(vm, onExit = {}) } }
         composeRule.openIntervalsList(vm)
@@ -188,7 +188,9 @@ class IntervalsPickQaTest {
         tile.performClick()
 
         assertEquals("2026-11-27", vm.state.value.form!!.startDateIso)
-        assertEquals("09:00", vm.state.value.form!!.startTimeText)
+        // BUG-154 : date seule ⇒ heure vide, à saisir (l'aide le dit).
+        assertEquals("", vm.state.value.form!!.startTimeText)
+        assertTrue(vm.state.value.form!!.startTimeDefaulted)
     }
 
     @Test
