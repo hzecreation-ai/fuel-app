@@ -3154,3 +3154,34 @@ Revue + QA du 02/12/2026, tête `87e53b7` de `feature/089-menage-code-mort` (PR 
 
 ### 81.1 Non vérifié, à suivre (S25)
 - Aucun changement attendu. Contrôle rapide : profil (cases « Autres sports »), historique (fiche, ressenti), résultat d'un calcul (« Glucides »).
+## 82. Énergie d'une séance Intervals.icu : puissance moyenne déduite des blocs (096) — revue et QA
+
+Revue + QA du 02/12/2026, tête `a613fe4` de `feature/096-puissance-moyenne-blocs` (PR #124). Source métier : étude du calcul des glucides §2.1 et P1. Moteur et tables inchangés (`ENGINE_VERSION` inchangé, à juste titre) : le travail déduit passe par `plannedWorkJoules`.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-096-1 | CA1 : fraction = Σ(% × durée) / Σ durées en puissance ; rampe = moyenne début/fin ; plage = milieu ; répétitions imbriquées multipliées ; watts / `icu_ftp` ; sans unité = % FTP | `WorkoutAveragePowerTest` | OK |
+| Q-096-2 | CA2 : « Endurance + Strides 60min », FTP 210 W, IF 0,76 ⇒ 69,33 % = 145,6 W, 524 kJ/h, **25,9 g/h** (26 ± 1) ; VI par défaut absent, `PLANNED_WORK_USED` présent | `WorkoutAveragePowerTest`, `BlocksAveragePowerTest` | OK |
+| Q-096-3 | CA3 : chaque repli (bloc libre, bloc en distance, < 90 % en puissance, durée ± 6 %, VI 0,95 et 1,38, zone de puissance, document illisible, document vide) donne **exactement** l'entrée moteur, les glucides, l'hydratation, les hypothèses et les avertissements d'une séance sans `workout_doc` | `BlocksAveragePowerQaTest` (every fallback…) | OK |
+| Q-096-4 | Bornes : VI 1,30 accepté sans avertissement moteur ; VI 1,0 (séance constante) accepté ; ± 5 % inclus | `WorkoutAveragePowerTest`, `BlocksAveragePowerQaTest` | OK |
+| Q-096-5 | CA4 : `joules` présent ⇒ il prime, pas de puissance des blocs (prefill, ViewModel, requête) | `BlocksAveragePowerTest`, `BlocksAveragePowerQaTest` | OK |
+| Q-096-6 | CA5 : IF d'Intervals.icu conservé, aucune NP recalculée | `WorkoutAveragePowerTest`, `BlocksAveragePowerTest` | OK |
+| Q-096-7 | CA6 : fixtures rampe, plage, répétitions imbriquées, watts, FC → repli | `WorkoutAveragePowerTest` (`events_blocks_power.json`) | OK |
+| Q-096-8 | FTP différentes : `%ftp` avec `icu_ftp` 250 et profil 210 ⇒ 145,6 W (fraction × FTP du profil), NP moteur 159,6 W, aucun avertissement d'incohérence ; watts 150 W pour `icu_ftp` 200 et profil 250 ⇒ 187,5 W | `BlocksAveragePowerQaTest` | OK |
+| Q-096-9 | BUG-024 par le ViewModel : durée ou IF modifiés ⇒ `plannedWorkJoules`, `blocksAveragePowerWatts` et `plannedWorkBasis` effacés dans le formulaire ; ne reviennent pas si l'on remet les valeurs ; changement d'heure ⇒ gardés | `BlocksAveragePowerQaTest` | OK |
+| Q-096-10 | Séances enregistrées : `inputsJson` d'avant 096 relu sans le champ (null) ; aller-retour JSON ; séance sauvegardée puis formulaire d'édition ⇒ même requête (« Séance enregistrée ») ; nouvelle durée en édition ⇒ champ effacé | `BlocksAveragePowerQaTest` | OK |
+| Q-096-11 | Détail du calcul : ligne « Puissance moyenne déduite des blocs de ta séance — 146 W » juste avant le travail par heure, glucides seulement | `BlocksAveragePowerTest` | OK |
+| Q-096-12 | Détail du calcul à 200 % sur 360 dp, clair et sombre, et à 100 % : aucun mot coupé, rogné ni hors écran (rendu natif) ; couleurs et style identiques aux autres lignes (`SegmentedItem`, `figureXSmall`) ⇒ contrastes AA hérités | `BlocksAveragePowerDetailQaTest` | OK |
+| Q-096-13 | Hypothèse `PLANNED_WORK_USED` : « … pas de la puissance moyenne » devenu faux quand le travail vient des blocs ⇒ « Le travail par heure vient du travail prévu de ta séance, pas de l'IF et d'un VI par défaut. » (vrai dans les deux cas, tutoiement) | lecture | Corrigé en QA |
+| Q-096-14 | `docs/architecture.md` §6.1 et ADR 004 (ligne `joules`) décrivent la déduction par les blocs | lecture | Corrigé en QA |
+
+### 82.1 Avis sur les seuils (non modifiés)
+- 90 % en cible de puissance : raisonnable ; le reste est supposé à la moyenne des blocs ciblés.
+- ± 5 % de `moving_time` : large pour une séance structurée (Intervals.icu dérive `moving_time` des blocs), suffisant pour écarter un document incohérent.
+- VI [1,0 ; 1,3] : la borne basse est sans risque (une séance quasi constante qui tombe à 0,999 par arrondi de l'IF repart sur VI 1,0, soit le même travail). La borne haute écarte des séances très hachées (sprints courts, longues récupérations) dont le repli **surestime** l'énergie (VI 1,0) : sens prudent, à revoir si un retour du porteur le montre.
+
+### 82.2 Non vérifié, à suivre (S25)
+- Vraie séance Intervals.icu du porteur : valeur affichée (≈ 26 g/h), ligne du détail, et présence ou non de `joules` sur une séance planifiée.
+- Lecture du détail au soleil, police système 200 %.
+
+Suite complète : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` verte (app 1894 tests, 0 échec, 146 ignorés = captures ; data 164 ; engine 439 ; network 99).

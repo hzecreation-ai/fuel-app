@@ -68,6 +68,7 @@ object SessionEditing {
             temperatureText = request.temperatureCelsius?.let(::formatDecimal).orEmpty(),
             humidityText = request.relativeHumidityPercent?.let(::formatDecimal).orEmpty(),
             plannedWorkJoules = request.plannedWorkJoules,
+            blocksAveragePowerWatts = request.blocksAveragePowerWatts,
             origin = SessionOriginInfo(session.origin, session.originExternalId, session.originName)
         ).withSport(request.sport, hasFtp)
         val auto = session.weatherSource == WeatherSource.AUTO

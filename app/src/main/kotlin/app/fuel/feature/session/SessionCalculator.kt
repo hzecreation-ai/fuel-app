@@ -41,6 +41,8 @@ import kotlinx.serialization.Serializable
  * @property temperatureCelsius / [relativeHumidityPercent] saisis (ou météo, ticket 011) ; `null` ⇒ défaut moteur.
  * @property bodyMassKg poids du profil ; `null` ⇒ poids de référence.
  * @property plannedWorkJoules travail prévu d'une séance Intervals.icu (ticket 018), vélo avec puissance.
+ * @property blocksAveragePowerWatts puissance moyenne déduite des blocs de la séance Intervals.icu (ticket 096), dont
+ * vient [plannedWorkJoules] ; affichée dans le détail du calcul. `null` sinon (non utilisée par le moteur).
  */
 @Serializable
 data class SessionRequest(
@@ -63,7 +65,8 @@ data class SessionRequest(
     val formatVersion: Int = FORMAT_VERSION,
     /** Heure la plus chaude de la prévision (BUG-033) : avertissement chaleur seulement ; `null` sinon. */
     val peakTemperatureCelsius: Double? = null,
-    val peakRelativeHumidityPercent: Double? = null
+    val peakRelativeHumidityPercent: Double? = null,
+    val blocksAveragePowerWatts: Double? = null
 ) {
     /** Calcul « vélo avec puissance » (CAL-1) plutôt que méthode sans capteur (CAL-2). */
     val usesPower: Boolean get() = sport == Sport.CYCLING && intensityMode in POWER_MODES

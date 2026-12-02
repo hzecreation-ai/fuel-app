@@ -66,6 +66,8 @@ data class SessionPrefill(
     val distanceKm: Double? = null,
     val elevationGainM: Double? = null,
     val plannedWorkJoules: Double? = null,
+    /** Puissance moyenne déduite des blocs (ticket 096) : [plannedWorkJoules] en vient ; `null` sinon. */
+    val blocksAveragePowerWatts: Double? = null,
     val origin: SessionOriginInfo = SessionOriginInfo(),
     /** Heure de [startAtMillis] mise par défaut (événement sans heure, BUG-033) : à signaler. */
     val startTimeDefaulted: Boolean = false,
@@ -101,6 +103,8 @@ data class SessionForm(
     val humidityText: String = "",
     val weatherFromForecast: Boolean = false,
     val plannedWorkJoules: Double? = null,
+    /** Puissance moyenne déduite des blocs Intervals.icu, d'où vient [plannedWorkJoules] (ticket 096) ; sinon `null`. */
+    val blocksAveragePowerWatts: Double? = null,
     val origin: SessionOriginInfo = SessionOriginInfo(),
     /** Départ (jour + heure lue) pour lequel la prévision a été récupérée (BUG-019) ; `null` sans prévision. */
     val forecastDeparture: String? = null,
@@ -309,6 +313,7 @@ data class SessionForm(
             sweatProfile = profile.sweatProfile,
             bodyMassKg = profile.weightKg,
             plannedWorkJoules = plannedWorkJoulesInUse.takeIf { power },
+            blocksAveragePowerWatts = blocksAveragePowerWatts.takeIf { power && plannedWorkJoulesInUse != null },
             // Heure la plus chaude : seulement avec la prévision de la fenêtre saisie (décision du porteur, BUG-044) ;
             // départ ou durée modifiés ⇒ nouvelle prévision (relance, ou avant « Calculer »), sinon plus de pic.
             peakTemperatureCelsius = forecastPeakTemperature.takeIf { weatherSource == WeatherSource.AUTO },
@@ -418,6 +423,7 @@ data class SessionForm(
                 distanceText = prefill.distanceKm?.let(::formatDecimal) ?: form.distanceText,
                 elevationText = prefill.elevationGainM?.let(::formatDecimal) ?: form.elevationText,
                 plannedWorkJoules = prefill.plannedWorkJoules,
+                blocksAveragePowerWatts = prefill.blocksAveragePowerWatts.takeIf { prefill.plannedWorkJoules != null },
                 origin = prefill.origin
             ).let { it.copy(plannedWorkBasis = it.plannedWorkJoules?.let { _ -> it.intensityBasis }) }
         }

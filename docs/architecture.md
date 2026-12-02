@@ -178,7 +178,7 @@ Principes : fonctions pures `entrée → résultat + détail des étapes`, aucun
 
 ### 6.1 Vélo avec puissance (CAL-1) — méthode Pulford « étendue »
 1. Intensité : soit IF saisi, soit puissance moyenne + VI ⇒ `NP = Pmoy × VI`, `IF = NP / FTP`.
-2. Puissance moyenne `Pmoy = NP / VI` (VI = 1,0 par défaut si IF saisi seul) ⇒ `kJ/h = Pmoy × 3,6`. Si une séance Intervals.icu fournit le travail prévu (`joules`), `kJ/h = joules / 1000 / durée(h)` peut être utilisé directement (affiché dans le détail).
+2. Puissance moyenne `Pmoy = NP / VI` (VI = 1,0 par défaut si IF saisi seul) ⇒ `kJ/h = Pmoy × 3,6`. Si une séance Intervals.icu fournit le travail prévu (`joules`), `kJ/h = joules / 1000 / durée(h)` peut être utilisé directement (affiché dans le détail). Sans `joules`, l'appli (`:network` `WorkoutAveragePower`, ticket 096) déduit Pmoy des blocs du `workout_doc` (fraction de FTP × FTP du profil) et passe `Pmoy × durée` au moteur par le même champ `plannedWorkJoules` (moteur inchangé ; conditions de validité et replis : ADR 004, ligne `joules`).
 3. Dépense ≈ kJ mécaniques ≈ kcal métaboliques (rendement ≈ 24 % compensé par 4,184 kJ/kcal — approximation classique, à citer).
 4. Part glucidique de la dépense = f(IF) (table paramétrable par paliers, interpolation linéaire).
 5. Glucides oxydés g/h = kcal/h × part / 4.

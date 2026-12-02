@@ -90,7 +90,7 @@
     <string name="engine_warning_drink_sodium_concentration_high">Boisson plus salée que d\'habitude : vérifie la quantité de sodium.</string>
     <string name="engine_assumption_default_variability_index" formatted="true">Indice de variabilité non saisi : puissance moyenne déduite de la puissance normalisée avec VI = %1$s.</string>
     <string name="engine_assumption_mechanical_work_as_kcal">La dépense est estimée par « 1 kJ de travail ≈ 1 kcal dépensée » (rendement du pédalage d\'environ 24 %).</string>
-    <string name="engine_assumption_planned_work_used">Le travail par heure vient du travail prévu de la séance, pas de la puissance moyenne.</string>
+    <string name="engine_assumption_planned_work_used">Le travail par heure vient du travail prévu de ta séance, pas de l\'IF et d\'un VI par défaut.</string>
     <string name="engine_assumption_perceived_effort_estimate">Sans capteur de puissance, la cible est une estimation à partir de la durée et de l\'intensité ressentie.</string>
     <string name="engine_assumption_duration_estimated_from_course">Durée estimée à partir de la distance et du dénivelé.</string>
     <string name="engine_assumption_default_effort_speed" formatted="true">Vitesse sur le parcours non connue : %1$s km-effort par heure par défaut.</string>
