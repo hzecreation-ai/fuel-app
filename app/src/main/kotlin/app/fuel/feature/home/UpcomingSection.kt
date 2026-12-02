@@ -8,6 +8,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -61,6 +62,8 @@ internal fun HomeWeekSection(
 ) {
     val connected = ui.available && ui.connected
     val firstLoading = connected && !ui.loaded && ui.error == null
+    // BUG-137 : profil d'intensité d'une séance enregistrée depuis Intervals.icu, pris dans son événement.
+    val steps = remember(ui.items) { stepsBySavedSession(ui.items) }
     if (showWeek || firstLoading) {
         SectionHeader(
             title = stringResource(R.string.home_week_title),
@@ -80,7 +83,13 @@ internal fun HomeWeekSection(
                     val placed = Modifier.onGloballyPositioned { onRowPlaced(index, it) }
                     Box(placed) {
                         when (row) {
-                            is WeekRow.App -> AppRow(row, position, appActions, today)
+                            is WeekRow.App -> AppRow(
+                                row,
+                                position,
+                                appActions,
+                                today,
+                                segments = steps[row.planned.session.id].orEmpty()
+                            )
 
                             is WeekRow.Intervals -> IntervalsRow(
                                 item = row.item,

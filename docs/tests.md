@@ -2698,3 +2698,35 @@ Tests modifiés par le développeur (raison vérifiée) : `performScrollTo()` re
 - S25 : clavier réel ouvert sur le champ du bas (seuil, sodium d'une boisson) : champ et phrase d'erreur visibles entre la barre du haut et la paire ; à 200 % avec la paire empilée, la zone visible restante (environ 780 − barre − clavier − paire) doit encore montrer un champ entier.
 - S25 : dialogue « + N » à 200 % sur l'appareil (piège Robolectric ci-dessus : le rendu réel n'a pas pu être testé en 360 dp).
 - Lisibilité en plein soleil de l'aperçu (fond de la pastille à 14 % de l'accent) et de la coche de la case choisie ; accord du porteur à noter dans la fiche.
+
+## 67. Accueil : profil d'intensité d'une séance enregistrée (BUG-137) et « Démarrer » en triangle seul (BUG-139) — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `67284c9` de `fix/BUG-137-139-accueil-lignes` (PR #97), comparée à `origin/develop`. Stratégie : relecture du diff (`UpcomingTiles.kt` : `AppRow`, `stepsBySavedSession` ; `UpcomingSection.kt`), du chemin des données (`UpcomingWorkoutsRepository.ui`, `savedIntervalsSessions`, `HomeWeekModel.rows`) et de l'analyse « 00:00 » (mapper, formulaire, `SessionEntity`, `HomeHeadlineModel.timeUnknown`) ; tests du développeur relus (`HomeWeekRowsFixTest`, rendu natif) ; captures avant / après relues (clair, sombre, 200 %) ; ajout de `HomeWeekRowsFixQaTest` (10 tests, cas limites de la correspondance et 200 %) ; suite complète.
+
+Aucun ViewModel, modèle pur, donnée ni texte modifié ; aucune valeur visuelle en dur (jetons `FuelDimens`, `palette.accentText`) ; aucun test retiré ni libellé renommé.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-137-1 | CA1 : séance de l'appli importée d'Intervals.icu avec étapes ⇒ profil sur sa ligne, une seule ligne (pas de doublon) | `HomeWeekRowsFixTest` | OK |
+| Q-137-2 | CA2 : événement sans étapes, séance manuelle ⇒ aucun profil | `HomeWeekRowsFixTest` | OK |
+| Q-137-3 | CA3 : 200 %, 360 dp : profil affiché et large ; ligne prête : triangle 48 dp et profil dans l'écran ; textes de la ligne contrôlés sur capture (lus d'un seul tenant, hors arbre : voir §62) — « Tempo 20 / min » passe à la ligne entre deux mots | `HomeWeekRowsFixTest`, `HomeWeekRowsFixQaTest` (QA), captures | OK |
+| Q-137-4 | Événement supprimé d'Intervals.icu (absent de la liste reçue) : la ligne de la séance reste, sans profil | `HomeWeekRowsFixQaTest` (QA) | OK (limite documentée) |
+| Q-137-5 | Deux séances liées au même événement : l'événement pointe vers la plus récente (id le plus grand, `savedIntervalsSessions`) ; elle seule a le profil, l'autre non ; l'événement n'est pas répété | `HomeWeekRowsFixQaTest` (QA) | OK — limite, voir 67.1 |
+| Q-137-6 | Hors ligne avec liste déjà reçue : profil conservé ; hors ligne sans liste, ou sans clé : ligne sans profil, rien ne plante | `HomeWeekRowsFixQaTest` (QA) | OK |
+| Q-137-7 | Événement lié à une séance absente de la semaine : la ligne Intervals.icu garde son profil ; séance enregistrée au bloc héros : événement non répété, pas de profil inventé (héros hors périmètre) | `HomeWeekRowsFixQaTest` (QA) | OK |
+| Q-137-8 | `stepsBySavedSession` : premier événement avec étapes gagne, un événement sans étapes n'écrase rien, liste vide ⇒ rien | `HomeWeekRowsFixTest`, `HomeWeekRowsFixQaTest` | OK |
+| Q-137-9 | Aucune requête réseau de plus : la correspondance est calculée (`remember(ui.items)`) sur la liste déjà dans `UpcomingUi` ; aucun appel au dépôt ajouté | lecture du diff | OK |
+| Q-137-10 | Analyse « 00:00 » de la fiche (non corrigé, décision PO) | lecture | Juste, avec une précision : voir 67.1 |
+| Q-139-1 | CA1 : triangle seul, sans disque plein, clair et sombre (rendu réel : < 30 % de la cible, fond de la ligne au-dessus du triangle) | `HomeWeekRowsFixTest` | OK |
+| Q-139-2 | CA2 : cible 48 × 48 dp (100 % et 200 %), même action (bonne séance), description « Démarrer la séance : … » inchangée (aucune ressource modifiée), une seule par ligne prête | `HomeWeekRowsFixTest`, `HomeWeekRowsFixQaTest` (QA) | OK |
+| Q-139-3 | CA3 : olive `#4A6B00` en clair (≈ 6:1 sur la ligne), citron `#C8F03C` en sombre (≈ 13:1), jamais le citron sur blanc | `HomeWeekRowsFixTest`, captures | OK |
+| Q-139-4 | Bouton géant « Démarrer » du bloc héros inchangé | lecture du diff | OK |
+| Q-137-139 | Suite complète : appli 1 601 tests (106 ignorés), données 158 (1), moteur 439 ; spotless, lint et assemblage verts | Gradle | OK |
+
+### 67.1 Points tranchés ou à suivre
+- **Deux séances liées au même événement** : seule la plus récente a le profil (la correspondance part de l'événement, qui ne connaît qu'une séance). Cas rare (l'appli ouvre la séance déjà enregistrée au lieu d'en créer une autre, 036 CA2) ; acceptable, pas de fiche de bug.
+- **Analyse « 00:00 »** : juste (l'enregistrement perd « heure inconnue » ; `SessionEntity` n'a que `plannedStartAt`). Précision pour le PO : le cas exact du porteur (« 00:00 ») est un événement à minuit pile, pour lequel `startTimeDefaulted` est **faux** ; le formulaire ne le marque donc pas comme heure par défaut. L'option 1 de la fiche (« heure pré-remplie par défaut non changée ») ne corrigerait que le cas 09:00 si elle s'appuie sur `startTimeDefaulted` ; pour couvrir 00:00 il faut s'appuyer sur `HomeHeadlineModel.timeUnknown(workout)` (date seule **ou** minuit pile) au pré-remplissage.
+- Le profil d'une séance enregistrée dépend de la liste Intervals.icu en mémoire : absent au démarrage hors ligne, présent dès la première liste reçue.
+
+### 67.2 Non vérifié, à suivre
+- S25 : séance Intervals.icu à étapes enregistrée sans ravito ⇒ profil sous « À composer » ; séance prête ⇒ triangle olive (clair) / citron (sombre), appui avec gants, lisibilité en plein soleil du triangle olive.
