@@ -2545,3 +2545,30 @@ Tests modifiés (raison vérifiée) : `products_add` retiré ⇒ les tests qui a
 - Contour en pointillé de « Crée ton premier produit » : `outline` (`#E3E6E0` sur `#F4F5F0`, environ 1,1:1), à peine visible en clair. Décoratif selon les specs (§1, `outlineVariant`), le texte citron identifie le bouton : conforme AA, à regarder sur le S25.
 - Fleur (glucides) et gemme (sodium) à 12 dp : peu distinguables à 100 % sur les captures ; l'unité (g / mg) lève le doute. À regarder sur le S25.
 - Non vérifié : rendu du dialogue sur appareil (fenêtre, police du système), ombre des lignes en clair, appui sur l'étoile avec gants.
+
+## 63. Séance en cours J (2/2) : frise ondulée et cumuls (068) — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `6f19d96` de `feature/068-seance-en-cours-frise-et-cumuls`, comparée à `origin/develop` (vague 1 incluse). Stratégie : relecture du diff (frise, modèle pur, cumuls, kit), captures du développeur, tests du développeur, tests 200 % du 067 (`LiveSessionJLargeFontQaTest`, rendu natif) relancés sur les nouvelles lignes, ajout de `WavyTimelineQaTest` (ultra de 16 h, 64 prises, perle en cours mesurée au pixel, stabilité de l'état seconde par seconde), suite complète.
+
+Libellés renommés : `live_state_ok/behind/ahead` sans symbole (l'icône est dans le badge), `live_value_g/ml/mg` avec espace insécable ; les tests lisent les ressources, `LiveSessionScreenTest` mis à jour. Aucun test retiré.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-068-1 | CA1 : une perle par prise du plan, dans l'ordre ; description « 3 prises faites sur 6, prochaine à 1:20 », sans prochaine, sans prise ; ultra : 64 perles, « 23 prises faites sur 64, prochaine à 7:45 » | `WavyTimelineModelTest`, `LiveSessionWaveScreenTest`, `WavyTimelineQaTest` (QA) | OK |
+| Q-068-2 | CA2 : aucune animation (ni `animate*`, ni transition infinie, ni horloge de dessin) ; « Supprimer les animations » sans objet ; l'onde suit le temps de course, figée en pause, bornée à la fin | lecture, `WavyTimelineModelTest` | OK |
+| Q-068-3 | CA3 : forme + icône + mot sur chaque ligne (OK vert coche, En retard jaune flèche bas, En avance neutre flèche haut, À la soif goutte neutre) | `LiveSessionWaveScreenTest`, `KitLiveAdditionsTest`, captures | OK |
+| Q-068-4 | CA4 : pause = onde grise ; faite (coche) et sautée (trait) distinguables sans couleur sur un plan normal ; sautée non comptée | captures, `LiveSessionWaveScreenTest` | OK ; **sur une longue séance, illisible** ⇒ BUG-130 |
+| Q-068-5 | CA5 : état de la frise inchangé dans un pas de 1/1000 ; ≤ 1 changement par seconde pour 10 min, 2 h, 16 h ; aucun en pause | `WavyTimelineModelTest`, `WavyTimelineQaTest` (QA) | OK (voir 63.1) |
+| QA-WT01 | Ultra 16 h : la perle « en cours » n'est pas recouverte par la suivante (pixel ambre à 6 dp du centre) | `WavyTimelineQaTest` (QA) | KO puis corrigé ⇒ BUG-129 |
+| QA-WT02 | Captures ultra 16 h à 100 % et 200 % (facultatives, `FUEL_CAPTURES_DIR`) | `WavyTimelineQaTest` (QA) | produites, voir BUG-130 |
+| Q-068-6 | 200 % sur 360 dp, rendu natif : cumuls (glucides, eau, sodium), mode « prête » (débits), pause, prise due : aucun texte coupé, tronqué ou débordant ; cibles ≥ 48 dp | `LiveSessionJLargeFontQaTest` (067), captures `068-apres-*-200` | OK |
+| Q-068-7 | Contrastes AA : variante `Neutral` (forme `gaugeTrack`, contenu `onSurface`) en clair et sombre ; séance toujours sur `LiveSessionPalette` (fond noir) quel que soit le thème | `NutrientKitContrastTest`, `KitLiveAdditionsTest`, captures clair = sombre | OK |
+| Q-068-8 | Mode « prête » : « Ta cible pour la séance », débits (« 80 g/h », « 350 mg/h »), badge neutre sans état ni barre, plus de « 0 / 0 g OK » | `LiveSessionWaveScreenTest` | OK |
+| Q-068-9 | Kit : `NutrientBadgeVariant.Neutral`, `showStateWord = false` ; pas de pastille d'état sur `Neutral` ; autres variantes inchangées | `KitLiveAdditionsTest`, suite du kit | OK |
+| Q-068-10 | Garde-fou 061 : aucune valeur visuelle en dur (dimensions en `FuelDimens.gridUnit`) ; aucun ViewModel, moteur ou donnée modifiés | `VisualTokensGuard*`, lecture | OK |
+
+### 63.1 Points tranchés ou à suivre
+- CA5 : le `TimelineState` égal d'une seconde à l'autre fait sauter la recomposition de la frise, mais le `Canvas` partage le calque de dessin de l'écran : quand le chrono change (chaque seconde), le dessin de la frise (onde échantillonnée tous les 2 px) est probablement refait aussi. Le critère reste tenu (au plus un redessin par seconde, cadence de la route inchangée) ; la phrase « ni recomposé ni redessiné » de la fiche est trop forte. Amélioration possible, non exigée : `Modifier.graphicsLayer()` sur la frise pour l'isoler dans son propre calque. Non mesurable en Robolectric (le rendu logiciel redessine tout).
+- Hypothèses jugées : « En avance » neutre (gris + flèche haut) : d'accord, cohérent avec « prescrire, pas contrôler » et l'écran d'avant ; prise manquée dessinée comme sautée : acceptable (même sens pour la suite de la séance), à confirmer par le PO ; mode « prête » avec les débits : meilleur que « 0 / 0 OK » ; perles qui se chevauchent : non acceptable telles quelles sur une ultra ⇒ BUG-130.
+- Lignes de cumul : selon la largeur des chiffres, la ligne Glucides garde le mot d'état à droite et la ligne Sodium le passe sous le libellé (capture `068-apres-milieu-sombre-100`) ; pas de texte coupé, léger manque d'alignement, à regarder sur le S25.
+- Non vérifié : fluidité et consommation réelles sur le S25 (profilage GPU), lecture en plein soleil de l'onde grise en pause, frise d'une séance prolongée au-delà de la durée prévue (onde bornée à 100 %).

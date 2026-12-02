@@ -65,7 +65,9 @@ fun WavyTimeline(state: TimelineState, paused: Boolean, modifier: Modifier = Mod
         val split = start + width * state.elapsed
         drawLine(palette.surfaceContainerHighest, Offset(split, cy), Offset(start + width, cy), stroke, StrokeCap.Round)
         if (split > start) drawPath(wavePath(start, split, cy), wave, style = Stroke(stroke, cap = StrokeCap.Round))
-        state.pearls.forEach { drawPearl(it, Offset(start + width * it.position, cy), palette) }
+        // Perles « en cours » dessinées en dernier : sur un plan serré, la suivante ne les recouvre pas (BUG-129).
+        val (current, others) = state.pearls.partition { it.kind == PearlKind.CURRENT }
+        (others + current).forEach { drawPearl(it, Offset(start + width * it.position, cy), palette) }
     }
 }
 

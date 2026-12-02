@@ -70,3 +70,15 @@ Branche `feature/068-seance-en-cours-frise-et-cumuls`, partie de `integration/02
 - Modifiés : `feature/live/LiveSessionScreen.kt`, `res/values/strings_live.xml`, `ui/components/NutrientBadge.kt`, `ui/components/NutrientKitModel.kt` (kit, signalé), `LiveSessionScreenTest.kt`.
 
 Build : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` vert. Accord du porteur après installation sur le S25 : à noter ici avant le merge.
+
+## Revue + QA (02/12/2026)
+
+Tête relue `6f19d96`, comparée à `origin/develop`. Détail : `docs/tests.md` §63.
+
+- **Revue** : conforme au §2 (`WavyTimeline` : 24 dp, trait 4,5, quatre perles) et au §3.9 ; logique pure séparée et testée ; aucun ViewModel, moteur ni donnée modifiés ; aucune valeur visuelle en dur ; modification du kit (`Neutral`, `showStateWord`) petite, rétrocompatible, couverte par le test de contrastes. Libellés renommés : tests à jour.
+- **CA1** OK, **CA2** OK (aucune animation, « Supprimer les animations » sans objet), **CA3** OK, **CA4** OK sur un plan normal, illisible sur une longue séance (BUG-130), **CA5** OK (≤ 1 changement d'état par seconde, testé pour 10 min, 2 h, 16 h ; nuance : le dessin de la frise est probablement refait avec le chrono chaque seconde car elle partage son calque, §63.1 ; toujours ≤ 1/s).
+- **200 % sur 360 dp** : aucun texte coupé ni rogné (tests du 067 relancés, rendu natif) ; cibles ≥ 48 dp ; contrastes AA.
+- **Hypothèses** : « En avance » neutre : d'accord (prescrire, pas contrôler) ; manquée = sautée : acceptable, au PO de confirmer ; « prête » avec les débits : d'accord ; chevauchement des perles : BUG-130 pour décision.
+- **Bugs** : BUG-129 (perle en cours recouverte par la suivante, plan serré) **corrigé en revue** (perles en cours dessinées en dernier) ; BUG-130 (frise illisible sur une ultra de 16 h à 64 prises) **ouvert, pour décision** PO / designer.
+- **Tests ajoutés** : `WavyTimelineQaTest` (4). Build final vert : spotlessCheck, lint, appli 1 515 tests (96 ignorés), données 158 (1), moteur 439, assembleDebug.
+- **Verdict** : **favorable au merge**, sous réserve de l'accord du porteur sur le S25 ; BUG-130 à trancher (peut suivre en ticket à part, pas bloquant pour les séances de moins de ≈ 5 h).
