@@ -1,6 +1,6 @@
 # Ticket 024 — Amélioration de l'interface (UI / design)
 
-- **Statut** : en cours, **dernier ticket (080, clôture) en revue le 02/12/2026** ; clôture et dégel du backlog à prononcer par le porteur après le parcours sur le S25 — demandé par le porteur (28/11/2026) ; retours reçus le 01/12/2026 ; **direction J « Expressif » retenue par le porteur (01/12/2026)** ; spécifications validées ; découpé en tickets 056 à 080 (section « Découpage »)
+- **Statut** : **terminé** (02/12/2026) — tous les tickets 056 à 082 et les correctifs fusionnés dans develop (PR #115, #116) et installés sur le S25 ; le porteur arrête le chantier ici. Backlog dégelé.
 - **Taille** : M
 - **Dépendances** : 009, 010, 012, 013, 014 (écrans existants) ; à coordonner avec 020 (finitions accessibilité/perf) et 022/023
 - **Réf.** : ENF-10, ENF-11, ENF-12 (originalité, pas de ressemblance avec Bike Fuel)
