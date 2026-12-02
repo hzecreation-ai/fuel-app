@@ -3,6 +3,7 @@ package app.fuel.data.repository
 import androidx.test.core.app.ApplicationProvider
 import app.fuel.data.TestData
 import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.createInMemory
 import app.fuel.data.db.entity.FeedbackEntity
 import app.fuel.data.model.SessionUpdateResult
 import kotlinx.coroutines.test.runTest
