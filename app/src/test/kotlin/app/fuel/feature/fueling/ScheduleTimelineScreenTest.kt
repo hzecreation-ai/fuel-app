@@ -139,6 +139,8 @@ class ScheduleTimelineScreenTest {
         // Supprimer depuis le détail : même action que la liste.
         composeRule.onNodeWithContentDescription(text(R.string.schedule_remove_for, relative, intake.label))
             .performScrollTo().performClick()
+        // Ticket 069 : « Supprimer » demande confirmation.
+        composeRule.onNodeWithText(text(R.string.schedule_remove_confirm)).performClick()
         assertEquals(intake.index, removed)
     }
 
