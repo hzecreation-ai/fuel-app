@@ -1,6 +1,6 @@
 # BUG-127 — « Tout voir » et « Choisir une séance Intervals.icu » : une séance sans heure (minuit pile) passe avant les séances à heure connue du même jour, à l'inverse de l'accueil
 
-- **Statut** : en partie corrigé au 064 (« Tout voir ») ; liste de Nouvelle séance au 076
+- **Statut** : corrigé (« Tout voir » au 064, liste de Nouvelle séance au 076) — en revue
 - **Gravité** : mineure (ordre incohérent entre deux écrans ; aucune information fausse, aucun calcul touché)
 - **Trouvé** : revue + QA du 064 (02/12/2026), PR #91, `96e3b28`
 - **Lié à** : BUG-115 (décision du PO E1/E2.2), 064, 026, 036
@@ -29,3 +29,6 @@ Trier les séances de chaque jour dans `UpcomingDays` avec la même clé que `Ho
 ## Correction partielle (développeur, ticket 064, 02/12/2026)
 - **« Tout voir »** : corrigé. `UpcomingDays(knownTimeFirst = true)` range chaque jour avec `UpcomingOrder.KNOWN_TIME_FIRST` (même règle que `HomeWeekModel`) ; `spokenWorkout` ne lit plus « 0 h 00 » pour une séance à minuit pile (le jour seul). Test : `HomeIntervalsLogoTest` (« See all … »).
 - **« Choisir une séance Intervals.icu »** (Nouvelle séance, `IntervalsSection.kt`) : la lecture sans « 0 h 00 » s'applique déjà (fonction partagée) ; l'**ordre** reste celui reçu : **à faire au 076** (passer `knownTimeFirst = true` à `UpcomingDays`).
+
+## Correction (développeur, ticket 076, 02/12/2026)
+- **« Choisir une séance Intervals.icu »** (Nouvelle séance) : `IntervalsListContent` passe `knownTimeFirst = true` à `UpcomingDays` ; même ordre que l'accueil et « Tout voir ». Test : `IntervalsSectionJTest` (« BUG-127 the list puts a midnight session after known times… »). Capture : `docs/captures/076-liste-clair.png` (« Rando de minuit » après « VO2 » de 07:00).

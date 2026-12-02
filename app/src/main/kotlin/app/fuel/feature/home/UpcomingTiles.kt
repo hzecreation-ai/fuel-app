@@ -565,8 +565,8 @@ internal fun UpcomingDays(
     onOpen: (UpcomingItem) -> Unit,
     knownTimeFirst: Boolean = false
 ) {
-    // BUG-127 : « Tout voir » ([knownTimeFirst]) range chaque jour comme l'accueil, heures connues d'abord (par heure)
-    // puis heures inconnues ; la liste de Nouvelle séance garde l'ordre reçu (à revoir au 076).
+    // BUG-127 : « Tout voir » (064) et la liste de Nouvelle séance (076) passent [knownTimeFirst] : chaque jour rangé
+    // comme l'accueil, heures connues d'abord (par heure) puis heures inconnues. Sans lui : ordre reçu.
     val ordered = if (knownTimeFirst) items.sortedWith(UpcomingOrder.KNOWN_TIME_FIRST) else items
     val byDay = ordered.groupBy { it.workout.start?.toLocalDate() }
     val days = (0 until DAYS_AHEAD).map { today.plusDays(it.toLong()) }
