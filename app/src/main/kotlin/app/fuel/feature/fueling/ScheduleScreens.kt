@@ -91,7 +91,9 @@ data class ScheduleActions(
     val onSave: () -> Unit = {},
     /** « Démarrer la séance » : `null` tant que le ticket 015 n'est pas branché (bouton inactif). */
     val onStart: (() -> Unit)? = null,
-    val onMessageShown: () -> Unit = {}
+    val onMessageShown: () -> Unit = {},
+    /** BUG-138 : croix « Fermer » (retour à la racine de l'onglet d'origine) ; `null` : pas de croix. */
+    val onClose: (() -> Unit)? = null
 )
 
 /**
@@ -121,7 +123,12 @@ internal val ScheduleUiState.scheduleOutdated: Boolean
     get() = editable && !hasSaved && schedule != null && lines.isNotEmpty() && session?.intakeIntervalMin != null
 
 @Composable
-fun ScheduleRoute(viewModel: ScheduleViewModel, onExit: () -> Unit, onStart: (() -> Unit)? = null) {
+fun ScheduleRoute(
+    viewModel: ScheduleViewModel,
+    onExit: () -> Unit,
+    onStart: (() -> Unit)? = null,
+    onClose: (() -> Unit)? = null
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     ScheduleContent(
         state,
@@ -138,7 +145,8 @@ fun ScheduleRoute(viewModel: ScheduleViewModel, onExit: () -> Unit, onStart: (()
             onClearEditErrors = viewModel::clearEditErrors,
             onSave = viewModel::save,
             onStart = onStart,
-            onMessageShown = viewModel::onMessageShown
+            onMessageShown = viewModel::onMessageShown,
+            onClose = onClose
         )
     )
 }
@@ -171,7 +179,14 @@ fun ScheduleContent(state: ScheduleUiState, actions: ScheduleActions) {
 
     val unsaved = state.hasUnsavedChanges
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
-    BackHandler(enabled = unsaved) { confirmLeave = true }
+    // BUG-138 : même confirmation pour la flèche (écran précédent) et la croix (tout le parcours).
+    var leaveByClose by rememberSaveable { mutableStateOf(false) }
+    val leave = { byClose: Boolean -> if (byClose) actions.onClose?.invoke() else actions.onBack() }
+    val requestLeave = { byClose: Boolean ->
+        leaveByClose = byClose
+        if (unsaved) confirmLeave = true else leave(byClose)
+    }
+    BackHandler(enabled = unsaved) { requestLeave(false) }
     if (confirmLeave && unsaved) {
         ConfirmDialog(
             title = stringResource(R.string.schedule_unsaved_title),
@@ -179,7 +194,7 @@ fun ScheduleContent(state: ScheduleUiState, actions: ScheduleActions) {
             confirm = stringResource(R.string.schedule_unsaved_discard),
             onConfirm = {
                 confirmLeave = false
-                actions.onBack()
+                leave(leaveByClose)
             },
             onDismiss = { confirmLeave = false },
             // BUG-112 : deux boutons texte, l'action destructrice n'est pas mise en avant (comme le ressenti, 072).
@@ -270,7 +285,8 @@ fun ScheduleContent(state: ScheduleUiState, actions: ScheduleActions) {
         }
     SubScreen(
         titleRes = R.string.schedule_title,
-        onBack = { if (unsaved) confirmLeave = true else actions.onBack() },
+        onBack = { requestLeave(false) },
+        onClose = actions.onClose?.let { { requestLeave(true) } },
         snackbar = snackbar,
         floatingAction = floatingAction
     ) {
