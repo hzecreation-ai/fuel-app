@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -134,12 +135,16 @@ class SettingsJScreensTest {
             texts.any { it.contains(athlete) }
         }
         composeRule.onAllNodes(shown, useUnmergedTree = true).assertCountEquals(0)
-        // Le champ montre bien l'identifiant masqué.
+        // BUG-150 : le champ est vide (rien à copier) ; l'identifiant actuel n'apparaît que masqué, en aide.
         composeRule.onNode(
-            SemanticsMatcher.expectValue(
-                SemanticsProperties.EditableText,
-                AnnotatedString(maskAthleteId(athlete))
-            )
+            hasSetTextAction() and
+                hasText(text(R.string.intervals_settings_athlete)) and
+                SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString(""))
+        ).assertExists()
+        composeRule.onNodeWithText(
+            text(R.string.intervals_settings_athlete_current, maskAthleteId(athlete)),
+            substring = true,
+            useUnmergedTree = true
         ).assertExists()
         composeRule.onNodeWithText(
             text(R.string.intervals_settings_connected, maskAthleteId(athlete)),
@@ -241,6 +246,8 @@ class SettingsJScreensTest {
             R.string.reminders_pill_warning,
             R.string.reminders_pill_ok
         ).forEach { composeRule.onNodeWithText(text(it), useUnmergedTree = true).assertExists() }
+        // BUG-151 : la phrase dit la panne, pas une simple baisse de fiabilité.
+        composeRule.onNodeWithText(text(R.string.reminders_status_blocked), useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText(text(R.string.reminders_brand_title)).assertExists()
         composeRule.onNode(hasText(text(R.string.watch_help_title)) and hasClickAction())
             .performScrollTo()

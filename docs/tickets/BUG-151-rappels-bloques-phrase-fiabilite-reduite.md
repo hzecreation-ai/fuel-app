@@ -1,6 +1,6 @@
 # BUG-151 — Rappels & batterie : pastille « Bloqués » mais phrase « Fiabilité réduite »
 
-- **Statut** : à décider (PO : texte)
+- **Statut** : corrigé (02/12/2026, branche du 078)
 - **Gravité** : mineure (cohérence du message)
 - **Lié à** : 078 CA4, 015
 - **Trouvé par** : revue + QA du 078 (02/12/2026)
@@ -18,3 +18,11 @@ En-tête : pastille corail « Bloqués » puis la phrase « Fiabilité réduite 
 
 ## Piste
 Une phrase par état de `ReminderHealth` (nouvelle chaîne pour `Blocked`, par ex. « Notifications bloquées : aucun rappel ne s'affichera. ») ; la phrase « degraded » pour `Reduced` peut perdre son préfixe redondant. Le 078 avait pour consigne « textes inchangés » (CA5) : décision du PO avant de toucher au texte.
+
+## Décision (chef de projet, 02/12/2026)
+Ne pas minimiser une panne ; pas de redite entre la pastille et la phrase.
+
+## Correction (développeur, 02/12/2026)
+- Une phrase par état de `ReminderHealth` (`ReminderHealth.sentence()`, `SettingsMenuModel.kt`) : prêts « Les rappels sont prêts. » (inchangé) ; fiabilité réduite « Des rappels peuvent arriver en retard. » (`reminders_status_reduced`) ; bloqués « Aucun rappel ne s'affichera tant que les notifications sont bloquées. » (`reminders_status_blocked`). La phrase suit le même état que la pastille.
+- Libellé retiré : `reminders_status_degraded` (« Fiabilité réduite : des rappels peuvent manquer ou arriver en retard. »), remplacé par les deux phrases ci-dessus ; `RemindersSettingsTest` cherche désormais `reminders_status_reduced`.
+- Tests : `SettingsMenuTest` (une phrase par état), `SettingsJScreensTest` (notifications bloquées ⇒ phrase de panne).

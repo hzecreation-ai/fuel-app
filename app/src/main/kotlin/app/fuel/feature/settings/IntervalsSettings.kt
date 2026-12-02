@@ -20,12 +20,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -237,9 +233,9 @@ fun IntervalsSettingsContent(
     onDisconnect: () -> Unit,
     onBack: () -> Unit
 ) {
-    var athleteId by rememberSaveable(state.athleteId) {
-        mutableStateOf(state.athleteId ?: IntervalsCredentials.DEFAULT_ATHLETE_ID)
-    }
+    // BUG-150 : le champ ne contient jamais l'identifiant enregistré (ni affiché, ni copiable). Il démarre vide ;
+    // l'identifiant actuel n'apparaît que masqué, en aide sous le champ ; ce que l'on tape le remplace entièrement.
+    var athleteId by rememberSaveable(state.athleteId) { mutableStateOf("") }
     // Clé : `remember` (pas `rememberSaveable`) — jamais écrite dans l'état sauvegardé de l'activité.
     var apiKey by remember { mutableStateOf("") }
     var confirmDisconnect by remember { mutableStateOf(false) }
@@ -272,9 +268,8 @@ fun IntervalsSettingsContent(
                 value = athleteId,
                 onValueChange = { athleteId = it },
                 label = stringResource(R.string.intervals_settings_athlete),
-                supportingText = stringResource(R.string.intervals_settings_athlete_help),
-                // L'identifiant enregistré reste masqué ; ce que l'on tape à la place s'affiche normalement.
-                visualTransformation = if (athleteId == state.athleteId) AthleteIdMask else VisualTransformation.None,
+                supportingText = athleteHelp(state.athleteId),
+                placeholder = IntervalsCredentials.DEFAULT_ATHLETE_ID.takeIf { state.athleteId == null },
                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -291,7 +286,8 @@ fun IntervalsSettingsContent(
                 text = stringResource(R.string.intervals_settings_save),
                 onClick = {
                     savedTest = false
-                    onSave(athleteId, apiKey)
+                    // Champ laissé vide : on garde l'identifiant enregistré (« 0 » si aucun compte).
+                    onSave(athleteId.ifBlank { state.athleteId.orEmpty() }, apiKey)
                     apiKey = ""
                 },
                 enabled = !testing && apiKey.isNotBlank(),
@@ -433,7 +429,7 @@ private fun StatusMessage(status: IntervalsStatus) {
 /**
  * Identifiant athlète masqué (CA1 du 078) : « 0 » (le compte de la clé) reste lisible ; sinon on garde les 2 premiers
  * et les 2 derniers caractères (« i1•••56 »), ou le premier seul pour un identifiant de 4 caractères ou moins. Même
- * longueur que l'original, pour que le curseur suive la saisie.
+ * longueur que l'original.
  */
 fun maskAthleteId(id: String): String = when {
     id == IntervalsCredentials.DEFAULT_ATHLETE_ID || id.isEmpty() -> id
@@ -445,9 +441,15 @@ private const val MASK = '•'
 private const val KEPT = 2
 private const val SHORT_ID = 4
 
-/** Masque d'affichage de l'identifiant athlète dans son champ ; même longueur, donc positions identiques. */
-private val AthleteIdMask = VisualTransformation { text ->
-    TransformedText(AnnotatedString(maskAthleteId(text.text)), OffsetMapping.Identity)
+/** Aide du champ : l'identifiant actuel, masqué, s'il y en a un (BUG-150), puis l'aide habituelle. */
+@Composable
+private fun athleteHelp(saved: String?): String {
+    val help = stringResource(R.string.intervals_settings_athlete_help)
+    return if (saved == null) {
+        help
+    } else {
+        stringResource(R.string.intervals_settings_athlete_current, maskAthleteId(saved)) + "\n" + help
+    }
 }
 
 @Composable

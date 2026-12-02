@@ -35,7 +35,7 @@ Captures avant / après, clair et sombre, 100 % et 200 % : menu, profil, Interva
 - **Place du ticket 081** : `SettingsMenu.groups` porte un commentaire à l'endroit où insérer le thème « Affichage » (entre « Séances et rappels » et « Tes données et l'appli ») ; les positions des lignes (coins) sont calculées automatiquement. Il restera à ajouter une ligne à interrupteur dans `SettingsScreen`.
 - **Profil** : cadre de J, « Enregistrer » en action flottante (`FuelButton`), phrase d'erreur en `bodyLarge`, dialogue « modifications non enregistrées » en boutons du kit. Champs du 077 **non modifiés** (`ProfileFormFields.kt` intact).
 - **Intervals.icu** (`IntervalsSettings.kt`, ViewModel inchangé) : compte connecté dans un groupe connecté (pastille « Connecté » ou « Clé refusée », phrase), « Tester la connexion » (`Tonal`, passe en chargement pendant son test), « Déconnecter » (`Danger`, dialogue de confirmation avec action `Danger` et « Annuler »). Champs `FuelTextField`. « Enregistrer et tester » en chargement pendant son test. Résultat : pastille verte (réussi), `ErrorBanner` avec la cause (refus, saisie invalide, coffre indisponible), `InfoBlock` d'avertissement (clé gardée sans test), pastille neutre (test en cours, déconnecté).
-- **CA1** : la clé reste en points ; l'identifiant athlète enregistré est masqué dans la phrase et dans le champ (`maskAthleteId` : « i1•••56 », « 0 » reste lisible ; ce que l'on tape à la place s'affiche normalement).
+- **CA1** : la clé reste en points ; l'identifiant athlète enregistré n'apparaît que masqué (`maskAthleteId` : « i1•••56 », « 0 » reste lisible), dans la phrase du compte et en aide sous le champ, qui démarre vide (BUG-150).
 - **Rappels** (`RemindersSettings.kt`) : en-tête avec pastille globale + phrase ; autorisations en liste segmentée, chacune avec pastille (« OK » vert, « À régler » jaune, « Bloquant » corail pour les notifications), phrase d'état inchangée et bouton « Régler » (`Tonal`, ≥ 48 dp, lu « Régler : … ») ; guide batterie et test en `SectionHeader` + `bodyLarge` ; lien montre en ligne segmentée à chevron. **Aide montre** : `SectionHeader`, `bodyLarge`, bouton `Outline`, astuce en `InfoBlock`.
 - **Kit** (petites modifications) : `StatusPillState.Warning` (jaune, triangle) et `Problem` (corail, pictogramme d'erreur), couverts par le test AA / icône unique existant (`KitRulesTest`) ; `FuelTextField(visualTransformation = …)`.
 
@@ -50,7 +50,7 @@ Captures avant / après, clair et sombre, 100 % et 200 % : menu, profil, Interva
 - La pastille « Test de la connexion… » est gardée en plus du bouton en chargement (texte existant, annonce).
 
 ### Libellés
-Aucun libellé existant renommé ni retiré ; aucun test retiré.
+Aucun libellé existant renommé ; aucun test retiré. Après revue : `reminders_status_degraded` retiré au profit de `reminders_status_reduced` et `reminders_status_blocked` (BUG-151, décision du chef de projet), `RemindersSettingsTest` mis à jour. BUG-150 : le champ « Identifiant athlète » démarre vide, identifiant masqué en aide (voir la fiche du bug).
 
 ### Test existant adapté
 - `AccessibilityAuditTest.visit` : clic par action sémantique (`OnClick`, comme `FuelAppTest.clickInList`) au lieu d'un appui simulé. Les lignes du menu, plus hautes, font que `performScrollTo` pose « Mes données » au bas de la zone visible, sous la barre flottante qui recevait l'appui. Sur le téléphone, on fait défiler soi-même : la dernière ligne finit au-dessus de la barre (testé par `SettingsJScreensTest`).

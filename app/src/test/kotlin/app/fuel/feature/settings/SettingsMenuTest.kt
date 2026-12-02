@@ -93,6 +93,13 @@ class SettingsMenuTest {
     }
 
     @Test
+    fun `each global state has its own sentence, blocked never says reduced (BUG-151)`() {
+        assertEquals(R.string.reminders_status_ok, ReminderHealth.Ready.sentence())
+        assertEquals(R.string.reminders_status_reduced, ReminderHealth.Reduced.sentence())
+        assertEquals(R.string.reminders_status_blocked, ReminderHealth.Blocked.sentence())
+    }
+
+    @Test
     fun `permission pill is green when granted, coral when blocking, yellow otherwise`() {
         assertEquals(StatusPillState.Ready, permissionPill(granted = true, blocking = true).state)
         assertEquals(StatusPillState.Problem, permissionPill(granted = false, blocking = true).state)

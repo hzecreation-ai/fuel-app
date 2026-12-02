@@ -306,12 +306,8 @@ private fun GlobalStatus(diagnostics: ReminderDiagnostics) {
                     .semantics(mergeDescendants = true) {}
             ) {
                 StatusPill(pill.state, stringResource(pill.label))
-                Text(
-                    stringResource(
-                        if (diagnostics.degraded) R.string.reminders_status_degraded else R.string.reminders_status_ok
-                    ),
-                    style = MaterialTheme.typography.titleMedium
-                )
+                // BUG-151 : la phrase suit le même état que la pastille et ne la répète pas.
+                Text(stringResource(diagnostics.health.sentence()), style = MaterialTheme.typography.titleMedium)
             }
         }
     }

@@ -97,3 +97,14 @@ fun ReminderHealth.pill(): SettingsValue = when (this) {
     ReminderHealth.Reduced -> SettingsValue(StatusPillState.Warning, R.string.settings_value_reminders_reduced)
     ReminderHealth.Blocked -> SettingsValue(StatusPillState.Problem, R.string.settings_value_reminders_blocked)
 }
+
+/**
+ * Phrase sous la pastille de l'état global (BUG-151) : la conséquence pour l'utilisateur, sans redire le mot de la
+ * pastille ; une panne (notifications bloquées) n'est jamais présentée comme une simple baisse de fiabilité.
+ */
+@StringRes
+fun ReminderHealth.sentence(): Int = when (this) {
+    ReminderHealth.Ready -> R.string.reminders_status_ok
+    ReminderHealth.Reduced -> R.string.reminders_status_reduced
+    ReminderHealth.Blocked -> R.string.reminders_status_blocked
+}

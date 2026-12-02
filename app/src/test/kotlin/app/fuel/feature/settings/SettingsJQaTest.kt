@@ -23,6 +23,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -41,7 +42,6 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -284,28 +284,53 @@ class SettingsJQaTest {
         assertEquals("package:${app.packageName}", details?.dataString)
     }
 
+    /**
+     * BUG-150 (corrigé) : le champ « Identifiant athlète » ne contient jamais l'identifiant enregistré : il démarre
+     * vide (rien à révéler en effaçant, rien à copier), l'identifiant actuel n'est montré que masqué en aide, et ce
+     * que l'on tape le remplace entièrement. Champ laissé vide : l'identifiant enregistré est gardé.
+     */
     @Test
-    @Ignore("BUG-150 : effacer un caractère de l'identifiant enregistré l'affiche presque en clair")
     @Config(qualifiers = "w360dp-h800dp")
     fun `editing the saved athlete id never shows most of it in clear`() {
+        val saved = mutableListOf<String>()
         composeRule.setContent {
             FuelTheme {
                 IntervalsSettingsContent(
                     state = IntervalsSettingsState(connected = true, athleteId = athlete),
-                    onSave = { _, _ -> },
+                    onSave = { id, _ -> saved += id },
                     onTest = {},
                     onDisconnect = {},
                     onBack = {}
                 )
             }
         }
-        // L'utilisateur efface le dernier caractère de « i9•••54 ».
-        composeRule.onNode(hasSetTextAction() and hasText(maskAthleteId(athlete))).performTextReplacement("i98765")
-        composeRule.onAllNodes(
-            SemanticsMatcher("affiche l'identifiant presque entier") { node ->
-                node.config.getOrNull(SemanticsProperties.EditableText)?.text?.contains("98765") == true
-            },
+        val revealing = SemanticsMatcher("affiche l'identifiant, même en partie") { node ->
+            val shown = node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } +
+                listOfNotNull(node.config.getOrNull(SemanticsProperties.EditableText)?.text) +
+                listOfNotNull(node.config.getOrNull(SemanticsProperties.InputText)?.text)
+            shown.any { it.contains("98765") }
+        }
+        composeRule.onAllNodes(revealing, useUnmergedTree = true).assertCountEquals(0)
+        val field = hasSetTextAction() and hasText(text(R.string.intervals_settings_athlete))
+        // Rien d'enregistré dans le champ : la saisie brute est vide.
+        composeRule.onNode(
+            field and SemanticsMatcher.expectValue(SemanticsProperties.InputText, AnnotatedString(""))
+        ).assertExists()
+        composeRule.onNodeWithText(
+            text(R.string.intervals_settings_athlete_current, maskAthleteId(athlete)),
+            substring = true,
             useUnmergedTree = true
-        ).assertCountEquals(0)
+        ).assertExists()
+
+        // Clé seule remplacée, champ laissé vide : l'identifiant enregistré est gardé.
+        val key = hasSetTextAction() and hasText(text(R.string.intervals_settings_key))
+        composeRule.onNode(key).performTextReplacement("fake-key-for-test")
+        composeRule.onNodeWithText(text(R.string.intervals_settings_save)).performScrollTo().performClick()
+        // Nouvel identifiant tapé : il remplace entièrement l'ancien.
+        composeRule.onNode(field).performTextReplacement("i42")
+        composeRule.onNode(key).performTextReplacement("fake-key-for-test")
+        composeRule.onNodeWithText(text(R.string.intervals_settings_save)).performScrollTo().performClick()
+        assertEquals(listOf(athlete, "i42"), saved)
+        composeRule.onAllNodes(revealing, useUnmergedTree = true).assertCountEquals(0)
     }
 }
