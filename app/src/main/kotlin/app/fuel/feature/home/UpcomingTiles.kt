@@ -36,20 +36,20 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.fuel.R
+import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.SessionOrigin
+import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Sport
 import app.fuel.feature.profile.labelRes
 import app.fuel.feature.session.SessionFormat
 import app.fuel.network.intervals.WorkoutProfile
 import app.fuel.network.intervals.WorkoutSegment
-import app.fuel.ui.components.ErrorBanner
 import app.fuel.ui.components.NutrientKit
 import app.fuel.ui.components.SegmentPosition
 import app.fuel.ui.components.SegmentedGroup
 import app.fuel.ui.components.SegmentedItem
 import app.fuel.ui.components.StatusPill
 import app.fuel.ui.components.StatusPillState
-import app.fuel.ui.components.SubScreen
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.FuelPalette
 import app.fuel.ui.theme.FuelShapes
@@ -64,7 +64,7 @@ private val SPOKEN_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("H 'h' 
 private val SHORT_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE", Locale.FRANCE)
 
 /** Intensité pleine hauteur du mini-graphique (% du seuil) ; au-delà, la barre est plafonnée. */
-private const val CHART_MAX_PERCENT = 150.0
+internal const val CHART_MAX_PERCENT = 150.0
 
 /** Hauteur relative d'un segment sans cible et de la barre unie d'une séance sans étapes. */
 private const val NEUTRAL_HEIGHT = 0.4f
@@ -92,8 +92,11 @@ internal sealed interface TileBadge {
     data object Done : TileBadge
     data object NeedsInput : TileBadge
 
-    /** Séance Intervals.icu pas encore enregistrée dans l'appli (retour du porteur, 064) : neutre. */
+    /** Séance Intervals.icu pas encore enregistrée dans l'appli (064) : cyan « à planifier » (ticket 082). */
     data object NotPlanned : TileBadge
+
+    /** Séance Intervals.icu d'un jour passé, jamais planifiée (ticket 082) : neutre, plus planifiable. */
+    data object NotPlannedPast : TileBadge
     data class Race(val letter: String) : TileBadge
 }
 
@@ -102,12 +105,18 @@ internal sealed interface TileBadge {
  * l'état : terminée, sinon enregistrée, sinon « À compléter » s'il manque des champs, sinon « Pas encore planifiée »
  * (retour du porteur, 064 : une séance récupérée d'Intervals.icu dit qu'elle n'est pas encore dans l'appli).
  */
-internal fun UpcomingItem.badges(): List<TileBadge> = buildList {
+internal fun UpcomingItem.badges(today: LocalDate? = null): List<TileBadge> = buildList {
     workout.raceLetter()?.let { add(TileBadge.Race(it)) }
     when {
         savedSessionId != null && done -> add(TileBadge.Done)
+
         savedSessionId != null -> add(TileBadge.Saved)
+
+        // Ticket 082 : jour passé (calendrier), la séance n'est plus planifiable.
+        today != null && workout.start?.toLocalDate()?.isBefore(today) == true -> add(TileBadge.NotPlannedPast)
+
         needsInput -> add(TileBadge.NeedsInput)
+
         else -> add(TileBadge.NotPlanned)
     }
 }
@@ -127,11 +136,16 @@ internal fun TileBadges(badges: List<TileBadge>) {
 
                 TileBadge.Done -> StatusPill(StatusPillState.Done, stringResource(R.string.upcoming_badge_done))
 
+                // Ticket 082 (porteur) : cyan « à planifier » partout où une séance n'est pas encore planifiée ; « À
+                // compléter » est le même état, plus précis (il manque des champs).
                 TileBadge.NeedsInput ->
-                    StatusPill(StatusPillState.Neutral, stringResource(R.string.upcoming_badge_needs_input))
+                    StatusPill(StatusPillState.ToPlan, stringResource(R.string.upcoming_badge_needs_input))
 
                 TileBadge.NotPlanned ->
-                    StatusPill(StatusPillState.Neutral, stringResource(R.string.upcoming_badge_not_planned))
+                    StatusPill(StatusPillState.ToPlan, stringResource(R.string.upcoming_badge_not_planned))
+
+                TileBadge.NotPlannedPast ->
+                    StatusPill(StatusPillState.Neutral, stringResource(R.string.home_sessions_not_planned_past))
 
                 is TileBadge.Race ->
                     StatusPill(StatusPillState.Neutral, stringResource(R.string.upcoming_badge_race, badge.letter))
@@ -145,7 +159,7 @@ internal fun TileBadges(badges: List<TileBadge>) {
  * puis ce que fait l'appui. Aucun chiffre de besoin (022, CA2) ; l'origine est dite par la ligne visible.
  */
 @Composable
-internal fun spokenWorkout(item: UpcomingItem, today: LocalDate): String {
+internal fun spokenWorkout(item: UpcomingItem, today: LocalDate, opensDetail: Boolean = false): String {
     val resources = LocalResources.current
     val workout = item.workout
     val sport = workout.sport?.let { stringResource(it.labelRes()) } ?: workout.typeLabel
@@ -170,16 +184,25 @@ internal fun spokenWorkout(item: UpcomingItem, today: LocalDate): String {
         // Retour du porteur : le mot « Intervals.icu » n'est plus écrit dans la ligne (logo décoratif) ; il reste lu.
         add(stringResource(R.string.origin_intervals) + ".")
         workout.raceLetter()?.let { add(stringResource(R.string.upcoming_card_race, it)) }
-        // Retour du porteur : l'état « Pas encore planifiée » est lu comme il est affiché.
+        // Retour du porteur : l'état « Pas encore planifiée » est lu comme il est affiché ; ticket 082 : « Non
+        // planifiée » pour un jour passé de « Mes séances ».
         if (item.savedSessionId == null && !item.needsInput) {
-            add(stringResource(R.string.upcoming_badge_not_planned) + ".")
+            val past = opensDetail && workout.start?.toLocalDate()?.isBefore(today) == true
+            val state = if (past) R.string.home_sessions_not_planned_past else R.string.upcoming_badge_not_planned
+            add(stringResource(state) + ".")
         }
         add(
             stringResource(
                 when {
+                    // Ticket 082 : sur l'accueil, l'appui ouvre le détail, d'où se lance le calcul.
+                    item.savedSessionId == null && opensDetail -> R.string.home_sessions_open_detail
+
                     item.savedSessionId != null && item.done -> R.string.upcoming_card_done
+
                     item.savedSessionId != null -> R.string.upcoming_card_saved
+
                     item.needsInput -> R.string.upcoming_card_needs_input
+
                     else -> R.string.upcoming_card_calculate
                 }
             )
@@ -201,14 +224,15 @@ internal fun IntervalsRow(
     time: LocalTime?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    showDay: Boolean = true
+    showDay: Boolean = true,
+    agenda: Boolean = false
 ) {
     val workout = item.workout
     val sport = workout.sport?.let { stringResource(it.labelRes()) } ?: workout.typeLabel?.takeIf { it.isNotBlank() }
         ?: stringResource(R.string.intervals_sport_unknown)
     val name = workout.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.intervals_unnamed)
     val duration = workout.durationMinutes?.takeIf { it > 0 }?.let { durationText(it) }
-    val spoken = spokenWorkout(item, today)
+    val spoken = spokenWorkout(item, today, opensDetail = agenda)
     SegmentedItem(
         position = position,
         modifier = modifier.clearAndSetSemantics {
@@ -228,7 +252,7 @@ internal fun IntervalsRow(
             details = listOfNotNull(sport, time?.let(HomeHeadlineModel::time), duration),
             fromIntervals = true
         )
-        val badges = item.badges()
+        val badges = item.badges(today.takeIf { agenda })
         if (badges.isNotEmpty()) {
             Column(Modifier.padding(top = FuelDimens.targetGap)) { TileBadges(badges) }
         }
@@ -254,7 +278,11 @@ internal data class AppRowActions(
     val onSchedule: (Long) -> Unit = {},
     val onEdit: (Long) -> Unit = {},
     val onDelete: (Long) -> Unit = {},
-    val onStart: ((Long) -> Unit)? = null
+    val onStart: ((Long) -> Unit)? = null,
+    /** Ticket 082 : « Voir la séance Intervals.icu » du menu « ⋮ » (id de l'événement, jour de la séance). */
+    val onShowIntervals: ((eventId: String, date: LocalDate) -> Unit)? = null,
+    /** Ticket 082 : appui sur une séance terminée ou interrompue : sa fiche. */
+    val onOpenRecord: (Long) -> Unit = {}
 )
 
 /**
@@ -280,7 +308,12 @@ internal fun AppRow(
     val fromIntervals = session.origin == SessionOrigin.INTERVALS
     val name = session.originName?.takeIf { it.isNotBlank() } ?: sport
     val origin = stringResource(if (fromIntervals) R.string.origin_intervals else R.string.origin_manual)
-    val pill = stepPill(item)
+    // Ticket 082 : séance prévue d'un jour passé (liste filtrée, calendrier), jamais démarrée.
+    val pill = if (row.date.isBefore(today)) {
+        StatusPillState.NotStarted to R.string.history_kind_not_started
+    } else {
+        stepPill(item)
+    }
     val pillText = pill?.let { stringResource(it.second) }
     // CA8 du 022 : l'origine est lue avec le résumé ; puis l'étape à faire. Le nom d'abord s'il y en a un.
     val described = if (pillText != null) {
@@ -320,7 +353,8 @@ internal fun AppRow(
                         { actions.onSchedule(id) }
                     } else {
                         null
-                    }
+                    },
+                    onShowIntervals = intervalsLink(session, row.date, actions.onShowIntervals)
                 )
             }
         },
@@ -350,6 +384,62 @@ internal fun AppRow(
                     .height(CHART_HEIGHT)
             )
         }
+    }
+}
+
+/**
+ * Ticket 082 : « Voir la séance Intervals.icu » d'une séance de l'appli venue d'Intervals.icu (elle garde l'id de son
+ * événement, `originExternalId`) ; `null` pour une séance créée à la main ou sans action fournie.
+ */
+internal fun intervalsLink(
+    session: SessionEntity,
+    date: LocalDate,
+    onShow: ((eventId: String, date: LocalDate) -> Unit)?
+): (() -> Unit)? {
+    val eventId = session.originExternalId?.takeIf { session.origin == SessionOrigin.INTERVALS && it.isNotBlank() }
+    return if (eventId != null && onShow != null) {
+        { onShow(eventId, date) }
+    } else {
+        null
+    }
+}
+
+/**
+ * Ligne d'une séance de l'appli terminée ou interrompue (ticket 082 : jours passés de la liste filtrée et du
+ * calendrier) : jour, nom, sport, heure, durée, logo si elle vient d'Intervals.icu, pastille « Terminée » (indigo) ou
+ * « Interrompue » ; l'appui ouvre sa fiche, comme depuis l'historique. Lue d'un seul tenant.
+ */
+@Composable
+internal fun DoneRow(row: WeekRow.Done, position: SegmentPosition, onOpen: (Long) -> Unit) {
+    val session = row.session
+    val sport = stringResource(session.sport.labelRes())
+    val name = session.originName?.takeIf { it.isNotBlank() } ?: sport
+    val state = stringResource(
+        if (session.status == SessionStatus.ABANDONED) R.string.history_kind_abandoned else R.string.upcoming_badge_done
+    )
+    val spoken = stringResource(R.string.home_sessions_done_row, plannedSummary(session), state).let {
+        if (session.originName.isNullOrBlank()) it else "$name. $it"
+    }
+    SegmentedItem(
+        position = position,
+        modifier = Modifier.clearAndSetSemantics {
+            contentDescription = spoken
+            role = Role.Button
+            onClick { onOpen(session.id).let { true } }
+        },
+        leading = dayLeading(row.date, showDay = true),
+        trailing = { ChevronIcon() },
+        onClick = { onOpen(session.id) }
+    ) {
+        RowTexts(
+            name = name,
+            sport = session.sport,
+            day = row.date,
+            showDay = true,
+            details = listOfNotNull(sport, HomeHeadlineModel.time(row.time), durationText(session.durationMin)),
+            fromIntervals = session.origin == SessionOrigin.INTERVALS
+        )
+        StatusPill(StatusPillState.Done, state, Modifier.padding(top = FuelDimens.targetGap))
     }
 }
 
@@ -549,34 +639,6 @@ internal fun DayHeader.text(): String = when (this) {
     DayHeader.Tomorrow -> stringResource(R.string.upcoming_tomorrow)
     DayHeader.Unknown -> stringResource(R.string.upcoming_no_date)
     is DayHeader.Date -> text
-}
-
-/**
- * « Tout voir » : planning des 7 jours (aujourd'hui → J+6), séances du jour en liste segmentée, jour sans séance
- * indiqué (026 CA3, 064 CA5), barre du haut de J. Affiche la liste déjà chargée par l'accueil : aucune requête de plus.
- */
-@Composable
-fun UpcomingWeekScreen(ui: UpcomingUi, today: LocalDate, onOpen: (UpcomingItem) -> Unit, onBack: () -> Unit) {
-    val palette = LocalFuelPalette.current
-    // Ticket 062 : barre du haut de J, comme tous les sous-écrans (pas de barre d'onglets).
-    SubScreen(titleRes = R.string.upcoming_week_title, onBack = onBack) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
-            modifier = Modifier.padding(bottom = FuelDimens.screenMargin)
-        ) {
-            Text(
-                stringResource(R.string.upcoming_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.onSurfaceVariant
-            )
-            if (!ui.loaded) {
-                // Rien de reçu encore (chargement ou échec) : pas de semaine « vide » trompeuse.
-                if (ui.error == null) UpcomingLoading() else ErrorBanner(stringResource(R.string.upcoming_error))
-                return@Column
-            }
-            UpcomingDays(ui.items, today, onOpen, knownTimeFirst = true)
-        }
-    }
 }
 
 /**

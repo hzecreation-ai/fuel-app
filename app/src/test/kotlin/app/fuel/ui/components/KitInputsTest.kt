@@ -306,8 +306,11 @@ class KitInputsTest {
             .performClick()
         assertEquals(LocalDate.parse("2026-12-02"), tapped)
         composeRule.onNodeWithContentDescription("vendredi 4 décembre, 1 séance").assertIsSelected()
-        // Un jour vide n'a rien vers quoi défiler : pas de bouton.
-        composeRule.onNodeWithContentDescription("jeudi 3 décembre, aucune séance").assertHasNoClickAction()
+        // Ticket 082 : un jour vide se choisit aussi (la liste dit « Rien de prévu ce jour-là. »).
+        composeRule.onNodeWithContentDescription(
+            "jeudi 3 décembre, aucune séance"
+        ).assertHasClickAction().performClick()
+        assertEquals(LocalDate.parse("2026-12-03"), tapped)
     }
 
     @Test

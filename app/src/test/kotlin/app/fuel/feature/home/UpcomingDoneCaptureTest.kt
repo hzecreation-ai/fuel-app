@@ -98,7 +98,7 @@ class UpcomingDoneCaptureTest {
 
                 1 -> FuelTheme(darkTheme = true) { HomeScreen(upcoming = ui, today = today) }
 
-                2 -> FuelTheme(darkTheme = false) { UpcomingWeekScreen(ui, today, onOpen = {}, onBack = {}) }
+                2 -> FuelTheme(darkTheme = false) { UpcomingDaysHost(ui, today, onOpen = {}) }
 
                 else -> FuelTheme(darkTheme = true) {
                     IntervalsListContent(ui, today, onPick = {}, onRetry = {}, onConnect = {}, onBack = {})

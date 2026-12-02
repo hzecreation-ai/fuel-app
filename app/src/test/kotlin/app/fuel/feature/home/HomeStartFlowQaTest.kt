@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
@@ -89,7 +90,8 @@ class HomeStartFlowQaTest {
 
     /** ▶ de la carte ⇒ écran en mode « prête ». */
     private fun openReady() {
-        composeRule.onNode(playButton).performClick()
+        // Ticket 082 : la séance du bloc héros est aussi dans la liste du jour ; le « Démarrer » du héros vient d'abord.
+        composeRule.onAllNodes(playButton).onFirst().performClick()
         waitForText(text(R.string.live_status_ready))
     }
 

@@ -204,7 +204,7 @@ class HomeWeekQaTest {
     private fun Screen(variant: Variant, dark: Boolean) {
         FuelTheme(darkTheme = dark) {
             when (variant) {
-                Variant.SEE_ALL -> UpcomingWeekScreen(loaded, today, onOpen = {}, onBack = {})
+                Variant.SEE_ALL -> UpcomingDaysHost(loaded, today, onOpen = {})
 
                 else -> HomeScreen(
                     planned = planned,
@@ -235,7 +235,7 @@ class HomeWeekQaTest {
         val density = composeRule.density.density
         val screen: Rect = main.boundsInRoot
         val found = mutableListOf<String>()
-        val weekTitle = text(R.string.home_week_title)
+        val weekTitle = text(R.string.home_sessions_title)
         val all = roots.flatMap(::nodes)
         val limit = if (variant == Variant.SEE_ALL) {
             Float.MIN_VALUE
@@ -278,20 +278,26 @@ class HomeWeekQaTest {
                 found += "cible ${"%.0f".format(w)}×${"%.0f".format(h)} dp : $name"
             }
         }
-        // Titre « Cette semaine » et lien « Tout voir » sur la même ligne : un écart visible (≥ 8 dp).
-        if (variant != Variant.SEE_ALL && variant != Variant.NO_KEY) {
-            val title = composeRule.onNodeWithText(weekTitle).fetchSemanticsNode().boundsInRoot
-            val link = composeRule.onNodeWithText(text(R.string.upcoming_see_all)).fetchSemanticsNode().boundsInRoot
-            val sameLine = link.top < title.bottom && title.top < link.bottom
-            val gap = (link.left - title.right) / density
-            if (sameLine && gap < 8f) found += "« Cette semaine » collé à « Tout voir » (${"%.1f".format(gap)} dp)"
+        // Ticket 082 : « Tout voir » retiré (CA9) ; plus de lien à côté du titre « Mes séances ».
+        if (variant != Variant.SEE_ALL) {
+            composeRule.onNodeWithText("Tout voir").assertDoesNotExist()
         }
         return found
     }
 
     private fun check(variant: Variant, dark: Boolean) {
         show(variant, dark)
-        assertEquals("$variant ${if (dark) "sombre" else "clair"}", emptyList<String>(), defects(variant))
+        val mode = if (dark) "sombre" else "clair"
+        if (variant != Variant.WEEK) {
+            assertEquals("$variant $mode", emptyList<String>(), defects(variant))
+            return
+        }
+        // Ticket 082 : la liste ne montre que le jour choisi ; chaque jour qui a des séances est vérifié.
+        (0L..5L).map(today::plusDays).forEach { day ->
+            composeRule.selectHomeDay(day, today)
+            assertEquals("$variant $day $mode", emptyList<String>(), defects(variant))
+        }
+        composeRule.selectHomeDay(today, today)
     }
 
     @Test
@@ -337,6 +343,7 @@ class HomeWeekQaTest {
     @Test
     fun `BUG-115 a session at midnight comes after the known times of its day in the list`() {
         show(Variant.WEEK, dark = false)
+        composeRule.selectHomeDay(today.plusDays(4), today)
         // Lignes lues d'un seul tenant (textes visibles hors de l'arbre sémantique) : on compare leurs positions.
         // Dimanche 6 : « Rando de minuit » (00:00 pile = heure inconnue) après le trail de 09:00 et la séance de 17:00.
         fun top(name: String) =
@@ -392,6 +399,8 @@ class HomeWeekRowMenuQaTest {
 
     /** Menu de la ligne du jeudi 3 décembre (le bloc héros a le sien). */
     private fun openRowMenu() {
+        // Ticket 082 : la liste ne montre que le jour choisi.
+        composeRule.selectHomeDay(today.plusDays(1), today)
         val menu = hasContentDescription(text(R.string.home_hero_more_for, "").trimEnd(), substring = true) and
             hasContentDescription("3 déc.", substring = true)
         composeRule.onNode(menu).performScrollTo().performClick()

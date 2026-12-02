@@ -171,7 +171,8 @@ class AccessibilityAuditTest {
         }
         goBack()
         try {
-            composeRule.onNode(play).scrollIfPossible().performClick()
+            // Ticket 082 : « Démarrer » du héros et de la ligne du jour ; celui du héros d'abord.
+            composeRule.onAllNodes(play).onFirst().scrollIfPossible().performClick()
             waitForText(text(R.string.live_status_ready))
             audit("Séance prête")
             composeRule.onNode(hasText(text(R.string.live_start))).scrollIfPossible().performClick()

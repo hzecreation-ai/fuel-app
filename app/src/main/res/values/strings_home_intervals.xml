@@ -2,7 +2,6 @@
 <!-- Ticket 022 : accueil « Séances à venir » (Intervals.icu) et calcul direct. Textes : docs/design/022-accueil-seances-a-venir.md -->
 <resources>
     <string name="upcoming_title">Séances à venir</string>
-    <string name="upcoming_subtitle">Intervals.icu · 7 prochains jours</string>
     <string name="upcoming_refresh">Actualiser les séances</string>
     <string name="upcoming_loading">Chargement des séances</string>
     <string name="upcoming_empty">Aucune séance planifiée ces 7 prochains jours.</string>
@@ -19,9 +18,6 @@
     <string name="upcoming_tomorrow">Demain</string>
     <string name="upcoming_no_date">Date non indiquée</string>
     <!-- Ticket 026 : bandeau de vignettes, « Tout voir » et semaine. -->
-    <string name="upcoming_see_all">Tout voir</string>
-    <string name="upcoming_see_all_description">Tout voir : planning de la semaine</string>
-    <string name="upcoming_week_title">Semaine</string>
     <string name="upcoming_week_rest">Aucune séance</string>
     <string name="upcoming_profile_none">profil non détaillé</string>
     <string name="upcoming_profile_no_target">profil sans cible d\'intensité</string>

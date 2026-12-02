@@ -42,7 +42,7 @@ Réutilisés : `SectionHeader`, `ChoiceGroup`, `WeekStrip` (jour choisi = citron
 - CA6 : cibles et contrastes ci-dessus ; 200 % sans mot coupé ni texte rogné.
 - CA7 : aucune régression du bloc héros, du « + », du « ⋮ », du logo seul, du triangle seul (BUG-139).
 - CA8 : toute séance Intervals.icu ouvre l'écran de détail (depuis la ligne non planifiée, ou le « ⋮ » d'une séance planifiée) : nom, date, sport, durée, description, toutes les étapes avec répétitions, profil en grand ; rien n'est calculé ni enregistré ; action « Calculer les besoins » ou « Voir le plan ».
-- CA10 : une séance Intervals.icu pas encore planifiée porte, dans la Liste et sous le calendrier, la pastille cyan « Pas encore planifiée » et un bouton « Planifier » ≥ 48 dp qui lance le calcul ; le cyan n'est utilisé pour rien d'autre.
+- CA10 : une séance Intervals.icu pas encore planifiée porte, dans la Liste et sous le calendrier, la pastille cyan « Pas encore planifiée » et un bouton « Planifier » ≥ 48 dp qui lance le calcul ; le cyan n'est utilisé pour rien d'autre. *(retouche du porteur du 02/12 : plus de bouton « Planifier » sur la ligne, l'appui ouvre le détail ; voir en fin de fiche)*
 - CA9 : « Tout voir » retiré (si le PO confirme) ; les tests qui le cherchent sont mis à jour.
 
 ## Questions ouvertes
@@ -56,3 +56,7 @@ Réutilisés : `SectionHeader`, `ChoiceGroup`, `WeekStrip` (jour choisi = citron
 | 6 | Couleurs d'état du disque (Prête en vert, À planifier en cyan, ni l'une ni l'autre en citron pour ne pas se confondre avec aujourd'hui / le jour choisi) : validées ? | porteur |
 | 7 | Séance passée non faite (« Pas démarrée ») dans le calendrier : disque gris suffisant, ou ambre comme dans l'Historique ? | PO |
 | 8 | Cyan « à planifier » : à reporter sur la même pastille dans l'Historique, le choix d'une séance Intervals.icu (076) et le bloc héros ? | porteur |
+
+## Retouches du porteur après les captures (02/12/2026)
+- **Plus de bouton « Planifier »** sur les lignes « Pas encore planifiée » (liste du jour, séances sous la grille ; le bloc héros garde son action « Calculer les besoins »). La pastille cyan « Pas encore planifiée » reste ; l'appui sur la ligne ouvre le détail, d'où se lance « Calculer les besoins ». Le cyan reste réservé à « à planifier » (pastille, disque du calendrier). CA10 devient : pastille cyan, appui = détail.
+- **Jour vide** : le bouton « Planifier ce jour-là » devient « Planifier » (même action : jour pré-rempli, heure à saisir, BUG-159).

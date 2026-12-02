@@ -145,6 +145,12 @@ class ThemeContrastTest {
             "onErrorContainer / errorContainer" to (p.onErrorContainer to p.errorContainer),
             "onError / error" to (p.onError to p.error),
             "done / doneContainer" to (p.done to p.doneContainer),
+            // Ticket 082 : « à planifier » (pastille, bouton « Planifier », disque du calendrier et son icône), numéro
+            // d'aujourd'hui en citron sur un jour tonal de la bande, icône sur les disques d'état du calendrier.
+            "onToPlanContainer / toPlanContainer" to (p.onToPlanContainer to p.toPlanContainer),
+            "onToPlan / toPlan" to (p.onToPlan to p.toPlan),
+            "accentText / primaryContainer" to (p.accentText to p.primaryContainer),
+            "gaugeFillText / done" to (p.gaugeFillText to p.done),
             "onSurface / surfaceContainerHigh" to (p.onSurface to p.surfaceContainerHigh),
             "onSurfaceVariant / surfaceContainerHigh" to (p.onSurfaceVariant to p.surfaceContainerHigh),
             "onSurfaceVariant / surfaceContainerHighest" to (p.onSurfaceVariant to p.surfaceContainerHighest),
@@ -164,7 +170,13 @@ class ThemeContrastTest {
         ).map { (fill, color) -> Pair("$prefix gaugeFillText / $fill", p.gaugeFillText, color, TEXT_AA) }
         // Barres du profil d'une séance à venir (ticket 026) : la hauteur double la couleur, mais la barre doit se voir.
         val bars = (1..5).map { zone -> "barre zone $zone" to p.zoneColor(zone) }
-        val graphics = listOf("iconTeal" to p.iconTeal, "iconPlum" to p.iconPlum) + bars
+        val graphics = listOf("iconTeal" to p.iconTeal, "iconPlum" to p.iconPlum) + listOf(
+            // Ticket 082 : disques d'état du calendrier (séance prête, à composer, terminée, à planifier).
+            "disque inTarget" to p.inTarget,
+            "disque tertiary" to p.tertiary,
+            "disque done" to p.done,
+            "disque toPlan" to p.toPlan
+        ) + bars
         val nonText = graphics.flatMap { (fore, color) ->
             grounds.map { (back, ground) ->
                 Pair("$prefix $fore / $back", color.compositeOver(ground), ground, NON_TEXT_AA)

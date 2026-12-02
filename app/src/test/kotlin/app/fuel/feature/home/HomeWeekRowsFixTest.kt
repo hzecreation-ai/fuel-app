@@ -128,6 +128,8 @@ class HomeWeekRowsFixTest {
                 }
             }
         }
+        // Ticket 082 : la liste ne montre que le jour choisi ; les séances vérifiées sont demain.
+        composeRule.selectHomeDay(today.plusDays(1), today)
     }
 
     private val profile = hasContentDescription("profil ", substring = true)

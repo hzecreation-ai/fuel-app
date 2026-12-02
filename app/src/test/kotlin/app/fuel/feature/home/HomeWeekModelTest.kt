@@ -42,6 +42,7 @@ class HomeWeekModelTest {
         when (row) {
             is WeekRow.App -> "app${row.planned.session.id}"
             is WeekRow.Intervals -> row.item.workout.id
+            is WeekRow.Done -> "done${row.session.id}"
         }
     }
 

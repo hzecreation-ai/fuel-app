@@ -107,19 +107,20 @@ class HomeWeekListTest {
     fun `CA1 the strip tells each day, today and its sessions, without the colour`() {
         show(week)
 
-        composeRule.onNodeWithText(text(R.string.home_week_title)).assertExists()
+        composeRule.onNodeWithText(text(R.string.home_sessions_title)).assertExists()
         composeRule.onNodeWithContentDescription(text(R.string.kit_week_today, "mercredi 2 décembre, 1 séance"))
             .assertExists()
         composeRule.onNodeWithContentDescription("vendredi 4 décembre, 2 séances").assertHasClickAction()
-        // Lundi (passé, sans séance) : lu « aucune séance », pas de cible.
-        composeRule.onNodeWithContentDescription("lundi 30 novembre, aucune séance").assertHasNoClickAction()
+        // Lundi (passé, sans séance) : lu « aucune séance » ; ticket 082 : il se choisit aussi (filtre).
+        composeRule.onNodeWithContentDescription("lundi 30 novembre, aucune séance").assertHasClickAction()
     }
 
     @Test
-    fun `tapping a day scrolls to its first session and marks the day`() {
+    fun `tapping a day filters the list on that day and marks it`() {
+        // Ticket 082 (remplace le défilement du 064) : un appui sur un jour le choisit et filtre la liste.
         show(week)
         val sunday = composeRule.onNodeWithContentDescription("Sortie dimanche", substring = true)
-        sunday.assertIsNotDisplayed()
+        sunday.assertDoesNotExist()
 
         composeRule.onNodeWithContentDescription("dimanche 6 décembre, 1 séance")
             .assertWidthIsAtLeast(48.dp)
@@ -127,14 +128,16 @@ class HomeWeekListTest {
             .performClick()
         composeRule.waitForIdle()
 
-        sunday.assertIsDisplayed()
+        sunday.performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithContentDescription("dimanche 6 décembre, 1 séance").assert(selected)
+        composeRule.onNodeWithContentDescription("Footing jeudi", substring = true).assertDoesNotExist()
     }
 
     @Test
     fun `CA2 an app row opens its plan, its menu sets the times, edits and deletes after confirmation`() {
         val withPlan = app(2, today.plusDays(1), 7, "Footing jeudi").copy(hasPlan = true)
         val calls = show(listOf(app(1, today, 18), withPlan))
+        composeRule.selectHomeDay(today.plusDays(1), today)
 
         val row = composeRule.onNodeWithContentDescription("Footing jeudi", substring = true)
             .assertHeightIsAtLeast(56.dp)

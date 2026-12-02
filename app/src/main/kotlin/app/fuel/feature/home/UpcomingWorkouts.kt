@@ -11,6 +11,7 @@ import app.fuel.network.common.NetworkResult
 import app.fuel.network.intervals.PlannedWorkout
 import java.time.Clock
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -63,6 +64,19 @@ data class UpcomingSnapshot(
 )
 
 /**
+ * Séances Intervals.icu d'un mois (ticket 082, calendrier de l'accueil), **en mémoire seulement**, comme la semaine.
+ *
+ * @property workouts dernière liste reçue pour ce mois (`null` : jamais reçue).
+ * @property error échec de la dernière requête ; la liste précédente reste affichée (hors ligne).
+ */
+data class MonthSnapshot(
+    val workouts: List<PlannedWorkout>? = null,
+    val fetchedAtMillis: Long? = null,
+    val error: UpcomingError? = null,
+    val loading: Boolean = false
+)
+
+/**
  * Séances à venir de l'accueil (ticket 022), partagées par l'accueil et le calcul direct (une seule instance dans
  * `AppContainer` : le cache survit à la navigation, pas à la fin du processus).
  *
@@ -82,6 +96,14 @@ class UpcomingWorkoutsRepository(
 
     private val inFlight = Mutex()
     private var lastAttemptAt: Long? = null
+
+    private val _months = MutableStateFlow<Map<YearMonth, MonthSnapshot>>(emptyMap())
+
+    /** Mois chargés à la demande par le calendrier de l'accueil (ticket 082). */
+    val months: StateFlow<Map<YearMonth, MonthSnapshot>> = _months.asStateFlow()
+
+    private val monthsInFlight = mutableSetOf<YearMonth>()
+    private val monthAttempts = mutableMapOf<YearMonth, Long>()
 
     /** Charge les 7 prochains jours ; sans effet si une requête est en cours ou si [force] est faux et trop récent. */
     suspend fun refresh(force: Boolean = false) {
@@ -129,17 +151,83 @@ class UpcomingWorkoutsRepository(
         }
     }
 
-    /** Séance de la dernière liste reçue (calcul direct depuis l'accueil, CA3). */
+    /**
+     * Charge les séances du mois [month] (ticket 082), passé compris, du premier au dernier jour. Sans effet si ce mois
+     * est déjà en cours de chargement, ou s'il a été demandé il y a moins de [MONTH_REFRESH_MS] et que [force] est faux
+     * (cache de la session). Hors ligne : la liste déjà reçue reste, avec l'erreur. Clé refusée : tout est vidé.
+     */
+    suspend fun loadMonth(month: YearMonth, force: Boolean = false) {
+        if (!source.connected.first()) {
+            clear()
+            return
+        }
+        val now = nowMillis()
+        synchronized(monthsInFlight) {
+            if (month in monthsInFlight) return
+            val last = monthAttempts[month]
+            if (!force && last != null && now - last < MONTH_REFRESH_MS) return
+            monthsInFlight += month
+            monthAttempts[month] = now
+        }
+        _months.update { it + (month to (it[month] ?: MonthSnapshot()).copy(loading = true)) }
+        var answered = false
+        try {
+            val result = source.range(month.atDay(1), month.atEndOfMonth())
+            answered = true
+            applyMonth(month, result)
+        } finally {
+            synchronized(monthsInFlight) {
+                monthsInFlight -= month
+                // Requête annulée (accueil quitté) : pas de mois « déjà demandé » sans réponse (comme BUG-028).
+                if (!answered) monthAttempts.remove(month)
+            }
+            _months.update { current ->
+                current[month]?.let { current + (month to it.copy(loading = false)) } ?: current
+            }
+        }
+    }
+
+    private fun applyMonth(month: YearMonth, result: NetworkResult<List<PlannedWorkout>>) {
+        when (result) {
+            is NetworkResult.Success -> _months.update {
+                it + (month to MonthSnapshot(workouts = result.value, fetchedAtMillis = nowMillis()))
+            }
+
+            is NetworkResult.Failure -> {
+                val error = UpcomingError.of(result.error)
+                // BUG-160 : un échec ne compte pas comme mois « déjà demandé » : le prochain affichage réessaie.
+                synchronized(monthsInFlight) { monthAttempts.remove(month) }
+                if (error == UpcomingError.UNAUTHORIZED) {
+                    // Clé refusée : plus aucune séance d'un compte qui n'est plus accessible (comme la semaine).
+                    _months.value = emptyMap()
+                    _state.update { UpcomingSnapshot(error = error) }
+                } else {
+                    _months.update { it + (month to (it[month] ?: MonthSnapshot()).copy(error = error)) }
+                }
+            }
+        }
+    }
+
+    /**
+     * Séance de la dernière liste reçue (calcul direct depuis l'accueil, CA3), sinon des mois chargés par le
+     * calendrier (ticket 082 : détail et calcul d'une séance hors de la semaine).
+     */
     fun find(id: String): PlannedWorkout? = _state.value.workouts?.firstOrNull { it.id == id }
+        ?: _months.value.values.firstNotNullOfOrNull { month -> month.workouts?.firstOrNull { it.id == id } }
 
     /** Déconnexion : plus aucune donnée du compte en mémoire ; la prochaine connexion recharge aussitôt. */
     fun clear() {
         lastAttemptAt = null
         _state.value = UpcomingSnapshot()
+        synchronized(monthsInFlight) { monthAttempts.clear() }
+        _months.value = emptyMap()
     }
 
     companion object {
         const val MIN_INTERVAL_MS: Long = 60_000L
+
+        /** Ticket 082 : un mois déjà chargé n'est redemandé qu'après 15 min (ou par « Actualiser »). */
+        const val MONTH_REFRESH_MS: Long = 15 * 60_000L
     }
 }
 

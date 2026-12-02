@@ -32,7 +32,9 @@ internal data class EventDto(
     val indoor: Boolean? = null,
     @SerialName("carbs_per_hour") val carbsPerHour: Double? = null,
     /** Étapes (ticket 026), lues à part : un document inattendu n'écarte pas la séance. */
-    @SerialName("workout_doc") val workoutDoc: JsonElement? = null
+    @SerialName("workout_doc") val workoutDoc: JsonElement? = null,
+    /** Description écrite dans Intervals.icu (ticket 082, détail de la séance). */
+    val description: String? = null
 )
 
 /** Champ à compléter à la main après la sélection (INT-1, « champ manquant »). */
@@ -47,6 +49,8 @@ enum class MissingField { SPORT, DURATION, INTENSITY }
  * @property segments étapes à plat pour le mini-graphique de l'accueil (ticket 026) ; vide sans étapes.
  * @property startTimeDefaulted événement sans heure : [start] vaut le jour à
  * [PlannedWorkoutMapper.DEFAULT_START_TIME] (BUG-033), à signaler à l'utilisateur.
+ * @property description texte de la séance tel qu'écrit dans Intervals.icu (ticket 082) ; `null` s'il est vide.
+ * @property steps étapes structurées, répétitions gardées (ticket 082, détail) ; vide sans étapes.
  */
 data class PlannedWorkout(
     val id: String,
@@ -65,7 +69,9 @@ data class PlannedWorkout(
     val carbsPerHour: Int?,
     val missing: Set<MissingField>,
     val segments: List<WorkoutSegment> = emptyList(),
-    val startTimeDefaulted: Boolean = false
+    val startTimeDefaulted: Boolean = false,
+    val description: String? = null,
+    val steps: List<WorkoutStep> = emptyList()
 )
 
 /** Correspondance `Event` → [PlannedWorkout] (table de l'ADR 004). Pure, testée sur fixtures. */
@@ -151,7 +157,9 @@ object PlannedWorkoutMapper {
                 event.workoutDoc,
                 ftpWatts = event.icuFtp?.takeIf { it.isFinite() && it > 0 },
                 speedMps = event.distance?.let { d -> event.movingTime?.takeIf { it > 0 }?.let { d / it } }
-            )
+            ),
+            description = event.description?.trim()?.takeIf { it.isNotEmpty() },
+            steps = WorkoutSteps.steps(event.workoutDoc, ftpWatts = event.icuFtp?.takeIf { it.isFinite() && it > 0 })
         )
     }
 

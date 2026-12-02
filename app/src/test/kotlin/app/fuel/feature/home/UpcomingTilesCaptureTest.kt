@@ -88,7 +88,7 @@ class UpcomingTilesCaptureTest {
         val week = androidx.compose.runtime.mutableStateOf(false)
         composeRule.setContent {
             if (week.value) {
-                FuelTheme(darkTheme = true) { UpcomingWeekScreen(ui, today, onOpen = {}, onBack = {}) }
+                FuelTheme(darkTheme = true) { UpcomingDaysHost(ui, today, onOpen = {}) }
             } else {
                 FuelTheme(darkTheme = false) { HomeScreen(upcoming = ui, today = today) }
             }

@@ -38,9 +38,22 @@ class WeekStripModelTest {
     }
 
     @Test
-    fun `only a day with a session is clickable, and only on an interactive strip`() {
+    fun `with a chosen day, only that day is a pill and today keeps the state of its sessions`() {
+        // Ticket 082 : un seul jour choisi à la fois ; aujourd'hui non choisi n'est plus une pilule (lettre citron).
+        val today = LocalDate.parse("2026-12-01")
+        val chosen = LocalDate.parse("2026-12-04")
+        assertEquals(WeekDayState.Selected, WeekStripModel.state(WeekStripDay(chosen, 0), today, chosen))
+        assertEquals(WeekDayState.WithSession, WeekStripModel.state(WeekStripDay(today, 2), today, chosen))
+        assertEquals(WeekDayState.Empty, WeekStripModel.state(WeekStripDay(today, 0), today, chosen))
+        assertEquals(WeekDayState.Selected, WeekStripModel.state(WeekStripDay(today, 1), today, today))
+    }
+
+    @Test
+    fun `every day of an interactive strip is clickable, empty days included`() {
+        // Ticket 082 (porteur) : un appui sur un jour le choisit et filtre la liste, même s'il est vide. Remplace la
+        // règle du 064 (seuls les jours avec séance, cibles du défilement).
         assertTrue(WeekStripModel.isClickable(WeekStripDay(monday, 1), interactive = true))
-        assertFalse(WeekStripModel.isClickable(WeekStripDay(monday, 0), interactive = true))
+        assertTrue(WeekStripModel.isClickable(WeekStripDay(monday, 0), interactive = true))
         assertFalse(WeekStripModel.isClickable(WeekStripDay(monday, 3), interactive = false))
     }
 }

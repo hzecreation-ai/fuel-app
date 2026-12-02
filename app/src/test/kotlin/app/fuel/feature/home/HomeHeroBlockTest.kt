@@ -247,8 +247,11 @@ class HomeHeroBlockTest {
         composeRule.onNodeWithText(
             plural(R.plurals.home_headline_others, 1, 1, text(R.string.home_headline_others_tomorrow))
         ).assertExists()
-        // L'autre séance est une ligne de la liste « Cette semaine » (ticket 064).
-        composeRule.onNodeWithContentDescription(text(R.string.origin_manual), substring = true).assertExists()
+        // L'autre séance est une ligne de « Mes séances » (064), le jour de demain choisi (ticket 082).
+        // La liste du jour montre les deux séances : celle du bloc héros et l'autre.
+        composeRule.selectHomeDay(java.time.LocalDate.of(2026, 12, 2), java.time.LocalDate.of(2026, 12, 1))
+        composeRule.onAllNodesWithContentDescription(text(R.string.origin_manual), substring = true)
+            .assertCountEquals(2)
     }
 
     @Test

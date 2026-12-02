@@ -100,6 +100,8 @@ class HomeWeekRowsFixQaTest {
                 }
             }
         }
+        // Ticket 082 : la liste ne montre que le jour choisi ; les séances vérifiées sont demain.
+        composeRule.selectHomeDay(today.plusDays(1), today)
     }
 
     // Nœud du graphique seul (la ligne Intervals.icu reprend aussi « profil … » dans sa propre description).

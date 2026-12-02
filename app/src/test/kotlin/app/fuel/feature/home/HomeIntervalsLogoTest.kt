@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import app.fuel.R
 import app.fuel.data.model.SessionOrigin
@@ -81,7 +82,8 @@ class HomeIntervalsLogoTest {
     @Test
     fun `an Intervals icu hero shows the logo, a manual hero does not`() {
         show(listOf(app(1, today, 18, intervalsName = "Sortie tempo")))
-        composeRule.onAllNodesWithTag(HomeTestTags.INTERVALS_LOGO, useUnmergedTree = true).assertCountEquals(1)
+        // Ticket 082 : la séance du héros est aussi la ligne du jour choisi (aujourd'hui) : un logo chacune.
+        composeRule.onAllNodesWithTag(HomeTestTags.INTERVALS_LOGO, useUnmergedTree = true).assertCountEquals(2)
     }
 
     @Test
@@ -100,8 +102,10 @@ class HomeIntervalsLogoTest {
             ),
             listOf(item("a", "Footing libre", 18))
         )
-        // Ligne de l'appli venue d'Intervals.icu et ligne Intervals.icu : un logo chacune ; aucune sur les séances
-        // manuelles (héros et ligne).
+        // Ligne de l'appli venue d'Intervals.icu et ligne Intervals.icu (demain) : un logo chacune ; aucune sur les
+        // séances manuelles (héros et ligne). Ticket 082 : la liste montre le jour choisi.
+        composeRule.onAllNodesWithTag(HomeTestTags.INTERVALS_LOGO, useUnmergedTree = true).assertCountEquals(0)
+        composeRule.selectHomeDay(today.plusDays(1), today)
         composeRule.onAllNodesWithTag(HomeTestTags.INTERVALS_LOGO, useUnmergedTree = true).assertCountEquals(2)
     }
 
@@ -110,7 +114,7 @@ class HomeIntervalsLogoTest {
         val midnight = item("m", "Rando de minuit", 0, today.plusDays(4))
         val morning = item("t", "Trail des crêtes", 9, today.plusDays(4))
         val ui = UpcomingUi(available = true, connected = true, loaded = true, items = listOf(midnight, morning))
-        composeRule.setContent { FuelTheme { UpcomingWeekScreen(ui, today, onOpen = {}, onBack = {}) } }
+        composeRule.setContent { FuelTheme { UpcomingDaysHost(ui, today, onOpen = {}) } }
 
         composeRule.onAllNodesWithTag(HomeTestTags.INTERVALS_LOGO, useUnmergedTree = true).assertCountEquals(2)
         val trail = composeRule.onNode(hasContentDescription("Trail des crêtes", substring = true)).fetchSemanticsNode()
@@ -142,6 +146,7 @@ class HomeIntervalsLogoTest {
                 )
             }
         }
+        composeRule.selectHomeDay(today.plusDays(1), today)
         val row = composeRule.onNode(hasContentDescription("Footing libre", substring = true))
         val spoken = row.fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
         assertTrue(spoken, spoken.contains(notPlanned))
@@ -159,9 +164,10 @@ class HomeIntervalsLogoTest {
     @Test
     fun `an Intervals icu hero not saved yet says Pas encore planifiee`() {
         show(emptyList(), listOf(item("h", "Sortie libre", 18, today)))
-        composeRule.onNodeWithText(
+        // Ticket 082 : dans le bloc héros et dans la ligne du jour, en cyan « à planifier ».
+        composeRule.onAllNodesWithText(
             RuntimeEnvironment.getApplication().getString(R.string.upcoming_badge_not_planned),
             useUnmergedTree = true
-        ).assertExists()
+        ).assertCountEquals(2)
     }
 }

@@ -86,7 +86,7 @@ class UpcomingDoneTest {
         val ui = UpcomingUi(available = true, connected = true, loaded = true, items = listOf(saved, finished))
         val opened = mutableListOf<UpcomingItem>()
         composeRule.setContent {
-            FuelTheme { UpcomingWeekScreen(ui, today, onOpen = { opened += it }, onBack = {}) }
+            FuelTheme { UpcomingDaysHost(ui, today, onOpen = { opened += it }) }
         }
 
         val tile = composeRule.onNodeWithContentDescription("Sortie longue", substring = true)

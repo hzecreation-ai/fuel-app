@@ -48,6 +48,7 @@ class HomeUpcomingScreenTest {
     val composeRule = createComposeRule()
 
     private val today = LocalDate.parse("2026-11-28")
+    private val tomorrow = today.plusDays(1)
 
     private fun text(id: Int, vararg args: Any) = RuntimeEnvironment.getApplication().getString(id, *args)
 
@@ -110,16 +111,20 @@ class HomeUpcomingScreenTest {
     @Test
     fun `rows are read in one go, without calculation result, and open the session`() {
         val opened = mutableListOf<UpcomingItem>()
-        show(ready, HomeActions(onOpen = { opened += it }))
+        val details = mutableListOf<UpcomingItem>()
+        show(ready, HomeActions(onOpen = { opened += it }, onOpenDetail = { details += it }))
+        // Ticket 082 : la liste ne montre que le jour choisi ; la séance est demain (dimanche 29).
+        composeRule.selectHomeDay(tomorrow, today)
 
         // Ticket 064 : « Cette semaine » remplace « Séances à venir » ; l'origine est écrite dans chaque ligne.
-        composeRule.onNodeWithText(text(R.string.home_week_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.home_sessions_title)).assertIsDisplayed()
 
-        val row = composeRule.onNodeWithContentDescription("Sortie longue Z2", substring = true)
+        // La séance est aussi dans le bloc héros : la ligne se repère par le début de sa lecture.
+        val row = composeRule.onNodeWithContentDescription("Sortie longue Z2, profil", substring = true)
         assertEquals(
             "vélo, 2 h 30, Sortie longue Z2, profil non détaillé. Demain 9 h 30. Séance Intervals.icu. " +
                 "Pas encore planifiée. " +
-                "Appuie pour calculer.",
+                text(R.string.home_sessions_open_detail),
             row.description().replaceFirstChar { it.lowercase() }
         )
         // CA2 : une ligne entière cliquable ≥ 56 dp.
@@ -133,18 +138,25 @@ class HomeUpcomingScreenTest {
                 assertFalse(description, units.containsMatchIn(description))
             }
 
+        // Ticket 082 (CA8) : une séance pas encore planifiée ouvre son détail, d'où se lance le calcul (retouche du
+        // porteur : plus de bouton « Planifier » sur la ligne).
         row.performScrollTo().performClick()
-        assertEquals(listOf("1"), opened.map { it.workout.id })
+        assertEquals(listOf("1"), details.map { it.workout.id })
+        assertTrue(opened.isEmpty())
+        composeRule.onNodeWithText(text(R.string.home_sessions_plan)).assertDoesNotExist()
     }
 
     @Test
     fun `saved, incomplete and race states are told by the row`() {
         show(ready)
 
+        composeRule.selectHomeDay(tomorrow, today)
         val saved = composeRule.onNodeWithContentDescription("Seuil 3 × 12 min", substring = true).description()
         assertTrue(saved, saved.endsWith(text(R.string.upcoming_card_saved)))
+        // Ticket 082 : une séance pas encore planifiée (même « à compléter ») ouvre son détail depuis l'accueil.
+        composeRule.selectHomeDay(today.plusDays(2), today)
         val race = composeRule.onNodeWithContentDescription("Trail des Monts", substring = true).description()
-        assertTrue(race, race.contains("Course A.") && race.endsWith(text(R.string.upcoming_card_needs_input)))
+        assertTrue(race, race.contains("Course A.") && race.endsWith(text(R.string.home_sessions_open_detail)))
     }
 
     @Test
@@ -163,23 +175,17 @@ class HomeUpcomingScreenTest {
     }
 
     @Test
-    fun `every session of the week is listed, See all opens the week`() {
-        // Ticket 064 : plus de bandeau limité à 3 vignettes ; la liste montre toutes les séances, « Tout voir » ouvre
-        // le planning groupé par jour.
+    fun `every session of the selected day is listed, See all is gone`() {
+        // Ticket 064 : plus de bandeau limité à 3 vignettes. Ticket 082 : la liste ne montre que le jour choisi
+        // (aujourd'hui par défaut), en entier ; « Tout voir » est retiré (CA9).
         val many = (1..8).map { i ->
-            UpcomingItem(workout("$i", "Séance $i", "2026-11-29T0$i:00:00"), savedSessionId = null, needsInput = false)
+            UpcomingItem(workout("$i", "Séance $i", "2026-11-28T1$i:00:00"), savedSessionId = null, needsInput = false)
         }
-        var seeAll = 0
-        show(ready.copy(items = many), HomeActions(onSeeAll = { seeAll++ }))
+        show(ready.copy(items = many))
 
         composeRule.onNodeWithContentDescription("Séance 1,", substring = true).assertExists()
         composeRule.onNodeWithContentDescription("Séance 8,", substring = true).assertExists()
-        composeRule.onNodeWithContentDescription(text(R.string.upcoming_see_all_description))
-            .assertHasClickAction()
-            .assertHeightIsAtLeast(48.dp)
-            .performScrollTo()
-            .performClick()
-        assertEquals(1, seeAll)
+        composeRule.onNodeWithText("Tout voir").assertDoesNotExist()
     }
 
     @Test
@@ -187,14 +193,9 @@ class HomeUpcomingScreenTest {
         val opened = mutableListOf<UpcomingItem>()
         val later = workout("9", "Sortie J+6", "2026-12-04T10:00:00")
         val ui = ready.copy(items = ready.items + UpcomingItem(later, savedSessionId = null, needsInput = false))
-        var back = 0
-        composeRule.setContent {
-            FuelTheme {
-                UpcomingWeekScreen(ui, today, onOpen = { opened += it }, onBack = { back++ })
-            }
-        }
+        // Ticket 082 : « Tout voir » retiré ; la même liste par jour sert au choix d'une séance (076).
+        composeRule.setContent { FuelTheme { UpcomingDaysHost(ui, today, onOpen = { opened += it }) } }
 
-        composeRule.onNodeWithText(text(R.string.upcoming_week_title)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.upcoming_today)).assertExists()
         composeRule.onNodeWithText(text(R.string.upcoming_tomorrow)).assertExists()
         composeRule.onNodeWithText("Lundi 30 nov.").assertExists()
@@ -207,17 +208,16 @@ class HomeUpcomingScreenTest {
         )
         composeRule.onNodeWithContentDescription("Sortie J+6", substring = true).performScrollTo().performClick()
         assertEquals(listOf("9"), opened.map { it.workout.id })
-        // Ticket 062 : la flèche est dans la barre du haut, hors de la zone défilante.
-        composeRule.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
-        assertEquals(1, back)
     }
 
     @Test
     fun `chart describes the steps profile`() {
         val steps = listOf(WorkoutSegment(3000.0, 65.0, 65.0), WorkoutSegment(120.0, 115.0, 115.0))
         show(ready.copy(items = listOf(UpcomingItem(longRide.copy(segments = steps), null, false))))
+        composeRule.selectHomeDay(tomorrow, today)
 
-        val description = composeRule.onNodeWithContentDescription("Sortie longue Z2", substring = true).description()
+        val description = composeRule.onNodeWithContentDescription("Sortie longue Z2, profil", substring = true)
+            .description()
         assertTrue(description, description.contains(text(R.string.upcoming_profile_mixed, 2, 5)))
     }
 
@@ -232,11 +232,12 @@ class HomeUpcomingScreenTest {
     fun `empty week says it once, by the empty state of the hero block`() {
         show(UpcomingUi(available = true, connected = true, loaded = true))
 
-        // Ticket 064 : l'état vide du bloc héros (« Rien de prévu. On planifie ? ») dit déjà qu'il n'y a rien ; la
-        // liste ne le répète pas (ni bande vide, ni « Aucune séance planifiée… »).
+        // Ticket 064 : l'état vide du bloc héros (« Rien de prévu. On planifie ? ») dit qu'il n'y a rien ; pas
+        // de « Aucune séance planifiée… ». Ticket 082 : « Mes séances » reste (onglets, calendrier pour naviguer),
+        // et le jour choisi dit seulement « Rien de prévu ce jour-là. ».
         composeRule.onNodeWithText(text(R.string.home_hero_empty)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.upcoming_empty)).assertDoesNotExist()
-        composeRule.onNodeWithText(text(R.string.home_week_title)).assertDoesNotExist()
+        composeRule.onNodeWithText(text(R.string.home_sessions_day_empty)).assertExists()
         // Ticket 038 puis 062 : pas de lien « Nouvelle séance » dans la semaine vide (le « + » de la barre suffit).
         composeRule.onAllNodesWithText("Nouvelle séance").assertCountEquals(0)
     }
@@ -249,7 +250,7 @@ class HomeUpcomingScreenTest {
         composeRule.onNodeWithText(text(R.string.upcoming_title)).assertDoesNotExist()
         composeRule.onNodeWithContentDescription(
             text(R.string.upcoming_connect) + " " + text(R.string.upcoming_connect_help)
-        ).performClick()
+        ).performScrollTo().performClick()
         assertEquals(1, connect)
     }
 
@@ -264,8 +265,9 @@ class HomeUpcomingScreenTest {
         )
 
         composeRule.onNodeWithText(text(R.string.upcoming_offline_cached, "9:12")).assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Sortie longue Z2", substring = true).assertExists()
-        composeRule.onNodeWithText(text(R.string.upcoming_retry)).performClick()
+        composeRule.selectHomeDay(tomorrow, today)
+        composeRule.onNodeWithContentDescription("Sortie longue Z2, profil", substring = true).assertExists()
+        composeRule.onNodeWithText(text(R.string.upcoming_retry)).performScrollTo().performClick()
         assertEquals(1, retry)
     }
 
@@ -310,7 +312,8 @@ class HomeUpcomingScreenTest {
     private fun session(origin: SessionOrigin, id: Long) = SessionEntity(
         id = id,
         sport = Sport.CYCLING,
-        plannedStartAt = 0L,
+        // Ticket 082 : séances du jour (la liste ne montre que le jour choisi, aujourd'hui par défaut).
+        plannedStartAt = today.atTime(10, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() + id,
         durationMin = 90,
         intensityMode = IntensityMode.LEVEL,
         intensityLevel = IntensityLevel.EASY,
@@ -338,8 +341,15 @@ class HomeUpcomingScreenTest {
             )
         )
 
-        composeRule.onNodeWithContentDescription(text(R.string.origin_intervals), substring = true).assertExists()
-        composeRule.onNodeWithContentDescription(text(R.string.origin_manual), substring = true).assertExists()
-        composeRule.onNodeWithText("Sortie longue Z2").assertExists()
+        // Ticket 082 : la séance du bloc héros est aussi dans la liste du jour.
+        assertTrue(
+            composeRule.onAllNodesWithContentDescription(text(R.string.origin_intervals), substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        )
+        assertTrue(
+            composeRule.onAllNodesWithContentDescription(text(R.string.origin_manual), substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        )
+        assertTrue(composeRule.onAllNodesWithText("Sortie longue Z2").fetchSemanticsNodes().isNotEmpty())
     }
 }

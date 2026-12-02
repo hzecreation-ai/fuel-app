@@ -159,7 +159,7 @@ class HomeWeekCaptureTest {
         "semaine" to { Home(planned, loaded, templates) },
         "vide" to { Home(emptyList(), UpcomingUi(available = true, connected = true, loaded = true)) },
         "hors-ligne" to { Home(planned, loaded.copy(error = UpcomingError.OFFLINE)) },
-        "tout-voir" to { UpcomingWeekScreen(loaded, today, onOpen = {}, onBack = {}) }
+        "tout-voir" to { UpcomingDaysHost(loaded, today, onOpen = {}) }
     )
 
     @Composable
