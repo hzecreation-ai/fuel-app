@@ -41,5 +41,14 @@ Depuis le 062, la barre d'onglets est masquée sur les écrans de détail : la b
 ## Indications
 Même patron que `ScheduleScreens.kt` / `FuelingScreens.kt` (`confirmLeave` en `rememberSaveable`, `BackHandler(enabled = unsaved)`, `requestBack` pour la flèche). Pour la nouvelle séance, brancher la boîte dans `onBack` de `NewSessionRoute` (quand `viewModel.back()` renvoie `false`) et étendre la condition du `BackHandler` existant à `hasUnsavedChanges` au niveau de la saisie.
 
+## Réalisation — partie « Ressenti » (développeur, 02/12/2026, avec le ticket 072)
+- Fait dans `FeedbackScreen.kt` (`FeedbackContent`) : `confirmLeave` en `rememberSaveable`, `BackHandler(enabled = hasUnsavedChanges)`, flèche, « Plus tard » et « Annuler » passent par la même demande. Textes exacts du tableau dans `res/values/strings_feedback.xml` ; « Quitter » et « Annuler » en boutons texte de 48 dp (aucun mis en avant).
+- Tests : `FeedbackJScreenTest` (CA6, CA7, CA8) ; `FeedbackScalesQaTest` et `HistoryQaScreensTest` adaptés (passent par « Quitter »).
+- Reste : Nouvelle séance / Modifier la séance (CA1 à CA5, au 075) ; CA10 (S25) pour les trois écrans.
+- Écart relevé : la boîte des horaires (`ScheduleScreens.kt`) met « Quitter » en `Danger`, contraire à la règle « l'action destructrice n'est pas mise en avant ».
+
+## Revue + QA — partie « Ressenti » (02/12/2026, avec le 072)
+CA6, CA7, CA8 (rotation et mort du processus) et CA9 vérifiés par test (`FeedbackJScreenTest`, `FeedbackJQaTest`, `docs/tests.md` §65) : OK. Les deux boutons de la boîte sont des boutons texte de même poids. Libellé « Annuler » de l'écran ouvert depuis la fiche suivi d'un « Annuler » dans la boîte : BUG-133 (décision du PO). Reste : CA1 à CA5 (075) et CA10 (S25).
+
 ## Suivi
 - 02/12/2026 (revue + QA du 070) : **horaires alignés au 070** — la boîte « Quitter sans enregistrer ? » des horaires (`ScheduleScreens.kt`) passe en deux boutons texte (« Quitter » n'est plus en `Danger`), comme le ressenti du 072 ; test `ScheduleBackProtectionTest` (même encre pour « Quitter » et « Annuler »).

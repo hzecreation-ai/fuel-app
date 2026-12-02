@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Forme faible : yeux fatigués (paupière basse), coins de la bouche vers le bas. Repris pour la digestion « Gêne marquée » (ticket 042). Dessin original de l'appli (ticket 034), au trait, teinté par le composable FeelingIcon. -->
+<!-- Forme faible : yeux fatigués (paupière basse), coins de la bouche vers le bas. Repris pour la digestion « Gêne marquée » (ticket 042). Dessin original de l'appli (ticket 034), trait uniforme de 1,5 sur 24, soit 2 dp à la taille affichée de 32 dp (ticket 072), teinté par le composable FeelingIcon. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <path android:strokeColor="@android:color/white" android:strokeWidth="1.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M10,3.5h4a7,7 0,0 1,7,7v3a7,7 0,0 1,-7,7h-4a7,7 0,0 1,-7,-7v-3a7,7 0,0 1,7,-7z" />
-    <path android:strokeColor="@android:color/white" android:strokeWidth="1.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M7.5,9.4h3M13.5,9.4h3" />
+    <path android:strokeColor="@android:color/white" android:strokeWidth="1.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M10,3.5h4a7,7 0,0 1,7,7v3a7,7 0,0 1,-7,7h-4a7,7 0,0 1,-7,-7v-3a7,7 0,0 1,7,-7z" />
+    <path android:strokeColor="@android:color/white" android:strokeWidth="1.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M7.5,9.4h3M13.5,9.4h3" />
     <path android:fillColor="@android:color/white" android:pathData="M7.9,10.6a1.1,1.1 0,1 0,2.2 0a1.1,1.1 0,1 0,-2.2 0zM13.9,10.6a1.1,1.1 0,1 0,2.2 0a1.1,1.1 0,1 0,-2.2 0z" />
-    <path android:strokeColor="@android:color/white" android:strokeWidth="1.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M9.2,16.4q2.8,-2 5.6,0" />
+    <path android:strokeColor="@android:color/white" android:strokeWidth="1.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M9.2,16.4q2.8,-2 5.6,0" />
 </vector>
