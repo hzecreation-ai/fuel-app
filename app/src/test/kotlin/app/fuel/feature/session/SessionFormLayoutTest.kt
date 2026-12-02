@@ -82,6 +82,22 @@ class SessionFormLayoutTest {
     }
 
     @Test
+    fun `BUG-144 an edited session opened without calculation and untouched asks nothing`() {
+        val form = SessionForm(durationHoursText = "1")
+        val request = SessionRequest(sport = Sport.CYCLING, intensityMode = IntensityMode.LEVEL, durationMinutes = 60.0)
+        val opened = NewSessionUiState(
+            form = form,
+            pristineForm = form,
+            savedRecord = SavedSessionRecord(7, request, 0L),
+            edit = SessionEditUi(sessionId = 7)
+        )
+        // Sans résultat, `saveStatus` vaut CHANGED : ce n'est pas une modification.
+        assertEquals(SaveStatus.CHANGED, opened.saveStatus)
+        assertFalse(SessionFormLayout.confirmsLeave(opened))
+        assertTrue(SessionFormLayout.confirmsLeave(opened.copy(form = form.copy(durationHoursText = "2"))))
+    }
+
+    @Test
     fun `offline and service failures read « weather unavailable », input hints do not`() {
         assertTrue(WeatherFailure.NO_NETWORK.makesWeatherUnavailable())
         assertTrue(WeatherFailure.TIMEOUT.makesWeatherUnavailable())

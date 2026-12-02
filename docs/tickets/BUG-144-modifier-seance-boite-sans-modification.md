@@ -1,6 +1,6 @@
 # BUG-144 — « Modifier la séance » ouverte puis quittée sans rien toucher demande « Quitter sans enregistrer les modifications ? »
 
-- **Statut** : à faire (bloquant pour la PR #105 du 075)
+- **Statut** : corrigé (02/12/2026, branche du 075)
 - **Gravité** : moyenne (aucune perte de données ; mais la boîte apparaît à **chaque** consultation d'une séance prévue, ce qui la banalise et contredit BUG-112)
 - **Trouvé par** : revue + QA du 075 (02/12/2026), test `SessionFormQaTest` « editing a saved session and leaving untouched asks nothing » (laissé `@Ignore("BUG-144 …")`)
 - **Lié à** : BUG-112 (décision du PO : « confirmation au retour seulement s'il y a quelque chose à perdre »), 075, 023
@@ -29,3 +29,7 @@ Ne compter « résultat recalculé non enregistré » que s'il y a un résultat 
 soit dans `NewSessionUiState.hasUnsavedChanges` (ViewModel), soit, pour rester dans le périmètre du 075, dans `SessionFormLayout.confirmsLeave`. Réactiver le test QA ; ajouter le cas au `SessionFormLayoutTest` (modification ouverte, sans calcul ⇒ `false`).
 
 Non-régression déjà couverte : `NewSessionBackTest` CA4 / CA5, `SessionFormQaTest` (« Recalculer » non enregistré ⇒ boîte depuis la saisie ; « Mettre à jour la séance » ⇒ plus de boîte).
+
+## Correction (développeur, 02/12/2026)
+- `SessionFormLayout.confirmsLeave` : « résultat recalculé non enregistré » ne compte que s'il y a un résultat (`calculation != null && saveStatus == CHANGED`) ; sinon seule la saisie (`form != pristineForm`) compte. ViewModel inchangé.
+- Tests : `SessionFormQaTest` « editing a saved session and leaving untouched asks nothing » réactivé ; `SessionFormLayoutTest` « BUG-144 … » (modification ouverte sans calcul ⇒ pas de boîte, champ changé ⇒ boîte).

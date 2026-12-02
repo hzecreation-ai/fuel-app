@@ -79,3 +79,9 @@ Tête relue : `83a20b6` (PR #105) ; fusion avec `develop` (`e4cde64`) sans confl
 - Bug : **BUG-144** (moyenne, bloquant) — « Modifier la séance » ouverte puis quittée sans rien toucher affiche « Quitter sans enregistrer les modifications ? » (`saveStatus` vaut `CHANGED` sans calcul). Correction d'une ligne proposée dans la fiche ; test QA `@Ignore` à réactiver.
 - Tests QA ajoutés : `SessionFormQaTest` (8, dont 1 ignoré pour BUG-144). Suite complète, spotless, lint, assemblage : verts.
 - Reste : S25 (CA2 clavier réel, CA10 de BUG-112, 200 %, mode avion) et accord du porteur.
+
+## Suite de la revue + QA (développeur, 02/12/2026)
+- Hypothèses 1 (boîte au retour pendant le calcul avec une saisie) et 2 (séance choisie dans la liste Intervals.icu depuis l'écran = saisie) : **acceptées** par le chef de projet (délégation du porteur, 02/12/2026).
+- BUG-144 corrigé (`SessionFormLayout.confirmsLeave`), test QA réactivé.
+- BUG-154 corrigé dans cette branche (date seule ⇒ heure à saisir), voir sa fiche.
+- Bloc météo hors ligne : les causes ne répètent plus « saisis » sous le titre « Météo indisponible : saisis-la » (ex. « Pas de connexion : indique la température et l'humidité prévues. ») ; textes `weather_error_*` de `strings_session.xml` reformulés (les tests les lisent par ressource).

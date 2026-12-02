@@ -53,7 +53,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -167,7 +166,6 @@ class SessionFormQaTest {
     // --- BUG-112 CA3 / CA5 en modification ---
 
     @Test
-    @Ignore("BUG-144 : « Modifier la séance » ouverte puis quittée sans rien toucher demande confirmation")
     fun `editing a saved session and leaving untouched asks nothing`() {
         val id = savedSession()
         val vm = newViewModel(editSessionId = id)

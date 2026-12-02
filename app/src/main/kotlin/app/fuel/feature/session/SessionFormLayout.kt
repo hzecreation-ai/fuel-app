@@ -49,7 +49,16 @@ internal object SessionFormLayout {
      * BUG-112 : quitter le parcours demande confirmation s'il y a une saisie non enregistrée
      * ([NewSessionUiState.hasUnsavedChanges]) ; jamais pendant la lecture de la séance à modifier ni pendant le calcul
      * direct d'une séance de l'accueil (rien n'est encore à l'écran).
+     *
+     * BUG-144 : « résultat recalculé non enregistré » ne compte que s'il y a un résultat. En modification, la séance
+     * enregistrée est posée dès l'ouverture, sans calcul : `saveStatus` vaut alors `CHANGED` alors que rien n'a bougé.
      */
-    fun confirmsLeave(state: NewSessionUiState): Boolean =
-        state.hasUnsavedChanges && !state.autoCalculating && !state.edit.loading
+    fun confirmsLeave(state: NewSessionUiState): Boolean {
+        val form = state.form ?: return false
+        if (state.edit.unavailable != null || state.edit.deleted || state.autoCalculating || state.edit.loading) {
+            return false
+        }
+        val recalculated = state.calculation != null && state.saveStatus == SaveStatus.CHANGED
+        return form != state.pristineForm || recalculated
+    }
 }

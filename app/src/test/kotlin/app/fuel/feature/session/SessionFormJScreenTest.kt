@@ -198,4 +198,25 @@ class SessionFormJScreenTest {
         val button = composeRule.onNodeWithText(text(R.string.session_calculate)).assertIsDisplayed()
         assertTrue(button.getUnclippedBoundsInRoot().let { it.bottom - it.top }.value >= 68f)
     }
+
+    @Test
+    fun `BUG-154 CA7 a date-only Intervals session shows an empty time field asking for the departure`() {
+        val form = ride.copy(startTimeText = "", defaultedStartTimeText = "")
+        show(state(form), fontScale = 2f)
+
+        val help = text(R.string.session_start_time_defaulted)
+        composeRule.onNode(hasText(text(R.string.session_start_time)) and hasText(help))
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.field_required)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `BUG-154 CA4 calculate without the time flags the time field as required`() {
+        val form = ride.copy(startTimeText = "", defaultedStartTimeText = "")
+        show(state(form).copy(showErrors = true))
+        composeRule.onNode(hasText(text(R.string.session_start_time)) and hasText(text(R.string.field_required)))
+            .performScrollTo()
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
+    }
 }
