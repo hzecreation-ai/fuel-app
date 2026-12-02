@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ticket 062 : coque de navigation J (barre flottante et bouton « + »). -->
+<resources>
+    <!-- Description du « + » de la barre dans l'onglet Produits (ailleurs : home_add). -->
+    <string name="nav_add_product">Nouveau produit</string>
+</resources>

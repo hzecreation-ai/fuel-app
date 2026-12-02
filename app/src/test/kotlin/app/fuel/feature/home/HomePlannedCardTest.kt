@@ -72,7 +72,7 @@ class HomePlannedCardTest {
     private fun show(planned: List<PlannedSession>, onCompose: (Long) -> Unit = {}, onSchedule: (Long) -> Unit = {}) {
         composeRule.setContent {
             FuelTheme {
-                HomeScreen(onNewSession = {}, planned = planned, onCompose = onCompose, onSchedule = onSchedule)
+                HomeScreen(planned = planned, onCompose = onCompose, onSchedule = onSchedule)
             }
         }
     }
@@ -164,11 +164,10 @@ class HomePlannedCardTest {
     }
 
     @Test
-    fun `sections follow the order Intervals, planned, new session`() {
+    fun `sections follow the order Intervals, planned`() {
         composeRule.setContent {
             FuelTheme {
                 HomeScreen(
-                    onNewSession = {},
                     planned = listOf(PlannedSession(session(1), hasPlan = false)),
                     upcoming = UpcomingUi(available = true, connected = true, loading = true)
                 )
@@ -179,12 +178,7 @@ class HomePlannedCardTest {
         fun top(id: Int) = composeRule.onAllNodesWithText(text(id))[0].fetchSemanticsNode().positionInRoot.y
         val upcoming = top(R.string.upcoming_title)
         val planned = top(R.string.home_planned_title)
-        val newSession = top(R.string.home_new_session)
-        // Ticket 038 : plus de section « Accès rapides », « Nouvelle séance » termine l'accueil.
-        assertTrue("$upcoming < $planned < $newSession", upcoming < planned && planned < newSession)
-        composeRule.onNodeWithText(text(R.string.home_new_session))
-            .performScrollTo()
-            .assertHasClickAction()
-            .assertHeightIsAtLeast(48.dp)
+        // Ticket 062 : « Nouvelle séance » ne termine plus l'accueil, il passe par le « + » de la barre flottante.
+        assertTrue("$upcoming < $planned", upcoming < planned)
     }
 }

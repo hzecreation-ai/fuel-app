@@ -31,7 +31,7 @@ internal fun plannedFixture(id: Long) = PlannedSession(
 )
 
 /**
- * Accueil plus haut que l'écran (ticket 038) : « Nouvelle séance » est hors de la zone affichée au départ, le « + »
- * est donc visible.
+ * Accueil plus haut que l'écran (10 séances prévues) : sert aux tests de défilement, de fin de liste sous la barre
+ * flottante (ticket 062) et d'audit.
  */
 internal val LONG_HOME_PLANNED: List<PlannedSession> = (1L..10L).map(::plannedFixture)

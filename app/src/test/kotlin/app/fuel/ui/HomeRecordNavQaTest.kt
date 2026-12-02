@@ -8,7 +8,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -46,8 +46,8 @@ import org.robolectric.shadows.ShadowToast
 
 /**
  * QA du ticket 045, de bout en bout (appli réelle, `MainScaffold`, Robolectric) : vignette Intervals.icu « Terminée »
- * de l'accueil ⇒ fiche de la séance sur la route `home/record/{id}` (onglet Accueil sélectionné, retour, onglet
- * Accueil, BUG-029 depuis le ressenti, suppression depuis la fiche) ; séance terminée puis réimportée.
+ * de l'accueil ⇒ fiche de la séance sur la route `home/record/{id}` (sans barre d'onglets depuis le ticket 062, retour,
+ * onglet Accueil, retour depuis le ressenti, suppression depuis la fiche) ; séance terminée puis réimportée.
  *
  * La source Intervals.icu et le pré-calcul du conteneur sont remplacés (aucun appel réseau).
  */
@@ -117,34 +117,43 @@ class HomeRecordNavQaTest {
     }
 
     @Test
-    fun `finished tile opens the record under the Home tab, back returns to the tile`() {
+    fun `finished tile opens the record without the tab bar, back returns to the tile under Home`() {
         linkedSession(SessionStatus.DONE)
         showHome()
 
         openRecordFromTile()
-        composeRule.onNode(homeTab).assertIsSelected()
-        composeRule.onNode(historyTab).assertIsNotSelected()
+        // Ticket 062 : pas de barre d'onglets sur un sous-écran.
+        assertEquals(0, composeRule.onAllNodes(homeTab).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodes(historyTab).fetchSemanticsNodes().size)
 
         back()
         waitFor { composeRule.onAllNodes(doneTile).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(0, composeRule.onAllNodesWithText(text(R.string.record_title)).fetchSemanticsNodes().size)
+        composeRule.onNode(homeTab).assertIsSelected()
+        composeRule.onNode(historyTab).assertIsNotSelected()
     }
 
     @Test
-    fun `Home tab from the record returns to home without confirmation`() {
+    fun `back arrow of the record returns home, then the History tab works`() {
         linkedSession(SessionStatus.DONE)
         showHome()
         openRecordFromTile()
 
-        composeRule.onNode(homeTab).performClick()
-
+        composeRule.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
         waitFor { composeRule.onAllNodes(doneTile).fetchSemanticsNodes().isNotEmpty() }
-        assertEquals(0, composeRule.onAllNodesWithText(text(R.string.leave_unsaved_title)).fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithText(text(R.string.record_title)).fetchSemanticsNodes().size)
+
+        composeRule.onNode(historyTab).performClick()
+        waitFor { runCatching { composeRule.onNode(historyTab).assertIsSelected() }.isSuccess }
     }
 
+    /**
+     * Ticket 062, CA5 : le ressenti n'a pas de barre d'onglets (l'ancienne confirmation au changement d'onglet de
+     * BUG-029 est devenue inatteignable) ; le retour garde son comportement actuel : il ferme le formulaire sans
+     * confirmation et sans rien enregistrer (le ressenti est ignorable, ticket 016).
+     */
     @Test
-    fun `feedback opened from the home record asks before leaving with unsaved changes (BUG-029)`() {
+    fun `feedback opened from the home record has no tab bar, back closes it without saving`() {
         linkedSession(SessionStatus.DONE)
         showHome()
         openRecordFromTile()
@@ -159,19 +168,12 @@ class HomeRecordNavQaTest {
             useUnmergedTree = true
         ).performScrollTo().performClick()
         waitForText(text(R.string.feedback_comment))
-        composeRule.onNode(homeTab).assertIsSelected()
+        assertEquals(0, composeRule.onAllNodes(homeTab).fetchSemanticsNodes().size)
         composeRule.onNodeWithText(text(R.string.feedback_comment)).performScrollTo().performTextInput("Lourd")
 
-        composeRule.onNode(historyTab).performClick()
-        waitForText(text(R.string.leave_unsaved_title))
-        // Le formulaire a aussi un « Annuler » : celui de la boîte de dialogue est le dernier.
-        composeRule.onAllNodesWithText(text(R.string.leave_unsaved_cancel)).onLast().performClick()
-        assertEquals(0, composeRule.onAllNodesWithText(text(R.string.leave_unsaved_title)).fetchSemanticsNodes().size)
-        composeRule.onNodeWithText(text(R.string.feedback_comment)).assertExists()
-
-        composeRule.onNode(historyTab).performClick()
-        composeRule.onNodeWithText(text(R.string.leave_unsaved_continue)).performClick()
-        waitFor { runCatching { composeRule.onNode(historyTab).assertIsSelected() }.isSuccess }
+        back()
+        waitFor { composeRule.onAllNodesWithText(text(R.string.feedback_comment)).fetchSemanticsNodes().isEmpty() }
+        waitForText(text(R.string.record_feedback_add))
     }
 
     @Test

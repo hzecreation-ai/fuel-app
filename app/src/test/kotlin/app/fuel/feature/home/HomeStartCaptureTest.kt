@@ -116,7 +116,7 @@ class HomeStartCaptureTest {
         val dark = mutableStateOf(false)
         composeRule.setContent {
             FuelTheme(darkTheme = dark.value) {
-                Surface { HomeScreen(onNewSession = {}, planned = planned, today = today) }
+                Surface { HomeScreen(planned = planned, today = today) }
             }
         }
         save("040-accueil-lecture-clair.png")
@@ -130,7 +130,7 @@ class HomeStartCaptureTest {
     fun `planned sessions with the play icon on a 360 dp screen`() {
         composeRule.setContent {
             FuelTheme(darkTheme = false) {
-                Surface { HomeScreen(onNewSession = {}, planned = planned, today = today) }
+                Surface { HomeScreen(planned = planned, today = today) }
             }
         }
         save("040-accueil-lecture-360dp.png")

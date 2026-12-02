@@ -83,7 +83,7 @@ class HomePlannedCardQaTest {
     ) {
         composeRule.setContent {
             FuelTheme(darkTheme = dark) {
-                HomeScreen(onNewSession = {}, planned = planned, onCompose = onCompose, onSchedule = onSchedule)
+                HomeScreen(planned = planned, onCompose = onCompose, onSchedule = onSchedule)
             }
         }
     }
@@ -146,15 +146,11 @@ class HomePlannedCardQaTest {
     }
 
     @Test
-    fun `without any planned session the section is hidden and new session stays reachable`() {
+    fun `without any planned session the section is hidden`() {
         show(emptyList())
 
         composeRule.onNodeWithText(text(R.string.home_planned_title)).assertDoesNotExist()
         composeRule.onNodeWithText(text(R.string.home_compose)).assertDoesNotExist()
-        composeRule.onNodeWithText(text(R.string.home_new_session))
-            .performScrollTo()
-            .assertHasClickAction()
-            .assertHeightIsAtLeast(48.dp)
     }
 
     @Test

@@ -199,3 +199,68 @@ class ScheduleScreenTest {
         assertTrue(saved)
     }
 }
+
+/**
+ * Ticket 062, CA5 : sans barre d'onglets, le retour est la seule sortie des horaires ; avec des changements non
+ * enregistrés, il demande toujours confirmation (« Annuler » reste, « Quitter » sort).
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class ScheduleBackProtectionTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private fun text(@StringRes id: Int): String = RuntimeEnvironment.getApplication().getString(id)
+
+    private val gel = PlanItem("p1", 1L, ProductSnapshot("Gel 25 g", ProductType.GEL, carbsG = 25.0), 3.0)
+
+    private fun state(dirty: Boolean): ScheduleUiState {
+        val schedule = (
+            IntakeScheduler().schedule(listOf(gel.line), 90.0, mapOf("p1" to "Gel 25 g"), 20.0)
+                as EngineResult.Success
+            ).value
+        return ScheduleUiState(
+            loading = false,
+            session = SessionEntity(
+                id = 1, sport = Sport.CYCLING, plannedStartAt = 0L, durationMin = 90,
+                intensityMode = IntensityMode.RPE, status = SessionStatus.PLANNED, inputsJson = "{}",
+                engineVersion = 1, paramsJson = "{}", targetCarbsGph = 60.0, targetCarbsTotalG = 90.0,
+                targetWaterMlph = 0.0, targetSodiumMgph = 0.0, calcDetailsJson = "{}"
+            ),
+            lines = listOf(gel),
+            schedule = schedule,
+            editable = true,
+            dirty = dirty
+        )
+    }
+
+    @Test
+    fun `back with unsaved changes asks, cancel stays, quit leaves`() {
+        var left = 0
+        composeRule.setContent {
+            FuelTheme { ScheduleContent(state(dirty = true), ScheduleActions(onBack = { left++ })) }
+        }
+
+        composeRule.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
+        composeRule.onNodeWithText(text(R.string.schedule_unsaved_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.schedule_cancel)).performClick()
+        composeRule.onNodeWithText(text(R.string.schedule_unsaved_title)).assertDoesNotExist()
+        assertEquals(0, left)
+
+        composeRule.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
+        composeRule.onNodeWithText(text(R.string.schedule_unsaved_discard)).performClick()
+        assertEquals(1, left)
+    }
+
+    @Test
+    fun `back without changes leaves directly`() {
+        var left = 0
+        composeRule.setContent {
+            FuelTheme { ScheduleContent(state(dirty = false), ScheduleActions(onBack = { left++ })) }
+        }
+
+        composeRule.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
+        composeRule.onNodeWithText(text(R.string.schedule_unsaved_title)).assertDoesNotExist()
+        assertEquals(1, left)
+    }
+}

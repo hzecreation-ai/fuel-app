@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -142,10 +143,15 @@ class AccessibilityAuditTest {
         val play = hasContentDescription(text(R.string.schedule_start) + " :", substring = true)
         waitUntil { composeRule.onAllNodes(play).fetchSemanticsNodes().isNotEmpty() }
         audit("Accueil")
-        // Menu « Ajouter » : bouton masqué tant que « Nouvelle séance » est visible (ticket 038) ; cible de 48 dp
-        // vérifiée par HomeAddButtonTest.
-
-        visit(text(R.string.home_new_session), "Nouvelle séance", ready = text(R.string.session_title))
+        // Ticket 062 : « Nouvelle séance » s'ouvre par le « + » de la barre flottante (auditée avec l'accueil).
+        try {
+            composeRule.onNodeWithContentDescription(text(R.string.home_add)).performClick()
+            waitForText(text(R.string.session_title))
+            audit("Nouvelle séance")
+        } catch (e: Throwable) {
+            report += "[Nouvelle séance] navigation impossible : ${reason(e)}"
+        }
+        goBack()
         // QA 020 : attendre le chargement (jauges), sinon l'audit peut porter sur un écran encore vide.
         visit(text(R.string.home_step_plan), "Ravito", ready = text(R.string.fueling_gauges))
         visit(text(R.string.home_step_schedule), "Horaires")

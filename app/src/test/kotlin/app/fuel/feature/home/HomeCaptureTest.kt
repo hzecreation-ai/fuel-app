@@ -154,7 +154,6 @@ class HomeCaptureTest {
                     NewSessionRoute(vm, onExit = {})
                 } else {
                     HomeScreen(
-                        onNewSession = {},
                         upcoming = UpcomingUi(available = true, connected = true, loaded = true, items = items),
                         today = LocalDate.parse("2026-11-28")
                     )

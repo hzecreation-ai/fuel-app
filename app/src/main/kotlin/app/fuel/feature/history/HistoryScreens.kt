@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import app.fuel.R
 import app.fuel.data.db.entity.FeedbackEntity
 import app.fuel.data.db.entity.ScheduledIntakeEntity
@@ -61,7 +62,9 @@ import app.fuel.feature.home.IntervalsLogo
 import app.fuel.feature.profile.labelRes
 import app.fuel.feature.session.SessionFormat
 import app.fuel.reminders.ReminderPlan
+import app.fuel.ui.components.LocalBottomBarClearance
 import app.fuel.ui.components.SubScreen
+import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.LocalFuelPalette
 import java.time.Instant
 import java.time.ZoneId
@@ -113,7 +116,13 @@ fun HistoryContent(ui: HistoryUi, actions: HistoryActions = HistoryActions()) {
     val palette = LocalFuelPalette.current
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(CARD_SPACING),
-        contentPadding = PaddingValues(16.dp),
+        // Ticket 062 : la dernière ligne n'est jamais cachée par la barre flottante.
+        contentPadding = PaddingValues(
+            start = FuelDimens.screenMargin,
+            top = FuelDimens.screenMargin,
+            end = FuelDimens.screenMargin,
+            bottom = max(FuelDimens.screenMargin, LocalBottomBarClearance.current)
+        ),
         modifier = Modifier
             .fillMaxSize()
             .background(palette.background)

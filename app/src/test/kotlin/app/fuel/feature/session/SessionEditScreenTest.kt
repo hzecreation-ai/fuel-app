@@ -150,7 +150,6 @@ class SessionEditScreenTest {
         composeRule.setContent {
             FuelTheme {
                 HomeScreen(
-                    onNewSession = {},
                     planned = listOf(PlannedSession(session, hasPlan = true, scheduleOutdated = true)),
                     onEditSession = { edited = it }
                 )
@@ -218,7 +217,6 @@ class SessionEditScreenTest {
             FuelTheme {
                 val planned by home.planned.collectAsState()
                 HomeScreen(
-                    onNewSession = {},
                     planned = planned,
                     onDeleteSession = { sessionId -> home.deletePlanned(sessionId) { deleted = true } }
                 )

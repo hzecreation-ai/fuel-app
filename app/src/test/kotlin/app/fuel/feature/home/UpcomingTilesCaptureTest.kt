@@ -90,7 +90,7 @@ class UpcomingTilesCaptureTest {
             if (week.value) {
                 FuelTheme(darkTheme = true) { UpcomingWeekScreen(ui, today, onOpen = {}, onBack = {}) }
             } else {
-                FuelTheme(darkTheme = false) { HomeScreen(onNewSession = {}, upcoming = ui, today = today) }
+                FuelTheme(darkTheme = false) { HomeScreen(upcoming = ui, today = today) }
             }
         }
         save("026-bandeau.png")

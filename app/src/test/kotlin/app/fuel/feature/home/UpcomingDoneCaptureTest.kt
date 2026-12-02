@@ -94,9 +94,9 @@ class UpcomingDoneCaptureTest {
         val screen = mutableIntStateOf(0)
         composeRule.setContent {
             when (screen.intValue) {
-                0 -> FuelTheme(darkTheme = false) { HomeScreen(onNewSession = {}, upcoming = ui, today = today) }
+                0 -> FuelTheme(darkTheme = false) { HomeScreen(upcoming = ui, today = today) }
 
-                1 -> FuelTheme(darkTheme = true) { HomeScreen(onNewSession = {}, upcoming = ui, today = today) }
+                1 -> FuelTheme(darkTheme = true) { HomeScreen(upcoming = ui, today = today) }
 
                 2 -> FuelTheme(darkTheme = false) { UpcomingWeekScreen(ui, today, onOpen = {}, onBack = {}) }
 

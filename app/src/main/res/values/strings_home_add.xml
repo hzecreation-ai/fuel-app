@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ticket 033 : bouton flottant « + » de l'accueil et son menu. -->
+<!-- Ticket 033 : bouton « + » ; ticket 062 : description du « + » de la barre flottante (nouvelle séance). -->
 <resources>
     <string name="home_add">Ajouter</string>
-    <string name="home_add_session">Séance</string>
 </resources>
