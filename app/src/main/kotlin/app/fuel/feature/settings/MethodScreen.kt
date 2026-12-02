@@ -11,24 +11,30 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import app.fuel.R
 import app.fuel.feature.session.SessionFormat
-import app.fuel.ui.components.BodyParagraph
+import app.fuel.ui.components.InfoBlock
+import app.fuel.ui.components.InfoBlockVariant
 import app.fuel.ui.components.SectionHeader
 import app.fuel.ui.components.SubScreen
+import app.fuel.ui.theme.FuelDimens
 
 /**
  * « Comment c'est calculé » (INF-2 CA1, ticket 019) : texte original décrivant chaque méthode du moteur (vélo,
  * course / trail, eau et sodium, proposition de plan, horaires, récupération), ses sources et sa version.
- * Les valeurs citées viennent de [MethodFacts], donc des paramètres réels du moteur.
+ * Les valeurs citées viennent de [MethodFacts], donc des paramètres réels du moteur. Ticket 079 (J) : textes en
+ * `bodyLarge` pleine largeur, titres de section du kit, mise en garde « repères de départ » en `InfoBlock`.
  */
 @Composable
 fun MethodScreen(onBack: () -> Unit, facts: MethodFacts = remember { MethodFacts.from() }) {
     val resources = LocalResources.current
     SubScreen(titleRes = R.string.method_title, onBack = onBack) {
         Paragraph(stringResource(R.string.method_intro, facts.engineVersion.toString()))
-        Paragraph(stringResource(R.string.method_estimate))
+        InfoBlock(
+            variant = InfoBlockVariant.Info,
+            text = stringResource(R.string.method_estimate),
+            modifier = Modifier.padding(bottom = FuelDimens.targetGap)
+        )
 
         with(facts.cycling) {
             SectionHeader(R.string.method_cycling_title)
@@ -186,20 +192,20 @@ fun MethodScreen(onBack: () -> Unit, facts: MethodFacts = remember { MethodFacts
         stringArrayResource(R.array.method_sources).forEach { source ->
             Text(
                 "• $source",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = 4.dp)
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(top = FuelDimens.gridUnit)
             )
         }
 
         SectionHeader(R.string.method_version_title)
         Paragraph(stringResource(R.string.method_version_text, facts.engineVersion.toString()))
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(FuelDimens.screenMargin))
     }
 }
 
 @Composable
 private fun Paragraph(text: String) {
-    BodyParagraph(text, Modifier.padding(bottom = 8.dp))
+    ReadingText(text, Modifier.padding(bottom = FuelDimens.targetGap))
 }
 
 /** Nombre affiché à la française (« 1 200 », « 0,7 »). */
