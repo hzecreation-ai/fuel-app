@@ -157,6 +157,8 @@ class ScheduleTimelineQaTest {
         composeRule.onNodeWithContentDescription(
             text(R.string.schedule_remove_for, ScheduleFormat.relative(first.atMinutes), first.label)
         ).performScrollTo().performClick()
+        // Ticket 069 : « Supprimer » demande confirmation.
+        composeRule.onNodeWithText(text(R.string.schedule_remove_confirm)).performClick()
         composeRule.waitForIdle()
 
         // Prises renumérotées : l'ancienne prise 2 devient la 1 ; son détail ne doit pas s'ouvrir tout seul.
@@ -183,6 +185,8 @@ class ScheduleTimelineQaTest {
         composeRule.onNodeWithContentDescription(
             text(R.string.schedule_remove_for, ScheduleFormat.relative(first.atMinutes), first.label)
         ).performScrollTo().performClick()
+        // Ticket 069 : « Supprimer » demande confirmation.
+        composeRule.onNodeWithText(text(R.string.schedule_remove_confirm)).performClick()
         composeRule.onNodeWithText(text(R.string.timeline_view_timeline)).performScrollTo().performClick()
         composeRule.waitForIdle()
 
@@ -229,6 +233,8 @@ class ScheduleTimelineQaTest {
         composeRule.onNodeWithContentDescription(
             text(R.string.schedule_remove_for, ScheduleFormat.relative(second.atMinutes), second.label)
         ).performScrollTo().performClick()
+        // Ticket 069 : « Supprimer » demande confirmation.
+        composeRule.onNodeWithText(text(R.string.schedule_remove_confirm)).performClick()
         composeRule.onAllNodes(timelinePoints).assertCountEquals(n - 1)
 
         // La liste reflète la suppression ; une nouvelle suppression dans la liste.
@@ -238,6 +244,8 @@ class ScheduleTimelineQaTest {
         composeRule.onNodeWithContentDescription(
             text(R.string.schedule_remove_for, ScheduleFormat.relative(last.atMinutes), last.label)
         ).performScrollTo().performClick()
+        // Ticket 069 : « Supprimer » demande confirmation.
+        composeRule.onNodeWithText(text(R.string.schedule_remove_confirm)).performClick()
         composeRule.onAllNodes(listRows).assertCountEquals(n - 2)
 
         // Retour à la frise : les deux suppressions sont là.

@@ -113,6 +113,8 @@ class ScheduleScreenTest {
 
         composeRule.onNodeWithContentDescription(text(R.string.schedule_remove_for, "0:20", first.label))
             .performScrollTo().performClick()
+        // Ticket 069 : « Supprimer » demande confirmation.
+        composeRule.onNodeWithText(text(R.string.schedule_remove_confirm)).performClick()
         assertEquals(1, removed)
 
         // Déplacer à 0:05 : avertissement traduit affiché.
@@ -125,7 +127,7 @@ class ScheduleScreenTest {
             schedule = (IntakeScheduler().move(current.schedule!!, 1, 5.0) as EngineResult.Success).value
         )
         val warning = WarningCode.INTAKE_IN_NO_CARB_WINDOW.text(RuntimeEnvironment.getApplication().resources)
-        composeRule.onNodeWithText("• $warning").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("• $warning", substring = true).performScrollTo().assertIsDisplayed()
 
         composeRule.onNodeWithText(text(R.string.schedule_save)).performClick()
         assertTrue(saved)

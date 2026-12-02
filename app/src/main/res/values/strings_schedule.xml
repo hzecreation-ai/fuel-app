@@ -10,29 +10,26 @@
     <string name="schedule_not_found">Cette séance n\'existe plus.</string>
     <string name="schedule_no_plan">Le plan de ravito de cette séance est vide : compose-le d\'abord, puis enregistre-le.</string>
     <string name="schedule_not_editable">La séance a démarré ou est terminée : ses horaires ne sont plus modifiables ici.</string>
-    <string name="schedule_header">Séance de %1$s · départ prévu à %2$s</string>
 
     <string name="schedule_interval_title">Intervalle</string>
-    <string name="schedule_interval_label">Intervalle entre deux prises (min)</string>
     <string name="schedule_interval_invalid">Indique un nombre de minutes.</string>
     <string name="schedule_regenerate">Recalculer les horaires</string>
     <string name="schedule_regenerate_help">Les horaires sont recalculés à partir du plan : les modifications faites à la main sont remplacées.</string>
-    <string name="schedule_default_interval">Utiliser %1$s min pour mes prochaines séances</string>
-    <string name="schedule_default_interval_current">Réglage par défaut : %1$s min.</string>
+    <string name="schedule_default_interval">Utiliser %1$s\u00A0min pour mes prochaines séances</string>
+    <string name="schedule_default_interval_current">Réglage par défaut : %1$s\u00A0min.</string>
 
     <string name="schedule_list_title">Prises</string>
     <string name="schedule_empty">Aucune prise. Ajoutes-en une ou recalcule les horaires.</string>
-    <string name="schedule_totals">Total séance : %1$s g de glucides · %2$s mL d\'eau · %3$s mg de sodium</string>
-    <string name="schedule_totals_drink">dont boisson en continu : %1$s mL · %2$s g de glucides · %3$s mg de sodium</string>
-    <string name="schedule_plan_totals">Plan : %1$s g de glucides · %2$s mL d\'eau · %3$s mg de sodium</string>
+    <string name="schedule_totals">Total séance : %1$s\u00A0g de glucides · %2$s\u00A0mL d\'eau · %3$s\u00A0mg de sodium</string>
+    <string name="schedule_totals_drink">dont boisson en continu : %1$s\u00A0mL · %2$s\u00A0g de glucides · %3$s\u00A0mg de sodium</string>
+    <string name="schedule_plan_totals">Plan : %1$s\u00A0g de glucides · %2$s\u00A0mL d\'eau · %3$s\u00A0mg de sodium</string>
     <string name="schedule_totals_below">Les prises apportent moins que le plan.</string>
     <string name="schedule_totals_above">Les prises apportent plus que le plan.</string>
     <string name="schedule_unplaced_title">Non placés</string>
     <string name="schedule_restored">Horaires enregistrés. Une prise rechargée garde son libellé ; « Recalculer » repart du plan.</string>
     <string name="schedule_warnings_title">À savoir</string>
 
-    <string name="schedule_intake_time">%1$s · %2$s</string>
-    <string name="schedule_intake_values">%1$s g de glucides · %2$s mL · %3$s mg de sodium</string>
+    <string name="schedule_intake_values">%1$s\u00A0g de glucides · %2$s\u00A0mL · %3$s\u00A0mg de sodium</string>
     <string name="schedule_intake_no_carb_window">Glucides dans les premières ou dernières minutes : modification manuelle.</string>
     <string name="schedule_intake_description">Prise %1$d à %2$s de la séance, %3$s : %4$s. %5$s.</string>
     <string name="schedule_move">Déplacer</string>
@@ -63,15 +60,15 @@
 
     <!-- Hydratation en rythme continu (ticket 028). -->
     <string name="schedule_hydration_title">Hydratation</string>
-    <string name="schedule_hydration_rhythm_text">Boire ~%1$s mL toutes les %2$s min (2 à 4 gorgées)</string>
-    <string name="schedule_hydration_rate">Débit : %1$s mL/h · %2$s mL au total</string>
-    <string name="schedule_hydration_bottle_done">Bidon %1$d (%2$s mL) fini vers %3$s (%4$s)</string>
-    <string name="schedule_hydration_flask_done">Flasque %1$d (%2$s mL) finie vers %3$s (%4$s)</string>
+    <string name="schedule_hydration_rhythm_text">Boire ~%1$s\u00A0mL toutes les %2$s\u00A0min (2 à 4 gorgées)</string>
+    <string name="schedule_hydration_rate">Débit : %1$s\u00A0mL/h · %2$s\u00A0mL au total</string>
+    <string name="schedule_hydration_bottle_done">Bidon %1$d (%2$s\u00A0mL) fini vers %3$s (%4$s)</string>
+    <string name="schedule_hydration_flask_done">Flasque %1$d (%2$s\u00A0mL) finie vers %3$s (%4$s)</string>
     <string name="schedule_hydration_thirst">Repère indicatif : la soif reste le guide.</string>
     <string name="schedule_hydration_short">Sortie courte : pas de plan de boisson imposé, bois selon la soif.</string>
     <string name="schedule_hydration_no_drink">Aucune boisson dans le plan : bois selon la soif.</string>
     <string name="schedule_hydration_rhythm_label">Boire toutes les</string>
-    <string name="schedule_hydration_rhythm_choice">%1$d min</string>
-    <string name="schedule_default_rhythm">Boire toutes les %1$d min pour mes prochaines séances</string>
+    <string name="schedule_hydration_rhythm_choice">%1$d\u00A0min</string>
+    <string name="schedule_default_rhythm">Boire toutes les %1$d\u00A0min pour mes prochaines séances</string>
     <string name="schedule_default_rhythm_saved">Rythme par défaut enregistré.</string>
 </resources>

@@ -2451,6 +2451,42 @@ Revue + QA du 02/12/2026 (une seule passe), tête `bccf9cd` de `feature/066-comp
 - S25 : délai réel « + » ⇒ jauges (< 300 ms), appui long, état vert « Dans la cible » (absent des captures), jauges épinglées pendant le défilement et avec le clavier (dialogue du nom d'un modèle), séparation visuelle entre jauges épinglées et contenu défilant.
 - Réactiver QA-066-01b et QA-066-02b après BUG-119 et BUG-120.
 
+## 59. Horaires des prises J (1/2) : écran, intervalle, liste (069) — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `325d7c7` de `feature/069-horaires-ecran-et-liste` (PR #85). Stratégie : tests Compose sans état sur `ScheduleContent` avec l'état réaliste `TimelineFixtures` (3 h de vélo, 7 prises, 2 bidons) ; recréation de l'écran par `StateRestorationTester` ; police 200 % sur 360 dp en rendu natif (`GraphicsMode.NATIVE`), clair et sombre ; captures du développeur (clair, sombre, 100 %, 200 %).
+
+Tests modifiés par le développeur (raison vérifiée) : `ScheduleScreenTest`, `ScheduleTimelineScreenTest` et `ScheduleTimelineQaTest` (fichiers du 070) ajoutent seulement le clic sur « Supprimer la prise » de la nouvelle confirmation ; l'avertissement du moteur est cherché en `substring` car il est regroupé dans le bloc « À savoir ». Légitime, aucun comportement perdu, aucun test retiré.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-069-1 | CA1 : nombre de prises du titre = points de la frise = lignes de la liste ; sous-titre départ / fin ; « Aucune prise sur 3 h 00 » à zéro | `ScheduleScreenJTest` (dév.) | OK (accueil : pas encore de compteur, à compléter au 063) |
+| Q-069-2 | CA2 : « Déplacer » et « Supprimer » de chaque prise ≥ 48 × 48 dp, actifs, en vue Liste ; rythme « Boire toutes les 10 / 15 / 20 min » ≥ 48 dp et rappel `onRhythm` | `ScheduleScreenJTest` (dév.), `ScheduleScreenJQaTest` (QA) | OK |
+| Q-069-3 | CA3 : heure de course (`figureSmall`) et « à 10:10 » pour chaque prise ; description complète de la ligne conservée | `ScheduleScreenJTest`, `ScheduleScreenTest` | OK |
+| Q-069-4 | CA4 : « Supprimer » en `Danger` (contour corail), confirmation « Supprimer cette prise ? », « Annuler » garde la prise ; aussi depuis la carte de la frise ; ambre absent de l'écran hors frise (`InfoBlock Warning` = jaune « sous la cible », pas le `tertiary`) | `ScheduleScreenJTest`, tests de la frise, lecture | OK |
+| Q-069-5 | CA5 : recalcul direct sans retouche ; confirmé après un déplacement, une suppression confirmée, ou des horaires relus d'un enregistrement | `ScheduleScreenJTest` (dév.), `ScheduleScreenJQaTest` (QA) | OK |
+| Q-069-6 | CA5 : la marque « retouché à la main » survit à la recréation de l'écran (rotation, mort du processus : `rememberSaveable`) | `ScheduleScreenJQaTest` (QA) | OK : l'hypothèse de la fiche (« perdu si le système tue le processus ») est trop prudente |
+| Q-069-7 | CA5 : retour avec modifications ⇒ « Quitter sans enregistrer ? », sans modification ⇒ sortie directe | `ScheduleScreenTest`, `ScheduleBackProtectionTest` | OK |
+| Q-069-8 | CA6 : 200 %, 360 dp, clair : heures et apports entiers, aucun mot coupé, aucune unité séparée de son nombre, police réellement agrandie | `ScheduleScreenJTest` (dév.) | OK après correction QA du test : l'expression `"^(g|mL|mg|min|h)\b"` contenait un retour arrière (chaîne non brute), le contrôle des unités ne vérifiait rien |
+| Q-069-9 | CA6 : 200 %, 360 dp, **sombre**, écran entier en vue Liste (intervalle, totaux, prises, hydratation) : aucune ellipse, aucun texte plus large que son nœud, aucun mot coupé ni unité orpheline | `ScheduleScreenJQaTest` (QA) | OK |
+| Q-069-10 | « Démarrer la séance » en bouton géant (≥ 56 dp) une fois enregistré, sans « Enregistrer » ; inactif avec message tant que 015 n'est pas branché | `ScheduleScreenJQaTest` (QA), `ScheduleScreenTest` | OK |
+| Q-069-11 | Lecture seule (séance en cours) : bloc « Séance en cours… », liste complète, ni intervalle, ni Déplacer / Supprimer / Ajouter / Recalculer / Enregistrer / Démarrer, ni choix du rythme | `ScheduleScreenJTest` (dév.), lecture, capture | OK |
+| Q-069-12 | Compteur d'intervalle ±5 min, bornes du moteur, valeur hors pas ramenée au multiple voisin ; « Horaires à recalculer » (même règle que l'accueil) ; état vide avec action | `ScheduleIntervalStepsTest`, `ScheduleScreenJTest` (dév.) | OK |
+| Q-069-13 | Pastilles des produits à la forme du nutriment principal (liste : surcharge `ProductSnapshot` → `mainNutrient` ; dialogue d'ajout : `nutrient = snapshot.mainNutrient`) | lecture, captures | OK |
+| Q-069-14 | Espaces insécables nombre / unité | lecture | corrigé en QA : « Bidon / Flasque N (500 mL) » n'en avait pas |
+| Q-069-15 | Garde-fou 061, aucun ViewModel / moteur / donnée modifié, fichiers dans le périmètre (`ScheduleScreens.kt`, textes, tests) | `VisualTokensGuard*`, `git diff` | OK |
+
+### 59.1 Notes de revue
+- **Action flottante** : l'écran enveloppe `SubScreen` dans `FloatingBottomAction` et consomme `WindowInsets.ime` pour le contenu, ce qui annule `imePadding` de `SubScreen` : **pas de double marge** aujourd'hui (et aucun champ de saisie sur l'écran principal : les champs sont dans des dialogues). À la fusion du 065 (`SubScreen(floatingAction = …)`) : basculer sur ce paramètre et **retirer** l'enveloppe et le `consumeWindowInsets`, sinon double marge clavier et double dégradé.
+- **Recalcul refusé par le moteur** (ex. trop de prises) après une confirmation : la marque « retouché » est remise à zéro alors que les horaires retouchés restent ; un recalcul suivant ne redemande pas. L'utilisateur a déjà accepté de les perdre : sans gravité, noté.
+- **Boîte « Quitter sans enregistrer ? »** : « Quitter » est désormais en `Danger` (contour corail), « Annuler » en texte. BUG-112 demande que l'action destructrice ne soit pas mise en avant sur les autres écrans : harmoniser au moment du BUG-112 (décision PO / designer).
+- **Piège Robolectric (pour les tickets suivants)** : avec `@Config(qualifiers = "w360dp-h800dp")` en rendu par défaut (mesures de texte factices), un `AlertDialog` contenant un champ de texte ne devient jamais « au repos » (`waitForIdle` sans fin). Garder les tests de dialogue à champ sur la configuration par défaut ; les tests 200 % / 360 dp en `GraphicsMode.NATIVE`.
+- **Mesure du texte rogné** : pour un texte centré (`TextAlign.Center`, compteur « 20 min »), `getLineRight` est exprimé dans la largeur offerte et non dans celle du nœud ; comparer la **largeur** de la ligne (`right − left`) à celle du nœud.
+
+### 59.2 Non vérifié, à suivre
+- S25 : compteur ±5 au doigt (appui long qui répète), « Recalculer » avec confirmation après un déplacement, « Supprimer » confirmé depuis la liste et la frise, geste retour avec modifications, lecture seule depuis « Prises » d'une séance démarrée ; dégradé et ombre de l'action flottante. Accord du porteur à noter dans la fiche.
+- Frise à 200 % (« Supprim/er » coupé, heures qui se chevauchent) : relève du 070 (bascule en Liste au-delà de 130 %) ; la vue Liste, elle, est propre à 200 % (Q-069-9).
+- « Ajouter » sur la rangée Frise / Liste (§3.8) : au 070.
+
 ## 60. Historique J : liste et fiche (071) — revue et QA
 
 Revue + QA du 02/12/2026 (une seule passe), tête `940f698` de `feature/071-historique-liste-et-fiche` (PR #84). Stratégie : modèle pur `RecordComparisonModel` relu contre les décisions du PO (D1 à D4) et testé aux bornes ; écrans sous Robolectric (360 × 780 et 360 × 2400), rendu natif du texte (`GraphicsMode.NATIVE`) à 200 % pour mesurer les mots réellement coupés ; captures avant / après du développeur relues (clair, sombre, 100 et 200 %). Tests QA : `HistoryJQaTest` (15 actifs, 2 ignorés avec référence de bug).

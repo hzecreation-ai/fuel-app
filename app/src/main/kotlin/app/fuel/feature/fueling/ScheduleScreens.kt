@@ -1,35 +1,23 @@
 package app.fuel.feature.fueling
 
 import androidx.activity.compose.BackHandler
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,31 +27,52 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fuel.R
 import app.fuel.data.model.ProductSnapshot
+import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
+import app.fuel.engine.EngineParameters
 import app.fuel.engine.schedule.HydrationTrack
 import app.fuel.engine.schedule.IntakeLabeler
 import app.fuel.engine.schedule.IntakeSchedule
 import app.fuel.engine.schedule.ScheduledIntake
 import app.fuel.feature.session.SessionFormat
 import app.fuel.feature.session.text
+import app.fuel.ui.components.ChoiceGroup
+import app.fuel.ui.components.ChoiceOption
+import app.fuel.ui.components.EmptyState
+import app.fuel.ui.components.FuelButton
+import app.fuel.ui.components.FuelButtonSize
+import app.fuel.ui.components.FuelButtonVariant
+import app.fuel.ui.components.FuelTextField
+import app.fuel.ui.components.InfoBlock
+import app.fuel.ui.components.InfoBlockVariant
 import app.fuel.ui.components.ProductIconBadge
+import app.fuel.ui.components.QuantityStepper
+import app.fuel.ui.components.SectionHeader
+import app.fuel.ui.components.SegmentPosition
+import app.fuel.ui.components.SegmentedFooterAction
+import app.fuel.ui.components.SegmentedGroup
+import app.fuel.ui.components.SegmentedItem
 import app.fuel.ui.components.SubScreen
+import app.fuel.ui.components.mainNutrient
+import app.fuel.ui.theme.FuelDimens
+import app.fuel.ui.theme.FuelTheme
+import app.fuel.ui.theme.LocalFuelPalette
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlinx.coroutines.launch
 
 /** Actions de l'écran « Horaires des prises ». */
@@ -83,6 +92,32 @@ data class ScheduleActions(
     val onStart: (() -> Unit)? = null,
     val onMessageShown: () -> Unit = {}
 )
+
+/**
+ * Compteur de l'intervalle (ticket 069) : pas de 5 min, borné par les paramètres du moteur. Une valeur hors pas
+ * (17 min, relue d'une séance) passe au multiple de 5 voisin dans le sens demandé.
+ */
+internal object IntervalSteps {
+    const val STEP: Int = 5
+
+    /** Bornes entières de l'intervalle accepté par le moteur (5–120 min par défaut). */
+    fun bounds(parameters: EngineParameters): IntRange =
+        ceil(parameters.schedule.minIntervalMinutes).toInt()..floor(parameters.schedule.maxIntervalMinutes).toInt()
+
+    fun previous(current: Int, bounds: IntRange): Int =
+        (Math.floorDiv(current - 1, STEP) * STEP).coerceIn(bounds.first, bounds.last)
+
+    fun next(current: Int, bounds: IntRange): Int =
+        ((Math.floorDiv(current, STEP) + 1) * STEP).coerceIn(bounds.first, bounds.last)
+}
+
+/**
+ * « Horaires à recalculer » (spécifications J §3.8) : le plan a changé depuis les derniers horaires enregistrés, qui ont
+ * été effacés (ticket 023 ; même règle que l'accueil : intervalle connu, plus d'horaires) ; l'échéancier affiché vient
+ * d'être recalculé et reste à vérifier puis enregistrer.
+ */
+internal val ScheduleUiState.scheduleOutdated: Boolean
+    get() = editable && !hasSaved && schedule != null && lines.isNotEmpty() && session?.intakeIntervalMin != null
 
 @Composable
 fun ScheduleRoute(viewModel: ScheduleViewModel, onExit: () -> Unit, onStart: (() -> Unit)? = null) {
@@ -108,9 +143,10 @@ fun ScheduleRoute(viewModel: ScheduleViewModel, onExit: () -> Unit, onStart: (()
 }
 
 /**
- * Horaires des prises, sans état (RAV-4) : intervalle, liste chronologique (heure relative et heure réelle, libellé,
- * glucides / eau / sodium), déplacer / supprimer / ajouter, totaux, éléments non placés, avertissements traduits,
- * enregistrement puis « Démarrer la séance ».
+ * Horaires des prises, sans état (RAV-4, direction J du ticket 069) : titre en phrase (« 6 prises sur 3 h 00 »),
+ * intervalle en compteur avec « Recalculer » en pied, frise (070) ou liste segmentée (heure de course, heure
+ * d'horloge, contenu, « Déplacer » / « Supprimer »), totaux, piste hydratation, avertissements en blocs, puis
+ * « Enregistrer les horaires » ou « Démarrer la séance » en bouton géant flottant. Séance démarrée : lecture seule.
  */
 @Composable
 fun ScheduleContent(state: ScheduleUiState, actions: ScheduleActions) {
@@ -136,25 +172,26 @@ fun ScheduleContent(state: ScheduleUiState, actions: ScheduleActions) {
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = unsaved) { confirmLeave = true }
     if (confirmLeave && unsaved) {
-        AlertDialog(
-            onDismissRequest = { confirmLeave = false },
-            title = { Text(stringResource(R.string.schedule_unsaved_title)) },
-            text = { Text(stringResource(R.string.schedule_unsaved_text)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmLeave = false
-                    actions.onBack()
-                }) { Text(stringResource(R.string.schedule_unsaved_discard)) }
+        ConfirmDialog(
+            title = stringResource(R.string.schedule_unsaved_title),
+            text = stringResource(R.string.schedule_unsaved_text),
+            confirm = stringResource(R.string.schedule_unsaved_discard),
+            onConfirm = {
+                confirmLeave = false
+                actions.onBack()
             },
-            dismissButton = {
-                TextButton(onClick = { confirmLeave = false }) { Text(stringResource(R.string.schedule_cancel)) }
-            }
+            onDismiss = { confirmLeave = false },
+            danger = true
         )
     }
 
-    // Dialogues : prise à déplacer (index, 0 = aucun) et ajout ; survivent à la rotation.
+    // Dialogues : prise à déplacer / à supprimer (index, 0 = aucun), ajout, recalcul ; survivent à la rotation.
     var moving by rememberSaveable { mutableIntStateOf(0) }
+    var removing by rememberSaveable { mutableIntStateOf(0) }
     var adding by rememberSaveable { mutableStateOf(false) }
+    var confirmRegenerate by rememberSaveable { mutableStateOf(false) }
+    // Modifications faites à la main depuis l'ouverture ou le dernier recalcul : le recalcul les remplacerait.
+    var handEdited by rememberSaveable { mutableStateOf(false) }
     // Ticket 030 : frise par défaut, liste détaillée à la demande ; prise touchée sur la frise (0 = aucune).
     var view by rememberSaveable { mutableStateOf(ScheduleView.TIMELINE) }
     var selectedIntake by rememberSaveable { mutableIntStateOf(0) }
@@ -170,122 +207,252 @@ fun ScheduleContent(state: ScheduleUiState, actions: ScheduleActions) {
         }
     }
     schedule?.intakes?.firstOrNull { it.index == moving }?.let { intake ->
-        MoveDialog(state, intake, actions) { moving = 0 }
+        MoveDialog(
+            state,
+            intake,
+            onMove = { index, minutes -> actions.onMove(index, minutes).also { if (it) handEdited = true } },
+            onClose = { moving = 0 }
+        )
+    }
+    schedule?.intakes?.firstOrNull { it.index == removing }?.let { intake ->
+        ConfirmDialog(
+            title = stringResource(R.string.schedule_remove_confirm_title),
+            text = stringResource(
+                R.string.schedule_remove_confirm_text,
+                ScheduleFormat.relative(intake.atMinutes),
+                intake.label
+            ),
+            confirm = stringResource(R.string.schedule_remove_confirm),
+            onConfirm = {
+                removing = 0
+                selectedIntake = 0
+                handEdited = true
+                actions.onRemove(intake.index)
+            },
+            onDismiss = { removing = 0 },
+            danger = true
+        )
     }
     if (adding && schedule != null && state.addableLines.isNotEmpty()) {
-        AddDialog(state, actions) { adding = false }
+        AddDialog(
+            state,
+            onAdd = { key, quantity, minutes ->
+                actions.onAdd(key, quantity, minutes).also { if (it) handEdited = true }
+            },
+            onClose = { adding = false }
+        )
+    }
+    val regenerate = {
+        handEdited = false
+        actions.onRegenerate()
+    }
+    if (confirmRegenerate) {
+        ConfirmDialog(
+            title = stringResource(R.string.schedule_regenerate_confirm_title),
+            text = stringResource(R.string.schedule_regenerate_confirm_text),
+            confirm = stringResource(R.string.schedule_regenerate_confirm),
+            onConfirm = {
+                confirmRegenerate = false
+                regenerate()
+            },
+            onDismiss = { confirmRegenerate = false }
+        )
     }
 
+    // Action flottante du kit (065) : SubScreen gère dégradé, clavier et marge du bas (point d'intégration du 058).
+    val floatingAction: (@Composable () -> Unit)? =
+        if (state.editable && schedule != null) {
+            { BottomAction(state, actions) }
+        } else {
+            null
+        }
     SubScreen(
         titleRes = R.string.schedule_title,
         onBack = { if (unsaved) confirmLeave = true else actions.onBack() },
         snackbar = snackbar,
-        bottomBar = { if (state.editable && schedule != null) BottomActions(state, actions) }
+        floatingAction = floatingAction
     ) {
-        val session = state.session
-        when {
-            state.notFound -> {
-                Text(stringResource(R.string.schedule_not_found), modifier = Modifier.padding(vertical = 16.dp))
-                return@SubScreen
-            }
+            ScheduleBody(
+                state = state,
+                actions = actions,
+                view = view,
+                onView = { view = it },
+                selectedIntake = selectedIntake,
+                onSelect = { selectedIntake = it },
+                onRegenerate = {
+                    // Spécifications J §3.8 : recalcul après des horaires retouchés à la main → confirmation.
+                    if (handEdited || state.restoredFromSave) confirmRegenerate = true else regenerate()
+                },
+                onMove = {
+                    actions.onClearEditErrors()
+                    // Les prises sont renumérotées après un déplacement : le détail se referme.
+                    selectedIntake = 0
+                    moving = it
+                },
+                onRemove = { removing = it },
+                onAdd = {
+                    actions.onClearEditErrors()
+                    adding = true
+                }
+            )
+            Spacer(Modifier.height(FuelDimens.sectionGap))
+    }
+}
 
-            state.lines.isEmpty() && schedule == null -> {
-                Text(stringResource(R.string.schedule_no_plan), modifier = Modifier.padding(vertical = 16.dp))
-                return@SubScreen
-            }
+@Composable
+private fun ScheduleBody(
+    state: ScheduleUiState,
+    actions: ScheduleActions,
+    view: ScheduleView,
+    onView: (ScheduleView) -> Unit,
+    selectedIntake: Int,
+    onSelect: (Int) -> Unit,
+    onRegenerate: () -> Unit,
+    onMove: (Int) -> Unit,
+    onRemove: (Int) -> Unit,
+    onAdd: () -> Unit
+) {
+    val schedule = state.schedule
+    val session = state.session
+    when {
+        state.notFound -> {
+            EmptyState(stringResource(R.string.schedule_not_found))
+            return
         }
-        if (session == null) return@SubScreen
-        val start = session.plannedStartAt
-        Text(
-            stringResource(
-                R.string.schedule_header,
-                SessionFormat.duration(resources, session.durationMin.toDouble()),
-                ScheduleFormat.clock(start, 0.0)
+
+        state.lines.isEmpty() && schedule == null -> {
+            EmptyState(stringResource(R.string.schedule_no_plan))
+            return
+        }
+    }
+    if (session == null) return
+    val start = session.plannedStartAt
+    Headline(state, schedule, start)
+    if (!state.editable) {
+        InfoBlock(
+            variant = InfoBlockVariant.Info,
+            text = stringResource(
+                if (session.status == SessionStatus.RUNNING || session.status == SessionStatus.PAUSED) {
+                    R.string.schedule_read_only_live
+                } else {
+                    R.string.schedule_not_editable
+                }
             ),
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(top = 8.dp)
+            modifier = Modifier.padding(top = FuelDimens.blockGap)
         )
-        if (!state.editable) {
-            Text(stringResource(R.string.schedule_not_editable), modifier = Modifier.padding(vertical = 8.dp))
-        } else {
-            IntervalSection(state, actions)
-        }
+    } else {
+        IntervalBlock(state, actions, onRegenerate)
+    }
+    if (state.scheduleOutdated) {
+        InfoBlock(
+            variant = InfoBlockVariant.Warning,
+            title = stringResource(R.string.schedule_outdated_title),
+            text = stringResource(R.string.schedule_outdated_text),
+            modifier = Modifier.padding(top = FuelDimens.blockGap)
+        )
+    }
+    Problems(state)
 
-        Problems(state)
+    SectionHeader(R.string.schedule_list_title)
+    if (schedule == null) {
+        state.hydration?.let { HydrationSection(state, it, session.sport, start, actions) }
+        return
+    }
+    if (schedule.intakes.isNotEmpty()) ScheduleViewToggle(view, onView)
+    Totals(state, schedule)
+    if (state.restoredFromSave) {
+        Text(
+            stringResource(R.string.schedule_restored),
+            style = MaterialTheme.typography.bodySmall,
+            color = LocalFuelPalette.current.onSurfaceVariant
+        )
+    }
+    val canAdd = state.editable && state.addableLines.isNotEmpty()
+    // Ticket 032 : produits du plan par clé, pour afficher l'icône de chaque produit d'une prise.
+    val products = state.lines.associate { it.key to it.snapshot }
+    when {
+        schedule.intakes.isEmpty() -> EmptyState(
+            message = stringResource(R.string.schedule_empty),
+            icon = R.drawable.ic_kit_add_circle,
+            actionLabel = if (canAdd) stringResource(R.string.schedule_add) else null,
+            onAction = if (canAdd) onAdd else null
+        )
 
-        Section(R.string.schedule_list_title)
-        if (schedule != null) {
-            if (schedule.intakes.isNotEmpty()) ScheduleViewToggle(view) { view = it }
-            Totals(state, schedule)
-            if (state.restoredFromSave) {
-                Text(
-                    stringResource(R.string.schedule_restored),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (schedule.intakes.isEmpty()) {
-                Text(stringResource(R.string.schedule_empty), modifier = Modifier.padding(vertical = 8.dp))
-            }
-            // Ticket 032 : produits du plan par clé, pour afficher l'icône de chaque produit d'une prise.
-            val products = state.lines.associate { it.key to it.snapshot }
-            if (view == ScheduleView.TIMELINE && schedule.intakes.isNotEmpty()) {
-                // Ticket 030 : frise dans le temps ; toucher un point en affiche le détail (déplacer / supprimer).
-                ScheduleTimelineSection(
+        view == ScheduleView.TIMELINE -> ScheduleTimelineSection(
+            // Ticket 030 : frise dans le temps ; toucher un point en affiche le détail (déplacer / supprimer).
+            schedule = schedule,
+            products = products,
+            restoredKeys = state.restoredKeys,
+            hydration = state.hydration,
+            sport = session.sport,
+            startAtMs = start,
+            selected = selectedIntake,
+            onSelect = onSelect,
+            editable = state.editable,
+            onMove = { onMove(it.index) },
+            onRemove = { onRemove(it.index) }
+        )
+
+        // Liste détaillée du ticket 014, accessible par la bascule (ticket 030, CA3).
+        else -> SegmentedGroup(Modifier.padding(top = FuelDimens.blockGap)) {
+            val count = schedule.intakes.size
+            schedule.intakes.forEachIndexed { i, intake ->
+                IntakeRow(
+                    intake = intake,
                     schedule = schedule,
                     products = products,
-                    restoredKeys = state.restoredKeys,
-                    hydration = state.hydration,
-                    sport = session.sport,
                     startAtMs = start,
-                    selected = selectedIntake,
-                    onSelect = { selectedIntake = it },
+                    position = SegmentPosition.of(i, count),
                     editable = state.editable,
-                    onMove = {
-                        actions.onClearEditErrors()
-                        // Les prises sont renumérotées après un déplacement : le détail se referme.
-                        selectedIntake = 0
-                        moving = it.index
-                    },
-                    onRemove = {
-                        selectedIntake = 0
-                        actions.onRemove(it.index)
-                    }
+                    onMove = { onMove(intake.index) },
+                    onRemove = { onRemove(intake.index) }
                 )
             }
-            // Liste détaillée du ticket 014, accessible par la bascule (ticket 030, CA3).
-            if (view == ScheduleView.LIST) {
-                schedule.intakes.forEach { intake ->
-                    IntakeRow(
-                        intake = intake,
-                        schedule = schedule,
-                        products = products,
-                        startAtMs = start,
-                        editable = state.editable,
-                        onMove = {
-                            actions.onClearEditErrors()
-                            moving = intake.index
-                        },
-                        onRemove = { actions.onRemove(intake.index) }
-                    )
-                }
-            }
-            if (state.editable && state.addableLines.isNotEmpty()) {
-                OutlinedButton(
-                    onClick = {
-                        actions.onClearEditErrors()
-                        adding = true
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp)
-                        .heightIn(min = 48.dp)
-                ) { Text(stringResource(R.string.schedule_add)) }
-            }
         }
-        state.hydration?.let { HydrationSection(state, it, session.sport, start, actions) }
-        Spacer(Modifier.height(16.dp))
     }
+    if (canAdd && schedule.intakes.isNotEmpty()) {
+        FuelButton(
+            text = stringResource(R.string.schedule_add),
+            onClick = onAdd,
+            variant = FuelButtonVariant.Tonal,
+            icon = R.drawable.ic_add,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = FuelDimens.blockGap)
+        )
+    }
+    state.hydration?.let { HydrationSection(state, it, session.sport, start, actions) }
+}
+
+/** Titre en phrase (« 6 prises sur 3 h 00 ») et sous-titre (départ, fin). */
+@Composable
+private fun Headline(state: ScheduleUiState, schedule: IntakeSchedule?, startAtMs: Long) {
+    val resources = LocalResources.current
+    val session = state.session ?: return
+    // Espaces insécables : « 3 h 00 » ne se coupe pas (police à 200 %).
+    val duration = SessionFormat.duration(resources, session.durationMin.toDouble()).replace(' ', NBSP)
+    val count = schedule?.intakes?.size ?: 0
+    val title = if (count == 0) {
+        stringResource(R.string.schedule_headline_none, duration)
+    } else {
+        pluralStringResource(R.plurals.schedule_headline, count, count, duration)
+    }
+    Text(
+        title,
+        style = MaterialTheme.typography.headlineSmall,
+        modifier = Modifier
+            .padding(top = FuelDimens.gridUnit * 2)
+            .semantics { heading() }
+    )
+    Text(
+        stringResource(
+            R.string.schedule_subtitle,
+            ScheduleFormat.clock(startAtMs, 0.0),
+            ScheduleFormat.clock(startAtMs, session.durationMin.toDouble())
+        ),
+        style = MaterialTheme.typography.bodyMedium,
+        color = LocalFuelPalette.current.onSurfaceVariant
+    )
 }
 
 /**
@@ -300,7 +467,8 @@ private fun HydrationSection(
     startAtMs: Long,
     actions: ScheduleActions
 ) {
-    Section(R.string.schedule_hydration_title)
+    val palette = LocalFuelPalette.current
+    SectionHeader(R.string.schedule_hydration_title)
     when {
         track.shortSession -> Text(stringResource(R.string.schedule_hydration_short))
 
@@ -343,7 +511,7 @@ private fun HydrationSection(
             Text(
                 stringResource(R.string.schedule_hydration_thirst),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = palette.onSurfaceVariant
             )
         }
     }
@@ -351,91 +519,82 @@ private fun HydrationSection(
     Text(
         stringResource(R.string.schedule_hydration_rhythm_label),
         style = MaterialTheme.typography.titleSmall,
-        modifier = Modifier.padding(top = 8.dp)
+        modifier = Modifier.padding(top = FuelDimens.blockGap, bottom = FuelDimens.gridUnit * 2)
     )
-    Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        UserProfile.HYDRATION_RHYTHM_CHOICES_MIN.forEach { minutes ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .selectable(
-                        selected = minutes == state.rhythm,
-                        onClick = { actions.onRhythm(minutes) },
-                        role = Role.RadioButton
-                    )
-                    .padding(end = 8.dp)
-            ) {
-                RadioButton(selected = minutes == state.rhythm, onClick = null)
-                Text(stringResource(R.string.schedule_hydration_rhythm_choice, minutes))
-            }
-        }
-    }
-    if (state.rhythm != state.defaultRhythm) {
-        TextButton(onClick = actions.onSaveDefaultRhythm, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(stringResource(R.string.schedule_default_rhythm, state.rhythm))
-        }
-    }
-}
-
-@Composable
-private fun Section(@StringRes title: Int) {
-    Text(
-        stringResource(title),
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier
-            .padding(top = 20.dp, bottom = 4.dp)
-            .semantics { heading() }
-    )
-}
-
-@Composable
-private fun IntervalSection(state: ScheduleUiState, actions: ScheduleActions) {
-    Section(R.string.schedule_interval_title)
-    OutlinedTextField(
-        value = state.intervalText,
-        onValueChange = actions.onIntervalText,
-        label = { Text(stringResource(R.string.schedule_interval_label)) },
-        singleLine = true,
-        isError = state.intervalFormatError,
-        supportingText = if (state.intervalFormatError) {
-            { Text(stringResource(R.string.schedule_interval_invalid)) }
-        } else {
-            null
+    ChoiceGroup(
+        options = UserProfile.HYDRATION_RHYTHM_CHOICES_MIN.map {
+            ChoiceOption(it, stringResource(R.string.schedule_hydration_rhythm_choice, it))
         },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-        modifier = Modifier.fillMaxWidth()
+        selected = state.rhythm,
+        onSelect = actions.onRhythm
     )
-    OutlinedButton(
-        onClick = actions.onRegenerate,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp)
-            .heightIn(min = 48.dp)
-    ) { Text(stringResource(R.string.schedule_regenerate)) }
-    Text(
-        stringResource(R.string.schedule_regenerate_help),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-    val value = state.intervalValue
-    // Seulement pour une valeur dans les bornes (BUG-026).
-    if (value != null && state.canSaveDefaultInterval) {
-        TextButton(
-            onClick = actions.onSaveDefaultInterval,
-            modifier = Modifier.heightIn(min = 48.dp)
-        ) { Text(stringResource(R.string.schedule_default_interval, value.toString())) }
-    } else {
-        Text(
-            stringResource(R.string.schedule_default_interval_current, state.defaultInterval.toString()),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp)
+    if (state.rhythm != state.defaultRhythm) {
+        FuelButton(
+            text = stringResource(R.string.schedule_default_rhythm, state.rhythm),
+            onClick = actions.onSaveDefaultRhythm,
+            variant = FuelButtonVariant.Text,
+            size = FuelButtonSize.Medium,
+            modifier = Modifier.padding(top = FuelDimens.gridUnit)
         )
     }
 }
 
-/** Erreurs du moteur, avertissements traduits et produits non placés. */
+/** Intervalle en compteur (pas de 5 min) et « Recalculer les horaires » en pied du bloc (spécifications J §3.8). */
+@Composable
+private fun IntervalBlock(state: ScheduleUiState, actions: ScheduleActions, onRegenerate: () -> Unit) {
+    val palette = LocalFuelPalette.current
+    val bounds = IntervalSteps.bounds(state.parameters)
+    val current = state.intervalValue ?: state.defaultInterval
+    SegmentedGroup(Modifier.padding(top = FuelDimens.blockGap)) {
+        SegmentedItem(
+            title = stringResource(R.string.schedule_interval_title),
+            subtitle = stringResource(R.string.schedule_interval_subtitle),
+            position = SegmentPosition.First,
+            trailing = {
+                QuantityStepper(
+                    countText = stringResource(R.string.schedule_interval_count, current),
+                    canDecrement = current > bounds.first,
+                    onDecrement = { actions.onIntervalText(IntervalSteps.previous(current, bounds).toString()) },
+                    onIncrement = { actions.onIntervalText(IntervalSteps.next(current, bounds).toString()) },
+                    decrementDescription = stringResource(R.string.schedule_interval_decrease),
+                    incrementDescription = stringResource(R.string.schedule_interval_increase),
+                    incrementEnabled = current < bounds.last,
+                    error = if (state.intervalFormatError) stringResource(R.string.schedule_interval_invalid) else null
+                )
+            }
+        )
+        SegmentedFooterAction(
+            text = stringResource(R.string.schedule_regenerate),
+            onClick = onRegenerate,
+            icon = R.drawable.ic_refresh
+        )
+    }
+    Text(
+        stringResource(R.string.schedule_regenerate_help),
+        style = MaterialTheme.typography.bodySmall,
+        color = palette.onSurfaceVariant,
+        modifier = Modifier.padding(top = FuelDimens.gridUnit * 2)
+    )
+    val value = state.intervalValue
+    // Seulement pour une valeur dans les bornes (BUG-026).
+    if (value != null && state.canSaveDefaultInterval) {
+        FuelButton(
+            text = stringResource(R.string.schedule_default_interval, value.toString()),
+            onClick = actions.onSaveDefaultInterval,
+            variant = FuelButtonVariant.Text,
+            size = FuelButtonSize.Medium
+        )
+    } else {
+        Text(
+            stringResource(R.string.schedule_default_interval_current, state.defaultInterval.toString()),
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.onSurfaceVariant,
+            modifier = Modifier.padding(top = FuelDimens.gridUnit)
+        )
+    }
+}
+
+/** Erreurs du moteur, avertissements traduits et produits non placés, en bloc d'avertissement. */
 @Composable
 private fun Problems(state: ScheduleUiState) {
     val resources = LocalResources.current
@@ -443,29 +602,25 @@ private fun Problems(state: ScheduleUiState) {
     val warnings = schedule?.warnings.orEmpty()
     val unplaced = schedule?.unplaced.orEmpty()
     if (state.errors.isEmpty() && warnings.isEmpty() && unplaced.isEmpty()) return
-    Card(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = 12.dp)
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                stringResource(R.string.schedule_warnings_title),
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.semantics { heading() }
-            )
-            state.errors.forEach { Text("• " + it.text(resources, state.parameters)) }
-            warnings.forEach { Text("• " + it.text(resources, state.parameters)) }
-            if (unplaced.isNotEmpty() && schedule != null) {
-                val label = IntakeLabeler(schedule.parameters.maxLabelLength).label(unplaced, schedule.names)
-                Text(stringResource(R.string.schedule_unplaced_title) + " : " + label)
-            }
+    val lines = buildList {
+        state.errors.forEach { add("• " + it.text(resources, state.parameters)) }
+        warnings.forEach { add("• " + it.text(resources, state.parameters)) }
+        if (unplaced.isNotEmpty() && schedule != null) {
+            val label = IntakeLabeler(schedule.parameters.maxLabelLength).label(unplaced, schedule.names)
+            add(stringResource(R.string.schedule_unplaced_title) + " : " + label)
         }
     }
+    InfoBlock(
+        variant = InfoBlockVariant.Warning,
+        title = stringResource(R.string.schedule_warnings_title),
+        text = lines.joinToString("\n"),
+        modifier = Modifier.padding(top = FuelDimens.blockGap)
+    )
 }
 
 @Composable
 private fun Totals(state: ScheduleUiState, schedule: IntakeSchedule) {
+    val palette = LocalFuelPalette.current
     val plan = state.planTotals
     // Revue 030 : total de la séance (prises + boisson bue en continu), comme la comparaison au plan.
     val totals = state.sessionTotals ?: NutrientTotals(schedule.carbsGrams, schedule.waterMl, schedule.sodiumMg)
@@ -476,7 +631,8 @@ private fun Totals(state: ScheduleUiState, schedule: IntakeSchedule) {
             SessionFormat.number(totals.waterMl),
             SessionFormat.number(totals.sodiumMg)
         ),
-        style = MaterialTheme.typography.bodyMedium
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.padding(top = FuelDimens.gridUnit * 2)
     )
     val drink = state.hydration?.takeIf { it.totalMl > 0.0 }
     if (drink != null) {
@@ -488,7 +644,7 @@ private fun Totals(state: ScheduleUiState, schedule: IntakeSchedule) {
                 SessionFormat.number(drink.sodiumMg)
             ),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = palette.onSurfaceVariant
         )
     }
     // Écart avec le plan (revue 014, remarque 5) : en moins (non placés, prises supprimées) et / ou en plus (ajouts).
@@ -505,21 +661,28 @@ private fun Totals(state: ScheduleUiState, schedule: IntakeSchedule) {
                 SessionFormat.number(plan.sodiumMg)
             ),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error
+            color = palette.error
         )
     }
 }
 
+/**
+ * Prise de la vue Liste : heure de course en `figureSmall` et heure d'horloge au début, libellé et apports, icônes des
+ * produits ; « Déplacer » (tonal) et « Supprimer » (`Danger`) en boutons de 48 dp, qui passent sous le texte.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun IntakeRow(
     intake: ScheduledIntake,
     schedule: IntakeSchedule,
     products: Map<String, ProductSnapshot>,
     startAtMs: Long,
+    position: SegmentPosition,
     editable: Boolean,
     onMove: () -> Unit,
     onRemove: () -> Unit
 ) {
+    val palette = LocalFuelPalette.current
     val relative = ScheduleFormat.relative(intake.atMinutes)
     val clock = ScheduleFormat.clock(startAtMs, intake.atMinutes)
     val values = stringResource(
@@ -533,118 +696,146 @@ private fun IntakeRow(
     val description =
         stringResource(R.string.schedule_intake_description, intake.index, relative, clock, intake.label, values) +
             if (forbidden) " $forbiddenText" else ""
-    Card(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp)
-    ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
-                // TalkBack lit la prise d'un seul tenant (heure relative, heure réelle, libellé, valeurs).
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .clearAndSetSemantics { contentDescription = description }
-                ) {
-                    Text(
-                        stringResource(R.string.schedule_intake_time, relative, clock),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text(intake.label, style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        values,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (forbidden) {
-                        Text(
-                            forbiddenText,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
-                // Ticket 032 : icône de chaque produit de la prise, libellée par son nom.
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(start = 8.dp)) {
-                    intake.portions.mapNotNull { products[it.item.id] }.distinct().take(MAX_INTAKE_ICONS).forEach {
-                        ProductIconBadge(it, size = 36.dp)
-                    }
-                }
+    val icons = intake.portions.mapNotNull { products[it.item.id] }.distinct().take(MAX_INTAKE_ICONS)
+    SegmentedItem(
+        title = intake.label,
+        subtitle = values,
+        position = position,
+        leading = {
+            // La prise se lit d'un seul tenant (heure relative, heure réelle, libellé, valeurs).
+            Column(Modifier.clearAndSetSemantics { contentDescription = description }) {
+                Text(relative, style = FuelTheme.textStyles.figureSmall)
+                Text(
+                    stringResource(R.string.schedule_intake_clock, clock),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.onSurfaceVariant
+                )
             }
-            if (editable) {
-                Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                    val moveFor = stringResource(R.string.schedule_move_for, relative, intake.label)
-                    val removeFor = stringResource(R.string.schedule_remove_for, relative, intake.label)
-                    TextButton(
-                        onClick = onMove,
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .semantics { contentDescription = moveFor }
-                    ) { Text(stringResource(R.string.schedule_move)) }
-                    Spacer(Modifier.width(8.dp))
-                    TextButton(
-                        onClick = onRemove,
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .semantics { contentDescription = removeFor }
-                    ) { Text(stringResource(R.string.schedule_remove)) }
+        },
+        trailing = if (icons.isEmpty() && !forbidden && !editable) {
+            null
+        } else {
+            {
+                Column(verticalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit * 2)) {
+                    if (icons.isNotEmpty()) {
+                        // Ticket 032 : icône de chaque produit de la prise (forme de son nutriment), libellée par son nom.
+                        Row(horizontalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit)) {
+                            icons.forEach { ProductIconBadge(it, size = FuelDimens.nutrientBadgeXSmall) }
+                        }
+                    }
+                    if (forbidden) {
+                        Text(forbiddenText, style = MaterialTheme.typography.bodySmall, color = palette.error)
+                    }
+                    if (editable) {
+                        val moveFor = stringResource(R.string.schedule_move_for, relative, intake.label)
+                        val removeFor = stringResource(R.string.schedule_remove_for, relative, intake.label)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(FuelDimens.targetGap),
+                            verticalArrangement = Arrangement.spacedBy(FuelDimens.targetGap)
+                        ) {
+                            FuelButton(
+                                text = stringResource(R.string.schedule_move),
+                                onClick = onMove,
+                                variant = FuelButtonVariant.Tonal,
+                                size = FuelButtonSize.Medium,
+                                modifier = Modifier.semantics { contentDescription = moveFor }
+                            )
+                            FuelButton(
+                                text = stringResource(R.string.schedule_remove),
+                                onClick = onRemove,
+                                variant = FuelButtonVariant.Danger,
+                                size = FuelButtonSize.Medium,
+                                modifier = Modifier.semantics { contentDescription = removeFor }
+                            )
+                        }
+                    }
                 }
             }
         }
+    )
+}
+
+/** « Enregistrer les horaires », puis « Démarrer la séance » une fois enregistrés : bouton géant flottant. */
+@Composable
+private fun BottomAction(state: ScheduleUiState, actions: ScheduleActions) {
+    if (state.readyToStart) {
+        Column(verticalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit)) {
+            if (actions.onStart == null) {
+                Text(
+                    stringResource(R.string.schedule_start_unavailable),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LocalFuelPalette.current.onSurfaceVariant
+                )
+            }
+            FuelButton(
+                text = stringResource(R.string.schedule_start),
+                onClick = { actions.onStart?.invoke() },
+                enabled = actions.onStart != null,
+                size = FuelButtonSize.Giant,
+                icon = R.drawable.ic_play,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    } else {
+        FuelButton(
+            text = stringResource(R.string.schedule_save),
+            onClick = actions.onSave,
+            enabled = state.canSave,
+            loading = state.saving,
+            size = FuelButtonSize.Giant,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
+/** Dialogue de confirmation : « Annuler » et action (en `Danger` si elle détruit). */
 @Composable
-private fun BottomActions(state: ScheduleUiState, actions: ScheduleActions) {
-    Surface(tonalElevation = 3.dp) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.ime)
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-        ) {
-            if (state.readyToStart) {
-                if (actions.onStart == null) {
-                    Text(
-                        stringResource(R.string.schedule_start_unavailable),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Button(
-                    onClick = { actions.onStart?.invoke() },
-                    enabled = actions.onStart != null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp)
-                        .heightIn(min = 48.dp)
-                ) { Text(stringResource(R.string.schedule_start)) }
-            } else {
-                Button(
-                    onClick = actions.onSave,
-                    enabled = state.canSave,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                ) { Text(stringResource(R.string.schedule_save)) }
-            }
-        }
-    }
+private fun ConfirmDialog(
+    title: String,
+    text: String,
+    confirm: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    danger: Boolean = false
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(text) },
+        confirmButton = {
+            FuelButton(
+                text = confirm,
+                onClick = onConfirm,
+                variant = if (danger) FuelButtonVariant.Danger else FuelButtonVariant.Primary,
+                size = FuelButtonSize.Medium
+            )
+        },
+        dismissButton = { CancelButton(onDismiss) }
+    )
+}
+
+@Composable
+private fun CancelButton(onClick: () -> Unit) {
+    FuelButton(
+        text = stringResource(R.string.schedule_cancel),
+        onClick = onClick,
+        variant = FuelButtonVariant.Text,
+        size = FuelButtonSize.Medium
+    )
+}
+
+@Composable
+private fun ConfirmButton(onClick: () -> Unit) {
+    FuelButton(text = stringResource(R.string.schedule_confirm), onClick = onClick, size = FuelButtonSize.Medium)
 }
 
 @Composable
 private fun TimeField(text: String, onText: (String) -> Unit, invalid: Boolean) {
-    OutlinedTextField(
+    FuelTextField(
         value = text,
         onValueChange = onText,
-        label = { Text(stringResource(R.string.schedule_time_label)) },
-        singleLine = true,
-        isError = invalid,
-        supportingText = if (invalid) {
-            { Text(stringResource(R.string.schedule_time_invalid)) }
-        } else {
-            null
-        },
+        label = stringResource(R.string.schedule_time_label),
+        error = if (invalid) stringResource(R.string.schedule_time_invalid) else null,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done),
         modifier = Modifier.fillMaxWidth()
     )
@@ -656,22 +847,27 @@ private fun EditErrors(state: ScheduleUiState) {
     state.editErrors.forEach {
         Text(
             it.text(resources, state.parameters),
-            color = MaterialTheme.colorScheme.error,
+            color = LocalFuelPalette.current.error,
             style = MaterialTheme.typography.bodySmall
         )
     }
 }
 
 @Composable
-private fun MoveDialog(state: ScheduleUiState, intake: ScheduledIntake, actions: ScheduleActions, onClose: () -> Unit) {
+private fun MoveDialog(
+    state: ScheduleUiState,
+    intake: ScheduledIntake,
+    onMove: (Int, Int) -> Boolean,
+    onClose: () -> Unit
+) {
     var text by rememberSaveable(intake.index) { mutableStateOf(ScheduleFormat.relative(intake.atMinutes)) }
     var invalid by rememberSaveable { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(stringResource(R.string.schedule_move_title)) },
         text = {
-            Column {
-                Text(intake.label, modifier = Modifier.padding(bottom = 8.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit * 2)) {
+                Text(intake.label)
                 TimeField(text, {
                     text = it
                     invalid = false
@@ -680,21 +876,21 @@ private fun MoveDialog(state: ScheduleUiState, intake: ScheduledIntake, actions:
             }
         },
         confirmButton = {
-            TextButton(onClick = {
+            ConfirmButton {
                 val minutes = ScheduleFormat.parseMinutes(text)
                 if (minutes == null) {
                     invalid = true
-                } else if (actions.onMove(intake.index, minutes)) {
+                } else if (onMove(intake.index, minutes)) {
                     onClose()
                 }
-            }) { Text(stringResource(R.string.schedule_confirm)) }
+            }
         },
-        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.schedule_cancel)) } }
+        dismissButton = { CancelButton(onClose) }
     )
 }
 
 @Composable
-private fun AddDialog(state: ScheduleUiState, actions: ScheduleActions, onClose: () -> Unit) {
+private fun AddDialog(state: ScheduleUiState, onAdd: (String, Double, Int) -> Boolean, onClose: () -> Unit) {
     val choices = state.addableLines
     var key by rememberSaveable { mutableStateOf(choices.first().key) }
     val line = choices.firstOrNull { it.key == key } ?: choices.first()
@@ -706,47 +902,38 @@ private fun AddDialog(state: ScheduleUiState, actions: ScheduleActions, onClose:
         onDismissRequest = onClose,
         title = { Text(stringResource(R.string.schedule_add_title)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit * 2)
+            ) {
                 Text(stringResource(R.string.schedule_add_product), style = MaterialTheme.typography.titleSmall)
-                Column(Modifier.selectableGroup()) {
-                    choices.forEach { item ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .selectable(
-                                    selected = item.key == key,
-                                    onClick = { key = item.key },
-                                    role = Role.RadioButton
+                SegmentedGroup {
+                    choices.forEachIndexed { i, item ->
+                        SegmentedItem(
+                            title = item.snapshot.name,
+                            position = SegmentPosition.of(i, choices.size),
+                            selected = item.key == key,
+                            onClick = { key = item.key },
+                            leading = {
+                                ProductIconBadge(
+                                    icon = item.snapshot.displayIcon,
+                                    accent = item.snapshot.accent,
+                                    contentDescription = null, // le nom suit en texte
+                                    size = FuelDimens.nutrientBadgeXSmall,
+                                    nutrient = item.snapshot.mainNutrient
                                 )
-                        ) {
-                            RadioButton(selected = item.key == key, onClick = null)
-                            ProductIconBadge(
-                                icon = item.snapshot.displayIcon,
-                                accent = item.snapshot.accent,
-                                contentDescription = null, // le nom suit en texte
-                                modifier = Modifier.padding(start = 8.dp),
-                                size = 32.dp
-                            )
-                            Text(item.snapshot.name, modifier = Modifier.padding(start = 8.dp))
-                        }
+                            }
+                        )
                     }
                 }
-                OutlinedTextField(
+                FuelTextField(
                     value = quantityText,
                     onValueChange = {
                         quantityText = it
                         quantityInvalid = false
                     },
-                    label = { Text(stringResource(R.string.schedule_quantity_label)) },
-                    singleLine = true,
-                    isError = quantityInvalid,
-                    supportingText = if (quantityInvalid) {
-                        { Text(stringResource(R.string.schedule_quantity_invalid)) }
-                    } else {
-                        null
-                    },
+                    label = stringResource(R.string.schedule_quantity_label),
+                    error = if (quantityInvalid) stringResource(R.string.schedule_quantity_invalid) else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -758,17 +945,20 @@ private fun AddDialog(state: ScheduleUiState, actions: ScheduleActions, onClose:
             }
         },
         confirmButton = {
-            TextButton(onClick = {
+            ConfirmButton {
                 val quantity = quantityText.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 }
                 val minutes = ScheduleFormat.parseMinutes(timeText)
                 quantityInvalid = quantity == null
                 timeInvalid = minutes == null
-                if (quantity != null && minutes != null && actions.onAdd(line.key, quantity, minutes)) onClose()
-            }) { Text(stringResource(R.string.schedule_confirm)) }
+                if (quantity != null && minutes != null && onAdd(line.key, quantity, minutes)) onClose()
+            }
         },
-        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.schedule_cancel)) } }
+        dismissButton = { CancelButton(onClose) }
     )
 }
 
 /** Icônes affichées au plus sur une prise (ticket 032) : le libellé nomme de toute façon tous les produits. */
 private const val MAX_INTAKE_ICONS = 3
+
+/** Espace insécable entre un nombre et son unité. */
+private const val NBSP = ' '

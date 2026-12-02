@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Horaires des prises, direction J (ticket 069). -->
+<resources>
+    <plurals name="schedule_headline">
+        <item quantity="one">%1$d prise sur %2$s</item>
+        <item quantity="many">%1$d prises sur %2$s</item>
+        <item quantity="other">%1$d prises sur %2$s</item>
+    </plurals>
+    <string name="schedule_headline_none">Aucune prise sur %1$s</string>
+    <string name="schedule_subtitle">Départ prévu à %1$s · fin vers %2$s</string>
+    <string name="schedule_read_only_live">Séance en cours : tu consultes tes horaires ici, ils ne se modifient plus.</string>
+
+    <string name="schedule_interval_subtitle">entre deux prises</string>
+    <string name="schedule_interval_count">%1$d min</string>
+    <string name="schedule_interval_decrease">Réduire l\'intervalle de 5 min</string>
+    <string name="schedule_interval_increase">Allonger l\'intervalle de 5 min</string>
+
+    <string name="schedule_regenerate_confirm_title">Recalculer les horaires ?</string>
+    <string name="schedule_regenerate_confirm_text">Tes horaires retouchés à la main seront remplacés par ceux calculés à partir du plan.</string>
+    <string name="schedule_regenerate_confirm">Recalculer</string>
+
+    <string name="schedule_remove_confirm_title">Supprimer cette prise ?</string>
+    <string name="schedule_remove_confirm_text">Prise de %1$s : %2$s. Tu pourras la remettre avec « Ajouter une prise ».</string>
+    <string name="schedule_remove_confirm">Supprimer la prise</string>
+
+    <string name="schedule_outdated_title">Horaires à recalculer</string>
+    <string name="schedule_outdated_text">Ton plan a changé depuis tes derniers horaires : ils viennent d\'être recalculés à partir du nouveau plan. Vérifie-les, puis enregistre-les.</string>
+
+    <string name="schedule_intake_clock">à %1$s</string>
+</resources>
