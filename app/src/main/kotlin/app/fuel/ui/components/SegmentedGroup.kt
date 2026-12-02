@@ -150,6 +150,20 @@ internal fun SegmentSurface(
 }
 
 /**
+ * Surface libre d'un groupe connecté (ticket 065) : même forme, fond et profondeur que [SegmentedItem], contenu fourni
+ * par l'écran quand la ligne titre / sous-titre ne suffit pas (segment du « totem » du résultat). Non cliquable.
+ */
+@Composable
+fun SegmentedBlock(
+    position: SegmentPosition,
+    modifier: Modifier = Modifier,
+    hero: Boolean = false,
+    content: @Composable () -> Unit
+) {
+    SegmentSurface(position = position, modifier = modifier, hero = hero, content = content)
+}
+
+/**
  * Dégradé du bloc héros en sombre (§1.6, `#1F252A` → `#15191D`), approché par les surfaces du thème : barre flottante
  * en haut, carte en bas (hypothèse : pas de jeton dédié).
  */
@@ -250,7 +264,7 @@ fun SegmentedFooterAction(
 
 /**
  * Ligne début / texte / fin. L'élément de fin est mesuré une fois avec toute la largeur après le début ; s'il ne
- * laisse pas 96 dp au texte, il passe sous le texte, aligné sur lui.
+ * laisse pas 96 dp au texte (ni la largeur de son mot le plus long), il passe sous le texte, aligné sur lui.
  */
 @Composable
 internal fun SegmentRow(
@@ -278,7 +292,12 @@ internal fun SegmentRow(
             leadingWidth = leadingWidth,
             trailingWidth = trailingWidth,
             gap = gap,
-            minText = SegmentLayout.MinTextWidth.roundToPx()
+            // Au moins 96 dp, et jamais moins que le mot le plus long du texte : à 200 %, « Minimum » ou
+            // « mécanique » ne sont pas coupés en deux, la valeur passe dessous (QA 065).
+            minText = maxOf(
+                SegmentLayout.MinTextWidth.roundToPx(),
+                textMeasurables.maxOfOrNull { it.minIntrinsicWidth(Constraints.Infinity) } ?: 0
+            )
         )
         val textWidth = if (below || trailingWidth == 0) afterLeading else afterLeading - trailingWidth - gap
         val textPlaceables = textMeasurables.map {

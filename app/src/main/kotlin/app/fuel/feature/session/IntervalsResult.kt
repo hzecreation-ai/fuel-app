@@ -1,24 +1,18 @@
 package app.fuel.feature.session
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,6 +21,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -36,7 +32,14 @@ import app.fuel.R
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.WeatherSource
 import app.fuel.feature.home.IntervalsLogo
+import app.fuel.ui.components.ActionPair
+import app.fuel.ui.components.ActionPairPrimary
+import app.fuel.ui.components.LoadingBlock
+import app.fuel.ui.components.SegmentPosition
+import app.fuel.ui.components.SegmentedBlock
+import app.fuel.ui.components.SegmentedGroup
 import app.fuel.ui.components.SubScreen
+import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.LocalFuelPalette
 import java.time.Instant
 import java.time.LocalDate
@@ -74,29 +77,14 @@ private fun startText(millis: Long): String {
     return "$day ${TIME_FORMAT.format(start)}"
 }
 
-/** Bandeaux en tête du résultat : source Intervals.icu, puis météo prévue ou valeurs par défaut signalées (CA3). */
+/**
+ * Bandeaux en tête du résultat (§3.5) : source Intervals.icu (logo, départ ; le nom est en titre, BUG-118), puis météo prévue ou valeurs par
+ * défaut signalées (ticket 022, CA3), en bloc connecté sous le titre.
+ */
 @Composable
 internal fun ResultSourceBanners(source: ResultSource, calculation: SessionCalculation) {
     val palette = LocalFuelPalette.current
-    val name = source.name ?: stringResource(R.string.intervals_unnamed)
     val start = source.startAtMillis?.let { startText(it) } ?: stringResource(R.string.intervals_no_start)
-    Surface(
-        color = palette.skeleton,
-        contentColor = palette.onSurface,
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(12.dp)) {
-            IntervalsLogo(Modifier.size(20.dp))
-            Text(
-                stringResource(R.string.result_from_intervals, name, start),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(start = 8.dp)
-            )
-        }
-    }
     val conditions = calculation.hydration.conditions
     val temperature = SessionFormat.number(conditions.temperatureCelsius, 1)
     val humidity = SessionFormat.number(conditions.relativeHumidityPercent)
@@ -105,81 +93,88 @@ internal fun ResultSourceBanners(source: ResultSource, calculation: SessionCalcu
 
         WeatherSource.NONE -> stringResource(R.string.result_weather_unknown, temperature, humidity)
 
-        // Saisie à la main (après « Modifier les paramètres ») : rien à signaler.
+        // Saisie à la main (après « Modifier ») : rien à signaler.
         WeatherSource.MANUAL -> null
     }
-    weather?.let {
-        Text(
-            "ⓘ $it",
-            style = MaterialTheme.typography.bodyMedium,
-            color = palette.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp)
-        )
+    val count = if (weather != null) 2 else 1
+    SegmentedGroup(Modifier.padding(top = FuelDimens.blockGap)) {
+        SourceLine(SegmentPosition.of(0, count), stringResource(R.string.result_j_from_intervals, start)) {
+            IntervalsLogo(Modifier.size(FuelDimens.iconInBadge))
+        }
+        weather?.let {
+            SourceLine(SegmentPosition.of(1, count), it, palette.onSurfaceVariant) {
+                Icon(
+                    painterResource(R.drawable.ic_kit_info),
+                    contentDescription = null,
+                    tint = palette.accentText,
+                    modifier = Modifier.size(FuelDimens.iconInBadge)
+                )
+            }
+        }
+    }
+}
+
+/** Ligne d'un bandeau de source : pictogramme décoratif et phrase, lus d'un bloc. */
+@Composable
+private fun SourceLine(
+    position: SegmentPosition,
+    text: String,
+    color: Color = Color.Unspecified,
+    icon: @Composable () -> Unit
+) {
+    SegmentedBlock(position, Modifier.semantics(mergeDescendants = true) {}) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(FuelDimens.targetGap),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = FuelDimens.blockPadding, vertical = FuelDimens.blockGap)
+        ) {
+            icon()
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = color)
+        }
     }
 }
 
 /**
- * Barre d'actions basse du résultat Intervals.icu (maquette 022) : « Enregistrer », puis « Composer le ravito »
- * (ambre « ravito ») une fois enregistrée ; « Modifier les paramètres » ouvre le formulaire pré-rempli (CA3b).
+ * Paire flottante du résultat (§3.5) : « Modifier » (formulaire pré-rempli, ticket 022 CA3b / ticket 023) à gauche ;
+ * à droite « Enregistrer la séance » (« Mettre à jour la séance », « Séance enregistrée » désactivé), ou
+ * « Composer le ravito » (ambre) une fois la séance enregistrée.
  */
 @Composable
-internal fun IntervalsResultActions(
+internal fun ResultActions(
+    primary: ResultPrimaryAction,
     saveStatus: SaveStatus,
     saving: Boolean,
     onSave: () -> Unit,
-    onCompose: (() -> Unit)?,
-    onEditParameters: () -> Unit,
-    @StringRes editLabelRes: Int = R.string.result_edit_parameters
+    onCompose: () -> Unit,
+    onEdit: () -> Unit
 ) {
-    val palette = LocalFuelPalette.current
-    Surface(tonalElevation = 3.dp) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.ime)
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-        ) {
-            if (onCompose != null) {
-                Button(
-                    onClick = onCompose,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = palette.tertiary,
-                        contentColor = palette.onTertiary
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                ) { Text(stringResource(R.string.home_compose)) }
-            } else {
-                Button(
-                    onClick = onSave,
-                    enabled = saveStatus != SaveStatus.SAVED && !saving,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = palette.primary,
-                        contentColor = palette.onPrimary
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                ) {
-                    Text(
-                        stringResource(
-                            when (saveStatus) {
-                                SaveStatus.NEW -> R.string.result_save
-                                SaveStatus.SAVED -> R.string.result_saved
-                                SaveStatus.CHANGED -> R.string.result_update
-                            }
-                        )
-                    )
+    val edit = stringResource(R.string.result_j_edit)
+    when (primary) {
+        ResultPrimaryAction.Compose -> ActionPair(
+            primaryText = stringResource(R.string.home_compose),
+            onPrimary = onCompose,
+            primary = ActionPairPrimary.Ravito,
+            secondaryText = edit,
+            onSecondary = onEdit
+        )
+
+        ResultPrimaryAction.Save -> ActionPair(
+            primaryText = stringResource(
+                when (saveStatus) {
+                    SaveStatus.NEW -> R.string.result_save
+                    SaveStatus.SAVED -> R.string.result_saved
+                    SaveStatus.CHANGED -> R.string.result_update
                 }
-            }
-            TextButton(
-                onClick = onEditParameters,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-            ) { Text(stringResource(editLabelRes), color = palette.primary) }
-        }
+            ),
+            onPrimary = onSave,
+            primaryEnabled = ResultScreenModel.saveEnabled(saveStatus, saving),
+            primaryLoading = saving,
+            secondaryText = edit,
+            onSecondary = onEdit,
+            secondaryEnabled = !saving
+        )
     }
 }
 
@@ -195,22 +190,18 @@ internal fun SavedSnackbar(saveStatus: SaveStatus, snackbar: SnackbarHostState) 
     }
 }
 
-/** Calcul direct en cours (météo, puis calcul) : indicateur linéaire, pas de formulaire affiché. */
+/** Calcul direct en cours (météo, puis calcul) : phrase annoncée et blocs fantômes, pas de formulaire affiché. */
 @Composable
 internal fun CalculatingContent(onBack: () -> Unit) {
     SubScreen(titleRes = R.string.result_title, onBack = onBack) {
-        LinearProgressIndicator(
-            Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp)
-        )
         Text(
             stringResource(R.string.result_calculating),
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier
-                .padding(top = 16.dp)
+                .padding(top = FuelDimens.targetGap)
                 .semantics { liveRegion = LiveRegionMode.Polite }
         )
+        LoadingBlock(Modifier.padding(top = FuelDimens.blockGap), rows = 3)
     }
 }
 
