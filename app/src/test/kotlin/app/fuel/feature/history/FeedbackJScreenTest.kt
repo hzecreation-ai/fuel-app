@@ -27,6 +27,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import app.fuel.R
 import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.createInMemory
 import app.fuel.data.db.entity.FeedbackEntity
 import app.fuel.data.db.entity.SessionDetails
 import app.fuel.data.model.SessionStatus
@@ -224,7 +225,7 @@ class FeedbackJScreenTest {
         val vm = viewModel(id)
         var exits = 0
         show(vm, afterSession = false) { exits++ }
-        composeRule.waitUntil(5_000) { vm.currentForm.value.effort == 2 }
+        composeRule.waitUntil(5_000) { vm.state.value.form.effort == 2 }
         // Formulaire pré-rempli, rien de changé : sortie directe.
         assertEquals(false, vm.state.value.hasUnsavedChanges)
 

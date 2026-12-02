@@ -8,6 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.fuel.data.TestData
 import app.fuel.data.db.BuiltInProducts
 import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.createInMemory
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.IntakePortion
 import app.fuel.data.model.IntakeStatus

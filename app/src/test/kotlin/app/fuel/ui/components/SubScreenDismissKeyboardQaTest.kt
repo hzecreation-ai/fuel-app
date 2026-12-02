@@ -35,7 +35,6 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import app.fuel.R
-import app.fuel.feature.profile.ChoiceRow
 import app.fuel.ui.theme.FuelTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -94,10 +93,15 @@ class SubScreenDismissKeyboardQaTest {
                             label = { Text(CHIP) },
                             modifier = Modifier.testTag(CHIP)
                         )
-                        ChoiceRow(label = CHOICE, selected = row, onClick = {
-                            row = true
-                            choice = true
-                        })
+                        // Ligne de choix du kit (089 : l'ancienne `ChoiceRow` du profil est supprimée).
+                        ChoiceGroup(
+                            options = listOf(ChoiceOption(true, CHOICE)),
+                            selected = row.takeIf { it },
+                            onSelect = {
+                                row = true
+                                choice = true
+                            }
+                        )
                         Slider(
                             value = slider,
                             onValueChange = {

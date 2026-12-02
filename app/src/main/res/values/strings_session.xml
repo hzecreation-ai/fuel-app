@@ -52,7 +52,6 @@
     <string name="field_time_invalid">Heure illisible (ex. 07:30).</string>
 
     <string name="result_title">Résultat</string>
-    <string name="result_carbs">Glucides</string>
     <!-- %1$s = température, %2$s = humidité, %3$s = profil de transpiration (« moyenne »). -->
     <string name="result_conditions">Calculé pour %1$s °C, %2$s %% d\'humidité, transpiration %3$s.</string>
     <string name="sweat_light_lower">légère</string>

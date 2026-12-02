@@ -3,6 +3,7 @@ package app.fuel.reminders
 import android.app.AlarmManager
 import android.app.Application
 import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.createInMemory
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType

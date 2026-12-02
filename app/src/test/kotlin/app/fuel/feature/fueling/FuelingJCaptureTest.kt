@@ -16,6 +16,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.fuel.R
 import app.fuel.data.db.BuiltInProducts
 import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.createInMemory
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.Sport

@@ -207,12 +207,7 @@ enum class ProposalIssue {
     ADD_PLAIN_WATER_FOR_CARBS,
 
     /** Conseil 055 : une eau plate rapprocherait le sodium seul de sa zone. */
-    ADD_PLAIN_WATER_FOR_SODIUM;
-
-    /** Vrai pour l'une des trois variantes du conseil « eau plate » (ticket 055). */
-    val isPlainWaterAdvice: Boolean
-        get() = this == ADD_PLAIN_WATER_FOR_CARBS_AND_SODIUM || this == ADD_PLAIN_WATER_FOR_CARBS ||
-            this == ADD_PLAIN_WATER_FOR_SODIUM
+    ADD_PLAIN_WATER_FOR_SODIUM
 }
 
 /**

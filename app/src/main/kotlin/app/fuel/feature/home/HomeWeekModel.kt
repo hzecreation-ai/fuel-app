@@ -89,10 +89,6 @@ object HomeWeekModel {
         return weekOf(today).map { WeekStripDay(it, counts[it] ?: 0) }
     }
 
-    /** Index de la première ligne du jour [date] (cible du défilement), `null` si la liste n'en a pas. */
-    fun firstRowOf(date: LocalDate, rows: List<WeekRow>): Int? =
-        rows.indexOfFirst { it.date == date }.takeIf { it >= 0 }
-
     internal val ORDER = compareBy<WeekRow>(
         { it.date == null },
         { it.date },

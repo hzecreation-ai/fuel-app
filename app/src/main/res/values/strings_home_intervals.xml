@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Ticket 022 : accueil « Séances à venir » (Intervals.icu) et calcul direct. Textes : docs/design/022-accueil-seances-a-venir.md -->
 <resources>
-    <string name="upcoming_title">Séances à venir</string>
     <string name="upcoming_refresh">Actualiser les séances</string>
     <string name="upcoming_loading">Chargement des séances</string>
     <string name="upcoming_empty">Aucune séance planifiée ces 7 prochains jours.</string>

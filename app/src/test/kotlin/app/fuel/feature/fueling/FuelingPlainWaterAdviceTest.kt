@@ -3,6 +3,7 @@ package app.fuel.feature.fueling
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.createInMemory
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.ProductType
@@ -33,6 +34,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+
+/** Une des trois variantes du conseil « eau plate » (prédicat de test, sorti de `ProposalIssue` au ticket 089). */
+private val ProposalIssue.isPlainWaterAdvice: Boolean
+    get() = this == ProposalIssue.ADD_PLAIN_WATER_FOR_CARBS_AND_SODIUM ||
+        this == ProposalIssue.ADD_PLAIN_WATER_FOR_CARBS ||
+        this == ProposalIssue.ADD_PLAIN_WATER_FOR_SODIUM
 
 /**
  * Ticket 055 : « Proposer un plan » sur une vraie sortie de 55 min, course facile (Room en mémoire, cibles du moteur :

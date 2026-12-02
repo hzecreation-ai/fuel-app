@@ -47,8 +47,3 @@ package app.fuel.engine
  *   jauges et paramètres sont identiques.
  */
 const val ENGINE_VERSION: Int = 6
-
-/** Informations sur le moteur de calcul (point d'accès historique du squelette, ticket 001). */
-object EngineInfo {
-    const val VERSION: Int = ENGINE_VERSION
-}
