@@ -2,36 +2,49 @@ package app.fuel.ui.components
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import app.fuel.R
+import app.fuel.ui.theme.FuelDimens
+import app.fuel.ui.theme.LocalFuelPalette
 
 /**
- * Sous-écran d'un onglet : barre de titre avec flèche retour (libellée pour TalkBack), contenu défilant,
- * barre du bas facultative. Les marges système sont déjà appliquées par le Scaffold principal (onglets).
+ * Sous-écran d'un onglet : barre du haut de la direction J (flèche retour libellée « Retour », titre), contenu
+ * défilant, action du bas facultative ([bottomBar]). Pas de barre d'onglets sur un sous-écran (ADR 009 J4, ticket
+ * 062) : on en sort par la flèche ou le retour système. Les marges système sont déjà appliquées par `MainScaffold`.
  * [title] remplace [titleRes] quand le titre dépend des données (ticket 027).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SubScreen(
     @StringRes titleRes: Int,
@@ -45,20 +58,7 @@ fun SubScreen(
     val dismissKeyboard = rememberDismissKeyboard()
     Scaffold(
         contentWindowInsets = WindowInsets(0),
-        topBar = {
-            TopAppBar(
-                windowInsets = WindowInsets(0),
-                title = { Text(title ?: stringResource(titleRes)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            painterResource(R.drawable.ic_arrow_back),
-                            contentDescription = stringResource(R.string.navigate_back)
-                        )
-                    }
-                }
-            )
-        },
+        topBar = { SubScreenTopBar(title ?: stringResource(titleRes), onBack) },
         bottomBar = bottomBar,
         snackbarHost = { snackbar?.let { SnackbarHost(it) } }
     ) { padding ->
@@ -66,7 +66,7 @@ fun SubScreen(
             Column(
                 Modifier
                     .fillMaxSize()
-                    // BUG-055 : appui hors d'un champ ⇒ clavier fermé (il masque la barre d'onglets).
+                    // BUG-055 : appui hors d'un champ ⇒ clavier fermé (il peut masquer l'action du bas).
                     .onTapOutside(dismissKeyboard)
                     // BUG-018 : le contenu rétrécit au-dessus du clavier, donc le champ saisi défile en vue.
                     // consumeWindowInsets(padding) : quand la barre du bas suit déjà le clavier (écrans du 010),
@@ -74,10 +74,57 @@ fun SubScreen(
                     .consumeWindowInsets(padding)
                     .imePadding()
                     .verticalScroll(scrollState)
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = FuelDimens.screenMargin)
             ) {
                 content()
             }
+        }
+    }
+}
+
+/**
+ * Barre du haut de J (§1.5) : 56 dp de haut, bouton retour de 44 dp dans une cible de 48, titre en `titleMedium`
+ * qui passe à la ligne plutôt que d'être coupé (police à 200 %).
+ */
+@Composable
+private fun SubScreenTopBar(title: String, onBack: () -> Unit) {
+    val palette = LocalFuelPalette.current
+    val backLabel = stringResource(R.string.navigate_back)
+    Surface(color = palette.background, contentColor = palette.onSurface) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = FuelDimens.topBarHeight)
+                .padding(horizontal = FuelDimens.gridUnit)
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(FuelDimens.minTouchTarget)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        // Voile d'appui de 44 dp (bouton), dans la cible de 48.
+                        indication = ripple(bounded = false, radius = FuelDimens.backButton / 2),
+                        role = Role.Button,
+                        onClick = onBack
+                    )
+                    .semantics { contentDescription = backLabel }
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_arrow_back),
+                    contentDescription = null,
+                    modifier = Modifier.size(FuelDimens.icon)
+                )
+            }
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = FuelDimens.gridUnit, vertical = FuelDimens.gridUnit)
+                    .semantics { heading() }
+            )
         }
     }
 }

@@ -99,7 +99,7 @@ class HomeUpcomingScreenTest {
     ) {
         composeRule.setContent {
             FuelTheme {
-                HomeScreen(onNewSession = {}, planned = planned, upcoming = ui, actions = actions, today = today)
+                HomeScreen(planned = planned, upcoming = ui, actions = actions, today = today)
             }
         }
     }
@@ -213,7 +213,8 @@ class HomeUpcomingScreenTest {
         )
         composeRule.onNodeWithContentDescription("Sortie J+6", substring = true).performScrollTo().performClick()
         assertEquals(listOf("9"), opened.map { it.workout.id })
-        composeRule.onNodeWithContentDescription(text(R.string.navigate_back)).performScrollTo().performClick()
+        // Ticket 062 : la flèche est dans la barre du haut, hors de la zone défilante.
+        composeRule.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
         assertEquals(1, back)
     }
 
@@ -231,7 +232,6 @@ class HomeUpcomingScreenTest {
         show(UpcomingUi(available = true, connected = true, loading = true))
 
         composeRule.onNodeWithContentDescription(text(R.string.upcoming_loading)).assertExists()
-        composeRule.onNodeWithText(text(R.string.home_new_session)).assertHasClickAction()
     }
 
     @Test
@@ -239,8 +239,8 @@ class HomeUpcomingScreenTest {
         show(UpcomingUi(available = true, connected = true, loaded = true))
 
         composeRule.onNodeWithText(text(R.string.upcoming_empty)).assertIsDisplayed()
-        // Ticket 038, décision du porteur (30/11) : seul le bouton « Nouvelle séance » de fin d'accueil reste.
-        composeRule.onAllNodesWithText(text(R.string.home_new_session)).assertCountEquals(1)
+        // Ticket 038 puis 062 : pas de lien « Nouvelle séance » dans la semaine vide (le « + » de la barre suffit).
+        composeRule.onAllNodesWithText("Nouvelle séance").assertCountEquals(0)
     }
 
     @Test
@@ -290,7 +290,6 @@ class HomeUpcomingScreenTest {
         composeRule.onNodeWithText(text(R.string.upcoming_unauthorized)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.upcoming_check_key)).performClick()
         assertEquals(1, connect)
-        composeRule.onNodeWithText(text(R.string.home_new_session)).assertHasClickAction()
     }
 
     @Test

@@ -110,7 +110,7 @@ class PlannedStepsCaptureTest {
         val dark = mutableStateOf(false)
         composeRule.setContent {
             FuelTheme(darkTheme = dark.value) {
-                Surface { HomeScreen(onNewSession = {}, planned = planned, today = today, onStartSession = {}) }
+                Surface { HomeScreen(planned = planned, today = today, onStartSession = {}) }
             }
         }
         save("047-carte-etapes-clair.png")
@@ -124,7 +124,7 @@ class PlannedStepsCaptureTest {
     fun `step buttons on a 360 dp screen`() {
         composeRule.setContent {
             FuelTheme(darkTheme = false) {
-                Surface { HomeScreen(onNewSession = {}, planned = planned, today = today, onStartSession = {}) }
+                Surface { HomeScreen(planned = planned, today = today, onStartSession = {}) }
             }
         }
         save("047-carte-etapes-360dp.png")
@@ -136,7 +136,7 @@ class PlannedStepsCaptureTest {
     fun `step buttons on a 360 dp screen at 200 percent font size`() {
         composeRule.setContent {
             FuelTheme(darkTheme = false) {
-                Surface { HomeScreen(onNewSession = {}, planned = planned, today = today, onStartSession = {}) }
+                Surface { HomeScreen(planned = planned, today = today, onStartSession = {}) }
             }
         }
         save("047-carte-etapes-360dp-police-200.png")

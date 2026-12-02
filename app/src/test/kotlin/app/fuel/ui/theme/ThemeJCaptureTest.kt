@@ -136,7 +136,7 @@ class ThemeJCaptureTest {
             PlannedSession(session(2, "2026-12-02T12:15:00", 75, Sport.RUNNING, null), hasPlan = false)
         )
         captureAll("accueil") {
-            HomeScreen(onNewSession = {}, planned = planned, today = LocalDate.parse("2026-11-28"))
+            HomeScreen(planned = planned, today = LocalDate.parse("2026-11-28"))
         }
     }
 

@@ -7,14 +7,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import app.fuel.R
 import app.fuel.data.model.Sport
 import app.fuel.engine.IntensityLevel
-import app.fuel.feature.home.HomeScreen
-import app.fuel.feature.home.LONG_HOME_PLANNED
 import app.fuel.feature.home.UpcomingItem
 import app.fuel.feature.home.UpcomingUi
 import app.fuel.feature.home.UpcomingWeekScreen
@@ -37,8 +33,9 @@ import org.robolectric.annotation.Config
 
 /**
  * QA du ticket 020 (ENF-10 / ENF-11, niveau minimal) : écrans que `AccessibilityAuditTest` ne parcourt pas, audités en
- * thème clair puis sombre : menu « Ajouter » de l'accueil, planning de la semaine (Intervals.icu) et dialogues de
- * confirmation (modification et suppression d'une séance).
+ * thème clair puis sombre : planning de la semaine (Intervals.icu) et dialogues de confirmation (modification et
+ * suppression d'une séance). Le menu « Ajouter » de l'accueil a disparu au ticket 062 ; la barre flottante et son
+ * « + » sont audités sur les 4 écrans racines par `AccessibilityAuditTest`.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp")
@@ -70,13 +67,6 @@ class AccessibilityAuditExtraScreensTest {
                 .forEach { report += "[$screen, ${if (theme) "sombre" else "clair"}] $it" }
         }
         assertEquals(emptyList<String>(), report)
-    }
-
-    @Test
-    fun `add menu of the home screen passes the audit`() {
-        show { HomeScreen(onNewSession = {}, planned = LONG_HOME_PLANNED) }
-        composeRule.onNodeWithContentDescription(text(R.string.home_add)).performClick()
-        auditBothThemes("Menu « Ajouter »", text(R.string.home_add_session))
     }
 
     @Test

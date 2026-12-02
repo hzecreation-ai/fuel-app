@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Nouvelle séance, résultat, détail du calcul (ticket 010). Textes originaux. -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="fr">
-    <string name="home_new_session">Nouvelle séance</string>
 
     <string name="session_title">Nouvelle séance</string>
     <string name="session_sport">Sport</string>

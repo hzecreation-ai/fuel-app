@@ -1241,6 +1241,8 @@ Revue et QA du 30/11/2026 (une seule passe), tête de `feature/038-accueil-sans-
 - Appareil réel (S25) : fluidité du fondu 150 ms au défilement rapide, police système agrandie, geste de tirer pour rafraîchir. Robolectric ne rend pas l'animation.
 - Mode sombre des captures 038 (non demandé par le CA5).
 
+> Mise à jour du ticket 062 (01/12/2026) : tests **retirés**, fonction remplacée par décision du porteur (Q10 du 024, ADR 009 J4). Le bouton « Nouvelle séance » de fin d'accueil et le « + » contextuel (033, 038) n'existent plus : « Nouvelle séance » s'ouvre par le « + » de la barre flottante, visible sur les 4 écrans racines. Retirés : `HomeAddButtonTest`, `HomeAddButtonVisibilityTest`, `HomeAddButtonVisibilityQaTest` (QA-AR00 à QA-AR09), `HomeAddMenuCaptureTest`, `HomeAddButtonVisibilityCaptureTest`, et l'audit du menu « Ajouter » (`AccessibilityAuditExtraScreensTest`). Le « + » est couvert par `FuelAppTest`, `TabStackQaTest`, `NavigationShellTest` et `HomeLiveCardQaTest` ; il est audité avec les écrans racines (`AccessibilityAuditTest`). De même, la confirmation BUG-029 au changement d'onglet depuis un sous-écran (Q-TE8, Q-AC6 ci-dessous) est **retirée** : la barre n'existe plus sur les sous-écrans, la confirmation est inatteignable ; les scénarios sont réécrits (retour, puis changement d'onglet depuis la racine) dans `TabStackQaTest`, `ProductDuplicateNavigationTest`, `HomeRecordNavQaTest` et `FuelAppTest`.
+
 ## 24. Météo sur la fenêtre départ → fin (BUG-033) — CA1 à CA4
 
 Revue + QA du 30/11/2026, sur `fix/BUG-033-meteo-depart` (1129217), en une seule passe.
@@ -1569,7 +1571,7 @@ Stratégie : règle de statut testée au niveau données (`savedIntervalsSession
 | Q-TE5 | Destination : terminée ⇒ fiche, enregistrée ⇒ séance, sinon calcul ; « Tout voir » et liste de Nouvelle séance (ni doublon ni pré-remplissage) | `UpcomingDoneTest`, `IntervalsPickTest` | OK |
 | Q-TE6 | Accueil, vignette « Terminée » ⇒ fiche (`home/record/{id}`), onglet Accueil sélectionné, Historique non ; retour ⇒ vignette | `HomeRecordNavQaTest` (QA) | OK |
 | Q-TE7 | Onglet Accueil touché depuis la fiche ⇒ accueil, sans confirmation | `HomeRecordNavQaTest` (QA) | OK |
-| Q-TE8 | Ressenti ouvert depuis la fiche de l'accueil, note saisie, onglet Historique ⇒ confirmation BUG-029 ; « Annuler » garde le formulaire, « Continuer » ouvre l'Historique | `HomeRecordNavQaTest` (QA) | OK |
+| Q-TE8 | Ressenti ouvert depuis la fiche de l'accueil, note saisie, onglet Historique ⇒ confirmation BUG-029 ; « Annuler » garde le formulaire, « Continuer » ouvre l'Historique | `HomeRecordNavQaTest` (QA) | OK ; retiré au 062 (voir § 23) |
 | Q-TE9 | Séance supprimée depuis la fiche ouverte de l'accueil ⇒ toast « Séance supprimée », retour à l'accueil (onglet Accueil), vignette sans « Terminée » ni « Enregistrée » | `HomeRecordNavQaTest` (QA) | OK |
 | Q-TE10 | Séance terminée puis réimportée (deux séances pour le même événement) : la plus récente décide (« Enregistrée », puis « Terminée » une fois finie) ; suppression de l'ancienne sans effet | `HomeRecordNavQaTest` (QA) | OK |
 | Q-TE11 | Captures clair / sombre (accueil, « Tout voir », Nouvelle séance) | `UpcomingDoneCaptureTest` | générées et relues (pastille indigo lisible, « Enregistrée » en vert) |
@@ -1639,10 +1641,10 @@ Stratégie : navigation de bout en bout sur `MainScaffold` (Robolectric, source 
 |---|---|---|---|
 | Q-AC1 | Dupliquer (enregistrée, non modifiée, modifiée + dialogue), rotations, autres onglets, puis Accueil ⇒ accueil | `ProductDuplicateNavigationTest` (dév.) | OK |
 | Q-AC2 | Sous-écran de l'accueil quitté pour Produits ⇒ Accueil donne la racine dès le 1er appui | `ProductDuplicateNavigationTest` (dév.) | OK |
-| Q-AC3 | Historique → fiche → Accueil → Historique ⇒ fiche conservée (deux allers-retours) ; Historique retouché ⇒ liste | `TabStackQaTest` (QA) | OK |
-| Q-AC4 | Fiche de l'accueil (`home/record`, 045) → Historique → Accueil ⇒ racine, pas la fiche | `TabStackQaTest` (QA) | OK |
-| Q-AC5 | Réglages → Profil → Accueil → Réglages ⇒ profil restauré | `TabStackQaTest` (QA) | OK |
-| Q-AC6 | Accueil touché sur l'accueil ⇒ rien ; Accueil depuis la fiche de l'accueil ⇒ racine (BUG-029) | `TabStackQaTest`, `HomeRecordNavQaTest` | OK |
+| Q-AC3 | Historique → fiche → Accueil → Historique ⇒ fiche conservée (deux allers-retours) ; Historique retouché ⇒ liste | `TabStackQaTest` (QA) | OK ; réécrit au 062 : la fiche se ferme par le retour (pas de barre sur la fiche), la racine revient (§ 54) |
+| Q-AC4 | Fiche de l'accueil (`home/record`, 045) → Historique → Accueil ⇒ racine, pas la fiche | `TabStackQaTest` (QA) | OK ; réécrit au 062 (§ 54) |
+| Q-AC5 | Réglages → Profil → Accueil → Réglages ⇒ profil restauré | `TabStackQaTest` (QA) | OK ; réécrit au 062 : le profil se ferme par le retour ; état d'une racine gardé d'un onglet à l'autre : `NavigationShellQaTest` (§ 54) |
+| Q-AC6 | Accueil touché sur l'accueil ⇒ rien ; Accueil depuis la fiche de l'accueil ⇒ racine (BUG-029) | `TabStackQaTest`, `HomeRecordNavQaTest` | OK ; réécrit au 062 (voir § 23) |
 | Q-AC7 | `popIfCurrent` : éditeur au-dessus ⇒ fermé ; autre écran au-dessus ⇒ rien dépilé | `PopIfCurrentTest` (dév.) | OK |
 | Q-AC8 | Appui sur un texte ⇒ clavier fermé ; sur le champ ⇒ gardé | `SubScreenDismissKeyboardQaTest`, `DismissKeyboardTest` | OK |
 | Q-AC9 | Bouton, puce, ligne de choix, appui long : geste reçu, clavier gardé | `SubScreenDismissKeyboardQaTest` (QA) | OK |
@@ -2267,3 +2269,69 @@ Stratégie :
 - Remarques visuelles (captures, sans fiche) : à 200 %, les pictogrammes (coche, icône d'erreur, sport) gardent leur taille en dp et paraissent petits à côté du texte ; l'icône d'erreur est calée sur la première ligne. Dans le groupe de choix en plusieurs rangées, les coins suivent l'ordre des options, pas les rangées (une rangée peut finir par un coin intérieur). À regarder par le designer à l'adoption (065, 066).
 - Bande interactive : un jour **vide** n'est pas appuyable (hypothèse du développeur) alors que la décision du porteur au 064 dit « chaque jour doit offrir une cible d'au moins 48 dp » ; à confirmer par le porteur au 064. Sur un écran plus étroit que 360 dp, les cibles de 48 dp de deux jours voisins se chevauchent un peu (0,7 dp à 360 dp).
 - Comportement réel du clavier (affichage, champ gardé au-dessus du clavier), appui long au doigt et rendu sur le S25 : non vérifiés ici (aucun écran n'utilise encore ces composants ; à vérifier aux tickets d'écran).
+
+## 53. Kit J : boutons, paire d'actions, blocs, messages (058) — revue et QA
+
+Revue + QA en une passe le 01/12/2026, PR #75 (worktree détaché sur `feature/058-kit-actions-blocs-messages`). Stratégie :
+- règles pures (JVM, `KitRulesTest`) : rayons, tailles, animation d'appui, empilement de la paire, positions des groupes, contrastes AA de chaque variante en clair et en sombre ;
+- sémantique et cibles (Robolectric, `KitComposeTest`, `FloatingBottomActionTest`) ;
+- texte réel (Robolectric, **graphisme natif** obligatoire : sans lui, le texte n'est pas vraiment mesuré et un libellé de 160 caractères tient dans 56 dp) : `KitFontScaleTest` (200 %), `KitQaTest` et `KitFontScaleQaTest` (nouveaux, cas limites) ;
+- captures `docs/captures/058-kit-*.png` regardées (clair, sombre, 100 %, 200 %) ;
+- fusion d'essai avec `develop` (garde-fou 061) sans commit ; comparaison avec les branches 059 et 060.
+
+### 53.1 Cas de test
+
+| ID | Vérification | Moyen | Résultat (01/12/2026) |
+|---|---|---|---|
+| Q-058-1 | CA1 : composants paramétrés par le sens ; aucune couleur, taille de texte ni valeur système en dur dans les 9 fichiers du kit (seuls `Color.Transparent`, poids 1/2 et opacités 38 / 12 % nommées) | relecture, recherche `Color(0x`, `.sp`, `\d+.dp` | OK |
+| Q-058-2 | CA2 : toute cible du catalogue ≥ 48 dp (clair et sombre) ; rôle bouton, libellé, état désactivé ; pastille lue par son mot, non cliquable | `KitComposeTest` | OK |
+| Q-058-3 | CA2 : libellés vides (bouton, pastille, paire) sans plantage, cible 48 et pastille 28 gardées | `KitQaTest` | OK |
+| Q-058-4 | CA3 : 200 %, 360 dp : aucun texte du catalogue tronqué, débordant ou coupé dans un mot ; paire en colonne, principal en bas, ≥ 56 dp | `KitFontScaleTest` | OK |
+| Q-058-5 | CA3 : paire **moyenne** empilée (passe à 56 dp), paire sans secondaire, bandeau d'erreur, état vide et pastilles longues à 200 % | `KitFontScaleQaTest` | OK |
+| Q-058-6 | §2 `SectionHeader` à 200 % : lien sous un titre long, cible 48 | `KitFontScaleQaTest` | OK ; lien décalé de 12 dp → **BUG-108** |
+| Q-058-7 | Textes très longs (≈ 160 caractères) dans bouton, bandeau, pastille, bloc d'info, ligne avec élément de fin, clair et sombre : grandissent en hauteur, aucune ellipse | `KitQaTest` | OK |
+| Q-058-8 | CA4 : chargement : même largeur, non cliquable, état et indicateur annoncés ; dans une paire : principal bloqué, secondaire utilisable, partage 1/3 – 2/3 gardé | `KitComposeTest`, `KitQaTest` | OK |
+| Q-058-9 | CA5 : dernier élément d'une `LazyColumn` / colonne défilante au-dessus du dégradé ; champ amené à l'écran au-dessus de l'action, clavier fermé ou ouvert ; paire empilée en sombre | `FloatingBottomActionTest`, `KitQaTest` | OK |
+| Q-058-10 | CA6 : appui 150 ms, `snap` à l'échelle 0 ; `ANIMATOR_DURATION_SCALE` lu ; appui sur une moitié de paire : aucune largeur ne change (§1.7) | `KitRulesTest`, `KitComposeTest`, `KitQaTest` | OK (rendu animé sur appareil non regardé) |
+| Q-058-11 | CA7 : `SectionHeader(@StringRes)` gardé, titres « titre », tests « À propos » et méthode verts | suite complète | OK |
+| Q-058-12 | CA8 : 12 captures (3 pages × clair / sombre × 100 / 200 %) | lecture des images | OK (indicateur de chargement figé en « , » sous Robolectric, attendu) |
+| Q-058-13 | Contrastes AA : chaque variante de bouton, pastille, bloc, bandeau, clair et sombre | `KitRulesTest` | OK |
+| Q-058-14 | Lignes fantômes : 0, 1 et 7 lignes, annonce « Chargement en cours » | `KitQaTest` | OK |
+| Q-058-15 | Ligne et pied d'action désactivés : aucun appel | `KitQaTest` | OK |
+| Q-058-16 | Bandeau sans « Réessayer », état vide sans action : aucun élément cliquable | `KitQaTest` | OK |
+| Q-058-17 | Fusion d'essai avec `develop` (061) : compile, `VisualTokensGuard*` et kit verts (le garde-fou ne lit que `feature/`) | Gradle, fusion annulée | OK |
+| Q-058-18 | Doublons avec 059 / 060 : aucune collision de noms ; 5 pictogrammes et l'opacité 38 % en double ; `SegmentedItem(selected)` ≠ `ChoiceGroup` (liste vs choix unique) | comparaison des branches | **BUG-109** |
+| Q-058-19 | Tutoiement, aucune mention d'IA, aucune dépendance ajoutée | lecture | OK |
+| Q-058-20 | `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` | Gradle | OK (voir 53.2) |
+
+### 53.2 Mesures et non vérifié
+- Suite complète verte : appli 1 155 tests (65 ignorés : captures sans `FUEL_CAPTURES_DIR`), données 158 (1 ignoré), moteur 439 ; 0 échec. Lint : 5 avertissements préexistants, aucun dans `ui/components`.
+- Non vérifié : animation d'appui et anneau de chargement sur appareil ; réglage « Supprimer les animations » sur le S25 (lecture du réglage testée sous Robolectric seulement) ; encart clavier réel (le test force `imeVisible`).
+## 54. Coque J : barre flottante, « + », barre masquée sur les détails (062) — revue et QA
+
+Revue + QA du 01/12/2026 (une seule passe), tête `4c2988f` de `feature/062-coque-navigation-barre-flottante`. Stratégie : navigation de bout en bout sur `MainScaffold` (Robolectric, 360 × 640 et 411 × 891), rendu natif du texte (`GraphicsMode.NATIVE`) pour les cas de police à 200 %, mutation à la main des points sensibles (plafond de police de la barre).
+
+Tests retirés ou réécrits (raison vérifiée) : les tests du bouton « Nouvelle séance » et du « + » contextuel (033, 038) testaient une fonction supprimée par décision du porteur (Q10) ; la confirmation BUG-029 au changement d'onglet est inatteignable (aucune barre sur un sous-écran, prouvé par `NavigationShellTest` CA1). Les scénarios BUG-055 sont gardés sous leur nouvelle forme (retour pendant l'écriture de la copie, `popIfCurrent` : la liste reste affichée ; l'accueil n'est jamais restauré ; les autres onglets gardent leur racine). Aucun comportement utile perdu, hormis la protection de saisie au changement d'onglet de Nouvelle séance, Modifier la séance et Ressenti (voir Q-062-6).
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-062-1 | CA1, CA6 : barre sur les 4 racines, absente de 18 écrans (Nouvelle séance, ravito, horaires, séance prête, fiche, ressenti, éditeur, 7 sous-écrans des réglages) | `NavigationShellTest` (dév.) | OK |
+| Q-062-2 | CA2 : bas du dernier élément ≤ haut de la barre après défilement complet, 4 racines | `NavigationShellTest` (dév.) | OK |
+| Q-062-3 | CA3 : « + » Accueil, Historique, Réglages ⇒ Nouvelle séance, retour ⇒ onglet d'origine ; Produits ⇒ choix du type ⇒ éditeur, pas de réouverture au retour | `FuelAppTest`, `TabStackQaTest`, `NavigationShellTest` | OK |
+| Q-062-4 | CA4 : libellés inchangés, état sélectionné (rôle onglet), libellé gras + indicateur, cibles ≥ 48 dp, « + » ≥ 48 dp, description « Nouveau produit » | `NavigationShellTest` (dév.), lecture | OK |
+| Q-062-5 | CA5 : retour protégé sur profil, ravito, horaires, éditeur de produit (aussi après rotation) | `ProfileScreenTest`, `FuelingResetQaTest`, `ScheduleBackProtectionTest`, `ProductDuplicateNavigationTest` | OK |
+| Q-062-6 | CA5 : Nouvelle séance, Modifier la séance, Ressenti | `HomeRecordNavQaTest` (retour du ressenti ⇒ fermé sans enregistrer) | **non protégés au retour** (comme avant le 062) ; seule la confirmation au changement d'onglet les protégeait, elle disparaît avec la barre. À trancher par le PO (ticket à part) |
+| Q-062-7 | CA7 : barre du haut de J sur tous les sous-écrans (dont « Tout voir »), flèche « Retour » | `NavigationShellTest`, `TabStackQaTest`, lecture de `SubScreen.kt` et `UpcomingTiles.kt` | OK |
+| QA-NS01 | Police 200 %, 360 dp : barre entière dans l'écran, 4 libellés sur une ligne sans coupure, cibles ≥ 48 dp ; plafond 130 % retiré à la main ⇒ le test échoue (« Accueil coupé ») | `NavigationShellQaTest` (QA) | OK |
+| QA-NS02 | Barre du haut à 200 % avec un titre long : passe à la ligne sans coupure, flèche ≥ 48 dp, aucune barre d'onglets | `NavigationShellQaTest` (QA) | OK |
+| QA-NS03 | « + » de Produits appuyé, « Annuler », rappuyé (×2) : le choix se rouvre ; Accueil puis Produits : pas de réouverture | `NavigationShellQaTest` (QA) | OK |
+| QA-NS04 | Filtre « 1 an » de l'Historique gardé après Produits puis après Accueil (`saveState` des racines) | `NavigationShellQaTest` (QA) | OK |
+| QA-NS05 | « + » depuis Historique, retour ⇒ Historique, retour ⇒ Accueil (destination de départ) | `NavigationShellQaTest` (QA) | OK |
+| Q-062-8 | Fusion d'essai avec `develop` (061 fusionné) : sans conflit ; garde-fou 061 (`VisualTokensGuard*`) vert sur la fusion. Fusion d'essai avec 058, 059, 060 : sans conflit textuel | git, Gradle | OK |
+| Q-062-9 | Lint : ressource `ic_session` devenue inutilisée (menu « Ajouter » supprimé) | lint | corrigé en QA (fichier supprimé) |
+| Q-062-10 | Tutoiement, textes (« Nouveau produit », « Retour », « Ajouter »), aucune mention d'IA | lecture | OK |
+
+### 54.1 Non vérifié, à suivre
+- S25 : ombre de la pilule en clair (`#F1F2EE` sur `#F4F5F0`, Robolectric ne dessine pas l'ombre : sur les captures la pilule se distingue à peine), zone de gestes, retour système, fluidité. Accord du porteur à noter dans la fiche.
+- Élément de liste racine amené au plus juste (`performScrollTo`, accessibilité) : il peut finir sous la barre ; sans effet au doigt (hypothèse de la fiche, acceptée).
+- Intégration du 058 (`FloatingBottomAction` dans l'emplacement `bottomBar` de `SubScreen`) : `FloatingBottomAction` applique `navigationBars ∪ ime` alors que `MainScaffold` consomme déjà les encarts et que le contenu de `SubScreen` applique `imePadding` : à vérifier au ticket qui les branche (double marge clavier possible).

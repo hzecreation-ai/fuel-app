@@ -288,7 +288,6 @@ class FuelingScreenTest {
         composeRule.setContent {
             FuelTheme {
                 HomeScreen(
-                    onNewSession = {},
                     planned = listOf(PlannedSession(session, hasPlan = false)),
                     onCompose = { opened = it }
                 )

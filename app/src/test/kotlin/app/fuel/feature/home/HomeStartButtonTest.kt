@@ -57,7 +57,7 @@ class HomeStartButtonTest {
     private fun show(planned: List<PlannedSession>, today: LocalDate = day, onStart: (Long) -> Unit = {}) {
         composeRule.setContent {
             FuelTheme {
-                HomeScreen(onNewSession = {}, planned = planned, today = today, onStartSession = onStart)
+                HomeScreen(planned = planned, today = today, onStartSession = onStart)
             }
         }
     }

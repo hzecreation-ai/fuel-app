@@ -8,23 +8,15 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,9 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -109,6 +99,10 @@ import app.fuel.feature.settings.WatchHelpScreen
 import app.fuel.feature.settings.openAppNotificationSettings
 import app.fuel.reminders.ReminderNotifications
 import app.fuel.reminders.StartResult
+import app.fuel.ui.components.FloatingNavBar
+import app.fuel.ui.components.FloatingNavTab
+import app.fuel.ui.components.LocalBottomBarClearance
+import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.LiveSessionPalette
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
@@ -117,7 +111,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Onglets de la barre du bas (architecture §7). */
+/** Onglets de la barre flottante (architecture §7, ticket 062). */
 enum class TopLevelDestination(
     val route: String,
     @StringRes val labelRes: Int,
@@ -174,532 +168,526 @@ fun MainScaffold() {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    // BUG-029 : modifications non enregistrées signalées par les sous-écrans (clé : entrée de la pile).
-    val unsaved = remember { mutableMapOf<String, Boolean>() }
-    var pendingTab by rememberSaveable { mutableStateOf<TopLevelDestination?>(null) }
-    pendingTab?.let { tab ->
-        AlertDialog(
-            onDismissRequest = { pendingTab = null },
-            title = { Text(stringResource(R.string.leave_unsaved_title)) },
-            text = { Text(stringResource(R.string.leave_unsaved_text)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    pendingTab = null
-                    openTab(navController, tab, discard = true)
-                }) { Text(stringResource(R.string.leave_unsaved_continue)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingTab = null }) { Text(stringResource(R.string.leave_unsaved_cancel)) }
-            }
-        )
-    }
+    // Ticket 062 : « + » de l'onglet Produits ⇒ choix du type de produit, ouvert par la liste puis acquitté.
+    var productAddRequested by rememberSaveable { mutableStateOf(false) }
+    // ADR 009 J4 : la barre d'onglets n'existe que sur les 4 écrans racines ; ailleurs (sous-écrans, formulaires,
+    // séance en cours) on sort par la flèche ou le retour système. Plus de changement d'onglet depuis un sous-écran,
+    // donc plus de confirmation « modifications non enregistrées » à ce moment-là (BUG-029, retirée au 062).
+    val currentTab = TopLevelDestination.entries.firstOrNull { it.route == currentRoute }
 
     // Séance en cours (ticket 015) : plein écran sur fond noir, sans barre d'onglets.
     val liveScreen = currentRoute == LIVE_ROUTE
     Scaffold(
-        containerColor = if (liveScreen) LiveSessionPalette.background else MaterialTheme.colorScheme.background,
-        bottomBar = {
-            if (!liveScreen) {
-                NavigationBar {
-                    TopLevelDestination.entries.forEach { destination ->
-                        // Un sous-écran (« settings/profile ») garde son onglet sélectionné.
-                        val selected = currentRoute == destination.route ||
-                            currentRoute?.startsWith(destination.route + "/") == true
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = {
-                                // BUG-029 : modifications en cours ⇒ confirmation commune avant de changer d'écran.
-                                val entryId = navController.currentBackStackEntry?.id
-                                if (unsaved[entryId] == true) {
-                                    pendingTab = destination
-                                } else {
-                                    openTab(navController, destination, discard = false)
-                                }
-                            },
-                            // Le libellé de l'onglet suffit à TalkBack : l'icône est décorative.
-                            icon = { Icon(painterResource(destination.iconRes), contentDescription = null) },
-                            label = { Text(stringResource(destination.labelRes)) }
-                        )
-                    }
-                }
-            }
-        }
+        containerColor = if (liveScreen) LiveSessionPalette.background else MaterialTheme.colorScheme.background
     ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = TopLevelDestination.HOME.route,
-            // consumeWindowInsets : les sous-écrans qui suivent le clavier (imePadding) ne recomptent pas la barre
-            // d'onglets déjà appliquée ici.
-            modifier = Modifier
+        Box(
+            Modifier
                 .padding(innerPadding)
+                // consumeWindowInsets : les sous-écrans qui suivent le clavier (imePadding) ne recomptent pas les
+                // marges système déjà appliquées ici.
                 .consumeWindowInsets(innerPadding)
         ) {
-            TopLevelDestination.entries.forEach { destination ->
-                composable(destination.route) {
-                    if (destination == TopLevelDestination.SETTINGS) {
-                        SettingsScreen(
-                            onOpenProfile = { navController.navigate(SETTINGS_PROFILE_ROUTE) },
-                            onOpenIntervals = { navController.navigate(SETTINGS_INTERVALS_ROUTE) },
-                            onOpenAbout = { navController.navigate(SETTINGS_ABOUT_ROUTE) },
-                            onOpenReminders = { navController.navigate(SETTINGS_REMINDERS_ROUTE) },
-                            onOpenWatchHelp = { navController.navigate(SETTINGS_WATCH_ROUTE) },
-                            onOpenData = { navController.navigate(SETTINGS_DATA_ROUTE) },
-                            onOpenMethod = { navController.navigate(SETTINGS_METHOD_ROUTE) }
-                        )
-                    } else if (destination == TopLevelDestination.HOME) {
-                        val home: HomeViewModel = viewModel(factory = homeViewModelFactory(appContainer()))
-                        val planned by home.planned.collectAsStateWithLifecycle()
-                        val templates by home.templates.collectAsStateWithLifecycle()
-                        val active by home.active.collectAsStateWithLifecycle()
-                        val upcoming by home.upcoming.collectAsStateWithLifecycle()
-                        // CA6 : ouverture de l'accueil et retour au premier plan (requête limitée à 1 par minute).
-                        LifecycleEventEffect(Lifecycle.Event.ON_START) { home.onStart() }
+            NavHost(
+                navController = navController,
+                startDestination = TopLevelDestination.HOME.route,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                TopLevelDestination.entries.forEach { destination ->
+                    composable(destination.route) {
+                        RootScreen {
+                            if (destination == TopLevelDestination.SETTINGS) {
+                                SettingsScreen(
+                                    onOpenProfile = { navController.navigate(SETTINGS_PROFILE_ROUTE) },
+                                    onOpenIntervals = { navController.navigate(SETTINGS_INTERVALS_ROUTE) },
+                                    onOpenAbout = { navController.navigate(SETTINGS_ABOUT_ROUTE) },
+                                    onOpenReminders = { navController.navigate(SETTINGS_REMINDERS_ROUTE) },
+                                    onOpenWatchHelp = { navController.navigate(SETTINGS_WATCH_ROUTE) },
+                                    onOpenData = { navController.navigate(SETTINGS_DATA_ROUTE) },
+                                    onOpenMethod = { navController.navigate(SETTINGS_METHOD_ROUTE) }
+                                )
+                            } else if (destination == TopLevelDestination.HOME) {
+                                val home: HomeViewModel = viewModel(factory = homeViewModelFactory(appContainer()))
+                                val planned by home.planned.collectAsStateWithLifecycle()
+                                val templates by home.templates.collectAsStateWithLifecycle()
+                                val active by home.active.collectAsStateWithLifecycle()
+                                val upcoming by home.upcoming.collectAsStateWithLifecycle()
+                                // CA6 : ouverture de l'accueil et retour au premier plan (requête limitée à 1 par minute).
+                                LifecycleEventEffect(Lifecycle.Event.ON_START) { home.onStart() }
+                                val context = LocalContext.current
+                                val deletedMessage = stringResource(R.string.session_deleted)
+                                HomeScreen(
+                                    upcoming = upcoming,
+                                    actions = HomeActions(
+                                        onOpen = { item -> navController.navigate(upcomingRoute(item)) },
+                                        onRefresh = home::refresh,
+                                        // Ticket 026 : « Tout voir » ⇒ planning de la semaine.
+                                        onSeeAll = { navController.navigate(HOME_WEEK_ROUTE) },
+                                        onConnect = { navController.navigate(SETTINGS_INTERVALS_ROUTE) }
+                                    ),
+                                    planned = planned,
+                                    onCompose = { id -> navController.navigate(fuelingRoute(id)) },
+                                    onSchedule = { id -> navController.navigate(scheduleRoute(id)) },
+                                    // Ticket 023 : « Modifier la séance ».
+                                    onEditSession = { id -> navController.navigate(editSessionRoute(id)) },
+                                    // Ticket 023, CA7 : « Supprimer » sur la carte, après confirmation.
+                                    onDeleteSession = { id ->
+                                        home.deletePlanned(id) {
+                                            Toast.makeText(context, deletedMessage, Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
+                                    // Ticket 015 : séance en cours en tête de l'accueil.
+                                    active = active,
+                                    onOpenLive = { id -> navController.navigate(liveRoute(id)) },
+                                    // Ticket 040 : « lecture » d'une carte prête (plan et horaires enregistrés) ⇒ écran Séance
+                                    // en cours en mode « prête », sans rien démarrer (décision du porteur du 30/11).
+                                    onStartSession = { id -> navController.navigate(liveRoute(id)) },
+                                    templates = templates,
+                                    // RAV-2 CA3 : séance pré-remplie (sport, durée) ; le modèle remplit ensuite le plan.
+                                    onNewSessionFromTemplate = { template ->
+                                        navController.navigate(
+                                            newSessionRoute(
+                                                template.template.id,
+                                                template.template.sport,
+                                                template.template.durationMin
+                                            )
+                                        )
+                                    }
+                                )
+                            } else if (destination == TopLevelDestination.PRODUCTS) {
+                                val container = appContainer()
+                                val viewModel: ProductListViewModel = viewModel(
+                                    factory = viewModelFactory {
+                                        initializer { ProductListViewModel(container.data.productRepository) }
+                                    }
+                                )
+                                ProductListRoute(
+                                    viewModel,
+                                    // Ticket 029, CA3 : type choisi d'abord, création à partir du modèle de ce type.
+                                    onAdd = { type, model ->
+                                        navController.navigate(
+                                            productEditorRoute(copyFrom = model?.id ?: NO_PRODUCT, type = type)
+                                        )
+                                    },
+                                    onOpen = { product ->
+                                        // Un produit générique ne se modifie pas : on en crée une copie (ticket 012).
+                                        navController.navigate(
+                                            if (product.isBuiltIn) {
+                                                productEditorRoute(copyFrom = product.id)
+                                            } else {
+                                                productEditorRoute(id = product.id)
+                                            }
+                                        )
+                                    },
+                                    // Ticket 062 : « + » de la barre dans l'onglet Produits ⇒ choix du type.
+                                    typeChoiceRequested = productAddRequested,
+                                    onTypeChoiceHandled = { productAddRequested = false }
+                                )
+                            } else {
+                                // Ticket 016 : historique filtrable (HIS-3), fiche d'une séance au toucher.
+                                val container = appContainer()
+                                val viewModel: HistoryViewModel = viewModel(
+                                    factory = viewModelFactory {
+                                        initializer {
+                                            HistoryViewModel(
+                                                container.data.sessionRepository,
+                                                container.data.profileRepository,
+                                                // Filtres conservés si le système tue le processus.
+                                                savedState = createSavedStateHandle()
+                                            )
+                                        }
+                                    }
+                                )
+                                HistoryRoute(viewModel, onOpen = { id -> navController.navigate(recordRoute(id)) })
+                            }
+                        }
+                    }
+                }
+                // Fiche d'une séance (ticket 016) : depuis l'historique, et depuis l'accueil pour une séance Intervals.icu
+                // terminée (ticket 045, CA3 : même page, l'onglet Accueil reste sélectionné).
+                recordScreens(navController, RECORD_BASE)
+                recordScreens(navController, HOME_RECORD_BASE)
+                composable(SETTINGS_PROFILE_ROUTE) { entry ->
+                    val container = appContainer()
+                    val viewModel: ProfileViewModel = viewModel(
+                        factory = viewModelFactory {
+                            initializer { ProfileViewModel(container.data.profileRepository) }
+                        }
+                    )
+                    ProfileRoute(viewModel, onBack = { navController.popBackStack() })
+                }
+                composable(
+                    NEW_SESSION_ROUTE,
+                    arguments = listOf(
+                        navArgument(ARG_TEMPLATE) {
+                            type = NavType.LongType
+                            defaultValue = NO_TEMPLATE
+                        },
+                        navArgument(ARG_SPORT) {
+                            type = NavType.StringType
+                            defaultValue = ""
+                        },
+                        navArgument(ARG_DURATION) {
+                            type = NavType.IntType
+                            defaultValue = -1
+                        },
+                        navArgument(ARG_INTERVALS) {
+                            type = NavType.StringType
+                            defaultValue = ""
+                        }
+                    )
+                ) { entry ->
+                    val container = appContainer()
+                    val templateId = entry.arguments?.getLong(ARG_TEMPLATE)?.takeIf { it != NO_TEMPLATE }
+                    // Ticket 022 : séance choisie sur l'accueil (id de l'événement seulement, lu dans le cache mémoire).
+                    val intervalsId = entry.arguments?.getString(ARG_INTERVALS)?.takeIf { it.isNotEmpty() }
+                    val intervalsWorkout = intervalsId?.let { container.upcomingWorkouts.find(it) }
+                    // Séance absente du cache (liste vidée, déconnexion) et parcours non restauré : retour à l'accueil
+                    // avec un message, plutôt qu'un formulaire vide.
+                    if (intervalsId != null && intervalsWorkout == null &&
+                        !entry.savedStateHandle.contains(NEW_SESSION_FORM_KEY)
+                    ) {
                         val context = LocalContext.current
-                        val deletedMessage = stringResource(R.string.session_deleted)
-                        HomeScreen(
-                            upcoming = upcoming,
-                            actions = HomeActions(
-                                onOpen = { item -> navController.navigate(upcomingRoute(item)) },
-                                onRefresh = home::refresh,
-                                // Ticket 026 : « Tout voir » ⇒ planning de la semaine.
-                                onSeeAll = { navController.navigate(HOME_WEEK_ROUTE) },
-                                onConnect = { navController.navigate(SETTINGS_INTERVALS_ROUTE) }
-                            ),
-                            onNewSession = { navController.navigate(NEW_SESSION_BASE) },
-                            planned = planned,
-                            onCompose = { id -> navController.navigate(fuelingRoute(id)) },
-                            onSchedule = { id -> navController.navigate(scheduleRoute(id)) },
-                            // Ticket 023 : « Modifier la séance ».
-                            onEditSession = { id -> navController.navigate(editSessionRoute(id)) },
-                            // Ticket 023, CA7 : « Supprimer » sur la carte, après confirmation.
-                            onDeleteSession = { id ->
-                                home.deletePlanned(id) {
-                                    Toast.makeText(context, deletedMessage, Toast.LENGTH_SHORT).show()
-                                }
-                            },
-                            // Ticket 015 : séance en cours en tête de l'accueil.
-                            active = active,
-                            onOpenLive = { id -> navController.navigate(liveRoute(id)) },
-                            // Ticket 040 : « lecture » d'une carte prête (plan et horaires enregistrés) ⇒ écran Séance
-                            // en cours en mode « prête », sans rien démarrer (décision du porteur du 30/11).
-                            onStartSession = { id -> navController.navigate(liveRoute(id)) },
-                            templates = templates,
-                            // RAV-2 CA3 : séance pré-remplie (sport, durée) ; le modèle remplit ensuite le plan.
-                            onNewSessionFromTemplate = { template ->
-                                navController.navigate(
-                                    newSessionRoute(
-                                        template.template.id,
-                                        template.template.sport,
-                                        template.template.durationMin
-                                    )
+                        val message = stringResource(R.string.upcoming_not_found)
+                        LaunchedEffect(entry) {
+                            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                            navController.popBackStack()
+                        }
+                        return@composable
+                    }
+                    // Séance « à partir d'un modèle » (ticket 013) : sport et durée du modèle, modifiables.
+                    val prefill = templateId?.let {
+                        SessionPrefill(
+                            sport = entry.arguments?.getString(ARG_SPORT)
+                                ?.let { name -> Sport.entries.firstOrNull { it.name == name } },
+                            durationMinutes = entry.arguments?.getInt(ARG_DURATION)?.takeIf { it > 0 }
+                        )
+                    }
+                    val viewModel: NewSessionViewModel = viewModel(
+                        factory = viewModelFactory {
+                            initializer {
+                                NewSessionViewModel(
+                                    profileRepository = container.data.profileRepository,
+                                    sessionRepository = container.data.sessionRepository,
+                                    // Saisie et étape conservées si le système tue le processus (R4).
+                                    savedState = createSavedStateHandle(),
+                                    // Ticket 011 : bouton « Récupérer la météo ».
+                                    weatherProvider = container.weatherProvider,
+                                    locationProvider = container.locationProvider,
+                                    // Ticket 018 : « Choisir une séance Intervals.icu », liste partagée avec l'accueil
+                                    // (même cache mémoire, ticket 036).
+                                    upcomingWorkouts = container.upcomingWorkouts,
+                                    prefill = prefill,
+                                    intervalsWorkout = intervalsWorkout,
+                                    precalculator = container.sessionPrecalculator
                                 )
                             }
-                        )
-                    } else if (destination == TopLevelDestination.PRODUCTS) {
-                        val container = appContainer()
-                        val viewModel: ProductListViewModel = viewModel(
-                            factory = viewModelFactory {
-                                initializer { ProductListViewModel(container.data.productRepository) }
+                        }
+                    )
+                    NewSessionRoute(
+                        viewModel,
+                        onExit = { navController.popBackStack() },
+                        // Ticket 013 : « Composer le ravito » une fois la séance enregistrée (le modèle éventuel suit).
+                        onCompose = { sessionId ->
+                            navController.navigate(fuelingRoute(sessionId, templateId)) {
+                                popUpTo(NEW_SESSION_ROUTE) { inclusive = true }
                             }
-                        )
-                        ProductListRoute(
-                            viewModel,
-                            // Ticket 029, CA3 : type choisi d'abord, création à partir du modèle de ce type.
-                            onAdd = { type, model ->
-                                navController.navigate(
-                                    productEditorRoute(copyFrom = model?.id ?: NO_PRODUCT, type = type)
+                        },
+                        // Ticket 036, CA2 : séance Intervals.icu déjà enregistrée ⇒ elle s'ouvre (comme sur l'accueil),
+                        // pas de doublon ; le retour ramène à la liste.
+                        onOpenSaved = { sessionId -> navController.navigate(fuelingRoute(sessionId)) },
+                        // Ticket 045, CA3 : séance terminée ⇒ sa fiche, comme depuis l'historique.
+                        onOpenRecord = { sessionId -> navController.navigate(homeRecordRoute(sessionId)) },
+                        onConnect = { navController.navigate(SETTINGS_INTERVALS_ROUTE) }
+                    )
+                }
+                composable(
+                    EDIT_SESSION_ROUTE,
+                    arguments = listOf(navArgument(ARG_SESSION_ID) { type = NavType.LongType })
+                ) { entry ->
+                    val container = appContainer()
+                    val sessionId = entry.arguments?.getLong(ARG_SESSION_ID) ?: 0L
+                    val viewModel: NewSessionViewModel = viewModel(
+                        factory = viewModelFactory {
+                            initializer {
+                                NewSessionViewModel(
+                                    profileRepository = container.data.profileRepository,
+                                    sessionRepository = container.data.sessionRepository,
+                                    // Saisie et étape conservées si le système tue le processus (R4).
+                                    savedState = createSavedStateHandle(),
+                                    weatherProvider = container.weatherProvider,
+                                    locationProvider = container.locationProvider,
+                                    // Ticket 023 : séance enregistrée à modifier (pas de choix Intervals.icu ici).
+                                    editSessionId = sessionId
                                 )
-                            },
-                            onOpen = { product ->
-                                // Un produit générique ne se modifie pas : on en crée une copie (ticket 012).
-                                navController.navigate(
-                                    if (product.isBuiltIn) {
-                                        productEditorRoute(copyFrom = product.id)
-                                    } else {
-                                        productEditorRoute(id = product.id)
+                            }
+                        }
+                    )
+                    val context = LocalContext.current
+                    val deletedMessage = stringResource(R.string.session_deleted)
+                    NewSessionRoute(
+                        viewModel,
+                        onExit = { navController.popBackStack() },
+                        onCompose = { id ->
+                            navController.navigate(fuelingRoute(id)) {
+                                popUpTo(EDIT_SESSION_ROUTE) { inclusive = true }
+                            }
+                        },
+                        onDeleted = {
+                            Toast.makeText(context, deletedMessage, Toast.LENGTH_SHORT).show()
+                            navController.popBackStack()
+                        }
+                    )
+                }
+                composable(
+                    PRODUCT_EDITOR_ROUTE,
+                    arguments = listOf(
+                        navArgument(ARG_PRODUCT_ID) {
+                            type = NavType.LongType
+                            defaultValue = NO_PRODUCT
+                        },
+                        navArgument(ARG_COPY_FROM) {
+                            type = NavType.LongType
+                            defaultValue = NO_PRODUCT
+                        },
+                        navArgument(ARG_PRODUCT_TYPE) {
+                            type = NavType.StringType
+                            nullable = true
+                            defaultValue = null
+                        }
+                    )
+                ) { entry ->
+                    val container = appContainer()
+                    val productId = entry.arguments?.getLong(ARG_PRODUCT_ID)?.takeIf { it != NO_PRODUCT }
+                    val copyFrom = entry.arguments?.getLong(ARG_COPY_FROM)?.takeIf { it != NO_PRODUCT }
+                    val productType = entry.arguments?.getString(ARG_PRODUCT_TYPE)
+                        ?.let { name -> ProductType.entries.firstOrNull { it.name == name } }
+                    val viewModel: ProductEditorViewModel = viewModel(
+                        factory = viewModelFactory {
+                            initializer {
+                                ProductEditorViewModel(
+                                    repository = container.data.productRepository,
+                                    productId = productId,
+                                    copyFromId = copyFrom,
+                                    // Saisie conservée si le système tue le processus (revue 012, point 1).
+                                    savedState = createSavedStateHandle(),
+                                    initialType = productType
+                                )
+                            }
+                        }
+                    )
+                    ProductEditorRoute(
+                        viewModel,
+                        // BUG-055 : l'enregistrement peut finir après un changement d'onglet (éditeur encore composé
+                        // pendant la transition) : on ne dépile que si l'éditeur est encore l'écran affiché.
+                        onExit = { navController.popIfCurrent(entry) }
+                    )
+                }
+                composable(
+                    FUELING_ROUTE,
+                    arguments = listOf(
+                        navArgument(ARG_SESSION_ID) { type = NavType.LongType },
+                        navArgument(ARG_TEMPLATE) {
+                            type = NavType.LongType
+                            defaultValue = NO_TEMPLATE
+                        }
+                    )
+                ) { entry ->
+                    val container = appContainer()
+                    val sessionId = entry.arguments?.getLong(ARG_SESSION_ID) ?: 0L
+                    val templateId = entry.arguments?.getLong(ARG_TEMPLATE)?.takeIf { it != NO_TEMPLATE }
+                    val viewModel: FuelingViewModel = viewModel(
+                        factory = viewModelFactory {
+                            initializer {
+                                FuelingViewModel(
+                                    sessionId = sessionId,
+                                    sessionRepository = container.data.sessionRepository,
+                                    productRepository = container.data.productRepository,
+                                    templateRepository = container.data.planTemplateRepository,
+                                    // Plan en cours conservé si le système tue le processus.
+                                    savedState = createSavedStateHandle(),
+                                    initialTemplateId = templateId
+                                )
+                            }
+                        }
+                    )
+                    FuelingRoute(
+                        viewModel,
+                        onExit = { navController.popBackStack() },
+                        onSchedule = { navController.navigate(scheduleRoute(sessionId)) },
+                        // Ticket 029, CA5 : premier produit créé depuis la composition ; on y revient ensuite.
+                        onCreateProduct = { type, model ->
+                            navController.navigate(productEditorRoute(copyFrom = model?.id ?: NO_PRODUCT, type = type))
+                        }
+                    )
+                }
+                composable(
+                    SCHEDULE_ROUTE,
+                    arguments = listOf(navArgument(ARG_SESSION_ID) { type = NavType.LongType })
+                ) { entry ->
+                    val container = appContainer()
+                    val sessionId = entry.arguments?.getLong(ARG_SESSION_ID) ?: 0L
+                    val viewModel: ScheduleViewModel = viewModel(
+                        factory = viewModelFactory {
+                            initializer {
+                                ScheduleViewModel(
+                                    sessionId = sessionId,
+                                    sessionRepository = container.data.sessionRepository,
+                                    profileRepository = container.data.profileRepository,
+                                    // Échéancier en cours conservé si le système tue le processus.
+                                    savedState = createSavedStateHandle()
+                                )
+                            }
+                        }
+                    )
+                    // Ticket 015 : « Démarrer la séance » lance les rappels puis ouvre la séance en cours.
+                    val startSession = rememberStartSession(container, navController)
+                    ScheduleRoute(viewModel, onExit = {
+                        navController.popBackStack()
+                    }, onStart = { startSession(sessionId) })
+                }
+                composable(SETTINGS_INTERVALS_ROUTE) {
+                    val container = appContainer()
+                    val viewModel: IntervalsSettingsViewModel = viewModel(
+                        factory = viewModelFactory {
+                            initializer {
+                                IntervalsSettingsViewModel(
+                                    container.data.intervalsAccount,
+                                    container.intervalsConnectionTester
+                                )
+                            }
+                        }
+                    )
+                    IntervalsSettingsRoute(viewModel, onBack = { navController.popBackStack() })
+                }
+                composable(SETTINGS_DATA_ROUTE) {
+                    // Ticket 017 : export / import (sélecteur système) et suppression totale.
+                    val container = appContainer()
+                    val resolver = LocalContext.current.applicationContext.contentResolver
+                    val viewModel: DataSettingsViewModel = viewModel(
+                        factory = viewModelFactory {
+                            initializer {
+                                DataSettingsViewModel(container.dataManagement, ContentResolverFiles(resolver))
+                            }
+                        }
+                    )
+                    DataSettingsRoute(viewModel, onBack = { navController.popBackStack() })
+                }
+                composable(SETTINGS_ABOUT_ROUTE) {
+                    AboutScreen(onBack = { navController.popBackStack() })
+                }
+                composable(SETTINGS_METHOD_ROUTE) {
+                    // Ticket 019 : « Comment c'est calculé » (INF-2).
+                    MethodScreen(onBack = { navController.popBackStack() })
+                }
+                composable(HOME_WEEK_ROUTE) { entry ->
+                    // Ticket 026 : même ViewModel (et même cache) que l'accueil, donc aucune requête de plus (CA3).
+                    val homeEntry = remember(entry) { navController.getBackStackEntry(TopLevelDestination.HOME.route) }
+                    val home: HomeViewModel = viewModel(homeEntry, factory = homeViewModelFactory(appContainer()))
+                    val upcoming by home.upcoming.collectAsStateWithLifecycle()
+                    UpcomingWeekScreen(
+                        ui = upcoming,
+                        today = LocalDate.now(),
+                        onOpen = { item -> navController.navigate(upcomingRoute(item)) },
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+                composable(
+                    LIVE_ROUTE,
+                    arguments = listOf(navArgument(ARG_SESSION_ID) { type = NavType.LongType })
+                ) { entry ->
+                    val container = appContainer()
+                    val context = LocalContext.current
+                    val sessionId = entry.arguments?.getLong(ARG_SESSION_ID) ?: 0L
+                    val viewModel: LiveSessionViewModel = viewModel(
+                        factory = viewModelFactory {
+                            initializer {
+                                LiveSessionViewModel(
+                                    sessionId = sessionId,
+                                    sessionRepository = container.data.sessionRepository,
+                                    profileRepository = container.data.profileRepository,
+                                    actions = container.liveSession,
+                                    backgroundErrors = container.backgroundErrors,
+                                    degraded = {
+                                        ReminderDiagnostics.read(
+                                            context.applicationContext,
+                                            container.liveSession.scheduler
+                                        )
+                                            .degraded
                                     }
                                 )
                             }
-                        )
-                    } else {
-                        // Ticket 016 : historique filtrable (HIS-3), fiche d'une séance au toucher.
-                        val container = appContainer()
-                        val viewModel: HistoryViewModel = viewModel(
-                            factory = viewModelFactory {
-                                initializer {
-                                    HistoryViewModel(
-                                        container.data.sessionRepository,
-                                        container.data.profileRepository,
-                                        // Filtres conservés si le système tue le processus.
-                                        savedState = createSavedStateHandle()
-                                    )
-                                }
+                        }
+                    )
+                    val startFromReady = rememberStartSession(container, navController, openOnStarted = false)
+                    LiveSessionRoute(
+                        viewModel,
+                        onBack = { navController.popBackStack() },
+                        // Liste des prises : écran des horaires, en lecture seule hors séance prévue (ticket 014).
+                        onOpenIntakes = { navController.navigate(scheduleRoute(sessionId)) },
+                        onCheckReminders = { navController.navigate(SETTINGS_REMINDERS_ROUTE) },
+                        // À l'arrêt : séance DONE, puis formulaire de ressenti ignorable (ticket 016).
+                        onFinished = { id ->
+                            navController.navigate(sessionDoneRoute(id)) {
+                                popUpTo(TopLevelDestination.HOME.route)
                             }
-                        )
-                        HistoryRoute(viewModel, onOpen = { id -> navController.navigate(recordRoute(id)) })
-                    }
-                }
-            }
-            // Fiche d'une séance (ticket 016) : depuis l'historique, et depuis l'accueil pour une séance Intervals.icu
-            // terminée (ticket 045, CA3 : même page, l'onglet Accueil reste sélectionné).
-            recordScreens(navController, unsaved, RECORD_BASE)
-            recordScreens(navController, unsaved, HOME_RECORD_BASE)
-            composable(SETTINGS_PROFILE_ROUTE) { entry ->
-                val container = appContainer()
-                val viewModel: ProfileViewModel = viewModel(
-                    factory = viewModelFactory { initializer { ProfileViewModel(container.data.profileRepository) } }
-                )
-                TrackUnsaved(entry.id, viewModel.state.collectAsStateWithLifecycle().value.hasUnsavedChanges, unsaved)
-                ProfileRoute(viewModel, onBack = { navController.popBackStack() })
-            }
-            composable(
-                NEW_SESSION_ROUTE,
-                arguments = listOf(
-                    navArgument(ARG_TEMPLATE) {
-                        type = NavType.LongType
-                        defaultValue = NO_TEMPLATE
-                    },
-                    navArgument(ARG_SPORT) {
-                        type = NavType.StringType
-                        defaultValue = ""
-                    },
-                    navArgument(ARG_DURATION) {
-                        type = NavType.IntType
-                        defaultValue = -1
-                    },
-                    navArgument(ARG_INTERVALS) {
-                        type = NavType.StringType
-                        defaultValue = ""
-                    }
-                )
-            ) { entry ->
-                val container = appContainer()
-                val templateId = entry.arguments?.getLong(ARG_TEMPLATE)?.takeIf { it != NO_TEMPLATE }
-                // Ticket 022 : séance choisie sur l'accueil (id de l'événement seulement, lu dans le cache mémoire).
-                val intervalsId = entry.arguments?.getString(ARG_INTERVALS)?.takeIf { it.isNotEmpty() }
-                val intervalsWorkout = intervalsId?.let { container.upcomingWorkouts.find(it) }
-                // Séance absente du cache (liste vidée, déconnexion) et parcours non restauré : retour à l'accueil
-                // avec un message, plutôt qu'un formulaire vide.
-                if (intervalsId != null && intervalsWorkout == null &&
-                    !entry.savedStateHandle.contains(NEW_SESSION_FORM_KEY)
-                ) {
-                    val context = LocalContext.current
-                    val message = stringResource(R.string.upcoming_not_found)
-                    LaunchedEffect(entry) {
-                        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-                        navController.popBackStack()
-                    }
-                    return@composable
-                }
-                // Séance « à partir d'un modèle » (ticket 013) : sport et durée du modèle, modifiables.
-                val prefill = templateId?.let {
-                    SessionPrefill(
-                        sport = entry.arguments?.getString(ARG_SPORT)
-                            ?.let { name -> Sport.entries.firstOrNull { it.name == name } },
-                        durationMinutes = entry.arguments?.getInt(ARG_DURATION)?.takeIf { it > 0 }
+                        },
+                        // Ticket 040 : « Démarrer » du mode « prête » ; l'écran reste affiché et passe « en cours ».
+                        onStart = { startFromReady(sessionId) }
                     )
                 }
-                val viewModel: NewSessionViewModel = viewModel(
-                    factory = viewModelFactory {
-                        initializer {
-                            NewSessionViewModel(
-                                profileRepository = container.data.profileRepository,
-                                sessionRepository = container.data.sessionRepository,
-                                // Saisie et étape conservées si le système tue le processus (R4).
-                                savedState = createSavedStateHandle(),
-                                // Ticket 011 : bouton « Récupérer la météo ».
-                                weatherProvider = container.weatherProvider,
-                                locationProvider = container.locationProvider,
-                                // Ticket 018 : « Choisir une séance Intervals.icu », liste partagée avec l'accueil
-                                // (même cache mémoire, ticket 036).
-                                upcomingWorkouts = container.upcomingWorkouts,
-                                prefill = prefill,
-                                intervalsWorkout = intervalsWorkout,
-                                precalculator = container.sessionPrecalculator
-                            )
-                        }
-                    }
-                )
-                TrackUnsaved(entry.id, viewModel.state.collectAsStateWithLifecycle().value.hasUnsavedChanges, unsaved)
-                NewSessionRoute(
-                    viewModel,
-                    onExit = { navController.popBackStack() },
-                    // Ticket 013 : « Composer le ravito » une fois la séance enregistrée (le modèle éventuel suit).
-                    onCompose = { sessionId ->
-                        navController.navigate(fuelingRoute(sessionId, templateId)) {
-                            popUpTo(NEW_SESSION_ROUTE) { inclusive = true }
+                composable(
+                    SESSION_DONE_ROUTE,
+                    arguments = listOf(navArgument(ARG_SESSION_ID) { type = NavType.LongType })
+                ) { entry ->
+                    // Ticket 016 (HIS-2 CA1) : ressenti proposé à la fin de la séance ; « Plus tard » ne perd rien (la
+                    // séance est déjà DONE, le ressenti reste à noter depuis l'historique).
+                    val sessionId = entry.arguments?.getLong(ARG_SESSION_ID) ?: 0L
+                    val viewModel = feedbackViewModel(sessionId)
+                    FeedbackRoute(viewModel, afterSession = true, onExit = { navController.popBackStack() })
+                }
+                composable(SETTINGS_REMINDERS_ROUTE) {
+                    val container = appContainer()
+                    RemindersSettingsRoute(
+                        scheduler = container.liveSession.scheduler,
+                        scheduleTest = container.liveSession::scheduleTest,
+                        onBack = { navController.popBackStack() },
+                        onOpenWatchHelp = { navController.navigate(SETTINGS_WATCH_ROUTE) }
+                    )
+                }
+                composable(SETTINGS_WATCH_ROUTE) {
+                    val context = LocalContext.current
+                    WatchHelpScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenNotificationSettings = { openAppNotificationSettings(context) }
+                    )
+                }
+            }
+            // Barre dessinée par-dessus le contenu (ADR 009 J4), à 12 dp du bas ; le contenu défile dessous.
+            currentTab?.let { tab ->
+                FloatingNavBar(
+                    tabs = TopLevelDestination.entries.map { destination ->
+                        FloatingNavTab(
+                            label = stringResource(destination.labelRes),
+                            iconRes = destination.iconRes,
+                            selected = destination == tab,
+                            onClick = { openTab(navController, destination) }
+                        )
+                    },
+                    // Ticket 062 (Q10) : nouvelle séance partout, nouveau produit dans l'onglet Produits.
+                    addDescription = stringResource(
+                        if (tab == TopLevelDestination.PRODUCTS) R.string.nav_add_product else R.string.home_add
+                    ),
+                    onAdd = {
+                        if (tab == TopLevelDestination.PRODUCTS) {
+                            productAddRequested = true
+                        } else {
+                            // Le retour ramène à l'onglet d'origine (la séance s'empile sur sa pile).
+                            navController.navigate(NEW_SESSION_BASE)
                         }
                     },
-                    // Ticket 036, CA2 : séance Intervals.icu déjà enregistrée ⇒ elle s'ouvre (comme sur l'accueil),
-                    // pas de doublon ; le retour ramène à la liste.
-                    onOpenSaved = { sessionId -> navController.navigate(fuelingRoute(sessionId)) },
-                    // Ticket 045, CA3 : séance terminée ⇒ sa fiche, comme depuis l'historique.
-                    onOpenRecord = { sessionId -> navController.navigate(homeRecordRoute(sessionId)) },
-                    onConnect = { navController.navigate(SETTINGS_INTERVALS_ROUTE) }
-                )
-            }
-            composable(
-                EDIT_SESSION_ROUTE,
-                arguments = listOf(navArgument(ARG_SESSION_ID) { type = NavType.LongType })
-            ) { entry ->
-                val container = appContainer()
-                val sessionId = entry.arguments?.getLong(ARG_SESSION_ID) ?: 0L
-                val viewModel: NewSessionViewModel = viewModel(
-                    factory = viewModelFactory {
-                        initializer {
-                            NewSessionViewModel(
-                                profileRepository = container.data.profileRepository,
-                                sessionRepository = container.data.sessionRepository,
-                                // Saisie et étape conservées si le système tue le processus (R4).
-                                savedState = createSavedStateHandle(),
-                                weatherProvider = container.weatherProvider,
-                                locationProvider = container.locationProvider,
-                                // Ticket 023 : séance enregistrée à modifier (pas de choix Intervals.icu ici).
-                                editSessionId = sessionId
-                            )
-                        }
-                    }
-                )
-                val context = LocalContext.current
-                val deletedMessage = stringResource(R.string.session_deleted)
-                TrackUnsaved(entry.id, viewModel.state.collectAsStateWithLifecycle().value.hasUnsavedChanges, unsaved)
-                NewSessionRoute(
-                    viewModel,
-                    onExit = { navController.popBackStack() },
-                    onCompose = { id ->
-                        navController.navigate(fuelingRoute(id)) {
-                            popUpTo(EDIT_SESSION_ROUTE) { inclusive = true }
-                        }
-                    },
-                    onDeleted = {
-                        Toast.makeText(context, deletedMessage, Toast.LENGTH_SHORT).show()
-                        navController.popBackStack()
-                    }
-                )
-            }
-            composable(
-                PRODUCT_EDITOR_ROUTE,
-                arguments = listOf(
-                    navArgument(ARG_PRODUCT_ID) {
-                        type = NavType.LongType
-                        defaultValue = NO_PRODUCT
-                    },
-                    navArgument(ARG_COPY_FROM) {
-                        type = NavType.LongType
-                        defaultValue = NO_PRODUCT
-                    },
-                    navArgument(ARG_PRODUCT_TYPE) {
-                        type = NavType.StringType
-                        nullable = true
-                        defaultValue = null
-                    }
-                )
-            ) { entry ->
-                val container = appContainer()
-                val productId = entry.arguments?.getLong(ARG_PRODUCT_ID)?.takeIf { it != NO_PRODUCT }
-                val copyFrom = entry.arguments?.getLong(ARG_COPY_FROM)?.takeIf { it != NO_PRODUCT }
-                val productType = entry.arguments?.getString(ARG_PRODUCT_TYPE)
-                    ?.let { name -> ProductType.entries.firstOrNull { it.name == name } }
-                val viewModel: ProductEditorViewModel = viewModel(
-                    factory = viewModelFactory {
-                        initializer {
-                            ProductEditorViewModel(
-                                repository = container.data.productRepository,
-                                productId = productId,
-                                copyFromId = copyFrom,
-                                // Saisie conservée si le système tue le processus (revue 012, point 1).
-                                savedState = createSavedStateHandle(),
-                                initialType = productType
-                            )
-                        }
-                    }
-                )
-                TrackUnsaved(entry.id, viewModel.state.collectAsStateWithLifecycle().value.hasUnsavedChanges, unsaved)
-                ProductEditorRoute(
-                    viewModel,
-                    // BUG-055 : l'enregistrement peut finir après un changement d'onglet (éditeur encore composé
-                    // pendant la transition) : on ne dépile que si l'éditeur est encore l'écran affiché.
-                    onExit = { navController.popIfCurrent(entry) }
-                )
-            }
-            composable(
-                FUELING_ROUTE,
-                arguments = listOf(
-                    navArgument(ARG_SESSION_ID) { type = NavType.LongType },
-                    navArgument(ARG_TEMPLATE) {
-                        type = NavType.LongType
-                        defaultValue = NO_TEMPLATE
-                    }
-                )
-            ) { entry ->
-                val container = appContainer()
-                val sessionId = entry.arguments?.getLong(ARG_SESSION_ID) ?: 0L
-                val templateId = entry.arguments?.getLong(ARG_TEMPLATE)?.takeIf { it != NO_TEMPLATE }
-                val viewModel: FuelingViewModel = viewModel(
-                    factory = viewModelFactory {
-                        initializer {
-                            FuelingViewModel(
-                                sessionId = sessionId,
-                                sessionRepository = container.data.sessionRepository,
-                                productRepository = container.data.productRepository,
-                                templateRepository = container.data.planTemplateRepository,
-                                // Plan en cours conservé si le système tue le processus.
-                                savedState = createSavedStateHandle(),
-                                initialTemplateId = templateId
-                            )
-                        }
-                    }
-                )
-                TrackUnsaved(entry.id, viewModel.state.collectAsStateWithLifecycle().value.hasUnsavedChanges, unsaved)
-                FuelingRoute(
-                    viewModel,
-                    onExit = { navController.popBackStack() },
-                    onSchedule = { navController.navigate(scheduleRoute(sessionId)) },
-                    // Ticket 029, CA5 : premier produit créé depuis la composition ; on y revient ensuite.
-                    onCreateProduct = { type, model ->
-                        navController.navigate(productEditorRoute(copyFrom = model?.id ?: NO_PRODUCT, type = type))
-                    }
-                )
-            }
-            composable(
-                SCHEDULE_ROUTE,
-                arguments = listOf(navArgument(ARG_SESSION_ID) { type = NavType.LongType })
-            ) { entry ->
-                val container = appContainer()
-                val sessionId = entry.arguments?.getLong(ARG_SESSION_ID) ?: 0L
-                val viewModel: ScheduleViewModel = viewModel(
-                    factory = viewModelFactory {
-                        initializer {
-                            ScheduleViewModel(
-                                sessionId = sessionId,
-                                sessionRepository = container.data.sessionRepository,
-                                profileRepository = container.data.profileRepository,
-                                // Échéancier en cours conservé si le système tue le processus.
-                                savedState = createSavedStateHandle()
-                            )
-                        }
-                    }
-                )
-                TrackUnsaved(entry.id, viewModel.state.collectAsStateWithLifecycle().value.hasUnsavedChanges, unsaved)
-                // Ticket 015 : « Démarrer la séance » lance les rappels puis ouvre la séance en cours.
-                val startSession = rememberStartSession(container, navController)
-                ScheduleRoute(viewModel, onExit = {
-                    navController.popBackStack()
-                }, onStart = { startSession(sessionId) })
-            }
-            composable(SETTINGS_INTERVALS_ROUTE) {
-                val container = appContainer()
-                val viewModel: IntervalsSettingsViewModel = viewModel(
-                    factory = viewModelFactory {
-                        initializer {
-                            IntervalsSettingsViewModel(
-                                container.data.intervalsAccount,
-                                container.intervalsConnectionTester
-                            )
-                        }
-                    }
-                )
-                IntervalsSettingsRoute(viewModel, onBack = { navController.popBackStack() })
-            }
-            composable(SETTINGS_DATA_ROUTE) {
-                // Ticket 017 : export / import (sélecteur système) et suppression totale.
-                val container = appContainer()
-                val resolver = LocalContext.current.applicationContext.contentResolver
-                val viewModel: DataSettingsViewModel = viewModel(
-                    factory = viewModelFactory {
-                        initializer { DataSettingsViewModel(container.dataManagement, ContentResolverFiles(resolver)) }
-                    }
-                )
-                DataSettingsRoute(viewModel, onBack = { navController.popBackStack() })
-            }
-            composable(SETTINGS_ABOUT_ROUTE) {
-                AboutScreen(onBack = { navController.popBackStack() })
-            }
-            composable(SETTINGS_METHOD_ROUTE) {
-                // Ticket 019 : « Comment c'est calculé » (INF-2).
-                MethodScreen(onBack = { navController.popBackStack() })
-            }
-            composable(HOME_WEEK_ROUTE) { entry ->
-                // Ticket 026 : même ViewModel (et même cache) que l'accueil, donc aucune requête de plus (CA3).
-                val homeEntry = remember(entry) { navController.getBackStackEntry(TopLevelDestination.HOME.route) }
-                val home: HomeViewModel = viewModel(homeEntry, factory = homeViewModelFactory(appContainer()))
-                val upcoming by home.upcoming.collectAsStateWithLifecycle()
-                UpcomingWeekScreen(
-                    ui = upcoming,
-                    today = LocalDate.now(),
-                    onOpen = { item -> navController.navigate(upcomingRoute(item)) },
-                    onBack = { navController.popBackStack() }
-                )
-            }
-            composable(
-                LIVE_ROUTE,
-                arguments = listOf(navArgument(ARG_SESSION_ID) { type = NavType.LongType })
-            ) { entry ->
-                val container = appContainer()
-                val context = LocalContext.current
-                val sessionId = entry.arguments?.getLong(ARG_SESSION_ID) ?: 0L
-                val viewModel: LiveSessionViewModel = viewModel(
-                    factory = viewModelFactory {
-                        initializer {
-                            LiveSessionViewModel(
-                                sessionId = sessionId,
-                                sessionRepository = container.data.sessionRepository,
-                                profileRepository = container.data.profileRepository,
-                                actions = container.liveSession,
-                                backgroundErrors = container.backgroundErrors,
-                                degraded = {
-                                    ReminderDiagnostics.read(
-                                        context.applicationContext,
-                                        container.liveSession.scheduler
-                                    )
-                                        .degraded
-                                }
-                            )
-                        }
-                    }
-                )
-                val startFromReady = rememberStartSession(container, navController, openOnStarted = false)
-                LiveSessionRoute(
-                    viewModel,
-                    onBack = { navController.popBackStack() },
-                    // Liste des prises : écran des horaires, en lecture seule hors séance prévue (ticket 014).
-                    onOpenIntakes = { navController.navigate(scheduleRoute(sessionId)) },
-                    onCheckReminders = { navController.navigate(SETTINGS_REMINDERS_ROUTE) },
-                    // À l'arrêt : séance DONE, puis formulaire de ressenti ignorable (ticket 016).
-                    onFinished = { id ->
-                        navController.navigate(sessionDoneRoute(id)) {
-                            popUpTo(TopLevelDestination.HOME.route)
-                        }
-                    },
-                    // Ticket 040 : « Démarrer » du mode « prête » ; l'écran reste affiché et passe « en cours ».
-                    onStart = { startFromReady(sessionId) }
-                )
-            }
-            composable(
-                SESSION_DONE_ROUTE,
-                arguments = listOf(navArgument(ARG_SESSION_ID) { type = NavType.LongType })
-            ) { entry ->
-                // Ticket 016 (HIS-2 CA1) : ressenti proposé à la fin de la séance ; « Plus tard » ne perd rien (la
-                // séance est déjà DONE, le ressenti reste à noter depuis l'historique).
-                val sessionId = entry.arguments?.getLong(ARG_SESSION_ID) ?: 0L
-                val viewModel = feedbackViewModel(sessionId)
-                TrackUnsaved(entry.id, viewModel.state.collectAsStateWithLifecycle().value.hasUnsavedChanges, unsaved)
-                FeedbackRoute(viewModel, afterSession = true, onExit = { navController.popBackStack() })
-            }
-            composable(SETTINGS_REMINDERS_ROUTE) {
-                val container = appContainer()
-                RemindersSettingsRoute(
-                    scheduler = container.liveSession.scheduler,
-                    scheduleTest = container.liveSession::scheduleTest,
-                    onBack = { navController.popBackStack() },
-                    onOpenWatchHelp = { navController.navigate(SETTINGS_WATCH_ROUTE) }
-                )
-            }
-            composable(SETTINGS_WATCH_ROUTE) {
-                val context = LocalContext.current
-                WatchHelpScreen(
-                    onBack = { navController.popBackStack() },
-                    onOpenNotificationSettings = { openAppNotificationSettings(context) }
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = FuelDimens.floatingBarBottomOffset)
                 )
             }
         }
@@ -707,14 +695,19 @@ fun MainScaffold() {
 }
 
 /**
+ * Écran racine (onglet) : fournit la marge de fin de liste sous la barre flottante (ADR 009 J4 : 96 dp + encart
+ * système). L'encart système du bas est déjà retiré par la marge de `MainScaffold` : restent 96 dp depuis ce bord.
+ */
+@Composable
+private fun RootScreen(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalBottomBarClearance provides FuelDimens.listEndClearance, content = content)
+}
+
+/**
  * Fiche d'une séance (ticket 016) et son ressenti, sous-écrans de l'onglet dont la route commence par [base]
  * (« history/session » depuis l'historique, « home/record » depuis une vignette Intervals.icu terminée, ticket 045).
  */
-private fun NavGraphBuilder.recordScreens(
-    navController: NavHostController,
-    unsaved: MutableMap<String, Boolean>,
-    base: String
-) {
+private fun NavGraphBuilder.recordScreens(navController: NavHostController, base: String) {
     composable(
         "$base/{$ARG_SESSION_ID}",
         arguments = listOf(navArgument(ARG_SESSION_ID) { type = NavType.LongType })
@@ -777,7 +770,6 @@ private fun NavGraphBuilder.recordScreens(
     ) { entry ->
         val sessionId = entry.arguments?.getLong(ARG_SESSION_ID) ?: 0L
         val viewModel = feedbackViewModel(sessionId)
-        TrackUnsaved(entry.id, viewModel.state.collectAsStateWithLifecycle().value.hasUnsavedChanges, unsaved)
         FeedbackRoute(viewModel, afterSession = false, onExit = { navController.popBackStack() })
     }
 }
@@ -815,7 +807,8 @@ private const val SETTINGS_METHOD_ROUTE = "settings/method"
 private const val SETTINGS_INTERVALS_ROUTE = "settings/intervals"
 
 /**
- * Nouvelle séance, sous-écran de l'onglet Accueil (garde l'onglet sélectionné). Arguments facultatifs (ticket 013) :
+ * Nouvelle séance (route de l'accueil), ouverte aussi par le « + » de la barre depuis Historique et Réglages : elle
+ * s'empile sur l'onglet d'origine, le retour y ramène (ticket 062). Arguments facultatifs (ticket 013) :
  * modèle de départ, avec son sport et sa durée pour pré-remplir la saisie.
  */
 private const val NEW_SESSION_BASE = "home/new-session"
@@ -836,26 +829,23 @@ private fun intervalsSessionRoute(eventId: String): String =
     "$NEW_SESSION_BASE?$ARG_INTERVALS=${android.net.Uri.encode(eventId)}"
 
 /**
- * Onglet touché dans la barre du bas (BUG-029) : depuis un sous-écran de ce même onglet, retour à sa racine ;
- * sinon changement d'onglet. [discard] : modifications abandonnées, la pile quittée n'est pas gardée.
+ * Onglet touché dans la barre flottante, toujours depuis un écran racine (ticket 062 : pas de barre sur les
+ * sous-écrans). L'écran racine quitté garde son état (restauré en y revenant), sauf l'accueil.
  *
  * BUG-055 : l'onglet Accueil ramène **toujours** à la racine de l'accueil, sa pile n'est jamais restaurée. Elle
  * n'est donc pas gardée quand on la quitte pour un autre onglet ; les autres onglets gardent la leur.
  */
-private fun openTab(navController: NavHostController, destination: TopLevelDestination, discard: Boolean) {
+private fun openTab(navController: NavHostController, destination: TopLevelDestination) {
     val route = navController.currentBackStackEntry?.destination?.route
     val home = TopLevelDestination.HOME.route
-    val inHomeTab = route == home || route?.startsWith("$home/") == true
+    val onHome = route == home
     if (destination == TopLevelDestination.HOME) {
-        // L'accueil, destination de départ, est toujours en bas de la pile : on dépile jusqu'à lui. La pile de
-        // l'onglet quitté est gardée (restaurée en y revenant), sauf modifications abandonnées.
-        val popped = navController.popBackStack(home, inclusive = false, saveState = !discard && !inHomeTab)
-        if (!popped && route != home) navController.navigate(home) { launchSingleTop = true }
+        // L'accueil, destination de départ, est toujours en bas de la pile : on dépile jusqu'à lui.
+        val popped = navController.popBackStack(home, inclusive = false, saveState = !onHome)
+        if (!popped && !onHome) navController.navigate(home) { launchSingleTop = true }
         return
     }
-    val inSubScreen = route?.startsWith(destination.route + "/") == true
-    if (inSubScreen && navController.popBackStack(destination.route, inclusive = false)) return
-    navigateToTab(navController, destination, saveState = !discard && !inSubScreen && !inHomeTab)
+    navigateToTab(navController, destination, saveState = !onHome)
 }
 
 /** Ferme l'écran [entry] s'il est encore celui du dessus ; sinon rien (BUG-055). */
@@ -864,7 +854,7 @@ internal fun NavController.popIfCurrent(entry: NavBackStackEntry): Boolean =
 
 /**
  * Onglet principal (barre du bas) : une seule instance, état de l'onglet restauré.
- * [saveState] faux : la pile de l'onglet quitté est abandonnée (modifications non enregistrées, BUG-029).
+ * [saveState] faux : la pile de l'onglet quitté n'est pas gardée (accueil, BUG-055).
  */
 private fun navigateToTab(
     navController: NavHostController,
@@ -950,13 +940,6 @@ private fun feedbackViewModel(sessionId: Long): FeedbackViewModel {
             }
         }
     )
-}
-
-/** BUG-029 : signale à `MainScaffold` si l'écran [entryId] a des modifications non enregistrées. */
-@Composable
-private fun TrackUnsaved(entryId: String, hasUnsavedChanges: Boolean, registry: MutableMap<String, Boolean>) {
-    SideEffect { registry[entryId] = hasUnsavedChanges }
-    DisposableEffect(entryId) { onDispose { registry.remove(entryId) } }
 }
 
 /**

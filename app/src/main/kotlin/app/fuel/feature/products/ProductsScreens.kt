@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -71,6 +72,7 @@ import app.fuel.data.model.Stock
 import app.fuel.feature.profile.CheckRow
 import app.fuel.feature.profile.ChoiceRow
 import app.fuel.feature.profile.SectionTitle
+import app.fuel.ui.components.LocalBottomBarClearance
 import app.fuel.ui.components.ProductIconBadge
 import app.fuel.ui.components.SubScreen
 import app.fuel.ui.components.rememberDismissKeyboard
@@ -131,16 +133,26 @@ fun ProductTypeDialog(
 
 /**
  * Onglet « Produits » relié à son ViewModel. [onOpen] reçoit le produit touché ; [onAdd] crée un produit du type
- * choisi, à partir du modèle de ce type s'il existe (ticket 029, CA3).
+ * choisi, à partir du modèle de ce type s'il existe (ticket 029, CA3). [typeChoiceRequested] : la coque demande le
+ * choix du type (« + » de la barre, ticket 062), acquitté par [onTypeChoiceHandled].
  */
 @Composable
 fun ProductListRoute(
     viewModel: ProductListViewModel,
     onAdd: (ProductType, ProductEntity?) -> Unit,
-    onOpen: (ProductEntity) -> Unit
+    onOpen: (ProductEntity) -> Unit,
+    typeChoiceRequested: Boolean = false,
+    onTypeChoiceHandled: () -> Unit = {}
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    ProductListContent(state = state, onAdd = onAdd, onOpen = onOpen, onFavoriteChange = viewModel::setFavorite)
+    ProductListContent(
+        state = state,
+        onAdd = onAdd,
+        onOpen = onOpen,
+        onFavoriteChange = viewModel::setFavorite,
+        typeChoiceRequested = typeChoiceRequested,
+        onTypeChoiceHandled = onTypeChoiceHandled
+    )
 }
 
 @Composable
@@ -148,9 +160,18 @@ fun ProductListContent(
     state: ProductListUiState,
     onAdd: (ProductType, ProductEntity?) -> Unit,
     onOpen: (ProductEntity) -> Unit,
-    onFavoriteChange: (Long, Boolean) -> Unit
+    onFavoriteChange: (Long, Boolean) -> Unit,
+    typeChoiceRequested: Boolean = false,
+    onTypeChoiceHandled: () -> Unit = {}
 ) {
     var choosingType by rememberSaveable { mutableStateOf(false) }
+    // Ticket 062 : demande de la coque (« + » de la barre) ⇒ même choix du type que « Ajouter un produit ».
+    LaunchedEffect(typeChoiceRequested) {
+        if (typeChoiceRequested) {
+            choosingType = true
+            onTypeChoiceHandled()
+        }
+    }
     if (choosingType) {
         ProductTypeDialog(
             products = state.builtIn,
@@ -161,7 +182,11 @@ fun ProductListContent(
             onDismiss = { choosingType = false }
         )
     }
-    LazyColumn(Modifier.fillMaxSize().testTag(PRODUCT_LIST_TAG)) {
+    // Ticket 062 : la fin de la liste n'est pas cachée par la barre flottante.
+    LazyColumn(
+        contentPadding = PaddingValues(bottom = LocalBottomBarClearance.current),
+        modifier = Modifier.fillMaxSize().testTag(PRODUCT_LIST_TAG)
+    ) {
         item {
             Text(
                 text = stringResource(R.string.products_title),
@@ -357,7 +382,7 @@ fun productSummary(product: ProductSnapshot): String {
 
 /**
  * Éditeur relié à son ViewModel ; [onExit] ferme l'écran (après enregistrement, suppression ou retour).
- * Les onglets touchés depuis l'éditeur passent par la confirmation commune de `MainScaffold` (BUG-029).
+ * Pas de barre d'onglets sur l'éditeur (ticket 062) : on n'en sort que par le retour, protégé ci-dessous.
  */
 @Composable
 fun ProductEditorRoute(viewModel: ProductEditorViewModel, onExit: () -> Unit) {

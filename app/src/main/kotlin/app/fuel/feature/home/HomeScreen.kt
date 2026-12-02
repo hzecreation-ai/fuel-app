@@ -36,8 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -46,6 +44,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.fuel.R
@@ -65,6 +64,8 @@ import app.fuel.feature.session.SessionFormat
 import app.fuel.feature.session.SessionPrecalculator
 import app.fuel.feature.session.needsInput
 import app.fuel.network.intervals.PlannedWorkout
+import app.fuel.ui.components.LocalBottomBarClearance
+import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.LocalFuelPalette
 import java.time.Clock
 import java.time.Instant
@@ -289,15 +290,13 @@ data class HomeActions(
 /**
  * Accueil (architecture §7, maquette 022, revu au ticket 031) : séances à venir Intervals.icu en vignettes (026,
  * sans calcul affiché), séances prévues avec les icônes de leur plan, « Ravito » et « Horaires » (047) et leur
- * origine, modèles, puis le bouton « Nouvelle séance » (ticket 038 : plus d'accès rapides, produits et historique
- * passent par les onglets). Tirer pour rafraîchir recharge les séances Intervals.icu. La séance en cours (ticket 015)
- * vient en tête. Bouton flottant « + » en bas à droite (ticket 033), masqué tant que « Nouvelle séance » est visible
- * (ticket 038).
+ * origine, puis modèles. Tirer pour rafraîchir recharge les séances Intervals.icu. La séance en cours (ticket 015)
+ * vient en tête. « Nouvelle séance » s'ouvre par le « + » de la barre flottante (ticket 062, qui remplace le bouton
+ * de fin d'accueil et le « + » contextuel des tickets 033 et 038).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
-    onNewSession: () -> Unit,
     planned: List<PlannedSession> = emptyList(),
     onCompose: (Long) -> Unit = {},
     onSchedule: (Long) -> Unit = {},
@@ -315,9 +314,6 @@ fun HomeScreen(
     val palette = LocalFuelPalette.current
     // CA7 : séance dont la suppression attend confirmation (survit à la rotation).
     var pendingDelete by rememberSaveable { mutableStateOf<Long?>(null) }
-    // Ticket 038, CA2 : visibilité de « Nouvelle séance » dans la zone affichée (null tant qu'il n'est pas placé).
-    // Écrire la même valeur à chaque image du défilement n'invalide rien : seul un changement recompose le « + ».
-    var newSessionVisible by remember { mutableStateOf<Boolean?>(null) }
     pendingDelete?.let { id ->
         DeleteSessionDialog(
             onConfirm = {
@@ -335,14 +331,19 @@ fun HomeScreen(
             .background(palette.background)
     ) {
         // Ticket 031, CA2 : marges 16 dp, 24 dp entre sections, 12 dp entre cartes (principes.md) ; ordre : séance en
-        // cours (ticket 015), séances Intervals.icu en vignettes, séances prévues, modèles, « Nouvelle séance » (038).
-        // Ticket 038, CA3 : marge basse de 16 dp seulement, le « + » étant masqué quand le bas de l'accueil s'affiche.
+        // cours (ticket 015), séances Intervals.icu en vignettes, séances prévues, modèles. Ticket 062 : marge de fin
+        // portée à la hauteur de la barre flottante, pour que le dernier élément ne soit jamais caché.
         Column(
             verticalArrangement = Arrangement.spacedBy(SECTION_SPACING),
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp)
+                .padding(
+                    start = FuelDimens.screenMargin,
+                    top = FuelDimens.screenMargin,
+                    end = FuelDimens.screenMargin,
+                    bottom = max(FuelDimens.screenMargin, LocalBottomBarClearance.current)
+                )
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -386,38 +387,7 @@ fun HomeScreen(
                     templates.forEach { template -> TemplateCard(template, onNewSessionFromTemplate) }
                 }
             }
-            NewSessionButton(
-                onNewSession,
-                Modifier.onGloballyPositioned { newSessionVisible = it.boundsInWindow().isPartlyShown() }
-            )
         }
-        // Ticket 033 : bouton flottant « + » en bas à droite, sur l'accueil uniquement ; ticket 038 : masqué tant que
-        // « Nouvelle séance » est visible. L'état n'est lu que dans ce bouton, seul recomposé à chaque changement.
-        ContextualHomeAddButton(
-            shown = { isAddButtonShown(newSessionVisible) },
-            items = homeAddItems(onNewSession),
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(16.dp)
-        )
-    }
-}
-
-/**
- * « Nouvelle séance » en fin d'accueil (maquette 022 ; tickets 031 et 038, CA1) : bouton plein vert sapin de 56 dp,
- * pleine largeur.
- */
-@Composable
-private fun NewSessionButton(onNewSession: () -> Unit, modifier: Modifier = Modifier) {
-    val palette = LocalFuelPalette.current
-    Button(
-        onClick = onNewSession,
-        colors = ButtonDefaults.buttonColors(containerColor = palette.primary, contentColor = palette.onPrimary),
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-    ) {
-        Text(stringResource(R.string.home_new_session))
     }
 }
 

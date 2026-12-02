@@ -1,6 +1,7 @@
 package app.fuel.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import app.fuel.R
 import app.fuel.testing.resetProductionProfile
@@ -70,62 +72,46 @@ class FuelAppTest {
         composeRule.onAllNodesWithText(value).fetchSemanticsNodes().isNotEmpty()
     }
 
+    /**
+     * Élément d'une liste d'écran racine : `performScrollTo` le rend visible au plus juste, parfois sous la barre
+     * flottante (ticket 062) qui recevrait l'appui ; on déclenche donc son action de clic.
+     */
+    private fun clickInList(label: String) {
+        composeRule.onNodeWithText(label).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+    }
+
     @Test
-    fun homeTabFromASubScreenReturnsToHome() {
+    fun plusOnHomeOpensNewSessionWithoutTabBarAndBackReturnsHome() {
         composeRule.setContent { FuelTheme { MainScaffold() } }
 
-        composeRule.onNodeWithText(text(R.string.home_new_session)).performClick()
+        // Ticket 062 : « + » de la barre flottante (remplace le bouton « Nouvelle séance » de l'accueil).
+        composeRule.onNodeWithContentDescription(text(R.string.home_add)).performClick()
         waitForText(text(R.string.session_title))
         composeRule.onNodeWithText(text(R.string.home_title)).assertDoesNotExist()
+        composeRule.onNode(hasText(text(R.string.tab_home)) and isSelectable()).assertDoesNotExist()
 
-        // BUG-029 : sans modification, retour direct à la racine de l'onglet.
-        composeRule.onNodeWithText(text(R.string.tab_home)).performClick()
+        composeRule.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
         composeRule.onNodeWithText(text(R.string.home_title)).assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.leave_unsaved_title)).assertDoesNotExist()
+        composeRule.onNode(hasText(text(R.string.tab_home)) and isSelectable()).assertIsSelected()
     }
 
     @Test
-    fun tabFromAnEditorWithChangesAsksBeforeLeaving() {
+    fun plusOnProductsOpensTheTypeChoiceThenTheEditor() {
         composeRule.setContent { FuelTheme { MainScaffold() } }
         composeRule.onNodeWithText(text(R.string.tab_products)).performClick()
         waitForText(text(R.string.products_add))
-        composeRule.onNodeWithText(text(R.string.products_add)).performClick()
-        // Ticket 029 : le type est choisi avant l'éditeur.
+
+        // Ticket 062 (Q10) : dans l'onglet Produits, le « + » ajoute un produit (choix du type d'abord, ticket 029).
+        composeRule.onNodeWithContentDescription(text(R.string.nav_add_product)).performClick()
         composeRule.onNodeWithText(text(R.string.product_type_other)).performScrollTo().performClick()
         waitForText(text(R.string.product_name))
-        composeRule.onNodeWithText(text(R.string.product_name)).performTextInput("X")
+        composeRule.onNode(hasText(text(R.string.tab_products)) and isSelectable()).assertDoesNotExist()
 
-        // Annuler : l'éditeur reste affiché.
-        composeRule.onNodeWithText(text(R.string.tab_home)).performClick()
-        composeRule.onNodeWithText(text(R.string.leave_unsaved_title)).assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.leave_unsaved_cancel)).performClick()
-        composeRule.onNodeWithText(text(R.string.leave_unsaved_title)).assertDoesNotExist()
-        composeRule.onNodeWithText(text(R.string.product_name)).assertIsDisplayed()
-
-        // Continuer : accueil ; l'éditeur abandonné n'est pas restauré en revenant sur Produits.
-        composeRule.onNodeWithText(text(R.string.tab_home)).performClick()
-        composeRule.onNodeWithText(text(R.string.leave_unsaved_continue)).performClick()
-        composeRule.onNodeWithText(text(R.string.home_title)).assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.tab_products)).performClick()
+        composeRule.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
         waitForText(text(R.string.products_add))
-        composeRule.onNodeWithText(text(R.string.product_name)).assertDoesNotExist()
-    }
-
-    @Test
-    fun productsTabFromAnEditorWithChangesReturnsToTheListAfterConfirmation() {
-        composeRule.setContent { FuelTheme { MainScaffold() } }
-        composeRule.onNodeWithText(text(R.string.tab_products)).performClick()
-        waitForText(text(R.string.products_add))
-        composeRule.onNodeWithText(text(R.string.products_add)).performClick()
-        // Ticket 029 : le type est choisi avant l'éditeur.
-        composeRule.onNodeWithText(text(R.string.product_type_other)).performScrollTo().performClick()
-        waitForText(text(R.string.product_name))
-        composeRule.onNodeWithText(text(R.string.product_name)).performTextInput("X")
-
-        composeRule.onNodeWithText(text(R.string.tab_products)).performClick()
-        composeRule.onNodeWithText(text(R.string.leave_unsaved_continue)).performClick()
-        waitForText(text(R.string.products_add))
-        composeRule.onNodeWithText(text(R.string.product_name)).assertDoesNotExist()
+        composeRule.onNode(hasText(text(R.string.tab_products)) and isSelectable()).assertIsSelected()
+        // Le choix du type ne se rouvre pas tout seul au retour sur la liste.
+        composeRule.onNodeWithText(text(R.string.product_type_choice_title)).assertDoesNotExist()
     }
 
     @Test
@@ -134,11 +120,12 @@ class FuelAppTest {
 
         composeRule.onNodeWithText(text(R.string.tab_settings)).performClick()
         composeRule.onNodeWithText(text(R.string.settings_units_summary)).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.settings_about)).performScrollTo().performClick()
+        clickInList(text(R.string.settings_about))
 
         composeRule.onNodeWithText(text(R.string.about_disclaimer_title)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.disclaimer_adults)).assertExists()
-        composeRule.onNodeWithText(text(R.string.tab_settings)).assertIsSelected()
+        // Ticket 062 : pas de barre d'onglets sur un sous-écran.
+        composeRule.onNodeWithText(text(R.string.tab_settings)).assertDoesNotExist()
 
         composeRule.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
         composeRule.onNodeWithText(text(R.string.settings_profile)).performScrollTo().assertIsDisplayed()
@@ -149,11 +136,12 @@ class FuelAppTest {
         composeRule.setContent { FuelTheme { MainScaffold() } }
 
         composeRule.onNodeWithText(text(R.string.tab_settings)).performClick()
-        composeRule.onNodeWithText(text(R.string.settings_method)).performScrollTo().performClick()
+        clickInList(text(R.string.settings_method))
 
         // Ticket 019 : la page s'ouvre dans l'onglet Réglages.
         composeRule.onNodeWithText(text(R.string.method_cycling_title)).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.tab_settings)).assertIsSelected()
+        // Ticket 062 : pas de barre d'onglets sur un sous-écran.
+        composeRule.onNodeWithText(text(R.string.tab_settings)).assertDoesNotExist()
 
         composeRule.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
         composeRule.onNodeWithText(text(R.string.settings_method_summary)).performScrollTo().assertIsDisplayed()

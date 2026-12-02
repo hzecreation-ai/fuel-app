@@ -8,6 +8,7 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -30,7 +31,8 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
- * BUG-055, de bout en bout (appli réelle, `MainScaffold`, Robolectric) : onglets de la barre du bas après
+ * BUG-055, de bout en bout (appli réelle, `MainScaffold`, Robolectric), revu au ticket 062 (pas de barre d'onglets sur
+ * l'éditeur, sortie par le retour) : onglets de la barre flottante après
  * « Dupliquer » dans l'éditeur de produit (copie enregistrée ou non, rotation, autres onglets).
  *
  * Base : celle du conteneur de l'appli (`MainScaffold` lit `FuelApplication.container`), neuve à chaque test
@@ -95,13 +97,27 @@ class ProductDuplicateNavigationTest {
         waitForText(text(R.string.home_title))
         composeRule.onNodeWithText(text(R.string.home_title)).assertIsDisplayed()
         tab(R.string.tab_home).assertIsSelected()
-        composeRule.onNodeWithText(text(R.string.leave_unsaved_title)).assertDoesNotExist()
+    }
+
+    private fun back() {
+        composeRule.waitForIdle()
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+    }
+
+    /** Ticket 062 : l'éditeur n'a pas de barre d'onglets ; on en sort par le retour. */
+    private fun assertNoTabBar() {
+        assertEquals(
+            0,
+            composeRule.onAllNodes(hasText(text(R.string.tab_home)) and isSelectable()).fetchSemanticsNodes().size
+        )
     }
 
     @Test
     fun `duplicate, save the copy, then home tab - home is shown`() {
         composeRule.setContent { FuelTheme { MainScaffold() } }
         openAndDuplicate()
+        assertNoTabBar()
         saveCopy()
 
         tab(R.string.tab_home).performClick()
@@ -110,46 +126,47 @@ class ProductDuplicateNavigationTest {
     }
 
     @Test
-    fun `duplicate without change, then home tab - home directly, the copy is kept in the products tab`() {
+    fun `duplicate without change, back - list directly, then home and products show the list`() {
         composeRule.setContent { FuelTheme { MainScaffold() } }
         openAndDuplicate()
 
-        // Copie non modifiée : simple consultation, pas de confirmation (ticket 027) ; la pile Produits est gardée.
-        tab(R.string.tab_home).performClick()
-        assertHome()
+        // Copie non modifiée : simple consultation, pas de confirmation (ticket 027).
+        back()
+        waitForNoText(text(R.string.product_copy_title, PRODUCT))
+        waitForText(text(R.string.products_title))
         assertEquals(listOf(PRODUCT), ownProductNames())
 
-        tab(R.string.tab_products).performClick()
-        waitForText(text(R.string.product_copy_title, PRODUCT))
-        // Onglet courant retouché depuis l'éditeur : retour à la liste, puis Accueil.
+        tab(R.string.tab_home).performClick()
+        assertHome()
         tab(R.string.tab_products).performClick()
         waitForText(text(R.string.products_title))
+        composeRule.onNodeWithText(text(R.string.product_copy_title, PRODUCT)).assertDoesNotExist()
         tab(R.string.tab_home).performClick()
         assertHome()
     }
 
+    /** Ticket 062, CA5 : la protection de l'éditeur au retour est inchangée. */
     @Test
-    fun `duplicate and edit, then home tab - dialog, cancel stays, continue goes home`() {
+    fun `duplicate and edit, then back - dialog, cancel stays, abandon returns to the list, then home`() {
         composeRule.setContent { FuelTheme { MainScaffold() } }
         openAndDuplicate()
         composeRule.onNodeWithText(text(R.string.product_name)).performScrollTo().performTextInput("X")
 
-        tab(R.string.tab_home).performClick()
-        composeRule.onNodeWithText(text(R.string.leave_unsaved_title)).assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.leave_unsaved_cancel)).performClick()
-        composeRule.onNodeWithText(text(R.string.leave_unsaved_title)).assertDoesNotExist()
+        back()
+        composeRule.onNodeWithText(text(R.string.product_unsaved_title)).assertIsDisplayed()
+        composeRule.onAllNodesWithText(text(R.string.product_cancel)).onLast().performClick()
+        composeRule.onNodeWithText(text(R.string.product_unsaved_title)).assertDoesNotExist()
         composeRule.onNodeWithText(text(R.string.product_copy_title, PRODUCT)).assertIsDisplayed()
 
-        tab(R.string.tab_home).performClick()
-        composeRule.onNodeWithText(text(R.string.leave_unsaved_continue)).performClick()
-        assertHome()
+        composeRule.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
+        composeRule.onNodeWithText(text(R.string.product_unsaved_discard)).performClick()
+        waitForText(text(R.string.products_title))
         assertEquals(listOf(PRODUCT), ownProductNames())
 
-        // La copie abandonnée n'est pas restaurée ; Accueil marche encore ensuite.
-        showProducts()
-        composeRule.onNodeWithText(text(R.string.product_copy_title, PRODUCT)).assertDoesNotExist()
         tab(R.string.tab_home).performClick()
         assertHome()
+        showProducts()
+        composeRule.onNodeWithText(text(R.string.product_copy_title, PRODUCT)).assertDoesNotExist()
     }
 
     @Test
@@ -162,24 +179,12 @@ class ProductDuplicateNavigationTest {
         listOf(copyName, PRODUCT).forEach { name ->
             composeRule.onNodeWithText(name).performScrollTo().performClick()
             waitForText(text(R.string.product_edit_title))
+            assertNoTabBar()
             composeRule.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
             waitForNoText(text(R.string.product_edit_title))
         }
 
         tab(R.string.tab_home).performClick()
-        assertHome()
-    }
-
-    @Test
-    fun `copy saved then reopened, home tab from the editor - home is shown`() {
-        composeRule.setContent { FuelTheme { MainScaffold() } }
-        openAndDuplicate()
-        saveCopy()
-        composeRule.onNodeWithText(copyName).performScrollTo().performClick()
-        waitForText(text(R.string.product_edit_title))
-
-        tab(R.string.tab_home).performClick()
-
         assertHome()
     }
 
@@ -198,20 +203,6 @@ class ProductDuplicateNavigationTest {
     }
 
     @Test
-    fun `duplicate and edit, then history tab - dialog, continue opens history, then home`() {
-        composeRule.setContent { FuelTheme { MainScaffold() } }
-        openAndDuplicate()
-        composeRule.onNodeWithText(text(R.string.product_name)).performScrollTo().performTextInput("X")
-
-        tab(R.string.tab_history).performClick()
-        composeRule.onNodeWithText(text(R.string.leave_unsaved_continue)).performClick()
-        waitForText(text(R.string.history_empty))
-
-        tab(R.string.tab_home).performClick()
-        assertHome()
-    }
-
-    @Test
     fun `rotation after duplicate, then save and home tab - home is shown`() {
         val tester = StateRestorationTester(composeRule)
         tester.setContent { FuelTheme { MainScaffold() } }
@@ -220,6 +211,7 @@ class ProductDuplicateNavigationTest {
         // Changement de configuration : composition recréée depuis l'état sauvegardé, ViewModels conservés.
         tester.emulateSavedInstanceStateRestore()
         waitForText(text(R.string.product_copy_title, PRODUCT))
+        assertNoTabBar()
         saveCopy()
 
         tab(R.string.tab_home).performClick()
@@ -227,7 +219,7 @@ class ProductDuplicateNavigationTest {
     }
 
     @Test
-    fun `rotation after duplicate and edit - home tab still asks, continue goes home`() {
+    fun `rotation after duplicate and edit - back still asks, abandon returns to the list`() {
         val tester = StateRestorationTester(composeRule)
         tester.setContent { FuelTheme { MainScaffold() } }
         openAndDuplicate()
@@ -236,9 +228,11 @@ class ProductDuplicateNavigationTest {
         tester.emulateSavedInstanceStateRestore()
         waitForText(text(R.string.product_copy_title, PRODUCT))
 
+        back()
+        composeRule.onNodeWithText(text(R.string.product_unsaved_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.product_unsaved_discard)).performClick()
+        waitForText(text(R.string.products_title))
         tab(R.string.tab_home).performClick()
-        composeRule.onNodeWithText(text(R.string.leave_unsaved_title)).assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.leave_unsaved_continue)).performClick()
         assertHome()
     }
 
@@ -257,47 +251,40 @@ class ProductDuplicateNavigationTest {
     }
 
     @Test
-    fun `home sub-screen left for products, duplicate saved - home tab goes home at the first tap`() {
+    fun `new session opened by plus then closed, duplicate saved - home tab goes home at the first tap`() {
         composeRule.setContent { FuelTheme { MainScaffold() } }
-        // Sous-écran de l'accueil (« Nouvelle séance », sans modification) quitté par l'onglet Produits.
-        composeRule.onNodeWithText(text(R.string.home_new_session)).performClick()
+        // Sous-écran de l'accueil (« Nouvelle séance » par le « + », sans modification), fermé par le retour.
+        composeRule.onNodeWithContentDescription(text(R.string.home_add)).performClick()
         waitForNoText(text(R.string.home_title))
+        back()
+        assertHome()
         openAndDuplicate()
         saveCopy()
 
         // Décision du 30/11 : la pile de l'onglet Accueil n'est pas restaurée, l'accueil s'affiche dès le 1er appui.
         tab(R.string.tab_home).performClick()
         assertHome()
-    }
-
-    @Test
-    fun `home sub-screen left for products - home at the first tap, again after a return to products`() {
-        composeRule.setContent { FuelTheme { MainScaffold() } }
-        composeRule.onNodeWithText(text(R.string.home_new_session)).performClick()
-        waitForNoText(text(R.string.home_title))
-        showProducts()
-
-        tab(R.string.tab_home).performClick()
-        assertHome()
-        // L'onglet Produits garde sa pile : la liste revient, puis Accueil ramène encore à l'accueil.
+        // L'onglet Produits garde sa racine : la liste revient, puis Accueil ramène encore à l'accueil.
         showProducts()
         tab(R.string.tab_home).performClick()
         assertHome()
     }
 
+    /**
+     * BUG-055 revu au ticket 062 : le retour système touché aussitôt après « Continuer » (écriture en cours) ferme
+     * l'éditeur ; l'enregistrement qui finit ensuite ne dépile rien de plus (`popIfCurrent`) : la liste des produits
+     * reste affichée, pas l'accueil.
+     */
     @Test
-    fun `copy saved while the home tab is touched right after - home tab still works`() {
+    fun `copy saved while back is pressed right after - the products list stays, home tab still works`() {
         composeRule.setContent { FuelTheme { MainScaffold() } }
         openAndDuplicate()
 
-        // « Créer le produit », « Continuer » du rappel de stock (ticket 052) puis « Accueil » aussitôt, horloge Compose
-        // arrêtée : l'écriture (fil de Room) se termine après l'appui, au plus près de la transition vers l'accueil
-        // (moment exact non garanti sous Robolectric).
         composeRule.onNodeWithText(text(R.string.product_create)).performScrollTo().performClick()
         waitForText(text(R.string.product_stock_reminder_text))
         composeRule.mainClock.autoAdvance = false
         composeRule.onNodeWithText(text(R.string.product_stock_reminder_continue)).performClick()
-        tab(R.string.tab_home).performClick()
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
         val deadline = System.currentTimeMillis() + 10_000
         while (ownProductNames().size < 2) {
             check(System.currentTimeMillis() < deadline) { "copie non enregistrée" }
@@ -311,6 +298,8 @@ class ProductDuplicateNavigationTest {
         composeRule.mainClock.autoAdvance = true
         composeRule.waitForIdle()
 
+        waitForText(copyName)
+        tab(R.string.tab_products).assertIsSelected()
         tab(R.string.tab_home).performClick()
         assertHome()
         tab(R.string.tab_products).performClick()

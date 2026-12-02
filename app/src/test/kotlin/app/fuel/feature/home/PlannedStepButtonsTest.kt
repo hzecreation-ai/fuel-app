@@ -65,7 +65,7 @@ class PlannedStepButtonsTest {
     ) {
         composeRule.setContent {
             FuelTheme(darkTheme = dark) {
-                HomeScreen(onNewSession = {}, planned = planned, onCompose = onCompose, onSchedule = onSchedule)
+                HomeScreen(planned = planned, onCompose = onCompose, onSchedule = onSchedule)
             }
         }
     }
