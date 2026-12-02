@@ -1,6 +1,6 @@
 # Ticket 081 — Réglage : afficher les produits du ravito sur les séances planifiées
 
-- **Statut** : en revue — demandé par le porteur (02/12/2026), pendant la recette du 064
+- **Statut** : revue + QA vertes — demandé par le porteur (02/12/2026), pendant la recette du 064
 - **Taille** : S
 - **Dépendances** : 064 (lignes « Cette semaine » et « Tout voir » de l'accueil), 078 (écran Réglages), 031 (rangée de produits validée à l'époque)
 
@@ -54,3 +54,23 @@ Aucun libellé existant renommé. Nouveaux : `res/values/strings_plan_products.x
 
 ### Note pour le 080
 `PlanPreview.kt` (« à revoir au 080 ») est de nouveau utilisé : ne pas le retirer. Chaînes neuves `home_plan_*` utilisées.
+
+## Revue + QA (02/12/2026)
+
+**Verdict : vert, prêt pour la PR**, sous réserve des décisions ci-dessous (aucun bug bloquant, BUG-161 et BUG-162 non utilisés).
+
+### Revue
+- Périmètre respecté : modèle du profil, DataStore, format d'export (champ facultatif, version 2 inchangée, `ignoreUnknownKeys` depuis le 017 donc un fichier récent reste lisible par une version plus ancienne) et `HomeViewModel` (exceptions prévues). Kit non modifié ; `ProductIconBadge` réutilisé.
+- Mise en page maison de la rangée justifiée (intrinsèques de la ligne segmentée) ; indices des « +N » vérifiés (aucun décalage pour ≤ 5 et > 5 produits).
+- Conflits avec le 080 (PR #113) : `git merge-tree` sans conflit ; aucun rôle renommé utilisé par le 081.
+- Corrigé en QA : forme des pastilles `RoundedCornerShape(CHIP_HEIGHT / 2)` → `FuelShapes.full` (jeton du thème, reste une pilule à 200 %) ; commentaire inexact dans `SettingsScreen` (la ligne n'est pas inactive avant lecture : montrée désactivée, un appui active).
+
+### QA
+CA1 à CA7 vérifiés (détail : `docs/tests.md` §77). Ajouté : `PlanProductsQaTest` (pastilles sous le calendrier, texte des pastilles non rogné à 100 % et 200 % mesuré au rendu natif, contrastes AA clair / sombre), `BackupFormatTest` (fichier d'une version plus récente relu). Suite complète verte.
+
+### À trancher (porteur / designer)
+- **Peu de pastilles sur les lignes** (1, parfois 2, puis « +N » à 100 % sur 360 dp) : conforme au CA3, mais avis QA défavorable à long terme — l'espace sous « lecture » / « ⋮ » reste vide ; passer la rangée sous toute la ligne donnerait ~3 pastilles. Changement de la ligne segmentée du kit : ticket à part si le porteur le veut.
+- Désactivé par défaut (décision du chef de projet) : à confirmer à la recette.
+
+### À vérifier sur le S25
+Bascule puis retour à l'accueil, redémarrage, export / import réel, lisibilité au soleil, police système 200 %.

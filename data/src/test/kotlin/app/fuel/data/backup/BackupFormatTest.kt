@@ -158,6 +158,23 @@ class BackupFormatTest {
     }
 
     @Test
+    fun `QA 081 a file from a newer app with an unknown profile setting still imports (no version change)`() {
+        // Le 081 ajoute une clé au profil sans changer de version : une version plus ancienne doit ignorer les clés
+        // qu'elle ne connaît pas (BackupJson.ignoreUnknownKeys, depuis le 017). Simulé ici par une clé future.
+        val newer = edit(BackupCodec.encode(profile.copy(showPlanProducts = true), content(), schema, 1_234L)) { root ->
+            root["profile"] = JsonObject(
+                root.getValue("profile").jsonObject + ("futureDisplaySetting" to JsonPrimitive(true))
+            )
+        }
+        val parsed = valid(newer)
+        assertTrue(parsed.profile.applyTo(UserProfile()).showPlanProducts)
+        assertEquals(
+            JsonPrimitive(BACKUP_FORMAT_VERSION),
+            Json.parseToJsonElement(newer).jsonObject["formatVersion"]
+        )
+    }
+
+    @Test
     fun `the schema version written matches the latest exported Room schema`() {
         val schemas = File("schemas/app.fuel.data.db.FuelDatabase").listFiles().orEmpty()
             .mapNotNull { it.nameWithoutExtension.toIntOrNull() }

@@ -3009,3 +3009,35 @@ Revue + QA du 02/12/2026, tête `8d4ccae` de `fix/BUG-158-meteo-chargement` (PR 
 | Q-158-6 | Spécification `024-j-specs.md` §3 alignée sur la décision du porteur | lecture | Corrigé en QA |
 
 Suite complète : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` verte (1785 tests, 0 échec, 145 ignorés = captures). Non vérifié : rendu sur le S25.
+
+## 77. Réglage « Afficher les produits du ravito sur les séances planifiées » (081) — revue et QA
+
+Revue + QA du 02/12/2026, tête `9dcb3b6` de `feature/081-reglage-produits-sur-seances` (PR #114). Exceptions de périmètre autorisées : DataStore du profil (`UserProfile`, `ProfilePreferences`), format d'export (`BackupFormat`), `HomeViewModel`. Kit inchangé.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-081-1 | CA1 : thème « Affichage » (titre de section) entre « Séances et rappels » et « Tes données et l'appli » ; ligne à interrupteur ≥ 56 dp, toute la ligne est la cible, état lu (`ToggleableState`) ; aide au tutoiement | `SettingsJScreensTest` (081), `SettingsMenuTest`, captures `081-*-reglages-*` | OK |
+| Q-081-2 | CA2 : désactivé par défaut ; mémorisé ; survit au redémarrage ; une autre écriture du profil ne l'écrase pas | `ProfileRepositoryTest` (081) | OK |
+| Q-081-3 | CA2 : export / import 017 sans changer de version ; fichier plus ancien (clé absente) → désactivé | `BackupFormatTest` (081) | OK |
+| Q-081-4 | CA2, cas limite : fichier d'une version plus récente (clé de profil inconnue) relu par une version plus ancienne → importé (`ignoreUnknownKeys` depuis le 017), version du format inchangée | `BackupFormatTest` (QA 081) | OK (ajouté en QA) |
+| Q-081-5 | CA3 : Liste et bloc héros — pastilles à la forme du nutriment principal (`ProductIconBadge` du kit) + quantité « ×4 », « 1 500 mL » ; description d'un tenant avec tous les produits | `PlanProductsSettingTest` (CA3) | OK |
+| Q-081-6 | CA3 : séances du jour **sous le calendrier** (onglet Calendrier) : héros + ligne avec plan, rien pour la séance sans plan | `PlanProductsQaTest` (calendar tab) | OK (ajouté en QA) |
+| Q-081-7 | CA3 : 7 produits → au plus 5 pastilles puis « +N », somme = 7, rien de perdu | `PlanProductsSettingTest` (plus N) | OK |
+| Q-081-8 | CA4 : désactivé, aucune rangée ; captures « avant » identiques au 082 | `PlanProductsSettingTest` (off by default), captures | OK |
+| Q-081-9 | CA5 : séance sans plan, aucune pastille, réglage activé ou non | `PlanProductsSettingTest`, `PlanProductsQaTest` | OK |
+| Q-081-10 | CA6 : police 200 % sur 360 dp, pastilles dans leur rangée ; **texte des pastilles jamais rogné** (largeur mesurée au `TextMeasurer`, rendu natif) au héros et sur les lignes, à 100 % et 200 % | `PlanProductsSettingTest` (200 %), `PlanProductsQaTest` (no chip text clipped) | OK (ajouté en QA) |
+| Q-081-11 | CA7 : bascule appliquée sans redémarrer (écran et `HomeViewModel.showPlanProducts` qui suit le profil) | `PlanProductsSettingTest` (CA7), `PlanProductsViewModelTest` | OK |
+| Q-081-12 | Contrastes AA : texte des pastilles et « +N » (`onSurface` sur `surfaceContainerHighest`) en clair et en sombre | `PlanProductsQaTest` (AA) | OK (ajouté en QA) |
+| Q-081-13 | Garde-fou 061 : aucune valeur visuelle en dur ; forme des pastilles passée de `RoundedCornerShape(CHIP_HEIGHT / 2)` à `FuelShapes.full` (reste une pilule quand la pastille grandit à 200 %) | `VisualTokensGuard*`, lecture | Corrigé en QA |
+| Q-081-14 | Conflits avec le 080 (PR #113) : `git merge-tree` propre ; 081 n'utilise aucun rôle renommé (`surface`, `outline`, `belowTarget`, `skeleton`) | `git merge-tree` | OK |
+
+### 77.1 Points tranchés ou à suivre
+- **Peu de pastilles sur les lignes** : à 100 % sur 360 dp, une ligne montre en général 1 pastille puis « +N » (colonne de texte ~135 dp entre le jour et « lecture » / « ⋮ ») alors que la place sous ces boutons reste vide. Conforme au CA3, mais l'intérêt du réglage en souffre ; avis QA : passer la rangée sous toute la ligne (pleine largeur, ~3 pastilles) mérite une décision du porteur / designer (touche la ligne segmentée du kit, hors de ce ticket).
+- Limite connue : une pastille unique plus large que la rangée (ex. « 1 500 mL » à 200 % dans moins de ~156 dp) serait rognée (`maxLines = 1`, sans points de suspension). Ne se produit pas sur 360 dp : la largeur intrinsèque minimale déclarée envoie le menu sous le titre avant.
+- Avant la première lecture du profil, l'accueil part « désactivé » : une ouverture à froid avec le réglage activé peut montrer les pastilles un instant après le reste. Sans gravité.
+
+### 77.2 Non vérifié, à suivre (S25)
+- Bascule réelle dans Réglages puis retour à l'accueil ; redémarrage ; export puis import d'un vrai fichier.
+- Lecture des pastilles au soleil et avec des gants ; police système 200 %.
+
+Suite complète : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` verte (app 1863 tests, 0 échec, 147 ignorés = captures ; data 164 ; engine 439).

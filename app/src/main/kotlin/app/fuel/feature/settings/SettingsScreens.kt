@@ -82,7 +82,7 @@ fun SettingsScreen(
         when (entry) {
             SettingsEntry.Profile -> onOpenProfile()
 
-            // Ticket 081 : l'appui sur la ligne bascule l'interrupteur (désactivé tant que la valeur n'est pas lue).
+            // Ticket 081 : l'appui sur la ligne bascule l'interrupteur (pas encore lu : montré désactivé, un appui active).
             SettingsEntry.PlanProducts -> onShowPlanProductsChange(values.showPlanProducts != true)
 
             // PRO-4 : information seulement (métrique seul au MVP).

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +33,7 @@ import app.fuel.R
 import app.fuel.ui.components.ProductIconBadge
 import app.fuel.ui.components.mainNutrient
 import app.fuel.ui.theme.FuelDimens
+import app.fuel.ui.theme.FuelShapes
 import app.fuel.ui.theme.LocalFuelPalette
 
 /** Hauteur d'une pastille produit et côté de la forme du nutriment qu'elle contient (pastille d'état, §1). */
@@ -155,7 +155,7 @@ private fun ProductChip(item: PlanPreviewItem, quantity: String) {
         modifier = Modifier
             .clearAndSetSemantics { testTag = HomeTestTags.PLAN_PRODUCT_CHIP }
             .heightIn(min = CHIP_HEIGHT)
-            .background(palette.surfaceContainerHighest, RoundedCornerShape(CHIP_HEIGHT / 2))
+            .background(palette.surfaceContainerHighest, FuelShapes.full)
             .padding(end = CHIP_END_PADDING)
     ) {
         ProductIconBadge(
@@ -182,7 +182,7 @@ private fun MoreChip(hidden: Int) {
                 hiddenPlanProducts = hidden
             }
             .heightIn(min = CHIP_HEIGHT)
-            .background(palette.surfaceContainerHighest, RoundedCornerShape(CHIP_HEIGHT / 2))
+            .background(palette.surfaceContainerHighest, FuelShapes.full)
             .padding(horizontal = CHIP_END_PADDING)
     ) {
         Text(
