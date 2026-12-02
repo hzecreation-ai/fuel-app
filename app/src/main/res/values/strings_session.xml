@@ -8,7 +8,7 @@
     <string name="session_today">Aujourd\'hui</string>
     <string name="session_tomorrow">Demain</string>
     <string name="session_start_time">Heure (HH:MM)</string>
-    <string name="session_start_time_defaulted">Heure non précisée dans Intervals.icu : départ à 09:00 par défaut, modifiable.</string>
+    <string name="session_start_time_defaulted">Heure non précisée dans Intervals.icu : indique ton heure de départ.</string>
     <string name="session_duration">Durée</string>
     <string name="session_duration_hours">Heures</string>
     <string name="session_duration_minutes">Minutes</string>
@@ -110,14 +110,14 @@
     <string name="weather_open_settings">Autoriser dans les réglages</string>
     <string name="weather_dismiss">Fermer</string>
     <string name="weather_error_start_time">Indique d\'abord une heure de départ valide.</string>
-    <string name="weather_error_permission">Position non autorisée : saisis la température à la main.</string>
-    <string name="weather_error_location">Position indisponible (localisation désactivée ?) : saisis la température à la main.</string>
-    <string name="weather_error_network">Pas de connexion : saisis la température à la main.</string>
-    <string name="weather_error_timeout">Le service météo ne répond pas : réessaie ou saisis la température.</string>
-    <string name="weather_error_out_of_range">Pas de prévision pour cette heure (au-delà de 16 jours) : saisis la température.</string>
-    <string name="weather_error_past_start">Ce départ est déjà passé : pas de prévision. Vérifie le jour et l\'heure, ou saisis la température.</string>
-    <string name="weather_error_no_forecast">Pas de prévision disponible pour cette heure : saisis la température.</string>
+    <string name="weather_error_permission">Position non autorisée : indique la température et l\'humidité prévues.</string>
+    <string name="weather_error_location">Position indisponible (localisation désactivée ?) : indique la température et l\'humidité prévues.</string>
+    <string name="weather_error_network">Pas de connexion : indique la température et l\'humidité prévues.</string>
+    <string name="weather_error_timeout">Le service météo ne répond pas : réessaie, ou indique la température et l\'humidité prévues.</string>
+    <string name="weather_error_out_of_range">Pas de prévision pour cette heure (au-delà de 16 jours) : indique la température et l\'humidité prévues.</string>
+    <string name="weather_error_past_start">Ce départ est déjà passé : pas de prévision. Vérifie le jour et l\'heure, ou indique la température et l\'humidité prévues.</string>
+    <string name="weather_error_no_forecast">Pas de prévision disponible pour cette heure : indique la température et l\'humidité prévues.</string>
     <string name="weather_departure_changed">Départ modifié : récupère à nouveau la météo, ou vérifie les valeurs.</string>
     <string name="weather_duration_changed">Durée modifiée : récupère à nouveau la météo, ou vérifie les valeurs.</string>
-    <string name="weather_error_service">Service météo indisponible : saisis la température à la main.</string>
+    <string name="weather_error_service">Service météo indisponible : indique la température et l\'humidité prévues.</string>
 </resources>

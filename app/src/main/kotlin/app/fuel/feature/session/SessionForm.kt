@@ -112,12 +112,13 @@ data class SessionForm(
     val forecastPeakTemperature: Double? = null,
     val forecastPeakHumidity: Double? = null,
     /**
-     * Heure de départ mise par défaut (séance Intervals.icu sans heure, BUG-033 CA1) : message affiché tant que
-     * [startTimeText] la garde.
+     * Heure de départ inconnue (séance Intervals.icu à date seule, BUG-033 CA1) : texte laissé dans le champ au
+     * pré-remplissage (vide depuis BUG-154, l'heure est demandée) ; l'aide reste affichée tant que [startTimeText]
+     * le garde.
      */
     val defaultedStartTimeText: String? = null
 ) {
-    /** Départ par défaut toujours en place (séance Intervals.icu sans heure). */
+    /** Heure de départ toujours à saisir (séance Intervals.icu à date seule, BUG-154). */
     val startTimeDefaulted: Boolean
         get() = defaultedStartTimeText != null && defaultedStartTimeText == startTimeText
 
@@ -359,12 +360,17 @@ data class SessionForm(
             )
         }
 
-        /** Applique des valeurs pré-remplies (ticket 018) sur le formulaire initial. */
+        /**
+         * Applique des valeurs pré-remplies (ticket 018) sur le formulaire initial. [askUnknownTime] (BUG-154) : une
+         * séance à date seule laisse l'heure vide, à saisir ; `false` pour le pré-calcul de l'accueil (consultation
+         * sans enregistrement, BUG-115), qui garde le départ par défaut.
+         */
         fun SessionForm.prefilled(
             prefill: SessionPrefill,
             profile: UserProfile,
             now: Instant,
-            zone: ZoneId
+            zone: ZoneId,
+            askUnknownTime: Boolean = true
         ): SessionForm {
             val hasFtp = profile.ftpW != null
             var form = this
@@ -382,7 +388,13 @@ data class SessionForm(
                     startDateIso = date.takeIf { it.isAfter(today.plusDays(1)) }?.toString(),
                     startTimeText = start.toLocalTime().format(TIME_FORMAT)
                 )
-                if (prefill.startTimeDefaulted) form = form.copy(defaultedStartTimeText = form.startTimeText)
+                // BUG-154 (décision du porteur, 02/12/2026) : date seule ⇒ champ heure vide, l'heure est demandée
+                // (une heure inventée fausserait la météo et les horaires) ; 00:00 reste une vraie heure.
+                if (prefill.startTimeDefaulted && askUnknownTime) {
+                    form = form.copy(startTimeText = "", defaultedStartTimeText = "")
+                } else if (prefill.startTimeDefaulted) {
+                    form = form.copy(defaultedStartTimeText = form.startTimeText)
+                }
             }
             prefill.durationMinutes?.let {
                 form = form.copy(durationHoursText = (it / 60).toString(), durationMinutesText = (it % 60).toString())

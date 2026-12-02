@@ -250,17 +250,21 @@ class WeatherWindowFetchTest {
     }
 
     @Test
-    fun `all-day intervals event starts at 09_00, shown until the time is changed`() {
+    fun `all-day intervals event asks for the time in the form, the home precalculation keeps 09_00`() {
         val workout = workout(LocalDateTime.parse("2026-11-26T09:00:00"), defaulted = true)
         val profile = UserProfile(mainSport = Sport.CYCLING)
         val now = clock.instant()
+        val initial = SessionForm.initial(profile, now, paris)
 
-        val form = SessionForm.initial(
-            profile,
-            now,
-            paris
-        ).prefilled(workout.toPrefill(profile, paris), profile, now, paris)
+        // BUG-154 : formulaire ⇒ heure vide, signalée, pas de départ tant qu'elle n'est pas saisie.
+        val asked = initial.prefilled(workout.toPrefill(profile, paris), profile, now, paris)
+        assertEquals("", asked.startTimeText)
+        assertTrue(asked.startTimeDefaulted)
+        assertNull(asked.startAtMillis(now, paris))
+        assertFalse(asked.copy(startTimeText = "08:30").startTimeDefaulted)
 
+        // Pré-calcul de l'accueil (consultation, BUG-115) : départ par défaut 09:00 gardé (BUG-033).
+        val form = initial.prefilled(workout.toPrefill(profile, paris), profile, now, paris, askUnknownTime = false)
         assertEquals("09:00", form.startTimeText)
         assertTrue(form.startTimeDefaulted)
         assertEquals(Instant.parse("2026-11-26T08:00:00Z").toEpochMilli(), form.startAtMillis(now, paris))

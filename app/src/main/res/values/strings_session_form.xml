@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nouvelle séance et modification en direction J (ticket 075), retour protégé (BUG-112). Tutoiement. -->
+<resources>
+    <!-- Unités des champs de durée (le nombre est dans le champ). -->
+    <string name="session_form_unit_hours">h</string>
+    <string name="session_form_unit_minutes">min</string>
+
+    <!-- Action principale en modification d'une séance enregistrée (spécifications J §3.3). -->
+    <string name="session_recalculate">Recalculer</string>
+
+    <!-- Météo hors ligne ou service indisponible (bloc jaune, saisie manuelle). -->
+    <string name="weather_unavailable_title">Météo indisponible : saisis-la</string>
+
+    <!-- BUG-112 : quitter avec une saisie non enregistrée. -->
+    <string name="session_leave_new_title">Quitter sans enregistrer la séance ?</string>
+    <string name="session_leave_new_text">Ta saisie sera perdue.</string>
+    <string name="session_leave_edit_title">Quitter sans enregistrer les modifications ?</string>
+    <string name="session_leave_edit_text">Les changements de cette séance seront perdus.</string>
+    <string name="session_leave_quit">Quitter</string>
+    <string name="session_leave_stay">Annuler</string>
+</resources>

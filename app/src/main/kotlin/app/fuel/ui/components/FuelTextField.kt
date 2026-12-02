@@ -64,6 +64,8 @@ object FuelTextFieldDefaults {
  * Avertissement non bloquant ([warning], BUG-135) : phrase jaune « sous la cible » + icône d'avertissement, à la place
  * de l'aide, sans contour ni état d'erreur ; une erreur passe devant. [visualTransformation] (ticket 078) : masque
  * d'affichage (clé API en points, identifiant athlète en partie masqué), la valeur saisie restant intacte.
+ * [errorOutline] (ticket 075) : contour corail sans phrase, pour le second champ d'une même donnée dont la phrase est
+ * déjà sous le premier (durée en heures + minutes).
  *
  * Construit sur `BasicTextField`, le moteur des `TextField` Material 3, avec un habillage maison : Material 3 1.4
  * ne place le libellé au-dessus (`TextFieldLabelPosition.Above`) que dans sa variante `TextFieldState`, alors que les
@@ -87,13 +89,14 @@ fun FuelTextField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
     warning: String? = null,
-    visualTransformation: VisualTransformation = VisualTransformation.None
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    errorOutline: Boolean = false
 ) {
     val palette = LocalFuelPalette.current
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val borderColor = when {
-        error != null -> palette.error
+        error != null || errorOutline -> palette.error
         focused && enabled -> palette.primary
         else -> null
     }
@@ -175,7 +178,8 @@ fun FuelNumberField(
     placeholder: String? = null,
     enabled: Boolean = true,
     keyboardOptions: KeyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-    keyboardActions: KeyboardActions = KeyboardActions.Default
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    errorOutline: Boolean = false
 ) {
     FuelTextField(
         value = value,
@@ -190,7 +194,8 @@ fun FuelNumberField(
         singleLine = true,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
-        textStyle = FuelTheme.textStyles.figureSmall
+        textStyle = FuelTheme.textStyles.figureSmall,
+        errorOutline = errorOutline
     )
 }
 
