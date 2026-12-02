@@ -63,7 +63,8 @@ data class CarbResult(
  * 6. Facteur = f(durée). 7. Cible = min(oxydés × facteur, plafond). 8. Total = cible × durée.
  *
  * Plafond (ticket 097) : min(plafond absolu, plafond selon la durée) — 60 g/h jusqu'à 1 h 15, 80 g/h à 2 h, 90 g/h
- * à partir de 2 h 30, ou 120 g/h à partir de 2 h 30 si l'intestin est entraîné ([CyclingParameters.softCapAt]).
+ * à partir de 2 h 30 ; si l'intestin est entraîné, montée linéaire de 60 g/h à 1 h 15 jusqu'à 120 g/h à 2 h 30
+ * ([CyclingParameters.softCapAt]).
  *
  * Fonction pure : aucun accès réseau, disque ni horloge (CAL-1 CA5).
  */

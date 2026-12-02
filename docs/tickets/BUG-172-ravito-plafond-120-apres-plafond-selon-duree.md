@@ -1,6 +1,6 @@
 # BUG-172 — Ravito : le contrôle « plus que le plafond conseillé » reste à 120 g/h alors que la cible vélo est plafonnée selon la durée
 
-- **Statut** : ouvert, décision du PO (constaté en revue + QA du ticket 097, PR #126, 02/12/2026)
+- **Statut** : en revue (constaté en revue + QA du ticket 097, PR #126 ; décisions du porteur du 02/12/2026 sur avis du PO)
 - **Gravité** : mineure (aucune donnée fausse : la jauge glucides passe « au-dessus » ; seule l'alerte de plafond manque et son texte devient ambigu)
 - **Lié à** : 097 (hypothèse 2 du développeur), 006 (RAV-2), `CompositionParameters.carbsSoftCapGramsPerHour`, `docs/tests.md` §83
 
@@ -32,3 +32,43 @@ Faire porter le plafond de la séance par les cibles de composition : par exempl
 - reproductibilité : les séances enregistrées recomposent leur plan avec leurs paramètres ; l'ajout d'un champ facultatif aux cibles ne change pas leur résultat si l'absence vaut « pas de plafond de séance ». Changement de comportement du ravito ⇒ `ENGINE_VERSION` à revoir avec l'architecte.
 
 Correction non triviale (moteur de composition, cibles, appelants dans `:app`) : non faite en QA.
+
+## Décision du porteur (02/12/2026, sur avis du PO)
+- L'alerte `PLANNED_CARBS_ABOVE_SOFT_CAP` suit le plafond de la séance : glucides prévus > min(120, plafond de la séance) × 1,10. Plafond de la séance : `softCapAt(durée, intestin)` à vélo avec puissance ; 90 g/h en course, trail et vélo sans capteur.
+- La proposition automatique n'est pas bridée (comportement inchangé) ; si elle dépasse le seuil, la même alerte s'affiche.
+- Une séance enregistrée avant (sans plafond de séance) garde l'alerte à 120 g/h.
+- Texte de l'alerte avec les valeurs ; texte « plafonné » en 4 variantes ; courbe « intestin entraîné » corrigée (voir fiche 097, « Suite »).
+
+## Réalisation (développeur, 02/12/2026)
+
+Branche `fix/BUG-172-plafond-seance` (base `integration/vague1`). `ENGINE_VERSION` reste 7 (v7 non publiée).
+
+### Fait
+- **Moteur, composition** : `CompositionTargets.sessionCarbsSoftCapGramsPerHour: Double? = null`. Fourni, `PlanComposer.evaluate` lève `PLANNED_CARBS_ABOVE_SOFT_CAP` au-delà de min(`carbsSoftCapGramsPerHour`, plafond) × (1 + `inRangeTolerance`) (10 %) ; `null` : au-delà de 120 g/h comme avant (sans marge). Plafond non fini ou ≤ 0 ⇒ `TARGET_CARBS_OUT_OF_RANGE`. `PlanEvaluation.carbsSoftCapGramsPerHour` (défaut : celui des paramètres) expose le plafond retenu pour le texte. La proposition (`carbsCap`, `CARB_TARGET_ABOVE_SOFT_CAP`) est inchangée.
+- **Moteur, vélo** : courbe « intestin entraîné » corrigée (fiche 097, « Suite ») ; KDoc (`EngineParameters`, `CyclingCarbCalculator`, `CyclingInput`, historique `EngineInfo`) et `engine/SOURCES.md`.
+- **Appli, cibles** : `SessionTargets.of` remplit le plafond de la séance avec l'étape `SOFT_CAP` du calcul refait (vélo avec puissance : selon la durée et l'intestin ; course, trail, vélo sans capteur : 90 g/h), seulement si les paramètres enregistrés sont lisibles et que `engineVersion ≥ 7` (`SESSION_SOFT_CAP_MIN_ENGINE_VERSION`). Séance v6, paramètres illisibles ou entrée illisible : `null` (seuil 120 g/h).
+- **Appli, textes** (`EngineTexts.kt`) : `WarningCode.planWarningText(resources, evaluation, p)` (ravito : liste des avertissements et dialogue de confirmation des dépassements) ; `SessionCalculation.cappedTextVariant()` / `cappedAtSoftCapText()` et `WarningCode.text(resources, calculation)` (écran Résultat). Valeurs lues dans le moteur, arrondies à l'unité, espace insécable avant « g/h ».
+
+### Libellés (tutoiement, `strings_engine.xml`)
+- `engine_warning_planned_carbs_above_soft_cap` : « Ton ravito prévoit {X} g/h, au-dessus du plafond conseillé pour cette sortie ({P} g/h). Au-delà, ton intestin risque de ne pas suivre. Si c'est voulu, teste d'abord ces quantités à l'entraînement. »
+- `engine_warning_capped_at_soft_cap_short_effort` (A), `engine_warning_capped_at_soft_cap` (B, aussi texte de repli hors séance), `engine_warning_capped_at_soft_cap_trained_gut` (C), `engine_warning_capped_at_soft_cap_running` (D) : textes exacts de la décision, « {P} g/h » = étape « Plafond » du calcul.
+
+### Hypothèses (cas non décrits par la décision)
+1. Vélo **sans capteur** : la case n'a pas d'effet ⇒ variante A. Avec la matrice par défaut (≤ 90 g/h) la cible n'est jamais plafonnée : texte en pratique jamais affiché.
+2. Vélo avec puissance dont la case ne change rien **et** dont le plafond est déjà le plafond absolu (séance v6 relue, plafond fixe 120 g/h) ⇒ variante C (« même avec un intestin entraîné »), et non A (« effort court », faux pour 5 h). Règle : A si la case ne change rien et plafond de la durée < plafond absolu ; sinon C si case cochée ou case sans effet ; sinon B.
+3. La marge de 10 % est `CompositionParameters.inRangeTolerance` (zone « dans la cible » des jauges) : aucun nouveau paramètre, donc pas de nouvelle valeur par défaut versionnée.
+4. Conséquence de la formule littérale : avec l'intestin entraîné au-delà de 2 h 30 (plafond 120), l'alerte part à 132 g/h (et non plus 120). Le seuil des séances v6 reste 120 g/h strict. **À confirmer par le PO.**
+5. Repli des textes sans séance ni plan (non affiché par l'appli, sert à `EngineStringsTest`) : valeurs du plafond absolu.
+
+### Tests
+- Nouveaux : `engine/…/composition/SessionCarbsSoftCapTest.kt` (8 : CA vélo 1 h 100 / 65 g/h, limite stricte à 66, course 5 h 110 g/h, seuil 120 sans plafond, plafond > 120 borné, jauges inchangées, proposition identique avec ou sans plafond sur une grille et alerte si elle dépasse, plafond invalide) ; `app/…/fueling/SessionCarbsSoftCapAppTest.kt` (12 : cibles vélo / course / vélo sans capteur / v6 / paramètres illisibles, texte exact de l'alerte, variantes A à D et hypothèses, autres avertissements inchangés, **200 % sur 360 dp : aucun mot coupé, rien de tronqué ni de débordant** pour les 5 textes dans un `InfoBlock`).
+- Modifiés : `ResultScreenTest.warningNode` et `ResultScreenQaTest` (« health warnings keep their engine text ») : le texte « plafonné » dépend désormais de la séance, comparé avec `code.text(resources, calc)`, tests du 097 listés dans sa fiche. Aucun test retiré.
+
+### Comment tester
+1. `./gradlew :engine:test --tests "*SessionCarbsSoftCap*" --tests "*SoftCapByDuration*"` et `./gradlew :app:testDebugUnitTest --tests "*SessionCarbsSoftCapAppTest*"`.
+2. Appli : profil FTP 300 W. Séance vélo 1 h à IF 0,95 ⇒ 60 g/h, texte A. Composer le ravito à la main avec 4 gels de 25 g ⇒ « Ton ravito prévoit 100 g/h, … (60 g/h) … » dans les avertissements et au dialogue d'enregistrement ; 65 g/h ⇒ pas d'alerte.
+3. Vélo 3 h IF 0,76 ⇒ 90 g/h, texte B ; cocher « Intestin entraîné » ; vélo 2 h IF 0,95 ⇒ 96 g/h, texte C. Course 5 h niveau course, ravito à 110 g/h ⇒ alerte avec 90 g/h.
+4. Séance enregistrée avant la v7 (si disponible) : alerte du plan seulement au-delà de 120 g/h.
+
+### Hors périmètre signalé
+- `docs/decisions/006-moteur-de-calcul-isole.md` (signature de `CompositionTargets`, ligne 60) et `docs/architecture.md` §6.1 (ligne du plafond entraîné, toujours juste mais sans le détail de la courbe) non modifiés : à mettre à jour par l'architecte si souhaité.

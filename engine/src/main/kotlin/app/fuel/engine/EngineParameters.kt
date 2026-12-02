@@ -178,18 +178,21 @@ data class CyclingParameters(
         )
 
         /**
-         * Plafond doux selon la durée, intestin entraîné (réglage du profil, ticket 097) : identique à
-         * [DEFAULT_SOFT_CAP_BY_DURATION] jusqu'à 2 h, puis 120 g/h à partir de 2 h 30 (interpolation linéaire entre
-         * 2 h et 2 h 30).
+         * Plafond doux selon la durée, intestin entraîné (réglage du profil, ticket 097 ; courbe corrigée sur
+         * décision du porteur du 02/12/2026, suite du 097) : 60 g/h jusqu'à 1 h 15, puis montée linéaire directe
+         * jusqu'à 120 g/h à 2 h 30 (≈ 72 g/h à 1 h 30, 96 g/h à 2 h), 120 g/h au-delà. Toujours au moins égal à
+         * [DEFAULT_SOFT_CAP_BY_DURATION] et non décroissant.
          *
-         * Sources : apports de 90 à 120 g/h tolérés par des athlètes entraînés à ces apports (Podlogar & Wallis,
-         * *Sports Medicine* 2022, 52(Suppl 1):5-23 ; Viribay et al., *Nutrients* 2020, 12(5):1367). Garder les
-         * paliers communs jusqu'à 2 h et monter entre 2 h et 2 h 30 est un **choix du projet [INCERTAIN]** (lecture
-         * littérale de l'étude du PO du 02/12/2026, P2).
+         * Sources : l'entraînement de l'intestin (apports répétés pendant l'effort) augmente l'oxydation des glucides
+         * ingérés et réduit les troubles digestifs (Cox et al., *J Appl Physiol* 2010, 109:126-134 ; Costa et al.,
+         * *Appl Physiol Nutr Metab* 2017, 42:547-557 ; Jeukendrup, *Sports Medicine* 2014, 44(Suppl 1):S25-S33) ;
+         * apports de 90 à 120 g/h tolérés par des athlètes entraînés à ces apports (Podlogar & Wallis, *Sports
+         * Medicine* 2022, 52(Suppl 1):5-23 ; Viribay et al., *Nutrients* 2020, 12(5):1367). Les paliers
+         * intermédiaires (montée linéaire entre 1 h 15 et 2 h 30) sont un **choix du projet [INCERTAIN]**, à faire
+         * relire avant publication (Q12).
          */
         val DEFAULT_TRAINED_GUT_SOFT_CAP_BY_DURATION: PiecewiseLinearTable = PiecewiseLinearTable.of(
             1.25 to 60.0,
-            2.0 to 80.0,
             2.5 to 120.0
         )
 

@@ -59,8 +59,13 @@ bornée aux extrémités.
 | Durée | Intestin non entraîné (défaut) | Intestin entraîné (réglage du profil) |
 |---|---|---|
 | ≤ 1 h 15 | 60 g/h | 60 g/h |
-| 2 h | 80 g/h | 80 g/h |
+| 1 h 30 | 66,7 g/h | 72 g/h |
+| 2 h | 80 g/h | 96 g/h |
 | ≥ 2 h 30 | 90 g/h | 120 g/h |
+
+Intestin entraîné : montée linéaire directe de 60 g/h (1 h 15) à 120 g/h (2 h 30), sans palier intermédiaire
+(décision du porteur du 02/12/2026 sur avis du PO, suite du ticket 097 ; corrige la première version qui gardait
+80 g/h à 2 h). La courbe entraînée reste au-dessus de la courbe par défaut et non décroissante.
 
 - 60 g/h : limite d'oxydation des glucides ingérés avec un seul transporteur (glucose) ; ≈ 90 g/h avec glucose +
   fructose au-delà de 2 h 30 — Jeukendrup A. (2014), *Sports Med* 44(Suppl 1):S25-S33
@@ -70,10 +75,15 @@ bornée aux extrémités.
   45:336-341 (PMID 22968309 ; résumé lu via Europe PMC, fourchette publiée).
 - Risque digestif au-delà (R5) : Pfeiffer B. et al. (2012). Nutritional intake and gastrointestinal problems during
   competitive endurance events. *Med Sci Sports Exerc* 44:344-351.
-- 120 g/h à partir de 2 h 30 si l'intestin est entraîné : Podlogar & Wallis (2022) ; Viribay et al. (2020) (ci-dessus).
-- **[INCERTAIN]** Paliers exacts = choix du projet, comme la montée de 80 à 120 g/h entre 2 h et 2 h 30 pour l'intestin
-  entraîné (lecture littérale de l'étude du PO) ; relecture par un diététicien ou un médecin du sport avant
-  publication (Q12).
+- Intestin entraîné : l'entraînement de l'intestin (apports répétés pendant l'effort) augmente l'oxydation des
+  glucides ingérés et réduit les troubles digestifs — Cox G. R. et al. (2010). Daily training with high carbohydrate
+  availability increases exogenous carbohydrate oxidation during endurance cycling. *J Appl Physiol* 109:126-134 ;
+  Costa R. J. S. et al. (2017). Gut-training: the impact of two weeks repetitive gut-challenge during exercise on
+  gastrointestinal status, glucose availability, fuel kinetics, and running performance. *Appl Physiol Nutr Metab*
+  42:547-557 ; Jeukendrup (2014) (ci-dessus). 120 g/h à partir de 2 h 30 : Podlogar & Wallis (2022) ; Viribay et al.
+  (2020) (ci-dessus).
+- **[INCERTAIN]** Paliers exacts = choix du projet, dont les paliers intermédiaires de l'intestin entraîné (montée
+  linéaire entre 1 h 15 et 2 h 30) ; relecture par un diététicien ou un médecin du sport avant publication (Q12).
 - Un bloc `cycling` enregistré avant la v7 ne contient pas ces tables : relu, il garde son plafond fixe (PRO-3 CA2).
 
 ### Garde-fous de saisie

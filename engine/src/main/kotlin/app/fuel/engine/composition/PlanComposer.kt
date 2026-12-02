@@ -22,7 +22,8 @@ import kotlin.math.abs
  * - avec une estimation hydratation : eau et sodium du plan via [HydrationPlanChecker] ; sans estimation : eau
  *   au-delà de 1 200 mL/h (`PLANNED_WATER_ABOVE_MAX_WITHOUT_ESTIMATE`) et sodium au-delà de 1 500 mg/h ;
  * - glucose (glucides hors fructose, type inconnu compris) > 60 g/h ⇒ fructose nécessaire ;
- * - glucides > 120 g/h ; boisson > 80 g/L de glucides ou > 1 500 mg/L de sodium (par produit).
+ * - glucides > 120 g/h, ou > min(120 g/h, plafond de la séance) + 10 % si les cibles portent ce plafond (BUG-172 ;
+ *   la proposition automatique, elle, reste bornée à 120 g/h) ; boisson > 80 g/L de glucides ou > 1 500 mg/L de sodium (par produit).
  *
  * **Règle de sécurité de [proposePlan] (R5)** : la proposition ne dépasse jamais un plafond — glucides 120 g/h,
  * eau (plafond conseillé du ticket 005, ou 1 200 mL/h sans estimation), sodium 1 500 mg/h — ni à l'étape eau, ni
@@ -802,8 +803,13 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
         ) {
             warnings += WarningCode.GLUCOSE_ABOVE_SINGLE_TRANSPORTER_LIMIT
         }
-        val carbsCap = parameters.carbsSoftCapGramsPerHour
-        if (perHour.carbsGrams > carbsCap + EPSILON) warnings += WarningCode.PLANNED_CARBS_ABOVE_SOFT_CAP
+        // BUG-172 : avec le plafond de la séance, alerte au-delà de min(120 g/h, ce plafond) + 10 % (zone de la
+        // jauge) ; sans lui (séance enregistrée avant), au-delà de 120 g/h comme avant.
+        val sessionCap = targets.sessionCarbsSoftCapGramsPerHour
+        val carbsCap = sessionCap?.let { minOf(parameters.carbsSoftCapGramsPerHour, it) }
+            ?: parameters.carbsSoftCapGramsPerHour
+        val carbsAlertThreshold = if (sessionCap != null) carbsCap * (1.0 + tolerance) else carbsCap
+        if (perHour.carbsGrams > carbsAlertThreshold + EPSILON) warnings += WarningCode.PLANNED_CARBS_ABOVE_SOFT_CAP
 
         val itemWarnings = mutableListOf<ItemWarning>()
         for (item in lines.map { it.item }.filter { it.isDrink }) {
@@ -827,7 +833,8 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
             itemWarnings = itemWarnings.toList(),
             assumptions = assumptions,
             engineVersion = ENGINE_VERSION,
-            parameters = parameters
+            parameters = parameters,
+            carbsSoftCapGramsPerHour = carbsCap
         )
     }
 
@@ -925,7 +932,9 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
             !(hours <= parameters.maxDurationHours) -> errors += InputError.DURATION_TOO_LONG
         }
         val carbs = targets.carbsGramsPerHour
-        if (!(carbs >= 0.0 && carbs <= parameters.maxTargetCarbsGramsPerHour)) {
+        val sessionCap = targets.sessionCarbsSoftCapGramsPerHour
+        val badSessionCap = sessionCap != null && !(sessionCap > 0.0 && sessionCap.isFinite())
+        if (!(carbs >= 0.0 && carbs <= parameters.maxTargetCarbsGramsPerHour) || badSessionCap) {
             errors += InputError.TARGET_CARBS_OUT_OF_RANGE
         }
         val hydration = targets.hydration
