@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,9 +22,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -40,6 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +55,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -72,11 +77,12 @@ import app.fuel.feature.profile.labelRes
 import app.fuel.feature.session.SessionFormat
 import app.fuel.reminders.ReminderPlan
 import app.fuel.ui.components.FuelButton
+import app.fuel.ui.components.FuelButtonSize
+import app.fuel.ui.components.FuelButtonVariant
 import app.fuel.ui.components.GaugeState
 import app.fuel.ui.components.NutrientBadge
 import app.fuel.ui.components.NutrientBadgeSize
 import app.fuel.ui.components.NutrientBadgeVariant
-import app.fuel.ui.components.NutrientKit
 import app.fuel.ui.components.labelRes
 import app.fuel.ui.components.stateColor
 import app.fuel.ui.theme.FuelDimens
@@ -111,7 +117,9 @@ data class LiveScreenActions(
     val onCheckReminders: () -> Unit = {},
     val onBack: () -> Unit = {},
     /** « Démarrer » du mode « prête » (ticket 040) : chemin de démarrage habituel (autorisation, rappels). */
-    val onStart: () -> Unit = {}
+    val onStart: () -> Unit = {},
+    /** « Annuler la séance » confirmé dans la boîte de la croix (BUG-155). */
+    val onCancel: () -> Unit = {}
 )
 
 /** Durée de l'appui long sur « Terminer » (principes.md, décision du porteur). */
@@ -227,8 +235,22 @@ private fun ActiveContent(
     actions: LiveScreenActions,
     palette: FuelPalette
 ) {
+    // BUG-155 : boîte de confirmation gardée à la rotation et après la mort du processus (rien n'est annulé sans elle).
+    var confirmCancel by rememberSaveable { mutableStateOf(false) }
     if (ui.degraded) DegradedBanner(actions.onCheckReminders, palette)
-    StatusRow(session, ui.paused, nowMs, palette)
+    Row(verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth()) {
+        Box(Modifier.weight(1f)) { StatusRow(session, ui.paused, nowMs, palette) }
+        CancelButton(onClick = { confirmCancel = true }, palette = palette)
+    }
+    if (confirmCancel) {
+        CancelDialog(
+            onConfirm = {
+                confirmCancel = false
+                actions.onCancel()
+            },
+            onKeep = { confirmCancel = false }
+        )
+    }
     Chrono(session, ui.paused, nowMs, palette)
     WavyTimeline(WavyTimelineModel.of(session, ui.intakes, nowMs), ui.paused)
     val current = ui.current
@@ -288,6 +310,59 @@ private fun ReadyContent(
         ) { Text(stringResource(R.string.live_start), style = MaterialTheme.typography.titleLarge) }
         RowButton(stringResource(R.string.live_intakes), actions.onOpenIntakes, palette)
     }
+}
+
+/**
+ * Croix « Annuler la séance » (BUG-155) : en haut à droite, discrète (gris clair sur noir, contraste ≥ 3:1), cible de
+ * 48 dp ; elle n'ouvre que la boîte de confirmation.
+ */
+@Composable
+private fun CancelButton(onClick: () -> Unit, palette: FuelPalette) {
+    val label = stringResource(R.string.live_cancel)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(FuelDimens.minTouchTarget)
+            .clip(FuelShapes.full)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label }
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_live_close),
+            contentDescription = null,
+            tint = palette.onSurfaceVariant,
+            modifier = Modifier.size(FuelDimens.icon)
+        )
+    }
+}
+
+/**
+ * Boîte « Annuler la séance ? » (BUG-155) : deux boutons texte de même poids, l'action destructrice n'est pas mise
+ * en avant (comme BUG-112). « Continuer » ou un appui hors de la boîte ne change rien.
+ */
+@Composable
+private fun CancelDialog(onConfirm: () -> Unit, onKeep: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onKeep,
+        title = { Text(stringResource(R.string.live_cancel_title)) },
+        text = { Text(stringResource(R.string.live_cancel_text)) },
+        confirmButton = {
+            FuelButton(
+                text = stringResource(R.string.live_cancel_confirm),
+                onClick = onConfirm,
+                variant = FuelButtonVariant.Text,
+                size = FuelButtonSize.Medium
+            )
+        },
+        dismissButton = {
+            FuelButton(
+                text = stringResource(R.string.live_cancel_keep),
+                onClick = onKeep,
+                variant = FuelButtonVariant.Text,
+                size = FuelButtonSize.Medium
+            )
+        }
+    )
 }
 
 /** Rappels dégradés : bandeau corail en haut (§3.9) ; « Vérifier » passe sous la phrase si la place manque. */
@@ -483,9 +558,9 @@ private fun ProgressSection(ui: LiveSessionUi, session: SessionEntity, nowMs: Lo
             style = MaterialTheme.typography.bodyMedium,
             color = palette.onSurfaceVariant
         )
-        ProgressRow(Nutrient.CARBS, R.string.live_value_g, progress.carbs, palette)
-        ProgressRow(Nutrient.WATER, R.string.live_value_ml, progress.water, palette)
-        ProgressRow(Nutrient.SODIUM, R.string.live_value_mg, progress.sodium, palette)
+        ProgressRow(Nutrient.CARBS, CumulUnits.CARBS, session.targetCarbsGph, progress.carbs, palette)
+        ProgressRow(Nutrient.WATER, CumulUnits.WATER, session.targetWaterMlph, progress.water, palette)
+        ProgressRow(Nutrient.SODIUM, CumulUnits.SODIUM, session.targetSodiumMgph, progress.sodium, palette)
     }
 }
 
@@ -529,14 +604,37 @@ private fun ProgressState.look(): CumulLook = when (this) {
     ProgressState.BEHIND -> CumulLook(NutrientBadgeVariant.State, GaugeState.Below, R.string.live_state_behind)
     ProgressState.AHEAD -> CumulLook(NutrientBadgeVariant.Neutral, GaugeState.Above, R.string.live_state_ahead)
     ProgressState.BY_THIRST -> CumulLook(NutrientBadgeVariant.Neutral, GaugeState.Empty, R.string.live_by_thirst)
+    ProgressState.NOT_YET -> CumulLook(NutrientBadgeVariant.Neutral, GaugeState.Empty, R.string.live_state_not_yet)
 }
 
+/** Textes d'un cumul : « réalisé / cible » et débit de la séance (état « À venir », BUG-156). */
+private enum class CumulUnits(val valueRes: Int, val rateRes: Int) {
+    CARBS(R.string.live_value_g, R.string.live_rate_g),
+    WATER(R.string.live_value_ml, R.string.live_rate_ml),
+    SODIUM(R.string.live_value_mg, R.string.live_rate_mg)
+}
+
+/**
+ * Ligne de cumul. BUG-156 : au tout début (état « À venir »), la ligne donne le débit de la séance et le mot neutre
+ * « À venir », barre vide ; ensuite la barre suit [NutrientProgress.barLevel] (réalisé ÷ cible affichés, borné).
+ */
 @Composable
-private fun ProgressRow(nutrient: Nutrient, valueRes: Int, value: NutrientProgress, palette: FuelPalette) {
+private fun ProgressRow(
+    nutrient: Nutrient,
+    units: CumulUnits,
+    ratePerHour: Double,
+    value: NutrientProgress,
+    palette: FuelPalette
+) {
     if (value.state == ProgressState.BY_THIRST) {
         ByThirstRow(nutrient, palette)
         return
     }
+    if (value.state == ProgressState.NOT_YET) {
+        NotYetRow(nutrient, stringResource(units.rateRes, ratePerHour.roundToLong().toString()), palette)
+        return
+    }
+    val valueRes = units.valueRes
     val look = value.state.look()
     val color = if (look.variant ==
         NutrientBadgeVariant.State
@@ -552,23 +650,41 @@ private fun ProgressRow(nutrient: Nutrient, valueRes: Int, value: NutrientProgre
     // SEC-5 : l'état est toujours écrit (« OK », « En retard », « En avance ») ; forme, icône et couleur le doublent.
     CumulRow(nutrient, look.variant, look.gauge, "$label, $valueText, $stateText") {
         CumulTexts(label, valueText, stateText, color, palette)
-        val fraction = NutrientKit.level(value.realized, value.target)
-        Box(
-            Modifier
-                .padding(top = FuelDimens.targetGap)
-                .fillMaxWidth()
-                .height(PROGRESS_BAR_HEIGHT)
-                .clip(FuelShapes.full)
-                .background(palette.surfaceContainerHighest)
-        ) {
+        ProgressBar(value.barLevel, color, palette)
+    }
+}
+
+/** Barre de cumul : piste pleine largeur, remplissage [level] (0 à 1) ; rien n'est dessiné à 0. */
+@Composable
+private fun ProgressBar(level: Float, color: Color, palette: FuelPalette) {
+    Box(
+        Modifier
+            .padding(top = FuelDimens.targetGap)
+            .fillMaxWidth()
+            .height(PROGRESS_BAR_HEIGHT)
+            .clip(FuelShapes.full)
+            .background(palette.surfaceContainerHighest)
+    ) {
+        if (level > 0f) {
             Box(
                 Modifier
-                    .fillMaxWidth(if (value.target > 0) fraction else 1f)
+                    .fillMaxWidth(level.coerceIn(0f, 1f))
                     .height(PROGRESS_BAR_HEIGHT)
                     .clip(FuelShapes.full)
                     .background(color)
             )
         }
+    }
+}
+
+/** Début de séance (BUG-156) : badge neutre, débit de la séance, « À venir », barre vide ; aucun jugement. */
+@Composable
+private fun NotYetRow(nutrient: Nutrient, rateText: String, palette: FuelPalette) {
+    val label = stringResource(nutrient.labelRes())
+    val notYet = stringResource(R.string.live_state_not_yet)
+    CumulRow(nutrient, NutrientBadgeVariant.Neutral, null, "$label, $rateText, $notYet") {
+        CumulTexts(label, rateText, notYet, palette.onSurfaceVariant, palette)
+        ProgressBar(0f, palette.onSurfaceVariant, palette)
     }
 }
 

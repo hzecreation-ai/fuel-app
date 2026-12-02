@@ -155,6 +155,13 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
     /** Suppression depuis l'historique (BUG-039) : refusée pour une séance en cours ; `true` si supprimée. */
     suspend fun deleteIfNotActive(sessionId: Long): Boolean = dao.deleteIfNotActive(sessionId)
 
+    /**
+     * Annule une séance démarrée par erreur (BUG-155) : en cours ou en pause, elle redevient prévue (même id), prises
+     * remises en attente (stock rendu), plan et horaires conservés, en une transaction. `false` sinon (rien n'est fait).
+     * Alarmes, notifications et service restent à la charge de l'appelant (`LiveSessionController.cancel`).
+     */
+    suspend fun cancelStart(sessionId: Long): Boolean = dao.cancelStart(sessionId)
+
     /** Fin de séance : prises `PENDING` / `FIRED` → `MISSED` ; retourne leur nombre. */
     suspend fun markMissed(sessionId: Long): Int = dao.markMissed(sessionId)
 

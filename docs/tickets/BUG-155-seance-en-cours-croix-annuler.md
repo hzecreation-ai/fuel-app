@@ -1,6 +1,6 @@
 # BUG-155 — Séance en cours : croix pour annuler une séance démarrée
 
-- **Statut** : à corriger — demandé par le porteur sur le S25 (02/12/2026)
+- **Statut** : en revue — demandé par le porteur sur le S25 (02/12/2026)
 - **Gravité** : moyenne (une séance démarrée par erreur ne peut pas être annulée)
 - **Lié à** : 015 (séance en cours), 067/068 (écran J), BUG-138 (croix « Fermer » du parcours)
 
@@ -26,3 +26,23 @@ Une petite croix en haut à droite **annule la séance** : après confirmation, 
 
 ## Note
 Touche les données (transition `RUNNING`/`PAUSED` → `PLANNED`) : vérifier qu'aucune règle du dépôt (`updateCalculation`, BUG-…) ne l'interdit ; si une méthode de dépôt est ajoutée, elle est atomique et testée.
+
+## Réalisation (développeur, 02/12/2026)
+
+### Fait
+- **Dépôt** : `SessionDao.cancelStart` / `SessionRepository.cancelStart(sessionId)`, une seule transaction Room, sans migration (aucune colonne ajoutée). Refusé (`false`, rien d'écrit) si la séance n'est ni `RUNNING` ni `PAUSED`. Sinon : statut `PLANNED` (même id), `startedAt`, `pausedAt`, `endedAt` effacés, `pausedTotalMs = 0`, `sipRemindersEnabled = null` (« non démarrée ») ; toutes les prises repassent `PENDING` (`firedAt*` et `actedAt` effacés) ; le stock retiré par une prise « Pris » est rendu (même règle que « Annuler », ticket 049). Plan (éléments) et horaires (prises, intervalle) inchangés. Aucune règle existante ne l'interdisait (`updateCalculation`, `replaceSchedule` ne concernent que `DRAFT`/`PLANNED`).
+- **Contrôleur** : `LiveSessionActions.cancel()` / `LiveSessionController.cancel()`, sous le verrou des rappels : base d'abord, puis (hors annulation de coroutine) alarmes annulées (clés du plan, du dernier état publié et une par prise, comme `stopAllAndRun`), marqueur d'appareil effacé, notifications de prise retirées, état publié vidé et **service de premier plan arrêté** (`syncService(null)` → `LiveSessionService.stop`, notification permanente retirée). Une alarme ou une action de notification arrivée après ne trouve plus de séance active et est ignorée (comportement existant de `onAlarm` / `decide`).
+- **ViewModel** : `LiveSessionViewModel.cancel(onCancelled)` (action « live-cancel », erreurs remontées au gestionnaire commun, ticket 044).
+- **Écran** : croix 48 dp en haut à droite (à côté de la pastille d'état), en cours et en pause, absente en mode « prête » ; icône gris clair (`onSurfaceVariant` sur noir, contraste AA), description « Annuler la séance ». Boîte « Annuler la séance ? » avec deux boutons texte de même poids « Annuler la séance » / « Continuer » ; état de la boîte en `rememberSaveable` (rotation, mort du processus). Confirmé : retour à l'accueil (`popBackStack` jusqu'à l'accueil, sinon navigation vers l'accueil) dans `FuelApp.kt` (seul ajout hors `feature/live` : le paramètre `onCancelled` de la route).
+- Nouveaux fichiers : `res/values/strings_live_cancel.xml`, `res/drawable/ic_live_close.xml` (icône propre à l'écran pour ne pas entrer en conflit avec BUG-138).
+
+### Comment tester
+- Auto : `SessionCancelStartTest` (data : transaction, stock rendu, statuts refusés), `LiveSessionControllerTest` (2 tests BUG-155 : alarmes, service, notifications, marqueur, alarme tardive ignorée, redémarrage possible), `LiveSessionViewModelTest` (2 tests), `LiveSessionCancelScreenTest` (CA1, CA2, CA3, CA5).
+- Sur téléphone : démarrer une séance, noter une prise « Pris », mettre en pause, toucher la croix → « Continuer » ne change rien ; retoucher → tourner l'écran (la boîte reste) → « Annuler la séance » : retour à l'accueil, la séance est « prévue » et prête à démarrer, plus de notification « Séance en cours », aucune entrée dans l'historique, stock du produit rendu ; la redémarrer : chrono à 0, prises en attente.
+- Captures (non versionnées) : `docs/captures/BUG-155-156-{avant,apres}-*.png` (clair, sombre, 200 %), dont `apres-confirmation-*`.
+
+### Hypothèses
+- Intervalle des prises et rythme d'hydratation figés au démarrage sont **conservés** (« horaires conservés ») ; seule l'option « gorgées » est remise à `null`. Conséquence mineure : si le rythme venait du profil, il reste figé à sa valeur du démarrage.
+- Une séance annulée dont l'heure de fin **prévue** est déjà passée apparaît dans l'historique comme toute séance prévue non faite (« à enregistrer a posteriori », comportement existant du ticket 016) ; elle n'y figure pas comme séance faite.
+- Les ajouts manuels de prise (`addManualIntake`) ne sont appelés nulle part dans l'appli : aucune prise n'est supprimée, toutes sont remises en attente.
+- Libellés renommés : aucun.
