@@ -43,3 +43,20 @@ Livré avec le ticket 087 (même branche, même PR).
 
 ### Libellés
 - Aucun ajouté ni renommé.
+
+## Revue + QA (02/12/2026)
+
+**Verdict : favorable**, après une correction faite en QA (commune aux tickets 087 et 088, détail dans `docs/tests.md` §80).
+
+- **087** : CA1, CA2, CA3 vérifiés. Un seul décodage de `paramsJson` / `inputsJson` (`StoredCalculation.kt`), `SessionTargets.of` identique ligne à ligne à l'ancien `targetsOf` (ENF-13 : aucun résultat changé, aucun format enregistré touché, `ENGINE_VERSION` inchangé). Tests du repli complets.
+- **088** :
+  - CA1 **corrigé en QA** : `NewSessionScreens.kt` gardait `runCatching { targets.errorCard.bringIntoView() }` (`bringIntoView` est `suspend`, dans un `LaunchedEffect`), que le garde-fou ne voyait pas. Passé à `runSuspendCatching`. Garde-fou étendu : lambda finale (`mutex.withLock { … }`) et fonctions `suspend` courantes de Compose / Room. Vérifié : sur le code d'avant, il signale exactement ce cas.
+  - CA2, CA3 vérifiés (`SessionFeedbackSaveTest`, `HistoryViewModelTest`).
+- Hypothèses du développeur :
+  1. `Error` non rattrapée : conforme à l'ADR 007, accepté.
+  2. Annulation pendant `cancel()` / `stopAllAndRun()` : séance laissée cohérente (toujours en cours, alarmes, marqueur et service intacts), verrou libéré, nouvelle demande complète. Prouvé par `LiveSessionCancellationTest` (ajouté). Avant, `stopAllAndRun()` pouvait annuler les alarmes sans effacer : le nouveau comportement est meilleur.
+  3. Garde-fou par nom : tenable, faux positifs à contournement trivial ; faux négatifs connus documentés (KDoc, ADR).
+  4. Complément de l'ADR 007 : exact, complété pour l'extension du garde-fou.
+- Tests ajoutés : `SuspendCatchingTest`, `LiveSessionCancellationTest`, exemples du garde-fou.
+- Aucun bug ouvert. Reste à vérifier sur le S25 : plan, horaires et historique d'une séance existante ; « Calculer » refusé sans champ en erreur (défilement vers « À corriger ») ; démarrer / annuler / terminer ; ressenti.
+- Suite complète verte (app 1896, data 166, engine 439, network 82).

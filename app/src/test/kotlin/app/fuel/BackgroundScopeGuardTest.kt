@@ -151,6 +151,8 @@ class BackgroundScopeGuardTest {
                 // runCatching { load(1) } : commentaire ignoré
                 val e = runCatching { decode("load(1)") }
                 val g = runCatching { mapOf(1 to 2).map { load(it.key) } }
+                val h = runCatching { mutex.withLock { decode(json) } }
+                val i = runCatching { requester.bringIntoView() }
             }
         """.trimIndent()
         val names = SuspendCatchingRules.suspendNames(sample)
@@ -162,7 +164,9 @@ class BackgroundScopeGuardTest {
             listOf(
                 "Sample.kt:5 : runCatching autour d'un appel suspend (current), runSuspendCatching",
                 "Sample.kt:6 : runCatching autour d'un appel suspend (first), runSuspendCatching",
-                "Sample.kt:14 : runCatching autour d'un appel suspend (load), runSuspendCatching"
+                "Sample.kt:14 : runCatching autour d'un appel suspend (load), runSuspendCatching",
+                "Sample.kt:15 : runCatching autour d'un appel suspend (withLock), runSuspendCatching",
+                "Sample.kt:16 : runCatching autour d'un appel suspend (bringIntoView), runSuspendCatching"
             ),
             violations
         )
@@ -382,8 +386,10 @@ internal object BackgroundScopeRules {
  * Règle de l'ADR 007 (décision 6, ticket 088) : pas de `runCatching` nu autour d'un appel `suspend`, qui avalerait
  * la `CancellationException` ; `runSuspendCatching` la relance. Détection textuelle : un bloc `runCatching { … }` qui
  * appelle une fonction dont le nom est déclaré `suspend` dans les sources de l'appli, ou une fonction de
- * kotlinx.coroutines courante ([coroutineCalls]). Un homonyme non `suspend` (`List.first()`…) est signalé aussi :
- * l'écrire autrement ou utiliser `runSuspendCatching`.
+ * kotlinx.coroutines, Compose ou Room courante ([coroutineCalls]), avec parenthèses ou lambda finale
+ * (`mutex.withLock { … }`). Un homonyme non `suspend` (`List.first()`, `_state.update { … }`…) est signalé aussi :
+ * l'écrire autrement ou utiliser `runSuspendCatching`. Non vus : appel d'un paramètre lambda `suspend`, fonction
+ * `suspend` d'une bibliothèque absente de [coroutineCalls].
  */
 internal object SuspendCatchingRules {
     private val runCatching = Regex("""\brunCatching\s*\{""")
@@ -393,7 +399,10 @@ internal object SuspendCatchingRules {
     val coroutineCalls = setOf(
         "first", "firstOrNull", "single", "singleOrNull", "collect", "collectLatest", "delay", "withContext",
         "withTimeout", "withTimeoutOrNull", "await", "awaitAll", "joinAll", "withLock", "emit", "join", "receive",
-        "send", "yield"
+        "send", "yield", "coroutineScope", "supervisorScope", "awaitCancellation",
+        // QA 088 : fonctions suspend de Compose et de Room (relocalisation, défilement, transaction) ; un
+        // `runCatching { …bringIntoView() }` échappait à la règle (NewSessionScreens).
+        "bringIntoView", "scrollTo", "animateScrollTo", "scrollToItem", "animateScrollToItem", "withTransaction"
     )
 
     /** Noms des fonctions déclarées `suspend` dans [source] (commentaires et chaînes ignorés). */
@@ -402,7 +411,7 @@ internal object SuspendCatchingRules {
 
     fun violations(fileName: String, source: String, suspendNames: Set<String>): List<String> {
         val code = BackgroundScopeRules.codeOnly(source)
-        val calls = Regex("""\b(${(suspendNames + coroutineCalls).joinToString("|") { Regex.escape(it) }})\s*\(""")
+        val calls = Regex("""\b(${(suspendNames + coroutineCalls).joinToString("|") { Regex.escape(it) }})\s*[({]""")
         return runCatching.findAll(code).mapNotNull { match ->
             val body = code.substring(match.range.last + 1, blockEnd(code, match.range.last))
             calls.find(body)?.let {
