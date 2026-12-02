@@ -50,3 +50,14 @@ L'écran des horaires d'une séance Intervals.icu posée sans heure affiche « D
 2. Même parcours avec des horaires enregistrés ⇒ la croix ramène directement à l'accueil.
 3. Onglet Historique, « + » → nouvelle séance → « Composer le ravito » → croix ⇒ onglet Historique (CA4).
 4. Sur le ravito, ajouter un produit puis croix ⇒ boîte « modifications non enregistrées ».
+
+## Revue + QA (02/12/2026)
+**Verdict : vert, prêt à merger.** Aucun bug ouvert (BUG-142 et BUG-143 non utilisés).
+
+- CA1 à CA4 : OK (détail dans `docs/tests.md` §68).
+- Revue : kit factorisé proprement (`TopBarIconButton` partagé, aucun double), aucun ViewModel / moteur / donnée touché, garde-fou 061 vert, BUG-112 respecté (même boîte pour la flèche et la croix, « Quitter » sort du bon côté, retenu à la rotation).
+- `closeFlow` : la déduction de l'onglet d'origine est juste pour toutes les piles produites aujourd'hui (accueil, semaine, Historique, Réglages, onglet quitté puis restauré, séance en cours, restauration d'état) et garde la protection BUG-055. Plus robuste si un jour nécessaire : argument de route `origin` (environ 7 appels à modifier) ; pas utile maintenant.
+- Tests ajoutés (QA) : `app/src/test/kotlin/app/fuel/ui/CloseFlowPathsTest.kt` (7 cas : Réglages, onglets alternés, retour à l'accueil, semaine, séance en cours depuis l'accueil et depuis l'historique, restauration d'état) ; 2 cas dans `CloseFlowScreensTest` (boîte ouverte par la croix gardée à la restauration ; croix annulée puis flèche ⇒ un seul écran).
+- Build : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` vert (appli 1 605 tests, 107 ignorés ; données 158 ; moteur 439). Un échec isolé de `FuelingScreenTest` (hors périmètre, instable) puis vert à la relance, voir §68.1.
+- À voir sur le S25 : parcours depuis l'onglet Historique ; croix depuis « Liste des prises » pendant une séance réelle (retour à l'accueil, la séance continue).
+- 075 (en parallèle) : le résultat de la Nouvelle séance pourra recevoir la croix en passant `onClose` à son `SubScreen` et en branchant `closeFlow(entry)`.

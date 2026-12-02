@@ -2698,3 +2698,33 @@ Tests modifiés par le développeur (raison vérifiée) : `performScrollTo()` re
 - S25 : clavier réel ouvert sur le champ du bas (seuil, sodium d'une boisson) : champ et phrase d'erreur visibles entre la barre du haut et la paire ; à 200 % avec la paire empilée, la zone visible restante (environ 780 − barre − clavier − paire) doit encore montrer un champ entier.
 - S25 : dialogue « + N » à 200 % sur l'appareil (piège Robolectric ci-dessus : le rendu réel n'a pas pu être testé en 360 dp).
 - Lisibilité en plein soleil de l'aperçu (fond de la pastille à 14 % de l'accent) et de la coche de la case choisie ; accord du porteur à noter dans la fiche.
+
+## 68. BUG-138 : croix « Fermer » du parcours plan / ravito / horaires — revue et QA
+
+Revue + QA du 02/12/2026 (PR #99). Kit : paramètre facultatif `onClose` de `SubScreen` (croix à droite du titre, même `TopBarIconButton` que la flèche, 48 dp). Navigation : `NavController.closeFlow(entry)` (`ui/FuelApp.kt`) déduit l'onglet d'origine de la pile (l'onglet autre que l'accueil présent dans la pile, sinon l'accueil) puis dépile jusqu'à sa racine sans garder le parcours. Aucun ViewModel, moteur ni donnée touché ; aucun test retiré ; aucun libellé renommé (nouveau texte `navigate_close` « Fermer »).
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-138-1 | CA1 : croix présente sur « Composer le ravito » (aussi « Voir le plan », même route) et « Horaires des prises », cible ≥ 48 dp ; absente si l'écran ne reçoit pas `onClose` | `CloseFlowScreensTest` (dév.) | OK |
+| Q-138-2 | CA2 : accueil → « Voir le plan » → « Horaires des prises » → croix ⇒ accueil seul dans la pile ; le retour système ferme ensuite l'activité (appli réelle) | `CloseFlowNavTest`, `CloseFlowTest` (dév.) | OK |
+| Q-138-3 | CA3 : modifications non enregistrées ⇒ boîte BUG-112 (ravito : « Quitter sans enregistrer ? », horaires : « Quitter sans enregistrer les horaires ? ») ; « Annuler » reste ; « Quitter » ferme tout le parcours si la boîte vient de la croix, revient d'un écran si elle vient de la flèche ou du retour système | `CloseFlowScreensTest` (dév. + QA) | OK |
+| Q-138-4 | CA3 : boîte ouverte par la croix, puis rotation / restauration d'état : « Quitter » ferme toujours le parcours (`leaveByClose` en `rememberSaveable`) | `CloseFlowScreensTest` (QA) | OK |
+| Q-138-5 | Croix puis « Annuler », puis flèche puis « Quitter » : un seul écran en arrière (l'origine de la boîte est bien réécrite) | `CloseFlowScreensTest` (QA) | OK |
+| Q-138-6 | CA4 : parcours ouvert depuis l'onglet Historique (« + ») ⇒ retour à la racine Historique ; depuis Réglages ⇒ Réglages | `CloseFlowTest` (dév.), `CloseFlowPathsTest` (QA) | OK |
+| Q-138-7 | Piles réellement produites par `openTab` (`saveState` faux depuis l'accueil) : Historique → Produits → Historique puis parcours ⇒ Historique ; Historique → Accueil puis parcours depuis l'accueil ⇒ accueil (l'onglet quitté n'est plus dans la pile, pas de faux « Historique ») ; « Voir tout » (semaine) → plan ⇒ racine de l'accueil | `CloseFlowPathsTest` (QA) | OK |
+| Q-138-8 | Horaires ouverts depuis la séance en cours (« Liste des prises ») ⇒ accueil (l'écran Séance en cours est dépilé comme par son retour ; la séance continue, ses rappels ne dépendent pas de l'écran) ; séance en cours ouverte depuis une fiche de l'historique ⇒ racine Historique | `CloseFlowPathsTest` (QA), lecture de `LIVE_ROUTE` | OK |
+| Q-138-9 | Restauration d'état (rotation, mort du processus) : identifiants d'entrées conservés, `closeFlow` retrouve l'onglet d'origine | `CloseFlowPathsTest` (QA, `StateRestorationTester`) | OK |
+| Q-138-10 | Garde BUG-055 : rien si l'écran n'est plus au-dessus, second appui sans effet | `CloseFlowTest` (dév.) | OK |
+| Q-138-11 | Lien profond / notification : aucune route ouverte par une notification (elles ouvrent l'appli sur son état courant) : sans objet | lecture (`ReminderNotifications`, `MainActivity`) | sans objet |
+| Q-138-12 | 200 % sur 360 dp, clair et sombre : le titre passe à la ligne entre la flèche et la croix, aucun mot coupé ; croix `onSurface` sur le fond (même contraste que la flèche) | captures du dév. `BUG-138-*-apres-200-*` | OK |
+| Q-138-13 | Garde-fou 061, fichiers dans le périmètre, suite complète : appli 1 605 tests (107 ignorés), données 158 (1), moteur 439 ; spotless, lint, assemblage verts | Gradle | OK |
+
+### 68.1 Points tranchés ou à suivre
+- **Déduction de l'onglet d'origine** : juste tant que la pile garde la forme « accueil en bas, au plus un autre onglet juste au-dessus », ce que garantissent `openTab` / `navigateToTab` (dépile jusqu'au départ, une seule instance par onglet). Elle casserait si un jour un sous-écran naviguait vers une route d'onglet sans `popUpTo` (aucun cas aujourd'hui). Solution plus robuste si besoin : un argument de route `origin` porté par la nouvelle séance, le ravito, les horaires et la séance en cours (environ 7 appels de `navigate` à modifier) ; pas nécessaire aujourd'hui. `CloseFlowPathsTest` recopie `openTab` : à tenir alignée si `openTab` change.
+- Horaires ouverts depuis la séance en cours : la croix saute l'écran Séance en cours et ramène à l'accueil (choix du développeur, cohérent avec « Retour = accueil » de cet écran). À confirmer par le porteur sur le S25.
+- Le résultat de la Nouvelle séance (075, en parallèle) pourra recevoir la croix : passer `onClose` à son `SubScreen` et brancher `closeFlow(entry)`.
+- Test instable constaté hors périmètre : `FuelingScreenTest` « two products with the same name are told apart… » a échoué une fois dans la suite complète (ligne du plan introuvable), puis passe seul (2 fois) et dans la suite relancée. Probable course entre le chargement de la séance et `addProduct` dans le test (le test n'attend que la bibliothèque). Non lié au BUG-138.
+
+### 68.2 Non vérifié, à suivre
+- S25 : parcours complet depuis l'onglet Historique (« + » → nouvelle séance → ravito → croix) dans l'appli réelle (couvert ici sur un graphe réduit reproduisant `openTab`).
+- S25 : croix depuis « Liste des prises » pendant une séance réelle : la séance et ses rappels continuent, la vignette « en cours » de l'accueil ramène à la séance.

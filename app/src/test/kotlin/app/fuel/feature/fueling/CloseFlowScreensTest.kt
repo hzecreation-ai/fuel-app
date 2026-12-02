@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -185,6 +186,35 @@ class CloseFlowScreensTest {
 
         arrow().performClick()
         composeRule.onNodeWithText(text(R.string.schedule_unsaved_discard)).performClick()
+
+        assertEquals(1, back)
+        assertEquals(0, closed)
+    }
+
+    @Test
+    fun `schedule - dialog opened by the cross survives a restore, quit still closes the flow (QA 68)`() {
+        val state = scheduleState(dirty = true)
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent {
+            FuelTheme { ScheduleContent(state, ScheduleActions(onBack = { back++ }, onClose = { closed++ })) }
+        }
+        close().performClick()
+
+        restoration.emulateSavedInstanceStateRestore()
+        composeRule.onNodeWithText(text(R.string.schedule_unsaved_discard)).performClick()
+
+        assertEquals(1, closed)
+        assertEquals(0, back)
+    }
+
+    @Test
+    fun `fueling - cross then cancel, then the arrow - quit goes back one screen only (QA 68)`() {
+        showFueling(unsaved = true)
+
+        close().performClick()
+        composeRule.onNodeWithText(text(R.string.fueling_cancel)).performClick()
+        arrow().performClick()
+        composeRule.onNodeWithText(text(R.string.fueling_unsaved_discard)).performClick()
 
         assertEquals(1, back)
         assertEquals(0, closed)
