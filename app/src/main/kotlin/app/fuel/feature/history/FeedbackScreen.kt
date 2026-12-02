@@ -38,9 +38,7 @@ import app.fuel.R
 import app.fuel.data.model.Symptom
 import app.fuel.feature.session.SessionFormat
 import app.fuel.ui.components.ActionPair
-import app.fuel.ui.components.FuelButton
-import app.fuel.ui.components.FuelButtonSize
-import app.fuel.ui.components.FuelButtonVariant
+import app.fuel.ui.components.DialogButtons
 import app.fuel.ui.components.FuelTextField
 import app.fuel.ui.components.SubScreen
 import app.fuel.ui.components.labelRes
@@ -160,19 +158,11 @@ private fun LeaveDialog(onLeave: () -> Unit, onStay: () -> Unit) {
         title = { Text(stringResource(R.string.feedback_unsaved_title)) },
         text = { Text(stringResource(R.string.feedback_unsaved_text)) },
         confirmButton = {
-            FuelButton(
-                text = stringResource(R.string.feedback_unsaved_leave),
-                onClick = onLeave,
-                variant = FuelButtonVariant.Text,
-                size = FuelButtonSize.Medium
-            )
-        },
-        dismissButton = {
-            FuelButton(
-                text = stringResource(R.string.feedback_unsaved_stay),
-                onClick = onStay,
-                variant = FuelButtonVariant.Text,
-                size = FuelButtonSize.Medium
+            DialogButtons(
+                confirmText = stringResource(R.string.feedback_unsaved_leave),
+                onConfirm = onLeave,
+                dismissText = stringResource(R.string.feedback_unsaved_stay),
+                onDismiss = onStay
             )
         }
     )
@@ -266,7 +256,7 @@ private fun LegacyComfortNote(value: Int?) {
 @Composable
 private fun SymptomsBlock(selected: Set<Symptom>, onToggle: (Symptom) -> Unit) {
     val palette = LocalFuelPalette.current
-    Surface(shape = FuelShapes.outer, color = palette.surface, contentColor = palette.onSurface) {
+    Surface(shape = FuelShapes.outer, color = palette.surfaceContainer, contentColor = palette.onSurface) {
         Column(
             verticalArrangement = Arrangement.spacedBy(FuelDimens.targetGap),
             modifier = Modifier
@@ -314,7 +304,7 @@ private fun SymptomToggle(label: String, checked: Boolean, onToggle: () -> Unit)
     ) {
         if (checked) {
             Icon(
-                painterResource(R.drawable.ic_choice_check),
+                painterResource(R.drawable.ic_kit_check),
                 contentDescription = null,
                 tint = content,
                 modifier = Modifier.size(FuelDimens.iconInBadge)

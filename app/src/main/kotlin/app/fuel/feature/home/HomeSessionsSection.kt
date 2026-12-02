@@ -83,7 +83,8 @@ internal fun HomeSessionsSection(
     agendaError: UpcomingError?,
     agendaFetchedAt: Long?,
     actions: HomeActions,
-    appActions: AppRowActions
+    appActions: AppRowActions,
+    showPlanProducts: Boolean = false
 ) {
     val connected = ui.available && ui.connected
     val firstLoading = connected && !ui.loaded && ui.error == null
@@ -171,7 +172,8 @@ internal fun HomeSessionsSection(
                 steps = steps,
                 actions = actions,
                 appActions = appActions,
-                loading = firstLoading
+                loading = firstLoading,
+                showPlanProducts = showPlanProducts
             )
         }
         if (ui.available && !ui.connected) ConnectRow(actions.onConnect)
@@ -224,7 +226,8 @@ private fun DaySessions(
     steps: Map<Long, List<WorkoutSegment>>,
     actions: HomeActions,
     appActions: AppRowActions,
-    loading: Boolean
+    loading: Boolean,
+    showPlanProducts: Boolean
 ) {
     if (rows.isEmpty()) {
         if (loading) {
@@ -243,7 +246,8 @@ private fun DaySessions(
                     position,
                     appActions,
                     today,
-                    segments = steps[row.planned.session.id].orEmpty()
+                    segments = steps[row.planned.session.id].orEmpty(),
+                    showPlanProducts = showPlanProducts
                 )
 
                 is WeekRow.Done -> DoneRow(row, position, appActions.onOpenRecord)
@@ -275,7 +279,7 @@ private fun EmptyDay(onPlan: (() -> Unit)?) {
         verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
         modifier = Modifier
             .fillMaxWidth()
-            .background(palette.surface, FuelShapes.outer)
+            .background(palette.surfaceContainer, FuelShapes.outer)
             .padding(FuelDimens.blockPadding)
     ) {
         Text(

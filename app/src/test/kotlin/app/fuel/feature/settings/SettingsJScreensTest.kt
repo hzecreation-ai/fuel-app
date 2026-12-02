@@ -1,12 +1,15 @@
 package app.fuel.feature.settings
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -73,6 +76,34 @@ class SettingsJScreensTest {
         // « Unités » : information seule, pas un bouton.
         composeRule.onNode(hasText(text(R.string.settings_units)) and hasClickAction()).assertDoesNotExist()
         composeRule.onNodeWithText(text(R.string.settings_units_summary)).assertExists()
+    }
+
+    @Test
+    fun `081 the plan products switch is off by default, its whole line toggles it`() {
+        val changes = mutableListOf<Boolean>()
+        val values = mutableStateOf(SettingsMenuValues())
+        composeRule.setContent {
+            FuelTheme {
+                SettingsScreen(
+                    onOpenProfile = {},
+                    onOpenAbout = {},
+                    values = values.value,
+                    onShowPlanProductsChange = { changes += it }
+                )
+            }
+        }
+        val line = composeRule.onNode(hasText(text(R.string.settings_plan_products)) and hasClickAction())
+        // Pas encore lu : montré désactivé ; un appui active.
+        line.performScrollTo().assertHeightIsAtLeast(FuelDimens.listItemMin).assertIsOff().performClick()
+        values.value = SettingsMenuValues(showPlanProducts = true)
+        composeRule.waitForIdle()
+        line.assertIsOn().performClick()
+        assertEquals(listOf(true, false), changes)
+        // Le thème « Affichage » est un titre de section.
+        composeRule.onNode(
+            hasText(text(R.string.settings_section_display)) and
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+        ).assertExists()
     }
 
     @Test

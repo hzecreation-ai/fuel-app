@@ -80,7 +80,10 @@ fuel/                                 (package provisoire : app.fuel — à remp
 │   └── common/                        HttpClientFactory, erreurs typées (NoNetwork, Unauthorized, RateLimited…)
 └── app/               :app           Application Android (Compose)
     ├── AppContainer.kt                DI manuelle
-    ├── ui/theme/, ui/components/      Thème, jauges, boutons ≥ 48 dp
+    ├── ui/theme/                     Thème J : FuelPalette (seule source de couleurs), FuelTextStyles, FuelDimens, FuelShapes, FuelMotion
+    ├── ui/components/                Kit J : FuelButton, ActionPair, DialogButtons, blocs connectés, messages, formes de nutriment,
+    │                                  jauges, choix, compteur, champs, semaine, calendrier, barre flottante, SubScreen
+    ├── ui/FuelApp.kt                  Coque : navigation, barre d'onglets flottante et « + »
     ├── feature/onboarding/            INF-1, PRO-1
     ├── feature/session/               Saisie séance (dont « Choisir une séance Intervals.icu »), résultat, détail du calcul
     ├── feature/fueling/               Composition, échéancier
@@ -214,10 +217,15 @@ Navigation Compose, une Activity, barre du bas à 4 onglets : **Accueil · Histo
 
 **Refonte 024, direction J (ADR 009, section « Application à la direction J »)** : thème Material 3 maison (`FuelPalette`, `FuelTextStyles`, `FuelDimens`, `FuelShapes`, police Google Sans Flex embarquée), mode qui suit le téléphone, séance en cours toujours noire ; composants communs dans `ui/components` ; barre d'onglets **flottante**, dessinée par-dessus le contenu et **affichée seulement sur les 4 écrans racines** (masquée sur les écrans de détail), avec un bouton « + » accolé (Nouvelle séance, ou nouveau produit dans l'onglet Produits). Tickets 056 à 080.
 
+État à la clôture (ticket 080) :
+- **Couleurs** : `FuelPalette` est la seule source (clair, sombre, `LiveSessionPalette` fixe de la séance en cours) ; ses rôles portent les noms de J (`surfaceContainer`, `outlineVariant`, `below`…), sans champ hérité. Garde-fous : `HardcodedColorsGuardTest` et `VisualTokensGuardTest` (aucune couleur, taille de texte ni police en dur dans `feature/`, **liste d'exceptions vide**) ; `ThemeContrastTest` (AA).
+- **Composants** : les écrans de `feature/` passent par le kit `ui/components` ; toutes les boîtes de dialogue à deux boutons posent leurs boutons avec `DialogButtons` (deux boutons texte côte à côte, empilés si un libellé ne tient pas, action destructrice en corail) ; seule exception : « Quitter avec des modifications » du profil (trois boutons texte déjà en colonne). Restes Material assumés (fiche 080, « Relevé des composants Material ») : `AlertDialog`, `DatePickerDialog`, `Slider`, `PullToRefreshBox`, `DropdownMenu`, `IconButton`, `Snackbar`, `Surface`, `Checkbox` / `RadioButton` du profil, boutons de la séance en cours.
+- **Barre flottante** : `FloatingNavBar` + `FloatingBottomAction` ; visible sur les 4 écrans racines seulement ; les écrans de détail protègent la saisie au retour (BUG-112).
+
 | Écran | Contenu | Stories |
 |---|---|---|
 | Onboarding (1ᵉʳ lancement) | Avertissement santé (acceptation obligatoire) → sport principal → FTP/poids/transpiration (facultatifs) → autorisation notifications → guide rappels/batterie | INF-1, PRO-1 |
-| Accueil | « Nouvelle séance », modèles récents, séance en cours le cas échéant | — |
+| Accueil | Titre en phrase, bloc héros de la prochaine séance (ou séance en cours), « Mes séances » en onglets Liste / Calendrier (séances de l'appli et d'Intervals.icu), « + » de la barre pour une nouvelle séance (tickets 063, 064, 082) | — |
 | Nouvelle séance | Bouton **« Choisir une séance Intervals.icu »** (si connecté) → liste des séances planifiées des 7 prochains jours → la sélection pré-remplit sport, date/heure, durée, intensité ; sinon saisie manuelle : sport, heure de départ, durée (ou distance + D+ en trail), intensité, météo auto/manuelle. Tous les champs pré-remplis restent modifiables. | INT-1, CAL-1, CAL-2, HYD-2 |
 | Résultat | g/h + total, eau mL/h, sodium mg/h, hypothèses, récupération, lien « Détail du calcul » | CAL-1..3, HYD-1 |
 | Modifier la séance (ticket 023) | Formulaire « Nouvelle séance » pré-rempli depuis une séance `DRAFT`/`PLANNED` (accueil ou résultat), mise à jour du calcul sur la même séance (plan conservé ; horaires conservés si seul le départ change, sinon à recalculer après confirmation), « Supprimer la séance » | CAL-1/2, HYD-1, RAV-2/4 |
@@ -345,3 +353,4 @@ Une exception imprévue dans un traitement de fond ne doit jamais faire planter 
 | 0.4 | 30/11/2026 | développeur (ticket 044) | §9 : paragraphe « Traitements de fond » (ADR 007 accepté) : portée unique `appScope` avec gestionnaire commun, lancements nommés, récepteurs, garde-fou. |
 | 0.5 | 30/11/2026 | développeur (ticket 049) | §5.2 / §5.4 : stock et seuil d'alerte des produits, parts des prises (`portionsJson`), décompte transactionnel lié aux statuts ; base v8 ; export sans changement de format. |
 | 0.6 | 01/12/2026 | architecte (ticket 024) | §7 : refonte J (ADR 009 acceptée) : thème maison, kit `ui/components`, barre d'onglets flottante visible seulement sur les 4 écrans racines. |
+| 0.7 | 02/12/2026 | développeur (ticket 080) | §4 et §7 : état du thème, du kit et de la coque à la clôture de la refonte 024 (palette sans champ hérité, garde-fous sans exception, `DialogButtons`, restes Material assumés) ; ligne « Accueil » à jour. |

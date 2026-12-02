@@ -200,8 +200,8 @@ class HomeWeekRowsFixTest {
 
     @Test
     fun `BUG-139 CA3 the triangle has at least 3 to 1 against the row, olive in light, lemon in dark`() {
-        assertTrue(contrast(LightPalette.accentText, LightPalette.surface) >= 3.0)
-        assertTrue(contrast(DarkPalette.accentText, DarkPalette.surface) >= 3.0)
+        assertTrue(contrast(LightPalette.accentText, LightPalette.surfaceContainer) >= 3.0)
+        assertTrue(contrast(DarkPalette.accentText, DarkPalette.surfaceContainer) >= 3.0)
         // Citron sur blanc interdit (§1) : en clair, le triangle n'est pas le citron.
         assertTrue(LightPalette.accentText != LightPalette.onPrimary)
     }
@@ -232,7 +232,7 @@ class HomeWeekRowsFixTest {
         assertTrue("triangle absent ($share)", share > 0.01)
         assertTrue("disque plein ? part de la couleur : $share", share < 0.3)
         val above = bitmap.getPixel(left + width / 2, top + height / 5)
-        assertTrue("fond de la ligne attendu au-dessus du triangle", close(above, palette.surface.toArgb()))
+        assertTrue("fond de la ligne attendu au-dessus du triangle", close(above, palette.surfaceContainer.toArgb()))
     }
 
     private fun close(a: Int, b: Int): Boolean = listOf(16, 8, 0).all { shift ->

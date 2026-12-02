@@ -231,9 +231,9 @@ fun GaugeState.wordRes(): Int = when (this) {
 
 @DrawableRes
 internal fun GaugeState.iconRes(): Int = when (this) {
-    GaugeState.InTarget -> R.drawable.ic_gauge_in_target
-    GaugeState.Below, GaugeState.Empty -> R.drawable.ic_gauge_below
-    GaugeState.Above -> R.drawable.ic_gauge_above
+    GaugeState.InTarget -> R.drawable.ic_kit_check
+    GaugeState.Below, GaugeState.Empty -> R.drawable.ic_kit_arrow_down
+    GaugeState.Above -> R.drawable.ic_kit_arrow_up
 }
 
 /** Part de la forme occupée par le pictogramme. */

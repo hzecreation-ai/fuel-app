@@ -81,14 +81,17 @@ fun EmptyState(
 
 /**
  * Bandeau d'erreur (§2) : fond `errorContainer`, icône, phrase, « Réessayer » facultatif. Le reste de l'écran reste
- * utilisable. Annoncé à son apparition (zone dynamique polie).
+ * utilisable. Annoncé à son apparition (zone dynamique polie). [actionIcon] : pictogramme du bouton, flèche
+ * circulaire par défaut ; une action qui n'est pas un nouvel essai porte le sien ou aucun (BUG-146 : « Vérifier la
+ * clé » ouvre les réglages, engrenage).
  */
 @Composable
 fun ErrorBanner(
     message: String,
     modifier: Modifier = Modifier,
     onRetry: (() -> Unit)? = null,
-    retryLabel: String = stringResource(R.string.kit_retry)
+    retryLabel: String = stringResource(R.string.kit_retry),
+    @DrawableRes actionIcon: Int? = R.drawable.ic_kit_retry
 ) {
     val palette = LocalFuelPalette.current
     Surface(
@@ -122,7 +125,7 @@ fun ErrorBanner(
                     onClick = onRetry,
                     variant = FuelButtonVariant.Outline,
                     size = FuelButtonSize.Medium,
-                    icon = R.drawable.ic_kit_retry,
+                    icon = actionIcon,
                     modifier = Modifier.align(Alignment.End)
                 )
             }

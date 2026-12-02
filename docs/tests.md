@@ -2662,7 +2662,7 @@ Tests modifiés par le développeur (raison vérifiée) : `HistoryScreensTest` (
 ### 65.1 Non vérifié, à suivre
 - S25 (BUG-112 CA10) : geste retour depuis le bord et flèche sur le ressenti (fin de séance et fiche), boîte et police du système réelles ; lisibilité des pictogrammes au trait de 2 dp en plein soleil ; accord du porteur à noter dans la fiche.
 - À 200 %, la zone flottante (rappel sur 2 lignes + paire « Plus / tard » | « Enregistrer / le ressenti ») occupe environ 170 dp : le contenu défile dessous, rien n'est caché, mais l'écran utile est réduit sur un petit téléphone ; à regarder sur le S25.
-- Boîte des horaires (`ScheduleScreens.kt`) : « Quitter » en `Danger`, contraire à BUG-112 ; déjà noté dans les fiches 069 et BUG-112, non refiché ici.
+- ~~Boîte des horaires (`ScheduleScreens.kt`) : « Quitter » en `Danger`, contraire à BUG-112~~ : **corrigé au 070** (deux boutons texte de même poids, `ScheduleBackProtectionTest`) ; depuis le 080, toutes les boîtes passent par la paire de boutons du kit (`DialogButtons`, BUG-152).
 - Symptômes en bascules locales (le kit n'a pas de choix multiple) : à remonter dans le kit si un autre écran en a besoin (080).
 
 ## 66. Produits J (2/2) : éditeur (074) — revue et QA
@@ -2958,6 +2958,21 @@ Revue + QA du 02/12/2026 (une seule passe), tête `3ddea26` de `fix/BUG-155-156-
 - Mort du processus réelle (« Ne pas conserver les activités ») avec la boîte ouverte.
 - Lisibilité de la croix en plein soleil.
 
+## 75. Météo : plus de ligne fantôme pendant la récupération (BUG-158) — revue et QA
+
+Revue + QA du 02/12/2026, tête `8d4ccae` de `fix/BUG-158-meteo-chargement` (PR #111). Diff : retrait de `LoadingBlock(rows = 1)` (et de son import) dans `WeatherSection.kt`, KDoc à jour ; kit inchangé (`LoadingBlock` reste utilisé par l'historique, l'accueil, Intervals.icu). Décision du porteur : le bouton grisé seul suffit.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-158-1 | CA1 : pendant la récupération, bouton « Récupération de la météo… » inactif, aucun nœud « Chargement en cours », aucun indicateur de progression ; champs affichés | `SessionFormJScreenTest` (BUG-158 CA1) | OK |
+| Q-158-2 | CA2 : bouton en chargement ≥ 48 dp ; contraste : état désactivé du kit (38 %), exempté AA, lisible sur les captures clair / sombre / 200 % | `SessionFormJScreenTest` (BUG-158 CA2), captures | OK |
+| Q-158-3 | Aucun saut : position du champ Température identique au repos, en chargement, puis au retour (échouerait avec l'ancienne ligne fantôme) | `SessionFormJScreenTest` (BUG-158 nothing moves) | OK |
+| Q-158-4 | Ancien test « shows a ghost line » remplacé à juste titre (il exigeait le comportement retiré) ; aucun autre test ne dépendait de la ligne | `grep kit_loading` | OK |
+| Q-158-5 | Non-régression : échec / hors ligne (bloc jaune, champs saisissables), saisie manuelle, BUG-054 (bouton inactif pendant le calcul), BUG-019 / BUG-033 (fenêtre météo, heure par défaut) | `SessionFormJScreenTest`, `WeatherFetch*Test`, `WeatherWindow*Test`, `Calculating*Test`, `IntervalsPick*Test` | OK |
+| Q-158-6 | Spécification `024-j-specs.md` §3 alignée sur la décision du porteur | lecture | Corrigé en QA |
+
+Suite complète : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` verte (1785 tests, 0 échec, 145 ignorés = captures). Non vérifié : rendu sur le S25.
+
 ## 76. Accueil en onglets Liste / Calendrier et détail d'une séance Intervals.icu (082) — revue et QA
 
 Revue + QA du 02/12/2026, PR #112 (maquette v3 validée). Écran de 360 dp, Robolectric, clair et sombre, 100 % et 200 %.
@@ -2995,17 +3010,73 @@ Revue + QA du 02/12/2026, PR #112 (maquette v3 validée). Écran de 360 dp, Robo
 - Mode avion : bandeau sous les onglets, séances déjà reçues gardées ; détail d'une séance d'un mois non chargé (BUG-160).
 - « Planifier ce jour-là » aujourd'hui après 09:00 (BUG-159) ; passage de minuit avec l'accueil ouvert ; onglet gardé après redémarrage.
 - Police 200 % et lecture en plein soleil du cyan et du disque « Pas démarrée ».
-## 75. Météo : plus de ligne fantôme pendant la récupération (BUG-158) — revue et QA
 
-Revue + QA du 02/12/2026, tête `8d4ccae` de `fix/BUG-158-meteo-chargement` (PR #111). Diff : retrait de `LoadingBlock(rows = 1)` (et de son import) dans `WeatherSection.kt`, KDoc à jour ; kit inchangé (`LoadingBlock` reste utilisé par l'historique, l'accueil, Intervals.icu). Décision du porteur : le bouton grisé seul suffit.
+## 78. Clôture de la refonte 024 (080) avec BUG-109, BUG-146, BUG-147, BUG-152, BUG-157 — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `263049f` de `feature/080-cloture-refonte-024` (PR #113), base `develop` `f5ec33d`. Robolectric, 360 dp, graphisme natif, clair et sombre, police à 200 % par la configuration réelle (`@Config(fontScale = 2.0f)` : les boîtes, fenêtres à part, en héritent).
+
+| # | Cas | Test / méthode | Résultat |
+|---|---|---|---|
+| Q-080-1 | CA1 : garde-fous 061 sans exception (`VisualTokensGuardTest.exceptions`, `HardcodedColorsGuardTest.allowed` vides) | suite, lecture | OK |
+| Q-080-2 | CA2 : `FuelPalette` sans champ hérité ; **aucune couleur changée** : chaque bloc du diff comparé après renommage (`surface` → `surfaceContainer`, `outline` → `outlineVariant`, `belowTarget(Container)` → `below(Container)`, `skeleton` → `surfaceContainerHigh`) : les seuls blocs différents sont les boîtes, BUG-109, BUG-146 et BUG-157 ; `skeleton` valait déjà `surfaceContainerHigh` en clair (`#F1F2EE`) et en sombre (`#1E2329`) ; `ThemeValuesTest` épingle les mêmes valeurs hexadécimales qu'avant | script de comparaison du diff, `ThemeValuesTest`, `ThemeContrastTest` | OK |
+| Q-080-3 | Plus aucune lecture des anciens noms ni des pictogrammes / constantes retirés (`ic_choice_check`, `ic_gauge_*`, `ic_field_error`, `*.DISABLED_ALPHA`) | recherche dans `app/src` | OK |
+| Q-080-4 | 46 chaînes retirées : aucune lue par le code, les ressources ni les tests (`app`, `data`, `engine`) ; compilation verte | recherche mot entier, suite | OK |
+| Q-080-5 | BUG-152 : les **25 paires** de boutons de boîte de l'appli (vrais libellés) dans un vrai `AlertDialog` à 200 %, clair et sombre : aucun chevauchement, boutons ≥ 48 dp et dans la zone de contenu de la boîte, aucun libellé tronqué ni coupé dans un mot ; « Enregistrer et recalculer », « Enregistrer quand même », « Remplacer mes données » passent sur deux lignes et les boutons s'empilent. Test vérifié sensible : il échoue si `DialogButtonsLayout.shouldStack` renvoie toujours faux | `DialogButtonsAllDialogsQaTest` (ajouté en QA), `ClosureKitTest`, `SettingsDataTextJQaTest.dialog buttons never overlap at 200 percent` (réactivé) | OK |
+| Q-080-6 | Action destructrice dessinée en corail (pixels `error`, aucun pixel d'encre d'accent), les autres en encre d'accent, « Annuler » jamais corail ; clair et sombre | `DialogButtonsAllDialogsQaTest` (pixels) | OK |
+| Q-080-7 | Chaque boîte garde son action, ses textes, ses confirmations : diff relu boîte par boîte (mêmes chaînes, mêmes lambdas, `confirmEnabled` conservé pour le nom de modèle et l'ajout de stock) ; ENF-4 double confirmation de l'effacement et import (ordre des appels) ; BUG-112 (« Quitter » de même poids que « Annuler ») ; suppression d'une séance (textes, ordre, corail) | lecture, `SettingsDataTextJQaTest` (ENF-4), `DialogButtonsAllDialogsQaTest` (suppression), suite (`*BackProtection*`, `Feedback*`, `Product*`, `Replan*`) | OK |
+| Q-080-8 | Hypothèse 1 (toutes les actions de boîte en boutons texte) : conforme à Material 3 (actions de boîte en boutons texte) et à BUG-112 ; mais la règle « remplacements en corail » n'est pas suivie pour « Annuler la séance » et les recalculs d'horaires | lecture | **BUG-163** (mineur, décision PO) |
+| Q-080-9 | BUG-157 : « Pas prévu » pour un nutriment sans débit, pendant la séance (avec ou sans gel pris) et avant le départ ; ni « réalisé / cible », ni barre, ni « OK » : conforme à « prescrire, pas contrôler » (l'appli ne juge pas une prise hors plan) | `LiveSessionModelTest`, `LiveSessionNotPlannedTest` | OK |
+| Q-080-10 | BUG-146 : « Vérifier la clé » porte l'engrenage, « Réessayer » la flèche ; le bouton dessine bien l'icône reçue | `ClosureKitTest`, capture `024-erreur-cle-intervals-*` | OK |
+| Q-080-11 | BUG-147 : `IntervalsCaptureTest` avec `FUEL_CAPTURES_DIR` : 2 tests verts, `018-reglages-intervals.png`, `018-liste-seances.png`, `018-seance-preremplie.png` écrites | exécution | OK |
+| Q-080-12 | BUG-109 : un seul dessin par sens (`ic_kit_*`), une seule opacité `DISABLED_CONTENT_ALPHA` | lecture, recherche | OK |
+| Q-080-13 | Imports devenus inutiles après le passage à `DialogButtons` (`TextButton`, `heightIn`, `FuelButton*`, `Card`, `CardDefaults` dans 9 fichiers) | script de recherche | Corrigé en QA |
+| Q-080-14 | Conflits avec le 081 (worktree `fuel-081`) : fichiers communs `HomeSessionsSection.kt` (l. 278) et `UpcomingTiles.kt` (l. 612), blocs disjoints ; le 081 n'ajoute aucune lecture des anciens noms de palette ni des chaînes retirées | `git diff`, recherche | OK (fusion attendue sans conflit) |
+| Q-080-15 | Docs : `architecture.md` §4 / §7, `principes.md` (renvoi vers J), fiche 024, §65.1, BUG-112 cohérents ; §7 précisé en QA (exception de la boîte du profil) | lecture | OK, retouché |
+
+### Tests retirés ou adaptés pendant le 024 (relevé du développeur, fiche 080)
+- **062** : retirés `HomeAddButtonTest`, `HomeAddButtonVisibilityTest`, `HomeAddButtonVisibilityQaTest`, `HomeAddMenuCaptureTest`, `HomeAddButtonVisibilityCaptureTest`, audit du menu « Ajouter » (fonction remplacée par le « + » de la barre, décision du porteur Q10) ; boîte BUG-029 au changement d'onglet retirée (inatteignable) ; ≈ 25 tests adaptés (ouverture par le « + »).
+- **063** : `home_title` remplacé par l'étiquette `HomeTestTags.HEADLINE` ; libellés de la carte de séance renommés, tests adaptés.
+- **064** : retirés `CardButtonLayoutTest`, `PlannedStepButtonsTest`, `PlannedStepButtonsWrapQaTest`, `HomePlannedCardTest`, `HomePlannedCardQaTest` (composants supprimés ; comportements couverts par `PlannedSessionStepsTest`, `PlanPreviewTest`, `HomeWeekListTest`…).
+- **072 / 075** (BUG-112) : tests qui quittaient un écran avec saisie passent par « Quitter » ; `CalculatingScreenTest` / `CalculatingQaTest` adaptés (calcul annulé puis boîte).
+- **BUG-158** : test « shows a ghost line » remplacé (comportement retiré par le porteur).
+- **080** : aucun test retiré. Adaptés : `LiveSessionModelTest` (« a zero rate is always OK » → « not planned », BUG-157), `ThemeValuesTest` / `ThemeContrastTest` (noms des rôles) ; réactivé : `SettingsDataTextJQaTest.dialog buttons never overlap at 200 percent` ; réparés : `IntervalsCaptureTest`, `ThemeColorsCaptureTest`. Ajouté en QA : `DialogButtonsAllDialogsQaTest`.
+
+### Remarques
+- La capture `024-dialogue-import-200-*.png` du développeur montre la boîte en taille normale (boutons côte à côte) : elle a été rendue avec une densité forcée, dont la fenêtre de la boîte n'hérite pas. Elle ne prouve rien pour BUG-152 ; la preuve est le test à 200 % par la configuration réelle (Q-080-5).
+- Calendrier de la replanification (`DatePickerDialog`) : `DialogButtons` en pleine largeur dans sa rangée de boutons, couvert seulement par `ReplanScreenTest` (comportement), pas par une mesure à 200 %.
+
+### Non vérifié, à suivre sur le S25
+- Toutes les boîtes en police 200 % sur le téléphone (supprimer un produit, une séance, importer, quitter sans enregistrer, calendrier de replanification) ; « Pas prévu » sur une séance courte démarrée ; « Vérifier la clé » avec une clé refusée ; parcours complet de la clôture en clair et en sombre (fiche 080).
+Suite complète : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` verte (1785 tests, 0 échec, 145 ignorés = captures). Non vérifié : rendu sur le S25.
+
+## 77. Réglage « Afficher les produits du ravito sur les séances planifiées » (081) — revue et QA
+
+Revue + QA du 02/12/2026, tête `9dcb3b6` de `feature/081-reglage-produits-sur-seances` (PR #114). Exceptions de périmètre autorisées : DataStore du profil (`UserProfile`, `ProfilePreferences`), format d'export (`BackupFormat`), `HomeViewModel`. Kit inchangé.
 
 | # | Cas | Test | Résultat |
 |---|---|---|---|
-| Q-158-1 | CA1 : pendant la récupération, bouton « Récupération de la météo… » inactif, aucun nœud « Chargement en cours », aucun indicateur de progression ; champs affichés | `SessionFormJScreenTest` (BUG-158 CA1) | OK |
-| Q-158-2 | CA2 : bouton en chargement ≥ 48 dp ; contraste : état désactivé du kit (38 %), exempté AA, lisible sur les captures clair / sombre / 200 % | `SessionFormJScreenTest` (BUG-158 CA2), captures | OK |
-| Q-158-3 | Aucun saut : position du champ Température identique au repos, en chargement, puis au retour (échouerait avec l'ancienne ligne fantôme) | `SessionFormJScreenTest` (BUG-158 nothing moves) | OK |
-| Q-158-4 | Ancien test « shows a ghost line » remplacé à juste titre (il exigeait le comportement retiré) ; aucun autre test ne dépendait de la ligne | `grep kit_loading` | OK |
-| Q-158-5 | Non-régression : échec / hors ligne (bloc jaune, champs saisissables), saisie manuelle, BUG-054 (bouton inactif pendant le calcul), BUG-019 / BUG-033 (fenêtre météo, heure par défaut) | `SessionFormJScreenTest`, `WeatherFetch*Test`, `WeatherWindow*Test`, `Calculating*Test`, `IntervalsPick*Test` | OK |
-| Q-158-6 | Spécification `024-j-specs.md` §3 alignée sur la décision du porteur | lecture | Corrigé en QA |
+| Q-081-1 | CA1 : thème « Affichage » (titre de section) entre « Séances et rappels » et « Tes données et l'appli » ; ligne à interrupteur ≥ 56 dp, toute la ligne est la cible, état lu (`ToggleableState`) ; aide au tutoiement | `SettingsJScreensTest` (081), `SettingsMenuTest`, captures `081-*-reglages-*` | OK |
+| Q-081-2 | CA2 : désactivé par défaut ; mémorisé ; survit au redémarrage ; une autre écriture du profil ne l'écrase pas | `ProfileRepositoryTest` (081) | OK |
+| Q-081-3 | CA2 : export / import 017 sans changer de version ; fichier plus ancien (clé absente) → désactivé | `BackupFormatTest` (081) | OK |
+| Q-081-4 | CA2, cas limite : fichier d'une version plus récente (clé de profil inconnue) relu par une version plus ancienne → importé (`ignoreUnknownKeys` depuis le 017), version du format inchangée | `BackupFormatTest` (QA 081) | OK (ajouté en QA) |
+| Q-081-5 | CA3 : Liste et bloc héros — pastilles à la forme du nutriment principal (`ProductIconBadge` du kit) + quantité « ×4 », « 1 500 mL » ; description d'un tenant avec tous les produits | `PlanProductsSettingTest` (CA3) | OK |
+| Q-081-6 | CA3 : séances du jour **sous le calendrier** (onglet Calendrier) : héros + ligne avec plan, rien pour la séance sans plan | `PlanProductsQaTest` (calendar tab) | OK (ajouté en QA) |
+| Q-081-7 | CA3 : 7 produits → au plus 5 pastilles puis « +N », somme = 7, rien de perdu | `PlanProductsSettingTest` (plus N) | OK |
+| Q-081-8 | CA4 : désactivé, aucune rangée ; captures « avant » identiques au 082 | `PlanProductsSettingTest` (off by default), captures | OK |
+| Q-081-9 | CA5 : séance sans plan, aucune pastille, réglage activé ou non | `PlanProductsSettingTest`, `PlanProductsQaTest` | OK |
+| Q-081-10 | CA6 : police 200 % sur 360 dp, pastilles dans leur rangée ; **texte des pastilles jamais rogné** (largeur mesurée au `TextMeasurer`, rendu natif) au héros et sur les lignes, à 100 % et 200 % | `PlanProductsSettingTest` (200 %), `PlanProductsQaTest` (no chip text clipped) | OK (ajouté en QA) |
+| Q-081-11 | CA7 : bascule appliquée sans redémarrer (écran et `HomeViewModel.showPlanProducts` qui suit le profil) | `PlanProductsSettingTest` (CA7), `PlanProductsViewModelTest` | OK |
+| Q-081-12 | Contrastes AA : texte des pastilles et « +N » (`onSurface` sur `surfaceContainerHighest`) en clair et en sombre | `PlanProductsQaTest` (AA) | OK (ajouté en QA) |
+| Q-081-13 | Garde-fou 061 : aucune valeur visuelle en dur ; forme des pastilles passée de `RoundedCornerShape(CHIP_HEIGHT / 2)` à `FuelShapes.full` (reste une pilule quand la pastille grandit à 200 %) | `VisualTokensGuard*`, lecture | Corrigé en QA |
+| Q-081-14 | Conflits avec le 080 (PR #113) : `git merge-tree` propre ; 081 n'utilise aucun rôle renommé (`surface`, `outline`, `belowTarget`, `skeleton`) | `git merge-tree` | OK |
 
-Suite complète : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` verte (1785 tests, 0 échec, 145 ignorés = captures). Non vérifié : rendu sur le S25.
+### 77.1 Points tranchés ou à suivre
+- **Peu de pastilles sur les lignes** : à 100 % sur 360 dp, une ligne montre en général 1 pastille puis « +N » (colonne de texte ~135 dp entre le jour et « lecture » / « ⋮ ») alors que la place sous ces boutons reste vide. Conforme au CA3, mais l'intérêt du réglage en souffre ; avis QA : passer la rangée sous toute la ligne (pleine largeur, ~3 pastilles) mérite une décision du porteur / designer (touche la ligne segmentée du kit, hors de ce ticket).
+- Limite connue : une pastille unique plus large que la rangée (ex. « 1 500 mL » à 200 % dans moins de ~156 dp) serait rognée (`maxLines = 1`, sans points de suspension). Ne se produit pas sur 360 dp : la largeur intrinsèque minimale déclarée envoie le menu sous le titre avant.
+- Avant la première lecture du profil, l'accueil part « désactivé » : une ouverture à froid avec le réglage activé peut montrer les pastilles un instant après le reste. Sans gravité.
+
+### 77.2 Non vérifié, à suivre (S25)
+- Bascule réelle dans Réglages puis retour à l'accueil ; redémarrage ; export puis import d'un vrai fichier.
+- Lecture des pastilles au soleil et avec des gants ; police système 200 %.
+
+Suite complète : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` verte (app 1863 tests, 0 échec, 147 ignorés = captures ; data 164 ; engine 439).

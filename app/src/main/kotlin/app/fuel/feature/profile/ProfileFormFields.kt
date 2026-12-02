@@ -35,6 +35,7 @@ import app.fuel.data.model.UserProfile
 import app.fuel.ui.components.ChoiceGroup
 import app.fuel.ui.components.ChoiceGroupVariant
 import app.fuel.ui.components.ChoiceOption
+import app.fuel.ui.components.DISABLED_CONTENT_ALPHA
 import app.fuel.ui.components.FuelNumberField
 import app.fuel.ui.components.SectionHeader
 import app.fuel.ui.theme.FuelDimens
@@ -205,8 +206,6 @@ fun ChoiceRow(
     }
 }
 
-private const val DISABLED_ALPHA = 0.38f
-
 /** Case à cocher sur toute la ligne (≥ 56 dp, le libellé fait partie de la cible). */
 @Composable
 fun CheckRow(
@@ -232,7 +231,7 @@ fun CheckRow(
 @Composable
 private fun LabelColumn(label: String, supporting: String?, enabled: Boolean = true) {
     // Inactif : opacité « désactivé » de Material 3 (38 %), comme le bouton radio.
-    val alpha = if (enabled) 1f else DISABLED_ALPHA
+    val alpha = if (enabled) 1f else DISABLED_CONTENT_ALPHA
     Column(Modifier.padding(vertical = 8.dp)) {
         Text(
             label,

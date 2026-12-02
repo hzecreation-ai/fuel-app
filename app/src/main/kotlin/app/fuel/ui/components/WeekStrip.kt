@@ -135,7 +135,12 @@ private fun DayCell(
             palette.onContainerAccent
         )
 
-        WeekDayState.Empty -> DayColors(palette.surface, palette.onSurfaceVariant, palette.onSurface, Color.Transparent)
+        WeekDayState.Empty -> DayColors(
+            palette.surfaceContainer,
+            palette.onSurfaceVariant,
+            palette.onSurface,
+            Color.Transparent
+        )
     }.let { colors ->
         // Ticket 082 : aujourd'hui non choisi, lettre et numéro en citron, sans contour (un contour se lisait comme un
         // 2e jour choisi).

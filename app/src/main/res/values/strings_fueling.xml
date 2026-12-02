@@ -2,7 +2,6 @@
 <!-- Composer le ravito, modèles (ticket 013 : RAV-2 ; gels maison retirés au ticket 029). -->
 <resources>
     <!-- Accueil : séances prévues -->
-    <string name="home_planned_title">Séances prévues</string>
     <string name="home_planned_item">%1$s · %2$s · %3$s</string>
     <string name="home_compose">Composer le ravito</string>
 
@@ -89,11 +88,7 @@
     <string name="fueling_cannot_save">Le plan ne peut pas être enregistré tant qu\'il n\'est pas corrigé.</string>
 
     <!-- Accueil : état du plan, modèles (RAV-2 CA3) -->
-    <string name="home_plan_ready">Plan de ravito prêt</string>
-    <string name="home_plan_none">Pas encore de plan de ravito</string>
     <string name="home_templates_title">Partir d\'un modèle</string>
-    <string name="home_template_item">%1$s · %2$s · %3$s</string>
-    <string name="home_template_new_session">Nouvelle séance avec ce modèle</string>
     <string name="home_template_new_session_for">Nouvelle séance avec le modèle %1$s</string>
     <string name="fueling_cancel">Annuler</string>
     <string name="fueling_confirm">Enregistrer</string>

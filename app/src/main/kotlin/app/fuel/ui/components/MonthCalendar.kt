@@ -81,7 +81,7 @@ object MonthCalendarDefaults {
 
 /** Couleurs (disque, icône ou numéro) d'un état, tirées de la palette. */
 internal fun CalendarDisc.colors(palette: FuelPalette): Pair<Color, Color> = when (this) {
-    CalendarDisc.None -> palette.surface to palette.onSurface
+    CalendarDisc.None -> palette.surfaceContainer to palette.onSurface
     CalendarDisc.Ready -> palette.inTarget to palette.gaugeFillText
     CalendarDisc.ToCompose -> palette.tertiary to palette.onTertiary
     CalendarDisc.Done -> palette.done to palette.gaugeFillText
@@ -126,7 +126,7 @@ private fun RoundIconButton(icon: Int, label: String, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(FuelDimens.minTouchTarget)
-            .background(palette.surface, CircleShape)
+            .background(palette.surfaceContainer, CircleShape)
             .clickable(role = Role.Button, onClickLabel = null, onClick = onClick)
             .semantics { contentDescription = label }
     ) {

@@ -30,12 +30,12 @@ class NutrientKitContrastTest {
                 // Pastille d'état : icône sur la couleur de l'état.
                 add(Pair("$mode $state icône d'état", palette.gaugeFillText, c.fill, NON_TEXT_AA))
                 // Phrase d'état, sous la jauge, sur la carte et sur le fond.
-                add(Pair("$mode $state phrase sur carte", c.fill, palette.surface, TEXT_AA))
+                add(Pair("$mode $state phrase sur carte", c.fill, palette.surfaceContainer, TEXT_AA))
                 add(Pair("$mode $state phrase sur fond", c.fill, palette.background, TEXT_AA))
             }
         }
     } + listOf(
-        Pair("$mode Empty phrase sur carte", palette.onSurfaceVariant, palette.surface, TEXT_AA),
+        Pair("$mode Empty phrase sur carte", palette.onSurfaceVariant, palette.surfaceContainer, TEXT_AA),
         Pair("$mode Empty phrase sur fond", palette.onSurfaceVariant, palette.background, TEXT_AA)
     )
 

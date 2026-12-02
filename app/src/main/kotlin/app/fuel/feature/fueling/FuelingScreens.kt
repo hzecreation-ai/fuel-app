@@ -10,16 +10,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,10 +52,12 @@ import app.fuel.feature.products.productSummary
 import app.fuel.feature.profile.labelRes
 import app.fuel.feature.session.SessionFormat
 import app.fuel.feature.session.text
+import app.fuel.ui.components.DialogButtons
 import app.fuel.ui.components.EmptyState
 import app.fuel.ui.components.FuelButton
 import app.fuel.ui.components.FuelButtonSize
 import app.fuel.ui.components.FuelButtonVariant
+import app.fuel.ui.components.FuelTextField
 import app.fuel.ui.components.InfoBlock
 import app.fuel.ui.components.InfoBlockVariant
 import app.fuel.ui.components.NutrientKit
@@ -155,13 +154,15 @@ fun FuelingContent(
             title = { Text(stringResource(R.string.fueling_schedule_reset_title)) },
             text = { Text(stringResource(R.string.fueling_schedule_reset_text)) },
             confirmButton = {
-                TextButton(onClick = {
-                    confirmSchedule = false
-                    onSave()
-                }) { Text(stringResource(R.string.fueling_schedule_reset_confirm)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmSchedule = false }) { Text(stringResource(R.string.fueling_cancel)) }
+                DialogButtons(
+                    confirmText = stringResource(R.string.fueling_schedule_reset_confirm),
+                    onConfirm = {
+                        confirmSchedule = false
+                        onSave()
+                    },
+                    dismissText = stringResource(R.string.fueling_cancel),
+                    onDismiss = { confirmSchedule = false }
+                )
             }
         )
     }
@@ -176,13 +177,15 @@ fun FuelingContent(
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    confirmExcess = false
-                    saveAfterScheduleCheck()
-                }) { Text(stringResource(R.string.fueling_excess_confirm)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmExcess = false }) { Text(stringResource(R.string.fueling_excess_cancel)) }
+                DialogButtons(
+                    confirmText = stringResource(R.string.fueling_excess_confirm),
+                    onConfirm = {
+                        confirmExcess = false
+                        saveAfterScheduleCheck()
+                    },
+                    dismissText = stringResource(R.string.fueling_excess_cancel),
+                    onDismiss = { confirmExcess = false }
+                )
             }
         )
     }
@@ -206,13 +209,15 @@ fun FuelingContent(
             title = { Text(stringResource(R.string.fueling_unsaved_title)) },
             text = { Text(stringResource(R.string.fueling_unsaved_text)) },
             confirmButton = {
-                TextButton(onClick = {
-                    confirmLeave = false
-                    if (leaveByClose) onClose?.invoke() else onBack()
-                }) { Text(stringResource(R.string.fueling_unsaved_discard)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmLeave = false }) { Text(stringResource(R.string.fueling_cancel)) }
+                DialogButtons(
+                    confirmText = stringResource(R.string.fueling_unsaved_discard),
+                    onConfirm = {
+                        confirmLeave = false
+                        if (leaveByClose) onClose?.invoke() else onBack()
+                    },
+                    dismissText = stringResource(R.string.fueling_cancel),
+                    onDismiss = { confirmLeave = false }
+                )
             }
         )
     }
@@ -630,7 +635,7 @@ private fun SaveReminder(state: FuelingUiState) {
             if (count == 0) return
             Triple(
                 R.drawable.ic_kit_warning,
-                palette.belowTarget,
+                palette.below,
                 pluralStringResource(R.plurals.fueling_j_reminder_warnings, count, count)
             )
         }
@@ -742,12 +747,11 @@ private fun TemplatesSection(
             title = { Text(stringResource(R.string.fueling_save_template)) },
             text = {
                 Column {
-                    OutlinedTextField(
+                    FuelTextField(
                         value = name,
                         onValueChange = { name = it.take(TEMPLATE_NAME_MAX) },
-                        label = { Text(stringResource(R.string.fueling_template_name)) },
-                        placeholder = { Text(stringResource(R.string.fueling_template_name_hint)) },
-                        singleLine = true
+                        label = stringResource(R.string.fueling_template_name),
+                        placeholder = stringResource(R.string.fueling_template_name_hint)
                     )
                     if (state.lines.any { it.productId == null }) {
                         Text(
@@ -759,14 +763,17 @@ private fun TemplatesSection(
                 }
             },
             confirmButton = {
-                TextButton(enabled = name.isNotBlank(), onClick = {
-                    naming = false
-                    onSaveTemplate(name)
-                    name = ""
-                }) { Text(stringResource(R.string.fueling_confirm)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { naming = false }) { Text(stringResource(R.string.fueling_cancel)) }
+                DialogButtons(
+                    confirmText = stringResource(R.string.fueling_confirm),
+                    onConfirm = {
+                        naming = false
+                        onSaveTemplate(name)
+                        name = ""
+                    },
+                    dismissText = stringResource(R.string.fueling_cancel),
+                    onDismiss = { naming = false },
+                    confirmEnabled = name.isNotBlank()
+                )
             }
         )
     }
@@ -781,33 +788,31 @@ private fun TemplatesSection(
                         style = MaterialTheme.typography.bodySmall
                     )
                     state.templates.forEach { template ->
-                        TextButton(
+                        FuelButton(
+                            text = stringResource(
+                                R.string.fueling_template_item,
+                                template.template.name,
+                                stringResource(template.template.sport.labelRes()),
+                                SessionFormat.duration(LocalResources.current, template.template.durationMin.toDouble())
+                            ),
                             onClick = {
                                 choosing = false
                                 onApplyTemplate(template)
                             },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = FuelDimens.minTouchTarget)
-                        ) {
-                            Text(
-                                stringResource(
-                                    R.string.fueling_template_item,
-                                    template.template.name,
-                                    stringResource(template.template.sport.labelRes()),
-                                    SessionFormat.duration(
-                                        LocalResources.current,
-                                        template.template.durationMin.toDouble()
-                                    )
-                                )
-                            )
-                        }
+                            variant = FuelButtonVariant.Text,
+                            size = FuelButtonSize.Medium,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { choosing = false }) { Text(stringResource(R.string.fueling_cancel)) }
+            confirmButton = {
+                DialogButtons(
+                    confirmText = null,
+                    onConfirm = {},
+                    dismissText = stringResource(R.string.fueling_cancel),
+                    onDismiss = { choosing = false }
+                )
             }
         )
     }

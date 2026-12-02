@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ticket 081 : réglage « Afficher les produits du ravito sur les séances planifiées » (thème « Affichage »). -->
+    <string name="settings_section_display">Affichage</string>
+    <string name="settings_plan_products">Afficher les produits du ravito sur les séances planifiées</string>
+    <string name="settings_plan_products_summary">Sous chaque séance prévue, tu vois les produits de ton ravito et leur quantité.</string>
+    <!-- Rangée des produits du plan sur l'accueil, lue d'un tenant : « Plan de ravito : Gel citron ×3, Boisson 750 mL ». -->
+    <string name="home_plan_products">Plan de ravito : %1$s</string>
+    <string name="home_plan_units">×%1$s</string>
+    <string name="home_plan_ml">%1$s mL</string>
+    <string name="home_plan_more">+%1$d</string>
+</resources>

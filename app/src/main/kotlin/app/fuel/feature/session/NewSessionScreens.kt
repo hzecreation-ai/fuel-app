@@ -57,9 +57,9 @@ import app.fuel.ui.components.ActionPairSecondary
 import app.fuel.ui.components.ChoiceGroup
 import app.fuel.ui.components.ChoiceGroupVariant
 import app.fuel.ui.components.ChoiceOption
+import app.fuel.ui.components.DialogButtons
 import app.fuel.ui.components.FuelButton
 import app.fuel.ui.components.FuelButtonSize
-import app.fuel.ui.components.FuelButtonVariant
 import app.fuel.ui.components.FuelNumberField
 import app.fuel.ui.components.InfoBlock
 import app.fuel.ui.components.InfoBlockVariant
@@ -212,19 +212,11 @@ private fun LeaveSessionDialog(editing: Boolean, onLeave: () -> Unit, onStay: ()
             Text(stringResource(if (editing) R.string.session_leave_edit_text else R.string.session_leave_new_text))
         },
         confirmButton = {
-            FuelButton(
-                text = stringResource(R.string.session_leave_quit),
-                onClick = onLeave,
-                variant = FuelButtonVariant.Text,
-                size = FuelButtonSize.Medium
-            )
-        },
-        dismissButton = {
-            FuelButton(
-                text = stringResource(R.string.session_leave_stay),
-                onClick = onStay,
-                variant = FuelButtonVariant.Text,
-                size = FuelButtonSize.Medium
+            DialogButtons(
+                confirmText = stringResource(R.string.session_leave_quit),
+                onConfirm = onLeave,
+                dismissText = stringResource(R.string.session_leave_stay),
+                onDismiss = onStay
             )
         }
     )

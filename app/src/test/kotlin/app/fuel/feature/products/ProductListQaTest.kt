@@ -160,20 +160,20 @@ class ProductListQaTest {
         composeRule.waitForIdle()
         for ((mode, p) in listOf("clair" to light, "sombre" to dark)) {
             val text = mapOf(
-                "nom / valeurs (onSurface sur ligne)" to (p.onSurface to p.surface),
-                "type, précision, stock (onSurfaceVariant sur ligne)" to (p.onSurfaceVariant to p.surface),
+                "nom / valeurs (onSurface sur ligne)" to (p.onSurface to p.surfaceContainer),
+                "type, précision, stock (onSurfaceVariant sur ligne)" to (p.onSurfaceVariant to p.surfaceContainer),
                 "phrase d'aide (onSurfaceVariant sur fond)" to (p.onSurfaceVariant to p.background),
                 "« Crée ton premier produit » (accentText sur fond)" to (p.accentText to p.background),
-                "« Stock bas » / « Épuisé »" to (p.belowTarget to p.belowTargetContainer)
+                "« Stock bas » / « Épuisé »" to (p.below to p.belowContainer)
             )
             text.forEach { (what, pair) ->
                 val r = contrast(pair.first, pair.second)
                 assertTrue("$mode, $what : $r < 4,5", r >= 4.5)
             }
             val icons = mapOf(
-                "étoile pleine (accentText sur ligne)" to (p.accentText to p.surface),
-                "étoile vide (onSurfaceVariant sur ligne)" to (p.onSurfaceVariant to p.surface),
-                "forme du nutriment (onSurface sur ligne)" to (p.onSurface to p.surface)
+                "étoile pleine (accentText sur ligne)" to (p.accentText to p.surfaceContainer),
+                "étoile vide (onSurfaceVariant sur ligne)" to (p.onSurfaceVariant to p.surfaceContainer),
+                "forme du nutriment (onSurface sur ligne)" to (p.onSurface to p.surfaceContainer)
             )
             icons.forEach { (what, pair) ->
                 val r = contrast(pair.first, pair.second)

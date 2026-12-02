@@ -38,7 +38,6 @@ import java.time.ZoneId
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -185,11 +184,10 @@ class SettingsDataTextJQaTest {
     }
 
     /**
-     * BUG-152 (préexistant depuis le 017, `AlertDialog` de Material 3) : à 200 %, « Remplacer mes données » passe sur
-     * deux lignes et « Annuler », renvoyé à la ligne, est posé par-dessus le bas du bouton. Les deux étapes de la
-     * suppression (libellés sur une ligne) ne sont pas touchées.
+     * BUG-152 (préexistant depuis le 017, `AlertDialog` de Material 3) : à 200 %, « Remplacer mes données » passait sur
+     * deux lignes et « Annuler » était posé par-dessus le bas du bouton. Corrigé au 080 : paire de boutons de dialogue
+     * du kit (`DialogButtons`), empilée quand un libellé ne tient pas sur une ligne.
      */
-    @Ignore("BUG-152 : boutons du dialogue d'import superposés à 200 %")
     @Test
     fun `dialog buttons never overlap at 200 percent`() {
         val dialogs = listOf(
@@ -280,7 +278,7 @@ class SettingsDataTextJQaTest {
         fun assertNoLime(what: String, @StringRes id: Int, inDialog: Boolean) {
             composeRule.waitForIdle()
             val bounds = composeRule.onNode(hasText(text(id)) and hasClickAction()).fetchSemanticsNode().boundsInWindow
-            // BUG-152 : « Annuler » (citron en sombre) peut recouvrir le bas du bouton ; on ne compte pas ses pixels.
+            // « Annuler » (citron en sombre) est un autre bouton : on ne compte pas ses pixels (BUG-152 corrigé au 080).
             val cancel = if (inDialog) {
                 composeRule.onNode(hasText(text(R.string.data_cancel)) and hasClickAction()).fetchSemanticsNode()
                     .boundsInWindow
@@ -335,10 +333,10 @@ class SettingsDataTextJQaTest {
             val p = palette
             val text = mapOf(
                 "intro sur le fond" to (p.onSurfaceVariant to p.background),
-                "titre de bloc" to (p.onSurface to p.surface),
-                "explication du bloc" to (p.onSurfaceVariant to p.surface),
-                "Supprimer (Danger) dans le bloc" to (p.error to p.surface),
-                "Importer (Outline) dans le bloc" to (p.onSurface to p.surface),
+                "titre de bloc" to (p.onSurface to p.surfaceContainer),
+                "explication du bloc" to (p.onSurfaceVariant to p.surfaceContainer),
+                "Supprimer (Danger) dans le bloc" to (p.error to p.surfaceContainer),
+                "Importer (Outline) dans le bloc" to (p.onSurface to p.surfaceContainer),
                 "Exporter (Primary)" to (p.onPrimary to p.primary),
                 "phrase « en cours » sur le fond" to (p.onSurface to p.background),
                 "message réussi" to (p.onSurface to p.inTargetContainer),
@@ -348,13 +346,13 @@ class SettingsDataTextJQaTest {
                 "dialogue : action Danger" to (p.error to dialog),
                 "dialogue : Annuler (Text)" to (p.accentText to dialog),
                 "lien accentText sur le fond" to (p.accentText to p.background),
-                "version du moteur" to (p.onSurfaceVariant to p.surface)
+                "version du moteur" to (p.onSurfaceVariant to p.surfaceContainer)
             )
             val graphics = mapOf(
                 "coche du message réussi" to (p.inTarget to p.inTargetContainer),
                 "icône du bandeau d'erreur" to (p.onErrorContainer to p.errorContainer),
                 "barre de progression sur sa piste" to (p.accentText to p.surfaceContainerHighest),
-                "contour Danger sur le bloc" to (p.error to p.surface),
+                "contour Danger sur le bloc" to (p.error to p.surfaceContainer),
                 "chevron des liens" to (p.accentText to p.background)
             )
             val mode = if (dark) "sombre" else "clair"

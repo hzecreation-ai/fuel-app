@@ -231,7 +231,7 @@ class KitRulesTest {
         palettes.forEach { (mode, palette) ->
             InfoBlockVariant.entries.forEach { variant ->
                 val (container, icon) = variant.colors(palette)
-                val background = container ?: palette.surface
+                val background = container ?: palette.surfaceContainer
                 assertTrue("$mode $variant texte", ratio(palette.onSurface, background) >= AA_TEXT)
                 assertTrue("$mode $variant icône", ratio(icon, background) >= AA_GRAPHIC)
             }

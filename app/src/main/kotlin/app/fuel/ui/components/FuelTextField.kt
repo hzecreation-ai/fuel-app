@@ -50,9 +50,6 @@ object FuelTextFieldDefaults {
     /** Marges intérieures du champ : 16 dp sur les côtés, 6 dp en haut et en bas (56 dp avec libellé et valeur). */
     val verticalPadding: Dp = 6.dp
 
-    /** Opacité d'un champ désactivé (§2 : 38 %). */
-    const val DISABLED_ALPHA: Float = 0.38f
-
     /** Étiquette de test de l'icône d'avertissement sous le champ (repère de structure, ADR 009 J5). */
     const val WARNING_ICON_TAG: String = "field_warning_icon"
 }
@@ -104,7 +101,7 @@ fun FuelTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier
-            .alpha(if (enabled) 1f else FuelTextFieldDefaults.DISABLED_ALPHA)
+            .alpha(if (enabled) 1f else DISABLED_CONTENT_ALPHA)
             .semantics { if (error != null) error(error) },
         enabled = enabled,
         textStyle = textStyle.copy(color = palette.onSurface),
@@ -205,7 +202,7 @@ internal fun FieldMessage(text: String, isError: Boolean, modifier: Modifier = M
     val palette = LocalFuelPalette.current
     val color = when {
         isError -> palette.error
-        isWarning -> palette.belowTarget
+        isWarning -> palette.below
         else -> palette.onSurfaceVariant
     }
     Row(
@@ -215,7 +212,7 @@ internal fun FieldMessage(text: String, isError: Boolean, modifier: Modifier = M
     ) {
         if (isError) {
             Icon(
-                painterResource(R.drawable.ic_field_error),
+                painterResource(R.drawable.ic_kit_error),
                 contentDescription = null,
                 tint = color,
                 modifier = Modifier

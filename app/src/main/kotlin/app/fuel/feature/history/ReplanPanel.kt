@@ -4,7 +4,6 @@ import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -14,7 +13,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,6 +33,7 @@ import app.fuel.feature.session.SessionFormat
 import app.fuel.ui.components.ActionPair
 import app.fuel.ui.components.ChoiceGroup
 import app.fuel.ui.components.ChoiceOption
+import app.fuel.ui.components.DialogButtons
 import app.fuel.ui.components.FuelButtonSize
 import app.fuel.ui.components.FuelTextField
 import app.fuel.ui.theme.FuelDimens
@@ -161,16 +160,12 @@ private fun ScheduleResetDialog(actions: ReplanActions) {
         title = { Text(stringResource(R.string.replan_reset_title)) },
         text = { Text(stringResource(R.string.replan_reset_text)) },
         confirmButton = {
-            TextButton(
-                onClick = actions.onConfirmScheduleReset,
-                modifier = Modifier.heightIn(min = FuelDimens.minTouchTarget)
-            ) { Text(stringResource(R.string.replan_reset_confirm)) }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = actions.onDismissScheduleReset,
-                modifier = Modifier.heightIn(min = FuelDimens.minTouchTarget)
-            ) { Text(stringResource(R.string.replan_reset_cancel)) }
+            DialogButtons(
+                confirmText = stringResource(R.string.replan_reset_confirm),
+                onConfirm = actions.onConfirmScheduleReset,
+                dismissText = stringResource(R.string.replan_reset_cancel),
+                onDismiss = actions.onDismissScheduleReset
+            )
         }
     )
 }
@@ -196,18 +191,15 @@ private fun ReplanDatePicker(
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            TextButton(
-                onClick = {
+            DialogButtons(
+                confirmText = stringResource(R.string.replan_date_ok),
+                onConfirm = {
                     state.selectedDateMillis?.let { onPick(LocalDate.ofEpochDay(Math.floorDiv(it, MS_PER_DAY))) }
                         ?: onDismiss()
                 },
-                modifier = Modifier.heightIn(min = FuelDimens.minTouchTarget)
-            ) { Text(stringResource(R.string.replan_date_ok)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = FuelDimens.minTouchTarget)) {
-                Text(stringResource(R.string.replan_date_cancel))
-            }
+                dismissText = stringResource(R.string.replan_date_cancel),
+                onDismiss = onDismiss
+            )
         }
     ) { DatePicker(state = state) }
 }

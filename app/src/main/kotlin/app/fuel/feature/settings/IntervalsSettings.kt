@@ -31,6 +31,7 @@ import app.fuel.data.secrets.IntervalsCredentials
 import app.fuel.feature.session.IntervalsError
 import app.fuel.network.common.NetworkError
 import app.fuel.network.common.NetworkResult
+import app.fuel.ui.components.DialogButtons
 import app.fuel.ui.components.ErrorBanner
 import app.fuel.ui.components.FuelButton
 import app.fuel.ui.components.FuelButtonSize
@@ -308,22 +309,15 @@ fun IntervalsSettingsContent(
             title = { Text(stringResource(R.string.intervals_settings_disconnect_title)) },
             text = { Text(stringResource(R.string.intervals_settings_disconnect_text)) },
             confirmButton = {
-                FuelButton(
-                    text = stringResource(R.string.intervals_settings_disconnect),
-                    onClick = {
+                DialogButtons(
+                    confirmText = stringResource(R.string.intervals_settings_disconnect),
+                    onConfirm = {
                         confirmDisconnect = false
                         onDisconnect()
                     },
-                    variant = FuelButtonVariant.Danger,
-                    size = FuelButtonSize.Medium
-                )
-            },
-            dismissButton = {
-                FuelButton(
-                    text = stringResource(R.string.profile_unsaved_cancel),
-                    onClick = { confirmDisconnect = false },
-                    variant = FuelButtonVariant.Text,
-                    size = FuelButtonSize.Medium
+                    dismissText = stringResource(R.string.profile_unsaved_cancel),
+                    onDismiss = { confirmDisconnect = false },
+                    destructive = true
                 )
             }
         )

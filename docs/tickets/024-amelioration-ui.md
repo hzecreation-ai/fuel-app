@@ -1,6 +1,6 @@
 # Ticket 024 — Amélioration de l'interface (UI / design)
 
-- **Statut** : en cours — demandé par le porteur (28/11/2026) ; retours reçus le 01/12/2026 ; **direction J « Expressif » retenue par le porteur (01/12/2026)** ; spécifications validées ; découpé en tickets 056 à 080 (section « Découpage »)
+- **Statut** : en cours, **dernier ticket (080, clôture) en revue le 02/12/2026** ; clôture et dégel du backlog à prononcer par le porteur après le parcours sur le S25 — demandé par le porteur (28/11/2026) ; retours reçus le 01/12/2026 ; **direction J « Expressif » retenue par le porteur (01/12/2026)** ; spécifications validées ; découpé en tickets 056 à 080 (section « Découpage »)
 - **Taille** : M
 - **Dépendances** : 009, 010, 012, 013, 014 (écrans existants) ; à coordonner avec 020 (finitions accessibilité/perf) et 022/023
 - **Réf.** : ENF-10, ENF-11, ENF-12 (originalité, pas de ressemblance avec Bike Fuel)
@@ -104,6 +104,8 @@ Ticket reporté par le porteur. Pour qu'une refonte future reste fluide, voir l'
 - [ ] Maquettes ou captures avant/après validées par le porteur avant implémentation.
 - [ ] Mode clair et sombre conformes, contrastes AA, aucune régression des tests UI existants.
 - [ ] Captures `docs/captures/024-*.png` des écrans modifiés.
+
+État au ticket 080 (02/12/2026) : maquettes validées (01/12) ; contrastes AA (`ThemeContrastTest`) et suite complète verts ; captures `024-*.png` produites (clair et sombre, détail dans la fiche 080). Cases à cocher par le porteur à la clôture.
 
 ## Validation du porteur (01/12/2026, soir)
 - Maquettes de J validées pour lancer le code : planche 1 (v6) et planche 2 (`docs/design/024-direction-j-expressif-2.svg`), spécifications `docs/design/024-j-specs.md`.

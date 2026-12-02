@@ -448,7 +448,7 @@ private fun ContainerMarker(number: Int, xDp: Float, top: Dp, product: ProductSn
             contentDescription = null,
             size = MARKER,
             nutrient = Nutrient.WATER,
-            modifier = Modifier.background(palette.surface, NutrientShape.of(Nutrient.WATER))
+            modifier = Modifier.background(palette.surfaceContainer, NutrientShape.of(Nutrient.WATER))
         )
         Text(
             number.toString(),

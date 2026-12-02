@@ -210,8 +210,8 @@ internal fun CalculatingContent(onBack: () -> Unit) {
 internal fun IntervalsIncompleteNotice(ftpNeeded: Boolean, unsupportedSport: String?) {
     val palette = LocalFuelPalette.current
     Surface(
-        color = palette.belowTargetContainer,
-        contentColor = palette.belowTarget,
+        color = palette.belowContainer,
+        contentColor = palette.below,
         shape = RoundedCornerShape(12.dp),
         modifier = Modifier
             .fillMaxWidth()

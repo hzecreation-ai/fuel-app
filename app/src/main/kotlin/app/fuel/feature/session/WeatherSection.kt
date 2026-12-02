@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +39,7 @@ import androidx.compose.ui.text.withLink
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import app.fuel.R
+import app.fuel.ui.components.DialogButtons
 import app.fuel.ui.components.FuelButton
 import app.fuel.ui.components.FuelButtonSize
 import app.fuel.ui.components.FuelButtonVariant
@@ -212,15 +212,15 @@ private fun WeatherFetchState(weather: WeatherFetch, actions: WeatherActions, en
             title = { Text(stringResource(R.string.weather_rationale_title)) },
             text = { Text(stringResource(R.string.weather_rationale_text)) },
             confirmButton = {
-                TextButton(onClick = {
-                    showRationale = false
-                    launcher.launch(LOCATION_PERMISSION)
-                }) { Text(stringResource(R.string.weather_rationale_continue)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRationale = false }) {
-                    Text(stringResource(R.string.weather_rationale_cancel))
-                }
+                DialogButtons(
+                    confirmText = stringResource(R.string.weather_rationale_continue),
+                    onConfirm = {
+                        showRationale = false
+                        launcher.launch(LOCATION_PERMISSION)
+                    },
+                    dismissText = stringResource(R.string.weather_rationale_cancel),
+                    onDismiss = { showRationale = false }
+                )
             }
         )
     }

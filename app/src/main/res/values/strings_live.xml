@@ -30,9 +30,6 @@
     <string name="live_undo">Annuler</string>
 
     <string name="live_progress_title">Réalisé / cible à %1$s</string>
-    <string name="live_carbs">Glucides</string>
-    <string name="live_water">Eau</string>
-    <string name="live_sodium">Sodium</string>
     <!-- Ticket 068 : espace insécable entre le nombre et l'unité ; mots d'état sans symbole (l'icône est dans le badge). -->
     <string name="live_value_g">%1$s / %2$s g</string>
     <string name="live_value_ml">%1$s / %2$s mL</string>
@@ -60,10 +57,6 @@
     <string name="live_start_failed">Cette séance ne peut pas être démarrée.</string>
 
     <!-- Accueil : séance en cours en tête (ticket 031, CA2). -->
-    <string name="home_live_title">Séance en cours</string>
-    <string name="home_live_running">En cours · %1$s</string>
-    <string name="home_live_paused">En pause · %1$s</string>
-    <string name="home_live_open">Ouvrir la séance</string>
     <string name="home_live_open_for">Ouvrir la séance en cours : %1$s</string>
 
 </resources>

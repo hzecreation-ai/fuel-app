@@ -144,10 +144,10 @@ private fun ChoiceCell(selected: Boolean, description: String, onClick: () -> Un
         modifier = Modifier
             .size(CellSize)
             .clip(shape)
-            .background(if (selected) palette.primaryContainer else palette.surface)
+            .background(if (selected) palette.primaryContainer else palette.surfaceContainer)
             .border(
                 if (selected) FuelDimens.iconStroke else FuelDimens.iconStroke / 2,
-                if (selected) palette.primary else palette.outline,
+                if (selected) palette.primary else palette.outlineVariant,
                 shape
             )
             .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
@@ -156,7 +156,7 @@ private fun ChoiceCell(selected: Boolean, description: String, onClick: () -> Un
         content()
         if (selected) {
             Icon(
-                painterResource(R.drawable.ic_choice_check),
+                painterResource(R.drawable.ic_kit_check),
                 contentDescription = null,
                 tint = palette.onContainerAccent,
                 modifier = Modifier

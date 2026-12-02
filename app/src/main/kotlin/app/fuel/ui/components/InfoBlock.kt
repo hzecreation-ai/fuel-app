@@ -36,7 +36,7 @@ enum class InfoBlockVariant(@DrawableRes internal val icon: Int) {
 /** Couleurs (fond, icône) d'une variante ; le texte reste en `onSurface` (contraste maximal). */
 internal fun InfoBlockVariant.colors(palette: FuelPalette): Pair<Color?, Color> = when (this) {
     InfoBlockVariant.Info -> null to palette.accentText
-    InfoBlockVariant.Warning -> palette.belowTargetContainer to palette.belowTarget
+    InfoBlockVariant.Warning -> palette.belowContainer to palette.below
     InfoBlockVariant.Safety -> palette.errorContainer to palette.onErrorContainer
 }
 

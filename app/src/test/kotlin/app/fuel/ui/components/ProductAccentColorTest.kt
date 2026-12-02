@@ -47,7 +47,7 @@ class ProductAccentColorTest {
         for ((mode, p) in listOf("clair" to light, "sombre" to dark)) {
             for (accent in ProductAccent.entries) {
                 val color = accent.color(p)
-                for ((ground, bg) in listOf("carte" to p.surface, "fond" to p.background)) {
+                for ((ground, bg) in listOf("carte" to p.surfaceContainer, "fond" to p.background)) {
                     val onGround = contrast(color, bg)
                     assertTrue("$mode, $accent / $ground : $onGround < 3", onGround >= 3.0)
                     val badge = color.copy(alpha = BACKGROUND_ALPHA).compositeOver(bg)
@@ -62,7 +62,7 @@ class ProductAccentColorTest {
     fun `teal and plum are icon-only tints, distinct from state colors and the ravito amber`() {
         for ((mode, p) in listOf("clair" to light, "sombre" to dark)) {
             val reserved = mapOf(
-                "sous la cible" to p.belowTarget,
+                "sous la cible" to p.below,
                 "erreur" to p.error,
                 "ambre ravito" to p.tertiary,
                 "vert (dans la cible)" to p.inTarget,

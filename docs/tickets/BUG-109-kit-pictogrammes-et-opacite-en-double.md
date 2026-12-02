@@ -1,6 +1,6 @@
 # BUG-109 — Kit J : pictogrammes et opacité « désactivé » en double entre 058, 059 et 060
 
-- **Statut** : ouvert — constaté en revue + QA du ticket 058 (PR #75), 01/12/2026, en comparant les branches 059 et 060 (en revue en parallèle)
+- **Statut** : corrigé au ticket 080 (02/12/2026), en revue — constaté en revue + QA du ticket 058 (PR #75), 01/12/2026, en comparant les branches 059 et 060 (en revue en parallèle)
 - **Gravité** : mineure (aucun effet visible aujourd'hui ; dette contraire à l'ADR 009 R2 et au §1.5 « icône… trait 2 » : deux dessins pour le même sens, un seul suivant la règle du trait)
 - **Lié à** : tickets 058, 059, 060 ; ADR 009 (R2, J3) ; `docs/design/024-j-specs.md` §1.5 ; à traiter au second des trois tickets fusionné (ou au ticket de clôture 080)
 
@@ -24,3 +24,8 @@ Aucune collision de noms Kotlin entre les trois branches (vérifié) : la fusion
 
 ## Piste
 Après fusion des trois tickets : 059 et 060 utilisent `ic_kit_check`, `ic_kit_arrow_up`, `ic_kit_arrow_down`, `ic_kit_error` et `DISABLED_CONTENT_ALPHA` ; supprimer les doublons. Mêmes sémantiques (icônes décoratives, libellé porté par le mot), donc tests inchangés.
+
+## Correction (ticket 080, 02/12/2026)
+- Doublons supprimés de `res/drawable` : `ic_choice_check`, `ic_gauge_in_target` → `ic_kit_check` ; `ic_gauge_above` → `ic_kit_arrow_up` ; `ic_gauge_below` → `ic_kit_arrow_down` ; `ic_field_error` → `ic_kit_error` (dessins originaux du 058, trait de 2 dp). Appels mis à jour : `ChoiceGroup`, `NutrientBadge`, `FuelTextField`, `FeedbackScreen` (symptômes), `ProductIconPicker`.
+- Opacité « désactivé » : une seule constante, `DISABLED_CONTENT_ALPHA` (`KitInternals.kt`) ; retirées : `ChoiceGroupDefaults.DISABLED_ALPHA`, `FuelTextFieldDefaults.DISABLED_ALPHA`, `QuantityStepperDefaults.DISABLED_ALPHA` et la constante privée de `ProfileFormFields.kt`.
+- Icônes décoratives (libellé porté par le mot) : tests inchangés, suite complète verte.

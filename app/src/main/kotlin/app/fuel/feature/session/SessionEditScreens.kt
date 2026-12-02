@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -15,6 +14,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import app.fuel.R
+import app.fuel.ui.components.DialogButtons
 import app.fuel.ui.components.FuelButton
 import app.fuel.ui.components.FuelButtonSize
 import app.fuel.ui.components.LoadingBlock
@@ -39,10 +39,12 @@ internal fun SessionEditDialogs(
             title = { Text(stringResource(R.string.session_schedule_reset_title)) },
             text = { Text(stringResource(R.string.session_schedule_reset_text)) },
             confirmButton = {
-                TextButton(onClick = onConfirmReset) { Text(stringResource(R.string.session_schedule_reset_confirm)) }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismissReset) { Text(stringResource(R.string.session_edit_cancel)) }
+                DialogButtons(
+                    confirmText = stringResource(R.string.session_schedule_reset_confirm),
+                    onConfirm = onConfirmReset,
+                    dismissText = stringResource(R.string.session_edit_cancel),
+                    onDismiss = onDismissReset
+                )
             }
         )
     }
@@ -57,12 +59,13 @@ fun DeleteSessionDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
         title = { Text(stringResource(R.string.session_delete_title)) },
         text = { Text(stringResource(R.string.session_delete_text)) },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(stringResource(R.string.session_delete_confirm), color = MaterialTheme.colorScheme.error)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.session_edit_cancel)) }
+            DialogButtons(
+                confirmText = stringResource(R.string.session_delete_confirm),
+                onConfirm = onConfirm,
+                dismissText = stringResource(R.string.session_edit_cancel),
+                onDismiss = onDismiss,
+                destructive = true
+            )
         }
     )
 }

@@ -1,6 +1,6 @@
 # BUG-146 — Clé Intervals.icu refusée : le bouton « Vérifier la clé » porte l'icône « Réessayer »
 
-- **Statut** : à décider (constaté en revue + QA du ticket 076, PR #95, 02/12/2026)
+- **Statut** : corrigé au ticket 080 (02/12/2026), en revue (constaté en revue + QA du ticket 076, PR #95, 02/12/2026)
 - **Gravité** : mineure (le mot est juste et l'action aussi ; seule l'icône trompe)
 - **Lié à** : 064 (états de l'accueil, `UpcomingSection.kt`), 058 (kit, `ErrorBanner`), 076 (liste de Nouvelle séance), `024-j-specs.md` §1.2 (« un état = couleur + icône + mot »)
 
@@ -18,3 +18,8 @@ Cause : `ErrorBanner` (kit, `StateMessages.kt`) met toujours `ic_kit_retry` sur 
 
 ## Piste
 Paramètre `actionIcon: Int? = R.drawable.ic_kit_retry` à `ErrorBanner` (ajouté en dernier, appels existants inchangés) ; `UpcomingSection.kt` passe l'engrenage (ou `null`) pour « Vérifier la clé ». Fichiers hors du périmètre du 076 (kit + accueil) : petit ticket, choix de l'icône par le designer / PO. Test : icône absente ou différente de `ic_kit_retry` sur le bandeau « clé refusée ».
+
+## Correction (ticket 080, 02/12/2026)
+- `ErrorBanner` (kit) : paramètre `actionIcon: Int? = R.drawable.ic_kit_retry`, ajouté en dernier (appels existants inchangés ; `null` = pas d'icône).
+- `UpcomingSection.kt` : « Vérifier la clé » porte l'engrenage des réglages (`ic_tab_settings`, même dessin que l'onglet Réglages qu'il ouvre) ; « Réessayer » garde la flèche (`UpcomingError.actionIcon()`).
+- Tests : `ClosureKitTest` (icône choisie par erreur ; le bouton dessine bien l'icône reçue, ou aucune).

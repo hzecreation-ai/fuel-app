@@ -72,6 +72,23 @@ class ProfileRepositoryTest {
     }
 
     @Test
+    fun `plan products setting is off by default, stored and kept after a restart (ticket 081)`() = runTest {
+        val file = file()
+        withRepository(file) { repository ->
+            assertEquals(false, repository.current().showPlanProducts)
+            assertEquals(true, repository.update { it.copy(showPlanProducts = true) }.showPlanProducts)
+            // Une autre écriture du profil (écran Profil) ne touche pas au réglage.
+            repository.update { it.copy(ftpW = 240) }
+            assertEquals(true, repository.current().showPlanProducts)
+        }
+        withRepository(file) { repository ->
+            assertEquals(true, repository.current().showPlanProducts)
+            repository.update { it.copy(showPlanProducts = false) }
+        }
+        withRepository(file) { assertEquals(false, it.current().showPlanProducts) }
+    }
+
+    @Test
     fun `profile survives an app restart`() = runTest {
         val file = file()
         val saved = UserProfile(

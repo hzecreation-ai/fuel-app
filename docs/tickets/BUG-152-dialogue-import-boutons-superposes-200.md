@@ -1,6 +1,6 @@
 # BUG-152 — Confirmation d'import : « Annuler » posé par-dessus « Remplacer mes données » à 200 %
 
-- **Statut** : à faire (décision : chef de projet / designer ; correctif hors du 079 possible)
+- **Statut** : corrigé au ticket 080 (02/12/2026), en revue (décision du chef de projet : paire de boutons de dialogue dans le kit, appliquée à toutes les boîtes)
 - **Gravité** : mineure (lisibilité à 200 % ; aucune perte de données : la zone commune déclenche « Annuler », l'action sûre)
 - **Trouvé** : revue + QA du ticket 079 (02/12/2026), `docs/tests.md` §73
 - **Préexistant** : oui, depuis le 017 (même défaut avec les anciens `TextButton`, vérifié en remettant la version `develop` de `DataSettingsScreens.kt`) ; le 079 ne l'a ni causé ni corrigé
@@ -32,3 +32,8 @@ Cause probable : la rangée de boutons de l'`AlertDialog` de Material 3 (`AlertD
 
 ## Test
 `SettingsDataTextJQaTest.dialog buttons never overlap at 200 percent` (ignoré, `@Ignore("BUG-152 …")`) : à réactiver avec le correctif. Capture du constat : `079-qa-dialogue-confirmation-d'import-200-true.png` (dessin de la boîte, voir §73).
+
+## Correction (ticket 080, 02/12/2026)
+- Kit : `DialogButtons` (`ui/components/DialogButtons.kt`), posé seul dans `confirmButton` (plus de `dismissButton`) : deux boutons texte de 48 dp au moins, côte à côte à droite (« Annuler » puis l'action) si les deux libellés tiennent chacun sur une ligne, sinon **empilés en pleine largeur, l'action au-dessus** ; jamais de recouvrement. Même poids pour les deux (BUG-112) ; `destructive = true` écrit l'action en corail (nouvelle variante `FuelButtonVariant.DangerText`, jamais citron) ; sans `confirmText`, seul « Annuler » (boîtes de choix).
+- Appliqué à **toutes** les boîtes à deux boutons de l'appli : ravito (5), horaires (confirmation, déplacer, ajouter), ressenti, fiche (supprimer), replanifier (horaires, calendrier), séance en cours (annuler), produits (4), nouvelle séance (quitter), modifier la séance (horaires, supprimer), météo (autorisation), mes données (import, suppression ×2), Intervals.icu (déconnexion). Seule exception : la boîte « Quitter avec des modifications » du profil (`SettingsScreens.kt`, trois boutons déjà empilés en colonne, sans recouvrement possible ; fichier du ticket 081 en cours).
+- Tests : `SettingsDataTextJQaTest.dialog buttons never overlap at 200 percent` **réactivé** (vert) ; `ClosureKitTest` (règle pure, côte à côte à 100 %, empilés à 200 % sans chevauchement, ≥ 48 dp, bouton seul).

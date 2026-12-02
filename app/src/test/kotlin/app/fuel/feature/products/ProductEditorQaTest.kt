@@ -263,12 +263,12 @@ class ProductEditorQaTest {
         // Citron par défaut : en clair, jamais le citron vif sur blanc (olive `accentText`).
         assertEquals(ProductAccent.GREEN.color(light), (null as ProductAccent?).color(light))
         assertNotEquals(dark.primary, ProductAccent.GREEN.color(light))
-        assertTrue(contrast(ProductAccent.GREEN.color(light), light.surface) >= 4.5)
+        assertTrue(contrast(ProductAccent.GREEN.color(light), light.surfaceContainer) >= 4.5)
 
         for ((mode, p) in listOf("clair" to light, "sombre" to dark)) {
             val texts = mapOf(
-                "aide de l'aperçu (onSurfaceVariant sur carte)" to (p.onSurfaceVariant to p.surface),
-                "nom du nutriment (onSurface sur carte)" to (p.onSurface to p.surface),
+                "aide de l'aperçu (onSurfaceVariant sur carte)" to (p.onSurfaceVariant to p.surfaceContainer),
+                "nom du nutriment (onSurface sur carte)" to (p.onSurface to p.surfaceContainer),
                 "aide / nom déjà pris (onSurfaceVariant sur fond)" to (p.onSurfaceVariant to p.background)
             )
             texts.forEach { (what, pair) ->
@@ -281,7 +281,7 @@ class ProductEditorQaTest {
             )
             for (accent in ProductAccent.entries) {
                 val c = accent.color(p)
-                for ((cell, bg) in listOf("case" to p.surface, "case choisie" to p.primaryContainer)) {
+                for ((cell, bg) in listOf("case" to p.surfaceContainer, "case choisie" to p.primaryContainer)) {
                     graphics["nuance $accent sur $cell"] = c to bg
                     graphics["icône $accent sur pastille ($cell)"] =
                         c to c.copy(alpha = BACKGROUND_ALPHA).compositeOver(bg)

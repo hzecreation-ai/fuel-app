@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -316,42 +314,6 @@ private fun SweatProfile.lowerLabelRes(): Int = when (this) {
     SweatProfile.LIGHT -> R.string.sweat_light_lower
     SweatProfile.MEDIUM -> R.string.sweat_medium_lower
     SweatProfile.HEAVY -> R.string.sweat_heavy_lower
-}
-
-/**
- * Carte de messages du formulaire de saisie (erreurs du moteur). Gardée telle quelle pour le formulaire, repris au
- * ticket 075 ; le résultat n'en utilise plus.
- */
-@Composable
-internal fun MessageCard(
-    @StringRes titleRes: Int,
-    messages: List<String>,
-    modifier: Modifier = Modifier,
-    error: Boolean = false
-) {
-    val colors = if (error) {
-        CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer,
-            contentColor = MaterialTheme.colorScheme.onErrorContainer
-        )
-    } else {
-        CardDefaults.cardColors()
-    }
-    Card(
-        colors = colors,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(top = 12.dp)
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                stringResource(titleRes),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { heading() }
-            )
-            messages.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
-        }
-    }
 }
 
 // ---------------------------------------------------------------------------------------------------------

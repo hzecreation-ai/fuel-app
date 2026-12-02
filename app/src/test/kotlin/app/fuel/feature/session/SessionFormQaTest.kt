@@ -375,16 +375,16 @@ class SessionFormQaTest {
             check("valeur saisie", p.onSurface, p.surfaceContainerHigh, WcagContrast.TEXT_AA)
             check("libellé du champ", p.onSurfaceVariant, p.surfaceContainerHigh, WcagContrast.TEXT_AA)
             check("phrase d'erreur sur le fond", p.error, p.background, WcagContrast.TEXT_AA)
-            check("phrase d'erreur dans le bloc météo", p.error, p.surface, WcagContrast.TEXT_AA)
+            check("phrase d'erreur dans le bloc météo", p.error, p.surfaceContainer, WcagContrast.TEXT_AA)
             check("contour d'erreur sur le fond", p.error, p.background, WcagContrast.NON_TEXT_AA)
-            check("contour d'erreur dans le bloc météo", p.error, p.surface, WcagContrast.NON_TEXT_AA)
-            check("lien Open-Meteo", p.accentText, p.surface, WcagContrast.TEXT_AA)
-            check("aide / source dans le bloc", p.onSurfaceVariant, p.surface, WcagContrast.TEXT_AA)
+            check("contour d'erreur dans le bloc météo", p.error, p.surfaceContainer, WcagContrast.NON_TEXT_AA)
+            check("lien Open-Meteo", p.accentText, p.surfaceContainer, WcagContrast.TEXT_AA)
+            check("aide / source dans le bloc", p.onSurfaceVariant, p.surfaceContainer, WcagContrast.TEXT_AA)
             check("aide sur le fond (FTP du profil)", p.onSurfaceVariant, p.background, WcagContrast.TEXT_AA)
-            check("texte du bloc jaune", p.onSurface, p.belowTargetContainer, WcagContrast.TEXT_AA)
-            check("triangle du bloc jaune", p.belowTarget, p.belowTargetContainer, WcagContrast.NON_TEXT_AA)
+            check("texte du bloc jaune", p.onSurface, p.belowContainer, WcagContrast.TEXT_AA)
+            check("triangle du bloc jaune", p.below, p.belowContainer, WcagContrast.NON_TEXT_AA)
             check("bloc « À corriger »", p.onSurface, p.errorContainer, WcagContrast.TEXT_AA)
-            assertNotEquals("$name : le bloc se distingue du fond", p.surface, p.background)
+            assertNotEquals("$name : le bloc se distingue du fond", p.surfaceContainer, p.background)
         }
     }
 }

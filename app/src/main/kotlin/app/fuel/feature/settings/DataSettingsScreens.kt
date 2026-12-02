@@ -29,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fuel.R
 import app.fuel.data.backup.BackupError
 import app.fuel.data.backup.BackupSummary
+import app.fuel.ui.components.DialogButtons
 import app.fuel.ui.components.ErrorBanner
 import app.fuel.ui.components.FuelButton
 import app.fuel.ui.components.FuelButtonSize
@@ -312,8 +313,7 @@ private fun ImportConfirmDialog(summary: BackupSummary, zone: ZoneId, actions: D
                 Text(stringResource(R.string.data_import_confirm_text))
             }
         },
-        confirmButton = { DangerButton(R.string.data_import_confirm, actions.onConfirmImport) },
-        dismissButton = { CancelButton(actions.onCancelImport) }
+        confirmButton = { DangerButtons(R.string.data_import_confirm, actions.onConfirmImport, actions.onCancelImport) }
     )
 }
 
@@ -330,27 +330,18 @@ private fun ConfirmDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(titleRes)) },
         text = { Text(stringResource(textRes)) },
-        confirmButton = { DangerButton(confirmRes, onConfirm) },
-        dismissButton = { CancelButton(onDismiss) }
+        confirmButton = { DangerButtons(confirmRes, onConfirm, onDismiss) }
     )
 }
 
+/** Action destructrice (corail, jamais citron) et « Annuler » : paire de boutons de dialogue du kit (BUG-152). */
 @Composable
-private fun DangerButton(@StringRes label: Int, onClick: () -> Unit) {
-    FuelButton(
-        text = stringResource(label),
-        onClick = onClick,
-        variant = FuelButtonVariant.Danger,
-        size = FuelButtonSize.Medium
-    )
-}
-
-@Composable
-private fun CancelButton(onClick: () -> Unit) {
-    FuelButton(
-        text = stringResource(R.string.data_cancel),
-        onClick = onClick,
-        variant = FuelButtonVariant.Text,
-        size = FuelButtonSize.Medium
+private fun DangerButtons(@StringRes label: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    DialogButtons(
+        confirmText = stringResource(label),
+        onConfirm = onConfirm,
+        dismissText = stringResource(R.string.data_cancel),
+        onDismiss = onDismiss,
+        destructive = true
     )
 }

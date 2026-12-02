@@ -250,13 +250,13 @@ class ScheduleTimelineJQaTest {
             val chosen = p.onTertiary.copy(alpha = 0.14f).compositeOver(p.tertiary)
             mapOf(
                 "pastille +N" to contrast(p.inverseOnSurface, p.inverseSurface),
-                "phrase Eau" to contrast(p.onSurfaceVariant, p.surface)
+                "phrase Eau" to contrast(p.onSurfaceVariant, p.surfaceContainer)
             ).forEach { (what, ratio) -> assertTrue("$mode, $what : $ratio", ratio >= AA_TEXT) }
             // Éléments graphiques (3:1) : icônes des badges, badge choisi repérable sur la surface du bloc.
             mapOf(
                 "icône badge" to contrast(p.onTertiaryContainer, idle),
                 "icône badge choisi" to contrast(p.onTertiary, chosen),
-                "badge choisi / bloc" to contrast(chosen, p.surface)
+                "badge choisi / bloc" to contrast(chosen, p.surfaceContainer)
             ).forEach { (what, ratio) -> assertTrue("$mode, $what : $ratio", ratio >= AA_GRAPHIC) }
         }
     }

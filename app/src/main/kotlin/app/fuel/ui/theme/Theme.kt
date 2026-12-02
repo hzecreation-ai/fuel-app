@@ -13,22 +13,21 @@ import androidx.compose.ui.graphics.Color
  * Seule source de couleurs de l'appli : direction J « Expressif » (charbon, citron, ambre), valeurs des §1.1 et §1.2
  * de `docs/design/024-j-specs.md` (ticket 056, ADR 009 J1). [FuelTheme] en construit tout le schéma Material 3.
  *
- * Transition (ADR 009 J1) : les noms lus par les écrans actuels sont gardés et reçoivent les valeurs de J ; ils seront
- * renommés au ticket 080 : [surface] = carte (`surfaceContainer` de J), [outline] = filet (`outlineVariant` de J),
- * [belowTarget] = `below`, [skeleton] = `surfaceContainerHigh`.
+ * Noms des rôles de J (ticket 080) : les noms hérités de la transition (`surface`, `outline`, `belowTarget`, `skeleton`)
+ * ont été renommés en [surfaceContainer], [outlineVariant], [below] ; `skeleton` est fondu dans [surfaceContainerHigh].
  */
 @Immutable
 data class FuelPalette(
     /** Fond d'écran (`background` et `surface` du schéma Material 3). */
     val background: Color,
-    /** Carte, bloc (`surfaceContainer` de J). */
-    val surface: Color,
-    /** Barre flottante, champs. */
+    /** Carte, bloc. */
+    val surfaceContainer: Color,
+    /** Barre flottante, champs, bloc en attente de chargement, bandeau d'erreur, bouton « Pause ». */
     val surfaceContainerHigh: Color,
     /** Piste, bouton « − ». */
     val surfaceContainerHighest: Color,
-    /** Filet, bord de cellule (`outlineVariant` de J) : décoratif. */
-    val outline: Color,
+    /** Filet, bord de cellule : décoratif. */
+    val outlineVariant: Color,
     val onSurface: Color,
     /** Texte secondaire ; aussi contour de bouton (`outline` du schéma). */
     val onSurfaceVariant: Color,
@@ -49,9 +48,9 @@ data class FuelPalette(
     val onTertiary: Color,
     val tertiaryContainer: Color,
     val onTertiaryContainer: Color,
-    /** Sous la cible, « en retard » (`below` de J). */
-    val belowTarget: Color,
-    val belowTargetContainer: Color,
+    /** Sous la cible, « en retard ». */
+    val below: Color,
+    val belowContainer: Color,
     /** Au-dessus de la cible, danger. */
     val error: Color,
     val onError: Color,
@@ -90,9 +89,7 @@ data class FuelPalette(
     val inversePrimary: Color,
     /** Teintes propres aux icônes de produits (ticket 035), sans signification d'état. */
     val iconTeal: Color,
-    val iconPlum: Color,
-    /** Bloc en attente de chargement, bandeau d'erreur (`surfaceContainerHigh` de J). */
-    val skeleton: Color
+    val iconPlum: Color
 )
 
 private val Ink = Color(0xFF0A0C0F)
@@ -102,10 +99,10 @@ private val Scrim = Color(0xFF000000)
 
 internal val LightPalette = FuelPalette(
     background = Color(0xFFF4F5F0),
-    surface = Color(0xFFFFFFFF),
+    surfaceContainer = Color(0xFFFFFFFF),
     surfaceContainerHigh = Color(0xFFF1F2EE),
     surfaceContainerHighest = Color(0xFFE3E6E0),
-    outline = Color(0xFFE3E6E0),
+    outlineVariant = Color(0xFFE3E6E0),
     onSurface = Color(0xFF0E1113),
     onSurfaceVariant = Color(0xFF4A5058),
     primary = Color(0xFF14171A),
@@ -119,8 +116,8 @@ internal val LightPalette = FuelPalette(
     onTertiary = Color(0xFFFFFFFF),
     tertiaryContainer = Color(0xFFFFE3C7),
     onTertiaryContainer = Color(0xFF9A4A00),
-    belowTarget = Color(0xFF6B5A00),
-    belowTargetContainer = Color(0xFFFFF4B8),
+    below = Color(0xFF6B5A00),
+    belowContainer = Color(0xFFFFF4B8),
     error = Color(0xFFB3261E),
     onError = Color(0xFFFFFFFF),
     errorContainer = Color(0xFFFCE3E0),
@@ -140,16 +137,15 @@ internal val LightPalette = FuelPalette(
     inverseOnSurface = Color(0xFFF5F7F5),
     inversePrimary = Lime,
     iconTeal = Color(0xFF00677F),
-    iconPlum = Color(0xFF7B3A6E),
-    skeleton = Color(0xFFF1F2EE)
+    iconPlum = Color(0xFF7B3A6E)
 )
 
 internal val DarkPalette = FuelPalette(
     background = Ink,
-    surface = Color(0xFF181C20),
+    surfaceContainer = Color(0xFF181C20),
     surfaceContainerHigh = Color(0xFF1E2329),
     surfaceContainerHighest = Color(0xFF2A3037),
-    outline = Color(0xFF2A3037),
+    outlineVariant = Color(0xFF2A3037),
     onSurface = Color(0xFFF5F7F5),
     onSurfaceVariant = Color(0xFFA0A8B0),
     primary = Lime,
@@ -163,8 +159,8 @@ internal val DarkPalette = FuelPalette(
     onTertiary = Color(0xFF2B1700),
     tertiaryContainer = Color(0xFF3A2410),
     onTertiaryContainer = Amber,
-    belowTarget = Color(0xFFFFE066),
-    belowTargetContainer = Color(0xFF3A3410),
+    below = Color(0xFFFFE066),
+    belowContainer = Color(0xFF3A3410),
     error = Color(0xFFFF7A6E),
     onError = Ink,
     errorContainer = Color(0xFF46182A),
@@ -184,14 +180,13 @@ internal val DarkPalette = FuelPalette(
     inverseOnSurface = Color(0xFF0E1113),
     inversePrimary = Color(0xFF4A6B00),
     iconTeal = Color(0xFF6FCFEA),
-    iconPlum = Color(0xFFDDA6E0),
-    skeleton = Color(0xFF1E2329)
+    iconPlum = Color(0xFFDDA6E0)
 )
 
 /**
  * Palette de la séance en cours (§1.2, dernière ligne ; ticket 015) : fixe, hors thème, fond noir pur (OLED, plein
  * soleil) quel que soit le mode du téléphone. Texte `#F5F7F5`, secondaire `#A0A8B0`, piste `#2A3037`, prise ambre,
- * action citron, pause `#1E2329` ([FuelPalette.skeleton]), danger `#FF7A6E`, OK `#5BE38A`, retard `#FFE066`.
+ * action citron, pause `#1E2329` ([FuelPalette.surfaceContainerHigh]), danger `#FF7A6E`, OK `#5BE38A`, retard `#FFE066`.
  */
 val LiveSessionPalette: FuelPalette = DarkPalette.copy(background = Color(0xFF000000))
 
@@ -232,15 +227,15 @@ fun FuelPalette.toColorScheme(dark: Boolean): ColorScheme = ColorScheme(
     errorContainer = errorContainer,
     onErrorContainer = onErrorContainer,
     outline = onSurfaceVariant,
-    outlineVariant = outline,
+    outlineVariant = outlineVariant,
     scrim = Scrim,
-    surfaceBright = if (dark) surfaceContainerHighest else surface,
+    surfaceBright = if (dark) surfaceContainerHighest else surfaceContainer,
     surfaceDim = if (dark) background else surfaceContainerHighest,
-    surfaceContainer = surface,
+    surfaceContainer = surfaceContainer,
     surfaceContainerHigh = surfaceContainerHigh,
     surfaceContainerHighest = surfaceContainerHighest,
-    surfaceContainerLow = surface,
-    surfaceContainerLowest = if (dark) background else surface,
+    surfaceContainerLow = surfaceContainer,
+    surfaceContainerLowest = if (dark) background else surfaceContainer,
     primaryFixed = primaryContainer,
     primaryFixedDim = primaryContainer,
     onPrimaryFixed = onPrimaryContainer,

@@ -210,7 +210,7 @@ class ProductEditorScreenTest {
         // Le mot de l'icône, puis la phrase en jaune « sous la cible » (couleur + icône + mot), à la place de l'aide.
         composeRule.onNodeWithContentDescription(text(R.string.kit_field_warning), useUnmergedTree = true)
             .assertExists()
-        assertEquals(host.palette!!.belowTarget, textColor(warning))
+        assertEquals(host.palette!!.below, textColor(warning))
         assertTrue(composeRule.onAllNodesWithText(text(R.string.product_name_help)).fetchSemanticsNodes().isEmpty())
         // Ni contour ni état d'erreur ; l'enregistrement reste possible.
         assertTrue(

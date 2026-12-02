@@ -78,13 +78,13 @@ class LiveSessionModelTest {
     }
 
     @Test
-    fun `target stops at the planned duration and a zero rate is always OK`() {
+    fun `target stops at the planned duration and a zero rate is not planned (BUG-157)`() {
         val s = session(startedAt = 0, durationMin = 60)
         val late = LiveSessionModel.progress(s, emptyList(), null, 300 * min)
         assertEquals(60.0, late.carbs.target, 1e-9)
         val noSodium = s.copy(targetSodiumMgph = 0.0)
         assertEquals(
-            ProgressState.OK,
+            ProgressState.NOT_PLANNED,
             LiveSessionModel.progress(noSodium, emptyList(), bottles(), 30 * min).sodium.state
         )
     }
@@ -398,5 +398,40 @@ class LiveSessionModelTest {
         )
         assertEquals("−0:00", overdue(ui, 0))
         assertEquals(IntakeCardState.NONE, LiveSessionUi(loading = false).cardState(0))
+    }
+
+    /**
+     * BUG-157 : séance courte ou facile, glucides à 0 g/h (matrice du moteur). Toute la séance : « Pas prévu », ni
+     * « OK » ni barre ; un gel pris quand même ne remplit pas la barre et ne juge rien (prescrire, pas contrôler).
+     */
+    @Test
+    fun `BUG-157 - a nutrient without rate is not planned for the whole session, with or without an intake`() {
+        val s = session(startedAt = 0, durationMin = 30).copy(targetCarbsGph = 0.0)
+        for (minute in listOf(0, 9, 15, 30, 90)) {
+            val carbs = LiveSessionModel.progress(s, emptyList(), bottles(), minute * min).carbs
+            assertEquals("à $minute min", ProgressState.NOT_PLANNED, carbs.state)
+            assertEquals(0f, carbs.barLevel, 0f)
+        }
+        val gel = listOf(intake(1, 10, IntakeStatus.TAKEN))
+        val taken = LiveSessionModel.progress(s, gel, null, 20 * min).carbs
+        assertEquals(ProgressState.NOT_PLANNED, taken.state)
+        assertEquals(25.0, taken.realized, 1e-9)
+        assertEquals(0f, taken.barLevel, 0f)
+        // Les autres nutriments gardent leur cible : seul le débit nul est concerné.
+        assertTrue(
+            LiveSessionModel.progress(s, emptyList(), bottles(), 20 * min).water.state != ProgressState.NOT_PLANNED
+        )
+    }
+
+    @Test
+    fun `BUG-157 - a negative or invalid rate is not planned either`() {
+        val base = session(startedAt = 0)
+        for (rate in listOf(-10.0, Double.NaN)) {
+            val s = base.copy(targetCarbsGph = rate)
+            assertEquals(
+                ProgressState.NOT_PLANNED,
+                LiveSessionModel.progress(s, emptyList(), null, 60 * min).carbs.state
+            )
+        }
     }
 }

@@ -130,7 +130,7 @@ private fun FeelingTile(item: FeelingDisplay, shape: RoundedCornerShape, inline:
     val align = if (inline) TextAlign.Start else TextAlign.Center
     Surface(
         shape = shape,
-        color = palette.surface,
+        color = palette.surfaceContainer,
         contentColor = palette.onSurface,
         modifier = modifier.clearAndSetSemantics { contentDescription = description }
     ) {

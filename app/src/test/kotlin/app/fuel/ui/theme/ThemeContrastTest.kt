@@ -114,14 +114,14 @@ class ThemeContrastTest {
 
     /** Paires de la palette (rôles maison du §1.2 et champs hérités lus par les écrans). */
     private fun palettePairs(prefix: String, p: FuelPalette): List<Pair> {
-        val grounds = listOf("background" to p.background, "surface" to p.surface)
+        val grounds = listOf("background" to p.background, "surface" to p.surfaceContainer)
         val onGrounds = listOf(
             "onSurface" to p.onSurface,
             "onSurfaceVariant" to p.onSurfaceVariant,
             "primary" to p.primary,
             "accentText" to p.accentText,
             "tertiary" to p.tertiary,
-            "belowTarget" to p.belowTarget,
+            "below" to p.below,
             "error" to p.error,
             "inTarget" to p.inTarget,
             "done" to p.done
@@ -138,8 +138,8 @@ class ThemeContrastTest {
             "onContainerVariant / primaryContainer" to (p.onContainerVariant to p.primaryContainer),
             "onTertiary / tertiary" to (p.onTertiary to p.tertiary),
             "onTertiaryContainer / tertiaryContainer" to (p.onTertiaryContainer to p.tertiaryContainer),
-            "belowTarget / belowTargetContainer" to (p.belowTarget to p.belowTargetContainer),
-            "onSurface / belowTargetContainer" to (p.onSurface to p.belowTargetContainer),
+            "below / belowContainer" to (p.below to p.belowContainer),
+            "onSurface / belowContainer" to (p.onSurface to p.belowContainer),
             "inTarget / inTargetContainer" to (p.inTarget to p.inTargetContainer),
             "onSurface / inTargetContainer" to (p.onSurface to p.inTargetContainer),
             "onErrorContainer / errorContainer" to (p.onErrorContainer to p.errorContainer),
@@ -154,9 +154,9 @@ class ThemeContrastTest {
             "onSurface / surfaceContainerHigh" to (p.onSurface to p.surfaceContainerHigh),
             "onSurfaceVariant / surfaceContainerHigh" to (p.onSurfaceVariant to p.surfaceContainerHigh),
             "onSurfaceVariant / surfaceContainerHighest" to (p.onSurfaceVariant to p.surfaceContainerHighest),
-            // Bandeau d'erreur des séances Intervals.icu (hors ligne, clé refusée) : texte et bouton sur fond « skeleton ».
-            "onSurface / skeleton" to (p.onSurface to p.skeleton),
-            "primary / skeleton" to (p.primary to p.skeleton),
+            // Bandeau d'erreur des séances Intervals.icu (hors ligne, clé refusée) : texte et bouton sur fond `surfaceContainerHigh`.
+            "onSurface / surfaceContainerHigh" to (p.onSurface to p.surfaceContainerHigh),
+            "primary / surfaceContainerHigh" to (p.primary to p.surfaceContainerHigh),
             "inverseOnSurface / inverseSurface" to (p.inverseOnSurface to p.inverseSurface),
             "inversePrimary / inverseSurface" to (p.inversePrimary to p.inverseSurface)
         )
@@ -164,7 +164,7 @@ class ThemeContrastTest {
         val fills = listOf(
             "primary" to p.primary,
             "inTarget" to p.inTarget,
-            "belowTarget" to p.belowTarget,
+            "below" to p.below,
             "error" to p.error,
             "tertiary" to p.tertiary
         ).map { (fill, color) -> Pair("$prefix gaugeFillText / $fill", p.gaugeFillText, color, TEXT_AA) }
@@ -202,25 +202,25 @@ class ThemeContrastTest {
             "onSurfaceVariant" to p.onSurfaceVariant,
             "primary" to p.primary,
             "tertiary" to p.tertiary,
-            "belowTarget" to p.belowTarget,
+            "below" to p.below,
             "error" to p.error,
             "inTarget" to p.inTarget
         ).flatMap { (fore, color) ->
             listOf(
                 Pair("séance $fore / background", color, p.background, TEXT_AA),
-                Pair("séance $fore / surface", color, p.surface, TEXT_AA)
+                Pair("séance $fore / surface", color, p.surfaceContainer, TEXT_AA)
             )
         }
         return onGrounds + text(
             "séance",
             "onPrimary / primary" to (p.onPrimary to p.primary),
             "onTertiary / tertiary" to (p.onTertiary to p.tertiary),
-            // Bouton « Pause » et piste (`skeleton` = `surfaceContainerHigh`).
-            "onSurface / skeleton" to (p.onSurface to p.skeleton),
-            "onSurfaceVariant / skeleton" to (p.onSurfaceVariant to p.skeleton),
-            "error / skeleton" to (p.error to p.skeleton),
+            // Bouton « Pause » et piste (`surfaceContainerHigh`).
+            "onSurface / surfaceContainerHigh" to (p.onSurface to p.surfaceContainerHigh),
+            "onSurfaceVariant / surfaceContainerHigh" to (p.onSurfaceVariant to p.surfaceContainerHigh),
+            "error / surfaceContainerHigh" to (p.error to p.surfaceContainerHigh),
             // Ticket 067 : pastille « En pause » jaune, « +N en attente », bandeau des rappels dégradés.
-            "onPrimary / belowTarget" to (p.onPrimary to p.belowTarget),
+            "onPrimary / below" to (p.onPrimary to p.below),
             "tertiary / onTertiary" to (p.tertiary to p.onTertiary),
             "onErrorContainer / errorContainer" to (p.onErrorContainer to p.errorContainer),
             "error / errorContainer" to (p.error to p.errorContainer),
@@ -254,12 +254,12 @@ class ThemeContrastTest {
         val decorative = listOf("clair" to light, "sombre" to dark).flatMap { (mode, t) ->
             val p = t.palette
             listOf(
-                "[$mode] filet outline / background" to (p.outline to p.background),
-                "[$mode] filet outline / surface" to (p.outline to p.surface),
+                "[$mode] filet outline / background" to (p.outlineVariant to p.background),
+                "[$mode] filet outline / surface" to (p.outlineVariant to p.surfaceContainer),
                 "[$mode] outlineVariant / surface (Material 3)" to (t.scheme.outlineVariant to t.scheme.surface),
-                "[$mode] gaugeTrack / surface" to (p.gaugeTrack to p.surface),
-                "[$mode] overflowRim / surface" to (p.overflowRim to p.surface),
-                "[$mode] primaryContainer / surface" to (p.primaryContainer to p.surface)
+                "[$mode] gaugeTrack / surface" to (p.gaugeTrack to p.surfaceContainer),
+                "[$mode] overflowRim / surface" to (p.overflowRim to p.surfaceContainer),
+                "[$mode] primaryContainer / surface" to (p.primaryContainer to p.surfaceContainer)
             )
         } + listOf("[séance] piste gaugeTrack / background" to (LiveSessionPalette.gaugeTrack to Color(0xFF000000)))
         decorative.forEach { (name, colors) ->
@@ -271,12 +271,12 @@ class ThemeContrastTest {
 
     /**
      * QA 020 : barre neutre du profil d'une séance à venir (intensité inconnue, `UpcomingTiles.neutralBar`, privée :
-     * la formule `onSurfaceVariant` à 75 % est recopiée ici), posée sur la vignette (`palette.surface`).
+     * la formule `onSurfaceVariant` à 75 % est recopiée ici), posée sur la vignette (`palette.surfaceContainer`).
      */
     private fun neutralBarRatios(): List<kotlin.Pair<String, Double>> =
         listOf("clair" to light.palette, "sombre" to dark.palette).map { (mode, p) ->
-            val bar = p.onSurfaceVariant.copy(alpha = NEUTRAL_BAR_ALPHA).compositeOver(p.surface)
-            "[$mode] barre neutre / surface" to WcagContrast.ratio(bar, p.surface)
+            val bar = p.onSurfaceVariant.copy(alpha = NEUTRAL_BAR_ALPHA).compositeOver(p.surfaceContainer)
+            "[$mode] barre neutre / surface" to WcagContrast.ratio(bar, p.surfaceContainer)
         }
 
     @Test
