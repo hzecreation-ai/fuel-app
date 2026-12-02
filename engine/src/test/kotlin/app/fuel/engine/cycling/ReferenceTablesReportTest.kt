@@ -43,22 +43,44 @@ class ReferenceTablesReportTest {
         }
         out.appendLine()
 
-        val durations = listOf(1.0, 1.5, 2.0, 3.0, 4.0, 5.0)
-        val intensities = listOf(0.55, 0.65, 0.70, 0.75, 0.85)
-        val calculator = CyclingCarbCalculator(parameters)
-        out.appendLine("### Cible g/h — FTP 210 W, VI 1,0 (moteur v$ENGINE_VERSION)")
+        // Ticket 097 : plafond selon la durée (intestin non entraîné / entraîné).
+        out.appendLine("### Plafond selon la durée (g/h, ticket 097)")
         out.appendLine()
-        out.appendLine("| IF \\ durée | " + durations.joinToString(" | ") { "${fr(it, 1)} h" } + " |")
-        out.appendLine("|---|" + durations.joinToString("") { "---|" })
-        for (intensityFactor in intensities) {
-            val cells = durations.map { hours ->
-                val result = calculator.calculate(
-                    CyclingInput(hours * 60.0, 210.0, CyclingIntensity.ByIntensityFactor(intensityFactor))
-                )
-                val value = (result as EngineResult.Success).value.values
-                fr(value.targetGramsPerHour, 1) + if (value.capped) " (plafond)" else ""
+        out.appendLine("| Durée (h) | Défaut | Intestin entraîné |")
+        out.appendLine("|---|---|---|")
+        for (quarterHours in 2..16) {
+            val hours = quarterHours * 0.25
+            val normal = parameters.softCapAt(hours, trainedGut = false)
+            val trained = parameters.softCapAt(hours, trainedGut = true)
+            out.appendLine("| ${fr(hours, 2)} | ${fr(normal, 1)} | ${fr(trained, 1)} |")
+        }
+        out.appendLine()
+
+        val durations = listOf(0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0)
+        val intensities = listOf(0.55, 0.65, 0.70, 0.75, 0.76, 0.85, 0.90)
+        val calculator = CyclingCarbCalculator(parameters)
+        for ((ftp, trainedGut) in listOf(210.0 to false, 300.0 to false, 300.0 to true)) {
+            val gut = if (trainedGut) ", intestin entraîné" else ""
+            out.appendLine("### Cible g/h — FTP ${fr(ftp, 0)} W, VI 1,0$gut (moteur v$ENGINE_VERSION)")
+            out.appendLine()
+            out.appendLine("| IF \\ durée | " + durations.joinToString(" | ") { "${fr(it, 2)} h" } + " |")
+            out.appendLine("|---|" + durations.joinToString("") { "---|" })
+            for (intensityFactor in intensities) {
+                val cells = durations.map { hours ->
+                    val result = calculator.calculate(
+                        CyclingInput(
+                            hours * 60.0,
+                            ftp,
+                            CyclingIntensity.ByIntensityFactor(intensityFactor),
+                            trainedGut = trainedGut
+                        )
+                    )
+                    val value = (result as EngineResult.Success).value.values
+                    fr(value.targetGramsPerHour, 1) + if (value.capped) " (plafond)" else ""
+                }
+                out.appendLine("| ${fr(intensityFactor, 2)} | " + cells.joinToString(" | ") + " |")
             }
-            out.appendLine("| ${fr(intensityFactor, 2)} | " + cells.joinToString(" | ") + " |")
+            out.appendLine()
         }
 
         val file = File("build/reports/reference-tables.md")

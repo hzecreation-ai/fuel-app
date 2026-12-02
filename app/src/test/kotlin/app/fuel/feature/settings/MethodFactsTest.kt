@@ -8,7 +8,7 @@ import org.junit.Test
 
 /**
  * Ticket 019 : les valeurs citées par « Comment c'est calculé » sont celles du moteur (INF-2 CA1). Ces tests
- * fixent les valeurs par défaut de la version 6 : s'ils cassent, le moteur a changé et la page suit d'elle-même,
+ * fixent les valeurs par défaut de la version 7 : s'ils cassent, le moteur a changé et la page suit d'elle-même,
  * mais la fiche et les textes doivent être relus.
  */
 class MethodFactsTest {
@@ -17,7 +17,7 @@ class MethodFactsTest {
     @Test
     fun `engine version is the current one`() {
         assertEquals(ENGINE_VERSION, facts.engineVersion)
-        assertEquals(6, facts.engineVersion)
+        assertEquals(7, facts.engineVersion)
     }
 
     @Test
@@ -32,6 +32,12 @@ class MethodFactsTest {
         assertEquals(0.60, replacementAt2h, 1e-9)
         assertEquals(0.85, replacementAt4h, 1e-9)
         assertEquals(120.0, softCapGramsPerHour, 0.0)
+        // Ticket 097 : plafond selon la durée.
+        assertEquals(60.0, shortCapGramsPerHour, 0.0)
+        assertEquals(75.0, shortCapUpToMinutes, 1e-9)
+        assertEquals(90.0, longCapGramsPerHour, 0.0)
+        assertEquals(150.0, longCapFromMinutes, 1e-9)
+        assertEquals(120.0, trainedGutCapGramsPerHour, 0.0)
     }
 
     @Test

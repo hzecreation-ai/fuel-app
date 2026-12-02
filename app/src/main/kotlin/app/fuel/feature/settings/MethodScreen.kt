@@ -56,7 +56,11 @@ fun MethodScreen(onBack: () -> Unit, facts: MethodFacts = remember { MethodFacts
                     methodPercent(replacementAt1h),
                     methodPercent(replacementAt2h),
                     methodPercent(replacementAt4h),
-                    num(softCapGramsPerHour)
+                    num(shortCapGramsPerHour),
+                    SessionFormat.duration(resources, shortCapUpToMinutes),
+                    num(longCapGramsPerHour),
+                    SessionFormat.duration(resources, longCapFromMinutes),
+                    num(trainedGutCapGramsPerHour)
                 )
             )
             example?.let {

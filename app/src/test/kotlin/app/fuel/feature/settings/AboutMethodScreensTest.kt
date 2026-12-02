@@ -52,7 +52,9 @@ class AboutMethodScreensTest {
         composeRule.onNodeWithText(text(R.string.method_intro, ENGINE_VERSION.toString())).performScrollTo()
         composeRule.onNodeWithText(text(R.string.method_version_text, ENGINE_VERSION.toString())).performScrollTo()
         // Valeurs réelles du moteur dans les phrases (plafonds, pas des boissons, zone sodium, horaires).
-        composeRule.onNodeWithText("plafonnée à 120 g/h", substring = true).performScrollTo()
+        // Ticket 097 : plafond selon la durée (60 g/h jusqu'à 1 h 15, 90 g/h dès 2 h 30, 120 g/h intestin entraîné).
+        composeRule.onNodeWithText("60 g/h jusqu'à 1 h 15", substring = true).performScrollTo()
+        composeRule.onNodeWithText("90 g/h à partir de 2 h 30, ou 120 g/h", substring = true).performScrollTo()
         composeRule.onNodeWithText("Le plafond est de 90 g/h", substring = true).performScrollTo()
         composeRule.onNodeWithText(
             "entre ${n(300.0)} et ${n(1_200.0)} mL/h",

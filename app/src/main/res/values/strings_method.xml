@@ -16,8 +16,9 @@
     <string name="method_cycling_intensity">Tout part de la puissance prévue. La puissance normalisée (NP) vaut la puissance moyenne multipliée par l\'indice de variabilité, et l\'intensité (IF) vaut NP divisée par ta FTP. Si la séance vient d\'Intervals.icu avec un travail prévu en kilojoules, ce travail est utilisé directement.</string>
     <!-- %1$s = kcal par kJ ; %2$s / %3$s = IF bas et part glucidique ; %4$s / %5$s = IF haut et part ; %6$s = kcal par gramme. -->
     <string name="method_cycling_energy" formatted="true">Chaque kilojoule produit sur les pédales correspond à environ %1$s kcal dépensée, car tes muscles ne transforment qu\'un quart environ de l\'énergie dépensée en mouvement. La part de cette dépense fournie par les glucides augmente avec l\'intensité : %3$s %% à IF %2$s, jusqu\'à %5$s %% à IF %4$s. Un gramme de glucides apporte %6$s kcal.</string>
-    <!-- %1$s / %2$s / %3$s = part à remplacer pour 1 h, 2 h et 4 h ; %4$s = plafond en g/h. -->
-    <string name="method_cycling_replacement" formatted="true">Tu n\'as pas à remplacer tout ce que tu brûles : ton corps a des réserves. La part à compenser grandit avec la durée : %1$s %% pour 1 h, %2$s %% pour 2 h, %3$s %% pour 4 h. La cible horaire est plafonnée à %4$s g/h.</string>
+    <!-- %1$s / %2$s / %3$s = part à remplacer pour 1 h, 2 h et 4 h ; plafond selon la durée (ticket 097) : %4$s g/h
+         jusqu'à %5$s (durée), %6$s g/h à partir de %7$s (durée), %8$s g/h si l'intestin est entraîné. -->
+    <string name="method_cycling_replacement" formatted="true">Tu n\'as pas à remplacer tout ce que tu brûles : ton corps a des réserves. La part à compenser grandit avec la durée : %1$s %% pour 1 h, %2$s %% pour 2 h, %3$s %% pour 4 h. La cible horaire est plafonnée selon la durée, pour rester dans ce que ton intestin absorbe : %4$s g/h jusqu\'à %5$s, puis jusqu\'à %6$s g/h à partir de %7$s, ou %8$s g/h si tu indiques un intestin entraîné dans ton profil.</string>
     <!-- %1$s = FTP ; %2$s = durée ; %3$s = IF ; %4$s = cible g/h ; %5$s = total g. -->
     <string name="method_cycling_example" formatted="true">Exemple : avec une FTP de %1$s W, une sortie de %2$s à IF %3$s donne environ %4$s g/h, soit %5$s g au total.</string>
 

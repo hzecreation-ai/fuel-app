@@ -67,6 +67,8 @@ const val BACKUP_FORMAT_ID: String = "app.fuel.backup"
  * `portions` des prises. Un fichier qui ne les a pas s'importe sans stock suivi (et sans décompte des prises).
  *
  * Ticket 081 (sans changement de version, ajout facultatif) : réglage `showPlanProducts` du profil ; absent = désactivé.
+ *
+ * Ticket 097 (sans changement de version, ajout facultatif) : réglage `trainedGut` du profil ; absent = désactivé.
  */
 const val BACKUP_FORMAT_VERSION: Int = 2
 
@@ -109,7 +111,9 @@ internal data class BackupProfile(
     val hydrationRhythmMin: Int = UserProfile.DEFAULT_HYDRATION_RHYTHM_MIN,
     val sipRemindersEnabled: Boolean = false,
     /** Ticket 081 : produits du ravito sur les séances planifiées ; absent (fichier plus ancien) = désactivé. */
-    val showPlanProducts: Boolean = false
+    val showPlanProducts: Boolean = false,
+    /** Ticket 097 : intestin entraîné ; absent (fichier plus ancien) = désactivé. */
+    val trainedGut: Boolean = false
 ) {
     /** Applique le fichier au profil [current] : seuls avertissement accepté et identifiant d'athlète sont gardés. */
     fun applyTo(current: UserProfile): UserProfile = UserProfile(
@@ -124,7 +128,8 @@ internal data class BackupProfile(
         units = units,
         hydrationRhythmMin = hydrationRhythmMin,
         sipRemindersEnabled = sipRemindersEnabled,
-        showPlanProducts = showPlanProducts
+        showPlanProducts = showPlanProducts,
+        trainedGut = trainedGut
     )
 
     companion object {
@@ -138,7 +143,8 @@ internal data class BackupProfile(
             units = profile.units,
             hydrationRhythmMin = profile.hydrationRhythmMin,
             sipRemindersEnabled = profile.sipRemindersEnabled,
-            showPlanProducts = profile.showPlanProducts
+            showPlanProducts = profile.showPlanProducts,
+            trainedGut = profile.trainedGut
         )
     }
 }

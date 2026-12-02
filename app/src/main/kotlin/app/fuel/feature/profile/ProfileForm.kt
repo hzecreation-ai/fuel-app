@@ -21,6 +21,27 @@ object ProfileLimits {
         EngineParameters.DEFAULT.hydration.let { it.minBodyMassKg..it.maxBodyMassKg }
 }
 
+/**
+ * Valeurs citées par l'aide du réglage « intestin entraîné » (ticket 097), lues dans le moteur plutôt qu'écrites
+ * dans le texte : plafond habituel et plafond « intestin entraîné » des sorties longues, et durée à partir de
+ * laquelle ce dernier est atteint (dernier palier de sa table ; 2 h 30 par défaut).
+ */
+data class TrainedGutFacts(val usualCapGramsPerHour: Double, val trainedCapGramsPerHour: Double, val fromMinutes: Int) {
+    companion object {
+        fun from(parameters: EngineParameters = EngineParameters.DEFAULT): TrainedGutFacts = with(parameters.cycling) {
+            val table = trainedGutSoftCapByDurationHours ?: softCapByDurationHours
+            val fromHours = table?.points?.last()?.x ?: 0.0
+            TrainedGutFacts(
+                usualCapGramsPerHour = softCapAt(fromHours, trainedGut = false),
+                trainedCapGramsPerHour = softCapAt(fromHours, trainedGut = true),
+                fromMinutes = Math.round(fromHours * MINUTES_PER_HOUR).toInt()
+            )
+        }
+
+        private const val MINUTES_PER_HOUR = 60.0
+    }
+}
+
 /** Erreur d'un champ numérique ; le texte est choisi par l'écran (ENF-6). */
 enum class FieldError {
     /** Ce n'est pas un nombre valide (pour la FTP : pas un nombre entier). */
@@ -42,7 +63,9 @@ data class ProfileForm(
     val sweatProfile: SweatProfile = SweatProfile.MEDIUM,
     // Ticket 028 : rythme pour boire (10, 15, 20 min) et option « gorgées » des rappels (désactivée par défaut).
     val hydrationRhythmMin: Int = UserProfile.DEFAULT_HYDRATION_RHYTHM_MIN,
-    val sipRemindersEnabled: Boolean = false
+    val sipRemindersEnabled: Boolean = false,
+    // Ticket 097 : intestin entraîné (plafond des glucides vélo plus haut sur sortie longue), désactivé par défaut.
+    val trainedGut: Boolean = false
 ) {
     /** Tous les sports pratiqués (sport principal compris). */
     val sports: Set<Sport> get() = otherSports + listOfNotNull(mainSport)
@@ -78,7 +101,8 @@ data class ProfileForm(
             weightKg = parseWeight(weightText).getOrThrow(),
             sweatProfile = sweatProfile,
             hydrationRhythmMin = hydrationRhythmMin,
-            sipRemindersEnabled = sipRemindersEnabled
+            sipRemindersEnabled = sipRemindersEnabled,
+            trainedGut = trainedGut
         )
     }
 
@@ -91,7 +115,8 @@ data class ProfileForm(
             weightText = profile.weightKg?.let(::formatWeight).orEmpty(),
             sweatProfile = profile.sweatProfile,
             hydrationRhythmMin = profile.hydrationRhythmMin,
-            sipRemindersEnabled = profile.sipRemindersEnabled
+            sipRemindersEnabled = profile.sipRemindersEnabled,
+            trainedGut = profile.trainedGut
         )
 
         /** Entier, signe moins toléré (un nombre négatif est « hors bornes », pas « pas un nombre »). */

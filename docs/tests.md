@@ -3185,3 +3185,33 @@ Revue + QA du 02/12/2026, tête `a613fe4` de `feature/096-puissance-moyenne-bloc
 - Lecture du détail au soleil, police système 200 %.
 
 Suite complète : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` verte (app 1894 tests, 0 échec, 146 ignorés = captures ; data 164 ; engine 439 ; network 99).
+## 83. Plafond des glucides vélo selon la durée et réglage « intestin entraîné » (097) — revue et QA
+
+Revue + QA du 02/12/2026, tête `e502b85` de `feature/097-plafond-glucides-duree` (PR #126). Source métier : étude du calcul des glucides §1.3, §1.4, P2 et décisions du porteur (option A, P2 oui). Moteur v7.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-097-1 | CA1 : plafond 60 g/h jusqu'à 1 h 15, 80 à 2 h, 90 dès 2 h 30, interpolation linéaire bornée (1 h 30 → 66,7 ; 1 h 37,5 → 70 ; 2 h 15 → 85 ; 0 h et 48 h → bornes) | `SoftCapByDurationTest`, `SoftCapByDurationQaTest` (breakpoints) | OK (QA ajouté) |
+| Q-097-2 | CA1 : grille de l'étude recalculée, FTP 210 / 300 W × IF 0,60 / 0,76 / 0,90 × 45 min, 1 h, 1 h 30, 2 h, 3 h, 5 h : cases ▲ ramenées (300 W IF 0,76 : 2 h 81 → 80, 3 h 102 → 90 ; IF 0,90 1 h 30 : 90 → 67 ; 210 W IF 0,90 3 h / 5 h → 90), 45 min et 1 h (43, 57) inchangés, FTP 210 W IF ≤ 0,76 inchangé | `SoftCapByDurationQaTest` (grid) | OK (QA ajouté) |
+| Q-097-3 | CA1 de l'étude : intestin non entraîné ⇒ ≤ 60 g/h jusqu'à 1 h 15 et ≤ 90 g/h à toute durée, FTP 600 W IF 1,2, 1 min à 24 h | `SoftCapByDurationQaTest`, propriétés de `SoftCapByDurationTest` | OK |
+| Q-097-4 | CA2 : intestin entraîné ⇒ 120 g/h dès 2 h 30, identique jusqu'à 2 h, montée 80 → 120 entre 2 h et 2 h 30 (300 W IF 0,76 : 3 h 102, 5 h 120 ; IF 0,90 : 3 h 120) | `SoftCapByDurationTest`, `SoftCapByDurationQaTest` (trained gut grid), `TrainedGutTest` | OK |
+| Q-097-5 | CA2 : réglage désactivé par défaut, DataStore (redémarrage), export / import 017 sans changement de version, ancien fichier sans la clé ⇒ désactivé | `ProfileRepositoryTest` (097), `BackupFormatTest` (097) | OK |
+| Q-097-6 | CA2 : réglage transmis au moteur seulement en vélo avec puissance (course, trail, vélo sans capteur : faux) ; ancienne entrée enregistrée sans la clé ⇒ faux, pas de faux « changement de cibles » | `TrainedGutTest` | OK |
+| Q-097-7 | CA3 : `CAPPED_AT_SOFT_CAP` levé ⇔ cible ramenée ; étape « Plafond » du détail = plafond de la durée (2 h 15 IF 0,90 FTP 300 W → 85) | `SoftCapByDurationQaTest` (soft cap step), `SoftCapByDurationTest` | OK |
+| Q-097-8 | CA4 : course / trail inchangés (matrice, plafond 90), réglage sans effet | `TrainedGutTest` (running) | OK |
+| Q-097-9 | CA5 : cas du porteur 28,4 g/h et CAL-1 CA2 35 g/h inchangés ; tests modifiés (CA2 étape `SOFT_CAP` 64,44 au lieu de 120, V-L10/11, V-P02, 5 h IF 0,85) : raison juste, aucun test retiré | `SoftCapByDurationTest`, lecture du diff | OK |
+| Q-097-10 | CA6 / PRO-3 CA2 : bloc `cycling` de version 6 (toutes ses clés, sans les tables) relu par la configuration de `PersistenceJson` ⇒ plafond fixe 120 g/h, même avec l'intestin entraîné (5 h IF 0,85 FTP 300 W : 120 en v6, 90 en v7) ; `{"cycling":{}}` ⇒ plafond fixe ; `{}` ⇒ défauts v7 | `EngineParametersSerializationTest` (097), `SoftCapByDurationQaTest` (version 6) | OK |
+| Q-097-11 | CA6 : bloc v7 relu par un lecteur qui ignore les nouvelles clés (`ignoreUnknownKeys`) ; aller-retour v7 à l'identique | `SoftCapByDurationQaTest` (version 7 block) | OK (QA ajouté) |
+| Q-097-12 | Écran Profil, section « Glucides pendant l'effort » : case décochée par défaut, toute la ligne ≥ 48 dp bascule ; titre, libellé et aide entiers à 100 % et 200 % sur 360 dp, clair et sombre (rendu natif) ; texte exact de l'aide (valeurs du moteur, espaces insécables) | `ProfileScreenTest` (097), `TrainedGutQaTest` | OK (QA ajouté) |
+| Q-097-13 | Contrastes AA : `CheckRow` existant (libellé `onSurface`, aide `onSurfaceVariant` sur le fond), paires déjà vérifiées en clair et en sombre | `HistoryQaScreensTest` (texte secondaire / fond), captures `097-profil-bas-*` | OK (aucune couleur nouvelle) |
+| Q-097-14 | Textes au tutoiement : avertissement « plafonné » (raison digestive), aide du réglage, page « Comment c'est calculé » (60 g/h jusqu'à 1 h 15, 90 g/h dès 2 h 30, 120 g/h intestin entraîné) | `AboutMethodScreensTest`, `MethodFactsTest`, lecture | OK, remarques au designer (83.1) |
+| Q-097-15 | Plafond du plan de ravito (hypothèse 2 du dev) : alerte `PLANNED_CARBS_ABOVE_SOFT_CAP` toujours à 120 g/h ; plan à la main 100 g/h sur 1 h (cible plafonnée 60) ⇒ jauge « au-dessus » mais pas d'alerte de plafond | test jetable au moteur (sortie dans BUG-172) | **BUG-172** (mineur, décision PO) |
+
+### 83.1 Points à suivre
+- Hypothèse 1 du dev (intestin entraîné : 60 / 80 puis 80 → 120 entre 2 h et 2 h 30) : lecture littérale du tableau P2, monotone, conforme. Conséquence à faire valider par le PO : à 2 h, l'intestin entraîné ne change rien (80 g/h), puis + 40 g/h en 30 min (2 h 15 → 100 g/h).
+- Designer (CA3) : le message « plafonné » termine par « Un intestin entraîné à de forts apports en absorbe davantage. » ; il s'affiche aussi sous 2 h (où le réglage ne change rien) et à un utilisateur déjà « intestin entraîné » plafonné à 120 g/h, et il est commun à la course (plafond fixe 90 g/h, jamais atteint par la matrice par défaut). À 200 %, « À » finit une ligne de l'aide (espace insécable possible après « À »).
+- Revalidation D1 vélo par le porteur (CA6) : rapport `engine/build/reports/reference-tables.md` (`./gradlew :engine:test --tests "*ReferenceTablesReportTest" --rerun-tasks`).
+- Conflits de la vague (textuels, mécaniques) : 086 (imports de `SweatProfile` dans `UserProfile`, `ProfilePreferences`, `BackupFormat`, `ProfileForm*`, `SessionCalculator`), 089 (suppression de `object EngineInfo` sous le KDoc modifié de `ENGINE_VERSION`, `ChoiceRow` retiré de `ProfileFormFields`), 096 (`SessionForm`, `SessionCalculator`, `strings_engine.xml`, `architecture.md`). Aucune autre branche ne change `ENGINE_VERSION`.
+- Téléphone (S25) : bascule réelle, export / import d'un vrai fichier, séance vélo 3 h IF 0,76 FTP 300 W ⇒ 90 puis ≈ 102 g/h ; séance enregistrée avant la mise à jour relue à l'identique.
+
+Suite complète : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` verte (app 1888 tests, 0 échec, 147 ignorés = captures ; data 166 ; engine 463 ; network 82).

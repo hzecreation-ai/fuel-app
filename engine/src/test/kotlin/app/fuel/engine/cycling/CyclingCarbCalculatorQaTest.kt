@@ -129,24 +129,24 @@ class CyclingCarbCalculatorQaTest {
             assertFalse(r.values.capped)
         }
 
-        /** V-L10 : FTP 600 W, 2 h, IF 0,70 : 420 W ⇒ 1 512 kJ/h × 0,60 / 4 × 0,60 = 136,08 g/h brut ⇒ 120 g/h. */
+        /** V-L10 : FTP 600 W, 2 h, IF 0,70 : 420 W ⇒ 1 512 kJ/h × 0,60 / 4 × 0,60 = 136,08 g/h brut ⇒ 80 g/h (plafond à 2 h, 097). */
         @Test
         fun `maximum FTP 600 W is capped`() {
             val r = ok(byIf(120.0, 0.70, ftp = 600.0))
             assertEquals(420.0, r.v(StepId.NORMALIZED_POWER), 1e-9)
             assertEquals(136.08, r.values.rawTargetGramsPerHour, 1e-9)
-            assertEquals(120.0, r.values.targetGramsPerHour, 1e-12)
-            assertEquals(240.0, r.values.totalGrams, 1e-9)
+            assertEquals(80.0, r.values.targetGramsPerHour, 1e-12)
+            assertEquals(160.0, r.values.totalGrams, 1e-9)
             assertTrue(r.values.capped)
             assertEquals(listOf(WarningCode.CAPPED_AT_SOFT_CAP), r.warnings)
         }
 
-        /** V-L11 : combinaison extrême valide (FTP 600, IF 1,5, 24 h) : plafonné, total = 120 × 24. */
+        /** V-L11 : combinaison extrême valide (FTP 600, IF 1,5, 24 h) : plafonné à 90 g/h (097), total = 90 × 24. */
         @Test
         fun `extreme valid combination`() {
             val r = ok(byIf(1440.0, 1.5, ftp = 600.0))
-            assertEquals(120.0, r.values.targetGramsPerHour, 1e-12)
-            assertEquals(2880.0, r.values.totalGrams, 1e-9)
+            assertEquals(90.0, r.values.targetGramsPerHour, 1e-12)
+            assertEquals(2160.0, r.values.totalGrams, 1e-9)
             assertEquals(
                 setOf(
                     WarningCode.INTENSITY_ABOVE_TABLE,
@@ -193,7 +193,7 @@ class CyclingCarbCalculatorQaTest {
             val input = CyclingInput(240.0, 210.0, CyclingIntensity.ByIntensityFactor(0.70), plannedWorkJoules = 4.0e6)
             val r = ok(calculator.calculate(input))
             assertEquals(127.5, r.values.rawTargetGramsPerHour, 1e-9)
-            assertEquals(120.0, r.values.targetGramsPerHour, 1e-12)
+            assertEquals(90.0, r.values.targetGramsPerHour, 1e-12)
             assertTrue(r.values.capped)
         }
 

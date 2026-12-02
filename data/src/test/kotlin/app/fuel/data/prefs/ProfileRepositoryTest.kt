@@ -89,6 +89,22 @@ class ProfileRepositoryTest {
     }
 
     @Test
+    fun `trained gut setting is off by default, stored and kept after a restart (ticket 097)`() = runTest {
+        val file = file()
+        withRepository(file) { repository ->
+            assertEquals(false, repository.current().trainedGut)
+            assertEquals(true, repository.update { it.copy(trainedGut = true) }.trainedGut)
+            repository.update { it.copy(ftpW = 240) }
+            assertEquals(true, repository.current().trainedGut)
+        }
+        withRepository(file) { repository ->
+            assertEquals(true, repository.current().trainedGut)
+            repository.update { it.copy(trainedGut = false) }
+        }
+        withRepository(file) { assertEquals(false, it.current().trainedGut) }
+    }
+
+    @Test
     fun `profile survives an app restart`() = runTest {
         val file = file()
         val saved = UserProfile(

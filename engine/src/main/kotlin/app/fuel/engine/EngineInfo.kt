@@ -45,5 +45,12 @@ package app.fuel.engine
  *   cibles et jauges sont identiques, et le plan d'une séance enregistrée reste celui qui a été enregistré.
  * - (6, inchangée) conseil « ajoute de l'eau à tes favoris » (ticket 055) : seule une raison est ajoutée ; plans,
  *   jauges et paramètres sont identiques.
+ * - 7 : plafond des glucides vélo selon la durée (ticket 097, décision du porteur P2 du 02/12/2026) — nouveaux
+ *   paramètres sérialisés `cycling.softCapByDurationHours` (60 g/h jusqu'à 1 h 15, 80 g/h à 2 h, 90 g/h dès 2 h 30)
+ *   et `cycling.trainedGutSoftCapByDurationHours` (120 g/h dès 2 h 30, réglage « intestin entraîné » du profil,
+ *   entrée `CyclingInput.trainedGut`) ; `softCapGramsPerHour` (120 g/h) reste le plafond absolu. Tables de
+ *   calibration et VI par défaut inchangés ; course, trail et vélo sans capteur inchangés. Un bloc `cycling`
+ *   enregistré en version 6 ou avant n'a pas ces tables : relu, il garde son plafond fixe de 120 g/h (tables `null`
+ *   à la construction, seul [EngineParameters.DEFAULT] les porte).
  */
-const val ENGINE_VERSION: Int = 6
+const val ENGINE_VERSION: Int = 7
