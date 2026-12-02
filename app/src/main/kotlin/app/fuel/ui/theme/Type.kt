@@ -76,8 +76,8 @@ private fun text(size: Int, lineHeight: Int, weight: Int) = style(TextFontFamily
 
 /**
  * Styles propres à l'appli (§1.3), en plus de la `Typography` Material 3. Tous en graisse 800, arrondis, chiffres
- * tabulaires. Les réductions automatiques (chrono jusqu'à 56 sp, compte à rebours jusqu'à 48 sp) sont faites par les
- * écrans (`Text(autoSize)`), pas ici.
+ * tabulaires. Les réductions automatiques (chrono jusqu'à [displayChronoMinSize], compte à rebours jusqu'à
+ * [displayCountdownMinSize]) sont faites par les écrans (`Text(autoSize)`), pas ici.
  */
 @Immutable
 data class FuelTextStyles(
@@ -96,7 +96,11 @@ data class FuelTextStyles(
     /** Compteur « × 4 », réalisé / cible. */
     val figureXSmall: TextStyle = figure(24, 28),
     /** Numéro du jour. */
-    val figureDay: TextStyle = figure(20, 22)
+    val figureDay: TextStyle = figure(20, 22),
+    /** Taille minimale du chrono après réduction automatique (§1.3, ticket 067). */
+    val displayChronoMinSize: TextUnit = 56.sp,
+    /** Taille minimale du compte à rebours après réduction automatique (§1.3, ticket 067). */
+    val displayCountdownMinSize: TextUnit = 48.sp
 ) {
     /** Tous les styles, pour les tests et les vérifications globales. */
     val all: Map<String, TextStyle>

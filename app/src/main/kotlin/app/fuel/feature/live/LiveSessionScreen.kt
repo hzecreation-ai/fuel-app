@@ -10,23 +10,21 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -46,9 +44,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
@@ -62,11 +60,8 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.Constraints
 import app.fuel.R
 import app.fuel.data.db.entity.ScheduledIntakeEntity
 import app.fuel.data.db.entity.SessionEntity
@@ -74,10 +69,15 @@ import app.fuel.data.model.IntakeStatus
 import app.fuel.feature.profile.labelRes
 import app.fuel.feature.session.SessionFormat
 import app.fuel.reminders.ReminderPlan
-import app.fuel.ui.components.ProductIconBadge
+import app.fuel.ui.components.FuelButton
+import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.FuelPalette
+import app.fuel.ui.theme.FuelShapes
+import app.fuel.ui.theme.FuelTheme
 import app.fuel.ui.theme.LiveSessionPalette
 import app.fuel.ui.theme.LocalFuelPalette
+import app.fuel.ui.theme.TABULAR_FIGURES
+import app.fuel.ui.theme.toColorScheme
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -111,22 +111,29 @@ const val FINISH_HOLD_MS: Int = 1_000
 /** Durée du message « Annuler » après Pris / Sauté (principes.md, règle 5). */
 const val UNDO_DELAY_MS: Long = 5_000
 
-/** Étiquettes de test de la carte du haut : en attente, ou « À prendre » (ticket 037). */
-const val LIVE_CARD_TAG = "live_card"
-const val LIVE_CARD_DUE_TAG = "live_card_due"
-private val DUE_BORDER = 4.dp
-
 /** Étiquette de test de la racine (fond noir vérifié par SEC-1). */
 const val LIVE_ROOT_TAG = "live_root"
 
-private val TNUM = TextStyle(fontFeatureSettings = "tnum")
-private val CARD_SHAPE = RoundedCornerShape(20.dp)
+/** Opacité du chrono en pause (§3.9 : 60 %). */
+internal const val PAUSED_CHRONO_ALPHA = 0.6f
+
+/** Hauteur de « Pris » / « Sauté » quand une prise est à prendre (ticket 037, CA1) : 88 dp. */
+private val DUE_ACTION_HEIGHT = FuelDimens.intakeAction + FuelDimens.blockGap
+
+/** Hauteur de la barre de cumul (068 la remplacera). */
+private val PROGRESS_BAR_HEIGHT = FuelDimens.gridUnit * 2
+
+/** Marge intérieure des boutons de la rangée du bas et des pastilles. */
+private val ROW_BUTTON_PADDING = PaddingValues(horizontal = FuelDimens.gridUnit * 3, vertical = FuelDimens.targetGap)
+
 private val CLOCK_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
 /**
- * Séance en cours, sans état (maquette `docs/design/015-seance-en-cours.svg`) : toujours sur fond noir, chrono,
- * prochaine prise (compte à rebours, quoi prendre, icône du produit), Pris / Sauté ≥ 72 dp, cumuls réalisé / cible,
- * Pause / Prises / Terminer (appui long 1 s). [nowMs] : heure murale courante (fournie par la route, toutes les s).
+ * Séance en cours, sans état (design 015, refonte J du ticket 067, `024-j-specs.md` §3.9) : toujours sur fond noir
+ * avec la palette fixe [LiveSessionPalette] quel que soit le mode du téléphone, chrono géant, carte ambre de la
+ * prochaine prise ([NextIntakeCard]), « Pris » citron / « Sauté » ≥ 72 dp, cumuls réalisé / cible, Pause / Prises /
+ * Terminer (appui long 1 s). Aucune animation continue : seule la seconde du chrono change. [nowMs] : heure murale
+ * courante (fournie par la route, toutes les s).
  */
 @Composable
 fun LiveSessionContent(
@@ -156,30 +163,37 @@ fun LiveSessionContent(
         }
         actions.onDecisionShown()
     }
-    CompositionLocalProvider(LocalFuelPalette provides LiveSessionPalette) {
-        val palette = LiveSessionPalette
-        Scaffold(
-            containerColor = palette.background,
-            contentColor = palette.onSurface,
-            snackbarHost = { SnackbarHost(snackbar) },
-            modifier = Modifier.testTag(LIVE_ROOT_TAG)
-        ) { padding ->
-            val session = ui.session
-            Column(
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(palette.background)
-                    .padding(padding)
-                    // SEC-10 : à 200 % de police, l'écran défile au lieu de tronquer.
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp)
-            ) {
-                when {
-                    ui.loading -> Unit
-                    session != null && ui.ready -> ReadyContent(ui, session, nowMs, actions, palette)
-                    session == null || !ui.active -> NotActive(actions.onBack)
-                    else -> ActiveContent(ui, session, nowMs, actions, palette)
+    val palette = LiveSessionPalette
+    // Palette fixe aussi pour les composants Material (message « Annuler », boutons) : sombre même en thème clair.
+    CompositionLocalProvider(LocalFuelPalette provides palette) {
+        MaterialTheme(
+            colorScheme = palette.toColorScheme(dark = true),
+            typography = MaterialTheme.typography,
+            shapes = MaterialTheme.shapes
+        ) {
+            Scaffold(
+                containerColor = palette.background,
+                contentColor = palette.onSurface,
+                snackbarHost = { SnackbarHost(snackbar) },
+                modifier = Modifier.testTag(LIVE_ROOT_TAG)
+            ) { padding ->
+                val session = ui.session
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(palette.background)
+                        .padding(padding)
+                        // SEC-10 : à 200 % de police, l'écran défile au lieu de tronquer.
+                        .verticalScroll(rememberScrollState())
+                        .padding(FuelDimens.screenMargin)
+                ) {
+                    when {
+                        ui.loading -> Unit
+                        session != null && ui.ready -> ReadyContent(ui, session, nowMs, actions, palette)
+                        session == null || !ui.active -> NotActive(actions.onBack, palette)
+                        else -> ActiveContent(ui, session, nowMs, actions, palette)
+                    }
                 }
             }
         }
@@ -187,16 +201,13 @@ fun LiveSessionContent(
 }
 
 @Composable
-private fun NotActive(onBack: () -> Unit) {
-    val palette = LocalFuelPalette.current
-    Text(stringResource(R.string.live_not_active), fontSize = 18.sp, color = palette.onSurface)
-    Button(
-        onClick = onBack,
-        colors = ButtonDefaults.buttonColors(containerColor = palette.primary, contentColor = palette.onPrimary),
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-    ) { Text(stringResource(R.string.live_back_home)) }
+private fun NotActive(onBack: () -> Unit, palette: FuelPalette) {
+    Text(
+        stringResource(R.string.live_not_active),
+        style = MaterialTheme.typography.bodyLarge,
+        color = palette.onSurface
+    )
+    FuelButton(text = stringResource(R.string.live_back_home), onClick = onBack, modifier = Modifier.fillMaxWidth())
 }
 
 @Composable
@@ -217,11 +228,11 @@ private fun ActiveContent(
         // Recette PO point 2 : après des prises manquées, ne pas rattraper.
         Text(
             pluralStringResource(R.plurals.live_missed, ui.missed, ui.missed),
-            fontSize = 16.sp,
+            style = MaterialTheme.typography.bodyLarge,
             color = palette.belowTarget
         )
     }
-    DecisionButtons(current, ui.paused, cardState == IntakeCardState.DUE, actions, palette)
+    DecisionButtons(current, cardState == IntakeCardState.DUE, actions, palette)
     ProgressSection(ui, session, nowMs, palette)
     BottomBar(ui.paused, actions, palette)
 }
@@ -243,58 +254,61 @@ private fun ReadyContent(
     StatusRow(session, paused = false, nowMs = nowMs, palette = palette, ready = true)
     Chrono(session, paused = false, nowMs = nowMs, palette = palette)
     NextIntakeCard(ui, session, ui.current, ui.cardState(nowMs), nowMs)
-    Text(stringResource(R.string.live_ready_hint), fontSize = 16.sp, color = palette.onSurfaceVariant)
+    Text(
+        stringResource(R.string.live_ready_hint),
+        style = MaterialTheme.typography.bodyLarge,
+        color = palette.onSurfaceVariant
+    )
     ProgressSection(ui, session, nowMs, palette)
     val haptic = LocalHapticFeedback.current
     val startFor = stringResource(R.string.live_start_for, sessionName(session))
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    AdaptiveRow(weights = listOf(2f, 1f), centered = true) {
         Button(
             onClick = {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 actions.onStart()
             },
-            shape = CARD_SHAPE,
+            shape = FuelShapes.full,
             colors = ButtonDefaults.buttonColors(containerColor = palette.primary, contentColor = palette.onPrimary),
+            contentPadding = ROW_BUTTON_PADDING,
             modifier = Modifier
-                .weight(1f)
-                .heightIn(min = 76.dp)
+                .heightIn(min = FuelDimens.intakeAction)
                 .semantics { contentDescription = startFor }
-        ) { Text(stringResource(R.string.live_start), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
-        TextButton(
-            onClick = actions.onOpenIntakes,
-            colors = ButtonDefaults.textButtonColors(contentColor = palette.primary),
-            modifier = Modifier.heightIn(min = 56.dp)
-        ) { Text(stringResource(R.string.live_intakes), fontSize = 16.sp) }
+        ) { Text(stringResource(R.string.live_start), style = MaterialTheme.typography.titleLarge) }
+        RowButton(stringResource(R.string.live_intakes), actions.onOpenIntakes, palette)
     }
 }
 
+/** Rappels dégradés : bandeau corail en haut (§3.9) ; « Vérifier » passe sous la phrase si la place manque. */
 @Composable
 private fun DegradedBanner(onCheck: () -> Unit, palette: FuelPalette) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    FlowRow(
+        itemVerticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(FuelDimens.targetGap),
         modifier = Modifier
             .fillMaxWidth()
-            .border(2.dp, palette.error, RoundedCornerShape(12.dp))
-            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .clip(FuelShapes.badge)
+            .background(palette.errorContainer)
+            .border(FuelDimens.iconStroke, palette.error, FuelShapes.badge)
+            .padding(start = FuelDimens.blockPadding, end = FuelDimens.gridUnit)
     ) {
         Text(
             stringResource(R.string.live_degraded_banner),
-            color = palette.error,
-            fontSize = 16.sp,
-            modifier = Modifier.weight(1f)
+            style = MaterialTheme.typography.bodyLarge,
+            color = palette.onErrorContainer,
+            modifier = Modifier
+                .weight(1f)
+                .padding(vertical = FuelDimens.targetGap)
         )
         TextButton(
             onClick = onCheck,
             colors = ButtonDefaults.textButtonColors(contentColor = palette.error),
-            modifier = Modifier.heightIn(min = 48.dp)
-        ) { Text(stringResource(R.string.live_degraded_check), fontWeight = FontWeight.Bold) }
+            modifier = Modifier.heightIn(min = FuelDimens.minTouchTarget)
+        ) { Text(stringResource(R.string.live_degraded_check), style = MaterialTheme.typography.titleSmall) }
     }
 }
 
+/** Pastille d'état (« En cours » citron, « En pause · 3:10 » jaune, « Prête » ambre) et nom de la séance. */
 @Composable
 private fun StatusRow(
     session: SessionEntity,
@@ -313,23 +327,35 @@ private fun StatusRow(
 
         else -> stringResource(R.string.live_status_running)
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(
-            pill,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            color = if (paused) palette.onTertiary else palette.onPrimary,
-            style = TNUM,
+    val (container, content) = when {
+        ready -> palette.tertiary to palette.onTertiary
+        paused -> palette.belowTarget to palette.onPrimary
+        else -> palette.primary to palette.onPrimary
+    }
+    FlowRow(
+        itemVerticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
+        verticalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
             modifier = Modifier
-                .clip(RoundedCornerShape(14.dp))
-                .background(if (paused) palette.belowTarget else palette.primary)
-                .padding(horizontal = 12.dp, vertical = 6.dp)
-        )
+                .clip(FuelShapes.full)
+                .background(container)
+                .heightIn(min = FuelDimens.statusPillHeight)
+                .padding(horizontal = FuelDimens.gridUnit * 3, vertical = FuelDimens.gridUnit)
+        ) {
+            Text(
+                pill,
+                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = TABULAR_FIGURES),
+                color = content
+            )
+        }
         Text(
             sessionName(session),
-            fontSize = 16.sp,
-            color = palette.onSurfaceVariant,
-            maxLines = 1,
+            style = MaterialTheme.typography.titleMedium,
+            color = palette.onSurface,
             modifier = Modifier.semantics { heading() }
         )
     }
@@ -343,15 +369,14 @@ private fun sessionName(session: SessionEntity): String =
 private fun Chrono(session: SessionEntity, paused: Boolean, nowMs: Long, palette: FuelPalette) {
     val resources = LocalResources.current
     val elapsed = LiveSessionModel.elapsedMs(session, nowMs)
+    val styles = FuelTheme.textStyles
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-        // SEC-2 : chrono 72 sp, chiffres tabulaires ; figé et grisé en pause (SEC-7).
-        Text(
-            ReminderPlan.formatChrono(elapsed),
-            fontSize = 72.sp,
-            fontWeight = FontWeight.Bold,
-            style = TNUM,
-            color = if (paused) palette.onSurfaceVariant else palette.onSurface,
-            textAlign = TextAlign.Center
+        // SEC-2 : chrono géant (78 sp réduit jusqu'à 56), chiffres tabulaires ; figé et à 60 % en pause (SEC-7).
+        GiantFigure(
+            text = ReminderPlan.formatChrono(elapsed),
+            style = styles.displayChrono,
+            minSize = styles.displayChronoMinSize,
+            color = if (paused) palette.onSurface.copy(alpha = PAUSED_CHRONO_ALPHA) else palette.onSurface
         )
         val end = Instant.ofEpochMilli(LiveSessionModel.plannedEndMs(session, nowMs)).atZone(ZoneId.systemDefault())
         Text(
@@ -360,7 +385,7 @@ private fun Chrono(session: SessionEntity, paused: Boolean, nowMs: Long, palette
                 SessionFormat.duration(resources, session.durationMin.toDouble()),
                 CLOCK_FORMAT.format(end)
             ),
-            fontSize = 16.sp,
+            style = MaterialTheme.typography.bodyLarge,
             color = palette.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
@@ -368,133 +393,13 @@ private fun Chrono(session: SessionEntity, paused: Boolean, nowMs: Long, palette
 }
 
 /**
- * Carte du haut (design 015, zone 3 ; ticket 037) : « Prochaine prise dans … » en attente, puis « À prendre » avec un
- * compte à rebours négatif dès que la prise est notifiée, jusqu'à « Pris » ou « Sauté ». La couleur n'est jamais le
- * seul signal (CA5) : titre « À prendre » et signe « − » toujours présents, bordure claire en plus de l'ambre.
+ * « Pris » en pilule citron et « Sauté » en carré arrondi à contour (§3.9), écart de 8 dp, ≥ 72 dp de haut (SEC-3),
+ * plus hauts quand une prise est à prendre (ticket 037, CA1). Formes fixes : ni la taille ni la place ne changent à
+ * l'appui (CA2 du 067). Actifs aussi en pause (décision du porteur, 30/11).
  */
-@Composable
-private fun NextIntakeCard(
-    ui: LiveSessionUi,
-    session: SessionEntity,
-    current: ScheduledIntakeEntity?,
-    state: IntakeCardState,
-    nowMs: Long
-) {
-    val palette = LocalFuelPalette.current
-    val resources = LocalResources.current
-    val ink = palette.onTertiary
-    val due = state == IntakeCardState.DUE
-    Column(
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(CARD_SHAPE)
-            .background(palette.tertiary)
-            .then(if (due) Modifier.border(DUE_BORDER, palette.onSurface, CARD_SHAPE) else Modifier)
-            .testTag(if (due) LIVE_CARD_DUE_TAG else LIVE_CARD_TAG)
-            .padding(20.dp)
-    ) {
-        when (state) {
-            IntakeCardState.SUSPENDED -> Text(stringResource(R.string.live_suspended), fontSize = 24.sp, color = ink)
-
-            IntakeCardState.NONE -> {
-                Text(
-                    stringResource(R.string.live_no_more),
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = ink
-                )
-                val remaining = (LiveSessionModel.plannedEndMs(session, nowMs) - nowMs).coerceAtLeast(0)
-                Text(
-                    stringResource(
-                        R.string.live_end_in,
-                        SessionFormat.duration(resources, (remaining / 60_000).toDouble())
-                    ),
-                    fontSize = 16.sp,
-                    color = ink
-                )
-            }
-
-            IntakeCardState.UPCOMING -> if (current != null) {
-                Text(stringResource(R.string.live_next_in), fontSize = 16.sp, color = ink)
-                // SEC-2 : compte à rebours 64 sp, chiffres tabulaires.
-                BigFigure(ReminderPlan.formatCountdown(LiveSessionModel.countdownMs(session, current, nowMs)), ink)
-                IntakeWhat(ui, current, ink)
-            }
-
-            IntakeCardState.DUE -> if (current != null) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        stringResource(R.string.live_to_take),
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = ink,
-                        modifier = Modifier
-                            .weight(1f)
-                            .semantics { heading() }
-                    )
-                    // CA4 : la carte montre la plus ancienne prise sans réponse, les suivantes sont comptées.
-                    if (ui.unanswered > 0) {
-                        Text(
-                            stringResource(R.string.live_waiting, ui.unanswered),
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = palette.tertiary,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(ink)
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
-                }
-                // CA2 : temps écoulé depuis l'heure prévue, en temps de séance (figé en pause).
-                BigFigure(LiveSessionModel.formatOverdue(LiveSessionModel.overdueMs(session, current, nowMs)), ink)
-                IntakeWhat(ui, current, ink)
-                if (ui.paused) Text(stringResource(R.string.live_suspended), fontSize = 16.sp, color = ink)
-            }
-        }
-    }
-}
-
-@Composable
-private fun BigFigure(text: String, ink: Color) {
-    Text(text, fontSize = 64.sp, fontWeight = FontWeight.Bold, style = TNUM, color = ink)
-}
-
-/** Quoi prendre : icône du produit principal (ticket 032, CA3), libellé et apports. */
-@Composable
-private fun IntakeWhat(ui: LiveSessionUi, current: ScheduledIntakeEntity, ink: Color) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        current.sessionItemId?.let { ui.products[it] }?.let { product ->
-            ProductIconBadge(
-                icon = product.displayIcon,
-                accent = product.accent,
-                contentDescription = null,
-                size = 48.dp,
-                tint = ink
-            )
-        }
-        Text(current.label, fontSize = 24.sp, fontWeight = FontWeight.Medium, color = ink, maxLines = 2)
-    }
-    Text(supply(current), fontSize = 14.sp, color = ink)
-}
-
-@Composable
-private fun supply(intake: ScheduledIntakeEntity): String {
-    val parts = buildList {
-        if (intake.carbsG > 0) add(stringResource(R.string.live_supply_carbs, intake.carbsG.roundToLong().toString()))
-        if (intake.waterMl > 0) add(stringResource(R.string.live_supply_water, intake.waterMl.roundToLong().toString()))
-        if (intake.sodiumMg > 0) {
-            add(stringResource(R.string.live_supply_sodium, intake.sodiumMg.roundToLong().toString()))
-        }
-    }
-    return parts.joinToString(" · ")
-}
-
 @Composable
 private fun DecisionButtons(
     current: ScheduledIntakeEntity?,
-    paused: Boolean,
     due: Boolean,
     actions: LiveScreenActions,
     palette: FuelPalette
@@ -503,60 +408,67 @@ private fun DecisionButtons(
     val label = current?.label.orEmpty()
     val takenFor = stringResource(R.string.live_taken_for, label)
     val skippedFor = stringResource(R.string.live_skipped_for, label)
-    // Actifs aussi en pause (décision du porteur, 30/11) : comme l'action « Pris » de la notification.
     val enabled = current != null
-    // SEC-3 : ≥ 72 dp de haut, demi-largeur, 12 dp d'écart ; plus hauts et contour de « Sauté » plus marqué quand une
-    // prise est à prendre (ticket 037, CA1).
-    val height = if (due) 88.dp else 76.dp
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+    val height = if (due) DUE_ACTION_HEIGHT else FuelDimens.intakeAction
+    Row(horizontalArrangement = Arrangement.spacedBy(FuelDimens.targetGap), modifier = Modifier.fillMaxWidth()) {
         Button(
             onClick = {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 actions.onTaken()
             },
             enabled = enabled,
-            shape = CARD_SHAPE,
+            shape = FuelShapes.full,
             colors = ButtonDefaults.buttonColors(
                 containerColor = palette.primary,
                 contentColor = palette.onPrimary,
                 disabledContainerColor = palette.skeleton,
                 disabledContentColor = palette.onSurfaceVariant
             ),
+            elevation = null,
+            contentPadding = ROW_BUTTON_PADDING,
             modifier = Modifier
                 .weight(1f)
                 .heightIn(min = height)
                 .semantics { contentDescription = takenFor }
-        ) { Text(stringResource(R.string.live_taken), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+        ) { Text(stringResource(R.string.live_taken), style = MaterialTheme.typography.titleLarge) }
         OutlinedButton(
             onClick = {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 actions.onSkipped()
             },
             enabled = enabled,
-            shape = CARD_SHAPE,
-            border = BorderStroke(2.dp, if (due && enabled) palette.onSurface else palette.onSurfaceVariant),
+            shape = FuelShapes.outer,
+            border = BorderStroke(
+                FuelDimens.iconStroke,
+                if (due && enabled) palette.onSurface else palette.onSurfaceVariant
+            ),
             colors = ButtonDefaults.outlinedButtonColors(
                 contentColor = palette.onSurface,
                 disabledContentColor = palette.onSurfaceVariant
             ),
+            contentPadding = ROW_BUTTON_PADDING,
             modifier = Modifier
                 .weight(1f)
                 .heightIn(min = height)
                 .semantics { contentDescription = skippedFor }
-        ) { Text(stringResource(R.string.live_skipped), fontSize = 24.sp, fontWeight = FontWeight.Medium) }
+        ) { Text(stringResource(R.string.live_skipped), style = MaterialTheme.typography.titleLarge) }
     }
 }
 
+/**
+ * Cumuls réalisé / cible (design 015 ; refonte en badges et frise au ticket 068). Ticket 067 : styles du thème, et
+ * libellé, valeur et état qui passent à la ligne au lieu de couper « Glucides » à 200 % (BUG-100).
+ */
 @Composable
 private fun ProgressSection(ui: LiveSessionUi, session: SessionEntity, nowMs: Long, palette: FuelPalette) {
     val progress = LiveSessionModel.progress(session, ui.intakes, ui.hydration, nowMs, ui.intervalMin)
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap)) {
         Text(
             stringResource(
                 R.string.live_progress_title,
                 ReminderPlan.formatSessionTime(LiveSessionModel.elapsedMs(session, nowMs))
             ),
-            fontSize = 14.sp,
+            style = MaterialTheme.typography.bodyMedium,
             color = palette.onSurfaceVariant
         )
         ProgressBar(stringResource(R.string.live_carbs), R.string.live_value_g, progress.carbs, palette)
@@ -582,85 +494,185 @@ private fun ProgressBar(label: String, valueRes: Int, value: NutrientProgress, p
     val stateText = stringResource(stateRes)
     // SEC-5 : l'état est toujours écrit (« OK », « En retard », « En avance ») ; la couleur ne fait que le doubler.
     Column(Modifier.clearAndSetSemantics { contentDescription = "$label, $valueText, $stateText" }) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, fontSize = 18.sp, color = palette.onSurface, modifier = Modifier.weight(1f))
-            Text(valueText, fontSize = 20.sp, fontWeight = FontWeight.Bold, style = TNUM, color = palette.onSurface)
-            Spacer(Modifier.width(12.dp))
-            Text(stateText, fontSize = 14.sp, color = color)
+        FlowRow(
+            itemVerticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.titleMedium,
+                color = palette.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            Text(valueText, style = FuelTheme.textStyles.figureDay, color = palette.onSurface)
+            Text(stateText, style = MaterialTheme.typography.labelLarge, color = color)
         }
         val fraction = if (value.target > 0) (value.realized / value.target).coerceIn(0.0, 1.0).toFloat() else 1f
         Box(
             Modifier
-                .padding(top = 6.dp)
+                .padding(top = FuelDimens.targetGap)
                 .fillMaxWidth()
-                .height(8.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .background(palette.skeleton)
+                .height(PROGRESS_BAR_HEIGHT)
+                .clip(FuelShapes.full)
+                .background(palette.surfaceContainerHighest)
         ) {
             Box(
                 Modifier
                     .fillMaxWidth(fraction)
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(4.dp))
+                    .height(PROGRESS_BAR_HEIGHT)
+                    .clip(FuelShapes.full)
                     .background(color)
             )
         }
     }
 }
 
+/** Sans plan de boisson (décision du porteur, 29/11) : « À la soif », sans cible, sans état ni barre. */
+@Composable
+private fun ByThirstRow(label: String, palette: FuelPalette) {
+    val byThirst = stringResource(R.string.live_by_thirst)
+    FlowRow(
+        itemVerticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clearAndSetSemantics { contentDescription = "$label, $byThirst" }
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.titleMedium,
+            color = palette.onSurface,
+            modifier = Modifier.weight(1f)
+        )
+        Text(byThirst, style = MaterialTheme.typography.bodyLarge, color = palette.onSurfaceVariant)
+    }
+}
+
+/**
+ * Rangée du bas (§3.9) : « Pause » (ou « Reprendre » citron en pause, SEC-7), « Prises », « Terminer » ; trois boutons
+ * de 56 dp, écart de 8 dp. Quand un libellé ne tient pas dans son tiers (police agrandie), les boutons s'empilent en
+ * pleine largeur au lieu de couper le mot (BUG-100).
+ */
 @Composable
 private fun BottomBar(paused: Boolean, actions: LiveScreenActions, palette: FuelPalette) {
     val haptic = LocalHapticFeedback.current
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        val onPauseClick = {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            if (paused) actions.onResume() else actions.onPause()
-        }
+    val onPauseClick = {
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        if (paused) actions.onResume() else actions.onPause()
+    }
+    AdaptiveRow(weights = listOf(1f, 1f, 1f), centered = false) {
         if (paused) {
-            // SEC-7 : en pause, « Reprendre » devient le bouton plein principal.
             Button(
                 onClick = onPauseClick,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                shape = FuelShapes.full,
+                contentPadding = ROW_BUTTON_PADDING,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = palette.primary,
                     contentColor = palette.onPrimary
                 ),
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 56.dp)
-            ) { Text(stringResource(R.string.live_resume), fontSize = 18.sp, fontWeight = FontWeight.Medium) }
+                modifier = Modifier.heightIn(min = FuelDimens.buttonLarge)
+            ) {
+                Text(
+                    stringResource(R.string.live_resume),
+                    style = MaterialTheme.typography.titleSmall,
+                    textAlign = TextAlign.Center
+                )
+            }
         } else {
-            FilledTonalButton(
-                onClick = onPauseClick,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = palette.skeleton,
-                    contentColor = palette.onSurface
-                ),
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 56.dp)
-            ) { Text(stringResource(R.string.live_pause), fontSize = 18.sp, fontWeight = FontWeight.Medium) }
+            RowButton(stringResource(R.string.live_pause), onPauseClick, palette)
         }
-        TextButton(
-            onClick = actions.onOpenIntakes,
-            colors = ButtonDefaults.textButtonColors(contentColor = palette.primary),
-            modifier = Modifier.heightIn(min = 56.dp)
-        ) { Text(stringResource(R.string.live_intakes), fontSize = 16.sp) }
-        HoldToFinish(actions.onFinish, palette, Modifier.weight(1f))
+        RowButton(stringResource(R.string.live_intakes), actions.onOpenIntakes, palette)
+        HoldToFinish(actions.onFinish, palette)
+    }
+}
+
+/** Bouton secondaire de la rangée du bas : fond « pause » (#1E2329 de la palette fixe), texte clair. */
+@Composable
+private fun RowButton(text: String, onClick: () -> Unit, palette: FuelPalette) {
+    Button(
+        onClick = onClick,
+        shape = FuelShapes.full,
+        contentPadding = ROW_BUTTON_PADDING,
+        colors = ButtonDefaults.buttonColors(containerColor = palette.skeleton, contentColor = palette.onSurface),
+        modifier = Modifier.heightIn(min = FuelDimens.buttonLarge)
+    ) { Text(text, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center) }
+}
+
+/**
+ * Partage de la largeur d'une rangée de boutons (BUG-113, décision du chef de projet par délégation du porteur,
+ * 02/12/2026) : parts proportionnelles aux poids ; un bouton dont le plus long mot ne tient pas dans sa part prend la
+ * largeur qu'il lui faut et les autres se partagent le reste, toujours selon leurs poids. Logique pure, testée en JVM.
+ */
+internal object RowSplit {
+    /**
+     * Largeurs des cellules pour une place libre [free] (écarts déjà retirés), largeurs minimales [mins] (plus long
+     * mot et marges, déjà portées à la cible tactile) et [weights] ; `null` si les minimums ne tiennent pas ensemble
+     * (il faut alors empiler). La somme des largeurs vaut [free].
+     */
+    fun widths(free: Int, mins: List<Int>, weights: List<Float>): List<Int>? {
+        require(mins.size == weights.size && mins.isNotEmpty())
+        if (mins.sum() > free) return null
+        val fixed = BooleanArray(mins.size)
+        var cells: List<Int>
+        do {
+            val rest = free - mins.indices.filter { fixed[it] }.sumOf { mins[it] }
+            val total = weights.indices.filter { !fixed[it] }.sumOf { weights[it].toDouble() }
+            cells = mins.indices.map { i -> if (fixed[i]) mins[i] else (rest * weights[i] / total).toInt() }
+            val tooSmall = mins.indices.filter { !fixed[it] && cells[it] < mins[it] }
+            tooSmall.forEach { fixed[it] = true }
+        } while (tooSmall.isNotEmpty())
+        // Pixels perdus à l'arrondi : donnés à la dernière cellule libre (ou à la dernière).
+        val last = mins.indices.lastOrNull { !fixed[it] } ?: mins.lastIndex
+        return cells.mapIndexed { i, w -> if (i == last) w + free - cells.sum() else w }
+    }
+}
+
+/**
+ * Rangée de boutons partagée par [RowSplit] (aucun mot coupé, cible ≥ 48 dp) ; colonne de boutons en pleine largeur
+ * seulement en dernier recours, quand les largeurs minimales ne tiennent pas ensemble (police très agrandie, BUG-100).
+ * [centered] : alignement vertical des boutons de hauteurs différentes dans la rangée (sinon en haut).
+ */
+@Composable
+private fun AdaptiveRow(weights: List<Float>, centered: Boolean, content: @Composable () -> Unit) {
+    Layout(content = content, modifier = Modifier.fillMaxWidth()) { measurables, constraints ->
+        val gap = FuelDimens.targetGap.roundToPx()
+        val width = constraints.maxWidth
+        val free = (width - gap * (measurables.size - 1)).coerceAtLeast(0)
+        val touch = FuelDimens.minTouchTarget.roundToPx()
+        val mins = measurables.map { maxOf(it.minIntrinsicWidth(Constraints.Infinity), touch) }
+        val cells = RowSplit.widths(free, mins, weights.take(measurables.size))
+        if (cells != null) {
+            val placeables = measurables.mapIndexed { i, m -> m.measure(Constraints.fixedWidth(cells[i])) }
+            val height = placeables.maxOf { it.height }
+            layout(width, height) {
+                var x = 0
+                placeables.forEach {
+                    it.placeRelative(x, if (centered) (height - it.height) / 2 else 0)
+                    x += it.width + gap
+                }
+            }
+        } else {
+            val placeables = measurables.map { it.measure(Constraints.fixedWidth(width)) }
+            val height = placeables.sumOf { it.height } + gap * (placeables.size - 1)
+            layout(width, height) {
+                var y = 0
+                placeables.forEach {
+                    it.placeRelative(0, y)
+                    y += it.height + gap
+                }
+            }
+        }
     }
 }
 
 /**
  * « Terminer » protégé par un appui long de [FINISH_HOLD_MS] avec anneau de progression (SEC-6) ; un appui court
- * affiche « Maintenez pour terminer la séance ». Action d'accessibilité équivalente (appui long sémantique).
+ * affiche « Maintiens pour terminer la séance ». Action d'accessibilité équivalente (appui long sémantique).
+ * L'anneau n'avance que pendant l'appui (aucune animation continue).
  */
 @Composable
-private fun HoldToFinish(onFinish: () -> Unit, palette: FuelPalette, modifier: Modifier = Modifier) {
+private fun HoldToFinish(onFinish: () -> Unit, palette: FuelPalette) {
     val progress = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
@@ -668,14 +680,14 @@ private fun HoldToFinish(onFinish: () -> Unit, palette: FuelPalette, modifier: M
     val label = stringResource(R.string.live_finish)
     val action = stringResource(R.string.live_finish_action)
     val help = stringResource(R.string.live_finish_help)
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .clip(RoundedCornerShape(28.dp))
-                .border(2.dp, palette.error, RoundedCornerShape(28.dp))
+                .heightIn(min = FuelDimens.buttonLarge)
+                .clip(FuelShapes.full)
+                .border(FuelDimens.iconStroke, palette.error, FuelShapes.full)
                 .pointerInput(onFinish) {
                     detectTapGestures(
                         onPress = {
@@ -706,27 +718,30 @@ private fun HoldToFinish(onFinish: () -> Unit, palette: FuelPalette, modifier: M
                         true
                     }
                 }
-                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .padding(ROW_BUTTON_PADDING)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(FuelDimens.targetGap)
+            ) {
                 if (progress.value > 0f) {
                     CircularProgressIndicator(
                         progress = { progress.value },
                         color = palette.error,
                         trackColor = palette.skeleton,
-                        strokeWidth = 3.dp,
-                        modifier = Modifier.size(20.dp)
+                        strokeWidth = FuelDimens.iconStroke,
+                        modifier = Modifier.size(FuelDimens.iconInBadge)
                     )
                 }
-                Text(label, fontSize = 18.sp, fontWeight = FontWeight.Medium, color = palette.error)
+                Text(label, style = MaterialTheme.typography.titleSmall, color = palette.error)
             }
         }
         Text(
             if (showHelp) help else stringResource(R.string.live_finish_hint),
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             color = palette.onSurfaceVariant,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 4.dp)
+            modifier = Modifier.padding(top = FuelDimens.gridUnit)
         )
     }
     if (showHelp) {
@@ -738,16 +753,3 @@ private fun HoldToFinish(onFinish: () -> Unit, palette: FuelPalette, modifier: M
 }
 
 private const val HELP_DELAY_MS = 3_000L
-
-/** Sans plan de boisson (décision du porteur, 29/11) : « À la soif », sans cible, sans état ni barre. */
-@Composable
-private fun ByThirstRow(label: String, palette: FuelPalette) {
-    val byThirst = stringResource(R.string.live_by_thirst)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.clearAndSetSemantics { contentDescription = "$label, $byThirst" }
-    ) {
-        Text(label, fontSize = 18.sp, color = palette.onSurface, modifier = Modifier.weight(1f))
-        Text(byThirst, fontSize = 18.sp, color = palette.onSurfaceVariant)
-    }
-}

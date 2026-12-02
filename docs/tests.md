@@ -1413,14 +1413,14 @@ Tests :
 | Q-ST04b | plan fait seulement de boissons, rythme enregistré par l'écran Horaires | ▶ affiché, pas « à recalculer », démarrage | passe |
 | Q-ST05 | séance du jour à 09:00, il est 18:00 (heure dépassée) | ▶ affiché (décision du porteur), démarrage, `startedAt` = maintenant | passe |
 | Q-ST06 | démarrage puis accueil (`HomeViewModel`) | séance absente de « Séances prévues », `active` = la séance | passe |
-| Q-ST07 | bout en bout : ▶ puis retour | écran « PRÊTE » avec « Démarrer », sans Pris / Sauté ; retour : accueil, séance `PLANNED`, aucune séance active | passe |
-| Q-ST08 | bout en bout : « Démarrer », autorisation des notifications **refusée** (Android 13+) | autorisation demandée, séance `RUNNING` quand même, même écran en mode « EN COURS » ; retour : carte « Séance en cours », plus de ▶ | passe |
+| Q-ST07 | bout en bout : ▶ puis retour | écran « Prête » avec « Démarrer », sans Pris / Sauté ; retour : accueil, séance `PLANNED`, aucune séance active | passe |
+| Q-ST08 | bout en bout : « Démarrer », autorisation des notifications **refusée** (Android 13+) | autorisation demandée, séance `RUNNING` quand même, même écran en mode « En cours » ; retour : carte « Séance en cours », plus de ▶ | passe |
 | Q-ST09 | bout en bout : deux appuis sur « Démarrer » dans le même geste (60 ms) | une seule séance active, prises inchangées (mêmes id), aucun message | passe |
 | Q-ST10 | bout en bout : autre séance déjà en cours, ▶ puis « Démarrer » | message « Une autre séance est déjà en cours. », séance en cours ouverte, la séance prévue reste `PLANNED` | passe |
 | Q-ST11 | plan sans horaires enregistrés | pas de ▶, « Horaires des prises » proposé ; ▶ après enregistrement | passe |
 | Q-ST12 | écran prêt affiché (3 s de chrono), puis « Démarrer » | avant : séance `PLANNED`, aucune séance active, **aucune alarme** programmée, **aucune notification**, aucun service lancé ; après : rappels programmés | passe |
-| Q-ST13 | rotation (état sauvegardé puis restauré, ViewModels gardés) sur l'écran prêt | toujours « PRÊTE » avec « Démarrer », rien de démarré ; « Démarrer » fonctionne ensuite | passe |
-| Q-ST14 | mort du processus sur l'écran prêt (ViewModels perdus, pile de navigation restaurée, base gardée) | rouvert en mode « PRÊTE », rien de démarré ; « Démarrer » fonctionne ensuite | passe (simulation Robolectric : magasin de ViewModels vidé ; l'`Application` et le contrôleur restent en mémoire) |
+| Q-ST13 | rotation (état sauvegardé puis restauré, ViewModels gardés) sur l'écran prêt | toujours « Prête » avec « Démarrer », rien de démarré ; « Démarrer » fonctionne ensuite | passe |
+| Q-ST14 | mort du processus sur l'écran prêt (ViewModels perdus, pile de navigation restaurée, base gardée) | rouvert en mode « Prête », rien de démarré ; « Démarrer » fonctionne ensuite | passe (simulation Robolectric : magasin de ViewModels vidé ; l'`Application` et le contrôleur restent en mémoire) |
 | Q-ST15 | horaires réenregistrés (3 prises / 30 min au lieu de 4 / 20 min) pendant que l'écran prêt est affiché, puis « Démarrer » | l'écran prêt passe de « 20:00 » à « 30:00 » sans action ; la séance démarre avec les nouvelles prises (mêmes id, décalages 30 / 60 / 90 min, intervalle 30) | passe |
 
 Suite complète `spotlessCheck lint test assembleDebug` : verte (détail dans la fiche 040).
@@ -2335,6 +2335,35 @@ Tests retirés ou réécrits (raison vérifiée) : les tests du bouton « Nouvel
 - S25 : ombre de la pilule en clair (`#F1F2EE` sur `#F4F5F0`, Robolectric ne dessine pas l'ombre : sur les captures la pilule se distingue à peine), zone de gestes, retour système, fluidité. Accord du porteur à noter dans la fiche.
 - Élément de liste racine amené au plus juste (`performScrollTo`, accessibilité) : il peut finir sous la barre ; sans effet au doigt (hypothèse de la fiche, acceptée).
 - Intégration du 058 (`FloatingBottomAction` dans l'emplacement `bottomBar` de `SubScreen`) : `FloatingBottomAction` applique `navigationBars ∪ ime` alors que `MainScaffold` consomme déjà les encarts et que le contenu de `SubScreen` applique `imePadding` : à vérifier au ticket qui les branche (double marge clavier possible).
+
+## 55. Séance en cours J (1/2) : chiffres, carte de prise, actions (067, BUG-100) — revue et QA
+
+Revue + QA en une passe le 02/12/2026, PR #79, tête `7d70b74` de `feature/067-seance-en-cours-chiffres-prise-actions` (comparée à `origin/integration/024-etape2`). Stratégie : relecture du diff (aucun ViewModel, modèle, rappel ni notification touché ; garde-fou 061 sans exception pour `feature/live/`) ; Robolectric graphisme natif à 360 dp, 100 % et 200 %, sur tous les états (attente, prise due avec « +N en attente », pause, rappels dégradés, « prête », libellés très longs, retard > 1 h) ; captures du développeur regardées (clair, sombre, 200 %) ; test de rangée relancé à 384 et 411 dp.
+
+Libellés modifiés (clés inchangées) : « EN COURS » → « En cours », « EN PAUSE · 3:10 » → « En pause · 3:10 », « PRÊTE » → « Prête » ; Q-ST07, Q-ST08, Q-ST13, Q-ST14 mis à jour. Espace insécable entre nombre et unité (« 25 g glucides », « Maintiens 1 s »).
+
+| ID | Vérification | Moyen | Résultat (02/12/2026) |
+|---|---|---|---|
+| Q-067-1 | CA1 : chrono « 9:59:30 » ≥ 64 sp (78 mesuré), compte à rebours « −21:10 » ≥ 56 sp (70), dans les bords, 360 dp 100 % ; « −1:05:00 » réduit mais ≥ 48 sp | `LiveSessionJScreenTest` (dév.) | OK |
+| Q-067-2 | CA1 à 200 % : chiffres géants plafonnés à 100 % de police, sur une ligne et dans l'écran (« 1:05:00 », « −45:00 », « 9:59:00 », « −8:39:00 ») | `LiveSessionJLargeFontQaTest` (QA) | OK |
+| Q-067-3 | CA2 : « Pris » / « Sauté » mêmes bornes appui maintenu, ≥ 72 dp, sans chevauchement | `LiveSessionJScreenTest` (dév.) | OK |
+| Q-067-4 | CA2 : prise due → 88 dp (ticket 037), même rangée, écart 8 dp ; en attente ≥ 72 dp | `LiveSessionJLayoutQaTest` (QA) | OK |
+| Q-067-5 | CA3 : « Terminer » appui d'1 s, appui court = aide ; « Annuler » 5 s (Pris et Sauté) ; code de `HoldToFinish` et du message identique à avant (seuls styles et jetons changent) | `LiveSessionScreenTest`, `LiveSessionUndoQaTest`, relecture | OK |
+| Q-067-6 | CA4 : fond noir et palette fixe en thème clair (palette fixe aussi donnée à `MaterialTheme` : message « Annuler » sombre) ; contrastes des nouvelles paires (pastille pause, « +N en attente », bandeau corail, chrono à 60 %) | `LiveSessionBackgroundTest`, `ThemeContrastTest`, captures clair | OK |
+| Q-067-7 | CA5 : aucune animation infinie dans `feature/live/` (relecture : aucune `InfiniteTransition` ni `repeatable`) ; écran au repos sans avancer l'horloge ; l'anneau de « Terminer » ne tourne que pendant l'appui | `LiveSessionJScreenTest`, relecture | OK |
+| Q-067-8 | CA6 : pause (pastille jaune « En pause · 3:10 », chrono à 60 %, « Reprendre » citron, « Rappels suspendus »), rappels dégradés (bandeau corail en haut, « Vérifier »), « prête » (« Prête » ambre, « Démarrer » citron) ; SEC-1 à SEC-12 | `LiveSessionScreenTest`, `LiveReadyScreenTest`, `LiveDueCardScreenTest`, captures | OK |
+| Q-067-9 | §3.9 : rangée Pause / Prises / Terminer sur une rangée de 56 dp, écart 8, à 100 % sur 360 dp | `LiveSessionJLayoutQaTest` (QA) | OK en séance ; **BUG-113** en pause (« Reprendre » trop large, la rangée s'empile ; tient à 384 et 411 dp) |
+| Q-067-10 | CA7 / garde-fou 061 : aucune taille en `sp`, `dp` littéral ni couleur en dur dans `feature/live/` ; exception retirée | `VisualTokensGuardTest`, `grep` | OK |
+| Q-067-11 | BUG-100 : 200 %, 360 dp, aucun mot coupé (test réactivé) ; en plus : prise due + 2 en attente, libellé de 70 caractères, nom de séance long, pause, rappels dégradés (clair), « prête » : texte entier, cibles ≥ 48 dp dans l'écran | `ThemeJTextOverflowQaTest`, `LiveSessionJLargeFontQaTest` (QA) | OK |
+| Q-067-12 | `ui/theme/Type.kt` : deux `TextUnit` (`displayChronoMinSize`, `displayCountdownMinSize`) ajoutés à `FuelTextStyles`, hors de la table `all` ; aucun style existant modifié | relecture | OK (hors périmètre strict, justifié : sinon une taille en `sp` dans `feature/`) |
+| Q-067-13 | Tutoiement (« Maintiens 1 s », « Appuie sur Démarrer »), aucune mention d'IA | lecture | OK |
+| Q-067-14 | `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` | Gradle | voir 55.1 |
+
+### 55.1 Mesures, remarques et non vérifié
+- Plafond de police à 100 % pour les seuls chiffres géants : accepté. Ils font 56 à 78 sp, plus que tout texte courant agrandi à 200 % (16 sp × 2 = 32 sp) ; sans plafond ils ne tiendraient pas sur 360 dp. Une police réduite (85 %) les réduit encore (chrono 66 sp, compte à rebours 59,5 sp : toujours au-dessus de CA1).
+- Mode « prête » : cumuls « 0 / 0 g ✓ OK » (cibles nulles à 0:00) : comportement du 040, inchangé par le 067 ; la refonte des cumuls est au 068.
+- Libellé du produit sans limite de lignes (avant : 2 lignes max) : un libellé très long allonge la carte mais reste entier.
+- Non vérifié (téléphone) : essai dehors (plein soleil, gants), appui long réel sur « Terminer », vibration, rendu de la police Flex sur le S25 ; accord du porteur à noter dans la fiche avant le merge.
 
 ## 56. Accueil J (1/2) : titre en phrase et bloc héros (063) — revue et QA
 
