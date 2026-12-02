@@ -209,6 +209,16 @@ class HomeViewModel(
         .distinctUntilChanged()
         .flatMapLatest(::withDetails)
 
+    /**
+     * Ticket 081 : réglage « Afficher les produits du ravito sur les séances planifiées » (profil), suivi en direct :
+     * un changement dans les Réglages s'applique à l'accueil sans redémarrer. Désactivé sans profil ou avant lecture.
+     */
+    val showPlanProducts: StateFlow<Boolean> = planProductsSetting()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
+
+    private fun planProductsSetting(): Flow<Boolean> =
+        profileRepository?.profile?.map { it.showPlanProducts }?.distinctUntilChanged() ?: flowOf(false)
+
     /** Séance en cours ou en pause (ticket 015), affichée en tête de l'accueil (ticket 031, CA2). */
     val active: StateFlow<SessionEntity?> = sessionRepository.sessions()
         .map { list -> list.firstOrNull { it.status == SessionStatus.RUNNING || it.status == SessionStatus.PAUSED } }
@@ -414,7 +424,8 @@ fun HomeScreen(
     onNewSession: (() -> Unit)? = null,
     agenda: HomeAgenda? = null,
     tab: HomeTab? = null,
-    onTabChange: (HomeTab) -> Unit = {}
+    onTabChange: (HomeTab) -> Unit = {},
+    showPlanProducts: Boolean = false
 ) {
     val palette = LocalFuelPalette.current
     // Ticket 063 : l'heure avance à chaque minute pleine tant que l'accueil est affiché (compte à rebours, durée
@@ -514,7 +525,8 @@ fun HomeScreen(
                     onOpenUpcoming = actions.onOpen,
                     onNewSession = onNewSession,
                     onShowIntervals = actions.onShowIntervals
-                )
+                ),
+                showPlanProducts = showPlanProducts
             )
             Column {
                 HomeSessionsSection(
@@ -540,7 +552,8 @@ fun HomeScreen(
                         onStart = onStartSession,
                         onShowIntervals = actions.onShowIntervals,
                         onOpenRecord = actions.onOpenRecord
-                    )
+                    ),
+                    showPlanProducts = showPlanProducts
                 )
             }
             Column { TemplatesSection(templates, onNewSessionFromTemplate) }

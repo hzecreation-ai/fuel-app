@@ -141,6 +141,23 @@ class BackupFormatTest {
     }
 
     @Test
+    fun `plan products setting is exported and imported, off when the file predates it (ticket 081)`() {
+        val on = BackupCodec.encode(profile.copy(showPlanProducts = true), content(), schema, 1_234L)
+        assertTrue(on.contains("\"showPlanProducts\": true"))
+        assertTrue(valid(on).profile.applyTo(UserProfile()).showPlanProducts)
+
+        val off = BackupCodec.encode(profile, content(), schema, 1_234L)
+        assertFalse(valid(off).profile.applyTo(UserProfile(showPlanProducts = true)).showPlanProducts)
+
+        // Fichier d'avant le 081 : la clé manque, le réglage revient à « désactivé ».
+        val older = edit(on) { root ->
+            root["profile"] = JsonObject(root.getValue("profile").jsonObject - "showPlanProducts")
+        }
+        assertFalse(older.contains("showPlanProducts"))
+        assertFalse(valid(older).profile.applyTo(UserProfile(showPlanProducts = true)).showPlanProducts)
+    }
+
+    @Test
     fun `the schema version written matches the latest exported Room schema`() {
         val schemas = File("schemas/app.fuel.data.db.FuelDatabase").listFiles().orEmpty()
             .mapNotNull { it.nameWithoutExtension.toIntOrNull() }

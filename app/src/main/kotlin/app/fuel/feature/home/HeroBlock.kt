@@ -93,18 +93,24 @@ internal fun PlannedSession.heroStep(): HeroStep = when {
 /**
  * Bloc héros de l'accueil (ticket 063, §2 `HeroBlock`, §3.2) : la séance mise en avant par [HomeHeadlineModel].
  * - Séance prévue de l'appli : nom, sport et compte à rebours, trois besoins par heure dans la forme de leur
- *   nutriment, pastilles des étapes, menu « ⋮ » (modifier, supprimer), paire d'actions de la prochaine étape.
+ *   nutriment, pastilles des étapes, menu « ⋮ » (modifier, supprimer), paire d'actions de la prochaine étape ; si
+ *   [showPlanProducts] (réglage du ticket 081), les produits du plan sous les pastilles d'étape.
  * - Séance Intervals.icu non enregistrée : nom, sport et compte à rebours, action principale = ouverture de la
  *   vignette (calcul direct). Aucun résultat de calcul affiché (ticket 022, CA2).
  * - Séance en cours : bandeau ambre « Séance en cours · 1:12 » + « Reprendre » (remplace la carte du ticket 015).
  * - Aucune séance : état vide « Rien de prévu. On planifie ? » ; chargement : blocs fantômes.
  */
 @Composable
-internal fun HeroBlock(state: HomeHeadlineState, actions: HeroActions, modifier: Modifier = Modifier) {
+internal fun HeroBlock(
+    state: HomeHeadlineState,
+    actions: HeroActions,
+    modifier: Modifier = Modifier,
+    showPlanProducts: Boolean = false
+) {
     when (val subject = state.subject) {
         is HeroSubject.Live -> LiveBanner(subject.session, state.headline, actions, modifier)
 
-        is HeroSubject.App -> AppHero(subject.planned, state.timing, actions, modifier)
+        is HeroSubject.App -> AppHero(subject.planned, state.timing, actions, modifier, showPlanProducts)
 
         is HeroSubject.Intervals -> IntervalsHero(subject.item, state.timing, actions, modifier)
 
@@ -123,7 +129,13 @@ internal fun HeroBlock(state: HomeHeadlineState, actions: HeroActions, modifier:
 }
 
 @Composable
-private fun AppHero(item: PlannedSession, timing: HeroTiming?, actions: HeroActions, modifier: Modifier) {
+private fun AppHero(
+    item: PlannedSession,
+    timing: HeroTiming?,
+    actions: HeroActions,
+    modifier: Modifier,
+    showPlanProducts: Boolean
+) {
     val session = item.session
     val id = session.id
     val summary = plannedSummary(session)
@@ -152,6 +164,8 @@ private fun AppHero(item: PlannedSession, timing: HeroTiming?, actions: HeroActi
                 }
                 NeedsRow(session)
                 StepPills(item)
+                // Ticket 081 : produits du plan sous les pastilles d'étape, si le réglage est activé.
+                if (showPlanProducts && item.plan.isNotEmpty()) PlanProductsRow(item.plan)
             }
         }
         StepActions(item, summary, actions)

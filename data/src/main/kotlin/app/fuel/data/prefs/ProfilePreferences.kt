@@ -50,6 +50,9 @@ internal object ProfilePreferences {
     val HYDRATION_RHYTHM_MIN = intPreferencesKey("hydrationRhythmMin")
     val SIP_REMINDERS_ENABLED = booleanPreferencesKey("sipRemindersEnabled")
 
+    /** Ticket 081 : produits du ravito sur les séances planifiées (désactivé si absent). */
+    val SHOW_PLAN_PRODUCTS = booleanPreferencesKey("showPlanProducts")
+
     /** Ratio des gels maison (PRO-2), retiré au ticket 029 : effacé à la prochaine écriture du profil. */
     val LEGACY_GEL_RATIO_FRUCTOSE = doublePreferencesKey("gelRatioFructose")
 
@@ -64,7 +67,8 @@ internal object ProfilePreferences {
         intervalsAthleteId = prefs[INTERVALS_ATHLETE_ID],
         units = prefs[UNITS]?.let { enumOrNull<Units>(it) } ?: Units.METRIC,
         hydrationRhythmMin = prefs[HYDRATION_RHYTHM_MIN] ?: UserProfile.DEFAULT_HYDRATION_RHYTHM_MIN,
-        sipRemindersEnabled = prefs[SIP_REMINDERS_ENABLED] ?: false
+        sipRemindersEnabled = prefs[SIP_REMINDERS_ENABLED] ?: false,
+        showPlanProducts = prefs[SHOW_PLAN_PRODUCTS] ?: false
     )
 
     /** Écrit tout le profil ; un champ `null` est retiré du fichier. */
@@ -80,6 +84,7 @@ internal object ProfilePreferences {
         prefs[UNITS] = profile.units.name
         prefs[HYDRATION_RHYTHM_MIN] = profile.hydrationRhythmMin
         prefs[SIP_REMINDERS_ENABLED] = profile.sipRemindersEnabled
+        prefs[SHOW_PLAN_PRODUCTS] = profile.showPlanProducts
         prefs.remove(LEGACY_GEL_RATIO_FRUCTOSE)
     }
 

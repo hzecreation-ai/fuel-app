@@ -33,6 +33,15 @@ object HomeTestTags {
 
     /** Logo Intervals.icu d'une séance venue d'Intervals.icu (bloc héros, lignes, « Tout voir », ticket 064). */
     const val INTERVALS_LOGO = "home_intervals_logo"
+
+    /** Rangée des produits du plan d'une séance planifiée (réglage du ticket 081). */
+    const val PLAN_PRODUCTS = "home_plan_products"
+
+    /** Pastille d'un produit de cette rangée (ticket 081). */
+    const val PLAN_PRODUCT_CHIP = "home_plan_product_chip"
+
+    /** Pastille « +N » de cette rangée (ticket 081). */
+    const val PLAN_PRODUCTS_MORE = "home_plan_products_more"
 }
 
 /** Règle de réduction du titre (§2 `HomeHeadline`). Pure, testée en JVM. */

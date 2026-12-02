@@ -15,6 +15,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,9 +31,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.max
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fuel.R
+import app.fuel.data.repository.ProfileRepository
 import app.fuel.data.secrets.IntervalsAccountRepository
 import app.fuel.feature.profile.HydrationSection
 import app.fuel.feature.profile.MainSportSection
@@ -53,6 +57,8 @@ import app.fuel.ui.components.StatusPill
 import app.fuel.ui.components.SubScreen
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.LocalFuelPalette
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -69,11 +75,15 @@ fun SettingsScreen(
     onOpenWatchHelp: () -> Unit = {},
     onOpenData: () -> Unit = {},
     onOpenMethod: () -> Unit = {},
-    values: SettingsMenuValues = SettingsMenuValues()
+    values: SettingsMenuValues = SettingsMenuValues(),
+    onShowPlanProductsChange: (Boolean) -> Unit = {}
 ) {
     val open: (SettingsEntry) -> Unit = { entry ->
         when (entry) {
             SettingsEntry.Profile -> onOpenProfile()
+
+            // Ticket 081 : l'appui sur la ligne bascule l'interrupteur (désactivé tant que la valeur n'est pas lue).
+            SettingsEntry.PlanProducts -> onShowPlanProductsChange(values.showPlanProducts != true)
 
             // PRO-4 : information seulement (métrique seul au MVP).
             SettingsEntry.Units -> Unit
@@ -115,20 +125,40 @@ fun SettingsScreen(
             SectionHeader(group.title)
             SegmentedGroup(Modifier.fillMaxWidth()) {
                 SettingsMenu.positions(group).forEach { (entry, position) ->
-                    SettingsRow(entry, position, SettingsMenu.value(entry, values), onClick = { open(entry) })
+                    SettingsRow(
+                        entry,
+                        position,
+                        SettingsMenu.value(entry, values),
+                        checked = SettingsMenu.checked(entry, values),
+                        onClick = { open(entry) }
+                    )
                 }
             }
         }
     }
 }
 
-/** Ligne du menu : icône, titre, résumé, pastille de la valeur actuelle, chevron (si elle ouvre un écran). */
+/**
+ * Ligne du menu : icône, titre, résumé, pastille de la valeur actuelle, chevron (si elle ouvre un écran) ou
+ * interrupteur (ticket 081 : toute la ligne, ≥ 56 dp, est la cible ; son état est lu avec son libellé).
+ */
 @Composable
-private fun SettingsRow(entry: SettingsEntry, position: SegmentPosition, value: SettingsValue?, onClick: () -> Unit) {
+private fun SettingsRow(
+    entry: SettingsEntry,
+    position: SegmentPosition,
+    value: SettingsValue?,
+    checked: Boolean,
+    onClick: () -> Unit
+) {
     val palette = LocalFuelPalette.current
     SegmentedItem(
         position = position,
-        onClick = if (entry.opensScreen) onClick else null,
+        modifier = if (entry.isToggle) {
+            Modifier.semantics { toggleableState = ToggleableState(checked) }
+        } else {
+            Modifier
+        },
+        onClick = if (entry.opensScreen || entry.isToggle) onClick else null,
         leading = {
             Icon(
                 painterResource(entry.icon),
@@ -146,6 +176,9 @@ private fun SettingsRow(entry: SettingsEntry, position: SegmentPosition, value: 
                     modifier = Modifier.size(FuelDimens.icon)
                 )
             }
+        } else if (entry.isToggle) {
+            // Interrupteur d'affichage seul : la ligne entière porte l'appui (pas de double cible).
+            { Switch(checked = checked, onCheckedChange = null) }
         } else {
             null
         }
@@ -167,14 +200,25 @@ private fun SettingsRow(entry: SettingsEntry, position: SegmentPosition, value: 
 }
 
 /**
- * Valeurs actuelles du menu lues sur l'appareil : connexion Intervals.icu (coffre) et état des rappels (relu à chaque
- * retour sur l'onglet, comme l'écran « Rappels & batterie »).
+ * Valeurs actuelles du menu lues sur l'appareil : connexion Intervals.icu (coffre), état des rappels (relu à chaque
+ * retour sur l'onglet, comme l'écran « Rappels & batterie ») et, si [profiles] est fourni, le réglage d'affichage du
+ * ticket 081 (DataStore du profil).
  */
 @Composable
-fun rememberSettingsMenuValues(account: IntervalsAccountRepository, scheduler: ReminderScheduler): SettingsMenuValues {
+fun rememberSettingsMenuValues(
+    account: IntervalsAccountRepository,
+    scheduler: ReminderScheduler,
+    profiles: ProfileRepository? = null
+): SettingsMenuValues {
     val connected by account.connected.collectAsStateWithLifecycle(initialValue = null)
     val diagnostics = rememberReminderDiagnostics(scheduler)
-    return SettingsMenuValues(intervalsConnected = connected, reminders = diagnostics.health)
+    val planProductsFlow = remember(profiles) { profiles?.profile?.map { it.showPlanProducts } ?: flowOf(null) }
+    val showPlanProducts by planProductsFlow.collectAsStateWithLifecycle(initialValue = null)
+    return SettingsMenuValues(
+        intervalsConnected = connected,
+        reminders = diagnostics.health,
+        showPlanProducts = showPlanProducts
+    )
 }
 
 /** Écran Profil relié à son ViewModel. */
