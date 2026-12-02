@@ -5,29 +5,19 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,16 +30,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fuel.R
 import app.fuel.data.db.entity.PlanTemplateWithItems
@@ -65,10 +55,25 @@ import app.fuel.feature.products.productSummary
 import app.fuel.feature.profile.labelRes
 import app.fuel.feature.session.SessionFormat
 import app.fuel.feature.session.text
+import app.fuel.ui.components.EmptyState
+import app.fuel.ui.components.FuelButton
+import app.fuel.ui.components.FuelButtonSize
+import app.fuel.ui.components.FuelButtonVariant
+import app.fuel.ui.components.InfoBlock
+import app.fuel.ui.components.InfoBlockVariant
+import app.fuel.ui.components.NutrientKit
 import app.fuel.ui.components.ProductIconBadge
+import app.fuel.ui.components.QuantityStepper
+import app.fuel.ui.components.SectionHeader
+import app.fuel.ui.components.SegmentPosition
+import app.fuel.ui.components.SegmentedContentItem
+import app.fuel.ui.components.SegmentedFooterAction
+import app.fuel.ui.components.SegmentedGroup
+import app.fuel.ui.components.SegmentedItem
+import app.fuel.ui.components.ShapeGauge
 import app.fuel.ui.components.SubScreen
-import java.math.BigDecimal
-import java.math.RoundingMode
+import app.fuel.ui.theme.FuelDimens
+import app.fuel.ui.theme.LocalFuelPalette
 import kotlinx.coroutines.launch
 
 /**
@@ -100,9 +105,10 @@ fun FuelingRoute(
 }
 
 /**
- * Composer le ravito, sans état : cibles, trois jauges en direct (RAV-2 CA1), avertissements, plan (+ / −),
- * « Proposer un plan » (CA2), qui devient « Réinitialiser » une fois le plan proposé ([onReset], ticket 046), ajout
- * depuis la bibliothèque, modèles (CA3), enregistrement.
+ * Composer le ravito, sans état (direction J, ticket 066) : trois jauges en forme de nutriment en tête, hors du
+ * défilement (RAV-2 CA1) ; plan en liste segmentée avec un compteur « − × n + » par produit ; « Proposer un plan »
+ * (CA2) en pied de liste, qui devient « Réinitialiser » une fois le plan proposé ([onReset], ticket 046) ;
+ * avertissements du moteur en blocs ; modèles (CA3) ; bibliothèque ; « Enregistrer le plan » en bouton géant.
  */
 @Composable
 fun FuelingContent(
@@ -197,187 +203,433 @@ fun FuelingContent(
         )
     }
 
+    // Jauges épinglées hors du défilement, sauf en grande police (jauges en lignes) : elles prendraient l'écran.
+    val pinGauges = FuelingGaugeModel.pinGauges(LocalDensity.current.fontScale)
+    val showGauges = !state.notFound && state.targets != null && state.evaluation != null
     SubScreen(
         titleRes = R.string.fueling_title,
         onBack = requestBack,
         snackbar = snackbar,
-        bottomBar = {
-            if (state.session != null) {
-                // Rappel compact des avertissements près du bouton, visible pendant l'ajustement du plan (I2), et
-                // hors de la zone défilante : il n'en déplace pas les lignes sous le doigt (M2).
-                Surface(tonalElevation = 3.dp) {
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .windowInsetsPadding(WindowInsets.ime)
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                    ) {
-                        WarningsReminder(state)
-                        // Plan enregistré et inchangé : le bouton mène aux horaires des prises (ticket 014).
-                        val scheduleAction = onSchedule.takeIf {
-                            !state.hasUnsavedChanges && state.savedLines.isNotEmpty() && !state.saving
-                        }
-                        if (scheduleAction != null) {
-                            Button(
-                                onClick = scheduleAction,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 4.dp)
-                                    .heightIn(min = 48.dp)
-                            ) { Text(stringResource(R.string.fueling_open_schedule)) }
-                        } else {
-                            Button(
-                                onClick = requestSave,
-                                enabled = state.canSave,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 4.dp)
-                                    .heightIn(min = 48.dp)
-                            ) { Text(stringResource(R.string.fueling_save)) }
-                        }
-                    }
-                }
-            }
+        header = if (pinGauges && showGauges) {
+            { GaugesBlock(state) }
+        } else {
+            null
+        },
+        floatingAction = if (state.session != null) {
+            { BottomAction(state, onSchedule, requestSave) }
+        } else {
+            null
         }
     ) {
         if (state.notFound) {
-            Text(stringResource(R.string.fueling_not_found), modifier = Modifier.padding(vertical = 16.dp))
+            Text(
+                stringResource(R.string.fueling_not_found),
+                modifier = Modifier.padding(vertical = FuelDimens.blockPadding)
+            )
             return@SubScreen
         }
         val targets = state.targets ?: return@SubScreen
-        val duration = SessionFormat.duration(resources, targets.durationHours * 60)
-        val hydration = targets.hydration
-        Text(
-            if (hydration == null) {
-                stringResource(
-                    R.string.fueling_targets,
-                    duration,
-                    SessionFormat.number(targets.carbsGramsPerHour * targets.durationHours)
-                )
-            } else {
-                stringResource(
-                    R.string.fueling_targets_hydration,
-                    duration,
-                    SessionFormat.number(targets.carbsGramsPerHour * targets.durationHours),
-                    SessionFormat.number(hydration.values.waterTotalMl),
-                    SessionFormat.number(hydration.values.sodiumTotalMg)
-                )
-            },
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(top = 8.dp)
-        )
-        when (state.targetsSource) {
-            TargetsSource.RECALCULATED -> Unit
-
-            TargetsSource.SAVED -> Text(
-                stringResource(R.string.fueling_targets_saved),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            TargetsSource.SAVED_CARBS_ONLY -> Text(
-                stringResource(R.string.fueling_targets_carbs_only),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        TargetsText(state)
         // BUG-031 : produits modifiés depuis l'enregistrement du plan ; le plan affiché suit déjà les nouvelles valeurs.
         if (state.savedPlanOutdated) {
-            Card(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(stringResource(R.string.fueling_products_changed))
-                    Button(
-                        onClick = requestSave,
-                        enabled = state.canSave,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 8.dp)
-                            .heightIn(min = 48.dp)
-                    ) { Text(stringResource(R.string.fueling_products_update)) }
-                }
-            }
+            InfoBlock(
+                variant = InfoBlockVariant.Warning,
+                text = stringResource(R.string.fueling_products_changed),
+                linkLabel = stringResource(R.string.fueling_products_update).takeIf { state.canSave },
+                onLink = requestSave,
+                modifier = Modifier.padding(top = FuelDimens.blockGap)
+            )
         }
-
-        Section(R.string.fueling_gauges)
         val evaluation = state.evaluation
         if (evaluation != null) {
-            val parameters = evaluation.parameters
-            Nutrient.entries.forEach { nutrient -> evaluation.gauge(nutrient)?.let { Gauge(it, parameters) } }
+            if (!pinGauges) GaugesBlock(state)
             if (evaluation.gauge(Nutrient.WATER) == null) {
-                Text(stringResource(R.string.gauge_no_hydration), style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    stringResource(R.string.gauge_no_hydration),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = FuelDimens.targetGap)
+                )
             }
             // Ticket 028, CA5 : sortie courte, pas de plan de boisson imposé. Depuis BUG-082, seulement pour une séance
             // enregistrée en version 5 ou avant (seuil 60 min), dont la proposition ne propose pas d'eau.
             if (isShortSession(targets.durationHours, evaluation.parameters)) {
-                Text(stringResource(R.string.fueling_short_session_drink), style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    stringResource(R.string.fueling_short_session_drink),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = FuelDimens.targetGap)
+                )
             }
         }
 
-        Section(R.string.fueling_plan)
-        // Ticket 046 : plan proposé (même retouché) ⇒ « Réinitialiser », qui vide le plan sans confirmation.
-        val reset = state.showReset
-        OutlinedButton(
-            onClick = if (reset) onReset else onPropose,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-        ) {
-            if (reset) {
-                // Décoratif : le libellé du bouton suffit.
-                Icon(painterResource(R.drawable.ic_restart), contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(8.dp))
-            }
-            Text(stringResource(if (reset) R.string.fueling_reset else R.string.fueling_propose))
-        }
-        Text(
-            stringResource(if (reset) R.string.fueling_reset_help else R.string.fueling_propose_help),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        if (state.issues.isNotEmpty()) {
-            Card(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(stringResource(R.string.fueling_issues), style = MaterialTheme.typography.titleSmall)
-                    state.issues.forEach {
-                        Text("• " + it.text(resources, state.parameters))
-                    }
-                }
-            }
-        }
-        if (state.lines.isEmpty()) {
-            Text(stringResource(R.string.fueling_plan_empty), modifier = Modifier.padding(vertical = 8.dp))
-        }
-        val modelLines = state.modelLineKeys
-        state.lines.forEach { line -> PlanLineRow(line, onAdjust, isModel = line.key in modelLines) }
-
+        PlanSection(state, onPropose, onReset, onAdjust)
+        WarningsBlock(state)
         TemplatesSection(state, onSaveTemplate, onApplyTemplate)
 
-        Section(R.string.fueling_add_title)
+        SectionHeader(R.string.fueling_add_title)
         Text(
             stringResource(R.string.fueling_add_help),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MaterialTheme.typography.bodyMedium,
+            color = LocalFuelPalette.current.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = FuelDimens.targetGap)
         )
         // Ticket 029 : seuls les produits de l'utilisateur s'ajoutent ; sans produit, création à partir des modèles.
         if (state.ownProducts.isEmpty()) {
-            FirstProductCard(state.library, onCreateProduct)
+            FirstProduct(state.library, onCreateProduct)
         } else {
-            state.ownProducts.forEach { product -> LibraryRow(product, onAddProduct) }
+            SegmentedGroup {
+                val own = state.ownProducts
+                own.forEachIndexed { index, product ->
+                    LibraryRow(product, SegmentPosition.of(index, own.size), onAddProduct)
+                }
+            }
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(FuelDimens.sectionGap))
     }
 }
 
+/** Cibles de la séance en une phrase, et d'où elles viennent (cibles enregistrées, glucides seuls). */
 @Composable
-private fun Section(@StringRes title: Int) {
+private fun TargetsText(state: FuelingUiState) {
+    val targets = state.targets ?: return
+    val resources = LocalResources.current
+    val palette = LocalFuelPalette.current
+    val duration = SessionFormat.duration(resources, targets.durationHours * 60)
+    val hydration = targets.hydration
     Text(
-        stringResource(title),
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier
-            .padding(top = 20.dp, bottom = 4.dp)
-            .semantics { heading() }
+        if (hydration == null) {
+            stringResource(
+                R.string.fueling_targets,
+                duration,
+                SessionFormat.number(targets.carbsGramsPerHour * targets.durationHours)
+            )
+        } else {
+            stringResource(
+                R.string.fueling_targets_hydration,
+                duration,
+                SessionFormat.number(targets.carbsGramsPerHour * targets.durationHours),
+                SessionFormat.number(hydration.values.waterTotalMl),
+                SessionFormat.number(hydration.values.sodiumTotalMg)
+            )
+        },
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.padding(top = FuelDimens.targetGap)
     )
+    val source = when (state.targetsSource) {
+        TargetsSource.RECALCULATED -> null
+        TargetsSource.SAVED -> R.string.fueling_targets_saved
+        TargetsSource.SAVED_CARBS_ONLY -> R.string.fueling_targets_carbs_only
+    }
+    if (source != null) {
+        Text(stringResource(source), style = MaterialTheme.typography.bodyMedium, color = palette.onSurfaceVariant)
+    }
+}
+
+/**
+ * Titre « Où en est le plan », rappel « forme pleine = cible atteinte » et les jauges : trois de front, ou une par
+ * ligne quand la police est agrandie (CA5).
+ */
+@Composable
+private fun GaugesBlock(state: FuelingUiState) {
+    val evaluation = state.evaluation ?: return
+    val gauges = Nutrient.entries.mapNotNull { evaluation.gauge(it) }
+    val planEmpty = state.lines.isEmpty()
+    val pinned = FuelingGaugeModel.pinGauges(LocalDensity.current.fontScale)
+    // Épinglées : collées à la barre du haut ; dans le défilement : un titre de section comme les autres.
+    val top = if (pinned) FuelDimens.targetGap else FuelDimens.sectionGap
+    Column(Modifier.fillMaxWidth().padding(top = top, bottom = FuelDimens.blockGap)) {
+        Text(
+            stringResource(R.string.fueling_gauges),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() }
+        )
+        Text(
+            stringResource(R.string.fueling_j_gauges_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = LocalFuelPalette.current.onSurfaceVariant
+        )
+        Spacer(Modifier.height(FuelDimens.blockGap))
+        if (pinned) {
+            FlowRow(
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                gauges.forEach { FuelingGauge(it, evaluation.parameters, planEmpty) }
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap)) {
+                gauges.forEach { FuelingGauge(it, evaluation.parameters, planEmpty) }
+            }
+        }
+    }
+}
+
+/**
+ * Jauge d'un nutriment (CA1) : prévu, cible, icône d'état et phrase (« Manque 500 mL »), lue d'un seul tenant :
+ * « Glucides, 0 g sur 90 g, Sous la cible, Manque 90 g ».
+ */
+@Composable
+private fun FuelingGauge(gauge: NutrientGauge, parameters: CompositionParameters, planEmpty: Boolean) {
+    val display = FuelingGaugeModel.display(gauge, parameters, planEmpty)
+    val (label, format, unitRes) = when (gauge.nutrient) {
+        Nutrient.CARBS -> Triple(R.string.gauge_carbs, R.string.gauge_value_g, R.string.fueling_j_unit_g)
+        Nutrient.WATER -> Triple(R.string.gauge_water, R.string.gauge_value_ml, R.string.fueling_j_unit_ml)
+        Nutrient.SODIUM -> Triple(R.string.gauge_sodium, R.string.gauge_value_mg, R.string.fueling_j_unit_mg)
+    }
+    val unit = stringResource(unitRes)
+    // BUG-101 : séparateur des milliers élargi, comme les chiffres du kit.
+    val gap = NutrientKit.widenThousands(display.gap.orEmpty())
+    val phrase = when (display.phrase) {
+        GaugePhrase.IN_TARGET -> stringResource(R.string.gauge_state_in_target)
+        GaugePhrase.MISSING -> stringResource(R.string.fueling_j_gauge_missing, gap, unit)
+        GaugePhrase.EXCESS -> stringResource(R.string.fueling_j_gauge_excess, gap, unit)
+        GaugePhrase.BELOW_WORD -> stringResource(R.string.gauge_state_below)
+        GaugePhrase.ABOVE_WORD -> stringResource(R.string.gauge_state_above)
+        GaugePhrase.BY_THIRST -> stringResource(R.string.gauge_by_thirst)
+    }
+    // Mot d'état d'avant J, tolérance comprise (« Dans la cible (± 10 %) »), gardé dans la description.
+    val tolerance = parameters.inRangeTolerance
+    val statusWord = when (gauge.status) {
+        GaugeStatus.BELOW -> stringResource(R.string.gauge_below)
+
+        GaugeStatus.IN_RANGE -> if (gauge.nutrient == Nutrient.SODIUM) {
+            stringResource(
+                R.string.gauge_in_range_sodium,
+                SessionFormat.number(parameters.sodiumLowerTolerance * PERCENT),
+                SessionFormat.number(tolerance * PERCENT)
+            )
+        } else {
+            stringResource(R.string.gauge_in_range)
+        }
+
+        GaugeStatus.ABOVE -> stringResource(R.string.gauge_above)
+
+        GaugeStatus.BY_THIRST -> stringResource(R.string.gauge_by_thirst)
+    }
+    val description = buildList {
+        add(stringResource(label))
+        add(stringResource(format, display.planned, display.target))
+        add(statusWord)
+        if (phrase != statusWord) add(phrase)
+    }.joinToString(", ")
+    ShapeGauge(
+        nutrient = gauge.nutrient,
+        realized = gauge.plannedTotal,
+        target = gauge.targetTotal,
+        state = display.state,
+        value = display.planned,
+        targetValue = display.target,
+        unit = unit,
+        statusText = phrase,
+        modifier = Modifier.clearAndSetSemantics { contentDescription = description }
+    )
+}
+
+/**
+ * « Ton plan » : propositions incomplètes, plan vide (`EmptyState`), lignes du plan avec leur compteur, puis
+ * « Proposer un plan » / « Réinitialiser » (ticket 046) en pied de liste et son aide.
+ */
+@Composable
+private fun PlanSection(
+    state: FuelingUiState,
+    onPropose: () -> Unit,
+    onReset: () -> Unit,
+    onAdjust: (String, Boolean) -> Unit
+) {
+    val resources = LocalResources.current
+    SectionHeader(R.string.fueling_plan)
+    if (state.issues.isNotEmpty()) {
+        InfoBlock(
+            variant = InfoBlockVariant.Warning,
+            title = stringResource(R.string.fueling_issues),
+            text = state.issues.joinToString("\n") { "• " + it.text(resources, state.parameters) },
+            modifier = Modifier.padding(bottom = FuelDimens.blockGap)
+        )
+    }
+    if (state.lines.isEmpty()) EmptyState(message = stringResource(R.string.fueling_j_plan_empty))
+    // Ticket 046 : plan proposé (même retouché) ⇒ « Réinitialiser », qui vide le plan sans confirmation.
+    val reset = state.showReset
+    val modelLines = state.modelLineKeys
+    val count = state.lines.size + 1
+    SegmentedGroup {
+        state.lines.forEachIndexed { index, line ->
+            PlanLineRow(line, SegmentPosition.of(index, count), onAdjust, isModel = line.key in modelLines)
+        }
+        SegmentedFooterAction(
+            text = stringResource(if (reset) R.string.fueling_reset else R.string.fueling_propose),
+            onClick = if (reset) onReset else onPropose,
+            icon = if (reset) R.drawable.ic_restart else null,
+            position = SegmentPosition.of(count - 1, count)
+        )
+    }
+    Text(
+        stringResource(if (reset) R.string.fueling_reset_help else R.string.fueling_propose_help),
+        style = MaterialTheme.typography.bodyMedium,
+        color = LocalFuelPalette.current.onSurfaceVariant,
+        modifier = Modifier.padding(top = FuelDimens.targetGap)
+    )
+}
+
+/** Ligne du plan : pastille à la forme du nutriment principal, nom, valeurs, compteur « − × n + » (CA4). */
+@Composable
+private fun PlanLineRow(
+    line: PlanItem,
+    position: SegmentPosition,
+    onAdjust: (String, Boolean) -> Unit,
+    isModel: Boolean
+) {
+    val palette = LocalFuelPalette.current
+    // Ticket 028, CA1 : une boisson s'affiche en volume (« 750 mL »), jamais « × 1,5 ».
+    val ml = line.drinkMl
+    val quantity = if (ml != null) {
+        stringResource(R.string.fueling_quantity_ml, SessionFormat.number(ml.toDouble()))
+    } else {
+        stringResource(R.string.fueling_quantity, SessionFormat.number(line.quantity, 2))
+    }
+    SegmentedContentItem(
+        position = position,
+        leading = { ProductIconBadge(line.snapshot, size = FuelDimens.nutrientBadgeSmall) },
+        trailing = {
+            QuantityStepper(
+                countText = quantity,
+                canDecrement = line.quantity > 0.0,
+                onDecrement = { onAdjust(line.key, false) },
+                onIncrement = { onAdjust(line.key, true) },
+                decrementDescription = stringResource(R.string.fueling_decrease, line.snapshot.name),
+                incrementDescription = stringResource(R.string.fueling_increase, line.snapshot.name)
+            )
+        }
+    ) {
+        Column {
+            Text(line.snapshot.name, style = MaterialTheme.typography.titleSmall)
+            // Ticket 029, CA4 : un modèle dans le plan (ancien plan) est signalé, sans bloquer.
+            if (isModel) {
+                Text(
+                    stringResource(R.string.fueling_model_line_warning),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.error
+                )
+            }
+            // Ticket 027, CA1 : valeurs par unité (deux produits de même nom restent distinguables), puis total.
+            Text(
+                productSummary(line.snapshot),
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.onSurfaceVariant
+            )
+            Text(
+                stringResource(
+                    R.string.fueling_line_values,
+                    SessionFormat.number(line.snapshot.carbsG * line.quantity)
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.onSurfaceVariant
+            )
+        }
+    }
+}
+
+/**
+ * Erreurs du moteur (enregistrement impossible) ou avertissements, ceux d'un produit précédés de son nom (revue 013,
+ * M6), en bloc sous le plan : il n'en déplace pas les lignes sous le doigt (M2).
+ */
+@Composable
+private fun WarningsBlock(state: FuelingUiState) {
+    val resources = LocalResources.current
+    if (state.planErrors.isNotEmpty()) {
+        InfoBlock(
+            variant = InfoBlockVariant.Safety,
+            title = stringResource(R.string.fueling_cannot_save),
+            text = state.planErrors.joinToString("\n") { "• " + it.text(resources, state.parameters) },
+            modifier = Modifier.padding(top = FuelDimens.blockGap)
+        )
+        return
+    }
+    val texts = warningTexts(state, resources)
+    if (texts.isEmpty()) return
+    InfoBlock(
+        variant = InfoBlockVariant.Warning,
+        title = stringResource(R.string.fueling_warnings_count, texts.size),
+        text = texts.joinToString("\n") { "• $it" },
+        modifier = Modifier.padding(top = FuelDimens.blockGap)
+    )
+}
+
+/** Avertissements du moteur sur le plan, sans doublon ; ceux d'un produit précédés de son nom. */
+private fun warningTexts(state: FuelingUiState, resources: Resources): List<String> {
+    val evaluation = state.evaluation ?: return emptyList()
+    val names = state.lines.associate { it.key to it.snapshot.name }
+    return (
+        evaluation.warnings.map { it.text(resources, state.parameters) } +
+            evaluation.itemWarnings.map { warning ->
+                val text = warning.code.text(resources, state.parameters)
+                names[warning.itemId]?.let { resources.getString(R.string.fueling_item_warning, it, text) } ?: text
+            }
+        ).distinct()
+}
+
+/**
+ * Action du bas (bouton géant) : « Enregistrer le plan » (chargement pendant l'enregistrement), ou « Horaires des
+ * prises » quand le plan est enregistré et inchangé (ticket 014). Au-dessus, un rappel d'une ligne des erreurs ou
+ * avertissements, visible pendant l'ajustement du plan (revue I2).
+ */
+@Composable
+private fun BottomAction(state: FuelingUiState, onSchedule: (() -> Unit)?, requestSave: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(FuelDimens.targetGap)) {
+        SaveReminder(state)
+        val scheduleAction = onSchedule.takeIf {
+            !state.hasUnsavedChanges && state.savedLines.isNotEmpty() && !state.saving
+        }
+        if (scheduleAction != null) {
+            FuelButton(
+                text = stringResource(R.string.fueling_open_schedule),
+                onClick = scheduleAction,
+                size = FuelButtonSize.Giant,
+                modifier = Modifier.fillMaxWidth()
+            )
+        } else {
+            FuelButton(
+                text = stringResource(R.string.fueling_save),
+                onClick = requestSave,
+                size = FuelButtonSize.Giant,
+                enabled = state.canSave,
+                loading = state.saving,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+/** Rappel d'une ligne (icône + phrase) : le détail est dans le bloc sous le plan. */
+@Composable
+private fun SaveReminder(state: FuelingUiState) {
+    val palette = LocalFuelPalette.current
+    val resources = LocalResources.current
+    val (icon, tint, text) = when {
+        state.planErrors.isNotEmpty() -> Triple(
+            R.drawable.ic_kit_error,
+            palette.error,
+            stringResource(R.string.fueling_j_reminder_errors)
+        )
+
+        else -> {
+            val count = warningTexts(state, resources).size
+            if (count == 0) return
+            Triple(
+                R.drawable.ic_kit_warning,
+                palette.belowTarget,
+                pluralStringResource(R.plurals.fueling_j_reminder_warnings, count, count)
+            )
+        }
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(FuelDimens.targetGap)
+    ) {
+        // Décorative : la phrase dit tout.
+        Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(FuelDimens.icon))
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = palette.onSurface)
+    }
 }
 
 /** Texte du message ponctuel (snackbar). */
@@ -397,132 +649,16 @@ private fun messageText(resources: Resources, message: FuelingMessage, count: In
         }.joinToString(" ")
     }
 
-/**
- * Rappel près du bouton « Enregistrer le plan » : erreurs du moteur (enregistrement impossible) ou avertissements,
- * ceux d'un produit précédés de son nom (revue 013, M6). Deux lignes au plus par avertissement.
- */
-@Composable
-private fun WarningsReminder(state: FuelingUiState) {
-    val resources = LocalResources.current
-    if (state.planErrors.isNotEmpty()) {
-        Text(
-            stringResource(R.string.fueling_cannot_save),
-            color = MaterialTheme.colorScheme.error,
-            style = MaterialTheme.typography.bodySmall
-        )
-        state.planErrors.forEach {
-            Text(
-                "• " + it.text(resources, state.parameters),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        return
-    }
-    val evaluation = state.evaluation ?: return
-    val names = state.lines.associate { it.key to it.snapshot.name }
-    val texts = evaluation.warnings.map { it.text(resources, state.parameters) } +
-        evaluation.itemWarnings.map { warning ->
-            val text = warning.code.text(resources, state.parameters)
-            names[warning.itemId]?.let { stringResource(R.string.fueling_item_warning, it, text) } ?: text
-        }
-    val distinct = texts.distinct()
-    if (distinct.isEmpty()) return
-    Text(
-        stringResource(R.string.fueling_warnings_count, distinct.size),
-        style = MaterialTheme.typography.labelLarge,
-        modifier = Modifier.semantics { heading() }
-    )
-    distinct.forEach {
-        Text("• $it", style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-/** Jauge : libellé, prévu / cible, barre, état en texte (pas seulement en couleur), lue d'un seul tenant. */
-@Composable
-private fun Gauge(gauge: NutrientGauge, parameters: CompositionParameters) {
-    val (label, format) = when (gauge.nutrient) {
-        Nutrient.CARBS -> R.string.gauge_carbs to R.string.gauge_value_g
-        Nutrient.WATER -> R.string.gauge_water to R.string.gauge_value_ml
-        Nutrient.SODIUM -> R.string.gauge_sodium to R.string.gauge_value_mg
-    }
-    val (statusText, color) = when (gauge.status) {
-        GaugeStatus.BELOW -> R.string.gauge_below to MaterialTheme.colorScheme.tertiary
-
-        GaugeStatus.IN_RANGE -> R.string.gauge_in_range to MaterialTheme.colorScheme.primary
-
-        GaugeStatus.ABOVE -> R.string.gauge_above to MaterialTheme.colorScheme.error
-
-        // BUG-082 : effort trop court pour une portion de boisson, état neutre (pas une alerte).
-        GaugeStatus.BY_THIRST -> R.string.gauge_by_thirst to MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    val labelText = stringResource(label)
-    // M5 : assez de décimales pour que la valeur affichée soit cohérente avec l'état écrit.
-    val tolerance = parameters.inRangeTolerance
-    // BUG-042 : zone du sodium élargie vers le bas (− 20 % / + 10 %).
-    val lowerTolerance = if (gauge.nutrient == Nutrient.SODIUM) parameters.sodiumLowerTolerance else tolerance
-    val decimals = gaugeDecimals(gauge.plannedTotal, gauge.targetTotal, gauge.status, tolerance, lowerTolerance)
-    val valueText = stringResource(
-        format,
-        // Arrondi au demi supérieur avant mise en forme, comme `gaugeDecimals` (NumberFormat arrondit au pair).
-        SessionFormat.number(
-            BigDecimal.valueOf(gauge.plannedTotal).setScale(decimals, RoundingMode.HALF_UP).toDouble(),
-            decimals
-        ),
-        SessionFormat.number(gauge.targetTotal)
-    )
-    val status = if (gauge.status == GaugeStatus.IN_RANGE && gauge.nutrient == Nutrient.SODIUM) {
-        stringResource(
-            R.string.gauge_in_range_sodium,
-            SessionFormat.number(lowerTolerance * PERCENT),
-            SessionFormat.number(tolerance * PERCENT)
-        )
-    } else {
-        stringResource(statusText)
-    }
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp)
-            .clearAndSetSemantics { contentDescription = "$labelText, $valueText, $status" }
-    ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(labelText, style = MaterialTheme.typography.bodyLarge)
-            Text(valueText, style = MaterialTheme.typography.bodyLarge)
-        }
-        LinearProgressIndicator(
-            progress = { (gauge.ratio ?: 0.0).coerceIn(0.0, 1.0).toFloat() },
-            color = color,
-            trackColor = MaterialTheme.colorScheme.surfaceVariant,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 4.dp)
-                .height(8.dp)
-        )
-        Text(status, color = color, style = MaterialTheme.typography.bodyMedium)
-    }
-}
-
 /** CA5 (ticket 029) : aucun produit à soi, la composition propose d'en créer un à partir des modèles. */
 @Composable
-private fun FirstProductCard(library: List<ProductEntity>, onCreateProduct: ((ProductType, ProductEntity?) -> Unit)?) {
+private fun FirstProduct(library: List<ProductEntity>, onCreateProduct: ((ProductType, ProductEntity?) -> Unit)?) {
     var choosing by rememberSaveable { mutableStateOf(false) }
-    Card(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        Column(Modifier.padding(16.dp)) {
-            Text(stringResource(R.string.fueling_no_own_product))
-            if (onCreateProduct != null) {
-                Button(
-                    onClick = { choosing = true },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp)
-                        .heightIn(min = 48.dp)
-                ) { Text(stringResource(R.string.fueling_create_first_product)) }
-            }
-        }
-    }
+    EmptyState(
+        message = stringResource(R.string.fueling_no_own_product),
+        icon = R.drawable.ic_add,
+        actionLabel = stringResource(R.string.fueling_create_first_product).takeIf { onCreateProduct != null },
+        onAction = { choosing = true }
+    )
     if (choosing && onCreateProduct != null) {
         ProductTypeDialog(
             products = library,
@@ -536,76 +672,23 @@ private fun FirstProductCard(library: List<ProductEntity>, onCreateProduct: ((Pr
 }
 
 @Composable
-private fun PlanLineRow(line: PlanItem, onAdjust: (String, Boolean) -> Unit, isModel: Boolean = false) {
-    // Ticket 028, CA1 : une boisson s'affiche en volume (« 750 mL »), jamais « × 1,5 ».
-    val ml = line.drinkMl
-    val quantity = if (ml != null) {
-        stringResource(R.string.fueling_quantity_ml, SessionFormat.number(ml.toDouble()))
-    } else {
-        stringResource(R.string.fueling_quantity, SessionFormat.number(line.quantity, 2))
-    }
-    val type = stringResource(line.snapshot.type.labelRes())
-    ListItem(
-        leadingContent = { ProductIconBadge(line.snapshot) },
-        overlineContent = { Text(type) },
-        headlineContent = { Text(line.snapshot.name) },
-        supportingContent = {
-            // Ticket 027, CA1 : valeurs par unité (deux produits de même nom restent distinguables), puis total.
-            Column {
-                // Ticket 029, CA4 : un modèle dans le plan (ancien plan) est signalé, sans bloquer.
-                if (isModel) {
-                    Text(stringResource(R.string.fueling_model_line_warning), color = MaterialTheme.colorScheme.error)
-                }
-                Text(productSummary(line.snapshot))
-                Text(
-                    stringResource(
-                        R.string.fueling_line_values,
-                        SessionFormat.number(line.snapshot.carbsG * line.quantity)
-                    )
-                )
-            }
-        },
-        trailingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                StepButton("−", stringResource(R.string.fueling_decrease, line.snapshot.name)) {
-                    onAdjust(line.key, false)
-                }
-                Text(quantity, style = MaterialTheme.typography.titleMedium)
-                StepButton("+", stringResource(R.string.fueling_increase, line.snapshot.name)) {
-                    onAdjust(line.key, true)
-                }
-            }
-        }
-    )
-    HorizontalDivider()
-}
-
-/** Bouton + / − de 48 dp, libellé complet pour TalkBack (« Ajouter Gel 25 g »). */
-@Composable
-private fun StepButton(symbol: String, description: String, onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = description }) {
-        Text(symbol, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-    }
-}
-
-@Composable
-private fun LibraryRow(product: ProductEntity, onAdd: (ProductEntity) -> Unit) {
+private fun LibraryRow(product: ProductEntity, position: SegmentPosition, onAdd: (ProductEntity) -> Unit) {
     val star = if (product.isFavorite) "★ " else ""
     val addLabel = stringResource(R.string.fueling_add_product, product.name)
-    ListItem(
-        leadingContent = { ProductIconBadge(product) },
-        headlineContent = { Text(star + product.name) },
-        supportingContent = {
-            Text(stringResource(product.type.labelRes()) + " · " + productSummary(product))
-        },
-        trailingContent = {
-            TextButton(
+    SegmentedItem(
+        title = star + product.name,
+        position = position,
+        subtitle = stringResource(product.type.labelRes()) + " · " + productSummary(product),
+        leading = { ProductIconBadge(product, size = FuelDimens.nutrientBadgeSmall) },
+        trailing = {
+            FuelButton(
+                text = stringResource(R.string.fueling_add),
                 onClick = { onAdd(product) },
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    // TalkBack lit « Ajouter Gel 25 g au plan » plutôt qu'un « Ajouter » ambigu.
-                    .semantics { contentDescription = addLabel }
-            ) { Text(stringResource(R.string.fueling_add)) }
+                variant = FuelButtonVariant.Tonal,
+                size = FuelButtonSize.Medium,
+                // Lu « Ajouter Gel 25 g au plan » plutôt qu'un « Ajouter » ambigu.
+                modifier = Modifier.semantics { contentDescription = addLabel }
+            )
         }
     )
 }
@@ -621,28 +704,24 @@ private fun TemplatesSection(
     var name by rememberSaveable { mutableStateOf("") }
     // M9 : le focus est retiré avant d'ouvrir un dialogue, sinon il revient au dernier champ (clavier rouvert).
     val focusManager = LocalFocusManager.current
-    Section(R.string.fueling_templates)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        OutlinedButton(
-            onClick = {
-                focusManager.clearFocus()
-                naming = true
-            },
-            enabled = state.lines.any { it.productId != null } && !state.saving,
-            modifier = Modifier
-                .weight(1f)
-                .heightIn(min = 48.dp)
-        ) { Text(stringResource(R.string.fueling_save_template)) }
-        OutlinedButton(
-            onClick = {
-                focusManager.clearFocus()
-                choosing = true
-            },
-            enabled = state.templates.isNotEmpty(),
-            modifier = Modifier
-                .weight(1f)
-                .heightIn(min = 48.dp)
-        ) { Text(stringResource(R.string.fueling_apply_template)) }
+    SectionHeader(R.string.fueling_templates)
+    SegmentedGroup {
+        TemplateRow(
+            title = R.string.fueling_save_template,
+            position = SegmentPosition.First,
+            enabled = state.lines.any { it.productId != null } && !state.saving
+        ) {
+            focusManager.clearFocus()
+            naming = true
+        }
+        TemplateRow(
+            title = R.string.fueling_apply_template,
+            position = SegmentPosition.Last,
+            enabled = state.templates.isNotEmpty()
+        ) {
+            focusManager.clearFocus()
+            choosing = true
+        }
     }
     if (naming) {
         AlertDialog(
@@ -661,7 +740,7 @@ private fun TemplatesSection(
                         Text(
                             stringResource(R.string.fueling_template_orphan_note),
                             style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(top = 8.dp)
+                            modifier = Modifier.padding(top = FuelDimens.targetGap)
                         )
                     }
                 }
@@ -696,7 +775,7 @@ private fun TemplatesSection(
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = FuelDimens.minTouchTarget)
                         ) {
                             Text(
                                 stringResource(
@@ -719,6 +798,24 @@ private fun TemplatesSection(
             }
         )
     }
+}
+
+/** Ligne cliquable de la section « Modèles », chevron décoratif. */
+@Composable
+private fun TemplateRow(@StringRes title: Int, position: SegmentPosition, enabled: Boolean, onClick: () -> Unit) {
+    SegmentedItem(
+        title = stringResource(title),
+        position = position,
+        enabled = enabled,
+        onClick = onClick,
+        trailing = {
+            Icon(
+                painterResource(R.drawable.ic_kit_chevron_right),
+                contentDescription = null,
+                modifier = Modifier.size(FuelDimens.icon)
+            )
+        }
+    )
 }
 
 private const val TEMPLATE_NAME_MAX = 40

@@ -48,6 +48,9 @@ import app.fuel.ui.theme.LocalFuelPalette
  * [floatingAction] (ticket 065) : action du bas flottante du kit J (`FloatingBottomAction` : dégradé de 32 dp, élévation,
  * au-dessus de l'encart système et du clavier) ; le contenu défilant s'arrête au-dessus d'elle. Si elle est donnée,
  * [bottomBar] est ignoré.
+ *
+ * [header] (ticket 066) : bloc posé sous la barre du haut, **hors du défilement** (il reste visible pendant que le
+ * contenu défile ; ex. les jauges du ravito). Marges latérales de l'écran appliquées.
  */
 @Composable
 fun SubScreen(
@@ -58,16 +61,19 @@ fun SubScreen(
     scrollState: ScrollState = rememberScrollState(),
     title: String? = null,
     floatingAction: (@Composable () -> Unit)? = null,
+    header: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
+    val barTitle = title ?: stringResource(titleRes)
+    val topBar: @Composable () -> Unit = { SubScreenTopBarWithHeader(barTitle, onBack, header) }
     if (floatingAction != null) {
-        FloatingSubScreen(title ?: stringResource(titleRes), onBack, snackbar, scrollState, floatingAction, content)
+        FloatingSubScreen(topBar, snackbar, scrollState, floatingAction, content)
         return
     }
     val dismissKeyboard = rememberDismissKeyboard()
     Scaffold(
         contentWindowInsets = WindowInsets(0),
-        topBar = { SubScreenTopBar(title ?: stringResource(titleRes), onBack) },
+        topBar = topBar,
         bottomBar = bottomBar,
         snackbarHost = { snackbar?.let { SnackbarHost(it) } }
     ) { padding ->
@@ -98,8 +104,7 @@ fun SubScreen(
  */
 @Composable
 private fun FloatingSubScreen(
-    title: String,
-    onBack: () -> Unit,
+    topBar: @Composable () -> Unit,
     snackbar: SnackbarHostState?,
     scrollState: ScrollState,
     action: @Composable () -> Unit,
@@ -108,7 +113,7 @@ private fun FloatingSubScreen(
     val dismissKeyboard = rememberDismissKeyboard()
     Scaffold(
         contentWindowInsets = WindowInsets(0),
-        topBar = { SubScreenTopBar(title, onBack) }
+        topBar = topBar
     ) { padding ->
         Surface(Modifier.padding(padding)) {
             FloatingBottomAction(action = action, modifier = Modifier.fillMaxSize()) { end ->
@@ -174,6 +179,21 @@ private fun SubScreenTopBar(title: String, onBack: () -> Unit) {
                     .padding(horizontal = FuelDimens.gridUnit, vertical = FuelDimens.gridUnit)
                     .semantics { heading() }
             )
+        }
+    }
+}
+
+/** Barre du haut, puis le bloc épinglé facultatif ([header], ticket 066), hors du défilement. */
+@Composable
+private fun SubScreenTopBarWithHeader(title: String, onBack: () -> Unit, header: (@Composable () -> Unit)?) {
+    if (header == null) {
+        SubScreenTopBar(title, onBack)
+        return
+    }
+    Surface(color = LocalFuelPalette.current.background, contentColor = LocalFuelPalette.current.onSurface) {
+        Column {
+            SubScreenTopBar(title, onBack)
+            Box(Modifier.fillMaxWidth().padding(horizontal = FuelDimens.screenMargin)) { header() }
         }
     }
 }

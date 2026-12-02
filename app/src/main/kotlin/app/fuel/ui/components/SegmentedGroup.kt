@@ -221,6 +221,33 @@ fun SegmentedItem(
 }
 
 /**
+ * Variante de [SegmentedItem] dont le texte est composé par l'écran ([text] : titre et plusieurs lignes de détail,
+ * ex. une ligne du plan du ravito, ticket 066). Même surface, mêmes marges, même règle de l'élément de fin (il passe
+ * sous le texte s'il ne lui laisse pas 96 dp).
+ */
+@Composable
+fun SegmentedContentItem(
+    position: SegmentPosition,
+    modifier: Modifier = Modifier,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    onClick: (() -> Unit)? = null,
+    enabled: Boolean = true,
+    text: @Composable () -> Unit
+) {
+    SegmentSurface(position = position, modifier = modifier, enabled = enabled, onClick = onClick) {
+        SegmentRow(
+            leading = leading,
+            trailing = trailing,
+            modifier = Modifier
+                .heightIn(min = FuelDimens.listItemMin)
+                .padding(horizontal = FuelDimens.blockPadding, vertical = GapLarge),
+            text = text
+        )
+    }
+}
+
+/**
  * Pied d'action tonal d'un groupe connecté (« Proposer un plan », §2) : dernière surface, libellé et icône centrés,
  * rôle bouton, hauteur ≥ 56 dp.
  */
