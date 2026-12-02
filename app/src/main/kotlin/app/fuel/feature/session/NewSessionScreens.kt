@@ -401,7 +401,9 @@ private fun FormFields(
         modifier = Modifier.fillMaxWidth(),
         keyboardType = KeyboardType.Text,
         // Séance Intervals.icu sans heure : départ par défaut affiché (BUG-033 CA1).
-        help = stringResource(R.string.session_start_time_defaulted).takeIf { form.startTimeDefaulted }
+        help = stringResource(
+            if (form.startTimeAsked) R.string.session_start_time_asked else R.string.session_start_time_defaulted
+        ).takeIf { form.startTimeDefaulted }
     )
 
     SectionHeader(stringResource(R.string.session_duration))

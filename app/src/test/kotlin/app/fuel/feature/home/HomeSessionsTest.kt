@@ -366,6 +366,26 @@ class HomeSessionsTest {
     }
 
     @Test
+    fun `BUG-160 offline the detail says offline with a retry, not unknown`() {
+        var retries = 0
+        composeRule.setContent {
+            FuelTheme {
+                IntervalsWorkoutDetailScreen(
+                    IntervalsDetailUi(null, loading = false, error = UpcomingError.OFFLINE),
+                    today,
+                    onBack = {},
+                    onAction = {},
+                    onRetry = { retries++ }
+                )
+            }
+        }
+        composeRule.onNodeWithText(text(R.string.upcoming_offline_empty)).assertExists()
+        composeRule.onNodeWithText(text(R.string.intervals_detail_not_found)).assertDoesNotExist()
+        composeRule.onNodeWithText(text(R.string.upcoming_retry)).assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(1, retries)
+    }
+
+    @Test
     fun `the hero of an Intervals icu session not planned yet uses the cyan pill`() {
         composeRule.setContent {
             FuelTheme {

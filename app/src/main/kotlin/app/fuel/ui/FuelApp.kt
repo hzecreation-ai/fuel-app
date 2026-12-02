@@ -100,7 +100,6 @@ import app.fuel.feature.settings.SettingsScreen
 import app.fuel.feature.settings.WatchHelpScreen
 import app.fuel.feature.settings.openAppNotificationSettings
 import app.fuel.feature.settings.rememberSettingsMenuValues
-import app.fuel.network.intervals.PlannedWorkoutMapper
 import app.fuel.reminders.ReminderNotifications
 import app.fuel.reminders.StartResult
 import app.fuel.ui.components.FloatingNavBar
@@ -396,13 +395,13 @@ fun MainScaffold() {
                             durationMinutes = entry.arguments?.getInt(ARG_DURATION)?.takeIf { it > 0 }
                         )
                     } ?: entry.arguments?.getLong(ARG_DAY)?.takeIf { it != NO_DAY }?.let { day ->
-                        // Ticket 082 : « Planifier ce jour-là », départ ce jour-là à l'heure par défaut (BUG-033).
+                        // Ticket 082 / BUG-159 : « Planifier ce jour-là », le jour choisi seul ; l'heure est à saisir.
                         SessionPrefill(
                             startAtMillis = LocalDate.ofEpochDay(day)
-                                .atTime(PlannedWorkoutMapper.DEFAULT_START_TIME)
-                                .atZone(container.clock.zone)
+                                .atStartOfDay(container.clock.zone)
                                 .toInstant()
-                                .toEpochMilli()
+                                .toEpochMilli(),
+                            askStartTime = true
                         )
                     }
                     val viewModel: NewSessionViewModel = viewModel(
@@ -661,7 +660,10 @@ fun MainScaffold() {
                         ui = ui,
                         today = LocalDate.now(container.clock),
                         onBack = { navController.popBackStack() },
-                        onAction = { item -> navController.navigate(upcomingRoute(item)) }
+                        onAction = { item -> navController.navigate(upcomingRoute(item)) },
+                        // BUG-160 : hors ligne, « Réessayer » redemande le mois ; clé refusée, « Vérifier la clé ».
+                        onRetry = viewModel::retry,
+                        onConnect = { navController.navigate(SETTINGS_INTERVALS_ROUTE) }
                     )
                 }
                 composable(
@@ -913,7 +915,7 @@ private const val ARG_DURATION = "duration"
 private const val NO_TEMPLATE = -1L
 private const val ARG_INTERVALS = "intervals"
 
-/** Ticket 082 : « Planifier ce jour-là » (jour en epoch day), départ pré-rempli ce jour-là à l'heure par défaut. */
+/** Ticket 082 : « Planifier ce jour-là » (jour en epoch day), jour pré-rempli, heure à saisir (BUG-159). */
 private const val ARG_DAY = "day"
 private const val NO_DAY = Long.MIN_VALUE
 private const val NEW_SESSION_ROUTE =

@@ -195,6 +195,8 @@ class UpcomingWorkoutsRepository(
 
             is NetworkResult.Failure -> {
                 val error = UpcomingError.of(result.error)
+                // BUG-160 : un échec ne compte pas comme mois « déjà demandé » : le prochain affichage réessaie.
+                synchronized(monthsInFlight) { monthAttempts.remove(month) }
                 if (error == UpcomingError.UNAUTHORIZED) {
                     // Clé refusée : plus aucune séance d'un compte qui n'est plus accessible (comme la semaine).
                     _months.value = emptyMap()

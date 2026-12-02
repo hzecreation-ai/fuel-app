@@ -68,7 +68,12 @@ data class SessionPrefill(
     val plannedWorkJoules: Double? = null,
     val origin: SessionOriginInfo = SessionOriginInfo(),
     /** Heure de [startAtMillis] mise par défaut (événement sans heure, BUG-033) : à signaler. */
-    val startTimeDefaulted: Boolean = false
+    val startTimeDefaulted: Boolean = false,
+    /**
+     * BUG-159 : « Planifier ce jour-là » (082) : seul le jour de [startAtMillis] compte, l'heure est à saisir (champ
+     * vide, « obligatoire » tant qu'il l'est), comme une séance Intervals.icu sans heure (BUG-154), avec sa propre aide.
+     */
+    val askStartTime: Boolean = false
 )
 
 /**
@@ -116,7 +121,9 @@ data class SessionForm(
      * pré-remplissage (vide depuis BUG-154, l'heure est demandée) ; l'aide reste affichée tant que [startTimeText]
      * le garde.
      */
-    val defaultedStartTimeText: String? = null
+    val defaultedStartTimeText: String? = null,
+    /** BUG-159 : heure demandée pour un jour choisi sur l'accueil (aide « Indique ton heure de départ. »). */
+    val startTimeAsked: Boolean = false
 ) {
     /** Heure de départ toujours à saisir (séance Intervals.icu à date seule, BUG-154). */
     val startTimeDefaulted: Boolean
@@ -390,7 +397,10 @@ data class SessionForm(
                 )
                 // BUG-154 (décision du porteur, 02/12/2026) : date seule ⇒ champ heure vide, l'heure est demandée
                 // (une heure inventée fausserait la météo et les horaires) ; 00:00 reste une vraie heure.
-                if (prefill.startTimeDefaulted && askUnknownTime) {
+                if (prefill.askStartTime) {
+                    // BUG-159 : jour choisi sur l'accueil, aucune heure inventée.
+                    form = form.copy(startTimeText = "", defaultedStartTimeText = "", startTimeAsked = true)
+                } else if (prefill.startTimeDefaulted && askUnknownTime) {
                     form = form.copy(startTimeText = "", defaultedStartTimeText = "")
                 } else if (prefill.startTimeDefaulted) {
                     form = form.copy(defaultedStartTimeText = form.startTimeText)

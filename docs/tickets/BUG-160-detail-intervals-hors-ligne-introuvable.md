@@ -1,6 +1,6 @@
 # BUG-160 — Détail Intervals.icu hors ligne : « Séance introuvable… déplacée ou supprimée » au lieu de « hors ligne »
 
-- **Statut** : à trier — trouvé à la revue + QA du 082 (02/12/2026)
+- **Statut** : corrigé (02/12/2026) — trouvé à la revue + QA du 082
 - **Gravité** : mineure (message trompeur, aucune donnée perdue)
 - **Lié à** : 082 (CA8, question ouverte 3), 022 (bandeau hors ligne, « Réessayer »)
 
@@ -20,3 +20,8 @@ Le message du 022 hors ligne (« Pas de connexion… ») ou du service, avec « 
 
 ## Piste
 Exposer `months[mois].error` dans `IntervalsDetailUi` (ex. `error: UpcomingError?`), afficher `UpcomingErrorBanner`/message et un bouton qui appelle `loadMonth(mois, force = true)`. Test JVM : `MockIntervals` avec `UnknownHostException`, détail ouvert avec une date ⇒ erreur hors ligne, pas « introuvable ».
+
+## Correction (développeur, 02/12/2026)
+- `IntervalsDetailUi.error` : si le mois de la séance n'a jamais été reçu et que son chargement a échoué (hors ligne, délai, service), ou si la clé est refusée, le détail affiche le bandeau d'erreur habituel du 022 (`UpcomingErrorBanner` : « Hors ligne — impossible de charger les séances. », « Intervals.icu ne répond pas. » ou « Clé Intervals.icu refusée. ») avec « Réessayer » (`IntervalsDetailViewModel.retry()` : `loadMonth(mois, force = true)`) ou « Vérifier la clé » (Réglages › Intervals.icu). « Séance introuvable… » est réservé à un mois bien reçu sans cet événement (ou sans clé / sans date).
+- `UpcomingWorkoutsRepository.loadMonth` : un échec n'est plus compté comme mois « déjà demandé » (plus de blocage de 15 min) ; le mois déjà reçu reste affiché avec l'erreur.
+- Tests : `HomeMonthLoadingTest` (hors ligne ⇒ erreur `OFFLINE` sans « introuvable », puis « Réessayer » en ligne ⇒ séance trouvée ; mois reçu sans l'événement ⇒ introuvable sans erreur), `HomeSessionsTest` (bandeau hors ligne et « Réessayer » ≥ 48 dp).

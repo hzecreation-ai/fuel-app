@@ -233,4 +233,45 @@ class HomeMonthLoadingTest {
             collector.cancel()
         }
     }
+
+    @Test
+    fun `BUG-160 offline, the detail of a session of a month not loaded says offline and retries, not unknown`() {
+        runBlocking { intervals.connect() }
+        intervals.handler = { throw UnknownHostException("offline") }
+        val detail = viewModels.track(
+            IntervalsDetailViewModel("93000001", LocalDate.of(2026, 11, 3), repository, sessions, profiles)
+        )
+        val collector = viewModels.launchInBackground { detail.state.collect {} }
+        try {
+            waitFor { !detail.state.value.loading }
+            assertEquals(UpcomingError.OFFLINE, detail.state.value.error)
+            assertNull(detail.state.value.item)
+
+            // De retour en ligne : « Réessayer » redemande le mois et trouve la séance.
+            intervals.handler = { json(monthJson) }
+            detail.retry()
+            waitFor { detail.state.value.item != null }
+            assertNull(detail.state.value.error)
+            assertEquals("Seuil passé", detail.state.value.item!!.workout.name)
+        } finally {
+            collector.cancel()
+        }
+    }
+
+    @Test
+    fun `BUG-160 a month received without the session says unknown, without error`() {
+        runBlocking { intervals.connect() }
+        intervals.handler = { json(monthJson) }
+        val detail = viewModels.track(
+            IntervalsDetailViewModel("99999999", LocalDate.of(2026, 11, 3), repository, sessions, profiles)
+        )
+        val collector = viewModels.launchInBackground { detail.state.collect {} }
+        try {
+            waitFor { !detail.state.value.loading }
+            assertNull(detail.state.value.error)
+            assertNull(detail.state.value.item)
+        } finally {
+            collector.cancel()
+        }
+    }
 }

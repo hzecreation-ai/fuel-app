@@ -82,8 +82,14 @@ import kotlinx.coroutines.launch
  *
  * @property item la séance et son lien avec l'appli (enregistrée, terminée) ; `null` : pas (encore) trouvée.
  * @property loading recherche en cours (mois de la séance chargé à la demande).
+ * @property error BUG-160 : le mois de la séance n'a pas pu être chargé (hors ligne, service, clé refusée) : message
+ *   de l'erreur et « Réessayer », jamais « introuvable » (réservé à un mois reçu sans cet événement).
  */
-data class IntervalsDetailUi(val item: UpcomingItem? = null, val loading: Boolean = true)
+data class IntervalsDetailUi(
+    val item: UpcomingItem? = null,
+    val loading: Boolean = true,
+    val error: UpcomingError? = null
+)
 
 /**
  * Détail d'une séance Intervals.icu (ticket 082) : lue dans le cache mémoire des séances (semaine ou mois déjà
@@ -102,15 +108,28 @@ class IntervalsDetailViewModel(
     }
 
     val state: StateFlow<IntervalsDetailUi> = combine(
+        repository.connected,
         repository.state,
         repository.months,
         linked,
         profileRepository?.profile ?: flowOf(UserProfile())
-    ) { _, months, session, profile ->
+    ) { connected, week, months, session, profile ->
         val workout = repository.find(eventId)
         if (workout == null) {
             val month = date?.let { months[YearMonth.from(it)] }
-            IntervalsDetailUi(loading = date != null && (month == null || month.loading))
+            when {
+                // Clé refusée : les mois sont vidés, l'erreur est portée par la semaine.
+                week.error == UpcomingError.UNAUTHORIZED -> IntervalsDetailUi(loading = false, error = week.error)
+
+                !connected || date == null -> IntervalsDetailUi(loading = false)
+
+                month == null || month.loading -> IntervalsDetailUi(loading = true)
+
+                // BUG-160 : mois jamais reçu (hors ligne, service) : l'erreur, pas « introuvable ».
+                month.workouts == null && month.error != null -> IntervalsDetailUi(loading = false, error = month.error)
+
+                else -> IntervalsDetailUi(loading = false)
+            }
         } else {
             IntervalsDetailUi(
                 UpcomingItem(workout, session?.id, workout.needsInput(profile), session?.status == SessionStatus.DONE),
@@ -123,6 +142,12 @@ class IntervalsDetailViewModel(
         if (repository.find(eventId) == null && date != null) {
             viewModelScope.launch { repository.loadMonth(YearMonth.from(date)) }
         }
+    }
+
+    /** BUG-160 : « Réessayer » : le mois de la séance est redemandé, même s'il vient de l'être. */
+    fun retry() {
+        val day = date ?: return
+        viewModelScope.launch { repository.loadMonth(YearMonth.from(day), force = true) }
     }
 
     private companion object {
@@ -161,7 +186,9 @@ fun IntervalsWorkoutDetailScreen(
     ui: IntervalsDetailUi,
     today: LocalDate,
     onBack: () -> Unit,
-    onAction: (UpcomingItem) -> Unit
+    onAction: (UpcomingItem) -> Unit,
+    onRetry: () -> Unit = {},
+    onConnect: () -> Unit = {}
 ) {
     val item = ui.item
     val actionLabel = item?.let { actionLabel(it, today) }
@@ -183,6 +210,13 @@ fun IntervalsWorkoutDetailScreen(
     ) {
         when {
             item != null -> DetailContent(item, today)
+
+            // BUG-160 : hors ligne (ou service, clé refusée), message habituel du 022 et « Réessayer ».
+            ui.error != null -> UpcomingErrorBanner(
+                UpcomingUi(available = true, connected = true, error = ui.error),
+                onConnect = onConnect,
+                onRetry = onRetry
+            )
 
             ui.loading -> {
                 val label = stringResource(R.string.intervals_detail_loading)

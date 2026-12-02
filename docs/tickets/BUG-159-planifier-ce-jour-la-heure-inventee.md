@@ -1,6 +1,6 @@
 # BUG-159 — « Planifier ce jour-là » pré-remplit 09:00 : départ déjà passé pour aujourd'hui, heure inventée sinon
 
-- **Statut** : à trier — trouvé à la revue + QA du 082 (02/12/2026), décision PO pour le point 2
+- **Statut** : corrigé (02/12/2026) — trouvé à la revue + QA du 082 ; décision du chef de projet (délégation du porteur) : option (b)
 - **Gravité** : mineure (la séance reste modifiable avant « Calculer », mais la météo prévue et les rappels portent sur une heure fausse si le sportif ne la voit pas)
 - **Lié à** : 082 (« Planifier ce jour-là »), BUG-033 (09:00 par défaut), BUG-154 (heure inventée = météo et horaires faux), formulaire initial (prochain quart d'heure)
 
@@ -27,3 +27,10 @@ Départ 09:00 dans tous les cas, y compris aujourd'hui à 15:00.
 
 ## Piste
 Dans `onPlanDay`, ne passer `day` que pour un jour postérieur à aujourd'hui (aujourd'hui ⇒ `NEW_SESSION_BASE`), ou faire porter la règle par `SessionForm.prefilled` (testable en JVM, à préférer). Aucun test ne couvre la route aujourd'hui (logique dans `MainScaffold`).
+
+## Correction (développeur, 02/12/2026)
+- Décision : option (b), cohérente avec BUG-154 : le **jour** choisi est pré-rempli, l'heure reste **vide**, aucune heure inventée (aujourd'hui comme un autre jour).
+- `SessionPrefill.askStartTime` (nouveau) : `SessionForm.prefilled` garde le jour (aujourd'hui, demain ou date précise) et laisse le champ heure vide (`defaultedStartTimeText = ""`, mécanisme de BUG-154) avec `startTimeAsked` ; « Calculer » signale « obligatoire » tant qu'il est vide (`FieldIssue.REQUIRED`, règle existante).
+- Aide propre sous le champ : « Indique ton heure de départ. » (`session_start_time_asked`, `strings_home_calendar.xml`) au lieu de « Heure non précisée dans Intervals.icu… » ; elle disparaît dès qu'une heure est saisie.
+- `FuelApp.kt` : l'argument `day` donne le début du jour et `askStartTime = true` (plus de `PlannedWorkoutMapper.DEFAULT_START_TIME`).
+- Test JVM : `SessionFormPlanDayTest` (aujourd'hui à 15:07 : jour gardé, heure vide, « obligatoire » ; demain ; date précise ; heure saisie valide).
