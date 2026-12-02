@@ -118,7 +118,7 @@ enum class TopLevelDestination(
     @StringRes val titleRes: Int,
     @DrawableRes val iconRes: Int
 ) {
-    HOME("home", R.string.tab_home, R.string.home_title, R.drawable.ic_tab_home),
+    HOME("home", R.string.tab_home, R.string.tab_home, R.drawable.ic_tab_home),
     HISTORY("history", R.string.tab_history, R.string.history_title, R.drawable.ic_tab_history),
     PRODUCTS("products", R.string.tab_products, R.string.products_title, R.drawable.ic_tab_products),
     SETTINGS("settings", R.string.tab_settings, R.string.settings_title, R.drawable.ic_tab_settings)
@@ -241,6 +241,8 @@ fun MainScaffold() {
                                     // Ticket 040 : « lecture » d'une carte prête (plan et horaires enregistrés) ⇒ écran Séance
                                     // en cours en mode « prête », sans rien démarrer (décision du porteur du 30/11).
                                     onStartSession = { id -> navController.navigate(liveRoute(id)) },
+                                    // Ticket 063 : action de l'état vide du bloc héros (« Rien de prévu. On planifie ? »).
+                                    onNewSession = { navController.navigate(NEW_SESSION_BASE) },
                                     templates = templates,
                                     // RAV-2 CA3 : séance pré-remplie (sport, durée) ; le modèle remplit ensuite le plan.
                                     onNewSessionFromTemplate = { template ->

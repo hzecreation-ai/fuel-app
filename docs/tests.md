@@ -2336,6 +2336,38 @@ Tests retirés ou réécrits (raison vérifiée) : les tests du bouton « Nouvel
 - Élément de liste racine amené au plus juste (`performScrollTo`, accessibilité) : il peut finir sous la barre ; sans effet au doigt (hypothèse de la fiche, acceptée).
 - Intégration du 058 (`FloatingBottomAction` dans l'emplacement `bottomBar` de `SubScreen`) : `FloatingBottomAction` applique `navigationBars ∪ ime` alors que `MainScaffold` consomme déjà les encarts et que le contenu de `SubScreen` applique `imePadding` : à vérifier au ticket qui les branche (double marge clavier possible).
 
+## 56. Accueil J (1/2) : titre en phrase et bloc héros (063) — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `9808d54` de `feature/063-accueil-titre-et-bloc-heros` (PR #82). Stratégie : modèle pur `HomeHeadlineModel` en JVM (cas limites de minuit, changements d'heure, hors ligne, chargement, fusion appli / Intervals.icu) ; haut de l'accueil sous Robolectric à 360 dp avec rendu natif du texte (`GraphicsMode.NATIVE`) : mots coupés, textes rognés (ligne en « … », fin non affichée, ligne plus large que le texte), cibles ≥ 48 dp en zone tactile réelle, hors écran, pour 7 variantes × clair / sombre × 100 % / 200 % ; contrastes calculés sur les palettes.
+
+Tests modifiés par le développeur (raison vérifiée) : `home_title` remplacé par l'étiquette stable `HomeTestTags.HEADLINE` (`waitForHome()`), carte « Séance en cours » remplacée par le bandeau (description « Ouvrir la séance en cours : … » gardée, durée écoulée et pause vérifiées), `AccessibilityAuditTest` passe par « Voir le plan » puis « Horaires des prises ». Aucun test retiré, aucun comportement perdu : reprise de la séance en cours, démarrage (040), suppression avec confirmation (023), séance Intervals.icu non enregistrée (calcul direct, 022). Les anciens tests de cartes (`HomePlannedCard*`, `PlannedStepButtons*`) portent désormais sur les séances **hors héros** (départ en 1970 : jamais au héros, D2), toujours affichées en carte jusqu'au 064. Q-LS16 et Q-ST08 (§ plus haut) parlent de la « carte Séance en cours » : c'est le bandeau ambre depuis le 063.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-063-1 | CA1 : jour, heure, sport, durée ; aujourd'hui, demain, jour de la semaine, date, chaque sport, sport inconnu, deux séances le même jour, en cours, aucune ; minuit, changements d'heure | `HomeHeadlineModelTest` (dév., 20 cas), `HomeHeroBlockTest` | OK |
+| Q-063-2 | R1 à R6 (décisions du PO) | `HomeHeadlineModelTest` (dév.) | OK |
+| Q-063-3 | Minuit pile (23:59:59.999 → 00:00) ; J+7 « Mardi 8 déc. » / « mardi 8 déc. » et compte en jours ; départ à la minute même ⇒ « C'est l'heure » (`Late(0)`) ; nuit du passage à l'heure d'hiver : séance du 26/10 à 00:30 vue le 25 à 23:45 ⇒ « Demain », « dans 45 min » | `HomeHeadlineModelQaTest` (QA) | OK |
+| Q-063-4 | Hors ligne / en erreur : la dernière liste Intervals.icu nourrit le héros ; « chargement » seulement si aucune séance de l'appli, connecté et première liste en cours (pas au rafraîchissement, pas sans clé) | `HomeHeadlineModelQaTest` (QA) | OK |
+| Q-063-5 | Séance en pause prioritaire sur une séance Intervals.icu due et une séance de l'appli, sans ligne « Et 1 autre » ; autres séances du jour : appli + Intervals.icu mélangées, séance Intervals.icu liée comptée une fois ; séance `DONE` jamais candidate ; séance de 23:00 à 02:00 : au héros jusqu'à minuit seulement (D2 « jamais un jour passé ») | `HomeHeadlineModelQaTest` (QA) | OK |
+| Q-063-6 | Séance Intervals.icu **sans heure** (09:00 par défaut) : compte à rebours et « Prévue il y a 30 min » calculés sur 09:00, sortie du héros à 10:00 | test jetable sur `HomeHeadlineModel` | **BUG-115** |
+| Q-063-7 | CA2 : trois besoins dans leur forme, mot dessous, unité plus petite ; en lignes à 200 % | `HomeHeroBlockTest`, captures | OK |
+| Q-063-8 | CA3 : paire selon l'étape (ravito, horaires, prête ; horaires à recalculer ⇒ « Caler les horaires » + pastille jaune) ; tests du 047 verts | `HomeHeroBlockTest`, `PlannedStepButtonsTest` | OK |
+| Q-063-9 | CA4 : menu « ⋮ » 48 dp, « Modifier la séance » et « Supprimer » ; confirmation de suppression ; à 200 % le menu s'ouvre, entrées ≥ 48 dp et entières | `HomeHeroBlockTest`, `HomeHeroQaTest` (QA) | OK |
+| Q-063-10 | CA5 : bandeau ambre « Séance en cours · 1:12 » / « Séance en pause · 1:00 » (hors pauses), « Reprendre » ouvre la séance | `HomeLiveCardTest`, `HomeStartFlowQaTest` | OK |
+| Q-063-11 | CA6 : 360 dp, police 100 % et 200 %, clair et sombre, variantes prête, ravito, horaires à recalculer, Intervals.icu à compléter (nom long, sport inconnu), en pause (nom long), aucune séance, trail 10 h 30 + « Et 2 autres séances samedi » : aucun mot coupé, aucun texte rogné, cibles ≥ 48 dp, rien hors écran (titre, héros, bandeau) | `HomeHeroQaTest` (QA) | OK |
+| Q-063-12 | Contrastes AA clair / sombre : titre (`accentText`, `onSurface` sur fond), « Et 1 autre séance », sous-titre sur carte et sur le haut du dégradé sombre, bandeau ambre, « Supprimer » du menu ; icône du sport ≥ 3:1 | `HomeHeroQaTest` (QA) | OK |
+| Q-063-13 | CA7 : `HomeViewModel` : une ligne (`intakeCount` = taille des prises déjà lues avec la séance, aucune requête de plus) ; aucun dépôt touché ; garde-fou 061 vert, exception `PlanPreview.kt` retirée | lecture, `VisualTokensGuardTest` | OK |
+| Q-063-14 | `FuelApp.kt` : deux changements (titre de l'onglet Accueil sur `tab_home`, champ `titleRes` jamais lu ; `onNewSession` de l'état vide) | lecture | OK |
+| Q-063-15 | Kit : `ActionPair` (descriptions facultatives, libellé toujours trouvable), `SegmentedBlock` + `SegmentTone.Ravito` | `KitHomeHeroTest` (dév.) | OK |
+| Q-063-16 | Fusion d'essai avec 065 (PR #81) : **aucun conflit textuel** mais deux `SegmentedBlock` (065 vers la ligne 152, 063 vers la ligne 209) ; la fusion compile (surcharges) ; les 3 appels du 065 sont compatibles avec la version du 063 (sur-ensemble, `tone = Card` par défaut = même surface) | git, `:app:compileDebugKotlin`, fusion annulée | à faire à la fusion : **supprimer la version du 065** |
+| Q-063-17 | Prescrire, pas contrôler ; tutoiement ; pas de jugement (« Prévue il y a… », fait) ; aucune mention d'IA | lecture | OK |
+| Q-063-18 | Lint : 4 nouvelles `UnusedResources` (`home_live_title`, `home_live_running`, `home_live_paused`, `home_live_open` dans `strings_live.xml`, fichier du 067) | lint | à retirer au 080 (noté dans la fiche du dév.) |
+| Q-063-19 | `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` | Gradle | OK (appli 1 300 tests, 69 ignorés ; données 158 ; moteur 439 ; 0 échec) |
+
+### 56.1 Non vérifié, à suivre
+- S25 : lecture en plein soleil du bloc héros et du bandeau ambre ; minute qui avance (compte à rebours) écran ouvert ; menu « ⋮ » au doigt ; « Reprendre » après une vraie séance ; accord du porteur à noter dans la fiche.
+- 064 : vignette Intervals.icu « À compléter » rognée (« … ») à 200 % sur 360 dp dans « Séances à venir » (préexistant, hors 063) ; la vignette de la séance du héros reste aussi dans le bandeau.
+
 ## 57. Résultat et détail du calcul (065) — revue et QA
 
 Revue + QA du 02/12/2026 (une seule passe), tête `3c3b2cb` de `feature/065-resultat-et-detail-du-calcul` (PR #81). Stratégie : relecture du diff contre `integration/024-etape2`, comparaison ligne à ligne du commit de déplacement, tests Compose sur 360 × 780 dp, rendu natif du texte (`GraphicsMode.NATIVE`) pour les cas limites (16 h, 42 °C, 90 % d'humidité, sueur forte, 110 kg, nom de séance Intervals.icu de 85 caractères), police à 100 % et 200 %, clair et sombre.

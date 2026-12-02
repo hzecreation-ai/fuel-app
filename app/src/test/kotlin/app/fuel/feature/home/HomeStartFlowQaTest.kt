@@ -110,7 +110,7 @@ class HomeStartFlowQaTest {
         back()
         waitUntil { composeRule.onAllNodes(playButton).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(SessionStatus.PLANNED, status(id))
-        assertEquals(0, composeRule.onAllNodesWithText(text(R.string.home_live_title)).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText(text(R.string.home_hero_resume)).fetchSemanticsNodes().size)
     }
 
     @Test
@@ -137,9 +137,9 @@ class HomeStartFlowQaTest {
         assertEquals(0, composeRule.onAllNodes(startButton).fetchSemanticsNodes().size)
         assertEquals(4, runBlocking { sessions.getDetails(id)!!.intakes }.size)
 
-        // Retour : accueil, avec la carte « Séance en cours » et sans ▶.
+        // Retour : accueil, avec le bandeau « Séance en cours » (« Reprendre », ticket 063) et sans ▶.
         back()
-        waitForText(text(R.string.home_live_title))
+        waitForText(text(R.string.home_hero_resume))
         assertEquals(0, composeRule.onAllNodes(playButton).fetchSemanticsNodes().size)
     }
 

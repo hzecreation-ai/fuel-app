@@ -1,6 +1,6 @@
 # Ticket 063 — Accueil J (1/2) : titre en phrase et bloc héros de la prochaine séance
 
-- **Statut** : à faire
+- **Statut** : revue + QA favorables (02/12/2026), en attente du S25 et de l'accord du porteur
 - **Taille** : L (le plus gros écran ; découpé en deux tickets, celui-ci porte le haut de l'accueil)
 - **Dépendances** : 058, 059, 062
 - **Réf.** : ticket 024 (Q3 : titre en phrase retenu) ; `docs/design/024-j-specs.md` §2 (`HomeHeadline`, `HeroBlock`, `NutrientBadge`, `StatusPill`, `ActionPair`), §3.2 ; planche 1 écrans 1 et 4 ; tickets 015, 022, 023, 025, 040, 043, 045, 047
@@ -83,3 +83,59 @@ Décision déléguée par le porteur (question 3 des spécifications J, partie �
 ## Captures et validation du porteur
 - Captures avant / après, clair et sombre, 100 % et 200 % : accueil avec séance prête, ravito à faire, horaires à faire, séance Intervals.icu non enregistrée, séance en cours, aucune séance → `docs/captures/063-*.png` (`HomeCaptureTest`, `HomeRedesignCaptureTest` à compléter).
 - Installation sur le S25 ; accord du porteur noté ici avant le merge.
+
+## Réalisation (développeur, 02/12/2026)
+
+### Fait
+- `feature/home/HomeHeadlineModel.kt` (nouveau, pur) : choix de la séance du héros selon D1 et D2 (séance en cours prioritaire ; séances `PLANNED` de l'appli et séances Intervals.icu non liées, datées, non terminées ; fin prévue pas passée, durée inconnue = 60 min ; jamais un jour passé ; à heure égale l'appli puis la plus petite id ; « chargement » seulement si aucune séance de l'appli n'est candidate et que la première liste Intervals.icu arrive), titre structuré selon D3 (jours calendaires dans le fuseau de l'horloge, heure inconnue, durée inconnue, en cours / en pause hors pauses), compte à rebours ou retard, nombre d'autres séances du même jour.
+- `feature/home/HomeHeadline.kt` (nouveau) : titre en `displaySmall` (ligne 1 en `accentText`), réduit par paliers jusqu'à 24 sp tant qu'il ne tient pas en 2 lignes sans mot coupé, puis sur plusieurs lignes au plancher ; ligne « Et 1 autre séance demain » en `bodyMedium`. Étiquette de test stable `HomeTestTags.HEADLINE`, titre de l'écran (`heading`).
+- `feature/home/HeroBlock.kt` (nouveau) : bloc héros (en-tête sport + nom + « Vélo · dans 21 h 12 », menu « ⋮ » 48 dp avec « Modifier la séance » et « Supprimer » — confirmation inchangée —, trois `NutrientBadge` 92 dp en ligne, ou en lignes au-delà de 130 % de police, `StatusPill` des étapes, `ActionPair` en base selon l'étape du 047) ; séance Intervals.icu non enregistrée (action principale = ouverture de la vignette, aucun résultat de calcul affiché, 022 CA2) ; bandeau ambre « Séance en cours · 1:12 » + « Reprendre » ; état vide « Rien de prévu. On planifie ? » + « Nouvelle séance » ; blocs fantômes au chargement.
+- `HomeScreen.kt` : titre et héros en tête, l'heure avance à chaque minute pleine tant que l'accueil est affiché (`produceState`, comme `LiveSessionRoute`), nouveaux paramètres `clock` et `onNewSession` (valeurs par défaut) ; la séance du héros n'est plus répétée dans la liste ; carte « Séance en cours » du 015 retirée (remplacée par le bandeau) ; `PlannedSession.intakeCount` (« Voir le plan · 6 prises ») renseigné par `HomeViewModel` à partir des prises **déjà lues** avec la séance (exposition d'une donnée déjà calculée, CA7) ; résumé de séance factorisé (`plannedSummary`).
+- `PlanPreview.kt` : plus de taille de texte en dur (styles du thème, `FuelDimens`, `FuelShapes`) ; exception retirée du garde-fou 061.
+- Kit (petites modifications + tests `KitHomeHeroTest`) : `ActionPair` accepte `primaryDescription` / `secondaryDescription` (lecture « Démarrer la séance : … ») ; `SegmentedBlock` (surface libre d'un groupe connecté, `SegmentTone.Card` / `Ravito`).
+- `ui/FuelApp.kt` : appel de l'accueil (`onNewSession`) et titre de l'onglet Accueil sur `tab_home` (champ `titleRes` non lu) puisque `home_title` disparaît.
+- Textes : `res/values/strings_home_j.xml` (tutoiement, espaces insécables dans les durées) ; icône `ic_more_vert.xml` (dessin original).
+
+### Libellés renommés ou retirés (tests mis à jour dans la PR)
+- `home_title` (« Bienvenue ! … ») supprimé : les tests repèrent l'accueil par `HomeTestTags.HEADLINE` (`waitForHome()` dans `HomeTestWaits.kt`) : `FuelAppTest`, `OnboardingFlowTest`, `NavigationShellQaTest`, `ProductDuplicateNavigationTest`, `TabStackQaTest`.
+- Séance en cours : « Séance en cours » / « En cours · nom » / « En pause · nom » / « Ouvrir la séance » → « Séance en cours · 1:12 » / « Séance en pause · 1:12 » + nom dessous + « Reprendre » ; la description « Ouvrir la séance en cours : nom » est gardée. Tests : `HomeLiveCardTest`, `HomeStartFlowQaTest`. Les anciennes chaînes `home_live_title`, `home_live_running`, `home_live_paused`, `home_live_open` restent dans `strings_live.xml` (fichier du 067), inutilisées : à retirer au 080.
+- Séance du héros : « Ravito » / « Horaires » / icône « lecture » → « Composer le ravito », « Caler les horaires », « Voir le plan », « Démarrer » (description « Démarrer la séance : … » gardée). `AccessibilityAuditTest` passe par « Voir le plan », puis par « Horaires des prises » de l'écran du plan.
+- Aucun test retiré.
+
+### Comment tester
+- `./gradlew :app:testDebugUnitTest --tests "app.fuel.feature.home.*"` (dont `HomeHeadlineModelTest` : 20 cas CA1, R1 à R6, minuit, changements d'heure de mars et d'octobre ; `HeadlineFitTest` ; `HomeHeroBlockTest` : CA1 à CA4, Intervals.icu, état vide, autre séance) et `--tests "app.fuel.ui.components.KitHomeHeroTest"`.
+- Suite complète verte le 02/12/2026 : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug`.
+- Captures : `FUEL_CAPTURES_DIR=<chemin absolu> ./gradlew :app:testDebugUnitTest --tests "app.fuel.feature.home.HomeHeroCaptureTest"` → `docs/captures/063-apres-{prete,ravito,horaires,intervals,en-cours,vide}-{clair,sombre,200}.png` ; avant (sans le ticket) : `063-avant-*.png`, mêmes données, 360 × 780 dp.
+- Sur le S25 : accueil sans séance, avec une séance demain (ravito à faire, puis horaires, puis prête), menu « ⋮ » (modifier, supprimer avec confirmation), séance démarrée puis retour à l'accueil (« Reprendre »).
+
+### Hypothèses (à valider en revue / par le PO)
+- Les autres séances prévues gardent leur carte actuelle sous le héros jusqu'au 064 (liste « à venir ») : `PlannedStepButtons.kt` et `CardButtonLayout.kt` sont donc **conservés** (encore utilisés par ces cartes) ; la vignette Intervals.icu de la séance du héros reste aussi dans le bandeau des vignettes (064).
+- Compte à rebours : « dans 45 min », « dans 21 h 12 » jusqu'à J+1, « dans 3 jours » à partir de J+2 ; départ à la minute même : « C'est l'heure ». Titre de chargement : « On cherche ta prochaine séance… ».
+- Pastilles : « Ravito à composer » (ambre), « Ravito prêt » / « Horaires prêts » (vert), « Horaires à caler » (neutre), « Horaires à recalculer » (jaune, 023). Les trois badges sont tonals, comme sur la planche.
+- Séance Intervals.icu non enregistrée : pas de badges (aucun calcul affiché sur l'accueil, 022 CA2), action « Calculer les besoins », ou « Compléter la séance » avec la pastille « À compléter » si des champs manquent.
+- Le résumé lu avec les actions garde le fuseau du téléphone (comme avant) ; le titre suit le fuseau de l'horloge injectée (le même en production).
+- `KitCatalog.kt` : correctif `ic_session` repris d'`integration/024-etape2` (803f48a).
+
+## Revue + QA (02/12/2026)
+
+**Verdict : favorable**, sous réserve de la décision du PO sur BUG-115 (mineur, peut suivre après la fusion) et de la consigne de fusion avec le 065 ci-dessous. Détail : `docs/tests.md` §56.
+
+### Revue
+- Conforme aux décisions du PO D1 à D3 : candidates, priorité de la séance en cours, fin prévue (durée inconnue = 60 min), égalité (appli puis plus petite id), jours calendaires dans le fuseau de l'horloge, verbes par sport (dont « en trail » et « tu t'entraînes »), « Prévue il y a… », « Rien de prévu. », « Et 1 autre séance demain » (hors héros, hors fins passées, pas pendant une séance en cours). Modèle pur, horloge et fuseau injectés.
+- `HomeViewModel` : une seule ligne (`intakeCount` = nombre de prises déjà lues avec la séance) : exposition d'une donnée déjà calculée, aucune requête de plus, aucun effet de bord. Aucun dépôt touché (CA7).
+- `ui/FuelApp.kt` : minimal (titre de l'onglet Accueil sur `tab_home`, champ jamais lu ; `onNewSession` de l'état vide).
+- Kit : `ActionPair` (descriptions facultatives) et `SegmentedBlock` + `SegmentTone` réutilisent `SegmentSurface` (pas de composant en double dans cette PR). Aucune valeur visuelle en dur dans les nouveaux fichiers ; exception `PlanPreview.kt` retirée du garde-fou 061.
+- Retrait de `home_title` et de la carte « séance en cours » : tests mis à jour sur des repères stables, comportements conservés (reprise, démarrage 040, suppression avec confirmation 023, séance Intervals.icu non enregistrée = calcul direct 022). Aucun test retiré.
+- Principe « prescrire, pas contrôler » respecté (« 6 prises » = prises prévues, rien n'est vérifié ni jugé). Tutoiement, pas de point d'exclamation.
+- Hypothèses du développeur : acceptables. À noter pour le PO : le compte à rebours reste en heures pour toute séance de demain (J+1), jusqu'à près de 48 h (« dans 47 h 10 » à 00:10 pour le lendemain 23:20) ; il ne passe en jours qu'à J+2.
+- Lint : 4 `UnusedResources` nouvelles (`home_live_*` dans `strings_live.xml`, fichier du 067), à retirer au 080 comme prévu.
+
+### Fusion avec le 065 (PR #81) — à faire par qui fusionne en second
+Les deux PR ajoutent `SegmentedBlock` dans `ui/components/SegmentedGroup.kt` à des endroits différents : **git fusionne sans conflit** et le fichier contient alors **deux** `SegmentedBlock` (surcharges, la fusion compile). La version du 063 (`position, modifier, hero, tone = SegmentTone.Card, content`) est un sur-ensemble compatible : avec `tone = Card` elle produit exactement la surface du 065 (`container = null`). Les 3 appels du 065 (`IntervalsResult.kt`, `ResultScreens.kt`, `KitResultAdditionsTest`) compilent tels quels avec elle. **Supprimer la version du 065** (vers la ligne 152) après la fusion. Vérifié par fusion d'essai annulée.
+
+### QA
+- Critères : CA1 à CA5, CA7 vérifiés (tests du développeur + `HomeHeadlineModelQaTest` et `HomeHeroQaTest` ajoutés). CA6 : vérifié sous Robolectric (rendu natif, 360 dp, 100 % et 200 %, clair et sombre, 7 variantes : aucun mot coupé, aucun texte rogné, cibles ≥ 48 dp, contrastes AA) ; rendu sur le S25 à faire.
+- R1 à R6 : OK.
+- Bug : **BUG-115** (séance Intervals.icu sans heure : compte à rebours et « Prévue il y a… » calculés sur 09:00 par défaut, sortie du héros à 10:00 ; mineur, décision du PO).
+- Suite complète verte : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` (appli 1 300 tests, 69 ignorés ; données 158 ; moteur 439 ; 0 échec).
+- Reste sur le S25 : bloc héros et bandeau ambre en plein soleil, compte à rebours qui avance écran ouvert, menu « ⋮ » au doigt, « Reprendre » après une vraie séance ; accord du porteur à noter ici.

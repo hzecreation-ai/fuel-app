@@ -150,20 +150,6 @@ internal fun SegmentSurface(
 }
 
 /**
- * Surface libre d'un groupe connecté (ticket 065) : même forme, fond et profondeur que [SegmentedItem], contenu fourni
- * par l'écran quand la ligne titre / sous-titre ne suffit pas (segment du « totem » du résultat). Non cliquable.
- */
-@Composable
-fun SegmentedBlock(
-    position: SegmentPosition,
-    modifier: Modifier = Modifier,
-    hero: Boolean = false,
-    content: @Composable () -> Unit
-) {
-    SegmentSurface(position = position, modifier = modifier, hero = hero, content = content)
-}
-
-/**
  * Dégradé du bloc héros en sombre (§1.6, `#1F252A` → `#15191D`), approché par les surfaces du thème : barre flottante
  * en haut, carte en bas (hypothèse : pas de jeton dédié).
  */
@@ -219,6 +205,38 @@ fun SegmentedItem(
         }
     }
 }
+
+/**
+ * Surface libre d'un groupe connecté (ticket 063) : mêmes coins, fond et profondeur qu'un [SegmentedItem], contenu au
+ * choix de l'écran (bloc héros de l'accueil : en-tête, badges de nutriment, pastilles). [tone] `Ravito` : conteneur
+ * ambre (bandeau de la séance en cours), contenu en `onTertiaryContainer`.
+ */
+@Composable
+fun SegmentedBlock(
+    position: SegmentPosition,
+    modifier: Modifier = Modifier,
+    hero: Boolean = false,
+    tone: SegmentTone = SegmentTone.Card,
+    content: @Composable () -> Unit
+) {
+    val palette = LocalFuelPalette.current
+    val ravito = tone == SegmentTone.Ravito
+    SegmentSurface(
+        position = position,
+        modifier = modifier,
+        hero = hero,
+        container = if (ravito) palette.tertiaryContainer else null
+    ) {
+        if (ravito) {
+            CompositionLocalProvider(LocalContentColor provides palette.onTertiaryContainer, content = content)
+        } else {
+            content()
+        }
+    }
+}
+
+/** Sens du fond d'un [SegmentedBlock] : carte (défaut) ou ravito (ambre). */
+enum class SegmentTone { Card, Ravito }
 
 /**
  * Pied d'action tonal d'un groupe connecté (« Proposer un plan », §2) : dernière surface, libellé et icône centrés,

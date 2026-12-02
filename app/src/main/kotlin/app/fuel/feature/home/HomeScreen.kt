@@ -30,6 +30,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -74,6 +75,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -91,14 +93,16 @@ import kotlinx.coroutines.launch
  * Séance prévue affichée sur l'accueil ; [hasPlan] : un plan de ravito y est déjà enregistré (revue 013, M9) ;
  * [scheduleOutdated] : ses horaires de prises ont été effacés par une modification des besoins (ticket 023) ;
  * [plan] : produits du plan, montrés en icônes sur la carte (ticket 031, CA1) ; [hasSchedule] : horaires des prises
- * enregistrés (ticket 040 : condition de « lecture »).
+ * enregistrés (ticket 040 : condition de « lecture ») ; [intakeCount] : nombre de prises enregistrées, déjà lu avec
+ * les horaires (ticket 063 : « Voir le plan · 6 prises »).
  */
 data class PlannedSession(
     val session: SessionEntity,
     val hasPlan: Boolean,
     val scheduleOutdated: Boolean = false,
     val plan: List<PlanPreviewItem> = emptyList(),
-    val hasSchedule: Boolean = false
+    val hasSchedule: Boolean = false,
+    val intakeCount: Int = 0
 )
 
 /**
@@ -184,6 +188,8 @@ class HomeViewModel(
                                     scheduleOutdated = hasPlan && !hasSchedule &&
                                         details?.session?.intakeIntervalMin != null,
                                     hasSchedule = hasSchedule,
+                                    // Ticket 063 : prises déjà lues avec la séance (aucune requête de plus).
+                                    intakeCount = details?.intakes?.size ?: 0,
                                     plan = details?.items?.let(PlanPreviews::itemsOf).orEmpty()
                                 )
                             }
@@ -290,9 +296,10 @@ data class HomeActions(
 /**
  * Accueil (architecture §7, maquette 022, revu au ticket 031) : séances à venir Intervals.icu en vignettes (026,
  * sans calcul affiché), séances prévues avec les icônes de leur plan, « Ravito » et « Horaires » (047) et leur
- * origine, puis modèles. Tirer pour rafraîchir recharge les séances Intervals.icu. La séance en cours (ticket 015)
- * vient en tête. « Nouvelle séance » s'ouvre par le « + » de la barre flottante (ticket 062, qui remplace le bouton
- * de fin d'accueil et le « + » contextuel des tickets 033 et 038).
+ * origine, puis modèles. Tirer pour rafraîchir recharge les séances Intervals.icu. Ticket 063 : en tête, le titre en
+ * phrase et le bloc héros de la séance la plus proche ([HomeHeadlineModel], horloge [clock]) ; la séance en cours y
+ * devient un bandeau ambre (remplace la carte du ticket 015) et la séance du héros n'est pas répétée dans la liste.
+ * « Nouvelle séance » s'ouvre par le « + » de la barre flottante (ticket 062) ou par l'état vide ([onNewSession]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -309,9 +316,23 @@ fun HomeScreen(
     onDeleteSession: (Long) -> Unit = {},
     active: SessionEntity? = null,
     onOpenLive: (Long) -> Unit = {},
-    onStartSession: (Long) -> Unit = {}
+    onStartSession: (Long) -> Unit = {},
+    clock: Clock = Clock.systemDefaultZone(),
+    onNewSession: (() -> Unit)? = null
 ) {
     val palette = LocalFuelPalette.current
+    // Ticket 063 : l'heure avance à chaque minute pleine tant que l'accueil est affiché (compte à rebours, durée
+    // écoulée) ; aucune minuterie hors de l'écran.
+    val nowMs by produceState(clock.millis(), clock) {
+        while (true) {
+            delay(MINUTE_MS - value % MINUTE_MS)
+            value = clock.millis()
+        }
+    }
+    val headline = remember(planned, upcoming, active, nowMs, clock) {
+        HomeHeadlineModel.state(planned, upcoming, active, nowMs, clock.zone)
+    }
+    val heroApp = (headline.subject as? HeroSubject.App)?.planned
     // CA7 : séance dont la suppression attend confirmation (survit à la rotation).
     var pendingDelete by rememberSaveable { mutableStateOf<Long?>(null) }
     pendingDelete?.let { id ->
@@ -345,36 +366,43 @@ fun HomeScreen(
                     bottom = max(FuelDimens.screenMargin, LocalBottomBarClearance.current)
                 )
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.home_title),
-                    // Titre d'écran : 22 sp Medium.
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Medium,
-                    color = palette.onSurface,
-                    modifier = Modifier
-                        .weight(1f)
-                        .semantics { heading() }
-                )
-                if (upcoming.available && upcoming.connected) {
-                    IconButton(onClick = actions.onRefresh) {
-                        Icon(
-                            painterResource(R.drawable.ic_refresh),
-                            contentDescription = stringResource(R.string.upcoming_refresh),
-                            tint = palette.primary
-                        )
+            // Ticket 063 : titre en phrase puis bloc héros de la séance la plus proche (décisions du PO, D1 à D3).
+            Column(verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap)) {
+                Row(verticalAlignment = Alignment.Top) {
+                    HomeHeadline(headline, Modifier.weight(1f))
+                    if (upcoming.available && upcoming.connected) {
+                        IconButton(onClick = actions.onRefresh) {
+                            Icon(
+                                painterResource(R.drawable.ic_refresh),
+                                contentDescription = stringResource(R.string.upcoming_refresh),
+                                tint = palette.accentText
+                            )
+                        }
                     }
                 }
+                HeroBlock(
+                    headline,
+                    HeroActions(
+                        onCompose = onCompose,
+                        onSchedule = onSchedule,
+                        onEdit = onEditSession,
+                        onDelete = { pendingDelete = it },
+                        onStart = heroApp?.takeIf { PlannedSessionStart.canStart(it, today) }?.let { onStartSession },
+                        onOpenLive = onOpenLive,
+                        onOpenUpcoming = actions.onOpen,
+                        onNewSession = onNewSession
+                    )
+                )
             }
-            // Ticket 015 : séance en cours en tête (031, CA2).
-            active?.let { LiveSessionCard(it, onOpenLive) }
             if (upcoming.available) {
                 UpcomingSection(upcoming, actions, today)
             }
-            if (planned.isNotEmpty()) {
+            // La séance du bloc héros n'est pas répétée dans la liste (le 064 reprend la liste).
+            val others = planned.filter { it.session.id != heroApp?.session?.id }
+            if (others.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(CARD_SPACING)) {
                     SectionHeading(R.string.home_planned_title)
-                    planned.forEach { item ->
+                    others.forEach { item ->
                         // Ticket 040 : « lecture » seulement sur une séance démarrable (CA1, CA5).
                         val onStart = onStartSession.takeIf { PlannedSessionStart.canStart(item, today) }
                         PlannedSessionCard(item, onCompose, onSchedule, onEditSession, onStart) { pendingDelete = it }
@@ -422,16 +450,9 @@ private fun PlannedSessionCard(
     onStart: ((Long) -> Unit)?,
     onDelete: (Long) -> Unit
 ) {
-    val resources = LocalResources.current
     val palette = LocalFuelPalette.current
     val session = item.session
-    val summary = stringResource(
-        R.string.home_planned_item,
-        stringResource(session.sport.labelRes()),
-        START_FORMAT.format(Instant.ofEpochMilli(session.plannedStartAt).atZone(ZoneId.systemDefault())),
-        // Ticket 040 : durée insécable (« 1 h 15 » jamais coupé en fin de ligne, titre resserré par « lecture »).
-        SessionFormat.duration(resources, session.durationMin.toDouble()).replace(' ', NO_BREAK_SPACE)
-    )
+    val summary = plannedSummary(session)
     val fromIntervals = session.origin == SessionOrigin.INTERVALS
     val origin = stringResource(if (fromIntervals) R.string.origin_intervals else R.string.origin_manual)
     Card(
@@ -556,52 +577,19 @@ private fun TemplateCard(template: PlanTemplateWithItems, onNewSession: (PlanTem
     }
 }
 
-private val START_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM HH:mm", Locale.FRANCE)
+/** Départ d'une séance prévue dans son résumé (« mar. 1 déc. 08:30 »), fuseau du téléphone. */
+internal object PlannedSummaryFormat {
+    private val FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM HH:mm", Locale.FRANCE)
+
+    fun start(epochMs: Long, zone: ZoneId = ZoneId.systemDefault()): String =
+        FORMAT.format(Instant.ofEpochMilli(epochMs).atZone(zone))
+}
 
 /** Espacements et rayon des cartes (`docs/design/principes.md`, ticket 031). */
-private val SECTION_SPACING = 24.dp
-private val CARD_SPACING = 12.dp
+private val SECTION_SPACING = FuelDimens.sectionGap
+private val CARD_SPACING = FuelDimens.blockGap
 private val CARD_SHAPE = RoundedCornerShape(16.dp)
-private const val NO_BREAK_SPACE = ' '
-
-/** Séance en cours ou en pause (ticket 015), en tête de l'accueil : un appui la rouvre (plein écran, fond noir). */
-@Composable
-private fun LiveSessionCard(session: SessionEntity, onOpen: (Long) -> Unit) {
-    val palette = LocalFuelPalette.current
-    val name = session.originName?.takeIf { it.isNotBlank() } ?: stringResource(session.sport.labelRes())
-    val paused = session.status == SessionStatus.PAUSED
-    val status = stringResource(if (paused) R.string.home_live_paused else R.string.home_live_running, name)
-    val action = stringResource(R.string.home_live_open_for, name)
-    Card(
-        shape = CARD_SHAPE,
-        colors = CardDefaults.cardColors(
-            containerColor = palette.primaryContainer,
-            contentColor = palette.onPrimaryContainer
-        ),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                stringResource(R.string.home_live_title),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.semantics { heading() }
-            )
-            Text(status, style = MaterialTheme.typography.bodyLarge)
-            Button(
-                onClick = { onOpen(session.id) },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.primary,
-                    contentColor = palette.onPrimary
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .semantics { contentDescription = action }
-            ) { Text(stringResource(R.string.home_live_open)) }
-        }
-    }
-}
+private const val MINUTE_MS = 60_000L
 
 /** Entrée d'une passe de pré-calcul de l'accueil (ticket 025) : une même entrée ne relance pas la passe (ticket 020). */
 private data class PrecalcInput(
