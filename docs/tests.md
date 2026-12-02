@@ -2545,3 +2545,32 @@ Tests modifiés (raison vérifiée) : `products_add` retiré ⇒ les tests qui a
 - Contour en pointillé de « Crée ton premier produit » : `outline` (`#E3E6E0` sur `#F4F5F0`, environ 1,1:1), à peine visible en clair. Décoratif selon les specs (§1, `outlineVariant`), le texte citron identifie le bouton : conforme AA, à regarder sur le S25.
 - Fleur (glucides) et gemme (sodium) à 12 dp : peu distinguables à 100 % sur les captures ; l'unité (g / mg) lève le doute. À regarder sur le S25.
 - Non vérifié : rendu du dialogue sur appareil (fenêtre, police du système), ombre des lignes en clair, appui sur l'étoile avec gants.
+
+## 62. Accueil J (2/2) : semaine, à venir, états (064, BUG-115, BUG-106) — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `96e3b28` de `feature/064-accueil-semaine-a-venir-etats`, comparée à `origin/develop` (étape 2 et vague 1 incluses). Stratégie : relecture du diff (modèles purs `HomeWeekModel`, `HomeHeadlineModel`, lignes, menu, défilement), tests du développeur relus, rendu natif du texte (`GraphicsMode.NATIVE`) à 100 % et 200 % sur 360 dp, clair et sombre, ajout de `HomeWeekQaTest` et `HomeWeekRowMenuQaTest`, captures de contrôle à l'œil des lignes extrêmes (les textes d'une ligne lue d'un seul tenant sont hors de l'arbre sémantique : non mesurables par test), suite complète.
+
+Tests retirés (raison vérifiée) : `CardButtonLayoutTest`, `PlannedStepButtonsTest`, `PlannedStepButtonsWrapQaTest`, `HomePlannedCardTest`, `HomePlannedCardQaTest` (composants supprimés). Comportements utiles et leur nouvelle couverture : ravito (appui sur la ligne → `onCompose`) et horaires, modifier, supprimer au menu « ⋮ » (`HomeWeekListTest` CA2) ; suppression **confirmée** puis effective, « Annuler » sans effet, « Caler les horaires » absent sans ravito (ancien bouton désactivé) (`HomeWeekRowMenuQaTest`, QA) ; « lecture » (`HomeStartButtonTest`) ; état des étapes (`PlannedSessionStepsTest`, `PlannedStepsQaTest`, pastilles) ; regroupement des produits (`PlanPreviewTest`, `PlanPreviewQaTest`). **Perdu** : la rangée d'icônes des produits du plan (031 CA1), remplacée par la pastille d'étape — choix à valider par le porteur.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-064-1 | CA1 : semaine du lundi au dimanche, nombre de séances par jour (héros compris), aujourd'hui lu sans la couleur, jour vide non appuyable | `HomeWeekModelTest`, `HomeWeekListTest` | OK |
+| Q-064-2 | Décision du porteur : appui sur un jour → défilement jusqu'à sa 1re séance, jour entouré ; cible ≥ 48 dp ; jour dont la seule séance est le héros | `HomeWeekListTest`, `HomeWeekRowMenuQaTest` (QA) | OK (cibles de 48 dp qui débordent de ~2 dp sur les voisines : à essayer au S25) |
+| Q-064-3 | CA2 : ligne ≥ 56 dp, mêmes destinations (calcul direct, séance enregistrée, fiche 045, plan) | `HomeWeekListTest`, `HomeUpcomingScreenTest`, `UpcomingDoneTest` | OK |
+| Q-064-4 | Menu « ⋮ » d'une ligne : caler les horaires, modifier, supprimer après confirmation, annuler | `HomeWeekListTest`, `HomeWeekRowMenuQaTest` (QA) | OK |
+| Q-064-5 | CA3 : marge de fin de 062 conservée | lecture (`LocalBottomBarClearance`), `NavigationShellTest` | OK |
+| Q-064-6 | CA4 : hors ligne (avec/sans liste), clé refusée → « Vérifier la clé », service → « Réessayer », sans clé → « Connecter Intervals.icu », premier chargement ; reste de l'accueil utilisable | `HomeUpcomingScreenTest`, `HomeWeekQaTest` | OK |
+| Q-064-7 | CA5 : « Tout voir » groupé par jour, barre du haut de J, même ligne | `HomeUpcomingScreenTest`, captures | OK ; ordre dans le jour ≠ accueil ⇒ BUG-127 |
+| Q-064-8 | CA6 : 100 % / 200 %, 360 dp, clair/sombre : aucun mot coupé, aucun texte rogné, cibles ≥ 48 dp hors des lignes ; « … » seulement sur un nom (2 lignes, 4 au-delà de 130 %) | `HomeWeekQaTest` (QA) + captures `064-qa-*` | OK après correction 62.1 |
+| Q-064-9 | « Cette semaine » et « Tout voir » à 200 % : écart ≥ 8 dp ou lien sous le titre | `HomeWeekQaTest` (QA) | **Échec** (2 dp) ⇒ corrigé en QA (`SectionHeader`) |
+| Q-064-10 | BUG-115 CA1 à CA8 (dont minuit pile, heure connue avant inconnue, jour calendaire d'abord, changement d'heure d'octobre) | `HomeHeadlineUnknownTimeTest` | OK |
+| Q-064-11 | BUG-115 CA9 : sous-titre « aujourd'hui » / « demain » | `HomeWeekListTest` | OK |
+| Q-064-12 | BUG-115 dans la liste : heure inconnue non affichée, après les heures connues du jour | `HomeWeekModelTest`, `HomeWeekQaTest` (QA), captures | OK sur l'accueil ; « Tout voir » ⇒ BUG-127 |
+| Q-064-13 | BUG-106 : contour du jour choisi sur aujourd'hui en `onPrimary` (≥ 3:1) | `KitInputsContrastQaTest`, `KitInputsCatalog` | OK |
+| Q-064-14 | Garde-fou 061 : exceptions `UpcomingSection.kt` / `UpcomingTiles.kt` retirées, aucune valeur en dur | `VisualTokensGuardTest` | OK |
+| Q-064-15 | Suite complète : appli 1 487 tests (94 ignorés), données 158 (1), moteur 439 ; lint : seuls des `UnusedResources` déjà listés pour le 080 | Gradle | OK |
+
+### 62.1 Points tranchés ou à suivre
+- `SectionHeader` (kit) : écart de 8 dp ajouté après le titre quand il y a un lien ; à 200 % « Tout voir » passe sous « Cette semaine » au lieu de le toucher. Vaut pour tous les écrans qui ont un lien de section.
+- Choix à valider par le porteur : rangée d'icônes des produits (031) remplacée par la pastille d'étape ; « Horaires » passé au menu « ⋮ » (une action de plus pour caler les horaires d'une séance qui n'est pas au héros) ; semaine vide sans bande ni second message.
+- Non vérifiable en test : textes des lignes (lues d'un seul tenant) — contrôlés sur captures ; geste réel sur la bande (cibles qui se chevauchent légèrement), défilement animé, menu avec gants.

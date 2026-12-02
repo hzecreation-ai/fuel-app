@@ -71,3 +71,33 @@ Branche `feature/064-accueil-semaine-a-venir-etats` (partie d'`integration/024-v
 - Heure inconnue (date seule ou minuit pile, BUG-115) : aussi sans heure dans les lignes de l'accueil et de « Tout voir ».
 - Semaine vide : l'état vide du bloc héros suffit (pas de bande vide, pas de second message) ; sans clé : ligne « Connecter Intervals.icu ».
 - Bandeau d'erreur sous le titre (§3.2), au-dessus du bloc héros.
+
+## Revue + QA (02/12/2026)
+
+Tête relue `96e3b28`, comparée à `origin/develop`. Détail des cas : `docs/tests.md` §62.
+
+**Verdict : favorable, sous réserve de l'accord du porteur sur les choix ci-dessous** (aucun bloquant ; un bug mineur ouvert, BUG-127).
+
+### Revue
+- Périmètre respecté : aucun ViewModel, moteur ni donnée modifiés ; `HomeHeadlineModel` (BUG-115) et `HomeWeekModel` purs, fuseau injecté ; `WeekStrip` (BUG-106) seule retouche du kit ; kit réutilisé (`SegmentedItem`, `StatusPill`, `SectionHeader`, `ErrorBanner`, `LoadingBlock`), rien refait en double ; garde-fou 061 vert sans les exceptions.
+- Pas de doublon héros / liste, ni séance Intervals.icu enregistrée affichée deux fois (testé en JVM). Limite acceptable : au-delà des 5 séances de l'appli lues par le ViewModel, une séance Intervals.icu enregistrée réapparaît en ligne Intervals.icu « Enregistrée » (une seule fois).
+- BUG-115 : les 9 critères sont tenus (CA1 à CA8 en JVM, CA9 en Compose), y compris minuit pile, heure connue avant inconnue, jour calendaire d'abord, fin du jour au changement d'heure.
+- BUG-106 : corrigé (contour `onPrimary` sur la pilule d'aujourd'hui, paire de contraste ajoutée).
+- Vignette « À compléter » rognée à 200 % : disparue avec les vignettes ; la pastille passe à la ligne (capture QA).
+- Tests retirés : raisons justes ; chaque action (ravito, horaires, modifier, supprimer confirmé, démarrer) reste accessible et testée ; j'ai ajouté le test de la suppression confirmée/annulée et de l'absence de « Caler les horaires » sans ravito (le test du développeur ne validait pas la confirmation).
+
+### Corrigé en QA
+- `ui/components/SectionHeader.kt` : 8 dp après le titre quand il y a un lien. À 200 %, « Cette semaine » et « Tout voir » se touchaient (2 dp, visible sur `064-apres-semaine-200.png`) ; le lien passe maintenant sous le titre.
+
+### Bugs
+- **BUG-127** (mineure) : dans « Tout voir » et la liste de Nouvelle séance, une séance de minuit (heure inconnue, sans heure affichée) reste en tête du jour, avant les séances à heure connue, à l'inverse de l'accueil ; sa description lue dit « 0 h 00 ».
+
+### Avis sur les choix à valider (porteur)
+- Appui sur la ligne = plan : bon choix (cible unique ≥ 56 dp, même écran qu'une séance Intervals.icu enregistrée).
+- Menu « ⋮ » pour « Caler les horaires », « Modifier », « Supprimer » : acceptable ; « Horaires » était un bouton visible (031/047), il demande maintenant deux appuis pour une séance qui n'est pas au héros. La pastille « Horaires à caler » le signale.
+- **Rangée d'icônes des produits (031 CA1) supprimée** : c'est une fonction validée par le porteur qui disparaît de l'accueil (on ne voit plus quels produits sont prévus sans ouvrir le plan). À faire trancher explicitement.
+- Profil d'intensité (026) gardé : il tient à 360 dp et à 200 % ; bon choix.
+- Semaine vide : seul l'état vide du héros (« Rien de prévu. On planifie ? ») ; pas de bande vide : acceptable. Le message « aucune séance dans les 7 prochains jours » de l'accueil disparaît.
+
+### À vérifier sur le S25
+Appui sur chaque jour de la bande (cibles de 48 dp qui débordent d'environ 2 dp sur les voisines), défilement et contour (y compris aujourd'hui, clair et sombre), menu « ⋮ » d'une ligne avec gants, « lecture » d'une séance prête, « Tout voir », mode avion, clé effacée, police 200 %.
