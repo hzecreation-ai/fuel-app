@@ -2,33 +2,20 @@ package app.fuel.feature.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,26 +24,42 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fuel.R
+import app.fuel.data.secrets.IntervalsAccountRepository
 import app.fuel.feature.profile.HydrationSection
 import app.fuel.feature.profile.MainSportSection
 import app.fuel.feature.profile.MeasurementsSection
 import app.fuel.feature.profile.OtherSportsSection
 import app.fuel.feature.profile.ProfileForm
 import app.fuel.feature.profile.SweatSection
+import app.fuel.reminders.ReminderScheduler
+import app.fuel.ui.components.FuelButton
+import app.fuel.ui.components.FuelButtonSize
+import app.fuel.ui.components.FuelButtonVariant
 import app.fuel.ui.components.LocalBottomBarClearance
+import app.fuel.ui.components.SectionHeader
+import app.fuel.ui.components.SegmentPosition
+import app.fuel.ui.components.SegmentedGroup
+import app.fuel.ui.components.SegmentedItem
+import app.fuel.ui.components.StatusPill
 import app.fuel.ui.components.SubScreen
+import app.fuel.ui.theme.FuelDimens
+import app.fuel.ui.theme.LocalFuelPalette
 import kotlinx.coroutines.launch
 
-/** Onglet Réglages (architecture §7). */
+/**
+ * Onglet Réglages (architecture §7, ticket 078) : listes segmentées par thème ([SettingsMenu.groups]) ; chaque ligne
+ * a son icône au trait, son titre, son résumé, la valeur actuelle en pastille quand elle est connue ([values]) et un
+ * chevron si elle ouvre un écran. Lignes ≥ 56 dp ; la dernière n'est jamais cachée par la barre flottante (062).
+ */
 @Composable
 fun SettingsScreen(
     onOpenProfile: () -> Unit,
@@ -65,51 +68,113 @@ fun SettingsScreen(
     onOpenReminders: () -> Unit = {},
     onOpenWatchHelp: () -> Unit = {},
     onOpenData: () -> Unit = {},
-    onOpenMethod: () -> Unit = {}
+    onOpenMethod: () -> Unit = {},
+    values: SettingsMenuValues = SettingsMenuValues()
 ) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    val open: (SettingsEntry) -> Unit = { entry ->
+        when (entry) {
+            SettingsEntry.Profile -> onOpenProfile()
+
+            // PRO-4 : information seulement (métrique seul au MVP).
+            SettingsEntry.Units -> Unit
+
+            // Ticket 018 : connexion Intervals.icu (clé API dans le coffre chiffré).
+            SettingsEntry.Intervals -> onOpenIntervals()
+
+            // Ticket 015 : diagnostic des rappels (ADR 003) et relais sur la montre / le compteur (RAP-2 CA3).
+            SettingsEntry.Reminders -> onOpenReminders()
+
+            SettingsEntry.WatchHelp -> onOpenWatchHelp()
+
+            // Ticket 017 : export / import JSON, « Supprimer toutes mes données » (HIS-5, ENF-4).
+            SettingsEntry.Data -> onOpenData()
+
+            // Ticket 019 : méthodes et sources (INF-2), puis à propos (version, attributions, licences).
+            SettingsEntry.Method -> onOpenMethod()
+
+            SettingsEntry.About -> onOpenAbout()
+        }
+    }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = FuelDimens.screenMargin)
+            .padding(
+                top = FuelDimens.screenMargin,
+                // Ticket 062 : la dernière entrée n'est jamais cachée par la barre flottante.
+                bottom = max(FuelDimens.screenMargin, LocalBottomBarClearance.current)
+            )
+    ) {
         Text(
             text = stringResource(R.string.settings_title),
             style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier
-                .padding(horizontal = 16.dp, vertical = 16.dp)
-                .semantics { heading() }
+            modifier = Modifier.semantics { heading() }
         )
-        SettingsEntry(R.string.settings_profile, R.string.settings_profile_summary, onOpenProfile)
-        HorizontalDivider()
-        // Ticket 018 : connexion Intervals.icu (clé API dans le coffre chiffré).
-        SettingsEntry(R.string.settings_intervals, R.string.settings_intervals_summary, onOpenIntervals)
-        HorizontalDivider()
-        // Ticket 015 : diagnostic des rappels (ADR 003) et aide au relais sur la montre / le compteur (RAP-2 CA3).
-        SettingsEntry(R.string.settings_reminders, R.string.settings_reminders_summary, onOpenReminders)
-        HorizontalDivider()
-        SettingsEntry(R.string.settings_watch_help, R.string.settings_watch_help_summary, onOpenWatchHelp)
-        HorizontalDivider()
-        // PRO-4 : information seulement (métrique seul au MVP).
-        ListItem(
-            headlineContent = { Text(stringResource(R.string.settings_units)) },
-            supportingContent = { Text(stringResource(R.string.settings_units_summary)) }
-        )
-        HorizontalDivider()
-        // Ticket 017 : export / import JSON, « Supprimer toutes mes données » (HIS-5, ENF-4).
-        SettingsEntry(R.string.settings_data, R.string.settings_data_summary, onOpenData)
-        HorizontalDivider()
-        // Ticket 019 : méthodes et sources (INF-2), puis à propos (version, attributions, licences).
-        SettingsEntry(R.string.settings_method, R.string.settings_method_summary, onOpenMethod)
-        HorizontalDivider()
-        SettingsEntry(R.string.settings_about, R.string.settings_about_summary, onOpenAbout)
-        // Ticket 062 : la dernière entrée n'est jamais cachée par la barre flottante.
-        Spacer(Modifier.height(LocalBottomBarClearance.current))
+        SettingsMenu.groups.forEach { group ->
+            SectionHeader(group.title)
+            SegmentedGroup(Modifier.fillMaxWidth()) {
+                SettingsMenu.positions(group).forEach { (entry, position) ->
+                    SettingsRow(entry, position, SettingsMenu.value(entry, values), onClick = { open(entry) })
+                }
+            }
+        }
     }
 }
 
+/** Ligne du menu : icône, titre, résumé, pastille de la valeur actuelle, chevron (si elle ouvre un écran). */
 @Composable
-private fun SettingsEntry(@StringRes title: Int, @StringRes summary: Int, onClick: () -> Unit) {
-    ListItem(
-        headlineContent = { Text(stringResource(title)) },
-        supportingContent = { Text(stringResource(summary)) },
-        modifier = Modifier.clickable(role = Role.Button, onClick = onClick)
-    )
+private fun SettingsRow(entry: SettingsEntry, position: SegmentPosition, value: SettingsValue?, onClick: () -> Unit) {
+    val palette = LocalFuelPalette.current
+    SegmentedItem(
+        position = position,
+        onClick = if (entry.opensScreen) onClick else null,
+        leading = {
+            Icon(
+                painterResource(entry.icon),
+                contentDescription = null,
+                tint = palette.onSurfaceVariant,
+                modifier = Modifier.size(FuelDimens.icon)
+            )
+        },
+        trailing = if (entry.opensScreen) {
+            {
+                Icon(
+                    painterResource(R.drawable.ic_kit_chevron_right),
+                    contentDescription = null,
+                    tint = palette.onSurfaceVariant,
+                    modifier = Modifier.size(FuelDimens.icon)
+                )
+            }
+        } else {
+            null
+        }
+    ) {
+        Text(stringResource(entry.title), style = MaterialTheme.typography.titleSmall)
+        Text(
+            stringResource(entry.summary),
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.onSurfaceVariant
+        )
+        if (value != null) {
+            StatusPill(
+                state = value.state,
+                text = stringResource(value.label),
+                modifier = Modifier.padding(top = FuelDimens.targetGap)
+            )
+        }
+    }
+}
+
+/**
+ * Valeurs actuelles du menu lues sur l'appareil : connexion Intervals.icu (coffre) et état des rappels (relu à chaque
+ * retour sur l'onglet, comme l'écran « Rappels & batterie »).
+ */
+@Composable
+fun rememberSettingsMenuValues(account: IntervalsAccountRepository, scheduler: ReminderScheduler): SettingsMenuValues {
+    val connected by account.connected.collectAsStateWithLifecycle(initialValue = null)
+    val diagnostics = rememberReminderDiagnostics(scheduler)
+    return SettingsMenuValues(intervalsConnected = connected, reminders = diagnostics.health)
 }
 
 /** Écran Profil relié à son ViewModel. */
@@ -169,8 +234,28 @@ fun ProfileContent(
             onDismiss = { confirmLeave = false }
         )
     }
-    SubScreen(titleRes = R.string.profile_title, onBack = requestBack, snackbar = snackbar) {
-        val form = state.form ?: return@SubScreen
+    // Ticket 078 : cadre de J, « Enregistrer » en action flottante (toujours visible, au-dessus du clavier) ; les
+    // champs viennent du 077 (`ProfileFormFields.kt`).
+    val form = state.form
+    SubScreen(
+        titleRes = R.string.profile_title,
+        onBack = requestBack,
+        snackbar = snackbar,
+        floatingAction = if (form != null) {
+            {
+                FuelButton(
+                    text = stringResource(R.string.profile_save),
+                    onClick = onSave,
+                    enabled = form.isValid,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        } else {
+            null
+        }
+    ) {
+        if (form == null) return@SubScreen
+        // Les sections posent elles-mêmes leurs titres et leurs marges (077).
         MainSportSection(selected = form.mainSport, onSelect = { sport -> onEdit { it.withMainSport(sport) } })
         OtherSportsSection(form, onToggle = { sport -> onEdit { it.toggleSport(sport) } })
         MeasurementsSection(
@@ -185,25 +270,19 @@ fun ProfileContent(
             onSips = { enabled -> onEdit { it.copy(sipRemindersEnabled = enabled) } }
         )
         if (!form.isValid) {
+            // Phrase sous les champs ; « Enregistrer » est désactivé tant qu'une valeur est hors bornes.
             Text(
                 stringResource(R.string.profile_fix_errors),
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(top = 16.dp)
+                style = MaterialTheme.typography.bodyLarge,
+                color = LocalFuelPalette.current.error,
+                modifier = Modifier.padding(vertical = FuelDimens.blockGap)
             )
         }
-        Button(
-            onClick = onSave,
-            enabled = form.isValid,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 16.dp)
-                .heightIn(min = 48.dp)
-        ) {
-            Text(stringResource(R.string.profile_save))
-        }
+        Spacer(Modifier.height(FuelDimens.blockGap))
     }
 }
 
+/** Quitter avec des modifications : « Enregistrer » (si valide), « Quitter sans enregistrer », « Annuler ». */
 @Composable
 private fun UnsavedChangesDialog(canSave: Boolean, onSave: () -> Unit, onDiscard: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
@@ -217,15 +296,21 @@ private fun UnsavedChangesDialog(canSave: Boolean, onSave: () -> Unit, onDiscard
             )
         },
         confirmButton = {
-            if (canSave) {
-                TextButton(onClick = onSave) { Text(stringResource(R.string.profile_save)) }
-            }
-        },
-        dismissButton = {
-            Row {
-                TextButton(onClick = onDiscard) { Text(stringResource(R.string.profile_unsaved_discard)) }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.profile_unsaved_cancel)) }
+            Column(horizontalAlignment = Alignment.End) {
+                if (canSave) DialogButton(R.string.profile_save, onSave)
+                DialogButton(R.string.profile_unsaved_discard, onDiscard)
+                DialogButton(R.string.profile_unsaved_cancel, onDismiss)
             }
         }
+    )
+}
+
+@Composable
+private fun DialogButton(@StringRes label: Int, onClick: () -> Unit) {
+    FuelButton(
+        text = stringResource(label),
+        onClick = onClick,
+        variant = FuelButtonVariant.Text,
+        size = FuelButtonSize.Medium
     )
 }

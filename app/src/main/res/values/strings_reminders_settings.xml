@@ -8,7 +8,6 @@
 
     <string name="reminders_title">Rappels &amp; batterie</string>
     <string name="reminders_status_ok">Les rappels sont prêts.</string>
-    <string name="reminders_status_degraded">Fiabilité réduite : des rappels peuvent manquer ou arriver en retard.</string>
     <string name="reminders_perm_notifications">Notifications</string>
     <string name="reminders_notifications_ok">Autorisées</string>
     <string name="reminders_notifications_ko">Bloquées : aucun rappel ne s\'affichera</string>

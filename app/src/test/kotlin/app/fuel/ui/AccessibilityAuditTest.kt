@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Density
 import app.fuel.FuelApplication
 import app.fuel.R
@@ -82,7 +84,10 @@ class AccessibilityAuditTest {
     /** Ouvre l'élément libellé [label] (texte), audite [screen], puis revient en arrière. */
     private fun visit(label: String, screen: String, ready: String? = null, back: Boolean = true) {
         try {
-            composeRule.onAllNodes(hasText(label) and hasClickAction()).onFirst().scrollIfPossible().performClick()
+            // Ticket 078 : action de clic sémantique (comme `FuelAppTest.clickInList`) : `performScrollTo` amène la
+            // ligne au bas de la zone visible, où un appui simulé tomberait sur la barre flottante posée par-dessus.
+            composeRule.onAllNodes(hasText(label) and hasClickAction()).onFirst().scrollIfPossible()
+                .performSemanticsAction(SemanticsActions.OnClick)
             ready?.let(::waitForText)
             audit(screen)
         } catch (e: Throwable) {

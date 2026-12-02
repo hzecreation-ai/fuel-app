@@ -62,7 +62,7 @@ class RemindersSettingsTest {
                 )
             }
         }
-        composeRule.onNodeWithText(text(R.string.reminders_status_degraded)).assertExists()
+        composeRule.onNodeWithText(text(R.string.reminders_status_reduced)).assertExists()
         composeRule.onNodeWithText(text(R.string.reminders_exact_ko)).assertExists()
         composeRule.onNodeWithText(text(R.string.reminders_notifications_ok)).assertExists()
         composeRule.onNodeWithContentDescription(text(R.string.reminders_fix_for, text(R.string.reminders_perm_exact)))
