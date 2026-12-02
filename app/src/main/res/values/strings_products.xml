@@ -120,7 +120,7 @@
     <string name="product_icon_choice">Icône : %1$s</string>
     <string name="product_accent">Couleur de l\'icône</string>
     <string name="product_accent_help">Pour distinguer deux produits du même type.</string>
-    <string name="product_accent_green">Vert</string>
+    <string name="product_accent_green">Citron</string>
     <string name="product_accent_teal">Bleu canard</string>
     <string name="product_accent_plum">Prune</string>
     <string name="product_accent_slate">Ardoise</string>

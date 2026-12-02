@@ -85,7 +85,7 @@ class ProductStockReminderScreenTest {
         open(type = ProductType.GEL)
         composeRule.onNodeWithText(text(R.string.product_name)).performTextInput("Gel citron")
         composeRule.onNodeWithText(text(R.string.product_carbs)).performScrollTo().performTextInput("25")
-        composeRule.onNodeWithText(text(R.string.product_save)).performScrollTo().performClick()
+        composeRule.onNodeWithText(text(R.string.product_save)).performClick()
 
         composeRule.onNodeWithText(text(R.string.product_stock_reminder_text)).assertIsDisplayed()
         assertFalse(exited)
@@ -103,7 +103,7 @@ class ProductStockReminderScreenTest {
         open(type = ProductType.BAR)
         composeRule.onNodeWithText(text(R.string.product_name)).performTextInput("Barre")
         composeRule.onNodeWithText(text(R.string.product_carbs)).performScrollTo().performTextInput("40")
-        composeRule.onNodeWithText(text(R.string.product_save)).performScrollTo().performClick()
+        composeRule.onNodeWithText(text(R.string.product_save)).performClick()
         composeRule.onNodeWithText(text(R.string.product_cancel)).performClick()
 
         composeRule.waitUntil(5_000) { !reminderShown() }
@@ -112,7 +112,7 @@ class ProductStockReminderScreenTest {
         assertTrue(ownProducts().isEmpty())
 
         composeRule.onNodeWithTag(PRODUCT_STOCK_FIELD_TAG).performTextInput("10")
-        composeRule.onNodeWithText(text(R.string.product_save)).performScrollTo().performClick()
+        composeRule.onNodeWithText(text(R.string.product_save)).performClick()
         composeRule.waitUntil(5_000) { exited }
         assertEquals(10.0, ownProducts().single().stock!!, 0.0)
     }
@@ -123,7 +123,7 @@ class ProductStockReminderScreenTest {
         composeRule.onNodeWithText(text(R.string.product_name)).performTextInput("Iso")
         composeRule.onNodeWithText(text(R.string.product_volume_drink)).performScrollTo().performTextInput("500")
         composeRule.onNodeWithText(text(R.string.product_carbs_per_container)).performScrollTo().performTextInput("30")
-        composeRule.onNodeWithText(text(R.string.product_save)).performScrollTo().performClick()
+        composeRule.onNodeWithText(text(R.string.product_save)).performClick()
         composeRule.waitUntil(5_000) { exited }
         assertFalse(reminderShown())
     }
@@ -132,7 +132,7 @@ class ProductStockReminderScreenTest {
     fun `no reminder when editing a product without stock`() {
         val id = runBlocking { repository.add(ProductEntity(name = "Gel", type = ProductType.GEL, carbsG = 20.0)) }
         open(productId = id)
-        composeRule.onNodeWithText(text(R.string.product_save)).performScrollTo().performClick()
+        composeRule.onNodeWithText(text(R.string.product_save)).performClick()
         composeRule.waitUntil(5_000) { exited }
         assertFalse(reminderShown())
     }

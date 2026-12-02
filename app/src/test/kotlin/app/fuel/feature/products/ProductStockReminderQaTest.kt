@@ -184,7 +184,7 @@ class ProductStockReminderQaTest {
         }
         composeRule.onNodeWithText(text(R.string.product_name)).performTextInput("Gel retour")
         composeRule.onNodeWithText(text(R.string.product_carbs)).performScrollTo().performTextInput("25")
-        composeRule.onNodeWithText(text(R.string.product_save)).performScrollTo().performClick()
+        composeRule.onNodeWithText(text(R.string.product_save)).performClick()
         composeRule.waitUntil(5_000) { viewModel.state.value.stockReminder }
         composeRule.waitForIdle()
 

@@ -22,21 +22,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,7 +63,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fuel.R
@@ -80,11 +72,19 @@ import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.Stock
 import app.fuel.feature.profile.CheckRow
-import app.fuel.feature.profile.ChoiceRow
-import app.fuel.feature.profile.SectionTitle
+import app.fuel.ui.components.ActionPair
+import app.fuel.ui.components.ActionPairSecondary
+import app.fuel.ui.components.ChoiceGroup
+import app.fuel.ui.components.ChoiceGroupVariant
+import app.fuel.ui.components.ChoiceOption
+import app.fuel.ui.components.ErrorBanner
 import app.fuel.ui.components.FuelButton
 import app.fuel.ui.components.FuelButtonSize
 import app.fuel.ui.components.FuelButtonVariant
+import app.fuel.ui.components.FuelNumberField
+import app.fuel.ui.components.FuelTextField
+import app.fuel.ui.components.InfoBlock
+import app.fuel.ui.components.InfoBlockVariant
 import app.fuel.ui.components.LocalBottomBarClearance
 import app.fuel.ui.components.NutrientKit
 import app.fuel.ui.components.NutrientShape
@@ -548,6 +548,9 @@ fun productSummary(product: ProductSnapshot): String {
 // Éditeur (sous-écran de l'onglet)
 // ---------------------------------------------------------------------------------------------------------------
 
+/** Aperçu de la pastille en tête de l'éditeur (ticket 074, CA3). */
+const val PRODUCT_PREVIEW_TAG: String = "product_preview"
+
 /**
  * Éditeur relié à son ViewModel ; [onExit] ferme l'écran (après enregistrement, suppression ou retour).
  * Pas de barre d'onglets sur l'éditeur (ticket 062) : on n'en sort que par le retour, protégé ci-dessous.
@@ -579,8 +582,10 @@ fun ProductEditorRoute(viewModel: ProductEditorViewModel, onExit: () -> Unit) {
 }
 
 /**
- * Éditeur sans état. Quitter avec des modifications non enregistrées demande confirmation ; supprimer aussi
- * (RAV-1 CA3). Ticket 052 : rappel « Stock non renseigné » à la création ([ProductEditorUiState.stockReminder]).
+ * Éditeur J (ticket 074, `024-j-specs.md` §3.13) : aperçu de la pastille en tête, type en choix groupé, champs
+ * habillés du kit, paire « Supprimer » (`Danger`, produit existant) + « Enregistrer » flottante au-dessus du clavier.
+ * Quitter avec des modifications non enregistrées demande confirmation ; supprimer aussi (RAV-1 CA3). Ticket 052 :
+ * rappel « Stock non renseigné » à la création ([ProductEditorUiState.stockReminder]).
  */
 @Composable
 fun ProductEditorContent(
@@ -601,39 +606,30 @@ fun ProductEditorContent(
     BackHandler(enabled = state.hasUnsavedChanges) { confirmLeave = true }
 
     if (confirmLeave && state.hasUnsavedChanges) {
-        AlertDialog(
-            onDismissRequest = { confirmLeave = false },
-            title = { Text(stringResource(R.string.product_unsaved_title)) },
-            text = { Text(stringResource(R.string.product_unsaved_text)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmLeave = false
-                    onBack()
-                }) { Text(stringResource(R.string.product_unsaved_discard)) }
+        ConfirmDialog(
+            title = stringResource(R.string.product_unsaved_title),
+            text = stringResource(R.string.product_unsaved_text),
+            confirmLabel = stringResource(R.string.product_unsaved_discard),
+            destructive = false,
+            onConfirm = {
+                confirmLeave = false
+                onBack()
             },
-            dismissButton = {
-                TextButton(onClick = { confirmLeave = false }) { Text(stringResource(R.string.product_cancel)) }
-            }
+            onDismiss = { confirmLeave = false }
         )
     }
     val form = state.form
     if (confirmDelete && form != null) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(stringResource(R.string.product_delete_title, state.savedForm?.name ?: form.name)) },
-            text = { Text(stringResource(R.string.product_delete_text)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmDelete = false
-                        onDelete()
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                ) { Text(stringResource(R.string.product_delete_confirm)) }
+        ConfirmDialog(
+            title = stringResource(R.string.product_delete_title, state.savedForm?.name ?: form.name),
+            text = stringResource(R.string.product_delete_text),
+            confirmLabel = stringResource(R.string.product_delete_confirm),
+            destructive = true,
+            onConfirm = {
+                confirmDelete = false
+                onDelete()
             },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.product_cancel)) }
-            }
+            onDismiss = { confirmDelete = false }
         )
     }
 
@@ -645,26 +641,48 @@ fun ProductEditorContent(
     // « Dupliquer » : retour en haut, sur le nom à changer (CA2).
     val scroll = rememberScrollState()
     LaunchedEffect(state.sourceName) { if (state.sourceName != null) scroll.animateScrollTo(0) }
-    SubScreen(titleRes = title, onBack = requestBack, scrollState = scroll, title = copyTitle) {
+    // BUG-055 : clavier fermé à l'enregistrement (il masque les erreurs).
+    val save = {
+        dismissKeyboard()
+        onSave()
+    }
+    SubScreen(
+        titleRes = title,
+        onBack = requestBack,
+        scrollState = scroll,
+        title = copyTitle,
+        // Action flottante seulement une fois le produit chargé (rien à enregistrer avant, ni s'il n'existe plus).
+        floatingAction = if (form != null && !state.notFound) {
+            { EditorActions(state, onSave = save, onDelete = { confirmDelete = true }) }
+        } else {
+            null
+        }
+    ) {
         if (state.notFound) {
-            Text(stringResource(R.string.product_not_found), modifier = Modifier.padding(vertical = 16.dp))
+            Text(
+                stringResource(R.string.product_not_found),
+                modifier = Modifier.padding(vertical = FuelDimens.blockPadding)
+            )
             return@SubScreen
         }
         if (form == null) return@SubScreen
+        ProductPreview(form)
         if (state.copiedFromBuiltIn) {
-            Card(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                Text(stringResource(R.string.product_copy_info), modifier = Modifier.padding(16.dp))
-            }
+            InfoBlock(
+                variant = InfoBlockVariant.Info,
+                text = stringResource(R.string.product_copy_info),
+                modifier = Modifier.padding(top = FuelDimens.blockGap)
+            )
         }
         if (state.mode == EditorMode.EDIT && state.plannedSessionsUsing > 0) {
-            Text(
-                pluralStringResource(
+            InfoBlock(
+                variant = InfoBlockVariant.Info,
+                text = pluralStringResource(
                     R.plurals.product_used_in_planned,
                     state.plannedSessionsUsing,
                     state.plannedSessionsUsing
                 ),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = 8.dp)
+                modifier = Modifier.padding(top = FuelDimens.blockGap)
             )
         }
         ProductFields(
@@ -676,61 +694,125 @@ fun ProductEditorContent(
             focusStock = state.focusStock,
             onStockFocused = onStockFocused
         )
-        // Message seulement après une tentative d'enregistrement : les champs en cause sont alors en rouge (BUG-017).
+        // Message seulement après une tentative d'enregistrement : les champs en cause sont alors signalés (BUG-017).
         if (state.showErrors && !form.isValid) {
-            Text(
+            ErrorBanner(
                 stringResource(R.string.product_fix_errors),
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(top = 16.dp)
+                modifier = Modifier.padding(top = FuelDimens.sectionGap)
             )
         }
         if (state.writeFailed) {
-            Text(
+            ErrorBanner(
                 stringResource(R.string.product_write_failed),
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(top = 16.dp)
+                modifier = Modifier.padding(top = FuelDimens.sectionGap),
+                onRetry = save
             )
         }
-        Button(
-            // BUG-055 : clavier fermé à l'enregistrement (il masque la barre d'onglets et les erreurs).
-            onClick = {
-                dismissKeyboard()
-                onSave()
-            },
-            enabled = !state.saving,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 16.dp)
-                .heightIn(min = 48.dp)
-        ) {
-            Text(stringResource(if (state.sourceName != null) R.string.product_create else R.string.product_save))
-        }
         if (state.mode == EditorMode.EDIT) {
-            OutlinedButton(
+            FuelButton(
+                text = stringResource(R.string.product_duplicate),
                 onClick = onDuplicate,
+                variant = FuelButtonVariant.Tonal,
                 enabled = !state.saving,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp)
-                    .heightIn(min = 48.dp)
-            ) {
-                Text(stringResource(R.string.product_duplicate))
-            }
+                    .padding(top = FuelDimens.sectionGap)
+            )
         }
-        if (state.canDelete) {
-            OutlinedButton(
-                onClick = { confirmDelete = true },
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp)
-                    .heightIn(min = 48.dp)
-            ) {
-                Text(stringResource(R.string.product_delete))
-            }
-        }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(FuelDimens.blockPadding))
     }
+}
+
+/**
+ * Paire flottante : « Supprimer le produit » (`Danger`, produit existant seulement) + « Enregistrer » (« Créer le
+ * produit » pour une copie). Enregistrer reste disponible avec une saisie invalide (règle du BUG-017) : l'appui signale
+ * les champs en cause et n'enregistre rien.
+ */
+@Composable
+private fun EditorActions(state: ProductEditorUiState, onSave: () -> Unit, onDelete: () -> Unit) {
+    ActionPair(
+        primaryText = stringResource(if (state.sourceName != null) R.string.product_create else R.string.product_save),
+        onPrimary = onSave,
+        primaryEnabled = !state.saving,
+        secondaryText = if (state.canDelete) stringResource(R.string.product_delete) else null,
+        onSecondary = onDelete,
+        secondary = ActionPairSecondary.Danger
+    )
+}
+
+/**
+ * Aperçu de la pastille (CA3) : forme du nutriment principal ([ProductEditorModel.previewNutrient], qui suit le type et
+ * les valeurs saisies), icône et accent choisis. Le nom du nutriment est écrit à côté (la forme n'est jamais seule).
+ */
+@Composable
+private fun ProductPreview(form: ProductForm) {
+    val palette = LocalFuelPalette.current
+    val nutrient = ProductEditorModel.previewNutrient(form)
+    val nutrientName = stringResource(nutrient.labelRes())
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(FuelDimens.blockPadding),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = FuelDimens.targetGap)
+            .background(palette.surface, FuelShapes.outer)
+            .padding(FuelDimens.blockPadding)
+    ) {
+        ProductIconBadge(
+            icon = form.displayIcon,
+            accent = form.accent,
+            contentDescription = stringResource(R.string.product_preview_description, nutrientName),
+            // Grande police : pastille réduite à 56 dp, la place va au texte (comme les badges du kit au-delà de 130 %).
+            size = if (NutrientKit.usesInlineLayout(LocalDensity.current.fontScale)) {
+                FuelDimens.nutrientBadgeMedium
+            } else {
+                FuelDimens.nutrientBadgeLarge
+            },
+            nutrient = nutrient,
+            modifier = Modifier.testTag(PRODUCT_PREVIEW_TAG)
+        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit)) {
+            Text(nutrientName, style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.product_preview_help),
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.onSurfaceVariant
+            )
+        }
+    }
+}
+
+/** Boîte de confirmation : « Annuler » en texte ; l'action en `Danger` si elle détruit quelque chose. */
+@Composable
+private fun ConfirmDialog(
+    title: String,
+    text: String,
+    confirmLabel: String,
+    destructive: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(text) },
+        confirmButton = {
+            FuelButton(
+                text = confirmLabel,
+                onClick = onConfirm,
+                variant = if (destructive) FuelButtonVariant.Danger else FuelButtonVariant.Text,
+                size = FuelButtonSize.Medium
+            )
+        },
+        dismissButton = {
+            FuelButton(
+                text = stringResource(R.string.product_cancel),
+                onClick = onDismiss,
+                variant = FuelButtonVariant.Text,
+                size = FuelButtonSize.Medium
+            )
+        }
+    )
 }
 
 @Composable
@@ -745,53 +827,44 @@ private fun ProductFields(
 ) {
     val isDrink = form.type == ProductType.DRINK
     val focusManager = LocalFocusManager.current
-    OutlinedTextField(
+    // Nom vide signalé seulement après une tentative d'enregistrement (BUG-017).
+    val nameError = when (form.nameError) {
+        ProductFieldError.TOO_LONG -> R.string.product_error_too_long
+        ProductFieldError.REQUIRED -> R.string.product_error_required.takeIf { showErrors }
+        else -> null
+    }
+    // Ticket 027, CA3 : nom déjà pris ⇒ avertissement non bloquant, à la place de l'aide (le champ n'est pas en erreur).
+    val nameSupport = if (nameTaken && form.nameError == null) R.string.product_name_taken else nameHelp
+    FuelTextField(
         value = form.name,
         onValueChange = { text -> onEdit { it.copy(name = text) } },
-        label = { Text(stringResource(R.string.product_name)) },
-        supportingText = {
-            // Ticket 027, CA3 : nom déjà pris ⇒ avertissement non bloquant (le champ n'est pas en erreur).
-            val warning = nameTaken && form.nameError == null
-            Text(
-                stringResource(
-                    when (form.nameError) {
-                        ProductFieldError.REQUIRED -> if (showErrors) R.string.product_error_required else nameHelp
-                        ProductFieldError.TOO_LONG -> R.string.product_error_too_long
-                        else -> if (warning) R.string.product_name_taken else nameHelp
-                    }
-                ),
-                color = if (warning) MaterialTheme.colorScheme.error else Color.Unspecified
-            )
-        },
-        // Nom vide en rouge seulement après une tentative d'enregistrement (BUG-017).
-        isError = form.nameError == ProductFieldError.TOO_LONG || (showErrors && form.nameError != null),
-        singleLine = true,
+        label = stringResource(R.string.product_name),
+        supportingText = stringResource(nameSupport),
+        error = nameError?.let { stringResource(it) },
         keyboardOptions = KeyboardOptions(
             capitalization = KeyboardCapitalization.Sentences,
             imeAction = ImeAction.Next
         ),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp)
+            .padding(top = FuelDimens.sectionGap)
     )
 
-    SectionTitle(R.string.product_type)
-    Column(Modifier.selectableGroup()) {
-        PRODUCT_TYPES.forEach { type ->
-            ChoiceRow(
-                label = stringResource(type.labelRes()),
-                selected = form.type == type,
-                onClick = { onEdit { it.withType(type) } }
-            )
-        }
-    }
+    SectionHeader(R.string.product_type)
+    ChoiceGroup(
+        options = PRODUCT_TYPES.map { ChoiceOption(it, stringResource(it.labelRes())) },
+        selected = form.type,
+        onSelect = { type -> if (type != form.type) onEdit { it.withType(type) } },
+        variant = ChoiceGroupVariant.Prominent
+    )
 
     // Ticket 029, CA3 : seuls les champs utiles au type sont affichés (ProductTypeFields).
     val fields = form.fields
-    SectionTitle(R.string.product_values)
+    SectionHeader(R.string.product_values)
     Text(
         stringResource(if (isDrink) R.string.product_values_drink else R.string.product_values_per_unit),
-        style = MaterialTheme.typography.bodyMedium
+        style = MaterialTheme.typography.bodyMedium,
+        color = LocalFuelPalette.current.onSurfaceVariant
     )
     // Boisson : volume du contenant d'abord (obligatoire, libellé sans « facultatif », BUG-017), puis la base.
     val volumeField: @Composable () -> Unit = {
@@ -807,21 +880,23 @@ private fun ProductFields(
     }
     if (isDrink) {
         volumeField()
-        Column(Modifier.selectableGroup()) {
-            DrinkBasis.entries.forEach { basis ->
-                ChoiceRow(
-                    label = stringResource(
+        ChoiceGroup(
+            options = DrinkBasis.entries.map { basis ->
+                ChoiceOption(
+                    basis,
+                    stringResource(
                         if (basis == DrinkBasis.PER_LITER) {
                             R.string.product_basis_per_liter
                         } else {
                             R.string.product_basis_per_container
                         }
-                    ),
-                    selected = form.drinkBasis == basis,
-                    onClick = { onEdit { it.withDrinkBasis(basis) } }
+                    )
                 )
-            }
-        }
+            },
+            selected = form.drinkBasis,
+            onSelect = { basis -> if (basis != form.drinkBasis) onEdit { it.withDrinkBasis(basis) } },
+            modifier = Modifier.padding(top = FuelDimens.blockGap)
+        )
     }
     if (fields.carbsRequired) {
         DecimalField(
@@ -839,7 +914,7 @@ private fun ProductFields(
             } else {
                 R.string.product_error_carbs_range
             },
-            // Glucides vides : aide « Obligatoire » en gris, en rouge après une tentative d'enregistrement.
+            // Glucides vides : aide « Obligatoire » en gris, en erreur après une tentative d'enregistrement.
             showRequired = showErrors
         )
     }
@@ -874,7 +949,7 @@ private fun ProductFields(
                 ProductForm.formatNumber(form.sodiumPerContainer ?: 0.0)
             ),
             style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(top = 4.dp)
+            modifier = Modifier.padding(top = FuelDimens.targetGap)
         )
     }
     if (fields.caffeine) {
@@ -901,8 +976,8 @@ private fun ProductFields(
             onDone = { focusManager.clearFocus() }
         )
     }
-    // Ticket 032 : icône et couleur, pour reconnaître le produit d'un coup d'œil.
-    ProductIconFields(form, onEdit)
+    // Ticket 032 : icône et couleur, pour reconnaître le produit d'un coup d'œil (forme du nutriment de l'aperçu).
+    ProductIconFields(form, onEdit, nutrient = ProductEditorModel.previewNutrient(form))
     CheckRow(
         label = stringResource(R.string.product_favorite),
         supporting = stringResource(R.string.product_favorite_help),
@@ -923,14 +998,20 @@ private fun StockReminderDialog(onContinue: () -> Unit, onCancel: () -> Unit) {
         onDismissRequest = onCancel,
         text = { Text(stringResource(R.string.product_stock_reminder_text)) },
         confirmButton = {
-            TextButton(onClick = onContinue, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.product_stock_reminder_continue))
-            }
+            FuelButton(
+                text = stringResource(R.string.product_stock_reminder_continue),
+                onClick = onContinue,
+                variant = FuelButtonVariant.Text,
+                size = FuelButtonSize.Medium
+            )
         },
         dismissButton = {
-            TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.product_cancel))
-            }
+            FuelButton(
+                text = stringResource(R.string.product_cancel),
+                onClick = onCancel,
+                variant = FuelButtonVariant.Text,
+                size = FuelButtonSize.Medium
+            )
         }
     )
 }
@@ -964,8 +1045,12 @@ private fun StockFields(
             onDismiss = { adding = false }
         )
     }
-    SectionTitle(R.string.product_stock_section)
-    Text(stringResource(R.string.product_stock_intro), style = MaterialTheme.typography.bodyMedium)
+    SectionHeader(R.string.product_stock_section)
+    Text(
+        stringResource(R.string.product_stock_intro),
+        style = MaterialTheme.typography.bodyMedium,
+        color = LocalFuelPalette.current.onSurfaceVariant
+    )
     DecimalField(
         value = form.stockText,
         onValueChange = { text -> onEdit { it.withStockText(text) } },
@@ -975,13 +1060,14 @@ private fun StockFields(
         rangeErrorRes = R.string.product_error_stock_range,
         modifier = Modifier.focusRequester(stockFocus).testTag(PRODUCT_STOCK_FIELD_TAG)
     )
+    // Groupe connecté (écart de 4 dp). −1 inactif sur un produit non suivi ou à 0 ; +1 et « + N » inactifs au
+    // plafond (ticket 049). Trois boutons courts : ils tiennent côte à côte même à 200 %.
     Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(FuelShapes.gapConnected),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 4.dp)
+            .padding(top = FuelDimens.blockGap)
     ) {
-        // −1 inactif sur un produit non suivi ou à 0 ; +1 et « + N » inactifs au plafond (ticket 049).
         val canAdd = form.stockRoom > 0.0
         StockButton(
             R.string.product_stock_minus,
@@ -1009,7 +1095,7 @@ private fun StockFields(
     )
 }
 
-/** Bouton rapide du stock : ≥ 48 dp, libellé d'accessibilité explicite (« Ajouter une unité au stock »). */
+/** Bouton rapide du stock : tonal, ≥ 48 dp, libellé d'accessibilité explicite (« Ajouter une unité au stock »). */
 @Composable
 private fun StockButton(
     @StringRes text: Int,
@@ -1019,15 +1105,14 @@ private fun StockButton(
     onClick: () -> Unit
 ) {
     val description = stringResource(label)
-    OutlinedButton(
+    FuelButton(
+        text = stringResource(text),
         onClick = onClick,
+        variant = FuelButtonVariant.Tonal,
+        size = FuelButtonSize.Medium,
         enabled = enabled,
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .semantics { contentDescription = description }
-    ) {
-        Text(stringResource(text))
-    }
+        modifier = modifier.semantics { contentDescription = description }
+    )
 }
 
 /**
@@ -1044,38 +1129,44 @@ private fun StockAddDialog(room: Double, onAdd: (Double) -> Unit, onDismiss: () 
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.product_stock_add_title)) },
         text = {
-            OutlinedTextField(
+            FuelNumberField(
                 value = text,
                 onValueChange = { text = it },
-                label = { Text(stringResource(R.string.product_stock_add_field)) },
-                supportingText = {
-                    Text(
-                        if (tooMuch) {
-                            stringResource(R.string.product_stock_add_too_much, ProductForm.formatNumber(room))
-                        } else {
-                            stringResource(R.string.product_stock_add_help)
-                        }
-                    )
+                label = stringResource(R.string.product_stock_add_field),
+                supportingText = stringResource(R.string.product_stock_add_help),
+                error = if (tooMuch) {
+                    stringResource(R.string.product_stock_add_too_much, ProductForm.formatNumber(room))
+                } else {
+                    null
                 },
-                isError = tooMuch,
-                singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { quantity?.let(onAdd) }),
                 modifier = Modifier.fillMaxWidth()
             )
         },
         confirmButton = {
-            TextButton(onClick = { quantity?.let(onAdd) }, enabled = quantity != null) {
-                Text(stringResource(R.string.product_stock_add_confirm))
-            }
+            FuelButton(
+                text = stringResource(R.string.product_stock_add_confirm),
+                onClick = { quantity?.let(onAdd) },
+                enabled = quantity != null,
+                variant = FuelButtonVariant.Text,
+                size = FuelButtonSize.Medium
+            )
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.product_cancel)) } }
+        dismissButton = {
+            FuelButton(
+                text = stringResource(R.string.product_cancel),
+                onClick = onDismiss,
+                variant = FuelButtonVariant.Text,
+                size = FuelButtonSize.Medium
+            )
+        }
     )
 }
 
 /**
- * Champ décimal (clavier numérique, virgule acceptée). [showRequired] : afficher en erreur un champ obligatoire
- * vide ou une boisson sans volume.
+ * Champ décimal du kit (clavier numérique, virgule acceptée) : aide dessous, ou erreur (contour, icône et phrase,
+ * CA1). [showRequired] : afficher en erreur un champ obligatoire vide ou une boisson sans volume.
  */
 @Composable
 private fun DecimalField(
@@ -1085,34 +1176,22 @@ private fun DecimalField(
     @StringRes helpRes: Int,
     error: ProductFieldError?,
     @StringRes rangeErrorRes: Int,
+    modifier: Modifier = Modifier,
     showRequired: Boolean = true,
     imeAction: ImeAction = ImeAction.Next,
-    onDone: () -> Unit = {},
-    modifier: Modifier = Modifier
+    onDone: () -> Unit = {}
 ) {
-    val visibleError = when (error) {
-        ProductFieldError.REQUIRED, ProductFieldError.DRINK_VOLUME_REQUIRED -> error.takeIf { showRequired }
-        else -> error
-    }
-    val supporting = when (visibleError) {
-        null -> helpRes
-        ProductFieldError.NOT_A_NUMBER -> R.string.product_error_number
-        ProductFieldError.OUT_OF_RANGE -> rangeErrorRes
-        ProductFieldError.REQUIRED -> R.string.product_error_required
-        ProductFieldError.DRINK_VOLUME_REQUIRED -> R.string.product_error_volume_drink
-        ProductFieldError.TOO_LONG -> R.string.product_error_too_long
-    }
-    OutlinedTextField(
+    val errorRes = ProductEditorModel.errorRes(error, rangeErrorRes, showRequired)
+    FuelNumberField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(stringResource(labelRes)) },
-        supportingText = { Text(stringResource(supporting)) },
-        isError = visibleError != null,
-        singleLine = true,
+        label = stringResource(labelRes),
+        supportingText = stringResource(helpRes),
+        error = errorRes?.let { stringResource(it) },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = imeAction),
         keyboardActions = KeyboardActions(onDone = { onDone() }),
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 8.dp)
+            .padding(top = FuelDimens.blockGap)
     )
 }

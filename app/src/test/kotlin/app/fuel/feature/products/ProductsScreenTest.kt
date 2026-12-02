@@ -163,11 +163,11 @@ class ProductsScreenTest {
         listOf(R.string.product_carbs, R.string.product_volume, R.string.product_ratio, R.string.product_caffeine)
             .forEach { assertTrue(composeRule.onAllNodesWithText(text(it)).fetchSemanticsNodes().isEmpty()) }
         composeRule.onNodeWithText(text(R.string.product_name)).performTextInput("Mes pastilles")
-        composeRule.onNodeWithText(text(R.string.product_save)).performScrollTo().performClick()
+        composeRule.onNodeWithText(text(R.string.product_save)).performClick()
         // Sodium obligatoire.
         composeRule.onNodeWithText(text(R.string.product_error_required)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.product_sodium_required)).performScrollTo().performTextInput("215")
-        composeRule.onNodeWithText(text(R.string.product_save)).performScrollTo().performClick()
+        composeRule.onNodeWithText(text(R.string.product_save)).performClick()
         // Ticket 052 : stock laissé vide à la création ⇒ rappel, « Continuer » enregistre.
         composeRule.onNodeWithText(text(R.string.product_stock_reminder_continue)).performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) { exited }
@@ -192,7 +192,7 @@ class ProductsScreenTest {
         composeRule.onNodeWithText(text(R.string.product_sodium_per_liter)).performScrollTo().performTextInput("800")
         composeRule.onNodeWithText(text(R.string.product_per_container_preview, "45", "600")).performScrollTo()
             .assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.product_save)).performScrollTo().performClick()
+        composeRule.onNodeWithText(text(R.string.product_save)).performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) { exited }
         val saved = runBlocking { repository.products.first() }.single { !it.isBuiltIn }
         assertEquals(45.0, saved.carbsG, 0.0)
@@ -227,7 +227,7 @@ class ProductsScreenTest {
         composeRule.onNodeWithText(text(R.string.product_carbs_per_container)).performScrollTo().performTextInput("40")
         // Boisson : libellé sans « facultatif ».
         composeRule.onNodeWithText(text(R.string.product_volume_drink)).performScrollTo().assertExists()
-        composeRule.onNodeWithText(text(R.string.product_save)).performScrollTo().performClick()
+        composeRule.onNodeWithText(text(R.string.product_save)).performClick()
 
         composeRule.onNodeWithText(text(R.string.product_error_volume_drink)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.product_fix_errors)).assertExists()
@@ -250,11 +250,11 @@ class ProductsScreenTest {
         ).performScrollTo().performTextInput("abc")
         composeRule.onNodeWithText(text(R.string.product_error_number)).assertExists()
         // Saisie invalide : « Enregistrer » ne ferme pas l'écran.
-        composeRule.onNodeWithText(text(R.string.product_save)).performScrollTo().performClick()
+        composeRule.onNodeWithText(text(R.string.product_save)).performClick()
         composeRule.waitForIdle()
         assertTrue(!exited)
         composeRule.onNodeWithText("abc").performTextReplacement("350,5")
-        composeRule.onNodeWithText(text(R.string.product_save)).performScrollTo().assertIsEnabled().performClick()
+        composeRule.onNodeWithText(text(R.string.product_save)).assertIsEnabled().performClick()
 
         composeRule.waitUntil(timeoutMillis = 5_000) { exited }
         val saved = runBlocking { repository.products.first() }.single { !it.isBuiltIn }
@@ -273,7 +273,7 @@ class ProductsScreenTest {
         composeRule.setContent { FuelTheme { ProductEditorRoute(viewModel, onExit = { exited = true }) } }
 
         waitForText("Barre perso")
-        composeRule.onNodeWithText(text(R.string.product_delete)).performScrollTo().performClick()
+        composeRule.onNodeWithText(text(R.string.product_delete)).performClick()
         composeRule.onNodeWithText(text(R.string.product_delete_title, "Barre perso")).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.product_delete_text)).assertIsDisplayed()
 
@@ -281,7 +281,7 @@ class ProductsScreenTest {
         composeRule.onNodeWithText(text(R.string.product_cancel)).performClick()
         assertTrue(runBlocking { repository.products.first() }.any { it.id == id })
 
-        composeRule.onNodeWithText(text(R.string.product_delete)).performScrollTo().performClick()
+        composeRule.onNodeWithText(text(R.string.product_delete)).performClick()
         composeRule.onNodeWithText(text(R.string.product_delete_confirm)).performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) { exited }
         assertTrue(runBlocking { repository.products.first() }.none { it.id == id })
@@ -298,7 +298,7 @@ class ProductsScreenTest {
         composeRule.onNodeWithText(text(R.string.product_copy_title, "Gel 25 g")).assertIsDisplayed()
         composeRule.onNodeWithText("Gel 25 g (copie)").assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.product_name_help_copy)).assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.product_create)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.product_create)).assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithText(text(R.string.product_delete)).fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onAllNodesWithText(text(R.string.product_duplicate)).fetchSemanticsNodes().isEmpty())
 
@@ -316,13 +316,13 @@ class ProductsScreenTest {
         composeRule.setContent { FuelTheme { ProductEditorRoute(viewModel, onExit = { exited = true }) } }
 
         waitForText(text(R.string.product_edit_title))
-        composeRule.onNodeWithText(text(R.string.product_save)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.product_save)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.product_duplicate)).performScrollTo().performClick()
 
         composeRule.onNodeWithText(text(R.string.product_copy_title, "Gel perso")).assertIsDisplayed()
         composeRule.onNodeWithText("Gel perso (copie)").assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithText(text(R.string.product_delete)).fetchSemanticsNodes().isEmpty())
-        composeRule.onNodeWithText(text(R.string.product_create)).performScrollTo().performClick()
+        composeRule.onNodeWithText(text(R.string.product_create)).performClick()
         // Ticket 052 : stock laissé vide à la création ⇒ rappel, « Continuer » enregistre.
         composeRule.onNodeWithText(text(R.string.product_stock_reminder_continue)).performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) { exited }
@@ -339,7 +339,7 @@ class ProductsScreenTest {
         composeRule.setContent { FuelTheme { ProductEditorRoute(viewModel, onExit = { exited = true }) } }
 
         waitForText(text(R.string.product_edit_title))
-        composeRule.onNodeWithText(text(R.string.product_save)).performScrollTo().performClick()
+        composeRule.onNodeWithText(text(R.string.product_save)).performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) { exited }
         assertEquals(text(R.string.product_updated), ShadowToast.getTextOfLatestToast())
     }

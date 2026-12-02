@@ -143,7 +143,7 @@ class ProductIconQaTest {
         composeRule.onNodeWithContentDescription(accentCell(ProductAccent.SLATE)).performScrollTo().performClick()
         assertTrue(viewModel.state.value.hasUnsavedChanges)
 
-        composeRule.onNodeWithText(text(R.string.product_save)).performScrollTo().assertIsEnabled().performClick()
+        composeRule.onNodeWithText(text(R.string.product_save)).assertIsEnabled().performClick()
         composeRule.waitUntil(5_000) { exited }
         val saved = runBlocking { repository.get(id) }!!
         assertEquals(ProductIcon.WAFFLE, saved.icon)
