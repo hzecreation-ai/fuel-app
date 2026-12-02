@@ -164,7 +164,7 @@ Pour chaque écran : ce qui change, hiérarchie, composants, états, critères d
 
 ### 3.3 Nouvelle séance et modification (P2, écran 1)
 - **Change** : raccourci Intervals.icu en première ligne ; sport, jour et mode d'intensité en `ChoiceGroup` ; champs habillés ; « Calculer » en bouton géant flottant. En modification : mêmes champs pré-remplis, titre « Modifier la séance », paire « Supprimer » (`Danger`) + « Recalculer ».
-- **États** : erreur de borne sous le champ ; météo en chargement (ligne fantôme) ; hors ligne → « Météo indisponible : saisis-la » (jaune).
+- **États** : erreur de borne sous le champ ; météo en chargement : seulement le bouton grisé « Récupération de la météo… », sans ligne fantôme ni indicateur (BUG-158, décision du porteur 02/12/2026) ; hors ligne → « Météo indisponible : saisis-la » (jaune).
 - **CA** : (1) aucun bouton radio brut ; (2) le champ actif reste visible au-dessus du clavier et du bouton flottant ; (3) une erreur indique le champ, par contour + icône + phrase ; (4) à 200 %, les champs côte à côte s'empilent ; (5) libellés existants conservés (tests).
 
 ### 3.4 Choisir une séance Intervals.icu

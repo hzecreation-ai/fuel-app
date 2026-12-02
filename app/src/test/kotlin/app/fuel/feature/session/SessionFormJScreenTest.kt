@@ -1,6 +1,9 @@
 package app.fuel.feature.session
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -171,11 +174,54 @@ class SessionFormJScreenTest {
         composeRule.onNodeWithText(text(R.string.session_temperature)).performScrollTo().assertIsDisplayed()
     }
 
+    // BUG-158 : remplace « weather loading disables the button and shows a ghost line ». La ligne fantôme passait
+    // pour un second bouton vide ; décision du porteur : le bouton grisé seul suffit, aucun repère de chargement.
     @Test
-    fun `weather loading disables the button and shows a ghost line`() {
+    fun `BUG-158 CA1 weather loading shows only the greyed button, no ghost line nor indicator`() {
         show(state().copy(weather = WeatherFetch.Loading))
         composeRule.onNodeWithText(text(R.string.weather_fetching)).performScrollTo().assertIsNotEnabled()
-        composeRule.onNodeWithContentDescription(text(R.string.kit_loading)).assertExists()
+        composeRule.onNodeWithContentDescription(text(R.string.kit_loading), useUnmergedTree = true)
+            .assertDoesNotExist()
+        composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo), true)
+            .assertCountEquals(0)
+        // Les champs restent affichés et saisissables pendant la récupération.
+        composeRule.onNodeWithText(text(R.string.session_temperature)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `BUG-158 CA2 the loading button keeps a 48 dp target and its label`() {
+        show(state().copy(weather = WeatherFetch.Loading))
+        val isButton = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        val button = composeRule.onNode(hasText(text(R.string.weather_fetching)) and isButton)
+            .performScrollTo()
+            .assertIsDisplayed()
+        assertTrue(button.getUnclippedBoundsInRoot().let { it.bottom - it.top }.value >= 48f)
+    }
+
+    @Test
+    fun `BUG-158 nothing moves under the button when the weather fetch starts or ends`() {
+        var weather by mutableStateOf<WeatherFetch>(WeatherFetch.Idle)
+        composeRule.setContent {
+            FuelTheme {
+                SessionFormContent(
+                    state = state().copy(weather = weather),
+                    onEdit = {},
+                    onSport = {},
+                    onCalculate = {},
+                    onBack = {},
+                    onDelete = null
+                )
+            }
+        }
+        val field = { composeRule.onNodeWithText(text(R.string.session_temperature)).getUnclippedBoundsInRoot() }
+        val idle = field()
+        weather = WeatherFetch.Loading
+        composeRule.waitForIdle()
+        val loading = field()
+        weather = WeatherFetch.Idle
+        composeRule.waitForIdle()
+        assertEquals(idle, loading)
+        assertEquals(loading, field())
     }
 
     @Test
