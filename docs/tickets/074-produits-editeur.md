@@ -70,3 +70,24 @@ Aucun autre libellé changé. **Tests adaptés** (aucun retiré) : « Enregistre
 
 ## Accord du porteur
 _À noter ici avant le merge (installation sur le S25)._
+
+## Revue + QA (02/12/2026)
+Une seule passe (revue de code et QA), tête `949c6ce` comparée à `origin/develop`. Détail : `docs/tests.md` §66.
+
+**Verdict : favorable**, sous réserve de l'essai sur le S25 et de l'accord du porteur. Aucun défaut bloquant.
+
+### Revue
+- Périmètre respecté : `ProductsScreens.kt` (partie éditeur et stock), `ProductIconPicker.kt`, textes ; aucun ViewModel, moteur, donnée ni composant du kit modifié ; `ProductEditorModel` = logique pure ajoutée (R3), testée en JVM. Garde-fou 061 vert (plus aucun `.dp` dans l'éditeur).
+- Kit utilisé sans doublon : `FuelTextField` / `FuelNumberField`, `ChoiceGroup`, `SectionHeader`, `InfoBlock`, `ErrorBanner` (avec « Réessayer »), `ActionPair` dans `SubScreen(floatingAction)`, `FuelButton` dans les dialogues.
+- Comportements conservés : confirmation au retour (flèche et geste), confirmation de suppression (action en `Danger`, « Quitter » en texte, cohérent avec BUG-112), BUG-055 (clavier fermé à l'enregistrement, `save` partagé avec « Réessayer »), BUG-017, rappel de stock 052, stock 049, copie d'un modèle.
+- Tests adaptés : retrait de `performScrollTo()` devant les boutons de la paire justifié (hors défilement) ; les vérifications qui suivaient sont gardées et plus strictes. Aucun test retiré.
+- Hypothèses : « Enregistrer » toujours appuyable = règle du BUG-017, **conforme** ; le texte du CA1 (« indisponible tant que la saisie est invalide ») contredit sa propre parenthèse et est à corriger par le PO. Unités dans les libellés : d'accord. Nom déjà pris en gris : **BUG-135** (mineur, PO / designer).
+- Captures relues : aperçu et formes justes (fleur, arche, gemme), citron vif seulement sur fond sombre (olive en clair), paire empilée à 200 %, aucun texte rogné.
+
+### QA
+- CA1 OK (bornes incluses, formats, nom trop long, rien en erreur à l'ouverture) ; CA2 OK en Robolectric à 100 % et à 200 % sur 780 dp, phrase d'erreur comprise (clavier réel à voir sur le S25) ; CA3 OK ; CA4 OK ; CA5 OK (clair et sombre, tous les états, dialogues compris).
+- Tests QA ajoutés : `ProductEditorQaTest` (7), `ProductEditorDialogQaTest` (2).
+- Bug : BUG-135 (mineur). Piège Robolectric du §59.1 élargi : dialogue à champ en `w360dp` bloqué même en rendu natif.
+
+### À vérifier sur le S25
+Clavier ouvert sur le seuil et sur le sodium d'une boisson (champ et erreur au-dessus de la paire), à 100 % et 200 % ; « + N » à 200 % ; aperçu et coche en plein soleil ; geste retour avec modifications.
