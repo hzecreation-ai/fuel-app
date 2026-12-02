@@ -173,9 +173,9 @@ class NavigationShellTest {
         assertTabBar("Historique")
         composeRule.onAllNodes(hasClickAction() and hasText(text(R.string.history_item_no_feedback), substring = true))
             .onFirst().performClick()
-        waitForText(text(R.string.record_feedback_add))
+        waitForText(text(R.string.history_j_feedback_add))
         assertNoTabBar("Fiche de séance")
-        visit(text(R.string.record_feedback_add), "Ressenti", ready = text(R.string.feedback_comment))
+        visit(text(R.string.history_j_feedback_add), "Ressenti", ready = text(R.string.feedback_comment))
         back()
 
         tab(R.string.tab_products).performClick()

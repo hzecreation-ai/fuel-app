@@ -178,9 +178,9 @@ class AccessibilityAuditTest {
             composeRule
                 .onAllNodes(hasClickAction() and hasText(text(R.string.history_item_no_feedback), substring = true))
                 .onFirst().scrollIfPossible().performClick()
-            waitForText(text(R.string.record_feedback_add))
+            waitForText(text(R.string.history_j_feedback_add))
             audit("Fiche de séance")
-            visit(text(R.string.record_feedback_add), "Ressenti")
+            visit(text(R.string.history_j_feedback_add), "Ressenti")
             goBack()
         } catch (e: Throwable) {
             report += "[Fiche de séance] navigation impossible : ${reason(e)}"

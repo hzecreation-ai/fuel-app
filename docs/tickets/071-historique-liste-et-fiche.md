@@ -1,6 +1,6 @@
 # Ticket 071 — Historique J : liste et fiche d'une séance
 
-- **Statut** : à faire
+- **Statut** : en revue
 - **Taille** : M/L
 - **Dépendances** : 058, 059, 060, 062 ; **réponse du PO à la question 5** des spécifications (tolérance « Comme prévu » et libellés « 50 g de moins ») : donnée le 01/12/2026, voir « Décisions du PO »
 - **Réf.** : ticket 024 ; `docs/design/024-j-specs.md` §3.11, §3.12 ; planche 2 écrans 3 et 4 ; tickets 016, 034, 042, 045, 053 ; HIS-1, HIS-3
@@ -72,3 +72,34 @@ Nombres : espace insécable avant l'unité, espace fine insécable pour les mill
 
 ## Captures et validation du porteur
 Captures avant / après, clair et sombre, 100 % et 200 % : liste, liste vide, filtres sans résultat, fiche terminée, fiche « Pas démarrée », replanification → `docs/captures/071-*.png`. Installation sur le S25 ; accord du porteur noté ici avant le merge.
+
+## Réalisation (02/12/2026)
+
+### Fait
+- **Phrases d'état** : nouveau modèle pur `feature/history/RecordComparisonModel.kt` (testé en JVM, `RecordComparisonModelTest`, R1 à R4 et R6 aux bornes). Tolérance lue dans les paramètres du moteur enregistrés avec la séance (`paramsJson` → `inRangeTolerance`, `sodiumLowerTolerance`, défauts si illisibles), comparaison sur les valeurs affichées (glucides au gramme, eau et sodium à 10 près, demi vers le haut), écart = réalisé arrondi − prévu arrondi. Bilan D3 (ordre fixe, plus courte sous 90 %, fin inconnue si interrompue, phrase « Pas de plan »).
+- **Liste** (`HistoryScreens.kt`) : titre + compteur (`plurals`), filtres en deux `ChoiceGroup` défilants (coche), lignes connectées entièrement cliquables (jour, nom, sport et durée, mini-jauge fleur colorée selon D4 avec icône d'état, ressenti en trois mots, `StatusPill` « Terminée » / « Pas démarrée » / « Interrompue » / « En cours », chevron), `EmptyState` vide et « Rien sur cette période » + « Tout afficher » (nouvelle action `HistoryActions.onShowAll`, reliée dans `HistoryRoutes.kt` aux deux sélecteurs existants du ViewModel, sans le modifier), `LoadingBlock` au chargement, marge de fin sous la barre flottante conservée.
+- **Fiche** : en-tête + pastille d'état ; « Réalisé sur prévu » en trois `ShapeGauge` (en lignes dès 115 % de police) avec « dont ≈ … estimés » ; bilan ; ressenti en trois tuiles connectées (`FeelingViews.kt`, empilées au-delà de 130 %) + symptômes et note, lien « Modifier » dans l'en-tête (lu « Modifier le ressenti »), tuile tonale « Ajoute ton ressenti » sinon ; prises en liste segmentée avec pastille-bascule « Pris » (verte) / « Marquer pris » (tonale), cible 48, pied « Tout marquer « Pris » » ; « Supprimer la séance » en `FuelButton` `Danger`, confirmation inchangée.
+- **Pas démarrée** : pas de jauges, `InfoBlock` + `ActionPair` « Replanifier » / « Enregistrer comme faite » (68 dp). **Replanification** (`ReplanPanel.kt`) : `ChoiceGroup` (Aujourd'hui, Demain, Autre date → calendrier), `FuelTextField` pour l'heure, `ActionPair` Annuler / Valider.
+- **Kit (petites modifications rétrocompatibles)** : `ChoiceOption.description` (description d'accessibilité facultative, garde « Sport : Tous » et « Autre date : sam. 5 déc. Changer la date ») ; `ActionPair.primaryDescription` / `secondaryDescription` (garde « Replanifier la séance : … ») ; `ShapeGauge.targetValue` nullable (eau « à la soif » sans chiffre de prévu) ; `SegmentedBlock` public (surface libre d'un groupe connecté, mince enveloppe de `SegmentSurface`).
+- Textes nouveaux dans `res/values/strings_history_j.xml` (test R5 sur ce fichier).
+
+### Comment tester
+- `./gradlew :app:testDebugUnitTest --tests "app.fuel.feature.history.*"` (dont `RecordComparisonModelTest`, `HistoryJScreensTest` : CA1, CA2, CA4 à 360 × 780, CA5, CA7 à 200 %, R1, R5, R6).
+- Captures : `FUEL_CAPTURES_DIR=<chemin absolu>/docs/captures FUEL_CAPTURES_PREFIX=apres ./gradlew :app:testDebugUnitTest --tests "app.fuel.feature.history.HistoryJCaptureTest"` → `docs/captures/071-{avant,apres}-*.png` (liste, liste vide, filtres sans résultat, fiche, fiche plus courte, fiche pas démarrée, replanification ; clair, sombre ; 100 et 200 %).
+- Sur téléphone : onglet Historique, filtres, ouvrir une séance terminée, une séance « Pas démarrée » (Replanifier, Enregistrer comme faite), corriger une prise, supprimer.
+
+### Libellés et tests modifiés
+- « Modifier le ressenti » n'est plus un texte visible mais la description du lien « Modifier » : `HistoryScreensTest` et `HistoryQaScreensTest` le cherchent par description.
+- « Noter le ressenti » (`record_feedback_add`) → « Ajoute ton ressenti » (`history_j_feedback_add`).
+- « Aucune séance pour ces filtres. » (`history_empty_filtered`) → « Rien sur cette période » (`history_j_empty_filtered`) ; vide : « Pas encore de séance. Ta première sortie arrivera ici. » (`history_j_empty`).
+- Ligne « Prévu / Réalisé » (`record_row_description`, `record_estimated`, `record_by_thirst`) → description de jauge (`history_j_gauge_description…`, phrase d'état longue, `history_j_estimated` « dont ≈ … estimés ») : deux tests de `HistoryScreensTest` mis à jour, aucun retiré.
+- Tests transverses mis à jour pour ces libellés : `AccessibilityAuditTest`, `HomeRecordNavQaTest`, `NavigationShellTest` (« Ajoute ton ressenti »), `FuelAppTest`, `ProductDuplicateNavigationTest` (liste vide), `NavigationShellQaTest` (les légendes « Sport » / « Période » ne sont plus écrites : attente sur l'option « Tout » ; attente explicite du filtre sélectionné, revenu du ViewModel de façon asynchrone, qui échouait par moments sous charge).
+- Les anciennes chaînes devenues inutiles restent dans `strings_history.xml` (fichier partagé avec le 072, pour éviter un conflit) : à nettoyer à la clôture du 024.
+
+### Hypothèses
+- Séance **en cours** : pas de jauges (le réalisé est partiel ; elle se suit sur son écran), comme pour « Pas démarrée ».
+- Séance **interrompue** : jauges affichées (elle est corrigeable) avec la phrase « Fin de séance inconnue… » et l'encart existant « Séance interrompue… ».
+- Milliers des phrases d'état et de « dont ≈ » en espace insécable normale (comme les chiffres du kit, BUG-101) plutôt qu'en espace fine.
+- Pastille « Terminée » montrée sur chaque ligne terminée (ticket), bien que la planche ne la dessine pas.
+- Durées affichées (« 2 h 30 ») avec espaces insécables pour ne jamais être coupées à 200 %.
+- Si la police agrandie fait passer **une seule** jauge en ligne (cible à 5 chiffres), elle reste dans la rangée des trois : cas rare non traité.

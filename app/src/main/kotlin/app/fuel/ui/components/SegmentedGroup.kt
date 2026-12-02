@@ -150,6 +150,21 @@ internal fun SegmentSurface(
 }
 
 /**
+ * Surface libre d'un groupe connecté (ticket 071) : mêmes coins, fond, ombre et rôle bouton que [SegmentedItem], pour un
+ * contenu que la ligne standard ne sait pas porter (jour, mini-jauge, ressenti, pastille). Cliquable si [onClick] est
+ * donné ; l'appelant garantit la hauteur ≥ 56 dp et la marge intérieure.
+ */
+@Composable
+fun SegmentedBlock(
+    position: SegmentPosition,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    content: @Composable () -> Unit
+) {
+    SegmentSurface(position = position, modifier = modifier, onClick = onClick, content = content)
+}
+
+/**
  * Dégradé du bloc héros en sombre (§1.6, `#1F252A` → `#15191D`), approché par les surfaces du thème : barre flottante
  * en haut, carte en bas (hypothèse : pas de jeton dédié).
  */

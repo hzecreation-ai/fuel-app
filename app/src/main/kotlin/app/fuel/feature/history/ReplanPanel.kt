@@ -3,21 +3,15 @@ package app.fuel.feature.history
 import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,21 +24,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import app.fuel.R
 import app.fuel.feature.session.ReplanDay
 import app.fuel.feature.session.ReplanWeather
 import app.fuel.feature.session.SessionFormat
+import app.fuel.ui.components.ActionPair
+import app.fuel.ui.components.ChoiceGroup
+import app.fuel.ui.components.ChoiceOption
+import app.fuel.ui.components.FuelButtonSize
+import app.fuel.ui.components.FuelTextField
+import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.LocalFuelPalette
 import java.time.LocalDate
 import java.time.ZoneOffset
 
-private val MIN_TARGET = 48.dp
 private const val MS_PER_DAY = 86_400_000L
 
 /** Actions du choix du nouveau départ (ticket 053). */
@@ -83,7 +80,15 @@ internal fun ReplanPanel(ui: ReplanUi, autoWeather: Boolean, fromIntervals: Bool
     }
     if (ui.confirmScheduleReset) ScheduleResetDialog(actions)
     val enabled = !ui.working
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val otherDate = form.date(ui.today)?.takeIf { form.day == ReplanDay.OTHER }
+    val otherLabel = otherDate?.let { SessionFormat.day(it) } ?: stringResource(R.string.replan_other_date)
+    val otherDescription = otherDate?.let { stringResource(R.string.replan_other_date_for, otherLabel) }
+    val days = listOf(
+        ChoiceOption(ReplanDay.TODAY, stringResource(R.string.replan_today), enabled = enabled),
+        ChoiceOption(ReplanDay.TOMORROW, stringResource(R.string.replan_tomorrow), enabled = enabled),
+        ChoiceOption(ReplanDay.OTHER, otherLabel, enabled = enabled, description = otherDescription)
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap)) {
         Text(
             stringResource(R.string.replan_title),
             style = MaterialTheme.typography.titleMedium,
@@ -91,36 +96,20 @@ internal fun ReplanPanel(ui: ReplanUi, autoWeather: Boolean, fromIntervals: Bool
         )
         Text(stringResource(R.string.replan_text), style = MaterialTheme.typography.bodyMedium)
         Text(stringResource(R.string.replan_day), style = MaterialTheme.typography.labelLarge)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DayChip(R.string.replan_today, form.day == ReplanDay.TODAY, enabled) {
-                actions.onSelectDay(ReplanDay.TODAY)
-            }
-            DayChip(R.string.replan_tomorrow, form.day == ReplanDay.TOMORROW, enabled) {
-                actions.onSelectDay(ReplanDay.TOMORROW)
-            }
-            val date = form.date(ui.today)?.takeIf { form.day == ReplanDay.OTHER }
-            val label = date?.let { SessionFormat.day(it) } ?: stringResource(R.string.replan_other_date)
-            val description = date?.let { stringResource(R.string.replan_other_date_for, label) } ?: label
-            FilterChip(
-                selected = form.day == ReplanDay.OTHER,
-                onClick = { pickingDate = true },
-                enabled = enabled,
-                label = { Text(label) },
-                modifier = Modifier
-                    .heightIn(min = MIN_TARGET)
-                    .semantics { contentDescription = description }
-            )
-        }
+        ChoiceGroup(
+            options = days,
+            selected = form.day,
+            // « Autre date » ouvre le calendrier, même déjà choisie (changer la date).
+            onSelect = { day -> if (day == ReplanDay.OTHER) pickingDate = true else actions.onSelectDay(day) }
+        )
         val issue = ui.shownIssue
         val focusManager = LocalFocusManager.current
-        OutlinedTextField(
+        FuelTextField(
             value = form.timeText,
             onValueChange = actions.onTime,
+            label = stringResource(R.string.replan_time),
             enabled = enabled,
-            label = { Text(stringResource(R.string.replan_time)) },
-            isError = issue != null,
-            supportingText = issue?.let { { Text(stringResource(it.messageRes)) } },
-            singleLine = true,
+            error = issue?.let { stringResource(it.messageRes) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
             modifier = Modifier.fillMaxWidth()
@@ -146,25 +135,18 @@ internal fun ReplanPanel(ui: ReplanUi, autoWeather: Boolean, fromIntervals: Bool
                 color = palette.error
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
-                onClick = actions.onDismiss,
-                enabled = enabled,
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = MIN_TARGET)
-            ) { Text(stringResource(R.string.replan_cancel)) }
-            Button(
-                onClick = {
-                    focusManager.clearFocus()
-                    actions.onConfirm()
-                },
-                enabled = enabled && ui.failure != ReplanFailure.NOT_FOUND,
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = MIN_TARGET)
-            ) { Text(stringResource(if (ui.working) R.string.replan_working else R.string.replan_confirm)) }
-        }
+        ActionPair(
+            primaryText = stringResource(if (ui.working) R.string.replan_working else R.string.replan_confirm),
+            onPrimary = {
+                focusManager.clearFocus()
+                actions.onConfirm()
+            },
+            primaryEnabled = enabled && ui.failure != ReplanFailure.NOT_FOUND,
+            secondaryText = stringResource(R.string.replan_cancel),
+            onSecondary = actions.onDismiss,
+            secondaryEnabled = enabled,
+            size = FuelButtonSize.Large
+        )
     }
 }
 
@@ -181,26 +163,15 @@ private fun ScheduleResetDialog(actions: ReplanActions) {
         confirmButton = {
             TextButton(
                 onClick = actions.onConfirmScheduleReset,
-                modifier = Modifier.heightIn(min = MIN_TARGET)
+                modifier = Modifier.heightIn(min = FuelDimens.minTouchTarget)
             ) { Text(stringResource(R.string.replan_reset_confirm)) }
         },
         dismissButton = {
             TextButton(
                 onClick = actions.onDismissScheduleReset,
-                modifier = Modifier.heightIn(min = MIN_TARGET)
+                modifier = Modifier.heightIn(min = FuelDimens.minTouchTarget)
             ) { Text(stringResource(R.string.replan_reset_cancel)) }
         }
-    )
-}
-
-@Composable
-private fun DayChip(labelRes: Int, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        enabled = enabled,
-        label = { Text(stringResource(labelRes)) },
-        modifier = Modifier.heightIn(min = MIN_TARGET)
     )
 }
 
@@ -230,11 +201,11 @@ private fun ReplanDatePicker(
                     state.selectedDateMillis?.let { onPick(LocalDate.ofEpochDay(Math.floorDiv(it, MS_PER_DAY))) }
                         ?: onDismiss()
                 },
-                modifier = Modifier.heightIn(min = MIN_TARGET)
+                modifier = Modifier.heightIn(min = FuelDimens.minTouchTarget)
             ) { Text(stringResource(R.string.replan_date_ok)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = MIN_TARGET)) {
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = FuelDimens.minTouchTarget)) {
                 Text(stringResource(R.string.replan_date_cancel))
             }
         }

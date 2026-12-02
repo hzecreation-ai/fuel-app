@@ -13,6 +13,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -99,6 +101,8 @@ fun ActionPair(
     secondary: ActionPairSecondary = ActionPairSecondary.Tonal,
     secondarySecondLine: String? = null,
     secondaryEnabled: Boolean = true,
+    primaryDescription: String? = null,
+    secondaryDescription: String? = null,
     size: FuelButtonSize = FuelButtonSize.Giant,
     placement: ActionPairPlacement = ActionPairPlacement.Standalone
 ) {
@@ -125,7 +129,7 @@ fun ActionPair(
             FuelButtonImpl(
                 text = secondaryText.orEmpty(),
                 onClick = onSecondary,
-                modifier = buttonModifier,
+                modifier = buttonModifier.described(secondaryDescription),
                 variant = secondary.variant,
                 size = buttonSize,
                 icon = null,
@@ -143,7 +147,7 @@ fun ActionPair(
             FuelButtonImpl(
                 text = primaryText,
                 onClick = onPrimary,
-                modifier = buttonModifier,
+                modifier = buttonModifier.described(primaryDescription),
                 variant = primary.variant,
                 size = buttonSize,
                 icon = primaryIcon,
@@ -190,6 +194,10 @@ fun ActionPair(
         }
     }
 }
+
+/** Description d'accessibilité facultative (libellé seul ambigu, ex. « Replanifier la séance : Vélo », ticket 071). */
+private fun Modifier.described(description: String?): Modifier =
+    if (description == null) this else semantics { contentDescription = description }
 
 /** Mesure le libellé dans la largeur [available] : nombre de lignes et largeur du mot le plus long. */
 private fun fit(measurer: TextMeasurer, text: String, style: TextStyle, available: Dp, density: Density): LabelFit {
