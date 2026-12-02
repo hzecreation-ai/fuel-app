@@ -16,7 +16,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -177,9 +176,6 @@ class FeedbackViewModel(
             saving = isSaving
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), FeedbackUi(form = form.value))
-
-    /** Saisie en cours (pour les tests et l'écran sans abonnement). */
-    val currentForm: StateFlow<FeedbackForm> = form.asStateFlow()
 
     init {
         // Modification : formulaire pré-rempli une seule fois avec le ressenti enregistré (pas après une restauration).

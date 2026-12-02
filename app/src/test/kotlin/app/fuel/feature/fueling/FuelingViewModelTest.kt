@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import app.fuel.R
 import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.createInMemory
 import app.fuel.data.db.entity.PlanTemplateEntity
 import app.fuel.data.db.entity.PlanTemplateItemEntity
 import app.fuel.data.db.entity.PlanTemplateWithItems

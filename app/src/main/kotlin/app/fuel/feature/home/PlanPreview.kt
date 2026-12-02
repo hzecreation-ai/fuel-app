@@ -36,9 +36,6 @@ sealed interface PlanQuantity {
     data class Millilitres(val ml: Long) : PlanQuantity
 }
 
-/** Rangée d'icônes : [shown] (au plus [PlanPreviews.MAX_ICONS]) puis « +[hidden] » s'il en reste. */
-data class PlanPreview(val shown: List<PlanPreviewItem>, val hidden: Int)
-
 /** Conversion du plan enregistré d'une séance en rangée d'icônes de l'accueil (ticket 031, CA1). Pur, testé. */
 object PlanPreviews {
     /** Au-delà, les produits restants sont résumés par « +N ». */
@@ -63,13 +60,6 @@ object PlanPreviews {
 
     /** Volume d'une boisson en mL, milliers séparés par une espace insécable normale (« 1 500 », jamais coupé). */
     fun millilitresFigure(ml: Long): String = NutrientKit.widenThousands(SessionFormat.number(ml.toDouble()))
-
-    /** Au plus [max] icônes ; le reste est compté dans [PlanPreview.hidden]. */
-    fun preview(items: List<PlanPreviewItem>, max: Int = MAX_ICONS): PlanPreview = if (items.size <= max) {
-        PlanPreview(items, hidden = 0)
-    } else {
-        PlanPreview(items.take(max), hidden = items.size - max)
-    }
 
     /**
      * Nombre d'icônes tenant sur **une** ligne de largeur [maxWidth] (BUG-035) : icônes de largeurs [widths] (badge

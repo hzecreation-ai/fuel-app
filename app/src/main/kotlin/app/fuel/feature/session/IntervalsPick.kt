@@ -7,7 +7,6 @@ import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
 import app.fuel.data.secrets.IntervalsAccountRepository
-import app.fuel.engine.IntensityLevel
 import app.fuel.network.common.NetworkError
 import app.fuel.network.common.NetworkResult
 import app.fuel.network.intervals.IntervalsClient
@@ -139,13 +138,4 @@ fun MissingField.labelRes(): Int = when (this) {
     MissingField.SPORT -> R.string.intervals_missing_sport
     MissingField.DURATION -> R.string.intervals_missing_duration
     MissingField.INTENSITY -> R.string.intervals_missing_intensity
-}
-
-@StringRes
-fun IntensityLevel.shortLabelRes(): Int = when (this) {
-    IntensityLevel.VERY_EASY -> R.string.level_very_easy
-    IntensityLevel.EASY -> R.string.level_easy
-    IntensityLevel.TEMPO -> R.string.level_tempo
-    IntensityLevel.THRESHOLD -> R.string.level_threshold
-    IntensityLevel.RACE -> R.string.level_race
 }

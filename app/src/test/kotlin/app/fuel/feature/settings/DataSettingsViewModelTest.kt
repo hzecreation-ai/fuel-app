@@ -11,6 +11,7 @@ import app.fuel.data.backup.ImportResult
 import app.fuel.data.backup.ParsedBackup
 import app.fuel.data.db.BuiltInProducts
 import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.createInMemory
 import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
 import app.fuel.testing.MainDispatcherRule

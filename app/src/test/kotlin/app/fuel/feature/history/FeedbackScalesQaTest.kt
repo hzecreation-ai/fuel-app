@@ -15,6 +15,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import app.fuel.R
 import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.createInMemory
 import app.fuel.data.db.entity.FeedbackEntity
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Symptom
@@ -148,10 +149,11 @@ class FeedbackScalesQaTest {
         }
         val savedState = SavedStateHandle()
         val first = viewModel(id, savedState)
-        composeRule.waitUntil(5_000) { first.currentForm.value.legacyDigestiveComfort == 2 }
+        viewModels.launchInBackground { first.state.collect {} }
+        composeRule.waitUntil(5_000) { first.state.value.form.legacyDigestiveComfort == 2 }
         assertEquals(
             FeedbackForm(form = 4, legacyDigestiveComfort = 2, symptoms = setOf(Symptom.NAUSEA), comment = "Ancien"),
-            first.currentForm.value
+            first.state.value.form
         )
         first.select(FeedbackScale.EFFORT, 2)
 
@@ -165,7 +167,7 @@ class FeedbackScalesQaTest {
                 symptoms = setOf(Symptom.NAUSEA),
                 comment = "Ancien"
             ),
-            restored.currentForm.value
+            restored.state.value.form
         )
         // Rien n'est encore enregistré : l'ancienne valeur reste en base.
         assertEquals(2, runBlocking { sessions.getDetails(id)!!.feedback!!.digestiveComfortLegacy })

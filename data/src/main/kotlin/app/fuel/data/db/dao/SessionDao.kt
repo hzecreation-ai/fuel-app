@@ -7,7 +7,6 @@ import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
 import app.fuel.data.db.entity.FeedbackEntity
-import app.fuel.data.db.entity.IntakeTotals
 import app.fuel.data.db.entity.ScheduledIntakeEntity
 import app.fuel.data.db.entity.SessionDetails
 import app.fuel.data.db.entity.SessionEntity
@@ -251,16 +250,6 @@ abstract class SessionDao {
         }
         if (updated != portions) writePortions(before.id, Stock.encode(updated))
     }
-
-    /** Réalisé de la séance (HIS-1 CA2) : somme des prises `TAKEN`, zéro s'il n'y en a aucune. */
-    @Query(
-        """
-        SELECT COALESCE(SUM(carbsG), 0.0) AS carbsG, COALESCE(SUM(waterMl), 0.0) AS waterMl,
-               COALESCE(SUM(sodiumMg), 0.0) AS sodiumMg
-        FROM scheduled_intake WHERE sessionId = :sessionId AND status = 'TAKEN'
-        """
-    )
-    abstract fun observeTakenTotals(sessionId: Long): Flow<IntakeTotals>
 
     /**
      * Remplace atomiquement la **partie à venir** du plan d'une séance, y compris en cours de séance (RAV-4 CA3) :

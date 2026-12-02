@@ -25,6 +25,11 @@ android {
         unitTests.isIncludeAndroidResources = true
     }
 
+    // Ticket 089 : aides de test partagées avec :app (base Room en mémoire), hors du code livré.
+    testFixtures {
+        enable = true
+    }
+
     // Schémas exportés lisibles par MigrationTestHelper dans les tests Robolectric.
     sourceSets.getByName("test").assets.srcDir("$projectDir/schemas")
 }
@@ -45,6 +50,9 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     // Ticket 018 : coffre à secrets (Tink AEAD + Android Keystore, ADR 002).
     implementation(libs.tink.android)
+
+    // Ticket 089 : `FuelDatabase.createInMemory` (src/testFixtures) construit la base avec Room.
+    testFixturesImplementation(libs.room.runtime)
 
     // Tests JVM : Robolectric (SQLite Android) + JUnit 4, imposé par Robolectric comme dans :app.
     testImplementation(libs.junit4)

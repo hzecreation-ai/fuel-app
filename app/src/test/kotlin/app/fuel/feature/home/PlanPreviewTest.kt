@@ -16,10 +16,6 @@ class PlanPreviewTest {
     private fun item(id: Long, productId: Long?, snapshot: ProductSnapshot, quantity: Double) =
         SessionItemEntity(id, sessionId = 1, productId, snapshot.toJson(), quantity)
 
-    private fun preview(count: Int) = (1..count).map { i ->
-        PlanPreviewItem("p$i", gel.copy(name = "Gel $i"), 1.0)
-    }
-
     @Test
     fun `items keep the order of addition and merge the same product`() {
         val items = PlanPreviews.itemsOf(
@@ -63,17 +59,6 @@ class PlanPreviewTest {
         assertEquals(PlanQuantity.Millilitres(500), PlanPreviewItem("b", drink, 1.0).badge)
         // Boisson sans volume : comptée en unités.
         assertEquals(PlanQuantity.Units(2.0), PlanPreviewItem("c", drink.copy(volumeMl = null), 2.0).badge)
-    }
-
-    @Test
-    fun `at most five icons, then plus N`() {
-        assertEquals(PlanPreview(preview(5), hidden = 0), PlanPreviews.preview(preview(5)))
-        assertEquals(PlanPreview(emptyList(), hidden = 0), PlanPreviews.preview(emptyList()))
-
-        val seven = PlanPreviews.preview(preview(7))
-        assertEquals(listOf("p1", "p2", "p3", "p4", "p5"), seven.shown.map { it.key })
-        assertEquals(2, seven.hidden)
-        assertEquals(1, PlanPreviews.preview(preview(6)).hidden)
     }
 
     @Test

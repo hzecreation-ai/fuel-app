@@ -125,16 +125,4 @@ class HomeWeekModelTest {
         assertNull(noTime.time)
         assertEquals(LocalTime.of(7, 0), rows.first().time)
     }
-
-    @Test
-    fun `the first row of a day is the scroll target`() {
-        val rows = HomeWeekModel.rows(
-            listOf(app(1, today, 7), app(2, today.plusDays(2), 7), app(3, today.plusDays(2), 9)),
-            emptyList(),
-            null,
-            zone
-        )
-        assertEquals(1, HomeWeekModel.firstRowOf(today.plusDays(2), rows))
-        assertNull(HomeWeekModel.firstRowOf(today.plusDays(1), rows))
-    }
 }

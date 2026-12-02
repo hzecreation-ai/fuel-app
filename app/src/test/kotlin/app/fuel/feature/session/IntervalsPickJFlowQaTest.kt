@@ -14,6 +14,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import app.fuel.R
 import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.createInMemory
 import app.fuel.data.repository.SessionRepository
 import app.fuel.feature.home.UpcomingWorkoutsRepository
 import app.fuel.testing.MainDispatcherRule

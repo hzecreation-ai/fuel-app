@@ -3,6 +3,7 @@ package app.fuel.data.repository
 import androidx.test.core.app.ApplicationProvider
 import app.fuel.data.TestData
 import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.createInMemory
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.IntakePortion
 import app.fuel.data.model.IntakeStatus
@@ -143,7 +144,12 @@ class IntakeStockTest {
     fun `a generic product and an intake without portions are never counted`() = runTest {
         val generic = db.productDao().getAll().first { it.isBuiltIn }
         val (sessionId, intakes) = session(SessionStatus.RUNNING, listOf(generic.id to 1.0))
-        val manual = sessions.addManualIntake(sessionId, TestData.intake(offsetSec = 60, carbsG = 30.0))
+        // Prise « Pris » sans élément ni portions, écrite par le DAO (ticket 089 : `addManualIntake` supprimé).
+        val manual = db.sessionDao().insertIntakes(
+            listOf(
+                TestData.intake(offsetSec = 60, carbsG = 30.0, status = IntakeStatus.TAKEN).copy(sessionId = sessionId)
+            )
+        ).single()
 
         sessions.setIntakeStatus(intakes[0], IntakeStatus.TAKEN)
         sessions.setIntakeStatus(manual, IntakeStatus.SKIPPED)

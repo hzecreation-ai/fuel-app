@@ -8,23 +8,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -35,7 +30,6 @@ import app.fuel.data.model.UserProfile
 import app.fuel.ui.components.ChoiceGroup
 import app.fuel.ui.components.ChoiceGroupVariant
 import app.fuel.ui.components.ChoiceOption
-import app.fuel.ui.components.DISABLED_CONTENT_ALPHA
 import app.fuel.ui.components.FuelNumberField
 import app.fuel.ui.components.SectionHeader
 import app.fuel.ui.theme.FuelDimens
@@ -62,18 +56,6 @@ private fun Sport.tileIcon(): Int = when (this) {
     Sport.CYCLING -> R.drawable.ic_sport_cycling
     Sport.RUNNING -> R.drawable.ic_sport_running
     Sport.TRAIL -> R.drawable.ic_sport_trail
-}
-
-/** Titre de section de l'ancien style, gardé pour les écrans qui l'utilisent encore (nouvelle séance). */
-@Composable
-fun SectionTitle(@StringRes textRes: Int, modifier: Modifier = Modifier) {
-    Text(
-        text = stringResource(textRes),
-        style = MaterialTheme.typography.titleMedium,
-        modifier = modifier
-            .padding(top = 16.dp, bottom = 4.dp)
-            .semantics { heading() }
-    )
 }
 
 /**
@@ -184,28 +166,6 @@ private fun SweatProfile.helpRes(): Int = when (this) {
     SweatProfile.HEAVY -> R.string.sweat_heavy_help
 }
 
-/** Choix exclusif ; [enabled] à `false` : grisé et inactif (écran bloqué pendant un calcul, BUG-054). */
-@Composable
-fun ChoiceRow(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    supporting: String? = null,
-    enabled: Boolean = true
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .selectable(selected = selected, enabled = enabled, onClick = onClick, role = Role.RadioButton)
-    ) {
-        RadioButton(selected = selected, onClick = null, enabled = enabled)
-        LabelColumn(label, supporting, enabled)
-    }
-}
-
 /** Case à cocher sur toute la ligne (≥ 56 dp, le libellé fait partie de la cible). */
 @Composable
 fun CheckRow(
@@ -229,20 +189,14 @@ fun CheckRow(
 }
 
 @Composable
-private fun LabelColumn(label: String, supporting: String?, enabled: Boolean = true) {
-    // Inactif : opacité « désactivé » de Material 3 (38 %), comme le bouton radio.
-    val alpha = if (enabled) 1f else DISABLED_CONTENT_ALPHA
+private fun LabelColumn(label: String, supporting: String?) {
     Column(Modifier.padding(vertical = 8.dp)) {
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (enabled) Color.Unspecified else MaterialTheme.colorScheme.onSurface.copy(alpha = alpha)
-        )
+        Text(label, style = MaterialTheme.typography.bodyLarge)
         if (supporting != null) {
             Text(
                 supporting,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

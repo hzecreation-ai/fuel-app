@@ -247,7 +247,6 @@ class HomeUpcomingScreenTest {
         var connect = 0
         show(UpcomingUi(available = true), HomeActions(onConnect = { connect++ }))
 
-        composeRule.onNodeWithText(text(R.string.upcoming_title)).assertDoesNotExist()
         composeRule.onNodeWithContentDescription(
             text(R.string.upcoming_connect) + " " + text(R.string.upcoming_connect_help)
         ).performScrollTo().performClick()

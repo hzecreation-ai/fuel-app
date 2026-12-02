@@ -62,10 +62,3 @@ data class ScheduledIntakeEntity(
         const val LABEL_MAX_LENGTH: Int = 40
     }
 }
-
-/** Totaux réalisés d'une séance : somme des prises `TAKEN` (HIS-1 CA2), calculée, jamais stockée. */
-data class IntakeTotals(val carbsG: Double, val waterMl: Double, val sodiumMg: Double) {
-    companion object {
-        val ZERO: IntakeTotals = IntakeTotals(0.0, 0.0, 0.0)
-    }
-}
