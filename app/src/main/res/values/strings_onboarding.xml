@@ -30,11 +30,11 @@
     <string name="sport_trail">Trail</string>
 
     <string name="profile_ftp_label">FTP (W)</string>
-    <string name="profile_ftp_help">Facultatif. Utile pour le calcul vélo avec capteur de puissance. Entre 50 et 600 W.</string>
-    <string name="profile_ftp_error_range">La FTP doit être comprise entre 50 et 600 W.</string>
+    <string name="profile_ftp_help">Facultatif. Utile pour le calcul vélo avec capteur de puissance. Entre 50 et 600 W.</string>
+    <string name="profile_ftp_error_range">La FTP doit être comprise entre 50 et 600 W.</string>
     <string name="profile_weight_label">Poids (kg)</string>
-    <string name="profile_weight_help">Facultatif. Entre 30 et 200 kg.</string>
-    <string name="profile_weight_error_range">Le poids doit être compris entre 30 et 200 kg.</string>
+    <string name="profile_weight_help">Facultatif. Entre 30 et 200 kg.</string>
+    <string name="profile_weight_error_range">Le poids doit être compris entre 30 et 200 kg.</string>
     <string name="profile_error_number">Saisis un nombre.</string>
     <string name="profile_error_integer">Saisis un nombre entier.</string>
 

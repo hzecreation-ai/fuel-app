@@ -2827,3 +2827,30 @@ Aucun test modifié ni retiré par le développeur ; aucun libellé renommé ; `
 ### 73.2 Mesures et non vérifié
 - Suite complète : voir la fiche 079, section « Revue + QA ».
 - S25 : boîtes à la police du système réelle (200 %) — import (BUG-152), suppression ; barre de progression réelle (figée sous Robolectric) ; liens ouverts dans le navigateur ; accord du porteur à noter dans la fiche.
+
+## 71. Premier lancement et profil J (077) — revue et QA
+
+Tests modifiés par le développeur (raison vérifiée) : `performScrollTo()` ajouté avant l'appui sur un sport (`OnboardingScreenTest`, `OnboardingFlowTest`) : sur l'écran Robolectric par défaut (320 × 470 dp) les tuiles sont sous l'illustration et donc sous l'action flottante. Aucun test retiré, aucun comportement perdu. Aucun libellé renommé ; trois ajoutés (`onboarding_shapes_code`, `profile_hydration_rhythm_label`, `profile_hydration_rhythm_choice`).
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| QA-077-01 | CA2 : case cochée à l'écran ⇒ « Accepter et continuer » actif et consigne retirée ; décochée ⇒ inactif, consigne revenue | `OnboardingJQaTest`, `OnboardingJScreenTest` (dév.) | OK |
+| QA-077-02 | CA5 : saisie réelle « 700 » en FTP ⇒ phrase sous le champ, état d'erreur, « Terminer » inactif ; champ vidé ⇒ plus d'erreur, « Terminer » actif ; poids « 12 » ⇒ erreur, « 72,5 » ⇒ accepté | `OnboardingJQaTest` (QA), `OnboardingJScreenTest` (dév.) | OK |
+| QA-077-03 | CA3 : chaque étape à 200 %, 360 × 780 dp, sombre (avertissement non coché, nouvelle version seule, sport vide, sport choisi + autre sport, précisions en erreur) : aucune ellipse, aucun texte rogné, aucun mot coupé (rendu natif) ; toutes les cibles ≥ 48 dp | `OnboardingJQaTest` (QA) | OK |
+| QA-077-04 | Profil des réglages (champs partagés) à 200 %, 360 dp, avec FTP en erreur : aucune coupe, cibles ≥ 48 dp | `OnboardingJQaTest` (QA) | OK |
+| QA-077-05 | Rythme pour boire du profil en `ChoiceGroup` « 10 / 15 / 20 min », phrase entière en description, choix appliqué au formulaire et marqué ; case « gorgées » toujours active (aucun test UI ne couvrait cette section) | `OnboardingJQaTest` (QA) | OK |
+| QA-077-06 | Contrastes AA clair et sombre (paires de la palette) : progression / consigne / code des formes, texte santé dans son bloc, libellé et valeur d'un champ, phrase d'erreur, tuiles, action ≥ 4,5 ; contour d'erreur, pictogramme de l'illustration ≥ 3 | `OnboardingJQaTest` (QA) ; fond et action mesurés sur le rendu par `OnboardingJScreenTest` (CA1) | OK |
+| QA-077-07 | « 600 » et « W. » séparés sur deux lignes à 200 % (capture du profil) : espace insécable entre nombre et unité dans les aides et erreurs FTP / poids | `OnboardingJQaTest` (QA) | Corrigé en QA (petit défaut sûr) |
+| QA-077-08 | CA4 : texte santé identique à une copie de référence, version 1 ; aucune ressource `disclaimer_*` modifiée (`git diff`) ; « À propos » affiche toujours le texte | `OnboardingJScreenTest` (dév.), `AboutMethodScreensTest`, `git diff` | OK |
+| QA-077-09 | Parcours complet et mort du processus : acceptation enregistrée dès l'étape 1, relance ⇒ étape « sport » (saisie non terminée perdue, limite connue O-U02) ; profil enregistré une fois à la fin, relu par les réglages | `OnboardingViewModelTest`, `OnboardingQaTest`, `OnboardingFlowTest` | OK (comportement inchangé) |
+| QA-077-10 | Revue : aucun ViewModel, moteur, donnée, modèle pur ni composant du kit modifié ; garde-fou 061 ; API des champs partagés inchangée (signatures `MainSportSection`, `OtherSportsSection`, `MeasurementsSection`, `SweatSection`, `HydrationSection` ; `CheckRow` et `DisclaimerText` gagnent un `modifier` facultatif) ; fusion sans conflit avec `develop` et avec la branche du 079 ; le travail en cours du 078 appelle les mêmes signatures | `git diff`, `git merge-tree`, `VisualTokensGuard*` | OK |
+| QA-077-11 | Suite complète : appli 1 604 tests (112 ignorés), données 158 (1), moteur 439 ; spotless, lint et assemblage verts | Gradle | OK |
+
+### 71.1 Points tranchés ou à suivre
+- **Étapes « notifications, guide rappels et batterie »** citées au périmètre : elles n'existent pas dans l'accueil actuel (3 étapes ; l'autorisation des notifications est demandée au premier démarrage d'une séance). Les ajouter changerait le parcours et le ViewModel, contraire au §4 du 024 (« parcours inchangés »). Progression « sur 3 » juste ; le texte du ticket (« 2 sur 4 ») est à corriger ou un ticket à part à ouvrir (PO / porteur).
+- `DisclaimerText` : 12 dp de moins sous le dernier paragraphe dans « À propos » (079), suivi d'un `SectionHeader` qui pose son propre écart : acceptable.
+- Transpiration : seule l'explication du niveau **choisi** est affichée (avant : les trois) ; choix de présentation, sans perte d'information pour le niveau retenu.
+
+### 71.2 Non vérifié, à suivre
+- S25 : clavier réel ouvert à l'étape 3 : « Retour » / « Terminer » au-dessus du clavier ; à 200 %, paire empilée + clavier : la zone restante doit montrer un champ entier et sa phrase d'erreur.
+- S25 : parcours après effacement des données (accord du porteur), et mort réelle du processus (« Ne pas conserver les activités ») à l'étape 3.

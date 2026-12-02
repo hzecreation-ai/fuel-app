@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Premier lancement et champs du profil, direction J (ticket 077). Textes originaux, au tutoiement. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="fr">
+    <!-- Code des formes, dit une fois au premier lancement (proposition du designer, risques de J). -->
+    <string name="onboarding_shapes_code">Dans l\'appli, chaque nutriment a sa forme : la fleur pour les glucides, l\'arche pour l\'eau, la gemme pour le sodium.</string>
+
+    <!-- Rythme pour boire du profil en choix groupé ; la phrase entière (profile_hydration_rhythm) reste la description. -->
+    <string name="profile_hydration_rhythm_label">Boire toutes les</string>
+    <string name="profile_hydration_rhythm_choice">%1$d min</string>
+</resources>
