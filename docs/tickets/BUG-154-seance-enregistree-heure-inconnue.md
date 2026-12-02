@@ -43,3 +43,6 @@ Une séance Intervals.icu posée sans heure (date seule, ou `T00:00:00`) puis **
 - **Dans le ticket 075** (nouvelle séance, à faire) : il possède `NewSessionScreens.kt` ; la logique est dans `SessionForm.kt` (pré-remplissage, l. 380-385 ; `defaultedStartTimeText` / `startTimeDefaulted` à remplacer par un indicateur « heure à saisir ») et un texte dans `strings_session.xml` (`session_start_time_defaulted` remplacé). Si 075 est déjà en cours ou mergé, ticket à part juste après, sans conflit avec 076 (`IntervalsPick.kt` transmet déjà `startTimeDefaulted`, inchangé).
 - **Pas de migration Room**, pas de changement de `SessionEntity` : rien à faire pour l'architecte.
 - Taille : S.
+
+## Décision du porteur (02/12/2026)
+Minuit : **garder 00:00** comme vraie heure (décision du 30/11 maintenue). Seule une séance Intervals.icu **avec une date seule** (`startTimeDefaulted`) laisse le champ heure vide à l'enregistrement. Une séance posée à 00:00 est pré-remplie à 00:00. Les critères sur minuit sont donc retirés de ce ticket ; sur l'accueil, la règle de BUG-115 (00:00 = heure inconnue pour une séance NON enregistrée) reste inchangée.
