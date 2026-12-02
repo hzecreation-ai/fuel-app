@@ -84,3 +84,28 @@ En tant que cycliste qui importe une séance structurée d'Intervals.icu, je veu
   déduction par les blocs : mise à jour à faire par l'architecte.
 - Note du ticket non traitée (pas de clé) : vérifier sur un vrai appel si Intervals.icu remplit `joules` pour une
   séance planifiée.
+
+## Revue + QA (02/12/2026)
+
+**Verdict : favorable, sans bug.** Tête relue `a613fe4` ; détail des cas : `docs/tests.md` §82.
+
+### Revue
+- Périmètre respecté : `:network` (`WorkoutAveragePower`, champ `blocksPowerFraction`), `:app` (prefill, formulaire, requête, édition, détail). Moteur, tables et `ENGINE_VERSION` inchangés : le travail déduit passe par `plannedWorkJoules` (étude §2.1).
+- Calcul conforme : rampe = moyenne, plage = milieu, répétitions imbriquées multipliées (bornes 50 reps, profondeur 4, 5 000 visites comme le mini-graphique), watts / `icu_ftp`. Cas de référence : 25,9 g/h.
+- Replis : chaque cas (bloc libre, distance, < 90 %, ± 5 %, VI hors bornes, zone, document illisible ou vide) donne **exactement** le calcul d'avant (vérifié champ par champ).
+- Hypothèse FTP (fraction dans le repère Intervals.icu × FTP du profil) : **juste**. L'IF d'Intervals.icu est lui aussi relatif à `icu_ftp` et le moteur fait NP = IF × FTP du profil ; appliquer la même FTP à Pmoy garde le VI implicite des blocs. Des watts absolus donneraient un VI incohérent (ex. `icu_ftp` 250, profil 210 : 173 W de Pmoy pour 160 W de NP, VI < 1). Conséquence assumée : si les deux FTP diffèrent, la puissance affichée ne correspond pas aux watts d'Intervals.icu (comme la NP aujourd'hui).
+- Données existantes : champ facultatif en fin de `SessionRequest` ; un `inputsJson` d'avant 096 se relit à l'identique ; `SessionForm` sérialisé (état sauvegardé) suit. `dropStalePlannedWork` efface bien le nouveau champ (durée ou IF modifiés), testé par le ViewModel.
+- Seuils 90 % / ± 5 % / VI 1,0–1,3 : avis dans `docs/tests.md` §82.1 (non modifiés ; borne basse sans effet pratique, borne haute prudente).
+
+### Corrigé en QA
+- Hypothèse `PLANNED_WORK_USED` : « … pas de la puissance moyenne » devenait faux avec les blocs ⇒ « Le travail par heure vient du travail prévu de ta séance, pas de l'IF et d'un VI par défaut. » (à relire par le designer avec le libellé de la nouvelle ligne).
+- `docs/architecture.md` §6.1 et ADR 004 (ligne `joules`) : déduction par les blocs décrite.
+
+### Tests ajoutés
+- `BlocksAveragePowerQaTest` (8) : replis identiques, FTP différentes, borne VI 1,3, ViewModel (BUG-024, heure gardée), séance enregistrée et édition, `inputsJson` ancien, `joules` prioritaire.
+- `BlocksAveragePowerDetailQaTest` (3) : ligne du détail à 200 % sur 360 dp (clair, sombre) et 100 %, rendu natif.
+
+### Reste à vérifier sur le S25
+- Vraie séance du porteur (≈ 26 g/h, ligne du détail) et présence de `joules` sur une séance planifiée réelle.
+
+Build complet vert : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` (2 596 tests, 0 échec).
