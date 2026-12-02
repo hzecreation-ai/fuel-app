@@ -2698,3 +2698,35 @@ Tests modifiés par le développeur (raison vérifiée) : `performScrollTo()` re
 - S25 : clavier réel ouvert sur le champ du bas (seuil, sodium d'une boisson) : champ et phrase d'erreur visibles entre la barre du haut et la paire ; à 200 % avec la paire empilée, la zone visible restante (environ 780 − barre − clavier − paire) doit encore montrer un champ entier.
 - S25 : dialogue « + N » à 200 % sur l'appareil (piège Robolectric ci-dessus : le rendu réel n'a pas pu être testé en 360 dp).
 - Lisibilité en plein soleil de l'aperçu (fond de la pastille à 14 % de l'accent) et de la coche de la case choisie ; accord du porteur à noter dans la fiche.
+
+## 73. Réglages J (2/2) : mes données, « À propos », « Comment c'est calculé » (079) — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `46b8c8a` de `feature/079-reglages-donnees-apropos-methode` (PR #96), comparée à `origin/develop`. Stratégie : écrans sans état (`DataSettingsContent`, `AboutScreen`, `MethodScreen`) sous Robolectric en rendu natif, 360 dp, **police à 200 % par la configuration** (`@Config(fontScale = 2.0f)`) : contrairement aux captures du développeur (`LocalDensity`), les boîtes de dialogue, fenêtres à part, en héritent ; contrastes calculés sur les palettes claire et sombre avec la vraie couleur de fond des boîtes (`AlertDialogDefaults.containerColor`) ; citron recherché pixel par pixel dans le dessin des fenêtres ; captures du développeur relues. Tests QA : `SettingsDataTextJQaTest` (7, plus 1 ignoré pour BUG-152).
+
+Aucun test modifié ni retiré par le développeur ; aucun libellé renommé ; `git diff origin/develop...HEAD -- app/src/main/res` vide.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-079-1 | CA1 : « Supprimer toutes mes données » en `Danger` (contour et libellé corail) ; aucun pixel citron dans ce bouton ni dans « Continuer », « Tout supprimer », « Remplacer mes données », clair et sombre ; témoin : « Exporter » en sombre (citron) est bien détecté | `SettingsDataTextJQaTest` | OK |
+| Q-079-2 | CA1 / ENF-4 : double confirmation inchangée (Supprimer ⇒ étape 1 « Continuer » / « Annuler » ⇒ étape 2 « Tout supprimer » / « Annuler ») ; import confirmé ou annulé ; boutons désactivés pendant une opération | `DataSettingsScreenTest`, `DataSettingsScreenQaTest`, `DataSettingsViewModelTest`, `SettingsDataTextJQaTest` | OK |
+| Q-079-3 | États : en cours (4 opérations : phrase annoncée, barre, bouton de l'opération en chargement), réussi (export, import avec contenu), échec (5 refus, import, export, suppression) écrits en toutes lettres | `DataSettingsScreenTest`, `DataSettingsScreenQaTest`, `SettingsDataTextJQaTest` | OK |
+| Q-079-4 | CA2 : textes de santé, de méthode et licences inchangés (aucune ressource ni `res/raw` modifiée ; `MethodFacts.kt`, `Attributions.kt`, ViewModel inchangés) | `git diff`, `AboutMethodScreensTest`, `MethodAboutQaTest`, `AboutFontTest` | OK |
+| Q-079-5 | CA3 : 200 %, 360 dp, clair et sombre : « Mes données » dans ses 17 états, « À propos », « Comment c'est calculé » : aucun texte tronqué, débordant ni coupé dans un mot | `SettingsDataTextJQaTest`, `ThemeJTextOverflowQaTest` | OK |
+| Q-079-6 | CA3 : boîtes à 200 % réels (import, suppression 1 et 2), clair et sombre : textes entiers, boutons ≥ 48 dp et dans la boîte | `SettingsDataTextJQaTest` | OK |
+| Q-079-7 | Boîte d'import à 200 % : les deux boutons ne se chevauchent pas | `SettingsDataTextJQaTest` (ignoré) | **BUG-152** (mineur, préexistant depuis le 017) |
+| Q-079-8 | CA3 : titres annoncés comme titres (trois blocs de « Mes données », sections d'« À propos » et de la méthode) | `SettingsDataTextJQaTest` | OK |
+| Q-079-9 | CA4 : attribution Open-Meteo (CC BY 4.0, liens) et police Google Sans Flex (SIL OFL 1.1, texte complet) présentes ; liens ≥ 48 dp, rôle bouton, sans navigateur sans plantage | `AboutMethodScreensTest`, `AboutFontTest`, `MethodAboutQaTest` | OK |
+| Q-079-10 | Contrastes AA clair et sombre : textes ≥ 4,5 (intro, blocs, Danger, Outline, Primary, message réussi, bandeau d'erreur, titre / texte / boutons des boîtes, liens) ; graphiques ≥ 3 (coche, icône d'erreur, barre sur sa piste, contour Danger, chevron) | `SettingsDataTextJQaTest` | OK |
+| Q-079-11 | Garde-fou 061 (aucune valeur visuelle en dur dans les trois fichiers), kit réutilisé (`SegmentedBlock`, `FuelButton`, `ErrorBanner`, `InfoBlock`, `SectionHeader`), fichiers dans le périmètre | `VisualTokensGuard*`, lecture | OK |
+| Q-079-12 | Suite complète, spotless, lint, assemblage | Gradle | voir 73.2 |
+
+### 73.1 Notes de revue
+- **« Remplacer mes données » en `Danger`** : juste. L'import efface tout ce qui n'est pas dans le fichier (texte de la boîte) : c'est une action destructrice au sens du §3.14, comme « Tout supprimer » et la suppression d'un produit (074). La règle BUG-112 (« l'action destructrice n'est pas mise en avant ») vise les boîtes « Quitter sans enregistrer ? », pas celles-ci.
+- « Annuler » des boîtes est en bouton texte `accentText` : citron en sombre. Ce n'est pas l'action destructrice (CA1 respecté) ; cohérent avec les autres boîtes du kit.
+- Le message d'échec passe dans l'`ErrorBanner` du kit (`bodyMedium`, avant `bodyLarge`) : choix du kit, lisible, accepté.
+- Captures du développeur : à 200 %, ses boîtes restent à 100 % (il l'indique) ; les dessins de la QA à 200 % réels montrent BUG-152.
+- **Conflit avec le 078** (en cours, non poussé, relu dans `C:\DEV\claude\fuel-078`) : aucun fichier commun ; seul nom `internal` ajouté par le 079 dans le paquet `feature.settings` : `ReadingText` (absent du 078). Les autres aides sont `private`. Conflit textuel attendu seulement en fin de `docs/tests.md` si le 078 y ajoute sa section.
+
+### 73.2 Mesures et non vérifié
+- Suite complète : voir la fiche 079, section « Revue + QA ».
+- S25 : boîtes à la police du système réelle (200 %) — import (BUG-152), suppression ; barre de progression réelle (figée sous Robolectric) ; liens ouverts dans le navigateur ; accord du porteur à noter dans la fiche.

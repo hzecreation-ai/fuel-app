@@ -46,3 +46,18 @@ Captures avant / après, clair et sombre, 100 % et 200 % : mes données, confirm
 
 ### Libellés renommés
 Aucun. Aucun test retiré.
+
+## Revue + QA (02/12/2026)
+Une seule passe (revue de code et QA), tête `46b8c8a`, détail dans `docs/tests.md` §73.
+
+**Verdict : favorable au merge**, sous réserve de l'installation sur le S25 et de l'accord du porteur. Un défaut préexistant fiché (BUG-152), non bloquant pour ce ticket.
+
+- Revue : kit réutilisé (`SegmentedBlock`, `FuelButton`, `ErrorBanner`, `InfoBlock`, `SectionHeader`), aucune valeur visuelle en dur, aucun ViewModel / moteur / donnée / ressource modifié, fichiers dans le périmètre. Comportements du 017 conservés (double confirmation ENF-4, import confirmé, boutons désactivés pendant une opération, messages en toutes lettres). « Remplacer mes données » en `Danger` : juste (action destructrice, §3.14 ; BUG-112 ne vise que les boîtes « Quitter sans enregistrer ? »). Hypothèses du développeur acceptées.
+- CA1 : OK (aucun pixel citron dans les actions de suppression et d'import, clair et sombre ; ENF-4 inchangé).
+- CA2 : OK (`git diff origin/develop...HEAD -- app/src/main/res` vide).
+- CA3 : OK pour les écrans et les boîtes à 200 % réels (textes entiers, titres annoncés comme titres, boutons ≥ 48 dp) ; **BUG-152** (mineur, préexistant depuis le 017) : dans la boîte d'import à 200 %, « Annuler » recouvre le bas de « Remplacer mes données » passé sur deux lignes.
+- CA4 : OK (Open-Meteo CC BY 4.0 et Google Sans Flex SIL OFL 1.1 avec texte complet).
+- Contrastes AA clair et sombre : OK. Conflit avec le 078 : aucun fichier commun (voir §73.1).
+- Tests ajoutés : `SettingsDataTextJQaTest` (7 + 1 ignoré pour BUG-152).
+- Suite complète : appli 1 599 tests (115 ignorés), données 158 (1), moteur 439, 0 échec ; spotless, lint et assemblage verts.
+- Reste sur le S25 : boîtes à 200 % (import : BUG-152 ; suppression), export / import / suppression réels, liens d'« À propos », accord du porteur.
