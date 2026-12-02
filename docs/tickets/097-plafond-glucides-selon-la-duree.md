@@ -92,3 +92,22 @@ En tant que cycliste, je veux que la cible ne dépasse pas ce que mon intestin p
 ### Reste à faire hors développeur
 - CA6 : revalidation D1 vélo par le porteur (rapport `engine/build/reports/reference-tables.md`).
 - CA3 : relecture des textes par le designer ; Q12 : relecture des paliers par un diététicien ou médecin du sport.
+
+## Revue + QA (02/12/2026)
+
+Tête relue : `e502b85` (PR #126). Détail des cas : `docs/tests.md` §83.
+
+**Verdict : favorable**, sous réserve de la revalidation D1 vélo par le porteur (CA6) et de la relecture des textes par le designer (CA3). Un défaut mineur fiché pour décision : **BUG-172**.
+
+- CA1 : OK. Paliers, interpolation et bornes conformes ; grille de l'étude (FTP 210 / 300 W × IF 0,60 / 0,76 / 0,90 × 45 min à 5 h) recalculée case par case : toutes les valeurs annoncées par P2 sont retrouvées. Sources en KDoc et `SOURCES.md`.
+- CA2 : OK. DataStore, export / import (format inchangé, clé absente = désactivé), réglage transmis seulement en vélo avec puissance. Hypothèse 1 (montée 80 → 120 entre 2 h et 2 h 30) : lecture littérale de P2, acceptable ; à confirmer par le PO (rien ne change à 2 h).
+- CA3 : OK techniquement (avertissement ⇔ cible ramenée, étape « Plafond » = plafond de la durée). Textes au tutoiement et exacts ; remarques au designer en §83.1.
+- CA4 : OK (course / trail inchangés). CA5 : OK (28,4 et 35 g/h ; tests modifiés justifiés, aucun retiré).
+- CA6 : `ENGINE_VERSION` 7 ; un bloc `cycling` v6 se relit avec son plafond fixe de 120 g/h (vérifié avec la configuration de `PersistenceJson`) ; un bloc v7 reste lisible par un lecteur qui ignore les nouvelles clés. Revalidation D1 : à faire par le porteur.
+- Hypothèse 2 (plafond du ravito à 120 g/h) : la proposition automatique reste proche de la cible (dépassement < 1 unité), mais l'alerte « plus que le plafond conseillé » n'apparaît plus quand un plan dépasse le plafond de la durée → **BUG-172** (mineur, décision PO ; écart déjà présent en course).
+- Hypothèse 3 (réglage absent de l'accueil) : cohérent (réglage avancé).
+- Écran : cibles ≥ 48 dp, 200 % sur 360 dp sans texte coupé ni rogné (clair / sombre), aucune couleur ni valeur visuelle nouvelle (`CheckRow` existant).
+- Hors périmètre signalé : `docs/architecture.md` §6.1 (une ligne, justifiée).
+- Conflits de la vague : 086, 089, 096 (textuels, voir §83.1).
+
+Tests ajoutés : `engine/…/cycling/SoftCapByDurationQaTest.kt` (8), `app/…/settings/TrainedGutQaTest.kt` (2). Suite complète verte (voir §83).
