@@ -103,3 +103,29 @@ Captures avant / après, clair et sombre, 100 % et 200 % : liste, liste vide, fi
 - Pastille « Terminée » montrée sur chaque ligne terminée (ticket), bien que la planche ne la dessine pas.
 - Durées affichées (« 2 h 30 ») avec espaces insécables pour ne jamais être coupées à 200 %.
 - Si la police agrandie fait passer **une seule** jauge en ligne (cible à 5 chiffres), elle reste dans la rangée des trois : cas rare non traité.
+
+## Revue + QA (02/12/2026)
+
+**Verdict : à corriger avant fusion** (deux défauts de lisibilité à 200 %, petits correctifs dans `HistoryScreens.kt`). Le reste est conforme : modèle des phrases d'état juste, écrans conformes au kit et aux décisions du PO. Détail des cas : `docs/tests.md` §60.
+
+### Revue
+- **`RecordComparisonModel`** conforme à D1-D3 : référence = prévu ; tolérance lue dans `paramsJson` (`inRangeTolerance`, `sodiumLowerTolerance`, défauts si illisible), même règle que les jauges du ravito (sodium haut = `inRangeTolerance`, comme `FuelingScreens`) ; bornes incluses ; comparaison et écart sur les valeurs arrondies (1 g, 10 mL, 10 mg, demi vers le haut) ; libellés exacts de D2 (« Comme prévu », « 50 g de moins/plus », « hors plan », « Non prévu », « À la soif » sans chiffre de prévu ni flèche) ; bilan dans l'ordre fixe, « plus courte » sous 90 % pour `DONE` seulement, « fin inconnue » pour `ABANDONED`, « Pas de plan » sans plan. Aucun « trop », « pas assez », « bien », « cible » dans les textes de la fiche (y compris les anciennes chaînes réutilisées).
+- **« Pas démarrée »** : « Enregistrer comme faite » + « Replanifier » (paire, ≥ 56 dp, description « Replanifier la séance : … »), suppression gardée ; panneau de replanification complet (Aujourd'hui / Demain / Autre date → calendrier, jours passés grisés, rouvrable même déjà choisi ; heure en `FuelTextField` avec erreur ; Annuler / Valider ; boîte de remise à zéro des horaires). Tests 053 verts.
+- Aucun ViewModel, moteur ni modèle de données modifié ; `onShowAll` relié aux deux sélecteurs existants. Aucune valeur visuelle en dur (garde-fou 061 vert).
+- **Attente de `NavigationShellQaTest`** : correcte et suffisante (voir §60, Q-071-14).
+- **Anciennes chaînes** dans `strings_history.xml` : d'accord pour les laisser (072 en parallèle), à nettoyer au 080.
+- Hypothèses du développeur acceptées (séance en cours sans jauges, interrompue avec jauges + phrase, espace insécable normale pour les milliers, pastille « Terminée » sur chaque ligne, durées insécables). Cas « une seule jauge en ligne » : non traité, rare, accepté.
+
+### Kit : version à garder à la fusion avec 063 et 065
+Les trois branches ajoutent les mêmes choses à `ui/components` ; conflits textuels certains sur `SegmentedGroup.kt` et `ActionPair.kt`.
+- **`ActionPair`** : 063 et 071 ajoutent `primaryDescription` / `secondaryDescription` avec le **même** `Modifier.described` ; seule la place des paramètres diffère (071 avant `size`, 063 après `placement`). Garder **la version du 063** (paramètres en fin de liste) : tous les appels du 071 sont nommés, rien à changer.
+- **`SegmentedBlock`** : garder **la version du 063** (`position`, `modifier`, `hero`, `tone: SegmentTone`, `content`) **en y ajoutant le paramètre `onClick: (() -> Unit)? = null` du 071**, passé à `SegmentSurface(onClick = onClick)`. Elle couvre l'usage du 065 (`SegmentedBlock(position, Modifier…)` et `hero = true`) ; supprimer la copie du 065 et celle du 071.
+- `ChoiceOption.description` et `ShapeGauge.targetValue: String?` : propres au 071, sans conflit, rétrocompatibles.
+
+### QA
+- Tests ajoutés : `app/src/test/kotlin/app/fuel/feature/history/HistoryJQaTest.kt` (200 % natif sur liste, fiches ultra / à la soif / interrompue / pas démarrée, replanification, filtres sans résultat ; CA4 aux bornes ; CA3 sous la barre flottante ; contrastes ; cas limites du modèle). 2 tests ignorés avec la référence de leur bug.
+- **BUG-123** (mineure) : liste à 200 %, pastille « Interrompue » coupée « Interrompu|e » ; mini-jauge « Non prévu » avec une flèche « en dessous » presque invisible (contraste ≈ 1,3:1) au lieu de la piste seule.
+- **BUG-124** (moyenne, régression du 071) : fiche à 200 %, noms de prise coupés au milieu d'un mot (« Barre amand|e ») quand la pastille « Marquer pris » est à droite ; seuil de 96 dp de `SegmentedItem` insuffisant à 200 %.
+- Captures du développeur relues : lisibles, contrastes corrects, cohérentes avec le rendu J ; la capture « fiche 200 % » s'arrête avant les prises, d'où BUG-124 non vu.
+- Suite complète verte : appli 1 304 tests (77 ignorés : captures sans `FUEL_CAPTURES_DIR` et les 2 de BUG-123/124), données 158 (1 ignoré), moteur 439 ; 0 échec ; `spotlessCheck`, `assembleDebug` OK. Lint : 18 `UnusedResources`, toutes les anciennes chaînes de `strings_history.xml` laissées exprès (à nettoyer au 080), plus 5 avertissements préexistants.
+- À vérifier sur le S25 : voir `docs/tests.md` §60.1.
