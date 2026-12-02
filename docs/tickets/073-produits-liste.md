@@ -76,3 +76,15 @@ Aucun test retiré.
 
 ## Accord du porteur
 _À noter ici avant le merge (installation sur le S25)._
+
+## Revue + QA (02/12/2026)
+Une seule passe (revue de code et QA), tête `d0e3b8b`. Détail : `docs/tests.md` §61.
+
+**Verdict : vert, sous réserve de l'accord du porteur sur le S25.** Les cinq critères sont vérifiés par des tests ; aucun défaut bloquant.
+
+- **Revue** : périmètre respecté (liste et choix du type, `ProductListValues.kt` pur, une surcharge du kit signalée) ; pas de ViewModel, moteur ni données touchés ; aucune valeur visuelle en dur ajoutée (garde-fou 061 vert) ; kit utilisé (`SegmentedGroup`/`SegmentedItem`, `SectionHeader`, `StatusPill`, `FuelButton`, `ProductIconBadge`) ; états conservés (chargement, « Mes produits » vide, aide des modèles). Libellés renommés et tests mis à jour : raisons justes, aucun test retiré, l'ouverture du choix par le « + » reste couverte.
+- **Ajouté en QA** : `ProductListQaTest` (6 tests) — choix du type à 200 % sur 360 dp en clair et en sombre (police réellement agrandie dans le dialogue, aucun texte coupé, tronqué ou débordant ; options et « Annuler » ≥ 48 dp et atteignables ; type et modèle rendus ; sans modèle ⇒ `null`), contrastes AA des couleurs de la liste, coupure de « glucose:fructose » limitée à la liste.
+- **Hypothèses du développeur** : acceptées. « glucose:fructose » : coupure après les deux-points seulement, jamais dans un mot, ignorée par un lecteur d'écran. « Stock bas » / « Épuisé » de même couleur : acceptable (le mot fait la différence, pas d'alerte rouge, cohérent avec « prescrire, pas contrôler ») ; au PO de dire s'il veut les distinguer. Dialogue rendu à 100 % sur les captures : le test QA prouve qu'il passe à 200 %.
+- **Bugs** : BUG-125 (mineur) — la variante « contenu libre » de `SegmentedItem` est aussi écrite par le 066 (`SegmentedContentItem`), au même endroit : conflit de fusion certain et composant en double ; le second fusionné reprend celle du premier. BUG-126 (mineur, hors 073) — test QA-NS04 du 062 instable (1 échec sur 2 suites complètes).
+- **Build** : `spotlessCheck`, `lintDebug` (aucun nouvel avertissement), `assembleDebug` OK ; tests appli 1 269 (71 ignorés), données 158 (1), moteur 439, 0 échec au second passage (le premier : BUG-126).
+- **Sur le S25** : visibilité du pointillé de « Crée ton premier produit » en clair (contour décoratif à environ 1,1:1) ; fleur et gemme à 12 dp distinguables ; choix du type (dialogue) avec la police du système à 200 % ; étoile avec des gants ; « + » de la barre ⇒ choix du type ⇒ éditeur ; appui sur un modèle ⇒ copie.

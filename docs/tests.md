@@ -2335,3 +2335,34 @@ Tests retirés ou réécrits (raison vérifiée) : les tests du bouton « Nouvel
 - S25 : ombre de la pilule en clair (`#F1F2EE` sur `#F4F5F0`, Robolectric ne dessine pas l'ombre : sur les captures la pilule se distingue à peine), zone de gestes, retour système, fluidité. Accord du porteur à noter dans la fiche.
 - Élément de liste racine amené au plus juste (`performScrollTo`, accessibilité) : il peut finir sous la barre ; sans effet au doigt (hypothèse de la fiche, acceptée).
 - Intégration du 058 (`FloatingBottomAction` dans l'emplacement `bottomBar` de `SubScreen`) : `FloatingBottomAction` applique `navigationBars ∪ ime` alors que `MainScaffold` consomme déjà les encarts et que le contenu de `SubScreen` applique `imePadding` : à vérifier au ticket qui les branche (double marge clavier possible).
+
+## 61. Produits J (1/2) : liste (073) — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `d0e3b8b` de `feature/073-produits-liste`, comparée à `origin/integration/024-etape2`. Stratégie : tests du développeur relus, rendu natif du texte (`GraphicsMode.NATIVE`) à 200 % sur 360 dp, ajout de `ProductListQaTest` (dialogue du choix du type à 200 %, contrastes), suite complète, comparaison avec le worktree du 066 (ravito) qui partage le choix du type.
+
+Tests modifiés (raison vérifiée) : `products_add` retiré ⇒ les tests qui attendaient le bouton attendent `products_intro`, l'audit d'accessibilité ouvre le choix par le « + » (`nav_add_product`), `ProductsScreenTest` (029 CA3) passe par « Crée ton premier produit » ; l'ouverture par le « + » reste couverte par `FuelAppTest`, `NavigationShellTest`, `NavigationShellQaTest` (QA-NS03). `products_favorite_label` ⇒ `products_favorite_add` / `_remove` (le test de bascule vérifie maintenant aussi le changement de description). Aucun test retiré, aucun comportement utile perdu.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-073-1 | CA1 : étoile pleine + « Retirer des favoris : X », vide + « Ajouter aux favoris : X », bascule, cible ≥ 48 dp, pas d'étoile sur un modèle | `ProductListScreenTest`, `ProductsScreenTest` | OK |
+| Q-073-2 | CA2 : deux gels distincts par le nom (sans limite de lignes), « type · précision », valeurs, stock | `ProductListScreenTest` | OK |
+| Q-073-3 | CA3 : liste à 200 %, 360 dp : aucun texte tronqué, débordant ou coupé dans un mot ; valeurs entières (espace insécable avant l'unité, milliers insécables) | `ProductListScreenTest`, `ProductListValuesTest` | OK |
+| Q-073-4 | CA4 : dernière ligne au-dessus de la marge de la barre flottante | `ProductListScreenTest` | OK |
+| Q-073-5 | CA5 : création par type, copie d'un modèle, ouverture, stock (049), pastilles (059), navigation | `ProductsScreenTest`, `ProductStockScreenTest`, `ProductIconQaTest`, `ProductDuplicateNavigationTest`, `FuelAppTest`, `NavigationShell*`, `AccessibilityAuditTest` | OK |
+| QA-PL01 | Choix du type à 200 %, 360 dp, clair et sombre : police réellement agrandie dans le dialogue, aucun texte coupé, tronqué ou débordant (garde-fou : les textes du dialogue sont bien mesurés) | `ProductListQaTest` (QA) | OK |
+| QA-PL02 | Choix du type à 200 % : les 5 options et « Annuler » atteignables, ≥ 48 dp ; « Boisson » rend le type et son modèle ; « Annuler » ferme | `ProductListQaTest` (QA) | OK |
+| QA-PL03 | Choix du type sans modèle : modèle `null`, aucune ligne « À partir du modèle » | `ProductListQaTest` (QA) | OK |
+| QA-PL04 | Contrastes AA clair et sombre : textes (nom, précision, aide, « Crée ton premier produit », « Stock bas » / « Épuisé ») ≥ 4,5 ; étoiles et formes des nutriments ≥ 3 | `ProductListQaTest` (QA) | OK |
+| QA-PL05 | « glucose:fructose » : espace sans chasse (U+200B) après « glucose: » dans `products_detail_ratio` seulement ; le résumé du ravito (`products_summary_ratio`) garde le texte simple | `ProductListQaTest` (QA) | OK (voir 61.1) |
+| Q-073-6 | Garde-fou 061 : aucune valeur visuelle en dur ajoutée (les `.dp` restants sont dans l'éditeur, 074) | `VisualTokensGuard*`, lecture | OK |
+| Q-073-7 | Kit : `SegmentedItem` à contenu libre (même surface, ≥ 56 dp, un seul bouton) | `SegmentedItemContentTest` | OK ; **doublon avec le 066** ⇒ BUG-125 |
+| Q-073-8 | Choix du type partagé avec le ravito : signature inchangée, `FuelingScreenTest` (« Crée ton premier produit » ⇒ « Gel ») vert | suite complète | OK |
+| Q-073-9 | « Prescrire, pas contrôler » : le stock reste une information (texte + pastille), ne bloque ni le favori ni l'ouverture ; logique `Stock` inchangée | lecture | OK |
+| Q-073-10 | Suite complète : appli 1 269 tests (71 ignorés), données 158 (1), moteur 439 ; lint sans nouvel avertissement | Gradle | OK au 2e passage ; 1er passage : échec instable de QA-NS04 ⇒ BUG-126 |
+
+### 61.1 Points tranchés ou à suivre
+- « glucose:fructose » : la coupure invisible n'est permise qu'après les deux-points, jamais dans un mot ; à 200 % on lit « glucose: / fructose 1:0,8 » (capture `073-liste-sombre-200`). Acceptable ; un lecteur d'écran ignore U+200B. Un test qui chercherait « glucose:fructose » en clair dans la liste ne le trouvera pas : passer par la ressource.
+- « Stock bas » et « Épuisé » de même couleur (`StatusPill` `Below`, jaune + flèche) : acceptable, le mot porte la différence (règle « couleur + icône + mot »), comme au 049 ; un rouge pour « Épuisé » en ferait une alerte, contraire à « prescrire, pas contrôler ». À confirmer par le PO s'il souhaite distinguer.
+- Contour en pointillé de « Crée ton premier produit » : `outline` (`#E3E6E0` sur `#F4F5F0`, environ 1,1:1), à peine visible en clair. Décoratif selon les specs (§1, `outlineVariant`), le texte citron identifie le bouton : conforme AA, à regarder sur le S25.
+- Fleur (glucides) et gemme (sodium) à 12 dp : peu distinguables à 100 % sur les captures ; l'unité (g / mg) lève le doute. À regarder sur le S25.
+- Non vérifié : rendu du dialogue sur appareil (fenêtre, police du système), ombre des lignes en clair, appui sur l'étoile avec gants.
