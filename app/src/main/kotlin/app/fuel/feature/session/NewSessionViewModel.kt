@@ -302,7 +302,7 @@ class NewSessionViewModel(
             }
             val profile = _state.value.profile
             val form = SessionEditing.formOf(session, profile.ftpW != null, clock.instant(), clock.zone)
-            val record = SavedSessionRecord(session.id, SessionEditing.storedRequest(session), session.plannedStartAt)
+            val record = SavedSessionRecord(session.id, session.storedRequest(), session.plannedStartAt)
             _state.update {
                 it.copy(form = form, pristineForm = form, savedRecord = record, edit = it.edit.copy(loading = false))
             }

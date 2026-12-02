@@ -151,7 +151,7 @@ class SessionEditingTest {
             requireNotNull(form.forecastWindow).summary(zone)
         )
         val record = SavedSessionRecord(session.id, requireNotNull(form.toRequest(profile)), start)
-        assertEquals(31.0, SessionEditing.storedRequest(session).peakTemperatureCelsius)
+        assertEquals(31.0, session.storedRequest().peakTemperatureCelsius)
 
         // Rien de changé : même entrée moteur, pic compris.
         assertEquals(31.0, record.request.peakTemperatureCelsius)
@@ -214,7 +214,7 @@ class SessionEditingTest {
     @Test
     fun `an unreadable snapshot is rebuilt from the columns`() {
         val session = saved(ride, at(26, 9, 30)).copy(inputsJson = "not json")
-        val request = SessionEditing.storedRequest(session)
+        val request = session.storedRequest()
         assertEquals(Sport.CYCLING, request.sport)
         assertEquals(150.0, request.durationMinutes!!, 0.0)
         assertEquals(0.72, request.intensityFactor!!, 0.0)

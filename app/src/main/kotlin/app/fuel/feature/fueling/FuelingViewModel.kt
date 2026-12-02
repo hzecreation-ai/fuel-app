@@ -20,10 +20,7 @@ import app.fuel.engine.composition.CompositionTargets
 import app.fuel.engine.composition.PlanComposer
 import app.fuel.engine.composition.PlanEvaluation
 import app.fuel.engine.composition.ProposalIssue
-import app.fuel.feature.session.SessionCalculator
-import app.fuel.feature.session.SessionOutcome
-import app.fuel.feature.session.SessionRequest
-import kotlin.math.abs
+import app.fuel.feature.session.storedParameters
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -45,18 +42,6 @@ enum class FuelingMessage {
     TEMPLATE_APPLIED,
     WRITE_FAILED,
     NO_FAVORITE
-}
-
-/** D'où viennent les cibles affichées (revue 013, M1). */
-enum class TargetsSource {
-    /** Recalculées depuis l'instantané de la séance, identiques aux cibles enregistrées. */
-    RECALCULATED,
-
-    /** Cibles enregistrées : paramètres illisibles ou calcul actuel différent (évolution du moteur). */
-    SAVED,
-
-    /** Instantané illisible : cible glucides enregistrée seule (pas d'eau ni de sodium). */
-    SAVED_CARBS_ONLY
 }
 
 /**
@@ -166,12 +151,9 @@ class FuelingViewModel(
             return
         }
         val session = details.session
-        val storedParameters = runCatching {
-            PersistenceJson.decodeFromString(EngineParameters.serializer(), session.paramsJson)
-        }.getOrNull()
-        val parameters = storedParameters ?: EngineParameters.DEFAULT
+        val parameters = session.storedParameters()
         composer = PlanComposer(parameters.composition)
-        val (targets, source) = targetsOf(session, parameters, parametersReadable = storedParameters != null)
+        val (targets, source) = SessionTargets.of(session)
         val savedLines = FuelingPlanOps.fromSession(details.items)
         val restored = restoredLines()
         _state.update {
@@ -198,47 +180,6 @@ class FuelingViewModel(
                 applyTemplate(template)
             }
         }
-    }
-
-    /**
-     * Cibles de la séance (R5, revue 013 M1). Le calcul est refait depuis l'entrée et les paramètres enregistrés
-     * (ticket 010), ce qui redonne l'estimation eau + sodium nécessaire aux jauges. Il doit retrouver les cibles
-     * enregistrées (écart ≤ 0,5 g/h, 1 mL/h, 1 mg/h) ; sinon, ou si les paramètres sont illisibles, ce sont les
-     * cibles **enregistrées** qui comptent (l'estimation recalculée ne sert plus qu'aux plafonds). Instantané
-     * illisible : cible glucides enregistrée seule.
-     */
-    private fun targetsOf(
-        session: SessionEntity,
-        parameters: EngineParameters,
-        parametersReadable: Boolean
-    ): Pair<CompositionTargets, TargetsSource> {
-        val request = runCatching {
-            PersistenceJson.decodeFromString(SessionRequest.serializer(), session.inputsJson)
-        }.getOrNull()
-        val outcome = request?.let { runCatching { SessionCalculator(parameters).calculate(it) }.getOrNull() }
-        if (outcome !is SessionOutcome.Success) {
-            return CompositionTargets(session.durationMin / MINUTES_PER_HOUR, session.targetCarbsGph) to
-                TargetsSource.SAVED_CARBS_ONLY
-        }
-        val calculation = outcome.calculation
-        val hours = calculation.durationMinutes / MINUTES_PER_HOUR
-        val values = calculation.hydration.values
-        val same = abs(calculation.carbs.values.targetGramsPerHour - session.targetCarbsGph) <= CARBS_TOLERANCE &&
-            abs(values.waterMlPerHour - session.targetWaterMlph) <= WATER_TOLERANCE &&
-            abs(values.sodiumMgPerHour - session.targetSodiumMgph) <= SODIUM_TOLERANCE
-        if (parametersReadable && same) {
-            return CompositionTargets(hours, calculation.carbs.values.targetGramsPerHour, calculation.hydration) to
-                TargetsSource.RECALCULATED
-        }
-        val savedHydration = calculation.hydration.copy(
-            values = values.copy(
-                waterMlPerHour = session.targetWaterMlph,
-                waterTotalMl = session.targetWaterMlph * hours,
-                sodiumMgPerHour = session.targetSodiumMgph,
-                sodiumTotalMg = session.targetSodiumMgph * hours
-            )
-        )
-        return CompositionTargets(hours, session.targetCarbsGph, savedHydration) to TargetsSource.SAVED
     }
 
     /**
@@ -401,11 +342,5 @@ class FuelingViewModel(
 
     private companion object {
         const val KEY_LINES = "fueling_lines"
-        const val MINUTES_PER_HOUR = 60.0
-
-        /** Écarts tolérés entre cibles recalculées et enregistrées (arrondis d'affichage). */
-        const val CARBS_TOLERANCE = 0.5
-        const val WATER_TOLERANCE = 1.0
-        const val SODIUM_TOLERANCE = 1.0
     }
 }

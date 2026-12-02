@@ -1,10 +1,9 @@
 package app.fuel.feature.history
 
 import app.fuel.data.db.entity.SessionEntity
-import app.fuel.data.model.PersistenceJson
 import app.fuel.engine.CompositionParameters
-import app.fuel.engine.EngineParameters
 import app.fuel.engine.composition.Nutrient
+import app.fuel.feature.session.storedParameters
 import app.fuel.ui.components.GaugeState
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -139,9 +138,7 @@ object RecordComparisonModel {
     }
 
     /** Paramètres du moteur enregistrés avec la séance (reproductibilité, ENF-13) ; défauts s'ils sont illisibles. */
-    fun parametersOf(session: SessionEntity): CompositionParameters = runCatching {
-        PersistenceJson.decodeFromString(EngineParameters.serializer(), session.paramsJson)
-    }.getOrNull()?.composition ?: EngineParameters.DEFAULT.composition
+    fun parametersOf(session: SessionEntity): CompositionParameters = session.storedParameters().composition
 
     /**
      * Écart d'un nutriment au plan (D1, D2). [record] fournit prévu, réalisé et estimation bruts ; tolérance basse et

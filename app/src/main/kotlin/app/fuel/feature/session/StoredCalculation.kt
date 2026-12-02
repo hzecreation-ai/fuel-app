@@ -1,0 +1,43 @@
+package app.fuel.feature.session
+
+import app.fuel.data.db.entity.SessionEntity
+import app.fuel.data.model.IntensityMode
+import app.fuel.data.model.PersistenceJson
+import app.fuel.engine.EngineParameters
+
+/*
+ * Lecture des calculs enregistrés avec une séance (reproductibilité, PRO-3 CA2, ENF-13, ticket 087). Seul endroit
+ * qui décode `paramsJson` et `inputsJson` ; l'écriture est dans `SessionSnapshot.kt` (`toSessionEntity`).
+ *
+ * Lecture tolérante : un JSON absent ou illisible ne fait jamais échouer l'appelant. Un JSON écrit par une version
+ * plus récente de l'appli reste lisible (`PersistenceJson` ignore les clés inconnues).
+ */
+
+/** Paramètres du moteur enregistrés avec la séance ; `null` s'ils sont absents ou illisibles. */
+fun SessionEntity.storedParametersOrNull(): EngineParameters? = runCatching {
+    PersistenceJson.decodeFromString(EngineParameters.serializer(), paramsJson)
+}.getOrNull()
+
+/** Paramètres du moteur enregistrés avec la séance ; [EngineParameters.DEFAULT] s'ils sont absents ou illisibles. */
+fun SessionEntity.storedParameters(): EngineParameters = storedParametersOrNull() ?: EngineParameters.DEFAULT
+
+/** Entrée moteur figée dans la séance ; `null` si elle est absente ou illisible. */
+fun SessionEntity.storedRequestOrNull(): SessionRequest? = runCatching {
+    PersistenceJson.decodeFromString(SessionRequest.serializer(), inputsJson)
+}.getOrNull()
+
+/** Entrée moteur figée dans la séance ; à défaut (JSON absent ou illisible), reconstruite depuis les colonnes. */
+fun SessionEntity.storedRequest(): SessionRequest = storedRequestOrNull() ?: SessionRequest(
+    sport = sport,
+    intensityMode = intensityMode,
+    durationMinutes = durationMin.toDouble(),
+    intensityFactor = intensityValue1.takeIf { intensityMode == IntensityMode.IF },
+    averagePowerWatts = intensityValue1.takeIf { intensityMode == IntensityMode.POWER_VI },
+    variabilityIndex = intensityValue2,
+    rpe = intensityValue1?.toInt().takeIf { intensityMode == IntensityMode.RPE },
+    level = intensityLevel,
+    distanceKm = distanceKm,
+    elevationGainM = elevationGainM,
+    temperatureCelsius = tempC,
+    relativeHumidityPercent = humidityPct
+)

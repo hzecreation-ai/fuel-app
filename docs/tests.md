@@ -3101,3 +3101,35 @@ Revue + QA du 02/12/2026, tête `aea3014` de `feature/086-profil-sudation-unique
 - Mise à jour par-dessus une version installée avec un profil « Fort » : le profil reste « Fort », les séances enregistrées s'ouvrent avec la même hydratation, un ancien export se réimporte.
 
 Suite complète : `spotlessApply` puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` verte (app 1883 tests, 0 échec, 146 ignorés = captures ; data 168, 0 échec, 1 ignoré ; engine 439 ; network 82).
+## 80. Calculs enregistrés lus en un seul endroit (087) et erreurs conformes à l'ADR 007 (088) — revue et QA
+
+Revue + QA du 02/12/2026, tête `9b338da` de `feature/087-088-calculs-enregistres-et-erreurs` (PR #123). Aucun écran ni libellé modifié, aucun format enregistré changé (DataStore, Room, export 017).
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-087-1 | CA1 : `paramsJson` / `inputsJson` décodés dans un seul fichier (`StoredCalculation.kt`) ; plus aucun décodage ailleurs dans `app/src/main` (l'écriture reste dans `SessionSnapshot.kt`) ; les 6 copies passent par lui | lecture, `grep paramsJson\|inputsJson` | OK |
+| Q-087-2 | CA1 / CA3 : lecture d'un instantané valide ; JSON absent (`""`), illisible, d'un autre type → repli (`EngineParameters.DEFAULT`, entrée reconstruite depuis les colonnes) | `StoredCalculationTest` | OK |
+| Q-087-3 | CA3 : JSON écrit par une version plus récente (champs inconnus) → valeurs connues relues à l'identique | `StoredCalculationTest` | OK |
+| Q-087-4 | CA2 : `SessionTargets.of(session)` pur ; recalculées si identiques (tolérances 0,5 g/h, 1 mL/h, 1 mg/h incluses), sinon enregistrées (eau, sodium et totaux), paramètres absents/illisibles → enregistrées, entrée illisible ou refusée par le moteur → glucides seuls | `SessionTargetsTest` | OK |
+| Q-087-5 | ENF-13 : règle de `SessionTargets.of` identique ligne à ligne à l'ancien `FuelingViewModel.targetsOf` (mêmes paramètres, même condition « lisibles et identiques », mêmes replis) ; aucune valeur du moteur ni `ENGINE_VERSION` touchée | lecture du diff, `FuelingViewModelTest` (M1) | OK |
+| Q-087-6 | Non-régression des appelants (édition, replanification, comparaison de l'historique, rappels) | `SessionEditingTest`, `SessionEditViewModelTest`, `RecordComparisonModelTest`, tests des rappels | OK |
+| Q-088-1 | CA1 : `runSuspendCatching` — succès et `Exception` comme `runCatching`, `CancellationException` relancée, `Error` non rattrapée, coroutine annulée qui ne continue pas après l'appel | `SuspendCatchingTest` | OK (ajouté en QA) |
+| Q-088-2 | CA1 : plus aucun `runCatching` autour d'un appel `suspend` dans `:app` | `BackgroundScopeGuardTest` | **Corrigé en QA** : `NewSessionScreens.kt:267` gardait `runCatching { targets.errorCard.bringIntoView() }` (`BringIntoViewRequester.bringIntoView` est `suspend`, dans un `LaunchedEffect`), non vu par le garde-fou ; passé à `runSuspendCatching` |
+| Q-088-3 | Garde-fou : détecte aussi la lambda finale (`mutex.withLock { … }`) et les fonctions `suspend` de Compose / Room courantes (`bringIntoView`, défilement, `withTransaction`) ; vérifié : sur le code d'avant la correction, il signale exactement `NewSessionScreens.kt:268` | `BackgroundScopeGuardTest` (exemples étendus) | Étendu en QA |
+| Q-088-4 | Hypothèse 2 : `cancel()` annulé pendant la lecture du profil → séance toujours `RUNNING`, 3 alarmes, marqueur, service et état publié intacts ; verrou libéré, un nouvel « Annuler » aboutit | `LiveSessionCancellationTest` | OK (ajouté en QA) |
+| Q-088-5 | Hypothèse 2 : `stopAllAndRun()` annulé pendant la lecture du profil → rien d'effacé **et** rien d'arrêté à moitié ; nouvelle demande complète | `LiveSessionCancellationTest` | OK (ajouté en QA) |
+| Q-088-6 | CA2 : `saveFeedback` → `UPDATED` (création puis remplacement) ; séance supprimée → `NOT_FOUND`, aucune exception, rien d'écrit ; `HistoryViewModels.kt` n'importe plus de classe SQLite | `SessionFeedbackSaveTest`, `grep android.database` | OK |
+| Q-088-7 | CA3 : ressenti d'une séance supprimée pendant la saisie → on quitte l'écran comme avant | `HistoryViewModelTest` | OK |
+
+### 80.1 Points tranchés
+- **`Error` non rattrapée** (hypothèse 1) : conforme à la décision 6 de l'ADR 007 (« on rattrape `Exception` »). Une `Error` pendant la lecture du profil ou des prises remonte au gestionnaire commun (journal, pas de plantage pour `appScope` / actions de la séance en cours) au lieu d'être masquée. Accepté.
+- **Annulation pendant `cancel()` / `stopAllAndRun()`** (hypothèse 2) : les lectures précèdent toute écriture ; l'arrêt laisse la séance telle qu'avant la demande (cohérente). Avant le 088, `stopAllAndRun()` annulé pendant `load` avalait l'annulation, **annulait les alarmes et arrêtait le service**, puis s'arrêtait au premier appel `suspend` de l'effacement : séance `RUNNING` sans alarmes. Le comportement nouveau est strictement meilleur. Les blocs `NonCancellable` (après `cancelStart`, `undoStart`) sont inchangés.
+- **Garde-fou par nom** (hypothèse 3) : tenable. Faux positifs possibles (`List.first()`, `_state.update { }` dans un `runCatching`) ; contournement trivial (`runSuspendCatching` marche aussi hors `suspend`). Faux négatifs connus : appel d'un paramètre lambda `suspend`, fonction `suspend` d'une bibliothèque absente de la liste. Documenté dans le KDoc et l'ADR.
+- **ADR 007, complément** (hypothèse 4) : exact ; complété pour l'extension QA du garde-fou et ses limites.
+
+### 80.2 Non vérifié, à suivre (S25)
+- Plan de ravitaillement, horaires, historique d'une séance existante (instantané d'une version antérieure) : mêmes cibles qu'avant.
+- « Calculer » refusé sans champ en erreur (ex. FTP du profil) : défilement jusqu'au bloc « À corriger » toujours fait.
+- Démarrer / annuler / terminer une séance ; ressenti enregistré.
+
+Suite complète : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` verte (app 1896 tests, 0 échec, 146 ignorés = captures ; data 166 ; engine 439 ; network 82).

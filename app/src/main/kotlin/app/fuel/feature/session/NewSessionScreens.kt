@@ -52,6 +52,7 @@ import app.fuel.feature.home.iconRes
 import app.fuel.feature.home.target
 import app.fuel.feature.profile.SPORTS
 import app.fuel.feature.profile.labelRes
+import app.fuel.runSuspendCatching
 import app.fuel.ui.components.ActionPair
 import app.fuel.ui.components.ActionPairSecondary
 import app.fuel.ui.components.ChoiceGroup
@@ -264,7 +265,7 @@ fun SessionFormContent(
         if (field != null) {
             runCatching { targets.focus.getValue(field).requestFocus() }
         } else {
-            runCatching { targets.errorCard.bringIntoView() }
+            runSuspendCatching { targets.errorCard.bringIntoView() }
         }
     }
     SubScreen(

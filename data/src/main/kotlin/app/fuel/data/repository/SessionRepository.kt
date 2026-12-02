@@ -1,5 +1,6 @@
 package app.fuel.data.repository
 
+import android.database.sqlite.SQLiteConstraintException
 import app.fuel.data.db.dao.SessionDao
 import app.fuel.data.db.entity.FeedbackEntity
 import app.fuel.data.db.entity.IntakeTotals
@@ -178,7 +179,17 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
         )
     ).single()
 
-    suspend fun saveFeedback(feedback: FeedbackEntity) = dao.upsertFeedback(feedback)
+    /**
+     * Enregistre le ressenti (création ou remplacement). [SessionUpdateResult.NOT_FOUND] : la séance n'existe plus
+     * (supprimée entre la lecture et l'écriture, clé étrangère refusée), rien n'est écrit ; sinon
+     * [SessionUpdateResult.UPDATED]. L'erreur SQLite ne sort pas du dépôt (ticket 088).
+     */
+    suspend fun saveFeedback(feedback: FeedbackEntity): SessionUpdateResult = try {
+        dao.upsertFeedback(feedback)
+        SessionUpdateResult.UPDATED
+    } catch (_: SQLiteConstraintException) {
+        SessionUpdateResult.NOT_FOUND
+    }
 
     suspend fun deleteFeedback(sessionId: Long) = dao.deleteFeedback(sessionId)
 
