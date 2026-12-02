@@ -1,6 +1,6 @@
 # BUG-139 — Accueil : bouton « Démarrer » des lignes en triangle seul
 
-- **Statut** : à corriger — demandé par le porteur sur le S25 (02/12/2026)
+- **Statut** : en revue — demandé par le porteur sur le S25 (02/12/2026)
 - **Gravité** : mineure (visuel)
 - **Lié à** : 064 (lignes « Cette semaine »)
 
@@ -14,3 +14,14 @@ Le bouton « Démarrer » d'une ligne de séance prête est un gros disque citro
 - [ ] CA1 : sur une ligne de séance prête, seul le triangle citron est visible (pas de disque plein).
 - [ ] CA2 : cible ≥ 48 dp, même action, même description.
 - [ ] CA3 : contraste du triangle ≥ 3:1 sur le fond de la ligne, en clair (citron sur blanc interdit : olive en clair) et en sombre.
+
+## Réalisation (développeur, 02/12/2026)
+
+- `UpcomingTiles.kt` (`AppRow`) : `FilledIconButton` (disque `primary`) remplacé par un `IconButton` sans fond ; le triangle `ic_play` est teinté `accentText` : **olive `#4A6B00` en clair** (le citron sur blanc n'a pas 3:1), **citron `#C8F03C` en sombre**. Fond : celui de la ligne. Cible 48 dp, même action (`onStart`), même description « Démarrer la séance : … ». Le grand bouton « Démarrer » du bloc héros n'est pas touché.
+- Contraste du triangle sur la ligne : ≈ 6:1 en clair (olive sur blanc), ≈ 13:1 en sombre (citron sur `#181C20`), vérifié par test.
+
+### Comment tester
+- `./gradlew :app:testDebugUnitTest --tests "app.fuel.feature.home.HomeWeekRowsFixTest"` : CA1 en clair et en sombre (rendu réel : la couleur du triangle couvre moins de 30 % de la cible et le fond de la ligne est visible au-dessus du triangle, là où était le disque), CA2 (une seule « lecture », clic → bonne séance, 48 × 48 dp), CA3 (contraste ≥ 3:1 en clair et en sombre).
+- Captures : `docs/captures/BUG-137-139-{avant,apres}-{clair,sombre,200}.png` (séance « Tempo 20 min »).
+
+Libellés renommés : aucun. Tests retirés : aucun.
