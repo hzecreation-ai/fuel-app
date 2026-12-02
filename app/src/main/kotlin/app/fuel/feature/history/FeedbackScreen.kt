@@ -39,9 +39,6 @@ import app.fuel.data.model.Symptom
 import app.fuel.feature.session.SessionFormat
 import app.fuel.ui.components.ActionPair
 import app.fuel.ui.components.DialogButtons
-import app.fuel.ui.components.FuelButton
-import app.fuel.ui.components.FuelButtonSize
-import app.fuel.ui.components.FuelButtonVariant
 import app.fuel.ui.components.FuelTextField
 import app.fuel.ui.components.SubScreen
 import app.fuel.ui.components.labelRes

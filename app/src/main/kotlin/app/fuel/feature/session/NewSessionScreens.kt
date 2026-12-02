@@ -60,7 +60,6 @@ import app.fuel.ui.components.ChoiceOption
 import app.fuel.ui.components.DialogButtons
 import app.fuel.ui.components.FuelButton
 import app.fuel.ui.components.FuelButtonSize
-import app.fuel.ui.components.FuelButtonVariant
 import app.fuel.ui.components.FuelNumberField
 import app.fuel.ui.components.InfoBlock
 import app.fuel.ui.components.InfoBlockVariant

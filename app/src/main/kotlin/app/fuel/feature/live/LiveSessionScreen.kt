@@ -78,8 +78,6 @@ import app.fuel.feature.session.SessionFormat
 import app.fuel.reminders.ReminderPlan
 import app.fuel.ui.components.DialogButtons
 import app.fuel.ui.components.FuelButton
-import app.fuel.ui.components.FuelButtonSize
-import app.fuel.ui.components.FuelButtonVariant
 import app.fuel.ui.components.GaugeState
 import app.fuel.ui.components.NutrientBadge
 import app.fuel.ui.components.NutrientBadgeSize

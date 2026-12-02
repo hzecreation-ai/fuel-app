@@ -97,3 +97,18 @@ Aucun libellé cherché par les tests renommé. Nouveau : `live_not_planned` « 
 ### Hypothèses
 - Dans les boîtes, toutes les actions deviennent des boutons texte (même « Valider » des horaires et « Recalculer », auparavant pleins) : une seule règle pour toutes les boîtes, demandée par le chef de projet. Les suppressions, remplacements et déconnexion sont en corail (`destructive`), les autres en encre d'accent.
 - Le « Pas prévu » s'applique aussi avant le départ (cible de la séance) au lieu de « 0 g/h ».
+
+## Revue + QA (02/12/2026)
+Une seule passe (revue de code et QA), tête `263049f`, détail dans `docs/tests.md` §78.
+
+**Verdict : favorable** (aucun défaut bloquant ; BUG-163 mineur, décision du PO, peut suivre après la fusion).
+
+- **CA1** OK (garde-fous sans exception). **CA2** OK : renommages vérifiés bloc par bloc sur tout le diff, aucune couleur changée, `ThemeContrastTest` et `ThemeValuesTest` verts. **CA3** OK : suite complète verte (voir ci-dessous). **CA4** : 64 captures `024-*.png` présentes (clair et sombre) ; la capture « import 200 % » ne montre pas la boîte à 200 % (densité forcée), voir §78 « Remarques ». **CA5** OK (revue d'originalité notée, rien à redire).
+- **BUG-152 / `DialogButtons`** : chaque boîte garde son action, ses textes et ses confirmations (ENF-4, BUG-112, suppressions) ; nouveau test `DialogButtonsAllDialogsQaTest` : les 25 paires réelles de l'appli à 200 % dans un vrai `AlertDialog`, clair et sombre, sans chevauchement, ≥ 48 dp, dans la boîte, aucun libellé coupé ; destructives en corail, autres en encre d'accent (pixels).
+- **Hypothèse 1** (toutes les actions de boîte en boutons texte) : juste (règle Material 3 des boîtes, cohérente avec BUG-112). Écart avec la phrase « remplacements en corail » : « Annuler la séance » et les recalculs d'horaires restent en encre d'accent → **BUG-163** (mineur, PO).
+- **Hypothèse 2 / BUG-157** (« Pas prévu » aussi avant le départ) : juste et conforme à « prescrire, pas contrôler ».
+- **BUG-146, BUG-147, BUG-109** : vérifiés (captures 018 régénérées avec `FUEL_CAPTURES_DIR`).
+- **46 chaînes** : aucune encore lue (recherche mot entier dans `app`, `data`, `engine`, compilation).
+- **081 en parallèle** : fichiers communs `HomeSessionsSection.kt` et `UpcomingTiles.kt`, blocs disjoints ; le 081 ne lit aucun ancien nom de palette ni chaîne retirée : fusion attendue sans conflit, dans un ordre ou l'autre (recompiler après la seconde fusion).
+- **Corrigé en QA** : imports devenus inutiles dans 9 fichiers (`TextButton`, `heightIn`, `FuelButton*`, `Card`, `CardDefaults`) ; `architecture.md` §7 précise l'exception de la boîte du profil.
+- **Reste sur le S25** : boîtes en police 200 % (dont le calendrier de replanification), « Pas prévu » sur une séance courte, « Vérifier la clé », parcours complet clair / sombre, puis clôture du 024 par le porteur.

@@ -3010,3 +3010,40 @@ Revue + QA du 02/12/2026, PR #112 (maquette v3 validée). Écran de 360 dp, Robo
 - Mode avion : bandeau sous les onglets, séances déjà reçues gardées ; détail d'une séance d'un mois non chargé (BUG-160).
 - « Planifier ce jour-là » aujourd'hui après 09:00 (BUG-159) ; passage de minuit avec l'accueil ouvert ; onglet gardé après redémarrage.
 - Police 200 % et lecture en plein soleil du cyan et du disque « Pas démarrée ».
+
+## 78. Clôture de la refonte 024 (080) avec BUG-109, BUG-146, BUG-147, BUG-152, BUG-157 — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `263049f` de `feature/080-cloture-refonte-024` (PR #113), base `develop` `f5ec33d`. Robolectric, 360 dp, graphisme natif, clair et sombre, police à 200 % par la configuration réelle (`@Config(fontScale = 2.0f)` : les boîtes, fenêtres à part, en héritent).
+
+| # | Cas | Test / méthode | Résultat |
+|---|---|---|---|
+| Q-080-1 | CA1 : garde-fous 061 sans exception (`VisualTokensGuardTest.exceptions`, `HardcodedColorsGuardTest.allowed` vides) | suite, lecture | OK |
+| Q-080-2 | CA2 : `FuelPalette` sans champ hérité ; **aucune couleur changée** : chaque bloc du diff comparé après renommage (`surface` → `surfaceContainer`, `outline` → `outlineVariant`, `belowTarget(Container)` → `below(Container)`, `skeleton` → `surfaceContainerHigh`) : les seuls blocs différents sont les boîtes, BUG-109, BUG-146 et BUG-157 ; `skeleton` valait déjà `surfaceContainerHigh` en clair (`#F1F2EE`) et en sombre (`#1E2329`) ; `ThemeValuesTest` épingle les mêmes valeurs hexadécimales qu'avant | script de comparaison du diff, `ThemeValuesTest`, `ThemeContrastTest` | OK |
+| Q-080-3 | Plus aucune lecture des anciens noms ni des pictogrammes / constantes retirés (`ic_choice_check`, `ic_gauge_*`, `ic_field_error`, `*.DISABLED_ALPHA`) | recherche dans `app/src` | OK |
+| Q-080-4 | 46 chaînes retirées : aucune lue par le code, les ressources ni les tests (`app`, `data`, `engine`) ; compilation verte | recherche mot entier, suite | OK |
+| Q-080-5 | BUG-152 : les **25 paires** de boutons de boîte de l'appli (vrais libellés) dans un vrai `AlertDialog` à 200 %, clair et sombre : aucun chevauchement, boutons ≥ 48 dp et dans la zone de contenu de la boîte, aucun libellé tronqué ni coupé dans un mot ; « Enregistrer et recalculer », « Enregistrer quand même », « Remplacer mes données » passent sur deux lignes et les boutons s'empilent. Test vérifié sensible : il échoue si `DialogButtonsLayout.shouldStack` renvoie toujours faux | `DialogButtonsAllDialogsQaTest` (ajouté en QA), `ClosureKitTest`, `SettingsDataTextJQaTest.dialog buttons never overlap at 200 percent` (réactivé) | OK |
+| Q-080-6 | Action destructrice dessinée en corail (pixels `error`, aucun pixel d'encre d'accent), les autres en encre d'accent, « Annuler » jamais corail ; clair et sombre | `DialogButtonsAllDialogsQaTest` (pixels) | OK |
+| Q-080-7 | Chaque boîte garde son action, ses textes, ses confirmations : diff relu boîte par boîte (mêmes chaînes, mêmes lambdas, `confirmEnabled` conservé pour le nom de modèle et l'ajout de stock) ; ENF-4 double confirmation de l'effacement et import (ordre des appels) ; BUG-112 (« Quitter » de même poids que « Annuler ») ; suppression d'une séance (textes, ordre, corail) | lecture, `SettingsDataTextJQaTest` (ENF-4), `DialogButtonsAllDialogsQaTest` (suppression), suite (`*BackProtection*`, `Feedback*`, `Product*`, `Replan*`) | OK |
+| Q-080-8 | Hypothèse 1 (toutes les actions de boîte en boutons texte) : conforme à Material 3 (actions de boîte en boutons texte) et à BUG-112 ; mais la règle « remplacements en corail » n'est pas suivie pour « Annuler la séance » et les recalculs d'horaires | lecture | **BUG-163** (mineur, décision PO) |
+| Q-080-9 | BUG-157 : « Pas prévu » pour un nutriment sans débit, pendant la séance (avec ou sans gel pris) et avant le départ ; ni « réalisé / cible », ni barre, ni « OK » : conforme à « prescrire, pas contrôler » (l'appli ne juge pas une prise hors plan) | `LiveSessionModelTest`, `LiveSessionNotPlannedTest` | OK |
+| Q-080-10 | BUG-146 : « Vérifier la clé » porte l'engrenage, « Réessayer » la flèche ; le bouton dessine bien l'icône reçue | `ClosureKitTest`, capture `024-erreur-cle-intervals-*` | OK |
+| Q-080-11 | BUG-147 : `IntervalsCaptureTest` avec `FUEL_CAPTURES_DIR` : 2 tests verts, `018-reglages-intervals.png`, `018-liste-seances.png`, `018-seance-preremplie.png` écrites | exécution | OK |
+| Q-080-12 | BUG-109 : un seul dessin par sens (`ic_kit_*`), une seule opacité `DISABLED_CONTENT_ALPHA` | lecture, recherche | OK |
+| Q-080-13 | Imports devenus inutiles après le passage à `DialogButtons` (`TextButton`, `heightIn`, `FuelButton*`, `Card`, `CardDefaults` dans 9 fichiers) | script de recherche | Corrigé en QA |
+| Q-080-14 | Conflits avec le 081 (worktree `fuel-081`) : fichiers communs `HomeSessionsSection.kt` (l. 278) et `UpcomingTiles.kt` (l. 612), blocs disjoints ; le 081 n'ajoute aucune lecture des anciens noms de palette ni des chaînes retirées | `git diff`, recherche | OK (fusion attendue sans conflit) |
+| Q-080-15 | Docs : `architecture.md` §4 / §7, `principes.md` (renvoi vers J), fiche 024, §65.1, BUG-112 cohérents ; §7 précisé en QA (exception de la boîte du profil) | lecture | OK, retouché |
+
+### Tests retirés ou adaptés pendant le 024 (relevé du développeur, fiche 080)
+- **062** : retirés `HomeAddButtonTest`, `HomeAddButtonVisibilityTest`, `HomeAddButtonVisibilityQaTest`, `HomeAddMenuCaptureTest`, `HomeAddButtonVisibilityCaptureTest`, audit du menu « Ajouter » (fonction remplacée par le « + » de la barre, décision du porteur Q10) ; boîte BUG-029 au changement d'onglet retirée (inatteignable) ; ≈ 25 tests adaptés (ouverture par le « + »).
+- **063** : `home_title` remplacé par l'étiquette `HomeTestTags.HEADLINE` ; libellés de la carte de séance renommés, tests adaptés.
+- **064** : retirés `CardButtonLayoutTest`, `PlannedStepButtonsTest`, `PlannedStepButtonsWrapQaTest`, `HomePlannedCardTest`, `HomePlannedCardQaTest` (composants supprimés ; comportements couverts par `PlannedSessionStepsTest`, `PlanPreviewTest`, `HomeWeekListTest`…).
+- **072 / 075** (BUG-112) : tests qui quittaient un écran avec saisie passent par « Quitter » ; `CalculatingScreenTest` / `CalculatingQaTest` adaptés (calcul annulé puis boîte).
+- **BUG-158** : test « shows a ghost line » remplacé (comportement retiré par le porteur).
+- **080** : aucun test retiré. Adaptés : `LiveSessionModelTest` (« a zero rate is always OK » → « not planned », BUG-157), `ThemeValuesTest` / `ThemeContrastTest` (noms des rôles) ; réactivé : `SettingsDataTextJQaTest.dialog buttons never overlap at 200 percent` ; réparés : `IntervalsCaptureTest`, `ThemeColorsCaptureTest`. Ajouté en QA : `DialogButtonsAllDialogsQaTest`.
+
+### Remarques
+- La capture `024-dialogue-import-200-*.png` du développeur montre la boîte en taille normale (boutons côte à côte) : elle a été rendue avec une densité forcée, dont la fenêtre de la boîte n'hérite pas. Elle ne prouve rien pour BUG-152 ; la preuve est le test à 200 % par la configuration réelle (Q-080-5).
+- Calendrier de la replanification (`DatePickerDialog`) : `DialogButtons` en pleine largeur dans sa rangée de boutons, couvert seulement par `ReplanScreenTest` (comportement), pas par une mesure à 200 %.
+
+### Non vérifié, à suivre sur le S25
+- Toutes les boîtes en police 200 % sur le téléphone (supprimer un produit, une séance, importer, quitter sans enregistrer, calendrier de replanification) ; « Pas prévu » sur une séance courte démarrée ; « Vérifier la clé » avec une clé refusée ; parcours complet de la clôture en clair et en sombre (fiche 080).
