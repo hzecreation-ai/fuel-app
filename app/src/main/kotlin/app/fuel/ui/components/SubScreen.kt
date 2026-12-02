@@ -1,5 +1,6 @@
 package app.fuel.ui.components
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
@@ -51,6 +52,9 @@ import app.fuel.ui.theme.LocalFuelPalette
  *
  * [header] (ticket 066) : bloc posé sous la barre du haut, **hors du défilement** (il reste visible pendant que le
  * contenu défile ; ex. les jauges du ravito). Marges latérales de l'écran appliquées.
+ *
+ * [onClose] (BUG-138) : croix « Fermer » en haut à droite, pour quitter tout un parcours (plan, ravito, horaires) d'un
+ * appui ; absente si `null`. La flèche [onBack] garde son rôle (écran précédent).
  */
 @Composable
 fun SubScreen(
@@ -62,10 +66,11 @@ fun SubScreen(
     title: String? = null,
     floatingAction: (@Composable () -> Unit)? = null,
     header: (@Composable () -> Unit)? = null,
+    onClose: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
     val barTitle = title ?: stringResource(titleRes)
-    val topBar: @Composable () -> Unit = { SubScreenTopBarWithHeader(barTitle, onBack, header) }
+    val topBar: @Composable () -> Unit = { SubScreenTopBarWithHeader(barTitle, onBack, onClose, header) }
     if (floatingAction != null) {
         FloatingSubScreen(topBar, snackbar, scrollState, floatingAction, content)
         return
@@ -138,12 +143,11 @@ private fun FloatingSubScreen(
 
 /**
  * Barre du haut de J (§1.5) : 56 dp de haut, bouton retour de 44 dp dans une cible de 48, titre en `titleMedium`
- * qui passe à la ligne plutôt que d'être coupé (police à 200 %).
+ * qui passe à la ligne plutôt que d'être coupé (police à 200 %), croix « Fermer » facultative à droite (BUG-138).
  */
 @Composable
-private fun SubScreenTopBar(title: String, onBack: () -> Unit) {
+private fun SubScreenTopBar(title: String, onBack: () -> Unit, onClose: (() -> Unit)?) {
     val palette = LocalFuelPalette.current
-    val backLabel = stringResource(R.string.navigate_back)
     Surface(color = palette.background, contentColor = palette.onSurface) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -152,25 +156,7 @@ private fun SubScreenTopBar(title: String, onBack: () -> Unit) {
                 .heightIn(min = FuelDimens.topBarHeight)
                 .padding(horizontal = FuelDimens.gridUnit)
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(FuelDimens.minTouchTarget)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        // Voile d'appui de 44 dp (bouton), dans la cible de 48.
-                        indication = ripple(bounded = false, radius = FuelDimens.backButton / 2),
-                        role = Role.Button,
-                        onClick = onBack
-                    )
-                    .semantics { contentDescription = backLabel }
-            ) {
-                Icon(
-                    painterResource(R.drawable.ic_arrow_back),
-                    contentDescription = null,
-                    modifier = Modifier.size(FuelDimens.icon)
-                )
-            }
+            TopBarIconButton(R.drawable.ic_arrow_back, stringResource(R.string.navigate_back), onBack)
             Text(
                 title,
                 style = MaterialTheme.typography.titleMedium,
@@ -179,20 +165,46 @@ private fun SubScreenTopBar(title: String, onBack: () -> Unit) {
                     .padding(horizontal = FuelDimens.gridUnit, vertical = FuelDimens.gridUnit)
                     .semantics { heading() }
             )
+            onClose?.let { TopBarIconButton(R.drawable.ic_close, stringResource(R.string.navigate_close), it) }
         }
+    }
+}
+
+/** Bouton icône de la barre du haut : voile d'appui de 44 dp dans une cible de 48 dp, libellé [label]. */
+@Composable
+private fun TopBarIconButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(FuelDimens.minTouchTarget)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                // Voile d'appui de 44 dp (bouton), dans la cible de 48.
+                indication = ripple(bounded = false, radius = FuelDimens.backButton / 2),
+                role = Role.Button,
+                onClick = onClick
+            )
+            .semantics { contentDescription = label }
+    ) {
+        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(FuelDimens.icon))
     }
 }
 
 /** Barre du haut, puis le bloc épinglé facultatif ([header], ticket 066), hors du défilement. */
 @Composable
-private fun SubScreenTopBarWithHeader(title: String, onBack: () -> Unit, header: (@Composable () -> Unit)?) {
+private fun SubScreenTopBarWithHeader(
+    title: String,
+    onBack: () -> Unit,
+    onClose: (() -> Unit)?,
+    header: (@Composable () -> Unit)?
+) {
     if (header == null) {
-        SubScreenTopBar(title, onBack)
+        SubScreenTopBar(title, onBack, onClose)
         return
     }
     Surface(color = LocalFuelPalette.current.background, contentColor = LocalFuelPalette.current.onSurface) {
         Column {
-            SubScreenTopBar(title, onBack)
+            SubScreenTopBar(title, onBack, onClose)
             Box(Modifier.fillMaxWidth().padding(horizontal = FuelDimens.screenMargin)) { header() }
         }
     }

@@ -77,14 +77,15 @@ import kotlinx.coroutines.launch
 
 /**
  * Écran relié à son ViewModel. [onCreateProduct] ouvre la création d'un produit du type choisi, à partir de son
- * modèle (ticket 029, CA5).
+ * modèle (ticket 029, CA5). [onClose] (BUG-138) : croix « Fermer », retour à la racine de l'onglet d'origine.
  */
 @Composable
 fun FuelingRoute(
     viewModel: FuelingViewModel,
     onExit: () -> Unit,
     onSchedule: (() -> Unit)? = null,
-    onCreateProduct: ((ProductType, ProductEntity?) -> Unit)? = null
+    onCreateProduct: ((ProductType, ProductEntity?) -> Unit)? = null,
+    onClose: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     FuelingContent(
@@ -99,7 +100,8 @@ fun FuelingRoute(
         onMessageShown = viewModel::onMessageShown,
         onSchedule = onSchedule,
         onCreateProduct = onCreateProduct,
-        onReset = viewModel::reset
+        onReset = viewModel::reset,
+        onClose = onClose
     )
 }
 
@@ -122,7 +124,8 @@ fun FuelingContent(
     onMessageShown: () -> Unit,
     onSchedule: (() -> Unit)? = null,
     onCreateProduct: ((ProductType, ProductEntity?) -> Unit)? = null,
-    onReset: () -> Unit = {}
+    onReset: () -> Unit = {},
+    onClose: (() -> Unit)? = null
 ) {
     val resources = LocalResources.current
     val snackbar = remember { SnackbarHostState() }
@@ -183,8 +186,20 @@ fun FuelingContent(
             }
         )
     }
-    val requestBack = { if (state.hasUnsavedChanges) confirmLeave = true else onBack() }
-    BackHandler(enabled = state.hasUnsavedChanges) { confirmLeave = true }
+    // BUG-138 : la même confirmation protège la flèche (écran précédent) et la croix (tout le parcours) ; on retient
+    // laquelle l'a ouverte pour sortir du bon côté.
+    var leaveByClose by rememberSaveable { mutableStateOf(false) }
+    val requestLeave = { byClose: Boolean ->
+        leaveByClose = byClose
+        if (state.hasUnsavedChanges) {
+            confirmLeave = true
+        } else if (byClose) {
+            onClose?.invoke()
+        } else {
+            onBack()
+        }
+    }
+    BackHandler(enabled = state.hasUnsavedChanges) { requestLeave(false) }
     if (confirmLeave && state.hasUnsavedChanges) {
         AlertDialog(
             onDismissRequest = { confirmLeave = false },
@@ -193,7 +208,7 @@ fun FuelingContent(
             confirmButton = {
                 TextButton(onClick = {
                     confirmLeave = false
-                    onBack()
+                    if (leaveByClose) onClose?.invoke() else onBack()
                 }) { Text(stringResource(R.string.fueling_unsaved_discard)) }
             },
             dismissButton = {
@@ -207,7 +222,8 @@ fun FuelingContent(
     val showGauges = !state.notFound && state.targets != null && state.evaluation != null
     SubScreen(
         titleRes = R.string.fueling_title,
-        onBack = requestBack,
+        onBack = { requestLeave(false) },
+        onClose = onClose?.let { { requestLeave(true) } },
         snackbar = snackbar,
         header = if (pinGauges && showGauges) {
             { GaugesBlock(state) }
