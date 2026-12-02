@@ -106,6 +106,14 @@ class LiveSessionViewModel(
     }
 
     /**
+     * « Annuler la séance » confirmé (BUG-155) : la séance redevient prévue (rappels, notifications et service
+     * arrêtés par le contrôleur), puis [onCancelled] (retour à l'accueil). Rien n'est fait sans séance active.
+     */
+    fun cancel(onCancelled: () -> Unit) {
+        viewModelScope.launch(action("live-cancel")) { actions.cancel()?.let { onCancelled() } }
+    }
+
+    /**
      * Ticket 044, décision P2 du porteur : les 5 actions (Pris / Sauté, Annuler, Pause, Reprendre, Terminer)
      * s'exécutent pendant l'effort ; une erreur imprévue y est signalée par le gestionnaire commun, sans plantage.
      */

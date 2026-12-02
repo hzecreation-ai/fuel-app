@@ -62,6 +62,8 @@ class LiveSessionViewModelTest {
 
         override suspend fun stop(): Long? = failIfNeeded().let { null }
 
+        override suspend fun cancel(): Long? = failIfNeeded().let { null }
+
         override suspend fun decide(sessionId: Long, intakeId: Long, status: IntakeStatus): IntakeStatus? {
             if (failing) throw AssertionError("panne simulée")
             return delegate.decide(sessionId, intakeId, status)
@@ -77,6 +79,9 @@ class LiveSessionViewModelTest {
         override suspend fun resume() = Unit
 
         override suspend fun stop(): Long? = null
+
+        // Comme le vrai contrôleur : la séance active redevient prévue (BUG-155).
+        override suspend fun cancel(): Long? = sessions.activeSession()?.id?.takeIf { sessions.cancelStart(it) }
 
         override suspend fun decide(sessionId: Long, intakeId: Long, status: IntakeStatus): IntakeStatus? {
             val previous = sessions.getDetails(sessionId)!!.intakes.first { it.id == intakeId }.status
@@ -184,5 +189,42 @@ class LiveSessionViewModelTest {
         vm.skipped()
         await { vm.state.value.current?.id != first.id }
         assertEquals(IntakeCardState.UPCOMING, vm.state.value.cardState(now))
+    }
+
+    @Test
+    fun `BUG-155 - cancel makes the session planned again then goes back home`() {
+        val (id, firstIntake) = runningWithDueIntake()
+        runBlocking { sessions.setIntakeStatus(firstIntake, IntakeStatus.TAKEN) }
+        val vm = viewModels.track(
+            LiveSessionViewModel(id, sessions, inMemoryProfileRepository(), StatusActions(), strictErrors)
+        )
+        viewModels.launchInBackground { vm.state.collect {} }
+        await { vm.state.value.active }
+
+        var cancelled = 0
+        vm.cancel { cancelled++ }
+        await { cancelled == 1 }
+
+        assertEquals(SessionStatus.PLANNED, runBlocking { sessions.get(id)!!.status })
+        await { vm.state.value.ready }
+        assertTrue(vm.state.value.intakes.all { it.status == IntakeStatus.PENDING })
+        // Plus de séance active : un second appui ne fait rien et ne ramène pas à l'accueil une seconde fois.
+        vm.cancel { cancelled++ }
+        runBlocking { delay(100) }
+        assertEquals(1, cancelled)
+    }
+
+    @Test
+    fun `BUG-155 - a failing cancel is reported under its name and stays on the screen`() {
+        val (id, _) = runningWithDueIntake()
+        val vm = viewModels.track(
+            LiveSessionViewModel(id, sessions, inMemoryProfileRepository(), FailingActions(), strictErrors)
+        )
+        var cancelled = false
+        vm.cancel { cancelled = true }
+        await { reporter.size() == 1 }
+        assertEquals(listOf("live-cancel"), reporter.drain().map { it.first })
+        assertTrue(!cancelled)
+        assertEquals(SessionStatus.RUNNING, runBlocking { sessions.get(id)!!.status })
     }
 }

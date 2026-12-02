@@ -65,6 +65,12 @@ interface LiveSessionActions {
     /** Arrête la séance en cours ; retourne son identifiant, `null` s'il n'y en avait pas. */
     suspend fun stop(): Long?
 
+    /**
+     * Annule la séance en cours ou en pause démarrée par erreur (BUG-155) : elle redevient prévue, sans historique ;
+     * retourne son identifiant, `null` s'il n'y en avait pas.
+     */
+    suspend fun cancel(): Long?
+
     /** « Pris » / « Sauté » ; retourne le statut précédent (pour « Annuler »), `null` si rien n'a changé. */
     suspend fun decide(sessionId: Long, intakeId: Long, status: IntakeStatus): IntakeStatus?
 
@@ -250,6 +256,29 @@ class LiveSessionController(
         val snapshot = load(session)
         snapshot?.let { scheduler.cancel(session.id, it.reminders.map { r -> r.key }) }
         finish(session, SessionStatus.DONE)
+        session.id
+    }
+
+    /**
+     * « Annuler la séance » (BUG-155, décision du porteur du 02/12/2026) : la séance active redevient `PLANNED` en une
+     * transaction (`SessionRepository.cancelStart` : prises remises en attente, plan et horaires conservés), puis,
+     * hors annulation de la coroutine, ses alarmes sont annulées (clés du plan et une par prise, comme
+     * [stopAllAndRun]), le marqueur d'appareil effacé, les notifications de prise retirées et le service arrêté.
+     * Base d'abord : une alarme arrivée après ne trouve plus de séance active et est ignorée.
+     */
+    override suspend fun cancel(): Long? = mutex.withLock {
+        val session = sessions.activeSession() ?: return null
+        val planned = runCatching { load(session)?.reminders }.getOrNull().orEmpty().map { it.key }
+        val published = _live.value?.takeIf { it.session.id == session.id }?.reminders.orEmpty().map { it.key }
+        val intakes = runCatching { sessions.intakes(session.id).first() }.getOrDefault(emptyList()).map { "i${it.id}" }
+        if (!sessions.cancelStart(session.id)) return null
+        withContext(NonCancellable) {
+            scheduler.cancel(session.id, (planned + published + intakes).toSet())
+            device.clear()
+            effects.cancelReminders()
+            _live.value = null
+            effects.syncService(null)
+        }
         session.id
     }
 

@@ -640,7 +640,13 @@ fun MainScaffold() {
                             }
                         },
                         // Ticket 040 : « Démarrer » du mode « prête » ; l'écran reste affiché et passe « en cours ».
-                        onStart = { startFromReady(sessionId) }
+                        onStart = { startFromReady(sessionId) },
+                        // BUG-155 : séance annulée, redevenue prévue : retour à l'accueil, où elle réapparaît.
+                        onCancelled = {
+                            if (!navController.popBackStack(TopLevelDestination.HOME.route, inclusive = false)) {
+                                navController.navigate(TopLevelDestination.HOME.route)
+                            }
+                        }
                     )
                 }
                 composable(

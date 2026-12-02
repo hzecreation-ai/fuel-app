@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Séance en cours : annuler une séance démarrée par erreur (BUG-155), cumuls du tout début (BUG-156). -->
+<resources>
+    <!-- Croix en haut à droite et sa boîte de confirmation ; deux boutons texte de même poids (comme BUG-112). -->
+    <string name="live_cancel">Annuler la séance</string>
+    <string name="live_cancel_title">Annuler la séance ?</string>
+    <string name="live_cancel_text">Le chrono et les prises notées seront effacés ; la séance redevient prévue.</string>
+    <string name="live_cancel_confirm">Annuler la séance</string>
+    <string name="live_cancel_keep">Continuer</string>
+
+    <!-- Cumul du tout début, cible encore trop petite pour être lue : état neutre, jamais « OK ». -->
+    <string name="live_state_not_yet">À venir</string>
+</resources>
