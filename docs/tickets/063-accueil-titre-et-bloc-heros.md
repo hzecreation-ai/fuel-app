@@ -1,6 +1,6 @@
 # Ticket 063 — Accueil J (1/2) : titre en phrase et bloc héros de la prochaine séance
 
-- **Statut** : en revue (développeur, 02/12/2026)
+- **Statut** : revue + QA favorables (02/12/2026), en attente du S25 et de l'accord du porteur
 - **Taille** : L (le plus gros écran ; découpé en deux tickets, celui-ci porte le haut de l'accueil)
 - **Dépendances** : 058, 059, 062
 - **Réf.** : ticket 024 (Q3 : titre en phrase retenu) ; `docs/design/024-j-specs.md` §2 (`HomeHeadline`, `HeroBlock`, `NutrientBadge`, `StatusPill`, `ActionPair`), §3.2 ; planche 1 écrans 1 et 4 ; tickets 015, 022, 023, 025, 040, 043, 045, 047
@@ -115,3 +115,27 @@ Décision déléguée par le porteur (question 3 des spécifications J, partie �
 - Séance Intervals.icu non enregistrée : pas de badges (aucun calcul affiché sur l'accueil, 022 CA2), action « Calculer les besoins », ou « Compléter la séance » avec la pastille « À compléter » si des champs manquent.
 - Le résumé lu avec les actions garde le fuseau du téléphone (comme avant) ; le titre suit le fuseau de l'horloge injectée (le même en production).
 - `KitCatalog.kt` : correctif `ic_session` repris d'`integration/024-etape2` (803f48a).
+
+## Revue + QA (02/12/2026)
+
+**Verdict : favorable**, sous réserve de la décision du PO sur BUG-115 (mineur, peut suivre après la fusion) et de la consigne de fusion avec le 065 ci-dessous. Détail : `docs/tests.md` §56.
+
+### Revue
+- Conforme aux décisions du PO D1 à D3 : candidates, priorité de la séance en cours, fin prévue (durée inconnue = 60 min), égalité (appli puis plus petite id), jours calendaires dans le fuseau de l'horloge, verbes par sport (dont « en trail » et « tu t'entraînes »), « Prévue il y a… », « Rien de prévu. », « Et 1 autre séance demain » (hors héros, hors fins passées, pas pendant une séance en cours). Modèle pur, horloge et fuseau injectés.
+- `HomeViewModel` : une seule ligne (`intakeCount` = nombre de prises déjà lues avec la séance) : exposition d'une donnée déjà calculée, aucune requête de plus, aucun effet de bord. Aucun dépôt touché (CA7).
+- `ui/FuelApp.kt` : minimal (titre de l'onglet Accueil sur `tab_home`, champ jamais lu ; `onNewSession` de l'état vide).
+- Kit : `ActionPair` (descriptions facultatives) et `SegmentedBlock` + `SegmentTone` réutilisent `SegmentSurface` (pas de composant en double dans cette PR). Aucune valeur visuelle en dur dans les nouveaux fichiers ; exception `PlanPreview.kt` retirée du garde-fou 061.
+- Retrait de `home_title` et de la carte « séance en cours » : tests mis à jour sur des repères stables, comportements conservés (reprise, démarrage 040, suppression avec confirmation 023, séance Intervals.icu non enregistrée = calcul direct 022). Aucun test retiré.
+- Principe « prescrire, pas contrôler » respecté (« 6 prises » = prises prévues, rien n'est vérifié ni jugé). Tutoiement, pas de point d'exclamation.
+- Hypothèses du développeur : acceptables. À noter pour le PO : le compte à rebours reste en heures pour toute séance de demain (J+1), jusqu'à près de 48 h (« dans 47 h 10 » à 00:10 pour le lendemain 23:20) ; il ne passe en jours qu'à J+2.
+- Lint : 4 `UnusedResources` nouvelles (`home_live_*` dans `strings_live.xml`, fichier du 067), à retirer au 080 comme prévu.
+
+### Fusion avec le 065 (PR #81) — à faire par qui fusionne en second
+Les deux PR ajoutent `SegmentedBlock` dans `ui/components/SegmentedGroup.kt` à des endroits différents : **git fusionne sans conflit** et le fichier contient alors **deux** `SegmentedBlock` (surcharges, la fusion compile). La version du 063 (`position, modifier, hero, tone = SegmentTone.Card, content`) est un sur-ensemble compatible : avec `tone = Card` elle produit exactement la surface du 065 (`container = null`). Les 3 appels du 065 (`IntervalsResult.kt`, `ResultScreens.kt`, `KitResultAdditionsTest`) compilent tels quels avec elle. **Supprimer la version du 065** (vers la ligne 152) après la fusion. Vérifié par fusion d'essai annulée.
+
+### QA
+- Critères : CA1 à CA5, CA7 vérifiés (tests du développeur + `HomeHeadlineModelQaTest` et `HomeHeroQaTest` ajoutés). CA6 : vérifié sous Robolectric (rendu natif, 360 dp, 100 % et 200 %, clair et sombre, 7 variantes : aucun mot coupé, aucun texte rogné, cibles ≥ 48 dp, contrastes AA) ; rendu sur le S25 à faire.
+- R1 à R6 : OK.
+- Bug : **BUG-115** (séance Intervals.icu sans heure : compte à rebours et « Prévue il y a… » calculés sur 09:00 par défaut, sortie du héros à 10:00 ; mineur, décision du PO).
+- Suite complète verte : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` (appli 1 300 tests, 69 ignorés ; données 158 ; moteur 439 ; 0 échec).
+- Reste sur le S25 : bloc héros et bandeau ambre en plein soleil, compte à rebours qui avance écran ouvert, menu « ⋮ » au doigt, « Reprendre » après une vraie séance ; accord du porteur à noter ici.
