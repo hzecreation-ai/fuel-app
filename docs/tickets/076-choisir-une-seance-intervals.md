@@ -50,3 +50,20 @@ Captures avant / après, clair et sombre : liste, vide, erreur de clé, chargeme
 - **Texte vide** : celui de l'accueil (« Aucune séance planifiée ces 7 prochains jours. ») plutôt que « Aucune séance dans les 7 jours » (même sens, texte partagé).
 - **Erreur de clé** : bandeau de l'accueil avec « Vérifier la clé » (ouvre Réglages › Intervals.icu) plutôt que « Ouvrir les réglages » (même action, libellé partagé et cherché par les tests).
 - La pastille « Pas encore planifiée » a du sens ici : elle dit que la séance n'est pas encore dans l'appli ; la toucher la pré-remplit.
+
+## Revue + QA (02/12/2026)
+Revue et QA en une passe de `11538b3` (PR #95) ; détail dans `docs/tests.md` §70.
+
+**Verdict : favorable**, sous réserve de l'installation sur le S25 et de l'accord du porteur.
+
+- **Revue** : kit employé (`SegmentedItem` + `SegmentedBlock` dans un même `SegmentedGroup`, `FuelButton` tonal), aucun composant refait ; jetons `FuelDimens` partout (garde-fou 061 vert) ; aucun ViewModel, moteur, donnée ni modèle touché ; `UpcomingTiles.kt` (064) : commentaire seulement ; comportements conservés (désactivation pendant le calcul, zone dynamique de la séance appliquée, navigation, états) ; aucun test modifié ni retiré.
+- **CA1 à CA4** : vérifiés (Q-076-1 à Q-076-4). CA3 vérifié de bout en bout avec une vraie réponse 401 : bandeau, retour, saisie identique.
+- **BUG-127** (liste de Nouvelle séance) : corrigé et vérifié (Q-076-5). **BUG-054** et **BUG-097** conservés : bouton FTP aussi désactivé pendant le calcul ; texte d'erreur 6,54 / 6,74:1 sur la carte (Q-076-6, Q-076-7).
+- **200 % sur 360 dp** : aucun texte tronqué ni coupé, nombre jamais séparé de son unité ; le contrôle échoue avec les textes de develop, l'espace insécable du 076 corrige donc un vrai défaut (la capture `076-formulaire-applique-200.png` du développeur, prise avant ce correctif, montrait encore « 250 / W. » ; régénérée, c'est bon).
+- **Clé Intervals.icu** : jamais écrite à l'écran (arbre sémantique complet contrôlé) ; aucune clé dans les tests ni les captures.
+- **Hypothèses du développeur** : approuvées. « Enregistrée » (pas « Déjà planifiée », qui heurterait « Pas encore planifiée » et le titre « Séances planifiées »), texte vide de l'accueil, « Vérifier la clé » pour la clé refusée et « Réessayer » pour le réseau (ouvrir les réglages ne corrige pas un réseau coupé). Proposition au PO : aligner §3.4 des specs sur l'écran.
+- **Bugs** : BUG-146 (mineur, kit + accueil, hors périmètre) : « Vérifier la clé » porte l'icône « Réessayer ». BUG-147 (mineur, outillage) : la capture 018 « list then prefilled form » échoue aussi sur develop. Aucun ne bloque le 076.
+- **075 en parallèle** : pas de fichier commun ; le 075 doit appeler `IntervalsFormSection` tel quel en première ligne, sans l'envelopper dans un autre groupe ni ajouter de marge (sinon double carte).
+- **Tests QA ajoutés** : `IntervalsPickJQaTest` (5), `IntervalsPickJFlowQaTest` (1).
+- **Build** : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` vert ; appli 1 593 tests (106 ignorés), données 158 (1), moteur 439, aucun échec.
+- **Reste au S25** : vraie semaine du porteur (séance à minuit ou sans heure), séance enregistrée et terminée, hors-ligne réel avec saisie en cours ; accord du porteur à noter ici.

@@ -1,6 +1,6 @@
 # BUG-127 — « Tout voir » et « Choisir une séance Intervals.icu » : une séance sans heure (minuit pile) passe avant les séances à heure connue du même jour, à l'inverse de l'accueil
 
-- **Statut** : corrigé (« Tout voir » au 064, liste de Nouvelle séance au 076) — en revue
+- **Statut** : corrigé (« Tout voir » au 064, liste de Nouvelle séance au 076) — vérifié en revue + QA du 076 (02/12/2026)
 - **Gravité** : mineure (ordre incohérent entre deux écrans ; aucune information fausse, aucun calcul touché)
 - **Trouvé** : revue + QA du 064 (02/12/2026), PR #91, `96e3b28`
 - **Lié à** : BUG-115 (décision du PO E1/E2.2), 064, 026, 036

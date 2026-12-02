@@ -2698,3 +2698,34 @@ Tests modifiés par le développeur (raison vérifiée) : `performScrollTo()` re
 - S25 : clavier réel ouvert sur le champ du bas (seuil, sodium d'une boisson) : champ et phrase d'erreur visibles entre la barre du haut et la paire ; à 200 % avec la paire empilée, la zone visible restante (environ 780 − barre − clavier − paire) doit encore montrer un champ entier.
 - S25 : dialogue « + N » à 200 % sur l'appareil (piège Robolectric ci-dessus : le rendu réel n'a pas pu être testé en 360 dp).
 - Lisibilité en plein soleil de l'aperçu (fond de la pastille à 14 % de l'accent) et de la coche de la case choisie ; accord du porteur à noter dans la fiche.
+
+## 70. Choisir une séance Intervals.icu J (076) et BUG-127 (liste de Nouvelle séance) — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `11538b3` de `feature/076-choisir-une-seance-intervals` (PR #95), comparée à `origin/develop`. Stratégie : écrans sans état (`IntervalsListContent`, `IntervalsFormSection`) sous Robolectric en rendu natif (`GraphicsMode.NATIVE`), 360 dp et police 200 %, fixtures volontairement dures (noms de 50 caractères, séance sans nom ni sport, ultra de 26 h, minuit, toutes les pastilles, tous les états) ; contrastes calculés sur `LightPalette` / `DarkPalette` ; parcours de bout en bout avec ViewModel et la **vraie** source Intervals.icu sur `MockEngine` (clé inventée, réponse 401) pour CA3 ; captures du développeur relues puis régénérées. Tests QA : `IntervalsPickJQaTest` (5), `IntervalsPickJFlowQaTest` (1). Tests du développeur : `IntervalsSectionJTest` (4), `IntervalsPickJCaptureTest` (captures). Aucun test existant modifié ni retiré ; aucun libellé renommé.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-076-1 | CA1 : ligne de séance ≥ 56 dp, cliquable, renvoie la séance touchée ; ligne « Choisir une séance Intervals.icu » du formulaire ≥ 56 dp ; tout élément cliquable de la liste, de ses 6 états et de la séance appliquée ≥ 48 × 48 dp (bouton FTP 48 dp) | `IntervalsSectionJTest`, `IntervalsPickJQaTest` | OK |
+| Q-076-2 | CA2 : jour écrit en titre (« Aujourd'hui », « Demain », « Dimanche 6 déc. »), « Aucune séance » pour un jour vide ; pastilles avec icône + mot | `IntervalsSectionJTest`, captures | OK |
+| Q-076-3 | CA3 : clé refusée (401 réel sur `MockEngine`) ⇒ bandeau « Clé Intervals.icu refusée. » + « Vérifier la clé » (ouvre les réglages) ; retour ⇒ formulaire affiché, **saisie identique** (heure 07:30, 3 h 45) ; erreurs 429 / hors ligne gardent la saisie manuelle | `IntervalsPickJFlowQaTest` (QA), `IntervalsPickTest` | OK |
+| Q-076-4 | CA4 : séance enregistrée ⇒ ouverture de la séance existante sans doublon (036) ; terminée ⇒ « Terminée » et sa fiche (045) ; non enregistrée ⇒ pré-remplissage, séance appliquée sous la ligne de choix | `IntervalsPickTest`, `IntervalsPickQaTest` (inchangés) | OK |
+| Q-076-5 | BUG-127 : le même jour, séance de minuit reçue en premier rangée **après** la séance à heure connue ; description lue sans « 0 h 00 » | `IntervalsSectionJTest`, capture `076-liste-clair.png` | OK |
+| Q-076-6 | BUG-054 : ligne de choix **et** bouton « Utiliser 250 W comme FTP » désactivés pendant le calcul | `IntervalsSectionJTest`, `IntervalsPickJQaTest` (QA) | OK |
+| Q-076-7 | BUG-097 : séance appliquée posée sur la carte (`surface`), plus sur le conteneur tonal ; erreur 6,54 (clair) / 6,74 (sombre), secondaire 8,14 / 7,12, texte 18,95 / 15,91, libellé du bouton tonal 6,56 / 7,90 | `IntervalsPickJQaTest` (QA), `ThemeJQaTest` | OK |
+| Q-076-8 | 200 %, 360 dp : liste (noms de 50 caractères, séance sans nom ni sport, toutes les pastilles), états vide / clé refusée / hors ligne / service / non connecté / chargement, séance appliquée (FTP proposée, deux FTP, tous champs manquants) : aucun texte tronqué, débordant ou coupé dans un mot ; **jamais un nombre séparé de son unité** (W, g/h, h, min, km) | `IntervalsPickJQaTest` (QA) | OK — le contrôle échoue bien avec les textes de develop (« indique 250 \| W. ») : l'espace insécable du 076 corrige un vrai défaut |
+| Q-076-9 | La clé Intervals.icu n'est jamais écrite à l'écran (arbre sémantique complet, clé inventée `MockIntervals.FAKE_KEY`) ; aucune clé dans les tests ni les captures du 076 (sources relues, fixtures sans compte) | `IntervalsPickJFlowQaTest` (QA), lecture | OK |
+| Q-076-10 | Garde-fou 061 (jetons `FuelDimens` dans `IntervalsSection.kt`), aucun ViewModel / moteur / donnée / modèle modifié ; `UpcomingTiles.kt` (064) touché pour un commentaire seulement | `VisualTokensGuard*`, `git diff` | OK |
+| Q-076-11 | Icône du bouton « Vérifier la clé » (bandeau clé refusée) | captures `076-erreur-cle-*.png` | **BUG-146** (mineur, kit + accueil) : flèche « Réessayer » sur un bouton qui ouvre les réglages |
+| Q-076-12 | Captures du 018 (`IntervalsCaptureTest` « list then prefilled form », avec `FUEL_CAPTURES_DIR`) | Gradle | **BUG-147** (mineur, outillage) : échoue aussi sur develop, pas une régression du 076 |
+| Q-076-13 | Suite complète, spotless, lint, assemblage | Gradle | voir la fiche 076 |
+
+### 70.1 Points tranchés ou à suivre
+- **Hypothèses du développeur** (libellés de §3.4 remplacés par ceux de l'accueil) : jugées justes. « Enregistrée » plutôt que « Déjà planifiée » : même liste, mêmes pastilles que l'accueil et « Tout voir » ; « Déjà planifiée » entrerait en collision avec « Pas encore planifiée » et le titre « Séances planifiées ». Texte vide de l'accueil : même sens. « Vérifier la clé » plutôt que « Ouvrir les réglages » : plus précis ; pour une erreur **réseau**, « Réessayer » est l'action juste (ouvrir les réglages n'y ferait rien). Proposition : corriger §3.4 des specs (PO) plutôt que l'écran.
+- La capture `076-formulaire-applique-200.png` du développeur était antérieure à l'espace insécable (« 250 / W. ») ; régénérée par la QA : « 250 W. » reste groupé.
+- À 200 %, « Pas encore planifiée » passe sur deux lignes dans sa pastille (mots entiers) ; lisible, mais la pastille devient haute. Même composant que l'accueil.
+- Jeton `FuelDimens.targetGap` employé comme interligne de la séance appliquée : valeur juste, nom de jeton détourné (cosmétique).
+- **Conflit avec le 075** : aucune ligne commune (le 076 ne touche pas `NewSessionScreens.kt` ; signature de `IntervalsFormSection` inchangée). Risque visuel : la ligne de choix est désormais un `SegmentedGroup` à elle seule ; si le 075 l'enveloppe dans son propre groupe ou ajoute une marge, double carte ou double espacement. Le 075 doit l'appeler telle quelle en première ligne du formulaire.
+
+### 70.2 Non vérifié, à suivre
+- S25 avec le compte du porteur : ordre réel d'une semaine Intervals.icu (séance sans heure ou à minuit), ouverture d'une séance enregistrée / terminée, retour après un hors-ligne réel avec saisie en cours.
+- Lisibilité en plein soleil du logo Intervals.icu (rouge) à côté du texte de la ligne de choix.
