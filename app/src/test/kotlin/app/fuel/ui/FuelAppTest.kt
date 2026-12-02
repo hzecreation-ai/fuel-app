@@ -61,8 +61,8 @@ class FuelAppTest {
         composeRule.onNodeWithText(text(R.string.tab_history)).performClick()
         // Ticket 016 : le titre de l'écran reprend « Historique » ; on vise l'onglet par son rôle.
         composeRule.onNode(hasText(text(R.string.tab_history)) and isSelectable()).assertIsSelected()
-        waitForText(text(R.string.history_empty))
-        composeRule.onNodeWithText(text(R.string.history_empty)).assertIsDisplayed()
+        waitForText(text(R.string.history_j_empty))
+        composeRule.onNodeWithText(text(R.string.history_j_empty)).assertIsDisplayed()
 
         composeRule.onNodeWithText(text(R.string.tab_products)).performClick()
         // Ticket 073 : le titre « Produits » reprend le libellé de l'onglet ; on vise le titre par son rôle.

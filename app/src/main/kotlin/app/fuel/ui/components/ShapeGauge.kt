@@ -55,7 +55,8 @@ import app.fuel.ui.theme.LocalFuelPalette
  * « 1 000 / 1 500 mL », phrase d'état).
  *
  * @param value réalisé, mis en forme par l'appelant (ex. « 1 000 »).
- * @param targetValue cible, mise en forme par l'appelant (ex. « 1 500 »).
+ * @param targetValue cible, mise en forme par l'appelant (ex. « 1 500 ») ; `null` : pas de cible (eau « à la soif »,
+ *   ticket 071), seul le chiffre et l'unité sont écrits.
  * @param statusText phrase d'état fournie par l'appelant (« Manque 500 mL ») : le composant ne décide pas de la
  *   tolérance.
  */
@@ -66,7 +67,7 @@ fun ShapeGauge(
     target: Double,
     state: GaugeState,
     value: String,
-    targetValue: String,
+    targetValue: String?,
     unit: String,
     statusText: String,
     modifier: Modifier = Modifier
@@ -84,9 +85,13 @@ fun ShapeGauge(
         stateColor(LocalFuelPalette.current, state)
     }
     val figure = NutrientKit.widenThousands(value)
-    val targetFigure = NutrientKit.widenThousands(targetValue)
+    val targetFigure = targetValue?.let(NutrientKit::widenThousands)
     val name = stringResource(nutrient.labelRes())
-    val targetLine = stringResource(R.string.gauge_target, targetFigure, unit)
+    val targetLine = if (targetFigure != null) {
+        stringResource(R.string.gauge_target, targetFigure, unit)
+    } else {
+        unit
+    }
     // BUG-104 : en ligne dès 115 % de police, ou dès que le chiffre (à sa plus petite taille) ou « / cible unité » ne
     // tient pas dans la forme (ex. cible à 5 chiffres) : jamais de valeur rognée par la forme.
     val fitsInShape = rememberFitsInShape(figure, targetLine)
@@ -100,7 +105,11 @@ fun ShapeGauge(
             Column(Modifier.weight(1f, fill = false)) {
                 Text(name, style = MaterialTheme.typography.titleSmall)
                 Text(
-                    text = stringResource(R.string.gauge_inline_values, figure, targetFigure, unit),
+                    text = if (targetFigure != null) {
+                        stringResource(R.string.gauge_inline_values, figure, targetFigure, unit)
+                    } else {
+                        stringResource(R.string.nutrient_value_unit, figure, unit)
+                    },
                     style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
                 )
                 Row(

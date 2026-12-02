@@ -209,7 +209,8 @@ fun SegmentedItem(
 /**
  * Surface libre d'un groupe connecté (ticket 063) : mêmes coins, fond et profondeur qu'un [SegmentedItem], contenu au
  * choix de l'écran (bloc héros de l'accueil : en-tête, badges de nutriment, pastilles). [tone] `Ravito` : conteneur
- * ambre (bandeau de la séance en cours), contenu en `onTertiaryContainer`.
+ * ambre (bandeau de la séance en cours), contenu en `onTertiaryContainer`. Cliquable si [onClick] est donné (ticket
+ * 071 : ligne de l'historique ; l'appelant garantit alors la hauteur ≥ 56 dp et la marge intérieure).
  */
 @Composable
 fun SegmentedBlock(
@@ -217,6 +218,7 @@ fun SegmentedBlock(
     modifier: Modifier = Modifier,
     hero: Boolean = false,
     tone: SegmentTone = SegmentTone.Card,
+    onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
     val palette = LocalFuelPalette.current
@@ -225,7 +227,8 @@ fun SegmentedBlock(
         position = position,
         modifier = modifier,
         hero = hero,
-        container = if (ravito) palette.tertiaryContainer else null
+        container = if (ravito) palette.tertiaryContainer else null,
+        onClick = onClick
     ) {
         if (ravito) {
             CompositionLocalProvider(LocalContentColor provides palette.onTertiaryContainer, content = content)

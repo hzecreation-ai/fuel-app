@@ -2451,6 +2451,34 @@ Revue + QA du 02/12/2026 (une seule passe), tête `bccf9cd` de `feature/066-comp
 - S25 : délai réel « + » ⇒ jauges (< 300 ms), appui long, état vert « Dans la cible » (absent des captures), jauges épinglées pendant le défilement et avec le clavier (dialogue du nom d'un modèle), séparation visuelle entre jauges épinglées et contenu défilant.
 - Réactiver QA-066-01b et QA-066-02b après BUG-119 et BUG-120.
 
+## 60. Historique J : liste et fiche (071) — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `940f698` de `feature/071-historique-liste-et-fiche` (PR #84). Stratégie : modèle pur `RecordComparisonModel` relu contre les décisions du PO (D1 à D4) et testé aux bornes ; écrans sous Robolectric (360 × 780 et 360 × 2400), rendu natif du texte (`GraphicsMode.NATIVE`) à 200 % pour mesurer les mots réellement coupés ; captures avant / après du développeur relues (clair, sombre, 100 et 200 %). Tests QA : `HistoryJQaTest` (15 actifs, 2 ignorés avec référence de bug).
+
+Libellés renommés (« Ajoute ton ressenti », « Rien sur cette période », description « Modifier le ressenti » du lien « Modifier », description de jauge à la place de « Prévu / Réalisé ») : tests mis à jour, aucun retiré, aucun comportement perdu. Anciennes chaînes laissées dans `strings_history.xml` (fichier partagé avec le 072) : à nettoyer au 080.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-071-1 | CA1 : ligne entière cliquable ≥ 56 dp, ouvre la fiche ; ressenti en mots | `HistoryJScreensTest` (dév.) | OK |
+| Q-071-2 | CA2 : coche + couleur sur le filtre actif ; filtres gardés (SavedStateHandle inchangé) ; « Sport : Tous » / « Période : 1 an » lus | `HistoryJScreensTest`, `HistoryViewModelTest`, `NavigationShellQaTest` | OK |
+| Q-071-3 | CA3 : barre flottante de 120 dp simulée, 8 lignes, défilement au bout : bas de la dernière ligne ≤ haut de la barre | `HistoryJQaTest` (QA) | OK |
+| Q-071-4 | CA4 : 360 × 780, 100 % : les trois jauges **entières** dans l'écran sans défiler (bornes, pas seulement « affichées ») ; « dont ≈ … estimés » écrit | `HistoryJQaTest` (QA), `HistoryJScreensTest` | OK |
+| Q-071-5 | CA5 : « Supprimer » demande confirmation ; « Replanifier » et « Enregistrer comme faite » ≥ 56 dp ; description « Replanifier la séance : … » ; parcours 053 (calendrier, heure, refus des départs passés, Intervals) vert | `HistoryJScreensTest`, `HistoryQaScreensTest`, `ReplanScreenTest`, `ReplanViewModelTest`, `HistoryJQaTest` | OK |
+| Q-071-6 | CA6, R1 à R4, R6 : bornes incluses, sodium − 20 / + 10 %, eau comparée à 10 mL près, « À la soif » sans flèche, « Non prévu », plus courte à 89 % et pas à 90 % ; tolérance lue dans `paramsJson` (défauts si illisible) | `RecordComparisonModelTest` (dév.) | OK |
+| Q-071-7 | R5 : aucun « cible », « trop », « pas assez », « bien » dans `strings_history_j.xml` ; lecture des autres chaînes de la fiche (`strings_history.xml`) : aucune non plus | `HistoryJScreensTest`, lecture | OK |
+| Q-071-8 | Cas limites du modèle : NaN, négatifs ⇒ « Non prévu » ; 12 000 / 9 000 mL ⇒ « 3 000 mL de moins » ; prévu de 4 mL (affiché 0) ⇒ « Non prévu » ou « hors plan » ; séance interrompue ⇒ fin inconnue, jamais « plus courte » | `HistoryJQaTest` (QA) | OK |
+| Q-071-9 | CA7 : 200 %, jauges en lignes, aucune valeur tronquée ; ultra de 16 h (milliers, 40 caractères, tous les symptômes, note longue), à la soif, interrompue, pas démarrée, replanification, filtres sans résultat : aucun mot coupé | `HistoryJQaTest` (QA), `HistoryJScreensTest` | OK sauf Q-071-10 et Q-071-11 |
+| Q-071-10 | Liste à 200 % : pastille « Interrompue » coupée « Interrompu\|e » | `HistoryJQaTest` (ignoré) | **BUG-123** |
+| Q-071-11 | Fiche à 200 % : nom de prise coupé (« Barre amand\|e ») quand la pastille « Marquer pris » est à droite (régression du 071) | `HistoryJQaTest` (ignoré) | **BUG-124** |
+| Q-071-12 | Mini-jauge d'une séance sans glucides prévus (« Non prévu ») : flèche « en dessous » dessinée, contraste ≈ 1,3:1 | lecture + capture QA | **BUG-123** |
+| Q-071-13 | Contrastes AA clair et sombre : pastille « Pris » (`inTarget` sur `inTargetContainer`), « Marquer pris » (`onContainerAccent` sur `primaryContainer`) ≥ 4,5 ; flèche de la mini-jauge ≥ 3 sur les états colorés | `HistoryJQaTest` (QA) | OK |
+| Q-071-14 | Attente ajoutée dans `NavigationShellQaTest` (filtre « 1 an ») : `waitUntil` sur l'option sélectionnée après le clic (l'état revient du ViewModel après la requête Room) ; les deux retours suivants lisent l'état déjà en mémoire du ViewModel gardé (`saveState`), sans attente nécessaire ; « Tout » n'existe que dans l'historique | lecture, test vert | OK, suffisant |
+| Q-071-15 | Kit : `ChoiceOption.description`, `ActionPair.primaryDescription`/`secondaryDescription`, `ShapeGauge.targetValue` nullable, `SegmentedBlock` : rétrocompatibles ; conflit avec 063 et 065 (voir la fiche, « Revue + QA ») | lecture, `git diff` | à fusionner à la main |
+
+### 60.1 Non vérifié, à suivre
+- S25 : lisibilité en plein soleil de la mini-jauge fleur (24 dp), défilement des filtres au pouce, calendrier de replanification réel, « Enregistrer comme faite » puis correction des prises ; accord du porteur à noter dans la fiche.
+- Phrase de bilan vide si aucun nutriment n'est compté alors qu'un plan existe (prises sans glucides, eau ni sodium) : un `Text("")` est posé ; cas quasi impossible, sans effet visible.
+
 ## 61. Produits J (1/2) : liste (073) — revue et QA
 
 Revue + QA du 02/12/2026 (une seule passe), tête `d0e3b8b` de `feature/073-produits-liste`, comparée à `origin/integration/024-etape2`. Stratégie : tests du développeur relus, rendu natif du texte (`GraphicsMode.NATIVE`) à 200 % sur 360 dp, ajout de `ProductListQaTest` (dialogue du choix du type à 200 %, contrastes), suite complète, comparaison avec le worktree du 066 (ravito) qui partage le choix du type.

@@ -198,7 +198,7 @@ class ProductDuplicateNavigationTest {
         saveCopy()
 
         tab(R.string.tab_history).performClick()
-        waitForText(text(R.string.history_empty))
+        waitForText(text(R.string.history_j_empty))
         tab(R.string.tab_settings).performClick()
         waitForText(text(R.string.settings_profile))
         tab(R.string.tab_home).performClick()

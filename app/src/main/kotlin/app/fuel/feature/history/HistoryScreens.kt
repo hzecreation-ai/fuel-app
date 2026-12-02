@@ -1,54 +1,47 @@
 package app.fuel.feature.history
 
+import android.content.res.Resources
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import app.fuel.R
 import app.fuel.data.db.entity.FeedbackEntity
@@ -58,23 +51,50 @@ import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.Sport
 import app.fuel.data.model.Symptom
 import app.fuel.data.model.WeatherSource
+import app.fuel.engine.composition.Nutrient
 import app.fuel.feature.home.IntervalsLogo
 import app.fuel.feature.profile.labelRes
 import app.fuel.feature.session.SessionFormat
 import app.fuel.reminders.ReminderPlan
+import app.fuel.ui.components.ActionPair
+import app.fuel.ui.components.ChoiceGroup
+import app.fuel.ui.components.ChoiceGroupLayout
+import app.fuel.ui.components.ChoiceOption
+import app.fuel.ui.components.EmptyState
+import app.fuel.ui.components.FuelButton
+import app.fuel.ui.components.FuelButtonVariant
+import app.fuel.ui.components.GaugeState
+import app.fuel.ui.components.InfoBlock
+import app.fuel.ui.components.InfoBlockVariant
+import app.fuel.ui.components.LoadingBlock
 import app.fuel.ui.components.LocalBottomBarClearance
+import app.fuel.ui.components.NutrientKit
+import app.fuel.ui.components.NutrientShape
+import app.fuel.ui.components.SectionHeader
+import app.fuel.ui.components.SegmentPosition
+import app.fuel.ui.components.SegmentedBlock
+import app.fuel.ui.components.SegmentedFooterAction
+import app.fuel.ui.components.SegmentedGroup
+import app.fuel.ui.components.SegmentedItem
+import app.fuel.ui.components.ShapeGauge
+import app.fuel.ui.components.StatusPill
+import app.fuel.ui.components.StatusPillState
 import app.fuel.ui.components.SubScreen
+import app.fuel.ui.components.iconRes
+import app.fuel.ui.components.labelRes
+import app.fuel.ui.components.stateColor
 import app.fuel.ui.theme.FuelDimens
+import app.fuel.ui.theme.FuelShapes
+import app.fuel.ui.theme.FuelTheme
 import app.fuel.ui.theme.LocalFuelPalette
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val CARD_SHAPE = RoundedCornerShape(16.dp)
-private val CARD_SPACING = 12.dp
-private val MIN_TARGET = 48.dp
 private val WHEN_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM yyyy · HH:mm", Locale.FRANCE)
+private val DAY_NAME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE", Locale.FRANCE)
+private val DAY_NUMBER_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("d", Locale.FRANCE)
 
 /** Date et heure de départ (« sam. 28 nov. 2026 · 09:30 »), dans le fuseau du téléphone. */
 internal fun formatWhen(epochMs: Long, zone: ZoneId = ZoneId.systemDefault()): String =
@@ -98,6 +118,10 @@ internal fun Symptom.labelRes(): Int = when (this) {
     Symptom.URGENCY -> R.string.symptom_urgency
 }
 
+/** Durée affichée (« 2 h 30 ») sans retour à la ligne à l'intérieur (police à 200 %, CA7). */
+internal fun durationText(resources: Resources, minutes: Double): String =
+    SessionFormat.duration(resources, minutes).replace(' ', NutrientKit.NO_BREAK_SPACE)
+
 /** Titre d'une séance : nom de la séance Intervals.icu, sinon le sport. */
 @Composable
 internal fun recordTitle(record: SessionRecord): String =
@@ -107,16 +131,21 @@ internal fun recordTitle(record: SessionRecord): String =
 data class HistoryActions(
     val onSelectSport: (Sport?) -> Unit = {},
     val onSelectPeriod: (HistoryPeriod) -> Unit = {},
-    val onOpen: (Long) -> Unit = {}
+    val onOpen: (Long) -> Unit = {},
+    /** Filtres sans résultat : « Tout afficher » (tous les sports, toute la période). */
+    val onShowAll: () -> Unit = {}
 )
 
-/** Onglet « Historique » (HIS-3 CA1) : filtres sport et période, puis les séances, plus récentes d'abord. */
+/**
+ * Onglet « Historique » (HIS-3 CA1, ticket 071, §3.11) : titre et compteur, filtres sport et période en choix
+ * groupés défilants (coche sur le filtre actif), puis une ligne haute par séance, plus récentes d'abord.
+ */
 @Composable
 fun HistoryContent(ui: HistoryUi, actions: HistoryActions = HistoryActions()) {
     val palette = LocalFuelPalette.current
     LazyColumn(
-        verticalArrangement = Arrangement.spacedBy(CARD_SPACING),
-        // Ticket 062 : la dernière ligne n'est jamais cachée par la barre flottante.
+        verticalArrangement = Arrangement.spacedBy(FuelShapes.gapConnected),
+        // Ticket 062 : la dernière ligne n'est jamais cachée par la barre flottante (CA3).
         contentPadding = PaddingValues(
             start = FuelDimens.screenMargin,
             top = FuelDimens.screenMargin,
@@ -127,178 +156,254 @@ fun HistoryContent(ui: HistoryUi, actions: HistoryActions = HistoryActions()) {
             .fillMaxSize()
             .background(palette.background)
     ) {
-        item {
-            Text(
-                stringResource(R.string.history_screen_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Medium,
-                color = palette.onSurface,
-                modifier = Modifier.semantics { heading() }
-            )
-        }
-        item { HistoryFiltersRow(ui.filters, actions) }
-        if (!ui.loading && ui.records.isEmpty()) {
-            item {
-                val filtered = ui.filters != HistoryFilters()
-                Text(
-                    stringResource(if (filtered) R.string.history_empty_filtered else R.string.history_empty),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = palette.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 24.dp)
-                )
+        item { HistoryTitle(ui) }
+        item { HistoryFilters(ui.filters, actions) }
+        when {
+            ui.loading -> item { LoadingBlock() }
+
+            ui.records.isEmpty() -> item {
+                if (ui.filters != HistoryFilters()) {
+                    EmptyState(
+                        message = stringResource(R.string.history_j_empty_filtered),
+                        icon = R.drawable.ic_tab_history,
+                        actionLabel = stringResource(R.string.history_j_show_all),
+                        onAction = actions.onShowAll
+                    )
+                } else {
+                    EmptyState(message = stringResource(R.string.history_j_empty), icon = R.drawable.ic_tab_history)
+                }
+            }
+
+            else -> itemsIndexed(ui.records, key = { _, record -> record.session.id }) { index, record ->
+                HistoryRow(record, SegmentPosition.of(index, ui.records.size), actions.onOpen)
             }
         }
-        items(ui.records, key = { it.session.id }) { record -> HistoryItemCard(record, actions.onOpen) }
     }
 }
 
 @Composable
-private fun HistoryFiltersRow(filters: HistoryFilters, actions: HistoryActions) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        ChipRow(
-            R.string.history_filter_sport,
-            listOf<Sport?>(null) + Sport.entries,
-            selected = filters.sport,
-            label = { sport -> stringResource(sport?.labelRes() ?: R.string.history_sport_all) },
-            onSelect = actions.onSelectSport
+private fun HistoryTitle(ui: HistoryUi) {
+    val palette = LocalFuelPalette.current
+    Column(Modifier.padding(bottom = FuelDimens.blockGap)) {
+        Text(
+            stringResource(R.string.history_screen_title),
+            style = MaterialTheme.typography.headlineSmall,
+            color = palette.onSurface,
+            modifier = Modifier.semantics { heading() }
         )
-        ChipRow(
-            R.string.history_filter_period,
-            HistoryPeriod.entries,
-            selected = filters.period,
-            label = { stringResource(it.labelRes()) },
-            onSelect = actions.onSelectPeriod
-        )
-    }
-}
-
-@Composable
-private fun <T> ChipRow(
-    @StringRes titleRes: Int,
-    choices: List<T>,
-    selected: T,
-    label: @Composable (T) -> String,
-    onSelect: (T) -> Unit
-) {
-    val title = stringResource(titleRes)
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.horizontalScroll(rememberScrollState())
-    ) {
-        Text(title, style = MaterialTheme.typography.labelLarge, color = LocalFuelPalette.current.onSurfaceVariant)
-        choices.forEach { choice ->
-            val text = label(choice)
-            FilterChip(
-                selected = choice == selected,
-                onClick = { onSelect(choice) },
-                label = { Text(text) },
-                modifier = Modifier
-                    .heightIn(min = MIN_TARGET)
-                    .semantics { contentDescription = "$title : $text" }
+        if (!ui.loading) {
+            val count = ui.records.size
+            Text(
+                if (ui.filters.period == HistoryPeriod.ALL) {
+                    pluralStringResource(R.plurals.history_j_count_all, count, count)
+                } else {
+                    pluralStringResource(
+                        R.plurals.history_j_count,
+                        count,
+                        count,
+                        stringResource(ui.filters.period.labelRes())
+                    )
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.onSurfaceVariant
             )
         }
     }
 }
 
+/** Filtres sport et période (CA2) : deux rangées défilantes ; chaque option est lue « Sport : Tous ». */
 @Composable
-private fun HistoryItemCard(record: SessionRecord, onOpen: (Long) -> Unit) {
+private fun HistoryFilters(filters: HistoryFilters, actions: HistoryActions) {
+    val sportTitle = stringResource(R.string.history_filter_sport)
+    val periodTitle = stringResource(R.string.history_filter_period)
+    val sports = (listOf<Sport?>(null) + Sport.entries).map { sport ->
+        val label = stringResource(sport?.labelRes() ?: R.string.history_sport_all)
+        ChoiceOption(sport, label, description = "$sportTitle : $label")
+    }
+    val periods = HistoryPeriod.entries.map { period ->
+        val label = stringResource(period.labelRes())
+        ChoiceOption(period, label, description = "$periodTitle : $label")
+    }
+    Column(
+        verticalArrangement = Arrangement.spacedBy(FuelDimens.targetGap),
+        modifier = Modifier.padding(bottom = FuelDimens.blockGap)
+    ) {
+        ChoiceGroup(sports, filters.sport, actions.onSelectSport, layout = ChoiceGroupLayout.Scroll)
+        ChoiceGroup(periods, filters.period, actions.onSelectPeriod, layout = ChoiceGroupLayout.Scroll)
+    }
+}
+
+/**
+ * Une séance de la liste (CA1) : ligne entière cliquable (≥ 56 dp). Jour, nom, sport et durée, mini-jauge fleur des
+ * glucides (état de D1, D4), ressenti en trois mots, pastille d'état.
+ */
+@Composable
+private fun HistoryRow(record: SessionRecord, position: SegmentPosition, onOpen: (Long) -> Unit) {
     val palette = LocalFuelPalette.current
     val resources = LocalResources.current
     val session = record.session
-    val title = recordTitle(record)
-    Card(
-        onClick = { onOpen(session.id) },
-        shape = CARD_SHAPE,
-        colors = CardDefaults.cardColors(containerColor = palette.surface, contentColor = palette.onSurface),
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = MIN_TARGET)
-    ) {
-        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(
-                painterResource(session.sport.iconRes()),
-                contentDescription = null,
-                tint = palette.primary,
-                modifier = Modifier.size(28.dp)
-            )
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    if (session.origin == SessionOrigin.INTERVALS) {
-                        IntervalsLogo(
-                            Modifier
-                                .padding(start = 8.dp)
-                                .heightIn(max = 20.dp)
-                        )
-                    }
-                }
-                Text(
-                    formatWhen(record.startMs),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.onSurfaceVariant
-                )
-                Text(
-                    stringResource(
-                        R.string.history_item_sport_duration,
-                        stringResource(session.sport.labelRes()),
-                        SessionFormat.duration(resources, record.actualMinutes)
-                    ),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                KindBadge(record.kind)
-                if (record.correctable) {
+    val start = Instant.ofEpochMilli(record.startMs).atZone(ZoneId.systemDefault())
+    // BUG-123 : à grande police, la colonne centrale est trop étroite pour « Interrompue » : la pastille passe sous
+    // la ligne, sur toute sa largeur.
+    val pillBelow = NutrientKit.usesInlineLayout(LocalDensity.current.fontScale)
+    SegmentedBlock(position = position, onClick = { onOpen(session.id) }) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = FuelDimens.listItemMin)
+                .padding(FuelDimens.blockPadding)
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        if (record.hasPlan) {
-                            stringResource(
-                                R.string.history_item_carbs,
-                                SessionFormat.number(record.carbs.realized),
-                                SessionFormat.number(record.carbs.planned)
-                            )
-                        } else {
-                            stringResource(
-                                R.string.history_item_carbs_no_plan,
-                                SessionFormat.number(record.carbs.realized)
-                            )
-                        },
-                        style = MaterialTheme.typography.bodyMedium
+                        DAY_NAME_FORMAT.format(start),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.onSurfaceVariant
                     )
-                    val feedback = record.feedback
-                    if (feedback != null) {
-                        // Ticket 034 : émoticônes et libellés, plus de note chiffrée.
-                        FeelingStrip(feedback, Modifier.padding(top = 6.dp))
-                    } else {
+                    Text(DAY_NUMBER_FORMAT.format(start), style = FuelTheme.textStyles.figureDay)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            stringResource(R.string.history_item_no_feedback),
+                            recordTitle(record),
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (session.origin == SessionOrigin.INTERVALS) {
+                            IntervalsLogo(
+                                Modifier
+                                    .padding(start = FuelDimens.targetGap)
+                                    .heightIn(max = FuelDimens.iconInBadge)
+                            )
+                        }
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit)
+                    ) {
+                        Icon(
+                            painterResource(session.sport.iconRes()),
+                            contentDescription = null,
+                            tint = palette.onSurfaceVariant,
+                            modifier = Modifier.size(FuelDimens.iconInPill)
+                        )
+                        Text(
+                            stringResource(
+                                R.string.history_item_sport_duration,
+                                stringResource(session.sport.labelRes()),
+                                durationText(resources, record.actualMinutes)
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = palette.belowTarget
+                            color = palette.onSurfaceVariant
                         )
                     }
+                    if (record.correctable) {
+                        CarbsLine(record)
+                        val feedback = record.feedback
+                        if (feedback != null) {
+                            // Ticket 034 : libellés en mots, jamais de note chiffrée.
+                            FeelingStrip(feedback)
+                        } else {
+                            Text(
+                                stringResource(R.string.history_item_no_feedback),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = palette.onSurfaceVariant
+                            )
+                        }
+                    }
+                    if (!pillBelow) KindPill(record.kind, Modifier.padding(top = FuelDimens.gridUnit))
                 }
+                Icon(
+                    painterResource(R.drawable.ic_kit_chevron_right),
+                    contentDescription = null,
+                    tint = palette.onSurfaceVariant,
+                    modifier = Modifier
+                        .align(Alignment.CenterVertically)
+                        .size(FuelDimens.icon)
+                )
             }
+            if (pillBelow) KindPill(record.kind, Modifier.padding(top = FuelDimens.targetGap))
         }
     }
 }
 
-/** Situation écrite (jamais la couleur seule) d'une séance interrompue ou non démarrée. */
+/** Mini-jauge fleur « 140 / 190 g de glucides » : forme à la couleur de l'état, icône de l'état dedans (D4). */
 @Composable
-private fun KindBadge(kind: RecordKind) {
-    val text = when (kind) {
-        RecordKind.DONE -> return
-        RecordKind.ABANDONED -> R.string.history_kind_abandoned
-        RecordKind.NOT_STARTED -> R.string.history_kind_not_started
-        RecordKind.IN_PROGRESS -> R.string.history_kind_in_progress
-    }
+private fun CarbsLine(record: SessionRecord) {
     val palette = LocalFuelPalette.current
-    Text(
-        stringResource(text),
-        style = MaterialTheme.typography.labelLarge,
-        color = palette.belowTarget,
-        modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(palette.belowTargetContainer)
-            .padding(horizontal = 8.dp, vertical = 2.dp)
+    if (!record.hasPlan) {
+        Text(
+            stringResource(R.string.history_item_carbs_no_plan, SessionFormat.number(record.carbs.realized)),
+            style = MaterialTheme.typography.bodyMedium
+        )
+        return
+    }
+    val carbs = remember(record) { RecordComparisonModel.carbsOf(record) }
+    val realized = SessionFormat.number(carbs.realized)
+    val planned = SessionFormat.number(carbs.planned)
+    val description = stringResource(
+        R.string.history_j_item_carbs_description,
+        realized,
+        planned,
+        gapTexts(carbs).short
     )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(FuelDimens.targetGap),
+        modifier = Modifier.clearAndSetSemantics { contentDescription = description }
+    ) {
+        val state = carbs.gap.gaugeState
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(FuelDimens.icon)
+                .clip(NutrientShape.Flower)
+                .background(stateColor(palette, state))
+        ) {
+            // BUG-123 : « Non prévu » (`Empty`) n'a pas d'icône, comme dans le kit : piste seule.
+            if (state != GaugeState.Empty) {
+                Icon(
+                    painterResource(state.iconRes()),
+                    contentDescription = null,
+                    tint = palette.gaugeFillText,
+                    modifier = Modifier.size(FuelDimens.iconInPill)
+                )
+            }
+        }
+        Text(
+            stringResource(R.string.history_j_item_carbs, realized, planned),
+            style = MaterialTheme.typography.bodyMedium
+        )
+    }
+}
+
+/** Pastille d'état d'une séance (couleur + icône + mot) : « Terminée », « Pas démarrée », « Interrompue », « En cours ». */
+@Composable
+private fun KindPill(kind: RecordKind, modifier: Modifier = Modifier) {
+    when (kind) {
+        RecordKind.DONE -> StatusPill(StatusPillState.Done, stringResource(R.string.history_j_status_done), modifier)
+
+        RecordKind.NOT_STARTED -> StatusPill(
+            StatusPillState.NotStarted,
+            stringResource(R.string.history_kind_not_started),
+            modifier
+        )
+
+        RecordKind.ABANDONED -> StatusPill(
+            StatusPillState.Neutral,
+            stringResource(R.string.history_kind_abandoned),
+            modifier
+        )
+
+        RecordKind.IN_PROGRESS -> StatusPill(
+            StatusPillState.Neutral,
+            stringResource(R.string.history_kind_in_progress),
+            modifier
+        )
+    }
 }
 
 /** Actions de la fiche d'une séance. */
@@ -314,9 +419,9 @@ data class SessionRecordActions(
 )
 
 /**
- * Fiche d'une séance (HIS-3 CA2) : origine, prévu vs réalisé (boisson « estimée »), ressenti, prises corrigeables,
- * suppression après confirmation (HIS-1 CA3). Séance en cours (BUG-039) : lecture seule, lien vers l'écran de la
- * séance ; ni « Enregistrer comme faite », ni corrections, ni suppression.
+ * Fiche d'une séance (HIS-3 CA2, ticket 071, §3.12) : « réalisé sur prévu » en trois jauges et phrase de bilan,
+ * ressenti, prises corrigeables, suppression après confirmation (HIS-1 CA3). Séance « Pas démarrée » : pas de jauges,
+ * « Replanifier » + « Enregistrer comme faite » (053). Séance en cours (BUG-039) : lecture seule, lien vers son écran.
  */
 @Composable
 fun SessionRecordContent(
@@ -332,52 +437,61 @@ fun SessionRecordContent(
             title = { Text(stringResource(R.string.record_delete_title)) },
             text = { Text(stringResource(R.string.record_delete_text)) },
             confirmButton = {
-                TextButton(onClick = {
-                    confirmDelete = false
-                    actions.onDelete()
-                }) { Text(stringResource(R.string.record_delete_confirm)) }
+                TextButton(
+                    onClick = {
+                        confirmDelete = false
+                        actions.onDelete()
+                    },
+                    modifier = Modifier.heightIn(min = FuelDimens.minTouchTarget)
+                ) { Text(stringResource(R.string.record_delete_confirm)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.record_delete_cancel)) }
+                TextButton(
+                    onClick = { confirmDelete = false },
+                    modifier = Modifier.heightIn(min = FuelDimens.minTouchTarget)
+                ) { Text(stringResource(R.string.record_delete_cancel)) }
             }
         )
     }
     SubScreen(titleRes = R.string.record_title, onBack = actions.onBack) {
         val record = ui.record
         when {
-            ui.loading -> Unit
+            ui.loading -> LoadingBlock(Modifier.padding(vertical = FuelDimens.blockPadding))
 
-            record == null -> Text(stringResource(R.string.record_not_found), Modifier.padding(vertical = 16.dp))
+            record == null -> Text(
+                stringResource(R.string.record_not_found),
+                Modifier.padding(vertical = FuelDimens.blockPadding)
+            )
 
             else -> Column(
-                verticalArrangement = Arrangement.spacedBy(CARD_SPACING),
-                modifier = Modifier.padding(vertical = 16.dp)
+                verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
+                modifier = Modifier.padding(top = FuelDimens.gridUnit, bottom = FuelDimens.sectionGap)
             ) {
                 RecordHeader(record)
                 when (record.kind) {
-                    RecordKind.NOT_STARTED -> NotStartedCard(record, actions.onRecordAsDone, replan, replanActions)
+                    RecordKind.NOT_STARTED -> NotStartedBlock(record, actions.onRecordAsDone, replan, replanActions)
 
-                    RecordKind.ABANDONED -> Text(
-                        stringResource(R.string.record_abandoned_text),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = LocalFuelPalette.current.onSurfaceVariant
+                    RecordKind.IN_PROGRESS -> InProgressBlock(actions.onOpenLive)
+
+                    RecordKind.ABANDONED -> InfoBlock(
+                        InfoBlockVariant.Info,
+                        stringResource(R.string.record_abandoned_text)
                     )
-
-                    RecordKind.IN_PROGRESS -> InProgressCard(actions.onOpenLive)
 
                     RecordKind.DONE -> Unit
                 }
-                PlannedVsRealizedCard(record)
-                if (record.correctable) FeedbackCard(record.feedback, actions.onFeedback)
-                IntakesCard(record, actions)
+                RealizedSection(record)
+                if (record.correctable) FeedbackSection(record.feedback, actions.onFeedback)
+                IntakesSection(record, actions)
                 if (record.deletable) {
-                    TextButton(
+                    FuelButton(
+                        text = stringResource(R.string.record_delete),
                         onClick = { confirmDelete = true },
-                        colors = ButtonDefaults.textButtonColors(contentColor = LocalFuelPalette.current.error),
+                        variant = FuelButtonVariant.Danger,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = MIN_TARGET)
-                    ) { Text(stringResource(R.string.record_delete)) }
+                            .padding(top = FuelDimens.sectionGap)
+                    )
                 }
             }
         }
@@ -389,7 +503,7 @@ private fun RecordHeader(record: SessionRecord) {
     val palette = LocalFuelPalette.current
     val resources = LocalResources.current
     val session = record.session
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit)) {
         Text(
             recordTitle(record),
             style = MaterialTheme.typography.headlineSmall,
@@ -397,15 +511,17 @@ private fun RecordHeader(record: SessionRecord) {
         )
         Text(
             stringResource(R.string.record_when, formatWhen(record.startMs), stringResource(session.sport.labelRes())),
-            style = MaterialTheme.typography.bodyLarge
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.onSurfaceVariant
         )
         Text(
             stringResource(
                 R.string.record_duration,
-                SessionFormat.duration(resources, record.actualMinutes),
-                SessionFormat.duration(resources, session.durationMin.toDouble())
+                durationText(resources, record.actualMinutes),
+                durationText(resources, session.durationMin.toDouble())
             ),
-            style = MaterialTheme.typography.bodyLarge
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.onSurfaceVariant
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             val fromIntervals = session.origin == SessionOrigin.INTERVALS
@@ -423,105 +539,82 @@ private fun RecordHeader(record: SessionRecord) {
             if (fromIntervals) {
                 IntervalsLogo(
                     Modifier
-                        .padding(start = 8.dp)
-                        .heightIn(max = 20.dp)
+                        .padding(start = FuelDimens.targetGap)
+                        .heightIn(max = FuelDimens.iconInBadge)
                 )
             }
         }
+        KindPill(record.kind, Modifier.padding(top = FuelDimens.gridUnit))
     }
 }
 
+/**
+ * Séance « Pas démarrée » (053) : explication, puis « Replanifier » + « Enregistrer comme faite » au pouce (≥ 56 dp,
+ * CA5) ; le panneau de replanification prend la place de la paire quand il est ouvert.
+ */
 @Composable
-private fun RecordCard(content: @Composable () -> Unit) {
-    val palette = LocalFuelPalette.current
-    Card(
-        shape = CARD_SHAPE,
-        colors = CardDefaults.cardColors(containerColor = palette.surface, contentColor = palette.onSurface),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
-    }
-}
-
-@Composable
-private fun CardTitle(@StringRes titleRes: Int) {
-    Text(
-        stringResource(titleRes),
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.semantics { heading() }
-    )
-}
-
-@Composable
-private fun NotStartedCard(
+private fun NotStartedBlock(
     record: SessionRecord,
     onRecordAsDone: () -> Unit,
     replan: ReplanUi,
     replanActions: ReplanActions
 ) {
-    RecordCard {
-        Text(stringResource(R.string.record_not_started_text), style = MaterialTheme.typography.bodyLarge)
-        if (replan.open) {
-            // Ticket 053 (CA2) : choix du nouveau départ à la place des actions.
-            ReplanPanel(
-                replan,
-                autoWeather = record.session.weatherSource == WeatherSource.AUTO,
-                fromIntervals = record.session.origin == SessionOrigin.INTERVALS,
-                actions = replanActions
-            )
-            return@RecordCard
-        }
-        Button(
-            onClick = onRecordAsDone,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-        ) { Text(stringResource(R.string.record_mark_done)) }
-        // Ticket 053 (CA1) : replanifier la séance manquée, à côté de « Enregistrer comme faite ».
-        val description = stringResource(R.string.replan_action_for, recordTitle(record))
-        OutlinedButton(
-            onClick = { replanActions.onOpen(record.session.plannedStartAt) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .semantics { contentDescription = description }
-        ) { Text(stringResource(R.string.replan_action)) }
+    if (replan.open) {
+        // Ticket 053 (CA2) : choix du nouveau départ à la place des actions.
+        ReplanPanel(
+            replan,
+            autoWeather = record.session.weatherSource == WeatherSource.AUTO,
+            fromIntervals = record.session.origin == SessionOrigin.INTERVALS,
+            actions = replanActions
+        )
+        return
     }
+    InfoBlock(InfoBlockVariant.Info, stringResource(R.string.record_not_started_text))
+    ActionPair(
+        primaryText = stringResource(R.string.record_mark_done),
+        onPrimary = onRecordAsDone,
+        secondaryText = stringResource(R.string.replan_action),
+        onSecondary = { replanActions.onOpen(record.session.plannedStartAt) },
+        // Ticket 053 (CA1) : « Replanifier la séance : Sortie Z2 ».
+        secondaryDescription = stringResource(R.string.replan_action_for, recordTitle(record))
+    )
 }
 
 /** Séance démarrée depuis l'accueil pendant que sa fiche était ouverte (BUG-039) : elle se suit sur son écran. */
 @Composable
-private fun InProgressCard(onOpenLive: () -> Unit) {
-    RecordCard {
-        Text(stringResource(R.string.record_in_progress_text), style = MaterialTheme.typography.bodyLarge)
-        Button(
-            onClick = onOpenLive,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-        ) { Text(stringResource(R.string.record_open_live)) }
-    }
+private fun InProgressBlock(onOpenLive: () -> Unit) {
+    InfoBlock(InfoBlockVariant.Info, stringResource(R.string.record_in_progress_text))
+    FuelButton(
+        text = stringResource(R.string.record_open_live),
+        onClick = onOpenLive,
+        modifier = Modifier.fillMaxWidth()
+    )
 }
 
+/**
+ * « Réalisé sur prévu » (CA4, D1 à D3) : trois jauges en forme de nutriment, phrase de bilan, prises confirmées et
+ * rappel que le réalisé est déclaratif. Rien pour une séance pas démarrée ou en cours ; une phrase sans plan.
+ */
 @Composable
-private fun PlannedVsRealizedCard(record: SessionRecord) {
+private fun RealizedSection(record: SessionRecord) {
     val palette = LocalFuelPalette.current
-    RecordCard {
-        CardTitle(R.string.record_planned_vs_realized)
-        Row {
-            Spacer(Modifier.weight(1f))
-            ColumnHeader(R.string.record_column_planned)
-            ColumnHeader(R.string.record_column_realized)
-        }
-        NutrientRow(R.string.record_carbs, R.string.record_value_g, record.carbs, record.hasPlan)
-        HorizontalDivider(color = palette.outline)
-        NutrientRow(R.string.record_water, R.string.record_value_ml, record.water, record.hasPlan)
-        HorizontalDivider(color = palette.outline)
-        NutrientRow(R.string.record_sodium, R.string.record_value_mg, record.sodium, record.hasPlan)
+    val comparison = remember(record) { RecordComparisonModel.of(record) }
+    if (!comparison.showsGauges && !comparison.noPlan) return
+    SectionHeader(stringResource(R.string.history_j_realized_on_planned))
+    if (comparison.noPlan) {
+        Text(stringResource(R.string.history_j_no_plan), style = MaterialTheme.typography.bodyMedium)
+        return
+    }
+    GaugesRow(comparison)
+    comparison.summary?.let { summary ->
+        Text(summaryText(summary), style = MaterialTheme.typography.bodyMedium)
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit)) {
         if (record.intakes.isNotEmpty()) {
             Text(
                 stringResource(R.string.record_intakes_count, record.takenCount, record.intakes.size),
-                style = MaterialTheme.typography.bodyMedium
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.onSurfaceVariant
             )
         }
         record.realizedCarbsPerHour?.let { rate ->
@@ -531,7 +624,8 @@ private fun PlannedVsRealizedCard(record: SessionRecord) {
                     SessionFormat.number(rate),
                     SessionFormat.number(record.session.targetCarbsGph)
                 ),
-                style = MaterialTheme.typography.bodyMedium
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.onSurfaceVariant
             )
         }
         Text(
@@ -542,107 +636,203 @@ private fun PlannedVsRealizedCard(record: SessionRecord) {
     }
 }
 
+/** Les trois jauges de front ; en lignes dès que la police agrandie fait passer la jauge en ligne (CA7). */
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.ColumnHeader(@StringRes res: Int) {
-    Text(
-        stringResource(res),
-        style = MaterialTheme.typography.labelLarge,
-        color = LocalFuelPalette.current.onSurfaceVariant,
-        textAlign = TextAlign.End,
-        modifier = Modifier.weight(1f)
-    )
+private fun GaugesRow(comparison: RecordComparison) {
+    if (NutrientKit.usesGaugeInlineLayout(LocalDensity.current.fontScale)) {
+        Column(verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap)) {
+            comparison.nutrients.forEach { NutrientGauge(it, Modifier.fillMaxWidth()) }
+        }
+    } else {
+        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+            comparison.nutrients.forEach { NutrientGauge(it, Modifier.width(FuelDimens.gauge)) }
+        }
+    }
+}
+
+/** Unité affichée d'un nutriment. */
+@Composable
+private fun unitOf(nutrient: Nutrient): String = stringResource(
+    when (nutrient) {
+        Nutrient.CARBS -> R.string.history_j_unit_g
+        Nutrient.WATER -> R.string.history_j_unit_ml
+        Nutrient.SODIUM -> R.string.history_j_unit_mg
+    }
+)
+
+/** Phrase d'état courte (affichée) et longue (lue) d'un écart au plan (D2). */
+private data class GapTexts(val short: String, val long: String)
+
+@Composable
+private fun gapTexts(comparison: NutrientComparison): GapTexts {
+    val unit = unitOf(comparison.nutrient)
+    val amount = NutrientKit.widenThousands(SessionFormat.number(comparison.amount))
+    return when (comparison.gap) {
+        PlanGap.AS_PLANNED -> stringResource(R.string.history_j_gap_as_planned).let { GapTexts(it, it) }
+
+        PlanGap.LESS -> GapTexts(
+            stringResource(R.string.history_j_gap_less, amount, unit),
+            stringResource(R.string.history_j_gap_less_description, amount, unit)
+        )
+
+        PlanGap.MORE -> GapTexts(
+            stringResource(R.string.history_j_gap_more, amount, unit),
+            stringResource(R.string.history_j_gap_more_description, amount, unit)
+        )
+
+        PlanGap.OFF_PLAN -> GapTexts(
+            stringResource(R.string.history_j_gap_off_plan, amount, unit),
+            stringResource(R.string.history_j_gap_off_plan_description, amount, unit)
+        )
+
+        PlanGap.NOT_PLANNED -> stringResource(R.string.history_j_gap_not_planned).let { GapTexts(it, it) }
+
+        PlanGap.BY_THIRST -> GapTexts(
+            stringResource(R.string.history_j_gap_by_thirst),
+            stringResource(R.string.history_j_gap_by_thirst_description)
+        )
+    }
 }
 
 /**
- * Ligne « Glucides | prévu | réalisé » et sa barre (réalisé / prévu, style des barres du 026 : coins arrondis,
- * palette validée, valeur toujours écrite à côté). Lue d'un seul tenant (« Glucides : prévu 150 g, réalisé 120 g »).
+ * Jauge d'un nutriment : réalisé sur prévu, phrase d'état, mention « dont ≈ 400 mL estimés » (CA4 : l'estimé est
+ * distingué du confirmé par un texte). Lue d'un seul tenant (« Eau : 1 000 mL réalisés sur 1 500 mL prévus, Comme
+ * prévu, dont ≈ 400 mL estimés »).
  */
 @Composable
-private fun NutrientRow(@StringRes labelRes: Int, @StringRes unitRes: Int, value: NutrientRecord, hasPlan: Boolean) {
+private fun NutrientGauge(comparison: NutrientComparison, modifier: Modifier) {
     val palette = LocalFuelPalette.current
-    val label = stringResource(labelRes)
-    val planned = when {
-        value.byThirst -> stringResource(R.string.record_by_thirst)
-        !hasPlan -> stringResource(R.string.record_no_plan)
-        else -> stringResource(unitRes, SessionFormat.number(value.planned))
+    val unit = unitOf(comparison.nutrient)
+    val label = stringResource(comparison.nutrient.labelRes())
+    val realized = SessionFormat.number(comparison.realized)
+    val planned = SessionFormat.number(comparison.planned)
+    val byThirst = comparison.gap == PlanGap.BY_THIRST
+    val texts = gapTexts(comparison)
+    val estimate = comparison.estimated.takeIf { it > 0.0 }?.let {
+        stringResource(R.string.history_j_estimated, NutrientKit.widenThousands(SessionFormat.number(it)), unit)
     }
-    val realized = stringResource(unitRes, SessionFormat.number(value.realized))
-    val estimate = value.estimatedDrink.takeIf { it > 0.0 }
-        ?.let { stringResource(R.string.record_estimated, stringResource(unitRes, SessionFormat.number(it))) }
-    val description = stringResource(R.string.record_row_description, label, planned, realized) +
-        (estimate?.let { ", $it" } ?: "")
+    val values = if (byThirst) {
+        stringResource(R.string.history_j_gauge_description_by_thirst, label, realized, unit)
+    } else {
+        stringResource(R.string.history_j_gauge_description, label, realized, planned, unit)
+    }
+    val description = listOfNotNull(values, texts.long, estimate).joinToString(", ")
+    val inline = NutrientKit.usesGaugeInlineLayout(LocalDensity.current.fontScale)
     Column(
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier.clearAndSetSemantics { contentDescription = description }
+        horizontalAlignment = if (inline) Alignment.Start else Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit),
+        modifier = modifier.clearAndSetSemantics { contentDescription = description }
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        ShapeGauge(
+            nutrient = comparison.nutrient,
+            realized = comparison.realized,
+            target = comparison.planned,
+            state = comparison.gap.gaugeState,
+            value = realized,
+            targetValue = if (byThirst) null else planned,
+            unit = unit,
+            statusText = texts.short,
+            modifier = if (inline) Modifier.fillMaxWidth() else Modifier
+        )
+        if (estimate != null) {
             Text(
-                planned,
-                style = MaterialTheme.typography.bodyLarge,
-                textAlign = TextAlign.End,
-                modifier = Modifier.weight(1f)
-            )
-            Text(
-                realized,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.End,
-                modifier = Modifier.weight(1f)
-            )
-        }
-        if (!value.byThirst && hasPlan && value.planned > 0.0) {
-            val fraction = (value.realized / value.planned).coerceIn(0.0, 1.0).toFloat()
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(palette.outline)
-            ) {
-                if (fraction > 0f) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth(fraction)
-                            .height(8.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(palette.primary)
-                    )
+                estimate,
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.onSurfaceVariant,
+                textAlign = if (inline) TextAlign.Start else TextAlign.Center,
+                // En ligne : sous le nom, à droite de la petite forme.
+                modifier = if (inline) {
+                    Modifier.padding(start = FuelDimens.nutrientBadgeMedium + FuelDimens.blockGap)
+                } else {
+                    Modifier.widthIn(min = FuelDimens.gauge)
                 }
-            }
-        }
-        estimate?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = palette.onSurfaceVariant)
+            )
         }
     }
 }
 
+/** Phrase de bilan (D3) : comme prévu ou nutriments en écart, séance plus courte, fin inconnue. */
 @Composable
-private fun FeedbackCard(feedback: FeedbackEntity?, onFeedback: () -> Unit) {
-    RecordCard {
-        CardTitle(R.string.record_feedback_title)
-        if (feedback == null) {
-            Text(stringResource(R.string.record_feedback_none), style = MaterialTheme.typography.bodyLarge)
-        } else {
-            FeelingRows(feedback)
-            val symptoms = Symptom.entries.filter { it in feedback.symptoms }.map { stringResource(it.labelRes()) }
-            Text(
-                if (symptoms.isEmpty()) {
-                    stringResource(R.string.record_no_symptoms)
-                } else {
-                    stringResource(R.string.record_symptoms, symptoms.joinToString(", "))
-                },
-                style = MaterialTheme.typography.bodyLarge
-            )
-            feedback.comment?.let { Text("« $it »", style = MaterialTheme.typography.bodyLarge) }
+private fun summaryText(summary: RecordSummary): String {
+    val resources = LocalResources.current
+    val names = summary.gaps.map {
+        stringResource(
+            when (it) {
+                Nutrient.CARBS -> R.string.history_j_nutrient_carbs
+                Nutrient.WATER -> R.string.history_j_nutrient_water
+                Nutrient.SODIUM -> R.string.history_j_nutrient_sodium
+            }
+        )
+    }
+    return buildList {
+        when (names.size) {
+            0 -> if (summary.asPlanned) add(stringResource(R.string.history_j_summary_as_planned))
+            1 -> add(stringResource(R.string.history_j_summary_gaps_1, names[0]))
+            2 -> add(stringResource(R.string.history_j_summary_gaps_2, names[0], names[1]))
+            else -> add(stringResource(R.string.history_j_summary_gaps_3, names[0], names[1], names[2]))
         }
-        OutlinedButton(
-            onClick = onFeedback,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = MIN_TARGET)
-        ) {
-            Text(stringResource(if (feedback == null) R.string.record_feedback_add else R.string.record_feedback_edit))
+        summary.shorter?.let {
+            add(
+                stringResource(
+                    R.string.history_j_summary_shorter,
+                    durationText(resources, it.actualMinutes),
+                    durationText(resources, it.plannedMinutes)
+                )
+            )
+        }
+        if (summary.unknownEnd) add(stringResource(R.string.history_j_summary_unknown_end))
+    }.joinToString(" ")
+}
+
+/**
+ * Ressenti (§3.12) : trois tuiles connectées, symptômes et note ; lien « Modifier » dans l'en-tête de section (lu
+ * « Modifier le ressenti »). Sans ressenti : tuile tonale « Ajoute ton ressenti ».
+ */
+@Composable
+private fun FeedbackSection(feedback: FeedbackEntity?, onFeedback: () -> Unit) {
+    SectionHeader(
+        title = stringResource(R.string.record_feedback_title),
+        actionLabel = feedback?.let { stringResource(R.string.history_j_feedback_edit_link) },
+        actionDescription = stringResource(R.string.record_feedback_edit),
+        onAction = onFeedback
+    )
+    if (feedback == null) {
+        SegmentedGroup {
+            SegmentedFooterAction(
+                text = stringResource(R.string.history_j_feedback_add),
+                onClick = onFeedback,
+                icon = R.drawable.ic_kit_add_circle,
+                position = SegmentPosition.Single
+            )
+        }
+        return
+    }
+    SegmentedGroup {
+        FeelingTiles(feedback)
+        val symptoms = Symptom.entries.filter { it in feedback.symptoms }.map { stringResource(it.labelRes()) }
+        SegmentedBlock(position = SegmentPosition.Single) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(FuelDimens.blockPadding)
+            ) {
+                Text(
+                    if (symptoms.isEmpty()) {
+                        stringResource(R.string.record_no_symptoms)
+                    } else {
+                        stringResource(R.string.record_symptoms, symptoms.joinToString(", "))
+                    },
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                feedback.comment?.let {
+                    Text(
+                        "« $it »",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = LocalFuelPalette.current.onSurfaceVariant
+                    )
+                }
+            }
         }
     }
 }
@@ -655,61 +845,97 @@ private fun IntakeStatus.labelRes(): Int = when (this) {
     IntakeStatus.PENDING, IntakeStatus.FIRED -> R.string.record_intake_status_pending
 }
 
+/** Prises en liste segmentée : heure, produit, statut ; pastille-bascule « Pris » / « Marquer pris » (cible 48). */
 @Composable
-private fun IntakesCard(record: SessionRecord, actions: SessionRecordActions) {
-    RecordCard {
-        CardTitle(R.string.record_intakes_title)
-        if (record.intakes.isEmpty()) {
-            Text(stringResource(R.string.record_intakes_none), style = MaterialTheme.typography.bodyLarge)
+private fun IntakesSection(record: SessionRecord, actions: SessionRecordActions) {
+    SectionHeader(stringResource(R.string.record_intakes_title))
+    if (record.intakes.isEmpty()) {
+        Text(stringResource(R.string.record_intakes_none), style = MaterialTheme.typography.bodyMedium)
+        return
+    }
+    val markAll = record.correctable && record.intakes.any { it.status != IntakeStatus.TAKEN }
+    val count = record.intakes.size + if (markAll) 1 else 0
+    SegmentedGroup {
+        record.intakes.forEachIndexed { index, intake ->
+            IntakeRow(intake, SegmentPosition.of(index, count), record.correctable, actions.onSetTaken)
         }
-        record.intakes.forEach { intake -> IntakeRow(intake, record.correctable, actions.onSetTaken) }
-        if (record.correctable && record.intakes.any { it.status != IntakeStatus.TAKEN }) {
-            OutlinedButton(
+        if (markAll) {
+            SegmentedFooterAction(
+                text = stringResource(R.string.record_mark_all_taken),
                 onClick = actions.onMarkAllTaken,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = MIN_TARGET)
-            ) { Text(stringResource(R.string.record_mark_all_taken)) }
+                position = SegmentPosition.Last
+            )
         }
     }
 }
 
 @Composable
-private fun IntakeRow(intake: ScheduledIntakeEntity, correctable: Boolean, onSetTaken: (Long, Boolean) -> Unit) {
-    val palette = LocalFuelPalette.current
+private fun IntakeRow(
+    intake: ScheduledIntakeEntity,
+    position: SegmentPosition,
+    correctable: Boolean,
+    onSetTaken: (Long, Boolean) -> Unit
+) {
     val time = ReminderPlan.formatSessionTime(intake.plannedOffsetSec * 1_000L)
     val taken = intake.status == IntakeStatus.TAKEN
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                stringResource(R.string.record_intake_line, time, intake.label),
-                style = MaterialTheme.typography.bodyLarge
-            )
-            Text(
-                stringResource(intake.status.labelRes()),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (taken) FontWeight.Bold else FontWeight.Normal,
-                color = if (taken) palette.primary else palette.onSurfaceVariant
-            )
+    SegmentedItem(
+        title = intake.label,
+        subtitle = stringResource(intake.status.labelRes()),
+        position = position,
+        leading = { Text(time, style = FuelTheme.textStyles.figureDay) },
+        trailing = if (correctable) {
+            { TakenToggle(intake, time, taken, onSetTaken) }
+        } else {
+            null
         }
-        if (correctable) {
-            val description = stringResource(
-                if (taken) R.string.record_intake_mark_not_taken_for else R.string.record_intake_mark_taken_for,
-                intake.label,
-                time
-            )
-            OutlinedButton(
-                onClick = { onSetTaken(intake.id, !taken) },
-                modifier = Modifier
-                    .heightIn(min = MIN_TARGET)
-                    .semantics { contentDescription = description }
-            ) {
-                Text(
-                    stringResource(
-                        if (taken) R.string.record_intake_mark_not_taken else R.string.record_intake_mark_taken
-                    )
+    )
+}
+
+/** Pastille-bascule d'une prise : « Pris » (verte, coche) ou « Marquer pris » (tonale) ; cible ≥ 48 dp. */
+@Composable
+private fun TakenToggle(
+    intake: ScheduledIntakeEntity,
+    time: String,
+    taken: Boolean,
+    onSetTaken: (Long, Boolean) -> Unit
+) {
+    val palette = LocalFuelPalette.current
+    val description = stringResource(
+        if (taken) R.string.record_intake_mark_not_taken_for else R.string.record_intake_mark_taken_for,
+        intake.label,
+        time
+    )
+    val (container, content) = if (taken) {
+        palette.inTargetContainer to palette.inTarget
+    } else {
+        palette.primaryContainer to palette.onContainerAccent
+    }
+    Surface(
+        onClick = { onSetTaken(intake.id, !taken) },
+        shape = FuelShapes.full,
+        color = container,
+        contentColor = content,
+        modifier = Modifier
+            .heightIn(min = FuelDimens.minTouchTarget)
+            .widthIn(min = FuelDimens.minTouchTarget)
+            .semantics { contentDescription = description }
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit),
+            modifier = Modifier.padding(horizontal = FuelDimens.blockGap, vertical = FuelDimens.targetGap)
+        ) {
+            if (taken) {
+                Icon(
+                    painterResource(R.drawable.ic_kit_check),
+                    contentDescription = null,
+                    modifier = Modifier.size(FuelDimens.iconInPill)
                 )
             }
+            Text(
+                stringResource(if (taken) R.string.record_intake_status_taken else R.string.record_intake_mark_taken),
+                style = MaterialTheme.typography.labelLarge
+            )
         }
     }
 }

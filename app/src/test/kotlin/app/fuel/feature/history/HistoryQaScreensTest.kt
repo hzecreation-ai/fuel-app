@@ -130,7 +130,7 @@ class HistoryQaScreensTest {
         }
         composeRule.onNodeWithText(text(R.string.record_mark_all_taken)).performScrollTo()
             .assertHeightIsAtLeast(48.dp)
-        composeRule.onNodeWithText(text(R.string.record_feedback_edit)).performScrollTo()
+        composeRule.onNodeWithContentDescription(text(R.string.record_feedback_edit)).performScrollTo()
         composeRule.onNodeWithText(text(R.string.record_delete)).performScrollTo()
         composeRule.onAllNodes(hasClickAction()).assertAllTargetsAtLeast48dp("fiche (sombre)")
     }

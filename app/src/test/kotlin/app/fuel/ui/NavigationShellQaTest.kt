@@ -164,8 +164,9 @@ class NavigationShellQaTest {
         show()
         tab(R.string.tab_history).performClick()
         val year = text(R.string.history_filter_period) + " : " + text(R.string.history_period_year)
-        waitForText(text(R.string.history_filter_period))
+        waitForText(text(R.string.history_period_all))
         composeRule.onNodeWithContentDescription(year).performScrollTo().performClick()
+        // Le filtre revient du ViewModel (requête en base) : attendre l'état au lieu de compter sur le minutage.
         composeRule.waitUntil(timeoutMillis = 10_000) {
             composeRule.onAllNodes(hasContentDescription(year) and isSelected()).fetchSemanticsNodes().isNotEmpty()
         }
@@ -174,13 +175,13 @@ class NavigationShellQaTest {
         tab(R.string.tab_products).performClick()
         waitForText(text(R.string.products_intro))
         tab(R.string.tab_history).performClick()
-        waitForText(text(R.string.history_filter_period))
+        waitForText(text(R.string.history_period_all))
         composeRule.onNode(hasContentDescription(year) and isSelected()).assertExists()
 
         tab(R.string.tab_home).performClick()
         composeRule.waitForHome()
         tab(R.string.tab_history).performClick()
-        waitForText(text(R.string.history_filter_period))
+        waitForText(text(R.string.history_period_all))
         composeRule.onNode(hasContentDescription(year) and isSelected()).assertExists()
     }
 
@@ -189,12 +190,12 @@ class NavigationShellQaTest {
     fun `back from new session opened on history returns to history, then back again to home`() {
         show()
         tab(R.string.tab_history).performClick()
-        waitForText(text(R.string.history_filter_period))
+        waitForText(text(R.string.history_period_all))
         composeRule.onNodeWithContentDescription(text(R.string.home_add)).performClick()
         waitForText(text(R.string.session_title))
 
         back()
-        waitForText(text(R.string.history_filter_period))
+        waitForText(text(R.string.history_period_all))
         tab(R.string.tab_history).assertIsSelected()
 
         back()

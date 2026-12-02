@@ -160,11 +160,11 @@ class HomeRecordNavQaTest {
 
         // La fiche se charge après son titre : attendre le bouton du ressenti.
         waitFor {
-            composeRule.onAllNodes(hasText(text(R.string.record_feedback_add)), useUnmergedTree = true)
+            composeRule.onAllNodes(hasText(text(R.string.history_j_feedback_add)), useUnmergedTree = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNode(
-            hasText(text(R.string.record_feedback_add)),
+            hasText(text(R.string.history_j_feedback_add)),
             useUnmergedTree = true
         ).performScrollTo().performClick()
         waitForText(text(R.string.feedback_comment))
@@ -173,7 +173,7 @@ class HomeRecordNavQaTest {
 
         back()
         waitFor { composeRule.onAllNodesWithText(text(R.string.feedback_comment)).fetchSemanticsNodes().isEmpty() }
-        waitForText(text(R.string.record_feedback_add))
+        waitForText(text(R.string.history_j_feedback_add))
     }
 
     @Test

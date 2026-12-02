@@ -15,7 +15,11 @@ fun HistoryRoute(viewModel: HistoryViewModel, onOpen: (Long) -> Unit) {
         HistoryActions(
             onSelectSport = viewModel::selectSport,
             onSelectPeriod = viewModel::selectPeriod,
-            onOpen = onOpen
+            onOpen = onOpen,
+            onShowAll = {
+                viewModel.selectSport(null)
+                viewModel.selectPeriod(HistoryPeriod.ALL)
+            }
         )
     )
 }

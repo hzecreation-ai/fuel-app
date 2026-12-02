@@ -3,17 +3,25 @@ package app.fuel.feature.history
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -21,18 +29,19 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import app.fuel.R
 import app.fuel.data.db.entity.FeedbackEntity
+import app.fuel.ui.components.NutrientKit
+import app.fuel.ui.theme.FuelDimens
+import app.fuel.ui.theme.FuelShapes
 import app.fuel.ui.theme.LocalFuelPalette
 
 /** Taille des émoticônes du ressenti : lisibles à 32 dp en clair, en sombre et en plein soleil (ticket 034). */
-internal val FEELING_ICON_SIZE: Dp = 32.dp
+internal val FEELING_ICON_SIZE: Dp = FuelDimens.gridUnit * 8
 
 /**
- * Émoticône d'un niveau du ressenti, au trait, dans une seule couleur de la palette
- * validée (vert sapin, ou sa couleur « sur » quand la tuile est choisie). Décorative : le libellé est toujours écrit
- * à côté, la couleur ne porte jamais seule l'information.
+ * Émoticône d'un niveau du ressenti, au trait, dans une seule couleur de la palette. Décorative : le libellé est
+ * toujours écrit à côté, la couleur ne porte jamais seule l'information.
  */
 @Composable
 internal fun FeelingIcon(
@@ -63,50 +72,119 @@ internal fun FeelingDisplay.captionText(): String {
 private fun FeelingDisplay.iconRes(): Int? = (this as? FeelingDisplay.Level)?.let { scale.iconRes(it.value) }
 
 /**
- * Ressenti de la fiche de séance (ticket 034) : une ligne par question, émoticône + nom de la question + libellé
- * (jamais de note chiffrée), lue d'un seul tenant (« Effort : Difficile »).
+ * Ressenti de la fiche (ticket 071, §3.12) : trois tuiles connectées « émoticône / Effort / Difficile », chacune lue
+ * d'un seul tenant (« Effort : Difficile »), jamais de note chiffrée. Au-delà de 130 % de police, les tuiles
+ * s'empilent (une par ligne) pour qu'aucun mot ne soit coupé.
  */
 @Composable
-internal fun FeelingRows(feedback: FeedbackEntity) {
+internal fun FeelingTiles(feedback: FeedbackEntity, modifier: Modifier = Modifier) {
+    val items = FeelingDisplay.of(feedback)
+    val stacked = NutrientKit.usesInlineLayout(LocalDensity.current.fontScale)
+    if (stacked) {
+        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(FuelShapes.gapConnected)) {
+            items.forEachIndexed { index, item ->
+                FeelingTile(item, tileShape(index, items.size, vertical = true), inline = true, Modifier.fillMaxWidth())
+            }
+        }
+    } else {
+        Row(
+            modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(FuelShapes.gapConnected)
+        ) {
+            items.forEachIndexed { index, item ->
+                FeelingTile(
+                    item,
+                    tileShape(index, items.size, vertical = false),
+                    inline = false,
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+            }
+        }
+    }
+}
+
+/** Coins d'une tuile : extrémités du groupe arrondies (24 dp), coins intérieurs serrés (8 dp). */
+private fun tileShape(index: Int, count: Int, vertical: Boolean): RoundedCornerShape {
+    val outer = FuelShapes.radiusOuter
+    val inner = FuelShapes.radiusInner
+    val first = if (index == 0) outer else inner
+    val last = if (index == count - 1) outer else inner
+    return if (vertical) {
+        RoundedCornerShape(topStart = first, topEnd = first, bottomEnd = last, bottomStart = last)
+    } else {
+        RoundedCornerShape(topStart = first, bottomStart = first, topEnd = last, bottomEnd = last)
+    }
+}
+
+@Composable
+private fun FeelingTile(item: FeelingDisplay, shape: RoundedCornerShape, inline: Boolean, modifier: Modifier) {
     val palette = LocalFuelPalette.current
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        FeelingDisplay.of(feedback).forEach { item ->
-            val caption = item.captionText()
-            val value = item.valueText()
-            val description = stringResource(R.string.feeling_value, caption, value)
+    val caption = item.captionText()
+    val value = item.valueText()
+    val description = stringResource(R.string.feeling_value, caption, value)
+    val notRated = item is FeelingDisplay.NotRated
+    val align = if (inline) TextAlign.Start else TextAlign.Center
+    Surface(
+        shape = shape,
+        color = palette.surface,
+        contentColor = palette.onSurface,
+        modifier = modifier.clearAndSetSemantics { contentDescription = description }
+    ) {
+        val icon: @Composable () -> Unit = {
+            val res = item.iconRes()
+            if (res != null) FeelingIcon(res, palette.accentText) else Spacer(Modifier.size(FEELING_ICON_SIZE))
+        }
+        val texts: @Composable () -> Unit = {
+            Text(
+                caption,
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.onSurfaceVariant,
+                textAlign = align
+            )
+            Text(
+                value,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = if (notRated) FontWeight.Normal else FontWeight.Bold,
+                color = if (notRated) palette.onSurfaceVariant else palette.onSurface,
+                textAlign = align
+            )
+        }
+        if (inline) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clearAndSetSemantics { contentDescription = description }
+                horizontalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
+                modifier = Modifier.padding(FuelDimens.blockGap)
             ) {
-                val icon = item.iconRes()
-                if (icon != null) FeelingIcon(icon, palette.primary) else Spacer(Modifier.size(FEELING_ICON_SIZE))
-                Column {
-                    Text(caption, style = MaterialTheme.typography.bodyMedium, color = palette.onSurfaceVariant)
-                    Text(
-                        value,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = if (item is FeelingDisplay.NotRated) FontWeight.Normal else FontWeight.Medium,
-                        color = if (item is FeelingDisplay.NotRated) palette.onSurfaceVariant else palette.onSurface
-                    )
-                }
+                icon()
+                Column { texts() }
+            }
+        } else {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit),
+                modifier = Modifier.padding(vertical = FuelDimens.blockGap, horizontal = FuelDimens.targetGap)
+            ) {
+                icon()
+                texts()
             }
         }
     }
 }
 
 /**
- * Ressenti d'une ligne de l'historique (ticket 034) : trois colonnes égales « Effort / émoticône / Difficile », lues
- * « Effort : Difficile ». La digestion est toujours écrite en clair.
+ * Ressenti d'une ligne de l'historique (§3.11) : les trois réponses en mots (« Difficile · Forte · Gêne légère »),
+ * chacune lue avec sa question (« Effort : Difficile »). Les mots passent à la ligne entre deux réponses.
  */
 @Composable
 internal fun FeelingStrip(feedback: FeedbackEntity, modifier: Modifier = Modifier) {
     val palette = LocalFuelPalette.current
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier.fillMaxWidth()) {
-        FeelingDisplay.of(feedback).forEach { item ->
-            // Colonnes alignées : nom court de la question ; « (ancienne échelle) » suit la valeur.
+    val items = FeelingDisplay.of(feedback)
+    FlowRow(modifier = modifier, itemVerticalAlignment = Alignment.CenterVertically) {
+        items.forEachIndexed { index, item ->
             val caption = stringResource(item.scale.shortNameRes)
             val value = if (item is FeelingDisplay.LegacyComfort) {
                 stringResource(R.string.feeling_legacy_caption, item.valueText())
@@ -114,29 +192,16 @@ internal fun FeelingStrip(feedback: FeedbackEntity, modifier: Modifier = Modifie
                 item.valueText()
             }
             val description = stringResource(R.string.feeling_value, caption, value)
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .clearAndSetSemantics { contentDescription = description }
-            ) {
-                Text(
-                    caption,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-                val icon = item.iconRes()
-                if (icon != null) FeelingIcon(icon, palette.primary) else Spacer(Modifier.size(FEELING_ICON_SIZE))
-                Text(
-                    value,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (item is FeelingDisplay.NotRated) FontWeight.Normal else FontWeight.Medium,
-                    color = if (item is FeelingDisplay.NotRated) palette.onSurfaceVariant else palette.onSurface,
-                    textAlign = TextAlign.Center
-                )
-            }
+            val separator = if (index < items.lastIndex) SEPARATOR else ""
+            Text(
+                value + separator,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (item is FeelingDisplay.NotRated) palette.onSurfaceVariant else palette.onSurface,
+                modifier = Modifier.clearAndSetSemantics { contentDescription = description }
+            )
         }
     }
 }
+
+/** Séparateur entre deux réponses (espace insécable avant le point médian : il ne commence jamais une ligne). */
+private const val SEPARATOR = " · "
