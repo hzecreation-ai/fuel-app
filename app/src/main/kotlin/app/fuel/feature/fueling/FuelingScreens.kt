@@ -51,6 +51,7 @@ import app.fuel.feature.products.labelRes
 import app.fuel.feature.products.productSummary
 import app.fuel.feature.profile.labelRes
 import app.fuel.feature.session.SessionFormat
+import app.fuel.feature.session.planWarningText
 import app.fuel.feature.session.text
 import app.fuel.ui.components.DialogButtons
 import app.fuel.ui.components.EmptyState
@@ -175,7 +176,12 @@ fun FuelingContent(
             text = {
                 Column {
                     Text(stringResource(R.string.fueling_excess_text))
-                    state.excessWarnings.forEach { Text("• " + it.text(resources, state.parameters)) }
+                    val evaluation = state.evaluation
+                    state.excessWarnings.forEach { code ->
+                        val text = evaluation?.let { code.planWarningText(resources, it, state.parameters) }
+                            ?: code.text(resources, state.parameters)
+                        Text("• " + text)
+                    }
                 }
             },
             confirmButton = {
@@ -580,7 +586,7 @@ private fun warningTexts(state: FuelingUiState, resources: Resources): List<Stri
     val evaluation = state.evaluation ?: return emptyList()
     val names = state.lines.associate { it.key to it.snapshot.name }
     return (
-        evaluation.warnings.map { it.text(resources, state.parameters) } +
+        evaluation.warnings.map { it.planWarningText(resources, evaluation, state.parameters) } +
             evaluation.itemWarnings.map { warning ->
                 val text = warning.code.text(resources, state.parameters)
                 names[warning.itemId]?.let { resources.getString(R.string.fueling_item_warning, it, text) } ?: text

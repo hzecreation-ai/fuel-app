@@ -74,7 +74,6 @@ fun ResultContent(
     scheduleReset: Boolean = false
 ) {
     val resources = LocalResources.current
-    val params = calculation.parameters
     // Ticket 013 : séance enregistrée à l'identique ⇒ l'action principale mène à « Composer le ravito ».
     val primary = ResultScreenModel.primaryAction(saveStatus, canCompose = onCompose != null)
     val snackbar = remember { SnackbarHostState() }
@@ -108,7 +107,7 @@ fun ResultContent(
         ResultScreenModel.healthWarnings(calculation.warnings).forEach { code ->
             InfoBlock(
                 variant = ResultScreenModel.warningVariant(code),
-                text = code.text(resources, params),
+                text = code.text(resources, calculation),
                 modifier = Modifier.padding(top = FuelDimens.blockGap)
             )
         }
@@ -117,7 +116,7 @@ fun ResultContent(
         ResultScreenModel.otherWarnings(calculation.warnings).forEach { code ->
             InfoBlock(
                 variant = ResultScreenModel.warningVariant(code),
-                text = code.text(resources, params),
+                text = code.text(resources, calculation),
                 modifier = Modifier.padding(top = FuelDimens.blockGap)
             )
         }

@@ -211,7 +211,7 @@ class ResultScreenQaTest {
         show { ResultUnderTest(calc) }
         assertTrue(calc.warnings.isNotEmpty())
         calc.warnings.forEach { code ->
-            composeRule.onNode(hasText(code.text(app.resources, calc.parameters)), useUnmergedTree = true)
+            composeRule.onNode(hasText(code.text(app.resources, calc)), useUnmergedTree = true)
                 .assertExists()
         }
     }

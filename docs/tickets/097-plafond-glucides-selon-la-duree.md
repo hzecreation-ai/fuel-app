@@ -111,3 +111,15 @@ Tête relue : `e502b85` (PR #126). Détail des cas : `docs/tests.md` §83.
 - Conflits de la vague : 086, 089, 096 (textuels, voir §83.1).
 
 Tests ajoutés : `engine/…/cycling/SoftCapByDurationQaTest.kt` (8), `app/…/settings/TrainedGutQaTest.kt` (2). Suite complète verte (voir §83).
+
+## Suite : décisions du porteur (02/12/2026, sur avis du PO)
+
+Réalisée avec BUG-172 (branche `fix/BUG-172-plafond-seance`, PR vers `integration/vague1`). `ENGINE_VERSION` reste 7 (la v7 n'est pas publiée).
+
+1. **Courbe « intestin entraîné » corrigée** (remplace l'hypothèse 1 du développeur) : montée linéaire directe de 60 g/h à 1 h 15 jusqu'à 120 g/h à 2 h 30, sans palier à 2 h ; 60 g/h jusqu'à 1 h 15, 120 g/h au-delà de 2 h 30. Repères : 1 h 30 → 72 g/h, 2 h → 96 g/h, 2 h 15 → 108 g/h. La courbe entraînée reste au-dessus de la courbe par défaut et non décroissante (test sur une grille de 0 à 6 h). `DEFAULT_TRAINED_GUT_SOFT_CAP_BY_DURATION` = (1,25 h → 60 ; 2,5 h → 120). Sources en KDoc et `engine/SOURCES.md` : Cox 2010 ; Costa 2017 ; Podlogar 2022 ; Viribay 2020 ; Jeukendrup 2014 ; paliers intermédiaires = choix du projet [INCERTAIN] (Q12).
+2. **Alerte du plan au-dessus du plafond de la séance** : voir BUG-172.
+3. **Texte « plafonné » (`CAPPED_AT_SOFT_CAP`) en 4 variantes** (A effort court, B la case changerait le plafond, C intestin entraîné, D course / trail) ; voir BUG-172.
+
+Tests du 097 modifiés (raison : nouvelle courbe voulue par le porteur) : `SoftCapByDurationTest` (table entraînée 1 h 30 → 72, 2 h → 96, 2 h 15 → 108 ; « l'intestin entraîné ne change rien » ramené à ≤ 1 h 15 ; nouveau test « au-dessus de la courbe par défaut et monotone »), `SoftCapByDurationQaTest` (grille FTP 300 W intestin entraîné : IF 0,76 à 2 h 80 → 81 g/h ; IF 0,90 à 1 h 30 67 → 72 et à 2 h 80 → 96 g/h ; 2 h 15 → 108 g/h). Aucun test retiré.
+
+Revue + QA de la suite (02/12/2026, avec BUG-172, `docs/tests.md` §85) : courbe entraînée conforme (droite vérifiée minute par minute entre 1 h 15 et 2 h 30, ≥ défaut, monotone) ; modifications des tests justifiées ; favorable.

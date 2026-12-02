@@ -16,7 +16,8 @@ import org.junit.jupiter.api.assertThrows
 
 /**
  * Ticket 097 : plafond des glucides vélo selon la durée (60 g/h jusqu'à 1 h 15, 80 g/h à 2 h, 90 g/h dès 2 h 30) et
- * réglage « intestin entraîné » (120 g/h dès 2 h 30). Décision du porteur P2 du 02/12/2026.
+ * réglage « intestin entraîné » (montée linéaire de 60 g/h à 1 h 15 jusqu'à 120 g/h à 2 h 30). Décisions du porteur du
+ * 02/12/2026 (P2, puis suite du 097 : courbe entraînée sans palier à 2 h).
  */
 class SoftCapByDurationTest {
     private val parameters = EngineParameters.DEFAULT.cycling
@@ -51,19 +52,33 @@ class SoftCapByDurationTest {
             }
         }
 
-        /** CA2 : intestin entraîné ⇒ 120 g/h dès 2 h 30 ; identique au défaut jusqu'à 2 h. */
+        /** CA2 (suite du 097) : intestin entraîné ⇒ 60 g/h jusqu'à 1 h 15, montée linéaire jusqu'à 120 g/h à 2 h 30. */
         @Test
         fun `trained gut cap reaches 120 g per hour from 2 h 30`() {
             val expected = listOf(
                 1.0 to 60.0,
-                2.0 to 80.0,
-                2.25 to 100.0,
+                1.25 to 60.0,
+                1.5 to 72.0,
+                2.0 to 96.0,
+                2.25 to 108.0,
                 2.5 to 120.0,
                 5.0 to 120.0,
                 24.0 to 120.0
             )
             for ((hours, cap) in expected) {
                 assertEquals(cap, parameters.softCapAt(hours, trainedGut = true), 1e-9, "$hours h")
+            }
+        }
+
+        /** Suite du 097 : la courbe entraînée reste au-dessus de la courbe par défaut et ne décroît jamais. */
+        @Test
+        fun `trained gut cap is above the default cap and non decreasing`() {
+            var previous = 0.0
+            for (hours in (0..120).map { it * 0.05 }) {
+                val trained = parameters.softCapAt(hours, trainedGut = true)
+                assertTrue(trained >= parameters.softCapAt(hours, trainedGut = false) - 1e-9, "$hours h")
+                assertTrue(trained >= previous - 1e-9, "$hours h")
+                previous = trained
             }
         }
 
@@ -173,10 +188,10 @@ class SoftCapByDurationTest {
             assertTrue(extreme.values.capped)
         }
 
-        /** L'intestin entraîné ne change rien sous 2 h (paliers communs). */
+        /** L'intestin entraîné ne change rien jusqu'à 1 h 15 (60 g/h dans les deux courbes). */
         @Test
         fun `trained gut does not change short rides`() {
-            for (minutes in listOf(45.0, 60.0, 90.0, 120.0)) {
+            for (minutes in listOf(30.0, 45.0, 60.0, 75.0)) {
                 val normal = run(minutes, 0.95, 300.0)
                 val trained = run(minutes, 0.95, 300.0, trainedGut = true)
                 assertEquals(normal.values, trained.values, "$minutes min")

@@ -1,6 +1,7 @@
 package app.fuel.feature.fueling
 
 import app.fuel.data.db.entity.SessionEntity
+import app.fuel.engine.StepId
 import app.fuel.engine.composition.CompositionTargets
 import app.fuel.feature.session.SessionCalculator
 import app.fuel.feature.session.SessionOutcome
@@ -31,11 +32,21 @@ data class SessionTargets(val targets: CompositionTargets, val source: TargetsSo
         private const val MINUTES_PER_HOUR = 60.0
 
         /**
+         * BUG-172 : première version du moteur dont les séances portent un plafond des glucides propre à la séance
+         * (plafond selon la durée du ticket 097). Une séance plus ancienne garde l'alerte du plan à 120 g/h.
+         */
+        const val SESSION_SOFT_CAP_MIN_ENGINE_VERSION = 7
+
+        /**
          * Cibles de la séance (R5, revue 013 M1, ticket 087). Le calcul est refait depuis l'entrée et les paramètres
          * enregistrés (ticket 010, ENF-13), ce qui redonne l'estimation eau + sodium nécessaire aux jauges. Il doit
          * retrouver les cibles enregistrées (écart ≤ 0,5 g/h, 1 mL/h, 1 mg/h) ; sinon, ou si les paramètres sont
          * illisibles, ce sont les cibles **enregistrées** qui comptent (l'estimation recalculée ne sert plus qu'aux
          * plafonds). Entrée illisible ou calcul en échec : cible glucides enregistrée seule.
+         *
+         * Plafond des glucides de la séance (BUG-172) : fourni seulement si les paramètres enregistrés sont lisibles et
+         * que la séance date de la version [SESSION_SOFT_CAP_MIN_ENGINE_VERSION] du moteur ou après ; sinon `null`
+         * (alerte du plan à 120 g/h, comme à l'enregistrement).
          *
          * Pur : ne lit que [session] (aucune base, aucun profil).
          */
@@ -56,12 +67,17 @@ data class SessionTargets(val targets: CompositionTargets, val source: TargetsSo
             val hours = calculation.durationMinutes / MINUTES_PER_HOUR
             val values = calculation.hydration.values
             val carbs = calculation.carbs.values.targetGramsPerHour
+            // BUG-172 : plafond de la séance = étape « Plafond » du calcul refait avec les paramètres enregistrés
+            // (vélo avec puissance : selon la durée et l'intestin ; course, trail, vélo sans capteur : 90 g/h).
+            val sessionCap = calculation.carbs.step(StepId.SOFT_CAP).takeIf {
+                storedParameters != null && session.engineVersion >= SESSION_SOFT_CAP_MIN_ENGINE_VERSION
+            }
             val same = abs(carbs - session.targetCarbsGph) <= CARBS_TOLERANCE &&
                 abs(values.waterMlPerHour - session.targetWaterMlph) <= WATER_TOLERANCE &&
                 abs(values.sodiumMgPerHour - session.targetSodiumMgph) <= SODIUM_TOLERANCE
             if (storedParameters != null && same) {
                 return SessionTargets(
-                    CompositionTargets(hours, carbs, calculation.hydration),
+                    CompositionTargets(hours, carbs, calculation.hydration, sessionCap),
                     TargetsSource.RECALCULATED
                 )
             }
@@ -74,7 +90,7 @@ data class SessionTargets(val targets: CompositionTargets, val source: TargetsSo
                 )
             )
             return SessionTargets(
-                CompositionTargets(hours, session.targetCarbsGph, savedHydration),
+                CompositionTargets(hours, session.targetCarbsGph, savedHydration, sessionCap),
                 TargetsSource.SAVED
             )
         }

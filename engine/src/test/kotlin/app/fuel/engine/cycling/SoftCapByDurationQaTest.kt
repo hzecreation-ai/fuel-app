@@ -51,11 +51,11 @@ class SoftCapByDurationQaTest {
         assertRow(300.0, 0.90, listOf(43, 57, 67, 80, 90, 90))
     }
 
-    /** Intestin entraîné : identique jusqu'à 2 h, puis jusqu'à 120 g/h (valeurs brutes de l'étude, §1.3). */
+    /** Intestin entraîné (suite du 097) : plafond 72 g/h à 1 h 30, 96 g/h à 2 h, 120 g/h dès 2 h 30. */
     @Test
     fun `grid FTP 300 W with a trained gut`() {
-        assertRow(300.0, 0.76, listOf(30, 41, 64, 80, 102, 120), trainedGut = true)
-        assertRow(300.0, 0.90, listOf(43, 57, 67, 80, 120, 120), trainedGut = true)
+        assertRow(300.0, 0.76, listOf(30, 41, 64, 81, 102, 120), trainedGut = true)
+        assertRow(300.0, 0.90, listOf(43, 57, 72, 96, 120, 120), trainedGut = true)
         assertRow(210.0, 0.90, listOf(30, 40, 63, 80, 100, 120), trainedGut = true)
         assertRow(210.0, 0.76, listOf(21, 28, 45, 57, 71, 85), trainedGut = true)
     }
@@ -73,7 +73,7 @@ class SoftCapByDurationQaTest {
         }
     }
 
-    /** Bornes de l'interpolation : 1 h 15 pile ⇒ 60, 2 h 15 ⇒ 85 (100 si entraîné), au-delà de 24 h ⇒ dernier palier. */
+    /** Bornes de l'interpolation : 1 h 15 pile ⇒ 60, 2 h 15 ⇒ 85 (108 si entraîné), au-delà de 24 h ⇒ dernier palier. */
     @Test
     fun `cap at the breakpoints and between them`() {
         val p = EngineParameters.DEFAULT.cycling
@@ -81,7 +81,7 @@ class SoftCapByDurationQaTest {
         assertEquals(60.0, p.softCapAt(1.25, trainedGut = true), 1e-9)
         assertEquals(70.0, p.softCapAt(1.625, trainedGut = false), 1e-9)
         assertEquals(85.0, p.softCapAt(2.25, trainedGut = false), 1e-9)
-        assertEquals(100.0, p.softCapAt(2.25, trainedGut = true), 1e-9)
+        assertEquals(108.0, p.softCapAt(2.25, trainedGut = true), 1e-9)
         assertEquals(90.0, p.softCapAt(48.0, trainedGut = false), 1e-9)
         assertEquals(120.0, p.softCapAt(48.0, trainedGut = true), 1e-9)
         assertEquals(60.0, p.softCapAt(0.0, trainedGut = false), 1e-9)

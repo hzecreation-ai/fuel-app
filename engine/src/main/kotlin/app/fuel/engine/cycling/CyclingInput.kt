@@ -28,8 +28,8 @@ sealed interface CyclingIntensity {
  * @property plannedWorkJoules travail prévu en joules (champ `joules` d'une séance Intervals.icu, ticket 018).
  * S'il est fourni, il remplace l'étape « puissance moyenne → kJ/h » : kJ/h = joules / 1 000 / durée (h).
  * @property trainedGut réglage « intestin entraîné » du profil (ticket 097) : le plafond doux est lu dans
- * `CyclingParameters.trainedGutSoftCapByDurationHours` (120 g/h dès 2 h 30 par défaut) au lieu de
- * `softCapByDurationHours`. Faux par défaut.
+ * `CyclingParameters.trainedGutSoftCapByDurationHours` (par défaut 60 g/h jusqu'à 1 h 15 puis montée linéaire
+ * jusqu'à 120 g/h à 2 h 30) au lieu de `softCapByDurationHours`. Faux par défaut.
  */
 data class CyclingInput(
     val durationMinutes: Double,
