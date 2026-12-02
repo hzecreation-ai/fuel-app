@@ -1,56 +1,59 @@
 package app.fuel.feature.history
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import app.fuel.R
 import app.fuel.data.model.Symptom
+import app.fuel.engine.composition.Nutrient
 import app.fuel.feature.session.SessionFormat
+import app.fuel.ui.components.ActionPair
+import app.fuel.ui.components.FuelButton
+import app.fuel.ui.components.FuelButtonSize
+import app.fuel.ui.components.FuelButtonVariant
+import app.fuel.ui.components.FuelTextField
+import app.fuel.ui.components.NutrientKit
+import app.fuel.ui.components.ShapeGauge
 import app.fuel.ui.components.SubScreen
+import app.fuel.ui.components.labelRes
+import app.fuel.ui.theme.FuelDimens
+import app.fuel.ui.theme.FuelShapes
 import app.fuel.ui.theme.LocalFuelPalette
-
-/** Hauteur minimale des tuiles de réponse (design 015 : cibles ≥ 56 dp pour le ressenti). */
-private val TILE_MIN_HEIGHT = 56.dp
-
-/** Écart entre deux tuiles (principes : 8 dp minimum entre deux cibles). */
-private val TILE_SPACING = 8.dp
 
 /** Actions du formulaire de ressenti. */
 data class FeedbackActions(
@@ -64,280 +67,295 @@ data class FeedbackActions(
 )
 
 /**
- * Formulaire de ressenti (HIS-2 CA1), ignorable. [afterSession] : ouvert à l'arrêt de la séance (titre « Séance
- * terminée », court résumé, « Plus tard ») ; sinon depuis la fiche (« Annuler »).
+ * Formulaire de ressenti (HIS-2 CA1, direction J, ticket 072), ignorable. [afterSession] : ouvert à l'arrêt de la
+ * séance (titre « Séance terminée », résumé en trois jauges « réalisé sur prévu », « Plus tard ») ; sinon depuis la
+ * fiche (« Annuler »).
  *
- * Rapide (ticket 034, ≤ 30 s, sans clavier) : trois questions en tuiles émoticône + libellé (≥ 56 dp, aucune
- * présélection), symptômes en puces, note libre facultative ; « Enregistrer » toujours visible en bas, actif dès que
- * les trois questions ont une réponse (4 appuis en tout).
+ * Rapide (ticket 034, ≤ 30 s, sans clavier) : une question par bloc ([FeelingScale], aucune présélection), symptômes
+ * en bascules, note libre facultative ; paire « Plus tard » + « Enregistrer le ressenti » flottante, toujours visible,
+ * le principal actif dès que les trois questions ont une réponse (4 appuis en tout).
+ *
+ * BUG-112 : avec une saisie non enregistrée ([FeedbackUi.hasUnsavedChanges]), la flèche, le retour système, « Plus
+ * tard » et « Annuler » demandent confirmation ; sans saisie, sortie directe. La boîte survit à la rotation.
  */
 @Composable
 fun FeedbackContent(ui: FeedbackUi, afterSession: Boolean, actions: FeedbackActions = FeedbackActions()) {
     val form = ui.form
+    val unsaved = ui.hasUnsavedChanges
+    var confirmLeave by rememberSaveable { mutableStateOf(false) }
+    val requestLeave = { if (unsaved) confirmLeave = true else actions.onDismiss() }
+    BackHandler(enabled = unsaved) { confirmLeave = true }
+    if (confirmLeave && unsaved) {
+        LeaveDialog(
+            onLeave = {
+                confirmLeave = false
+                actions.onDismiss()
+            },
+            onStay = { confirmLeave = false }
+        )
+    }
+    val record = ui.record
     SubScreen(
         titleRes = if (afterSession) R.string.feedback_done_title else R.string.feedback_title,
-        onBack = actions.onDismiss,
-        bottomBar = { FeedbackButtons(form, ui.saving, afterSession, actions) }
+        onBack = requestLeave,
+        floatingAction = if (record != null) {
+            { FeedbackAction(form, ui.saving, afterSession, actions.onSave, requestLeave) }
+        } else {
+            null
+        }
     ) {
         Column(
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-            modifier = Modifier.padding(vertical = 16.dp)
+            verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
+            modifier = Modifier.padding(vertical = FuelDimens.blockGap)
         ) {
-            val record = ui.record
             if (ui.notFound) {
                 Text(stringResource(R.string.record_not_found), style = MaterialTheme.typography.bodyLarge)
                 return@Column
             }
-            if (afterSession && record != null) SessionSummary(record)
-            if (!afterSession && record != null) {
+            if (record == null) return@Column
+            if (afterSession) {
+                SessionSummary(record)
+            } else {
                 Text(
                     "${recordTitle(record)} · ${formatWhen(record.startMs)}",
                     style = MaterialTheme.typography.bodyLarge,
                     color = LocalFuelPalette.current.onSurfaceVariant
                 )
             }
-            ScaleQuestion(FeedbackScale.EFFORT, form.effort, actions.onSelect)
-            ScaleQuestion(FeedbackScale.FORM, form.form, actions.onSelect)
-            ScaleQuestion(FeedbackScale.DIGESTION, form.digestion, actions.onSelect) {
-                if (form.digestion == null) LegacyComfortNote(form.legacyDigestiveComfort)
-            }
-            SymptomsQuestion(form.symptoms, actions.onToggleSymptom)
-            OutlinedTextField(
+            FeelingScale(
+                FeedbackScale.EFFORT,
+                form.effort,
+                actions.onSelect,
+                instruction = R.string.feedback_effort_instruction
+            )
+            FeelingScale(FeedbackScale.FORM, form.form, actions.onSelect)
+            FeelingScale(
+                FeedbackScale.DIGESTION,
+                form.digestion,
+                actions.onSelect,
+                footer = if (form.digestion == null) {
+                    { LegacyComfortNote(form.legacyDigestiveComfort) }
+                } else {
+                    null
+                }
+            )
+            SymptomsBlock(form.symptoms, actions.onToggleSymptom)
+            FuelTextField(
                 value = form.comment,
                 onValueChange = actions.onComment,
-                label = { Text(stringResource(R.string.feedback_comment)) },
-                minLines = 2,
-                supportingText = {
-                    Text(
-                        stringResource(
-                            R.string.feedback_comment_counter,
-                            form.comment.length,
-                            FeedbackForm.COMMENT_MAX_LENGTH
-                        )
-                    )
-                },
+                label = stringResource(R.string.feedback_comment),
+                singleLine = false,
+                supportingText = stringResource(
+                    R.string.feedback_comment_counter,
+                    form.comment.length,
+                    FeedbackForm.COMMENT_MAX_LENGTH
+                ),
                 modifier = Modifier.fillMaxWidth()
             )
         }
     }
 }
 
-/** Résumé de fin de séance (design 015) : durée, prises « Pris », glucides réalisés vs prévus. */
+/**
+ * Boîte de BUG-112 : deux choix de même poids (boutons texte), l'action destructrice « Quitter » n'est pas mise en
+ * avant. « Annuler » ferme la boîte et laisse l'écran tel quel.
+ */
+@Composable
+private fun LeaveDialog(onLeave: () -> Unit, onStay: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onStay,
+        title = { Text(stringResource(R.string.feedback_unsaved_title)) },
+        text = { Text(stringResource(R.string.feedback_unsaved_text)) },
+        confirmButton = {
+            FuelButton(
+                text = stringResource(R.string.feedback_unsaved_leave),
+                onClick = onLeave,
+                variant = FuelButtonVariant.Text,
+                size = FuelButtonSize.Medium
+            )
+        },
+        dismissButton = {
+            FuelButton(
+                text = stringResource(R.string.feedback_unsaved_stay),
+                onClick = onStay,
+                variant = FuelButtonVariant.Text,
+                size = FuelButtonSize.Medium
+            )
+        }
+    )
+}
+
+/**
+ * Action flottante : rappel des réponses manquantes, puis la paire « Plus tard » (ou « Annuler ») + « Enregistrer le
+ * ressenti ». À 200 %, la paire s'empile d'elle-même (principal en bas).
+ */
+@Composable
+private fun FeedbackAction(
+    form: FeedbackForm,
+    saving: Boolean,
+    afterSession: Boolean,
+    onSave: () -> Unit,
+    onLeave: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit)) {
+        if (!form.canSave) {
+            Text(
+                stringResource(R.string.feedback_missing),
+                style = MaterialTheme.typography.bodySmall,
+                color = LocalFuelPalette.current.onSurfaceVariant
+            )
+        }
+        ActionPair(
+            primaryText = stringResource(R.string.feedback_save),
+            onPrimary = onSave,
+            primaryEnabled = form.canSave && !saving,
+            primaryLoading = saving,
+            secondaryText = stringResource(if (afterSession) R.string.feedback_later else R.string.feedback_cancel),
+            onSecondary = onLeave
+        )
+    }
+}
+
+/**
+ * Résumé de fin de séance (§3.10) : nom, durée, prises « Pris », puis trois jauges « réalisé sur prévu » (mêmes
+ * écarts et mêmes phrases que la fiche, ticket 071). Sans plan : glucides réalisés seuls.
+ */
 @Composable
 private fun SessionSummary(record: SessionRecord) {
     val resources = LocalResources.current
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val palette = LocalFuelPalette.current
+    val comparison = remember(record) { RecordComparisonModel.of(record) }
+    Column(verticalArrangement = Arrangement.spacedBy(FuelDimens.targetGap)) {
         Text(recordTitle(record), style = MaterialTheme.typography.titleMedium)
         Text(
-            stringResource(R.string.feedback_summary_duration, SessionFormat.duration(resources, record.actualMinutes)),
+            stringResource(R.string.feedback_summary_duration, durationText(resources, record.actualMinutes)),
             style = MaterialTheme.typography.bodyLarge
         )
         if (record.intakes.isNotEmpty()) {
             Text(
                 stringResource(R.string.record_intakes_count, record.takenCount, record.intakes.size),
-                style = MaterialTheme.typography.bodyLarge
+                style = MaterialTheme.typography.bodyLarge,
+                color = palette.onSurfaceVariant
             )
         }
-        Text(
-            if (record.hasPlan) {
+        when {
+            comparison.showsGauges -> SummaryGauges(comparison)
+
+            record.hasPlan -> Text(
                 stringResource(
                     R.string.feedback_summary_carbs,
                     SessionFormat.number(record.carbs.realized),
                     SessionFormat.number(record.carbs.planned)
-                )
-            } else {
-                stringResource(R.string.feedback_summary_carbs_no_plan, SessionFormat.number(record.carbs.realized))
-            },
-            style = MaterialTheme.typography.bodyLarge
-        )
-        if (record.carbs.estimatedDrink > 0.0) {
-            Text(
-                stringResource(
-                    R.string.record_estimated,
-                    stringResource(R.string.record_value_g, SessionFormat.number(record.carbs.estimatedDrink))
                 ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = LocalFuelPalette.current.onSurfaceVariant
+                style = MaterialTheme.typography.bodyLarge
+            )
+
+            else -> Text(
+                stringResource(R.string.feedback_summary_carbs_no_plan, SessionFormat.number(record.carbs.realized)),
+                style = MaterialTheme.typography.bodyLarge
             )
         }
     }
 }
 
-/**
- * Une question du ressenti (ticket 034) : une rangée de tuiles (choix unique, rôle « bouton radio »), chacune avec son
- * émoticône **et** son libellé, lue « Effort : Difficile » ; repère du niveau choisi écrit sous la rangée. Aucune
- * tuile n'est présélectionnée. [footer] : ligne d'information sous la question (ancienne échelle).
- */
+/** Les trois jauges de front ; en lignes dès que la police agrandie fait passer la jauge en ligne. */
 @Composable
-private fun ScaleQuestion(
-    scale: FeedbackScale,
-    selected: Int?,
-    onSelect: (FeedbackScale, Int) -> Unit,
-    footer: (@Composable () -> Unit)? = null
-) {
-    val palette = LocalFuelPalette.current
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            stringResource(scale.titleRes),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.semantics { heading() }
-        )
-        if (scale == FeedbackScale.EFFORT) {
-            Text(
-                stringResource(R.string.feedback_effort_instruction),
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.onSurfaceVariant
-            )
+private fun SummaryGauges(comparison: RecordComparison) {
+    val inline = NutrientKit.usesGaugeInlineLayout(LocalDensity.current.fontScale)
+    if (inline) {
+        Column(verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap)) {
+            comparison.nutrients.forEach { SummaryGauge(it, inline, Modifier.fillMaxWidth()) }
         }
-        ScaleChoices(scale, selected, onSelect)
-        scale.hintRes(selected)?.let { hint ->
-            Text(
-                stringResource(hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.onSurfaceVariant
-            )
-        }
-        footer?.invoke()
-    }
-}
-
-/**
- * Tuiles d'une question, disposées pour qu'aucun libellé ne soit coupé au milieu d'un mot (BUG-050) : le mot le plus
- * large des libellés (mesuré en gras, à la taille de police du téléphone) doit tenir dans une tuile. Sinon on passe de
- * toutes les tuiles sur une rangée à deux rangées équilibrées (3 + 2, 2 + 2), puis à une liste verticale « émoticône +
- * libellé ». Les libellés passent à la ligne entre les mots seulement ; les cibles gardent au moins 56 dp de haut.
- */
-@Composable
-private fun ScaleChoices(scale: FeedbackScale, selected: Int?, onSelect: (FeedbackScale, Int) -> Unit) {
-    val style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
-    val labels = scale.levels.map { stringResource(scale.labelRes(it) ?: R.string.feeling_not_rated) }
-    val measurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    val widestWordDp = remember(labels, style, density) {
-        val px = labels.flatMap { it.split(' ') }.maxOf { word ->
-            measurer.measure(word, style, softWrap = false, maxLines = 1).size.width
-        }
-        with(density) { px.toDp().value }
-    }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columns = TileLayout.columnsFor(maxWidth.value, widestWordDp, scale.levels.size)
-        Column(
-            verticalArrangement = Arrangement.spacedBy(TILE_SPACING),
-            modifier = Modifier
-                .fillMaxWidth()
-                .selectableGroup()
-        ) {
-            if (columns == null) {
-                scale.levels.forEach { value ->
-                    ScaleTile(
-                        scale,
-                        value,
-                        value == selected,
-                        { onSelect(scale, value) },
-                        Modifier.fillMaxWidth(),
-                        horizontal = true
-                    )
-                }
-            } else {
-                scale.levels.chunked(columns).forEach { row ->
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(TILE_SPACING),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(IntrinsicSize.Min)
-                    ) {
-                        row.forEach { value ->
-                            ScaleTile(scale, value, value == selected, { onSelect(scale, value) }, Modifier.weight(1f))
-                        }
-                        // Dernière rangée incomplète : tuiles de même largeur que les autres.
-                        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-                    }
-                }
-            }
+    } else {
+        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+            comparison.nutrients.forEach { SummaryGauge(it, inline, Modifier.width(FuelDimens.gauge)) }
         }
     }
 }
 
-/** Choix de la disposition des tuiles (BUG-050), pur et testé en JVM. Largeurs en dp. */
-internal object TileLayout {
-    /** Écart entre deux tuiles. */
-    const val SPACING_DP: Float = 8f
+/** Unité affichée d'un nutriment. */
+@Composable
+private fun unitOf(nutrient: Nutrient): String = stringResource(
+    when (nutrient) {
+        Nutrient.CARBS -> R.string.history_j_unit_g
+        Nutrient.WATER -> R.string.history_j_unit_ml
+        Nutrient.SODIUM -> R.string.history_j_unit_mg
+    }
+)
 
-    /** Marge intérieure horizontale d'une tuile, de chaque côté. */
-    const val PADDING_DP: Float = 2f
+/** Phrase d'écart au plan : courte (affichée sous la jauge) et longue (lue). */
+@Composable
+private fun gapTexts(comparison: NutrientComparison, unit: String): Pair<String, String> {
+    val amount = NutrientKit.widenThousands(SessionFormat.number(comparison.amount))
+    return when (comparison.gap) {
+        PlanGap.AS_PLANNED -> stringResource(R.string.history_j_gap_as_planned).let { it to it }
 
-    /** Marge de sécurité (arrondis de mesure). */
-    private const val MARGIN_DP: Float = 1f
+        PlanGap.LESS -> stringResource(R.string.history_j_gap_less, amount, unit) to
+            stringResource(R.string.history_j_gap_less_description, amount, unit)
 
-    /** Largeur de texte utile d'une tuile quand [columns] tuiles se partagent [availableDp]. */
-    fun textWidth(availableDp: Float, columns: Int): Float =
-        (availableDp - SPACING_DP * (columns - 1)) / columns - 2 * PADDING_DP
+        PlanGap.MORE -> stringResource(R.string.history_j_gap_more, amount, unit) to
+            stringResource(R.string.history_j_gap_more_description, amount, unit)
 
-    /**
-     * Nombre de tuiles par rangée pour que le mot le plus large ([widestWordDp]) tienne dans une tuile ; `null` ⇒ liste
-     * verticale (une tuile pleine largeur par niveau).
-     */
-    fun columnsFor(availableDp: Float, widestWordDp: Float, levelCount: Int): Int? =
-        // Toutes les tuiles sur une rangée, puis deux rangées équilibrées (5 ⇒ 3 + 2, 4 ⇒ 2 + 2).
-        listOf(levelCount, (levelCount + 1) / 2)
-            .filter { it in 1..levelCount }
-            .distinct()
-            .firstOrNull { textWidth(availableDp, it) >= widestWordDp + MARGIN_DP }
+        PlanGap.OFF_PLAN -> stringResource(R.string.history_j_gap_off_plan, amount, unit) to
+            stringResource(R.string.history_j_gap_off_plan_description, amount, unit)
+
+        PlanGap.NOT_PLANNED -> stringResource(R.string.history_j_gap_not_planned).let { it to it }
+
+        PlanGap.BY_THIRST -> stringResource(R.string.history_j_gap_by_thirst) to
+            stringResource(R.string.history_j_gap_by_thirst_description)
+    }
 }
 
 /**
- * Tuile d'un niveau : émoticône au-dessus du libellé, ou à sa gauche en liste verticale ([horizontal]). Le libellé
- * passe à la ligne entre les mots seulement (la disposition garantit que chaque mot tient).
+ * Jauge d'un nutriment au résumé : réalisé sur prévu, phrase d'écart, part estimée. Mêmes textes que la jauge de la
+ * fiche (ticket 071), lue d'un seul tenant (« Glucides : 65 g réalisés sur 90 g prévus, … »).
  */
 @Composable
-private fun ScaleTile(
-    scale: FeedbackScale,
-    value: Int,
-    isSelected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier,
-    horizontal: Boolean = false
-) {
-    val palette = LocalFuelPalette.current
-    val label = stringResource(scale.labelRes(value) ?: return)
-    val iconRes = scale.iconRes(value) ?: return
-    val description = stringResource(R.string.feedback_choice, stringResource(scale.shortNameRes), label)
-    val tint = if (isSelected) palette.onPrimary else palette.primary
-    val weight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = if (isSelected) palette.primary else palette.surface,
-        contentColor = if (isSelected) palette.onPrimary else palette.onSurface,
-        border = if (isSelected) null else ButtonDefaults.outlinedButtonBorder(enabled = true),
-        modifier = modifier
-            .then(if (horizontal) Modifier else Modifier.fillMaxHeight())
-            .heightIn(min = TILE_MIN_HEIGHT)
-            .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick)
-            .semantics { contentDescription = description }
+private fun SummaryGauge(comparison: NutrientComparison, inline: Boolean, modifier: Modifier) {
+    val unit = unitOf(comparison.nutrient)
+    val label = stringResource(comparison.nutrient.labelRes())
+    val realized = SessionFormat.number(comparison.realized)
+    val planned = SessionFormat.number(comparison.planned)
+    val byThirst = comparison.gap == PlanGap.BY_THIRST
+    val (short, long) = gapTexts(comparison, unit)
+    val estimate = comparison.estimated.takeIf { it > 0.0 }?.let {
+        stringResource(R.string.history_j_estimated, NutrientKit.widenThousands(SessionFormat.number(it)), unit)
+    }
+    val values = if (byThirst) {
+        stringResource(R.string.history_j_gauge_description_by_thirst, label, realized, unit)
+    } else {
+        stringResource(R.string.history_j_gauge_description, label, realized, planned, unit)
+    }
+    val description = listOfNotNull(values, long, estimate).joinToString(", ")
+    Column(
+        horizontalAlignment = if (inline) Alignment.Start else Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit),
+        modifier = modifier.clearAndSetSemantics { contentDescription = description }
     ) {
-        if (horizontal) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-            ) {
-                FeelingIcon(iconRes, tint = tint)
-                Text(label, style = MaterialTheme.typography.bodyLarge, fontWeight = weight)
-            }
-        } else {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.padding(horizontal = TileLayout.PADDING_DP.dp, vertical = 8.dp)
-            ) {
-                FeelingIcon(iconRes, tint = tint)
-                Text(
-                    label,
-                    style = MaterialTheme.typography.bodyMedium.copy(lineBreak = LineBreak.Heading),
-                    fontWeight = weight,
-                    textAlign = TextAlign.Center
-                )
-            }
+        ShapeGauge(
+            nutrient = comparison.nutrient,
+            realized = comparison.realized,
+            target = comparison.planned,
+            state = comparison.gap.gaugeState,
+            value = realized,
+            targetValue = if (byThirst) null else planned,
+            unit = unit,
+            statusText = short,
+            modifier = if (inline) Modifier.fillMaxWidth() else Modifier
+        )
+        if (estimate != null) {
+            Text(
+                estimate,
+                style = MaterialTheme.typography.bodySmall,
+                color = LocalFuelPalette.current.onSurfaceVariant,
+                textAlign = if (inline) TextAlign.Start else TextAlign.Center,
+                // En ligne : sous le nom, à droite de la petite forme.
+                modifier = if (inline) {
+                    Modifier.padding(start = FuelDimens.nutrientBadgeMedium + FuelDimens.blockGap)
+                } else {
+                    Modifier.widthIn(min = FuelDimens.gauge)
+                }
+            )
         }
     }
 }
@@ -353,63 +371,64 @@ private fun LegacyComfortNote(value: Int?) {
     )
 }
 
+/** Symptômes (facultatifs, plusieurs possibles) : un bloc, une bascule par symptôme. */
 @Composable
-private fun SymptomsQuestion(selected: Set<Symptom>, onToggle: (Symptom) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            stringResource(R.string.feedback_symptoms),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.semantics { heading() }
-        )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Symptom.entries.forEach { symptom ->
-                FilterChip(
-                    selected = symptom in selected,
-                    onClick = { onToggle(symptom) },
-                    label = { Text(stringResource(symptom.labelRes()), style = MaterialTheme.typography.bodyLarge) },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                )
+private fun SymptomsBlock(selected: Set<Symptom>, onToggle: (Symptom) -> Unit) {
+    val palette = LocalFuelPalette.current
+    Surface(shape = FuelShapes.outer, color = palette.surface, contentColor = palette.onSurface) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(FuelDimens.targetGap),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(FuelDimens.blockPadding)
+        ) {
+            Text(
+                stringResource(R.string.feedback_symptoms),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() }
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(FuelDimens.targetGap),
+                verticalArrangement = Arrangement.spacedBy(FuelDimens.targetGap)
+            ) {
+                Symptom.entries.forEach { symptom ->
+                    SymptomToggle(stringResource(symptom.labelRes()), symptom in selected) { onToggle(symptom) }
+                }
             }
         }
     }
 }
 
+/**
+ * Bascule d'un symptôme, à l'image d'une option du `ChoiceGroup` du kit (qui est à choix unique) : pilule ; cochée =
+ * conteneur tonal + contour de 2 dp + coche (repérable sans la couleur) ; rôle « case à cocher », cible ≥ 48 dp.
+ */
 @Composable
-private fun FeedbackButtons(form: FeedbackForm, saving: Boolean, afterSession: Boolean, actions: FeedbackActions) {
-    Surface(color = LocalFuelPalette.current.surface) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-        ) {
-            if (!form.canSave) {
-                Text(
-                    stringResource(R.string.feedback_missing),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = LocalFuelPalette.current.onSurfaceVariant
-                )
-            }
-            Button(
-                onClick = actions.onSave,
-                enabled = form.canSave && !saving,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp)
-            ) { Text(stringResource(R.string.feedback_save)) }
-            if (afterSession) {
-                TextButton(
-                    onClick = actions.onDismiss,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                ) { Text(stringResource(R.string.feedback_later)) }
-            } else {
-                OutlinedButton(
-                    onClick = actions.onDismiss,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                ) { Text(stringResource(R.string.feedback_cancel)) }
-            }
+private fun SymptomToggle(label: String, checked: Boolean, onToggle: () -> Unit) {
+    val palette = LocalFuelPalette.current
+    val content = if (checked) palette.onContainerAccent else palette.onSurface
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit),
+        modifier = Modifier
+            .heightIn(min = FuelDimens.minTouchTarget)
+            .widthIn(min = FuelDimens.minTouchTarget)
+            .clip(FuelShapes.full)
+            .background(if (checked) palette.primaryContainer else palette.surfaceContainerHigh)
+            .then(
+                if (checked) Modifier.border(FuelDimens.iconStroke, palette.primary, FuelShapes.full) else Modifier
+            )
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = { onToggle() })
+            .padding(horizontal = FuelDimens.blockPadding, vertical = FuelDimens.targetGap)
+    ) {
+        if (checked) {
+            Icon(
+                painterResource(R.drawable.ic_choice_check),
+                contentDescription = null,
+                tint = content,
+                modifier = Modifier.size(FuelDimens.iconInBadge)
+            )
         }
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = content)
     }
 }

@@ -158,8 +158,12 @@ class HistoryScreensTest {
         composeRule.onNodeWithText(text(R.string.feedback_done_title)).assertExists()
         composeRule.onNodeWithText(text(R.string.record_intakes_count, 1, 2)).assertExists()
         // 25 g pris + 40 g de boisson estimée (durée réelle = durée prévue), sur 25 + 25 + 40 prévus.
-        composeRule.onNodeWithText(text(R.string.feedback_summary_carbs, "65", "90")).assertExists()
-        composeRule.onNodeWithText(text(R.string.record_estimated, "40 g")).assertExists()
+        // Ticket 072 : la ligne « Glucides : 65 g sur 90 g prévus » devient la jauge des glucides (même chiffres, lue
+        // « Glucides : 65 g réalisés sur 90 g prévus, …, dont ≈ 40 g estimés »).
+        val carbs = text(R.string.history_j_gauge_description, text(R.string.nutrient_name_carbs), "65", "90", "g")
+        val estimated = text(R.string.history_j_estimated, "40", "g")
+        composeRule.onNodeWithContentDescription(carbs, substring = true).assertExists()
+        composeRule.onNodeWithContentDescription(estimated, substring = true).assertExists()
         composeRule.onNodeWithText(text(R.string.feedback_later)).assertHeightIsAtLeast(48.dp).performClick()
         assertTrue(dismissed)
     }

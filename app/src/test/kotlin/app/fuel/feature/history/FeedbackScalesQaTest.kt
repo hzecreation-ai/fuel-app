@@ -123,6 +123,8 @@ class FeedbackScalesQaTest {
         composeRule.onNodeWithContentDescription(choice(FeedbackScale.EFFORT, 3)).performClick()
         composeRule.onNodeWithText(text(R.string.feedback_later)).assertHeightIsAtLeast(48.dp)
             .performClick()
+        // BUG-112 : une réponse a été donnée, « Plus tard » demande confirmation avant de la jeter.
+        composeRule.onNodeWithText(text(R.string.feedback_unsaved_leave)).performClick()
         composeRule.waitUntil(5_000) { exits == 1 }
         val details = runBlocking { sessions.getDetails(id)!! }
         assertNull("« Plus tard » n'enregistre rien", details.feedback)

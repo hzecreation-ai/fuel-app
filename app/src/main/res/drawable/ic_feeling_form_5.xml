@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Forme très forte : yeux bien ouverts, sourcils levés, grand sourire. Dessin original de l'appli (ticket 034), au trait, teinté par le composable FeelingIcon. -->
+<!-- Forme très forte : yeux bien ouverts, sourcils levés, grand sourire. Dessin original de l'appli (ticket 034), trait uniforme de 1,5 sur 24, soit 2 dp à la taille affichée de 32 dp (ticket 072), teinté par le composable FeelingIcon. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <path android:strokeColor="@android:color/white" android:strokeWidth="1.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M10,3.5h4a7,7 0,0 1,7,7v3a7,7 0,0 1,-7,7h-4a7,7 0,0 1,-7,-7v-3a7,7 0,0 1,7,-7z" />
-    <path android:strokeColor="@android:color/white" android:strokeWidth="1.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M7.4,7.5q1.6,-1.3 3.2,0M13.4,7.5q1.6,-1.3 3.2,0" />
+    <path android:strokeColor="@android:color/white" android:strokeWidth="1.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M10,3.5h4a7,7 0,0 1,7,7v3a7,7 0,0 1,-7,7h-4a7,7 0,0 1,-7,-7v-3a7,7 0,0 1,7,-7z" />
+    <path android:strokeColor="@android:color/white" android:strokeWidth="1.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M7.4,7.5q1.6,-1.3 3.2,0M13.4,7.5q1.6,-1.3 3.2,0" />
     <path android:fillColor="@android:color/white" android:pathData="M7.65,10.6a1.35,1.35 0,1 0,2.7 0a1.35,1.35 0,1 0,-2.7 0zM13.65,10.6a1.35,1.35 0,1 0,2.7 0a1.35,1.35 0,1 0,-2.7 0z" />
     <path android:fillColor="@android:color/white" android:pathData="M8.2,13.7h7.6a3.8,3.8 0,0 1,-7.6,0z" />
 </vector>

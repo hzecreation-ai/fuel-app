@@ -125,4 +125,17 @@ class FeedbackScalesTest {
         // Écran plus large : tout tient sur une rangée.
         assertEquals(5, TileLayout.columnsFor(600f, widestWordDp = 80f, levelCount = 5))
     }
+
+    /** Ticket 072 (CA4) : au-delà de 130 % de police, colonne d'office, même si la place suffirait. */
+    @Test
+    fun `beyond 130 percent font size the choices always stack`() {
+        assertEquals(false, TileLayout.stacks(1.0f))
+        assertEquals(false, TileLayout.stacks(1.3f))
+        assertEquals(true, TileLayout.stacks(1.5f))
+        assertEquals(true, TileLayout.stacks(2.0f))
+        // 1,3 : la disposition selon la place est gardée ; 2,0 : colonne même sur un écran large.
+        assertEquals(5, TileLayout.columnsFor(600f, widestWordDp = 50f, levelCount = 5, fontScale = 1.3f))
+        assertNull(TileLayout.columnsFor(600f, widestWordDp = 50f, levelCount = 5, fontScale = 2.0f))
+        assertEquals(3, TileLayout.columnsFor(328f, widestWordDp = 80f, levelCount = 5, fontScale = 1.0f))
+    }
 }
