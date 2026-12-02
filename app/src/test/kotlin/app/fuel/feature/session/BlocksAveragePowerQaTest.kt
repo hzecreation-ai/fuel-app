@@ -236,7 +236,7 @@ class BlocksAveragePowerQaTest {
         vm.save()
         waitFor { vm.state.value.saveStatus == SaveStatus.SAVED }
         val saved = runBlocking { sessions.sessions().first() }.single()
-        val stored = SessionEditing.storedRequest(saved)
+        val stored = saved.storedRequest()
         assertEquals(145.6, stored.blocksAveragePowerWatts!!, 0.1)
         assertEquals(vm.state.value.calculation!!.request, stored)
 
