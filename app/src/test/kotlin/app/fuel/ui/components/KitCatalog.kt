@@ -184,7 +184,7 @@ internal object KitCatalog {
         SectionHeader("Vide, erreur, chargement")
         EmptyState(
             message = "Rien de prévu. On planifie ?",
-            icon = R.drawable.ic_session,
+            icon = R.drawable.ic_add,
             actionLabel = "Nouvelle séance",
             onAction = {}
         )
