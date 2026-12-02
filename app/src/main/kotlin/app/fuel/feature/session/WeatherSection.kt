@@ -45,7 +45,6 @@ import app.fuel.ui.components.FuelButtonSize
 import app.fuel.ui.components.FuelButtonVariant
 import app.fuel.ui.components.InfoBlock
 import app.fuel.ui.components.InfoBlockVariant
-import app.fuel.ui.components.LoadingBlock
 import app.fuel.ui.components.SegmentPosition
 import app.fuel.ui.components.SegmentedBlock
 import app.fuel.ui.components.SegmentedGroup
@@ -104,7 +103,8 @@ internal fun WeatherFailure.makesWeatherUnavailable(): Boolean = when (this) {
  * position sont branchés, [fetchAvailable]) avec son état, puis les champs ([fields]) et la source des valeurs
  * ([source] : attribution Open-Meteo, saisie à la main ou valeurs par défaut).
  *
- * Chargement : bouton « Récupération de la météo… » inactif et ligne fantôme. Échec : bloc jaune « Météo
+ * Chargement : seulement le bouton grisé « Récupération de la météo… », sans repère supplémentaire (BUG-158, décision
+ * du porteur) ; les champs restent affichés dessous, rien ne bouge quand la météo arrive. Échec : bloc jaune « Météo
  * indisponible : saisis-la » + cause, non bloquant (la saisie manuelle reste possible). [enabled] à `false` pendant le
  * calcul (BUG-054).
  */
@@ -175,8 +175,6 @@ private fun WeatherFetchState(weather: WeatherFetch, actions: WeatherActions, en
         size = FuelButtonSize.Large,
         modifier = Modifier.fillMaxWidth()
     )
-    // Chargement : une ligne fantôme à la place des valeurs à venir (pas de sablier).
-    if (loading) LoadingBlock(rows = 1)
     if (weather is WeatherFetch.Failed) {
         val failure = weather.failure
         Column(
