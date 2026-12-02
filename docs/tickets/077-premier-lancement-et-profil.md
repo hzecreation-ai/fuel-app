@@ -71,3 +71,25 @@ Aucun. Libellés ajoutés : `onboarding_shapes_code`, `profile_hydration_rhythm_
 - Code des formes dit à l'étape « sport » (première étape après l'avertissement, qui est déjà long), en texte secondaire sous l'intro.
 - « Terminer » reste inactif si une saisie est invalide (règle actuelle du 009 conservée) ; l'erreur est déjà visible sous le champ dès la saisie.
 - Piège Robolectric (§59.1, §66) : aucun dialogue à champ sur ces écrans, rien à contourner.
+
+## Revue + QA (02/12/2026)
+**Verdict : vert**, sous réserve de la vérification sur le S25 et de l'accord du porteur. Aucun bug ouvert (BUG-148 et BUG-149 non utilisés). Détail : `docs/tests.md` §71.
+
+### Revue
+- Conforme au §3.1 : une étape par écran, progression en texte, forme tonale par étape (gemme / fleur / arche, cohérente avec la phrase du code des formes), titre `displaySmall`, avertissement dans un bloc connecté avec la case accolée, action en `ActionPair` dans `FloatingBottomAction` (au-dessus de la barre système et du clavier). Kit réutilisé (`ChoiceGroup`, `FuelNumberField`, `SectionHeader`, `SegmentedGroup`), rien refait en double.
+- Hors périmètre : rien. Aucun ViewModel, moteur, donnée, modèle pur ni composant du kit modifié ; aucune valeur visuelle en dur ajoutée dans `feature/` (les `12.dp` / `56.dp` de `CheckRow` et `ChoiceRow` sont antérieurs).
+- CA4 : aucune ressource `disclaimer_*` touchée ; texte comparé à une copie de référence.
+- Champs partagés avec les réglages (078) : signatures publiques inchangées, `CheckRow` gagne un `modifier` facultatif ; le travail en cours du 078 (`SettingsScreens.kt`, `FuelTextField` + `visualTransformation`) appelle les mêmes signatures et ne touche pas `ProfileFormFields.kt`. Fusion sans conflit avec `develop` et avec la branche du 079.
+- `DisclaimerText` (« À propos », 079) : 12 dp de moins sous le dernier paragraphe, suivi d'un `SectionHeader` qui porte son propre écart : acceptable.
+- Hypothèse « pas d'étapes notifications / rappels / batterie » : juste. Elles n'existent pas dans l'accueil actuel et les ajouter changerait le parcours (§4 du 024). Le « 2 sur 4 » du ticket est à corriger, ou un ticket à part à ouvrir si le PO / porteur les veut.
+- « Terminer » inactif si saisie invalide : règle du 009 conservée, l'erreur est visible sous le champ dès la saisie.
+- Captures : lisibles, sans débordement ; à 200 %, les tuiles de sport passent sur deux lignes proprement, la paire de l'étape 3 s'empile.
+
+### Corrigé en QA (petit défaut sûr)
+- Espace insécable entre nombre et unité dans `profile_ftp_help`, `profile_ftp_error_range`, `profile_weight_help`, `profile_weight_error_range` : à 200 %, « W. » tombait seul sur sa ligne (capture du profil des réglages). Test QA-077-07.
+
+### Tests ajoutés
+`OnboardingJQaTest` (7 cas, QA-077-01 à 07) : case cochée / décochée à l'écran, saisie réelle FTP / poids, chaque étape et le profil des réglages à 200 % sur 360 dp (aucune coupe, cibles ≥ 48 dp), rythme pour boire en choix groupé, contrastes AA clair et sombre, unités insécables. Suite complète : appli 1 604 tests (112 ignorés), données 158 (1 ignoré), moteur 439 ; spotless, lint, assemblage verts.
+
+### À vérifier sur le S25
+- Effacement des données (accord du porteur) puis parcours complet ; clavier réel à l'étape 3 (paire au-dessus, et à 200 % la zone restante montre un champ entier et sa phrase d'erreur) ; mort réelle du processus à l'étape 3 (reprise à l'étape « sport ») ; lisibilité en plein soleil.
