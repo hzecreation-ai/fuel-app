@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
@@ -28,27 +27,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import app.fuel.R
 import app.fuel.data.model.Symptom
-import app.fuel.engine.composition.Nutrient
 import app.fuel.feature.session.SessionFormat
 import app.fuel.ui.components.ActionPair
 import app.fuel.ui.components.FuelButton
 import app.fuel.ui.components.FuelButtonSize
 import app.fuel.ui.components.FuelButtonVariant
 import app.fuel.ui.components.FuelTextField
-import app.fuel.ui.components.NutrientKit
-import app.fuel.ui.components.ShapeGauge
 import app.fuel.ui.components.SubScreen
 import app.fuel.ui.components.labelRes
 import app.fuel.ui.theme.FuelDimens
@@ -239,7 +232,7 @@ private fun SessionSummary(record: SessionRecord) {
             )
         }
         when {
-            comparison.showsGauges -> SummaryGauges(comparison)
+            comparison.showsGauges -> RecordGaugesRow(comparison)
 
             record.hasPlan -> Text(
                 stringResource(
@@ -253,108 +246,6 @@ private fun SessionSummary(record: SessionRecord) {
             else -> Text(
                 stringResource(R.string.feedback_summary_carbs_no_plan, SessionFormat.number(record.carbs.realized)),
                 style = MaterialTheme.typography.bodyLarge
-            )
-        }
-    }
-}
-
-/** Les trois jauges de front ; en lignes dès que la police agrandie fait passer la jauge en ligne. */
-@Composable
-private fun SummaryGauges(comparison: RecordComparison) {
-    val inline = NutrientKit.usesGaugeInlineLayout(LocalDensity.current.fontScale)
-    if (inline) {
-        Column(verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap)) {
-            comparison.nutrients.forEach { SummaryGauge(it, inline, Modifier.fillMaxWidth()) }
-        }
-    } else {
-        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-            comparison.nutrients.forEach { SummaryGauge(it, inline, Modifier.width(FuelDimens.gauge)) }
-        }
-    }
-}
-
-/** Unité affichée d'un nutriment. */
-@Composable
-private fun unitOf(nutrient: Nutrient): String = stringResource(
-    when (nutrient) {
-        Nutrient.CARBS -> R.string.history_j_unit_g
-        Nutrient.WATER -> R.string.history_j_unit_ml
-        Nutrient.SODIUM -> R.string.history_j_unit_mg
-    }
-)
-
-/** Phrase d'écart au plan : courte (affichée sous la jauge) et longue (lue). */
-@Composable
-private fun gapTexts(comparison: NutrientComparison, unit: String): Pair<String, String> {
-    val amount = NutrientKit.widenThousands(SessionFormat.number(comparison.amount))
-    return when (comparison.gap) {
-        PlanGap.AS_PLANNED -> stringResource(R.string.history_j_gap_as_planned).let { it to it }
-
-        PlanGap.LESS -> stringResource(R.string.history_j_gap_less, amount, unit) to
-            stringResource(R.string.history_j_gap_less_description, amount, unit)
-
-        PlanGap.MORE -> stringResource(R.string.history_j_gap_more, amount, unit) to
-            stringResource(R.string.history_j_gap_more_description, amount, unit)
-
-        PlanGap.OFF_PLAN -> stringResource(R.string.history_j_gap_off_plan, amount, unit) to
-            stringResource(R.string.history_j_gap_off_plan_description, amount, unit)
-
-        PlanGap.NOT_PLANNED -> stringResource(R.string.history_j_gap_not_planned).let { it to it }
-
-        PlanGap.BY_THIRST -> stringResource(R.string.history_j_gap_by_thirst) to
-            stringResource(R.string.history_j_gap_by_thirst_description)
-    }
-}
-
-/**
- * Jauge d'un nutriment au résumé : réalisé sur prévu, phrase d'écart, part estimée. Mêmes textes que la jauge de la
- * fiche (ticket 071), lue d'un seul tenant (« Glucides : 65 g réalisés sur 90 g prévus, … »).
- */
-@Composable
-private fun SummaryGauge(comparison: NutrientComparison, inline: Boolean, modifier: Modifier) {
-    val unit = unitOf(comparison.nutrient)
-    val label = stringResource(comparison.nutrient.labelRes())
-    val realized = SessionFormat.number(comparison.realized)
-    val planned = SessionFormat.number(comparison.planned)
-    val byThirst = comparison.gap == PlanGap.BY_THIRST
-    val (short, long) = gapTexts(comparison, unit)
-    val estimate = comparison.estimated.takeIf { it > 0.0 }?.let {
-        stringResource(R.string.history_j_estimated, NutrientKit.widenThousands(SessionFormat.number(it)), unit)
-    }
-    val values = if (byThirst) {
-        stringResource(R.string.history_j_gauge_description_by_thirst, label, realized, unit)
-    } else {
-        stringResource(R.string.history_j_gauge_description, label, realized, planned, unit)
-    }
-    val description = listOfNotNull(values, long, estimate).joinToString(", ")
-    Column(
-        horizontalAlignment = if (inline) Alignment.Start else Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit),
-        modifier = modifier.clearAndSetSemantics { contentDescription = description }
-    ) {
-        ShapeGauge(
-            nutrient = comparison.nutrient,
-            realized = comparison.realized,
-            target = comparison.planned,
-            state = comparison.gap.gaugeState,
-            value = realized,
-            targetValue = if (byThirst) null else planned,
-            unit = unit,
-            statusText = short,
-            modifier = if (inline) Modifier.fillMaxWidth() else Modifier
-        )
-        if (estimate != null) {
-            Text(
-                estimate,
-                style = MaterialTheme.typography.bodySmall,
-                color = LocalFuelPalette.current.onSurfaceVariant,
-                textAlign = if (inline) TextAlign.Start else TextAlign.Center,
-                // En ligne : sous le nom, à droite de la petite forme.
-                modifier = if (inline) {
-                    Modifier.padding(start = FuelDimens.nutrientBadgeMedium + FuelDimens.blockGap)
-                } else {
-                    Modifier.widthIn(min = FuelDimens.gauge)
-                }
             )
         }
     }

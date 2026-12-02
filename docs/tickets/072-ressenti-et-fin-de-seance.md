@@ -59,3 +59,17 @@ Aucun libellé existant renommé (`feedback_save`, `feedback_later`, `feedback_c
 - La jauge du résumé reprend la logique d'affichage de la jauge de la fiche (071, privée dans `HistoryScreens.kt`) : duplication d'environ 60 lignes, à factoriser dans un fichier commun après fusion (hors périmètre ici).
 - Trait de 2 dp compris « à la taille affichée » (32 dp, `FEELING_ICON_SIZE` du 071) : 1,5 sur la grille de 24.
 - Accord du porteur et test sur le S25 (dont BUG-112 CA10) : à faire.
+
+## Revue + QA (02/12/2026)
+Tête relue : `f41f7a7` (comparée à `origin/develop`). Détail des cas : `docs/tests.md` §65.
+
+**Verdict : favorable**, sous réserve du test sur le S25 et de l'accord du porteur (CA10 de BUG-112 compris).
+
+- CA1 à CA4 : OK (tests du développeur relus, cas ajoutés dans `FeedbackJQaTest`). 200 % sur 360 dp en rendu natif : aucun mot coupé ni texte rogné sur l'écran le plus chargé ni dans la boîte.
+- BUG-112, partie « Ressenti » (CA6 à CA9) : OK. Boîte seulement s'il y a une saisie ; flèche, retour système, « Plus tard » et « Annuler » ; retour système sans saisie non intercepté ; mort du processus (nouveau ViewModel) : boîte et saisie restaurées ; textes exacts ; deux boutons texte de même poids (rendu vérifié), ≥ 48 dp.
+- Jauges de fin de séance : `RecordComparisonModel`, mêmes phrases que la fiche, aucun jugement (prescrire, pas contrôler). **Duplication levée en QA** : les jauges de la fiche (071) et du résumé (072) sont désormais dans `feature/history/RecordGauges.kt` (`RecordGaugesRow`, `RecordNutrientGauge`, `gapTexts`, `unitOf`), déplacement sans changement de rendu ni de lecture (suite complète verte).
+- Pictogrammes : trait uniforme de 1,5 sur 24 (2 dp à 32 dp), dessins originaux. Contrastes AA clair et sombre vérifiés.
+- Code : rien hors périmètre (ViewModel, modèle, routes inchangés) ; aucune valeur visuelle en dur ajoutée ; `TileLayout` déplacé tel quel.
+- **BUG-133** (mineur, à trancher par le PO) : depuis la fiche, « Annuler » puis, dans la boîte, un second « Annuler » qui veut dire « rester ». Proposition : renommer le bouton de l'écran en « Quitter » (la boîte reste celle de BUG-112).
+- Écart connu, non refiché : boîte des horaires (`ScheduleScreens.kt`) avec « Quitter » en `Danger`.
+- Suite complète : appli 1 512 tests (96 ignorés), données 158 (1 ignoré), moteur 439 ; spotlessCheck, lintDebug, assembleDebug verts.

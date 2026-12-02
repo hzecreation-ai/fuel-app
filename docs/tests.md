@@ -2545,3 +2545,35 @@ Tests modifiés (raison vérifiée) : `products_add` retiré ⇒ les tests qui a
 - Contour en pointillé de « Crée ton premier produit » : `outline` (`#E3E6E0` sur `#F4F5F0`, environ 1,1:1), à peine visible en clair. Décoratif selon les specs (§1, `outlineVariant`), le texte citron identifie le bouton : conforme AA, à regarder sur le S25.
 - Fleur (glucides) et gemme (sodium) à 12 dp : peu distinguables à 100 % sur les captures ; l'unité (g / mg) lève le doute. À regarder sur le S25.
 - Non vérifié : rendu du dialogue sur appareil (fenêtre, police du système), ombre des lignes en clair, appui sur l'étoile avec gants.
+
+## 65. Séance terminée et ressenti J (072) et BUG-112 (partie « Ressenti ») — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `f41f7a7` de `feature/072-ressenti-et-fin-de-seance` (PR #89), comparée à `origin/develop` (étape 2 et vague 1 comprises). Stratégie : tests du développeur relus (`FeedbackJScreenTest` sur le vrai `FeedbackRoute` + Room), ajout de `FeedbackJQaTest` (8 tests : retour système sans saisie, « Annuler » depuis la fiche, textes exacts et rendu de la boîte, mort du processus, police à 200 % en rendu natif, contrastes), captures du développeur relues (clair, sombre, 100 et 200 %), rendu de la boîte produit par le test (`FUEL_QA_DIALOG_DIR`).
+
+Tests modifiés par le développeur (raison vérifiée) : `HistoryScreensTest` (la ligne « Glucides : 65 g sur 90 g prévus » devient la jauge, mêmes chiffres vérifiés par la description), `FeedbackScalesQaTest` et `HistoryQaScreensTest` (une réponse donnée ⇒ passage par « Quitter », voulu par BUG-112). Aucun test retiré, aucun libellé renommé.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-072-1 | CA1 : 3 appuis + « Enregistrer le ressenti » (4 appuis comptés), bouton visible sans défiler, ressenti écrit en base | `FeedbackJScreenTest` | OK |
+| Q-072-2 | CA2 : pictogramme + mot ; choix ≥ 56 dp ; seul le choix sélectionné porte le contour de 2 dp (repère sans la couleur) + état « sélectionné » | `FeedbackJScreenTest` | OK |
+| Q-072-3 | CA3 : « Plus tard » sans saisie ⇒ sortie directe, séance terminée ; avec saisie ⇒ boîte | `FeedbackJScreenTest`, `FeedbackScalesQaTest`, `HistoryScreensTest` | OK |
+| Q-072-4 | CA4 : à 200 %, les 3 questions en colonne (`stacks` > 130 %), choix ≥ 56 dp | `FeedbackJScreenTest`, `FeedbackScalesTest` | OK |
+| Q-072-5 | 200 % sur 360 dp, écran le plus chargé (3 jauges, estimés, symptômes, note, rappel, paire) : aucun mot coupé, rien de tronqué ni débordant (rendu natif) | `FeedbackJQaTest` (QA) | OK |
+| Q-072-6 | Jauges de fin de séance : `RecordComparisonModel`, mêmes phrases que la fiche (« 50 g de moins », « Comme prévu », « dont ≈ … estimés ») ; aucun « trop / pas assez » (prescrire, pas contrôler) ; sans plan : « Glucides : x g » | `HistoryScreensTest`, `HistoryJQaTest`, lecture | OK |
+| Q-072-7 | Mise en commun des jauges (≈ 100 lignes en double avec `HistoryScreens.kt`) dans `RecordGauges.kt` (`RecordGaugesRow`, `RecordNutrientGauge`, `gapTexts`, `unitOf`), sans changement de rendu ni de lecture | suite complète (fiche et fin de séance) | OK (fait en QA) |
+| Q-072-8 | Pictogrammes : trait 1,5 sur 24 partout (2 dp à 32 dp), dessins originaux, teinte unique | lecture des `ic_feeling_*.xml`, captures | OK |
+| Q-072-9 | Contrastes AA clair et sombre : choix non choisi, choisi, repère, rappel ≥ 4,5 ; contour sur le bloc ≥ 3 | `FeedbackJQaTest` (QA) | OK |
+| Q-072-10 | Garde-fou 061 : aucune valeur visuelle nouvelle en dur (`SPACING_DP`/`PADDING_DP` existaient, déplacés avec `TileLayout`) | `VisualTokensGuard*`, lecture | OK |
+| Q-B112-6 | CA6 : réponse changée, flèche ⇒ boîte ; « Annuler » garde ; « Quitter » n'écrit rien ; ressenti enregistré modifié + retour système ⇒ base inchangée | `FeedbackJScreenTest` | OK |
+| Q-B112-6b | CA6 : sans saisie, flèche ⇒ sortie directe ; retour système **non intercepté** (passe à la navigation) ; avec saisie, la navigation ne le voit pas ; retour système boîte ouverte ⇒ boîte fermée, saisie gardée | `FeedbackJScreenTest`, `FeedbackJQaTest` (QA) | OK |
+| Q-B112-6c | « Annuler » depuis la fiche : pré-rempli non modifié ⇒ direct ; symptôme coché ⇒ boîte, « Annuler » garde, « Quitter » laisse la base intacte ; une note seule suffit à demander | `FeedbackJQaTest` (QA) | OK ; libellé ⇒ **BUG-133** |
+| Q-B112-7 | CA7 : « Plus tard » avec / sans saisie ; séance reste terminée | `FeedbackJScreenTest` | OK |
+| Q-B112-8 | CA8 : rotation (`StateRestorationTester`) et **mort du processus** (nouveau ViewModel nourri du seul `SavedStateHandle`, boîte ré-affichée une fois le chargement fini) | `FeedbackJScreenTest`, `FeedbackJQaTest` (QA) | OK |
+| Q-B112-9 | CA9 : textes exacts du tableau (« Quitter sans enregistrer le ressenti ? », « Ce que tu as noté sera perdu. », « Quitter » / « Annuler ») en ressources, tutoiement ; deux boutons texte de même poids (aucun mis en avant), ≥ 48 dp à 100 et 200 % ; aucun mot coupé dans la boîte à 200 % | `FeedbackJQaTest` (QA), rendu de la boîte | OK |
+| Q-072-11 | Suite complète : appli 1 512 tests (96 ignorés), données 158 (1), moteur 439 ; spotless, lint, assemble | Gradle | OK |
+
+### 65.1 Non vérifié, à suivre
+- S25 (BUG-112 CA10) : geste retour depuis le bord et flèche sur le ressenti (fin de séance et fiche), boîte et police du système réelles ; lisibilité des pictogrammes au trait de 2 dp en plein soleil ; accord du porteur à noter dans la fiche.
+- À 200 %, la zone flottante (rappel sur 2 lignes + paire « Plus / tard » | « Enregistrer / le ressenti ») occupe environ 170 dp : le contenu défile dessous, rien n'est caché, mais l'écran utile est réduit sur un petit téléphone ; à regarder sur le S25.
+- Boîte des horaires (`ScheduleScreens.kt`) : « Quitter » en `Danger`, contraire à BUG-112 ; déjà noté dans les fiches 069 et BUG-112, non refiché ici.
+- Symptômes en bascules locales (le kit n'a pas de choix multiple) : à remonter dans le kit si un autre écran en a besoin (080).
