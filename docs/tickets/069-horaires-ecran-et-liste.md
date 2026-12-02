@@ -67,3 +67,34 @@ Captures avant / après, clair et sombre, 100 % et 200 % : vue Liste, prise choi
 
 ### Build
 `./gradlew spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` : vert.
+
+## Revue + QA (02/12/2026)
+
+**Verdict : favorable**, sous réserve de l'essai sur le S25 et de l'accord du porteur. Aucun bug fiché (BUG-121 et BUG-122 non utilisés). Détail des cas : `docs/tests.md` §59.
+
+### Critères d'acceptation
+- CA1 : OK (titre = frise = liste) ; « accueil » invérifiable tant que l'accueil n'affiche pas de compteur (063).
+- CA2 : OK (Déplacer / Supprimer ≥ 48 dp en Liste, rythme ≥ 48 dp).
+- CA3 : OK (heure de course et d'horloge sur chaque prise).
+- CA4 : OK (`Danger` + confirmation, aussi depuis la frise ; pas d'ambre hors des prises).
+- CA5 : OK (recalcul confirmé après déplacement, suppression, horaires relus ; retour protégé). La marque « retouché » est en `rememberSaveable` : elle **survit** à la rotation et à la mort du processus (test QA) ; l'hypothèse « perdue si le système tue le processus » est trop prudente, pas de perte silencieuse.
+- CA6 : OK en Liste à 200 % sur 360 dp, clair et sombre, écran entier. La frise à 200 % reste au 070.
+
+### Revue
+- Périmètre respecté : `ScheduleScreens.kt`, textes, tests ; aucun ViewModel, moteur ni donnée touché ; garde-fou 061 vert ; kit utilisé sans doublon.
+- Tests de la frise (070) modifiés pour le clic de confirmation : légitime.
+- Action flottante : pas de double marge clavier aujourd'hui (`consumeWindowInsets(ime)` annule `imePadding` de `SubScreen`). **À la fusion avec le 065** : passer à `SubScreen(floatingAction = …)` et retirer l'enveloppe, sinon double marge et double dégradé.
+- Boîte « Quitter sans enregistrer ? » : « Quitter » passe en `Danger` ; à harmoniser avec BUG-112 (« action destructrice pas mise en avant »).
+- Recalcul refusé par le moteur après confirmation : la marque « retouché » est remise à zéro ; sans gravité (l'utilisateur a déjà accepté).
+- Piège Robolectric noté dans `docs/tests.md` §59.1 (dialogue à champ jamais « au repos » en `w360dp` sans rendu natif).
+
+### Corrigé en QA
+- `ScheduleScreenJTest` : l'expression des unités était dans une chaîne non brute (`\b` = retour arrière) ; le contrôle « unité séparée de son nombre » ne vérifiait rien. Passée en chaîne brute, le test reste vert.
+- `strings_schedule.xml` : espace insécable dans « Bidon / Flasque N (500 mL) ».
+- Ajout de `ScheduleScreenJQaTest` (6 tests) : horaires relus ⇒ confirmation, suppression confirmée ⇒ confirmation, marque gardée après recréation, « Démarrer la séance », rythme ≥ 48 dp, écran entier à 200 % en sombre.
+
+### Build
+`spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` : vert (app 1273 tests, data 158, engine 439, aucun échec).
+
+### Reste à vérifier sur le S25
+Compteur ±5 (appui long), « Recalculer » confirmé après un déplacement, « Supprimer » confirmé (liste et frise), geste retour avec modifications, lecture seule depuis « Prises », rendu de l'action flottante.

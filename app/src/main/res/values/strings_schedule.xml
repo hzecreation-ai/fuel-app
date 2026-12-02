@@ -62,8 +62,8 @@
     <string name="schedule_hydration_title">Hydratation</string>
     <string name="schedule_hydration_rhythm_text">Boire ~%1$s\u00A0mL toutes les %2$s\u00A0min (2 à 4 gorgées)</string>
     <string name="schedule_hydration_rate">Débit : %1$s\u00A0mL/h · %2$s\u00A0mL au total</string>
-    <string name="schedule_hydration_bottle_done">Bidon %1$d (%2$s mL) fini vers %3$s (%4$s)</string>
-    <string name="schedule_hydration_flask_done">Flasque %1$d (%2$s mL) finie vers %3$s (%4$s)</string>
+    <string name="schedule_hydration_bottle_done">Bidon %1$d (%2$s\u00A0mL) fini vers %3$s (%4$s)</string>
+    <string name="schedule_hydration_flask_done">Flasque %1$d (%2$s\u00A0mL) finie vers %3$s (%4$s)</string>
     <string name="schedule_hydration_thirst">Repère indicatif : la soif reste le guide.</string>
     <string name="schedule_hydration_short">Sortie courte : pas de plan de boisson imposé, bois selon la soif.</string>
     <string name="schedule_hydration_no_drink">Aucune boisson dans le plan : bois selon la soif.</string>

@@ -311,4 +311,5 @@ private const val FIGURE_SMALL_LINE_SP = 32
 private const val MIN_EFFECTIVE_SCALE = 1.4f
 
 /** Début de ligne qui commence par une unité (g, mL, mg, min, h). */
-private val UNIT_START = Regex("^(g|mL|mg|min|h)\b")
+// Revue QA 069 : chaîne brute (« \b » dans une chaîne normale est un retour arrière : le contrôle ne trouvait rien).
+private val UNIT_START = Regex("""^(g|mL|mg|min|h)\b""")
