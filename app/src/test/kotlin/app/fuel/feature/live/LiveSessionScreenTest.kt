@@ -82,7 +82,7 @@ class LiveSessionScreenTest {
         // Prochaine prise à 0:40 : 6:20.
         composeRule.onNodeWithText("6:20").assertExists()
         composeRule.onNodeWithText("Gel citron").assertExists()
-        composeRule.onNodeWithText("25 g glucides · 120 mg sodium").assertExists()
+        composeRule.onNodeWithText("25 g glucides · 120 mg sodium").assertExists()
         composeRule.onAllNodes(
             SemanticsMatcher.expectValue(ShownProductIcon, ProductIcon.FLASK),
             useUnmergedTree = true

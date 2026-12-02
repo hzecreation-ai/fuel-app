@@ -36,7 +36,6 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -171,9 +170,6 @@ class ThemeJTextOverflowQaTest {
     }
 
     @Test
-    @Ignore(
-        "BUG-100 : « Glucides », « Pause », « Terminer » coupés au milieu du mot, déjà avant 057 ; à réactiver au 067"
-    )
     fun `live session at 200 percent keeps every text whole`() {
         val gel = ProductSnapshot("Gel 25 g", ProductType.GEL, carbsG = 25.0)
         val ui = LiveSessionUi(

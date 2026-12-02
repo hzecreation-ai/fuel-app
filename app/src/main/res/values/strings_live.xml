@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Écran « Séance en cours » (ticket 015, design docs/design/015-seance-en-cours.md). -->
 <resources>
-    <string name="live_status_running">EN COURS</string>
-    <string name="live_status_paused">EN PAUSE · %1$s</string>
+    <!-- Ticket 067 : pastilles en minuscules (« En pause · 3:10 », §3.9 du 024). -->
+    <string name="live_status_running">En cours</string>
+    <string name="live_status_paused">En pause · %1$s</string>
     <string name="live_subline">sur %1$s · fin prévue %2$s</string>
     <string name="live_next_in">Prochaine prise dans</string>
     <!-- Ticket 037 : carte de la prise notifiée, sans réponse. -->
@@ -10,9 +11,9 @@
     <string name="live_suspended">Rappels suspendus</string>
     <string name="live_no_more">Plus de prise prévue</string>
     <string name="live_end_in">Fin prévue dans %1$s</string>
-    <string name="live_supply_carbs">%1$s g glucides</string>
-    <string name="live_supply_water">%1$s mL</string>
-    <string name="live_supply_sodium">%1$s mg sodium</string>
+    <string name="live_supply_carbs">%1$s g glucides</string>
+    <string name="live_supply_water">%1$s mL</string>
+    <string name="live_supply_sodium">%1$s mg sodium</string>
     <string name="live_waiting">+%1$d en attente</string>
 
     <plurals name="live_missed">
@@ -44,7 +45,7 @@
     <string name="live_resume">Reprendre</string>
     <string name="live_intakes">Prises</string>
     <string name="live_finish">Terminer</string>
-    <string name="live_finish_hint">Maintiens 1 s</string>
+    <string name="live_finish_hint">Maintiens 1 s</string>
     <string name="live_finish_help">Maintiens pour terminer la séance</string>
     <string name="live_finish_action">Terminer la séance</string>
 
