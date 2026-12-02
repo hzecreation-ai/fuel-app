@@ -49,3 +49,6 @@ Le porteur aime le calendrier mensuel de Strava (capture partagée) : grille lun
 - Remplace le comportement « appui = défilement » du 064 (décision du porteur du 01/12 mise à jour le 02/12).
 - Données déjà disponibles côté accueil (`HomeWeekModel`) ; le calendrier mensuel demande une plage plus large que 7 jours (séances Intervals.icu du mois : vérifier ce que l'import récupère).
 - Ordre : maquette du designer (Liste filtrée, Calendrier mois, état vide, 200 %) → validation du porteur → développement → revue + QA.
+
+## Validation du porteur (02/12/2026)
+Maquette v3 validée (`docs/design/082-accueil-calendrier.svg`, `.md`, rendu `rendus/082-accueil-calendrier.png`). Séances à planifier en **cyan** (rôle de couleur dédié « à planifier »), avec bouton « Planifier » ; le cyan est repris partout où une séance « Pas encore planifiée » apparaît (accueil, bloc héros, choix d'une séance Intervals.icu, détail). « Tout voir » retiré. Sélection d'un seul jour à la fois. Boisson en continu comptée au fil du temps (sans rapport, noté le même jour).
