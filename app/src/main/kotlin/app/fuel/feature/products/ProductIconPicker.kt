@@ -1,6 +1,6 @@
 package app.fuel.feature.products
 
-import androidx.compose.foundation.BorderStroke
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -11,57 +11,67 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import app.fuel.R
 import app.fuel.data.model.ProductAccent
 import app.fuel.data.model.ProductIcon
-import app.fuel.feature.profile.SectionTitle
+import app.fuel.engine.composition.Nutrient
+import app.fuel.ui.components.NutrientShape
 import app.fuel.ui.components.ProductIconBadge
+import app.fuel.ui.components.SectionHeader
 import app.fuel.ui.components.color
 import app.fuel.ui.components.labelRes
+import app.fuel.ui.theme.FuelDimens
+import app.fuel.ui.theme.FuelShapes
 import app.fuel.ui.theme.LocalFuelPalette
 
-/** Côté d'une case de la grille (icône ou couleur) : cible tactile ≥ 48 dp, même avec des gants (CA5). */
-private val CELL_SIZE = 56.dp
+/** Côté d'une case de la grille (icône ou couleur) : cible tactile ≥ 48 dp, même avec des gants (CA5 du 032). */
+private val CellSize = FuelDimens.nutrientBadgeMedium
+
+/** Accent par défaut (sans choix enregistré) : citron (Q4 du 024, ticket 074). */
+private val DefaultAccent = ProductAccent.GREEN
 
 /**
- * Choix de l'icône et de sa couleur dans l'éditeur (ticket 032, CA1). La case sélectionnée est celle de
- * [ProductForm.displayIcon] : sans choix, l'icône du type est présélectionnée (CA2). Chaque case est libellée
- * « Icône : Gel », « Couleur : Ocre » (tests UI, accessibilité minimale).
+ * Choix de l'icône et de sa couleur dans l'éditeur (ticket 032, CA1 ; ticket 074 : habillage J). La case sélectionnée
+ * est celle de [ProductForm.displayIcon] : sans choix, l'icône du type est présélectionnée (CA2). Chaque case est
+ * libellée « Icône : Gel », « Couleur : Citron » (tests UI, accessibilité minimale). Pastilles et nuances prennent la
+ * forme du [nutrient] principal du produit (règles du PO, ticket 059), comme l'aperçu en tête de l'éditeur.
+ * Accents (Q4) : citron par défaut, bleu canard, prune, ardoise.
  */
 @Composable
-fun ProductIconFields(form: ProductForm, onEdit: ((ProductForm) -> ProductForm) -> Unit) {
+fun ProductIconFields(
+    form: ProductForm,
+    onEdit: ((ProductForm) -> ProductForm) -> Unit,
+    nutrient: Nutrient = ProductEditorModel.previewNutrient(form)
+) {
     val palette = LocalFuelPalette.current
-    SectionTitle(R.string.product_icon)
-    Text(stringResource(R.string.product_icon_help), style = MaterialTheme.typography.bodyMedium)
+    val shape = NutrientShape.of(nutrient)
+    SectionHeader(R.string.product_icon)
+    HelpText(R.string.product_icon_help)
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(FuelDimens.targetGap),
+        verticalArrangement = Arrangement.spacedBy(FuelDimens.targetGap),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp)
+            .padding(top = FuelDimens.targetGap)
             .selectableGroup()
     ) {
         ProductIcon.entries.forEach { icon ->
             val label = stringResource(R.string.product_icon_choice, stringResource(icon.labelRes()))
-            val selected = form.displayIcon == icon
             ChoiceCell(
-                selected = selected,
+                selected = form.displayIcon == icon,
                 description = label,
-                selectedColor = form.accent.color(palette),
                 // Toucher le défaut (icône du type) ne modifie rien : elle continue de suivre le type.
                 onClick = {
                     if (form.icon != null ||
@@ -71,69 +81,89 @@ fun ProductIconFields(form: ProductForm, onEdit: ((ProductForm) -> ProductForm) 
                     }
                 }
             ) {
-                ProductIconBadge(icon = icon, accent = form.accent, contentDescription = null, size = 44.dp)
+                ProductIconBadge(
+                    icon = icon,
+                    accent = form.accent,
+                    contentDescription = null,
+                    size = FuelDimens.nutrientBadgeSmall,
+                    nutrient = nutrient
+                )
             }
         }
     }
 
-    SectionTitle(R.string.product_accent)
-    Text(stringResource(R.string.product_accent_help), style = MaterialTheme.typography.bodyMedium)
+    SectionHeader(R.string.product_accent)
+    HelpText(R.string.product_accent_help)
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(FuelDimens.targetGap),
+        verticalArrangement = Arrangement.spacedBy(FuelDimens.targetGap),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp)
+            .padding(top = FuelDimens.targetGap)
             .selectableGroup()
     ) {
         ProductAccent.entries.forEach { accent ->
             val label = stringResource(R.string.product_accent_choice, stringResource(accent.labelRes()))
-            val color = accent.color(palette)
             ChoiceCell(
-                selected = (form.accent ?: ProductAccent.GREEN) == accent,
+                selected = (form.accent ?: DefaultAccent) == accent,
                 description = label,
-                selectedColor = color,
                 onClick = {
                     if (form.accent != null ||
-                        accent != ProductAccent.GREEN
+                        accent != DefaultAccent
                     ) {
                         onEdit { it.copy(accent = accent) }
                     }
                 }
             ) {
-                Box(Modifier.size(32.dp).background(color, CircleShape))
+                // Nuance pleine dans la forme du nutriment (couleur du pictogramme, sans le fond pâle de la pastille).
+                Box(Modifier.size(FuelDimens.nutrientBadgeXSmall).background(accent.color(palette), shape))
             }
         }
     }
 }
 
+@Composable
+private fun HelpText(@StringRes textRes: Int) {
+    Text(
+        stringResource(textRes),
+        style = MaterialTheme.typography.bodyMedium,
+        color = LocalFuelPalette.current.onSurfaceVariant
+    )
+}
+
 /**
- * Case de [CELL_SIZE] sélectionnable (bouton radio de la sémantique) ; la sélection est marquée par un cadre épais
- * (pas seulement par la couleur).
+ * Case de [CellSize] sélectionnable (bouton radio de la sémantique). Choisie : conteneur tonal, contour épais de la
+ * couleur d'action et coche dans le coin (jamais la couleur seule) ; sinon carte et filet discret.
  */
 @Composable
-private fun ChoiceCell(
-    selected: Boolean,
-    description: String,
-    selectedColor: Color,
-    onClick: () -> Unit,
-    content: @Composable () -> Unit
-) {
-    val shape = RoundedCornerShape(12.dp)
-    val border = if (selected) {
-        BorderStroke(3.dp, selectedColor)
-    } else {
-        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    }
+private fun ChoiceCell(selected: Boolean, description: String, onClick: () -> Unit, content: @Composable () -> Unit) {
+    val palette = LocalFuelPalette.current
+    val shape = FuelShapes.badge
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(CELL_SIZE)
+            .size(CellSize)
             .clip(shape)
-            .border(border, shape)
+            .background(if (selected) palette.primaryContainer else palette.surface)
+            .border(
+                if (selected) FuelDimens.iconStroke else FuelDimens.iconStroke / 2,
+                if (selected) palette.primary else palette.outline,
+                shape
+            )
             .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
             .semantics { contentDescription = description }
     ) {
         content()
+        if (selected) {
+            Icon(
+                painterResource(R.drawable.ic_choice_check),
+                contentDescription = null,
+                tint = palette.onContainerAccent,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(FuelDimens.gridUnit / 2)
+                    .size(FuelDimens.iconInPill)
+            )
+        }
     }
 }
