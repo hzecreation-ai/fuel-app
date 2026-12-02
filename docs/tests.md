@@ -2353,9 +2353,9 @@ Revue + QA du 02/12/2026 (une seule passe), tête `bccf9cd` de `feature/066-comp
 | QA-066-04 | Jauges épinglées sur 360 × 640 dp : place laissée au plan ≥ 130 dp (une ligne) — mesuré 250 dp à 100 %, 219 dp à 110 % | `FuelingJQaTest` (QA) | OK |
 | QA-066-05 | Retour **système** avec un plan non enregistré ⇒ confirmation, l'écran reste (CA7) ; flèche : `FuelingResetQaTest` | `FuelingJQaTest` (QA) | OK |
 | Q-066-4 | Remarque de la QA du 056 (sens des couleurs des jauges) | lecture, captures | corrigée |
-| Q-066-5 | Doublon du kit avec le 073 (ligne à contenu libre) | lecture, fusion d'essai | unifié en QA (surcharge `SegmentedItem` du 073 reprise à l'identique) |
+| Q-066-5 | Doublon du kit avec le 073 (ligne à contenu libre) | lecture, fusion d’essai (`git merge-tree`) avec `feature/073-produits-liste` | unifié en QA (surcharge `SegmentedItem` du 073 reprise à l’identique) : `SegmentedGroup.kt` fusionne sans conflit, une seule copie ; seul conflit : `docs/tests.md` (sections ajoutées en fin, trivial) |
 | Q-066-6 | QA-NS04 instable en suite complète | requête Room ralentie de 400 ms : échec reproduit ; test corrigé (attente de la sélection) | corrigé (test fautif) |
-| Q-066-7 | Garde-fou 061, lint, suite complète | Gradle | voir fiche |
+| Q-066-7 | Garde-fou 061, spotless, lint, suites app (1 300 tests, 76 ignorés, 0 échec), data, engine, assemble | Gradle | OK |
 
 ### 58.1 Non vérifié, à suivre
 - S25 : délai réel « + » ⇒ jauges (< 300 ms), appui long, état vert « Dans la cible » (absent des captures), jauges épinglées pendant le défilement et avec le clavier (dialogue du nom d'un modèle), séparation visuelle entre jauges épinglées et contenu défilant.
