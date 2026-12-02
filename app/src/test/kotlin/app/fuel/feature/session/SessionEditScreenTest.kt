@@ -183,7 +183,8 @@ class SessionEditScreenTest {
 
         composeRule.onNodeWithText(text(R.string.session_edit_title)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.session_duration_hours)).performScrollTo().performTextReplacement("2")
-        composeRule.onNodeWithText(text(R.string.session_calculate)).performClick()
+        // Ticket 075 : en modification, l'action principale s'appelle « Recalculer ».
+        composeRule.onNodeWithText(text(R.string.session_recalculate)).performClick()
         composeRule.onNodeWithText(text(R.string.result_update)).performClick()
         // La demande de confirmation suit une lecture Room asynchrone (horaires en attente) : l'attendre.
         waitFor { vm.state.value.edit.confirmScheduleReset }
@@ -210,7 +211,8 @@ class SessionEditScreenTest {
         composeRule.setContent { FuelTheme { NewSessionRoute(vm, onExit = {}, onDeleted = { left = true }) } }
         waitFor { vm.state.value.form != null }
 
-        composeRule.onNodeWithText(text(R.string.session_delete)).performScrollTo().performClick()
+        // Ticket 075 : « Supprimer la séance » est dans la paire flottante, toujours à l'écran (pas de défilement).
+        composeRule.onNodeWithText(text(R.string.session_delete)).assertIsDisplayed().performClick()
         composeRule.onNodeWithText(text(R.string.session_delete_title)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.session_delete_confirm)).performClick()
         waitFor { left }

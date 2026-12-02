@@ -174,6 +174,11 @@ class CalculatingScreenTest {
 
         composeRule.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
         composeRule.waitForIdle()
+        // BUG-112 (ticket 075) : calcul annulé, puis la saisie non enregistrée demande confirmation avant de sortir.
+        assertFalse(exited)
+        composeRule.onNodeWithText(text(R.string.session_leave_new_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.session_leave_quit)).performClick()
+        composeRule.waitForIdle()
 
         assertTrue("retour possible pendant le calcul (CA2)", exited)
         assertFalse(vm.state.value.calculating)

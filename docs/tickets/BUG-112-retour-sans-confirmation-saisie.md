@@ -52,3 +52,9 @@ CA6, CA7, CA8 (rotation et mort du processus) et CA9 vérifiés par test (`Feedb
 
 ## Suivi
 - 02/12/2026 (revue + QA du 070) : **horaires alignés au 070** — la boîte « Quitter sans enregistrer ? » des horaires (`ScheduleScreens.kt`) passe en deux boutons texte (« Quitter » n'est plus en `Danger`), comme le ressenti du 072 ; test `ScheduleBackProtectionTest` (même encre pour « Quitter » et « Annuler »).
+
+## Réalisation — partie « Nouvelle séance / Modifier la séance » (développeur, 02/12/2026, avec le ticket 075)
+- Fait dans `NewSessionScreens.kt` (`NewSessionRoute`) : `confirmLeave` en `rememberSaveable` ; la boîte s'ouvre quand `viewModel.back()` renvoie `false` et qu'il y a une saisie non enregistrée (`hasUnsavedChanges`, sauf lecture de la séance à modifier et calcul direct de l'accueil) ; `BackHandler` étendu à ce cas ; flèche et retour système passent par la même demande. Retours internes (résultat → saisie, détail → résultat, liste Intervals.icu) sans boîte ; pas de boîte après enregistrement ni suppression ni sur « séance indisponible ».
+- Textes exacts du tableau dans `res/values/strings_session_form.xml` ; « Quitter » / « Annuler » en boutons texte de 48 dp, aucun mis en avant.
+- Tests : `NewSessionBackTest` (CA1 à CA5, CA8), `SessionFormLayoutTest` (règle). `CalculatingScreenTest` et `CalculatingQaTest` adaptés : retour pendant le calcul avec saisie ⇒ calcul annulé puis boîte (voir hypothèse 1 du 075).
+- Statut de la partie : en revue. Reste : CA10 (S25) pour les trois écrans.

@@ -6,35 +6,30 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -45,7 +40,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fuel.R
 import app.fuel.data.model.IntensityMode
@@ -54,12 +48,25 @@ import app.fuel.data.model.WeatherSource
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.IntensityLevel
 import app.fuel.feature.home.UpcomingTarget
+import app.fuel.feature.home.iconRes
 import app.fuel.feature.home.target
-import app.fuel.feature.profile.ChoiceRow
 import app.fuel.feature.profile.SPORTS
-import app.fuel.feature.profile.SectionTitle
 import app.fuel.feature.profile.labelRes
+import app.fuel.ui.components.ActionPair
+import app.fuel.ui.components.ActionPairSecondary
+import app.fuel.ui.components.ChoiceGroup
+import app.fuel.ui.components.ChoiceGroupVariant
+import app.fuel.ui.components.ChoiceOption
+import app.fuel.ui.components.FuelButton
+import app.fuel.ui.components.FuelButtonSize
+import app.fuel.ui.components.FuelButtonVariant
+import app.fuel.ui.components.FuelNumberField
+import app.fuel.ui.components.InfoBlock
+import app.fuel.ui.components.InfoBlockVariant
+import app.fuel.ui.components.SectionHeader
 import app.fuel.ui.components.SubScreen
+import app.fuel.ui.theme.FuelDimens
+import app.fuel.ui.theme.LocalFuelPalette
 import kotlin.math.roundToInt
 
 /**
@@ -67,6 +74,10 @@ import kotlin.math.roundToInt
  * une fois la séance enregistrée, le bouton du résultat devient « Composer le ravito » (identifiant de la séance).
  * Liste Intervals.icu (ticket 036) : [onOpenSaved] ouvre une séance déjà enregistrée, [onOpenRecord] la fiche d'une
  * séance terminée (ticket 045), [onConnect] Réglages › Intervals.icu (« Connecter Intervals.icu », « Vérifier la clé »).
+ *
+ * BUG-112 : quitter le parcours (flèche ou retour système, là où [NewSessionViewModel.back] renvoie `false`) avec une
+ * saisie non enregistrée demande confirmation ; les retours internes (résultat → saisie, détail → résultat, liste
+ * Intervals.icu fermée) restent directs. La boîte survit à la rotation et à la mort du processus.
  */
 @Composable
 fun NewSessionRoute(
@@ -81,12 +92,29 @@ fun NewSessionRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val upcoming by viewModel.upcoming.collectAsStateWithLifecycle()
     val edit = state.edit
-    val onBack = { if (!viewModel.back()) onExit() }
-    // Pendant le calcul (BUG-054), le retour système passe aussi par le ViewModel : calcul annulé, puis sortie.
+    var confirmLeave by rememberSaveable { mutableStateOf(false) }
+    val protectLeave = SessionFormLayout.confirmsLeave(state)
+    val onBack = {
+        if (!viewModel.back()) {
+            if (SessionFormLayout.confirmsLeave(viewModel.state.value)) confirmLeave = true else onExit()
+        }
+    }
+    // Pendant le calcul (BUG-054), le retour système passe aussi par le ViewModel : calcul annulé, puis sortie (avec
+    // confirmation s'il y a une saisie, BUG-112). Saisie non enregistrée : le retour système passe par la boîte.
     BackHandler(
-        enabled = edit.unavailable == null &&
-            (state.step != SessionStep.FORM || state.intervals.listOpen || state.calculating)
+        enabled = edit.unavailable == null && !state.autoCalculating &&
+            (state.step != SessionStep.FORM || state.intervals.listOpen || state.calculating || protectLeave)
     ) { onBack() }
+    if (confirmLeave && protectLeave) {
+        LeaveSessionDialog(
+            editing = edit.editing,
+            onLeave = {
+                confirmLeave = false
+                onExit()
+            },
+            onStay = { confirmLeave = false }
+        )
+    }
     // Position de défilement de la saisie gardée au retour du résultat (R14).
     val formScroll = rememberScrollState()
     val calculation = state.calculation
@@ -169,6 +197,39 @@ fun NewSessionRoute(
     }
 }
 
+/**
+ * Boîte de BUG-112 : deux choix de même poids (boutons texte), « Quitter » n'est pas mis en avant. « Annuler » ferme la
+ * boîte et laisse l'écran tel quel (saisie, étape, défilement).
+ */
+@Composable
+private fun LeaveSessionDialog(editing: Boolean, onLeave: () -> Unit, onStay: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onStay,
+        title = {
+            Text(stringResource(if (editing) R.string.session_leave_edit_title else R.string.session_leave_new_title))
+        },
+        text = {
+            Text(stringResource(if (editing) R.string.session_leave_edit_text else R.string.session_leave_new_text))
+        },
+        confirmButton = {
+            FuelButton(
+                text = stringResource(R.string.session_leave_quit),
+                onClick = onLeave,
+                variant = FuelButtonVariant.Text,
+                size = FuelButtonSize.Medium
+            )
+        },
+        dismissButton = {
+            FuelButton(
+                text = stringResource(R.string.session_leave_stay),
+                onClick = onStay,
+                variant = FuelButtonVariant.Text,
+                size = FuelButtonSize.Medium
+            )
+        }
+    )
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // Saisie
 // ---------------------------------------------------------------------------------------------------------
@@ -179,6 +240,15 @@ private class FieldTargets {
     val errorCard = BringIntoViewRequester()
 }
 
+/** Choix du jour de départ : aujourd'hui, demain, ou la date précise d'une séance Intervals.icu (ticket 018). */
+private enum class DayChoice { TODAY, TOMORROW, DATE }
+
+/**
+ * Formulaire de J (ticket 075, spécifications §3.3) : raccourci Intervals.icu en première ligne, sport, jour et mode
+ * d'intensité en choix groupés, champs du kit (erreur = contour + icône + phrase sous le champ), météo en bloc
+ * connecté, « Calculer » en bouton géant flottant. Modification (ticket 023) : même formulaire pré-rempli, paire
+ * « Supprimer la séance » (`Danger`) + « Recalculer ».
+ */
 @Composable
 fun SessionFormContent(
     state: NewSessionUiState,
@@ -195,214 +265,269 @@ fun SessionFormContent(
     // BUG-054 : écran bloqué pendant le calcul (champs, choix, météo, Intervals.icu, suppression) ; le retour reste.
     val enabled = !state.calculating
     // « Calculer » refusé : défiler jusqu'au premier champ en erreur et lui donner le focus ; à défaut (erreur
-    // sans champ, ex. FTP du profil), jusqu'à la carte « À corriger » (BUG-016).
+    // sans champ, ex. FTP du profil), jusqu'au bloc « À corriger » (BUG-016).
     LaunchedEffect(state.errorFocusRequest) {
         if (state.errorFocusRequest == 0) return@LaunchedEffect
         val field = state.firstErrorField
         if (field != null) {
             runCatching { targets.focus.getValue(field).requestFocus() }
         } else {
-            targets.errorCard.bringIntoView()
+            runCatching { targets.errorCard.bringIntoView() }
         }
     }
     SubScreen(
         titleRes = if (state.edit.editing) R.string.session_edit_title else R.string.session_title,
         onBack = onBack,
         scrollState = scrollState,
-        bottomBar = {
-            BottomAction(
-                R.string.session_calculate,
-                enabled = state.form != null,
-                onClick = onCalculate,
-                busy = state.calculating
+        floatingAction = {
+            FormAction(
+                editing = state.edit.editing,
+                ready = state.form != null,
+                busy = state.calculating,
+                onCalculate = onCalculate,
+                onDelete = onDelete
             )
         }
     ) {
         val form = state.form ?: return@SubScreen
-        val issues = if (state.showErrors) form.fieldIssues() else emptyMap()
-        val engineFields = state.engineErrors.mapNotNull { SessionForm.fieldOf(it) }.toSet()
-        fun issueOf(field: SessionField): Int? = when {
-            issues[field] == FieldIssue.REQUIRED -> R.string.field_required
+        Column(
+            verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
+            modifier = Modifier.padding(top = FuelDimens.gridUnit, bottom = FuelDimens.blockGap)
+        ) {
+            FormFields(state, form, targets, enabled, onEdit, onSport, weatherActions, intervalsActions)
+        }
+    }
+}
 
-            issues[field] == FieldIssue.INVALID ->
+/** Erreurs à afficher : format (champ obligatoire, illisible) d'abord, puis bornes du moteur, sous le champ. */
+private class FieldErrors(private val state: NewSessionUiState, form: SessionForm) {
+    private val issues = if (state.showErrors) form.fieldIssues() else emptyMap()
+
+    fun has(field: SessionField): Boolean =
+        issues.containsKey(field) || SessionFormLayout.fieldError(state.engineErrors, field) != null
+
+    @Composable
+    fun of(field: SessionField): String? {
+        val issue = when (issues[field]) {
+            FieldIssue.REQUIRED -> R.string.field_required
+
+            FieldIssue.INVALID ->
                 if (field == SessionField.START_TIME) R.string.field_time_invalid else R.string.field_invalid
 
-            else -> null
+            null -> null
         }
+        if (issue != null) return stringResource(issue)
+        return SessionFormLayout.fieldError(state.engineErrors, field)?.text(LocalResources.current)
+    }
+}
 
-        @Composable
-        fun field(
-            field: SessionField,
-            value: String,
-            onValueChange: (String) -> Unit,
-            @StringRes labelRes: Int,
-            modifier: Modifier = Modifier,
-            keyboardType: KeyboardType = KeyboardType.Decimal,
-            imeAction: ImeAction = ImeAction.Next,
-            @StringRes helpRes: Int? = null
-        ) = SessionTextField(
-            value = value,
-            onValueChange = onValueChange,
-            labelRes = labelRes,
-            errorRes = issueOf(field),
-            helpRes = helpRes,
-            highlight = field in engineFields,
-            enabled = enabled,
-            keyboardType = keyboardType,
-            imeAction = imeAction,
-            modifier = modifier.focusRequester(targets.focus.getValue(field))
-        )
+@Composable
+private fun FormFields(
+    state: NewSessionUiState,
+    form: SessionForm,
+    targets: FieldTargets,
+    enabled: Boolean,
+    onEdit: ((SessionForm) -> SessionForm) -> Unit,
+    onSport: (Sport) -> Unit,
+    weatherActions: WeatherActions,
+    intervalsActions: IntervalsActions
+) {
+    val errors = FieldErrors(state, form)
 
-        // Choisir une autre séance Intervals.icu remplacerait la séance modifiée : pas proposé en modification (023).
-        if (!state.edit.editing) IntervalsFormSection(state.intervals, state.profile, intervalsActions, enabled)
+    @Composable
+    fun field(
+        field: SessionField,
+        value: String,
+        onValueChange: (String) -> Unit,
+        @StringRes labelRes: Int,
+        modifier: Modifier = Modifier,
+        keyboardType: KeyboardType = KeyboardType.Decimal,
+        imeAction: ImeAction = ImeAction.Next,
+        help: String? = null,
+        @StringRes unitRes: Int? = null
+    ) = FormField(
+        value = value,
+        onValueChange = onValueChange,
+        label = stringResource(labelRes),
+        error = errors.of(field),
+        help = help,
+        unit = unitRes?.let { stringResource(it) },
+        enabled = enabled,
+        keyboardType = keyboardType,
+        imeAction = imeAction,
+        modifier = modifier.focusRequester(targets.focus.getValue(field))
+    )
 
-        SectionTitle(R.string.session_sport)
-        Column(Modifier.selectableGroup()) {
-            SPORTS.forEach { sport ->
-                ChoiceRow(
-                    stringResource(sport.labelRes()),
-                    selected = form.sport == sport,
-                    onClick = { onSport(sport) },
-                    enabled = enabled
-                )
-            }
-        }
+    // Choisir une autre séance Intervals.icu remplacerait la séance modifiée : pas proposé en modification (023).
+    if (!state.edit.editing) IntervalsFormSection(state.intervals, state.profile, intervalsActions, enabled)
 
-        SectionTitle(R.string.session_start)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            StartDay.entries.forEach { day ->
-                FilterChip(
-                    selected = form.startDate == null && form.startDay == day,
-                    onClick = { onEdit { it.copy(startDay = day, startDateIso = null) } },
-                    enabled = enabled,
-                    label = {
-                        Text(
-                            stringResource(
-                                if (day ==
-                                    StartDay.TODAY
-                                ) {
-                                    R.string.session_today
-                                } else {
-                                    R.string.session_tomorrow
-                                }
-                            )
-                        )
-                    }
-                )
-            }
+    SectionHeader(stringResource(R.string.session_sport))
+    ChoiceGroup(
+        options = SPORTS.map { sport ->
+            ChoiceOption(sport, stringResource(sport.labelRes()), icon = sport.iconRes(), enabled = enabled)
+        },
+        selected = form.sport,
+        onSelect = onSport,
+        variant = ChoiceGroupVariant.Prominent
+    )
+
+    SectionHeader(stringResource(R.string.session_start))
+    val date = form.startDate
+    ChoiceGroup(
+        options = buildList {
+            add(ChoiceOption(DayChoice.TODAY, stringResource(R.string.session_today), enabled = enabled))
+            add(ChoiceOption(DayChoice.TOMORROW, stringResource(R.string.session_tomorrow), enabled = enabled))
             // Date précise d'une séance Intervals.icu au-delà de demain (ticket 018).
-            form.startDate?.let { date ->
-                FilterChip(selected = true, onClick = {}, enabled = enabled, label = { Text(SessionFormat.day(date)) })
+            if (date != null) add(ChoiceOption(DayChoice.DATE, SessionFormat.day(date), enabled = enabled))
+        },
+        selected = when {
+            date != null -> DayChoice.DATE
+            form.startDay == StartDay.TODAY -> DayChoice.TODAY
+            else -> DayChoice.TOMORROW
+        },
+        onSelect = { choice ->
+            when (choice) {
+                DayChoice.TODAY -> onEdit { it.copy(startDay = StartDay.TODAY, startDateIso = null) }
+                DayChoice.TOMORROW -> onEdit { it.copy(startDay = StartDay.TOMORROW, startDateIso = null) }
+                DayChoice.DATE -> Unit
             }
         }
-        field(
-            SessionField.START_TIME,
-            form.startTimeText,
-            { text -> onEdit { it.copy(startTimeText = text) } },
-            R.string.session_start_time,
-            keyboardType = KeyboardType.Text,
-            // Séance Intervals.icu sans heure : départ par défaut affiché (BUG-033 CA1).
-            helpRes = R.string.session_start_time_defaulted.takeIf { form.startTimeDefaulted }
-        )
+    )
+    field(
+        SessionField.START_TIME,
+        form.startTimeText,
+        { text -> onEdit { it.copy(startTimeText = text) } },
+        R.string.session_start_time,
+        modifier = Modifier.fillMaxWidth(),
+        keyboardType = KeyboardType.Text,
+        // Séance Intervals.icu sans heure : départ par défaut affiché (BUG-033 CA1).
+        help = stringResource(R.string.session_start_time_defaulted).takeIf { form.startTimeDefaulted }
+    )
 
-        SectionTitle(R.string.session_duration)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    SectionHeader(stringResource(R.string.session_duration))
+    FieldPair(
+        first = { modifier ->
             field(
                 SessionField.DURATION,
                 form.durationHoursText,
                 { text -> onEdit { it.copy(durationHoursText = text) } },
                 R.string.session_duration_hours,
-                modifier = Modifier.weight(1f),
-                keyboardType = KeyboardType.Number
+                modifier = modifier,
+                keyboardType = KeyboardType.Number,
+                unitRes = R.string.session_form_unit_hours
             )
-            SessionTextField(
+        },
+        second = { modifier ->
+            // La phrase d'erreur de la durée est sous « Heures » ; « Minutes » reçoit le contour (même donnée).
+            FormField(
                 value = form.durationMinutesText,
                 onValueChange = { text -> onEdit { it.copy(durationMinutesText = text) } },
-                labelRes = R.string.session_duration_minutes,
-                highlight = SessionField.DURATION in engineFields || issues.containsKey(SessionField.DURATION),
+                label = stringResource(R.string.session_duration_minutes),
+                unit = stringResource(R.string.session_form_unit_minutes),
+                errorOutline = errors.has(SessionField.DURATION),
                 enabled = enabled,
                 keyboardType = KeyboardType.Number,
-                modifier = Modifier.weight(1f)
+                modifier = modifier
             )
         }
-        if (form.sport == Sport.TRAIL) {
-            Text(stringResource(R.string.session_duration_trail_help), style = MaterialTheme.typography.bodyMedium)
-            SectionTitle(R.string.session_course)
-            field(
-                SessionField.DISTANCE,
-                form.distanceText,
-                { text -> onEdit { it.copy(distanceText = text) } },
-                R.string.session_distance
-            )
-            field(
-                SessionField.ELEVATION,
-                form.elevationText,
-                { text -> onEdit { it.copy(elevationText = text) } },
-                R.string.session_elevation,
-                helpRes = R.string.session_elevation_needs_distance.takeIf { form.elevationIgnored }
-            )
-        }
-
-        IntensitySection(state, form, onEdit, enabled) { f, value, change, label ->
-            field(f, value, change, label)
-        }
-
-        SectionTitle(R.string.session_weather)
-        val hydration = EngineParameters.DEFAULT.hydration
-        Text(
-            stringResource(
-                R.string.session_weather_help,
-                SessionFormat.number(hydration.defaultTemperatureCelsius, 1),
-                SessionFormat.number(hydration.defaultRelativeHumidityPercent)
-            ),
-            style = MaterialTheme.typography.bodyMedium
+    )
+    if (form.sport == Sport.TRAIL) {
+        HelpText(stringResource(R.string.session_duration_trail_help))
+        SectionHeader(stringResource(R.string.session_course))
+        FieldPair(
+            first = { modifier ->
+                field(
+                    SessionField.DISTANCE,
+                    form.distanceText,
+                    { text -> onEdit { it.copy(distanceText = text) } },
+                    R.string.session_distance,
+                    modifier = modifier
+                )
+            },
+            second = { modifier ->
+                field(
+                    SessionField.ELEVATION,
+                    form.elevationText,
+                    { text -> onEdit { it.copy(elevationText = text) } },
+                    R.string.session_elevation,
+                    modifier = modifier,
+                    help = stringResource(R.string.session_elevation_needs_distance).takeIf { form.elevationIgnored }
+                )
+            }
         )
-        if (state.weatherAvailable) WeatherFetchSection(state.weather, weatherActions, enabled)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            field(
-                SessionField.TEMPERATURE,
-                form.temperatureText,
-                { text -> onEdit { it.withManualTemperature(text) } },
-                R.string.session_temperature,
-                modifier = Modifier.weight(1f),
-                keyboardType = KeyboardType.Text
-            )
-            field(
-                SessionField.HUMIDITY,
-                form.humidityText,
-                { text -> onEdit { it.withManualHumidity(text) } },
-                R.string.session_humidity,
-                modifier = Modifier.weight(1f),
-                imeAction = ImeAction.Done
-            )
-        }
-        // Valeurs venues du service : attribution ; départ modifié depuis ⇒ plus « AUTO », message (BUG-019).
-        if (form.weatherFromForecast && form.weatherSource != WeatherSource.NONE) {
-            WeatherAttribution(
-                weatherActions.attributionUrl,
-                outdated = form.forecastOutdated,
-                durationOnly = form.forecastDurationOnlyChanged,
-                window = form.forecastWindow
-            )
-        } else if (form.weatherSource == WeatherSource.MANUAL) {
-            // Source de la météo toujours indiquée (BUG-033 CA3).
-            Text(stringResource(R.string.weather_source_manual), style = MaterialTheme.typography.bodyMedium)
-        }
+    }
 
-        if (state.engineErrors.isNotEmpty()) {
-            val resources = LocalResources.current
-            MessageCard(
-                titleRes = R.string.session_errors_title,
-                messages = state.engineErrors.map { it.text(resources) },
-                error = true,
-                modifier = Modifier
-                    .bringIntoViewRequester(targets.errorCard)
-                    // Annoncée par TalkBack quand elle apparaît (BUG-016).
-                    .semantics { liveRegion = LiveRegionMode.Polite }
+    IntensitySection(state, form, onEdit, enabled) { f, value, change, label, help ->
+        field(f, value, change, label, modifier = Modifier.fillMaxWidth(), help = help)
+    }
+
+    SectionHeader(stringResource(R.string.session_weather))
+    WeatherBlock(
+        weather = state.weather,
+        fetchAvailable = state.weatherAvailable,
+        actions = weatherActions,
+        enabled = enabled,
+        fields = {
+            FieldPair(
+                first = { modifier ->
+                    field(
+                        SessionField.TEMPERATURE,
+                        form.temperatureText,
+                        { text -> onEdit { it.withManualTemperature(text) } },
+                        R.string.session_temperature,
+                        modifier = modifier,
+                        keyboardType = KeyboardType.Text
+                    )
+                },
+                second = { modifier ->
+                    field(
+                        SessionField.HUMIDITY,
+                        form.humidityText,
+                        { text -> onEdit { it.withManualHumidity(text) } },
+                        R.string.session_humidity,
+                        modifier = modifier,
+                        imeAction = ImeAction.Done
+                    )
+                }
             )
+        },
+        source = {
+            val hydration = EngineParameters.DEFAULT.hydration
+            when {
+                // Valeurs venues du service : attribution ; départ modifié depuis ⇒ plus « AUTO » (BUG-019).
+                form.weatherFromForecast && form.weatherSource != WeatherSource.NONE -> WeatherAttribution(
+                    weatherActions.attributionUrl,
+                    outdated = form.forecastOutdated,
+                    durationOnly = form.forecastDurationOnlyChanged,
+                    window = form.forecastWindow
+                )
+
+                // Source de la météo toujours indiquée (BUG-033 CA3).
+                form.weatherSource == WeatherSource.MANUAL -> HelpText(stringResource(R.string.weather_source_manual))
+
+                else -> HelpText(
+                    stringResource(
+                        R.string.session_weather_help,
+                        SessionFormat.number(hydration.defaultTemperatureCelsius, 1),
+                        SessionFormat.number(hydration.defaultRelativeHumidityPercent)
+                    )
+                )
+            }
         }
-        onDelete?.let { DeleteSessionButton(it, enabled) }
-        Column(Modifier.padding(bottom = 16.dp)) {}
+    )
+
+    // Erreurs sans champ affiché (ex. FTP du profil) : bloc « À corriger », annoncé à son apparition (BUG-016).
+    val banner = SessionFormLayout.bannerErrors(state.engineErrors, form)
+    if (banner.isNotEmpty()) {
+        val resources = LocalResources.current
+        InfoBlock(
+            variant = InfoBlockVariant.Safety,
+            title = stringResource(R.string.session_errors_title),
+            text = banner.joinToString("\n") { it.text(resources) },
+            modifier = Modifier
+                .bringIntoViewRequester(targets.errorCard)
+                .semantics { liveRegion = LiveRegionMode.Polite }
+        )
     }
 }
 
@@ -412,57 +537,56 @@ private fun IntensitySection(
     form: SessionForm,
     onEdit: ((SessionForm) -> SessionForm) -> Unit,
     enabled: Boolean,
-    field: @Composable (SessionField, String, (String) -> Unit, Int) -> Unit
+    field: @Composable (SessionField, String, (String) -> Unit, Int, String?) -> Unit
 ) {
-    SectionTitle(R.string.session_intensity)
+    SectionHeader(stringResource(R.string.session_intensity))
     val modes = SessionForm.availableModes(form.sport, state.hasFtp)
-    Column(Modifier.selectableGroup()) {
-        modes.forEach { mode ->
-            ChoiceRow(
-                label = stringResource(mode.labelRes()),
-                selected = form.intensityMode == mode,
-                onClick = { onEdit { it.copy(intensityMode = mode) } },
-                enabled = enabled
-            )
-        }
-    }
-    if (form.sport == Sport.CYCLING && !state.hasFtp) {
-        Text(stringResource(R.string.session_no_ftp_hint), style = MaterialTheme.typography.bodyMedium)
-    }
-    val ftp = state.profile.ftpW
+    ChoiceGroup(
+        options = modes.map { mode -> ChoiceOption(mode, stringResource(mode.labelRes()), enabled = enabled) },
+        selected = form.intensityMode,
+        onSelect = { mode -> onEdit { it.copy(intensityMode = mode) } }
+    )
+    if (form.sport == Sport.CYCLING && !state.hasFtp) HelpText(stringResource(R.string.session_no_ftp_hint))
+    // Aide sous le champ de puissance : « FTP du profil : 210 W » (spécifications §3.3).
+    val ftpHelp = state.profile.ftpW?.let { stringResource(R.string.session_ftp_used, it) }
     when (form.intensityMode) {
-        IntensityMode.IF, IntensityMode.POWER_VI -> {
-            if (ftp !=
-                null
-            ) {
-                Text(stringResource(R.string.session_ftp_used, ftp), style = MaterialTheme.typography.bodyMedium)
-            }
-            if (form.intensityMode == IntensityMode.IF) {
-                field(
-                    SessionField.INTENSITY_FACTOR,
-                    form.intensityFactorText,
-                    { text -> onEdit { it.copy(intensityFactorText = text) } },
-                    R.string.session_if
-                )
-            } else {
-                field(
-                    SessionField.AVERAGE_POWER,
-                    form.averagePowerText,
-                    { text -> onEdit { it.copy(averagePowerText = text) } },
-                    R.string.session_average_power
-                )
-            }
+        IntensityMode.IF -> {
+            field(
+                SessionField.INTENSITY_FACTOR,
+                form.intensityFactorText,
+                { text -> onEdit { it.copy(intensityFactorText = text) } },
+                R.string.session_if,
+                ftpHelp
+            )
             field(
                 SessionField.VARIABILITY_INDEX,
                 form.variabilityIndexText,
                 { text -> onEdit { it.copy(variabilityIndexText = text) } },
-                R.string.session_vi
+                R.string.session_vi,
+                null
+            )
+        }
+
+        IntensityMode.POWER_VI -> {
+            field(
+                SessionField.AVERAGE_POWER,
+                form.averagePowerText,
+                { text -> onEdit { it.copy(averagePowerText = text) } },
+                R.string.session_average_power,
+                ftpHelp
+            )
+            field(
+                SessionField.VARIABILITY_INDEX,
+                form.variabilityIndexText,
+                { text -> onEdit { it.copy(variabilityIndexText = text) } },
+                R.string.session_vi,
+                null
             )
         }
 
         IntensityMode.RPE -> {
             val label = stringResource(R.string.session_rpe_value, form.rpe)
-            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 8.dp))
+            Text(label, style = MaterialTheme.typography.titleSmall)
             Slider(
                 value = form.rpe.toFloat(),
                 onValueChange = { value -> onEdit { it.copy(rpe = value.roundToInt().coerceIn(1, 10)) } },
@@ -471,24 +595,49 @@ private fun IntensitySection(
                 enabled = enabled,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = FuelDimens.minTouchTarget)
                     .semantics { stateDescription = label }
             )
         }
 
-        IntensityMode.LEVEL -> Column(Modifier.selectableGroup()) {
-            IntensityLevel.entries.forEach { level ->
-                val (labelRes, helpRes) = level.textRes()
-                ChoiceRow(
-                    label = stringResource(labelRes),
-                    supporting = stringResource(helpRes),
-                    selected = form.level == level,
-                    onClick = { onEdit { it.copy(level = level) } },
-                    enabled = enabled
-                )
-            }
+        IntensityMode.LEVEL -> {
+            ChoiceGroup(
+                options = IntensityLevel.entries.map { level ->
+                    ChoiceOption(level, stringResource(level.textRes().first), enabled = enabled)
+                },
+                selected = form.level,
+                onSelect = { level -> onEdit { it.copy(level = level) } }
+            )
+            HelpText(stringResource(form.level.textRes().second))
         }
     }
+}
+
+/** Deux champs côte à côte (largeurs égales) ; empilés au-delà de 130 % de police (CA4), aucun libellé coupé. */
+@Composable
+private fun FieldPair(first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) {
+    if (SessionFormLayout.stacksFields(LocalDensity.current.fontScale)) {
+        Column(verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap)) {
+            first(Modifier.fillMaxWidth())
+            second(Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(FuelDimens.blockGap), verticalAlignment = Alignment.Top) {
+            first(Modifier.weight(1f))
+            second(Modifier.weight(1f))
+        }
+    }
+}
+
+/** Texte d'aide d'une section (couleur secondaire). */
+@Composable
+internal fun HelpText(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = LocalFuelPalette.current.onSurfaceVariant,
+        modifier = modifier
+    )
 }
 
 @StringRes
@@ -507,67 +656,78 @@ private fun IntensityLevel.textRes(): Pair<Int, Int> = when (this) {
     IntensityLevel.RACE -> R.string.level_race to R.string.level_race_help
 }
 
+/** Champ numérique du kit : « Suivant » passe au champ d'après, « OK » ferme le clavier. */
 @Composable
-private fun SessionTextField(
+private fun FormField(
     value: String,
     onValueChange: (String) -> Unit,
-    @StringRes labelRes: Int,
+    label: String,
     modifier: Modifier = Modifier,
-    @StringRes errorRes: Int? = null,
-    @StringRes helpRes: Int? = null,
-    highlight: Boolean = false,
+    unit: String? = null,
+    error: String? = null,
+    help: String? = null,
+    errorOutline: Boolean = false,
     enabled: Boolean = true,
     keyboardType: KeyboardType = KeyboardType.Number,
     imeAction: ImeAction = ImeAction.Next
 ) {
     val focusManager = LocalFocusManager.current
-    val supporting = errorRes ?: helpRes
-    OutlinedTextField(
+    FuelNumberField(
         value = value,
         onValueChange = onValueChange,
+        label = label,
+        unit = unit,
+        supportingText = help,
+        error = error,
+        errorOutline = errorOutline,
         enabled = enabled,
-        label = { Text(stringResource(labelRes)) },
-        supportingText = supporting?.let { { Text(stringResource(it)) } },
-        isError = errorRes != null || highlight,
-        singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
         keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
         modifier = modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp)
     )
 }
 
 /**
- * Action principale en bas d'écran. [busy] (BUG-054) : le texte laisse place à un indicateur de chargement, dans le
- * même bouton (même taille), désactivé et libellé « Calcul en cours » ; un second appui est impossible.
+ * Action flottante. Nouvelle séance : « Calculer » en bouton géant. Séance enregistrée : paire « Supprimer la séance »
+ * (`Danger`) + « Recalculer » (« Calculer » pour une séance tout juste enregistrée depuis ce parcours). [busy]
+ * (BUG-054) : indicateur de chargement à la place du libellé, même taille, inactif, lu « Calcul en cours ».
  */
 @Composable
-internal fun BottomAction(@StringRes textRes: Int, enabled: Boolean, onClick: () -> Unit, busy: Boolean = false) {
+private fun FormAction(
+    editing: Boolean,
+    ready: Boolean,
+    busy: Boolean,
+    onCalculate: () -> Unit,
+    onDelete: (() -> Unit)?
+) {
     val busyLabel = stringResource(R.string.session_calculating)
-    Surface(tonalElevation = 3.dp) {
-        Button(
-            onClick = onClick,
-            enabled = enabled && !busy,
+    val label = when {
+        busy -> busyLabel
+        editing -> stringResource(R.string.session_recalculate)
+        else -> stringResource(R.string.session_calculate)
+    }
+    if (onDelete == null) {
+        FuelButton(
+            text = label,
+            onClick = onCalculate,
+            enabled = ready,
+            loading = busy,
+            size = FuelButtonSize.Giant,
             modifier = Modifier
                 .fillMaxWidth()
-                // Au-dessus du clavier (même correction que BUG-005 ; API ≤ 29 : adjustResize, BUG-015).
-                .windowInsetsPadding(WindowInsets.ime)
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-                .heightIn(min = 48.dp)
                 .then(if (busy) Modifier.semantics { contentDescription = busyLabel } else Modifier)
-        ) {
-            if (busy) {
-                CircularProgressIndicator(
-                    strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.primary,
-                    // Anneau toujours visible, même au premier instant de l'animation (lecture en plein soleil).
-                    trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f),
-                    modifier = Modifier.size(24.dp)
-                )
-            } else {
-                Text(stringResource(textRes))
-            }
-        }
+        )
+    } else {
+        ActionPair(
+            primaryText = label,
+            onPrimary = onCalculate,
+            primaryEnabled = ready,
+            primaryLoading = busy,
+            primaryDescription = busyLabel.takeIf { busy },
+            secondaryText = stringResource(R.string.session_delete),
+            onSecondary = onDelete,
+            secondary = ActionPairSecondary.Danger,
+            secondaryEnabled = !busy
+        )
     }
 }

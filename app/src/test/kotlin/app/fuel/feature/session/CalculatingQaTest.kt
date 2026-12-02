@@ -350,6 +350,11 @@ class CalculatingQaTest {
         assertTrue(vm.state.value.calculating)
 
         systemBack(dispatcher)
+        // BUG-112 (ticket 075) : calcul annulé, puis confirmation avant de perdre la saisie.
+        composeRule.waitForIdle()
+        assertEquals(0, exits)
+        composeRule.onNodeWithText(text(R.string.session_leave_quit)).performClick()
+        composeRule.waitForIdle()
 
         assertEquals("retour système : une seule sortie", 1, exits)
         assertFalse(vm.state.value.calculating)

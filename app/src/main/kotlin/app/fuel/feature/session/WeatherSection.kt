@@ -12,15 +12,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,10 +37,20 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import app.fuel.R
+import app.fuel.ui.components.FuelButton
+import app.fuel.ui.components.FuelButtonSize
+import app.fuel.ui.components.FuelButtonVariant
+import app.fuel.ui.components.InfoBlock
+import app.fuel.ui.components.InfoBlockVariant
+import app.fuel.ui.components.LoadingBlock
+import app.fuel.ui.components.SegmentPosition
+import app.fuel.ui.components.SegmentedBlock
+import app.fuel.ui.components.SegmentedGroup
+import app.fuel.ui.theme.FuelDimens
+import app.fuel.ui.theme.LocalFuelPalette
 import java.time.ZoneId
 
 /** Actions météo de l'écran Nouvelle séance (ticket 011) ; vides par défaut (aperçus, tests de la saisie). */
@@ -73,12 +80,73 @@ private fun Context.markLocationAsked() =
     getSharedPreferences(PERMISSION_PREFS, Context.MODE_PRIVATE).edit { putBoolean(KEY_LOCATION_ASKED, true) }
 
 /**
- * Bouton « Récupérer la météo » : au premier appui, explication puis demande de la permission **approximative**
- * (jamais la précise, jamais en arrière-plan). Échec ⇒ message non bloquant, la saisie manuelle reste possible.
- * [enabled] à `false` pendant le calcul (BUG-054) : bouton et actions du message inactifs.
+ * Échec qui rend la prévision indisponible (hors ligne, service, position, horizon) : titre « Météo indisponible :
+ * saisis-la » au-dessus de la cause (ticket 075). Les messages qui demandent une action sur la saisie (heure de départ
+ * manquante, départ ou durée modifiés pendant la récupération) n'ont pas ce titre.
+ */
+internal fun WeatherFailure.makesWeatherUnavailable(): Boolean = when (this) {
+    WeatherFailure.START_TIME_NEEDED,
+    WeatherFailure.DEPARTURE_CHANGED,
+    WeatherFailure.DURATION_CHANGED -> false
+
+    WeatherFailure.PERMISSION_DENIED,
+    WeatherFailure.NO_LOCATION,
+    WeatherFailure.NO_NETWORK,
+    WeatherFailure.TIMEOUT,
+    WeatherFailure.OUT_OF_RANGE,
+    WeatherFailure.PAST_START,
+    WeatherFailure.NO_FORECAST,
+    WeatherFailure.SERVICE -> true
+}
+
+/**
+ * Météo de la saisie en bloc connecté (ticket 075, spécifications §3.3) : « Récupérer la météo » (si le service et la
+ * position sont branchés, [fetchAvailable]) avec son état, puis les champs ([fields]) et la source des valeurs
+ * ([source] : attribution Open-Meteo, saisie à la main ou valeurs par défaut).
+ *
+ * Chargement : bouton « Récupération de la météo… » inactif et ligne fantôme. Échec : bloc jaune « Météo
+ * indisponible : saisis-la » + cause, non bloquant (la saisie manuelle reste possible). [enabled] à `false` pendant le
+ * calcul (BUG-054).
  */
 @Composable
-internal fun WeatherFetchSection(weather: WeatherFetch, actions: WeatherActions, enabled: Boolean = true) {
+internal fun WeatherBlock(
+    weather: WeatherFetch,
+    fetchAvailable: Boolean,
+    actions: WeatherActions,
+    enabled: Boolean,
+    fields: @Composable () -> Unit,
+    source: @Composable () -> Unit
+) {
+    SegmentedGroup {
+        if (fetchAvailable) {
+            SegmentedBlock(SegmentPosition.First) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
+                    modifier = Modifier.padding(FuelDimens.blockPadding)
+                ) {
+                    WeatherFetchState(weather, actions, enabled)
+                }
+            }
+        }
+        SegmentedBlock(if (fetchAvailable) SegmentPosition.Last else SegmentPosition.Single) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
+                modifier = Modifier.padding(FuelDimens.blockPadding)
+            ) {
+                fields()
+                source()
+            }
+        }
+    }
+}
+
+/**
+ * Bouton « Récupérer la météo » : au premier appui, explication puis demande de la permission **approximative**
+ * (jamais la précise, jamais en arrière-plan). Échec ⇒ message non bloquant, la saisie manuelle reste possible.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WeatherFetchState(weather: WeatherFetch, actions: WeatherActions, enabled: Boolean) {
     val context = LocalContext.current
     val activity = LocalActivity.current
     var showRationale by rememberSaveable { mutableStateOf(false) }
@@ -87,7 +155,8 @@ internal fun WeatherFetchSection(weather: WeatherFetch, actions: WeatherActions,
         if (granted) actions.onFetch() else actions.onPermissionDenied()
     }
     val loading = weather == WeatherFetch.Loading
-    OutlinedButton(
+    FuelButton(
+        text = stringResource(if (loading) R.string.weather_fetching else R.string.weather_fetch),
         onClick = {
             when {
                 context.hasCoarseLocation() -> actions.onFetch()
@@ -102,39 +171,40 @@ internal fun WeatherFetchSection(weather: WeatherFetch, actions: WeatherActions,
             }
         },
         enabled = enabled && !loading,
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-    ) {
-        Text(stringResource(if (loading) R.string.weather_fetching else R.string.weather_fetch))
-    }
+        variant = FuelButtonVariant.Tonal,
+        size = FuelButtonSize.Large,
+        modifier = Modifier.fillMaxWidth()
+    )
+    // Chargement : une ligne fantôme à la place des valeurs à venir (pas de sablier).
+    if (loading) LoadingBlock(rows = 1)
     if (weather is WeatherFetch.Failed) {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-            modifier = Modifier
-                .fillMaxWidth()
-                .semantics { liveRegion = LiveRegionMode.Polite }
+        val failure = weather.failure
+        Column(
+            verticalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit),
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
         ) {
-            Column(Modifier.padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 4.dp)) {
-                Text(stringResource(weather.failure.messageRes), style = MaterialTheme.typography.bodyMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (weather.failure == WeatherFailure.PERMISSION_DENIED) {
-                        TextButton(
-                            onClick = { context.openAppSettings() },
-                            enabled = enabled,
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Text(stringResource(R.string.weather_open_settings))
-                        }
-                    }
-                    TextButton(
-                        onClick = actions.onDismiss,
+            InfoBlock(
+                variant = InfoBlockVariant.Warning,
+                title = stringResource(R.string.weather_unavailable_title).takeIf { failure.makesWeatherUnavailable() },
+                text = stringResource(failure.messageRes)
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(FuelDimens.targetGap)) {
+                if (failure == WeatherFailure.PERMISSION_DENIED) {
+                    FuelButton(
+                        text = stringResource(R.string.weather_open_settings),
+                        onClick = { context.openAppSettings() },
                         enabled = enabled,
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Text(stringResource(R.string.weather_dismiss))
-                    }
+                        variant = FuelButtonVariant.Text,
+                        size = FuelButtonSize.Medium
+                    )
                 }
+                FuelButton(
+                    text = stringResource(R.string.weather_dismiss),
+                    onClick = actions.onDismiss,
+                    enabled = enabled,
+                    variant = FuelButtonVariant.Text,
+                    size = FuelButtonSize.Medium
+                )
             }
         }
     }
@@ -167,6 +237,7 @@ internal fun WeatherAttribution(
     durationOnly: Boolean = false
 ) {
     val label = stringResource(R.string.weather_attribution)
+    val palette = LocalFuelPalette.current
     val text = buildAnnotatedString {
         if (url == null) {
             append(label)
@@ -174,12 +245,12 @@ internal fun WeatherAttribution(
             withLink(
                 LinkAnnotation.Url(
                     url,
-                    TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline))
+                    TextLinkStyles(SpanStyle(color = palette.accentText, textDecoration = TextDecoration.Underline))
                 )
             ) { append(label) }
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit)) {
         val summary = when {
             outdated && durationOnly -> stringResource(R.string.weather_duration_changed)
 
@@ -196,7 +267,7 @@ internal fun WeatherAttribution(
             else -> stringResource(R.string.weather_forecast_filled)
         }
         Text(summary, style = MaterialTheme.typography.bodyMedium)
-        Text(text, style = MaterialTheme.typography.bodySmall)
+        Text(text, style = MaterialTheme.typography.bodySmall, color = palette.onSurfaceVariant)
     }
 }
 

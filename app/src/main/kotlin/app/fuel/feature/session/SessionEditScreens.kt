@@ -1,14 +1,11 @@
 package app.fuel.feature.session
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -17,9 +14,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import app.fuel.R
+import app.fuel.ui.components.FuelButton
+import app.fuel.ui.components.FuelButtonSize
+import app.fuel.ui.components.LoadingBlock
 import app.fuel.ui.components.SubScreen
+import app.fuel.ui.theme.FuelDimens
 
 /**
  * Confirmations de la modification d'une séance (ticket 023) : effacer les horaires des prises quand les besoins
@@ -67,41 +67,35 @@ fun DeleteSessionDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     )
 }
 
-/** Bouton « Supprimer la séance » en bas du formulaire d'une séance enregistrée (CA6), couleur d'erreur. */
-@Composable
-internal fun DeleteSessionButton(onClick: () -> Unit, enabled: Boolean = true) {
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled,
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 24.dp)
-            .heightIn(min = 48.dp)
-    ) { Text(stringResource(R.string.session_delete)) }
-}
-
-/** Lecture de la séance à modifier. */
+/** Lecture de la séance à modifier : lignes fantômes du kit et phrase (pas de sablier plein écran). */
 @Composable
 internal fun EditLoadingContent(onBack: () -> Unit) {
     SubScreen(titleRes = R.string.session_edit_title, onBack = onBack) {
-        LinearProgressIndicator(
-            Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp)
-        )
-        Text(
-            stringResource(R.string.session_edit_loading),
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(top = 16.dp)
-        )
+        Column(
+            verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
+            modifier = Modifier.padding(vertical = FuelDimens.blockGap)
+        ) {
+            Text(stringResource(R.string.session_edit_loading), style = MaterialTheme.typography.bodyLarge)
+            LoadingBlock()
+        }
     }
 }
 
 /** Séance introuvable, ou démarrée / terminée : lecture seule (CA4, le ressenti relève du ticket 016). */
 @Composable
 internal fun EditUnavailableContent(reason: EditUnavailable, onBack: () -> Unit) {
-    SubScreen(titleRes = R.string.session_edit_title, onBack = onBack) {
+    SubScreen(
+        titleRes = R.string.session_edit_title,
+        onBack = onBack,
+        floatingAction = {
+            FuelButton(
+                text = stringResource(R.string.session_edit_back),
+                onClick = onBack,
+                size = FuelButtonSize.Giant,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    ) {
         Text(
             stringResource(
                 when (reason) {
@@ -111,15 +105,8 @@ internal fun EditUnavailableContent(reason: EditUnavailable, onBack: () -> Unit)
             ),
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier
-                .padding(top = 16.dp)
+                .padding(vertical = FuelDimens.blockGap)
                 .semantics { liveRegion = LiveRegionMode.Polite }
         )
-        Button(
-            onClick = onBack,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 16.dp)
-                .heightIn(min = 48.dp)
-        ) { Text(stringResource(R.string.session_edit_back)) }
     }
 }
