@@ -2698,3 +2698,38 @@ Tests modifiés par le développeur (raison vérifiée) : `performScrollTo()` re
 - S25 : clavier réel ouvert sur le champ du bas (seuil, sodium d'une boisson) : champ et phrase d'erreur visibles entre la barre du haut et la paire ; à 200 % avec la paire empilée, la zone visible restante (environ 780 − barre − clavier − paire) doit encore montrer un champ entier.
 - S25 : dialogue « + N » à 200 % sur l'appareil (piège Robolectric ci-dessus : le rendu réel n'a pas pu être testé en 360 dp).
 - Lisibilité en plein soleil de l'aperçu (fond de la pastille à 14 % de l'accent) et de la coche de la case choisie ; accord du porteur à noter dans la fiche.
+
+## 74. Séance en cours : annuler une séance démarrée (BUG-155) et cumuls du tout début (BUG-156) — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `3ddea26` de `fix/BUG-155-156-seance-en-cours` (PR #107), comparée à `origin/develop`. Stratégie : dépôt sur Room en mémoire (transaction `cancelStart`) ; contrôleur sur vraie base et vrai `AlarmManager` Robolectric (alarmes, service, notifications, marqueur, actions tardives, mort du processus simulée entre la transaction et les effets) ; ViewModel ; écran sans état sous Robolectric en rendu natif, 360 dp et police 200 % (mesure ligne par ligne, pas `hasVisualOverflow`, cf. `ThemeJTextOverflowQaTest`) ; contrastes calculés sur `LiveSessionPalette` ; captures avant / après du développeur relues. Tests QA ajoutés : `LiveSessionCancelQaTest` (6), 4 tests « BUG-155 QA » dans `LiveSessionControllerTest`.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-155-1 | CA1 : croix en cours et en pause, ≥ 48 dp, absente en mode « prête » | `LiveSessionCancelScreenTest` (dév.) | OK |
+| Q-155-2 | Croix gris clair sur noir ≥ 3:1 ; boîte : boutons texte de même couleur (`accentText`) ≥ 4,5 sur le fond de la boîte, texte ≥ 4,5 ; aucune mise en avant de « Annuler la séance » | `LiveSessionCancelQaTest`, captures | OK |
+| Q-155-3 | CA2 : « Continuer » ferme la boîte, rien n'est fait ; retour (bouton système) sur la boîte : idem | `LiveSessionCancelScreenTest`, `LiveSessionCancelQaTest` | OK |
+| Q-155-4 | CA3 : seule la confirmation annule ; contrôleur : `PLANNED` même id, dates effacées, alarmes vides, service arrêté, notifications retirées, marqueur effacé, état publié vidé ; ViewModel : retour à l'accueil une seule fois, erreur remontée « live-cancel » sans navigation | `LiveSessionCancelScreenTest`, `LiveSessionControllerTest`, `LiveSessionViewModelTest` | OK |
+| Q-155-5 | CA4 : plan (éléments), heures et quantités des prises, intervalle et rythme conservés ; prises `PENDING` sans `firedAt*` / `actedAt` ; stock du « Pris » rendu (049) ; rien dans l'historique ; séance en pause annulée, pause effacée | `SessionCancelStartTest` | OK |
+| Q-155-6 | Refus : `DRAFT`, `PLANNED`, `DONE`, `ABANDONED`, id inconnu ⇒ `false`, rien d'écrit ; contrôleur après « Terminer » ⇒ `null`, séance et prises inchangées | `SessionCancelStartTest`, `LiveSessionControllerTest` (QA) | OK |
+| Q-155-7 | Double appui : deux `cancel()` simultanés ⇒ un seul gagne, effets une seule fois ; second appui du ViewModel sans navigation | `LiveSessionControllerTest` (QA), `LiveSessionViewModelTest` | OK |
+| Q-155-8 | Actions tardives d'une notification restée affichée (« Pris », « Annuler », « Pause », « Reprendre », minuterie, alarme) : ignorées, séance toujours prévue | `LiveSessionControllerTest` (QA + dév.) | OK |
+| Q-155-9 | Mort du processus juste après la transaction : au relancement, `reschedule` arrête le service ; l'alarme restée programmée est ignorée ; la séance redémarre, marqueur réécrit | `LiveSessionControllerTest` (QA) | OK |
+| Q-155-10 | CA5 : boîte gardée après restauration d'état (rotation / mort du processus), sans annulation | `LiveSessionCancelScreenTest` | OK |
+| Q-155-11 | Police 200 %, 360 dp, clair et sombre : titre, texte et deux boutons de la boîte entiers, aucun mot coupé (les boutons s'empilent) | `LiveSessionCancelQaTest`, captures | OK |
+| Q-156-1 | CA1 / CA2 : à 0:00, 0:09, 0:30 trois cumuls « À venir », barre vide, aucun « OK » ; chaque cumul quitte l'état neutre quand sa cible atteint le pas (1 g, 10 mL, 10 mg) ; prise réelle des premières secondes affichée | `LiveSessionModelTest`, `LiveSessionCancelScreenTest` (dév.) | OK — voir 74.1 (boisson au prorata) |
+| Q-156-2 | CA3 : barre = réalisé ÷ cible **affichés**, bornée [0, 1] (0/0, 0/50, 25/50, 45/60, 90/60, 0,4/1,2, 1,4/2,6, négatif, NaN, cible nulle) ; vide en « À venir » / « À la soif » | `LiveSessionModelTest` (dév.) | OK |
+| Q-156-3 | CA4 : « À venir » neutre (badge neutre, gris), débit de la séance affiché, aucun jugement ; 200 % : « 80 g/h », « 500 mL/h », « 350 mg/h », « À venir » entiers | `LiveSessionCancelQaTest`, captures | OK |
+| Q-156-4 | Nutriment sans débit (glucides 0 g/h, séance ≤ 30 min ou facile) : « 0 / 0 g OK » toute la séance ; « 25 / 0 g OK » barre pleine après une prise | lecture, matrice du moteur | **BUG-157** (mineur, décision PO) |
+| Q-155-12 | Garde-fou 061, fichiers touchés : `feature/live`, contrôleur, DAO + dépôt (méthode atomique demandée par la fiche), `FuelApp.kt` (seul paramètre `onCancelled`), textes et icône propres | `git diff`, `VisualTokensGuard*` | OK |
+
+### 74.1 Points tranchés ou à suivre
+- **Hypothèse 1 de BUG-156 (avis QA pour le PO)** : la boisson en continu reste comptée au prorata ; l'eau et le sodium affichent donc « OK » et une barre pleine dès 1 min 15 – 1 min 30 sans prise notée. C'est cohérent avec le ticket 028 et « prescrire, pas contrôler » (l'appli ne demande pas de confirmer chaque gorgée) ; le CA1 n'est respecté qu'au sens « pas de barre tant que la cible ne se lit pas ». Avis : garder le modèle, mais le PO doit valider explicitement cette lecture du CA1 (sinon changement de modèle à part).
+- **Horaires figés conservés** (hypothèse BUG-155) : intervalle et rythme d'hydratation restent ceux figés au démarrage ; si le rythme venait du profil (`null`), il ne suit plus le profil après l'annulation. `undoStart` (BUG-065) remet la séance exactement à l'identique, ce que `cancelStart` ne peut pas faire sans colonne. Conséquence mineure, à confirmer par le PO.
+- **Conflit attendu** : `FuelApp.kt` est aussi touché par BUG-138 (`closeFlow`) ; ajout ici limité au paramètre `onCancelled` de la route `live/{id}` : conflit textuel probable mais trivial au second merge.
+- Rotation pendant l'écriture (quelques ms) : le rappel `onCancelled` capture l'ancien `NavController` ; l'écran resterait alors en mode « prête ». Cas théorique, non fiché.
+
+### 74.2 Non vérifié, à suivre (S25)
+- Notification permanente « Séance en cours » et notifications de prise réellement retirées ; aucun service resté vivant (`adb shell dumpsys activity services app.fuel`).
+- Retour à l'accueil : la séance réapparaît « prévue » et prête à démarrer ; redémarrage immédiat : chrono à 0, prises en attente ; stock du produit rendu ; rien dans l'historique.
+- Mort du processus réelle (« Ne pas conserver les activités ») avec la boîte ouverte.
+- Lisibilité de la croix en plein soleil.

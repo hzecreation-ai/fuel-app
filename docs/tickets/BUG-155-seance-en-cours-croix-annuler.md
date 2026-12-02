@@ -46,3 +46,13 @@ Touche les données (transition `RUNNING`/`PAUSED` → `PLANNED`) : vérifier qu
 - Une séance annulée dont l'heure de fin **prévue** est déjà passée apparaît dans l'historique comme toute séance prévue non faite (« à enregistrer a posteriori », comportement existant du ticket 016) ; elle n'y figure pas comme séance faite.
 - Les ajouts manuels de prise (`addManualIntake`) ne sont appelés nulle part dans l'appli : aucune prise n'est supprimée, toutes sont remises en attente.
 - Libellés renommés : aucun.
+
+## Revue + QA (02/12/2026)
+
+**Verdict : vert, prêt à fusionner** (aucun bloquant). Détail : `docs/tests.md` §74.
+
+- Revue : `cancelStart` atomique (une `@Transaction` Room), refus hors `RUNNING` / `PAUSED`, même id, dates effacées, prises `PENDING`, stock rendu par `syncStock` (049), plan et horaires intacts. Contrôleur : base d'abord, effets sous `NonCancellable` sous le verrou ; mêmes clés d'alarmes que `stopAllAndRun`. Écran : croix 48 dp, `rememberSaveable`, boîte à deux boutons texte de même poids. `FuelApp.kt` : ajout minimal (paramètre `onCancelled`) ; **conflit textuel attendu avec BUG-138** (`closeFlow`, même fichier), trivial.
+- CA1 à CA6 : OK (tests du développeur + QA). Ajouts QA : `LiveSessionCancelQaTest` (contraste croix ≥ 3:1 et boîte ≥ 4,5, retour système sans annulation, 200 % sur 360 dp clair et sombre) ; `LiveSessionControllerTest` : séance terminée refusée, deux annulations simultanées (effets une seule fois), actions tardives de notification ignorées, mort du processus entre la transaction et les effets (service arrêté au relancement, alarme restée ignorée, redémarrage possible).
+- À confirmer par le PO : intervalle et rythme d'hydratation figés au démarrage restent figés après l'annulation (hypothèse du développeur, conséquence mineure).
+- Build : `spotlessCheck`, `lintDebug`, `assembleDebug` verts ; appli 1 608 tests (108 ignorés), données 161 (1), moteur 439, 0 échec.
+- Reste à voir sur le S25 : notifications et service réellement retirés (`dumpsys activity services`), retour à l'accueil avec la séance « prévue », redémarrage immédiat, stock rendu, mort du processus réelle boîte ouverte.

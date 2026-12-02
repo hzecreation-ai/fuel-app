@@ -37,3 +37,12 @@
 
 ### Hypothèse (à confirmer par le PO)
 - La boisson en continu reste comptée au prorata dans le réalisé (modèle du ticket 028, « prescrire, pas contrôler ») : passé le pas d'affichage (environ 1 à 2 min), la barre d'eau se remplit avec la boisson prescrite, sans prise notée. CA1 est donc lu comme « aucune barre remplie tant que la cible ne se lit pas », pas « jamais de barre sans prise notée ». Si le PO veut exclure la boisson du réalisé, c'est un changement de modèle à part.
+
+## Revue + QA (02/12/2026)
+
+**Verdict : vert, prêt à fusionner**, avec un défaut voisin fiché pour décision. Détail : `docs/tests.md` §74.
+
+- Revue : cause bien identifiée (barre forcée pleine à cible nulle, valeurs brutes vs texte arrondi). `NOT_YET` neutre tant que la cible est sous le pas et sans prise réelle ; `barLevel` sur les valeurs affichées, borné. Pas de jugement en « À venir » (CA4).
+- CA1 à CA4 : OK au sens de l'hypothèse du développeur. 200 % sur 360 dp : lignes « À venir » entières (`LiveSessionCancelQaTest`).
+- **Avis QA sur l'hypothèse 1 (pour le PO)** : garder la boisson au prorata (modèle 028, « prescrire, pas contrôler ») ; mais l'eau et le sodium montrent « OK » et une barre pleine dès ≈ 1 min 30 sans prise notée : le CA1 n'est tenu qu'au sens « pas de barre tant que la cible ne se lit pas ». Le PO doit valider cette lecture.
+- **BUG-157** (mineur) : un nutriment sans débit (glucides 0 g/h, séance ≤ 30 min ou facile) affiche « 0 / 0 g OK » toute la séance, et « 25 / 0 g OK » barre pleine après une prise ; contraire à la lettre du CA2. Décision PO (libellé de l'état neutre).
