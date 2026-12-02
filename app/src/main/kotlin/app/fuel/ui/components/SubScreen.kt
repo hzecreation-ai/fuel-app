@@ -44,6 +44,10 @@ import app.fuel.ui.theme.LocalFuelPalette
  * défilant, action du bas facultative ([bottomBar]). Pas de barre d'onglets sur un sous-écran (ADR 009 J4, ticket
  * 062) : on en sort par la flèche ou le retour système. Les marges système sont déjà appliquées par `MainScaffold`.
  * [title] remplace [titleRes] quand le titre dépend des données (ticket 027).
+ *
+ * [floatingAction] (ticket 065) : action du bas flottante du kit J (`FloatingBottomAction` : dégradé de 32 dp, élévation,
+ * au-dessus de l'encart système et du clavier) ; le contenu défilant s'arrête au-dessus d'elle. Si elle est donnée,
+ * [bottomBar] est ignoré.
  */
 @Composable
 fun SubScreen(
@@ -53,8 +57,13 @@ fun SubScreen(
     bottomBar: @Composable () -> Unit = {},
     scrollState: ScrollState = rememberScrollState(),
     title: String? = null,
+    floatingAction: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
+    if (floatingAction != null) {
+        FloatingSubScreen(title ?: stringResource(titleRes), onBack, snackbar, scrollState, floatingAction, content)
+        return
+    }
     val dismissKeyboard = rememberDismissKeyboard()
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -77,6 +86,46 @@ fun SubScreen(
                     .padding(horizontal = FuelDimens.screenMargin)
             ) {
                 content()
+            }
+        }
+    }
+}
+
+/**
+ * Sous-écran à action flottante : la barre du haut, puis [FloatingBottomAction] qui pose l'action au-dessus de
+ * l'encart système et du clavier. Pas d'`imePadding` sur le contenu : la zone de contenu s'arrête déjà au-dessus de
+ * l'action, elle-même au-dessus du clavier (pas de double marge, cf. `docs/tests.md` § 058).
+ */
+@Composable
+private fun FloatingSubScreen(
+    title: String,
+    onBack: () -> Unit,
+    snackbar: SnackbarHostState?,
+    scrollState: ScrollState,
+    action: @Composable () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val dismissKeyboard = rememberDismissKeyboard()
+    Scaffold(
+        contentWindowInsets = WindowInsets(0),
+        topBar = { SubScreenTopBar(title, onBack) }
+    ) { padding ->
+        Surface(Modifier.padding(padding)) {
+            FloatingBottomAction(action = action, modifier = Modifier.fillMaxSize()) { end ->
+                Box(Modifier.fillMaxSize()) {
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .onTapOutside(dismissKeyboard)
+                            .verticalScroll(scrollState)
+                            .padding(horizontal = FuelDimens.screenMargin)
+                            .padding(end)
+                    ) {
+                        content()
+                    }
+                    // Message éphémère posé au-dessus de l'action, jamais sur elle.
+                    snackbar?.let { SnackbarHost(it, Modifier.align(Alignment.BottomCenter)) }
+                }
             }
         }
     }

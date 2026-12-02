@@ -53,6 +53,8 @@ enum class NutrientBadgeSize(val shapeSize: Dp, val showsFigure: Boolean) {
  * @param unit unité du chiffre (ex. « mL/h »).
  * @param state état de la variante [NutrientBadgeVariant.State] (couleur + icône + mot).
  * @param caption phrase sous le nom (ex. « au total ») ; pour un badge d'état, le mot de l'état par défaut.
+ * @param showName `false` quand le mot du nutriment est déjà écrit juste à côté par l'appelant (titre de section du
+ *   détail du calcul, ticket 065) : la forme reste seule, avec son chiffre s'il y en a un.
  */
 @Composable
 fun NutrientBadge(
@@ -63,7 +65,8 @@ fun NutrientBadge(
     value: String? = null,
     unit: String? = null,
     state: GaugeState? = null,
-    caption: String? = null
+    caption: String? = null,
+    showName: Boolean = true
 ) {
     val colors = badgeColors(LocalFuelPalette.current, variant, state)
     val shownState = state.takeIf { variant == NutrientBadgeVariant.State && it != GaugeState.Empty }
@@ -80,12 +83,16 @@ fun NutrientBadge(
             BadgeShape(nutrient, NutrientBadgeSize.XSmall.shapeSize, colors.container) {
                 BadgePictogram(nutrient, shownState, colors.icon, NutrientBadgeSize.XSmall.shapeSize)
             }
-            Column(Modifier.weight(1f, fill = false)) {
-                Text(
-                    text = valueText?.let { stringResource(R.string.nutrient_badge_inline, name, it) } ?: name,
-                    style = MaterialTheme.typography.titleSmall
-                )
-                if (legend != null) Text(legend, style = MaterialTheme.typography.bodySmall)
+            val label = when {
+                !showName -> valueText
+                valueText != null -> stringResource(R.string.nutrient_badge_inline, name, valueText)
+                else -> name
+            }
+            if (label != null || legend != null) {
+                Column(Modifier.weight(1f, fill = false)) {
+                    if (label != null) Text(text = label, style = MaterialTheme.typography.titleSmall)
+                    if (legend != null) Text(legend, style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
         return
@@ -103,12 +110,14 @@ fun NutrientBadge(
                 StateDot(shownState, Modifier.align(Alignment.TopEnd))
             }
         }
-        Text(
-            text = name,
-            style = MaterialTheme.typography.labelLarge,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = FuelDimens.gridUnit)
-        )
+        if (showName) {
+            Text(
+                text = name,
+                style = MaterialTheme.typography.labelLarge,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = FuelDimens.gridUnit)
+            )
+        }
         if (legend != null) {
             Text(
                 text = legend,

@@ -1,0 +1,115 @@
+package app.fuel.feature.session
+
+import app.fuel.engine.CalcStep
+import app.fuel.engine.StepId
+import app.fuel.engine.StepUnit
+import app.fuel.engine.WarningCode
+import app.fuel.engine.composition.Nutrient
+import app.fuel.ui.components.InfoBlockVariant
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Règles d'affichage du résultat et du détail du calcul (ticket 065). */
+class ResultScreenModelTest {
+    private fun step(id: StepId) = CalcStep(id, 1.0, StepUnit.GRAMS_PER_HOUR)
+
+    @Test
+    fun `heat and caps are warnings, health risks are safety blocks`() {
+        assertEquals(InfoBlockVariant.Warning, ResultScreenModel.warningVariant(WarningCode.HEAT_STRESS))
+        assertEquals(InfoBlockVariant.Warning, ResultScreenModel.warningVariant(WarningCode.CAPPED_AT_SOFT_CAP))
+        assertEquals(InfoBlockVariant.Warning, ResultScreenModel.warningVariant(WarningCode.WATER_CAPPED_AT_MAX))
+        assertEquals(InfoBlockVariant.Warning, ResultScreenModel.warningVariant(WarningCode.SODIUM_CAPPED_AT_MAX))
+        assertEquals(
+            InfoBlockVariant.Safety,
+            ResultScreenModel.warningVariant(WarningCode.WATER_LIMITED_BY_SWEAT_LOSS)
+        )
+        assertEquals(
+            InfoBlockVariant.Safety,
+            ResultScreenModel.warningVariant(WarningCode.EXPECTED_LOSS_ABOVE_TARGET)
+        )
+    }
+
+    @Test
+    fun `no warning is ever shown as a plain info block`() {
+        WarningCode.entries.forEach {
+            assertTrue(it.name, ResultScreenModel.warningVariant(it) != InfoBlockVariant.Info)
+        }
+    }
+
+    @Test
+    fun `hydration steps are split into water and sodium, engine order kept`() {
+        val carbs = listOf(step(StepId.DURATION), step(StepId.TARGET_PER_HOUR), step(StepId.TOTAL))
+        val hydration = listOf(
+            step(StepId.TEMPERATURE),
+            step(StepId.SWEAT_RATE),
+            step(StepId.WATER_TARGET_PER_HOUR),
+            step(StepId.WATER_TOTAL),
+            step(StepId.SWEAT_SODIUM_CONCENTRATION),
+            step(StepId.SODIUM_NEEDED_PER_HOUR),
+            step(StepId.SODIUM_FLOOR),
+            step(StepId.SODIUM_TARGET_PER_HOUR),
+            step(StepId.SODIUM_TOTAL)
+        )
+
+        val sections = ResultScreenModel.detailSections(carbs, hydration)
+
+        assertEquals(listOf(Nutrient.CARBS, Nutrient.WATER, Nutrient.SODIUM), sections.map { it.nutrient })
+        assertEquals(carbs, sections[0].steps)
+        assertEquals(
+            listOf(StepId.TEMPERATURE, StepId.SWEAT_RATE, StepId.WATER_TARGET_PER_HOUR, StepId.WATER_TOTAL),
+            sections[1].steps.map { it.id }
+        )
+        assertEquals(
+            listOf(
+                StepId.SWEAT_SODIUM_CONCENTRATION,
+                StepId.SODIUM_NEEDED_PER_HOUR,
+                StepId.SODIUM_FLOOR,
+                StepId.SODIUM_TARGET_PER_HOUR,
+                StepId.SODIUM_TOTAL
+            ),
+            sections[2].steps.map { it.id }
+        )
+        // Aucune étape perdue ni dupliquée.
+        assertEquals(carbs.size + hydration.size, sections.sumOf { it.steps.size })
+    }
+
+    @Test
+    fun `empty sections are left out`() {
+        val sections = ResultScreenModel.detailSections(emptyList(), listOf(step(StepId.WATER_TOTAL)))
+        assertEquals(listOf(Nutrient.WATER), sections.map { it.nutrient })
+    }
+
+    @Test
+    fun `real calculation gives three sections with every step`() {
+        val outcome = SessionCalculator().calculate(
+            SessionRequest(
+                sport = app.fuel.data.model.Sport.CYCLING,
+                intensityMode = app.fuel.data.model.IntensityMode.LEVEL,
+                durationMinutes = 150.0,
+                level = app.fuel.engine.IntensityLevel.TEMPO
+            )
+        )
+        val calc = (outcome as SessionOutcome.Success).calculation
+        val sections = ResultScreenModel.detailSections(calc.carbs.steps, calc.hydration.steps)
+        assertEquals(listOf(Nutrient.CARBS, Nutrient.WATER, Nutrient.SODIUM), sections.map { it.nutrient })
+        assertEquals(calc.carbs.steps.size + calc.hydration.steps.size, sections.sumOf { it.steps.size })
+    }
+
+    @Test
+    fun `compose replaces save only once the session is saved and composing is possible`() {
+        assertEquals(ResultPrimaryAction.Compose, ResultScreenModel.primaryAction(SaveStatus.SAVED, canCompose = true))
+        assertEquals(ResultPrimaryAction.Save, ResultScreenModel.primaryAction(SaveStatus.SAVED, canCompose = false))
+        assertEquals(ResultPrimaryAction.Save, ResultScreenModel.primaryAction(SaveStatus.NEW, canCompose = true))
+        assertEquals(ResultPrimaryAction.Save, ResultScreenModel.primaryAction(SaveStatus.CHANGED, canCompose = true))
+    }
+
+    @Test
+    fun `save is enabled only when something is to be saved and nothing is in progress`() {
+        assertTrue(ResultScreenModel.saveEnabled(SaveStatus.NEW, saving = false))
+        assertTrue(ResultScreenModel.saveEnabled(SaveStatus.CHANGED, saving = false))
+        assertFalse(ResultScreenModel.saveEnabled(SaveStatus.SAVED, saving = false))
+        assertFalse(ResultScreenModel.saveEnabled(SaveStatus.NEW, saving = true))
+    }
+}

@@ -1,6 +1,6 @@
 # Ticket 065 — Résultat et détail du calcul (J)
 
-- **Statut** : à faire
+- **Statut** : en revue (developpeur, 02/12/2026), branche `feature/065-resultat-et-detail-du-calcul`
 - **Taille** : M
 - **Dépendances** : 058, 059
 - **Réf.** : ticket 024 ; `docs/design/024-j-specs.md` §3.5, §3.6 ; planche 1 écran 2 ; tickets 010, 019, 022, 023 ; CAL-1 à CAL-3, HYD-1
@@ -29,3 +29,41 @@ Le résultat se lit d'un coup d'œil : un « totem » de trois segments, chaque 
 
 ## Captures et validation du porteur
 Captures avant / après, clair et sombre, 100 % et 200 % : résultat manuel, résultat avec avertissement de chaleur, résultat Intervals.icu, détail du calcul → `docs/captures/065-*.png`. Installation sur le S25 ; accord du porteur noté ici avant le merge.
+
+## Réalisation (developpeur, 02/12/2026)
+
+### Fait
+- **Commit 1, déplacement pur** (`3edaa59`) : `ResultContent`, `DetailContent`, `ValueCard`, `MessageCard`, `StepList` (et `lowerLabelRes`) passent de `NewSessionScreens.kt` à `ResultScreens.kt`, sans changement de comportement. `MessageCard` (encore utilisé par le formulaire) et `BottomAction` (utilisé alors par le résultat) passent de `private` à `internal`. `NewSessionScreens.kt` n'est plus touché ensuite (le 075 en est propriétaire).
+- **Résultat** (`ResultScreens.kt`) : titre `headlineSmall` (nom de la séance Intervals.icu, sinon le sport) et sous-titre (« Vélo · 2 h 30 », ou la durée seule pour une saisie manuelle) ; « totem » `SegmentedGroup` de trois `SegmentedBlock` héros, chacun lu d'un bloc : `NutrientBadge` 92 dp (fleur `Hero`, arche et gemme `Tonal`) avec le besoin par heure et le mot du nutriment, total à droite en `figureLarge` avec unité plus petite (graisse 600, `onSurfaceVariant`, réduction automatique jusqu'à `figureDay`, jamais coupé) et « au total » ; avertissements du moteur en `InfoBlock` (`Warning`, ou `Safety` pour les risques de santé) sous le totem et **au-dessus** du conseil ; « Horaires des prises à recalculer » (023) en `InfoBlock` `Warning` ; conseil « À savoir » (`InfoBlock` `Info` : conditions retenues HYD-1 + « ce sont des estimations ») avec la ligne-lien « Après l'effort et hypothèses » vers le détail ; paire flottante `ActionPair` « Modifier » + « Enregistrer la séance » / « Mettre à jour la séance » / « Séance enregistrée » (désactivé), ou « Modifier » + « Composer le ravito » (`Ravito`) une fois enregistrée. Saisie manuelle enregistrée avec ravito : pastille `StatusPill` « Séance enregistrée ».
+- **À 200 %** : le badge passe en ligne (forme 36 dp, « Glucides — 50 g/h »), le total en dessous (« 125 g au total ») ; la paire s'empile (kit).
+- **Détail du calcul** (lecture seule, sans action en bas) : « Après l'effort » et « Hypothèses retenues » en `InfoBlock` ; une section par nutriment (glucides, eau, sodium) marquée par son badge 36 dp ; étapes en liste segmentée `SegmentedItem` « libellé — valeur », valeur en `figureXSmall` (chiffres tabulaires) alignée à droite, qui passe sous le libellé s'il ne lui reste pas 96 dp ; méthode et version du moteur dessous.
+- **`IntervalsResult.kt`** : bandeaux de source et de météo en bloc connecté (logo Intervals.icu, icône d'info du kit au lieu du caractère « ⓘ ») ; `IntervalsResultActions` remplacé par `ResultActions` (paire du kit) ; « Calcul en cours » : phrase annoncée + `LoadingBlock` (blocs fantômes) au lieu de la barre linéaire. `IntervalsIncompleteNotice` (affiché dans le formulaire) inchangé.
+- **Logique pure** `ResultScreenModel` (testée en JVM) : variante d'un avertissement, répartition des étapes « eau et sodium » en deux sections, action principale, bouton d'enregistrement actif.
+- **Kit** (petites modifications + tests, `KitResultAdditionsTest`) : `SubScreen(floatingAction = …)` branche `FloatingBottomAction` (dégradé, élévation, contenu arrêté au-dessus de l'action, pas de double marge clavier, message éphémère au-dessus de l'action) ; `SegmentedBlock` (surface libre d'un groupe connecté) ; `NutrientBadge(showName = false)` (forme seule quand le mot est écrit à côté). **À signaler** : d'autres tickets d'écran (066, 069, 072, 074, 075, 077) auront besoin de `SubScreen` + `FloatingBottomAction` ; ils peuvent réutiliser `floatingAction` (le premier mergé gagne).
+- Hors périmètre, à signaler : commit `3e5bcf5` corrigeait `KitCatalog.kt` (icône `ic_session` supprimée au 062) ; remplacé par le correctif de la branche d'intégration (`803f48a`) lors de la fusion, le fichier est identique à `integration/024-etape2`.
+
+### Libellés renommés (tests mis à jour dans cette PR)
+| Avant | Après | Tests |
+|---|---|---|
+| « 35 g/h » (`result_per_hour_g`, un seul texte) | chiffre « 35 » et unité « g/h » séparés dans la forme, segment lu d'un bloc avec « Glucides » | `NewSessionFlowTest` |
+| « Comment c'est calculé » (`result_how`, bouton) | lien « Après l'effort et hypothèses » (`result_j_more`) ; le titre de l'écran de détail reste « Comment c'est calculé » | `NewSessionFlowTest` |
+| « • Forte chaleur… » (puce dans une carte) | texte du moteur inchangé, sans puce, dans un `InfoBlock` | `NewSessionFlowTest` |
+| « ⓘ Météo inconnue… » | même phrase, icône d'info à la place du caractère | `IntervalsDirectResultTest` |
+| « Modifier les paramètres » / « Modifier la séance » (`result_edit_parameters`, `session_edit`) | « Modifier » (`result_j_edit`), même action | `IntervalsDirectResultTest`, `SessionEditScreenTest` |
+
+Les chaînes `result_edit_parameters`, `session_edit`, `result_how`, `result_per_hour_*`, `result_total_*`, `result_assumptions`, `detail_hydration` restent dans `strings*.xml` (`session_edit` sert à l'accueil) ; les inutilisées seront nettoyées au 080. Aucun test retiré.
+
+### Hypothèses (à valider par le PO / le porteur)
+1. Avertissements en `Safety` (corail) : eau limitée par la sueur (hyponatrémie) et perte de poids au-delà du toléré ; tous les autres en `Warning` (jaune). Textes de santé inchangés.
+2. « Après l'effort » (récupération) et les hypothèses quittent le résultat pour le détail, suivant la planche (lien « Après l'effort et hypothèses ») ; le conseil du résultat reprend les conditions retenues et la phrase « Ce sont des estimations… » (pas de nouveau conseil métier inventé).
+3. Une seule étape de navigation « détail » existe (ViewModel inchangé) : le lien ouvre l'écran « Comment c'est calculé », qui commence par « Après l'effort » et « Hypothèses retenues ».
+4. Saisie manuelle : le titre est le sport (pas de nom de séance) ; « Modifier » ramène au formulaire comme le retour.
+
+### Comment tester
+- `./gradlew :app:testDebugUnitTest --tests "app.fuel.feature.session.ResultScreen*" --tests "app.fuel.ui.components.KitResultAdditionsTest"` : CA1 (360 × 780, segments au-dessus de l'action, avec Intervals.icu et chaleur), CA2 (taille de l'unité), CA3 (ordre totem → avertissement → conseil), CA4 (présentation en ligne à 200 %), CA5 (valeurs alignées à droite, dans l'écran à 200 %), CA6 (actions).
+- Parcours existants : `NewSessionFlowTest`, `IntervalsDirectResultTest`, `SessionEditScreenTest`, `Calculating*Test`, `ThemeJTextOverflowQaTest` (résultat à 200 %).
+- Captures : `FUEL_CAPTURES_DIR=<chemin absolu>/docs/captures FUEL_CAPTURES_SUFFIX=apres ./gradlew :app:testDebugUnitTest --tests "app.fuel.feature.session.ResultCaptureTest"` → `docs/captures/065-{resultat,resultat-chaleur,resultat-enregistre,resultat-intervals,detail}-{clair,sombre,clair-200,sombre-200}-{avant,apres}.png` (40 fichiers, 360 × 780 dp).
+- Sur le S25 : nouvelle séance → Calculer (résultat, « Modifier », « Enregistrer la séance », lien vers le détail) ; séance de l'accueil Intervals.icu ; séance enregistrée → « Composer le ravito » ; à 33 °C, avertissement de chaleur au-dessus du conseil.
+
+### Accord du porteur
+À recueillir après installation sur le S25.

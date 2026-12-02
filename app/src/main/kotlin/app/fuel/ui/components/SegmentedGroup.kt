@@ -150,6 +150,20 @@ internal fun SegmentSurface(
 }
 
 /**
+ * Surface libre d'un groupe connecté (ticket 065) : même forme, fond et profondeur que [SegmentedItem], contenu fourni
+ * par l'écran quand la ligne titre / sous-titre ne suffit pas (segment du « totem » du résultat). Non cliquable.
+ */
+@Composable
+fun SegmentedBlock(
+    position: SegmentPosition,
+    modifier: Modifier = Modifier,
+    hero: Boolean = false,
+    content: @Composable () -> Unit
+) {
+    SegmentSurface(position = position, modifier = modifier, hero = hero, content = content)
+}
+
+/**
  * Dégradé du bloc héros en sombre (§1.6, `#1F252A` → `#15191D`), approché par les surfaces du thème : barre flottante
  * en haut, carte en bas (hypothèse : pas de jeton dédié).
  */

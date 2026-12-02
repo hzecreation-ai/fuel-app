@@ -258,8 +258,8 @@ class IntervalsDirectResultTest {
 
         // Jour et heure affichés dans le fuseau du téléphone : seul le début du bandeau est vérifié.
         composeRule.onNodeWithText("Depuis Intervals.icu · Sortie longue Z2 · ", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("ⓘ " + text(R.string.result_weather_unknown, "20", "50")).assertExists()
-        composeRule.onNodeWithText(text(R.string.result_edit_parameters)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.result_weather_unknown, "20", "50")).assertExists()
+        composeRule.onNodeWithText(text(R.string.result_j_edit)).assertIsDisplayed()
 
         composeRule.onNodeWithText(text(R.string.result_save)).performClick()
         composeRule.waitUntil(5_000) { vm.state.value.saveStatus == SaveStatus.SAVED }
