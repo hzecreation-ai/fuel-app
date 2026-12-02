@@ -43,7 +43,9 @@ internal fun SessionEditDialogs(
                     confirmText = stringResource(R.string.session_schedule_reset_confirm),
                     onConfirm = onConfirmReset,
                     dismissText = stringResource(R.string.session_edit_cancel),
-                    onDismiss = onDismissReset
+                    onDismiss = onDismissReset,
+                    // BUG-163 : les horaires retouchés à la main sont remplacés sans retour.
+                    destructive = true
                 )
             }
         )

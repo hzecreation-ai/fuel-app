@@ -161,7 +161,9 @@ fun FuelingContent(
                         onSave()
                     },
                     dismissText = stringResource(R.string.fueling_cancel),
-                    onDismiss = { confirmSchedule = false }
+                    onDismiss = { confirmSchedule = false },
+                    // BUG-163 : les horaires retouchés à la main sont remplacés sans retour.
+                    destructive = true
                 )
             }
         )

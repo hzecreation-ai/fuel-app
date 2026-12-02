@@ -164,7 +164,9 @@ private fun ScheduleResetDialog(actions: ReplanActions) {
                 confirmText = stringResource(R.string.replan_reset_confirm),
                 onConfirm = actions.onConfirmScheduleReset,
                 dismissText = stringResource(R.string.replan_reset_cancel),
-                onDismiss = actions.onDismissScheduleReset
+                onDismiss = actions.onDismissScheduleReset,
+                // BUG-163 : les horaires retouchés à la main sont remplacés sans retour.
+                destructive = true
             )
         }
     )

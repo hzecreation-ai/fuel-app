@@ -271,7 +271,9 @@ fun ScheduleContent(state: ScheduleUiState, actions: ScheduleActions) {
                 confirmRegenerate = false
                 regenerate()
             },
-            onDismiss = { confirmRegenerate = false }
+            onDismiss = { confirmRegenerate = false },
+            // BUG-163 : les horaires retouchés à la main sont remplacés sans retour.
+            danger = true
         )
     }
 

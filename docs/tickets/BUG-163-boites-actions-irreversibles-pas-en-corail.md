@@ -1,6 +1,6 @@
 # BUG-163 — Boîtes : « Annuler la séance » et les recalculs qui écrasent des horaires retouchés ne sont pas en corail
 
-- **Statut** : ouvert, décision du PO attendue (constaté en revue + QA du ticket 080, PR #113, 02/12/2026)
+- **Statut** : corrigé (constaté en revue + QA du ticket 080, PR #113, 02/12/2026 ; décision du porteur le 02/12/2026)
 - **Gravité** : mineure (aucune action perdue ni déclenchée par erreur : chaque action garde sa boîte de confirmation ; seule la couleur ne suit pas la règle annoncée)
 - **Lié à** : 080 (hypothèse 1, `DialogButtons`), BUG-152, BUG-112, 068 / BUG-155 (annuler une séance démarrée), 070 (horaires), `docs/tests.md` §78
 
@@ -28,3 +28,14 @@ Une règle unique et lisible : toute action qui efface ou remplace des données 
 
 ## Piste
 Décision du PO (métier : la séance annulée « redevient prévue », les horaires recalculés sont un plan, pas une saisie — on peut juger que ce n'est pas une perte). Si corail : `destructive = true` sur ces appels de `DialogButtons` (une ligne chacun) ; ajouter les paires dans `DialogButtonsAllDialogsQaTest.pairs` avec `danger = true`.
+
+## Décision du porteur (02/12/2026)
+Règle unique : toute action qui efface ou remplace des données sans retour est écrite en corail. Les quatre actions du constat passent donc en corail. Les boîtes « Quitter sans enregistrer » restent de même poids (BUG-112), inchangées.
+
+## Correction
+- `destructive = true` sur les appels de `DialogButtons` : « Annuler la séance » (`LiveSessionScreen.kt`, `CancelDialog`), « Enregistrer et recalculer » (`FuelingScreens.kt`), « Mettre à jour » (`SessionEditScreens.kt`, `ReplanPanel.kt`) ; `danger = true` sur la `ConfirmDialog` de « Recalculer » (`ScheduleScreens.kt`, qui le transmet à `DialogButtons`).
+- `DialogButtonsAllDialogsQaTest.pairs` : les cinq paires correspondantes passent à `danger = true` (le test vérifie le corail et l'absence d'encre d'accent, en clair et en sombre, police à 200 %).
+
+## Comment tester
+- `./gradlew :app:testDebugUnitTest --tests "app.fuel.ui.components.DialogButtonsAllDialogsQaTest"`.
+- À la main : reprendre les étapes 1 et 2 ; « Annuler la séance » et « Recalculer » s'affichent en corail, « Continuer » et « Annuler » en encre d'accent.
