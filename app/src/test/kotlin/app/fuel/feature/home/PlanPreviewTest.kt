@@ -87,6 +87,17 @@ class PlanPreviewTest {
         assertEquals(PlanQuantity.Millilitres(267), items[1].badge)
     }
 
+    @Test
+    fun `081 chip figures are French, to the hundredth, thousands never broken`() {
+        assertEquals("4", PlanPreviews.unitsFigure(4.0))
+        assertEquals("0,5", PlanPreviews.unitsFigure(0.5))
+        assertEquals("1,25", PlanPreviews.unitsFigure(1.25))
+        assertEquals("0,33", PlanPreviews.unitsFigure(1.0 / 3))
+        assertEquals("750", PlanPreviews.millilitresFigure(750))
+        // Milliers séparés par une espace insécable normale (U+00A0), pas l'espace fine du format français.
+        assertEquals("1 500", PlanPreviews.millilitresFigure(1_500))
+    }
+
     /** Icônes de 40 dp sauf indication, espaces de 8 dp, « +N » de 40 dp. */
     private fun fit(widths: List<Int>, total: Int, maxWidth: Int) =
         PlanPreviews.fittingCount(widths, total, spacing = 8, moreWidth = 40, maxWidth = maxWidth)

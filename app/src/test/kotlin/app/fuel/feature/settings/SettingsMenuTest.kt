@@ -12,12 +12,40 @@ import org.junit.Test
 /** Ticket 078 : règles pures du menu des réglages, de l'état des rappels et du masque de l'identifiant athlète. */
 class SettingsMenuTest {
     @Test
-    fun `every entry appears exactly once, in three themes`() {
+    fun `every entry appears exactly once, in four themes`() {
         val entries = SettingsMenu.groups.flatMap { it.entries }
         assertEquals(SettingsEntry.entries.toList(), entries.sortedBy { it.ordinal })
         assertEquals(entries.size, entries.toSet().size)
-        assertEquals(3, SettingsMenu.groups.size)
+        // Ticket 081 : « Affichage » s'ajoute aux trois thèmes du 078.
+        assertEquals(4, SettingsMenu.groups.size)
         assertTrue(SettingsMenu.groups.all { it.entries.isNotEmpty() })
+    }
+
+    @Test
+    fun `081 display theme sits between sessions and data, with the plan products switch`() {
+        assertEquals(
+            listOf(
+                R.string.settings_section_profile,
+                R.string.settings_section_connections,
+                R.string.settings_section_display,
+                R.string.settings_section_app
+            ),
+            SettingsMenu.groups.map { it.title }
+        )
+        assertEquals(listOf(SettingsEntry.PlanProducts), SettingsMenu.groups[2].entries)
+        assertEquals(listOf(SettingsEntry.PlanProducts), SettingsEntry.entries.filter { it.isToggle })
+        assertFalse(SettingsEntry.PlanProducts.opensScreen)
+    }
+
+    @Test
+    fun `081 the switch is off by default and until the profile is read`() {
+        assertFalse(SettingsMenu.checked(SettingsEntry.PlanProducts, SettingsMenuValues()))
+        assertFalse(SettingsMenu.checked(SettingsEntry.PlanProducts, SettingsMenuValues(showPlanProducts = false)))
+        assertTrue(SettingsMenu.checked(SettingsEntry.PlanProducts, SettingsMenuValues(showPlanProducts = true)))
+        // Les autres lignes n'ont pas d'interrupteur.
+        assertFalse(SettingsMenu.checked(SettingsEntry.Profile, SettingsMenuValues(showPlanProducts = true)))
+        // Pas de pastille de valeur : l'interrupteur dit l'état.
+        assertNull(SettingsMenu.value(SettingsEntry.PlanProducts, SettingsMenuValues(showPlanProducts = true)))
     }
 
     @Test
@@ -43,7 +71,11 @@ class SettingsMenuTest {
 
     @Test
     fun `only units is an information line, without chevron`() {
-        assertEquals(listOf(SettingsEntry.Units), SettingsEntry.entries.filterNot { it.opensScreen })
+        // Ticket 081 : la ligne à interrupteur n'ouvre pas d'écran non plus, mais elle n'est pas une information.
+        assertEquals(
+            listOf(SettingsEntry.Units),
+            SettingsEntry.entries.filterNot { it.opensScreen || it.isToggle }
+        )
     }
 
     @Test

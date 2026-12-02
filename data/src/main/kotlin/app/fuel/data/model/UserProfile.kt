@@ -11,6 +11,8 @@ package app.fuel.data.model
  * est dans le coffre à secrets (ticket 018), jamais ici.
  * @property hydrationRhythmMin rythme de la piste hydratation par défaut des séances (ticket 028).
  * @property sipRemindersEnabled option « gorgées » des rappels (toutes les N min), désactivée par défaut (ticket 028).
+ * @property showPlanProducts réglage d'affichage (ticket 081) : produits du plan de ravito montrés sur les séances
+ *   planifiées de l'accueil ; désactivé par défaut (liste épurée de la direction J).
  */
 data class UserProfile(
     val mainSport: Sport? = null,
@@ -23,7 +25,8 @@ data class UserProfile(
     val intervalsAthleteId: String? = null,
     val units: Units = Units.METRIC,
     val hydrationRhythmMin: Int = DEFAULT_HYDRATION_RHYTHM_MIN,
-    val sipRemindersEnabled: Boolean = false
+    val sipRemindersEnabled: Boolean = false,
+    val showPlanProducts: Boolean = false
 ) {
     companion object {
         const val DEFAULT_REMINDER_INTERVAL_MIN: Int = 20

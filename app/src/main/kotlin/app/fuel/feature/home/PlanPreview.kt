@@ -4,11 +4,13 @@ import app.fuel.data.db.entity.SessionItemEntity
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.feature.fueling.FuelingPlanOps
 import app.fuel.feature.fueling.PlanItem
+import app.fuel.feature.session.SessionFormat
+import app.fuel.ui.components.NutrientKit
 
 /**
  * Produit du plan de ravito d'une séance prévue (ticket 031, CA1). Ticket 064 : la rangée d'icônes de l'ancienne
- * carte a disparu avec la liste J (pastille d'étape à la place) ; regroupement gardé pour [PlannedSession.plan]
- * (à revoir au 080).
+ * carte a disparu avec la liste J (pastille d'étape à la place). Ticket 081 : de retour en pastilles
+ * ([PlanProductsRow]) derrière le réglage « Afficher les produits du ravito sur les séances planifiées ».
  *
  * @property key clé du produit dans le plan (`p<id>` ou `s<id>`, cf. [PlanItem.key]) : deux éléments de même clé
  * sont regroupés.
@@ -55,6 +57,12 @@ object PlanPreviews {
         }
         return FuelingPlanOps.fromSession(readable).map { PlanPreviewItem(it.key, it.snapshot, it.quantity) }
     }
+
+    /** Nombre d'unités d'une pastille, au centième comme l'écran de composition : « 4 », « 0,5 », « 1,25 ». */
+    fun unitsFigure(count: Double): String = SessionFormat.number(count, 2)
+
+    /** Volume d'une boisson en mL, milliers séparés par une espace insécable normale (« 1 500 », jamais coupé). */
+    fun millilitresFigure(ml: Long): String = NutrientKit.widenThousands(SessionFormat.number(ml.toDouble()))
 
     /** Au plus [max] icônes ; le reste est compté dans [PlanPreview.hidden]. */
     fun preview(items: List<PlanPreviewItem>, max: Int = MAX_ICONS): PlanPreview = if (items.size <= max) {

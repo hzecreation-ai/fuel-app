@@ -199,6 +199,7 @@ fun MainScaffold() {
                     composable(destination.route) {
                         RootScreen {
                             if (destination == TopLevelDestination.SETTINGS) {
+                                val container = appContainer()
                                 SettingsScreen(
                                     onOpenProfile = { navController.navigate(SETTINGS_PROFILE_ROUTE) },
                                     onOpenIntervals = { navController.navigate(SETTINGS_INTERVALS_ROUTE) },
@@ -207,9 +208,20 @@ fun MainScaffold() {
                                     onOpenWatchHelp = { navController.navigate(SETTINGS_WATCH_ROUTE) },
                                     onOpenData = { navController.navigate(SETTINGS_DATA_ROUTE) },
                                     onOpenMethod = { navController.navigate(SETTINGS_METHOD_ROUTE) },
-                                    // Ticket 078 : valeurs actuelles du menu (Intervals.icu, rappels).
-                                    values = appContainer().let {
-                                        rememberSettingsMenuValues(it.data.intervalsAccount, it.liveSession.scheduler)
+                                    // Ticket 078 : valeurs actuelles du menu (Intervals.icu, rappels) ; 081 : affichage.
+                                    values = rememberSettingsMenuValues(
+                                        container.data.intervalsAccount,
+                                        container.liveSession.scheduler,
+                                        container.data.profileRepository
+                                    ),
+                                    // Ticket 081 : écrit dans le DataStore du profil, hors de la portée de l'écran
+                                    // (quitter l'onglet juste après l'appui n'annule pas l'écriture).
+                                    onShowPlanProductsChange = { enabled ->
+                                        container.appScope.launch(CoroutineName("plan-products-setting")) {
+                                            container.data.profileRepository.update {
+                                                it.copy(showPlanProducts = enabled)
+                                            }
+                                        }
                                     }
                                 )
                             } else if (destination == TopLevelDestination.HOME) {
@@ -219,6 +231,8 @@ fun MainScaffold() {
                                 val active by home.active.collectAsStateWithLifecycle()
                                 val upcoming by home.upcoming.collectAsStateWithLifecycle()
                                 val agenda by home.agenda.collectAsStateWithLifecycle()
+                                // Ticket 081 : produits du ravito sur les séances planifiées (réglage, sans redémarrer).
+                                val showPlanProducts by home.showPlanProducts.collectAsStateWithLifecycle()
                                 // Ticket 082 : onglet de « Mes séances » mémorisé (préférence locale).
                                 val tabs = rememberHomeTabPreference()
                                 var tab by rememberSaveable { mutableStateOf(tabs.read()) }
@@ -229,6 +243,7 @@ fun MainScaffold() {
                                 HomeScreen(
                                     upcoming = upcoming,
                                     agenda = agenda,
+                                    showPlanProducts = showPlanProducts,
                                     tab = tab,
                                     onTabChange = { chosen ->
                                         tab = chosen

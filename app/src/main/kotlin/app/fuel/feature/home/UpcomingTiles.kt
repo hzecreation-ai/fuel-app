@@ -289,7 +289,8 @@ internal data class AppRowActions(
  * Ligne d'une séance prévue de l'appli (ticket 064, remplace la carte des tickets 031 et 047) : jour, nom (2 lignes au
  * plus), sport, heure, durée, origine, pastille de l'étape à faire (« À composer » ambre, « Horaires à caler »,
  * « Horaires à recalculer »), « Démarrer » si elle est prête (040), menu « ⋮ », puis le profil d'intensité de son
- * événement Intervals.icu ([segments], BUG-137 : comme une ligne Intervals.icu ; rien sans étapes).
+ * événement Intervals.icu ([segments], BUG-137 : comme une ligne Intervals.icu ; rien sans étapes). Ticket 081 : si
+ * [showPlanProducts], les produits de son plan de ravito ([PlanProductsRow]) sous la pastille d'étape.
  */
 @Composable
 internal fun AppRow(
@@ -297,7 +298,8 @@ internal fun AppRow(
     position: SegmentPosition,
     actions: AppRowActions,
     today: LocalDate,
-    segments: List<WorkoutSegment> = emptyList()
+    segments: List<WorkoutSegment> = emptyList(),
+    showPlanProducts: Boolean = false
 ) {
     val palette = LocalFuelPalette.current
     val item = row.planned
@@ -374,6 +376,10 @@ internal fun AppRow(
         )
         if (pill != null && pillText != null) {
             StatusPill(pill.first, pillText, Modifier.padding(top = FuelDimens.targetGap))
+        }
+        // Ticket 081 : produits du plan sous le nom et la pastille d'étape, si le réglage est activé (CA3 à CA5).
+        if (showPlanProducts && item.plan.isNotEmpty()) {
+            PlanProductsRow(item.plan, Modifier.padding(top = FuelDimens.targetGap))
         }
         if (segments.isNotEmpty()) {
             WorkoutChart(

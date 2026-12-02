@@ -141,6 +141,40 @@ class BackupFormatTest {
     }
 
     @Test
+    fun `plan products setting is exported and imported, off when the file predates it (ticket 081)`() {
+        val on = BackupCodec.encode(profile.copy(showPlanProducts = true), content(), schema, 1_234L)
+        assertTrue(on.contains("\"showPlanProducts\": true"))
+        assertTrue(valid(on).profile.applyTo(UserProfile()).showPlanProducts)
+
+        val off = BackupCodec.encode(profile, content(), schema, 1_234L)
+        assertFalse(valid(off).profile.applyTo(UserProfile(showPlanProducts = true)).showPlanProducts)
+
+        // Fichier d'avant le 081 : la clé manque, le réglage revient à « désactivé ».
+        val older = edit(on) { root ->
+            root["profile"] = JsonObject(root.getValue("profile").jsonObject - "showPlanProducts")
+        }
+        assertFalse(older.contains("showPlanProducts"))
+        assertFalse(valid(older).profile.applyTo(UserProfile(showPlanProducts = true)).showPlanProducts)
+    }
+
+    @Test
+    fun `QA 081 a file from a newer app with an unknown profile setting still imports (no version change)`() {
+        // Le 081 ajoute une clé au profil sans changer de version : une version plus ancienne doit ignorer les clés
+        // qu'elle ne connaît pas (BackupJson.ignoreUnknownKeys, depuis le 017). Simulé ici par une clé future.
+        val newer = edit(BackupCodec.encode(profile.copy(showPlanProducts = true), content(), schema, 1_234L)) { root ->
+            root["profile"] = JsonObject(
+                root.getValue("profile").jsonObject + ("futureDisplaySetting" to JsonPrimitive(true))
+            )
+        }
+        val parsed = valid(newer)
+        assertTrue(parsed.profile.applyTo(UserProfile()).showPlanProducts)
+        assertEquals(
+            JsonPrimitive(BACKUP_FORMAT_VERSION),
+            Json.parseToJsonElement(newer).jsonObject["formatVersion"]
+        )
+    }
+
+    @Test
     fun `the schema version written matches the latest exported Room schema`() {
         val schemas = File("schemas/app.fuel.data.db.FuelDatabase").listFiles().orEmpty()
             .mapNotNull { it.nameWithoutExtension.toIntOrNull() }

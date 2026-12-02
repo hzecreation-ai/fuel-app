@@ -8,19 +8,30 @@ import app.fuel.ui.components.StatusPillState
 
 /**
  * Entrées du menu des réglages (ticket 078) : titre, résumé, icône au trait. [opensScreen] faux : ligne
- * d'information sans chevron ni appui (« Unités », métrique seul au MVP, PRO-4).
+ * d'information sans chevron ni appui (« Unités », métrique seul au MVP, PRO-4), ou ligne à interrupteur
+ * ([isToggle], ticket 081) : l'appui sur la ligne bascule le réglage.
  */
 enum class SettingsEntry(
     @StringRes val title: Int,
     @StringRes val summary: Int,
     @DrawableRes val icon: Int,
-    val opensScreen: Boolean = true
+    val opensScreen: Boolean = true,
+    val isToggle: Boolean = false
 ) {
     Profile(R.string.settings_profile, R.string.settings_profile_summary, R.drawable.ic_settings_profile),
     Units(R.string.settings_units, R.string.settings_units_summary, R.drawable.ic_settings_units, opensScreen = false),
     Intervals(R.string.settings_intervals, R.string.settings_intervals_summary, R.drawable.ic_settings_connection),
     Reminders(R.string.settings_reminders, R.string.settings_reminders_summary, R.drawable.ic_settings_reminders),
     WatchHelp(R.string.settings_watch_help, R.string.settings_watch_help_summary, R.drawable.ic_settings_watch),
+
+    /** Ticket 081 : produits du ravito sur les séances planifiées de l'accueil (désactivé par défaut). */
+    PlanProducts(
+        R.string.settings_plan_products,
+        R.string.settings_plan_products_summary,
+        R.drawable.ic_settings_display,
+        opensScreen = false,
+        isToggle = true
+    ),
     Data(R.string.settings_data, R.string.settings_data_summary, R.drawable.ic_settings_data),
     Method(R.string.settings_method, R.string.settings_method_summary, R.drawable.ic_settings_method),
     About(R.string.settings_about, R.string.settings_about_summary, R.drawable.ic_kit_info)
@@ -34,16 +45,20 @@ data class SettingsValue(val state: StatusPillState, @StringRes val label: Int)
 
 /**
  * Valeurs actuelles connues du menu. `null` : inconnue (pas encore lue, ou écran affiché sans données, ex. tests) ⇒
- * pas de pastille, le résumé seul.
+ * pas de pastille, le résumé seul. [showPlanProducts] : état de l'interrupteur du ticket 081 (`null` : pas encore lu,
+ * interrupteur montré désactivé).
  */
-data class SettingsMenuValues(val intervalsConnected: Boolean? = null, val reminders: ReminderHealth? = null)
+data class SettingsMenuValues(
+    val intervalsConnected: Boolean? = null,
+    val reminders: ReminderHealth? = null,
+    val showPlanProducts: Boolean? = null
+)
 
 /** Règles pures du menu des réglages, testées en JVM. */
 object SettingsMenu {
     /**
-     * Thèmes dans l'ordre d'affichage. **Ticket 081** : la section « Affichage » (interrupteur « Afficher les
-     * produits du ravito sur les séances planifiées ») s'insère entre « Séances et rappels » et « Tes données et
-     * l'appli » : un `SettingsGroup` de plus ici, et une entrée à interrupteur dans `SettingsScreen`.
+     * Thèmes dans l'ordre d'affichage. Ticket 081 : « Affichage » (interrupteur « Afficher les produits du ravito sur
+     * les séances planifiées ») entre « Séances et rappels » et « Tes données et l'appli ».
      */
     val groups: List<SettingsGroup> = listOf(
         SettingsGroup(R.string.settings_section_profile, listOf(SettingsEntry.Profile, SettingsEntry.Units)),
@@ -51,6 +66,7 @@ object SettingsMenu {
             R.string.settings_section_connections,
             listOf(SettingsEntry.Intervals, SettingsEntry.Reminders, SettingsEntry.WatchHelp)
         ),
+        SettingsGroup(R.string.settings_section_display, listOf(SettingsEntry.PlanProducts)),
         SettingsGroup(
             R.string.settings_section_app,
             listOf(SettingsEntry.Data, SettingsEntry.Method, SettingsEntry.About)
@@ -60,6 +76,12 @@ object SettingsMenu {
     /** Place de chaque entrée dans son groupe connecté (coins extérieurs en tête et en fin de groupe). */
     fun positions(group: SettingsGroup): List<Pair<SettingsEntry, SegmentPosition>> =
         group.entries.mapIndexed { index, entry -> entry to SegmentPosition.of(index, group.entries.size) }
+
+    /** État de l'interrupteur de [entry] (ticket 081) ; faux pour une ligne sans interrupteur ou une valeur pas lue. */
+    fun checked(entry: SettingsEntry, values: SettingsMenuValues): Boolean = when (entry) {
+        SettingsEntry.PlanProducts -> values.showPlanProducts == true
+        else -> false
+    }
 
     /** Valeur actuelle à montrer pour [entry], ou `null` (résumé seul). */
     fun value(entry: SettingsEntry, values: SettingsMenuValues): SettingsValue? = when (entry) {
