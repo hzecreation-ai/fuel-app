@@ -2,18 +2,12 @@ package app.fuel.feature.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,10 +20,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -39,7 +35,22 @@ import app.fuel.data.secrets.IntervalsCredentials
 import app.fuel.feature.session.IntervalsError
 import app.fuel.network.common.NetworkError
 import app.fuel.network.common.NetworkResult
+import app.fuel.ui.components.ErrorBanner
+import app.fuel.ui.components.FuelButton
+import app.fuel.ui.components.FuelButtonSize
+import app.fuel.ui.components.FuelButtonVariant
+import app.fuel.ui.components.FuelTextField
+import app.fuel.ui.components.InfoBlock
+import app.fuel.ui.components.InfoBlockVariant
+import app.fuel.ui.components.SectionHeader
+import app.fuel.ui.components.SegmentPosition
+import app.fuel.ui.components.SegmentedBlock
+import app.fuel.ui.components.SegmentedGroup
+import app.fuel.ui.components.StatusPill
+import app.fuel.ui.components.StatusPillState
 import app.fuel.ui.components.SubScreen
+import app.fuel.ui.theme.FuelDimens
+import app.fuel.ui.theme.LocalFuelPalette
 import java.time.Clock
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
@@ -212,6 +223,12 @@ fun IntervalsSettingsRoute(viewModel: IntervalsSettingsViewModel, onBack: () -> 
     )
 }
 
+/**
+ * Réglages > Intervals.icu, sans état (ticket 018, habillé au 078) : compte connecté (pastille, « Tester la
+ * connexion » qui passe en chargement, « Déconnecter » en `Danger` avec confirmation), champs habillés pour saisir ou
+ * remplacer la clé, résultat du dernier test (pastille verte si réussi, bandeau d'erreur avec la cause sinon). Ni la
+ * clé ni l'identifiant athlète ne s'affichent en clair (CA1 du 078).
+ */
 @Composable
 fun IntervalsSettingsContent(
     state: IntervalsSettingsState,
@@ -226,62 +243,67 @@ fun IntervalsSettingsContent(
     // Clé : `remember` (pas `rememberSaveable`) — jamais écrite dans l'état sauvegardé de l'activité.
     var apiKey by remember { mutableStateOf("") }
     var confirmDisconnect by remember { mutableStateOf(false) }
+    // Bouton à mettre en chargement pendant le test : celui sur lequel on a appuyé.
+    var savedTest by remember { mutableStateOf(false) }
     val testing = state.status == IntervalsStatus.Testing
     SubScreen(titleRes = R.string.intervals_settings_title, onBack = onBack) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.intervals_settings_intro), style = MaterialTheme.typography.bodyMedium)
+        Column(
+            verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
+            modifier = Modifier.padding(vertical = FuelDimens.blockGap)
+        ) {
+            Text(stringResource(R.string.intervals_settings_intro), style = MaterialTheme.typography.bodyLarge)
             if (state.wasReset) {
-                Text(stringResource(R.string.intervals_settings_reset), color = MaterialTheme.colorScheme.error)
+                InfoBlock(variant = InfoBlockVariant.Warning, text = stringResource(R.string.intervals_settings_reset))
             }
             if (state.connected) {
-                val connectedText =
-                    if (state.rejected) R.string.intervals_settings_rejected else R.string.intervals_settings_connected
-                Text(
-                    stringResource(connectedText, state.athleteId ?: "0"),
-                    fontWeight = FontWeight.SemiBold
+                ConnectedAccount(
+                    state = state,
+                    testing = testing && savedTest,
+                    enabled = !testing,
+                    onTest = {
+                        savedTest = true
+                        onTest()
+                    },
+                    onDisconnect = { confirmDisconnect = true }
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onTest, enabled = !testing, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.intervals_settings_test))
-                    }
-                    OutlinedButton(onClick = { confirmDisconnect = true }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.intervals_settings_disconnect))
-                    }
-                }
-                Text(stringResource(R.string.intervals_settings_replace), style = MaterialTheme.typography.titleSmall)
+                SectionHeader(R.string.intervals_settings_replace)
             }
-            OutlinedTextField(
+            FuelTextField(
                 value = athleteId,
                 onValueChange = { athleteId = it },
-                label = { Text(stringResource(R.string.intervals_settings_athlete)) },
-                supportingText = { Text(stringResource(R.string.intervals_settings_athlete_help)) },
-                singleLine = true,
+                label = stringResource(R.string.intervals_settings_athlete),
+                supportingText = stringResource(R.string.intervals_settings_athlete_help),
+                // L'identifiant enregistré reste masqué ; ce que l'on tape à la place s'affiche normalement.
+                visualTransformation = if (athleteId == state.athleteId) AthleteIdMask else VisualTransformation.None,
+                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
                 modifier = Modifier.fillMaxWidth()
             )
-            OutlinedTextField(
+            FuelTextField(
                 value = apiKey,
                 onValueChange = { apiKey = it },
-                label = { Text(stringResource(R.string.intervals_settings_key)) },
-                supportingText = { Text(stringResource(R.string.intervals_settings_key_help)) },
-                singleLine = true,
+                label = stringResource(R.string.intervals_settings_key),
+                supportingText = stringResource(R.string.intervals_settings_key_help),
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
                 modifier = Modifier.fillMaxWidth()
             )
-            Button(
+            FuelButton(
+                text = stringResource(R.string.intervals_settings_save),
                 onClick = {
+                    savedTest = false
                     onSave(athleteId, apiKey)
                     apiKey = ""
                 },
                 enabled = !testing && apiKey.isNotBlank(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-            ) {
-                Text(stringResource(R.string.intervals_settings_save))
-            }
-            StatusText(state.status)
-            Text(stringResource(R.string.intervals_settings_privacy), style = MaterialTheme.typography.bodySmall)
+                loading = testing && !savedTest,
+                modifier = Modifier.fillMaxWidth()
+            )
+            StatusMessage(state.status)
+            Text(
+                stringResource(R.string.intervals_settings_privacy),
+                style = MaterialTheme.typography.bodyMedium,
+                color = LocalFuelPalette.current.onSurfaceVariant
+            )
         }
     }
     if (confirmDisconnect) {
@@ -290,47 +312,142 @@ fun IntervalsSettingsContent(
             title = { Text(stringResource(R.string.intervals_settings_disconnect_title)) },
             text = { Text(stringResource(R.string.intervals_settings_disconnect_text)) },
             confirmButton = {
-                TextButton(onClick = {
-                    confirmDisconnect = false
-                    onDisconnect()
-                }) { Text(stringResource(R.string.intervals_settings_disconnect)) }
+                FuelButton(
+                    text = stringResource(R.string.intervals_settings_disconnect),
+                    onClick = {
+                        confirmDisconnect = false
+                        onDisconnect()
+                    },
+                    variant = FuelButtonVariant.Danger,
+                    size = FuelButtonSize.Medium
+                )
             },
             dismissButton = {
-                TextButton(onClick = {
-                    confirmDisconnect = false
-                }) { Text(stringResource(R.string.profile_unsaved_cancel)) }
+                FuelButton(
+                    text = stringResource(R.string.profile_unsaved_cancel),
+                    onClick = { confirmDisconnect = false },
+                    variant = FuelButtonVariant.Text,
+                    size = FuelButtonSize.Medium
+                )
             }
         )
     }
 }
 
+/**
+ * Compte enregistré : pastille « Connecté » (ou « Clé refusée »), phrase avec l'identifiant masqué, puis les deux
+ * actions en pleine largeur (empilées : elles tiennent à 200 % sans couper un mot).
+ */
 @Composable
-private fun StatusText(status: IntervalsStatus) {
-    val text = when (status) {
-        IntervalsStatus.Idle -> return
-
-        IntervalsStatus.Testing -> stringResource(R.string.intervals_settings_testing)
-
-        IntervalsStatus.Connected -> stringResource(R.string.intervals_settings_ok)
-
-        IntervalsStatus.InvalidInput -> stringResource(R.string.intervals_settings_invalid)
-
-        IntervalsStatus.SaveFailed -> stringResource(R.string.intervals_settings_save_failed)
-
-        IntervalsStatus.Disconnected -> stringResource(R.string.intervals_settings_disconnected)
-
-        is IntervalsStatus.SavedUntested ->
-            stringResource(R.string.intervals_settings_saved_untested, errorText(status.error))
-
-        is IntervalsStatus.Failed -> errorText(status.error)
+private fun ConnectedAccount(
+    state: IntervalsSettingsState,
+    testing: Boolean,
+    enabled: Boolean,
+    onTest: () -> Unit,
+    onDisconnect: () -> Unit
+) {
+    val connectedText =
+        if (state.rejected) R.string.intervals_settings_rejected else R.string.intervals_settings_connected
+    SegmentedGroup {
+        SegmentedBlock(position = SegmentPosition.First) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(FuelDimens.targetGap),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(FuelDimens.blockPadding)
+                    .semantics(mergeDescendants = true) {}
+            ) {
+                if (state.rejected) {
+                    StatusPill(StatusPillState.Problem, stringResource(R.string.intervals_settings_pill_rejected))
+                } else {
+                    StatusPill(StatusPillState.Ready, stringResource(R.string.settings_value_intervals_connected))
+                }
+                Text(
+                    stringResource(connectedText, maskAthleteId(state.athleteId ?: "0")),
+                    style = MaterialTheme.typography.bodyLarge
+                )
+            }
+        }
+        SegmentedBlock(position = SegmentPosition.Last) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(FuelDimens.targetGap),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(FuelDimens.blockPadding)
+            ) {
+                FuelButton(
+                    text = stringResource(R.string.intervals_settings_test),
+                    onClick = onTest,
+                    variant = FuelButtonVariant.Tonal,
+                    size = FuelButtonSize.Medium,
+                    enabled = enabled,
+                    loading = testing,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                FuelButton(
+                    text = stringResource(R.string.intervals_settings_disconnect),
+                    onClick = onDisconnect,
+                    variant = FuelButtonVariant.Danger,
+                    size = FuelButtonSize.Medium,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
     }
-    val isError = status is IntervalsStatus.Failed || status == IntervalsStatus.InvalidInput ||
-        status == IntervalsStatus.SaveFailed
-    Text(
-        text,
-        color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-    )
+}
+
+/**
+ * Résultat du dernier essai : pastille verte (réussi), bandeau d'erreur avec la cause (refusé, saisie invalide,
+ * coffre indisponible), avertissement (clé gardée sans test possible), pastille neutre (test en cours, déconnecté).
+ * Annoncé à son apparition.
+ */
+@Composable
+private fun StatusMessage(status: IntervalsStatus) {
+    val live = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+    when (status) {
+        IntervalsStatus.Idle -> Unit
+
+        IntervalsStatus.Testing ->
+            StatusPill(StatusPillState.Neutral, stringResource(R.string.intervals_settings_testing), live)
+
+        IntervalsStatus.Connected ->
+            StatusPill(StatusPillState.Ready, stringResource(R.string.intervals_settings_ok), live)
+
+        IntervalsStatus.Disconnected ->
+            StatusPill(StatusPillState.Neutral, stringResource(R.string.intervals_settings_disconnected), live)
+
+        IntervalsStatus.InvalidInput -> ErrorBanner(stringResource(R.string.intervals_settings_invalid))
+
+        IntervalsStatus.SaveFailed -> ErrorBanner(stringResource(R.string.intervals_settings_save_failed))
+
+        is IntervalsStatus.Failed -> ErrorBanner(errorText(status.error))
+
+        is IntervalsStatus.SavedUntested -> InfoBlock(
+            variant = InfoBlockVariant.Warning,
+            text = stringResource(R.string.intervals_settings_saved_untested, errorText(status.error)),
+            modifier = live
+        )
+    }
+}
+
+/**
+ * Identifiant athlète masqué (CA1 du 078) : « 0 » (le compte de la clé) reste lisible ; sinon on garde les 2 premiers
+ * et les 2 derniers caractères (« i1•••56 »), ou le premier seul pour un identifiant de 4 caractères ou moins. Même
+ * longueur que l'original, pour que le curseur suive la saisie.
+ */
+fun maskAthleteId(id: String): String = when {
+    id == IntervalsCredentials.DEFAULT_ATHLETE_ID || id.isEmpty() -> id
+    id.length <= SHORT_ID -> id.take(1) + MASK.toString().repeat(id.length - 1)
+    else -> id.take(KEPT) + MASK.toString().repeat(id.length - 2 * KEPT) + id.takeLast(KEPT)
+}
+
+private const val MASK = '•'
+private const val KEPT = 2
+private const val SHORT_ID = 4
+
+/** Masque d'affichage de l'identifiant athlète dans son champ ; même longueur, donc positions identiques. */
+private val AthleteIdMask = VisualTransformation { text ->
+    TransformedText(AnnotatedString(maskAthleteId(text.text)), OffsetMapping.Identity)
 }
 
 @Composable

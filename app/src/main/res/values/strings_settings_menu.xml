@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ticket 078 : thèmes du menu des réglages et valeurs actuelles (pastilles). -->
+    <string name="settings_section_profile">Toi</string>
+    <string name="settings_section_connections">Séances et rappels</string>
+    <string name="settings_section_app">Tes données et l\'appli</string>
+    <string name="settings_value_intervals_connected">Connecté</string>
+    <string name="settings_value_intervals_disconnected">Non connecté</string>
+    <string name="intervals_settings_pill_rejected">Clé refusée</string>
+    <string name="settings_value_reminders_ready">Prêts</string>
+    <string name="settings_value_reminders_reduced">Fiabilité réduite</string>
+    <string name="settings_value_reminders_blocked">Bloqués</string>
+    <!-- Pastilles du diagnostic des rappels (un état = couleur + icône + mot). -->
+    <string name="reminders_pill_ok">OK</string>
+    <string name="reminders_pill_warning">À régler</string>
+    <string name="reminders_pill_blocked">Bloquant</string>
+</resources>

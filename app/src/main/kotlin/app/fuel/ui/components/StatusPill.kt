@@ -47,14 +47,20 @@ enum class StatusPillState(@DrawableRes internal val icon: Int) {
     Done(R.drawable.ic_kit_flag),
 
     /** Information neutre. */
-    Neutral(R.drawable.ic_kit_dot)
+    Neutral(R.drawable.ic_kit_dot),
+
+    /** Réglage à surveiller (ticket 078 : alarmes refusées, batterie optimisée) : jaune, triangle. */
+    Warning(R.drawable.ic_kit_warning),
+
+    /** Réglage bloquant (ticket 078 : notifications bloquées, clé refusée) : corail, pictogramme d'erreur. */
+    Problem(R.drawable.ic_kit_error)
 }
 
 /** Couleurs (fond, texte et icône) d'un état, tirées de la palette. */
 internal fun StatusPillState.colors(palette: FuelPalette): Pair<Color, Color> = when (this) {
     StatusPillState.Ready, StatusPillState.InTarget -> palette.inTargetContainer to palette.inTarget
-    StatusPillState.Below -> palette.belowTargetContainer to palette.belowTarget
-    StatusPillState.Above -> palette.errorContainer to palette.onErrorContainer
+    StatusPillState.Below, StatusPillState.Warning -> palette.belowTargetContainer to palette.belowTarget
+    StatusPillState.Above, StatusPillState.Problem -> palette.errorContainer to palette.onErrorContainer
     StatusPillState.ToCompose, StatusPillState.NotStarted -> palette.tertiaryContainer to palette.onTertiaryContainer
     StatusPillState.Done -> palette.doneContainer to palette.done
     StatusPillState.Neutral -> palette.surfaceContainerHighest to palette.onSurfaceVariant

@@ -97,6 +97,7 @@ import app.fuel.feature.settings.RemindersSettingsRoute
 import app.fuel.feature.settings.SettingsScreen
 import app.fuel.feature.settings.WatchHelpScreen
 import app.fuel.feature.settings.openAppNotificationSettings
+import app.fuel.feature.settings.rememberSettingsMenuValues
 import app.fuel.reminders.ReminderNotifications
 import app.fuel.reminders.StartResult
 import app.fuel.ui.components.FloatingNavBar
@@ -203,7 +204,11 @@ fun MainScaffold() {
                                     onOpenReminders = { navController.navigate(SETTINGS_REMINDERS_ROUTE) },
                                     onOpenWatchHelp = { navController.navigate(SETTINGS_WATCH_ROUTE) },
                                     onOpenData = { navController.navigate(SETTINGS_DATA_ROUTE) },
-                                    onOpenMethod = { navController.navigate(SETTINGS_METHOD_ROUTE) }
+                                    onOpenMethod = { navController.navigate(SETTINGS_METHOD_ROUTE) },
+                                    // Ticket 078 : valeurs actuelles du menu (Intervals.icu, rappels).
+                                    values = appContainer().let {
+                                        rememberSettingsMenuValues(it.data.intervalsAccount, it.liveSession.scheduler)
+                                    }
                                 )
                             } else if (destination == TopLevelDestination.HOME) {
                                 val home: HomeViewModel = viewModel(factory = homeViewModelFactory(appContainer()))
