@@ -207,6 +207,40 @@ fun SegmentedItem(
 }
 
 /**
+ * Ligne d'un groupe connecté au contenu libre (ticket 073 : nom, type, valeurs par unité et stock d'un produit) :
+ * mêmes surface, marges, hauteur minimale et règle de l'élément de fin que la ligne à titre et sous-titre.
+ */
+@Composable
+fun SegmentedItem(
+    position: SegmentPosition,
+    modifier: Modifier = Modifier,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    onClick: (() -> Unit)? = null,
+    selected: Boolean = false,
+    enabled: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    SegmentSurface(
+        position = position,
+        modifier = modifier,
+        selected = selected,
+        enabled = enabled,
+        onClick = onClick
+    ) {
+        SegmentRow(
+            leading = leading,
+            trailing = trailing,
+            modifier = Modifier
+                .heightIn(min = FuelDimens.listItemMin)
+                .padding(horizontal = FuelDimens.blockPadding, vertical = GapLarge)
+        ) {
+            Column(content = content)
+        }
+    }
+}
+
+/**
  * Pied d'action tonal d'un groupe connecté (« Proposer un plan », §2) : dernière surface, libellé et icône centrés,
  * rôle bouton, hauteur ≥ 56 dp.
  */

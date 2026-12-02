@@ -88,7 +88,7 @@ class ProductDuplicateNavigationTest {
         composeRule.onNodeWithText(text(R.string.product_create)).performScrollTo().performClick()
         // Ticket 052 : la copie part sans stock ⇒ rappel, « Continuer » enregistre.
         composeRule.onNodeWithText(text(R.string.product_stock_reminder_continue)).performClick()
-        waitForText(text(R.string.products_title))
+        waitForText(text(R.string.products_intro))
         waitForNoText(text(R.string.product_copy_title, PRODUCT))
         assertEquals(listOf(PRODUCT, copyName).sorted(), ownProductNames().sorted())
     }
@@ -133,13 +133,13 @@ class ProductDuplicateNavigationTest {
         // Copie non modifiée : simple consultation, pas de confirmation (ticket 027).
         back()
         waitForNoText(text(R.string.product_copy_title, PRODUCT))
-        waitForText(text(R.string.products_title))
+        waitForText(text(R.string.products_intro))
         assertEquals(listOf(PRODUCT), ownProductNames())
 
         tab(R.string.tab_home).performClick()
         assertHome()
         tab(R.string.tab_products).performClick()
-        waitForText(text(R.string.products_title))
+        waitForText(text(R.string.products_intro))
         composeRule.onNodeWithText(text(R.string.product_copy_title, PRODUCT)).assertDoesNotExist()
         tab(R.string.tab_home).performClick()
         assertHome()
@@ -160,7 +160,7 @@ class ProductDuplicateNavigationTest {
 
         composeRule.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
         composeRule.onNodeWithText(text(R.string.product_unsaved_discard)).performClick()
-        waitForText(text(R.string.products_title))
+        waitForText(text(R.string.products_intro))
         assertEquals(listOf(PRODUCT), ownProductNames())
 
         tab(R.string.tab_home).performClick()
@@ -231,7 +231,7 @@ class ProductDuplicateNavigationTest {
         back()
         composeRule.onNodeWithText(text(R.string.product_unsaved_title)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.product_unsaved_discard)).performClick()
-        waitForText(text(R.string.products_title))
+        waitForText(text(R.string.products_intro))
         tab(R.string.tab_home).performClick()
         assertHome()
     }
@@ -244,7 +244,7 @@ class ProductDuplicateNavigationTest {
         saveCopy()
 
         tester.emulateSavedInstanceStateRestore()
-        waitForText(text(R.string.products_title))
+        waitForText(text(R.string.products_intro))
 
         tab(R.string.tab_home).performClick()
         assertHome()

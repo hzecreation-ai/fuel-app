@@ -1,18 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Bibliothèque de produits (ticket 012, RAV-1). -->
 <resources>
-    <string name="products_intro">Tes gels, barres et boissons, avec leurs valeurs par unité. Mets en favori ceux que tu emportes : « Proposer un plan » s\'en servira.</string>
-    <string name="products_add">Ajouter un produit</string>
+    <!-- Ticket 073 : phrase d'aide sous le titre de l'onglet (le « + » de la barre ajoute un produit). -->
+    <string name="products_intro">Mets en favori ceux que tu emportes : « Proposer un plan » s\'en sert.</string>
     <string name="products_section_favorites">Favoris</string>
     <string name="products_section_own">Mes produits</string>
     <!-- Ticket 029 : les génériques sont des modèles de création, jamais utilisés dans un plan. -->
     <string name="products_section_builtin">Modèles</string>
     <string name="products_builtin_help">Valeurs moyennes fournies par l\'appli, pour créer tes produits : touche un modèle pour partir de ses valeurs. Un modèle ne s\'ajoute pas à un plan.</string>
-    <string name="products_empty_own">Aucun produit personnel pour l\'instant.</string>
+    <!-- Ticket 073 : ligne en pointillé de « Mes produits » vide, qui ouvre le choix du type. -->
+    <string name="products_empty_own">Crée ton premier produit</string>
     <string name="products_builtin_badge">Modèle</string>
-    <string name="products_open_edit">Modifier</string>
-    <string name="products_open_copy">Créer un produit à partir de ce modèle</string>
-    <string name="products_favorite_label">Favori : %1$s</string>
 
     <!-- Résumé d'une ligne : « Gel · 25 g de glucides · 200 mg de sodium ». -->
     <string name="products_summary_carbs">%1$s g de glucides</string>

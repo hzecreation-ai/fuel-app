@@ -106,24 +106,32 @@ class ProductsScreenTest {
             composeRule.onNodeWithText(it).assertIsDisplayed()
         }
         // Pas d'étoile sur un modèle.
-        val modelStar = text(R.string.products_favorite_label, "Barre 40 g")
-        assertTrue(composeRule.onAllNodes(hasContentDescription(modelStar)).fetchSemanticsNodes().isEmpty())
+        listOf(R.string.products_favorite_add, R.string.products_favorite_remove).forEach {
+            val modelStar = text(it, "Barre 40 g")
+            assertTrue(composeRule.onAllNodes(hasContentDescription(modelStar)).fetchSemanticsNodes().isEmpty())
+        }
 
         runBlocking { repository.add(ProductEntity(name = "Ma barre", type = ProductType.BAR, carbsG = 38.0)) }
-        // Libellé fixe « Favori : Ma barre », l'état est porté par la bascule (revue 012, point 7).
-        val star = text(R.string.products_favorite_label, "Ma barre")
+        // Ticket 073, CA1 : la description dit l'action selon l'état ; la bascule porte aussi l'état.
+        val add = text(R.string.products_favorite_add, "Ma barre")
+        val remove = text(R.string.products_favorite_remove, "Ma barre")
         composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.state.value.own.isNotEmpty() }
-        list.performScrollToNode(hasContentDescription(star))
-        composeRule.onNodeWithContentDescription(star).assertIsOff().performClick()
+        list.performScrollToNode(hasContentDescription(add))
+        composeRule.onNodeWithContentDescription(add).assertIsOff().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.state.value.favorites.isNotEmpty() }
         list.performScrollToNode(hasText(text(R.string.products_section_favorites)))
         composeRule.onNodeWithText(text(R.string.products_section_favorites)).assertIsDisplayed()
-        list.performScrollToNode(hasContentDescription(star))
-        composeRule.onNodeWithContentDescription(star).assertIsOn()
+        list.performScrollToNode(hasContentDescription(remove))
+        composeRule.onNodeWithContentDescription(remove).assertIsOn()
+        assertTrue(composeRule.onAllNodes(hasContentDescription(add)).fetchSemanticsNodes().isEmpty())
         assertEquals(listOf("Ma barre"), runBlocking { repository.favorites.first() }.map { it.name })
     }
 
-    /** Ticket 029, CA3 : « Ajouter un produit » demande d'abord le type, puis part du modèle de ce type. */
+    /**
+     * Ticket 029, CA3 : ajouter un produit demande d'abord le type, puis part du modèle de ce type. Ticket 073 : sans
+     * barre (écran seul), on passe par la ligne « Crée ton premier produit » (le bouton « Ajouter un produit » est
+     * retiré au profit du « + » de la barre, testé dans `FuelAppTest`).
+     */
     @Test
     fun `adding a product asks for its type first and passes the model of that type`() {
         val viewModel = list()
@@ -132,14 +140,14 @@ class ProductsScreenTest {
             FuelTheme { ProductListRoute(viewModel, onAdd = { type, model -> picked = type to model }, onOpen = {}) }
         }
         composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.state.value.loaded }
-        composeRule.onNodeWithText(text(R.string.products_add)).performClick()
+        composeRule.onNodeWithText(text(R.string.products_empty_own)).performScrollTo().performClick()
         composeRule.onNodeWithText(text(R.string.product_type_choice_title)).assertIsDisplayed()
         PRODUCT_TYPES.forEach { composeRule.onNodeWithText(text(it.labelRes())).performScrollTo().assertExists() }
         composeRule.onNodeWithText(text(R.string.product_type_drink)).performScrollTo().performClick()
         assertEquals(ProductType.DRINK, picked!!.first)
         assertEquals("Bidon 500 mL boisson 60 g/L", picked!!.second!!.name)
 
-        composeRule.onNodeWithText(text(R.string.products_add)).performClick()
+        composeRule.onNodeWithText(text(R.string.products_empty_own)).performScrollTo().performClick()
         composeRule.onNodeWithText(text(R.string.product_type_other)).performScrollTo().performClick()
         assertEquals(ProductType.OTHER to null, picked)
     }
