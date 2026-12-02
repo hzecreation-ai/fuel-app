@@ -25,7 +25,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -49,12 +51,17 @@ object FuelTextFieldDefaults {
 
     /** Opacité d'un champ désactivé (§2 : 38 %). */
     const val DISABLED_ALPHA: Float = 0.38f
+
+    /** Étiquette de test de l'icône d'avertissement sous le champ (repère de structure, ADR 009 J5). */
+    const val WARNING_ICON_TAG: String = "field_warning_icon"
 }
 
 /**
  * Champ de saisie de J (ticket 060, ADR 009 J3) : libellé au-dessus de la valeur, unité à droite, aide ou erreur
  * dessous. Fond `surfaceContainerHigh`, coins 16 dp, hauteur ≥ 56 dp. Actif : contour 2 dp de la couleur d'action.
  * Erreur : contour corail, icône **et** phrase (jamais la couleur seule), et état d'erreur pour l'accessibilité.
+ * Avertissement non bloquant ([warning], BUG-135) : phrase jaune « sous la cible » + icône d'avertissement, à la place
+ * de l'aide, sans contour ni état d'erreur ; une erreur passe devant.
  *
  * Construit sur `BasicTextField`, le moteur des `TextField` Material 3, avec un habillage maison : Material 3 1.4
  * ne place le libellé au-dessus (`TextFieldLabelPosition.Above`) que dans sa variante `TextFieldState`, alors que les
@@ -76,7 +83,8 @@ fun FuelTextField(
     singleLine: Boolean = true,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
-    textStyle: TextStyle = MaterialTheme.typography.bodyLarge
+    textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
+    warning: String? = null
 ) {
     val palette = LocalFuelPalette.current
     val interaction = remember { MutableInteractionSource() }
@@ -139,6 +147,7 @@ fun FuelTextField(
                 }
                 when {
                     error != null -> FieldMessage(error, isError = true)
+                    warning != null -> FieldMessage(warning, isError = false, isWarning = true)
                     supportingText != null -> FieldMessage(supportingText, isError = false)
                 }
             }
@@ -183,9 +192,13 @@ fun FuelNumberField(
 
 /** Ligne d'aide ou d'erreur sous un élément de saisie : en erreur, icône + phrase en corail (pas la couleur seule). */
 @Composable
-internal fun FieldMessage(text: String, isError: Boolean, modifier: Modifier = Modifier) {
+internal fun FieldMessage(text: String, isError: Boolean, modifier: Modifier = Modifier, isWarning: Boolean = false) {
     val palette = LocalFuelPalette.current
-    val color = if (isError) palette.error else palette.onSurfaceVariant
+    val color = when {
+        isError -> palette.error
+        isWarning -> palette.belowTarget
+        else -> palette.onSurfaceVariant
+    }
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit),
@@ -199,6 +212,17 @@ internal fun FieldMessage(text: String, isError: Boolean, modifier: Modifier = M
                 modifier = Modifier
                     .padding(top = FuelDimens.gridUnit / 2)
                     .size(FuelDimens.iconInPill)
+            )
+        }
+        if (isWarning && !isError) {
+            Icon(
+                painterResource(R.drawable.ic_kit_warning),
+                contentDescription = stringResource(R.string.kit_field_warning),
+                tint = color,
+                modifier = Modifier
+                    .padding(top = FuelDimens.gridUnit / 2)
+                    .size(FuelDimens.iconInPill)
+                    .testTag(FuelTextFieldDefaults.WARNING_ICON_TAG)
             )
         }
         Text(text, style = MaterialTheme.typography.bodySmall, color = color)

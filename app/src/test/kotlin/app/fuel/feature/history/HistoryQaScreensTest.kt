@@ -268,6 +268,10 @@ class HistoryQaScreensTest {
 
         composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
         composeRule.waitForIdle()
+        // BUG-112 : deux réponses données, le retour demande confirmation ; « Quitter » sort sans rien écrire.
+        composeRule.onNodeWithText(text(R.string.feedback_unsaved_title)).assertExists()
+        composeRule.onNodeWithText(text(R.string.feedback_unsaved_leave)).performClick()
+        composeRule.waitForIdle()
 
         composeRule.onNodeWithText("ACCUEIL").assertExists()
         composeRule.onNodeWithText(text(R.string.feedback_save)).assertDoesNotExist()

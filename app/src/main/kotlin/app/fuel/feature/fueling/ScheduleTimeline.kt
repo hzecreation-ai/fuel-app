@@ -8,6 +8,28 @@ import kotlin.math.floor
 // Frise du plan de ravito dans le temps (ticket 030) : placement pur, en dp, des prises sur la durée de la séance.
 // Aucune dépendance Compose : testé en JVM (ScheduleTimelineTest).
 
+/** Présentation des prises (ticket 030, CA3) : frise dans le temps ou liste détaillée du ticket 014. */
+enum class ScheduleView { TIMELINE, LIST }
+
+/**
+ * Bascule automatique Frise → Liste (ticket 070, CA4 ; `024-j-specs.md` §2 `IntakeTimeline`) : au-delà de 130 % de
+ * police, les heures de la frise (largeur fixe entre deux graduations) et la carte de la prise choisie ne tiennent
+ * plus sur 360 dp ; la liste, qui passe à la ligne, les remplace.
+ */
+object ScheduleViewRules {
+    /** Échelle de police maximale de la frise (même seuil que les formes à texte du kit, §2). */
+    const val TIMELINE_MAX_FONT_SCALE: Float = 1.3f
+
+    private const val SCALE_EPSILON = 1e-3f
+
+    /** La frise est proposée à cette échelle de police. */
+    fun timelineAvailable(fontScale: Float): Boolean = fontScale <= TIMELINE_MAX_FONT_SCALE + SCALE_EPSILON
+
+    /** Vue réellement affichée : celle demandée, sauf la frise au-delà du seuil (liste à la place). */
+    fun shownView(requested: ScheduleView, fontScale: Float): ScheduleView =
+        if (requested == ScheduleView.TIMELINE && !timelineAvailable(fontScale)) ScheduleView.LIST else requested
+}
+
 /** Prise à placer : [index] de la prise du moteur, [atMinutes] depuis le départ. */
 data class TimelineIntake(val index: Int, val atMinutes: Double)
 
@@ -157,6 +179,13 @@ object ScheduleTimeline {
         // Séance plus courte qu'un écart de graduation : 0:00 est gardé, la fin aussi.
         return if (ticks.isEmpty()) listOf(TimelineTick(0.0, edge), end) else ticks + end
     }
+
+    /**
+     * Les bidons de la ligne de boisson ne contiennent que de l'eau plate (BUG-131) : toutes les boissons du plan sans
+     * glucides et peu salées (critère [app.fuel.engine.composition.FuelItem.isPlainWater] du ticket 055). Sinon la
+     * phrase dit « Boisson : » et non « Eau : », pour qu'un bidon sucré ne soit pas rempli d'eau plate.
+     */
+    fun drinkIsPlainWater(drinks: List<PlanLine>): Boolean = drinks.isNotEmpty() && drinks.all { it.item.isPlainWater }
 
     /** Repères à ± [windowMinutes] de l'une des prises du point (affichés dans son détail : « + bidon 1 fini »). */
     fun markersNear(

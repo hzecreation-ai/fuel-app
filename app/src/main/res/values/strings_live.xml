@@ -33,12 +33,13 @@
     <string name="live_carbs">Glucides</string>
     <string name="live_water">Eau</string>
     <string name="live_sodium">Sodium</string>
-    <string name="live_value_g">%1$s / %2$s g</string>
-    <string name="live_value_ml">%1$s / %2$s mL</string>
-    <string name="live_value_mg">%1$s / %2$s mg</string>
-    <string name="live_state_ok">✓ OK</string>
-    <string name="live_state_behind">▼ En retard</string>
-    <string name="live_state_ahead">▲ En avance</string>
+    <!-- Ticket 068 : espace insécable entre le nombre et l'unité ; mots d'état sans symbole (l'icône est dans le badge). -->
+    <string name="live_value_g">%1$s / %2$s g</string>
+    <string name="live_value_ml">%1$s / %2$s mL</string>
+    <string name="live_value_mg">%1$s / %2$s mg</string>
+    <string name="live_state_ok">OK</string>
+    <string name="live_state_behind">En retard</string>
+    <string name="live_state_ahead">En avance</string>
     <string name="live_by_thirst">À la soif</string>
 
     <string name="live_pause">Pause</string>

@@ -115,8 +115,11 @@ fun stateColor(palette: FuelPalette, state: GaugeState): Color = when (state) {
     GaugeState.Empty -> palette.gaugeTrack
 }
 
-/** Variante d'un badge de nutriment, choisie selon son sens (R2). */
-enum class NutrientBadgeVariant {
+/**
+ * Variante d'un badge de nutriment, choisie selon son sens (R2). [showsState] : le pictogramme devient l'icône du
+ * [GaugeState] donné (s'il y en a un).
+ */
+enum class NutrientBadgeVariant(val showsState: Boolean = false) {
     /** Conteneur tonal (défaut). */
     Tonal,
 
@@ -124,10 +127,17 @@ enum class NutrientBadgeVariant {
     Hero,
 
     /** Couleur d'état + icône (avec un [GaugeState]). */
-    State,
+    State(showsState = true),
 
     /** Sur une carte ambre (prochaine prise) : forme brune, contenu ambre. */
-    OnAmber
+    OnAmber,
+
+    /**
+     * Neutre, sans couleur d'état (ticket 068) : forme couleur de piste, contenu clair. « Eau — À la soif », cible
+     * avant le départ, ou cumul « En avance » (l'icône d'un [GaugeState] éventuel, jamais sa couleur : l'appli
+     * prescrit, elle ne contrôle pas).
+     */
+    Neutral(showsState = true)
 }
 
 /** Couleurs d'un badge : forme, chiffre, unité, pictogramme. */
@@ -148,6 +158,13 @@ fun badgeColors(palette: FuelPalette, variant: NutrientBadgeVariant, state: Gaug
     NutrientBadgeVariant.OnAmber -> palette.tertiary.let {
         BadgeColors(container = palette.onTertiary, figure = it, unit = it, icon = it)
     }
+
+    NutrientBadgeVariant.Neutral -> BadgeColors(
+        container = palette.gaugeTrack,
+        figure = palette.onSurface,
+        unit = palette.onSurfaceVariant,
+        icon = palette.onSurface
+    )
 
     NutrientBadgeVariant.State -> when (state ?: GaugeState.Empty) {
         GaugeState.InTarget -> palette.inTarget.let {

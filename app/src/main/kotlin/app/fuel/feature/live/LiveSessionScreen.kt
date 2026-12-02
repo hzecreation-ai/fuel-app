@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
@@ -66,10 +67,18 @@ import app.fuel.R
 import app.fuel.data.db.entity.ScheduledIntakeEntity
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.IntakeStatus
+import app.fuel.engine.composition.Nutrient
 import app.fuel.feature.profile.labelRes
 import app.fuel.feature.session.SessionFormat
 import app.fuel.reminders.ReminderPlan
 import app.fuel.ui.components.FuelButton
+import app.fuel.ui.components.GaugeState
+import app.fuel.ui.components.NutrientBadge
+import app.fuel.ui.components.NutrientBadgeSize
+import app.fuel.ui.components.NutrientBadgeVariant
+import app.fuel.ui.components.NutrientKit
+import app.fuel.ui.components.labelRes
+import app.fuel.ui.components.stateColor
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.FuelPalette
 import app.fuel.ui.theme.FuelShapes
@@ -120,7 +129,7 @@ internal const val PAUSED_CHRONO_ALPHA = 0.6f
 /** Hauteur de « Pris » / « Sauté » quand une prise est à prendre (ticket 037, CA1) : 88 dp. */
 private val DUE_ACTION_HEIGHT = FuelDimens.intakeAction + FuelDimens.blockGap
 
-/** Hauteur de la barre de cumul (068 la remplacera). */
+/** Hauteur de la barre de cumul (sous le mot d'état, ticket 068). */
 private val PROGRESS_BAR_HEIGHT = FuelDimens.gridUnit * 2
 
 /** Marge intérieure des boutons de la rangée du bas et des pastilles. */
@@ -221,6 +230,7 @@ private fun ActiveContent(
     if (ui.degraded) DegradedBanner(actions.onCheckReminders, palette)
     StatusRow(session, ui.paused, nowMs, palette)
     Chrono(session, ui.paused, nowMs, palette)
+    WavyTimeline(WavyTimelineModel.of(session, ui.intakes, nowMs), ui.paused)
     val current = ui.current
     val cardState = ui.cardState(nowMs)
     NextIntakeCard(ui, session, current, cardState, nowMs)
@@ -253,13 +263,14 @@ private fun ReadyContent(
 ) {
     StatusRow(session, paused = false, nowMs = nowMs, palette = palette, ready = true)
     Chrono(session, paused = false, nowMs = nowMs, palette = palette)
+    WavyTimeline(WavyTimelineModel.of(session, ui.intakes, nowMs), paused = false)
     NextIntakeCard(ui, session, ui.current, ui.cardState(nowMs), nowMs)
     Text(
         stringResource(R.string.live_ready_hint),
         style = MaterialTheme.typography.bodyLarge,
         color = palette.onSurfaceVariant
     )
-    ProgressSection(ui, session, nowMs, palette)
+    TargetSection(ui, session, nowMs, palette)
     val haptic = LocalHapticFeedback.current
     val startFor = stringResource(R.string.live_start_for, sessionName(session))
     AdaptiveRow(weights = listOf(2f, 1f), centered = true) {
@@ -456,8 +467,9 @@ private fun DecisionButtons(
 }
 
 /**
- * Cumuls réalisé / cible (design 015 ; refonte en badges et frise au ticket 068). Ticket 067 : styles du thème, et
- * libellé, valeur et état qui passent à la ligne au lieu de couper « Glucides » à 200 % (BUG-100).
+ * Cumuls réalisé / cible (design 015, ticket 068) : chaque ligne porte la forme de son nutriment, l'icône et le mot
+ * de son état (CA3). Ticket 067 : libellé, valeur et état passent à la ligne au lieu de couper « Glucides » à 200 %
+ * (BUG-100). L'appli prescrit, elle ne contrôle pas : « En avance » reste neutre, « À la soif » n'a ni cible ni barre.
  */
 @Composable
 private fun ProgressSection(ui: LiveSessionUi, session: SessionEntity, nowMs: Long, palette: FuelPalette) {
@@ -471,44 +483,76 @@ private fun ProgressSection(ui: LiveSessionUi, session: SessionEntity, nowMs: Lo
             style = MaterialTheme.typography.bodyMedium,
             color = palette.onSurfaceVariant
         )
-        ProgressBar(stringResource(R.string.live_carbs), R.string.live_value_g, progress.carbs, palette)
-        ProgressBar(stringResource(R.string.live_water), R.string.live_value_ml, progress.water, palette)
-        ProgressBar(stringResource(R.string.live_sodium), R.string.live_value_mg, progress.sodium, palette)
+        ProgressRow(Nutrient.CARBS, R.string.live_value_g, progress.carbs, palette)
+        ProgressRow(Nutrient.WATER, R.string.live_value_ml, progress.water, palette)
+        ProgressRow(Nutrient.SODIUM, R.string.live_value_mg, progress.sodium, palette)
+    }
+}
+
+/**
+ * Mode « prête » (QA du 067) : rien n'est encore réalisé, « 0 / 0 g OK » ne voulait rien dire. Avant le départ, la
+ * section donne la cible de la séance (débits), sans état ni barre ; « À la soif » reste tel quel.
+ */
+@Composable
+private fun TargetSection(ui: LiveSessionUi, session: SessionEntity, nowMs: Long, palette: FuelPalette) {
+    val progress = LiveSessionModel.progress(session, ui.intakes, ui.hydration, nowMs, ui.intervalMin)
+    Column(verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap)) {
+        Text(
+            stringResource(R.string.live_target_title),
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.onSurfaceVariant
+        )
+        TargetRow(Nutrient.CARBS, R.string.live_rate_g, session.targetCarbsGph, progress.carbs.state, palette)
+        TargetRow(Nutrient.WATER, R.string.live_rate_ml, session.targetWaterMlph, progress.water.state, palette)
+        TargetRow(Nutrient.SODIUM, R.string.live_rate_mg, session.targetSodiumMgph, progress.sodium.state, palette)
     }
 }
 
 @Composable
-private fun ProgressBar(label: String, valueRes: Int, value: NutrientProgress, palette: FuelPalette) {
-    if (value.state == ProgressState.BY_THIRST) {
-        ByThirstRow(label, palette)
+private fun TargetRow(nutrient: Nutrient, rateRes: Int, rate: Double, state: ProgressState, palette: FuelPalette) {
+    if (state == ProgressState.BY_THIRST) {
+        ByThirstRow(nutrient, palette)
         return
     }
-    val (stateRes, color) = when (value.state) {
-        ProgressState.OK -> R.string.live_state_ok to palette.inTarget
-        ProgressState.BEHIND -> R.string.live_state_behind to palette.belowTarget
-        ProgressState.AHEAD -> R.string.live_state_ahead to palette.onSurfaceVariant
-        ProgressState.BY_THIRST -> R.string.live_by_thirst to palette.onSurfaceVariant
+    val label = stringResource(nutrient.labelRes())
+    val valueText = stringResource(rateRes, rate.roundToLong().toString())
+    CumulRow(nutrient, NutrientBadgeVariant.Neutral, null, "$label, $valueText") {
+        CumulTexts(label, valueText, null, palette.onSurfaceVariant, palette)
     }
+}
+
+/** Rendu d'un état de cumul : variante et état du badge, mot et couleur du mot et de la barre. */
+private data class CumulLook(val variant: NutrientBadgeVariant, val gauge: GaugeState, val word: Int)
+
+private fun ProgressState.look(): CumulLook = when (this) {
+    ProgressState.OK -> CumulLook(NutrientBadgeVariant.State, GaugeState.InTarget, R.string.live_state_ok)
+    ProgressState.BEHIND -> CumulLook(NutrientBadgeVariant.State, GaugeState.Below, R.string.live_state_behind)
+    ProgressState.AHEAD -> CumulLook(NutrientBadgeVariant.Neutral, GaugeState.Above, R.string.live_state_ahead)
+    ProgressState.BY_THIRST -> CumulLook(NutrientBadgeVariant.Neutral, GaugeState.Empty, R.string.live_by_thirst)
+}
+
+@Composable
+private fun ProgressRow(nutrient: Nutrient, valueRes: Int, value: NutrientProgress, palette: FuelPalette) {
+    if (value.state == ProgressState.BY_THIRST) {
+        ByThirstRow(nutrient, palette)
+        return
+    }
+    val look = value.state.look()
+    val color = if (look.variant ==
+        NutrientBadgeVariant.State
+    ) {
+        stateColor(palette, look.gauge)
+    } else {
+        palette.onSurfaceVariant
+    }
+    val label = stringResource(nutrient.labelRes())
     val valueText =
         stringResource(valueRes, value.realized.roundToLong().toString(), value.target.roundToLong().toString())
-    val stateText = stringResource(stateRes)
-    // SEC-5 : l'état est toujours écrit (« OK », « En retard », « En avance ») ; la couleur ne fait que le doubler.
-    Column(Modifier.clearAndSetSemantics { contentDescription = "$label, $valueText, $stateText" }) {
-        FlowRow(
-            itemVerticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                label,
-                style = MaterialTheme.typography.titleMedium,
-                color = palette.onSurface,
-                modifier = Modifier.weight(1f)
-            )
-            Text(valueText, style = FuelTheme.textStyles.figureDay, color = palette.onSurface)
-            Text(stateText, style = MaterialTheme.typography.labelLarge, color = color)
-        }
-        val fraction = if (value.target > 0) (value.realized / value.target).coerceIn(0.0, 1.0).toFloat() else 1f
+    val stateText = stringResource(look.word)
+    // SEC-5 : l'état est toujours écrit (« OK », « En retard », « En avance ») ; forme, icône et couleur le doublent.
+    CumulRow(nutrient, look.variant, look.gauge, "$label, $valueText, $stateText") {
+        CumulTexts(label, valueText, stateText, color, palette)
+        val fraction = NutrientKit.level(value.realized, value.target)
         Box(
             Modifier
                 .padding(top = FuelDimens.targetGap)
@@ -519,7 +563,7 @@ private fun ProgressBar(label: String, valueRes: Int, value: NutrientProgress, p
         ) {
             Box(
                 Modifier
-                    .fillMaxWidth(fraction)
+                    .fillMaxWidth(if (value.target > 0) fraction else 1f)
                     .height(PROGRESS_BAR_HEIGHT)
                     .clip(FuelShapes.full)
                     .background(color)
@@ -528,16 +572,58 @@ private fun ProgressBar(label: String, valueRes: Int, value: NutrientProgress, p
     }
 }
 
-/** Sans plan de boisson (décision du porteur, 29/11) : « À la soif », sans cible, sans état ni barre. */
+/** Sans plan de boisson (décision du porteur, 29/11) : badge neutre, « À la soif », sans cible, sans état ni barre. */
 @Composable
-private fun ByThirstRow(label: String, palette: FuelPalette) {
+private fun ByThirstRow(nutrient: Nutrient, palette: FuelPalette) {
+    val label = stringResource(nutrient.labelRes())
     val byThirst = stringResource(R.string.live_by_thirst)
-    FlowRow(
-        itemVerticalAlignment = Alignment.CenterVertically,
+    CumulRow(nutrient, NutrientBadgeVariant.Neutral, null, "$label, $byThirst") {
+        CumulTexts(label, byThirst, null, palette.onSurfaceVariant, palette, valueIsWord = true)
+    }
+}
+
+/** Ligne de cumul : badge du nutriment (36 dp) devant, puis le contenu ; une seule description pour la ligne. */
+@Composable
+private fun CumulRow(
+    nutrient: Nutrient,
+    variant: NutrientBadgeVariant,
+    state: GaugeState?,
+    description: String,
+    content: @Composable () -> Unit
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
         modifier = Modifier
             .fillMaxWidth()
-            .clearAndSetSemantics { contentDescription = "$label, $byThirst" }
+            .clearAndSetSemantics { contentDescription = description }
+    ) {
+        NutrientBadge(
+            nutrient = nutrient,
+            variant = variant,
+            size = NutrientBadgeSize.XSmall,
+            state = state,
+            showName = false,
+            showStateWord = false
+        )
+        Column(Modifier.weight(1f)) { content() }
+    }
+}
+
+/** Libellé, valeur et mot d'état, qui passent à la ligne plutôt que de couper un mot (BUG-100). */
+@Composable
+private fun CumulTexts(
+    label: String,
+    value: String,
+    word: String?,
+    wordColor: Color,
+    palette: FuelPalette,
+    valueIsWord: Boolean = false
+) {
+    FlowRow(
+        itemVerticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
+        modifier = Modifier.fillMaxWidth()
     ) {
         Text(
             label,
@@ -545,7 +631,12 @@ private fun ByThirstRow(label: String, palette: FuelPalette) {
             color = palette.onSurface,
             modifier = Modifier.weight(1f)
         )
-        Text(byThirst, style = MaterialTheme.typography.bodyLarge, color = palette.onSurfaceVariant)
+        if (valueIsWord) {
+            Text(value, style = MaterialTheme.typography.bodyLarge, color = palette.onSurfaceVariant)
+        } else {
+            Text(value, style = FuelTheme.textStyles.figureDay, color = palette.onSurface)
+        }
+        if (word != null) Text(word, style = MaterialTheme.typography.labelLarge, color = wordColor)
     }
 }
 

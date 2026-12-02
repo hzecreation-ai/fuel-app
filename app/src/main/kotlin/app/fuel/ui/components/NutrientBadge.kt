@@ -55,6 +55,8 @@ enum class NutrientBadgeSize(val shapeSize: Dp, val showsFigure: Boolean) {
  * @param caption phrase sous le nom (ex. « au total ») ; pour un badge d'état, le mot de l'état par défaut.
  * @param showName `false` quand le mot du nutriment est déjà écrit juste à côté par l'appelant (titre de section du
  *   détail du calcul, ticket 065) : la forme reste seule, avec son chiffre s'il y en a un.
+ * @param showStateWord `false` quand l'appelant écrit lui-même le mot de l'état à côté (cumuls de la séance en cours,
+ *   ticket 068 : « OK », « En retard ») : l'icône d'état reste dans la forme, sans légende par défaut.
  */
 @Composable
 fun NutrientBadge(
@@ -66,12 +68,13 @@ fun NutrientBadge(
     unit: String? = null,
     state: GaugeState? = null,
     caption: String? = null,
-    showName: Boolean = true
+    showName: Boolean = true,
+    showStateWord: Boolean = true
 ) {
     val colors = badgeColors(LocalFuelPalette.current, variant, state)
-    val shownState = state.takeIf { variant == NutrientBadgeVariant.State && it != GaugeState.Empty }
+    val shownState = state.takeIf { variant.showsState && it != GaugeState.Empty }
     val name = stringResource(nutrient.labelRes())
-    val legend = caption ?: shownState?.let { stringResource(it.wordRes()) }
+    val legend = caption ?: shownState?.takeIf { showStateWord }?.let { stringResource(it.wordRes()) }
     val figure = value?.let(NutrientKit::widenThousands)
     if (NutrientKit.usesInlineLayout(LocalDensity.current.fontScale)) {
         val valueText = figure?.let { if (unit != null) stringResource(R.string.nutrient_value_unit, it, unit) else it }
@@ -106,7 +109,7 @@ fun NutrientBadge(
                     BadgePictogram(nutrient, shownState, colors.icon, size.shapeSize)
                 }
             }
-            if (shownState != null && size.showsFigure) {
+            if (shownState != null && size.showsFigure && variant == NutrientBadgeVariant.State) {
                 StateDot(shownState, Modifier.align(Alignment.TopEnd))
             }
         }

@@ -113,7 +113,7 @@ class ProductIconScreenTest {
             .performClick()
             .assertIsSelected()
 
-        composeRule.onNodeWithText(text(R.string.product_save)).performScrollTo().performClick()
+        composeRule.onNodeWithText(text(R.string.product_save)).performClick()
         // Ticket 052 : stock laissé vide à la création ⇒ rappel, « Continuer » enregistre.
         composeRule.onNodeWithText(text(R.string.product_stock_reminder_continue)).performClick()
         composeRule.waitUntil(5_000) { exited }
@@ -136,7 +136,7 @@ class ProductIconScreenTest {
         composeRule.onNodeWithText(text(R.string.product_name)).performTextInput("Iso")
         composeRule.onNodeWithText(text(R.string.product_volume_drink)).performScrollTo().performTextInput("500")
         composeRule.onNodeWithText(text(R.string.product_carbs_per_container)).performScrollTo().performTextInput("30")
-        composeRule.onNodeWithText(text(R.string.product_save)).performScrollTo().performClick()
+        composeRule.onNodeWithText(text(R.string.product_save)).performClick()
         composeRule.waitUntil(5_000) { exited }
 
         val saved = runBlocking { repository.products.first() }.single { !it.isBuiltIn }

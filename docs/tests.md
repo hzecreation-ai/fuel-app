@@ -2545,3 +2545,156 @@ Tests modifiés (raison vérifiée) : `products_add` retiré ⇒ les tests qui a
 - Contour en pointillé de « Crée ton premier produit » : `outline` (`#E3E6E0` sur `#F4F5F0`, environ 1,1:1), à peine visible en clair. Décoratif selon les specs (§1, `outlineVariant`), le texte citron identifie le bouton : conforme AA, à regarder sur le S25.
 - Fleur (glucides) et gemme (sodium) à 12 dp : peu distinguables à 100 % sur les captures ; l'unité (g / mg) lève le doute. À regarder sur le S25.
 - Non vérifié : rendu du dialogue sur appareil (fenêtre, police du système), ombre des lignes en clair, appui sur l'étoile avec gants.
+
+## 62. Accueil J (2/2) : semaine, à venir, états (064, BUG-115, BUG-106) — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `96e3b28` de `feature/064-accueil-semaine-a-venir-etats`, comparée à `origin/develop` (étape 2 et vague 1 incluses). Stratégie : relecture du diff (modèles purs `HomeWeekModel`, `HomeHeadlineModel`, lignes, menu, défilement), tests du développeur relus, rendu natif du texte (`GraphicsMode.NATIVE`) à 100 % et 200 % sur 360 dp, clair et sombre, ajout de `HomeWeekQaTest` et `HomeWeekRowMenuQaTest`, captures de contrôle à l'œil des lignes extrêmes (les textes d'une ligne lue d'un seul tenant sont hors de l'arbre sémantique : non mesurables par test), suite complète.
+
+Tests retirés (raison vérifiée) : `CardButtonLayoutTest`, `PlannedStepButtonsTest`, `PlannedStepButtonsWrapQaTest`, `HomePlannedCardTest`, `HomePlannedCardQaTest` (composants supprimés). Comportements utiles et leur nouvelle couverture : ravito (appui sur la ligne → `onCompose`) et horaires, modifier, supprimer au menu « ⋮ » (`HomeWeekListTest` CA2) ; suppression **confirmée** puis effective, « Annuler » sans effet, « Caler les horaires » absent sans ravito (ancien bouton désactivé) (`HomeWeekRowMenuQaTest`, QA) ; « lecture » (`HomeStartButtonTest`) ; état des étapes (`PlannedSessionStepsTest`, `PlannedStepsQaTest`, pastilles) ; regroupement des produits (`PlanPreviewTest`, `PlanPreviewQaTest`). **Perdu** : la rangée d'icônes des produits du plan (031 CA1), remplacée par la pastille d'étape — choix à valider par le porteur.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-064-1 | CA1 : semaine du lundi au dimanche, nombre de séances par jour (héros compris), aujourd'hui lu sans la couleur, jour vide non appuyable | `HomeWeekModelTest`, `HomeWeekListTest` | OK |
+| Q-064-2 | Décision du porteur : appui sur un jour → défilement jusqu'à sa 1re séance, jour entouré ; cible ≥ 48 dp ; jour dont la seule séance est le héros | `HomeWeekListTest`, `HomeWeekRowMenuQaTest` (QA) | OK (cibles de 48 dp qui débordent de ~2 dp sur les voisines : à essayer au S25) |
+| Q-064-3 | CA2 : ligne ≥ 56 dp, mêmes destinations (calcul direct, séance enregistrée, fiche 045, plan) | `HomeWeekListTest`, `HomeUpcomingScreenTest`, `UpcomingDoneTest` | OK |
+| Q-064-4 | Menu « ⋮ » d'une ligne : caler les horaires, modifier, supprimer après confirmation, annuler | `HomeWeekListTest`, `HomeWeekRowMenuQaTest` (QA) | OK |
+| Q-064-5 | CA3 : marge de fin de 062 conservée | lecture (`LocalBottomBarClearance`), `NavigationShellTest` | OK |
+| Q-064-6 | CA4 : hors ligne (avec/sans liste), clé refusée → « Vérifier la clé », service → « Réessayer », sans clé → « Connecter Intervals.icu », premier chargement ; reste de l'accueil utilisable | `HomeUpcomingScreenTest`, `HomeWeekQaTest` | OK |
+| Q-064-7 | CA5 : « Tout voir » groupé par jour, barre du haut de J, même ligne | `HomeUpcomingScreenTest`, captures | OK ; ordre dans le jour ≠ accueil ⇒ BUG-127 |
+| Q-064-8 | CA6 : 100 % / 200 %, 360 dp, clair/sombre : aucun mot coupé, aucun texte rogné, cibles ≥ 48 dp hors des lignes ; « … » seulement sur un nom (2 lignes, 4 au-delà de 130 %) | `HomeWeekQaTest` (QA) + captures `064-qa-*` | OK après correction 62.1 |
+| Q-064-9 | « Cette semaine » et « Tout voir » à 200 % : écart ≥ 8 dp ou lien sous le titre | `HomeWeekQaTest` (QA) | **Échec** (2 dp) ⇒ corrigé en QA (`SectionHeader`) |
+| Q-064-10 | BUG-115 CA1 à CA8 (dont minuit pile, heure connue avant inconnue, jour calendaire d'abord, changement d'heure d'octobre) | `HomeHeadlineUnknownTimeTest` | OK |
+| Q-064-11 | BUG-115 CA9 : sous-titre « aujourd'hui » / « demain » | `HomeWeekListTest` | OK |
+| Q-064-12 | BUG-115 dans la liste : heure inconnue non affichée, après les heures connues du jour | `HomeWeekModelTest`, `HomeWeekQaTest` (QA), captures | OK sur l'accueil ; « Tout voir » ⇒ BUG-127 |
+| Q-064-13 | BUG-106 : contour du jour choisi sur aujourd'hui en `onPrimary` (≥ 3:1) | `KitInputsContrastQaTest`, `KitInputsCatalog` | OK |
+| Q-064-14 | Garde-fou 061 : exceptions `UpcomingSection.kt` / `UpcomingTiles.kt` retirées, aucune valeur en dur | `VisualTokensGuardTest` | OK |
+| Q-064-15 | Suite complète : appli 1 487 tests (94 ignorés), données 158 (1), moteur 439 ; lint : seuls des `UnusedResources` déjà listés pour le 080 | Gradle | OK |
+
+### 62.1 Points tranchés ou à suivre
+- `SectionHeader` (kit) : écart de 8 dp ajouté après le titre quand il y a un lien ; à 200 % « Tout voir » passe sous « Cette semaine » au lieu de le toucher. Vaut pour tous les écrans qui ont un lien de section.
+- Choix à valider par le porteur : rangée d'icônes des produits (031) remplacée par la pastille d'étape ; « Horaires » passé au menu « ⋮ » (une action de plus pour caler les horaires d'une séance qui n'est pas au héros) ; semaine vide sans bande ni second message.
+- Non vérifiable en test : textes des lignes (lues d'un seul tenant) — contrôlés sur captures ; geste réel sur la bande (cibles qui se chevauchent légèrement), défilement animé, menu avec gants.
+
+## 63. Séance en cours J (2/2) : frise ondulée et cumuls (068) — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `6f19d96` de `feature/068-seance-en-cours-frise-et-cumuls`, comparée à `origin/develop` (vague 1 incluse). Stratégie : relecture du diff (frise, modèle pur, cumuls, kit), captures du développeur, tests du développeur, tests 200 % du 067 (`LiveSessionJLargeFontQaTest`, rendu natif) relancés sur les nouvelles lignes, ajout de `WavyTimelineQaTest` (ultra de 16 h, 64 prises, perle en cours mesurée au pixel, stabilité de l'état seconde par seconde), suite complète.
+
+Libellés renommés : `live_state_ok/behind/ahead` sans symbole (l'icône est dans le badge), `live_value_g/ml/mg` avec espace insécable ; les tests lisent les ressources, `LiveSessionScreenTest` mis à jour. Aucun test retiré.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-068-1 | CA1 : une perle par prise du plan, dans l'ordre ; description « 3 prises faites sur 6, prochaine à 1:20 », sans prochaine, sans prise ; ultra : 64 perles, « 23 prises faites sur 64, prochaine à 7:45 » | `WavyTimelineModelTest`, `LiveSessionWaveScreenTest`, `WavyTimelineQaTest` (QA) | OK |
+| Q-068-2 | CA2 : aucune animation (ni `animate*`, ni transition infinie, ni horloge de dessin) ; « Supprimer les animations » sans objet ; l'onde suit le temps de course, figée en pause, bornée à la fin | lecture, `WavyTimelineModelTest` | OK |
+| Q-068-3 | CA3 : forme + icône + mot sur chaque ligne (OK vert coche, En retard jaune flèche bas, En avance neutre flèche haut, À la soif goutte neutre) | `LiveSessionWaveScreenTest`, `KitLiveAdditionsTest`, captures | OK |
+| Q-068-4 | CA4 : pause = onde grise ; faite (coche) et sautée (trait) distinguables sans couleur sur un plan normal ; sautée non comptée | captures, `LiveSessionWaveScreenTest` | OK ; **sur une longue séance, illisible** ⇒ BUG-130 |
+| Q-068-5 | CA5 : état de la frise inchangé dans un pas de 1/1000 ; ≤ 1 changement par seconde pour 10 min, 2 h, 16 h ; aucun en pause | `WavyTimelineModelTest`, `WavyTimelineQaTest` (QA) | OK (voir 63.1) |
+| QA-WT01 | Ultra 16 h : la perle « en cours » n'est pas recouverte par la suivante (pixel ambre à 6 dp du centre) | `WavyTimelineQaTest` (QA) | KO puis corrigé ⇒ BUG-129 |
+| QA-WT02 | Captures ultra 16 h à 100 % et 200 % (facultatives, `FUEL_CAPTURES_DIR`) | `WavyTimelineQaTest` (QA) | produites, voir BUG-130 |
+| Q-068-6 | 200 % sur 360 dp, rendu natif : cumuls (glucides, eau, sodium), mode « prête » (débits), pause, prise due : aucun texte coupé, tronqué ou débordant ; cibles ≥ 48 dp | `LiveSessionJLargeFontQaTest` (067), captures `068-apres-*-200` | OK |
+| Q-068-7 | Contrastes AA : variante `Neutral` (forme `gaugeTrack`, contenu `onSurface`) en clair et sombre ; séance toujours sur `LiveSessionPalette` (fond noir) quel que soit le thème | `NutrientKitContrastTest`, `KitLiveAdditionsTest`, captures clair = sombre | OK |
+| Q-068-8 | Mode « prête » : « Ta cible pour la séance », débits (« 80 g/h », « 350 mg/h »), badge neutre sans état ni barre, plus de « 0 / 0 g OK » | `LiveSessionWaveScreenTest` | OK |
+| Q-068-9 | Kit : `NutrientBadgeVariant.Neutral`, `showStateWord = false` ; pas de pastille d'état sur `Neutral` ; autres variantes inchangées | `KitLiveAdditionsTest`, suite du kit | OK |
+| Q-068-10 | Garde-fou 061 : aucune valeur visuelle en dur (dimensions en `FuelDimens.gridUnit`) ; aucun ViewModel, moteur ou donnée modifiés | `VisualTokensGuard*`, lecture | OK |
+
+### 63.1 Points tranchés ou à suivre
+- CA5 : le `TimelineState` égal d'une seconde à l'autre fait sauter la recomposition de la frise, mais le `Canvas` partage le calque de dessin de l'écran : quand le chrono change (chaque seconde), le dessin de la frise (onde échantillonnée tous les 2 px) est probablement refait aussi. Le critère reste tenu (au plus un redessin par seconde, cadence de la route inchangée) ; la phrase « ni recomposé ni redessiné » de la fiche est trop forte. Amélioration possible, non exigée : `Modifier.graphicsLayer()` sur la frise pour l'isoler dans son propre calque. Non mesurable en Robolectric (le rendu logiciel redessine tout).
+- Hypothèses jugées : « En avance » neutre (gris + flèche haut) : d'accord, cohérent avec « prescrire, pas contrôler » et l'écran d'avant ; prise manquée dessinée comme sautée : acceptable (même sens pour la suite de la séance), à confirmer par le PO ; mode « prête » avec les débits : meilleur que « 0 / 0 OK » ; perles qui se chevauchent : non acceptable telles quelles sur une ultra ⇒ BUG-130.
+- Lignes de cumul : selon la largeur des chiffres, la ligne Glucides garde le mot d'état à droite et la ligne Sodium le passe sous le libellé (capture `068-apres-milieu-sombre-100`) ; pas de texte coupé, léger manque d'alignement, à regarder sur le S25.
+- Non vérifié : fluidité et consommation réelles sur le S25 (profilage GPU), lecture en plein soleil de l'onde grise en pause, frise d'une séance prolongée au-delà de la durée prévue (onde bornée à 100 %).
+
+## 64. Horaires des prises J (2/2) : frise des prises (070) — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `1a8a5d6` de `feature/070-horaires-frise-des-prises` (PR #88), comparée à `origin/develop` (étape 2 et vague 1 incluses). Stratégie : tests du développeur relus, rendu natif du texte (`GraphicsMode.NATIVE`) sur 360 dp de 100 à 130 % (frise) et à 200 % (liste), ajout de `ScheduleTimelineJQaTest`, captures du développeur regardées (clair, sombre, 100 %, 150 %), pixels des badges mesurés sur la capture sombre, suite complète.
+
+Tests modifiés (raison vérifiée) : `ScheduleTimelineQaTest` (séance sans boisson) cherche l'absence de « Eau : » au lieu de la légende supprimée « Sous la frise… » (l'absence de « Sous la frise » reste vérifiée) ; garde-fou 061 sans exception pour `ScheduleTimelineView.kt`. Aucun test retiré ; seuils d'écartement et de non-chevauchement du 030 inchangés. Libellé renommé « Ajouter une prise » ⇒ « Ajouter » (visible) : la description reste « Ajouter une prise », aucun test ne cherchait l'ancien texte.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-070-1 | CA1 : chaque prise de la frise ≥ 48 dp avec sa description « Prise à 1:00 (10:30) : … » ; écartement du 030 conservé | `ScheduleTimelineJTest`, `ScheduleTimelineLayoutQaTest`, `ScheduleTimelineTest` | OK |
+| Q-070-2 | CA2 : prise choisie seule à 44 dp (les autres à 36), ambre plein, état « Détail affiché » ; « Déplacer » / « Supprimer » comme en liste | `ScheduleTimelineJTest`, `ScheduleTimelineScreenTest` | OK |
+| Q-070-3 | CA3 : « Eau : 2 bidons, le premier fini vers 1:15. Bois ~67 mL toutes les 10 min, en continu. » ; absente sans boisson | `ScheduleTimelineJTest`, `ScheduleTimelineQaTest` | OK ; libellé « Eau : » pour une boisson sucrée ⇒ BUG-131 (PO) |
+| Q-070-4 | CA4 : à 150 % la liste remplace la frise, « Frise » grisée, phrase d'explication, « Ajouter » présent ; à 130 % la frise reste ; seuil pur 1,3 (JVM) ; la liste choisie reste la liste | `ScheduleTimelineJTest`, `ScheduleTimelineTest` | OK |
+| Q-070-5 | CA5 : aucune couleur ni taille de texte en dur (garde-fou sans exception) ; restent des `dp` de géométrie (largeur d'heure 64, tiges 1,5, pastille +N 10/-6), hors périmètre du garde-fou | `VisualTokensGuardTest`, lecture | OK |
+| QA-HF01 | 100, 115 et 130 % sur 360 dp, prise choisie ouverte : aucun texte ellipsé, rogné ou coupé dans un mot (frise, heures, carte, « Supprimer ») ; heures des graduations sans chevauchement ; « Frise », « Liste », « Ajouter » dans la largeur de l'écran | `ScheduleTimelineJQaTest` (QA, natif) | OK |
+| QA-HF02 | 200 % sur 360 dp : liste à la place de la frise, phrase de bascule, « Ajouter » ≥ 48 dp, aucun texte coupé sur tout l'écran | `ScheduleTimelineJQaTest` (QA, natif) | OK |
+| QA-HF03 | Vue Liste : « Ajouter » reste sur la rangée (≥ 48 dp) ; un seul bouton d'ajout (l'ancien bouton sous la liste est retiré) ; état vide : action « Ajouter une prise » conservée (069) | `ScheduleTimelineJQaTest`, `ScheduleScreenJTest` | OK |
+| QA-HF04 | Lecture seule : ni « Ajouter », ni « Supprimer » dans la carte de la prise choisie ; « Fermer le détail » présent | `ScheduleTimelineJQaTest` (QA) | OK |
+| QA-HF05 | « Supprimer » depuis la carte de la frise : confirmation ; « Annuler » ne supprime rien ; confirmer supprime la bonne prise | `ScheduleTimelineJQaTest` (QA) | OK |
+| QA-HF06 | Pastilles de la vue Liste à la forme du nutriment principal (`ShownNutrient`), badges de la frise et arches des bidons (dév.) | `ScheduleTimelineJQaTest`, `ScheduleTimelineJTest` | OK |
+| QA-HF07 | Contrastes clair et sombre : pastille « +N » et phrase « Eau » ≥ 4,5 ; icône du badge (conteneur ambre + voile 14 %) ≥ 3 (4,19 en clair), icône du badge choisi ≥ 3, badge choisi / bloc ≥ 3 | `ScheduleTimelineJQaTest` (QA) ; capture sombre : fond `#55381D`, icône `#FFB870` | OK |
+| QA-HF08 | Kit `ProductIconBadge` : ajout de la seule sémantique `ShownNutrient` (rendu inchangé), testée | `ScheduleTimelineJTest`, lecture | OK |
+| QA-HF09 | BUG-112, horaires alignés : « Quitter sans enregistrer ? » en deux boutons texte (« Quitter » n'est plus en `Danger`), même encre qu'« Annuler » | `ScheduleBackProtectionTest` | OK (corrigé en QA) |
+| Q-070-6 | Suite complète (`spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug`) | Gradle | OK : appli 1 510 tests (95 ignorés), aucun échec |
+
+### 64.1 Points tranchés ou à suivre
+- **Hauteur de la frise** : environ 150 dp sans rangée décalée (deux lignes d'heures exigées par le 030), plus avec la ligne de boisson, au lieu des 120 dp du §2. Accepté : les seuils du 030 priment (fiche, « Tests existants impactés ») ; à regarder sur le S25 par le porteur.
+- **« Eau : »** pour une boisson d'effort sucrée : trompeur (la ligne « dont boisson en continu : … 60 g de glucides » est juste au-dessus) ⇒ BUG-131, à trancher par le PO.
+- Rangée « Frise / Liste / Ajouter » : tient sur une rangée sur 360 dp jusqu'à 130 % (mesuré) ; à 411 dp (capture), proportions conformes.
+- Pastille « +N » décalée de 10 dp à droite de la cible : peut être coupée par le bord droit de la frise défilante pour un regroupement sur la dernière prise ; non reproduit avec les données de test, à regarder sur le S25.
+- Non vérifié : défilement horizontal réel au doigt (gants), police du système > 130 % sur l'appareil (bascule), rendu du badge choisi en plein soleil.
+
+## 65. Séance terminée et ressenti J (072) et BUG-112 (partie « Ressenti ») — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `f41f7a7` de `feature/072-ressenti-et-fin-de-seance` (PR #89), comparée à `origin/develop` (étape 2 et vague 1 comprises). Stratégie : tests du développeur relus (`FeedbackJScreenTest` sur le vrai `FeedbackRoute` + Room), ajout de `FeedbackJQaTest` (8 tests : retour système sans saisie, « Annuler » depuis la fiche, textes exacts et rendu de la boîte, mort du processus, police à 200 % en rendu natif, contrastes), captures du développeur relues (clair, sombre, 100 et 200 %), rendu de la boîte produit par le test (`FUEL_QA_DIALOG_DIR`).
+
+Tests modifiés par le développeur (raison vérifiée) : `HistoryScreensTest` (la ligne « Glucides : 65 g sur 90 g prévus » devient la jauge, mêmes chiffres vérifiés par la description), `FeedbackScalesQaTest` et `HistoryQaScreensTest` (une réponse donnée ⇒ passage par « Quitter », voulu par BUG-112). Aucun test retiré, aucun libellé renommé.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-072-1 | CA1 : 3 appuis + « Enregistrer le ressenti » (4 appuis comptés), bouton visible sans défiler, ressenti écrit en base | `FeedbackJScreenTest` | OK |
+| Q-072-2 | CA2 : pictogramme + mot ; choix ≥ 56 dp ; seul le choix sélectionné porte le contour de 2 dp (repère sans la couleur) + état « sélectionné » | `FeedbackJScreenTest` | OK |
+| Q-072-3 | CA3 : « Plus tard » sans saisie ⇒ sortie directe, séance terminée ; avec saisie ⇒ boîte | `FeedbackJScreenTest`, `FeedbackScalesQaTest`, `HistoryScreensTest` | OK |
+| Q-072-4 | CA4 : à 200 %, les 3 questions en colonne (`stacks` > 130 %), choix ≥ 56 dp | `FeedbackJScreenTest`, `FeedbackScalesTest` | OK |
+| Q-072-5 | 200 % sur 360 dp, écran le plus chargé (3 jauges, estimés, symptômes, note, rappel, paire) : aucun mot coupé, rien de tronqué ni débordant (rendu natif) | `FeedbackJQaTest` (QA) | OK |
+| Q-072-6 | Jauges de fin de séance : `RecordComparisonModel`, mêmes phrases que la fiche (« 50 g de moins », « Comme prévu », « dont ≈ … estimés ») ; aucun « trop / pas assez » (prescrire, pas contrôler) ; sans plan : « Glucides : x g » | `HistoryScreensTest`, `HistoryJQaTest`, lecture | OK |
+| Q-072-7 | Mise en commun des jauges (≈ 100 lignes en double avec `HistoryScreens.kt`) dans `RecordGauges.kt` (`RecordGaugesRow`, `RecordNutrientGauge`, `gapTexts`, `unitOf`), sans changement de rendu ni de lecture | suite complète (fiche et fin de séance) | OK (fait en QA) |
+| Q-072-8 | Pictogrammes : trait 1,5 sur 24 partout (2 dp à 32 dp), dessins originaux, teinte unique | lecture des `ic_feeling_*.xml`, captures | OK |
+| Q-072-9 | Contrastes AA clair et sombre : choix non choisi, choisi, repère, rappel ≥ 4,5 ; contour sur le bloc ≥ 3 | `FeedbackJQaTest` (QA) | OK |
+| Q-072-10 | Garde-fou 061 : aucune valeur visuelle nouvelle en dur (`SPACING_DP`/`PADDING_DP` existaient, déplacés avec `TileLayout`) | `VisualTokensGuard*`, lecture | OK |
+| Q-B112-6 | CA6 : réponse changée, flèche ⇒ boîte ; « Annuler » garde ; « Quitter » n'écrit rien ; ressenti enregistré modifié + retour système ⇒ base inchangée | `FeedbackJScreenTest` | OK |
+| Q-B112-6b | CA6 : sans saisie, flèche ⇒ sortie directe ; retour système **non intercepté** (passe à la navigation) ; avec saisie, la navigation ne le voit pas ; retour système boîte ouverte ⇒ boîte fermée, saisie gardée | `FeedbackJScreenTest`, `FeedbackJQaTest` (QA) | OK |
+| Q-B112-6c | « Quitter » (ex-« Annuler », BUG-133) depuis la fiche : pré-rempli non modifié ⇒ direct ; symptôme coché ⇒ boîte, « Annuler » garde, « Quitter » laisse la base intacte ; une note seule suffit à demander | `FeedbackJQaTest` (QA) | OK ; libellé corrigé (BUG-133) |
+| Q-B112-7 | CA7 : « Plus tard » avec / sans saisie ; séance reste terminée | `FeedbackJScreenTest` | OK |
+| Q-B112-8 | CA8 : rotation (`StateRestorationTester`) et **mort du processus** (nouveau ViewModel nourri du seul `SavedStateHandle`, boîte ré-affichée une fois le chargement fini) | `FeedbackJScreenTest`, `FeedbackJQaTest` (QA) | OK |
+| Q-B112-9 | CA9 : textes exacts du tableau (« Quitter sans enregistrer le ressenti ? », « Ce que tu as noté sera perdu. », « Quitter » / « Annuler ») en ressources, tutoiement ; deux boutons texte de même poids (aucun mis en avant), ≥ 48 dp à 100 et 200 % ; aucun mot coupé dans la boîte à 200 % | `FeedbackJQaTest` (QA), rendu de la boîte | OK |
+| Q-072-11 | Suite complète : appli 1 512 tests (96 ignorés), données 158 (1), moteur 439 ; spotless, lint, assemble | Gradle | OK |
+
+### 65.1 Non vérifié, à suivre
+- S25 (BUG-112 CA10) : geste retour depuis le bord et flèche sur le ressenti (fin de séance et fiche), boîte et police du système réelles ; lisibilité des pictogrammes au trait de 2 dp en plein soleil ; accord du porteur à noter dans la fiche.
+- À 200 %, la zone flottante (rappel sur 2 lignes + paire « Plus / tard » | « Enregistrer / le ressenti ») occupe environ 170 dp : le contenu défile dessous, rien n'est caché, mais l'écran utile est réduit sur un petit téléphone ; à regarder sur le S25.
+- Boîte des horaires (`ScheduleScreens.kt`) : « Quitter » en `Danger`, contraire à BUG-112 ; déjà noté dans les fiches 069 et BUG-112, non refiché ici.
+- Symptômes en bascules locales (le kit n'a pas de choix multiple) : à remonter dans le kit si un autre écran en a besoin (080).
+
+## 66. Produits J (2/2) : éditeur (074) — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `949c6ce` de `feature/074-produits-editeur` (PR #90), comparée à `origin/develop` (vague 1 comprise). Stratégie : écran sans état (`ProductEditorContent`) sous Robolectric en rendu natif (`GraphicsMode.NATIVE`), 360 × 780 dp et 200 % en sombre pour la paire flottante empilée ; contrastes calculés sur les palettes claire et sombre ; captures avant / après du développeur relues (clair, sombre, 100 et 200 %) ; parcours avec ViewModel (enregistrement, BUG-017, BUG-055, copie, rappel de stock, stock 049) par les tests existants. Tests QA : `ProductEditorQaTest` (7), `ProductEditorDialogQaTest` (2).
+
+Tests modifiés par le développeur (raison vérifiée) : `performScrollTo()` retiré devant « Enregistrer », « Créer le produit » et « Supprimer le produit » (`ProductsScreenTest`, `ProductIconScreenTest`, `ProductIconQaTest`, `ProductStockReminderScreenTest`, `ProductStockReminderQaTest`, `ProductDuplicateNavigationTest`) : ces boutons sont dans l'action flottante, hors du défilement, donc toujours à l'écran. Les `assertIsDisplayed()` / `assertIsEnabled()` qui suivaient sont gardés (ils vérifient désormais la visibilité **sans** défilement, c'est plus strict). Aucun test retiré, aucun comportement perdu. Libellé renommé : « Vert » ⇒ « Citron » (`product_accent_green`), aucun test ne cherchait « Vert ».
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-074-1 | CA1 : borne dépassée (600 g, −1 g, 500,1 g ; 500 g accepté), saisie illisible (« abc »), nom de 41 caractères : état d'erreur sur le champ + phrase dessous, dès la saisie | `ProductEditorScreenTest` (dév.), `ProductEditorQaTest` (QA) | OK |
+| Q-074-2 | CA1 / BUG-017 : rien en erreur à l'ouverture d'un formulaire vide ; « Enregistrer » appuyable, l'appui signale Nom et Glucides « Obligatoire » + bandeau « Corrige les champs… » ; « Enregistrer » inactif seulement pendant l'écriture | `ProductEditorQaTest`, `ProductsScreenTest`, `ProductsViewModelsTest` | OK — voir 66.1 (texte du CA1) |
+| Q-074-3 | Échec d'écriture : `ErrorBanner` avec « Réessayer », qui relance l'enregistrement | `ProductEditorQaTest` (QA) | OK |
+| Q-074-4 | CA2 : dernier champ (seuil) amené à l'écran au-dessus de l'action flottante, à 100 % (dév.) ; à 200 % sur 780 dp (paire empilée) pour Nom, Volume, Glucides (g/L), Stock, Seuil, **et la phrase d'erreur du seuil** | `ProductEditorScreenTest`, `ProductEditorQaTest` | OK (clavier réel : non simulable, voir 66.2) |
+| Q-074-5 | CA3 : forme de l'aperçu selon le type et la saisie (gel fleur, boisson arche, pastille gemme ; « Autre » 0 g / 200 mg ⇒ gemme, 30 g ⇒ fleur) ; icône et accent choisis ; citron présélectionné ; pastilles de la grille et nuances dans la même forme | `ProductEditorScreenTest`, `ProductEditorModelTest` (dév.), captures | OK |
+| Q-074-6 | CA4 : « Supprimer le produit » = moitié `Danger` de la paire (≥ 48 dp), confirmation, « Annuler » garde le produit ; absent à la création et sur une copie ; retour avec modifications ⇒ « Quitter sans enregistrer ? », sans modification ⇒ sortie directe | `ProductEditorScreenTest`, `ProductsScreenTest`, `ProductEditorQaTest` | OK |
+| Q-074-7 | CA4 : BUG-055 (clavier fermé à l'enregistrement, éditeur fermé seulement s'il est encore affiché, retour pendant l'écriture) | `ProductDuplicateNavigationTest`, `PopIfCurrentTest`, `TabStackQaTest`, `SubScreenDismissKeyboardQaTest` | OK |
+| Q-074-8 | CA5 : 200 %, 360 dp : boisson en modification et gel en erreur (dév., clair) ; **sombre**, 780 dp : pastille de sel avec copie d'un modèle, « Utilisé dans le plan de 3 séances », nom trop long, sodium hors bornes, bandeau d'erreur et échec d'écriture ; « Autre » illisible ; boisson par litre ; gel avec stock et seuil en erreur — aucun texte tronqué, débordant ou coupé dans un mot ; −1 / +1 / + N tiennent côte à côte | `ProductEditorScreenTest`, `ProductEditorQaTest` | OK |
+| Q-074-9 | Dialogues à 200 % : suppression et « Quitter sans enregistrer ? » (360 dp, clair) ; « + N » (champ, sombre, plafond 10 000 ⇒ erreur sous le champ, « Annuler » ne change rien) : aucun défaut de texte, boutons ≥ 48 dp | `ProductEditorDialogQaTest` (QA) | OK (« + N » à 320 dp, voir 66.1) |
+| Q-074-10 | Contrastes AA clair et sombre : aide de l'aperçu et nom du nutriment sur la carte ≥ 4,5 ; coche (`onContainerAccent` sur `primaryContainer`), contour de la case choisie, nuances et icônes des 4 accents sur case et case choisie ≥ 3 ; citron par défaut = olive `accentText` en clair (jamais le citron vif sur blanc, ≥ 4,5 sur blanc) | `ProductEditorQaTest` (QA) | OK |
+| Q-074-11 | Cibles ≥ 48 dp : paire, « Dupliquer », −1 / +1 / + N, cases d'icône et de couleur (56 dp) | `ProductEditorScreenTest`, `ProductEditorQaTest`, lecture | OK |
+| Q-074-12 | « Un produit porte déjà ce nom » : affiché, non bloquant, champ pas en erreur ; constaté en gris comme l'aide (avant le 074 : couleur d'erreur) | `ProductEditorQaTest`, `ProductsScreenTest`, `ProductEditorScreenTest` | **BUG-135** (mineur) : corrigé le 02/12/2026, avertissement jaune + icône « Attention », sans erreur ni blocage |
+| Q-074-13 | Garde-fou 061, aucun ViewModel / moteur / donnée modifié ; nouveau `ProductEditorModel` (logique pure, R3) ; fichiers dans le périmètre (`ProductsScreens.kt` partie éditeur, `ProductIconPicker.kt`, textes) ; kit non modifié à la revue, puis variante « avertissement » de `FuelTextField` ajoutée pour BUG-135 | `VisualTokensGuard*`, `git diff` | OK |
+| Q-074-14 | Suite complète : appli 1 516 tests (96 ignorés), données 158 (1), moteur 439 ; spotless, lint et assemblage verts | Gradle | OK |
+
+### 66.1 Points tranchés ou à suivre
+- **CA1, « Enregistrer indisponible tant que la saisie est invalide (règle actuelle) »** : la règle actuelle est celle du BUG-017 (bouton toujours appuyable, l'appui signale les champs). Le développeur l'a gardée, à raison : la désactiver empêcherait de signaler « Obligatoire » sur un formulaire vide et reviendrait sur une décision validée. Conforme à la règle actuelle ; **le texte du CA1 est à corriger** (PO).
+- **Piège Robolectric élargi** (§59.1) : un dialogue à champ (« + N ») en `w360dp` ne se met jamais au repos **même en rendu natif** (« Compose did not get idle after … 60 SECONDS »). À la largeur par défaut (320 dp) il passe. Les tests de dialogue à champ restent hors `w360dp`.
+- Grille d'icônes : 5 cases de 56 dp par ligne sur 360 dp, un vide à droite ; esthétique, à voir avec le porteur.
+- « Supprimer le produit » passe sur deux lignes dans sa moitié à 100 % (mots entiers) ; la paire s'empile à 200 % : elle occupe alors environ un cinquième de la hauteur, clavier fermé.
+
+### 66.2 Non vérifié, à suivre
+- S25 : clavier réel ouvert sur le champ du bas (seuil, sodium d'une boisson) : champ et phrase d'erreur visibles entre la barre du haut et la paire ; à 200 % avec la paire empilée, la zone visible restante (environ 780 − barre − clavier − paire) doit encore montrer un champ entier.
+- S25 : dialogue « + N » à 200 % sur l'appareil (piège Robolectric ci-dessus : le rendu réel n'a pas pu être testé en 360 dp).
+- Lisibilité en plein soleil de l'aperçu (fond de la pastille à 14 % de l'accent) et de la coche de la case choisie ; accord du porteur à noter dans la fiche.

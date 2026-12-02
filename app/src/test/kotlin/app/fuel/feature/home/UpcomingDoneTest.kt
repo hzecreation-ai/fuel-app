@@ -70,8 +70,8 @@ class UpcomingDoneTest {
         // Terminée remplace Enregistrée et prime sur « À compléter ».
         assertEquals(listOf(TileBadge.Done), finished.badges())
         assertEquals(listOf(TileBadge.Race("B"), TileBadge.Done), finishedRace.badges())
-        // Sans séance liée, le drapeau seul ne suffit pas (cas impossible, mais sans pastille trompeuse).
-        assertEquals(emptyList<TileBadge>(), toCalculate.copy(done = true).badges())
+        // Sans séance liée, le drapeau seul ne suffit pas (cas impossible) : « Pas encore planifiée » (retour du porteur, 064).
+        assertEquals(listOf(TileBadge.NotPlanned), toCalculate.copy(done = true).badges())
     }
 
     @Test

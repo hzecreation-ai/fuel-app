@@ -175,8 +175,8 @@ class HomeHeroQaTest {
         val density = composeRule.density.density
         val screen: Rect = root.boundsInRoot
         val found = mutableListOf<String>()
-        // Périmètre du 063 : le titre et le bloc héros ; la section « Séances à venir » et la liste sont au 064.
-        val upcomingTitle = text(R.string.upcoming_title)
+        // Périmètre du 063 : le titre et le bloc héros ; la liste « Cette semaine » est vérifiée par le 064.
+        val upcomingTitle = text(R.string.home_week_title)
         val limit = roots.first().let(::nodes).firstOrNull { node ->
             node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == upcomingTitle } == true
         }?.boundsInRoot?.top ?: Float.MAX_VALUE

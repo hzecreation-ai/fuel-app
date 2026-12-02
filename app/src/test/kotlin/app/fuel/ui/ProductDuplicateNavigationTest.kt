@@ -88,7 +88,7 @@ class ProductDuplicateNavigationTest {
 
     /** « Créer le produit » : la copie est enregistrée et l'éditeur se ferme sur la liste. */
     private fun saveCopy() {
-        composeRule.onNodeWithText(text(R.string.product_create)).performScrollTo().performClick()
+        composeRule.onNodeWithText(text(R.string.product_create)).performClick()
         // Ticket 052 : la copie part sans stock ⇒ rappel, « Continuer » enregistre.
         composeRule.onNodeWithText(text(R.string.product_stock_reminder_continue)).performClick()
         waitForText(text(R.string.products_intro))
@@ -283,7 +283,7 @@ class ProductDuplicateNavigationTest {
         composeRule.setContent { FuelTheme { MainScaffold() } }
         openAndDuplicate()
 
-        composeRule.onNodeWithText(text(R.string.product_create)).performScrollTo().performClick()
+        composeRule.onNodeWithText(text(R.string.product_create)).performClick()
         waitForText(text(R.string.product_stock_reminder_text))
         composeRule.mainClock.autoAdvance = false
         composeRule.onNodeWithText(text(R.string.product_stock_reminder_continue)).performClick()

@@ -28,6 +28,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -181,7 +182,8 @@ fun ScheduleContent(state: ScheduleUiState, actions: ScheduleActions) {
                 actions.onBack()
             },
             onDismiss = { confirmLeave = false },
-            danger = true
+            // BUG-112 : deux boutons texte, l'action destructrice n'est pas mise en avant (comme le ressenti, 072).
+            confirmVariant = FuelButtonVariant.Text
         )
     }
 
@@ -358,7 +360,6 @@ private fun ScheduleBody(
         state.hydration?.let { HydrationSection(state, it, session.sport, start, actions) }
         return
     }
-    if (schedule.intakes.isNotEmpty()) ScheduleViewToggle(view, onView)
     Totals(state, schedule)
     if (state.restoredFromSave) {
         Text(
@@ -368,6 +369,17 @@ private fun ScheduleBody(
         )
     }
     val canAdd = state.editable && state.addableLines.isNotEmpty()
+    // Ticket 070 : au-delà de 130 % de police, la liste remplace la frise ; « Ajouter » sur la rangée Frise / Liste.
+    val fontScale = LocalDensity.current.fontScale
+    val shownView = ScheduleViewRules.shownView(view, fontScale)
+    if (schedule.intakes.isNotEmpty()) {
+        ScheduleViewToggle(
+            view = shownView,
+            onView = onView,
+            timelineAvailable = ScheduleViewRules.timelineAvailable(fontScale),
+            onAdd = if (canAdd) onAdd else null
+        )
+    }
     // Ticket 032 : produits du plan par clé, pour afficher l'icône de chaque produit d'une prise.
     val products = state.lines.associate { it.key to it.snapshot }
     when {
@@ -378,7 +390,7 @@ private fun ScheduleBody(
             onAction = if (canAdd) onAdd else null
         )
 
-        view == ScheduleView.TIMELINE -> ScheduleTimelineSection(
+        shownView == ScheduleView.TIMELINE -> ScheduleTimelineSection(
             // Ticket 030 : frise dans le temps ; toucher un point en affiche le détail (déplacer / supprimer).
             schedule = schedule,
             products = products,
@@ -409,17 +421,6 @@ private fun ScheduleBody(
                 )
             }
         }
-    }
-    if (canAdd && schedule.intakes.isNotEmpty()) {
-        FuelButton(
-            text = stringResource(R.string.schedule_add),
-            onClick = onAdd,
-            variant = FuelButtonVariant.Tonal,
-            icon = R.drawable.ic_add,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = FuelDimens.blockGap)
-        )
     }
     state.hydration?.let { HydrationSection(state, it, session.sport, start, actions) }
 }
@@ -788,7 +789,10 @@ private fun BottomAction(state: ScheduleUiState, actions: ScheduleActions) {
     }
 }
 
-/** Dialogue de confirmation : « Annuler » et action (en `Danger` si elle détruit). */
+/**
+ * Dialogue de confirmation : « Annuler » et action (en `Danger` si elle détruit). [confirmVariant] force la variante
+ * de l'action (texte pour « Quitter sans enregistrer ? », BUG-112).
+ */
 @Composable
 private fun ConfirmDialog(
     title: String,
@@ -796,7 +800,8 @@ private fun ConfirmDialog(
     confirm: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    danger: Boolean = false
+    danger: Boolean = false,
+    confirmVariant: FuelButtonVariant = if (danger) FuelButtonVariant.Danger else FuelButtonVariant.Primary
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -806,7 +811,7 @@ private fun ConfirmDialog(
             FuelButton(
                 text = confirm,
                 onClick = onConfirm,
-                variant = if (danger) FuelButtonVariant.Danger else FuelButtonVariant.Primary,
+                variant = confirmVariant,
                 size = FuelButtonSize.Medium
             )
         },

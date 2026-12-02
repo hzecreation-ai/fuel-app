@@ -15,7 +15,7 @@ import org.junit.Test
  * kit de saisie (`ChoiceGroup`, `QuantityStepper`, `FuelTextField`, `WeekStrip`), en clair et en sombre. Texte
  * ≥ 4,5:1, pictogramme, point et contour utile ≥ 3:1. États désactivés exclus (WCAG 1.4.3).
  *
- * Hors de cette liste : le contour du jour choisi posé sur la pilule d'aujourd'hui (BUG-106).
+ * BUG-106 : le contour du jour choisi posé sur la pilule d'aujourd'hui prend `onPrimary` (paire ajoutée).
  */
 class KitInputsContrastQaTest {
     private data class Check(val name: String, val fore: Color, val back: Color, val min: Double)
@@ -46,7 +46,8 @@ class KitInputsContrastQaTest {
             shape("point séance onContainerAccent / primaryContainer", p.onContainerAccent, p.primaryContainer),
             shape("point aujourd'hui onPrimary / primary", p.onPrimary, p.primary),
             shape("contour choisi onSurface / primaryContainer", p.onSurface, p.primaryContainer),
-            shape("contour choisi onSurface / surface", p.onSurface, p.surface)
+            shape("contour choisi onSurface / surface", p.onSurface, p.surface),
+            shape("contour choisi aujourd'hui onPrimary / primary (BUG-106)", p.onPrimary, p.primary)
         ) + grounds.flatMap { (name, ground) ->
             listOf(
                 text("compteur onSurface / $name", p.onSurface, ground),

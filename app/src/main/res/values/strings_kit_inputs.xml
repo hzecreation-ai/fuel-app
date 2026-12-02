@@ -13,4 +13,6 @@
     <string name="kit_week_day_no_session">%1$s, aucune séance</string>
     <!-- Préfixe du jour courant : « aujourd’hui, mardi 2 décembre, 1 séance ». -->
     <string name="kit_week_today">aujourd’hui, %1$s</string>
+    <!-- Ticket BUG-135 : description de l'icône d'avertissement sous un champ (avertissement non bloquant). -->
+    <string name="kit_field_warning">Attention</string>
 </resources>

@@ -166,7 +166,11 @@ private fun DayCell(
                 .background(container, shape)
                 .then(
                     if (selected) {
-                        Modifier.border(WeekStripDefaults.selectedBorder, palette.onSurface, shape)
+                        // BUG-106 : sur la pilule d'aujourd'hui (`primary`), un contour `onSurface` est presque de la
+                        // même couleur (1,05:1 en clair) ; il prend alors la couleur du texte de la pilule
+                        // (`onPrimary`, ≥ 13:1), comme le numéro et le point.
+                        val ring = if (state == WeekDayState.Today) palette.onPrimary else palette.onSurface
+                        Modifier.border(WeekStripDefaults.selectedBorder, ring, shape)
                     } else {
                         Modifier
                     }

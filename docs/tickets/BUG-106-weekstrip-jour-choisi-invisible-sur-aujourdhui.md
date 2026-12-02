@@ -1,6 +1,6 @@
 # BUG-106 — Bande de la semaine : le contour du jour choisi ne se voit pas sur la pilule d'aujourd'hui
 
-- **Statut** : ouvert — constaté en revue + QA du ticket 060 (PR #74) le 01/12/2026 ; à régler avant ou pendant le 064 (première utilisation de `selected`)
+- **Statut** : en revue (corrigé au ticket 064, 02/12/2026)
 - **Gravité** : mineure (le jour reste lu « sélectionné » par l'accessibilité et aujourd'hui reste repérable ; seul le retour visuel de l'appui sur aujourd'hui manque)
 - **Lié à** : ticket 060 (`WeekStrip`), ticket 064 (décision du porteur : un appui sur un jour fait défiler jusqu'à ses séances), `docs/design/024-j-specs.md` §2 `WeekStrip` (« jour sélectionné (contour 2 dp) »)
 
@@ -22,3 +22,6 @@ Les autres jours sont corrects (contour sur `primaryContainer` et `surface` ≥ 
 - Contour **extérieur** séparé de la pilule par un petit écart (anneau `onSurface` autour d'un liseré de la couleur du fond), comme un indicateur de focus ;
 - ou, sur aujourd'hui seulement, contour de la couleur `onPrimary` (citron en clair, encre en sombre), qui contraste avec la pilule.
 - Ajouter le cas « aujourd'hui choisi » au catalogue `KitInputsCatalog` et vérifier la capture.
+
+## Correction (développeur, ticket 064, 02/12/2026)
+Piste 2 retenue : sur la pilule d'aujourd'hui, le contour du jour choisi prend `onPrimary` (citron en clair, encre en sombre), ≥ 13:1 contre la pilule ; les autres jours gardent `onSurface`. Paire ajoutée à `KitInputsContrastQaTest`, cas « aujourd'hui choisi » ajouté à `KitInputsCatalog` (captures du kit). Fichier : `ui/components/WeekStrip.kt`.

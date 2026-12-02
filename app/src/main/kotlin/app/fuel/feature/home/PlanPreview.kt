@@ -1,40 +1,14 @@
 package app.fuel.feature.home
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.dp
-import app.fuel.R
 import app.fuel.data.db.entity.SessionItemEntity
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.feature.fueling.FuelingPlanOps
 import app.fuel.feature.fueling.PlanItem
-import app.fuel.feature.session.SessionFormat
-import app.fuel.ui.components.ProductIconBadge
-import app.fuel.ui.theme.FuelDimens
-import app.fuel.ui.theme.FuelShapes
-import app.fuel.ui.theme.LocalFuelPalette
 
 /**
- * Produit du plan de ravito d'une séance prévue, affiché en icône sur l'accueil (ticket 031, CA1).
+ * Produit du plan de ravito d'une séance prévue (ticket 031, CA1). Ticket 064 : la rangée d'icônes de l'ancienne
+ * carte a disparu avec la liste J (pastille d'étape à la place) ; regroupement gardé pour [PlannedSession.plan]
+ * (à revoir au 080).
  *
  * @property key clé du produit dans le plan (`p<id>` ou `s<id>`, cf. [PlanItem.key]) : deux éléments de même clé
  * sont regroupés.
@@ -104,94 +78,3 @@ object PlanPreviews {
         return minOf(1, candidates)
     }
 }
-
-/** Texte du badge (quantités au centième, comme l'écran de composition). */
-@Composable
-private fun PlanQuantity.text(): String = when (this) {
-    is PlanQuantity.Units -> stringResource(R.string.home_plan_units, SessionFormat.number(count, 2))
-    is PlanQuantity.Millilitres -> stringResource(R.string.fueling_quantity_ml, SessionFormat.number(ml.toDouble()))
-}
-
-/**
- * Rangée d'icônes des produits du plan (ticket 031, CA1) : [ProductIconBadge] et badge de quantité, puis « +N ».
- * Toujours sur **une seule ligne** (BUG-035) : au plus [PlanPreviews.MAX_ICONS] icônes, moins si la largeur manque
- * (écran étroit, badge large comme « 1 500 mL »), la pastille « +N » comptant les produits restants. Non cliquable
- * (les actions sont les boutons de la carte) ; un seul nœud lu d'un tenant, avec **tous** les produits.
- */
-@Composable
-internal fun PlanIconsRow(items: List<PlanPreviewItem>, modifier: Modifier = Modifier) {
-    val parts = items.map { item -> "${item.snapshot.name} ${item.badge.text()}" }
-    val description = stringResource(R.string.home_plan_products, parts.joinToString(", "))
-    val candidates = items.take(PlanPreviews.MAX_ICONS)
-    val badges = candidates.map { it.badge.text() }
-    val measurer = rememberTextMeasurer()
-    // Ticket 063 : style du thème (14 sp, graisse 700), plus de taille en dur.
-    val badgeStyle = MaterialTheme.typography.labelLarge
-    val density = LocalDensity.current
-    BoxWithConstraints(modifier.clearAndSetSemantics { contentDescription = description }) {
-        // Largeur de chaque icône, badge compris (texte mesuré sans le composer : rien d'invisible dans l'arbre).
-        val widths = with(density) {
-            badges.map { badge ->
-                val badgeWidth =
-                    measurer.measure(badge, badgeStyle, maxLines = 1).size.width + (BADGE_PADDING * 2).roundToPx()
-                maxOf(ICON_SIZE.roundToPx(), badgeWidth)
-            }
-        }
-        val count = with(density) {
-            PlanPreviews.fittingCount(
-                widths,
-                total = items.size,
-                spacing = ICON_SPACING.roundToPx(),
-                moreWidth = ICON_SIZE.roundToPx(),
-                maxWidth = constraints.maxWidth
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(ICON_SPACING)) {
-            candidates.take(count).forEachIndexed { index, item -> PlanIcon(item, badges[index], badgeStyle) }
-            if (items.size > count) MoreChip(items.size - count)
-        }
-    }
-}
-
-/** Pastille « +N » : produits du plan non affichés en icône. */
-@Composable
-private fun MoreChip(hidden: Int) {
-    val palette = LocalFuelPalette.current
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(ICON_SIZE)
-            .background(palette.primaryContainer, CircleShape)
-    ) {
-        Text(
-            stringResource(R.string.home_plan_more, hidden),
-            style = MaterialTheme.typography.labelLarge,
-            color = palette.onPrimaryContainer,
-            maxLines = 1
-        )
-    }
-}
-
-/** Icône d'un produit et, dessous, son badge de quantité [quantity] (chevauche le bas de la pastille). */
-@Composable
-private fun PlanIcon(item: PlanPreviewItem, quantity: String, style: TextStyle) {
-    val palette = LocalFuelPalette.current
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        ProductIconBadge(item.snapshot.displayIcon, item.snapshot.accent, contentDescription = null, size = ICON_SIZE)
-        Text(
-            quantity,
-            style = style,
-            color = palette.onPrimary,
-            maxLines = 1,
-            modifier = Modifier
-                .offset(y = (-BADGE_OVERLAP))
-                .background(palette.primary, FuelShapes.innerLarge)
-                .padding(horizontal = BADGE_PADDING)
-        )
-    }
-}
-
-private val ICON_SIZE = 40.dp
-private val ICON_SPACING = FuelDimens.targetGap
-private val BADGE_OVERLAP = FuelDimens.targetGap
-private val BADGE_PADDING = 6.dp
