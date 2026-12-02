@@ -62,10 +62,10 @@ private const val DAYS_IN_WEEK = 7L
  * deux onglets [tab] (Liste, Calendrier) qui partagent le jour choisi [selected] (aujourd'hui par défaut, un seul à la
  * fois).
  * - Liste : « ‹ 30 nov. – 6 déc. › », bande de la semaine (appui = choisir le jour), rappel du filtre, puis les seules
- *   séances du jour ; jour vide : « Rien de prévu ce jour-là. » et « Planifier ce jour-là » (jour non passé).
+ *   séances du jour ; jour vide : « Rien de prévu ce jour-là. » et « Planifier » (jour non passé).
  * - Calendrier : « ‹ Décembre 2026 › », grille du mois ([MonthCalendar]), légende, puis les séances du jour choisi sous
  *   la grille ; après un appui sur un jour, la page défile juste assez pour montrer son titre et sa 1re séance.
- * Les lignes sont celles du 064 ; une séance Intervals.icu pas encore planifiée ouvre son détail et porte « Planifier ».
+ * Les lignes sont celles du 064 ; une séance Intervals.icu pas encore planifiée ouvre son détail (pastille cyan, sans bouton : retouche du porteur).
  * États d'Intervals.icu : « Connecter Intervals.icu » sans clé, lignes fantômes au premier chargement, bandeau si un
  * mois affiché n'a pas pu être chargé (le bandeau de la semaine reste sous le titre de l'accueil).
  */
@@ -215,7 +215,7 @@ private fun DayFilterHeader(selected: LocalDate, today: LocalDate, onToday: () -
     }
 }
 
-/** Séances du seul jour choisi, mêmes lignes que la liste du 064 ; jour vide : phrase et « Planifier ce jour-là ». */
+/** Séances du seul jour choisi, mêmes lignes que la liste du 064 ; jour vide : phrase et « Planifier ». */
 @Composable
 private fun DaySessions(
     rows: List<WeekRow>,
@@ -259,8 +259,7 @@ private fun DaySessions(
                         onClick = {
                             if (item.savedSessionId == null) actions.onOpenDetail(item) else actions.onOpen(item)
                         },
-                        agenda = true,
-                        onPlan = { actions.onOpen(item) }.takeIf { HomeAgendaModel.toPlan(row, today) }
+                        agenda = true
                     )
                 }
             }
@@ -268,7 +267,7 @@ private fun DaySessions(
     }
 }
 
-/** Carte « Rien de prévu ce jour-là. » et, pour un jour non passé, « Planifier ce jour-là ». */
+/** Carte « Rien de prévu ce jour-là. » et, pour un jour non passé, « Planifier ». */
 @Composable
 private fun EmptyDay(onPlan: (() -> Unit)?) {
     val palette = LocalFuelPalette.current
@@ -287,7 +286,7 @@ private fun EmptyDay(onPlan: (() -> Unit)?) {
         if (onPlan != null) {
             Box {
                 FuelButton(
-                    text = stringResource(R.string.home_sessions_plan_day),
+                    text = stringResource(R.string.home_sessions_plan),
                     onClick = onPlan,
                     variant = FuelButtonVariant.Tonal,
                     size = FuelButtonSize.Medium,

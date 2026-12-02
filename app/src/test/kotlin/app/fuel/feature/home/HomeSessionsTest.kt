@@ -154,7 +154,7 @@ class HomeSessionsTest {
             .assert(!selected)
         composeRule.onNodeWithText("Samedi 5 décembre").assertExists()
         composeRule.onNodeWithText(text(R.string.home_sessions_day_empty)).assertExists()
-        composeRule.onNodeWithText(text(R.string.home_sessions_plan_day)).performScrollTo().performClick()
+        composeRule.onNodeWithText(text(R.string.home_sessions_plan)).performScrollTo().performClick()
         assertEquals(listOf(saturday), calls.planDays)
 
         // Nouvel appui sur le jour choisi : il le reste.
@@ -182,7 +182,7 @@ class HomeSessionsTest {
         // QA 082 : espaces insécables, « 6 » et « déc. » ne se séparent jamais à 200 %.
         composeRule.onNodeWithText("23 nov. – 29 nov.").assertExists()
         composeRule.onNodeWithText(text(R.string.home_sessions_day_empty)).assertExists()
-        composeRule.onNodeWithText(text(R.string.home_sessions_plan_day)).assertDoesNotExist()
+        composeRule.onNodeWithText(text(R.string.home_sessions_plan)).assertDoesNotExist()
 
         composeRule.onNodeWithContentDescription(
             text(R.string.home_sessions_next_week)
@@ -206,27 +206,26 @@ class HomeSessionsTest {
 
         composeRule.selectHomeDay(today.minusDays(1), today)
         composeRule.onNodeWithText(text(R.string.history_kind_not_started), useUnmergedTree = true).assertExists()
-        // Séance Intervals.icu d'un jour passé : « Non planifiée », sans bouton « Planifier ».
+        // Séance Intervals.icu d'un jour passé : « Non planifiée ».
         composeRule.onNodeWithContentDescription(text(R.string.home_sessions_not_planned_past), substring = true)
             .assertExists()
         composeRule.onAllNodesWithText(text(R.string.home_sessions_plan)).assertCountEquals(0)
     }
 
     @Test
-    fun `CA10 a session not planned yet has the cyan pill and a 48 dp Planifier that launches the calculation`() {
+    fun `CA10 a session not planned yet has the cyan pill, no Planifier button, a tap opens its detail`() {
+        // Retouche du porteur (02/12/2026) : plus de bouton « Planifier » sur la ligne ; la pastille cyan reste et
+        // l'appui ouvre le détail (« Calculer les besoins »).
         val calls = show()
 
-        composeRule.onNodeWithText(text(R.string.upcoming_badge_not_planned), useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithText(text(R.string.home_sessions_plan))
-            .assertHeightIsAtLeast(48.dp)
-            .performScrollTo()
-            .performClick()
-        assertEquals(listOf("e-tempo"), calls.opened)
-        // CA8 : le reste de la ligne ouvre le détail, sans calcul.
+        composeRule.onNodeWithContentDescription(text(R.string.upcoming_badge_not_planned), substring = true)
+            .assertExists()
+        composeRule.onNodeWithText(text(R.string.home_sessions_plan)).assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Tempo 2×12min — Z3, profil", substring = true)
             .performScrollTo()
             .performClick()
         assertEquals(listOf("e-tempo"), calls.details)
+        assertTrue(calls.opened.isEmpty())
         // Le cyan est réservé à « à planifier » : pastille et contraste AA, clair et sombre.
         listOf(LightPalette, DarkPalette).forEach { palette ->
             val (container, content) = StatusPillState.ToPlan.colors(palette)
@@ -293,8 +292,7 @@ class HomeSessionsTest {
             .assertIsDisplayed()
             .performClick()
         assertEquals(listOf("e-strides"), calls.details)
-        composeRule.onNodeWithText(text(R.string.home_sessions_plan)).performScrollTo().performClick()
-        assertEquals(listOf("e-strides"), calls.opened)
+        composeRule.onNodeWithText(text(R.string.home_sessions_plan)).assertDoesNotExist()
     }
 
     // -----------------------------------------------------------------------------------------------------------

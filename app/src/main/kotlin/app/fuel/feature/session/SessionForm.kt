@@ -70,7 +70,7 @@ data class SessionPrefill(
     /** Heure de [startAtMillis] mise par défaut (événement sans heure, BUG-033) : à signaler. */
     val startTimeDefaulted: Boolean = false,
     /**
-     * BUG-159 : « Planifier ce jour-là » (082) : seul le jour de [startAtMillis] compte, l'heure est à saisir (champ
+     * BUG-159 : « Planifier » d'un jour vide (082) : seul le jour de [startAtMillis] compte, l'heure est à saisir (champ
      * vide, « obligatoire » tant qu'il l'est), comme une séance Intervals.icu sans heure (BUG-154), avec sa propre aide.
      */
     val askStartTime: Boolean = false

@@ -92,13 +92,6 @@ object HomeAgendaModel {
         }
     }
 
-    /**
-     * Séance Intervals.icu pas encore planifiée, dont le jour n'est pas passé : pastille cyan et bouton « Planifier »
-     * (CA10). Un jour passé n'est plus planifiable (« Non planifiée », sans bouton).
-     */
-    fun toPlan(row: WeekRow.Intervals, today: LocalDate): Boolean =
-        row.item.savedSessionId == null && !isPast(row, today)
-
     private fun isPast(row: WeekRow, today: LocalDate): Boolean = row.date?.isBefore(today) == true
 
     /**

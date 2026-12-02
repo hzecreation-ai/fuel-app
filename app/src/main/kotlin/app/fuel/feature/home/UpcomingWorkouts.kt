@@ -210,7 +210,7 @@ class UpcomingWorkoutsRepository(
 
     /**
      * Séance de la dernière liste reçue (calcul direct depuis l'accueil, CA3), sinon des mois chargés par le
-     * calendrier (ticket 082 : détail et « Planifier » d'une séance hors de la semaine).
+     * calendrier (ticket 082 : détail et calcul d'une séance hors de la semaine).
      */
     fun find(id: String): PlannedWorkout? = _state.value.workouts?.firstOrNull { it.id == id }
         ?: _months.value.values.firstNotNullOfOrNull { month -> month.workouts?.firstOrNull { it.id == id } }

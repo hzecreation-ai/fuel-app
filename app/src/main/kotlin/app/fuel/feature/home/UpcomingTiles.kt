@@ -44,9 +44,6 @@ import app.fuel.feature.profile.labelRes
 import app.fuel.feature.session.SessionFormat
 import app.fuel.network.intervals.WorkoutProfile
 import app.fuel.network.intervals.WorkoutSegment
-import app.fuel.ui.components.FuelButton
-import app.fuel.ui.components.FuelButtonSize
-import app.fuel.ui.components.FuelButtonVariant
 import app.fuel.ui.components.NutrientKit
 import app.fuel.ui.components.SegmentPosition
 import app.fuel.ui.components.SegmentedGroup
@@ -197,7 +194,7 @@ internal fun spokenWorkout(item: UpcomingItem, today: LocalDate, opensDetail: Bo
         add(
             stringResource(
                 when {
-                    // Ticket 082 : sur l'accueil, l'appui ouvre le détail ; « Planifier » lance le calcul.
+                    // Ticket 082 : sur l'accueil, l'appui ouvre le détail, d'où se lance le calcul.
                     item.savedSessionId == null && opensDetail -> R.string.home_sessions_open_detail
 
                     item.savedSessionId != null && item.done -> R.string.upcoming_card_done
@@ -228,8 +225,7 @@ internal fun IntervalsRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     showDay: Boolean = true,
-    agenda: Boolean = false,
-    onPlan: (() -> Unit)? = null
+    agenda: Boolean = false
 ) {
     val workout = item.workout
     val sport = workout.sport?.let { stringResource(it.labelRes()) } ?: workout.typeLabel?.takeIf { it.isNotBlank() }
@@ -239,18 +235,10 @@ internal fun IntervalsRow(
     val spoken = spokenWorkout(item, today, opensDetail = agenda)
     SegmentedItem(
         position = position,
-        // Avec « Planifier » (082), la ligne ne vide pas la sémantique de ses enfants : le bouton reste une cible à part.
-        modifier = if (onPlan == null) {
-            modifier.clearAndSetSemantics {
-                contentDescription = spoken
-                role = Role.Button
-                onClick { onClick().let { true } }
-            }
-        } else {
-            modifier.semantics {
-                contentDescription = spoken
-                role = Role.Button
-            }
+        modifier = modifier.clearAndSetSemantics {
+            contentDescription = spoken
+            role = Role.Button
+            onClick { onClick().let { true } }
         },
         leading = dayLeading(workout.start?.toLocalDate(), showDay),
         trailing = { ChevronIcon() },
@@ -275,18 +263,6 @@ internal fun IntervalsRow(
                     .padding(top = FuelDimens.targetGap)
                     .fillMaxWidth()
                     .height(CHART_HEIGHT)
-            )
-        }
-        if (onPlan != null) {
-            // Ticket 082 (CA10) : « Planifier » cyan plein, 48 dp, lance directement le calcul (Nouvelle séance
-            // pré-remplie) ; le reste de la ligne ouvre le détail.
-            FuelButton(
-                text = stringResource(R.string.home_sessions_plan),
-                onClick = onPlan,
-                variant = FuelButtonVariant.ToPlan,
-                size = FuelButtonSize.Medium,
-                icon = R.drawable.ic_add,
-                modifier = Modifier.padding(top = FuelDimens.targetGap)
             )
         }
     }

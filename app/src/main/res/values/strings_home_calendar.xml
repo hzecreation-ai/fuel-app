@@ -21,11 +21,10 @@
 
     <!-- Jour sans séance. -->
     <string name="home_sessions_day_empty">Rien de prévu ce jour-là.</string>
-    <string name="home_sessions_plan_day">Planifier ce jour-là</string>
-    <!-- BUG-159 : aide du champ heure de Nouvelle séance ouverte par « Planifier ce jour-là » (heure à saisir). -->
+    <!-- BUG-159 : aide du champ heure de Nouvelle séance ouverte par « Planifier » d'un jour vide (heure à saisir). -->
     <string name="session_start_time_asked">Indique ton heure de départ.</string>
 
-    <!-- Séance Intervals.icu pas encore planifiée : bouton cyan qui lance le calcul. -->
+    <!-- Jour vide (non passé) : Nouvelle séance avec ce jour pré-rempli, heure à saisir (retouche du porteur : « Planifier »). -->
     <string name="home_sessions_plan">Planifier</string>
     <!-- Séance Intervals.icu d'un jour passé, jamais planifiée (plus planifiable : pastille neutre). -->
     <string name="home_sessions_not_planned_past">Non planifiée</string>

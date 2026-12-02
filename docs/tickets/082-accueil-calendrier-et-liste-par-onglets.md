@@ -111,3 +111,9 @@ Aucune migration Room.
 - **Bugs** : BUG-159 (« Planifier ce jour-là » pré-remplit 09:00 : départ déjà passé pour aujourd'hui ; heure inventée sinon, décision PO), BUG-160 (détail hors ligne d'un mois non chargé : « Séance introuvable » au lieu de « hors ligne », sans « Réessayer »). Corrigés le 02/12/2026 (voir leurs fiches).
 - **Tests QA ajoutés** : `HomeSessionsMoreQaTest`, `HomeAgendaQaTest` (`:app`), `WorkoutStepsQaTest` (`:network`).
 - **À vérifier sur le S25** : voir §76.2.
+
+## Retouches du porteur (02/12/2026, après les captures)
+- **Bouton « Planifier » retiré des lignes « Pas encore planifiée »** (liste du jour et séances sous la grille du calendrier ; rien dans le bloc héros, qui garde « Calculer les besoins », ni dans le choix d'une séance du 076). La pastille cyan reste ; l'appui sur la ligne ouvre toujours le détail, où l'action « Calculer les besoins » reste. Retirés : paramètre `onPlan` de `IntervalsRow`, variante `FuelButtonVariant.ToPlan` (plus utilisée), `HomeAgendaModel.toPlan` et son test (règle devenue sans objet ; « Non planifiée » pour un jour passé reste couverte par `HomeSessionsTest`). Les rôles `FuelPalette.toPlan…` restent (pastille, disque du calendrier).
+- **Jour vide : « Planifier ce jour-là » → « Planifier »** (`home_sessions_plan`, même action : jour pré-rempli, heure vide, BUG-159). Chaîne `home_sessions_plan_day` supprimée.
+- Tests mis à jour : `HomeSessionsTest` (CA10 : pastille cyan, pas de bouton, appui = détail ; jour vide « Planifier »), `HomeUpcomingScreenTest`, `HomeAgendaModelTest`. Fiche de design complétée (section « Retouches du porteur »).
+- Captures `082-apres-*` régénérées.

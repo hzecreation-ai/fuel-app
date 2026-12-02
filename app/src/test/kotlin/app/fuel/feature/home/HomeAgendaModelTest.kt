@@ -10,7 +10,6 @@ import java.time.LocalDateTime
 import java.time.YearMonth
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -125,22 +124,6 @@ class HomeAgendaModelTest {
         assertEquals(CalendarDisc.ToPlan, disc(rows.getValue("plan")))
         assertEquals(CalendarDisc.NotStarted, disc(rows.getValue("past")))
         assertEquals(CalendarDisc.Done, disc(rows.getValue("done")))
-    }
-
-    @Test
-    fun `CA10 only a session not planned yet, on a day not past, is to plan`() {
-        val rows = HomeAgendaModel.rows(
-            emptyList(),
-            listOf(
-                intervals("today", today.atTime(11, 0)),
-                intervals("past", today.minusDays(1).atTime(11, 0)),
-                intervals("saved", today.atTime(12, 0), saved = 5)
-            ),
-            zone
-        ).filterIsInstance<WeekRow.Intervals>().associateBy { it.item.workout.id }
-        assertTrue(HomeAgendaModel.toPlan(rows.getValue("today"), today))
-        assertFalse(HomeAgendaModel.toPlan(rows.getValue("past"), today))
-        assertFalse(HomeAgendaModel.toPlan(rows.getValue("saved"), today))
     }
 
     @Test

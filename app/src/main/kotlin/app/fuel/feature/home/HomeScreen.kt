@@ -365,11 +365,11 @@ class HomeViewModel(
  * Actions de « Mes séances » (tickets 022, 064, 082) ; vides par défaut (tests des autres sections).
  *
  * @property onOpen séance Intervals.icu : séance enregistrée (CA4), fiche si terminée, sinon calcul direct (CA3) ou
- *   formulaire (CA3c) ; c'est aussi le bouton « Planifier » et l'action du bloc héros.
+ *   formulaire (CA3c) ; c'est aussi l'action du bloc héros et du détail.
  * @property onOpenDetail ticket 082 (CA8) : détail complet d'une séance Intervals.icu pas encore planifiée.
  * @property onShowIntervals ticket 082 : « Voir la séance Intervals.icu » du menu « ⋮ » (id de l'événement, jour).
  * @property onOpenRecord ticket 082 : fiche d'une séance terminée ou interrompue (jours passés).
- * @property onPlanDay ticket 082 : « Planifier ce jour-là » (Nouvelle séance à cette date).
+ * @property onPlanDay ticket 082 : « Planifier » d'un jour vide (Nouvelle séance à cette date).
  * @property onVisibleDays ticket 082 : jours affichés (du, au) et mois à charger depuis Intervals.icu.
  * @property onConnect « Connecter Intervals.icu » / « Vérifier la clé » : Réglages › Intervals.icu.
  */

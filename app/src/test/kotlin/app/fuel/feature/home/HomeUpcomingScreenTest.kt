@@ -138,14 +138,12 @@ class HomeUpcomingScreenTest {
                 assertFalse(description, units.containsMatchIn(description))
             }
 
-        // Ticket 082 (CA8) : une séance pas encore planifiée ouvre son détail ; « Planifier » lance le calcul.
+        // Ticket 082 (CA8) : une séance pas encore planifiée ouvre son détail, d'où se lance le calcul (retouche du
+        // porteur : plus de bouton « Planifier » sur la ligne).
         row.performScrollTo().performClick()
         assertEquals(listOf("1"), details.map { it.workout.id })
-        composeRule.onNodeWithText(text(R.string.home_sessions_plan))
-            .assertHeightIsAtLeast(48.dp)
-            .performScrollTo()
-            .performClick()
-        assertEquals(listOf("1"), opened.map { it.workout.id })
+        assertTrue(opened.isEmpty())
+        composeRule.onNodeWithText(text(R.string.home_sessions_plan)).assertDoesNotExist()
     }
 
     @Test

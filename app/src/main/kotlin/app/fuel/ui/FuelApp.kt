@@ -395,7 +395,7 @@ fun MainScaffold() {
                             durationMinutes = entry.arguments?.getInt(ARG_DURATION)?.takeIf { it > 0 }
                         )
                     } ?: entry.arguments?.getLong(ARG_DAY)?.takeIf { it != NO_DAY }?.let { day ->
-                        // Ticket 082 / BUG-159 : « Planifier ce jour-là », le jour choisi seul ; l'heure est à saisir.
+                        // Ticket 082 / BUG-159 : « Planifier » d'un jour vide, le jour choisi seul ; l'heure est à saisir.
                         SessionPrefill(
                             startAtMillis = LocalDate.ofEpochDay(day)
                                 .atStartOfDay(container.clock.zone)
@@ -915,7 +915,7 @@ private const val ARG_DURATION = "duration"
 private const val NO_TEMPLATE = -1L
 private const val ARG_INTERVALS = "intervals"
 
-/** Ticket 082 : « Planifier ce jour-là » (jour en epoch day), jour pré-rempli, heure à saisir (BUG-159). */
+/** Ticket 082 : « Planifier » d'un jour vide (jour en epoch day), jour pré-rempli, heure à saisir (BUG-159). */
 private const val ARG_DAY = "day"
 private const val NO_DAY = Long.MIN_VALUE
 private const val NEW_SESSION_ROUTE =
