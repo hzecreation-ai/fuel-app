@@ -14,7 +14,10 @@ import app.fuel.ui.theme.FuelPalette
  * écrans n'utilisent que les composants.
  */
 
-/** Opacité du contenu d'un élément désactivé (§2 `FuelButton` : 38 %, valeur Material 3). */
+/**
+ * Opacité du contenu d'un élément désactivé (§2 : 38 %, valeur Material 3) : seule source pour tout le kit et les
+ * écrans (BUG-109).
+ */
 internal const val DISABLED_CONTENT_ALPHA: Float = 0.38f
 
 /** Opacité du fond d'un bouton plein désactivé (valeur Material 3) : pas de citron (§2 `FuelButton`). */

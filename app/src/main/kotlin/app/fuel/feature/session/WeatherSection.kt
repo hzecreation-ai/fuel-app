@@ -40,6 +40,7 @@ import androidx.compose.ui.text.withLink
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import app.fuel.R
+import app.fuel.ui.components.DialogButtons
 import app.fuel.ui.components.FuelButton
 import app.fuel.ui.components.FuelButtonSize
 import app.fuel.ui.components.FuelButtonVariant
@@ -212,15 +213,15 @@ private fun WeatherFetchState(weather: WeatherFetch, actions: WeatherActions, en
             title = { Text(stringResource(R.string.weather_rationale_title)) },
             text = { Text(stringResource(R.string.weather_rationale_text)) },
             confirmButton = {
-                TextButton(onClick = {
-                    showRationale = false
-                    launcher.launch(LOCATION_PERMISSION)
-                }) { Text(stringResource(R.string.weather_rationale_continue)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRationale = false }) {
-                    Text(stringResource(R.string.weather_rationale_cancel))
-                }
+                DialogButtons(
+                    confirmText = stringResource(R.string.weather_rationale_continue),
+                    onConfirm = {
+                        showRationale = false
+                        launcher.launch(LOCATION_PERMISSION)
+                    },
+                    dismissText = stringResource(R.string.weather_rationale_cancel),
+                    onDismiss = { showRationale = false }
+                )
             }
         )
     }

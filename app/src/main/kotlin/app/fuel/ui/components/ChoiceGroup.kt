@@ -71,9 +71,6 @@ enum class ChoiceGroupLayout {
 
 /** Valeurs propres au groupe de choix (`024-j-specs.md` §2 `ChoiceGroup`). */
 object ChoiceGroupDefaults {
-    /** Opacité d'une option désactivée (§2 : 38 %). */
-    const val DISABLED_ALPHA: Float = 0.38f
-
     /** Étiquette de test de la coche de l'option choisie (repère de structure, ADR 009 J5). */
     const val CHECK_TAG: String = "choice_check"
 }
@@ -188,7 +185,7 @@ private fun <T> ChoiceItem(
     val palette = LocalFuelPalette.current
     val active = selected && option.enabled
     val (container: Color, content: Color) = when {
-        !active -> palette.surface to palette.onSurface
+        !active -> palette.surfaceContainer to palette.onSurface
         variant == ChoiceGroupVariant.Prominent -> palette.primary to palette.onPrimary
         else -> palette.primaryContainer to palette.onContainerAccent
     }
@@ -201,7 +198,7 @@ private fun <T> ChoiceItem(
             .background(container)
             .selectable(selected = selected, enabled = option.enabled, role = Role.RadioButton, onClick = onClick)
             .then(option.description?.let { Modifier.semantics { contentDescription = it } } ?: Modifier)
-            .alpha(if (option.enabled) 1f else ChoiceGroupDefaults.DISABLED_ALPHA)
+            .alpha(if (option.enabled) 1f else DISABLED_CONTENT_ALPHA)
             .padding(horizontal = FuelDimens.blockPadding, vertical = FuelDimens.gridUnit * 2),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -220,7 +217,7 @@ private fun <T> ChoiceItem(
         ) {
             if (selected) {
                 Icon(
-                    painterResource(R.drawable.ic_choice_check),
+                    painterResource(R.drawable.ic_kit_check),
                     contentDescription = null,
                     tint = content,
                     modifier = Modifier

@@ -21,12 +21,12 @@ class KitInputsContrastQaTest {
     private data class Check(val name: String, val fore: Color, val back: Color, val min: Double)
 
     private fun pairs(p: FuelPalette): List<Check> {
-        val grounds = listOf("surface" to p.surface, "background" to p.background)
+        val grounds = listOf("surface" to p.surfaceContainer, "background" to p.background)
         fun text(name: String, f: Color, b: Color) = Check(name, f, b, TEXT_AA)
         fun shape(name: String, f: Color, b: Color) = Check(name, f, b, NON_TEXT_AA)
         return listOf(
             // ChoiceGroup : option au repos (carte), choisie tonale (libellé + coche), choisie pleine (sport).
-            text("choix repos onSurface / surface", p.onSurface, p.surface),
+            text("choix repos onSurface / surface", p.onSurface, p.surfaceContainer),
             text("choix tonal onContainerAccent / primaryContainer", p.onContainerAccent, p.primaryContainer),
             text("choix plein onPrimary / primary", p.onPrimary, p.primary),
             // QuantityStepper : « − » sur la piste, « + » tonal ; compteur et erreur sur le fond.
@@ -41,12 +41,12 @@ class KitInputsContrastQaTest {
             text("jour aujourd'hui onPrimary / primary", p.onPrimary, p.primary),
             text("jour séance lettre onContainerVariant / primaryContainer", p.onContainerVariant, p.primaryContainer),
             text("jour séance numéro onPrimaryContainer / primaryContainer", p.onPrimaryContainer, p.primaryContainer),
-            text("jour vide lettre onSurfaceVariant / surface", p.onSurfaceVariant, p.surface),
-            text("jour vide numéro onSurface / surface", p.onSurface, p.surface),
+            text("jour vide lettre onSurfaceVariant / surface", p.onSurfaceVariant, p.surfaceContainer),
+            text("jour vide numéro onSurface / surface", p.onSurface, p.surfaceContainer),
             shape("point séance onContainerAccent / primaryContainer", p.onContainerAccent, p.primaryContainer),
             shape("point aujourd'hui onPrimary / primary", p.onPrimary, p.primary),
             shape("contour choisi onSurface / primaryContainer", p.onSurface, p.primaryContainer),
-            shape("contour choisi onSurface / surface", p.onSurface, p.surface),
+            shape("contour choisi onSurface / surface", p.onSurface, p.surfaceContainer),
             shape("contour choisi aujourd'hui onPrimary / primary (BUG-106)", p.onPrimary, p.primary)
         ) + grounds.flatMap { (name, ground) ->
             listOf(

@@ -133,11 +133,26 @@ internal fun UpcomingErrorBanner(ui: UpcomingUi, onConnect: () -> Unit, onRetry:
         UpcomingError.OTHER -> stringResource(R.string.upcoming_error)
     }
     if (error == UpcomingError.UNAUTHORIZED) {
-        ErrorBanner(message, onRetry = onConnect, retryLabel = stringResource(R.string.upcoming_check_key))
+        // BUG-146 : le bouton ouvre Réglages › Intervals.icu, il ne relance rien : engrenage des réglages.
+        ErrorBanner(
+            message,
+            onRetry = onConnect,
+            retryLabel = stringResource(R.string.upcoming_check_key),
+            actionIcon = error.actionIcon()
+        )
     } else {
-        ErrorBanner(message, onRetry = onRetry, retryLabel = stringResource(R.string.upcoming_retry))
+        ErrorBanner(
+            message,
+            onRetry = onRetry,
+            retryLabel = stringResource(R.string.upcoming_retry),
+            actionIcon = error.actionIcon()
+        )
     }
 }
+
+/** Pictogramme du bouton : engrenage pour « Vérifier la clé » (ouvre les réglages, BUG-146), sinon flèche. */
+internal fun UpcomingError.actionIcon(): Int =
+    if (this == UpcomingError.UNAUTHORIZED) R.drawable.ic_tab_settings else R.drawable.ic_kit_retry
 
 /** Lignes fantômes du premier chargement (§2 `LoadingBlock`), annoncées « Chargement des séances ». */
 @Composable

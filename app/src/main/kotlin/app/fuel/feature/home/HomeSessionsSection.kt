@@ -275,7 +275,7 @@ private fun EmptyDay(onPlan: (() -> Unit)?) {
         verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
         modifier = Modifier
             .fillMaxWidth()
-            .background(palette.surface, FuelShapes.outer)
+            .background(palette.surfaceContainer, FuelShapes.outer)
             .padding(FuelDimens.blockPadding)
     ) {
         Text(

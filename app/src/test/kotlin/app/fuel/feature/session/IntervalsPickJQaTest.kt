@@ -232,9 +232,9 @@ class IntervalsPickJQaTest {
     fun `applied session texts meet AA on the card in light and dark`() {
         val failures = listOf("clair" to LightPalette, "sombre" to DarkPalette).flatMap { (mode, p) ->
             listOf(
-                "error / surface" to (p.error to p.surface),
-                "onSurfaceVariant / surface" to (p.onSurfaceVariant to p.surface),
-                "onSurface / surface" to (p.onSurface to p.surface),
+                "error / surface" to (p.error to p.surfaceContainer),
+                "onSurfaceVariant / surface" to (p.onSurfaceVariant to p.surfaceContainer),
+                "onSurface / surface" to (p.onSurface to p.surfaceContainer),
                 "onContainerAccent / primaryContainer (bouton FTP)" to (p.onContainerAccent to p.primaryContainer)
             ).mapNotNull { (name, c) ->
                 val ratio = WcagContrast.ratio(c.first, c.second)

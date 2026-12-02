@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ticket 080 (clôture de la refonte 024) et défauts traités avec lui. -->
+<resources>
+    <!-- BUG-157 : séance en cours, nutriment sans débit (0 g/h, séance courte ou facile) : ni cible, ni barre, ni « OK ». -->
+    <string name="live_not_planned">Pas prévu</string>
+</resources>

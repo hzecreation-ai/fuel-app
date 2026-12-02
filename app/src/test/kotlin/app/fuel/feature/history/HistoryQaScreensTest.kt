@@ -181,13 +181,13 @@ class HistoryQaScreensTest {
         for ((index, p) in palettes.distinct().withIndex()) {
             val mode = if (index == 0) "clair" else "sombre"
             val pairs = mapOf(
-                "texte / carte" to (p.onSurface to p.surface),
-                "texte secondaire / carte" to (p.onSurfaceVariant to p.surface),
+                "texte / carte" to (p.onSurface to p.surfaceContainer),
+                "texte secondaire / carte" to (p.onSurfaceVariant to p.surfaceContainer),
                 "texte secondaire / fond" to (p.onSurfaceVariant to p.background),
                 "titre / fond" to (p.onSurface to p.background),
-                "statut « Pris » / carte" to (p.primary to p.surface),
-                "« Ressenti à noter » / carte" to (p.belowTarget to p.surface),
-                "badge « Interrompue » / fond du badge" to (p.belowTarget to p.belowTargetContainer),
+                "statut « Pris » / carte" to (p.primary to p.surfaceContainer),
+                "« Ressenti à noter » / carte" to (p.below to p.surfaceContainer),
+                "badge « Interrompue » / fond du badge" to (p.below to p.belowContainer),
                 "« Supprimer la séance » / fond" to (p.error to p.background),
                 "note choisie / bouton" to (p.onPrimary to p.primary)
             )

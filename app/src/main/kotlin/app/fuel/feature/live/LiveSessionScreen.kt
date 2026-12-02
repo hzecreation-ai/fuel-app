@@ -76,6 +76,7 @@ import app.fuel.engine.composition.Nutrient
 import app.fuel.feature.profile.labelRes
 import app.fuel.feature.session.SessionFormat
 import app.fuel.reminders.ReminderPlan
+import app.fuel.ui.components.DialogButtons
 import app.fuel.ui.components.FuelButton
 import app.fuel.ui.components.FuelButtonSize
 import app.fuel.ui.components.FuelButtonVariant
@@ -261,7 +262,7 @@ private fun ActiveContent(
         Text(
             pluralStringResource(R.plurals.live_missed, ui.missed, ui.missed),
             style = MaterialTheme.typography.bodyLarge,
-            color = palette.belowTarget
+            color = palette.below
         )
     }
     DecisionButtons(current, cardState == IntakeCardState.DUE, actions, palette)
@@ -347,19 +348,11 @@ private fun CancelDialog(onConfirm: () -> Unit, onKeep: () -> Unit) {
         title = { Text(stringResource(R.string.live_cancel_title)) },
         text = { Text(stringResource(R.string.live_cancel_text)) },
         confirmButton = {
-            FuelButton(
-                text = stringResource(R.string.live_cancel_confirm),
-                onClick = onConfirm,
-                variant = FuelButtonVariant.Text,
-                size = FuelButtonSize.Medium
-            )
-        },
-        dismissButton = {
-            FuelButton(
-                text = stringResource(R.string.live_cancel_keep),
-                onClick = onKeep,
-                variant = FuelButtonVariant.Text,
-                size = FuelButtonSize.Medium
+            DialogButtons(
+                confirmText = stringResource(R.string.live_cancel_confirm),
+                onConfirm = onConfirm,
+                dismissText = stringResource(R.string.live_cancel_keep),
+                onDismiss = onKeep
             )
         }
     )
@@ -415,7 +408,7 @@ private fun StatusRow(
     }
     val (container, content) = when {
         ready -> palette.tertiary to palette.onTertiary
-        paused -> palette.belowTarget to palette.onPrimary
+        paused -> palette.below to palette.onPrimary
         else -> palette.primary to palette.onPrimary
     }
     FlowRow(
@@ -507,7 +500,7 @@ private fun DecisionButtons(
             colors = ButtonDefaults.buttonColors(
                 containerColor = palette.primary,
                 contentColor = palette.onPrimary,
-                disabledContainerColor = palette.skeleton,
+                disabledContainerColor = palette.surfaceContainerHigh,
                 disabledContentColor = palette.onSurfaceVariant
             ),
             elevation = null,
@@ -585,8 +578,8 @@ private fun TargetSection(ui: LiveSessionUi, session: SessionEntity, nowMs: Long
 
 @Composable
 private fun TargetRow(nutrient: Nutrient, rateRes: Int, rate: Double, state: ProgressState, palette: FuelPalette) {
-    if (state == ProgressState.BY_THIRST) {
-        ByThirstRow(nutrient, palette)
+    if (state == ProgressState.BY_THIRST || state == ProgressState.NOT_PLANNED) {
+        WordRow(nutrient, state.look().word, palette)
         return
     }
     val label = stringResource(nutrient.labelRes())
@@ -605,6 +598,7 @@ private fun ProgressState.look(): CumulLook = when (this) {
     ProgressState.AHEAD -> CumulLook(NutrientBadgeVariant.Neutral, GaugeState.Above, R.string.live_state_ahead)
     ProgressState.BY_THIRST -> CumulLook(NutrientBadgeVariant.Neutral, GaugeState.Empty, R.string.live_by_thirst)
     ProgressState.NOT_YET -> CumulLook(NutrientBadgeVariant.Neutral, GaugeState.Empty, R.string.live_state_not_yet)
+    ProgressState.NOT_PLANNED -> CumulLook(NutrientBadgeVariant.Neutral, GaugeState.Empty, R.string.live_not_planned)
 }
 
 /** Textes d'un cumul : « réalisé / cible » et débit de la séance (état « À venir », BUG-156). */
@@ -626,8 +620,8 @@ private fun ProgressRow(
     value: NutrientProgress,
     palette: FuelPalette
 ) {
-    if (value.state == ProgressState.BY_THIRST) {
-        ByThirstRow(nutrient, palette)
+    if (value.state == ProgressState.BY_THIRST || value.state == ProgressState.NOT_PLANNED) {
+        WordRow(nutrient, value.state.look().word, palette)
         return
     }
     if (value.state == ProgressState.NOT_YET) {
@@ -688,13 +682,16 @@ private fun NotYetRow(nutrient: Nutrient, rateText: String, palette: FuelPalette
     }
 }
 
-/** Sans plan de boisson (décision du porteur, 29/11) : badge neutre, « À la soif », sans cible, sans état ni barre. */
+/**
+ * Ligne sans cible ni état ni barre, un mot à la place de la valeur : « À la soif » sans plan de boisson (décision du
+ * porteur, 29/11), « Pas prévu » pour un nutriment sans débit (BUG-157 : séance courte ou facile, 0 g/h). Badge neutre.
+ */
 @Composable
-private fun ByThirstRow(nutrient: Nutrient, palette: FuelPalette) {
+private fun WordRow(nutrient: Nutrient, wordRes: Int, palette: FuelPalette) {
     val label = stringResource(nutrient.labelRes())
-    val byThirst = stringResource(R.string.live_by_thirst)
-    CumulRow(nutrient, NutrientBadgeVariant.Neutral, null, "$label, $byThirst") {
-        CumulTexts(label, byThirst, null, palette.onSurfaceVariant, palette, valueIsWord = true)
+    val word = stringResource(wordRes)
+    CumulRow(nutrient, NutrientBadgeVariant.Neutral, null, "$label, $word") {
+        CumulTexts(label, word, null, palette.onSurfaceVariant, palette, valueIsWord = true)
     }
 }
 
@@ -801,7 +798,10 @@ private fun RowButton(text: String, onClick: () -> Unit, palette: FuelPalette) {
         onClick = onClick,
         shape = FuelShapes.full,
         contentPadding = ROW_BUTTON_PADDING,
-        colors = ButtonDefaults.buttonColors(containerColor = palette.skeleton, contentColor = palette.onSurface),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = palette.surfaceContainerHigh,
+            contentColor = palette.onSurface
+        ),
         modifier = Modifier.heightIn(min = FuelDimens.buttonLarge)
     ) { Text(text, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center) }
 }
@@ -935,7 +935,7 @@ private fun HoldToFinish(onFinish: () -> Unit, palette: FuelPalette) {
                     CircularProgressIndicator(
                         progress = { progress.value },
                         color = palette.error,
-                        trackColor = palette.skeleton,
+                        trackColor = palette.surfaceContainerHigh,
                         strokeWidth = FuelDimens.iconStroke,
                         modifier = Modifier.size(FuelDimens.iconInBadge)
                     )

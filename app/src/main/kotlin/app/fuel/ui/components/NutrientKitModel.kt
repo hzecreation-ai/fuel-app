@@ -110,7 +110,7 @@ fun gaugeColors(palette: FuelPalette, state: GaugeState): GaugeColors = GaugeCol
 /** Couleur d'un état (§1.2) ; `Empty` n'a pas de couleur d'état : piste. */
 fun stateColor(palette: FuelPalette, state: GaugeState): Color = when (state) {
     GaugeState.InTarget -> palette.inTarget
-    GaugeState.Below -> palette.belowTarget
+    GaugeState.Below -> palette.below
     GaugeState.Above -> palette.error
     GaugeState.Empty -> palette.gaugeTrack
 }
@@ -171,8 +171,8 @@ fun badgeColors(palette: FuelPalette, variant: NutrientBadgeVariant, state: Gaug
             BadgeColors(container = palette.inTargetContainer, figure = it, unit = it, icon = it)
         }
 
-        GaugeState.Below -> palette.belowTarget.let {
-            BadgeColors(container = palette.belowTargetContainer, figure = it, unit = it, icon = it)
+        GaugeState.Below -> palette.below.let {
+            BadgeColors(container = palette.belowContainer, figure = it, unit = it, icon = it)
         }
 
         GaugeState.Above -> palette.onErrorContainer.let {

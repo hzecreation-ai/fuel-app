@@ -2,6 +2,7 @@ package app.fuel.feature.session
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -24,7 +25,6 @@ import app.fuel.network.intervals.MissingField
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
-import app.fuel.testing.openIntervalsList
 import app.fuel.ui.theme.FuelTheme
 import java.io.File
 import java.time.Clock
@@ -40,6 +40,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -52,6 +53,10 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi")
 class IntervalsCaptureTest {
+    private companion object {
+        const val WAIT_MS = 5_000L
+    }
+
     // Pas de MainDispatcherRule : la capture attend une vraie frame sur le looper principal de Robolectric.
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
@@ -153,7 +158,13 @@ class IntervalsCaptureTest {
             )
         )
         composeRule.setContent { FuelTheme { NewSessionRoute(vm, onExit = {}) } }
-        composeRule.openIntervalsList(vm)
+        // BUG-147 : sans `MainDispatcherRule`, la valeur combinée avec Room n'arrive que si le looper principal tourne ;
+        // `waitUntil` seul ne le pompe pas ici : on le fait avancer dans la condition.
+        composeRule.onNodeWithText(text(R.string.intervals_pick)).performClick()
+        composeRule.waitUntil(WAIT_MS) {
+            shadowOf(Looper.getMainLooper()).idle()
+            vm.upcoming.value.available
+        }
         composeRule.waitForIdle()
         save("018-liste-seances.png")
 

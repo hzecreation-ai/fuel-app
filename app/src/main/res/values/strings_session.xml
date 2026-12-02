@@ -53,28 +53,16 @@
 
     <string name="result_title">Résultat</string>
     <string name="result_carbs">Glucides</string>
-    <!-- %1$s = grammes par heure. -->
-    <string name="result_per_hour_g">%1$s g/h</string>
-    <!-- %1$s = grammes, %2$s = durée (ex. « 1 h 25 »). -->
-    <string name="result_total_g">%1$s g au total sur %2$s</string>
-    <string name="result_water">Eau</string>
-    <string name="result_per_hour_ml">%1$s mL/h</string>
-    <string name="result_total_ml">%1$s mL au total</string>
-    <string name="result_sodium">Sodium</string>
-    <string name="result_per_hour_mg">%1$s mg/h</string>
-    <string name="result_total_mg">%1$s mg au total</string>
     <!-- %1$s = température, %2$s = humidité, %3$s = profil de transpiration (« moyenne »). -->
     <string name="result_conditions">Calculé pour %1$s °C, %2$s %% d\'humidité, transpiration %3$s.</string>
     <string name="sweat_light_lower">légère</string>
     <string name="sweat_medium_lower">moyenne</string>
     <string name="sweat_heavy_lower">forte</string>
     <string name="result_warnings">À savoir</string>
-    <string name="result_assumptions">Hypothèses</string>
     <string name="result_recovery">Après l\'effort</string>
     <!-- %1$s / %2$s = grammes min / max, %3$s = minutes. -->
     <string name="result_recovery_text">Dans les %3$s min qui suivent la fin de l\'effort, prends %1$s à %2$s g de glucides (boisson de récupération, fruit, pain…), puis un vrai repas.</string>
     <string name="result_estimate_note">Ce sont des estimations, à ajuster selon tes sensations.</string>
-    <string name="result_how">Comment c\'est calculé</string>
     <string name="result_save">Enregistrer la séance</string>
     <string name="result_saved">Séance enregistrée</string>
     <string name="result_update">Mettre à jour la séance</string>
@@ -84,7 +72,6 @@
 
     <string name="detail_title">Comment c\'est calculé</string>
     <string name="detail_carbs">Glucides : étapes</string>
-    <string name="detail_hydration">Eau et sodium : étapes</string>
     <string name="detail_assumptions">Hypothèses retenues</string>
     <string name="detail_method">Méthode et sources</string>
     <!-- %1$d = version du moteur de calcul. -->

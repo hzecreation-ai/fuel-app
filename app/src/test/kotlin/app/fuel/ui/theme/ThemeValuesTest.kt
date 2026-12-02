@@ -102,11 +102,10 @@ class ThemeValuesTest {
                 mode,
                 listOf(
                     ("background" to p.background) isHex v("#0A0C0F", "#F4F5F0"),
-                    // Champs hérités (ADR 009 J1) : carte, filet, sous la cible, chargement.
-                    ("surface (= surfaceContainer)" to p.surface) isHex v("#181C20", "#FFFFFF"),
-                    ("outline (= outlineVariant)" to p.outline) isHex v("#2A3037", "#E3E6E0"),
-                    ("belowTarget (= below)" to p.belowTarget) isHex v("#FFE066", "#6B5A00"),
-                    ("skeleton (= surfaceContainerHigh)" to p.skeleton) isHex v("#1E2329", "#F1F2EE"),
+                    // Rôles renommés au ticket 080 (ex-champs hérités) : carte, filet, sous la cible.
+                    ("surfaceContainer" to p.surfaceContainer) isHex v("#181C20", "#FFFFFF"),
+                    ("outlineVariant" to p.outlineVariant) isHex v("#2A3037", "#E3E6E0"),
+                    ("below" to p.below) isHex v("#FFE066", "#6B5A00"),
                     ("surfaceContainerHigh" to p.surfaceContainerHigh) isHex v("#1E2329", "#F1F2EE"),
                     ("surfaceContainerHighest" to p.surfaceContainerHighest) isHex v("#2A3037", "#E3E6E0"),
                     ("onSurface" to p.onSurface) isHex v("#F5F7F5", "#0E1113"),
@@ -124,7 +123,7 @@ class ThemeValuesTest {
                     ("onTertiaryContainer" to p.onTertiaryContainer) isHex v("#FFB870", "#9A4A00"),
                     ("inTarget" to p.inTarget) isHex v("#5BE38A", "#1E6B3A"),
                     ("inTargetContainer" to p.inTargetContainer) isHex v("#173A28", "#DDF3E4"),
-                    ("belowTargetContainer" to p.belowTargetContainer) isHex v("#3A3410", "#FFF4B8"),
+                    ("belowContainer" to p.belowContainer) isHex v("#3A3410", "#FFF4B8"),
                     ("error (above)" to p.error) isHex v("#FF7A6E", "#B3261E"),
                     ("errorContainer" to p.errorContainer) isHex v("#46182A", "#FCE3E0"),
                     ("onErrorContainer" to p.onErrorContainer) isHex v("#FF7A6E", "#B3261E"),
@@ -154,10 +153,10 @@ class ThemeValuesTest {
                 ("sur prise" to p.onTertiary) isHex "#2B1700",
                 ("action" to p.primary) isHex "#C8F03C",
                 ("sur action" to p.onPrimary) isHex "#0A0C0F",
-                ("pause" to p.skeleton) isHex "#1E2329",
+                ("pause" to p.surfaceContainerHigh) isHex "#1E2329",
                 ("danger" to p.error) isHex "#FF7A6E",
                 ("OK" to p.inTarget) isHex "#5BE38A",
-                ("retard" to p.belowTarget) isHex "#FFE066"
+                ("retard" to p.below) isHex "#FFE066"
             )
         )
         assertEquals(1f, p.background.alpha)

@@ -428,7 +428,7 @@ private fun LargeProfile(segments: List<WorkoutSegment>) {
         verticalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit),
         modifier = Modifier
             .fillMaxWidth()
-            .background(palette.surface, FuelShapes.outer)
+            .background(palette.surfaceContainer, FuelShapes.outer)
             .padding(FuelDimens.blockPadding)
     ) {
         Text(

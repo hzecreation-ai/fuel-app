@@ -382,8 +382,8 @@ class FeedbackJQaTest {
         listOf("clair" to LightPalette, "sombre" to DarkPalette).forEach { (name, p) ->
             val idle = WcagContrast.ratio(p.onSurface, p.surfaceContainerHigh)
             val selected = WcagContrast.ratio(p.onContainerAccent, p.primaryContainer)
-            val outlineOnBlock = WcagContrast.ratio(p.primary, p.surface)
-            val hint = WcagContrast.ratio(p.onSurfaceVariant, p.surface)
+            val outlineOnBlock = WcagContrast.ratio(p.primary, p.surfaceContainer)
+            val hint = WcagContrast.ratio(p.onSurfaceVariant, p.surfaceContainer)
             val reminder = WcagContrast.ratio(p.onSurfaceVariant, p.background)
             assertTrue("$name : choix non choisi $idle", idle >= WcagContrast.TEXT_AA)
             assertTrue("$name : choix choisi $selected", selected >= WcagContrast.TEXT_AA)

@@ -263,9 +263,9 @@ class HomeHeroQaTest {
                 "titre ligne 1 / fond" to (p.accentText to p.background),
                 "titre ligne 2 / fond" to (p.onSurface to p.background),
                 "« Et 1 autre séance » / fond" to (p.onSurfaceVariant to p.background),
-                "sous-titre / carte" to (p.onSurfaceVariant to p.surface),
+                "sous-titre / carte" to (p.onSurfaceVariant to p.surfaceContainer),
                 "sous-titre / haut du dégradé" to (p.onSurfaceVariant to p.surfaceContainerHigh),
-                "nom / carte" to (p.onSurface to p.surface),
+                "nom / carte" to (p.onSurface to p.surfaceContainer),
                 "bandeau ambre" to (p.onTertiaryContainer to p.tertiaryContainer),
                 "« Supprimer » / menu" to (p.error to p.surfaceContainerHigh),
                 "rafraîchir / fond" to (p.accentText to p.background)

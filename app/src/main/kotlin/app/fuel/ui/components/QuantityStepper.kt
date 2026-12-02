@@ -58,9 +58,6 @@ object QuantityStepperDefaults {
     const val REPEAT_DELAY_MS: Long = 400L
     const val REPEAT_INTERVAL_MS: Long = 100L
 
-    /** Opacité d'un bouton désactivé (§2 : 38 %). */
-    const val DISABLED_ALPHA: Float = 0.38f
-
     /** Le compteur passe sur deux lignes au plus (nombre / unité) avant de rétrécir (BUG-119). */
     const val COUNTER_MAX_LINES: Int = 2
 }
@@ -190,7 +187,7 @@ private fun StepperButton(
                     enabled
                 }
             }
-            .alpha(if (enabled) 1f else QuantityStepperDefaults.DISABLED_ALPHA),
+            .alpha(if (enabled) 1f else DISABLED_CONTENT_ALPHA),
         contentAlignment = Alignment.Center
     ) {
         Icon(

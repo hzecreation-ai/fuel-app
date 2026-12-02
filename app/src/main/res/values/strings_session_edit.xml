@@ -19,7 +19,6 @@
     <string name="session_delete_title">Supprimer la séance ?</string>
     <string name="session_delete_text">La séance, son ravito et ses horaires de prises seront supprimés. Cette action est définitive.</string>
     <string name="session_delete_confirm">Supprimer</string>
-    <string name="session_delete_for">Supprimer la séance : %1$s</string>
     <string name="session_deleted">Séance supprimée</string>
 
     <string name="home_schedule_outdated">Horaires des prises à recalculer</string>

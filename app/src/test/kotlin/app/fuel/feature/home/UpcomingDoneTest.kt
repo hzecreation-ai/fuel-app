@@ -120,7 +120,11 @@ class UpcomingDoneTest {
         composeRule.waitForIdle()
         for ((mode, p) in listOf("clair" to light, "sombre" to dark)) {
             // Texte de la pastille sur sa pastille, et la teinte seule sur la carte et le fond.
-            listOf("pastille" to p.doneContainer, "carte" to p.surface, "fond" to p.background).forEach { (on, bg) ->
+            listOf(
+                "pastille" to p.doneContainer,
+                "carte" to p.surfaceContainer,
+                "fond" to p.background
+            ).forEach { (on, bg) ->
                 val ratio = contrast(p.done, bg)
                 assertTrue("$mode, Terminée / $on : $ratio < 4,5", ratio >= AA_TEXT)
             }
@@ -129,7 +133,7 @@ class UpcomingDoneTest {
                 "Enregistrée" to p.onPrimaryContainer,
                 "action (citron ou charbon)" to p.primary,
                 "dans la cible" to p.inTarget,
-                "À compléter" to p.belowTarget,
+                "À compléter" to p.below,
                 "ambre ravito" to p.tertiary,
                 "erreur" to p.error,
                 "bleu canard" to p.iconTeal,
@@ -144,7 +148,7 @@ class UpcomingDoneTest {
                 assertTrue("$mode, Terminée trop proche de $what : $distance°", distance >= MIN_HUE_DISTANCE)
             }
             assertNotEquals(p.primaryContainer, p.doneContainer)
-            assertNotEquals(p.belowTargetContainer, p.doneContainer)
+            assertNotEquals(p.belowContainer, p.doneContainer)
         }
     }
 

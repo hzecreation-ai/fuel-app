@@ -2662,7 +2662,7 @@ Tests modifiés par le développeur (raison vérifiée) : `HistoryScreensTest` (
 ### 65.1 Non vérifié, à suivre
 - S25 (BUG-112 CA10) : geste retour depuis le bord et flèche sur le ressenti (fin de séance et fiche), boîte et police du système réelles ; lisibilité des pictogrammes au trait de 2 dp en plein soleil ; accord du porteur à noter dans la fiche.
 - À 200 %, la zone flottante (rappel sur 2 lignes + paire « Plus / tard » | « Enregistrer / le ressenti ») occupe environ 170 dp : le contenu défile dessous, rien n'est caché, mais l'écran utile est réduit sur un petit téléphone ; à regarder sur le S25.
-- Boîte des horaires (`ScheduleScreens.kt`) : « Quitter » en `Danger`, contraire à BUG-112 ; déjà noté dans les fiches 069 et BUG-112, non refiché ici.
+- ~~Boîte des horaires (`ScheduleScreens.kt`) : « Quitter » en `Danger`, contraire à BUG-112~~ : **corrigé au 070** (deux boutons texte de même poids, `ScheduleBackProtectionTest`) ; depuis le 080, toutes les boîtes passent par la paire de boutons du kit (`DialogButtons`, BUG-152).
 - Symptômes en bascules locales (le kit n'a pas de choix multiple) : à remonter dans le kit si un autre écran en a besoin (080).
 
 ## 66. Produits J (2/2) : éditeur (074) — revue et QA
@@ -2958,6 +2958,21 @@ Revue + QA du 02/12/2026 (une seule passe), tête `3ddea26` de `fix/BUG-155-156-
 - Mort du processus réelle (« Ne pas conserver les activités ») avec la boîte ouverte.
 - Lisibilité de la croix en plein soleil.
 
+## 75. Météo : plus de ligne fantôme pendant la récupération (BUG-158) — revue et QA
+
+Revue + QA du 02/12/2026, tête `8d4ccae` de `fix/BUG-158-meteo-chargement` (PR #111). Diff : retrait de `LoadingBlock(rows = 1)` (et de son import) dans `WeatherSection.kt`, KDoc à jour ; kit inchangé (`LoadingBlock` reste utilisé par l'historique, l'accueil, Intervals.icu). Décision du porteur : le bouton grisé seul suffit.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-158-1 | CA1 : pendant la récupération, bouton « Récupération de la météo… » inactif, aucun nœud « Chargement en cours », aucun indicateur de progression ; champs affichés | `SessionFormJScreenTest` (BUG-158 CA1) | OK |
+| Q-158-2 | CA2 : bouton en chargement ≥ 48 dp ; contraste : état désactivé du kit (38 %), exempté AA, lisible sur les captures clair / sombre / 200 % | `SessionFormJScreenTest` (BUG-158 CA2), captures | OK |
+| Q-158-3 | Aucun saut : position du champ Température identique au repos, en chargement, puis au retour (échouerait avec l'ancienne ligne fantôme) | `SessionFormJScreenTest` (BUG-158 nothing moves) | OK |
+| Q-158-4 | Ancien test « shows a ghost line » remplacé à juste titre (il exigeait le comportement retiré) ; aucun autre test ne dépendait de la ligne | `grep kit_loading` | OK |
+| Q-158-5 | Non-régression : échec / hors ligne (bloc jaune, champs saisissables), saisie manuelle, BUG-054 (bouton inactif pendant le calcul), BUG-019 / BUG-033 (fenêtre météo, heure par défaut) | `SessionFormJScreenTest`, `WeatherFetch*Test`, `WeatherWindow*Test`, `Calculating*Test`, `IntervalsPick*Test` | OK |
+| Q-158-6 | Spécification `024-j-specs.md` §3 alignée sur la décision du porteur | lecture | Corrigé en QA |
+
+Suite complète : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` verte (1785 tests, 0 échec, 145 ignorés = captures). Non vérifié : rendu sur le S25.
+
 ## 76. Accueil en onglets Liste / Calendrier et détail d'une séance Intervals.icu (082) — revue et QA
 
 Revue + QA du 02/12/2026, PR #112 (maquette v3 validée). Écran de 360 dp, Robolectric, clair et sombre, 100 % et 200 %.
@@ -2995,17 +3010,3 @@ Revue + QA du 02/12/2026, PR #112 (maquette v3 validée). Écran de 360 dp, Robo
 - Mode avion : bandeau sous les onglets, séances déjà reçues gardées ; détail d'une séance d'un mois non chargé (BUG-160).
 - « Planifier ce jour-là » aujourd'hui après 09:00 (BUG-159) ; passage de minuit avec l'accueil ouvert ; onglet gardé après redémarrage.
 - Police 200 % et lecture en plein soleil du cyan et du disque « Pas démarrée ».
-## 75. Météo : plus de ligne fantôme pendant la récupération (BUG-158) — revue et QA
-
-Revue + QA du 02/12/2026, tête `8d4ccae` de `fix/BUG-158-meteo-chargement` (PR #111). Diff : retrait de `LoadingBlock(rows = 1)` (et de son import) dans `WeatherSection.kt`, KDoc à jour ; kit inchangé (`LoadingBlock` reste utilisé par l'historique, l'accueil, Intervals.icu). Décision du porteur : le bouton grisé seul suffit.
-
-| # | Cas | Test | Résultat |
-|---|---|---|---|
-| Q-158-1 | CA1 : pendant la récupération, bouton « Récupération de la météo… » inactif, aucun nœud « Chargement en cours », aucun indicateur de progression ; champs affichés | `SessionFormJScreenTest` (BUG-158 CA1) | OK |
-| Q-158-2 | CA2 : bouton en chargement ≥ 48 dp ; contraste : état désactivé du kit (38 %), exempté AA, lisible sur les captures clair / sombre / 200 % | `SessionFormJScreenTest` (BUG-158 CA2), captures | OK |
-| Q-158-3 | Aucun saut : position du champ Température identique au repos, en chargement, puis au retour (échouerait avec l'ancienne ligne fantôme) | `SessionFormJScreenTest` (BUG-158 nothing moves) | OK |
-| Q-158-4 | Ancien test « shows a ghost line » remplacé à juste titre (il exigeait le comportement retiré) ; aucun autre test ne dépendait de la ligne | `grep kit_loading` | OK |
-| Q-158-5 | Non-régression : échec / hors ligne (bloc jaune, champs saisissables), saisie manuelle, BUG-054 (bouton inactif pendant le calcul), BUG-019 / BUG-033 (fenêtre météo, heure par défaut) | `SessionFormJScreenTest`, `WeatherFetch*Test`, `WeatherWindow*Test`, `Calculating*Test`, `IntervalsPick*Test` | OK |
-| Q-158-6 | Spécification `024-j-specs.md` §3 alignée sur la décision du porteur | lecture | Corrigé en QA |
-
-Suite complète : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` verte (1785 tests, 0 échec, 145 ignorés = captures). Non vérifié : rendu sur le S25.

@@ -148,14 +148,15 @@ class ThemeColorsCaptureTest {
         goBack()
 
         composeRule.onAllNodes(
-            hasContentDescription(text(R.string.home_hero_more_for).substringBefore("%"), substring = true)
+            hasContentDescription(text(R.string.home_hero_more_for, "").trim(), substring = true)
         )
             .onFirst().performClick()
         open(text(R.string.home_hero_schedule))
         save("$mode-horaires")
         goBack()
 
-        composeRule.onNode(play).also { runCatching { it.performScrollTo() } }.performClick()
+        // Depuis le 082, le bloc héros et la ligne de « Mes séances » portent tous deux « Démarrer » : le premier suffit.
+        composeRule.onAllNodes(play).onFirst().also { runCatching { it.performScrollTo() } }.performClick()
         waitForText(text(R.string.live_status_ready))
         composeRule.onNodeWithText(text(R.string.live_start)).also { runCatching { it.performScrollTo() } }
             .performClick()

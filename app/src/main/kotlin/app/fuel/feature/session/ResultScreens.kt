@@ -318,42 +318,6 @@ private fun SweatProfile.lowerLabelRes(): Int = when (this) {
     SweatProfile.HEAVY -> R.string.sweat_heavy_lower
 }
 
-/**
- * Carte de messages du formulaire de saisie (erreurs du moteur). Gardée telle quelle pour le formulaire, repris au
- * ticket 075 ; le résultat n'en utilise plus.
- */
-@Composable
-internal fun MessageCard(
-    @StringRes titleRes: Int,
-    messages: List<String>,
-    modifier: Modifier = Modifier,
-    error: Boolean = false
-) {
-    val colors = if (error) {
-        CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer,
-            contentColor = MaterialTheme.colorScheme.onErrorContainer
-        )
-    } else {
-        CardDefaults.cardColors()
-    }
-    Card(
-        colors = colors,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(top = 12.dp)
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                stringResource(titleRes),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { heading() }
-            )
-            messages.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
-        }
-    }
-}
-
 // ---------------------------------------------------------------------------------------------------------
 // Détail du calcul et « Après l'effort et hypothèses » (CAL-1 CA4, ticket 065 §3.6) : lecture seule
 // ---------------------------------------------------------------------------------------------------------

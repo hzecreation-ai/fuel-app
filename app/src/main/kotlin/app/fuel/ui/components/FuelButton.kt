@@ -65,7 +65,13 @@ enum class FuelButtonVariant {
     Ravito,
 
     /** Lien d'action sans fond. */
-    Text
+    Text,
+
+    /**
+     * Action destructrice sans fond ni contour : libellé corail, jamais citron. Réservé aux boîtes de dialogue
+     * ([DialogButtons], BUG-152) : « Supprimer », « Tout supprimer », « Remplacer mes données »…
+     */
+    DangerText
 }
 
 /** Hauteur d'un bouton (§1.5) : 48 (moyen), 56 (grand), 68 (géant, paire d'actions). */
@@ -262,6 +268,7 @@ internal fun buttonStyle(variant: FuelButtonVariant, palette: FuelPalette, loadi
         FuelButtonVariant.Danger -> Color.Transparent to palette.error
         FuelButtonVariant.Ravito -> palette.tertiary to palette.onTertiary
         FuelButtonVariant.Text -> Color.Transparent to palette.accentText
+        FuelButtonVariant.DangerText -> Color.Transparent to palette.error
     }
     val filled = container != Color.Transparent
     val disabledContainer = when {
@@ -288,6 +295,6 @@ internal fun buttonStyle(variant: FuelButtonVariant, palette: FuelPalette, loadi
         ),
         secondLine = secondLine,
         borderColor = border,
-        disabledBorderColor = palette.outline
+        disabledBorderColor = palette.outlineVariant
     )
 }

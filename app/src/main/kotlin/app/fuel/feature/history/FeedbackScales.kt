@@ -265,7 +265,12 @@ fun FeelingScale(
     footer: (@Composable () -> Unit)? = null
 ) {
     val palette = LocalFuelPalette.current
-    Surface(shape = FuelShapes.outer, color = palette.surface, contentColor = palette.onSurface, modifier = modifier) {
+    Surface(
+        shape = FuelShapes.outer,
+        color = palette.surfaceContainer,
+        contentColor = palette.onSurface,
+        modifier = modifier
+    ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(FuelDimens.targetGap),
             modifier = Modifier

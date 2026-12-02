@@ -15,8 +15,10 @@ import kotlin.math.roundToLong
  * aucun plan de boisson (sortie courte, « à la soif ») : ni cible ni état, l'écran affiche « À la soif ».
  * [NOT_YET] (BUG-156) : tout début de séance, cible cumulée encore sous le pas d'affichage et rien de pris : état
  * neutre « À venir », barre vide, jamais « OK ».
+ * [NOT_PLANNED] (BUG-157) : nutriment sans débit dans la séance (0 g/h : séance courte ou facile) : « Pas prévu »,
+ * ni cible ni barre ni jugement, même si une prise réelle en apporte (l'appli prescrit, elle ne contrôle pas).
  */
-enum class ProgressState { OK, BEHIND, AHEAD, BY_THIRST, NOT_YET }
+enum class ProgressState { OK, BEHIND, AHEAD, BY_THIRST, NOT_YET, NOT_PLANNED }
 
 /**
  * État de la carte du haut (ticket 037) : [DUE] dès qu'une prise est notifiée (ou son heure atteinte) et tant que
@@ -30,7 +32,7 @@ data class NutrientProgress(val realized: Double, val target: Double, val state:
     /** Remplissage de la barre (BUG-156) : vide en état neutre, sinon [LiveSessionModel.barLevel]. */
     val barLevel: Float
         get() = when (state) {
-            ProgressState.NOT_YET, ProgressState.BY_THIRST -> 0f
+            ProgressState.NOT_YET, ProgressState.BY_THIRST, ProgressState.NOT_PLANNED -> 0f
             else -> LiveSessionModel.barLevel(realized, target)
         }
 }
@@ -178,7 +180,8 @@ object LiveSessionModel {
      * - « OK » à plus ou moins une prise près : tolérance = débit × intervalle des prises (les prises sont espacées,
      *   on est normalement « en retard » d'une prise juste avant la suivante) ;
      * - « À venir » (BUG-156) : tant que la cible cumulée est sous le pas d'affichage ([CARBS_STEP_G],
-     *   [WATER_STEP_ML], [SODIUM_STEP_MG]) et qu'aucune prise réelle n'apporte ce nutriment, ni « OK » ni barre.
+     *   [WATER_STEP_ML], [SODIUM_STEP_MG]) et qu'aucune prise réelle n'apporte ce nutriment, ni « OK » ni barre ;
+     * - « Pas prévu » (BUG-157) : débit nul (ou invalide) pour ce nutriment, quoi qu'il ait été pris.
      */
     fun progress(
         session: SessionEntity,
@@ -204,7 +207,7 @@ object LiveSessionModel {
             val target = ratePerHour * hours
             val tolerance = ratePerHour * intervalHours
             val state = when {
-                !(ratePerHour > 0.0) -> ProgressState.OK
+                !(ratePerHour > 0.0) -> ProgressState.NOT_PLANNED
                 target < step && !(fromIntakes > 0.0) -> ProgressState.NOT_YET
                 realized < target - tolerance -> ProgressState.BEHIND
                 realized > target + tolerance -> ProgressState.AHEAD

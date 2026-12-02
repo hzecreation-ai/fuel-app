@@ -1,6 +1,6 @@
 # BUG-157 — Séance en cours : un nutriment sans débit affiche « 0 / 0 g OK » toute la séance
 
-- **Statut** : à trier — trouvé à la QA de BUG-156 (02/12/2026), décision PO attendue
+- **Statut** : corrigé au ticket 080 (02/12/2026), en revue — « Pas prévu » sans barre (décision du chef de projet, délégation du porteur ; « prescrire, pas contrôler ») — trouvé à la QA de BUG-156 (02/12/2026), décision PO attendue
 - **Gravité** : mineure (pas de faux jugement « En retard », mais un « OK » sans objet pendant l'effort)
 - **Lié à** : BUG-156 (CA2), 068 (cumuls J), 015/037 (réalisé sur cible)
 
@@ -21,3 +21,8 @@
 
 ## Piste
 Dans `progress.of`, traiter `ratePerHour <= 0` comme un état neutre (le `NOT_YET` actuel ou un état dédié) et ne pas remplir la barre ; libellé à choisir par le PO. Ajouter un test JVM (débit 0, avec et sans prise « Pris »).
+
+## Décision et correction (ticket 080, 02/12/2026)
+- Décision du chef de projet (délégation du porteur ; « prescrire, pas contrôler ») : un nutriment sans débit dans la séance affiche **« Pas prévu »**, sans « réalisé / cible », sans barre, sans état, toute la séance, même si une prise réelle en apporte. Avant le départ (cible de la séance), même ligne au lieu de « 0 g/h ».
+- `LiveSessionModel` : nouvel état `ProgressState.NOT_PLANNED` pour un débit nul, négatif ou invalide (avant : `OK`) ; barre à 0. `LiveSessionScreen` : ligne à mot seul (comme « À la soif »), badge neutre. Texte `live_not_planned` (`strings_closure.xml`).
+- Tests : `LiveSessionModelTest` (débit 0 sur toute la séance, avec et sans gel pris ; débit négatif ou NaN ; ancien test « a zero rate is always OK » adapté au nouvel attendu) ; `LiveSessionNotPlannedTest` (écran en cours, gel pris, avant le départ).

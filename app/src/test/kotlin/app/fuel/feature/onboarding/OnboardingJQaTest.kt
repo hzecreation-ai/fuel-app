@@ -219,13 +219,13 @@ class OnboardingJQaTest {
 
     private fun textPairs(p: FuelPalette) = mapOf(
         "progression, consigne, code des formes" to (p.onSurfaceVariant to p.background),
-        "texte santé dans son bloc" to (p.onSurface to p.surface),
+        "texte santé dans son bloc" to (p.onSurface to p.surfaceContainer),
         "titre et intro" to (p.onSurface to p.background),
         "libellé d'un champ" to (p.onSurfaceVariant to p.surfaceContainerHigh),
         "valeur d'un champ" to (p.onSurface to p.surfaceContainerHigh),
         "phrase d'erreur" to (p.error to p.background),
         "tuile choisie (standard)" to (p.onPrimaryContainer to p.primaryContainer),
-        "tuile non choisie" to (p.onSurface to p.surface),
+        "tuile non choisie" to (p.onSurface to p.surfaceContainer),
         "action principale" to (p.onPrimary to p.primary)
     )
 

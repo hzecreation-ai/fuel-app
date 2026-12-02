@@ -53,6 +53,7 @@ import app.fuel.feature.session.SessionFormat
 import app.fuel.feature.session.text
 import app.fuel.ui.components.ChoiceGroup
 import app.fuel.ui.components.ChoiceOption
+import app.fuel.ui.components.DialogButtons
 import app.fuel.ui.components.EmptyState
 import app.fuel.ui.components.FuelButton
 import app.fuel.ui.components.FuelButtonSize
@@ -196,9 +197,7 @@ fun ScheduleContent(state: ScheduleUiState, actions: ScheduleActions) {
                 confirmLeave = false
                 leave(leaveByClose)
             },
-            onDismiss = { confirmLeave = false },
-            // BUG-112 : deux boutons texte, l'action destructrice n'est pas mise en avant (comme le ressenti, 072).
-            confirmVariant = FuelButtonVariant.Text
+            onDismiss = { confirmLeave = false }
         )
     }
 
@@ -806,8 +805,8 @@ private fun BottomAction(state: ScheduleUiState, actions: ScheduleActions) {
 }
 
 /**
- * Dialogue de confirmation : « Annuler » et action (en `Danger` si elle détruit). [confirmVariant] force la variante
- * de l'action (texte pour « Quitter sans enregistrer ? », BUG-112).
+ * Dialogue de confirmation : « Annuler » et action, boutons texte du kit (BUG-152) ; action en corail si elle détruit
+ * ([danger]). « Quitter sans enregistrer ? » : deux boutons de même poids (BUG-112).
  */
 @Composable
 private fun ConfirmDialog(
@@ -816,38 +815,33 @@ private fun ConfirmDialog(
     confirm: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    danger: Boolean = false,
-    confirmVariant: FuelButtonVariant = if (danger) FuelButtonVariant.Danger else FuelButtonVariant.Primary
+    danger: Boolean = false
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(text) },
         confirmButton = {
-            FuelButton(
-                text = confirm,
-                onClick = onConfirm,
-                variant = confirmVariant,
-                size = FuelButtonSize.Medium
+            DialogButtons(
+                confirmText = confirm,
+                onConfirm = onConfirm,
+                dismissText = stringResource(R.string.schedule_cancel),
+                onDismiss = onDismiss,
+                destructive = danger
             )
-        },
-        dismissButton = { CancelButton(onDismiss) }
+        }
     )
 }
 
+/** « Valider » et « Annuler » des boîtes de saisie (déplacer, ajouter une prise). */
 @Composable
-private fun CancelButton(onClick: () -> Unit) {
-    FuelButton(
-        text = stringResource(R.string.schedule_cancel),
-        onClick = onClick,
-        variant = FuelButtonVariant.Text,
-        size = FuelButtonSize.Medium
+private fun ConfirmButtons(onClose: () -> Unit, onConfirm: () -> Unit) {
+    DialogButtons(
+        confirmText = stringResource(R.string.schedule_confirm),
+        onConfirm = onConfirm,
+        dismissText = stringResource(R.string.schedule_cancel),
+        onDismiss = onClose
     )
-}
-
-@Composable
-private fun ConfirmButton(onClick: () -> Unit) {
-    FuelButton(text = stringResource(R.string.schedule_confirm), onClick = onClick, size = FuelButtonSize.Medium)
 }
 
 @Composable
@@ -897,7 +891,7 @@ private fun MoveDialog(
             }
         },
         confirmButton = {
-            ConfirmButton {
+            ConfirmButtons(onClose) {
                 val minutes = ScheduleFormat.parseMinutes(text)
                 if (minutes == null) {
                     invalid = true
@@ -905,8 +899,7 @@ private fun MoveDialog(
                     onClose()
                 }
             }
-        },
-        dismissButton = { CancelButton(onClose) }
+        }
     )
 }
 
@@ -966,15 +959,14 @@ private fun AddDialog(state: ScheduleUiState, onAdd: (String, Double, Int) -> Bo
             }
         },
         confirmButton = {
-            ConfirmButton {
+            ConfirmButtons(onClose) {
                 val quantity = quantityText.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 }
                 val minutes = ScheduleFormat.parseMinutes(timeText)
                 quantityInvalid = quantity == null
                 timeInvalid = minutes == null
                 if (quantity != null && minutes != null && onAdd(line.key, quantity, minutes)) onClose()
             }
-        },
-        dismissButton = { CancelButton(onClose) }
+        }
     )
 }
 

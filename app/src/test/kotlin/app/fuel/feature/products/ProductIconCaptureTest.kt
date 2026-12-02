@@ -68,7 +68,7 @@ class ProductIconCaptureTest {
                     Column(
                         Modifier
                             .fillMaxSize()
-                            .background(LocalFuelPalette.current.surface)
+                            .background(LocalFuelPalette.current.surfaceContainer)
                             .verticalScroll(rememberScrollState())
                             .padding(16.dp)
                     ) {
@@ -94,7 +94,7 @@ class ProductIconCaptureTest {
                     Column(
                         Modifier
                             .fillMaxSize()
-                            .background(LocalFuelPalette.current.surface)
+                            .background(LocalFuelPalette.current.surfaceContainer)
                             .verticalScroll(rememberScrollState())
                             .padding(16.dp)
                     ) {

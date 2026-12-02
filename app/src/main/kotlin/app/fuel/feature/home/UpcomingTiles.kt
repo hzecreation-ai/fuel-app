@@ -609,7 +609,7 @@ private fun heightOf(percent: Double?): Float =
 internal fun FuelPalette.zoneColor(zone: Int): Color = when {
     zone <= 2 -> primary.copy(alpha = LIGHT_ZONE_ALPHA)
     zone == 3 -> primary
-    zone == 4 -> belowTarget
+    zone == 4 -> below
     else -> error
 }
 

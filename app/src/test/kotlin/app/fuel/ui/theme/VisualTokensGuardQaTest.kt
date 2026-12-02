@@ -57,7 +57,7 @@ class VisualTokensGuardQaTest {
             val item1 = list.size
             val spacing = FuelDimens.gap
             val myColor = palette.primary
-            val whiteColor = palette.surface
+            val whiteColor = palette.surfaceContainer
             val fontFamilyName = "x"
             val isSp = TextUnit.Unspecified
             val c = Color.Unspecified

@@ -114,7 +114,7 @@ internal fun SegmentSurface(
 ) {
     val palette = LocalFuelPalette.current
     val shape = SegmentLayout.shape(position, hero)
-    val color = container ?: if (selected) palette.primaryContainer else palette.surface
+    val color = container ?: if (selected) palette.primaryContainer else palette.surfaceContainer
     val contentColor = if (selected) palette.onPrimaryContainer else palette.onSurface
     val elevation = if (palette.isDark()) NoSpace else FuelDimens.blockElevationLight
     val gradient = hero && !selected && container == null && palette.isDark()
@@ -154,7 +154,7 @@ internal fun SegmentSurface(
  * en haut, carte en bas (hypothèse : pas de jeton dédié).
  */
 private fun heroGradient(palette: FuelPalette): Brush =
-    Brush.verticalGradient(listOf(palette.surfaceContainerHigh, palette.surface))
+    Brush.verticalGradient(listOf(palette.surfaceContainerHigh, palette.surfaceContainer))
 
 /**
  * Ligne d'un groupe connecté (§2 `SegmentedItem`) : début facultatif (jour, badge), titre (2 à 3 lignes au besoin),

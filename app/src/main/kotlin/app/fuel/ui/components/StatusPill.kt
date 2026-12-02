@@ -62,7 +62,7 @@ enum class StatusPillState(@DrawableRes internal val icon: Int) {
 /** Couleurs (fond, texte et icône) d'un état, tirées de la palette. */
 internal fun StatusPillState.colors(palette: FuelPalette): Pair<Color, Color> = when (this) {
     StatusPillState.Ready, StatusPillState.InTarget -> palette.inTargetContainer to palette.inTarget
-    StatusPillState.Below, StatusPillState.Warning -> palette.belowTargetContainer to palette.belowTarget
+    StatusPillState.Below, StatusPillState.Warning -> palette.belowContainer to palette.below
     StatusPillState.Above, StatusPillState.Problem -> palette.errorContainer to palette.onErrorContainer
     StatusPillState.ToCompose, StatusPillState.NotStarted -> palette.tertiaryContainer to palette.onTertiaryContainer
     StatusPillState.Done -> palette.doneContainer to palette.done

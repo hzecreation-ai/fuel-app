@@ -77,6 +77,7 @@ import app.fuel.ui.components.ActionPairSecondary
 import app.fuel.ui.components.ChoiceGroup
 import app.fuel.ui.components.ChoiceGroupVariant
 import app.fuel.ui.components.ChoiceOption
+import app.fuel.ui.components.DialogButtons
 import app.fuel.ui.components.ErrorBanner
 import app.fuel.ui.components.FuelButton
 import app.fuel.ui.components.FuelButtonSize
@@ -173,13 +174,12 @@ fun ProductTypeDialog(
                 }
             }
         },
-        confirmButton = {},
-        dismissButton = {
-            FuelButton(
-                text = stringResource(R.string.product_cancel),
-                onClick = onDismiss,
-                variant = FuelButtonVariant.Text,
-                size = FuelButtonSize.Medium
+        confirmButton = {
+            DialogButtons(
+                confirmText = null,
+                onConfirm = {},
+                dismissText = stringResource(R.string.product_cancel),
+                onDismiss = onDismiss
             )
         }
     )
@@ -462,7 +462,7 @@ private fun CreateFirstProductRow(onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = FuelDimens.listItemMin)
-            .dashedBorder(palette.outline, shape)
+            .dashedBorder(palette.outlineVariant, shape)
             .clip(shape)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = FuelDimens.blockPadding, vertical = FuelDimens.gridUnit * 3)
@@ -755,7 +755,7 @@ private fun ProductPreview(form: ProductForm) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = FuelDimens.targetGap)
-            .background(palette.surface, FuelShapes.outer)
+            .background(palette.surfaceContainer, FuelShapes.outer)
             .padding(FuelDimens.blockPadding)
     ) {
         ProductIconBadge(
@@ -797,19 +797,12 @@ private fun ConfirmDialog(
         title = { Text(title) },
         text = { Text(text) },
         confirmButton = {
-            FuelButton(
-                text = confirmLabel,
-                onClick = onConfirm,
-                variant = if (destructive) FuelButtonVariant.Danger else FuelButtonVariant.Text,
-                size = FuelButtonSize.Medium
-            )
-        },
-        dismissButton = {
-            FuelButton(
-                text = stringResource(R.string.product_cancel),
-                onClick = onDismiss,
-                variant = FuelButtonVariant.Text,
-                size = FuelButtonSize.Medium
+            DialogButtons(
+                confirmText = confirmLabel,
+                onConfirm = onConfirm,
+                dismissText = stringResource(R.string.product_cancel),
+                onDismiss = onDismiss,
+                destructive = destructive
             )
         }
     )
@@ -999,19 +992,11 @@ private fun StockReminderDialog(onContinue: () -> Unit, onCancel: () -> Unit) {
         onDismissRequest = onCancel,
         text = { Text(stringResource(R.string.product_stock_reminder_text)) },
         confirmButton = {
-            FuelButton(
-                text = stringResource(R.string.product_stock_reminder_continue),
-                onClick = onContinue,
-                variant = FuelButtonVariant.Text,
-                size = FuelButtonSize.Medium
-            )
-        },
-        dismissButton = {
-            FuelButton(
-                text = stringResource(R.string.product_cancel),
-                onClick = onCancel,
-                variant = FuelButtonVariant.Text,
-                size = FuelButtonSize.Medium
+            DialogButtons(
+                confirmText = stringResource(R.string.product_stock_reminder_continue),
+                onConfirm = onContinue,
+                dismissText = stringResource(R.string.product_cancel),
+                onDismiss = onCancel
             )
         }
     )
@@ -1146,20 +1131,12 @@ private fun StockAddDialog(room: Double, onAdd: (Double) -> Unit, onDismiss: () 
             )
         },
         confirmButton = {
-            FuelButton(
-                text = stringResource(R.string.product_stock_add_confirm),
-                onClick = { quantity?.let(onAdd) },
-                enabled = quantity != null,
-                variant = FuelButtonVariant.Text,
-                size = FuelButtonSize.Medium
-            )
-        },
-        dismissButton = {
-            FuelButton(
-                text = stringResource(R.string.product_cancel),
-                onClick = onDismiss,
-                variant = FuelButtonVariant.Text,
-                size = FuelButtonSize.Medium
+            DialogButtons(
+                confirmText = stringResource(R.string.product_stock_add_confirm),
+                onConfirm = { quantity?.let(onAdd) },
+                dismissText = stringResource(R.string.product_cancel),
+                onDismiss = onDismiss,
+                confirmEnabled = quantity != null
             )
         }
     )

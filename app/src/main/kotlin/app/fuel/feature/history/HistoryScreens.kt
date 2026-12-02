@@ -58,6 +58,7 @@ import app.fuel.ui.components.ActionPair
 import app.fuel.ui.components.ChoiceGroup
 import app.fuel.ui.components.ChoiceGroupLayout
 import app.fuel.ui.components.ChoiceOption
+import app.fuel.ui.components.DialogButtons
 import app.fuel.ui.components.EmptyState
 import app.fuel.ui.components.FuelButton
 import app.fuel.ui.components.FuelButtonVariant
@@ -434,19 +435,16 @@ fun SessionRecordContent(
             title = { Text(stringResource(R.string.record_delete_title)) },
             text = { Text(stringResource(R.string.record_delete_text)) },
             confirmButton = {
-                TextButton(
-                    onClick = {
+                DialogButtons(
+                    confirmText = stringResource(R.string.record_delete_confirm),
+                    onConfirm = {
                         confirmDelete = false
                         actions.onDelete()
                     },
-                    modifier = Modifier.heightIn(min = FuelDimens.minTouchTarget)
-                ) { Text(stringResource(R.string.record_delete_confirm)) }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { confirmDelete = false },
-                    modifier = Modifier.heightIn(min = FuelDimens.minTouchTarget)
-                ) { Text(stringResource(R.string.record_delete_cancel)) }
+                    dismissText = stringResource(R.string.record_delete_cancel),
+                    onDismiss = { confirmDelete = false },
+                    destructive = true
+                )
             }
         )
     }

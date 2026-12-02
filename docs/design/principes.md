@@ -1,5 +1,7 @@
 # Palette et principes (commun 022 / 015 / 024)
 
+> **Remplacé pour les couleurs, la typographie et les composants par la direction J « Expressif » (refonte 024, clôture au ticket 080)** : la référence est `docs/design/024-j-specs.md` (§1 jetons, §2 kit, §3 règles par écran, §4 ce qui ne change pas) et le code `ui/theme/Theme.kt` (`FuelPalette`). Les valeurs ci-dessous (vert « sapin ») sont **historiques**. Restent valables : un état = couleur + icône + mot, l'ambre réservé au ravito et à la prochaine prise, contrastes AA, séance en cours sur fond noir, aucune reprise de Bike Fuel (ENF-12).
+
 > Proposition designer-ux du 28/11/2026, **à valider par le porteur**. Base Material 3 (rôles de couleur M3), identité propre : vert « sapin » + ambre « ravito ». Aucune reprise de Bike Fuel (ENF-12).
 
 ## Couleurs (rôles M3) et contrastes vérifiés (WCAG 2.1, calcul relatif de luminance)
