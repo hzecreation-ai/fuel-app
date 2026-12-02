@@ -182,7 +182,8 @@ fun ScheduleContent(state: ScheduleUiState, actions: ScheduleActions) {
                 actions.onBack()
             },
             onDismiss = { confirmLeave = false },
-            danger = true
+            // BUG-112 : deux boutons texte, l'action destructrice n'est pas mise en avant (comme le ressenti, 072).
+            confirmVariant = FuelButtonVariant.Text
         )
     }
 
@@ -788,7 +789,10 @@ private fun BottomAction(state: ScheduleUiState, actions: ScheduleActions) {
     }
 }
 
-/** Dialogue de confirmation : « Annuler » et action (en `Danger` si elle détruit). */
+/**
+ * Dialogue de confirmation : « Annuler » et action (en `Danger` si elle détruit). [confirmVariant] force la variante
+ * de l'action (texte pour « Quitter sans enregistrer ? », BUG-112).
+ */
 @Composable
 private fun ConfirmDialog(
     title: String,
@@ -796,7 +800,8 @@ private fun ConfirmDialog(
     confirm: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    danger: Boolean = false
+    danger: Boolean = false,
+    confirmVariant: FuelButtonVariant = if (danger) FuelButtonVariant.Danger else FuelButtonVariant.Primary
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -806,7 +811,7 @@ private fun ConfirmDialog(
             FuelButton(
                 text = confirm,
                 onClick = onConfirm,
-                variant = if (danger) FuelButtonVariant.Danger else FuelButtonVariant.Primary,
+                variant = confirmVariant,
                 size = FuelButtonSize.Medium
             )
         },

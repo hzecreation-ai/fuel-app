@@ -62,3 +62,26 @@ Nouveaux dans `res/values/strings_timeline_j.xml` (`timeline_add`, `timeline_lis
 
 ### Build
 `./gradlew spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` : vert (app : 1 503 tests, aucun échec).
+
+## Revue + QA (02/12/2026)
+
+**Verdict : favorable**, sous réserve de la décision du PO sur BUG-131 (libellé, non bloquant) et de l'accord du porteur sur le S25. Détail : `docs/tests.md` §64.
+
+### Revue
+- Conforme au §2 / §3.8 et au kit (`SegmentedBlock`, `SegmentedGroup`, `ChoiceGroup`, `FuelButton`, `ProductIconBadge`) ; aucun composant refait en double. Aucun ViewModel, moteur ni donnée touché ; `ScheduleViewRules` est un ajout pur testé (JVM) ; `ScheduleView` déplacé sans changement de signature.
+- Garde-fou 061 sans exception pour le fichier ; restent des `dp` de géométrie (hors périmètre du garde-fou).
+- Comportements conservés : confirmation de suppression (testée depuis la carte de la frise), état vide avec son action, lecture seule (ni ajout ni suppression), sélection refermée à chaque changement d'échéancier.
+- `ScheduleTimelineQaTest` adapté à juste titre ; aucun test retiré.
+- Hypothèses : hauteur ~150 dp au lieu de 120 (acceptée, seuils du 030) ; « Eau : » pour une boisson sucrée ⇒ **BUG-131** (PO) ; tiges ambre (ambre réservé aux prises) : OK.
+- Kit : `ProductIconBadge` n'ajoute qu'une sémantique (`ShownNutrient`), rendu inchangé.
+- Captures : lisibles, ambre plein du badge choisi bien repérable, bascule à 150 % claire (« Frise » grisée + phrase).
+
+### QA
+- CA1 à CA5 : OK (tests du développeur + `ScheduleTimelineJQaTest`).
+- 100 / 115 / 130 % sur 360 dp en rendu natif : rien de rogné, heures sans chevauchement, « Supprimer » entier, rangée Frise / Liste / Ajouter dans l'écran. 200 % : liste, rien de coupé.
+- « Ajouter » : sur la rangée en vue Frise et en vue Liste, pleine largeur sous le choix au-delà de 130 %, action de l'état vide conservée ; un seul bouton d'ajout.
+- Contrastes clair / sombre : OK (icône du badge ambre 4,19:1 en clair, au-dessus des 3:1 d'un pictogramme).
+- Correctif fait en QA (demande du chef de projet) : BUG-112, la boîte « Quitter sans enregistrer ? » des horaires passe en deux boutons texte ; test adapté.
+
+### Reste à vérifier sur le S25
+Hauteur de la frise et défilement au doigt, bascule avec la police du système > 130 %, pastille « +N » au bord droit, badge choisi en plein soleil.
