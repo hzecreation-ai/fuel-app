@@ -1,6 +1,6 @@
 # Ticket 099 — Ressenti : enregistrer une réponse partielle, « non renseigné » à l'affichage, tuiles modifiables
 
-- **Statut** : en revue — demandé par le porteur (02/12/2026), essais sur le S25
+- **Statut** : revue + QA favorable (02/12/2026), recette PO à faire — demandé par le porteur (02/12/2026), essais sur le S25
 - **Taille** : S
 - **Dépendances** : 034 (échelles du ressenti), 072 (écran « Séance terminée » et fiche refaits), 016 (historique)
 
@@ -50,3 +50,25 @@ Branche `feature/099-ressenti-partiel`.
 ### Libellés
 - `feedback_missing` : « Donne au moins une réponse, un symptôme ou une note pour enregistrer. »
 - `feeling_not_filled_value` : « — » ; `feeling_not_filled` : « non renseigné » (lecture).
+
+## Revue + QA (02/12/2026)
+Tête relue : `52b511b`. Détail des cas : `docs/tests.md` §84.
+
+**Verdict : favorable après les corrections de QA ci-dessous** (CA1 à CA6 vérifiés ; signe « — » à confirmer à la recette).
+
+### Revue
+- Périmètre respecté : formulaire, fiche, chaînes ; aucun calcul, ni DataStore, ni schéma Room touchés. Aucune valeur visuelle en dur (tokens `FuelDimens` / palette), tutoiement respecté. Captures 100 % / 200 %, clair / sombre conformes.
+- `toEntity` n'écrit jamais une valeur hors échelle ; `hasAnswer` cohérent avec `canSave`. Sémantique des tuiles correcte (une seule description, action « Modifier le ressenti », rôle bouton).
+- **Hypothèse 1 (ancien confort gardé si la digestion reste sans réponse)** : approuvée. Avant 099 le cas n'existait pas (digestion obligatoire) ; l'effacer serait perdre une donnée que l'utilisateur n'a pas remplacée. La fiche et la liste l'affichent « (ancienne échelle) », pas « — » (test QA).
+- Hypothèses 2 et 3 : acceptables (voir §84.1).
+
+### Corrections faites en QA
+- **BUG-174 (majeur, corrigé)** : un ressenti fait seulement de symptômes ou d'une note s'exportait, mais l'import refusait **tout** le fichier (`FeedbackEntity.hasAnyRating` exigeait une note). Devient `hasAnyInformation` (note, symptôme ou note libre non blanche) ; ressenti vide toujours refusé. CA2 n'était donc pas tenu tel que livré.
+- **Liste de l'historique (point 3 du chef de projet)** : `FeelingStrip` affiche la même marque « — » (`feeling_not_filled_value`, lue « non renseigné ») que la fiche, au lieu de « Non noté ».
+- **BUG-175** : `FuelingScreenTest` instable — course entre la lecture de la bibliothèque et le chargement de la séance ; le test attend désormais la fin du chargement. `FeedbackJScreenTest` non reproduit en trois suites complètes ; fiche gardée ouverte pour suivi.
+
+### Tests ajoutés
+`FeedbackPartialQaTest` (symptôme seul, note blanche / réelle, liste « — », ancien confort gardé), `FeedbackBackupQaTest` (aller-retour de ressentis partiels), `BackupFormatTest` (contrôle « au moins une information »).
+
+### Reste à vérifier sur le S25
+Fin de séance avec une seule réponse ; toucher les tuiles et la carte avec des gants ; export puis import réel d'un ressenti « symptômes seuls » ; lisibilité de « — » au soleil.

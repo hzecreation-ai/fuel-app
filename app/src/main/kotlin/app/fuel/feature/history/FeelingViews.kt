@@ -232,7 +232,8 @@ private fun FeelingTile(
 
 /**
  * Ressenti d'une ligne de l'historique (§3.11) : les trois réponses en mots (« Difficile · Forte · Gêne légère »),
- * chacune lue avec sa question (« Effort : Difficile »). Les mots passent à la ligne entre deux réponses.
+ * chacune lue avec sa question (« Effort : Difficile »). Les mots passent à la ligne entre deux réponses. Une question
+ * sans réponse affiche « — » (lue « non renseigné »), comme la fiche (ticket 099).
  */
 @Composable
 internal fun FeelingStrip(feedback: FeedbackEntity, modifier: Modifier = Modifier) {
@@ -241,12 +242,14 @@ internal fun FeelingStrip(feedback: FeedbackEntity, modifier: Modifier = Modifie
     FlowRow(modifier = modifier, itemVerticalAlignment = Alignment.CenterVertically) {
         items.forEachIndexed { index, item ->
             val caption = stringResource(item.scale.shortNameRes)
-            val value = if (item is FeelingDisplay.LegacyComfort) {
-                stringResource(R.string.feeling_legacy_caption, item.valueText())
-            } else {
-                item.valueText()
+            // Ticket 099 (revue) : même marque « — » que la fiche pour une question sans réponse, lue « non renseigné ».
+            val value = when (item) {
+                is FeelingDisplay.LegacyComfort -> stringResource(R.string.feeling_legacy_caption, item.valueText())
+                is FeelingDisplay.NotRated -> stringResource(R.string.feeling_not_filled_value)
+                else -> item.valueText()
             }
-            val description = stringResource(R.string.feeling_value, caption, value)
+            val spoken = if (item is FeelingDisplay.NotRated) stringResource(R.string.feeling_not_filled) else value
+            val description = stringResource(R.string.feeling_value, caption, spoken)
             val separator = if (index < items.lastIndex) SEPARATOR else ""
             Text(
                 value + separator,
