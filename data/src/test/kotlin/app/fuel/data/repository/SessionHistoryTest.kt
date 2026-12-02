@@ -3,6 +3,7 @@ package app.fuel.data.repository
 import androidx.test.core.app.ApplicationProvider
 import app.fuel.data.TestData
 import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.createInMemory
 import app.fuel.data.db.entity.FeedbackEntity
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.SessionStatus
@@ -46,6 +47,12 @@ class SessionHistoryTest {
         TestData.session(sport, plannedStartAt = startAt).copy(status = status, startedAt = startedAt),
         intakes = intakes
     )
+
+    /**
+     * Prises « Pris » de la séance, base du réalisé (HIS-1 CA2) que l'historique additionne (`HistoryModel.recordOf`,
+     * testé dans `:app`). Ticket 089 : remplace l'ancienne requête `realizedTotals`, seconde source de la même règle.
+     */
+    private suspend fun taken(id: Long) = sessions.getDetails(id)!!.intakes.filter { it.status == IntakeStatus.TAKEN }
 
     @Test
     fun `history lists finished, interrupted and past unstarted sessions, newest first`() = runTest {
@@ -176,15 +183,15 @@ class SessionHistoryTest {
         assertTrue(sessions.correctIntake(id, missed.id, taken = true))
         assertFalse(sessions.correctIntake(id, missed.id, taken = true))
 
-        val totals = sessions.realizedTotals(id).first()
-        assertEquals(55.0, totals.carbsG, 0.0)
-        assertEquals(100.0, totals.sodiumMg, 0.0)
+        val confirmed = taken(id)
+        assertEquals(55.0, confirmed.sumOf { it.carbsG }, 0.0)
+        assertEquals(100.0, confirmed.sumOf { it.sodiumMg }, 0.0)
         assertEquals(NOW, sessions.getDetails(id)!!.orderedIntakes().first().actedAt)
 
         // Retour en arrière : « non prise » (SKIPPED), retirée du réalisé.
         assertTrue(sessions.correctIntake(id, missed.id, taken = false))
         assertEquals(IntakeStatus.SKIPPED, sessions.getDetails(id)!!.orderedIntakes().first().status)
-        assertEquals(30.0, sessions.realizedTotals(id).first().carbsG, 0.0)
+        assertEquals(30.0, taken(id).sumOf { it.carbsG }, 0.0)
     }
 
     @Test
@@ -218,7 +225,7 @@ class SessionHistoryTest {
         )
 
         assertEquals(2, sessions.markAllTaken(id))
-        assertEquals(75.0, sessions.realizedTotals(id).first().carbsG, 0.0)
+        assertEquals(75.0, taken(id).sumOf { it.carbsG }, 0.0)
     }
 
     @Test

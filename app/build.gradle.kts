@@ -61,7 +61,6 @@ dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.graphics)
-    implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.material3)
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
@@ -74,6 +73,8 @@ dependencies {
     testImplementation(libs.androidx.datastore.preferences)
     // Ticket 010 : base Room en mémoire (FuelDatabase) dans les tests du parcours séance.
     testImplementation(libs.room.runtime)
+    // Ticket 089 : `FuelDatabase.createInMemory` vient des testFixtures de :data.
+    testImplementation(testFixtures(project(":data")))
     // Ticket 022 : client Intervals.icu réel sur MockEngine dans les tests du ViewModel de l'accueil.
     testImplementation(libs.ktor.client.mock)
     testImplementation(platform(libs.compose.bom))
@@ -82,7 +83,6 @@ dependencies {
     // Tests instrumentés (émulateur / appareil).
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
-    androidTestImplementation(libs.androidx.test.espresso.core)
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)
 }

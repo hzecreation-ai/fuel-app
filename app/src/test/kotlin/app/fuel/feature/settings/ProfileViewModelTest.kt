@@ -1,7 +1,7 @@
 package app.fuel.feature.settings
 
 import app.fuel.data.model.Sport
-import app.fuel.data.model.SweatProfile
+import app.fuel.engine.SweatProfile
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository

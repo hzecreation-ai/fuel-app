@@ -3,6 +3,7 @@ package app.fuel.engine
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -86,10 +87,46 @@ class EngineParametersSerializationTest {
         assertTrue(failure.exceptionOrNull() is IllegalArgumentException)
     }
 
+    /**
+     * Ticket 097 : le bloc `cycling` écrit avant le ticket 004 n'a pas les tables de plafond selon la durée ; il se
+     * relit avec son plafond fixe d'origine (tables `null`), les autres blocs avec leurs valeurs par défaut.
+     */
     @Test
     fun `JSON written before ticket 004 decodes with default new blocks`() {
         val decoded = Json.decodeFromString(EngineParameters.serializer(), """{"cycling":{}}""")
-        assertEquals(EngineParameters.DEFAULT, decoded)
+        assertEquals(EngineParameters.DEFAULT.copy(cycling = CyclingParameters()), decoded)
+        assertNull(decoded.cycling.softCapByDurationHours)
+    }
+
+    @Test
+    fun `JSON without a cycling block decodes with the default cycling parameters`() {
+        assertEquals(EngineParameters.DEFAULT, Json.decodeFromString(EngineParameters.serializer(), "{}"))
+    }
+
+    /**
+     * Ticket 097 (PRO-3 CA2) : un bloc `cycling` enregistré en version 6 (sans les tables de plafond) garde son
+     * plafond fixe de 120 g/h, quelle que soit la durée ; les paramètres actuels portent les tables.
+     */
+    @Test
+    fun `cycling block saved by engine version 6 keeps its fixed soft cap`() {
+        val persistence = Json {
+            encodeDefaults = true
+            ignoreUnknownKeys = true
+        }
+        val current = persistence.encodeToString(EngineParameters.serializer(), EngineParameters.DEFAULT)
+        assertTrue("\"softCapByDurationHours\"" in current)
+        assertTrue("\"trainedGutSoftCapByDurationHours\"" in current)
+        assertEquals(EngineParameters.DEFAULT, persistence.decodeFromString(EngineParameters.serializer(), current))
+
+        val version6 = persistence.encodeToString(
+            EngineParameters.serializer(),
+            EngineParameters.DEFAULT.copy(cycling = CyclingParameters())
+        ).replace(",\"softCapByDurationHours\":null", "").replace(",\"trainedGutSoftCapByDurationHours\":null", "")
+        assertFalse("softCapByDurationHours" in version6)
+        val decoded = persistence.decodeFromString(EngineParameters.serializer(), version6).cycling
+        assertEquals(120.0, decoded.softCapAt(1.0, trainedGut = false), 0.0)
+        assertEquals(120.0, decoded.softCapAt(5.0, trainedGut = true), 0.0)
+        assertEquals(90.0, EngineParameters.DEFAULT.cycling.softCapAt(5.0, trainedGut = false), 0.0)
     }
 
     /**

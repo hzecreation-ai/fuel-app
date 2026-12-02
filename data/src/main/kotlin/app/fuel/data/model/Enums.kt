@@ -106,9 +106,6 @@ enum class IntakeStatus { PENDING, FIRED, TAKEN, SKIPPED, MISSED }
 /** Symptômes du formulaire de ressenti (HIS-2 CA1). */
 enum class Symptom { NAUSEA, BLOATING, CRAMPS, BONK, URGENCY }
 
-/** Profil de transpiration (PRO-1 CA3), `MEDIUM` par défaut. */
-enum class SweatProfile { LIGHT, MEDIUM, HEAVY }
-
 /** Système d'unités (PRO-4) : métrique seul au MVP. */
 enum class Units { METRIC }
 

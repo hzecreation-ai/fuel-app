@@ -48,9 +48,14 @@ data class FeedbackEntity(
             (digestion == null || digestion in DIGESTION_RANGE) &&
             (digestiveComfortLegacy == null || digestiveComfortLegacy in LEGACY_COMFORT_RANGE)
 
-    /** Au moins une note est présente (l'appli n'enregistre jamais de ressenti sans note ; contrôle de l'import). */
-    val hasAnyRating: Boolean
-        get() = effort != null || form != null || digestion != null || digestiveComfortLegacy != null
+    /**
+     * Au moins une information : une note, un symptôme ou une note libre non vide (l'appli n'enregistre jamais de
+     * ressenti vide ; depuis le ticket 099, un ressenti partiel peut n'avoir que des symptômes ou une note libre ;
+     * contrôle de l'import, BUG-174).
+     */
+    val hasAnyInformation: Boolean
+        get() = effort != null || form != null || digestion != null || digestiveComfortLegacy != null ||
+            symptoms.isNotEmpty() || !comment.isNullOrBlank()
 
     companion object {
         /** Effort perçu : très facile, facile, modéré, difficile, très difficile. */

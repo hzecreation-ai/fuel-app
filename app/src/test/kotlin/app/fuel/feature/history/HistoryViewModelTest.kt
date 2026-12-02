@@ -3,6 +3,7 @@ package app.fuel.feature.history
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.createInMemory
 import app.fuel.data.db.entity.FeedbackEntity
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.SessionStatus
@@ -191,6 +192,27 @@ class HistoryViewModelTest {
         waitFor("plus de modification en attente") { !vm.state.value.hasUnsavedChanges }
     }
 
+    /** Ticket 099 CA1/CA2 : une seule réponse suffit ; les autres questions s'enregistrent vides. */
+    @Test
+    fun `a partial feedback is saved with the unanswered questions left empty`() {
+        val id = create(SessionStatus.DONE, daysAgo = 0)
+        val vm = viewModels.track(FeedbackViewModel(id, sessions, profile, SavedStateHandle(), clock))
+        viewModels.launchInBackground { vm.state.collect {} }
+        waitFor("chargé") { vm.state.value.record != null }
+        assertFalse("rien de saisi", vm.state.value.form.canSave)
+
+        vm.select(FeedbackScale.FORM, 2)
+        waitFor("une réponse") { vm.state.value.form.canSave }
+        var saved = false
+        vm.save { saved = true }
+        waitFor("enregistré") { saved }
+
+        assertEquals(
+            FeedbackEntity(id, form = 2, createdAt = now.toEpochMilli()),
+            runBlocking { sessions.getDetails(id)!!.feedback }
+        )
+    }
+
     @Test
     fun `editing prefills the saved feedback and keeps its creation date`() {
         val id = create(SessionStatus.DONE, daysAgo = 2)
@@ -200,7 +222,7 @@ class HistoryViewModelTest {
         val vm = viewModels.track(FeedbackViewModel(id, sessions, profile, SavedStateHandle(), clock))
         viewModels.launchInBackground { vm.state.collect {} }
 
-        waitFor("pré-rempli") { vm.currentForm.value == FeedbackForm(2, 3, 4, null, setOf(Symptom.CRAMPS), "Dur") }
+        waitFor("pré-rempli") { vm.state.value.form == FeedbackForm(2, 3, 4, null, setOf(Symptom.CRAMPS), "Dur") }
         waitFor("ressenti existant chargé") { vm.state.value.editing }
         vm.select(FeedbackScale.EFFORT, 5)
         var saved = false
@@ -249,12 +271,13 @@ class HistoryViewModelTest {
         runBlocking { sessions.saveFeedback(FeedbackEntity(id, 2, 3, 4, createdAt = 42)) }
         val savedState = SavedStateHandle()
         val first = viewModels.track(FeedbackViewModel(id, sessions, profile, savedState, clock))
-        waitFor("pré-rempli") { first.currentForm.value.effort == 2 }
+        viewModels.launchInBackground { first.state.collect {} }
+        waitFor("pré-rempli") { first.state.value.form.effort == 2 }
         first.select(FeedbackScale.EFFORT, 5)
         first.setComment("Chaleur")
 
         val restored = viewModels.track(FeedbackViewModel(id, sessions, profile, savedState, clock))
         ShadowLooper.idleMainLooper()
-        assertEquals(FeedbackForm(5, 3, 4, comment = "Chaleur"), restored.currentForm.value)
+        assertEquals(FeedbackForm(5, 3, 4, comment = "Chaleur"), restored.state.value.form)
     }
 }

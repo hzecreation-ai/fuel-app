@@ -38,6 +38,16 @@ data class MethodFacts(
         val replacementAt2h: Double,
         val replacementAt4h: Double,
         val softCapGramsPerHour: Double,
+        /**
+         * Plafond selon la durée (ticket 097) : [shortCapGramsPerHour] jusqu'à [shortCapUpToMinutes],
+         * [longCapGramsPerHour] à partir de [longCapFromMinutes], [trainedGutCapGramsPerHour] à partir de cette même
+         * durée si l'intestin est entraîné ; [softCapGramsPerHour] reste le plafond absolu.
+         */
+        val shortCapGramsPerHour: Double,
+        val shortCapUpToMinutes: Double,
+        val longCapGramsPerHour: Double,
+        val longCapFromMinutes: Double,
+        val trainedGutCapGramsPerHour: Double,
         /** Exemple calculé par le moteur lui-même ; `null` si les paramètres le refusent. */
         val example: CyclingExample?
     )
@@ -146,6 +156,10 @@ data class MethodFacts(
 
         private fun cycling(parameters: EngineParameters): Cycling = with(parameters.cycling) {
             val shares = carbShareByIntensityFactor.points
+            // Ticket 097 : premier et dernier paliers de la table de plafond (sans table, paramètres anciens : 0 h).
+            val capPoints = softCapByDurationHours?.points.orEmpty()
+            val shortCapUpToHours = capPoints.firstOrNull()?.x ?: 0.0
+            val longCapFromHours = (trainedGutSoftCapByDurationHours?.points ?: capPoints).lastOrNull()?.x ?: 0.0
             Cycling(
                 kcalPerKj = kcalPerMechanicalKj,
                 kcalPerGramCarb = kcalPerGramCarb,
@@ -157,6 +171,11 @@ data class MethodFacts(
                 replacementAt2h = replacementFactorByDurationHours.valueAt(2.0),
                 replacementAt4h = replacementFactorByDurationHours.valueAt(4.0),
                 softCapGramsPerHour = softCapGramsPerHour,
+                shortCapGramsPerHour = softCapAt(shortCapUpToHours, trainedGut = false),
+                shortCapUpToMinutes = shortCapUpToHours * MINUTES_PER_HOUR,
+                longCapGramsPerHour = softCapAt(longCapFromHours, trainedGut = false),
+                longCapFromMinutes = longCapFromHours * MINUTES_PER_HOUR,
+                trainedGutCapGramsPerHour = softCapAt(longCapFromHours, trainedGut = true),
                 example = cyclingExample(parameters)
             )
         }

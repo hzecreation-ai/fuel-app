@@ -1,8 +1,8 @@
 package app.fuel.data.repository
 
+import android.database.sqlite.SQLiteConstraintException
 import app.fuel.data.db.dao.SessionDao
 import app.fuel.data.db.entity.FeedbackEntity
-import app.fuel.data.db.entity.IntakeTotals
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.db.entity.ScheduledIntakeEntity
 import app.fuel.data.db.entity.SessionDetails
@@ -15,7 +15,6 @@ import app.fuel.data.model.SessionUpdateResult
 import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
  * Produit prévu pour une séance : l'instantané est pris au moment de l'enregistrement.
@@ -52,9 +51,6 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
     suspend fun getDetails(sessionId: Long): SessionDetails? = dao.getDetails(sessionId)
 
     fun intakes(sessionId: Long): Flow<List<ScheduledIntakeEntity>> = dao.observeIntakes(sessionId)
-
-    /** Réalisé (HIS-1 CA2) : glucides, eau, sodium des prises `TAKEN`. */
-    fun realizedTotals(sessionId: Long): Flow<IntakeTotals> = dao.observeTakenTotals(sessionId).distinctUntilChanged()
 
     suspend fun activeSession(): SessionEntity? = dao.getActiveSession()
 
@@ -165,20 +161,17 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
     /** Fin de séance : prises `PENDING` / `FIRED` → `MISSED` ; retourne leur nombre. */
     suspend fun markMissed(sessionId: Long): Int = dao.markMissed(sessionId)
 
-    /** Prise ajoutée à la main, comptée directement dans le réalisé (statut `TAKEN`). */
-    suspend fun addManualIntake(sessionId: Long, intake: ScheduledIntakeEntity): Long = dao.insertIntakes(
-        listOf(
-            intake.copy(
-                id = 0,
-                sessionId = sessionId,
-                sessionItemId = null,
-                status = IntakeStatus.TAKEN,
-                actedAt = intake.actedAt ?: clock()
-            )
-        )
-    ).single()
-
-    suspend fun saveFeedback(feedback: FeedbackEntity) = dao.upsertFeedback(feedback)
+    /**
+     * Enregistre le ressenti (création ou remplacement). [SessionUpdateResult.NOT_FOUND] : la séance n'existe plus
+     * (supprimée entre la lecture et l'écriture, clé étrangère refusée), rien n'est écrit ; sinon
+     * [SessionUpdateResult.UPDATED]. L'erreur SQLite ne sort pas du dépôt (ticket 088).
+     */
+    suspend fun saveFeedback(feedback: FeedbackEntity): SessionUpdateResult = try {
+        dao.upsertFeedback(feedback)
+        SessionUpdateResult.UPDATED
+    } catch (_: SQLiteConstraintException) {
+        SessionUpdateResult.NOT_FOUND
+    }
 
     suspend fun deleteFeedback(sessionId: Long) = dao.deleteFeedback(sessionId)
 

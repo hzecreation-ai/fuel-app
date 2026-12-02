@@ -3080,3 +3080,203 @@ Revue + QA du 02/12/2026, tête `9dcb3b6` de `feature/081-reglage-produits-sur-s
 - Lecture des pastilles au soleil et avec des gants ; police système 200 %.
 
 Suite complète : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` verte (app 1863 tests, 0 échec, 147 ignorés = captures ; data 164 ; engine 439).
+
+## 79. Un seul profil de sudation (086) — revue et QA
+
+Revue + QA du 02/12/2026, tête `aea3014` de `feature/086-profil-sudation-unique` (PR #122). Diff : suppression de `app.fuel.data.model.SweatProfile` ; `UserProfile`, `ProfilePreferences`, `BackupProfile` et `SessionRequest` utilisent `app.fuel.engine.SweatProfile` ; fin du `valueOf(it.name)` dans `SessionCalculator` ; KDoc du moteur ; tests : imports seulement + nouveaux tests. Aucune valeur moteur ni `ENGINE_VERSION` modifiée, aucun écran changé, aucun texte nouveau.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-086-1 | CA1 : une seule énumération (`grep "enum class SweatProfile"` ⇒ `:engine` seul), utilisée par `:data` (profil, DataStore, export) | lecture, compilation | OK |
+| Q-086-2 | CA2 : plus aucun `valueOf(name)` ni alias `EngineSweatProfile` ; le profil de la saisie arrive tel quel au moteur, LIGHT < MEDIUM < HEAVY, `null` ⇒ défaut MEDIUM | `grep`, `SweatProfileCompatibilityTest` | OK |
+| Q-086-3 | CA3 DataStore : valeur écrite avant le ticket relue puis réécrite à l'identique | `ProfileRepositoryTest` (sweat profile stored before 086) | OK |
+| Q-086-4 | CA3 DataStore, cas limites : valeur inconnue (`EXTREME`), vide, mauvaise casse (`heavy`) ⇒ MEDIUM sans plantage (comportement d'avant inchangé) | `ProfileRepositoryTest` (unknown stored sweat profile, QA 086) | Ajouté en QA, OK |
+| Q-086-5 | CA3 Room : `inputsJson` complet d'avant le ticket (tous champs, `encodeDefaults`) relu puis réécrit **octet pour octet**, pour LIGHT / MEDIUM / HEAVY et pour `null` | `SweatProfileQaTest` | Ajouté en QA, OK |
+| Q-086-6 | CA3 Room : séance ancienne relue ⇒ hydratation identique à une saisie neuve (chaleur 31 °C) | `SweatProfileQaTest` | Ajouté en QA, OK |
+| Q-086-7 | CA3 export 017 : écrit par le nom, relu à l'identique ; **vrai** fichier du 017 (profil HEAVY) relu HEAVY | `BackupFormatTest` (ticket 086), `SweatProfileBackupQaTest` | OK (second ajouté en QA) |
+| Q-086-8 | Noms des entrées figés (`LIGHT`, `MEDIUM`, `HEAVY`) ; KDoc du moteur prévient qu'un renommage casse les données | `SweatProfileCompatibilityTest` | OK |
+| Q-086-9 | Tests existants : imports seulement, aucun retiré ; suite complète verte | Gradle | voir ci-dessous |
+
+### 79.1 Non vérifié, à suivre (S25)
+- Mise à jour par-dessus une version installée avec un profil « Fort » : le profil reste « Fort », les séances enregistrées s'ouvrent avec la même hydratation, un ancien export se réimporte.
+
+Suite complète : `spotlessApply` puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` verte (app 1883 tests, 0 échec, 146 ignorés = captures ; data 168, 0 échec, 1 ignoré ; engine 439 ; network 82).
+## 80. Calculs enregistrés lus en un seul endroit (087) et erreurs conformes à l'ADR 007 (088) — revue et QA
+
+Revue + QA du 02/12/2026, tête `9b338da` de `feature/087-088-calculs-enregistres-et-erreurs` (PR #123). Aucun écran ni libellé modifié, aucun format enregistré changé (DataStore, Room, export 017).
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-087-1 | CA1 : `paramsJson` / `inputsJson` décodés dans un seul fichier (`StoredCalculation.kt`) ; plus aucun décodage ailleurs dans `app/src/main` (l'écriture reste dans `SessionSnapshot.kt`) ; les 6 copies passent par lui | lecture, `grep paramsJson\|inputsJson` | OK |
+| Q-087-2 | CA1 / CA3 : lecture d'un instantané valide ; JSON absent (`""`), illisible, d'un autre type → repli (`EngineParameters.DEFAULT`, entrée reconstruite depuis les colonnes) | `StoredCalculationTest` | OK |
+| Q-087-3 | CA3 : JSON écrit par une version plus récente (champs inconnus) → valeurs connues relues à l'identique | `StoredCalculationTest` | OK |
+| Q-087-4 | CA2 : `SessionTargets.of(session)` pur ; recalculées si identiques (tolérances 0,5 g/h, 1 mL/h, 1 mg/h incluses), sinon enregistrées (eau, sodium et totaux), paramètres absents/illisibles → enregistrées, entrée illisible ou refusée par le moteur → glucides seuls | `SessionTargetsTest` | OK |
+| Q-087-5 | ENF-13 : règle de `SessionTargets.of` identique ligne à ligne à l'ancien `FuelingViewModel.targetsOf` (mêmes paramètres, même condition « lisibles et identiques », mêmes replis) ; aucune valeur du moteur ni `ENGINE_VERSION` touchée | lecture du diff, `FuelingViewModelTest` (M1) | OK |
+| Q-087-6 | Non-régression des appelants (édition, replanification, comparaison de l'historique, rappels) | `SessionEditingTest`, `SessionEditViewModelTest`, `RecordComparisonModelTest`, tests des rappels | OK |
+| Q-088-1 | CA1 : `runSuspendCatching` — succès et `Exception` comme `runCatching`, `CancellationException` relancée, `Error` non rattrapée, coroutine annulée qui ne continue pas après l'appel | `SuspendCatchingTest` | OK (ajouté en QA) |
+| Q-088-2 | CA1 : plus aucun `runCatching` autour d'un appel `suspend` dans `:app` | `BackgroundScopeGuardTest` | **Corrigé en QA** : `NewSessionScreens.kt:267` gardait `runCatching { targets.errorCard.bringIntoView() }` (`BringIntoViewRequester.bringIntoView` est `suspend`, dans un `LaunchedEffect`), non vu par le garde-fou ; passé à `runSuspendCatching` |
+| Q-088-3 | Garde-fou : détecte aussi la lambda finale (`mutex.withLock { … }`) et les fonctions `suspend` de Compose / Room courantes (`bringIntoView`, défilement, `withTransaction`) ; vérifié : sur le code d'avant la correction, il signale exactement `NewSessionScreens.kt:268` | `BackgroundScopeGuardTest` (exemples étendus) | Étendu en QA |
+| Q-088-4 | Hypothèse 2 : `cancel()` annulé pendant la lecture du profil → séance toujours `RUNNING`, 3 alarmes, marqueur, service et état publié intacts ; verrou libéré, un nouvel « Annuler » aboutit | `LiveSessionCancellationTest` | OK (ajouté en QA) |
+| Q-088-5 | Hypothèse 2 : `stopAllAndRun()` annulé pendant la lecture du profil → rien d'effacé **et** rien d'arrêté à moitié ; nouvelle demande complète | `LiveSessionCancellationTest` | OK (ajouté en QA) |
+| Q-088-6 | CA2 : `saveFeedback` → `UPDATED` (création puis remplacement) ; séance supprimée → `NOT_FOUND`, aucune exception, rien d'écrit ; `HistoryViewModels.kt` n'importe plus de classe SQLite | `SessionFeedbackSaveTest`, `grep android.database` | OK |
+| Q-088-7 | CA3 : ressenti d'une séance supprimée pendant la saisie → on quitte l'écran comme avant | `HistoryViewModelTest` | OK |
+
+### 80.1 Points tranchés
+- **`Error` non rattrapée** (hypothèse 1) : conforme à la décision 6 de l'ADR 007 (« on rattrape `Exception` »). Une `Error` pendant la lecture du profil ou des prises remonte au gestionnaire commun (journal, pas de plantage pour `appScope` / actions de la séance en cours) au lieu d'être masquée. Accepté.
+- **Annulation pendant `cancel()` / `stopAllAndRun()`** (hypothèse 2) : les lectures précèdent toute écriture ; l'arrêt laisse la séance telle qu'avant la demande (cohérente). Avant le 088, `stopAllAndRun()` annulé pendant `load` avalait l'annulation, **annulait les alarmes et arrêtait le service**, puis s'arrêtait au premier appel `suspend` de l'effacement : séance `RUNNING` sans alarmes. Le comportement nouveau est strictement meilleur. Les blocs `NonCancellable` (après `cancelStart`, `undoStart`) sont inchangés.
+- **Garde-fou par nom** (hypothèse 3) : tenable. Faux positifs possibles (`List.first()`, `_state.update { }` dans un `runCatching`) ; contournement trivial (`runSuspendCatching` marche aussi hors `suspend`). Faux négatifs connus : appel d'un paramètre lambda `suspend`, fonction `suspend` d'une bibliothèque absente de la liste. Documenté dans le KDoc et l'ADR.
+- **ADR 007, complément** (hypothèse 4) : exact ; complété pour l'extension QA du garde-fou et ses limites.
+
+### 80.2 Non vérifié, à suivre (S25)
+- Plan de ravitaillement, horaires, historique d'une séance existante (instantané d'une version antérieure) : mêmes cibles qu'avant.
+- « Calculer » refusé sans champ en erreur (ex. FTP du profil) : défilement jusqu'au bloc « À corriger » toujours fait.
+- Démarrer / annuler / terminer une séance ; ressenti enregistré.
+
+Suite complète : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` verte (app 1896 tests, 0 échec, 146 ignorés = captures ; data 166 ; engine 439 ; network 82).
+## 81. Ménage du code mort (089) — revue et QA
+
+Revue + QA du 02/12/2026, tête `87e53b7` de `feature/089-menage-code-mort` (PR #125). Aucun écran modifié volontairement. Source : revue de conception du 02/12, §4 et recommandations 6 et 13.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-089-1 | CA1-CA2 : aucun symbole supprimé ne reste (Kotlin, XML, Gradle, ProGuard) ; aucun appel par réflexion ni code généré concerné (Room : `IntakeTotals` n'était qu'un résultat de requête, supprimé avec elle ; rien de `@Serializable`) | grep sur tout le dépôt, `:app:assembleDebug`, `:app:lintDebug` | OK |
+| Q-089-2 | CA3 : une seule source du réalisé (`HistoryModel.recordOf`) ; seules les prises « Pris » comptent, quels que soient les autres statuts (en attente, déclenchée, sautée, manquée), séance terminée, interrompue, en cours ou en pause ; une prise « Pris » sans élément du plan (ancienne prise ajoutée à la main) compte ; rien de pris → zéro | `HistoryModelTest`, `RealizedSingleSourceQaTest` | OK (ajouté en QA) |
+| Q-089-3 | CA3 : correction d'une prise manquée, « tout marquer Pris », `replacePlan` qui garde une prise sans élément : mêmes valeurs qu'avant | `SessionHistoryTest`, `SessionRepositoryTest`, `IntakeStockTest` | OK |
+| Q-089-4 | CA2 : plafond de 5 pastilles et « +N » toujours couverts après le retrait de `preview` (jamais appelée par l'écran) : `fittingCount` (au plus 5, au moins 1) et l'écran (7 produits → 1 à 5 pastilles, somme = 7) | `PlanPreviewTest` (BUG-035), `PlanProductsSettingTest` (plus N) | OK |
+| Q-089-5 | CA2 : conversion des produits (ordre, fusion, quantités, badges) inchangée | `PlanPreviewTest`, `PlanPreviewQaTest` | OK |
+| Q-089-6 | CA2 : conseil « eau plate » — le prédicat déplacé dans les tests reprend les trois mêmes variantes ; l'appli traduit chaque variante par un `when` exhaustif (`ProposalIssueTexts`) | `ProposalPlainWaterAdvice*Test`, `FuelingPlainWaterAdviceTest` | OK |
+| Q-089-7 | Affichage inchangé : « Glucides » du résultat vient de `nutrient_name_carbs` (même texte que l'ancienne `result_carbs`, jamais lue par l'écran) ; `upcoming_title` n'était affichée nulle part ; `CheckRow` du profil rendu à l'identique (couleurs opaques, alpha 1 avant comme après) | `CalculatingScreenTest`, `CalculatingQaTest`, lecture du diff | OK |
+| Q-089-8 | CA4 : `createInMemory` hors du code livré (`src/testFixtures` de `:data`), pré-remplie comme la vraie base | `ProductDaoTest` (produits génériques pré-remplis) | OK |
+| Q-089-9 | CA4 : `FuelDatabase.seedCallback` repassé de public à `internal` (visible des `testFixtures` du même module, pas de `:app`) | compilation `:data` et `:app` (tests) | Corrigé en QA |
+| Q-089-10 | CA5 : sans `compose-ui-tooling-preview` ni `espresso-core` : build, lint, tests JVM et compilation des tests instrumentés verts | `:app:assembleDebug`, `:app:lintDebug`, `:app:compileDebugAndroidTestKotlin` | OK |
+| Q-089-11 | CA6 : liste « à conserver » intacte (convertisseurs Room, `ProductType.FOOD`/`HOMEMADE_GEL`, `ProductAccent.LEGACY_NAMES`, `Units.METRIC`, `digestiveComfortLegacy`, `IntakeKind`, `FuelDimens.intakeActionMin`, `FuelMotion.STATE_CHANGE_MS`) | grep, diff (aucun de ces fichiers touché) | OK |
+| Q-089-12 | CA7 : chaque test retiré ou modifié justifié dans la fiche ; ressenti lu par `state.value.form` (abonné lancé là où il manquait, attente après `setComment`) | lecture, suite complète | OK |
+
+### 81.1 Non vérifié, à suivre (S25)
+- Aucun changement attendu. Contrôle rapide : profil (cases « Autres sports »), historique (fiche, ressenti), résultat d'un calcul (« Glucides »).
+## 82. Énergie d'une séance Intervals.icu : puissance moyenne déduite des blocs (096) — revue et QA
+
+Revue + QA du 02/12/2026, tête `a613fe4` de `feature/096-puissance-moyenne-blocs` (PR #124). Source métier : étude du calcul des glucides §2.1 et P1. Moteur et tables inchangés (`ENGINE_VERSION` inchangé, à juste titre) : le travail déduit passe par `plannedWorkJoules`.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-096-1 | CA1 : fraction = Σ(% × durée) / Σ durées en puissance ; rampe = moyenne début/fin ; plage = milieu ; répétitions imbriquées multipliées ; watts / `icu_ftp` ; sans unité = % FTP | `WorkoutAveragePowerTest` | OK |
+| Q-096-2 | CA2 : « Endurance + Strides 60min », FTP 210 W, IF 0,76 ⇒ 69,33 % = 145,6 W, 524 kJ/h, **25,9 g/h** (26 ± 1) ; VI par défaut absent, `PLANNED_WORK_USED` présent | `WorkoutAveragePowerTest`, `BlocksAveragePowerTest` | OK |
+| Q-096-3 | CA3 : chaque repli (bloc libre, bloc en distance, < 90 % en puissance, durée ± 6 %, VI 0,95 et 1,38, zone de puissance, document illisible, document vide) donne **exactement** l'entrée moteur, les glucides, l'hydratation, les hypothèses et les avertissements d'une séance sans `workout_doc` | `BlocksAveragePowerQaTest` (every fallback…) | OK |
+| Q-096-4 | Bornes : VI 1,30 accepté sans avertissement moteur ; VI 1,0 (séance constante) accepté ; ± 5 % inclus | `WorkoutAveragePowerTest`, `BlocksAveragePowerQaTest` | OK |
+| Q-096-5 | CA4 : `joules` présent ⇒ il prime, pas de puissance des blocs (prefill, ViewModel, requête) | `BlocksAveragePowerTest`, `BlocksAveragePowerQaTest` | OK |
+| Q-096-6 | CA5 : IF d'Intervals.icu conservé, aucune NP recalculée | `WorkoutAveragePowerTest`, `BlocksAveragePowerTest` | OK |
+| Q-096-7 | CA6 : fixtures rampe, plage, répétitions imbriquées, watts, FC → repli | `WorkoutAveragePowerTest` (`events_blocks_power.json`) | OK |
+| Q-096-8 | FTP différentes : `%ftp` avec `icu_ftp` 250 et profil 210 ⇒ 145,6 W (fraction × FTP du profil), NP moteur 159,6 W, aucun avertissement d'incohérence ; watts 150 W pour `icu_ftp` 200 et profil 250 ⇒ 187,5 W | `BlocksAveragePowerQaTest` | OK |
+| Q-096-9 | BUG-024 par le ViewModel : durée ou IF modifiés ⇒ `plannedWorkJoules`, `blocksAveragePowerWatts` et `plannedWorkBasis` effacés dans le formulaire ; ne reviennent pas si l'on remet les valeurs ; changement d'heure ⇒ gardés | `BlocksAveragePowerQaTest` | OK |
+| Q-096-10 | Séances enregistrées : `inputsJson` d'avant 096 relu sans le champ (null) ; aller-retour JSON ; séance sauvegardée puis formulaire d'édition ⇒ même requête (« Séance enregistrée ») ; nouvelle durée en édition ⇒ champ effacé | `BlocksAveragePowerQaTest` | OK |
+| Q-096-11 | Détail du calcul : ligne « Puissance moyenne déduite des blocs de ta séance — 146 W » juste avant le travail par heure, glucides seulement | `BlocksAveragePowerTest` | OK |
+| Q-096-12 | Détail du calcul à 200 % sur 360 dp, clair et sombre, et à 100 % : aucun mot coupé, rogné ni hors écran (rendu natif) ; couleurs et style identiques aux autres lignes (`SegmentedItem`, `figureXSmall`) ⇒ contrastes AA hérités | `BlocksAveragePowerDetailQaTest` | OK |
+| Q-096-13 | Hypothèse `PLANNED_WORK_USED` : « … pas de la puissance moyenne » devenu faux quand le travail vient des blocs ⇒ « Le travail par heure vient du travail prévu de ta séance, pas de l'IF et d'un VI par défaut. » (vrai dans les deux cas, tutoiement) | lecture | Corrigé en QA |
+| Q-096-14 | `docs/architecture.md` §6.1 et ADR 004 (ligne `joules`) décrivent la déduction par les blocs | lecture | Corrigé en QA |
+
+### 82.1 Avis sur les seuils (non modifiés)
+- 90 % en cible de puissance : raisonnable ; le reste est supposé à la moyenne des blocs ciblés.
+- ± 5 % de `moving_time` : large pour une séance structurée (Intervals.icu dérive `moving_time` des blocs), suffisant pour écarter un document incohérent.
+- VI [1,0 ; 1,3] : la borne basse est sans risque (une séance quasi constante qui tombe à 0,999 par arrondi de l'IF repart sur VI 1,0, soit le même travail). La borne haute écarte des séances très hachées (sprints courts, longues récupérations) dont le repli **surestime** l'énergie (VI 1,0) : sens prudent, à revoir si un retour du porteur le montre.
+
+### 82.2 Non vérifié, à suivre (S25)
+- Vraie séance Intervals.icu du porteur : valeur affichée (≈ 26 g/h), ligne du détail, et présence ou non de `joules` sur une séance planifiée.
+- Lecture du détail au soleil, police système 200 %.
+
+Suite complète : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` verte (app 1894 tests, 0 échec, 146 ignorés = captures ; data 164 ; engine 439 ; network 99).
+## 83. Plafond des glucides vélo selon la durée et réglage « intestin entraîné » (097) — revue et QA
+
+Revue + QA du 02/12/2026, tête `e502b85` de `feature/097-plafond-glucides-duree` (PR #126). Source métier : étude du calcul des glucides §1.3, §1.4, P2 et décisions du porteur (option A, P2 oui). Moteur v7.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-097-1 | CA1 : plafond 60 g/h jusqu'à 1 h 15, 80 à 2 h, 90 dès 2 h 30, interpolation linéaire bornée (1 h 30 → 66,7 ; 1 h 37,5 → 70 ; 2 h 15 → 85 ; 0 h et 48 h → bornes) | `SoftCapByDurationTest`, `SoftCapByDurationQaTest` (breakpoints) | OK (QA ajouté) |
+| Q-097-2 | CA1 : grille de l'étude recalculée, FTP 210 / 300 W × IF 0,60 / 0,76 / 0,90 × 45 min, 1 h, 1 h 30, 2 h, 3 h, 5 h : cases ▲ ramenées (300 W IF 0,76 : 2 h 81 → 80, 3 h 102 → 90 ; IF 0,90 1 h 30 : 90 → 67 ; 210 W IF 0,90 3 h / 5 h → 90), 45 min et 1 h (43, 57) inchangés, FTP 210 W IF ≤ 0,76 inchangé | `SoftCapByDurationQaTest` (grid) | OK (QA ajouté) |
+| Q-097-3 | CA1 de l'étude : intestin non entraîné ⇒ ≤ 60 g/h jusqu'à 1 h 15 et ≤ 90 g/h à toute durée, FTP 600 W IF 1,2, 1 min à 24 h | `SoftCapByDurationQaTest`, propriétés de `SoftCapByDurationTest` | OK |
+| Q-097-4 | CA2 : intestin entraîné ⇒ 120 g/h dès 2 h 30, identique jusqu'à 2 h, montée 80 → 120 entre 2 h et 2 h 30 (300 W IF 0,76 : 3 h 102, 5 h 120 ; IF 0,90 : 3 h 120) | `SoftCapByDurationTest`, `SoftCapByDurationQaTest` (trained gut grid), `TrainedGutTest` | OK |
+| Q-097-5 | CA2 : réglage désactivé par défaut, DataStore (redémarrage), export / import 017 sans changement de version, ancien fichier sans la clé ⇒ désactivé | `ProfileRepositoryTest` (097), `BackupFormatTest` (097) | OK |
+| Q-097-6 | CA2 : réglage transmis au moteur seulement en vélo avec puissance (course, trail, vélo sans capteur : faux) ; ancienne entrée enregistrée sans la clé ⇒ faux, pas de faux « changement de cibles » | `TrainedGutTest` | OK |
+| Q-097-7 | CA3 : `CAPPED_AT_SOFT_CAP` levé ⇔ cible ramenée ; étape « Plafond » du détail = plafond de la durée (2 h 15 IF 0,90 FTP 300 W → 85) | `SoftCapByDurationQaTest` (soft cap step), `SoftCapByDurationTest` | OK |
+| Q-097-8 | CA4 : course / trail inchangés (matrice, plafond 90), réglage sans effet | `TrainedGutTest` (running) | OK |
+| Q-097-9 | CA5 : cas du porteur 28,4 g/h et CAL-1 CA2 35 g/h inchangés ; tests modifiés (CA2 étape `SOFT_CAP` 64,44 au lieu de 120, V-L10/11, V-P02, 5 h IF 0,85) : raison juste, aucun test retiré | `SoftCapByDurationTest`, lecture du diff | OK |
+| Q-097-10 | CA6 / PRO-3 CA2 : bloc `cycling` de version 6 (toutes ses clés, sans les tables) relu par la configuration de `PersistenceJson` ⇒ plafond fixe 120 g/h, même avec l'intestin entraîné (5 h IF 0,85 FTP 300 W : 120 en v6, 90 en v7) ; `{"cycling":{}}` ⇒ plafond fixe ; `{}` ⇒ défauts v7 | `EngineParametersSerializationTest` (097), `SoftCapByDurationQaTest` (version 6) | OK |
+| Q-097-11 | CA6 : bloc v7 relu par un lecteur qui ignore les nouvelles clés (`ignoreUnknownKeys`) ; aller-retour v7 à l'identique | `SoftCapByDurationQaTest` (version 7 block) | OK (QA ajouté) |
+| Q-097-12 | Écran Profil, section « Glucides pendant l'effort » : case décochée par défaut, toute la ligne ≥ 48 dp bascule ; titre, libellé et aide entiers à 100 % et 200 % sur 360 dp, clair et sombre (rendu natif) ; texte exact de l'aide (valeurs du moteur, espaces insécables) | `ProfileScreenTest` (097), `TrainedGutQaTest` | OK (QA ajouté) |
+| Q-097-13 | Contrastes AA : `CheckRow` existant (libellé `onSurface`, aide `onSurfaceVariant` sur le fond), paires déjà vérifiées en clair et en sombre | `HistoryQaScreensTest` (texte secondaire / fond), captures `097-profil-bas-*` | OK (aucune couleur nouvelle) |
+| Q-097-14 | Textes au tutoiement : avertissement « plafonné » (raison digestive), aide du réglage, page « Comment c'est calculé » (60 g/h jusqu'à 1 h 15, 90 g/h dès 2 h 30, 120 g/h intestin entraîné) | `AboutMethodScreensTest`, `MethodFactsTest`, lecture | OK, remarques au designer (83.1) |
+| Q-097-15 | Plafond du plan de ravito (hypothèse 2 du dev) : alerte `PLANNED_CARBS_ABOVE_SOFT_CAP` toujours à 120 g/h ; plan à la main 100 g/h sur 1 h (cible plafonnée 60) ⇒ jauge « au-dessus » mais pas d'alerte de plafond | test jetable au moteur (sortie dans BUG-172) | **BUG-172** (mineur, décision PO) |
+
+### 83.1 Points à suivre
+- Hypothèse 1 du dev (intestin entraîné : 60 / 80 puis 80 → 120 entre 2 h et 2 h 30) : lecture littérale du tableau P2, monotone, conforme. Conséquence à faire valider par le PO : à 2 h, l'intestin entraîné ne change rien (80 g/h), puis + 40 g/h en 30 min (2 h 15 → 100 g/h).
+- Designer (CA3) : le message « plafonné » termine par « Un intestin entraîné à de forts apports en absorbe davantage. » ; il s'affiche aussi sous 2 h (où le réglage ne change rien) et à un utilisateur déjà « intestin entraîné » plafonné à 120 g/h, et il est commun à la course (plafond fixe 90 g/h, jamais atteint par la matrice par défaut). À 200 %, « À » finit une ligne de l'aide (espace insécable possible après « À »).
+- Revalidation D1 vélo par le porteur (CA6) : rapport `engine/build/reports/reference-tables.md` (`./gradlew :engine:test --tests "*ReferenceTablesReportTest" --rerun-tasks`).
+- Conflits de la vague (textuels, mécaniques) : 086 (imports de `SweatProfile` dans `UserProfile`, `ProfilePreferences`, `BackupFormat`, `ProfileForm*`, `SessionCalculator`), 089 (suppression de `object EngineInfo` sous le KDoc modifié de `ENGINE_VERSION`, `ChoiceRow` retiré de `ProfileFormFields`), 096 (`SessionForm`, `SessionCalculator`, `strings_engine.xml`, `architecture.md`). Aucune autre branche ne change `ENGINE_VERSION`.
+- Téléphone (S25) : bascule réelle, export / import d'un vrai fichier, séance vélo 3 h IF 0,76 FTP 300 W ⇒ 90 puis ≈ 102 g/h ; séance enregistrée avant la mise à jour relue à l'identique.
+
+Suite complète : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` verte (app 1888 tests, 0 échec, 147 ignorés = captures ; data 166 ; engine 463 ; network 82).
+## 84. Ressenti partiel, « — » pour une question sans réponse, tuiles modifiables (099) — revue et QA
+
+Revue + QA du 02/12/2026, tête `52b511b` de `feature/099-ressenti-partiel` (PR #127). CA5 réduit par le chef de projet : aucun calcul n'utilise le ressenti ; une réponse vide ne doit provoquer d'erreur nulle part (affichage, export / import, migration).
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-099-1 | CA1 : rien de saisi → « Enregistrer le ressenti » inactif + rappel au tutoiement ; une réponse, un symptôme ou une note l'active et efface le rappel | `HistoryModelTest`, `HistoryScreensTest`, `FeedbackPartialQaTest` (symptôme seul, note seule) | OK |
+| Q-099-2 | CA1, cas limites : note faite d'espaces → inactif ; décocher le seul symptôme → de nouveau inactif ; valeur hors échelle ≠ réponse ; ancien confort seul ≠ saisie ; note > 500 caractères → inactif | `HistoryModelTest`, `FeedbackPartialQaTest` | OK (ajouté en QA pour l'écran) |
+| Q-099-3 | CA2 : questions sans réponse enregistrées `null` (jamais 0 ni valeur devinée), note rognée ; par le ViewModel jusqu'à Room | `HistoryModelTest`, `HistoryViewModelTest` | OK |
+| Q-099-4 | CA2 : export / import d'un ressenti partiel (note seule, symptômes seuls, note libre seule, digestion seule, ancien confort gardé) à l'identique ; question absente jamais écrite 0 | `FeedbackBackupQaTest` (QA 099) | **Échec → BUG-174, corrigé en QA** (l'import refusait tout le fichier si un ressenti n'avait que des symptômes ou une note) |
+| Q-099-5 | CA2 : contrôle de l'import — ressenti entièrement vide (ni note, ni symptôme, ni note libre, ou note blanche) refusé ; symptômes seuls ou note seule acceptés | `BackupFormatTest` « a format 2 feedback without any information is refused » | OK (adapté en QA, BUG-174) |
+| Q-099-6 | CA3 : tuile de la fiche sans réponse = visage neutre + « — », lue « Effort : non renseigné » ; la réponse donnée garde émoticône et libellé | `FeedbackPartialScreenTest`, `HistoryScreensTest`, captures `099-apres-fiche-*` | OK |
+| Q-099-7 | CA3 (consigne du porteur « sinon une marque non renseigné ») : la **liste de l'historique** montre la même marque « — » (lue « non renseigné ») au lieu de « Non noté » | `FeedbackPartialQaTest` (history list) | Corrigé en QA (`FeelingStrip`) |
+| Q-099-8 | Hypothèse 1 : ancien confort gardé si la digestion reste sans réponse, remplacé sinon ; affiché « (ancienne échelle) », pas « non renseigné » | `HistoryModelTest`, `FeedbackPartialQaTest`, `FeedbackBackupQaTest` | OK |
+| Q-099-9 | CA4 : chaque tuile (Effort, Forme, Digestion) et la carte symptômes / note sont des boutons ≥ 48 dp avec l'action « Modifier le ressenti » et ouvrent la modification, à 100 % et 200 % ; ressenti fait d'un seul symptôme : carte cliquable | `FeedbackPartialScreenTest` | OK |
+| Q-099-10 | CA5 : affichage d'une réponse absente = « non noté », jamais 0 ; aucune statistique, comparaison ni conseil ne lit le ressenti (lecture du code) ; aucune migration (champs déjà facultatifs) | `HistoryModelTest`, lecture | OK |
+| Q-099-11 | CA6 : police 200 % sur 360 dp, tuiles empilées, rien de coupé ; formulaire vide à 200 % : rappel sur trois lignes, boutons lisibles | captures `099-apres-*-200-*` (rendu natif) | OK |
+| Q-099-12 | CA6 : contrastes AA clair et sombre — « — » et icône neutre en `onSurfaceVariant` sur `surfaceContainer` | `FeedbackJQaTest` (paire déjà contrôlée) | OK |
+| Q-099-13 | Tests instables signalés : `FuelingScreenTest` (course entre bibliothèque et chargement de la séance) ; `FeedbackJScreenTest` | suite complète ×3 | Corrigé (Fueling) / non reproduit (FeedbackJ) → BUG-175 |
+
+### 84.1 Points tranchés ou à suivre
+- Signe « — » à confirmer à la recette (le porteur a écrit « .. ») : une seule chaîne, `feeling_not_filled_value`, sert désormais à la fiche **et** à la liste.
+- « Aucun symptôme » reste affiché pour un ressenti partiel (on ne distingue pas « aucun » de « pas répondu » pour des cases à cocher) — hypothèse 2 du développeur, acceptable.
+- `feeling_not_rated` (« Non noté ») ne sert plus qu'en repli interne de `valueText()` (libellé introuvable) : plus affiché pour une question sans réponse.
+
+### 84.2 Non vérifié, à suivre (S25)
+- Fin de séance réelle avec une seule réponse, puis fiche et liste ; toucher chaque tuile et la carte avec des gants.
+- Export puis import d'un vrai fichier contenant un ressenti « symptômes seuls » (BUG-174).
+- Lecture de « — » au soleil.
+
+Suite complète : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` verte (app 1891 tests, 0 échec, 149 ignorés = captures ; data 165 ; network 82 ; engine 439), puis `:app:testDebugUnitTest --rerun` vert deux fois.
+
+## 85. Alerte du ravito au plafond de la séance (BUG-172) et courbe « intestin entraîné » corrigée (suite du 097) — revue et QA
+
+Revue + QA du 02/12/2026, tête `f0b699a` de `fix/BUG-172-plafond-seance` (PR #128, vers `integration/vague1`). `ENGINE_VERSION` reste 7 (v7 non publiée).
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-172-1 | Courbe entraînée : 60 g/h jusqu'à 1 h 15, droite jusqu'à 120 g/h à 2 h 30 (72 à 1 h 30, 96 à 2 h, 108 à 2 h 15), 120 au-delà ; minute par minute entre 1 h 15 et 2 h 30 sur la droite (aucun palier) | `SoftCapByDurationTest`, `SoftCapByDurationQaTest`, `SessionCarbsSoftCapQaTest` (QA-172-05) | OK |
+| Q-172-2 | Courbe entraînée ≥ courbe par défaut et non décroissante (grille 0 à 6 h) ; « intestin entraîné » sans effet jusqu'à 1 h 15 | `SoftCapByDurationTest` | OK |
+| Q-172-3 | Séance v6 relue : tables `null`, plafond fixe 120 g/h (inchangé) ; KDoc, historique `EngineInfo`, `SOURCES.md` (Cox 2010, Costa 2017, Podlogar 2022, Viribay 2020, Jeukendrup 2014, [INCERTAIN] Q12) | tests 097 existants, lecture | OK |
+| Q-172-4 | CA vélo 1 h (plafond 60) : ravito à la main 100 g/h ⇒ alerte « Ton ravito prévoit 100 g/h, … (60 g/h) … » ; 65 et 66 g/h sans alerte, 66,1 avec (limite stricte) | `SessionCarbsSoftCapTest`, `SessionCarbsSoftCapAppTest` | OK |
+| Q-172-5 | CA course 5 h (plafond 90) : 110 g/h ⇒ alerte avec 90 ; 99 g/h sans | `SessionCarbsSoftCapTest`, `SessionCarbsSoftCapAppTest` | OK |
+| Q-172-6 | CA séance v6 (ou paramètres / entrée illisibles) : pas de plafond de séance, alerte au-delà de 120 g/h stricts, texte « (120 g/h) » | `SessionCarbsSoftCapTest`, `SessionCarbsSoftCapAppTest` | OK |
+| Q-172-7 | CA proposition automatique inchangée (grille cibles × favoris × durées, mêmes lignes avec ou sans plafond) ; favori de 70 g pour 60 g/h ⇒ même proposition, alerte affichée | `SessionCarbsSoftCapTest` | OK |
+| Q-172-8 | Limites : intestin entraîné 3 h (plafond 120) ⇒ seuil 132 g/h (133 alerte) ; entraîné 1 h 30 (72) ⇒ 79 sans, 80 avec ; non entraîné 1 h 30 (66,7) ⇒ 73 sans, 74 avec, texte « (67 g/h) » | `SessionCarbsSoftCapQaTest` (QA-172-01 à 03) | OK |
+| Q-172-9 | Cibles enregistrées différentes du calcul refait (source SAVED) : le plafond de la séance reste transmis | `SessionCarbsSoftCapQaTest` (QA-172-04) | OK |
+| Q-172-10 | Plafond invalide (0, négatif, NaN, infini) ⇒ `TARGET_CARBS_OUT_OF_RANGE` (ADR 007) ; plafond > 120 ramené à 120 ; jauges et autres avertissements inchangés | `SessionCarbsSoftCapTest` | OK |
+| Q-172-11 | Écran réel « Composer le ravito » (vélo 1 h, 4 gels de 25 g) : alerte chiffrée sous le plan **et** dans la confirmation d'enregistrement ; dialogue à 200 % sur 360 dp, rendu natif, rien de coupé | `SessionCarbsSoftCapQaTest` (QA-172-06) | OK |
+| Q-172-12 | Quatre variantes « plafonné » : A vélo ≤ 1 h 15 (case cochée ou non), B case non cochée qui changerait le plafond (1 h 30, 3 h), C case cochée (2 h → 96, 5 h → 120), D course et trail ; textes exacts, tutoiement, espace insécable avant « g/h » | `SessionCarbsSoftCapAppTest` | OK |
+| Q-172-13 | Variantes et alerte (dont « 120 g/h » et « 133 g/h ») à 200 % sur 360 dp en **rendu natif** (le test du développeur mesure sans `GraphicsMode.NATIVE`) | `SessionCarbsSoftCapQaTest` (QA-172-07) | OK |
+| Q-172-14 | Contrastes AA : textes dans l'`InfoBlock` Warning existant, aucune couleur nouvelle ; aucune valeur visuelle en dur | lecture | OK |
+
+### 85.1 Points tranchés
+- Seuil 132 g/h avec intestin entraîné au-delà de 2 h 30 (au lieu de 120 g/h avant) : conforme à la règle du PO min(120, P) × 1,10 ; gardé. À rappeler au PO à la recette.
+- Variante A pour le vélo sans capteur : en pratique jamais affichée (matrice ≤ 90 g/h, plafond 90, `raw > cap` strict) ; acceptable. Si la matrice changeait, C (« même avec un intestin entraîné ») serait plus juste qu'« effort court » pour une longue sortie.
+- Variante C pour une séance v6 relue (plafond fixe 120 g/h, case sans effet) : juste (« pour cette durée, même avec un intestin entraîné » ; ni « effort court » ni « indique-le dans ton profil »).
+- Textes « exacts » : la décision du porteur n'est écrite que dans `strings_engine.xml` et les tests ; aucun autre document du dépôt ne les recopie (rien à comparer).
+- Documentation : ADR 006 (signature de `CompositionTargets`) et `docs/architecture.md` §6.1 (courbe entraînée, lien avec l'alerte) mis à jour en QA.
+
+### 85.2 Non vérifié, à suivre (S25)
+- Parcours réel : vélo 1 h IF 0,95 ⇒ texte A ; ravito 4 gels ⇒ alerte et confirmation ; intestin entraîné 2 h ⇒ 96 g/h, texte C ; course 5 h à 110 g/h ⇒ alerte « (90 g/h) ».
+- Lecture des textes longs au soleil.
+
+Suite complète : `spotlessApply`, puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` verte (app 1961 tests, 0 échec, 150 ignorés = captures ; data 172 ; network 99 ; engine 472).

@@ -1,10 +1,14 @@
 package app.fuel.feature.session
 
 import android.content.res.Resources
+import app.fuel.R
+import app.fuel.data.model.Sport
 import app.fuel.engine.AssumptionCode
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.InputError
+import app.fuel.engine.StepId
 import app.fuel.engine.WarningCode
+import app.fuel.engine.composition.PlanEvaluation
 
 // Textes des codes du moteur avec leurs valeurs chiffrées, lues dans les paramètres du moteur (et non recopiées
 // dans les chaînes) : un garde-fou changé côté moteur est affiché tel quel. Les chaînes concernées portent des
@@ -22,8 +26,97 @@ fun WarningCode.formatArgs(p: EngineParameters = EngineParameters.DEFAULT): List
 
     WarningCode.PLANNED_WATER_ABOVE_MAX_WITHOUT_ESTIMATE -> listOf(n(p.composition.fallbackMaxWaterMlPerHour))
 
+    // Valeurs de repli, sans séance ni plan connus (le plafond absolu) : l'appli affiche ces deux textes avec les
+    // valeurs de la séance ([cappedAtSoftCapText]) ou du plan ([planWarningText]) (BUG-172).
+    WarningCode.CAPPED_AT_SOFT_CAP -> listOf(n(p.cycling.softCapGramsPerHour, 0))
+
+    WarningCode.PLANNED_CARBS_ABOVE_SOFT_CAP -> listOf(
+        n(p.composition.carbsSoftCapGramsPerHour, 0),
+        n(p.composition.carbsSoftCapGramsPerHour, 0)
+    )
+
     else -> emptyList()
 }
+
+/**
+ * Variante du texte « cible ramenée au plafond » (`CAPPED_AT_SOFT_CAP`, BUG-172, décision du porteur du 02/12/2026).
+ * La case « intestin entraîné » changerait le plafond ⇔ `softCapAt(d, true) > softCapAt(d, false)`.
+ */
+enum class CappedTextVariant {
+    /** A. Vélo, la case ne change rien et le plafond de la durée est sous le plafond absolu (effort court). */
+    SHORT_EFFORT,
+
+    /** B. Vélo avec puissance, case non cochée, la case changerait le plafond. */
+    TRAINED_GUT_WOULD_HELP,
+
+    /** C. Vélo avec puissance, case cochée (ou plafond absolu déjà atteint). */
+    TRAINED_GUT,
+
+    /** D. Course ou trail. */
+    RUNNING
+}
+
+private const val CAP_EPSILON = 1e-9
+private const val MINUTES_PER_HOUR = 60.0
+
+/**
+ * Variante du texte « plafonné » de [this] (BUG-172).
+ *
+ * Hypothèses du développeur (cas non décrits par la décision) : un vélo sans capteur (matrice plafonnée à 90 g/h,
+ * case sans effet) prend la variante A ; un vélo dont la case ne change rien mais dont le plafond est déjà le plafond
+ * absolu (séance enregistrée avant la version 7 du moteur, plafond fixe de 120 g/h) prend la variante C.
+ */
+fun SessionCalculation.cappedTextVariant(): CappedTextVariant {
+    if (request.sport == Sport.RUNNING || request.sport == Sport.TRAIL) return CappedTextVariant.RUNNING
+    if (!request.usesPower) return CappedTextVariant.SHORT_EFFORT
+    val cycling = parameters.cycling
+    val hours = durationMinutes / MINUTES_PER_HOUR
+    val untrainedCap = cycling.softCapAt(hours, trainedGut = false)
+    val settingWouldChange = cycling.softCapAt(hours, trainedGut = true) > untrainedCap + CAP_EPSILON
+    return when {
+        !settingWouldChange && untrainedCap < cycling.softCapGramsPerHour - CAP_EPSILON ->
+            CappedTextVariant.SHORT_EFFORT
+
+        !settingWouldChange || request.trainedGut -> CappedTextVariant.TRAINED_GUT
+
+        else -> CappedTextVariant.TRAINED_GUT_WOULD_HELP
+    }
+}
+
+/** Texte de `CAPPED_AT_SOFT_CAP` pour cette séance : variante A à D, plafond lu dans l'étape « Plafond » du calcul. */
+fun SessionCalculation.cappedAtSoftCapText(resources: Resources): String {
+    val cap = carbs.step(StepId.SOFT_CAP) ?: carbs.values.targetGramsPerHour
+    val res = when (cappedTextVariant()) {
+        CappedTextVariant.SHORT_EFFORT -> R.string.engine_warning_capped_at_soft_cap_short_effort
+        CappedTextVariant.TRAINED_GUT_WOULD_HELP -> R.string.engine_warning_capped_at_soft_cap
+        CappedTextVariant.TRAINED_GUT -> R.string.engine_warning_capped_at_soft_cap_trained_gut
+        CappedTextVariant.RUNNING -> R.string.engine_warning_capped_at_soft_cap_running
+    }
+    return resources.getString(res, n(cap, 0))
+}
+
+/** Texte d'un avertissement du résultat d'une séance (le texte « plafonné » dépend de la séance, BUG-172). */
+fun WarningCode.text(resources: Resources, calculation: SessionCalculation): String =
+    if (this == WarningCode.CAPPED_AT_SOFT_CAP) {
+        calculation.cappedAtSoftCapText(resources)
+    } else {
+        text(resources, calculation.parameters)
+    }
+
+/**
+ * Texte d'un avertissement du plan (ravito) : `PLANNED_CARBS_ABOVE_SOFT_CAP` cite les glucides prévus par heure et le
+ * plafond retenu pour la séance ([PlanEvaluation.carbsSoftCapGramsPerHour], BUG-172).
+ */
+fun WarningCode.planWarningText(resources: Resources, evaluation: PlanEvaluation, p: EngineParameters): String =
+    if (this == WarningCode.PLANNED_CARBS_ABOVE_SOFT_CAP) {
+        resources.getString(
+            textRes(),
+            n(evaluation.perHour.carbsGrams, 0),
+            n(evaluation.carbsSoftCapGramsPerHour, 0)
+        )
+    } else {
+        text(resources, p)
+    }
 
 /** Arguments de format du texte d'une hypothèse. */
 fun AssumptionCode.formatArgs(p: EngineParameters = EngineParameters.DEFAULT): List<String> = when (this) {

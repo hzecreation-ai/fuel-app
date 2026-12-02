@@ -16,10 +16,14 @@ import kotlinx.serialization.Serializable
  * `Json` configuré avec `encodeDefaults = true` (le module `:data` fournit `PersistenceJson` dans ce sens). Sans
  * cela, les valeurs égales aux défauts ne sont pas écrites et une séance relue avec une version ultérieure du
  * moteur prendrait silencieusement les **nouveaux** défauts : le calcul ne serait plus reproductible (PRO-3 CA2).
+ *
+ * Bloc [cycling] : la valeur par défaut est [CyclingParameters.DEFAULT] (plafond selon la durée, ticket 097), et non
+ * `CyclingParameters()`, dont les tables de plafond sont absentes pour qu'un bloc enregistré avant la version 7 se
+ * relise avec son plafond fixe d'origine (voir [CyclingParameters.softCapByDurationHours]).
  */
 @Serializable
 data class EngineParameters(
-    val cycling: CyclingParameters = CyclingParameters(),
+    val cycling: CyclingParameters = CyclingParameters.DEFAULT,
     val perceivedEffort: PerceivedEffortParameters = PerceivedEffortParameters(),
     val recovery: RecoveryParameters = RecoveryParameters(),
     val hydration: HydrationParameters = HydrationParameters(),
@@ -47,10 +51,18 @@ internal fun isPositiveFinite(value: Double): Boolean = value.isFinite() && valu
  * l'IF (IF → fraction 0..1). Défaut : [DEFAULT_CARB_SHARE_BY_IF].
  * @property replacementFactorByDurationHours fraction des glucides oxydés à apporter en fonction de la durée
  * (heures → fraction 0..1). Défaut : [DEFAULT_REPLACEMENT_FACTOR_BY_DURATION].
- * @property softCapGramsPerHour plafond doux de la cible, en g/h. Défaut 120 g/h : borne haute des apports étudiés
- * et tolérés par des athlètes entraînés (Viribay et al., *Nutrients* 2020, 12(5):1367 ; Podlogar & Wallis,
- * *Sports Medicine* 2022, 52(Suppl 1):5-23 — revue des apports > 90 g/h) ; au-delà, l'absorption intestinale
- * devient limitante pour la plupart des pratiquants (Jeukendrup, *Sports Medicine* 2014, 44(Suppl 1):S25-S33).
+ * @property softCapGramsPerHour plafond doux **absolu** de la cible, en g/h, quelle que soit la durée. Défaut
+ * 120 g/h : borne haute des apports étudiés et tolérés par des athlètes entraînés (Viribay et al., *Nutrients* 2020,
+ * 12(5):1367 ; Podlogar & Wallis, *Sports Medicine* 2022, 52(Suppl 1):5-23 — revue des apports > 90 g/h) ; au-delà,
+ * l'absorption intestinale devient limitante pour la plupart des pratiquants (Jeukendrup, *Sports Medicine* 2014,
+ * 44(Suppl 1):S25-S33). Le plafond appliqué est min(ce plafond, plafond selon la durée) (ticket 097).
+ * @property softCapByDurationHours plafond doux selon la durée (heures → g/h), intestin non entraîné (ticket 097).
+ * Défaut [DEFAULT_SOFT_CAP_BY_DURATION] dans [DEFAULT] ; `null` (valeur du constructeur, donc d'un bloc enregistré
+ * avant la version 7 du moteur qui ne le contient pas) : pas de plafond selon la durée, seul [softCapGramsPerHour]
+ * s'applique — une séance enregistrée garde ainsi son plafond d'origine (PRO-3 CA2).
+ * @property trainedGutSoftCapByDurationHours plafond doux selon la durée quand le profil indique un intestin
+ * entraîné (`CyclingInput.trainedGut`). Défaut [DEFAULT_TRAINED_GUT_SOFT_CAP_BY_DURATION] dans [DEFAULT] ; `null` :
+ * [softCapByDurationHours] s'applique aussi à l'intestin entraîné.
  * @property kcalPerMechanicalKj kcal métaboliques dépensées par kJ de travail mécanique. Défaut 1,0 : avec un
  * rendement brut de pédalage d'environ 24 % (fourchette usuelle 20–25 %, Ettema & Lorås, *Eur J Appl Physiol*
  * 2009, 106:1-14), 1 kJ mécanique ≈ 1 / 0,24 kJ métaboliques ≈ 4,17 kJ ≈ 1,0 kcal (1 kcal = 4,184 kJ).
@@ -84,11 +96,15 @@ data class CyclingParameters(
     val maxIntensityFactor: Double = 1.5,
     val maxDurationMinutes: Double = 24.0 * 60.0,
     val maxVariabilityIndex: Double = 2.0,
-    val plannedWorkTolerance: Double = 0.05
+    val plannedWorkTolerance: Double = 0.05,
+    val softCapByDurationHours: PiecewiseLinearTable? = null,
+    val trainedGutSoftCapByDurationHours: PiecewiseLinearTable? = null
 ) {
     init {
         requireFractionTable(carbShareByIntensityFactor, "carbShareByIntensityFactor")
         requireFractionTable(replacementFactorByDurationHours, "replacementFactorByDurationHours")
+        softCapByDurationHours?.let { requireCapTable(it, "softCapByDurationHours") }
+        trainedGutSoftCapByDurationHours?.let { requireCapTable(it, "trainedGutSoftCapByDurationHours") }
         // Toutes les valeurs doivent être finies (revue 004, BUG-002) : une borne infinie désactiverait un garde-fou.
         require(maxVariabilityIndex.isFinite() && maxVariabilityIndex >= defaultVariabilityIndex) {
             "maxVariabilityIndex must be finite and >= default VI"
@@ -107,12 +123,78 @@ data class CyclingParameters(
         require(isPositiveFinite(maxDurationMinutes)) { "maxDurationMinutes must be finite and > 0" }
     }
 
+    /**
+     * Plafond doux appliqué à une sortie de [durationHours] heures (ticket 097) : min([softCapGramsPerHour], table
+     * selon la durée), la table étant celle de l'intestin entraîné si [trainedGut] (à défaut, la table commune).
+     * Sans table (paramètres enregistrés avant la version 7), [softCapGramsPerHour] seul. La table est bornée à ses
+     * extrémités (pas d'avertissement : ce n'est pas une estimation, c'est une limite).
+     */
+    fun softCapAt(durationHours: Double, trainedGut: Boolean): Double {
+        val table = if (trainedGut) {
+            trainedGutSoftCapByDurationHours ?: softCapByDurationHours
+        } else {
+            softCapByDurationHours
+        }
+        return table?.let { minOf(softCapGramsPerHour, it.valueAt(durationHours)) } ?: softCapGramsPerHour
+    }
+
     companion object {
         private fun requireFractionTable(table: PiecewiseLinearTable, name: String) {
             val ys = table.points.map { it.y }
             require(ys.all { it in 0.0..1.0 }) { "$name values must be in [0, 1]" }
             require(ys.zipWithNext().all { (a, b) -> b >= a }) { "$name values must be non-decreasing" }
         }
+
+        /**
+         * Table de plafond : valeurs > 0 et non décroissantes, ce qui garde la cible non décroissante avec la durée
+         * (la cible brute l'est déjà).
+         */
+        private fun requireCapTable(table: PiecewiseLinearTable, name: String) {
+            val ys = table.points.map { it.y }
+            require(ys.all { it > 0.0 }) { "$name values must be > 0" }
+            require(ys.zipWithNext().all { (a, b) -> b >= a }) { "$name values must be non-decreasing" }
+        }
+
+        /**
+         * Plafond doux selon la durée, intestin non entraîné (heures → g/h ; ticket 097, décision du porteur P2 du
+         * 02/12/2026).
+         *
+         * Paliers : jusqu'à 1 h 15 → 60 g/h ; 2 h → 80 g/h ; à partir de 2 h 30 → 90 g/h (interpolation linéaire
+         * entre les paliers, bornée aux extrémités : 60 g/h en dessous de 1 h 15, 90 g/h au-delà de 2 h 30).
+         *
+         * Sources : ≈ 60 g/h, limite d'oxydation des glucides ingérés avec un seul transporteur (glucose), et
+         * jusqu'à ≈ 90 g/h avec glucose + fructose sur les efforts de plus de 2 h 30 (Jeukendrup, *Sports Medicine*
+         * 2014, 44(Suppl 1):S25-S33 ; Thomas, Erdman & Burke, ACSM/AND/DC, *Med Sci Sports Exerc* 2016,
+         * 48:543-568) ; optimum ≈ 78 g/h observé sur 2 h d'effort suivies d'un contre-la-montre (Smith et al.,
+         * *Med Sci Sports Exerc* 2013, 45:336-341). Au-delà, l'absorption intestinale ne suit pas la puissance chez
+         * la plupart des pratiquants : risque de nausées et de troubles digestifs (Pfeiffer et al., *Med Sci Sports
+         * Exerc* 2012, 44:344-351). Les paliers exacts sont un **choix du projet [INCERTAIN]**, à faire relire par un
+         * diététicien ou un médecin du sport avant publication (Q12).
+         */
+        val DEFAULT_SOFT_CAP_BY_DURATION: PiecewiseLinearTable = PiecewiseLinearTable.of(
+            1.25 to 60.0,
+            2.0 to 80.0,
+            2.5 to 90.0
+        )
+
+        /**
+         * Plafond doux selon la durée, intestin entraîné (réglage du profil, ticket 097 ; courbe corrigée sur
+         * décision du porteur du 02/12/2026, suite du 097) : 60 g/h jusqu'à 1 h 15, puis montée linéaire directe
+         * jusqu'à 120 g/h à 2 h 30 (≈ 72 g/h à 1 h 30, 96 g/h à 2 h), 120 g/h au-delà. Toujours au moins égal à
+         * [DEFAULT_SOFT_CAP_BY_DURATION] et non décroissant.
+         *
+         * Sources : l'entraînement de l'intestin (apports répétés pendant l'effort) augmente l'oxydation des glucides
+         * ingérés et réduit les troubles digestifs (Cox et al., *J Appl Physiol* 2010, 109:126-134 ; Costa et al.,
+         * *Appl Physiol Nutr Metab* 2017, 42:547-557 ; Jeukendrup, *Sports Medicine* 2014, 44(Suppl 1):S25-S33) ;
+         * apports de 90 à 120 g/h tolérés par des athlètes entraînés à ces apports (Podlogar & Wallis, *Sports
+         * Medicine* 2022, 52(Suppl 1):5-23 ; Viribay et al., *Nutrients* 2020, 12(5):1367). Les paliers
+         * intermédiaires (montée linéaire entre 1 h 15 et 2 h 30) sont un **choix du projet [INCERTAIN]**, à faire
+         * relire avant publication (Q12).
+         */
+        val DEFAULT_TRAINED_GUT_SOFT_CAP_BY_DURATION: PiecewiseLinearTable = PiecewiseLinearTable.of(
+            1.25 to 60.0,
+            2.5 to 120.0
+        )
 
         /**
          * Part glucidique de la dépense selon l'IF (IF → fraction).
@@ -152,8 +234,9 @@ data class CyclingParameters(
          * *Med Sci Sports Exerc* 2016, 48:543-568). Ces repères sont exprimés en g/h indépendamment de la
          * puissance ; notre méthode, elle, part de la dépense mesurée, donc de la **puissance absolue** : à FTP
          * 210 W et intensité modérée les résultats restent proches de ces repères, mais à haute intensité (ex. IF
-         * 0,85 sur 5 h : 108 g/h) ou haute FTP ils peuvent
-         * les dépasser (jusqu'au plafond doux), ou rester en dessous pour un effort faible.
+         * 0,85 sur 5 h : 108 g/h brut) ou haute FTP ils peuvent
+         * les dépasser, ou rester en dessous pour un effort faible. Depuis le ticket 097, le plafond selon la durée
+         * ([DEFAULT_SOFT_CAP_BY_DURATION] : 60 → 90 g/h) ramène ces cas dans les repères (108 → 90 g/h).
          *
          * Le palier 1,5 h (0,47) est calé pour que 1 h 25 donne 0,44 (cas CAL-1 CA2). Calibration du projet,
          * validée par le porteur (D1 vélo, 25/11/2026).
@@ -168,6 +251,15 @@ data class CyclingParameters(
             4.0 to 0.85,
             5.0 to 0.90,
             6.0 to 0.95
+        )
+
+        /**
+         * Paramètres vélo par défaut de la version [ENGINE_VERSION] (avec le plafond selon la durée). Déclaré après
+         * les tables : l'objet compagnon s'initialise dans l'ordre.
+         */
+        val DEFAULT: CyclingParameters = CyclingParameters(
+            softCapByDurationHours = DEFAULT_SOFT_CAP_BY_DURATION,
+            trainedGutSoftCapByDurationHours = DEFAULT_TRAINED_GUT_SOFT_CAP_BY_DURATION
         )
     }
 }

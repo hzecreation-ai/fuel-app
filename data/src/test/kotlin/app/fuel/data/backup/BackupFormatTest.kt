@@ -16,9 +16,9 @@ import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Sport
-import app.fuel.data.model.SweatProfile
 import app.fuel.data.model.Symptom
 import app.fuel.data.model.UserProfile
+import app.fuel.engine.SweatProfile
 import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -140,6 +140,16 @@ class BackupFormatTest {
         assertEquals(profile.copy(disclaimerAcceptedVersion = 2, intervalsAthleteId = "0"), restored)
     }
 
+    /** Ticket 086 : le profil de sudation du fichier 017 reste le nom de l'entrée, relu à l'identique. */
+    @Test
+    fun `sweat profile is exported by name and read back unchanged (ticket 086)`() {
+        for (sweat in SweatProfile.entries) {
+            val text = BackupCodec.encode(profile.copy(sweatProfile = sweat), content(), schema, 1_234L)
+            assertTrue(text.contains("\"sweatProfile\": \"${sweat.name}\""))
+            assertEquals(sweat, valid(text).profile.applyTo(UserProfile()).sweatProfile)
+        }
+    }
+
     @Test
     fun `plan products setting is exported and imported, off when the file predates it (ticket 081)`() {
         val on = BackupCodec.encode(profile.copy(showPlanProducts = true), content(), schema, 1_234L)
@@ -155,6 +165,28 @@ class BackupFormatTest {
         }
         assertFalse(older.contains("showPlanProducts"))
         assertFalse(valid(older).profile.applyTo(UserProfile(showPlanProducts = true)).showPlanProducts)
+    }
+
+    @Test
+    fun `trained gut setting is exported and imported, off when the file predates it (ticket 097)`() {
+        val on = BackupCodec.encode(profile.copy(trainedGut = true), content(), schema, 1_234L)
+        assertTrue(on.contains("\"trainedGut\": true"))
+        assertTrue(valid(on).profile.applyTo(UserProfile()).trainedGut)
+
+        val off = BackupCodec.encode(profile, content(), schema, 1_234L)
+        assertTrue(off.contains("\"trainedGut\": false"))
+        assertFalse(valid(off).profile.applyTo(UserProfile(trainedGut = true)).trainedGut)
+
+        // Fichier d'avant le 097 : la clé manque, le réglage revient à « désactivé », sans changement de version.
+        val older = edit(on) { root ->
+            root["profile"] = JsonObject(root.getValue("profile").jsonObject - "trainedGut")
+        }
+        assertFalse(older.contains("trainedGut"))
+        assertFalse(valid(older).profile.applyTo(UserProfile(trainedGut = true)).trainedGut)
+        assertEquals(
+            JsonPrimitive(BACKUP_FORMAT_VERSION),
+            Json.parseToJsonElement(on).jsonObject["formatVersion"]
+        )
     }
 
     @Test
@@ -383,19 +415,32 @@ class BackupFormatTest {
         valid(encode(with { it.copy(effort = null, form = 2, digestion = null) }))
     }
 
-    /** Ticket 034 (revue) : au format 2, un ressenti dont les 4 notes sont absentes est incohérent et refusé. */
+    /**
+     * Ticket 034 (revue) : au format 2, un ressenti entièrement vide est incohérent et refusé. Ticket 099 (BUG-174) :
+     * « vide » = ni note, ni symptôme, ni note libre ; un ressenti partiel fait de symptômes ou d'une note est valide.
+     */
     @Test
-    fun `a format 2 feedback without any rating is refused`() {
+    fun `a format 2 feedback without any information is refused`() {
         val base = content()
-        val empty = base.copy(
+        val noRating = base.copy(
             feedbacks = base.feedbacks.map {
                 it.copy(effort = null, form = null, digestion = null, digestiveComfortLegacy = null)
             }
         )
+        val empty = noRating.copy(feedbacks = noRating.feedbacks.map { it.copy(symptoms = emptySet(), comment = null) })
         assertEquals(BackupError.INVALID, error(encode(empty)))
-        // Même refus pour un fichier écrit à la main, sans aucune clé de note.
-        val text = encode().replace(Regex("\"(effort|form|digestion|digestiveComfortLegacy)\": [0-9]+"), "\"$1\": null")
+        // Même refus pour un fichier écrit à la main, sans aucune clé de note, sans symptôme ni note libre.
+        val text = encode(base.copy(feedbacks = base.feedbacks.map { it.copy(symptoms = emptySet(), comment = null) }))
+            .replace(Regex("\"(effort|form|digestion|digestiveComfortLegacy)\": [0-9]+"), "\"$1\": null")
         assertEquals(BackupError.INVALID, error(text))
+        // Une note libre faite d'espaces n'est pas une information.
+        assertEquals(
+            BackupError.INVALID,
+            error(encode(empty.copy(feedbacks = empty.feedbacks.map { it.copy(comment = "   ") })))
+        )
+        // Ticket 099 : symptômes seuls, ou note libre seule, sont valides.
+        valid(encode(noRating.copy(feedbacks = noRating.feedbacks.map { it.copy(comment = null) })))
+        valid(encode(noRating.copy(feedbacks = noRating.feedbacks.map { it.copy(symptoms = emptySet()) })))
         // Une seule note suffit (ancien ressenti importé : forme et ancienne digestion seulement).
         valid(encode(base.copy(feedbacks = base.feedbacks.map { it.copy(effort = null, digestion = null) })))
     }

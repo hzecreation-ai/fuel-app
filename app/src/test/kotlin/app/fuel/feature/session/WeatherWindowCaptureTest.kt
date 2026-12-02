@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.createInMemory
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.Sport
 import app.fuel.data.repository.SessionRepository

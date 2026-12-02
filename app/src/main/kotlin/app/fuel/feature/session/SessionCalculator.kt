@@ -11,7 +11,7 @@ import app.fuel.engine.EngineResult
 import app.fuel.engine.InputError
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.StepId
-import app.fuel.engine.SweatProfile as EngineSweatProfile
+import app.fuel.engine.SweatProfile
 import app.fuel.engine.WarningCode
 import app.fuel.engine.cycling.CarbValues
 import app.fuel.engine.cycling.CyclingCarbCalculator
@@ -41,6 +41,10 @@ import kotlinx.serialization.Serializable
  * @property temperatureCelsius / [relativeHumidityPercent] saisis (ou météo, ticket 011) ; `null` ⇒ défaut moteur.
  * @property bodyMassKg poids du profil ; `null` ⇒ poids de référence.
  * @property plannedWorkJoules travail prévu d'une séance Intervals.icu (ticket 018), vélo avec puissance.
+ * @property blocksAveragePowerWatts puissance moyenne déduite des blocs de la séance Intervals.icu (ticket 096), dont
+ * vient [plannedWorkJoules] ; affichée dans le détail du calcul. `null` sinon (non utilisée par le moteur).
+ * @property trainedGut réglage « intestin entraîné » du profil au moment du calcul (ticket 097), vélo avec puissance
+ *   seulement (plafond des glucides selon la durée) ; absent d'une entrée enregistrée avant = faux.
  */
 @Serializable
 data class SessionRequest(
@@ -57,13 +61,15 @@ data class SessionRequest(
     val elevationGainM: Double? = null,
     val temperatureCelsius: Double? = null,
     val relativeHumidityPercent: Double? = null,
-    val sweatProfile: app.fuel.data.model.SweatProfile? = null,
+    val sweatProfile: SweatProfile? = null,
     val bodyMassKg: Double? = null,
     val plannedWorkJoules: Double? = null,
     val formatVersion: Int = FORMAT_VERSION,
     /** Heure la plus chaude de la prévision (BUG-033) : avertissement chaleur seulement ; `null` sinon. */
     val peakTemperatureCelsius: Double? = null,
-    val peakRelativeHumidityPercent: Double? = null
+    val peakRelativeHumidityPercent: Double? = null,
+    val blocksAveragePowerWatts: Double? = null,
+    val trainedGut: Boolean = false
 ) {
     /** Calcul « vélo avec puissance » (CAL-1) plutôt que méthode sans capteur (CAL-2). */
     val usesPower: Boolean get() = sport == Sport.CYCLING && intensityMode in POWER_MODES
@@ -175,7 +181,7 @@ class SessionCalculator(val parameters: EngineParameters = EngineParameters.DEFA
             intensity = intensity,
             temperatureCelsius = request.temperatureCelsius,
             relativeHumidityPercent = request.relativeHumidityPercent,
-            sweatProfile = request.sweatProfile?.let { EngineSweatProfile.valueOf(it.name) },
+            sweatProfile = request.sweatProfile,
             bodyMassKg = request.bodyMassKg,
             peakTemperatureCelsius = request.peakTemperatureCelsius,
             peakRelativeHumidityPercent = request.peakRelativeHumidityPercent
@@ -218,7 +224,8 @@ class SessionCalculator(val parameters: EngineParameters = EngineParameters.DEFA
             durationMinutes = request.durationMinutes ?: 0.0,
             ftpWatts = request.ftpWatts ?: 0.0,
             intensity = intensity,
-            plannedWorkJoules = request.plannedWorkJoules
+            plannedWorkJoules = request.plannedWorkJoules,
+            trainedGut = request.trainedGut
         )
         return when (val result = cycling.calculate(input)) {
             is EngineResult.Invalid -> result

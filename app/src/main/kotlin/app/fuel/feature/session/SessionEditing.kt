@@ -2,8 +2,6 @@ package app.fuel.feature.session
 
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.EDITABLE_SESSION_STATUSES
-import app.fuel.data.model.IntensityMode
-import app.fuel.data.model.PersistenceJson
 import app.fuel.data.model.WeatherSource
 import app.fuel.feature.session.SessionForm.Companion.formatDecimal
 import java.time.Instant
@@ -38,24 +36,6 @@ object SessionEditing {
         else -> SessionChange.NONE
     }
 
-    /** Entrée moteur figée dans la séance ; à défaut (JSON illisible), reconstruite depuis les colonnes. */
-    fun storedRequest(session: SessionEntity): SessionRequest = runCatching {
-        PersistenceJson.decodeFromString(SessionRequest.serializer(), session.inputsJson)
-    }.getOrNull() ?: SessionRequest(
-        sport = session.sport,
-        intensityMode = session.intensityMode,
-        durationMinutes = session.durationMin.toDouble(),
-        intensityFactor = session.intensityValue1.takeIf { session.intensityMode == IntensityMode.IF },
-        averagePowerWatts = session.intensityValue1.takeIf { session.intensityMode == IntensityMode.POWER_VI },
-        variabilityIndex = session.intensityValue2,
-        rpe = session.intensityValue1?.toInt().takeIf { session.intensityMode == IntensityMode.RPE },
-        level = session.intensityLevel,
-        distanceKm = session.distanceKm,
-        elevationGainM = session.elevationGainM,
-        temperatureCelsius = session.tempC,
-        relativeHumidityPercent = session.humidityPct
-    )
-
     /**
      * Formulaire pré-rempli avec **toutes** les valeurs de la séance (CA1) : sport, jour et heure de départ, durée,
      * mode et intensité, parcours trail, température / humidité (source météo conservée), travail prévu et origine
@@ -65,7 +45,7 @@ object SessionEditing {
      * [hasFtp] : un mode puissance n'est gardé que si le profil a encore une FTP (sinon mode par défaut du sport).
      */
     fun formOf(session: SessionEntity, hasFtp: Boolean, now: Instant, zone: ZoneId): SessionForm {
-        val request = storedRequest(session)
+        val request = session.storedRequest()
         val start = Instant.ofEpochMilli(session.plannedStartAt).atZone(zone)
         val today = now.atZone(zone).toLocalDate()
         val date = start.toLocalDate()
@@ -88,6 +68,7 @@ object SessionEditing {
             temperatureText = request.temperatureCelsius?.let(::formatDecimal).orEmpty(),
             humidityText = request.relativeHumidityPercent?.let(::formatDecimal).orEmpty(),
             plannedWorkJoules = request.plannedWorkJoules,
+            blocksAveragePowerWatts = request.blocksAveragePowerWatts,
             origin = SessionOriginInfo(session.origin, session.originExternalId, session.originName)
         ).withSport(request.sport, hasFtp)
         val auto = session.weatherSource == WeatherSource.AUTO

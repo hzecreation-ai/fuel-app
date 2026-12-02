@@ -31,7 +31,6 @@ object Attributions {
 
     /** Pictogrammes Material Icons (Google), repris dans `res/drawable` (commentaire « licence Apache 2.0 »). */
     const val MATERIAL_ICONS_URL: String = "https://github.com/google/material-design-icons"
-    val MATERIAL_ICONS_LICENSE: License = License.APACHE_2_0
 
     /**
      * Police Google Sans Flex (ticket 057), embarquée non modifiée dans `res/font`, avec le texte de sa licence dans

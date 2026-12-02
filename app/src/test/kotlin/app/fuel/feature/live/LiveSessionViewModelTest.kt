@@ -3,6 +3,7 @@ package app.fuel.feature.live
 import androidx.test.core.app.ApplicationProvider
 import app.fuel.BackgroundErrors
 import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.createInMemory
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.repository.SessionRepository

@@ -55,11 +55,18 @@ data class PlanLine(val item: FuelItem, val quantity: Double)
  *
  * @property durationHours durée de la séance (h).
  * @property carbsGramsPerHour cible glucides (ticket 003 ou 004).
+ * @property sessionCarbsSoftCapGramsPerHour plafond doux de la séance (BUG-172) : étape `SOFT_CAP` du calcul de la
+ * cible (vélo avec puissance : `CyclingParameters.softCapAt(durée, intestin)` ; course, trail, vélo sans capteur :
+ * `PerceivedEffortParameters.softCapGramsPerHour`, 90 g/h). Fourni, l'alerte `PLANNED_CARBS_ABOVE_SOFT_CAP` part
+ * au-delà de min(`CompositionParameters.carbsSoftCapGramsPerHour`, ce plafond) × (1 + `inRangeTolerance`).
+ * `null` (séance enregistrée avant ce plafond, ou cible enregistrée seule) : alerte au-delà de
+ * `carbsSoftCapGramsPerHour` (120 g/h), comme avant. Ne change pas la proposition automatique.
  */
 data class CompositionTargets(
     val durationHours: Double,
     val carbsGramsPerHour: Double,
-    val hydration: HydrationResult? = null
+    val hydration: HydrationResult? = null,
+    val sessionCarbsSoftCapGramsPerHour: Double? = null
 )
 
 /** Nutriments suivis par les jauges (RAV-2 CA1). */
@@ -114,6 +121,9 @@ data class ItemWarning(val itemId: String, val code: WarningCode)
  * @property gauges glucides toujours ; eau et sodium si une estimation hydratation est fournie.
  * @property warnings avertissements du plan (dont ceux de `HydrationPlanChecker`).
  * @property itemWarnings avertissements par produit (concentration d'une boisson).
+ * @property carbsSoftCapGramsPerHour plafond doux des glucides retenu pour le plan (BUG-172) : min(120 g/h, plafond
+ * de la séance) si les cibles en portent un, sinon `CompositionParameters.carbsSoftCapGramsPerHour`. C'est la
+ * valeur citée par le texte de `PLANNED_CARBS_ABOVE_SOFT_CAP`.
  */
 data class PlanEvaluation(
     val lines: List<PlanLine>,
@@ -124,7 +134,8 @@ data class PlanEvaluation(
     val itemWarnings: List<ItemWarning>,
     val assumptions: List<AssumptionCode>,
     val engineVersion: Int,
-    val parameters: CompositionParameters
+    val parameters: CompositionParameters,
+    val carbsSoftCapGramsPerHour: Double = parameters.carbsSoftCapGramsPerHour
 ) {
     fun gauge(nutrient: Nutrient): NutrientGauge? = gauges.firstOrNull { it.nutrient == nutrient }
 }
@@ -207,12 +218,7 @@ enum class ProposalIssue {
     ADD_PLAIN_WATER_FOR_CARBS,
 
     /** Conseil 055 : une eau plate rapprocherait le sodium seul de sa zone. */
-    ADD_PLAIN_WATER_FOR_SODIUM;
-
-    /** Vrai pour l'une des trois variantes du conseil « eau plate » (ticket 055). */
-    val isPlainWaterAdvice: Boolean
-        get() = this == ADD_PLAIN_WATER_FOR_CARBS_AND_SODIUM || this == ADD_PLAIN_WATER_FOR_CARBS ||
-            this == ADD_PLAIN_WATER_FOR_SODIUM
+    ADD_PLAIN_WATER_FOR_SODIUM
 }
 
 /**

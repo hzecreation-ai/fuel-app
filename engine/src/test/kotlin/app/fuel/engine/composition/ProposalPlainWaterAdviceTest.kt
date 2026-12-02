@@ -50,7 +50,7 @@ private fun List<ProposalIssue>.hasAdvice(): Boolean = any { it.isPlainWaterAdvi
 
 /**
  * Ticket 055 : sans favori d'eau plate, quand une boisson sucrée apporte l'eau et fait sortir les glucides ou le sodium
- * de leur zone, la proposition ajoute un conseil « eau plate » ([ProposalIssue.isPlainWaterAdvice]) ; le plan ne
+ * de leur zone, la proposition ajoute un conseil « eau plate » (`isPlainWaterAdvice`) ; le plan ne
  * change pas.
  */
 class ProposalPlainWaterAdviceTest {

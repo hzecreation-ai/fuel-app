@@ -8,6 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.fuel.data.TestData
 import app.fuel.data.db.BuiltInProducts
 import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.createInMemory
 import app.fuel.data.db.dao.DatabaseContent
 import app.fuel.data.db.entity.FeedbackEntity
 import app.fuel.data.db.entity.ProductEntity
@@ -20,7 +21,6 @@ import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Sport
-import app.fuel.data.model.SweatProfile
 import app.fuel.data.model.Symptom
 import app.fuel.data.model.UserProfile
 import app.fuel.data.model.WeatherSource
@@ -34,6 +34,7 @@ import app.fuel.data.secrets.IntervalsAccountRepository
 import app.fuel.data.secrets.IntervalsCredentials
 import app.fuel.data.secrets.SecretStore
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.SweatProfile
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first

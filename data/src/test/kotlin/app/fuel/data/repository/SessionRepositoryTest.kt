@@ -1,12 +1,12 @@
 package app.fuel.data.repository
 
 import androidx.test.core.app.ApplicationProvider
-import app.cash.turbine.test
 import app.fuel.data.TestData
 import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.createInMemory
 import app.fuel.data.db.entity.FeedbackEntity
-import app.fuel.data.db.entity.IntakeTotals
 import app.fuel.data.db.entity.ProductEntity
+import app.fuel.data.db.entity.ScheduledIntakeEntity
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.ProductSnapshot
@@ -44,6 +44,15 @@ class SessionRepositoryTest {
     @After
     fun tearDown() = db.close()
 
+    /**
+     * Prise « Pris » sans élément du plan, écrite directement par le DAO (ticket 089 : `addManualIntake` supprimé, aucun
+     * écran ne l'utilisait) ; la base l'admet et `replacePlan` doit la garder.
+     */
+    private suspend fun insertTakenWithoutItem(sessionId: Long, intake: ScheduledIntakeEntity): Long =
+        db.sessionDao().insertIntakes(
+            listOf(intake.copy(sessionId = sessionId, sessionItemId = null, status = IntakeStatus.TAKEN, actedAt = NOW))
+        ).single()
+
     @Test
     fun `session keeps a readable product snapshot after the product is edited and deleted`() = runTest {
         val gelId = products.add(
@@ -61,7 +70,7 @@ class SessionRepositoryTest {
 
         assertTrue(products.products.first().none { it.id == gelId })
         val item = sessions.getDetails(sessionId)!!.items.single()
-        val snapshot = item.productSnapshot()
+        val snapshot = ProductSnapshot.fromJson(item.productSnapshotJson)
         assertEquals("Gel citron", snapshot.name)
         assertEquals(22.0, snapshot.carbsG, 0.0)
         assertEquals(50.0, snapshot.sodiumMg!!, 0.0)
@@ -70,35 +79,9 @@ class SessionRepositoryTest {
         assertEquals(3.0, item.quantity, 0.0)
     }
 
-    @Test
-    fun `realized totals sum only TAKEN intakes`() = runTest {
-        val sessionId = sessions.create(
-            TestData.session(),
-            intakes = listOf(
-                PlannedIntake(null, TestData.intake(1200, 25.0, waterMl = 150.0, sodiumMg = 100.0)),
-                PlannedIntake(null, TestData.intake(2400, 40.0, waterMl = 250.0, sodiumMg = 200.0)),
-                PlannedIntake(null, TestData.intake(3600, 30.0, waterMl = 500.0, sodiumMg = 300.0))
-            )
-        )
-        val (first, second, third) = sessions.intakes(sessionId).first()
-
-        sessions.realizedTotals(sessionId).test {
-            assertEquals(IntakeTotals.ZERO, awaitItem())
-
-            sessions.setIntakeStatus(first.id, IntakeStatus.TAKEN)
-            assertEquals(IntakeTotals(25.0, 150.0, 100.0), awaitItem())
-
-            // Une prise sautée ne change pas le réalisé (le flux est dédoublonné : aucune émission).
-            sessions.setIntakeStatus(second.id, IntakeStatus.SKIPPED)
-
-            sessions.setIntakeStatus(third.id, IntakeStatus.TAKEN)
-            assertEquals(IntakeTotals(55.0, 650.0, 400.0), awaitItem())
-
-            sessions.addManualIntake(sessionId, TestData.intake(4000, 10.0, waterMl = 100.0, sodiumMg = 0.0))
-            assertEquals(IntakeTotals(65.0, 750.0, 400.0), awaitItem())
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
+    // Ticket 089 : le test « realized totals sum only TAKEN intakes » portait sur la requête `observeTakenTotals`,
+    // supprimée ; la règle du réalisé (somme des prises « Pris ») est testée là où l'appli la calcule
+    // (`HistoryModelTest`, module `:app`).
 
     @Test
     fun `fired intake keeps timestamps and is fired only once`() = runTest {
@@ -211,7 +194,7 @@ class SessionRepositoryTest {
         sessions.setIntakeStatus(taken.id, IntakeStatus.TAKEN)
         sessions.markIntakeFired(fired.id, firedAtElapsed = 1L, firedAtWall = 2L)
         sessions.setIntakeStatus(skipped.id, IntakeStatus.SKIPPED)
-        val manualId = sessions.addManualIntake(sessionId, TestData.intake(3000, 10.0))
+        val manualId = insertTakenWithoutItem(sessionId, TestData.intake(3000, 10.0))
 
         // Recomposition en cours de séance : le reste du plan devient 1 bidon à 1 h 30.
         sessions.replacePlan(
@@ -231,7 +214,10 @@ class SessionRepositoryTest {
             details.items.map { it.productId }.toSet()
         )
         assertEquals(gel.id, details.items.first { it.id == taken.sessionItemId }.productId)
-        assertEquals(IntakeTotals(35.0, 0.0, 0.0), sessions.realizedTotals(sessionId).first())
+        // Le réalisé (prises « Pris ») ne change pas.
+        val realized = intakes.filter { it.status == IntakeStatus.TAKEN }
+        assertEquals(35.0, realized.sumOf { it.carbsG }, 0.0)
+        assertEquals(0.0, realized.sumOf { it.waterMl }, 0.0)
     }
 
     @Test
@@ -247,7 +233,7 @@ class SessionRepositoryTest {
         sql.execSQL("DELETE FROM product WHERE id = $gelId")
         val item = sessions.getDetails(sessionId)!!.items.single()
         assertNull(item.productId)
-        assertEquals("Gel purgé", item.productSnapshot().name)
+        assertEquals("Gel purgé", ProductSnapshot.fromJson(item.productSnapshotJson).name)
 
         sql.execSQL("DELETE FROM session_item WHERE id = ${item.id}")
         assertNull(sessions.intakes(sessionId).first().single().sessionItemId)

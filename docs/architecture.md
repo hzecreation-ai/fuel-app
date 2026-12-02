@@ -178,12 +178,12 @@ Principes : fonctions pures `entrée → résultat + détail des étapes`, aucun
 
 ### 6.1 Vélo avec puissance (CAL-1) — méthode Pulford « étendue »
 1. Intensité : soit IF saisi, soit puissance moyenne + VI ⇒ `NP = Pmoy × VI`, `IF = NP / FTP`.
-2. Puissance moyenne `Pmoy = NP / VI` (VI = 1,0 par défaut si IF saisi seul) ⇒ `kJ/h = Pmoy × 3,6`. Si une séance Intervals.icu fournit le travail prévu (`joules`), `kJ/h = joules / 1000 / durée(h)` peut être utilisé directement (affiché dans le détail).
+2. Puissance moyenne `Pmoy = NP / VI` (VI = 1,0 par défaut si IF saisi seul) ⇒ `kJ/h = Pmoy × 3,6`. Si une séance Intervals.icu fournit le travail prévu (`joules`), `kJ/h = joules / 1000 / durée(h)` peut être utilisé directement (affiché dans le détail). Sans `joules`, l'appli (`:network` `WorkoutAveragePower`, ticket 096) déduit Pmoy des blocs du `workout_doc` (fraction de FTP × FTP du profil) et passe `Pmoy × durée` au moteur par le même champ `plannedWorkJoules` (moteur inchangé ; conditions de validité et replis : ADR 004, ligne `joules`).
 3. Dépense ≈ kJ mécaniques ≈ kcal métaboliques (rendement ≈ 24 % compensé par 4,184 kJ/kcal — approximation classique, à citer).
 4. Part glucidique de la dépense = f(IF) (table paramétrable par paliers, interpolation linéaire).
 5. Glucides oxydés g/h = kcal/h × part / 4.
 6. Facteur de remplacement / absorption = f(durée) (table paramétrable).
-7. Cible = min(oxydés × facteur, plafond doux — 120 g/h par défaut) ; drapeau `capped` si plafonné (CAL-1 CA3).
+7. Cible = min(oxydés × facteur, plafond doux) ; drapeau `capped` si plafonné (CAL-1 CA3). Plafond doux (moteur v7, ticket 097) = min(120 g/h, plafond selon la durée : 60 g/h jusqu'à 1 h 15, 80 g/h à 2 h, 90 g/h dès 2 h 30 — ou, si le profil indique un intestin entraîné (champ `trainedGut` du profil, exporté), 60 g/h jusqu'à 1 h 15 puis montée linéaire directe jusqu'à 120 g/h à 2 h 30 (72 g/h à 1 h 30, 96 g/h à 2 h), 120 g/h au-delà, courbe toujours au moins égale à la courbe par défaut et non décroissante (suite du 097)). Ce plafond de la séance règle aussi l'alerte du ravito `PLANNED_CARBS_ABOVE_SOFT_CAP` (BUG-172).
 8. Total = cible × durée.
 
 **Cas de référence CAL-1 CA2** (85 min, IF 0,70 → ≈ 35 g/h, ≈ 50 g) : il dépend aussi de la FTP (le g/h n'est pas indépendant de la puissance absolue). **FTP de référence = 210 W** (FTP du porteur, décision D2 tranchée le 25/11/2026) ⇒ NP = 147 W, Pmoy = 147 W (VI = 1,0), 529 kJ/h ≈ 529 kcal/h ; 35 g/h correspond à 140 kcal/h, soit **part glucidique(0,70) × facteur(85 min) ≈ 0,265**. Le ticket 003 calibre les tables sur cette contrainte (calcul détaillé dans le ticket) ; d'autres cas de référence (2 h et 4 h) évitent le sur-ajustement. Valeurs sourcées (Pulford/CTS, revues sur l'oxydation des substrats) et relues par le porteur (D1).

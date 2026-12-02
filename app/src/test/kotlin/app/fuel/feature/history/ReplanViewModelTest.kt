@@ -3,6 +3,7 @@ package app.fuel.feature.history
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.createInMemory
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
@@ -70,7 +71,7 @@ class ReplanViewModelTest {
         durationMinutes = 120.0,
         ftpWatts = 210.0,
         intensityFactor = 0.70,
-        sweatProfile = app.fuel.data.model.SweatProfile.MEDIUM
+        sweatProfile = app.fuel.engine.SweatProfile.MEDIUM
     )
 
     private object HotWeather : WeatherProvider {

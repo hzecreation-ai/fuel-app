@@ -106,7 +106,9 @@ class HistoryScreensTest {
         composeRule.onNodeWithText(text(R.string.effort_hint_4)).assertExists()
         composeRule.onNodeWithContentDescription(choice(FeedbackScale.FORM, 2)).performScrollTo().performClick()
         composeRule.onNodeWithText(text(R.string.form_hint_2)).assertExists()
-        composeRule.onNodeWithText(text(R.string.feedback_save)).assertIsNotEnabled()
+        // Ticket 099 : une réponse suffit, le rappel disparaît.
+        composeRule.onNodeWithText(text(R.string.feedback_save)).assertIsEnabled()
+        composeRule.onNodeWithText(text(R.string.feedback_missing)).assertDoesNotExist()
         composeRule.onNodeWithContentDescription(choice(FeedbackScale.DIGESTION, 4))
             .performScrollTo()
             .assertHeightIsAtLeast(56.dp)
@@ -140,7 +142,8 @@ class HistoryScreensTest {
         composeRule.onNodeWithText(text(R.string.feedback_legacy_comfort, text(R.string.comfort_4)))
             .performScrollTo()
             .assertExists()
-        composeRule.onNodeWithText(text(R.string.feedback_save)).assertIsNotEnabled()
+        // Ticket 099 : la forme déjà notée suffit pour enregistrer.
+        composeRule.onNodeWithText(text(R.string.feedback_save)).assertIsEnabled()
     }
 
     @Test
@@ -334,7 +337,7 @@ class HistoryScreensTest {
             loading = false,
             record = record(feedback = FeedbackEntity(1, form = 3, digestiveComfortLegacy = 4, createdAt = 0))
         )
-        shown(text(R.string.feeling_effort), text(R.string.feeling_not_rated))
+        shown(text(R.string.feeling_effort), text(R.string.feeling_not_filled))
         shown(text(R.string.feeling_form), text(R.string.form_3))
         shown(
             text(R.string.feeling_legacy_caption, text(R.string.feeling_digestion)),

@@ -138,7 +138,7 @@ class ResultScreenTest {
         calc.copy(hydration = calc.hydration.copy(warnings = calc.hydration.warnings + codes))
 
     private fun warningNode(code: WarningCode, calc: SessionCalculation) =
-        composeRule.onNode(hasText(code.text(RuntimeEnvironment.getApplication().resources, calc.parameters)))
+        composeRule.onNode(hasText(code.text(RuntimeEnvironment.getApplication().resources, calc)))
 
     @Test
     fun `BUG-117 heat on an Intervals result is read before the figures, without scrolling`() {

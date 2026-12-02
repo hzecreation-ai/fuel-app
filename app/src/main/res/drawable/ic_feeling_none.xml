@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Question sans réponse (ticket 099) : contour du visage seul, sans traits, pour une tuile « non renseigné ». Dessin original de l'appli, même cadre et même trait de 1,5 sur 24 que les émoticônes du ressenti (ticket 034), teinté par le composable FeelingIcon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:strokeColor="@android:color/white" android:strokeWidth="1.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M10,3.5h4a7,7 0,0 1,7,7v3a7,7 0,0 1,-7,7h-4a7,7 0,0 1,-7,-7v-3a7,7 0,0 1,7,-7z" />
+</vector>

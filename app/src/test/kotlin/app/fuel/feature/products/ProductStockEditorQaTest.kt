@@ -3,6 +3,7 @@ package app.fuel.feature.products
 import android.app.Application
 import androidx.lifecycle.SavedStateHandle
 import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.createInMemory
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.ProductType

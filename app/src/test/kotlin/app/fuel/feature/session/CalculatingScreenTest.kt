@@ -13,6 +13,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import app.fuel.R
 import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.createInMemory
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.Sport
 import app.fuel.data.repository.SessionRepository
@@ -151,7 +152,7 @@ class CalculatingScreenTest {
         gate.complete(Unit)
         composeRule.waitUntil(timeoutMillis = 5_000) { vm.state.value.step == SessionStep.RESULT }
         composeRule.waitForIdle()
-        composeRule.onNodeWithText(text(R.string.result_carbs)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.nutrient_name_carbs)).assertIsDisplayed()
         assertFalse(vm.state.value.calculating)
     }
 

@@ -14,6 +14,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import app.fuel.R
 import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.createInMemory
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.Sport
 import app.fuel.data.repository.SessionRepository

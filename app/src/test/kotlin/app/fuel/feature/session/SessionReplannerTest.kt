@@ -2,6 +2,7 @@ package app.fuel.feature.session
 
 import androidx.test.core.app.ApplicationProvider
 import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.createInMemory
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.db.entity.ScheduledIntakeEntity
 import app.fuel.data.model.IntakeKind
@@ -10,13 +11,13 @@ import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Sport
-import app.fuel.data.model.SweatProfile
 import app.fuel.data.model.UserProfile
 import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.PlannedIntake
 import app.fuel.data.repository.PlannedItem
 import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.engine.SweatProfile
 import app.fuel.feature.home.savedIntervalsSessions
 import app.fuel.location.CoarseLocationProvider
 import app.fuel.location.Coordinates

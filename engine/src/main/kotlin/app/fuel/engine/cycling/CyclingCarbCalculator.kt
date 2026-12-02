@@ -62,6 +62,10 @@ data class CarbResult(
  * 4. Part glucidique = f(IF). 5. Glucides oxydés g/h = kcal/h × part / 4.
  * 6. Facteur = f(durée). 7. Cible = min(oxydés × facteur, plafond). 8. Total = cible × durée.
  *
+ * Plafond (ticket 097) : min(plafond absolu, plafond selon la durée) — 60 g/h jusqu'à 1 h 15, 80 g/h à 2 h, 90 g/h
+ * à partir de 2 h 30 ; si l'intestin est entraîné, montée linéaire de 60 g/h à 1 h 15 jusqu'à 120 g/h à 2 h 30
+ * ([CyclingParameters.softCapAt]).
+ *
  * Fonction pure : aucun accès réseau, disque ni horloge (CAL-1 CA5).
  */
 class CyclingCarbCalculator(
@@ -144,7 +148,12 @@ class CyclingCarbCalculator(
         val factor = step(StepId.REPLACEMENT_FACTOR, factorLookup.value, StepUnit.RATIO)
 
         val raw = step(StepId.RAW_TARGET_PER_HOUR, oxidized * factor, StepUnit.GRAMS_PER_HOUR)
-        val cap = step(StepId.SOFT_CAP, parameters.softCapGramsPerHour, StepUnit.GRAMS_PER_HOUR)
+        // Ticket 097 : plafond selon la durée (et le réglage « intestin entraîné »), borné par le plafond absolu.
+        val cap = step(
+            StepId.SOFT_CAP,
+            parameters.softCapAt(durationHours, input.trainedGut),
+            StepUnit.GRAMS_PER_HOUR
+        )
         val capped = raw > cap
         if (capped) warnings += WarningCode.CAPPED_AT_SOFT_CAP
         val target = step(StepId.TARGET_PER_HOUR, minOf(raw, cap), StepUnit.GRAMS_PER_HOUR)

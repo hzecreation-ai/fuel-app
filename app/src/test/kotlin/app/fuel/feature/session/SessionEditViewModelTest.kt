@@ -3,6 +3,7 @@ package app.fuel.feature.session
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.createInMemory
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.db.entity.ScheduledIntakeEntity
 import app.fuel.data.model.IntakeKind
@@ -60,7 +61,7 @@ class SessionEditViewModelTest {
         durationMinutes = 120.0,
         ftpWatts = 210.0,
         intensityFactor = 0.70,
-        sweatProfile = app.fuel.data.model.SweatProfile.MEDIUM,
+        sweatProfile = app.fuel.engine.SweatProfile.MEDIUM,
         plannedWorkJoules = 1_200_000.0
     )
 
@@ -164,7 +165,7 @@ class SessionEditViewModelTest {
         assertEquals(1, details.items.size)
         assertEquals(30, details.session.intakeIntervalMin)
         // Travail prévu conservé : seule l'heure a changé (BUG-024).
-        assertEquals(1_200_000.0, SessionEditing.storedRequest(details.session).plannedWorkJoules!!, 0.0)
+        assertEquals(1_200_000.0, details.session.storedRequest().plannedWorkJoules!!, 0.0)
     }
 
     @Test
@@ -201,7 +202,7 @@ class SessionEditViewModelTest {
         assertEquals("evt-1", details.session.originExternalId)
         assertEquals(SessionStatus.PLANNED, details.session.status)
         // CA5 / BUG-024 : la durée a changé, le travail prévu est effacé.
-        assertNull(SessionEditing.storedRequest(details.session).plannedWorkJoules)
+        assertNull(details.session.storedRequest().plannedWorkJoules)
     }
 
     @Test

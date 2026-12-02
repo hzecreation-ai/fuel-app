@@ -2,7 +2,11 @@ package app.fuel.engine
 
 import kotlinx.serialization.Serializable
 
-/** Profil de transpiration (volume de sueur), du plus faible au plus fort ; libellés traduits dans `:app`. */
+/**
+ * Profil de transpiration (volume de sueur), du plus faible au plus fort ; libellés traduits dans `:app`.
+ * Seule énumération du projet (ticket 086) : `:data` la stocke telle quelle (profil, séances, export 017),
+ * par le nom de l'entrée ; renommer une entrée casserait les données enregistrées.
+ */
 enum class SweatProfile { LIGHT, MEDIUM, HEAVY }
 
 /** Salinité de la sueur (concentration en sodium) ; « traces blanches » sur les vêtements ⇒ HIGH. */

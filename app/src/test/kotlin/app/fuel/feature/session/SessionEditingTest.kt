@@ -4,10 +4,10 @@ import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Sport
-import app.fuel.data.model.SweatProfile
 import app.fuel.data.model.UserProfile
 import app.fuel.data.model.WeatherSource
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.SweatProfile
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -151,7 +151,7 @@ class SessionEditingTest {
             requireNotNull(form.forecastWindow).summary(zone)
         )
         val record = SavedSessionRecord(session.id, requireNotNull(form.toRequest(profile)), start)
-        assertEquals(31.0, SessionEditing.storedRequest(session).peakTemperatureCelsius)
+        assertEquals(31.0, session.storedRequest().peakTemperatureCelsius)
 
         // Rien de changé : même entrée moteur, pic compris.
         assertEquals(31.0, record.request.peakTemperatureCelsius)
@@ -214,7 +214,7 @@ class SessionEditingTest {
     @Test
     fun `an unreadable snapshot is rebuilt from the columns`() {
         val session = saved(ride, at(26, 9, 30)).copy(inputsJson = "not json")
-        val request = SessionEditing.storedRequest(session)
+        val request = session.storedRequest()
         assertEquals(Sport.CYCLING, request.sport)
         assertEquals(150.0, request.durationMinutes!!, 0.0)
         assertEquals(0.72, request.intensityFactor!!, 0.0)

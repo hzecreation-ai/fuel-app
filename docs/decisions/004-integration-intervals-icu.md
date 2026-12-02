@@ -29,7 +29,7 @@ Doc officielle lue le 25/11/2026 : spécification OpenAPI https://intervals.icu/
 | `start_date_local` | Date et heure de départ (aussi utilisées pour la météo) |
 | `moving_time` | Durée prévue (s → min). Absente ⇒ saisie manuelle demandée |
 | `icu_intensity` | IF prévu pour le vélo. **D5 (25/11/2026, ticket 018)** : pourcentage (ex. 72,4 ⇒ IF 0,724), non documenté dans l'OpenAPI, déduit de l'interface, du forum officiel et d'un client open source ; le mapper normalise aussi une fraction. À confirmer sur une réponse réelle (test fermé) |
-| `joules` | Travail prévu : si présent, `kJ/h` calculé directement (affiché dans le détail du calcul) |
+| `joules` | Travail prévu : si présent, `kJ/h` calculé directement (affiché dans le détail du calcul). **Absent (ticket 096)** : vélo, travail prévu déduit des blocs du `workout_doc` = FTP du profil × moyenne pondérée des % FTP (rampe : moyenne début/fin ; plage : milieu ; watts ramenés en % de `icu_ftp`) × durée, passé par le même chemin ; repli sur le calcul habituel si moins de 90 % de la durée en cible de puissance, bloc libre ou en distance, durée des blocs à plus de 5 % de `moving_time`, ou VI implicite (IF / fraction) hors [1,0 ; 1,3] |
 | `icu_ftp` | Proposé si le profil n'a pas de FTP ; si différent de la FTP du profil, l'appli affiche les deux et utilise celle du profil par défaut |
 | `distance` | Trail : pré-remplit la distance (le moteur en tire les kilomètres-effort avec le D+ ; sans durée, la durée reste à saisir). Course : non transmise, le moteur n'utilise pas la distance en course (ticket 018) |
 | `icu_training_load` | Sans `icu_intensity` : IF déduit (TSS = h × IF² × 100), puis niveau équivalent (seuils du mapper, hypothèse à valider avec D1) ; sinon niveau à choisir |

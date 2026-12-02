@@ -21,9 +21,9 @@ import androidx.compose.ui.unit.Density
 import app.fuel.R
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.Sport
-import app.fuel.data.model.SweatProfile
 import app.fuel.data.model.WeatherSource
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.SweatProfile
 import app.fuel.ui.components.FloatingBottomActionTags
 import app.fuel.ui.components.NutrientKit
 import app.fuel.ui.theme.FuelTheme
@@ -211,7 +211,7 @@ class ResultScreenQaTest {
         show { ResultUnderTest(calc) }
         assertTrue(calc.warnings.isNotEmpty())
         calc.warnings.forEach { code ->
-            composeRule.onNode(hasText(code.text(app.resources, calc.parameters)), useUnmergedTree = true)
+            composeRule.onNode(hasText(code.text(app.resources, calc)), useUnmergedTree = true)
                 .assertExists()
         }
     }

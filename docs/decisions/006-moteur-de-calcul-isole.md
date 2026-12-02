@@ -57,9 +57,11 @@ Le cœur de valeur et de risque (santé, R5) est le calcul. Il doit être exact 
 ## Mise en œuvre (ticket 006, 25/11/2026)
 - Package `composition`, sans dépendance à `:data` : produits décrits par `FuelItem(id, carbsGrams, sodiumMg,
   waterMl, fructoseRatio?)` (l'appli convertit son `ProductSnapshot`), plan = `List<PlanLine(item, quantity)>`.
-- `PlanComposer.evaluate(lines, CompositionTargets(durationHours, carbsGramsPerHour, hydration?))` ⇒
-  `PlanEvaluation` (totaux, débits, jauges ±10 %, avertissements du plan dont `HydrationPlanChecker`, avertissements
-  par produit) ; `proposePlan(favoris, cibles)` ⇒ `PlanProposal(lines, evaluation, issues)`, déterministe.
+- `PlanComposer.evaluate(lines, CompositionTargets(durationHours, carbsGramsPerHour, hydration?,
+  sessionCarbsSoftCapGramsPerHour?))` ⇒ `PlanEvaluation` (totaux, débits, jauges ±10 %, avertissements du plan dont
+  `HydrationPlanChecker`, avertissements par produit, plafond retenu `carbsSoftCapGramsPerHour`) ; plafond de séance
+  (BUG-172, moteur v7) : `PLANNED_CARBS_ABOVE_SOFT_CAP` au-delà de min(120 g/h, plafond) + 10 % ; `null` (séance
+  plus ancienne) : au-delà de 120 g/h comme avant ; la proposition n'en dépend pas ; `proposePlan(favoris, cibles)` ⇒ `PlanProposal(lines, evaluation, issues)`, déterministe.
 - `HomemadeGelCalculator` ⇒ `HomemadeGelRecipe` (poudres, eau, sel) + `FuelItem` du gel, réutilisable dans le plan.
 - `EngineParameters.composition` et `homemadeGel` ajoutés ; `ENGINE_VERSION` reste 1 (ajout seul).
 - **Règle de sécurité de la proposition** (revue 006) : jamais au-dessus d'un plafond — glucides 120 g/h, sodium

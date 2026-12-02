@@ -37,7 +37,4 @@ data class SessionItemEntity(
     val productId: Long?,
     val productSnapshotJson: String,
     val quantity: Double
-) {
-    /** Instantané décodé. */
-    fun productSnapshot(): ProductSnapshot = ProductSnapshot.fromJson(productSnapshotJson)
-}
+)

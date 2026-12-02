@@ -31,6 +31,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import app.fuel.R
 import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.createInMemory
 import app.fuel.data.db.entity.FeedbackEntity
 import app.fuel.data.db.entity.SessionDetails
 import app.fuel.data.model.IntakeStatus
@@ -186,7 +187,7 @@ class FeedbackJQaTest {
         val vm = viewModel(id)
         var exits = 0
         composeRule.setContent { FuelTheme { FeedbackRoute(vm, afterSession = false, onExit = { exits++ }) } }
-        composeRule.waitUntil(5_000) { vm.currentForm.value.effort == 2 && vm.state.value.record != null }
+        composeRule.waitUntil(5_000) { vm.state.value.form.effort == 2 && vm.state.value.record != null }
         composeRule.waitForIdle()
 
         // Pré-rempli, rien de changé : « Quitter » sort directement.
@@ -207,7 +208,7 @@ class FeedbackJQaTest {
         composeRule.waitForIdle()
         dialogTitle().assertDoesNotExist()
         assertEquals(1, exits)
-        assertTrue(Symptom.CRAMPS in vm.currentForm.value.symptoms)
+        assertTrue(Symptom.CRAMPS in vm.state.value.form.symptoms)
 
         composeRule.onNodeWithText(text(R.string.feedback_cancel)).performClick()
         dialogButton(R.string.feedback_unsaved_leave).performClick()

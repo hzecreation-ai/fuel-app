@@ -19,6 +19,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.fuel.FuelApplication
 import app.fuel.R
 import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.createInMemory
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Sport
 import app.fuel.data.repository.PlannedItem

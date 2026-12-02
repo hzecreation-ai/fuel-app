@@ -208,23 +208,50 @@ class HistoryModelTest {
         assertEquals(0L, HistoryPeriod.ALL.fromMs(clock))
     }
 
+    /** Ticket 099 CA1 : au moins une information (réponse, symptôme ou note) suffit ; rien ⇒ pas d'enregistrement. */
     @Test
-    fun `feedback needs the three answers, everything else is optional`() {
+    fun `feedback needs at least one piece of information`() {
         assertFalse(FeedbackForm().canSave)
-        assertFalse(FeedbackForm(effort = 3, form = 3).canSave)
-        assertFalse(FeedbackForm(effort = 3, digestion = 1).canSave)
-        assertFalse(FeedbackForm(form = 3, digestion = 1).canSave)
-        // Bornes de chaque échelle : effort et forme 1–5, digestion 1–4.
-        assertFalse(FeedbackForm(effort = 6, form = 3, digestion = 1).canSave)
-        assertFalse(FeedbackForm(effort = 3, form = 0, digestion = 1).canSave)
-        assertFalse(FeedbackForm(effort = 3, form = 3, digestion = 5).canSave)
+        assertNull(FeedbackForm().toEntity(1, 0))
+        // Une seule réponse suffit, quelle que soit la question.
+        assertTrue(FeedbackForm(effort = 3).canSave)
+        assertTrue(FeedbackForm(form = 1).canSave)
+        assertTrue(FeedbackForm(digestion = 4).canSave)
+        assertTrue(FeedbackForm(symptoms = setOf(Symptom.CRAMPS)).canSave)
+        assertTrue(FeedbackForm(comment = "Gel trop sucré").canSave)
         assertTrue(FeedbackForm(effort = 1, form = 5, digestion = 4).canSave)
-        assertTrue(FeedbackForm(effort = 5, form = 1, digestion = 1).canSave)
-        assertNull(FeedbackForm(effort = 3).toEntity(1, 0))
+        // Une note blanche n'est pas une information.
+        assertFalse(FeedbackForm(comment = "   ").canSave)
+        // Bornes de chaque échelle (effort et forme 1–5, digestion 1–4) : hors échelle, ce n'est pas une réponse.
+        assertFalse(FeedbackForm(effort = 6).canSave)
+        assertFalse(FeedbackForm(form = 0).canSave)
+        assertFalse(FeedbackForm(digestion = 5).canSave)
         val tooLong = FeedbackForm(effort = 3, form = 3, digestion = 1, comment = "x".repeat(501))
         assertFalse(tooLong.canSave)
-        // Une ancienne note de digestion ne suffit pas : la nouvelle question attend une réponse.
-        assertFalse(FeedbackForm(effort = 3, form = 3, legacyDigestiveComfort = 4).canSave)
+        // Une ancienne note de digestion seule n'est pas une saisie.
+        assertFalse(FeedbackForm(legacyDigestiveComfort = 4).canSave)
+    }
+
+    /** Ticket 099 CA2 : les questions sans réponse s'enregistrent vides, aucune valeur inventée. */
+    @Test
+    fun `a partial feedback is saved with empty answers`() {
+        assertEquals(
+            FeedbackEntity(7, effort = 4, createdAt = 5),
+            FeedbackForm(effort = 4).toEntity(7, 5)
+        )
+        assertEquals(
+            FeedbackEntity(7, symptoms = setOf(Symptom.NAUSEA), createdAt = 5),
+            FeedbackForm(symptoms = setOf(Symptom.NAUSEA)).toEntity(7, 5)
+        )
+        assertEquals(
+            FeedbackEntity(7, comment = "Chaud", createdAt = 5),
+            FeedbackForm(comment = " Chaud ").toEntity(7, 5)
+        )
+        // Une valeur hors échelle (restauration abîmée) n'est jamais écrite.
+        assertEquals(
+            FeedbackEntity(7, form = 2, createdAt = 5),
+            FeedbackForm(effort = 9, form = 2, digestion = 0).toEntity(7, 5)
+        )
     }
 
     @Test
@@ -272,11 +299,35 @@ class HistoryModelTest {
             FeedbackEntity(7, form = 3, digestiveComfortLegacy = 4, symptoms = setOf(Symptom.CRAMPS), createdAt = 1)
         val form = FeedbackForm.of(old)
         assertEquals(FeedbackForm(form = 3, legacyDigestiveComfort = 4, symptoms = setOf(Symptom.CRAMPS)), form)
-        assertFalse("effort et digestion à choisir", form.canSave)
+        // Ticket 099 : la forme suffit pour enregistrer ; effort et digestion restent vides.
+        assertTrue(form.canSave)
         val saved = form.with(FeedbackScale.EFFORT, 2).with(FeedbackScale.DIGESTION, 1).toEntity(7, old.createdAt)!!
         assertEquals(
             FeedbackEntity(7, 2, 3, 1, null, setOf(Symptom.CRAMPS), null, createdAt = 1),
             saved
+        )
+    }
+
+    /** Ticket 099 : sans réponse à la digestion, l'ancien confort est gardé tel quel plutôt que perdu. */
+    @Test
+    fun `an old comfort is kept when the digestion is left unanswered`() {
+        val old = FeedbackEntity(7, form = 3, digestiveComfortLegacy = 4, createdAt = 1)
+        assertEquals(
+            FeedbackEntity(7, effort = 2, form = 3, digestiveComfortLegacy = 4, createdAt = 1),
+            FeedbackForm.of(old).with(FeedbackScale.EFFORT, 2).toEntity(7, old.createdAt)
+        )
+    }
+
+    /** Ticket 099 CA3/CA5 : une question absente du ressenti est « non notée », jamais comptée comme une valeur. */
+    @Test
+    fun `missing answers are shown as not rated`() {
+        assertEquals(
+            listOf(
+                FeelingDisplay.Level(FeedbackScale.EFFORT, 4),
+                FeelingDisplay.NotRated(FeedbackScale.FORM),
+                FeelingDisplay.NotRated(FeedbackScale.DIGESTION)
+            ),
+            FeelingDisplay.of(FeedbackEntity(7, effort = 4, createdAt = 1))
         )
     }
 }

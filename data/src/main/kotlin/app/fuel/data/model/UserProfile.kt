@@ -1,5 +1,7 @@
 package app.fuel.data.model
 
+import app.fuel.engine.SweatProfile
+
 /**
  * Profil et réglages de l'utilisateur (architecture §5.1), stockés dans le DataStore `profile`.
  *
@@ -13,6 +15,8 @@ package app.fuel.data.model
  * @property sipRemindersEnabled option « gorgées » des rappels (toutes les N min), désactivée par défaut (ticket 028).
  * @property showPlanProducts réglage d'affichage (ticket 081) : produits du plan de ravito montrés sur les séances
  *   planifiées de l'accueil ; désactivé par défaut (liste épurée de la direction J).
+ * @property trainedGut réglage « intestin entraîné » (ticket 097) : le plafond des glucides vélo avec puissance monte à
+ *   120 g/h à partir de 2 h 30 (au lieu de 90 g/h) ; désactivé par défaut.
  */
 data class UserProfile(
     val mainSport: Sport? = null,
@@ -26,7 +30,8 @@ data class UserProfile(
     val units: Units = Units.METRIC,
     val hydrationRhythmMin: Int = DEFAULT_HYDRATION_RHYTHM_MIN,
     val sipRemindersEnabled: Boolean = false,
-    val showPlanProducts: Boolean = false
+    val showPlanProducts: Boolean = false,
+    val trainedGut: Boolean = false
 ) {
     companion object {
         const val DEFAULT_REMINDER_INTERVAL_MIN: Int = 20

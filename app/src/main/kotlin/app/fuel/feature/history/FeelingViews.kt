@@ -24,8 +24,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -75,15 +79,22 @@ private fun FeelingDisplay.iconRes(): Int? = (this as? FeelingDisplay.Level)?.le
  * Ressenti de la fiche (ticket 071, §3.12) : trois tuiles connectées « émoticône / Effort / Difficile », chacune lue
  * d'un seul tenant (« Effort : Difficile »), jamais de note chiffrée. Au-delà de 130 % de police, les tuiles
  * s'empilent (une par ligne) pour qu'aucun mot ne soit coupé.
+ * Avec [onEdit] (ticket 099), chaque tuile ouvre la modification du ressenti.
  */
 @Composable
-internal fun FeelingTiles(feedback: FeedbackEntity, modifier: Modifier = Modifier) {
+internal fun FeelingTiles(feedback: FeedbackEntity, modifier: Modifier = Modifier, onEdit: (() -> Unit)? = null) {
     val items = FeelingDisplay.of(feedback)
     val stacked = NutrientKit.usesInlineLayout(LocalDensity.current.fontScale)
     if (stacked) {
         Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(FuelShapes.gapConnected)) {
             items.forEachIndexed { index, item ->
-                FeelingTile(item, tileShape(index, items.size, vertical = true), inline = true, Modifier.fillMaxWidth())
+                FeelingTile(
+                    item,
+                    tileShape(index, items.size, vertical = true),
+                    inline = true,
+                    onEdit = onEdit,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     } else {
@@ -98,7 +109,8 @@ internal fun FeelingTiles(feedback: FeedbackEntity, modifier: Modifier = Modifie
                     item,
                     tileShape(index, items.size, vertical = false),
                     inline = false,
-                    Modifier
+                    onEdit = onEdit,
+                    modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
                 )
@@ -120,23 +132,35 @@ private fun tileShape(index: Int, count: Int, vertical: Boolean): RoundedCornerS
     }
 }
 
+/**
+ * Une tuile du ressenti. Sans réponse (ticket 099) : contour de visage neutre et « — », lue « Effort : non
+ * renseigné ». Avec [onEdit], la tuile entière est un bouton (cible ≥ 48 dp) qui ouvre la modification du ressenti,
+ * action lue « Modifier le ressenti » ; ses textes restent lus d'un seul tenant.
+ */
 @Composable
-private fun FeelingTile(item: FeelingDisplay, shape: RoundedCornerShape, inline: Boolean, modifier: Modifier) {
+private fun FeelingTile(
+    item: FeelingDisplay,
+    shape: RoundedCornerShape,
+    inline: Boolean,
+    onEdit: (() -> Unit)?,
+    modifier: Modifier
+) {
     val palette = LocalFuelPalette.current
     val caption = item.captionText()
-    val value = item.valueText()
-    val description = stringResource(R.string.feeling_value, caption, value)
     val notRated = item is FeelingDisplay.NotRated
+    val value = if (notRated) stringResource(R.string.feeling_not_filled_value) else item.valueText()
+    val spoken = if (notRated) stringResource(R.string.feeling_not_filled) else value
+    val description = stringResource(R.string.feeling_value, caption, spoken)
+    val editLabel = stringResource(R.string.record_feedback_edit)
     val align = if (inline) TextAlign.Start else TextAlign.Center
-    Surface(
-        shape = shape,
-        color = palette.surfaceContainer,
-        contentColor = palette.onSurface,
-        modifier = modifier.clearAndSetSemantics { contentDescription = description }
-    ) {
+    val content: @Composable () -> Unit = {
         val icon: @Composable () -> Unit = {
-            val res = item.iconRes()
-            if (res != null) FeelingIcon(res, palette.accentText) else Spacer(Modifier.size(FEELING_ICON_SIZE))
+            val res = if (notRated) R.drawable.ic_feeling_none else item.iconRes()
+            when {
+                res == null -> Spacer(Modifier.size(FEELING_ICON_SIZE))
+                notRated -> FeelingIcon(res, palette.onSurfaceVariant)
+                else -> FeelingIcon(res, palette.accentText)
+            }
         }
         val texts: @Composable () -> Unit = {
             Text(
@@ -153,11 +177,14 @@ private fun FeelingTile(item: FeelingDisplay, shape: RoundedCornerShape, inline:
                 textAlign = align
             )
         }
+        // Les textes sont lus par la description de la tuile, pas une seconde fois.
         if (inline) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
-                modifier = Modifier.padding(FuelDimens.blockGap)
+                modifier = Modifier
+                    .clearAndSetSemantics {}
+                    .padding(FuelDimens.blockGap)
             ) {
                 icon()
                 Column { texts() }
@@ -166,18 +193,47 @@ private fun FeelingTile(item: FeelingDisplay, shape: RoundedCornerShape, inline:
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit),
-                modifier = Modifier.padding(vertical = FuelDimens.blockGap, horizontal = FuelDimens.targetGap)
+                modifier = Modifier
+                    .clearAndSetSemantics {}
+                    .padding(vertical = FuelDimens.blockGap, horizontal = FuelDimens.targetGap)
             ) {
                 icon()
                 texts()
             }
         }
     }
+    if (onEdit != null) {
+        Surface(
+            onClick = onEdit,
+            shape = shape,
+            color = palette.surfaceContainer,
+            contentColor = palette.onSurface,
+            // En tête de chaîne : remplace l'action du clic sans libellé posée par la surface.
+            modifier = modifier.semantics {
+                contentDescription = description
+                role = Role.Button
+                onClick(label = editLabel) {
+                    onEdit()
+                    true
+                }
+            },
+            content = content
+        )
+    } else {
+        Surface(
+            shape = shape,
+            color = palette.surfaceContainer,
+            contentColor = palette.onSurface,
+            modifier = modifier.clearAndSetSemantics { contentDescription = description },
+            content = content
+        )
+    }
 }
 
 /**
  * Ressenti d'une ligne de l'historique (§3.11) : les trois réponses en mots (« Difficile · Forte · Gêne légère »),
- * chacune lue avec sa question (« Effort : Difficile »). Les mots passent à la ligne entre deux réponses.
+ * chacune lue avec sa question (« Effort : Difficile »). Les mots passent à la ligne entre deux réponses. Une question
+ * sans réponse affiche « — » (lue « non renseigné »), comme la fiche (ticket 099).
  */
 @Composable
 internal fun FeelingStrip(feedback: FeedbackEntity, modifier: Modifier = Modifier) {
@@ -186,12 +242,14 @@ internal fun FeelingStrip(feedback: FeedbackEntity, modifier: Modifier = Modifie
     FlowRow(modifier = modifier, itemVerticalAlignment = Alignment.CenterVertically) {
         items.forEachIndexed { index, item ->
             val caption = stringResource(item.scale.shortNameRes)
-            val value = if (item is FeelingDisplay.LegacyComfort) {
-                stringResource(R.string.feeling_legacy_caption, item.valueText())
-            } else {
-                item.valueText()
+            // Ticket 099 (revue) : même marque « — » que la fiche pour une question sans réponse, lue « non renseigné ».
+            val value = when (item) {
+                is FeelingDisplay.LegacyComfort -> stringResource(R.string.feeling_legacy_caption, item.valueText())
+                is FeelingDisplay.NotRated -> stringResource(R.string.feeling_not_filled_value)
+                else -> item.valueText()
             }
-            val description = stringResource(R.string.feeling_value, caption, value)
+            val spoken = if (item is FeelingDisplay.NotRated) stringResource(R.string.feeling_not_filled) else value
+            val description = stringResource(R.string.feeling_value, caption, spoken)
             val separator = if (index < items.lastIndex) SEPARATOR else ""
             Text(
                 value + separator,

@@ -38,6 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.max
 import app.fuel.R
@@ -665,7 +666,8 @@ private fun summaryText(summary: RecordSummary): String {
 
 /**
  * Ressenti (§3.12) : trois tuiles connectées, symptômes et note ; lien « Modifier » dans l'en-tête de section (lu
- * « Modifier le ressenti »). Sans ressenti : tuile tonale « Ajoute ton ressenti ».
+ * « Modifier le ressenti »). Sans ressenti : tuile tonale « Ajoute ton ressenti ». Ticket 099 : tuiles et carte des
+ * symptômes ouvrent aussi la modification ; une question sans réponse affiche « — ».
  */
 @Composable
 private fun FeedbackSection(feedback: FeedbackEntity?, onFeedback: () -> Unit) {
@@ -687,9 +689,21 @@ private fun FeedbackSection(feedback: FeedbackEntity?, onFeedback: () -> Unit) {
         return
     }
     SegmentedGroup {
-        FeelingTiles(feedback)
+        FeelingTiles(feedback, onEdit = onFeedback)
         val symptoms = Symptom.entries.filter { it in feedback.symptoms }.map { stringResource(it.labelRes()) }
-        SegmentedBlock(position = SegmentPosition.Single) {
+        val editLabel = stringResource(R.string.record_feedback_edit)
+        // Ticket 099 : la carte des symptômes et de la note ouvre aussi la modification (action « Modifier le
+        // ressenti », posée en tête pour remplacer l'action sans libellé de la surface cliquable).
+        SegmentedBlock(
+            position = SegmentPosition.Single,
+            onClick = onFeedback,
+            modifier = Modifier.semantics {
+                onClick(label = editLabel) {
+                    onFeedback()
+                    true
+                }
+            }
+        ) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit),
                 modifier = Modifier

@@ -20,28 +20,15 @@ class PlanPreviewQaTest {
         item(i.toLong(), productId = 100L + i, gel.copy(name = "Gel $i"), 1.0)
     }
 
+    // Ticket 089 : les bornes 5 / 6 / 12 de l'ancienne `PlanPreviews.preview` (jamais appelée par l'écran) sont
+    // couvertes par `fittingCount` (PlanPreviewTest, BUG-035) ; reste ici la conversion, qui garde tout et dans l'ordre.
     @Test
-    fun `exactly five products show five icons and no plus N`() {
-        val preview = PlanPreviews.preview(PlanPreviews.itemsOf(products(5)))
+    fun `every product is kept, in order, whatever the count`() {
+        listOf(5, 6, 12).forEach { count ->
+            val items = PlanPreviews.itemsOf(products(count))
 
-        assertEquals(5, preview.shown.size)
-        assertEquals(0, preview.hidden)
-    }
-
-    @Test
-    fun `six products show five icons and plus 1`() {
-        val preview = PlanPreviews.preview(PlanPreviews.itemsOf(products(6)))
-
-        assertEquals((1..5).map { "Gel $it" }, preview.shown.map { it.snapshot.name })
-        assertEquals(1, preview.hidden)
-    }
-
-    @Test
-    fun `twelve products show five icons and plus 7`() {
-        val preview = PlanPreviews.preview(PlanPreviews.itemsOf(products(12)))
-
-        assertEquals(5, preview.shown.size)
-        assertEquals(7, preview.hidden)
+            assertEquals((1..count).map { "Gel $it" }, items.map { it.snapshot.name })
+        }
     }
 
     @Test
@@ -54,7 +41,6 @@ class PlanPreviewQaTest {
         assertEquals(5, items.size)
         assertEquals(3.0, items.first().quantity, 1e-9)
         assertEquals(PlanQuantity.Units(3.0), items.first().badge)
-        assertEquals(0, PlanPreviews.preview(items).hidden)
     }
 
     @Test

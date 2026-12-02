@@ -7,7 +7,6 @@ import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
 import app.fuel.data.secrets.IntervalsAccountRepository
-import app.fuel.engine.IntensityLevel
 import app.fuel.network.common.NetworkError
 import app.fuel.network.common.NetworkResult
 import app.fuel.network.intervals.IntervalsClient
@@ -113,9 +112,26 @@ fun PlannedWorkout.needsInput(profile: UserProfile): Boolean = missing.isNotEmpt
 fun PlannedWorkout.ftpNeeded(profile: UserProfile): Boolean =
     sport == Sport.CYCLING && intensityFactor != null && profile.ftpW == null
 
+/**
+ * Puissance moyenne déduite des blocs de la séance (ticket 096), en watts : FTP du profil × fraction déduite par
+ * [PlannedWorkout.blocksPowerFraction]. La FTP du profil est aussi celle de la NP du moteur (NP = IF × FTP) : le VI
+ * implicite reste celui vérifié sur les blocs. `null` si le travail prévu d'Intervals.icu (`joules`) existe (CA4),
+ * si l'IF n'est pas utilisable ou si la déduction n'est pas fiable.
+ */
+fun PlannedWorkout.blocksAveragePowerWatts(profile: UserProfile): Double? {
+    val ftp = profile.ftpW ?: return null
+    if (sport != Sport.CYCLING || intensityFactor == null || plannedWorkJoules != null || durationMinutes == null) {
+        return null
+    }
+    return blocksPowerFraction?.let { it * ftp }
+}
+
 /** Pré-remplissage à partir d'une séance planifiée (ADR 004). Tous les champs restent modifiables. */
 fun PlannedWorkout.toPrefill(profile: UserProfile, zone: ZoneId): SessionPrefill {
     val ifUsable = sport == Sport.CYCLING && intensityFactor != null && profile.ftpW != null
+    val blocksPower = blocksAveragePowerWatts(profile)
+    // Sans `joules`, travail prévu = Pmoy déduite des blocs × durée (ticket 096), par le même chemin que `joules`.
+    val blocksWork = blocksPower?.let { watts -> durationMinutes?.let { watts * it * SECONDS_PER_MINUTE } }
     return SessionPrefill(
         sport = sport,
         startAtMillis = start?.atZone(zone)?.toInstant()?.toEpochMilli(),
@@ -129,23 +145,17 @@ fun PlannedWorkout.toPrefill(profile: UserProfile, zone: ZoneId): SessionPrefill
         intensityFactor = intensityFactor.takeIf { ifUsable },
         level = level,
         distanceKm = distanceKm.takeIf { sport == Sport.TRAIL },
-        plannedWorkJoules = plannedWorkJoules.takeIf { ifUsable },
+        plannedWorkJoules = (plannedWorkJoules ?: blocksWork).takeIf { ifUsable },
+        blocksAveragePowerWatts = blocksPower.takeIf { ifUsable && blocksWork != null },
         origin = SessionOriginInfo(SessionOrigin.INTERVALS, externalId = id, name = name)
     )
 }
+
+private const val SECONDS_PER_MINUTE = 60.0
 
 @StringRes
 fun MissingField.labelRes(): Int = when (this) {
     MissingField.SPORT -> R.string.intervals_missing_sport
     MissingField.DURATION -> R.string.intervals_missing_duration
     MissingField.INTENSITY -> R.string.intervals_missing_intensity
-}
-
-@StringRes
-fun IntensityLevel.shortLabelRes(): Int = when (this) {
-    IntensityLevel.VERY_EASY -> R.string.level_very_easy
-    IntensityLevel.EASY -> R.string.level_easy
-    IntensityLevel.TEMPO -> R.string.level_tempo
-    IntensityLevel.THRESHOLD -> R.string.level_threshold
-    IntensityLevel.RACE -> R.string.level_race
 }

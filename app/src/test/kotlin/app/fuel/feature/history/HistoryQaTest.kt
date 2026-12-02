@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.SavedStateHandle
 import app.fuel.data.db.BuiltInProducts
 import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.createInMemory
 import app.fuel.data.db.entity.ScheduledIntakeEntity
 import app.fuel.data.model.IntakeKind
 import app.fuel.data.model.IntakeStatus
@@ -604,9 +605,10 @@ class HistoryQaTest {
         val restored = viewModels.track(FeedbackViewModel(id, sessions, profile, savedState, clockAt(now)))
         viewModels.launchInBackground { restored.state.collect {} }
         waitFor("restauré") { restored.state.value.record != null }
-        assertEquals(2, restored.currentForm.value.form)
-        assertEquals(5, restored.currentForm.value.effort)
-        assertFalse(restored.state.value.form.canSave)
+        assertEquals(2, restored.state.value.form.form)
+        assertEquals(5, restored.state.value.form.effort)
+        // Ticket 099 : la saisie partielle restaurée peut déjà s'enregistrer.
+        assertTrue(restored.state.value.form.canSave)
         restored.select(FeedbackScale.DIGESTION, 4)
         var saved = false
         restored.save { saved = true }
@@ -628,7 +630,7 @@ class HistoryQaTest {
         vm.select(FeedbackScale.FORM, 3)
         vm.select(FeedbackScale.DIGESTION, 3)
         vm.setComment("é".repeat(2_000))
-        assertEquals(FeedbackForm.COMMENT_MAX_LENGTH, vm.currentForm.value.comment.length)
+        waitFor("commentaire coupé") { vm.state.value.form.comment.length == FeedbackForm.COMMENT_MAX_LENGTH }
         var saved = false
         vm.save { saved = true }
         waitFor("enregistré") { saved }

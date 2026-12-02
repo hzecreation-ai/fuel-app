@@ -1,6 +1,5 @@
 package app.fuel.feature.history
 
-import android.database.sqlite.SQLiteConstraintException
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -16,7 +15,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -178,9 +176,6 @@ class FeedbackViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), FeedbackUi(form = form.value))
 
-    /** Saisie en cours (pour les tests et l'écran sans abonnement). */
-    val currentForm: StateFlow<FeedbackForm> = form.asStateFlow()
-
     init {
         // Modification : formulaire pré-rempli une seule fois avec le ressenti enregistré (pas après une restauration).
         if (savedState.get<Boolean>(KEY_LOADED) != true) {
@@ -216,11 +211,8 @@ class FeedbackViewModel(
                 val details = sessionRepository.getDetails(sessionId)
                 val entity = current.toEntity(sessionId, details?.feedback?.createdAt ?: clock.millis())
                 if (details != null && entity != null) {
-                    try {
-                        sessionRepository.saveFeedback(entity)
-                    } catch (_: SQLiteConstraintException) {
-                        // Séance supprimée entre la lecture et l'écriture (clé étrangère) : même issue que ci-dessus.
-                    }
+                    // Séance supprimée entre-temps : le dépôt répond NOT_FOUND, même issue que ci-dessus.
+                    sessionRepository.saveFeedback(entity)
                 }
                 onSaved()
             } finally {
