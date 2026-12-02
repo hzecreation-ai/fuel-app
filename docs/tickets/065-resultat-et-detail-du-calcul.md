@@ -82,3 +82,28 @@ Les chaînes `result_edit_parameters`, `session_edit`, `result_how`, `result_per
 - Hypothèse 1 (`Safety`) : pertinente pour la perte de poids au-delà du toléré ; discutable pour « eau limitée par la sueur » (garde-fou informatif, le corail peut inquiéter) : au PO.
 - Tests ajoutés : `app/src/test/kotlin/app/fuel/feature/session/ResultScreenQaTest.kt` (7 tests, rendu natif).
 - À vérifier sur le S25 : totem en plein soleil, paire flottante (ombre, dégradé), retour depuis le détail, séance Intervals.icu un jour chaud.
+
+## Décisions du PO (02/12/2026)
+
+Règle de tonalité retenue pour tout le résultat : **corail (`Safety`) = un risque pour la santé demeure même si l'on suit le conseil** ; **jaune (`Warning`) = le moteur a borné ou ajusté la valeur, ou un conseil de prudence accompagne une valeur déjà sûre**. Le corail reste rare pour garder sa force (un signal qui s'affiche souvent ne se lit plus).
+
+1. **Hypothèse 1 — tonalités : modifiée.**
+   - `EXPECTED_LOSS_ABOVE_TARGET` (« Même en suivant ces conseils, tu perdras probablement plus de … % de ton poids ») : **`Safety` (corail)**. Le plan ne couvre pas le risque : déshydratation au-delà du seuil toléré, baisse de performance et risque accru à la chaleur (ACSM, Sawka et al. 2007 ; consensus sur le seuil d'environ 2 % du poids).
+   - `WATER_LIMITED_BY_SWEAT_LOSS` (« L'eau conseillée ne dépasse jamais ta perte de sueur estimée… ») : **`Warning` (jaune)**. C'est un garde-fou déjà appliqué : la valeur affichée est sûre, le texte explique pourquoi ne pas boire davantage. Le corail inquiéterait sans risque résiduel. Texte inchangé (il garde la mention de l'hyponatrémie, Hew-Butler et al. 2015).
+   - `HEAT_STRESS` (forte chaleur) : **`Warning` (jaune)**, comme le prévoit la planche J ; sa **place** change (voir décision 3 et BUG-117).
+   - Tous les autres avertissements du résultat (plafonds, bornes de tableau, sodium relevé, etc.) : `Warning`.
+   - Pour mémoire, hors 065 : si les avertissements de plan (`PLANNED_WATER_ABOVE_SWEAT_LOSS`, « Risque d'hyponatrémie ») sont un jour mis en `InfoBlock` (composer le ravito), ils iront en `Safety` : là, le risque vient du plan de l'utilisateur.
+   - **Critère** : `ResultScreenModel.warningVariant` renvoie `Safety` pour `EXPECTED_LOSS_ABOVE_TARGET` seulement, `Warning` pour tous les autres codes ; test JVM qui parcourt tous les `WarningCode`.
+
+2. **Hypothèse 2 — « Après l'effort et hypothèses » au détail : acceptée**, sans résumé de récupération sur le résultat. La récupération ne sert pas pendant la séance et n'est pas un message de sécurité ; un appui de plus est acceptable. Conditions (déjà remplies par la réalisation, à garder) : le conseil « À savoir » du résultat reprend les conditions retenues (température, humidité, valeurs par défaut — HYD-1) et la phrase « ce sont des estimations » ; le lien s'intitule bien « Après l'effort et hypothèses » ; aucun avertissement du moteur ne part au détail (ils restent tous sur le résultat).
+
+3. **BUG-117 — à corriger** : les avertissements de santé (`Safety` et forte chaleur) passent **au-dessus du totem**, sur tous les résultats (manuel et Intervals.icu) ; les autres restent sous le totem, au-dessus du conseil. CA3 est précisé en conséquence (détail et critères dans la fiche BUG-117).
+
+4. **BUG-118 — à corriger** : le nom de la séance reste en titre ; le bandeau de source devient « Depuis Intervals.icu · sam. 1 juin 9:30 » (détail dans la fiche BUG-118).
+
+Ces décisions ne changent aucun texte de santé. Relecture humaine qualifiée (Q12/R5) toujours recommandée avant publication pour l'ensemble des avertissements.
+
+### Application des décisions du PO (developpeur, 02/12/2026)
+- Décision 1 : `WATER_LIMITED_BY_SWEAT_LOSS` repasse en `Warning` ; seul `EXPECTED_LOSS_ABOVE_TARGET` reste `Safety` (test JVM sur tous les `WarningCode`).
+- Décision 2 : rien à changer.
+- Décisions 3 et 4 : BUG-117 et BUG-118 corrigés (voir leurs fiches). CA3 se lit désormais : avertissements de santé (`Safety`, forte chaleur) entre l'en-tête et le totem ; autres avertissements sous le totem, au-dessus du conseil. CA1 vaut sans avertissement de santé.

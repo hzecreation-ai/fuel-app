@@ -138,6 +138,17 @@ class ResultCaptureTest {
     }
 
     @Test
+    fun `intervals result with heat`() {
+        val calc = calculation(33.0)
+        val start = LocalDateTime.parse("2030-06-01T09:30:00").atZone(ZoneId.systemDefault()).toInstant()
+        val source = ResultSource("Sortie longue des cols", start.toEpochMilli(), WeatherSource.AUTO)
+        captureAll("resultat-intervals-chaleur") {
+            ResultContent(calc, SaveStatus.NEW, saving = false, onBack = {
+            }, onDetail = {}, onSave = {}, source = source)
+        }
+    }
+
+    @Test
     fun `calculation detail`() {
         val calc = calculation(20.0)
         captureAll("detail") { DetailContent(calc, onBack = {}) }

@@ -257,7 +257,9 @@ class IntervalsDirectResultTest {
         }
 
         // Jour et heure affichés dans le fuseau du téléphone : seul le début du bandeau est vérifié.
-        composeRule.onNodeWithText("Depuis Intervals.icu · Sortie longue Z2 · ", substring = true).assertIsDisplayed()
+        // BUG-118 : le nom est en titre, le bandeau donne la source et le départ.
+        composeRule.onNodeWithText("Sortie longue Z2").assertIsDisplayed()
+        composeRule.onNodeWithText("Depuis Intervals.icu · ", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.result_weather_unknown, "20", "50")).assertExists()
         composeRule.onNodeWithText(text(R.string.result_j_edit)).assertIsDisplayed()
 

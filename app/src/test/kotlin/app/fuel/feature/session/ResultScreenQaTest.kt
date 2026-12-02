@@ -186,7 +186,8 @@ class ResultScreenQaTest {
 
     @Test
     fun `CA1 with a very long Intervals name and known weather, the three totals stay above the action`() {
-        val calc = mild(temperature = 33.0)
+        // BUG-117 : CA1 vaut sans avertissement de santé (avec, la chaleur passe avant le totem).
+        val calc = mild()
         show { ResultUnderTest(calc, ResultSource(longName, start, WeatherSource.AUTO), scheduleReset = true) }
         val limit = bounds(composeRule.onNodeWithTag(FloatingBottomActionTags.ACTION)).top
         val totals = listOf(
@@ -213,5 +214,17 @@ class ResultScreenQaTest {
             composeRule.onNode(hasText(code.text(app.resources, calc.parameters)), useUnmergedTree = true)
                 .assertExists()
         }
+    }
+
+    @Test
+    fun `BUG-118 at 200 percent the source banner fits in two lines and no text is cut`() {
+        show(fontScale = 2f) {
+            ResultUnderTest(mild(), ResultSource("Sortie longue des cols", start, WeatherSource.NONE))
+        }
+        val banner = composeRule.onNode(hasText(text(R.string.result_j_from_intervals, ""), substring = true), true)
+        val results = mutableListOf<TextLayoutResult>()
+        banner.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        assertTrue("bandeau sur ${results.first().lineCount} lignes", results.first().lineCount <= 2)
+        assertNoDefect("résultat Intervals.icu à 200 % (BUG-118)")
     }
 }

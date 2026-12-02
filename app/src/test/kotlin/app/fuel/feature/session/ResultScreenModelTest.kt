@@ -16,26 +16,42 @@ class ResultScreenModelTest {
     private fun step(id: StepId) = CalcStep(id, 1.0, StepUnit.GRAMS_PER_HOUR)
 
     @Test
-    fun `heat and caps are warnings, health risks are safety blocks`() {
-        assertEquals(InfoBlockVariant.Warning, ResultScreenModel.warningVariant(WarningCode.HEAT_STRESS))
-        assertEquals(InfoBlockVariant.Warning, ResultScreenModel.warningVariant(WarningCode.CAPPED_AT_SOFT_CAP))
-        assertEquals(InfoBlockVariant.Warning, ResultScreenModel.warningVariant(WarningCode.WATER_CAPPED_AT_MAX))
-        assertEquals(InfoBlockVariant.Warning, ResultScreenModel.warningVariant(WarningCode.SODIUM_CAPPED_AT_MAX))
-        assertEquals(
-            InfoBlockVariant.Safety,
-            ResultScreenModel.warningVariant(WarningCode.WATER_LIMITED_BY_SWEAT_LOSS)
-        )
-        assertEquals(
-            InfoBlockVariant.Safety,
-            ResultScreenModel.warningVariant(WarningCode.EXPECTED_LOSS_ABOVE_TARGET)
-        )
+    fun `only the weight loss beyond tolerance is a safety block, every other warning is yellow`() {
+        // Décision du PO du 02/12/2026, parcourue sur tous les codes du moteur.
+        WarningCode.entries.forEach { code ->
+            val expected = if (code == WarningCode.EXPECTED_LOSS_ABOVE_TARGET) {
+                InfoBlockVariant.Safety
+            } else {
+                InfoBlockVariant.Warning
+            }
+            assertEquals(code.name, expected, ResultScreenModel.warningVariant(code))
+        }
     }
 
     @Test
-    fun `no warning is ever shown as a plain info block`() {
-        WarningCode.entries.forEach {
-            assertTrue(it.name, ResultScreenModel.warningVariant(it) != InfoBlockVariant.Info)
+    fun `health warnings are the safety ones and heat, every code checked`() {
+        WarningCode.entries.forEach { code ->
+            val expected = code == WarningCode.EXPECTED_LOSS_ABOVE_TARGET || code == WarningCode.HEAT_STRESS
+            assertEquals(code.name, expected, ResultScreenModel.isHealthWarning(code))
         }
+    }
+
+    @Test
+    fun `health warnings come first with safety on top, the others keep the engine order`() {
+        val warnings = listOf(
+            WarningCode.CAPPED_AT_SOFT_CAP,
+            WarningCode.HEAT_STRESS,
+            WarningCode.WATER_LIMITED_BY_SWEAT_LOSS,
+            WarningCode.EXPECTED_LOSS_ABOVE_TARGET
+        )
+        assertEquals(
+            listOf(WarningCode.EXPECTED_LOSS_ABOVE_TARGET, WarningCode.HEAT_STRESS),
+            ResultScreenModel.healthWarnings(warnings)
+        )
+        assertEquals(
+            listOf(WarningCode.CAPPED_AT_SOFT_CAP, WarningCode.WATER_LIMITED_BY_SWEAT_LOSS),
+            ResultScreenModel.otherWarnings(warnings)
+        )
     }
 
     @Test

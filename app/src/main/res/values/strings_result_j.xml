@@ -3,6 +3,8 @@
 <resources>
     <!-- Sous-titre du résultat : « Vélo · 2 h 30 ». -->
     <string name="result_j_subtitle">%1$s · %2$s</string>
+    <!-- Bandeau de source d'une séance Intervals.icu (BUG-118 : le nom est en titre) : « Depuis Intervals.icu · sam. 1 juin 9:30 ». -->
+    <string name="result_j_from_intervals">Depuis Intervals.icu · %1$s</string>
     <!-- Unités des besoins par heure (dans la forme) et des totaux. -->
     <string name="result_j_unit_g_per_hour">g/h</string>
     <string name="result_j_unit_ml_per_hour">mL/h</string>

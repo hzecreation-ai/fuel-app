@@ -4,10 +4,12 @@ import androidx.annotation.StringRes
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -18,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -27,6 +30,7 @@ import app.fuel.data.model.Sport
 import app.fuel.data.model.WeatherSource
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.StepId
+import app.fuel.engine.WarningCode
 import app.fuel.ui.components.FloatingBottomActionTags
 import app.fuel.ui.theme.FuelTheme
 import org.junit.Assert.assertEquals
@@ -84,6 +88,13 @@ class ResultScreenTest {
         return results.first().layoutInput.style.fontSize.value
     }
 
+    /** Rectangle d'un nœud dans la racine, sans rognage par la zone visible du défilement (pixels). */
+    private fun layout(node: SemanticsNodeInteraction): Rect {
+        val semantics = node.fetchSemanticsNode()
+        val origin = semantics.positionInRoot
+        return Rect(origin.x, origin.y, origin.x + semantics.size.width, origin.y + semantics.size.height)
+    }
+
     private fun actionTop(): Float = bounds(composeRule.onNodeWithTag(FloatingBottomActionTags.ACTION)).top
 
     private data class Need(@StringRes val name: Int, val perHour: Double, val total: Double, @StringRes val unit: Int)
@@ -104,9 +115,51 @@ class ResultScreenTest {
     }
 
     @Test
-    fun `CA1 three needs per hour and three totals are visible without scrolling, Intervals and heat`() {
+    fun `CA1 three needs per hour and three totals are visible without scrolling, Intervals without health warning`() {
+        val calc = calculation()
+        show {
+            ResultContent(calc, SaveStatus.NEW, saving = false, onBack = {
+            }, onDetail = {}, onSave = {}, source = source())
+        }
+        assertTrue(ResultScreenModel.healthWarnings(calc.warnings).isEmpty())
+        val limit = actionTop()
+        totemSegments(calc).forEach { segment ->
+            segment.assertIsDisplayed()
+            assertTrue("segment caché par l'action du bas", bounds(segment).bottom <= limit)
+        }
+    }
+
+    private val start = java.time.Instant.parse("2030-06-01T07:30:00Z").toEpochMilli()
+
+    private fun source(name: String? = "Sortie longue des cols") = ResultSource(name, start, WeatherSource.NONE)
+
+    /** Calcul auquel on ajoute des avertissements du moteur (cas difficiles à obtenir par la seule saisie). */
+    private fun withWarnings(calc: SessionCalculation, vararg codes: WarningCode) =
+        calc.copy(hydration = calc.hydration.copy(warnings = calc.hydration.warnings + codes))
+
+    private fun warningNode(code: WarningCode, calc: SessionCalculation) =
+        composeRule.onNode(hasText(code.text(RuntimeEnvironment.getApplication().resources, calc.parameters)))
+
+    @Test
+    fun `BUG-117 heat on an Intervals result is read before the figures, without scrolling`() {
         val calc = calculation(temperature = 33.0)
-        val start = java.time.Instant.parse("2030-06-01T07:30:00Z").toEpochMilli()
+        show {
+            ResultContent(calc, SaveStatus.NEW, saving = false, onBack = {
+            }, onDetail = {}, onSave = {}, source = source())
+        }
+        val heat = bounds(composeRule.onNode(hasText(text(R.string.engine_warning_heat_stress))))
+        val carbs = bounds(totemSegments(calc).first())
+        val limit = actionTop()
+        assertTrue("chaleur sous le totem", heat.bottom <= carbs.top)
+        assertTrue("chaleur cachée par l'action", heat.bottom <= limit)
+        // Critère 3 : au moins le segment des glucides en entier sans défiler.
+        assertTrue("glucides cachés par l'action", carbs.bottom <= limit)
+    }
+
+    @Test
+    fun `BUG-117 safety block comes first, then heat, then the totem, manual and Intervals`() {
+        val calc = withWarnings(calculation(temperature = 33.0), WarningCode.EXPECTED_LOSS_ABOVE_TARGET)
+        val current = mutableStateOf<ResultSource?>(null)
         show {
             ResultContent(
                 calc,
@@ -115,14 +168,87 @@ class ResultScreenTest {
                 onBack = {},
                 onDetail = {},
                 onSave = {},
-                source = ResultSource("Sortie longue des cols", start, WeatherSource.NONE)
+                source = current.value
             )
         }
-        val limit = actionTop()
-        totemSegments(calc).forEach { segment ->
-            segment.assertIsDisplayed()
-            assertTrue("segment caché par l'action du bas", bounds(segment).bottom <= limit)
+        listOf(null, source()).forEach { src ->
+            current.value = src
+            composeRule.waitForIdle()
+            val safety = bounds(warningNode(WarningCode.EXPECTED_LOSS_ABOVE_TARGET, calc))
+            val heat = bounds(warningNode(WarningCode.HEAT_STRESS, calc))
+            val carbs = bounds(totemSegments(calc).first())
+            assertTrue("corail sous la chaleur", safety.bottom <= heat.top)
+            assertTrue("chaleur sous le totem", heat.bottom <= carbs.top)
+            assertTrue("corail caché par l'action", safety.bottom <= actionTop())
         }
+    }
+
+    @Test
+    fun `BUG-117 the three segments stay reachable above the action when scrolled`() {
+        val calc = withWarnings(calculation(temperature = 33.0), WarningCode.EXPECTED_LOSS_ABOVE_TARGET)
+        show {
+            ResultContent(calc, SaveStatus.NEW, saving = false, onBack = {
+            }, onDetail = {}, onSave = {}, source = source())
+        }
+        totemSegments(calc).forEach { segment ->
+            segment.performScrollTo()
+            assertTrue("segment caché par l'action", bounds(segment).bottom <= actionTop())
+        }
+    }
+
+    @Test
+    fun `CA3 other warnings stay under the totem and above the advice`() {
+        val calc = withWarnings(calculation(), WarningCode.WATER_LIMITED_BY_SWEAT_LOSS, WarningCode.CAPPED_AT_SOFT_CAP)
+        show { ResultContent(calc, SaveStatus.NEW, saving = false, onBack = {}, onDetail = {}, onSave = {}) }
+        // Positions non rognées par la zone visible : une partie est sous le pli.
+        val sodium = layout(totemSegments(calc).last())
+        val advice = layout(composeRule.onNode(hasText(text(R.string.result_warnings))))
+        listOf(WarningCode.WATER_LIMITED_BY_SWEAT_LOSS, WarningCode.CAPPED_AT_SOFT_CAP).forEach { code ->
+            val warning = layout(warningNode(code, calc))
+            assertTrue("$code au-dessus du totem", warning.top >= sodium.bottom)
+            assertTrue("$code sous le conseil", warning.bottom <= advice.top)
+        }
+    }
+
+    @Test
+    fun `BUG-117 at 200 percent the health warning stays before the totem`() {
+        val calc = calculation(temperature = 33.0)
+        show(fontScale = 2f) {
+            ResultContent(calc, SaveStatus.NEW, saving = false, onBack = {
+            }, onDetail = {}, onSave = {}, source = source())
+        }
+        val heat = bounds(composeRule.onNode(hasText(text(R.string.engine_warning_heat_stress))))
+        val carbsName = bounds(
+            composeRule.onNode(
+                hasText(text(R.string.nutrient_name_carbs), substring = true) and
+                    hasText(text(R.string.result_j_unit_g_per_hour), substring = true)
+            )
+        )
+        assertTrue(heat.bottom <= carbsName.top)
+    }
+
+    @Test
+    fun `BUG-118 the session name is written once, the banner gives source and start`() {
+        show {
+            ResultContent(calculation(), SaveStatus.NEW, saving = false, onBack = {
+            }, onDetail = {}, onSave = {}, source = source())
+        }
+        composeRule.onAllNodes(hasText("Sortie longue des cols", substring = true), useUnmergedTree = true)
+            .assertCountEquals(1)
+        composeRule.onNodeWithText("Sortie longue des cols").assertIsDisplayed()
+        composeRule.onNode(hasText(text(R.string.result_j_from_intervals, ""), substring = true)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `BUG-118 without a name the sport is the title and the banner has no empty part`() {
+        show {
+            ResultContent(calculation(), SaveStatus.NEW, saving = false, onBack = {
+            }, onDetail = {}, onSave = {}, source = source(null))
+        }
+        composeRule.onNodeWithText(text(R.string.sport_cycling)).assertIsDisplayed()
+        composeRule.onNode(hasText(text(R.string.result_j_from_intervals, ""), substring = true)).assertExists()
+        composeRule.onAllNodes(hasText("·  ·", substring = true), useUnmergedTree = true).assertCountEquals(0)
+        composeRule.onAllNodes(hasText("· ·", substring = true), useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test
@@ -143,17 +269,6 @@ class ResultScreenTest {
         )
         val unit = composeRule.onNode(hasText(text(R.string.result_j_unit_g_per_hour)), useUnmergedTree = true)
         assertTrue(fontSize(unit) < fontSize(perHour))
-    }
-
-    @Test
-    fun `CA3 heat warning is above the advice, with its text unchanged`() {
-        val calc = calculation(temperature = 33.0)
-        show { ResultContent(calc, SaveStatus.NEW, saving = false, onBack = {}, onDetail = {}, onSave = {}) }
-        val warning = composeRule.onNode(hasText(text(R.string.engine_warning_heat_stress)))
-        val advice = composeRule.onNode(hasText(text(R.string.result_warnings)))
-        val carbs = totemSegments(calc).first()
-        assertTrue(bounds(warning).top >= bounds(carbs).bottom)
-        assertTrue(bounds(warning).bottom <= bounds(advice).top)
     }
 
     @Test

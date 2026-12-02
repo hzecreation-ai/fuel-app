@@ -107,9 +107,17 @@ fun ResultContent(
                 Modifier.padding(top = FuelDimens.targetGap)
             )
         }
+        // BUG-117 : avertissements de santé (`Safety`, puis forte chaleur) avant les chiffres, sur tous les résultats.
+        ResultScreenModel.healthWarnings(calculation.warnings).forEach { code ->
+            InfoBlock(
+                variant = ResultScreenModel.warningVariant(code),
+                text = code.text(resources, params),
+                modifier = Modifier.padding(top = FuelDimens.blockGap)
+            )
+        }
         ResultTotem(calculation, Modifier.padding(top = FuelDimens.blockGap))
-        // CA3 : avertissements (chaleur, plafonds, sécurité) au-dessus du conseil, icône et texte.
-        calculation.warnings.forEach { code ->
+        // CA3 : autres avertissements (plafonds, bornes…) sous le totem et au-dessus du conseil, icône et texte.
+        ResultScreenModel.otherWarnings(calculation.warnings).forEach { code ->
             InfoBlock(
                 variant = ResultScreenModel.warningVariant(code),
                 text = code.text(resources, params),
@@ -152,16 +160,14 @@ fun ResultContent(
 
 /**
  * Titre en `headlineSmall` et sous-titre : nom de la séance Intervals.icu puis « Vélo · 2 h 30 » ; séance saisie à la
- * main : le sport puis la durée seule (pas de sport répété).
+ * main ou Intervals.icu sans nom : le sport puis la durée seule (pas de sport répété).
  */
 @Composable
 private fun ResultHeader(calculation: SessionCalculation, source: ResultSource?) {
     val resources = LocalResources.current
     val sport = stringResource(calculation.request.sport.labelRes())
-    val title = when {
-        source == null -> sport
-        else -> source.name ?: stringResource(R.string.intervals_unnamed)
-    }
+    // BUG-118 : le nom n'est écrit qu'ici ; sans nom (ou saisie manuelle), le sport.
+    val title = source?.name?.takeIf { it.isNotBlank() } ?: sport
     Text(
         title,
         style = MaterialTheme.typography.headlineSmall,
@@ -171,7 +177,7 @@ private fun ResultHeader(calculation: SessionCalculation, source: ResultSource?)
     )
     val duration = SessionFormat.duration(resources, calculation.durationMinutes)
     Text(
-        if (source == null) duration else stringResource(R.string.result_j_subtitle, sport, duration),
+        if (title == sport) duration else stringResource(R.string.result_j_subtitle, sport, duration),
         style = MaterialTheme.typography.bodyMedium,
         color = LocalFuelPalette.current.onSurfaceVariant
     )

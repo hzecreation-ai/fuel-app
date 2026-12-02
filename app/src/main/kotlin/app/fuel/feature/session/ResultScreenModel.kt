@@ -24,14 +24,27 @@ enum class ResultPrimaryAction {
  */
 object ResultScreenModel {
     /**
-     * Avertissements de santé : eau limitée par la sueur (hyponatrémie) ou perte de poids au-delà du toléré.
-     * Hypothèse du développeur (à confirmer par le PO) : bloc `Safety` (corail) ; les autres avertissements du
-     * résultat (chaleur, plafonds, bornes) en `Warning` (jaune), comme le demande le ticket.
+     * Décision du PO (02/12/2026) : corail (`Safety`) = un risque pour la santé demeure même en suivant le conseil,
+     * c'est-à-dire la perte de poids au-delà du toléré seulement ; jaune (`Warning`) pour tous les autres (valeur bornée
+     * ou ajustée par le moteur, conseil de prudence sur une valeur déjà sûre : eau limitée par la sueur, chaleur…).
      */
-    private val SAFETY_WARNINGS = setOf(WarningCode.WATER_LIMITED_BY_SWEAT_LOSS, WarningCode.EXPECTED_LOSS_ABOVE_TARGET)
+    private val SAFETY_WARNINGS = setOf(WarningCode.EXPECTED_LOSS_ABOVE_TARGET)
 
     fun warningVariant(code: WarningCode): InfoBlockVariant =
         if (code in SAFETY_WARNINGS) InfoBlockVariant.Safety else InfoBlockVariant.Warning
+
+    /**
+     * Avertissement de santé (BUG-117) : affiché entre l'en-tête et le totem, lu avant les chiffres. Ce sont les
+     * avertissements `Safety` et la forte chaleur (qui reste jaune et ne change que de place).
+     */
+    fun isHealthWarning(code: WarningCode): Boolean = code in SAFETY_WARNINGS || code == WarningCode.HEAT_STRESS
+
+    /** Avertissements de santé dans l'ordre d'affichage : `Safety` d'abord, puis l'ordre du moteur. */
+    fun healthWarnings(warnings: List<WarningCode>): List<WarningCode> =
+        warnings.filter(::isHealthWarning).sortedBy { if (warningVariant(it) == InfoBlockVariant.Safety) 0 else 1 }
+
+    /** Autres avertissements, sous le totem et au-dessus du conseil, dans l'ordre du moteur. */
+    fun otherWarnings(warnings: List<WarningCode>): List<WarningCode> = warnings.filterNot(::isHealthWarning)
 
     /** Étapes propres au sodium dans le calcul « eau et sodium » (le reste concerne l'eau). */
     private val SODIUM_STEPS = setOf(

@@ -78,13 +78,12 @@ private fun startText(millis: Long): String {
 }
 
 /**
- * Bandeaux en tête du résultat (§3.5) : source Intervals.icu (logo, nom, départ), puis météo prévue ou valeurs par
+ * Bandeaux en tête du résultat (§3.5) : source Intervals.icu (logo, départ ; le nom est en titre, BUG-118), puis météo prévue ou valeurs par
  * défaut signalées (ticket 022, CA3), en bloc connecté sous le titre.
  */
 @Composable
 internal fun ResultSourceBanners(source: ResultSource, calculation: SessionCalculation) {
     val palette = LocalFuelPalette.current
-    val name = source.name ?: stringResource(R.string.intervals_unnamed)
     val start = source.startAtMillis?.let { startText(it) } ?: stringResource(R.string.intervals_no_start)
     val conditions = calculation.hydration.conditions
     val temperature = SessionFormat.number(conditions.temperatureCelsius, 1)
@@ -99,7 +98,7 @@ internal fun ResultSourceBanners(source: ResultSource, calculation: SessionCalcu
     }
     val count = if (weather != null) 2 else 1
     SegmentedGroup(Modifier.padding(top = FuelDimens.blockGap)) {
-        SourceLine(SegmentPosition.of(0, count), stringResource(R.string.result_from_intervals, name, start)) {
+        SourceLine(SegmentPosition.of(0, count), stringResource(R.string.result_j_from_intervals, start)) {
             IntervalsLogo(Modifier.size(FuelDimens.iconInBadge))
         }
         weather?.let {
