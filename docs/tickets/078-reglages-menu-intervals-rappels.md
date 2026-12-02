@@ -54,3 +54,23 @@ Aucun libellé existant renommé ni retiré ; aucun test retiré.
 
 ### Test existant adapté
 - `AccessibilityAuditTest.visit` : clic par action sémantique (`OnClick`, comme `FuelAppTest.clickInList`) au lieu d'un appui simulé. Les lignes du menu, plus hautes, font que `performScrollTo` pose « Mes données » au bas de la zone visible, sous la barre flottante qui recevait l'appui. Sur le téléphone, on fait défiler soi-même : la dernière ligne finit au-dessus de la barre (testé par `SettingsJScreensTest`).
+
+## Revue + QA (02/12/2026)
+
+**Verdict : favorable au merge**, avec un bug mineur de confidentialité à trancher (BUG-150) et un bug de texte pour le PO (BUG-151). Détail : `docs/tests.md` §72.
+
+### Revue
+- Kit utilisé (`SegmentedGroup`/`SegmentedItem`, `StatusPill`, `FuelButton`, `FuelTextField`, `ErrorBanner`, `InfoBlock`, `SubScreen`) ; rien refait en double. Ajouts au kit justes et couverts (`StatusPillState.Warning`/`Problem` par `KitRulesTest` : AA clair/sombre, icônes distinctes ; `visualTransformation` passé tel quel à `BasicTextField`).
+- Aucun ViewModel, moteur ni donnée modifié ; `SettingsMenuModel.kt` est un modèle pur nouveau, testé en JVM. `FuelApp.kt` : une seule ligne utile. Garde-fou 061 vert. Intents des écrans système identiques à develop.
+- Sécurité : clé en points, jamais dans l'état ni l'état sauvegardé (`remember`) ; identifiant masqué dans la phrase, le champ et sa valeur sémantique ; aucun journal ; captures sur identifiant inventé. « Déconnecter » vide le coffre (018 inchangé). Faille résiduelle : **BUG-150**.
+- `AccessibilityAuditTest.visit` en clic sémantique : légitime (la barre flottante couvre la ligne posée par `performScrollTo` ; l'utilisateur fait défiler plus loin, testé par `SettingsJScreensTest`).
+- **Conflit à prévoir avec le 075** dans `FuelTextField.kt` (deux paramètres ajoutés en fin de signature) : résolution triviale, garder les deux.
+- Place du 081 préparée (commentaire dans `SettingsMenu.groups`) ; une ligne à interrupteur restera à ajouter dans `SettingsRow`.
+
+### QA
+- CA1 : OK sauf BUG-150. CA2 : OK. CA3 : OK. CA4 : OK (BUG-151 sur la phrase sous la pastille « Bloqués »). CA5 : OK.
+- 200 % sur 360 dp, clair et sombre, rendu natif : 7 scènes sans texte coupé ni rogné, cibles ≥ 48 dp (`SettingsJQaTest`).
+- Suite : appli 1 614 tests (115 ignorés), données 158 (1), moteur 439 ; spotless, lint, assemblage verts.
+
+### Reste à vérifier sur le S25
+Retour des écrans système (pastilles mises à jour), « Régler » notifications après deux refus, remplissage automatique sur « Clé API », lisibilité des pastilles jaunes au soleil ; accord du porteur sur les captures.
