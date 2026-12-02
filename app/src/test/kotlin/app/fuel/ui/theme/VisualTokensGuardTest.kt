@@ -24,7 +24,6 @@ class VisualTokensGuardTest {
      * les reprendre et retirer la ligne. Relevé du 01/12/2026 (develop après 056 et 057).
      */
     private val exceptions = mapOf(
-        "fueling/ScheduleTimelineView.kt" to "070",
         "home/UpcomingSection.kt" to "064",
         "home/UpcomingTiles.kt" to "064"
     )

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Frise des prises, direction J (ticket 070). -->
+<resources>
+    <string name="timeline_add">Ajouter</string>
+    <string name="timeline_list_only">Avec cette taille de texte, tes prises s\'affichent en liste.</string>
+    <plurals name="timeline_drink_bottles">
+        <item quantity="one">Eau : %1$d bidon, fini vers %2$s.</item>
+        <item quantity="many">Eau : %1$d bidons, le premier fini vers %2$s.</item>
+        <item quantity="other">Eau : %1$d bidons, le premier fini vers %2$s.</item>
+    </plurals>
+    <plurals name="timeline_drink_flasks">
+        <item quantity="one">Eau : %1$d flasque, finie vers %2$s.</item>
+        <item quantity="many">Eau : %1$d flasques, la première finie vers %2$s.</item>
+        <item quantity="other">Eau : %1$d flasques, la première finie vers %2$s.</item>
+    </plurals>
+    <string name="timeline_drink_rhythm">Bois ~%1$s mL toutes les %2$s min, en continu.</string>
+</resources>
