@@ -63,3 +63,19 @@ Captures avant / après, clair et sombre, 100 % et 200 % : vélo avec IF, course
 3. Le rappel « Facultatif. Sans saisie, 20 °C et 50 % d'humidité sont utilisés. » n'est affiché que tant que la météo n'a pas de source (sinon l'attribution Open-Meteo ou « Météo saisie à la main. » le remplace).
 4. Effort ressenti : le curseur Material 3 (couleurs du thème) est gardé, le kit n'a pas de curseur.
 5. Les quatre modes d'intensité ont des libellés longs : le groupe passe sur plusieurs rangées (pas de sous-titre par option dans `ChoiceGroup`).
+
+## Revue + QA (02/12/2026)
+Tête relue : `83a20b6` (PR #105) ; fusion avec `develop` (`e4cde64`) sans conflit. Détail : `docs/tests.md` §69.
+
+**Verdict : à corriger avant fusion (BUG-144), le reste est conforme.**
+
+- Revue : conforme aux specs J §3.3 et au kit (aucun composant refait en double) ; garde-fou 061 respecté ; aucun ViewModel, moteur, donnée ni modèle modifié ; `IntervalsSection.kt` / `IntervalsPick.kt` non touchés ; aucune ressource retirée ; tests adaptés à juste titre (« Recalculer », paire flottante, retour pendant le calcul), aucun test retiré. Kit : `errorOutline` (075) et `warning` (074) coexistent dans `FuelTextField`.
+- CA1, CA3, CA4, CA6 : OK par test. CA2 : OK en test (contenu au-dessus de l'action flottante, focus de l'erreur) ; clavier réel à voir sur le S25. CA5 : libellés et mort du processus OK ; retour protégé OK **sauf BUG-144**.
+- Bornes du moteur : sous leur champ, une seule fois (y compris 60 °C sous « Température ») ; « À corriger » ne garde que les erreurs sans champ.
+- Météo : chargement, échec (« Météo indisponible : saisis-la » + cause), saisie manuelle, attribution Open-Meteo, BUG-019 / BUG-033 inchangés : OK.
+- Police 200 % sur 360 dp (rendu natif) : aucun mot coupé ni texte rogné (trail en erreur, météo hors ligne, paire, boîte). Contrastes AA clair et sombre : OK.
+- Hypothèses : 1 (retour pendant le calcul ⇒ calcul annulé puis boîte) — règle proposée à retenir, voir §69.1 ; 2 à 5 : acceptables, 2 à acter par le PO.
+- BUG-154 : non fait ici ; simple côté écran, mais logique dans `SessionForm.kt` (hors périmètre) : ticket à part après la fusion.
+- Bug : **BUG-144** (moyenne, bloquant) — « Modifier la séance » ouverte puis quittée sans rien toucher affiche « Quitter sans enregistrer les modifications ? » (`saveStatus` vaut `CHANGED` sans calcul). Correction d'une ligne proposée dans la fiche ; test QA `@Ignore` à réactiver.
+- Tests QA ajoutés : `SessionFormQaTest` (8, dont 1 ignoré pour BUG-144). Suite complète, spotless, lint, assemblage : verts.
+- Reste : S25 (CA2 clavier réel, CA10 de BUG-112, 200 %, mode avion) et accord du porteur.

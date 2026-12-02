@@ -58,3 +58,9 @@ CA6, CA7, CA8 (rotation et mort du processus) et CA9 vérifiés par test (`Feedb
 - Textes exacts du tableau dans `res/values/strings_session_form.xml` ; « Quitter » / « Annuler » en boutons texte de 48 dp, aucun mis en avant.
 - Tests : `NewSessionBackTest` (CA1 à CA5, CA8), `SessionFormLayoutTest` (règle). `CalculatingScreenTest` et `CalculatingQaTest` adaptés : retour pendant le calcul avec saisie ⇒ calcul annulé puis boîte (voir hypothèse 1 du 075).
 - Statut de la partie : en revue. Reste : CA10 (S25) pour les trois écrans.
+
+## Revue + QA — partie « Nouvelle séance / Modifier la séance » (02/12/2026, avec le 075)
+CA1, CA2, CA3 (nouvelle séance, y compris pré-remplie ; retour système non intercepté), CA4 (résultat ⇒ saisie sans boîte, après enregistrement pas de boîte, résultat ouvert depuis l'accueil ⇒ sortie directe), CA5, CA8 (rotation et mort du processus, nouvelle séance et modification) et CA9 (textes exacts, deux boutons texte de même poids, ≥ 48 dp à 200 %) vérifiés par test (`NewSessionBackTest`, `SessionFormQaTest`, `docs/tests.md` §69) : OK.
+- **BUG-144** : « Modifier la séance » ouverte puis quittée **sans rien toucher** affiche la boîte (contraire à la décision « seulement s'il y a quelque chose à perdre »). À corriger avant la fusion du 075.
+- Règle proposée pour l'hypothèse 1 du 075 : retour pendant le calcul avec une saisie ⇒ **calcul annulé, puis boîte** (c'est une sortie du parcours, pas un retour interne ; « Annuler » garde la saisie, relancer « Calculer » coûte un appui). Le « calcul annulé » de la liste des retours internes ne vise que l'annulation, pas la sortie. À acter par le PO.
+- Reste : CA10 (S25) pour les trois écrans.
