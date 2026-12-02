@@ -6,6 +6,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -35,9 +36,12 @@ import app.fuel.data.model.ProductAccent
 import app.fuel.data.model.ProductIcon
 import app.fuel.data.model.ProductType
 import app.fuel.ui.components.FloatingBottomActionTags
+import app.fuel.ui.components.FuelTextFieldDefaults
 import app.fuel.ui.components.ShownProductIcon
 import app.fuel.ui.components.labelRes
+import app.fuel.ui.theme.FuelPalette
 import app.fuel.ui.theme.FuelTheme
+import app.fuel.ui.theme.LocalFuelPalette
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -73,10 +77,12 @@ class ProductEditorScreenTest {
         var saved = 0
         var deleted = 0
         var exited = 0
+        var palette: FuelPalette? = null
 
         init {
             composeRule.setContent {
                 FuelTheme {
+                    palette = LocalFuelPalette.current
                     Surface {
                         ProductEditorContent(
                             state = state,
@@ -186,6 +192,46 @@ class ProductEditorScreenTest {
         composeRule.onNode(inFloatingAction(R.string.product_delete)).performClick()
         composeRule.onNodeWithText(text(R.string.product_delete_confirm)).performClick()
         assertEquals(1, host.deleted)
+    }
+
+    @Test
+    fun `BUG-135 a name already taken is a yellow warning with an icon, not an error, and does not block`() {
+        val host = Host(
+            ProductEditorUiState(
+                mode = EditorMode.EDIT,
+                form = gel,
+                savedForm = gel,
+                editedId = 1,
+                libraryNames = mapOf(1L to "Gel perso", 2L to "gel perso ")
+            )
+        )
+        val warning = text(R.string.product_name_taken)
+        composeRule.onNodeWithTag(FuelTextFieldDefaults.WARNING_ICON_TAG, useUnmergedTree = true).assertExists()
+        // Le mot de l'icône, puis la phrase en jaune « sous la cible » (couleur + icône + mot), à la place de l'aide.
+        composeRule.onNodeWithContentDescription(text(R.string.kit_field_warning), useUnmergedTree = true)
+            .assertExists()
+        assertEquals(host.palette!!.belowTarget, textColor(warning))
+        assertTrue(composeRule.onAllNodesWithText(text(R.string.product_name_help)).fetchSemanticsNodes().isEmpty())
+        // Ni contour ni état d'erreur ; l'enregistrement reste possible.
+        assertTrue(
+            composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error)).fetchSemanticsNodes()
+                .isEmpty()
+        )
+        composeRule.onNode(inFloatingAction(R.string.product_save)).performClick()
+        assertEquals(1, host.saved)
+
+        // Un nom libre : l'aide revient, sans icône d'avertissement.
+        composeRule.onNodeWithText("Gel perso").performTextReplacement("Gel unique")
+        composeRule.onNodeWithText(text(R.string.product_name_help)).assertExists()
+        composeRule.onNodeWithTag(FuelTextFieldDefaults.WARNING_ICON_TAG, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    /** Couleur du texte affiché [text] (style de sa mise en page). */
+    private fun textColor(text: String): Color {
+        val node = composeRule.onNode(hasText(text), useUnmergedTree = true).fetchSemanticsNode()
+        val results = mutableListOf<TextLayoutResult>()
+        node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        return results.first().layoutInput.style.color
     }
 
     @Test

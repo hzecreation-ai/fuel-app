@@ -833,13 +833,14 @@ private fun ProductFields(
         ProductFieldError.REQUIRED -> R.string.product_error_required.takeIf { showErrors }
         else -> null
     }
-    // Ticket 027, CA3 : nom déjà pris ⇒ avertissement non bloquant, à la place de l'aide (le champ n'est pas en erreur).
-    val nameSupport = if (nameTaken && form.nameError == null) R.string.product_name_taken else nameHelp
+    // Ticket 027, CA3 et BUG-135 : nom déjà pris ⇒ avertissement non bloquant (jaune + icône, champ pas en erreur).
+    val nameWarning = if (nameTaken && form.nameError == null) R.string.product_name_taken else null
     FuelTextField(
         value = form.name,
         onValueChange = { text -> onEdit { it.copy(name = text) } },
         label = stringResource(R.string.product_name),
-        supportingText = stringResource(nameSupport),
+        supportingText = stringResource(nameHelp),
+        warning = nameWarning?.let { stringResource(it) },
         error = nameError?.let { stringResource(it) },
         keyboardOptions = KeyboardOptions(
             capitalization = KeyboardCapitalization.Sentences,

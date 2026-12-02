@@ -63,7 +63,7 @@ Aucun autre libellé changé. **Tests adaptés** (aucun retiré) : « Enregistre
 ### Hypothèses
 - **« Enregistrer » reste disponible avec une saisie invalide** : c'est la règle actuelle (BUG-017) — l'appui signale les champs en cause et n'enregistre rien. Le désactiver empêcherait de montrer « Champ obligatoire » sur un formulaire vide et casserait les tests du 012 / 029. À confirmer par le PO si CA1 voulait dire autre chose.
 - Unités : les libellés existants les contiennent déjà (« Glucides (g) ») et sont cherchés par les tests ; l'unité à droite du champ n'est donc pas utilisée (pas de doublon).
-- « Un produit porte déjà ce nom » (027, non bloquant) : affiché à la place de l'aide, en gris, sans état d'erreur (le kit n'a pas de variante « avertissement »).
+- « Un produit porte déjà ce nom » (027, non bloquant) : d'abord en gris (hypothèse), puis corrigé par BUG-135 : avertissement jaune + icône « Attention », sans état d'erreur.
 - Paire flottante : « Supprimer le produit » passe sur deux lignes dans sa moitié à 100 % ; la paire s'empile à 200 %.
 - Le message « Corrige les champs… » reste en fin de formulaire (près de l'action) ; les champs en cause sont signalés en place.
 - Type en choix plein (`Prominent`) comme le sport ; base de la boisson en tonal.
@@ -87,7 +87,7 @@ Une seule passe (revue de code et QA), tête `949c6ce` comparée à `origin/deve
 ### QA
 - CA1 OK (bornes incluses, formats, nom trop long, rien en erreur à l'ouverture) ; CA2 OK en Robolectric à 100 % et à 200 % sur 780 dp, phrase d'erreur comprise (clavier réel à voir sur le S25) ; CA3 OK ; CA4 OK ; CA5 OK (clair et sombre, tous les états, dialogues compris).
 - Tests QA ajoutés : `ProductEditorQaTest` (7), `ProductEditorDialogQaTest` (2).
-- Bug : BUG-135 (mineur). Piège Robolectric du §59.1 élargi : dialogue à champ en `w360dp` bloqué même en rendu natif.
+- Bug : BUG-135 (mineur), **corrigé** le 02/12/2026 (avertissement jaune + icône « Attention » sous le champ Nom, sans erreur ni blocage ; variante `warning` de `FuelTextField`). Piège Robolectric du §59.1 élargi : dialogue à champ en `w360dp` bloqué même en rendu natif.
 
 ### À vérifier sur le S25
 Clavier ouvert sur le seuil et sur le sodium d'une boisson (champ et erreur au-dessus de la paire), à 100 % et 200 % ; « + N » à 200 % ; aperçu et coche en plein soleil ; geste retour avec modifications.

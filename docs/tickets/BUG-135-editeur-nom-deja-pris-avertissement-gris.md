@@ -1,6 +1,6 @@
 # BUG-135 — Éditeur de produit : « Un produit porte déjà ce nom » ne se distingue plus de l'aide
 
-- **Statut** : ouvert — constaté en revue + QA du ticket 074 (PR #90), 02/12/2026 ; à trancher par le PO / le designer
+- **Statut** : corrigé (développeur, 02/12/2026) — constaté en revue + QA du ticket 074 (PR #90) ; décision du chef de projet (délégation du porteur)
 - **Gravité** : mineure (avertissement non bloquant, texte lisible ; aucune donnée en jeu)
 - **Lié à** : ticket 027 (CA3), ticket 074 (hypothèse « nom déjà pris » de la fiche), `024-j-specs.md` §1.2 (« un état = couleur + icône + mot »)
 
@@ -20,3 +20,11 @@ Vérifié par `ProductEditorQaTest` (« name already taken is a non blocking hin
 - Variante « avertissement » du message de champ dans le kit (`FieldMessage`) : icône d'info + couleur `belowTarget` (jaune « sous la cible », déjà utilisée pour les avertissements), sans état d'erreur ;
 - ou un `InfoBlock` `Warning` sous le champ Nom.
 Décision PO / designer, puis petit ticket kit + éditeur.
+
+## Décision (chef de projet, délégation du porteur, 02/12/2026)
+Avertissement non bloquant ⇒ style « attention » du kit : jaune « sous la cible » (`belowTarget`) + icône d'avertissement + le mot, sous le champ, sans contour d'erreur rouge et sans bloquer l'enregistrement.
+
+## Correction (développeur, 02/12/2026)
+- Kit (`FuelTextField.kt`) : paramètre `warning` de `FuelTextField` (ajouté en dernier, appels existants inchangés). Affiché à la place de l'aide, une erreur passe devant ; `FieldMessage` gagne une variante avertissement : icône `ic_kit_warning` (celle de l'`InfoBlock` `Warning`), décrite « Attention » (`kit_field_warning`), et phrase en `belowTarget` (contraste 15,0 en sombre, 6,8 en clair sur le fond). Ni contour ni état d'erreur dans la sémantique.
+- Éditeur (`ProductsScreens.kt`) : « Un produit porte déjà ce nom. Tu peux enregistrer quand même. » passe par `warning` ; l'aide du nom revient quand le nom est libre.
+- Test : `ProductEditorScreenTest` « BUG-135 … » — icône présente (étiquette `FuelTextFieldDefaults.WARNING_ICON_TAG`) et décrite « Attention », phrase en `belowTarget`, aide masquée, aucun nœud en erreur, « Enregistrer » appelé ; nom libre ⇒ aide revenue, plus d'icône. `ProductEditorQaTest` (non bloquant, champ pas en erreur) toujours vert.
