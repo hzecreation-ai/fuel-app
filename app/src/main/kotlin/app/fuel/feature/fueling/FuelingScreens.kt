@@ -66,7 +66,6 @@ import app.fuel.ui.components.ProductIconBadge
 import app.fuel.ui.components.QuantityStepper
 import app.fuel.ui.components.SectionHeader
 import app.fuel.ui.components.SegmentPosition
-import app.fuel.ui.components.SegmentedContentItem
 import app.fuel.ui.components.SegmentedFooterAction
 import app.fuel.ui.components.SegmentedGroup
 import app.fuel.ui.components.SegmentedItem
@@ -487,7 +486,7 @@ private fun PlanLineRow(
     } else {
         stringResource(R.string.fueling_quantity, SessionFormat.number(line.quantity, 2))
     }
-    SegmentedContentItem(
+    SegmentedItem(
         position = position,
         leading = { ProductIconBadge(line.snapshot, size = FuelDimens.nutrientBadgeSmall) },
         trailing = {
@@ -501,31 +500,29 @@ private fun PlanLineRow(
             )
         }
     ) {
-        Column {
-            Text(line.snapshot.name, style = MaterialTheme.typography.titleSmall)
-            // Ticket 029, CA4 : un modèle dans le plan (ancien plan) est signalé, sans bloquer.
-            if (isModel) {
-                Text(
-                    stringResource(R.string.fueling_model_line_warning),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.error
-                )
-            }
-            // Ticket 027, CA1 : valeurs par unité (deux produits de même nom restent distinguables), puis total.
+        Text(line.snapshot.name, style = MaterialTheme.typography.titleSmall)
+        // Ticket 029, CA4 : un modèle dans le plan (ancien plan) est signalé, sans bloquer.
+        if (isModel) {
             Text(
-                productSummary(line.snapshot),
+                stringResource(R.string.fueling_model_line_warning),
                 style = MaterialTheme.typography.bodyMedium,
-                color = palette.onSurfaceVariant
-            )
-            Text(
-                stringResource(
-                    R.string.fueling_line_values,
-                    SessionFormat.number(line.snapshot.carbsG * line.quantity)
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.onSurfaceVariant
+                color = palette.error
             )
         }
+        // Ticket 027, CA1 : valeurs par unité (deux produits de même nom restent distinguables), puis total.
+        Text(
+            productSummary(line.snapshot),
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.onSurfaceVariant
+        )
+        Text(
+            stringResource(
+                R.string.fueling_line_values,
+                SessionFormat.number(line.snapshot.carbsG * line.quantity)
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.onSurfaceVariant
+        )
     }
 }
 

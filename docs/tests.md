@@ -2335,3 +2335,28 @@ Tests retirés ou réécrits (raison vérifiée) : les tests du bouton « Nouvel
 - S25 : ombre de la pilule en clair (`#F1F2EE` sur `#F4F5F0`, Robolectric ne dessine pas l'ombre : sur les captures la pilule se distingue à peine), zone de gestes, retour système, fluidité. Accord du porteur à noter dans la fiche.
 - Élément de liste racine amené au plus juste (`performScrollTo`, accessibilité) : il peut finir sous la barre ; sans effet au doigt (hypothèse de la fiche, acceptée).
 - Intégration du 058 (`FloatingBottomAction` dans l'emplacement `bottomBar` de `SubScreen`) : `FloatingBottomAction` applique `navigationBars ∪ ime` alors que `MainScaffold` consomme déjà les encarts et que le contenu de `SubScreen` applique `imePadding` : à vérifier au ticket qui les branche (double marge clavier possible).
+
+## 58. Composer le ravito en direction J (066) — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `bccf9cd` de `feature/066-composer-le-ravito` (relue contre la branche du 065, qu'elle intègre). Stratégie : modèle pur `FuelingGaugeModel` relu contre le moteur (`GaugeStatus`, `gaugeDecimals`, cible 0, `BY_THIRST`) ; écran sur un petit téléphone (360 × 640 dp), graphisme natif (mesure réelle de Google Sans Flex), plan chargé (nom de produit très long, 4 500 mL de boisson, au-dessus de la cible, avertissements) ; police de 100 à 200 % par `LocalDensity`.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-066-1 | Phrase d'état : manque, de trop, dans la cible, décimales M5, cible arrondie, plan vide, soif, écart trop petit, épinglage selon la police | `FuelingGaugeModelTest` (dév.) | OK |
+| Q-066-2 | Plan vide : `EmptyState` et « Manque 90 g » ; « + » ⇒ jauges à jour ; jauges et bouton visibles après défilement ; 200 % en lignes ; avertissements sous le plan + rappel | `FuelingJScreenTest` (dév.) | OK |
+| Q-066-3 | Libellé renommé `fueling_plan_empty` ⇒ `fueling_j_plan_empty` | `FuelingScreenTest` | OK |
+| QA-066-01 | 100, 110, 130 % sur 360 dp : aucun texte coupé, tronqué ni débordant | `FuelingJQaTest` (QA) | OK |
+| QA-066-01b | 200 % sur 360 dp : idem | `FuelingJQaTest` (QA, ignoré) | **KO : BUG-120** (noms coupés dans la bibliothèque) et BUG-119 |
+| QA-066-02 | Toutes les cibles cliquables ≥ 48 × 48 dp à 100 % (taille de mise en page, non rognée) | `FuelingJQaTest` (QA) | OK |
+| QA-066-02b | Idem à 200 % | `FuelingJQaTest` (QA, ignoré) | **KO : BUG-119** (« + » du bidon à 16 dp) |
+| QA-066-03 | Eau au-dessus : description « Au-dessus de la cible » + « … de trop », phrase affichée (CA1, CA3) | `FuelingJQaTest` (QA) | OK |
+| QA-066-04 | Jauges épinglées sur 360 × 640 dp : place laissée au plan ≥ 130 dp (une ligne) — mesuré 250 dp à 100 %, 219 dp à 110 % | `FuelingJQaTest` (QA) | OK |
+| QA-066-05 | Retour **système** avec un plan non enregistré ⇒ confirmation, l'écran reste (CA7) ; flèche : `FuelingResetQaTest` | `FuelingJQaTest` (QA) | OK |
+| Q-066-4 | Remarque de la QA du 056 (sens des couleurs des jauges) | lecture, captures | corrigée |
+| Q-066-5 | Doublon du kit avec le 073 (ligne à contenu libre) | lecture, fusion d'essai | unifié en QA (surcharge `SegmentedItem` du 073 reprise à l'identique) |
+| Q-066-6 | QA-NS04 instable en suite complète | requête Room ralentie de 400 ms : échec reproduit ; test corrigé (attente de la sélection) | corrigé (test fautif) |
+| Q-066-7 | Garde-fou 061, lint, suite complète | Gradle | voir fiche |
+
+### 58.1 Non vérifié, à suivre
+- S25 : délai réel « + » ⇒ jauges (< 300 ms), appui long, état vert « Dans la cible » (absent des captures), jauges épinglées pendant le défilement et avec le clavier (dialogue du nom d'un modèle), séparation visuelle entre jauges épinglées et contenu défilant.
+- Réactiver QA-066-01b et QA-066-02b après BUG-119 et BUG-120.

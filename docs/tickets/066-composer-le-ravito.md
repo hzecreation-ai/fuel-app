@@ -64,3 +64,36 @@ Constat sur le thème J (PR #69), écran Ravito actuel, à traiter dans ce ticke
 ### Points de vigilance
 - Captures : pas d'état « tout dans la cible » (la proposition à partir de deux favoris sans sodium reste sous la cible) ; l'état vert est couvert par `FuelingGaugeModelTest` et sera à voir sur le S25.
 - `NavigationShellQaTest` (filtre de l'Historique, hors périmètre) a échoué 2 fois sur 3 dans la suite complète, jamais seul, puis la suite est passée en entier : test instable à surveiller par la QA.
+
+## Revue + QA (02/12/2026)
+Une seule passe (revue de code et QA), tête `bccf9cd` de `feature/066-composer-le-ravito`, relue contre `origin/feature/065-resultat-et-detail-du-calcul` (seul le 066). Détail des cas : `docs/tests.md` §58.
+
+### Verdict
+**Conforme sous réserve de BUG-119** (majeure, à corriger avant le merge : « + » du compteur écrasé à 16 dp à 200 % pour une boisson) ; BUG-120 (mineure, mot coupé dans la bibliothèque à 200 %, défaut du kit) peut suivre à part. Le reste des critères est vérifié (CA2 en temps réel et la vérification visuelle restent pour le S25).
+
+### Revue
+- **Périmètre** : `FuelingScreens.kt`, nouveau `FuelingGaugeModel.kt` (modèle pur demandé par la fiche), `strings_fueling_j.xml`, une chaîne retirée de `strings_fueling.xml` ; kit : `SubScreen(header)` et la ligne à contenu libre. Aucun ViewModel, moteur ni donnée touché. Aucune valeur visuelle en dur dans `feature/fueling` (garde-fou 061 vert).
+- **`FuelingGaugeModel`** : l'état vient du `GaugeStatus` du moteur, aucune tolérance nouvelle ; l'écart est calculé entre les valeurs affichées (décimales de `gaugeDecimals`, cible arrondie) ; « Bois selon ta soif » pour `BY_THIRST` (BUG-082) en état neutre ; cible 0 (moteur : prévu > 0 ⇒ `ABOVE`) ⇒ écart nul ⇒ « Au-dessus de la cible » sans chiffre. Les phrases parlent du **plan** face à la cible, jamais de ce que le sportif a consommé : conforme à « prescrire, pas contrôler ».
+- **Remarque de la QA du 056 (couleurs des états)** : **corrigée** — plus de `colorScheme.tertiary` / `primary` dans l'écran ; « Sous la cible » en `belowTarget` (jaune), « Dans la cible » en `inTarget`, « Au-dessus » en `error`, via `ShapeGauge` (vérifié dans `NutrientKitModel` et sur les captures).
+- **Comportements conservés** : confirmations (dépassements, horaires, quitter sans enregistrer), « Horaires des prises » après enregistrement, BUG-031 (lien « Mettre à jour le plan… » masqué si l'enregistrement est impossible, au lieu d'un bouton grisé : équivalent), 029, 046, 050, modèles. Un seul libellé renommé (`fueling_plan_empty`), tests mis à jour ; aucun test retiré.
+- **Doublon du kit avec le 073 (PR #80)** : le 066 ajoutait `SegmentedContentItem`, le 073 ajoute une surcharge `SegmentedItem(position, …, selected, enabled, content: ColumnScope.() -> Unit)` qui fait la même chose avec en plus `selected`. **Unifié en QA** : le 066 reprend **à l'identique** (code et commentaire) la surcharge du 073 et supprime `SegmentedContentItem` ; la ligne du plan l'appelle. À la fusion des deux PR, garder cette surcharge (une seule copie) ; contrôlé par une fusion d'essai (voir §58).
+- **Hypothèses** : (1) jauges qui défilent dès 115 % — acceptée : à 110 % sur un 360 × 640 dp il reste 219 dp au plan sous les jauges épinglées (250 dp à 100 %), mesuré par QA-066-04 ; (2) « chargement puis retour » = le bouton revient — acceptée (§4, parcours inchangés) ; (3) plan vide « Manque 90 g » en gris — acceptée (la jauge `Empty` dit que rien n'est prévu, la phrase dit quoi viser) ; (4) type retiré de la ligne du plan — acceptée (forme de la pastille + nom + valeurs ; le type reste dans la bibliothèque) ; (5) compteur sous le nom quand la place manque — acceptée, mais voir BUG-119 à 200 %.
+- **Remarque (non bloquante)** : les jauges épinglées n'ont pas de séparation avec le contenu qui défile dessous (bord net, même fond) ; à juger sur le S25.
+
+### QA — critères
+| CA | Résultat |
+|---|---|
+| CA1 valeur, cible, icône, phrase | OK (`FuelingGaugeModelTest`, `FuelingJScreenTest`, QA-066-03, captures) |
+| CA2 jauges à jour < 300 ms | OK fonctionnellement (`FuelingJScreenTest`), recalcul ≤ 100 ms (`FuelingRecalculationPerformanceTest`) ; **délai réel à mesurer sur le S25** |
+| CA3 débordement + flèche vers le haut | OK (kit `ShapeGauge`, captures « dessus », QA-066-03 : mot d'état + « … de trop ») |
+| CA4 « − » / « + » 48 dp, descriptions conservées | OK à 100 % (QA-066-02) ; **KO à 200 % : BUG-119** |
+| CA5 200 % : jauges en lignes, aucune valeur tronquée | Jauges en lignes OK ; **KO : BUG-119** (compteur) et **BUG-120** (nom coupé dans la bibliothèque) ; 100, 110, 130 % OK (QA-066-01) |
+| CA6 plan vide, proposition, 046, 050, modèles, 029 | OK (tests existants verts, `FuelingScreenTest` mis à jour) |
+| CA7 retour protégé | OK (flèche : `FuelingResetQaTest` ; retour système : QA-066-05) |
+
+### Corrigé en QA
+- Doublon `SegmentedContentItem` / surcharge du 073 (voir ci-dessus).
+- Test instable `NavigationShellQaTest` QA-NS04 (062) : **le test était fautif**. Après l'appui sur « 1 an », la puce n'apparaît sélectionnée qu'à la réponse de la requête Room (`HistoryViewModel` : `filters` → `flatMapLatest` → `history(…)` → `HistoryUi.filters`), sur un fil d'arrière-plan que `waitForIdle` n'attend pas ; machine chargée (suite complète) ⇒ la vérification immédiate échoue. Reproduit à coup sûr en ralentissant la requête de 400 ms (échec à la ligne 161), puis corrigé : le test **attend** la sélection (10 s max) ; les vérifications au retour sur l'onglet restent immédiates (état gardé par le ViewModel). Passe avec la requête ralentie. Côté appli, la puce suit la requête et non le toucher (latence de quelques ms sur un téléphone) : pas fiché.
+
+### Reste à vérifier sur le S25
+CA2 (300 ms au doigt, appui long sur « + »), débordement et flèche en vrai, état vert « Dans la cible », jauges épinglées pendant le défilement et clavier (nom d'un modèle), police 200 % après BUG-119, accord du porteur.
