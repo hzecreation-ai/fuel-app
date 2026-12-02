@@ -161,20 +161,6 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
     /** Fin de séance : prises `PENDING` / `FIRED` → `MISSED` ; retourne leur nombre. */
     suspend fun markMissed(sessionId: Long): Int = dao.markMissed(sessionId)
 
-<<<<<<< HEAD
-    /** Prise ajoutée à la main, comptée directement dans le réalisé (statut `TAKEN`). */
-    suspend fun addManualIntake(sessionId: Long, intake: ScheduledIntakeEntity): Long = dao.insertIntakes(
-        listOf(
-            intake.copy(
-                id = 0,
-                sessionId = sessionId,
-                sessionItemId = null,
-                status = IntakeStatus.TAKEN,
-                actedAt = intake.actedAt ?: clock()
-            )
-        )
-    ).single()
-
     /**
      * Enregistre le ressenti (création ou remplacement). [SessionUpdateResult.NOT_FOUND] : la séance n'existe plus
      * (supprimée entre la lecture et l'écriture, clé étrangère refusée), rien n'est écrit ; sinon
@@ -186,9 +172,6 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
     } catch (_: SQLiteConstraintException) {
         SessionUpdateResult.NOT_FOUND
     }
-=======
-    suspend fun saveFeedback(feedback: FeedbackEntity) = dao.upsertFeedback(feedback)
->>>>>>> origin/feature/089-menage-code-mort
 
     suspend fun deleteFeedback(sessionId: Long) = dao.deleteFeedback(sessionId)
 
