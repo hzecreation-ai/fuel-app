@@ -16,7 +16,7 @@
   .dk .amb{fill:#FFB870;color:#FFB870}.dk .ambC{fill:#3A2410}.dk .onAmb{fill:#2B1700;color:#2B1700}
   .out{fill:#737A82}
   .ed{fill:#181C20}
-  .gd{fill:#2A3037;stroke:#A0A8B0;stroke-width:1.5;stroke-dasharray:3.5 2.6}
+  .gd{fill:#1E2329}
   .z2{fill:#93B034}.z3{fill:#C8F03C}.z5{fill:#FF7A6E}
 </style>
 <defs>
@@ -166,16 +166,15 @@
   <path class="cell" d="M36 268H50A8 8 0 0 1 58 276V312A8 8 0 0 1 50 320H36A22 22 0 0 1 14 298V290A22 22 0 0 1 36 268Z"/>
   <rect x="62" y="268" width="44" height="52" rx="8" class="ton"/>
   <rect x="110" y="268" width="44" height="52" rx="8" class="ton"/>
-  <rect x="111" y="269" width="42" height="50" rx="7" fill="none" stroke="#C8F03C" stroke-width="2"/>
   <rect x="158" y="268" width="44" height="52" rx="8" class="ton"/>
   <rect x="206" y="268" width="44" height="52" rx="8" class="ton"/>
   <rect x="254" y="268" width="44" height="52" rx="22" class="ac"/>
   <path class="ton" d="M310 268H324A22 22 0 0 1 346 290V298A22 22 0 0 1 324 320H310A8 8 0 0 1 302 312V276A8 8 0 0 1 310 268Z"/>
   <g font-size="14" text-anchor="middle" class="m">
-    <text x="36" y="285" class="t2">L</text><text x="84" y="285" class="ton2">M</text><text x="132" y="285" class="ton2">M</text><text x="180" y="285" class="ton2">J</text><text x="228" y="285" class="ton2">V</text><text x="276" y="285" class="onAc">S</text><text x="324" y="285" class="ton2">D</text>
+    <text x="36" y="285" class="t2">L</text><text x="84" y="285" class="ton2">M</text><text x="132" y="285" class="acTx">M</text><text x="180" y="285" class="ton2">J</text><text x="228" y="285" class="ton2">V</text><text x="276" y="285" class="onAc">S</text><text x="324" y="285" class="ton2">D</text>
   </g>
   <g font-size="20" text-anchor="middle" class="num">
-    <text x="36" y="307" class="tx">30</text><text x="84" y="307" class="onTon">1</text><text x="132" y="307" class="onTon">2</text><text x="180" y="307" class="onTon">3</text><text x="228" y="307" class="onTon">4</text><text x="276" y="307" class="onAc">5</text><text x="324" y="307" class="onTon">6</text>
+    <text x="36" y="307" class="tx">30</text><text x="84" y="307" class="onTon">1</text><text x="132" y="307" class="acTx">2</text><text x="180" y="307" class="onTon">3</text><text x="228" y="307" class="onTon">4</text><text x="276" y="307" class="onAc">5</text><text x="324" y="307" class="onTon">6</text>
   </g>
   <circle cx="84" cy="314" r="2.5" class="tonTx"/><circle cx="132" cy="314" r="2.5" class="tonTx"/><circle cx="180" cy="314" r="2.5" class="tonTx"/><circle cx="228" cy="314" r="2.5" class="tonTx"/><circle cx="324" cy="314" r="2.5" class="tonTx"/>
   <text x="20" y="357" font-size="16" class="tx b">Samedi 5 décembre</text>
@@ -240,41 +239,41 @@
     <circle cx="84" cy="318" r="17" fill="#B4C0FF"/><use xlink:href="#i-bike" x="74" y="308" width="20" height="20" style="color:#0A0C0F"/>
     <rect x="109" y="293" width="46" height="50" rx="14" fill="#36451A" stroke="#F5F7F5" stroke-width="2"/>
     <circle cx="132" cy="318" r="17" fill="#FFB870"/><use xlink:href="#i-bike" x="122" y="308" width="20" height="20" style="color:#2B1700"/>
-    <circle cx="132" cy="318" r="20" fill="none" stroke="#C8F03C" stroke-width="2"/>
+    <rect x="125" y="338" width="14" height="3" rx="1.5" fill="#C8F03C"/>
     <circle cx="145" cy="305" r="4.5" fill="#F5F7F5" stroke="#36451A" stroke-width="2"/>
     <circle cx="180" cy="318" r="17" fill="#5BE38A"/><use xlink:href="#i-run" x="170" y="308" width="20" height="20" style="color:#0A0C0F"/>
     <circle cx="228" cy="318" r="17" fill="#5BE38A"/><use xlink:href="#i-bike" x="218" y="308" width="20" height="20" style="color:#0A0C0F"/>
     <circle cx="241" cy="305" r="4.5" fill="#F5F7F5" stroke="#0A0C0F" stroke-width="2"/>
     <circle cx="276" cy="318" r="17" class="ed"/><text x="276" y="325" class="tx">5</text>
-    <circle cx="324" cy="318" r="17" class="gd"/><use xlink:href="#i-bike" x="314" y="308" width="20" height="20" class="tx"/>
+    <circle cx="324" cy="318" r="17" class="gd"/><use xlink:href="#i-bike" x="314" y="308" width="20" height="20" class="t2"/>
     <!-- rangée 2 -->
     <circle cx="36" cy="370" r="17" class="ed"/><text x="36" y="377" class="tx">7</text>
-    <circle cx="84" cy="370" r="17" class="gd"/><use xlink:href="#i-bike" x="74" y="360" width="20" height="20" class="tx"/>
+    <circle cx="84" cy="370" r="17" class="gd"/><use xlink:href="#i-bike" x="74" y="360" width="20" height="20" class="t2"/>
     <circle cx="132" cy="370" r="17" class="ed"/><text x="132" y="377" class="tx">9</text>
-    <circle cx="180" cy="370" r="17" class="gd"/><use xlink:href="#i-run" x="170" y="360" width="20" height="20" class="tx"/>
+    <circle cx="180" cy="370" r="17" class="gd"/><use xlink:href="#i-run" x="170" y="360" width="20" height="20" class="t2"/>
     <circle cx="228" cy="370" r="17" class="ed"/><text x="228" y="377" class="tx">11</text>
     <circle cx="276" cy="370" r="17" fill="#FFB870"/><use xlink:href="#i-bike" x="266" y="360" width="20" height="20" style="color:#2B1700"/>
-    <circle cx="324" cy="370" r="17" class="gd"/><use xlink:href="#i-trail" x="314" y="360" width="20" height="20" class="tx"/>
+    <circle cx="324" cy="370" r="17" class="gd"/><use xlink:href="#i-trail" x="314" y="360" width="20" height="20" class="t2"/>
     <!-- rangée 3 -->
     <circle cx="36" cy="422" r="17" class="ed"/><text x="36" y="429" class="tx">14</text>
-    <circle cx="84" cy="422" r="17" class="gd"/><use xlink:href="#i-bike" x="74" y="412" width="20" height="20" class="tx"/>
+    <circle cx="84" cy="422" r="17" class="gd"/><use xlink:href="#i-bike" x="74" y="412" width="20" height="20" class="t2"/>
     <circle cx="132" cy="422" r="17" class="ed"/><text x="132" y="429" class="tx">16</text>
-    <circle cx="180" cy="422" r="17" class="gd"/><use xlink:href="#i-bike" x="170" y="412" width="20" height="20" class="tx"/>
+    <circle cx="180" cy="422" r="17" class="gd"/><use xlink:href="#i-bike" x="170" y="412" width="20" height="20" class="t2"/>
     <circle cx="193" cy="409" r="4.5" fill="#F5F7F5" stroke="#0A0C0F" stroke-width="2"/>
     <circle cx="228" cy="422" r="17" class="ed"/><text x="228" y="429" class="tx">18</text>
-    <circle cx="276" cy="422" r="17" class="gd"/><use xlink:href="#i-run" x="266" y="412" width="20" height="20" class="tx"/>
+    <circle cx="276" cy="422" r="17" class="gd"/><use xlink:href="#i-run" x="266" y="412" width="20" height="20" class="t2"/>
     <circle cx="324" cy="422" r="17" fill="#5BE38A"/><use xlink:href="#i-trail" x="314" y="412" width="20" height="20" style="color:#0A0C0F"/>
     <!-- rangée 4 -->
     <circle cx="36" cy="474" r="17" class="ed"/><text x="36" y="481" class="tx">21</text>
-    <circle cx="84" cy="474" r="17" class="gd"/><use xlink:href="#i-bike" x="74" y="464" width="20" height="20" class="tx"/>
+    <circle cx="84" cy="474" r="17" class="gd"/><use xlink:href="#i-bike" x="74" y="464" width="20" height="20" class="t2"/>
     <circle cx="132" cy="474" r="17" class="ed"/><text x="132" y="481" class="tx">23</text>
     <circle cx="180" cy="474" r="17" class="ed"/><text x="180" y="481" class="tx">24</text>
     <circle cx="228" cy="474" r="17" class="ed"/><text x="228" y="481" class="tx">25</text>
-    <circle cx="276" cy="474" r="17" class="gd"/><use xlink:href="#i-bike" x="266" y="464" width="20" height="20" class="tx"/>
-    <circle cx="324" cy="474" r="17" class="gd"/><use xlink:href="#i-run" x="314" y="464" width="20" height="20" class="tx"/>
+    <circle cx="276" cy="474" r="17" class="gd"/><use xlink:href="#i-bike" x="266" y="464" width="20" height="20" class="t2"/>
+    <circle cx="324" cy="474" r="17" class="gd"/><use xlink:href="#i-run" x="314" y="464" width="20" height="20" class="t2"/>
     <!-- rangée 5 -->
     <circle cx="36" cy="526" r="17" class="ed"/><text x="36" y="533" class="tx">28</text>
-    <circle cx="84" cy="526" r="17" class="gd"/><use xlink:href="#i-bike" x="74" y="516" width="20" height="20" class="tx"/>
+    <circle cx="84" cy="526" r="17" class="gd"/><use xlink:href="#i-bike" x="74" y="516" width="20" height="20" class="t2"/>
     <circle cx="132" cy="526" r="17" class="ed"/><text x="132" y="533" class="tx">30</text>
     <circle cx="180" cy="526" r="17" class="ed"/><text x="180" y="533" class="tx">31</text>
     <text x="228" y="533" class="out">1</text><text x="276" y="533" class="out">2</text><text x="324" y="533" class="out">3</text>
@@ -284,7 +283,7 @@
     <circle cx="27" cy="573" r="7" fill="#5BE38A"/><text x="40" y="578">Prête</text>
     <circle cx="101" cy="573" r="7" fill="#FFB870"/><text x="114" y="578">À composer</text>
     <circle cx="211" cy="573" r="7" fill="#B4C0FF"/><text x="224" y="578">Terminée</text>
-    <circle cx="27" cy="595" r="7" class="gd"/><text x="40" y="600">Pas encore planifiée</text>
+    <circle cx="27" cy="595" r="7" class="gd"/><circle cx="27" cy="595" r="2.5" fill="#A0A8B0"/><text x="40" y="600">Pas encore planifiée</text>
     <circle cx="204" cy="595" r="4.5" fill="#F5F7F5"/><text x="214" y="600">Plusieurs séances</text>
   </g>
   <!-- séances du jour choisi, sous la grille -->
@@ -322,38 +321,38 @@
       <text x="36" y="325" class="out">30</text>
       <circle cx="84" cy="318" r="17" fill="#B4C0FF"/><use xlink:href="#i-bike" x="74" y="308" width="20" height="20" style="color:#0A0C0F"/>
       <circle cx="132" cy="318" r="17" fill="#FFB870"/><use xlink:href="#i-bike" x="122" y="308" width="20" height="20" style="color:#2B1700"/>
-      <circle cx="132" cy="318" r="20" fill="none" stroke="#C8F03C" stroke-width="2"/>
+      <rect x="125" y="338" width="14" height="3" rx="1.5" fill="#C8F03C"/>
       <circle cx="145" cy="305" r="4.5" fill="#F5F7F5" stroke="#0A0C0F" stroke-width="2"/>
       <circle cx="180" cy="318" r="17" fill="#5BE38A"/><use xlink:href="#i-run" x="170" y="308" width="20" height="20" style="color:#0A0C0F"/>
       <rect x="205" y="293" width="46" height="50" rx="14" fill="#36451A" stroke="#F5F7F5" stroke-width="2"/>
       <circle cx="228" cy="318" r="17" fill="#5BE38A"/><use xlink:href="#i-bike" x="218" y="308" width="20" height="20" style="color:#0A0C0F"/>
       <circle cx="241" cy="305" r="4.5" fill="#F5F7F5" stroke="#36451A" stroke-width="2"/>
       <circle cx="276" cy="318" r="17" class="ed"/><text x="276" y="325" class="tx">5</text>
-      <circle cx="324" cy="318" r="17" class="gd"/><use xlink:href="#i-bike" x="314" y="308" width="20" height="20" class="tx"/>
+      <circle cx="324" cy="318" r="17" class="gd"/><use xlink:href="#i-bike" x="314" y="308" width="20" height="20" class="t2"/>
       <circle cx="36" cy="370" r="17" class="ed"/><text x="36" y="377" class="tx">7</text>
-      <circle cx="84" cy="370" r="17" class="gd"/><use xlink:href="#i-bike" x="74" y="360" width="20" height="20" class="tx"/>
+      <circle cx="84" cy="370" r="17" class="gd"/><use xlink:href="#i-bike" x="74" y="360" width="20" height="20" class="t2"/>
       <circle cx="132" cy="370" r="17" class="ed"/><text x="132" y="377" class="tx">9</text>
-      <circle cx="180" cy="370" r="17" class="gd"/><use xlink:href="#i-run" x="170" y="360" width="20" height="20" class="tx"/>
+      <circle cx="180" cy="370" r="17" class="gd"/><use xlink:href="#i-run" x="170" y="360" width="20" height="20" class="t2"/>
       <circle cx="228" cy="370" r="17" class="ed"/><text x="228" y="377" class="tx">11</text>
       <circle cx="276" cy="370" r="17" fill="#FFB870"/><use xlink:href="#i-bike" x="266" y="360" width="20" height="20" style="color:#2B1700"/>
-      <circle cx="324" cy="370" r="17" class="gd"/><use xlink:href="#i-trail" x="314" y="360" width="20" height="20" class="tx"/>
+      <circle cx="324" cy="370" r="17" class="gd"/><use xlink:href="#i-trail" x="314" y="360" width="20" height="20" class="t2"/>
       <circle cx="36" cy="422" r="17" class="ed"/><text x="36" y="429" class="tx">14</text>
-      <circle cx="84" cy="422" r="17" class="gd"/><use xlink:href="#i-bike" x="74" y="412" width="20" height="20" class="tx"/>
+      <circle cx="84" cy="422" r="17" class="gd"/><use xlink:href="#i-bike" x="74" y="412" width="20" height="20" class="t2"/>
       <circle cx="132" cy="422" r="17" class="ed"/><text x="132" y="429" class="tx">16</text>
-      <circle cx="180" cy="422" r="17" class="gd"/><use xlink:href="#i-bike" x="170" y="412" width="20" height="20" class="tx"/>
+      <circle cx="180" cy="422" r="17" class="gd"/><use xlink:href="#i-bike" x="170" y="412" width="20" height="20" class="t2"/>
       <circle cx="193" cy="409" r="4.5" fill="#F5F7F5" stroke="#0A0C0F" stroke-width="2"/>
       <circle cx="228" cy="422" r="17" class="ed"/><text x="228" y="429" class="tx">18</text>
-      <circle cx="276" cy="422" r="17" class="gd"/><use xlink:href="#i-run" x="266" y="412" width="20" height="20" class="tx"/>
+      <circle cx="276" cy="422" r="17" class="gd"/><use xlink:href="#i-run" x="266" y="412" width="20" height="20" class="t2"/>
       <circle cx="324" cy="422" r="17" fill="#5BE38A"/><use xlink:href="#i-trail" x="314" y="412" width="20" height="20" style="color:#0A0C0F"/>
       <circle cx="36" cy="474" r="17" class="ed"/><text x="36" y="481" class="tx">21</text>
-      <circle cx="84" cy="474" r="17" class="gd"/><use xlink:href="#i-bike" x="74" y="464" width="20" height="20" class="tx"/>
+      <circle cx="84" cy="474" r="17" class="gd"/><use xlink:href="#i-bike" x="74" y="464" width="20" height="20" class="t2"/>
       <circle cx="132" cy="474" r="17" class="ed"/><text x="132" y="481" class="tx">23</text>
       <circle cx="180" cy="474" r="17" class="ed"/><text x="180" y="481" class="tx">24</text>
       <circle cx="228" cy="474" r="17" class="ed"/><text x="228" y="481" class="tx">25</text>
-      <circle cx="276" cy="474" r="17" class="gd"/><use xlink:href="#i-bike" x="266" y="464" width="20" height="20" class="tx"/>
-      <circle cx="324" cy="474" r="17" class="gd"/><use xlink:href="#i-run" x="314" y="464" width="20" height="20" class="tx"/>
+      <circle cx="276" cy="474" r="17" class="gd"/><use xlink:href="#i-bike" x="266" y="464" width="20" height="20" class="t2"/>
+      <circle cx="324" cy="474" r="17" class="gd"/><use xlink:href="#i-run" x="314" y="464" width="20" height="20" class="t2"/>
       <circle cx="36" cy="526" r="17" class="ed"/><text x="36" y="533" class="tx">28</text>
-      <circle cx="84" cy="526" r="17" class="gd"/><use xlink:href="#i-bike" x="74" y="516" width="20" height="20" class="tx"/>
+      <circle cx="84" cy="526" r="17" class="gd"/><use xlink:href="#i-bike" x="74" y="516" width="20" height="20" class="t2"/>
       <circle cx="132" cy="526" r="17" class="ed"/><text x="132" y="533" class="tx">30</text>
       <circle cx="180" cy="526" r="17" class="ed"/><text x="180" y="533" class="tx">31</text>
       <text x="228" y="533" class="out">1</text><text x="276" y="533" class="out">2</text><text x="324" y="533" class="out">3</text>
@@ -362,7 +361,7 @@
       <circle cx="27" cy="573" r="7" fill="#5BE38A"/><text x="40" y="578">Prête</text>
       <circle cx="101" cy="573" r="7" fill="#FFB870"/><text x="114" y="578">À composer</text>
       <circle cx="211" cy="573" r="7" fill="#B4C0FF"/><text x="224" y="578">Terminée</text>
-      <circle cx="27" cy="595" r="7" class="gd"/><text x="40" y="600">Pas encore planifiée</text>
+      <circle cx="27" cy="595" r="7" class="gd"/><circle cx="27" cy="595" r="2.5" fill="#A0A8B0"/><text x="40" y="600">Pas encore planifiée</text>
       <circle cx="204" cy="595" r="4.5" fill="#F5F7F5"/><text x="214" y="600">Plusieurs séances</text>
     </g>
   </g>
@@ -497,6 +496,6 @@
   <text x="1380" y="904" text-anchor="middle">4 · Calendrier — vendredi 4 touché</text>
   <text x="1770" y="904" text-anchor="middle">5 · Détail d'une séance Intervals.icu</text>
 </g>
-<text x="30" y="928" font-size="13" fill="#3A4048">Sombre, police 100 %. Disque = séance (icône du sport, couleur = état, redite en mot ou en icône dans les séances du jour) ; point = plusieurs séances ; anneau citron = aujourd'hui ; case encadrée = jour choisi. Règles et critères : 082-accueil-calendrier.md.</text>
-<text x="1950" y="928" font-size="12" text-anchor="end" fill="#8A9098">v1</text>
+<text x="30" y="928" font-size="13" fill="#3A4048">Sombre, police 100 %. Disque = séance (icône du sport, couleur = état, redite en mot ou en icône dans les séances du jour) ; point = plusieurs séances ; trait citron = aujourd'hui ; cadre = jour choisi (un seul jour à la fois). Règles et critères : 082-accueil-calendrier.md.</text>
+<text x="1950" y="928" font-size="12" text-anchor="end" fill="#8A9098">v2</text>
 </svg>
