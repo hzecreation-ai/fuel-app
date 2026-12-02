@@ -54,7 +54,7 @@ Nouveaux dans `res/values/strings_timeline_j.xml` (`timeline_add`, `timeline_lis
 
 ### Hypothèses et points à suivre
 - **Hauteur « 120 dp »** (§2) : la frise garde les deux rangées de badges et les deux lignes d'heures du 030 (heure réelle exigée par les tests) ; elle fait environ 150 dp sans rangée décalée, plus avec la ligne de boisson. Les seuils du 030 priment (fiche, « Tests existants impactés »).
-- **Phrase de boisson** : « Eau : » comme la maquette, même pour une boisson sucrée (la ligne est celle de l'eau, forme en arche) ; le rythme des gorgées suit dans la même phrase.
+- **Phrase de boisson** : « Eau : » seulement pour des bidons d'eau plate, « Boisson : » sinon (BUG-131, corrigé).
 - **Tiges ambre** : l'ambre reste réservé aux prises (tiges et badges uniquement).
 - **Rangée à 100-130 %** : si la place manque, le choix Frise / Liste passe sur deux rangées (comportement du `ChoiceGroup`) plutôt que de rogner « Ajouter ».
 - Test « Ajouter » en configuration par défaut (`w320dp-h470dp`) : piège Robolectric du dialogue à champ (docs/tests.md §59.1).

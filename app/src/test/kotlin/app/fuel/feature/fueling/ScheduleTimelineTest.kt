@@ -215,4 +215,17 @@ class ScheduleTimelineTest {
         // La liste choisie reste la liste, quelle que soit la police.
         listOf(1f, 2f).forEach { assertEquals(ScheduleView.LIST, ScheduleViewRules.shownView(ScheduleView.LIST, it)) }
     }
+
+    @Test
+    fun `only plain water drinks are told as water (BUG-131)`() {
+        fun drink(carbs: Double, sodium: Double, ml: Double = 500.0) = PlanLine(FuelItem("d", carbs, sodium, ml), 2.0)
+        // Eau plate : 0 g, sodium ≤ 50 mg/L (eau minérale peu salée comprise).
+        assertTrue(ScheduleTimeline.drinkIsPlainWater(listOf(drink(0.0, 0.0))))
+        assertTrue(ScheduleTimeline.drinkIsPlainWater(listOf(drink(0.0, 25.0))))
+        // Boisson sucrée, eau salée, ou mélange eau + boisson : pas « Eau ».
+        assertFalse(ScheduleTimeline.drinkIsPlainWater(listOf(drink(30.0, 250.0))))
+        assertFalse(ScheduleTimeline.drinkIsPlainWater(listOf(drink(0.0, 26.0))))
+        assertFalse(ScheduleTimeline.drinkIsPlainWater(listOf(drink(0.0, 0.0), drink(30.0, 0.0))))
+        assertFalse(ScheduleTimeline.drinkIsPlainWater(emptyList()))
+    }
 }

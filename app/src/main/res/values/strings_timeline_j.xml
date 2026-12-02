@@ -13,5 +13,16 @@
         <item quantity="many">Eau : %1$d flasques, la première finie vers %2$s.</item>
         <item quantity="other">Eau : %1$d flasques, la première finie vers %2$s.</item>
     </plurals>
+    <!-- BUG-131 : boisson sucrée ou salée dans les bidons, « Boisson : » au lieu de « Eau : ». -->
+    <plurals name="timeline_drink_mix_bottles">
+        <item quantity="one">Boisson : %1$d bidon, fini vers %2$s.</item>
+        <item quantity="many">Boisson : %1$d bidons, le premier fini vers %2$s.</item>
+        <item quantity="other">Boisson : %1$d bidons, le premier fini vers %2$s.</item>
+    </plurals>
+    <plurals name="timeline_drink_mix_flasks">
+        <item quantity="one">Boisson : %1$d flasque, finie vers %2$s.</item>
+        <item quantity="many">Boisson : %1$d flasques, la première finie vers %2$s.</item>
+        <item quantity="other">Boisson : %1$d flasques, la première finie vers %2$s.</item>
+    </plurals>
     <string name="timeline_drink_rhythm">Bois ~%1$s mL toutes les %2$s min, en continu.</string>
 </resources>

@@ -272,7 +272,14 @@ private fun DrinkSummary(containers: List<ContainerMilestone>, hydration: Hydrat
     val first = containers.minBy { it.finishAtMinutes }
     Text(
         pluralStringResource(
-            if (cycling) R.plurals.timeline_drink_bottles else R.plurals.timeline_drink_flasks,
+            when {
+                ScheduleTimeline.drinkIsPlainWater(hydration.drinks) ->
+                    if (cycling) R.plurals.timeline_drink_bottles else R.plurals.timeline_drink_flasks
+
+                cycling -> R.plurals.timeline_drink_mix_bottles
+
+                else -> R.plurals.timeline_drink_mix_flasks
+            },
             containers.size,
             containers.size,
             ScheduleFormat.relative(first.finishAtMinutes)

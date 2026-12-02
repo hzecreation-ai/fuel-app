@@ -180,6 +180,13 @@ object ScheduleTimeline {
         return if (ticks.isEmpty()) listOf(TimelineTick(0.0, edge), end) else ticks + end
     }
 
+    /**
+     * Les bidons de la ligne de boisson ne contiennent que de l'eau plate (BUG-131) : toutes les boissons du plan sans
+     * glucides et peu salées (critère [app.fuel.engine.composition.FuelItem.isPlainWater] du ticket 055). Sinon la
+     * phrase dit « Boisson : » et non « Eau : », pour qu'un bidon sucré ne soit pas rempli d'eau plate.
+     */
+    fun drinkIsPlainWater(drinks: List<PlanLine>): Boolean = drinks.isNotEmpty() && drinks.all { it.item.isPlainWater }
+
     /** Repères à ± [windowMinutes] de l'une des prises du point (affichés dans son détail : « + bidon 1 fini »). */
     fun markersNear(
         point: TimelinePoint,

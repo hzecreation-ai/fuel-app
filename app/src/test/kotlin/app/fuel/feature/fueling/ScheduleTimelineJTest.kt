@@ -160,15 +160,13 @@ class ScheduleTimelineJTest {
         }
     }
 
-    @Test
-    fun `the drink line tells the number of bottles and when the first is finished (CA3)`() {
-        val state = TimelineFixtures.state()
+    private fun assertDrinkPhrase(state: ScheduleUiState, plurals: Int) {
         val hydration = state.hydration!!
         show(state)
         val containers = hydration.containers
         assertTrue(containers.size >= 2)
         val phrase = RuntimeEnvironment.getApplication().resources.getQuantityString(
-            R.plurals.timeline_drink_bottles,
+            plurals,
             containers.size,
             containers.size,
             ScheduleFormat.relative(containers.minOf { it.finishAtMinutes })
@@ -179,6 +177,27 @@ class ScheduleTimelineJTest {
             SessionFormat.number(hydration.rhythmMinutes)
         )
         composeRule.onNodeWithText("$phrase $rhythm").performScrollTo().assertIsDisplayed()
+    }
+
+    /** CA3 et BUG-131 : boisson sucrée et salée dans les bidons ⇒ « Boisson : », jamais « Eau : ». */
+    @Test
+    fun `the drink line tells the number of bottles and when the first is finished (CA3)`() {
+        assertDrinkPhrase(TimelineFixtures.state(), R.plurals.timeline_drink_mix_bottles)
+        composeRule.onAllNodes(hasText("Eau : ", substring = true)).assertCountEquals(0)
+    }
+
+    /** BUG-131 : bidons d'eau plate (0 g, ≤ 50 mg/L de sodium) ⇒ « Eau : ». */
+    @Test
+    fun `plain water bottles are told as water`() {
+        val water = PlanItem(
+            "p6",
+            6L,
+            ProductSnapshot("Eau 500 mL", ProductType.DRINK, carbsG = 0.0, sodiumMg = 10.0, volumeMl = 500.0),
+            2.0
+        )
+        val state = with(TimelineFixtures) { state(lines = listOf(gel, caffeine, bar, salt, water)) }
+        assertDrinkPhrase(state, R.plurals.timeline_drink_bottles)
+        composeRule.onAllNodes(hasText("Boisson : ", substring = true)).assertCountEquals(0)
     }
 
     @Test
