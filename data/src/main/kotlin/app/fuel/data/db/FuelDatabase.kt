@@ -81,10 +81,11 @@ abstract class FuelDatabase : RoomDatabase() {
                 .build()
 
         /**
-         * Pré-remplissage des produits génériques à la création de la base (RAV-1 CA2). Public pour la base en mémoire
-         * des tests (`createInMemory`, `src/testFixtures`, ticket 089), qui doit pré-remplir exactement de la même façon.
+         * Pré-remplissage des produits génériques à la création de la base (RAV-1 CA2). `internal` : visible des
+         * `testFixtures` du module (`createInMemory`, ticket 089), qui pré-remplissent exactement de la même façon, mais
+         * pas des autres modules.
          */
-        fun seedCallback(context: Context): Callback = object : Callback() {
+        internal fun seedCallback(context: Context): Callback = object : Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) {
                 BuiltInProducts.insertInto(db, BuiltInProducts.all(context))
             }

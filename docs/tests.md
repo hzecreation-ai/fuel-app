@@ -3080,3 +3080,25 @@ Revue + QA du 02/12/2026, tête `9dcb3b6` de `feature/081-reglage-produits-sur-s
 - Lecture des pastilles au soleil et avec des gants ; police système 200 %.
 
 Suite complète : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug` verte (app 1863 tests, 0 échec, 147 ignorés = captures ; data 164 ; engine 439).
+
+## 81. Ménage du code mort (089) — revue et QA
+
+Revue + QA du 02/12/2026, tête `87e53b7` de `feature/089-menage-code-mort` (PR #125). Aucun écran modifié volontairement. Source : revue de conception du 02/12, §4 et recommandations 6 et 13.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-089-1 | CA1-CA2 : aucun symbole supprimé ne reste (Kotlin, XML, Gradle, ProGuard) ; aucun appel par réflexion ni code généré concerné (Room : `IntakeTotals` n'était qu'un résultat de requête, supprimé avec elle ; rien de `@Serializable`) | grep sur tout le dépôt, `:app:assembleDebug`, `:app:lintDebug` | OK |
+| Q-089-2 | CA3 : une seule source du réalisé (`HistoryModel.recordOf`) ; seules les prises « Pris » comptent, quels que soient les autres statuts (en attente, déclenchée, sautée, manquée), séance terminée, interrompue, en cours ou en pause ; une prise « Pris » sans élément du plan (ancienne prise ajoutée à la main) compte ; rien de pris → zéro | `HistoryModelTest`, `RealizedSingleSourceQaTest` | OK (ajouté en QA) |
+| Q-089-3 | CA3 : correction d'une prise manquée, « tout marquer Pris », `replacePlan` qui garde une prise sans élément : mêmes valeurs qu'avant | `SessionHistoryTest`, `SessionRepositoryTest`, `IntakeStockTest` | OK |
+| Q-089-4 | CA2 : plafond de 5 pastilles et « +N » toujours couverts après le retrait de `preview` (jamais appelée par l'écran) : `fittingCount` (au plus 5, au moins 1) et l'écran (7 produits → 1 à 5 pastilles, somme = 7) | `PlanPreviewTest` (BUG-035), `PlanProductsSettingTest` (plus N) | OK |
+| Q-089-5 | CA2 : conversion des produits (ordre, fusion, quantités, badges) inchangée | `PlanPreviewTest`, `PlanPreviewQaTest` | OK |
+| Q-089-6 | CA2 : conseil « eau plate » — le prédicat déplacé dans les tests reprend les trois mêmes variantes ; l'appli traduit chaque variante par un `when` exhaustif (`ProposalIssueTexts`) | `ProposalPlainWaterAdvice*Test`, `FuelingPlainWaterAdviceTest` | OK |
+| Q-089-7 | Affichage inchangé : « Glucides » du résultat vient de `nutrient_name_carbs` (même texte que l'ancienne `result_carbs`, jamais lue par l'écran) ; `upcoming_title` n'était affichée nulle part ; `CheckRow` du profil rendu à l'identique (couleurs opaques, alpha 1 avant comme après) | `CalculatingScreenTest`, `CalculatingQaTest`, lecture du diff | OK |
+| Q-089-8 | CA4 : `createInMemory` hors du code livré (`src/testFixtures` de `:data`), pré-remplie comme la vraie base | `ProductDaoTest` (produits génériques pré-remplis) | OK |
+| Q-089-9 | CA4 : `FuelDatabase.seedCallback` repassé de public à `internal` (visible des `testFixtures` du même module, pas de `:app`) | compilation `:data` et `:app` (tests) | Corrigé en QA |
+| Q-089-10 | CA5 : sans `compose-ui-tooling-preview` ni `espresso-core` : build, lint, tests JVM et compilation des tests instrumentés verts | `:app:assembleDebug`, `:app:lintDebug`, `:app:compileDebugAndroidTestKotlin` | OK |
+| Q-089-11 | CA6 : liste « à conserver » intacte (convertisseurs Room, `ProductType.FOOD`/`HOMEMADE_GEL`, `ProductAccent.LEGACY_NAMES`, `Units.METRIC`, `digestiveComfortLegacy`, `IntakeKind`, `FuelDimens.intakeActionMin`, `FuelMotion.STATE_CHANGE_MS`) | grep, diff (aucun de ces fichiers touché) | OK |
+| Q-089-12 | CA7 : chaque test retiré ou modifié justifié dans la fiche ; ressenti lu par `state.value.form` (abonné lancé là où il manquait, attente après `setComment`) | lecture, suite complète | OK |
+
+### 81.1 Non vérifié, à suivre (S25)
+- Aucun changement attendu. Contrôle rapide : profil (cases « Autres sports »), historique (fiche, ressenti), résultat d'un calcul (« Glucides »).

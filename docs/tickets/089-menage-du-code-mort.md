@@ -1,6 +1,6 @@
 # Ticket 089 — Ménage du code mort
 
-- **Statut** : en revue — issu de la revue de conception (02/12/2026)
+- **Statut** : revue + QA vertes (02/12/2026) — issu de la revue de conception (02/12/2026)
 - **Taille** : S
 - **Priorité** : 1
 
@@ -64,3 +64,22 @@ Aucun texte visible modifié. Chaînes supprimées : `upcoming_title`, `result_c
 
 ### Build
 `./gradlew spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` : vert. `:app:compileDebugAndroidTestKotlin` : vert.
+
+## Revue + QA (02/12/2026)
+
+**Verdict : vert, prêt à fusionner** (une petite correction faite en QA). Détail des cas : `docs/tests.md` §81.
+
+### Revue
+- Chaque suppression revérifiée par grep sur tout le dépôt (Kotlin, XML, Gradle, ProGuard) : aucun usage restant hors commentaires du ticket. Pas de réflexion ni de code généré concerné (`IntakeTotals` n'était que le résultat de la requête supprimée avec lui ; rien de `@Serializable`). Liste « à conserver » (CA6) : aucun de ces fichiers touché.
+- Aucun affichage modifié : « Glucides » du résultat vient de `nutrient_name_carbs` (même texte), `result_carbs` et `upcoming_title` n'étaient lues par aucun écran ; `CheckRow` rendu à l'identique (sans `enabled`, couleurs opaques, alpha 1 avant comme après).
+- Tests retirés ou fusionnés : justifications exactes. Plafond de 5 pastilles et « +N » couverts par `fittingCount` (`PlanPreviewTest`, BUG-035) et à l'écran (`PlanProductsSettingTest`) ; conversion des produits toujours testée ; réalisé testé par `HistoryModelTest`.
+- Prédicat `isPlainWaterAdvice` dupliqué dans deux sources de test (`:engine` et `:app`) : acceptable, l'appli traduit chaque variante par un `when` exhaustif ; une 4ᵉ variante obligerait seulement à mettre à jour ces deux aides.
+- **Corrigé en QA** : `FuelDatabase.seedCallback` repassé de `public` à `internal`. Les `testFixtures` de `:data` sont compilées avec le module principal et voient l'`internal` ; `:app` n'en a pas besoin (il appelle `createInMemory`). KDoc mis à jour.
+
+### QA
+- Ajouté : `RealizedSingleSourceQaTest` (`:app`) — seules les prises « Pris » comptent quels que soient les autres statuts (en attente, déclenchée, sautée, manquée), séance terminée, interrompue, en cours ou en pause ; une prise « Pris » sans élément du plan compte ; rien de pris → zéro. Le test supprimé côté `:data` couvrait en partie ces cas.
+- Suite complète verte : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug :app:compileDebugAndroidTestKotlin` (app 1875 tests, 0 échec, 146 ignorés = captures ; data 163 ; engine 439 ; network 82).
+- Aucun bug ouvert.
+
+### À vérifier sur le S25
+Aucun changement attendu. Contrôle rapide : profil (cases « Autres sports »), historique (fiche, ressenti), résultat d'un calcul (« Glucides »).
