@@ -65,3 +65,8 @@ Documentation vérifiée le 30/11/2026 :
   - BUG-066 : pile journalisée sans message (`BackgroundErrors.cleanTrace`), et l'exception n'est plus passée à `Log` ;
   - BUG-065 : `LiveSessionController.start` défait un démarrage interrompu sous son verrou ;
   - garde-fou : il lit les chaînes (un `//` ou un début de commentaire de bloc n'y masque plus le code) et interdit `MainScope()`.
+
+## Complément (ticket 088, 02/12/2026)
+- Décision 6 outillée : `runSuspendCatching` (`app/src/main/kotlin/app/fuel/SuspendCatching.kt`) remplace `runCatching` autour d'un appel `suspend` (il relance `CancellationException` et ne rattrape que les `Exception`).
+- Garde-fou étendu (`BackgroundScopeGuardTest`, `SuspendCatchingRules`) : échec si un bloc `runCatching { … }` de `app/src/main` appelle une fonction déclarée `suspend` dans `:app`, `:data` ou `:network`, ou une fonction courante de kotlinx.coroutines (`first`, `delay`, `withContext`…). Détection textuelle par nom : un homonyme non `suspend` est signalé aussi.
+- Les erreurs de base attendues sont traduites par le dépôt : `SessionRepository.saveFeedback` renvoie `SessionUpdateResult.NOT_FOUND` quand la séance a été supprimée entre-temps (clé étrangère), au lieu de laisser `SQLiteConstraintException` remonter au ViewModel.

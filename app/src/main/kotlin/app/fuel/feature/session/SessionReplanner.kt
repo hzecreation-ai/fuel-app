@@ -166,7 +166,7 @@ class SessionReplanner(
         val calculation = (calculator.calculate(request) as? SessionOutcome.Success)?.calculation
             ?: return ReplanResult.Invalid
         val entity = calculation.toSessionEntity(newStart, form.weatherSource, form.origin)
-        val stored = SavedSessionRecord(session.id, SessionEditing.storedRequest(session), session.plannedStartAt)
+        val stored = SavedSessionRecord(session.id, session.storedRequest(), session.plannedStartAt)
         // Les besoins changent seulement si l'entrée moteur **et** les cibles changent : une prévision devenue
         // manuelle (hors ligne) perd son heure la plus chaude sans changer les cibles, les horaires restent.
         val targetsChanged = SessionEditing.changeOf(stored, calculation.request, newStart) == SessionChange.TARGETS &&

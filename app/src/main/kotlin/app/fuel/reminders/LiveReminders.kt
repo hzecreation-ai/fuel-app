@@ -5,7 +5,6 @@ import app.fuel.R
 import app.fuel.data.db.entity.ScheduledIntakeEntity
 import app.fuel.data.db.entity.SessionDetails
 import app.fuel.data.db.entity.SessionEntity
-import app.fuel.data.model.PersistenceJson
 import app.fuel.data.model.UserProfile
 import app.fuel.engine.ENGINE_VERSION
 import app.fuel.engine.EngineParameters
@@ -18,6 +17,7 @@ import app.fuel.engine.schedule.IntakeSchedule
 import app.fuel.engine.schedule.ReminderPlanner
 import app.fuel.engine.schedule.ScheduledIntake
 import app.fuel.feature.fueling.FuelingPlanOps
+import app.fuel.feature.session.storedParameters
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
@@ -154,7 +154,5 @@ object LiveReminders {
         }
     }
 
-    private fun parametersOf(details: SessionDetails): EngineParameters = runCatching {
-        PersistenceJson.decodeFromString(EngineParameters.serializer(), details.session.paramsJson)
-    }.getOrNull() ?: EngineParameters.DEFAULT
+    private fun parametersOf(details: SessionDetails): EngineParameters = details.session.storedParameters()
 }

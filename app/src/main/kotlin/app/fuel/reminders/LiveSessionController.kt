@@ -10,6 +10,7 @@ import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.ProfileRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.runSuspendCatching
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -152,7 +153,7 @@ class LiveSessionController(
         val session = sessions.get(sessionId)
         if (session == null || session.status != SessionStatus.PLANNED) return StartResult.NotStartable
         // I1 : intervalle, rythme d'hydratation et option « gorgées » figés dans la séance au démarrage.
-        val profile = runCatching { profiles.current() }.getOrDefault(UserProfile())
+        val profile = runSuspendCatching { profiles.current() }.getOrDefault(UserProfile())
         val started = LiveReminders.frozen(session, profile).copy(
             status = SessionStatus.RUNNING,
             startedAt = clock(),
@@ -268,9 +269,10 @@ class LiveSessionController(
      */
     override suspend fun cancel(): Long? = mutex.withLock {
         val session = sessions.activeSession() ?: return null
-        val planned = runCatching { load(session)?.reminders }.getOrNull().orEmpty().map { it.key }
+        val planned = runSuspendCatching { load(session)?.reminders }.getOrNull().orEmpty().map { it.key }
         val published = _live.value?.takeIf { it.session.id == session.id }?.reminders.orEmpty().map { it.key }
-        val intakes = runCatching { sessions.intakes(session.id).first() }.getOrDefault(emptyList()).map { "i${it.id}" }
+        val intakes = runSuspendCatching { sessions.intakes(session.id).first() }.getOrDefault(emptyList())
+            .map { "i${it.id}" }
         if (!sessions.cancelStart(session.id)) return null
         withContext(NonCancellable) {
             scheduler.cancel(session.id, (planned + published + intakes).toSet())
@@ -370,9 +372,9 @@ class LiveSessionController(
         sessions.activeSession()?.let { session ->
             // Revue 017 (mineur 6) : alarmes annulées même si le plan ne peut pas être reconstruit (`load` nul ou en
             // échec) : clés du plan s'il se charge, du dernier état publié, et une par prise de la séance.
-            val planned = runCatching { load(session)?.reminders }.getOrNull().orEmpty().map { it.key }
+            val planned = runSuspendCatching { load(session)?.reminders }.getOrNull().orEmpty().map { it.key }
             val published = _live.value?.takeIf { it.session.id == session.id }?.reminders.orEmpty().map { it.key }
-            val intakes = runCatching { sessions.intakes(session.id).first() }.getOrDefault(emptyList())
+            val intakes = runSuspendCatching { sessions.intakes(session.id).first() }.getOrDefault(emptyList())
                 .map { "i${it.id}" }
             scheduler.cancel(session.id, (planned + published + intakes).toSet())
         }
@@ -465,7 +467,7 @@ class LiveSessionController(
         val details = sessions.getDetails(session.id) ?: return null
         val plan = reminders ?: LiveReminders.build(
             details,
-            runCatching { profiles.current() }.getOrDefault(UserProfile()),
+            runSuspendCatching { profiles.current() }.getOrDefault(UserProfile()),
             ReminderWording.of(context.resources, session.sport),
             ReminderFormats.of(context.resources)
         )

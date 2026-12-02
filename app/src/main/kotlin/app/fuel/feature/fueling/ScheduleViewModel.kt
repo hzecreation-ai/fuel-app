@@ -20,6 +20,8 @@ import app.fuel.engine.schedule.IntakeSchedule
 import app.fuel.engine.schedule.IntakeScheduler
 import app.fuel.engine.schedule.PlannedReminder
 import app.fuel.engine.schedule.ReminderPlanner
+import app.fuel.feature.session.storedParameters
+import app.fuel.runSuspendCatching
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -185,12 +187,10 @@ class ScheduleViewModel(
             return
         }
         val session = details.session
-        val parameters = runCatching {
-            PersistenceJson.decodeFromString(EngineParameters.serializer(), session.paramsJson)
-        }.getOrNull() ?: EngineParameters.DEFAULT
+        val parameters = session.storedParameters()
         scheduler = IntakeScheduler(parameters.schedule)
         hydrationRhythm = HydrationRhythm(parameters.schedule)
-        val profile = runCatching { profileRepository.current() }.getOrDefault(UserProfile())
+        val profile = runSuspendCatching { profileRepository.current() }.getOrDefault(UserProfile())
         val profileInterval = profile.reminderIntervalMin
         // Rythme : celui de l'état sauvegardé, sinon celui de la séance, sinon celui du profil (ticket 028, CA3).
         val rhythm = savedState.get<Int>(KEY_RHYTHM)

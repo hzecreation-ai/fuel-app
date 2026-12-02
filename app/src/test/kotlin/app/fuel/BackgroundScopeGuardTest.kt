@@ -116,6 +116,57 @@ class BackgroundScopeGuardTest {
         assertEquals(source.length, code.length)
         assertEquals("a     \n\" \"     \n     f", code)
     }
+
+    @Test
+    fun `no bare runCatching around a suspend call`() {
+        val root = listOf(File("src/main"), File("app/src/main")).first { it.isDirectory }.absoluteFile
+        val project = root.parentFile.parentFile.parentFile
+        val sources = root.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
+        // Fonctions suspend de l'appli et des modules qu'elle appelle (dépôts, DAO, réseau).
+        val declared = listOf(root, File(project, "data/src/main"), File(project, "network/src/main"))
+            .flatMap { dir -> dir.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList() }
+            .flatMap { SuspendCatchingRules.suspendNames(it.readText()) }
+            .toSet()
+        assertTrue("fonctions suspend introuvables : $declared", "current" in declared && "getDetails" in declared)
+
+        val violations = sources.flatMap { SuspendCatchingRules.violations(it.name, it.readText(), declared) }
+
+        assertEquals("runCatching autour d'un appel suspend (ADR 007)", emptyList<String>(), violations)
+    }
+
+    @Test
+    fun `runCatching around a suspend call is caught, other forms are accepted`() {
+        val sample = """
+            suspend fun load(id: Long): Item? = dao.get(id)
+            suspend fun <T> Repo.current(): T = TODO()
+
+            suspend fun f() {
+                val a = runCatching { profiles.current() }.getOrNull()
+                val b = runCatching {
+                    decode(json)
+                    flow.first()
+                }
+                val c = runCatching { decode(json) }
+                val d = runSuspendCatching { profiles.current() }
+                // runCatching { load(1) } : commentaire ignoré
+                val e = runCatching { decode("load(1)") }
+                val g = runCatching { mapOf(1 to 2).map { load(it.key) } }
+            }
+        """.trimIndent()
+        val names = SuspendCatchingRules.suspendNames(sample)
+
+        val violations = SuspendCatchingRules.violations("Sample.kt", sample, names)
+
+        assertEquals(setOf("load", "current", "f"), names)
+        assertEquals(
+            listOf(
+                "Sample.kt:5 : runCatching autour d'un appel suspend (current), runSuspendCatching",
+                "Sample.kt:6 : runCatching autour d'un appel suspend (first), runSuspendCatching",
+                "Sample.kt:14 : runCatching autour d'un appel suspend (load), runSuspendCatching"
+            ),
+            violations
+        )
+    }
 }
 
 /** Règles de l'ADR 007 appliquées à un fichier source Kotlin ; retourne une ligne par violation. */
@@ -324,5 +375,52 @@ internal object BackgroundScopeRules {
             }
         }
         return code.substring(index)
+    }
+}
+
+/**
+ * Règle de l'ADR 007 (décision 6, ticket 088) : pas de `runCatching` nu autour d'un appel `suspend`, qui avalerait
+ * la `CancellationException` ; `runSuspendCatching` la relance. Détection textuelle : un bloc `runCatching { … }` qui
+ * appelle une fonction dont le nom est déclaré `suspend` dans les sources de l'appli, ou une fonction de
+ * kotlinx.coroutines courante ([coroutineCalls]). Un homonyme non `suspend` (`List.first()`…) est signalé aussi :
+ * l'écrire autrement ou utiliser `runSuspendCatching`.
+ */
+internal object SuspendCatchingRules {
+    private val runCatching = Regex("""\brunCatching\s*\{""")
+    private val suspendFun = Regex("""\bsuspend\s+fun\s+(?:<[^>]*>\s*)?(?:[\w.<>?, ]+\.)?(\w+)\s*\(""")
+
+    /** Fonctions `suspend` de kotlinx.coroutines les plus courantes (flux, attente, verrou, canal). */
+    val coroutineCalls = setOf(
+        "first", "firstOrNull", "single", "singleOrNull", "collect", "collectLatest", "delay", "withContext",
+        "withTimeout", "withTimeoutOrNull", "await", "awaitAll", "joinAll", "withLock", "emit", "join", "receive",
+        "send", "yield"
+    )
+
+    /** Noms des fonctions déclarées `suspend` dans [source] (commentaires et chaînes ignorés). */
+    fun suspendNames(source: String): Set<String> =
+        suspendFun.findAll(BackgroundScopeRules.codeOnly(source)).map { it.groupValues[1] }.toSet()
+
+    fun violations(fileName: String, source: String, suspendNames: Set<String>): List<String> {
+        val code = BackgroundScopeRules.codeOnly(source)
+        val calls = Regex("""\b(${(suspendNames + coroutineCalls).joinToString("|") { Regex.escape(it) }})\s*\(""")
+        return runCatching.findAll(code).mapNotNull { match ->
+            val body = code.substring(match.range.last + 1, blockEnd(code, match.range.last))
+            calls.find(body)?.let {
+                val line = code.substring(0, match.range.first).count { c -> c == '\n' } + 1
+                "$fileName:$line : runCatching autour d'un appel suspend (${it.groupValues[1]}), runSuspendCatching"
+            }
+        }.toList()
+    }
+
+    /** Position de l'accolade qui ferme le bloc ouvert en [open]. */
+    private fun blockEnd(code: String, open: Int): Int {
+        var depth = 0
+        for (index in open until code.length) {
+            when (code[index]) {
+                '{' -> depth++
+                '}' -> if (--depth == 0) return index
+            }
+        }
+        return code.length
     }
 }

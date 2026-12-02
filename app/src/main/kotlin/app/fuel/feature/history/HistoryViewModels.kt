@@ -1,6 +1,5 @@
 package app.fuel.feature.history
 
-import android.database.sqlite.SQLiteConstraintException
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -216,11 +215,8 @@ class FeedbackViewModel(
                 val details = sessionRepository.getDetails(sessionId)
                 val entity = current.toEntity(sessionId, details?.feedback?.createdAt ?: clock.millis())
                 if (details != null && entity != null) {
-                    try {
-                        sessionRepository.saveFeedback(entity)
-                    } catch (_: SQLiteConstraintException) {
-                        // Séance supprimée entre la lecture et l'écriture (clé étrangère) : même issue que ci-dessus.
-                    }
+                    // Séance supprimée entre-temps : le dépôt répond NOT_FOUND, même issue que ci-dessus.
+                    sessionRepository.saveFeedback(entity)
                 }
                 onSaved()
             } finally {
