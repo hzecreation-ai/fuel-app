@@ -336,8 +336,8 @@ private fun CancelButton(onClick: () -> Unit, palette: FuelPalette) {
 }
 
 /**
- * Boîte « Annuler la séance ? » (BUG-155) : deux boutons texte de même poids, l'action destructrice n'est pas mise
- * en avant (comme BUG-112). « Continuer » ou un appui hors de la boîte ne change rien.
+ * Boîte « Annuler la séance ? » (BUG-155) : deux boutons texte de même poids ; l'action efface le chrono et les
+ * prises notées, elle est écrite en corail (BUG-163). « Continuer » ou un appui hors de la boîte ne change rien.
  */
 @Composable
 private fun CancelDialog(onConfirm: () -> Unit, onKeep: () -> Unit) {
@@ -350,7 +350,8 @@ private fun CancelDialog(onConfirm: () -> Unit, onKeep: () -> Unit) {
                 confirmText = stringResource(R.string.live_cancel_confirm),
                 onConfirm = onConfirm,
                 dismissText = stringResource(R.string.live_cancel_keep),
-                onDismiss = onKeep
+                onDismiss = onKeep,
+                destructive = true
             )
         }
     )
