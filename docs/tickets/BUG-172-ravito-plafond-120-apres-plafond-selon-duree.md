@@ -1,6 +1,6 @@
 # BUG-172 — Ravito : le contrôle « plus que le plafond conseillé » reste à 120 g/h alors que la cible vélo est plafonnée selon la durée
 
-- **Statut** : en revue (constaté en revue + QA du ticket 097, PR #126 ; décisions du porteur du 02/12/2026 sur avis du PO)
+- **Statut** : revu, QA verte, à intégrer (constaté en revue + QA du ticket 097, PR #126 ; décisions du porteur du 02/12/2026 sur avis du PO)
 - **Gravité** : mineure (aucune donnée fausse : la jauge glucides passe « au-dessus » ; seule l'alerte de plafond manque et son texte devient ambigu)
 - **Lié à** : 097 (hypothèse 2 du développeur), 006 (RAV-2), `CompositionParameters.carbsSoftCapGramsPerHour`, `docs/tests.md` §83
 
@@ -72,3 +72,15 @@ Branche `fix/BUG-172-plafond-seance` (base `integration/vague1`). `ENGINE_VERSIO
 
 ### Hors périmètre signalé
 - `docs/decisions/006-moteur-de-calcul-isole.md` (signature de `CompositionTargets`, ligne 60) et `docs/architecture.md` §6.1 (ligne du plafond entraîné, toujours juste mais sans le détail de la courbe) non modifiés : à mettre à jour par l'architecte si souhaité.
+
+## Revue + QA (02/12/2026)
+
+Tête relue : `f0b699a` (PR #128, vers `integration/vague1`). Détail : `docs/tests.md` §85.
+
+**Verdict : favorable.** Aucun bug.
+- Courbe entraînée conforme (droite 60 → 120 entre 1 h 15 et 2 h 30, ≥ défaut, monotone), `ENGINE_VERSION` 7, séances v6 inchangées.
+- Alerte : seuil min(120, plafond de la séance) × 1,10 ; les 4 cas d'acceptation passent ; proposition automatique identique ; séance v6 → 120 g/h stricts.
+- Hypothèses du développeur : 1 (A pour vélo sans capteur) acceptée, texte en pratique jamais affiché ; 2 (C pour une séance v6 relue) juste ; 3 (marge = `inRangeTolerance`) acceptée ; 4 (132 g/h avec intestin entraîné au-delà de 2 h 30) conforme à la règle du PO, gardée, à rappeler à la recette ; 5 acceptée.
+- Corrigé en QA (documentation) : ADR 006 (signature de `CompositionTargets`) et `docs/architecture.md` §6.1.
+- Tests ajoutés : `app/…/fueling/SessionCarbsSoftCapQaTest.kt` (7 : seuils limites 132 / 79,2 / 73,3 et arrondi « 67 g/h », plafond conservé pour des cibles SAVED, droite minute par minute, écran réel avec alerte sous le plan et dans la confirmation à 200 %, variantes et alerte à 200 % en rendu natif).
+- À vérifier sur le téléphone : voir §85.2.

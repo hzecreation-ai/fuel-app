@@ -121,3 +121,5 @@ Réalisée avec BUG-172 (branche `fix/BUG-172-plafond-seance`, PR vers `integrat
 3. **Texte « plafonné » (`CAPPED_AT_SOFT_CAP`) en 4 variantes** (A effort court, B la case changerait le plafond, C intestin entraîné, D course / trail) ; voir BUG-172.
 
 Tests du 097 modifiés (raison : nouvelle courbe voulue par le porteur) : `SoftCapByDurationTest` (table entraînée 1 h 30 → 72, 2 h → 96, 2 h 15 → 108 ; « l'intestin entraîné ne change rien » ramené à ≤ 1 h 15 ; nouveau test « au-dessus de la courbe par défaut et monotone »), `SoftCapByDurationQaTest` (grille FTP 300 W intestin entraîné : IF 0,76 à 2 h 80 → 81 g/h ; IF 0,90 à 1 h 30 67 → 72 et à 2 h 80 → 96 g/h ; 2 h 15 → 108 g/h). Aucun test retiré.
+
+Revue + QA de la suite (02/12/2026, avec BUG-172, `docs/tests.md` §85) : courbe entraînée conforme (droite vérifiée minute par minute entre 1 h 15 et 2 h 30, ≥ défaut, monotone) ; modifications des tests justifiées ; favorable.

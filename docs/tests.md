@@ -3246,3 +3246,37 @@ Revue + QA du 02/12/2026, tête `52b511b` de `feature/099-ressenti-partiel` (PR 
 - Lecture de « — » au soleil.
 
 Suite complète : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` verte (app 1891 tests, 0 échec, 149 ignorés = captures ; data 165 ; network 82 ; engine 439), puis `:app:testDebugUnitTest --rerun` vert deux fois.
+
+## 85. Alerte du ravito au plafond de la séance (BUG-172) et courbe « intestin entraîné » corrigée (suite du 097) — revue et QA
+
+Revue + QA du 02/12/2026, tête `f0b699a` de `fix/BUG-172-plafond-seance` (PR #128, vers `integration/vague1`). `ENGINE_VERSION` reste 7 (v7 non publiée).
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-172-1 | Courbe entraînée : 60 g/h jusqu'à 1 h 15, droite jusqu'à 120 g/h à 2 h 30 (72 à 1 h 30, 96 à 2 h, 108 à 2 h 15), 120 au-delà ; minute par minute entre 1 h 15 et 2 h 30 sur la droite (aucun palier) | `SoftCapByDurationTest`, `SoftCapByDurationQaTest`, `SessionCarbsSoftCapQaTest` (QA-172-05) | OK |
+| Q-172-2 | Courbe entraînée ≥ courbe par défaut et non décroissante (grille 0 à 6 h) ; « intestin entraîné » sans effet jusqu'à 1 h 15 | `SoftCapByDurationTest` | OK |
+| Q-172-3 | Séance v6 relue : tables `null`, plafond fixe 120 g/h (inchangé) ; KDoc, historique `EngineInfo`, `SOURCES.md` (Cox 2010, Costa 2017, Podlogar 2022, Viribay 2020, Jeukendrup 2014, [INCERTAIN] Q12) | tests 097 existants, lecture | OK |
+| Q-172-4 | CA vélo 1 h (plafond 60) : ravito à la main 100 g/h ⇒ alerte « Ton ravito prévoit 100 g/h, … (60 g/h) … » ; 65 et 66 g/h sans alerte, 66,1 avec (limite stricte) | `SessionCarbsSoftCapTest`, `SessionCarbsSoftCapAppTest` | OK |
+| Q-172-5 | CA course 5 h (plafond 90) : 110 g/h ⇒ alerte avec 90 ; 99 g/h sans | `SessionCarbsSoftCapTest`, `SessionCarbsSoftCapAppTest` | OK |
+| Q-172-6 | CA séance v6 (ou paramètres / entrée illisibles) : pas de plafond de séance, alerte au-delà de 120 g/h stricts, texte « (120 g/h) » | `SessionCarbsSoftCapTest`, `SessionCarbsSoftCapAppTest` | OK |
+| Q-172-7 | CA proposition automatique inchangée (grille cibles × favoris × durées, mêmes lignes avec ou sans plafond) ; favori de 70 g pour 60 g/h ⇒ même proposition, alerte affichée | `SessionCarbsSoftCapTest` | OK |
+| Q-172-8 | Limites : intestin entraîné 3 h (plafond 120) ⇒ seuil 132 g/h (133 alerte) ; entraîné 1 h 30 (72) ⇒ 79 sans, 80 avec ; non entraîné 1 h 30 (66,7) ⇒ 73 sans, 74 avec, texte « (67 g/h) » | `SessionCarbsSoftCapQaTest` (QA-172-01 à 03) | OK |
+| Q-172-9 | Cibles enregistrées différentes du calcul refait (source SAVED) : le plafond de la séance reste transmis | `SessionCarbsSoftCapQaTest` (QA-172-04) | OK |
+| Q-172-10 | Plafond invalide (0, négatif, NaN, infini) ⇒ `TARGET_CARBS_OUT_OF_RANGE` (ADR 007) ; plafond > 120 ramené à 120 ; jauges et autres avertissements inchangés | `SessionCarbsSoftCapTest` | OK |
+| Q-172-11 | Écran réel « Composer le ravito » (vélo 1 h, 4 gels de 25 g) : alerte chiffrée sous le plan **et** dans la confirmation d'enregistrement ; dialogue à 200 % sur 360 dp, rendu natif, rien de coupé | `SessionCarbsSoftCapQaTest` (QA-172-06) | OK |
+| Q-172-12 | Quatre variantes « plafonné » : A vélo ≤ 1 h 15 (case cochée ou non), B case non cochée qui changerait le plafond (1 h 30, 3 h), C case cochée (2 h → 96, 5 h → 120), D course et trail ; textes exacts, tutoiement, espace insécable avant « g/h » | `SessionCarbsSoftCapAppTest` | OK |
+| Q-172-13 | Variantes et alerte (dont « 120 g/h » et « 133 g/h ») à 200 % sur 360 dp en **rendu natif** (le test du développeur mesure sans `GraphicsMode.NATIVE`) | `SessionCarbsSoftCapQaTest` (QA-172-07) | OK |
+| Q-172-14 | Contrastes AA : textes dans l'`InfoBlock` Warning existant, aucune couleur nouvelle ; aucune valeur visuelle en dur | lecture | OK |
+
+### 85.1 Points tranchés
+- Seuil 132 g/h avec intestin entraîné au-delà de 2 h 30 (au lieu de 120 g/h avant) : conforme à la règle du PO min(120, P) × 1,10 ; gardé. À rappeler au PO à la recette.
+- Variante A pour le vélo sans capteur : en pratique jamais affichée (matrice ≤ 90 g/h, plafond 90, `raw > cap` strict) ; acceptable. Si la matrice changeait, C (« même avec un intestin entraîné ») serait plus juste qu'« effort court » pour une longue sortie.
+- Variante C pour une séance v6 relue (plafond fixe 120 g/h, case sans effet) : juste (« pour cette durée, même avec un intestin entraîné » ; ni « effort court » ni « indique-le dans ton profil »).
+- Textes « exacts » : la décision du porteur n'est écrite que dans `strings_engine.xml` et les tests ; aucun autre document du dépôt ne les recopie (rien à comparer).
+- Documentation : ADR 006 (signature de `CompositionTargets`) et `docs/architecture.md` §6.1 (courbe entraînée, lien avec l'alerte) mis à jour en QA.
+
+### 85.2 Non vérifié, à suivre (S25)
+- Parcours réel : vélo 1 h IF 0,95 ⇒ texte A ; ravito 4 gels ⇒ alerte et confirmation ; intestin entraîné 2 h ⇒ 96 g/h, texte C ; course 5 h à 110 g/h ⇒ alerte « (90 g/h) ».
+- Lecture des textes longs au soleil.
+
+Suite complète : `spotlessApply`, puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` verte (app 1961 tests, 0 échec, 150 ignorés = captures ; data 172 ; network 99 ; engine 472).
