@@ -2957,3 +2957,41 @@ Revue + QA du 02/12/2026 (une seule passe), tête `3ddea26` de `fix/BUG-155-156-
 - Retour à l'accueil : la séance réapparaît « prévue » et prête à démarrer ; redémarrage immédiat : chrono à 0, prises en attente ; stock du produit rendu ; rien dans l'historique.
 - Mort du processus réelle (« Ne pas conserver les activités ») avec la boîte ouverte.
 - Lisibilité de la croix en plein soleil.
+
+## 76. Accueil en onglets Liste / Calendrier et détail d'une séance Intervals.icu (082) — revue et QA
+
+Revue + QA du 02/12/2026, PR #112 (maquette v3 validée). Écran de 360 dp, Robolectric, clair et sombre, 100 % et 200 %.
+
+| Cas | Vérification | Test | Résultat |
+|---|---|---|---|
+| Q-082-1 | CA1 : « Mes séances » + onglets Liste / Calendrier 48 dp sous le bloc héros ; Liste par défaut ; onglet mémorisé (préférence `home_ui`) | `HomeSessionsTest` | OK |
+| Q-082-2 | CA2 : aujourd'hui choisi au lancement ; appui = filtre (pilule citron unique) ; jour vide « Rien de prévu ce jour-là. » + « Planifier ce jour-là » (absent pour un jour passé) ; ‹ › gardent le jour de la semaine ; lien « Aujourd'hui » hors d'aujourd'hui | `HomeSessionsTest` | OK — départ pré-rempli : **BUG-159** |
+| Q-082-3 | Un seul jour choisi : nouvel appui sans effet, jour commun aux deux onglets, un seul cadre dans la grille | `HomeSessionsMoreQaTest` (QA), `HomeSessionsTest` | OK |
+| Q-082-4 | Passage de minuit : le jour choisi revient au nouvel aujourd'hui | `HomeSessionsMoreQaTest` (QA) | OK |
+| Q-082-5 | CA3 / CA4 : grille du mois, cases ≥ 48 × 52 dp, aujourd'hui repéré, hors mois inactifs, point si plusieurs séances, légende ; appui sur un jour = séances sous la grille ; appui sur une ligne = même action que la Liste | `HomeSessionsTest`, `MonthCalendarModelTest` | OK |
+| Q-082-6 | CA5 : sans doublon (séance enregistrée = ligne de l'appli), heure inconnue en fin de jour (BUG-115), ordre (BUG-127), passé : « Terminée », « Pas démarrée », « Non planifiée » ; couleur du disque = état de la ligne | `HomeAgendaModelTest`, `HomeMonthLoadingTest`, `HomeSessionsTest` | OK |
+| Q-082-7 | CA7 : bloc héros, « + », « ⋮ » (« Voir la séance Intervals.icu » sur la ligne **et** le bloc héros), logo seul, triangle seul (BUG-139), profil d'une séance enregistrée (BUG-137) | `HomeSessionsTest`, `HomeSessionsMoreQaTest` (QA, héros), tests 063/064 adaptés | OK |
+| Q-082-8 | CA8 : détail (nom, date « heure non précisée », sport, durée, description, étapes et répétitions « × 8 », profil en grand) ; action « Calculer les besoins » / « Voir le plan » / « Voir la fiche » / aucune ; rien calculé ni enregistré à l'ouverture | `HomeSessionsTest`, lecture de `IntervalsDetailViewModel` | OK — hors ligne : **BUG-160** |
+| Q-082-9 | CA9 : « Tout voir », route `home/week` et `UpcomingWeekScreen` retirés ; lignes groupées par jour toujours testées via `UpcomingDaysHost` (076) | `HomeSessionsTest`, `HomeUpcomingScreenTest` | OK |
+| Q-082-10 | CA10 : cyan « Pas encore planifiée » (et « À compléter ») + « Planifier » 48 dp sur la liste, sous la grille, au bloc héros et dans le choix 076 ; contrastes clair/sombre du rôle `toPlan` | `HomeSessionsTest`, `ThemeContrastTest`, `KitRulesTest` | OK |
+| Q-082-11 | CA6 : Liste, Calendrier, détail à 100 % et 200 %, clair et sombre : aucun mot coupé, rien de rogné, cibles ≥ 48 dp ; titre de semaine en espaces insécables (« 6 déc. » ne se coupe plus, corrigé en QA) | `HomeSessionsQaTest`, `HomeSessionsTest`, captures | OK |
+| Q-082-12 | `:network` : `description` et `workout_doc` structuré absents, nuls, de type inattendu, description très longue, répétitions hors bornes (0, négatives, 100 000, décimales), imbrication > 4, 5 000 étapes (plafond 200), durées nulles ou négatives, cible sans valeur | `WorkoutStepsTest`, `WorkoutStepsQaTest` (QA) | OK |
+| Q-082-13 | Chargement par mois : plage du 1er au dernier jour, clé seulement dans l'en-tête, cache 15 min, « Actualiser » force les mois affichés, hors ligne (séances gardées + erreur), clé refusée (tout vidé) | `HomeMonthLoadingTest` | OK |
+| Q-082-14 | Pas de rafale : 90 changements de jour sur novembre / décembre ⇒ une requête par mois (octobre, novembre, décembre) + la semaine ; « Actualiser » ne recharge que les mois affichés | `HomeAgendaQaTest` (QA) | OK |
+| Q-082-15 | `HomeViewModel.agenda` : séance enregistrée depuis une séance Intervals.icu du mois ⇒ ligne de l'appli seule ; supprimée ⇒ la séance Intervals.icu revient « à planifier » | `HomeAgendaQaTest` (QA) | OK |
+| Q-082-16 | Garde-fou 061 et fichiers touchés hors périmètre (`HomeViewModel`, `:network`, `FuelApp.kt`, `IntervalsPick.kt`) : signalés dans la fiche et autorisés | `git diff`, `VisualTokensGuard*` | OK |
+
+### 76.1 Points tranchés ou à suivre
+- **Hypothèses du développeur** : séance du héros répétée dans la liste du jour (sinon « Rien de prévu » faux) — d'accord ; « Mes séances » toujours affiché — d'accord ; « Horaires à caler » compté « À composer » et légende « Pas démarrée » en plus — d'accord ; onglets sans icône (écart à la maquette, le `ChoiceGroup` empile l'icône) — acceptable, à confirmer par le designer ; « Planifier » lu seul — conforme à l'accessibilité minimale.
+- Un mois dont le chargement a échoué n'est redemandé qu'après 15 min, par « Réessayer » du bandeau ou en tirant pour rafraîchir (pas de nouvel essai automatique au retour du réseau) : acceptable, le bandeau le dit.
+- `description` et `text` d'étape typés `String` : une valeur non textuelle (jamais vue dans Intervals.icu) écarterait l'événement (`description`) ou tout le profil de la séance (`text`, partagé avec le mini-graphique du 026). Risque faible, noté.
+- Coût : `agenda` ouvre un flux Room de détails par séance de l'appli du mois affiché (quelques dizaines au plus) ; acceptable.
+- Captures : dans `082-apres-detail-*`, l'axe du profil (36 min) ne correspond pas à « 1 h au total » ; écart des **données de test** (segments de la fixture tronqués), pas de l'appli (le mapper déplie les répétitions, `WorkoutStepsTest`).
+- Clair : le point de légende « Pas démarrée » (`#E3E6E0`) se voit à peine sur le fond ; le mot porte le sens (validé par le porteur), à revoir par le designer si gênant au soleil.
+
+### 76.2 Non vérifié, à suivre (S25)
+- Appui sur chaque jour de la bande et de la grille avec des gants ; défilement après un appui dans la grille.
+- Intervals.icu réel : séances passées du mois, description longue, étapes en allure et en FC, répétitions imbriquées ; changement de mois rapide (pas de rafale visible dans les journaux réseau).
+- Mode avion : bandeau sous les onglets, séances déjà reçues gardées ; détail d'une séance d'un mois non chargé (BUG-160).
+- « Planifier ce jour-là » aujourd'hui après 09:00 (BUG-159) ; passage de minuit avec l'accueil ouvert ; onglet gardé après redémarrage.
+- Police 200 % et lecture en plein soleil du cyan et du disque « Pas démarrée ».

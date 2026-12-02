@@ -52,7 +52,7 @@ import kotlinx.coroutines.launch
 /** Onglet de « Mes séances » (ticket 082), mémorisé d'un lancement à l'autre ; Liste par défaut. */
 enum class HomeTab { LIST, CALENDAR }
 
-private val SHORT_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", Locale.FRANCE)
+private val SHORT_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", Locale.FRANCE)
 private val DAY_ONLY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE d", Locale.FRANCE)
 private val DAY_MONTH: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRANCE)
 private const val DAYS_IN_WEEK = 7L

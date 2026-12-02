@@ -179,7 +179,8 @@ class HomeSessionsTest {
             .performScrollTo()
             .performClick()
         composeRule.onNodeWithText("Mercredi 25 novembre").assertExists()
-        composeRule.onNodeWithText("23 nov. – 29 nov.").assertExists()
+        // QA 082 : espaces insécables, « 6 » et « déc. » ne se séparent jamais à 200 %.
+        composeRule.onNodeWithText("23 nov. – 29 nov.").assertExists()
         composeRule.onNodeWithText(text(R.string.home_sessions_day_empty)).assertExists()
         composeRule.onNodeWithText(text(R.string.home_sessions_plan_day)).assertDoesNotExist()
 

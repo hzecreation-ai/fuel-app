@@ -98,3 +98,16 @@ Aucune migration Room.
 - `./gradlew :app:testDebugUnitTest --tests "app.fuel.feature.home.HomeSessions*" --tests "app.fuel.feature.home.HomeAgendaModelTest" --tests "app.fuel.feature.home.HomeMonthLoadingTest"` et `:network:testDebugUnitTest`.
 - Captures : `FUEL_CAPTURES_DIR=<chemin absolu> ./gradlew :app:testDebugUnitTest --tests "*HomeSessionsCaptureTest"` → `082-apres-{liste,liste-vide,calendrier,calendrier-vendredi,detail}-{clair,sombre,200}.png` ; « avant » : `082-avant-*` (accueil du 064 sur develop).
 - Sur le S25 : appui sur chaque jour de la bande et de la grille (gants), passage d'un mois à l'autre avec Intervals.icu connecté (séances passées du mois), mode avion (bandeau, séances déjà reçues), « Planifier », détail depuis la liste, le calendrier et le « ⋮ », police 200 %.
+
+## Revue + QA (02/12/2026)
+
+**Verdict : favorable, avec deux bugs mineurs à trier (aucun bloquant).** Détail : `docs/tests.md` §76.
+
+- **CA1 à CA10** vérifiés (tests du développeur relus et relancés, plus les tests QA) ; un seul jour choisi, aujourd'hui par défaut et après minuit, jour vide, détail sans calcul, « Voir la séance Intervals.icu » (ligne et bloc héros), cyan repris partout, « Tout voir » retiré sans perte (lignes par jour toujours testées pour le 076). Règles BUG-115, BUG-127, BUG-137, BUG-139, logo seul et « Pas encore planifiée » conservées.
+- **`:network`** : désérialisation robuste (`WorkoutStepsQaTest` : absents, nuls, types inattendus, bornes, imbrication, 5 000 étapes), clé jamais dans l'URL ni les données, cache 15 min, pas de rafale (`HomeAgendaQaTest` : une requête par mois en naviguant).
+- **`HomeViewModel.agenda`** : passé et futur, sans doublon, mis à jour à l'enregistrement et à la suppression (`HomeAgendaQaTest`) ; flux arrêtés hors écran (`WhileSubscribed`), pas de fuite relevée.
+- **Hypothèses du développeur** : d'accord sur toutes ; onglets sans icône à confirmer par le designer.
+- **Corrigé en QA** : titre de semaine « 30 nov. – 6 déc. » en espaces insécables (à 200 %, « 6 » et « déc. » se séparaient sur deux lignes ; capture `082-apres-liste-vide-200`).
+- **Bugs** : BUG-159 (« Planifier ce jour-là » pré-remplit 09:00 : départ déjà passé pour aujourd'hui ; heure inventée sinon, décision PO), BUG-160 (détail hors ligne d'un mois non chargé : « Séance introuvable » au lieu de « hors ligne », sans « Réessayer »).
+- **Tests QA ajoutés** : `HomeSessionsMoreQaTest`, `HomeAgendaQaTest` (`:app`), `WorkoutStepsQaTest` (`:network`).
+- **À vérifier sur le S25** : voir §76.2.
