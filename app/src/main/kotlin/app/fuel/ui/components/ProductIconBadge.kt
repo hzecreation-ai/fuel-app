@@ -5,7 +5,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -25,6 +24,7 @@ import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.ProductAccent
 import app.fuel.data.model.ProductIcon
 import app.fuel.data.model.ProductSnapshot
+import app.fuel.engine.composition.Nutrient
 import app.fuel.ui.theme.FuelPalette
 import app.fuel.ui.theme.LocalFuelPalette
 
@@ -82,17 +82,20 @@ fun ProductAccent?.color(palette: FuelPalette): Color = when (this ?: ProductAcc
     ProductAccent.SLATE -> palette.onSurfaceVariant
 }
 
-/** Opacité du disque de fond, teinté de l'accent (l'icône pleine reste lisible dessus). */
+/** Opacité du fond de la pastille, teinté de l'accent (l'icône pleine reste lisible dessus). */
 internal const val BACKGROUND_ALPHA = 0.14f
 
 /**
- * Pastille ronde de l'icône d'un produit (ticket 032), à réutiliser partout où un produit apparaît (liste, ravito,
+ * Pastille de l'icône d'un produit (ticket 032), à réutiliser partout où un produit apparaît (liste, ravito,
  * horaires ; frise 030, accueil 031, séance en cours 015). Décorative : non cliquable, elle se place dans la ligne
- * du produit (dont la cible tactile fait ≥ 48 dp).
+ * du produit (dont la cible tactile fait ≥ 48 dp). Ticket 059 : elle prend la forme du nutriment principal du produit
+ * ([NutrientKit.mainNutrient] ; fleur, arche ou gemme) au lieu du disque ; accent et sémantique inchangés.
  *
  * @param contentDescription nom du produit (accessibilité minimale, CA5) ; `null` si le nom est lu ailleurs.
- * @param size diamètre de la pastille ; l'icône en occupe 60 %.
+ * @param size côté de la pastille ; l'icône en occupe 60 %.
  * @param tint couleur imposée (ex. blanc sur le fond noir de la séance en cours), sinon celle de l'[accent].
+ * @param nutrient nutriment principal du produit, qui donne la forme ; glucides (fleur) par défaut pour les appels qui
+ *   ne connaissent que l'icône (à préciser par les tickets d'écran).
  */
 @Composable
 fun ProductIconBadge(
@@ -101,14 +104,15 @@ fun ProductIconBadge(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     size: Dp = 40.dp,
-    tint: Color? = null
+    tint: Color? = null,
+    nutrient: Nutrient = Nutrient.CARBS
 ) {
     val color = tint ?: accent.color(LocalFuelPalette.current)
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .size(size)
-            .background(color.copy(alpha = BACKGROUND_ALPHA), CircleShape)
+            .background(color.copy(alpha = BACKGROUND_ALPHA), NutrientShape.of(nutrient))
             .semantics {
                 shownProductIcon = icon
                 if (contentDescription != null) {
@@ -133,7 +137,8 @@ fun ProductIconBadge(product: ProductEntity, modifier: Modifier = Modifier, size
     accent = product.accent,
     contentDescription = product.name,
     modifier = modifier,
-    size = size
+    size = size,
+    nutrient = product.mainNutrient
 )
 
 /** Pastille d'un élément de plan ou de séance (instantané du produit), libellée par son nom. */
@@ -143,7 +148,8 @@ fun ProductIconBadge(product: ProductSnapshot, modifier: Modifier = Modifier, si
     accent = product.accent,
     contentDescription = product.name,
     modifier = modifier,
-    size = size
+    size = size,
+    nutrient = product.mainNutrient
 )
 
 private const val ICON_FRACTION = 0.6f
@@ -152,3 +158,9 @@ private const val ICON_FRACTION = 0.6f
 val ShownProductIcon: SemanticsPropertyKey<ProductIcon> = SemanticsPropertyKey("ShownProductIcon")
 
 private var SemanticsPropertyReceiver.shownProductIcon by ShownProductIcon
+
+/** Nutriment principal d'un produit de la bibliothèque (forme de sa pastille, ticket 059). */
+val ProductEntity.mainNutrient: Nutrient get() = NutrientKit.mainNutrient(type, carbsG, sodiumMg)
+
+/** Nutriment principal d'un instantané de produit (forme de sa pastille, ticket 059). */
+val ProductSnapshot.mainNutrient: Nutrient get() = NutrientKit.mainNutrient(type, carbsG, sodiumMg)
