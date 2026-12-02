@@ -54,7 +54,13 @@ fun SectionHeader(
             .fillMaxWidth()
             .padding(top = FuelDimens.sectionGap, bottom = GapMedium)
     ) {
-        Box(Modifier.heightIn(min = if (hasAction) FuelDimens.minTouchTarget else NoSpace)) {
+        // QA 064 : écart minimal entre le titre et le lien quand ils tiennent juste sur une ligne (police 200 % :
+        // « Cette semaine » et « Tout voir » se touchaient, 2 dp) ; sinon le lien passe sous le titre.
+        Box(
+            Modifier
+                .padding(end = if (hasAction) FuelDimens.targetGap else NoSpace)
+                .heightIn(min = if (hasAction) FuelDimens.minTouchTarget else NoSpace)
+        ) {
             Text(
                 title,
                 style = MaterialTheme.typography.titleMedium,

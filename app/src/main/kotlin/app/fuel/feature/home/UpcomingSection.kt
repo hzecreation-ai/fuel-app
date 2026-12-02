@@ -1,50 +1,35 @@
 package app.fuel.feature.home
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.fuel.R
+import app.fuel.data.db.entity.PlanTemplateWithItems
 import app.fuel.feature.profile.labelRes
-import app.fuel.feature.session.SessionFormat
-import app.fuel.feature.session.shortLabelRes
+import app.fuel.ui.components.ErrorBanner
+import app.fuel.ui.components.LoadingBlock
+import app.fuel.ui.components.SectionHeader
+import app.fuel.ui.components.SegmentPosition
+import app.fuel.ui.components.SegmentedGroup
+import app.fuel.ui.components.SegmentedItem
+import app.fuel.ui.components.WeekStrip
+import app.fuel.ui.components.WeekStripDay
+import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.LocalFuelPalette
 import java.time.Instant
 import java.time.LocalDate
@@ -52,35 +37,100 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val CARD_SHAPE = RoundedCornerShape(16.dp)
 private val TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("H:mm", Locale.FRANCE)
 
-/** Section « Séances à venir (Intervals.icu) » : états de la maquette 022, séances en bandeau de vignettes (026). */
+/**
+ * Section « Cette semaine » de l'accueil (ticket 064, §3.2) : titre et « Tout voir » ([showSeeAll]), bande de la
+ * semaine ([days], interactive : un appui sur un jour fait défiler jusqu'à ses séances, décision du porteur du
+ * 01/12/2026), puis les séances à venir en liste segmentée qui commence par le jour ([rows]). États d'Intervals.icu :
+ * « Connecter Intervals.icu » sans clé, lignes fantômes au premier chargement ; le bandeau d'erreur est sous le titre
+ * de l'accueil ([UpcomingErrorBanner]). [onRowPlaced] donne la position de chaque ligne (cible du défilement).
+ */
 @Composable
-internal fun UpcomingSection(ui: UpcomingUi, actions: HomeActions, today: LocalDate) {
-    val palette = LocalFuelPalette.current
-    if (!ui.connected) {
-        ConnectRow(actions.onConnect)
-        return
+internal fun HomeWeekSection(
+    rows: List<WeekRow>,
+    days: List<WeekStripDay>,
+    showWeek: Boolean,
+    ui: UpcomingUi,
+    actions: HomeActions,
+    appActions: AppRowActions,
+    today: LocalDate,
+    selected: LocalDate?,
+    onDayClick: (LocalDate) -> Unit,
+    onRowPlaced: (index: Int, coordinates: LayoutCoordinates) -> Unit
+) {
+    val connected = ui.available && ui.connected
+    val firstLoading = connected && !ui.loaded && ui.error == null
+    if (showWeek || firstLoading) {
+        SectionHeader(
+            title = stringResource(R.string.home_week_title),
+            actionLabel = stringResource(R.string.upcoming_see_all).takeIf { connected },
+            actionDescription = stringResource(R.string.upcoming_see_all_description),
+            onAction = actions.onSeeAll.takeIf { connected }
+        )
     }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column {
-            SectionHeading(R.string.upcoming_title)
-            Text(
-                stringResource(R.string.upcoming_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.onSurfaceVariant
-            )
+    Column(verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap)) {
+        if (showWeek) {
+            WeekStrip(days = days, today = today, selected = selected, onDayClick = onDayClick)
         }
-        UpcomingStates(ui, onConnect = actions.onConnect, onRetry = actions.onRefresh) {
-            UpcomingStrip(ui.items, today, actions.onOpen, actions.onSeeAll)
+        if (rows.isNotEmpty()) {
+            SegmentedGroup {
+                rows.forEachIndexed { index, row ->
+                    val position = SegmentPosition.of(index, rows.size)
+                    val placed = Modifier.onGloballyPositioned { onRowPlaced(index, it) }
+                    Box(placed) {
+                        when (row) {
+                            is WeekRow.App -> AppRow(row, position, appActions, today)
+
+                            is WeekRow.Intervals -> IntervalsRow(
+                                item = row.item,
+                                position = position,
+                                today = today,
+                                time = row.time,
+                                onClick = { actions.onOpen(row.item) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (firstLoading) UpcomingLoading()
+        if (ui.available && !ui.connected) ConnectRow(actions.onConnect)
+    }
+}
+
+/**
+ * Modèles de ravito (RAV-2 CA3) en liste segmentée : l'appui sur un modèle ouvre « Nouvelle séance » pré-remplie,
+ * comme l'ancien bouton « Nouvelle séance avec ce modèle » (même action, même libellé lu).
+ */
+@Composable
+internal fun TemplatesSection(templates: List<PlanTemplateWithItems>, onNewSession: (PlanTemplateWithItems) -> Unit) {
+    if (templates.isEmpty()) return
+    SectionHeader(title = stringResource(R.string.home_templates_title))
+    SegmentedGroup {
+        templates.forEachIndexed { index, template ->
+            val action = stringResource(R.string.home_template_new_session_for, template.template.name)
+            val details = stringResource(template.template.sport.labelRes()) + " · " +
+                durationText(template.template.durationMin)
+            SegmentedItem(
+                title = template.template.name,
+                position = SegmentPosition.of(index, templates.size),
+                subtitle = details,
+                modifier = Modifier.clearAndSetSemantics {
+                    contentDescription = "$action. $details"
+                    role = Role.Button
+                    onClick { onNewSession(template).let { true } }
+                },
+                trailing = { ChevronIcon() },
+                onClick = { onNewSession(template) }
+            )
         }
     }
 }
 
 /**
  * États d'une liste de séances à venir connectée, communs à l'accueil et à la liste « Choisir une séance
- * Intervals.icu » de Nouvelle séance (ticket 036, CA3) : bandeau d'erreur (hors ligne, clé refusée, service), vignettes
+ * Intervals.icu » de Nouvelle séance (ticket 036, CA3) : bandeau d'erreur (hors ligne, clé refusée, service), lignes
  * fantômes pendant le premier chargement, texte « aucune séance », sinon [content] (les séances). À placer dans une
  * colonne ; le cas « non connecté » est [ConnectRow].
  */
@@ -91,46 +141,52 @@ internal fun UpcomingStates(
     onRetry: () -> Unit,
     content: @Composable () -> Unit
 ) {
-    ui.error?.let { ErrorBanner(it, ui, onConnect, onRetry) }
+    UpcomingErrorBanner(ui, onConnect, onRetry)
     when {
-        !ui.loaded && ui.error == null -> LoadingSkeletons()
-        ui.loaded && ui.items.isEmpty() && ui.error == null -> EmptyState()
+        !ui.loaded && ui.error == null -> UpcomingLoading()
+
+        ui.loaded && ui.items.isEmpty() && ui.error == null -> Text(
+            stringResource(R.string.upcoming_empty),
+            style = MaterialTheme.typography.bodyLarge,
+            color = LocalFuelPalette.current.onSurface
+        )
+
         ui.items.isEmpty() -> Unit
+
         else -> content()
     }
 }
 
-/** « Connecter Intervals.icu » (accueil et liste de Nouvelle séance, ticket 036) : ouvre Réglages › Intervals.icu. */
+/**
+ * « Connecter Intervals.icu » (accueil et liste de Nouvelle séance, ticket 036) : ligne segmentée avec le logo, qui
+ * ouvre Réglages › Intervals.icu. Lue d'un seul tenant.
+ */
 @Composable
 internal fun ConnectRow(onConnect: () -> Unit) {
-    val palette = LocalFuelPalette.current
     val title = stringResource(R.string.upcoming_connect)
     val help = stringResource(R.string.upcoming_connect_help)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clip(CARD_SHAPE)
-            .clickable(role = Role.Button, onClick = onConnect)
-            .clearAndSetSemantics {
-                contentDescription = "$title $help"
-                role = Role.Button
-                onClick { onConnect().let { true } }
-            }
-            .padding(horizontal = 8.dp, vertical = 8.dp)
-    ) {
-        IntervalsLogo(Modifier.size(20.dp))
-        Column(Modifier.padding(start = 12.dp)) {
-            Text(title, color = palette.primary, fontWeight = FontWeight.Medium)
-            Text(help, style = MaterialTheme.typography.bodyMedium, color = palette.onSurfaceVariant)
-        }
-    }
+    SegmentedItem(
+        title = title,
+        position = SegmentPosition.Single,
+        subtitle = help,
+        modifier = Modifier.clearAndSetSemantics {
+            contentDescription = "$title $help"
+            role = Role.Button
+            onClick { onConnect().let { true } }
+        },
+        leading = { IntervalsLogo(Modifier.size(FuelDimens.icon)) },
+        trailing = { ChevronIcon() },
+        onClick = onConnect
+    )
 }
 
+/**
+ * Bandeau d'erreur d'Intervals.icu (§2 `ErrorBanner`) : hors ligne (avec l'heure de la liste gardée), clé refusée
+ * (« Vérifier la clé » ouvre les réglages), service indisponible (« Réessayer »). Rien sans erreur.
+ */
 @Composable
-private fun ErrorBanner(error: UpcomingError, ui: UpcomingUi, onConnect: () -> Unit, onRetry: () -> Unit) {
-    val palette = LocalFuelPalette.current
+internal fun UpcomingErrorBanner(ui: UpcomingUi, onConnect: () -> Unit, onRetry: () -> Unit) {
+    val error = ui.error ?: return
     val message = when (error) {
         UpcomingError.OFFLINE -> ui.lastUpdateMillis?.takeIf { ui.loaded }?.let { millis ->
             stringResource(
@@ -143,54 +199,27 @@ private fun ErrorBanner(error: UpcomingError, ui: UpcomingUi, onConnect: () -> U
 
         UpcomingError.OTHER -> stringResource(R.string.upcoming_error)
     }
-    Surface(
-        color = palette.skeleton,
-        contentColor = palette.onSurface,
-        shape = RoundedCornerShape(10.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-            Text(
-                message,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier
-                    .padding(top = 8.dp)
-                    .semantics { liveRegion = LiveRegionMode.Polite }
-            )
-            if (error == UpcomingError.UNAUTHORIZED) {
-                TextButton(onClick = onConnect, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.upcoming_check_key), color = palette.primary)
-                }
-            } else {
-                TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.upcoming_retry), color = palette.primary)
-                }
-            }
-        }
+    if (error == UpcomingError.UNAUTHORIZED) {
+        ErrorBanner(message, onRetry = onConnect, retryLabel = stringResource(R.string.upcoming_check_key))
+    } else {
+        ErrorBanner(message, onRetry = onRetry, retryLabel = stringResource(R.string.upcoming_retry))
     }
 }
 
+/** Lignes fantômes du premier chargement (§2 `LoadingBlock`), annoncées « Chargement des séances ». */
 @Composable
-private fun LoadingSkeletons() {
-    val palette = LocalFuelPalette.current
+internal fun UpcomingLoading() {
     val label = stringResource(R.string.upcoming_loading)
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.clearAndSetSemantics { contentDescription = label }
-    ) {
-        repeat(MAX_STRIP_TILES) {
-            Box(
-                Modifier
-                    .size(width = 112.dp, height = 88.dp)
-                    .clip(CARD_SHAPE)
-                    .background(palette.skeleton)
-            )
-        }
-    }
+    Box(Modifier.clearAndSetSemantics { contentDescription = label }) { LoadingBlock() }
 }
 
 @Composable
-private fun EmptyState() {
-    // Décision du porteur (30/11, ticket 038) : texte seul, sans lien « Nouvelle séance » (bouton en fin d'accueil).
-    Text(stringResource(R.string.upcoming_empty), color = LocalFuelPalette.current.onSurface)
+internal fun ChevronIcon() {
+    Icon(
+        painterResource(R.drawable.ic_kit_chevron_right),
+        // Décoratif : la ligne entière est le bouton.
+        contentDescription = null,
+        tint = LocalFuelPalette.current.onSurfaceVariant,
+        modifier = Modifier.size(FuelDimens.icon)
+    )
 }

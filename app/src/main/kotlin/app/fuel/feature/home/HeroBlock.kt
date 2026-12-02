@@ -123,15 +123,26 @@ private fun AppHero(item: PlannedSession, timing: HeroTiming?, actions: HeroActi
     val id = session.id
     val summary = plannedSummary(session)
     val name = session.originName?.takeIf { it.isNotBlank() } ?: stringResource(session.sport.labelRes())
-    val subtitle = subtitle(stringResource(session.sport.labelRes()), timing, session.origin == SessionOrigin.INTERVALS)
+    val subtitle = subtitle(stringResource(session.sport.labelRes()), timing)
     SegmentedGroup(modifier.fillMaxWidth()) {
         SegmentedBlock(SegmentPosition.First, hero = true) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
                 modifier = Modifier.padding(FuelDimens.blockPadding)
             ) {
-                HeroHeader(session.sport, name, subtitle) {
-                    HeroMenu(summary, onEdit = { actions.onEdit(id) }, onDelete = { actions.onDelete(id) })
+                HeroHeader(session.sport, name, subtitle, fromIntervals = session.origin == SessionOrigin.INTERVALS) {
+                    // Ticket 064 : « Caler les horaires » aussi au menu d'une séance prête (recaler sans passer par
+                    // le plan), comme sur une ligne de la liste.
+                    HeroMenu(
+                        summary,
+                        onEdit = { actions.onEdit(id) },
+                        onDelete = { actions.onDelete(id) },
+                        onSchedule = if (item.heroStep() == HeroStep.READY) {
+                            { actions.onSchedule(id) }
+                        } else {
+                            null
+                        }
+                    )
                 }
                 NeedsRow(session)
                 StepPills(item)
@@ -270,10 +281,21 @@ private fun IntervalsHero(item: UpcomingItem, timing: HeroTiming?, actions: Hero
                 verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
                 modifier = Modifier.padding(FuelDimens.blockPadding)
             ) {
-                HeroHeader(workout.sport, name, subtitle(sportLabel, timing, fromIntervals = true), trailing = null)
-                if (item.needsInput) {
-                    StatusPill(StatusPillState.Neutral, stringResource(R.string.upcoming_badge_needs_input))
+                HeroHeader(
+                    workout.sport,
+                    name,
+                    subtitle(sportLabel, timing),
+                    trailing = null,
+                    fromIntervals = true
+                )
+                // Retour du porteur : état clair tant que la séance n'est pas enregistrée (« À compléter » s'il manque des
+                // champs, plus précis). Le héros ne montre que des séances Intervals.icu non enregistrées (D1.2).
+                val state = if (item.needsInput) {
+                    R.string.upcoming_badge_needs_input
+                } else {
+                    R.string.upcoming_badge_not_planned
                 }
+                StatusPill(StatusPillState.Neutral, stringResource(state))
             }
         }
         ActionPair(
@@ -314,7 +336,13 @@ private fun LiveBanner(session: SessionEntity, headline: Headline, actions: Hero
 
 /** En-tête : badge du sport, nom (`titleMedium`), sous-titre « Vélo · dans 21 h 12 », élément de fin (menu « ⋮ »). */
 @Composable
-private fun HeroHeader(sport: Sport?, name: String, subtitle: String, trailing: (@Composable () -> Unit)?) {
+private fun HeroHeader(
+    sport: Sport?,
+    name: String,
+    subtitle: String,
+    fromIntervals: Boolean = false,
+    trailing: (@Composable () -> Unit)?
+) {
     val palette = LocalFuelPalette.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
@@ -338,15 +366,29 @@ private fun HeroHeader(sport: Sport?, name: String, subtitle: String, trailing: 
                 .padding(start = FuelDimens.blockGap)
         ) {
             Text(name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = palette.onSurfaceVariant)
+            // Ticket 064 : logo Intervals.icu à côté du mot (CA8 du 022), décoratif.
+            Row(verticalAlignment = Alignment.Top) {
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.onSurfaceVariant,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                // Retour du porteur : le logo seul dit l'origine à l'écran ; il est lu « Séance Intervals.icu ».
+                if (fromIntervals) IntervalsMark(description = stringResource(R.string.origin_intervals))
+            }
         }
         trailing?.invoke()
     }
 }
 
-/** Menu « ⋮ » : « Modifier la séance » et « Supprimer » (ticket 023), cible 48 dp, libellé lu avec la séance (CA4). */
+/**
+ * Menu « ⋮ » : « Modifier la séance » et « Supprimer » (ticket 023), cible 48 dp, libellé lu avec la séance (CA4).
+ * Ticket 064 : la ligne d'une séance de la liste y ajoute « Caler les horaires » ([onSchedule], dès qu'un ravito
+ * existe), à la place du bouton « Horaires » de l'ancienne carte.
+ */
 @Composable
-private fun HeroMenu(summary: String, onEdit: () -> Unit, onDelete: () -> Unit) {
+internal fun HeroMenu(summary: String, onEdit: () -> Unit, onDelete: () -> Unit, onSchedule: (() -> Unit)? = null) {
     val palette = LocalFuelPalette.current
     var open by remember { mutableStateOf(false) }
     Box {
@@ -358,6 +400,15 @@ private fun HeroMenu(summary: String, onEdit: () -> Unit, onDelete: () -> Unit) 
             )
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (onSchedule != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.home_hero_schedule)) },
+                    onClick = {
+                        open = false
+                        onSchedule()
+                    }
+                )
+            }
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.session_edit)) },
                 onClick = {
@@ -376,20 +427,25 @@ private fun HeroMenu(summary: String, onEdit: () -> Unit, onDelete: () -> Unit) 
     }
 }
 
-/** Sous-titre « Vélo · dans 21 h 12 » (+ « · Intervals.icu »). */
+/** Sous-titre « Vélo · dans 21 h 12 » ; l'origine Intervals.icu est dite par le logo à côté (retour du porteur). */
 @Composable
-private fun subtitle(sport: String, timing: HeroTiming?, fromIntervals: Boolean): String {
+private fun subtitle(sport: String, timing: HeroTiming?): String {
     val moment = timing?.let { timingText(it) } ?: return sport
-    return stringResource(
-        if (fromIntervals) R.string.home_hero_subtitle_intervals else R.string.home_hero_subtitle,
-        sport,
-        moment
-    )
+    return stringResource(R.string.home_hero_subtitle, sport, moment)
 }
 
-/** « dans 21 h 12 », « dans 3 jours », « Prévue il y a 25 min » (fait, sans reproche, D2), « C'est l'heure ». */
+/**
+ * « dans 21 h 12 », « dans 3 jours », « Prévue il y a 25 min » (fait, sans reproche, D2), « C'est l'heure » ; heure
+ * inconnue (BUG-115) : « aujourd'hui », « demain », « dans 3 jours ».
+ */
 @Composable
 private fun timingText(timing: HeroTiming): String = when (timing) {
+    is HeroTiming.Day -> when (timing.days) {
+        0L -> stringResource(R.string.home_hero_day_today)
+        1L -> stringResource(R.string.home_hero_day_tomorrow)
+        else -> pluralStringResource(R.plurals.home_hero_in_days, timing.days.toInt(), timing.days.toInt())
+    }
+
     is HeroTiming.Countdown -> if (HomeHeadlineModel.countdownInDays(timing)) {
         pluralStringResource(R.plurals.home_hero_in_days, timing.days.toInt(), timing.days.toInt())
     } else {
@@ -414,7 +470,7 @@ internal fun plannedSummary(session: SessionEntity): String = stringResource(
 )
 
 @DrawableRes
-private fun Sport?.iconRes(): Int = when (this) {
+internal fun Sport?.iconRes(): Int = when (this) {
     Sport.CYCLING -> R.drawable.ic_sport_cycling
     Sport.RUNNING -> R.drawable.ic_sport_running
     Sport.TRAIL -> R.drawable.ic_sport_trail

@@ -30,6 +30,9 @@ import app.fuel.ui.theme.LocalFuelPalette
 object HomeTestTags {
     /** Titre en phrase (remplace la recherche de « Bienvenue ! », ticket 063). */
     const val HEADLINE = "home_headline"
+
+    /** Logo Intervals.icu d'une séance venue d'Intervals.icu (bloc héros, lignes, « Tout voir », ticket 064). */
+    const val INTERVALS_LOGO = "home_intervals_logo"
 }
 
 /** Règle de réduction du titre (§2 `HomeHeadline`). Pure, testée en JVM. */

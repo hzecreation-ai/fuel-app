@@ -1,6 +1,6 @@
 # BUG-115 — Bloc héros : une séance Intervals.icu sans heure affiche un compte à rebours et un retard calculés sur 09:00, puis disparaît à 10:00
 
-- **Statut** : à corriger (tranché par le PO le 02/12/2026, voir « Décision du PO ») ; à faire au ticket 064
+- **Statut** : en revue (corrigé au ticket 064, 02/12/2026)
 - **Gravité** : mineure (information fausse affichée, la séance reste dans « Séances à venir » ; aucun calcul ni besoin faussé)
 - **Trouvé** : revue + QA du 063 (02/12/2026), PR #82, `9808d54`
 - **Lié à** : 063 (D1.3, D2, D3 « Heure inconnue »), BUG-033 (départ par défaut 09:00 d'un événement sans heure), 022, 064
@@ -62,3 +62,10 @@ Tests JVM de `HomeHeadlineModel.state` (horloge et fuseau `Europe/Paris` inject�
 
 ## Pistes
 `HomeHeadlineModel.intervalsCandidate` : si `startTimeDefaulted`, `endMs` = début du jour suivant et `timing` en jours seulement (`HeroTiming.Countdown` avec `minutes` ignoré, ou un état `HeroTiming.Day`) ; test JVM des trois heures ci-dessus.
+
+## Correction (développeur, ticket 064, 02/12/2026)
+- `HomeHeadlineModel.timeUnknown(workout)` : heure inconnue = `startTimeDefaulted` **ou** départ local à 00:00 pile (E1) ; séances Intervals.icu seulement (une séance de l'appli garde son heure, même à 00:00).
+- Heure inconnue : fin prévue = début du jour suivant dans le fuseau de l'horloge (E2.1) ; nouveau `HeroTiming.Day(days)` à la place du compte à rebours ou du retard (E2.4) ; ordre des candidates : jour calendaire, puis heure connue avant heure inconnue, puis D1.4 (E2.2). Titre inchangé (heure nulle). « Et 1 autre séance … » compte les séances à heure inconnue comme les autres (E2.5).
+- `HeroBlock` : sous-titre « Course à pied · aujourd'hui · Intervals.icu », « demain », « dans 3 jours » (`home_hero_day_today`, `home_hero_day_tomorrow` dans `strings_home_j.xml`, pluriel `home_hero_in_days` existant).
+- Liste de l'accueil et « Tout voir » (064) : la même séance s'affiche sans heure.
+- Tests : `HomeHeadlineUnknownTimeTest` (CA1 à CA8, plus la nuit du changement d'heure d'octobre), `HomeWeekListTest` (CA9) ; tests R3 du 063 inchangés et verts (CA7).

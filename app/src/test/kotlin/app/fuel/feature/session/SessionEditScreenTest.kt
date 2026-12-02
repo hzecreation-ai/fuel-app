@@ -127,6 +127,13 @@ class SessionEditScreenTest {
 
     private fun waitFor(condition: () -> Boolean) = composeRule.waitUntil(5_000, condition)
 
+    /** Menu « ⋮ » de la séance de l'accueil (bloc héros ou ligne de la liste, ticket 064). */
+    private fun openMenu() {
+        composeRule.onNodeWithContentDescription(text(R.string.home_hero_more_for, "").trimEnd(), substring = true)
+            .performScrollTo()
+            .performClick()
+    }
+
     @Test
     fun `the planned session card offers « Modifier la séance » with a spoken target`() {
         val session = SessionEntity(
@@ -156,10 +163,12 @@ class SessionEditScreenTest {
             }
         }
 
-        composeRule.onNodeWithText(text(R.string.home_schedule_outdated)).assertExists()
-        composeRule.onNodeWithContentDescription(text(R.string.session_edit_for, ""), substring = true)
-            .performScrollTo()
-            .performClick()
+        // Ticket 064 : ligne de la liste (pastille « Horaires à recalculer »), « Modifier la séance » au menu « ⋮ »,
+        // lu avec la séance (« Autres actions : Vélo · … »).
+        composeRule.onNodeWithContentDescription(text(R.string.home_hero_schedule_outdated), substring = true)
+            .assertExists()
+        openMenu()
+        composeRule.onNodeWithText(text(R.string.session_edit)).performClick()
         assertEquals(7L, edited)
     }
 
@@ -222,20 +231,24 @@ class SessionEditScreenTest {
                 )
             }
         }
-        val deleteButton =
-            composeRule.onNodeWithContentDescription(text(R.string.session_delete_for, ""), substring = true)
+        // Ticket 064 : « Supprimer » est au menu « ⋮ » de la séance (bloc héros ou ligne de la liste).
+        val menuDelete = hasText(text(R.string.session_delete_confirm)) and !hasAnyAncestor(isDialog())
+        fun askDelete() {
+            openMenu()
+            composeRule.onNode(menuDelete).performClick()
+        }
         waitFor { home.planned.value.isNotEmpty() }
         val confirm = hasText(text(R.string.session_delete_confirm)) and hasAnyAncestor(isDialog())
 
         // Annuler : la séance reste.
-        deleteButton.performScrollTo().performClick()
+        askDelete()
         composeRule.onNodeWithText(text(R.string.session_delete_title)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.session_edit_cancel)).performClick()
         composeRule.onNodeWithText(text(R.string.session_delete_title)).assertDoesNotExist()
         assertEquals(id, runBlocking { sessions.sessions().first() }.single().id)
 
-        // Confirmer : séance, plan et horaires supprimés, la carte disparaît.
-        deleteButton.performScrollTo().performClick()
+        // Confirmer : séance, plan et horaires supprimés, la ligne disparaît.
+        askDelete()
         composeRule.onNode(confirm).performClick()
         waitFor { deleted }
         assertTrue(runBlocking { sessions.sessions().first() }.isEmpty())

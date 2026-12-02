@@ -44,9 +44,11 @@
     </plurals>
     <string name="home_hero_late">Prévue il y a %1$s</string>
     <string name="home_hero_now">C\'est l\'heure</string>
-    <!-- Sous-titre : « Vélo · dans 21 h 12 » ; séance venue d'Intervals.icu : « Vélo · dans 21 h 12 · Intervals.icu ». -->
+    <!-- BUG-115 : séance Intervals.icu à heure inconnue, le jour seulement (jamais d'heure ni de minutes). -->
+    <string name="home_hero_day_today">aujourd\'hui</string>
+    <string name="home_hero_day_tomorrow">demain</string>
+    <!-- Sous-titre : « Vélo · dans 21 h 12 » (séance venue d'Intervals.icu : logo à côté, retour du porteur). -->
     <string name="home_hero_subtitle">%1$s · %2$s</string>
-    <string name="home_hero_subtitle_intervals">%1$s · %2$s · Intervals.icu</string>
     <!-- Séance Intervals.icu sans sport reconnu. -->
     <string name="home_hero_session">Séance</string>
     <!-- Unités des besoins par heure. -->

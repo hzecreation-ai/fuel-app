@@ -130,6 +130,14 @@ internal fun KitInputsCatalog() {
             selected = selectedDay,
             onDayClick = { selectedDay = it }
         )
+
+        // BUG-106 : aujourd'hui choisi, contour `onPrimary` sur la pilule (non interactive ici).
+        Title("WeekStrip — aujourd'hui choisi")
+        WeekStrip(
+            days = KitInputsSamples.week,
+            today = KitInputsSamples.today,
+            selected = KitInputsSamples.today
+        )
     }
 }
 
