@@ -1,10 +1,13 @@
 package app.fuel.feature.home
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithText
+import app.fuel.R
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.Sport
 import app.fuel.network.intervals.PlannedWorkout
@@ -12,18 +15,21 @@ import app.fuel.ui.theme.FuelTheme
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneId
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
  * Ticket 064 (retour du porteur) : logo Intervals.icu sur toute séance venue d'Intervals.icu de l'accueil (bloc héros,
  * lignes « Cette semaine », « Tout voir »), jamais sur une séance créée à la main ; BUG-127 : « Tout voir » range la
- * séance de minuit (heure inconnue) après les heures connues et ne lit pas « 0 h 00 ».
+ * séance de minuit (heure inconnue) après les heures connues et ne lit pas « 0 h 00 » ; second retour du porteur :
+ * « Pas encore planifiée » tant qu'une séance Intervals.icu n'est pas enregistrée.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w360dp-h2000dp")
@@ -112,5 +118,50 @@ class HomeIntervalsLogoTest {
         assertTrue("heure connue d'abord", trail.positionInRoot.y < rando.positionInRoot.y)
         val spoken = rando.config[SemanticsProperties.ContentDescription].joinToString()
         assertFalse(spoken, spoken.contains("0 h 00"))
+    }
+
+    @Test
+    fun `an Intervals icu session not saved yet says Pas encore planifiee, then follows the usual path once saved`() {
+        val notPlanned = RuntimeEnvironment.getApplication().getString(R.string.upcoming_badge_not_planned)
+        val toCompose = RuntimeEnvironment.getApplication().getString(R.string.home_week_to_compose)
+        val race = item("r", "Trail des crêtes", 9).let { it.copy(workout = it.workout.copy(category = "RACE_B")) }
+        // La catégorie reste en plus, jamais à la place de l'état.
+        assertEquals(listOf(TileBadge.Race("B"), TileBadge.NotPlanned), race.badges())
+        // Champs manquants : « À compléter », plus précis.
+        assertEquals(listOf(TileBadge.NeedsInput), item("n", "Footing", 9).copy(needsInput = true).badges())
+
+        val rows = mutableStateOf(listOf(item("a", "Footing libre", 18)))
+        val planned = mutableStateOf(listOf(app(1, today, 18)))
+        composeRule.setContent {
+            FuelTheme {
+                HomeScreen(
+                    planned = planned.value,
+                    upcoming = UpcomingUi(available = true, connected = true, loaded = true, items = rows.value),
+                    today = today,
+                    clock = clock
+                )
+            }
+        }
+        val row = composeRule.onNode(hasContentDescription("Footing libre", substring = true))
+        val spoken = row.fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
+        assertTrue(spoken, spoken.contains(notPlanned))
+        composeRule.onNodeWithText(notPlanned, useUnmergedTree = true).assertExists()
+
+        // Enregistrée dans l'appli (sans ravito) : la ligne de l'appli prend le relais, « À composer ».
+        val saved = app(2, today.plusDays(1), 18, intervalsName = "Footing libre")
+        planned.value = listOf(app(1, today, 18), saved)
+        rows.value = listOf(rows.value.single().copy(savedSessionId = 2))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(notPlanned, useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNode(hasContentDescription(toCompose, substring = true)).assertExists()
+    }
+
+    @Test
+    fun `an Intervals icu hero not saved yet says Pas encore planifiee`() {
+        show(emptyList(), listOf(item("h", "Sortie libre", 18, today)))
+        composeRule.onNodeWithText(
+            RuntimeEnvironment.getApplication().getString(R.string.upcoming_badge_not_planned),
+            useUnmergedTree = true
+        ).assertExists()
     }
 }

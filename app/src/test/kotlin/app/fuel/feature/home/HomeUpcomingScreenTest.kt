@@ -117,7 +117,9 @@ class HomeUpcomingScreenTest {
 
         val row = composeRule.onNodeWithContentDescription("Sortie longue Z2", substring = true)
         assertEquals(
-            "vélo, 2 h 30, Sortie longue Z2, profil non détaillé. Demain 9 h 30. Appuie pour calculer.",
+            "vélo, 2 h 30, Sortie longue Z2, profil non détaillé. Demain 9 h 30. Séance Intervals.icu. " +
+                "Pas encore planifiée. " +
+                "Appuie pour calculer.",
             row.description().replaceFirstChar { it.lowercase() }
         )
         // CA2 : une ligne entière cliquable ≥ 56 dp.
@@ -147,7 +149,8 @@ class HomeUpcomingScreenTest {
 
     @Test
     fun `visible badges follow the row state`() {
-        assertEquals(emptyList<TileBadge>(), ready.items[0].badges())
+        // Retour du porteur (064) : une séance récupérée non enregistrée dit « Pas encore planifiée ».
+        assertEquals(listOf(TileBadge.NotPlanned), ready.items[0].badges())
         assertEquals(listOf(TileBadge.Saved), ready.items[1].badges())
         assertEquals(listOf(TileBadge.Race("A"), TileBadge.NeedsInput), ready.items[2].badges())
         // Enregistrée prime sur « à compléter ».

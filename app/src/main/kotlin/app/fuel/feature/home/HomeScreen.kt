@@ -450,13 +450,17 @@ internal fun IntervalsLogo(modifier: Modifier = Modifier) {
 }
 
 /**
- * Logo Intervals.icu d'une séance venue d'Intervals.icu sur l'accueil (ticket 064, CA8 du 022) : à côté du mot
- * « Intervals.icu », décoratif (le mot est lu), taille d'icône en badge, étiquette [HomeTestTags.INTERVALS_LOGO].
+ * Logo Intervals.icu d'une séance venue d'Intervals.icu sur l'accueil (ticket 064, CA8 du 022). Le mot
+ * « Intervals.icu » n'est plus écrit (retour du porteur) : le logo seul dit l'origine à l'écran. Lu par la description
+ * de la ligne, ou par [description] là où rien d'autre ne la dit (bloc héros). Étiquette [HomeTestTags.INTERVALS_LOGO].
  */
 @Composable
-internal fun IntervalsMark(modifier: Modifier = Modifier) {
-    IntervalsLogo(
-        modifier
+internal fun IntervalsMark(modifier: Modifier = Modifier, description: String? = null) {
+    Icon(
+        painterResource(R.drawable.ic_intervals_icu),
+        contentDescription = description,
+        tint = Color.Unspecified,
+        modifier = modifier
             .padding(start = FuelDimens.gridUnit)
             .size(FuelDimens.iconInBadge)
             .testTag(HomeTestTags.INTERVALS_LOGO)

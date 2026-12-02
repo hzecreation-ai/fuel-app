@@ -123,7 +123,7 @@ private fun AppHero(item: PlannedSession, timing: HeroTiming?, actions: HeroActi
     val id = session.id
     val summary = plannedSummary(session)
     val name = session.originName?.takeIf { it.isNotBlank() } ?: stringResource(session.sport.labelRes())
-    val subtitle = subtitle(stringResource(session.sport.labelRes()), timing, session.origin == SessionOrigin.INTERVALS)
+    val subtitle = subtitle(stringResource(session.sport.labelRes()), timing)
     SegmentedGroup(modifier.fillMaxWidth()) {
         SegmentedBlock(SegmentPosition.First, hero = true) {
             Column(
@@ -284,13 +284,18 @@ private fun IntervalsHero(item: UpcomingItem, timing: HeroTiming?, actions: Hero
                 HeroHeader(
                     workout.sport,
                     name,
-                    subtitle(sportLabel, timing, fromIntervals = true),
+                    subtitle(sportLabel, timing),
                     trailing = null,
                     fromIntervals = true
                 )
-                if (item.needsInput) {
-                    StatusPill(StatusPillState.Neutral, stringResource(R.string.upcoming_badge_needs_input))
+                // Retour du porteur : état clair tant que la séance n'est pas enregistrée (« À compléter » s'il manque des
+                // champs, plus précis). Le héros ne montre que des séances Intervals.icu non enregistrées (D1.2).
+                val state = if (item.needsInput) {
+                    R.string.upcoming_badge_needs_input
+                } else {
+                    R.string.upcoming_badge_not_planned
                 }
+                StatusPill(StatusPillState.Neutral, stringResource(state))
             }
         }
         ActionPair(
@@ -339,7 +344,6 @@ private fun HeroHeader(
     trailing: (@Composable () -> Unit)?
 ) {
     val palette = LocalFuelPalette.current
-    val large = NutrientKit.usesInlineLayout(LocalDensity.current.fontScale)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             contentAlignment = Alignment.Center,
@@ -370,10 +374,9 @@ private fun HeroHeader(
                     color = palette.onSurfaceVariant,
                     modifier = Modifier.weight(1f, fill = false)
                 )
-                if (fromIntervals && !large) IntervalsMark()
+                // Retour du porteur : le logo seul dit l'origine à l'écran ; il est lu « Séance Intervals.icu ».
+                if (fromIntervals) IntervalsMark(description = stringResource(R.string.origin_intervals))
             }
-            // Police agrandie : logo sous le sous-titre (« Intervals.icu » jamais coupé).
-            if (fromIntervals && large) IntervalsMark(Modifier.padding(top = FuelShapes.gapConnected))
         }
         trailing?.invoke()
     }
@@ -424,15 +427,11 @@ internal fun HeroMenu(summary: String, onEdit: () -> Unit, onDelete: () -> Unit,
     }
 }
 
-/** Sous-titre « Vélo · dans 21 h 12 » (+ « · Intervals.icu »). */
+/** Sous-titre « Vélo · dans 21 h 12 » ; l'origine Intervals.icu est dite par le logo à côté (retour du porteur). */
 @Composable
-private fun subtitle(sport: String, timing: HeroTiming?, fromIntervals: Boolean): String {
+private fun subtitle(sport: String, timing: HeroTiming?): String {
     val moment = timing?.let { timingText(it) } ?: return sport
-    return stringResource(
-        if (fromIntervals) R.string.home_hero_subtitle_intervals else R.string.home_hero_subtitle,
-        sport,
-        moment
-    )
+    return stringResource(R.string.home_hero_subtitle, sport, moment)
 }
 
 /**

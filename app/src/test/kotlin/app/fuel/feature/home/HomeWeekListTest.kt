@@ -201,11 +201,13 @@ class HomeWeekListTest {
         show(emptyList(), ui)
         composeRule.onNodeWithText(
             text(
-                R.string.home_hero_subtitle_intervals,
+                R.string.home_hero_subtitle,
                 text(R.string.sport_running),
                 text(R.string.home_hero_day_today)
             )
         ).assertExists()
+        // Retour du porteur : plus de mot « Intervals.icu » à l'écran, le logo du héros le dit à la lecture.
+        composeRule.onNodeWithContentDescription(text(R.string.origin_intervals)).assertExists()
     }
 
     @Test
@@ -219,7 +221,7 @@ class HomeWeekListTest {
         show(emptyList(), ui)
         composeRule.onNodeWithText(
             text(
-                R.string.home_hero_subtitle_intervals,
+                R.string.home_hero_subtitle,
                 text(R.string.sport_running),
                 text(R.string.home_hero_day_tomorrow)
             )

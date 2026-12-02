@@ -3,7 +3,6 @@ package app.fuel.feature.home
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -85,7 +84,6 @@ private const val NAME_LINES = 2
 private const val LARGE_FONT_NAME_LINES = 4
 
 private const val SEPARATOR = " · "
-private const val INTERVALS_NAME = "Intervals.icu"
 
 /** Pastille visible d'une séance Intervals.icu (ticket 026) : l'état reste aussi dit dans la description (CA4). */
 internal sealed interface TileBadge {
@@ -94,12 +92,16 @@ internal sealed interface TileBadge {
     /** Séance liée terminée (ticket 045) : remplace « Enregistrée », dans sa propre couleur. */
     data object Done : TileBadge
     data object NeedsInput : TileBadge
+
+    /** Séance Intervals.icu pas encore enregistrée dans l'appli (retour du porteur, 064) : neutre. */
+    data object NotPlanned : TileBadge
     data class Race(val letter: String) : TileBadge
 }
 
 /**
- * Pastilles d'une séance, dans l'ordre d'affichage : course d'abord, puis l'état (terminée, sinon enregistrée,
- * prime sur « À compléter »).
+ * Pastilles d'une séance, dans l'ordre d'affichage : course d'abord (en plus, jamais à la place de l'état), puis
+ * l'état : terminée, sinon enregistrée, sinon « À compléter » s'il manque des champs, sinon « Pas encore planifiée »
+ * (retour du porteur, 064 : une séance récupérée d'Intervals.icu dit qu'elle n'est pas encore dans l'appli).
  */
 internal fun UpcomingItem.badges(): List<TileBadge> = buildList {
     workout.raceLetter()?.let { add(TileBadge.Race(it)) }
@@ -107,20 +109,19 @@ internal fun UpcomingItem.badges(): List<TileBadge> = buildList {
         savedSessionId != null && done -> add(TileBadge.Done)
         savedSessionId != null -> add(TileBadge.Saved)
         needsInput -> add(TileBadge.NeedsInput)
+        else -> add(TileBadge.NotPlanned)
     }
 }
 
 /**
  * Pastilles d'état d'une séance Intervals.icu (ticket 064 : `StatusPill` du kit, jamais tronquées, elles passent à la
- * ligne) : « Terminée » indigo (045), « Enregistrée » verte, « À compléter » et « Course A » neutres.
+ * ligne) : « Terminée » indigo (045), « Enregistrée » verte, « À compléter », « Pas encore planifiée » et « Course A »
+ * neutres. Une pastille par ligne : en rangée, la largeur minimale du groupe faisait passer le chevron sous le texte.
  */
 @Composable
 internal fun TileBadges(badges: List<TileBadge>) {
     if (badges.isEmpty()) return
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(FuelDimens.targetGap),
-        verticalArrangement = Arrangement.spacedBy(FuelDimens.connectedTargetGap)
-    ) {
+    Column(verticalArrangement = Arrangement.spacedBy(FuelDimens.connectedTargetGap)) {
         badges.forEach { badge ->
             when (badge) {
                 TileBadge.Saved -> StatusPill(StatusPillState.Ready, stringResource(R.string.upcoming_badge_saved))
@@ -129,6 +130,9 @@ internal fun TileBadges(badges: List<TileBadge>) {
 
                 TileBadge.NeedsInput ->
                     StatusPill(StatusPillState.Neutral, stringResource(R.string.upcoming_badge_needs_input))
+
+                TileBadge.NotPlanned ->
+                    StatusPill(StatusPillState.Neutral, stringResource(R.string.upcoming_badge_not_planned))
 
                 is TileBadge.Race ->
                     StatusPill(StatusPillState.Neutral, stringResource(R.string.upcoming_badge_race, badge.letter))
@@ -164,7 +168,13 @@ internal fun spokenWorkout(item: UpcomingItem, today: LocalDate): String {
         // BUG-127 : minuit pile (heure inconnue, sans heure affichée) : le jour seul, jamais « 0 h 00 ».
         val midnight = HomeHeadlineModel.timeUnknown(workout) && !workout.startTimeDefaulted
         add(workout.start?.takeUnless { midnight }?.let { "$day ${SPOKEN_TIME.format(it)}$defaulted." } ?: "$day.")
+        // Retour du porteur : le mot « Intervals.icu » n'est plus écrit dans la ligne (logo décoratif) ; il reste lu.
+        add(stringResource(R.string.origin_intervals) + ".")
         workout.raceLetter()?.let { add(stringResource(R.string.upcoming_card_race, it)) }
+        // Retour du porteur : l'état « Pas encore planifiée » est lu comme il est affiché.
+        if (item.savedSessionId == null && !item.needsInput) {
+            add(stringResource(R.string.upcoming_badge_not_planned) + ".")
+        }
         add(
             stringResource(
                 when {
@@ -216,7 +226,7 @@ internal fun IntervalsRow(
             sport = workout.sport,
             day = workout.start?.toLocalDate(),
             showDay = showDay,
-            details = listOfNotNull(sport, time?.let(HomeHeadlineModel::time), duration, INTERVALS_NAME),
+            details = listOfNotNull(sport, time?.let(HomeHeadlineModel::time), duration),
             fromIntervals = true
         )
         val badges = item.badges()
@@ -319,8 +329,7 @@ internal fun AppRow(row: WeekRow.App, position: SegmentPosition, actions: AppRow
             details = listOfNotNull(
                 sport,
                 HomeHeadlineModel.time(row.time),
-                durationText(session.durationMin),
-                INTERVALS_NAME.takeIf { fromIntervals }
+                durationText(session.durationMin)
             ),
             fromIntervals = fromIntervals
         )
@@ -344,8 +353,9 @@ private fun stepPill(item: PlannedSession): Pair<StatusPillState, Int>? = when (
 }
 
 /**
- * Nom puis « icône Vélo · 09:30 · 2 h 30 · Intervals.icu ». Nom sur 2 lignes au plus, puis « … » sur le nom seulement
- * (CA6) ; au-delà de 130 % de police, le jour passe au-dessus du nom (la colonne du jour prendrait la place du texte)
+ * Nom puis « icône Vélo · 09:30 · 2 h 30 » et, pour une séance venue d'Intervals.icu, son logo (le mot n'est plus écrit :
+ * retour du porteur ; l'origine reste lue par la description de la ligne). Nom sur 2 lignes au plus, puis « … » sur
+ * le nom seulement (CA6) ; au-delà de 130 % de police, le jour passe au-dessus du nom (la colonne du jour prendrait la place du texte)
  * et le nom a jusqu'à [LARGE_FONT_NAME_LINES] lignes.
  */
 @Composable
@@ -392,10 +402,8 @@ private fun RowTexts(
             modifier = Modifier.weight(1f, fill = false)
         )
         // Logo Intervals.icu à côté du mot (CA8 du 022), décoratif ; rien pour une séance créée à la main.
-        if (fromIntervals && !large) IntervalsMark()
+        if (fromIntervals) IntervalsMark()
     }
-    // Police agrandie : le logo passe sous le détail, pour que « Intervals.icu » ne soit jamais coupé.
-    if (fromIntervals && large) IntervalsMark(Modifier.padding(top = FuelShapes.gapConnected))
 }
 
 /** Police du téléphone au-delà de 130 % (même seuil que les badges de nutriment). */
