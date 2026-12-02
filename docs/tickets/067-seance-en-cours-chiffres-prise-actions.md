@@ -69,3 +69,25 @@ Frise ondulée et lignes « réalisé / cible » (068). Aucune modification de `
 - « Pris » / « Sauté » gardent 88 dp quand une prise est due (ticket 037, testé) ; 76 dp sinon (§1.5).
 - Badges de la carte : décoratifs (la ligne des apports dit tout en clair) ; l'arche de l'eau n'apparaît que si la prise comprend de la boisson et que le produit n'est pas lui-même une boisson.
 - La pastille « Prête » est ambre (état `NotStarted` du kit, §2).
+
+## Revue + QA (02/12/2026)
+
+**Verdict : favorable, avec une réserve mineure (BUG-113) ; accord du porteur sur le S25 (essai dehors) toujours attendu avant le merge.**
+
+### Revue
+- Périmètre respecté : aucun ViewModel, modèle, rappel ni notification modifié ; `LiveSessionRoute.kt` : seuls des imports inutilisés retirés. Garde-fou 061 sans exception pour `feature/live/` ; aucune valeur visuelle en dur.
+- Comportements conservés : `HoldToFinish` (appui d'1 s, aide à l'appui court, actions sémantiques) et message « Annuler » de 5 s identiques à avant, seuls styles et jetons changent ; étiquettes de test, descriptions et sémantique des cumuls inchangées. Les tests existants passent sans changement de seuil (un seul texte adapté à l'espace insécable).
+- `ui/theme/Type.kt` : légitime. Deux `TextUnit` ajoutés à `FuelTextStyles` (hors de `all`), aucun style existant touché ; l'alternative était une taille en `sp` dans `feature/`, interdite par le 061.
+- `ThemeContrastTest` : légitime, ajout de 5 paires réellement employées par l'écran (aucune retirée).
+- Plafond de police à 100 % pour le chrono et le compte à rebours seulement : acceptable. Ces chiffres (56 à 78 sp) dépassent déjà tout texte courant à 200 % et ne tiendraient pas sur 360 dp sans plafond ; tous les autres textes de l'écran suivent la police du téléphone (BUG-100 corrigé et vérifié dans tous les états).
+- Libellés en casse normale : `docs/tests.md` mis à jour (Q-ST07, 08, 13, 14).
+- Hypothèses du développeur acceptées (88 dp quand la prise est due, badges décoratifs, « Prête » ambre).
+
+### QA
+- CA1 à CA7 vérifiés : voir `docs/tests.md` §55 (Q-067-1 à Q-067-14).
+- Tests ajoutés : `LiveSessionJQaTest.kt` (`LiveSessionJLargeFontQaTest` : 5 états à 200 %, chiffres géants dans l'écran, cibles ≥ 48 dp ; `LiveSessionJLayoutQaTest` : rangée du bas, hauteurs et écart de Pris / Sauté).
+- **BUG-113** (mineure) : en pause, sur 360 dp à 100 %, « Reprendre » ne tient pas dans son tiers et la rangée Reprendre / Prises / Terminer s'empile (tient à 384 et 411 dp). Test ignoré prêt à réactiver.
+- Suite complète verte : appli 1 266 tests (71 ignorés), données 158 (1), moteur 439 ; 0 échec ; lint sans remarque dans les fichiers du 067 ; APK debug construit.
+
+### Reste à vérifier sur le S25
+Essai dehors (plein soleil, gants), appui long réel sur « Terminer » et vibration, « Pris » puis « Annuler », passage en pause (rangée du bas), police à 200 %.
