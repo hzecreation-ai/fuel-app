@@ -25,3 +25,11 @@ Le bouton « Démarrer » d'une ligne de séance prête est un gros disque citro
 - Captures : `docs/captures/BUG-137-139-{avant,apres}-{clair,sombre,200}.png` (séance « Tempo 20 min »).
 
 Libellés renommés : aucun. Tests retirés : aucun.
+
+## Revue + QA (02/12/2026)
+
+Verdict : **validé** (PR #97, tête `67284c9`). Détail : `docs/tests.md` §67.
+- CA1 : triangle seul, sans disque, clair et sombre (rendu réel mesuré).
+- CA2 : 48 × 48 dp à 100 % et 200 % sur 360 dp, même action, description « Démarrer la séance : … » inchangée.
+- CA3 : olive `#4A6B00` en clair (≈ 6:1), citron `#C8F03C` en sombre (≈ 13:1). Bouton géant du bloc héros inchangé.
+- Aucun bug ouvert. Reste à voir sur le S25 : appui avec gants, triangle olive en plein soleil.

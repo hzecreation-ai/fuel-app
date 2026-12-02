@@ -49,3 +49,12 @@ Recommandation du développeur : option 1 si le PO veut corriger, sinon option 3
 - Sur téléphone : enregistrer une séance Intervals.icu à étapes sans composer le ravito ; « Cette semaine » montre « À composer » et le profil sous la pastille.
 
 Libellés renommés : aucun. Tests retirés : aucun.
+
+## Revue + QA (02/12/2026)
+
+Verdict : **validé** (PR #97, tête `67284c9`). Détail : `docs/tests.md` §67.
+- CA1, CA2, CA3 : OK (tests du développeur + `HomeWeekRowsFixQaTest`, captures relues).
+- Cas limites : événement supprimé d'Intervals.icu, hors ligne sans liste, sans clé ⇒ ligne sans profil ; hors ligne avec liste ⇒ profil gardé ; deux séances liées au même événement ⇒ seule la plus récente a le profil (limite acceptée, cas rare) ; aucune requête réseau de plus.
+- Code : affichage seulement, aucun ViewModel, modèle ni donnée touché, jetons du thème, aucun test retiré.
+- Analyse « 00:00 » : juste. Précision pour le PO : le cas « 00:00 » du porteur est un événement à minuit pile (`startTimeDefaulted` faux) ; l'option 1 doit s'appuyer sur `HomeHeadlineModel.timeUnknown` (date seule ou minuit) et pas seulement sur `startTimeDefaulted`, sinon elle ne corrige que le cas 09:00.
+- Aucun bug ouvert. Reste à voir sur le S25 : profil sous « À composer » d'une vraie séance enregistrée.
