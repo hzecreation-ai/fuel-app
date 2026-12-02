@@ -7,6 +7,7 @@ import app.fuel.engine.EngineParameters
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.SweatProfile
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -22,6 +23,13 @@ class SweatProfileQaTest {
             """"relativeHumidityPercent":60.0,"sweatProfile":"$profile","bodyMassKg":72.0,""" +
             """"plannedWorkJoules":null,"formatVersion":1,"peakTemperatureCelsius":null,""" +
             """"peakRelativeHumidityPercent":null}"""
+
+    /**
+     * Réécriture à l'identique des champs existants ; les champs ajoutés après le 086 (vides, en fin d'objet,
+     * par exemple `blocksAveragePowerWatts` du 096) peuvent suivre.
+     */
+    private fun assertRewritten(column: String, rewritten: String) =
+        assertTrue(rewritten, rewritten.startsWith(column.removeSuffix("}")))
 
     private fun fresh(profile: SweatProfile?) = SessionRequest(
         sport = Sport.CYCLING,
@@ -40,7 +48,7 @@ class SweatProfileQaTest {
             val column = legacyColumn(profile.name)
             val request = PersistenceJson.decodeFromString(SessionRequest.serializer(), column)
             assertEquals(fresh(profile), request)
-            assertEquals(column, PersistenceJson.encodeToString(SessionRequest.serializer(), request))
+            assertRewritten(column, PersistenceJson.encodeToString(SessionRequest.serializer(), request))
         }
     }
 
@@ -60,6 +68,6 @@ class SweatProfileQaTest {
         val column = legacyColumn("X").replace("\"sweatProfile\":\"X\"", "\"sweatProfile\":null")
         val request = PersistenceJson.decodeFromString(SessionRequest.serializer(), column)
         assertEquals(null, request.sweatProfile)
-        assertEquals(column, PersistenceJson.encodeToString(SessionRequest.serializer(), request))
+        assertRewritten(column, PersistenceJson.encodeToString(SessionRequest.serializer(), request))
     }
 }
