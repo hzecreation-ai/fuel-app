@@ -11,9 +11,9 @@ import androidx.compose.ui.unit.Density
 import app.fuel.R
 import app.fuel.data.model.Sport
 import app.fuel.engine.IntensityLevel
+import app.fuel.feature.home.UpcomingDaysHost
 import app.fuel.feature.home.UpcomingItem
 import app.fuel.feature.home.UpcomingUi
-import app.fuel.feature.home.UpcomingWeekScreen
 import app.fuel.feature.session.DeleteSessionDialog
 import app.fuel.feature.session.SessionEditDialogs
 import app.fuel.feature.session.SessionEditUi
@@ -72,8 +72,9 @@ class AccessibilityAuditExtraScreensTest {
     @Test
     fun `week planning passes the audit`() {
         val today = LocalDate.parse("2026-11-28")
-        show { UpcomingWeekScreen(WEEK, today, onOpen = {}, onBack = {}) }
-        auditBothThemes("Planning de la semaine", text(R.string.upcoming_week_title))
+        show { UpcomingDaysHost(WEEK, today, onOpen = {}) }
+        // Ticket 082 : « Tout voir » retiré ; la même liste par jour reste celle du choix d'une séance (076).
+        auditBothThemes("Planning de la semaine", text(R.string.upcoming_today))
     }
 
     @Test

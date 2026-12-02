@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ticket 082 : accueil, « Mes séances » en onglets Liste / Calendrier, détail d'une séance Intervals.icu. Tutoiement.
+     Espace insécable (U+00A0) entre un nombre et son unité. -->
+<resources>
+    <string name="home_sessions_title">Mes séances</string>
+    <string name="home_sessions_tab_list">Liste</string>
+    <string name="home_sessions_tab_calendar">Calendrier</string>
+
+    <!-- Navigation de période (boutons ronds, lus). -->
+    <string name="home_sessions_previous_week">Semaine précédente</string>
+    <string name="home_sessions_next_week">Semaine suivante</string>
+    <string name="home_sessions_previous_month">Mois précédent</string>
+    <string name="home_sessions_next_month">Mois suivant</string>
+    <!-- Semaine affichée : « 30 nov. – 6 déc. ». -->
+    <string name="home_sessions_week_range">%1$s – %2$s</string>
+
+    <!-- Rappel du filtre : « Aujourd’hui, mercredi 2 » ; sinon la date seule, « Samedi 5 décembre ». -->
+    <string name="home_sessions_day_today">Aujourd’hui, %1$s</string>
+    <string name="home_sessions_back_today">Aujourd’hui</string>
+    <string name="home_sessions_back_today_description">Revenir à aujourd’hui</string>
+
+    <!-- Jour sans séance. -->
+    <string name="home_sessions_day_empty">Rien de prévu ce jour-là.</string>
+    <string name="home_sessions_plan_day">Planifier ce jour-là</string>
+
+    <!-- Séance Intervals.icu pas encore planifiée : bouton cyan qui lance le calcul. -->
+    <string name="home_sessions_plan">Planifier</string>
+    <!-- Séance Intervals.icu d'un jour passé, jamais planifiée (plus planifiable : pastille neutre). -->
+    <string name="home_sessions_not_planned_past">Non planifiée</string>
+    <!-- Ligne d'une séance terminée ou interrompue de l'appli. -->
+    <string name="home_sessions_done_row">%1$s. %2$s. Appuie pour ouvrir la fiche de la séance.</string>
+    <!-- Menu « ⋮ » d'une séance venue d'Intervals.icu. -->
+    <string name="home_sessions_show_intervals">Voir la séance Intervals.icu</string>
+    <!-- Lecture d'une ligne Intervals.icu non planifiée : l'appui ouvre le détail. -->
+    <string name="home_sessions_open_detail">Appuie pour voir la séance en entier.</string>
+
+    <!-- Légende du calendrier. -->
+    <string name="calendar_legend_ready">Prête</string>
+    <string name="calendar_legend_to_compose">À composer</string>
+    <string name="calendar_legend_done">Terminée</string>
+    <string name="calendar_legend_to_plan">Pas encore planifiée</string>
+    <string name="calendar_legend_not_started">Pas démarrée</string>
+    <string name="calendar_legend_more">Plusieurs séances</string>
+
+    <!-- Détail d'une séance Intervals.icu (écran dédié). -->
+    <string name="intervals_detail_title">Séance prévue</string>
+    <string name="intervals_detail_time_unknown">heure non précisée</string>
+    <string name="intervals_detail_description">Description</string>
+    <string name="intervals_detail_steps">Étapes</string>
+    <string name="intervals_detail_total">%1$s au total</string>
+    <string name="intervals_detail_no_steps">Pas d’étapes détaillées dans Intervals.icu.</string>
+    <string name="intervals_detail_warmup">Échauffement</string>
+    <string name="intervals_detail_cooldown">Retour au calme</string>
+    <string name="intervals_detail_step">Étape</string>
+    <string name="intervals_detail_repeat">× %1$d</string>
+    <string name="intervals_detail_repeat_description">Répété %1$d fois</string>
+    <string name="intervals_detail_see_record">Voir la fiche</string>
+    <string name="intervals_detail_loading">Chargement de la séance</string>
+    <string name="intervals_detail_not_found">Séance introuvable. Elle a peut-être été déplacée ou supprimée dans Intervals.icu.</string>
+</resources>

@@ -289,13 +289,18 @@ class FuelingScreenTest {
             FuelTheme {
                 HomeScreen(
                     planned = listOf(PlannedSession(session, hasPlan = false)),
-                    onCompose = { opened = it }
+                    onCompose = { opened = it },
+                    // Ticket 082 : la liste ne montre que le jour choisi (aujourd'hui) : celui de la séance.
+                    today = java.time.Instant.ofEpochMilli(session.plannedStartAt)
+                        .atZone(java.time.ZoneId.systemDefault())
+                        .toLocalDate()
                 )
             }
         }
         // Ticket 064 : ligne de la liste « Cette semaine », pastille « À composer », l'appui ouvre le ravito.
-        composeRule.onNodeWithText(text(R.string.home_week_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.home_sessions_title)).assertIsDisplayed()
         composeRule.onNodeWithContentDescription(text(R.string.home_week_to_compose), substring = true)
+            .performScrollTo()
             .assertIsDisplayed()
             .performClick()
         assertEquals(sessionId, opened)

@@ -1,5 +1,6 @@
 package app.fuel.feature.home
 
+import app.fuel.data.db.entity.SessionEntity
 import app.fuel.ui.components.WeekStripDay
 import java.time.DayOfWeek
 import java.time.Instant
@@ -18,6 +19,12 @@ sealed interface WeekRow {
 
     /** Séance prévue de l'appli (statut `PLANNED`), hors séance du bloc héros. */
     data class App(val planned: PlannedSession, override val date: LocalDate, override val time: LocalTime) : WeekRow
+
+    /**
+     * Séance de l'appli terminée ou interrompue (ticket 082 : jours passés du calendrier et de la liste filtrée) ;
+     * l'appui ouvre sa fiche, comme depuis l'historique.
+     */
+    data class Done(val session: SessionEntity, override val date: LocalDate, override val time: LocalTime) : WeekRow
 
     /** Séance Intervals.icu qu'aucune ligne de l'appli ne représente déjà (pas de doublon), hors bloc héros. */
     data class Intervals(val item: UpcomingItem, override val date: LocalDate?, override val time: LocalTime?) :
@@ -86,12 +93,12 @@ object HomeWeekModel {
     fun firstRowOf(date: LocalDate, rows: List<WeekRow>): Int? =
         rows.indexOfFirst { it.date == date }.takeIf { it >= 0 }
 
-    private val ORDER = compareBy<WeekRow>(
+    internal val ORDER = compareBy<WeekRow>(
         { it.date == null },
         { it.date },
         { it.time == null },
         { it.time },
-        { it !is WeekRow.App },
+        { it is WeekRow.Intervals },
         { (it as? WeekRow.App)?.planned?.session?.id ?: Long.MAX_VALUE }
     )
 

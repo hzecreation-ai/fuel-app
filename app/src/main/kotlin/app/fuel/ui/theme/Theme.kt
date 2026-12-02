@@ -69,6 +69,15 @@ data class FuelPalette(
      */
     val done: Color,
     val doneContainer: Color,
+    /**
+     * « À planifier » (ticket 082) : séance Intervals.icu pas encore planifiée dans l'appli, cyan d'attention distinct
+     * du vert (prête), de l'ambre (ravito), de l'indigo (terminée), du citron (action, aujourd'hui) et du corail.
+     * Réservé à cet usage, toujours doublé du mot « Pas encore planifiée » ou du bouton « Planifier ».
+     */
+    val toPlan: Color,
+    val onToPlan: Color,
+    val toPlanContainer: Color,
+    val onToPlanContainer: Color,
     /** Chiffre posé sur une forme remplie. */
     val gaugeFillText: Color,
     /** Partie vide d'une forme : décoratif. */
@@ -120,6 +129,10 @@ internal val LightPalette = FuelPalette(
     inTargetContainer = Color(0xFFDDF3E4),
     done = Color(0xFF3A4A9F),
     doneContainer = Color(0xFFE1E5FF),
+    toPlan = Color(0xFF006A80),
+    onToPlan = Color(0xFFFFFFFF),
+    toPlanContainer = Color(0xFFD4F3FA),
+    onToPlanContainer = Color(0xFF006A80),
     gaugeFillText = Color(0xFFFFFFFF),
     gaugeTrack = Color(0xFFE3E6E0),
     overflowRim = Color(0xFFF2B8B5),
@@ -160,6 +173,10 @@ internal val DarkPalette = FuelPalette(
     inTargetContainer = Color(0xFF173A28),
     done = Color(0xFFB4C0FF),
     doneContainer = Color(0xFF28316A),
+    toPlan = Color(0xFF52D6F4),
+    onToPlan = Ink,
+    toPlanContainer = Color(0xFF0E3640),
+    onToPlanContainer = Color(0xFF52D6F4),
     gaugeFillText = Ink,
     gaugeTrack = Color(0xFF2A3037),
     overflowRim = Color(0xFF8A3038),

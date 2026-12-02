@@ -27,7 +27,11 @@ internal data class StepDto(
     val freeride: Boolean? = null,
     val power: StepValueDto? = null,
     val hr: StepValueDto? = null,
-    val pace: StepValueDto? = null
+    val pace: StepValueDto? = null,
+    /** Texte de l'étape (« Effort », « 3x ») et nature (ticket 082, détail de la séance). */
+    val text: String? = null,
+    val warmup: Boolean? = null,
+    val cooldown: Boolean? = null
 )
 
 @Serializable

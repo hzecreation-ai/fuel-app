@@ -98,6 +98,8 @@ class HomeStartButtonTest {
         // Même séance démarrable le jour même : seule la date change.
         show(listOf(withPlan(1)), today = day.plusDays(1))
 
+        // Ticket 082 : la liste montre le jour choisi ; on choisit la veille (séance « Pas démarrée »).
+        composeRule.selectHomeDay(day, day.plusDays(1))
         composeRule.onAllNodes(startButtons).assertCountEquals(0)
         composeRule.onNodeWithContentDescription(text(R.string.origin_manual), substring = true).assertExists()
     }

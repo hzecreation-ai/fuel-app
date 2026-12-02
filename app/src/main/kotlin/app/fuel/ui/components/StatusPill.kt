@@ -46,6 +46,9 @@ enum class StatusPillState(@DrawableRes internal val icon: Int) {
     /** Séance terminée : indigo (ticket 045). */
     Done(R.drawable.ic_kit_flag),
 
+    /** Séance Intervals.icu pas encore planifiée (ticket 082) : cyan « à planifier », cercle ouvert. */
+    ToPlan(R.drawable.ic_kit_to_plan),
+
     /** Information neutre. */
     Neutral(R.drawable.ic_kit_dot),
 
@@ -63,6 +66,7 @@ internal fun StatusPillState.colors(palette: FuelPalette): Pair<Color, Color> = 
     StatusPillState.Above, StatusPillState.Problem -> palette.errorContainer to palette.onErrorContainer
     StatusPillState.ToCompose, StatusPillState.NotStarted -> palette.tertiaryContainer to palette.onTertiaryContainer
     StatusPillState.Done -> palette.doneContainer to palette.done
+    StatusPillState.ToPlan -> palette.toPlanContainer to palette.onToPlanContainer
     StatusPillState.Neutral -> palette.surfaceContainerHighest to palette.onSurfaceVariant
 }
 

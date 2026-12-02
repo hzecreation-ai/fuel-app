@@ -1,17 +1,12 @@
 package app.fuel.feature.home
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -28,85 +23,14 @@ import app.fuel.ui.components.SectionHeader
 import app.fuel.ui.components.SegmentPosition
 import app.fuel.ui.components.SegmentedGroup
 import app.fuel.ui.components.SegmentedItem
-import app.fuel.ui.components.WeekStrip
-import app.fuel.ui.components.WeekStripDay
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.LocalFuelPalette
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("H:mm", Locale.FRANCE)
-
-/**
- * Section « Cette semaine » de l'accueil (ticket 064, §3.2) : titre et « Tout voir » ([showSeeAll]), bande de la
- * semaine ([days], interactive : un appui sur un jour fait défiler jusqu'à ses séances, décision du porteur du
- * 01/12/2026), puis les séances à venir en liste segmentée qui commence par le jour ([rows]). États d'Intervals.icu :
- * « Connecter Intervals.icu » sans clé, lignes fantômes au premier chargement ; le bandeau d'erreur est sous le titre
- * de l'accueil ([UpcomingErrorBanner]). [onRowPlaced] donne la position de chaque ligne (cible du défilement).
- */
-@Composable
-internal fun HomeWeekSection(
-    rows: List<WeekRow>,
-    days: List<WeekStripDay>,
-    showWeek: Boolean,
-    ui: UpcomingUi,
-    actions: HomeActions,
-    appActions: AppRowActions,
-    today: LocalDate,
-    selected: LocalDate?,
-    onDayClick: (LocalDate) -> Unit,
-    onRowPlaced: (index: Int, coordinates: LayoutCoordinates) -> Unit
-) {
-    val connected = ui.available && ui.connected
-    val firstLoading = connected && !ui.loaded && ui.error == null
-    // BUG-137 : profil d'intensité d'une séance enregistrée depuis Intervals.icu, pris dans son événement.
-    val steps = remember(ui.items) { stepsBySavedSession(ui.items) }
-    if (showWeek || firstLoading) {
-        SectionHeader(
-            title = stringResource(R.string.home_week_title),
-            actionLabel = stringResource(R.string.upcoming_see_all).takeIf { connected },
-            actionDescription = stringResource(R.string.upcoming_see_all_description),
-            onAction = actions.onSeeAll.takeIf { connected }
-        )
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap)) {
-        if (showWeek) {
-            WeekStrip(days = days, today = today, selected = selected, onDayClick = onDayClick)
-        }
-        if (rows.isNotEmpty()) {
-            SegmentedGroup {
-                rows.forEachIndexed { index, row ->
-                    val position = SegmentPosition.of(index, rows.size)
-                    val placed = Modifier.onGloballyPositioned { onRowPlaced(index, it) }
-                    Box(placed) {
-                        when (row) {
-                            is WeekRow.App -> AppRow(
-                                row,
-                                position,
-                                appActions,
-                                today,
-                                segments = steps[row.planned.session.id].orEmpty()
-                            )
-
-                            is WeekRow.Intervals -> IntervalsRow(
-                                item = row.item,
-                                position = position,
-                                today = today,
-                                time = row.time,
-                                onClick = { actions.onOpen(row.item) }
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        if (firstLoading) UpcomingLoading()
-        if (ui.available && !ui.connected) ConnectRow(actions.onConnect)
-    }
-}
 
 /**
  * Modèles de ravito (RAV-2 CA3) en liste segmentée : l'appui sur un modèle ouvre « Nouvelle séance » pré-remplie,

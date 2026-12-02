@@ -24,6 +24,19 @@ interface PlannedWorkoutSource {
     val connected: Flow<Boolean>
 
     suspend fun week(): NetworkResult<List<PlannedWorkout>>
+
+    /**
+     * Séances planifiées du [oldest] au [newest] inclus (ticket 082 : mois affiché par le calendrier de l'accueil, passé
+     * compris). Par défaut, la semaine filtrée sur ces dates (sources de test qui n'ont qu'une semaine).
+     */
+    suspend fun range(oldest: LocalDate, newest: LocalDate): NetworkResult<List<PlannedWorkout>> =
+        when (val result = week()) {
+            is NetworkResult.Success -> NetworkResult.Success(
+                result.value.filter { w -> w.start?.toLocalDate()?.let { it in oldest..newest } == true }
+            )
+
+            is NetworkResult.Failure -> result
+        }
 }
 
 /** Source réelle : clé lue dans le coffre au moment de l'appel, jamais gardée dans un état. */
@@ -38,6 +51,11 @@ class IntervalsPlannedWorkoutSource(
         val credentials = account.credentials() ?: return NetworkResult.Failure(NetworkError.Unauthorized)
         val today = LocalDate.now(clock)
         return client.plannedWorkouts(credentials, today, today.plusDays(IntervalsClient.DAYS - 1))
+    }
+
+    override suspend fun range(oldest: LocalDate, newest: LocalDate): NetworkResult<List<PlannedWorkout>> {
+        val credentials = account.credentials() ?: return NetworkResult.Failure(NetworkError.Unauthorized)
+        return client.plannedWorkouts(credentials, oldest, newest)
     }
 }
 

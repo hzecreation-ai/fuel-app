@@ -158,7 +158,9 @@ class SessionEditScreenTest {
             FuelTheme {
                 HomeScreen(
                     planned = listOf(PlannedSession(session, hasPlan = true, scheduleOutdated = true)),
-                    onEditSession = { edited = it }
+                    onEditSession = { edited = it },
+                    // Ticket 082 : la liste ne montre que le jour choisi (aujourd'hui) : celui de la séance.
+                    today = dayOf(session.plannedStartAt)
                 )
             }
         }
@@ -229,7 +231,9 @@ class SessionEditScreenTest {
                 val planned by home.planned.collectAsState()
                 HomeScreen(
                     planned = planned,
-                    onDeleteSession = { sessionId -> home.deletePlanned(sessionId) { deleted = true } }
+                    onDeleteSession = { sessionId -> home.deletePlanned(sessionId) { deleted = true } },
+                    // Ticket 082 : la liste ne montre que le jour choisi (aujourd'hui) : celui de la séance.
+                    today = planned.firstOrNull()?.let { dayOf(it.session.plannedStartAt) } ?: java.time.LocalDate.now()
                 )
             }
         }
@@ -270,3 +274,7 @@ class SessionEditScreenTest {
         composeRule.onNodeWithText(text(R.string.session_edit_read_only)).assertIsDisplayed()
     }
 }
+
+/** Jour (fuseau du téléphone) d'un départ prévu. */
+private fun dayOf(epochMs: Long): java.time.LocalDate =
+    java.time.Instant.ofEpochMilli(epochMs).atZone(java.time.ZoneId.systemDefault()).toLocalDate()

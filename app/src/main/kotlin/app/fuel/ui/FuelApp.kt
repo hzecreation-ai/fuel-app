@@ -63,10 +63,12 @@ import app.fuel.feature.history.SessionRecordRoute
 import app.fuel.feature.history.SessionRecordViewModel
 import app.fuel.feature.home.HomeActions
 import app.fuel.feature.home.HomeScreen
+import app.fuel.feature.home.HomeTabPreference
 import app.fuel.feature.home.HomeViewModel
+import app.fuel.feature.home.IntervalsDetailViewModel
+import app.fuel.feature.home.IntervalsWorkoutDetailScreen
 import app.fuel.feature.home.UpcomingItem
 import app.fuel.feature.home.UpcomingTarget
-import app.fuel.feature.home.UpcomingWeekScreen
 import app.fuel.feature.home.target
 import app.fuel.feature.live.LiveSessionRoute
 import app.fuel.feature.live.LiveSessionViewModel
@@ -98,6 +100,7 @@ import app.fuel.feature.settings.SettingsScreen
 import app.fuel.feature.settings.WatchHelpScreen
 import app.fuel.feature.settings.openAppNotificationSettings
 import app.fuel.feature.settings.rememberSettingsMenuValues
+import app.fuel.network.intervals.PlannedWorkoutMapper
 import app.fuel.reminders.ReminderNotifications
 import app.fuel.reminders.StartResult
 import app.fuel.ui.components.FloatingNavBar
@@ -216,18 +219,38 @@ fun MainScaffold() {
                                 val templates by home.templates.collectAsStateWithLifecycle()
                                 val active by home.active.collectAsStateWithLifecycle()
                                 val upcoming by home.upcoming.collectAsStateWithLifecycle()
+                                val agenda by home.agenda.collectAsStateWithLifecycle()
+                                // Ticket 082 : onglet de « Mes séances » mémorisé (préférence locale).
+                                val tabs = rememberHomeTabPreference()
+                                var tab by rememberSaveable { mutableStateOf(tabs.read()) }
                                 // CA6 : ouverture de l'accueil et retour au premier plan (requête limitée à 1 par minute).
                                 LifecycleEventEffect(Lifecycle.Event.ON_START) { home.onStart() }
                                 val context = LocalContext.current
                                 val deletedMessage = stringResource(R.string.session_deleted)
                                 HomeScreen(
                                     upcoming = upcoming,
+                                    agenda = agenda,
+                                    tab = tab,
+                                    onTabChange = { chosen ->
+                                        tab = chosen
+                                        tabs.write(chosen)
+                                    },
                                     actions = HomeActions(
                                         onOpen = { item -> navController.navigate(upcomingRoute(item)) },
                                         onRefresh = home::refresh,
-                                        // Ticket 026 : « Tout voir » ⇒ planning de la semaine.
-                                        onSeeAll = { navController.navigate(HOME_WEEK_ROUTE) },
-                                        onConnect = { navController.navigate(SETTINGS_INTERVALS_ROUTE) }
+                                        onConnect = { navController.navigate(SETTINGS_INTERVALS_ROUTE) },
+                                        // Ticket 082 (CA8) : détail complet d'une séance Intervals.icu, sans calcul.
+                                        onOpenDetail = { item ->
+                                            navController.navigate(
+                                                intervalsDetailRoute(item.workout.id, item.workout.start?.toLocalDate())
+                                            )
+                                        },
+                                        onShowIntervals = { eventId, date ->
+                                            navController.navigate(intervalsDetailRoute(eventId, date))
+                                        },
+                                        onOpenRecord = { id -> navController.navigate(homeRecordRoute(id)) },
+                                        onPlanDay = { date -> navController.navigate(newSessionOnRoute(date)) },
+                                        onVisibleDays = home::onVisibleDays
                                     ),
                                     planned = planned,
                                     onCompose = { id -> navController.navigate(fuelingRoute(id)) },
@@ -340,6 +363,10 @@ fun MainScaffold() {
                         navArgument(ARG_INTERVALS) {
                             type = NavType.StringType
                             defaultValue = ""
+                        },
+                        navArgument(ARG_DAY) {
+                            type = NavType.LongType
+                            defaultValue = NO_DAY
                         }
                     )
                 ) { entry ->
@@ -367,6 +394,15 @@ fun MainScaffold() {
                             sport = entry.arguments?.getString(ARG_SPORT)
                                 ?.let { name -> Sport.entries.firstOrNull { it.name == name } },
                             durationMinutes = entry.arguments?.getInt(ARG_DURATION)?.takeIf { it > 0 }
+                        )
+                    } ?: entry.arguments?.getLong(ARG_DAY)?.takeIf { it != NO_DAY }?.let { day ->
+                        // Ticket 082 : « Planifier ce jour-là », départ ce jour-là à l'heure par défaut (BUG-033).
+                        SessionPrefill(
+                            startAtMillis = LocalDate.ofEpochDay(day)
+                                .atTime(PlannedWorkoutMapper.DEFAULT_START_TIME)
+                                .atZone(container.clock.zone)
+                                .toInstant()
+                                .toEpochMilli()
                         )
                     }
                     val viewModel: NewSessionViewModel = viewModel(
@@ -592,16 +628,40 @@ fun MainScaffold() {
                     // Ticket 019 : « Comment c'est calculé » (INF-2).
                     MethodScreen(onBack = { navController.popBackStack() })
                 }
-                composable(HOME_WEEK_ROUTE) { entry ->
-                    // Ticket 026 : même ViewModel (et même cache) que l'accueil, donc aucune requête de plus (CA3).
-                    val homeEntry = remember(entry) { navController.getBackStackEntry(TopLevelDestination.HOME.route) }
-                    val home: HomeViewModel = viewModel(homeEntry, factory = homeViewModelFactory(appContainer()))
-                    val upcoming by home.upcoming.collectAsStateWithLifecycle()
-                    UpcomingWeekScreen(
-                        ui = upcoming,
-                        today = LocalDate.now(),
-                        onOpen = { item -> navController.navigate(upcomingRoute(item)) },
-                        onBack = { navController.popBackStack() }
+                composable(
+                    INTERVALS_DETAIL_ROUTE,
+                    arguments = listOf(
+                        navArgument(ARG_EVENT_ID) { type = NavType.StringType },
+                        navArgument(ARG_DATE) {
+                            type = NavType.LongType
+                            defaultValue = NO_DATE
+                        }
+                    )
+                ) { entry ->
+                    // Ticket 082 (CA8) : détail d'une séance Intervals.icu, lu dans le cache mémoire (mois chargé si
+                    // besoin) ; rien n'est calculé ni enregistré à l'ouverture.
+                    val container = appContainer()
+                    val eventId = entry.arguments?.getString(ARG_EVENT_ID).orEmpty()
+                    val date = entry.arguments?.getLong(ARG_DATE)?.takeIf { it != NO_DATE }?.let(LocalDate::ofEpochDay)
+                    val viewModel: IntervalsDetailViewModel = viewModel(
+                        factory = viewModelFactory {
+                            initializer {
+                                IntervalsDetailViewModel(
+                                    eventId,
+                                    date,
+                                    container.upcomingWorkouts,
+                                    container.data.sessionRepository,
+                                    container.data.profileRepository
+                                )
+                            }
+                        }
+                    )
+                    val ui by viewModel.state.collectAsStateWithLifecycle()
+                    IntervalsWorkoutDetailScreen(
+                        ui = ui,
+                        today = LocalDate.now(container.clock),
+                        onBack = { navController.popBackStack() },
+                        onAction = { item -> navController.navigate(upcomingRoute(item)) }
                     )
                 }
                 composable(
@@ -793,7 +853,14 @@ private fun NavGraphBuilder.recordScreens(navController: NavHostController, base
     }
 }
 
-/** Accueil : séances à venir (ticket 022), pré-calcul (025) ; partagé avec la semaine (026). */
+/** Onglet mémorisé de « Mes séances » (ticket 082), préférence locale. */
+@Composable
+private fun rememberHomeTabPreference(): HomeTabPreference {
+    val context = LocalContext.current
+    return remember(context) { HomeTabPreference(context) }
+}
+
+/** Accueil : séances à venir (ticket 022), pré-calcul (025) ; « Mes séances » (082). */
 private fun homeViewModelFactory(container: AppContainer) = viewModelFactory {
     initializer {
         HomeViewModel(
@@ -817,8 +884,17 @@ private fun upcomingRoute(item: UpcomingItem): String = when (val target = item.
     is UpcomingTarget.Calculate -> intervalsSessionRoute(target.eventId)
 }
 
-/** Planning de la semaine Intervals.icu (« Tout voir », ticket 026), sous-écran de l'onglet Accueil. */
-private const val HOME_WEEK_ROUTE = "home/week"
+/**
+ * Détail d'une séance Intervals.icu (ticket 082), sous-écran de l'onglet Accueil : id de l'événement et, facultatif,
+ * jour de la séance (epoch day) pour charger son mois s'il n'est pas déjà en mémoire.
+ */
+private const val ARG_EVENT_ID = "eventId"
+private const val ARG_DATE = "date"
+private const val NO_DATE = Long.MIN_VALUE
+private const val INTERVALS_DETAIL_ROUTE = "home/intervals/{$ARG_EVENT_ID}?$ARG_DATE={$ARG_DATE}"
+
+private fun intervalsDetailRoute(eventId: String, date: LocalDate?): String =
+    "home/intervals/${android.net.Uri.encode(eventId)}?$ARG_DATE=${date?.toEpochDay() ?: NO_DATE}"
 
 private const val SETTINGS_PROFILE_ROUTE = "settings/profile"
 private const val SETTINGS_ABOUT_ROUTE = "settings/about"
@@ -836,12 +912,18 @@ private const val ARG_SPORT = "sport"
 private const val ARG_DURATION = "duration"
 private const val NO_TEMPLATE = -1L
 private const val ARG_INTERVALS = "intervals"
+
+/** Ticket 082 : « Planifier ce jour-là » (jour en epoch day), départ pré-rempli ce jour-là à l'heure par défaut. */
+private const val ARG_DAY = "day"
+private const val NO_DAY = Long.MIN_VALUE
 private const val NEW_SESSION_ROUTE =
     "$NEW_SESSION_BASE?$ARG_TEMPLATE={$ARG_TEMPLATE}&$ARG_SPORT={$ARG_SPORT}&$ARG_DURATION={$ARG_DURATION}" +
-        "&$ARG_INTERVALS={$ARG_INTERVALS}"
+        "&$ARG_INTERVALS={$ARG_INTERVALS}&$ARG_DAY={$ARG_DAY}"
 
 private fun newSessionRoute(templateId: Long, sport: Sport, durationMin: Int): String =
     "$NEW_SESSION_BASE?$ARG_TEMPLATE=$templateId&$ARG_SPORT=${sport.name}&$ARG_DURATION=$durationMin"
+
+private fun newSessionOnRoute(date: LocalDate): String = "$NEW_SESSION_BASE?$ARG_DAY=${date.toEpochDay()}"
 
 /** Séance Intervals.icu de l'accueil (ticket 022) : calcul direct ; seul l'id de l'événement passe dans la route. */
 private fun intervalsSessionRoute(eventId: String): String =

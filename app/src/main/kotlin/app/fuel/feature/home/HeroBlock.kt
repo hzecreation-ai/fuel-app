@@ -56,6 +56,9 @@ import app.fuel.ui.components.StatusPillState
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.FuelShapes
 import app.fuel.ui.theme.LocalFuelPalette
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 /**
  * Actions du bloc héros (ticket 063) ; vides par défaut (tests des autres sections).
@@ -72,7 +75,9 @@ internal data class HeroActions(
     val onStart: ((Long) -> Unit)? = null,
     val onOpenLive: (Long) -> Unit = {},
     val onOpenUpcoming: (UpcomingItem) -> Unit = {},
-    val onNewSession: (() -> Unit)? = null
+    val onNewSession: (() -> Unit)? = null,
+    /** Ticket 082 : « Voir la séance Intervals.icu » du menu « ⋮ ». */
+    val onShowIntervals: ((eventId: String, date: LocalDate) -> Unit)? = null
 )
 
 /** Étape de préparation d'une séance prévue, qui choisit la paire d'actions (logique du ticket 047 inchangée). */
@@ -141,7 +146,8 @@ private fun AppHero(item: PlannedSession, timing: HeroTiming?, actions: HeroActi
                             { actions.onSchedule(id) }
                         } else {
                             null
-                        }
+                        },
+                        onShowIntervals = intervalsLink(session, heroDate(session), actions.onShowIntervals)
                     )
                 }
                 NeedsRow(session)
@@ -295,7 +301,8 @@ private fun IntervalsHero(item: UpcomingItem, timing: HeroTiming?, actions: Hero
                 } else {
                     R.string.upcoming_badge_not_planned
                 }
-                StatusPill(StatusPillState.Neutral, stringResource(state))
+                // Ticket 082 (porteur) : cyan « à planifier », comme dans la liste et le calendrier.
+                StatusPill(StatusPillState.ToPlan, stringResource(state))
             }
         }
         ActionPair(
@@ -385,10 +392,17 @@ private fun HeroHeader(
 /**
  * Menu « ⋮ » : « Modifier la séance » et « Supprimer » (ticket 023), cible 48 dp, libellé lu avec la séance (CA4).
  * Ticket 064 : la ligne d'une séance de la liste y ajoute « Caler les horaires » ([onSchedule], dès qu'un ravito
- * existe), à la place du bouton « Horaires » de l'ancienne carte.
+ * existe), à la place du bouton « Horaires » de l'ancienne carte. Ticket 082 : « Voir la séance Intervals.icu »
+ * ([onShowIntervals]) pour une séance venue d'Intervals.icu.
  */
 @Composable
-internal fun HeroMenu(summary: String, onEdit: () -> Unit, onDelete: () -> Unit, onSchedule: (() -> Unit)? = null) {
+internal fun HeroMenu(
+    summary: String,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onSchedule: (() -> Unit)? = null,
+    onShowIntervals: (() -> Unit)? = null
+) {
     val palette = LocalFuelPalette.current
     var open by remember { mutableStateOf(false) }
     Box {
@@ -400,6 +414,16 @@ internal fun HeroMenu(summary: String, onEdit: () -> Unit, onDelete: () -> Unit,
             )
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (onShowIntervals != null) {
+                // Ticket 082 (CA8) : détail complet de l'événement Intervals.icu d'où vient la séance.
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.home_sessions_show_intervals)) },
+                    onClick = {
+                        open = false
+                        onShowIntervals()
+                    }
+                )
+            }
             if (onSchedule != null) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.home_hero_schedule)) },
@@ -478,3 +502,7 @@ internal fun Sport?.iconRes(): Int = when (this) {
 }
 
 private const val LOADING_ROWS = 2
+
+/** Jour de départ prévu d'une séance (fuseau du téléphone) : mois à charger pour son détail Intervals.icu (082). */
+private fun heroDate(session: SessionEntity): LocalDate =
+    Instant.ofEpochMilli(session.plannedStartAt).atZone(ZoneId.systemDefault()).toLocalDate()

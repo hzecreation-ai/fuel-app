@@ -1,7 +1,6 @@
 package app.fuel.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,21 +53,19 @@ object WeekStripDefaults {
     /** Point « séance prévue » sous le numéro. */
     val dotSize: Dp = 6.dp
 
-    /** Contour du jour sélectionné. */
-    val selectedBorder: Dp = 2.dp
-
     /** Échelle de police maximale dans la bande : la liste dessous redit tout en clair. */
     const val MAX_FONT_SCALE: Float = 1.3f
 }
 
 /**
- * Bande de la semaine (ticket 060, ADR 009 J3) : 7 jours connectés, lettre, numéro et point si séance. Aujourd'hui en
- * pilule citron, jour avec séance en tonal, jour vide en carte, jour [selected] entouré.
+ * Bande de la semaine (ticket 060, ADR 009 J3) : 7 jours connectés, lettre, numéro et point si séance. Sans jour
+ * choisi : aujourd'hui en pilule citron, jour avec séance en tonal, jour vide en carte.
  *
- * Interactive si [onDayClick] est fourni (décision du porteur, ticket 064 : un appui sur un jour fait défiler
- * jusqu'à ses séances) : chaque jour qui a une séance devient un bouton dont la cible fait au moins 48 dp de large
- * et 52 de haut, même quand la cellule dessinée est plus étroite. Chaque jour est lu en entier (« mardi 2 décembre,
- * 1 séance »). Échelle de police plafonnée à 130 % dans le composant.
+ * Interactive si [onDayClick] est fourni (ticket 082, décision du porteur : un appui sur un jour le choisit et filtre
+ * la liste) : **un seul jour choisi** ([selected]) en pilule citron pleine, aucun contour ; aujourd'hui non choisi
+ * garde sa lettre et son numéro en citron (`accentText`). Chaque jour est un bouton dont la cible fait au moins 48 dp
+ * de large et 52 de haut, même quand la cellule dessinée est plus étroite. Chaque jour est lu en entier (« mardi
+ * 2 décembre, 1 séance »). Échelle de police plafonnée à 130 % dans le composant.
  */
 @Composable
 fun WeekStrip(
@@ -89,8 +86,8 @@ fun WeekStrip(
                 BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     DayCell(
                         day = day,
-                        state = WeekStripModel.state(day, today),
-                        shape = dayShape(index, days.size, day.date == today),
+                        state = WeekStripModel.state(day, today, selected),
+                        shape = dayShape(index, days.size, WeekStripModel.state(day, today, selected)),
                         cellWidth = maxWidth,
                         selected = day.date == selected,
                         today = day.date == today,
@@ -106,9 +103,9 @@ fun WeekStrip(
     }
 }
 
-/** Aujourd'hui : pilule ; sinon coins intérieurs, extrémités arrondies pour le premier et le dernier jour. */
-private fun dayShape(index: Int, count: Int, isToday: Boolean): Shape {
-    if (isToday) return FuelShapes.full
+/** Jour choisi ou aujourd'hui (sans choix) : pilule ; sinon coins intérieurs, extrémités arrondies aux bouts. */
+private fun dayShape(index: Int, count: Int, state: WeekDayState): Shape {
+    if (state == WeekDayState.Selected || state == WeekDayState.Today) return FuelShapes.full
     val outer = FuelShapes.radiusOuter
     val inner = FuelShapes.radiusInner
     val start = if (index == 0) outer else inner
@@ -128,7 +125,8 @@ private fun DayCell(
 ) {
     val palette = LocalFuelPalette.current
     val (container, letterColor, numberColor, dotColor) = when (state) {
-        WeekDayState.Today -> DayColors(palette.primary, palette.onPrimary, palette.onPrimary, palette.onPrimary)
+        WeekDayState.Selected, WeekDayState.Today ->
+            DayColors(palette.primary, palette.onPrimary, palette.onPrimary, palette.onPrimary)
 
         WeekDayState.WithSession -> DayColors(
             palette.primaryContainer,
@@ -138,6 +136,14 @@ private fun DayCell(
         )
 
         WeekDayState.Empty -> DayColors(palette.surface, palette.onSurfaceVariant, palette.onSurface, Color.Transparent)
+    }.let { colors ->
+        // Ticket 082 : aujourd'hui non choisi, lettre et numéro en citron, sans contour (un contour se lisait comme un
+        // 2e jour choisi).
+        if (today && state != WeekDayState.Selected && state != WeekDayState.Today) {
+            colors.copy(letter = palette.accentText, number = palette.accentText)
+        } else {
+            colors
+        }
     }
     val description = dayDescription(day, today)
     // La cible (bouton) fait au moins 48 dp de large, centrée sur la cellule dessinée.
@@ -164,17 +170,6 @@ private fun DayCell(
                 .width(cellWidth)
                 .heightIn(min = WeekStripDefaults.cellHeight)
                 .background(container, shape)
-                .then(
-                    if (selected) {
-                        // BUG-106 : sur la pilule d'aujourd'hui (`primary`), un contour `onSurface` est presque de la
-                        // même couleur (1,05:1 en clair) ; il prend alors la couleur du texte de la pilule
-                        // (`onPrimary`, ≥ 13:1), comme le numéro et le point.
-                        val ring = if (state == WeekDayState.Today) palette.onPrimary else palette.onSurface
-                        Modifier.border(WeekStripDefaults.selectedBorder, ring, shape)
-                    } else {
-                        Modifier
-                    }
-                )
                 .clearAndSetSemantics {},
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center

@@ -64,6 +64,9 @@ enum class FuelButtonVariant {
     /** Ravito et prises : ambre (seul usage de l'ambre). */
     Ravito,
 
+    /** Planifier une séance Intervals.icu (ticket 082) : cyan « à planifier » plein, réservé à cet usage. */
+    ToPlan,
+
     /** Lien d'action sans fond. */
     Text
 }
@@ -262,6 +265,7 @@ internal fun buttonStyle(variant: FuelButtonVariant, palette: FuelPalette, loadi
         FuelButtonVariant.Danger -> Color.Transparent to palette.error
         FuelButtonVariant.Ravito -> palette.tertiary to palette.onTertiary
         FuelButtonVariant.Text -> Color.Transparent to palette.accentText
+        FuelButtonVariant.ToPlan -> palette.toPlan to palette.onToPlan
     }
     val filled = container != Color.Transparent
     val disabledContainer = when {

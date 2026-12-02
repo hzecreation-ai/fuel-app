@@ -164,7 +164,8 @@ class KitInputsQaTest {
         composeRule.onNodeWithContentDescription("aujourd’hui, mardi 1er décembre, 1 séance")
             .assertIsSelected()
             .assertHasClickAction()
-        composeRule.onNodeWithContentDescription("lundi 30 novembre, aucune séance").assertHasNoClickAction()
+        // Ticket 082 : tout jour d'une bande interactive se choisit, même vide.
+        composeRule.onNodeWithContentDescription("lundi 30 novembre, aucune séance").assertHasClickAction()
         assertEquals(null, tapped)
     }
 
