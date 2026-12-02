@@ -164,9 +164,10 @@ class LiveSessionScreenTest {
     fun `cumulated progress always states OK, late or ahead in words (SEC-5)`() {
         show(ui())
         // À 0:33 : 25 g pris pour une cible de 34 g (tolérance d'une prise, 20 g) ⇒ OK ; sans plan de boisson, eau et sodium « à la soif ».
-        composeRule.onNodeWithContentDescription("Glucides, 25 / 34 g, ${text(R.string.live_state_ok)}").assertExists()
+        // Ticket 068 : espace insécable entre le nombre et l'unité.
+        composeRule.onNodeWithContentDescription("Glucides, 25 / 34 g, ${text(R.string.live_state_ok)}").assertExists()
         composeRule.onNodeWithContentDescription("Eau, ${text(R.string.live_by_thirst)}").assertExists()
-        composeRule.onNodeWithContentDescription("Sodium, 0 / 224 mg", substring = true).assertExists()
+        composeRule.onNodeWithContentDescription("Sodium, 0 / 224 mg", substring = true).assertExists()
     }
 
     @Test

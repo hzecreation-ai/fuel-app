@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Séance en cours, frise ondulée et cumuls (ticket 068). Nombre et unité séparés par une espace insécable. -->
+<resources>
+    <!-- Description de la frise : une phrase, pas de lecture perle par perle. -->
+    <plurals name="live_timeline_done">
+        <item quantity="one">%1$d prise faite sur %2$d</item>
+        <item quantity="many">%1$d prises faites sur %2$d</item>
+        <item quantity="other">%1$d prises faites sur %2$d</item>
+    </plurals>
+    <string name="live_timeline_next">%1$s, prochaine à %2$s</string>
+    <string name="live_timeline_empty">Aucune prise prévue</string>
+
+    <!-- Mode « prête » : avant le départ, la cible de la séance (débits), sans réalisé ni état. -->
+    <string name="live_target_title">Ta cible pour la séance</string>
+    <string name="live_rate_g">%1$s g/h</string>
+    <string name="live_rate_ml">%1$s mL/h</string>
+    <string name="live_rate_mg">%1$s mg/h</string>
+</resources>
