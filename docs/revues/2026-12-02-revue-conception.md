@@ -239,3 +239,22 @@ Tous les drawables, polices, ressources `raw`/`xml`, couleurs et autres chaînes
 | 13 | Déplacer `FuelDatabase.createInMemory` vers `testFixtures`. | S | Hygiène. |
 
 Effort : S = moins d'une journée, M = 1 à 3 jours, L = plus d'une semaine.
+
+## Suite donnée (02/12/2026)
+
+Le porteur a demandé de transformer les recommandations en tickets :
+
+| Recommandation | Ticket | Priorité |
+|---|---|---|
+| 3 | 086 — Un seul profil de sudation | 1 |
+| 4 | 087 — Lecture unique des calculs enregistrés | 1 |
+| 5 | 088 — Gestion des erreurs conforme à l'ADR 007 | 1 |
+| 6, 13 | 089 — Ménage du code mort | 1 |
+| 1 | 083 — Catalogue des sports | 2 |
+| 7 | 090 — Tests : attente commune et horloge fixe | 2 |
+| 10 | 093 — Séances à venir et ViewModel de l'accueil | 2 |
+| 8 | 091 — Découper « Nouvelle séance » | 3 |
+| 9 | 092 — Découper la navigation | 3 |
+| 11 | 094 — Package « domaine » | 4 |
+| 12 | 095 — Découper la composition du ravito (plus tard) | 5 |
+| 2 | 084 — Règles par sport, natation (étude PO, plus tard) ; 085 — Triathlon (étude architecte, plus tard) | — |
