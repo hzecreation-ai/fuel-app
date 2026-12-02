@@ -2335,3 +2335,32 @@ Tests retirés ou réécrits (raison vérifiée) : les tests du bouton « Nouvel
 - S25 : ombre de la pilule en clair (`#F1F2EE` sur `#F4F5F0`, Robolectric ne dessine pas l'ombre : sur les captures la pilule se distingue à peine), zone de gestes, retour système, fluidité. Accord du porteur à noter dans la fiche.
 - Élément de liste racine amené au plus juste (`performScrollTo`, accessibilité) : il peut finir sous la barre ; sans effet au doigt (hypothèse de la fiche, acceptée).
 - Intégration du 058 (`FloatingBottomAction` dans l'emplacement `bottomBar` de `SubScreen`) : `FloatingBottomAction` applique `navigationBars ∪ ime` alors que `MainScaffold` consomme déjà les encarts et que le contenu de `SubScreen` applique `imePadding` : à vérifier au ticket qui les branche (double marge clavier possible).
+
+## 57. Résultat et détail du calcul (065) — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `3c3b2cb` de `feature/065-resultat-et-detail-du-calcul` (PR #81). Stratégie : relecture du diff contre `integration/024-etape2`, comparaison ligne à ligne du commit de déplacement, tests Compose sur 360 × 780 dp, rendu natif du texte (`GraphicsMode.NATIVE`) pour les cas limites (16 h, 42 °C, 90 % d'humidité, sueur forte, 110 kg, nom de séance Intervals.icu de 85 caractères), police à 100 % et 200 %, clair et sombre.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-065-1 | Commit `3edaa59` = déplacement pur : lignes retirées de `NewSessionScreens.kt` et ajoutées à `ResultScreens.kt` identiques (au retrait près), seuls changements : `private` → `internal` de `MessageCard` et `BottomAction`, en-tête et imports ; `NewSessionScreens.kt` non touché ensuite | `git show`, comparaison triée | OK |
+| Q-065-2 | Kit : `SubScreen(floatingAction)` sans double marge (`MainScaffold` consomme ses encarts, `FloatingBottomAction` applique `navigationBars ∪ ime`, pas d'`imePadding` sur le contenu) ; `SegmentedBlock` = `SegmentSurface` public ; `NutrientBadge(showName = false)` : défaut `true`, aucun appel existant modifié | lecture, `KitResultAdditionsTest` (dév.) | OK |
+| Q-065-3 | Textes de santé : aucun fichier `strings_engine.xml` modifié ; avertissements affichés mot pour mot (`code.text`), seule la puce « • » disparaît | `ResultScreenQaTest` « health warnings keep their engine text », `git diff` | OK |
+| Q-065-4 | CA1 : trois besoins et trois totaux au-dessus de l'action, manuel, Intervals.icu + chaleur (dév.), et nom Intervals.icu très long + météo connue + « Horaires à recalculer » (QA) | `ResultScreenTest`, `ResultScreenQaTest` | OK |
+| Q-065-5 | CA2 : unité plus petite que le chiffre (forme et total) ; fleur seul aplat citron hors bouton (arche et gemme en tonal) | `ResultScreenTest`, captures | OK |
+| Q-065-6 | CA3 : avertissement entre le totem et le conseil, icône + texte | `ResultScreenTest` | OK ; sur le résultat Intervals.icu, il passe sous le pli alors qu'il était avant les chiffres (022) → **BUG-117** |
+| Q-065-7 | CA4 : à 200 %, forme de 36 dp et valeurs en lignes ; aucun texte tronqué, débordant ou coupé au milieu d'un mot, résultat Intervals.icu extrême | `ResultScreenTest`, `ResultScreenQaTest`, `ThemeJTextOverflowQaTest` | OK |
+| Q-065-8 | Valeurs extrêmes à 100 % (« 16 h », totaux à 5 chiffres, réduction automatique du total), clair et sombre : aucun texte abîmé | `ResultScreenQaTest` | OK |
+| Q-065-9 | CA5 : détail à 200 % (calcul à la puissance, 16 h) : « Travail mécaniq\|ue par heure », « Minimu\|m d'eau », « Minim\|um de sodium » coupés au milieu du mot : la règle du kit (`SegmentRow`) gardait la valeur à droite dès qu'il restait 96 dp au libellé | `ResultScreenQaTest` « detail of a power calculation at 200 percent » | **corrigé en QA** : la place minimale du libellé est le maximum de 96 dp et de son mot le plus long (`minIntrinsicWidth`), sinon la valeur passe dessous ; test rouge avant, vert après ; tests du kit verts |
+| Q-065-10 | CA5 : valeurs alignées à droite, chiffres tabulaires (`figureXSmall`), à 100 % ; détail à 100 % sans défaut de texte | `ResultScreenTest`, `ResultScreenQaTest` | OK |
+| Q-065-11 | CA6 : enregistrer, « Modifier » (formulaire pré-rempli, `editParameters`, aussi en saisie manuelle), « Composer le ravito » une fois enregistrée, lien vers le détail, enregistrement en cours ⇒ deux actions désactivées ; parcours existants | `ResultScreenTest`, `NewSessionFlowTest`, `IntervalsDirectResultTest`, `SessionEditScreenTest`, `Calculating*Test` | OK |
+| Q-065-12 | « Après l'effort » et hypothèses déplacés vers le détail : rien de perdu (récupération, hypothèses, méthode, version du moteur au détail ; conditions retenues et « Ce sont des estimations… » restent au résultat) ; un appui de plus pour la récupération | lecture, `ResultScreenTest` CA5 | OK, hypothèse 2 à valider par le PO |
+| Q-065-13 | Avertissements en `Safety` : `EXPECTED_LOSS_ABOVE_TARGET` (risque réel) pertinent ; `WATER_LIMITED_BY_SWEAT_LOSS` est un garde-fou informatif (« l'eau conseillée ne dépasse jamais ta perte… ») : le corail peut inquiéter à tort ; `HEAT_STRESS` (malaise, vertiges) reste en `Warning` par la spec | lecture, `ResultScreenModelTest` | à trancher par le PO (hypothèse 1) |
+| Q-065-14 | Nom de séance Intervals.icu en titre **et** dans le bandeau de source | captures | **BUG-118** (mineur) |
+| Q-065-15 | Cibles ≥ 48 dp (paire, lien, retour) ; contrastes : jetons du kit déjà mesurés (056, 058, 059), aucune couleur en dur dans `feature/` (garde-fou 061 vert) | `ResultScreenTest`, `VisualTokensGuard*` | OK (pas de mesure de contraste propre à l'écran) |
+| Q-065-16 | Lint : 12 chaînes devenues inutilisées (`result_per_hour_*`, `result_total_*`, `result_how`, `detail_hydration`…), nettoyage prévu au 080 | lint | avertissements, acceptés |
+
+Suite complète verte : appli 1 284 tests (73 ignorés : captures sans `FUEL_CAPTURES_DIR`), données 158 (1 ignoré), moteur 439 ; 0 échec ; `spotlessCheck`, `lintDebug`, `assembleDebug` OK.
+
+### 57.1 Non vérifié, à suivre
+- S25 : lecture du totem en plein soleil, dégradé et ombre de la paire flottante, retour système depuis le détail, clavier sans objet (aucun champ).
+- Fusion avec les autres tickets d'écran qui modifient `SegmentedGroup.kt` ou `SubScreen.kt` (`floatingAction`) : conflits possibles, le premier mergé gagne.

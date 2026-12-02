@@ -67,3 +67,18 @@ Les chaînes `result_edit_parameters`, `session_edit`, `result_how`, `result_per
 
 ### Accord du porteur
 À recueillir après installation sur le S25.
+
+## Revue + QA (02/12/2026)
+
+**Verdict : favorable, sous réserve des décisions du PO (BUG-117, hypothèses 1 et 2) et de l'accord du porteur sur le S25.** Détail : `docs/tests.md` §57.
+
+- Commit `3edaa59` vérifié : déplacement pur (seuls `private` → `internal` de `MessageCard` et `BottomAction`, en-tête, imports) ; `NewSessionScreens.kt` n'est plus touché ensuite.
+- Kit : `SubScreen(floatingAction)` sûr, pas de double marge clavier (`MainScaffold` consomme ses encarts, aucun `imePadding` sur le contenu) ; `SegmentedBlock` et `NutrientBadge(showName = false)` n'affectent aucun appel existant.
+- Textes de santé : inchangés (aucune chaîne du moteur modifiée, affichage mot pour mot vérifié). « Après l'effort » et hypothèses : rien de perdu, tout est au détail (un appui de plus).
+- Libellés renommés (« Modifier », lien « Après l'effort et hypothèses ») : tests mis à jour, aucun test retiré.
+- CA1 à CA6 : OK (§57, Q-065-4 à Q-065-11).
+- **Corrigé en QA** : à 200 %, le détail du calcul coupait des libellés au milieu d'un mot (« Minimu|m d'eau », « Travail mécaniq|ue par heure ») ; `SegmentRow` (kit) garde désormais au libellé au moins la largeur de son mot le plus long, sinon la valeur passe dessous. Test : `ResultScreenQaTest`.
+- Bugs ouverts : **BUG-117** (moyen, décision PO) avertissements de santé sous le pli sur le résultat Intervals.icu, alors qu'ils étaient avant les chiffres (022) ; **BUG-118** (mineur) nom de la séance Intervals.icu en double (titre et bandeau).
+- Hypothèse 1 (`Safety`) : pertinente pour la perte de poids au-delà du toléré ; discutable pour « eau limitée par la sueur » (garde-fou informatif, le corail peut inquiéter) : au PO.
+- Tests ajoutés : `app/src/test/kotlin/app/fuel/feature/session/ResultScreenQaTest.kt` (7 tests, rendu natif).
+- À vérifier sur le S25 : totem en plein soleil, paire flottante (ombre, dégradé), retour depuis le détail, séance Intervals.icu un jour chaud.
