@@ -2,33 +2,24 @@ package app.fuel.feature.fueling
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -37,6 +28,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -44,82 +36,116 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.fuel.R
 import app.fuel.data.model.ProductIcon
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.Sport
+import app.fuel.engine.composition.Nutrient
 import app.fuel.engine.schedule.ContainerMilestone
 import app.fuel.engine.schedule.HydrationTrack
 import app.fuel.engine.schedule.IntakeSchedule
 import app.fuel.engine.schedule.ScheduledIntake
 import app.fuel.feature.session.SessionFormat
+import app.fuel.ui.components.ChoiceGroup
+import app.fuel.ui.components.ChoiceOption
+import app.fuel.ui.components.FuelButton
+import app.fuel.ui.components.FuelButtonSize
+import app.fuel.ui.components.FuelButtonVariant
+import app.fuel.ui.components.NutrientShape
 import app.fuel.ui.components.ProductIconBadge
+import app.fuel.ui.components.SegmentPosition
+import app.fuel.ui.components.SegmentedBlock
+import app.fuel.ui.components.SegmentedGroup
+import app.fuel.ui.components.mainNutrient
+import app.fuel.ui.theme.FuelDimens
+import app.fuel.ui.theme.FuelShapes
+import app.fuel.ui.theme.FuelTheme
 import app.fuel.ui.theme.LocalFuelPalette
 
-/** Présentation des prises (ticket 030, CA3) : frise dans le temps ou liste détaillée du ticket 014. */
-enum class ScheduleView { TIMELINE, LIST }
-
-/** Bascule « Frise / Liste » (boutons segmentés, ≥ 48 dp). */
+/**
+ * Rangée « Frise / Liste » + « Ajouter » (ticket 070, §3.8) : choix en groupe connecté du kit et bouton tonal sur la
+ * même rangée. Au-delà de 130 % de police ([timelineAvailable] faux), la frise est grisée, la liste choisie, le bouton
+ * passe sous le choix en pleine largeur et une phrase explique la bascule. [onAdd] `null` : pas d'ajout possible.
+ */
 @Composable
-internal fun ScheduleViewToggle(view: ScheduleView, onView: (ScheduleView) -> Unit) {
-    // Palette validée (vert sapin) plutôt que les couleurs Material par défaut ; la coche double la couleur.
-    val palette = LocalFuelPalette.current
-    val colors = SegmentedButtonDefaults.colors(
-        activeContainerColor = palette.primaryContainer,
-        activeContentColor = palette.onPrimaryContainer,
-        activeBorderColor = palette.primary,
-        inactiveContainerColor = palette.surface,
-        inactiveContentColor = palette.onSurface,
-        inactiveBorderColor = palette.primary
+internal fun ScheduleViewToggle(
+    view: ScheduleView,
+    onView: (ScheduleView) -> Unit,
+    timelineAvailable: Boolean = true,
+    onAdd: (() -> Unit)? = null
+) {
+    val options = listOf(
+        ChoiceOption(
+            ScheduleView.TIMELINE,
+            stringResource(R.string.timeline_view_timeline),
+            enabled = timelineAvailable
+        ),
+        ChoiceOption(ScheduleView.LIST, stringResource(R.string.timeline_view_list))
     )
-    SingleChoiceSegmentedButtonRow(
-        Modifier
+    val addDescription = stringResource(R.string.schedule_add)
+    val addLabel = stringResource(R.string.timeline_add)
+    val addButton: @Composable (Modifier) -> Unit = { modifier ->
+        if (onAdd != null) {
+            FuelButton(
+                text = addLabel,
+                onClick = onAdd,
+                variant = FuelButtonVariant.Tonal,
+                size = FuelButtonSize.Medium,
+                icon = R.drawable.ic_add,
+                modifier = modifier.semantics { contentDescription = addDescription }
+            )
+        }
+    }
+    Column(
+        verticalArrangement = Arrangement.spacedBy(FuelDimens.targetGap),
+        modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp)
+            .padding(top = FuelDimens.blockGap)
     ) {
-        val choices = ScheduleView.entries
-        choices.forEachIndexed { i, choice ->
-            SegmentedButton(
-                selected = view == choice,
-                onClick = { onView(choice) },
-                shape = SegmentedButtonDefaults.itemShape(i, choices.size),
-                colors = colors,
-                modifier = Modifier.heightIn(min = 48.dp)
+        if (timelineAvailable) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(FuelDimens.targetGap)
             ) {
-                Text(
-                    stringResource(
-                        if (choice == ScheduleView.TIMELINE) {
-                            R.string.timeline_view_timeline
-                        } else {
-                            R.string.timeline_view_list
-                        }
-                    )
-                )
+                ChoiceGroup(options, view, onView, Modifier.weight(1f))
+                addButton(Modifier)
             }
+        } else {
+            ChoiceGroup(options, view, onView, Modifier.fillMaxWidth())
+            addButton(Modifier.fillMaxWidth())
+            Text(
+                stringResource(R.string.timeline_list_only),
+                style = MaterialTheme.typography.bodySmall,
+                color = LocalFuelPalette.current.onSurfaceVariant
+            )
         }
     }
 }
 
-// Géométrie verticale de la frise (dp), du haut vers le bas : deux rangées de points, ligne du temps, graduations,
-// heures (de séance puis réelles), puis piste hydratation discrète.
-private val POINT = 48.dp
-private val LANE_STEP = 52.dp
-private val BASELINE_Y = 116.dp
-private val LABEL_Y = 126.dp
-private val LABEL_HEIGHT = 20.dp
-private val CLOCK_Y = 146.dp
-private val HYDRATION_Y = 176.dp
-private val MARKER = 24.dp
+// Géométrie verticale de la frise (dp), du haut vers le bas : deux rangées de badges, ligne du temps, graduations,
+// heures (de séance puis réelles, hauteur suivant la police), puis ligne de boisson. Les horizontales (écartement,
+// regroupement) restent celles du ticket 030 (`TimelineGeometry`).
+private val POINT = FuelDimens.minTouchTarget
+private val LANE_STEP = POINT + FuelDimens.gridUnit
+private val BASELINE_GAP = FuelDimens.blockPadding
+private val LABEL_GAP = FuelDimens.targetGap
+private val MARKER = FuelDimens.icon
 private val LABEL_WIDTH = 64.dp
-private val CHIP_ROOM = 8.dp
-
-/** Opacité de la bande hydratation : discrète, sous les prises. */
-private const val HYDRATION_BAND_ALPHA = 0.3f
+private val CHIP_ROOM = FuelDimens.targetGap
+private val AXIS_STROKE = FuelDimens.gridUnit
+private val STEM_STROKE = 1.5.dp
+private val TICK_STROKE = FuelDimens.iconStroke
+private val TICK_HALF = 5.dp
+private val TICK_HALF_END = FuelDimens.targetGap
+private val DRINK_BAND = 6.dp
+private val CHIP_OFFSET_X = 10.dp
+private val CHIP_OFFSET_Y = (-6).dp
 
 /** Fenêtre (min) où un repère de boisson est rattaché au détail d'une prise (fusion des rappels, ticket 028). */
 private const val MARKER_WINDOW_MINUTES = 3.0
@@ -127,10 +153,11 @@ private const val MARKER_WINDOW_MINUTES = 3.0
 private const val EPSILON = 1e-9
 
 /**
- * Frise du plan de ravito (ticket 030, CA1–CA2) : ligne du temps de 0:00 à la fin, graduée en temps de séance et en
- * heures réelles ([startAtMs]), défilable ; un point par prise (icône du produit principal, « +N » ou quantité) ;
- * piste hydratation continue en bande discrète avec les repères « bidon / flasque fini » ; toucher un point affiche
- * son détail sous la frise ([selected] : index de la prise touchée, 0 = aucune).
+ * Frise des prises (`IntakeTimeline`, ticket 070 ; placement du ticket 030) dans un bloc : badges ambre des prises
+ * (forme du nutriment principal) au-dessus de l'axe, graduations en temps de séance et en heures réelles
+ * ([startAtMs]), ligne de boisson dessous avec un repère en arche par bidon fini et une phrase ; défilable. Toucher
+ * un badge choisit la prise ([selected] : index de la prise touchée, 0 = aucune), détaillée dans un bloc connecté
+ * dessous (heure de course, heure d'horloge, contenu, « Déplacer » + « Supprimer »).
  */
 @Composable
 internal fun ScheduleTimelineSection(
@@ -146,6 +173,7 @@ internal fun ScheduleTimelineSection(
     onMove: (ScheduledIntake) -> Unit,
     onRemove: (ScheduledIntake) -> Unit
 ) {
+    val palette = LocalFuelPalette.current
     val drinkPlanned = hydration != null && hydration.planned && !hydration.shortSession
     val containers = if (drinkPlanned) hydration.containers else emptyList()
     val cycling = sport == Sport.CYCLING
@@ -157,7 +185,12 @@ internal fun ScheduleTimelineSection(
         schedule.intakes.size
     )
 
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    // Largeur de la frise = largeur du bloc (l'axe défile d'un bord à l'autre du bloc, sans marge latérale).
+    BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = FuelDimens.blockGap)
+    ) {
         val available = maxWidth.value
         val layout = remember(schedule, containers, available) {
             ScheduleTimeline.layout(
@@ -167,51 +200,54 @@ internal fun ScheduleTimelineSection(
                 markers = containers.map { it.finishAtMinutes }
             )
         }
+        // Prise choisie : sa prise, ou toutes les prises regroupées dans ce badge.
+        val point = layout.points.firstOrNull { selected in it.intakeIndices }
+        val selectedIntakes = schedule.intakes.filter { point != null && it.index in point.intakeIndices }
         Column {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .semantics { contentDescription = description }
-                    .horizontalScroll(rememberScrollState())
-            ) {
-                TimelineTrack(
-                    layout = layout,
-                    schedule = schedule,
-                    products = products,
-                    restoredKeys = restoredKeys,
-                    containers = containers,
-                    cycling = cycling,
-                    startAtMs = startAtMs,
-                    drinkPlanned = drinkPlanned,
-                    selected = selected,
-                    onSelect = onSelect
-                )
+            SegmentedBlock(SegmentPosition.Single) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit),
+                    modifier = Modifier.padding(vertical = FuelDimens.blockPadding)
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .semantics { contentDescription = description }
+                            .horizontalScroll(rememberScrollState())
+                    ) {
+                        TimelineTrack(
+                            layout = layout,
+                            schedule = schedule,
+                            products = products,
+                            restoredKeys = restoredKeys,
+                            containers = containers,
+                            cycling = cycling,
+                            startAtMs = startAtMs,
+                            drinkPlanned = drinkPlanned,
+                            selected = selected,
+                            onSelect = onSelect
+                        )
+                    }
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit),
+                        modifier = Modifier.padding(horizontal = FuelDimens.blockPadding)
+                    ) {
+                        if (containers.isNotEmpty() && hydration != null) {
+                            DrinkSummary(containers, hydration, cycling)
+                        }
+                        if (point == null || selectedIntakes.isEmpty()) {
+                            Text(
+                                stringResource(R.string.timeline_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
             }
-            if (containers.isNotEmpty() && hydration != null) {
-                Text(
-                    stringResource(
-                        if (cycling) R.string.timeline_legend_bottle else R.string.timeline_legend_flask,
-                        SessionFormat.number(hydration.sipMl),
-                        SessionFormat.number(hydration.rhythmMinutes)
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            }
-            // Point touché : sa prise, ou toutes les prises regroupées dans ce point.
-            val point = layout.points.firstOrNull { selected in it.intakeIndices }
-            val selectedIntakes = schedule.intakes.filter { point != null && it.index in point.intakeIndices }
-            if (point == null || selectedIntakes.isEmpty()) {
-                Text(
-                    stringResource(R.string.timeline_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            } else {
+            if (point != null && selectedIntakes.isNotEmpty()) {
                 val near = ScheduleTimeline.markersNear(point, intakes, layout.markers, MARKER_WINDOW_MINUTES)
-                IntakeDetailCard(
+                IntakeDetailBlock(
                     intakes = selectedIntakes,
                     schedule = schedule,
                     products = products,
@@ -230,7 +266,43 @@ internal fun ScheduleTimelineSection(
     }
 }
 
-/** Ligne du temps dessinée à la largeur de la frise : tiges, ligne, graduations, heures, piste hydratation, points. */
+/** Phrase de la ligne de boisson (CA3) : nombre de bidons, heure du premier fini, puis le rythme des gorgées. */
+@Composable
+private fun DrinkSummary(containers: List<ContainerMilestone>, hydration: HydrationTrack, cycling: Boolean) {
+    val first = containers.minBy { it.finishAtMinutes }
+    Text(
+        pluralStringResource(
+            when {
+                ScheduleTimeline.drinkIsPlainWater(hydration.drinks) ->
+                    if (cycling) R.plurals.timeline_drink_bottles else R.plurals.timeline_drink_flasks
+
+                cycling -> R.plurals.timeline_drink_mix_bottles
+
+                else -> R.plurals.timeline_drink_mix_flasks
+            },
+            containers.size,
+            containers.size,
+            ScheduleFormat.relative(first.finishAtMinutes)
+        ) + " " + stringResource(
+            R.string.timeline_drink_rhythm,
+            SessionFormat.number(hydration.sipMl),
+            SessionFormat.number(hydration.rhythmMinutes)
+        ),
+        style = MaterialTheme.typography.bodyMedium,
+        color = LocalFuelPalette.current.onSurfaceVariant
+    )
+}
+
+/** Hauteurs de la frise qui suivent la police (heures sous l'axe), en dp. */
+private data class TrackMetrics(val labelLine: Dp, val shift: Dp, val hasDrink: Boolean) {
+    val baseline: Dp get() = LANE_STEP + POINT + BASELINE_GAP - shift
+    val labelTop: Dp get() = baseline + LABEL_GAP
+    val labelsBottom: Dp get() = labelTop + labelLine * 2
+    val drinkTop: Dp get() = labelsBottom + LABEL_GAP
+    val height: Dp get() = if (hasDrink) drinkTop + MARKER + FuelDimens.gridUnit else labelsBottom + FuelDimens.gridUnit
+}
+
+/** Ligne du temps dessinée à la largeur de la frise : tiges, axe, graduations, heures, ligne de boisson, badges. */
 @Composable
 private fun TimelineTrack(
     layout: TimelineLayout,
@@ -246,64 +318,63 @@ private fun TimelineTrack(
 ) {
     val palette = LocalFuelPalette.current
     val edge = TimelineGeometry().edgeDp
-    val labelsBottom = CLOCK_Y + LABEL_HEIGHT
-    val fullHeight = if (containers.isNotEmpty()) HYDRATION_Y + MARKER + 4.dp else labelsBottom + 4.dp
-    // Rangée du haut réservée seulement si une prise y est décalée (sinon, pas de vide au-dessus des points).
-    // CHIP_ROOM : place du « +N » au-dessus des points (la frise défilante coupe ce qui dépasse).
+    // Rangée du haut réservée seulement si une prise y est décalée (sinon, pas de vide au-dessus des badges).
+    // CHIP_ROOM : place du « +N » au-dessus des badges (la frise défilante coupe ce qui dépasse).
     val shift = (if (layout.points.any { it.lane == 1 }) 0.dp else LANE_STEP) - CHIP_ROOM
-    val height = fullHeight - shift
+    val labelLine = with(LocalDensity.current) { MaterialTheme.typography.bodySmall.lineHeight.toDp() }
+    val metrics = TrackMetrics(labelLine, shift, containers.isNotEmpty())
     Box(
         Modifier
             .width(layout.widthDp.dp)
-            .height(height)
+            .height(metrics.height)
     ) {
         Canvas(Modifier.matchParentSize()) {
-            val baseline = (BASELINE_Y - shift).toPx()
+            val baseline = metrics.baseline.toPx()
             val left = layout.xOf(0.0, edge).dp.toPx()
             val right = layout.xOf(layout.durationMinutes, edge).dp.toPx()
-            // Tiges des points vers la ligne du temps.
+            // Tiges ambre des badges vers l'axe.
             layout.points.forEach { point ->
                 val x = point.xDp.dp.toPx()
-                val bottom = (laneTop(point.lane) - shift + POINT).toPx()
-                drawLine(palette.onSurfaceVariant, Offset(x, bottom), Offset(x, baseline), strokeWidth = 1.5.dp.toPx())
+                val bottom = (laneTop(point.lane) - shift + POINT / 2).toPx()
+                drawLine(palette.tertiary, Offset(x, bottom), Offset(x, baseline), strokeWidth = STEM_STROKE.toPx())
             }
-            // Ligne du temps (épaisse, bouts ronds) et graduations (plus longues au départ et à l'arrivée).
+            // Axe (épais, bouts ronds) et graduations (plus longues au départ et à l'arrivée).
             drawLine(
                 palette.onSurfaceVariant,
                 Offset(left, baseline),
                 Offset(right, baseline),
-                strokeWidth = 4.dp.toPx(),
+                strokeWidth = AXIS_STROKE.toPx(),
                 cap = StrokeCap.Round
             )
             layout.ticks.forEach { tick ->
                 val x = tick.xDp.dp.toPx()
-                val half = if (tick.end || tick.minutes == 0.0) 8.dp.toPx() else 5.dp.toPx()
+                val half = (if (tick.end || tick.minutes == 0.0) TICK_HALF_END else TICK_HALF).toPx()
                 drawLine(
                     palette.onSurfaceVariant,
                     Offset(x, baseline - half),
                     Offset(x, baseline + half),
-                    strokeWidth = 2.dp.toPx()
+                    strokeWidth = TICK_STROKE.toPx()
                 )
             }
-            // Piste hydratation : bande claire continue de 0:00 à la fin (boire en continu, ticket 028).
+            // Ligne de boisson : piste continue de 0:00 à la fin (boire en continu, ticket 028).
             if (containers.isNotEmpty()) {
-                val band = 6.dp.toPx()
-                val y = (HYDRATION_Y - shift + MARKER / 2).toPx() - band / 2
+                val band = DRINK_BAND.toPx()
+                val y = (metrics.drinkTop + MARKER / 2).toPx() - band / 2
                 drawRoundRect(
-                    palette.primary.copy(alpha = HYDRATION_BAND_ALPHA),
+                    palette.surfaceContainerHighest,
                     topLeft = Offset(left, y),
                     size = Size(right - left, band),
                     cornerRadius = CornerRadius(band / 2)
                 )
             }
         }
-        layout.ticks.forEach { tick -> TickLabels(tick, startAtMs, shift) }
+        layout.ticks.forEach { tick -> TickLabels(tick, startAtMs, metrics) }
         layout.markers.forEach { marker ->
             val container = containers.getOrNull(marker.index) ?: return@forEach
             ContainerMarker(
                 number = container.number,
                 xDp = marker.xDp,
-                shift = shift,
+                top = metrics.drinkTop,
                 product = products[container.itemId],
                 text = stringResource(
                     if (cycling) R.string.timeline_bottle_marker else R.string.timeline_flask_marker,
@@ -333,70 +404,65 @@ private fun laneTop(lane: Int): Dp = if (lane == 0) LANE_STEP else 0.dp
 
 /** Heure de séance (« 1:00 ») et heure réelle (« 11:45 ») sous une graduation ; l'arrivée en gras. */
 @Composable
-private fun TickLabels(tick: TimelineTick, startAtMs: Long, shift: Dp) {
+private fun TickLabels(tick: TimelineTick, startAtMs: Long, metrics: TrackMetrics) {
     val weight = if (tick.end) FontWeight.Bold else FontWeight.Normal
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .offset(x = tick.xDp.dp - LABEL_WIDTH / 2, y = LABEL_Y - shift)
+            .offset(x = tick.xDp.dp - LABEL_WIDTH / 2, y = metrics.labelTop)
             .width(LABEL_WIDTH)
     ) {
         Text(
             ScheduleFormat.relative(tick.minutes),
             style = MaterialTheme.typography.bodySmall,
             fontWeight = weight,
-            fontSize = 14.sp,
             textAlign = TextAlign.Center,
             maxLines = 1,
-            modifier = Modifier.height(LABEL_HEIGHT)
+            softWrap = false
         )
         Text(
             ScheduleFormat.clock(startAtMs, tick.minutes),
             style = MaterialTheme.typography.bodySmall,
             fontWeight = weight,
-            fontSize = 14.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = LocalFuelPalette.current.onSurfaceVariant,
             textAlign = TextAlign.Center,
             maxLines = 1,
-            modifier = Modifier.height(LABEL_HEIGHT)
+            softWrap = false
         )
     }
 }
 
-/** Repère « bidon / flasque n fini » sur la bande hydratation : pastille du produit et numéro (non cliquable). */
+/** Repère « bidon / flasque n fini » sur la ligne de boisson : arche (forme de l'eau) et numéro (non cliquable). */
 @Composable
-private fun ContainerMarker(number: Int, xDp: Float, shift: Dp, product: ProductSnapshot?, text: String) {
+private fun ContainerMarker(number: Int, xDp: Float, top: Dp, product: ProductSnapshot?, text: String) {
     val palette = LocalFuelPalette.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .offset(x = xDp.dp - MARKER / 2, y = HYDRATION_Y - shift)
+            .offset(x = xDp.dp - MARKER / 2, y = top)
             .clearAndSetSemantics { contentDescription = text }
     ) {
-        Box(
-            Modifier
-                .size(MARKER)
-                .background(palette.surface, CircleShape)
-        ) {
-            ProductIconBadge(
-                icon = product?.displayIcon ?: ProductIcon.BOTTLE,
-                accent = product?.accent,
-                contentDescription = null,
-                size = MARKER
-            )
-        }
+        ProductIconBadge(
+            icon = product?.displayIcon ?: ProductIcon.BOTTLE,
+            accent = product?.accent,
+            contentDescription = null,
+            size = MARKER,
+            nutrient = Nutrient.WATER,
+            modifier = Modifier.background(palette.surface, NutrientShape.of(Nutrient.WATER))
+        )
         Text(
             number.toString(),
-            style = MaterialTheme.typography.bodySmall,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold,
-            color = palette.primary,
-            modifier = Modifier.padding(start = 2.dp)
+            style = MaterialTheme.typography.labelLarge,
+            color = palette.onSurface,
+            modifier = Modifier.padding(start = FuelDimens.gridUnit / 2)
         )
     }
 }
 
-/** Point d'une prise (ou de prises regroupées) : icône du produit principal, pastille « +N » ou quantité. */
+/**
+ * Badge d'une prise (ou de prises regroupées) : forme du nutriment principal du produit principal, conteneur ambre ;
+ * choisi : ambre plein et plus grand (repérable sans la couleur, CA2). Cible de 48 dp ; pastille « +N » ou quantité.
+ */
 @Composable
 private fun TimelinePointView(
     point: TimelinePoint,
@@ -431,18 +497,16 @@ private fun TimelinePointView(
         stringResource(R.string.timeline_point, relative, clock, label)
     }
     val selectedText = stringResource(R.string.timeline_point_selected)
+    val nutrient = main?.mainNutrient ?: Nutrient.CARBS
+    val badge = if (selected) FuelDimens.nutrientBadgeSmall else FuelDimens.nutrientBadgeXSmall
+    val container = if (selected) palette.tertiary else palette.tertiaryContainer
+    val content = if (selected) palette.onTertiary else palette.onTertiaryContainer
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .offset(x = point.xDp.dp - POINT / 2, y = laneTop(point.lane) - shift)
             .size(POINT)
-            .background(palette.surface, CircleShape)
-            .border(
-                width = if (selected) 3.dp else 1.dp,
-                color = if (selected) palette.primary else palette.onSurfaceVariant,
-                shape = CircleShape
-            )
-            // Un seul nœud lu d'un tenant (le clic fusionne la pastille et le « +N », sans description propre).
+            // Un seul nœud lu d'un tenant (le clic fusionne le badge et le « +N », sans description propre).
             .semantics {
                 contentDescription = description
                 if (selected) stateDescription = selectedText
@@ -453,29 +517,35 @@ private fun TimelinePointView(
             icon = main?.displayIcon ?: ProductIcon.BAG,
             accent = main?.accent,
             contentDescription = null,
-            size = 40.dp
+            size = badge,
+            tint = content,
+            nutrient = nutrient,
+            modifier = Modifier.background(container, NutrientShape.of(nutrient))
         )
         if (chip != null) {
             Text(
                 chip,
-                style = MaterialTheme.typography.labelMedium,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = palette.onPrimary,
+                style = MaterialTheme.typography.labelLarge,
+                color = palette.inverseOnSurface,
                 maxLines = 1,
+                softWrap = false,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .offset(x = 10.dp, y = (-6).dp)
-                    .background(palette.primary, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 5.dp)
+                    .offset(x = CHIP_OFFSET_X, y = CHIP_OFFSET_Y)
+                    .background(palette.inverseSurface, FuelShapes.full)
+                    .padding(horizontal = FuelDimens.gridUnit)
             )
         }
     }
 }
 
-/** Détail d'un point touché (CA2) : « 0:40 · 11:25 : gel + boire », produits, glucides, eau, sodium, repères. */
+/**
+ * Prise choisie (CA2) en bloc connecté : une ligne par prise du badge (heure de course, heure d'horloge, contenu,
+ * « Déplacer » + « Supprimer », mêmes actions que la liste), puis la boisson (gorgées, bidons finis à côté), puis
+ * « Fermer le détail ».
+ */
 @Composable
-private fun IntakeDetailCard(
+private fun IntakeDetailBlock(
     intakes: List<ScheduledIntake>,
     schedule: IntakeSchedule,
     products: Map<String, ProductSnapshot>,
@@ -489,55 +559,64 @@ private fun IntakeDetailCard(
     onMove: (ScheduledIntake) -> Unit,
     onRemove: (ScheduledIntake) -> Unit
 ) {
-    Card(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp)
-    ) {
-        Column(
-            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            intakes.forEach { intake ->
-                IntakeDetail(
-                    intake = intake,
-                    schedule = schedule,
-                    products = products,
-                    restoredKeys = restoredKeys,
-                    drink = hydration != null,
-                    startAtMs = startAtMs,
-                    editable = editable,
-                    onMove = onMove,
-                    onRemove = onRemove
-                )
-            }
-            if (hydration != null) {
-                Text(
-                    stringResource(R.string.timeline_detail_sip, SessionFormat.number(hydration.sipMl)),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                nearContainers.forEach { container ->
-                    Text(
-                        stringResource(
-                            if (cycling) R.string.timeline_detail_bottle_done else R.string.timeline_detail_flask_done,
-                            container.number,
-                            SessionFormat.number(container.volumeMl),
-                            ScheduleFormat.relative(container.finishAtMinutes)
-                        ),
-                        style = MaterialTheme.typography.bodyMedium
+    val count = intakes.size + if (hydration != null) 1 else 0
+    Column(Modifier.padding(top = FuelDimens.blockGap)) {
+        SegmentedGroup {
+            intakes.forEachIndexed { i, intake ->
+                SegmentedBlock(SegmentPosition.of(i, count)) {
+                    IntakeDetail(
+                        intake = intake,
+                        schedule = schedule,
+                        products = products,
+                        restoredKeys = restoredKeys,
+                        drink = hydration != null,
+                        startAtMs = startAtMs,
+                        editable = editable,
+                        onMove = onMove,
+                        onRemove = onRemove
                     )
                 }
             }
-            TextButton(
-                onClick = onClose,
-                modifier = Modifier
-                    .align(Alignment.End)
-                    .heightIn(min = 48.dp)
-            ) { Text(stringResource(R.string.timeline_detail_close)) }
+            if (hydration != null) {
+                SegmentedBlock(SegmentPosition.of(count - 1, count)) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit),
+                        modifier = Modifier.padding(FuelDimens.blockPadding)
+                    ) {
+                        Text(
+                            stringResource(R.string.timeline_detail_sip, SessionFormat.number(hydration.sipMl)),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        nearContainers.forEach { container ->
+                            Text(
+                                stringResource(
+                                    if (cycling) {
+                                        R.string.timeline_detail_bottle_done
+                                    } else {
+                                        R.string.timeline_detail_flask_done
+                                    },
+                                    container.number,
+                                    SessionFormat.number(container.volumeMl),
+                                    ScheduleFormat.relative(container.finishAtMinutes)
+                                ),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    }
+                }
+            }
         }
+        FuelButton(
+            text = stringResource(R.string.timeline_detail_close),
+            onClick = onClose,
+            variant = FuelButtonVariant.Text,
+            size = FuelButtonSize.Medium,
+            modifier = Modifier.align(Alignment.End)
+        )
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun IntakeDetail(
     intake: ScheduledIntake,
@@ -550,68 +629,103 @@ private fun IntakeDetail(
     onMove: (ScheduledIntake) -> Unit,
     onRemove: (ScheduledIntake) -> Unit
 ) {
+    val palette = LocalFuelPalette.current
     val relative = ScheduleFormat.relative(intake.atMinutes)
     val clock = ScheduleFormat.clock(startAtMs, intake.atMinutes)
     val label = intake.label + if (drink) " " + stringResource(R.string.timeline_detail_drink) else ""
-    Text(
-        stringResource(R.string.timeline_detail_title, relative, clock, label),
-        style = MaterialTheme.typography.titleMedium
-    )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        intakeProducts(intake, restoredKeys).forEach { product ->
-            val snapshot = products[product.key] ?: return@forEach
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ProductIconBadge(
-                    icon = snapshot.displayIcon,
-                    accent = snapshot.accent,
-                    contentDescription = null, // le nom suit en texte
-                    size = 32.dp
-                )
-                val quantity = product.quantity?.takeIf { it > 1.0 + EPSILON }?.let {
-                    " " + stringResource(R.string.timeline_quantity, SessionFormat.number(it, 1))
-                }.orEmpty()
+    val title = stringResource(R.string.timeline_detail_title, relative, clock, label)
+    Column(
+        verticalArrangement = Arrangement.spacedBy(FuelDimens.targetGap),
+        modifier = Modifier.padding(FuelDimens.blockPadding)
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(FuelDimens.blockPadding)) {
+            // Heures et libellé lus d'un tenant : « 1:00 · 10:30 : Gel 25 g + boire ».
+            Column(Modifier.clearAndSetSemantics { text = AnnotatedString(title) }) {
+                Text(relative, style = FuelTheme.textStyles.figureSmall, maxLines = 1, softWrap = false)
                 Text(
-                    snapshot.name + quantity,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(start = 4.dp)
+                    stringResource(R.string.schedule_intake_clock, clock),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
+            Column(
+                verticalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.clearAndSetSemantics { }
+                )
+                Text(
+                    stringResource(
+                        R.string.schedule_intake_values,
+                        SessionFormat.number(intake.carbsGrams),
+                        SessionFormat.number(intake.waterMl),
+                        SessionFormat.number(intake.sodiumMg)
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.onSurfaceVariant
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(FuelDimens.targetGap),
+                    verticalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit)
+                ) {
+                    intakeProducts(intake, restoredKeys).forEach { product ->
+                        val snapshot = products[product.key] ?: return@forEach
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            ProductIconBadge(
+                                icon = snapshot.displayIcon,
+                                accent = snapshot.accent,
+                                contentDescription = null, // le nom suit en texte
+                                size = FuelDimens.nutrientBadgeXSmall,
+                                nutrient = snapshot.mainNutrient
+                            )
+                            val quantity = product.quantity?.takeIf { it > 1.0 + EPSILON }?.let {
+                                " " + stringResource(R.string.timeline_quantity, SessionFormat.number(it, 1))
+                            }.orEmpty()
+                            Text(
+                                snapshot.name + quantity,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(start = FuelDimens.gridUnit)
+                            )
+                        }
+                    }
+                }
+                if (ScheduleMapping.inNoCarbWindow(intake, schedule)) {
+                    Text(
+                        stringResource(R.string.schedule_intake_no_carb_window),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.error
+                    )
+                }
+            }
         }
-    }
-    Text(
-        stringResource(
-            R.string.schedule_intake_values,
-            SessionFormat.number(intake.carbsGrams),
-            SessionFormat.number(intake.waterMl),
-            SessionFormat.number(intake.sodiumMg)
-        ),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-    if (ScheduleMapping.inNoCarbWindow(intake, schedule)) {
-        Text(
-            stringResource(R.string.schedule_intake_no_carb_window),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error
-        )
-    }
-    if (editable) {
-        Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+        if (editable) {
             val moveFor = stringResource(R.string.schedule_move_for, relative, intake.label)
             val removeFor = stringResource(R.string.schedule_remove_for, relative, intake.label)
-            TextButton(
-                onClick = { onMove(intake) },
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .semantics { contentDescription = moveFor }
-            ) { Text(stringResource(R.string.schedule_move)) }
-            Spacer(Modifier.width(8.dp))
-            TextButton(
-                onClick = { onRemove(intake) },
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .semantics { contentDescription = removeFor }
-            ) { Text(stringResource(R.string.schedule_remove)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(FuelShapes.gapConnected)) {
+                FuelButton(
+                    text = stringResource(R.string.schedule_move),
+                    onClick = { onMove(intake) },
+                    variant = FuelButtonVariant.Tonal,
+                    size = FuelButtonSize.Medium,
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics { contentDescription = moveFor }
+                )
+                FuelButton(
+                    text = stringResource(R.string.schedule_remove),
+                    onClick = { onRemove(intake) },
+                    variant = FuelButtonVariant.Danger,
+                    size = FuelButtonSize.Medium,
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics { contentDescription = removeFor }
+                )
+            }
         }
     }
 }

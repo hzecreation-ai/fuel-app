@@ -202,12 +202,9 @@ class ScheduleTimelineQaTest {
         val start = TimelineFixtures.START_AT_MS
         composeRule.setContent { FuelTheme { ScheduleContent(state, ScheduleActions()) } }
 
-        val legend = text(
-            R.string.timeline_legend_bottle,
-            SessionFormat.number(state.hydration?.sipMl ?: 0.0),
-            SessionFormat.number(state.hydration?.rhythmMinutes ?: 10.0)
-        )
-        composeRule.onAllNodes(hasText(legend)).assertCountEquals(0)
+        // Ticket 070 : légende « Sous la frise… » remplacée par « Eau : » / « Boisson : N bidons… » (BUG-131).
+        composeRule.onAllNodes(hasText("Eau : ", substring = true)).assertCountEquals(0)
+        composeRule.onAllNodes(hasText("Boisson : ", substring = true)).assertCountEquals(0)
         composeRule.onAllNodes(hasText("Sous la frise", substring = true)).assertCountEquals(0)
         composeRule.onAllNodes(hasContentDescription("Bidon", substring = true)).assertCountEquals(0)
         // Points sans « + boire », détail sans gorgées.

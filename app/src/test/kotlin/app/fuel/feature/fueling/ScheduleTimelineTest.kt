@@ -4,6 +4,7 @@ import app.fuel.engine.composition.FuelItem
 import app.fuel.engine.composition.PlanLine
 import app.fuel.engine.schedule.ScheduledIntake
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -199,5 +200,32 @@ class ScheduleTimelineTest {
         assertEquals(listOf(IntakeProduct("p7", null)), intakeProducts(intake, mapOf("r1" to "p7")))
         // Produit principal inconnu (supprimé du plan) : aucune icône de produit.
         assertTrue(intakeProducts(intake, mapOf("r1" to null)).isEmpty())
+    }
+
+    @Test
+    fun `the timeline is offered up to 130 percent font scale, the list replaces it beyond (ticket 070, CA4)`() {
+        listOf(0.85f, 1f, 1.15f, 1.3f).forEach { scale ->
+            assertTrue("$scale", ScheduleViewRules.timelineAvailable(scale))
+            assertEquals(ScheduleView.TIMELINE, ScheduleViewRules.shownView(ScheduleView.TIMELINE, scale))
+        }
+        listOf(1.31f, 1.5f, 2f).forEach { scale ->
+            assertFalse("$scale", ScheduleViewRules.timelineAvailable(scale))
+            assertEquals(ScheduleView.LIST, ScheduleViewRules.shownView(ScheduleView.TIMELINE, scale))
+        }
+        // La liste choisie reste la liste, quelle que soit la police.
+        listOf(1f, 2f).forEach { assertEquals(ScheduleView.LIST, ScheduleViewRules.shownView(ScheduleView.LIST, it)) }
+    }
+
+    @Test
+    fun `only plain water drinks are told as water (BUG-131)`() {
+        fun drink(carbs: Double, sodium: Double, ml: Double = 500.0) = PlanLine(FuelItem("d", carbs, sodium, ml), 2.0)
+        // Eau plate : 0 g, sodium ≤ 50 mg/L (eau minérale peu salée comprise).
+        assertTrue(ScheduleTimeline.drinkIsPlainWater(listOf(drink(0.0, 0.0))))
+        assertTrue(ScheduleTimeline.drinkIsPlainWater(listOf(drink(0.0, 25.0))))
+        // Boisson sucrée, eau salée, ou mélange eau + boisson : pas « Eau ».
+        assertFalse(ScheduleTimeline.drinkIsPlainWater(listOf(drink(30.0, 250.0))))
+        assertFalse(ScheduleTimeline.drinkIsPlainWater(listOf(drink(0.0, 26.0))))
+        assertFalse(ScheduleTimeline.drinkIsPlainWater(listOf(drink(0.0, 0.0), drink(30.0, 0.0))))
+        assertFalse(ScheduleTimeline.drinkIsPlainWater(emptyList()))
     }
 }

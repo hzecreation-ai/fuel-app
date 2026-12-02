@@ -40,3 +40,6 @@ Depuis le 062, la barre d'onglets est masquée sur les écrans de détail : la b
 
 ## Indications
 Même patron que `ScheduleScreens.kt` / `FuelingScreens.kt` (`confirmLeave` en `rememberSaveable`, `BackHandler(enabled = unsaved)`, `requestBack` pour la flèche). Pour la nouvelle séance, brancher la boîte dans `onBack` de `NewSessionRoute` (quand `viewModel.back()` renvoie `false`) et étendre la condition du `BackHandler` existant à `hasUnsavedChanges` au niveau de la saisie.
+
+## Suivi
+- 02/12/2026 (revue + QA du 070) : **horaires alignés au 070** — la boîte « Quitter sans enregistrer ? » des horaires (`ScheduleScreens.kt`) passe en deux boutons texte (« Quitter » n'est plus en `Danger`), comme le ressenti du 072 ; test `ScheduleBackProtectionTest` (même encre pour « Quitter » et « Annuler »).

@@ -23,9 +23,7 @@ class VisualTokensGuardTest {
      * Fichiers (chemin relatif à `feature/`) encore autorisés à contenir des valeurs en dur, avec le ticket qui doit
      * les reprendre et retirer la ligne. Relevé du 01/12/2026 (develop après 056 et 057).
      */
-    private val exceptions = mapOf(
-        "fueling/ScheduleTimelineView.kt" to "070"
-    )
+    private val exceptions = emptyMap<String, String>()
 
     private fun scan(): Map<String, List<String>> {
         assertTrue("dossier introuvable : $feature", feature.isDirectory)

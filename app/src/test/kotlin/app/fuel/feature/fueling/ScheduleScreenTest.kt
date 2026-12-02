@@ -4,13 +4,17 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.TextLayoutResult
 import app.fuel.R
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.IntensityMode
@@ -214,6 +218,14 @@ class ScheduleBackProtectionTest {
 
     private fun text(@StringRes id: Int): String = RuntimeEnvironment.getApplication().getString(id)
 
+    /** Couleur du texte d'un bouton (variante du kit : `Text` = encre de l'accent, `Danger` = encre sur rouge). */
+    private fun inkOf(label: String): Color {
+        val node = composeRule.onNode(hasText(label), useUnmergedTree = true).fetchSemanticsNode()
+        val results = mutableListOf<TextLayoutResult>()
+        node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        return results.single().layoutInput.style.color
+    }
+
     private val gel = PlanItem("p1", 1L, ProductSnapshot("Gel 25 g", ProductType.GEL, carbsG = 25.0), 3.0)
 
     private fun state(dirty: Boolean): ScheduleUiState {
@@ -245,6 +257,11 @@ class ScheduleBackProtectionTest {
 
         composeRule.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
         composeRule.onNodeWithText(text(R.string.schedule_unsaved_title)).assertIsDisplayed()
+        // BUG-112 (aligné au 070) : « Quitter » et « Annuler » en boutons texte, même encre, rien de mis en avant.
+        assertEquals(
+            inkOf(text(R.string.schedule_cancel)),
+            inkOf(text(R.string.schedule_unsaved_discard))
+        )
         composeRule.onNodeWithText(text(R.string.schedule_cancel)).performClick()
         composeRule.onNodeWithText(text(R.string.schedule_unsaved_title)).assertDoesNotExist()
         assertEquals(0, left)

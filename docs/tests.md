@@ -2601,3 +2601,34 @@ Libellés renommés : `live_state_ok/behind/ahead` sans symbole (l'icône est da
 - Hypothèses jugées : « En avance » neutre (gris + flèche haut) : d'accord, cohérent avec « prescrire, pas contrôler » et l'écran d'avant ; prise manquée dessinée comme sautée : acceptable (même sens pour la suite de la séance), à confirmer par le PO ; mode « prête » avec les débits : meilleur que « 0 / 0 OK » ; perles qui se chevauchent : non acceptable telles quelles sur une ultra ⇒ BUG-130.
 - Lignes de cumul : selon la largeur des chiffres, la ligne Glucides garde le mot d'état à droite et la ligne Sodium le passe sous le libellé (capture `068-apres-milieu-sombre-100`) ; pas de texte coupé, léger manque d'alignement, à regarder sur le S25.
 - Non vérifié : fluidité et consommation réelles sur le S25 (profilage GPU), lecture en plein soleil de l'onde grise en pause, frise d'une séance prolongée au-delà de la durée prévue (onde bornée à 100 %).
+
+## 64. Horaires des prises J (2/2) : frise des prises (070) — revue et QA
+
+Revue + QA du 02/12/2026 (une seule passe), tête `1a8a5d6` de `feature/070-horaires-frise-des-prises` (PR #88), comparée à `origin/develop` (étape 2 et vague 1 incluses). Stratégie : tests du développeur relus, rendu natif du texte (`GraphicsMode.NATIVE`) sur 360 dp de 100 à 130 % (frise) et à 200 % (liste), ajout de `ScheduleTimelineJQaTest`, captures du développeur regardées (clair, sombre, 100 %, 150 %), pixels des badges mesurés sur la capture sombre, suite complète.
+
+Tests modifiés (raison vérifiée) : `ScheduleTimelineQaTest` (séance sans boisson) cherche l'absence de « Eau : » au lieu de la légende supprimée « Sous la frise… » (l'absence de « Sous la frise » reste vérifiée) ; garde-fou 061 sans exception pour `ScheduleTimelineView.kt`. Aucun test retiré ; seuils d'écartement et de non-chevauchement du 030 inchangés. Libellé renommé « Ajouter une prise » ⇒ « Ajouter » (visible) : la description reste « Ajouter une prise », aucun test ne cherchait l'ancien texte.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-070-1 | CA1 : chaque prise de la frise ≥ 48 dp avec sa description « Prise à 1:00 (10:30) : … » ; écartement du 030 conservé | `ScheduleTimelineJTest`, `ScheduleTimelineLayoutQaTest`, `ScheduleTimelineTest` | OK |
+| Q-070-2 | CA2 : prise choisie seule à 44 dp (les autres à 36), ambre plein, état « Détail affiché » ; « Déplacer » / « Supprimer » comme en liste | `ScheduleTimelineJTest`, `ScheduleTimelineScreenTest` | OK |
+| Q-070-3 | CA3 : « Eau : 2 bidons, le premier fini vers 1:15. Bois ~67 mL toutes les 10 min, en continu. » ; absente sans boisson | `ScheduleTimelineJTest`, `ScheduleTimelineQaTest` | OK ; libellé « Eau : » pour une boisson sucrée ⇒ BUG-131 (PO) |
+| Q-070-4 | CA4 : à 150 % la liste remplace la frise, « Frise » grisée, phrase d'explication, « Ajouter » présent ; à 130 % la frise reste ; seuil pur 1,3 (JVM) ; la liste choisie reste la liste | `ScheduleTimelineJTest`, `ScheduleTimelineTest` | OK |
+| Q-070-5 | CA5 : aucune couleur ni taille de texte en dur (garde-fou sans exception) ; restent des `dp` de géométrie (largeur d'heure 64, tiges 1,5, pastille +N 10/-6), hors périmètre du garde-fou | `VisualTokensGuardTest`, lecture | OK |
+| QA-HF01 | 100, 115 et 130 % sur 360 dp, prise choisie ouverte : aucun texte ellipsé, rogné ou coupé dans un mot (frise, heures, carte, « Supprimer ») ; heures des graduations sans chevauchement ; « Frise », « Liste », « Ajouter » dans la largeur de l'écran | `ScheduleTimelineJQaTest` (QA, natif) | OK |
+| QA-HF02 | 200 % sur 360 dp : liste à la place de la frise, phrase de bascule, « Ajouter » ≥ 48 dp, aucun texte coupé sur tout l'écran | `ScheduleTimelineJQaTest` (QA, natif) | OK |
+| QA-HF03 | Vue Liste : « Ajouter » reste sur la rangée (≥ 48 dp) ; un seul bouton d'ajout (l'ancien bouton sous la liste est retiré) ; état vide : action « Ajouter une prise » conservée (069) | `ScheduleTimelineJQaTest`, `ScheduleScreenJTest` | OK |
+| QA-HF04 | Lecture seule : ni « Ajouter », ni « Supprimer » dans la carte de la prise choisie ; « Fermer le détail » présent | `ScheduleTimelineJQaTest` (QA) | OK |
+| QA-HF05 | « Supprimer » depuis la carte de la frise : confirmation ; « Annuler » ne supprime rien ; confirmer supprime la bonne prise | `ScheduleTimelineJQaTest` (QA) | OK |
+| QA-HF06 | Pastilles de la vue Liste à la forme du nutriment principal (`ShownNutrient`), badges de la frise et arches des bidons (dév.) | `ScheduleTimelineJQaTest`, `ScheduleTimelineJTest` | OK |
+| QA-HF07 | Contrastes clair et sombre : pastille « +N » et phrase « Eau » ≥ 4,5 ; icône du badge (conteneur ambre + voile 14 %) ≥ 3 (4,19 en clair), icône du badge choisi ≥ 3, badge choisi / bloc ≥ 3 | `ScheduleTimelineJQaTest` (QA) ; capture sombre : fond `#55381D`, icône `#FFB870` | OK |
+| QA-HF08 | Kit `ProductIconBadge` : ajout de la seule sémantique `ShownNutrient` (rendu inchangé), testée | `ScheduleTimelineJTest`, lecture | OK |
+| QA-HF09 | BUG-112, horaires alignés : « Quitter sans enregistrer ? » en deux boutons texte (« Quitter » n'est plus en `Danger`), même encre qu'« Annuler » | `ScheduleBackProtectionTest` | OK (corrigé en QA) |
+| Q-070-6 | Suite complète (`spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :app:assembleDebug`) | Gradle | OK : appli 1 510 tests (95 ignorés), aucun échec |
+
+### 64.1 Points tranchés ou à suivre
+- **Hauteur de la frise** : environ 150 dp sans rangée décalée (deux lignes d'heures exigées par le 030), plus avec la ligne de boisson, au lieu des 120 dp du §2. Accepté : les seuils du 030 priment (fiche, « Tests existants impactés ») ; à regarder sur le S25 par le porteur.
+- **« Eau : »** pour une boisson d'effort sucrée : trompeur (la ligne « dont boisson en continu : … 60 g de glucides » est juste au-dessus) ⇒ BUG-131, à trancher par le PO.
+- Rangée « Frise / Liste / Ajouter » : tient sur une rangée sur 360 dp jusqu'à 130 % (mesuré) ; à 411 dp (capture), proportions conformes.
+- Pastille « +N » décalée de 10 dp à droite de la cible : peut être coupée par le bord droit de la frise défilante pour un regroupement sur la dernière prise ; non reproduit avec les données de test, à regarder sur le S25.
+- Non vérifié : défilement horizontal réel au doigt (gants), police du système > 130 % sur l'appareil (bascule), rendu du badge choisi en plein soleil.

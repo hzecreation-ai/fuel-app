@@ -115,6 +115,7 @@ fun ProductIconBadge(
             .background(color.copy(alpha = BACKGROUND_ALPHA), NutrientShape.of(nutrient))
             .semantics {
                 shownProductIcon = icon
+                shownNutrient = nutrient
                 if (contentDescription != null) {
                     this.contentDescription = contentDescription
                     role = Role.Image
@@ -164,3 +165,8 @@ val ProductEntity.mainNutrient: Nutrient get() = NutrientKit.mainNutrient(type, 
 
 /** Nutriment principal d'un instantané de produit (forme de sa pastille, ticket 059). */
 val ProductSnapshot.mainNutrient: Nutrient get() = NutrientKit.mainNutrient(type, carbsG, sodiumMg)
+
+/** Nutriment dont une [ProductIconBadge] prend la forme, exposé dans la sémantique pour les tests UI (ticket 070). */
+val ShownNutrient: SemanticsPropertyKey<Nutrient> = SemanticsPropertyKey("ShownNutrient")
+
+private var SemanticsPropertyReceiver.shownNutrient by ShownNutrient
