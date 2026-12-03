@@ -1,6 +1,6 @@
 # Ticket 093 — Séances à venir : concurrence simplifiée, ViewModel de l'accueil à part
 
-- **Statut** : en revue — issu de la revue de conception (02/12/2026)
+- **Statut** : revue + QA favorable (03/12/2026), essais sur le S25 à faire — issu de la revue de conception (02/12/2026)
 - **Taille** : S
 - **Priorité** : 2
 
@@ -34,3 +34,24 @@ Branche `feature/093-seances-a-venir-concurrence`.
 - Changements d'effets de bord, invisibles en usage normal : après `clear()`, la réponse d'une requête en vol n'écrit plus rien (avant : elle remplissait de nouveau le cache du compte déconnecté) ; une reconnexion pendant une requête en vol recharge aussitôt (avant : ignorée tant que l'ancienne requête n'avait pas répondu) ; un `onVisibleDays` aux mêmes jours mais à d'autres mois met l'agenda à jour aussitôt.
 
 **Tests modifiés** : imports seulement (`app.fuel.feature.home.*` → `app.fuel.repository.*`) dans 21 fichiers de test ; aucun test retiré ni assertion changée.
+
+## Revue + QA (03/12/2026)
+Tête relue : `a721f56`. Détail des cas : `docs/tests.md` §86.
+
+**Verdict : favorable** (CA1 à CA4 vérifiés, aucun bug ouvert ; aucune correction de code applicatif nécessaire).
+
+### Revue
+- CA1 : un seul `Mutex` protège tout l'état (semaine et mois en cours, heures des demandes, génération) et toutes les écritures de `state`/`months` ; jamais tenu pendant `week()`/`range()` ; les nettoyages de fin de requête prennent le verrou en `NonCancellable` (pas de « en cours » bloqué si l'appelant est annulé). Pas de réentrance (`applyWeek`/`applyMonth` n'appellent pas `clear()`). La génération rend `clear()` sûr face aux réponses tardives. Conforme à l'ADR 007 (aucune exception nouvelle ; `NetworkResult` inchangé).
+- CA2 (point 1) : `app.fuel.repository` dans `:app` est cohérent avec `docs/architecture.md` (§4 v0.8) : le dépôt est un cache mémoire propre à l'appli, distinct des dépôts persistants de `:data` (`app.fuel.data.repository`). Le choix d'éviter `app.fuel.data` est juste.
+- CA3 : `HomeViewModel` et `PrecalcInput` déplacés tels quels ; seul `visibleMonths` (`@Volatile`) devient un `MutableStateFlow<VisibleRange?>` (jours et mois écrits ensemble) ; `visibleDays` en dérive avec `distinctUntilChanged` (pas de relecture Room si seuls les mois changent).
+- Point 2 (`clearCaches` devenu `suspend`) : seul appelant `wipeAll`, déjà `suspend` en `NonCancellable + Dispatchers.IO` ; `clear()` ne prend que le verrou, jamais tenu pendant le réseau : pas de blocage (QA-093-09, requête qui ne répond pas). Les lambdas des tests existants compilent sans changement.
+- Point 3 (trois cas limites changés) : conformes à l'esprit du ticket (un compte déconnecté ou des données effacées ne reviennent plus par une réponse tardive ; la reconnexion n'attend plus une requête orpheline ; l'agenda ne reste plus figé). Aucun effet visible négatif ; au pire une requête de plus à la reconnexion.
+- Point 4 : test de concurrence solide (vrais fils, attentes bornées par `withTimeout`, aucune attente fixe) ; lancé 20 fois avec `--rerun` : 20/20 vert (0,15 à 0,7 s). Remarque sans incidence : dans « clear during the week request… », le commentaire « la nouvelle part sans attendre » décrit en fait le test suivant (la relance a lieu après la réponse de l'ancienne).
+- Point 5 : `PlannedWorkoutSource` encore dans `feature/session/IntervalsPick.kt` : acceptable ici (éviter le conflit avec 083), mais à **ajouter explicitement au 094** : son test d'architecture « `feature` n'importe pas `feature` » ne verrait pas `repository → feature.session`.
+- Tests modifiés : imports seulement (21 fichiers), aucune assertion changée ni test retiré. Aucun écran, texte, DataStore, Room ni export touché.
+
+### Tests ajoutés
+`UpcomingWorkoutsRepositoryQaTest` (clear jamais bloqué par le réseau, annulations semaine et mois, déconnexion pendant une requête, 50 rafales pendant que le réseau attend, reconnexion dans la minute), `HomeViewModel093QaTest` (mêmes jours autres mois, « Actualiser » et mois affichés), `DataWipe093QaTest` (suppression des données avec une requête en vol).
+
+### Reste à vérifier sur le S25
+Accueil (liste, calendrier, changement de mois, tirer pour rafraîchir), « Choisir une séance Intervals.icu », déconnexion/reconnexion pendant un chargement lent, « Supprimer toutes mes données » avec Intervals.icu connecté.
