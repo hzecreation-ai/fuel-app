@@ -100,7 +100,6 @@ fun MainScaffold(
     // séance en cours) on sort par la flèche ou le retour système. Plus de changement d'onglet depuis un sous-écran,
     // donc plus de confirmation « modifications non enregistrées » à ce moment-là (BUG-029, retirée au 062).
     val currentTab = TopLevelDestination.entries.firstOrNull { destination?.hasRoute(it.route::class) == true }
-    StartSessionEvents(startSession, navController)
 
     // Séance en cours (ticket 015) : plein écran sur fond noir, sans barre d'onglets.
     val liveScreen = destination?.hasRoute<Routes.Live>() == true
@@ -127,6 +126,9 @@ fun MainScaffold(
                 fuelingGraph(navController, startSession)
                 liveGraph(navController, startSession)
             }
+            // BUG-184 : après le NavHost, dans la même composition (contenu du Scaffold) : le NavHost a donné son
+            // graphe au NavController quand l'effet démarre, même si un événement attend déjà (activité recréée).
+            StartSessionEvents(startSession, navController)
             // Barre dessinée par-dessus le contenu (ADR 009 J4), à 12 dp du bas ; le contenu défile dessous.
             currentTab?.let { tab ->
                 FloatingNavBar(

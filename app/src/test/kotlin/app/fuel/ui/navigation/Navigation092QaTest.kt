@@ -44,7 +44,6 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -201,7 +200,6 @@ class Navigation092QaTest {
     }
 
     @Test
-    @Ignore("BUG-184 : la coque lit l'événement avant que le NavHost ait son graphe ; retirer une fois corrigé")
     fun `real shell - activity recreated while the session starts, the new shell opens the live session`() {
         val id = runBlocking {
             val gel = app.container.data.productRepository.products.first().first { it.builtInKey == "generic_gel_25g" }

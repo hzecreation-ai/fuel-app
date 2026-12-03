@@ -25,9 +25,10 @@ import app.fuel.reminders.StartResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Suite d'un démarrage de séance, à traiter une seule fois par la coque (ticket 092). */
@@ -44,7 +45,7 @@ sealed interface StartSessionEvent {
  * tourne dans [appScope] (I2 : il va à son terme même si l'écran est quitté ou recréé pendant l'écriture), puis son
  * issue est déposée dans [events], que la coque lit avec **son** `NavController` du moment. Le ViewModel appartient à
  * l'activité : il survit à sa recréation (rotation, changement de thème), et un événement arrivé entre-temps attend
- * dans le canal que la nouvelle coque le lise.
+ * que la nouvelle coque le lise et l'acquitte ([consume]).
  *
  * Ticket 044 (ADR 007) : un démarrage en échec donne [StartSessionEvent.Failed], sans plantage ; la séance reste
  * « prévue ». Une `Error` remonte au gestionnaire commun de `appScope` sous le nom [START_SESSION].
@@ -54,11 +55,18 @@ class StartSessionViewModel(
     private val appScope: CoroutineScope,
     private val startSession: suspend (Long) -> StartResult
 ) : ViewModel() {
-    // Sans limite : `trySend` n'échoue jamais, et rien n'est perdu tant que l'activité n'a pas lu l'événement.
-    private val pending = Channel<StartSessionEvent>(Channel.UNLIMITED)
+    // BUG-184 : liste acquittée plutôt qu'un canal. Un événement lu d'un canal puis annulé avant son traitement (coque
+    // détruite entre la reprise et l'exécution du collecteur) était perdu ; ici il reste en attente tant que la coque
+    // ne l'a pas acquitté par [consume], juste après l'avoir traité (sans suspension entre les deux).
+    private val pending = MutableStateFlow<List<StartSessionEvent>>(emptyList())
 
-    /** Issues des démarrages, chacune lue une seule fois. */
-    val events: Flow<StartSessionEvent> = pending.receiveAsFlow()
+    /** Issues des démarrages pas encore traitées, de la plus ancienne à la plus récente. */
+    val events: StateFlow<List<StartSessionEvent>> = pending.asStateFlow()
+
+    /** Acquitte [event], traité par la coque : il n'est plus jamais relu (première occurrence seulement). */
+    fun consume(event: StartSessionEvent) {
+        pending.update { it - event }
+    }
 
     /**
      * Démarre la séance [sessionId]. Ticket 040 : [openOnStarted] faux pour « Démarrer » de l'écran Séance en cours
@@ -66,12 +74,10 @@ class StartSessionViewModel(
      */
     fun start(sessionId: Long, openOnStarted: Boolean) {
         appScope.launch(CoroutineName(START_SESSION)) {
-            outcome(startOrNull(sessionId, startSession), sessionId, openOnStarted)?.let(pending::trySend)
+            outcome(startOrNull(sessionId, startSession), sessionId, openOnStarted)?.let { event ->
+                pending.update { it + event }
+            }
         }
-    }
-
-    override fun onCleared() {
-        pending.close()
     }
 }
 
@@ -90,7 +96,8 @@ internal fun startSessionViewModelFactory(container: AppContainer) = viewModelFa
 
 /**
  * Lit les issues des démarrages (ticket 092) et navigue avec [navController], celui de la coque affichée. Un appel par
- * coque, au-dessus du `NavHost`.
+ * coque, **après** son `NavHost` et dans la même composition (BUG-184) : le graphe est donné au `NavController` avant
+ * que l'effet ne lise un événement déjà en attente. Chaque événement est acquitté juste après son traitement.
  */
 @Composable
 internal fun StartSessionEvents(viewModel: StartSessionViewModel, navController: NavController) {
@@ -98,7 +105,9 @@ internal fun StartSessionEvents(viewModel: StartSessionViewModel, navController:
     val otherMessage = stringResource(R.string.live_start_other)
     val failedMessage = stringResource(R.string.live_start_failed)
     LaunchedEffect(viewModel, navController) {
-        viewModel.events.collect { event ->
+        // Un événement à la fois : son acquittement publie la liste suivante.
+        viewModel.events.collect { events ->
+            val event = events.firstOrNull() ?: return@collect
             when (event) {
                 StartSessionEvent.Failed -> Toast.makeText(context, failedMessage, Toast.LENGTH_LONG).show()
 
@@ -107,6 +116,7 @@ internal fun StartSessionEvents(viewModel: StartSessionViewModel, navController:
                     navController.navigate(Routes.Live(event.sessionId)) { popUpTo(Routes.Home) }
                 }
             }
+            viewModel.consume(event)
         }
     }
 }
