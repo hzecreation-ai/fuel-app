@@ -32,6 +32,7 @@ import app.fuel.engine.Sport
 import app.fuel.engine.StepId
 import app.fuel.engine.WarningCode
 import app.fuel.ui.components.FloatingBottomActionTags
+import app.fuel.ui.components.NutrientKit
 import app.fuel.ui.theme.FuelTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -239,7 +240,7 @@ class ResultScreenTest {
         val carbsName = bounds(
             composeRule.onNode(
                 hasText(text(R.string.nutrient_name_carbs), substring = true) and
-                    hasText(text(R.string.result_j_unit_g_per_hour), substring = true)
+                    hasText(NutrientKit.unbreakableUnit(text(R.string.result_j_unit_g_per_hour)), substring = true)
             )
         )
         assertTrue(heat.bottom <= carbsName.top)
@@ -301,7 +302,7 @@ class ResultScreenTest {
             text(
                 R.string.nutrient_value_unit,
                 figure(calc.carbs.values.targetGramsPerHour),
-                text(R.string.result_j_unit_g_per_hour)
+                NutrientKit.unbreakableUnit(text(R.string.result_j_unit_g_per_hour))
             )
         )
         composeRule.onNode(hasText(perHour), useUnmergedTree = true).assertExists()
