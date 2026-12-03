@@ -10,6 +10,7 @@ import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.MockIntervals
 import app.fuel.testing.MockIntervals.Companion.json
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
 import java.time.Clock
 import java.time.Instant
@@ -27,7 +28,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.ShadowLooper
 
 /**
  * QA du ticket 093 (§86, CA3) : jours et mois affichés dans un seul `StateFlow` du ViewModel de l'accueil.
@@ -69,15 +69,6 @@ class HomeViewModel093QaTest {
         db.close()
     }
 
-    private fun waitFor(condition: () -> Boolean) {
-        repeat(500) {
-            ShadowLooper.idleMainLooper()
-            if (condition()) return
-            Thread.sleep(10)
-        }
-        throw AssertionError("condition jamais remplie")
-    }
-
     private fun home() = viewModels.track(
         HomeViewModel(
             sessions,
@@ -102,11 +93,11 @@ class HomeViewModel093QaTest {
             val from = LocalDate.of(2026, 11, 16)
             val to = LocalDate.of(2026, 11, 22)
             home.onVisibleDays(from, to, emptySet())
-            waitFor { home.agenda.value != null }
+            awaitCondition { home.agenda.value != null }
             assertFalse(home.agenda.value!!.items.any { it.workout.id == "93000002" })
 
             home.onVisibleDays(from, to, setOf(november))
-            waitFor { home.agenda.value?.items?.any { it.workout.id == "93000002" } == true }
+            awaitCondition { home.agenda.value?.items?.any { it.workout.id == "93000002" } == true }
             assertEquals(
                 "mois en cache : pas de nouvelle requête",
                 1,
@@ -127,12 +118,12 @@ class HomeViewModel093QaTest {
         val collector = viewModels.launchInBackground { home.agenda.collect {} }
         try {
             home.onVisibleDays(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30), setOf(november))
-            waitFor { home.agenda.value?.items?.any { it.workout.id == "93000002" } == true }
+            awaitCondition { home.agenda.value?.items?.any { it.workout.id == "93000002" } == true }
             val monthRequests = { intervals.requests.count { it.url.parameters["oldest"] == "2026-11-01" } }
             assertEquals(1, monthRequests())
 
             home.refresh()
-            waitFor { monthRequests() == 2 }
+            awaitCondition { monthRequests() == 2 }
             // Aucun autre mois demandé que celui de la plage affichée.
             assertTrue(
                 intervals.requests.all {
