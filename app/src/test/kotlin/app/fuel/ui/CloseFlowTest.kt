@@ -7,6 +7,9 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import app.fuel.ui.navigation.Routes
+import app.fuel.ui.navigation.TopLevelDestination
+import app.fuel.ui.navigation.closeFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -32,8 +35,11 @@ class CloseFlowTest {
     private fun showGraph() {
         composeRule.setContent {
             nav = rememberNavController()
-            NavHost(nav, startDestination = TopLevelDestination.HOME.route) {
-                TopLevelDestination.entries.forEach { composable(it.route) {} }
+            NavHost(nav, startDestination = Routes.Home) {
+                composable<Routes.Home> {}
+                composable<Routes.History> {}
+                composable<Routes.Products> {}
+                composable<Routes.Settings> {}
                 composable("home/new-session") {}
                 composable("home/fueling") {}
                 composable("home/schedule") {}

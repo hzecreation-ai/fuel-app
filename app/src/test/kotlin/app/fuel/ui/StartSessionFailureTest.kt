@@ -6,6 +6,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -16,6 +17,9 @@ import app.fuel.reminders.StartResult
 import app.fuel.testing.LiveFixtures
 import app.fuel.testing.StrictFuelApplication
 import app.fuel.testing.awaitOnMainLooper
+import app.fuel.ui.navigation.StartSessionEvents
+import app.fuel.ui.navigation.StartSessionViewModel
+import app.fuel.ui.navigation.rememberStartSession
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -56,13 +60,18 @@ class StartSessionFailureTest {
         sessions.create(LiveFixtures.plannedEntity(), intakes = LiveFixtures.plannedIntakes(2))
     }
 
-    /** Écran minimal : un bouton « go » qui lance le démarrage réel de l'appli avec [startSession]. */
+    /**
+     * Écran minimal : un bouton « go » qui lance le démarrage réel de l'appli avec [startSession] (ViewModel de
+     * démarrage et lecture de ses événements par la coque, ticket 092).
+     */
     private fun showStartButton(sessionId: Long, startSession: suspend (Long) -> StartResult) {
         composeRule.setContent {
             nav = rememberNavController()
+            val starter = viewModel { StartSessionViewModel(app.container.appScope, startSession) }
+            StartSessionEvents(starter, nav)
             NavHost(nav, startDestination = HOME) {
                 composable(HOME) {
-                    val start = rememberStartSession(app.container, nav, startSession = startSession)
+                    val start = rememberStartSession(starter)
                     Button(onClick = { start(sessionId) }) { Text("go") }
                 }
             }
