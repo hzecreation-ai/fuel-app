@@ -6,20 +6,18 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import app.fuel.feature.onboarding.AppGate
 import app.fuel.feature.onboarding.AppViewModel
 import app.fuel.ui.FuelApp
+import app.fuel.ui.appViewModelFactory
 import app.fuel.ui.theme.FuelTheme
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    // Ticket 092 : même fabrique que `FuelApp` (une seule construction d'AppViewModel).
     private val appViewModel: AppViewModel by viewModels {
-        viewModelFactory {
-            initializer { AppViewModel((application as FuelApplication).container.data.profileRepository) }
-        }
+        appViewModelFactory((application as FuelApplication).container)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
