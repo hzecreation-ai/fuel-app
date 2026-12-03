@@ -70,7 +70,7 @@ Famille **Google Sans Flex** (OFL 1.1), un fichier variable dans `res/font`. Chi
 | `labelLarge` | 14 / 18 | 700 | — | pastille d'état, mot d'état, lettre du jour (600) |
 | `labelSmall` | 12 / 16 | 500 (700 actif) | — | libellé d'onglet uniquement |
 
-Unité toujours plus petite que son chiffre (environ 45 %), en graisse 600, couleur `onSurfaceVariant`. Milliers : espace fine insécable (` `). Entre un nombre et son unité : espace insécable.
+Unité toujours plus petite que son chiffre (environ 45 %), en graisse 600, couleur `onSurfaceVariant`. Milliers : espace insécable U+00A0, dès 1 000 (« 1 500 », « 12 345 »), partie entière seulement (« 1 234,5 ») ; pas de séparateur sous 1 000, ni dans les heures, durées, dates, identifiants ou champs en cours de saisie. Posée par le formateur commun (`SessionFormat.number`), jamais U+202F : trop étroite dans Google Sans Flex, « 1 500 » s'y lit « 1500 » (BUG-101, décision du 03/12/2026). (ancienne règle : espace fine insécable ` `, abandonnée). Entre un nombre et son unité : espace insécable U+00A0.
 
 ### 1.4 Formes
 | Jeton | Valeur | Usage |
