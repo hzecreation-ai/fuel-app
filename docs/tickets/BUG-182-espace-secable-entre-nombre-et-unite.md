@@ -1,6 +1,6 @@
 # BUG-182 — Espace sécable entre un nombre et son unité dans 77 textes : « 50 » en fin de ligne, « % d'humidité » à la suivante
 
-- **Statut** : en cours (développeur, 03/12/2026)
+- **Statut** : en revue (développeur, 03/12/2026)
 - **Gravité** : mineure (lisibilité, surtout à 200 % ; aucune valeur fausse)
 - **Lié à** : BUG-101 (règle 4 du designer : « entre le nombre et son unité : U+00A0, inchangé »), `docs/design/024-j-specs.md` §1.3, BUG-181
 
@@ -27,3 +27,38 @@ Les textes du kit J (`strings_result_j.xml` `nutrient_value_unit`, `strings_sche
 
 ## Piste
 Remplacer l'espace par ` ` dans ces chaînes (mécanique, sans changer les mots), et ajouter un garde-fou JVM (aucune ressource « paramètre + espace normale + unité »). Les tests qui reconstruisent ces textes à la main avec une espace normale seront à adapter. Changement transversal sur de nombreux écrans : à valider avant (pas fait en QA de BUG-101).
+
+## Décision du porteur (03/12/2026)
+Sur proposition du chef de projet, conforme à la règle 4 du designer (BUG-101) et à `docs/design/024-j-specs.md` §1.3 : entre un nombre (paramètre `%n$s` / `%n$d` ou nombre écrit) et son unité, l'espace devient U+00A0 (insécable), dans **toutes** les ressources `app/src/main/res/values*/`.
+
+## Réalisation (développeur, 03/12/2026)
+
+### Ce qui a été fait
+- **Ressources** : remplacement mécanique de l'espace normale par U+00A0 (caractère littéral, comme la majorité des textes existants) entre un nombre et son unité, sans changer un mot. **168 espaces dans 115 chaînes**, 11 fichiers de `res/values/` (`values-night` n'a pas de chaîne). Unités : g, mL, mg, °C, %% (et % dans les textes non formatés), W, kcal, kJ, kg, km, m, L, h, min, s, g/h, mL/h, mg/h, mg/L, g/L ; nombre = `%n$s`, `%n$d`, `%s`, `%d` ou chiffre écrit ; l'unité ne doit pas être suivie d'une lettre (« m » de « même », « s » de « séances », « min » de « minutes » ne sont pas touchés). Les 77 chaînes à paramètre de l'étendue sont toutes couvertes ; les autres sont des nombres écrits (« ± 10 % », « 1 min », « 0 à 500 g », « 4 kcal », « 120 g/h »…) et `kg` (3 chaînes, absente de la liste de départ).
+- Vérifié : en remettant toutes les U+00A0 en espaces, chaque fichier modifié est identique à l'original. Commentaires XML non touchés (non affichés).
+- **Durées** : `duration_h_min` devient « %1$s h %2$s » avec U+00A0 entre le nombre et « h » seulement ; l'espace entre « h » et les minutes reste normale (ce n'est pas nombre + unité). Les écrans qui remplaçaient déjà toutes les espaces de la durée par U+00A0 (accueil, historique, programme) sont inchangés.
+- **Garde-fou JVM** `app/src/test/kotlin/app/fuel/NumberUnitSpaceGuardTest.kt` : aucune ressource `res/values*` (hors commentaires) ne contient « paramètre ou chiffre + espace normale + unité » ; un second test vérifie que le motif reconnaît les cas visés et ignore les mots (« %1$s mon plan », « 18 ans », « %1$d séances »). **Échouait avant le remplacement** (vérifié), passe après.
+- **Code Kotlin de `app/`** : relevé fait, **aucun texte à corriger**. Les nombres + unités affichés passent tous par des ressources ou utilisent déjà U+00A0 (`IntervalsStepFormat` : h, min, s, km, m, W ; unités du kit via `nutrient_value_unit`). `engine/` non touché.
+
+### Tests modifiés (attendu reconstruit avec U+00A0, aucun retiré)
+`FuelingJScreenTest` (2), `FuelingScreenTest` (1), `FuelingViewModelTest` (5), `HomeUpcomingScreenTest` (durée « 2 h 30 » ; le motif négatif `\d\s*(g|mL|mg)` accepte aussi U+00A0, sinon il ne voyait plus rien puisque `\s` ne reconnaît pas U+00A0 en Java), `LiveSessionScreenTest` (1), `EngineStringsTest` (15), `IntervalsPickTest` (1), `ThousandsSeparatorQaTest` Q91-06 (2), `AboutMethodScreensTest` (17), `MethodAboutQaTest` (exceptions de la liste « nombre en dur » + 1 attendu), `LiveSessionControllerQaTest` (2 ; toujours ≤ 40 caractères).
+
+### Captures (Robolectric, 360 dp, police 200 %, sortie vélo 4 h, 20 °C, 50 %)
+`docs/captures/BUG-182-{avant,apres}-resultat-{100,200}-{clair,sombre}.png` (dossier non versionné), produites par `ThousandsSeparatorCaptureTest.result` puis renommées. Avant : « Calculé pour 20 °C, 50 » / « % d'humidité, ». Après : « Calculé pour 20 °C, » / « 50 % d'humidité, ».
+
+### Comment tester
+1. `./gradlew :app:testDebugUnitTest --tests "app.fuel.NumberUnitSpaceGuardTest"`.
+2. Captures : `FUEL_CAPTURES_DIR=<dossier> FUEL_CAPTURES_PREFIX=apres ./gradlew :app:testDebugUnitTest --tests "*ThousandsSeparatorCaptureTest.result"`.
+3. Sur S25, police 200 % : résultat d'une sortie vélo de 4 h sans météo, conseil « À savoir » : « 50 % » jamais coupé.
+
+### Hypothèses
+- Les nombres écrits en dur (aides, erreurs, sources) suivent la même règle que les paramètres : c'est un nombre et son unité.
+- « kg » ajouté aux unités (poids du profil) ; « ans » (« 18 ans ») n'est pas une unité de mesure : laissé.
+- Unité passée en paramètre (« %1$s %2$s ») : non détectable par le garde-fou ; les deux cas existants (`history_j_estimated`, `history_j_gauge_description`) ont déjà U+00A0.
+
+### Points à trancher
+- L'heure lue par le lecteur d'écran sur les vignettes Intervals.icu (`UpcomingTiles.SPOKEN_TIME`, « 9 h 30 ») garde une espace normale : c'est une heure, uniquement dans une description (non affichée) ; laissée.
+- Espace entre « h » et les minutes d'une durée (« 1 h | 25 ») : hors règle 4, laissée sécable dans `duration_h_min` (les écrans du kit la rendent déjà insécable).
+
+### Build (03/12/2026)
+`spotlessApply` puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` : **vert**. App 2 095 tests (0 échec, 153 ignorés : captures), data 174, engine 478, network 109.

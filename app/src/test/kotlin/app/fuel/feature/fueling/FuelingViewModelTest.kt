@@ -589,6 +589,9 @@ class FuelingViewModelTest {
         assertEquals(0, gaugeDecimals(85.0, 100.0, GaugeStatus.IN_RANGE, 0.10, 0.20))
         assertEquals(1, gaugeDecimals(79.6, 100.0, GaugeStatus.BELOW, 0.10, 0.20))
         val app = RuntimeEnvironment.getApplication()
-        assertEquals("Dans la cible (− 20\u00A0% / + 10\u00A0%)", app.getString(R.string.gauge_in_range_sodium, "20", "10"))
+        assertEquals(
+            "Dans la cible (− 20\u00A0% / + 10\u00A0%)",
+            app.getString(R.string.gauge_in_range_sodium, "20", "10")
+        )
     }
 }

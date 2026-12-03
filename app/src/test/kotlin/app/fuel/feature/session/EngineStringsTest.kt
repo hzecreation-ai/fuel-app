@@ -83,7 +83,10 @@ class EngineStringsTest {
         }
         assertEquals("1\u00A0h 25", SessionFormat.step(resources, CalcStep(StepId.DURATION, 85.0 / 60, StepUnit.HOURS)))
         assertEquals("60\u00A0%", SessionFormat.step(resources, CalcStep(StepId.CARB_SHARE, 0.6, StepUnit.RATIO)))
-        assertEquals("44\u00A0%", SessionFormat.step(resources, CalcStep(StepId.REPLACEMENT_FACTOR, 0.44, StepUnit.RATIO)))
+        assertEquals(
+            "44\u00A0%",
+            SessionFormat.step(resources, CalcStep(StepId.REPLACEMENT_FACTOR, 0.44, StepUnit.RATIO))
+        )
         assertEquals("0,7", SessionFormat.step(resources, CalcStep(StepId.INTENSITY_FACTOR, 0.7, StepUnit.RATIO)))
         assertEquals(
             "12\u00A0%",
