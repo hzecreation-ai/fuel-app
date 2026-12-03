@@ -45,3 +45,15 @@ Les KDoc et commentaires de sources (BUG-0xx, tickets, décisions du porteur) su
 - CA3 (detekt) : non fait, choix du chef de projet (pas de changement de CI dans ce lot).
 - Le test différentiel ancien / nouveau n'est pas gardé : une copie figée de 1 000 lignes serait à jeter au premier changement voulu de la proposition (le dépôt garde déjà des copies figées pour BUG-042, 082, 084, 055).
 - `docs/architecture.md` (§6, `PlanComposer`) reste juste à ce niveau de détail : rien à changer.
+
+## Revue + QA (03/12/2026)
+
+**Verdict : favorable, à intégrer.** Aucun bug (BUG-196 à 198 non utilisés). Détail : `docs/tests.md` §98.
+
+- **Équivalence (CA2)** : comparaison différentielle temporaire (non commitée) de l'ancien `PlanComposer` (3a3ae15) et du nouveau sur 40 000 cas tirés (stock vide ou à 0, sodium sans estimation, sans favori salé, plafond d'unités 1 et 6, seuil boisson 60 min de la version 5, séances de 1 min à 48 h, chaleur jusqu'à 49 °C / 100 %) : `proposePlan` identique (`equals` et `toString()`) dans 100 % des cas ; les 15 raisons apparaissent et chacune des trois étapes d'essai change réellement le plan dans une partie des cas.
+- Ordre des raisons et des avertissements inchangé ; aucun test existant modifié (seul ajout : `PlanComposerStepsTest`) ; `ENGINE_VERSION`, valeurs par défaut et `SOURCES.md` inchangés.
+- Visibilité : les 6 passages `private` → `internal` sont imposés par les signatures de `PlanRun` et `bounds` (testés directement) et restent limités au module `:engine` ; API publique inchangée.
+- Lisibilité (CA1) : `plan` en 20 lignes, étapes bien nommées ; KDoc et références de sources suivent leur code, aucune perdue. Remarques non bloquantes en §98.1.
+- CA3 (detekt) : hors périmètre (décision du porteur).
+- Build : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug` vert ; app 2 093 tests, data 174, engine 494, network 109, 0 échec ; JaCoCo moteur 98,6 % d'instructions (seuil 90 %).
+- Téléphone : aucun changement attendu ; contrôle rapide de la proposition automatique après intégration.
