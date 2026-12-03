@@ -1,6 +1,6 @@
 # BUG-177 — `SOURCES.md` : « ne dépasse jamais la cible avec FTP de plus de 2 g/h » faux au-delà de 3 h
 
-- **Statut** : ouvert (décision PO : formulation)
+- **Statut** : corrigé (03/12/2026, intégration vague 3) : phrase de `engine/SOURCES.md` limitée à 1–3 h, cas au-delà de 3 h décrit
 - **Gravité** : mineure (documentation d'une source ; aucune valeur dangereuse, cibles loin des plafonds)
 - **Lié à** : 098 (seuils vélo sans FTP), CAL-2 CA4, R5
 

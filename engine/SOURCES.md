@@ -157,8 +157,9 @@ enregistrée garde son niveau). Décision du porteur du 03/12/2026.
   35 % d'écart aux intensités moyennes et hautes. Sans FTP, la puissance n'est pas connue : la matrice suit le
   consensus (petites quantités vers 1 h ; 30–60 g/h jusqu'à 2–2,5 h, Jeukendrup 2014 ; Thomas, Erdman & Burke 2016
   [INCERTAIN]), alors que le calcul avec FTP part de la dépense mesurée et peut aller plus haut. Prudence sans
-  puissance connue : la cible sans FTP ne dépasse jamais celle avec FTP de plus de 2 g/h (IF 0,60 à 2–3 h) et reste
-  ≤ 80 g/h (aucun risque digestif nouveau, R5). Le détail du calcul garde l'hypothèse `PERCEIVED_EFFORT_ESTIMATE`.
+  puissance connue : de 1 h à 3 h, la cible sans FTP ne dépasse jamais celle avec FTP de plus de 2 g/h (IF 0,60 à
+  2–3 h) et reste ≤ 80 g/h. Au-delà de 3 h, aux IF très bas (0,50–0,62), elle peut dépasser celle avec FTP (jusqu'à
+  60 g/h contre 54 à 6 h, IF 0,60) mais reste ≤ 60 g/h : aucun risque digestif nouveau (R5, BUG-177). Le détail du calcul garde l'hypothèse `PERCEIVED_EFFORT_ESTIMATE`.
 - **Eau et sodium** (même indice) : à IF 0,76, le facteur d'intensité de sudation passe de 0,75 (Facile) à 1,00
   (Tempo), contre 0,90 avec FTP (indice 4,2) ; la cible d'eau reste sous le plafond (≤ 0,8 × perte estimée).
 - Avant publication : relecture des seuils et de la matrice par un diététicien ou un médecin du sport (Q12, R5).
