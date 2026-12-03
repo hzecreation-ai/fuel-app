@@ -75,7 +75,7 @@ class ResultScreenTest {
     }
 
     /** Nombre mis en forme comme à l'écran (milliers séparés par une espace insécable, BUG-101). */
-    private fun figure(value: Double) = SessionFormat.number(value).replace(' ', ' ')
+    private fun figure(value: Double) = SessionFormat.number(value)
 
     private fun bounds(node: SemanticsNodeInteraction): Rect = node.getBoundsInRoot().let {
         with(composeRule.density) { Rect(it.left.toPx(), it.top.toPx(), it.right.toPx(), it.bottom.toPx()) }
@@ -127,6 +127,24 @@ class ResultScreenTest {
             segment.assertIsDisplayed()
             assertTrue("segment caché par l'action du bas", bounds(segment).bottom <= limit)
         }
+    }
+
+    /** Groupage attendu, écrit à la main (indépendant du formateur testé) : U+00A0 tous les trois chiffres. */
+    private fun grouped(value: Long): String = value.toString().reversed().chunked(3).joinToString(" ").reversed()
+
+    @Test
+    fun `BUG-101 CA4 a total of 1 000 or more is grouped with a no-break space`() {
+        // 4 h de vélo au tempo : l'eau totale dépasse 1 000 mL.
+        val calc = calculation(minutes = 240.0)
+        val water = calc.hydration.values.waterTotalMl
+        assertTrue("total d'eau $water < 1 000", water >= 1_000.0)
+        show {
+            ResultContent(calc, SaveStatus.NEW, saving = false, onBack = {
+            }, onDetail = {}, onSave = {}, source = source())
+        }
+        val expected = "${grouped(Math.round(water))} ${text(R.string.result_j_unit_ml)}"
+        assertTrue(expected.contains(' '))
+        composeRule.onNode(hasText(expected), useUnmergedTree = false).assertIsDisplayed()
     }
 
     private val start = java.time.Instant.parse("2030-06-01T07:30:00Z").toEpochMilli()

@@ -1,6 +1,6 @@
 # BUG-101 — Google Sans Flex : l'espace fine des milliers (U+202F) se voit à peine (« 1 500 mL » lu « 1500 mL »)
 
-- **Statut** : à faire — décision du designer validée par le porteur (03/12/2026)
+- **Statut** : en revue (développeur, 03/12/2026)
 - **Gravité** : mineure (aucune erreur de lecture du nombre : le séparateur décimal est la virgule ; c'est un défaut de lisibilité et de conformité au §1.3)
 - **Lié à** : `docs/design/024-j-specs.md` §1.3 (« Milliers : espace fine insécable »), tickets 058 à 060 (composant de chiffre), 063 (accueil)
 
@@ -54,3 +54,41 @@ Régler le séparateur dans `SessionFormat.number` et `IntervalsStepFormat.numbe
 
 ## Validation du porteur (03/12/2026)
 Décision du designer validée : U+00A0 comme séparateur des milliers dès 1 000, posée dans le formateur commun.
+
+## Réalisation (développeur, 03/12/2026)
+
+### Ce qui a été fait
+- **Formateur commun** (`feature/session/SessionFormat.kt`) : `THOUSANDS_SEPARATOR = U+00A0` ; `number()` utilise des `DecimalFormatSymbols(Locale.FRANCE)` dont le séparateur de groupe (U+00A0) et le signe moins (`-`) sont fixés, au lieu du CLDR. Nouveau paramètre `roundingMode` (défaut `HALF_UP`, inchangé pour tous les appelants). C'est désormais le seul endroit de `app/src/main` qui crée un `NumberFormat` (CA5).
+- **`IntervalsStepFormat.number`** délègue à `SessionFormat.number(value, decimals, RoundingMode.HALF_EVEN)` : même séparateur, arrondi au pair conservé comme avant (aucun autre changement de rendu). « 1 200 W » (CA3).
+- **Audit des nombres ≥ 1 000 affichés sans formateur** (`toString()` sur un arrondi) — corrigés, ils passent par `SessionFormat.number` :
+  - séance en cours `feature/live/LiveSessionScreen.kt` : débits (mL/h, mg/h) et cumuls « réalisé / cible » (eau et sodium dépassent couramment 1 000) — **avant : aucun séparateur** (« 7700 / 3000 mg ») ;
+  - prochaine prise `feature/live/NextIntakeCard.kt` (glucides, eau, sodium d'une prise) ;
+  - notifications `reminders/ReminderNotifications.kt` (glucides cumulés, > 1 000 g possible en ultra), `reminders/LiveReminders.kt` (glucides d'une prise), `reminders/ReminderTexts.kt` (gorgées en mL).
+  - Arrondi identique à l'ancien `roundToLong()` pour des valeurs positives (demi supérieur).
+- **Textes en dur avec des milliers** (espace normale, donc sécable et coupable en fin de ligne) passés en ` ` : `strings_products.xml` (5 000 mg, 3 000 mL, 10 000 : aides et erreurs du formulaire produit, plafond de stock) et `strings_session.xml` (`method_hydration` : 1 200 mL/h, 1 500 mg/h). L'espace entre nombre et unité de ces textes n'a pas été touchée.
+- `NutrientKit.widenThousands` gardé tel quel (filet de sécurité, désormais sans effet sur les chaînes du formateur).
+- Inchangés (CA6, CA7) : champs de saisie (`ProductForm.formatNumber`, `ProfileForm`, `SessionForm` : valeur brute sans groupage), heures, durées (`SessionFormat.duration`, `IntervalsStepFormat.duration`, `ReminderPlan`), dates, numéros.
+- `NewSessionViewModel` (091) : **non touché**, aucun nombre ≥ 1 000 n'y est mis en forme à la main.
+
+### Tests
+- Nouveaux : `feature/session/ThousandsSeparatorTest` (CA1, CA2 sur 0 à 1 000 000 pour les deux formateurs, CA3), `feature/home/HomeThousandsSeparatorTest` (CA4 accueil : « 1 500 mL » avec U+00A0 aux deux endroits, héros et ligne du jour), `ResultScreenTest` « BUG-101 CA4 » (total d'eau ≥ 1 000 du résultat, attendu construit à la main), `ui/components/NumberFieldNoGroupingTest` (CA6), `feature/session/ThousandsSeparatorCaptureTest` (captures, ignoré sans `FUEL_CAPTURES_DIR`).
+- Modifiés (attendu U+202F ou espace normale → U+00A0, aucun retiré) : `EngineStringsTest` (`"%,d"` remplacé par `SessionFormat.number`), `FuelingGaugeModelTest` (`thin`), `SessionQaTest` (QA-D01), `ResultScreenTest.figure` (plus de `replace`), `ProductStockScreenTest` (« 10 000 »), `LiveSessionControllerQaTest` Q-LS10 (« 1 234 g glucides », toujours ≤ 40 caractères).
+
+### Captures (CA8, Robolectric, 360 dp, Google Sans Flex embarquée)
+`docs/captures/BUG-101-{avant,apres}-{accueil,resultat,seance}-{100,200}-{clair,sombre}.png` (dossier non versionné, à joindre à la PR).
+- Accueil et résultat : avant = après au pixel près — ces deux endroits passaient déjà par `widenThousands` (ticket 059). Le correctif les rend sûrs à la source.
+- Séance en cours : différence visible (« 7700 / 3000 mg » → « 7 700 / 3 000 mg », « 1100 mg sodium » → « 1 100 mg sodium »).
+- **Le contrôle sur S25 réel reste à faire** (aucun appareil branché pendant le développement).
+
+### Comment tester
+1. `./gradlew :app:testDebugUnitTest --tests "*ThousandsSeparator*" --tests "*NumberFieldNoGroupingTest" --tests "*ResultScreenTest"`.
+2. Captures : `FUEL_CAPTURES_DIR=<dossier> FUEL_CAPTURES_PREFIX=apres ./gradlew :app:testDebugUnitTest --tests "*ThousandsSeparatorCaptureTest"`.
+3. Sur S25 (clair, sombre, police 100 % et 200 %) : accueil avec boisson 500 mL × 3 (« 1 500 mL »), résultat d'une sortie de 4 h (« 1 800 mL au total »), séance en cours avec sodium > 1 000 mg ; saisir « 1500 » dans le volume d'un produit : le champ garde « 1500 ».
+
+### Hypothèses
+- Compteurs et identifiants (`%d` : nombre de séances, de prises, de produits, numéro de bidon, version du moteur) restent sans séparateur (règle 5 : numéros) ; FTP (≤ 600 W, plafond du moteur) et g/h d'Intervals.icu restent en `%d` : ils n'atteignent pas 1 000 en pratique.
+- `ProductListValues.format` (liste des produits) garde son groupage maison : il produisait déjà U+00A0 et son arrondi (`BigDecimal.valueOf`, 2 décimales) diffère légèrement de `DecimalFormat` ; le faire déléguer est possible mais changerait des arrondis limites. À trancher si la revue veut un seul formateur au sens strict.
+- Observation hors périmètre (déjà présente avant) : à 200 %, « 382 mg/h » du résultat se coupe en « mg/ » + « h » (capture `resultat-200`).
+
+### Build (03/12/2026)
+`spotlessCheck :app:lintDebug :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` verts ; `:app:testDebugUnitTest` : 2 002 tests, **1 échec hors périmètre** — `OfflineJourneyTest` (« full journey works offline… », attente du texte `weather_error_network`, ligne 209). Il échoue de la même façon **sans les changements de ce ticket** sur la base `origin/docs/decisions-vague3` (vérifié en remisant tout le travail) ; il ne touche aucune mise en forme de nombre. À confier au chef de projet (lien possible avec le ticket 100, horloge commune).

@@ -17,10 +17,10 @@ import androidx.core.net.toUri
 import app.fuel.MainActivity
 import app.fuel.R
 import app.fuel.data.model.SessionStatus
+import app.fuel.feature.session.SessionFormat
 import java.text.DateFormat
 import java.util.Date
 import kotlin.math.abs
-import kotlin.math.roundToLong
 
 /**
  * Notifications des rappels (architecture §8.3) :
@@ -175,7 +175,7 @@ object ReminderNotifications {
         }
         builder
             .setContentTitle(title)
-            .setContentText(context.getString(R.string.live_text, snapshot.realizedCarbsG.roundToLong().toString()))
+            .setContentText(context.getString(R.string.live_text, SessionFormat.number(snapshot.realizedCarbsG)))
         if (!paused) {
             builder.setUsesChronometer(true).setShowWhen(true)
                 .setWhen((session.startedAt ?: nowWallMs) + session.pausedTotalMs)

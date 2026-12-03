@@ -1,9 +1,9 @@
 package app.fuel.feature.home
 
+import app.fuel.feature.session.SessionFormat
 import app.fuel.network.intervals.StepTarget
 import app.fuel.network.intervals.WorkoutStep
-import java.text.NumberFormat
-import java.util.Locale
+import java.math.RoundingMode
 import kotlin.math.roundToLong
 
 /**
@@ -18,12 +18,13 @@ object IntervalsStepFormat {
     private const val MINUTE = 60L
     private const val HOUR = 3600L
     private const val KM = 1000.0
-    private val locale: Locale = Locale.FRANCE
 
-    private fun number(value: Double, decimals: Int = 1): String = NumberFormat.getNumberInstance(locale).apply {
-        maximumFractionDigits = decimals
-        minimumFractionDigits = 0
-    }.format(value)
+    /**
+     * Formateur commun (BUG-101 : milliers séparés par U+00A0 dès 1 000), arrondi au pair (`HALF_EVEN`) comme avant :
+     * les valeurs viennent telles quelles d'Intervals.icu.
+     */
+    private fun number(value: Double, decimals: Int = 1): String =
+        SessionFormat.number(value, decimals, RoundingMode.HALF_EVEN)
 
     /** « 15 s », « 3 min », « 3 min 45 s », « 1 h », « 1 h 05 ». */
     fun duration(seconds: Double): String {

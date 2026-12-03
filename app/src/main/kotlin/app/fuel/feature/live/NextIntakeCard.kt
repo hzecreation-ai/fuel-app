@@ -46,7 +46,6 @@ import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.FuelShapes
 import app.fuel.ui.theme.FuelTheme
 import app.fuel.ui.theme.LocalFuelPalette
-import kotlin.math.roundToLong
 
 /** Étiquettes de test de la carte du haut : en attente, ou « À prendre » (ticket 037). */
 const val LIVE_CARD_TAG = "live_card"
@@ -240,10 +239,10 @@ private fun IntakeWhat(current: ScheduledIntakeEntity, ink: Color) {
 @Composable
 private fun supply(intake: ScheduledIntakeEntity): String {
     val parts = buildList {
-        if (intake.carbsG > 0) add(stringResource(R.string.live_supply_carbs, intake.carbsG.roundToLong().toString()))
-        if (intake.waterMl > 0) add(stringResource(R.string.live_supply_water, intake.waterMl.roundToLong().toString()))
+        if (intake.carbsG > 0) add(stringResource(R.string.live_supply_carbs, SessionFormat.number(intake.carbsG)))
+        if (intake.waterMl > 0) add(stringResource(R.string.live_supply_water, SessionFormat.number(intake.waterMl)))
         if (intake.sodiumMg > 0) {
-            add(stringResource(R.string.live_supply_sodium, intake.sodiumMg.roundToLong().toString()))
+            add(stringResource(R.string.live_supply_sodium, SessionFormat.number(intake.sodiumMg)))
         }
     }
     return parts.joinToString(" · ")

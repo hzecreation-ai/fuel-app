@@ -154,7 +154,7 @@ class ProductStockScreenTest {
 
         composeRule.onNodeWithContentDescription("Ajouter un achat au stock").performScrollTo().performClick()
         composeRule.onNodeWithText("Quantité reçue").performTextInput("20")
-        composeRule.onNodeWithText("Le stock est limité à 10 000 : tu peux en ajouter 10 au plus.").assertIsDisplayed()
+        composeRule.onNodeWithText("Le stock est limité à 10 000 : tu peux en ajouter 10 au plus.").assertIsDisplayed()
         composeRule.onNodeWithText("Ajouter").assertIsNotEnabled()
     }
 
