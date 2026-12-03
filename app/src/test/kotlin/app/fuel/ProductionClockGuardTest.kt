@@ -48,13 +48,18 @@ class ProductionClockGuardTest {
                     val up = SystemClock.uptimeMillis()
                     val date = Date()
                     val calendar = Calendar.getInstance()
+                    // QA 100 : autres formes de l'horloge système.
+                    val paris = Clock.system(ZoneId.of("Europe/Paris"))
+                    val minute = Clock.tickMinutes(ZoneId.systemDefault())
+                    val time = OffsetTime.now()
+                    val birthday = MonthDay.now()
                 }
             }
         """.trimIndent()
 
         val violations = ProductionClockRules.violations(mapOf("app/src/main/kotlin/Sample.kt" to sample))
 
-        assertEquals(violations.joinToString("\n"), 11, violations.size)
+        assertEquals(violations.joinToString("\n"), 15, violations.size)
     }
 
     @Test
@@ -103,6 +108,15 @@ class ProductionClockGuardTest {
         // Ailleurs que dans une valeur par défaut, la lecture reste interdite, même dans un fichier listé.
         val call = "fun now() = System.currentTimeMillis()"
         assertEquals(1, ProductionClockRules.violations(mapOf(path to call)).size)
+        // QA 100 : une propriété du fichier listé n'est pas une valeur par défaut du constructeur.
+        val property = repository + "\nprivate val later: () -> Long = System::currentTimeMillis"
+        assertEquals(1, ProductionClockRules.violations(mapOf(path to property)).size)
+        // QA 100 : construction sous le nom complet, sans horloge.
+        val qualified = "val sessions by lazy { app.fuel.data.repository.SessionRepository(database.sessionDao()) }"
+        assertEquals(
+            1,
+            ProductionClockRules.violations(mapOf(path to repository, "data/src/main/kotlin/M.kt" to qualified)).size
+        )
     }
 
     private companion object {
@@ -186,7 +200,7 @@ internal object ProductionClockRules {
     )
 
     private val systemTime = Regex(
-        """System(\.|::)currentTimeMillis\b|Clock\.system(DefaultZone|UTC)\b|""" +
+        """System(\.|::)currentTimeMillis\b|Clock\.(system(DefaultZone|UTC)?|tick(Seconds|Minutes|Millis))\b|""" +
             """SystemClock(\.|::)(elapsedRealtime(Nanos)?|uptimeMillis)\b|\bDate\(\)|\bCalendar\.getInstance\("""
     )
 
@@ -195,7 +209,7 @@ internal object ProductionClockRules {
 
     private val now =
         Regex(
-            """\b(LocalDate|LocalDateTime|LocalTime|Instant|ZonedDateTime|OffsetDateTime|YearMonth|Year)\.now\(([^)]*)\)"""
+            """\b(LocalDate|LocalDateTime|LocalTime|Instant|ZonedDateTime|OffsetDateTime|OffsetTime|YearMonth|Year|MonthDay)\.now\(([^)]*)\)"""
         )
 
     /** [sources] : chemin relatif à la racine du dépôt (séparateurs `/`) → contenu. */
@@ -211,7 +225,9 @@ internal object ProductionClockRules {
                 val token = match.value.removeSuffix("(").removeSuffix("()")
                 val allowed = ALLOWED.firstOrNull { it.path == path && it.token == token }
                 val lineStart = text.lastIndexOf('\n', match.range.first) + 1
-                val isDefault = defaultValue.containsMatchIn(text.substring(lineStart, match.range.first))
+                // QA 100 : valeur par défaut d'un paramètre du constructeur de la classe listée, pas d'une propriété.
+                val isDefault = defaultValue.containsMatchIn(text.substring(lineStart, match.range.first)) &&
+                    allowed?.defaultFor?.let { inConstructor(text, it, match.range.first) } != false
                 if (allowed == null || (allowed.defaultFor != null && !isDefault)) {
                     add(path, text, match.range.first, "heure système (${match.value}) : utiliser AppContainer.clock")
                 }
@@ -222,7 +238,8 @@ internal object ProductionClockRules {
         }
         // Une valeur par défaut gardée pour les tests ne doit jamais servir en production.
         ALLOWED.mapNotNull { it.defaultFor }.distinct().forEach { name ->
-            val call = Regex("""(?<![\w.])$name\(""")
+            // QA 100 : aussi sous son nom complet (`app.fuel.data.repository.SessionRepository(`).
+            val call = Regex("""(?<!\w)$name\(""")
             code.forEach { (path, text) ->
                 call.findAll(text).filterNot { isDeclaration(text, it.range.first) }.forEach { match ->
                     val args = arguments(text, match.range.last + 1)
@@ -233,6 +250,13 @@ internal object ProductionClockRules {
             }
         }
         return found
+    }
+
+    /** [index] est-il entre les parenthèses du constructeur principal de la classe [name] ? */
+    private fun inConstructor(text: String, name: String, index: Int): Boolean {
+        val declaration = Regex("""\bclass\s+$name\s*\(""").find(text) ?: return false
+        val from = declaration.range.last + 1
+        return index in from until from + arguments(text, from).length
     }
 
     private fun isDeclaration(text: String, index: Int): Boolean =

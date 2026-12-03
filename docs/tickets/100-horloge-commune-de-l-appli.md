@@ -65,3 +65,16 @@ Relevé par recherche dans `app`, `data`, `network`, `engine` (`src/main`), puis
 ### Hypothèses
 - CA5 : aucun test de durée à seuil absolu n'a échoué sur cette branche ; rien appliqué.
 - `docs/architecture.md` ne décrit pas l'horloge : une ligne « horloge commune `AppContainer.clock` » pourrait y être ajoutée par l'architecte.
+
+## Revue + QA (03/12/2026)
+
+**Verdict : favorable à l'intégration**, avec deux fiches mineures ouvertes (BUG-190, BUG-191) et CA4 à confirmer sur le S25. Détail : `docs/tests.md` §95.
+
+- **CA1** : OK. Recherche dans les 4 modules : seule lecture de l'heure en production dans `AppContainer.clock` ; exceptions justifiées (`elapsedRealtime` des alarmes, âge d'une position, valeurs par défaut gardées pour les tests de module). Câblage relu écran par écran (`ui/navigation`, `DataModule`, `LiveSessionService`). `OpenMeteoClient` passe de `systemUTC` à l'horloge du conteneur : il n'en lit que l'instant, sans effet.
+- **CA2** : OK après renforcement en QA. Mutations temporaires : `System.currentTimeMillis()` dans `feature/` et `LocalDate.now()` dans `:data` sont signalés. Mais 5 formes passaient : `Clock.system(zone)`, `Clock.tickMinutes(zone)`, `OffsetTime.now()` / `MonthDay.now()`, une **propriété** `: () -> Long = System::currentTimeMillis` dans un fichier listé (prise pour une valeur par défaut de constructeur), une construction **sous le nom complet** sans horloge. Garde-fou corrigé (petit défaut sûr, code de test) : les 7 mutations sont désormais signalées ; exemples ajoutés.
+- **CA3** : OK. `noonToday()` n'existe plus ; parcours `MainScaffold` sur `TestClocks.fixed()`. **BUG-186 corrigé** : les 344 tests des parcours passent à UTC 14 h, Paris 15 h, Moscou 17 h, Dubaï 18 h, Calcutta 19 h 30, New York 9 h, alors que la base 930c4b0 échoue à Paris 15 h et Dubaï 18 h (mêmes échecs que la fiche). En Asie (Shanghai 22 h, Tokyo 23 h) restent 3 échecs, aussi sur la base et à toute heure : fuseau de Paris codé en dur dans deux tests, aucune lecture d'heure (**BUG-191**, faible, hors CI).
+- **CA4** : sans appareil, OK par tests et lecture : accueil sans `today` = jour de l'horloge et passage de minuit (`CommonClockQaTest`, vérifié par mutation), « Aujourd'hui / Demain » du résultat (`CommonClockQaTest`), historique, replanification, rappels, séance en cours, date de l'export (même instant qu'avant). **Un changement** : l'horloge commune fige le fuseau au démarrage du processus ; après un changement de fuseau (voyage) avec l'appli en mémoire, « aujourd'hui » reste dans l'ancien fuseau alors que l'affichage suit le nouveau (**BUG-190**, mineure). S25 à faire.
+- **CA5** : OK, rien à appliquer.
+- Tests modifiés : aucun affaibli ; `SessionEditScreenTest` (`openMenu()` sur le premier des deux « ⋮ » de la même séance) justifié, le menu de ligne reste couvert par `HomeWeekListTest` et `HomeWeekRowMenuQaTest`.
+- Intégration avec le 094 : il modifie aussi `HomeScreen.kt` et `IntervalsResult.kt`, et déplace `SessionCalculator.kt` vers `app.fuel.domain` (imports de `CommonClockQaTest` à adapter).
+- Build : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` vert ; `:app` 2 031 tests, 0 échec (relancée aussi en UTC).
