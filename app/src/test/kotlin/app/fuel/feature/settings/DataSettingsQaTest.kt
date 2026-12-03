@@ -16,12 +16,12 @@ import app.fuel.data.db.dao.DatabaseContent
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
 import app.fuel.data.secrets.IntervalsAccountRepository
 import app.fuel.data.secrets.IntervalsCredentials
+import app.fuel.engine.Sport
 import app.fuel.feature.onboarding.AppGate
 import app.fuel.reminders.LiveSessionController
 import app.fuel.reminders.StartResult

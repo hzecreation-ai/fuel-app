@@ -40,6 +40,7 @@ import app.fuel.ui.components.SectionHeader
 import app.fuel.ui.components.SegmentPosition
 import app.fuel.ui.components.SegmentedGroup
 import app.fuel.ui.components.WeekStrip
+import app.fuel.ui.iconRes
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.FuelShapes
 import app.fuel.ui.theme.LocalFuelPalette

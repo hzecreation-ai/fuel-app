@@ -10,7 +10,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import app.fuel.R
 import app.fuel.data.model.SessionOrigin
-import app.fuel.data.model.Sport
+import app.fuel.engine.Sport
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.ui.theme.FuelTheme
 import java.time.Clock

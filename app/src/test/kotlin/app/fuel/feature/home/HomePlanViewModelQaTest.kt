@@ -11,12 +11,12 @@ import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
 import app.fuel.data.repository.PlanTemplateRepository
 import app.fuel.data.repository.PlannedItem
 import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.Sport
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import java.time.Clock

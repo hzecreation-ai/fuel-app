@@ -9,9 +9,9 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import app.fuel.data.db.FuelDatabase
 import app.fuel.data.db.createInMemory
-import app.fuel.data.model.Sport
 import app.fuel.data.repository.SessionRepository
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.Sport
 import app.fuel.feature.session.NewSessionRoute
 import app.fuel.feature.session.NewSessionViewModel
 import app.fuel.network.intervals.MissingField

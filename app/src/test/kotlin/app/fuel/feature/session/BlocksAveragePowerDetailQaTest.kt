@@ -16,7 +16,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import app.fuel.R
 import app.fuel.data.model.IntensityMode
-import app.fuel.data.model.Sport
+import app.fuel.engine.Sport
 import app.fuel.ui.theme.FuelTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

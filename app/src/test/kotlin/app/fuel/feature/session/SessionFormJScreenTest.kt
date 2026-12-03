@@ -25,10 +25,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import app.fuel.R
 import app.fuel.data.model.IntensityMode
-import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
 import app.fuel.engine.InputError
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.Sport
 import app.fuel.ui.theme.FuelTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

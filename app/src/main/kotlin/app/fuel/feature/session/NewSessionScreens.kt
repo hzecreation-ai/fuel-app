@@ -43,15 +43,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fuel.R
 import app.fuel.data.model.IntensityMode
-import app.fuel.data.model.Sport
 import app.fuel.data.model.WeatherSource
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.Sport
 import app.fuel.feature.home.UpcomingTarget
-import app.fuel.feature.home.iconRes
 import app.fuel.feature.home.target
 import app.fuel.feature.profile.SPORTS
-import app.fuel.feature.profile.labelRes
 import app.fuel.runSuspendCatching
 import app.fuel.ui.components.ActionPair
 import app.fuel.ui.components.ActionPairSecondary
@@ -66,6 +64,8 @@ import app.fuel.ui.components.InfoBlock
 import app.fuel.ui.components.InfoBlockVariant
 import app.fuel.ui.components.SectionHeader
 import app.fuel.ui.components.SubScreen
+import app.fuel.ui.iconRes
+import app.fuel.ui.labelRes
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.LocalFuelPalette
 import kotlin.math.roundToInt
@@ -426,7 +426,7 @@ private fun FormFields(
             )
         }
     )
-    if (form.sport == Sport.TRAIL) {
+    if (form.sport.supportsCourseEstimate) {
         HelpText(stringResource(R.string.session_duration_trail_help))
         SectionHeader(stringResource(R.string.session_course))
         FieldPair(
@@ -541,7 +541,7 @@ private fun IntensitySection(
         selected = form.intensityMode,
         onSelect = { mode -> onEdit { it.copy(intensityMode = mode) } }
     )
-    if (form.sport == Sport.CYCLING && !state.hasFtp) HelpText(stringResource(R.string.session_no_ftp_hint))
+    if (form.sport.supportsPower && !state.hasFtp) HelpText(stringResource(R.string.session_no_ftp_hint))
     // Aide sous le champ de puissance : « FTP du profil : 210 W » (spécifications §3.3).
     val ftpHelp = state.profile.ftpW?.let { stringResource(R.string.session_ftp_used, it) }
     when (form.intensityMode) {

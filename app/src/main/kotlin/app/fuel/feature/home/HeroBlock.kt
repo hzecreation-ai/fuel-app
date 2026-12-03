@@ -1,6 +1,5 @@
 package app.fuel.feature.home
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,9 +34,8 @@ import app.fuel.R
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
+import app.fuel.engine.Sport
 import app.fuel.engine.composition.Nutrient
-import app.fuel.feature.profile.labelRes
 import app.fuel.feature.session.SessionFormat
 import app.fuel.ui.components.ActionPair
 import app.fuel.ui.components.ActionPairPlacement
@@ -53,6 +51,8 @@ import app.fuel.ui.components.SegmentedBlock
 import app.fuel.ui.components.SegmentedGroup
 import app.fuel.ui.components.StatusPill
 import app.fuel.ui.components.StatusPillState
+import app.fuel.ui.iconRes
+import app.fuel.ui.labelRes
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.FuelShapes
 import app.fuel.ui.theme.LocalFuelPalette
@@ -506,14 +506,6 @@ internal fun plannedSummary(session: SessionEntity): String = stringResource(
     // Ticket 040 : durée insécable (« 1 h 15 » jamais coupé en fin de ligne).
     SessionFormat.duration(LocalResources.current, session.durationMin.toDouble()).replace(' ', NO_BREAK)
 )
-
-@DrawableRes
-internal fun Sport?.iconRes(): Int = when (this) {
-    Sport.CYCLING -> R.drawable.ic_sport_cycling
-    Sport.RUNNING -> R.drawable.ic_sport_running
-    Sport.TRAIL -> R.drawable.ic_sport_trail
-    null -> R.drawable.ic_sport_other
-}
 
 private const val LOADING_ROWS = 2
 

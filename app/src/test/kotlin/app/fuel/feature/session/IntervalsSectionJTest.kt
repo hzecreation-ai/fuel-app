@@ -13,8 +13,8 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.fuel.R
-import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
+import app.fuel.engine.Sport
 import app.fuel.feature.home.HomeTestTags
 import app.fuel.feature.home.UpcomingItem
 import app.fuel.feature.home.UpcomingUi

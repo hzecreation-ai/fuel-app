@@ -4,7 +4,7 @@ import android.database.sqlite.SQLiteConstraintException
 import androidx.test.core.app.ApplicationProvider
 import app.fuel.data.db.FuelDatabase
 import app.fuel.data.db.createInMemory
-import app.fuel.data.model.Sport
+import app.fuel.engine.Sport
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After

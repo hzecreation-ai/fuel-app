@@ -142,10 +142,5 @@ class SecretStoreTest {
         val text = IntervalsCredentials("0", "abcdef123456").toString()
 
         assertFalse(text.contains("abcdef123456"))
-        assertTrue(IntervalsCredentials.isValidAthleteId("i123456"))
-        assertTrue(IntervalsCredentials.isValidAthleteId("0"))
-        assertFalse(IntervalsCredentials.isValidAthleteId("../admin"))
-        assertFalse(IntervalsCredentials.isValidApiKey("short"))
-        assertFalse(IntervalsCredentials.isValidApiKey("with space inside"))
     }
 }

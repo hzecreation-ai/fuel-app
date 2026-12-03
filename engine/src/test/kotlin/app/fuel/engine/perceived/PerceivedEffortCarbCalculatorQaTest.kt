@@ -7,6 +7,7 @@ import app.fuel.engine.InputError
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.PerceivedEffortParameters
 import app.fuel.engine.RecoveryParameters
+import app.fuel.engine.Sport
 import app.fuel.engine.StepId
 import app.fuel.engine.WarningCode
 import app.fuel.engine.cycling.CyclingCarbCalculator
@@ -47,13 +48,13 @@ class PerceivedEffortCarbCalculatorQaTest {
     private fun run(
         minutes: Double?,
         intensity: PerceivedIntensity = rpe(5),
-        sport: EnduranceSport = EnduranceSport.RUNNING,
+        sport: Sport = Sport.RUNNING,
         course: TrailCourse? = null,
         calc: PerceivedEffortCarbCalculator = calculator
     ) = calc.calculate(PerceivedEffortInput(sport, intensity, minutes, course))
 
     private fun trail(course: TrailCourse, minutes: Double? = null, intensity: PerceivedIntensity = rpe(5)) =
-        run(minutes, intensity, EnduranceSport.TRAIL, course)
+        run(minutes, intensity, Sport.TRAIL, course)
 
     @Nested
     inner class DurationLimits {
@@ -257,7 +258,7 @@ class PerceivedEffortCarbCalculatorQaTest {
 
         @Test
         fun `duration`() {
-            for (sport in EnduranceSport.entries) {
+            for (sport in Sport.entries) {
                 assertEquals(listOf(InputError.DURATION_NOT_POSITIVE), ko(run(Double.NaN, sport = sport)))
                 assertEquals(listOf(InputError.DURATION_TOO_LONG), ko(run(Double.POSITIVE_INFINITY, sport = sport)))
                 assertEquals(listOf(InputError.DURATION_NOT_POSITIVE), ko(run(Double.NEGATIVE_INFINITY, sport = sport)))
@@ -340,17 +341,17 @@ class PerceivedEffortCarbCalculatorQaTest {
         /** C-S01 : vélo sans capteur = même matrice que la course ; parcours refusé ; durée obligatoire. */
         @Test
         fun `cycling without power`() {
-            val bike = ok(run(150.0, rpe(6), EnduranceSport.CYCLING_WITHOUT_POWER))
+            val bike = ok(run(150.0, rpe(6), Sport.CYCLING))
             assertEquals(55.0, bike.values.targetGramsPerHour, 1e-9)
-            assertEquals(EnduranceSport.CYCLING_WITHOUT_POWER, bike.sport)
+            assertEquals(Sport.CYCLING, bike.sport)
             assertEquals(ok(run(150.0, rpe(6))).values, bike.values)
             assertEquals(
                 listOf(InputError.COURSE_ESTIMATE_TRAIL_ONLY),
-                ko(run(150.0, rpe(6), EnduranceSport.CYCLING_WITHOUT_POWER, TrailCourse(40.0, 500.0)))
+                ko(run(150.0, rpe(6), Sport.CYCLING, TrailCourse(40.0, 500.0)))
             )
             assertEquals(
                 listOf(InputError.DURATION_MISSING),
-                ko(run(null, rpe(6), EnduranceSport.CYCLING_WITHOUT_POWER))
+                ko(run(null, rpe(6), Sport.CYCLING))
             )
         }
 
@@ -359,7 +360,7 @@ class PerceivedEffortCarbCalculatorQaTest {
         fun `running with course and no duration`() {
             assertEquals(
                 setOf(InputError.COURSE_ESTIMATE_TRAIL_ONLY, InputError.DURATION_MISSING),
-                ko(run(null, sport = EnduranceSport.RUNNING, course = TrailCourse(10.0))).toSet()
+                ko(run(null, sport = Sport.RUNNING, course = TrailCourse(10.0))).toSet()
             )
         }
     }
@@ -442,10 +443,10 @@ class PerceivedEffortCarbCalculatorQaTest {
         @Test
         fun `recovery advice is present for every sport`() {
             val results = listOf(
-                ok(run(60.0, sport = EnduranceSport.RUNNING)),
-                ok(run(60.0, sport = EnduranceSport.TRAIL)),
+                ok(run(60.0, sport = Sport.RUNNING)),
+                ok(run(60.0, sport = Sport.TRAIL)),
                 ok(trail(TrailCourse(22.0, 2000.0))),
-                ok(run(60.0, sport = EnduranceSport.CYCLING_WITHOUT_POWER)),
+                ok(run(60.0, sport = Sport.CYCLING)),
                 ok(run(10.0, rpe(1))) // 0 g/h pendant l'effort : conseil quand même renvoyé
             )
             for (r in results) {
@@ -492,7 +493,7 @@ class PerceivedEffortCarbCalculatorQaTest {
         @Test
         fun `reproducible`() {
             val input = PerceivedEffortInput(
-                EnduranceSport.TRAIL,
+                Sport.TRAIL,
                 PerceivedIntensity.Level(IntensityLevel.TEMPO),
                 null,
                 TrailCourse(42.0, 2500.0)

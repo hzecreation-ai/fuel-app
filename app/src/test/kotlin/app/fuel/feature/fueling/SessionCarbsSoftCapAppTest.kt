@@ -14,12 +14,12 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import app.fuel.data.model.IntensityMode
-import app.fuel.data.model.Sport
 import app.fuel.data.model.WeatherSource
 import app.fuel.engine.CyclingParameters
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.EngineResult
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.Sport
 import app.fuel.engine.WarningCode
 import app.fuel.engine.composition.CompositionTargets
 import app.fuel.engine.composition.FuelItem

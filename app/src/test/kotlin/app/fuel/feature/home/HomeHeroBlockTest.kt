@@ -17,7 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import app.fuel.R
-import app.fuel.data.model.Sport
+import app.fuel.engine.Sport
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.ui.theme.FuelTheme
 import java.time.Clock

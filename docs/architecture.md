@@ -62,7 +62,8 @@ Versions exactes : figées dans `gradle/libs.versions.toml` au ticket 001. `targ
 ```
 fuel/                                 (package provisoire : app.fuel — à remplacer quand le nom sera choisi)
 ├── engine/            :engine        Kotlin/JVM pur — AUCUNE dépendance Android
-│   ├── model/                         Sport, Intensity, Weather, SweatProfile, Product (valeurs), Targets…
+│   ├── (racine app.fuel.engine)       Sport (catalogue des sports, ticket 083), DrinkContainer, IntensityLevel,
+│   │                                  SweatProfile, paramètres versionnés…
 │   ├── carbs/                         CyclingPowerCalculator, PerceivedEffortCalculator, RecoveryAdvisor
 │   ├── hydration/                     HydrationCalculator (eau + sodium + garde-fous)
 │   ├── fueling/                       PlanComposer (jauges, proposition auto)
@@ -75,7 +76,8 @@ fuel/                                 (package provisoire : app.fuel — à remp
 │   ├── backup/                        Export/Import JSON versionné
 │   └── repository/                    ProfileRepository, ProductRepository, SessionRepository…
 ├── network/           :network       Android library (Ktor) — 2 clients HTTP seulement
-│   ├── intervals/                     IntervalsClient + PlannedWorkoutMapper (événement → entrée moteur)
+│   ├── intervals/                     IntervalsClient + PlannedWorkoutMapper (événement → entrée moteur),
+│   │                                  IntervalsSportTypes (seule table types Intervals.icu → Sport)
 │   ├── weather/                       OpenMeteoClient
 │   └── common/                        HttpClientFactory, erreurs typées (NoNetwork, Unauthorized, RateLimited…)
 └── app/               :app           Application Android (Compose)
@@ -84,6 +86,7 @@ fuel/                                 (package provisoire : app.fuel — à remp
     ├── ui/components/                Kit J : FuelButton, ActionPair, DialogButtons, blocs connectés, messages, formes de nutriment,
     │                                  jauges, choix, compteur, champs, semaine, calendrier, barre flottante, SubScreen
     ├── ui/FuelApp.kt                  Coque : navigation, barre d'onglets flottante et « + »
+    ├── ui/SportUi.kt                  Seule correspondance sport → libellé, icône, verbe du titre, mots du contenant
     ├── feature/onboarding/            INF-1, PRO-1
     ├── feature/session/               Saisie séance (dont « Choisir une séance Intervals.icu »), résultat, détail du calcul
     ├── feature/fueling/               Composition, échéancier
@@ -95,7 +98,9 @@ fuel/                                 (package provisoire : app.fuel — à remp
                                        NotificationActionReceiver, BootReceiver, BatteryGuide
 ```
 
-Règles de dépendance : `app → network → data → engine`, `app → data`, `app → engine`. **`engine` ne dépend de rien** (hors stdlib Kotlin + kotlinx.serialization pour les paramètres). Aucun module ne dépend de `app`. Le module `:network` reste séparé (et non fusionné dans `:data`) pour isoler Ktor et tester les mappings sans base de données ; il est petit.
+Règles de dépendance : `app → network → engine`, `app → data → engine`, `app → engine`. **`engine` ne dépend de rien** (hors stdlib Kotlin + kotlinx.serialization pour les paramètres). **`network` ne dépend pas de `data`** (ticket 083) : les identifiants Intervals.icu lui sont passés en paramètres par l'appli, qui les lit dans le coffre ; leurs règles de validité sont dans `IntervalsClient`. Aucun module ne dépend de `app`. Le module `:network` reste séparé (et non fusionné dans `:data`) pour isoler Ktor et tester les mappings sans base de données ; il est petit.
+
+**Catalogue des sports (ticket 083).** `Sport` (`:engine`, `app.fuel.engine.Sport`) est le seul endroit qui dit ce que chaque sport permet, par des caractéristiques déclaratives : `supportsPower` (méthode avec puissance CAL-1 ; vélo), `supportsCourseEstimate` (durée estimée d'un parcours distance + D+ ; trail), `container` (bidon ou flasque), `canFuelDuringEffort` (vrai pour les trois sports actuels). Le moteur sans capteur reçoit le sport tel quel (plus d'`EnduranceSport`). Hors du catalogue, aucun sport n'est comparé à une constante : une règle passe par une caractéristique ou un `when` exhaustif (vérifié par le compilateur), ce que contrôle le test garde-fou `SportCatalogGuardTest` (`:app`, parcourt le code des quatre modules). Côté interface, `ui/SportUi.kt` porte libellé, icône, verbe du titre de l'accueil et mots du contenant ; côté Intervals.icu, `IntervalsSportTypes` porte la table des types. Room, DataStore et l'export stockent le sport par son **nom** : déplacer l'énumération n'a demandé ni migration ni changement de format ; ne jamais renommer une constante. Ajouter un sport = une constante dans `Sport`, puis ce que le compilateur réclame (`SportUi`, `IntervalsSportTypes`, textes exhaustifs), chaînes et icône.
 
 ---
 
@@ -354,3 +359,4 @@ Une exception imprévue dans un traitement de fond ne doit jamais faire planter 
 | 0.5 | 30/11/2026 | développeur (ticket 049) | §5.2 / §5.4 : stock et seuil d'alerte des produits, parts des prises (`portionsJson`), décompte transactionnel lié aux statuts ; base v8 ; export sans changement de format. |
 | 0.6 | 01/12/2026 | architecte (ticket 024) | §7 : refonte J (ADR 009 acceptée) : thème maison, kit `ui/components`, barre d'onglets flottante visible seulement sur les 4 écrans racines. |
 | 0.7 | 02/12/2026 | développeur (ticket 080) | §4 et §7 : état du thème, du kit et de la coque à la clôture de la refonte 024 (palette sans champ hérité, garde-fous sans exception, `DialogButtons`, restes Material assumés) ; ligne « Accueil » à jour. |
+| 0.8 | 03/12/2026 | développeur (ticket 083) | §4 : catalogue des sports (`Sport` dans `:engine` avec ses caractéristiques, `SportUi.kt`, `IntervalsSportTypes`, garde-fou) ; `:network` ne dépend plus de `:data`. |

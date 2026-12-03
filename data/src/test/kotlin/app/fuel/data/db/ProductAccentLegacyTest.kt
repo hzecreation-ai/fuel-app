@@ -11,9 +11,9 @@ import app.fuel.data.db.entity.SessionItemEntity
 import app.fuel.data.model.ProductAccent
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
-import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.ProductRepository
+import app.fuel.engine.Sport
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

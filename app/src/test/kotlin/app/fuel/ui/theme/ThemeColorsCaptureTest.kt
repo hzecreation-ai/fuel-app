@@ -21,9 +21,9 @@ import app.fuel.R
 import app.fuel.data.db.FuelDatabase
 import app.fuel.data.db.createInMemory
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
 import app.fuel.data.repository.PlannedItem
 import app.fuel.data.repository.SessionRepository
+import app.fuel.engine.Sport
 import app.fuel.feature.session.NewSessionRoute
 import app.fuel.feature.session.NewSessionViewModel
 import app.fuel.testing.LiveFixtures

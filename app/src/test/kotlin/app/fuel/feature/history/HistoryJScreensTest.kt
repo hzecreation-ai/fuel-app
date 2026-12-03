@@ -19,7 +19,7 @@ import app.fuel.data.db.entity.FeedbackEntity
 import app.fuel.data.db.entity.SessionDetails
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
+import app.fuel.engine.Sport
 import app.fuel.testing.LiveFixtures
 import app.fuel.ui.components.ChoiceGroupDefaults
 import app.fuel.ui.theme.FuelTheme

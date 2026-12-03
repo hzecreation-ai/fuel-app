@@ -39,8 +39,7 @@ import app.fuel.R
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
-import app.fuel.feature.profile.labelRes
+import app.fuel.engine.Sport
 import app.fuel.feature.session.SessionFormat
 import app.fuel.network.intervals.WorkoutProfile
 import app.fuel.network.intervals.WorkoutSegment
@@ -50,6 +49,8 @@ import app.fuel.ui.components.SegmentedGroup
 import app.fuel.ui.components.SegmentedItem
 import app.fuel.ui.components.StatusPill
 import app.fuel.ui.components.StatusPillState
+import app.fuel.ui.iconRes
+import app.fuel.ui.labelRes
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.FuelPalette
 import app.fuel.ui.theme.FuelShapes

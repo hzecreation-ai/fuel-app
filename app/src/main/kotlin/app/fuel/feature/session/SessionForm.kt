@@ -1,11 +1,11 @@
 package app.fuel.feature.session
 
 import app.fuel.data.model.IntensityMode
-import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
 import app.fuel.data.model.WeatherSource
 import app.fuel.engine.InputError
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.Sport
 import app.fuel.network.weather.WeatherForecast
 import java.time.Instant
 import java.time.LocalDate
@@ -242,7 +242,7 @@ data class SessionForm(
 
     /** Trail : D+ saisi sans distance, donc inutilisé (message sous le champ, R8). */
     val elevationIgnored: Boolean
-        get() = sport == Sport.TRAIL && elevationText.isNotBlank() && distanceText.isBlank()
+        get() = sport.supportsCourseEstimate && elevationText.isNotBlank() && distanceText.isBlank()
 
     /** Premier champ à corriger, dans l'ordre de l'écran (format, puis erreurs du moteur). */
     fun firstErrorField(engineErrors: List<InputError>): SessionField? {
@@ -259,19 +259,19 @@ data class SessionForm(
         when {
             duration.isFailure -> put(SessionField.DURATION, FieldIssue.INVALID)
 
-            duration.getOrNull() == null && !(sport == Sport.TRAIL && distanceText.isNotBlank()) ->
+            duration.getOrNull() == null && !(sport.supportsCourseEstimate && distanceText.isNotBlank()) ->
                 put(SessionField.DURATION, FieldIssue.REQUIRED)
         }
-        if (sport == Sport.CYCLING && intensityMode == IntensityMode.IF) {
+        if (sport.supportsPower && intensityMode == IntensityMode.IF) {
             checkDecimal(SessionField.INTENSITY_FACTOR, intensityFactorText, required = true)
         }
-        if (sport == Sport.CYCLING && intensityMode == IntensityMode.POWER_VI) {
+        if (sport.supportsPower && intensityMode == IntensityMode.POWER_VI) {
             checkDecimal(SessionField.AVERAGE_POWER, averagePowerText, required = true)
         }
-        if (sport == Sport.CYCLING && intensityMode in SessionRequest.POWER_MODES) {
+        if (sport.supportsPower && intensityMode in SessionRequest.POWER_MODES) {
             checkDecimal(SessionField.VARIABILITY_INDEX, variabilityIndexText, required = false)
         }
-        if (sport == Sport.TRAIL) {
+        if (sport.supportsCourseEstimate) {
             checkDecimal(SessionField.DISTANCE, distanceText, required = false)
             checkDecimal(SessionField.ELEVATION, elevationText, required = false)
         }
@@ -294,7 +294,7 @@ data class SessionForm(
     /** Entrée du calcul, ou `null` si un champ est illisible ([fieldIssues] non vide). */
     fun toRequest(profile: UserProfile): SessionRequest? {
         if (fieldIssues().isNotEmpty()) return null
-        val power = sport == Sport.CYCLING && intensityMode in SessionRequest.POWER_MODES
+        val power = sport.supportsPower && intensityMode in SessionRequest.POWER_MODES
         return SessionRequest(
             sport = sport,
             intensityMode = intensityMode,
@@ -306,8 +306,9 @@ data class SessionForm(
             variabilityIndex = parseDecimal(variabilityIndexText).takeIf { power },
             rpe = rpe.takeIf { intensityMode == IntensityMode.RPE },
             level = level.takeIf { intensityMode == IntensityMode.LEVEL },
-            distanceKm = parseDecimal(distanceText).takeIf { sport == Sport.TRAIL },
-            elevationGainM = parseDecimal(elevationText).takeIf { sport == Sport.TRAIL && distanceText.isNotBlank() },
+            distanceKm = parseDecimal(distanceText).takeIf { sport.supportsCourseEstimate },
+            elevationGainM = parseDecimal(elevationText)
+                .takeIf { sport.supportsCourseEstimate && distanceText.isNotBlank() },
             temperatureCelsius = parseDecimal(temperatureText, signed = true),
             relativeHumidityPercent = parseDecimal(humidityText),
             sweatProfile = profile.sweatProfile,
@@ -348,14 +349,14 @@ data class SessionForm(
         private const val MILLIS_PER_MINUTE = 60_000L
 
         /** Modes proposés : IF et Pmoy + VI seulement pour le vélo avec une FTP dans le profil (CAL-1). */
-        fun availableModes(sport: Sport, hasFtp: Boolean): List<IntensityMode> = if (sport == Sport.CYCLING && hasFtp) {
+        fun availableModes(sport: Sport, hasFtp: Boolean): List<IntensityMode> = if (sport.supportsPower && hasFtp) {
             listOf(IntensityMode.IF, IntensityMode.POWER_VI, IntensityMode.RPE, IntensityMode.LEVEL)
         } else {
             listOf(IntensityMode.LEVEL, IntensityMode.RPE)
         }
 
         fun defaultMode(sport: Sport, hasFtp: Boolean): IntensityMode =
-            if (sport == Sport.CYCLING && hasFtp) IntensityMode.IF else IntensityMode.LEVEL
+            if (sport.supportsPower && hasFtp) IntensityMode.IF else IntensityMode.LEVEL
 
         /** Formulaire initial : sport principal du profil, départ au prochain quart d'heure. */
         fun initial(profile: UserProfile, now: Instant, zone: ZoneId): SessionForm {

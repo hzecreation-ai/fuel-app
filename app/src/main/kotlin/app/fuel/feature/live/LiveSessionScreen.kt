@@ -73,7 +73,6 @@ import app.fuel.data.db.entity.ScheduledIntakeEntity
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.IntakeStatus
 import app.fuel.engine.composition.Nutrient
-import app.fuel.feature.profile.labelRes
 import app.fuel.feature.session.SessionFormat
 import app.fuel.reminders.ReminderPlan
 import app.fuel.ui.components.DialogButtons
@@ -84,6 +83,7 @@ import app.fuel.ui.components.NutrientBadgeSize
 import app.fuel.ui.components.NutrientBadgeVariant
 import app.fuel.ui.components.labelRes
 import app.fuel.ui.components.stateColor
+import app.fuel.ui.labelRes
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.FuelPalette
 import app.fuel.ui.theme.FuelShapes

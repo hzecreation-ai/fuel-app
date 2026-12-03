@@ -1,7 +1,7 @@
 package app.fuel.network.intervals
 
-import app.fuel.data.model.Sport
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.Sport
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -77,12 +77,8 @@ data class PlannedWorkout(
     val blocksPowerFraction: Double? = null
 )
 
-/** Correspondance `Event` → [PlannedWorkout] (table de l'ADR 004). Pure, testée sur fixtures. */
+/** Correspondance `Event` → [PlannedWorkout] (table de l'ADR 004 ; sports : [IntervalsSportTypes]). Pure, testée. */
 object PlannedWorkoutMapper {
-    private val CYCLING_TYPES = setOf("Ride", "VirtualRide", "GravelRide", "MountainBikeRide", "EBikeRide", "TrackRide")
-    private val RUNNING_TYPES = setOf("Run", "VirtualRun")
-    private val TRAIL_TYPES = setOf("TrailRun")
-
     /** Seuils IF → niveau (hypothèse, à valider avec la décision D1) : < 0,65 très facile, < 0,80 facile… */
     private val LEVEL_THRESHOLDS = listOf(
         0.65 to IntensityLevel.VERY_EASY,
@@ -96,13 +92,6 @@ object PlannedWorkoutMapper {
 
     /** Au-delà, `icu_intensity` est un pourcentage (72 ⇒ 0,72) ; en dessous, déjà une fraction. */
     private const val PERCENT_THRESHOLD = 3.0
-
-    fun sportOf(type: String?): Sport? = when (type) {
-        in CYCLING_TYPES -> Sport.CYCLING
-        in RUNNING_TYPES -> Sport.RUNNING
-        in TRAIL_TYPES -> Sport.TRAIL
-        else -> null
-    }
 
     /** D5 : `icu_intensity` est un pourcentage (ex. 72,4) ; une fraction (0,724) est aussi acceptée. */
     fun normalizeIntensity(value: Double?): Double? {
@@ -118,7 +107,7 @@ object PlannedWorkoutMapper {
         LEVEL_THRESHOLDS.firstOrNull { intensityFactor < it.first }?.second ?: IntensityLevel.RACE
 
     internal fun map(event: EventDto): PlannedWorkout {
-        val sport = sportOf(event.type)
+        val sport = IntervalsSportTypes.sportOf(event.type)
         val durationMinutes = event.movingTime?.takeIf {
             it > 0 && it.isFinite()
         }?.let { (it / 60.0).roundToInt() }?.takeIf {
@@ -148,11 +137,11 @@ object PlannedWorkoutMapper {
             start = start,
             startTimeDefaulted = dateOnly != null,
             durationMinutes = durationMinutes,
-            intensityFactor = intensity?.takeIf { sport == Sport.CYCLING },
+            intensityFactor = intensity?.takeIf { sport?.supportsPower == true },
             level = intensity?.let(::levelOf),
             ftpWatts = event.icuFtp?.takeIf { it.isFinite() }?.roundToInt()?.takeIf { it in 50..600 },
-            plannedWorkJoules = event.joules?.takeIf { it > 0 && it.isFinite() && sport == Sport.CYCLING },
-            distanceKm = event.distance?.takeIf { it > 0 && sport != Sport.CYCLING }?.let { it / 1000.0 },
+            plannedWorkJoules = event.joules?.takeIf { it > 0 && it.isFinite() && sport?.supportsPower == true },
+            distanceKm = event.distance?.takeIf { it > 0 && sport?.supportsPower != true }?.let { it / 1000.0 },
             trainingLoad = event.icuTrainingLoad?.takeIf { it.isFinite() }?.roundToInt(),
             carbsPerHour = event.carbsPerHour?.takeIf { it > 0 && it.isFinite() }?.roundToInt(),
             missing = missing,
@@ -163,7 +152,7 @@ object PlannedWorkoutMapper {
             ),
             description = event.description?.trim()?.takeIf { it.isNotEmpty() },
             steps = WorkoutSteps.steps(event.workoutDoc, ftpWatts = event.icuFtp?.takeIf { it.isFinite() && it > 0 }),
-            blocksPowerFraction = intensity?.takeIf { sport == Sport.CYCLING }?.let {
+            blocksPowerFraction = intensity?.takeIf { sport?.supportsPower == true }?.let {
                 WorkoutAveragePower.fraction(event.workoutDoc, event.icuFtp, event.movingTime, it)
             }
         )

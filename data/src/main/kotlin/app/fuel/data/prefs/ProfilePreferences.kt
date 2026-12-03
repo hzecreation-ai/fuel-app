@@ -12,9 +12,9 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import app.fuel.data.model.Sport
 import app.fuel.data.model.Units
 import app.fuel.data.model.UserProfile
+import app.fuel.engine.Sport
 import app.fuel.engine.SweatProfile
 
 /** Nom du DataStore du profil : fichier `files/datastore/profile.preferences_pb`, inclus dans la sauvegarde. */

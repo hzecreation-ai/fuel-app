@@ -79,7 +79,9 @@ class AppContainer(private val appContext: Context, backgroundReporter: Backgrou
 
     /** « Tester la connexion » (Réglages > Intervals.icu). */
     val intervalsConnectionTester: IntervalsConnectionTester by lazy {
-        IntervalsConnectionTester { credentials, today -> intervalsClient.testConnection(credentials, today) }
+        IntervalsConnectionTester { credentials, today ->
+            intervalsClient.testConnection(credentials.athleteId, credentials.apiKey, today)
+        }
     }
 
     /**

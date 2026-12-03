@@ -13,13 +13,13 @@ import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
 import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.PlanTemplateRepository
 import app.fuel.data.repository.PlannedItem
 import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
 import app.fuel.engine.EngineParameters
+import app.fuel.engine.Sport
 import app.fuel.engine.composition.GaugeStatus
 import app.fuel.engine.composition.Nutrient
 import app.fuel.engine.composition.ProposalIssue

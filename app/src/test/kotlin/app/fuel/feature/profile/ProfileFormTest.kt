@@ -1,8 +1,8 @@
 package app.fuel.feature.profile
 
-import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
 import app.fuel.engine.EngineParameters
+import app.fuel.engine.Sport
 import app.fuel.engine.SweatProfile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

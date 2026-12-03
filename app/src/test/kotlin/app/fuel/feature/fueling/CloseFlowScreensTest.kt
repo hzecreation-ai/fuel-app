@@ -15,8 +15,8 @@ import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
 import app.fuel.engine.EngineResult
+import app.fuel.engine.Sport
 import app.fuel.engine.schedule.IntakeScheduler
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.FuelTheme

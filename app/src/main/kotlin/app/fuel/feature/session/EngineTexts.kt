@@ -2,10 +2,10 @@ package app.fuel.feature.session
 
 import android.content.res.Resources
 import app.fuel.R
-import app.fuel.data.model.Sport
 import app.fuel.engine.AssumptionCode
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.InputError
+import app.fuel.engine.Sport
 import app.fuel.engine.StepId
 import app.fuel.engine.WarningCode
 import app.fuel.engine.composition.PlanEvaluation
@@ -67,7 +67,12 @@ private const val MINUTES_PER_HOUR = 60.0
  * absolu (séance enregistrée avant la version 7 du moteur, plafond fixe de 120 g/h) prend la variante C.
  */
 fun SessionCalculation.cappedTextVariant(): CappedTextVariant {
-    if (request.sport == Sport.RUNNING || request.sport == Sport.TRAIL) return CappedTextVariant.RUNNING
+    // `when` exhaustif (ticket 083) : un nouveau sport doit choisir son texte.
+    val onFoot = when (request.sport) {
+        Sport.CYCLING -> false
+        Sport.RUNNING, Sport.TRAIL -> true
+    }
+    if (onFoot) return CappedTextVariant.RUNNING
     if (!request.usesPower) return CappedTextVariant.SHORT_EFFORT
     val cycling = parameters.cycling
     val hours = durationMinutes / MINUTES_PER_HOUR

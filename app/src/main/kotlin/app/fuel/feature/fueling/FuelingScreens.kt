@@ -49,7 +49,6 @@ import app.fuel.engine.composition.NutrientGauge
 import app.fuel.feature.products.ProductTypeDialog
 import app.fuel.feature.products.labelRes
 import app.fuel.feature.products.productSummary
-import app.fuel.feature.profile.labelRes
 import app.fuel.feature.session.SessionFormat
 import app.fuel.feature.session.planWarningText
 import app.fuel.feature.session.text
@@ -71,6 +70,7 @@ import app.fuel.ui.components.SegmentedGroup
 import app.fuel.ui.components.SegmentedItem
 import app.fuel.ui.components.ShapeGauge
 import app.fuel.ui.components.SubScreen
+import app.fuel.ui.labelRes
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.LocalFuelPalette
 import kotlinx.coroutines.launch

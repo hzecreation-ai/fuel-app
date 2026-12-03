@@ -31,6 +31,7 @@ import app.fuel.data.secrets.IntervalsCredentials
 import app.fuel.feature.session.IntervalsError
 import app.fuel.network.common.NetworkError
 import app.fuel.network.common.NetworkResult
+import app.fuel.network.intervals.IntervalsClient
 import app.fuel.ui.components.DialogButtons
 import app.fuel.ui.components.ErrorBanner
 import app.fuel.ui.components.FuelButton
@@ -125,7 +126,7 @@ class IntervalsSettingsViewModel(
     /** Teste la clé saisie puis l'enregistre (chiffrée) ; refusée (401/404) ⇒ non enregistrée. */
     fun saveAndTest(athleteIdText: String, apiKeyText: String) {
         val athleteId = athleteIdText.trim().ifEmpty { IntervalsCredentials.DEFAULT_ATHLETE_ID }
-        if (!IntervalsCredentials.isValidAthleteId(athleteId) || !IntervalsCredentials.isValidApiKey(apiKeyText)) {
+        if (!IntervalsClient.isValidAthleteId(athleteId) || !IntervalsClient.isValidApiKey(apiKeyText)) {
             _state.update { it.copy(status = IntervalsStatus.InvalidInput) }
             return
         }

@@ -1,9 +1,9 @@
 package app.fuel.feature.session
 
 import app.fuel.data.model.IntensityMode
-import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.Sport
 import app.fuel.feature.session.SessionForm.Companion.prefilled
 import java.time.Instant
 import java.time.LocalDateTime

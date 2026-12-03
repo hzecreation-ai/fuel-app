@@ -9,9 +9,9 @@ import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.ProfileRepository
+import app.fuel.engine.Sport
 import app.fuel.engine.SweatProfile
 import java.io.File
 import kotlinx.coroutines.CoroutineScope

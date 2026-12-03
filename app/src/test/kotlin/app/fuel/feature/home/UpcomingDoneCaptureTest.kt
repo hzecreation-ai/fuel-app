@@ -5,7 +5,7 @@ import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import app.fuel.data.model.Sport
+import app.fuel.engine.Sport
 import app.fuel.feature.session.IntervalsListContent
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.network.intervals.WorkoutSegment

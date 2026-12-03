@@ -2,8 +2,8 @@ package app.fuel.feature.fueling
 
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.PersistenceJson
-import app.fuel.data.model.Sport
 import app.fuel.data.model.WeatherSource
+import app.fuel.engine.Sport
 import app.fuel.feature.session.SessionCalculation
 import app.fuel.feature.session.SessionCalculator
 import app.fuel.feature.session.SessionOutcome
