@@ -3,13 +3,16 @@ package app.fuel.feature.fueling
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.fuel.data.db.entity.SessionDetails
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.PersistenceJson
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.ProfileRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.domain.FuelingPlanOps
+import app.fuel.domain.PlanItem
+import app.fuel.domain.hasSavedSchedule
+import app.fuel.domain.storedParameters
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.EngineResult
 import app.fuel.engine.InputError
@@ -20,7 +23,6 @@ import app.fuel.engine.schedule.IntakeSchedule
 import app.fuel.engine.schedule.IntakeScheduler
 import app.fuel.engine.schedule.PlannedReminder
 import app.fuel.engine.schedule.ReminderPlanner
-import app.fuel.feature.session.storedParameters
 import app.fuel.runSuspendCatching
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
@@ -143,14 +145,6 @@ data class ScheduleUiState(
         const val TOTALS_TOLERANCE = 0.5
     }
 }
-
-/**
- * Horaires des prises enregistrés : des prises, ou un rythme enregistré pour un plan fait seulement de boissons (aucune
- * prise : le rythme vaut horaires enregistrés). Partagé avec l'accueil, qui n'affiche « lecture » qu'à cette condition
- * (ticket 040).
- */
-fun hasSavedSchedule(details: SessionDetails, lines: List<PlanItem>): Boolean = details.intakes.isNotEmpty() ||
-    (details.session.hydrationRhythmMin != null && lines.all { it.drinkVolumeMl != null })
 
 /** Intervalle accepté par le moteur (`ScheduleParameters`). */
 fun inIntervalRange(minutes: Int, parameters: EngineParameters): Boolean =

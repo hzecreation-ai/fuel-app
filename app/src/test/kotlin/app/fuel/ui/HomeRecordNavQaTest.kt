@@ -17,13 +17,13 @@ import app.fuel.FuelApplication
 import app.fuel.R
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
+import app.fuel.domain.SavedIntervalsSession
+import app.fuel.domain.SessionPrecalculator
+import app.fuel.domain.savedIntervalsSessions
 import app.fuel.engine.Sport
-import app.fuel.feature.home.SavedIntervalsSession
-import app.fuel.feature.home.savedIntervalsSessions
-import app.fuel.feature.session.PlannedWorkoutSource
-import app.fuel.feature.session.SessionPrecalculator
 import app.fuel.network.common.NetworkResult
 import app.fuel.network.intervals.PlannedWorkout
+import app.fuel.repository.PlannedWorkoutSource
 import app.fuel.repository.UpcomingWorkoutsRepository
 import app.fuel.testing.LiveFixtures
 import app.fuel.testing.TestClocks
@@ -65,8 +65,8 @@ class HomeRecordNavQaTest {
 
     private fun text(id: Int, vararg args: Any) = RuntimeEnvironment.getApplication().getString(id, *args)
 
-    /** Ticket 090 : horloge fixe, midi du jour, pour l'accueil comme pour les données (voir `TabStackQaTest`). */
-    private val clock: Clock = TestClocks.noonToday()
+    /** Ticket 100 : horloge fixe (25/11/2026, midi à Paris), pour l'accueil comme pour les données. */
+    private val clock: Clock = TestClocks.fixed()
 
     private val workout = PlannedWorkout(
         id = "45000001", name = "Sortie QA 045", category = "WORKOUT", typeLabel = "Ride", sport = Sport.CYCLING,

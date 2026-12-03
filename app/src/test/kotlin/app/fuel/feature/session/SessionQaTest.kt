@@ -4,6 +4,15 @@ import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.PersistenceJson
 import app.fuel.data.model.UserProfile
 import app.fuel.data.model.WeatherSource
+import app.fuel.domain.CalcDetailsSnapshot
+import app.fuel.domain.FieldIssue
+import app.fuel.domain.SessionCalculation
+import app.fuel.domain.SessionCalculator
+import app.fuel.domain.SessionField
+import app.fuel.domain.SessionForm
+import app.fuel.domain.SessionOutcome
+import app.fuel.domain.SessionRequest
+import app.fuel.domain.toSessionEntity
 import app.fuel.engine.AssumptionCode
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.InputError
@@ -302,7 +311,7 @@ class SessionQaTest {
         assertEquals("35", SessionFormat.number(35.06))
         assertEquals("50", SessionFormat.number(49.67))
         assertEquals("0,7", SessionFormat.number(0.70, 2))
-        assertEquals("1 234,5", SessionFormat.number(1234.5, 1))
+        assertEquals("1 234,5", SessionFormat.number(1234.5, 1))
     }
 
     @Test

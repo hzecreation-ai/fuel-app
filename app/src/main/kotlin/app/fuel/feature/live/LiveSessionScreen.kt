@@ -95,7 +95,6 @@ import app.fuel.ui.theme.toColorScheme
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import kotlin.math.roundToLong
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -582,7 +581,7 @@ private fun TargetRow(nutrient: Nutrient, rateRes: Int, rate: Double, state: Pro
         return
     }
     val label = stringResource(nutrient.labelRes())
-    val valueText = stringResource(rateRes, rate.roundToLong().toString())
+    val valueText = stringResource(rateRes, SessionFormat.number(rate))
     CumulRow(nutrient, NutrientBadgeVariant.Neutral, null, "$label, $valueText") {
         CumulTexts(label, valueText, null, palette.onSurfaceVariant, palette)
     }
@@ -624,7 +623,7 @@ private fun ProgressRow(
         return
     }
     if (value.state == ProgressState.NOT_YET) {
-        NotYetRow(nutrient, stringResource(units.rateRes, ratePerHour.roundToLong().toString()), palette)
+        NotYetRow(nutrient, stringResource(units.rateRes, SessionFormat.number(ratePerHour)), palette)
         return
     }
     val valueRes = units.valueRes
@@ -638,7 +637,7 @@ private fun ProgressRow(
     }
     val label = stringResource(nutrient.labelRes())
     val valueText =
-        stringResource(valueRes, value.realized.roundToLong().toString(), value.target.roundToLong().toString())
+        stringResource(valueRes, SessionFormat.number(value.realized), SessionFormat.number(value.target))
     val stateText = stringResource(look.word)
     // SEC-5 : l'état est toujours écrit (« OK », « En retard », « En avance ») ; forme, icône et couleur le doublent.
     CumulRow(nutrient, look.variant, look.gauge, "$label, $valueText, $stateText") {

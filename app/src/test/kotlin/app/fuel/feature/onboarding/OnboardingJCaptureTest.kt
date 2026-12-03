@@ -11,9 +11,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
+import app.fuel.domain.ProfileForm
 import app.fuel.engine.Sport
 import app.fuel.engine.SweatProfile
-import app.fuel.feature.profile.ProfileForm
 import app.fuel.feature.settings.ProfileContent
 import app.fuel.feature.settings.ProfileUiState
 import app.fuel.ui.theme.FuelTheme

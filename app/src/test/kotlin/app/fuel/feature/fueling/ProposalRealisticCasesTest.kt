@@ -3,6 +3,10 @@ package app.fuel.feature.fueling
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.ProductType
+import app.fuel.domain.SessionCalculator
+import app.fuel.domain.SessionOutcome
+import app.fuel.domain.SessionRequest
+import app.fuel.domain.toFuelItem
 import app.fuel.engine.EngineResult
 import app.fuel.engine.Sport
 import app.fuel.engine.WarningCode
@@ -12,10 +16,6 @@ import app.fuel.engine.composition.Nutrient
 import app.fuel.engine.composition.PlanComposer
 import app.fuel.engine.composition.PlanProposal
 import app.fuel.engine.composition.ProposalIssue
-import app.fuel.feature.products.toFuelItem
-import app.fuel.feature.session.SessionCalculator
-import app.fuel.feature.session.SessionOutcome
-import app.fuel.feature.session.SessionRequest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

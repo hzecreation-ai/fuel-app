@@ -4,8 +4,8 @@ import android.content.res.Resources
 import app.fuel.R
 import app.fuel.engine.Sport
 import app.fuel.engine.schedule.PlannedReminder
+import app.fuel.feature.session.SessionFormat
 import app.fuel.ui.ui
-import kotlin.math.roundToLong
 
 /**
  * Mots des rappels (ressources), séparés de la logique pour la tester en JVM.
@@ -46,7 +46,7 @@ object ReminderTexts {
 
             container != null -> container
 
-            sipMl != null -> wording.sips.format(sipMl.roundToLong().toString())
+            sipMl != null -> wording.sips.format(SessionFormat.number(sipMl))
 
             else -> ""
         }

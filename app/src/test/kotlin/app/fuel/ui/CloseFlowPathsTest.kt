@@ -3,11 +3,14 @@ package app.fuel.ui
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.navigation.NavBackStackEntry
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import app.fuel.ui.navigation.Routes
+import app.fuel.ui.navigation.TopLevelDestination
+import app.fuel.ui.navigation.closeFlow
+import app.fuel.ui.navigation.openTab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -33,8 +36,11 @@ class CloseFlowPathsTest {
 
     private val graph: @androidx.compose.runtime.Composable () -> Unit = {
         nav = rememberNavController()
-        NavHost(nav, startDestination = TopLevelDestination.HOME.route) {
-            TopLevelDestination.entries.forEach { composable(it.route) {} }
+        NavHost(nav, startDestination = Routes.Home) {
+            composable<Routes.Home> {}
+            composable<Routes.History> {}
+            composable<Routes.Products> {}
+            composable<Routes.Settings> {}
             composable("home/new-session") {}
             composable("home/fueling") {}
             composable("home/schedule") {}
@@ -66,21 +72,8 @@ class CloseFlowPathsTest {
         return top
     }
 
-    /** Copie fidèle de `openTab` (FuelApp.kt). */
-    private fun openTab(destination: TopLevelDestination) = onUi {
-        val home = TopLevelDestination.HOME.route
-        val onHome = nav.currentBackStackEntry?.destination?.route == home
-        if (destination == TopLevelDestination.HOME) {
-            val popped = nav.popBackStack(home, inclusive = false, saveState = !onHome)
-            if (!popped && !onHome) nav.navigate(home) { launchSingleTop = true }
-        } else {
-            nav.navigate(destination.route) {
-                popUpTo(nav.graph.findStartDestination().id) { saveState = !onHome }
-                launchSingleTop = true
-                restoreState = true
-            }
-        }
-    }
+    /** Onglet ouvert par la fonction réelle de la barre flottante (`openTab`, ticket 092 : plus de copie). */
+    private fun openTab(destination: TopLevelDestination) = onUi { openTab(nav, destination) }
 
     private fun close(entry: NavBackStackEntry): Boolean {
         var closed = false

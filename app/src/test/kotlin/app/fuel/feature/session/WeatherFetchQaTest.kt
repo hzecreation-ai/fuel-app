@@ -6,6 +6,7 @@ import app.fuel.data.db.FuelDatabase
 import app.fuel.data.db.createInMemory
 import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.SessionRepository
+import app.fuel.domain.StartDay
 import app.fuel.engine.Sport
 import app.fuel.location.CoarseLocationProvider
 import app.fuel.location.Coordinates
@@ -15,6 +16,7 @@ import app.fuel.network.weather.WeatherProvider
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.newSessionViewModel
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -86,7 +88,7 @@ class WeatherFetchQaTest {
     }
 
     private fun viewModel() = viewModels.track(
-        NewSessionViewModel(
+        newSessionViewModel(
             profiles,
             sessions,
             clock,

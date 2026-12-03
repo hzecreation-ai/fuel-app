@@ -15,8 +15,8 @@ import org.junit.Test
 class FuelingGaugeModelTest {
     private val parameters = CompositionParameters()
 
-    /** Espace fine insécable des milliers (format français). */
-    private val thin = ' '
+    /** Séparateur des milliers : espace insécable U+00A0 (BUG-101). */
+    private val thin = ' '
 
     private fun gauge(nutrient: Nutrient, planned: Double, target: Double, status: GaugeStatus) =
         NutrientGauge(nutrient, planned, target, if (target > 0.0) planned / target else null, status)

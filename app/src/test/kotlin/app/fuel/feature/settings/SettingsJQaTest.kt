@@ -31,11 +31,12 @@ import app.fuel.R
 import app.fuel.data.secrets.IntervalsAccountRepository
 import app.fuel.data.secrets.IntervalsCredentials
 import app.fuel.data.secrets.SecretStore
+import app.fuel.domain.ProfileForm
 import app.fuel.engine.Sport
-import app.fuel.feature.profile.ProfileForm
 import app.fuel.feature.session.IntervalsError
 import app.fuel.network.common.NetworkError
 import app.fuel.reminders.ReminderScheduler
+import app.fuel.testing.TestClocks
 import app.fuel.ui.theme.FuelTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -227,7 +228,7 @@ class SettingsJQaTest {
         val account = IntervalsAccountRepository(store)
         account.save(IntervalsCredentials(athlete, "testkey123456"))
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
-        val scheduler = ReminderScheduler(RuntimeEnvironment.getApplication())
+        val scheduler = ReminderScheduler(RuntimeEnvironment.getApplication(), TestClocks.fixed()::millis)
         composeRule.setContent {
             FuelTheme {
                 SettingsScreen(onOpenProfile = {
@@ -256,7 +257,7 @@ class SettingsJQaTest {
     fun `fix buttons open the right system screens`() {
         ShadowAlarmManager.setCanScheduleExactAlarms(false)
         val app = RuntimeEnvironment.getApplication()
-        val scheduler = ReminderScheduler(app)
+        val scheduler = ReminderScheduler(app, TestClocks.fixed()::millis)
         composeRule.setContent {
             FuelTheme {
                 RemindersSettingsRoute(

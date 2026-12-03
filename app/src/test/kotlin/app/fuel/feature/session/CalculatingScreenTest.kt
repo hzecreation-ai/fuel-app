@@ -26,6 +26,7 @@ import app.fuel.network.weather.WeatherProvider
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.newSessionViewModel
 import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import java.time.Clock
@@ -104,7 +105,7 @@ class CalculatingScreenTest {
     /** Écran affiché, calcul lancé et retenu par la nouvelle prévision (départ déplacé, BUG-044). */
     private fun calculating(onExit: () -> Unit = {}): Pair<NewSessionViewModel, CompletableDeferred<Unit>> {
         val vm = viewModels.track(
-            NewSessionViewModel(
+            newSessionViewModel(
                 profiles,
                 SessionRepository(db.sessionDao()),
                 clock,

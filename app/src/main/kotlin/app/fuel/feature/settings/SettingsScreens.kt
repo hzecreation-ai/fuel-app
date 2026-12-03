@@ -38,12 +38,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fuel.R
 import app.fuel.data.repository.ProfileRepository
 import app.fuel.data.secrets.IntervalsAccountRepository
+import app.fuel.domain.ProfileForm
 import app.fuel.feature.profile.CarbToleranceSection
 import app.fuel.feature.profile.HydrationSection
 import app.fuel.feature.profile.MainSportSection
 import app.fuel.feature.profile.MeasurementsSection
 import app.fuel.feature.profile.OtherSportsSection
-import app.fuel.feature.profile.ProfileForm
 import app.fuel.feature.profile.SweatSection
 import app.fuel.reminders.ReminderScheduler
 import app.fuel.ui.components.FuelButton

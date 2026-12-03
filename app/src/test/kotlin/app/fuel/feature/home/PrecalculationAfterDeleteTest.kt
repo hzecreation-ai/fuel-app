@@ -12,11 +12,11 @@ import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.PlanTemplateRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.domain.SessionPrecalculator
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.Sport
 import app.fuel.engine.SweatProfile
 import app.fuel.feature.session.NewSessionViewModel
-import app.fuel.feature.session.SessionPrecalculator
 import app.fuel.feature.session.SessionStep
 import app.fuel.location.CoarseLocationProvider
 import app.fuel.location.Coordinates
@@ -31,6 +31,7 @@ import app.fuel.testing.MockIntervals.Companion.json
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.newSessionViewModel
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -198,7 +199,7 @@ class PrecalculationAfterDeleteTest {
     private fun openFromTile(home: HomeViewModel): NewSessionViewModel {
         assertEquals(UpcomingTarget.Calculate(EVENT), item(home)!!.target())
         return viewModels.track(
-            NewSessionViewModel(
+            newSessionViewModel(
                 profiles,
                 sessions,
                 clock,

@@ -12,6 +12,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
+import app.fuel.domain.PlanItem
 import app.fuel.testing.TimelineFixtures
 import app.fuel.ui.theme.FuelTheme
 import java.io.File

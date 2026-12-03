@@ -3,7 +3,7 @@ package app.fuel.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.fuel.data.repository.ProfileRepository
-import app.fuel.feature.profile.ProfileForm
+import app.fuel.domain.ProfileForm
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

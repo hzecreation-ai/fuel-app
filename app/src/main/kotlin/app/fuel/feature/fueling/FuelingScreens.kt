@@ -42,6 +42,8 @@ import app.fuel.R
 import app.fuel.data.db.entity.PlanTemplateWithItems
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.ProductType
+import app.fuel.domain.PlanItem
+import app.fuel.domain.isShortSession
 import app.fuel.engine.CompositionParameters
 import app.fuel.engine.composition.GaugeStatus
 import app.fuel.engine.composition.Nutrient

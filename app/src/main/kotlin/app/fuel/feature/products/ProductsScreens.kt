@@ -531,11 +531,11 @@ fun productSummary(product: ProductEntity): String = productSummary(ProductSnaps
 @Composable
 fun productSummary(product: ProductSnapshot): String {
     val parts = buildList {
-        add(stringResource(R.string.products_summary_carbs, ProductForm.formatNumber(product.carbsG)))
-        product.volumeMl?.let { add(stringResource(R.string.products_summary_volume, ProductForm.formatNumber(it))) }
-        product.sodiumMg?.let { add(stringResource(R.string.products_summary_sodium, ProductForm.formatNumber(it))) }
+        add(stringResource(R.string.products_summary_carbs, ProductListValues.format(product.carbsG)))
+        product.volumeMl?.let { add(stringResource(R.string.products_summary_volume, ProductListValues.format(it))) }
+        product.sodiumMg?.let { add(stringResource(R.string.products_summary_sodium, ProductListValues.format(it))) }
         product.caffeineMg?.let {
-            add(stringResource(R.string.products_summary_caffeine, ProductForm.formatNumber(it)))
+            add(stringResource(R.string.products_summary_caffeine, ProductListValues.format(it)))
         }
         product.fructoseRatio?.let {
             add(stringResource(R.string.products_summary_ratio, ProductForm.formatNumber(it)))
@@ -939,8 +939,8 @@ private fun ProductFields(
         Text(
             stringResource(
                 R.string.product_per_container_preview,
-                ProductForm.formatNumber(carbsPerContainer),
-                ProductForm.formatNumber(form.sodiumPerContainer ?: 0.0)
+                ProductListValues.format(carbsPerContainer),
+                ProductListValues.format(form.sodiumPerContainer ?: 0.0)
             ),
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(top = FuelDimens.targetGap)
@@ -1121,7 +1121,7 @@ private fun StockAddDialog(room: Double, onAdd: (Double) -> Unit, onDismiss: () 
                 label = stringResource(R.string.product_stock_add_field),
                 supportingText = stringResource(R.string.product_stock_add_help),
                 error = if (tooMuch) {
-                    stringResource(R.string.product_stock_add_too_much, ProductForm.formatNumber(room))
+                    stringResource(R.string.product_stock_add_too_much, ProductListValues.format(room))
                 } else {
                     null
                 },

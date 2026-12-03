@@ -44,6 +44,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fuel.R
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.WeatherSource
+import app.fuel.domain.FieldIssue
+import app.fuel.domain.SessionField
+import app.fuel.domain.SessionForm
+import app.fuel.domain.StartDay
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
@@ -170,7 +174,9 @@ fun NewSessionRoute(
                 ResultSource.of(form, state.calculationStartAtMillis)
             },
             onEditParameters = viewModel::editParameters,
-            scheduleReset = edit.scheduleReset
+            scheduleReset = edit.scheduleReset,
+            // Ticket 100 : « Aujourd'hui » / « Demain » du départ, selon l'horloge commune.
+            today = viewModel.today
         )
 
         state.step == SessionStep.DETAIL && calculation != null -> DetailContent(calculation, onBack = onBack)

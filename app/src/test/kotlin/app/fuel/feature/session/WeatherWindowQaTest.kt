@@ -8,9 +8,15 @@ import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.UserProfile
 import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.SessionRepository
+import app.fuel.domain.ForecastWindow
+import app.fuel.domain.SavedSessionRecord
+import app.fuel.domain.SessionChange
+import app.fuel.domain.SessionEditing
+import app.fuel.domain.SessionForm
+import app.fuel.domain.SessionForm.Companion.prefilled
+import app.fuel.domain.toPrefill
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
-import app.fuel.feature.session.SessionForm.Companion.prefilled
 import app.fuel.location.CoarseLocationProvider
 import app.fuel.location.Coordinates
 import app.fuel.network.common.NetworkError
@@ -21,6 +27,7 @@ import app.fuel.network.weather.WeatherProvider
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.newSessionViewModel
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -121,7 +128,7 @@ class WeatherWindowQaTest {
     }
 
     private fun viewModel() = viewModels.track(
-        NewSessionViewModel(
+        newSessionViewModel(
             profiles,
             sessions,
             clock,

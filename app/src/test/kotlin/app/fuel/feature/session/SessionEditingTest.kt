@@ -5,6 +5,17 @@ import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.UserProfile
 import app.fuel.data.model.WeatherSource
+import app.fuel.domain.SavedSessionRecord
+import app.fuel.domain.SessionCalculator
+import app.fuel.domain.SessionChange
+import app.fuel.domain.SessionEditing
+import app.fuel.domain.SessionOriginInfo
+import app.fuel.domain.SessionOutcome
+import app.fuel.domain.SessionRequest
+import app.fuel.domain.StartDay
+import app.fuel.domain.editable
+import app.fuel.domain.storedRequest
+import app.fuel.domain.toSessionEntity
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
 import app.fuel.engine.SweatProfile

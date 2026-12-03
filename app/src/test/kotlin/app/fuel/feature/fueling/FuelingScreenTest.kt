@@ -23,15 +23,16 @@ import app.fuel.data.repository.PlanTemplateRepository
 import app.fuel.data.repository.PlannedItem
 import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.domain.PlanItem
+import app.fuel.domain.SessionCalculator
+import app.fuel.domain.SessionOutcome
+import app.fuel.domain.SessionRequest
+import app.fuel.domain.toSessionEntity
 import app.fuel.engine.Sport
 import app.fuel.feature.home.HomeScreen
 import app.fuel.feature.home.HomeViewModel
 import app.fuel.feature.home.PlannedSession
 import app.fuel.feature.products.labelRes
-import app.fuel.feature.session.SessionCalculator
-import app.fuel.feature.session.SessionOutcome
-import app.fuel.feature.session.SessionRequest
-import app.fuel.feature.session.toSessionEntity
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.TestClocks
 import app.fuel.testing.ViewModelTracker
@@ -301,7 +302,8 @@ class FuelingScreenTest {
                     // Ticket 082 : la liste ne montre que le jour choisi (aujourd'hui) : celui de la séance.
                     today = java.time.Instant.ofEpochMilli(session.plannedStartAt)
                         .atZone(java.time.ZoneId.systemDefault())
-                        .toLocalDate()
+                        .toLocalDate(),
+                    clock = TestClocks.fixed()
                 )
             }
         }

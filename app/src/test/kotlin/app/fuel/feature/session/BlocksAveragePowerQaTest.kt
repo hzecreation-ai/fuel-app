@@ -8,12 +8,21 @@ import app.fuel.data.model.PersistenceJson
 import app.fuel.data.model.UserProfile
 import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.SessionRepository
+import app.fuel.domain.SessionCalculation
+import app.fuel.domain.SessionCalculator
+import app.fuel.domain.SessionEditing
+import app.fuel.domain.SessionForm
+import app.fuel.domain.SessionForm.Companion.prefilled
+import app.fuel.domain.SessionOutcome
+import app.fuel.domain.SessionRequest
+import app.fuel.domain.blocksAveragePowerWatts
+import app.fuel.domain.storedRequest
+import app.fuel.domain.toPrefill
 import app.fuel.engine.AssumptionCode
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
 import app.fuel.engine.StepId
 import app.fuel.engine.WarningCode
-import app.fuel.feature.session.SessionForm.Companion.prefilled
 import app.fuel.network.common.NetworkResult
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.testing.MainDispatcherRule
@@ -22,6 +31,7 @@ import app.fuel.testing.MockIntervals.Companion.json
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.newSessionViewModel
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
@@ -183,7 +193,7 @@ class BlocksAveragePowerQaTest {
     )
 
     private fun viewModel(workout: PlannedWorkout) = viewModels.track(
-        NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle(), intervalsWorkout = workout)
+        newSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle(), intervalsWorkout = workout)
     )
 
     @Test

@@ -9,6 +9,7 @@ import app.fuel.network.common.NetworkError
 import app.fuel.network.common.NetworkResult
 import app.fuel.network.intervals.IntervalsClient
 import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.TestClocks
 import app.fuel.testing.ViewModelTracker
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,7 +64,7 @@ class IntervalsSettingsQaTest {
     private var answer: NetworkResult<Unit> = NetworkResult.Success(Unit)
 
     private fun viewModel(tester: IntervalsConnectionTester = IntervalsConnectionTester { _, _ -> answer }) =
-        viewModels.track(IntervalsSettingsViewModel(account, tester))
+        viewModels.track(IntervalsSettingsViewModel(account, tester, TestClocks.fixed()))
 
     private fun IntervalsSettingsViewModel.assertNoKey(step: String) {
         val text = state.value.toString() + state.value.status.toString()
@@ -106,7 +107,8 @@ class IntervalsSettingsQaTest {
 
     @Test
     fun `planned workout source without key answers Unauthorized, no call`() = runBlocking {
-        val source = IntervalsPlannedWorkoutSource(account, IntervalsClient(HttpClientFactory.create()))
+        val source =
+            IntervalsPlannedWorkoutSource(account, IntervalsClient(HttpClientFactory.create()), TestClocks.fixed())
 
         val result = source.week()
 

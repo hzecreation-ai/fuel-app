@@ -27,6 +27,7 @@ import app.fuel.network.intervals.MissingField
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.network.intervals.WorkoutSegment
 import app.fuel.repository.UpcomingError
+import app.fuel.testing.TestClocks
 import app.fuel.ui.theme.FuelTheme
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -49,6 +50,9 @@ class HomeUpcomingScreenTest {
     val composeRule = createComposeRule()
 
     private val today = LocalDate.parse("2026-11-28")
+
+    // Ticket 100 : horloge de l'accueil, midi du jour affiché.
+    private val clock = TestClocks.noonOf(today)
     private val tomorrow = today.plusDays(1)
 
     private fun text(id: Int, vararg args: Any) = RuntimeEnvironment.getApplication().getString(id, *args)
@@ -101,7 +105,7 @@ class HomeUpcomingScreenTest {
     ) {
         composeRule.setContent {
             FuelTheme {
-                HomeScreen(planned = planned, upcoming = ui, actions = actions, today = today)
+                HomeScreen(planned = planned, upcoming = ui, actions = actions, today = today, clock = clock)
             }
         }
     }

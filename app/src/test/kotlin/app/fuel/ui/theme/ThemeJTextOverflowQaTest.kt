@@ -16,6 +16,9 @@ import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
+import app.fuel.domain.SessionCalculator
+import app.fuel.domain.SessionOutcome
+import app.fuel.domain.SessionRequest
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
 import app.fuel.feature.home.HomeScreen
@@ -26,12 +29,10 @@ import app.fuel.feature.live.LiveSessionContent
 import app.fuel.feature.live.LiveSessionUi
 import app.fuel.feature.session.ResultContent
 import app.fuel.feature.session.SaveStatus
-import app.fuel.feature.session.SessionCalculator
-import app.fuel.feature.session.SessionOutcome
-import app.fuel.feature.session.SessionRequest
 import app.fuel.feature.settings.AboutScreen
 import app.fuel.feature.settings.SettingsScreen
 import app.fuel.testing.LiveFixtures
+import app.fuel.testing.TestClocks
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -138,7 +139,13 @@ class ThemeJTextOverflowQaTest {
             ),
             PlannedSession(session(2, "2026-12-02T12:15:00", 75, Sport.RUNNING, null), hasPlan = false)
         )
-        show { HomeScreen(planned = planned, today = LocalDate.parse("2026-11-28")) }
+        show {
+            HomeScreen(
+                planned = planned,
+                today = LocalDate.parse("2026-11-28"),
+                clock = TestClocks.noonOf(LocalDate.parse("2026-11-28"))
+            )
+        }
         assertNoDefect()
     }
 

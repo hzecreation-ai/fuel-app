@@ -23,9 +23,11 @@ import app.fuel.feature.settings.IntervalsStatus
 import app.fuel.network.common.NetworkResult
 import app.fuel.network.intervals.MissingField
 import app.fuel.network.intervals.PlannedWorkout
+import app.fuel.repository.PlannedWorkoutSource
 import app.fuel.repository.UpcomingWorkoutsRepository
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.newSessionViewModel
 import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import java.io.File
@@ -147,7 +149,7 @@ class IntervalsCaptureTest {
     @Test
     fun `list then prefilled form`() {
         val vm = viewModels.track(
-            NewSessionViewModel(
+            newSessionViewModel(
                 profiles,
                 SessionRepository(db.sessionDao()),
                 clock,

@@ -224,8 +224,9 @@ class IntervalsClientTest {
         assertNull(PlannedWorkoutMapper.normalizeIntensity(0.0))
         assertNull(PlannedWorkoutMapper.normalizeIntensity(250.0))
         assertNull(PlannedWorkoutMapper.normalizeIntensity(null))
-        assertEquals(IntensityLevel.VERY_EASY, PlannedWorkoutMapper.levelOf(0.6))
-        assertEquals(IntensityLevel.THRESHOLD, PlannedWorkoutMapper.levelOf(0.95))
-        assertEquals(IntensityLevel.RACE, PlannedWorkoutMapper.levelOf(1.05))
+        // Seuils de la course (inchangés, ticket 098) ; ceux du vélo sans FTP : PowerLevelThresholdsTest.
+        assertEquals(IntensityLevel.VERY_EASY, PlannedWorkoutMapper.levelOf(0.6, Sport.RUNNING))
+        assertEquals(IntensityLevel.THRESHOLD, PlannedWorkoutMapper.levelOf(0.95, Sport.RUNNING))
+        assertEquals(IntensityLevel.RACE, PlannedWorkoutMapper.levelOf(1.05, Sport.RUNNING))
     }
 }

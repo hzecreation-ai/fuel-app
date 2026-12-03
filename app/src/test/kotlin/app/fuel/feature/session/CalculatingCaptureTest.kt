@@ -23,6 +23,7 @@ import app.fuel.network.weather.WeatherForecast
 import app.fuel.network.weather.WeatherProvider
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.newSessionViewModel
 import app.fuel.ui.theme.FuelTheme
 import java.io.File
 import java.time.Clock
@@ -105,7 +106,7 @@ class CalculatingCaptureTest {
     @Test
     fun `calculation in progress locks the form`() {
         val vm = viewModels.track(
-            NewSessionViewModel(
+            newSessionViewModel(
                 profiles,
                 SessionRepository(db.sessionDao()),
                 clock,

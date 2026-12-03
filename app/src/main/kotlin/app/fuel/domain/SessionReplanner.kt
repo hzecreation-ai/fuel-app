@@ -1,4 +1,4 @@
-package app.fuel.feature.session
+package app.fuel.domain
 
 import androidx.annotation.StringRes
 import app.fuel.R
@@ -135,7 +135,7 @@ class SessionReplanner(
     private val weatherProvider: WeatherProvider? = null,
     private val locationProvider: CoarseLocationProvider? = null,
     private val calculator: SessionCalculator = SessionCalculator(),
-    private val clock: Clock = Clock.systemDefaultZone()
+    private val clock: Clock
 ) {
     suspend fun replan(
         sessionId: Long,

@@ -56,6 +56,7 @@ import app.fuel.testing.MockIntervals
 import app.fuel.testing.TestClocks
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.newSessionViewModel
 import app.fuel.testing.waitFor
 import app.fuel.testing.waitForText
 import app.fuel.ui.theme.FuelTheme
@@ -99,8 +100,8 @@ class OfflineJourneyTest {
 
     private val context: Application = RuntimeEnvironment.getApplication()
 
-    /** Ticket 090 : midi du jour (les écrans de l'appli qui lisent encore l'horloge système voient le même jour). */
-    private val clock: Clock = TestClocks.noonToday()
+    /** Ticket 100 : horloge fixe (25/11/2026, midi à Paris), donnée à tous les écrans et dépôts du parcours. */
+    private val clock: Clock = TestClocks.fixed()
     private lateinit var db: FuelDatabase
     private lateinit var sessions: SessionRepository
     private lateinit var products: ProductRepository
@@ -152,9 +153,9 @@ class OfflineJourneyTest {
             Manifest.permission.ACCESS_COARSE_LOCATION
         )
         db = FuelDatabase.createInMemory(context)
-        sessions = SessionRepository(db.sessionDao())
+        sessions = SessionRepository(db.sessionDao(), clock::millis)
         products = ProductRepository(db.productDao())
-        controller = LiveSessionController(context, sessions, profiles)
+        controller = LiveSessionController(context, sessions, profiles, clock::millis)
         runBlocking {
             profiles.update { it.copy(mainSport = Sport.CYCLING, ftpW = 210) }
             // Une clé Intervals.icu enregistrée : l'appli tente vraiment de charger les séances planifiées.
@@ -182,14 +183,16 @@ class OfflineJourneyTest {
     @Test
     fun `full journey works offline with clear messages for weather and Intervals`() {
         // 1. Calcul (Nouvelle séance) : météo et séances Intervals.icu indisponibles, message clair, saisie manuelle.
-        val upcoming = UpcomingWorkoutsRepository(intervals.source, minIntervalMillis = 0)
+        val upcoming = UpcomingWorkoutsRepository(intervals.source, nowMillis = clock::millis, minIntervalMillis = 0)
         val newSession = viewModels.track(
-            NewSessionViewModel(
+            newSessionViewModel(
                 profiles,
                 sessions,
                 clock,
                 savedState = SavedStateHandle(),
-                weatherProvider = OpenMeteoClient(HttpClientFactory.create(offlineEngine)),
+                // Même horloge que le formulaire : avec l'horloge réelle, le départ de midi passait pour « passé » à
+                // partir de 14 h (au-delà d'une heure de retard) et le message attendu n'apparaissait jamais.
+                weatherProvider = OpenMeteoClient(HttpClientFactory.create(offlineEngine), clock),
                 locationProvider = GrantedLocation(),
                 upcomingWorkouts = upcoming
             )
@@ -248,7 +251,14 @@ class OfflineJourneyTest {
         )
         viewModels.launchInBackground { live.state.collect {} }
         show {
-            LiveSessionRoute(live, onBack = {}, onOpenIntakes = {}, onCheckReminders = {}, onFinished = {})
+            LiveSessionRoute(
+                live,
+                onBack = {},
+                onOpenIntakes = {},
+                onCheckReminders = {},
+                onFinished = {},
+                clock = clock::millis
+            )
         }
         composeRule.waitForText(text(R.string.live_status_running))
         val firstIntake = runBlocking { sessions.getDetails(sessionId)!!.intakes.minBy { it.plannedOffsetSec } }
@@ -257,7 +267,7 @@ class OfflineJourneyTest {
         assertEquals(SessionStatus.DONE, runBlocking { sessions.get(sessionId)!!.status })
 
         // 5. Historique : la séance terminée apparaît, ressenti à noter.
-        val history = viewModels.track(HistoryViewModel(sessions, profiles, SavedStateHandle()))
+        val history = viewModels.track(HistoryViewModel(sessions, profiles, SavedStateHandle(), clock))
         show { HistoryRoute(history, onOpen = {}) }
         composeRule.waitForText(text(R.string.history_item_no_feedback))
 
@@ -265,7 +275,9 @@ class OfflineJourneyTest {
         val secrets = MemorySecretStore()
         val backup = DataBackup(db.backupDao(), profiles, secrets, { BuiltInProducts.all(context) })
         val files = MemoryFiles()
-        val data = viewModels.track(DataSettingsViewModel(AppDataManagement(backup, controller) {}, files))
+        val data = viewModels.track(
+            DataSettingsViewModel(AppDataManagement(backup, controller) {}, files, clock::millis)
+        )
         show { DataSettingsRoute(data, onBack = {}) }
         val target = Uri.parse("content://docs/fuel-export.json")
         data.onExportTarget(target)

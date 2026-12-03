@@ -16,11 +16,20 @@ import app.fuel.data.repository.PlannedIntake
 import app.fuel.data.repository.PlannedItem
 import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.domain.EditUnavailable
+import app.fuel.domain.SessionCalculator
+import app.fuel.domain.SessionOriginInfo
+import app.fuel.domain.SessionOutcome
+import app.fuel.domain.SessionRequest
+import app.fuel.domain.StartDay
+import app.fuel.domain.storedRequest
+import app.fuel.domain.toSessionEntity
 import app.fuel.engine.Sport
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.newSessionViewModel
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -113,7 +122,7 @@ class SessionEditViewModelTest {
     )
 
     private fun viewModel(id: Long, handle: SavedStateHandle = SavedStateHandle()) =
-        viewModels.track(NewSessionViewModel(profiles, sessions, clock, savedState = handle, editSessionId = id))
+        viewModels.track(newSessionViewModel(profiles, sessions, clock, savedState = handle, editSessionId = id))
 
     private fun NewSessionViewModel.loaded(): NewSessionViewModel = also {
         awaitCondition { state.value.form != null || state.value.edit.unavailable != null }

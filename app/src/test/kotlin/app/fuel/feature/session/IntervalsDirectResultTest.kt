@@ -12,6 +12,7 @@ import app.fuel.data.db.createInMemory
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.SessionRepository
+import app.fuel.domain.SessionField
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
 import app.fuel.location.CoarseLocationProvider
@@ -22,9 +23,12 @@ import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.network.weather.WeatherForecast
 import app.fuel.network.weather.WeatherProvider
 import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.NoLocationPermission
+import app.fuel.testing.UnusedWeatherProvider
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.newSessionViewModel
 import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import java.time.Clock
@@ -109,10 +113,10 @@ class IntervalsDirectResultTest {
     private fun viewModel(
         workout: PlannedWorkout,
         savedState: SavedStateHandle = SavedStateHandle(),
-        weather: WeatherProvider? = null,
-        location: CoarseLocationProvider? = null
+        weather: WeatherProvider = UnusedWeatherProvider,
+        location: CoarseLocationProvider = NoLocationPermission
     ) = viewModels.track(
-        NewSessionViewModel(
+        newSessionViewModel(
             profiles,
             sessions,
             clock,

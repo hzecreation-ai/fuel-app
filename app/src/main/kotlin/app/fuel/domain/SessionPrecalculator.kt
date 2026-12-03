@@ -1,8 +1,8 @@
-package app.fuel.feature.session
+package app.fuel.domain
 
 import app.fuel.data.model.UserProfile
+import app.fuel.domain.SessionForm.Companion.prefilled
 import app.fuel.engine.EngineParameters
-import app.fuel.feature.session.SessionForm.Companion.prefilled
 import app.fuel.location.CoarseLocationProvider
 import app.fuel.location.Coordinates
 import app.fuel.network.common.NetworkResult
@@ -39,7 +39,7 @@ class SessionPrecalculator(
     private val weatherProvider: WeatherProvider? = null,
     private val locationProvider: CoarseLocationProvider? = null,
     private val calculator: SessionCalculator = SessionCalculator(),
-    private val clock: Clock = Clock.systemDefaultZone(),
+    private val clock: Clock,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val maxAgeMillis: Long = MAX_AGE_MS
 ) {

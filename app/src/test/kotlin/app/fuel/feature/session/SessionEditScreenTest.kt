@@ -8,6 +8,8 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -31,6 +33,10 @@ import app.fuel.data.repository.PlannedIntake
 import app.fuel.data.repository.PlannedItem
 import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.domain.SessionCalculator
+import app.fuel.domain.SessionOutcome
+import app.fuel.domain.SessionRequest
+import app.fuel.domain.toSessionEntity
 import app.fuel.engine.Sport
 import app.fuel.feature.home.HomeScreen
 import app.fuel.feature.home.HomeViewModel
@@ -38,6 +44,7 @@ import app.fuel.feature.home.PlannedSession
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.newSessionViewModel
 import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import java.time.Clock
@@ -129,8 +136,11 @@ class SessionEditScreenTest {
     }
 
     /** Menu « ⋮ » de la séance de l'accueil (bloc héros ou ligne de la liste, ticket 064). */
+    // Ticket 100 : à l'heure du test, la séance à venir est à la fois dans le bloc héros et dans la liste (deux menus
+    // identiques) ; le premier suffit.
     private fun openMenu() {
-        composeRule.onNodeWithContentDescription(text(R.string.home_hero_more_for, "").trimEnd(), substring = true)
+        composeRule.onAllNodesWithContentDescription(text(R.string.home_hero_more_for, "").trimEnd(), substring = true)
+            .onFirst()
             .performScrollTo()
             .performClick()
     }
@@ -161,7 +171,8 @@ class SessionEditScreenTest {
                     planned = listOf(PlannedSession(session, hasPlan = true, scheduleOutdated = true)),
                     onEditSession = { edited = it },
                     // Ticket 082 : la liste ne montre que le jour choisi (aujourd'hui) : celui de la séance.
-                    today = dayOf(session.plannedStartAt)
+                    today = dayOf(session.plannedStartAt),
+                    clock = clock
                 )
             }
         }
@@ -179,7 +190,7 @@ class SessionEditScreenTest {
     fun `edit form, update with schedule confirmation, then result tells to recalculate the schedule`() {
         val id = savedSession()
         val vm = viewModels.track(
-            NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle(), editSessionId = id)
+            newSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle(), editSessionId = id)
         )
         composeRule.setContent { FuelTheme { NewSessionRoute(vm, onExit = {}, onCompose = {}) } }
         composeRule.waitFor { vm.state.value.form != null }
@@ -208,7 +219,7 @@ class SessionEditScreenTest {
     fun `delete asks for confirmation then leaves`() {
         val id = savedSession()
         val vm = viewModels.track(
-            NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle(), editSessionId = id)
+            newSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle(), editSessionId = id)
         )
         var left = false
         composeRule.setContent { FuelTheme { NewSessionRoute(vm, onExit = {}, onDeleted = { left = true }) } }
@@ -234,7 +245,8 @@ class SessionEditScreenTest {
                     planned = planned,
                     onDeleteSession = { sessionId -> home.deletePlanned(sessionId) { deleted = true } },
                     // Ticket 082 : la liste ne montre que le jour choisi (aujourd'hui) : celui de la séance.
-                    today = planned.firstOrNull()?.let { dayOf(it.session.plannedStartAt) } ?: LocalDate.now(clock)
+                    today = planned.firstOrNull()?.let { dayOf(it.session.plannedStartAt) } ?: LocalDate.now(clock),
+                    clock = clock
                 )
             }
         }
@@ -267,7 +279,7 @@ class SessionEditScreenTest {
         val id = savedSession()
         runBlocking { sessions.updateStatus(id, SessionStatus.RUNNING) }
         val vm = viewModels.track(
-            NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle(), editSessionId = id)
+            newSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle(), editSessionId = id)
         )
         composeRule.setContent { FuelTheme { NewSessionRoute(vm, onExit = {}) } }
         composeRule.waitFor { vm.state.value.edit.unavailable != null }

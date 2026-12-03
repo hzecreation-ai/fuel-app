@@ -1,5 +1,8 @@
 package app.fuel.feature.session
 
+import app.fuel.domain.SessionCalculator
+import app.fuel.domain.SessionOutcome
+import app.fuel.domain.SessionRequest
 import app.fuel.engine.CalcStep
 import app.fuel.engine.StepId
 import app.fuel.engine.StepUnit

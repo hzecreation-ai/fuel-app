@@ -4,12 +4,12 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.fuel.data.repository.ProfileRepository
-import app.fuel.feature.session.ReplanDay
-import app.fuel.feature.session.ReplanForm
-import app.fuel.feature.session.ReplanIssue
-import app.fuel.feature.session.ReplanResult
-import app.fuel.feature.session.ReplanWeather
-import app.fuel.feature.session.SessionReplanner
+import app.fuel.domain.ReplanDay
+import app.fuel.domain.ReplanForm
+import app.fuel.domain.ReplanIssue
+import app.fuel.domain.ReplanResult
+import app.fuel.domain.ReplanWeather
+import app.fuel.domain.SessionReplanner
 import java.time.Clock
 import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,7 +58,7 @@ class ReplanViewModel(
     private val replanner: SessionReplanner,
     private val profileRepository: ProfileRepository,
     private val savedState: SavedStateHandle,
-    private val clock: Clock = Clock.systemDefaultZone()
+    private val clock: Clock
 ) : ViewModel() {
     private val _state = MutableStateFlow(restored())
     val state: StateFlow<ReplanUi> = _state.asStateFlow()

@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import app.fuel.R
 import app.fuel.data.model.SessionStatus
 import app.fuel.testing.LiveFixtures
+import app.fuel.testing.TestClocks
 import app.fuel.ui.components.FloatingNavBar
 import app.fuel.ui.components.FloatingNavTab
 import app.fuel.ui.components.LocalBottomBarClearance
@@ -57,7 +58,12 @@ class HomeLiveCardQaTest {
             FuelTheme {
                 Box(Modifier.fillMaxSize()) {
                     CompositionLocalProvider(LocalBottomBarClearance provides FuelDimens.listEndClearance) {
-                        HomeScreen(planned = LONG_HOME_PLANNED, active = session, onOpenLive = { opened = it })
+                        HomeScreen(
+                            planned = LONG_HOME_PLANNED,
+                            active = session,
+                            onOpenLive = { opened = it },
+                            clock = TestClocks.fixed()
+                        )
                     }
                     FloatingNavBar(
                         tabs = listOf(FloatingNavTab(text(R.string.tab_home), R.drawable.ic_tab_home, true) {}),

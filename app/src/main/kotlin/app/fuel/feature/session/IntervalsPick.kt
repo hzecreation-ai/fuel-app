@@ -2,46 +2,22 @@ package app.fuel.feature.session
 
 import androidx.annotation.StringRes
 import app.fuel.R
-import app.fuel.data.model.IntensityMode
-import app.fuel.data.model.SessionOrigin
-import app.fuel.data.model.UserProfile
 import app.fuel.data.secrets.IntervalsAccountRepository
 import app.fuel.network.common.NetworkError
 import app.fuel.network.common.NetworkResult
 import app.fuel.network.intervals.IntervalsClient
 import app.fuel.network.intervals.MissingField
 import app.fuel.network.intervals.PlannedWorkout
+import app.fuel.repository.PlannedWorkoutSource
 import java.time.Clock
 import java.time.LocalDate
-import java.time.ZoneId
 import kotlinx.coroutines.flow.Flow
-
-/** Séances planifiées Intervals.icu des 7 prochains jours (ticket 018, INT-1 CA2). */
-interface PlannedWorkoutSource {
-    /** Une clé est enregistrée : le bouton « Choisir une séance Intervals.icu » est proposé. */
-    val connected: Flow<Boolean>
-
-    suspend fun week(): NetworkResult<List<PlannedWorkout>>
-
-    /**
-     * Séances planifiées du [oldest] au [newest] inclus (ticket 082 : mois affiché par le calendrier de l'accueil, passé
-     * compris). Par défaut, la semaine filtrée sur ces dates (sources de test qui n'ont qu'une semaine).
-     */
-    suspend fun range(oldest: LocalDate, newest: LocalDate): NetworkResult<List<PlannedWorkout>> =
-        when (val result = week()) {
-            is NetworkResult.Success -> NetworkResult.Success(
-                result.value.filter { w -> w.start?.toLocalDate()?.let { it in oldest..newest } == true }
-            )
-
-            is NetworkResult.Failure -> result
-        }
-}
 
 /** Source réelle : clé lue dans le coffre au moment de l'appel, jamais gardée dans un état. */
 class IntervalsPlannedWorkoutSource(
     private val account: IntervalsAccountRepository,
     private val client: IntervalsClient,
-    private val clock: Clock = Clock.systemDefaultZone()
+    private val clock: Clock
 ) : PlannedWorkoutSource {
     override val connected: Flow<Boolean> = account.connected
 
@@ -104,57 +80,6 @@ data class IntervalsUi(
     val applied: PlannedWorkout? = null,
     val incomplete: Boolean = false
 )
-
-/**
- * Le calcul direct n'est pas possible sans saisie (ticket 022, CA3c) : champ manquant (sport non pris en charge,
- * durée, intensité) ou IF Intervals.icu d'une sortie vélo alors que le profil n'a pas de FTP. Même règle pour la
- * pastille « À compléter » de l'accueil et pour l'ouverture du formulaire au lieu du résultat.
- */
-fun PlannedWorkout.needsInput(profile: UserProfile): Boolean = missing.isNotEmpty() || ftpNeeded(profile)
-
-/** IF prévu pour le vélo, mais pas de FTP au profil : l'IF n'est pas utilisable (aide « FTP nécessaire »). */
-fun PlannedWorkout.ftpNeeded(profile: UserProfile): Boolean =
-    sport?.supportsPower == true && intensityFactor != null && profile.ftpW == null
-
-/**
- * Puissance moyenne déduite des blocs de la séance (ticket 096), en watts : FTP du profil × fraction déduite par
- * [PlannedWorkout.blocksPowerFraction]. La FTP du profil est aussi celle de la NP du moteur (NP = IF × FTP) : le VI
- * implicite reste celui vérifié sur les blocs. `null` si le travail prévu d'Intervals.icu (`joules`) existe (CA4),
- * si l'IF n'est pas utilisable ou si la déduction n'est pas fiable.
- */
-fun PlannedWorkout.blocksAveragePowerWatts(profile: UserProfile): Double? {
-    val ftp = profile.ftpW ?: return null
-    val powerSport = sport?.supportsPower == true
-    if (!powerSport || intensityFactor == null || plannedWorkJoules != null || durationMinutes == null) return null
-    return blocksPowerFraction?.let { it * ftp }
-}
-
-/** Pré-remplissage à partir d'une séance planifiée (ADR 004). Tous les champs restent modifiables. */
-fun PlannedWorkout.toPrefill(profile: UserProfile, zone: ZoneId): SessionPrefill {
-    val ifUsable = sport?.supportsPower == true && intensityFactor != null && profile.ftpW != null
-    val blocksPower = blocksAveragePowerWatts(profile)
-    // Sans `joules`, travail prévu = Pmoy déduite des blocs × durée (ticket 096), par le même chemin que `joules`.
-    val blocksWork = blocksPower?.let { watts -> durationMinutes?.let { watts * it * SECONDS_PER_MINUTE } }
-    return SessionPrefill(
-        sport = sport,
-        startAtMillis = start?.atZone(zone)?.toInstant()?.toEpochMilli(),
-        startTimeDefaulted = startTimeDefaulted,
-        durationMinutes = durationMinutes,
-        intensityMode = when {
-            ifUsable -> IntensityMode.IF
-            level != null -> IntensityMode.LEVEL
-            else -> null
-        },
-        intensityFactor = intensityFactor.takeIf { ifUsable },
-        level = level,
-        distanceKm = distanceKm.takeIf { sport?.supportsCourseEstimate == true },
-        plannedWorkJoules = (plannedWorkJoules ?: blocksWork).takeIf { ifUsable },
-        blocksAveragePowerWatts = blocksPower.takeIf { ifUsable && blocksWork != null },
-        origin = SessionOriginInfo(SessionOrigin.INTERVALS, externalId = id, name = name)
-    )
-}
-
-private const val SECONDS_PER_MINUTE = 60.0
 
 @StringRes
 fun MissingField.labelRes(): Int = when (this) {

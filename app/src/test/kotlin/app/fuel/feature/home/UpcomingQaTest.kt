@@ -10,7 +10,6 @@ import app.fuel.data.repository.SessionRepository
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
 import app.fuel.feature.session.NewSessionViewModel
-import app.fuel.feature.session.PlannedWorkoutSource
 import app.fuel.feature.session.SessionStep
 import app.fuel.location.CoarseLocationProvider
 import app.fuel.location.Coordinates
@@ -19,11 +18,15 @@ import app.fuel.network.common.NetworkResult
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.network.weather.WeatherForecast
 import app.fuel.network.weather.WeatherProvider
+import app.fuel.repository.PlannedWorkoutSource
 import app.fuel.repository.UpcomingWorkoutsRepository
 import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.NoLocationPermission
+import app.fuel.testing.UnusedWeatherProvider
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.newSessionViewModel
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
@@ -90,10 +93,10 @@ class UpcomingQaTest {
 
     private fun viewModel(
         workout: PlannedWorkout? = null,
-        weather: WeatherProvider? = null,
-        location: CoarseLocationProvider? = null
+        weather: WeatherProvider = UnusedWeatherProvider,
+        location: CoarseLocationProvider = NoLocationPermission
     ) = viewModels.track(
-        NewSessionViewModel(
+        newSessionViewModel(
             profiles,
             sessions,
             clock,

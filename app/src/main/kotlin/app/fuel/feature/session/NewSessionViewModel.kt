@@ -3,144 +3,41 @@ package app.fuel.feature.session
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.PersistenceJson
-import app.fuel.data.model.SessionUpdateResult
 import app.fuel.data.model.UserProfile
-import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.ProfileRepository
 import app.fuel.data.repository.SessionRepository
-import app.fuel.engine.InputError
+import app.fuel.domain.EditUnavailable
+import app.fuel.domain.PrecomputedSession
+import app.fuel.domain.SaveSessionCalculation
+import app.fuel.domain.SavedSessionRecord
+import app.fuel.domain.SessionCalculator
+import app.fuel.domain.SessionEditing
+import app.fuel.domain.SessionForm
+import app.fuel.domain.SessionForm.Companion.prefilled
+import app.fuel.domain.SessionOutcome
+import app.fuel.domain.SessionPrecalculator
+import app.fuel.domain.SessionPrefill
+import app.fuel.domain.blocksAveragePowerWatts
+import app.fuel.domain.editable
+import app.fuel.domain.needsInput
+import app.fuel.domain.savedIntervalsSessions
+import app.fuel.domain.storedRequest
+import app.fuel.domain.toPrefill
 import app.fuel.engine.Sport
 import app.fuel.feature.home.UpcomingUi
-import app.fuel.feature.home.savedIntervalsSessions
-import app.fuel.feature.home.ui
-import app.fuel.feature.session.SessionForm.Companion.prefilled
 import app.fuel.location.CoarseLocationProvider
-import app.fuel.network.common.NetworkResult
 import app.fuel.network.intervals.PlannedWorkout
-import app.fuel.network.weather.WeatherForecast
 import app.fuel.network.weather.WeatherProvider
 import app.fuel.repository.UpcomingWorkoutsRepository
 import java.time.Clock
-import java.time.Duration
-import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
-
-/** Écran affiché dans le parcours « Nouvelle séance ». */
-enum class SessionStep { FORM, RESULT, DETAIL }
-
-/** Séance déjà enregistrée depuis ce parcours (BUG-014) : ce qui a été enregistré, et sous quel identifiant. */
-@Serializable
-data class SavedSessionRecord(val id: Long, val request: SessionRequest, val startAtMillis: Long)
-
-/** État du bouton d'enregistrement du résultat affiché. */
-enum class SaveStatus {
-    /** Rien d'enregistré depuis ce parcours : « Enregistrer la séance ». */
-    NEW,
-
-    /** Le résultat affiché est exactement la séance enregistrée : « Séance enregistrée » (désactivé). */
-    SAVED,
-
-    /** Une séance a été enregistrée, puis la saisie a changé : « Mettre à jour la séance » (même identifiant). */
-    CHANGED
-}
-
-/** Séance à modifier introuvable ou en lecture seule (ticket 023, CA4). */
-enum class EditUnavailable { NOT_FOUND, READ_ONLY }
-
-/**
- * Modification d'une séance enregistrée (ticket 023).
- *
- * @property sessionId séance ouverte par « Modifier la séance » de l'accueil (`null` : parcours « Nouvelle séance »).
- * @property loading lecture de la séance en cours (formulaire pas encore pré-rempli).
- * @property confirmScheduleReset les besoins changent alors que des horaires de prises sont enregistrés : confirmation
- * demandée avant de les effacer (CA3).
- * @property scheduleReset horaires effacés par la dernière mise à jour : à recalculer (message sur le résultat).
- * @property confirmDelete confirmation de « Supprimer la séance » affichée (CA6).
- * @property deleted séance supprimée : l'écran quitte le parcours.
- */
-data class SessionEditUi(
-    val sessionId: Long? = null,
-    val loading: Boolean = false,
-    val unavailable: EditUnavailable? = null,
-    val confirmScheduleReset: Boolean = false,
-    val scheduleReset: Boolean = false,
-    val confirmDelete: Boolean = false,
-    val deleting: Boolean = false,
-    val deleted: Boolean = false
-) {
-    val editing: Boolean get() = sessionId != null
-}
-
-/**
- * @property form `null` tant que le profil n'est pas lu.
- * @property showErrors erreurs de format affichées (après un premier « Calculer »).
- * @property engineErrors erreurs renvoyées par le moteur au dernier calcul.
- * @property errorFocusRequest incrémenté à chaque « Calculer » refusé : l'écran défile alors jusqu'à
- * [firstErrorField] et lui donne le focus (BUG-016).
- * @property calculation dernier résultat (écrans Résultat et Détail).
- * @property calculationStartAtMillis départ (epoch ms) du résultat affiché.
- * @property savedRecord séance enregistrée depuis ce parcours, s'il y en a une.
- * @property weather état de « Récupérer la météo » (ticket 011) ; non sauvegardé (rien à restaurer).
- * @property weatherAvailable bouton météo proposé (fournisseur et localisation branchés).
- * @property autoCalculating calcul direct d'une séance Intervals.icu en cours (météo puis calcul, ticket 022).
- * @property calculating « Calculer » en cours (attente de la météo puis calcul, BUG-054) : écran bloqué, bouton
- * remplacé par l'indicateur de chargement. Non sauvegardé : après la mort du processus, l'écran n'est jamais bloqué.
- * @property pristineForm saisie de référence (ouverture ou dernier enregistrement) pour [hasUnsavedChanges].
- * @property openedOnResult parcours ouvert directement sur le résultat (ticket 022, CA3) : le retour depuis le
- * résultat quitte le parcours, tant que « Modifier les paramètres » n'a pas été utilisé.
- */
-data class NewSessionUiState(
-    val profile: UserProfile = UserProfile(),
-    val form: SessionForm? = null,
-    val step: SessionStep = SessionStep.FORM,
-    val showErrors: Boolean = false,
-    val engineErrors: List<InputError> = emptyList(),
-    val errorFocusRequest: Int = 0,
-    val firstErrorField: SessionField? = null,
-    val calculation: SessionCalculation? = null,
-    val calculationStartAtMillis: Long? = null,
-    val saving: Boolean = false,
-    val savedRecord: SavedSessionRecord? = null,
-    val weather: WeatherFetch = WeatherFetch.Idle,
-    val weatherAvailable: Boolean = false,
-    val intervals: IntervalsUi = IntervalsUi(),
-    val autoCalculating: Boolean = false,
-    val calculating: Boolean = false,
-    val openedOnResult: Boolean = false,
-    val edit: SessionEditUi = SessionEditUi(),
-    val pristineForm: SessionForm? = null
-) {
-    val hasFtp: Boolean get() = profile.ftpW != null
-
-    /**
-     * Modifications non enregistrées (BUG-029) : saisie différente de celle d'ouverture ou du dernier
-     * enregistrement, ou résultat recalculé non enregistré.
-     */
-    val hasUnsavedChanges: Boolean
-        get() = form != null && edit.unavailable == null && !edit.deleted &&
-            (form != pristineForm || saveStatus == SaveStatus.CHANGED)
-
-    val saveStatus: SaveStatus
-        get() {
-            val record = savedRecord ?: return SaveStatus.NEW
-            val same = calculation?.request == record.request && calculationStartAtMillis == record.startAtMillis
-            return if (same) SaveStatus.SAVED else SaveStatus.CHANGED
-        }
-}
 
 /**
  * Parcours « Nouvelle séance » → « Résultat » → « Comment c'est calculé » (ticket 010).
@@ -150,10 +47,10 @@ data class NewSessionUiState(
  * - Survie à la mort du processus (R4) : saisie, étape et séance enregistrée sont gardées dans [savedState] ;
  *   le résultat est recalculé à la restauration (calcul pur et rapide).
  * - Enregistrer deux fois la même séance ne crée pas de doublon ; si la saisie a changé, la séance déjà
- *   enregistrée est **mise à jour** (BUG-014).
- * - Météo (ticket 011) : [fetchWeather] localise l'appareil (approximatif), interroge [weatherProvider] pour
- *   l'heure de départ et remplit le formulaire via [SessionForm.withWeather] (source `AUTO`). Les coordonnées
- *   restent des variables locales : ni état, ni [savedState], ni base (HYD-2 CA3). Un échec n'efface rien.
+ *   enregistrée est **mise à jour** (BUG-014). Règles dans [SaveSessionCalculation] (ticket 091).
+ * - Météo (ticket 011) : [SessionWeatherController] (ticket 091).
+ * - Liste « Choisir une séance Intervals.icu » (tickets 018, 036) : [IntervalsListController] (ticket 091). Pas de
+ *   liste en modification d'une séance enregistrée.
  * - Séance choisie sur l'accueil ([intervalsWorkout], ticket 022) : même pré-remplissage que la liste du 018, puis
  *   météo (si la position est déjà autorisée) et **calcul direct** : le parcours s'ouvre sur le résultat (CA3). Si
  *   une donnée indispensable manque ([needsInput]), il s'ouvre sur le formulaire, champs à compléter signalés (CA3c).
@@ -163,24 +60,29 @@ data class NewSessionUiState(
  * - Modifier une séance enregistrée ([editSessionId], ticket 023) : formulaire pré-rempli avec la séance (CA1),
  *   mise à jour sur la même ligne (CA2), horaires conservés ou à recalculer selon le changement (CA3), séances en
  *   cours ou terminées en lecture seule (CA4), suppression confirmée (CA6).
+ *
+ * Toutes les dépendances sont obligatoires (ticket 091) : les tests passent leurs doubles. [prefill],
+ * [intervalsWorkout] et [editSessionId] ne sont pas des dépendances mais le point d'entrée du parcours.
  */
 class NewSessionViewModel(
     private val profileRepository: ProfileRepository,
     private val sessionRepository: SessionRepository,
-    private val clock: Clock = Clock.systemDefaultZone(),
+    private val clock: Clock,
     private val prefill: SessionPrefill? = null,
-    private val calculator: SessionCalculator = SessionCalculator(),
     private val savedState: SavedStateHandle,
-    private val weatherProvider: WeatherProvider? = null,
-    private val locationProvider: CoarseLocationProvider? = null,
-    private val upcomingWorkouts: UpcomingWorkoutsRepository? = null,
+    weatherProvider: WeatherProvider,
+    locationProvider: CoarseLocationProvider,
+    upcomingWorkouts: UpcomingWorkoutsRepository,
     private val intervalsWorkout: PlannedWorkout? = null,
     private val editSessionId: Long? = null,
-    private val precalculator: SessionPrecalculator? = null
+    private val precalculator: SessionPrecalculator
 ) : ViewModel() {
+    private val calculator = SessionCalculator()
+    private val saveCalculation = SaveSessionCalculation(sessionRepository)
+
     private val _state = MutableStateFlow(
         NewSessionUiState(
-            weatherAvailable = weatherProvider != null && locationProvider != null,
+            weatherAvailable = true,
             // Pas de formulaire affiché le temps de lire le profil quand on vient d'une séance de l'accueil.
             autoCalculating = intervalsWorkout != null,
             edit = SessionEditUi(sessionId = editSessionId, loading = editSessionId != null)
@@ -188,26 +90,30 @@ class NewSessionViewModel(
     )
     val state: StateFlow<NewSessionUiState> = _state.asStateFlow()
 
-    /**
-     * Ticket 036 : séances de la liste « Choisir une séance Intervals.icu », calculées comme sur l'accueil (même cache
-     * mémoire, mêmes pastilles « Enregistrée » / « Terminée » / « À compléter », mêmes états d'erreur et de connexion).
-     */
-    val upcoming: StateFlow<UpcomingUi> = (
-        upcomingWorkouts?.ui(sessionRepository.savedIntervalsSessions(clock), profileRepository.profile)
-            ?: flowOf(UpcomingUi())
-        ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), UpcomingUi())
+    private val weather =
+        SessionWeatherController(weatherProvider, locationProvider, clock, viewModelScope, _state, ::persist)
+
+    /** Pas de choix Intervals.icu en modification d'une séance enregistrée (ticket 023). */
+    private val intervalsList = if (editSessionId == null) {
+        IntervalsListController(
+            upcomingWorkouts,
+            viewModelScope,
+            _state,
+            sessionRepository.savedIntervalsSessions(clock),
+            profileRepository.profile
+        )
+    } else {
+        null
+    }
+
+    /** Ticket 036 : séances de la liste « Choisir une séance Intervals.icu », calculées comme sur l'accueil. */
+    val upcoming: StateFlow<UpcomingUi> = intervalsList?.upcoming ?: MutableStateFlow(UpcomingUi()).asStateFlow()
 
     /** Jour courant de l'horloge du parcours : regroupement par jour de la liste Intervals.icu (ticket 036). */
     val today: LocalDate get() = LocalDate.now(clock)
 
-    /** Relance de la météo après un changement de départ ou de durée (BUG-033 CA3). */
-    private var weatherRefresh: Job? = null
-
     /** « Calculer » en attente de la météo (BUG-054) : annulé par le retour. */
     private var calculationJob: Job? = null
-
-    /** Fenêtre (départ + durée) de la dernière récupération tentée (BUG-045). */
-    private var lastFetchWindowKey: String? = null
 
     // Déclaré avant `init` : le profil peut être reçu (et la lecture lancée) pendant l'initialisation.
     private var editLoadStarted = false
@@ -216,13 +122,7 @@ class NewSessionViewModel(
         viewModelScope.launch {
             profileRepository.profile.collect { profile -> onProfile(profile) }
         }
-        upcomingWorkouts?.let { source ->
-            viewModelScope.launch {
-                source.connected.collect { connected ->
-                    _state.update { it.copy(intervals = it.intervals.copy(available = connected)) }
-                }
-            }
-        }
+        intervalsList?.start()
     }
 
     private fun onProfile(profile: UserProfile) {
@@ -332,16 +232,16 @@ class NewSessionViewModel(
             }
             return
         }
-        precalculator?.get(workout, profile, calculator.parameters)?.let { precomputed ->
+        precalculator.get(workout, profile, calculator.parameters)?.let { precomputed ->
             showPrecomputed(precomputed)
             return
         }
         _state.update { it.copy(autoCalculating = true) }
         viewModelScope.launch {
-            if (locationProvider?.hasPermission() == true) {
-                fetchWeather()
+            if (weather.hasPermission()) {
+                weather.fetch()
                 // Météo récupérée ou échec (valeurs par défaut, signalées sur le résultat) : on calcule.
-                _state.first { it.weather != WeatherFetch.Loading }
+                weather.awaitIdle()
             }
             calculate(silent = false)
             val onResult = _state.value.step == SessionStep.RESULT
@@ -382,7 +282,7 @@ class NewSessionViewModel(
         _state.update { it.copy(step = SessionStep.FORM, openedOnResult = false) }
         persist()
         // Retour au formulaire : une prévision périmée peut de nouveau être relancée (BUG-033 CA3).
-        refreshOutdatedForecast()
+        weather.refreshOutdated()
     }
 
     private fun persist() {
@@ -409,7 +309,7 @@ class NewSessionViewModel(
                 ?: state
         }
         persist()
-        refreshOutdatedForecast()
+        weather.refreshOutdated()
     }
 
     fun selectSport(sport: Sport) = edit { it.withSport(sport, _state.value.hasFtp) }
@@ -425,19 +325,18 @@ class NewSessionViewModel(
         if (current.calculating || current.autoCalculating || current.form == null) return
         // Décision du porteur (BUG-044) : départ ou durée modifiés ⇒ prévision du nouveau créneau, puis calcul.
         // Une récupération en cours est attendue ; hors ligne, une seule tentative par fenêtre (BUG-045).
-        if (current.weather != WeatherFetch.Loading && !needsWeatherRefresh()) {
+        if (current.weather != WeatherFetch.Loading && !weather.needsRefresh()) {
             calculate(silent = false)
             return
         }
-        weatherRefresh?.cancel()
-        weatherRefresh = null
+        weather.cancelRefresh()
         _state.update { it.copy(calculating = true) }
         calculationJob = viewModelScope.launch {
             try {
-                _state.first { it.weather != WeatherFetch.Loading }
-                if (needsWeatherRefresh()) {
-                    startWeatherFetch()
-                    _state.first { it.weather != WeatherFetch.Loading }
+                weather.awaitIdle()
+                if (weather.needsRefresh()) {
+                    weather.startFetch()
+                    weather.awaitIdle()
                 }
                 calculate(silent = false)
             } finally {
@@ -477,11 +376,8 @@ class NewSessionViewModel(
             }
             return
         }
-        if (!silent) {
-            // Passage au résultat : plus de relance météo qui changerait le formulaire en arrière-plan (BUG-046).
-            weatherRefresh?.cancel()
-            weatherRefresh = null
-        }
+        // Passage au résultat : plus de relance météo qui changerait le formulaire en arrière-plan (BUG-046).
+        if (!silent) weather.cancelRefresh()
         val start = form.startAtMillis(clock.instant(), clock.zone) ?: clock.millis()
         _state.update {
             it.copy(
@@ -523,12 +419,9 @@ class NewSessionViewModel(
     }
 
     /**
-     * Enregistre la séance calculée (statut `PLANNED`, instantané complet). Déjà enregistrée à l'identique :
-     * rien. Enregistrée puis modifiée : mise à jour de la même séance (pas de doublon, BUG-014, ticket 023 CA2).
-     *
-     * Ticket 023, CA3 : départ seul modifié ⇒ plan et horaires conservés (décalages relatifs inchangés). Besoins
-     * modifiés alors que des horaires de prises sont enregistrés ⇒ confirmation ([SessionEditUi.confirmScheduleReset])
-     * avant de les effacer ; le plan est toujours conservé (réévalué par « Composer le ravito »).
+     * Enregistre la séance calculée ([SaveSessionCalculation]). Déjà enregistrée à l'identique : rien. Besoins
+     * modifiés alors que des horaires de prises sont enregistrés ⇒ confirmation
+     * ([SessionEditUi.confirmScheduleReset]) avant de les effacer (ticket 023, CA3).
      */
     fun save() = save(confirmed = false)
 
@@ -549,56 +442,36 @@ class NewSessionViewModel(
         val form = state.form ?: return
         val start = state.calculationStartAtMillis ?: return
         if (state.saving || state.saveStatus == SaveStatus.SAVED) return
-        val existing = state.savedRecord
-        val weather: WeatherSource = form.weatherSource
         _state.update { it.copy(saving = true) }
         viewModelScope.launch {
-            val entity = calculation.toSessionEntity(start, weather, form.origin)
-            val record = SavedSessionRecord(0, calculation.request, start)
-            if (existing == null) {
-                val id = sessionRepository.create(entity)
-                _state.update { it.copy(saving = false, savedRecord = record.copy(id = id), pristineForm = form) }
-                persist()
-                return@launch
-            }
-            val targetsChanged = SessionEditing.changeOf(existing, calculation.request, start) == SessionChange.TARGETS
-            val reset = targetsChanged && hasPendingIntakes(existing.id)
-            if (reset && !confirmed) {
-                _state.update { it.copy(saving = false, edit = it.edit.copy(confirmScheduleReset = true)) }
-                persist()
-                return@launch
-            }
-            when (sessionRepository.updateCalculation(existing.id, entity, resetSchedule = reset)) {
-                SessionUpdateResult.UPDATED -> _state.update {
-                    it.copy(
+            val outcome = saveCalculation(
+                calculation,
+                start,
+                form.weatherSource,
+                form.origin,
+                existing = state.savedRecord,
+                editing = state.edit.editing,
+                resetConfirmed = confirmed
+            )
+            _state.update {
+                when (outcome) {
+                    is SaveSessionCalculation.Outcome.Saved -> it.copy(
                         saving = false,
-                        savedRecord = record.copy(id = existing.id),
+                        savedRecord = outcome.record,
                         pristineForm = form,
-                        edit = it.edit.copy(scheduleReset = it.edit.scheduleReset || reset)
+                        edit = it.edit.copy(scheduleReset = it.edit.scheduleReset || outcome.scheduleReset)
                     )
-                }
 
-                // Supprimée entre-temps : parcours « Nouvelle séance » ⇒ nouvelle séance ; modification ⇒ message.
-                SessionUpdateResult.NOT_FOUND -> if (state.edit.editing) {
-                    _state.update {
-                        it.copy(saving = false, edit = it.edit.copy(unavailable = EditUnavailable.NOT_FOUND))
-                    }
-                } else {
-                    val id = sessionRepository.create(entity)
-                    _state.update { it.copy(saving = false, savedRecord = record.copy(id = id), pristineForm = form) }
-                }
+                    SaveSessionCalculation.Outcome.ScheduleResetToConfirm ->
+                        it.copy(saving = false, edit = it.edit.copy(confirmScheduleReset = true))
 
-                // Démarrée entre-temps (CA4) : lecture seule.
-                SessionUpdateResult.NOT_EDITABLE -> _state.update {
-                    it.copy(saving = false, edit = it.edit.copy(unavailable = EditUnavailable.READ_ONLY))
+                    is SaveSessionCalculation.Outcome.Unavailable ->
+                        it.copy(saving = false, edit = it.edit.copy(unavailable = outcome.reason))
                 }
             }
             persist()
         }
     }
-
-    private suspend fun hasPendingIntakes(sessionId: Long): Boolean =
-        sessionRepository.getDetails(sessionId)?.intakes.orEmpty().any { it.status == IntakeStatus.PENDING }
 
     // -----------------------------------------------------------------------------------------------------
     // Suppression d'une séance prévue (ticket 023, CA6)
@@ -637,27 +510,22 @@ class NewSessionViewModel(
     }
 
     // -----------------------------------------------------------------------------------------------------
-    // Séance planifiée Intervals.icu (ticket 018)
+    // Séance planifiée Intervals.icu (ticket 018) : liste dans [IntervalsListController]
     // -----------------------------------------------------------------------------------------------------
 
-    /**
-     * « Choisir une séance Intervals.icu » : ouvre la liste des 7 prochains jours. Même règle que l'accueil (022, CA6) :
-     * la liste déjà reçue s'affiche aussitôt, et une requête part seulement si la précédente date d'au moins 1 min.
-     */
+    /** « Choisir une séance Intervals.icu » : ouvre la liste des 7 prochains jours ([IntervalsListController.open]). */
     fun openIntervals() {
-        val repository = upcomingWorkouts ?: return
-        if (_state.value.calculating) return
-        _state.update { it.copy(intervals = it.intervals.copy(listOpen = true)) }
-        viewModelScope.launch { repository.refresh(force = false) }
+        intervalsList?.open()
     }
 
     /** « Réessayer » de la liste (ticket 036, CA3) : requête forcée, comme sur l'accueil. */
     fun refreshIntervals() {
-        val repository = upcomingWorkouts ?: return
-        viewModelScope.launch { repository.refresh(force = true) }
+        intervalsList?.refresh()
     }
 
-    fun closeIntervals() = _state.update { it.copy(intervals = it.intervals.copy(listOpen = false)) }
+    fun closeIntervals() {
+        intervalsList?.close()
+    }
 
     /**
      * Sélection : nouveau formulaire pré-rempli (sport, départ, durée, intensité, origine `INTERVALS`), modifiable ;
@@ -665,7 +533,7 @@ class NewSessionViewModel(
      */
     fun pickWorkout(workout: PlannedWorkout) {
         applyWorkout(workout)
-        if (locationProvider?.hasPermission() == true) fetchWeather()
+        if (weather.hasPermission()) weather.fetch()
     }
 
     /** Pré-remplissage commun à la liste (018) et à l'accueil (022) : même [SessionPrefill], même origine. */
@@ -698,132 +566,21 @@ class NewSessionViewModel(
         }
     }
 
+    // -----------------------------------------------------------------------------------------------------
+    // Météo (ticket 011) : [SessionWeatherController]
+    // -----------------------------------------------------------------------------------------------------
+
     /** URL de la source météo, affichée avec l'attribution (CC BY 4.0). */
-    val weatherAttributionUrl: String? get() = weatherProvider?.attributionUrl
+    val weatherAttributionUrl: String get() = weather.attributionUrl
 
-    /**
-     * « Récupérer la météo » : à appeler une fois la permission de localisation approximative accordée
-     * (sinon [onLocationPermissionDenied]). Sans effet pendant un chargement, ni pendant le calcul (BUG-054).
-     */
-    fun fetchWeather() {
-        if (_state.value.calculating) return
-        startWeatherFetch()
-    }
-
-    private fun startWeatherFetch() {
-        val provider = weatherProvider ?: return
-        val location = locationProvider ?: return
-        val form = _state.value.form ?: return
-        if (_state.value.weather == WeatherFetch.Loading) return
-        val startMillis = form.startAtMillis(clock.instant(), clock.zone)
-        if (startMillis == null) {
-            failWeather(WeatherFailure.START_TIME_NEEDED)
-            return
-        }
-        val startAt = Instant.ofEpochMilli(startMillis)
-        // Fenêtre tentée : pas de nouvelle relance automatique tant qu'elle ne change pas (BUG-045).
-        lastFetchWindowKey = form.weatherWindowKey
-        // Toute la fenêtre départ → fin, pas une seule heure (BUG-033 CA2).
-        val endMillis = form.endAtMillis(startMillis)
-        val duration = Duration.ofMillis(endMillis - startMillis)
-        // Horizon vérifié avant la position : pas d'attente inutile (R7), message propre au départ passé (BUG-022),
-        // séance surtout au-delà de l'horizon (BUG-047).
-        WeatherFailure.of(provider.coverage(startAt, duration))?.let {
-            failWeather(it)
-            return
-        }
-        if (!location.hasPermission()) {
-            failWeather(WeatherFailure.PERMISSION_DENIED)
-            return
-        }
-        val launchedFor = form.weatherFetchKey
-        _state.update { it.copy(weather = WeatherFetch.Loading) }
-        viewModelScope.launch {
-            val here = location.current()
-            if (here == null) {
-                failWeather(WeatherFailure.NO_LOCATION)
-                return@launch
-            }
-            when (val result = provider.forecastFor(here.latitude, here.longitude, startAt, duration)) {
-                is NetworkResult.Success -> applyForecast(result.value, launchedFor, startMillis, endMillis)
-                is NetworkResult.Failure -> failWeather(WeatherFailure.of(result.error))
-            }
-        }
-    }
-
-    /**
-     * Départ ou durée modifiés après une prévision ou pendant une récupération (BUG-033 CA3) : nouvelle
-     * récupération après une courte pause de saisie, si la position est déjà autorisée (aucune boîte de dialogue) ;
-     * sinon le message « Départ modifié » (BUG-019) reste affiché. Revenir à la fenêtre d'origine annule la relance.
-     * - Une seule tentative par fenêtre : hors ligne, les autres saisies ne relancent rien (BUG-045).
-     * - Jamais par-dessus une météo saisie à la main, ni une fois le résultat affiché (BUG-046).
-     */
-    private fun refreshOutdatedForecast() {
-        weatherRefresh?.cancel()
-        weatherRefresh = null
-        if (!needsWeatherRefresh()) return
-        weatherRefresh = viewModelScope.launch {
-            delay(WEATHER_REFRESH_DELAY_MS)
-            _state.first { it.weather != WeatherFetch.Loading }
-            if (needsWeatherRefresh()) fetchWeather()
-        }
-    }
-
-    private fun needsWeatherRefresh(): Boolean {
-        val state = _state.value
-        val form = state.form ?: return false
-        if (weatherProvider == null || locationProvider?.hasPermission() != true) return false
-        if (state.step != SessionStep.FORM) return false
-        // Valeurs venues de la prévision, ou encore vides : rien de saisi à la main à écraser.
-        val fromForecast = form.weatherFromForecast ||
-            (form.temperatureText.isBlank() && form.humidityText.isBlank())
-        // Fenêtre de la dernière tentative ; à défaut (séance rouverte), celle de la prévision enregistrée.
-        val lastWindow = lastFetchWindowKey ?: form.forecastDeparture.takeIf { form.weatherFromForecast }
-        return fromForecast && lastWindow != null && lastWindow != form.weatherWindowKey &&
-            form.startAtMillis(clock.instant(), clock.zone) != null
-    }
-
-    /**
-     * Applique la prévision seulement si ni la météo ni le départ n'ont changé depuis le lancement (BUG-020) :
-     * une saisie faite pendant le chargement l'emporte ; un départ modifié demande une nouvelle récupération.
-     */
-    private fun applyForecast(forecast: WeatherForecast, launchedFor: String, startMillis: Long, endMillis: Long) {
-        val form = _state.value.form ?: return
-        // Résultat déjà affiché : le formulaire ne change plus en arrière-plan (BUG-046).
-        if (_state.value.step != SessionStep.FORM) {
-            _state.update { it.copy(weather = WeatherFetch.Idle) }
-            return
-        }
-        if (form.weatherFetchKey != launchedFor) {
-            val launchedWindow = launchedFor.substringBefore('|')
-            val failure = when {
-                form.weatherWindowKey == launchedWindow -> null
-
-                // Seule la durée a changé : message propre (R2).
-                form.departureKey == SessionForm.departureOf(launchedWindow) -> WeatherFailure.DURATION_CHANGED
-
-                else -> WeatherFailure.DEPARTURE_CHANGED
-            }
-            _state.update { it.copy(weather = failure?.let(WeatherFetch::Failed) ?: WeatherFetch.Idle) }
-            return
-        }
-        _state.update { state ->
-            state.copy(
-                form = state.form?.withForecast(forecast, startMillis, endMillis),
-                engineErrors = emptyList(),
-                weather = WeatherFetch.Idle
-            )
-        }
-        persist()
-    }
+    /** « Récupérer la météo » ([SessionWeatherController.fetch]), une fois la permission accordée. */
+    fun fetchWeather() = weather.fetch()
 
     /** Permission de localisation refusée : message, saisie manuelle (HYD-2 CA2). */
-    fun onLocationPermissionDenied() = failWeather(WeatherFailure.PERMISSION_DENIED)
+    fun onLocationPermissionDenied() = weather.onPermissionDenied()
 
     /** Ferme le message d'échec météo. */
-    fun dismissWeatherMessage() = _state.update { it.copy(weather = WeatherFetch.Idle) }
-
-    private fun failWeather(failure: WeatherFailure) = _state.update { it.copy(weather = WeatherFetch.Failed(failure)) }
+    fun dismissWeatherMessage() = weather.dismissMessage()
 
     /** BUG-024 : durée ou intensité modifiée après un pré-remplissage ⇒ le travail prévu est effacé. */
     private fun SessionForm.dropStalePlannedWork(): SessionForm = if (plannedWorkJoules != null &&
@@ -836,10 +593,6 @@ class NewSessionViewModel(
 
     private companion object {
         const val KEY_FORM = NEW_SESSION_FORM_KEY
-
-        /** Pause de saisie avant de relancer la météo (évite une requête par chiffre tapé, BUG-033). */
-        const val WEATHER_REFRESH_DELAY_MS = 1_500L
-        const val STOP_TIMEOUT_MS = 5_000L
         const val KEY_PRISTINE = "new_session_pristine_form"
         const val KEY_STEP = "new_session_step"
         const val KEY_RECORD = "new_session_saved_record"

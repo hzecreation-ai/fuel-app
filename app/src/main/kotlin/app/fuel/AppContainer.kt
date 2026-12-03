@@ -2,9 +2,8 @@ package app.fuel
 
 import android.content.Context
 import app.fuel.data.DataModule
+import app.fuel.domain.SessionPrecalculator
 import app.fuel.feature.session.IntervalsPlannedWorkoutSource
-import app.fuel.feature.session.PlannedWorkoutSource
-import app.fuel.feature.session.SessionPrecalculator
 import app.fuel.feature.settings.AppDataManagement
 import app.fuel.feature.settings.DataManagement
 import app.fuel.feature.settings.IntervalsConnectionTester
@@ -15,9 +14,12 @@ import app.fuel.network.intervals.IntervalsClient
 import app.fuel.network.weather.OpenMeteoClient
 import app.fuel.network.weather.WeatherProvider
 import app.fuel.reminders.LiveSessionController
+import app.fuel.repository.PlannedWorkoutSource
 import app.fuel.repository.UpcomingWorkoutsRepository
 import io.ktor.client.HttpClient
 import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
@@ -31,13 +33,16 @@ import kotlinx.coroutines.SupervisorJob
  */
 class AppContainer(private val appContext: Context, backgroundReporter: BackgroundErrorReporter) {
     /** Données locales (ticket 008) : base Room, DataStore du profil, dépôts. Une seule instance par processus. */
-    val data: DataModule by lazy { DataModule(appContext) }
+    val data: DataModule by lazy { DataModule(appContext) { clock.millis() } }
 
     /**
-     * Horloge de l'accueil (jour courant, séances déjà enregistrées) ; remplaçable par une horloge fixe dans les tests
-     * pour qu'ils ne dépendent pas de l'heure (BUG-079).
+     * Horloge commune de l'appli (ticket 100) : **seule** lecture de l'heure système du code de production. Écrans,
+     * ViewModels, dépôts, client météo, rappels et service de la séance en cours la reçoivent d'ici (garde-fou
+     * `ProductionClockGuardTest`) ; remplaçable par une horloge fixe dans les tests (BUG-079, `TestClocks.fixed()`).
+     * Les dépendances la lisent à chaque appel (`{ clock.millis() }`) ou à leur création, après ce remplacement.
+     * Son fuseau suit celui du téléphone, même appli restée en mémoire (BUG-190, [SystemZoneClock]).
      */
-    val clock: Clock by lazy { Clock.systemDefaultZone() }
+    val clock: Clock by lazy { SystemZoneClock }
 
     /**
      * Gestionnaire commun des erreurs de fond (ticket 044, ADR 007) : journal local, message court en debug,
@@ -54,28 +59,32 @@ class AppContainer(private val appContext: Context, backgroundReporter: Backgrou
 
     /** Rappels de la séance en cours (ticket 015, ADR 003) : alarmes, notifications, service ; état en Room. */
     val liveSession: LiveSessionController by lazy {
-        LiveSessionController(appContext, data.sessionRepository, data.profileRepository)
+        LiveSessionController(appContext, data.sessionRepository, data.profileRepository, clock = { clock.millis() })
     }
 
     /** Client HTTP unique de l'appli (moteur OkHttp), partagé par Open-Meteo et Intervals.icu (ticket 018). */
     val httpClient: HttpClient by lazy { HttpClientFactory.create() }
 
     /** Météo automatique (ticket 011, ADR 005). */
-    val weatherProvider: WeatherProvider by lazy { OpenMeteoClient(httpClient) }
+    val weatherProvider: WeatherProvider by lazy { OpenMeteoClient(httpClient, clock) }
 
     /** Client Intervals.icu (ticket 018, ADR 004) ; la clé est lue dans le coffre à chaque appel. */
     val intervalsClient: IntervalsClient by lazy { IntervalsClient(httpClient) }
 
     /** Séances planifiées des 7 prochains jours (écran Nouvelle séance). */
     val plannedWorkouts: PlannedWorkoutSource by lazy {
-        IntervalsPlannedWorkoutSource(data.intervalsAccount, intervalsClient)
+        IntervalsPlannedWorkoutSource(data.intervalsAccount, intervalsClient, clock)
     }
 
     /** Séances à venir de l'accueil (ticket 022) : cache mémoire de la session, une requête par minute au plus. */
-    val upcomingWorkouts: UpcomingWorkoutsRepository by lazy { UpcomingWorkoutsRepository(plannedWorkouts) }
+    val upcomingWorkouts: UpcomingWorkoutsRepository by lazy {
+        UpcomingWorkoutsRepository(plannedWorkouts, nowMillis = { clock.millis() })
+    }
 
     /** Pré-calcul des séances à venir (ticket 025) : cache mémoire, jamais persisté. */
-    val sessionPrecalculator: SessionPrecalculator by lazy { SessionPrecalculator(weatherProvider, locationProvider) }
+    val sessionPrecalculator: SessionPrecalculator by lazy {
+        SessionPrecalculator(weatherProvider, locationProvider, clock = clock)
+    }
 
     /** « Tester la connexion » (Réglages > Intervals.icu). */
     val intervalsConnectionTester: IntervalsConnectionTester by lazy {
@@ -106,3 +115,24 @@ class AppContainer(private val appContext: Context, backgroundReporter: Backgrou
  */
 internal fun appScopeOf(errors: CoroutineExceptionHandler): CoroutineScope =
     CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineName("app") + errors)
+
+/**
+ * Horloge système dont le fuseau est relu à chaque appel (BUG-190) : `Clock.systemDefaultZone()` fige le fuseau à sa
+ * création, alors qu'Android change le fuseau par défaut du processus quand le téléphone change de fuseau (voyage).
+ * « Aujourd'hui » suit ainsi le fuseau de l'affichage des heures (`ZoneId.systemDefault()`), comme avant le ticket 100.
+ * [withZone] rend, comme `Clock.systemDefaultZone().withZone(zone)`, une horloge système au fuseau fixe [zone].
+ */
+internal object SystemZoneClock : Clock() {
+    /** Instant système, sans fuseau utile : seule lecture de l'heure de l'appli (garde-fou `ProductionClockGuardTest`). */
+    private val system: Clock = Clock.systemDefaultZone()
+
+    override fun getZone(): ZoneId = ZoneId.systemDefault()
+
+    override fun withZone(zone: ZoneId): Clock = system.withZone(zone)
+
+    override fun instant(): Instant = system.instant()
+
+    override fun millis(): Long = system.millis()
+
+    override fun toString(): String = "SystemZoneClock[${ZoneId.systemDefault()}]"
+}

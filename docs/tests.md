@@ -144,7 +144,7 @@ Classes : `CyclingCarbCalculator`, `CyclingInput`, `CyclingParameters`. Fichiers
 Classes : `PerceivedEffortCarbCalculator`, `PerceivedEffortInput`, `PerceivedEffortParameters`, `IntensityDurationMatrix`,
 `RecoveryAdvisor`. Fichiers de test (`engine/src/test/kotlin/app/fuel/engine/`) : `perceived/PerceivedEffortCarbCalculatorTest.kt`
 et `IntensityDurationMatrixTest.kt` (développeur, « Dev »), `perceived/PerceivedEffortCarbCalculatorQaTest.kt` (QA).
-Matrice et paramètres par défaut (D1 course en attente) ; course à pied sauf mention.
+Matrice et paramètres par défaut (D1 course : validés tels quels par le porteur le 28/11/2026, point 1 h 30–2 h conservé en l'état) ; course à pied sauf mention.
 
 Identifiants : `C-Rnn` référence course, `C-Tnn` trail, `C-Lnn` limites, `C-Inn` invalides, `C-Snn` sports,
 `C-Pnn` plafond, `C-Mnn` monotonie, `C-Cnn` récupération (CAL-3), `C-Vnn` vélo sans capteur vs CAL-1, `C-NRn`
@@ -247,7 +247,7 @@ non-régression, `C-RPn` reproductibilité.
 
 ### 3.9 Hors périmètre du ticket 004
 
-- Validation de la matrice, de la correspondance niveaux → RPE, de la vitesse 8 km-effort/h et du conseil de récupération par le porteur (D1 course) : non testable automatiquement.
+- Validation de la matrice, de la correspondance niveaux → RPE, de la vitesse 8 km-effort/h et du conseil de récupération par le porteur (D1 course) : non testable automatiquement ; validée telle quelle par le porteur le 28/11/2026 (point 1 h 30–2 h conservé en l'état).
 - Textes affichés (niveaux, conseil de récupération, avertissements) : `:app` (ticket 010).
 
 ---
@@ -3377,3 +3377,241 @@ Revue + QA du 03/12/2026, tête `4c01541` de `feature/090-tests-stables`. Aucun 
 - Rien à vérifier sur le téléphone (tests seulement).
 
 Suite complète : `spotlessApply`, puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug --rerun` verte (app 1 964 tests, 0 échec, 150 ignorés = captures ; data 172 ; network 99 ; engine 472).
+
+## 90. Découpage du ViewModel « Nouvelle séance » (091) — revue et QA
+
+Refactorisation sans changement visible : `SessionWeatherController`, `IntervalsListController`, cas d'usage `SaveSessionCalculation`, état déplacé dans `NewSessionUiState.kt`, dépendances obligatoires. Nouveau test QA : `NewSessionSplitQaTest` (3 tests).
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-091-1 | Météo : code de `fetch` / `startFetch` / `refreshOutdated` / `needsRefresh` / `applyForecast` comparé ligne à ligne à l'ancien ViewModel (07a76f6) : seuls les gardes `provider == null` / `location == null` disparaissent ; prévision appliquée avec le formulaire dans la même mise à jour (BUG-020), pas de relance sur le résultat (BUG-046), une tentative par fenêtre (BUG-045), calcul qui attend la météo (BUG-054, BUG-044) | lecture du diff, `SessionWeatherControllerTest` (10), `WeatherFetch*`, `WeatherWindow*`, `CalculatingQaTest` | OK |
+| Q-091-2 | Saisie faite pendant le chargement de la prévision : elle l'emporte, via l'état partagé ViewModel + contrôleur (BUG-020) | `NewSessionSplitQaTest` | OK |
+| Q-091-3 | Enregistrement : création, mise à jour sans doublon, départ seul déplacé (horaires gardés), besoins changés avec horaires (confirmation, puis effacement), supprimée entre-temps (recréée / signalée en modification), démarrée entre-temps (lecture seule). Traduction `Outcome` → état identique à l'ancien code dans les 6 chemins, `persist()` toujours appelé | lecture, `SaveSessionCalculationTest` (8), `NewSessionViewModelTest`, `SessionEdit*` | OK |
+| Q-091-4 | Liste Intervals.icu : proposée en « Nouvelle séance » si connecté ; en « Modifier la séance », jamais proposée ni chargée même avec un compte connecté (l'appli ne passait pas la source à cette route avant 091). Vérifié par mutation (contrôleur créé aussi en modification ⇒ le test échoue) | `NewSessionSplitQaTest`, `IntervalsListControllerTest` (5), `IntervalsPick*` | OK |
+| Q-091-5 | Test retiré « without providers the weather button is not offered » : cas impossible dans l'appli (les deux routes passent fournisseur et position) et rendu impossible par CA3. Remplacé : bouton toujours proposé, attribution présente, et sans permission aucun appel au fournisseur (message « permission refusée ») | `NewSessionSplitQaTest` | OK |
+| Q-091-6 | 28 fichiers de test : seul l'appel au constructeur change ; les 3 aides qui passaient `null` passent `UnusedWeatherProvider` / `NoLocationPermission` (sans permission ⇒ même comportement). Doubles par défaut : `SessionPrecalculator` vide ⇒ `get` rend `null` comme l'ancien `null` ; `DisconnectedIntervals` ⇒ `available = false`, valeur par défaut d'`IntervalsUi` | lecture | OK |
+| Q-091-7 | `FuelApp.kt` : 2 lignes (route de modification : `upcomingWorkouts`, `precalculator`, instances paresseuses du conteneur, non utilisées en modification) | lecture du diff | OK |
+| Q-091-8 | Ordre d'initialisation : contrôleurs créés avant `init` (la collecte du profil peut ouvrir la séance de l'accueil et appeler la météo pendant l'initialisation) | lecture | OK |
+| Q-091-9 | Suite complète | Gradle | OK sauf `OfflineJourneyTest` (connu, dépend de l'heure réelle après 13 h, échoue aussi sur develop) |
+
+### 90.1 Points tranchés
+- État partagé (`MutableStateFlow<NewSessionUiState>`) entre ViewModel et contrôleurs : acceptable. Toutes les écritures passent par `update` (comparer-échanger, aucune mise à jour perdue) et tournent sur le fil principal (`viewModelScope`), comme avant. Un état par contrôleur obligerait à combiner des flux et casserait l'atomicité formulaire + météo (BUG-020) ou résultat + déblocage (BUG-054). Contrepartie : un contrôleur peut écrire n'importe quel champ ; la KDoc limite chacun à ses champs (`weather`, `form` à l'application d'une prévision ; `intervals`). À garder ainsi.
+- `weatherAvailable` gardé dans l'état (toujours `true` depuis le ViewModel) : acceptable dans le périmètre ; le retirer toucherait l'écran et 3 tests d'écran. Candidat à un petit nettoyage plus tard.
+
+### 90.2 Non vérifié
+- Téléphone : contrôle rapide de la fiche (météo, relance après changement d'heure, Calculer, Enregistrer, confirmation des horaires, liste Intervals.icu, séance de l'accueil, Modifier puis Supprimer).
+## 89. Vélo sans FTP importé d'Intervals.icu : seuils IF → niveau propres au vélo, D1 course close (098) — revue et QA
+
+Revue + QA du 03/12/2026, tête `331b1f7` de `feature/098-seuils-velo-sans-ftp` (comparée à `origin/docs/decisions-vague3`). Source métier : proposition du PO et décisions du porteur du 03/12/2026 (fiche 098). Moteur v7 (inchangé).
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-098-1 | CA1 : vélo, bornes 0,59 → Très facile ; 0,60 / 0,74 → Facile ; 0,75 / 0,84 → Tempo ; 0,85 / 0,94 → Seuil ; 0,95 / 1,05 → Course | `PowerLevelThresholdsTest` (Dev) | OK |
+| Q-098-2 | CA1 : bornes atteintes par les trois lectures de l'IF : fraction (`0.75`, `0.6`), pourcentage (85 ; 94,99 ; 95), déduit de la charge en 1 h (TSS 36 ⇒ 0,60 Facile ; 56,25 ⇒ 0,75 Tempo ; 90,25 ⇒ 0,95 Course) ; tous les types vélo (`Ride`, `GravelRide`, `MountainBikeRide`, `TrackRide`, `EBikeRide`) | `CyclingWithoutFtpLevelQaTest` (boundary) | OK (QA ajouté) |
+| Q-098-3 | CA2 : course, trail, `VirtualRun` et type inconnu (`Swim`) gardent < 0,65 / 0,80 / 0,90 / 1,00 (course 0,76 → Facile, 0,85 → Tempo ; trail 0,76 → Facile ; 0,64 → Très facile) | `PowerLevelThresholdsTest`, `IntervalsClientTest`, `CyclingWithoutFtpLevelQaTest` | OK |
+| Q-098-4 | CA3 : cas du porteur, vélo sans FTP, 60 min, IF 0,76 ⇒ « Tempo », indice 5, 20 g/h, aide « FTP nécessaire » due, `PERCEIVED_EFFORT_ESTIMATE` ; avec FTP 210 W ⇒ mode IF, 28 g/h | `CyclingWithoutFtpLevelTest` (Dev) | OK |
+| Q-098-5 | CA3 / CA4 : tableau d'effet du PO recalculé de bout en bout (IF 0,60 / 0,70 / 0,76 / 0,85 / 0,95 × 1 h / 2 h / 3 h, avec FTP 210 W et sans FTP) : 30 cases conformes (sans FTP à l'identique, avec FTP à ± 0,5 g/h, niveaux pré-remplis conformes) | `CyclingWithoutFtpLevelQaTest` (PO effect table) | OK (QA ajouté) |
+| Q-098-6 | CA4 : affirmation de `SOURCES.md` « sans FTP ne dépasse jamais avec FTP de plus de 2 g/h ; ≤ 80 g/h », grille IF 0,50 à 1,10 × 1 h à 6 h : vraie jusqu'à 3 h (valeurs affichées ; écart brut maximal 2,475 à IF 0,60, 3 h) ; **fausse au-delà de 3 h** (IF 0,60–0,62 depuis 098 : jusqu'à +6,1 g/h à 6 h ; IF 0,50–0,54 déjà avant), toujours ≤ 60 g/h | `CyclingWithoutFtpLevelQaTest` (up to 3 h, beyond 3 h) | **BUG-177** (mineur, documentation) |
+| Q-098-7 | CA5 : `ENGINE_VERSION` = 7 ; seuils dans `:network`, aucune valeur d'`EngineParameters` modifiée (diff relu) ; séance enregistrée en « Facile » avant le 098 rouverte : niveau et 15 g/h conservés | `CyclingWithoutFtpLevelTest` (Dev), lecture du diff | OK |
+| Q-098-8 | CA6 : vélo sans FTP, IF 0,76, 2 h, 25 °C ⇒ indice 5, facteur de sudation 1,00, eau ≤ 0,8 × perte | `CyclingWithoutFtpLevelTest` (Dev) | OK |
+| Q-098-9 | Garde-fou : seuils vélo = milieux des points ≤ 1,00 de `HydrationParameters.DEFAULT_INDEX_BY_IF` (ajout ou retrait d'un point ⇒ tailles différentes ⇒ échec ; point déplacé ⇒ échec) | `PowerLevelThresholdsTest` | OK, pertinent |
+| Q-098-10 | ADR 010 : choix des seuils par `Sport.supportsPower`, aucune comparaison `== Sport.CYCLING` ajoutée en code de production (`levelOf(…, sport)`, sport `null` ⇒ seuils de la course) | lecture, garde-fou existant | OK |
+| Q-098-11 | CA7 : mentions « D1 course en attente » corrigées (`SOURCES.md`, fiche 004, `tests.md` §3, KDoc `PerceivedEffortParameters` et `EngineInfo.kt`, ADR 004, étude du 02/12) : texte seulement, aucune valeur, aucun code exécutable | lecture du diff | OK (remarques 89.1) |
+| Q-098-12 | CA8 (recette PO) : formulaire en « Tempo » (modifiable), bandeau « FTP nécessaire pour l'IF Intervals — ou choisis un niveau d'intensité. » inchangé et cohérent, détail du calcul avec « Sans capteur de puissance, la cible est une estimation… » | `CyclingWithoutFtpLevelTest`, lecture des textes | OK |
+
+### 89.1 Remarques
+- Mentions « D1 … en attente » restées hors de la liste du PO (même retard de documentation, hors 098) : `docs/tests.md` § 2 en-tête (« tables par défaut (D1 en attente) », vélo validé le 25/11), § 5 (« D1 hydratation/sodium en attente »), KDoc de `HydrationParameters` (« D1 hydratation/sodium, en attente », validée le 28/11), fiche 018 (niveau équivalent « Hypothèse à valider avec D1 », historique). À aligner dans un ménage de documentation.
+- Hypothèse du dev « sport inconnu ⇒ seuils de la course » : si l'utilisateur choisit ensuite « Vélo » dans le formulaire, le niveau pré-rempli reste celui des seuils de la course (IF 0,76 ⇒ Facile). Cas rare (type Intervals.icu non reconnu), niveau modifiable : acceptable.
+- Le vélo avec FTP au profil n'utilise pas le niveau (mode IF) : vérifié (CA3 avec FTP, tableau Q-098-5).
+- `OfflineJourneyTest` (`full journey works offline…`, attente de `weather_error_network`, ligne 209) échoue dans la suite complète, comme sur la base sans le 098 (instabilité déjà confiée à un autre développeur) : sans lien avec les seuils.
+
+### 89.2 À vérifier sur le téléphone
+Profil sans FTP, Intervals.icu connecté, séance vélo à IF ≈ 0,76 : formulaire en « Tempo », 20 g/h pour 1 h, bandeau « FTP nécessaire » ; séance de course au même IF : « Facile » ; une séance enregistrée avant la mise à jour rouverte à l'identique.
+
+Suite complète : `spotlessApply`, puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug --continue` : tout vert sauf `OfflineJourneyTest` (connu, voir 89.1) ; app 2 001 tests, 1 échec, 150 ignorés = captures ; data 174 ; network 109 ; engine 478.
+## 91. Séparateur des milliers U+00A0 posé par le formateur commun (BUG-101) — revue et QA
+Revue + QA du 03/12/2026, tête `d451c3c` de `fix/BUG-101-separateur-milliers` (base `origin/docs/decisions-vague3`). Tests : `feature/session/ThousandsSeparatorTest`, `ThousandsSeparatorQaTest` (QA), `feature/home/HomeThousandsSeparatorTest`, `ResultScreenTest` « BUG-101 CA4 », `ui/components/NumberFieldNoGroupingTest`.
+
+| # | Cas | Test / méthode | Résultat |
+|---|---|---|---|
+| Q91-CA1 | `number(1500.0)` = « 1 500 », `12345.0` = « 12 345 », `(1234.5, 1)` = « 1 234,5 », `999.0` = « 999 », `-1500.0` = « -1 500 » (U+00A0) | `ThousandsSeparatorTest` | OK |
+| Q91-CA2 | Aucun U+202F, U+2009, U+2007 de 0 à 1 000 000 (deux formateurs, cibles et distances Intervals.icu) | `ThousandsSeparatorTest` | OK |
+| Q91-CA3 | Cible Intervals.icu de 1 200 W = « 1 200 W » | `ThousandsSeparatorTest` | OK |
+| Q91-CA4 | Accueil : « 1 500 mL » (500 mL × 3) en U+00A0 dans le héros et la ligne du jour ; résultat : total d'eau ≥ 1 000 groupé | `HomeThousandsSeparatorTest`, `ResultScreenTest` | OK |
+| Q91-CA5 | Un seul `NumberFormat` dans `app/src/main` (`SessionFormat.number`), aucun `"%,d"` ; `IntervalsStepFormat` délègue ; exception `ProductListValues.format` (voir Q91-04) | recherche `git grep` | OK |
+| Q91-CA6 | Champ : « 1500 » tapé reste « 1500 » ; `ProductForm.formatNumber` (valeur remise dans un champ) jamais groupé | `NumberFieldNoGroupingTest`, Q91-05 | OK |
+| Q91-CA7 | Heures, durées, dates : code non modifié (`SessionFormat.duration`, `IntervalsStepFormat.duration`, `ReminderPlan`, formats de date) ; tests existants verts | lecture du diff, suite | OK |
+| Q91-CA8 | Captures Robolectric (360 dp, clair/sombre, 100/200 %) : blanc visible entre « 1 » et « 500 » ; séance en cours « 7 700 / 3 000 mg » | captures du développeur et de la QA | OK en rendu natif ; **S25 non vérifié** |
+| Q91-01 | Formateur commun : sur environ 25 000 valeurs (entiers, demis, 0,05, 0,125, 1/3, négatifs) et 0 à 2 décimales, seul le caractère de groupage change par rapport à l'ancienne implémentation CLDR (arrondi `HALF_UP` identique) | `ThousandsSeparatorQaTest` | OK |
+| Q91-02 | `IntervalsStepFormat` garde `HALF_EVEN` (2,5 → Z2, 3,5 → Z4, 0,25 W → 0,2 W) : texte identique à l'ancien au séparateur près | `ThousandsSeparatorQaTest` | OK |
+| Q91-03 | Séance en cours et notifications : mêmes chiffres que l'ancien `roundToLong()` pour toute valeur positive | `ThousandsSeparatorQaTest` | OK |
+| Q91-04 | `ProductListValues.format` = `SessionFormat.number(x, 2)` pour toute valeur à 2 décimales de 0 à 10 000 (valeurs enregistrées d'un produit) | `ThousandsSeparatorQaTest` | OK |
+| Q91-06 | Résumé d'un produit (composition du ravito, liste « ajouter un produit ») : « 1 500 mL », « 1 200 mg de sodium » groupés. **Corrigé en QA** : passaient par `ProductForm.formatNumber` (« 1500 mL ») ; idem aperçu « par contenant » et erreur « tu peux en ajouter N au plus » du stock | `ThousandsSeparatorQaTest` | OK après correction |
+| Q91-07 | Résultat à 200 % sur 360 dp : aucune fin de ligne dans un nombre, après « / » ni dans un mot (lecture des vraies coupures de ligne, rendu natif) — échouait sur « Sodium — 382 mg/ » + « h » (BUG-181, corrigé en QA) | `ThousandsSeparatorQaTest` | OK après correction |
+| Q91-08 | Séance en cours à 200 % (cumuls 7 700 / 3 000 mg, prise de 1 025 g, 1 150 mL, 1 100 mg) : aucun nombre coupé | `ThousandsSeparatorQaTest` | OK |
+| Q91-09 | Accueil à 200 % (« 1 500 mL ») : aucun nombre coupé | `ThousandsSeparatorQaTest` | OK |
+| Q91-10 | `NutrientKit.unbreakableUnit` : gluon U+2060 après « / » seulement | `ThousandsSeparatorQaTest` | OK |
+
+### 91.1 Audit des nombres affichés sans formateur
+- Corrigés par le développeur : séance en cours (débits, cumuls), prochaine prise, notifications, gorgées ; textes en dur (5 000 mg, 3 000 mL, 10 000, 1 200 mL/h, 1 500 mg/h) en ` `.
+- Corrigé en QA : `productSummary` (composition du ravito, choix d'un produit), aperçu par contenant, erreur d'ajout au stock (`ProductsScreens.kt`, `ProductListValues.format` à la place de `ProductForm.formatNumber` : même arrondi, groupage en plus).
+- Restés en `%d` (acceptés) : compteurs (séances, prises, produits importés), numéros (bidon, version du moteur, zones), FTP (≤ 600 W au moteur) et g/h d'Intervals.icu (< 1 000). Un historique de plus de 1 000 séances s'écrirait « 1000 séances » : hors de portée réaliste.
+- Export JSON : données brutes, non concernées. Ressources : plus aucun millier en dur hors commentaires.
+- Signe moins fixé à « - » (U+002D) : identique à la JVM ; sur l'appareil, une température négative (« -5 °C ») est à regarder (le CLDR d'Android pourrait avoir donné « − » avant).
+
+### 91.2 Points tranchés
+- `ProductListValues.format` garde son propre groupage (exception justifiée) : il prolonge `ProductForm.formatNumber`, le format exact du champ d'édition (ce que tu as tapé se relit à l'identique) ; arrondi décimal (`BigDecimal.valueOf`) contre arrondi binaire de `DecimalFormat` : identiques pour toute valeur enregistrée (2 décimales, Q91-04), différents seulement sur des cas limites (1,005) qui n'existent pas en base. Même séparateur U+00A0. Le faire déléguer n'apporterait rien et pourrait changer un arrondi limite.
+- « 7 700 / » puis « 3 000 mg » à 200 % sur la séance en cours : coupure à l'espace autour de « / », nombres entiers — accepté.
+
+### 91.3 Non vérifié, à suivre
+- S25 (CA8) : accueil « 1 500 mL », résultat « 1 800 mL au total » et « 382 mg/h » entier à 200 %, séance en cours sodium > 1 000 mg, clair et sombre ; saisir « 1500 » dans le volume d'un produit ; une température négative.
+- BUG-182 (ouvert) : 77 ressources séparent le nombre de son unité par une espace sécable (« 50 » | « % d'humidité » vu sur le résultat à 200 %).
+- `OfflineJourneyTest` échoue l'après-midi (attente de `weather_error_network`, ligne 209), sans rapport avec ce ticket : confié à un autre développeur.
+
+Suite : `spotlessApply`, puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` : app 2 012 tests, 1 échec (`OfflineJourneyTest`, connu), 153 ignorés ; data 174 ; engine 478 ; network 105 ; lint sans nouvel avertissement ; APK construit.
+## 92. Navigation découpée par fonctionnalité et routes typées (092) — revue et QA
+
+Revue + QA du 03/12/2026, tête `29f5023` de `feature/092-decouper-la-navigation`. Tests ajoutés : `app/src/test/kotlin/app/fuel/ui/navigation/Navigation092QaTest.kt` (4, dont 1 `@Ignore` pour BUG-184).
+
+| # | Cas | Test / méthode | Résultat |
+|---|---|---|---|
+| Q-092-1 | CA1 : un `NavGraphBuilder.xxxGraph()` par fonctionnalité (`home`, `session`, `fueling`, `live`, `history`, `products`, `settings`) ; `FuelApp.kt` 160 lignes (coque : `FuelApp`, `FuelRoot`, `MainScaffold`) | lecture | OK |
+| Q-092-2 | Aucun changement visible : chaque `composable` comparé à l'ancien `MainScaffold` (mêmes écrans, ViewModels, arguments, `popUpTo`, `closeFlow`, `popIfCurrent`, toasts, retour à l'accueil BUG-155, `openTab`/BUG-055) ; seuls changent les routes et la lecture des arguments | diff ligne à ligne | OK |
+| Q-092-3 | Parcours existants sur la vraie coque (onglets, piles par onglet, « + », fiche depuis l'historique et l'accueil, fermeture, éditeur de produit, séance en cours « prête ») : `NavigationShell*`, `TabStackQaTest`, `CloseFlow*`, `HomeRecordNavQaTest`, `ProductDuplicateNavigationTest`, `HomeStartFlowQaTest`, `LiveReadyQaTest`, `FuelAppTest` | suite `:app` | OK |
+| Q-092-4 | CA2 : `@SerialName` = anciens chemins et noms d'arguments ; aucun `KEY_*` des ViewModels ne recoupe un nom d'argument (`template`, `sport`, `duration`, `intervals`, `day`, `id`, `from`, `type`, `date`, `eventId`, `sessionId`) ; les ViewModels ne lisent aucun argument dans leur `SavedStateHandle` | `grep` des `KEY_*` | OK |
+| Q-092-5 | 4 chemins changés (`home/session/done/{id}`, `home/session/edit/{id}`, `…/feedback/{id}`) : aucun lien profond (manifeste : seul filtre `MAIN`/`LAUNCHER` ; `PendingIntent` des notifications et des alarmes : `MainActivity` sans donnée ni route) | lecture du manifeste, `ReminderNotifications`, `ReminderScheduler` | OK |
+| Q-092-6 | Mort du processus : pile de 17 écrans en routes typées (facultatifs nuls, `Sport`, `ProductType`, id « evt/12 34?&é#%+ ») sauvegardée par `NavController.saveState()`, passée par un `Parcel`, restaurée dans un nouveau contrôleur : mêmes routes, état des `SavedStateHandle` conservé, retour système sur l'écran d'avant | `Navigation092QaTest` « process death » | OK |
+| Q-092-7 | CA3 : plus de `NavController` ni de `Context` capturé par le traitement de fond (`StartSessionViewModel` ne garde que `appScope` et la fonction de démarrage ; le canal n'est lu que par la coque) ; ADR 007 : `startOrNull`, `CoroutineName("start-session")` inchangés | lecture | OK |
+| Q-092-8 | CA3, coque minimale du développeur (sans `Scaffold`) : recréation pendant le démarrage, issue arrivée sans coque, autre séance en cours, événement consommé une fois | `StartSessionRecreationTest` | OK |
+| Q-092-9 | CA3 sur la **vraie** coque (`MainScaffold`, démarrage réel) : activité recréée pendant le démarrage ⇒ **plantage** `IllegalStateException: You must call setGraph() before calling getGraph()` (événement lu avant que le `NavHost`, composé dans le `Scaffold`, ait son graphe). Essai en QA : `StartSessionEvents` déplacé après le `NavHost` ⇒ vert (modification retirée) | `Navigation092QaTest` « real shell - activity recreated… » (`@Ignore`) | **KO — BUG-184** |
+| Q-092-10 | Démarrage impossible sur la vraie coque : message « live_start_failed » une seule fois, pas rejoué après une recréation, pas de navigation | `Navigation092QaTest` « a start that fails… » | OK |
+| Q-092-11 | CA4 : une seule fabrique `appViewModelFactory` ; `MainActivity` (`by viewModels`, créé avant `setContent`) et la valeur par défaut de `FuelApp` donnent la même instance | `Navigation092QaTest` « CA4 » | OK |
+| Q-092-12 | Tests modifiés : `CloseFlowPathsTest` appelle le vrai `openTab` (mieux que sa copie), `StartSessionFailureTest` adapté à la nouvelle API, aucune assertion retirée | diff | OK |
+
+### 92.1 Points tranchés
+- Graphes dans `ui/navigation` plutôt que dans `feature/` : d'accord. La navigation entre fonctionnalités (routes des autres onglets, `closeFlow`, démarrage) reste dans la coque, les écrans de `feature/` ne connaissent aucune route ; les mettre dans `feature/` créerait des dépendances croisées entre fonctionnalités. `docs/architecture.md` §4 complété (ligne `ui/navigation/`).
+- Facultatifs à `null` au lieu de -1 / `Long.MIN_VALUE` : sans effet hors navigation (aucune clé persistée ne les contient).
+- `TopLevelDestination.titleRes` non lu (déjà le cas avant) : laissé.
+
+### 92.2 Non vérifié, à suivre
+- Sur le téléphone (après correction de BUG-184) : tourner le téléphone pendant « Démarrer la séance » des horaires ; parcours complets (4 onglets, « + », séance → ravito → horaires → démarrage, fin et ressenti, fiche depuis l'historique et depuis une vignette Intervals.icu terminée, croix « Fermer », éditeur de produit, réglages) ; notification de rappel qui rouvre l'appli ; mort du processus réelle (« Ne pas conserver les activités » ou `adb shell am kill` en arrière-plan) sur un formulaire de nouvelle séance et sur l'éditeur de produit.
+- Perte d'un événement reçu du canal puis annulé avant traitement (fenêtre très courte) : non reproduite, notée dans BUG-184.
+- `OfflineJourneyTest` : échoue l'après-midi (dépend de l'heure), présent aussi sur `origin/develop`, confié à un autre développeur ; hors périmètre.
+## 93. Tests instables de la suite complète (BUG-126, BUG-175, BUG-183) — revue et QA
+Revue + QA du 03/12/2026, commit `eee464f` (branche locale `fix/BUG-126-175-tests-instables`, sur `develop` 07a76f6). Diff limité à `app/src/test` et `docs/tickets` : aucun code de production modifié.
+
+| # | Cas | Test / méthode | Résultat |
+|---|---|---|---|
+| Q-183-1 | Cause de BUG-183 reproduite **naturellement** : JVM de test en `Africa/Casablanca`, 14 h 2x locale ; `OfflineJourneyTest` de `develop` rouge ligne 209 (`ComposeTimeoutException`, message météo réseau absent), 2 fois sur 2 | Gradle, worktree `develop` | Reproduit |
+| Q-183-2 | Même échec simulé l'après-midi par le fuseau (`JAVA_TOOL_OPTIONS=-Duser.timezone=Asia/Tokyo`, 22 h locale) sur `develop` | Gradle | Reproduit |
+| Q-183-3 | Branche : `OfflineJourneyTest` vert à 14 h 2x locale et dans 5 fuseaux (Tokyo 22 h, Paris 14 h, Los Angeles 5 h, Kiritimati 2 h le lendemain, Pago Pago 2 h) : le départ et la couverture météo lisent la même horloge, l'heure réelle n'intervient plus | Gradle | OK |
+| Q-183-4 | Seul `OpenMeteoClient` des tests de l'appli construit sans horloge : c'était celui-ci (recherche `OpenMeteoClient(`) ; `UpcomingWorkoutsRepository` sans horloge ailleurs : heure utilisée seulement pour l'espacement des requêtes | lecture | OK |
+| Q-126-1 | `NavigationShellQaTest` (QA-NS04) : attente de `history_j_empty`, affiché seulement quand `!loading` et liste vide sans filtre (lecture de `HistoryScreens`) ; l'attente après l'appui (QA 066) est gardée ; aucune assertion retirée | lecture | OK |
+| Q-126-2 | `FuelAppTest` : attente de `products_empty_own`, affiché seulement après `state.loaded` ; le choix du type lit `state.builtIn` du même état : les modèles sont donc là avant le « + » | lecture de `ProductsScreens` | OK |
+| Q-126-3 | Test du développeur « a period chosen before the history has loaded is kept » : vert, mais **peu sensible**. Sonde temporaire : au moment du choix, le collecteur ne s'est pas encore abonné (`seen` vide, 2 fois sur 2) ; avec `WhileSubscribed`, aucune requête n'est lancée et `loading = true` n'est que la valeur initiale. Mutation `flatMapLatest` → `flatMapMerge` (une réponse de « Tout » arrivée après le choix serait affichée) : **survit** 3 fois sur 3 | sonde et mutation temporaires | Faible (non bloquant) |
+| Q-126-4 | **Ajouté en QA** : `HistoryFilterLoadingQaTest` « a period chosen while the first query is in flight is kept » ; lecture du profil retenue par une barrière, on attend que la requête « Tout » soit lancée, on choisit « 7 jours », puis on libère ; aucune liste chargée avec un autre filtre. Vert 3 fois sur 3 ; mutation `flatMapMerge` : **échoue** 3 fois sur 3. Conclusion de BUG-126 confirmée : l'appli ne perd pas le choix | `HistoryFilterLoadingQaTest` | OK |
+| Q-175-1 | Clôture de BUG-175 (`FeedbackJScreenTest`) : non reproduit pendant cette QA (suite `:app` complète 3 fois à l'heure locale, 8/8 à chaque fois) ; délais de 5 s remplacés par 10 s au 090 ; aucune trace d'échec depuis | Gradle | OK, clôture acceptable |
+| Q-GF-1 | Garde-fou `TestClockGuardTest` vert avec les 4 fichiers de test touchés et le test ajouté (aucune heure réelle, aucune attente locale) | `TestClockGuardTest` | OK |
+| Q-GF-2 | Autres parcours à heure de l'après-midi (simulée par le fuseau) : `CloseFlowNavTest` rouge dès 15 h 41 locale, 5 classes `MainScaffold` rouges vers 17 h 30 à 22 h 30 ; aussi sur `develop`. Contredit le « Autres parcours vérifiés » de BUG-183 (relecture seulement) | Gradle | **BUG-186** |
+
+### 93.1 Points tranchés
+- Corrections justes : attentes d'un état chargé visible (texte affiché seulement après la réponse de la base), pas de délai ajouté ; aucun test affaibli (aucune assertion retirée, l'attente après l'appui de la QA 066 est gardée).
+- Choix du type de produit avant le chargement des modèles : **ne pas changer l'écran maintenant.** Un humain ne peut pas ouvrir le choix avant la réponse de la base (quelques millisecondes) ; le seul effet possible serait un produit créé sans pré-remplissage du modèle (029, CA3), sans perte de donnée. Si l'on veut le traiter un jour, préférer une solution invisible (le « + » de la coque n'ouvre le choix qu'une fois `state.loaded`) à un indicateur de chargement.
+
+### 93.2 Non vérifié, à suivre
+- Après 14 h **heure réelle de Paris** : vérifié par le fuseau du JVM (heure locale de l'après-midi) et naturellement en `Africa/Casablanca` (14 h 2x), pas en Europe/Paris l'après-midi.
+- BUG-186 (parcours `MainScaffold` en fin de journée) : à traiter avec le ticket 100.
+- Rien à vérifier sur le téléphone (tests seulement).
+
+Suite complète : `spotlessApply`, puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` (tests relancés avec `--rerun`) verte à 14 h 45 locale (app 1 994 tests dont le test ajouté, 0 échec, 150 ignorés ; data 174 ; network 105 ; engine 478).
+
+## 94. Package domaine de l'appli et garde-fou des dépendances entre packages (094) — revue et QA
+
+Refactorisation sans changement visible : services sans écran déplacés de `feature/*` vers `app.fuel.domain`, `PlannedWorkoutSource` vers `repository/`, `HeadlineVerb` vers `ui/`, garde-fou `PackageDependencyGuardTest`. Nouveaux tests QA : `PackageDependencyGuardQaTest` (7 tests, cas limites du garde-fou) et `domain/DomainStorageQaTest` (3 tests, JSON stocké).
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-094-1 | Déplacement seul : `git diff -M 930c4b0...707009b -- app/src/main` sans les lignes `package` / `import` : 11 renommages (R094 à R099) sans autre ligne changée ; les déclarations sorties d'un fichier (`SavedSessionRecord`, `EditUnavailable`, `needsInput`, `ftpNeeded`, `blocksAveragePowerWatts`, `toPrefill`, `SavedIntervalsSession`, `savedIntervalsSessions`, `ForecastWindowSummary`, `summary`, `hasSavedSchedule`, `PlannedWorkoutSource`, `HeadlineVerb`) réapparaissent à l'identique, KDoc comprise ; un seul commentaire KDoc mis à jour (lien vers `app.fuel.domain.savedIntervalsSessions`) | lecture du diff filtré | OK |
+| Q-094-2 | Tests existants : imports seulement, aucune assertion changée ni test retiré | lecture du diff des 116 fichiers de test (filtré sans les imports : vide) | OK |
+| Q-094-3 | JSON stocké : aucune classe déplacée (ni ses champs, récursivement) n'est polymorphe ou contextuelle, donc le nom du package (seul élément changé : `serialName` passe de `app.fuel.feature.session.*` à `app.fuel.domain.*`) n'entre pas dans le JSON ; `SavedSessionRecord` + `SessionRequest` écrits avant le 094 relus et réécrits au caractère près ; `inputsJson`, `calcDetailsJson`, `SessionForm`, plan (`PlanItem`) en aller-retour, sans `app.fuel` dans le texte. Export 017 : `DataBackup` (`:data`) copie les colonnes texte, sans classe de `:app` ; routes typées du 092 : aucune classe déplacée en argument | `DomainStorageQaTest` (3), `SportCatalogQaTest`, `SweatProfileCompatibilityTest`, `TrainedGutTest`, `BlocksAveragePowerQaTest` (JSON anciens), lecture | OK |
+| Q-094-4 | Garde-fou par mutation : 4 imports interdits ajoutés temporairement dans le code livré (`feature/home` → `feature/session.SessionWeatherController`, `domain` → `feature/fueling`, `repository` → `feature/home.UpcomingUi`, `ui/SportUi.kt` → `feature/home`) : les 4 sont signalés avec fichier et ligne ; retirés, le test repasse | `PackageDependencyGuardTest` | OK |
+| Q-094-5 | Cas limites du garde-fou : import étoile, alias, nom qui commence comme une entrée permise (`home.uiState`, `textOf`), package voisin (`feature/homework`), fins de ligne Windows, référence qualifiée dans le code ; `domain/` peut lire `R`, `:engine`, `:data`, `repository/`, pas Compose | `PackageDependencyGuardQaTest` (7) | OK |
+| Q-094-6 | `SHARED_DISPLAY` (27 entrées) : relues une à une, toutes de l'affichage (formats, textes `@StringRes`, composables, champs du profil, modèle d'affichage des séances à venir) ; chacune encore importée (test dédié) | lecture, `PackageDependencyGuardTest` | OK |
+| Q-094-7 | CA4 / CA5 : `repository/` n'importe aucun `feature/` ; `ui/` non plus hors coque (`ui/FuelApp.kt`, `ui/navigation/`, exemption nommée) ; `reminders/` et `location/` (hors règle) n'importent pas non plus `feature/` | `grep`, garde-fou | OK (écart de la coque : voir 94.1) |
+| Q-094-8 | Imports laissés inutilisés par le déplacement (ktlint ne les signale pas dans cette configuration) : `UpcomingWorkouts.kt` (9), `IntervalsPick.kt` (4), `HomeHeadlineModel.kt` (2), `ScheduleViewModel.kt`, `NewSessionUiState.kt` | script de comparaison avec 930c4b0 | **Corrigé par la QA** (17 lignes retirées, compilation et suite vertes) |
+| Q-094-9 | Fusion à venir avec le 100 (`feature/100-horloge-commune`, 4c27d03) : `git merge-tree` suit les renommages (`SessionPrecalculator.kt`, `SessionReplanner.kt` fusionnés dans `domain/` sans conflit) ; **un conflit** dans `app/src/test/kotlin/app/fuel/testing/TestClocks.kt` (imports), à résoudre à l'intégration | `git merge-tree --write-tree` | Signalé |
+| Q-094-10 | Suite complète : `spotlessCheck`, `:app:lintDebug`, `:data`, `:engine`, `:network`, `:app:assembleDebug` verts ; `:app:testDebugUnitTest` 2 039 tests, 4 échecs (`OfflineJourneyTest`, `AccessibilityAuditTest` ×2, `CloseFlowNavTest`), **les mêmes 4 sur 930c4b0 sans le 094** (rejoués dans un worktree à part, vers 14 h 10 UTC) : BUG-183 / BUG-186, hors 094 | Gradle | OK (échecs antérieurs) |
+
+### 94.1 Points tranchés
+- Coque dans `ui/` (`ui/FuelApp.kt`, `ui/navigation/`) autorisée à importer `feature/` : acceptable pour ce ticket. C'est la racine de composition (comme `AppContainer`, `MainActivity`) ; l'exemption est nommée (chemin exact + dossier), pas un trou général. Lecture stricte du CA5 non tenue pour ces fichiers : à terme, sortir la coque dans `app.fuel.navigation` pour que `ui/` reste le kit graphique pur ; après la fusion du 100 (fichiers communs), à décider par l'architecte.
+- `UpcomingUi` / `UpcomingItem` / `ui()` / `target()` dans `SHARED_DISPLAY` : acceptable. `ui()` assemble un modèle d'affichage à partir de règles qui, elles, sont dans `domain/` (`needsInput`, `savedIntervalsSessions`) ; `target()` choisit l'écran ouvert. C'est de la présentation partagée par deux écrans, pas une règle métier. Plus propre plus tard : un package d'affichage commun (`feature/upcoming` ou `ui/upcoming`), après le 100 (`HomeScreen.kt`).
+- `IntervalsPlannedWorkoutSource` resté dans `feature/session/IntervalsPick.kt` : acceptable temporairement, seul `AppContainer` (racine) l'utilise en production ; c'est une implémentation de dépôt (réseau + coffre), sa place est `repository/`. À déplacer après la fusion du 100 (même fichier) ; `docs/architecture.md` le dit.
+- `domain/` lit `R` pour `ReplanIssue.messageRes` : acceptable dans un déplacement seul (même module, aucune dépendance Compose ni contexte Android). Le précédent existe déjà pour faire mieux : `ReplanFailure.messageRes()` est traduit dans `ReplanPanel` ; même traitement possible pour `ReplanIssue` (petit ticket de suite, non bloquant).
+- Tests des classes déplacées laissés dans `feature/*` (test) : acceptable (fusion avec le 100) ; à ranger sous `domain/` lors d'un ménage.
+- Garde-fou limité à `feature/`, `domain/`, `repository/`, `ui/` : `reminders/`, `location/` et la racine ne sont pas contrôlés (non demandé ; propres aujourd'hui). Documenté par un test QA.
+
+### 94.2 Non vérifié
+- Téléphone : aucun changement attendu ; contrôle rapide conseillé après intégration (calcul manuel et Intervals.icu, modification, replanification, accueil : pré-calcul et titre, composition et horaires, profil) et relecture d'une séance enregistrée avant la mise à jour.
+## 96. Démarrage de séance après une recréation de l'activité (BUG-184) — revue et QA
+Revue + QA du 03/12/2026, commit `7748717` (branche locale `fix/BUG-184-demarrage-rotation`, sur `integration/vague3` f628aad). Diff : `FuelApp.kt` (appel de `StartSessionEvents` déplacé après le `NavHost`), `StartSession.kt` (`Channel` remplacé par une liste acquittée), tests.
+
+| # | Cas | Test / méthode | Résultat |
+|---|---|---|---|
+| Q-184-1 | Vraie coque, activité recréée pendant le démarrage : la nouvelle coque ouvre la séance en cours | `Navigation092QaTest` (`@Ignore` retiré) | OK |
+| Q-184-2 | Contre-épreuve : appel remis avant le `Scaffold` (acquittement gardé) ⇒ `IllegalStateException: You must call setGraph() before calling getGraph()` (`StartSession.kt:116`) | modification temporaire | Reproduit : le test garde la cause |
+| Q-184-3 | Événement lu non acquitté toujours en attente ; acquitté jamais relu ; ordre ; démarrage sans navigation (040) sans événement | `StartSessionViewModelTest` (développeur, 4) | OK |
+| Q-184-4 | **Ajouté** : démarrage sur la vraie coque ⇒ séance en cours, accueil dessous (retour ⇒ accueil « Reprendre ») ; recréation ensuite ⇒ pas de réouverture ; liste vide ; aucun message | `StartSessionShellBug184QaTest` | OK |
+| Q-184-5 | **Ajouté** : deux échecs l'un après l'autre ⇒ deux messages « live_start_failed », aucun de plus après une recréation | `StartSessionShellBug184QaTest` | OK |
+| Q-184-6 | Contre-épreuve de Q-184-4/5 : `consume` retiré ⇒ les 2 tests échouent | modification temporaire | OK |
+| Q-184-7 | **Ajouté** : second événement **différent** arrivé pendant le traitement du premier (pendant la navigation) ⇒ traité aussi | `StartSessionBug184QaTest` | OK |
+| Q-184-8 | **Ajouté** : second événement **égal** arrivé pendant le traitement du premier ⇒ reste en attente (`StateFlow` ne réémet pas une liste égale à la précédente) ; cas réel : deux échecs quasi simultanés | `StartSessionBug184QaTest` (`@Ignore`), 3 passages sur 3 | **BUG-192** |
+| Q-184-9 | Démarrage depuis l'accueil (▶ puis « Démarrer », vraie coque), double appui, autre séance en cours, échec (044), horaires (bouton) | `HomeStartFlowQaTest`, `HomeStartButtonTest`, `StartSessionFailureTest`, `ScheduleScreenTest`, `StartSessionRecreationTest`, `Navigation092QaTest` « fails shows the message once » | OK |
+| Q-184-10 | Les 3 échecs signalés par le développeur (`AccessibilityAuditTest` clair et sombre, « Voir le plan » introuvable ; `CloseFlowNavTest` CA2, attente dépassée) échouent à l'identique sur la base f628aad (worktree séparé, 14 h 17 locale) | Gradle | Hors périmètre (BUG-186, ticket 100) |
+
+### 96.1 Revue (points tranchés)
+- **Ordre d'appel** : le `NavHost` et `StartSessionEvents` sont dans le même contenu de `Scaffold` (même sous-composition) ; le graphe est posé pendant la composition, l'effet démarre après. Correct.
+- **Perte** : un événement n'est retiré qu'après son traitement, sans suspension entre les deux (le corps du collecteur ne suspend pas : l'annulation ne peut pas l'interrompre). Recréation avant traitement : l'événement attend la nouvelle coque.
+- **Rejeu** : un événement acquitté n'est plus jamais lu (Q-184-4/5), sauf le défaut BUG-192 (événement égal retardé, pas rejoué).
+- **Retour arrière qui ferme l'activité** pendant le démarrage : le ViewModel est détruit, l'événement avec lui (comme avant : le canal était fermé). La séance démarre quand même (`appScope`) ; l'accueil montre « Reprendre » à la réouverture.
+- **Mort du processus** : la liste est en mémoire, elle est perdue (comme le canal). La séance démarrée est en base ; rien ne rouvre la séance en cours, comme avant le 092. Acceptable.
+- **Fuite** : la liste ne grossit que si aucune coque ne la lit ; la coque la lit tant que `MainScaffold` est composé (même activité arrêtée). Bornée par le nombre d'appuis sur « Démarrer ». Pas de fuite.
+- **`onCleared` supprimé** : plus rien à fermer (un `StateFlow` ne se ferme pas) ; une issue qui arrive après la destruction du ViewModel modifie un objet détaché, libéré ensuite. Justifié.
+- **ADR 007** : `startOrNull` inchangé (annulation relancée, `Error` au gestionnaire commun) ; `update` atomique depuis le fil de `appScope`, `consume` sur le fil principal. Conforme.
+- Aucun texte ni écran changé : pas de captures à regarder.
+
+### 96.2 Non vérifié, à suivre
+- Sur le téléphone : séance prévue avec ravito et horaires, « Démarrer la séance » puis rotation (ou changement de thème) aussitôt ⇒ séance en cours, accueil dessous, sans plantage ; nouvelle rotation ⇒ pas de réouverture.
+- Deux échecs **réellement** simultanés (fil de fond) : couvert seulement par le mécanisme reproduit en Q-184-8.
+
+Suite complète (14 h 22 locale) : verte sauf les 3 échecs de Q-184-10 (app 2 068 tests, 154 ignorés ; data 174 ; engine 478 ; network 109).
+
+## 95. Horloge commune de l'appli (100) et parcours `MainScaffold` en fin de journée (BUG-186) — revue et QA
+
+Branche `feature/100-horloge-commune` (4c27d03, sur `integration/vague3` 930c4b0), revue + QA le 03/12/2026 entre 14 h et 14 h 30 UTC. Tests ajoutés : `CommonClockQaTest` (2 tests) ; garde-fou `ProductionClockGuardTest` renforcé (4 trous bouchés, exemples ajoutés).
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-100-1 | CA1 : plus aucune lecture de l'heure système en production hors `AppContainer.clock` ; exceptions : `elapsedRealtime` des alarmes (`ReminderScheduler`, `LiveSessionController`), `elapsedRealtimeNanos` de l'âge d'une position, valeurs par défaut gardées pour les tests (dépôts `:data`, `DataBackup`, `LiveSessionController`, `UpcomingWorkoutsRepository`, `OpenMeteoClient`) | recherche dans les 4 modules (`currentTimeMillis`, `Clock.`, `.now(`, `SystemClock`, `Date(`, `Calendar.`, `kotlinx.datetime`, `nanoTime`), lecture du câblage `AppContainer` / `DataModule` / `ui/navigation` | OK |
+| Q-100-2 | CA2 : garde-fou efficace, par mutation temporaire du code de production : `System.currentTimeMillis()` dans `feature/home/HomeViewModel.kt`, `LocalDate.now()` dans `:data` (`SessionRepository.kt`) | `ProductionClockGuardTest` | OK (fichier et ligne donnés) |
+| Q-100-3 | CA2, trous du garde-fou trouvés par mutation (passaient sans signalement) : `Clock.system(zone)`, `Clock.tickMinutes(zone)`, `OffsetTime.now()` / `MonthDay.now()`, propriété `: () -> Long = System::currentTimeMillis` dans un fichier listé (prise pour une valeur par défaut), construction sans horloge sous le nom complet (`app.fuel.data.repository.SessionRepository(…)`) | mutation, puis correction du garde-fou (test) et exemples ajoutés | Corrigé en QA : les 7 mutations sont signalées |
+| Q-100-4 | CA2, valeurs par défaut gardées : la production passe l'horloge à chaque construction (`DataModule` → 3 dépôts + `DataBackup` ; `AppContainer` → `LiveSessionController` (donc `ReminderScheduler`), `OpenMeteoClient`, `UpcomingWorkoutsRepository`) ; une construction sans horloge est refusée (mutation dans `AppContainer.kt`) | lecture, mutation | OK |
+| Q-100-5 | `OpenMeteoClient` reçoit l'horloge du conteneur (fuseau du téléphone) au lieu de `Clock.systemUTC()` : il n'en lit que `instant()`, résultat identique | lecture | OK |
+| Q-100-6 | BUG-186, heure de fin de journée simulée par le fuseau du JVM, 344 tests des parcours `MainScaffold` (`app.fuel.ui.*`, `HomeWeekListTest`, `HomeWeekQaTest`, `HomeStartFlowQaTest`, `LiveReadyQaTest`, `HomeLiveCardQaTest`, `OfflineJourneyTest`) : UTC (14 h), Paris (15 h), Moscou (17 h), Dubaï (18 h), Calcutta (19 h 30), New York (9 h) | `JAVA_TOOL_OPTIONS=-Duser.timezone=…` | OK : 0 échec dans les 6 fuseaux |
+| Q-100-7 | Même lot sur la base 930c4b0 (sans le 100) : Paris 15 h 10 et Dubaï 18 h 11 | idem | Rouge comme BUG-186 : `OfflineJourneyTest`, `AccessibilityAuditTest` ×2, `CloseFlowNavTest` (+ `NavigationShellTest` ×2 à Dubaï) — le 100 corrige donc BUG-186 |
+| Q-100-8 | Shanghai (22 h), Tokyo (23 h), Kiritimati (4 h le lendemain) : seuls `HomeWeekListTest` CA2 et `HomeWeekRowMenuQaTest` ×2 échouent, aussi sur la base, et à toute heure : fuseau de Paris codé en dur dans ces tests alors que l'appli affiche au fuseau du JVM (aucune lecture d'heure). Hors CI (UTC) et poste (Paris) | idem, suite `:app` complète à Shanghai | **BUG-191** (faible) |
+| Q-100-9 | CA3 : `TestClocks.noonToday()` supprimée (plus aucune occurrence dans le code), exception retirée de `TestClockGuardTest` (l'exemple vérifie qu'elle est refusée aussi dans `TestClocks.kt`), `useClock()` sur `TestClocks.fixed()` ; `useClock` ne remplace plus le pré-calcul : le conteneur le crée avec l'horloge remplacée | lecture, `TestClockGuardTest` | OK |
+| Q-100-10 | CA4 accueil : sans `today`, le jour vient de l'horloge commune ; passage de minuit (23:59:30 → 00:00:30) : la bande marque le jeudi « aujourd'hui » et le choisit. Vérifié par mutation (jour calculé une seule fois ⇒ le test échoue) | `CommonClockQaTest` | OK |
+| Q-100-11 | CA4 résultat Intervals.icu : « Aujourd'hui 9:30 », « Demain 9:30 », date en entier pour un autre jour ou sans jour connu ; seul appel de production (`NewSessionRoute`) passe `viewModel.today` | `CommonClockQaTest`, lecture | OK |
+| Q-100-12 | CA4 historique, ressenti, replanification (`ReplanViewModel` + `SessionReplanner`), nouvelle séance et modification, Intervals.icu (réglages, liste), Mes données (date de l'export : horloge commune, fuseau toujours relu), séance en cours (`LiveSessionRoute`, notification du service), rappels (`wallClock` = horloge commune, `elapsedRealtime` inchangé) : même instant qu'avant en production | lecture du câblage `ui/navigation`, `LiveSessionService` | OK |
+| Q-100-13 | CA4, changement de fuseau avec l'appli en mémoire (voyage) : l'horloge commune garde le fuseau du démarrage du processus (`Clock.systemDefaultZone()` figé), l'affichage suit le nouveau fuseau ; avant le 100, l'accueil, le résultat et les écrans ouverts ensuite suivaient le nouveau fuseau | test Robolectric temporaire (`TimeZone.setDefault`) | **BUG-190** (mineure) |
+| Q-100-14 | `SessionEditScreenTest` : à l'heure fixe du test, la séance est à venir, donc dans le bloc héros **et** la liste (deux « ⋮ » de la même séance) ; `openMenu()` prend le premier. Avant, elle était passée selon la date réelle (test dépendant du jour). Les deux menus portent la même séance ; le menu de ligne reste couvert par `HomeWeekListTest` CA2 et `HomeWeekRowMenuQaTest` | lecture | OK, justifié |
+| Q-100-15 | 47 fichiers : dans les tests, seuls des passages d'horloge (`TestClocks.fixed()` / `noonOf(today)`) et `openMenu()` changent ; aucune assertion retirée ni affaiblie ; `OfflineJourneyTest` déterministe (même bloc que BUG-183) | lecture du diff | OK |
+| Q-100-16 | CA5 : aucun test de durée à seuil absolu en échec | suite complète | OK (rien à appliquer) |
+| Q-100-17 | Suite complète : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` ; `:app` relancée à part avec `--rerun` en Paris, UTC | Gradle | OK : `:app` 2 031 tests (150 ignorés : captures), `:data` 174, `:engine` 478, `:network` 105, 0 échec |
+
+### 95.1 Remarques
+- La méthode de BUG-186 (changer le fuseau du JVM) mélange deux effets : l'heure locale simulée et un fuseau différent de celui des tests (Paris). Le second explique les échecs restants en Asie (BUG-191), pas une lecture d'heure.
+- `CommonClockQaTest` importe `SessionCalculator` / `SessionRequest` de `app.fuel.feature.session` : à adapter si le 094 les déplace vers `app.fuel.domain`.
+
+### 95.2 Non vérifié (téléphone)
+- CA4 sur le S25 : accueil (jour, bloc héros, compte à rebours), « Aujourd'hui / Demain » d'une séance Intervals.icu, historique, replanifier, séance en cours (chrono de la notification, rappels à l'heure), date du fichier d'export ; et BUG-190 (changer le fuseau avec l'appli ouverte).

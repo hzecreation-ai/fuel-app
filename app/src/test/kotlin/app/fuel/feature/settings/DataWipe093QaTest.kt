@@ -6,10 +6,10 @@ import app.fuel.data.db.BuiltInProducts
 import app.fuel.data.db.FuelDatabase
 import app.fuel.data.db.createInMemory
 import app.fuel.data.repository.SessionRepository
-import app.fuel.feature.session.PlannedWorkoutSource
 import app.fuel.network.common.NetworkResult
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.reminders.LiveSessionController
+import app.fuel.repository.PlannedWorkoutSource
 import app.fuel.repository.UpcomingWorkoutsRepository
 import app.fuel.testing.MemorySecretStore
 import app.fuel.testing.inMemoryProfileRepository

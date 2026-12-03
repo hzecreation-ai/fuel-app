@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import app.fuel.R
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
+import app.fuel.domain.PlanItem
 import app.fuel.engine.composition.Nutrient
 import app.fuel.engine.schedule.ScheduledIntake
 import app.fuel.feature.session.SessionFormat

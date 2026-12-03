@@ -11,7 +11,8 @@ enum class IntensityLevel { VERY_EASY, EASY, TEMPO, THRESHOLD, RACE }
 /**
  * Paramètres de la méthode simplifiée sans capteur (CAL-2 : course, trail, vélo sans capteur ; architecture §6.2).
  *
- * **Statut : valeurs par défaut à valider par le porteur (décision D1 course, en attente).** Méthode présentée comme
+ * **Statut : valeurs par défaut validées telles quelles par le porteur le 28/11/2026 (décision D1 course, point
+ * 1 h 30–2 h conservé en l'état).** Méthode présentée comme
  * une **estimation** (R6, Q5) : aucune dépense n'est mesurée, la cible est lue dans une matrice durée × intensité
  * construite à partir des recommandations publiées.
  *
@@ -112,7 +113,7 @@ data class PerceivedEffortParameters(
          * | 7 Seuil | 0 | 0 | 15 | 30 | 40 | 50 | 60 | 70 | 75 | 80 | 85 |
          * | 8 Course | 0 | 0 | 20 | 30 | 45 | 60 | 70 | 80 | 85 | 90 | 90 |
          *
-         * Construction (calibration du projet, à valider par le porteur — D1 course) :
+         * Construction (calibration du projet, validée telle quelle par le porteur le 28/11/2026 — D1 course) :
          * - **forme par durée** issue des recommandations publiées : rien sous ≈ 30–45 min, petites quantités vers
          *   1 h, jusqu'à ≈ 30 g/h pour 1–2 h, ≈ 60 g/h pour 2–3 h et jusqu'à ≈ 90 g/h au-delà de 2,5 h avec glucides
          *   multi-transporteurs (Jeukendrup, *Sports Med* 2014, 44(Suppl 1):S25-S33) ; 30–60 g/h pour 1–2,5 h et
@@ -123,10 +124,11 @@ data class PerceivedEffortParameters(
          *   dépense est plus forte (Romijn et al., *Am J Physiol* 1993, 265:E380-E391 ; van Loon et al.,
          *   *J Physiol* 2001, 536:295-304). D'où des lignes « Très facile » et « Facile » sous la fourchette, et
          *   la ligne « Course » qui atteint 90 g/h à partir de 5 h.
-         * - **Écart de sources à trancher (porteur)** : entre 1,5 et 2 h, les lignes Tempo, Seuil et Course
+         * - **Écart de sources (validé par le porteur)** : entre 1,5 et 2 h, les lignes Tempo, Seuil et Course
          *   (35–60 g/h) **dépassent le repère de Jeukendrup 2014** (≤ ≈ 30 g/h pour 1–2 h) ; elles ne s'appuient
          *   que sur la fourchette ACSM 2016 (30–60 g/h pour 1–2,5 h), relue via des sources secondaires
-         *   [INCERTAIN]. Valeurs laissées en l'état en attendant la décision du porteur (D1 course).
+         *   [INCERTAIN]. Validé tel quel par le porteur le 28/11/2026 (point 1 h 30–2 h conservé en l'état,
+         *   confirmé le 03/12/2026, ticket 098).
          * - Une cible nulle (séances courtes, ≤ 30 min ou très faciles) est signalée par
          *   [WarningCode.SHORT_SESSION_NO_INTAKE].
          * - Au-delà de 6 h, valeur bornée (avertissement) ; sous l'indice 2 ou au-dessus de 8, ligne bornée

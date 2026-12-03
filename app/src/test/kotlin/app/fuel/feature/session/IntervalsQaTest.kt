@@ -2,13 +2,18 @@ package app.fuel.feature.session
 
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.UserProfile
+import app.fuel.domain.SessionCalculator
+import app.fuel.domain.SessionForm
+import app.fuel.domain.SessionForm.Companion.prefilled
+import app.fuel.domain.SessionOutcome
+import app.fuel.domain.StartDay
+import app.fuel.domain.toPrefill
 import app.fuel.engine.AssumptionCode
 import app.fuel.engine.InputError
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
 import app.fuel.engine.StepId
 import app.fuel.engine.WarningCode
-import app.fuel.feature.session.SessionForm.Companion.prefilled
 import app.fuel.network.intervals.MissingField
 import app.fuel.network.intervals.PlannedWorkout
 import java.time.Instant

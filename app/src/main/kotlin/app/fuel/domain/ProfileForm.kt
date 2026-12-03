@@ -1,4 +1,4 @@
-package app.fuel.feature.profile
+package app.fuel.domain
 
 import app.fuel.data.model.UserProfile
 import app.fuel.engine.EngineParameters

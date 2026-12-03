@@ -22,6 +22,7 @@ import app.fuel.testing.MockIntervals
 import app.fuel.testing.MockIntervals.Companion.json
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.newSessionViewModel
 import app.fuel.testing.openIntervalsList
 import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
@@ -79,7 +80,7 @@ class IntervalsPickJFlowQaTest {
     @Test
     fun `CA3 refused key shows the banner, back keeps the typed form, the key is never shown`() {
         val vm = viewModels.track(
-            NewSessionViewModel(
+            newSessionViewModel(
                 profiles,
                 SessionRepository(db.sessionDao()),
                 clock,

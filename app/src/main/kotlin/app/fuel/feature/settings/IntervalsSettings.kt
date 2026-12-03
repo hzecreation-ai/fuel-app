@@ -108,7 +108,7 @@ data class IntervalsSettingsState(
 class IntervalsSettingsViewModel(
     private val account: IntervalsAccountRepository,
     private val tester: IntervalsConnectionTester,
-    private val clock: Clock = Clock.systemDefaultZone()
+    private val clock: Clock
 ) : ViewModel() {
     private val _state = MutableStateFlow(IntervalsSettingsState())
     private var testJob: Job? = null

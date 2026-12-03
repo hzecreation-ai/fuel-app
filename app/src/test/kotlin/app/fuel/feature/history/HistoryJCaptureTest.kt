@@ -21,10 +21,10 @@ import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Symptom
+import app.fuel.domain.ReplanDay
+import app.fuel.domain.ReplanForm
 import app.fuel.engine.Sport
 import app.fuel.engine.schedule.HydrationTrack
-import app.fuel.feature.session.ReplanDay
-import app.fuel.feature.session.ReplanForm
 import app.fuel.testing.LiveFixtures
 import app.fuel.ui.theme.FuelTheme
 import java.io.File

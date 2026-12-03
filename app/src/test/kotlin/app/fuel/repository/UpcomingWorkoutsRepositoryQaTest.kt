@@ -1,6 +1,5 @@
 package app.fuel.repository
 
-import app.fuel.feature.session.PlannedWorkoutSource
 import app.fuel.network.common.NetworkResult
 import app.fuel.network.intervals.PlannedWorkout
 import java.time.LocalDate

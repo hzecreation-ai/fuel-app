@@ -6,6 +6,8 @@ import app.fuel.engine.CalcStep
 import app.fuel.engine.StepId
 import app.fuel.engine.StepUnit
 import java.math.RoundingMode
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -15,14 +17,32 @@ object SessionFormat {
     private val locale: Locale = Locale.FRANCE
 
     /**
-     * Nombre avec au plus [maxDecimals] décimales, séparateur français (« 1 234,5 »). Arrondi au demi supérieur
-     * (`HALF_UP`, revue 014) : 350,5 mg s'affiche « 351 mg » partout, comme les jauges (`gaugeDecimals`).
+     * Séparateur des milliers (BUG-101, décision du designer du 03/12/2026, §1.3) : espace insécable U+00A0, fixée
+     * ici plutôt que tirée du CLDR (U+202F sur Android récent et sur la JVM des tests, U+00A0 sur d'anciens Android).
+     * U+202F est trop étroite dans Google Sans Flex : « 1 500 » s'y lit « 1500 ».
      */
-    fun number(value: Double, maxDecimals: Int = 0): String = NumberFormat.getNumberInstance(locale).apply {
-        maximumFractionDigits = maxDecimals
-        minimumFractionDigits = 0
-        roundingMode = RoundingMode.HALF_UP
-    }.format(value)
+    const val THOUSANDS_SEPARATOR: Char = ' '
+
+    /** Symboles français, séparateur des milliers et signe moins fixés (même rendu sur tous les appareils). */
+    private val symbols: DecimalFormatSymbols = DecimalFormatSymbols(locale).apply {
+        groupingSeparator = THOUSANDS_SEPARATOR
+        minusSign = '-'
+    }
+
+    /**
+     * Nombre avec au plus [maxDecimals] décimales, séparateur français (« 1 234,5 »), milliers groupés dès 1 000 par
+     * [THOUSANDS_SEPARATOR] (partie entière seulement). Arrondi au demi supérieur par défaut (`HALF_UP`, revue 014) :
+     * 350,5 mg s'affiche « 351 mg » partout, comme les jauges (`gaugeDecimals`). Seul formateur de nombres pour
+     * l'affichage (BUG-101) : `IntervalsStepFormat` y délègue avec son propre [roundingMode].
+     */
+    fun number(value: Double, maxDecimals: Int = 0, roundingMode: RoundingMode = RoundingMode.HALF_UP): String =
+        (NumberFormat.getNumberInstance(locale) as DecimalFormat).apply {
+            decimalFormatSymbols = symbols
+            isGroupingUsed = true
+            maximumFractionDigits = maxDecimals
+            minimumFractionDigits = 0
+            this.roundingMode = roundingMode
+        }.format(value)
 
     /** Jour court (« ven. 28 nov. »), pour une date de départ au-delà de demain (ticket 018). */
     fun day(date: java.time.LocalDate): String =

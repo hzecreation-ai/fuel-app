@@ -242,8 +242,10 @@ fun SegmentedBlock(
 enum class SegmentTone { Card, Ravito }
 
 /**
- * Ligne d'un groupe connecté au contenu libre (ticket 073 : nom, type, valeurs par unité et stock d'un produit) :
- * mêmes surface, marges, hauteur minimale et règle de l'élément de fin que la ligne à titre et sous-titre.
+ * Ligne d'un groupe connecté au contenu libre (ticket 073 : nom, type, valeurs par unité et stock d'un produit ;
+ * ticket 066 : ligne du plan du ravito avec son compteur) : mêmes surface, marges, hauteur minimale et règle de
+ * l'élément de fin que la ligne à titre et sous-titre. Seule variante « contenu libre » du kit (BUG-125) : ne pas en
+ * écrire une autre.
  */
 @Composable
 fun SegmentedItem(

@@ -16,12 +16,12 @@ import app.fuel.FuelApplication
 import app.fuel.R
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
+import app.fuel.domain.SessionPrecalculator
 import app.fuel.engine.Sport
 import app.fuel.feature.home.waitForHome
-import app.fuel.feature.session.PlannedWorkoutSource
-import app.fuel.feature.session.SessionPrecalculator
 import app.fuel.network.common.NetworkResult
 import app.fuel.network.intervals.PlannedWorkout
+import app.fuel.repository.PlannedWorkoutSource
 import app.fuel.repository.UpcomingWorkoutsRepository
 import app.fuel.testing.LiveFixtures
 import app.fuel.testing.TestClocks
@@ -58,10 +58,10 @@ class TabStackQaTest {
     private fun text(id: Int, vararg args: Any) = RuntimeEnvironment.getApplication().getString(id, *args)
 
     /**
-     * BUG-079 : horloge fixe, midi du jour, pour l'accueil comme pour les données : la séance faite (3 h plus tôt) et la
-     * séance Intervals.icu tombent toujours le même jour, quelle que soit l'heure du test (avant : échec vers minuit).
+     * BUG-079, ticket 100 : horloge fixe (25/11/2026, midi à Paris) pour l'accueil comme pour les données : la
+     * séance faite (3 h plus tôt) et la séance Intervals.icu tombent toujours le même jour, quelle que soit l'heure.
      */
-    private val clock: Clock = TestClocks.noonToday()
+    private val clock: Clock = TestClocks.fixed()
 
     private val workout = PlannedWorkout(
         id = "55000001", name = SESSION_NAME, category = "WORKOUT", typeLabel = "Ride", sport = Sport.CYCLING,

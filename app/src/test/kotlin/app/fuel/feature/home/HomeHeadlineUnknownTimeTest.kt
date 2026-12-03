@@ -2,6 +2,7 @@ package app.fuel.feature.home
 
 import app.fuel.engine.Sport
 import app.fuel.network.intervals.PlannedWorkout
+import app.fuel.ui.HeadlineVerb
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId

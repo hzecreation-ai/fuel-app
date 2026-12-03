@@ -27,11 +27,16 @@ import androidx.compose.ui.unit.dp
 import app.fuel.R
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.WeatherSource
+import app.fuel.domain.SessionCalculation
+import app.fuel.domain.SessionCalculator
+import app.fuel.domain.SessionOutcome
+import app.fuel.domain.SessionRequest
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
 import app.fuel.engine.StepId
 import app.fuel.engine.WarningCode
 import app.fuel.ui.components.FloatingBottomActionTags
+import app.fuel.ui.components.NutrientKit
 import app.fuel.ui.theme.FuelTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -75,7 +80,7 @@ class ResultScreenTest {
     }
 
     /** Nombre mis en forme comme à l'écran (milliers séparés par une espace insécable, BUG-101). */
-    private fun figure(value: Double) = SessionFormat.number(value).replace(' ', ' ')
+    private fun figure(value: Double) = SessionFormat.number(value)
 
     private fun bounds(node: SemanticsNodeInteraction): Rect = node.getBoundsInRoot().let {
         with(composeRule.density) { Rect(it.left.toPx(), it.top.toPx(), it.right.toPx(), it.bottom.toPx()) }
@@ -127,6 +132,24 @@ class ResultScreenTest {
             segment.assertIsDisplayed()
             assertTrue("segment caché par l'action du bas", bounds(segment).bottom <= limit)
         }
+    }
+
+    /** Groupage attendu, écrit à la main (indépendant du formateur testé) : U+00A0 tous les trois chiffres. */
+    private fun grouped(value: Long): String = value.toString().reversed().chunked(3).joinToString(" ").reversed()
+
+    @Test
+    fun `BUG-101 CA4 a total of 1 000 or more is grouped with a no-break space`() {
+        // 4 h de vélo au tempo : l'eau totale dépasse 1 000 mL.
+        val calc = calculation(minutes = 240.0)
+        val water = calc.hydration.values.waterTotalMl
+        assertTrue("total d'eau $water < 1 000", water >= 1_000.0)
+        show {
+            ResultContent(calc, SaveStatus.NEW, saving = false, onBack = {
+            }, onDetail = {}, onSave = {}, source = source())
+        }
+        val expected = "${grouped(Math.round(water))} ${text(R.string.result_j_unit_ml)}"
+        assertTrue(expected.contains(' '))
+        composeRule.onNode(hasText(expected), useUnmergedTree = false).assertIsDisplayed()
     }
 
     private val start = java.time.Instant.parse("2030-06-01T07:30:00Z").toEpochMilli()
@@ -221,7 +244,7 @@ class ResultScreenTest {
         val carbsName = bounds(
             composeRule.onNode(
                 hasText(text(R.string.nutrient_name_carbs), substring = true) and
-                    hasText(text(R.string.result_j_unit_g_per_hour), substring = true)
+                    hasText(NutrientKit.unbreakableUnit(text(R.string.result_j_unit_g_per_hour)), substring = true)
             )
         )
         assertTrue(heat.bottom <= carbsName.top)
@@ -283,7 +306,7 @@ class ResultScreenTest {
             text(
                 R.string.nutrient_value_unit,
                 figure(calc.carbs.values.targetGramsPerHour),
-                text(R.string.result_j_unit_g_per_hour)
+                NutrientKit.unbreakableUnit(text(R.string.result_j_unit_g_per_hour))
             )
         )
         composeRule.onNode(hasText(perHour), useUnmergedTree = true).assertExists()

@@ -3,6 +3,14 @@ package app.fuel.feature.session
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.PersistenceJson
 import app.fuel.data.model.WeatherSource
+import app.fuel.domain.SessionCalculator
+import app.fuel.domain.SessionOutcome
+import app.fuel.domain.SessionRequest
+import app.fuel.domain.storedParameters
+import app.fuel.domain.storedParametersOrNull
+import app.fuel.domain.storedRequest
+import app.fuel.domain.storedRequestOrNull
+import app.fuel.domain.toSessionEntity
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.ScheduleParameters
 import app.fuel.engine.Sport

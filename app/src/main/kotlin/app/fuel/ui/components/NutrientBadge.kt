@@ -77,7 +77,10 @@ fun NutrientBadge(
     val legend = caption ?: shownState?.takeIf { showStateWord }?.let { stringResource(it.wordRes()) }
     val figure = value?.let(NutrientKit::widenThousands)
     if (NutrientKit.usesInlineLayout(LocalDensity.current.fontScale)) {
-        val valueText = figure?.let { if (unit != null) stringResource(R.string.nutrient_value_unit, it, unit) else it }
+        val inlineUnit = unit?.let(NutrientKit::unbreakableUnit)
+        val valueText = figure?.let {
+            if (inlineUnit != null) stringResource(R.string.nutrient_value_unit, it, inlineUnit) else it
+        }
         Row(
             modifier = modifier,
             verticalAlignment = Alignment.CenterVertically,

@@ -6,7 +6,6 @@ import androidx.annotation.StringRes
 import app.fuel.R
 import app.fuel.engine.DrinkContainer
 import app.fuel.engine.Sport
-import app.fuel.feature.home.HeadlineVerb
 
 /**
  * Ce que l'interface montre d'un sport (ticket 083) : le **seul** endroit qui associe un sport du catalogue
