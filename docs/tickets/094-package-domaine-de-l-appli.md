@@ -13,3 +13,5 @@ Source : revue de conception du tech lead, `docs/revues/2026-12-02-revue-concept
 - [ ] CA1 : ces services sont dans `app.fuel.domain` (ou `usecase`) ; aucun package `feature/*` n'importe un autre package `feature/*` pour de la logique métier.
 - [ ] CA2 : un test d'architecture vérifie cette règle.
 - [ ] CA3 : déplacement seul, aucun changement de comportement ; `docs/architecture.md` mis à jour.
+- [ ] CA4 (ajout QA 093, 03/12/2026) : `PlannedWorkoutSource` sort de `feature/session/IntervalsPick.kt` ; le package `app.fuel.repository` (ticket 093) n'importe plus aucun package `feature/*`, et le test du CA2 le vérifie aussi.
+- [ ] CA5 (ajout QA 083, 03/12/2026) : `HeadlineVerb` sort de `feature/home` (aujourd'hui `ui/SportUi.kt` en dépend) ; `ui/` n'importe aucun package `feature/*`.
