@@ -3469,3 +3469,31 @@ Revue + QA du 03/12/2026, tête `d451c3c` de `fix/BUG-101-separateur-milliers` (
 - `OfflineJourneyTest` échoue l'après-midi (attente de `weather_error_network`, ligne 209), sans rapport avec ce ticket : confié à un autre développeur.
 
 Suite : `spotlessApply`, puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` : app 2 012 tests, 1 échec (`OfflineJourneyTest`, connu), 153 ignorés ; data 174 ; engine 478 ; network 105 ; lint sans nouvel avertissement ; APK construit.
+## 92. Navigation découpée par fonctionnalité et routes typées (092) — revue et QA
+
+Revue + QA du 03/12/2026, tête `29f5023` de `feature/092-decouper-la-navigation`. Tests ajoutés : `app/src/test/kotlin/app/fuel/ui/navigation/Navigation092QaTest.kt` (4, dont 1 `@Ignore` pour BUG-184).
+
+| # | Cas | Test / méthode | Résultat |
+|---|---|---|---|
+| Q-092-1 | CA1 : un `NavGraphBuilder.xxxGraph()` par fonctionnalité (`home`, `session`, `fueling`, `live`, `history`, `products`, `settings`) ; `FuelApp.kt` 160 lignes (coque : `FuelApp`, `FuelRoot`, `MainScaffold`) | lecture | OK |
+| Q-092-2 | Aucun changement visible : chaque `composable` comparé à l'ancien `MainScaffold` (mêmes écrans, ViewModels, arguments, `popUpTo`, `closeFlow`, `popIfCurrent`, toasts, retour à l'accueil BUG-155, `openTab`/BUG-055) ; seuls changent les routes et la lecture des arguments | diff ligne à ligne | OK |
+| Q-092-3 | Parcours existants sur la vraie coque (onglets, piles par onglet, « + », fiche depuis l'historique et l'accueil, fermeture, éditeur de produit, séance en cours « prête ») : `NavigationShell*`, `TabStackQaTest`, `CloseFlow*`, `HomeRecordNavQaTest`, `ProductDuplicateNavigationTest`, `HomeStartFlowQaTest`, `LiveReadyQaTest`, `FuelAppTest` | suite `:app` | OK |
+| Q-092-4 | CA2 : `@SerialName` = anciens chemins et noms d'arguments ; aucun `KEY_*` des ViewModels ne recoupe un nom d'argument (`template`, `sport`, `duration`, `intervals`, `day`, `id`, `from`, `type`, `date`, `eventId`, `sessionId`) ; les ViewModels ne lisent aucun argument dans leur `SavedStateHandle` | `grep` des `KEY_*` | OK |
+| Q-092-5 | 4 chemins changés (`home/session/done/{id}`, `home/session/edit/{id}`, `…/feedback/{id}`) : aucun lien profond (manifeste : seul filtre `MAIN`/`LAUNCHER` ; `PendingIntent` des notifications et des alarmes : `MainActivity` sans donnée ni route) | lecture du manifeste, `ReminderNotifications`, `ReminderScheduler` | OK |
+| Q-092-6 | Mort du processus : pile de 17 écrans en routes typées (facultatifs nuls, `Sport`, `ProductType`, id « evt/12 34?&é#%+ ») sauvegardée par `NavController.saveState()`, passée par un `Parcel`, restaurée dans un nouveau contrôleur : mêmes routes, état des `SavedStateHandle` conservé, retour système sur l'écran d'avant | `Navigation092QaTest` « process death » | OK |
+| Q-092-7 | CA3 : plus de `NavController` ni de `Context` capturé par le traitement de fond (`StartSessionViewModel` ne garde que `appScope` et la fonction de démarrage ; le canal n'est lu que par la coque) ; ADR 007 : `startOrNull`, `CoroutineName("start-session")` inchangés | lecture | OK |
+| Q-092-8 | CA3, coque minimale du développeur (sans `Scaffold`) : recréation pendant le démarrage, issue arrivée sans coque, autre séance en cours, événement consommé une fois | `StartSessionRecreationTest` | OK |
+| Q-092-9 | CA3 sur la **vraie** coque (`MainScaffold`, démarrage réel) : activité recréée pendant le démarrage ⇒ **plantage** `IllegalStateException: You must call setGraph() before calling getGraph()` (événement lu avant que le `NavHost`, composé dans le `Scaffold`, ait son graphe). Essai en QA : `StartSessionEvents` déplacé après le `NavHost` ⇒ vert (modification retirée) | `Navigation092QaTest` « real shell - activity recreated… » (`@Ignore`) | **KO — BUG-184** |
+| Q-092-10 | Démarrage impossible sur la vraie coque : message « live_start_failed » une seule fois, pas rejoué après une recréation, pas de navigation | `Navigation092QaTest` « a start that fails… » | OK |
+| Q-092-11 | CA4 : une seule fabrique `appViewModelFactory` ; `MainActivity` (`by viewModels`, créé avant `setContent`) et la valeur par défaut de `FuelApp` donnent la même instance | `Navigation092QaTest` « CA4 » | OK |
+| Q-092-12 | Tests modifiés : `CloseFlowPathsTest` appelle le vrai `openTab` (mieux que sa copie), `StartSessionFailureTest` adapté à la nouvelle API, aucune assertion retirée | diff | OK |
+
+### 92.1 Points tranchés
+- Graphes dans `ui/navigation` plutôt que dans `feature/` : d'accord. La navigation entre fonctionnalités (routes des autres onglets, `closeFlow`, démarrage) reste dans la coque, les écrans de `feature/` ne connaissent aucune route ; les mettre dans `feature/` créerait des dépendances croisées entre fonctionnalités. `docs/architecture.md` §4 complété (ligne `ui/navigation/`).
+- Facultatifs à `null` au lieu de -1 / `Long.MIN_VALUE` : sans effet hors navigation (aucune clé persistée ne les contient).
+- `TopLevelDestination.titleRes` non lu (déjà le cas avant) : laissé.
+
+### 92.2 Non vérifié, à suivre
+- Sur le téléphone (après correction de BUG-184) : tourner le téléphone pendant « Démarrer la séance » des horaires ; parcours complets (4 onglets, « + », séance → ravito → horaires → démarrage, fin et ressenti, fiche depuis l'historique et depuis une vignette Intervals.icu terminée, croix « Fermer », éditeur de produit, réglages) ; notification de rappel qui rouvre l'appli ; mort du processus réelle (« Ne pas conserver les activités » ou `adb shell am kill` en arrière-plan) sur un formulaire de nouvelle séance et sur l'éditeur de produit.
+- Perte d'un événement reçu du canal puis annulé avant traitement (fenêtre très courte) : non reproduite, notée dans BUG-184.
+- `OfflineJourneyTest` : échoue l'après-midi (dépend de l'heure), présent aussi sur `origin/develop`, confié à un autre développeur ; hors périmètre.

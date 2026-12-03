@@ -88,7 +88,8 @@ fuel/                                 (package provisoire : app.fuel — à remp
     ├── ui/theme/                     Thème J : FuelPalette (seule source de couleurs), FuelTextStyles, FuelDimens, FuelShapes, FuelMotion
     ├── ui/components/                Kit J : FuelButton, ActionPair, DialogButtons, blocs connectés, messages, formes de nutriment,
     │                                  jauges, choix, compteur, champs, semaine, calendrier, barre flottante, SubScreen
-    ├── ui/FuelApp.kt                  Coque : navigation, barre d'onglets flottante et « + »
+    ├── ui/FuelApp.kt                  Coque : NavHost, barre d'onglets flottante et « + » (ticket 092)
+    ├── ui/navigation/                 Routes typées (@Serializable, Routes.kt), un graphe par fonctionnalité, démarrage de séance par événement (StartSessionViewModel)
     ├── ui/SportUi.kt                  Seule correspondance sport → libellé, icône, verbe du titre, mots du contenant
     ├── repository/                    Package app.fuel.repository (≠ app.fuel.data.repository) : dépôts qui ont besoin
     │                                  de :network, donc impossibles dans :data. UpcomingWorkoutsRepository (cache
