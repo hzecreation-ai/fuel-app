@@ -2,13 +2,13 @@ package app.fuel.feature.session
 
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.PersistenceJson
-import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
 import app.fuel.data.model.WeatherSource
 import app.fuel.engine.AssumptionCode
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.InputError
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.Sport
 import app.fuel.engine.StepId
 import app.fuel.engine.SweatProfile
 import app.fuel.engine.WarningCode

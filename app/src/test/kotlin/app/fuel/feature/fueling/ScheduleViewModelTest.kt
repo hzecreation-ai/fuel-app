@@ -11,13 +11,13 @@ import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.PersistenceJson
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
 import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.PlannedItem
 import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.InputError
+import app.fuel.engine.Sport
 import app.fuel.engine.WarningCode
 import app.fuel.feature.session.SessionCalculator
 import app.fuel.feature.session.SessionOutcome

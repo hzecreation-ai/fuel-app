@@ -101,7 +101,7 @@ class ResultScreenModelTest {
     fun `real calculation gives three sections with every step`() {
         val outcome = SessionCalculator().calculate(
             SessionRequest(
-                sport = app.fuel.data.model.Sport.CYCLING,
+                sport = app.fuel.engine.Sport.CYCLING,
                 intensityMode = app.fuel.data.model.IntensityMode.LEVEL,
                 durationMinutes = 150.0,
                 level = app.fuel.engine.IntensityLevel.TEMPO

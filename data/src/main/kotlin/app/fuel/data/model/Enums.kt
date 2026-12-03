@@ -2,9 +2,8 @@ package app.fuel.data.model
 
 // Énumérations persistées (architecture §5). Room et DataStore stockent le **nom** de chaque constante :
 // ne jamais renommer une constante existante sans migration (ajouter une constante est sans risque).
-
-/** Sport d'une séance ou du profil (PRO-1). `TRIATHLON` arrivera en V2. */
-enum class Sport { CYCLING, RUNNING, TRAIL }
+// Le sport, lui aussi stocké par son nom, est dans le moteur avec ses caractéristiques (`app.fuel.engine.Sport`,
+// ticket 083).
 
 /**
  * Type de produit de ravitaillement (RAV-1). `SALT_TABLET` (pastille de sel) ajouté au ticket 029. `FOOD` et

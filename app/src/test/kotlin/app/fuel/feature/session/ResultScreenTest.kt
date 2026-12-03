@@ -26,9 +26,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.fuel.R
 import app.fuel.data.model.IntensityMode
-import app.fuel.data.model.Sport
 import app.fuel.data.model.WeatherSource
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.Sport
 import app.fuel.engine.StepId
 import app.fuel.engine.WarningCode
 import app.fuel.ui.components.FloatingBottomActionTags

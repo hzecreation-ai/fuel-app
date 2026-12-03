@@ -5,7 +5,7 @@ import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.IntakeKind
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.IntensityMode
-import app.fuel.data.model.Sport
+import app.fuel.engine.Sport
 
 /** Fabriques de données de test. */
 object TestData {

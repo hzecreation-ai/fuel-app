@@ -20,12 +20,12 @@ import app.fuel.data.model.ProductIcon
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
 import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.PlanTemplateRepository
 import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
 import app.fuel.engine.EngineResult
+import app.fuel.engine.Sport
 import app.fuel.engine.schedule.IntakeScheduler
 import app.fuel.feature.session.SessionCalculator
 import app.fuel.feature.session.SessionOutcome

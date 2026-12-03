@@ -2,9 +2,10 @@ package app.fuel.feature.home
 
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
+import app.fuel.engine.Sport
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.reminders.ReminderPlan
+import app.fuel.ui.ui
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -23,12 +24,8 @@ enum class HeadlineVerb {
     TRAIN;
 
     companion object {
-        fun of(sport: Sport?): HeadlineVerb = when (sport) {
-            Sport.CYCLING -> RIDE
-            Sport.RUNNING -> RUN
-            Sport.TRAIL -> TRAIL
-            null -> TRAIN
-        }
+        // Le verbe de chaque sport est déclaré dans `SportUi` (ticket 083).
+        fun of(sport: Sport?): HeadlineVerb = sport?.ui?.headlineVerb ?: TRAIN
     }
 }
 

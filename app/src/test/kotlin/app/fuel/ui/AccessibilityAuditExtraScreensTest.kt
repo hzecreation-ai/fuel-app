@@ -9,8 +9,8 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.unit.Density
 import app.fuel.R
-import app.fuel.data.model.Sport
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.Sport
 import app.fuel.feature.home.UpcomingDaysHost
 import app.fuel.feature.home.UpcomingItem
 import app.fuel.feature.home.UpcomingUi

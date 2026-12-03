@@ -1,6 +1,6 @@
 package app.fuel.feature.onboarding
 
-import app.fuel.data.model.Sport
+import app.fuel.engine.Sport
 import app.fuel.feature.settings.ProfileViewModel
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker

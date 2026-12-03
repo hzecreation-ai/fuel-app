@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import app.fuel.R
 import app.fuel.data.db.entity.PlanTemplateEntity
 import app.fuel.data.db.entity.PlanTemplateWithItems
-import app.fuel.data.model.Sport
+import app.fuel.engine.Sport
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.ui.theme.FuelTheme
 import java.time.Clock

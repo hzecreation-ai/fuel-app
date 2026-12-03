@@ -1,5 +1,6 @@
 package app.fuel.data.model
 
+import app.fuel.engine.Sport
 import app.fuel.engine.SweatProfile
 
 /**

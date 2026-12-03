@@ -12,8 +12,8 @@ import app.fuel.data.backup.ParsedBackup
 import app.fuel.data.db.BuiltInProducts
 import app.fuel.data.db.FuelDatabase
 import app.fuel.data.db.createInMemory
-import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
+import app.fuel.engine.Sport
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.MemorySecretStore
 import app.fuel.testing.ViewModelTracker

@@ -9,12 +9,12 @@ import app.fuel.data.db.entity.ScheduledIntakeEntity
 import app.fuel.data.model.IntakeKind
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.PlannedIntake
 import app.fuel.data.repository.PlannedItem
 import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.engine.Sport
 import app.fuel.reminders.LiveEffects
 import app.fuel.reminders.LiveReminder
 import app.fuel.reminders.LiveReminders

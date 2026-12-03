@@ -45,13 +45,14 @@ import androidx.compose.ui.unit.dp
 import app.fuel.R
 import app.fuel.data.model.ProductIcon
 import app.fuel.data.model.ProductSnapshot
-import app.fuel.data.model.Sport
+import app.fuel.engine.Sport
 import app.fuel.engine.composition.Nutrient
 import app.fuel.engine.schedule.ContainerMilestone
 import app.fuel.engine.schedule.HydrationTrack
 import app.fuel.engine.schedule.IntakeSchedule
 import app.fuel.engine.schedule.ScheduledIntake
 import app.fuel.feature.session.SessionFormat
+import app.fuel.ui.ContainerUi
 import app.fuel.ui.components.ChoiceGroup
 import app.fuel.ui.components.ChoiceOption
 import app.fuel.ui.components.FuelButton
@@ -67,6 +68,7 @@ import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.FuelShapes
 import app.fuel.ui.theme.FuelTheme
 import app.fuel.ui.theme.LocalFuelPalette
+import app.fuel.ui.ui
 
 /**
  * Rangée « Frise / Liste » + « Ajouter » (ticket 070, §3.8) : choix en groupe connecté du kit et bouton tonal sur la
@@ -176,7 +178,7 @@ internal fun ScheduleTimelineSection(
     val palette = LocalFuelPalette.current
     val drinkPlanned = hydration != null && hydration.planned && !hydration.shortSession
     val containers = if (drinkPlanned) hydration.containers else emptyList()
-    val cycling = sport == Sport.CYCLING
+    val words = sport.ui.container
     val intakes = remember(schedule) { schedule.intakes.map { TimelineIntake(it.index, it.atMinutes) } }
     val description = pluralStringResource(
         R.plurals.timeline_description,
@@ -221,7 +223,7 @@ internal fun ScheduleTimelineSection(
                             products = products,
                             restoredKeys = restoredKeys,
                             containers = containers,
-                            cycling = cycling,
+                            words = words,
                             startAtMs = startAtMs,
                             drinkPlanned = drinkPlanned,
                             selected = selected,
@@ -233,7 +235,7 @@ internal fun ScheduleTimelineSection(
                         modifier = Modifier.padding(horizontal = FuelDimens.blockPadding)
                     ) {
                         if (containers.isNotEmpty() && hydration != null) {
-                            DrinkSummary(containers, hydration, cycling)
+                            DrinkSummary(containers, hydration, words)
                         }
                         if (point == null || selectedIntakes.isEmpty()) {
                             Text(
@@ -254,7 +256,7 @@ internal fun ScheduleTimelineSection(
                     restoredKeys = restoredKeys,
                     hydration = hydration?.takeIf { drinkPlanned },
                     nearContainers = near.mapNotNull { containers.getOrNull(it.index) },
-                    cycling = cycling,
+                    words = words,
                     startAtMs = startAtMs,
                     editable = editable,
                     onClose = { onSelect(0) },
@@ -268,18 +270,11 @@ internal fun ScheduleTimelineSection(
 
 /** Phrase de la ligne de boisson (CA3) : nombre de bidons, heure du premier fini, puis le rythme des gorgées. */
 @Composable
-private fun DrinkSummary(containers: List<ContainerMilestone>, hydration: HydrationTrack, cycling: Boolean) {
+private fun DrinkSummary(containers: List<ContainerMilestone>, hydration: HydrationTrack, words: ContainerUi) {
     val first = containers.minBy { it.finishAtMinutes }
     Text(
         pluralStringResource(
-            when {
-                ScheduleTimeline.drinkIsPlainWater(hydration.drinks) ->
-                    if (cycling) R.plurals.timeline_drink_bottles else R.plurals.timeline_drink_flasks
-
-                cycling -> R.plurals.timeline_drink_mix_bottles
-
-                else -> R.plurals.timeline_drink_mix_flasks
-            },
+            if (ScheduleTimeline.drinkIsPlainWater(hydration.drinks)) words.timelinePlainWater else words.timelineMix,
             containers.size,
             containers.size,
             ScheduleFormat.relative(first.finishAtMinutes)
@@ -310,7 +305,7 @@ private fun TimelineTrack(
     products: Map<String, ProductSnapshot>,
     restoredKeys: Map<String, String?>,
     containers: List<ContainerMilestone>,
-    cycling: Boolean,
+    words: ContainerUi,
     startAtMs: Long,
     drinkPlanned: Boolean,
     selected: Int,
@@ -377,7 +372,7 @@ private fun TimelineTrack(
                 top = metrics.drinkTop,
                 product = products[container.itemId],
                 text = stringResource(
-                    if (cycling) R.string.timeline_bottle_marker else R.string.timeline_flask_marker,
+                    words.timelineMarker,
                     container.number,
                     ScheduleFormat.relative(container.finishAtMinutes),
                     ScheduleFormat.clock(startAtMs, container.finishAtMinutes)
@@ -552,7 +547,7 @@ private fun IntakeDetailBlock(
     restoredKeys: Map<String, String?>,
     hydration: HydrationTrack?,
     nearContainers: List<ContainerMilestone>,
-    cycling: Boolean,
+    words: ContainerUi,
     startAtMs: Long,
     editable: Boolean,
     onClose: () -> Unit,
@@ -590,11 +585,7 @@ private fun IntakeDetailBlock(
                         nearContainers.forEach { container ->
                             Text(
                                 stringResource(
-                                    if (cycling) {
-                                        R.string.timeline_detail_bottle_done
-                                    } else {
-                                        R.string.timeline_detail_flask_done
-                                    },
+                                    words.timelineDetailDone,
                                     container.number,
                                     SessionFormat.number(container.volumeMl),
                                     ScheduleFormat.relative(container.finishAtMinutes)

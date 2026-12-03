@@ -16,13 +16,13 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import app.fuel.R
 import app.fuel.data.db.entity.PlanTemplateWithItems
-import app.fuel.feature.profile.labelRes
 import app.fuel.ui.components.ErrorBanner
 import app.fuel.ui.components.LoadingBlock
 import app.fuel.ui.components.SectionHeader
 import app.fuel.ui.components.SegmentPosition
 import app.fuel.ui.components.SegmentedGroup
 import app.fuel.ui.components.SegmentedItem
+import app.fuel.ui.labelRes
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.LocalFuelPalette
 import java.time.Instant

@@ -22,10 +22,10 @@ import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
 import app.fuel.data.repository.PlanTemplateRepository
 import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.engine.Sport
 import app.fuel.feature.fueling.FuelingRoute
 import app.fuel.feature.fueling.FuelingViewModel
 import app.fuel.feature.fueling.ScheduleMessage

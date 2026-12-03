@@ -46,12 +46,11 @@ import app.fuel.data.db.entity.FeedbackEntity
 import app.fuel.data.db.entity.ScheduledIntakeEntity
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.SessionOrigin
-import app.fuel.data.model.Sport
 import app.fuel.data.model.Symptom
 import app.fuel.data.model.WeatherSource
+import app.fuel.engine.Sport
 import app.fuel.engine.composition.Nutrient
 import app.fuel.feature.home.IntervalsLogo
-import app.fuel.feature.profile.labelRes
 import app.fuel.feature.session.SessionFormat
 import app.fuel.reminders.ReminderPlan
 import app.fuel.ui.components.ActionPair
@@ -81,6 +80,8 @@ import app.fuel.ui.components.SubScreen
 import app.fuel.ui.components.iconRes
 import app.fuel.ui.components.labelRes
 import app.fuel.ui.components.stateColor
+import app.fuel.ui.iconRes
+import app.fuel.ui.labelRes
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.FuelShapes
 import app.fuel.ui.theme.FuelTheme
@@ -831,11 +832,4 @@ private fun TakenToggle(
             )
         }
     }
-}
-
-/** Icône du sport (mêmes dessins que les vignettes de l'accueil, ticket 026). */
-private fun Sport.iconRes(): Int = when (this) {
-    Sport.CYCLING -> R.drawable.ic_sport_cycling
-    Sport.RUNNING -> R.drawable.ic_sport_running
-    Sport.TRAIL -> R.drawable.ic_sport_trail
 }

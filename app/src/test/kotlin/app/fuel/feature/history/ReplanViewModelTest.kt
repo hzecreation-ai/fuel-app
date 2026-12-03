@@ -7,10 +7,10 @@ import app.fuel.data.db.createInMemory
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
 import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.PlannedIntake
 import app.fuel.data.repository.SessionRepository
+import app.fuel.engine.Sport
 import app.fuel.feature.session.ReplanDay
 import app.fuel.feature.session.ReplanIssue
 import app.fuel.feature.session.ReplanWeather

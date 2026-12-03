@@ -7,11 +7,11 @@ import app.fuel.data.db.createInMemory
 import app.fuel.data.db.entity.FeedbackEntity
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
 import app.fuel.data.model.Symptom
 import app.fuel.data.repository.PlannedIntake
 import app.fuel.data.repository.ProfileRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.engine.Sport
 import app.fuel.testing.LiveFixtures
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker

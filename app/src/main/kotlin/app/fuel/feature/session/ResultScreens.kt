@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.dp
 import app.fuel.R
 import app.fuel.engine.SweatProfile
 import app.fuel.engine.composition.Nutrient
-import app.fuel.feature.profile.labelRes
 import app.fuel.ui.components.BodyParagraph
 import app.fuel.ui.components.InfoBlock
 import app.fuel.ui.components.InfoBlockVariant
@@ -46,6 +45,7 @@ import app.fuel.ui.components.SegmentedItem
 import app.fuel.ui.components.StatusPill
 import app.fuel.ui.components.StatusPillState
 import app.fuel.ui.components.SubScreen
+import app.fuel.ui.labelRes
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.FuelTheme
 import app.fuel.ui.theme.LocalFuelPalette

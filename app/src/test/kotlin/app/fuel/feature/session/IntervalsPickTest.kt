@@ -19,9 +19,9 @@ import app.fuel.data.db.createInMemory
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
 import app.fuel.data.repository.SessionRepository
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.Sport
 import app.fuel.feature.home.UpcomingError
 import app.fuel.feature.home.UpcomingWorkoutsRepository
 import app.fuel.network.common.NetworkError

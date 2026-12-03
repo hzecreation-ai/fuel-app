@@ -15,9 +15,9 @@ import app.fuel.data.model.ProductIcon
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
 import app.fuel.data.model.Symptom
 import app.fuel.data.model.UserProfile
+import app.fuel.engine.Sport
 import app.fuel.engine.SweatProfile
 import java.io.File
 import kotlinx.serialization.json.Json

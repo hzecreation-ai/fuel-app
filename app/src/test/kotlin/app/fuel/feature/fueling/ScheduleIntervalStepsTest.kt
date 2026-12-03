@@ -5,9 +5,9 @@ import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.EngineResult
+import app.fuel.engine.Sport
 import app.fuel.engine.schedule.IntakeScheduler
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

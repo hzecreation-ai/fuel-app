@@ -1,7 +1,6 @@
 package app.fuel.feature.session
 
 import app.fuel.data.model.IntensityMode
-import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
 import app.fuel.engine.AssumptionCode
 import app.fuel.engine.CalcStep
@@ -10,6 +9,7 @@ import app.fuel.engine.EngineParameters
 import app.fuel.engine.EngineResult
 import app.fuel.engine.InputError
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.Sport
 import app.fuel.engine.StepId
 import app.fuel.engine.SweatProfile
 import app.fuel.engine.WarningCode
@@ -21,7 +21,6 @@ import app.fuel.engine.hydration.HydrationCalculator
 import app.fuel.engine.hydration.HydrationInput
 import app.fuel.engine.hydration.HydrationIntensity
 import app.fuel.engine.hydration.HydrationResult
-import app.fuel.engine.perceived.EnduranceSport
 import app.fuel.engine.perceived.PerceivedEffortCarbCalculator
 import app.fuel.engine.perceived.PerceivedEffortInput
 import app.fuel.engine.perceived.PerceivedIntensity
@@ -72,7 +71,7 @@ data class SessionRequest(
     val trainedGut: Boolean = false
 ) {
     /** Calcul « vélo avec puissance » (CAL-1) plutôt que méthode sans capteur (CAL-2). */
-    val usesPower: Boolean get() = sport == Sport.CYCLING && intensityMode in POWER_MODES
+    val usesPower: Boolean get() = sport.supportsPower && intensityMode in POWER_MODES
 
     companion object {
         const val FORMAT_VERSION: Int = 1
@@ -119,10 +118,10 @@ sealed interface SessionOutcome {
 /**
  * Pont entre la saisie de l'appli et le moteur (`:engine`), sans Android ni I/O (CAL-1 CA5 : hors ligne).
  *
- * Correspondance des sports et des modes (note héritée M9 du ticket 008) :
- * - `CYCLING` + `IF` / `POWER_VI` → [CyclingCarbCalculator] (FTP du profil obligatoire) ;
- * - `CYCLING` + `RPE` / `LEVEL` → [PerceivedEffortCarbCalculator] avec [EnduranceSport.CYCLING_WITHOUT_POWER] ;
- * - `RUNNING` → [EnduranceSport.RUNNING] ; `TRAIL` → [EnduranceSport.TRAIL] (+ parcours si saisi).
+ * Choix de la méthode (note héritée M9 du ticket 008, caractéristiques du catalogue depuis le ticket 083) :
+ * - sport [Sport.supportsPower] (vélo) + `IF` / `POWER_VI` → [CyclingCarbCalculator] (FTP du profil obligatoire) ;
+ * - sinon (vélo en `RPE` / `LEVEL`, course, trail) → [PerceivedEffortCarbCalculator] avec le sport tel quel ;
+ *   parcours (distance + D+) transmis si [Sport.supportsCourseEstimate] (trail) et saisi.
  * Eau et sodium : [HydrationCalculator] avec l'IF (calculé par le moteur vélo, y compris en mode Pmoy + VI),
  * le RPE ou le niveau, sur la durée saisie ou estimée.
  */
@@ -237,21 +236,16 @@ class SessionCalculator(val parameters: EngineParameters = EngineParameters.DEFA
     }
 
     private fun calculatePerceived(request: SessionRequest): EngineResult<CarbPart> {
-        val sport = when (request.sport) {
-            Sport.CYCLING -> EnduranceSport.CYCLING_WITHOUT_POWER
-            Sport.RUNNING -> EnduranceSport.RUNNING
-            Sport.TRAIL -> EnduranceSport.TRAIL
-        }
         val intensity = when (request.intensityMode) {
             IntensityMode.LEVEL -> PerceivedIntensity.Level(request.level ?: IntensityLevel.EASY)
             else -> PerceivedIntensity.Rpe(request.rpe ?: 0)
         }
-        val course = if (request.sport == Sport.TRAIL && request.distanceKm != null) {
+        val course = if (request.sport.supportsCourseEstimate && request.distanceKm != null) {
             TrailCourse(distanceKm = request.distanceKm, elevationGainMeters = request.elevationGainM ?: 0.0)
         } else {
             null
         }
-        val input = PerceivedEffortInput(sport, intensity, request.durationMinutes, course)
+        val input = PerceivedEffortInput(request.sport, intensity, request.durationMinutes, course)
         return when (val result = perceived.calculate(input)) {
             is EngineResult.Invalid -> result
 

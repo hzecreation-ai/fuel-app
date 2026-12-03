@@ -2,7 +2,7 @@ package app.fuel.feature.home
 
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
+import app.fuel.engine.Sport
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.ui.components.CalendarDisc
 import java.time.LocalDate

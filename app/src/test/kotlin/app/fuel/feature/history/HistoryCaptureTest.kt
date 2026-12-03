@@ -13,8 +13,8 @@ import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
 import app.fuel.data.model.Symptom
+import app.fuel.engine.Sport
 import app.fuel.engine.schedule.HydrationTrack
 import app.fuel.testing.LiveFixtures
 import app.fuel.ui.theme.FuelTheme

@@ -21,13 +21,13 @@ import app.fuel.data.model.IntakeKind
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionOrigin
-import app.fuel.data.model.Sport
 import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.PlannedIntake
 import app.fuel.data.repository.PlannedItem
 import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.Sport
 import app.fuel.engine.SweatProfile
 import app.fuel.location.CoarseLocationProvider
 import app.fuel.location.Coordinates
