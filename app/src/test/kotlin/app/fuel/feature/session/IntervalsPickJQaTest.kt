@@ -16,11 +16,11 @@ import androidx.compose.ui.text.TextLayoutResult
 import app.fuel.R
 import app.fuel.data.model.UserProfile
 import app.fuel.engine.Sport
-import app.fuel.repository.UpcomingError
 import app.fuel.feature.home.UpcomingItem
 import app.fuel.feature.home.UpcomingUi
 import app.fuel.network.intervals.MissingField
 import app.fuel.network.intervals.PlannedWorkout
+import app.fuel.repository.UpcomingError
 import app.fuel.testing.WcagContrast
 import app.fuel.ui.theme.DarkPalette
 import app.fuel.ui.theme.FuelDimens

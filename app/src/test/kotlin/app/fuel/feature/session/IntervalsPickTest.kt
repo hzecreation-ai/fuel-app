@@ -22,12 +22,12 @@ import app.fuel.data.model.SessionStatus
 import app.fuel.data.repository.SessionRepository
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
-import app.fuel.repository.UpcomingError
-import app.fuel.repository.UpcomingWorkoutsRepository
 import app.fuel.network.common.NetworkError
 import app.fuel.network.common.NetworkResult
 import app.fuel.network.intervals.MissingField
 import app.fuel.network.intervals.PlannedWorkout
+import app.fuel.repository.UpcomingError
+import app.fuel.repository.UpcomingWorkoutsRepository
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
