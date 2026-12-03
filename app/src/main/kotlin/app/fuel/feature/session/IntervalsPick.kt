@@ -2,9 +2,6 @@ package app.fuel.feature.session
 
 import androidx.annotation.StringRes
 import app.fuel.R
-import app.fuel.data.model.IntensityMode
-import app.fuel.data.model.SessionOrigin
-import app.fuel.data.model.UserProfile
 import app.fuel.data.secrets.IntervalsAccountRepository
 import app.fuel.network.common.NetworkError
 import app.fuel.network.common.NetworkResult
@@ -14,7 +11,6 @@ import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.repository.PlannedWorkoutSource
 import java.time.Clock
 import java.time.LocalDate
-import java.time.ZoneId
 import kotlinx.coroutines.flow.Flow
 
 /** Source réelle : clé lue dans le coffre au moment de l'appel, jamais gardée dans un état. */

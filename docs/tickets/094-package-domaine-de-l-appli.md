@@ -46,3 +46,28 @@ Branche `feature/094-package-domaine`, partie de `integration/vague3` (develop +
 **Tests modifiés** : imports seulement (aucune assertion changée, aucun test retiré). Ajout : `PackageDependencyGuardTest` (4 tests).
 
 **Résultat de la vérification (03/12/2026, vers 13 h 30)** : `spotlessCheck`, `:app:lintDebug`, `:data`, `:engine`, `:network`, `:app:assembleDebug` verts ; `:app:testDebugUnitTest` : 2 029 tests, 1 échec, `OfflineJourneyTest` (attente du message « météo indisponible », ligne 210), qui échoue **aussi sur `integration/vague3` sans ce ticket** (rejoué dans un worktree séparé) : antérieur au 094, probablement lié à l'heure réelle (champ du 100 / BUG-126-175).
+
+## Revue + QA (03/12/2026)
+**Verdict : validé**, avec un petit correctif QA (imports inutilisés) et des suites à décider (non bloquantes). Détail : `docs/tests.md` §94.
+
+| CA | Vérification | Résultat |
+|---|---|---|
+| CA1 | Services dans `app.fuel.domain` ; imports entre `feature/*` restants relus un par un (27 entrées de `SHARED_DISPLAY`) : affichage seulement | OK |
+| CA2 | `PackageDependencyGuardTest` : mutation (4 imports interdits ajoutés dans le code livré, tous signalés), 7 cas limites ajoutés (`PackageDependencyGuardQaTest` : étoile, alias, nom proche, package voisin, CRLF, référence qualifiée) | OK |
+| CA3 | Diff filtré (sans `package` / `import`) : corps identiques, déclarations sorties à l'identique ; tests : imports seulement. JSON stocké inchangé : aucune classe polymorphe, JSON d'avant relu et réécrit au caractère près (`domain/DomainStorageQaTest`) ; export 017 sans classe de `:app`. `architecture.md` v0.11 cohérent avec le code | OK |
+| CA4 | `PlannedWorkoutSource` dans `repository/` ; `repository/` sans import `feature/` (garde-fou) | OK |
+| CA5 | `HeadlineVerb` dans `ui/` ; `ui/` sans import `feature/` hors coque (`ui/FuelApp.kt`, `ui/navigation/`, exemption nommée) | OK, écart documenté |
+
+**Correctif QA** : 17 imports laissés inutilisés par le déplacement retirés (`UpcomingWorkouts.kt`, `IntervalsPick.kt`, `HomeHeadlineModel.kt`, `ScheduleViewModel.kt`, `NewSessionUiState.kt`) ; ktlint ne les signale pas dans notre configuration.
+
+**Avis sur les hypothèses** (toutes acceptables pour ce ticket ; suites à décider après la fusion du 100, qui modifie les mêmes fichiers) :
+- coque dans `ui/` : racine de composition, exemption étroite ; à terme `app.fuel.navigation` pour que `ui/` reste le kit graphique (architecte) ;
+- `UpcomingUi` / `ui()` / `target()` partagés : présentation commune à deux écrans, règles déjà dans `domain/` ; à terme un package d'affichage commun ;
+- `IntervalsPlannedWorkoutSource` : implémentation de dépôt, à déplacer dans `repository/` (seul `AppContainer` l'utilise) ;
+- `R` dans `domain/` (`ReplanIssue`) : tolérable ; mieux, traduire dans `ReplanPanel` comme `ReplanFailure.messageRes()` déjà.
+
+**Intégration** : `git merge-tree` avec le 100 (4c27d03) suit les renommages (`SessionPrecalculator`, `SessionReplanner`) ; un conflit d'imports dans `app/src/test/kotlin/app/fuel/testing/TestClocks.kt`.
+
+**Build** : `spotlessCheck`, `:app:lintDebug`, `:data`, `:engine`, `:network`, `:app:assembleDebug` verts ; `:app:testDebugUnitTest` 2 039 tests, 4 échecs (`OfflineJourneyTest`, `AccessibilityAuditTest` ×2, `CloseFlowNavTest`) identiques sur 930c4b0 sans le 094 : BUG-183 / BUG-186 (heure réelle), hors ticket. Aucun bug ouvert.
+
+**Reste sur téléphone** : contrôle rapide sans changement attendu (calcul manuel et Intervals.icu, modification, replanification, accueil, composition, profil, séance enregistrée avant la mise à jour).

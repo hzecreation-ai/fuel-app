@@ -7,7 +7,6 @@ import app.fuel.domain.SessionCalculation
 import app.fuel.domain.SessionField
 import app.fuel.domain.SessionForm
 import app.fuel.engine.InputError
-import kotlinx.serialization.Serializable
 
 /** Écran affiché dans le parcours « Nouvelle séance ». */
 enum class SessionStep { FORM, RESULT, DETAIL }

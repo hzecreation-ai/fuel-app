@@ -1,25 +1,16 @@
 package app.fuel.feature.home
 
-import app.fuel.data.model.SessionOrigin
-import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.UserProfile
-import app.fuel.data.repository.SessionRepository
 import app.fuel.domain.SavedIntervalsSession
 import app.fuel.domain.needsInput
 import app.fuel.domain.savedIntervalsSessions
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.repository.UpcomingWorkoutsRepository
-import java.time.Clock
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
 
 /**
  * Séances à venir prêtes à afficher, avec leurs pastilles « Enregistrée », « Terminée » (ticket 045) et « À
