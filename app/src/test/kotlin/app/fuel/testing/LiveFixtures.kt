@@ -8,11 +8,11 @@ import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.PlannedIntake
+import app.fuel.domain.SessionCalculator
+import app.fuel.domain.SessionOutcome
+import app.fuel.domain.SessionRequest
+import app.fuel.domain.toSessionEntity
 import app.fuel.engine.Sport
-import app.fuel.feature.session.SessionCalculator
-import app.fuel.feature.session.SessionOutcome
-import app.fuel.feature.session.SessionRequest
-import app.fuel.feature.session.toSessionEntity
 
 /** Séances et prises de test pour la séance en cours (ticket 015). */
 object LiveFixtures {

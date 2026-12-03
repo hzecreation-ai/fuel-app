@@ -1,6 +1,7 @@
-package app.fuel.feature.fueling
+package app.fuel.domain
 
 import app.fuel.data.db.entity.ProductEntity
+import app.fuel.data.db.entity.SessionDetails
 import app.fuel.data.db.entity.SessionItemEntity
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
@@ -10,7 +11,6 @@ import app.fuel.engine.CompositionParameters
 import app.fuel.engine.composition.FuelItem
 import app.fuel.engine.composition.GaugeStatus
 import app.fuel.engine.composition.PlanLine
-import app.fuel.feature.products.toFuelItem
 import java.math.BigDecimal
 import java.math.RoundingMode
 import kotlin.math.ceil
@@ -185,3 +185,11 @@ object FuelingPlanOps {
 
     private const val EPSILON = 1e-6
 }
+
+/**
+ * Horaires des prises enregistrés : des prises, ou un rythme enregistré pour un plan fait seulement de boissons (aucune
+ * prise : le rythme vaut horaires enregistrés). Partagé avec l'accueil, qui n'affiche « lecture » qu'à cette condition
+ * (ticket 040).
+ */
+fun hasSavedSchedule(details: SessionDetails, lines: List<PlanItem>): Boolean = details.intakes.isNotEmpty() ||
+    (details.session.hydrationRhythmMin != null && lines.all { it.drinkVolumeMl != null })

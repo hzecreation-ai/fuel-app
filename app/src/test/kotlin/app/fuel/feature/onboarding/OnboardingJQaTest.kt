@@ -26,8 +26,8 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import app.fuel.R
+import app.fuel.domain.ProfileForm
 import app.fuel.engine.Sport
-import app.fuel.feature.profile.ProfileForm
 import app.fuel.feature.settings.ProfileContent
 import app.fuel.feature.settings.ProfileUiState
 import app.fuel.ui.theme.DarkPalette

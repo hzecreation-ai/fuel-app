@@ -6,6 +6,7 @@ import app.fuel.data.db.FuelDatabase
 import app.fuel.data.db.createInMemory
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.repository.SessionRepository
+import app.fuel.domain.SessionField
 import app.fuel.engine.InputError
 import app.fuel.engine.Sport
 import app.fuel.testing.MainDispatcherRule

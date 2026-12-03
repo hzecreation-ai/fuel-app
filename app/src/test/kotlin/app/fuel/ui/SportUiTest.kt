@@ -2,7 +2,6 @@ package app.fuel.ui
 
 import app.fuel.R
 import app.fuel.engine.Sport
-import app.fuel.feature.home.HeadlineVerb
 import app.fuel.feature.profile.SPORTS
 import org.junit.Assert.assertEquals
 import org.junit.Test

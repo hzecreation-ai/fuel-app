@@ -4,6 +4,8 @@ import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.db.entity.SessionItemEntity
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
+import app.fuel.domain.FuelingPlanOps
+import app.fuel.domain.PlanItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

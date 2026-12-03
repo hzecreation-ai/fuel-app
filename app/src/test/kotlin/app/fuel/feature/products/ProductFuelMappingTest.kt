@@ -3,6 +3,7 @@ package app.fuel.feature.products
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
+import app.fuel.domain.toFuelItem
 import app.fuel.engine.composition.FuelItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

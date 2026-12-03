@@ -15,11 +15,11 @@ import app.fuel.data.model.ProductIcon
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionStatus
+import app.fuel.domain.PlanItem
 import app.fuel.engine.Sport
 import app.fuel.engine.composition.CompositionTargets
 import app.fuel.feature.fueling.FuelingContent
 import app.fuel.feature.fueling.FuelingUiState
-import app.fuel.feature.fueling.PlanItem
 import app.fuel.feature.products.ProductListContent
 import app.fuel.feature.products.ProductListUiState
 import app.fuel.ui.theme.FuelTheme

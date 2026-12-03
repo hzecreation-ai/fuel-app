@@ -39,6 +39,7 @@ import androidx.compose.ui.text.withLink
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import app.fuel.R
+import app.fuel.domain.ForecastWindow
 import app.fuel.ui.components.DialogButtons
 import app.fuel.ui.components.FuelButton
 import app.fuel.ui.components.FuelButtonSize

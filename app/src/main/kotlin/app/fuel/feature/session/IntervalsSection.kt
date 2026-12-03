@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import app.fuel.R
 import app.fuel.data.model.UserProfile
+import app.fuel.domain.ftpNeeded
 import app.fuel.feature.home.ChevronIcon
 import app.fuel.feature.home.ConnectRow
 import app.fuel.feature.home.IntervalsLogo

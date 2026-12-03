@@ -1,4 +1,4 @@
-package app.fuel.feature.session
+package app.fuel.domain
 
 import androidx.annotation.StringRes
 import app.fuel.R

@@ -6,6 +6,7 @@ import app.fuel.data.model.IntakeKind
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.Stock
 import app.fuel.data.repository.PlannedIntake
+import app.fuel.domain.PlanItem
 import app.fuel.engine.ENGINE_VERSION
 import app.fuel.engine.ScheduleParameters
 import app.fuel.engine.WarningCode

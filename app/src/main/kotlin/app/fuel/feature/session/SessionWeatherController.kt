@@ -1,5 +1,6 @@
 package app.fuel.feature.session
 
+import app.fuel.domain.SessionForm
 import app.fuel.location.CoarseLocationProvider
 import app.fuel.network.common.NetworkResult
 import app.fuel.network.weather.WeatherForecast

@@ -1,5 +1,6 @@
 package app.fuel.feature.fueling
 
+import app.fuel.domain.gaugeDecimals
 import app.fuel.engine.CompositionParameters
 import app.fuel.engine.composition.GaugeStatus
 import app.fuel.engine.composition.Nutrient

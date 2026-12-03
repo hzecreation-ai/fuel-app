@@ -10,12 +10,14 @@ import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.PlanTemplateRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.domain.SavedIntervalsSession
+import app.fuel.domain.SessionPrecalculator
+import app.fuel.domain.ftpNeeded
+import app.fuel.domain.needsInput
+import app.fuel.domain.savedIntervalsSessions
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
-import app.fuel.feature.session.SessionPrecalculator
-import app.fuel.feature.session.ftpNeeded
-import app.fuel.feature.session.needsInput
 import app.fuel.network.intervals.MissingField
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.repository.UpcomingError

@@ -23,6 +23,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import app.fuel.R
 import app.fuel.feature.session.SessionFormat
+import app.fuel.ui.HeadlineVerb
 import app.fuel.ui.theme.FuelTheme
 import app.fuel.ui.theme.LocalFuelPalette
 

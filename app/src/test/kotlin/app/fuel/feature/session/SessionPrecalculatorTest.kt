@@ -7,6 +7,7 @@ import app.fuel.data.db.createInMemory
 import app.fuel.data.model.UserProfile
 import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.SessionRepository
+import app.fuel.domain.SessionPrecalculator
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport

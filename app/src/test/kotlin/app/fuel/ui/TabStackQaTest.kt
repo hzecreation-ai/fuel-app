@@ -16,12 +16,12 @@ import app.fuel.FuelApplication
 import app.fuel.R
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
+import app.fuel.domain.SessionPrecalculator
 import app.fuel.engine.Sport
 import app.fuel.feature.home.waitForHome
-import app.fuel.feature.session.PlannedWorkoutSource
-import app.fuel.feature.session.SessionPrecalculator
 import app.fuel.network.common.NetworkResult
 import app.fuel.network.intervals.PlannedWorkout
+import app.fuel.repository.PlannedWorkoutSource
 import app.fuel.repository.UpcomingWorkoutsRepository
 import app.fuel.testing.LiveFixtures
 import app.fuel.testing.TestClocks

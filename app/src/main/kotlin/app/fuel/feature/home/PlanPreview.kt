@@ -2,8 +2,8 @@ package app.fuel.feature.home
 
 import app.fuel.data.db.entity.SessionItemEntity
 import app.fuel.data.model.ProductSnapshot
-import app.fuel.feature.fueling.FuelingPlanOps
-import app.fuel.feature.fueling.PlanItem
+import app.fuel.domain.FuelingPlanOps
+import app.fuel.domain.PlanItem
 import app.fuel.feature.session.SessionFormat
 import app.fuel.ui.components.NutrientKit
 

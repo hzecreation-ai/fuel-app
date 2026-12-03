@@ -6,6 +6,7 @@ import app.fuel.data.model.IntakePortion
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.Stock
+import app.fuel.domain.PlanItem
 import app.fuel.engine.EngineResult
 import app.fuel.engine.ScheduleParameters
 import app.fuel.engine.composition.PlanLine

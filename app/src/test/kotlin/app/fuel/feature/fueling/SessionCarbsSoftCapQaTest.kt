@@ -34,6 +34,11 @@ import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.PlanTemplateRepository
 import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.domain.SessionCalculation
+import app.fuel.domain.SessionCalculator
+import app.fuel.domain.SessionOutcome
+import app.fuel.domain.SessionRequest
+import app.fuel.domain.toSessionEntity
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.EngineResult
 import app.fuel.engine.Sport
@@ -43,13 +48,8 @@ import app.fuel.engine.composition.FuelItem
 import app.fuel.engine.composition.PlanComposer
 import app.fuel.engine.composition.PlanEvaluation
 import app.fuel.engine.composition.PlanLine
-import app.fuel.feature.session.SessionCalculation
-import app.fuel.feature.session.SessionCalculator
-import app.fuel.feature.session.SessionOutcome
-import app.fuel.feature.session.SessionRequest
 import app.fuel.feature.session.cappedAtSoftCapText
 import app.fuel.feature.session.planWarningText
-import app.fuel.feature.session.toSessionEntity
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.waitFor

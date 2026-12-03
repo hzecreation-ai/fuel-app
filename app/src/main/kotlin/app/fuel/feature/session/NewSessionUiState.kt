@@ -1,15 +1,16 @@
 package app.fuel.feature.session
 
 import app.fuel.data.model.UserProfile
+import app.fuel.domain.EditUnavailable
+import app.fuel.domain.SavedSessionRecord
+import app.fuel.domain.SessionCalculation
+import app.fuel.domain.SessionField
+import app.fuel.domain.SessionForm
 import app.fuel.engine.InputError
 import kotlinx.serialization.Serializable
 
 /** Écran affiché dans le parcours « Nouvelle séance ». */
 enum class SessionStep { FORM, RESULT, DETAIL }
-
-/** Séance déjà enregistrée depuis ce parcours (BUG-014) : ce qui a été enregistré, et sous quel identifiant. */
-@Serializable
-data class SavedSessionRecord(val id: Long, val request: SessionRequest, val startAtMillis: Long)
 
 /** État du bouton d'enregistrement du résultat affiché. */
 enum class SaveStatus {
@@ -22,9 +23,6 @@ enum class SaveStatus {
     /** Une séance a été enregistrée, puis la saisie a changé : « Mettre à jour la séance » (même identifiant). */
     CHANGED
 }
-
-/** Séance à modifier introuvable ou en lecture seule (ticket 023, CA4). */
-enum class EditUnavailable { NOT_FOUND, READ_ONLY }
 
 /**
  * Modification d'une séance enregistrée (ticket 023).

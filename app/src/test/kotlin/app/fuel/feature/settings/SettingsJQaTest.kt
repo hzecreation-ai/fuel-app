@@ -31,8 +31,8 @@ import app.fuel.R
 import app.fuel.data.secrets.IntervalsAccountRepository
 import app.fuel.data.secrets.IntervalsCredentials
 import app.fuel.data.secrets.SecretStore
+import app.fuel.domain.ProfileForm
 import app.fuel.engine.Sport
-import app.fuel.feature.profile.ProfileForm
 import app.fuel.feature.session.IntervalsError
 import app.fuel.network.common.NetworkError
 import app.fuel.reminders.ReminderScheduler

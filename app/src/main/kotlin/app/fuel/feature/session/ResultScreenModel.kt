@@ -1,5 +1,6 @@
 package app.fuel.feature.session
 
+import app.fuel.domain.blocksAveragePowerWatts
 import app.fuel.engine.CalcStep
 import app.fuel.engine.StepId
 import app.fuel.engine.WarningCode

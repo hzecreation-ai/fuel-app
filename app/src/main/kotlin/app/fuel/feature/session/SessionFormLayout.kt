@@ -1,6 +1,8 @@
 package app.fuel.feature.session
 
 import app.fuel.data.model.IntensityMode
+import app.fuel.domain.SessionField
+import app.fuel.domain.SessionForm
 import app.fuel.engine.InputError
 
 /**

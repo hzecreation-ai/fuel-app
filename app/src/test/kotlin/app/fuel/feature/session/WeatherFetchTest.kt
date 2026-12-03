@@ -13,6 +13,8 @@ import app.fuel.data.db.FuelDatabase
 import app.fuel.data.db.createInMemory
 import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.SessionRepository
+import app.fuel.domain.StartDay
+import app.fuel.domain.editable
 import app.fuel.engine.Sport
 import app.fuel.location.CoarseLocationProvider
 import app.fuel.location.Coordinates

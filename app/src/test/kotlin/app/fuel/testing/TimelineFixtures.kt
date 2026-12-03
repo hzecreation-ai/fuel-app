@@ -7,11 +7,11 @@ import app.fuel.data.model.ProductIcon
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionStatus
+import app.fuel.domain.PlanItem
 import app.fuel.engine.EngineResult
 import app.fuel.engine.Sport
 import app.fuel.engine.schedule.HydrationRhythm
 import app.fuel.engine.schedule.IntakeScheduler
-import app.fuel.feature.fueling.PlanItem
 import app.fuel.feature.fueling.ScheduleUiState
 import java.time.LocalDateTime
 import java.time.ZoneId

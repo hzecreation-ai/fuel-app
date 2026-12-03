@@ -12,6 +12,9 @@ import app.fuel.data.model.PersistenceJson
 import app.fuel.data.repository.PlanTemplateRepository
 import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.domain.FuelingPlanOps
+import app.fuel.domain.PlanItem
+import app.fuel.domain.storedParameters
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.EngineResult
 import app.fuel.engine.InputError
@@ -20,7 +23,6 @@ import app.fuel.engine.composition.CompositionTargets
 import app.fuel.engine.composition.PlanComposer
 import app.fuel.engine.composition.PlanEvaluation
 import app.fuel.engine.composition.ProposalIssue
-import app.fuel.feature.session.storedParameters
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

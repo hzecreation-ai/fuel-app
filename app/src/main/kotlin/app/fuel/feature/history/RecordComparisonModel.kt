@@ -1,9 +1,9 @@
 package app.fuel.feature.history
 
 import app.fuel.data.db.entity.SessionEntity
+import app.fuel.domain.storedParameters
 import app.fuel.engine.CompositionParameters
 import app.fuel.engine.composition.Nutrient
-import app.fuel.feature.session.storedParameters
 import app.fuel.ui.components.GaugeState
 import java.math.BigDecimal
 import java.math.RoundingMode
