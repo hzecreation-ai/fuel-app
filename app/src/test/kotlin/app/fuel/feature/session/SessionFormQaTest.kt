@@ -41,6 +41,7 @@ import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.WcagContrast
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.newSessionViewModel
 import app.fuel.testing.waitFor
 import app.fuel.ui.theme.DarkPalette
 import app.fuel.ui.theme.FuelTheme
@@ -109,7 +110,7 @@ class SessionFormQaTest {
 
     private fun newViewModel(savedState: SavedStateHandle = SavedStateHandle(), editSessionId: Long? = null) =
         viewModels.track(
-            NewSessionViewModel(profiles, sessions, clock, savedState = savedState, editSessionId = editSessionId)
+            newSessionViewModel(profiles, sessions, clock, savedState = savedState, editSessionId = editSessionId)
         )
 
     private fun savedSession(): Long {

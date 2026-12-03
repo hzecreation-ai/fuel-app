@@ -28,6 +28,7 @@ import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.newSessionViewModel
 import app.fuel.testing.openIntervalsList
 import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
@@ -118,7 +119,7 @@ class IntervalsPickQaTest {
     }
 
     private fun viewModel() = viewModels.track(
-        NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle(), upcomingWorkouts = upcoming)
+        newSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle(), upcomingWorkouts = upcoming)
     )
 
     private fun SemanticsNodeInteraction.description(): String =

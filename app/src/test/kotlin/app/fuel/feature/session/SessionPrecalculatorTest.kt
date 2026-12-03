@@ -21,6 +21,7 @@ import app.fuel.network.weather.WeatherProvider
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.newSessionViewModel
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
@@ -210,7 +211,7 @@ class SessionPrecalculatorTest {
         precompute(ride)
         val hanging = FakeLocation(hang = true)
         val vm = viewModels.track(
-            NewSessionViewModel(
+            newSessionViewModel(
                 profiles,
                 sessions,
                 clock,
@@ -238,7 +239,7 @@ class SessionPrecalculatorTest {
     @Test
     fun `without precomputation the on-demand calculation still runs`() {
         val vm = viewModels.track(
-            NewSessionViewModel(
+            newSessionViewModel(
                 profiles,
                 sessions,
                 clock,

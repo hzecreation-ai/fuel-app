@@ -56,6 +56,7 @@ import app.fuel.testing.MockIntervals
 import app.fuel.testing.TestClocks
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.newSessionViewModel
 import app.fuel.testing.waitFor
 import app.fuel.testing.waitForText
 import app.fuel.ui.theme.FuelTheme
@@ -184,7 +185,7 @@ class OfflineJourneyTest {
         // 1. Calcul (Nouvelle séance) : météo et séances Intervals.icu indisponibles, message clair, saisie manuelle.
         val upcoming = UpcomingWorkoutsRepository(intervals.source, minIntervalMillis = 0)
         val newSession = viewModels.track(
-            NewSessionViewModel(
+            newSessionViewModel(
                 profiles,
                 sessions,
                 clock,

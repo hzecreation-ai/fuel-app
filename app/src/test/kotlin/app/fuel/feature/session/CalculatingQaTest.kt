@@ -36,10 +36,13 @@ import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.network.weather.WeatherForecast
 import app.fuel.network.weather.WeatherProvider
 import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.NoLocationPermission
+import app.fuel.testing.UnusedWeatherProvider
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.assertHoldsFor
 import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.newSessionViewModel
 import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import java.time.Clock
@@ -146,13 +149,13 @@ class CalculatingQaTest {
         intervalsWorkout: PlannedWorkout? = null,
         withWeather: Boolean = true
     ) = viewModels.track(
-        NewSessionViewModel(
+        newSessionViewModel(
             profiles,
             sessions,
             clock,
             savedState = SavedStateHandle(),
-            weatherProvider = weather.takeIf { withWeather },
-            locationProvider = Here.takeIf { withWeather },
+            weatherProvider = if (withWeather) weather else UnusedWeatherProvider,
+            locationProvider = if (withWeather) Here else NoLocationPermission,
             editSessionId = editSessionId,
             intervalsWorkout = intervalsWorkout
         )

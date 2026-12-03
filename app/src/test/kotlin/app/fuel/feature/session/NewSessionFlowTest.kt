@@ -22,6 +22,7 @@ import app.fuel.engine.Sport
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.newSessionViewModel
 import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import java.time.Clock
@@ -75,7 +76,7 @@ class NewSessionFlowTest {
     @Test
     fun `cycling with FTP 210 W, 1 h 25 at IF 0,70 gives 35 g per hour and is saved as planned`() {
         val viewModel = viewModels.track(
-            NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle())
+            newSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle())
         )
         composeRule.setContent { FuelTheme { NewSessionRoute(viewModel, onExit = {}) } }
 
@@ -110,7 +111,7 @@ class NewSessionFlowTest {
     @Test
     fun `missing fields and engine errors are shown on the form`() {
         val viewModel = viewModels.track(
-            NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle())
+            newSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle())
         )
         composeRule.setContent { FuelTheme { NewSessionRoute(viewModel, onExit = {}) } }
 
@@ -132,7 +133,7 @@ class NewSessionFlowTest {
     @Test
     fun `heat shows a warning on the result`() {
         val viewModel = viewModels.track(
-            NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle())
+            newSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle())
         )
         composeRule.setContent { FuelTheme { NewSessionRoute(viewModel, onExit = {}) } }
         viewModel.edit { it.copy(durationHoursText = "2", intensityFactorText = "0,65", temperatureText = "33") }

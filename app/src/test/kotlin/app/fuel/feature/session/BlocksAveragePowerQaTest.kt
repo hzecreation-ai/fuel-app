@@ -22,6 +22,7 @@ import app.fuel.testing.MockIntervals.Companion.json
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.newSessionViewModel
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
@@ -183,7 +184,7 @@ class BlocksAveragePowerQaTest {
     )
 
     private fun viewModel(workout: PlannedWorkout) = viewModels.track(
-        NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle(), intervalsWorkout = workout)
+        newSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle(), intervalsWorkout = workout)
     )
 
     @Test
