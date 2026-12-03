@@ -1,8 +1,7 @@
 package app.fuel.network.intervals
 
-import app.fuel.data.model.Sport
-import app.fuel.data.secrets.IntervalsCredentials
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.Sport
 import app.fuel.network.common.HttpClientFactory
 import app.fuel.network.common.NetworkError
 import app.fuel.network.common.NetworkResult
@@ -33,7 +32,8 @@ import org.junit.Test
  * n'est utilisée.
  */
 class IntervalsClientTest {
-    private val credentials = IntervalsCredentials("0", "testkey123456")
+    private val athleteId = "0"
+    private val apiKey = "testkey123456"
     private val today = LocalDate.parse("2026-11-26")
     private val requests = mutableListOf<HttpRequestData>()
 
@@ -55,7 +55,7 @@ class IntervalsClientTest {
     private fun MockRequestHandleScope.json(body: String, status: HttpStatusCode = HttpStatusCode.OK) =
         respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
 
-    private suspend fun IntervalsClient.week() = plannedWorkouts(credentials, today, today.plusDays(6))
+    private suspend fun IntervalsClient.week() = plannedWorkouts(athleteId, apiKey, today, today.plusDays(6))
 
     @Test
     fun `request uses basic auth API_KEY, the 7-day window, categories and fields`() = runTest {
@@ -139,7 +139,7 @@ class IntervalsClientTest {
 
     @Test
     fun `test connection asks a single event`() = runTest {
-        val result = client { json(fixture("events_empty.json")) }.testConnection(credentials, today)
+        val result = client { json(fixture("events_empty.json")) }.testConnection(athleteId, apiKey, today)
 
         assertEquals(NetworkResult.Success(Unit), result)
         assertEquals("1", requests.single().url.parameters["limit"])
@@ -192,18 +192,27 @@ class IntervalsClientTest {
 
         assertEquals(
             NetworkResult.Failure(NetworkError.InvalidRequest),
-            client.plannedWorkouts(IntervalsCredentials("../admin", "testkey123456"), today, today)
+            client.plannedWorkouts("../admin", "testkey123456", today, today)
         )
         assertEquals(
             NetworkResult.Failure(NetworkError.InvalidRequest),
-            client.plannedWorkouts(IntervalsCredentials("0", "short"), today, today)
+            client.plannedWorkouts("0", "short", today, today)
         )
         assertTrue(requests.isEmpty())
     }
 
     @Test
+    fun `athlete id and key rules (moved from data, ticket 083)`() {
+        assertTrue(IntervalsClient.isValidAthleteId("i123456"))
+        assertTrue(IntervalsClient.isValidAthleteId("0"))
+        assertFalse(IntervalsClient.isValidAthleteId("../admin"))
+        assertFalse(IntervalsClient.isValidApiKey("short"))
+        assertFalse(IntervalsClient.isValidApiKey("with space inside"))
+    }
+
+    @Test
     fun `athlete id with i prefix is used in the path`() = runTest {
-        client { json("[]") }.plannedWorkouts(IntervalsCredentials("i123456", "testkey123456"), today, today)
+        client { json("[]") }.plannedWorkouts("i123456", "testkey123456", today, today)
 
         assertEquals("/api/v1/athlete/i123456/events", requests.single().url.encodedPath)
     }

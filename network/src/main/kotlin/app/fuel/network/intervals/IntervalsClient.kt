@@ -1,6 +1,5 @@
 package app.fuel.network.intervals
 
-import app.fuel.data.secrets.IntervalsCredentials
 import app.fuel.network.common.HttpClientFactory
 import app.fuel.network.common.NetworkError
 import app.fuel.network.common.NetworkResult
@@ -21,15 +20,17 @@ import kotlinx.serialization.json.jsonArray
  * réponse = tableau d'`Event` ; `fields` ne renvoie que les champs listés, sans valeurs nulles.
  *
  * La clé ne sort de ce client que dans l'en-tête `Authorization` : aucun journal HTTP n'est installé, les erreurs
- * sont typées sans texte de réponse, et [IntervalsCredentials.toString] la masque (ENF-5).
+ * sont typées sans texte de réponse (ENF-5). Les identifiants sont passés en paramètres (ticket 083 : `:network` ne
+ * dépend plus de `:data`, où le coffre les garde).
  */
 class IntervalsClient(private val httpClient: HttpClient, private val baseUrl: String = BASE_URL) {
     /** Séances planifiées (entraînements et courses A/B/C) entre [oldest] et [newest] inclus. */
     suspend fun plannedWorkouts(
-        credentials: IntervalsCredentials,
+        athleteId: String,
+        apiKey: String,
         oldest: LocalDate,
         newest: LocalDate
-    ): NetworkResult<List<PlannedWorkout>> = events(credentials, oldest, newest, limit = null) { events ->
+    ): NetworkResult<List<PlannedWorkout>> = events(athleteId, apiKey, oldest, newest, limit = null) { events ->
         events.filter { it.category in CATEGORIES }
             .map(PlannedWorkoutMapper::map)
             .filter { it.id.isNotEmpty() }
@@ -37,26 +38,25 @@ class IntervalsClient(private val httpClient: HttpClient, private val baseUrl: S
     }
 
     /** « Tester la connexion » : même requête, limitée à un événement (valide la clé et l'identifiant athlète). */
-    suspend fun testConnection(credentials: IntervalsCredentials, today: LocalDate): NetworkResult<Unit> =
-        events(credentials, today, today, limit = 1) { }
+    suspend fun testConnection(athleteId: String, apiKey: String, today: LocalDate): NetworkResult<Unit> =
+        events(athleteId, apiKey, today, today, limit = 1) { }
 
     private suspend fun <T> events(
-        credentials: IntervalsCredentials,
+        athleteId: String,
+        apiKey: String,
         oldest: LocalDate,
         newest: LocalDate,
         limit: Int?,
         transform: (List<EventDto>) -> T
     ): NetworkResult<T> {
-        val athleteId = credentials.athleteId.trim()
-        if (!IntervalsCredentials.isValidAthleteId(athleteId) ||
-            !IntervalsCredentials.isValidApiKey(credentials.apiKey)
-        ) {
+        val athlete = athleteId.trim()
+        if (!isValidAthleteId(athlete) || !isValidApiKey(apiKey)) {
             return NetworkResult.Failure(NetworkError.InvalidRequest)
         }
         return httpClient.safeGet(
-            url = "$baseUrl/api/v1/athlete/$athleteId/events",
+            url = "$baseUrl/api/v1/athlete/$athlete/events",
             block = {
-                header(HttpHeaders.Authorization, basicAuth(credentials.apiKey.trim()))
+                header(HttpHeaders.Authorization, basicAuth(apiKey.trim()))
                 parameter("oldest", oldest.toString())
                 parameter("newest", newest.toString())
                 parameter("category", CATEGORIES.joinToString(","))
@@ -91,6 +91,18 @@ class IntervalsClient(private val httpClient: HttpClient, private val baseUrl: S
 
         /** Nombre de jours affichés : aujourd'hui + 6 (INT-1 CA2). */
         const val DAYS = 7L
+
+        private val ATHLETE_ID = Regex("^(0|i?[0-9]{1,12})$")
+
+        /**
+         * Identifiant d'athlète : `0` (l'athlète de la clé) ou l'identifiant affiché dans Intervals.icu (ex.
+         * `i123456`). Rien d'autre n'entre dans le chemin de l'URL.
+         */
+        fun isValidAthleteId(text: String): Boolean = ATHLETE_ID.matches(text.trim())
+
+        /** Clé API : caractères imprimables sans espace, longueur raisonnable. */
+        fun isValidApiKey(text: String): Boolean =
+            text.trim().length in 8..200 && text.trim().none { it.isWhitespace() }
 
         private fun basicAuth(apiKey: String): String =
             "Basic " + Base64.getEncoder().encodeToString("API_KEY:$apiKey".toByteArray(Charsets.UTF_8))

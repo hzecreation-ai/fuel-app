@@ -21,6 +21,10 @@ import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.ProductType
 import app.fuel.feature.home.HomeTestTags
 import app.fuel.feature.home.waitForHome
+import app.fuel.testing.assertHoldsFor
+import app.fuel.testing.awaitCondition
+import app.fuel.testing.waitForNoText
+import app.fuel.testing.waitForText
 import app.fuel.ui.theme.FuelTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -60,30 +64,22 @@ class ProductDuplicateNavigationTest {
         runBlocking { products.add(ProductEntity(name = PRODUCT, type = ProductType.GEL, carbsG = 25.0)) }
     }
 
-    private fun waitUntil(condition: () -> Boolean) = composeRule.waitUntil(timeoutMillis = 10_000, condition)
-
-    private fun waitForText(value: String) =
-        waitUntil { composeRule.onAllNodesWithText(value).fetchSemanticsNodes().isNotEmpty() }
-
-    private fun waitForNoText(value: String) =
-        waitUntil { composeRule.onAllNodesWithText(value).fetchSemanticsNodes().isEmpty() }
-
     private fun ownProductNames() = runBlocking { products.products.first().filter { !it.isBuiltIn }.map { it.name } }
 
     private fun tab(id: Int) = composeRule.onNode(hasText(text(id)) and isSelectable())
 
     private fun showProducts() {
         tab(R.string.tab_products).performClick()
-        waitForText(PRODUCT)
+        composeRule.waitForText(PRODUCT)
     }
 
     /** Produits → produit personnel → « Dupliquer » : l'éditeur passe en création de la copie. */
     private fun openAndDuplicate() {
         showProducts()
         composeRule.onNodeWithText(PRODUCT).performScrollTo().performClick()
-        waitForText(text(R.string.product_edit_title))
+        composeRule.waitForText(text(R.string.product_edit_title))
         composeRule.onNodeWithText(text(R.string.product_duplicate)).performScrollTo().performClick()
-        waitForText(text(R.string.product_copy_title, PRODUCT))
+        composeRule.waitForText(text(R.string.product_copy_title, PRODUCT))
     }
 
     /** « Créer le produit » : la copie est enregistrée et l'éditeur se ferme sur la liste. */
@@ -91,8 +87,8 @@ class ProductDuplicateNavigationTest {
         composeRule.onNodeWithText(text(R.string.product_create)).performClick()
         // Ticket 052 : la copie part sans stock ⇒ rappel, « Continuer » enregistre.
         composeRule.onNodeWithText(text(R.string.product_stock_reminder_continue)).performClick()
-        waitForText(text(R.string.products_intro))
-        waitForNoText(text(R.string.product_copy_title, PRODUCT))
+        composeRule.waitForText(text(R.string.products_intro))
+        composeRule.waitForNoText(text(R.string.product_copy_title, PRODUCT))
         assertEquals(listOf(PRODUCT, copyName).sorted(), ownProductNames().sorted())
     }
 
@@ -135,14 +131,14 @@ class ProductDuplicateNavigationTest {
 
         // Copie non modifiée : simple consultation, pas de confirmation (ticket 027).
         back()
-        waitForNoText(text(R.string.product_copy_title, PRODUCT))
-        waitForText(text(R.string.products_intro))
+        composeRule.waitForNoText(text(R.string.product_copy_title, PRODUCT))
+        composeRule.waitForText(text(R.string.products_intro))
         assertEquals(listOf(PRODUCT), ownProductNames())
 
         tab(R.string.tab_home).performClick()
         assertHome()
         tab(R.string.tab_products).performClick()
-        waitForText(text(R.string.products_intro))
+        composeRule.waitForText(text(R.string.products_intro))
         composeRule.onNodeWithText(text(R.string.product_copy_title, PRODUCT)).assertDoesNotExist()
         tab(R.string.tab_home).performClick()
         assertHome()
@@ -163,7 +159,7 @@ class ProductDuplicateNavigationTest {
 
         composeRule.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
         composeRule.onNodeWithText(text(R.string.product_unsaved_discard)).performClick()
-        waitForText(text(R.string.products_intro))
+        composeRule.waitForText(text(R.string.products_intro))
         assertEquals(listOf(PRODUCT), ownProductNames())
 
         tab(R.string.tab_home).performClick()
@@ -181,10 +177,10 @@ class ProductDuplicateNavigationTest {
         // La copie, puis l'original : ouverts puis fermés par la flèche de retour, sans modification.
         listOf(copyName, PRODUCT).forEach { name ->
             composeRule.onNodeWithText(name).performScrollTo().performClick()
-            waitForText(text(R.string.product_edit_title))
+            composeRule.waitForText(text(R.string.product_edit_title))
             assertNoTabBar()
             composeRule.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
-            waitForNoText(text(R.string.product_edit_title))
+            composeRule.waitForNoText(text(R.string.product_edit_title))
         }
 
         tab(R.string.tab_home).performClick()
@@ -198,9 +194,9 @@ class ProductDuplicateNavigationTest {
         saveCopy()
 
         tab(R.string.tab_history).performClick()
-        waitForText(text(R.string.history_j_empty))
+        composeRule.waitForText(text(R.string.history_j_empty))
         tab(R.string.tab_settings).performClick()
-        waitForText(text(R.string.settings_profile))
+        composeRule.waitForText(text(R.string.settings_profile))
         tab(R.string.tab_home).performClick()
         assertHome()
     }
@@ -213,7 +209,7 @@ class ProductDuplicateNavigationTest {
 
         // Changement de configuration : composition recréée depuis l'état sauvegardé, ViewModels conservés.
         tester.emulateSavedInstanceStateRestore()
-        waitForText(text(R.string.product_copy_title, PRODUCT))
+        composeRule.waitForText(text(R.string.product_copy_title, PRODUCT))
         assertNoTabBar()
         saveCopy()
 
@@ -229,12 +225,12 @@ class ProductDuplicateNavigationTest {
         composeRule.onNodeWithText(text(R.string.product_name)).performScrollTo().performTextInput("X")
 
         tester.emulateSavedInstanceStateRestore()
-        waitForText(text(R.string.product_copy_title, PRODUCT))
+        composeRule.waitForText(text(R.string.product_copy_title, PRODUCT))
 
         back()
         composeRule.onNodeWithText(text(R.string.product_unsaved_title)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.product_unsaved_discard)).performClick()
-        waitForText(text(R.string.products_intro))
+        composeRule.waitForText(text(R.string.products_intro))
         tab(R.string.tab_home).performClick()
         assertHome()
     }
@@ -247,7 +243,7 @@ class ProductDuplicateNavigationTest {
         saveCopy()
 
         tester.emulateSavedInstanceStateRestore()
-        waitForText(text(R.string.products_intro))
+        composeRule.waitForText(text(R.string.products_intro))
 
         tab(R.string.tab_home).performClick()
         assertHome()
@@ -284,29 +280,24 @@ class ProductDuplicateNavigationTest {
         openAndDuplicate()
 
         composeRule.onNodeWithText(text(R.string.product_create)).performClick()
-        waitForText(text(R.string.product_stock_reminder_text))
+        composeRule.waitForText(text(R.string.product_stock_reminder_text))
         composeRule.mainClock.autoAdvance = false
         composeRule.onNodeWithText(text(R.string.product_stock_reminder_continue)).performClick()
         composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
-        val deadline = System.currentTimeMillis() + 10_000
-        while (ownProductNames().size < 2) {
-            check(System.currentTimeMillis() < deadline) { "copie non enregistrée" }
-            composeRule.mainClock.advanceTimeByFrame()
-            Thread.sleep(5)
-        }
-        repeat(10) {
-            composeRule.mainClock.advanceTimeByFrame()
-            Thread.sleep(5)
-        }
+        // Image par image (horloge de Compose arrêtée) : la copie s'enregistre, puis la fin de l'enregistrement a
+        // 50 ms pour revenir sur le fil principal sans créer de seconde copie.
+        val nextFrame = { composeRule.mainClock.advanceTimeByFrame() }
+        awaitCondition("copie enregistrée", between = nextFrame) { ownProductNames().size >= 2 }
+        assertHoldsFor("une seule copie", durationMillis = 50, between = nextFrame) { ownProductNames().size == 2 }
         composeRule.mainClock.autoAdvance = true
         composeRule.waitForIdle()
 
-        waitForText(copyName)
+        composeRule.waitForText(copyName)
         tab(R.string.tab_products).assertIsSelected()
         tab(R.string.tab_home).performClick()
         assertHome()
         tab(R.string.tab_products).performClick()
-        waitForText(copyName)
+        composeRule.waitForText(copyName)
         tab(R.string.tab_home).performClick()
         assertHome()
     }

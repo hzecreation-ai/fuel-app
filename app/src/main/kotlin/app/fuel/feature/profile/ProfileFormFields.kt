@@ -1,6 +1,5 @@
 package app.fuel.feature.profile
 
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,8 +23,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.fuel.R
-import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
+import app.fuel.engine.Sport
 import app.fuel.engine.SweatProfile
 import app.fuel.feature.session.SessionFormat
 import app.fuel.ui.components.ChoiceGroup
@@ -33,6 +32,8 @@ import app.fuel.ui.components.ChoiceGroupVariant
 import app.fuel.ui.components.ChoiceOption
 import app.fuel.ui.components.FuelNumberField
 import app.fuel.ui.components.SectionHeader
+import app.fuel.ui.iconRes
+import app.fuel.ui.labelRes
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.LocalFuelPalette
 
@@ -41,23 +42,8 @@ import app.fuel.ui.theme.LocalFuelPalette
 // conservée), FTP et poids en `FuelNumberField` (erreur sous le champ : contour + icône + phrase). Cibles ≥ 48 dp
 // (56 pour les tuiles à icône et les cases à cocher).
 
-/** Sports proposés au MVP (le triathlon arrive en V2). */
-val SPORTS: List<Sport> = listOf(Sport.CYCLING, Sport.RUNNING, Sport.TRAIL)
-
-@StringRes
-fun Sport.labelRes(): Int = when (this) {
-    Sport.CYCLING -> R.string.sport_cycling
-    Sport.RUNNING -> R.string.sport_running
-    Sport.TRAIL -> R.string.sport_trail
-}
-
-/** Pictogramme du sport sur sa tuile (mêmes dessins que les vignettes de l'accueil, ticket 026). */
-@DrawableRes
-private fun Sport.tileIcon(): Int = when (this) {
-    Sport.CYCLING -> R.drawable.ic_sport_cycling
-    Sport.RUNNING -> R.drawable.ic_sport_running
-    Sport.TRAIL -> R.drawable.ic_sport_trail
-}
+/** Sports proposés (onboarding, profil, saisie) : tout le catalogue, dans son ordre (ticket 083). */
+val SPORTS: List<Sport> = Sport.entries
 
 /**
  * Sport principal en grandes tuiles (ticket 077, §3.1) : `ChoiceGroup` à icône, choix en couleur d'action pleine
@@ -67,7 +53,7 @@ private fun Sport.tileIcon(): Int = when (this) {
 fun MainSportSection(selected: Sport?, onSelect: (Sport) -> Unit) {
     SectionHeader(R.string.profile_main_sport)
     ChoiceGroup(
-        options = SPORTS.map { ChoiceOption(it, stringResource(it.labelRes()), icon = it.tileIcon()) },
+        options = SPORTS.map { ChoiceOption(it, stringResource(it.labelRes()), icon = it.iconRes()) },
         selected = selected,
         onSelect = onSelect,
         variant = ChoiceGroupVariant.Prominent

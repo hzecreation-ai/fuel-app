@@ -12,11 +12,12 @@ import app.fuel.data.backup.ParsedBackup
 import app.fuel.data.db.BuiltInProducts
 import app.fuel.data.db.FuelDatabase
 import app.fuel.data.db.createInMemory
-import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
+import app.fuel.engine.Sport
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.MemorySecretStore
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
 import java.io.IOException
 import java.time.ZoneId
@@ -120,13 +121,7 @@ class DataSettingsViewModelTest {
     private fun exported(): String = runBlocking { backup.export() }
 
     /** Attend la fin de l'opération lancée (lecture Room sur ses propres fils). */
-    private fun settle() {
-        val deadline = System.currentTimeMillis() + 5_000
-        while (viewModel.ui.value.busy != null) {
-            check(System.currentTimeMillis() < deadline) { "opération toujours en cours" }
-            Thread.sleep(2)
-        }
-    }
+    private fun settle() = awaitCondition("opération terminée") { viewModel.ui.value.busy == null }
 
     @Test
     fun `the suggested file name carries the date`() {

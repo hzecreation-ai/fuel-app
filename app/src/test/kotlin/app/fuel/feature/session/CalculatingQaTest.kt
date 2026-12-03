@@ -21,13 +21,13 @@ import app.fuel.data.model.IntakeKind
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionOrigin
-import app.fuel.data.model.Sport
 import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.PlannedIntake
 import app.fuel.data.repository.PlannedItem
 import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.Sport
 import app.fuel.engine.SweatProfile
 import app.fuel.location.CoarseLocationProvider
 import app.fuel.location.Coordinates
@@ -37,7 +37,10 @@ import app.fuel.network.weather.WeatherForecast
 import app.fuel.network.weather.WeatherProvider
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.assertHoldsFor
+import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import java.time.Clock
 import java.time.Instant
@@ -138,14 +141,6 @@ class CalculatingQaTest {
         db.close()
     }
 
-    private fun waitFor(condition: () -> Boolean) {
-        repeat(500) {
-            if (condition()) return
-            Thread.sleep(10)
-        }
-        error("condition non atteinte")
-    }
-
     private fun newViewModel(
         editSessionId: Long? = null,
         intervalsWorkout: PlannedWorkout? = null,
@@ -204,7 +199,7 @@ class CalculatingQaTest {
 
     /** Durée passée à 3 h, puis « Récupérer la météo » retenue et « Calculer » : écran bloqué. */
     private fun NewSessionViewModel.calculateEditedWhileForecastLoads(): CompletableDeferred<Unit> {
-        waitFor { state.value.form != null }
+        awaitCondition { state.value.form != null }
         edit { it.copy(durationHoursText = "3", durationMinutesText = "0") }
         val gate = CompletableDeferred<Unit>()
         weather.gate = gate
@@ -223,7 +218,9 @@ class CalculatingQaTest {
 
         assertFalse("retour : écran quitté", vm.back())
         gate.complete(Unit)
-        Thread.sleep(100)
+        assertHoldsFor("aucun résultat après l'annulation") {
+            !vm.state.value.calculating && vm.state.value.calculation == null
+        }
 
         assertFalse(vm.state.value.calculating)
         assertNull("aucun résultat après l'annulation", vm.state.value.calculation)
@@ -243,17 +240,17 @@ class CalculatingQaTest {
         assertFalse(vm.state.value.edit.confirmDelete)
 
         gate.complete(Unit)
-        waitFor { vm.state.value.step == SessionStep.RESULT }
+        awaitCondition { vm.state.value.step == SessionStep.RESULT }
         assertFalse(vm.state.value.calculating)
         val calculation = requireNotNull(vm.state.value.calculation)
         assertEquals(180.0, calculation.durationMinutes, 1e-9)
         assertEquals("prévision attendue puis utilisée", 24.0, calculation.request.temperatureCelsius!!, 1e-9)
 
         vm.save()
-        waitFor { vm.state.value.edit.confirmScheduleReset }
+        awaitCondition { vm.state.value.edit.confirmScheduleReset }
         assertEquals("horaires intacts avant confirmation", 2, details(id).intakes.size)
         vm.confirmScheduleReset()
-        waitFor { vm.state.value.saveStatus == SaveStatus.SAVED }
+        awaitCondition { vm.state.value.saveStatus == SaveStatus.SAVED }
         assertTrue(details(id).intakes.isEmpty())
         assertEquals(1, runBlocking { sessions.sessions().first() }.size)
     }
@@ -278,17 +275,16 @@ class CalculatingQaTest {
         assertFalse(vm.back())
         // Nouveau calcul aussitôt (même ViewModel) : la fin du calcul annulé ne doit pas le débloquer.
         vm.calculate()
-        Thread.sleep(100)
-        assertTrue("nouveau calcul toujours bloqué", vm.state.value.calculating)
+        assertHoldsFor("nouveau calcul toujours bloqué") { vm.state.value.calculating }
         first.complete(Unit)
-        waitFor { vm.state.value.step == SessionStep.RESULT }
+        awaitCondition { vm.state.value.step == SessionStep.RESULT }
         assertFalse(vm.state.value.calculating)
     }
 
     @Test
     fun `intervals workout picked from the list locks the screen while its forecast loads (CA4)`() {
         val vm = newViewModel()
-        waitFor { vm.state.value.form != null }
+        awaitCondition { vm.state.value.form != null }
         val gate = CompletableDeferred<Unit>()
         weather.gate = gate
         // Choix dans la liste : la météo du départ est récupérée aussitôt (position autorisée), retenue ici.
@@ -301,7 +297,7 @@ class CalculatingQaTest {
         assertEquals("saisie ignorée", "2", vm.state.value.form!!.durationHoursText)
 
         gate.complete(Unit)
-        waitFor { vm.state.value.step == SessionStep.RESULT }
+        awaitCondition { vm.state.value.step == SessionStep.RESULT }
         assertFalse(vm.state.value.calculating)
         assertEquals(SessionOrigin.INTERVALS, vm.state.value.form!!.origin.origin)
         assertEquals(1, weather.calls)
@@ -334,7 +330,7 @@ class CalculatingQaTest {
             )
         }
         fetchWeather()
-        waitFor { state.value.weather != WeatherFetch.Loading }
+        awaitCondition { state.value.weather != WeatherFetch.Loading }
         edit { it.copy(startTimeText = "14:00") }
     }
 
@@ -360,8 +356,7 @@ class CalculatingQaTest {
         assertEquals("retour système : une seule sortie", 1, exits)
         assertFalse(vm.state.value.calculating)
         gate.complete(Unit)
-        Thread.sleep(100)
-        assertEquals(SessionStep.FORM, vm.state.value.step)
+        assertHoldsFor("aucun résultat après le retour système") { vm.state.value.step == SessionStep.FORM }
         assertTrue(runBlocking { sessions.sessions().first() }.isEmpty())
     }
 
@@ -369,7 +364,7 @@ class CalculatingQaTest {
     fun `system back from a result opened from home leaves the flow, from the detail it returns to the result`() {
         var exits = 0
         val vm = newViewModel(intervalsWorkout = ride, withWeather = false)
-        waitFor { !vm.state.value.autoCalculating }
+        awaitCondition { !vm.state.value.autoCalculating }
         assertTrue(vm.state.value.openedOnResult)
         val dispatcher = showRoute(vm) { exits++ }
 
@@ -388,7 +383,7 @@ class CalculatingQaTest {
     fun `system back from the result after edit parameters returns to the form (022 CA3b)`() {
         var exits = 0
         val vm = newViewModel(intervalsWorkout = ride, withWeather = false)
-        waitFor { !vm.state.value.autoCalculating }
+        awaitCondition { !vm.state.value.autoCalculating }
         val dispatcher = showRoute(vm) { exits++ }
         vm.editParameters()
         vm.calculate()
@@ -422,7 +417,7 @@ class CalculatingQaTest {
         composeRule.onNodeWithText(text(R.string.session_duration_hours)).performScrollTo().assertIsNotEnabled()
 
         gate.complete(Unit)
-        composeRule.waitUntil(timeoutMillis = 5_000) { vm.state.value.step == SessionStep.RESULT }
+        composeRule.waitFor { vm.state.value.step == SessionStep.RESULT }
         composeRule.waitForIdle()
         composeRule.onNodeWithText(text(R.string.nutrient_name_carbs)).assertIsDisplayed()
         assertFalse(vm.state.value.calculating)

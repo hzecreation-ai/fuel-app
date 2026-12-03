@@ -2,8 +2,9 @@ package app.fuel.reminders
 
 import android.content.res.Resources
 import app.fuel.R
-import app.fuel.data.model.Sport
+import app.fuel.engine.Sport
 import app.fuel.engine.schedule.PlannedReminder
+import app.fuel.ui.ui
 import kotlin.math.roundToLong
 
 /**
@@ -15,16 +16,10 @@ import kotlin.math.roundToLong
  */
 data class ReminderWording(val drink: String, val containerToFinish: String, val sips: String) {
     companion object {
-        /** Course à pied et trail : flasques ; vélo : bidons (ticket 028). */
+        /** Contenant du sport ([Sport.container]) : bidons au vélo, flasques à pied (ticket 028). */
         fun of(resources: Resources, sport: Sport): ReminderWording = ReminderWording(
             drink = resources.getString(R.string.reminder_text_drink),
-            containerToFinish = resources.getString(
-                if (sport == Sport.CYCLING) {
-                    R.string.reminder_text_bottle_to_finish
-                } else {
-                    R.string.reminder_text_flask_to_finish
-                }
-            ),
+            containerToFinish = resources.getString(sport.ui.container.reminderToFinish),
             sips = resources.getString(R.string.reminder_text_sips)
         )
     }

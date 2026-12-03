@@ -2,10 +2,10 @@ package app.fuel.feature.session
 
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.PersistenceJson
-import app.fuel.data.model.Sport
 import app.fuel.data.model.WeatherSource
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.ScheduleParameters
+import app.fuel.engine.Sport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

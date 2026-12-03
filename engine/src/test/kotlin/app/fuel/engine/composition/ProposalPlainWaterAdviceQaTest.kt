@@ -19,6 +19,10 @@ private const val QW_DRAWS = 3_000
 private const val QW_WARMUP = 20
 private const val QW_RUNS = 30
 private const val QW_REQUIREMENT_MS = 100.0
+
+// BUG-176 : avec le conseil, la proposition ne doit pas être plus lente que celle du moteur d'avant le 055 (mesuré en
+// local le 03/12/2026, mesures alternées : rapport 0,46 à 0,47). Contrôle valable sur toute machine, CI comprise.
+private const val QW_MAX_RATIO_TO_LEGACY = 1.0
 private const val QW_NANOS_PER_MILLI = 1_000_000.0
 
 // Favoris du constat de BUG-082 (identifiants numériques, comme dans l'appli), sans eau plate.
@@ -31,6 +35,9 @@ private val QW_WATER = FuelItem("6", carbsGrams = 0.0, waterMl = 750.0)
 private val QW_WATER_500 = FuelItem("6", carbsGrams = 0.0, waterMl = 500.0)
 private val QW_TAILWIND = FuelItem("7", carbsGrams = 25.0, sodiumMg = 300.0, waterMl = 500.0)
 private val QW_NO_WATER = listOf(QW_ISO, QW_ISO_SODIUM, QW_GAUME, QW_BAR, QW_BAR_SALTY)
+
+/** CI GitHub Actions (variable `CI=true`) : machines partagées, temps absolus non représentatifs du téléphone. */
+private fun qwOnCi(): Boolean = System.getenv("CI").equals("true", ignoreCase = true)
 
 private fun qwHydration(minutes: Double, hot: Boolean): HydrationResult = (
     HydrationCalculator().calculate(
@@ -278,8 +285,8 @@ class ProposalPlainWaterAdviceQaTest {
     /**
      * Q-055-14 : pire cas du conseil. 40 favoris sans eau plate (boissons sucrées, solides, pastilles), stock renseigné
      * pour tous (plan limité + plan sans limite + plan avec l'eau fictive), 8 h à la chaleur, 90 g/h. Les conditions 1 à
-     * 4 sont réunies, donc le plan avec l'eau fictive est calculé. Médiane ≤ 100 ms (ENF-9), mesurée avec le moteur
-     * d'avant pour comparaison.
+     * 4 sont réunies, donc le plan avec l'eau fictive est calculé. Médiane ≤ celle du moteur d'avant (partout)
+     * et ≤ 100 ms (ENF-9, hors CI : BUG-176).
      */
     @Test
     fun `Q-055-14 worst case of the advice stays under 100 ms`() {
@@ -297,23 +304,44 @@ class ProposalPlainWaterAdviceQaTest {
         assertTrue(items.none { it.isPlainWater })
         assertTrue(p.sugaryDrink() && p.outOfZone(), "conditions 1 à 4 : ${p.issues}")
         val legacy = LegacyPlanComposerTicket055()
-        val now = medianMs { check(composer.proposePlan(items, targets, limits) is EngineResult.Success) }
-        val before = medianMs { check(legacy.proposePlan(items, targets, limits) is EngineResult.Success) }
-        println(
-            "Q-055-14 proposition, 40 favoris, stock, conseil évalué : médiane %.2f ms (avant 055 : %.2f ms)"
-                .format(now, before)
+        // BUG-176 : mesures alternées (moteur actuel, moteur d'avant) pour que les deux subissent la même charge.
+        val (now, before) = interleavedMediansMs(
+            { check(composer.proposePlan(items, targets, limits) is EngineResult.Success) },
+            { check(legacy.proposePlan(items, targets, limits) is EngineResult.Success) }
         )
-        assertTrue(now <= QW_REQUIREMENT_MS, "médiane $now ms > $QW_REQUIREMENT_MS ms (ENF-9)")
+        val ci = qwOnCi()
+        println(
+            "Q-055-14 proposition, 40 favoris, stock, conseil évalué : médiane %.2f ms (avant 055 : %.2f ms, rapport %.2f)%s"
+                .format(now, before, now / before, if (ci) " — CI : seuil absolu non vérifié" else "")
+        )
+        // Rapport au moteur d'avant : indépendant de la vitesse de la machine, vérifié partout (CI comprise).
+        assertTrue(
+            now <= QW_MAX_RATIO_TO_LEGACY * before,
+            "médiane $now ms > $QW_MAX_RATIO_TO_LEGACY × moteur d'avant ($before ms)"
+        )
+        // Seuil absolu d'ENF-9 (téléphone) : vérifié en local, pas sur les machines partagées de la CI (BUG-176).
+        if (!ci) assertTrue(now <= QW_REQUIREMENT_MS, "médiane $now ms > $QW_REQUIREMENT_MS ms (ENF-9)")
     }
 
-    private fun medianMs(block: () -> Unit): Double {
-        repeat(QW_WARMUP) { block() }
-        val times = (0 until QW_RUNS).map {
-            val start = System.nanoTime()
-            block()
-            (System.nanoTime() - start) / QW_NANOS_PER_MILLI
-        }.sorted()
-        return times[times.size / 2]
+    /** Médianes de [first] et [second], mesurés en alternance après une chauffe commune. */
+    private fun interleavedMediansMs(first: () -> Unit, second: () -> Unit): Pair<Double, Double> {
+        repeat(QW_WARMUP) {
+            first()
+            second()
+        }
+        val a = mutableListOf<Double>()
+        val b = mutableListOf<Double>()
+        repeat(QW_RUNS) {
+            a += timeMs(first)
+            b += timeMs(second)
+        }
+        return a.sorted()[QW_RUNS / 2] to b.sorted()[QW_RUNS / 2]
+    }
+
+    private fun timeMs(block: () -> Unit): Double {
+        val start = System.nanoTime()
+        block()
+        return (System.nanoTime() - start) / QW_NANOS_PER_MILLI
     }
 
     // --- Défauts trouvés en revue (BUG-093, BUG-094), corrigés ---

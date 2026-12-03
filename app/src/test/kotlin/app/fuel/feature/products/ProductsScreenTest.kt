@@ -27,6 +27,8 @@ import app.fuel.data.model.ProductType
 import app.fuel.data.repository.ProductRepository
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.waitFor
+import app.fuel.testing.waitForText
 import app.fuel.ui.theme.FuelTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -82,17 +84,13 @@ class ProductsScreenTest {
         db.close()
     }
 
-    private fun waitForText(value: String) = composeRule.waitUntil(timeoutMillis = 5_000) {
-        composeRule.onAllNodesWithText(value).fetchSemanticsNodes().isNotEmpty()
-    }
-
     /** Ticket 029, CA1 et CA2 : section « Modèles » à part, sans étoile ; les favoris ne concernent que mes produits. */
     @Test
     fun `list shows models apart, without star, and toggles a favorite on own products`() {
         val viewModel = list()
         composeRule.setContent { FuelTheme { ProductListRoute(viewModel, onAdd = { _, _ -> }, onOpen = {}) } }
 
-        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.state.value.loaded }
+        composeRule.waitFor { viewModel.state.value.loaded }
         val list = composeRule.onNodeWithTag(PRODUCT_LIST_TAG)
         list.performScrollToNode(hasText(text(R.string.products_empty_own)))
         composeRule.onNodeWithText(text(R.string.products_empty_own)).assertIsDisplayed()
@@ -116,10 +114,10 @@ class ProductsScreenTest {
         // Ticket 073, CA1 : la description dit l'action selon l'état ; la bascule porte aussi l'état.
         val add = text(R.string.products_favorite_add, "Ma barre")
         val remove = text(R.string.products_favorite_remove, "Ma barre")
-        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.state.value.own.isNotEmpty() }
+        composeRule.waitFor { viewModel.state.value.own.isNotEmpty() }
         list.performScrollToNode(hasContentDescription(add))
         composeRule.onNodeWithContentDescription(add).assertIsOff().performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.state.value.favorites.isNotEmpty() }
+        composeRule.waitFor { viewModel.state.value.favorites.isNotEmpty() }
         list.performScrollToNode(hasText(text(R.string.products_section_favorites)))
         composeRule.onNodeWithText(text(R.string.products_section_favorites)).assertIsDisplayed()
         list.performScrollToNode(hasContentDescription(remove))
@@ -140,7 +138,7 @@ class ProductsScreenTest {
         composeRule.setContent {
             FuelTheme { ProductListRoute(viewModel, onAdd = { type, model -> picked = type to model }, onOpen = {}) }
         }
-        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.state.value.loaded }
+        composeRule.waitFor { viewModel.state.value.loaded }
         composeRule.onNodeWithText(text(R.string.products_empty_own)).performScrollTo().performClick()
         composeRule.onNodeWithText(text(R.string.product_type_choice_title)).assertIsDisplayed()
         PRODUCT_TYPES.forEach { composeRule.onNodeWithText(text(it.labelRes())).performScrollTo().assertExists() }
@@ -160,7 +158,7 @@ class ProductsScreenTest {
         var exited = false
         composeRule.setContent { FuelTheme { ProductEditorRoute(viewModel, onExit = { exited = true }) } }
 
-        waitForText(text(R.string.product_sodium_required))
+        composeRule.waitForText(text(R.string.product_sodium_required))
         listOf(R.string.product_carbs, R.string.product_volume, R.string.product_ratio, R.string.product_caffeine)
             .forEach { assertTrue(composeRule.onAllNodesWithText(text(it)).fetchSemanticsNodes().isEmpty()) }
         composeRule.onNodeWithText(text(R.string.product_name)).performTextInput("Mes pastilles")
@@ -171,7 +169,7 @@ class ProductsScreenTest {
         composeRule.onNodeWithText(text(R.string.product_save)).performClick()
         // Ticket 052 : stock laissé vide à la création ⇒ rappel, « Continuer » enregistre.
         composeRule.onNodeWithText(text(R.string.product_stock_reminder_continue)).performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) { exited }
+        composeRule.waitFor { exited }
         val saved = runBlocking { repository.products.first() }.single { !it.isBuiltIn }
         assertEquals(ProductType.SALT_TABLET, saved.type)
         assertEquals(0.0, saved.carbsG, 0.0)
@@ -185,7 +183,7 @@ class ProductsScreenTest {
         var exited = false
         composeRule.setContent { FuelTheme { ProductEditorRoute(viewModel, onExit = { exited = true }) } }
 
-        waitForText(text(R.string.product_basis_per_liter))
+        composeRule.waitForText(text(R.string.product_basis_per_liter))
         composeRule.onNodeWithText(text(R.string.product_name)).performTextInput("Iso maison")
         composeRule.onNodeWithText(text(R.string.product_volume_drink)).performScrollTo().performTextInput("750")
         composeRule.onNodeWithText(text(R.string.product_basis_per_liter)).performScrollTo().performClick()
@@ -194,7 +192,7 @@ class ProductsScreenTest {
         composeRule.onNodeWithText(text(R.string.product_per_container_preview, "45", "600")).performScrollTo()
             .assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.product_save)).performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) { exited }
+        composeRule.waitFor { exited }
         val saved = runBlocking { repository.products.first() }.single { !it.isBuiltIn }
         assertEquals(45.0, saved.carbsG, 0.0)
         assertEquals(600.0, saved.sodiumMg!!, 0.0)
@@ -209,7 +207,7 @@ class ProductsScreenTest {
         val viewModel = list()
         composeRule.setContent { FuelTheme { ProductListRoute(viewModel, onAdd = { _, _ -> }, onOpen = {}) } }
 
-        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.state.value.loaded }
+        composeRule.waitFor { viewModel.state.value.loaded }
         composeRule.onNodeWithTag(PRODUCT_LIST_TAG).performScrollToNode(hasText("Perso"))
         assertTrue(composeRule.onAllNodesWithText(text(R.string.products_section_own)).fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onAllNodesWithText(text(R.string.products_empty_own)).fetchSemanticsNodes().isEmpty())
@@ -220,7 +218,7 @@ class ProductsScreenTest {
         val viewModel = editor(savedState = SavedStateHandle())
         composeRule.setContent { FuelTheme { ProductEditorRoute(viewModel, onExit = {}) } }
 
-        waitForText(text(R.string.product_name))
+        composeRule.waitForText(text(R.string.product_name))
         // Rien en rouge à l'ouverture (BUG-017).
         assertTrue(composeRule.onAllNodesWithText(text(R.string.product_fix_errors)).fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithText(text(R.string.product_name)).performTextInput("Iso")
@@ -241,7 +239,7 @@ class ProductsScreenTest {
         var exited = false
         composeRule.setContent { FuelTheme { ProductEditorRoute(viewModel, onExit = { exited = true }) } }
 
-        waitForText(text(R.string.product_name))
+        composeRule.waitForText(text(R.string.product_name))
         composeRule.onNodeWithText(text(R.string.product_name)).performTextInput("Boisson iso")
         composeRule.onNodeWithText(text(R.string.product_type_drink)).performScrollTo().performClick()
         composeRule.onNodeWithText(text(R.string.product_carbs_per_container)).performScrollTo().performTextInput("40")
@@ -257,7 +255,7 @@ class ProductsScreenTest {
         composeRule.onNodeWithText("abc").performTextReplacement("350,5")
         composeRule.onNodeWithText(text(R.string.product_save)).assertIsEnabled().performClick()
 
-        composeRule.waitUntil(timeoutMillis = 5_000) { exited }
+        composeRule.waitFor { exited }
         val saved = runBlocking { repository.products.first() }.single { !it.isBuiltIn }
         assertEquals("Boisson iso", saved.name)
         assertEquals(ProductType.DRINK, saved.type)
@@ -273,7 +271,7 @@ class ProductsScreenTest {
         var exited = false
         composeRule.setContent { FuelTheme { ProductEditorRoute(viewModel, onExit = { exited = true }) } }
 
-        waitForText("Barre perso")
+        composeRule.waitForText("Barre perso")
         composeRule.onNodeWithText(text(R.string.product_delete)).performClick()
         composeRule.onNodeWithText(text(R.string.product_delete_title, "Barre perso")).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.product_delete_text)).assertIsDisplayed()
@@ -284,7 +282,7 @@ class ProductsScreenTest {
 
         composeRule.onNodeWithText(text(R.string.product_delete)).performClick()
         composeRule.onNodeWithText(text(R.string.product_delete_confirm)).performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) { exited }
+        composeRule.waitFor { exited }
         assertTrue(runBlocking { repository.products.first() }.none { it.id == id })
     }
 
@@ -294,7 +292,7 @@ class ProductsScreenTest {
         val viewModel = editor(productId = gel.id, savedState = SavedStateHandle())
         composeRule.setContent { FuelTheme { ProductEditorRoute(viewModel, onExit = {}) } }
 
-        waitForText(text(R.string.product_copy_info))
+        composeRule.waitForText(text(R.string.product_copy_info))
         // Ticket 027, CA2 et CA4 : titre, nom de copie à renommer, bouton « Créer le produit ».
         composeRule.onNodeWithText(text(R.string.product_copy_title, "Gel 25 g")).assertIsDisplayed()
         composeRule.onNodeWithText("Gel 25 g (copie)").assertIsDisplayed()
@@ -305,7 +303,7 @@ class ProductsScreenTest {
 
         // CA3 : nom déjà pris ⇒ avertissement sur le champ Nom.
         composeRule.onNodeWithText("Gel 25 g (copie)").performTextReplacement("Gel 25 g")
-        waitForText(text(R.string.product_name_taken))
+        composeRule.waitForText(text(R.string.product_name_taken))
     }
 
     @Test
@@ -316,7 +314,7 @@ class ProductsScreenTest {
         var exited = false
         composeRule.setContent { FuelTheme { ProductEditorRoute(viewModel, onExit = { exited = true }) } }
 
-        waitForText(text(R.string.product_edit_title))
+        composeRule.waitForText(text(R.string.product_edit_title))
         composeRule.onNodeWithText(text(R.string.product_save)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.product_duplicate)).performScrollTo().performClick()
 
@@ -326,7 +324,7 @@ class ProductsScreenTest {
         composeRule.onNodeWithText(text(R.string.product_create)).performClick()
         // Ticket 052 : stock laissé vide à la création ⇒ rappel, « Continuer » enregistre.
         composeRule.onNodeWithText(text(R.string.product_stock_reminder_continue)).performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) { exited }
+        composeRule.waitFor { exited }
         assertEquals(text(R.string.product_created), ShadowToast.getTextOfLatestToast())
         assertEquals(2, runBlocking { repository.products.first() }.count { it.name.startsWith("Gel perso") })
     }
@@ -339,9 +337,9 @@ class ProductsScreenTest {
         var exited = false
         composeRule.setContent { FuelTheme { ProductEditorRoute(viewModel, onExit = { exited = true }) } }
 
-        waitForText(text(R.string.product_edit_title))
+        composeRule.waitForText(text(R.string.product_edit_title))
         composeRule.onNodeWithText(text(R.string.product_save)).performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) { exited }
+        composeRule.waitFor { exited }
         assertEquals(text(R.string.product_updated), ShadowToast.getTextOfLatestToast())
     }
 }

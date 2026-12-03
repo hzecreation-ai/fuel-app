@@ -16,12 +16,12 @@ import app.fuel.data.db.dao.DatabaseContent
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
 import app.fuel.data.secrets.IntervalsAccountRepository
 import app.fuel.data.secrets.IntervalsCredentials
+import app.fuel.engine.Sport
 import app.fuel.feature.onboarding.AppGate
 import app.fuel.reminders.LiveSessionController
 import app.fuel.reminders.StartResult
@@ -29,6 +29,7 @@ import app.fuel.testing.LiveFixtures
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.MemorySecretStore
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -107,13 +108,7 @@ class DataSettingsQaTest {
         db.close()
     }
 
-    private fun settle() {
-        val deadline = System.currentTimeMillis() + 10_000
-        while (viewModel.ui.value.busy != null) {
-            check(System.currentTimeMillis() < deadline) { "opération toujours en cours" }
-            Thread.sleep(2)
-        }
-    }
+    private fun settle() = awaitCondition("opération terminée") { viewModel.ui.value.busy == null }
 
     private fun content(): DatabaseContent = runBlocking { db.backupDao().readAll() }
 

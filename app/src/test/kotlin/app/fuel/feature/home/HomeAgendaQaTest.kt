@@ -7,13 +7,15 @@ import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
 import app.fuel.data.repository.PlanTemplateRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.engine.Sport
+import app.fuel.repository.UpcomingWorkoutsRepository
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.MockIntervals
 import app.fuel.testing.MockIntervals.Companion.json
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
 import io.ktor.http.HttpStatusCode
 import java.net.UnknownHostException
@@ -85,15 +87,6 @@ class HomeAgendaQaTest {
         db.close()
     }
 
-    private fun waitFor(condition: () -> Boolean) {
-        repeat(500) {
-            ShadowLooper.idleMainLooper()
-            if (condition()) return
-            Thread.sleep(10)
-        }
-        throw AssertionError("condition jamais remplie")
-    }
-
     private fun session(externalId: String, date: LocalDate): Long = runBlocking {
         sessions.create(
             SessionEntity(
@@ -145,9 +138,9 @@ class HomeAgendaQaTest {
                 }
                 val dec = LocalDate.of(2026, 12, 15)
                 home.onVisibleDays(dec, dec, HomeAgendaModel.visibleMonths(dec))
-                waitFor { repository.months.value.values.none { it.loading } }
+                awaitCondition { repository.months.value.values.none { it.loading } }
             }
-            waitFor { repository.months.value.size == 3 }
+            awaitCondition { repository.months.value.size == 3 }
             // Octobre (semaine du 1er novembre), novembre et décembre : une requête chacun, rien de plus.
             assertEquals(1, monthRequests("2026-10-01"))
             assertEquals(1, monthRequests("2026-11-01"))
@@ -157,7 +150,7 @@ class HomeAgendaQaTest {
             assertEquals(4, intervals.requests.size)
             // « Actualiser » recharge la semaine et les seuls mois affichés.
             home.refresh()
-            waitFor { monthRequests("2026-12-01") == 2 }
+            awaitCondition { monthRequests("2026-12-01") == 2 }
             assertEquals(1, monthRequests("2026-11-01"))
         } finally {
             collector.cancel()
@@ -174,7 +167,7 @@ class HomeAgendaQaTest {
         val collector = viewModels.launchInBackground { home.agenda.collect {} }
         try {
             home.onVisibleDays(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30), setOf(november))
-            waitFor { home.agenda.value?.items?.any { it.workout.id == "93000002" } == true }
+            awaitCondition { home.agenda.value?.items?.any { it.workout.id == "93000002" } == true }
             fun rowsOn20() = HomeAgendaModel.rowsOn(
                 LocalDate.of(2026, 11, 20),
                 home.agenda.value!!.let { HomeAgendaModel.rows(it.sessions, it.items, zone) }
@@ -183,12 +176,12 @@ class HomeAgendaQaTest {
 
             // Enregistrée : la ligne de l'appli remplace celle d'Intervals.icu (pas de doublon).
             val id = session("93000002", LocalDate.of(2026, 11, 20))
-            waitFor { rowsOn20().singleOrNull() is WeekRow.App }
+            awaitCondition { rowsOn20().singleOrNull() is WeekRow.App }
             assertEquals(id, (rowsOn20().single() as WeekRow.App).planned.session.id)
 
             // Supprimée : la séance Intervals.icu revient, de nouveau à planifier.
             runBlocking { sessions.delete(id) }
-            waitFor { rowsOn20().singleOrNull() is WeekRow.Intervals }
+            awaitCondition { rowsOn20().singleOrNull() is WeekRow.Intervals }
             assertNull((rowsOn20().single() as WeekRow.Intervals).item.savedSessionId)
         } finally {
             collector.cancel()

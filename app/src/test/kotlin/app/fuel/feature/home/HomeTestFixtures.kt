@@ -4,8 +4,8 @@ import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.Sport
 
 /** Séance prévue minimale, sans plan, pour remplir l'accueil dans les tests. */
 internal fun plannedFixture(id: Long) = PlannedSession(

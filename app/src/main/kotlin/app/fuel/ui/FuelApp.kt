@@ -49,7 +49,7 @@ import app.fuel.BackgroundErrors
 import app.fuel.FuelApplication
 import app.fuel.R
 import app.fuel.data.model.ProductType
-import app.fuel.data.model.Sport
+import app.fuel.engine.Sport
 import app.fuel.feature.fueling.FuelingRoute
 import app.fuel.feature.fueling.FuelingViewModel
 import app.fuel.feature.fueling.ScheduleRoute

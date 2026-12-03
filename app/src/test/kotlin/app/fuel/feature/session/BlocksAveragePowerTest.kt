@@ -1,9 +1,9 @@
 package app.fuel.feature.session
 
-import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
 import app.fuel.engine.AssumptionCode
 import app.fuel.engine.CalcStep
+import app.fuel.engine.Sport
 import app.fuel.engine.StepId
 import app.fuel.engine.StepUnit
 import app.fuel.engine.composition.Nutrient

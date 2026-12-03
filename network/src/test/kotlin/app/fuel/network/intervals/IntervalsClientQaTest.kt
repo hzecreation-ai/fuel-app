@@ -1,8 +1,7 @@
 package app.fuel.network.intervals
 
-import app.fuel.data.model.Sport
-import app.fuel.data.secrets.IntervalsCredentials
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.Sport
 import app.fuel.network.common.HttpClientFactory
 import app.fuel.network.common.NetworkError
 import app.fuel.network.common.NetworkResult
@@ -31,7 +30,8 @@ import org.junit.Test
  */
 class IntervalsClientQaTest {
     private val key = "qa-fake-key-0123456789"
-    private val credentials = IntervalsCredentials("0", key)
+    private val athleteId = "0"
+    private val apiKey = key
     private val today = LocalDate.parse("2026-11-26")
     private val requests = mutableListOf<HttpRequestData>()
 
@@ -48,7 +48,7 @@ class IntervalsClientQaTest {
     private fun MockRequestHandleScope.json(body: String, status: HttpStatusCode = HttpStatusCode.OK) =
         respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
 
-    private suspend fun IntervalsClient.week() = plannedWorkouts(credentials, today, today.plusDays(6))
+    private suspend fun IntervalsClient.week() = plannedWorkouts(athleteId, apiKey, today, today.plusDays(6))
 
     private fun weekOf(fixtureName: String): List<PlannedWorkout> = kotlinx.coroutines.runBlocking {
         (client { json(fixture(fixtureName)) }.week() as NetworkResult.Success).value
@@ -117,8 +117,8 @@ class IntervalsClientQaTest {
 
     @Test
     fun `key with colon is sent whole in Basic auth, never in the URL`() = runTest {
-        val tricky = IntervalsCredentials("0", "abc:def/ghi+jkl=")
-        client { json("[]") }.plannedWorkouts(tricky, today, today)
+        val tricky = "abc:def/ghi+jkl="
+        client { json("[]") }.plannedWorkouts(athleteId, tricky, today, today)
 
         val request = requests.single()
         val expected = "Basic " + Base64.getEncoder().encodeToString("API_KEY:abc:def/ghi+jkl=".toByteArray())
@@ -134,7 +134,6 @@ class IntervalsClientQaTest {
 
         assertEquals(NetworkResult.Failure(NetworkError.Unauthorized), result)
         assertFalse(result.toString().contains(key))
-        assertFalse(credentials.toString().contains(key))
     }
 
     @Test

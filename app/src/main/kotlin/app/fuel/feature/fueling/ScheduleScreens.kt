@@ -42,9 +42,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fuel.R
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
 import app.fuel.engine.EngineParameters
+import app.fuel.engine.Sport
 import app.fuel.engine.schedule.HydrationTrack
 import app.fuel.engine.schedule.IntakeLabeler
 import app.fuel.engine.schedule.IntakeSchedule
@@ -73,6 +73,7 @@ import app.fuel.ui.components.mainNutrient
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.FuelTheme
 import app.fuel.ui.theme.LocalFuelPalette
+import app.fuel.ui.ui
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlinx.coroutines.launch
@@ -509,11 +510,7 @@ private fun HydrationSection(
                 ),
                 style = MaterialTheme.typography.bodyMedium
             )
-            val milestone = if (sport == Sport.CYCLING) {
-                R.string.schedule_hydration_bottle_done
-            } else {
-                R.string.schedule_hydration_flask_done
-            }
+            val milestone = sport.ui.container.scheduleDone
             track.containers.forEach { container ->
                 Text(
                     stringResource(

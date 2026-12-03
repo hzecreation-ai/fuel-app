@@ -1,7 +1,6 @@
 package app.fuel.feature.session
 
 import app.fuel.data.model.IntensityMode
-import app.fuel.data.model.Sport
 import app.fuel.engine.InputError
 
 /**
@@ -19,7 +18,7 @@ internal object SessionFormLayout {
     fun visibleFields(form: SessionForm): Set<SessionField> = buildSet {
         add(SessionField.START_TIME)
         add(SessionField.DURATION)
-        if (form.sport == Sport.TRAIL) {
+        if (form.sport.supportsCourseEstimate) {
             add(SessionField.DISTANCE)
             add(SessionField.ELEVATION)
         }

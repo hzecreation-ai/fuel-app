@@ -15,8 +15,8 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fuel.R
-import app.fuel.data.model.Sport
 import app.fuel.data.repository.ProfileRepository
+import app.fuel.engine.Sport
 import app.fuel.feature.home.HomeTestTags
 import app.fuel.feature.profile.ProfileForm
 import app.fuel.testing.MainDispatcherRule

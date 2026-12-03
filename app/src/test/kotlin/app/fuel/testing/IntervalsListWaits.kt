@@ -15,7 +15,7 @@ import org.robolectric.RuntimeEnvironment
  * initiale (ni vignettes, ni chargement, ni erreur). `waitForIdle` ne suffit donc pas : sur une machine chargée
  * (tests sur plusieurs JVM), la vignette cherchée juste après le clic pouvait ne pas encore exister.
  */
-fun ComposeTestRule.openIntervalsList(vm: NewSessionViewModel, timeoutMillis: Long = 5_000) {
+fun ComposeTestRule.openIntervalsList(vm: NewSessionViewModel, timeoutMillis: Long = WAIT_TIMEOUT_MS) {
     onNodeWithText(RuntimeEnvironment.getApplication().getString(R.string.intervals_pick)).performClick()
     // `available` passe à vrai à la première valeur combinée (jamais dans la valeur initiale).
     waitUntil(timeoutMillis) { vm.upcoming.value.available }

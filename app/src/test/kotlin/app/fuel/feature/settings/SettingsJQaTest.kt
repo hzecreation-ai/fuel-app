@@ -28,10 +28,10 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.fuel.R
-import app.fuel.data.model.Sport
 import app.fuel.data.secrets.IntervalsAccountRepository
 import app.fuel.data.secrets.IntervalsCredentials
 import app.fuel.data.secrets.SecretStore
+import app.fuel.engine.Sport
 import app.fuel.feature.profile.ProfileForm
 import app.fuel.feature.session.IntervalsError
 import app.fuel.network.common.NetworkError

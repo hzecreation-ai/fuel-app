@@ -20,12 +20,12 @@ import app.fuel.data.model.ProductIcon
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
 import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.PlanTemplateRepository
 import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
 import app.fuel.engine.EngineResult
+import app.fuel.engine.Sport
 import app.fuel.engine.schedule.IntakeScheduler
 import app.fuel.feature.session.SessionCalculator
 import app.fuel.feature.session.SessionOutcome
@@ -33,6 +33,7 @@ import app.fuel.feature.session.SessionRequest
 import app.fuel.feature.session.toSessionEntity
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.waitFor
 import app.fuel.ui.components.ShownProductIcon
 import app.fuel.ui.theme.FuelTheme
 import kotlinx.coroutines.flow.first
@@ -108,18 +109,18 @@ class ProductIconDisplayTest {
             )
         )
         composeRule.setContent { FuelTheme { FuelingRoute(viewModel, onExit = {}) } }
-        composeRule.waitUntil(5_000) { viewModel.state.value.ownProducts.isNotEmpty() }
+        composeRule.waitFor { viewModel.state.value.ownProducts.isNotEmpty() }
 
         // Liste « Ajouter un produit » seule, puis aussi la ligne du plan.
         composeRule.onAllNodes(badge("Pâte de fruit", ProductIcon.CANDY), useUnmergedTree = true).assertCountEquals(1)
         viewModel.addProduct(viewModel.state.value.ownProducts.single())
-        composeRule.waitUntil(5_000) { viewModel.state.value.lines.isNotEmpty() }
+        composeRule.waitFor { viewModel.state.value.lines.isNotEmpty() }
         composeRule.waitForIdle()
         composeRule.onAllNodes(badge("Pâte de fruit", ProductIcon.CANDY), useUnmergedTree = true).assertCountEquals(2)
 
         // CA4 : l'instantané enregistré dans la séance garde l'icône et l'accent.
         viewModel.savePlan()
-        composeRule.waitUntil(5_000) { !viewModel.state.value.hasUnsavedChanges }
+        composeRule.waitFor { !viewModel.state.value.hasUnsavedChanges }
         val item = runBlocking { sessions.details(sessionId).first() }!!.items.single()
         val snapshot = ProductSnapshot.fromJson(item.productSnapshotJson)
         assertEquals(ProductIcon.CANDY, snapshot.icon)

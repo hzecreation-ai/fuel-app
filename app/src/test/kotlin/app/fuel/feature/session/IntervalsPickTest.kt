@@ -19,19 +19,21 @@ import app.fuel.data.db.createInMemory
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
 import app.fuel.data.repository.SessionRepository
 import app.fuel.engine.IntensityLevel
-import app.fuel.feature.home.UpcomingError
-import app.fuel.feature.home.UpcomingWorkoutsRepository
+import app.fuel.engine.Sport
 import app.fuel.network.common.NetworkError
 import app.fuel.network.common.NetworkResult
 import app.fuel.network.intervals.MissingField
 import app.fuel.network.intervals.PlannedWorkout
+import app.fuel.repository.UpcomingError
+import app.fuel.repository.UpcomingWorkoutsRepository
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
 import app.fuel.testing.openIntervalsList
+import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import java.time.Clock
 import java.time.Instant
@@ -146,10 +148,7 @@ class IntervalsPickTest {
         vm.pickWorkout(workout)
         vm.calculate()
         vm.save()
-        repeat(200) {
-            if (!vm.state.value.saving && vm.state.value.savedRecord != null) return@repeat
-            Thread.sleep(10)
-        }
+        awaitCondition("séance enregistrée") { !vm.state.value.saving && vm.state.value.savedRecord != null }
         return requireNotNull(vm.state.value.savedRecord).id
     }
 
@@ -213,9 +212,8 @@ class IntervalsPickTest {
         assertEquals(IntensityLevel.EASY, vm.form().level)
 
         vm.useIntervalsFtp()
-        repeat(200) {
-            if (vm.state.value.profile.ftpW == 250 && vm.form().intensityMode == IntensityMode.IF) return@repeat
-            Thread.sleep(10)
+        awaitCondition("FTP d'Intervals.icu adoptée") {
+            vm.state.value.profile.ftpW == 250 && vm.form().intensityMode == IntensityMode.IF
         }
 
         assertEquals(250, runBlocking { profiles.profile.first() }.ftpW)
@@ -298,7 +296,7 @@ class IntervalsPickTest {
 
         composeRule.openIntervalsList(vm)
         val tile = composeRule.onNodeWithContentDescription("Sweet spot 3x15", substring = true)
-        composeRule.waitUntil(5_000) { tile.description().endsWith(text(R.string.upcoming_card_saved)) }
+        composeRule.waitFor { tile.description().endsWith(text(R.string.upcoming_card_saved)) }
         assertEquals(savedId, vm.upcoming.value.items.single { it.workout.id == ride.id }.savedSessionId)
 
         tile.performScrollTo().performClick()
@@ -323,7 +321,7 @@ class IntervalsPickTest {
 
         composeRule.openIntervalsList(vm)
         val tile = composeRule.onNodeWithContentDescription("Sweet spot 3x15", substring = true)
-        composeRule.waitUntil(5_000) { tile.description().endsWith(text(R.string.upcoming_card_done)) }
+        composeRule.waitFor { tile.description().endsWith(text(R.string.upcoming_card_done)) }
         assertTrue(vm.upcoming.value.items.single { it.workout.id == ride.id }.done)
 
         tile.performScrollTo().performClick()

@@ -12,8 +12,8 @@ import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.SessionUpdateResult
-import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
+import app.fuel.engine.Sport
 import kotlinx.coroutines.flow.Flow
 
 /**

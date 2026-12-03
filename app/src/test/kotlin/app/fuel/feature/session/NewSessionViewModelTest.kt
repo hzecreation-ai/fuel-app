@@ -5,11 +5,12 @@ import androidx.test.core.app.ApplicationProvider
 import app.fuel.data.db.FuelDatabase
 import app.fuel.data.db.createInMemory
 import app.fuel.data.model.IntensityMode
-import app.fuel.data.model.Sport
 import app.fuel.data.repository.SessionRepository
 import app.fuel.engine.InputError
+import app.fuel.engine.Sport
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
 import java.time.Clock
 import java.time.Instant
@@ -62,14 +63,11 @@ class NewSessionViewModelTest {
      * Attend la fin d'un enregistrement (Room écrit sur ses propres fils) ; avec [handle], attend aussi que la
      * séance enregistrée y soit écrite (BUG-036 : `persist()` suit la mise à jour de l'état, sur le fil de Room).
      */
-    private fun NewSessionViewModel.awaitSaved(handle: SavedStateHandle? = null) {
-        repeat(200) {
+    private fun NewSessionViewModel.awaitSaved(handle: SavedStateHandle? = null) =
+        awaitCondition("séance enregistrée") {
             val persisted = handle == null || handle.get<String>("new_session_saved_record") != null
-            if (!state.value.saving && state.value.savedRecord != null && persisted) return
-            Thread.sleep(10)
+            !state.value.saving && state.value.savedRecord != null && persisted
         }
-        error("not saved")
-    }
 
     private fun allSessions() = runBlocking { sessions.sessions().first() }
 
@@ -97,7 +95,7 @@ class NewSessionViewModelTest {
         assertEquals(SaveStatus.CHANGED, vm.state.value.saveStatus)
         val id = vm.state.value.savedRecord!!.id
         vm.save()
-        repeat(200) { if (vm.state.value.saveStatus != SaveStatus.SAVED) Thread.sleep(10) }
+        awaitCondition("mise à jour enregistrée") { vm.state.value.saveStatus == SaveStatus.SAVED }
         val rows = allSessions()
         assertEquals(1, rows.size)
         assertEquals(id, rows.single().id)

@@ -12,11 +12,11 @@ import app.fuel.data.db.createInMemory
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.ProductType
-import app.fuel.data.model.Sport
 import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.PlanTemplateRepository
 import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.engine.Sport
 import app.fuel.engine.composition.ProposalIssue
 import app.fuel.feature.session.SessionCalculator
 import app.fuel.feature.session.SessionOutcome
@@ -24,6 +24,7 @@ import app.fuel.feature.session.SessionRequest
 import app.fuel.feature.session.toSessionEntity
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -114,11 +115,11 @@ class FuelingStockCaptureTest {
                 FuelTheme(darkTheme = dark.value) { FuelingRoute(vm, onExit = {}) }
             }
         }
-        composeRule.waitUntil(5_000) {
+        composeRule.waitFor {
             vm.state.value.evaluation != null && vm.state.value.library.count { it.isFavorite } == 3
         }
         vm.propose()
-        composeRule.waitUntil(5_000) { ProposalIssue.NO_DRINK_FAVORITE in vm.state.value.issues }
+        composeRule.waitFor { ProposalIssue.NO_DRINK_FAVORITE in vm.state.value.issues }
 
         for ((scale, label) in listOf(1f to "100", 2f to "200")) {
             fontScale.value = scale

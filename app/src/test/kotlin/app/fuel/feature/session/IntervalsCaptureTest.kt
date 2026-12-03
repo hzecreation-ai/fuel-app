@@ -14,18 +14,19 @@ import androidx.test.core.app.ApplicationProvider
 import app.fuel.R
 import app.fuel.data.db.FuelDatabase
 import app.fuel.data.db.createInMemory
-import app.fuel.data.model.Sport
 import app.fuel.data.repository.SessionRepository
 import app.fuel.engine.IntensityLevel
-import app.fuel.feature.home.UpcomingWorkoutsRepository
+import app.fuel.engine.Sport
 import app.fuel.feature.settings.IntervalsSettingsContent
 import app.fuel.feature.settings.IntervalsSettingsState
 import app.fuel.feature.settings.IntervalsStatus
 import app.fuel.network.common.NetworkResult
 import app.fuel.network.intervals.MissingField
 import app.fuel.network.intervals.PlannedWorkout
+import app.fuel.repository.UpcomingWorkoutsRepository
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import java.io.File
 import java.time.Clock
@@ -54,10 +55,6 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi")
 class IntervalsCaptureTest {
-    private companion object {
-        const val WAIT_MS = 5_000L
-    }
-
     // Pas de MainDispatcherRule : la capture attend une vraie frame sur le looper principal de Robolectric.
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
@@ -162,7 +159,7 @@ class IntervalsCaptureTest {
         // BUG-147 : sans `MainDispatcherRule`, la valeur combinée avec Room n'arrive que si le looper principal tourne ;
         // `waitUntil` seul ne le pompe pas ici : on le fait avancer dans la condition.
         composeRule.onNodeWithText(text(R.string.intervals_pick)).performClick()
-        composeRule.waitUntil(WAIT_MS) {
+        composeRule.waitFor {
             shadowOf(Looper.getMainLooper()).idle()
             vm.upcoming.value.available
         }

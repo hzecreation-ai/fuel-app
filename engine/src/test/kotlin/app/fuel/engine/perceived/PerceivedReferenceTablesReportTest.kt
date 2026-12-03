@@ -3,6 +3,7 @@ package app.fuel.engine.perceived
 import app.fuel.engine.ENGINE_VERSION
 import app.fuel.engine.EngineResult
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.Sport
 import app.fuel.engine.StepId
 import java.io.File
 import java.util.Locale
@@ -35,7 +36,7 @@ class PerceivedReferenceTablesReportTest {
     private fun header(first: String) = "| $first | " + hours.joinToString(" | ") { "${fr(it, 1)} h" } + " |\n" +
         "|---|" + hours.joinToString("") { "---|" }
 
-    private fun levelTable(out: StringBuilder, sport: EnduranceSport, title: String) {
+    private fun levelTable(out: StringBuilder, sport: Sport, title: String) {
         out.appendLine("### $title — cible g/h par niveau × durée (moteur v$ENGINE_VERSION)")
         out.appendLine()
         out.appendLine(header("Niveau \\ durée"))
@@ -52,15 +53,15 @@ class PerceivedReferenceTablesReportTest {
     @Test
     fun `writes perceived effort reference tables report`() {
         val out = StringBuilder()
-        levelTable(out, EnduranceSport.RUNNING, "Course à pied")
-        levelTable(out, EnduranceSport.TRAIL, "Trail (durée saisie)")
+        levelTable(out, Sport.RUNNING, "Course à pied")
+        levelTable(out, Sport.TRAIL, "Trail (durée saisie)")
 
         out.appendLine("### RPE 1–10 × durée — cible g/h (tous sports)")
         out.appendLine()
         out.appendLine(header("RPE \\ durée"))
         for (v in 1..10) {
             val cells = hours.map { h ->
-                cell(target(PerceivedEffortInput(EnduranceSport.RUNNING, PerceivedIntensity.Rpe(v), h * 60.0)))
+                cell(target(PerceivedEffortInput(Sport.RUNNING, PerceivedIntensity.Rpe(v), h * 60.0)))
             }
             out.appendLine("| $v | " + cells.joinToString(" | ") + " |")
         }
@@ -76,7 +77,7 @@ class PerceivedReferenceTablesReportTest {
             val easy =
                 target(
                     PerceivedEffortInput(
-                        EnduranceSport.TRAIL,
+                        Sport.TRAIL,
                         PerceivedIntensity.Level(IntensityLevel.EASY),
                         course = course
                     )
@@ -84,7 +85,7 @@ class PerceivedReferenceTablesReportTest {
             val tempo =
                 target(
                     PerceivedEffortInput(
-                        EnduranceSport.TRAIL,
+                        Sport.TRAIL,
                         PerceivedIntensity.Level(IntensityLevel.TEMPO),
                         course = course
                     )

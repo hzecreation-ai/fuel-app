@@ -2,8 +2,8 @@ package app.fuel.data.prefs
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import app.fuel.data.model.Sport
 import app.fuel.data.repository.ProfileRepository
+import app.fuel.engine.Sport
 import java.io.File
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals

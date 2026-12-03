@@ -3280,3 +3280,100 @@ Revue + QA du 02/12/2026, tête `f0b699a` de `fix/BUG-172-plafond-seance` (PR #1
 - Lecture des textes longs au soleil.
 
 Suite complète : `spotlessApply`, puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` verte (app 1961 tests, 0 échec, 150 ignorés = captures ; data 172 ; network 99 ; engine 472).
+
+## 87. Catalogue des sports (083) — revue et QA
+
+Revue + QA du 03/12/2026, tête `d4a3bab` de `feature/083-catalogue-des-sports`. Remaniement sans changement visible : `ENGINE_VERSION` reste 7, aucune ressource (`res/`), aucun schéma Room ni `SOURCES.md` modifié.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-083-1 | CA1 : `Sport` dans `:engine` avec `supportsPower` (vélo), `supportsCourseEstimate` (trail), `container` (bidon vélo, flasque à pied), `canFuelDuringEffort` (vrai ×3) ; noms stockés `CYCLING, RUNNING, TRAIL` et ordre inchangés | `SportTest` | OK |
+| Q-083-2 | CA2 : plus aucun `== / != Sport.X` dans `src/main` hors catalogue (relu : restent les valeurs par défaut de `SessionForm` et des `when` exhaustifs) ; chaque remplacement équivalent pour les 3 sports, y compris le sport `null` d'Intervals.icu (`sport == CYCLING` ⇔ `sport?.supportsPower == true`, `sport != CYCLING` ⇔ `sport?.supportsPower != true`) | lecture du diff, suites existantes | OK |
+| Q-083-3 | CA3 : un seul `SportUi.kt` (libellé, icône, verbe, 6 mots du contenant) ; `iconRes` ×3 et `labelRes` ×2 supprimés ; `SPORTS = Sport.entries` ; ressources identiques à avant | `SportUiTest` | OK |
+| Q-083-4 | CA4 : `EnduranceSport` supprimé ; tests moteur modifiés **uniquement** par le renommage (`EnduranceSport.X` → `Sport.X`, `CYCLING_WITHOUT_POWER` → `CYCLING`, vérifié ligne à ligne) ; tables de référence inchangées | `PerceivedEffortCarbCalculator*Test`, `PerceivedReferenceTablesReportTest` | OK |
+| Q-083-5 | Méthode choisie comme avant : puissance seulement vélo + IF/Pmoy (toutes combinaisons sport × mode) ; parcours sans durée estimé en trail seulement, course et vélo ⇒ `DURATION_MISSING` sans `COURSE_ESTIMATE_TRAIL_ONLY` | `SportCatalogQaTest` | OK |
+| Q-083-6 | CA5 : table Intervals.icu unique (`IntervalsSportTypes`, `when` exhaustif) : mêmes 9 types, inconnu/casse/`null` ⇒ `null`, un type = un sport, aller-retour type → sport | `IntervalsSportTypesTest`, `SportMappingQaTest` | OK |
+| Q-083-7 | Mappeur : IF et travail prévu gardés pour le vélo seulement ; distance gardée pour course, trail **et** type inconnu (Swim, `null`), ôtée pour le vélo — comme avant | `SportMappingQaTest` | OK |
+| Q-083-8 | CA6 : `network/build.gradle.kts` ne dépend plus de `:data`, aucun import `app.fuel.data` dans `network/` ; validité athleteId/clé déplacée dans `IntervalsClient` (mêmes regex, mêmes 5 assertions) ; `IntervalsSettings.kt` ne change que cet appel (justifié par CA6) ; requête refusée sans appel réseau | `IntervalsClientTest` | OK |
+| Q-083-9 | Masquage de la clé : `IntervalsCredentials.toString()` toujours testé (`SecretStoreTest`) ; l'assertion retirée de `IntervalsClientQaTest` portait sur un objet construit par le test lui-même, pas sur le client (rien de perdu ; `result.toString()` sans la clé reste testé) | `SecretStoreTest`, `IntervalsClientQaTest` | OK |
+| Q-083-10 | CA7 : Room stocke le **nom** (colonne `session.sport` lue en SQL brut) pour les 3 sports, relu identique, filtre de l'historique par sport | `SportStorageQaTest` | OK |
+| Q-083-11 | CA7 : export 017 : `"sport"` (séance, modèle) et `"mainSport"` par leur nom pour les 3 sports, aller-retour identique (le fichier de référence 017 ne contient que du vélo) | `SportStorageQaTest`, `FeedbackBackupQaTest` | OK |
+| Q-083-12 | CA7 : `inputsJson` écrit avant le 083 (`"sport":"CYCLING/RUNNING/TRAIL"`) relu et réécrit à l'identique ; `calcDetailsJson` ne contient pas de sport (l'ancien `CYCLING_WITHOUT_POWER` n'a jamais été enregistré) | `SportCatalogQaTest`, lecture `CalcDetailsSnapshot` | OK |
+| Q-083-13 | CA8 : garde-fou essayé sur le vrai code : `s == Sport.RUNNING` (app), `Sport.TRAIL != s` (network), `when` avec `else` (engine) ⇒ échec avec fichier et ligne ; code d'origine remis | `SportCatalogGuardTest` | OK |
+| Q-083-14 | CA8 renforcé en QA : `equals(Sport.X)` dans les deux sens, liste ou table de sports hors catalogue (`setOf(Sport.X)` puis `in`, `mapOf(Sport.X to …)[sport] ?: …`, `… to Sport.X`), `import app.fuel.engine.Sport.X`, `when (val s = f(x))` à parenthèses imbriquées ; aucun faux positif sur le code actuel | `SportCatalogQaTest`, `SportCatalogGuardTest` | OK |
+| Q-083-15 | Tests modifiés : 161 fichiers ; hors imports, seuls les cas de la fiche + `ResultScreenModelTest` (nom complet `app.fuel.engine.Sport.CYCLING`, mécanique) ; aucun `@Test` retiré, seules assertions retirées : les 5 déplacées, les 3 `EnduranceSport` renommées, `credentials.toString()` (Q-083-9) | `git diff` | OK |
+
+### 87.1 Points tranchés
+- Limites restantes du garde-fou (détection textuelle) : comparaison par le nom ou l'ordinal (`sport.name == "CYCLING"`), un `when` à sujet sur plus d'un niveau de parenthèses, une table dont les constantes sont construites ailleurs que dans un littéral (`Sport.valueOf`). Acceptables : le compilateur couvre les `when` exhaustifs, la relecture le reste.
+- `SportUi.kt` (`app.fuel.ui`) référence `HeadlineVerb` de `feature/home` : dépendance du socle vers une fonctionnalité, sans gravité ; à ranger si `HeadlineVerb` bouge.
+- `canFuelDuringEffort` déclaré mais lu par aucune règle (prévu pour 084/085) : conforme au CA1.
+- ADR : avis QA en fiche (« Revue + QA »).
+
+### 87.2 Non vérifié, à suivre (S25)
+- Parcours de la fiche (« Comment tester ») sur téléphone : onboarding (3 tuiles), séance vélo avec FTP (IF, Pmoy + VI), course sans mode puissance, trail avec distance + D+, « bidon »/« flasque » dans l'échéancier, la frise et les rappels, titre « tu roules / tu cours », séances Intervals.icu (Ride, Run, TrailRun ; Swim « À compléter »), Réglages > Intervals.icu (`../x` ou clé courte refusés).
+- Mise à jour réelle par-dessus une version installée (séances et profil existants relus).
+
+Suite complète : `spotlessApply`, puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` verte (app 1973 tests, 0 échec, 150 ignorés = captures ; data 174, 1 ignoré déjà présent ; network 105 ; engine 478).
+## 86. Séances à venir : un seul verrou pour le cache, ViewModel de l'accueil à part (093) — revue et QA
+
+Revue + QA du 03/12/2026, tête `a721f56` de `feature/093-seances-a-venir-concurrence`. Aucun écran ni texte changé ; aucune donnée persistée touchée (cache mémoire seulement).
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-093-1 | CA1 : un seul `Mutex` ; semaine en cours, mois en cours, heures des demandes, génération et écritures de `state`/`months` sous lui ; verrou jamais tenu pendant `week()`/`range()` ; nettoyage de fin de requête en `NonCancellable` | lecture, `UpcomingWorkoutsRepositoryConcurrencyTest` | OK |
+| Q-093-2 | 32 `refresh` simultanés ⇒ une requête ; mois simultanés ⇒ une requête par mois ; rafale de 400 opérations | `UpcomingWorkoutsRepositoryConcurrencyTest` (7 tests, vrais fils), lancé 20 fois (`--rerun`) | OK, 20/20 |
+| Q-093-3 | `clear()` ne bloque jamais sur une requête qui n'a pas répondu (semaine et mois en vol) ; les annulations d'une ancienne génération ne réécrivent rien | `UpcomingWorkoutsRepositoryQaTest` (QA-093-01) | OK |
+| Q-093-4 | BUG-028 sous le nouveau verrou : semaine annulée ⇒ plus de chargement, minute non consommée ; mois annulé ⇒ ni « en cours » ni « déjà demandé » | QA-093-02, QA-093-03 | OK |
+| Q-093-5 | Déconnexion pendant une requête (semaine + mois) : la réponse tardive ne ramène aucune séance de l'ancien compte, aucune requête de plus sans clé | QA-093-04 | OK |
+| Q-093-6 | 50 rafales de 200 opérations mêlées (dont `clear()`) **pendant** que les requêtes attendent le réseau : rien de bloqué « en cours », semaine et mois rechargeables ensuite | QA-093-05, lancé 5 fois | OK |
+| Q-093-7 | Après `clear()`, la reconnexion dans la même minute recharge semaine et mois aussitôt | QA-093-06 | OK |
+| Q-093-8 | CA3 : mêmes jours, autres mois (mois déjà en cache, sans émission du dépôt) ⇒ l'agenda suit aussitôt, sans requête de plus (avant 093 : agenda figé) | `HomeViewModel093QaTest` (QA-093-07) | OK |
+| Q-093-9 | « Actualiser » recharge les mois de la dernière plage affichée, et eux seuls | QA-093-08 | OK |
+| Q-093-10 | `clearCaches` devenu `suspend` : « Supprimer toutes mes données » (vrai `AppDataManagement`) vide le cache et rend la main pendant qu'une requête attend le réseau ; la réponse tardive ne remet rien | `DataWipe093QaTest` (QA-093-09), `DataManagementTest`, `DataSettingsQaTest` | OK |
+| Q-093-11 | CA2 : dépôt dans `app.fuel.repository` (module `:app`), `docs/architecture.md` §4 v0.8 ; tests existants : imports seulement, aucune assertion changée ni test retiré | lecture du diff | OK |
+| Q-093-12 | Comportement visible inchangé (accueil, calendrier, choix d'une séance Intervals.icu, calcul direct) | suites `feature/home`, `feature/session`, `OfflineJourneyTest` | OK |
+
+### 86.1 Points tranchés ou à suivre
+- Package `app.fuel.repository` : cohérent avec l'architecture (§4 distingue `app.fuel.data.repository` du module `:data`, persistant, et ce dépôt mémoire propre à l'appli). Le nom proche des deux packages est assumé et documenté.
+- `PlannedWorkoutSource` reste dans `feature/session/IntervalsPick.kt` : le dépôt (hors écran) dépend donc encore d'un package d'écran. Acceptable pour 093 ; à ajouter explicitement au 094 (le test d'architecture prévu, « feature n'importe pas feature », ne verrait pas `repository → feature`).
+- Trois changements d'effets de bord (réponse après déconnexion ignorée ; reconnexion pendant une requête ⇒ rechargement immédiat ; mêmes jours autres mois ⇒ agenda à jour) : conformes à l'esprit du ticket, aucun effet visible négatif ; au pire une requête de plus à la reconnexion.
+- Fenêtre résiduelle (déjà présente avant) : `refresh` lit `connected` hors verrou ; une déconnexion juste entre ce test et la prise du verrou lance une requête sans clé, qui échoue côté source. Sans conséquence.
+- Clé refusée sur un mois pendant qu'une semaine est en vol : la semaine peut réécrire sa liste (comportement d'avant, hors périmètre).
+
+### 86.2 Non vérifié, à suivre (S25)
+- Accueil : liste, calendrier, changement de mois, tirer pour rafraîchir ; « Choisir une séance Intervals.icu ».
+- Déconnexion puis reconnexion Intervals.icu pendant un chargement (réseau lent) ; « Supprimer toutes mes données » avec Intervals.icu connecté.
+
+Suite complète : `spotlessApply`, puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` verte (app 1977 tests, 0 échec, 150 ignorés = captures ; data 172 ; network 99 ; engine 472).
+## 88. Tests : attente commune, horloges fixes, garde-fou (090) et test de performance de la proposition en CI (BUG-176) — revue et QA
+
+Revue + QA du 03/12/2026, tête `4c01541` de `feature/090-tests-stables`. Aucun code de production modifié (vérifié : le diff ne touche que `*/src/test`, `docs/`).
+
+| # | Cas | Test / méthode | Résultat |
+|---|---|---|---|
+| Q-090-1 | Aucun test retiré : `@Test` 2 705 → 2 708 (+3 du garde-fou) ; assertions 10 902 → 10 914 ; seules 6 lignes d'assertion supprimées, toutes remplacées à l'identique ou par plus strict | décompte `git grep` sur `origin/develop` et la branche | OK |
+| Q-090-2 | `Thread.sleep(100)` + assertion devenus `assertHoldsFor` (`CalculatingQaTest` ×2, `HomePlanViewModelQaTest` 200 ms) : même fenêtre, condition vérifiée à chaque milliseconde **et** fil principal de Robolectric avancé entre deux essais (avant : vérifiée une fois à la fin, fil bloqué) ⇒ plus strict | lecture | OK |
+| Q-090-3 | `ProductDuplicateNavigationTest` : 10 images + 50 ms devenus « une seule copie » vérifiée image par image pendant 50 ms (plus d'images avancées qu'avant) | lecture | OK |
+| Q-090-4 | Boucles `repeat(200)` silencieuses (`IntervalsPick*`, `NewSessionViewModelTest`) et `awaitOnMainLooper` sans délai (boucle infinie possible) : échouent maintenant avec un message après 10 s | lecture | OK |
+| Q-090-5 | Échantillon de 30 fichiers relus (fueling, history, home, products, session, settings, ui) : seules l'attente et la source de l'horloge changent ; intentions et valeurs attendues conservées | lecture du diff | OK |
+| Q-090-6 | `Waits.kt` : pas de 1 ms (`LockSupport.parkNanos`), délai unique 10 s, message nommé ; `between` par défaut n'avance le fil principal que si le test est dessus ; `assertHoldsFor` vérifie avant de sortir. Pas de charge CPU notable (suite `:app` en 58 s de mur) | lecture, mesures | OK |
+| Q-090-7 | `useClock` / `replaceLazy` : conteneur recréé à chaque test (Robolectric recrée l'`Application`), donc aucune fuite d'horloge entre tests ; appelés avant le premier écran | lecture de `FuelApplication`, des 10 appels | OK |
+| Q-090-8 | Garde-fou : `Thread.sleep(1)`, `System.currentTimeMillis()`, `LocalDate.now()` ajoutés temporairement dans `FeedbackJScreenTest` ⇒ échec avec fichier et ligne | mutation temporaire | OK |
+| Q-090-9 | Garde-fou, trous trouvés : `runBlocking { delay(200) }` puis assertion (3 tests : `ScheduleQaTest`, `LiveSessionViewModelTest`, `ProductStockReminderQaTest`), `TimeUnit.X.sleep`, copie locale en fonction d'extension (`fun ComposeTestRule.waitForText(`) passaient. **Corrigé en QA** : les 3 tests passent à `assertHoldsFor` (vérifié par mutation : « un seul produit : condition fausse avant 200 ms ») ; deux règles ajoutées au garde-fou (exemples fautifs 9 → 13, `Waits.kt` seul fichier autorisé à définir les attentes) | `TestClockGuardTest` | OK après correction |
+| Q-090-10 | Exception `noonToday()` : justifiée tant que `HistoryViewModel`, `NewSessionViewModel`, `IntervalsPick`, `IntervalsSettings`, `ReminderScheduler`, `ReplanViewModel`, `SessionReplanner` lisent l'horloge système ; limitée au seul fichier `TestClocks.kt` (vérifié par l'exemple du test) | lecture, `TestClockGuardTest` | OK |
+| Q-090-11 | Stabilité : `:app:testDebugUnitTest --rerun` 4 fois (dont une après midi ; 1 964 tests, 0 échec, 150 ignorés) ; `FeedbackJScreenTest` 10 fois (8/8 à chaque fois) | Gradle | OK |
+| Q-176-1 | Local (`CI` absente) : rapport 0,44 à 0,47 (≈ 14 ms contre ≈ 31 ms) sur 3 passages ; seuil absolu ramené à 1 ms par mutation ⇒ échec en local, succès avec `CI=true` (le seuil absolu est bien vérifié hors CI seulement) | mutation temporaire | OK |
+| Q-176-2 | `CI=true` : sortie « CI : seuil absolu non vérifié » ; rapport toujours contrôlé (rapport max ramené à 0,2 par mutation ⇒ échec avec `CI=true`) ; la variable passe bien du client Gradle au JVM de test | mutation temporaire | OK |
+| Q-176-3 | Sous charge (8 boucles CPU en parallèle), `CI=true`, 4 passages : médianes 15 à 16,5 ms contre 34 à 35 ms, rapport 0,44 à 0,47 : stable | Gradle | OK |
+
+### 88.1 Points tranchés
+- Rapport ≤ 1,0 : marge d'environ 2,2 ; détecte une régression d'algorithme (plan recalculé en boucle), pas un ralentissement de 30 à 50 %. Choix raisonnable pour une CI partagée ; le seuil absolu de 100 ms reste vérifié en local.
+- Les autres mesures de durée (`GaugeRecalculationPerformanceTest`, `PlanComposerTest`, `PlanComposerQaTest`, `IntakeSchedulerQaTest`, `FuelingRecalculationPerformanceTest`) gardent un seuil absolu : risque CI identique, à traiter de la même façon au premier échec (écrit dans BUG-176).
+- Imports devenus inutiles après le retrait des attentes locales (`delay`, `withTimeout`, `ShadowLooper`, `onAllNodesWithText`…) : retirés en QA dans les fichiers non partagés avec 083 / 093 ; laissés dans `UpcomingQaTest`, `UpcomingWorkoutsTest`, `HomeAgendaQaTest`, `HomeMonthLoadingTest`, `HomePlanViewModelQaTest` et `feature/session/` pour ne pas ajouter de conflits.
+- Heuristique du garde-fou : `X.now(arg)` passe si l'argument contient « clock » (un `ZoneId` nommé `clockZone` passerait) ; `Date()`, `Calendar.getInstance()` non détectés. Aucun cas présent dans les sources ; acceptable.
+
+### 88.2 Non vérifié, à suivre
+- Parcours `MainScaffold` à heure fixe « midi du jour » alors que l'historique, la nouvelle séance et les rappels lisent l'heure réelle : selon l'heure du passage, une séance « à midi + 1 h » est passée ou future pour ces écrans. Essayé autour de midi : les 10 classes `MainScaffold` (+ `HistoryQaTest`, `ReminderSchedulerTest`) relancées 19 fois entre 11 h 55 et 12 h 02 (séance « midi + 1 min » d'abord future puis passée pour l'heure réelle), puis suite `:app` complète à 12 h 02 : tout vert. Non essayé après 13 h (séances « midi + 1 h » passées) ni vers minuit (impossible de déplacer l'horloge système). Le ticket séparé proposé par le développeur (horloge d'`AppContainer` pour ces composants) supprimerait ce reste.
+- Rien à vérifier sur le téléphone (tests seulement).
+
+Suite complète : `spotlessApply`, puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug --rerun` verte (app 1 964 tests, 0 échec, 150 ignorés = captures ; data 172 ; network 99 ; engine 472).

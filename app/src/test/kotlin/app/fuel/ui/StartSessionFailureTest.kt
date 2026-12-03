@@ -15,6 +15,7 @@ import app.fuel.data.model.SessionStatus
 import app.fuel.reminders.StartResult
 import app.fuel.testing.LiveFixtures
 import app.fuel.testing.StrictFuelApplication
+import app.fuel.testing.awaitOnMainLooper
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -68,17 +69,6 @@ class StartSessionFailureTest {
         }
     }
 
-    /** Attend [condition] en laissant tourner le fil principal (travail posté depuis `appScope`). */
-    private fun awaitOnMainLooper(condition: () -> Boolean) {
-        val deadline = System.currentTimeMillis() + 10_000
-        while (true) {
-            composeRule.waitForIdle()
-            if (condition()) return
-            check(System.currentTimeMillis() < deadline) { "condition non remplie après 10 s" }
-            Thread.sleep(20)
-        }
-    }
-
     @Test
     fun `start failure - message, no navigation, no crash, the session stays planned`() {
         val id = planned()
@@ -86,7 +76,7 @@ class StartSessionFailureTest {
 
         composeRule.onNodeWithText("go").performClick()
 
-        awaitOnMainLooper { ShadowToast.showedToast(text(R.string.live_start_failed)) }
+        composeRule.awaitOnMainLooper { ShadowToast.showedToast(text(R.string.live_start_failed)) }
         assertEquals(HOME, nav.currentDestination?.route)
         assertEquals(SessionStatus.PLANNED, runBlocking { sessions.get(id)!!.status })
         // Échec attendu et traité sur place : ce n'est pas une erreur de fond.
@@ -100,7 +90,7 @@ class StartSessionFailureTest {
 
         composeRule.onNodeWithText("go").performClick()
 
-        awaitOnMainLooper { app.backgroundErrors.size() == 1 }
+        composeRule.awaitOnMainLooper { app.backgroundErrors.size() == 1 }
         val (name, error) = app.backgroundErrors.drain().single()
         assertEquals("start-session", name)
         assertTrue(error is AssertionError)

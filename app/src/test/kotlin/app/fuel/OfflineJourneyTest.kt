@@ -8,7 +8,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -22,10 +21,10 @@ import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
 import app.fuel.data.repository.PlanTemplateRepository
 import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.engine.Sport
 import app.fuel.feature.fueling.FuelingRoute
 import app.fuel.feature.fueling.FuelingViewModel
 import app.fuel.feature.fueling.ScheduleMessage
@@ -33,8 +32,6 @@ import app.fuel.feature.fueling.ScheduleRoute
 import app.fuel.feature.fueling.ScheduleViewModel
 import app.fuel.feature.history.HistoryRoute
 import app.fuel.feature.history.HistoryViewModel
-import app.fuel.feature.home.UpcomingError
-import app.fuel.feature.home.UpcomingWorkoutsRepository
 import app.fuel.feature.live.LiveSessionRoute
 import app.fuel.feature.live.LiveSessionViewModel
 import app.fuel.feature.session.NewSessionRoute
@@ -51,11 +48,16 @@ import app.fuel.network.common.HttpClientFactory
 import app.fuel.network.weather.OpenMeteoClient
 import app.fuel.reminders.LiveSessionController
 import app.fuel.reminders.StartResult
+import app.fuel.repository.UpcomingError
+import app.fuel.repository.UpcomingWorkoutsRepository
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.MemorySecretStore
 import app.fuel.testing.MockIntervals
+import app.fuel.testing.TestClocks
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.waitFor
+import app.fuel.testing.waitForText
 import app.fuel.ui.theme.FuelTheme
 import io.ktor.client.engine.mock.MockEngine
 import java.net.UnknownHostException
@@ -96,7 +98,9 @@ class OfflineJourneyTest {
     val composeRule = createComposeRule()
 
     private val context: Application = RuntimeEnvironment.getApplication()
-    private val clock: Clock = Clock.systemDefaultZone()
+
+    /** Ticket 090 : midi du jour (les écrans de l'appli qui lisent encore l'horloge système voient le même jour). */
+    private val clock: Clock = TestClocks.noonToday()
     private lateinit var db: FuelDatabase
     private lateinit var sessions: SessionRepository
     private lateinit var products: ProductRepository
@@ -134,11 +138,6 @@ class OfflineJourneyTest {
     private var screen by mutableStateOf<@Composable () -> Unit>({})
 
     private fun text(id: Int, vararg args: Any) = context.getString(id, *args)
-
-    private fun waitUntil(condition: () -> Boolean) = composeRule.waitUntil(timeoutMillis = 10_000, condition)
-
-    private fun waitForText(value: String) =
-        waitUntil { composeRule.onAllNodesWithText(value).fetchSemanticsNodes().isNotEmpty() }
 
     private fun show(content: @Composable () -> Unit) {
         screen = content
@@ -199,22 +198,22 @@ class OfflineJourneyTest {
         show { NewSessionRoute(newSession, onExit = {}) }
 
         composeRule.onNodeWithText(text(R.string.intervals_pick)).performScrollTo().performClick()
-        waitUntil { newSession.upcoming.value.error != null }
+        composeRule.waitFor { newSession.upcoming.value.error != null }
         assertEquals(UpcomingError.OFFLINE, newSession.upcoming.value.error)
         composeRule.waitForIdle()
-        waitForText(text(R.string.upcoming_offline_empty))
+        composeRule.waitForText(text(R.string.upcoming_offline_empty))
         newSession.closeIntervals()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText(text(R.string.weather_fetch)).performScrollTo().performClick()
-        waitForText(text(R.string.weather_error_network))
+        composeRule.waitForText(text(R.string.weather_error_network))
 
         composeRule.onNodeWithText(text(R.string.session_duration_hours)).performScrollTo().performTextInput("2")
         composeRule.onNodeWithText(text(R.string.session_if)).performScrollTo().performTextInput("0,70")
         composeRule.onNodeWithText(text(R.string.session_calculate)).performClick()
-        waitForText(text(R.string.result_save))
+        composeRule.waitForText(text(R.string.result_save))
         composeRule.onNodeWithText(text(R.string.result_save)).performClick()
-        waitUntil { newSession.state.value.saveStatus == SaveStatus.SAVED }
+        composeRule.waitFor { newSession.state.value.saveStatus == SaveStatus.SAVED }
         val sessionId = requireNotNull(newSession.state.value.savedRecord).id
 
         // 2. Ravito : « Proposer un plan » depuis le favori, jauges, enregistrement.
@@ -228,18 +227,18 @@ class OfflineJourneyTest {
             )
         )
         show { FuelingRoute(fueling, onExit = {}) }
-        waitUntil { !fueling.state.value.loading && fueling.state.value.library.isNotEmpty() }
+        composeRule.waitFor { !fueling.state.value.loading && fueling.state.value.library.isNotEmpty() }
         composeRule.onNodeWithText(text(R.string.fueling_propose)).performScrollTo().performClick()
-        waitUntil { fueling.state.value.lines.isNotEmpty() && fueling.state.value.evaluation != null }
+        composeRule.waitFor { fueling.state.value.lines.isNotEmpty() && fueling.state.value.evaluation != null }
         fueling.savePlan()
-        waitUntil { runBlocking { sessions.getDetails(sessionId)!!.items.isNotEmpty() } }
+        composeRule.waitFor { runBlocking { sessions.getDetails(sessionId)!!.items.isNotEmpty() } }
 
         // 3. Horaires : générés depuis le plan, enregistrés.
         val schedule = viewModels.track(ScheduleViewModel(sessionId, sessions, profiles, SavedStateHandle()))
         show { ScheduleRoute(schedule, onExit = {}) }
-        waitUntil { !schedule.state.value.loading && schedule.state.value.schedule != null }
+        composeRule.waitFor { !schedule.state.value.loading && schedule.state.value.schedule != null }
         schedule.save()
-        waitUntil { schedule.state.value.message == ScheduleMessage.SAVED }
+        composeRule.waitFor { schedule.state.value.message == ScheduleMessage.SAVED }
         assertTrue(runBlocking { sessions.getDetails(sessionId)!!.intakes.isNotEmpty() })
 
         // 4. Séance en cours : démarrage (alarmes locales), une prise « Pris », fin de séance.
@@ -251,7 +250,7 @@ class OfflineJourneyTest {
         show {
             LiveSessionRoute(live, onBack = {}, onOpenIntakes = {}, onCheckReminders = {}, onFinished = {})
         }
-        waitForText(text(R.string.live_status_running))
+        composeRule.waitForText(text(R.string.live_status_running))
         val firstIntake = runBlocking { sessions.getDetails(sessionId)!!.intakes.minBy { it.plannedOffsetSec } }
         runBlocking { controller.decide(sessionId, firstIntake.id, IntakeStatus.TAKEN) }
         assertEquals(sessionId, runBlocking { controller.stop() })
@@ -260,7 +259,7 @@ class OfflineJourneyTest {
         // 5. Historique : la séance terminée apparaît, ressenti à noter.
         val history = viewModels.track(HistoryViewModel(sessions, profiles, SavedStateHandle()))
         show { HistoryRoute(history, onOpen = {}) }
-        waitForText(text(R.string.history_item_no_feedback))
+        composeRule.waitForText(text(R.string.history_item_no_feedback))
 
         // 6. Export : fichier JSON complet (séance, prise « Pris », produit), sans réseau.
         val secrets = MemorySecretStore()
@@ -270,7 +269,7 @@ class OfflineJourneyTest {
         show { DataSettingsRoute(data, onBack = {}) }
         val target = Uri.parse("content://docs/fuel-export.json")
         data.onExportTarget(target)
-        waitUntil { data.ui.value.message != null }
+        composeRule.waitFor { data.ui.value.message != null }
         assertEquals(DataMessage.Exported, data.ui.value.message)
         val exported = requireNotNull(files.documents[target])
         assertTrue("produit absent de l'export", "Gel hors ligne" in exported)

@@ -1,6 +1,6 @@
 package app.fuel.feature.home
 
-import app.fuel.data.model.Sport
+import app.fuel.engine.Sport
 import app.fuel.network.intervals.PlannedWorkout
 import java.time.LocalDate
 import java.time.LocalDateTime

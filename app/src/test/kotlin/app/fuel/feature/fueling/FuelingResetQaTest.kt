@@ -22,12 +22,12 @@ import app.fuel.data.db.createInMemory
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
 import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.PlanTemplateRepository
 import app.fuel.data.repository.PlannedItem
 import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.engine.Sport
 import app.fuel.feature.session.SessionCalculator
 import app.fuel.feature.session.SessionOutcome
 import app.fuel.feature.session.SessionRequest
@@ -35,6 +35,7 @@ import app.fuel.feature.session.toSessionEntity
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.ownCopiesOfModels
+import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -98,7 +99,7 @@ class FuelingResetQaTest {
         FuelingViewModel(sessionId, sessions, products, PlanTemplateRepository(db.planTemplateDao()), handle)
     )
 
-    private fun awaitReady(vm: FuelingViewModel) = composeRule.waitUntil(5_000) {
+    private fun awaitReady(vm: FuelingViewModel) = composeRule.waitFor {
         val s = vm.state.value
         !s.loading && s.evaluation != null && s.library.count { it.isFavorite } == 2
     }
@@ -137,13 +138,13 @@ class FuelingResetQaTest {
         var exited = 0
         composeRule.setContent { FuelTheme { FuelingRoute(vm, onExit = { exited++ }) } }
         awaitReady(vm)
-        composeRule.waitUntil(5_000) { vm.state.value.savedLines.isNotEmpty() }
+        composeRule.waitFor { vm.state.value.savedLines.isNotEmpty() }
 
         // Plan enregistré rouvert : « Réinitialiser » d'emblée, plus de « Proposer un plan » (porteur, 30/11).
         assertTrue(vm.state.value.showReset)
         composeRule.onAllNodesWithText(text(R.string.fueling_propose)).assertCountEquals(0)
         composeRule.onNodeWithText(text(R.string.fueling_reset)).performScrollTo().performClick()
-        composeRule.waitUntil(5_000) { vm.state.value.lines.isEmpty() }
+        composeRule.waitFor { vm.state.value.lines.isEmpty() }
         assertTrue(vm.state.value.hasUnsavedChanges)
 
         composeRule.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
@@ -162,17 +163,17 @@ class FuelingResetQaTest {
         var exited = 0
         composeRule.setContent { FuelTheme { FuelingRoute(vm, onExit = { exited++ }) } }
         awaitReady(vm)
-        composeRule.waitUntil(5_000) { vm.state.value.savedLines.isNotEmpty() }
+        composeRule.waitFor { vm.state.value.savedLines.isNotEmpty() }
 
         // Plan enregistré rouvert : « Réinitialiser » d'emblée, plus de « Proposer un plan » (porteur, 30/11).
         assertTrue(vm.state.value.showReset)
         composeRule.onAllNodesWithText(text(R.string.fueling_propose)).assertCountEquals(0)
         composeRule.onNodeWithText(text(R.string.fueling_reset)).performScrollTo().performClick()
-        composeRule.waitUntil(5_000) { vm.state.value.lines.isEmpty() }
+        composeRule.waitFor { vm.state.value.lines.isEmpty() }
         assertEquals(listOf(3.0), savedItems().map { it.quantity })
 
         composeRule.onNode(hasText(text(R.string.fueling_save)) and hasClickAction()).performClick()
-        composeRule.waitUntil(5_000) { !vm.state.value.saving && vm.state.value.savedLines.isEmpty() }
+        composeRule.waitFor { !vm.state.value.saving && vm.state.value.savedLines.isEmpty() }
         assertTrue(savedItems().isEmpty())
         assertFalse(vm.state.value.hasUnsavedChanges)
 
@@ -190,7 +191,7 @@ class FuelingResetQaTest {
         tester.setContent { FuelTheme { FuelingRoute(vm, onExit = {}) } }
         awaitReady(vm)
         composeRule.onNodeWithText(text(R.string.fueling_propose)).performScrollTo().performClick()
-        composeRule.waitUntil(5_000) { vm.state.value.showReset }
+        composeRule.waitFor { vm.state.value.showReset }
 
         tester.emulateSavedInstanceStateRestore()
 
@@ -210,7 +211,7 @@ class FuelingResetQaTest {
         val gelLine = vm.state.value.lines.first { it.productId == gel().id }
         val issues = vm.state.value.issues
         runBlocking { products.update(gel().copy(sodiumMg = 321.0)) }
-        composeRule.waitUntil(5_000) {
+        composeRule.waitFor {
             vm.state.value.lines.firstOrNull { it.key == gelLine.key }?.snapshot?.sodiumMg == 321.0
         }
         assertTrue(vm.state.value.showReset)

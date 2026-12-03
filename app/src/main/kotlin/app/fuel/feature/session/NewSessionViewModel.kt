@@ -6,14 +6,13 @@ import androidx.lifecycle.viewModelScope
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.PersistenceJson
 import app.fuel.data.model.SessionUpdateResult
-import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
 import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.ProfileRepository
 import app.fuel.data.repository.SessionRepository
 import app.fuel.engine.InputError
+import app.fuel.engine.Sport
 import app.fuel.feature.home.UpcomingUi
-import app.fuel.feature.home.UpcomingWorkoutsRepository
 import app.fuel.feature.home.savedIntervalsSessions
 import app.fuel.feature.home.ui
 import app.fuel.feature.session.SessionForm.Companion.prefilled
@@ -22,6 +21,7 @@ import app.fuel.network.common.NetworkResult
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.network.weather.WeatherForecast
 import app.fuel.network.weather.WeatherProvider
+import app.fuel.repository.UpcomingWorkoutsRepository
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant

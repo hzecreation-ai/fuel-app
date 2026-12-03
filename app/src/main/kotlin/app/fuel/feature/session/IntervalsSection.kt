@@ -13,7 +13,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import app.fuel.R
-import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
 import app.fuel.feature.home.ChevronIcon
 import app.fuel.feature.home.ConnectRow
@@ -106,7 +105,7 @@ private fun AppliedWorkout(applied: PlannedWorkout, profile: UserProfile, action
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
-            val icuFtp = applied.ftpWatts.takeIf { applied.sport == Sport.CYCLING }
+            val icuFtp = applied.ftpWatts.takeIf { applied.sport?.supportsPower == true }
             val profileFtp = profile.ftpW
             if (icuFtp != null && profileFtp == null) {
                 Text(stringResource(R.string.intervals_ftp_offer, icuFtp), style = MaterialTheme.typography.bodyMedium)

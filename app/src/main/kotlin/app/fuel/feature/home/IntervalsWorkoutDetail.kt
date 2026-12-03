@@ -44,7 +44,6 @@ import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.ProfileRepository
 import app.fuel.data.repository.SessionRepository
-import app.fuel.feature.profile.labelRes
 import app.fuel.feature.session.SessionFormat
 import app.fuel.feature.session.needsInput
 import app.fuel.network.intervals.StepKind
@@ -52,6 +51,8 @@ import app.fuel.network.intervals.WorkoutProfile
 import app.fuel.network.intervals.WorkoutSegment
 import app.fuel.network.intervals.WorkoutStep
 import app.fuel.network.intervals.WorkoutSteps
+import app.fuel.repository.UpcomingError
+import app.fuel.repository.UpcomingWorkoutsRepository
 import app.fuel.ui.components.FuelButton
 import app.fuel.ui.components.FuelButtonSize
 import app.fuel.ui.components.LoadingBlock
@@ -60,6 +61,8 @@ import app.fuel.ui.components.SegmentPosition
 import app.fuel.ui.components.SegmentedBlock
 import app.fuel.ui.components.SegmentedGroup
 import app.fuel.ui.components.SubScreen
+import app.fuel.ui.iconRes
+import app.fuel.ui.labelRes
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.FuelShapes
 import app.fuel.ui.theme.LocalFuelPalette

@@ -17,8 +17,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import app.fuel.R
-import app.fuel.data.model.Sport
 import app.fuel.engine.EngineResult
+import app.fuel.engine.Sport
 import app.fuel.engine.schedule.IntakeScheduler
 import app.fuel.engine.schedule.ScheduledIntake
 import app.fuel.feature.session.SessionFormat

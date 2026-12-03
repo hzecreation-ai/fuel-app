@@ -6,9 +6,9 @@ import app.fuel.data.model.IntakeKind
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
 import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.PlannedIntake
+import app.fuel.engine.Sport
 import app.fuel.feature.session.SessionCalculator
 import app.fuel.feature.session.SessionOutcome
 import app.fuel.feature.session.SessionRequest

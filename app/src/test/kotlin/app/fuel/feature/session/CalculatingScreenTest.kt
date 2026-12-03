@@ -15,9 +15,9 @@ import app.fuel.R
 import app.fuel.data.db.FuelDatabase
 import app.fuel.data.db.createInMemory
 import app.fuel.data.model.IntensityMode
-import app.fuel.data.model.Sport
 import app.fuel.data.repository.SessionRepository
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.Sport
 import app.fuel.location.CoarseLocationProvider
 import app.fuel.location.Coordinates
 import app.fuel.network.common.NetworkResult
@@ -26,6 +26,7 @@ import app.fuel.network.weather.WeatherProvider
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import java.time.Clock
 import java.time.Instant
@@ -150,7 +151,7 @@ class CalculatingScreenTest {
 
         // CA3 : fin du calcul ⇒ résultat affiché.
         gate.complete(Unit)
-        composeRule.waitUntil(timeoutMillis = 5_000) { vm.state.value.step == SessionStep.RESULT }
+        composeRule.waitFor { vm.state.value.step == SessionStep.RESULT }
         composeRule.waitForIdle()
         composeRule.onNodeWithText(text(R.string.nutrient_name_carbs)).assertIsDisplayed()
         assertFalse(vm.state.value.calculating)
@@ -161,7 +162,7 @@ class CalculatingScreenTest {
         val (vm, gate) = calculating()
         assertEquals(SessionStep.FORM, vm.state.value.step)
         gate.complete(Unit)
-        composeRule.waitUntil(timeoutMillis = 5_000) { !vm.state.value.calculating }
+        composeRule.waitFor { !vm.state.value.calculating }
         vm.editParameters()
         composeRule.waitForIdle()
         composeRule.onNodeWithText(text(R.string.session_calculate)).assertIsDisplayed().assertIsEnabled()

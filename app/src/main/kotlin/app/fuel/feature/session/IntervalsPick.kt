@@ -4,7 +4,6 @@ import androidx.annotation.StringRes
 import app.fuel.R
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.SessionOrigin
-import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
 import app.fuel.data.secrets.IntervalsAccountRepository
 import app.fuel.network.common.NetworkError
@@ -49,12 +48,17 @@ class IntervalsPlannedWorkoutSource(
     override suspend fun week(): NetworkResult<List<PlannedWorkout>> {
         val credentials = account.credentials() ?: return NetworkResult.Failure(NetworkError.Unauthorized)
         val today = LocalDate.now(clock)
-        return client.plannedWorkouts(credentials, today, today.plusDays(IntervalsClient.DAYS - 1))
+        return client.plannedWorkouts(
+            credentials.athleteId,
+            credentials.apiKey,
+            today,
+            today.plusDays(IntervalsClient.DAYS - 1)
+        )
     }
 
     override suspend fun range(oldest: LocalDate, newest: LocalDate): NetworkResult<List<PlannedWorkout>> {
         val credentials = account.credentials() ?: return NetworkResult.Failure(NetworkError.Unauthorized)
-        return client.plannedWorkouts(credentials, oldest, newest)
+        return client.plannedWorkouts(credentials.athleteId, credentials.apiKey, oldest, newest)
     }
 }
 
@@ -110,7 +114,7 @@ fun PlannedWorkout.needsInput(profile: UserProfile): Boolean = missing.isNotEmpt
 
 /** IF prévu pour le vélo, mais pas de FTP au profil : l'IF n'est pas utilisable (aide « FTP nécessaire »). */
 fun PlannedWorkout.ftpNeeded(profile: UserProfile): Boolean =
-    sport == Sport.CYCLING && intensityFactor != null && profile.ftpW == null
+    sport?.supportsPower == true && intensityFactor != null && profile.ftpW == null
 
 /**
  * Puissance moyenne déduite des blocs de la séance (ticket 096), en watts : FTP du profil × fraction déduite par
@@ -120,15 +124,14 @@ fun PlannedWorkout.ftpNeeded(profile: UserProfile): Boolean =
  */
 fun PlannedWorkout.blocksAveragePowerWatts(profile: UserProfile): Double? {
     val ftp = profile.ftpW ?: return null
-    if (sport != Sport.CYCLING || intensityFactor == null || plannedWorkJoules != null || durationMinutes == null) {
-        return null
-    }
+    val powerSport = sport?.supportsPower == true
+    if (!powerSport || intensityFactor == null || plannedWorkJoules != null || durationMinutes == null) return null
     return blocksPowerFraction?.let { it * ftp }
 }
 
 /** Pré-remplissage à partir d'une séance planifiée (ADR 004). Tous les champs restent modifiables. */
 fun PlannedWorkout.toPrefill(profile: UserProfile, zone: ZoneId): SessionPrefill {
-    val ifUsable = sport == Sport.CYCLING && intensityFactor != null && profile.ftpW != null
+    val ifUsable = sport?.supportsPower == true && intensityFactor != null && profile.ftpW != null
     val blocksPower = blocksAveragePowerWatts(profile)
     // Sans `joules`, travail prévu = Pmoy déduite des blocs × durée (ticket 096), par le même chemin que `joules`.
     val blocksWork = blocksPower?.let { watts -> durationMinutes?.let { watts * it * SECONDS_PER_MINUTE } }
@@ -144,7 +147,7 @@ fun PlannedWorkout.toPrefill(profile: UserProfile, zone: ZoneId): SessionPrefill
         },
         intensityFactor = intensityFactor.takeIf { ifUsable },
         level = level,
-        distanceKm = distanceKm.takeIf { sport == Sport.TRAIL },
+        distanceKm = distanceKm.takeIf { sport?.supportsCourseEstimate == true },
         plannedWorkJoules = (plannedWorkJoules ?: blocksWork).takeIf { ifUsable },
         blocksAveragePowerWatts = blocksPower.takeIf { ifUsable && blocksWork != null },
         origin = SessionOriginInfo(SessionOrigin.INTERVALS, externalId = id, name = name)

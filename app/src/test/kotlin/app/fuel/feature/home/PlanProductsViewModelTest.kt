@@ -8,6 +8,7 @@ import app.fuel.data.repository.SessionRepository
 import app.fuel.feature.home.HomeSessionsFixtures.clock
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -57,10 +58,10 @@ class PlanProductsViewModelTest {
         assertFalse(vm.showPlanProducts.value)
 
         runBlocking { profiles.update { it.copy(showPlanProducts = true) } }
-        waitFor { vm.showPlanProducts.value }
+        awaitCondition { vm.showPlanProducts.value }
 
         runBlocking { profiles.update { it.copy(showPlanProducts = false) } }
-        waitFor { !vm.showPlanProducts.value }
+        awaitCondition { !vm.showPlanProducts.value }
     }
 
     @Test
@@ -71,14 +72,5 @@ class PlanProductsViewModelTest {
         viewModels.launchInBackground { vm.showPlanProducts.collect {} }
         ShadowLooper.idleMainLooper()
         assertFalse(vm.showPlanProducts.value)
-    }
-
-    private fun waitFor(condition: () -> Boolean) {
-        repeat(500) {
-            ShadowLooper.idleMainLooper()
-            if (condition()) return
-            Thread.sleep(10)
-        }
-        throw AssertionError("condition jamais remplie")
     }
 }

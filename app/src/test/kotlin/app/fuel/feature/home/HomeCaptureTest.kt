@@ -9,15 +9,16 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import app.fuel.data.db.FuelDatabase
 import app.fuel.data.db.createInMemory
-import app.fuel.data.model.Sport
 import app.fuel.data.repository.SessionRepository
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.Sport
 import app.fuel.feature.session.NewSessionRoute
 import app.fuel.feature.session.NewSessionViewModel
 import app.fuel.network.intervals.MissingField
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import java.io.File
 import java.time.Clock
@@ -164,7 +165,7 @@ class HomeCaptureTest {
         save("022-accueil-clair.png")
 
         showResult.value = true
-        composeRule.waitUntil(5_000) { vm.state.value.calculation != null }
+        composeRule.waitFor { vm.state.value.calculation != null }
         save("022-resultat-intervals.png")
     }
 }

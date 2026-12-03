@@ -7,10 +7,10 @@ import app.fuel.data.db.createInMemory
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
 import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.PlannedIntake
 import app.fuel.data.repository.SessionRepository
+import app.fuel.engine.Sport
 import app.fuel.feature.session.ReplanDay
 import app.fuel.feature.session.ReplanIssue
 import app.fuel.feature.session.ReplanWeather
@@ -28,6 +28,7 @@ import app.fuel.network.weather.WeatherProvider
 import app.fuel.testing.LiveFixtures
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
 import java.time.Clock
 import java.time.Instant
@@ -47,7 +48,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.shadows.ShadowLooper
 
 /** Ticket 053 : ViewModel du choix du nouveau départ (CA2, CA3, CA4, CA7 : rotation et mort du processus). */
 @RunWith(RobolectricTestRunner::class)
@@ -98,15 +98,6 @@ class ReplanViewModelTest {
     fun tearDown() {
         viewModels.stopAll()
         db.close()
-    }
-
-    private fun waitFor(what: String, condition: () -> Boolean) {
-        repeat(500) {
-            ShadowLooper.idleMainLooper()
-            if (condition()) return
-            Thread.sleep(10)
-        }
-        throw AssertionError("condition jamais remplie : $what")
     }
 
     private fun missed(
@@ -169,7 +160,7 @@ class ReplanViewModelTest {
         vm.setTime("08:15")
         vm.confirm()
 
-        waitFor("replanifiée") { vm.state.value.done != null }
+        awaitCondition("replanifiée") { vm.state.value.done != null }
         val expected = ZonedDateTime.of(2026, 12, 5, 8, 15, 0, 0, zone).toInstant().toEpochMilli()
         assertEquals(ReplanDone(expected, scheduleReset = false, ReplanWeather.NOT_AUTO), vm.state.value.done)
         assertFalse(vm.state.value.open)
@@ -190,7 +181,7 @@ class ReplanViewModelTest {
         val vm = viewModel(id, handle, weather = true)
         vm.open(missedStart)
         vm.confirm()
-        waitFor("confirmation") { vm.state.value.confirmScheduleReset }
+        awaitCondition("confirmation") { vm.state.value.confirmScheduleReset }
         assertEquals(missedStart, session(id).plannedStartAt)
 
         // Mort du processus pendant la confirmation : elle est toujours là.
@@ -204,9 +195,9 @@ class ReplanViewModelTest {
         assertTrue(restored.state.value.open)
 
         restored.confirm()
-        waitFor("confirmation de nouveau") { restored.state.value.confirmScheduleReset }
+        awaitCondition("confirmation de nouveau") { restored.state.value.confirmScheduleReset }
         restored.confirmScheduleReset()
-        waitFor("replanifiée") { restored.state.value.done != null }
+        awaitCondition("replanifiée") { restored.state.value.done != null }
         assertEquals(ReplanWeather.REFRESHED, restored.state.value.done!!.weather)
         assertTrue(restored.state.value.done!!.scheduleReset)
         val details = runBlocking { sessions.getDetails(id)!! }
@@ -243,7 +234,7 @@ class ReplanViewModelTest {
         val vm = viewModel(id)
         vm.open(missedStart)
         vm.confirm()
-        waitFor("refus") { vm.state.value.failure != null }
+        awaitCondition("refus") { vm.state.value.failure != null }
         assertEquals(ReplanFailure.NOT_EDITABLE, vm.state.value.failure)
         assertEquals(missedStart, session(id).plannedStartAt)
     }
@@ -257,7 +248,7 @@ class ReplanViewModelTest {
         val vm = viewModel(id, handle)
         vm.open(missedStart)
         vm.confirm()
-        waitFor("replanifiée") { vm.state.value.done != null }
+        awaitCondition("replanifiée") { vm.state.value.done != null }
 
         // Mort du processus avant l'affichage du message : il est rendu à la reprise, une seule fois.
         val restored = viewModel(id, handle)
@@ -274,7 +265,7 @@ class ReplanViewModelTest {
         val vm = viewModel(id)
         vm.open(missedStart)
         vm.confirm()
-        waitFor("refus") { vm.state.value.failure != null }
+        awaitCondition("refus") { vm.state.value.failure != null }
         assertEquals(ReplanFailure.NOT_FOUND, vm.state.value.failure)
         assertTrue(vm.state.value.open)
         assertTrue(runBlocking { sessions.sessions().first() }.isEmpty())

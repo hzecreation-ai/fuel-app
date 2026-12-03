@@ -22,15 +22,14 @@ import app.fuel.reminders.StartResult
 import app.fuel.testing.LiveFixtures
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.awaitValue
 import app.fuel.testing.inMemoryProfileRepository
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -143,13 +142,13 @@ class PlannedSessionStartQaTest {
 
     private fun scheduleScreen(id: Long): ScheduleViewModel {
         val vm = viewModels.track(ScheduleViewModel(id, sessions, profiles, SavedStateHandle()))
-        await { vm.state.value.takeIf { !it.loading } }
+        awaitValue { vm.state.value.takeIf { !it.loading } }
         return vm
     }
 
     private fun saveAndWait(vm: ScheduleViewModel): ScheduleMessage? {
         vm.save()
-        return await { vm.state.value.takeIf { !it.saving && it.message != null } }.message
+        return awaitValue { vm.state.value.takeIf { !it.saving && it.message != null } }.message
     }
 
     /** Horaires enregistrés par l'écran « Horaires des prises » tel qu'il s'ouvre, puis « Enregistrer ». */
@@ -157,18 +156,7 @@ class PlannedSessionStartQaTest {
 
     /** Carte de la séance [id] vue par l'accueil, une fois [condition] remplie. */
     private fun card(id: Long, condition: (PlannedSession) -> Boolean = { true }): PlannedSession =
-        await { home.planned.value.firstOrNull { it.session.id == id && condition(it) } }
-
-    private fun <T : Any> await(block: () -> T?): T = runBlocking {
-        withTimeout(5_000) {
-            var value = block()
-            while (value == null) {
-                delay(10)
-                value = block()
-            }
-            value
-        }
-    }
+        awaitValue { home.planned.value.firstOrNull { it.session.id == id && condition(it) } }
 
     @Test
     fun `plan without intake times - no play, once saved from the schedule screen - play`() {
@@ -286,8 +274,8 @@ class PlannedSessionStartQaTest {
 
         assertEquals(StartResult.Started, start(id))
 
-        await { home.active.value?.takeIf { it.id == id } }
-        await { home.planned.value.takeIf { list -> list.none { it.session.id == id } } }
+        awaitValue { home.active.value?.takeIf { it.id == id } }
+        awaitValue { home.planned.value.takeIf { list -> list.none { it.session.id == id } } }
         val running = PlannedSession(session(id), hasPlan = true, hasSchedule = true)
         assertFalse(PlannedSessionStart.canStart(running, today, zone))
     }

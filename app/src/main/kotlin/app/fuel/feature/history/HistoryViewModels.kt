@@ -4,11 +4,11 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.fuel.data.db.entity.SessionDetails
-import app.fuel.data.model.Sport
 import app.fuel.data.model.Symptom
 import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.ProfileRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.engine.Sport
 import app.fuel.reminders.LiveReminders
 import java.time.Clock
 import kotlinx.coroutines.ExperimentalCoroutinesApi

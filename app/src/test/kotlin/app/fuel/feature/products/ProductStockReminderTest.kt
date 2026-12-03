@@ -10,10 +10,9 @@ import app.fuel.data.model.ProductType
 import app.fuel.data.repository.ProductRepository
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
-import kotlinx.coroutines.delay
+import app.fuel.testing.awaitValue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -59,20 +58,11 @@ class ProductStockReminderTest {
         type: ProductType? = null
     ) = viewModels.track(ProductEditorViewModel(repository, productId, copyFromId, handle, type))
 
-    private fun <T> await(block: suspend () -> T?): T = runBlocking {
-        withTimeout(5_000) {
-            var value: T? = block()
-            while (value == null) {
-                delay(10)
-                value = block()
-            }
-            value
-        }
+    private fun ready(viewModel: ProductEditorViewModel) = awaitValue { viewModel.state.value.form }
+
+    private fun finished(viewModel: ProductEditorViewModel) = awaitValue {
+        viewModel.state.value.takeIf { it.finished }
     }
-
-    private fun ready(viewModel: ProductEditorViewModel) = await { viewModel.state.value.form }
-
-    private fun finished(viewModel: ProductEditorViewModel) = await { viewModel.state.value.takeIf { it.finished } }
 
     private fun ownProducts() = runBlocking { repository.products.first() }.filter { !it.isBuiltIn }
 

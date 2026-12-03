@@ -18,13 +18,8 @@ class IntervalsCredentials(val athleteId: String, val apiKey: String) {
     companion object {
         /** `0` = l'athlète de la clé ; sinon l'identifiant affiché dans Intervals.icu (ex. `i123456`). */
         const val DEFAULT_ATHLETE_ID = "0"
-        private val ATHLETE_ID = Regex("^(0|i?[0-9]{1,12})$")
-
-        fun isValidAthleteId(text: String): Boolean = ATHLETE_ID.matches(text.trim())
-
-        /** Clé API : caractères imprimables sans espace, longueur raisonnable. */
-        fun isValidApiKey(text: String): Boolean =
-            text.trim().length in 8..200 && text.trim().none { it.isWhitespace() }
+        // Règles de validité de l'identifiant et de la clé : `IntervalsClient.isValidAthleteId` / `isValidApiKey`
+        // (`:network`, ticket 083), seul module qui les met dans une requête.
     }
 }
 

@@ -18,11 +18,11 @@ import app.fuel.data.db.FuelDatabase
 import app.fuel.data.db.createInMemory
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.ProductType
-import app.fuel.data.model.Sport
 import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.PlanTemplateRepository
 import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.engine.Sport
 import app.fuel.engine.composition.Nutrient
 import app.fuel.feature.session.SessionCalculator
 import app.fuel.feature.session.SessionFormat
@@ -32,6 +32,7 @@ import app.fuel.feature.session.toSessionEntity
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.ownCopiesOfModels
+import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.FuelTheme
 import kotlinx.coroutines.runBlocking
@@ -90,7 +91,7 @@ class FuelingJScreenTest {
 
     private fun show() {
         composeRule.setContent { FuelTheme { FuelingRoute(viewModel, onExit = {}) } }
-        composeRule.waitUntil(5_000) {
+        composeRule.waitFor {
             viewModel.state.value.evaluation != null && viewModel.state.value.ownProducts.isNotEmpty()
         }
     }
@@ -98,7 +99,7 @@ class FuelingJScreenTest {
     private fun addGel() {
         val gel = viewModel.state.value.ownProducts.first { it.type == ProductType.GEL }
         composeRule.runOnIdle { viewModel.addProduct(gel) }
-        composeRule.waitUntil(5_000) { viewModel.state.value.lines.isNotEmpty() }
+        composeRule.waitFor { viewModel.state.value.lines.isNotEmpty() }
     }
 
     @Test
@@ -124,7 +125,7 @@ class FuelingJScreenTest {
                 .assertHeightIsAtLeast(FuelDimens.minTouchTarget)
         }
         plus.performClick()
-        composeRule.waitUntil(5_000) { viewModel.state.value.lines.single().quantity == 2.0 }
+        composeRule.waitFor { viewModel.state.value.lines.single().quantity == 2.0 }
         composeRule.onNode(hasContentDescription(text(R.string.gauge_carbs) + ", 50 g sur", substring = true))
             .assertIsDisplayed()
     }
@@ -157,7 +158,7 @@ class FuelingJScreenTest {
         show()
         val drink = viewModel.state.value.ownProducts.first { it.type == ProductType.DRINK }
         composeRule.runOnIdle { repeat(16) { viewModel.addProduct(drink) } }
-        composeRule.waitUntil(5_000) { viewModel.state.value.excessWarnings.isNotEmpty() }
+        composeRule.waitFor { viewModel.state.value.excessWarnings.isNotEmpty() }
         composeRule.onNodeWithText(text(R.string.fueling_warnings_count, 1).substringBefore("("), substring = true)
             .performScrollTo().assertIsDisplayed()
         val reminder = RuntimeEnvironment.getApplication().resources

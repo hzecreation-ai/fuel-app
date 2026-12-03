@@ -1,6 +1,5 @@
 package app.fuel.network.intervals
 
-import app.fuel.data.secrets.IntervalsCredentials
 import app.fuel.network.common.HttpClientFactory
 import app.fuel.network.common.NetworkResult
 import io.ktor.client.engine.mock.MockEngine
@@ -34,7 +33,7 @@ class WorkoutAveragePowerTest {
             )
         )
         val day = LocalDate.parse("2026-12-03")
-        val result = client.plannedWorkouts(IntervalsCredentials("0", "testkey-096-not-real"), day, day.plusDays(6))
+        val result = client.plannedWorkouts("0", "testkey-096-not-real", day, day.plusDays(6))
         (result as NetworkResult.Success).value
     }
 

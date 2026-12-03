@@ -1,7 +1,7 @@
 package app.fuel.feature.session
 
-import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
+import app.fuel.engine.Sport
 import app.fuel.feature.session.SessionForm.Companion.prefilled
 import java.time.Instant
 import java.time.LocalDate

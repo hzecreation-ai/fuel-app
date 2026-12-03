@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import app.fuel.R
 import app.fuel.network.intervals.WorkoutSegment
+import app.fuel.repository.UpcomingError
 import app.fuel.ui.components.CalendarDay
 import app.fuel.ui.components.CalendarDisc
 import app.fuel.ui.components.CalendarLegend
@@ -40,6 +41,7 @@ import app.fuel.ui.components.SectionHeader
 import app.fuel.ui.components.SegmentPosition
 import app.fuel.ui.components.SegmentedGroup
 import app.fuel.ui.components.WeekStrip
+import app.fuel.ui.iconRes
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.FuelShapes
 import app.fuel.ui.theme.LocalFuelPalette

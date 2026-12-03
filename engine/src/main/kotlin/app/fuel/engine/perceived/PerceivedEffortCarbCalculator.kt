@@ -8,6 +8,7 @@ import app.fuel.engine.EngineResult
 import app.fuel.engine.InputError
 import app.fuel.engine.PerceivedEffortParameters
 import app.fuel.engine.RecoveryParameters
+import app.fuel.engine.Sport
 import app.fuel.engine.StepId
 import app.fuel.engine.StepUnit
 import app.fuel.engine.TableRange
@@ -21,7 +22,7 @@ import app.fuel.engine.recovery.RecoveryAdvisor
  * version du moteur et paramètres utilisés (reproductibilité).
  */
 data class PerceivedEffortCarbResult(
-    val sport: EnduranceSport,
+    val sport: Sport,
     val values: CarbValues,
     val steps: List<CalcStep>,
     val warnings: List<WarningCode>,
@@ -49,7 +50,8 @@ data class PerceivedEffortCarbResult(
  * 4. Cible = min(matrice, plafond doux). 5. Total = cible × durée.
  *
  * Le sport ne change pas la matrice (même matrice pour les trois, architecture §6.2) ; il conditionne
- * l'estimation de durée (trail seulement). Fonction pure : aucun accès réseau, disque ni horloge.
+ * l'estimation de durée ([Sport.supportsCourseEstimate] : trail). Fonction pure : aucun accès réseau, disque
+ * ni horloge.
  */
 class PerceivedEffortCarbCalculator(
     private val parameters: PerceivedEffortParameters = EngineParameters.DEFAULT.perceivedEffort,
@@ -152,7 +154,7 @@ class PerceivedEffortCarbCalculator(
         }
 
         val course = input.course
-        if (course != null && input.sport != EnduranceSport.TRAIL) {
+        if (course != null && !input.sport.supportsCourseEstimate) {
             errors += InputError.COURSE_ESTIMATE_TRAIL_ONLY
         } else if (course != null) {
             val courseErrors = validateCourse(course)
@@ -162,7 +164,7 @@ class PerceivedEffortCarbCalculator(
                 if (estimatedMinutes > parameters.maxDurationMinutes) errors += InputError.DURATION_TOO_LONG
             }
         }
-        if (duration == null && (course == null || input.sport != EnduranceSport.TRAIL)) {
+        if (duration == null && (course == null || !input.sport.supportsCourseEstimate)) {
             errors += InputError.DURATION_MISSING
         }
         return errors

@@ -11,11 +11,11 @@ import app.fuel.data.db.BuiltInProducts
 import app.fuel.data.db.FuelDatabase
 import app.fuel.data.db.createInMemory
 import app.fuel.data.model.IntensityMode
-import app.fuel.data.model.Sport
 import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.PlanTemplateRepository
 import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.engine.Sport
 import app.fuel.feature.session.SessionCalculator
 import app.fuel.feature.session.SessionOutcome
 import app.fuel.feature.session.SessionRequest
@@ -23,6 +23,7 @@ import app.fuel.feature.session.toSessionEntity
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.ownCopiesOfModels
+import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -101,7 +102,7 @@ class FuelingResetCaptureTest {
         )
         val dark = mutableStateOf(false)
         composeRule.setContent { FuelTheme(darkTheme = dark.value) { FuelingRoute(vm, onExit = {}) } }
-        composeRule.waitUntil(5_000) {
+        composeRule.waitFor {
             vm.state.value.evaluation != null && vm.state.value.library.count { it.isFavorite } == 2
         }
 

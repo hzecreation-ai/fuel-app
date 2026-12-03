@@ -8,7 +8,6 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -21,15 +20,18 @@ import app.fuel.R
 import app.fuel.data.db.FuelDatabase
 import app.fuel.data.db.createInMemory
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
 import app.fuel.data.repository.PlannedItem
 import app.fuel.data.repository.SessionRepository
+import app.fuel.engine.Sport
 import app.fuel.feature.session.NewSessionRoute
 import app.fuel.feature.session.NewSessionViewModel
 import app.fuel.testing.LiveFixtures
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
 import app.fuel.testing.resetProductionProfile
+import app.fuel.testing.useClock
+import app.fuel.testing.waitFor
+import app.fuel.testing.waitForText
 import app.fuel.ui.MainScaffold
 import java.io.File
 import java.time.Clock
@@ -93,10 +95,6 @@ class ThemeColorsCaptureTest {
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    private fun waitForText(value: String) = composeRule.waitUntil(timeoutMillis = 10_000) {
-        composeRule.onAllNodesWithText(value, substring = true).fetchSemanticsNodes().isNotEmpty()
-    }
-
     private fun open(label: String) {
         composeRule.onAllNodes(hasText(label) and hasClickAction()).onFirst()
             .also { runCatching { it.performScrollTo() } }
@@ -112,7 +110,8 @@ class ThemeColorsCaptureTest {
     private fun seed() = runBlocking {
         val sessions = app.container.data.sessionRepository
         val gel = app.container.data.productRepository.products.first().first { it.builtInKey == "generic_gel_25g" }
-        val now = System.currentTimeMillis()
+        // Ticket 090 : horloge de l'appli fixée à midi du jour (aucune séance ne change de jour vers minuit).
+        val now = app.container.useClock().millis()
         sessions.create(
             LiveFixtures.plannedEntity().copy(plannedStartAt = now + 3_600_000),
             items = listOf(PlannedItem(gel, 4.0)),
@@ -137,14 +136,14 @@ class ThemeColorsCaptureTest {
         seed()
         composeRule.setContent { FuelTheme(darkTheme = dark) { MainScaffold() } }
         val play = hasContentDescription(text(R.string.schedule_start) + " :", substring = true)
-        composeRule.waitUntil(timeoutMillis = 10_000) {
+        composeRule.waitFor {
             composeRule.onAllNodes(play).fetchSemanticsNodes().isNotEmpty()
         }
         save("$mode-accueil")
 
         // Ticket 064 : la séance prête est au bloc héros (« Voir le plan », « Caler les horaires » au menu « ⋮ »).
         open(text(R.string.home_hero_see_plan))
-        waitForText(text(R.string.fueling_gauges))
+        composeRule.waitForText(text(R.string.fueling_gauges), substring = true)
         save("$mode-ravito")
         goBack()
 
@@ -158,19 +157,19 @@ class ThemeColorsCaptureTest {
 
         // Depuis le 082, le bloc héros et la ligne de « Mes séances » portent tous deux « Démarrer » : le premier suffit.
         composeRule.onAllNodes(play).onFirst().also { runCatching { it.performScrollTo() } }.performClick()
-        waitForText(text(R.string.live_status_ready))
+        composeRule.waitForText(text(R.string.live_status_ready), substring = true)
         composeRule.onNodeWithText(text(R.string.live_start)).also { runCatching { it.performScrollTo() } }
             .performClick()
-        waitForText(text(R.string.live_status_running))
+        composeRule.waitForText(text(R.string.live_status_running), substring = true)
         save("$mode-seance-en-cours")
         goBack()
 
         open(text(R.string.tab_history))
-        waitForText(text(R.string.history_item_no_feedback))
+        composeRule.waitForText(text(R.string.history_item_no_feedback), substring = true)
         save("$mode-historique")
 
         open(text(R.string.tab_products))
-        waitForText(text(R.string.products_intro))
+        composeRule.waitForText(text(R.string.products_intro), substring = true)
         save("$mode-produits")
 
         open(text(R.string.tab_settings))
@@ -195,7 +194,7 @@ class ThemeColorsCaptureTest {
         composeRule.onNodeWithText(text(R.string.session_duration_hours)).performScrollTo().performTextInput("2")
         composeRule.onNodeWithText(text(R.string.session_if)).performScrollTo().performTextInput("0,75")
         composeRule.onNodeWithText(text(R.string.session_calculate)).performClick()
-        waitForText(text(R.string.result_save))
+        composeRule.waitForText(text(R.string.result_save), substring = true)
         save("$mode-resultat")
     }
 

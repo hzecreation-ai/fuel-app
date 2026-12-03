@@ -13,7 +13,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -24,6 +23,8 @@ import androidx.compose.ui.unit.dp
 import app.fuel.R
 import app.fuel.feature.home.waitForHome
 import app.fuel.testing.resetProductionProfile
+import app.fuel.testing.waitFor
+import app.fuel.testing.waitForText
 import app.fuel.ui.components.SubScreen
 import app.fuel.ui.theme.FuelTheme
 import org.junit.After
@@ -63,10 +64,6 @@ class NavigationShellQaTest {
         listOf(R.string.tab_home, R.string.tab_history, R.string.tab_products, R.string.tab_settings)
 
     private fun tab(id: Int) = composeRule.onNode(hasText(text(id)) and isSelectable())
-
-    private fun waitForText(value: String) = composeRule.waitUntil(timeoutMillis = 10_000) {
-        composeRule.onAllNodesWithText(value).fetchSemanticsNodes().isNotEmpty()
-    }
 
     private fun back() {
         composeRule.waitForIdle()
@@ -135,10 +132,10 @@ class NavigationShellQaTest {
     fun `plus on products reopens the type choice after it was dismissed`() {
         show()
         tab(R.string.tab_products).performClick()
-        waitForText(text(R.string.products_intro))
+        composeRule.waitForText(text(R.string.products_intro))
         repeat(2) {
             composeRule.onNodeWithContentDescription(text(R.string.nav_add_product)).performClick()
-            waitForText(text(R.string.product_type_choice_title))
+            composeRule.waitForText(text(R.string.product_type_choice_title))
             composeRule.onNodeWithText(text(R.string.product_cancel)).performClick()
             composeRule.onNodeWithText(text(R.string.product_type_choice_title)).assertDoesNotExist()
             tab(R.string.tab_products).assertIsSelected()
@@ -147,7 +144,7 @@ class NavigationShellQaTest {
         tab(R.string.tab_home).performClick()
         composeRule.waitForHome()
         tab(R.string.tab_products).performClick()
-        waitForText(text(R.string.products_intro))
+        composeRule.waitForText(text(R.string.products_intro))
         composeRule.onNodeWithText(text(R.string.product_type_choice_title)).assertDoesNotExist()
     }
 
@@ -164,24 +161,24 @@ class NavigationShellQaTest {
         show()
         tab(R.string.tab_history).performClick()
         val year = text(R.string.history_filter_period) + " : " + text(R.string.history_period_year)
-        waitForText(text(R.string.history_period_all))
+        composeRule.waitForText(text(R.string.history_period_all))
         composeRule.onNodeWithContentDescription(year).performScrollTo().performClick()
         // Le filtre revient du ViewModel (requête en base) : attendre l'état au lieu de compter sur le minutage.
-        composeRule.waitUntil(timeoutMillis = 10_000) {
+        composeRule.waitFor {
             composeRule.onAllNodes(hasContentDescription(year) and isSelected()).fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNode(hasContentDescription(year) and isSelected()).assertExists()
 
         tab(R.string.tab_products).performClick()
-        waitForText(text(R.string.products_intro))
+        composeRule.waitForText(text(R.string.products_intro))
         tab(R.string.tab_history).performClick()
-        waitForText(text(R.string.history_period_all))
+        composeRule.waitForText(text(R.string.history_period_all))
         composeRule.onNode(hasContentDescription(year) and isSelected()).assertExists()
 
         tab(R.string.tab_home).performClick()
         composeRule.waitForHome()
         tab(R.string.tab_history).performClick()
-        waitForText(text(R.string.history_period_all))
+        composeRule.waitForText(text(R.string.history_period_all))
         composeRule.onNode(hasContentDescription(year) and isSelected()).assertExists()
     }
 
@@ -190,12 +187,12 @@ class NavigationShellQaTest {
     fun `back from new session opened on history returns to history, then back again to home`() {
         show()
         tab(R.string.tab_history).performClick()
-        waitForText(text(R.string.history_period_all))
+        composeRule.waitForText(text(R.string.history_period_all))
         composeRule.onNodeWithContentDescription(text(R.string.home_add)).performClick()
-        waitForText(text(R.string.session_title))
+        composeRule.waitForText(text(R.string.session_title))
 
         back()
-        waitForText(text(R.string.history_period_all))
+        composeRule.waitForText(text(R.string.history_period_all))
         tab(R.string.tab_history).assertIsSelected()
 
         back()

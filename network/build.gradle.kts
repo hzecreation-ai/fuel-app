@@ -21,8 +21,8 @@ android {
 }
 
 dependencies {
-    // Règle d'architecture §4 : network → data → engine.
-    implementation(project(":data"))
+    // Règle d'architecture §4 : network → engine seulement (ticket 083 : plus de dépendance à `:data`, le sport est
+    // dans le moteur et les identifiants Intervals.icu sont passés en paramètres).
     implementation(project(":engine"))
 
     // `api` : les fabriques exposent HttpClient / HttpClientEngine (injection d'un MockEngine dans les tests).

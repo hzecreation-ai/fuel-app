@@ -21,7 +21,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import app.fuel.R
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
+import app.fuel.engine.Sport
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.testing.LiveFixtures
 import app.fuel.ui.theme.DarkPalette

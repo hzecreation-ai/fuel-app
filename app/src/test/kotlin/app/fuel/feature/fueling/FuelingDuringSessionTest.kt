@@ -15,10 +15,9 @@ import app.fuel.data.repository.SessionRepository
 import app.fuel.testing.LiveFixtures
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
-import kotlinx.coroutines.delay
+import app.fuel.testing.awaitValue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -63,17 +62,6 @@ class FuelingDuringSessionTest {
         db.close()
     }
 
-    private fun <T : Any> await(block: () -> T?): T = runBlocking {
-        withTimeout(5_000) {
-            var value = block()
-            while (value == null) {
-                delay(10)
-                value = block()
-            }
-            value
-        }
-    }
-
     private fun totalQuantity(id: Long) = runBlocking { sessions.getDetails(id)!!.items.sumOf { it.quantity } }
 
     @Test
@@ -102,7 +90,7 @@ class FuelingDuringSessionTest {
                         SavedStateHandle()
                     )
                 )
-            val state = await { vm.state.value.takeIf { !it.loading && it.library.isNotEmpty() } }
+            val state = awaitValue { vm.state.value.takeIf { !it.loading && it.library.isNotEmpty() } }
             assertTrue(state.lines.isNotEmpty())
             assertFalse("$status : enregistrement refusé", state.canSave)
             vm.adjust(state.lines.first().key, increase = true)
@@ -118,7 +106,7 @@ class FuelingDuringSessionTest {
                         SavedStateHandle()
                     )
                 )
-            val again = await { reloaded.state.value.takeIf { !it.loading && it.library.isNotEmpty() } }
+            val again = awaitValue { reloaded.state.value.takeIf { !it.loading && it.library.isNotEmpty() } }
             assertEquals(4.0, again.lines.sumOf { it.quantity }, 1e-9)
         }
     }

@@ -23,7 +23,7 @@ import app.fuel.R
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionOrigin
-import app.fuel.data.model.Sport
+import app.fuel.engine.Sport
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.network.intervals.WorkoutSegment
 import app.fuel.ui.theme.DarkPalette

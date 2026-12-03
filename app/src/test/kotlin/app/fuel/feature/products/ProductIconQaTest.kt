@@ -14,7 +14,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import app.fuel.R
@@ -28,9 +27,9 @@ import app.fuel.data.model.ProductIcon
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
 import app.fuel.data.repository.ProductRepository
 import app.fuel.engine.EngineResult
+import app.fuel.engine.Sport
 import app.fuel.engine.schedule.IntakeScheduler
 import app.fuel.feature.fueling.PlanItem
 import app.fuel.feature.fueling.ScheduleActions
@@ -38,6 +37,7 @@ import app.fuel.feature.fueling.ScheduleContent
 import app.fuel.feature.fueling.ScheduleUiState
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.waitFor
 import app.fuel.ui.components.ShownProductIcon
 import app.fuel.ui.components.labelRes
 import app.fuel.ui.theme.FuelTheme
@@ -80,7 +80,7 @@ class ProductIconQaTest {
 
     private fun accentCell(accent: ProductAccent) = text(R.string.product_accent_choice, text(accent.labelRes()))
 
-    private fun waitForEditor() = composeRule.waitUntil(5_000) {
+    private fun waitForEditor() = composeRule.waitFor {
         composeRule.onAllNodesWithText(text(R.string.product_name)).fetchSemanticsNodes().isNotEmpty()
     }
 
@@ -145,7 +145,7 @@ class ProductIconQaTest {
         assertTrue(viewModel.state.value.hasUnsavedChanges)
 
         composeRule.onNodeWithText(text(R.string.product_save)).assertIsEnabled().performClick()
-        composeRule.waitUntil(5_000) { exited }
+        composeRule.waitFor { exited }
         val saved = runBlocking { repository.get(id) }!!
         assertEquals(ProductIcon.WAFFLE, saved.icon)
         assertEquals(ProductAccent.SLATE, saved.accent)

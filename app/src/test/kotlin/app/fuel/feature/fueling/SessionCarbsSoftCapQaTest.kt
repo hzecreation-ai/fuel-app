@@ -30,13 +30,13 @@ import app.fuel.data.db.createInMemory
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.ProductType
-import app.fuel.data.model.Sport
 import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.PlanTemplateRepository
 import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.EngineResult
+import app.fuel.engine.Sport
 import app.fuel.engine.WarningCode
 import app.fuel.engine.composition.CompositionTargets
 import app.fuel.engine.composition.FuelItem
@@ -52,6 +52,7 @@ import app.fuel.feature.session.planWarningText
 import app.fuel.feature.session.toSessionEntity
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.waitFor
 import app.fuel.ui.components.InfoBlock
 import app.fuel.ui.components.InfoBlockVariant
 import app.fuel.ui.theme.FuelDimens
@@ -215,12 +216,12 @@ class SessionCarbsSoftCapQaTest {
                 FuelTheme { FuelingRoute(viewModel, onExit = {}) }
             }
         }
-        composeRule.waitUntil(5_000) {
+        composeRule.waitFor {
             viewModel.state.value.evaluation != null && viewModel.state.value.ownProducts.isNotEmpty()
         }
         val gel = viewModel.state.value.ownProducts.first { it.name == "Gel test" }
         composeRule.runOnIdle { repeat(4) { viewModel.addProduct(gel) } }
-        composeRule.waitUntil(5_000) { viewModel.state.value.evaluation?.perHour?.carbsGrams == 100.0 }
+        composeRule.waitFor { viewModel.state.value.evaluation?.perHour?.carbsGrams == 100.0 }
 
         val expected = "Ton ravito prévoit 100${nbsp}g/h, au-dessus du plafond conseillé pour cette sortie " +
             "(60${nbsp}g/h). Au-delà, ton intestin risque de ne pas suivre. Si c'est voulu, teste d'abord ces " +

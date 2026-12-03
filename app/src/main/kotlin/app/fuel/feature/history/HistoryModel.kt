@@ -6,8 +6,8 @@ import app.fuel.data.db.entity.SessionDetails
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
 import app.fuel.data.model.Symptom
+import app.fuel.engine.Sport
 import app.fuel.engine.schedule.HydrationTrack
 import java.time.Clock
 import java.time.LocalDate

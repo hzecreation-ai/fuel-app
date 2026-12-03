@@ -2,9 +2,9 @@ package app.fuel.feature.session
 
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.PersistenceJson
-import app.fuel.data.model.Sport
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.Sport
 import app.fuel.engine.SweatProfile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

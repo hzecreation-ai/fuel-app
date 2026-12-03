@@ -5,13 +5,13 @@ import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import app.fuel.data.model.Sport
-import app.fuel.feature.home.UpcomingError
+import app.fuel.engine.Sport
 import app.fuel.feature.home.UpcomingItem
 import app.fuel.feature.home.UpcomingUi
 import app.fuel.network.intervals.MissingField
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.network.intervals.WorkoutSegment
+import app.fuel.repository.UpcomingError
 import app.fuel.ui.theme.FuelTheme
 import java.io.File
 import java.time.LocalDate

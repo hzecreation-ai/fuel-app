@@ -1,8 +1,8 @@
 package app.fuel.feature.onboarding
 
-import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.ProfileRepository
+import app.fuel.engine.Sport
 import app.fuel.engine.SweatProfile
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker

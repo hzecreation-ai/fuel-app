@@ -13,13 +13,13 @@ import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
 import app.fuel.data.repository.PlannedItem
 import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.engine.Sport
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
-import kotlinx.coroutines.delay
+import app.fuel.testing.awaitValue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.runBlocking
@@ -68,17 +68,6 @@ class ProductsViewModelsTest {
         db.close()
     }
 
-    private fun <T> await(block: suspend () -> T?): T = runBlocking {
-        withTimeout(5_000) {
-            var value: T? = block()
-            while (value == null) {
-                delay(10)
-                value = block()
-            }
-            value
-        }
-    }
-
     private fun builtIn(key: String): ProductEntity = runBlocking {
         repository.products.first().first {
             it.builtInKey ==
@@ -87,9 +76,11 @@ class ProductsViewModelsTest {
     }
 
     private fun editorReady(viewModel: ProductEditorViewModel): ProductEditorUiState =
-        await { viewModel.state.value.takeIf { it.form != null || it.notFound } }
+        awaitValue { viewModel.state.value.takeIf { it.form != null || it.notFound } }
 
-    private fun finished(viewModel: ProductEditorViewModel) = await { viewModel.state.value.takeIf { it.finished } }
+    private fun finished(viewModel: ProductEditorViewModel) = awaitValue {
+        viewModel.state.value.takeIf { it.finished }
+    }
 
     /** Ticket 052 : création d'un produit au stock vide ⇒ rappel d'abord, puis « Continuer ». */
     private fun saveWithoutStock(viewModel: ProductEditorViewModel) {
@@ -228,7 +219,7 @@ class ProductsViewModelsTest {
         viewModel.edit { it.copy(name = "Gel", carbsText = "20") }
 
         saveWithoutStock(viewModel)
-        val state = await { viewModel.state.value.takeIf { it.writeFailed } }
+        val state = awaitValue { viewModel.state.value.takeIf { it.writeFailed } }
         assertFalse(state.saving)
         assertFalse(state.finished)
         assertEquals("Gel", state.form!!.name)
@@ -327,7 +318,7 @@ class ProductsViewModelsTest {
     fun `a name already used by another product is flagged, without blocking the save (ticket 027 CA3)`() {
         val viewModel = editor(savedState = SavedStateHandle())
         editorReady(viewModel)
-        await { viewModel.state.value.libraryNames.takeIf { it.isNotEmpty() } }
+        awaitValue { viewModel.state.value.libraryNames.takeIf { it.isNotEmpty() } }
         viewModel.edit { it.copy(name = " gel 25 G ", carbsText = "25") }
         assertTrue(viewModel.state.value.nameTaken)
         saveWithoutStock(viewModel)
@@ -346,7 +337,7 @@ class ProductsViewModelsTest {
         val viewModel = editor(productId = id, savedState = SavedStateHandle())
         val state = editorReady(viewModel)
         assertEquals(1, state.plannedSessionsUsing)
-        await { viewModel.state.value.libraryNames.takeIf { it.isNotEmpty() } }
+        awaitValue { viewModel.state.value.libraryNames.takeIf { it.isNotEmpty() } }
         assertFalse(viewModel.state.value.nameTaken)
     }
 

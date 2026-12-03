@@ -2,7 +2,6 @@ package app.fuel
 
 import android.content.Context
 import app.fuel.data.DataModule
-import app.fuel.feature.home.UpcomingWorkoutsRepository
 import app.fuel.feature.session.IntervalsPlannedWorkoutSource
 import app.fuel.feature.session.PlannedWorkoutSource
 import app.fuel.feature.session.SessionPrecalculator
@@ -16,6 +15,7 @@ import app.fuel.network.intervals.IntervalsClient
 import app.fuel.network.weather.OpenMeteoClient
 import app.fuel.network.weather.WeatherProvider
 import app.fuel.reminders.LiveSessionController
+import app.fuel.repository.UpcomingWorkoutsRepository
 import io.ktor.client.HttpClient
 import java.time.Clock
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -79,7 +79,9 @@ class AppContainer(private val appContext: Context, backgroundReporter: Backgrou
 
     /** « Tester la connexion » (Réglages > Intervals.icu). */
     val intervalsConnectionTester: IntervalsConnectionTester by lazy {
-        IntervalsConnectionTester { credentials, today -> intervalsClient.testConnection(credentials, today) }
+        IntervalsConnectionTester { credentials, today ->
+            intervalsClient.testConnection(credentials.athleteId, credentials.apiKey, today)
+        }
     }
 
     /**

@@ -5,12 +5,12 @@ import androidx.test.core.app.ApplicationProvider
 import app.fuel.data.db.FuelDatabase
 import app.fuel.data.db.createInMemory
 import app.fuel.data.model.PersistenceJson
-import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
 import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.SessionRepository
 import app.fuel.engine.AssumptionCode
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.Sport
 import app.fuel.engine.StepId
 import app.fuel.engine.WarningCode
 import app.fuel.feature.session.SessionForm.Companion.prefilled
@@ -20,6 +20,7 @@ import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.MockIntervals
 import app.fuel.testing.MockIntervals.Companion.json
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
 import java.time.Clock
 import java.time.Instant
@@ -181,14 +182,6 @@ class BlocksAveragePowerQaTest {
         blocksPowerFraction = fraction
     )
 
-    private fun waitFor(condition: () -> Boolean) {
-        repeat(500) {
-            if (condition()) return
-            Thread.sleep(10)
-        }
-        throw AssertionError("condition jamais remplie")
-    }
-
     private fun viewModel(workout: PlannedWorkout) = viewModels.track(
         NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle(), intervalsWorkout = workout)
     )
@@ -200,7 +193,7 @@ class BlocksAveragePowerQaTest {
             { it.copy(intensityFactorText = "0,80") }
         ).forEach { change ->
             val vm = viewModel(ride(0.6933))
-            waitFor { !vm.state.value.autoCalculating }
+            awaitCondition { !vm.state.value.autoCalculating }
             assertEquals(145.6, vm.state.value.calculation!!.request.blocksAveragePowerWatts!!, 0.1)
 
             vm.editParameters()
@@ -222,7 +215,7 @@ class BlocksAveragePowerQaTest {
     @Test
     fun `a start change keeps the blocks power`() {
         val vm = viewModel(ride(0.6933))
-        waitFor { !vm.state.value.autoCalculating }
+        awaitCondition { !vm.state.value.autoCalculating }
         vm.editParameters()
         vm.edit { it.copy(startTimeText = "19:00") }
         vm.calculate()
@@ -232,9 +225,9 @@ class BlocksAveragePowerQaTest {
     @Test
     fun `saved session keeps the blocks power, and its edit form gives back the same request`() {
         val vm = viewModel(ride(0.6933))
-        waitFor { !vm.state.value.autoCalculating }
+        awaitCondition { !vm.state.value.autoCalculating }
         vm.save()
-        waitFor { vm.state.value.saveStatus == SaveStatus.SAVED }
+        awaitCondition { vm.state.value.saveStatus == SaveStatus.SAVED }
         val saved = runBlocking { sessions.sessions().first() }.single()
         val stored = saved.storedRequest()
         assertEquals(145.6, stored.blocksAveragePowerWatts!!, 0.1)
@@ -266,7 +259,7 @@ class BlocksAveragePowerQaTest {
     @Test
     fun `joules present and blocks readable, saved session has no blocks power (CA4)`() {
         val vm = viewModel(ride(0.6933, joules = 540_000.0))
-        waitFor { !vm.state.value.autoCalculating }
+        awaitCondition { !vm.state.value.autoCalculating }
         val request = vm.state.value.calculation!!.request
         assertEquals(540_000.0, request.plannedWorkJoules!!, 0.0)
         assertNull(request.blocksAveragePowerWatts)
