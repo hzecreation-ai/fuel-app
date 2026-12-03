@@ -1,6 +1,6 @@
 # BUG-176 — Test de performance de la proposition instable sur la CI GitHub (Q-055-14)
 
-- **Statut** : en revue — corrigé dans le ticket 090 (branche `feature/090-tests-stables`)
+- **Statut** : revue + QA favorables — corrigé dans le ticket 090 (branche `feature/090-tests-stables`)
 - **Gravité** : mineure (test seulement ; aucun effet sur l'appli, mais une CI rouge au hasard bloque des PR sans rapport et consomme des minutes GitHub Actions)
 - **Lié à** : 055 (conseil « eau plate »), ENF-9 (recalcul ≤ 100 ms sur le téléphone), 090 (tests stables)
 
@@ -21,3 +21,6 @@ Les autres mesures de durée du moteur (`GaugeRecalculationPerformanceTest`, `Pl
 ## Comment tester
 - Local : `./gradlew :engine:test --rerun --tests '*ProposalPlainWaterAdviceQaTest*Q-055-14*'` ; la sortie du test (rapport XML) donne les deux médianes et le rapport.
 - Comportement CI : `CI=true ./gradlew :engine:test --rerun --tests '*ProposalPlainWaterAdviceQaTest*Q-055-14*'` ; la sortie se termine par « CI : seuil absolu non vérifié », le contrôle relatif reste fait.
+
+## Revue + QA (03/12/2026)
+Vérifié (`docs/tests.md` §88, Q-176-1 à 3) : rapport 0,44 à 0,47 en local et sous charge CPU avec `CI=true` ; seuil absolu de 100 ms vérifié en local (mutation à 1 ms ⇒ échec) et sauté avec `CI=true` (même mutation ⇒ succès, sortie « CI : seuil absolu non vérifié ») ; rapport toujours contrôlé en CI (mutation à 0,2 ⇒ échec). **Verdict : corrigé.** À confirmer sur la CI GitHub à la PR.

@@ -1,6 +1,6 @@
 # Ticket 090 — Tests : attente commune et horloge fixe
 
-- **Statut** : en revue — issu de la revue de conception (02/12/2026)
+- **Statut** : revue + QA favorables — issu de la revue de conception (02/12/2026)
 - **Taille** : S à M
 - **Priorité** : 2
 
@@ -58,3 +58,19 @@ Lecture : gain faible mais réel sur les classes modifiées (≈ 93 s → ≈ 86
 - `./gradlew spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` (vert le 03/12).
 - Garde-fou : `./gradlew :app:testDebugUnitTest --tests '*TestClockGuardTest*'` ; ajouter un `Thread.sleep(1)` ou `LocalDate.now()` dans un test le fait échouer avec le fichier et la ligne.
 - BUG-176 : voir sa fiche (`CI=true` pour simuler la CI).
+
+## Revue + QA (03/12/2026)
+
+Tête relue : `4c01541`. Détail : `docs/tests.md` §88.
+
+- **CA1** : OK. Une seule aide (`testing/Waits.kt`), plus aucune copie locale ; `ViewModelTracker`, `waitForHome`, `openIntervalsList` au délai commun.
+- **CA2** : OK **après correction en QA**. Trois attentes en temps réel restaient sous la forme `runBlocking { delay(100 | 200) }` puis assertion (`ScheduleQaTest`, `LiveSessionViewModelTest`, `ProductStockReminderQaTest`), invisibles pour le garde-fou ; passées à `assertHoldsFor`.
+- **CA3** : OK. Horloges fixes en place ; garde-fou vérifié par mutation (sleep, `currentTimeMillis`, `now()` détectés avec fichier et ligne). Complété en QA : `runBlocking { delay(`, `TimeUnit.X.sleep(` et copies d'attente en fonction d'extension (`fun ComposeTestRule.waitForText(`) sont refusés hors de `Waits.kt`. Exception `noonToday()` justifiée et limitée à `TestClocks.kt`.
+- **CA4** : OK. Aucun test retiré (`@Test` 2 705 → 2 708, assertions 10 902 → 10 914) ; les remplacements de `Thread.sleep(100)` par `assertHoldsFor` sont plus stricts (condition vérifiée sur toute la fenêtre, fil principal avancé). Durées : suite `:app` en 58 s de mur ici.
+- **BUG-176** : OK. Rapport au moteur d'avant le 055 stable (0,44 à 0,47, y compris sous charge CPU, `CI=true`) ; seuil de 100 ms bien vérifié en local et sauté avec `CI=true` (vérifié par mutation des deux seuils). Marge ≈ 2,2 : détecte une régression d'algorithme, pas un ralentissement de 30 %.
+- Ménage QA : imports devenus inutiles retirés (fichiers non partagés avec 083 / 093).
+- Stabilité : suite `:app` 3 fois verte (`--rerun`), `FeedbackJScreenTest` 10 fois vert.
+
+**Avis sur le ticket séparé proposé** (horloge d'`AppContainer` pour `HistoryViewModel`, `NewSessionViewModel`, `IntervalsPick`, `IntervalsSettings`, `ReminderScheduler`) : **favorable**, priorité basse à moyenne. Il touche du code de production (paramètre `clock` par défaut déjà présent dans la plupart des constructeurs : câblage depuis `AppContainer`/`FuelApp`, faible risque), et ferait disparaître l'exception `noonToday()` : les parcours `MainScaffold` passeraient à `TestClocks.fixed()` sans dépendre de l'heure réelle (aujourd'hui une séance « à midi » est passée ou future pour ces écrans selon l'heure du passage). Y ajouter `ReplanViewModel`, `SessionReplanner`, le `today = LocalDate.now()` par défaut de `HomeScreen` et `LiveSessionService` (`System.currentTimeMillis()`), qui lisent aussi l'heure système ; et prévoir la même chose pour les autres tests de durée à seuil absolu (BUG-176) si l'un échoue en CI.
+
+**Verdict : favorable à la fusion** (avec les corrections de QA). Aucun bug ouvert.

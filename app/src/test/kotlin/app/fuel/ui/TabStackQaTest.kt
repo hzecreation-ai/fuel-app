@@ -12,7 +12,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import app.fuel.AppContainer
 import app.fuel.FuelApplication
 import app.fuel.R
 import app.fuel.data.model.SessionOrigin
@@ -31,9 +30,7 @@ import app.fuel.testing.waitFor
 import app.fuel.testing.waitForText
 import app.fuel.ui.theme.FuelTheme
 import java.time.Clock
-import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.ZoneId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking

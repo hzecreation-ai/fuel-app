@@ -13,7 +13,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
-import app.fuel.AppContainer
 import app.fuel.FuelApplication
 import app.fuel.R
 import app.fuel.data.model.SessionOrigin

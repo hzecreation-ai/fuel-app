@@ -22,13 +22,12 @@ import app.fuel.feature.home.pressBack
 import app.fuel.feature.home.windowRootViews
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.assertHoldsFor
 import app.fuel.testing.awaitValue
 import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -101,8 +100,8 @@ class ProductStockReminderQaTest {
         viewModel.saveWithoutStock()
         viewModel.save()
         finished(viewModel)
-        // Laisse le temps à une éventuelle seconde écriture.
-        runBlocking { delay(200) }
+        // Aucune seconde écriture pendant 200 ms.
+        assertHoldsFor("un seul produit", durationMillis = 200) { ownProducts().count { it.name == "Gel double" } == 1 }
         assertEquals(1, ownProducts().count { it.name == "Gel double" })
     }
 

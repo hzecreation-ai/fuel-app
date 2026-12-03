@@ -12,11 +12,10 @@ import app.fuel.testing.LiveFixtures
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.StrictBackgroundReporter
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.assertHoldsFor
 import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -206,7 +205,7 @@ class LiveSessionViewModelTest {
         assertTrue(vm.state.value.intakes.all { it.status == IntakeStatus.PENDING })
         // Plus de séance active : un second appui ne fait rien et ne ramène pas à l'accueil une seconde fois.
         vm.cancel { cancelled++ }
-        runBlocking { delay(100) }
+        assertHoldsFor("un seul retour à l'accueil") { cancelled == 1 }
         assertEquals(1, cancelled)
     }
 

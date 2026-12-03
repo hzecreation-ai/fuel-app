@@ -48,7 +48,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.shadows.ShadowLooper
 
 /** Ticket 053 : ViewModel du choix du nouveau départ (CA2, CA3, CA4, CA7 : rotation et mort du processus). */
 @RunWith(RobolectricTestRunner::class)

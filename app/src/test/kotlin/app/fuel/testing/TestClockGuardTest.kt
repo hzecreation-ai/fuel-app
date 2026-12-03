@@ -10,8 +10,8 @@ import org.junit.Test
  * Garde-fou des tests (ticket 090) : parcourt les sources de test des quatre modules et échoue s'il y trouve
  * - une lecture de l'heure réelle : `System.currentTimeMillis()`, `Clock.systemDefaultZone()` / `systemUTC()`,
  *   `X.now()` ou `X.now(zone)` (seul `X.now(horloge)` est permis) ; risque d'échec vers minuit (BUG-079) ;
- * - un `Thread.sleep` (attente d'un état : aide commune `Waits.kt`) ;
- * - une copie locale d'aide d'attente (`fun waitFor(`, `fun await(`, `fun awaitUntil(`, `fun waitUntil(`).
+ * - un `Thread.sleep`, `TimeUnit.X.sleep` ou `runBlocking { delay(…) }` (attente d'un état : aide commune `Waits.kt`) ;
+ * - une copie locale d'aide d'attente (`fun waitFor(`, `fun await(`, `fun X.waitForText(`…), hors de `Waits.kt`.
  * `System.nanoTime()` reste permis : il mesure une durée, pas une date. Commentaires et chaînes ignorés.
  */
 class TestClockGuardTest {
@@ -47,12 +47,22 @@ class TestClockGuardTest {
                 }
                 private fun waitFor(condition: () -> Boolean) = Unit
                 private fun <T : Any> await(block: () -> T?): T = TODO()
+                // QA 090 : attentes en temps réel et copies en fonction d'extension.
+                fun g() {
+                    runBlocking { delay(200) }
+                    TimeUnit.MILLISECONDS.sleep(1)
+                }
+                private fun ComposeTestRule.waitForText(value: String) = Unit
+                private fun <T> Flow<T>.awaitValue(): T = TODO()
             }
         """.trimIndent()
 
         val violations = TestSourceRules.violations("app/src/test/kotlin/SampleTest.kt", sample)
 
-        assertEquals(violations.joinToString("\n"), 9, violations.size)
+        assertEquals(violations.joinToString("\n"), 13, violations.size)
+        // L'aide commune elle-même définit les attentes.
+        val waits = "fun ComposeTestRule.waitForText(value: String) = Unit"
+        assertEquals(emptyList<String>(), TestSourceRules.violations(TestSourceRules.WAITS_FILE, waits))
     }
 
     @Test
@@ -101,8 +111,21 @@ internal object TestSourceRules {
         Regex(
             """\b(LocalDate|LocalDateTime|LocalTime|Instant|ZonedDateTime|OffsetDateTime|YearMonth|Year)\.now\(([^)]*)\)"""
         )
+
+    /** Seule définition permise des aides d'attente. */
+    const val WAITS_FILE = "app/src/test/kotlin/app/fuel/testing/Waits.kt"
+
     private val sleep = Regex("""\bThread\.sleep\(""")
-    private val localWait = Regex("""\bfun\s+(<[^>]*>\s*)?(waitFor|await|awaitUntil|waitUntil)\s*\(""")
+
+    // QA 090 : attentes en temps réel qui échappaient au garde-fou (`runBlocking { delay(200) }` puis assertion).
+    private val realDelay = Regex("""\brunBlocking\s*\{\s*delay\(|\bTimeUnit\.\w+\.sleep\(""")
+
+    // QA 090 : aussi les copies en fonction d'extension (`fun ComposeTestRule.waitForText(`).
+    private val localWait = Regex(
+        """\bfun\s+(<[^>]*>\s*)?([\w.<>?*]+\.)?""" +
+            """(waitFor|await|awaitUntil|waitUntil|waitForText|waitForNoText|awaitOnMainLooper|awaitValue|""" +
+            """awaitCondition)\s*\("""
+    )
 
     fun violations(path: String, source: String): List<String> {
         val code = BackgroundScopeRules.codeOnly(source)
@@ -116,7 +139,10 @@ internal object TestSourceRules {
             if (path != CLOCKS_FILE) add(it.range.first, "${it.value} sans horloge : passer une horloge fixe")
         }
         sleep.findAll(code).forEach { add(it.range.first, "Thread.sleep : utiliser awaitCondition / assertHoldsFor") }
-        localWait.findAll(code).forEach { add(it.range.first, "aide d'attente locale : utiliser testing/Waits.kt") }
+        realDelay.findAll(code).forEach { add(it.range.first, "attente en temps réel : utiliser assertHoldsFor") }
+        if (path != WAITS_FILE) {
+            localWait.findAll(code).forEach { add(it.range.first, "aide d'attente locale : utiliser testing/Waits.kt") }
+        }
         return found
     }
 }

@@ -22,12 +22,11 @@ import app.fuel.feature.session.SessionRequest
 import app.fuel.feature.session.toSessionEntity
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.assertHoldsFor
 import app.fuel.testing.awaitValue
 import app.fuel.testing.inMemoryProfileRepository
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -216,7 +215,9 @@ class ScheduleQaTest {
         ready(vm)
         vm.setIntervalText("200")
         vm.saveIntervalAsDefault()
-        runBlocking { delay(200) }
+        assertHoldsFor("intervalle hors bornes non enregistré", durationMillis = 200) {
+            profiles.current().reminderIntervalMin == 20
+        }
         assertEquals(20, runBlocking { profiles.current().reminderIntervalMin })
         // Séance suivante : un échéancier doit être proposé.
         val next = runBlocking {

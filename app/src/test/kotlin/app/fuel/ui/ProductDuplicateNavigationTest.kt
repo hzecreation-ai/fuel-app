@@ -23,7 +23,6 @@ import app.fuel.feature.home.HomeTestTags
 import app.fuel.feature.home.waitForHome
 import app.fuel.testing.assertHoldsFor
 import app.fuel.testing.awaitCondition
-import app.fuel.testing.waitFor
 import app.fuel.testing.waitForNoText
 import app.fuel.testing.waitForText
 import app.fuel.ui.theme.FuelTheme
