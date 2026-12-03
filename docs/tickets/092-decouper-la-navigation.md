@@ -1,6 +1,6 @@
 # Ticket 092 — Découper la navigation (FuelApp.kt) et routes typées
 
-- **Statut** : en revue — issu de la revue de conception (02/12/2026)
+- **Statut** : à reprendre (revue + QA : BUG-184) — issu de la revue de conception (02/12/2026)
 - **Taille** : M
 - **Priorité** : 3
 
@@ -44,3 +44,16 @@ Branche `feature/092-decouper-la-navigation`. Navigation **2.9.8** déjà au cat
 - `docs/architecture.md` (arbre §2, ligne `ui/FuelApp.kt`) à compléter par l'architecte : `ui/navigation/` (routes typées, un graphe par fonctionnalité, démarrage de séance par événement).
 - Conflit attendu avec 091 dans `FuelApp.kt` : la fabrique de `NewSessionViewModel` vit maintenant dans `ui/navigation/SessionGraph.kt` (bloc identique) ; reporter la modification de 091 à cet endroit.
 - `TopLevelDestination.titleRes` n'est lu nulle part (déjà le cas avant) : laissé tel quel.
+
+## Revue + QA (03/12/2026)
+Détail : `docs/tests.md` §92 (Q-092-1 à 12). Tests ajoutés : `ui/navigation/Navigation092QaTest` (mort du processus par `Parcel`, démarrage sur la vraie coque, CA4).
+
+- CA1 : OK (un graphe par fonctionnalité, coque de 160 lignes). Graphes dans `ui/navigation` : d'accord (la navigation entre fonctionnalités reste dans la coque) ; `docs/architecture.md` §4 complété.
+- CA2 : OK. `@SerialName` = anciens chemins et noms d'arguments ; aucune clé des `SavedStateHandle` touchée ; les 4 chemins changés n'ont aucun effet (aucun lien profond, notifications sans route). Pile restaurée à l'identique après passage par un `Parcel` (mort du processus).
+- CA3 : **KO — BUG-184**. Plus aucun `NavController` ni `Context` capturé, événement non rejoué ; mais sur la vraie coque, une recréation de l'activité pendant le démarrage fait **planter** l'appli (`You must call setGraph() before calling getGraph()`) : `StartSessionEvents` est lu avant que le `NavHost`, composé dans le `Scaffold`, ait son graphe. Le test du développeur ne le voit pas (coque sans `Scaffold`). Correctif probable d'une ligne (appeler `StartSessionEvents` après le `NavHost`, essayé en QA puis retiré) ; retirer ensuite le `@Ignore` du test.
+- CA4 : OK (même instance vérifiée par test).
+- CA5 : OK hors BUG-184 (aucun texte ni écran changé, tests de navigation verts).
+
+**Verdict : à reprendre** (BUG-184 seul, majeur : plantage introduit par le ticket). Le reste peut partir tel quel.
+
+À vérifier sur le téléphone après correction : rotation pendant « Démarrer la séance », parcours complets, notification qui rouvre l'appli, mort du processus réelle sur la nouvelle séance et l'éditeur de produit.
