@@ -209,7 +209,7 @@ class LiveSessionScreenTest {
     fun `no more intake shows the planned end`() {
         show(ui(intakes = listOf(LiveFixtures.intake(1, 20, IntakeStatus.TAKEN))), now = 108 * min)
         composeRule.onNodeWithText(text(R.string.live_no_more)).assertExists()
-        composeRule.onNodeWithText(text(R.string.live_end_in, "12 min")).assertExists()
+        composeRule.onNodeWithText(text(R.string.live_end_in, "12\u00A0min")).assertExists()
         composeRule.onNodeWithContentDescription(text(R.string.live_taken_for, "")).assertIsNotEnabled()
     }
 

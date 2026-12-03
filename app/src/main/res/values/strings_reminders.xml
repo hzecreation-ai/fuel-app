@@ -7,7 +7,7 @@
     <string name="channel_live_description">Chrono et prochaine prise, sans son ni vibration.</string>
 
     <!-- Notification « Prises » : titre et texte de 40 caractères au plus (relais montre / compteur, RAP-2 CA2). -->
-    <string name="reminder_notification_text">%1$s g glucides · prise %2$d/%3$d</string>
+    <string name="reminder_notification_text">%1$s g glucides · prise %2$d/%3$d</string>
     <string name="reminder_notification_text_no_carbs">Prise %1$d/%2$d</string>
     <string name="reminder_notification_drink">Hydratation · %1$s</string>
     <string name="action_taken">Pris</string>
@@ -17,7 +17,7 @@
 
     <!-- Notification permanente du service « Séance en cours » (non relayée). -->
     <string name="live_next">Prochaine à %1$s : %2$s</string>
-    <string name="live_text">%1$s g glucides pris</string>
+    <string name="live_text">%1$s g glucides pris</string>
     <string name="live_paused">Séance en pause</string>
     <string name="live_done">Plus de prise prévue</string>
     <string name="live_degraded">Fiabilité réduite</string>
@@ -28,5 +28,5 @@
     <string name="reminder_text_drink">boire</string>
     <string name="reminder_text_bottle_to_finish">Bidon %1$d à finir</string>
     <string name="reminder_text_flask_to_finish">Flasque %1$d à finir</string>
-    <string name="reminder_text_sips">Boire ~%1$s mL (2 à 4 gorgées)</string>
+    <string name="reminder_text_sips">Boire ~%1$s mL (2 à 4 gorgées)</string>
 </resources>

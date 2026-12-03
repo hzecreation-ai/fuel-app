@@ -13,10 +13,10 @@
     <string name="products_builtin_badge">Modèle</string>
 
     <!-- Résumé d'une ligne : « Gel · 25 g de glucides · 200 mg de sodium ». -->
-    <string name="products_summary_carbs">%1$s g de glucides</string>
-    <string name="products_summary_sodium">%1$s mg de sodium</string>
-    <string name="products_summary_volume">%1$s mL</string>
-    <string name="products_summary_caffeine">%1$s mg de caféine</string>
+    <string name="products_summary_carbs">%1$s g de glucides</string>
+    <string name="products_summary_sodium">%1$s mg de sodium</string>
+    <string name="products_summary_volume">%1$s mL</string>
+    <string name="products_summary_caffeine">%1$s mg de caféine</string>
     <string name="products_summary_ratio">glucose:fructose 1:%1$s</string>
     <string name="products_summary_separator">" · "</string>
 
@@ -41,9 +41,9 @@
     <string name="product_sodium_per_container">Sodium par contenant (mg) — facultatif</string>
     <string name="product_sodium_per_liter">Sodium (mg/L) — facultatif</string>
     <string name="product_per_liter_help">Converti pour le contenant avec son volume.</string>
-    <string name="product_per_container_preview">Soit %1$s g de glucides et %2$s mg de sodium par contenant.</string>
-    <string name="product_error_carbs_range_container">Trop pour ce volume : 500 g au plus par contenant.</string>
-    <string name="product_error_sodium_range_container">Trop pour ce volume : 5\u00A0000 mg au plus par contenant.</string>
+    <string name="product_per_container_preview">Soit %1$s g de glucides et %2$s mg de sodium par contenant.</string>
+    <string name="product_error_carbs_range_container">Trop pour ce volume : 500 g au plus par contenant.</string>
+    <string name="product_error_sodium_range_container">Trop pour ce volume : 5\u00A0000 mg au plus par contenant.</string>
 
     <!-- Éditeur -->
     <string name="product_new_title">Nouveau produit</string>
@@ -67,17 +67,17 @@
     <string name="product_type">Type</string>
     <string name="product_values">Valeurs par unité</string>
     <string name="product_carbs">Glucides (g)</string>
-    <string name="product_carbs_help">Obligatoire, de 0 à 500 g.</string>
+    <string name="product_carbs_help">Obligatoire, de 0 à 500 g.</string>
     <string name="product_sodium">Sodium (mg) — facultatif</string>
-    <string name="product_sodium_help">De 0 à 5\u00A0000 mg.</string>
+    <string name="product_sodium_help">De 0 à 5\u00A0000 mg.</string>
     <string name="product_volume">Volume (mL) — facultatif</string>
     <string name="product_volume_drink">Volume (mL)</string>
-    <string name="product_volume_help">De 0 à 3\u00A0000 mL. Seul le volume d\'une boisson compte comme de l\'eau bue.</string>
-    <string name="product_volume_help_drink">Obligatoire pour une boisson, jusqu\'à 3\u00A0000 mL : c\'est l\'eau que tu bois.</string>
+    <string name="product_volume_help">De 0 à 3\u00A0000 mL. Seul le volume d\'une boisson compte comme de l\'eau bue.</string>
+    <string name="product_volume_help_drink">Obligatoire pour une boisson, jusqu\'à 3\u00A0000 mL : c\'est l\'eau que tu bois.</string>
     <string name="product_caffeine">Caféine (mg) — facultatif</string>
-    <string name="product_caffeine_help">De 0 à 500 mg.</string>
+    <string name="product_caffeine_help">De 0 à 500 mg.</string>
     <string name="product_ratio">Ratio glucose:fructose 1:x — facultatif</string>
-    <string name="product_ratio_help">Fructose pour 1 g de glucose : saisis x pour un ratio 1:x, de 0 à 2 (ex. 0,8). Une étiquette « 2:1 » donne 0,5. Laisse vide si tu ne le connais pas.</string>
+    <string name="product_ratio_help">Fructose pour 1 g de glucose : saisis x pour un ratio 1:x, de 0 à 2 (ex. 0,8). Une étiquette « 2:1 » donne 0,5. Laisse vide si tu ne le connais pas.</string>
     <string name="product_favorite">Favori</string>
     <string name="product_favorite_help">Utilisé par « Proposer un plan ».</string>
     <string name="product_save">Enregistrer</string>
@@ -88,11 +88,11 @@
     <string name="product_error_required">Champ obligatoire.</string>
     <string name="product_error_number">Saisis un nombre (virgule acceptée).</string>
     <string name="product_error_too_long">40 caractères au plus.</string>
-    <string name="product_error_carbs_range">Entre 0 et 500 g.</string>
-    <string name="product_error_sodium_range">Entre 0 et 5\u00A0000 mg.</string>
-    <string name="product_error_volume_range">Entre 0 et 3\u00A0000 mL.</string>
-    <string name="product_error_volume_drink">Une boisson doit avoir un volume supérieur à 0 mL.</string>
-    <string name="product_error_caffeine_range">Entre 0 et 500 mg.</string>
+    <string name="product_error_carbs_range">Entre 0 et 500 g.</string>
+    <string name="product_error_sodium_range">Entre 0 et 5\u00A0000 mg.</string>
+    <string name="product_error_volume_range">Entre 0 et 3\u00A0000 mL.</string>
+    <string name="product_error_volume_drink">Une boisson doit avoir un volume supérieur à 0 mL.</string>
+    <string name="product_error_caffeine_range">Entre 0 et 500 mg.</string>
     <string name="product_error_ratio_range">Entre 0 et 2.</string>
 
     <string name="product_delete_title">Supprimer « %1$s » ?</string>
