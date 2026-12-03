@@ -281,8 +281,11 @@ Comparaison avec le vélo à FTP 210 W, VI 1,0, en g/h :
   IF 0,76 en « Facile » (seuil < 0,80). La même séance donne alors 15 g/h sans FTP contre 28 g/h avec FTP, soit un
   facteur 2 à 1 h. CAL-2 CA4 demande que cet écart soit documenté ; il ne l'est pas. Piste : faire tomber IF
   0,75–0,85 dans « Tempo » (seuils proposés : < 0,65 très facile, < 0,75 facile, < 0,85 tempo, < 0,95 seuil),
-  choix du projet [INCERTAIN] à faire valider dans la décision D1 course, toujours en attente.
-- Le point ouvert de D1 course (1 h 30–2 h, matrice au-dessus de Jeukendrup) reste valable. P2 ne le tranche pas.
+  choix du projet [INCERTAIN]. *Mise à jour du 03/12/2026 (ticket 098)* : D1 course est validée telle quelle par
+  le porteur le 28/11/2026 (point 1 h 30–2 h conservé en l'état) ; seuils retenus pour le vélo seulement, premier
+  seuil à 0,60 (< 0,60 / 0,75 / 0,85 / 0,95), écart restant documenté dans `engine/SOURCES.md` (CAL-2).
+- Le point 1 h 30–2 h de D1 course (matrice au-dessus de Jeukendrup) est validé tel quel par le porteur le
+  28/11/2026 (point conservé en l'état, confirmé le 03/12/2026). P2 ne le modifie pas.
 
 ---
 
@@ -293,7 +296,8 @@ Comparaison avec le vélo à FTP 210 W, VI 1,0, en g/h :
    à valider.
 3. **Calibration** : option A (recommandée), B ou C.
 4. **VI par défaut** : garder 1,0 (recommandé) ou passer à 1,05.
-5. **Seuils IF → niveau** pour le vélo sans capteur : à traiter avec D1 course.
+5. **Seuils IF → niveau** pour le vélo sans capteur : à traiter avec D1 course (*03/12/2026* : D1 course validée
+   telle quelle par le porteur le 28/11/2026, point 1 h 30–2 h conservé en l'état ; seuils traités par le 098).
 
 Avant publication : relecture des valeurs retenues par un diététicien ou un médecin du sport (Q12, R5).
 
@@ -314,4 +318,6 @@ Avant publication : relecture des valeurs retenues par un diététicien ou un m�
 2. **P2 : oui.** Plafond selon la durée (60 / 80 / 90 g/h) et 120 g/h seulement si l'intestin est entraîné → ticket 097.
 3. **Calibration : option A.** Tables D1 vélo conservées.
 4. **VI par défaut : 1,0 conservé** (recommandation du PO, non remise en cause).
-5. **Seuils IF → niveau (vélo sans capteur) : plus tard** → ticket 098, avec D1 course.
+5. **Seuils IF → niveau (vélo sans capteur) : plus tard** → ticket 098. *03/12/2026* : D1 course validée telle
+   quelle par le porteur le 28/11/2026 (point 1 h 30–2 h conservé en l'état) ; seuils vélo < 0,60 / 0,75 / 0,85 /
+   0,95 retenus par le porteur (ticket 098).

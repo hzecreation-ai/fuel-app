@@ -14,7 +14,7 @@ CAL-2 (CA1 à CA4), CAL-3.
 ## Critères d'acceptation
 - [x] CAL-2 CA1 : deux modes d'intensité (RPE 1–10, 5 niveaux) convertis en un indice commun, testé.
 - [x] CAL-2 CA2 : trail — si la durée manque, estimation depuis distance + D+ (formule paramétrable et sourcée) ; une durée saisie prime.
-- [~] CAL-2 CA3 : matrice durée × intensité dans `EngineParameters`, chaque valeur sourcée (ex. Jeukendrup 2014) et validée par le porteur (D1). — matrice sourcée en place ; **validation porteur (D1 course) en attente**
+- [x] CAL-2 CA3 : matrice durée × intensité dans `EngineParameters`, chaque valeur sourcée (ex. Jeukendrup 2014) et validée par le porteur (D1). — matrice sourcée en place ; validée telle quelle par le porteur le 28/11/2026 (point 1 h 30–2 h conservé en l'état)
 - [x] CAL-2 CA4 : test qui documente l'écart entre vélo sans capteur et CAL-1 pour un effort équivalent.
 - [x] CAL-3 CA1 : recommandation de récupération paramétrable (24–30 g dans les 15 min) renvoyée avec le résultat.
 - [x] Plafond et étapes détaillées comme au ticket 003 ; couverture ≥ 90 %.
@@ -63,9 +63,9 @@ CAL-2 (CA1 à CA4), CAL-3.
 | 2 h, IF 0,75 ≈ RPE 4 | 55,28 g/h | 40,0 g/h | −28 % |
 | 4 h, IF 0,65 ≈ Facile | 57,43 g/h | 50,0 g/h | −13 % |
 
-Lecture : sans puissance, la méthode ignore la puissance absolue ; elle est plus prudente sur les sorties courtes et rejoint CAL-1 sur les longues. Correspondance IF → niveau = hypothèse (zone endurance ≈ Facile).
+Lecture : sans puissance, la méthode ignore la puissance absolue ; elle est plus prudente sur les sorties courtes et rejoint CAL-1 sur les longues. Correspondance IF → niveau = hypothèse (zone endurance ≈ Facile). Depuis le ticket 098 (03/12/2026), une séance vélo importée d'Intervals.icu sans FTP au profil suit les seuils < 0,60 / 0,75 / 0,85 / 0,95 ; l'écart restant est documenté dans `engine/SOURCES.md` (CAL-2, « Vélo sans capteur importé d'Intervals.icu »).
 
-### Tables par défaut — à valider par le porteur (D1 course) — générées par le moteur
+### Tables par défaut — validées telles quelles par le porteur le 28/11/2026 (D1 course) — générées par le moteur
 #### Course à pied — cible g/h par niveau × durée (moteur v1)
 
 | Niveau \ durée | 1,0 h | 1,5 h | 2,0 h | 2,5 h | 3,0 h | 4,0 h | 5,0 h | 6,0 h |
@@ -154,7 +154,7 @@ Ajout : `engine/src/test/kotlin/app/fuel/engine/perceived/PerceivedEffortCarbCal
 |---|---|---|
 | CAL-2 CA1 — RPE 1–10 et 5 niveaux ⇒ indice commun | **passe** | C-R07 (Dev), C-L06…C-L10 ; RPE 1 / 10 bornés avec avertissement, 0 / 11 refusés. RPE non entier impossible en saisie (type `Int`) ; indice non entier possible via niveaux personnalisés (C-L09) |
 | CAL-2 CA2 — trail : estimation distance + D+ si durée absente ; durée saisie prime | **passe** | C-T01…C-T13 ; D+ = 0, D+ maximal, 48 h pile / dépassée, durée saisie + parcours (même avec une estimation > 48 h) |
-| CAL-2 CA3 — matrice paramétrable et sourcée | **passe** pour la partie technique (matrice dans `EngineParameters.perceivedEffort`, sources en KDoc et `engine/SOURCES.md`, deux sources [INCERTAIN] signalées) ; **attend le porteur** (validation D1 course) | Dev + C-P01, C-M01, C-M02 |
+| CAL-2 CA3 — matrice paramétrable et sourcée | **passe** pour la partie technique (matrice dans `EngineParameters.perceivedEffort`, sources en KDoc et `engine/SOURCES.md`, deux sources [INCERTAIN] signalées) ; validée telle quelle par le porteur le 28/11/2026 (D1 course, point 1 h 30–2 h conservé en l'état) | Dev + C-P01, C-M01, C-M02 |
 | CAL-2 CA4 — écart vélo sans capteur vs CAL-1 documenté | **passe** | C-V01…C-V03 (−33 %, −28 %, −13 %) ; C-S01 vélo sans capteur = même matrice |
 | CAL-3 CA1 — récupération 24–30 g / 15 min paramétrable, avec le résultat | **passe** (moteur) ; texte original affiché : ticket 010 ; valeurs **à valider par le porteur** | C-C01 (tous les sports, vélo avec puissance compris, y compris séance à 0 g/h), C-C02, C-C03 |
 | Plafond, étapes détaillées, couverture ≥ 90 % | **passe** | C-P01…C-P03 ; étapes (Dev) ; couverture 99,4 % ; non-régression vélo 35,06 g/h (C-NR1) |

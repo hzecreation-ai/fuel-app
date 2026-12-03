@@ -144,7 +144,7 @@ Classes : `CyclingCarbCalculator`, `CyclingInput`, `CyclingParameters`. Fichiers
 Classes : `PerceivedEffortCarbCalculator`, `PerceivedEffortInput`, `PerceivedEffortParameters`, `IntensityDurationMatrix`,
 `RecoveryAdvisor`. Fichiers de test (`engine/src/test/kotlin/app/fuel/engine/`) : `perceived/PerceivedEffortCarbCalculatorTest.kt`
 et `IntensityDurationMatrixTest.kt` (développeur, « Dev »), `perceived/PerceivedEffortCarbCalculatorQaTest.kt` (QA).
-Matrice et paramètres par défaut (D1 course en attente) ; course à pied sauf mention.
+Matrice et paramètres par défaut (D1 course : validés tels quels par le porteur le 28/11/2026, point 1 h 30–2 h conservé en l'état) ; course à pied sauf mention.
 
 Identifiants : `C-Rnn` référence course, `C-Tnn` trail, `C-Lnn` limites, `C-Inn` invalides, `C-Snn` sports,
 `C-Pnn` plafond, `C-Mnn` monotonie, `C-Cnn` récupération (CAL-3), `C-Vnn` vélo sans capteur vs CAL-1, `C-NRn`
@@ -247,7 +247,7 @@ non-régression, `C-RPn` reproductibilité.
 
 ### 3.9 Hors périmètre du ticket 004
 
-- Validation de la matrice, de la correspondance niveaux → RPE, de la vitesse 8 km-effort/h et du conseil de récupération par le porteur (D1 course) : non testable automatiquement.
+- Validation de la matrice, de la correspondance niveaux → RPE, de la vitesse 8 km-effort/h et du conseil de récupération par le porteur (D1 course) : non testable automatiquement ; validée telle quelle par le porteur le 28/11/2026 (point 1 h 30–2 h conservé en l'état).
 - Textes affichés (niveaux, conseil de récupération, avertissements) : `:app` (ticket 010).
 
 ---

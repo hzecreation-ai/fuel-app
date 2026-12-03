@@ -91,7 +91,7 @@ Intestin entraîné : montée linéaire directe de 60 g/h (1 h 15) à 120 g/h (2
 - Travail prévu (joules) : rejeté si non fini ou si la Pmoy implicite dépasse 1,5 × FTP ; avertissement si la
   Pmoy implicite dépasse NP de plus de 5 % ou passe sous NP / 2 (moins 5 %). Bornes du projet (BUG-001).
 
-## Course, trail, vélo sans capteur (CAL-2, ticket 004, moteur v1) — estimation, à valider (D1 course)
+## Course, trail, vélo sans capteur (CAL-2, ticket 004, moteur v1) — estimation, validée telle quelle par le porteur le 28/11/2026 (D1 course)
 
 ### Méthode
 Matrice paramétrable **durée × indice d'intensité → g/h** (`PerceivedEffortParameters.DEFAULT_MATRIX`), même
@@ -115,10 +115,53 @@ projet** à partir des références ci-dessous, non reprise d'une source unique.
 - Romijn 1993 et van Loon 2001 (voir la section vélo) : la part des lipides est plus forte à faible intensité.
 - Jeukendrup 2014 (ci-dessus) : recommandations à abaisser à faible intensité absolue.
 
-### Écart entre sources (à trancher par le porteur, D1 course)
+### Écart entre sources (D1 course : validé tel quel par le porteur le 28/11/2026)
 - Entre 1,5 et 2 h, les lignes Tempo, Seuil et Course de la matrice (35–60 g/h) **dépassent le repère de
   Jeukendrup 2014** (≤ ≈ 30 g/h pour 1–2 h) et ne s'appuient que sur la fourchette ACSM 2016 (30–60 g/h pour
-  1–2,5 h), elle-même **[INCERTAIN]** (relue via des sources secondaires). Valeurs inchangées en attendant la décision.
+  1–2,5 h), elle-même **[INCERTAIN]** (relue via des sources secondaires). Validé tel quel par le porteur le
+  28/11/2026 (point 1 h 30–2 h conservé en l'état ; confirmé le 03/12/2026, ticket 098). Le rouvrir changerait la
+  matrice et `ENGINE_VERSION`.
+
+### Vélo sans capteur importé d'Intervals.icu (ticket 098, CAL-2 CA4)
+Une séance vélo d'Intervals.icu sans FTP au profil est convertie en niveau ressenti par
+`PlannedWorkoutMapper.levelOf` (module `:network`, pas `EngineParameters` : `ENGINE_VERSION` inchangé, la séance
+enregistrée garde son niveau). Décision du porteur du 03/12/2026.
+
+| IF de la séance (vélo, sans FTP au profil) | Niveau pré-rempli |
+|---|---|
+| < 0,60 | Très facile |
+| 0,60 à < 0,75 | Facile |
+| 0,75 à < 0,85 | Tempo |
+| 0,85 à < 0,95 | Seuil |
+| ≥ 0,95 | Course |
+
+- **Origine** : milieux entre les points d'ancrage de `HydrationParameters.DEFAULT_INDEX_BY_IF` (IF 0,50 → indice 2,
+  0,70 → 3, 0,80 → 5, 0,90 → 7, 1,00 → 8). Une même séance reçoit à peu près le même indice d'intensité avec ou
+  sans FTP, pour les glucides et pour l'eau. **Choix du projet [INCERTAIN]** ; les noms des niveaux suivent la CR10,
+  pas les catégories d'IF d'Allen & Coggan (*Training and Racing with a Power Meter*, non relu, [INCERTAIN]).
+  Garde-fou : `PowerLevelThresholdsTest` vérifie que les seuils restent ces milieux.
+- **Course, trail et sport inconnu** : seuils inchangés (< 0,65 / 0,80 / 0,90 / 1,00). Leur IF (allure ou
+  fréquence cardiaque selon Intervals.icu) ne se lit pas comme un IF de puissance.
+- **Effet en g/h** (moteur v7 ; avec FTP : 210 W, VI 1,0, sans travail prévu, intestin non entraîné, plafond selon
+  la durée ; sans FTP : `DEFAULT_MATRIX`). Chaque case : 1 h / 2 h / 3 h.
+
+| IF | Avec FTP 210 W | Sans FTP, avant 098 (< 0,65 / 0,80 / 0,90 / 1,00) | Sans FTP, depuis 098 (< 0,60 / 0,75 / 0,85 / 0,95) |
+|---|---|---|---|
+| 0,60 | 17 / 34 / 43 | Très facile : 5 / 20 / 30 | Facile : 15 / 35 / 45 |
+| 0,70 | 24 / 48 / 60 | Facile : 15 / 35 / 45 | Facile : 15 / 35 / 45 |
+| 0,76 | 28 / 57 / 71 | Facile : 15 / 35 / 45 | Tempo : 20 / 45 / 55 |
+| 0,85 | 36 / 72 / 90 (90,4 plafonné) | Tempo : 20 / 45 / 55 | Seuil : 30 / 50 / 70 |
+| 0,95 | 44 / 80 (88 plafonné) / 90 (110 plafonné) | Seuil : 30 / 50 / 70 | Course : 30 / 60 / 80 |
+
+- **Écart restant (voulu)** : à 1 h, le rapport sans FTP / avec FTP passe de 0,29–0,68 à 0,63–0,88 ; il reste 15 à
+  35 % d'écart aux intensités moyennes et hautes. Sans FTP, la puissance n'est pas connue : la matrice suit le
+  consensus (petites quantités vers 1 h ; 30–60 g/h jusqu'à 2–2,5 h, Jeukendrup 2014 ; Thomas, Erdman & Burke 2016
+  [INCERTAIN]), alors que le calcul avec FTP part de la dépense mesurée et peut aller plus haut. Prudence sans
+  puissance connue : la cible sans FTP ne dépasse jamais celle avec FTP de plus de 2 g/h (IF 0,60 à 2–3 h) et reste
+  ≤ 80 g/h (aucun risque digestif nouveau, R5). Le détail du calcul garde l'hypothèse `PERCEIVED_EFFORT_ESTIMATE`.
+- **Eau et sodium** (même indice) : à IF 0,76, le facteur d'intensité de sudation passe de 0,75 (Facile) à 1,00
+  (Tempo), contre 0,90 avec FTP (indice 4,2) ; la cible d'eau reste sous le plafond (≤ 0,8 × perte estimée).
+- Avant publication : relecture des seuils et de la matrice par un diététicien ou un médecin du sport (Q12, R5).
 
 ### Échelle d'intensité (indice commun = équivalent RPE 1–10)
 - Borg G. A. (1982). Psychophysical bases of perceived exertion. *Med Sci Sports Exerc* 14(5):377-381 (échelle CR10).
