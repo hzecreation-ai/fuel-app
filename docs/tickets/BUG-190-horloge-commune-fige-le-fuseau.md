@@ -1,6 +1,6 @@
 # BUG-190 — L'horloge commune garde le fuseau du démarrage de l'appli : « aujourd'hui » décalé après un changement de fuseau
 
-- **Statut** : en revue — constaté en revue + QA du ticket 100 (03/12/2026), corrigé le 03/12 (branche `fix/BUG-190-191-fuseau`)
+- **Statut** : corrigé (03/12/2026) — relu par le chef de projet, intégré dans la vague 3
 - **Gravité** : mineure (cas du voyage, appli restée en mémoire ; jour décalé de ±1 pendant quelques heures au plus, aucune donnée modifiée)
 - **Lié à** : ticket 100 (horloge commune), BUG-191 (même racine dans les tests : fuseau de l'horloge ≠ fuseau de l'affichage)
 

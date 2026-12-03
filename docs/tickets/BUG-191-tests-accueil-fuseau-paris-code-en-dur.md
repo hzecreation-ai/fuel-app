@@ -1,6 +1,6 @@
 # BUG-191 — Deux tests de l'accueil échouent quand la machine est en Asie (fuseau de Paris codé en dur, affichage au fuseau du JVM)
 
-- **Statut** : en revue — constaté en revue + QA du ticket 100 (03/12/2026), en vérifiant BUG-186 ; corrigé le 03/12 (branche `fix/BUG-190-191-fuseau`)
+- **Statut** : corrigé (03/12/2026) — relu par le chef de projet, intégré dans la vague 3
 - **Gravité** : faible (tests seulement ; ni la CI, en UTC, ni le poste de développement, à Paris, ne sont touchés ; à n'importe quelle heure)
 - **Lié à** : BUG-186 (ces échecs y étaient comptés avec ceux de l'heure réelle, mais leur cause est différente), BUG-190
 
