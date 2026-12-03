@@ -92,5 +92,7 @@ Passe unique revue + QA le 03/12/2026 sur `d4a3bab`. Détail des cas : `docs/tes
 ### ADR
 Avis QA : une **ADR courte est utile mais non bloquante**. La décision dépasse le ticket : elle change une règle de dépendance entre modules (`:network` ne dépend plus de `:data`, contraire à l'ancienne règle `network → data → engine`), fixe l'emplacement du modèle de domaine dans `:engine` et impose une règle de code durable vérifiée par un garde-fou (comme l'ADR 007 pour les erreurs) ; 084 et 085 s'appuieront dessus. L'architecture §4 v0.8 la décrit bien, mais une ADR (ex. 010 « Catalogue des sports ») garderait le pourquoi et les options écartées (caractéristique `perceivedProfile` de la revue non retenue, `Sport` dans un package de modèle à part). À l'architecte de trancher.
 
+*Architecte (03/12/2026)* : ADR utile, rédigée : `docs/decisions/010-catalogue-des-sports.md` (options écartées : `Sport` dans `:data`, package ou module de modèle séparé, `perceivedProfile`). Architecture §4 relue et validée (v0.10 : arborescence du moteur alignée sur le code, placement des dépôts `app.fuel.repository`).
+
 ### À vérifier sur le téléphone
 Parcours « Comment tester » ci-dessus, et une mise à jour par-dessus la version installée (séances, modèles et profil existants relus à l'identique).
