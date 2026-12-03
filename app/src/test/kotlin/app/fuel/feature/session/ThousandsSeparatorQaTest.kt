@@ -18,6 +18,9 @@ import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.WeatherSource
+import app.fuel.domain.SessionCalculator
+import app.fuel.domain.SessionOutcome
+import app.fuel.domain.SessionRequest
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
 import app.fuel.feature.home.HomeAgenda
