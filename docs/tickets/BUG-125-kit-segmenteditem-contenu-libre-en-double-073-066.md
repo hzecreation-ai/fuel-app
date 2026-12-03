@@ -1,6 +1,6 @@
 # BUG-125 — Kit J : ligne de groupe connecté « à contenu libre » écrite deux fois (073 et 066)
 
-- **Statut** : en revue (03/12/2026, branche `fix/BUG-125-groupe-contenu-libre`) — doublon déjà résorbé sur develop ; à fermer après revue. Constaté en revue + QA du ticket 073 (PR #80), 02/12/2026, en comparant avec le worktree du 066 (ravito, en cours de développement, non poussé)
+- **Statut** : fermé (03/12/2026) — doublon déjà supprimé à la revue + QA du 066 (aa97e04), vérifié par le chef de projet
 - **Gravité** : mineure (aucun effet visible ; conflit de fusion certain et composant du kit en double, contraire à la règle « pas de composant refait en double » de la consigne du 024 et à l'ADR 009)
 - **Lié à** : tickets 073, 066 ; `app/src/main/kotlin/app/fuel/ui/components/SegmentedGroup.kt` ; à traiter par le second des deux tickets fusionné
 
