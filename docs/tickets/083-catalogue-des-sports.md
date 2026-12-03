@@ -1,6 +1,6 @@
 # Ticket 083 — Catalogue des sports (préalable à tout nouveau sport)
 
-- **Statut** : en revue — issu de la revue de conception (02/12/2026)
+- **Statut** : revue + QA favorable (03/12/2026), recette PO à faire — issu de la revue de conception (02/12/2026)
 - **Taille** : M (2 à 3 jours)
 - **Priorité** : 2 (après les correctifs rapides 086 à 089)
 - **Dépendances** : 086 (profil de sudation unique), idéalement 087
@@ -69,3 +69,28 @@ Branche `feature/083-catalogue-des-sports` (depuis `develop` @ c529a97). Remanie
 - `./gradlew spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug`.
 - Garde-fou : ajouter `if (sport == Sport.CYCLING) …` dans n'importe quel fichier de `src/main` ⇒ `SportCatalogGuardTest` échoue avec le fichier et la ligne.
 - Sur téléphone (rien ne doit changer) : onboarding (3 tuiles vélo/course/trail avec icônes) ; nouvelle séance vélo avec FTP (modes IF, Pmoy + VI), course (pas de mode puissance), trail (champs distance + D+) ; échéancier et rappels « bidon » au vélo, « flasque » à pied ; titre de l'accueil « tu roules / tu cours » ; séances Intervals.icu (Ride, Run, TrailRun reconnues ; Swim « À compléter ») ; Réglages > Intervals.icu : identifiant `../x` ou clé courte refusés.
+
+## Revue + QA (02/12/2026)
+
+Passe unique revue + QA le 03/12/2026 sur `d4a3bab`. Détail des cas : `docs/tests.md` §87.
+
+**Verdict : favorable.** Aucun bug, aucun changement de comportement trouvé.
+
+### Revue
+- **Comportement** : chaque `== Sport.X` remplacé est équivalent pour les 3 sports et pour le sport `null` d'Intervals.icu (distance gardée pour tout sport sans puissance, y compris inconnu, comme avant). `ENGINE_VERSION` = 7, aucune ressource, aucun schéma Room, `SOURCES.md` inchangés. Les tests moteur ne changent que par le renommage `EnduranceSport` → `Sport` (vérifié ligne à ligne) : mêmes valeurs attendues.
+- **Données** : Room stocke l'énumération par son nom (convertisseur intégré, pas de `TypeConverter` dédié), DataStore et export 017 aussi ; `inputsJson` (`SessionRequest`) sérialise `"sport":"NOM"` comme avant ; `calcDetailsJson` ne contient aucun sport. Ordinaux inchangés (tri des sports à l'export).
+- **CA6** : `:network` → `:engine` seulement ; validité athleteId/clé déplacée sans changement de règle ; la modification d'`IntervalsSettings.kt` hors du périmètre annoncé se limite à cet appel, justifiée par CA6. Masquage de la clé toujours testé dans `SecretStoreTest` ; l'assertion retirée de `IntervalsClientQaTest` portait sur un objet du test, rien d'utile perdu.
+- **Tests modifiés** : hors imports, seulement les cas listés ci-dessus, plus `ResultScreenModelTest` (nom complet du sport, mécanique). Aucun `@Test` retiré.
+- Remarque mineure : `ui/SportUi.kt` dépend de `HeadlineVerb` (`feature/home`) — socle vers fonctionnalité, sans gravité.
+
+### QA
+- Garde-fou essayé sur le vrai code (`s == Sport.RUNNING` dans `:app`, `Sport.TRAIL != s` dans `:network`, `when` avec `else` dans `:engine`) : échec avec fichier et ligne, puis code remis.
+- **Garde-fou renforcé en QA** (`SportCatalogGuardTest`, code de test seulement) : il ne voyait pas `sport.equals(Sport.X)`, une liste ou table de sports déclarée hors du catalogue (`val POWER = setOf(Sport.CYCLING)` puis `sport in POWER`, `mapOf(Sport.CYCLING to 1)[sport] ?: 0`), l'import des constantes (`import app.fuel.engine.Sport.CYCLING` puis `== CYCLING`) ni un `when (val s = f(x))`. Ces quatre cas sont maintenant détectés, sans faux positif sur le code actuel. Limites restantes : comparaison par le nom ou l'ordinal, parenthèses sur plus d'un niveau.
+- Tests ajoutés : `app/.../SportCatalogQaTest.kt` (entrées enregistrées avant le 083 pour les 3 sports, choix de méthode sport × mode, parcours trail seulement, nouveaux cas du garde-fou), `data/.../SportStorageQaTest.kt` (colonne Room lue en SQL brut, filtre par sport, export des 3 sports), `network/.../SportMappingQaTest.kt` (champs gardés par type : Ride, VirtualRide, Run, TrailRun, Swim, `null`).
+- Suite complète verte (app 1973 tests, data 174, network 105, engine 478 ; lint, spotless, APK debug).
+
+### ADR
+Avis QA : une **ADR courte est utile mais non bloquante**. La décision dépasse le ticket : elle change une règle de dépendance entre modules (`:network` ne dépend plus de `:data`, contraire à l'ancienne règle `network → data → engine`), fixe l'emplacement du modèle de domaine dans `:engine` et impose une règle de code durable vérifiée par un garde-fou (comme l'ADR 007 pour les erreurs) ; 084 et 085 s'appuieront dessus. L'architecture §4 v0.8 la décrit bien, mais une ADR (ex. 010 « Catalogue des sports ») garderait le pourquoi et les options écartées (caractéristique `perceivedProfile` de la revue non retenue, `Sport` dans un package de modèle à part). À l'architecte de trancher.
+
+### À vérifier sur le téléphone
+Parcours « Comment tester » ci-dessus, et une mise à jour par-dessus la version installée (séances, modèles et profil existants relus à l'identique).

@@ -3280,3 +3280,37 @@ Revue + QA du 02/12/2026, tête `f0b699a` de `fix/BUG-172-plafond-seance` (PR #1
 - Lecture des textes longs au soleil.
 
 Suite complète : `spotlessApply`, puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` verte (app 1961 tests, 0 échec, 150 ignorés = captures ; data 172 ; network 99 ; engine 472).
+
+## 87. Catalogue des sports (083) — revue et QA
+
+Revue + QA du 03/12/2026, tête `d4a3bab` de `feature/083-catalogue-des-sports`. Remaniement sans changement visible : `ENGINE_VERSION` reste 7, aucune ressource (`res/`), aucun schéma Room ni `SOURCES.md` modifié.
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-083-1 | CA1 : `Sport` dans `:engine` avec `supportsPower` (vélo), `supportsCourseEstimate` (trail), `container` (bidon vélo, flasque à pied), `canFuelDuringEffort` (vrai ×3) ; noms stockés `CYCLING, RUNNING, TRAIL` et ordre inchangés | `SportTest` | OK |
+| Q-083-2 | CA2 : plus aucun `== / != Sport.X` dans `src/main` hors catalogue (relu : restent les valeurs par défaut de `SessionForm` et des `when` exhaustifs) ; chaque remplacement équivalent pour les 3 sports, y compris le sport `null` d'Intervals.icu (`sport == CYCLING` ⇔ `sport?.supportsPower == true`, `sport != CYCLING` ⇔ `sport?.supportsPower != true`) | lecture du diff, suites existantes | OK |
+| Q-083-3 | CA3 : un seul `SportUi.kt` (libellé, icône, verbe, 6 mots du contenant) ; `iconRes` ×3 et `labelRes` ×2 supprimés ; `SPORTS = Sport.entries` ; ressources identiques à avant | `SportUiTest` | OK |
+| Q-083-4 | CA4 : `EnduranceSport` supprimé ; tests moteur modifiés **uniquement** par le renommage (`EnduranceSport.X` → `Sport.X`, `CYCLING_WITHOUT_POWER` → `CYCLING`, vérifié ligne à ligne) ; tables de référence inchangées | `PerceivedEffortCarbCalculator*Test`, `PerceivedReferenceTablesReportTest` | OK |
+| Q-083-5 | Méthode choisie comme avant : puissance seulement vélo + IF/Pmoy (toutes combinaisons sport × mode) ; parcours sans durée estimé en trail seulement, course et vélo ⇒ `DURATION_MISSING` sans `COURSE_ESTIMATE_TRAIL_ONLY` | `SportCatalogQaTest` | OK |
+| Q-083-6 | CA5 : table Intervals.icu unique (`IntervalsSportTypes`, `when` exhaustif) : mêmes 9 types, inconnu/casse/`null` ⇒ `null`, un type = un sport, aller-retour type → sport | `IntervalsSportTypesTest`, `SportMappingQaTest` | OK |
+| Q-083-7 | Mappeur : IF et travail prévu gardés pour le vélo seulement ; distance gardée pour course, trail **et** type inconnu (Swim, `null`), ôtée pour le vélo — comme avant | `SportMappingQaTest` | OK |
+| Q-083-8 | CA6 : `network/build.gradle.kts` ne dépend plus de `:data`, aucun import `app.fuel.data` dans `network/` ; validité athleteId/clé déplacée dans `IntervalsClient` (mêmes regex, mêmes 5 assertions) ; `IntervalsSettings.kt` ne change que cet appel (justifié par CA6) ; requête refusée sans appel réseau | `IntervalsClientTest` | OK |
+| Q-083-9 | Masquage de la clé : `IntervalsCredentials.toString()` toujours testé (`SecretStoreTest`) ; l'assertion retirée de `IntervalsClientQaTest` portait sur un objet construit par le test lui-même, pas sur le client (rien de perdu ; `result.toString()` sans la clé reste testé) | `SecretStoreTest`, `IntervalsClientQaTest` | OK |
+| Q-083-10 | CA7 : Room stocke le **nom** (colonne `session.sport` lue en SQL brut) pour les 3 sports, relu identique, filtre de l'historique par sport | `SportStorageQaTest` | OK |
+| Q-083-11 | CA7 : export 017 : `"sport"` (séance, modèle) et `"mainSport"` par leur nom pour les 3 sports, aller-retour identique (le fichier de référence 017 ne contient que du vélo) | `SportStorageQaTest`, `FeedbackBackupQaTest` | OK |
+| Q-083-12 | CA7 : `inputsJson` écrit avant le 083 (`"sport":"CYCLING/RUNNING/TRAIL"`) relu et réécrit à l'identique ; `calcDetailsJson` ne contient pas de sport (l'ancien `CYCLING_WITHOUT_POWER` n'a jamais été enregistré) | `SportCatalogQaTest`, lecture `CalcDetailsSnapshot` | OK |
+| Q-083-13 | CA8 : garde-fou essayé sur le vrai code : `s == Sport.RUNNING` (app), `Sport.TRAIL != s` (network), `when` avec `else` (engine) ⇒ échec avec fichier et ligne ; code d'origine remis | `SportCatalogGuardTest` | OK |
+| Q-083-14 | CA8 renforcé en QA : `equals(Sport.X)` dans les deux sens, liste ou table de sports hors catalogue (`setOf(Sport.X)` puis `in`, `mapOf(Sport.X to …)[sport] ?: …`, `… to Sport.X`), `import app.fuel.engine.Sport.X`, `when (val s = f(x))` à parenthèses imbriquées ; aucun faux positif sur le code actuel | `SportCatalogQaTest`, `SportCatalogGuardTest` | OK |
+| Q-083-15 | Tests modifiés : 161 fichiers ; hors imports, seuls les cas de la fiche + `ResultScreenModelTest` (nom complet `app.fuel.engine.Sport.CYCLING`, mécanique) ; aucun `@Test` retiré, seules assertions retirées : les 5 déplacées, les 3 `EnduranceSport` renommées, `credentials.toString()` (Q-083-9) | `git diff` | OK |
+
+### 87.1 Points tranchés
+- Limites restantes du garde-fou (détection textuelle) : comparaison par le nom ou l'ordinal (`sport.name == "CYCLING"`), un `when` à sujet sur plus d'un niveau de parenthèses, une table dont les constantes sont construites ailleurs que dans un littéral (`Sport.valueOf`). Acceptables : le compilateur couvre les `when` exhaustifs, la relecture le reste.
+- `SportUi.kt` (`app.fuel.ui`) référence `HeadlineVerb` de `feature/home` : dépendance du socle vers une fonctionnalité, sans gravité ; à ranger si `HeadlineVerb` bouge.
+- `canFuelDuringEffort` déclaré mais lu par aucune règle (prévu pour 084/085) : conforme au CA1.
+- ADR : avis QA en fiche (« Revue + QA »).
+
+### 87.2 Non vérifié, à suivre (S25)
+- Parcours de la fiche (« Comment tester ») sur téléphone : onboarding (3 tuiles), séance vélo avec FTP (IF, Pmoy + VI), course sans mode puissance, trail avec distance + D+, « bidon »/« flasque » dans l'échéancier, la frise et les rappels, titre « tu roules / tu cours », séances Intervals.icu (Ride, Run, TrailRun ; Swim « À compléter »), Réglages > Intervals.icu (`../x` ou clé courte refusés).
+- Mise à jour réelle par-dessus une version installée (séances et profil existants relus).
+
+Suite complète : `spotlessApply`, puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` verte (app 1973 tests, 0 échec, 150 ignorés = captures ; data 174, 1 ignoré déjà présent ; network 105 ; engine 478).

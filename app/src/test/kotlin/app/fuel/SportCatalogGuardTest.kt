@@ -109,7 +109,24 @@ internal object SportCatalogRules {
     private val comparedTo = Regex("""[!=]==?\s*$CONSTANT""")
     private val comparedFrom = Regex("""$CONSTANT\s*[!=]==?""")
     private val membership = Regex("""!?\bin\s+\w+\s*\([^)]*$CONSTANT""")
-    private val whenStart = Regex("""\bwhen\s*(\([^)]*\))?\s*\{""")
+
+    /** Ajout QA 083 : `sport.equals(Sport.X)` / `Sport.X.equals(sport)`. */
+    private val equalsCall = Regex("""\.\s*equals\s*\(\s*$CONSTANT|$CONSTANT\s*\.\s*equals\b""")
+
+    /**
+     * Ajout QA 083 : liste ou table de sports déclarée hors du catalogue (`val POWER = setOf(Sport.CYCLING)` puis
+     * `sport in POWER`, `mapOf(Sport.CYCLING to …)[sport] ?: …`) : un nouveau sport y tomberait en silence.
+     */
+    private val collection = Regex(
+        """\b(setOf|listOf|arrayOf|mutableSetOf|mutableListOf|hashSetOf|linkedSetOf|EnumSet\s*\.\s*of)\s*\(""" +
+            """[^)]*$CONSTANT|$CONSTANT\s+to\b|\bto\s+$CONSTANT"""
+    )
+
+    /** Ajout QA 083 : `import app.fuel.engine.Sport.CYCLING` permettrait `sport == CYCLING`, invisible sinon. */
+    private val constantImport = Regex("""\bimport\s+app\.fuel\.engine\.Sport\s*\.""")
+
+    /** Sujet entre parenthèses, avec un niveau d'imbrication (`when (val s = f(x)) {`, ajout QA 083). */
+    private val whenStart = Regex("""\bwhen\s*(\((?:[^()]|\([^()]*\))*\))?\s*\{""")
     private val sportBranch = Regex("""$CONSTANT\s*(,|->)""")
     private val elseBranch = Regex("""\belse\s*->""")
 
@@ -121,9 +138,17 @@ internal object SportCatalogRules {
             found.getOrPut(line) { mutableListOf() } += "$fileName:$line : $rule"
         }
 
-        val compared = (comparedTo.findAll(code) + comparedFrom.findAll(code)).map { it.range.first }
+        fun addOnce(index: Int, rule: String) {
+            val line = code.substring(0, index).count { it == '\n' } + 1
+            if (line !in found) add(index, rule)
+        }
+
+        val compared = (comparedTo.findAll(code) + comparedFrom.findAll(code) + equalsCall.findAll(code))
+            .map { it.range.first }
         compared.map { code.lineStart(it) }.distinct().forEach { add(it, "comparaison à une constante de sport") }
         membership.findAll(code).forEach { add(it.range.first, "appartenance à une liste de sports") }
+        collection.findAll(code).forEach { addOnce(it.range.first, "liste ou table de sports hors du catalogue") }
+        constantImport.findAll(code).forEach { add(it.range.first, "import des constantes de sport") }
         whenStart.findAll(code).forEach { match ->
             val open = match.range.last
             val branches = topLevel(code, open)
