@@ -1,6 +1,6 @@
 # Ticket 057 — Thème J : typographie, police Google Sans Flex, dimensions, formes, mouvement (P2)
 
-- **Statut** : revue + QA favorable (01/12/2026), branche `feature/057-theme-j-typographie-police` ; démarrage à froid (CA6) et essai sur le S25 à faire avant le merge
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : revue + QA favorable (01/12/2026), branche `feature/057-theme-j-typographie-police` ; démarrage à froid (CA6) et essai sur le S25 à faire avant le merge
 - **Taille** : M
 - **Dépendances** : 024. Peut démarrer avec 056 (voir parallélisme).
 - **Réf.** : ticket 024 ; ADR 009 (R1, J2) ; `docs/design/024-j-specs.md` §1.3 à §1.7 ; ENF-9, ENF-12

@@ -1,6 +1,6 @@
 # Ticket 069 — Horaires des prises J (1/2) : écran, intervalle, liste, prise choisie
 
-- **Statut** : en revue (02/12/2026), branche `feature/069-horaires-ecran-et-liste`
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue (02/12/2026), branche `feature/069-horaires-ecran-et-liste`
 - **Taille** : M
 - **Dépendances** : 058, 060
 - **Réf.** : ticket 024 ; `docs/design/024-j-specs.md` §3.8 ; planche 2 écran 2 ; tickets 014, 028, 030 ; RAV-4

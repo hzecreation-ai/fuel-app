@@ -1,6 +1,6 @@
 # Ticket 076 — Choisir une séance Intervals.icu (J)
 
-- **Statut** : en revue
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue
 - **Taille** : S
 - **Dépendances** : 058
 - **Réf.** : ticket 024 ; `docs/design/024-j-specs.md` §3.4 ; tickets 018, 022, 036 ; INT-1

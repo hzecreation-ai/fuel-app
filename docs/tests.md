@@ -44,7 +44,7 @@ Ne pas lancer `gradlew clean` quand plusieurs personnes travaillent en parallèl
 
 Classes : `CyclingCarbCalculator`, `CyclingInput`, `CyclingParameters`. Fichiers de test :
 `engine/src/test/kotlin/app/fuel/engine/cycling/CyclingCarbCalculatorTest.kt` (développeur, noté « Dev ») et
-`CyclingCarbCalculatorQaTest.kt` (QA). Sauf mention : FTP 210 W, VI 1,0 (par défaut), tables par défaut (D1 en attente).
+`CyclingCarbCalculatorQaTest.kt` (QA). Sauf mention : FTP 210 W, VI 1,0 (par défaut), tables par défaut (D1 vélo validé le 25/11/2026).
 
 ### 2.1 Référence et nominal
 
@@ -341,7 +341,7 @@ d'autorisation en cours de séance) du même protocole. Statut : **non exécuté
 Classes : `HydrationCalculator`, `HydrationInput`, `HydrationPlanChecker`, `HydrationParameters`. Fichiers de test
 (`engine/src/test/kotlin/app/fuel/engine/hydration/`) : `HydrationCalculatorTest.kt` et
 `HydrationReferenceTablesReportTest.kt` (développeur, « Dev »), `HydrationCalculatorQaTest.kt` (QA). Tables par défaut
-(D1 hydratation/sodium en attente).
+(D1 hydratation/sodium validé le 28/11/2026).
 
 Identifiants : `H-Rnn` référence, `H-Enn` chaque entrée (CA1), `H-Pnn` propriétés de sécurité, `H-Inn` invalides et
 non finis, `H-Lnn` limites exactes, `H-Cnn` contrôle de plan, `H-PAn` paramètres, `H-NRn` non-régression.

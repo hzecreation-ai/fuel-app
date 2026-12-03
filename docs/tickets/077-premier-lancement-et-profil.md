@@ -1,6 +1,6 @@
 # Ticket 077 — Premier lancement et profil (J)
 
-- **Statut** : en revue
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue
 - **Taille** : M
 - **Dépendances** : 058, 059, 060
 - **Réf.** : ticket 024 ; `docs/design/024-j-specs.md` §3.1 ; tickets 009, 041 ; INF-1, PRO-1

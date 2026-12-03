@@ -1,6 +1,6 @@
 # Ticket 049 — Stock des produits et seuil d'alerte
 
-- **Statut** : en revue — développeur (30/11/2026), branche `feature/049-stock-produits` (PR #48) ; captures validées par le porteur (30/11/2026)
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue — développeur (30/11/2026), branche `feature/049-stock-produits` (PR #48) ; captures validées par le porteur (30/11/2026)
 - **Taille** : M
 - **Dépendances** : 012, 027 et 029 (produits), 016 (prises « Pris » en fin de séance), 017 (export et import), 032 (icônes)
 

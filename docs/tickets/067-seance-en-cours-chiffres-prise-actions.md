@@ -1,6 +1,6 @@
 # Ticket 067 — Séance en cours J (1/2) : chiffres, carte de la prochaine prise, actions
 
-- **Statut** : en revue
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue
 - **Taille** : M
 - **Dépendances** : 058, 059
 - **Réf.** : ticket 024 (Q6 : trois boutons retenus) ; `docs/design/024-j-specs.md` §1.2 (palette fixe), §1.3 (`displayChrono`, `displayCountdown`), §2 (`NextIntakeCard`), §3.9 ; planche 1 écran 5 ; tickets 015 (critères SEC-1 à SEC-12), 037, 040, 044 ; RAP-1, ENF-8, ENF-10

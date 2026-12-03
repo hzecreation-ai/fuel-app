@@ -1,6 +1,6 @@
 # Ticket 073 — Produits J (1/2) : liste
 
-- **Statut** : en revue
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue
 - **Taille** : M
 - **Dépendances** : 058, 059, 060, 062
 - **Réf.** : ticket 024 (Q4, Q10) ; `docs/design/024-j-specs.md` §3.13 (liste) ; planche 2 écran 5 ; tickets 012, 029, 032, 035, 049, 051 ; RAV-1

@@ -1,6 +1,6 @@
 # Ticket 053 — Proposer de replanifier une séance « Pas démarrée »
 
-- **Statut** : en revue (développeur, 01/12/2026, branche `feature/053-replanifier-seance`) — retenu par le porteur, décisions ci-dessous
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue (développeur, 01/12/2026, branche `feature/053-replanifier-seance`) — retenu par le porteur, décisions ci-dessous
 - **Taille** : S/M
 - **Dépendances** : 016 (historique, badge « Pas démarrée », « Enregistrer comme faite »), 023 (modifier une séance), 040 (▶), BUG-033 (météo au départ), 014 (horaires)
 

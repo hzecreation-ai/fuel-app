@@ -1,6 +1,6 @@
 # Ticket 058 — Kit J (1/3) : boutons, paire d'actions, blocs connectés, messages (P3)
 
-- **Statut** : revue + QA favorable (01/12/2026), en attente de la décision de PR et des retours du porteur sur le catalogue
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : revue + QA favorable (01/12/2026), en attente de la décision de PR et des retours du porteur sur le catalogue
 - **Taille** : M
 - **Dépendances** : 056, 057
 - **Réf.** : ticket 024 ; ADR 009 (R2, J3) ; `docs/design/024-j-specs.md` §2 (règle commune « 200 % »), lignes `FuelButton`, `ActionPair`, `SegmentedGroup`, `SectionHeader`, `InfoBlock`, `StatusPill`, `EmptyState` / `ErrorBanner` / `LoadingBlock` ; §1.6, §1.7

@@ -1,6 +1,6 @@
 # Ticket 087 — Lire les calculs enregistrés d'une séance en un seul endroit
 
-- **Statut** : en revue (02/12/2026, branche `feature/087-088-calculs-enregistres-et-erreurs`, PR commune avec 088) — issu de la revue de conception (02/12/2026)
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue (02/12/2026, branche `feature/087-088-calculs-enregistres-et-erreurs`, PR commune avec 088) — issu de la revue de conception (02/12/2026)
 - **Taille** : S
 - **Priorité** : 1
 

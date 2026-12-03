@@ -1,6 +1,6 @@
 # Ticket 052 — Stock : pas de message « Stock insuffisant », rappel de saisie du stock à la création d'un produit
 
-- **Statut** : en revue — développé le 01/12/2026 (branche `feature/052-stock-message-et-saisie`)
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue — développé le 01/12/2026 (branche `feature/052-stock-message-et-saisie`)
 - **Taille** : S
 - **Dépendances** : 049 (stock), 050 (proposition limitée au stock)
 

@@ -1,6 +1,6 @@
 # Ticket 061 — Garde-fou automatique des valeurs visuelles en dur (P4)
 
-- **Statut** : revue + QA favorable (01/12/2026), branche `feature/061-garde-fou-valeurs-visuelles` (PR #72)
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : revue + QA favorable (01/12/2026), branche `feature/061-garde-fou-valeurs-visuelles` (PR #72)
 - **Taille** : S
 - **Dépendances** : 057 (les jetons de texte doivent exister pour que la règle soit applicable)
 - **Réf.** : ADR 009 (R1, J5, P4) ; modèle : `BackgroundScopeGuardTest` (ADR 007)

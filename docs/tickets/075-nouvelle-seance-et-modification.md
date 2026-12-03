@@ -1,6 +1,6 @@
 # Ticket 075 — Nouvelle séance et modification d'une séance (J)
 
-- **Statut** : en revue
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue
 - **Taille** : M/L
 - **Dépendances** : 065 (le résultat sort de `NewSessionScreens.kt` dans son premier commit), 058, 060
 - **Réf.** : ticket 024 ; `docs/design/024-j-specs.md` §3.3 ; planche 2 écran 1 ; tickets 010, 011, 023, BUG-018, BUG-019, BUG-033 ; CAL-1, CAL-2, HYD-2

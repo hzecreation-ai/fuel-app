@@ -1,6 +1,6 @@
 # BUG-137 — Accueil : pas de profil d'intensité sur une séance enregistrée venue d'Intervals.icu
 
-- **Statut** : en revue — signalé par le porteur sur le S25 (02/12/2026)
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue — signalé par le porteur sur le S25 (02/12/2026)
 - **Gravité** : mineure
 - **Lié à** : 064 (lignes « Cette semaine »), 026 (profil d'intensité)
 

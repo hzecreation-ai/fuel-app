@@ -15,7 +15,7 @@ enum class SweatSaltiness { LOW, AVERAGE, HIGH }
 /**
  * Paramètres de l'estimation eau et sodium (HYD-1, architecture §6.4, ticket 005).
  *
- * **Statut : valeurs par défaut à valider par le porteur (décision D1 hydratation/sodium, en attente).** Méthode
+ * **Statut : valeurs par défaut validées par le porteur (décision D1 hydratation/sodium, 28/11/2026).** Méthode
  * présentée comme une **estimation** : la sudation varie fortement d'une personne à l'autre (Baker, *Sports Med*
  * 2017, 47(Suppl 1):111-128) ; seule une pesée avant/après effort la mesure vraiment (ACSM, Sawka et al.,
  * *Med Sci Sports Exerc* 2007, 39:377-390).

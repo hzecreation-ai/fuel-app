@@ -1,6 +1,6 @@
 # BUG-139 — Accueil : bouton « Démarrer » des lignes en triangle seul
 
-- **Statut** : en revue — demandé par le porteur sur le S25 (02/12/2026)
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue — demandé par le porteur sur le S25 (02/12/2026)
 - **Gravité** : mineure (visuel)
 - **Lié à** : 064 (lignes « Cette semaine »)
 

@@ -1,6 +1,6 @@
 # BUG-082 — Sortie courte : aucune boisson proposée, alors que la jauge Eau affiche une cible « Sous la cible »
 
-- **Statut** : en revue (01/12/2026) — signalé par le porteur sur le S25 (01/12/2026)
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue (01/12/2026) — signalé par le porteur sur le S25 (01/12/2026)
 - **Gravité** : moyenne (incohérence visible, plan incomplet)
 - **Lié à** : 028 (hydratation continue, règle « sortie courte »), BUG-042 et 050 (proposition), 016 et 015 (« À la soif »)
 

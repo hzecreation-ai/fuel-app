@@ -1,6 +1,6 @@
 # Ticket 097 — Plafond des glucides selon la durée et option « intestin entraîné »
 
-- **Statut** : en revue — décision du porteur (02/12/2026, P2)
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue — décision du porteur (02/12/2026, P2)
 - **Taille** : M
 - **Dépendances** : 003 (calcul vélo CAL-1), profil (DataStore, export 017), designer (textes)
 

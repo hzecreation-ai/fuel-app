@@ -1,6 +1,6 @@
 # Ticket 094 — Rassembler les services d'application dans un package « domaine »
 
-- **Statut** : en revue — issu de la revue de conception (02/12/2026)
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue — issu de la revue de conception (02/12/2026)
 - **Taille** : M
 - **Priorité** : 4
 - **Dépendances** : après 087, 091 et 092 (pour éviter les conflits)

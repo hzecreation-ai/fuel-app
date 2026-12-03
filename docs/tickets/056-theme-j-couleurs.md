@@ -1,6 +1,6 @@
 # Ticket 056 — Thème J : une seule source de couleurs (P1)
 
-- **Statut** : en revue
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue
 - **Taille** : M
 - **Dépendances** : 024 (direction J validée le 01/12/2026). Aucun ticket préalable.
 - **Réf.** : ticket 024 ; ADR 009 (R1, J1) ; `docs/design/024-j-specs.md` §1.1, §1.2, §4 ; ENF-10, ENF-11

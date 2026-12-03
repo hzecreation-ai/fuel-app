@@ -1,6 +1,6 @@
 # Ticket 093 — Séances à venir : concurrence simplifiée, ViewModel de l'accueil à part
 
-- **Statut** : revue + QA favorable (03/12/2026), essais sur le S25 à faire — issu de la revue de conception (02/12/2026)
+- **Statut** : fusionné dans develop (03/12/2026), recette à faire — statut précédent : revue + QA favorable (03/12/2026), essais sur le S25 à faire — issu de la revue de conception (02/12/2026)
 - **Taille** : S
 - **Priorité** : 2
 

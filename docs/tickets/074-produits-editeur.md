@@ -1,6 +1,6 @@
 # Ticket 074 — Produits J (2/2) : éditeur de produit
 
-- **Statut** : en revue
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue
 - **Taille** : M
 - **Dépendances** : 073 (même fichier), 060
 - **Réf.** : ticket 024 ; `docs/design/024-j-specs.md` §3.13 (éditeur) ; tickets 012, 029, 032, 035, 049, 052
