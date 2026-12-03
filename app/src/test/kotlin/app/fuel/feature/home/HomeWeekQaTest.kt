@@ -63,7 +63,8 @@ class HomeWeekQaTest {
 
     private fun text(id: Int, vararg args: Any) = RuntimeEnvironment.getApplication().getString(id, *args)
 
-    private val zone = ZoneId.of("Europe/Paris")
+    // BUG-191 : fuseau du JVM, celui où l'appli écrit les dates (verts à Paris, en UTC comme à Tokyo).
+    private val zone: ZoneId = ZoneId.systemDefault()
 
     /** Mercredi 2 décembre 2026, 06:00. */
     private val today: LocalDate = LocalDate.of(2026, 12, 2)
@@ -368,7 +369,8 @@ class HomeWeekRowMenuQaTest {
 
     private fun text(id: Int, vararg args: Any) = RuntimeEnvironment.getApplication().getString(id, *args)
 
-    private val zone = ZoneId.of("Europe/Paris")
+    // BUG-191 : fuseau du JVM, celui où l'appli écrit les dates (verts à Paris, en UTC comme à Tokyo).
+    private val zone: ZoneId = ZoneId.systemDefault()
     private val today: LocalDate = LocalDate.of(2026, 12, 2)
     private val clock: Clock = Clock.fixed(today.atTime(6, 0).atZone(zone).toInstant(), zone)
 

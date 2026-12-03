@@ -18,6 +18,8 @@ import app.fuel.repository.PlannedWorkoutSource
 import app.fuel.repository.UpcomingWorkoutsRepository
 import io.ktor.client.HttpClient
 import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
@@ -38,8 +40,9 @@ class AppContainer(private val appContext: Context, backgroundReporter: Backgrou
      * ViewModels, dépôts, client météo, rappels et service de la séance en cours la reçoivent d'ici (garde-fou
      * `ProductionClockGuardTest`) ; remplaçable par une horloge fixe dans les tests (BUG-079, `TestClocks.fixed()`).
      * Les dépendances la lisent à chaque appel (`{ clock.millis() }`) ou à leur création, après ce remplacement.
+     * Son fuseau suit celui du téléphone, même appli restée en mémoire (BUG-190, [SystemZoneClock]).
      */
-    val clock: Clock by lazy { Clock.systemDefaultZone() }
+    val clock: Clock by lazy { SystemZoneClock }
 
     /**
      * Gestionnaire commun des erreurs de fond (ticket 044, ADR 007) : journal local, message court en debug,
@@ -112,3 +115,24 @@ class AppContainer(private val appContext: Context, backgroundReporter: Backgrou
  */
 internal fun appScopeOf(errors: CoroutineExceptionHandler): CoroutineScope =
     CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineName("app") + errors)
+
+/**
+ * Horloge système dont le fuseau est relu à chaque appel (BUG-190) : `Clock.systemDefaultZone()` fige le fuseau à sa
+ * création, alors qu'Android change le fuseau par défaut du processus quand le téléphone change de fuseau (voyage).
+ * « Aujourd'hui » suit ainsi le fuseau de l'affichage des heures (`ZoneId.systemDefault()`), comme avant le ticket 100.
+ * [withZone] rend, comme `Clock.systemDefaultZone().withZone(zone)`, une horloge système au fuseau fixe [zone].
+ */
+internal object SystemZoneClock : Clock() {
+    /** Instant système, sans fuseau utile : seule lecture de l'heure de l'appli (garde-fou `ProductionClockGuardTest`). */
+    private val system: Clock = Clock.systemDefaultZone()
+
+    override fun getZone(): ZoneId = ZoneId.systemDefault()
+
+    override fun withZone(zone: ZoneId): Clock = system.withZone(zone)
+
+    override fun instant(): Instant = system.instant()
+
+    override fun millis(): Long = system.millis()
+
+    override fun toString(): String = "SystemZoneClock[${ZoneId.systemDefault()}]"
+}
