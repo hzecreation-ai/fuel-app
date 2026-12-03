@@ -1,6 +1,6 @@
 # BUG-192 — Démarrage de séance : un événement identique au précédent, arrivé pendant son traitement, reste en attente
 
-- **Statut** : en revue (03/12/2026, branche `fix/BUG-192-evenement-egal`) — trouvé à la revue + QA de BUG-184 (03/12/2026), commit 7748717 (branche locale `fix/BUG-184-demarrage-rotation`)
+- **Statut** : corrigé (03/12/2026) — relu par le chef de projet (correctif d'un seul fichier, contre-épreuve faite), intégré dans la vague 3
 - **Gravité** : mineure (aucun plantage ni perte de donnée ; un message ou une navigation retardés, puis joués hors contexte). Régression du correctif de BUG-184 : avec l'ancien `Channel`, les deux événements étaient traités.
 - **Lié à** : BUG-184, 092 (CA3), 044, ADR 007
 
