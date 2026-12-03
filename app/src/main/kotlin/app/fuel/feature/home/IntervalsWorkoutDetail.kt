@@ -51,6 +51,8 @@ import app.fuel.network.intervals.WorkoutProfile
 import app.fuel.network.intervals.WorkoutSegment
 import app.fuel.network.intervals.WorkoutStep
 import app.fuel.network.intervals.WorkoutSteps
+import app.fuel.repository.UpcomingError
+import app.fuel.repository.UpcomingWorkoutsRepository
 import app.fuel.ui.components.FuelButton
 import app.fuel.ui.components.FuelButtonSize
 import app.fuel.ui.components.LoadingBlock

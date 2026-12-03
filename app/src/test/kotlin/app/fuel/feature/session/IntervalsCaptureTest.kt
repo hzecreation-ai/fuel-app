@@ -17,7 +17,7 @@ import app.fuel.data.db.createInMemory
 import app.fuel.data.repository.SessionRepository
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
-import app.fuel.feature.home.UpcomingWorkoutsRepository
+import app.fuel.repository.UpcomingWorkoutsRepository
 import app.fuel.feature.settings.IntervalsSettingsContent
 import app.fuel.feature.settings.IntervalsSettingsState
 import app.fuel.feature.settings.IntervalsStatus

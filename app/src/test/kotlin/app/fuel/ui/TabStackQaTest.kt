@@ -18,7 +18,7 @@ import app.fuel.R
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
 import app.fuel.engine.Sport
-import app.fuel.feature.home.UpcomingWorkoutsRepository
+import app.fuel.repository.UpcomingWorkoutsRepository
 import app.fuel.feature.home.waitForHome
 import app.fuel.feature.session.PlannedWorkoutSource
 import app.fuel.feature.session.SessionPrecalculator

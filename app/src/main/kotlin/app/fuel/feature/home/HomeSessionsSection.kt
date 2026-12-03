@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import app.fuel.R
 import app.fuel.network.intervals.WorkoutSegment
+import app.fuel.repository.UpcomingError
 import app.fuel.ui.components.CalendarDay
 import app.fuel.ui.components.CalendarDisc
 import app.fuel.ui.components.CalendarLegend

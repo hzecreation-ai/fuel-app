@@ -3314,3 +3314,34 @@ Revue + QA du 03/12/2026, tête `d4a3bab` de `feature/083-catalogue-des-sports`.
 - Mise à jour réelle par-dessus une version installée (séances et profil existants relus).
 
 Suite complète : `spotlessApply`, puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` verte (app 1973 tests, 0 échec, 150 ignorés = captures ; data 174, 1 ignoré déjà présent ; network 105 ; engine 478).
+## 86. Séances à venir : un seul verrou pour le cache, ViewModel de l'accueil à part (093) — revue et QA
+
+Revue + QA du 03/12/2026, tête `a721f56` de `feature/093-seances-a-venir-concurrence`. Aucun écran ni texte changé ; aucune donnée persistée touchée (cache mémoire seulement).
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-093-1 | CA1 : un seul `Mutex` ; semaine en cours, mois en cours, heures des demandes, génération et écritures de `state`/`months` sous lui ; verrou jamais tenu pendant `week()`/`range()` ; nettoyage de fin de requête en `NonCancellable` | lecture, `UpcomingWorkoutsRepositoryConcurrencyTest` | OK |
+| Q-093-2 | 32 `refresh` simultanés ⇒ une requête ; mois simultanés ⇒ une requête par mois ; rafale de 400 opérations | `UpcomingWorkoutsRepositoryConcurrencyTest` (7 tests, vrais fils), lancé 20 fois (`--rerun`) | OK, 20/20 |
+| Q-093-3 | `clear()` ne bloque jamais sur une requête qui n'a pas répondu (semaine et mois en vol) ; les annulations d'une ancienne génération ne réécrivent rien | `UpcomingWorkoutsRepositoryQaTest` (QA-093-01) | OK |
+| Q-093-4 | BUG-028 sous le nouveau verrou : semaine annulée ⇒ plus de chargement, minute non consommée ; mois annulé ⇒ ni « en cours » ni « déjà demandé » | QA-093-02, QA-093-03 | OK |
+| Q-093-5 | Déconnexion pendant une requête (semaine + mois) : la réponse tardive ne ramène aucune séance de l'ancien compte, aucune requête de plus sans clé | QA-093-04 | OK |
+| Q-093-6 | 50 rafales de 200 opérations mêlées (dont `clear()`) **pendant** que les requêtes attendent le réseau : rien de bloqué « en cours », semaine et mois rechargeables ensuite | QA-093-05, lancé 5 fois | OK |
+| Q-093-7 | Après `clear()`, la reconnexion dans la même minute recharge semaine et mois aussitôt | QA-093-06 | OK |
+| Q-093-8 | CA3 : mêmes jours, autres mois (mois déjà en cache, sans émission du dépôt) ⇒ l'agenda suit aussitôt, sans requête de plus (avant 093 : agenda figé) | `HomeViewModel093QaTest` (QA-093-07) | OK |
+| Q-093-9 | « Actualiser » recharge les mois de la dernière plage affichée, et eux seuls | QA-093-08 | OK |
+| Q-093-10 | `clearCaches` devenu `suspend` : « Supprimer toutes mes données » (vrai `AppDataManagement`) vide le cache et rend la main pendant qu'une requête attend le réseau ; la réponse tardive ne remet rien | `DataWipe093QaTest` (QA-093-09), `DataManagementTest`, `DataSettingsQaTest` | OK |
+| Q-093-11 | CA2 : dépôt dans `app.fuel.repository` (module `:app`), `docs/architecture.md` §4 v0.8 ; tests existants : imports seulement, aucune assertion changée ni test retiré | lecture du diff | OK |
+| Q-093-12 | Comportement visible inchangé (accueil, calendrier, choix d'une séance Intervals.icu, calcul direct) | suites `feature/home`, `feature/session`, `OfflineJourneyTest` | OK |
+
+### 86.1 Points tranchés ou à suivre
+- Package `app.fuel.repository` : cohérent avec l'architecture (§4 distingue `app.fuel.data.repository` du module `:data`, persistant, et ce dépôt mémoire propre à l'appli). Le nom proche des deux packages est assumé et documenté.
+- `PlannedWorkoutSource` reste dans `feature/session/IntervalsPick.kt` : le dépôt (hors écran) dépend donc encore d'un package d'écran. Acceptable pour 093 ; à ajouter explicitement au 094 (le test d'architecture prévu, « feature n'importe pas feature », ne verrait pas `repository → feature`).
+- Trois changements d'effets de bord (réponse après déconnexion ignorée ; reconnexion pendant une requête ⇒ rechargement immédiat ; mêmes jours autres mois ⇒ agenda à jour) : conformes à l'esprit du ticket, aucun effet visible négatif ; au pire une requête de plus à la reconnexion.
+- Fenêtre résiduelle (déjà présente avant) : `refresh` lit `connected` hors verrou ; une déconnexion juste entre ce test et la prise du verrou lance une requête sans clé, qui échoue côté source. Sans conséquence.
+- Clé refusée sur un mois pendant qu'une semaine est en vol : la semaine peut réécrire sa liste (comportement d'avant, hors périmètre).
+
+### 86.2 Non vérifié, à suivre (S25)
+- Accueil : liste, calendrier, changement de mois, tirer pour rafraîchir ; « Choisir une séance Intervals.icu ».
+- Déconnexion puis reconnexion Intervals.icu pendant un chargement (réseau lent) ; « Supprimer toutes mes données » avec Intervals.icu connecté.
+
+Suite complète : `spotlessApply`, puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` verte (app 1977 tests, 0 échec, 150 ignorés = captures ; data 172 ; network 99 ; engine 472).

@@ -51,7 +51,7 @@ interface DataManagement {
 class AppDataManagement(
     private val backup: DataBackup,
     private val live: LiveSessionController,
-    private val clearCaches: () -> Unit
+    private val clearCaches: suspend () -> Unit
 ) : DataManagement {
     override suspend fun export(): String = withContext(Dispatchers.IO) { backup.export() }
 

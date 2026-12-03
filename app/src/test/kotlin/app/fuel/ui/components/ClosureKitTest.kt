@@ -20,8 +20,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.fuel.R
-import app.fuel.feature.home.UpcomingError
 import app.fuel.feature.home.actionIcon
+import app.fuel.repository.UpcomingError
 import app.fuel.ui.theme.FuelTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
