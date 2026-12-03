@@ -11,7 +11,7 @@ import org.junit.Test
  * insécable (U+00A0), sinon « 50 » finit une ligne et « % d'humidité » commence la suivante (police à 200 %).
  *
  * Garde-fou : aucune ressource `res/values*` ne contient « paramètre (`%1$s`, `%d`…) ou chiffre + espace normale +
- * unité ». Les commentaires XML ne sont pas affichés : ils sont ignorés.
+ * unité », ni de durée « h + espace normale + minutes ». Les commentaires XML ne sont pas affichés : ils sont ignorés.
  */
 class NumberUnitSpaceGuardTest {
     private val root = listOf(File("src/main"), File("app/src/main")).first { it.isDirectory }
@@ -26,7 +26,21 @@ class NumberUnitSpaceGuardTest {
         """(%\d+\$[sd]|%[sd]|\d) (""" + units.joinToString("|") { Regex.escape(it) } + """)(?![\p{L}\p{N}_])"""
     )
 
+    /**
+     * Durée « 1 h 25 » : l'espace entre « h » et les minutes est aussi insécable (décision du chef de projet,
+     * 03/12/2026, comme le kit J), sinon « 1 h » finit une ligne et « 25 » commence la suivante.
+     */
+    private val breakableDuration = Regex("""(%\d+\$[sd]|%[sd]|\d)[ \u00A0]h (%\d+\$[sd]|%[sd]|\d)""")
+
     private val comment = Regex("""<!--[\s\S]*?-->""")
+
+    @Test
+    fun `the guard recognizes a duration split between the hours and the minutes`() {
+        listOf("%1\$s\u00A0h %2\$s", "%1\$s h %2\$s", "2\u00A0h 30", "%3\$s h %4\$s")
+            .forEach { assertTrue(it, breakableDuration.containsMatchIn(it)) }
+        listOf("%1\$s\u00A0h\u00A0%2\$s", "2\u00A0h\u00A030", "4\u00A0h au niveau course", "pour 1\u00A0h, %2\$s")
+            .forEach { assertFalse(it, breakableDuration.containsMatchIn(it)) }
+    }
 
     @Test
     fun `the guard recognizes a number and its unit split by a normal space`() {
@@ -42,7 +56,7 @@ class NumberUnitSpaceGuardTest {
             "de 0 à 100 %."
         ).forEach { assertTrue(it, breakableSpace.containsMatchIn(it)) }
         listOf(
-            "%1\$s %% d'humidité",
+            "%1\$s\u00A0%% d'humidité",
             "%1\$s\\u00A0g de glucides",
             "%1\$d séances",
             "%1\$s mon plan",
@@ -63,11 +77,15 @@ class NumberUnitSpaceGuardTest {
             .flatMap { file ->
                 val text = comment.replace(file.readText()) { match -> match.value.replace(Regex("[^\n]"), " ") }
                 text.lines().withIndex().flatMap { (index, line) ->
-                    breakableSpace.findAll(line).map {
+                    (breakableSpace.findAll(line) + breakableDuration.findAll(line)).map {
                         "${file.parentFile.name}/${file.name}:${index + 1}: « ${it.value} »"
                     }.toList()
                 }
             }
-        assertEquals("Nombre et unité séparés par une espace sécable (utiliser U+00A0)", emptyList<String>(), found)
+        assertEquals(
+            "Nombre et unité (ou heures et minutes) séparés par une espace sécable (utiliser U+00A0)",
+            emptyList<String>(),
+            found
+        )
     }
 }

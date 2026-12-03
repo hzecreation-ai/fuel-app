@@ -58,8 +58,12 @@ class LiveSessionNotPlannedTest {
     private fun assertCarbsNotPlanned() {
         val carbs = text(R.string.nutrient_name_carbs)
         composeRule.onNodeWithContentDescription("$carbs, ${text(R.string.live_not_planned)}").assertExists()
-        composeRule.onAllNodesWithContentDescription("$carbs, 0 / 0 g", substring = true).assertCountEquals(0)
-        composeRule.onAllNodesWithContentDescription("$carbs, 25 / 0 g", substring = true).assertCountEquals(0)
+        // QA de BUG-182 : texte reconstruit depuis la ressource (U+00A0 avant « g ») ; écrit avec une espace normale, la
+        // recherche ne trouvait jamais rien et le test ne pouvait pas échouer.
+        listOf("0", "25").forEach { taken ->
+            val gauge = "$carbs, ${text(R.string.live_value_g, taken, "0")}"
+            composeRule.onAllNodesWithContentDescription(gauge, substring = true).assertCountEquals(0)
+        }
     }
 
     @Test

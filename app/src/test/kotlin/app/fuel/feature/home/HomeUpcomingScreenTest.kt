@@ -127,7 +127,7 @@ class HomeUpcomingScreenTest {
         // La séance est aussi dans le bloc héros : la ligne se repère par le début de sa lecture.
         val row = composeRule.onNodeWithContentDescription("Sortie longue Z2, profil", substring = true)
         assertEquals(
-            "vélo, 2\u00A0h 30, Sortie longue Z2, profil non détaillé. Demain 9 h 30. Séance Intervals.icu. " +
+            "vélo, 2\u00A0h\u00A030, Sortie longue Z2, profil non détaillé. Demain 9 h 30. Séance Intervals.icu. " +
                 "Pas encore planifiée. " +
                 text(R.string.home_sessions_open_detail),
             row.description().replaceFirstChar { it.lowercase() }

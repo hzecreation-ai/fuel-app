@@ -53,9 +53,9 @@ class AboutMethodScreensTest {
         composeRule.onNodeWithText(text(R.string.method_version_text, ENGINE_VERSION.toString())).performScrollTo()
         // Valeurs réelles du moteur dans les phrases (plafonds, pas des boissons, zone sodium, horaires).
         // Ticket 097 : plafond selon la durée (60 g/h jusqu'à 1 h 15, 90 g/h dès 2 h 30, 120 g/h intestin entraîné).
-        composeRule.onNodeWithText("60\u00A0g/h jusqu'à 1\u00A0h 15", substring = true).performScrollTo()
+        composeRule.onNodeWithText("60\u00A0g/h jusqu'à 1\u00A0h\u00A015", substring = true).performScrollTo()
         composeRule.onNodeWithText(
-            "90\u00A0g/h à partir de 2\u00A0h 30, ou 120\u00A0g/h",
+            "90\u00A0g/h à partir de 2\u00A0h\u00A030, ou 120\u00A0g/h",
             substring = true
         ).performScrollTo()
         composeRule.onNodeWithText("Le plafond est de 90\u00A0g/h", substring = true).performScrollTo()
@@ -79,7 +79,7 @@ class AboutMethodScreensTest {
             .performScrollTo()
         val example = requireNotNull(facts.cycling.example)
         composeRule.onNodeWithText(
-            "1\u00A0h 25 à IF 0,7 donne environ ${n(
+            "1\u00A0h\u00A025 à IF 0,7 donne environ ${n(
                 example.gramsPerHour
             )}\u00A0g/h, soit ${n(example.totalGrams)}\u00A0g",
             substring = true

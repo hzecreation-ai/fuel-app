@@ -81,7 +81,10 @@ class EngineStringsTest {
             val text = SessionFormat.step(resources, CalcStep(StepId.BODY_MASS, 1.5, unit))
             assertTrue("$unit : $text", text.startsWith("1,5") || text.startsWith("2"))
         }
-        assertEquals("1\u00A0h 25", SessionFormat.step(resources, CalcStep(StepId.DURATION, 85.0 / 60, StepUnit.HOURS)))
+        assertEquals(
+            "1\u00A0h\u00A025",
+            SessionFormat.step(resources, CalcStep(StepId.DURATION, 85.0 / 60, StepUnit.HOURS))
+        )
         assertEquals("60\u00A0%", SessionFormat.step(resources, CalcStep(StepId.CARB_SHARE, 0.6, StepUnit.RATIO)))
         assertEquals(
             "44\u00A0%",

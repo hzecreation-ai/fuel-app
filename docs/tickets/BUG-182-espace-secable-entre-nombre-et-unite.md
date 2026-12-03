@@ -1,6 +1,6 @@
 # BUG-182 — Espace sécable entre un nombre et son unité dans 77 textes : « 50 » en fin de ligne, « % d'humidité » à la suivante
 
-- **Statut** : en revue (développeur, 03/12/2026)
+- **Statut** : revue + QA favorables (03/12/2026)
 - **Gravité** : mineure (lisibilité, surtout à 200 % ; aucune valeur fausse)
 - **Lié à** : BUG-101 (règle 4 du designer : « entre le nombre et son unité : U+00A0, inchangé »), `docs/design/024-j-specs.md` §1.3, BUG-181
 
@@ -62,3 +62,21 @@ Sur proposition du chef de projet, conforme à la règle 4 du designer (BUG-101)
 
 ### Build (03/12/2026)
 `spotlessApply` puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` : **vert**. App 2 095 tests (0 échec, 153 ignorés : captures), data 174, engine 478, network 109.
+
+## Revue + QA (03/12/2026)
+
+Tête relue : `8b00b33` (diff `3a3ae15...HEAD`). Détail : `docs/tests.md` §97.
+
+**Verdict : favorable à la fusion** (avec les ajouts de QA ci-dessous). Aucun bug ouvert.
+
+- **Aucun mot changé** : U+00A0 remises en espaces, les 11 fichiers de ressources sont identiques à l'original ; les 168 caractères changés sont tous une espace devenue U+00A0, chacune entre un nombre (paramètre ou chiffre) et une unité (relevé des contextes). Aucune autre espace touchée.
+- **Étendue** : plus aucun « nombre + espace normale + unité » hors commentaires XML. `values-night` sans chaîne.
+- **Garde-fou** : détecte les cas visés (paramètres `%n$s` / `%d` / `%s`, chiffres, unités composées, ponctuation après l'unité) sans faux positif (« séances », « mon », « ans », « heures », « %1$s %2$s »). Limite acceptée : unité passée en paramètre.
+- **Décision du chef de projet appliquée en QA** : `duration_h_min` « %1$s h %2$s » avec U+00A0 **des deux côtés** de « h » ; garde-fou étendu (durée « h + espace normale + minutes », exemples positifs et négatifs) ; attendus adaptés dans `EngineStringsTest`, `IntervalsPickTest`, `AboutMethodScreensTest` (3), `HomeUpcomingScreenTest`. Les écrans qui forçaient déjà U+00A0 dans la durée sont inchangés. `UpcomingTiles.SPOKEN_TIME` laissé (lu seulement).
+- **Tests muets** : relevé de toutes les recherches à `\s` / espace normale et des recherches négatives avec « nombre + unité ». Seul autre cas : `LiveSessionNotPlannedTest` cherchait « Glucides, 0 / 0 g » avec une espace normale alors que `live_value_g` a U+00A0 avant « g » depuis le 080 : il ne pouvait pas échouer (antérieur à BUG-182). Reconstruit depuis la ressource en QA. Les « 0 h 00 » négatifs visent `SPOKEN_TIME`, inchangé : valables.
+- **Code** : les découpages sur l'espace (`ActionPair.words`, `FeedbackScales`, `HomeHeadline`) ne sont pas gênés (au pire plus stricts).
+- **Tests modifiés par le développeur** : attendus reconstruits, aucune assertion retirée ni affaiblie.
+- **200 % sur 360 dp** : résultat (captures du développeur), ravito (10 états), programme, séance en cours (5 états) : aucun texte rogné ni coupé dans un mot.
+- **Build** (`spotlessApply` puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug --rerun-tasks`) : **vert**. `:app` 2 096 tests (153 ignorés : captures), `:data` 174, `:engine` 478, `:network` 109, 0 échec.
+
+À vérifier sur le téléphone (S25, police 200 %) : conseil « À savoir » du résultat (« 50 % » jamais coupé), durées « 1 h 25 » d'un seul tenant (résultat, séance en cours, ravito), notification de rappel.

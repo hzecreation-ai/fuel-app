@@ -275,7 +275,7 @@ class IntervalsPickTest {
         // Vignettes de l'accueil : sport, durée, profil, pastilles ; cible ≥ 48 dp.
         val tile = composeRule.onNodeWithContentDescription("Sweet spot 3x15", substring = true)
         tile.performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
-        assertTrue(tile.description(), tile.description().startsWith("Vélo, 1\u00A0h 30, Sweet spot 3x15"))
+        assertTrue(tile.description(), tile.description().startsWith("Vélo, 1\u00A0h\u00A030, Sweet spot 3x15"))
         val race = composeRule.onNodeWithContentDescription("Trail des Crêtes", substring = true).description()
         assertTrue(race, race.contains(text(R.string.upcoming_card_race, "A")))
         assertTrue(race, race.endsWith(text(R.string.upcoming_card_needs_input)))
