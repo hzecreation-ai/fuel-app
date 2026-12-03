@@ -25,6 +25,10 @@ import app.fuel.feature.session.SessionPrecalculator
 import app.fuel.network.common.NetworkResult
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.testing.LiveFixtures
+import app.fuel.testing.TestClocks
+import app.fuel.testing.replaceLazy
+import app.fuel.testing.waitFor
+import app.fuel.testing.waitForText
 import app.fuel.ui.theme.FuelTheme
 import java.time.Clock
 import java.time.LocalDate
@@ -60,9 +64,7 @@ class TabStackQaTest {
      * BUG-079 : horloge fixe, midi du jour, pour l'accueil comme pour les données : la séance faite (3 h plus tôt) et la
      * séance Intervals.icu tombent toujours le même jour, quelle que soit l'heure du test (avant : échec vers minuit).
      */
-    private val clock: Clock = ZoneId.systemDefault().let { zone ->
-        Clock.fixed(LocalDate.now(zone).atTime(12, 0).atZone(zone).toInstant(), zone)
-    }
+    private val clock: Clock = TestClocks.noonToday()
 
     private val workout = PlannedWorkout(
         id = "55000001", name = SESSION_NAME, category = "WORKOUT", typeLabel = "Ride", sport = Sport.CYCLING,
@@ -74,12 +76,6 @@ class TabStackQaTest {
         hasContentDescription(text(R.string.upcoming_card_done), substring = true)
 
     private fun tab(id: Int) = composeRule.onNode(hasText(text(id)) and isSelectable())
-
-    private fun AppContainer.replace(name: String, value: Any) {
-        val field = AppContainer::class.java.getDeclaredField("$name\$delegate")
-        field.isAccessible = true
-        field.set(this, lazyOf(value))
-    }
 
     /** Séance terminée liée à la vignette Intervals.icu : visible dans l'historique et sur l'accueil (ticket 045). */
     private fun doneSession() {
@@ -102,18 +98,14 @@ class TabStackQaTest {
 
             override suspend fun week(): NetworkResult<List<PlannedWorkout>> = NetworkResult.Success(listOf(workout))
         }
-        app.container.replace("upcomingWorkouts", UpcomingWorkoutsRepository(source))
-        app.container.replace("clock", clock)
-        app.container.replace("sessionPrecalculator", SessionPrecalculator(clock = clock))
+        app.container.replaceLazy("upcomingWorkouts", UpcomingWorkoutsRepository(source))
+        app.container.replaceLazy("clock", clock)
+        app.container.replaceLazy("sessionPrecalculator", SessionPrecalculator(clock = clock))
         composeRule.setContent { FuelTheme { MainScaffold() } }
         composeRule.waitForHome()
     }
 
-    private fun waitFor(condition: () -> Boolean) = composeRule.waitUntil(timeoutMillis = 10_000, condition)
-
     private fun count(value: String) = composeRule.onAllNodesWithText(value).fetchSemanticsNodes().size
-
-    private fun waitForText(value: String) = waitFor { count(value) > 0 }
 
     private fun backArrows() =
         composeRule.onAllNodesWithContentDescription(text(R.string.navigate_back)).fetchSemanticsNodes().size
@@ -136,15 +128,15 @@ class TabStackQaTest {
     private fun assertHomeRoot() {
         composeRule.waitForHome()
         tab(R.string.tab_home).assertIsSelected()
-        waitFor { backArrows() == 0 }
+        composeRule.waitFor { backArrows() == 0 }
         check(count(text(R.string.record_title)) == 0) { "fiche encore affichée" }
     }
 
     private fun openHistoryRecord() {
         tab(R.string.tab_history).performClick()
-        waitForText(SESSION_NAME)
+        composeRule.waitForText(SESSION_NAME)
         composeRule.onNodeWithText(SESSION_NAME).performScrollTo().performClick()
-        waitForText(text(R.string.record_title))
+        composeRule.waitForText(text(R.string.record_title))
     }
 
     @Test
@@ -155,19 +147,19 @@ class TabStackQaTest {
         assertNoTabBar()
 
         back()
-        waitFor { count(text(R.string.record_title)) == 0 }
-        waitForText(SESSION_NAME)
+        composeRule.waitFor { count(text(R.string.record_title)) == 0 }
+        composeRule.waitForText(SESSION_NAME)
         tab(R.string.tab_history).assertIsSelected()
 
         tab(R.string.tab_home).performClick()
         assertHomeRoot()
         tab(R.string.tab_history).performClick()
-        waitForText(SESSION_NAME)
+        composeRule.waitForText(SESSION_NAME)
         tab(R.string.tab_history).assertIsSelected()
         check(count(text(R.string.record_title)) == 0) { "fiche restaurée à tort" }
         // Onglet courant retouché sur sa racine : rien ne change, puis Accueil fonctionne encore.
         tab(R.string.tab_history).performClick()
-        waitForText(SESSION_NAME)
+        composeRule.waitForText(SESSION_NAME)
         tab(R.string.tab_home).performClick()
         assertHomeRoot()
     }
@@ -178,13 +170,13 @@ class TabStackQaTest {
         show()
         openHistoryRecord()
         back()
-        waitForText(SESSION_NAME)
+        composeRule.waitForText(SESSION_NAME)
 
         repeat(2) {
             tab(R.string.tab_home).performClick()
             assertHomeRoot()
             tab(R.string.tab_history).performClick()
-            waitForText(SESSION_NAME)
+            composeRule.waitForText(SESSION_NAME)
             tab(R.string.tab_history).assertIsSelected()
         }
     }
@@ -193,17 +185,17 @@ class TabStackQaTest {
     fun `home record (045) closed by back, then history and home - home tab shows the home root`() {
         doneSession()
         show()
-        waitFor { composeRule.onAllNodes(doneTile).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitFor { composeRule.onAllNodes(doneTile).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNode(doneTile).performClick()
-        waitForText(text(R.string.record_title))
+        composeRule.waitForText(text(R.string.record_title))
         assertNoTabBar()
 
         back()
         assertHomeRoot()
 
         tab(R.string.tab_history).performClick()
-        waitForText(SESSION_NAME)
-        waitFor { count(text(R.string.record_title)) == 0 }
+        composeRule.waitForText(SESSION_NAME)
+        composeRule.waitFor { count(text(R.string.record_title)) == 0 }
 
         tab(R.string.tab_home).performClick()
         assertHomeRoot()
@@ -214,20 +206,20 @@ class TabStackQaTest {
     fun `settings profile has no tab bar, back returns to settings, home then settings shows the settings root`() {
         show()
         tab(R.string.tab_settings).performClick()
-        waitForText(text(R.string.settings_profile))
+        composeRule.waitForText(text(R.string.settings_profile))
         composeRule.onNodeWithText(text(R.string.settings_profile)).performScrollTo().performClick()
-        waitFor { backArrows() == 1 }
+        composeRule.waitFor { backArrows() == 1 }
         assertNoTabBar()
 
         back()
-        waitFor { backArrows() == 0 }
+        composeRule.waitFor { backArrows() == 0 }
         tab(R.string.tab_settings).assertIsSelected()
 
         tab(R.string.tab_home).performClick()
         assertHomeRoot()
 
         tab(R.string.tab_settings).performClick()
-        waitForText(text(R.string.settings_profile))
+        composeRule.waitForText(text(R.string.settings_profile))
         tab(R.string.tab_settings).assertIsSelected()
         check(backArrows() == 0) { "sous-écran restauré à tort" }
     }
@@ -239,11 +231,11 @@ class TabStackQaTest {
         tab(R.string.tab_history).assertIsSelected()
 
         composeRule.onNodeWithContentDescription(text(R.string.home_add)).performClick()
-        waitForText(text(R.string.session_title))
+        composeRule.waitForText(text(R.string.session_title))
         assertNoTabBar()
 
         back()
-        waitFor { backArrows() == 0 }
+        composeRule.waitFor { backArrows() == 0 }
         tab(R.string.tab_history).assertIsSelected()
         tab(R.string.tab_home).performClick()
         assertHomeRoot()

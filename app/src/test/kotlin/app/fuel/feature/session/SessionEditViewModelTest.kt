@@ -19,6 +19,7 @@ import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
 import java.time.Clock
 import java.time.Instant
@@ -114,16 +115,8 @@ class SessionEditViewModelTest {
     private fun viewModel(id: Long, handle: SavedStateHandle = SavedStateHandle()) =
         viewModels.track(NewSessionViewModel(profiles, sessions, clock, savedState = handle, editSessionId = id))
 
-    private fun waitFor(condition: () -> Boolean) {
-        repeat(300) {
-            if (condition()) return
-            Thread.sleep(10)
-        }
-        error("condition not met")
-    }
-
     private fun NewSessionViewModel.loaded(): NewSessionViewModel = also {
-        waitFor { state.value.form != null || state.value.edit.unavailable != null }
+        awaitCondition { state.value.form != null || state.value.edit.unavailable != null }
     }
 
     private fun details(id: Long) = runBlocking { sessions.getDetails(id)!! }
@@ -154,7 +147,7 @@ class SessionEditViewModelTest {
         assertEquals(SaveStatus.CHANGED, vm.state.value.saveStatus)
 
         vm.save()
-        waitFor { vm.state.value.saveStatus == SaveStatus.SAVED }
+        awaitCondition { vm.state.value.saveStatus == SaveStatus.SAVED }
 
         assertFalse(vm.state.value.edit.confirmScheduleReset)
         assertFalse(vm.state.value.edit.scheduleReset)
@@ -176,7 +169,7 @@ class SessionEditViewModelTest {
         vm.edit { it.copy(durationHoursText = "3") }
         vm.calculate()
         vm.save()
-        waitFor { vm.state.value.edit.confirmScheduleReset }
+        awaitCondition { vm.state.value.edit.confirmScheduleReset }
         // Rien n'est écrit avant la confirmation.
         assertEquals(2, details(id).intakes.size)
         assertEquals(SaveStatus.CHANGED, vm.state.value.saveStatus)
@@ -187,9 +180,9 @@ class SessionEditViewModelTest {
         assertEquals(120, details(id).session.durationMin)
 
         vm.save()
-        waitFor { vm.state.value.edit.confirmScheduleReset }
+        awaitCondition { vm.state.value.edit.confirmScheduleReset }
         vm.confirmScheduleReset()
-        waitFor { vm.state.value.saveStatus == SaveStatus.SAVED }
+        awaitCondition { vm.state.value.saveStatus == SaveStatus.SAVED }
 
         assertTrue(vm.state.value.edit.scheduleReset)
         val details = details(id)
@@ -212,7 +205,7 @@ class SessionEditViewModelTest {
         vm.edit { it.copy(intensityFactorText = "0,8") }
         vm.calculate()
         vm.save()
-        waitFor { vm.state.value.saveStatus == SaveStatus.SAVED }
+        awaitCondition { vm.state.value.saveStatus == SaveStatus.SAVED }
         assertFalse(vm.state.value.edit.scheduleReset)
         assertEquals(1, details(id).items.size)
     }
@@ -240,7 +233,7 @@ class SessionEditViewModelTest {
 
         vm.requestDelete()
         vm.confirmDelete()
-        waitFor { vm.state.value.edit.deleted }
+        awaitCondition { vm.state.value.edit.deleted }
         assertTrue(runBlocking { sessions.sessions().first() }.isEmpty())
     }
 
@@ -254,14 +247,14 @@ class SessionEditViewModelTest {
         vm.save()
         // BUG-036 : l'état est publié avant son écriture dans le SavedStateHandle (persist() suit l'update, sur le
         // fil de Room) : on attend que la demande de confirmation soit aussi sauvegardée avant de « tuer » le processus.
-        waitFor {
+        awaitCondition {
             vm.state.value.edit.confirmScheduleReset &&
                 handle.get<Boolean>("new_session_confirm_schedule_reset") == true
         }
 
         val restored = viewModel(id, SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })).also {
             // Résultat recalculé puis étape restaurée : deux mises à jour successives, on attend la seconde.
-            waitFor { it.state.value.calculation != null && it.state.value.step == SessionStep.RESULT }
+            awaitCondition { it.state.value.calculation != null && it.state.value.step == SessionStep.RESULT }
         }
 
         val state = restored.state.value
@@ -271,7 +264,7 @@ class SessionEditViewModelTest {
         assertEquals(SaveStatus.CHANGED, state.saveStatus)
         assertTrue(state.edit.confirmScheduleReset)
         restored.confirmScheduleReset()
-        waitFor { restored.state.value.saveStatus == SaveStatus.SAVED }
+        awaitCondition { restored.state.value.saveStatus == SaveStatus.SAVED }
         assertEquals(1, runBlocking { sessions.sessions().first() }.size)
         assertTrue(details(id).intakes.isEmpty())
     }

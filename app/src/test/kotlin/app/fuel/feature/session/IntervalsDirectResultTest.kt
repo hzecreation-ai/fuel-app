@@ -23,7 +23,9 @@ import app.fuel.network.weather.WeatherForecast
 import app.fuel.network.weather.WeatherProvider
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import java.time.Clock
 import java.time.Instant
@@ -121,18 +123,10 @@ class IntervalsDirectResultTest {
         )
     )
 
-    private fun waitFor(condition: () -> Boolean) {
-        repeat(500) {
-            if (condition()) return
-            Thread.sleep(10)
-        }
-        throw AssertionError("condition jamais remplie")
-    }
-
     @Test
     fun `complete workout opens straight on the result, without database write`() {
         val vm = viewModel(ride)
-        waitFor { !vm.state.value.autoCalculating }
+        awaitCondition { !vm.state.value.autoCalculating }
 
         val state = vm.state.value
         assertEquals(SessionStep.RESULT, state.step)
@@ -153,14 +147,14 @@ class IntervalsDirectResultTest {
     fun `weather is fetched first when the position is already allowed, not otherwise`() {
         val weather = FakeWeather()
         val vm = viewModel(ride, weather = weather, location = FakeLocation(granted = true))
-        waitFor { !vm.state.value.autoCalculating }
+        awaitCondition { !vm.state.value.autoCalculating }
         assertEquals(1, weather.calls)
         assertEquals(WeatherSource.AUTO, vm.state.value.form!!.weatherSource)
         assertEquals(14.0, vm.state.value.calculation!!.hydration.conditions.temperatureCelsius, 0.0)
 
         val noPermission = FakeWeather()
         val other = viewModel(ride, weather = noPermission, location = FakeLocation(granted = false))
-        waitFor { !other.state.value.autoCalculating }
+        awaitCondition { !other.state.value.autoCalculating }
         assertEquals(0, noPermission.calls)
         assertEquals(SessionStep.RESULT, other.state.value.step)
     }
@@ -168,7 +162,7 @@ class IntervalsDirectResultTest {
     @Test
     fun `incomplete workout opens the prefilled form with the missing field flagged`() {
         val vm = viewModel(runWithoutDuration)
-        waitFor { vm.state.value.form != null && !vm.state.value.autoCalculating }
+        awaitCondition { vm.state.value.form != null && !vm.state.value.autoCalculating }
 
         val state = vm.state.value
         assertEquals(SessionStep.FORM, state.step)
@@ -183,7 +177,7 @@ class IntervalsDirectResultTest {
     @Test
     fun `calculation refused by the engine opens the form with the banner`() {
         val vm = viewModel(ride.copy(durationMinutes = 10_000))
-        waitFor { vm.state.value.form != null && !vm.state.value.autoCalculating }
+        awaitCondition { vm.state.value.form != null && !vm.state.value.autoCalculating }
 
         assertEquals(SessionStep.FORM, vm.state.value.step)
         assertTrue(vm.state.value.intervals.incomplete)
@@ -195,7 +189,7 @@ class IntervalsDirectResultTest {
     fun `ride with IF but no profile FTP opens the form`() {
         runBlocking { profiles.update { it.copy(ftpW = null) } }
         val vm = viewModel(ride)
-        waitFor { vm.state.value.form != null && !vm.state.value.autoCalculating }
+        awaitCondition { vm.state.value.form != null && !vm.state.value.autoCalculating }
 
         assertEquals(SessionStep.FORM, vm.state.value.step)
         assertTrue(vm.state.value.intervals.incomplete)
@@ -204,7 +198,7 @@ class IntervalsDirectResultTest {
     @Test
     fun `edit parameters opens the form, a new duration drops the planned work (BUG-024)`() {
         val vm = viewModel(ride)
-        waitFor { !vm.state.value.autoCalculating }
+        awaitCondition { !vm.state.value.autoCalculating }
 
         vm.editParameters()
         assertEquals(SessionStep.FORM, vm.state.value.step)
@@ -222,10 +216,10 @@ class IntervalsDirectResultTest {
     @Test
     fun `save creates one Intervals session with the external id`() {
         val vm = viewModel(ride)
-        waitFor { !vm.state.value.autoCalculating }
+        awaitCondition { !vm.state.value.autoCalculating }
 
         vm.save()
-        waitFor { vm.state.value.saveStatus == SaveStatus.SAVED }
+        awaitCondition { vm.state.value.saveStatus == SaveStatus.SAVED }
         vm.save()
 
         val saved = runBlocking { sessions.sessions().first() }.single()
@@ -238,10 +232,10 @@ class IntervalsDirectResultTest {
     fun `restored after process death keeps the result without recalculating from the home list`() {
         val savedState = SavedStateHandle()
         val first = viewModel(ride, savedState)
-        waitFor { !first.state.value.autoCalculating }
+        awaitCondition { !first.state.value.autoCalculating }
 
         val restored = viewModel(runWithoutDuration, savedState)
-        waitFor { restored.state.value.form != null && !restored.state.value.autoCalculating }
+        awaitCondition { restored.state.value.form != null && !restored.state.value.autoCalculating }
 
         assertEquals(SessionStep.RESULT, restored.state.value.step)
         assertEquals("92000001", restored.state.value.form!!.origin.externalId)
@@ -251,7 +245,7 @@ class IntervalsDirectResultTest {
     @Test
     fun `result screen shows the Intervals source, the default weather and the actions`() {
         val vm = viewModel(ride)
-        waitFor { !vm.state.value.autoCalculating }
+        awaitCondition { !vm.state.value.autoCalculating }
         var composed = 0L
         composeRule.setContent {
             FuelTheme { NewSessionRoute(vm, onExit = {}, onCompose = { composed = it }) }
@@ -265,7 +259,7 @@ class IntervalsDirectResultTest {
         composeRule.onNodeWithText(text(R.string.result_j_edit)).assertIsDisplayed()
 
         composeRule.onNodeWithText(text(R.string.result_save)).performClick()
-        composeRule.waitUntil(5_000) { vm.state.value.saveStatus == SaveStatus.SAVED }
+        composeRule.waitFor { vm.state.value.saveStatus == SaveStatus.SAVED }
         composeRule.onNodeWithText(text(R.string.home_compose)).performClick()
         assertEquals(vm.state.value.savedRecord!!.id, composed)
     }
@@ -273,7 +267,7 @@ class IntervalsDirectResultTest {
     @Test
     fun `incomplete form shows the banner`() {
         val vm = viewModel(runWithoutDuration)
-        waitFor { vm.state.value.form != null && !vm.state.value.autoCalculating }
+        awaitCondition { vm.state.value.form != null && !vm.state.value.autoCalculating }
         composeRule.setContent { FuelTheme { NewSessionRoute(vm, onExit = {}) } }
 
         // Le formulaire défile jusqu'au premier champ à compléter : le bandeau existe en tête.

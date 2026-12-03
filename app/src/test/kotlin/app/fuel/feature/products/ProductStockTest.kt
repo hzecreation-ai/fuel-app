@@ -11,6 +11,7 @@ import app.fuel.data.model.StockChange
 import app.fuel.data.repository.ProductRepository
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.awaitValue
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -84,20 +85,11 @@ class ProductStockTest {
         assertEquals(14.0, runBlocking { repository.get(bought)!!.stock!! }, 0.0)
     }
 
-    private fun <T> await(block: suspend () -> T?): T = runBlocking {
-        withTimeout(5_000) {
-            var value: T? = block()
-            while (value == null) {
-                delay(10)
-                value = block()
-            }
-            value
-        }
+    private fun ready(viewModel: ProductEditorViewModel) = awaitValue { viewModel.state.value.form }
+
+    private fun finished(viewModel: ProductEditorViewModel) = awaitValue {
+        viewModel.state.value.takeIf { it.finished }
     }
-
-    private fun ready(viewModel: ProductEditorViewModel) = await { viewModel.state.value.form }
-
-    private fun finished(viewModel: ProductEditorViewModel) = await { viewModel.state.value.takeIf { it.finished } }
 
     private val gelForm = ProductForm(name = "Gel", type = ProductType.GEL, carbsText = "25")
 

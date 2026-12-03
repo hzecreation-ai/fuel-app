@@ -14,6 +14,7 @@ import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.MockIntervals
 import app.fuel.testing.MockIntervals.Companion.json
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
 import io.ktor.http.HttpStatusCode
 import java.net.UnknownHostException
@@ -84,15 +85,6 @@ class HomeMonthLoadingTest {
     fun tearDown() {
         viewModels.stopAll()
         db.close()
-    }
-
-    private fun waitFor(condition: () -> Boolean) {
-        repeat(500) {
-            ShadowLooper.idleMainLooper()
-            if (condition()) return
-            Thread.sleep(10)
-        }
-        throw AssertionError("condition jamais remplie")
     }
 
     @Test
@@ -220,7 +212,7 @@ class HomeMonthLoadingTest {
         val collector = viewModels.launchInBackground { home.agenda.collect {} }
         try {
             home.onVisibleDays(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30), setOf(november))
-            waitFor { home.agenda.value?.items?.any { it.workout.id == "93000002" } == true }
+            awaitCondition { home.agenda.value?.items?.any { it.workout.id == "93000002" } == true }
             val agenda = home.agenda.value
             assertNotNull(agenda)
             val rows = HomeAgendaModel.rows(agenda!!.sessions, agenda.items, zone)
@@ -244,14 +236,14 @@ class HomeMonthLoadingTest {
         )
         val collector = viewModels.launchInBackground { detail.state.collect {} }
         try {
-            waitFor { !detail.state.value.loading }
+            awaitCondition { !detail.state.value.loading }
             assertEquals(UpcomingError.OFFLINE, detail.state.value.error)
             assertNull(detail.state.value.item)
 
             // De retour en ligne : « Réessayer » redemande le mois et trouve la séance.
             intervals.handler = { json(monthJson) }
             detail.retry()
-            waitFor { detail.state.value.item != null }
+            awaitCondition { detail.state.value.item != null }
             assertNull(detail.state.value.error)
             assertEquals("Seuil passé", detail.state.value.item!!.workout.name)
         } finally {
@@ -268,7 +260,7 @@ class HomeMonthLoadingTest {
         )
         val collector = viewModels.launchInBackground { detail.state.collect {} }
         try {
-            waitFor { !detail.state.value.loading }
+            awaitCondition { !detail.state.value.loading }
             assertNull(detail.state.value.error)
             assertNull(detail.state.value.item)
         } finally {

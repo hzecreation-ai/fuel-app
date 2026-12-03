@@ -18,6 +18,7 @@ import app.fuel.reminders.LiveSnapshot
 import app.fuel.testing.LiveFixtures
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.awaitValue
 import app.fuel.testing.inMemoryProfileRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -100,17 +101,6 @@ class ProductStockEditorQaTest {
 
     private fun stockOf(id: Long) = runBlocking { products.get(id)!!.stock!! }
 
-    private fun <T> await(block: suspend () -> T?): T = runBlocking {
-        withTimeout(5_000) {
-            var value: T? = block()
-            while (value == null) {
-                delay(10)
-                value = block()
-            }
-            value
-        }
-    }
-
     /** Gel au stock [stock] et séance démarrée avec deux prises d'un gel ; retourne (gel, séance, prises). */
     private fun runningSession(stock: Double): Triple<Long, Long, List<Long>> {
         val gel = runBlocking {
@@ -131,13 +121,13 @@ class ProductStockEditorQaTest {
 
     private fun openEditor(id: Long): ProductEditorViewModel {
         val viewModel = viewModels.track(ProductEditorViewModel(products, id, null, SavedStateHandle()))
-        await { viewModel.state.value.form }
+        awaitValue { viewModel.state.value.form }
         return viewModel
     }
 
     private fun saveAndWait(viewModel: ProductEditorViewModel) {
         viewModel.save()
-        await { viewModel.state.value.takeIf { it.finished } }
+        awaitValue { viewModel.state.value.takeIf { it.finished } }
     }
 
     @Test

@@ -30,6 +30,7 @@ import app.fuel.data.model.ProductType
 import app.fuel.data.repository.ProductRepository
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.waitFor
 import app.fuel.ui.components.ShownProductIcon
 import app.fuel.ui.components.labelRes
 import app.fuel.ui.theme.FuelTheme
@@ -91,7 +92,7 @@ class ProductIconScreenTest {
         )
         var exited = false
         composeRule.setContent { FuelTheme { ProductEditorRoute(viewModel, onExit = { exited = true }) } }
-        composeRule.waitUntil(5_000) {
+        composeRule.waitFor {
             composeRule.onAllNodesWithText(text(R.string.product_name)).fetchSemanticsNodes().isNotEmpty()
         }
 
@@ -117,7 +118,7 @@ class ProductIconScreenTest {
         composeRule.onNodeWithText(text(R.string.product_save)).performClick()
         // Ticket 052 : stock laissé vide à la création ⇒ rappel, « Continuer » enregistre.
         composeRule.onNodeWithText(text(R.string.product_stock_reminder_continue)).performClick()
-        composeRule.waitUntil(5_000) { exited }
+        composeRule.waitFor { exited }
         val saved = runBlocking { repository.products.first() }.single { !it.isBuiltIn }
         assertEquals(ProductIcon.CAFFEINE, saved.icon)
         assertEquals(ProductAccent.TEAL, saved.accent)
@@ -130,7 +131,7 @@ class ProductIconScreenTest {
         )
         var exited = false
         composeRule.setContent { FuelTheme { ProductEditorRoute(viewModel, onExit = { exited = true }) } }
-        composeRule.waitUntil(5_000) {
+        composeRule.waitFor {
             composeRule.onAllNodesWithText(text(R.string.product_name)).fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithContentDescription(iconCell(ProductIcon.BOTTLE)).performScrollTo().assertIsSelected()
@@ -138,7 +139,7 @@ class ProductIconScreenTest {
         composeRule.onNodeWithText(text(R.string.product_volume_drink)).performScrollTo().performTextInput("500")
         composeRule.onNodeWithText(text(R.string.product_carbs_per_container)).performScrollTo().performTextInput("30")
         composeRule.onNodeWithText(text(R.string.product_save)).performClick()
-        composeRule.waitUntil(5_000) { exited }
+        composeRule.waitFor { exited }
 
         val saved = runBlocking { repository.products.first() }.single { !it.isBuiltIn }
         assertNull(saved.icon)
@@ -155,7 +156,7 @@ class ProductIconScreenTest {
         }
         val viewModel = viewModels.track(ProductListViewModel(repository))
         composeRule.setContent { FuelTheme { ProductListRoute(viewModel, onAdd = { _, _ -> }, onOpen = {}) } }
-        composeRule.waitUntil(5_000) { viewModel.state.value.own.size == 2 }
+        composeRule.waitFor { viewModel.state.value.own.size == 2 }
 
         val list = composeRule.onNodeWithTag(PRODUCT_LIST_TAG)
         list.performScrollToNode(hasText("Gaufre perso"))

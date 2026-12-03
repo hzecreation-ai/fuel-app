@@ -41,6 +41,7 @@ import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.WcagContrast
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.waitFor
 import app.fuel.ui.theme.DarkPalette
 import app.fuel.ui.theme.FuelTheme
 import app.fuel.ui.theme.LightPalette
@@ -106,8 +107,6 @@ class SessionFormQaTest {
         db.close()
     }
 
-    private fun waitFor(condition: () -> Boolean) = composeRule.waitUntil(5_000, condition)
-
     private fun newViewModel(savedState: SavedStateHandle = SavedStateHandle(), editSessionId: Long? = null) =
         viewModels.track(
             NewSessionViewModel(profiles, sessions, clock, savedState = savedState, editSessionId = editSessionId)
@@ -115,13 +114,13 @@ class SessionFormQaTest {
 
     private fun savedSession(): Long {
         val vm = newViewModel()
-        waitFor { vm.state.value.form != null }
+        composeRule.waitFor { vm.state.value.form != null }
         vm.edit {
             it.copy(durationHoursText = "1", intensityMode = IntensityMode.LEVEL, level = IntensityLevel.EASY)
         }
         vm.calculate()
         vm.save()
-        waitFor { vm.state.value.saveStatus == SaveStatus.SAVED }
+        composeRule.waitFor { vm.state.value.saveStatus == SaveStatus.SAVED }
         return requireNotNull(vm.state.value.savedRecord).id
     }
 
@@ -171,7 +170,7 @@ class SessionFormQaTest {
         val id = savedSession()
         val vm = newViewModel(editSessionId = id)
         showRoute(vm)
-        waitFor { vm.state.value.form != null }
+        composeRule.waitFor { vm.state.value.form != null }
         composeRule.waitForIdle()
 
         arrowBack()
@@ -184,7 +183,7 @@ class SessionFormQaTest {
         val vm = newViewModel()
         val passedThrough = fallbackBack()
         showRoute(vm)
-        waitFor { vm.state.value.form != null }
+        composeRule.waitFor { vm.state.value.form != null }
         composeRule.waitForIdle()
 
         systemBack()
@@ -198,11 +197,11 @@ class SessionFormQaTest {
         val id = savedSession()
         val vm = newViewModel(editSessionId = id)
         showRoute(vm)
-        waitFor { vm.state.value.form != null }
+        composeRule.waitFor { vm.state.value.form != null }
         typeDuration("3")
 
         composeRule.onNodeWithText(text(R.string.session_recalculate)).performClick()
-        waitFor { vm.state.value.step == SessionStep.RESULT }
+        composeRule.waitFor { vm.state.value.step == SessionStep.RESULT }
         composeRule.waitForIdle()
 
         // Résultat ⇒ saisie : retour interne, sans boîte.
@@ -218,9 +217,9 @@ class SessionFormQaTest {
 
         // « Mettre à jour la séance » (sans horaires : pas de confirmation) puis retour : plus rien à perdre.
         composeRule.onNodeWithText(text(R.string.session_recalculate)).performClick()
-        waitFor { vm.state.value.step == SessionStep.RESULT }
+        composeRule.waitFor { vm.state.value.step == SessionStep.RESULT }
         composeRule.onNodeWithText(text(R.string.result_update)).performClick()
-        waitFor { vm.state.value.saveStatus == SaveStatus.SAVED }
+        composeRule.waitFor { vm.state.value.saveStatus == SaveStatus.SAVED }
         composeRule.waitForIdle()
         arrowBack()
         arrowBack()
@@ -237,7 +236,7 @@ class SessionFormQaTest {
         var vm by mutableStateOf(newViewModel(handle, editSessionId = id))
         val tester = StateRestorationTester(composeRule)
         tester.setContent { FuelTheme { NewSessionRoute(vm, onExit = { exits++ }) } }
-        waitFor { vm.state.value.form != null }
+        composeRule.waitFor { vm.state.value.form != null }
         typeDuration("4")
         arrowBack()
         composeRule.onNodeWithText(text(R.string.session_leave_edit_title)).assertIsDisplayed()
@@ -245,7 +244,7 @@ class SessionFormQaTest {
         val restored = newViewModel(SavedStateHandle(handle.keys().associateWith { handle.get<Any?>(it) }), id)
         vm = restored
         tester.emulateSavedInstanceStateRestore()
-        waitFor { restored.state.value.form != null }
+        composeRule.waitFor { restored.state.value.form != null }
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText(text(R.string.session_leave_edit_title)).assertIsDisplayed()
@@ -261,12 +260,12 @@ class SessionFormQaTest {
     fun `an extreme temperature is refused once, under the temperature field, with no banner`() {
         val vm = newViewModel()
         showRoute(vm)
-        waitFor { vm.state.value.form != null }
+        composeRule.waitFor { vm.state.value.form != null }
         vm.edit {
             it.copy(durationHoursText = "2", intensityMode = IntensityMode.LEVEL).withManualTemperature("60")
         }
         composeRule.onNodeWithText(text(R.string.session_calculate)).performClick()
-        waitFor { vm.state.value.engineErrors.isNotEmpty() }
+        composeRule.waitFor { vm.state.value.engineErrors.isNotEmpty() }
         composeRule.waitForIdle()
 
         assertEquals(listOf(InputError.TEMPERATURE_OUT_OF_RANGE), vm.state.value.engineErrors)
@@ -353,7 +352,7 @@ class SessionFormQaTest {
         val id = savedSession()
         val vm = newViewModel(editSessionId = id)
         showRoute(vm)
-        waitFor { vm.state.value.form != null }
+        composeRule.waitFor { vm.state.value.form != null }
         typeDuration("4")
         arrowBack()
         composeRule.onNodeWithText(text(R.string.session_leave_edit_title)).assertIsDisplayed()

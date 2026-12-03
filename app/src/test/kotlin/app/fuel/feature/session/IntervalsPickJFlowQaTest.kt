@@ -23,6 +23,7 @@ import app.fuel.testing.MockIntervals.Companion.json
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
 import app.fuel.testing.openIntervalsList
+import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import io.ktor.http.HttpStatusCode
 import java.time.Clock
@@ -93,7 +94,7 @@ class IntervalsPickJFlowQaTest {
         val typed = requireNotNull(vm.state.value.form)
 
         composeRule.openIntervalsList(vm)
-        composeRule.waitUntil(5_000) {
+        composeRule.waitFor {
             composeRule.onAllNodesWithText(text(R.string.upcoming_unauthorized)).fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText(text(R.string.upcoming_unauthorized)).assertIsDisplayed()

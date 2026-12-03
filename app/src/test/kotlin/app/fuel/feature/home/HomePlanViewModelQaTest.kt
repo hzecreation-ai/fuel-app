@@ -19,6 +19,8 @@ import app.fuel.data.repository.SessionRepository
 import app.fuel.engine.IntensityLevel
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.assertHoldsFor
+import app.fuel.testing.awaitCondition
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -67,15 +69,6 @@ class HomePlanViewModelQaTest {
         db.close()
     }
 
-    private fun waitFor(what: String, condition: () -> Boolean) {
-        repeat(500) {
-            ShadowLooper.idleMainLooper()
-            if (condition()) return
-            Thread.sleep(10)
-        }
-        throw AssertionError("condition jamais remplie : $what")
-    }
-
     private fun session(startAt: Instant) = SessionEntity(
         sport = Sport.CYCLING,
         plannedStartAt = startAt.toEpochMilli(),
@@ -122,7 +115,7 @@ class HomePlanViewModelQaTest {
             )
         }
         val vm = home()
-        waitFor("plan chargé") { vm.planned.value.singleOrNull()?.plan?.isNotEmpty() == true }
+        awaitCondition("plan chargé") { vm.planned.value.singleOrNull()?.plan?.isNotEmpty() == true }
 
         val card = vm.planned.value.single()
         assertEquals(id, card.session.id)
@@ -141,7 +134,7 @@ class HomePlanViewModelQaTest {
             products.delete(gel.id)
         }
         val vm = home()
-        waitFor("plan chargé") { vm.planned.value.singleOrNull()?.plan?.isNotEmpty() == true }
+        awaitCondition("plan chargé") { vm.planned.value.singleOrNull()?.plan?.isNotEmpty() == true }
 
         val item = vm.planned.value.single().plan.single()
         assertEquals("Gel fraise", item.snapshot.name)
@@ -155,14 +148,17 @@ class HomePlanViewModelQaTest {
         val tablet = product("Sel", ProductType.SALT_TABLET)
         val id = runBlocking { sessions.create(session(now.plusSeconds(7_200)), items = listOf(planned(gel, 1.0))) }
         val vm = home()
-        waitFor("plan chargé") { vm.planned.value.singleOrNull()?.hasPlan == true }
+        awaitCondition("plan chargé") { vm.planned.value.singleOrNull()?.hasPlan == true }
 
         runBlocking { sessions.replacePlan(id, emptyList(), emptyList()) }
-        waitFor("plan vidé") { vm.planned.value.singleOrNull()?.hasPlan == false }
+        awaitCondition("plan vidé") { vm.planned.value.singleOrNull()?.hasPlan == false }
         assertTrue(vm.planned.value.single().plan.isEmpty())
 
         runBlocking { sessions.replacePlan(id, listOf(planned(tablet, 2.0)), emptyList()) }
-        waitFor("nouveau plan") { vm.planned.value.singleOrNull()?.plan?.map { it.snapshot.name } == listOf("Sel") }
+        awaitCondition("nouveau plan") {
+            vm.planned.value.singleOrNull()?.plan?.map { it.snapshot.name } ==
+                listOf("Sel")
+        }
     }
 
     @Test
@@ -174,7 +170,7 @@ class HomePlanViewModelQaTest {
             sessions.create(session(Instant.parse("2026-11-28T17:00:00Z")), items = listOf(planned(gel, 1.0)))
         }
         val vm = home()
-        waitFor("séance du jour") { vm.planned.value.singleOrNull()?.plan?.isNotEmpty() == true }
+        awaitCondition("séance du jour") { vm.planned.value.singleOrNull()?.plan?.isNotEmpty() == true }
 
         val card = vm.planned.value.single()
         assertEquals(Instant.parse("2026-11-29T07:00:00Z").toEpochMilli(), card.session.plannedStartAt)
@@ -187,12 +183,8 @@ class HomePlanViewModelQaTest {
             sessions.create(session(now.plusSeconds(3_600)).copy(status = SessionStatus.DONE))
         }
         val vm = home()
-        // Laisse le flux s'établir.
-        repeat(20) {
-            ShadowLooper.idleMainLooper()
-            Thread.sleep(10)
-        }
-        assertTrue(vm.planned.value.isEmpty())
+        // Laisse le flux s'établir : la liste reste vide pendant 200 ms.
+        assertHoldsFor("aucune séance prévue", durationMillis = 200) { vm.planned.value.isEmpty() }
         assertFalse(vm.planned.value.any { it.hasPlan })
     }
 }

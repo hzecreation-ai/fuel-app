@@ -14,6 +14,7 @@ import app.fuel.feature.fueling.ScheduleViewModel
 import app.fuel.testing.LiveFixtures
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.awaitValue
 import app.fuel.testing.inMemoryProfileRepository
 import java.time.Clock
 import java.time.Instant
@@ -86,25 +87,14 @@ class PlannedStepsQaTest {
 
     private fun saveFromScheduleScreen(id: Long) {
         val vm = viewModels.track(ScheduleViewModel(id, sessions, profiles, SavedStateHandle()))
-        await { vm.state.value.takeIf { !it.loading } }
+        awaitValue { vm.state.value.takeIf { !it.loading } }
         vm.save()
-        val message = await { vm.state.value.takeIf { !it.saving && it.message != null } }.message
+        val message = awaitValue { vm.state.value.takeIf { !it.saving && it.message != null } }.message
         assertEquals(ScheduleMessage.SAVED, message)
     }
 
     private fun card(id: Long, condition: (PlannedSession) -> Boolean = { true }): PlannedSession =
-        await { home.planned.value.firstOrNull { it.session.id == id && condition(it) } }
-
-    private fun <T : Any> await(block: () -> T?): T = runBlocking {
-        withTimeout(5_000) {
-            var value = block()
-            while (value == null) {
-                delay(10)
-                value = block()
-            }
-            value
-        }
-    }
+        awaitValue { home.planned.value.firstOrNull { it.session.id == id && condition(it) } }
 
     private fun states(item: PlannedSession) = PlannedSessionSteps.plan(item) to PlannedSessionSteps.schedule(item)
 

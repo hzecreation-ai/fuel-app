@@ -21,6 +21,7 @@ import app.fuel.network.weather.WeatherForecast
 import app.fuel.network.weather.WeatherProvider
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
 import java.time.Clock
 import java.time.Instant
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -85,14 +87,6 @@ class UpcomingQaTest {
         db.close()
     }
 
-    private fun waitFor(condition: () -> Boolean) {
-        repeat(500) {
-            if (condition()) return
-            Thread.sleep(10)
-        }
-        throw AssertionError("condition jamais remplie")
-    }
-
     private fun viewModel(
         workout: PlannedWorkout? = null,
         weather: WeatherProvider? = null,
@@ -112,7 +106,7 @@ class UpcomingQaTest {
     /** Parcours du 018 : formulaire, « Choisir une séance Intervals.icu », puis « Calculer ». */
     private fun formCalculation(workout: PlannedWorkout): NewSessionViewModel {
         val vm = viewModel()
-        waitFor { vm.state.value.form != null }
+        awaitCondition { vm.state.value.form != null }
         vm.pickWorkout(workout)
         vm.calculate()
         assertEquals(SessionStep.RESULT, vm.state.value.step)
@@ -121,7 +115,7 @@ class UpcomingQaTest {
 
     private fun directCalculation(workout: PlannedWorkout): NewSessionViewModel {
         val vm = viewModel(workout)
-        waitFor { !vm.state.value.autoCalculating }
+        awaitCondition { !vm.state.value.autoCalculating }
         assertEquals(SessionStep.RESULT, vm.state.value.step)
         return vm
     }
@@ -162,7 +156,7 @@ class UpcomingQaTest {
             override suspend fun current() = Coordinates(45.76, 4.84)
         }
         val vm = viewModel(ride, weather = failing, location = location)
-        waitFor { !vm.state.value.autoCalculating }
+        awaitCondition { !vm.state.value.autoCalculating }
 
         assertEquals(SessionStep.RESULT, vm.state.value.step)
         assertEquals(WeatherSource.NONE, vm.state.value.form!!.weatherSource)
@@ -184,7 +178,7 @@ class UpcomingQaTest {
             override suspend fun current() = Coordinates(45.76, 4.84)
         }
         val vm = viewModel(ride, weather = weather, location = location)
-        waitFor { !vm.state.value.autoCalculating }
+        awaitCondition { !vm.state.value.autoCalculating }
 
         // 26/11 9:30 heure de Paris = 8:30 UTC.
         assertEquals(listOf(Instant.parse("2026-11-26T08:30:00Z")), starts)
@@ -224,10 +218,7 @@ class UpcomingQaTest {
 
     private fun UpcomingWorkoutsRepository.refreshInBackground() = runBlocking {
         val job = launch(Dispatchers.Default) { refresh() }
-        repeat(200) {
-            if (job.isCompleted) return@runBlocking
-            Thread.sleep(5)
-        }
-        job.cancel()
+        // Attente de la fin (sans scrutation) ; au-delà d'1 s, le chargement est abandonné comme avant.
+        withTimeoutOrNull(1_000) { job.join() } ?: job.cancel()
     }
 }

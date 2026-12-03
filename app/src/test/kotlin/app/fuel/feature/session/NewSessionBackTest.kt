@@ -28,6 +28,7 @@ import app.fuel.engine.IntensityLevel
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import java.time.Clock
 import java.time.Instant
@@ -85,8 +86,6 @@ class NewSessionBackTest {
         db.close()
     }
 
-    private fun waitFor(condition: () -> Boolean) = composeRule.waitUntil(5_000, condition)
-
     private fun newViewModel(
         savedState: SavedStateHandle = SavedStateHandle(),
         editSessionId: Long? = null,
@@ -135,13 +134,13 @@ class NewSessionBackTest {
 
     private fun savedSession(): Long {
         val vm = newViewModel()
-        waitFor { vm.state.value.form != null }
+        composeRule.waitFor { vm.state.value.form != null }
         vm.edit {
             it.copy(durationHoursText = "1", intensityMode = IntensityMode.LEVEL, level = IntensityLevel.EASY)
         }
         vm.calculate()
         vm.save()
-        waitFor { vm.state.value.saveStatus == SaveStatus.SAVED }
+        composeRule.waitFor { vm.state.value.saveStatus == SaveStatus.SAVED }
         return requireNotNull(vm.state.value.savedRecord).id
     }
 
@@ -189,7 +188,7 @@ class NewSessionBackTest {
             prefill = SessionPrefill(sport = Sport.CYCLING, durationMinutes = 90, intensityMode = IntensityMode.IF)
         )
         val dispatcher = show(vm)
-        waitFor { vm.state.value.form != null }
+        composeRule.waitFor { vm.state.value.form != null }
 
         arrowBack()
         composeRule.onNodeWithText(text(R.string.session_leave_new_title)).assertDoesNotExist()
@@ -208,7 +207,7 @@ class NewSessionBackTest {
         typeDuration("2")
         vm.edit { it.copy(intensityMode = IntensityMode.LEVEL) }
         composeRule.onNodeWithText(text(R.string.session_calculate)).performClick()
-        waitFor { vm.state.value.step == SessionStep.RESULT }
+        composeRule.waitFor { vm.state.value.step == SessionStep.RESULT }
 
         systemBack(dispatcher)
         assertEquals(SessionStep.FORM, vm.state.value.step)
@@ -220,9 +219,9 @@ class NewSessionBackTest {
 
         // Calcul puis enregistrement : plus rien à perdre.
         composeRule.onNodeWithText(text(R.string.session_calculate)).performClick()
-        waitFor { vm.state.value.step == SessionStep.RESULT }
+        composeRule.waitFor { vm.state.value.step == SessionStep.RESULT }
         composeRule.onNodeWithText(text(R.string.result_save)).performClick()
-        waitFor { vm.state.value.saveStatus == SaveStatus.SAVED }
+        composeRule.waitFor { vm.state.value.saveStatus == SaveStatus.SAVED }
         systemBack(dispatcher)
         assertEquals(SessionStep.FORM, vm.state.value.step)
         systemBack(dispatcher)
@@ -237,7 +236,7 @@ class NewSessionBackTest {
         val before = runBlocking { sessions.get(id) }
         val vm = newViewModel(editSessionId = id)
         show(vm)
-        waitFor { vm.state.value.form != null }
+        composeRule.waitFor { vm.state.value.form != null }
         typeDuration("4")
 
         arrowBack()
@@ -255,12 +254,12 @@ class NewSessionBackTest {
         val vm = newViewModel(editSessionId = id)
         var deleted = 0
         composeRule.setContent { FuelTheme { NewSessionRoute(vm, onExit = { exits++ }, onDeleted = { deleted++ }) } }
-        waitFor { vm.state.value.form != null }
+        composeRule.waitFor { vm.state.value.form != null }
         typeDuration("4")
 
         composeRule.onNodeWithText(text(R.string.session_delete)).performClick()
         composeRule.onNodeWithText(text(R.string.session_delete_confirm)).performClick()
-        waitFor { deleted == 1 }
+        composeRule.waitFor { deleted == 1 }
         composeRule.onNodeWithText(text(R.string.session_leave_edit_title)).assertDoesNotExist()
         assertEquals(0, savedCount())
     }
@@ -298,7 +297,7 @@ class NewSessionBackTest {
         val restored = newViewModel(SavedStateHandle(savedState.keys().associateWith { savedState.get<Any>(it) }))
         vm = restored
         tester.emulateSavedInstanceStateRestore()
-        waitFor { restored.state.value.form != null }
+        composeRule.waitFor { restored.state.value.form != null }
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText(text(R.string.session_leave_new_title)).assertIsDisplayed()

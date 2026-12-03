@@ -32,6 +32,9 @@ import app.fuel.data.model.SessionStatus
 import app.fuel.data.repository.PlannedItem
 import app.fuel.testing.LiveFixtures
 import app.fuel.testing.resetProductionProfile
+import app.fuel.testing.useClock
+import app.fuel.testing.waitFor
+import app.fuel.testing.waitForText
 import app.fuel.ui.theme.FuelTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -74,11 +77,6 @@ class NavigationShellTest {
 
     private fun tab(id: Int) = composeRule.onNode(hasText(text(id)) and isSelectable())
 
-    private fun waitUntil(condition: () -> Boolean) = composeRule.waitUntil(timeoutMillis = 10_000, condition)
-
-    private fun waitForText(value: String) =
-        waitUntil { composeRule.onAllNodesWithText(value).fetchSemanticsNodes().isNotEmpty() }
-
     private fun back() {
         composeRule.waitForIdle()
         composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
@@ -99,7 +97,7 @@ class NavigationShellTest {
             .also { runCatching { it.performScrollTo() } }
             // Action de clic : l'élément amené au plus juste peut être sous la barre flottante (ticket 062).
             .performSemanticsAction(SemanticsActions.OnClick)
-        ready?.let(::waitForText)
+        ready?.let { composeRule.waitForText(it) }
         composeRule.waitForIdle()
         assertNoTabBar(screen)
         back()
@@ -108,7 +106,8 @@ class NavigationShellTest {
     private fun seed() = runBlocking {
         val sessions = app.container.data.sessionRepository
         val gel = app.container.data.productRepository.products.first().first { it.builtInKey == "generic_gel_25g" }
-        val now = System.currentTimeMillis()
+        // Ticket 090 : horloge de l'appli fixée à midi du jour (aucune séance ne change de jour vers minuit).
+        val now = app.container.useClock().millis()
         repeat(PLANNED) { index ->
             sessions.create(
                 LiveFixtures.plannedEntity().copy(plannedStartAt = now + (index + 1) * 3_600_000L),
@@ -141,7 +140,7 @@ class NavigationShellTest {
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         seed()
         composeRule.setContent { FuelTheme { MainScaffold() } }
-        waitUntil { composeRule.onAllNodes(play).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitFor { composeRule.onAllNodes(play).fetchSemanticsNodes().isNotEmpty() }
     }
 
     private val play get() = hasContentDescription(text(R.string.schedule_start) + " :", substring = true)
@@ -153,7 +152,7 @@ class NavigationShellTest {
         tab(R.string.tab_home).assertIsSelected()
 
         composeRule.onNodeWithContentDescription(text(R.string.home_add)).performClick()
-        waitForText(text(R.string.session_title))
+        composeRule.waitForText(text(R.string.session_title))
         assertNoTabBar("Nouvelle séance")
         back()
         // Ticket 064 : la séance prête est au bloc héros (« Voir le plan », « Caler les horaires » au menu « ⋮ »).
@@ -165,32 +164,32 @@ class NavigationShellTest {
         visit(text(R.string.home_hero_schedule), "Horaires")
         // CA6 : séance prête puis en cours, plein écran sans barre.
         composeRule.onAllNodes(play).onFirst().also { runCatching { it.performScrollTo() } }.performClick()
-        waitForText(text(R.string.live_status_ready))
+        composeRule.waitForText(text(R.string.live_status_ready))
         assertNoTabBar("Séance prête")
         back()
         assertTabBar("Accueil (retour)")
 
         tab(R.string.tab_history).performClick()
-        waitUntil {
+        composeRule.waitFor {
             composeRule.onAllNodes(hasText(text(R.string.history_item_no_feedback), substring = true))
                 .fetchSemanticsNodes().isNotEmpty()
         }
         assertTabBar("Historique")
         composeRule.onAllNodes(hasClickAction() and hasText(text(R.string.history_item_no_feedback), substring = true))
             .onFirst().performClick()
-        waitForText(text(R.string.history_j_feedback_add))
+        composeRule.waitForText(text(R.string.history_j_feedback_add))
         assertNoTabBar("Fiche de séance")
         visit(text(R.string.history_j_feedback_add), "Ressenti", ready = text(R.string.feedback_comment))
         back()
 
         tab(R.string.tab_products).performClick()
-        waitForText(text(R.string.products_intro))
+        composeRule.waitForText(text(R.string.products_intro))
         assertTabBar("Produits")
         composeRule.onNodeWithContentDescription(text(R.string.nav_add_product)).performClick()
         visit(text(R.string.product_type_other), "Éditeur de produit", ready = text(R.string.product_name))
 
         tab(R.string.tab_settings).performClick()
-        waitForText(text(R.string.settings_about))
+        composeRule.waitForText(text(R.string.settings_about))
         assertTabBar("Réglages")
         listOf(
             R.string.settings_profile to "Profil",
@@ -235,18 +234,18 @@ class NavigationShellTest {
         assertLastItemAboveTheBar("Accueil")
 
         tab(R.string.tab_history).performClick()
-        waitUntil {
+        composeRule.waitFor {
             composeRule.onAllNodes(hasText(text(R.string.history_item_no_feedback), substring = true))
                 .fetchSemanticsNodes().isNotEmpty()
         }
         assertLastItemAboveTheBar("Historique")
 
         tab(R.string.tab_products).performClick()
-        waitForText(text(R.string.products_intro))
+        composeRule.waitForText(text(R.string.products_intro))
         assertLastItemAboveTheBar("Produits")
 
         tab(R.string.tab_settings).performClick()
-        waitForText(text(R.string.settings_about))
+        composeRule.waitForText(text(R.string.settings_about))
         assertLastItemAboveTheBar("Réglages")
     }
 
@@ -254,14 +253,14 @@ class NavigationShellTest {
     fun `plus from settings opens new session, back returns to settings (CA3)`() {
         show()
         tab(R.string.tab_settings).performClick()
-        waitForText(text(R.string.settings_about))
+        composeRule.waitForText(text(R.string.settings_about))
 
         composeRule.onNodeWithContentDescription(text(R.string.home_add)).performClick()
-        waitForText(text(R.string.session_title))
+        composeRule.waitForText(text(R.string.session_title))
         assertNoTabBar("Nouvelle séance (depuis Réglages)")
 
         back()
-        waitForText(text(R.string.settings_about))
+        composeRule.waitForText(text(R.string.settings_about))
         tab(R.string.tab_settings).assertIsSelected()
     }
 
@@ -276,7 +275,7 @@ class NavigationShellTest {
             .assertWidthIsAtLeast(48.dp)
 
         tab(R.string.tab_products).performClick()
-        waitForText(text(R.string.products_intro))
+        composeRule.waitForText(text(R.string.products_intro))
         tab(R.string.tab_products).assertIsSelected()
         listOf(R.string.tab_home, R.string.tab_history, R.string.tab_settings).forEach { tab(it).assertIsNotSelected() }
         // « + » de l'onglet Produits : description propre.

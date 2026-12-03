@@ -22,6 +22,7 @@ import app.fuel.data.repository.SessionRepository
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import java.time.Clock
 import java.time.Instant
@@ -92,7 +93,7 @@ class NewSessionFlowTest {
 
         assertTrue(viewModel.back())
         composeRule.onNodeWithText(text(R.string.result_save)).performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.state.value.saveStatus == SaveStatus.SAVED }
+        composeRule.waitFor { viewModel.state.value.saveStatus == SaveStatus.SAVED }
         composeRule.onNodeWithText(text(R.string.result_saved)).assertIsNotEnabled()
 
         runTest {

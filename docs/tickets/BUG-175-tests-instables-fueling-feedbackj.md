@@ -24,3 +24,8 @@ Non reproduit : suite complète verte trois fois de suite (`spotlessCheck … :a
 
 ## Comment tester
 `./gradlew :app:testDebugUnitTest --rerun` à plusieurs reprises ; `FuelingScreenTest` et `FeedbackJScreenTest` doivent rester verts.
+
+## Suite (ticket 090, 03/12/2026)
+- **Cause non prouvée**, toujours sans trace d'échec. Relecture de `FeedbackJScreenTest` et de `FeedbackViewModel` : pas de course du type de `FuelingScreenTest` (le pré-remplissage et l'état combiné sont deux coroutines, mais seul le test « system back on an edited feedback » dépend du pré-remplissage, et il l'attend déjà : `form.effort == 2`). Horloge fixe, aucune attente par horloge réelle.
+- Hypothèse la plus probable restante : les délais de 5 s des `composeRule.waitUntil(5_000)` (chargement Room de la fiche, puis enregistrement), courts quand la suite tourne sur plusieurs JVM sur une machine chargée. Le ticket 090 les remplace par l'aide commune `composeRule.waitFor` (délai commun 10 s, `app/src/test/kotlin/app/fuel/testing/Waits.kt`) : **si c'était la cause, elle est traitée** ; sinon, la fiche reste à surveiller (noter le nom du test et la trace).
+- Suite complète verte 4 fois de suite sur la branche du 090 (mesures avant / après de la fiche 090).

@@ -21,6 +21,7 @@ import app.fuel.feature.session.SessionRequest
 import app.fuel.feature.session.toSessionEntity
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.awaitValue
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -95,17 +96,6 @@ class FuelingPlainWaterAdviceTest {
         db.close()
     }
 
-    private fun <T : Any> await(block: () -> T?): T = runBlocking {
-        withTimeout(5_000) {
-            var value = block()
-            while (value == null) {
-                delay(10)
-                value = block()
-            }
-            value
-        }
-    }
-
     private fun add(product: ProductEntity): ProductEntity = runBlocking { products.get(products.add(product))!! }
 
     private fun session(): Long {
@@ -124,7 +114,7 @@ class FuelingPlainWaterAdviceTest {
                 SavedStateHandle()
             )
         )
-        await {
+        awaitValue {
             vm.state.value.takeIf { s ->
                 !s.loading && s.targets != null && s.library.count { it.isFavorite } == favorites
             }

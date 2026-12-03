@@ -18,6 +18,9 @@ import app.fuel.R
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.repository.PlannedItem
 import app.fuel.testing.LiveFixtures
+import app.fuel.testing.useClock
+import app.fuel.testing.waitFor
+import app.fuel.testing.waitForText
 import app.fuel.ui.MainScaffold
 import app.fuel.ui.theme.FuelTheme
 import kotlinx.coroutines.flow.first
@@ -61,35 +64,32 @@ class LiveReadyQaTest {
 
     private fun plannedWithSchedule(): Long = runBlocking {
         val gel = app.container.data.productRepository.products.first().first { it.builtInKey == "generic_gel_25g" }
+        // Ticket 090 : horloge de l'appli fixée à midi du jour, séance une minute après.
+        val now = app.container.useClock().millis()
         sessions.create(
-            LiveFixtures.plannedEntity().copy(plannedStartAt = System.currentTimeMillis() + 60_000),
+            LiveFixtures.plannedEntity().copy(plannedStartAt = now + 60_000),
             items = listOf(PlannedItem(gel, 4.0)),
             intakes = LiveFixtures.plannedIntakes(4)
         )
     }
 
-    private fun waitUntil(condition: () -> Boolean) = composeRule.waitUntil(timeoutMillis = 10_000, condition)
-
-    private fun waitForText(value: String) =
-        waitUntil { composeRule.onAllNodesWithText(value).fetchSemanticsNodes().isNotEmpty() }
-
     private fun status(id: Long) = runBlocking { sessions.get(id)!!.status }
 
     private fun openReady() {
-        waitUntil { composeRule.onAllNodes(playButton).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitFor { composeRule.onAllNodes(playButton).fetchSemanticsNodes().isNotEmpty() }
         // Ticket 082 : la séance du bloc héros est aussi dans la liste du jour ; le « Démarrer » du héros vient d'abord.
         composeRule.onAllNodes(playButton).onFirst().performClick()
-        waitForText(text(R.string.live_status_ready))
+        composeRule.waitForText(text(R.string.live_status_ready))
     }
 
     private fun pressStart(id: Long) {
         composeRule.onNode(startButton).performScrollTo().performClick()
-        waitUntil { status(id) == SessionStatus.RUNNING }
-        waitForText(text(R.string.live_status_running))
+        composeRule.waitFor { status(id) == SessionStatus.RUNNING }
+        composeRule.waitForText(text(R.string.live_status_running))
         // BUG-064 : `RUNNING` est écrit avant `scheduleUpcoming` puis `publish` → `syncService`. On attend la fin
         // du démarrage (service demandé) : sinon ce dernier appel, encore en cours dans `appScope`, tombe dans le
         // test suivant et y fait croire à un service lancé avant « Démarrer ».
-        waitUntil { shadowOf(app).peekNextStartedService() != null }
+        composeRule.waitFor { shadowOf(app).peekNextStartedService() != null }
     }
 
     private fun assertNothingStarted(id: Long) {
@@ -115,7 +115,7 @@ class LiveReadyQaTest {
 
         pressStart(id)
         // Statut `RUNNING` écrit avant la programmation des rappels (`LiveSessionController.start`) : on attend.
-        waitUntil { alarms.isNotEmpty() }
+        composeRule.waitFor { alarms.isNotEmpty() }
     }
 
     @Test
@@ -130,7 +130,7 @@ class LiveReadyQaTest {
         // Changement de configuration : composition recréée depuis l'état sauvegardé, ViewModels conservés.
         tester.emulateSavedInstanceStateRestore()
 
-        waitForText(text(R.string.live_status_ready))
+        composeRule.waitForText(text(R.string.live_status_ready))
         composeRule.onNode(startButton).assertExists()
         assertNothingStarted(id)
         pressStart(id)
@@ -150,7 +150,7 @@ class LiveReadyQaTest {
         composeRule.runOnUiThread { composeRule.activity.viewModelStore.clear() }
         tester.emulateSavedInstanceStateRestore()
 
-        waitForText(text(R.string.live_status_ready))
+        composeRule.waitForText(text(R.string.live_status_ready))
         composeRule.onNode(startButton).assertExists()
         assertNothingStarted(id)
         pressStart(id)
@@ -164,7 +164,7 @@ class LiveReadyQaTest {
         val id = plannedWithSchedule()
         composeRule.setContent { FuelTheme { MainScaffold() } }
         openReady()
-        waitForText("20:00")
+        composeRule.waitForText("20:00")
 
         // Horaires réenregistrés (écran Horaires ouvert par « Prises ») : 3 prises toutes les 30 min.
         val gel = runBlocking {
@@ -179,7 +179,7 @@ class LiveReadyQaTest {
             )
         }
         assertTrue(saved)
-        waitForText("30:00")
+        composeRule.waitForText("30:00")
         assertNothingStarted(id)
         val newIntakes = runBlocking { sessions.getDetails(id)!!.orderedIntakes() }
 
@@ -189,6 +189,6 @@ class LiveReadyQaTest {
         assertEquals(newIntakes.map { it.id }, running.map { it.id })
         assertEquals(listOf(30, 60, 90).map { it * 60 }, running.map { it.plannedOffsetSec })
         assertEquals(30, runBlocking { sessions.get(id)!!.intakeIntervalMin })
-        waitUntil { alarms.isNotEmpty() }
+        composeRule.waitFor { alarms.isNotEmpty() }
     }
 }

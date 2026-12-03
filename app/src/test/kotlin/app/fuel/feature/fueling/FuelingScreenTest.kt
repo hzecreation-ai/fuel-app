@@ -33,8 +33,10 @@ import app.fuel.feature.session.SessionOutcome
 import app.fuel.feature.session.SessionRequest
 import app.fuel.feature.session.toSessionEntity
 import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.TestClocks
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.ownCopiesOfModels
+import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -112,7 +114,7 @@ class FuelingScreenTest {
             )
         )
         composeRule.setContent { FuelTheme { FuelingRoute(viewModel, onExit = {}) } }
-        composeRule.waitUntil(5_000) {
+        composeRule.waitFor {
             viewModel.state.value.evaluation != null &&
                 viewModel.state.value.library.isNotEmpty()
         }
@@ -129,15 +131,15 @@ class FuelingScreenTest {
         composeRule.onNodeWithContentDescription(
             text(R.string.fueling_increase, "Gel 25 g")
         ).performScrollTo().performClick()
-        composeRule.waitUntil(5_000) { viewModel.state.value.lines.singleOrNull()?.quantity == 2.0 }
+        composeRule.waitFor { viewModel.state.value.lines.singleOrNull()?.quantity == 2.0 }
 
         composeRule.onNodeWithText(text(R.string.fueling_save)).performClick()
-        composeRule.waitUntil(5_000) { !viewModel.state.value.hasUnsavedChanges }
+        composeRule.waitFor { !viewModel.state.value.hasUnsavedChanges }
         val item = runBlocking { sessions.details(sessionId).first() }!!.items.single()
         assertEquals(2.0, item.quantity, 0.0)
 
         // BUG-023 : le message est bien affiché (et consommé, sans être annulé).
-        composeRule.waitUntil(5_000) {
+        composeRule.waitFor {
             composeRule.onAllNodesWithText(text(R.string.fueling_saved)).fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText(text(R.string.fueling_saved)).assertExists()
@@ -155,7 +157,7 @@ class FuelingScreenTest {
                 FuelingRoute(viewModel, onExit = {}, onCreateProduct = { type, model -> created = type to model })
             }
         }
-        composeRule.waitUntil(5_000) {
+        composeRule.waitFor {
             viewModel.state.value.evaluation != null && viewModel.state.value.library.isNotEmpty()
         }
         composeRule.onNodeWithText(text(R.string.fueling_no_own_product)).performScrollTo().assertIsDisplayed()
@@ -178,7 +180,7 @@ class FuelingScreenTest {
         runBlocking { sessions.replacePlan(sessionId, listOf(PlannedItem(model, 2.0)), emptyList()) }
         val viewModel = viewModel()
         composeRule.setContent { FuelTheme { FuelingRoute(viewModel, onExit = {}) } }
-        composeRule.waitUntil(5_000) {
+        composeRule.waitFor {
             viewModel.state.value.evaluation != null && viewModel.state.value.lines.isNotEmpty()
         }
         composeRule.onNodeWithText(text(R.string.fueling_model_line_warning)).performScrollTo().assertIsDisplayed()
@@ -204,7 +206,7 @@ class FuelingScreenTest {
         composeRule.setContent { FuelTheme { FuelingRoute(viewModel, onExit = {}) } }
         // BUG-175 : attendre aussi la fin du chargement de la séance ; sinon `load()` peut arriver après les ajouts et
         // remettre le plan enregistré (vide) à leur place.
-        composeRule.waitUntil(5_000) {
+        composeRule.waitFor {
             val state = viewModel.state.value
             state.evaluation != null && state.library.count { it.name == "Gel" } == 2
         }
@@ -234,12 +236,12 @@ class FuelingScreenTest {
             )
         )
         composeRule.setContent { FuelTheme { FuelingRoute(viewModel, onExit = {}) } }
-        composeRule.waitUntil(5_000) {
+        composeRule.waitFor {
             viewModel.state.value.evaluation != null && viewModel.state.value.library.isNotEmpty()
         }
         val drink = viewModel.state.value.ownProducts.first { it.type == ProductType.DRINK }
         composeRule.runOnIdle { repeat(20) { viewModel.addProduct(drink) } }
-        composeRule.waitUntil(5_000) { viewModel.state.value.excessWarnings.isNotEmpty() }
+        composeRule.waitFor { viewModel.state.value.excessWarnings.isNotEmpty() }
 
         // Rappel près du bouton, visible sans défiler.
         composeRule.onNodeWithText(
@@ -260,7 +262,7 @@ class FuelingScreenTest {
 
         composeRule.onNodeWithText(text(R.string.fueling_save)).performClick()
         composeRule.onNodeWithText(text(R.string.fueling_excess_confirm)).performClick()
-        composeRule.waitUntil(5_000) { !viewModel.state.value.hasUnsavedChanges }
+        composeRule.waitFor { !viewModel.state.value.hasUnsavedChanges }
         assertEquals(1, runBlocking { sessions.details(sessionId).first() }!!.items.size)
     }
 
@@ -272,15 +274,15 @@ class FuelingScreenTest {
         }
         val viewModel = viewModel()
         composeRule.setContent { FuelTheme { FuelingRoute(viewModel, onExit = {}) } }
-        composeRule.waitUntil(5_000) {
+        composeRule.waitFor {
             viewModel.state.value.evaluation != null && viewModel.state.value.library.any { it.isFavorite }
         }
         composeRule.onNodeWithText(text(R.string.fueling_propose)).performScrollTo().performClick()
-        composeRule.waitUntil(5_000) { viewModel.state.value.lines.isNotEmpty() }
+        composeRule.waitFor { viewModel.state.value.lines.isNotEmpty() }
         composeRule.onAllNodesWithText(text(R.string.fueling_propose)).assertCountEquals(0)
 
         composeRule.onNodeWithText(text(R.string.fueling_reset)).performScrollTo().assertIsDisplayed().performClick()
-        composeRule.waitUntil(5_000) { viewModel.state.value.lines.isEmpty() }
+        composeRule.waitFor { viewModel.state.value.lines.isEmpty() }
         composeRule.onNodeWithText(text(R.string.fueling_propose)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.fueling_j_plan_empty)).performScrollTo().assertIsDisplayed()
         // Rien n'est écrit en base avant « Enregistrer » (CA4).
@@ -318,19 +320,22 @@ class FuelingScreenTest {
         // Room / le StateFlow ont besoin (blocage constaté). On collecte en arrière-plan et on attend avec
         // `waitUntil`, qui laisse tourner la boucle principale.
         // Séance prévue demain (celle du `setUp` part en 1970, hors de « à venir »).
-        val tomorrow = System.currentTimeMillis() + 24 * 3_600_000L
+        val clock = TestClocks.fixed()
+        val tomorrow = clock.millis() + 24 * 3_600_000L
         val upcoming = runBlocking {
             val base = sessions.details(sessionId).first()!!.session
             sessions.create(base.copy(id = 0, plannedStartAt = tomorrow))
         }
-        val home = viewModels.track(HomeViewModel(sessions, PlanTemplateRepository(db.planTemplateDao())))
+        val home = viewModels.track(
+            HomeViewModel(sessions, PlanTemplateRepository(db.planTemplateDao()), clock = clock)
+        )
         val collector = viewModels.launchInBackground { home.planned.collect {} }
         try {
             val gel = runBlocking { products.products.first() }.first { it.type == ProductType.GEL }
-            composeRule.waitUntil(5_000) { home.planned.value.isNotEmpty() }
+            composeRule.waitFor { home.planned.value.isNotEmpty() }
             assertEquals(listOf(false), home.planned.value.map { it.hasPlan })
             runBlocking { sessions.replacePlan(upcoming, listOf(PlannedItem(gel, 2.0)), emptyList()) }
-            composeRule.waitUntil(5_000) { home.planned.value.any { it.hasPlan } }
+            composeRule.waitFor { home.planned.value.any { it.hasPlan } }
         } finally {
             collector.cancel()
         }

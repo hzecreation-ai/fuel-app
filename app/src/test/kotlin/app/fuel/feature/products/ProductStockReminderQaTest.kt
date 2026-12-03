@@ -22,6 +22,8 @@ import app.fuel.feature.home.pressBack
 import app.fuel.feature.home.windowRootViews
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.awaitValue
+import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -79,20 +81,11 @@ class ProductStockReminderQaTest {
         type: ProductType? = null
     ) = viewModels.track(ProductEditorViewModel(repository, productId, copyFromId, handle, type))
 
-    private fun <T> await(block: suspend () -> T?): T = runBlocking {
-        withTimeout(5_000) {
-            var value: T? = block()
-            while (value == null) {
-                delay(10)
-                value = block()
-            }
-            value
-        }
+    private fun ready(viewModel: ProductEditorViewModel) = awaitValue { viewModel.state.value.form }
+
+    private fun finished(viewModel: ProductEditorViewModel) = awaitValue {
+        viewModel.state.value.takeIf { it.finished }
     }
-
-    private fun ready(viewModel: ProductEditorViewModel) = await { viewModel.state.value.form }
-
-    private fun finished(viewModel: ProductEditorViewModel) = await { viewModel.state.value.takeIf { it.finished } }
 
     private fun ownProducts() = runBlocking { repository.products.first() }.filter { !it.isBuiltIn }
 
@@ -180,18 +173,18 @@ class ProductStockReminderQaTest {
     fun `Q-052-6 system back on the reminder acts as cancel - focus on the stock field, nothing saved`() {
         val viewModel = editor(type = ProductType.GEL)
         composeRule.setContent { FuelTheme { ProductEditorRoute(viewModel, onExit = { exited = true }) } }
-        composeRule.waitUntil(5_000) {
+        composeRule.waitFor {
             composeRule.onAllNodesWithText(text(R.string.product_name)).fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText(text(R.string.product_name)).performTextInput("Gel retour")
         composeRule.onNodeWithText(text(R.string.product_carbs)).performScrollTo().performTextInput("25")
         composeRule.onNodeWithText(text(R.string.product_save)).performClick()
-        composeRule.waitUntil(5_000) { viewModel.state.value.stockReminder }
+        composeRule.waitFor { viewModel.state.value.stockReminder }
         composeRule.waitForIdle()
 
         // Le dialogue est la dernière fenêtre ouverte.
         composeRule.runOnUiThread { windowRootViews().last().pressBack() }
-        composeRule.waitUntil(5_000) { !viewModel.state.value.stockReminder }
+        composeRule.waitFor { !viewModel.state.value.stockReminder }
         composeRule.waitForIdle()
         assertTrue(
             composeRule.onAllNodesWithText(text(R.string.product_stock_reminder_text)).fetchSemanticsNodes().isEmpty()

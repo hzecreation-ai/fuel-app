@@ -12,6 +12,7 @@ import app.fuel.testing.LiveFixtures
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.StrictBackgroundReporter
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -125,7 +126,7 @@ class LiveSessionViewModelTest {
             LiveSessionViewModel(id, sessions, inMemoryProfileRepository(), actions, strictErrors)
         )
         viewModels.launchInBackground { vm.state.collect {} }
-        await { vm.state.value.current?.status == IntakeStatus.FIRED }
+        awaitCondition { vm.state.value.current?.status == IntakeStatus.FIRED }
 
         vm.taken()
         vm.undo(LiveDecision(firstIntake, IntakeStatus.TAKEN, IntakeStatus.FIRED, "gel"))
@@ -133,7 +134,7 @@ class LiveSessionViewModelTest {
         vm.resume()
         var finished: Long? = null
         vm.finish { finished = it }
-        await { reporter.size() == 5 }
+        awaitCondition { reporter.size() == 5 }
 
         val reported = reporter.drain()
         assertEquals(
@@ -147,14 +148,8 @@ class LiveSessionViewModelTest {
         // L'écran reste utilisable : « Pris » suivant pris en compte.
         actions.failing = false
         vm.taken()
-        await { vm.decision.value != null }
+        awaitCondition { vm.decision.value != null }
         assertEquals(firstIntake, vm.decision.value!!.intakeId)
-    }
-
-    private fun await(condition: () -> Boolean) = runBlocking {
-        withTimeout(5_000) {
-            while (!condition()) delay(10)
-        }
     }
 
     @Test
@@ -174,21 +169,21 @@ class LiveSessionViewModelTest {
         )
         viewModels.launchInBackground { vm.state.collect {} }
 
-        await { vm.state.value.current?.status == IntakeStatus.FIRED }
+        awaitCondition { vm.state.value.current?.status == IntakeStatus.FIRED }
         assertEquals(IntakeCardState.DUE, vm.state.value.cardState(now))
         assertEquals(first.id, vm.state.value.current?.id)
 
         vm.taken()
-        await { vm.decision.value != null }
-        await { vm.state.value.current?.id != first.id }
+        awaitCondition { vm.decision.value != null }
+        awaitCondition { vm.state.value.current?.id != first.id }
         assertEquals(IntakeCardState.UPCOMING, vm.state.value.cardState(now))
 
         vm.undo(vm.decision.value!!)
-        await { vm.state.value.current?.id == first.id }
+        awaitCondition { vm.state.value.current?.id == first.id }
         assertEquals(IntakeCardState.DUE, vm.state.value.cardState(now))
 
         vm.skipped()
-        await { vm.state.value.current?.id != first.id }
+        awaitCondition { vm.state.value.current?.id != first.id }
         assertEquals(IntakeCardState.UPCOMING, vm.state.value.cardState(now))
     }
 
@@ -200,14 +195,14 @@ class LiveSessionViewModelTest {
             LiveSessionViewModel(id, sessions, inMemoryProfileRepository(), StatusActions(), strictErrors)
         )
         viewModels.launchInBackground { vm.state.collect {} }
-        await { vm.state.value.active }
+        awaitCondition { vm.state.value.active }
 
         var cancelled = 0
         vm.cancel { cancelled++ }
-        await { cancelled == 1 }
+        awaitCondition { cancelled == 1 }
 
         assertEquals(SessionStatus.PLANNED, runBlocking { sessions.get(id)!!.status })
-        await { vm.state.value.ready }
+        awaitCondition { vm.state.value.ready }
         assertTrue(vm.state.value.intakes.all { it.status == IntakeStatus.PENDING })
         // Plus de séance active : un second appui ne fait rien et ne ramène pas à l'accueil une seconde fois.
         vm.cancel { cancelled++ }
@@ -223,7 +218,7 @@ class LiveSessionViewModelTest {
         )
         var cancelled = false
         vm.cancel { cancelled = true }
-        await { reporter.size() == 1 }
+        awaitCondition { reporter.size() == 1 }
         assertEquals(listOf("live-cancel"), reporter.drain().map { it.first })
         assertTrue(!cancelled)
         assertEquals(SessionStatus.RUNNING, runBlocking { sessions.get(id)!!.status })

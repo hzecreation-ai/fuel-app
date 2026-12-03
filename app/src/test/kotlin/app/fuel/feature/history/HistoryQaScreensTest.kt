@@ -36,6 +36,7 @@ import app.fuel.testing.LiveFixtures
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelPalette
 import app.fuel.ui.theme.FuelTheme
 import app.fuel.ui.theme.LocalFuelPalette
@@ -259,7 +260,7 @@ class HistoryQaScreensTest {
             }
         }
         composeRule.onNodeWithText("ACCUEIL").performClick()
-        composeRule.waitUntil(5_000) { vm.state.value.record != null }
+        composeRule.waitFor { vm.state.value.record != null }
         composeRule.onNodeWithContentDescription(
             text(R.string.feedback_choice, text(R.string.feeling_effort), text(R.string.effort_4))
         ).performClick()

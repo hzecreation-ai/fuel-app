@@ -19,6 +19,8 @@ import androidx.compose.ui.test.performTextInput
 import app.fuel.R
 import app.fuel.feature.home.HomeTestTags
 import app.fuel.testing.resetProductionProfile
+import app.fuel.testing.waitFor
+import app.fuel.testing.waitForText
 import app.fuel.ui.theme.FuelTheme
 import org.junit.Before
 import org.junit.Rule
@@ -46,7 +48,7 @@ class FuelAppTest {
     fun firstLaunchShowsTheHealthDisclaimer() {
         composeRule.setContent { FuelTheme { FuelApp() } }
 
-        composeRule.waitUntil(timeoutMillis = 5_000) {
+        composeRule.waitFor {
             composeRule.onAllNodesWithText(text(R.string.disclaimer_title)).fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText(text(R.string.disclaimer_title)).assertIsDisplayed()
@@ -61,7 +63,7 @@ class FuelAppTest {
         composeRule.onNodeWithText(text(R.string.tab_history)).performClick()
         // Ticket 016 : le titre de l'écran reprend « Historique » ; on vise l'onglet par son rôle.
         composeRule.onNode(hasText(text(R.string.tab_history)) and isSelectable()).assertIsSelected()
-        waitForText(text(R.string.history_j_empty))
+        composeRule.waitForText(text(R.string.history_j_empty))
         composeRule.onNodeWithText(text(R.string.history_j_empty)).assertIsDisplayed()
 
         composeRule.onNodeWithText(text(R.string.tab_products)).performClick()
@@ -70,10 +72,6 @@ class FuelAppTest {
 
         composeRule.onNodeWithText(text(R.string.tab_home)).performClick()
         composeRule.onNodeWithText(text(R.string.tab_home)).assertIsSelected()
-    }
-
-    private fun waitForText(value: String) = composeRule.waitUntil(timeoutMillis = 5_000) {
-        composeRule.onAllNodesWithText(value).fetchSemanticsNodes().isNotEmpty()
     }
 
     /**
@@ -90,7 +88,7 @@ class FuelAppTest {
 
         // Ticket 062 : « + » de la barre flottante (remplace le bouton « Nouvelle séance » de l'accueil).
         composeRule.onNodeWithContentDescription(text(R.string.home_add)).performClick()
-        waitForText(text(R.string.session_title))
+        composeRule.waitForText(text(R.string.session_title))
         composeRule.onNodeWithTag(HomeTestTags.HEADLINE).assertDoesNotExist()
         composeRule.onNode(hasText(text(R.string.tab_home)) and isSelectable()).assertDoesNotExist()
 
@@ -103,16 +101,16 @@ class FuelAppTest {
     fun plusOnProductsOpensTheTypeChoiceThenTheEditor() {
         composeRule.setContent { FuelTheme { MainScaffold() } }
         composeRule.onNodeWithText(text(R.string.tab_products)).performClick()
-        waitForText(text(R.string.products_intro))
+        composeRule.waitForText(text(R.string.products_intro))
 
         // Ticket 062 (Q10) : dans l'onglet Produits, le « + » ajoute un produit (choix du type d'abord, ticket 029).
         composeRule.onNodeWithContentDescription(text(R.string.nav_add_product)).performClick()
         composeRule.onNodeWithText(text(R.string.product_type_other)).performScrollTo().performClick()
-        waitForText(text(R.string.product_name))
+        composeRule.waitForText(text(R.string.product_name))
         composeRule.onNode(hasText(text(R.string.tab_products)) and isSelectable()).assertDoesNotExist()
 
         composeRule.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
-        waitForText(text(R.string.products_intro))
+        composeRule.waitForText(text(R.string.products_intro))
         composeRule.onNode(hasText(text(R.string.tab_products)) and isSelectable()).assertIsSelected()
         // Le choix du type ne se rouvre pas tout seul au retour sur la liste.
         composeRule.onNodeWithText(text(R.string.product_type_choice_title)).assertDoesNotExist()

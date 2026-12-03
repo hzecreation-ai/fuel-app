@@ -29,6 +29,7 @@ import app.fuel.feature.session.SessionRequest
 import app.fuel.feature.session.toSessionEntity
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.awaitValue
 import app.fuel.testing.ownCopiesOfModels
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -82,22 +83,11 @@ class FuelingViewModelTest {
         db.close()
     }
 
-    private fun <T : Any> await(block: () -> T?): T = runBlocking {
-        withTimeout(5_000) {
-            var value = block()
-            while (value == null) {
-                delay(10)
-                value = block()
-            }
-            value
-        }
-    }
-
     private fun viewModel(savedState: SavedStateHandle = SavedStateHandle()) =
         viewModels.track(FuelingViewModel(sessionId, sessions, products, templates, savedState))
 
     private fun ready(vm: FuelingViewModel): FuelingUiState =
-        await { vm.state.value.takeIf { !it.loading && it.evaluation != null && it.library.isNotEmpty() } }
+        awaitValue { vm.state.value.takeIf { !it.loading && it.evaluation != null && it.library.isNotEmpty() } }
 
     /** Produit de l'utilisateur copié du modèle [key] (ticket 029 : un modèle ne va pas dans un plan). */
     private fun product(key: String): ProductEntity = ownModels.getValue(key)
@@ -120,7 +110,7 @@ class FuelingViewModelTest {
         runBlocking { products.update(gel.copy(sodiumMg = 300.0)) }
         // BUG-036 : lignes puis jauges sont publiées en deux temps, sur le fil de Room (Main de test non confiné) ;
         // on attend l'état complet, jauges recalculées comprises, pour ne pas lire l'état intermédiaire.
-        await {
+        awaitValue {
             vm.state.value.takeIf { s ->
                 s.lines.singleOrNull()?.snapshot?.sodiumMg == 300.0 &&
                     s.evaluation?.gauge(Nutrient.SODIUM)?.plannedTotal?.let { kotlin.math.abs(it - 600.0) < 1e-9 } ==
@@ -134,7 +124,7 @@ class FuelingViewModelTest {
 
         // « Mettre à jour le plan avec les nouvelles valeurs ».
         vm.savePlan()
-        await { vm.state.value.takeIf { !it.saving && !it.savedPlanOutdated } }
+        awaitValue { vm.state.value.takeIf { !it.saving && !it.savedPlanOutdated } }
         val item = runBlocking { sessions.details(sessionId).first() }!!.items.single()
         assertEquals(300.0, ProductSnapshot.fromJson(item.productSnapshotJson).sodiumMg!!, 0.0)
     }
@@ -148,7 +138,7 @@ class FuelingViewModelTest {
             products.update(gel.copy(sodiumMg = 300.0))
         }
         val vm = viewModel()
-        val state = await { vm.state.value.takeIf { !it.loading && it.library.any { p -> p.sodiumMg == 300.0 } } }
+        val state = awaitValue { vm.state.value.takeIf { !it.loading && it.library.any { p -> p.sodiumMg == 300.0 } } }
         assertEquals(100.0, state.lines.single().snapshot.sodiumMg!!, 0.0)
         assertFalse(state.savedPlanOutdated)
         assertFalse(state.hasUnsavedChanges)
@@ -162,7 +152,7 @@ class FuelingViewModelTest {
     fun `models are never added nor proposed`() {
         db.openHelper.writableDatabase.execSQL("UPDATE product SET isFavorite = 1 WHERE isBuiltIn = 1")
         val vm = viewModel()
-        val state = await {
+        val state = awaitValue {
             vm.state.value.takeIf { s ->
                 !s.loading && s.evaluation != null &&
                     s.library.any { it.isFavorite }
@@ -180,7 +170,7 @@ class FuelingViewModelTest {
 
         vm.onMessageShown()
         runBlocking { products.setFavorite(product(app.fuel.data.db.BuiltInProducts.KEY_BAR_40G).id, true) }
-        await { vm.state.value.takeIf { s -> s.ownProducts.any { it.isFavorite } } }
+        awaitValue { vm.state.value.takeIf { s -> s.ownProducts.any { it.isFavorite } } }
         vm.propose()
         assertTrue(vm.state.value.lines.isNotEmpty())
         assertTrue(vm.state.value.lines.none { line -> state.library.any { it.isBuiltIn && it.id == line.productId } })
@@ -226,7 +216,7 @@ class FuelingViewModelTest {
             products.setFavorite(product(app.fuel.data.db.BuiltInProducts.KEY_GEL_25G).id, true)
             products.setFavorite(product(app.fuel.data.db.BuiltInProducts.KEY_DRINK_500ML_60GPL).id, true)
         }
-        await { vm.state.value.takeIf { s -> s.library.count { it.isFavorite } == 2 } }
+        awaitValue { vm.state.value.takeIf { s -> s.library.count { it.isFavorite } == 2 } }
         vm.propose()
         val state = vm.state.value
         assertTrue(state.lines.isNotEmpty())
@@ -260,7 +250,7 @@ class FuelingViewModelTest {
             products.get(gel)!! to products.get(bar)!!
         }
         val vm = viewModel()
-        await { vm.state.value.takeIf { s -> !s.loading && s.library.count { it.isFavorite } == 2 } }
+        awaitValue { vm.state.value.takeIf { s -> !s.loading && s.library.count { it.isFavorite } == 2 } }
         vm.propose()
         val withBar = vm.state.value
         assertEquals(1.0, withBar.lines.single { it.productId == gel.id }.quantity, 0.0)
@@ -271,7 +261,7 @@ class FuelingViewModelTest {
             products.setFavorite(bar.id, false)
             products.update(gel, app.fuel.data.model.StockChange.Set(0.0))
         }
-        await {
+        awaitValue {
             vm.state.value.takeIf { s -> s.library.count { it.isFavorite } == 1 && s.library.any { it.stock == 0.0 } }
         }
         vm.propose()
@@ -303,7 +293,7 @@ class FuelingViewModelTest {
 
         vm.adjust(PlanItem.keyOf(gel), increase = true)
         vm.savePlan()
-        await { vm.state.value.message?.takeIf { it == FuelingMessage.PLAN_SAVED } }
+        awaitValue { vm.state.value.message?.takeIf { it == FuelingMessage.PLAN_SAVED } }
         val items = runBlocking { sessions.details(sessionId).first() }!!.items
         assertEquals(legacy, ProductSnapshot.fromJson(items.single { it.productId == null }.productSnapshotJson))
     }
@@ -315,7 +305,7 @@ class FuelingViewModelTest {
         val gel = state.ownProducts.first { it.type == ProductType.GEL }
         repeat(3) { vm.addProduct(gel) }
         vm.saveTemplate("Sortie longue 2 h")
-        val template = await { vm.state.value.templates.firstOrNull() }
+        val template = awaitValue { vm.state.value.templates.firstOrNull() }
         assertEquals("Sortie longue 2 h", template.template.name)
         assertEquals(listOf(gel.id to 3.0), template.items.map { it.productId to it.quantity })
 
@@ -344,7 +334,7 @@ class FuelingViewModelTest {
         }
     }
 
-    private fun readyWithFavorites(vm: FuelingViewModel): FuelingUiState = await {
+    private fun readyWithFavorites(vm: FuelingViewModel): FuelingUiState = awaitValue {
         vm.state.value.takeIf { s -> !s.loading && s.evaluation != null && s.library.count { it.isFavorite } == 2 }
     }
 
@@ -411,7 +401,7 @@ class FuelingViewModelTest {
         vm.addProduct(gel)
         assertTrue(vm.state.value.showReset)
         vm.saveTemplate("Modèle")
-        val template = await { vm.state.value.templates.firstOrNull() }
+        val template = awaitValue { vm.state.value.templates.firstOrNull() }
         vm.reset()
         assertFalse(vm.state.value.showReset)
 
@@ -421,7 +411,7 @@ class FuelingViewModelTest {
         assertTrue(vm.state.value.showReset)
         // Modèle sans produit retrouvé (produit supprimé) : plan vide, « Proposer un plan ».
         runBlocking { products.delete(gel.id) }
-        await { vm.state.value.takeIf { s -> s.library.none { it.id == gel.id } } }
+        awaitValue { vm.state.value.takeIf { s -> s.library.none { it.id == gel.id } } }
         vm.applyTemplate(template)
         assertTrue(vm.state.value.lines.isEmpty())
         assertFalse(vm.state.value.showReset)
@@ -465,7 +455,7 @@ class FuelingViewModelTest {
     fun `an unknown session is reported`() {
         sessionId = 999
         val vm = viewModel()
-        assertTrue(await { vm.state.value.takeIf { !it.loading } }.notFound)
+        assertTrue(awaitValue { vm.state.value.takeIf { !it.loading } }.notFound)
     }
 
     @Test
@@ -581,7 +571,7 @@ class FuelingViewModelTest {
         val vm = viewModels.track(
             FuelingViewModel(sessionId, sessions, products, templates, SavedStateHandle(), templateId)
         )
-        await { vm.state.value.lines.takeIf { it.isNotEmpty() } }
+        awaitValue { vm.state.value.lines.takeIf { it.isNotEmpty() } }
         assertEquals(listOf(PlanItem.keyOf(gel) to 4.0), vm.state.value.lines.map { it.key to it.quantity })
         assertTrue(vm.state.value.hasUnsavedChanges)
     }
