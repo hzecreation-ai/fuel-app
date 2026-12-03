@@ -1,6 +1,6 @@
 # BUG-192 — Démarrage de séance : un événement identique au précédent, arrivé pendant son traitement, reste en attente
 
-- **Statut** : ouvert — trouvé à la revue + QA de BUG-184 (03/12/2026), commit 7748717 (branche locale `fix/BUG-184-demarrage-rotation`)
+- **Statut** : en revue (03/12/2026, branche `fix/BUG-192-evenement-egal`) — trouvé à la revue + QA de BUG-184 (03/12/2026), commit 7748717 (branche locale `fix/BUG-184-demarrage-rotation`)
 - **Gravité** : mineure (aucun plantage ni perte de donnée ; un message ou une navigation retardés, puis joués hors contexte). Régression du correctif de BUG-184 : avec l'ancien `Channel`, les deux événements étaient traités.
 - **Lié à** : BUG-184, 092 (CA3), 044, ADR 007
 
@@ -29,3 +29,23 @@ Même effet, fenêtre plus courte, si le second échec arrive juste après `cons
 
 ## Piste (pour le développeur)
 Rendre chaque élément de la liste unique, par exemple un numéro croissant attribué à l'ajout (`data class Pending(val id: Long, val event: StartSessionEvent)`) et `consume(id)` ; deux listes successives ne sont alors jamais égales. Retirer ensuite le `@Ignore` du test ci-dessus.
+
+## Réalisation (développeur, 03/12/2026)
+Branche locale `fix/BUG-192-evenement-egal`, partie de `integration/vague3` (8cd9f65).
+
+**Fait** (`app/src/main/kotlin/app/fuel/ui/navigation/StartSession.kt` seulement, côté production) :
+- nouvelle `data class PendingStartSessionEvent(val id: Long, val event: StartSessionEvent)` ;
+- `StartSessionViewModel.events` devient un `StateFlow<List<PendingStartSessionEvent>>` ; chaque issue reçoit à l'ajout un numéro tiré d'un `AtomicLong` croissant, **jamais réutilisé** (même après acquittement : sinon `[0]` → `[]` → `[0]` reproduirait le bug quand le second événement arrive juste après `consume`) ;
+- `consume(id: Long)` retire l'élément de ce numéro (un numéro inconnu ne change rien) ;
+- `StartSessionEvents` lit `(id, event)` du premier élément et acquitte par `id`. Rien d'autre ne change : traitement un par un, acquittement juste après le traitement (pas de perte à la recréation, pas de rejeu), deux échecs = deux messages.
+
+**Tests**
+- `StartSessionBug184QaTest` : `@Ignore("BUG-192 …")` retiré (et l'import), KDoc mise à jour ; « an equal event arriving while the first is handled is handled too » passe.
+- `StartSessionViewModelTest` adapté à la nouvelle API (comparaisons sur `events.value.map { it.event }`, `consume(id)`), aucun test retiré ; deux tests ajoutés : numéros distincts et jamais réutilisés pour deux événements égaux, `consume` d'un numéro inconnu sans effet.
+- Inchangés et verts : `StartSessionShellBug184QaTest`, `Navigation092QaTest`, `StartSessionRecreationTest`, `StartSessionFailureTest`, `RoutesTest` (leurs `assertEquals(emptyList<StartSessionEvent>(), …events.value)` restent justes : listes vides égales).
+- Contre-épreuve : `StartSession.kt` et `StartSessionViewModelTest` remis à l'état de 8cd9f65, `@Ignore` retiré → le test QA échoue (`événement resté en attente expected:<[]> but was:<[OpenLive(sessionId=1, otherActive=false)]>`) ; correctif réappliqué → vert.
+
+**Comment tester**
+`./gradlew :app:testDebugUnitTest --tests 'app.fuel.ui.navigation.StartSession*' --tests 'app.fuel.ui.StartSessionFailureTest' --tests '*Navigation092QaTest'`. Sur appareil : double appui rapide sur « Démarrer la séance » d'une séance qui ne peut pas démarrer → deux messages, aucun message rejoué après une rotation.
+
+**Hypothèses** : le numéro n'a pas à survivre à la mort du processus (le ViewModel non plus). Aucun changement visible.

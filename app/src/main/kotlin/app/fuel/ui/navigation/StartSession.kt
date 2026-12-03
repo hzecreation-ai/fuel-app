@@ -22,6 +22,7 @@ import app.fuel.BackgroundErrors
 import app.fuel.R
 import app.fuel.reminders.ReminderNotifications
 import app.fuel.reminders.StartResult
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
@@ -41,6 +42,13 @@ sealed interface StartSessionEvent {
 }
 
 /**
+ * [event] en attente dans [StartSessionViewModel.events], avec son numéro [id], unique et croissant (BUG-192) : deux
+ * événements égaux (deux échecs) restent distincts, si bien que deux listes en attente successives ne sont jamais
+ * égales et que le `StateFlow` publie toujours la suivante.
+ */
+data class PendingStartSessionEvent(val id: Long, val event: StartSessionEvent)
+
+/**
  * « Démarrer la séance » (ticket 015) sans `NavController` capturé (ticket 092, revue de conception §3) : le démarrage
  * tourne dans [appScope] (I2 : il va à son terme même si l'écran est quitté ou recréé pendant l'écriture), puis son
  * issue est déposée dans [events], que la coque lit avec **son** `NavController` du moment. Le ViewModel appartient à
@@ -58,14 +66,17 @@ class StartSessionViewModel(
     // BUG-184 : liste acquittée plutôt qu'un canal. Un événement lu d'un canal puis annulé avant son traitement (coque
     // détruite entre la reprise et l'exécution du collecteur) était perdu ; ici il reste en attente tant que la coque
     // ne l'a pas acquitté par [consume], juste après l'avoir traité (sans suspension entre les deux).
-    private val pending = MutableStateFlow<List<StartSessionEvent>>(emptyList())
+    // BUG-192 : chaque événement a son numéro, jamais réutilisé (même après acquittement), sans quoi un événement égal
+    // au précédent, arrivé pendant son traitement, redonnait une liste égale à la dernière lue et restait en attente.
+    private val pending = MutableStateFlow<List<PendingStartSessionEvent>>(emptyList())
+    private val nextId = AtomicLong()
 
     /** Issues des démarrages pas encore traitées, de la plus ancienne à la plus récente. */
-    val events: StateFlow<List<StartSessionEvent>> = pending.asStateFlow()
+    val events: StateFlow<List<PendingStartSessionEvent>> = pending.asStateFlow()
 
-    /** Acquitte [event], traité par la coque : il n'est plus jamais relu (première occurrence seulement). */
-    fun consume(event: StartSessionEvent) {
-        pending.update { it - event }
+    /** Acquitte l'événement numéro [id], traité par la coque : il n'est plus jamais relu. */
+    fun consume(id: Long) {
+        pending.update { list -> list.filterNot { it.id == id } }
     }
 
     /**
@@ -75,7 +86,8 @@ class StartSessionViewModel(
     fun start(sessionId: Long, openOnStarted: Boolean) {
         appScope.launch(CoroutineName(START_SESSION)) {
             outcome(startOrNull(sessionId, startSession), sessionId, openOnStarted)?.let { event ->
-                pending.update { it + event }
+                val item = PendingStartSessionEvent(nextId.getAndIncrement(), event)
+                pending.update { it + item }
             }
         }
     }
@@ -105,9 +117,9 @@ internal fun StartSessionEvents(viewModel: StartSessionViewModel, navController:
     val otherMessage = stringResource(R.string.live_start_other)
     val failedMessage = stringResource(R.string.live_start_failed)
     LaunchedEffect(viewModel, navController) {
-        // Un événement à la fois : son acquittement publie la liste suivante.
+        // Un événement à la fois : son acquittement publie la liste suivante (jamais égale à celle-ci, BUG-192).
         viewModel.events.collect { events ->
-            val event = events.firstOrNull() ?: return@collect
+            val (id, event) = events.firstOrNull() ?: return@collect
             when (event) {
                 StartSessionEvent.Failed -> Toast.makeText(context, failedMessage, Toast.LENGTH_LONG).show()
 
@@ -116,7 +128,7 @@ internal fun StartSessionEvents(viewModel: StartSessionViewModel, navController:
                     navController.navigate(Routes.Live(event.sessionId)) { popUpTo(Routes.Home) }
                 }
             }
-            viewModel.consume(event)
+            viewModel.consume(id)
         }
     }
 }

@@ -17,7 +17,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,9 +26,9 @@ import org.robolectric.annotation.Config
 /**
  * QA BUG-184 (§96) : la coque lit les issues des démarrages dans un `StateFlow<List<…>>` acquitté.
  * - Deux événements distincts arrivés pendant le traitement du premier : tous traités, rien ne reste en attente.
- * - BUG-192 : un événement **égal** au précédent, arrivé pendant son traitement, n'est pas traité (`StateFlow` ne
- *   réémet pas une liste égale à la dernière lue par le collecteur) et reste en attente jusqu'à l'événement suivant
- *   ou la prochaine recréation. Cas réel : deux échecs (« Failed ») de suite, le second arrivé pendant le premier.
+ * - BUG-192 : un événement **égal** au précédent, arrivé pendant son traitement, est traité lui aussi. Avant le
+ *   correctif (numéro unique par événement), il restait en attente (`StateFlow` ne réémet pas une liste égale à la
+ *   dernière lue). Cas réel : deux échecs (« Failed ») de suite, le second arrivé pendant le premier.
  * Le démarrage est rendu synchrone (`Dispatchers.Unconfined`) et le second est libéré pendant la navigation du premier
  * (écouteur du `NavController`, appelé dans `navigate`, avant l'acquittement) : l'enchaînement est déterministe.
  */
@@ -89,7 +88,6 @@ class StartSessionBug184QaTest {
     }
 
     @Test
-    @Ignore("BUG-192 : un événement égal au précédent, arrivé pendant son traitement, reste en attente")
     fun `an equal event arriving while the first is handled is handled too`() {
         val vm = twoStarts(StartResult.Started)
 
