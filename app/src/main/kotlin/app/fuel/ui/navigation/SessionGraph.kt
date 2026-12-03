@@ -63,6 +63,7 @@ internal fun NavGraphBuilder.sessionGraph(navController: NavHostController) {
                     NewSessionViewModel(
                         profileRepository = container.data.profileRepository,
                         sessionRepository = container.data.sessionRepository,
+                        clock = container.clock,
                         // Saisie et étape conservées si le système tue le processus (R4).
                         savedState = createSavedStateHandle(),
                         // Ticket 011 : bouton « Récupérer la météo ».
@@ -104,6 +105,7 @@ internal fun NavGraphBuilder.sessionGraph(navController: NavHostController) {
                     NewSessionViewModel(
                         profileRepository = container.data.profileRepository,
                         sessionRepository = container.data.sessionRepository,
+                        clock = container.clock,
                         // Saisie et étape conservées si le système tue le processus (R4).
                         savedState = createSavedStateHandle(),
                         weatherProvider = container.weatherProvider,

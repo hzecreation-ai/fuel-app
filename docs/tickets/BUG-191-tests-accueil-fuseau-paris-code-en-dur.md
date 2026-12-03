@@ -1,0 +1,27 @@
+# BUG-191 — Deux tests de l'accueil échouent quand la machine est en Asie (fuseau de Paris codé en dur, affichage au fuseau du JVM)
+
+- **Statut** : ouvert — constaté en revue + QA du ticket 100 (03/12/2026), en vérifiant BUG-186
+- **Gravité** : faible (tests seulement ; ni la CI, en UTC, ni le poste de développement, à Paris, ne sont touchés ; à n'importe quelle heure)
+- **Lié à** : BUG-186 (ces échecs y étaient comptés avec ceux de l'heure réelle, mais leur cause est différente), BUG-190
+
+## Étapes
+Sur `develop` (930c4b0) comme sur la branche du ticket 100 (4c27d03) :
+`JAVA_TOOL_OPTIONS="-Duser.timezone=Asia/Tokyo" ./gradlew :app:testDebugUnitTest --tests 'app.fuel.feature.home.HomeWeekListTest' --tests 'app.fuel.feature.home.HomeWeekRowMenuQaTest' --rerun`
+(même résultat avec `Asia/Shanghai` ou `Pacific/Kiritimati`, et à toute heure : l'horloge de ces tests est fixe).
+
+## Attendu
+Tests verts quel que soit le fuseau de la machine.
+
+## Obtenu
+3 échecs (sortie à Tokyo) : `HomeWeekListTest` « CA2 an app row opens its plan… » et `HomeWeekRowMenuQaTest` (fichier `HomeWeekQaTest.kt`) « without a ravito the row menu… », « delete from a row menu asks first… » :
+```
+Expected exactly '1' node but found '2' nodes that satisfy: ((ContentDescription contains 'Autres actions :') && (ContentDescription contains '3 déc.'))
+1) ContentDescription = '[Autres actions : Vélo · jeu. 3 déc. 02:00 · 1 h 30]'
+2) ContentDescription = '[Autres actions : Vélo · jeu. 3 déc. 15:00 · 1 h 30]'
+```
+
+## Cause
+Les tests placent les séances et l'horloge dans le fuseau `Europe/Paris` (mercredi 2 décembre 18 h, jeudi 7 h), mais l'appli écrit les dates dans le fuseau du JVM (`ZoneId.systemDefault()`). À UTC+8 ou plus, la séance de mercredi 18 h (Paris) s'affiche « jeu. 3 déc. 02:00 » : deux menus contiennent « 3 déc. ». Aucune lecture de l'heure réelle.
+
+## Proposition
+Dans ces deux classes, prendre le fuseau du JVM (`ZoneId.systemDefault()`) pour l'horloge et les séances, comme `CommonClockQaTest` (QA 100) ; ou régler BUG-190 par la seconde option (affichage au fuseau de l'horloge).

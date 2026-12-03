@@ -302,7 +302,8 @@ class FuelingScreenTest {
                     // Ticket 082 : la liste ne montre que le jour choisi (aujourd'hui) : celui de la séance.
                     today = java.time.Instant.ofEpochMilli(session.plannedStartAt)
                         .atZone(java.time.ZoneId.systemDefault())
-                        .toLocalDate()
+                        .toLocalDate(),
+                    clock = TestClocks.fixed()
                 )
             }
         }

@@ -90,7 +90,9 @@ class DataSettingsQaTest {
         controller = LiveSessionController(context, sessions, profiles, clock = { now }, elapsedClock = { elapsed })
         backup = DataBackup(db.backupDao(), profiles, secrets, { BuiltInProducts.all(context) }) { now }
         val management = AppDataManagement(backup, controller) {}
-        viewModel = viewModels.track(DataSettingsViewModel(management, ContentResolverFiles(context.contentResolver)))
+        viewModel = viewModels.track(
+            DataSettingsViewModel(management, ContentResolverFiles(context.contentResolver), clock = { now })
+        )
         runBlocking {
             profiles.update {
                 UserProfile(mainSport = Sport.CYCLING, disclaimerAcceptedVersion = 1, ftpW = 250, weightKg = 72.0)

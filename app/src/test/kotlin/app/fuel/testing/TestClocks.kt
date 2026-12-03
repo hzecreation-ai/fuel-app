@@ -1,7 +1,6 @@
 package app.fuel.testing
 
 import app.fuel.AppContainer
-import app.fuel.domain.SessionPrecalculator
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -21,15 +20,8 @@ object TestClocks {
     /** Horloge arrêtée à [instant] (par défaut [NOON_PARIS]) dans [zone]. */
     fun fixed(instant: Instant = NOON_PARIS, zone: ZoneId = PARIS): Clock = Clock.fixed(instant, zone)
 
-    /**
-     * Horloge arrêtée à **midi du jour réel**, dans le fuseau de l'appareil : pour les parcours de l'appli complète
-     * (`MainScaffold`), où quelques écrans lisent encore l'horloge système (historique, nouvelle séance, rappels) et
-     * doivent voir le même jour. L'heure est fixée à midi : une séance placée à quelques heures près reste le même
-     * jour, quelle que soit l'heure du test (avant : échec vers minuit). Seule lecture de la date réelle permise dans
-     * les tests (exception justifiée du garde-fou).
-     */
-    fun noonToday(zone: ZoneId = ZoneId.systemDefault()): Clock =
-        Clock.fixed(LocalDate.now(zone).atTime(12, 0).atZone(zone).toInstant(), zone)
+    /** Horloge arrêtée à midi du jour [day] dans [zone] (écrans réglés sur un jour donné, ticket 100). */
+    fun noonOf(day: LocalDate, zone: ZoneId = PARIS): Clock = fixed(day.atTime(12, 0).atZone(zone).toInstant(), zone)
 }
 
 /**
@@ -45,16 +37,10 @@ private fun AppContainer.setLazyDelegate(name: String, value: Lazy<Any>) {
 }
 
 /**
- * Donne [clock] à l'appli complète avant le premier écran : horloge de l'accueil (`clock`) et du pré-calcul des
- * séances (`sessionPrecalculator`, mêmes services météo et position que l'appli). Renvoie [clock].
+ * Donne [clock] à l'appli complète avant le premier écran : horloge commune (`AppContainer.clock`, ticket 100), que
+ * le conteneur passe à tous les écrans, dépôts et services. Renvoie [clock].
  */
-fun AppContainer.useClock(clock: Clock = TestClocks.noonToday()): Clock {
+fun AppContainer.useClock(clock: Clock = TestClocks.fixed()): Clock {
     replaceLazy("clock", clock)
-    setLazyDelegate(
-        "sessionPrecalculator",
-        lazy {
-            SessionPrecalculator(weatherProvider, locationProvider, clock = clock)
-        }
-    )
     return clock
 }

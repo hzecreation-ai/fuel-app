@@ -49,7 +49,7 @@ class HistoryViewModel(
     private val sessionRepository: SessionRepository,
     profileRepository: ProfileRepository,
     private val savedState: SavedStateHandle,
-    private val clock: Clock = Clock.systemDefaultZone()
+    private val clock: Clock
 ) : ViewModel() {
     private val filters = MutableStateFlow(
         HistoryFilters(
@@ -157,7 +157,7 @@ class FeedbackViewModel(
     private val sessionRepository: SessionRepository,
     profileRepository: ProfileRepository,
     private val savedState: SavedStateHandle,
-    private val clock: Clock = Clock.systemDefaultZone()
+    private val clock: Clock
 ) : ViewModel() {
     private val form = MutableStateFlow(restoredForm())
     private val saving = MutableStateFlow(false)

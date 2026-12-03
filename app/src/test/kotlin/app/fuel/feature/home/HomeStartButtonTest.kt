@@ -17,6 +17,7 @@ import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
+import app.fuel.testing.TestClocks
 import app.fuel.ui.theme.FuelTheme
 import java.time.Instant
 import java.time.LocalDate
@@ -61,7 +62,7 @@ class HomeStartButtonTest {
     private fun show(planned: List<PlannedSession>, today: LocalDate = day, onStart: (Long) -> Unit = {}) {
         composeRule.setContent {
             FuelTheme {
-                HomeScreen(planned = planned, today = today, onStartSession = onStart)
+                HomeScreen(planned = planned, today = today, onStartSession = onStart, clock = TestClocks.noonOf(today))
             }
         }
     }

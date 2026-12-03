@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.Flow
 class IntervalsPlannedWorkoutSource(
     private val account: IntervalsAccountRepository,
     private val client: IntervalsClient,
-    private val clock: Clock = Clock.systemDefaultZone()
+    private val clock: Clock
 ) : PlannedWorkoutSource {
     override val connected: Flow<Boolean> = account.connected
 

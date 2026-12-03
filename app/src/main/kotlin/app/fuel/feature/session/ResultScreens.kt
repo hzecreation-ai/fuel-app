@@ -51,6 +51,7 @@ import app.fuel.ui.labelRes
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.FuelTheme
 import app.fuel.ui.theme.LocalFuelPalette
+import java.time.LocalDate
 
 // ---------------------------------------------------------------------------------------------------------
 // Résultat (ticket 010, direction J : ticket 065, `docs/design/024-j-specs.md` §3.5)
@@ -61,6 +62,7 @@ import app.fuel.ui.theme.LocalFuelPalette
  * nutriment, total à droite), avertissements, conseil « À savoir » avec le lien vers le détail, paire flottante
  * « Modifier » + « Enregistrer la séance » (ou « Composer le ravito » une fois la séance enregistrée).
  * [source] : séance venue d'Intervals.icu (ticket 022), bandeaux de source et de météo en tête.
+ * [today] : jour courant (horloge commune, ticket 100), pour écrire le départ « Aujourd'hui » ou « Demain ».
  */
 @Composable
 fun ResultContent(
@@ -73,7 +75,8 @@ fun ResultContent(
     onCompose: (() -> Unit)? = null,
     source: ResultSource? = null,
     onEditParameters: () -> Unit = {},
-    scheduleReset: Boolean = false
+    scheduleReset: Boolean = false,
+    today: LocalDate? = null
 ) {
     val resources = LocalResources.current
     // Ticket 013 : séance enregistrée à l'identique ⇒ l'action principale mène à « Composer le ravito ».
@@ -97,7 +100,7 @@ fun ResultContent(
     ) {
         ResultHeader(calculation, source)
         if (source != null) {
-            ResultSourceBanners(source, calculation)
+            ResultSourceBanners(source, calculation, today)
         } else if (primary == ResultPrimaryAction.Compose) {
             StatusPill(
                 StatusPillState.Ready,

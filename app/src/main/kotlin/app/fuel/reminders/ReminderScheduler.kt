@@ -25,7 +25,7 @@ enum class AlarmVariant {
  */
 class ReminderScheduler(
     private val context: Context,
-    private val wallClock: () -> Long = System::currentTimeMillis,
+    private val wallClock: () -> Long,
     private val elapsedClock: () -> Long = SystemClock::elapsedRealtime,
     private val variant: AlarmVariant = AlarmVariant.EXACT_ALLOW_WHILE_IDLE
 ) {

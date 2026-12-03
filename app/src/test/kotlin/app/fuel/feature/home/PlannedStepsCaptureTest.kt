@@ -14,6 +14,7 @@ import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
+import app.fuel.testing.TestClocks
 import app.fuel.ui.theme.FuelTheme
 import java.io.File
 import java.time.LocalDate
@@ -42,6 +43,9 @@ class PlannedStepsCaptureTest {
 
     private val outDir: String? = System.getenv("FUEL_CAPTURES_DIR")
     private val today = LocalDate.parse("2026-11-30")
+
+    // Ticket 100 : horloge de l'accueil, midi du jour affiché.
+    private val clock = TestClocks.noonOf(today)
 
     @Before
     fun setUp() {
@@ -110,7 +114,7 @@ class PlannedStepsCaptureTest {
         val dark = mutableStateOf(false)
         composeRule.setContent {
             FuelTheme(darkTheme = dark.value) {
-                Surface { HomeScreen(planned = planned, today = today, onStartSession = {}) }
+                Surface { HomeScreen(planned = planned, today = today, onStartSession = {}, clock = clock) }
             }
         }
         save("047-carte-etapes-clair.png")
@@ -124,7 +128,7 @@ class PlannedStepsCaptureTest {
     fun `step buttons on a 360 dp screen`() {
         composeRule.setContent {
             FuelTheme(darkTheme = false) {
-                Surface { HomeScreen(planned = planned, today = today, onStartSession = {}) }
+                Surface { HomeScreen(planned = planned, today = today, onStartSession = {}, clock = clock) }
             }
         }
         save("047-carte-etapes-360dp.png")
@@ -136,7 +140,7 @@ class PlannedStepsCaptureTest {
     fun `step buttons on a 360 dp screen at 200 percent font size`() {
         composeRule.setContent {
             FuelTheme(darkTheme = false) {
-                Surface { HomeScreen(planned = planned, today = today, onStartSession = {}) }
+                Surface { HomeScreen(planned = planned, today = today, onStartSession = {}, clock = clock) }
             }
         }
         save("047-carte-etapes-360dp-police-200.png")

@@ -58,7 +58,7 @@ class ReplanViewModel(
     private val replanner: SessionReplanner,
     private val profileRepository: ProfileRepository,
     private val savedState: SavedStateHandle,
-    private val clock: Clock = Clock.systemDefaultZone()
+    private val clock: Clock
 ) : ViewModel() {
     private val _state = MutableStateFlow(restored())
     val state: StateFlow<ReplanUi> = _state.asStateFlow()

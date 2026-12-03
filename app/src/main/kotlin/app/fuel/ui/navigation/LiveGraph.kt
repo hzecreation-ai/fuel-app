@@ -54,7 +54,8 @@ internal fun NavGraphBuilder.liveGraph(navController: NavHostController, startSe
             // Ticket 040 : « Démarrer » du mode « prête » ; l'écran reste affiché et passe « en cours ».
             onStart = { startFromReady(sessionId) },
             // BUG-155 : séance annulée, redevenue prévue : retour à l'accueil, où elle réapparaît.
-            onCancelled = { navController.backToHome() }
+            onCancelled = { navController.backToHome() },
+            clock = container.clock::millis
         )
     }
 }

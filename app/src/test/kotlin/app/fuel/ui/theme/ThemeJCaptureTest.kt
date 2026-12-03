@@ -32,6 +32,7 @@ import app.fuel.feature.session.ResultContent
 import app.fuel.feature.session.SaveStatus
 import app.fuel.feature.settings.SettingsScreen
 import app.fuel.testing.LiveFixtures
+import app.fuel.testing.TestClocks
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -136,7 +137,11 @@ class ThemeJCaptureTest {
             PlannedSession(session(2, "2026-12-02T12:15:00", 75, Sport.RUNNING, null), hasPlan = false)
         )
         captureAll("accueil") {
-            HomeScreen(planned = planned, today = LocalDate.parse("2026-11-28"))
+            HomeScreen(
+                planned = planned,
+                today = LocalDate.parse("2026-11-28"),
+                clock = TestClocks.noonOf(LocalDate.parse("2026-11-28"))
+            )
         }
     }
 

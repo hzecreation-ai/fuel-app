@@ -17,19 +17,22 @@ import app.fuel.data.secrets.secretDataStore
 
 /**
  * Conteneur des dépendances du module `:data` (DI manuelle, ADR 001). À créer **une seule fois** par processus,
- * dans `AppContainer` : `val data = DataModule(applicationContext)`.
+ * dans `AppContainer` : `val data = DataModule(applicationContext) { clock.millis() }`.
  *
- * La base n'est ouverte qu'au premier accès à un dépôt qui l'utilise (ENF-9, démarrage rapide).
+ * La base n'est ouverte qu'au premier accès à un dépôt qui l'utilise (ENF-9, démarrage rapide). [clock] : heure en
+ * epoch ms, celle de l'horloge commune de l'appli (ticket 100), passée aux dépôts et à la sauvegarde.
  */
-class DataModule(context: Context) {
+class DataModule(context: Context, private val clock: () -> Long) {
     private val appContext = context.applicationContext
 
     val database: FuelDatabase by lazy { FuelDatabase.create(appContext) }
 
     val profileRepository: ProfileRepository by lazy { ProfileRepository(appContext.profileDataStore) }
-    val productRepository: ProductRepository by lazy { ProductRepository(database.productDao()) }
-    val planTemplateRepository: PlanTemplateRepository by lazy { PlanTemplateRepository(database.planTemplateDao()) }
-    val sessionRepository: SessionRepository by lazy { SessionRepository(database.sessionDao()) }
+    val productRepository: ProductRepository by lazy { ProductRepository(database.productDao(), clock) }
+    val planTemplateRepository: PlanTemplateRepository by lazy {
+        PlanTemplateRepository(database.planTemplateDao(), clock)
+    }
+    val sessionRepository: SessionRepository by lazy { SessionRepository(database.sessionDao(), clock) }
 
     /** Coffre à secrets (ADR 002, ticket 018) : Tink AEAD + Android Keystore, exclu des sauvegardes. */
     val secretStore: SecretStore by lazy {
@@ -45,7 +48,8 @@ class DataModule(context: Context) {
             dao = database.backupDao(),
             profiles = profileRepository,
             secrets = secretStore,
-            builtIns = { BuiltInProducts.all(appContext) }
+            builtIns = { BuiltInProducts.all(appContext) },
+            clock = clock
         )
     }
 }

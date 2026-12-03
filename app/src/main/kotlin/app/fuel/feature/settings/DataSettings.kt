@@ -147,7 +147,7 @@ data class DataSettingsUi(
 class DataSettingsViewModel(
     private val management: DataManagement,
     private val files: DocumentFiles,
-    private val clock: () -> Long = System::currentTimeMillis,
+    private val clock: () -> Long,
     private val zone: () -> ZoneId = ZoneId::systemDefault
 ) : ViewModel() {
     private val _ui = MutableStateFlow(DataSettingsUi())

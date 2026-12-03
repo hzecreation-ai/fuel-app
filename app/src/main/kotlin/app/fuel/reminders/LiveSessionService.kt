@@ -60,7 +60,7 @@ class LiveSessionService : Service() {
             this,
             snapshot,
             !controller.scheduler.canScheduleExact(),
-            System.currentTimeMillis()
+            container.clock.millis()
         )
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
