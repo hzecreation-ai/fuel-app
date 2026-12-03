@@ -20,6 +20,7 @@ import app.fuel.data.model.Sport
 import app.fuel.engine.IntensityLevel
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.network.intervals.WorkoutSegment
+import app.fuel.repository.UpcomingError
 import app.fuel.ui.theme.FuelTheme
 import java.io.File
 import java.time.Clock

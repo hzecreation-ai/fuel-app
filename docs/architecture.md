@@ -84,6 +84,8 @@ fuel/                                 (package provisoire : app.fuel — à remp
     ├── ui/components/                Kit J : FuelButton, ActionPair, DialogButtons, blocs connectés, messages, formes de nutriment,
     │                                  jauges, choix, compteur, champs, semaine, calendrier, barre flottante, SubScreen
     ├── ui/FuelApp.kt                  Coque : navigation, barre d'onglets flottante et « + »
+    ├── repository/                    Dépôts propres à l'appli, hors écran : UpcomingWorkoutsRepository (cache mémoire
+    │                                  des séances Intervals.icu, un seul verrou pour tout l'état, ticket 093)
     ├── feature/onboarding/            INF-1, PRO-1
     ├── feature/session/               Saisie séance (dont « Choisir une séance Intervals.icu »), résultat, détail du calcul
     ├── feature/fueling/               Composition, échéancier
@@ -354,3 +356,4 @@ Une exception imprévue dans un traitement de fond ne doit jamais faire planter 
 | 0.5 | 30/11/2026 | développeur (ticket 049) | §5.2 / §5.4 : stock et seuil d'alerte des produits, parts des prises (`portionsJson`), décompte transactionnel lié aux statuts ; base v8 ; export sans changement de format. |
 | 0.6 | 01/12/2026 | architecte (ticket 024) | §7 : refonte J (ADR 009 acceptée) : thème maison, kit `ui/components`, barre d'onglets flottante visible seulement sur les 4 écrans racines. |
 | 0.7 | 02/12/2026 | développeur (ticket 080) | §4 et §7 : état du thème, du kit et de la coque à la clôture de la refonte 024 (palette sans champ hérité, garde-fous sans exception, `DialogButtons`, restes Material assumés) ; ligne « Accueil » à jour. |
+| 0.8 | 03/12/2026 | développeur (ticket 093) | §4 : package `repository/` de `:app` (dépôt des séances Intervals.icu à venir sorti de `feature/home`). |

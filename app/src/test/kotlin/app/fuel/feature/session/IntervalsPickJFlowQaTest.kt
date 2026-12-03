@@ -16,7 +16,7 @@ import app.fuel.R
 import app.fuel.data.db.FuelDatabase
 import app.fuel.data.db.createInMemory
 import app.fuel.data.repository.SessionRepository
-import app.fuel.feature.home.UpcomingWorkoutsRepository
+import app.fuel.repository.UpcomingWorkoutsRepository
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.MockIntervals
 import app.fuel.testing.MockIntervals.Companion.json

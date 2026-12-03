@@ -18,6 +18,8 @@ import app.fuel.feature.session.ftpNeeded
 import app.fuel.feature.session.needsInput
 import app.fuel.network.intervals.MissingField
 import app.fuel.network.intervals.PlannedWorkout
+import app.fuel.repository.UpcomingError
+import app.fuel.repository.UpcomingWorkoutsRepository
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.MockIntervals
 import app.fuel.testing.MockIntervals.Companion.json

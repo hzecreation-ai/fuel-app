@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.role
 import app.fuel.R
 import app.fuel.data.db.entity.PlanTemplateWithItems
 import app.fuel.feature.profile.labelRes
+import app.fuel.repository.UpcomingError
 import app.fuel.ui.components.ErrorBanner
 import app.fuel.ui.components.LoadingBlock
 import app.fuel.ui.components.SectionHeader

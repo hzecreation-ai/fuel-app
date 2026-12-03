@@ -3,6 +3,7 @@ package app.fuel.feature.home
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Sport
 import app.fuel.network.intervals.PlannedWorkout
+import app.fuel.repository.UpcomingError
 import app.fuel.ui.components.CalendarDisc
 import app.fuel.ui.components.WeekStripDay
 import java.time.Instant

@@ -33,8 +33,6 @@ import app.fuel.feature.fueling.ScheduleRoute
 import app.fuel.feature.fueling.ScheduleViewModel
 import app.fuel.feature.history.HistoryRoute
 import app.fuel.feature.history.HistoryViewModel
-import app.fuel.feature.home.UpcomingError
-import app.fuel.feature.home.UpcomingWorkoutsRepository
 import app.fuel.feature.live.LiveSessionRoute
 import app.fuel.feature.live.LiveSessionViewModel
 import app.fuel.feature.session.NewSessionRoute
@@ -51,6 +49,8 @@ import app.fuel.network.common.HttpClientFactory
 import app.fuel.network.weather.OpenMeteoClient
 import app.fuel.reminders.LiveSessionController
 import app.fuel.reminders.StartResult
+import app.fuel.repository.UpcomingError
+import app.fuel.repository.UpcomingWorkoutsRepository
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.MemorySecretStore
 import app.fuel.testing.MockIntervals

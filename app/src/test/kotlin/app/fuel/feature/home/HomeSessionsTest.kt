@@ -32,6 +32,7 @@ import app.fuel.feature.home.HomeSessionsFixtures.planned
 import app.fuel.feature.home.HomeSessionsFixtures.saturday
 import app.fuel.feature.home.HomeSessionsFixtures.today
 import app.fuel.feature.home.HomeSessionsFixtures.upcoming
+import app.fuel.repository.UpcomingError
 import app.fuel.ui.components.StatusPillState
 import app.fuel.ui.components.colors
 import app.fuel.ui.theme.DarkPalette
