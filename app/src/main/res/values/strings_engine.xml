@@ -44,25 +44,25 @@
     <string name="engine_step_sodium_floor">Minimum de sodium</string>
     <string name="engine_step_sodium_target_per_hour">Sodium conseillé</string>
     <string name="engine_step_sodium_total">Sodium sur la séance</string>
-    <string name="engine_unit_watts" formatted="true">%1$s W</string>
+    <string name="engine_unit_watts" formatted="true">%1$s W</string>
     <string name="engine_unit_ratio" formatted="true">%1$s</string>
-    <string name="engine_unit_kilojoules_per_hour" formatted="true">%1$s kJ/h</string>
-    <string name="engine_unit_kcal_per_hour" formatted="true">%1$s kcal/h</string>
-    <string name="engine_unit_grams_per_hour" formatted="true">%1$s g/h</string>
-    <string name="engine_unit_grams" formatted="true">%1$s g</string>
-    <string name="engine_unit_hours" formatted="true">%1$s h</string>
-    <string name="engine_unit_kilometers" formatted="true">%1$s km</string>
-    <string name="engine_unit_meters" formatted="true">%1$s m</string>
-    <string name="engine_unit_kilometers_per_hour" formatted="true">%1$s km/h</string>
+    <string name="engine_unit_kilojoules_per_hour" formatted="true">%1$s kJ/h</string>
+    <string name="engine_unit_kcal_per_hour" formatted="true">%1$s kcal/h</string>
+    <string name="engine_unit_grams_per_hour" formatted="true">%1$s g/h</string>
+    <string name="engine_unit_grams" formatted="true">%1$s g</string>
+    <string name="engine_unit_hours" formatted="true">%1$s h</string>
+    <string name="engine_unit_kilometers" formatted="true">%1$s km</string>
+    <string name="engine_unit_meters" formatted="true">%1$s m</string>
+    <string name="engine_unit_kilometers_per_hour" formatted="true">%1$s km/h</string>
     <string name="engine_unit_rpe" formatted="true">%1$s/10</string>
-    <string name="engine_unit_celsius" formatted="true">%1$s °C</string>
-    <string name="engine_unit_percent" formatted="true">%1$s %%</string>
-    <string name="engine_unit_kilograms" formatted="true">%1$s kg</string>
-    <string name="engine_unit_milliliters_per_hour" formatted="true">%1$s mL/h</string>
-    <string name="engine_unit_milliliters" formatted="true">%1$s mL</string>
-    <string name="engine_unit_milligrams_per_liter" formatted="true">%1$s mg/L</string>
-    <string name="engine_unit_milligrams_per_hour" formatted="true">%1$s mg/h</string>
-    <string name="engine_unit_milligrams" formatted="true">%1$s mg</string>
+    <string name="engine_unit_celsius" formatted="true">%1$s °C</string>
+    <string name="engine_unit_percent" formatted="true">%1$s %%</string>
+    <string name="engine_unit_kilograms" formatted="true">%1$s kg</string>
+    <string name="engine_unit_milliliters_per_hour" formatted="true">%1$s mL/h</string>
+    <string name="engine_unit_milliliters" formatted="true">%1$s mL</string>
+    <string name="engine_unit_milligrams_per_liter" formatted="true">%1$s mg/L</string>
+    <string name="engine_unit_milligrams_per_hour" formatted="true">%1$s mg/h</string>
+    <string name="engine_unit_milligrams" formatted="true">%1$s mg</string>
     <!-- BUG-172 (décision du porteur du 02/12/2026) : quatre textes « cible ramenée au plafond » selon le sport, la durée et le réglage « intestin entraîné » ; %1$s = plafond de la séance, lu dans le moteur. -->
     <!-- A. Vélo, le réglage « intestin entraîné » ne change pas le plafond (effort court). -->
     <string name="engine_warning_capped_at_soft_cap_short_effort" formatted="true">Ta cible est ramenée à %1$s g/h, le plafond conseillé pour une sortie de cette durée : sur un effort court, prendre plus n\'apporte pas d\'énergie en plus et charge ton intestin.</string>
@@ -79,7 +79,7 @@
     <string name="engine_warning_short_session_no_intake">Séance courte ou facile : pas besoin de glucides pendant l\'effort. Un repas habituel avant suffit.</string>
     <string name="engine_warning_water_capped_at_max">Tes pertes estimées sont élevées, mais l\'eau conseillée est limitée au maximum raisonnable par heure.</string>
     <string name="engine_warning_water_limited_by_sweat_loss">L\'eau conseillée ne dépasse jamais ta perte de sueur estimée : boire plus que ce qu\'on perd peut être dangereux (hyponatrémie).</string>
-    <string name="engine_warning_expected_loss_above_target" formatted="true">Même en suivant ces conseils, tu perdras probablement plus de %1$s %% de ton poids. Ralentis si tu te sens mal.</string>
+    <string name="engine_warning_expected_loss_above_target" formatted="true">Même en suivant ces conseils, tu perdras probablement plus de %1$s %% de ton poids. Ralentis si tu te sens mal.</string>
     <string name="engine_warning_sodium_capped_at_max">Le sodium conseillé est limité au maximum raisonnable par heure.</string>
     <string name="engine_warning_heat_stress">Forte chaleur : pars plus lentement, mouille-toi et arrête-toi en cas de malaise, de vertiges ou de maux de tête.</string>
     <string name="engine_warning_temperature_outside_table">Température en dehors du tableau de calcul : l\'effet de la température a été borné.</string>
@@ -91,30 +91,30 @@
     <string name="engine_warning_planned_water_above_max">Tu prévois plus d\'eau que le maximum raisonnable par heure.</string>
     <string name="engine_warning_high_water_low_sodium">Beaucoup d\'eau et peu de sodium sur une longue séance : ajoute du sodium.</string>
     <string name="engine_warning_planned_sodium_above_max">Tu prévois plus de sodium que le maximum raisonnable par heure.</string>
-    <string name="engine_warning_glucose_above_single_transporter_limit" formatted="true">Au-delà d\'environ %1$s g de glucose par heure, ajoute du fructose : l\'intestin en absorbe ainsi davantage.</string>
+    <string name="engine_warning_glucose_above_single_transporter_limit" formatted="true">Au-delà d\'environ %1$s g de glucose par heure, ajoute du fructose : l\'intestin en absorbe ainsi davantage.</string>
     <!-- BUG-172 : %1$s = glucides prévus par heure, %2$s = plafond retenu pour la séance (lus dans le moteur). -->
     <string name="engine_warning_planned_carbs_above_soft_cap" formatted="true">Ton ravito prévoit %1$s g/h, au-dessus du plafond conseillé pour cette sortie (%2$s g/h). Au-delà, ton intestin risque de ne pas suivre. Si c\'est voulu, teste d\'abord ces quantités à l\'entraînement.</string>
-    <string name="engine_warning_planned_water_above_max_without_estimate" formatted="true">Tu prévois plus d\'eau que le maximum habituel (%1$s mL/h) : fais d\'abord calculer tes besoins en eau.</string>
+    <string name="engine_warning_planned_water_above_max_without_estimate" formatted="true">Tu prévois plus d\'eau que le maximum habituel (%1$s mL/h) : fais d\'abord calculer tes besoins en eau.</string>
     <string name="engine_warning_drink_carb_concentration_high">Boisson très concentrée en glucides : elle peut gêner la digestion. Dilue-la davantage.</string>
     <string name="engine_warning_drink_sodium_concentration_high">Boisson plus salée que d\'habitude : vérifie la quantité de sodium.</string>
     <string name="engine_assumption_default_variability_index" formatted="true">Indice de variabilité non saisi : puissance moyenne déduite de la puissance normalisée avec VI = %1$s.</string>
-    <string name="engine_assumption_mechanical_work_as_kcal">La dépense est estimée par « 1 kJ de travail ≈ 1 kcal dépensée » (rendement du pédalage d\'environ 24 %).</string>
+    <string name="engine_assumption_mechanical_work_as_kcal">La dépense est estimée par « 1 kJ de travail ≈ 1 kcal dépensée » (rendement du pédalage d\'environ 24 %).</string>
     <string name="engine_assumption_planned_work_used">Le travail par heure vient du travail prévu de ta séance, pas de l\'IF et d\'un VI par défaut.</string>
     <string name="engine_assumption_perceived_effort_estimate">Sans capteur de puissance, la cible est une estimation à partir de la durée et de l\'intensité ressentie.</string>
     <string name="engine_assumption_duration_estimated_from_course">Durée estimée à partir de la distance et du dénivelé.</string>
-    <string name="engine_assumption_default_effort_speed" formatted="true">Vitesse sur le parcours non connue : %1$s km-effort par heure par défaut.</string>
+    <string name="engine_assumption_default_effort_speed" formatted="true">Vitesse sur le parcours non connue : %1$s km-effort par heure par défaut.</string>
     <string name="engine_assumption_entered_duration_takes_precedence">Une durée est saisie : elle est utilisée à la place de la durée estimée du parcours.</string>
     <string name="engine_assumption_hydration_estimate">Eau et sodium : estimation à partir de transpirations typiques, pas d\'une mesure personnelle.</string>
-    <string name="engine_assumption_default_temperature" formatted="true">Température non saisie : %1$s °C par défaut.</string>
-    <string name="engine_assumption_default_humidity" formatted="true">Humidité non saisie : %1$s %% par défaut.</string>
+    <string name="engine_assumption_default_temperature" formatted="true">Température non saisie : %1$s °C par défaut.</string>
+    <string name="engine_assumption_default_humidity" formatted="true">Humidité non saisie : %1$s %% par défaut.</string>
     <string name="engine_assumption_default_sweat_profile">Profil de transpiration non renseigné : profil moyen.</string>
     <string name="engine_assumption_default_sweat_saltiness">Salinité de la sueur inconnue : valeur moyenne.</string>
-    <string name="engine_assumption_reference_body_mass" formatted="true">Poids non renseigné : poids de référence (%1$s kg).</string>
+    <string name="engine_assumption_reference_body_mass" formatted="true">Poids non renseigné : poids de référence (%1$s kg).</string>
     <string name="engine_assumption_body_mass_used">Ton poids est utilisé pour la transpiration et la perte tolérée.</string>
     <string name="engine_assumption_carb_type_unknown">Certains produits n\'indiquent pas leur part de fructose : leurs glucides sont comptés comme du glucose.</string>
     <string name="engine_error_duration_not_positive">La durée doit être supérieure à zéro.</string>
-    <string name="engine_error_duration_too_long" formatted="true">Durée trop longue pour le calcul (au plus %1$s h).</string>
-    <string name="engine_error_ftp_out_of_range" formatted="true">La FTP du profil doit être comprise entre %1$s et %2$s W (Réglages, Profil sportif).</string>
+    <string name="engine_error_duration_too_long" formatted="true">Durée trop longue pour le calcul (au plus %1$s h).</string>
+    <string name="engine_error_ftp_out_of_range" formatted="true">La FTP du profil doit être comprise entre %1$s et %2$s W (Réglages, Profil sportif).</string>
     <string name="engine_error_intensity_factor_out_of_range" formatted="true">L\'IF doit être supérieur à 0 et au plus %1$s.</string>
     <string name="engine_error_average_power_not_positive">La puissance moyenne doit être supérieure à zéro.</string>
     <string name="engine_error_variability_index_below_one">L\'indice de variabilité ne peut pas être inférieur à 1.</string>
@@ -124,13 +124,13 @@
     <string name="engine_error_rpe_out_of_range">L\'effort ressenti doit être compris entre 1 et 10.</string>
     <string name="engine_error_duration_missing">Indique la durée, ou la distance du parcours en trail.</string>
     <string name="engine_error_course_estimate_trail_only">La distance et le dénivelé ne servent qu\'en trail.</string>
-    <string name="engine_error_distance_out_of_range" formatted="true">Distance non plausible (supérieure à 0 et au plus %1$s km).</string>
-    <string name="engine_error_elevation_gain_out_of_range" formatted="true">Dénivelé non plausible (de 0 à %1$s m).</string>
+    <string name="engine_error_distance_out_of_range" formatted="true">Distance non plausible (supérieure à 0 et au plus %1$s km).</string>
+    <string name="engine_error_elevation_gain_out_of_range" formatted="true">Dénivelé non plausible (de 0 à %1$s m).</string>
     <string name="engine_error_effort_speed_out_of_range">Vitesse sur le parcours non plausible.</string>
-    <string name="engine_error_duration_too_short" formatted="true">Séance trop courte pour estimer l\'eau et le sodium (au moins %1$s min).</string>
-    <string name="engine_error_temperature_out_of_range" formatted="true">La température doit être comprise entre %1$s et %2$s °C.</string>
-    <string name="engine_error_humidity_out_of_range">L\'humidité doit être comprise entre 0 et 100 %.</string>
-    <string name="engine_error_body_mass_out_of_range" formatted="true">Le poids du profil doit être compris entre %1$s et %2$s kg (Réglages, Profil sportif).</string>
+    <string name="engine_error_duration_too_short" formatted="true">Séance trop courte pour estimer l\'eau et le sodium (au moins %1$s min).</string>
+    <string name="engine_error_temperature_out_of_range" formatted="true">La température doit être comprise entre %1$s et %2$s °C.</string>
+    <string name="engine_error_humidity_out_of_range">L\'humidité doit être comprise entre 0 et 100 %.</string>
+    <string name="engine_error_body_mass_out_of_range" formatted="true">Le poids du profil doit être compris entre %1$s et %2$s kg (Réglages, Profil sportif).</string>
     <string name="engine_error_planned_water_invalid">Quantité d\'eau prévue invalide.</string>
     <string name="engine_error_planned_sodium_invalid">Quantité de sodium prévue invalide.</string>
     <string name="engine_error_item_id_blank">Un produit n\'a pas d\'identifiant.</string>
@@ -144,8 +144,8 @@
     <string name="engine_error_target_duration_mismatch">La durée de la cible ne correspond pas à celle de la séance.</string>
     <string name="engine_warning_items_not_scheduled">Certains produits n\'ont pas pu être placés dans l\'échéancier : la séance est trop courte pour les prendre.</string>
     <string name="engine_warning_intake_in_no_carb_window">Une prise de glucides tombe dans les toutes premières ou dernières minutes de la séance.</string>
-    <string name="engine_error_interval_out_of_range" formatted="true">L\'intervalle entre deux prises doit être compris entre %1$s et %2$s min.</string>
-    <string name="engine_error_hydration_rhythm_out_of_range" formatted="true">Le rythme pour boire doit être l\'un de ces choix : %1$s min.</string>
+    <string name="engine_error_interval_out_of_range" formatted="true">L\'intervalle entre deux prises doit être compris entre %1$s et %2$s min.</string>
+    <string name="engine_error_hydration_rhythm_out_of_range" formatted="true">Le rythme pour boire doit être l\'un de ces choix : %1$s min.</string>
     <string name="engine_error_intake_index_out_of_range">Cette prise n\'existe pas.</string>
     <string name="engine_error_intake_time_out_of_range">L\'heure de la prise doit se situer pendant la séance.</string>
     <string name="engine_error_too_many_intakes" formatted="true">Trop de prises dans l\'échéancier (au plus %1$s).</string>

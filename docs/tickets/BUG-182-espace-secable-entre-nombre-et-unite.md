@@ -1,6 +1,6 @@
 # BUG-182 — Espace sécable entre un nombre et son unité dans 77 textes : « 50 » en fin de ligne, « % d'humidité » à la suivante
 
-- **Statut** : ouvert — à décider (designer / chef de projet), non corrigé en QA (changement transversal)
+- **Statut** : en cours (développeur, 03/12/2026)
 - **Gravité** : mineure (lisibilité, surtout à 200 % ; aucune valeur fausse)
 - **Lié à** : BUG-101 (règle 4 du designer : « entre le nombre et son unité : U+00A0, inchangé »), `docs/design/024-j-specs.md` §1.3, BUG-181
 

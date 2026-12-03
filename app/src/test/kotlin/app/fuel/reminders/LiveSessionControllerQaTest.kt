@@ -160,7 +160,7 @@ class LiveSessionControllerQaTest {
         deliver(id, "i${intakes(id).first().id}")
         val shown = effects.shown.single()
         assertEquals("Gel", shown.title)
-        assertEquals("25 g glucides · prise 1/5", shown.text)
+        assertEquals("25\u00A0g glucides · prise 1/5", shown.text)
     }
 
     // Q-LS02
@@ -453,7 +453,7 @@ class LiveSessionControllerQaTest {
             assertTrue("demi-émoji : ${r.title}", r.title.none { it.isSurrogate() } || r.title.pairsOk())
         }
         // BUG-101 : milliers séparés par U+00A0, comme partout ailleurs.
-        assertEquals("1 234 g glucides · prise 600/600", reminders.last { it.intakeId != null }.text)
+        assertEquals("1 234\u00A0g glucides · prise 600/600", reminders.last { it.intakeId != null }.text)
     }
 
     private fun String.pairsOk(): Boolean {

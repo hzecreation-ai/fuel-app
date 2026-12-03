@@ -471,13 +471,13 @@ class FuelingViewModelTest {
         val custom = EngineParameters.DEFAULT.copy(
             composition = EngineParameters.DEFAULT.composition.copy(carbsSoftCapGramsPerHour = 110.0)
         )
-        assertTrue(ProposalIssue.CARB_TARGET_ABOVE_SOFT_CAP.text(app.resources, custom).contains("110 g/h"))
+        assertTrue(ProposalIssue.CARB_TARGET_ABOVE_SOFT_CAP.text(app.resources, custom).contains("110\u00A0g/h"))
         // BUG-042 : l'écart d'eau s'explique par le pas d'une boisson, lu dans les paramètres.
-        assertTrue(ProposalIssue.WATER_ABOVE_TARGET.text(app.resources).contains("250 mL"))
+        assertTrue(ProposalIssue.WATER_ABOVE_TARGET.text(app.resources).contains("250\u00A0mL"))
         val step = EngineParameters.DEFAULT.copy(
             composition = EngineParameters.DEFAULT.composition.copy(drinkStepMl = 200.0)
         )
-        assertTrue(ProposalIssue.WATER_TARGET_NOT_REACHED.text(app.resources, step).contains("200 mL"))
+        assertTrue(ProposalIssue.WATER_TARGET_NOT_REACHED.text(app.resources, step).contains("200\u00A0mL"))
         // BUG-071 : raison tutoyée, garde-fou des solides par heure lu dans les paramètres.
         val swap = ProposalIssue.SODIUM_DRINK_SWAP_TOO_MANY_SOLIDS
         assertEquals(
@@ -589,6 +589,6 @@ class FuelingViewModelTest {
         assertEquals(0, gaugeDecimals(85.0, 100.0, GaugeStatus.IN_RANGE, 0.10, 0.20))
         assertEquals(1, gaugeDecimals(79.6, 100.0, GaugeStatus.BELOW, 0.10, 0.20))
         val app = RuntimeEnvironment.getApplication()
-        assertEquals("Dans la cible (− 20 % / + 10 %)", app.getString(R.string.gauge_in_range_sodium, "20", "10"))
+        assertEquals("Dans la cible (− 20\u00A0% / + 10\u00A0%)", app.getString(R.string.gauge_in_range_sodium, "20", "10"))
     }
 }

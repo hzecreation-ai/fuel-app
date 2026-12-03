@@ -121,7 +121,7 @@ class FuelingScreenTest {
         }
 
         // Jauge lue d'un seul tenant par TalkBack : « Glucides, 0 g sur … g, Sous la cible ».
-        composeRule.onNode(hasContentDescription(text(R.string.gauge_carbs) + ", 0 g sur", substring = true))
+        composeRule.onNode(hasContentDescription(text(R.string.gauge_carbs) + ", 0\u00A0g sur", substring = true))
             .assertExists()
         // Trois jauges (glucides, eau, sodium), toutes sous la cible avec un plan vide.
         composeRule.onAllNodes(hasContentDescription(text(R.string.gauge_below), substring = true)).assertCountEquals(3)

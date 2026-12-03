@@ -155,10 +155,10 @@ class ThousandsSeparatorQaTest {
             volumeMl = 1_500.0
         )
         show(1f) { Text(productSummary(drink)) }
-        composeRule.onAllNodesWithText("1${nbsp}500 mL", substring = true).fetchSemanticsNodes().let {
+        composeRule.onAllNodesWithText("1${nbsp}500\u00A0mL", substring = true).fetchSemanticsNodes().let {
             assertTrue("« 1 500 mL » absent du résumé", it.isNotEmpty())
         }
-        composeRule.onAllNodesWithText("1${nbsp}200 mg de sodium", substring = true).fetchSemanticsNodes().let {
+        composeRule.onAllNodesWithText("1${nbsp}200\u00A0mg de sodium", substring = true).fetchSemanticsNodes().let {
             assertTrue("« 1 200 mg » absent du résumé", it.isNotEmpty())
         }
     }

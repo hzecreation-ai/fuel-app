@@ -53,27 +53,27 @@ class AboutMethodScreensTest {
         composeRule.onNodeWithText(text(R.string.method_version_text, ENGINE_VERSION.toString())).performScrollTo()
         // Valeurs réelles du moteur dans les phrases (plafonds, pas des boissons, zone sodium, horaires).
         // Ticket 097 : plafond selon la durée (60 g/h jusqu'à 1 h 15, 90 g/h dès 2 h 30, 120 g/h intestin entraîné).
-        composeRule.onNodeWithText("60 g/h jusqu'à 1 h 15", substring = true).performScrollTo()
-        composeRule.onNodeWithText("90 g/h à partir de 2 h 30, ou 120 g/h", substring = true).performScrollTo()
-        composeRule.onNodeWithText("Le plafond est de 90 g/h", substring = true).performScrollTo()
+        composeRule.onNodeWithText("60\u00A0g/h jusqu'à 1\u00A0h 15", substring = true).performScrollTo()
+        composeRule.onNodeWithText("90\u00A0g/h à partir de 2\u00A0h 30, ou 120\u00A0g/h", substring = true).performScrollTo()
+        composeRule.onNodeWithText("Le plafond est de 90\u00A0g/h", substring = true).performScrollTo()
         composeRule.onNodeWithText(
-            "entre ${n(300.0)} et ${n(1_200.0)} mL/h",
+            "entre ${n(300.0)} et ${n(1_200.0)}\u00A0mL/h",
             substring = true
         ).performScrollTo()
-        composeRule.onNodeWithText("sans jamais dépasser 80 % de la sueur estimée", substring = true)
+        composeRule.onNodeWithText("sans jamais dépasser 80\u00A0% de la sueur estimée", substring = true)
             .performScrollTo()
-        composeRule.onNodeWithText("les boissons par 250 mL", substring = true).performScrollTo()
-        composeRule.onNodeWithText("de moins 20 % à plus 10 % pour le sodium", substring = true).performScrollTo()
+        composeRule.onNodeWithText("les boissons par 250\u00A0mL", substring = true).performScrollTo()
+        composeRule.onNodeWithText("de moins 20\u00A0% à plus 10\u00A0% pour le sodium", substring = true).performScrollTo()
         composeRule.onNodeWithText("au plus 2 produits solides par heure", substring = true).performScrollTo()
-        composeRule.onNodeWithText("toutes les 10 min (10, 15 ou 20 min au choix)", substring = true)
+        composeRule.onNodeWithText("toutes les 10\u00A0min (10, 15 ou 20\u00A0min au choix)", substring = true)
             .performScrollTo()
         composeRule.onNodeWithText("sans glucides dans les 10 premières ni les 15 dernières", substring = true)
             .performScrollTo()
-        composeRule.onNodeWithText("Prends 24 à 30 g de glucides dans les 15 minutes", substring = true)
+        composeRule.onNodeWithText("Prends 24 à 30\u00A0g de glucides dans les 15 minutes", substring = true)
             .performScrollTo()
         val example = requireNotNull(facts.cycling.example)
         composeRule.onNodeWithText(
-            "1 h 25 à IF 0,7 donne environ ${n(example.gramsPerHour)} g/h, soit ${n(example.totalGrams)} g",
+            "1\u00A0h 25 à IF 0,7 donne environ ${n(example.gramsPerHour)}\u00A0g/h, soit ${n(example.totalGrams)}\u00A0g",
             substring = true
         ).performScrollTo()
         resources.getStringArray(R.array.method_sources).forEach {

@@ -43,20 +43,20 @@ class EngineStringsTest {
     @Test
     fun `numbers in texts come from the engine parameters`() {
         assertEquals(
-            "Vitesse sur le parcours non connue : 8 km-effort par heure par défaut.",
+            "Vitesse sur le parcours non connue : 8\u00A0km-effort par heure par défaut.",
             AssumptionCode.DEFAULT_EFFORT_SPEED.text(resources)
         )
         assertEquals(
-            "La FTP du profil doit être comprise entre 50 et 600 W (Réglages, Profil sportif).",
+            "La FTP du profil doit être comprise entre 50 et 600\u00A0W (Réglages, Profil sportif).",
             InputError.FTP_OUT_OF_RANGE.text(resources)
         )
-        assertTrue(InputError.TEMPERATURE_OUT_OF_RANGE.text(resources).contains("-20 et 50 °C"))
+        assertTrue(InputError.TEMPERATURE_OUT_OF_RANGE.text(resources).contains("-20 et 50\u00A0°C"))
         assertTrue(InputError.TOO_MANY_INTAKES.text(resources).contains("600"))
         // Un paramètre modifié est affiché tel quel.
         val custom = EngineParameters(
             perceivedEffort = EngineParameters.DEFAULT.perceivedEffort.copy(defaultEffortSpeedKmPerHour = 7.5)
         )
-        assertTrue(AssumptionCode.DEFAULT_EFFORT_SPEED.text(resources, custom).contains("7,5 km-effort"))
+        assertTrue(AssumptionCode.DEFAULT_EFFORT_SPEED.text(resources, custom).contains("7,5\u00A0km-effort"))
     }
 
     /** Textes de méthode : valeurs citées en clair, à garder égales aux paramètres du moteur (R12). */
@@ -64,15 +64,15 @@ class EngineStringsTest {
     fun `method texts quote the engine default values`() {
         val p = EngineParameters.DEFAULT
         val power = resources.getString(R.string.method_power)
-        assertTrue(power.contains("${p.cycling.softCapGramsPerHour.toInt()} g/h"))
+        assertTrue(power.contains("${p.cycling.softCapGramsPerHour.toInt()}\u00A0g/h"))
         val perceived = resources.getString(R.string.method_perceived)
-        assertTrue(perceived.contains("${p.perceivedEffort.softCapGramsPerHour.toInt()} g/h"))
-        assertTrue(perceived.contains("${p.perceivedEffort.elevationGainMetersPerEffortKm.toInt()} m de D+"))
+        assertTrue(perceived.contains("${p.perceivedEffort.softCapGramsPerHour.toInt()}\u00A0g/h"))
+        assertTrue(perceived.contains("${p.perceivedEffort.elevationGainMetersPerEffortKm.toInt()}\u00A0m de D+"))
         val hydration = resources.getString(R.string.method_hydration)
-        assertTrue(hydration.contains("${(p.hydration.allowedBodyMassLossFraction * 100).toInt()} % du poids"))
+        assertTrue(hydration.contains("${(p.hydration.allowedBodyMassLossFraction * 100).toInt()}\u00A0% du poids"))
         // BUG-101 : milliers séparés par U+00A0, comme le formateur commun.
-        assertTrue(hydration.contains("${SessionFormat.number(p.hydration.maxWaterMlPerHour)} mL/h"))
-        assertTrue(hydration.contains("${SessionFormat.number(p.hydration.maxSodiumMgPerHour)} mg/h"))
+        assertTrue(hydration.contains("${SessionFormat.number(p.hydration.maxWaterMlPerHour)}\u00A0mL/h"))
+        assertTrue(hydration.contains("${SessionFormat.number(p.hydration.maxSodiumMgPerHour)}\u00A0mg/h"))
     }
 
     @Test
@@ -81,14 +81,14 @@ class EngineStringsTest {
             val text = SessionFormat.step(resources, CalcStep(StepId.BODY_MASS, 1.5, unit))
             assertTrue("$unit : $text", text.startsWith("1,5") || text.startsWith("2"))
         }
-        assertEquals("1 h 25", SessionFormat.step(resources, CalcStep(StepId.DURATION, 85.0 / 60, StepUnit.HOURS)))
-        assertEquals("60 %", SessionFormat.step(resources, CalcStep(StepId.CARB_SHARE, 0.6, StepUnit.RATIO)))
-        assertEquals("44 %", SessionFormat.step(resources, CalcStep(StepId.REPLACEMENT_FACTOR, 0.44, StepUnit.RATIO)))
+        assertEquals("1\u00A0h 25", SessionFormat.step(resources, CalcStep(StepId.DURATION, 85.0 / 60, StepUnit.HOURS)))
+        assertEquals("60\u00A0%", SessionFormat.step(resources, CalcStep(StepId.CARB_SHARE, 0.6, StepUnit.RATIO)))
+        assertEquals("44\u00A0%", SessionFormat.step(resources, CalcStep(StepId.REPLACEMENT_FACTOR, 0.44, StepUnit.RATIO)))
         assertEquals("0,7", SessionFormat.step(resources, CalcStep(StepId.INTENSITY_FACTOR, 0.7, StepUnit.RATIO)))
         assertEquals(
-            "12 %",
+            "12\u00A0%",
             SessionFormat.step(resources, CalcStep(StepId.EXPECTED_BODY_MASS_LOSS, 12.4, StepUnit.PERCENT))
         )
-        assertEquals("45 min", SessionFormat.duration(resources, 45.0))
+        assertEquals("45\u00A0min", SessionFormat.duration(resources, 45.0))
     }
 }
