@@ -101,6 +101,10 @@ class FuelAppTest {
         composeRule.setContent { FuelTheme { MainScaffold() } }
         composeRule.onNodeWithText(text(R.string.tab_products)).performClick()
         composeRule.waitForText(text(R.string.products_intro))
+        // Liste chargée (base neuve : ligne « Crée ton premier produit ») avant le « + » : sinon les modèles arrivent
+        // pendant que le choix du type est ouvert, ajoutent une ligne sous chaque type et déplacent « Autre » entre
+        // `performScrollTo` et l'appui, qui tombe à côté (test instable en suite complète, constaté avec BUG-126).
+        composeRule.waitForText(text(R.string.products_empty_own))
 
         // Ticket 062 (Q10) : dans l'onglet Produits, le « + » ajoute un produit (choix du type d'abord, ticket 029).
         composeRule.onNodeWithContentDescription(text(R.string.nav_add_product)).performClick()

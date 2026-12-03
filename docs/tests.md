@@ -3497,3 +3497,30 @@ Revue + QA du 03/12/2026, tête `29f5023` de `feature/092-decouper-la-navigation
 - Sur le téléphone (après correction de BUG-184) : tourner le téléphone pendant « Démarrer la séance » des horaires ; parcours complets (4 onglets, « + », séance → ravito → horaires → démarrage, fin et ressenti, fiche depuis l'historique et depuis une vignette Intervals.icu terminée, croix « Fermer », éditeur de produit, réglages) ; notification de rappel qui rouvre l'appli ; mort du processus réelle (« Ne pas conserver les activités » ou `adb shell am kill` en arrière-plan) sur un formulaire de nouvelle séance et sur l'éditeur de produit.
 - Perte d'un événement reçu du canal puis annulé avant traitement (fenêtre très courte) : non reproduite, notée dans BUG-184.
 - `OfflineJourneyTest` : échoue l'après-midi (dépend de l'heure), présent aussi sur `origin/develop`, confié à un autre développeur ; hors périmètre.
+## 93. Tests instables de la suite complète (BUG-126, BUG-175, BUG-183) — revue et QA
+Revue + QA du 03/12/2026, commit `eee464f` (branche locale `fix/BUG-126-175-tests-instables`, sur `develop` 07a76f6). Diff limité à `app/src/test` et `docs/tickets` : aucun code de production modifié.
+
+| # | Cas | Test / méthode | Résultat |
+|---|---|---|---|
+| Q-183-1 | Cause de BUG-183 reproduite **naturellement** : JVM de test en `Africa/Casablanca`, 14 h 2x locale ; `OfflineJourneyTest` de `develop` rouge ligne 209 (`ComposeTimeoutException`, message météo réseau absent), 2 fois sur 2 | Gradle, worktree `develop` | Reproduit |
+| Q-183-2 | Même échec simulé l'après-midi par le fuseau (`JAVA_TOOL_OPTIONS=-Duser.timezone=Asia/Tokyo`, 22 h locale) sur `develop` | Gradle | Reproduit |
+| Q-183-3 | Branche : `OfflineJourneyTest` vert à 14 h 2x locale et dans 5 fuseaux (Tokyo 22 h, Paris 14 h, Los Angeles 5 h, Kiritimati 2 h le lendemain, Pago Pago 2 h) : le départ et la couverture météo lisent la même horloge, l'heure réelle n'intervient plus | Gradle | OK |
+| Q-183-4 | Seul `OpenMeteoClient` des tests de l'appli construit sans horloge : c'était celui-ci (recherche `OpenMeteoClient(`) ; `UpcomingWorkoutsRepository` sans horloge ailleurs : heure utilisée seulement pour l'espacement des requêtes | lecture | OK |
+| Q-126-1 | `NavigationShellQaTest` (QA-NS04) : attente de `history_j_empty`, affiché seulement quand `!loading` et liste vide sans filtre (lecture de `HistoryScreens`) ; l'attente après l'appui (QA 066) est gardée ; aucune assertion retirée | lecture | OK |
+| Q-126-2 | `FuelAppTest` : attente de `products_empty_own`, affiché seulement après `state.loaded` ; le choix du type lit `state.builtIn` du même état : les modèles sont donc là avant le « + » | lecture de `ProductsScreens` | OK |
+| Q-126-3 | Test du développeur « a period chosen before the history has loaded is kept » : vert, mais **peu sensible**. Sonde temporaire : au moment du choix, le collecteur ne s'est pas encore abonné (`seen` vide, 2 fois sur 2) ; avec `WhileSubscribed`, aucune requête n'est lancée et `loading = true` n'est que la valeur initiale. Mutation `flatMapLatest` → `flatMapMerge` (une réponse de « Tout » arrivée après le choix serait affichée) : **survit** 3 fois sur 3 | sonde et mutation temporaires | Faible (non bloquant) |
+| Q-126-4 | **Ajouté en QA** : `HistoryFilterLoadingQaTest` « a period chosen while the first query is in flight is kept » ; lecture du profil retenue par une barrière, on attend que la requête « Tout » soit lancée, on choisit « 7 jours », puis on libère ; aucune liste chargée avec un autre filtre. Vert 3 fois sur 3 ; mutation `flatMapMerge` : **échoue** 3 fois sur 3. Conclusion de BUG-126 confirmée : l'appli ne perd pas le choix | `HistoryFilterLoadingQaTest` | OK |
+| Q-175-1 | Clôture de BUG-175 (`FeedbackJScreenTest`) : non reproduit pendant cette QA (suite `:app` complète 3 fois à l'heure locale, 8/8 à chaque fois) ; délais de 5 s remplacés par 10 s au 090 ; aucune trace d'échec depuis | Gradle | OK, clôture acceptable |
+| Q-GF-1 | Garde-fou `TestClockGuardTest` vert avec les 4 fichiers de test touchés et le test ajouté (aucune heure réelle, aucune attente locale) | `TestClockGuardTest` | OK |
+| Q-GF-2 | Autres parcours à heure de l'après-midi (simulée par le fuseau) : `CloseFlowNavTest` rouge dès 15 h 41 locale, 5 classes `MainScaffold` rouges vers 17 h 30 à 22 h 30 ; aussi sur `develop`. Contredit le « Autres parcours vérifiés » de BUG-183 (relecture seulement) | Gradle | **BUG-186** |
+
+### 93.1 Points tranchés
+- Corrections justes : attentes d'un état chargé visible (texte affiché seulement après la réponse de la base), pas de délai ajouté ; aucun test affaibli (aucune assertion retirée, l'attente après l'appui de la QA 066 est gardée).
+- Choix du type de produit avant le chargement des modèles : **ne pas changer l'écran maintenant.** Un humain ne peut pas ouvrir le choix avant la réponse de la base (quelques millisecondes) ; le seul effet possible serait un produit créé sans pré-remplissage du modèle (029, CA3), sans perte de donnée. Si l'on veut le traiter un jour, préférer une solution invisible (le « + » de la coque n'ouvre le choix qu'une fois `state.loaded`) à un indicateur de chargement.
+
+### 93.2 Non vérifié, à suivre
+- Après 14 h **heure réelle de Paris** : vérifié par le fuseau du JVM (heure locale de l'après-midi) et naturellement en `Africa/Casablanca` (14 h 2x), pas en Europe/Paris l'après-midi.
+- BUG-186 (parcours `MainScaffold` en fin de journée) : à traiter avec le ticket 100.
+- Rien à vérifier sur le téléphone (tests seulement).
+
+Suite complète : `spotlessApply`, puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` (tests relancés avec `--rerun`) verte à 14 h 45 locale (app 1 994 tests dont le test ajouté, 0 échec, 150 ignorés ; data 174 ; network 105 ; engine 478).

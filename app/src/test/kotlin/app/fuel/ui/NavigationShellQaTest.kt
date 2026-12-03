@@ -155,13 +155,18 @@ class NavigationShellQaTest {
      * `flatMapLatest` → `history(…)`), sur un fil d'arrière-plan que `waitForIdle` n'attend pas : on attend donc la
      * sélection (QA du 066, test instable en suite complète, machine chargée). Les vérifications au retour restent
      * immédiates : l'état gardé par le ViewModel doit être là dès l'affichage.
+     *
+     * BUG-126 : les filtres sont affichés dès l'ouverture, avant la réponse de la base ; à cette réponse, la ligne du
+     * nombre de séances apparaît sous le titre et décale les filtres. On attend donc la liste chargée (base neuve :
+     * message « pas encore de séance ») avant l'appui, pour viser un écran stable. Un choix fait pendant le chargement
+     * n'est pas perdu (`HistoryViewModelTest`, « a period chosen before the history has loaded is kept »).
      */
     @Test
     fun `history filter is kept when leaving for another tab and coming back`() {
         show()
         tab(R.string.tab_history).performClick()
         val year = text(R.string.history_filter_period) + " : " + text(R.string.history_period_year)
-        composeRule.waitForText(text(R.string.history_period_all))
+        composeRule.waitForText(text(R.string.history_j_empty))
         composeRule.onNodeWithContentDescription(year).performScrollTo().performClick()
         // Le filtre revient du ViewModel (requête en base) : attendre l'état au lieu de compter sur le minutage.
         composeRule.waitFor {
