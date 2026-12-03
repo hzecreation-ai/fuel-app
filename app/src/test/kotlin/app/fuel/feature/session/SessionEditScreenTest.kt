@@ -38,9 +38,11 @@ import app.fuel.feature.home.PlannedSession
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -126,8 +128,6 @@ class SessionEditScreenTest {
         id
     }
 
-    private fun waitFor(condition: () -> Boolean) = composeRule.waitUntil(5_000, condition)
-
     /** Menu « ⋮ » de la séance de l'accueil (bloc héros ou ligne de la liste, ticket 064). */
     private fun openMenu() {
         composeRule.onNodeWithContentDescription(text(R.string.home_hero_more_for, "").trimEnd(), substring = true)
@@ -182,7 +182,7 @@ class SessionEditScreenTest {
             NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle(), editSessionId = id)
         )
         composeRule.setContent { FuelTheme { NewSessionRoute(vm, onExit = {}, onCompose = {}) } }
-        waitFor { vm.state.value.form != null }
+        composeRule.waitFor { vm.state.value.form != null }
 
         composeRule.onNodeWithText(text(R.string.session_edit_title)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.session_duration_hours)).performScrollTo().performTextReplacement("2")
@@ -190,11 +190,11 @@ class SessionEditScreenTest {
         composeRule.onNodeWithText(text(R.string.session_recalculate)).performClick()
         composeRule.onNodeWithText(text(R.string.result_update)).performClick()
         // La demande de confirmation suit une lecture Room asynchrone (horaires en attente) : l'attendre.
-        waitFor { vm.state.value.edit.confirmScheduleReset }
+        composeRule.waitFor { vm.state.value.edit.confirmScheduleReset }
 
         composeRule.onNodeWithText(text(R.string.session_schedule_reset_title)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.session_schedule_reset_confirm)).performClick()
-        waitFor { vm.state.value.saveStatus == SaveStatus.SAVED }
+        composeRule.waitFor { vm.state.value.saveStatus == SaveStatus.SAVED }
 
         composeRule.onNodeWithText(text(R.string.session_schedule_to_recalculate), substring = true).assertExists()
         composeRule.onNodeWithText(text(R.string.result_j_edit)).assertIsDisplayed()
@@ -212,13 +212,13 @@ class SessionEditScreenTest {
         )
         var left = false
         composeRule.setContent { FuelTheme { NewSessionRoute(vm, onExit = {}, onDeleted = { left = true }) } }
-        waitFor { vm.state.value.form != null }
+        composeRule.waitFor { vm.state.value.form != null }
 
         // Ticket 075 : « Supprimer la séance » est dans la paire flottante, toujours à l'écran (pas de défilement).
         composeRule.onNodeWithText(text(R.string.session_delete)).assertIsDisplayed().performClick()
         composeRule.onNodeWithText(text(R.string.session_delete_title)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.session_delete_confirm)).performClick()
-        waitFor { left }
+        composeRule.waitFor { left }
         assertTrue(runBlocking { sessions.sessions().first() }.isEmpty())
     }
 
@@ -234,7 +234,7 @@ class SessionEditScreenTest {
                     planned = planned,
                     onDeleteSession = { sessionId -> home.deletePlanned(sessionId) { deleted = true } },
                     // Ticket 082 : la liste ne montre que le jour choisi (aujourd'hui) : celui de la séance.
-                    today = planned.firstOrNull()?.let { dayOf(it.session.plannedStartAt) } ?: java.time.LocalDate.now()
+                    today = planned.firstOrNull()?.let { dayOf(it.session.plannedStartAt) } ?: LocalDate.now(clock)
                 )
             }
         }
@@ -244,7 +244,7 @@ class SessionEditScreenTest {
             openMenu()
             composeRule.onNode(menuDelete).performClick()
         }
-        waitFor { home.planned.value.isNotEmpty() }
+        composeRule.waitFor { home.planned.value.isNotEmpty() }
         val confirm = hasText(text(R.string.session_delete_confirm)) and hasAnyAncestor(isDialog())
 
         // Annuler : la séance reste.
@@ -257,9 +257,9 @@ class SessionEditScreenTest {
         // Confirmer : séance, plan et horaires supprimés, la ligne disparaît.
         askDelete()
         composeRule.onNode(confirm).performClick()
-        waitFor { deleted }
+        composeRule.waitFor { deleted }
         assertTrue(runBlocking { sessions.sessions().first() }.isEmpty())
-        waitFor { home.planned.value.isEmpty() }
+        composeRule.waitFor { home.planned.value.isEmpty() }
     }
 
     @Test
@@ -270,7 +270,7 @@ class SessionEditScreenTest {
             NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle(), editSessionId = id)
         )
         composeRule.setContent { FuelTheme { NewSessionRoute(vm, onExit = {}) } }
-        waitFor { vm.state.value.edit.unavailable != null }
+        composeRule.waitFor { vm.state.value.edit.unavailable != null }
 
         composeRule.onNodeWithText(text(R.string.session_edit_read_only)).assertIsDisplayed()
     }

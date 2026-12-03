@@ -1,6 +1,5 @@
 package app.fuel.testing
 
-import android.os.Looper
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineScope
@@ -10,7 +9,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
-import org.robolectric.shadows.ShadowLooper
 
 /**
  * ViewModels créés directement par un test (jamais « cleared ») et collecteurs lancés hors du test : [stopAll] les
@@ -45,24 +43,18 @@ class ViewModelTracker {
     }
 
     /**
-     * Attend la fin des [jobs] annulés. Sans `MainDispatcherRule` (tests de capture), `viewModelScope` reprend sur le
-     * vrai looper principal de Robolectric, qui est le fil du test : on le fait tourner au lieu de le bloquer. Hors
-     * Robolectric (tests JVM purs), `Looper` n'est pas disponible : on se contente d'attendre.
+     * Attend la fin des [jobs] annulés, par l'aide commune [awaitCondition] (ticket 090). Sans `MainDispatcherRule`
+     * (tests de capture), `viewModelScope` reprend sur le vrai looper principal de Robolectric, qui est le fil du test :
+     * l'aide le fait tourner au lieu de le bloquer ; hors Robolectric (tests JVM purs), elle se contente d'attendre.
      */
     private fun awaitCompletion(jobs: List<Job>) {
         if (jobs.all { it.isCompleted }) return
-        val onMainLooper = runCatching {
-            Looper.getMainLooper() != null && Looper.myLooper() == Looper.getMainLooper()
-        }.getOrDefault(false)
-        val deadline = System.nanoTime() + STOP_TIMEOUT_NS
-        while (jobs.any { !it.isCompleted }) {
-            check(System.nanoTime() < deadline) { "coroutines de test toujours actives après annulation" }
-            if (onMainLooper) ShadowLooper.idleMainLooper()
-            Thread.sleep(1)
+        awaitCondition("coroutines de test toujours actives après annulation", STOP_TIMEOUT_MS) {
+            jobs.all { it.isCompleted }
         }
     }
 
     private companion object {
-        const val STOP_TIMEOUT_NS = 5_000_000_000L
+        const val STOP_TIMEOUT_MS = 5_000L
     }
 }

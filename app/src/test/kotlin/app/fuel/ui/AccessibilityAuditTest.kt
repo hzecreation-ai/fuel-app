@@ -12,7 +12,6 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -27,6 +26,9 @@ import app.fuel.data.repository.PlannedItem
 import app.fuel.testing.AccessibilityAudit
 import app.fuel.testing.LiveFixtures
 import app.fuel.testing.resetProductionProfile
+import app.fuel.testing.useClock
+import app.fuel.testing.waitFor
+import app.fuel.testing.waitForText
 import app.fuel.ui.theme.FuelTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -70,11 +72,6 @@ class AccessibilityAuditTest {
     private val report = mutableListOf<String>()
     private val audited = mutableListOf<String>()
 
-    private fun waitUntil(condition: () -> Boolean) = composeRule.waitUntil(timeoutMillis = 10_000, condition)
-
-    private fun waitForText(value: String) =
-        waitUntil { composeRule.onAllNodesWithText(value).fetchSemanticsNodes().isNotEmpty() }
-
     private fun audit(screen: String) {
         composeRule.waitForIdle()
         audited += screen
@@ -88,7 +85,7 @@ class AccessibilityAuditTest {
             // ligne au bas de la zone visible, où un appui simulé tomberait sur la barre flottante posée par-dessus.
             composeRule.onAllNodes(hasText(label) and hasClickAction()).onFirst().scrollIfPossible()
                 .performSemanticsAction(SemanticsActions.OnClick)
-            ready?.let(::waitForText)
+            ready?.let { composeRule.waitForText(it) }
             audit(screen)
         } catch (e: Throwable) {
             report += "[$screen] navigation impossible : ${reason(e)}"
@@ -117,7 +114,8 @@ class AccessibilityAuditTest {
 
     private fun seed() = runBlocking {
         val gel = app.container.data.productRepository.products.first().first { it.builtInKey == "generic_gel_25g" }
-        val now = System.currentTimeMillis()
+        // Ticket 090 : horloge de l'appli fixée à midi du jour (aucune séance ne change de jour vers minuit).
+        val now = app.container.useClock().millis()
         // Séance prévue dans une heure, avec plan et horaires : carte complète de l'accueil, ▶, Ravito, Horaires.
         sessions.create(
             LiveFixtures.plannedEntity().copy(plannedStartAt = now + 3_600_000),
@@ -146,12 +144,12 @@ class AccessibilityAuditTest {
             FuelTheme(darkTheme = dark) { MainScaffold() }
         }
         val play = hasContentDescription(text(R.string.schedule_start) + " :", substring = true)
-        waitUntil { composeRule.onAllNodes(play).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitFor { composeRule.onAllNodes(play).fetchSemanticsNodes().isNotEmpty() }
         audit("Accueil")
         // Ticket 062 : « Nouvelle séance » s'ouvre par le « + » de la barre flottante (auditée avec l'accueil).
         try {
             composeRule.onNodeWithContentDescription(text(R.string.home_add)).performClick()
-            waitForText(text(R.string.session_title))
+            composeRule.waitForText(text(R.string.session_title))
             audit("Nouvelle séance")
         } catch (e: Throwable) {
             report += "[Nouvelle séance] navigation impossible : ${reason(e)}"
@@ -164,7 +162,7 @@ class AccessibilityAuditTest {
         try {
             composeRule.onAllNodes(hasText(text(R.string.home_hero_see_plan)) and hasClickAction()).onFirst()
                 .scrollIfPossible().performClick()
-            waitForText(text(R.string.fueling_gauges))
+            composeRule.waitForText(text(R.string.fueling_gauges))
             visit(text(R.string.fueling_open_schedule), "Horaires")
         } catch (e: Throwable) {
             report += "[Horaires] navigation impossible : ${reason(e)}"
@@ -173,10 +171,10 @@ class AccessibilityAuditTest {
         try {
             // Ticket 082 : « Démarrer » du héros et de la ligne du jour ; celui du héros d'abord.
             composeRule.onAllNodes(play).onFirst().scrollIfPossible().performClick()
-            waitForText(text(R.string.live_status_ready))
+            composeRule.waitForText(text(R.string.live_status_ready))
             audit("Séance prête")
             composeRule.onNode(hasText(text(R.string.live_start))).scrollIfPossible().performClick()
-            waitForText(text(R.string.live_status_running))
+            composeRule.waitForText(text(R.string.live_status_running))
             audit("Séance en cours")
         } catch (e: Throwable) {
             report += "[Séance] navigation impossible : ${reason(e)}"
@@ -185,7 +183,7 @@ class AccessibilityAuditTest {
 
         tab(R.string.tab_history)
         // QA 020 (BUG-092) : la liste vient de Room, hors de l'horloge de Compose : l'attendre avant l'audit et le clic.
-        waitUntil {
+        composeRule.waitFor {
             composeRule.onAllNodes(hasText(text(R.string.history_item_no_feedback), substring = true))
                 .fetchSemanticsNodes().isNotEmpty()
         }
@@ -194,7 +192,7 @@ class AccessibilityAuditTest {
             composeRule
                 .onAllNodes(hasClickAction() and hasText(text(R.string.history_item_no_feedback), substring = true))
                 .onFirst().scrollIfPossible().performClick()
-            waitForText(text(R.string.history_j_feedback_add))
+            composeRule.waitForText(text(R.string.history_j_feedback_add))
             audit("Fiche de séance")
             visit(text(R.string.history_j_feedback_add), "Ressenti")
             goBack()
@@ -203,7 +201,7 @@ class AccessibilityAuditTest {
         }
 
         tab(R.string.tab_products)
-        waitForText(text(R.string.products_intro))
+        composeRule.waitForText(text(R.string.products_intro))
         audit("Produits")
         // Ticket 073 : le bouton « Ajouter un produit » est retiré, le « + » de la barre ouvre le choix du type.
         composeRule.onNodeWithContentDescription(text(R.string.nav_add_product)).performClick()
@@ -244,14 +242,14 @@ class AccessibilityAuditTest {
         }
         for (theme in listOf(false, true)) {
             dark = theme
-            waitForText(text(R.string.disclaimer_title))
+            composeRule.waitForText(text(R.string.disclaimer_title))
             audit("Avertissement santé (${if (theme) "sombre" else "clair"})")
         }
         composeRule.onNodeWithText(text(R.string.disclaimer_checkbox)).performClick()
         composeRule.onNodeWithText(text(R.string.disclaimer_accept)).performClick()
         for (theme in listOf(false, true)) {
             dark = theme
-            waitForText(text(R.string.onboarding_sport_title))
+            composeRule.waitForText(text(R.string.onboarding_sport_title))
             audit("Profil, premier écran (${if (theme) "sombre" else "clair"})")
         }
         if (report.isNotEmpty()) throw AssertionError("${report.size} écart(s)\n" + report.joinToString("\n"))

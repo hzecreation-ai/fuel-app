@@ -22,6 +22,7 @@ import app.fuel.data.model.ProductType
 import app.fuel.data.repository.ProductRepository
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -70,7 +71,7 @@ class ProductStockReminderScreenTest {
     private fun open(productId: Long? = null, type: ProductType? = null): ProductEditorViewModel {
         val viewModel = viewModels.track(ProductEditorViewModel(repository, productId, null, SavedStateHandle(), type))
         composeRule.setContent { FuelTheme { ProductEditorRoute(viewModel, onExit = { exited = true }) } }
-        composeRule.waitUntil(5_000) {
+        composeRule.waitFor {
             composeRule.onAllNodesWithText(text(R.string.product_name)).fetchSemanticsNodes().isNotEmpty()
         }
         return viewModel
@@ -95,7 +96,7 @@ class ProductStockReminderScreenTest {
         composeRule.onNodeWithText(text(R.string.product_stock_reminder_continue))
             .assertHeightIsAtLeast(48.dp)
             .performClick()
-        composeRule.waitUntil(5_000) { exited }
+        composeRule.waitFor { exited }
         assertNull(ownProducts().single().stock)
     }
 
@@ -107,14 +108,14 @@ class ProductStockReminderScreenTest {
         composeRule.onNodeWithText(text(R.string.product_save)).performClick()
         composeRule.onNodeWithText(text(R.string.product_cancel)).performClick()
 
-        composeRule.waitUntil(5_000) { !reminderShown() }
+        composeRule.waitFor { !reminderShown() }
         composeRule.onNodeWithTag(PRODUCT_STOCK_FIELD_TAG).assertIsFocused()
         assertFalse(exited)
         assertTrue(ownProducts().isEmpty())
 
         composeRule.onNodeWithTag(PRODUCT_STOCK_FIELD_TAG).performTextInput("10")
         composeRule.onNodeWithText(text(R.string.product_save)).performClick()
-        composeRule.waitUntil(5_000) { exited }
+        composeRule.waitFor { exited }
         assertEquals(10.0, ownProducts().single().stock!!, 0.0)
     }
 
@@ -125,7 +126,7 @@ class ProductStockReminderScreenTest {
         composeRule.onNodeWithText(text(R.string.product_volume_drink)).performScrollTo().performTextInput("500")
         composeRule.onNodeWithText(text(R.string.product_carbs_per_container)).performScrollTo().performTextInput("30")
         composeRule.onNodeWithText(text(R.string.product_save)).performClick()
-        composeRule.waitUntil(5_000) { exited }
+        composeRule.waitFor { exited }
         assertFalse(reminderShown())
     }
 
@@ -134,7 +135,7 @@ class ProductStockReminderScreenTest {
         val id = runBlocking { repository.add(ProductEntity(name = "Gel", type = ProductType.GEL, carbsG = 20.0)) }
         open(productId = id)
         composeRule.onNodeWithText(text(R.string.product_save)).performClick()
-        composeRule.waitUntil(5_000) { exited }
+        composeRule.waitFor { exited }
         assertFalse(reminderShown())
     }
 }

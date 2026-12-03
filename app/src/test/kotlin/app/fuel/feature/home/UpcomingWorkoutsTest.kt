@@ -24,6 +24,7 @@ import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.MockIntervals
 import app.fuel.testing.MockIntervals.Companion.json
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -80,16 +81,6 @@ class UpcomingWorkoutsTest {
     fun tearDown() {
         viewModels.stopAll()
         db.close()
-    }
-
-    /** Attend [condition] en laissant tourner le fil principal (Room, StateFlow), sans le bloquer. */
-    private fun waitFor(condition: () -> Boolean) {
-        repeat(500) {
-            ShadowLooper.idleMainLooper()
-            if (condition()) return
-            Thread.sleep(10)
-        }
-        throw AssertionError("condition jamais remplie")
     }
 
     // ---------------------------------------------------------------------------------------------------------
@@ -250,7 +241,7 @@ class UpcomingWorkoutsTest {
         val home = homeViewModel()
         val collector = viewModels.launchInBackground { home.upcoming.collect {} }
         try {
-            waitFor { home.upcoming.value.loaded && home.upcoming.value.items.any { it.done } }
+            awaitCondition { home.upcoming.value.loaded && home.upcoming.value.items.any { it.done } }
             val byId = home.upcoming.value.items.associateBy { it.workout.id }
             val item = byId.getValue("92000001")
             assertEquals(finished, item.savedSessionId)
@@ -268,7 +259,7 @@ class UpcomingWorkoutsTest {
         val home = homeViewModel()
         val collector = viewModels.launchInBackground { home.upcoming.collect {} }
         try {
-            waitFor { home.upcoming.value.loaded && home.upcoming.value.items.any { it.savedSessionId != null } }
+            awaitCondition { home.upcoming.value.loaded && home.upcoming.value.items.any { it.savedSessionId != null } }
 
             val ui = home.upcoming.value
             assertTrue(ui.available && ui.connected)
@@ -283,10 +274,10 @@ class UpcomingWorkoutsTest {
 
             // Retour au premier plan dans la minute : pas de nouvelle requête (CA6).
             home.onStart()
-            waitFor { !repository.state.value.loading }
+            awaitCondition { !repository.state.value.loading }
             assertEquals(1, intervals.requests.size)
             home.refresh()
-            waitFor { intervals.requests.size == 2 && !repository.state.value.loading }
+            awaitCondition { intervals.requests.size == 2 && !repository.state.value.loading }
         } finally {
             collector.cancel()
         }
@@ -300,11 +291,11 @@ class UpcomingWorkoutsTest {
         val home = homeViewModel(precalculator)
         val collector = viewModels.launchInBackground { home.upcoming.collect {} }
         try {
-            waitFor { home.upcoming.value.loaded }
+            awaitCondition { home.upcoming.value.loaded }
             val profile = runBlocking { profiles.profile.first() }
             val byId = repository.state.value.workouts.orEmpty().associateBy { it.id }
             val pending = byId.getValue("92000003")
-            waitFor { precalculator.get(pending, profile, EngineParameters.DEFAULT) != null }
+            awaitCondition { precalculator.get(pending, profile, EngineParameters.DEFAULT) != null }
 
             // Séance déjà enregistrée et séance à compléter : pas de pré-calcul.
             assertNull(precalculator.get(byId.getValue("92000001"), profile, EngineParameters.DEFAULT))
@@ -313,7 +304,7 @@ class UpcomingWorkoutsTest {
 
             // Déconnexion : le cache est vidé.
             runBlocking { intervals.account.disconnect() }
-            waitFor { precalculator.get(pending, profile, EngineParameters.DEFAULT) == null }
+            awaitCondition { precalculator.get(pending, profile, EngineParameters.DEFAULT) == null }
         } finally {
             collector.cancel()
         }
@@ -325,10 +316,10 @@ class UpcomingWorkoutsTest {
         val home = homeViewModel()
         val collector = viewModels.launchInBackground { home.upcoming.collect {} }
         try {
-            waitFor { home.upcoming.value.loaded }
+            awaitCondition { home.upcoming.value.loaded }
 
             runBlocking { intervals.account.disconnect() }
-            waitFor { !home.upcoming.value.connected }
+            awaitCondition { !home.upcoming.value.connected }
 
             assertTrue(home.upcoming.value.available)
             assertTrue(home.upcoming.value.items.isEmpty())

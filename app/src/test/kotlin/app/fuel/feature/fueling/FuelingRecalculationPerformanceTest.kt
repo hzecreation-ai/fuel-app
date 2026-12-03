@@ -19,9 +19,8 @@ import app.fuel.feature.session.SessionRequest
 import app.fuel.feature.session.toSessionEntity
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
-import kotlinx.coroutines.delay
+import app.fuel.testing.awaitValue
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -92,21 +91,11 @@ class FuelingRecalculationPerformanceTest {
         db.close()
     }
 
-    private fun <T : Any> await(block: () -> T?): T = runBlocking {
-        withTimeout(5_000) {
-            var value = block()
-            while (value == null) {
-                delay(10)
-                value = block()
-            }
-            value
-        }
-    }
-
     @Test
     fun `plus and minus on the fueling screen recalculate the gauges in less than 100 ms`() {
         val vm = viewModels.track(FuelingViewModel(sessionId, sessions, products, templates, SavedStateHandle()))
-        val ready = await { vm.state.value.takeIf { !it.loading && it.evaluation != null && it.library.isNotEmpty() } }
+        val ready =
+            awaitValue { vm.state.value.takeIf { !it.loading && it.evaluation != null && it.library.isNotEmpty() } }
         assertEquals(LINES, ready.lines.size)
         val keys = ready.lines.map { it.key }
 

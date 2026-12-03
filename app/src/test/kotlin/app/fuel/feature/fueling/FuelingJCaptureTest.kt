@@ -31,6 +31,7 @@ import app.fuel.feature.session.toSessionEntity
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.ownCopiesOfModels
+import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -117,7 +118,7 @@ class FuelingJCaptureTest {
                 FuelTheme(darkTheme = dark.value) { FuelingRoute(vm, onExit = {}) }
             }
         }
-        composeRule.waitUntil(5_000) {
+        composeRule.waitFor {
             vm.state.value.evaluation != null && vm.state.value.library.count { it.isFavorite } == 2
         }
 
@@ -138,11 +139,11 @@ class FuelingJCaptureTest {
         all("sous")
         vm.reset()
         vm.propose()
-        composeRule.waitUntil(5_000) { vm.state.value.lines.isNotEmpty() }
+        composeRule.waitFor { vm.state.value.lines.isNotEmpty() }
         all("propose")
         val drink = vm.state.value.ownProducts.first { it.type == ProductType.DRINK }
         repeat(16) { vm.addProduct(drink) }
-        composeRule.waitUntil(5_000) { vm.state.value.excessWarnings.isNotEmpty() }
+        composeRule.waitFor { vm.state.value.excessWarnings.isNotEmpty() }
         all("dessus")
         composeRule.onNodeWithText(RuntimeEnvironment.getApplication().getString(R.string.fueling_add_title))
             .performScrollTo()

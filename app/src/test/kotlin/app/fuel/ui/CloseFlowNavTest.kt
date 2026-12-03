@@ -16,6 +16,8 @@ import app.fuel.R
 import app.fuel.data.repository.PlannedItem
 import app.fuel.feature.home.waitForHome
 import app.fuel.testing.LiveFixtures
+import app.fuel.testing.useClock
+import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -43,8 +45,6 @@ class CloseFlowNavTest {
 
     private fun text(id: Int) = RuntimeEnvironment.getApplication().getString(id)
 
-    private fun waitFor(condition: () -> Boolean) = composeRule.waitUntil(timeoutMillis = 10_000, condition)
-
     private fun exists(matcher: SemanticsMatcher) = composeRule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
 
     private fun backArrows() =
@@ -53,8 +53,10 @@ class CloseFlowNavTest {
     /** Séance prévue dans une heure, plan enregistré sans horaires : le bloc héros propose « Voir le plan ». */
     private fun plannedWithPlan() = runBlocking {
         val gel = app.container.data.productRepository.products.first().first { it.builtInKey == "generic_gel_25g" }
+        // Ticket 090 : horloge de l'appli fixée à midi du jour.
+        val now = app.container.useClock().millis()
         app.container.data.sessionRepository.create(
-            LiveFixtures.plannedEntity().copy(plannedStartAt = System.currentTimeMillis() + 3_600_000),
+            LiveFixtures.plannedEntity().copy(plannedStartAt = now + 3_600_000),
             items = listOf(PlannedItem(gel, 4.0))
         )
     }
@@ -64,14 +66,14 @@ class CloseFlowNavTest {
         plannedWithPlan()
         composeRule.setContent { FuelTheme { MainScaffold() } }
         val seePlan = hasContentDescription(text(R.string.home_hero_see_plan) + " :", substring = true)
-        waitFor { exists(seePlan) }
+        composeRule.waitFor { exists(seePlan) }
 
         composeRule.onNode(seePlan).performClick()
         val openSchedule = hasText(text(R.string.fueling_open_schedule))
-        waitFor { exists(openSchedule) }
+        composeRule.waitFor { exists(openSchedule) }
         composeRule.onNode(openSchedule).performClick()
         // « Horaires des prises » est aussi le titre de l'écran suivant : on attend que le ravito soit parti.
-        waitFor { !exists(hasText(text(R.string.fueling_title))) }
+        composeRule.waitFor { !exists(hasText(text(R.string.fueling_title))) }
 
         // Horaires calculés à l'ouverture, pas encore enregistrés : la croix demande d'abord (BUG-112, CA3).
         val close = composeRule.onNodeWithContentDescription(text(R.string.navigate_close))
@@ -85,7 +87,7 @@ class CloseFlowNavTest {
         composeRule.onNodeWithText(text(R.string.schedule_unsaved_discard)).performClick()
 
         composeRule.waitForHome()
-        waitFor { backArrows() == 0 }
+        composeRule.waitFor { backArrows() == 0 }
         composeRule.onNode(seePlan).performScrollTo()
         assertFalse(composeRule.activity.isFinishing)
 

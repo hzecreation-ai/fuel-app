@@ -24,6 +24,7 @@ import app.fuel.reminders.LiveSnapshot
 import app.fuel.testing.LiveFixtures
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
 import app.fuel.testing.ownCopiesOfModels
 import java.time.Clock
@@ -39,7 +40,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -129,15 +129,6 @@ class HistoryQaTest {
         db.close()
     }
 
-    private fun waitFor(what: String, condition: () -> Boolean) {
-        repeat(500) {
-            ShadowLooper.idleMainLooper()
-            if (condition()) return
-            Thread.sleep(10)
-        }
-        throw AssertionError("condition jamais remplie : $what")
-    }
-
     private fun intake(
         offsetMin: Int,
         kind: IntakeKind,
@@ -206,7 +197,7 @@ class HistoryQaTest {
         runBlocking { live.stop() }
 
         val vm = history(clockAt(now))
-        waitFor("séance terminée dans l'historique") { vm.ids() == listOf(id) }
+        awaitCondition("séance terminée dans l'historique") { vm.ids() == listOf(id) }
         val record = vm.state.value.records.single()
         assertEquals(RecordKind.DONE, record.kind)
         assertEquals(50.0, record.actualMinutes, 1e-6)
@@ -243,7 +234,7 @@ class HistoryQaTest {
         runBlocking { live.stop() }
 
         val vm = history(clockAt(now))
-        waitFor("séance listée") { vm.ids() == listOf(id) }
+        awaitCondition("séance listée") { vm.ids() == listOf(id) }
         val before = vm.state.value.records.single()
 
         runBlocking {
@@ -256,7 +247,7 @@ class HistoryQaTest {
 
         val record = viewModels.track(SessionRecordViewModel(id, sessions, profile))
         viewModels.launchInBackground { record.state.collect {} }
-        waitFor("fiche") { record.state.value.record != null }
+        awaitCondition("fiche") { record.state.value.record != null }
         val after = record.state.value.record!!
         assertEquals(before.carbs, after.carbs)
         assertEquals(before.water, after.water)
@@ -274,24 +265,24 @@ class HistoryQaTest {
         runBlocking { live.stop() }
         val vm = viewModels.track(SessionRecordViewModel(id, sessions, profile))
         viewModels.launchInBackground { vm.state.collect {} }
-        waitFor("fiche") { vm.state.value.record != null }
+        awaitCondition("fiche") { vm.state.value.record != null }
         val record = vm.state.value.record!!
         assertTrue(record.intakes.all { it.status == IntakeStatus.MISSED })
         assertEquals(0.0, record.carbs.taken, 0.0)
         val mixed = record.intakes[1]
 
         vm.setTaken(mixed.id, true)
-        waitFor("prise mixte « Pris »") { vm.state.value.record!!.water.taken == 150.0 }
+        awaitCondition("prise mixte « Pris »") { vm.state.value.record!!.water.taken == 150.0 }
         assertEquals(30.0, vm.state.value.record!!.carbs.taken, 1e-9)
         assertEquals(200.0, vm.state.value.record!!.sodium.taken, 1e-9)
 
         vm.setTaken(mixed.id, false)
-        waitFor("prise mixte « Pas pris »") { vm.state.value.record!!.intakes[1].status == IntakeStatus.SKIPPED }
+        awaitCondition("prise mixte « Pas pris »") { vm.state.value.record!!.intakes[1].status == IntakeStatus.SKIPPED }
         assertEquals(0.0, vm.state.value.record!!.carbs.taken, 0.0)
         assertEquals(0.0, vm.state.value.record!!.water.taken, 0.0)
 
         vm.markAllTaken()
-        waitFor("tout « Pris »") { vm.state.value.record!!.takenCount == 3 }
+        awaitCondition("tout « Pris »") { vm.state.value.record!!.takenCount == 3 }
         assertEquals(80.0, vm.state.value.record!!.carbs.taken, 1e-9)
         // Durée réelle = durée prévue : toute la boisson prévue est estimée.
         val record2 = vm.state.value.record!!
@@ -319,7 +310,7 @@ class HistoryQaTest {
         runBlocking { live.stop() }
 
         val vm = history(clockAt(now))
-        waitFor("listée") { vm.ids() == listOf(id) }
+        awaitCondition("listée") { vm.ids() == listOf(id) }
         val record = vm.state.value.records.single()
         assertFalse(record.drinkPlanned)
         assertTrue(record.water.byThirst)
@@ -341,16 +332,16 @@ class HistoryQaTest {
         assertEquals(SessionStatus.ABANDONED, runBlocking { sessions.get(id)!!.status })
 
         val vm = history(clockAt(now))
-        waitFor("interrompue listée") { vm.ids() == listOf(id) }
+        awaitCondition("interrompue listée") { vm.ids() == listOf(id) }
         val record = vm.state.value.records.single()
         assertEquals(RecordKind.ABANDONED, record.kind)
         assertTrue(record.correctable)
 
         val fiche = viewModels.track(SessionRecordViewModel(id, sessions, profile))
         viewModels.launchInBackground { fiche.state.collect {} }
-        waitFor("fiche") { fiche.state.value.record != null }
+        awaitCondition("fiche") { fiche.state.value.record != null }
         fiche.markAllTaken()
-        waitFor("tout pris") { fiche.state.value.record!!.takenCount == 3 }
+        awaitCondition("tout pris") { fiche.state.value.record!!.takenCount == 3 }
     }
 
     /**
@@ -382,12 +373,12 @@ class HistoryQaTest {
         }
         // Fin prévue = maintenant exactement : incluse.
         val atEnd = history(clockAt(start + 2 * hour))
-        waitFor("fin prévue atteinte") { !atEnd.state.value.loading }
+        awaitCondition("fin prévue atteinte") { !atEnd.state.value.loading }
         assertEquals(listOf(id), atEnd.ids())
         assertEquals(RecordKind.NOT_STARTED, atEnd.state.value.records.single().kind)
         // 1 ms avant la fin prévue : pas encore dans l'historique.
         val before = history(clockAt(start + 2 * hour - 1))
-        waitFor("chargé") { !before.state.value.loading }
+        awaitCondition("chargé") { !before.state.value.loading }
         assertTrue(before.ids().isEmpty())
     }
 
@@ -405,14 +396,14 @@ class HistoryQaTest {
             )
         }
         val list = history(clockAt(now))
-        waitFor("pas démarrée") { list.state.value.records.singleOrNull()?.kind == RecordKind.NOT_STARTED }
+        awaitCondition("pas démarrée") { list.state.value.records.singleOrNull()?.kind == RecordKind.NOT_STARTED }
         val notStarted = list.state.value.records.single()
         assertEquals(0.0, notStarted.carbs.realized, 0.0)
         assertFalse(notStarted.correctable)
 
         val fiche = viewModels.track(SessionRecordViewModel(id, sessions, profile))
         viewModels.launchInBackground { fiche.state.collect {} }
-        waitFor("fiche") { fiche.state.value.record != null }
+        awaitCondition("fiche") { fiche.state.value.record != null }
         // Pas démarrée : aucune correction possible avant « Enregistrer comme faite ».
         fiche.setTaken(intakes(id).first().id, true)
         fiche.markAllTaken()
@@ -420,18 +411,18 @@ class HistoryQaTest {
         assertTrue(intakes(id).all { it.status == IntakeStatus.PENDING })
 
         fiche.recordAsDone()
-        waitFor("faite") { fiche.state.value.record?.kind == RecordKind.DONE }
+        awaitCondition("faite") { fiche.state.value.record?.kind == RecordKind.DONE }
         val done = fiche.state.value.record!!
         assertEquals(120.0, done.actualMinutes, 1e-9)
         assertEquals(start, done.session.startedAt)
         assertTrue(done.intakes.all { it.status == IntakeStatus.MISSED })
         // Toujours au même rang dans l'historique (départ réel = départ prévu), plus « Pas démarrée ».
-        waitFor("liste à jour") { list.state.value.records.singleOrNull()?.kind == RecordKind.DONE }
+        awaitCondition("liste à jour") { list.state.value.records.singleOrNull()?.kind == RecordKind.DONE }
 
         fiche.setTaken(done.intakes[1].id, true)
-        waitFor("mixte prise") { fiche.state.value.record!!.carbs.taken == 30.0 }
+        awaitCondition("mixte prise") { fiche.state.value.record!!.carbs.taken == 30.0 }
         fiche.markAllTaken()
-        waitFor("tout pris") { fiche.state.value.record!!.carbs.taken == 80.0 }
+        awaitCondition("tout pris") { fiche.state.value.record!!.carbs.taken == 80.0 }
         // Une seconde fois : refusé (déjà faite).
         assertFalse(runBlocking { sessions.recordAsDone(id, UserProfile()) })
     }
@@ -447,18 +438,18 @@ class HistoryQaTest {
         val runAtMidnight = doneAt(firstDay, Sport.RUNNING)
 
         val week = history(clock, period = HistoryPeriod.WEEK)
-        waitFor("7 jours") { !week.state.value.loading && week.ids().isNotEmpty() }
+        awaitCondition("7 jours") { !week.state.value.loading && week.ids().isNotEmpty() }
         assertEquals(setOf(atMidnight, runAtMidnight), week.ids().toSet())
 
         val rideWeek = history(clock, Sport.CYCLING, HistoryPeriod.WEEK)
-        waitFor("vélo 7 jours") { rideWeek.ids() == listOf(atMidnight) }
+        awaitCondition("vélo 7 jours") { rideWeek.ids() == listOf(atMidnight) }
 
         val trailWeek = history(clock, Sport.TRAIL, HistoryPeriod.WEEK)
-        waitFor("trail : vide") { !trailWeek.state.value.loading }
+        awaitCondition("trail : vide") { !trailWeek.state.value.loading }
         assertTrue(trailWeek.ids().isEmpty())
 
         val all = history(clock)
-        waitFor("tout") { all.ids().toSet() == setOf(atMidnight, justBefore, runAtMidnight) }
+        awaitCondition("tout") { all.ids().toSet() == setOf(atMidnight, justBefore, runAtMidnight) }
     }
 
     @Test
@@ -472,7 +463,7 @@ class HistoryQaTest {
         // Dans la semaine à Paris (22/11 16:00), hors semaine à Tokyo.
         doneAt(tokyoMidnight - min, Sport.CYCLING)
         val week = history(clock, period = HistoryPeriod.WEEK)
-        waitFor("semaine à Tokyo") { week.ids() == listOf(inside) }
+        awaitCondition("semaine à Tokyo") { week.ids() == listOf(inside) }
     }
 
     @Test
@@ -505,7 +496,7 @@ class HistoryQaTest {
 
         val fiche = viewModels.track(SessionRecordViewModel(id, sessions, profile))
         viewModels.launchInBackground { fiche.state.collect {} }
-        waitFor("fiche") { fiche.state.value.record != null }
+        awaitCondition("fiche") { fiche.state.value.record != null }
         fiche.setTaken(gel.id, true)
         fiche.markAllTaken()
         fiche.recordAsDone()
@@ -523,7 +514,7 @@ class HistoryQaTest {
         runBlocking { live.resume() }
         runBlocking { live.stop() }
         fiche.setTaken(gel.id, true)
-        waitFor("corrigée après l'arrêt") { intakes(id).first().status == IntakeStatus.TAKEN }
+        awaitCondition("corrigée après l'arrêt") { intakes(id).first().status == IntakeStatus.TAKEN }
     }
 
     /**
@@ -539,16 +530,16 @@ class HistoryQaTest {
         }
         val fiche = viewModels.track(SessionRecordViewModel(id, sessions, profile))
         viewModels.launchInBackground { fiche.state.collect {} }
-        waitFor("pas démarrée") { fiche.state.value.record?.kind == RecordKind.NOT_STARTED }
+        awaitCondition("pas démarrée") { fiche.state.value.record?.kind == RecordKind.NOT_STARTED }
         runBlocking { controller().start(id) }
-        waitFor("démarrée") { fiche.state.value.record?.session?.status == SessionStatus.RUNNING }
+        awaitCondition("démarrée") { fiche.state.value.record?.session?.status == SessionStatus.RUNNING }
         val record = fiche.state.value.record!!
         assertEquals(RecordKind.IN_PROGRESS, record.kind)
         assertFalse(record.deletable)
         assertFalse(record.correctable)
         var result: Boolean? = null
         fiche.delete { result = it }
-        waitFor("réponse de la suppression") { result != null }
+        awaitCondition("réponse de la suppression") { result != null }
         assertEquals(false, result)
         assertNotNull(runBlocking { sessions.get(id) })
     }
@@ -563,12 +554,12 @@ class HistoryQaTest {
             sessions.saveFeedback(app.fuel.data.db.entity.FeedbackEntity(id, 3, 3, 1, createdAt = now))
         }
         val list = history(clockAt(now))
-        waitFor("deux séances") { list.ids() == listOf(id, other) }
+        awaitCondition("deux séances") { list.ids() == listOf(id, other) }
         val fiche = viewModels.track(SessionRecordViewModel(id, sessions, profile))
         var deleted = false
         fiche.delete { deleted = true }
-        waitFor("supprimée") { deleted }
-        waitFor("liste à jour") { list.ids() == listOf(other) }
+        awaitCondition("supprimée") { deleted }
+        awaitCondition("liste à jour") { list.ids() == listOf(other) }
         val feedbackRows = db.openHelper.readableDatabase.query("SELECT COUNT(*) FROM feedback WHERE sessionId = $id")
         feedbackRows.moveToFirst()
         assertEquals(0, feedbackRows.getInt(0))
@@ -582,11 +573,11 @@ class HistoryQaTest {
         val id = doneAt(now - hour, Sport.CYCLING)
         val vm = viewModels.track(FeedbackViewModel(id, sessions, profile, SavedStateHandle(), clockAt(now)))
         viewModels.launchInBackground { vm.state.collect {} }
-        waitFor("chargé") { vm.state.value.record != null }
+        awaitCondition("chargé") { vm.state.value.record != null }
         vm.select(FeedbackScale.EFFORT, 4)
         // « Plus tard » : l'écran sort sans appeler save().
         val list = history(clockAt(now))
-        waitFor("listée") { list.ids() == listOf(id) }
+        awaitCondition("listée") { list.ids() == listOf(id) }
         assertNull(list.state.value.records.single().feedback)
         assertEquals(SessionStatus.DONE, runBlocking { sessions.get(id)!!.status })
     }
@@ -596,7 +587,7 @@ class HistoryQaTest {
         val id = doneAt(now - hour, Sport.CYCLING)
         val savedState = SavedStateHandle()
         val first = viewModels.track(FeedbackViewModel(id, sessions, profile, savedState, clockAt(now)))
-        waitFor("chargé") { savedState.get<Boolean>("feedback.loaded") == true }
+        awaitCondition("chargé") { savedState.get<Boolean>("feedback.loaded") == true }
         first.select(FeedbackScale.FORM, 2)
         first.select(FeedbackScale.EFFORT, 5)
         first.toggle(app.fuel.data.model.Symptom.CRAMPS)
@@ -604,7 +595,7 @@ class HistoryQaTest {
         // Processus tué : nouveau ViewModel sur le même état sauvegardé.
         val restored = viewModels.track(FeedbackViewModel(id, sessions, profile, savedState, clockAt(now)))
         viewModels.launchInBackground { restored.state.collect {} }
-        waitFor("restauré") { restored.state.value.record != null }
+        awaitCondition("restauré") { restored.state.value.record != null }
         assertEquals(2, restored.state.value.form.form)
         assertEquals(5, restored.state.value.form.effort)
         // Ticket 099 : la saisie partielle restaurée peut déjà s'enregistrer.
@@ -612,7 +603,7 @@ class HistoryQaTest {
         restored.select(FeedbackScale.DIGESTION, 4)
         var saved = false
         restored.save { saved = true }
-        waitFor("enregistré") { saved }
+        awaitCondition("enregistré") { saved }
         val feedback = details(id).feedback!!
         assertEquals(2, feedback.form)
         assertEquals(5, feedback.effort)
@@ -625,15 +616,15 @@ class HistoryQaTest {
         val id = doneAt(now - hour, Sport.CYCLING)
         val vm = viewModels.track(FeedbackViewModel(id, sessions, profile, SavedStateHandle(), clockAt(now)))
         viewModels.launchInBackground { vm.state.collect {} }
-        waitFor("chargé") { vm.state.value.record != null }
+        awaitCondition("chargé") { vm.state.value.record != null }
         vm.select(FeedbackScale.EFFORT, 3)
         vm.select(FeedbackScale.FORM, 3)
         vm.select(FeedbackScale.DIGESTION, 3)
         vm.setComment("é".repeat(2_000))
-        waitFor("commentaire coupé") { vm.state.value.form.comment.length == FeedbackForm.COMMENT_MAX_LENGTH }
+        awaitCondition("commentaire coupé") { vm.state.value.form.comment.length == FeedbackForm.COMMENT_MAX_LENGTH }
         var saved = false
         vm.save { saved = true }
-        waitFor("enregistré") { saved }
+        awaitCondition("enregistré") { saved }
         assertEquals(FeedbackForm.COMMENT_MAX_LENGTH, details(id).feedback!!.comment!!.length)
     }
 
@@ -642,16 +633,16 @@ class HistoryQaTest {
         val id = doneAt(now - hour, Sport.CYCLING)
         val vm = viewModels.track(FeedbackViewModel(id, sessions, profile, SavedStateHandle(), clockAt(now)))
         viewModels.launchInBackground { vm.state.collect {} }
-        waitFor("chargé") { vm.state.value.record != null }
+        awaitCondition("chargé") { vm.state.value.record != null }
         vm.select(FeedbackScale.EFFORT, 3)
         vm.select(FeedbackScale.FORM, 3)
         vm.select(FeedbackScale.DIGESTION, 3)
         runBlocking { sessions.delete(id) }
-        waitFor("introuvable") { vm.state.value.notFound }
+        awaitCondition("introuvable") { vm.state.value.notFound }
         // Mineur 6 de la revue : l'écran se ferme au lieu d'un échec silencieux.
         var left = false
         vm.save { left = true }
-        waitFor("écran quitté") { left }
+        awaitCondition("écran quitté") { left }
         assertNull(runBlocking { sessions.getDetails(id) })
     }
 }

@@ -36,6 +36,7 @@ import app.fuel.testing.LiveFixtures
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import java.time.Clock
 import java.time.Instant
@@ -104,7 +105,7 @@ class FeedbackJScreenTest {
         composeRule.setContent {
             FuelTheme { FeedbackRoute(vm, afterSession = afterSession, onExit = onExit) }
         }
-        composeRule.waitUntil(5_000) { vm.state.value.record != null }
+        composeRule.waitFor { vm.state.value.record != null }
     }
 
     private fun dialogButton(id: Int): SemanticsNodeInteraction =
@@ -140,7 +141,7 @@ class FeedbackJScreenTest {
         tap(composeRule.onNodeWithContentDescription(choice(FeedbackScale.DIGESTION, 1)).performScrollTo())
         tap(composeRule.onNodeWithText(text(R.string.feedback_save)).assertIsDisplayed().assertIsEnabled())
 
-        composeRule.waitUntil(5_000) { exits == 1 }
+        composeRule.waitFor { exits == 1 }
         assertEquals(4, taps)
         assertEquals(
             FeedbackEntity(id, effort = 4, form = 3, digestion = 1, symptoms = emptySet(), createdAt = now),
@@ -210,7 +211,7 @@ class FeedbackJScreenTest {
 
         backArrow().performClick()
         dialogButton(R.string.feedback_unsaved_leave).assertHeightIsAtLeast(48.dp).performClick()
-        composeRule.waitUntil(5_000) { exits == 1 }
+        composeRule.waitFor { exits == 1 }
         val details = runBlocking { sessions.getDetails(id)!! }
         assertNull(details.feedback)
         assertEquals(SessionStatus.DONE, details.session.status)
@@ -225,18 +226,18 @@ class FeedbackJScreenTest {
         val vm = viewModel(id)
         var exits = 0
         show(vm, afterSession = false) { exits++ }
-        composeRule.waitUntil(5_000) { vm.state.value.form.effort == 2 }
+        composeRule.waitFor { vm.state.value.form.effort == 2 }
         // Formulaire pré-rempli, rien de changé : sortie directe.
         assertEquals(false, vm.state.value.hasUnsavedChanges)
 
         composeRule.onNodeWithContentDescription(choice(FeedbackScale.EFFORT, 5)).performScrollTo().performClick()
-        composeRule.waitUntil(5_000) { vm.state.value.hasUnsavedChanges }
+        composeRule.waitFor { vm.state.value.hasUnsavedChanges }
         composeRule.waitForIdle()
         systemBack()
         composeRule.onNodeWithText(text(R.string.feedback_unsaved_title)).assertExists()
         assertEquals(0, exits)
         dialogButton(R.string.feedback_unsaved_leave).performClick()
-        composeRule.waitUntil(5_000) { exits == 1 }
+        composeRule.waitFor { exits == 1 }
         assertEquals(saved, runBlocking { sessions.getDetails(id)!!.feedback })
     }
 

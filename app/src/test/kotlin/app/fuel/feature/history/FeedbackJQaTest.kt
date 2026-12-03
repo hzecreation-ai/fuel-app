@@ -44,6 +44,7 @@ import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.WcagContrast
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.waitFor
 import app.fuel.ui.theme.DarkPalette
 import app.fuel.ui.theme.FuelTheme
 import app.fuel.ui.theme.LightPalette
@@ -154,14 +155,14 @@ class FeedbackJQaTest {
         val passedThrough = fallbackBack()
         var exits = 0
         composeRule.setContent { FuelTheme { FeedbackRoute(vm, afterSession = true, onExit = { exits++ }) } }
-        composeRule.waitUntil(5_000) { vm.state.value.record != null }
+        composeRule.waitFor { vm.state.value.record != null }
         systemBack()
         dialogTitle().assertDoesNotExist()
         assertEquals("le retour passe à la navigation", 1, passedThrough())
 
         // Avec une saisie, l'écran le prend et ouvre la boîte ; la navigation ne le voit pas.
         composeRule.onNodeWithContentDescription(choice(FeedbackScale.EFFORT, 3)).performScrollTo().performClick()
-        composeRule.waitUntil(5_000) { vm.state.value.hasUnsavedChanges }
+        composeRule.waitFor { vm.state.value.hasUnsavedChanges }
         composeRule.waitForIdle()
         systemBack()
         dialogTitle().assertExists()
@@ -187,7 +188,7 @@ class FeedbackJQaTest {
         val vm = viewModel(id)
         var exits = 0
         composeRule.setContent { FuelTheme { FeedbackRoute(vm, afterSession = false, onExit = { exits++ }) } }
-        composeRule.waitUntil(5_000) { vm.state.value.form.effort == 2 && vm.state.value.record != null }
+        composeRule.waitFor { vm.state.value.form.effort == 2 && vm.state.value.record != null }
         composeRule.waitForIdle()
 
         // Pré-rempli, rien de changé : « Quitter » sort directement.
@@ -201,7 +202,7 @@ class FeedbackJQaTest {
 
         // Un symptôme coché : « Quitter » ⇒ boîte ; « Annuler » de la boîte garde ; son « Quitter » n'écrit rien.
         composeRule.onNodeWithText(text(Symptom.CRAMPS.labelRes())).performScrollTo().performClick()
-        composeRule.waitUntil(5_000) { vm.state.value.hasUnsavedChanges }
+        composeRule.waitFor { vm.state.value.hasUnsavedChanges }
         composeRule.onNodeWithText(text(R.string.feedback_cancel)).performClick()
         dialogTitle().assertExists()
         dialogButton(R.string.feedback_unsaved_stay).performClick()
@@ -212,7 +213,7 @@ class FeedbackJQaTest {
 
         composeRule.onNodeWithText(text(R.string.feedback_cancel)).performClick()
         dialogButton(R.string.feedback_unsaved_leave).performClick()
-        composeRule.waitUntil(5_000) { exits == 2 }
+        composeRule.waitFor { exits == 2 }
         assertEquals(saved, runBlocking { sessions.getDetails(id)!!.feedback })
     }
 
@@ -221,9 +222,9 @@ class FeedbackJQaTest {
         val vm = viewModel(doneSession())
         var exits = 0
         composeRule.setContent { FuelTheme { FeedbackRoute(vm, afterSession = true, onExit = { exits++ }) } }
-        composeRule.waitUntil(5_000) { vm.state.value.record != null }
+        composeRule.waitFor { vm.state.value.record != null }
         composeRule.runOnUiThread { vm.setComment("Barre lourde") }
-        composeRule.waitUntil(5_000) { vm.state.value.hasUnsavedChanges }
+        composeRule.waitFor { vm.state.value.hasUnsavedChanges }
         composeRule.onNodeWithText(text(R.string.feedback_later)).performClick()
         dialogTitle().assertExists()
         assertEquals(0, exits)
@@ -235,7 +236,7 @@ class FeedbackJQaTest {
     fun `the dialog has the exact BUG-112 texts and two 48 dp buttons`() {
         val vm = viewModel(doneSession())
         composeRule.setContent { FuelTheme { FeedbackRoute(vm, afterSession = true, onExit = {}) } }
-        composeRule.waitUntil(5_000) { vm.state.value.record != null }
+        composeRule.waitFor { vm.state.value.record != null }
         composeRule.onNodeWithContentDescription(choice(FeedbackScale.FORM, 2)).performScrollTo().performClick()
         composeRule.onNodeWithText(text(R.string.feedback_later)).performClick()
 
@@ -272,7 +273,7 @@ class FeedbackJQaTest {
         var exits = 0
         val tester = StateRestorationTester(composeRule)
         tester.setContent { FuelTheme { FeedbackRoute(vm, afterSession = true, onExit = { exits++ }) } }
-        composeRule.waitUntil(5_000) { vm.state.value.record != null }
+        composeRule.waitFor { vm.state.value.record != null }
         composeRule.onNodeWithContentDescription(choice(FeedbackScale.DIGESTION, 3)).performScrollTo().performClick()
         composeRule.onNodeWithText(text(R.string.feedback_later)).performClick()
         dialogTitle().assertExists()
@@ -281,7 +282,7 @@ class FeedbackJQaTest {
         val restored = SavedStateHandle(handle.keys().associateWith { handle.get<Any?>(it) })
         vm = viewModel(id, restored)
         tester.emulateSavedInstanceStateRestore()
-        composeRule.waitUntil(5_000) { vm.state.value.record != null }
+        composeRule.waitFor { vm.state.value.record != null }
         composeRule.waitForIdle()
 
         dialogTitle().assertExists()
@@ -366,7 +367,7 @@ class FeedbackJQaTest {
     fun `at 200 percent the dialog keeps every word whole`() {
         val vm = viewModel(doneSession())
         composeRule.setContent { FuelTheme { FeedbackRoute(vm, afterSession = true, onExit = {}) } }
-        composeRule.waitUntil(5_000) { vm.state.value.record != null }
+        composeRule.waitFor { vm.state.value.record != null }
         composeRule.onNodeWithContentDescription(choice(FeedbackScale.FORM, 2)).performScrollTo().performClick()
         composeRule.onNodeWithText(text(R.string.feedback_later)).performClick()
         dialogTitle().assertExists()

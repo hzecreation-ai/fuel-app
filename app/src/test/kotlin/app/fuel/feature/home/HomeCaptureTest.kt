@@ -18,6 +18,7 @@ import app.fuel.network.intervals.MissingField
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import java.io.File
 import java.time.Clock
@@ -164,7 +165,7 @@ class HomeCaptureTest {
         save("022-accueil-clair.png")
 
         showResult.value = true
-        composeRule.waitUntil(5_000) { vm.state.value.calculation != null }
+        composeRule.waitFor { vm.state.value.calculation != null }
         save("022-resultat-intervals.png")
     }
 }

@@ -37,6 +37,7 @@ import app.fuel.feature.session.toSessionEntity
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.ownCopiesOfModels
+import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -112,7 +113,7 @@ class FuelingJQaTest {
                 FuelTheme { FuelingRoute(viewModel, onExit = { exited++ }) }
             }
         }
-        composeRule.waitUntil(5_000) {
+        composeRule.waitFor {
             viewModel.state.value.evaluation != null && viewModel.state.value.ownProducts.size >= 5
         }
     }
@@ -128,7 +129,7 @@ class FuelingJQaTest {
             viewModel.addProduct(bar)
             viewModel.addProduct(gel)
         }
-        composeRule.waitUntil(5_000) { viewModel.state.value.lines.size == 3 }
+        composeRule.waitFor { viewModel.state.value.lines.size == 3 }
         composeRule.waitForIdle()
     }
 

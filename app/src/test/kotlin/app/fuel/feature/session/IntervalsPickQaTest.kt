@@ -26,8 +26,10 @@ import app.fuel.repository.UpcomingError
 import app.fuel.repository.UpcomingWorkoutsRepository
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
 import app.fuel.testing.openIntervalsList
+import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import java.time.Clock
 import java.time.Instant
@@ -128,10 +130,7 @@ class IntervalsPickQaTest {
         vm.pickWorkout(workout)
         vm.calculate()
         vm.save()
-        repeat(200) {
-            if (!vm.state.value.saving && vm.state.value.savedRecord != null) return@repeat
-            Thread.sleep(10)
-        }
+        awaitCondition("séance enregistrée") { !vm.state.value.saving && vm.state.value.savedRecord != null }
         return requireNotNull(vm.state.value.savedRecord).id
     }
 
@@ -169,7 +168,7 @@ class IntervalsPickQaTest {
         // Enregistrée ailleurs (accueil, autre parcours) : la base est observée, la pastille suit.
         val savedId = saveFromList(ride)
 
-        composeRule.waitUntil(5_000) { tile.description().endsWith(text(R.string.upcoming_card_saved)) }
+        composeRule.waitFor { tile.description().endsWith(text(R.string.upcoming_card_saved)) }
         assertEquals(savedId, vm.upcoming.value.items.single { it.workout.id == ride.id }.savedSessionId)
     }
 

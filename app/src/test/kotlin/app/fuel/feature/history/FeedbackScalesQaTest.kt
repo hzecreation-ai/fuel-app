@@ -24,6 +24,7 @@ import app.fuel.testing.LiveFixtures
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import java.time.Clock
 import java.time.Instant
@@ -92,7 +93,7 @@ class FeedbackScalesQaTest {
         composeRule.setContent {
             FuelTheme { FeedbackRoute(vm, afterSession = afterSession, onExit = onExit) }
         }
-        composeRule.waitUntil(5_000) { vm.state.value.record != null }
+        composeRule.waitFor { vm.state.value.record != null }
     }
 
     @Test
@@ -107,7 +108,7 @@ class FeedbackScalesQaTest {
         composeRule.onNodeWithContentDescription(choice(FeedbackScale.DIGESTION, 2)).performScrollTo().performClick()
         composeRule.onNodeWithText(text(R.string.feedback_save)).assertIsEnabled().performClick()
 
-        composeRule.waitUntil(5_000) { exits == 1 }
+        composeRule.waitFor { exits == 1 }
         val saved = runBlocking { sessions.getDetails(id)!!.feedback!! }
         assertEquals(
             FeedbackEntity(id, effort = 5, form = 1, digestion = 2, symptoms = emptySet(), createdAt = now),
@@ -126,7 +127,7 @@ class FeedbackScalesQaTest {
             .performClick()
         // BUG-112 : une réponse a été donnée, « Plus tard » demande confirmation avant de la jeter.
         composeRule.onNodeWithText(text(R.string.feedback_unsaved_leave)).performClick()
-        composeRule.waitUntil(5_000) { exits == 1 }
+        composeRule.waitFor { exits == 1 }
         val details = runBlocking { sessions.getDetails(id)!! }
         assertNull("« Plus tard » n'enregistre rien", details.feedback)
         assertEquals(SessionStatus.DONE, details.session.status)
@@ -150,7 +151,7 @@ class FeedbackScalesQaTest {
         val savedState = SavedStateHandle()
         val first = viewModel(id, savedState)
         viewModels.launchInBackground { first.state.collect {} }
-        composeRule.waitUntil(5_000) { first.state.value.form.legacyDigestiveComfort == 2 }
+        composeRule.waitFor { first.state.value.form.legacyDigestiveComfort == 2 }
         assertEquals(
             FeedbackForm(form = 4, legacyDigestiveComfort = 2, symptoms = setOf(Symptom.NAUSEA), comment = "Ancien"),
             first.state.value.form
@@ -184,7 +185,7 @@ class FeedbackScalesQaTest {
         composeRule.onNodeWithText(text(R.string.feedback_legacy_comfort, text(R.string.comfort_2)))
             .assertDoesNotExist()
         composeRule.onNodeWithText(text(R.string.feedback_save)).performClick()
-        composeRule.waitUntil(5_000) { exits == 1 }
+        composeRule.waitFor { exits == 1 }
 
         assertEquals(
             FeedbackEntity(
@@ -219,7 +220,7 @@ class FeedbackScalesQaTest {
         composeRule.onNodeWithContentDescription(choice(FeedbackScale.FORM, 3)).performScrollTo().performClick()
         composeRule.onNodeWithContentDescription(choice(FeedbackScale.DIGESTION, 3)).performScrollTo().performClick()
         composeRule.onNodeWithText(text(R.string.feedback_save)).assertIsEnabled().performClick()
-        composeRule.waitUntil(5_000) { exits == 1 }
+        composeRule.waitFor { exits == 1 }
         assertEquals(3, runBlocking { sessions.getDetails(id)!!.feedback!!.digestion })
     }
 }

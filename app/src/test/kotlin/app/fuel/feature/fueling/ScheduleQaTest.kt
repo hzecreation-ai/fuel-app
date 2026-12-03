@@ -22,11 +22,11 @@ import app.fuel.feature.session.SessionRequest
 import app.fuel.feature.session.toSessionEntity
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.assertHoldsFor
+import app.fuel.testing.awaitValue
 import app.fuel.testing.inMemoryProfileRepository
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -83,27 +83,16 @@ class ScheduleQaTest {
         db.close()
     }
 
-    private fun <T : Any> await(block: () -> T?): T = runBlocking {
-        withTimeout(5_000) {
-            var value = block()
-            while (value == null) {
-                delay(10)
-                value = block()
-            }
-            value
-        }
-    }
-
     private fun viewModel(handle: SavedStateHandle = SavedStateHandle(), id: Long = sessionId) =
         viewModels.track(ScheduleViewModel(id, sessions, profiles, handle))
 
-    private fun ready(vm: ScheduleViewModel): ScheduleUiState = await { vm.state.value.takeIf { !it.loading } }
+    private fun ready(vm: ScheduleViewModel): ScheduleUiState = awaitValue { vm.state.value.takeIf { !it.loading } }
 
     private fun rows(): List<ScheduledIntakeEntity> = runBlocking { sessions.getDetails(sessionId)!!.orderedIntakes() }
 
     private fun saveAndWait(vm: ScheduleViewModel) {
         vm.save()
-        await { vm.state.value.takeIf { !it.saving && it.message != null } }
+        awaitValue { vm.state.value.takeIf { !it.saving && it.message != null } }
         assertEquals(ScheduleMessage.SAVED, vm.state.value.message)
         vm.onMessageShown()
     }
@@ -159,7 +148,7 @@ class ScheduleQaTest {
         ready(vm)
         saveAndWait(vm)
         // BUG-036 : « enregistré » est écrit dans le handle juste après la mise à jour de l'état (fil de Room).
-        await { handle.get<Boolean>("schedule_dirty")?.takeIf { !it } }
+        awaitValue { handle.get<Boolean>("schedule_dirty")?.takeIf { !it } }
         val restored = SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })
         val state = ready(viewModel(restored))
         assertFalse(state.dirty)
@@ -226,7 +215,9 @@ class ScheduleQaTest {
         ready(vm)
         vm.setIntervalText("200")
         vm.saveIntervalAsDefault()
-        runBlocking { delay(200) }
+        assertHoldsFor("intervalle hors bornes non enregistré", durationMillis = 200) {
+            profiles.current().reminderIntervalMin == 20
+        }
         assertEquals(20, runBlocking { profiles.current().reminderIntervalMin })
         // Séance suivante : un échéancier doit être proposé.
         val next = runBlocking {

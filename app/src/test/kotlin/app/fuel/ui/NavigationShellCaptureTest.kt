@@ -11,7 +11,6 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
@@ -26,6 +25,9 @@ import app.fuel.data.repository.PlannedItem
 import app.fuel.feature.products.PRODUCT_LIST_TAG
 import app.fuel.testing.LiveFixtures
 import app.fuel.testing.resetProductionProfile
+import app.fuel.testing.useClock
+import app.fuel.testing.waitFor
+import app.fuel.testing.waitForText
 import app.fuel.ui.theme.FuelTheme
 import java.io.File
 import kotlinx.coroutines.flow.first
@@ -84,10 +86,6 @@ class NavigationShellCaptureTest {
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    private fun waitForText(value: String) = composeRule.waitUntil(timeoutMillis = 10_000) {
-        composeRule.onAllNodesWithText(value, substring = true).fetchSemanticsNodes().isNotEmpty()
-    }
-
     private fun open(label: String) {
         composeRule.onAllNodes(hasText(label) and hasClickAction()).onFirst()
             .also { runCatching { it.performScrollTo() } }
@@ -99,7 +97,8 @@ class NavigationShellCaptureTest {
     private fun seed() = runBlocking {
         val sessions = app.container.data.sessionRepository
         val gel = app.container.data.productRepository.products.first().first { it.builtInKey == "generic_gel_25g" }
-        val now = System.currentTimeMillis()
+        // Ticket 090 : horloge de l'appli fixée à midi du jour (aucune séance ne change de jour vers minuit).
+        val now = app.container.useClock().millis()
         sessions.create(
             LiveFixtures.plannedEntity().copy(plannedStartAt = now + 3_600_000),
             items = listOf(PlannedItem(gel, 4.0)),
@@ -128,27 +127,27 @@ class NavigationShellCaptureTest {
             }
         }
         val play = hasContentDescription(text(R.string.schedule_start) + " :", substring = true)
-        composeRule.waitUntil(timeoutMillis = 10_000) {
+        composeRule.waitFor {
             composeRule.onAllNodes(play).fetchSemanticsNodes().isNotEmpty()
         }
         save("$variant-accueil")
 
         open(text(R.string.tab_history))
-        waitForText(text(R.string.history_item_no_feedback))
+        composeRule.waitForText(text(R.string.history_item_no_feedback), substring = true)
         save("$variant-historique")
 
         open(text(R.string.tab_products))
-        waitForText(text(R.string.products_intro))
+        composeRule.waitForText(text(R.string.products_intro), substring = true)
         save("$variant-produits")
         repeat(SWIPES) { composeRule.onNodeWithTag(PRODUCT_LIST_TAG).performTouchInput { swipeUp() } }
         save("$variant-produits-fin")
 
         open(text(R.string.tab_settings))
-        waitForText(text(R.string.settings_about))
+        composeRule.waitForText(text(R.string.settings_about), substring = true)
         save("$variant-reglages")
 
         open(text(R.string.settings_about))
-        waitForText(text(R.string.about_disclaimer_title))
+        composeRule.waitForText(text(R.string.about_disclaimer_title), substring = true)
         save("$variant-sous-ecran")
     }
 

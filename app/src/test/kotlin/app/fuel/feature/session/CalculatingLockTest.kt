@@ -16,6 +16,8 @@ import app.fuel.network.weather.WeatherForecast
 import app.fuel.network.weather.WeatherProvider
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.assertHoldsFor
+import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
 import java.time.Clock
 import java.time.Duration
@@ -123,14 +125,6 @@ class CalculatingLockTest {
             )
         )
 
-    private fun waitFor(condition: () -> Boolean) {
-        repeat(500) {
-            if (condition()) return
-            Thread.sleep(10)
-        }
-        error("condition non atteinte")
-    }
-
     private fun NewSessionViewModel.form() = requireNotNull(state.value.form)
 
     private fun NewSessionViewModel.fill() = edit {
@@ -168,7 +162,7 @@ class CalculatingLockTest {
         assertEquals(WeatherFetch.Loading, vm.state.value.weather)
 
         gate.complete(Unit)
-        waitFor { vm.state.value.step == SessionStep.RESULT }
+        awaitCondition { vm.state.value.step == SessionStep.RESULT }
 
         assertFalse("écran débloqué à la fin (CA3)", vm.state.value.calculating)
         assertEquals(26.0, requireNotNull(vm.state.value.calculation).request.temperatureCelsius!!, 1e-9)
@@ -193,7 +187,7 @@ class CalculatingLockTest {
         assertFalse(vm.state.value.intervals.listOpen)
 
         gate.complete(Unit)
-        waitFor { vm.state.value.step == SessionStep.RESULT }
+        awaitCondition { vm.state.value.step == SessionStep.RESULT }
         assertEquals("un seul calcul, une seule requête", calls, weather.calls.size)
         assertEquals(150.0, requireNotNull(vm.state.value.calculation).durationMinutes, 1e-9)
         assertEquals(Sport.CYCLING, vm.form().sport)
@@ -209,7 +203,9 @@ class CalculatingLockTest {
         assertFalse(vm.state.value.calculating)
 
         gate.complete(Unit)
-        Thread.sleep(100)
+        assertHoldsFor("aucun résultat après l'annulation") {
+            vm.state.value.step == SessionStep.FORM && vm.state.value.calculation == null
+        }
 
         assertEquals("aucun résultat après l'annulation", SessionStep.FORM, vm.state.value.step)
         assertNull(vm.state.value.calculation)
@@ -230,7 +226,7 @@ class CalculatingLockTest {
         assertTrue(vm.state.value.calculating)
 
         gate.complete(Unit)
-        waitFor { !vm.state.value.calculating }
+        awaitCondition { !vm.state.value.calculating }
 
         // CA3 : calcul fait avec les valeurs du formulaire, échec météo signalé.
         assertEquals(SessionStep.RESULT, vm.state.value.step)
@@ -251,7 +247,7 @@ class CalculatingLockTest {
         val focusBefore = vm.state.value.errorFocusRequest
 
         gate.complete(Unit)
-        waitFor { !vm.state.value.calculating }
+        awaitCondition { !vm.state.value.calculating }
 
         assertEquals(SessionStep.FORM, vm.state.value.step)
         assertTrue(vm.state.value.showErrors)
@@ -276,7 +272,7 @@ class CalculatingLockTest {
         assertEquals(SessionStep.FORM, restored.state.value.step)
         assertEquals("14:00", restored.form().startTimeText)
         restored.calculate()
-        waitFor { restored.state.value.step == SessionStep.RESULT }
+        awaitCondition { restored.state.value.step == SessionStep.RESULT }
         assertFalse(restored.state.value.calculating)
     }
 
@@ -286,11 +282,11 @@ class CalculatingLockTest {
         creation.fill()
         creation.calculate()
         creation.save()
-        waitFor { creation.state.value.saveStatus == SaveStatus.SAVED }
+        awaitCondition { creation.state.value.saveStatus == SaveStatus.SAVED }
         val id = requireNotNull(creation.state.value.savedRecord).id
 
         val vm = viewModel(editSessionId = id)
-        waitFor { vm.state.value.form != null }
+        awaitCondition { vm.state.value.form != null }
         assertTrue(vm.state.value.edit.editing)
         val gate = CompletableDeferred<Unit>()
         weather.gate = gate
@@ -302,7 +298,7 @@ class CalculatingLockTest {
         assertFalse("suppression impossible pendant le calcul", vm.state.value.edit.confirmDelete)
 
         gate.complete(Unit)
-        waitFor { vm.state.value.step == SessionStep.RESULT }
+        awaitCondition { vm.state.value.step == SessionStep.RESULT }
         assertFalse(vm.state.value.calculating)
         assertEquals(21.0, requireNotNull(vm.state.value.calculation).request.temperatureCelsius!!, 1e-9)
     }

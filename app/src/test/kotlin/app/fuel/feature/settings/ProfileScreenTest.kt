@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import app.fuel.R
 import app.fuel.engine.Sport
 import app.fuel.feature.profile.ProfileForm
+import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -76,7 +77,7 @@ class ProfileScreenTest {
                 )
             }
         }
-        composeRule.waitUntil(5_000) {
+        composeRule.waitFor {
             composeRule.onAllNodesWithText(text(R.string.profile_saved)).fetchSemanticsNodes().isNotEmpty()
         }
         assertEquals(false, state.saved)

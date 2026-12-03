@@ -3345,3 +3345,35 @@ Revue + QA du 03/12/2026, tête `a721f56` de `feature/093-seances-a-venir-concur
 - Déconnexion puis reconnexion Intervals.icu pendant un chargement (réseau lent) ; « Supprimer toutes mes données » avec Intervals.icu connecté.
 
 Suite complète : `spotlessApply`, puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` verte (app 1977 tests, 0 échec, 150 ignorés = captures ; data 172 ; network 99 ; engine 472).
+## 88. Tests : attente commune, horloges fixes, garde-fou (090) et test de performance de la proposition en CI (BUG-176) — revue et QA
+
+Revue + QA du 03/12/2026, tête `4c01541` de `feature/090-tests-stables`. Aucun code de production modifié (vérifié : le diff ne touche que `*/src/test`, `docs/`).
+
+| # | Cas | Test / méthode | Résultat |
+|---|---|---|---|
+| Q-090-1 | Aucun test retiré : `@Test` 2 705 → 2 708 (+3 du garde-fou) ; assertions 10 902 → 10 914 ; seules 6 lignes d'assertion supprimées, toutes remplacées à l'identique ou par plus strict | décompte `git grep` sur `origin/develop` et la branche | OK |
+| Q-090-2 | `Thread.sleep(100)` + assertion devenus `assertHoldsFor` (`CalculatingQaTest` ×2, `HomePlanViewModelQaTest` 200 ms) : même fenêtre, condition vérifiée à chaque milliseconde **et** fil principal de Robolectric avancé entre deux essais (avant : vérifiée une fois à la fin, fil bloqué) ⇒ plus strict | lecture | OK |
+| Q-090-3 | `ProductDuplicateNavigationTest` : 10 images + 50 ms devenus « une seule copie » vérifiée image par image pendant 50 ms (plus d'images avancées qu'avant) | lecture | OK |
+| Q-090-4 | Boucles `repeat(200)` silencieuses (`IntervalsPick*`, `NewSessionViewModelTest`) et `awaitOnMainLooper` sans délai (boucle infinie possible) : échouent maintenant avec un message après 10 s | lecture | OK |
+| Q-090-5 | Échantillon de 30 fichiers relus (fueling, history, home, products, session, settings, ui) : seules l'attente et la source de l'horloge changent ; intentions et valeurs attendues conservées | lecture du diff | OK |
+| Q-090-6 | `Waits.kt` : pas de 1 ms (`LockSupport.parkNanos`), délai unique 10 s, message nommé ; `between` par défaut n'avance le fil principal que si le test est dessus ; `assertHoldsFor` vérifie avant de sortir. Pas de charge CPU notable (suite `:app` en 58 s de mur) | lecture, mesures | OK |
+| Q-090-7 | `useClock` / `replaceLazy` : conteneur recréé à chaque test (Robolectric recrée l'`Application`), donc aucune fuite d'horloge entre tests ; appelés avant le premier écran | lecture de `FuelApplication`, des 10 appels | OK |
+| Q-090-8 | Garde-fou : `Thread.sleep(1)`, `System.currentTimeMillis()`, `LocalDate.now()` ajoutés temporairement dans `FeedbackJScreenTest` ⇒ échec avec fichier et ligne | mutation temporaire | OK |
+| Q-090-9 | Garde-fou, trous trouvés : `runBlocking { delay(200) }` puis assertion (3 tests : `ScheduleQaTest`, `LiveSessionViewModelTest`, `ProductStockReminderQaTest`), `TimeUnit.X.sleep`, copie locale en fonction d'extension (`fun ComposeTestRule.waitForText(`) passaient. **Corrigé en QA** : les 3 tests passent à `assertHoldsFor` (vérifié par mutation : « un seul produit : condition fausse avant 200 ms ») ; deux règles ajoutées au garde-fou (exemples fautifs 9 → 13, `Waits.kt` seul fichier autorisé à définir les attentes) | `TestClockGuardTest` | OK après correction |
+| Q-090-10 | Exception `noonToday()` : justifiée tant que `HistoryViewModel`, `NewSessionViewModel`, `IntervalsPick`, `IntervalsSettings`, `ReminderScheduler`, `ReplanViewModel`, `SessionReplanner` lisent l'horloge système ; limitée au seul fichier `TestClocks.kt` (vérifié par l'exemple du test) | lecture, `TestClockGuardTest` | OK |
+| Q-090-11 | Stabilité : `:app:testDebugUnitTest --rerun` 4 fois (dont une après midi ; 1 964 tests, 0 échec, 150 ignorés) ; `FeedbackJScreenTest` 10 fois (8/8 à chaque fois) | Gradle | OK |
+| Q-176-1 | Local (`CI` absente) : rapport 0,44 à 0,47 (≈ 14 ms contre ≈ 31 ms) sur 3 passages ; seuil absolu ramené à 1 ms par mutation ⇒ échec en local, succès avec `CI=true` (le seuil absolu est bien vérifié hors CI seulement) | mutation temporaire | OK |
+| Q-176-2 | `CI=true` : sortie « CI : seuil absolu non vérifié » ; rapport toujours contrôlé (rapport max ramené à 0,2 par mutation ⇒ échec avec `CI=true`) ; la variable passe bien du client Gradle au JVM de test | mutation temporaire | OK |
+| Q-176-3 | Sous charge (8 boucles CPU en parallèle), `CI=true`, 4 passages : médianes 15 à 16,5 ms contre 34 à 35 ms, rapport 0,44 à 0,47 : stable | Gradle | OK |
+
+### 88.1 Points tranchés
+- Rapport ≤ 1,0 : marge d'environ 2,2 ; détecte une régression d'algorithme (plan recalculé en boucle), pas un ralentissement de 30 à 50 %. Choix raisonnable pour une CI partagée ; le seuil absolu de 100 ms reste vérifié en local.
+- Les autres mesures de durée (`GaugeRecalculationPerformanceTest`, `PlanComposerTest`, `PlanComposerQaTest`, `IntakeSchedulerQaTest`, `FuelingRecalculationPerformanceTest`) gardent un seuil absolu : risque CI identique, à traiter de la même façon au premier échec (écrit dans BUG-176).
+- Imports devenus inutiles après le retrait des attentes locales (`delay`, `withTimeout`, `ShadowLooper`, `onAllNodesWithText`…) : retirés en QA dans les fichiers non partagés avec 083 / 093 ; laissés dans `UpcomingQaTest`, `UpcomingWorkoutsTest`, `HomeAgendaQaTest`, `HomeMonthLoadingTest`, `HomePlanViewModelQaTest` et `feature/session/` pour ne pas ajouter de conflits.
+- Heuristique du garde-fou : `X.now(arg)` passe si l'argument contient « clock » (un `ZoneId` nommé `clockZone` passerait) ; `Date()`, `Calendar.getInstance()` non détectés. Aucun cas présent dans les sources ; acceptable.
+
+### 88.2 Non vérifié, à suivre
+- Parcours `MainScaffold` à heure fixe « midi du jour » alors que l'historique, la nouvelle séance et les rappels lisent l'heure réelle : selon l'heure du passage, une séance « à midi + 1 h » est passée ou future pour ces écrans. Essayé autour de midi : les 10 classes `MainScaffold` (+ `HistoryQaTest`, `ReminderSchedulerTest`) relancées 19 fois entre 11 h 55 et 12 h 02 (séance « midi + 1 min » d'abord future puis passée pour l'heure réelle), puis suite `:app` complète à 12 h 02 : tout vert. Non essayé après 13 h (séances « midi + 1 h » passées) ni vers minuit (impossible de déplacer l'horloge système). Le ticket séparé proposé par le développeur (horloge d'`AppContainer` pour ces composants) supprimerait ce reste.
+- Rien à vérifier sur le téléphone (tests seulement).
+
+Suite complète : `spotlessApply`, puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug --rerun` verte (app 1 964 tests, 0 échec, 150 ignorés = captures ; data 172 ; network 99 ; engine 472).

@@ -24,11 +24,10 @@ import app.fuel.feature.session.SessionRequest
 import app.fuel.feature.session.toSessionEntity
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.awaitValue
 import app.fuel.testing.ownCopiesOfModels
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -74,17 +73,6 @@ class FuelingQaTest {
         db.close()
     }
 
-    private fun <T : Any> await(block: () -> T?): T = runBlocking {
-        withTimeout(5_000) {
-            var value = block()
-            while (value == null) {
-                delay(10)
-                value = block()
-            }
-            value
-        }
-    }
-
     private fun entityOf(request: SessionRequest): SessionEntity {
         val calculation = (SessionCalculator().calculate(request) as SessionOutcome.Success).calculation
         return calculation.toSessionEntity(0L, WeatherSource.MANUAL)
@@ -94,7 +82,7 @@ class FuelingQaTest {
         viewModels.track(FuelingViewModel(sessionId, sessions, products, templates, SavedStateHandle()))
 
     private fun ready(vm: FuelingViewModel): FuelingUiState =
-        await { vm.state.value.takeIf { !it.loading && it.evaluation != null && it.library.isNotEmpty() } }
+        awaitValue { vm.state.value.takeIf { !it.loading && it.evaluation != null && it.library.isNotEmpty() } }
 
     /** Produit de l'utilisateur copié du modèle [key] (ticket 029 : un modèle ne va pas dans un plan). */
     private fun product(key: String): ProductEntity = ownModels.getValue(key)
@@ -146,7 +134,7 @@ class FuelingQaTest {
         val vm = viewModel(id)
         ready(vm)
         runBlocking { products.setFavorite(product(BuiltInProducts.KEY_BAR_40G).id, true) }
-        await { vm.state.value.takeIf { s -> s.library.any { it.isFavorite } } }
+        awaitValue { vm.state.value.takeIf { s -> s.library.any { it.isFavorite } } }
         vm.propose()
         val state = vm.state.value
         assertNull(state.targets!!.hydration)
@@ -175,7 +163,7 @@ class FuelingQaTest {
         val vm = viewModel(id)
         ready(vm)
         runBlocking { products.setFavorite(product(BuiltInProducts.KEY_BAR_40G).id, true) }
-        await { vm.state.value.takeIf { s -> s.library.any { it.isFavorite } } }
+        awaitValue { vm.state.value.takeIf { s -> s.library.any { it.isFavorite } } }
         vm.propose()
         val state = vm.state.value
         val evaluation = state.evaluation!!
@@ -216,17 +204,17 @@ class FuelingQaTest {
         val own = runBlocking {
             products.add(ProductEntity(name = "Barre QA", type = ProductType.BAR, carbsG = 30.0))
         }
-        val bar = await { vm.state.value.library.firstOrNull { it.id == own } }
+        val bar = awaitValue { vm.state.value.library.firstOrNull { it.id == own } }
         repeat(2) { vm.addProduct(gel) }
         vm.addProduct(bar)
         vm.saveTemplate("QA 2 h")
-        val template = await { vm.state.value.templates.firstOrNull() }
+        val template = awaitValue { vm.state.value.templates.firstOrNull() }
         assertEquals(Sport.CYCLING, template.template.sport)
         assertEquals(120, template.template.durationMin)
         assertEquals(2, template.items.size)
 
         runBlocking { products.delete(own) }
-        await { vm.state.value.takeIf { s -> s.library.none { it.id == own } } }
+        awaitValue { vm.state.value.takeIf { s -> s.library.none { it.id == own } } }
         vm.applyTemplate(template)
         assertEquals(listOf(PlanItem.keyOf(gel) to 2.0), vm.state.value.lines.map { it.key to it.quantity })
         assertNotNull(vm.state.value.evaluation)

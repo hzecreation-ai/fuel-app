@@ -15,6 +15,7 @@ import app.fuel.engine.Sport
 import app.fuel.testing.LiveFixtures
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
 import java.time.Clock
 import java.time.Instant
@@ -63,15 +64,6 @@ class HistoryViewModelTest {
         db.close()
     }
 
-    private fun waitFor(what: String, condition: () -> Boolean) {
-        repeat(500) {
-            ShadowLooper.idleMainLooper()
-            if (condition()) return
-            Thread.sleep(10)
-        }
-        throw AssertionError("condition jamais remplie : $what")
-    }
-
     private fun create(
         status: SessionStatus,
         daysAgo: Int,
@@ -102,12 +94,12 @@ class HistoryViewModelTest {
         val vm = viewModels.track(HistoryViewModel(sessions, profile, savedState, clock))
         viewModels.launchInBackground { vm.state.collect {} }
 
-        waitFor("liste complète") { vm.state.value.records.map { it.session.id } == listOf(ride, run, oldRide) }
+        awaitCondition("liste complète") { vm.state.value.records.map { it.session.id } == listOf(ride, run, oldRide) }
 
         vm.selectSport(Sport.CYCLING)
-        waitFor("vélo seul") { vm.state.value.records.map { it.session.id } == listOf(ride, oldRide) }
+        awaitCondition("vélo seul") { vm.state.value.records.map { it.session.id } == listOf(ride, oldRide) }
         vm.selectPeriod(HistoryPeriod.WEEK)
-        waitFor("vélo, 7 jours") { vm.state.value.records.map { it.session.id } == listOf(ride) }
+        awaitCondition("vélo, 7 jours") { vm.state.value.records.map { it.session.id } == listOf(ride) }
 
         val restored = viewModels.track(HistoryViewModel(sessions, profile, savedState, clock))
         assertEquals(HistoryFilters(Sport.CYCLING, HistoryPeriod.WEEK), restored.state.value.filters)
@@ -122,18 +114,18 @@ class HistoryViewModelTest {
         )
         val vm = viewModels.track(SessionRecordViewModel(id, sessions, profile))
         viewModels.launchInBackground { vm.state.collect {} }
-        waitFor("fiche") { vm.state.value.record != null }
+        awaitCondition("fiche") { vm.state.value.record != null }
         assertEquals(25.0, vm.state.value.record!!.carbs.realized, 1e-9)
 
         val missed = vm.state.value.record!!.intakes.last()
         vm.setTaken(missed.id, true)
-        waitFor("prise corrigée") { vm.state.value.record!!.carbs.realized == 50.0 }
+        awaitCondition("prise corrigée") { vm.state.value.record!!.carbs.realized == 50.0 }
         assertEquals(2, vm.state.value.record!!.takenCount)
 
         vm.setTaken(missed.id, false)
-        waitFor("prise retirée") { vm.state.value.record!!.intakes.last().status == IntakeStatus.SKIPPED }
+        awaitCondition("prise retirée") { vm.state.value.record!!.intakes.last().status == IntakeStatus.SKIPPED }
         vm.markAllTaken()
-        waitFor("tout pris") { vm.state.value.record!!.takenCount == 2 }
+        awaitCondition("tout pris") { vm.state.value.record!!.takenCount == 2 }
     }
 
     @Test
@@ -145,13 +137,13 @@ class HistoryViewModelTest {
         )
         val vm = viewModels.track(SessionRecordViewModel(id, sessions, profile))
         viewModels.launchInBackground { vm.state.collect {} }
-        waitFor("fiche") { vm.state.value.record?.kind == RecordKind.NOT_STARTED }
+        awaitCondition("fiche") { vm.state.value.record?.kind == RecordKind.NOT_STARTED }
 
         vm.recordAsDone()
-        waitFor("faite") { vm.state.value.record?.kind == RecordKind.DONE }
+        awaitCondition("faite") { vm.state.value.record?.kind == RecordKind.DONE }
         assertTrue(vm.state.value.record!!.intakes.all { it.status == IntakeStatus.MISSED })
         vm.markAllTaken()
-        waitFor("prises confirmées") { vm.state.value.record!!.carbs.realized == 50.0 }
+        awaitCondition("prises confirmées") { vm.state.value.record!!.carbs.realized == 50.0 }
     }
 
     @Test
@@ -160,7 +152,7 @@ class HistoryViewModelTest {
         val vm = viewModels.track(SessionRecordViewModel(id, sessions, profile))
         var deleted = false
         vm.delete { deleted = it }
-        waitFor("supprimée") { deleted }
+        awaitCondition("supprimée") { deleted }
         assertNull(runBlocking { sessions.get(id) })
     }
 
@@ -169,7 +161,7 @@ class HistoryViewModelTest {
         val id = create(SessionStatus.DONE, daysAgo = 0)
         val vm = viewModels.track(FeedbackViewModel(id, sessions, profile, SavedStateHandle(), clock))
         viewModels.launchInBackground { vm.state.collect {} }
-        waitFor("chargé") { vm.state.value.record != null }
+        awaitCondition("chargé") { vm.state.value.record != null }
 
         var saved = false
         vm.save { saved = true }
@@ -180,16 +172,16 @@ class HistoryViewModelTest {
         vm.select(FeedbackScale.FORM, 2)
         vm.select(FeedbackScale.DIGESTION, 1)
         vm.toggle(Symptom.BLOATING)
-        waitFor("modification en attente") { vm.state.value.hasUnsavedChanges }
+        awaitCondition("modification en attente") { vm.state.value.hasUnsavedChanges }
         vm.save { saved = true }
-        waitFor("enregistré") { saved }
+        awaitCondition("enregistré") { saved }
 
         val feedback = runBlocking { sessions.getDetails(id)!!.feedback!! }
         assertEquals(
             FeedbackEntity(id, 4, 2, 1, null, setOf(Symptom.BLOATING), null, now.toEpochMilli()),
             feedback
         )
-        waitFor("plus de modification en attente") { !vm.state.value.hasUnsavedChanges }
+        awaitCondition("plus de modification en attente") { !vm.state.value.hasUnsavedChanges }
     }
 
     /** Ticket 099 CA1/CA2 : une seule réponse suffit ; les autres questions s'enregistrent vides. */
@@ -198,14 +190,14 @@ class HistoryViewModelTest {
         val id = create(SessionStatus.DONE, daysAgo = 0)
         val vm = viewModels.track(FeedbackViewModel(id, sessions, profile, SavedStateHandle(), clock))
         viewModels.launchInBackground { vm.state.collect {} }
-        waitFor("chargé") { vm.state.value.record != null }
+        awaitCondition("chargé") { vm.state.value.record != null }
         assertFalse("rien de saisi", vm.state.value.form.canSave)
 
         vm.select(FeedbackScale.FORM, 2)
-        waitFor("une réponse") { vm.state.value.form.canSave }
+        awaitCondition("une réponse") { vm.state.value.form.canSave }
         var saved = false
         vm.save { saved = true }
-        waitFor("enregistré") { saved }
+        awaitCondition("enregistré") { saved }
 
         assertEquals(
             FeedbackEntity(id, form = 2, createdAt = now.toEpochMilli()),
@@ -222,12 +214,14 @@ class HistoryViewModelTest {
         val vm = viewModels.track(FeedbackViewModel(id, sessions, profile, SavedStateHandle(), clock))
         viewModels.launchInBackground { vm.state.collect {} }
 
-        waitFor("pré-rempli") { vm.state.value.form == FeedbackForm(2, 3, 4, null, setOf(Symptom.CRAMPS), "Dur") }
-        waitFor("ressenti existant chargé") { vm.state.value.editing }
+        awaitCondition("pré-rempli") {
+            vm.state.value.form == FeedbackForm(2, 3, 4, null, setOf(Symptom.CRAMPS), "Dur")
+        }
+        awaitCondition("ressenti existant chargé") { vm.state.value.editing }
         vm.select(FeedbackScale.EFFORT, 5)
         var saved = false
         vm.save { saved = true }
-        waitFor("enregistré") { saved }
+        awaitCondition("enregistré") { saved }
 
         val feedback = runBlocking { sessions.getDetails(id)!!.feedback!! }
         assertEquals(5, feedback.effort)
@@ -246,7 +240,7 @@ class HistoryViewModelTest {
 
         var left = false
         vm.save { left = true }
-        waitFor("écran quitté") { left }
+        awaitCondition("écran quitté") { left }
         assertNull(runBlocking { sessions.getDetails(id) })
     }
 
@@ -258,7 +252,7 @@ class HistoryViewModelTest {
         }
         val vm = viewModels.track(SessionRecordViewModel(id, sessions, profile))
         vm.recordAsDone()
-        waitFor("faite") { runBlocking { sessions.get(id)!!.status } == SessionStatus.DONE }
+        awaitCondition("faite") { runBlocking { sessions.get(id)!!.status } == SessionStatus.DONE }
         val session = runBlocking { sessions.get(id)!! }
         assertEquals(25, session.intakeIntervalMin)
         assertEquals(15, session.hydrationRhythmMin)
@@ -272,7 +266,7 @@ class HistoryViewModelTest {
         val savedState = SavedStateHandle()
         val first = viewModels.track(FeedbackViewModel(id, sessions, profile, savedState, clock))
         viewModels.launchInBackground { first.state.collect {} }
-        waitFor("pré-rempli") { first.state.value.form.effort == 2 }
+        awaitCondition("pré-rempli") { first.state.value.form.effort == 2 }
         first.select(FeedbackScale.EFFORT, 5)
         first.setComment("Chaleur")
 

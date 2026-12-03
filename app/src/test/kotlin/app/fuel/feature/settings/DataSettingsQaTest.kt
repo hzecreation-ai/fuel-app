@@ -29,6 +29,7 @@ import app.fuel.testing.LiveFixtures
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.MemorySecretStore
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -107,13 +108,7 @@ class DataSettingsQaTest {
         db.close()
     }
 
-    private fun settle() {
-        val deadline = System.currentTimeMillis() + 10_000
-        while (viewModel.ui.value.busy != null) {
-            check(System.currentTimeMillis() < deadline) { "opération toujours en cours" }
-            Thread.sleep(2)
-        }
-    }
+    private fun settle() = awaitCondition("opération terminée") { viewModel.ui.value.busy == null }
 
     private fun content(): DatabaseContent = runBlocking { db.backupDao().readAll() }
 
