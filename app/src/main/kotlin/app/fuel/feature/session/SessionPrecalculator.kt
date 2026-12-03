@@ -39,7 +39,7 @@ class SessionPrecalculator(
     private val weatherProvider: WeatherProvider? = null,
     private val locationProvider: CoarseLocationProvider? = null,
     private val calculator: SessionCalculator = SessionCalculator(),
-    private val clock: Clock = Clock.systemDefaultZone(),
+    private val clock: Clock,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val maxAgeMillis: Long = MAX_AGE_MS
 ) {

@@ -39,7 +39,8 @@ internal fun NavGraphBuilder.historyGraph(navController: NavHostController) {
                             container.data.sessionRepository,
                             container.data.profileRepository,
                             // Filtres conservés si le système tue le processus.
-                            savedState = createSavedStateHandle()
+                            savedState = createSavedStateHandle(),
+                            clock = container.clock
                         )
                     }
                 }
@@ -140,7 +141,8 @@ private fun feedbackViewModel(sessionId: Long): FeedbackViewModel {
                     sessionId,
                     container.data.sessionRepository,
                     container.data.profileRepository,
-                    savedState = createSavedStateHandle()
+                    savedState = createSavedStateHandle(),
+                    clock = container.clock
                 )
             }
         }

@@ -158,7 +158,8 @@ class HomeCaptureTest {
                 } else {
                     HomeScreen(
                         upcoming = UpcomingUi(available = true, connected = true, loaded = true, items = items),
-                        today = LocalDate.parse("2026-11-28")
+                        today = LocalDate.parse("2026-11-28"),
+                        clock = clock
                     )
                 }
             }

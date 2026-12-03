@@ -64,14 +64,16 @@ data class ResultSource(val name: String?, val startAtMillis: Long?, val weather
 
 private val TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("H:mm", Locale.FRANCE)
 
-/** « Demain 9:30 », « Aujourd'hui 18:00 », « sam. 30 nov. 8:00 ». */
+/**
+ * « Demain 9:30 », « Aujourd'hui 18:00 », « sam. 30 nov. 8:00 ». [today] : jour courant (horloge commune, ticket 100) ;
+ * inconnu, la date est écrite en entier.
+ */
 @Composable
-private fun startText(millis: Long): String {
+private fun startText(millis: Long, today: LocalDate?): String {
     val start = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
-    val today = LocalDate.now(start.zone)
     val day = when (start.toLocalDate()) {
         today -> stringResource(R.string.upcoming_today)
-        today.plusDays(1) -> stringResource(R.string.upcoming_tomorrow)
+        today?.plusDays(1) -> stringResource(R.string.upcoming_tomorrow)
         else -> SessionFormat.day(start.toLocalDate())
     }
     return "$day ${TIME_FORMAT.format(start)}"
@@ -82,9 +84,9 @@ private fun startText(millis: Long): String {
  * défaut signalées (ticket 022, CA3), en bloc connecté sous le titre.
  */
 @Composable
-internal fun ResultSourceBanners(source: ResultSource, calculation: SessionCalculation) {
+internal fun ResultSourceBanners(source: ResultSource, calculation: SessionCalculation, today: LocalDate?) {
     val palette = LocalFuelPalette.current
-    val start = source.startAtMillis?.let { startText(it) } ?: stringResource(R.string.intervals_no_start)
+    val start = source.startAtMillis?.let { startText(it, today) } ?: stringResource(R.string.intervals_no_start)
     val conditions = calculation.hydration.conditions
     val temperature = SessionFormat.number(conditions.temperatureCelsius, 1)
     val humidity = SessionFormat.number(conditions.relativeHumidityPercent)

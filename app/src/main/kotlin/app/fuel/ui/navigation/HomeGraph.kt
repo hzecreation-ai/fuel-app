@@ -36,7 +36,8 @@ import java.time.LocalDate
 internal fun NavGraphBuilder.homeGraph(navController: NavHostController) {
     composable<Routes.Home> {
         RootScreen {
-            val home: HomeViewModel = viewModel(factory = homeViewModelFactory(appContainer()))
+            val container = appContainer()
+            val home: HomeViewModel = viewModel(factory = homeViewModelFactory(container))
             val planned by home.planned.collectAsStateWithLifecycle()
             val templates by home.templates.collectAsStateWithLifecycle()
             val active by home.active.collectAsStateWithLifecycle()
@@ -52,6 +53,7 @@ internal fun NavGraphBuilder.homeGraph(navController: NavHostController) {
             val context = LocalContext.current
             val deletedMessage = stringResource(R.string.session_deleted)
             HomeScreen(
+                clock = container.clock,
                 upcoming = upcoming,
                 agenda = agenda,
                 showPlanProducts = showPlanProducts,

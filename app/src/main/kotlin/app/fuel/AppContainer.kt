@@ -31,11 +31,13 @@ import kotlinx.coroutines.SupervisorJob
  */
 class AppContainer(private val appContext: Context, backgroundReporter: BackgroundErrorReporter) {
     /** Données locales (ticket 008) : base Room, DataStore du profil, dépôts. Une seule instance par processus. */
-    val data: DataModule by lazy { DataModule(appContext) }
+    val data: DataModule by lazy { DataModule(appContext) { clock.millis() } }
 
     /**
-     * Horloge de l'accueil (jour courant, séances déjà enregistrées) ; remplaçable par une horloge fixe dans les tests
-     * pour qu'ils ne dépendent pas de l'heure (BUG-079).
+     * Horloge commune de l'appli (ticket 100) : **seule** lecture de l'heure système du code de production. Écrans,
+     * ViewModels, dépôts, client météo, rappels et service de la séance en cours la reçoivent d'ici (garde-fou
+     * `ProductionClockGuardTest`) ; remplaçable par une horloge fixe dans les tests (BUG-079, `TestClocks.fixed()`).
+     * Les dépendances la lisent à chaque appel (`{ clock.millis() }`) ou à leur création, après ce remplacement.
      */
     val clock: Clock by lazy { Clock.systemDefaultZone() }
 
@@ -54,28 +56,32 @@ class AppContainer(private val appContext: Context, backgroundReporter: Backgrou
 
     /** Rappels de la séance en cours (ticket 015, ADR 003) : alarmes, notifications, service ; état en Room. */
     val liveSession: LiveSessionController by lazy {
-        LiveSessionController(appContext, data.sessionRepository, data.profileRepository)
+        LiveSessionController(appContext, data.sessionRepository, data.profileRepository, clock = { clock.millis() })
     }
 
     /** Client HTTP unique de l'appli (moteur OkHttp), partagé par Open-Meteo et Intervals.icu (ticket 018). */
     val httpClient: HttpClient by lazy { HttpClientFactory.create() }
 
     /** Météo automatique (ticket 011, ADR 005). */
-    val weatherProvider: WeatherProvider by lazy { OpenMeteoClient(httpClient) }
+    val weatherProvider: WeatherProvider by lazy { OpenMeteoClient(httpClient, clock) }
 
     /** Client Intervals.icu (ticket 018, ADR 004) ; la clé est lue dans le coffre à chaque appel. */
     val intervalsClient: IntervalsClient by lazy { IntervalsClient(httpClient) }
 
     /** Séances planifiées des 7 prochains jours (écran Nouvelle séance). */
     val plannedWorkouts: PlannedWorkoutSource by lazy {
-        IntervalsPlannedWorkoutSource(data.intervalsAccount, intervalsClient)
+        IntervalsPlannedWorkoutSource(data.intervalsAccount, intervalsClient, clock)
     }
 
     /** Séances à venir de l'accueil (ticket 022) : cache mémoire de la session, une requête par minute au plus. */
-    val upcomingWorkouts: UpcomingWorkoutsRepository by lazy { UpcomingWorkoutsRepository(plannedWorkouts) }
+    val upcomingWorkouts: UpcomingWorkoutsRepository by lazy {
+        UpcomingWorkoutsRepository(plannedWorkouts, nowMillis = { clock.millis() })
+    }
 
     /** Pré-calcul des séances à venir (ticket 025) : cache mémoire, jamais persisté. */
-    val sessionPrecalculator: SessionPrecalculator by lazy { SessionPrecalculator(weatherProvider, locationProvider) }
+    val sessionPrecalculator: SessionPrecalculator by lazy {
+        SessionPrecalculator(weatherProvider, locationProvider, clock = clock)
+    }
 
     /** « Tester la connexion » (Réglages > Intervals.icu). */
     val intervalsConnectionTester: IntervalsConnectionTester by lazy {

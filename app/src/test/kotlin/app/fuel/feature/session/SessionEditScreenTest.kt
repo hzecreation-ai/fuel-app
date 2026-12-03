@@ -8,6 +8,8 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -130,8 +132,11 @@ class SessionEditScreenTest {
     }
 
     /** Menu « ⋮ » de la séance de l'accueil (bloc héros ou ligne de la liste, ticket 064). */
+    // Ticket 100 : à l'heure du test, la séance à venir est à la fois dans le bloc héros et dans la liste (deux menus
+    // identiques) ; le premier suffit.
     private fun openMenu() {
-        composeRule.onNodeWithContentDescription(text(R.string.home_hero_more_for, "").trimEnd(), substring = true)
+        composeRule.onAllNodesWithContentDescription(text(R.string.home_hero_more_for, "").trimEnd(), substring = true)
+            .onFirst()
             .performScrollTo()
             .performClick()
     }
@@ -162,7 +167,8 @@ class SessionEditScreenTest {
                     planned = listOf(PlannedSession(session, hasPlan = true, scheduleOutdated = true)),
                     onEditSession = { edited = it },
                     // Ticket 082 : la liste ne montre que le jour choisi (aujourd'hui) : celui de la séance.
-                    today = dayOf(session.plannedStartAt)
+                    today = dayOf(session.plannedStartAt),
+                    clock = clock
                 )
             }
         }
@@ -235,7 +241,8 @@ class SessionEditScreenTest {
                     planned = planned,
                     onDeleteSession = { sessionId -> home.deletePlanned(sessionId) { deleted = true } },
                     // Ticket 082 : la liste ne montre que le jour choisi (aujourd'hui) : celui de la séance.
-                    today = planned.firstOrNull()?.let { dayOf(it.session.plannedStartAt) } ?: LocalDate.now(clock)
+                    today = planned.firstOrNull()?.let { dayOf(it.session.plannedStartAt) } ?: LocalDate.now(clock),
+                    clock = clock
                 )
             }
         }

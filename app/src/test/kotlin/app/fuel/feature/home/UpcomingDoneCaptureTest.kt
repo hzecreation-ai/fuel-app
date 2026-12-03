@@ -9,6 +9,7 @@ import app.fuel.engine.Sport
 import app.fuel.feature.session.IntervalsListContent
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.network.intervals.WorkoutSegment
+import app.fuel.testing.TestClocks
 import app.fuel.ui.theme.FuelTheme
 import java.io.File
 import java.time.LocalDate
@@ -36,6 +37,9 @@ class UpcomingDoneCaptureTest {
 
     private val outDir: String? = System.getenv("FUEL_CAPTURES_DIR")
     private val today = LocalDate.parse("2026-11-28")
+
+    // Ticket 100 : horloge de l'accueil, midi du jour affiché.
+    private val clock = TestClocks.noonOf(today)
 
     @Before
     fun setUp() {
@@ -94,9 +98,9 @@ class UpcomingDoneCaptureTest {
         val screen = mutableIntStateOf(0)
         composeRule.setContent {
             when (screen.intValue) {
-                0 -> FuelTheme(darkTheme = false) { HomeScreen(upcoming = ui, today = today) }
+                0 -> FuelTheme(darkTheme = false) { HomeScreen(upcoming = ui, today = today, clock = clock) }
 
-                1 -> FuelTheme(darkTheme = true) { HomeScreen(upcoming = ui, today = today) }
+                1 -> FuelTheme(darkTheme = true) { HomeScreen(upcoming = ui, today = today, clock = clock) }
 
                 2 -> FuelTheme(darkTheme = false) { UpcomingDaysHost(ui, today, onOpen = {}) }
 

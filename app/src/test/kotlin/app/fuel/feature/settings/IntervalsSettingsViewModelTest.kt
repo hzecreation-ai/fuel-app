@@ -6,6 +6,7 @@ import app.fuel.data.secrets.SecretStore
 import app.fuel.network.common.NetworkError
 import app.fuel.network.common.NetworkResult
 import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.TestClocks
 import app.fuel.testing.ViewModelTracker
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -61,7 +62,7 @@ class IntervalsSettingsViewModelTest {
             IntervalsSettingsViewModel(account, { credentials, _ ->
                 tested += credentials
                 answer
-            })
+            }, TestClocks.fixed())
         )
     }
 

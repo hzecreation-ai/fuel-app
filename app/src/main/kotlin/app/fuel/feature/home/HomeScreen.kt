@@ -130,7 +130,7 @@ data class HomeActions(
  * [tab] : onglet mémorisé par l'appelant (préférence locale) ; à défaut, gardé par l'écran. Le jour choisi est commun
  * aux deux onglets : aujourd'hui au lancement et au passage de minuit. Tirer pour rafraîchir recharge les séances
  * Intervals.icu. « Nouvelle séance » s'ouvre par le « + » de la barre flottante (ticket 062) ou par l'état vide
- * ([onNewSession]).
+ * ([onNewSession]). [clock] : horloge commune de l'appli (`AppContainer.clock`, ticket 100).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -142,13 +142,13 @@ fun HomeScreen(
     onNewSessionFromTemplate: (PlanTemplateWithItems) -> Unit = {},
     upcoming: UpcomingUi = UpcomingUi(),
     actions: HomeActions = HomeActions(),
-    today: LocalDate = LocalDate.now(),
+    today: LocalDate? = null,
     onEditSession: (Long) -> Unit = {},
     onDeleteSession: (Long) -> Unit = {},
     active: SessionEntity? = null,
     onOpenLive: (Long) -> Unit = {},
     onStartSession: (Long) -> Unit = {},
-    clock: Clock = Clock.systemDefaultZone(),
+    clock: Clock,
     onNewSession: (() -> Unit)? = null,
     agenda: HomeAgenda? = null,
     tab: HomeTab? = null,
@@ -164,6 +164,9 @@ fun HomeScreen(
             value = clock.millis()
         }
     }
+    // Jour courant : [today] imposé par l'appelant (tests), sinon celui de [clock], recalculé à chaque minute pleine
+    // (passage de minuit).
+    val day = today ?: Instant.ofEpochMilli(nowMs).atZone(clock.zone).toLocalDate()
     val headline = remember(planned, upcoming, active, nowMs, clock) {
         HomeHeadlineModel.state(planned, upcoming, active, nowMs, clock.zone)
     }
@@ -186,11 +189,11 @@ fun HomeScreen(
     }
     // Ticket 082 : un seul jour choisi, commun aux deux onglets ; aujourd'hui par défaut, et de nouveau aujourd'hui
     // au passage de minuit.
-    var selectedEpochDay by rememberSaveable { mutableStateOf(today.toEpochDay()) }
-    var shownToday by rememberSaveable { mutableStateOf(today.toEpochDay()) }
-    if (shownToday != today.toEpochDay()) {
-        shownToday = today.toEpochDay()
-        selectedEpochDay = today.toEpochDay()
+    var selectedEpochDay by rememberSaveable { mutableStateOf(day.toEpochDay()) }
+    var shownToday by rememberSaveable { mutableStateOf(day.toEpochDay()) }
+    if (shownToday != day.toEpochDay()) {
+        shownToday = day.toEpochDay()
+        selectedEpochDay = day.toEpochDay()
     }
     val selected = LocalDate.ofEpochDay(selectedEpochDay)
     var localTab by rememberSaveable { mutableStateOf(HomeTab.LIST) }
@@ -248,7 +251,7 @@ fun HomeScreen(
                     onSchedule = onSchedule,
                     onEdit = onEditSession,
                     onDelete = { pendingDelete = it },
-                    onStart = heroApp?.takeIf { PlannedSessionStart.canStart(it, today) }?.let { onStartSession },
+                    onStart = heroApp?.takeIf { PlannedSessionStart.canStart(it, day) }?.let { onStartSession },
                     onOpenLive = onOpenLive,
                     onOpenUpcoming = actions.onOpen,
                     onNewSession = onNewSession,
@@ -267,7 +270,7 @@ fun HomeScreen(
                     },
                     selected = selected,
                     onSelect = { date -> selectedEpochDay = date.toEpochDay() },
-                    today = today,
+                    today = day,
                     ui = upcoming,
                     agendaError = shown.error,
                     agendaFetchedAt = shown.fetchedAtMillis,

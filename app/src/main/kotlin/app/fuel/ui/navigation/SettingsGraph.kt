@@ -71,7 +71,8 @@ internal fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
                 initializer {
                     IntervalsSettingsViewModel(
                         container.data.intervalsAccount,
-                        container.intervalsConnectionTester
+                        container.intervalsConnectionTester,
+                        container.clock
                     )
                 }
             }
@@ -85,7 +86,11 @@ internal fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
         val viewModel: DataSettingsViewModel = viewModel(
             factory = viewModelFactory {
                 initializer {
-                    DataSettingsViewModel(container.dataManagement, ContentResolverFiles(resolver))
+                    DataSettingsViewModel(
+                        container.dataManagement,
+                        ContentResolverFiles(resolver),
+                        clock = container.clock::millis
+                    )
                 }
             }
         )

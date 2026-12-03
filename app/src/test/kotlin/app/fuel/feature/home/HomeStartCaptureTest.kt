@@ -18,6 +18,7 @@ import app.fuel.feature.live.LiveScreenActions
 import app.fuel.feature.live.LiveSessionContent
 import app.fuel.feature.live.LiveSessionUi
 import app.fuel.testing.LiveFixtures
+import app.fuel.testing.TestClocks
 import app.fuel.ui.theme.FuelTheme
 import java.io.File
 import java.time.LocalDate
@@ -47,6 +48,9 @@ class HomeStartCaptureTest {
 
     private val outDir: String? = System.getenv("FUEL_CAPTURES_DIR")
     private val today = LocalDate.parse("2026-11-30")
+
+    // Ticket 100 : horloge de l'accueil, midi du jour affiché.
+    private val clock = TestClocks.noonOf(today)
 
     @Before
     fun setUp() {
@@ -116,7 +120,7 @@ class HomeStartCaptureTest {
         val dark = mutableStateOf(false)
         composeRule.setContent {
             FuelTheme(darkTheme = dark.value) {
-                Surface { HomeScreen(planned = planned, today = today) }
+                Surface { HomeScreen(planned = planned, today = today, clock = clock) }
             }
         }
         save("040-accueil-lecture-clair.png")
@@ -130,7 +134,7 @@ class HomeStartCaptureTest {
     fun `planned sessions with the play icon on a 360 dp screen`() {
         composeRule.setContent {
             FuelTheme(darkTheme = false) {
-                Surface { HomeScreen(planned = planned, today = today) }
+                Surface { HomeScreen(planned = planned, today = today, clock = clock) }
             }
         }
         save("040-accueil-lecture-360dp.png")

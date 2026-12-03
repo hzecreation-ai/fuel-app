@@ -49,7 +49,7 @@ import kotlinx.coroutines.launch
 class HomeViewModel(
     private val sessionRepository: SessionRepository,
     templateRepository: PlanTemplateRepository,
-    private val clock: Clock = Clock.systemDefaultZone(),
+    private val clock: Clock,
     private val upcomingRepository: UpcomingWorkoutsRepository? = null,
     private val profileRepository: ProfileRepository? = null,
     private val precalculator: SessionPrecalculator? = null

@@ -84,9 +84,9 @@ class TestClockGuardTest {
         """.trimIndent()
 
         assertEquals(emptyList<String>(), TestSourceRules.violations("app/src/test/kotlin/SampleTest.kt", sample))
-        val clocks = "fun noonToday(zone: ZoneId) = Clock.fixed(LocalDate.now(zone).atTime(12, 0).atZone(zone), zone)"
-        assertEquals(emptyList<String>(), TestSourceRules.violations(TestSourceRules.CLOCKS_FILE, clocks))
-        assertEquals(1, TestSourceRules.violations("app/src/test/kotlin/Other.kt", clocks).size)
+        // Ticket 100 : plus aucune exception, même dans TestClocks.kt (ancienne horloge « midi du jour réel »).
+        val clocks = "fun noon(zone: ZoneId) = Clock.fixed(LocalDate.now(zone).atTime(12, 0).atZone(zone), zone)"
+        assertEquals(1, TestSourceRules.violations("app/src/test/kotlin/app/fuel/testing/TestClocks.kt", clocks).size)
     }
 
     private companion object {
@@ -103,9 +103,6 @@ class TestClockGuardTest {
 
 /** Règles de [TestClockGuardTest], testées sur des exemples. */
 internal object TestSourceRules {
-    /** Seule lecture permise de la date réelle : `TestClocks.noonToday()` (midi du jour réel, voir sa doc). */
-    const val CLOCKS_FILE = "app/src/test/kotlin/app/fuel/testing/TestClocks.kt"
-
     private val realClock = Regex("""System\.currentTimeMillis\(|Clock\.system(DefaultZone|UTC)\(""")
     private val now =
         Regex(
@@ -136,7 +133,7 @@ internal object TestSourceRules {
         }
         realClock.findAll(code).forEach { add(it.range.first, "heure réelle (${it.value}…) : horloge fixe attendue") }
         now.findAll(code).filterNot { it.groupValues[2].contains("clock", ignoreCase = true) }.forEach {
-            if (path != CLOCKS_FILE) add(it.range.first, "${it.value} sans horloge : passer une horloge fixe")
+            add(it.range.first, "${it.value} sans horloge : passer une horloge fixe")
         }
         sleep.findAll(code).forEach { add(it.range.first, "Thread.sleep : utiliser awaitCondition / assertHoldsFor") }
         realDelay.findAll(code).forEach { add(it.range.first, "attente en temps réel : utiliser assertHoldsFor") }

@@ -170,7 +170,9 @@ fun NewSessionRoute(
                 ResultSource.of(form, state.calculationStartAtMillis)
             },
             onEditParameters = viewModel::editParameters,
-            scheduleReset = edit.scheduleReset
+            scheduleReset = edit.scheduleReset,
+            // Ticket 100 : « Aujourd'hui » / « Demain » du départ, selon l'horloge commune.
+            today = viewModel.today
         )
 
         state.step == SessionStep.DETAIL && calculation != null -> DetailContent(calculation, onBack = onBack)

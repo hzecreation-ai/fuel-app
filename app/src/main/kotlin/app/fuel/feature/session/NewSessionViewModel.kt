@@ -52,7 +52,7 @@ import kotlinx.coroutines.launch
 class NewSessionViewModel(
     private val profileRepository: ProfileRepository,
     private val sessionRepository: SessionRepository,
-    private val clock: Clock = Clock.systemDefaultZone(),
+    private val clock: Clock,
     private val prefill: SessionPrefill? = null,
     private val savedState: SavedStateHandle,
     weatherProvider: WeatherProvider,

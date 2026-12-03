@@ -65,8 +65,8 @@ class HomeRecordNavQaTest {
 
     private fun text(id: Int, vararg args: Any) = RuntimeEnvironment.getApplication().getString(id, *args)
 
-    /** Ticket 090 : horloge fixe, midi du jour, pour l'accueil comme pour les données (voir `TabStackQaTest`). */
-    private val clock: Clock = TestClocks.noonToday()
+    /** Ticket 100 : horloge fixe (25/11/2026, midi à Paris), pour l'accueil comme pour les données. */
+    private val clock: Clock = TestClocks.fixed()
 
     private val workout = PlannedWorkout(
         id = "45000001", name = "Sortie QA 045", category = "WORKOUT", typeLabel = "Ride", sport = Sport.CYCLING,

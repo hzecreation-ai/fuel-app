@@ -25,7 +25,7 @@ fun LiveSessionRoute(
     onStart: () -> Unit = {},
     // BUG-155 : « Annuler la séance » confirmé : la séance redevient prévue, retour à l'accueil.
     onCancelled: () -> Unit = onBack,
-    clock: () -> Long = System::currentTimeMillis
+    clock: () -> Long
 ) {
     // Fond noir : icônes claires dans la barre d'état, rétablies en quittant l'écran.
     val view = LocalView.current
