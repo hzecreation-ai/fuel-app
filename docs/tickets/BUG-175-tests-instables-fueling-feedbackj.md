@@ -36,3 +36,6 @@ Non reproduit : suite complète verte trois fois de suite (`spotlessCheck … :a
 - **Conclusion** : non reproduit ; la seule cause plausible restante (délais de 5 s trop courts sur machine chargée) est traitée par le 090 (délai commun de 10 s). **Bug fermé** pour `FeedbackJScreenTest`. S'il revient : rouvrir avec le nom du test et la trace.
 - Les échecs vus pendant ces essais venaient d'**autres** tests, traités sur la même branche : `FuelAppTest` (« + » de Produits appuyé avant le chargement, voir BUG-126) et `OfflineJourneyTest` (rouge chaque jour après 14 h, BUG-183).
 - Aucun fichier de test de `FeedbackJScreenTest` modifié.
+
+## Revue + QA (03/12/2026)
+**Verdict : clôture acceptable.** `FeedbackJScreenTest` 8/8 dans chaque suite `:app` complète de cette QA ; aucune trace d'échec depuis le 090 (délai commun de 10 s) ; l'expérience jetable du développeur (200 appuis pendant des réémissions de Room) ne montre pas de course. Rouvrir avec la trace si l'échec revient. Détails : `docs/tests.md` §93.

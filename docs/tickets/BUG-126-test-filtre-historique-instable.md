@@ -47,3 +47,10 @@ Attendre la fin du chargement de l'Historique (`waitUntil` sur un contenu charg�
 
 ### Tests modifiés
 `app/src/test/kotlin/app/fuel/ui/NavigationShellQaTest.kt`, `app/src/test/kotlin/app/fuel/ui/FuelAppTest.kt`, `app/src/test/kotlin/app/fuel/feature/history/HistoryViewModelTest.kt` (test ajouté). Aucun test retiré.
+
+## Revue + QA (03/12/2026)
+**Verdict : favorable.** Détails : `docs/tests.md` §93.
+- Corrections justes : `NavigationShellQaTest` et `FuelAppTest` attendent un texte affiché seulement une fois la base lue (`history_j_empty`, `products_empty_own`) ; aucun délai ajouté, aucune assertion retirée, l'attente après l'appui (QA 066) est gardée.
+- Test ajouté par le développeur (« a period chosen before the history has loaded is kept ») : vert mais **peu sensible**. Au moment du choix, le collecteur n'est en général pas encore abonné : avec `WhileSubscribed`, aucune requête n'est lancée, et `loading = true` n'est que la valeur initiale (la vérification « `loading = true` sur 3 passages » ne prouve donc pas qu'une requête était en cours). Mutation `flatMapLatest` → `flatMapMerge` : le test reste vert. **Complété en QA** par `HistoryFilterLoadingQaTest` (requête « Tout » retenue par une barrière sur la lecture du profil, choix fait pendant qu'elle est en cours) : vert, et rouge 3 fois sur 3 avec la mutation. La conclusion tient : l'appli ne perd pas le choix.
+- Point à trancher (choix du type de produit avant le chargement des modèles) : avis QA, **ne pas changer l'écran** ; si un jour on le traite, faire attendre l'ouverture du choix sur `state.loaded` (invisible) plutôt qu'afficher un chargement.
+- **Statut proposé** : terminé.

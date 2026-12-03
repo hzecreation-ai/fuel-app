@@ -29,3 +29,10 @@ Le développeur du 091 a vu l'arrêt ligne 210 (`upcoming_offline_empty`) dans s
 
 ## Autres parcours vérifiés (même défaut possible l'après-midi ?)
 Revue des tests qui fixent l'heure par `TestClocks.noonToday()` / `AppContainer.useClock` (`HomeStartFlowQaTest`, `LiveReadyQaTest`, `AccessibilityAuditTest`, `CloseFlowNavTest`, `HomeRecordNavQaTest`, `NavigationShellTest`, `NavigationShellCaptureTest`, `TabStackQaTest`, `ThemeColorsCaptureTest`) : aucun ne construit de client météo ni ne déclenche de récupération météo ; `HomeRecordNavQaTest` et `TabStackQaTest` remplacent le dépôt des séances à venir par une source factice (heure utilisée seulement pour l'espacement des requêtes). Pas d'autre comparaison « départ de midi / heure réelle » repérée. La suite complète passe après 14 h (mesures dans BUG-175).
+
+## Revue + QA (03/12/2026)
+**Verdict : favorable pour la correction ; une réserve sur « Autres parcours vérifiés ».** Détails : `docs/tests.md` §93.
+- Cause confirmée : `OfflineJourneyTest` de `develop` rouge ligne 209 avec un JVM à 14 h 2x locale (`Africa/Casablanca`), et en simulant 22 h (fuseau `Asia/Tokyo`).
+- Correction vérifiée : vert à 14 h 2x locale et dans 5 fuseaux (heures locales de 2 h à 22 h). Le test ne dépend plus de l'heure réelle pour la météo ; horloge passée aussi au dépôt des séances à venir (cohérence). Garde-fou `TestClockGuardTest` vert.
+- **Réserve** : la revue par lecture des autres parcours (« pas d'autre comparaison ») est démentie à l'exécution : en simulant l'après-midi par le fuseau, `CloseFlowNavTest` est rouge dès 15 h 41 locale et 5 classes `MainScaffold` vers 17 h 30 à 22 h 30, aussi sur `develop`. Fiche **BUG-186** (cause dans le code de production : heure réelle encore lue, ticket 100). Hors du périmètre de cette branche.
+- **Statut proposé** : terminé.
