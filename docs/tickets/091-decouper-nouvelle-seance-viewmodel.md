@@ -55,3 +55,22 @@ Tous les fichiers sont dans `app/src/main/kotlin/app/fuel/feature/session/` (le 
 ### Comment tester
 - `./gradlew :app:testDebugUnitTest --tests "app.fuel.feature.session.*" --tests "app.fuel.feature.home.*" --tests "app.fuel.OfflineJourneyTest"` (nouveaux tests : `SessionWeatherControllerTest`, `IntervalsListControllerTest`, `SaveSessionCalculationTest`).
 - Sur le téléphone, aucun changement attendu. Contrôle rapide : nouvelle séance avec « Récupérer la météo », changement d'heure puis attente (la météo se met à jour), « Calculer », « Enregistrer », modifier la durée d'une séance qui a des horaires (confirmation), « Choisir une séance Intervals.icu », séance de l'accueil ouverte sur le résultat, « Modifier la séance » puis « Supprimer la séance ».
+
+## Revue + QA (03/12/2026)
+
+**Verdict : accepté.** Aucun bug ouvert.
+
+- CA1 : contrôleurs météo et liste Intervals.icu testés seuls (10 + 5 tests). Code météo identique à l'ancien, aux gardes `null` près.
+- CA2 : `SaveSessionCalculation` sans état d'écran, 8 tests (Room en mémoire) ; traduction en état identique à l'ancien code dans tous les chemins (création, mise à jour, confirmation, supprimée ou démarrée entre-temps, remise à zéro de l'échéancier).
+- CA3 : `weatherProvider`, `locationProvider`, `upcomingWorkouts`, `precalculator` obligatoires ; `calculator` interne. Les 3 nullables restants sont le point d'entrée du parcours : d'accord.
+- CA4 : aucun changement visible dans l'appli. Seule différence de comportement, invisible : en modification, la liste Intervals.icu n'est plus créée même si une source est passée (l'appli ne la passait pas avant) ; couvert par un test.
+- État partagé entre ViewModel et contrôleurs : bon choix (atomicité BUG-020 / BUG-054, écritures par `update` sur le fil principal). Voir `docs/tests.md` §90.1.
+- Test retiré de `WeatherFetchTest` : justification juste ; remplacé par un test du câblage réel (`NewSessionSplitQaTest`).
+- `weatherAvailable` gardé : acceptable, nettoyage possible plus tard.
+- `NewSessionTestDoubles` : doubles équivalents à l'ancien « dépendance absente ».
+
+Ajout QA : `NewSessionSplitQaTest` (3 tests, dont un vérifié par mutation). Détail : `docs/tests.md` §90.
+
+Build : `spotlessCheck`, `:app:lintDebug`, `:data`, `:engine`, `:network`, `:app:assembleDebug` verts ; `:app:testDebugUnitTest` 2 017 tests, 1 échec `OfflineJourneyTest` (connu, dépend de l'heure réelle l'après-midi, confié par ailleurs, sans lien avec ce ticket).
+
+À vérifier sur le téléphone : le contrôle rapide de « Comment tester ».

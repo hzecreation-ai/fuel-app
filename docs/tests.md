@@ -3377,3 +3377,26 @@ Revue + QA du 03/12/2026, tête `4c01541` de `feature/090-tests-stables`. Aucun 
 - Rien à vérifier sur le téléphone (tests seulement).
 
 Suite complète : `spotlessApply`, puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug --rerun` verte (app 1 964 tests, 0 échec, 150 ignorés = captures ; data 172 ; network 99 ; engine 472).
+
+## 90. Découpage du ViewModel « Nouvelle séance » (091) — revue et QA
+
+Refactorisation sans changement visible : `SessionWeatherController`, `IntervalsListController`, cas d'usage `SaveSessionCalculation`, état déplacé dans `NewSessionUiState.kt`, dépendances obligatoires. Nouveau test QA : `NewSessionSplitQaTest` (3 tests).
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-091-1 | Météo : code de `fetch` / `startFetch` / `refreshOutdated` / `needsRefresh` / `applyForecast` comparé ligne à ligne à l'ancien ViewModel (07a76f6) : seuls les gardes `provider == null` / `location == null` disparaissent ; prévision appliquée avec le formulaire dans la même mise à jour (BUG-020), pas de relance sur le résultat (BUG-046), une tentative par fenêtre (BUG-045), calcul qui attend la météo (BUG-054, BUG-044) | lecture du diff, `SessionWeatherControllerTest` (10), `WeatherFetch*`, `WeatherWindow*`, `CalculatingQaTest` | OK |
+| Q-091-2 | Saisie faite pendant le chargement de la prévision : elle l'emporte, via l'état partagé ViewModel + contrôleur (BUG-020) | `NewSessionSplitQaTest` | OK |
+| Q-091-3 | Enregistrement : création, mise à jour sans doublon, départ seul déplacé (horaires gardés), besoins changés avec horaires (confirmation, puis effacement), supprimée entre-temps (recréée / signalée en modification), démarrée entre-temps (lecture seule). Traduction `Outcome` → état identique à l'ancien code dans les 6 chemins, `persist()` toujours appelé | lecture, `SaveSessionCalculationTest` (8), `NewSessionViewModelTest`, `SessionEdit*` | OK |
+| Q-091-4 | Liste Intervals.icu : proposée en « Nouvelle séance » si connecté ; en « Modifier la séance », jamais proposée ni chargée même avec un compte connecté (l'appli ne passait pas la source à cette route avant 091). Vérifié par mutation (contrôleur créé aussi en modification ⇒ le test échoue) | `NewSessionSplitQaTest`, `IntervalsListControllerTest` (5), `IntervalsPick*` | OK |
+| Q-091-5 | Test retiré « without providers the weather button is not offered » : cas impossible dans l'appli (les deux routes passent fournisseur et position) et rendu impossible par CA3. Remplacé : bouton toujours proposé, attribution présente, et sans permission aucun appel au fournisseur (message « permission refusée ») | `NewSessionSplitQaTest` | OK |
+| Q-091-6 | 28 fichiers de test : seul l'appel au constructeur change ; les 3 aides qui passaient `null` passent `UnusedWeatherProvider` / `NoLocationPermission` (sans permission ⇒ même comportement). Doubles par défaut : `SessionPrecalculator` vide ⇒ `get` rend `null` comme l'ancien `null` ; `DisconnectedIntervals` ⇒ `available = false`, valeur par défaut d'`IntervalsUi` | lecture | OK |
+| Q-091-7 | `FuelApp.kt` : 2 lignes (route de modification : `upcomingWorkouts`, `precalculator`, instances paresseuses du conteneur, non utilisées en modification) | lecture du diff | OK |
+| Q-091-8 | Ordre d'initialisation : contrôleurs créés avant `init` (la collecte du profil peut ouvrir la séance de l'accueil et appeler la météo pendant l'initialisation) | lecture | OK |
+| Q-091-9 | Suite complète | Gradle | OK sauf `OfflineJourneyTest` (connu, dépend de l'heure réelle après 13 h, échoue aussi sur develop) |
+
+### 90.1 Points tranchés
+- État partagé (`MutableStateFlow<NewSessionUiState>`) entre ViewModel et contrôleurs : acceptable. Toutes les écritures passent par `update` (comparer-échanger, aucune mise à jour perdue) et tournent sur le fil principal (`viewModelScope`), comme avant. Un état par contrôleur obligerait à combiner des flux et casserait l'atomicité formulaire + météo (BUG-020) ou résultat + déblocage (BUG-054). Contrepartie : un contrôleur peut écrire n'importe quel champ ; la KDoc limite chacun à ses champs (`weather`, `form` à l'application d'une prévision ; `intervals`). À garder ainsi.
+- `weatherAvailable` gardé dans l'état (toujours `true` depuis le ViewModel) : acceptable dans le périmètre ; le retirer toucherait l'écran et 3 tests d'écran. Candidat à un petit nettoyage plus tard.
+
+### 90.2 Non vérifié
+- Téléphone : contrôle rapide de la fiche (météo, relance après changement d'heure, Calculer, Enregistrer, confirmation des horaires, liste Intervals.icu, séance de l'accueil, Modifier puis Supprimer).
