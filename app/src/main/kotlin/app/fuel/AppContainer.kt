@@ -2,9 +2,8 @@ package app.fuel
 
 import android.content.Context
 import app.fuel.data.DataModule
+import app.fuel.domain.SessionPrecalculator
 import app.fuel.feature.session.IntervalsPlannedWorkoutSource
-import app.fuel.feature.session.PlannedWorkoutSource
-import app.fuel.feature.session.SessionPrecalculator
 import app.fuel.feature.settings.AppDataManagement
 import app.fuel.feature.settings.DataManagement
 import app.fuel.feature.settings.IntervalsConnectionTester
@@ -15,6 +14,7 @@ import app.fuel.network.intervals.IntervalsClient
 import app.fuel.network.weather.OpenMeteoClient
 import app.fuel.network.weather.WeatherProvider
 import app.fuel.reminders.LiveSessionController
+import app.fuel.repository.PlannedWorkoutSource
 import app.fuel.repository.UpcomingWorkoutsRepository
 import io.ktor.client.HttpClient
 import java.time.Clock

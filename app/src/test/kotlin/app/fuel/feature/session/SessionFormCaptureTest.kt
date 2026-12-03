@@ -12,6 +12,10 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.UserProfile
+import app.fuel.domain.SavedSessionRecord
+import app.fuel.domain.SessionForm
+import app.fuel.domain.SessionRequest
+import app.fuel.domain.StartDay
 import app.fuel.engine.InputError
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport

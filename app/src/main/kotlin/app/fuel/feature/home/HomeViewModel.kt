@@ -10,10 +10,12 @@ import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.PlanTemplateRepository
 import app.fuel.data.repository.ProfileRepository
 import app.fuel.data.repository.SessionRepository
-import app.fuel.feature.fueling.FuelingPlanOps
-import app.fuel.feature.fueling.hasSavedSchedule
-import app.fuel.feature.session.SessionPrecalculator
-import app.fuel.feature.session.needsInput
+import app.fuel.domain.FuelingPlanOps
+import app.fuel.domain.SavedIntervalsSession
+import app.fuel.domain.SessionPrecalculator
+import app.fuel.domain.hasSavedSchedule
+import app.fuel.domain.needsInput
+import app.fuel.domain.savedIntervalsSessions
 import app.fuel.network.intervals.IntervalsClient
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.repository.UpcomingError

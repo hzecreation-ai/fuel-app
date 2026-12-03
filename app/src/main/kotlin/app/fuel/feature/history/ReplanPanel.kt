@@ -27,8 +27,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import app.fuel.R
-import app.fuel.feature.session.ReplanDay
-import app.fuel.feature.session.ReplanWeather
+import app.fuel.domain.ReplanDay
+import app.fuel.domain.ReplanWeather
 import app.fuel.feature.session.SessionFormat
 import app.fuel.ui.components.ActionPair
 import app.fuel.ui.components.ChoiceGroup

@@ -1,6 +1,7 @@
 package app.fuel.feature.session
 
 import app.fuel.data.model.WeatherSource
+import app.fuel.domain.SessionForm
 import app.fuel.location.CoarseLocationProvider
 import app.fuel.location.Coordinates
 import app.fuel.network.common.NetworkError

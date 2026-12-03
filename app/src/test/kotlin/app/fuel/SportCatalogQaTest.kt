@@ -2,12 +2,12 @@ package app.fuel
 
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.PersistenceJson
+import app.fuel.domain.SessionCalculator
+import app.fuel.domain.SessionOutcome
+import app.fuel.domain.SessionRequest
 import app.fuel.engine.InputError
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
-import app.fuel.feature.session.SessionCalculator
-import app.fuel.feature.session.SessionOutcome
-import app.fuel.feature.session.SessionRequest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

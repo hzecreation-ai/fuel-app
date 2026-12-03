@@ -6,6 +6,7 @@ import app.fuel.data.model.IntakeKind
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
+import app.fuel.domain.PlanItem
 import app.fuel.engine.EngineResult
 import app.fuel.engine.ScheduleParameters
 import app.fuel.engine.WarningCode

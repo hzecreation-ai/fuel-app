@@ -2,10 +2,9 @@ package app.fuel.feature.home
 
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.SessionStatus
-import app.fuel.engine.Sport
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.reminders.ReminderPlan
-import app.fuel.ui.ui
+import app.fuel.ui.HeadlineVerb
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -15,19 +14,6 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
-
-/** Verbe du titre selon le sport (ticket 063, D3) : « tu roules », « tu cours », « tu cours … en trail », sinon « tu t'entraînes ». */
-enum class HeadlineVerb {
-    RIDE,
-    RUN,
-    TRAIL,
-    TRAIN;
-
-    companion object {
-        // Le verbe de chaque sport est déclaré dans `SportUi` (ticket 083).
-        fun of(sport: Sport?): HeadlineVerb = sport?.ui?.headlineVerb ?: TRAIN
-    }
-}
 
 /** Jour de la séance du titre, compté en jours calendaires dans le fuseau de l'horloge (D3). */
 sealed interface HeadlineDay {

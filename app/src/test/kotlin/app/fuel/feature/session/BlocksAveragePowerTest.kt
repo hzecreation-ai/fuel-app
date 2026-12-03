@@ -1,13 +1,19 @@
 package app.fuel.feature.session
 
 import app.fuel.data.model.UserProfile
+import app.fuel.domain.SessionCalculation
+import app.fuel.domain.SessionCalculator
+import app.fuel.domain.SessionForm
+import app.fuel.domain.SessionForm.Companion.prefilled
+import app.fuel.domain.SessionOutcome
+import app.fuel.domain.blocksAveragePowerWatts
+import app.fuel.domain.toPrefill
 import app.fuel.engine.AssumptionCode
 import app.fuel.engine.CalcStep
 import app.fuel.engine.Sport
 import app.fuel.engine.StepId
 import app.fuel.engine.StepUnit
 import app.fuel.engine.composition.Nutrient
-import app.fuel.feature.session.SessionForm.Companion.prefilled
 import app.fuel.network.common.NetworkResult
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.testing.MockIntervals

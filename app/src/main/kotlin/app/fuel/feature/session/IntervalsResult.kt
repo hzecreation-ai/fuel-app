@@ -31,6 +31,9 @@ import androidx.compose.ui.unit.dp
 import app.fuel.R
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.WeatherSource
+import app.fuel.domain.SessionCalculation
+import app.fuel.domain.SessionForm
+import app.fuel.domain.ftpNeeded
 import app.fuel.feature.home.IntervalsLogo
 import app.fuel.ui.components.ActionPair
 import app.fuel.ui.components.ActionPairPrimary

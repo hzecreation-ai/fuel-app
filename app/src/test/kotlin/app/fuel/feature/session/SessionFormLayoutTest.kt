@@ -1,6 +1,11 @@
 package app.fuel.feature.session
 
 import app.fuel.data.model.IntensityMode
+import app.fuel.domain.EditUnavailable
+import app.fuel.domain.SavedSessionRecord
+import app.fuel.domain.SessionField
+import app.fuel.domain.SessionForm
+import app.fuel.domain.SessionRequest
 import app.fuel.engine.InputError
 import app.fuel.engine.Sport
 import org.junit.Assert.assertEquals

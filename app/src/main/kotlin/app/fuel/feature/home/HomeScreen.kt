@@ -31,8 +31,8 @@ import androidx.compose.ui.unit.max
 import app.fuel.R
 import app.fuel.data.db.entity.PlanTemplateWithItems
 import app.fuel.data.db.entity.SessionEntity
+import app.fuel.domain.needsInput
 import app.fuel.feature.session.DeleteSessionDialog
-import app.fuel.feature.session.needsInput
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.repository.UpcomingError
 import app.fuel.ui.components.LocalBottomBarClearance

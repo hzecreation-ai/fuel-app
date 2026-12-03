@@ -16,9 +16,9 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fuel.R
 import app.fuel.data.repository.ProfileRepository
+import app.fuel.domain.ProfileForm
 import app.fuel.engine.Sport
 import app.fuel.feature.home.HomeTestTags
-import app.fuel.feature.profile.ProfileForm
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository

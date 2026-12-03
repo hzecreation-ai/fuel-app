@@ -13,6 +13,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import app.fuel.R
+import app.fuel.domain.SessionReplanner
 import app.fuel.feature.history.FeedbackRoute
 import app.fuel.feature.history.FeedbackViewModel
 import app.fuel.feature.history.HistoryRoute
@@ -20,7 +21,6 @@ import app.fuel.feature.history.HistoryViewModel
 import app.fuel.feature.history.ReplanViewModel
 import app.fuel.feature.history.SessionRecordRoute
 import app.fuel.feature.history.SessionRecordViewModel
-import app.fuel.feature.session.SessionReplanner
 
 /**
  * Onglet Historique (ticket 016), fiche d'une séance et ressenti. La fiche s'ouvre depuis l'historique et depuis

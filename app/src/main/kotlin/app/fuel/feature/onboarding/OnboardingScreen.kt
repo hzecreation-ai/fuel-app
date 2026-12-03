@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fuel.R
+import app.fuel.domain.ProfileForm
 import app.fuel.engine.Sport
 import app.fuel.engine.SweatProfile
 import app.fuel.engine.composition.Nutrient
@@ -41,7 +42,6 @@ import app.fuel.feature.profile.CheckRow
 import app.fuel.feature.profile.MainSportSection
 import app.fuel.feature.profile.MeasurementsSection
 import app.fuel.feature.profile.OtherSportsSection
-import app.fuel.feature.profile.ProfileForm
 import app.fuel.feature.profile.SweatSection
 import app.fuel.ui.components.ActionPair
 import app.fuel.ui.components.FloatingBottomAction

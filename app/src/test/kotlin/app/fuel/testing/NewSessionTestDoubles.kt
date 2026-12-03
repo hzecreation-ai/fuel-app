@@ -3,10 +3,9 @@ package app.fuel.testing
 import androidx.lifecycle.SavedStateHandle
 import app.fuel.data.repository.ProfileRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.domain.SessionPrecalculator
+import app.fuel.domain.SessionPrefill
 import app.fuel.feature.session.NewSessionViewModel
-import app.fuel.feature.session.PlannedWorkoutSource
-import app.fuel.feature.session.SessionPrecalculator
-import app.fuel.feature.session.SessionPrefill
 import app.fuel.location.CoarseLocationProvider
 import app.fuel.location.Coordinates
 import app.fuel.network.common.NetworkError
@@ -14,6 +13,7 @@ import app.fuel.network.common.NetworkResult
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.network.weather.WeatherForecast
 import app.fuel.network.weather.WeatherProvider
+import app.fuel.repository.PlannedWorkoutSource
 import app.fuel.repository.UpcomingWorkoutsRepository
 import java.time.Clock
 import java.time.Instant

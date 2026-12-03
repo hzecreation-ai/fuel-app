@@ -1,4 +1,4 @@
-package app.fuel.feature.products
+package app.fuel.domain
 
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.ProductSnapshot

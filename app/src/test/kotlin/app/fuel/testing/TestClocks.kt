@@ -1,7 +1,7 @@
 package app.fuel.testing
 
 import app.fuel.AppContainer
-import app.fuel.feature.session.SessionPrecalculator
+import app.fuel.domain.SessionPrecalculator
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate

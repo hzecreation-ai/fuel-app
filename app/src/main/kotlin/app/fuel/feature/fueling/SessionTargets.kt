@@ -1,13 +1,13 @@
 package app.fuel.feature.fueling
 
 import app.fuel.data.db.entity.SessionEntity
+import app.fuel.domain.SessionCalculator
+import app.fuel.domain.SessionOutcome
+import app.fuel.domain.storedParameters
+import app.fuel.domain.storedParametersOrNull
+import app.fuel.domain.storedRequestOrNull
 import app.fuel.engine.StepId
 import app.fuel.engine.composition.CompositionTargets
-import app.fuel.feature.session.SessionCalculator
-import app.fuel.feature.session.SessionOutcome
-import app.fuel.feature.session.storedParameters
-import app.fuel.feature.session.storedParametersOrNull
-import app.fuel.feature.session.storedRequestOrNull
 import kotlin.math.abs
 
 /** D'où viennent les cibles affichées (revue 013, M1). */

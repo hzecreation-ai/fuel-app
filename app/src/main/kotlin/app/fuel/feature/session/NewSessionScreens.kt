@@ -44,6 +44,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fuel.R
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.WeatherSource
+import app.fuel.domain.FieldIssue
+import app.fuel.domain.SessionField
+import app.fuel.domain.SessionForm
+import app.fuel.domain.StartDay
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport

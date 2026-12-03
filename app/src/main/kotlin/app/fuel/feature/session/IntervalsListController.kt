@@ -1,7 +1,7 @@
 package app.fuel.feature.session
 
 import app.fuel.data.model.UserProfile
-import app.fuel.feature.home.SavedIntervalsSession
+import app.fuel.domain.SavedIntervalsSession
 import app.fuel.feature.home.UpcomingUi
 import app.fuel.feature.home.ui
 import app.fuel.repository.UpcomingWorkoutsRepository
@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
  *   (pré-remplissage du formulaire, météo) reste au ViewModel, qui l'orchestre.
  * - Les traitements sont lancés dans [scope] (celui du ViewModel).
  *
- * @param saved séances déjà enregistrées depuis Intervals.icu ([app.fuel.feature.home.savedIntervalsSessions]).
+ * @param saved séances déjà enregistrées depuis Intervals.icu ([app.fuel.domain.savedIntervalsSessions]).
  */
 class IntervalsListController(
     private val repository: UpcomingWorkoutsRepository,

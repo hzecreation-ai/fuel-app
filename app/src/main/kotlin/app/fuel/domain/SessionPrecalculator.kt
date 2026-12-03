@@ -1,8 +1,8 @@
-package app.fuel.feature.session
+package app.fuel.domain
 
 import app.fuel.data.model.UserProfile
+import app.fuel.domain.SessionForm.Companion.prefilled
 import app.fuel.engine.EngineParameters
-import app.fuel.feature.session.SessionForm.Companion.prefilled
 import app.fuel.location.CoarseLocationProvider
 import app.fuel.location.Coordinates
 import app.fuel.network.common.NetworkResult

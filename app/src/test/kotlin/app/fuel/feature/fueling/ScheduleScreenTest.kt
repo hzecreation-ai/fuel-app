@@ -21,6 +21,7 @@ import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionStatus
+import app.fuel.domain.PlanItem
 import app.fuel.engine.EngineResult
 import app.fuel.engine.Sport
 import app.fuel.engine.WarningCode

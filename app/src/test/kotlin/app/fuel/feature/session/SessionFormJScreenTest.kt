@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.Density
 import app.fuel.R
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.UserProfile
+import app.fuel.domain.SessionForm
+import app.fuel.domain.editable
 import app.fuel.engine.InputError
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport

@@ -28,6 +28,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.fuel.R
+import app.fuel.domain.SessionCalculation
+import app.fuel.domain.blocksAveragePowerWatts
 import app.fuel.engine.SweatProfile
 import app.fuel.engine.composition.Nutrient
 import app.fuel.ui.components.BodyParagraph

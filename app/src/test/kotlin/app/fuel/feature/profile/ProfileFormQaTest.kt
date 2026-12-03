@@ -1,6 +1,8 @@
 package app.fuel.feature.profile
 
 import app.fuel.data.model.UserProfile
+import app.fuel.domain.FieldError
+import app.fuel.domain.ProfileForm
 import app.fuel.engine.Sport
 import app.fuel.engine.SweatProfile
 import org.junit.Assert.assertEquals

@@ -1,9 +1,10 @@
 package app.fuel.feature.session
 
 import app.fuel.data.model.UserProfile
-import app.fuel.feature.home.SavedIntervalsSession
+import app.fuel.domain.SavedIntervalsSession
 import app.fuel.network.common.NetworkResult
 import app.fuel.network.intervals.PlannedWorkout
+import app.fuel.repository.PlannedWorkoutSource
 import app.fuel.repository.UpcomingWorkoutsRepository
 import app.fuel.testing.TestClocks
 import kotlinx.coroutines.ExperimentalCoroutinesApi

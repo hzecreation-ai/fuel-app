@@ -17,6 +17,9 @@ import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
+import app.fuel.domain.SessionCalculator
+import app.fuel.domain.SessionOutcome
+import app.fuel.domain.SessionRequest
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
 import app.fuel.feature.home.HomeScreen
@@ -27,9 +30,6 @@ import app.fuel.feature.live.LiveSessionContent
 import app.fuel.feature.live.LiveSessionUi
 import app.fuel.feature.session.ResultContent
 import app.fuel.feature.session.SaveStatus
-import app.fuel.feature.session.SessionCalculator
-import app.fuel.feature.session.SessionOutcome
-import app.fuel.feature.session.SessionRequest
 import app.fuel.feature.settings.SettingsScreen
 import app.fuel.testing.LiveFixtures
 import java.io.File

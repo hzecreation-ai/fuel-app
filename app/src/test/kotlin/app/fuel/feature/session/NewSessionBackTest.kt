@@ -23,6 +23,7 @@ import app.fuel.data.db.createInMemory
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.SessionRepository
+import app.fuel.domain.SessionPrefill
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
 import app.fuel.testing.MainDispatcherRule

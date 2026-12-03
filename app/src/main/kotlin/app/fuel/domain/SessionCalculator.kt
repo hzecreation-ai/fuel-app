@@ -1,4 +1,4 @@
-package app.fuel.feature.session
+package app.fuel.domain
 
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.UserProfile

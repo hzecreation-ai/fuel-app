@@ -2,6 +2,7 @@ package app.fuel.feature.session
 
 import android.content.res.Resources
 import app.fuel.R
+import app.fuel.domain.SessionCalculation
 import app.fuel.engine.AssumptionCode
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.InputError

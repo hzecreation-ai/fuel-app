@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.fuel.R
 import app.fuel.data.model.UserProfile
+import app.fuel.domain.needsInput
 import app.fuel.engine.Sport
 import app.fuel.feature.home.HomeTestTags
 import app.fuel.feature.home.UpcomingItem

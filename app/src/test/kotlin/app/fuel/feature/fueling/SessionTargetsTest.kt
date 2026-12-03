@@ -3,12 +3,12 @@ package app.fuel.feature.fueling
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.PersistenceJson
 import app.fuel.data.model.WeatherSource
+import app.fuel.domain.SessionCalculation
+import app.fuel.domain.SessionCalculator
+import app.fuel.domain.SessionOutcome
+import app.fuel.domain.SessionRequest
+import app.fuel.domain.toSessionEntity
 import app.fuel.engine.Sport
-import app.fuel.feature.session.SessionCalculation
-import app.fuel.feature.session.SessionCalculator
-import app.fuel.feature.session.SessionOutcome
-import app.fuel.feature.session.SessionRequest
-import app.fuel.feature.session.toSessionEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull

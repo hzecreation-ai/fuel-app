@@ -4,6 +4,7 @@ import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.SessionStatus
 import app.fuel.engine.Sport
 import app.fuel.network.intervals.PlannedWorkout
+import app.fuel.ui.HeadlineVerb
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime

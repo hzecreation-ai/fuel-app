@@ -13,10 +13,10 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import app.fuel.R
+import app.fuel.domain.SessionPrefill
 import app.fuel.feature.session.NEW_SESSION_FORM_KEY
 import app.fuel.feature.session.NewSessionRoute
 import app.fuel.feature.session.NewSessionViewModel
-import app.fuel.feature.session.SessionPrefill
 import java.time.LocalDate
 
 /** Nouvelle séance (saisie, choix Intervals.icu, résultat) et modification d'une séance enregistrée (ticket 023). */

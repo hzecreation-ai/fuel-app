@@ -44,8 +44,8 @@ import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.ProfileRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.domain.needsInput
 import app.fuel.feature.session.SessionFormat
-import app.fuel.feature.session.needsInput
 import app.fuel.network.intervals.StepKind
 import app.fuel.network.intervals.WorkoutProfile
 import app.fuel.network.intervals.WorkoutSegment

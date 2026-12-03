@@ -15,10 +15,10 @@ import app.fuel.data.db.entity.SessionDetails
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.WeatherSource
-import app.fuel.feature.session.ReplanDay
-import app.fuel.feature.session.ReplanForm
-import app.fuel.feature.session.ReplanIssue
-import app.fuel.feature.session.ReplanWeather
+import app.fuel.domain.ReplanDay
+import app.fuel.domain.ReplanForm
+import app.fuel.domain.ReplanIssue
+import app.fuel.domain.ReplanWeather
 import app.fuel.testing.LiveFixtures
 import app.fuel.ui.theme.FuelTheme
 import java.time.LocalDate

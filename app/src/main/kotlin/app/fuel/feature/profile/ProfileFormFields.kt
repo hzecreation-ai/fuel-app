@@ -24,6 +24,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.fuel.R
 import app.fuel.data.model.UserProfile
+import app.fuel.domain.FieldError
+import app.fuel.domain.ProfileForm
+import app.fuel.domain.TrainedGutFacts
 import app.fuel.engine.Sport
 import app.fuel.engine.SweatProfile
 import app.fuel.feature.session.SessionFormat

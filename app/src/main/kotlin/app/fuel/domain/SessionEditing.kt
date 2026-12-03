@@ -1,9 +1,9 @@
-package app.fuel.feature.session
+package app.fuel.domain
 
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.EDITABLE_SESSION_STATUSES
 import app.fuel.data.model.WeatherSource
-import app.fuel.feature.session.SessionForm.Companion.formatDecimal
+import app.fuel.domain.SessionForm.Companion.formatDecimal
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter

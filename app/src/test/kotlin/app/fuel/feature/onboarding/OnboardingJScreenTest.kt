@@ -31,9 +31,9 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.fuel.R
+import app.fuel.domain.ProfileForm
 import app.fuel.engine.Sport
 import app.fuel.engine.composition.Nutrient
-import app.fuel.feature.profile.ProfileForm
 import app.fuel.ui.components.ChoiceGroupDefaults
 import app.fuel.ui.components.FloatingBottomActionTags
 import app.fuel.ui.theme.DarkPalette

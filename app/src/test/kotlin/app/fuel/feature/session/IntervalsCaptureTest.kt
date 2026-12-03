@@ -23,6 +23,7 @@ import app.fuel.feature.settings.IntervalsStatus
 import app.fuel.network.common.NetworkResult
 import app.fuel.network.intervals.MissingField
 import app.fuel.network.intervals.PlannedWorkout
+import app.fuel.repository.PlannedWorkoutSource
 import app.fuel.repository.UpcomingWorkoutsRepository
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
