@@ -19,6 +19,7 @@ import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.assertHoldsFor
 import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.newSessionViewModel
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -114,7 +115,7 @@ class CalculatingLockTest {
 
     private fun viewModel(handle: SavedStateHandle = SavedStateHandle(), editSessionId: Long? = null) =
         viewModels.track(
-            NewSessionViewModel(
+            newSessionViewModel(
                 profiles,
                 sessions,
                 clock,

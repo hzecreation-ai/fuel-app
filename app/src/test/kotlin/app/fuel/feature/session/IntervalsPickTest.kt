@@ -32,6 +32,7 @@ import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.newSessionViewModel
 import app.fuel.testing.openIntervalsList
 import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
@@ -127,7 +128,7 @@ class IntervalsPickTest {
     }
 
     private fun viewModel(repository: UpcomingWorkoutsRepository = upcoming) = viewModels.track(
-        NewSessionViewModel(
+        newSessionViewModel(
             profiles,
             sessions,
             clock,

@@ -31,6 +31,7 @@ import app.fuel.testing.MockIntervals.Companion.json
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.newSessionViewModel
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -198,7 +199,7 @@ class PrecalculationAfterDeleteTest {
     private fun openFromTile(home: HomeViewModel): NewSessionViewModel {
         assertEquals(UpcomingTarget.Calculate(EVENT), item(home)!!.target())
         return viewModels.track(
-            NewSessionViewModel(
+            newSessionViewModel(
                 profiles,
                 sessions,
                 clock,

@@ -12,6 +12,7 @@ import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.newSessionViewModel
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -57,7 +58,7 @@ class NewSessionViewModelTest {
     }
 
     private fun viewModel(handle: SavedStateHandle = SavedStateHandle()) =
-        viewModels.track(NewSessionViewModel(profiles, sessions, clock, savedState = handle))
+        viewModels.track(newSessionViewModel(profiles, sessions, clock, savedState = handle))
 
     /**
      * Attend la fin d'un enregistrement (Room écrit sur ses propres fils) ; avec [handle], attend aussi que la

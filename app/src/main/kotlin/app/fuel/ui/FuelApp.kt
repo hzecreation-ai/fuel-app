@@ -473,6 +473,8 @@ fun MainScaffold() {
                                     savedState = createSavedStateHandle(),
                                     weatherProvider = container.weatherProvider,
                                     locationProvider = container.locationProvider,
+                                    upcomingWorkouts = container.upcomingWorkouts,
+                                    precalculator = container.sessionPrecalculator,
                                     // Ticket 023 : séance enregistrée à modifier (pas de choix Intervals.icu ici).
                                     editSessionId = sessionId
                                 )

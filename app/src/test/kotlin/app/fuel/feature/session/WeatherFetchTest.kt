@@ -24,6 +24,7 @@ import app.fuel.network.weather.WeatherProvider
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.newSessionViewModel
 import app.fuel.ui.theme.FuelTheme
 import java.time.Clock
 import java.time.Instant
@@ -103,7 +104,7 @@ class WeatherFetchTest {
     }
 
     private fun viewModel(handle: SavedStateHandle = SavedStateHandle()) = viewModels.track(
-        NewSessionViewModel(
+        newSessionViewModel(
             profiles,
             sessions,
             clock,
@@ -208,7 +209,7 @@ class WeatherFetchTest {
             }
         }
         val vm = viewModels.track(
-            NewSessionViewModel(
+            newSessionViewModel(
                 profiles,
                 sessions,
                 clock,
@@ -256,7 +257,7 @@ class WeatherFetchTest {
             override suspend fun forecastAt(latitude: Double, longitude: Double, startAt: Instant) = pending.await()
         }
         val vm = viewModels.track(
-            NewSessionViewModel(
+            newSessionViewModel(
                 profiles,
                 sessions,
                 clock,
@@ -289,15 +290,6 @@ class WeatherFetchTest {
             app.getString(R.string.weather_departure_changed)
         ).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(app.getString(R.string.weather_forecast_filled)).assertDoesNotExist()
-    }
-
-    @Test
-    fun `without providers the weather button is not offered`() {
-        val vm = viewModels.track(NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle()))
-
-        assertFalse(vm.state.value.weatherAvailable)
-        vm.fetchWeather()
-        assertNull(weather.calls.firstOrNull())
     }
 
     @Test

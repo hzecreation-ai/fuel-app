@@ -21,6 +21,7 @@ import app.fuel.network.weather.WeatherForecast
 import app.fuel.network.weather.WeatherProvider
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.newSessionViewModel
 import app.fuel.ui.theme.FuelTheme
 import java.io.File
 import java.time.Clock
@@ -89,7 +90,7 @@ class WeatherWindowCaptureTest {
     @Test
     fun `forecast window under the weather fields`() {
         val vm = viewModels.track(
-            NewSessionViewModel(
+            newSessionViewModel(
                 profiles,
                 SessionRepository(db.sessionDao()),
                 clock,

@@ -28,6 +28,7 @@ import app.fuel.feature.session.NewSessionViewModel
 import app.fuel.testing.LiveFixtures
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.newSessionViewModel
 import app.fuel.testing.resetProductionProfile
 import app.fuel.testing.useClock
 import app.fuel.testing.waitFor
@@ -183,7 +184,7 @@ class ThemeColorsCaptureTest {
         runBlocking { profiles.update { it.copy(mainSport = Sport.CYCLING, ftpW = 210) } }
         val clock = Clock.fixed(Instant.parse("2026-11-25T08:07:00Z"), ZoneId.of("Europe/Paris"))
         val vm = viewModels.track(
-            NewSessionViewModel(
+            newSessionViewModel(
                 profiles,
                 SessionRepository(database.sessionDao()),
                 clock,

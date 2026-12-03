@@ -38,6 +38,7 @@ import app.fuel.feature.home.PlannedSession
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.newSessionViewModel
 import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import java.time.Clock
@@ -179,7 +180,7 @@ class SessionEditScreenTest {
     fun `edit form, update with schedule confirmation, then result tells to recalculate the schedule`() {
         val id = savedSession()
         val vm = viewModels.track(
-            NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle(), editSessionId = id)
+            newSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle(), editSessionId = id)
         )
         composeRule.setContent { FuelTheme { NewSessionRoute(vm, onExit = {}, onCompose = {}) } }
         composeRule.waitFor { vm.state.value.form != null }
@@ -208,7 +209,7 @@ class SessionEditScreenTest {
     fun `delete asks for confirmation then leaves`() {
         val id = savedSession()
         val vm = viewModels.track(
-            NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle(), editSessionId = id)
+            newSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle(), editSessionId = id)
         )
         var left = false
         composeRule.setContent { FuelTheme { NewSessionRoute(vm, onExit = {}, onDeleted = { left = true }) } }
@@ -267,7 +268,7 @@ class SessionEditScreenTest {
         val id = savedSession()
         runBlocking { sessions.updateStatus(id, SessionStatus.RUNNING) }
         val vm = viewModels.track(
-            NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle(), editSessionId = id)
+            newSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle(), editSessionId = id)
         )
         composeRule.setContent { FuelTheme { NewSessionRoute(vm, onExit = {}) } }
         composeRule.waitFor { vm.state.value.edit.unavailable != null }
