@@ -188,3 +188,19 @@ Branche `feature/098-seuils-velo-sans-ftp`, créée depuis `origin/docs/decision
   offline…`, attente du texte `weather_error_network` dépassée, `OfflineJourneyTest.kt:209`). Il échoue de la même
   façon sur la base `origin/docs/decisions-vague3` sans les changements du 098 (vérifié). Aucun lien avec les seuils
   (profil avec FTP, saisie manuelle de l'IF, Intervals.icu hors ligne).
+
+## Revue + QA (03/12/2026)
+
+Une passe revue + QA sur `331b1f7` (diff contre `origin/docs/decisions-vague3`). Détail : `docs/tests.md` § 89 (Q-098-1 à 12).
+
+**Revue** : périmètre conforme (mapper, tests, documentation) ; seuils choisis par `Sport.supportsPower` (ADR 010), sport inconnu ⇒ seuils de la course ; aucune valeur d'`EngineParameters` modifiée, `ENGINE_VERSION` 7 justifié (seuils dans `:network`, ADR 006), séance enregistrée relue à l'identique (instantané `intensityLevel`) ; corrections « D1 course en attente » en texte seulement (`EngineInfo.kt` compris : KDoc) ; test modifié (`IntervalsClientTest`) : nouvelle signature, mêmes attentes ; garde-fou « milieux de `DEFAULT_INDEX_BY_IF` » pertinent (ajout, retrait ou déplacement d'un point ⇒ échec).
+
+**QA** : CA1 à CA7 vérifiés. Tableau d'effet du PO recalculé de bout en bout (30 cases conformes). Ajout `CyclingWithoutFtpLevelQaTest` (tableau du PO, bornes par les trois lectures de l'IF et tous les types vélo, grille IF 0,50–1,10 × 1–6 h).
+
+**Recette PO (CA8)** : favorable. Le formulaire s'ouvre en « Tempo », modifiable ; le bandeau « FTP nécessaire pour l'IF Intervals — ou choisis un niveau d'intensité. » reste juste ; le détail garde « Sans capteur de puissance, la cible est une estimation… ». Les cibles restent dans le consensus et sous les plafonds.
+
+**Bug** : BUG-177 (mineur, documentation) — `SOURCES.md` affirme que la cible sans FTP « ne dépasse jamais » celle avec FTP de plus de 2 g/h ; vrai de 1 h à 3 h, faux au-delà (IF 0,60–0,62 : jusqu'à 60 contre 53,9 g/h à 6 h, toujours ≤ 60 g/h). Formulation à reprendre par le PO ; ne bloque pas le ticket.
+
+**Remarques** : mentions « D1 … en attente » hors de la liste du PO restantes (`tests.md` § 2 et § 5, KDoc `HydrationParameters`, fiche 018) — ménage de documentation à part.
+
+**Verdict : favorable** (BUG-177 non bloquant). À vérifier sur le téléphone : § 89.2.
