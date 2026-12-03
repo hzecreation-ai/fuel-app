@@ -15,11 +15,13 @@ import app.fuel.engine.Sport
 import app.fuel.testing.LiveFixtures
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.assertHoldsFor
 import app.fuel.testing.awaitCondition
 import app.fuel.testing.inMemoryProfileRepository
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
+import java.util.Collections
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -103,6 +105,34 @@ class HistoryViewModelTest {
 
         val restored = viewModels.track(HistoryViewModel(sessions, profile, savedState, clock))
         assertEquals(HistoryFilters(Sport.CYCLING, HistoryPeriod.WEEK), restored.state.value.filters)
+    }
+
+    /**
+     * BUG-126 : une période choisie dès l'ouverture, pendant que la première requête est en cours, n'est pas perdue
+     * quand cette requête répond : la liste suit le choix et aucun état ultérieur ne revient à « Tout ».
+     */
+    @Test
+    fun `a period chosen before the history has loaded is kept`() {
+        val ride = create(SessionStatus.DONE, daysAgo = 2)
+        create(SessionStatus.DONE, daysAgo = 60)
+        val vm = viewModels.track(HistoryViewModel(sessions, profile, SavedStateHandle(), clock))
+        val seen = Collections.synchronizedList(mutableListOf<HistoryUi>())
+        viewModels.launchInBackground { vm.state.collect { seen += it } }
+
+        vm.selectPeriod(HistoryPeriod.WEEK)
+
+        awaitCondition("liste filtrée") { vm.state.value.records.map { it.session.id } == listOf(ride) }
+        assertEquals(HistoryFilters(period = HistoryPeriod.WEEK), vm.state.value.filters)
+        assertHoldsFor("filtre gardé") { vm.state.value.filters.period == HistoryPeriod.WEEK }
+        val afterChoice = synchronized(seen) { seen.dropWhile { it.filters.period != HistoryPeriod.WEEK } }
+        assertTrue(
+            "aucun retour à « Tout » après le choix",
+            afterChoice.all {
+                it.filters.period == HistoryPeriod.WEEK
+            }
+        )
+        // Une liste chargée n'est jamais affichée avec un autre filtre que celui qu'elle a servi.
+        assertTrue(afterChoice.filter { !it.loading }.all { ui -> ui.records.all { it.session.id == ride } })
     }
 
     @Test

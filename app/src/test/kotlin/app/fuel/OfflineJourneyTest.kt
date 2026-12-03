@@ -182,14 +182,16 @@ class OfflineJourneyTest {
     @Test
     fun `full journey works offline with clear messages for weather and Intervals`() {
         // 1. Calcul (Nouvelle séance) : météo et séances Intervals.icu indisponibles, message clair, saisie manuelle.
-        val upcoming = UpcomingWorkoutsRepository(intervals.source, minIntervalMillis = 0)
+        val upcoming = UpcomingWorkoutsRepository(intervals.source, nowMillis = clock::millis, minIntervalMillis = 0)
         val newSession = viewModels.track(
             NewSessionViewModel(
                 profiles,
                 sessions,
                 clock,
                 savedState = SavedStateHandle(),
-                weatherProvider = OpenMeteoClient(HttpClientFactory.create(offlineEngine)),
+                // Même horloge que le formulaire : avec l'horloge réelle, le départ de midi passait pour « passé » à
+                // partir de 14 h (au-delà d'une heure de retard) et le message attendu n'apparaissait jamais.
+                weatherProvider = OpenMeteoClient(HttpClientFactory.create(offlineEngine), clock),
                 locationProvider = GrantedLocation(),
                 upcomingWorkouts = upcoming
             )
