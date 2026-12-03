@@ -45,7 +45,8 @@ enum class MissingField { SPORT, DURATION, INTENSITY }
  * manquent sont listés dans [missing].
  *
  * @property intensityFactor IF en fraction (0,72), normalisé depuis `icu_intensity` (pourcentage, D5).
- * @property level niveau équivalent (course, trail, ou vélo sans FTP dans le profil).
+ * @property level niveau équivalent (course, trail, ou vélo sans FTP dans le profil), seuils propres au sport
+ * ([PlannedWorkoutMapper.levelOf], ticket 098).
  * @property segments étapes à plat pour le mini-graphique de l'accueil (ticket 026) ; vide sans étapes.
  * @property startTimeDefaulted événement sans heure : [start] vaut le jour à
  * [PlannedWorkoutMapper.DEFAULT_START_TIME] (BUG-033), à signaler à l'utilisateur.
@@ -79,12 +80,34 @@ data class PlannedWorkout(
 
 /** Correspondance `Event` → [PlannedWorkout] (table de l'ADR 004 ; sports : [IntervalsSportTypes]). Pure, testée. */
 object PlannedWorkoutMapper {
-    /** Seuils IF → niveau (hypothèse, à valider avec la décision D1) : < 0,65 très facile, < 0,80 facile… */
-    private val LEVEL_THRESHOLDS = listOf(
+    /**
+     * Seuils IF → niveau des sports sans puissance (course, trail) et des séances au sport inconnu : < 0,65 très
+     * facile, < 0,80 facile, < 0,90 tempo, < 1,00 seuil, sinon course. Choix du projet, inchangé par le ticket 098 :
+     * l'IF d'une séance de course (allure ou fréquence cardiaque, selon Intervals.icu) ne se lit pas comme un IF de
+     * puissance. La matrice niveau → g/h (D1) est validée telle quelle par le porteur le 28/11/2026.
+     */
+    internal val LEVEL_THRESHOLDS: List<Pair<Double, IntensityLevel>> = listOf(
         0.65 to IntensityLevel.VERY_EASY,
         0.80 to IntensityLevel.EASY,
         0.90 to IntensityLevel.TEMPO,
         1.00 to IntensityLevel.THRESHOLD
+    )
+
+    /**
+     * Seuils IF → niveau d'un sport à puissance ([Sport.supportsPower], vélo) quand le profil n'a pas de FTP
+     * (ticket 098, décision du porteur du 03/12/2026) : < 0,60 très facile, < 0,75 facile, < 0,85 tempo, < 0,95
+     * seuil, sinon course. Ce sont les milieux entre les points d'ancrage de
+     * `HydrationParameters.DEFAULT_INDEX_BY_IF` (0,50 / 0,70 / 0,80 / 0,90 / 1,00) : une même séance donne à peu
+     * près le même indice d'intensité avec ou sans FTP, pour les glucides et pour l'eau. Choix du projet
+     * [INCERTAIN]. L'écart restant avec le calcul avec FTP (matrice du consensus contre dépense mesurée, plus
+     * prudente sans puissance connue) est documenté dans `engine/SOURCES.md` (CAL-2, « Vélo sans capteur importé
+     * d'Intervals.icu »).
+     */
+    internal val POWER_LEVEL_THRESHOLDS: List<Pair<Double, IntensityLevel>> = listOf(
+        0.60 to IntensityLevel.VERY_EASY,
+        0.75 to IntensityLevel.EASY,
+        0.85 to IntensityLevel.TEMPO,
+        0.95 to IntensityLevel.THRESHOLD
     )
 
     private const val MIN_IF = 0.30
@@ -103,8 +126,15 @@ object PlannedWorkoutMapper {
         return fraction.takeIf { it in MIN_IF..MAX_IF }
     }
 
-    fun levelOf(intensityFactor: Double): IntensityLevel =
-        LEVEL_THRESHOLDS.firstOrNull { intensityFactor < it.first }?.second ?: IntensityLevel.RACE
+    /**
+     * Niveau ressenti équivalent à [intensityFactor] pour [sport] : seuils [POWER_LEVEL_THRESHOLDS] si le sport a
+     * une puissance ([Sport.supportsPower]), [LEVEL_THRESHOLDS] sinon (y compris sport inconnu). Pour le vélo, ce
+     * niveau ne sert que si le profil n'a pas de FTP (sinon l'IF est utilisé directement).
+     */
+    fun levelOf(intensityFactor: Double, sport: Sport?): IntensityLevel {
+        val thresholds = if (sport?.supportsPower == true) POWER_LEVEL_THRESHOLDS else LEVEL_THRESHOLDS
+        return thresholds.firstOrNull { intensityFactor < it.first }?.second ?: IntensityLevel.RACE
+    }
 
     internal fun map(event: EventDto): PlannedWorkout {
         val sport = IntervalsSportTypes.sportOf(event.type)
@@ -138,7 +168,7 @@ object PlannedWorkoutMapper {
             startTimeDefaulted = dateOnly != null,
             durationMinutes = durationMinutes,
             intensityFactor = intensity?.takeIf { sport?.supportsPower == true },
-            level = intensity?.let(::levelOf),
+            level = intensity?.let { levelOf(it, sport) },
             ftpWatts = event.icuFtp?.takeIf { it.isFinite() }?.roundToInt()?.takeIf { it in 50..600 },
             plannedWorkJoules = event.joules?.takeIf { it > 0 && it.isFinite() && sport?.supportsPower == true },
             distanceKm = event.distance?.takeIf { it > 0 && sport?.supportsPower != true }?.let { it / 1000.0 },

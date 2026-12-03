@@ -10,8 +10,8 @@ package app.fuel.engine
  * - 1 : première version — vélo avec puissance (ticket 003 ; tables validées par le porteur, D1 vélo, 25/11/2026 ;
  *   contrôles de saisie complétés après revue avant toute séance enregistrée, BUG-001) ; ajout, toujours avant
  *   toute séance enregistrée, de la méthode sans capteur (course, trail, vélo sans capteur) et du conseil de
- *   récupération (ticket 004) — simples ajouts, aucune valeur vélo modifiée. Les tables course (D1 course) sont
- *   en attente de validation : si le porteur les modifie après la première séance enregistrée, passer à 2.
+ *   récupération (ticket 004) — simples ajouts, aucune valeur vélo modifiée. Les tables course (D1 course) ont
+ *   été validées telles quelles par le porteur le 28/11/2026 (aucune valeur modifiée).
  * - 2 : retrait des gels maison (ticket 029) — le bloc `homemadeGel` disparaît des paramètres sérialisés ; aucune
  *   valeur ni formule de calcul modifiée. Les paramètres enregistrés en version 1 restent lisibles (bloc ignoré).
  * - 3 : boissons par pas de 250 mL et hydratation en rythme continu (ticket 028) — nouveaux paramètres sérialisés

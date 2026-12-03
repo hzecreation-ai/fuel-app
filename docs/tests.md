@@ -144,7 +144,7 @@ Classes : `CyclingCarbCalculator`, `CyclingInput`, `CyclingParameters`. Fichiers
 Classes : `PerceivedEffortCarbCalculator`, `PerceivedEffortInput`, `PerceivedEffortParameters`, `IntensityDurationMatrix`,
 `RecoveryAdvisor`. Fichiers de test (`engine/src/test/kotlin/app/fuel/engine/`) : `perceived/PerceivedEffortCarbCalculatorTest.kt`
 et `IntensityDurationMatrixTest.kt` (développeur, « Dev »), `perceived/PerceivedEffortCarbCalculatorQaTest.kt` (QA).
-Matrice et paramètres par défaut (D1 course en attente) ; course à pied sauf mention.
+Matrice et paramètres par défaut (D1 course : validés tels quels par le porteur le 28/11/2026, point 1 h 30–2 h conservé en l'état) ; course à pied sauf mention.
 
 Identifiants : `C-Rnn` référence course, `C-Tnn` trail, `C-Lnn` limites, `C-Inn` invalides, `C-Snn` sports,
 `C-Pnn` plafond, `C-Mnn` monotonie, `C-Cnn` récupération (CAL-3), `C-Vnn` vélo sans capteur vs CAL-1, `C-NRn`
@@ -247,7 +247,7 @@ non-régression, `C-RPn` reproductibilité.
 
 ### 3.9 Hors périmètre du ticket 004
 
-- Validation de la matrice, de la correspondance niveaux → RPE, de la vitesse 8 km-effort/h et du conseil de récupération par le porteur (D1 course) : non testable automatiquement.
+- Validation de la matrice, de la correspondance niveaux → RPE, de la vitesse 8 km-effort/h et du conseil de récupération par le porteur (D1 course) : non testable automatiquement ; validée telle quelle par le porteur le 28/11/2026 (point 1 h 30–2 h conservé en l'état).
 - Textes affichés (niveaux, conseil de récupération, avertissements) : `:app` (ticket 010).
 
 ---
@@ -3400,3 +3400,32 @@ Refactorisation sans changement visible : `SessionWeatherController`, `Intervals
 
 ### 90.2 Non vérifié
 - Téléphone : contrôle rapide de la fiche (météo, relance après changement d'heure, Calculer, Enregistrer, confirmation des horaires, liste Intervals.icu, séance de l'accueil, Modifier puis Supprimer).
+## 89. Vélo sans FTP importé d'Intervals.icu : seuils IF → niveau propres au vélo, D1 course close (098) — revue et QA
+
+Revue + QA du 03/12/2026, tête `331b1f7` de `feature/098-seuils-velo-sans-ftp` (comparée à `origin/docs/decisions-vague3`). Source métier : proposition du PO et décisions du porteur du 03/12/2026 (fiche 098). Moteur v7 (inchangé).
+
+| # | Cas | Test | Résultat |
+|---|---|---|---|
+| Q-098-1 | CA1 : vélo, bornes 0,59 → Très facile ; 0,60 / 0,74 → Facile ; 0,75 / 0,84 → Tempo ; 0,85 / 0,94 → Seuil ; 0,95 / 1,05 → Course | `PowerLevelThresholdsTest` (Dev) | OK |
+| Q-098-2 | CA1 : bornes atteintes par les trois lectures de l'IF : fraction (`0.75`, `0.6`), pourcentage (85 ; 94,99 ; 95), déduit de la charge en 1 h (TSS 36 ⇒ 0,60 Facile ; 56,25 ⇒ 0,75 Tempo ; 90,25 ⇒ 0,95 Course) ; tous les types vélo (`Ride`, `GravelRide`, `MountainBikeRide`, `TrackRide`, `EBikeRide`) | `CyclingWithoutFtpLevelQaTest` (boundary) | OK (QA ajouté) |
+| Q-098-3 | CA2 : course, trail, `VirtualRun` et type inconnu (`Swim`) gardent < 0,65 / 0,80 / 0,90 / 1,00 (course 0,76 → Facile, 0,85 → Tempo ; trail 0,76 → Facile ; 0,64 → Très facile) | `PowerLevelThresholdsTest`, `IntervalsClientTest`, `CyclingWithoutFtpLevelQaTest` | OK |
+| Q-098-4 | CA3 : cas du porteur, vélo sans FTP, 60 min, IF 0,76 ⇒ « Tempo », indice 5, 20 g/h, aide « FTP nécessaire » due, `PERCEIVED_EFFORT_ESTIMATE` ; avec FTP 210 W ⇒ mode IF, 28 g/h | `CyclingWithoutFtpLevelTest` (Dev) | OK |
+| Q-098-5 | CA3 / CA4 : tableau d'effet du PO recalculé de bout en bout (IF 0,60 / 0,70 / 0,76 / 0,85 / 0,95 × 1 h / 2 h / 3 h, avec FTP 210 W et sans FTP) : 30 cases conformes (sans FTP à l'identique, avec FTP à ± 0,5 g/h, niveaux pré-remplis conformes) | `CyclingWithoutFtpLevelQaTest` (PO effect table) | OK (QA ajouté) |
+| Q-098-6 | CA4 : affirmation de `SOURCES.md` « sans FTP ne dépasse jamais avec FTP de plus de 2 g/h ; ≤ 80 g/h », grille IF 0,50 à 1,10 × 1 h à 6 h : vraie jusqu'à 3 h (valeurs affichées ; écart brut maximal 2,475 à IF 0,60, 3 h) ; **fausse au-delà de 3 h** (IF 0,60–0,62 depuis 098 : jusqu'à +6,1 g/h à 6 h ; IF 0,50–0,54 déjà avant), toujours ≤ 60 g/h | `CyclingWithoutFtpLevelQaTest` (up to 3 h, beyond 3 h) | **BUG-177** (mineur, documentation) |
+| Q-098-7 | CA5 : `ENGINE_VERSION` = 7 ; seuils dans `:network`, aucune valeur d'`EngineParameters` modifiée (diff relu) ; séance enregistrée en « Facile » avant le 098 rouverte : niveau et 15 g/h conservés | `CyclingWithoutFtpLevelTest` (Dev), lecture du diff | OK |
+| Q-098-8 | CA6 : vélo sans FTP, IF 0,76, 2 h, 25 °C ⇒ indice 5, facteur de sudation 1,00, eau ≤ 0,8 × perte | `CyclingWithoutFtpLevelTest` (Dev) | OK |
+| Q-098-9 | Garde-fou : seuils vélo = milieux des points ≤ 1,00 de `HydrationParameters.DEFAULT_INDEX_BY_IF` (ajout ou retrait d'un point ⇒ tailles différentes ⇒ échec ; point déplacé ⇒ échec) | `PowerLevelThresholdsTest` | OK, pertinent |
+| Q-098-10 | ADR 010 : choix des seuils par `Sport.supportsPower`, aucune comparaison `== Sport.CYCLING` ajoutée en code de production (`levelOf(…, sport)`, sport `null` ⇒ seuils de la course) | lecture, garde-fou existant | OK |
+| Q-098-11 | CA7 : mentions « D1 course en attente » corrigées (`SOURCES.md`, fiche 004, `tests.md` §3, KDoc `PerceivedEffortParameters` et `EngineInfo.kt`, ADR 004, étude du 02/12) : texte seulement, aucune valeur, aucun code exécutable | lecture du diff | OK (remarques 89.1) |
+| Q-098-12 | CA8 (recette PO) : formulaire en « Tempo » (modifiable), bandeau « FTP nécessaire pour l'IF Intervals — ou choisis un niveau d'intensité. » inchangé et cohérent, détail du calcul avec « Sans capteur de puissance, la cible est une estimation… » | `CyclingWithoutFtpLevelTest`, lecture des textes | OK |
+
+### 89.1 Remarques
+- Mentions « D1 … en attente » restées hors de la liste du PO (même retard de documentation, hors 098) : `docs/tests.md` § 2 en-tête (« tables par défaut (D1 en attente) », vélo validé le 25/11), § 5 (« D1 hydratation/sodium en attente »), KDoc de `HydrationParameters` (« D1 hydratation/sodium, en attente », validée le 28/11), fiche 018 (niveau équivalent « Hypothèse à valider avec D1 », historique). À aligner dans un ménage de documentation.
+- Hypothèse du dev « sport inconnu ⇒ seuils de la course » : si l'utilisateur choisit ensuite « Vélo » dans le formulaire, le niveau pré-rempli reste celui des seuils de la course (IF 0,76 ⇒ Facile). Cas rare (type Intervals.icu non reconnu), niveau modifiable : acceptable.
+- Le vélo avec FTP au profil n'utilise pas le niveau (mode IF) : vérifié (CA3 avec FTP, tableau Q-098-5).
+- `OfflineJourneyTest` (`full journey works offline…`, attente de `weather_error_network`, ligne 209) échoue dans la suite complète, comme sur la base sans le 098 (instabilité déjà confiée à un autre développeur) : sans lien avec les seuils.
+
+### 89.2 À vérifier sur le téléphone
+Profil sans FTP, Intervals.icu connecté, séance vélo à IF ≈ 0,76 : formulaire en « Tempo », 20 g/h pour 1 h, bandeau « FTP nécessaire » ; séance de course au même IF : « Facile » ; une séance enregistrée avant la mise à jour rouverte à l'identique.
+
+Suite complète : `spotlessApply`, puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug --continue` : tout vert sauf `OfflineJourneyTest` (connu, voir 89.1) ; app 2 001 tests, 1 échec, 150 ignorés = captures ; data 174 ; network 109 ; engine 478.
