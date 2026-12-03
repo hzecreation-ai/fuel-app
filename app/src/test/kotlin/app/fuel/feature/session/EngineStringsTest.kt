@@ -70,20 +70,9 @@ class EngineStringsTest {
         assertTrue(perceived.contains("${p.perceivedEffort.elevationGainMetersPerEffortKm.toInt()} m de D+"))
         val hydration = resources.getString(R.string.method_hydration)
         assertTrue(hydration.contains("${(p.hydration.allowedBodyMassLossFraction * 100).toInt()} % du poids"))
-        assertTrue(
-            hydration.contains(
-                "${p.hydration.maxWaterMlPerHour.toInt().let {
-                    "%,d".format(it).replace(',', ' ')
-                }} mL/h"
-            )
-        )
-        assertTrue(
-            hydration.contains(
-                "${p.hydration.maxSodiumMgPerHour.toInt().let {
-                    "%,d".format(it).replace(',', ' ')
-                }} mg/h"
-            )
-        )
+        // BUG-101 : milliers séparés par U+00A0, comme le formateur commun.
+        assertTrue(hydration.contains("${SessionFormat.number(p.hydration.maxWaterMlPerHour)} mL/h"))
+        assertTrue(hydration.contains("${SessionFormat.number(p.hydration.maxSodiumMgPerHour)} mg/h"))
     }
 
     @Test

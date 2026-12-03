@@ -302,7 +302,7 @@ class SessionQaTest {
         assertEquals("35", SessionFormat.number(35.06))
         assertEquals("50", SessionFormat.number(49.67))
         assertEquals("0,7", SessionFormat.number(0.70, 2))
-        assertEquals("1 234,5", SessionFormat.number(1234.5, 1))
+        assertEquals("1 234,5", SessionFormat.number(1234.5, 1))
     }
 
     @Test

@@ -154,7 +154,12 @@ class NutrientKitComposeTest {
     @Test
     fun `at 200 percent badges go inline with every value whole`() {
         show(fontScale = 2f) { Badges() }
-        val carbs = text(R.string.nutrient_badge_inline, text(R.string.nutrient_name_carbs), "75 g/h")
+        val carbs =
+            text(
+                R.string.nutrient_badge_inline,
+                text(R.string.nutrient_name_carbs),
+                NutrientKit.unbreakableUnit("75 g/h")
+            )
         composeRule.onNodeWithText(carbs).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.nutrient_name_water)).assertIsDisplayed()
         val sodium = text(R.string.nutrient_badge_inline, text(R.string.nutrient_name_sodium), "1 400 mg")

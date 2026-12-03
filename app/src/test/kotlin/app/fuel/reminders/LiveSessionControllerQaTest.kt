@@ -452,7 +452,8 @@ class LiveSessionControllerQaTest {
             assertTrue(r.title.isNotBlank())
             assertTrue("demi-émoji : ${r.title}", r.title.none { it.isSurrogate() } || r.title.pairsOk())
         }
-        assertEquals("1234 g glucides · prise 600/600", reminders.last { it.intakeId != null }.text)
+        // BUG-101 : milliers séparés par U+00A0, comme partout ailleurs.
+        assertEquals("1 234 g glucides · prise 600/600", reminders.last { it.intakeId != null }.text)
     }
 
     private fun String.pairsOk(): Boolean {

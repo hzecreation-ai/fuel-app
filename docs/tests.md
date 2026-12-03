@@ -3429,3 +3429,43 @@ Revue + QA du 03/12/2026, tête `331b1f7` de `feature/098-seuils-velo-sans-ftp` 
 Profil sans FTP, Intervals.icu connecté, séance vélo à IF ≈ 0,76 : formulaire en « Tempo », 20 g/h pour 1 h, bandeau « FTP nécessaire » ; séance de course au même IF : « Facile » ; une séance enregistrée avant la mise à jour rouverte à l'identique.
 
 Suite complète : `spotlessApply`, puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug --continue` : tout vert sauf `OfflineJourneyTest` (connu, voir 89.1) ; app 2 001 tests, 1 échec, 150 ignorés = captures ; data 174 ; network 109 ; engine 478.
+## 91. Séparateur des milliers U+00A0 posé par le formateur commun (BUG-101) — revue et QA
+Revue + QA du 03/12/2026, tête `d451c3c` de `fix/BUG-101-separateur-milliers` (base `origin/docs/decisions-vague3`). Tests : `feature/session/ThousandsSeparatorTest`, `ThousandsSeparatorQaTest` (QA), `feature/home/HomeThousandsSeparatorTest`, `ResultScreenTest` « BUG-101 CA4 », `ui/components/NumberFieldNoGroupingTest`.
+
+| # | Cas | Test / méthode | Résultat |
+|---|---|---|---|
+| Q91-CA1 | `number(1500.0)` = « 1 500 », `12345.0` = « 12 345 », `(1234.5, 1)` = « 1 234,5 », `999.0` = « 999 », `-1500.0` = « -1 500 » (U+00A0) | `ThousandsSeparatorTest` | OK |
+| Q91-CA2 | Aucun U+202F, U+2009, U+2007 de 0 à 1 000 000 (deux formateurs, cibles et distances Intervals.icu) | `ThousandsSeparatorTest` | OK |
+| Q91-CA3 | Cible Intervals.icu de 1 200 W = « 1 200 W » | `ThousandsSeparatorTest` | OK |
+| Q91-CA4 | Accueil : « 1 500 mL » (500 mL × 3) en U+00A0 dans le héros et la ligne du jour ; résultat : total d'eau ≥ 1 000 groupé | `HomeThousandsSeparatorTest`, `ResultScreenTest` | OK |
+| Q91-CA5 | Un seul `NumberFormat` dans `app/src/main` (`SessionFormat.number`), aucun `"%,d"` ; `IntervalsStepFormat` délègue ; exception `ProductListValues.format` (voir Q91-04) | recherche `git grep` | OK |
+| Q91-CA6 | Champ : « 1500 » tapé reste « 1500 » ; `ProductForm.formatNumber` (valeur remise dans un champ) jamais groupé | `NumberFieldNoGroupingTest`, Q91-05 | OK |
+| Q91-CA7 | Heures, durées, dates : code non modifié (`SessionFormat.duration`, `IntervalsStepFormat.duration`, `ReminderPlan`, formats de date) ; tests existants verts | lecture du diff, suite | OK |
+| Q91-CA8 | Captures Robolectric (360 dp, clair/sombre, 100/200 %) : blanc visible entre « 1 » et « 500 » ; séance en cours « 7 700 / 3 000 mg » | captures du développeur et de la QA | OK en rendu natif ; **S25 non vérifié** |
+| Q91-01 | Formateur commun : sur environ 25 000 valeurs (entiers, demis, 0,05, 0,125, 1/3, négatifs) et 0 à 2 décimales, seul le caractère de groupage change par rapport à l'ancienne implémentation CLDR (arrondi `HALF_UP` identique) | `ThousandsSeparatorQaTest` | OK |
+| Q91-02 | `IntervalsStepFormat` garde `HALF_EVEN` (2,5 → Z2, 3,5 → Z4, 0,25 W → 0,2 W) : texte identique à l'ancien au séparateur près | `ThousandsSeparatorQaTest` | OK |
+| Q91-03 | Séance en cours et notifications : mêmes chiffres que l'ancien `roundToLong()` pour toute valeur positive | `ThousandsSeparatorQaTest` | OK |
+| Q91-04 | `ProductListValues.format` = `SessionFormat.number(x, 2)` pour toute valeur à 2 décimales de 0 à 10 000 (valeurs enregistrées d'un produit) | `ThousandsSeparatorQaTest` | OK |
+| Q91-06 | Résumé d'un produit (composition du ravito, liste « ajouter un produit ») : « 1 500 mL », « 1 200 mg de sodium » groupés. **Corrigé en QA** : passaient par `ProductForm.formatNumber` (« 1500 mL ») ; idem aperçu « par contenant » et erreur « tu peux en ajouter N au plus » du stock | `ThousandsSeparatorQaTest` | OK après correction |
+| Q91-07 | Résultat à 200 % sur 360 dp : aucune fin de ligne dans un nombre, après « / » ni dans un mot (lecture des vraies coupures de ligne, rendu natif) — échouait sur « Sodium — 382 mg/ » + « h » (BUG-181, corrigé en QA) | `ThousandsSeparatorQaTest` | OK après correction |
+| Q91-08 | Séance en cours à 200 % (cumuls 7 700 / 3 000 mg, prise de 1 025 g, 1 150 mL, 1 100 mg) : aucun nombre coupé | `ThousandsSeparatorQaTest` | OK |
+| Q91-09 | Accueil à 200 % (« 1 500 mL ») : aucun nombre coupé | `ThousandsSeparatorQaTest` | OK |
+| Q91-10 | `NutrientKit.unbreakableUnit` : gluon U+2060 après « / » seulement | `ThousandsSeparatorQaTest` | OK |
+
+### 91.1 Audit des nombres affichés sans formateur
+- Corrigés par le développeur : séance en cours (débits, cumuls), prochaine prise, notifications, gorgées ; textes en dur (5 000 mg, 3 000 mL, 10 000, 1 200 mL/h, 1 500 mg/h) en ` `.
+- Corrigé en QA : `productSummary` (composition du ravito, choix d'un produit), aperçu par contenant, erreur d'ajout au stock (`ProductsScreens.kt`, `ProductListValues.format` à la place de `ProductForm.formatNumber` : même arrondi, groupage en plus).
+- Restés en `%d` (acceptés) : compteurs (séances, prises, produits importés), numéros (bidon, version du moteur, zones), FTP (≤ 600 W au moteur) et g/h d'Intervals.icu (< 1 000). Un historique de plus de 1 000 séances s'écrirait « 1000 séances » : hors de portée réaliste.
+- Export JSON : données brutes, non concernées. Ressources : plus aucun millier en dur hors commentaires.
+- Signe moins fixé à « - » (U+002D) : identique à la JVM ; sur l'appareil, une température négative (« -5 °C ») est à regarder (le CLDR d'Android pourrait avoir donné « − » avant).
+
+### 91.2 Points tranchés
+- `ProductListValues.format` garde son propre groupage (exception justifiée) : il prolonge `ProductForm.formatNumber`, le format exact du champ d'édition (ce que tu as tapé se relit à l'identique) ; arrondi décimal (`BigDecimal.valueOf`) contre arrondi binaire de `DecimalFormat` : identiques pour toute valeur enregistrée (2 décimales, Q91-04), différents seulement sur des cas limites (1,005) qui n'existent pas en base. Même séparateur U+00A0. Le faire déléguer n'apporterait rien et pourrait changer un arrondi limite.
+- « 7 700 / » puis « 3 000 mg » à 200 % sur la séance en cours : coupure à l'espace autour de « / », nombres entiers — accepté.
+
+### 91.3 Non vérifié, à suivre
+- S25 (CA8) : accueil « 1 500 mL », résultat « 1 800 mL au total » et « 382 mg/h » entier à 200 %, séance en cours sodium > 1 000 mg, clair et sombre ; saisir « 1500 » dans le volume d'un produit ; une température négative.
+- BUG-182 (ouvert) : 77 ressources séparent le nombre de son unité par une espace sécable (« 50 » | « % d'humidité » vu sur le résultat à 200 %).
+- `OfflineJourneyTest` échoue l'après-midi (attente de `weather_error_network`, ligne 209), sans rapport avec ce ticket : confié à un autre développeur.
+
+Suite : `spotlessApply`, puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` : app 2 012 tests, 1 échec (`OfflineJourneyTest`, connu), 153 ignorés ; data 174 ; engine 478 ; network 105 ; lint sans nouvel avertissement ; APK construit.

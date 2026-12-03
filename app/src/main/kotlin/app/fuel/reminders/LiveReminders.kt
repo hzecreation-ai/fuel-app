@@ -17,6 +17,7 @@ import app.fuel.engine.schedule.IntakeSchedule
 import app.fuel.engine.schedule.ReminderPlanner
 import app.fuel.engine.schedule.ScheduledIntake
 import app.fuel.feature.fueling.FuelingPlanOps
+import app.fuel.feature.session.SessionFormat
 import app.fuel.feature.session.storedParameters
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
@@ -140,7 +141,7 @@ object LiveReminders {
                 val row = ordered[intake.index - 1]
                 val carbs = row.carbsG.roundToLong()
                 val text = if (carbs > 0) {
-                    formats.intakeText.format(carbs.toString(), intake.index, total)
+                    formats.intakeText.format(SessionFormat.number(row.carbsG), intake.index, total)
                 } else {
                     formats.intakeTextNoCarbs.format(intake.index, total)
                 }

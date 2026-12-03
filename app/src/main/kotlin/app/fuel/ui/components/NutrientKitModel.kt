@@ -76,6 +76,15 @@ object NutrientKit {
      */
     fun widenThousands(figure: String): String = figure.replace(NARROW_NO_BREAK_SPACE, NO_BREAK_SPACE)
 
+    /** Gluon (U+2060, invisible) : interdit la coupure de ligne à l'endroit où il est posé. */
+    const val WORD_JOINER: Char = '⁠'
+
+    /**
+     * BUG-181 : à 200 %, la coupure de ligne autorisée après « / » séparait « mg/ » de « h ». Un gluon après chaque
+     * barre oblique garde l'unité d'un seul tenant (« mg/h ») ; le nombre et l'unité restent liés par U+00A0.
+     */
+    fun unbreakableUnit(unit: String): String = unit.replace("/", "/$WORD_JOINER")
+
     /**
      * Nutriment principal d'un produit, qui donne la forme de sa pastille (décision du PO du 01/12/2026, ticket 059).
      * Règles dans l'ordre : boisson (y compris l'eau plate) → eau ; pastille de sel → sodium ; autre produit à moins
