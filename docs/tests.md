@@ -3524,3 +3524,36 @@ Revue + QA du 03/12/2026, commit `eee464f` (branche locale `fix/BUG-126-175-test
 - Rien à vérifier sur le téléphone (tests seulement).
 
 Suite complète : `spotlessApply`, puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` (tests relancés avec `--rerun`) verte à 14 h 45 locale (app 1 994 tests dont le test ajouté, 0 échec, 150 ignorés ; data 174 ; network 105 ; engine 478).
+
+## 96. Démarrage de séance après une recréation de l'activité (BUG-184) — revue et QA
+Revue + QA du 03/12/2026, commit `7748717` (branche locale `fix/BUG-184-demarrage-rotation`, sur `integration/vague3` f628aad). Diff : `FuelApp.kt` (appel de `StartSessionEvents` déplacé après le `NavHost`), `StartSession.kt` (`Channel` remplacé par une liste acquittée), tests.
+
+| # | Cas | Test / méthode | Résultat |
+|---|---|---|---|
+| Q-184-1 | Vraie coque, activité recréée pendant le démarrage : la nouvelle coque ouvre la séance en cours | `Navigation092QaTest` (`@Ignore` retiré) | OK |
+| Q-184-2 | Contre-épreuve : appel remis avant le `Scaffold` (acquittement gardé) ⇒ `IllegalStateException: You must call setGraph() before calling getGraph()` (`StartSession.kt:116`) | modification temporaire | Reproduit : le test garde la cause |
+| Q-184-3 | Événement lu non acquitté toujours en attente ; acquitté jamais relu ; ordre ; démarrage sans navigation (040) sans événement | `StartSessionViewModelTest` (développeur, 4) | OK |
+| Q-184-4 | **Ajouté** : démarrage sur la vraie coque ⇒ séance en cours, accueil dessous (retour ⇒ accueil « Reprendre ») ; recréation ensuite ⇒ pas de réouverture ; liste vide ; aucun message | `StartSessionShellBug184QaTest` | OK |
+| Q-184-5 | **Ajouté** : deux échecs l'un après l'autre ⇒ deux messages « live_start_failed », aucun de plus après une recréation | `StartSessionShellBug184QaTest` | OK |
+| Q-184-6 | Contre-épreuve de Q-184-4/5 : `consume` retiré ⇒ les 2 tests échouent | modification temporaire | OK |
+| Q-184-7 | **Ajouté** : second événement **différent** arrivé pendant le traitement du premier (pendant la navigation) ⇒ traité aussi | `StartSessionBug184QaTest` | OK |
+| Q-184-8 | **Ajouté** : second événement **égal** arrivé pendant le traitement du premier ⇒ reste en attente (`StateFlow` ne réémet pas une liste égale à la précédente) ; cas réel : deux échecs quasi simultanés | `StartSessionBug184QaTest` (`@Ignore`), 3 passages sur 3 | **BUG-192** |
+| Q-184-9 | Démarrage depuis l'accueil (▶ puis « Démarrer », vraie coque), double appui, autre séance en cours, échec (044), horaires (bouton) | `HomeStartFlowQaTest`, `HomeStartButtonTest`, `StartSessionFailureTest`, `ScheduleScreenTest`, `StartSessionRecreationTest`, `Navigation092QaTest` « fails shows the message once » | OK |
+| Q-184-10 | Les 3 échecs signalés par le développeur (`AccessibilityAuditTest` clair et sombre, « Voir le plan » introuvable ; `CloseFlowNavTest` CA2, attente dépassée) échouent à l'identique sur la base f628aad (worktree séparé, 14 h 17 locale) | Gradle | Hors périmètre (BUG-186, ticket 100) |
+
+### 96.1 Revue (points tranchés)
+- **Ordre d'appel** : le `NavHost` et `StartSessionEvents` sont dans le même contenu de `Scaffold` (même sous-composition) ; le graphe est posé pendant la composition, l'effet démarre après. Correct.
+- **Perte** : un événement n'est retiré qu'après son traitement, sans suspension entre les deux (le corps du collecteur ne suspend pas : l'annulation ne peut pas l'interrompre). Recréation avant traitement : l'événement attend la nouvelle coque.
+- **Rejeu** : un événement acquitté n'est plus jamais lu (Q-184-4/5), sauf le défaut BUG-192 (événement égal retardé, pas rejoué).
+- **Retour arrière qui ferme l'activité** pendant le démarrage : le ViewModel est détruit, l'événement avec lui (comme avant : le canal était fermé). La séance démarre quand même (`appScope`) ; l'accueil montre « Reprendre » à la réouverture.
+- **Mort du processus** : la liste est en mémoire, elle est perdue (comme le canal). La séance démarrée est en base ; rien ne rouvre la séance en cours, comme avant le 092. Acceptable.
+- **Fuite** : la liste ne grossit que si aucune coque ne la lit ; la coque la lit tant que `MainScaffold` est composé (même activité arrêtée). Bornée par le nombre d'appuis sur « Démarrer ». Pas de fuite.
+- **`onCleared` supprimé** : plus rien à fermer (un `StateFlow` ne se ferme pas) ; une issue qui arrive après la destruction du ViewModel modifie un objet détaché, libéré ensuite. Justifié.
+- **ADR 007** : `startOrNull` inchangé (annulation relancée, `Error` au gestionnaire commun) ; `update` atomique depuis le fil de `appScope`, `consume` sur le fil principal. Conforme.
+- Aucun texte ni écran changé : pas de captures à regarder.
+
+### 96.2 Non vérifié, à suivre
+- Sur le téléphone : séance prévue avec ravito et horaires, « Démarrer la séance » puis rotation (ou changement de thème) aussitôt ⇒ séance en cours, accueil dessous, sans plantage ; nouvelle rotation ⇒ pas de réouverture.
+- Deux échecs **réellement** simultanés (fil de fond) : couvert seulement par le mécanisme reproduit en Q-184-8.
+
+Suite complète (14 h 22 locale) : verte sauf les 3 échecs de Q-184-10 (app 2 068 tests, 154 ignorés ; data 174 ; engine 478 ; network 109).

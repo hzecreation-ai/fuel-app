@@ -1,6 +1,6 @@
 # BUG-184 — Plantage si l'activité est recréée pendant le démarrage d'une séance (ticket 092)
 
-- **Statut** : en revue — trouvé à la revue + QA du ticket 092 (03/12/2026), branche `feature/092-decouper-la-navigation` (29f5023)
+- **Statut** : corrigé, revue + QA validées avec réserve (BUG-192, mineur) le 03/12/2026 — trouvé à la revue + QA du ticket 092 (03/12/2026), branche `feature/092-decouper-la-navigation` (29f5023)
 - **Gravité** : majeure (plantage de l'appli ; cas rare : rotation, changement de thème ou pliage pendant le démarrage). Régression du 092 : avant, dans le même cas, la séance démarrait mais l'écran restait sur place (navigation perdue, sans plantage).
 - **Lié à** : 092 (CA3), 015, 044, ADR 007
 
@@ -50,3 +50,20 @@ Appeler `StartSessionEvents(...)` **après** le `NavHost`, dans la même `Box` (
 ### Hypothèses
 - Fenêtre de perte de l'ancien canal non reproduite (comme en QA) : le correctif repose sur le raisonnement (lecture d'un état au lieu d'une réception destructive), couvert par les tests JVM de l'acquittement.
 - Un événement dont le traitement lève une exception n'est pas acquitté ; l'exception fait de toute façon planter l'appli (comportement inchangé).
+
+## Revue + QA (03/12/2026)
+Commit revu : `7748717` (sur `integration/vague3` f628aad). Détail : `docs/tests.md` §96.
+
+**Verdict : validé avec réserve.** Le plantage ne se reproduit plus sur la vraie coque ; la contre-épreuve (appel remis avant le `Scaffold`) le refait apparaître (`setGraph()`). L'acquittement fait ce qu'il promet : rien de perdu à la recréation, rien de rejoué après (deux échecs l'un après l'autre = deux messages, aucun après une rotation). Aucun changement visible (accueil, horaires, échec, autre séance en cours : tests verts). ADR 007 respectée ; suppression d'`onCleared` justifiée ; pas de fuite.
+
+Réserve : **BUG-192** (mineur) — un événement **égal** au précédent, arrivé pendant son traitement (deux échecs quasi simultanés), reste en attente : un `StateFlow` ne réémet pas une liste égale à la dernière lue. Il est joué plus tard, hors contexte (après une rotation par exemple). Reproduit sur le vrai `StartSessionEvents` (`StartSessionBug184QaTest`, `@Ignore`). Correction simple proposée (identifiant unique par événement) ; non bloquant pour l'intégration, à décider.
+
+Mort du processus ou retour qui ferme l'activité pendant le démarrage : l'événement disparaît avec le ViewModel, comme avant (canal) ; la séance est démarrée en base, l'accueil propose « Reprendre ».
+
+Tests ajoutés : `app/src/test/kotlin/app/fuel/ui/navigation/StartSessionShellBug184QaTest.kt` (vraie coque : démarrage puis retour et recréation sans réouverture ; deux échecs = deux messages), `StartSessionBug184QaTest.kt` (événement différent pendant le traitement : traité ; événement égal : BUG-192).
+
+Les 3 échecs signalés (`AccessibilityAuditTest` clair/sombre, `CloseFlowNavTest` CA2) échouent à l'identique sur la base f628aad (vérifié à 14 h 17 locale) : sans lien, relèvent de BUG-186 / ticket 100.
+
+Suite complète : `spotlessApply` puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` : tout vert sauf ces 3 échecs de `:app` (14 h 22 locale : app 2 068 tests, 3 échecs, 154 ignorés dont BUG-192 ; data 174 ; engine 478 ; network 109).
+
+À vérifier sur le téléphone : « Démarrer la séance » des horaires puis rotation ou changement de thème aussitôt ⇒ séance en cours, accueil dessous, sans plantage ; nouvelle rotation ⇒ pas de réouverture.
