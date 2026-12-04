@@ -1,13 +1,68 @@
 # Ticket 054 — Connexion à Intervals.icu gérée par l'appli (remplacer la saisie de la clé API)
 
-- **Statut** : à faire plus tard — note du porteur (01/12/2026), à planifier
-- **Taille** : M
-- **Dépendances** : 018 (coffre des secrets et Intervals.icu), 022 et 036 (séances Intervals.icu), 048 et 053 (écritures éventuelles sur le compte), 021 (publication)
+- **Statut** : à faire — **prioritaire, avant la publication en test fermé (021)** (décision du porteur, 04/12/2026). Lot 0 (démarches du porteur + essai réel) à lancer tout de suite ; développement après le lot 0.
+- **Taille** : **L** — lot 0 : S côté équipe, mais délai d'approbation par Intervals.icu non maîtrisé ; développement : M+ (flux PKCE, deux chemins de retour, coffre, Réglages, expiration, révocation, clé API en debug seulement, tests).
+- **Décision technique** : **ADR 008** (`docs/decisions/008-connexion-intervals-oauth.md`).
+- **Dépendances** :
+  - **021 technique** : renommage de l'`applicationId` en `com.hze.kerozen` (branche `feature/021-release-kerozen`, pas encore fusionnée). L'adresse de retour en dépend : le développement du 054 part de develop **après** cette fusion ;
+  - 101 (déplace `IntervalsPlannedWorkoutSource` dans `repository/`) s'il n'est pas encore fusionné : il passe avant, pour éviter des conflits ;
+  - 018 (coffre, Réglages Intervals.icu), 022, 036, 025 (séances Intervals.icu), 017 (suppression totale) : terminés, à adapter ;
+  - politique de confidentialité **publiée** (brouillon dans `docs/publication/politique-de-confidentialite.md`, ticket 021) : exigée par Intervals.icu pour rendre l'appli visible à tous ;
+  - le 048 (écritures, V2) **n'est pas** une dépendance : seul `CALENDAR:READ` est demandé ; le 053 est terminé sans écriture.
 
 ## Besoin (porteur)
 Aujourd'hui, l'athlète doit copier sa **clé API** Intervals.icu dans l'appli. Le porteur veut la remplacer par une **connexion à Intervals.icu gérée par l'appli** : un bouton « Se connecter à Intervals.icu », la page de connexion d'Intervals.icu, puis le retour dans l'appli, sans clé à recopier.
 
-## À instruire avant de planifier
+**Pourquoi avant le 021 (04/12/2026)** : les conditions de l'API Intervals.icu en vigueur le 31/12/2026 imposent OAuth à toute appli destinée à plusieurs utilisateurs (§ 3.1) et interdisent d'embarquer un secret dans une appli distribuée (§ 3.3). Le porteur garde le logo officiel Intervals.icu, permis pour une intégration « authentique et autorisée » (§ 11.1), ce qu'apporte l'appli OAuth enregistrée.
+
+## Faisabilité (architecte, 04/12/2026)
+**Faisable sans serveur et sans secret** : Intervals.icu accepte depuis le 20/10/2026 les clients publics (applis mobiles) avec PKCE S256, sans `client_secret`. Flux retenu : code d'autorisation + PKCE, Auth Tab de Chrome (repli Custom Tab, puis navigateur), adresse de retour à schéma privé `com.hze.kerozen:/oauth/intervals`, jeton dans le coffre Tink, droit `CALENDAR:READ` seul. Détail, options écartées et sources : ADR 008.
+
+Points non documentés par Intervals.icu, à trancher par l'essai du lot 0 (ADR 008, § « Lot 0 ») : acceptation du schéma privé, paramètres exacts de l'échange, champs lisibles avec `CALENDAR:READ`, portée de `disconnect-app` (jeton seul ou toute l'autorisation), possibilité pour un autre compte d'autoriser l'appli avant qu'elle soit « visible à tous », durée de vie du jeton (pas de renouvellement).
+
+## Actions du porteur
+Comptes et identifiants gérés par le porteur seul (CLAUDE.md). Rien n'est envoyé à Intervals.icu sans lui.
+
+1. **Publier la politique de confidentialité** à une adresse publique (brouillon du 021), avec un paragraphe sur la connexion Intervals.icu : autorisation OAuth, droit `CALENDAR:READ` (lecture des séances planifiées), données traitées sur le téléphone seulement, jeton chiffré sur le téléphone, jamais sauvegardé ni exporté, déconnexion dans l'appli ou dans Intervals.icu › Réglages › Apps. Intervals.icu l'exige pour rendre l'appli visible à tous.
+2. **Enregistrer l'appli** sur `https://intervals.icu/oauth/apply`, connecté avec son compte Intervals.icu :
+   - nom **Kerozen**, courte description (« Appli Android de nutrition d'endurance : lit tes séances planifiées pour préparer ton ravitaillement »), icône **de Kerozen** (pas le logo Intervals.icu), adresse de la politique de confidentialité et un contact ;
+   - droit demandé : **`CALENDAR:READ`** ;
+   - adresse de retour exacte : **`com.hze.kerozen:/oauth/intervals`** ; si le 021 donne au build debug un `applicationId` suffixé (ex. `com.hze.kerozen.debug`), ajouter aussi **`com.hze.kerozen.debug:/oauth/intervals`**. Si le formulaire refuse ce format, ne pas improviser : prévenir l'architecte (repli de l'ADR 008, option C2).
+3. **Après l'approbation**, sur la page de gestion de l'appli : cocher **« public client »** et **« Require PKCE »**, vérifier les adresses de retour.
+4. **Identifiant client (`client_id`)** : l'écrire lui-même dans `C:/DEV/claude/fuel/local.properties` (fichier ignoré par Git) sous la forme `intervals.clientId=<valeur>`, et le créer comme secret GitHub Actions `INTERVALS_CLIENT_ID` pour le build de publication (avec le devops). Il ne le colle dans aucun ticket, commit ou message.
+5. **Secret client** : si la page en affiche un, **ne le transmettre à personne, ne l'écrire nulle part** dans le projet ni la CI. L'appli n'en a pas besoin.
+6. **Demander que l'appli soit visible à tous** une fois la politique publiée (message à `@david` sur le fil « Intervals.icu OAuth support » du forum, ou à support@intervals.icu), le plus tôt possible : c'est sur le chemin critique du test fermé (délais constatés : quelques jours à trois semaines).
+7. **Essai réel du lot 0** avec le développeur (procédure dans l'ADR 008), dont un essai d'autorisation avec un **second compte Intervals.icu** (un testeur volontaire).
+8. Si l'approbation tarde au moment d'ouvrir le test fermé : choisir le plan B de l'ADR 008 (version publiée sans Intervals.icu, puis mise à jour) ou envoyer la demande d'accord écrit (`docs/publication/intervals-icu-marque.md` § 5).
+
+## Critères d'acceptation (retenus le 04/12/2026, remplacent les critères proposés plus bas)
+
+**Lot 0 — démarches et essai (porteur + architecte)**
+- [ ] L0-1 : appli Intervals.icu « Kerozen » approuvée, en client public avec « Require PKCE », adresses de retour déclarées ; `client_id` présent dans `local.properties` du porteur ; aucun identifiant ni secret dans le dépôt ou les tickets.
+- [ ] L0-2 : les six points de l'essai réel sont notés dans l'ADR 008 (« Résultats du lot 0 »), et l'ADR est mis à jour si un résultat change une décision (adresse de retour, paramètres, droits, reconnexion).
+- [ ] L0-3 : demande de visibilité à tous envoyée (date notée ici) ; réponse notée.
+
+**Développement** (une fois le lot 0 terminé et le 021 technique fusionné)
+- [ ] CA1 — Configuration : `BuildConfig.INTERVALS_CLIENT_ID` vient de `intervals.clientId` (`local.properties`) ou de la variable `INTERVALS_CLIENT_ID` ; aucun `client_id` réel ni `client_secret` dans le dépôt. L'adresse de retour vaut `${applicationId}:/oauth/intervals` (manifeste et `BuildConfig`). Sans identifiant : en debug, bouton désactivé avec « Connexion Intervals.icu non configurée dans cette version » ; en release, le build échoue avec un message clair, sauf `intervals.disabled=true` qui masque la section Intervals.icu (plan B). Tests de la configuration et de l'état désactivé.
+- [ ] CA2 — PKCE et `state` : vérificateur et `state` de 32 octets aléatoires (`SecureRandom`), base64url sans remplissage (43 caractères) ; défi S256. Test sur le vecteur de la RFC 7636, annexe B.
+- [ ] CA3 — URL d'autorisation : `https://intervals.icu/oauth/authorize` avec `client_id`, `redirect_uri` exacte, `response_type=code` (sauf retrait décidé au lot 0), `scope=CALENDAR:READ`, `state`, `code_challenge`, `code_challenge_method=S256`, valeurs encodées ; jamais de `client_secret`. Test unitaire.
+- [ ] CA4 — Ouverture : Auth Tab si le navigateur le gère, sinon Custom Tab, sinon navigateur par défaut ; aucun navigateur → message clair. **Aucune WebView** : un garde-fou échoue si `android.webkit.WebView` apparaît dans `app/src/main`. Choix testé derrière une interface remplaçable.
+- [ ] CA5 — Retour : le résultat de l'Auth Tab et le filtre d'intent de `IntervalsRedirectActivity` (schéma = `applicationId`) mènent au même traitement ; l'intent est vidé après lecture ; l'activité se termine et ramène l'appli. Une tentative en attente survit à la mort du processus (rangée dans le coffre). Tests Robolectric (manifeste, transmission, reprise par une nouvelle instance).
+- [ ] CA6 — Retours refusés : `state` absent, inconnu ou déjà consommé, tentative de plus de 10 minutes, `error=access_denied` (« Connexion annulée »), autre `error`, `code` absent, échec réseau de l'échange (« Connexion échouée, réessaie ») : **rien n'est enregistré** et la connexion existante est intacte. Fermer l'onglet affiche « Connexion annulée » sans invalider la tentative (un retour tardif par l'intent aboutit). Un test par cas.
+- [ ] CA7 — Échange : `POST https://intervals.icu/api/oauth/token` en formulaire avec `client_id`, `code`, `code_verifier` (et `redirect_uri`, `grant_type` selon le lot 0), **sans `client_secret`**, lancé aussitôt le retour reçu. Réponse validée (`token_type` Bearer, `access_token` 8 à 512 caractères sans espace, `athlete.id`, `scope` contenant `CALENDAR:READ` ou `CALENDAR:WRITE`) ; droit insuffisant → jeton reçu révoqué, rien d'enregistré, « Autorisation insuffisante ». Tests MockEngine (corps exact, réponses valide, incomplète, 400, JSON illisible, hors ligne).
+- [ ] CA8 — Stockage : mode `OAUTH`, jeton, identifiant et nom de l'athlète, droits rangés dans le coffre (ADR 008 § 3) ; un seul mode actif. Jeton, code, vérificateur, `state` et URI de retour absents des journaux, états d'écran, `SavedStateHandle`, messages d'erreur, export (017) et sauvegardes : `toString` masqués testés, test des règles de sauvegarde et recherche brute dans les fichiers étendus au jeton.
+- [ ] CA9 — Usage : une fois connecté, Réglages affiche « Connecté à Intervals.icu (*nom*) » sans champ identifiant ni clé ; accueil (022), Nouvelle séance (036) et pré-calcul (025) fonctionnent comme avec la clé, avec `Authorization: Bearer` et l'athlète `0`. Les tests existants de ces parcours passent aussi en mode OAuth (MockEngine).
+- [ ] CA10 — Jeton refusé (401, ou 403 en lecture) : plus aucun appel automatique jusqu'à une reconnexion ou un « Tester la connexion » réussi ; bandeau « Connexion à Intervals.icu expirée » + « Se reconnecter » sur l'accueil, dans Nouvelle séance et dans les Réglages ; la saisie manuelle reste possible. Test : aucun deuxième appel après le refus.
+- [ ] CA11 — Déconnexion : confirmation, puis `DELETE /api/v1/disconnect-app` (Bearer), tentative unique bornée à 5 s, puis effacement local **même en cas d'échec** ; caches 022/025 vidés, boutons de séances Intervals.icu masqués. Hors ligne ou échec : texte indiquant Intervals.icu › Réglages › Apps. Tests en ligne, hors ligne et délai dépassé.
+- [ ] CA12 — « Supprimer toutes mes données » (017) : révocation tentée (≤ 5 s) puis tout est effacé ; jamais bloqué hors ligne. Test.
+- [ ] CA13 — Reconnexion avec un jeton existant : le nouveau jeton remplace l'ancien seulement après un échange réussi ; l'ancien est révoqué ou seulement effacé selon le résultat du lot 0 (ADR 008 § 4). Test.
+- [ ] CA14 — Clé API : en release, aucune saisie de clé et une clé trouvée dans le coffre est effacée avec invitation à se connecter ; en debug, saisie gardée sous « Clé API (développement) » repliée, avec « La clé donne un accès complet à ton compte Intervals.icu ». Un seul mode actif. Tests dans les deux configurations (booléen de build injecté).
+- [ ] CA15 — Erreurs (ADR 007) : échange et révocation dans `appScope` avec `CoroutineName` `intervals-oauth-exchange` / `intervals-revoke`, écritures du coffre sous `runSuspendCatching`, échec d'écriture → « Impossible d'enregistrer la connexion » sans plantage ; `BackgroundScopeGuardTest` et `PackageDependencyGuardTest` verts (`IntervalsAuthorizer` dans `repository/`, sans `R`).
+- [ ] CA16 — Marque : le logo officiel Intervals.icu reste (intégration autorisée, § 11.1) ; « À propos » contient « Kerozen est une appli indépendante, sans lien officiel avec Intervals.icu. Intervals.icu est une marque d'Intervals.icu LTD. » (§ 11.2).
+- [ ] CA17 — Interface : textes au tutoiement dans les ressources, mode sombre, cibles ≥ 48 dp, contrastes AA, libellés sur les boutons. Captures `docs/captures/054-*.png` : non connecté, connexion en cours, connecté, expirée, échec.
+- [ ] CA18 — Essai manuel du porteur sur le S25 (compte réel), noté dans ce ticket : Chrome (Auth Tab), autre navigateur par défaut (Custom Tab), refus, onglet fermé, déconnexion puis disparition de Kerozen dans Intervals.icu › Réglages › Apps.
+
+## À instruire avant de planifier (note du 01/12/2026, instruit par l'ADR 008)
 1. **Mécanisme proposé par Intervals.icu** : vérifier qu'Intervals.icu propose une connexion OAuth pour les applis tierces, comment enregistrer l'appli (identifiant client, adresse de retour), quels **droits** (lecture du calendrier ; écriture pour les tickets 048 et 053) et quelle durée de vie du jeton.
 2. **Sécurité sur Android** :
    - connexion dans un Custom Tab du navigateur, jamais dans une WebView qui verrait le mot de passe ;
@@ -19,12 +74,14 @@ Aujourd'hui, l'athlète doit copier sa **clé API** Intervals.icu dans l'appli. 
 4. **Migration** : les utilisateurs qui ont déjà une clé API la gardent, ou sont invités à se reconnecter ; on garde la clé API en mode « avancé » ou on la retire.
 5. **Comptes et publication** : l'enregistrement de l'appli auprès d'Intervals.icu est fait **par le porteur** (comptes et secrets gérés par lui uniquement, CLAUDE.md). Politique de confidentialité (021) à mettre à jour.
 
-## Critères d'acceptation (à préciser)
+## Critères d'acceptation provisoires (01/12/2026, remplacés par la section « Critères d'acceptation » ci-dessus)
 - [ ] Étude du mécanisme d'Intervals.icu documentée (fiche ou ADR).
 - [ ] « Se connecter à Intervals.icu » sans saisie de clé ; jeton dans le coffre ; déconnexion qui révoque.
 - [ ] Parcours actuels (022, 036, pré-calcul 025) inchangés une fois connecté.
 
 ## Étude PO (01/12/2026)
+
+> Note de l'architecte (04/12/2026) : étude conservée pour l'historique. Là où elle diffère, l'**ADR 008** et les sections ci-dessus font foi, notamment : priorité (avant le 021, décision du porteur), clé API retirée des builds release et gardée en debug (conditions de l'API § 3.1, lues après cette étude), adresse de retour à schéma privé, reconnexion selon la portée de `disconnect-app` (lot 0), lots 2 et 3 non repris (pas de migration grâce au nouvel `applicationId`, pas d'écriture tant que le 048 est en V2).
 
 Statut inchangé : **à faire plus tard**. Cette étude prépare la planification, elle ne la décide pas : le porteur tranche (liste en fin de section).
 
