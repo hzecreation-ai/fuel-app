@@ -1,6 +1,6 @@
 # Ticket 054 — Connexion à Intervals.icu gérée par l'appli (remplacer la saisie de la clé API)
 
-- **Statut** : à faire — **prioritaire, avant la publication en test fermé (021)** (décision du porteur, 04/12/2026). Lot 0 (démarches du porteur + essai réel) à lancer tout de suite ; développement après le lot 0.
+- **Statut** : **revue et QA favorables** (04/12/2026, voir « Revue et QA ») ; mis en revue le 04/12/2026 (développeur, branche `feature/054-oauth-intervals`) — développement fait avant le lot 0 (flux complet sur faux serveur, `client_id` lu dans la configuration de build) ; lot 0 (démarches du porteur, essai réel) et CA18 restent à faire ; CA16 relève du ticket 102. Voir « Réalisation ».
 - **Taille** : **L** — lot 0 : S côté équipe, mais délai d'approbation par Intervals.icu non maîtrisé ; développement : M+ (flux PKCE, deux chemins de retour, coffre, Réglages, expiration, révocation, clé API en debug seulement, tests).
 - **Décision technique** : **ADR 008** (`docs/decisions/008-connexion-intervals-oauth.md`).
 - **Dépendances** :
@@ -311,3 +311,93 @@ Légende : **[VÉRIFIÉ]** = écrit dans une source officielle ; **[FORUM]** = r
 - **Durée de vie inconnue** : si le jeton expire souvent, il faudra se reconnecter souvent et l'expérience se dégradera. À mesurer en lot 0 et pendant le test fermé. Il faudra alors revoir avec Intervals.icu (forum).
 - **Santé (R5)** : aucun effet direct sur les calculs. Une connexion en panne ne doit **jamais** empêcher de calculer un ravito. La saisie manuelle reste le recours (INT-1 CA3, CA7 ci-dessus).
 - La relecture juridique de la politique de confidentialité et de la section « Sécurité des données » reste à la charge du porteur. Cette étude n'est pas un avis juridique.
+
+## Réalisation (développeur, 04/12/2026, branche `feature/054-oauth-intervals`)
+
+Développement fait **avant le lot 0** : tout le flux tourne sur un faux serveur (Ktor `MockEngine`), avec un `client_id` lu dans la configuration de build. Aucun identifiant client réel, code, jeton ni secret dans le dépôt : les valeurs des tests sont inventées (`fake-client-054`, `token-054-not-real-…`).
+
+### Fait, par critère
+- **CA1** : `app/build.gradle.kts` lit `intervals.clientId` (`local.properties`) ou la variable `INTERVALS_CLIENT_ID` (caractères contrôlés), et produit `BuildConfig.INTERVALS_CLIENT_ID`, `INTERVALS_ENABLED` et `INTERVALS_API_KEY_ENTRY` (true en debug, false en release). Adresse de retour : `${applicationId}:/oauth/intervals` (`IntervalsOAuthConfig.redirectUriFor(BuildConfig.APPLICATION_ID)` et filtre du manifeste). Sans identifiant en debug, le bouton est désactivé et affiche « Connexion Intervals.icu non configurée dans cette version » (la clé API reste disponible). Sans identifiant en release, la tâche `checkIntervalsReleaseConfig` (branchée sur `packageRelease` et `packageReleaseBundle`) fait échouer le build avec un message clair, sauf `intervals.disabled=true`. Ce réglage masque l'entrée Réglages › Intervals.icu et l'accueil Intervals.icu (`DisabledPlannedWorkoutSource`). Vérifié à la main : échec sans identifiant, succès avec `-Pintervals.disabled=true` et avec `INTERVALS_CLIENT_ID=fake-054`.
+- **CA2** : `network/intervals/Pkce.kt` utilise 32 octets `SecureRandom` et du base64url sans remplissage (43 caractères), avec le défi S256. Les `state` sont comparés en temps constant. `PkceTest` couvre le vecteur de la RFC 7636 annexe B.
+- **CA3** : `IntervalsOAuthClient.authorizationUrl`, avec des valeurs encodées et sans `client_secret`. `response_type` peut être retiré par `IntervalsOAuthParameters`.
+- **CA4** : `feature/settings/IntervalsBrowser.kt` essaie l'Auth Tab (androidx.browser 1.10.0), puis le Custom Tab, puis `ACTION_VIEW`. Sans navigateur, il affiche « Aucun navigateur… ». Le choix passe par l'interface `BrowserProbe`, qui est testée. Un garde-fou interdit `WebView` dans `app/src/main`.
+- **CA5** : `IntervalsRedirectActivity` (exportée, translucide, `noHistory`, sans `singleTask`) traite le retour. Le résultat de l'Auth Tab y passe aussi : les deux chemins mènent à `IntervalsAuthorizer.complete(uri)`. L'activité vide l'intent, ramène `MainActivity` (`CLEAR_TOP|SINGLE_TOP`) et se termine. La tentative en attente (state, vérificateur, heure) est rangée dans le coffre et reprise par une nouvelle instance. Tests : `IntervalsRedirectActivityTest` (manifeste, transmission) et `IntervalsAuthorizerTest` (mort du processus).
+- **CA6** : un test par cas dans `IntervalsAuthorizerTest` : `state` absent, inconnu, déjà consommé ou d'une autre adresse ; tentative de plus de 10 min ; `access_denied` ; autre `error` ; `code` absent ; 400 ; hors ligne. Rien n'est enregistré et l'ancienne connexion reste intacte. Fermer l'onglet affiche « Connexion annulée » sans invalider la tentative : un retour tardif par l'intent aboutit. Un double retour (Auth Tab et intent) donne un seul échange.
+- **CA7** : `exchange` envoie un `POST /api/oauth/token` en formulaire avec `client_id`, `code`, `code_verifier`, `redirect_uri` et `grant_type` (ces deux derniers peuvent être retirés), sans secret. La réponse est validée (`token_type` Bearer, jeton de 8 à 512 caractères sans espace, `athlete.id`, portée). Si la portée est insuffisante, le jeton reçu est révoqué, rien n'est enregistré et l'écran affiche « Autorisation insuffisante ». Le corps exact et les réponses valide, incomplète, 400, illisible, hors ligne et délai sont testés (`IntervalsOAuthClientTest`).
+- **CA8** : `IntervalsAccountRepository` enregistre le mode, le jeton, l'athlète, le nom et la portée en **une seule écriture** (`SecretStore.putAll`, atomique dans `TinkSecretStore`), avec un seul mode actif. Les `toString` sont masqués et testés : grant, tentative, identifiants, configuration, états d'écran. La recherche brute du jeton, du nom, du vérificateur et du state sur le disque passe (`IntervalsAccountOAuthTest`). L'export ne contient pas le jeton (`DataManagementTest`). Les règles de sauvegarde excluent le fichier du coffre en entier (`SecretBackupRulesQaTest`, inchangé). L'URL d'autorisation n'est jamais mise dans l'état.
+- **CA9** : les appels se font en `Authorization: Bearer` sur l'athlète `0` (`IntervalsAuth.Bearer`). Réglages affiche « Connecté à Intervals.icu (*nom*) » sans champ identifiant ni clé. L'accueil, Nouvelle séance et le pré-calcul passent tous par `IntervalsPlannedWorkoutSource` (`IntervalsOAuthSourceTest`, même résultat qu'avec la clé).
+- **CA10** : un 401 ou un 403 en OAuth donne `markRejected`. Ensuite, aucun appel automatique n'est fait (semaine, mois, appel forcé) jusqu'à une reconnexion ou un « Tester la connexion » réussi (testé : un seul appel). L'accueil et la liste de Nouvelle séance affichent le bandeau « Connexion à Intervals.icu expirée. » avec « Se reconnecter », qui ouvre les Réglages. Les Réglages affichent la pastille « Expirée » et le bouton « Se reconnecter ». La saisie manuelle reste possible.
+- **CA11** : la déconnexion demande confirmation, puis envoie `DELETE /api/v1/disconnect-app` (une tentative, 5 s au plus, lancement `intervals-revoke`). Elle efface ensuite le coffre même si la révocation échoue, puis vide les caches 022/025 (`onConnectionChanged`). En cas d'échec, le texte renvoie vers Intervals.icu › Réglages › Apps. Les cas en ligne, hors ligne et délai dépassé sont testés.
+- **CA12** : `AppDataManagement.wipeAll` tente d'abord la révocation (`revokeForWipe`, 5 s au plus), puis efface tout. Il n'est jamais bloqué hors ligne (`DataManagementTest`).
+- **CA13** : le nouveau jeton n'est enregistré qu'après un échange réussi. L'ancien est révoqué seulement si `IntervalsOAuthConfig.revokePreviousOnReconnect` vaut true (false par défaut : ADR 008 § 4, à fixer au lot 0). Les deux cas sont testés.
+- **CA14** : en release, il n'y a aucune saisie de clé. Une clé trouvée dans le coffre est effacée (au démarrage de l'écran et à la lecture des identifiants), avec « La clé API n'est plus utilisée dans cette version… Connecte-toi à Intervals.icu. ». En debug, la section « Clé API (développement) » est repliée (dépliée d'office si une clé est enregistrée) et porte l'avertissement « La clé donne un accès complet à ton compte Intervals.icu… ». Un seul mode est actif. Les deux configurations sont testées : booléen injecté dans `IntervalsAccountRepository`, dans le ViewModel et dans `DataModule`.
+- **CA15** : l'échange et la révocation tournent dans `appScope` avec `CoroutineName` `intervals-oauth-exchange` / `intervals-revoke`. Les écritures du coffre passent par `runSuspendCatching`. Un échec d'écriture affiche « Impossible d'enregistrer la connexion » sans plantage. `IntervalsAuthorizer` est dans `repository/`, sans `R`. `BackgroundScopeGuardTest` et `PackageDependencyGuardTest` sont verts.
+- **CA16** : **non fait ici**, relève du ticket 102 (consigne du chef de projet : `strings_about.xml` et `AboutScreen.kt` non touchés). Le texte `about_intervals` parle encore de « ta propre clé d'accès » sur cette branche. Le logo Intervals.icu est gardé.
+- **CA17** : textes au tutoiement dans `strings_intervals_oauth.xml`, mode sombre, boutons ≥ 48 dp (testé), libellés. Captures dans `docs/captures/054-*.png` (non versionnées), en clair, sombre, clair-200 et sombre-200, sur 360 dp. Écrans couverts : non connecté, sans identifiant (debug), connexion en cours, connecté, expirée, échec (autorisation insuffisante), clé retirée (release). Test : `IntervalsOAuthCaptureTest` avec `FUEL_CAPTURES_DIR`.
+- **CA18** : à faire par le porteur sur le S25, après le lot 0.
+- **BUG-193** (`docs/tickets/BUG-193-textes-cle-intervals-restants-apres-oauth.md`, branche d'intégration) : textes adaptés à la connexion (valables en OAuth comme avec la clé du build debug) :
+  - `data_export_text` et `data_import_text` : « Ta connexion à Intervals.icu… » ;
+  - `data_wipe_text` : « …et ta connexion à Intervals.icu (Kerozen demande aussi à Intervals.icu de retirer son accès)… » ;
+  - `data_wipe_first_text` ;
+  - `upcoming_unauthorized` : « Intervals.icu refuse l'accès à ton compte. » ;
+  - `upcoming_check_key` : « Vérifier la connexion » ;
+  - le cas OAuth a son propre texte, `upcoming_expired` + `upcoming_reconnect`.
+  
+  Garde-fou : le test `the word key only appears in key mode texts (BUG-193)` refuse « clé » hors des textes du mode clé API et de `about_intervals` (102).
+
+### Documentation
+`docs/architecture.md` v0.13 (en-tête, §1, §5.3, §5.4, §7, §8.1, §10 ; D6 remplacée) ; ADR 002 (contenu du coffre, `putAll`) ; ADR 004 (renvoi vers l'ADR 008 pour l'authentification) ; ADR 008 (ligne « Mise en œuvre »).
+
+### Reste au lot 0 (porteur + architecte), à reporter dans « Résultats du lot 0 » de l'ADR 008
+- L0-1 à L0-3 : approbation, client public avec PKCE, adresses de retour `com.hze.kerozen:/oauth/intervals` et `com.hze.kerozen.debug:/oauth/intervals`, `client_id` dans `local.properties` du porteur et secret GitHub `INTERVALS_CLIENT_ID`, demande de visibilité à tous.
+- Le schéma privé est-il accepté comme adresse de retour ?
+- Paramètres de l'échange (`response_type`, `redirect_uri`, `grant_type`) : à régler dans `IntervalsOAuthParameters` (tous envoyés aujourd'hui).
+- Champs des événements lus avec `CALENDAR:READ` : `icu_ftp`, `workout_doc`, `description`.
+- Portée de `disconnect-app` (révoque-t-il un jeton ou toute l'autorisation ?) : fixe `revokePreviousOnReconnect`.
+- Forme réelle de la réponse du jeton : `athlete.id`/`name`, `scope`, `token_type`.
+- Durée de vie du jeton.
+- Autorisation par un second compte avant « visible à tous ».
+- CA18 : essai manuel sur le S25.
+
+### Hypothèses
+- « Se reconnecter » (accueil, Nouvelle séance) ouvre Réglages › Intervals.icu ; la connexion se lance de là, pas directement depuis le bandeau.
+- L'activité de retour n'est pas en `singleTask` : sinon `MainActivity` serait relancée dans une autre tâche.
+- En OAuth, l'identifiant d'athlète stocké est celui de la réponse ; les appels utilisent `0` (athlète du jeton).
+- Un jeton refusé, testé depuis les Réglages, n'affiche pas « Clé API refusée » : le bloc « expirée » suffit.
+- `IntervalsError.of` (« Clé API refusée », « Identifiant athlète ou clé API invalide ») n'est plus affiché qu'en mode clé : en OAuth, le test renvoie l'état « expirée ».
+
+### Comment tester
+- `./gradlew :network:testDebugUnitTest --tests '*Pkce*' --tests '*IntervalsOAuthClient*'`, `./gradlew :data:testDebugUnitTest --tests '*IntervalsAccountOAuth*'`, `./gradlew :app:testDebugUnitTest --tests '*IntervalsAuthorizer*' --tests '*IntervalsOAuth*' --tests '*IntervalsSettingsOAuth*' --tests '*IntervalsRedirectActivity*' --tests '*DataManagementTest*'`.
+- Captures : `FUEL_CAPTURES_DIR=<worktree>/docs/captures ./gradlew :app:testDebugUnitTest --tests '*IntervalsOAuthCaptureTest*'`.
+- Build release : sans identifiant, `./gradlew :app:bundleRelease` échoue (message clair) ; `-Pintervals.disabled=true` passe le contrôle (Intervals.icu masqué).
+- Sur téléphone, après le lot 0 : `intervals.clientId=…` dans `local.properties`, installer le debug, Réglages › Intervals.icu › « Se connecter à Intervals.icu ».
+
+### Tests existants modifiés
+- `SettingsJScreensTest` : la saisie de clé est repliée, le test la déplie avant de vérifier le bouton en chargement.
+- `DataManagementTest` : test ajouté (révocation avant l'effacement, hors ligne, export sans jeton).
+- `HomeUpcomingScreenTest` : test ajouté (bandeau « expirée »).
+- `testing/IntervalsTestDoubles.kt` : `connectOAuth()`, faux jeton, `putAll` du coffre mémoire en une seule émission (comme le vrai coffre).
+
+### Points à trancher / à signaler
+- **`.github/workflows/release.yml`** (périmètre devops, non touché) : l'étape `bundleRelease` doit recevoir `INTERVALS_CLIENT_ID: ${{ secrets.INTERVALS_CLIENT_ID }}`. Sinon, le build de publication échoue (voulu) ; plan B : `-Pintervals.disabled=true`.
+- CA16 « À propos » : ticket 102.
+- `intervals_settings_privacy` et les autres textes `intervals_settings_*` ne restent que pour le mode clé (debug).
+
+## Revue et QA (04/12/2026, une seule passe)
+
+**Verdict : favorable**, avec les réserves ci-dessous. Lot 0 (L0-1 à L0-3) et CA18 restent ouverts : ils demandent le compte et le téléphone du porteur.
+
+- Branche fusionnée avec `origin/integration/021-kerozen` (ticket 102) sans conflit. `about_intervals` après fusion décrit le compte connecté et l'autorisation de lecture du calendrier, sans « clé » : cohérent avec l'OAuth ; le test anti-« clé » du développeur passe.
+- Build : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` vert. Contrôle release vérifié à la main : échec clair sans identifiant, succès avec `-Pintervals.disabled=true` et avec `INTERVALS_CLIENT_ID`, refus d'un identifiant avec des caractères non permis.
+- Sécurité relue : PKCE S256 (vérificateur lié au défi, testé), `state` vérifié en temps constant avant toute erreur, aucun `client_secret` (garde-fou ajouté sur `:app`, `:network`, `:data`), jeton dans le coffre Tink en une écriture, absent des `toString`, états, export et sauvegardes, aucun journal HTTP ; adresse de retour exacte (forme `://`, chemin prolongé, autre schéma refusés) ; intent vidé ; clé API refusée en release.
+- CA1 à CA15 et CA17 : vérifiés (`docs/tests.md` § 102, Q-054-1 à Q-054-24). BUG-193 : corrigé et protégé par un test.
+- Tests ajoutés : `network/.../IntervalsOAuthQaTest` (adresse de retour stricte, jetons de 512/513 caractères, nom très long, champs nuls, droits, aucun `client_secret`) et `app/.../repository/IntervalsAuthorizerQaTest` (lien vérificateur ↔ défi, `access_denied` avec un faux `state`, retour sans tentative, horloge recalée, tentative remplacée, adresse géante, coffre propre après succès).
+- Correction faite : **0607a51**, sonde du navigateur mémorisée (elle était recréée à chaque recomposition, avec le lanceur).
+- Captures `docs/captures/054-*.png` relues (28) : rien de coupé à 200 %, boutons pleine largeur ≥ 48 dp, contrastes du design system.
+
+### Réserves et points à trancher
+- **CA16** : la phrase exacte du critère (« Kerozen est une appli indépendante, sans lien officiel avec Intervals.icu. Intervals.icu est une marque d'Intervals.icu LTD. ») n'est pas dans « À propos » ; `about_intervals` (102) dit la non-affiliation autrement (« ni affiliée à Intervals.icu ni approuvée par lui »). Au PO de dire si la formulation du 102 suffit ou si la phrase du CA16 doit être reprise.
+- **Devops** : `.github/workflows/release.yml` doit transmettre `INTERVALS_CLIENT_ID` à `bundleRelease`, sinon le build de publication échoue (voulu).
+- Activité de retour exportée : une fausse adresse envoyée par une autre appli consomme la tentative en cours (rien n'est enregistré, l'athlète relance la connexion). Conforme à l'ADR 008 § 1.5 ; à revoir seulement si le cas se présente.
+- Le code de la saisie de clé reste dans l'APK release (désactivé par un booléen de build, R8 non activé) : conforme au CA14.
+- Lot 0 : `IntervalsOAuthParameters` et `revokePreviousOnReconnect` à régler selon l'essai réel.

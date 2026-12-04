@@ -15,6 +15,19 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
+    <!-- Ticket 054 : trouver un navigateur pour la connexion Intervals.icu (Android 11+, visibilité des paquets) :
+         Custom Tabs / Auth Tab, sinon navigateur ordinaire. -->
+    <queries>
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
+
     <application
         android:name=".FuelApplication"
         android:allowBackup="true"
@@ -36,6 +49,25 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Ticket 054 (ADR 008 § 1.4) : retour de la connexion Intervals.icu quand le navigateur n'a pas d'Auth Tab
+             (Custom Tab, navigateur par défaut). Schéma privé = applicationId (com.hze.kerozen, ou .debug en debug),
+             adresse com.hze.kerozen:/oauth/intervals. Sans host, Android ignore le chemin : il est vérifié par
+             l'autoriseur. Exportée (appelée par le navigateur), sans interface, absente des récents ; tâche de l'appli
+             (pas de singleTask : MainActivity est ramenée par CLEAR_TOP dans la même tâche, l'onglet au-dessus fermé). -->
+        <activity
+            android:name=".IntervalsRedirectActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${applicationId}" />
             </intent-filter>
         </activity>
 

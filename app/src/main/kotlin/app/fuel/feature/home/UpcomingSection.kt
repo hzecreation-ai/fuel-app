@@ -116,7 +116,8 @@ internal fun ConnectRow(onConnect: () -> Unit) {
 
 /**
  * Bandeau d'erreur d'Intervals.icu (§2 `ErrorBanner`) : hors ligne (avec l'heure de la liste gardée), clé refusée
- * (« Vérifier la clé » ouvre les réglages), service indisponible (« Réessayer »). Rien sans erreur.
+ * (« Vérifier la clé » ouvre les réglages), connexion expirée (« Se reconnecter » ouvre les réglages, ticket 054),
+ * service indisponible (« Réessayer »). Rien sans erreur.
  */
 @Composable
 internal fun UpcomingErrorBanner(ui: UpcomingUi, onConnect: () -> Unit, onRetry: () -> Unit) {
@@ -131,14 +132,19 @@ internal fun UpcomingErrorBanner(ui: UpcomingUi, onConnect: () -> Unit, onRetry:
 
         UpcomingError.UNAUTHORIZED -> stringResource(R.string.upcoming_unauthorized)
 
+        // Ticket 054, CA10 : jeton OAuth refusé, plus aucun appel automatique.
+        UpcomingError.EXPIRED -> stringResource(R.string.upcoming_expired)
+
         UpcomingError.OTHER -> stringResource(R.string.upcoming_error)
     }
-    if (error == UpcomingError.UNAUTHORIZED) {
+    if (error.isAccessRefused) {
         // BUG-146 : le bouton ouvre Réglages › Intervals.icu, il ne relance rien : engrenage des réglages.
         ErrorBanner(
             message,
             onRetry = onConnect,
-            retryLabel = stringResource(R.string.upcoming_check_key),
+            retryLabel = stringResource(
+                if (error == UpcomingError.EXPIRED) R.string.upcoming_reconnect else R.string.upcoming_check_key
+            ),
             actionIcon = error.actionIcon()
         )
     } else {
@@ -153,7 +159,7 @@ internal fun UpcomingErrorBanner(ui: UpcomingUi, onConnect: () -> Unit, onRetry:
 
 /** Pictogramme du bouton : engrenage pour « Vérifier la clé » (ouvre les réglages, BUG-146), sinon flèche. */
 internal fun UpcomingError.actionIcon(): Int =
-    if (this == UpcomingError.UNAUTHORIZED) R.drawable.ic_tab_settings else R.drawable.ic_kit_retry
+    if (isAccessRefused) R.drawable.ic_tab_settings else R.drawable.ic_kit_retry
 
 /** Lignes fantômes du premier chargement (§2 `LoadingBlock`), annoncées « Chargement des séances ». */
 @Composable

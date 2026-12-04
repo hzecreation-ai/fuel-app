@@ -2,7 +2,7 @@
 
 > **Statut : 📝 PROPOSITION v0.2 (25/11/2026) — à valider par le porteur.**
 > Rédigé par l'agent `architecte` à partir de `docs/besoins.md` **v1.1** (validé ; seule intégration : Intervals.icu).
-> Les choix importants sont détaillés dans `docs/decisions/` (ADR 001 à 007, 009 à 011 ; 008 réservé à l'OAuth Intervals.icu). Le découpage en tickets est dans `docs/tickets/`.
+> Les choix importants sont détaillés dans `docs/decisions/` (ADR 001 à 011 ; ADR 008 : connexion OAuth Intervals.icu, ticket 054). Le découpage en tickets est dans `docs/tickets/`.
 > Légende : **[VÉRIFIÉ]** = lu dans la doc officielle (URL citée) ; **[INCERTAIN]** = à confirmer (test ou décision du porteur).
 
 ---
@@ -19,11 +19,11 @@
 | Stockage | Room (données métier) + DataStore (profil/réglages) + coffre à secrets (Android Keystore + Tink) ; export/import JSON | 002 |
 | Rappels | Alarmes exactes (`AlarmManager`) + service de premier plan « Séance en cours » ; **validé par une preuve de concept** (ticket 002) avant industrialisation | 003 |
 | Réseau | Ktor Client (moteur OkHttp) + kotlinx.serialization | 001 |
-| Intégration | **Intervals.icu uniquement** : clé API personnelle, lecture des séances planifiées pour pré-remplir le calcul | 004 |
+| Intégration | **Intervals.icu uniquement** : connexion OAuth (code d'autorisation + PKCE, client public, portée `CALENDAR:READ` ; clé API personnelle gardée en debug seulement), lecture des séances planifiées pour pré-remplir le calcul | 004, 008 |
 | Météo | Open-Meteo (gratuit, sans clé, usage non commercial, CC BY 4.0) | 005 |
 | CI / publication | GitHub Actions (build, tests, lint) ; AAB signé ; piste **test fermé** Play Console | 001, ticket 021 |
 
-**Aucun serveur** : l'appli ne parle qu'à Intervals.icu (avec la clé de l'utilisateur) et à Open-Meteo, directement depuis le téléphone.
+**Aucun serveur** : l'appli ne parle qu'à Intervals.icu (avec le jeton de l'utilisateur) et à Open-Meteo, directement depuis le téléphone.
 
 ---
 
@@ -184,13 +184,13 @@ Valeurs « réalisées » (HIS-1 CA2) : glucides / eau / sodium consommés = som
 
 ### 5.3 Secrets (coffre chiffré, jamais exportés, jamais journalisés)
 
-`intervals.apiKey` (seul secret de l'appli).
+Connexion Intervals.icu (ADR 008, ticket 054) : `intervals_auth_mode` (`OAUTH` ou `API_KEY`), `intervals_access_token` (jeton OAuth), `intervals_athlete_id`, `intervals_athlete_name`, `intervals_scope`, `intervals_oauth_pending` (tentative en cours : `state`, vérificateur PKCE, heure ; consommée au retour, 10 min au plus) et, en debug seulement, `intervals_api_key` (purgée au démarrage d'un build release). Écriture groupée (`SecretStore.putAll`, un seul `edit` du DataStore). Aucun `client_id` ni secret d'application dans l'appli : l'identifiant client public est injecté au build (`local.properties` ou variable `INTERVALS_CLIENT_ID`).
 
 ### 5.4 Export / import (HIS-5)
 
 Fichier JSON unique, indenté et lisible, `kerozen-export-AAAAMMJJ.json` (ticket 017 ; `fuel-export-…` avant le nom D4, contenu identique) : `{ format: "app.fuel.backup", formatVersion, schemaVersion, exportedAt, profile, products, templates, sessions[…avec items, intakes, feedback] }`. `formatVersion` est la version du format d'export, `schemaVersion` la version de la base Room au moment de l'export. Un fichier dont l'une des deux versions est plus récente que celles de l'appli est refusé (« version plus récente »). Les produits incluent les génériques et les produits supprimés logiquement. Les identifiants sont conservés. Les colonnes JSON des séances et les instantanés produit sont imbriqués. Format 2 (ticket 034) : ressenti `effort`, `form`, `digestion`, `digestiveComfortLegacy` ; un fichier au format 1 (`energy`, `digestiveComfort`) reste importable avec la même correspondance que la migration de la base. Ticket 049 (même format, champs facultatifs) : `stock` et `stockAlertThreshold` des produits, `portions` des prises ; un fichier sans eux s'importe sans stock suivi ; un stock sur une boisson est ignoré (pas de stock pour les boissons, décision du porteur) ; stock et seuil sont bornés à 10 000.
 
-**Exclus** : la clé Intervals.icu (coffre), l'identifiant d'athlète Intervals.icu, l'acceptation de l'avertissement santé (propre à la personne qui utilise le téléphone) et la localisation. Le fichier est écrit et lu via le *Storage Access Framework* (aucune permission de stockage).
+**Exclus** : la connexion Intervals.icu (jeton ou clé, coffre), l'identifiant d'athlète Intervals.icu, l'acceptation de l'avertissement santé (propre à la personne qui utilise le téléphone) et la localisation. Le fichier est écrit et lu via le *Storage Access Framework* (aucune permission de stockage).
 
 **Import = remplacement complet après confirmation, sans fusion** (décision du porteur, 30/11/2026). Le fichier est entièrement vérifié avant toute écriture (versions, références, valeurs plausibles), puis la base est remplacée en une seule transaction et le profil mis à jour. Le coffre n'est pas touché. L'import est refusé pendant une séance en cours. Une séance en cours dans le fichier est importée « Interrompue ».
 
@@ -262,7 +262,7 @@ Navigation Compose, une Activity, barre du bas à 4 onglets : **Accueil · Histo
 | Ressenti (fin de séance, ignorable) | Effort perçu, forme à la fin, digestion (émoticônes + libellés, ticket 034), symptômes, commentaire, ≤ 30 s | HIS-2 |
 | Historique / Fiche séance | Liste filtrable (sport, période) ; prévu vs réalisé, ressenti, origine (manuelle / nom de la séance Intervals.icu) | HIS-1, HIS-3 |
 | Produits | Mes produits (favoris), **Modèles** (génériques fournis, seulement pour créer un produit, ticket 029), création par type | RAV-1 |
-| Réglages | Profil, intervalle des rappels, **Rappels & batterie** (diagnostic + guide Samsung), **Intervals.icu** (identifiant, clé, test, déconnexion), Export/Import, Supprimer toutes mes données, À propos, Comment c'est calculé, Aide « rappels sur ma montre / mon compteur » | PRO-*, INT-1, HIS-5, ENF-4, INF-*, RAP-2 CA3 |
+| Réglages | Profil, intervalle des rappels, **Rappels & batterie** (diagnostic + guide Samsung), **Intervals.icu** (« Se connecter à Intervals.icu » par OAuth dans le navigateur, nom de l'athlète, test, déconnexion avec révocation ; saisie de clé repliée en debug seulement ; entrée masquée si l'intégration est désactivée au build), Export/Import, Supprimer toutes mes données, À propos, Comment c'est calculé, Aide « rappels sur ma montre / mon compteur » | PRO-*, INT-1, HIS-5, ENF-4, INF-*, RAP-2 CA3 |
 
 ---
 
@@ -270,11 +270,11 @@ Navigation Compose, une Activity, barre du bas à 4 onglets : **Accueil · Histo
 
 ### 8.1 Intervals.icu (INT-1) — **[VÉRIFIÉ]** — détail ADR 004
 Sources : spécification OpenAPI officielle https://intervals.icu/api/v1/docs (lue le 25/11/2026) et https://forum.intervals.icu/t/api-access-to-intervals-icu/609.
-- Auth : HTTP Basic, utilisateur `API_KEY`, mot de passe = clé API personnelle (Intervals.icu > Settings > Developer Settings). Identifiant athlète `0` = athlète de la clé.
+- Auth (ADR 008, ticket 054) : **OAuth 2.0 code d'autorisation + PKCE S256**, client public sans secret, portée `CALENDAR:READ`. Autorisation dans le navigateur (Auth Tab, sinon Custom Tab, sinon navigateur ; jamais de WebView), retour par l'adresse privée `${applicationId}:/oauth/intervals` (`IntervalsRedirectActivity`), échange `POST /api/oauth/token`, appels en `Authorization: Bearer` avec l'athlète `0`, révocation `DELETE /api/v1/disconnect-app` (déconnexion, « Supprimer toutes mes données »). Jeton refusé (401/403) ⇒ « connexion expirée », plus d'appel automatique jusqu'à la reconnexion. Pas de renouvellement de jeton. Code : `:network` `intervals/Pkce`, `IntervalsOAuthClient`, `IntervalsAuth` ; `:app` `repository/IntervalsAuthorizer`. En debug seulement : HTTP Basic `API_KEY` + clé personnelle. Build release sans identifiant client : échec, sauf `intervals.disabled=true` (intégration masquée).
 - Endpoint : `GET https://intervals.icu/api/v1/athlete/{id}/events?oldest=AAAA-MM-JJ&newest=AAAA-MM-JJ&category=WORKOUT,RACE_A,RACE_B,RACE_C` (dates locales ; par défaut aujourd'hui → +6 jours) ; paramètre `fields` pour ne récupérer que les champs utiles.
 - Champs utilisés : `id`, `name`, `category`, `type` (sport), `start_date_local`, `moving_time` (durée prévue, s), `icu_intensity` (intensité prévue), `icu_ftp`, `joules` (travail prévu), `icu_training_load`, `distance` ; `carbs_per_hour` affiché pour information seulement.
 - Limites : 5 000 requêtes/jour et 2 500 / 15 min par clé ; HTTP 429 + `Retry-After`.
-- Pas de serveur : appels directs téléphone → Intervals.icu avec la clé de l'utilisateur.
+- Pas de serveur : appels directs téléphone → Intervals.icu avec le jeton de l'utilisateur.
 
 ### 8.2 Météo — Open-Meteo (HYD-2) — **[VÉRIFIÉ]**
 Sources : https://open-meteo.com/en/docs · https://open-meteo.com/en/terms
@@ -324,12 +324,12 @@ Une exception imprévue dans un traitement de fond ne doit jamais faire planter 
 
 ## 10. Sécurité et vie privée
 
-- Secret : la clé Intervals.icu dans le coffre Keystore + Tink ; jamais dans les logs (intercepteur Ktor qui masque `Authorization`), jamais exportée, exclue des sauvegardes (ENF-5).
+- Secret : le jeton Intervals.icu (ou la clé, en debug) dans le coffre Keystore + Tink ; jamais dans les logs (intercepteur Ktor qui masque `Authorization`), jamais exportée, exclue des sauvegardes (ENF-5).
 - Réseau : HTTPS uniquement. Pas de `network_security_config` : avec targetSdk ≥ 28 (36 ici), le trafic en clair est refusé par défaut et les clients n'utilisent que des URL `https://` (ticket 011). À ajouter seulement si un besoin particulier apparaît (épinglage de certificat, autorité de test).
 - Permissions : `INTERNET`, `POST_NOTIFICATIONS` (13+), `SCHEDULE_EXACT_ALARM`, `FOREGROUND_SERVICE` + type, `RECEIVE_BOOT_COMPLETED`, `VIBRATE`, `ACCESS_COARSE_LOCATION` (facultative, au moment de la météo). Pas de localisation précise ni en arrière-plan, pas de stockage.
 - Aucune analytics ni crash reporting tiers au MVP (ENF-3).
 - « Supprimer toutes mes données » : vide Room, DataStore, coffre ; annule les alarmes (ENF-4).
-- Politique de confidentialité (ticket 021) : données locales ; seuls appels sortants : Open-Meteo (position arrondie) et Intervals.icu (avec la clé de l'utilisateur) ; suppression.
+- Politique de confidentialité (ticket 021) : données locales ; seuls appels sortants : Open-Meteo (position arrondie) et Intervals.icu (avec le jeton de l'utilisateur, révoqué à la déconnexion) ; suppression.
 
 ---
 
@@ -365,7 +365,7 @@ Une exception imprévue dans un traitement de fond ne doit jamais faire planter 
 | D3 | Type de service de premier plan (`specialUse` vs `health`) et `setExactAndAllowWhileIdle` vs `setAlarmClock` | Tranché par mesures au PoC (ticket 002) | Architecte après PoC |
 | D4 | Nom de l'appli / identifiant de package (définitif dès la 1ʳᵉ publication Play) | ✅ **Tranché par le porteur le 04/12/2026 : « Kerozen », `applicationId` `com.hze.kerozen`** (étude `docs/design/nom-de-l-appli.md`). Le package du code reste `app.fuel` (invisible). | Porteur |
 | D5 | Unité de `icu_intensity` (pourcentage ou fraction) et sport sans FTP dans Intervals.icu | Vérifié sur une vraie réponse au ticket 018 (fixture) | Développeur, ticket 018 |
-| D6 | Usage de la clé API personnelle Intervals.icu par plusieurs testeurs (la doc recommande OAuth pour les applis multi-utilisateurs) | Acceptable en test fermé (chaque testeur utilise sa propre clé) ; OAuth Intervals.icu à étudier avant une diffusion publique | Porteur (si diffusion publique) |
+| D6 | ~~Usage de la clé API personnelle Intervals.icu par plusieurs testeurs~~ | **Remplacée par l'ADR 008 (04/12/2026)** : connexion OAuth (PKCE, client public) dans la version publiée, clé API gardée en debug seulement ; ce qui reste à vérifier sur le vrai serveur est listé dans le « lot 0 » de l'ADR 008 et du ticket 054 | Porteur (lot 0) |
 
 ---
 
@@ -385,3 +385,4 @@ Une exception imprévue dans un traitement de fond ne doit jamais faire planter 
 | 0.10 | 03/12/2026 | architecte | ADR 010 (catalogue des sports) ; §1 : ligne « Sports » ; §4 : arborescence de `:engine` alignée sur le code (`cycling/`, `perceived/`, `recovery/`, `composition/`, paramètres à la racine), règle de placement des dépôts de `:app` (`app.fuel.repository`) vs `:data`. |
 | 0.11 | 03/12/2026 | développeur (ticket 094) | §4 : package `domain/` (services d'application sortis de `feature/session`, `feature/fueling`, `feature/products`, `feature/profile`, `feature/home`), `PlannedWorkoutSource` dans `repository/`, `HeadlineVerb` dans `ui/`, règles de dépendance entre packages de `:app` et garde-fou `PackageDependencyGuardTest`. |
 | 0.12 | 04/12/2026 | développeur (ticket 101) | ADR 011 ; §4 : coque déplacée de `ui/FuelApp.kt` et `ui/navigation/` vers `navigation/` (package `app.fuel.navigation`), `IntervalsPlannedWorkoutSource` dans `repository/`, racine de composition nommée (racine `app.fuel` + `navigation/`), règles de dépendance réécrites sans exemption par chemin (`domain/` et `repository/` sans `R`, `ui/` sans `navigation/`, `feature/`, `reminders/` et `location/` sans `navigation/`). |
+| 0.13 | 04/12/2026 | développeur (ticket 054) | ADR 008 (OAuth Intervals.icu) : en-tête, §1 (intégration), §5.3 (contenu du coffre, écriture groupée), §5.4 (exclusions), §7 (Réglages › Intervals.icu), §8.1 (authentification OAuth, révocation, expiration, build sans identifiant client), §10 (secret, politique) ; D6 remplacée. |

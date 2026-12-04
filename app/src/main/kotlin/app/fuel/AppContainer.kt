@@ -10,12 +10,17 @@ import app.fuel.location.AndroidCoarseLocationProvider
 import app.fuel.location.CoarseLocationProvider
 import app.fuel.network.common.HttpClientFactory
 import app.fuel.network.intervals.IntervalsClient
+import app.fuel.network.intervals.IntervalsOAuthClient
 import app.fuel.network.weather.OpenMeteoClient
 import app.fuel.network.weather.WeatherProvider
 import app.fuel.reminders.LiveSessionController
+import app.fuel.repository.DisabledPlannedWorkoutSource
+import app.fuel.repository.IntervalsAuthorizer
+import app.fuel.repository.IntervalsOAuthConfig
 import app.fuel.repository.IntervalsPlannedWorkoutSource
 import app.fuel.repository.PlannedWorkoutSource
 import app.fuel.repository.UpcomingWorkoutsRepository
+import app.fuel.repository.toAuth
 import io.ktor.client.HttpClient
 import java.time.Clock
 import java.time.Instant
@@ -33,7 +38,9 @@ import kotlinx.coroutines.SupervisorJob
  */
 class AppContainer(private val appContext: Context, backgroundReporter: BackgroundErrorReporter) {
     /** Données locales (ticket 008) : base Room, DataStore du profil, dépôts. Une seule instance par processus. */
-    val data: DataModule by lazy { DataModule(appContext) { clock.millis() } }
+    val data: DataModule by lazy {
+        DataModule(appContext, intervalsApiKeyAllowed = BuildConfig.INTERVALS_API_KEY_ENTRY) { clock.millis() }
+    }
 
     /**
      * Horloge commune de l'appli (ticket 100) : **seule** lecture de l'heure système du code de production. Écrans,
@@ -68,12 +75,49 @@ class AppContainer(private val appContext: Context, backgroundReporter: Backgrou
     /** Météo automatique (ticket 011, ADR 005). */
     val weatherProvider: WeatherProvider by lazy { OpenMeteoClient(httpClient, clock) }
 
-    /** Client Intervals.icu (ticket 018, ADR 004) ; la clé est lue dans le coffre à chaque appel. */
+    /** Client Intervals.icu (ticket 018, ADR 004) ; le jeton (ou la clé) est lu dans le coffre à chaque appel. */
     val intervalsClient: IntervalsClient by lazy { IntervalsClient(httpClient) }
 
-    /** Séances planifiées des 7 prochains jours (écran Nouvelle séance). */
+    /**
+     * Intervals.icu présent dans cette version (ticket 054, ADR 008 § 9) : `false` avec `intervals.disabled=true`
+     * (plan B) ; la section est alors masquée (Réglages, accueil, Nouvelle séance).
+     */
+    val intervalsEnabled: Boolean = BuildConfig.INTERVALS_ENABLED
+
+    /** Saisie de la clé API (ADR 008 § 5) : builds debug seulement. */
+    val intervalsApiKeyEntry: Boolean = BuildConfig.INTERVALS_API_KEY_ENTRY && intervalsEnabled
+
+    /** Connexion OAuth (ticket 054, ADR 008 § 7) : identifiant client de build, adresse de retour = applicationId. */
+    val intervalsOAuthConfig: IntervalsOAuthConfig = IntervalsOAuthConfig(
+        clientId = BuildConfig.INTERVALS_CLIENT_ID.takeIf { intervalsEnabled }.orEmpty(),
+        redirectUri = IntervalsOAuthConfig.redirectUriFor(BuildConfig.APPLICATION_ID)
+    )
+
+    /**
+     * Connexion à Intervals.icu (ticket 054) : un seul autoriseur par processus, point d'entrée des deux chemins de
+     * retour (Auth Tab, `IntervalsRedirectActivity`). Après une connexion ou une déconnexion, caches 022/025 vidés.
+     */
+    val intervalsAuthorizer: IntervalsAuthorizer by lazy {
+        IntervalsAuthorizer(
+            account = data.intervalsAccount,
+            oauth = IntervalsOAuthClient(httpClient),
+            config = intervalsOAuthConfig,
+            appScope = appScope,
+            clock = clock,
+            onConnectionChanged = {
+                upcomingWorkouts.clear()
+                sessionPrecalculator.clear()
+            }
+        )
+    }
+
+    /** Séances planifiées des 7 prochains jours (écran Nouvelle séance) ; aucune si Intervals.icu est masqué. */
     val plannedWorkouts: PlannedWorkoutSource by lazy {
-        IntervalsPlannedWorkoutSource(data.intervalsAccount, intervalsClient, clock)
+        if (intervalsEnabled) {
+            IntervalsPlannedWorkoutSource(data.intervalsAccount, intervalsClient, clock)
+        } else {
+            DisabledPlannedWorkoutSource
+        }
     }
 
     /** Séances à venir de l'accueil (ticket 022) : cache mémoire de la session, une requête par minute au plus. */
@@ -89,16 +133,17 @@ class AppContainer(private val appContext: Context, backgroundReporter: Backgrou
     /** « Tester la connexion » (Réglages > Intervals.icu). */
     val intervalsConnectionTester: IntervalsConnectionTester by lazy {
         IntervalsConnectionTester { credentials, today ->
-            intervalsClient.testConnection(credentials.athleteId, credentials.apiKey, today)
+            intervalsClient.testConnection(credentials.athleteId, credentials.toAuth(), today)
         }
     }
 
     /**
      * Export / import et « Supprimer toutes mes données » (ticket 017) : la suppression arrête d'abord les rappels et
      * le service de la séance en cours, puis vide les caches mémoire (séances Intervals.icu à venir, pré-calculs).
+     * Ticket 054 (CA12) : le jeton Intervals.icu est d'abord révoqué (tentative ≤ 5 s, jamais bloquante).
      */
     val dataManagement: DataManagement by lazy {
-        AppDataManagement(data.backup, liveSession) {
+        AppDataManagement(data.backup, liveSession, revokeIntervals = { intervalsAuthorizer.revokeForWipe() }) {
             upcomingWorkouts.clear()
             sessionPrecalculator.clear()
         }

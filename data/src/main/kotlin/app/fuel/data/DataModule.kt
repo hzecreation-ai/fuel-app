@@ -22,7 +22,12 @@ import app.fuel.data.secrets.secretDataStore
  * La base n'est ouverte qu'au premier accès à un dépôt qui l'utilise (ENF-9, démarrage rapide). [clock] : heure en
  * epoch ms, celle de l'horloge commune de l'appli (ticket 100), passée aux dépôts et à la sauvegarde.
  */
-class DataModule(context: Context, private val clock: () -> Long) {
+class DataModule(
+    context: Context,
+    /** `false` dans les builds release : saisie de la clé API Intervals.icu retirée (ticket 054, ADR 008 § 5). */
+    private val intervalsApiKeyAllowed: Boolean = true,
+    private val clock: () -> Long
+) {
     private val appContext = context.applicationContext
 
     val database: FuelDatabase by lazy { FuelDatabase.create(appContext) }
@@ -39,8 +44,10 @@ class DataModule(context: Context, private val clock: () -> Long) {
         TinkSecretStore(appContext.secretDataStore, AndroidKeystoreAeadProvider(appContext))
     }
 
-    /** Compte Intervals.icu (clé API dans le coffre). */
-    val intervalsAccount: IntervalsAccountRepository by lazy { IntervalsAccountRepository(secretStore) }
+    /** Compte Intervals.icu (jeton OAuth ou, en debug, clé API dans le coffre ; tickets 018 et 054). */
+    val intervalsAccount: IntervalsAccountRepository by lazy {
+        IntervalsAccountRepository(secretStore, intervalsApiKeyAllowed)
+    }
 
     /** Export / import JSON et « Supprimer toutes mes données » (ticket 017). */
     val backup: DataBackup by lazy {

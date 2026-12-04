@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
+import app.fuel.BuildConfig
 import app.fuel.feature.settings.AboutScreen
 import app.fuel.feature.settings.ContentResolverFiles
 import app.fuel.feature.settings.DataSettingsRoute
@@ -37,6 +38,8 @@ internal fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
                 onOpenWatchHelp = { navController.navigate(Routes.SettingsWatch) },
                 onOpenData = { navController.navigate(Routes.SettingsData) },
                 onOpenMethod = { navController.navigate(Routes.SettingsMethod) },
+                // Ticket 054, plan B : entrée Intervals.icu masquée.
+                intervalsEnabled = container.intervalsEnabled,
                 // Ticket 078 : valeurs actuelles du menu (Intervals.icu, rappels) ; 081 : affichage.
                 values = rememberSettingsMenuValues(
                     container.data.intervalsAccount,
@@ -72,12 +75,19 @@ internal fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
                     IntervalsSettingsViewModel(
                         container.data.intervalsAccount,
                         container.intervalsConnectionTester,
-                        container.clock
+                        container.clock,
+                        authorizer = container.intervalsAuthorizer,
+                        apiKeyEntry = container.intervalsApiKeyEntry
                     )
                 }
             }
         )
-        IntervalsSettingsRoute(viewModel, onBack = { navController.popBackStack() })
+        IntervalsSettingsRoute(
+            viewModel,
+            onBack = { navController.popBackStack() },
+            // Schéma privé de l'adresse de retour = applicationId (ADR 008 § 7) : l'Auth Tab le reconnaît.
+            redirectScheme = BuildConfig.APPLICATION_ID
+        )
     }
     composable<Routes.SettingsData> {
         // Ticket 017 : export / import (sélecteur système) et suppression totale.

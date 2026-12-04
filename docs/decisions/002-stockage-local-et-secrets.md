@@ -16,14 +16,14 @@ Pas de compte ni de serveur (Q1). Données sensibles (poids, ressenti digestif, 
 ## Décision
 - **Room** pour produits, modèles, séances, prises et ressentis ; **instantanés** (produit, paramètres du moteur, résultats) stockés dans la séance pour la lisibilité après suppression et la reproductibilité.
 - **DataStore** pour le profil et les réglages.
-- **Coffre à secrets** = DataStore dédié dont les valeurs sont chiffrées par **Tink AEAD (AES-256-GCM)**, clé maîtresse protégée par l'**Android Keystore**. Interface `SecretStore` (get/put/clear) dans `:data`.
+- **Coffre à secrets** = DataStore dédié dont les valeurs sont chiffrées par **Tink AEAD (AES-256-GCM)**, clé maîtresse protégée par l'**Android Keystore**. Interface `SecretStore` (get/put/putAll/clear) dans `:data`. **Contenu (ADR 008, ticket 054)** : la connexion Intervals.icu (mode, jeton OAuth, athlète, nom, portée), la tentative de connexion en attente (`state`, vérificateur PKCE, heure ; effacée au retour) et, en debug seulement, la clé API personnelle. `putAll` écrit plusieurs valeurs en une seule transaction DataStore (pas de connexion à moitié enregistrée).
 - Pas de SQLCipher au MVP : la base est dans le stockage privé de l'appli, chiffré par l'appareil ; on évite une dépendance native et un coût de perf. À réévaluer si diffusion publique.
-- **Export/import JSON** versionné via le Storage Access Framework (aucune permission), sans la clé Intervals.icu.
+- **Export/import JSON** versionné via le Storage Access Framework (aucune permission), sans la connexion Intervals.icu (jeton ou clé).
 - **Sauvegarde Android automatique activée** pour la base et le profil, **exclue** pour le coffre (règles `dataExtractionRules` + `fullBackupContent` pour Android 9–11).
 - « Supprimer toutes mes données » efface les trois stockages (base, profil, coffre) et annule les alarmes.
 
 ## Conséquences
-- + Simple, hors-ligne, standard ; secrets non exportables et non sauvegardés (l'utilisateur ressaisit sa clé Intervals.icu sur un nouveau téléphone — acceptable et plus sûr).
+- + Simple, hors-ligne, standard ; secrets non exportables et non sauvegardés (l'utilisateur reconnecte son compte Intervals.icu sur un nouveau téléphone — acceptable et plus sûr).
 - + Migrations Room testées dès la première évolution de schéma (`exportSchema = true`).
 - − La base n'est pas chiffrée par l'appli elle-même (dépend du chiffrement de l'appareil).
 - − La sauvegarde Google dépend du compte Google de l'utilisateur (déclarée dans « Sécurité des données »).

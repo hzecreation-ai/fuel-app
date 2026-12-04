@@ -23,17 +23,30 @@ enum class UpcomingError {
     /** Clé refusée (401/403) : « Clé Intervals.icu refusée. » + « Vérifier la clé ». */
     UNAUTHORIZED,
 
+    /**
+     * Jeton OAuth refusé (401/403, ticket 054) : « Connexion à Intervals.icu expirée. » + « Se reconnecter ». Plus aucun
+     * appel automatique jusqu'à la reconnexion.
+     */
+    EXPIRED,
+
     /** Délai, 429, 5xx, réponse illisible… : « Intervals.icu ne répond pas. ». */
     OTHER;
 
+    /** Accès refusé (clé ou jeton) : plus aucune séance du compte n'est affichée, le bouton ouvre les réglages. */
+    val isAccessRefused: Boolean get() = this == UNAUTHORIZED || this == EXPIRED
+
     companion object {
-        fun of(error: NetworkError): UpcomingError = when (error) {
+        fun of(error: NetworkError, oauth: Boolean = false): UpcomingError = when (error) {
             NetworkError.NoNetwork -> OFFLINE
-            NetworkError.Unauthorized -> UNAUTHORIZED
+            NetworkError.Unauthorized -> if (oauth) EXPIRED else UNAUTHORIZED
             else -> OTHER
         }
     }
 }
+
+/** Le refus vient d'une connexion OAuth (à demander hors du verrou : lecture du coffre). */
+private suspend fun PlannedWorkoutSource.refusedOAuth(result: NetworkResult<*>?): Boolean =
+    result == NetworkResult.Failure(NetworkError.Unauthorized) && usesOAuth()
 
 /**
  * Dernier état connu des séances planifiées, **en mémoire seulement** (CA5, CA7) : rien n'est écrit en base ni
@@ -125,11 +138,12 @@ class UpcomingWorkoutsRepository(
             val received = result
             // Même si l'appelant est annulé : sinon la semaine resterait « en cours » pour toujours.
             withContext(NonCancellable) {
+                val oauth = source.refusedOAuth(received)
                 mutex.withLock {
                     if (request.generation != generation) return@withLock
                     weekInFlight = false
                     // BUG-028 : requête annulée (accueil quitté) ⇒ ni chargement fantôme, ni minute consommée.
-                    if (received == null) lastAttemptAt = request.previousAttemptAt else applyWeek(received)
+                    if (received == null) lastAttemptAt = request.previousAttemptAt else applyWeek(received, oauth)
                     _state.update { it.copy(loading = false) }
                 }
             }
@@ -137,14 +151,14 @@ class UpcomingWorkoutsRepository(
     }
 
     /** Sous [mutex]. */
-    private fun applyWeek(result: NetworkResult<List<PlannedWorkout>>) {
+    private fun applyWeek(result: NetworkResult<List<PlannedWorkout>>, oauth: Boolean) {
         _state.update { current ->
             when (result) {
                 is NetworkResult.Success -> UpcomingSnapshot(workouts = result.value, fetchedAtMillis = nowMillis())
 
                 is NetworkResult.Failure -> {
-                    val error = UpcomingError.of(result.error)
-                    if (error == UpcomingError.UNAUTHORIZED) {
+                    val error = UpcomingError.of(result.error, oauth)
+                    if (error.isAccessRefused) {
                         // Clé refusée : on n'affiche plus les séances d'un compte qui n'est plus accessible.
                         UpcomingSnapshot(error = error)
                     } else {
@@ -181,11 +195,12 @@ class UpcomingWorkoutsRepository(
         } finally {
             val received = result
             withContext(NonCancellable) {
+                val oauth = source.refusedOAuth(received)
                 mutex.withLock {
                     if (requestGeneration != generation) return@withLock
                     monthsInFlight -= month
                     // Requête annulée (accueil quitté) : pas de mois « déjà demandé » sans réponse (comme BUG-028).
-                    if (received == null) monthAttempts.remove(month) else applyMonth(month, received)
+                    if (received == null) monthAttempts.remove(month) else applyMonth(month, received, oauth)
                     _months.update { current ->
                         current[month]?.let { current + (month to it.copy(loading = false)) } ?: current
                     }
@@ -195,17 +210,17 @@ class UpcomingWorkoutsRepository(
     }
 
     /** Sous [mutex]. */
-    private fun applyMonth(month: YearMonth, result: NetworkResult<List<PlannedWorkout>>) {
+    private fun applyMonth(month: YearMonth, result: NetworkResult<List<PlannedWorkout>>, oauth: Boolean) {
         when (result) {
             is NetworkResult.Success -> _months.update {
                 it + (month to MonthSnapshot(workouts = result.value, fetchedAtMillis = nowMillis()))
             }
 
             is NetworkResult.Failure -> {
-                val error = UpcomingError.of(result.error)
+                val error = UpcomingError.of(result.error, oauth)
                 // BUG-160 : un échec ne compte pas comme mois « déjà demandé » : le prochain affichage réessaie.
                 monthAttempts.remove(month)
-                if (error == UpcomingError.UNAUTHORIZED) {
+                if (error.isAccessRefused) {
                     // Clé refusée : plus aucune séance d'un compte qui n'est plus accessible (comme la semaine).
                     _months.value = emptyMap()
                     _state.value = UpcomingSnapshot(error = error)

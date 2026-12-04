@@ -9,17 +9,17 @@ import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.http.HttpHeaders
 import java.time.LocalDate
-import java.util.Base64
 import kotlinx.serialization.json.jsonArray
 
 /**
- * Client Intervals.icu (ADR 004) : séances planifiées, clé API personnelle (HTTP Basic `API_KEY:<clé>`).
+ * Client Intervals.icu (ADR 004) : séances planifiées, avec la clé API personnelle (HTTP Basic `API_KEY:<clé>`,
+ * builds debug) ou un jeton OAuth (`Bearer`, ticket 054, ADR 008), selon l'[IntervalsAuth] reçue.
  *
  * Doc OpenAPI officielle lue le 25/11/2026 (https://intervals.icu/api/v1/docs) :
  * `GET /api/v1/athlete/{id}/events?oldest&newest&category&fields` (dates locales ISO-8601, bornes incluses),
  * réponse = tableau d'`Event` ; `fields` ne renvoie que les champs listés, sans valeurs nulles.
  *
- * La clé ne sort de ce client que dans l'en-tête `Authorization` : aucun journal HTTP n'est installé, les erreurs
+ * Le secret ne sort de ce client que dans l'en-tête `Authorization` : aucun journal HTTP n'est installé, les erreurs
  * sont typées sans texte de réponse (ENF-5). Les identifiants sont passés en paramètres (ticket 083 : `:network` ne
  * dépend plus de `:data`, où le coffre les garde).
  */
@@ -27,36 +27,48 @@ class IntervalsClient(private val httpClient: HttpClient, private val baseUrl: S
     /** Séances planifiées (entraînements et courses A/B/C) entre [oldest] et [newest] inclus. */
     suspend fun plannedWorkouts(
         athleteId: String,
-        apiKey: String,
+        auth: IntervalsAuth,
         oldest: LocalDate,
         newest: LocalDate
-    ): NetworkResult<List<PlannedWorkout>> = events(athleteId, apiKey, oldest, newest, limit = null) { events ->
+    ): NetworkResult<List<PlannedWorkout>> = events(athleteId, auth, oldest, newest, limit = null) { events ->
         events.filter { it.category in CATEGORIES }
             .map(PlannedWorkoutMapper::map)
             .filter { it.id.isNotEmpty() }
             .sortedWith(compareBy(nullsLast()) { it.start })
     }
 
-    /** « Tester la connexion » : même requête, limitée à un événement (valide la clé et l'identifiant athlète). */
+    /** Raccourci clé API (ADR 004) : même chose avec `IntervalsAuth.ApiKey(apiKey)`. */
+    suspend fun plannedWorkouts(
+        athleteId: String,
+        apiKey: String,
+        oldest: LocalDate,
+        newest: LocalDate
+    ): NetworkResult<List<PlannedWorkout>> = plannedWorkouts(athleteId, IntervalsAuth.ApiKey(apiKey), oldest, newest)
+
+    /** « Tester la connexion » : même requête, limitée à un événement (valide l'autorisation et l'athlète). */
+    suspend fun testConnection(athleteId: String, auth: IntervalsAuth, today: LocalDate): NetworkResult<Unit> =
+        events(athleteId, auth, today, today, limit = 1) { }
+
+    /** Raccourci clé API de [testConnection]. */
     suspend fun testConnection(athleteId: String, apiKey: String, today: LocalDate): NetworkResult<Unit> =
-        events(athleteId, apiKey, today, today, limit = 1) { }
+        testConnection(athleteId, IntervalsAuth.ApiKey(apiKey), today)
 
     private suspend fun <T> events(
         athleteId: String,
-        apiKey: String,
+        auth: IntervalsAuth,
         oldest: LocalDate,
         newest: LocalDate,
         limit: Int?,
         transform: (List<EventDto>) -> T
     ): NetworkResult<T> {
         val athlete = athleteId.trim()
-        if (!isValidAthleteId(athlete) || !isValidApiKey(apiKey)) {
+        if (!isValidAthleteId(athlete) || !auth.isWellFormed()) {
             return NetworkResult.Failure(NetworkError.InvalidRequest)
         }
         return httpClient.safeGet(
             url = "$baseUrl/api/v1/athlete/$athlete/events",
             block = {
-                header(HttpHeaders.Authorization, basicAuth(apiKey.trim()))
+                header(HttpHeaders.Authorization, auth.headerValue())
                 parameter("oldest", oldest.toString())
                 parameter("newest", newest.toString())
                 parameter("category", CATEGORIES.joinToString(","))
@@ -103,8 +115,5 @@ class IntervalsClient(private val httpClient: HttpClient, private val baseUrl: S
         /** Clé API : caractères imprimables sans espace, longueur raisonnable. */
         fun isValidApiKey(text: String): Boolean =
             text.trim().length in 8..200 && text.trim().none { it.isWhitespace() }
-
-        private fun basicAuth(apiKey: String): String =
-            "Basic " + Base64.getEncoder().encodeToString("API_KEY:$apiKey".toByteArray(Charsets.UTF_8))
     }
 }

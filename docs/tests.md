@@ -3739,3 +3739,47 @@ Branche locale `feature/102-lien-confidentialite` (ee0bfd0, contre `origin/integ
 
 ### 101.2 Non vérifié
 - Téléphone : ouverture réelle de la page Google Sites dans le navigateur, rendu sombre à l'œil en plein soleil.
+
+## 102. Connexion à Intervals.icu par OAuth, PKCE, client public (054) et textes « clé » (BUG-193) — revue et QA
+
+Branche `feature/054-oauth-intervals` (fea5be4), fusionnée avec `origin/integration/021-kerozen` (ticket 102, sans conflit), puis correction de revue 0607a51. Développement **avant le lot 0** : tout le flux est testé sur faux serveur (`MockEngine`), identifiant client inventé ; `local.properties` du poste sans `intervals.clientId` (bouton désactivé en debug).
+
+### 102.1 Plan et résultats
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-054-1 | CA1 : `BuildConfig.INTERVALS_CLIENT_ID` lu dans `intervals.clientId` ou `INTERVALS_CLIENT_ID`, caractères contrôlés ; release sans identifiant → échec clair ; `-Pintervals.disabled=true` → passe (Intervals.icu masqué) ; identifiant avec `"` → refus à la configuration | `checkIntervalsReleaseConfig` lancé à la main dans les 4 cas | OK |
+| Q-054-2 | CA1 : adresse de retour `${applicationId}:/oauth/intervals` (manifeste et `BuildConfig`) ; debug sans identifiant : bouton désactivé + « non configurée » | `IntervalsRedirectActivityTest`, `IntervalsOAuthScreenTest`, capture `054-sans-identifiant-*` | OK |
+| Q-054-3 | CA1/CA3/CA7 : aucun `client_secret` dans le code livré de `:app`, `:network`, `:data` ni dans l'URL ou le formulaire | `IntervalsOAuthQaTest` (network, ajouté), `IntervalsOAuthClientTest`, `IntervalsAuthorizerQaTest` (ajouté) | OK |
+| Q-054-4 | CA2 : 32 octets `SecureRandom`, base64url 43 caractères, S256, vecteur RFC 7636 annexe B ; `state` comparé en temps constant | `PkceTest` | OK |
+| Q-054-5 | CA2/CA7 : le `code_verifier` envoyé à l'échange donne exactement le `code_challenge` de l'URL ; `state` ≠ vérificateur | `IntervalsAuthorizerQaTest` (ajouté) | OK |
+| Q-054-6 | CA3 : URL d'autorisation complète, encodée, `scope=CALENDAR:READ` seul, `response_type` retirable | `IntervalsOAuthClientTest` | OK |
+| Q-054-7 | CA4 : Auth Tab → Custom Tab → navigateur → aucun (message) derrière `BrowserProbe` ; aucune WebView dans `app/src/main` | `IntervalsOAuthScreenTest` | OK |
+| Q-054-8 | CA5 : deux chemins de retour → `IntervalsAuthorizer.complete` ; intent vidé, `MainActivity` ramenée, activité terminée ; reprise après mort du processus | `IntervalsRedirectActivityTest`, `IntervalsAuthorizerTest` | OK |
+| Q-054-9 | CA5/CA6 : adresse de retour **exacte** seulement (forme `://`, chemin prolongé ou d'une autre casse, schéma `.debug` sur la release, https refusés) ; casse du schéma ignorée ; valeurs répétées → la première ; encodage cassé → ignoré sans exception | `IntervalsOAuthQaTest` (network, ajouté) | OK |
+| Q-054-10 | CA6 : `state` absent / inconnu / consommé / autre adresse, > 10 min, `access_denied`, autre erreur, `code` absent, 400, hors ligne : rien d'enregistré, ancienne connexion intacte ; onglet fermé puis retour tardif → connecté ; double retour → un seul échange | `IntervalsAuthorizerTest` | OK |
+| Q-054-11 | CA6 : `access_denied` avec un `state` faux → « échec » (le `state` est contrôlé avant l'erreur) ; retour sans tentative en attente ; horloge recalée de plus d'une minute ; tentative remplacée par une nouvelle ; adresse de 100 000 caractères ou illisible | `IntervalsAuthorizerQaTest` (ajouté) | OK |
+| Q-054-12 | CA7 : corps exact du formulaire, réponses valide / incomplète / 400 / illisible / hors ligne / délai ; droit insuffisant → jeton révoqué, rien d'enregistré | `IntervalsOAuthClientTest`, `IntervalsAuthorizerTest` | OK |
+| Q-054-13 | CA7 cas limites : jeton de 512 caractères accepté, 513 et 7 refusés, jeton avec espace refusé ; nom de 5 000 caractères coupé à 200, nom blanc ignoré ; champs `null` → réponse invalide sans plantage ; `CALENDAR:WRITE` inclut la lecture, `CALENDAR` seul ou `CALENDAR:READX` non | `IntervalsOAuthQaTest` (network, ajouté) | OK |
+| Q-054-14 | CA8 : une seule écriture du coffre (`putAll`), un seul mode ; `toString` masqués ; recherche brute du jeton, du nom, du vérificateur et du `state` sur le disque ; export sans jeton ; règles de sauvegarde (coffre exclu) ; après succès, le coffre ne garde ni code ni `state` | `IntervalsAccountOAuthTest`, `DataManagementTest`, `SecretBackupRulesQaTest`, `IntervalsAuthorizerQaTest` (ajouté) | OK |
+| Q-054-15 | CA9 : Bearer + athlète `0`, mêmes résultats qu'avec la clé (accueil, Nouvelle séance, pré-calcul passent par la même source) | `IntervalsOAuthSourceTest`, `IntervalsOAuthClientTest` | OK |
+| Q-054-16 | CA10 : 401 ou 403 en OAuth → plus aucun appel (un seul appel testé) jusqu'à reconnexion ou test réussi ; bandeau « Connexion à Intervals.icu expirée » + « Se reconnecter » (accueil, et Nouvelle séance par le même `UpcomingStates`), pastille « Expirée » dans les Réglages | `IntervalsOAuthSourceTest`, `HomeUpcomingScreenTest`, `IntervalsSettingsOAuthTest`, `IntervalsOAuthScreenTest`, lecture (`IntervalsSection` → `UpcomingStates`) | OK |
+| Q-054-17 | CA11 : confirmation, `DELETE /api/v1/disconnect-app` Bearer, borné (5 s ; 50 ms en test), effacement même hors ligne, caches vidés, texte « Intervals.icu › Réglages › Apps » | `IntervalsAuthorizerTest`, `IntervalsSettingsOAuthTest`, `IntervalsOAuthScreenTest` | OK |
+| Q-054-18 | CA12 : « Supprimer toutes mes données » tente la révocation puis efface, jamais bloqué hors ligne | `DataManagementTest`, `IntervalsAuthorizerTest` | OK |
+| Q-054-19 | CA13 : nouveau jeton enregistré seulement après échange réussi ; ancien révoqué ou non selon `revokePreviousOnReconnect` (lot 0) | `IntervalsAuthorizerTest` | OK (branche à fixer au lot 0) |
+| Q-054-20 | CA14 : release → aucune saisie de clé, clé du coffre effacée avec invitation ; debug → « Clé API (développement) » repliée + avertissement d'accès complet ; un seul mode | `IntervalsAccountOAuthTest`, `IntervalsSettingsOAuthTest`, `IntervalsOAuthScreenTest`, capture `054-cle-retiree-*` | OK |
+| Q-054-21 | CA15 : `appScope` + `CoroutineName` `intervals-oauth-exchange` / `intervals-revoke`, `runSuspendCatching`, « Impossible d'enregistrer la connexion » ; `BackgroundScopeGuardTest`, `PackageDependencyGuardTest`, `TestClockGuardTest`, `ProductionClockGuardTest`, `SportCatalogGuardTest`, `NumberUnitSpaceGuardTest` verts ; aucune valeur visuelle en dur | suite complète, lecture, grep | OK |
+| Q-054-22 | CA16 (ticket 102) : `about_intervals` après fusion parle du compte connecté et d'une autorisation de lecture du calendrier, sans « clé » : cohérent avec l'OAuth ; logo gardé | `AboutPrivacyTest`, test anti-« clé » du développeur | OK, avec réserve : la phrase exacte du CA16 (« Kerozen est une appli indépendante… marque d'Intervals.icu LTD. ») n'y est pas, la non-affiliation est dite autrement |
+| Q-054-23 | CA17 : tutoiement (anti-vouvoiement), cibles ≥ 48 dp, libellés ; captures clair / sombre / 200 % sur 360 dp : non connecté, sans identifiant, en cours, connecté, expirée, échec, clé retirée — aucun texte coupé, boutons pleine largeur, contrastes lisibles (pastilles et bandeaux du design system, `ThemeContrastTest`) | `IntervalsOAuthScreenTest`, `IntervalsOAuthCaptureTest`, relecture des 28 captures `docs/captures/054-*` | OK |
+| Q-054-24 | BUG-193 : `data_export_text`, `data_import_text`, `data_wipe_text`, `data_wipe_first_text`, `upcoming_unauthorized`, `upcoming_check_key` parlent de la connexion ; « clé » refusé hors des textes du mode clé API | `IntervalsOAuthScreenTest` (`the word key only appears in key mode texts`) | OK |
+| Q-054-25 | CA18 : essai du porteur sur le S25 (Chrome Auth Tab, autre navigateur, refus, onglet fermé, déconnexion) | — | **Non fait** (après le lot 0) |
+
+### 102.2 Remarques de revue
+- Correction faite (0607a51) : la sonde du navigateur était recréée à chaque recomposition (paramètre par défaut), ce qui recréait le lanceur ; elle est désormais mémorisée.
+- L'activité de retour est exportée (nécessaire) : une autre appli peut lui envoyer une fausse adresse. Sans le bon `state` (43 caractères aléatoires) rien n'est enregistré, mais la tentative en cours est consommée (ADR 008 § 1.5 : « effacée dès le premier retour ») : l'athlète doit relancer la connexion. Accepté par l'ADR ; à revoir seulement si le cas se présente.
+- Le code de la saisie de clé reste compilé dans la release (désactivé par `BuildConfig.INTERVALS_API_KEY_ENTRY = false`, R8 non activé) : conforme au CA14 (aucune saisie), pas d'absence physique du code.
+- `.github/workflows/release.yml` ne transmet pas encore `INTERVALS_CLIENT_ID` : le build de publication échouera (voulu) tant que le devops ne l'a pas ajouté.
+
+### 102.3 Non vérifié
+- Lot 0 (L0-1 à L0-3) et CA18 : flux réel avec Intervals.icu (schéma privé accepté, paramètres de l'échange, portée de `disconnect-app`, durée de vie du jeton, second compte).
+- Retour réel par l'intent sur téléphone (tâche du navigateur, `CLEAR_TOP` vers `MainActivity`) : Robolectric seulement.
