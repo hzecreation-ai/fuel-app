@@ -51,3 +51,15 @@ Vérifications finales : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :d
 ### Limites
 - La liste des méthodes visées est tenue à la main (`app/build.gradle.kts`) : du code de saisie de clé ajouté ailleurs n'est pas couvert tant qu'il n'y est pas ajouté.
 - Le contrôle repose sur le format du `mapping.txt` de R8 (version 2.2, R8 9.5) ; un changement de format rendrait plutôt le contrôle trop sévère ou muet sur l'inlining : à revérifier (cas `true` ci-dessus) lors d'une montée majeure d'AGP.
+
+## Revue et QA (04/12/2026, branche `integration/vague5`)
+Verdict : **validé**, avec une correction de revue (commit bd3369f). Détail : `docs/tests.md` § 106.
+
+- Épreuve refaite (`INTERVALS_CLIENT_ID=fake-qa5 ./gradlew :app:assembleRelease --configuration-cache`) :
+  - état commité : BUILD SUCCESSFUL, rapport « OK : aucun cadre » ; les 3 citations de `DevKeySection` du mapping sont bien dans la section `ComposeStackTrace -> $$compose:` (ignorée) ;
+  - drapeau release basculé à `true` (non commité) : **échec**, 133 cadres dont 14 de `saveAndTest` inlinée ; l'APK n'est pas produit (`packageRelease` dépend de la tâche) ;
+  - `bundleRelease --dry-run` : `checkReleaseApiKeyEntryAbsent` est bien dans le graphe avant `packageReleaseBundle`.
+- Cache de configuration : « entry stored » puis « reused », tâche `UP-TO-DATE` au 2e lancement, `FROM-CACHE` après un changement sans effet sur le mapping.
+- Méthode renommée (`saveAndTest` → `saveAndCheck` dans `src/main`, non commité) : **échec** « méthode(s) introuvable(s) ».
+- **Défaut corrigé en revue (bd3369f)** : le contrôle « méthode encore déclarée » ne cherchait que `fun nom(` dans tout `src/main/kotlin`, sans regarder le propriétaire. Épreuve : `IntervalsSettings.kt` renommé (propriétaire `IntervalsSettingsKt` → `IntervalsScreenXKt`), drapeau `true` : les 122 cadres de `DevKeySection` n'étaient plus vus (seuls les 14 de `saveAndTest` faisaient encore échouer le build ; même trou pour `saveAndTest` si la classe du ViewModel était renommée). Désormais la méthode doit être déclarée chez son propriétaire : fichier `paquet/Xxx.kt` pour `XxxKt`, sinon `class Xxx` dans un fichier du paquet. Après correction : fichier renommé ⇒ échec « introuvable(s) chez leur propriétaire » ; classe du ViewModel renommée ⇒ idem ; état commité ⇒ vert ; drapeau `true` ⇒ échec (133 cadres).
+- Limites restantes (acceptées, déjà notées) : liste tenue à la main ; `@file:JvmName` changerait le propriétaire sans changer le nom du fichier (non utilisé aujourd'hui) ; dépendance au format du mapping R8.

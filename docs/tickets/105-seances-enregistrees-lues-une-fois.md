@@ -92,3 +92,12 @@ Branche `feature/105-seances-enregistrees-partagees` (depuis `integration/021-ke
 - `app/src/test/kotlin/app/fuel/feature/home/PrecalculationAfterDeleteTest.kt` (KDoc seulement)
 - `app/src/test/kotlin/app/fuel/feature/home/SavedSessionsSharedAtOpeningTest.kt` (nouveau)
 - `docs/tickets/105-seances-enregistrees-lues-une-fois.md`
+
+## Revue et QA (04/12/2026, branche `integration/vague5`)
+Verdict : **validé**, sans correction. CA7 (règle d'arrêt) non déclenché. Détail : `docs/tests.md` § 108.
+- CA1 : `shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), replay = 1)`, pas de `stateIn` ni de valeur initiale ; un seul appel à `savedIntervalsSessions(clock)` dans `HomeViewModel` (l. 159), lu par `upcoming` (l. 164), `agenda` (l. 206) et l'entrée des passes (l. 248).
+- CA2 : KDoc et commentaires conformes à l'avis de l'architecte.
+- CA3 : contre-épreuve refaite (`stateIn(…, emptyMap())`, non commitée) : `SavedSessionsSharedAtOpeningTest` échoue (`AssertionError`, l. 203) ; avec `shareIn` il passe.
+- CA5 : diff de `PrecalculationAfterDeleteTest` limité au KDoc de `PassDispatcher` (6 lignes de commentaire) ; `PrecalculationAfterDeleteTest` + `SavedSessionsSharedAtOpeningTest` avec `--rerun` × 30 de suite : **30/30 verts** (8 + 1 tests par exécution).
+- CA4, CA6 : aucun écran ni texte touché ; passage complet vert (voir § 108).
+- Remarque mineure non corrigée : la ligne du KDoc de `PassDispatcher` réécrite dépasse 120 colonnes (commentaire, sans effet ; spotless ne la signale pas).

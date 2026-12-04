@@ -32,3 +32,9 @@ Branche `fix/196-texte-plafond-a-pied` (depuis `integration/021-kerozen`).
 - Sur l'appareil : séance course à pied ou trail longue et intense dont la cible dépasse le plafond conseillé → l'avertissement affiche le nouveau texte.
 
 Build : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` → BUILD SUCCESSFUL.
+
+## Revue et QA (04/12/2026, branche `integration/vague5`)
+Verdict : **validé**, sans correction. Détail : `docs/tests.md` § 107.
+- Texte conforme mot pour mot ; espace insécable U+00A0 (octets `C2 A0`) avant « g/h » vérifiée dans le fichier ; espace simple avant « : » comme les 35 autres deux-points de `strings_engine.xml`.
+- Recherche « en course » dans `app/src/main` (ressources et code) : plus aucune occurrence ; la liste des autres « course » de la fiche est juste (sens « sport » ou « compétition », voulu). Seule occurrence restante dans le dépôt : un KDoc de `engine/.../HydrationParameters.kt` (« masse surtout en course »), commentaire de code, non affiché.
+- Aucun fichier de `engine/src/main` modifié par rapport à `develop` (`ENGINE_VERSION` inchangée) ; `SessionCarbsSoftCapAppTest` (variante D) et `NumberUnitSpaceGuardTest` verts dans le passage complet.
