@@ -64,6 +64,7 @@ class MethodAboutQaTest {
             CompositionLocalProvider(LocalUriHandler provides noBrowser) { FuelTheme { AboutScreen(onBack = {}) } }
         }
         listOf(
+            R.string.about_privacy_link,
             R.string.about_open_meteo_link,
             R.string.about_cc_by_link,
             R.string.about_intervals_link,
@@ -75,7 +76,7 @@ class MethodAboutQaTest {
             R.string.about_public_suffix_link
         ).forEach { composeRule.onNodeWithText(text(it)).performScrollTo().performClick() }
         composeRule.waitForIdle()
-        assertEquals(9, attempts)
+        assertEquals(10, attempts)
         // L'écran est toujours là après les échecs.
         composeRule.onNodeWithText(text(R.string.about_protobuf_notice)).performScrollTo()
     }
@@ -88,7 +89,12 @@ class MethodAboutQaTest {
                 FuelTheme { AboutScreen(onBack = {}, onOpenUrl = {}) }
             }
         }
-        listOf(R.string.about_open_meteo_link, R.string.about_intervals_link, R.string.about_mit_link).forEach {
+        listOf(
+            R.string.about_privacy_link,
+            R.string.about_open_meteo_link,
+            R.string.about_intervals_link,
+            R.string.about_mit_link
+        ).forEach {
             composeRule.onNodeWithText(text(it)).performScrollTo().assertHeightIsAtLeast(48.dp)
         }
         composeRule.onNodeWithText(text(R.string.about_protobuf_notice)).performScrollTo()
