@@ -3,6 +3,7 @@ package app.fuel.feature.history
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -29,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -252,7 +253,8 @@ private val SELECTED_OUTLINE: Dp = FuelDimens.iconStroke
  * Une question du ressenti (§2 `FeelingScale`, ticket 072), dans son bloc : titre, consigne facultative, 3 à 5 choix
  * (pictogramme **et** mot, choix unique de rôle « bouton radio », lu « Effort : Difficile »), repère du niveau choisi
  * sous les choix, puis [footer] (ancienne échelle). Choisi : conteneur tonal **et** contour de 2 dp, mot en gras ;
- * aucun choix n'est présélectionné. Les choix restent sur une rangée tant que leur plus long mot y tient, sinon deux
+ * aucun choix n'est présélectionné ; toucher le choix déjà fait le retire (action « Retirer la réponse », ticket 104).
+ * Les choix restent sur une rangée tant que leur plus long mot y tient, sinon deux
  * rangées, sinon une colonne ; au-delà de 130 % de police, une colonne d'office (aucun mot coupé, BUG-050).
  */
 @Composable
@@ -383,6 +385,7 @@ private fun FeelingChoice(
     val label = stringResource(scale.labelRes(value) ?: return)
     val iconRes = scale.iconRes(value) ?: return
     val description = stringResource(R.string.feedback_choice, stringResource(scale.shortNameRes), label)
+    val clearLabel = stringResource(R.string.feedback_choice_clear)
     val content = if (isSelected) palette.onContainerAccent else palette.onSurface
     val style = choiceLabelStyle(isSelected, stacked)
     Surface(
@@ -400,8 +403,17 @@ private fun FeelingChoice(
                     Modifier
                 }
             )
-            .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(scale, value) })
-            .semantics { contentDescription = description }
+            // Ticket 104 : la réponse choisie se retire en la touchant de nouveau ; son action le dit (« Retirer la
+            // réponse ») et l'état « sélectionné » reste annoncé. `selectable` n'accepte pas de libellé d'action.
+            .clickable(
+                role = Role.RadioButton,
+                onClickLabel = if (isSelected) clearLabel else null,
+                onClick = { onSelect(scale, value) }
+            )
+            .semantics {
+                selected = isSelected
+                contentDescription = description
+            }
     ) {
         if (stacked) {
             Row(
