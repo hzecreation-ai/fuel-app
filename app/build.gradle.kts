@@ -128,8 +128,11 @@ android {
         }
         release {
             buildConfigField("boolean", "INTERVALS_API_KEY_ENTRY", "false")
-            // R8 désactivé : son activation reste un point à trancher (docs/deploiement.md, « Versions »).
-            isMinifyEnabled = false
+            // Ticket 103 (porteur, 04/12/2026) : R8 réduit, optimise et renomme le code ; ressources inutilisées
+            // retirées. Règles : proguard-rules.pro et consumer-rules.pro des modules. mapping.txt
+            // (build/outputs/mapping/release/) sert à relire les plantages du Play Store : jamais commité.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")

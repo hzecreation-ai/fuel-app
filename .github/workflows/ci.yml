@@ -1,4 +1,4 @@
-# CI : mise en forme, Android Lint, tests unitaires et APK debug sur chaque push et pull request.
+# CI : mise en forme, Android Lint, tests unitaires, APK debug et release minifiée (R8) sur chaque push et pull request.
 # Mesures, choix de cache et gains attendus : docs/deploiement.md, section « Intégration continue ».
 name: CI
 
@@ -78,6 +78,15 @@ jobs:
 
       - name: Vérifier, tester et construire
         run: ./gradlew spotlessCheck lint test assembleDebug --stacktrace
+
+      # Ticket 103 : release minifiée par R8 (non signée) pour attraper sur chaque PR une règle manquante ou le retour
+      # en release de la saisie de clé API (-checkdiscard). Identifiant client factice, pas le plan B
+      # `intervals.disabled` : R8 doit traiter le même code que la version publiée. Étape séparée pour que
+      # l'identifiant factice n'atteigne pas les tests.
+      - name: Construire la release minifiée (contrôle R8)
+        env:
+          INTERVALS_CLIENT_ID: ci-r8-check
+        run: ./gradlew :app:assembleRelease --stacktrace
 
       - name: Sauvegarder les jars Robolectric
         if: github.event_name == 'push' && steps.robolectric-cache.outputs.cache-hit != 'true'

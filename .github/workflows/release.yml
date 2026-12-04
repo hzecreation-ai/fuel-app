@@ -139,6 +139,17 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      # Ticket 103 : table de correspondance R8 (noms d'origine des classes et méthodes renommées) de CETTE version.
+      # L'AAB la contient déjà (la Play Console s'en sert seule) ; copie gardée pour relire une trace hors Play Console
+      # (retrace). À archiver par le porteur avec l'AAB : l'artefact expire. Jamais commitée.
+      - name: Publier le mapping R8 en artefact
+        uses: actions/upload-artifact@v7
+        with:
+          name: kerozen-${{ steps.version.outputs.name }}-${{ steps.version.outputs.code }}-mapping
+          path: app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: error
+          retention-days: 90
+
       - name: Publier les rapports (lint, tests)
         if: failure()
         uses: actions/upload-artifact@v7
