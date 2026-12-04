@@ -1,6 +1,7 @@
 # ADR 004 — Intégration unique : Intervals.icu (séances planifiées), sans serveur
 
 - **Statut** : proposé (25/11/2026) — remplace la version du 24/11/2026 (« intégrations et OAuth »)
+- **Authentification** : remplacée par l'[ADR 008](008-connexion-intervals-oauth.md) (04/12/2026, ticket 054) : OAuth avec PKCE dans la version publiée, clé API en debug seulement. La requête des séances et la correspondance des champs ci-dessous restent valables.
 - **Besoins** : INT-1 (besoins v1.1), ENF-3, ENF-5, Q1. INT-2 et INT-3 sont **Won't** (décision du porteur du 25/11/2026).
 
 ## Contexte
@@ -42,5 +43,5 @@ Doc officielle lue le 25/11/2026 : spécification OpenAPI https://intervals.icu/
 ## Conséquences
 - + Aucun serveur, aucun secret d'application, aucune démarche auprès d'un tiers ; compatible ENF-3.
 - + Petit périmètre : un client, un mapper, un écran de liste.
-- − Chaque utilisateur doit créer sa clé dans Intervals.icu. La doc recommande OAuth pour les applis à plusieurs utilisateurs : acceptable en test fermé (chaque testeur utilise sa propre clé), à réexaminer avant une diffusion publique.
+- − Chaque utilisateur doit créer sa clé dans Intervals.icu. La doc recommande OAuth pour les applis à plusieurs utilisateurs : acceptable en test fermé (chaque testeur utilise sa propre clé), à réexaminer avant une diffusion publique. **Réexaminé : ADR 008 (OAuth).**
 - − Les séances sans durée ni intensité exploitables (notes, séances libres) demandent une saisie complémentaire.

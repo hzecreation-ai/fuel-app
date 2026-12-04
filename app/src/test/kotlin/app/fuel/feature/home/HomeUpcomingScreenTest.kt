@@ -296,6 +296,20 @@ class HomeUpcomingScreenTest {
         assertEquals(1, connect)
     }
 
+    /** Ticket 054 (CA10) : jeton OAuth refusé, bandeau « expirée » et « Se reconnecter » vers les Réglages. */
+    @Test
+    fun `expired oauth connection offers to reconnect`() {
+        var connect = 0
+        show(
+            UpcomingUi(available = true, connected = true, error = UpcomingError.EXPIRED),
+            HomeActions(onConnect = { connect++ })
+        )
+
+        composeRule.onNodeWithText(text(R.string.upcoming_expired)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.upcoming_reconnect)).performClick()
+        assertEquals(1, connect)
+    }
+
     @Test
     fun `service error`() {
         show(UpcomingUi(available = true, connected = true, loaded = true, error = UpcomingError.OTHER))

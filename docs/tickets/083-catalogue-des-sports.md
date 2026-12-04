@@ -96,3 +96,32 @@ Avis QA : une **ADR courte est utile mais non bloquante**. La décision dépasse
 
 ### À vérifier sur le téléphone
 Parcours « Comment tester » ci-dessus, et une mise à jour par-dessus la version installée (séances, modèles et profil existants relus à l'identique).
+
+## Recette PO (04/12/2026)
+
+Recette sur dossier (sans téléphone) : fiche, ADR 010, `engine/.../Sport.kt`, `app/.../ui/SportUi.kt`, `network/.../IntervalsSportTypes.kt`, `EngineTexts.kt`, `strings_engine.xml`, `docs/tests.md` §87.
+
+**Verdict : accepté avec réserves** (réserves non bloquantes pour le 083, à reprendre dans 084 et dans une petite fiche de texte).
+
+### Constats (justesse pour l'athlète)
+- **Aucune valeur métier changée** : `ENGINE_VERSION` reste 7, `SOURCES.md` et tables inchangés, tests moteur modifiés par le seul renommage (§87, Q-083-4). Glucides, hydratation et sodium restent calculés de la même façon pour vélo, course et trail (même matrice d'effort perçu, architecture §6.2) : rien de faux introduit pour l'athlète.
+- **Caractéristiques des trois sports justes** : puissance au vélo seulement (CAL-1) ; estimation par distance + D+ au trail seulement (CAL-2 CA2, km-effort ITRA) ; bidon au vélo, flasque à pied ; on peut manger et boire pendant l'effort dans les trois cas. Conforme à `docs/besoins.md` (personas cycliste et traileuse).
+- **Types Intervals.icu** : même table qu'avant (9 types). `EBikeRide` rangé en vélo : acceptable (avec capteur, c'est la puissance du cycliste qui compte ; sans capteur, l'effort perçu reste le bon repère). Un type non reconnu (`Swim`, `Hike`…) donne « Sport à compléter » : bon repli, l'appli n'invente pas de sport.
+- **ADR 010** : elle permet bien d'ajouter un sport proprement (une constante, puis ce que le compilateur réclame ; `when` exhaustifs dans `SportUi`, `IntervalsSportTypes`, texte « plafonné »). Les règles « une caractéristique n'entre que si une règle la lit » et « ne jamais renommer une constante » sont saines. Je la valide sur le fond métier.
+
+### Réserves
+1. **Préparation du 084 (natation) — le catalogue ne suffit pas encore** (pas un défaut du 083, à écrire dans le 084) :
+   - `container` est obligatoire (`BOTTLE` ou `FLASK`) : un nageur n'a aucun contenant pendant l'effort. Il faudra une valeur « aucun » (ou un contenant facultatif) plutôt qu'un bidon par défaut.
+   - `canFuelDuringEffort = false` doit couper **l'eau et le sodium** pendant l'effort, pas seulement les glucides, et basculer vers une prescription avant / après (repas et boisson avant, réhydratation après). Risque R5 si l'échéancier prescrivait de l'eau « pendant » une séance de natation.
+   - Sudation en eau : plus faible et mal estimée par les tables actuelles (choix du projet [INCERTAIN], à sourcer dans le 084). Ne pas réutiliser telle quelle la table de sudation terrestre.
+   - Ces trois points sont annoncés dans l'ADR (§ Conséquences, « − ») : je demande qu'ils deviennent des critères d'acceptation du 084.
+2. **Texte « plafonné » à pied (préexistant, hors 083)** : « Ta cible est ramenée à %1$s g/h, le plafond conseillé en course : en courant, ton intestin tolère moins bien de forts apports. »
+   - « en course » est ambigu pour un traileur (course = compétition ?) ; « à pied » est plus clair.
+   - Le chiffre affiché est le plafond général de la méthode sans capteur (90 g/h, `PerceivedEffortParameters`, dont le KDoc dit lui-même qu'aucun seuil propre à la course à pied n'est établi). La justification (tolérance digestive moindre en courant : Pfeiffer et al., *Med Sci Sports Exerc* 2012, 44:344-351 — consensus qualitatif) est juste, mais « le plafond conseillé en course » laisse croire à un seuil spécifique.
+   - **Proposition de fiche (texte, taille XS)** : « Ta cible est ramenée à %1$s g/h, le plafond conseillé : à pied, ton intestin tolère moins bien de forts apports. » À faire valider par le porteur.
+3. Garde-fou textuel : limites connues et documentées (nom, ordinal) ; acceptable, la revue de code reste nécessaire.
+
+### Reste au porteur (S25)
+- Parcours « Comment tester » : rien ne doit avoir changé (3 tuiles d'onboarding, modes puissance au vélo seulement, distance + D+ au trail, « bidon » / « flasque », titre « tu roules / tu cours », Ride / Run / TrailRun reconnues, Swim « à compléter »).
+- Mise à jour par-dessus la version installée : séances, modèles et profil relus à l'identique.
+- Entériner l'ADR 010 et décider de la fiche de texte (réserve 2).

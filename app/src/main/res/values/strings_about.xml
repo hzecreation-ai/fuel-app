@@ -4,11 +4,16 @@
     <!-- %1$s = version du moteur de calcul. -->
     <string name="about_engine_version" formatted="true">Moteur de calcul : version %1$s</string>
 
+    <!-- Ticket 102 : lien vers la politique de confidentialité, exigé par Google Play dans l'appli. -->
+    <string name="about_privacy_title">Confidentialité</string>
+    <string name="about_privacy">Ce que l\'appli fait de tes données est expliqué dans sa politique de confidentialité.</string>
+    <string name="about_privacy_link">Lire la politique de confidentialité</string>
+
     <string name="about_services_title">Données et services</string>
     <string name="about_open_meteo">Données météo : Open-Meteo.com, sous licence Creative Commons Attribution 4.0 International (CC BY 4.0). La prévision est demandée à Open-Meteo pour l\'heure et le lieu de départ d\'une séance.</string>
     <string name="about_open_meteo_link">Ouvrir open-meteo.com</string>
     <string name="about_cc_by_link">Lire la licence CC BY 4.0</string>
-    <string name="about_intervals">Séances planifiées : Intervals.icu, lues avec ta propre clé d\'accès. Intervals.icu, son nom et son logo appartiennent à leur éditeur. Cette appli n\'est ni affiliée à Intervals.icu ni approuvée par lui.</string>
+    <string name="about_intervals">Séances planifiées : Intervals.icu, lues depuis ton compte une fois que tu l\'as connecté, avec une autorisation de lecture de ton calendrier. Intervals.icu, son nom et son logo appartiennent à leur éditeur. Cette appli n\'est ni affiliée à Intervals.icu ni approuvée par lui.</string>
     <string name="about_intervals_link">Ouvrir intervals.icu</string>
 
     <string name="about_icons_title">Pictogrammes</string>

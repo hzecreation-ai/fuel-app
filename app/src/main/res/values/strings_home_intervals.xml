@@ -8,8 +8,8 @@
     <string name="upcoming_connect_help">pour voir tes séances planifiées</string>
     <string name="upcoming_offline_cached">Hors ligne — séances affichées : dernière mise à jour %1$s.</string>
     <string name="upcoming_offline_empty">Hors ligne — impossible de charger les séances.</string>
-    <string name="upcoming_unauthorized">Clé Intervals.icu refusée.</string>
-    <string name="upcoming_check_key">Vérifier la clé</string>
+    <string name="upcoming_unauthorized">Intervals.icu refuse l\'accès à ton compte.</string>
+    <string name="upcoming_check_key">Vérifier la connexion</string>
     <string name="upcoming_error">Intervals.icu ne répond pas.</string>
     <string name="upcoming_retry">Réessayer</string>
     <string name="upcoming_not_found">Séance introuvable, actualise.</string>

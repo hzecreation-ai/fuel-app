@@ -305,26 +305,37 @@ class ProposalPlainWaterAdviceQaTest {
         assertTrue(p.sugaryDrink() && p.outOfZone(), "conditions 1 à 4 : ${p.issues}")
         val legacy = LegacyPlanComposerTicket055()
         // BUG-176 : mesures alternées (moteur actuel, moteur d'avant) pour que les deux subissent la même charge.
-        val (now, before) = interleavedMediansMs(
+        val timings = interleavedTimings(
             { check(composer.proposePlan(items, targets, limits) is EngineResult.Success) },
             { check(legacy.proposePlan(items, targets, limits) is EngineResult.Success) }
         )
+        val now = timings.firstMedianMs
         val ci = qwOnCi()
         println(
             "Q-055-14 proposition, 40 favoris, stock, conseil évalué : médiane %.2f ms (avant 055 : %.2f ms, rapport %.2f)%s"
-                .format(now, before, now / before, if (ci) " — CI : seuil absolu non vérifié" else "")
+                .format(
+                    now,
+                    timings.secondMedianMs,
+                    timings.ratio,
+                    if (ci) " — CI : seuil absolu non vérifié" else ""
+                )
         )
         // Rapport au moteur d'avant : indépendant de la vitesse de la machine, vérifié partout (CI comprise).
+        // BUG-194 : médiane des rapports de chaque paire mesurée coup sur coup (même charge pour les deux moteurs), et
+        // non plus rapport de deux médianes prises sur toute la série, qu'une rafale de charge peut décaler.
         assertTrue(
-            now <= QW_MAX_RATIO_TO_LEGACY * before,
-            "médiane $now ms > $QW_MAX_RATIO_TO_LEGACY × moteur d'avant ($before ms)"
+            timings.ratio <= QW_MAX_RATIO_TO_LEGACY,
+            "rapport médian ${timings.ratio} > $QW_MAX_RATIO_TO_LEGACY (moteur d'avant : ${timings.secondMedianMs} ms)"
         )
         // Seuil absolu d'ENF-9 (téléphone) : vérifié en local, pas sur les machines partagées de la CI (BUG-176).
         if (!ci) assertTrue(now <= QW_REQUIREMENT_MS, "médiane $now ms > $QW_REQUIREMENT_MS ms (ENF-9)")
     }
 
-    /** Médianes de [first] et [second], mesurés en alternance après une chauffe commune. */
-    private fun interleavedMediansMs(first: () -> Unit, second: () -> Unit): Pair<Double, Double> {
+    /** Médianes des deux séries et médiane des rapports `first / second` de chaque paire (BUG-194). */
+    private class Timings(val firstMedianMs: Double, val secondMedianMs: Double, val ratio: Double)
+
+    /** [first] et [second] mesurés en alternance, paire par paire, après une chauffe commune. */
+    private fun interleavedTimings(first: () -> Unit, second: () -> Unit): Timings {
         repeat(QW_WARMUP) {
             first()
             second()
@@ -335,7 +346,8 @@ class ProposalPlainWaterAdviceQaTest {
             a += timeMs(first)
             b += timeMs(second)
         }
-        return a.sorted()[QW_RUNS / 2] to b.sorted()[QW_RUNS / 2]
+        val ratios = a.zip(b) { x, y -> x / y }
+        return Timings(a.sorted()[QW_RUNS / 2], b.sorted()[QW_RUNS / 2], ratios.sorted()[QW_RUNS / 2])
     }
 
     private fun timeMs(block: () -> Unit): Double {

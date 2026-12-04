@@ -1,6 +1,8 @@
 # Build, CI et déploiement
 
-> Document tenu par le devops. Les sections « Build release signé » et « Publication Play Console » seront complétées avec le ticket 021 (test fermé Play Store) ; comptes, clés et mots de passe restent gérés par le porteur uniquement.
+> Document tenu par le devops. Build release signé et publication : section « Publication (ticket 021) » en fin de document. Comptes, clés et mots de passe restent gérés par le porteur uniquement.
+
+L'appli s'appelle **Kerozen**, identifiant Play **`com.hze.kerozen`** (décision D4, 04/12/2026). Le package du code reste `app.fuel` (`namespace`, packages Kotlin, classes `Fuel*`) : invisible pour l'utilisateur.
 
 ## Builder et tester en local
 
@@ -9,14 +11,18 @@ Prérequis : JDK 21 (celui d'Android Studio convient : `export JAVA_HOME="/c/Pro
 ```bash
 ./gradlew spotlessCheck lint test assembleDebug   # exactement ce que lance la CI
 ./gradlew spotlessApply                           # corrige la mise en forme
-./gradlew :app:installDebug                       # installe l'APK debug sur le téléphone branché (débogage USB)
+./gradlew :app:installDebug                       # installe « Kerozen dev » (com.hze.kerozen.debug) sur le téléphone branché
+./gradlew :app:bundleRelease                      # AAB release minifié par R8 (non signé sans clé, voir « Publication »)
+INTERVALS_CLIENT_ID=essai ./gradlew :app:assembleRelease   # APK release minifié sans identifiant réel (voir « R8 »)
 ```
+
+Versions et signature se règlent par propriétés Gradle / variables d'environnement : voir « Publication (ticket 021) ». Sans aucune de ces variables, tout le build local marche comme avant.
 
 Captures d'écran des tests Robolectric (`*CaptureTest`) : désactivées par défaut, activées en définissant `FUEL_CAPTURES_DIR` (dossier de sortie des PNG).
 
 ## Intégration continue (GitHub Actions)
 
-Fichier : `.github/workflows/ci.yml`. Un seul job `build` sur `ubuntu-latest` : `./gradlew spotlessCheck lint test assembleDebug`, puis publication de l'APK debug et des rapports (lint, tests) en artefacts.
+Fichier : `.github/workflows/ci.yml`. Un seul job `build` sur `ubuntu-latest` : `./gradlew spotlessCheck lint test assembleDebug`, puis `:app:assembleRelease` (release minifiée par R8, non signée, identifiant Intervals.icu factice ; ticket 103, section « R8 »), puis publication de l'APK debug et des rapports (lint, tests) en artefacts.
 
 ### Déclenchement
 - **Pull request** : à chaque push, sauf si la PR ne touche que `docs/**` ou des fichiers `*.md`. Un nouveau push annule le run en cours de la même PR.
@@ -78,3 +84,178 @@ Couverture inchangée : toutes les tâches (`spotlessCheck lint test assembleDeb
 ### Pistes non retenues pour l'instant
 - **Découper en jobs parallèles** (vérifs statiques / tests / assemblage) : chaque job repaie la mise en place, la configuration et la compilation de `:app` ; sur un dépôt privé, cela double ou triple les minutes facturées pour un gain de temps réel incertain sur des runners 2 cœurs. À réévaluer une fois le cache en place, si le lint reste le chemin critique.
 - **Réduire le lint** (ignorer les sources de test) : écarté, ce serait réduire la couverture.
+
+## Publication (ticket 021)
+
+Principe : le dépôt **prépare** (build signé reproductible, workflow manuel, procédure) ; le **porteur exécute** toutes les étapes sensibles (compte, paiement, clé, secrets, envoi dans la Play Console). Aucun envoi automatique vers le Play Store : un éventuel envoi automatisé (API Play Developer) ne sera ajouté qu'avec l'accord explicite du porteur.
+
+### Fichiers concernés
+| Fichier | Rôle |
+|---|---|
+| `app/build.gradle.kts` | `applicationId = "com.hze.kerozen"` (debug : suffixe `.debug`, nom « Kerozen dev ») ; versions lues dans les propriétés `kerozen.versionCode` / `kerozen.versionName` ; `signingConfigs.release` créé **seulement** si les 4 valeurs de signature sont fournies (erreur claire si une partie seulement l'est) |
+| `gradle.properties` | valeurs de version du dépôt (`kerozen.versionCode`, `kerozen.versionName`) |
+| `.github/workflows/release.yml` | workflow **manuel** : vérifie, teste, construit l'AAB signé, le publie en artefact du run avec son `mapping.txt` |
+| `app/proguard-rules.pro`, `data/consumer-rules.pro`, `network/consumer-rules.pro` | règles R8 de la release (ticket 103, section « R8 ») |
+| `.gitignore` | exclut `*.jks`, `*.keystore`, `keystore.properties`, `signing.properties`, `*.p12`, `*.pem`, `.env*`, `*.aab`, `*.apk` |
+
+### Versions
+- **`versionName`** : SemVer `MAJEUR.MINEUR.CORRECTIF` (`docs/git-workflow.md`) ; versions de test `0.x.y`, MVP `1.0.0`. Un suffixe `-xxx` est accepté (ex. `0.2.0-rc.1`) mais à éviter sur le Play Store.
+- **`versionCode`** : entier qui **augmente de 1 à chaque AAB envoyé à la Play Console**, quelle que soit la piste, et n'est **jamais réutilisé** (la Play Console refuse un code déjà envoyé, même supprimé ou rejeté). Maximum 2 100 000 000. Premier envoi : `1`.
+- **Où les changer** : sur la branche `release/X.Y.Z` (ou `hotfix/X.Y.Z`), dans `gradle.properties`, commit « Version X.Y.Z (versionCode N) ». Le tag `vX.Y.Z` désigne donc exactement ce qui a été construit.
+- **Surcharge** (exception) : `-Pkerozen.versionCode=N -Pkerozen.versionName=X.Y.Z` en local, ou les entrées `version_code` / `version_name` du workflow (vides = valeurs de `gradle.properties`). Cas d'usage : renvoyer le même code avec un `versionCode` plus grand après un envoi raté. Reporter ensuite la valeur dans `gradle.properties` pour que le suivant parte du bon numéro.
+- Valeurs invalides (code non entier ou hors bornes, nom non SemVer) : le build échoue dès la configuration avec un message explicite.
+- Release minifiée par R8 (`isMinifyEnabled = true`, `isShrinkResources = true`, ticket 103) : voir « R8 : réduction du code en release ».
+
+### Signature : variables attendues
+Le build lit chaque valeur d'abord dans une variable d'environnement, sinon dans une propriété Gradle :
+
+| Variable d'environnement | Propriété Gradle (alternative locale) | Contenu |
+|---|---|---|
+| `KEROZEN_KEYSTORE_PATH` | `kerozen.signing.storeFile` | chemin du fichier `.jks` (hors dépôt) |
+| `KEROZEN_KEYSTORE_PASSWORD` | `kerozen.signing.storePassword` | mot de passe du keystore |
+| `KEROZEN_KEY_ALIAS` | `kerozen.signing.keyAlias` | alias de la clé (`kerozen-upload`) |
+| `KEROZEN_KEY_PASSWORD` | `kerozen.signing.keyPassword` | mot de passe de la clé (identique à celui du keystore pour un keystore PKCS12) |
+
+- **Aucune** valeur : `bundleRelease` produit un AAB **non signé** (inutilisable sur la Play Console, mais le build local et la CI restent verts).
+- **Toutes** les valeurs : AAB signé avec la clé d'upload.
+- **Une partie** seulement : échec immédiat, avec la liste des valeurs manquantes.
+- En local, ne jamais mettre les mots de passe dans `gradle.properties` du dépôt ni sur la ligne de commande (historique du shell) ; si besoin, `~/.gradle/gradle.properties` (hors dépôt) ou des variables d'environnement de session. Construire alors avec `./gradlew --no-configuration-cache :app:bundleRelease` : sinon le cache de configuration (activé dans le projet) conserve les mots de passe, chiffrés, dans `.gradle/configuration-cache`.
+- Vérifié le 04/12/2026 avec une clé jetable (supprimée) : sans clé, `:app:bundleRelease` réussit et produit `app/build/outputs/bundle/release/app-release.aab` **non signé** (`jarsigner -verify` : « jar is unsigned ») ; avec les 4 variables, AAB signé (« jar verified »), `applicationId` `com.hze.kerozen` et `versionName` passé en `-P` présents dans le manifeste ; une seule variable fournie ou une version invalide : échec à la configuration avec le message attendu.
+
+### Secrets GitHub attendus par `release.yml`
+Settings > Secrets and variables > Actions > **Repository secrets** :
+
+| Secret | Valeur |
+|---|---|
+| `KEROZEN_UPLOAD_KEYSTORE_BASE64` | le fichier `kerozen-upload.jks` encodé en base64, sur une seule ligne |
+| `KEROZEN_UPLOAD_KEYSTORE_PASSWORD` | mot de passe du keystore |
+| `KEROZEN_UPLOAD_KEY_ALIAS` | `kerozen-upload` |
+| `KEROZEN_UPLOAD_KEY_PASSWORD` | mot de passe de la clé (= celui du keystore en PKCS12) |
+
+Le workflow échoue avec la liste des secrets manquants s'il en manque un. Le keystore est recréé dans le dossier temporaire du runner, jamais dans le dépôt, et supprimé en fin de job ; le build signé tourne sans cache de configuration Gradle (qui garderait les mots de passe sur le disque du runner) et sans écrire dans les caches partagés.
+
+### Procédure pas à pas
+**1. Créer la clé d'upload** (porteur, une seule fois, sur son PC, **hors du dossier du dépôt**). Avec le `keytool` du JDK d'Android Studio, dans Git Bash :
+```bash
+mkdir -p ~/kerozen-signing && cd ~/kerozen-signing
+"/c/Program Files/Android/Android Studio/jbr/bin/keytool" -genkeypair -v \
+  -keystore kerozen-upload.jks -storetype PKCS12 \
+  -alias kerozen-upload -keyalg RSA -keysize 4096 -validity 10000 \
+  -dname "CN=Kerozen upload"
+```
+`keytool` demande le mot de passe (deux fois) : le choisir long, le noter dans un gestionnaire de mots de passe. Garder **deux copies** du `.jks` hors du PC (ex. clé USB + coffre chiffré). Avec Play App Signing, une clé d'upload perdue se remplace (demande au support Play), mais cela prend du temps.
+
+**2. L'encoder en base64** (une ligne, sans retour) :
+```bash
+base64 -w 0 kerozen-upload.jks > kerozen-upload.jks.b64
+```
+(PowerShell : `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\kerozen-signing\kerozen-upload.jks")) | Set-Content -NoNewline kerozen-upload.jks.b64`.)
+
+**3. Créer les 4 secrets GitHub** (tableau ci-dessus), par l'interface web (coller le contenu du `.b64`) ou avec `gh` :
+```bash
+gh secret set KEROZEN_UPLOAD_KEYSTORE_BASE64 --repo hzecreation-ai/fuel-app < kerozen-upload.jks.b64
+gh secret set KEROZEN_UPLOAD_KEYSTORE_PASSWORD --repo hzecreation-ai/fuel-app   # saisie masquée
+gh secret set KEROZEN_UPLOAD_KEY_ALIAS --repo hzecreation-ai/fuel-app --body kerozen-upload
+gh secret set KEROZEN_UPLOAD_KEY_PASSWORD --repo hzecreation-ai/fuel-app        # saisie masquée
+```
+En PowerShell, la redirection `<` n'existe pas : `gh secret set KEROZEN_UPLOAD_KEYSTORE_BASE64 --repo hzecreation-ai/fuel-app --body (Get-Content -Raw kerozen-upload.jks.b64)` (éviter le tube `|` : PowerShell 5.1 peut y ajouter un retour à la ligne CRLF, que le décodage du workflow refuserait). Si `gh` ne propose pas la saisie masquée dans le terminal, passer par l'interface web.
+
+Puis supprimer `kerozen-upload.jks.b64` (`rm kerozen-upload.jks.b64`, PowerShell : `Remove-Item kerozen-upload.jks.b64`).
+
+**4. Lancer le workflow** : GitHub > Actions > **Release** > *Run workflow* ; choisir la branche `release/X.Y.Z` (ou le tag `vX.Y.Z`) ; laisser les versions vides pour reprendre `gradle.properties`. En ligne de commande : `gh workflow run release.yml --repo hzecreation-ai/fuel-app --ref release/X.Y.Z`. Durée : ~10-15 min (mêmes vérifications que la CI, puis l'AAB).
+
+Le bouton *Run workflow* (et `gh workflow run`) n'existe que lorsque `release.yml` est présent sur la branche par défaut (`main`) : le premier lancement suit donc la première fusion d'une release dans `main` (ordre de la liste « Actions réservées au porteur »).
+
+**5. Récupérer l'AAB** : page du run > *Artifacts* > `kerozen-X.Y.Z-N-aab` (zip contenant `kerozen-X.Y.Z-N.aab`), ou `gh run download <id> --repo hzecreation-ai/fuel-app`. Conservé 30 jours. L'artefact `kerozen-X.Y.Z-N-mapping` (`mapping.txt`, 90 jours) est à **archiver avec l'AAB** (voir « R8 »). Le résumé du run affiche la version, le commit et l'empreinte **SHA-256 du certificat d'upload**.
+
+Vérification locale facultative de la signature : `jarsigner -verify kerozen-X.Y.Z-N.aab` (« jar verified »).
+
+**6. Premier envoi dans la Play Console** (porteur) :
+1. Créer l'appli (nom « Kerozen », langue par défaut français, appli gratuite).
+2. **Tester et publier > Tests > Test fermé** : créer une piste (ou utiliser « Alpha »), créer une liste de testeurs (adresses Gmail ou Google Groupe), puis *Créer une release* et déposer l'AAB.
+3. **Play App Signing** : au premier dépôt, accepter « Signature de l'appli par Google Play » (clé générée et gardée par Google). La clé `kerozen-upload` devient la **clé d'importation** ; vérifier que son empreinte SHA-256 (Intégrité de l'appli > Signature de l'appli) est celle affichée dans le résumé du run.
+4. Notes de version (FR), enregistrer, *Examiner la release*, corriger les avertissements, puis l'envoyer en examen. L'identifiant `com.hze.kerozen` est **définitivement figé** à ce premier dépôt.
+5. Les testeurs acceptent l'invitation (lien d'adhésion de la piste) puis installent depuis le Play Store.
+
+**7. Envois suivants** : `versionCode` +1 sur la branche `release/…` ou `hotfix/…`, workflow, dépôt de l'AAB dans la même piste.
+
+### Règle des 12 testeurs / 14 jours
+Pour un **compte développeur personnel créé récemment** (cas du porteur), l'accès à la production n'est possible qu'après un **test fermé avec au moins 12 testeurs inscrits (opt-in) pendant au moins 14 jours consécutifs**, puis une demande d'accès à la production dans la Play Console (questionnaire sur le test). Les testeurs doivent rester inscrits pendant les 14 jours ; prévoir une marge (15-20 personnes). Règle et seuils à revérifier au moment de la demande : https://support.google.com/googleplay/android-developer/answer/14151465
+
+### Passer de « Fuel » (`app.fuel`) à « Kerozen » (`com.hze.kerozen`) sur le téléphone
+Changer l'`applicationId` fait de Kerozen une **autre appli** pour Android : l'ancienne « Fuel » reste installée à côté, et **ses données ne passent pas** toutes seules (base, profil, produits, historique, réglages, autorisations, clé Intervals.icu). Le chemin de reprise existe (ticket 017, format `app.fuel.backup` inchangé, donc compatible) :
+
+1. Dans **Fuel** : Réglages › Mes données › **Exporter** → enregistrer `fuel-export-AAAAMMJJ.json` dans un dossier accessible (Téléchargements, Drive…). Vérifier qu'aucune séance n'est en cours.
+2. Installer **Kerozen** depuis la piste de test du Play Store (ou **Kerozen dev** par `./gradlew :app:installDebug` : même procédure, appli distincte).
+3. Dans Kerozen : faire l'accueil (profil minimal, il sera remplacé), puis Réglages › Mes données › **Importer un fichier** → choisir le fichier → confirmer le remplacement. Le message donne le nombre de produits, modèles et séances importés : comparer avec Fuel.
+4. Refaire ce qui n'est **jamais exporté** (par conception) : ressaisir la **clé Intervals.icu**, redonner les autorisations (notifications, alarmes exactes, optimisation de batterie, position si utilisée).
+5. Vérifier une séance de l'historique et la liste des produits, puis désinstaller Fuel.
+
+**Build debug et version Play côte à côte** (décision du porteur, 04/12/2026) : le build debug a l'identifiant `com.hze.kerozen.debug` (`applicationIdSuffix = ".debug"`) et s'affiche « **Kerozen dev** » (`app/src/debug/res/values/strings.xml`). Sur le téléphone, ce sont **deux applis distinctes** : deux icônes, deux jeux de **données séparés** (base, profil, réglages, clé Intervals.icu, autorisations, rappels), aucune ne met à jour l'autre ; installer l'une ne touche jamais aux données de l'autre. Pour recopier des données de l'une vers l'autre : export / import (procédure ci-dessus). `installDebug` met à jour « Kerozen dev » ; la version Play se met à jour par le Play Store.
+
+Commandes `adb` : utiliser le paquet de l'appli visée (`com.hze.kerozen.debug` ou `com.hze.kerozen`), l'activité restant `app.fuel.MainActivity` (ex. `adb shell am start -n com.hze.kerozen.debug/app.fuel.MainActivity`). `scripts/cold-start.sh` vise `com.hze.kerozen.debug` par défaut ; les protocoles du ticket 020 qui citent `app.fuel` sont à lire avec le nouveau paquet.
+
+### Actions réservées au porteur (dans l'ordre)
+Aucun agent ne les fait à sa place : ni compte, ni paiement, ni mot de passe, ni clé, ni envoi.
+1. **Compte Play Console** (en cours de création) : compte développeur **personnel**, frais d'inscription uniques (25 USD), **vérification d'identité** (pièce d'identité, adresse), vérification du téléphone et de l'accès à un appareil Android (appli Play Console).
+2. **Clé d'upload** : la créer (étape 1), la sauvegarder (deux copies hors PC), noter le mot de passe.
+3. **Secrets GitHub** : les 4 secrets (étapes 2-3), puis supprimer le fichier base64.
+4. **Accord de publication** : choisir la version, fusionner `release/X.Y.Z` dans `main` et taguer (tech lead, après accord), lancer le workflow Release (étape 4).
+5. **Créer l'appli** dans la Play Console et la **fiche du store** : nom « Kerozen », description courte et longue, icône 512 × 512, image de présentation 1024 × 500, au moins 2 captures d'écran, catégorie (Santé et remise en forme), e-mail de contact.
+6. **Politique de confidentialité** publiée à une URL publique (données locales ; seuls appels sortants : Open-Meteo avec position arrondie, Intervals.icu avec la clé de l'utilisateur ; suppression totale dans Réglages) et renseignée dans la Play Console.
+7. **Contenu de l'appli** (Règles > Contenu de l'appli) :
+   - **Sécurité des données** : position approximative collectée, éphémère, facultative, pour la météo, non partagée (voir la note du ticket 011 dans la fiche 021) ; aucune autre donnée collectée ; chiffrement en transit (HTTPS) ; suppression possible dans l'appli.
+   - **Service de premier plan** : déclarer le type `specialUse` (rappels de ravitaillement pendant la séance, chrono et prochaine prise écran éteint), avec une **vidéo** (lien YouTube non répertorié, par ex.) montrant le démarrage d'une séance, la notification persistante et un rappel.
+   - **Alarmes exactes** (`SCHEDULE_EXACT_ALARM`) : justifier l'usage (rappels de prise à l'heure prévue, autorisation demandée à l'utilisateur) si la Play Console le demande.
+   - **Classification du contenu** (questionnaire IARC).
+   - **Public cible** : adultes (18 ans et plus) uniquement ; appli non destinée aux enfants.
+   - Annonces : « pas de publicité » ; accès à l'appli : pas de connexion requise (préciser que la clé Intervals.icu est facultative).
+8. **Logo Intervals.icu** : vérifier ses conditions d'utilisation avant la publication (note héritée du 28/11/2026).
+9. **Test fermé** : liste de testeurs, dépôt de l'AAB (étape 6), acceptation de Play App Signing, envoi en examen.
+10. **Production** (plus tard) : après 12 testeurs × 14 jours, demande d'accès à la production, puis release de production, avec l'accord du porteur à chaque étape.
+
+### R8 : réduction du code en release (ticket 103)
+Décision du porteur (04/12/2026). En **release seulement** (le debug n'est pas minifié) : R8 retire le code et les ressources inutilisés, optimise, et renomme classes et méthodes.
+
+**Effet mesuré** (04/12/2026, versionCode 1) :
+
+| | Sans R8 | Avec R8 |
+|---|---|---|
+| APK release (non signé) | 39,6 Mo (4 fichiers dex, 35,7 Mo) | 7,7 Mo (1 dex, 4,8 Mo) |
+| AAB release | 15,0 Mo | 9,3 Mo, dont la table de correspondance `proguard.map` (64 Mo décompressée) |
+
+L'AAB embarque la table de correspondance (`BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map`) : la Play Console s'en sert seule pour rendre lisibles les plantages. Ce que téléchargent les testeurs suit la taille de l'APK, pas celle de l'AAB.
+
+**Règles** (`app/proguard-rules.pro`, chacune commentée) :
+- aucune règle « keep » globale : Room, kotlinx.serialization, Ktor, OkHttp, DataStore, Tink, Navigation et Compose apportent leurs propres règles (liste complète : `app/build/outputs/mapping/release/configuration.txt`) ;
+- **enums passés en argument d'une route typée** (`Routes.kt`) : Navigation les retrouve par `Class.forName`, leur nom doit être gardé (`ProductType`, `Sport`). **Toute nouvelle route qui prend un enum doit ajouter son enum ici**, sinon la release plante dès l'accueil (constaté sur émulateur avant la règle). Garde-fou : le test JVM `RouteEnumKeepRulesTest` (`app/src/test/.../navigation/`, lancé par `testDebugUnitTest` et la CI) échoue si un enum des routes n'a pas sa règle ;
+- numéros de ligne gardés (traces lisibles une fois retraduites) ;
+- `-checkdiscard` sur la saisie de clé API Intervals.icu (`DevKeySection`, `saveAndTest`) : si elle redevenait atteignable en release, le build release échoue (ADR 008 § 5) ; **limite** : ne voit pas une méthode atteignable mais inlinée par R8 (BUG-195, ouvert) ;
+- `data/consumer-rules.pro`, `network/consumer-rules.pro` : volontairement sans règle (un commentaire dit pourquoi).
+
+**Fichiers produits** (`app/build/outputs/mapping/release/`, jamais commités : `build/` est ignoré) : `mapping.txt` (noms d'origine), `usage.txt` (code retiré), `seeds.txt` (code gardé par une règle), `configuration.txt` (toutes les règles appliquées), `resources.txt` (ressources retirées).
+
+**Lire une trace de plantage hors Play Console** (trace envoyée par un testeur, logcat) : prendre le `mapping.txt` **de la même version** (artefact `kerozen-X.Y.Z-N-mapping` du run Release, ou `proguard.map` extrait de l'AAB), puis :
+```bash
+"$LOCALAPPDATA/Android/Sdk/cmdline-tools/latest/bin/retrace.bat" mapping.txt trace.txt   # Windows (Git Bash)
+```
+(Linux/macOS : `$ANDROID_HOME/cmdline-tools/latest/bin/retrace`.)
+L'artefact du run expire après 90 jours : le porteur archive le `mapping.txt` avec l'AAB de chaque version envoyée.
+
+**Essayer la release minifiée sans clé d'upload** (émulateur, Git Bash) :
+```bash
+INTERVALS_CLIENT_ID=essai ./gradlew :app:assembleRelease
+BT="$LOCALAPPDATA/Android/Sdk/build-tools/36.1.0"; OUT=app/build/outputs/apk/release
+"$BT/zipalign" -f -p 4 $OUT/app-release-unsigned.apk $OUT/aligned.apk
+"$BT/apksigner.bat" sign --ks ~/.android/debug.keystore --ks-pass pass:android --ks-key-alias androiddebugkey \
+  --key-pass pass:android --out $OUT/kerozen-release-essai.apk $OUT/aligned.apk
+adb install -r $OUT/kerozen-release-essai.apk
+```
+La clé de debug locale d'Android Studio (mot de passe public `android`) suffit pour un essai. L'APK obtenu a l'identifiant `com.hze.kerozen` : **ne pas l'installer sur un téléphone où la version du Play Store est présente** (signatures différentes : l'installation échoue, et désinstaller la version Play efface ses données). Avec l'identifiant factice, la connexion Intervals.icu échoue dans le navigateur : c'est attendu. Le plan B `-Pintervals.disabled=true` construit aussi, mais R8 y retire tout Intervals.icu : il ne vérifie donc pas le même code que la version publiée.
+
+**CI** : l'étape « Construire la release minifiée (contrôle R8) » de `ci.yml` construit `:app:assembleRelease` sur chaque PR (identifiant factice `ci-r8-check`, pas le plan B, pour que R8 traite le code publié). Elle attrape une erreur de règle à la construction et le retour de la saisie de clé API (`-checkdiscard`), **pas** un plantage à l'exécution (l'enum d'une nouvelle route, par exemple) : celui-ci ne se voit qu'en lançant l'APK. Coût mesuré en local : R8 seul ~38 s sur 24 cœurs ; sur un runner GitHub (2 à 4 cœurs), estimation **+3 à 5 min** par run (compilation release des modules, puis R8), à confirmer sur les premiers runs.
+
+### Points à trancher
+- ~~**R8 (`isMinifyEnabled`)**~~ : **tranché** par le porteur le 04/12/2026, activé au ticket 103 (section « R8 »).
+- **Coût de la release minifiée en CI** (ticket 103, CA8) : si les +3 à 5 min par PR pèsent sur le quota d'Actions, la limiter aux push sur `develop`/`main` (condition `if: github.event_name == 'push'` sur l'étape).
+- ~~`applicationIdSuffix` pour le debug~~ : **tranché** par le porteur le 04/12/2026, appliqué (voir « Build debug et version Play côte à côte »).

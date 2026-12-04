@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ticket 054 : connexion à Intervals.icu gérée par l'appli (OAuth, ADR 008). Tutoiement. -->
+<resources>
+    <!-- Accueil et Nouvelle séance : jeton refusé (CA10). -->
+    <string name="upcoming_expired">Connexion à Intervals.icu expirée.</string>
+    <string name="upcoming_reconnect">Se reconnecter</string>
+
+    <!-- Réglages › Intervals.icu -->
+    <string name="intervals_oauth_intro">Connecte ton compte Intervals.icu pour choisir une séance planifiée des 7 prochains jours dans l\'écran Nouvelle séance. La durée, l\'intensité et l\'heure de départ sont alors pré-remplies. Kerozen lit seulement ton calendrier : il ne modifie rien dans Intervals.icu.</string>
+    <string name="intervals_oauth_connect">Se connecter à Intervals.icu</string>
+    <string name="intervals_oauth_reconnect">Se reconnecter</string>
+    <string name="intervals_oauth_connect_help">La page de connexion d\'Intervals.icu s\'ouvre dans ton navigateur. Tu n\'as ni identifiant ni clé à recopier.</string>
+    <string name="intervals_oauth_not_configured">Connexion Intervals.icu non configurée dans cette version.</string>
+    <string name="intervals_oauth_connected_named">Connecté à Intervals.icu (%1$s).</string>
+    <string name="intervals_oauth_connected">Connecté à Intervals.icu.</string>
+    <string name="intervals_oauth_expired">Connexion à Intervals.icu expirée : reconnecte-toi pour retrouver tes séances planifiées. La saisie manuelle reste possible.</string>
+    <string name="intervals_oauth_pill_expired">Expirée</string>
+    <string name="intervals_oauth_waiting">Connexion en cours… Termine la connexion dans ton navigateur.</string>
+    <string name="intervals_oauth_exchanging">Connexion en cours…</string>
+    <string name="intervals_oauth_success">Connexion réussie.</string>
+    <string name="intervals_oauth_cancelled">Connexion annulée.</string>
+    <string name="intervals_oauth_failed">Connexion échouée, réessaie.</string>
+    <string name="intervals_oauth_insufficient">Autorisation insuffisante : Kerozen a besoin de lire ton calendrier Intervals.icu. Réessaie en laissant cet accès coché.</string>
+    <string name="intervals_oauth_save_failed">Impossible d\'enregistrer la connexion (coffre du téléphone indisponible). Réessaie plus tard.</string>
+    <string name="intervals_oauth_no_browser">Aucun navigateur pour te connecter. Installe ou active un navigateur, puis réessaie.</string>
+    <string name="intervals_oauth_key_removed">La clé API n\'est plus utilisée dans cette version : elle a été effacée de ce téléphone. Connecte-toi à Intervals.icu.</string>
+    <string name="intervals_oauth_reset">Le coffre à secrets de ce téléphone était illisible (restauration, changement de verrouillage…) : il a été réinitialisé. Reconnecte-toi à Intervals.icu.</string>
+    <string name="intervals_oauth_disconnect_text">Kerozen n\'aura plus accès à ton calendrier Intervals.icu depuis ce téléphone. Les séances déjà enregistrées sont conservées.</string>
+    <string name="intervals_oauth_disconnected">Déconnecté d\'Intervals.icu.</string>
+    <string name="intervals_oauth_revoke_failed">Déconnecté sur ce téléphone, mais Intervals.icu n\'a pas pu être prévenu. Tu peux aussi retirer Kerozen dans Intervals.icu › Réglages › Apps.</string>
+    <string name="intervals_oauth_privacy">La connexion est chiffrée sur ce téléphone (Android Keystore). Elle n\'est ni sauvegardée, ni exportée, et n\'est envoyée qu\'à Intervals.icu.</string>
+
+    <!-- Clé API, builds de développement seulement (ADR 008 § 5, CA14). -->
+    <string name="intervals_dev_key_title">Clé API (développement)</string>
+    <string name="intervals_dev_key_show">Afficher la saisie de la clé API</string>
+    <string name="intervals_dev_key_hide">Masquer la saisie de la clé API</string>
+    <string name="intervals_dev_key_warning">La clé donne un accès complet à ton compte Intervals.icu. Réservé aux essais de développement.</string>
+</resources>

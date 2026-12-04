@@ -3683,3 +3683,179 @@ Déplacement sans changement visible (branche locale `feature/101-dette-du-094`,
 
 ### 99.2 Non vérifié (téléphone)
 - Aucun changement attendu. Contrôle rapide : démarrage et onglets, « + » (séance, produit), fermeture des parcours, démarrage d'une séance puis rotation, replanification avec les trois erreurs, choix d'une séance Intervals.icu.
+## 100. Nom Kerozen, signature release, versions et workflow manuel (021, partie technique) — revue et QA
+
+Branche locale `feature/021-release-kerozen` (439f687, contre `origin/docs/021-nom-kerozen`). Clé jetable générée dans le scratchpad de la session (hors dépôt), supprimée après les essais.
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-021-1 | Nom visible : `app_name` « Kerozen » (lanceur via `android:label`, À propos via `stringResource`) ; libellé de l'appli, `packageName` et `BuildConfig.APPLICATION_ID` sous Robolectric (debug : « Kerozen dev », `com.hze.kerozen.debug` ; release : « Kerozen », `com.hze.kerozen`) ; package du code `app.fuel` | `KerozenNameQaTest` (2, debug ; le projet n'a pas de tests unitaires release : release vérifiée par l'AAB et ses ressources fusionnées), `aapt2 dump badging` de l'APK debug (`com.hze.kerozen.debug`, « Kerozen dev »), lecture | OK |
+| Q-021-2 | Aucun « Fuel » visible restant : `grep -w Fuel` dans `app/src/main/res` (hors `Theme.Fuel`, invisible) et dans les chaînes Kotlin (seuls des tags de log) ; canaux de notification et titres lus dans les ressources ; aucun User-Agent défini | grep | OK |
+| Q-021-3 | Nom de fichier d'export proposé `kerozen-export-AAAAMMJJ.json` | `DataSettingsViewModelTest` | OK |
+| Q-021-4 | Stockage et format inchangés : `fuel.db`, DataStore `profile` et `secret_store`, alias `fuel_secret_master_key`, `app.fuel.backup` ; module `:data` non touché par le diff ; un vrai export de « Fuel » (ressource 017) est accepté par l'appli renommée | `KerozenRenameQaTest` (2), `git diff --stat` | OK |
+| Q-021-5 | Code qui dépend de l'identifiant : tous les intents de réglages utilisent `context.packageName` ; aucun `authorities` ni identifiant `app.fuel` en dur dans le manifeste ; actions internes des rappels (`app.fuel.reminders.action.*`) en intents explicites | grep | OK |
+| Q-021-6 | Build local sans clé : suite complète verte ; `:app:bundleRelease` réussit, AAB non signé (`jarsigner -verify` : « jar is unsigned ») | Gradle, jarsigner | OK |
+| Q-021-7 | Signature partielle (une variable d'environnement, ou une propriété `kerozen.signing.*`) : échec à la configuration, message listant les valeurs manquantes ; valeur blanche seule = ignorée (build non signé) | Gradle | OK |
+| Q-021-8 | Versions invalides (`versionCode` 0, 2100000001 ; `versionName` 1.0) : échec à la configuration avec message clair | Gradle | OK |
+| Q-021-9 | Build signé avec clé jetable PKCS12 et `-Pkerozen.versionCode=7 -Pkerozen.versionName=0.2.0` : « jar verified », empreinte SHA-256 du certificat de l'AAB = celle du keystore, manifeste fusionné `package="com.hze.kerozen"`, `versionCode="7"`, `versionName="0.2.0"` | Gradle, jarsigner, keytool | OK |
+| Q-021-10 | Étape de validation des entrées du workflow rejouée en bash : vide → `gradle.properties` ; refusés : `0`, `01`, `2100000001`, 11 chiffres, `1;rm`, saut de ligne, espace initial, `1.0`, `1.0.0;x`, `$(id)`, `v1.0.0` ; acceptés : `7`, `2100000000`, `0.2.0`, `0.2.0-rc.1` | bash | OK |
+| Q-021-11 | `release.yml` relu ligne à ligne : `workflow_dispatch` seul, `permissions: contents: read`, concurrence sans annulation, entrées passées par `env` (pas d'injection), cache Gradle en lecture seule, pas de cache de configuration, aucun `echo`/`set -x` de secret, keystore dans `$RUNNER_TEMP` en `umask 077` et supprimé en `if: always()`, contrôle « jar verified » (et non le code retour), artefact 30 jours, aucun envoi Play | lecture | OK (remarques 100.1) |
+| Q-021-12 | Base64 sous PowerShell 5.1 (`[Convert]::ToBase64String` + `Set-Content -NoNewline`) : fichier sans retour à la ligne, identique octet pour octet à `base64 -w 0`, décodé à l'identique par `base64 --decode` | PowerShell, bash | OK |
+| Q-021-13 | `.gitignore` : `*.jks`, `*.keystore`, `*.p12`, `*.pem`, `keystore.properties`, `*.aab`, `*.apk` ; aucun secret ni keystore dans le diff | lecture, git | OK |
+| Q-021-14 | Décision du porteur (04/12/2026), appliquée par la QA : debug `applicationIdSuffix = ".debug"` et `app_name` « Kerozen dev » (`app/src/debug/res/values/strings.xml`) ; manifeste fusionné debug `com.hze.kerozen.debug`, release inchangé `com.hze.kerozen` ; rien ne dépend de l'identifiant en dur (pas de FileProvider ni de `manifestPlaceholders`, intents en `packageName`, actions des rappels en intents explicites, aucun test ne fige l'ancien identifiant) ; `scripts/cold-start.sh` visait encore `app.fuel` par défaut : corrigé en `com.hze.kerozen.debug` | Gradle, grep, `KerozenNameQaTest` | OK |
+
+### 100.1 Remarques (non bloquantes)
+- Corrigé par la QA dans `docs/deploiement.md` : variante PowerShell de `gh secret set` (la redirection `<` n'y existe pas ; `--body (Get-Content -Raw …)`), suppression du `.b64` en PowerShell, et rappel que *Run workflow* n'apparaît qu'une fois `release.yml` sur `main`.
+- Le workflow peut être lancé sur n'importe quelle branche (dont une branche non relue) : la procédure dit `release/X.Y.Z` ou le tag. Un garde (refus hors `release/*`, `hotfix/*`, `v*`) ou un *environment* GitHub protégé serait un durcissement possible, au choix du porteur.
+- Décodage du keystore : un secret collé avec un retour chariot (`\r`) ferait échouer `base64 --decode` (« invalid input ») ; l'échec est visible, mais un `tr -d '\r\n '` avant le décodage le rendrait tolérant.
+- Valeur de signature blanche ignorée sans message : sans effet en CI (le workflow vérifie les 4 secrets), à savoir en local.
+
+### 100.2 Non vérifié
+- Le workflow lui-même (sans les secrets du porteur, et il ne peut être lancé qu'une fois sur `main`) : syntaxe des actions, `sdkmanager`, décodage, durée, nom et contenu de l'artefact, résumé du run. L'étape de validation a été rejouée en local ; les autres étapes sont reprises de la CI (mêmes versions d'actions).
+- La saisie masquée de `gh secret set` dans Git Bash (mintty) ; l'interface web reste l'alternative documentée.
+- Play Console : acceptation de l'AAB, Play App Signing, comparaison de l'empreinte (actions du porteur).
+- Téléphone : installation de « Kerozen dev » à côté de « Fuel » (et plus tard de « Kerozen » du Play Store), noms sous les icônes, données séparées, notifications, reprise des données par export / import (procédure de `docs/deploiement.md`).
+
+## 101. Lien vers la politique de confidentialité dans « À propos » (102) — revue et QA
+
+Branche locale `feature/102-lien-confidentialite` (ee0bfd0, contre `origin/integration/021-kerozen`).
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-102-1 | CA1 : section « Confidentialité » + lien « Lire la politique de confidentialité », même `LinkRow` et même ouverture (`UriHandler`, `runCatching`) que les autres liens ; clic → `https://sites.google.com/view/kerozen-confidentialite` | `AboutPrivacyTest`, `AboutMethodScreensTest` (10 liens) | OK |
+| Q-102-2 | CA1 sans navigateur : `ActivityNotFoundException` avalée comme pour les 9 autres liens, écran toujours affiché | `MethodAboutQaTest` (10 tentatives) | OK |
+| Q-102-3 | CA2 : URL écrite une seule fois (`PRIVACY_POLICY_URL`, `AboutScreen.kt`), https, égale à l'adresse publiée (fiche 021, politique) | `AboutPrivacyTest`, grep | OK |
+| Q-102-4 | CA3 : `about_intervals` sans « clé », parle du compte connecté et d'une autorisation de **lecture du calendrier** (ADR 008 : `CALENDAR:READ` seul ; politique §b : « lire ton calendrier, et rien d'autre ») ; phrases marque / non-affiliation identiques | `AboutPrivacyTest`, lecture ADR 008 et politique | OK (exact pour la version publiée ; en debug le mode clé API reste possible, cf. décision du porteur) |
+| Q-102-5 | CA4 : tutoiement des nouvelles chaînes (test anti-vouvoiement) ; cible ≥ 48 dp à 100 % et 200 % | `AboutMethodScreensTest`, `MethodAboutQaTest`, `AboutPrivacyTest` | OK |
+| Q-102-6 | CA4 : police 200 % sur 360 dp, clair : libellé sur deux lignes, aucun mot coupé ni texte rogné | capture du développeur `102-a-propos-confidentialite-200.png` (relue) | OK |
+| Q-102-7 | Police 200 % sur 360 dp, **sombre** : titre, phrase et lien affichés, lien ≥ 48 dp | `AboutPrivacyQaTest` (ajouté) | OK |
+| Q-102-8 | Contrastes AA clair et sombre : lien et chevron `accentText` sur `surfaceContainer` (fond du bloc) ≥ 4,5 ; texte `onSurface` ≥ 4,5 | `AboutPrivacyQaTest` (ajouté), `ThemeContrastTest` | OK |
+| Q-102-9 | Place : section entre l'avertissement santé et « Données et services » (décision du chef de projet) | `AboutPrivacyQaTest` (ajouté) | OK |
+| Q-102-10 | Garde-fou 061 : aucune valeur visuelle en dur (composants et `FuelDimens` existants) ; périmètre : 2 fichiers de prod, tests, fiche | lecture du diff | OK |
+
+### 101.1 Remarques
+- BUG-193 (mineure) : d'autres textes parlent encore de « clé Intervals.icu » (Mes données, bandeau de l'accueil) ; à couvrir avec le 054 avant la version publiée.
+- `about_intervals` décrit l'OAuth : le 102 et le 054 doivent partir ensemble dans la version publiée (hypothèse du développeur, confirmée).
+
+### 101.2 Non vérifié
+- Téléphone : ouverture réelle de la page Google Sites dans le navigateur, rendu sombre à l'œil en plein soleil.
+
+## 102. Connexion à Intervals.icu par OAuth, PKCE, client public (054) et textes « clé » (BUG-193) — revue et QA
+
+Branche `feature/054-oauth-intervals` (fea5be4), fusionnée avec `origin/integration/021-kerozen` (ticket 102, sans conflit), puis correction de revue 0607a51. Développement **avant le lot 0** : tout le flux est testé sur faux serveur (`MockEngine`), identifiant client inventé ; `local.properties` du poste sans `intervals.clientId` (bouton désactivé en debug).
+
+### 102.1 Plan et résultats
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-054-1 | CA1 : `BuildConfig.INTERVALS_CLIENT_ID` lu dans `intervals.clientId` ou `INTERVALS_CLIENT_ID`, caractères contrôlés ; release sans identifiant → échec clair ; `-Pintervals.disabled=true` → passe (Intervals.icu masqué) ; identifiant avec `"` → refus à la configuration | `checkIntervalsReleaseConfig` lancé à la main dans les 4 cas | OK |
+| Q-054-2 | CA1 : adresse de retour `${applicationId}:/oauth/intervals` (manifeste et `BuildConfig`) ; debug sans identifiant : bouton désactivé + « non configurée » | `IntervalsRedirectActivityTest`, `IntervalsOAuthScreenTest`, capture `054-sans-identifiant-*` | OK |
+| Q-054-3 | CA1/CA3/CA7 : aucun `client_secret` dans le code livré de `:app`, `:network`, `:data` ni dans l'URL ou le formulaire | `IntervalsOAuthQaTest` (network, ajouté), `IntervalsOAuthClientTest`, `IntervalsAuthorizerQaTest` (ajouté) | OK |
+| Q-054-4 | CA2 : 32 octets `SecureRandom`, base64url 43 caractères, S256, vecteur RFC 7636 annexe B ; `state` comparé en temps constant | `PkceTest` | OK |
+| Q-054-5 | CA2/CA7 : le `code_verifier` envoyé à l'échange donne exactement le `code_challenge` de l'URL ; `state` ≠ vérificateur | `IntervalsAuthorizerQaTest` (ajouté) | OK |
+| Q-054-6 | CA3 : URL d'autorisation complète, encodée, `scope=CALENDAR:READ` seul, `response_type` retirable | `IntervalsOAuthClientTest` | OK |
+| Q-054-7 | CA4 : Auth Tab → Custom Tab → navigateur → aucun (message) derrière `BrowserProbe` ; aucune WebView dans `app/src/main` | `IntervalsOAuthScreenTest` | OK |
+| Q-054-8 | CA5 : deux chemins de retour → `IntervalsAuthorizer.complete` ; intent vidé, `MainActivity` ramenée, activité terminée ; reprise après mort du processus | `IntervalsRedirectActivityTest`, `IntervalsAuthorizerTest` | OK |
+| Q-054-9 | CA5/CA6 : adresse de retour **exacte** seulement (forme `://`, chemin prolongé ou d'une autre casse, schéma `.debug` sur la release, https refusés) ; casse du schéma ignorée ; valeurs répétées → la première ; encodage cassé → ignoré sans exception | `IntervalsOAuthQaTest` (network, ajouté) | OK |
+| Q-054-10 | CA6 : `state` absent / inconnu / consommé / autre adresse, > 10 min, `access_denied`, autre erreur, `code` absent, 400, hors ligne : rien d'enregistré, ancienne connexion intacte ; onglet fermé puis retour tardif → connecté ; double retour → un seul échange | `IntervalsAuthorizerTest` | OK |
+| Q-054-11 | CA6 : `access_denied` avec un `state` faux → « échec » (le `state` est contrôlé avant l'erreur) ; retour sans tentative en attente ; horloge recalée de plus d'une minute ; tentative remplacée par une nouvelle ; adresse de 100 000 caractères ou illisible | `IntervalsAuthorizerQaTest` (ajouté) | OK |
+| Q-054-12 | CA7 : corps exact du formulaire, réponses valide / incomplète / 400 / illisible / hors ligne / délai ; droit insuffisant → jeton révoqué, rien d'enregistré | `IntervalsOAuthClientTest`, `IntervalsAuthorizerTest` | OK |
+| Q-054-13 | CA7 cas limites : jeton de 512 caractères accepté, 513 et 7 refusés, jeton avec espace refusé ; nom de 5 000 caractères coupé à 200, nom blanc ignoré ; champs `null` → réponse invalide sans plantage ; `CALENDAR:WRITE` inclut la lecture, `CALENDAR` seul ou `CALENDAR:READX` non | `IntervalsOAuthQaTest` (network, ajouté) | OK |
+| Q-054-14 | CA8 : une seule écriture du coffre (`putAll`), un seul mode ; `toString` masqués ; recherche brute du jeton, du nom, du vérificateur et du `state` sur le disque ; export sans jeton ; règles de sauvegarde (coffre exclu) ; après succès, le coffre ne garde ni code ni `state` | `IntervalsAccountOAuthTest`, `DataManagementTest`, `SecretBackupRulesQaTest`, `IntervalsAuthorizerQaTest` (ajouté) | OK |
+| Q-054-15 | CA9 : Bearer + athlète `0`, mêmes résultats qu'avec la clé (accueil, Nouvelle séance, pré-calcul passent par la même source) | `IntervalsOAuthSourceTest`, `IntervalsOAuthClientTest` | OK |
+| Q-054-16 | CA10 : 401 ou 403 en OAuth → plus aucun appel (un seul appel testé) jusqu'à reconnexion ou test réussi ; bandeau « Connexion à Intervals.icu expirée » + « Se reconnecter » (accueil, et Nouvelle séance par le même `UpcomingStates`), pastille « Expirée » dans les Réglages | `IntervalsOAuthSourceTest`, `HomeUpcomingScreenTest`, `IntervalsSettingsOAuthTest`, `IntervalsOAuthScreenTest`, lecture (`IntervalsSection` → `UpcomingStates`) | OK |
+| Q-054-17 | CA11 : confirmation, `DELETE /api/v1/disconnect-app` Bearer, borné (5 s ; 50 ms en test), effacement même hors ligne, caches vidés, texte « Intervals.icu › Réglages › Apps » | `IntervalsAuthorizerTest`, `IntervalsSettingsOAuthTest`, `IntervalsOAuthScreenTest` | OK |
+| Q-054-18 | CA12 : « Supprimer toutes mes données » tente la révocation puis efface, jamais bloqué hors ligne | `DataManagementTest`, `IntervalsAuthorizerTest` | OK |
+| Q-054-19 | CA13 : nouveau jeton enregistré seulement après échange réussi ; ancien révoqué ou non selon `revokePreviousOnReconnect` (lot 0) | `IntervalsAuthorizerTest` | OK (branche à fixer au lot 0) |
+| Q-054-20 | CA14 : release → aucune saisie de clé, clé du coffre effacée avec invitation ; debug → « Clé API (développement) » repliée + avertissement d'accès complet ; un seul mode | `IntervalsAccountOAuthTest`, `IntervalsSettingsOAuthTest`, `IntervalsOAuthScreenTest`, capture `054-cle-retiree-*` | OK |
+| Q-054-21 | CA15 : `appScope` + `CoroutineName` `intervals-oauth-exchange` / `intervals-revoke`, `runSuspendCatching`, « Impossible d'enregistrer la connexion » ; `BackgroundScopeGuardTest`, `PackageDependencyGuardTest`, `TestClockGuardTest`, `ProductionClockGuardTest`, `SportCatalogGuardTest`, `NumberUnitSpaceGuardTest` verts ; aucune valeur visuelle en dur | suite complète, lecture, grep | OK |
+| Q-054-22 | CA16 (ticket 102) : `about_intervals` après fusion parle du compte connecté et d'une autorisation de lecture du calendrier, sans « clé » : cohérent avec l'OAuth ; logo gardé | `AboutPrivacyTest`, test anti-« clé » du développeur | OK, avec réserve : la phrase exacte du CA16 (« Kerozen est une appli indépendante… marque d'Intervals.icu LTD. ») n'y est pas, la non-affiliation est dite autrement |
+| Q-054-23 | CA17 : tutoiement (anti-vouvoiement), cibles ≥ 48 dp, libellés ; captures clair / sombre / 200 % sur 360 dp : non connecté, sans identifiant, en cours, connecté, expirée, échec, clé retirée — aucun texte coupé, boutons pleine largeur, contrastes lisibles (pastilles et bandeaux du design system, `ThemeContrastTest`) | `IntervalsOAuthScreenTest`, `IntervalsOAuthCaptureTest`, relecture des 28 captures `docs/captures/054-*` | OK |
+| Q-054-24 | BUG-193 : `data_export_text`, `data_import_text`, `data_wipe_text`, `data_wipe_first_text`, `upcoming_unauthorized`, `upcoming_check_key` parlent de la connexion ; « clé » refusé hors des textes du mode clé API | `IntervalsOAuthScreenTest` (`the word key only appears in key mode texts`) | OK |
+| Q-054-25 | CA18 : essai du porteur sur le S25 (Chrome Auth Tab, autre navigateur, refus, onglet fermé, déconnexion) | — | **Non fait** (après le lot 0) |
+
+### 102.2 Remarques de revue
+- Correction faite (0607a51) : la sonde du navigateur était recréée à chaque recomposition (paramètre par défaut), ce qui recréait le lanceur ; elle est désormais mémorisée.
+- L'activité de retour est exportée (nécessaire) : une autre appli peut lui envoyer une fausse adresse. Sans le bon `state` (43 caractères aléatoires) rien n'est enregistré, mais la tentative en cours est consommée (ADR 008 § 1.5 : « effacée dès le premier retour ») : l'athlète doit relancer la connexion. Accepté par l'ADR ; à revoir seulement si le cas se présente.
+- Le code de la saisie de clé reste compilé dans la release (désactivé par `BuildConfig.INTERVALS_API_KEY_ENTRY = false`, R8 non activé) : conforme au CA14 (aucune saisie), pas d'absence physique du code.
+- `.github/workflows/release.yml` ne transmet pas encore `INTERVALS_CLIENT_ID` : le build de publication échouera (voulu) tant que le devops ne l'a pas ajouté.
+
+### 102.3 Non vérifié
+- Lot 0 (L0-1 à L0-3) et CA18 : flux réel avec Intervals.icu (schéma privé accepté, paramètres de l'échange, portée de `disconnect-app`, durée de vie du jeton, second compte).
+- Retour réel par l'intent sur téléphone (tâche du navigateur, `CLEAR_TOP` vers `MainActivity`) : Robolectric seulement.
+
+## 103. R8 sur la version publiée (103) — revue et QA
+
+Branche `build/103-r8` (43c3a29), revue et QA le 04/12/2026. Release construite par la QA : `INTERVALS_CLIENT_ID=fake-qa103 ./gradlew :app:assembleRelease` puis `:app:bundleRelease` seul (comme `release.yml`). Pas d'émulateur ni d'appareil branché pendant la QA : l'essai sur émulateur est celui du devops (fiche 103), l'essai sur le S25 reste au porteur (CA6).
+
+### 103.1 Plan et résultats
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-103-1 | CA1 : release `isMinifyEnabled = true`, `isShrinkResources = true` ; debug inchangé | lecture de `app/build.gradle.kts` ; `minifyReleaseWithR8` présent, aucun équivalent en debug | OK |
+| Q-103-2 | CA2 : pas de `-dontobfuscate`, pas de `-keep class app.fuel.** { *; }` ; règles commentées ; `data` / `network` sans règle (commentaire) | lecture ; `configuration.txt` : règles des bibliothèques (Room, kotlinx.serialization, Ktor, OkHttp, DataStore, Tink, Navigation, Compose) et `values()`/`valueOf` des enums (`proguard-android-optimize`) | OK |
+| Q-103-3 | Réflexion du code de l'appli hors bibliothèques : aucune `Class.forName`, `simpleName`, `qualifiedName` ; seuls `javaClass.name` du journal `BackgroundErrors` (noms renommés, à retraduire : réserve connue) ; pas de WorkManager | grep `app/`, `data/`, `network/`, `engine/` | OK |
+| Q-103-4 | **Garde-fou du plantage trouvé** : tout enum argument d'une route typée a sa règle `-keep enum` | `RouteEnumKeepRulesTest` (ajouté, JVM) : 5 cas verts ; **en négatif**, règle `Sport` commentée → `everyEnumUsedInATypedRouteIsKeptByR8` échoue avec « … sans règle R8 : [app.fuel.engine.Sport] » | OK |
+| Q-103-5 | Le test est rejoué quand seul `proguard-rules.pro` change (sinon Gradle et le cache de build de la CI rendent l'ancien résultat vert) | avant correction : règle retirée → `testDebugUnitTest UP-TO-DATE`, vert ; après l'ajout de `proguard-rules.pro` en entrée des tests unitaires (`app/build.gradle.kts`) → test relancé, rouge | OK après correction QA |
+| Q-103-6 | CA3 : `assembleRelease` vert (2 min 20 s, `lintVitalRelease` compris), aucun avertissement R8 ; `bundleRelease` seul produit `outputs/mapping/release/mapping.txt` (chemin de l'artefact de `release.yml`) ; `mapping.txt` ignoré par Git (`build/`) | build local, `git check-ignore -v` | OK |
+| Q-103-7 | CA4 : saisie de clé API absente de l'APK | `mapping.txt` : aucun cadre (même inline) de `DevKeySection` ni `saveAndTest` hors de la table synthétique `ComposeStackTrace -> $$compose` (clés de groupes Compose, sans code) ; `resources.txt` : les 9 chaînes de la saisie « not reachable » ; dex : 0 occurrence de `DevKeySection`, `IntervalsSettingsKt`, `intervals_dev_key` ; `saveAndTest` reste comme **nom** dans la référence `viewModel::saveAndTest` (métadonnée, pas de code) | OK |
+| Q-103-8 | CA4, garde-fou `-checkdiscard` : actif (`configuration.txt`) ; **en négatif**, drapeau `INTERVALS_API_KEY_ENTRY` passé à `true` en release → échec « DevKeySection was not discarded » | build local, drapeau remis | OK pour `DevKeySection` |
+| Q-103-9 | Même contrôle sur `saveAndTest` seul (drapeau `true`) ; et `-checkdiscard` sur `testSaved` (utilisée) | build local | **KO** : build vert, méthode inlinée par R8 comptée comme retirée (et listée dans `usage.txt`) → BUG-195 |
+| Q-103-10 | CA5 : liste d'essais manuels S25 écrite (11 points) ; essai émulateur du devops (parcours, export/import, notifications, enum de route) | lecture de la fiche | OK |
+| Q-103-11 | CA6 : parcours complet en release minifiée sur le S25 | — | **Non fait** (porteur) |
+| Q-103-12 | CA7 : tailles avant/après ; APK QA 7 735 093 o, AAB 9 307 993 o (cohérent avec la fiche) | `ls -l` | OK |
+| Q-103-13 | CA8 : étape « Construire la release minifiée (contrôle R8) » dans `ci.yml`, identifiant factice limité à l'étape, APK release non publié en artefact ; workflow séparé de `release.yml` (qui lit `secrets.INTERVALS_CLIENT_ID`) : le factice ne peut pas finir dans une publication ; aucun secret ajouté ni affiché | lecture des deux workflows | OK (coût CI à mesurer sur les premiers runs) |
+
+### 103.2 Méthode du garde-fou `RouteEnumKeepRulesTest`
+Réflexion sur les classes imbriquées de `Routes` (récursivement, celles qui ont un sérialiseur), puis parcours de leurs **descripteurs kotlinx.serialization** : c'est exactement ce que lit Navigation, qui retrouve la classe d'un élément `SerialKind.ENUM` par `Class.forName(serialName)` (sans le « ? » des nullables). Les arguments imbriqués (listes, classes) sont parcourus. Le test compare à `-keep enum` / `-keepnames enum` actifs de `app/proguard-rules.pro`. Cas complémentaires : le `serialName` de chaque enum est bien le nom de sa classe (un `@SerialName` sur un enum casserait Navigation même en debug) ; chaque `-keep enum` désigne un enum existant (règle périmée) ; la détection trouve un enum nullable et un enum en liste (route d'essai) ; toute destination `composable<…>` / `dialog<…>` / `navigation<…>` du source est une classe de `Routes` (ou un paramètre générique borné par une interface de `Routes`), pour qu'une route déclarée ailleurs ne passe pas sous le contrôle. Choisi plutôt qu'une analyse du source seule : on lit la même information que Navigation à l'exécution, sans dépendre de la forme du code.
+## 104. Tests instables `PrecalculationAfterDeleteTest` et Q-055-14 (BUG-194) — revue et QA
+
+Branche locale `fix/194-test-precalculation-instable` (4fcf5ca, depuis `integration/021-kerozen` @ 1743377) + commit de revue. Tests seulement, aucun code de production.
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-194-1 | Cause retrouvée dans la CI : 47322031560 (ligne 305, compte des positions) et 47326799268 essai 1 (ligne 352, profil), même fichier de test que 1743377 | `gh run view --log-failed` (lecture seule) | OK (ligne 305 corrigée dans la fiche) |
+| Q-194-2 | Reproduction : 200 ms d'attente bloquante par position et par prévision dans les faux (temporaire) → ancien test en échec (lignes 306 et 332), nouveau test 8/8 | exécution locale, modification non commitée | OK |
+| Q-194-3 | Synchronisation : `PassDispatcher` (délègue à `Dispatchers.Default`), `afterPrecalcPass` attend une passe lancée après l'action puis plus aucune en cours ; seule attente : `awaitCondition` (délai maximal, message) | lecture du diff | OK (réserve : compte des tâches, pas des passes, cf. fiche) |
+| Q-194-4 | Aucune attente locale ni heure réelle | `TestClockGuardTest` | OK |
+| Q-194-5 | Couverture gardée : 8 scénarios, toutes les assertions ; 3 attentes devenues assertions immédiates, `openedHome()` exige les deux séances pré-calculées | lecture du diff | OK (plus strict) |
+| Q-194-6 | Stabilité : classe × 30 de suite, `--rerun`, 24 boucles actives saturant les 24 cœurs | `./gradlew :app:testDebugUnitTest --tests 'app.fuel.feature.home.PrecalculationAfterDeleteTest' --rerun` | OK, 30/30 |
+| Q-194-7 | Q-055-14 : les 3 échecs CI du 02/12 (46956829431, 46959119845, 46959495487) portent sur l'ancien seuil absolu de 100 ms, retiré de la CI par BUG-176 (03/12) ; aucun échec Q-055-14 sur les 16 exécutions CI depuis | `gh run view`, `git show <sha>:<fichier>` | OK (déjà corrigé) |
+| Q-194-8 | Rapport au moteur d'avant calculé comme médiane des rapports **par paire** (mesures coup sur coup) au lieu du rapport de deux médianes ; seuil 1,0 inchangé | `ProposalPlainWaterAdviceQaTest` (modifié) | OK |
+| Q-194-9 | Q-055-14 × 30, `CI=true`, 24 boucles actives : rapport par paires 0,50 à 0,59, médiane absolue 42 à 105 ms | `CI=true ./gradlew :engine:test --tests 'app.fuel.engine.composition.ProposalPlainWaterAdviceQaTest' --rerun` | OK, 30/30 |
+| Q-194-10 | Build complet après `spotlessApply` | `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` | OK : BUILD SUCCESSFUL ; app 2190, data 188, engine 494, network 143 tests, 0 échec (`:app:testDebugUnitTest` relancé avec `--rerun` hors cache : 2190, 0 échec) |
+
+### 104.1 Remarques
+- Q-055-14 en local : le seuil absolu d'ENF-9 (100 ms) peut échouer sur un poste saturé (105 ms mesuré une fois sur 30 avec 24 boucles actives) ; il ne tourne pas en CI.
+- `savedByExternalId` est collecté deux fois par l'accueil (deux requêtes Room par écriture) : décision d'architecte, sans défaut visible.
+
+### 104.2 Non vérifié
+- Stabilité sur la CI GitHub elle-même : à constater sur les prochaines exécutions (aucune relance faite, consigne).
+
+## 105. Ressenti : toucher la réponse choisie l'efface (104) — revue et QA
+
+Branche locale `feature/104-ressenti-effacer-reponse` (0b7ed89, depuis `integration/021-kerozen` @ 3af0c3a) + commit de revue.
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-104-1 | CA1 modèle : sur effort, forme, digestion, choisir sélectionne, une autre remplace, la même retire, puis se rechoisit ; les autres réponses, symptômes et note restent ; hors échelle ⇒ rien | `FeedbackClearTest` | OK |
+| Q-104-2 | CA1 ViewModel, « Séance terminée » et modification : un seul point d'entrée (`select` → `choose`) ; retrait en modification enregistré `null` | `HistoryViewModelTest` (2 tests du 104), lecture du diff | OK |
+| Q-104-3 | CA1 : choisir puis retirer en « Séance terminée » ⇒ aucune saisie non enregistrée (sortie sans confirmation) | `FeedbackClearQaTest` (ajouté) | OK |
+| Q-104-4 | CA1 écran : suite de 8 appuis (dont doubles) ⇒ au plus une réponse sélectionnée par question sur tout l'écran | `FeedbackClearScreenQaTest` (ajouté) | OK |
+| Q-104-5 | CA2 création : dernière réponse retirée ⇒ bouton inactif, rappel du 099, `save` sans effet, rien en base | `FeedbackClearScreenTest`, `HistoryViewModelTest` | OK |
+| Q-104-6 | CA2 modification : toutes les réponses retirées ⇒ bouton inactif, rappel, saisie « non enregistrée » (sortie confirmée), le ressenti enregistré reste intact | `FeedbackClearQaTest`, `FeedbackClearScreenQaTest` (ajoutés) | OK |
+| Q-104-7 | Mort du processus : retrait conservé (création et modification), pas de ré-pré-remplissage, réponse rechoisie ensuite | `HistoryViewModelTest`, `FeedbackClearQaTest` (ajouté) | OK |
+| Q-104-8 | Ancien ressenti (avant 034) : forme retirée ⇒ ancien confort seul, non enregistrable ; digestion choisie puis retirée ⇒ ancien confort gardé ; mention « Ancienne échelle » de retour à l'écran | `FeedbackClearTest`, `FeedbackClearQaTest`, `FeedbackClearScreenQaTest` (ajoutés) | OK |
+| Q-104-9 | Export puis import d'un ressenti partiellement vidé en modification : questions absentes ou nulles (jamais 0), import identique, fiche « — » | `FeedbackClearQaTest` (ajouté), `FeedbackBackupQaTest` (099) | OK |
+| Q-104-10 | CA3 : rôle « bouton radio », état sélectionné, description « Effort : Difficile », action « Retirer la réponse » sur la seule réponse choisie, cible ≥ 48 dp à 100 % et 200 % ; `selectableGroup` gardé | `FeedbackClearScreenTest`, lecture du diff | OK |
+| Q-104-11 | CA4 : tests ViewModel (sélection, changement, retrait) et interface (double appui) présents | `HistoryViewModelTest`, `FeedbackClearScreenTest` | OK |
+| Q-104-12 | CA5 : fiche et liste inchangées (« — », « Aucun symptôme ») | `FeedbackPartialScreenTest`, `FeedbackScalesTest` (099, verts), `FeedbackClearQaTest` | OK |
+| Q-104-13 | Police 200 % : « Gêne légère » sous le dégradé de la barre flottante sur les captures | captures `104-*-200-*.png`, lecture de `SubScreen`/`FloatingBottomAction` | OK : artefact de `performScrollTo` (bord bas de la zone défilante, sous le dégradé de 32 dp) ; la marge de fin rend tout atteignable ; pas de BUG-196 |
+| Q-104-14 | Build complet après `spotlessApply` | `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` | OK : BUILD SUCCESSFUL ; app 2215, data 188, engine 494, network 143 tests, 0 échec |
+
+### 105.1 Remarques
+- Un ressenti enregistré ne peut pas être supprimé entièrement (tout retirer ⇒ enregistrement impossible, règle du 099).
+- Dans un test d'écran, lire l'état tenu par `remember` juste après `performClick` demande un `waitForIdle()` (sinon valeur d'avant la recomposition).
+
+### 105.2 Non vérifié
+- Téléphone : double appui réel avec gants, rendu en plein soleil (captures Robolectric seulement).

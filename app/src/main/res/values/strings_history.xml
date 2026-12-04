@@ -81,6 +81,8 @@
     <string name="feedback_legacy_comfort">Ancienne échelle : %1$s. Ta réponse la remplacera.</string>
     <!-- Lu par l'accessibilité pour chaque choix : « Effort : Difficile ». -->
     <string name="feedback_choice">%1$s : %2$s</string>
+    <!-- Ticket 104 : action lue sur la réponse choisie (la toucher de nouveau la retire). -->
+    <string name="feedback_choice_clear">Retirer la réponse</string>
     <string name="feedback_symptoms">Symptômes (facultatif)</string>
     <string name="feedback_comment">Note libre (facultatif)</string>
     <string name="feedback_comment_counter">%1$d / %2$d</string>

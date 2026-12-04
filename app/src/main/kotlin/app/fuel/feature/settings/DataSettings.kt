@@ -12,6 +12,7 @@ import app.fuel.data.backup.DataBackup
 import app.fuel.data.backup.ImportResult
 import app.fuel.data.backup.ParsedBackup
 import app.fuel.reminders.LiveSessionController
+import app.fuel.runSuspendCatching
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.time.Instant
@@ -46,11 +47,14 @@ interface DataManagement {
  * Implémentation réelle : `:data` + rappels. Import et suppression vont jusqu'au bout même si l'écran disparaît
  * (`NonCancellable`) : la suppression ramène justement l'appli à l'accueil pendant l'opération.
  *
+ * @param revokeIntervals révocation du jeton Intervals.icu avant l'effacement (ticket 054, CA12) : bornée à 5 s par
+ * l'autoriseur, son échec ne bloque jamais la suppression.
  * @param clearCaches caches mémoire à vider après une suppression (séances Intervals.icu à venir, pré-calculs).
  */
 class AppDataManagement(
     private val backup: DataBackup,
     private val live: LiveSessionController,
+    private val revokeIntervals: suspend () -> Unit = {},
     private val clearCaches: suspend () -> Unit
 ) : DataManagement {
     override suspend fun export(): String = withContext(Dispatchers.IO) { backup.export() }
@@ -63,6 +67,7 @@ class AppDataManagement(
     }
 
     override suspend fun wipeAll() = withContext(NonCancellable + Dispatchers.IO) {
+        runSuspendCatching { revokeIntervals() }
         live.stopAllAndRun { backup.wipeAll() }
         clearCaches()
     }
@@ -156,9 +161,9 @@ class DataSettingsViewModel(
     /** Fichier lu, en attente de confirmation (non conservé après la mort du processus : à rechoisir). */
     private var pending: ParsedBackup? = null
 
-    /** Nom proposé au sélecteur : `fuel-export-AAAAMMJJ.json` (architecture §5.4). */
+    /** Nom proposé au sélecteur : `kerozen-export-AAAAMMJJ.json` (architecture §5.4, nom de l'appli D4). */
     fun exportFileName(): String =
-        "fuel-export-" + FILE_DATE.format(Instant.ofEpochMilli(clock()).atZone(zone())) + ".json"
+        "kerozen-export-" + FILE_DATE.format(Instant.ofEpochMilli(clock()).atZone(zone())) + ".json"
 
     /** Document choisi pour l'export ; `null` = sélecteur annulé. */
     fun onExportTarget(uri: Uri?) {

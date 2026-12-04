@@ -158,7 +158,8 @@ private fun homeViewModelFactory(container: AppContainer) = viewModelFactory {
         HomeViewModel(
             container.data.sessionRepository,
             container.data.planTemplateRepository,
-            upcomingRepository = container.upcomingWorkouts,
+            // Ticket 054, plan B : Intervals.icu masqué ⇒ ni section ni « Connecter Intervals.icu ».
+            upcomingRepository = container.upcomingWorkouts.takeIf { container.intervalsEnabled },
             profileRepository = container.data.profileRepository,
             precalculator = container.sessionPrecalculator,
             clock = container.clock

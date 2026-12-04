@@ -250,6 +250,21 @@ data class FeedbackForm(
         }
     }
 
+    /**
+     * Toucher la réponse [value] de [scale] (ticket 104) : la réponse déjà choisie est retirée (question de nouveau
+     * sans réponse), une autre la remplace. L'ancien confort digestif n'est pas touché : sans réponse à la digestion,
+     * il reste gardé comme avant ([toEntity]).
+     */
+    fun choose(scale: FeedbackScale, value: Int): FeedbackForm =
+        if (scale.accepts(value) && valueOf(scale) == value) clear(scale) else with(scale, value)
+
+    /** [scale] de nouveau sans réponse. */
+    fun clear(scale: FeedbackScale): FeedbackForm = when (scale) {
+        FeedbackScale.EFFORT -> copy(effort = null)
+        FeedbackScale.FORM -> copy(form = null)
+        FeedbackScale.DIGESTION -> copy(digestion = null)
+    }
+
     fun toggle(symptom: Symptom): FeedbackForm =
         copy(symptoms = if (symptom in symptoms) symptoms - symptom else symptoms + symptom)
 

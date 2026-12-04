@@ -73,6 +73,13 @@ object SettingsMenu {
         )
     )
 
+    /** Groupes affichés : sans l'entrée Intervals.icu quand elle est masquée (ticket 054, plan B de l'ADR 008). */
+    fun groups(intervalsEnabled: Boolean): List<SettingsGroup> = if (intervalsEnabled) {
+        groups
+    } else {
+        groups.map { group -> group.copy(entries = group.entries - SettingsEntry.Intervals) }
+    }
+
     /** Place de chaque entrée dans son groupe connecté (coins extérieurs en tête et en fin de groupe). */
     fun positions(group: SettingsGroup): List<Pair<SettingsEntry, SegmentPosition>> =
         group.entries.mapIndexed { index, entry -> entry to SegmentPosition.of(index, group.entries.size) }

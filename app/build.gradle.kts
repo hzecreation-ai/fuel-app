@@ -1,3 +1,5 @@
+import java.util.Properties
+
 // Application Android (Compose). Kotlin est intégré à AGP 9 : pas de plugin kotlin-android.
 plugins {
     alias(libs.plugins.android.application)
@@ -6,24 +8,135 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+/*
+ * Version (ticket 021, docs/deploiement.md « Versions ») : propriétés Gradle `kerozen.versionCode` et
+ * `kerozen.versionName` ; valeurs du dépôt dans gradle.properties, surchargées par `-P` (workflow release.yml).
+ */
+val appVersionCode: Int = providers.gradleProperty("kerozen.versionCode").get().let { raw ->
+    val code = raw.trim().toIntOrNull()
+    require(code != null && code in 1..2_100_000_000) {
+        "kerozen.versionCode doit être un entier entre 1 et 2100000000 (reçu : « $raw »)."
+    }
+    code
+}
+val appVersionName: String = providers.gradleProperty("kerozen.versionName").get().trim().also { name ->
+    require(Regex("""\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?""").matches(name)) {
+        "kerozen.versionName doit suivre MAJEUR.MINEUR.CORRECTIF[-suffixe] (reçu : « $name »)."
+    }
+}
+
+/*
+ * Signature release (ticket 021) : clé d'upload du porteur, JAMAIS dans le dépôt. Chaque valeur est lue dans une
+ * variable d'environnement (CI) ou, à défaut, une propriété Gradle (~/.gradle/gradle.properties, hors dépôt).
+ * Aucune valeur : release non signée (le build local sans clé continue de marcher). Valeurs partielles : erreur.
+ */
+fun signingValue(env: String, property: String): Pair<String, String?> = "$env / $property" to
+    (providers.environmentVariable(env).orNull ?: providers.gradleProperty(property).orNull)?.takeIf {
+        it.isNotBlank()
+    }
+
+val signingStoreFile = signingValue("KEROZEN_KEYSTORE_PATH", "kerozen.signing.storeFile")
+val signingStorePassword = signingValue("KEROZEN_KEYSTORE_PASSWORD", "kerozen.signing.storePassword")
+val signingKeyAlias = signingValue("KEROZEN_KEY_ALIAS", "kerozen.signing.keyAlias")
+val signingKeyPassword = signingValue("KEROZEN_KEY_PASSWORD", "kerozen.signing.keyPassword")
+val signingValues = listOf(signingStoreFile, signingStorePassword, signingKeyAlias, signingKeyPassword)
+val hasReleaseSigning: Boolean = signingValues.all { it.second != null }
+require(hasReleaseSigning || signingValues.all { it.second == null }) {
+    "Signature release incomplète, valeurs manquantes : " +
+        signingValues.filter { it.second == null }.joinToString { it.first } + " (voir docs/deploiement.md)."
+}
+
+/*
+ * Connexion Intervals.icu par OAuth (ticket 054, ADR 008 § 7). Le client_id n'est pas un secret mais n'est PAS commité :
+ * propriété `intervals.clientId` de local.properties (ignoré par Git), sinon variable d'environnement
+ * INTERVALS_CLIENT_ID (secret GitHub Actions du build de publication). Jamais de client_secret, nulle part.
+ * Plan B : `intervals.disabled=true` (local.properties ou -P) masque Intervals.icu dans l'appli.
+ */
+val localProperties = Properties().apply {
+    providers.fileContents(rootProject.layout.projectDirectory.file("local.properties")).asText.orNull
+        ?.let { load(it.reader()) }
+}
+val intervalsClientId: String = (
+    localProperties.getProperty("intervals.clientId")
+        ?: providers.environmentVariable("INTERVALS_CLIENT_ID").orNull
+    )?.trim().orEmpty()
+require(intervalsClientId.isEmpty() || Regex("[A-Za-z0-9._~-]{1,128}").matches(intervalsClientId)) {
+    "intervals.clientId / INTERVALS_CLIENT_ID : caractères non permis (lettres, chiffres, . _ ~ - ; 128 au plus)."
+}
+val intervalsDisabled: Boolean = (
+    localProperties.getProperty("intervals.disabled")
+        ?: providers.gradleProperty("intervals.disabled").orNull
+    )?.trim() == "true"
+
+/*
+ * Build release sans client_id : échec explicite (ADR 008 § 7), sauf plan B volontaire. Branché sur l'empaquetage
+ * (APK et AAB) seulement : compilation, lint et tests unitaires release restent possibles sans identifiant (CI).
+ */
+val checkIntervalsRelease = tasks.register("checkIntervalsReleaseConfig") {
+    val missing = intervalsClientId.isEmpty() && !intervalsDisabled
+    doLast {
+        if (missing) {
+            throw GradleException(
+                "Build release sans identifiant client Intervals.icu : renseigner intervals.clientId dans " +
+                    "local.properties ou la variable INTERVALS_CLIENT_ID (ticket 054, ADR 008 § 7), ou passer " +
+                    "volontairement -Pintervals.disabled=true (plan B : Intervals.icu masqué dans l'appli)."
+            )
+        }
+    }
+}
+tasks.matching { it.name == "packageRelease" || it.name == "packageReleaseBundle" }.configureEach {
+    dependsOn(checkIntervalsRelease)
+}
+
 android {
-    // Package provisoire (décision D4) : à remplacer quand le nom de l'appli sera choisi.
+    // Package du code : reste `app.fuel` (invisible). L'identifiant public est l'applicationId (décision D4).
     namespace = "app.fuel"
     compileSdk = libs.versions.compileSdk.get().toInt()
 
     defaultConfig {
-        applicationId = "app.fuel"
+        // Décision D4 (porteur, 04/12/2026) : définitif dès la première publication sur le Play Store.
+        applicationId = "com.hze.kerozen"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Ticket 054 (ADR 008 § 7) : identifiant client Intervals.icu (vide = connexion non configurée) et plan B.
+        // L'adresse de retour est `${applicationId}:/oauth/intervals` (BuildConfig.APPLICATION_ID, manifeste).
+        buildConfigField("String", "INTERVALS_CLIENT_ID", "\"$intervalsClientId\"")
+        buildConfigField("boolean", "INTERVALS_ENABLED", (!intervalsDisabled).toString())
+    }
+
+    if (hasReleaseSigning) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(signingStoreFile.second!!)
+                storePassword = signingStorePassword.second
+                keyAlias = signingKeyAlias.second
+                keyPassword = signingKeyPassword.second
+            }
+        }
     }
 
     buildTypes {
+        // Porteur, 04/12/2026 : le debug (« Kerozen dev », com.hze.kerozen.debug) cohabite avec la version Play sur le
+        // téléphone, données séparées. Nom affiché : app/src/debug/res/values/strings.xml.
+        debug {
+            applicationIdSuffix = ".debug"
+            // Ticket 054 (ADR 008 § 5) : saisie de la clé API Intervals.icu gardée en debug seulement.
+            buildConfigField("boolean", "INTERVALS_API_KEY_ENTRY", "true")
+        }
         release {
-            isMinifyEnabled = false
+            buildConfigField("boolean", "INTERVALS_API_KEY_ENTRY", "false")
+            // Ticket 103 (porteur, 04/12/2026) : R8 réduit, optimise et renomme le code ; ressources inutilisées
+            // retirées. Règles : proguard-rules.pro et consumer-rules.pro des modules. mapping.txt
+            // (build/outputs/mapping/release/) sert à relire les plantages du Play Store : jamais commité.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
@@ -41,7 +154,13 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
         // Tests Robolectric répartis sur plusieurs JVM : moitié des cœurs, plafonnée à 4 (mémoire ; 1 sur un runner 2 cœurs).
-        unitTests.all { it.maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4) }
+        unitTests.all {
+            it.maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
+            // Ticket 103 : RouteEnumKeepRulesTest lit proguard-rules.pro ; sans cette entrée, Gradle (cache de build
+            // compris, en CI) réutiliserait un résultat vert après le retrait d'une règle.
+            it.inputs.file("proguard-rules.pro").withPropertyName("proguardRules")
+                .withPathSensitivity(PathSensitivity.RELATIVE)
+        }
     }
 }
 
@@ -57,6 +176,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.navigation.compose)
+    // Ticket 054 : Auth Tab / Custom Tab pour la connexion Intervals.icu (jamais de WebView, ADR 008).
+    implementation(libs.androidx.browser)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

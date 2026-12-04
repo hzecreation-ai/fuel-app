@@ -189,8 +189,11 @@ class FeedbackViewModel(
         }
     }
 
-    /** Réponse [value] à la question [scale] (effort, forme ou digestion, ticket 034). */
-    fun select(scale: FeedbackScale, value: Int) = edit { it.with(scale, value) }
+    /**
+     * Réponse [value] à la question [scale] (effort, forme ou digestion, ticket 034) ; toucher la réponse déjà choisie
+     * la retire (ticket 104).
+     */
+    fun select(scale: FeedbackScale, value: Int) = edit { it.choose(scale, value) }
 
     fun toggle(symptom: Symptom) = edit { it.toggle(symptom) }
 
