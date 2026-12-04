@@ -1,6 +1,6 @@
 # BUG-071 — Proposition : la raison sodium ne dit pas que l'eau salée est écartée par le garde-fou des 2 solides par heure
 
-- **Statut** : en revue (correction le 01/12/2026) — ouvert par la QA le 30/11/2026, seconde passe de BUG-042
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue (correction le 01/12/2026) — ouvert par la QA le 30/11/2026, seconde passe de BUG-042
 - **Gravité** : mineure (texte d'explication incomplet ; plan correct et sûr, conforme à la décision du porteur)
 - **Lié à** : BUG-042 (décision du porteur du 30/11/2026 : ≤ 2 solides/h pour l'échange boisson → eau salée), BUG-070 (diagnostic vrai)
 

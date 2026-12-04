@@ -1,6 +1,6 @@
 # Ticket 065 — Résultat et détail du calcul (J)
 
-- **Statut** : en revue (developpeur, 02/12/2026), branche `feature/065-resultat-et-detail-du-calcul`
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue (developpeur, 02/12/2026), branche `feature/065-resultat-et-detail-du-calcul`
 - **Taille** : M
 - **Dépendances** : 058, 059
 - **Réf.** : ticket 024 ; `docs/design/024-j-specs.md` §3.5, §3.6 ; planche 1 écran 2 ; tickets 010, 019, 022, 023 ; CAL-1 à CAL-3, HYD-1

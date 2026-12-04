@@ -1,6 +1,6 @@
 # Ticket 086 — Un seul profil de sudation (plantage latent)
 
-- **Statut** : revue + QA vertes — issu de la revue de conception (02/12/2026)
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : revue + QA vertes — issu de la revue de conception (02/12/2026)
 - **Taille** : S
 - **Priorité** : 1
 

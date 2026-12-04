@@ -1,6 +1,6 @@
 # Ticket 068 — Séance en cours J (2/2) : frise ondulée et cumuls « réalisé / cible »
 
-- **Statut** : en revue
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue
 - **Taille** : S/M
 - **Dépendances** : 067 (même fichier), 059
 - **Réf.** : ticket 024 ; `docs/design/024-j-specs.md` §2 (`WavyTimeline`), §1.7 (onde fixe), §3.9 ; planche 1 écran 5 ; tickets 015, 037 ; ENF-8

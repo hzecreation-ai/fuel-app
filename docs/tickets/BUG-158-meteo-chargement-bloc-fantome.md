@@ -1,6 +1,6 @@
 # BUG-158 — Météo : pendant la récupération, un bloc vide en forme de bouton apparaît
 
-- **Statut** : en revue — vu par le porteur sur le S25 (02/12/2026, « Modifier la séance »)
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue — vu par le porteur sur le S25 (02/12/2026, « Modifier la séance »)
 - **Gravité** : mineure (visuel)
 - **Lié à** : 075 (bloc météo J)
 

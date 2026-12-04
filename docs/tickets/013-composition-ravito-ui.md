@@ -1,6 +1,6 @@
 # Ticket 013 — Écran de composition du ravito, modèles et gels maison
 
-- **Statut** : terminé (28/11/2026, hypothèses D1 à valider par le porteur)
+- **Statut** : terminé (28/11/2026, hypothèses acceptées par le porteur le 03/12/2026)
 - **Taille** : M
 - **Dépendances** : 006, 010, 012
 - **Réf.** : architecture §7
@@ -258,6 +258,8 @@ Autres changements :
 - J'ai aussi retiré une minuterie permanente de `HomeViewModel`, qui aurait pu bloquer l'attente d'inactivité des tests Compose.
 
 ### Hypothèses D1 (à valider par le porteur)
+
+> **Acceptées par le porteur le 03/12/2026.** Point 1 réglé par D1 (28/11/2026 : bidons entiers proposés). Point 2 (adapter un modèle à la durée) gardé comme idée, pas comme défaut. Points 3 à 6 : comportement actuel, accepté tel quel.
 1. **M4 : proposer des demi-bidons ?** Le moteur (ticket 006) propose par bidons entiers, alors que l'écran compte par ½ bidon : 2 h 30 avec une cible de 750 mL donne 1 bidon (500 mL), alors que 1,5 bidon tomberait juste. Faut-il que `proposePlan` propose des demi-bidons ? Cela change le moteur, je n'y ai pas touché.
 2. **Mise à l'échelle des modèles** : un modèle est appliqué tel quel, sans adaptation à la durée de la séance (un modèle de 6 h appliqué à 1 h 30 garde ses quantités) ; l'écran le dit. Faut-il proposer « adapter à la durée » ?
 3. « Proposer un plan » **remplace** le plan ; les gels maison qu'il ne reprend pas sont signalés.

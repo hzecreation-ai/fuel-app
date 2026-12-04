@@ -1,6 +1,6 @@
 # Ticket 062 — Coque de navigation J : barre flottante, « + » contextuel, barre masquée sur les détails
 
-- **Statut** : en revue
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue
 - **Taille** : M
 - **Dépendances** : 056, 057 (058 souhaitable pour la barre du haut, sinon `FuelButton` repris au 080)
 - **Réf.** : ticket 024 (Q2 et Q10 validées le 01/12/2026) ; ADR 009 (J4) ; `docs/design/024-j-specs.md` §2 ligne `FloatingNavBar`, §1.5, §3 (barre du haut des écrans de détail), §4 ; tickets 033, 038, BUG-029, BUG-055 ; architecture §7

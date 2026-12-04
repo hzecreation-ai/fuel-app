@@ -1,6 +1,6 @@
 # Ticket 020 — Finitions : accessibilité, performance, batterie
 
-- **Statut** : en revue — développé le 01/12/2026 (branche `feature/020-finitions`)
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue — développé le 01/12/2026 (branche `feature/020-finitions`)
 - **Taille** : M
 - **Dépendances** : 015 à 019
 - **Réf.** : architecture §11

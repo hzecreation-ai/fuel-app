@@ -1,6 +1,6 @@
 # Ticket 081 — Réglage : afficher les produits du ravito sur les séances planifiées
 
-- **Statut** : revue + QA vertes — demandé par le porteur (02/12/2026), pendant la recette du 064
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : revue + QA vertes — demandé par le porteur (02/12/2026), pendant la recette du 064
 - **Taille** : S
 - **Dépendances** : 064 (lignes « Cette semaine » et « Tout voir » de l'accueil), 078 (écran Réglages), 031 (rangée de produits validée à l'époque)
 

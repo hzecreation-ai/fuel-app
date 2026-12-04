@@ -1,6 +1,6 @@
 # Ticket 072 — Séance terminée et ressenti (J)
 
-- **Statut** : en revue
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue
 - **Taille** : S/M
 - **Dépendances** : 058, 059
 - **Réf.** : ticket 024 ; `docs/design/024-j-specs.md` §2 (`FeelingScale`), §3.10 ; tickets 016, 034, 042 ; HIS-2

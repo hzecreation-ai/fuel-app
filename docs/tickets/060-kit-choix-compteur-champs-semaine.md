@@ -1,6 +1,6 @@
 # Ticket 060 — Kit J (3/3) : choix en groupe, compteur, champs de saisie, bande de la semaine (P3)
 
-- **Statut** : revue + QA faites (01/12/2026), favorable ; BUG-106 ouvert (mineur)
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : revue + QA faites (01/12/2026), favorable ; BUG-106 ouvert (mineur)
 - **Taille** : M
 - **Dépendances** : 056, 057
 - **Réf.** : ticket 024 ; ADR 009 (R2, J3) ; `docs/design/024-j-specs.md` §2 lignes `ChoiceGroup`, `QuantityStepper`, `FuelTextField` / `FuelNumberField`, `WeekStrip`

@@ -1,6 +1,6 @@
 # Ticket 063 — Accueil J (1/2) : titre en phrase et bloc héros de la prochaine séance
 
-- **Statut** : revue + QA favorables (02/12/2026), en attente du S25 et de l'accord du porteur
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : revue + QA favorables (02/12/2026), en attente du S25 et de l'accord du porteur
 - **Taille** : L (le plus gros écran ; découpé en deux tickets, celui-ci porte le haut de l'accueil)
 - **Dépendances** : 058, 059, 062
 - **Réf.** : ticket 024 (Q3 : titre en phrase retenu) ; `docs/design/024-j-specs.md` §2 (`HomeHeadline`, `HeroBlock`, `NutrientBadge`, `StatusPill`, `ActionPair`), §3.2 ; planche 1 écrans 1 et 4 ; tickets 015, 022, 023, 025, 040, 043, 045, 047

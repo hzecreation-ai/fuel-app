@@ -1,6 +1,6 @@
 # BUG-186 — Parcours de l'appli complète (`MainScaffold`) rouges en fin de journée : heure réelle encore lue par l'appli
 
-- **Statut** : ouvert — constaté en revue + QA de BUG-126 / BUG-175 / BUG-183 (03/12/2026)
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : ouvert — constaté en revue + QA de BUG-126 / BUG-175 / BUG-183 (03/12/2026)
 - **Gravité** : mineure pour l'appli (aucun effet visible : sur le téléphone, tout lit la même heure réelle) ; **bloquante pour la CI en fin de journée**, comme BUG-183 (rouge chaque jour à partir d'environ 15 h, heure du fuseau de la machine ; en CI, 15 h UTC = 16 h à Paris)
 - **Lié à** : ticket 100 (horloge commune de l'appli, à faire), `docs/tests.md` §88.2 (reste annoncé par la QA du 090) et §93, BUG-183 (même famille, corrigé dans le test)
 

@@ -1,6 +1,6 @@
 # BUG-156 — Séance en cours : au démarrage, cumuls « 0 / 0 g OK » avec des barres déjà remplies
 
-- **Statut** : en revue — vu par le porteur sur le S25 (02/12/2026, capture à 0:00:09)
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue — vu par le porteur sur le S25 (02/12/2026, capture à 0:00:09)
 - **Gravité** : moyenne (information fausse à l'écran pendant l'effort)
 - **Lié à** : 068 (cumuls J), 015/037 (réalisé sur cible)
 

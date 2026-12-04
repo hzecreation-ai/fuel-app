@@ -1,6 +1,6 @@
 # Ticket 092 — Découper la navigation (FuelApp.kt) et routes typées
 
-- **Statut** : à reprendre (revue + QA : BUG-184) — issu de la revue de conception (02/12/2026)
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : à reprendre (revue + QA : BUG-184) — issu de la revue de conception (02/12/2026)
 - **Taille** : M
 - **Priorité** : 3
 

@@ -1,6 +1,6 @@
 # BUG-112 — « Nouvelle séance », « Modifier la séance » et « Ressenti » se ferment au retour sans confirmation et perdent la saisie
 
-- **Statut** : à faire (à prendre juste après la fusion du 062, PR #76 ; avant 072 et 075)
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : à faire (à prendre juste après la fusion du 062, PR #76 ; avant 072 et 075)
 - **Gravité** : majeure (perte de saisie, pas de risque santé)
 - **Priorité** : haute — petit correctif, à faire tout de suite et non dans les tickets d'écran 072/075 (refontes visuelles plus longues) ; 072 CA3 et 075 CA5 n'auront plus qu'à **garder** cette protection
 - **Lié à** : 062 (CA5, « À trancher »), BUG-029, 010, 023, HIS-2, `docs/design/024-j-specs.md` §3.3 CA4 et §3.10 ; 072, 075

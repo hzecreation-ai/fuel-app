@@ -1,6 +1,6 @@
 # BUG-155 — Séance en cours : croix pour annuler une séance démarrée
 
-- **Statut** : en revue — demandé par le porteur sur le S25 (02/12/2026)
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue — demandé par le porteur sur le S25 (02/12/2026)
 - **Gravité** : moyenne (une séance démarrée par erreur ne peut pas être annulée)
 - **Lié à** : 015 (séance en cours), 067/068 (écran J), BUG-138 (croix « Fermer » du parcours)
 

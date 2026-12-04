@@ -1,6 +1,6 @@
 # Ticket 059 — Kit J (2/3) : formes de nutriment, badges, jauges, pastille de produit (P3)
 
-- **Statut** : en revue (développeur, 01/12/2026)
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue (développeur, 01/12/2026)
 - **Taille** : M
 - **Dépendances** : 056, 057
 - **Réf.** : ticket 024 ; ADR 009 (R2, J2, J3) ; `docs/design/024-j-specs.md` §1.4 (tracés), §2 lignes `NutrientShape`, `NutrientBadge`, `ShapeGauge`, §3.7, §3.13 ; RAV-1, RAV-2

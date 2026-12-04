@@ -1,6 +1,6 @@
 # Ticket 091 — Découper le ViewModel « Nouvelle séance »
 
-- **Statut** : en revue — issu de la revue de conception (02/12/2026)
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue — issu de la revue de conception (02/12/2026)
 - **Taille** : M
 - **Priorité** : 3
 - **Dépendances** : 087 conseillé avant

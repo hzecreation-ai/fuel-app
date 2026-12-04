@@ -1,6 +1,6 @@
 # Ticket 088 — Gestion des erreurs conforme à l'ADR 007
 
-- **Statut** : en revue (02/12/2026, branche `feature/087-088-calculs-enregistres-et-erreurs`, PR commune avec 087) — issu de la revue de conception (02/12/2026)
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue (02/12/2026, branche `feature/087-088-calculs-enregistres-et-erreurs`, PR commune avec 087) — issu de la revue de conception (02/12/2026)
 - **Taille** : S
 - **Priorité** : 1
 

@@ -1,6 +1,6 @@
 # Ticket 089 — Ménage du code mort
 
-- **Statut** : revue + QA vertes (02/12/2026) — issu de la revue de conception (02/12/2026)
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : revue + QA vertes (02/12/2026) — issu de la revue de conception (02/12/2026)
 - **Taille** : S
 - **Priorité** : 1
 

@@ -1,6 +1,6 @@
 # Ticket 019 — « Comment c'est calculé », À propos et attributions
 
-- **Statut** : en revue — développé le 01/12/2026 (branche `feature/019-pages-methode-apropos`)
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue — développé le 01/12/2026 (branche `feature/019-pages-methode-apropos`)
 - **Taille** : S
 - **Dépendances** : 004, 005, 011
 - **Réf.** : ENF-12, R7

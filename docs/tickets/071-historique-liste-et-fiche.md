@@ -1,6 +1,6 @@
 # Ticket 071 — Historique J : liste et fiche d'une séance
 
-- **Statut** : en revue
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue
 - **Taille** : M/L
 - **Dépendances** : 058, 059, 060, 062 ; **réponse du PO à la question 5** des spécifications (tolérance « Comme prévu » et libellés « 50 g de moins ») : donnée le 01/12/2026, voir « Décisions du PO »
 - **Réf.** : ticket 024 ; `docs/design/024-j-specs.md` §3.11, §3.12 ; planche 2 écrans 3 et 4 ; tickets 016, 034, 042, 045, 053 ; HIS-1, HIS-3

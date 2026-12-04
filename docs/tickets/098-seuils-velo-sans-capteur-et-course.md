@@ -1,6 +1,6 @@
 # Ticket 098 — Vélo sans capteur : seuils IF → niveau ressenti, cohérence avec la course
 
-- **Statut** : en revue
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue
 - **Taille** : S (code) + étude PO
 
 ## Contexte

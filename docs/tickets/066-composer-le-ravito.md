@@ -1,6 +1,6 @@
 # Ticket 066 — Composer le ravito (J)
 
-- **Statut** : en revue (02/12/2026)
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue (02/12/2026)
 - **Taille** : M/L
 - **Dépendances** : 058, 059, 060
 - **Réf.** : ticket 024 ; `docs/design/024-j-specs.md` §3.7 ; planche 1 écran 3 ; tickets 013, 027, 029, 046, 049, 050, 055 ; RAV-2

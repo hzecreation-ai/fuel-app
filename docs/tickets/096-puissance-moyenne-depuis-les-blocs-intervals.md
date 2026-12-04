@@ -1,6 +1,6 @@
 # Ticket 096 — Énergie d'une séance Intervals.icu : puissance moyenne déduite des blocs
 
-- **Statut** : en revue — décision du porteur (02/12/2026, P1) ; branche `feature/096-puissance-moyenne-blocs`
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue — décision du porteur (02/12/2026, P1) ; branche `feature/096-puissance-moyenne-blocs`
 - **Taille** : S à M
 - **Dépendances** : 018 / 022 (séances Intervals.icu), `WorkoutProfile` (lecture du `workout_doc`)
 

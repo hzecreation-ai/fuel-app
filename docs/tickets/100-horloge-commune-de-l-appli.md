@@ -1,6 +1,6 @@
 # Ticket 100 — Horloge commune de l'appli pour tous les écrans et services
 
-- **Statut** : en revue — issu de la revue + QA du 090 (03/12/2026), accord du porteur le 03/12/2026
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue — issu de la revue + QA du 090 (03/12/2026), accord du porteur le 03/12/2026
 - **Taille** : S
 - **Priorité** : 3 (basse à moyenne)
 - **Dépendances** : après 090 (aide d'attente commune, `TestClocks`, garde-fou `TestClockGuardTest`)

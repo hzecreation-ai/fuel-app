@@ -1,6 +1,6 @@
 # Ticket 082 — Accueil : séances en deux onglets, « Calendrier » et « Liste » filtrée par jour
 
-- **Statut** : en revue — demandé par le porteur (02/12/2026, après essai du 064 sur le S25) ; maquette v3 validée, développé le 02/12/2026
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue — demandé par le porteur (02/12/2026, après essai du 064 sur le S25) ; maquette v3 validée, développé le 02/12/2026
 - **Taille** : M
 - **Dépendances** : 064 (bande de la semaine, liste « Cette semaine », « Tout voir »), 063 (bloc héros, inchangé), 060 (`WeekStrip`), 026 (profil d'intensité)
 

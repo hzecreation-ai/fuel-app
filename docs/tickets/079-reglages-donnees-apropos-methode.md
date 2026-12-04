@@ -1,6 +1,6 @@
 # Ticket 079 — Réglages J (2/2) : mes données, « À propos », « Comment c'est calculé »
 
-- **Statut** : en revue
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue
 - **Taille** : S/M
 - **Dépendances** : 058
 - **Réf.** : ticket 024 ; `docs/design/024-j-specs.md` §3.14 ; tickets 017, 019 ; HIS-5, INF-2, ENF-4

@@ -1,6 +1,6 @@
 # BUG-172 — Ravito : le contrôle « plus que le plafond conseillé » reste à 120 g/h alors que la cible vélo est plafonnée selon la durée
 
-- **Statut** : revu, QA verte, à intégrer (constaté en revue + QA du ticket 097, PR #126 ; décisions du porteur du 02/12/2026 sur avis du PO)
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : revu, QA verte, à intégrer (constaté en revue + QA du ticket 097, PR #126 ; décisions du porteur du 02/12/2026 sur avis du PO)
 - **Gravité** : mineure (aucune donnée fausse : la jauge glucides passe « au-dessus » ; seule l'alerte de plafond manque et son texte devient ambigu)
 - **Lié à** : 097 (hypothèse 2 du développeur), 006 (RAV-2), `CompositionParameters.carbsSoftCapGramsPerHour`, `docs/tests.md` §83
 

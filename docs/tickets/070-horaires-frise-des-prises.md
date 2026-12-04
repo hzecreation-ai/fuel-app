@@ -1,6 +1,6 @@
 # Ticket 070 — Horaires des prises J (2/2) : frise des prises
 
-- **Statut** : en revue (02/12/2026), branche `feature/070-horaires-frise-des-prises`
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue (02/12/2026), branche `feature/070-horaires-frise-des-prises`
 - **Taille** : M
 - **Dépendances** : 058, 059, 060
 - **Réf.** : ticket 024 ; `docs/design/024-j-specs.md` §2 (`IntakeTimeline`), §3.8 ; planche 2 écran 2 ; tickets 028 (boisson continue), 030 (frise)

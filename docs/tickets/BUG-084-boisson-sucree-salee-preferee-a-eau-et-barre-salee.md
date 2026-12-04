@@ -1,6 +1,6 @@
 # BUG-084 — Glucides déjà dans la zone : la boisson sucrée salée est préférée à « eau + barre salée », sodium moins bon
 
-- **Statut** : en revue (correction le 01/12/2026) — constaté pendant la revue et QA de BUG-082 le 01/12/2026. Comportement antérieur à BUG-082 (même plan avec le moteur de develop, seuil mis à 0), rendu visible en sortie courte.
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue (correction le 01/12/2026) — constaté pendant la revue et QA de BUG-082 le 01/12/2026. Comportement antérieur à BUG-082 (même plan avec le moteur de develop, seuil mis à 0), rendu visible en sortie courte.
 - **Gravité** : faible (aucun plafond dépassé, glucides et eau identiques ; seul le sodium est moins proche de sa cible).
 - **Lié à** : BUG-042 (choix sur le sodium), BUG-082 (CA3 : « la boisson la plus adaptée »).
 

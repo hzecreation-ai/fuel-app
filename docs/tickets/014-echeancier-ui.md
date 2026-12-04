@@ -1,6 +1,6 @@
 # Ticket 014 — Écran échéancier des prises
 
-- **Statut** : terminé (28/11/2026) — PR #1 approuvée par le tech lead et mergée dans `develop` ; BUG-026 et BUG-027 corrigés ; hypothèses D1 à valider par le porteur
+- **Statut** : terminé (28/11/2026) — PR #1 approuvée par le tech lead et mergée dans `develop` ; BUG-026 et BUG-027 corrigés ; hypothèses acceptées par le porteur le 03/12/2026
 - **Taille** : S
 - **Dépendances** : 007, 013
 - **Réf.** : architecture §7
@@ -59,6 +59,8 @@ RAV-4 (CA1 à CA3).
 - Snackbar via `rememberCoroutineScope` (schéma BUG-023). Les textes sont dans `res/values/strings_schedule.xml`.
 
 ### Hypothèses D1 (à valider par le porteur)
+
+> **Acceptées par le porteur le 03/12/2026.** Points 2 et 3 réglés depuis (intervalle enregistré dans `intakeIntervalMin`, message « Les horaires seront à refaire »), comme les API manquantes (`IntakeScheduler.rebuild`). Points 1, 4, 5 et 6 : comportement actuel, accepté tel quel.
 1. **Une ligne `ScheduledIntake` par prise**, pas par produit. Une prise donne un rappel, avec un libellé et des totaux, ce qui convient au ticket 015. Le détail des portions n'est pas stocké. Conséquence : une prise rechargée est vue par le moteur comme un seul élément `r<n>` (totaux, libellé enregistré). Si elle est ensuite fusionnée avec une autre prise par un déplacement, son libellé peut contenir la quantité en double (« Boisson 100 mL 100 mL »). « Recalculer » repart du plan.
 2. **Intervalle par séance non persisté** : aucune colonne ne le stocke. Il est retrouvé à partir des prises enregistrées. Si le porteur veut l'enregistrer : ajouter `SessionEntity.intakeIntervalMin` (migration Room, ticket data).
 3. **Réenregistrer le plan** dans « Composer le ravito » efface les horaires (`replacePlan(…, intakes = [])` du ticket 013). Il faut alors recalculer les horaires, ce qui est cohérent puisque le plan a changé. Rien ne le signale encore à l'utilisateur. Une proposition : un message « Les horaires seront à refaire ».

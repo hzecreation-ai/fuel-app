@@ -1,6 +1,6 @@
 # Ticket 064 — Accueil J (2/2) : bande de la semaine, séances à venir, états, « Tout voir »
 
-- **Statut** : en revue (02/12/2026)
+- **Statut** : terminé (03/12/2026, fusionné dans develop) — statut précédent : en revue (02/12/2026)
 - **Taille** : M
 - **Dépendances** : 063 (mêmes fichiers), 060 (`WeekStrip`)
 - **Réf.** : ticket 024 ; `docs/design/024-j-specs.md` §2 (`WeekStrip`, `SegmentedGroup`, `StatusPill`, `EmptyState`, `ErrorBanner`, `LoadingBlock`), §3.2 ; planche 1 écrans 1 et 4 ; tickets 022, 025, 026, 036, 043, 045, RAV-2 (modèles)
