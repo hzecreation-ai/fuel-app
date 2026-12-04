@@ -3683,3 +3683,35 @@ Déplacement sans changement visible (branche locale `feature/101-dette-du-094`,
 
 ### 99.2 Non vérifié (téléphone)
 - Aucun changement attendu. Contrôle rapide : démarrage et onglets, « + » (séance, produit), fermeture des parcours, démarrage d'une séance puis rotation, replanification avec les trois erreurs, choix d'une séance Intervals.icu.
+## 100. Nom Kerozen, signature release, versions et workflow manuel (021, partie technique) — revue et QA
+
+Branche locale `feature/021-release-kerozen` (439f687, contre `origin/docs/021-nom-kerozen`). Clé jetable générée dans le scratchpad de la session (hors dépôt), supprimée après les essais.
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-021-1 | Nom visible : `app_name` « Kerozen » (lanceur via `android:label`, À propos via `stringResource`) ; libellé de l'appli, `packageName` et `BuildConfig.APPLICATION_ID` sous Robolectric (debug : « Kerozen dev », `com.hze.kerozen.debug` ; release : « Kerozen », `com.hze.kerozen`) ; package du code `app.fuel` | `KerozenNameQaTest` (2, debug ; le projet n'a pas de tests unitaires release : release vérifiée par l'AAB et ses ressources fusionnées), `aapt2 dump badging` de l'APK debug (`com.hze.kerozen.debug`, « Kerozen dev »), lecture | OK |
+| Q-021-2 | Aucun « Fuel » visible restant : `grep -w Fuel` dans `app/src/main/res` (hors `Theme.Fuel`, invisible) et dans les chaînes Kotlin (seuls des tags de log) ; canaux de notification et titres lus dans les ressources ; aucun User-Agent défini | grep | OK |
+| Q-021-3 | Nom de fichier d'export proposé `kerozen-export-AAAAMMJJ.json` | `DataSettingsViewModelTest` | OK |
+| Q-021-4 | Stockage et format inchangés : `fuel.db`, DataStore `profile` et `secret_store`, alias `fuel_secret_master_key`, `app.fuel.backup` ; module `:data` non touché par le diff ; un vrai export de « Fuel » (ressource 017) est accepté par l'appli renommée | `KerozenRenameQaTest` (2), `git diff --stat` | OK |
+| Q-021-5 | Code qui dépend de l'identifiant : tous les intents de réglages utilisent `context.packageName` ; aucun `authorities` ni identifiant `app.fuel` en dur dans le manifeste ; actions internes des rappels (`app.fuel.reminders.action.*`) en intents explicites | grep | OK |
+| Q-021-6 | Build local sans clé : suite complète verte ; `:app:bundleRelease` réussit, AAB non signé (`jarsigner -verify` : « jar is unsigned ») | Gradle, jarsigner | OK |
+| Q-021-7 | Signature partielle (une variable d'environnement, ou une propriété `kerozen.signing.*`) : échec à la configuration, message listant les valeurs manquantes ; valeur blanche seule = ignorée (build non signé) | Gradle | OK |
+| Q-021-8 | Versions invalides (`versionCode` 0, 2100000001 ; `versionName` 1.0) : échec à la configuration avec message clair | Gradle | OK |
+| Q-021-9 | Build signé avec clé jetable PKCS12 et `-Pkerozen.versionCode=7 -Pkerozen.versionName=0.2.0` : « jar verified », empreinte SHA-256 du certificat de l'AAB = celle du keystore, manifeste fusionné `package="com.hze.kerozen"`, `versionCode="7"`, `versionName="0.2.0"` | Gradle, jarsigner, keytool | OK |
+| Q-021-10 | Étape de validation des entrées du workflow rejouée en bash : vide → `gradle.properties` ; refusés : `0`, `01`, `2100000001`, 11 chiffres, `1;rm`, saut de ligne, espace initial, `1.0`, `1.0.0;x`, `$(id)`, `v1.0.0` ; acceptés : `7`, `2100000000`, `0.2.0`, `0.2.0-rc.1` | bash | OK |
+| Q-021-11 | `release.yml` relu ligne à ligne : `workflow_dispatch` seul, `permissions: contents: read`, concurrence sans annulation, entrées passées par `env` (pas d'injection), cache Gradle en lecture seule, pas de cache de configuration, aucun `echo`/`set -x` de secret, keystore dans `$RUNNER_TEMP` en `umask 077` et supprimé en `if: always()`, contrôle « jar verified » (et non le code retour), artefact 30 jours, aucun envoi Play | lecture | OK (remarques 100.1) |
+| Q-021-12 | Base64 sous PowerShell 5.1 (`[Convert]::ToBase64String` + `Set-Content -NoNewline`) : fichier sans retour à la ligne, identique octet pour octet à `base64 -w 0`, décodé à l'identique par `base64 --decode` | PowerShell, bash | OK |
+| Q-021-13 | `.gitignore` : `*.jks`, `*.keystore`, `*.p12`, `*.pem`, `keystore.properties`, `*.aab`, `*.apk` ; aucun secret ni keystore dans le diff | lecture, git | OK |
+| Q-021-14 | Décision du porteur (04/12/2026), appliquée par la QA : debug `applicationIdSuffix = ".debug"` et `app_name` « Kerozen dev » (`app/src/debug/res/values/strings.xml`) ; manifeste fusionné debug `com.hze.kerozen.debug`, release inchangé `com.hze.kerozen` ; rien ne dépend de l'identifiant en dur (pas de FileProvider ni de `manifestPlaceholders`, intents en `packageName`, actions des rappels en intents explicites, aucun test ne fige l'ancien identifiant) ; `scripts/cold-start.sh` visait encore `app.fuel` par défaut : corrigé en `com.hze.kerozen.debug` | Gradle, grep, `KerozenNameQaTest` | OK |
+
+### 100.1 Remarques (non bloquantes)
+- Corrigé par la QA dans `docs/deploiement.md` : variante PowerShell de `gh secret set` (la redirection `<` n'y existe pas ; `--body (Get-Content -Raw …)`), suppression du `.b64` en PowerShell, et rappel que *Run workflow* n'apparaît qu'une fois `release.yml` sur `main`.
+- Le workflow peut être lancé sur n'importe quelle branche (dont une branche non relue) : la procédure dit `release/X.Y.Z` ou le tag. Un garde (refus hors `release/*`, `hotfix/*`, `v*`) ou un *environment* GitHub protégé serait un durcissement possible, au choix du porteur.
+- Décodage du keystore : un secret collé avec un retour chariot (`\r`) ferait échouer `base64 --decode` (« invalid input ») ; l'échec est visible, mais un `tr -d '\r\n '` avant le décodage le rendrait tolérant.
+- Valeur de signature blanche ignorée sans message : sans effet en CI (le workflow vérifie les 4 secrets), à savoir en local.
+
+### 100.2 Non vérifié
+- Le workflow lui-même (sans les secrets du porteur, et il ne peut être lancé qu'une fois sur `main`) : syntaxe des actions, `sdkmanager`, décodage, durée, nom et contenu de l'artefact, résumé du run. L'étape de validation a été rejouée en local ; les autres étapes sont reprises de la CI (mêmes versions d'actions).
+- La saisie masquée de `gh secret set` dans Git Bash (mintty) ; l'interface web reste l'alternative documentée.
+- Play Console : acceptation de l'AAB, Play App Signing, comparaison de l'empreinte (actions du porteur).
+- Téléphone : installation de « Kerozen dev » à côté de « Fuel » (et plus tard de « Kerozen » du Play Store), noms sous les icônes, données séparées, notifications, reprise des données par export / import (procédure de `docs/deploiement.md`).

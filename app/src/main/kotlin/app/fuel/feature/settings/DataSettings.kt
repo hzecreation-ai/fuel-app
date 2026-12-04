@@ -156,9 +156,9 @@ class DataSettingsViewModel(
     /** Fichier lu, en attente de confirmation (non conservé après la mort du processus : à rechoisir). */
     private var pending: ParsedBackup? = null
 
-    /** Nom proposé au sélecteur : `fuel-export-AAAAMMJJ.json` (architecture §5.4). */
+    /** Nom proposé au sélecteur : `kerozen-export-AAAAMMJJ.json` (architecture §5.4, nom de l'appli D4). */
     fun exportFileName(): String =
-        "fuel-export-" + FILE_DATE.format(Instant.ofEpochMilli(clock()).atZone(zone())) + ".json"
+        "kerozen-export-" + FILE_DATE.format(Instant.ofEpochMilli(clock()).atZone(zone())) + ".json"
 
     /** Document choisi pour l'export ; `null` = sélecteur annulé. */
     fun onExportTarget(uri: Uri?) {
