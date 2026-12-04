@@ -22,12 +22,6 @@
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
 
-# Garde-fou du CA4 (ticket 103, ADR 008 § 5) : la saisie de la clé API Intervals.icu est réservée au debug
-# (BuildConfig.INTERVALS_API_KEY_ENTRY = false en release). Si une évolution la rendait de nouveau atteignable en
-# release, R8 ferait échouer le build au lieu de la livrer.
--checkdiscard class app.fuel.feature.settings.IntervalsSettingsKt {
-    void DevKeySection(...);
-}
--checkdiscard class app.fuel.feature.settings.IntervalsSettingsViewModel {
-    void saveAndTest(...);
-}
+# Garde-fou du CA4 (ticket 103, ADR 008 § 5) : la saisie de la clé API Intervals.icu est réservée au debug.
+# Il n'est PAS ici : `-checkdiscard` ne voit pas une méthode atteignable mais inlinée par R8 (BUG-195). Le contrôle est
+# la tâche checkReleaseApiKeyEntryAbsent (app/build.gradle.kts), qui cherche le code de la saisie dans mapping.txt.
