@@ -1,3 +1,4 @@
+import com.android.build.api.artifact.SingleArtifact
 import java.util.Properties
 
 // Application Android (Compose). Kotlin est intégré à AGP 9 : pas de plugin kotlin-android.
@@ -164,6 +165,34 @@ android {
     }
 }
 
+/*
+ * BUG-195 (garde-fou du CA4 du ticket 103, ADR 008 § 5) : la saisie de la clé API Intervals.icu est réservée au
+ * debug. Après R8, la release échoue si mapping.txt contient le moindre cadre de code de cette saisie, même inliné
+ * dans une autre méthode (ce que `-checkdiscard` ne voit pas). Branché sur l'empaquetage APK et AAB :
+ * `assembleRelease` (CI) et `bundleRelease` (release.yml) le lancent. Détail : docs/deploiement.md, section « R8 ».
+ */
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        val variantName = variant.name.replaceFirstChar { it.uppercase() }
+        val check = tasks.register<CheckApiKeyEntryAbsentTask>("check${variantName}ApiKeyEntryAbsent") {
+            mappingFile.set(variant.artifacts.get(SingleArtifact.OBFUSCATION_MAPPING_FILE))
+            // Propriétaire (nom complet d'origine) et méthode : la méthode, ses lambdas (`nom$…`) et ses classes
+            // internes (`Propriétaire$nom$…`) sont visées. À compléter si la saisie de clé gagne du code dédié.
+            forbidden.set(
+                listOf(
+                    "app.fuel.feature.settings.IntervalsSettingsKt#DevKeySection",
+                    "app.fuel.feature.settings.IntervalsSettingsViewModel#saveAndTest"
+                )
+            )
+            // Contre le faux vert après un renommage : chaque méthode visée doit encore être déclarée dans le code.
+            sources.from(fileTree("src/main/kotlin") { include("**/*.kt") })
+            report.set(layout.buildDirectory.file("reports/apiKeyEntry/${variant.name}.txt"))
+        }
+        tasks.matching { it.name == "package$variantName" || it.name == "package${variantName}Bundle" }
+            .configureEach { dependsOn(check) }
+    }
+}
+
 dependencies {
     implementation(project(":engine"))
     implementation(project(":data"))
@@ -206,4 +235,83 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)
+}
+
+/*
+ * BUG-195 : échoue si le mapping R8 de la release contient un cadre (méthode gardée ou inlinée, lambda, classe interne)
+ * d'une méthode interdite. Format du mapping : en-tête de classe `nom.origine -> obf:` puis membres indentés
+ * `[début:fin:]type [Classe.d.origine.]méthode(args)[:lignes] -> obf` (nom qualifié quand le code vient d'une autre
+ * classe, cas de l'inlining). La section synthétique `ComposeStackTrace -> $$compose:` (table des clés de groupes Compose,
+ * sans code) est ignorée : elle cite les fonctions @Composable même retirées.
+ */
+@CacheableTask
+abstract class CheckApiKeyEntryAbsentTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val mappingFile: RegularFileProperty
+
+    @get:Input
+    abstract val forbidden: ListProperty<String>
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sources: ConfigurableFileCollection
+
+    @get:OutputFile
+    abstract val report: RegularFileProperty
+
+    @TaskAction
+    fun check() {
+        val targets = forbidden.get().map { it.substringBefore('#') to it.substringAfter('#') }
+        val code = sources.files.joinToString("\n") { it.readText() }
+        val undeclared = targets.filterNot { (_, method) -> Regex("""\bfun\s+$method\s*\(""").containsMatchIn(code) }
+        if (undeclared.isNotEmpty()) {
+            throw GradleException(
+                "Garde-fou de la clé API (BUG-195) : méthode(s) introuvable(s) dans src/main/kotlin : " +
+                    undeclared.joinToString { "${it.first}.${it.second}" } +
+                    ". Renommée(s) ? Mettre à jour la liste dans app/build.gradle.kts (checkReleaseApiKeyEntryAbsent)."
+            )
+        }
+        val header = Regex("""^(\S+) -> (\S+):$""")
+        val member = Regex("""^\s+(?:\d+:\d+:)?\S+ ([^\s(]+)\(""")
+        val hits = mutableListOf<String>()
+        var owner = ""
+        var composeTable = false
+        mappingFile.get().asFile.useLines { lines ->
+            lines.forEachIndexed { index, line ->
+                if (line.startsWith("#") || line.isBlank()) return@forEachIndexed
+                val head = header.matchEntire(line)
+                if (head != null) {
+                    owner = head.groupValues[1]
+                    composeTable = head.groupValues[2] == "\$\$compose"
+                    if (!composeTable && targets.any { (cls, method) -> owner.startsWith("$cls\$$method\$") }) {
+                        hits += "${index + 1}: $line"
+                    }
+                    return@forEachIndexed
+                }
+                if (composeTable) return@forEachIndexed
+                val name = member.find(line)?.groupValues?.get(1) ?: return@forEachIndexed
+                val cls = if ('.' in name) name.substringBeforeLast('.') else owner
+                val method = name.substringAfterLast('.')
+                if (targets.any { (c, m) -> c == cls && (method == m || method.startsWith("$m\$")) }) {
+                    hits += "${index + 1}: ${line.trim()}"
+                }
+            }
+        }
+        report.get().asFile.writeText(
+            if (hits.isEmpty()) {
+                "OK : aucun cadre de ${forbidden.get()} dans ${mappingFile.get().asFile.name}\n"
+            } else {
+                hits.joinToString("\n", postfix = "\n")
+            }
+        )
+        if (hits.isNotEmpty()) {
+            throw GradleException(
+                "La saisie de la clé API Intervals.icu est atteignable en release (BUG-195, ADR 008 § 5) : " +
+                    "${hits.size} cadre(s) dans le mapping R8, par exemple :\n" + hits.take(5).joinToString("\n") +
+                    "\nListe complète : ${report.get().asFile}. " +
+                    "BuildConfig.INTERVALS_API_KEY_ENTRY doit rester false en release."
+            )
+        }
+    }
 }

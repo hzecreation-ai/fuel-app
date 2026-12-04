@@ -80,7 +80,8 @@ jobs:
         run: ./gradlew spotlessCheck lint test assembleDebug --stacktrace
 
       # Ticket 103 : release minifiée par R8 (non signée) pour attraper sur chaque PR une règle manquante ou le retour
-      # en release de la saisie de clé API (-checkdiscard). Identifiant client factice, pas le plan B
+      # en release de la saisie de clé API (tâche checkReleaseApiKeyEntryAbsent, BUG-195 :
+      # contrôle du mapping R8, lancée avant l'empaquetage). Identifiant client factice, pas le plan B
       # `intervals.disabled` : R8 doit traiter le même code que la version publiée. Étape séparée pour que
       # l'identifiant factice n'atteigne pas les tests.
       - name: Construire la release minifiée (contrôle R8)
