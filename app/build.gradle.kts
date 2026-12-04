@@ -154,7 +154,13 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
         // Tests Robolectric répartis sur plusieurs JVM : moitié des cœurs, plafonnée à 4 (mémoire ; 1 sur un runner 2 cœurs).
-        unitTests.all { it.maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4) }
+        unitTests.all {
+            it.maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
+            // Ticket 103 : RouteEnumKeepRulesTest lit proguard-rules.pro ; sans cette entrée, Gradle (cache de build
+            // compris, en CI) réutiliserait un résultat vert après le retrait d'une règle.
+            it.inputs.file("proguard-rules.pro").withPropertyName("proguardRules")
+                .withPathSensitivity(PathSensitivity.RELATIVE)
+        }
     }
 }
 

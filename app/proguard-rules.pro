@@ -13,6 +13,7 @@
 # Class.forName(nom complet de l'enum). Renommé par R8, l'appli plante à l'ouverture de l'écran (constaté sur
 # émulateur au ticket 103 : « Cannot find class with name app.fuel.data.model.ProductType? »). Garder le nom de
 # chaque enum utilisé comme argument de route ; en ajouter un ici avec toute nouvelle route qui prend un enum.
+# Garde-fou : RouteEnumKeepRulesTest (tests unitaires de app) échoue si un enum des routes manque ici.
 -keep enum app.fuel.data.model.ProductType
 -keep enum app.fuel.engine.Sport
 

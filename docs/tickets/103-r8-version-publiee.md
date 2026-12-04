@@ -1,6 +1,6 @@
 # Ticket 103 — Activer R8 (réduction du code) sur la version publiée
 
-- **Statut** : en revue — décision du porteur (04/12/2026), préalable au test fermé (ticket 021)
+- **Statut** : revue et QA faites (04/12/2026), reste CA6 (porteur) et BUG-195 — décision du porteur (04/12/2026), préalable au test fermé (ticket 021)
 - **Taille** : S à M
 - **Priorité** : 1 (avant la publication)
 - **Dépendances** : 021 (build release signé, `release.yml`), 054 (clé API désactivée en release)
@@ -88,3 +88,25 @@ En cas de plantage : noter l'heure et l'écran ; la Play Console (Qualité › P
 - **Coût CI** (CA8) : estimé +3 à 5 min par run sur un runner GitHub (compilation release des modules + R8), à mesurer sur les premiers runs ; repli prévu dans `docs/deploiement.md` (étape limitée aux push `develop`/`main`).
 - La CI attrape les erreurs de construction R8, **pas** les plantages à l'exécution (ex. un nouvel enum en argument de route sans règle) : un test qui démarre l'APK release (instrumenté sur émulateur) serait le vrai filet ; non fait (non exigé, coût CI élevé).
 - Les noms de classes dans le journal local (`BackgroundErrors` : `javaClass.name`) sont désormais renommés en release : à retraduire avec le `mapping.txt` de la version.
+
+## Revue et QA (04/12/2026, branche `build/103-r8`)
+
+**Verdict** : favorable avec réserves. R8 et la réduction des ressources sont en place, la release se construit sans avertissement, les règles sont minimales et commentées, aucun secret n'est ajouté. Restent : CA6 (essai S25 du porteur) et BUG-195 (garde-fou `-checkdiscard` partiel, mineur). Détail des cas : `docs/tests.md` § 103.
+
+### Revue
+- Règles : `-keep enum` ciblés sur les deux enums d'arguments de route (le minimum : nom de classe seul, `values()`/`valueOf` déjà gardés par `proguard-android-optimize`) ; aucun keep global, pas de `-dontobfuscate`. Les règles des bibliothèques (Room, kotlinx.serialization pour l'export `app.fuel.backup` et les routes, Ktor/OkHttp, DataStore, Tink, Navigation, Compose) sont bien appliquées (`configuration.txt`). Pas de WorkManager dans l'appli ; service, récepteurs et activités gardés par AAPT. Aucune réflexion maison hors `javaClass.name` du journal (réserve déjà notée).
+- `mapping.txt` : sous `build/` (ignoré), jamais commité ; `bundleRelease` seul le produit bien au chemin de l'artefact de `release.yml` (vérifié). Il pèse 64 Mo car il inclut la table des clés de groupes Compose (`ComposeStackTrace -> $$compose`).
+- Workflows : aucun secret nouveau ni affiché. L'identifiant factice `ci-r8-check` est limité à l'étape de `ci.yml`, l'APK release de la CI n'est pas publié, et `release.yml` (workflow séparé) lit `secrets.INTERVALS_CLIENT_ID` et échoue s'il manque : le factice ne peut pas finir dans une publication.
+- Précision sur « CA4 » ci-dessus : `DevKeySection` figure dans `mapping.txt`, mais seulement dans la table synthétique Compose (aucun code) ; `usage.txt` n'est pas une preuve suffisante seule (une méthode inlinée y figure aussi comme « retirée », BUG-195). La preuve fiable est l'absence de cadre, même inline, dans `mapping.txt` hors de cette table : vérifiée par la QA. Le nom `saveAndTest` reste dans le dex comme métadonnée de la référence `viewModel::saveAndTest` (sans code).
+
+### QA
+- CA1, CA2, CA3, CA4 (preuve), CA5, CA7, CA8 : vérifiés. CA6 : non fait (porteur). Release reconstruite : `INTERVALS_CLIENT_ID=fake-qa103 ./gradlew :app:assembleRelease` vert en 2 min 20 s, APK 7 735 093 o ; `:app:bundleRelease` vert, AAB 9 307 993 o. Aucun émulateur ni appareil disponible pendant la QA : pas de nouveau parcours (celui du devops fait foi), rien branché sur le S25.
+- **Garde-fou ajouté contre le plantage trouvé** : `app/src/test/kotlin/app/fuel/navigation/RouteEnumKeepRulesTest.kt` (JVM, sans Robolectric, dans `testDebugUnitTest` donc dans la CI). Méthode : réflexion sur les classes de `Routes`, puis parcours des descripteurs kotlinx.serialization — la même information que lit Navigation (`Class.forName(serialName)` des éléments `SerialKind.ENUM`), listes et classes imbriquées comprises — comparée aux `-keep enum` actifs de `app/proguard-rules.pro`. Contrôles annexes : `serialName` d'enum = nom de classe, règle `-keep enum` périmée, route d'essai (enum nullable et en liste), et toute destination `composable<…>`/`dialog<…>`/`navigation<…>` du source doit être une classe de `Routes`. Vérifié en négatif (règle `Sport` retirée → échec explicite).
+- Correction QA dans `app/build.gradle.kts` : `proguard-rules.pro` déclaré en entrée des tests unitaires. Sans elle, retirer une règle laissait `testDebugUnitTest` UP-TO-DATE (et la CI, avec le cache de build, aurait repris le résultat vert) — constaté.
+- `-checkdiscard` : vérifié en négatif en passant `INTERVALS_API_KEY_ENTRY` à `true` en release → échec sur `DevKeySection` (bon). Mais sur `saveAndTest`, la méthode atteignable est inlinée par R8 et le contrôle passe : **BUG-195** (pistes dans la fiche ; l'essai `-keep,allowshrinking` donne un faux positif sur `saveAndTest`).
+- Docs : `docs/deploiement.md` (mention du test et limite du `-checkdiscard`), `app/proguard-rules.pro` (commentaire renvoyant au test), `docs/tests.md` § 103.
+- Suite : `spotlessApply` puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` : BUILD SUCCESSFUL (2 min 18 s).
+
+### Points à trancher
+- BUG-195 : corriger avant la publication (contrôle sur `mapping.txt` recommandé) ou accepter le garde-fou partiel (la preuve actuelle de l'absence reste valable pour ce commit).
+- Coût CI de l'étape release (CA8) à mesurer sur les premiers runs.

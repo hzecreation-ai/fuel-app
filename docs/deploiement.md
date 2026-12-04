@@ -228,9 +228,9 @@ L'AAB embarque la table de correspondance (`BUNDLE-METADATA/com.android.tools.bu
 
 **Règles** (`app/proguard-rules.pro`, chacune commentée) :
 - aucune règle « keep » globale : Room, kotlinx.serialization, Ktor, OkHttp, DataStore, Tink, Navigation et Compose apportent leurs propres règles (liste complète : `app/build/outputs/mapping/release/configuration.txt`) ;
-- **enums passés en argument d'une route typée** (`Routes.kt`) : Navigation les retrouve par `Class.forName`, leur nom doit être gardé (`ProductType`, `Sport`). **Toute nouvelle route qui prend un enum doit ajouter son enum ici**, sinon la release plante dès l'accueil (constaté sur émulateur avant la règle) ;
+- **enums passés en argument d'une route typée** (`Routes.kt`) : Navigation les retrouve par `Class.forName`, leur nom doit être gardé (`ProductType`, `Sport`). **Toute nouvelle route qui prend un enum doit ajouter son enum ici**, sinon la release plante dès l'accueil (constaté sur émulateur avant la règle). Garde-fou : le test JVM `RouteEnumKeepRulesTest` (`app/src/test/.../navigation/`, lancé par `testDebugUnitTest` et la CI) échoue si un enum des routes n'a pas sa règle ;
 - numéros de ligne gardés (traces lisibles une fois retraduites) ;
-- `-checkdiscard` sur la saisie de clé API Intervals.icu (`DevKeySection`, `saveAndTest`) : si elle redevenait atteignable en release, le build release échoue (ADR 008 § 5) ;
+- `-checkdiscard` sur la saisie de clé API Intervals.icu (`DevKeySection`, `saveAndTest`) : si elle redevenait atteignable en release, le build release échoue (ADR 008 § 5) ; **limite** : ne voit pas une méthode atteignable mais inlinée par R8 (BUG-195, ouvert) ;
 - `data/consumer-rules.pro`, `network/consumer-rules.pro` : volontairement sans règle (un commentaire dit pourquoi).
 
 **Fichiers produits** (`app/build/outputs/mapping/release/`, jamais commités : `build/` est ignoré) : `mapping.txt` (noms d'origine), `usage.txt` (code retiré), `seeds.txt` (code gardé par une règle), `configuration.txt` (toutes les règles appliquées), `resources.txt` (ressources retirées).
