@@ -72,3 +72,30 @@ Tête relue : `52b511b`. Détail des cas : `docs/tests.md` §84.
 
 ### Reste à vérifier sur le S25
 Fin de séance avec une seule réponse ; toucher les tuiles et la carte avec des gants ; export puis import réel d'un ressenti « symptômes seuls » ; lisibilité de « — » au soleil.
+
+## Recette PO (04/12/2026)
+
+Recette sur dossier (sans téléphone) : fiche, `HistoryModel.kt` (`hasAnswer`, `canSave`, `toEntity`), `FeedbackScales.kt`, `strings_history.xml`, `docs/tests.md` §84, captures `099-apres-fiche-100-clair` et `099-apres-formulaire-vide-100-clair`.
+
+**Verdict : accepté avec réserves.** Les trois demandes du porteur sont tenues ; deux points d'usage à trancher.
+
+### Besoin du porteur contre l'implémentation
+- « Enregistrer même si je ne remplis pas tout » : oui. Une seule information (effort, forme, digestion, un symptôme ou une note non vide) suffit ; formulaire vide ⇒ bouton inactif avec le rappel « Donne au moins une réponse, un symptôme ou une note pour enregistrer. » (tutoiement, clair) ; « Plus tard » reste disponible. Questions sans réponse enregistrées vides, jamais 0 ni valeur devinée. BUG-174 (import qui refusait tout le fichier) corrigé et testé.
+- « Si renseigné on l'affiche, sinon .. » : oui, sur la fiche **et** dans la liste de l'historique, avec « — » (une seule chaîne `feeling_not_filled_value`). Le tiret est plus lisible que « .. » et ne se confond pas avec une ponctuation : je le recommande.
+- « Icônes cliquables qui ramènent à la page pour modifier » : oui, les trois tuiles et la carte symptômes / note ouvrent le ressenti pré-rempli, cibles ≥ 48 dp.
+- Justesse métier : aucune statistique ni conseil ne lit encore le ressenti ; le jour où ce sera le cas (tolérance digestive, entraînement de l'intestin), une réponse absente devra rester absente. C'est bien posé (`FeelingDisplay`, test CA5).
+
+### Réserves (propositions de fiches, non créées)
+1. **Impossible de revenir à « non renseigné » sur une question** (`FeedbackForm.with` / `select` : toucher la réponse déjà choisie ne la retire pas). Avec l'enregistrement partiel, une réponse touchée par erreur (Digestion, gants, fatigue) ne peut plus être effacée, seulement remplacée par une autre valeur, donc une donnée fausse sur la digestion. **Proposition BUG (S)** : « Ressenti : toucher la réponse choisie la retire (question de nouveau sans réponse) ; le bouton Enregistrer suit `hasAnswer` ; test. »
+2. **« Aucun symptôme » affiché pour un ressenti où la digestion n'est pas renseignée** (capture fiche : Effort seul ⇒ « Aucun symptôme »). L'appli affirme une absence de symptômes que l'athlète n'a pas déclarée ; c'est l'information la plus utile pour apprendre sa tolérance digestive. **Proposition (XS)** : si la digestion est sans réponse et qu'aucun symptôme n'est coché, afficher « Symptômes : — » au lieu de « Aucun symptôme ». Hypothèse 2 du développeur acceptable en l'état, à trancher par le porteur.
+3. Icône neutre : sur la capture elle ressemble à un carré arrondi vide (case à cocher ?) plutôt qu'à un visage sans traits. Mineur, à juger sur le téléphone.
+
+### Reste au porteur (S25)
+1. Finir une séance, répondre **seulement** à l'effort, enregistrer : le bouton s'active dès la première réponse, le rappel disparaît.
+2. Formulaire vide : bouton grisé, rappel lisible ; « Plus tard » fonctionne.
+3. Fiche de la séance : tuile répondue avec émoticône et libellé, les deux autres avec l'icône neutre et « — » ; dire si « — » convient (plutôt que « .. ») et si l'icône neutre se comprend.
+4. Toucher chaque tuile puis la carte « Aucun symptôme », **avec des gants** : chacune ouvre l'écran « Ressenti » pré-rempli.
+5. Liste de l'historique : la même séance montre « — » pour les questions vides.
+6. Ressenti fait d'un seul symptôme (ou d'une note seule) : enregistrer, exporter, réimporter le fichier ; le ressenti revient à l'identique, sans erreur d'import.
+7. Lire « — » et l'icône neutre en plein soleil, thème clair et sombre.
+8. Trancher les réserves 1 et 2 ci-dessus.
