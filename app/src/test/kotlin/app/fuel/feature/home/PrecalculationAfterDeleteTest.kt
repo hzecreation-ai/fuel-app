@@ -124,9 +124,9 @@ class PrecalculationAfterDeleteTest {
      * les tâches lancées et finies. Chaque passe ([SessionPrecalculator.precompute]) commence par un `withContext` sur
      * ce répartiteur : [started] augmente donc à chaque passe ; [idle] : aucune passe en train de tourner.
      *
-     * Pourquoi : l'accueil observe les séances enregistrées par **deux** abonnements Room distincts (vignettes
-     * [HomeViewModel.upcoming] et entrée des passes). Voir la vignette changer ne dit pas que la passe a vu le
-     * changement, ni qu'elle est finie ; en CI, une passe encore en cours pendant `nowMillis +=` ou la modification du
+     * Pourquoi : l'accueil lit les séances enregistrées par **un seul abonnement partagé** (ticket 105), traité dans
+     * des coroutines distinctes (vignettes [HomeViewModel.upcoming] et entrée des passes). Voir la vignette changer ne
+     * dit pas que la passe a vu le changement, ni qu'elle est finie ; en CI, une passe encore en cours pendant `nowMillis +=` ou la modification du
      * profil écrivait un pré-calcul daté de la nouvelle heure ou pour le nouveau profil.
      */
     private class PassDispatcher : CoroutineDispatcher() {

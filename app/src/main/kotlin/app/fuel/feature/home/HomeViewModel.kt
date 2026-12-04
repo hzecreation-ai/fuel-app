@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -142,9 +143,21 @@ class HomeViewModel(
     val templates: StateFlow<List<PlanTemplateWithItems>> = templateRepository.templates
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
-    /** Séances Intervals.icu déjà enregistrées (tous statuts, depuis aujourd'hui) : id externe → séance locale (CA4). */
+    /**
+     * Séances Intervals.icu déjà enregistrées (tous statuts, depuis aujourd'hui) : id externe → séance locale (CA4).
+     *
+     * Ticket 105 : un seul abonnement Room, partagé par ses trois lecteurs (vignettes [upcoming], « Mes séances »
+     * [agenda] et entrée des passes de pré-calcul du bloc `init`). `shareIn` sans valeur initiale : chaque lecteur
+     * attend la première vraie lecture (une table vide d'abord ferait afficher « non enregistrée » un instant et
+     * calculer à tort les séances enregistrées) ; `replay = 1` rend la dernière valeur à un lecteur revenu, sans
+     * nouvelle requête. Le jour de début est fixé au premier abonnement et gardé tant qu'un lecteur reste abonné (le
+     * pré-calcul l'est en permanence) : après minuit, la table contient en plus les séances de la veille, sur-ensemble
+     * sans effet visible (la vignette ne montre qu'aujourd'hui à J+6, l'agenda relie les jours affichés par
+     * [agendaSessions]).
+     */
     private val savedByExternalId: Flow<Map<String, SavedIntervalsSession>> =
         sessionRepository.savedIntervalsSessions(clock)
+            .shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), replay = 1)
 
     // Même calcul que la liste « Choisir une séance Intervals.icu » de Nouvelle séance (ticket 036).
     val upcoming: StateFlow<UpcomingUi> = (
@@ -228,6 +241,8 @@ class HomeViewModel(
                 // Ticket 020 : seuls les identifiants des séances enregistrées comptent ; une même entrée ne relance pas
                 // la passe. Room réémet la liste à chaque écriture des tables liées (statut, prises, plan) : sans ce
                 // filtre, `collectLatest` annulait la passe en cours et la refaisait (position demandée deux fois).
+                // Ticket 105 : séances enregistrées lues par le même abonnement partagé que les vignettes, mais traitées
+                // dans une coroutine distincte : voir la vignette changer ne dit pas que cette passe est finie.
                 combine(
                     upcomingRepository.state.map { it.workouts to it.fetchedAtMillis }.distinctUntilChanged(),
                     savedByExternalId.map { it.keys }.distinctUntilChanged(),
