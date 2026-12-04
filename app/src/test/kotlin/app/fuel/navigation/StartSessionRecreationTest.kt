@@ -1,4 +1,4 @@
-package app.fuel.ui.navigation
+package app.fuel.navigation
 
 import android.Manifest
 import androidx.activity.ComponentActivity

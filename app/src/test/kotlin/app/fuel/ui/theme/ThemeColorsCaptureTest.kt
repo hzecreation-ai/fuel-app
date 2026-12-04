@@ -25,6 +25,7 @@ import app.fuel.data.repository.SessionRepository
 import app.fuel.engine.Sport
 import app.fuel.feature.session.NewSessionRoute
 import app.fuel.feature.session.NewSessionViewModel
+import app.fuel.navigation.MainScaffold
 import app.fuel.testing.LiveFixtures
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
@@ -33,7 +34,6 @@ import app.fuel.testing.resetProductionProfile
 import app.fuel.testing.useClock
 import app.fuel.testing.waitFor
 import app.fuel.testing.waitForText
-import app.fuel.ui.MainScaffold
 import java.io.File
 import java.time.Clock
 import java.time.Instant

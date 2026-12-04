@@ -1,6 +1,6 @@
 # ADR 011 — Coque de navigation hors de `ui/` et racine de composition de `:app`
 
-- **Statut** : **proposé (04/12/2026, architecte)** — mis en œuvre par le ticket 101 ; accepté à la fusion du 101 (revue + QA favorables).
+- **Statut** : **accepté (04/12/2026, chef de projet, revue + QA du 101 favorables)** — proposé le 04/12/2026 par l'architecte, mis en œuvre par le ticket 101.
 - **Origine** : dette laissée par le ticket 094 (hypothèses et « Avis sur les hypothèses » de sa revue + QA), revue de conception du 02/12/2026 (`docs/revues/2026-12-02-revue-conception.md`, recommandations 9 et 11).
 - **Liens** : ADR 001 (DI manuelle, `AppContainer`), ADR 009 (interface remplaçable : kit `ui/components`, thème `ui/theme`), `docs/architecture.md` §4, tickets 092 (découpage de la navigation), 094 (package domaine), 101.
 - **Numérotation** : 008 reste réservé à l'OAuth Intervals.icu (ticket 054).

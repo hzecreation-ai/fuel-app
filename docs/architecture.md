@@ -2,7 +2,7 @@
 
 > **Statut : 📝 PROPOSITION v0.2 (25/11/2026) — à valider par le porteur.**
 > Rédigé par l'agent `architecte` à partir de `docs/besoins.md` **v1.1** (validé ; seule intégration : Intervals.icu).
-> Les choix importants sont détaillés dans `docs/decisions/` (ADR 001 à 007, 009, 010 ; 008 réservé à l'OAuth Intervals.icu). Le découpage en tickets est dans `docs/tickets/`.
+> Les choix importants sont détaillés dans `docs/decisions/` (ADR 001 à 007, 009 à 011 ; 008 réservé à l'OAuth Intervals.icu). Le découpage en tickets est dans `docs/tickets/`.
 > Légende : **[VÉRIFIÉ]** = lu dans la doc officielle (URL citée) ; **[INCERTAIN]** = à confirmer (test ou décision du porteur).
 
 ---
@@ -84,19 +84,21 @@ fuel/                                 (package provisoire : app.fuel — à remp
 │   ├── weather/                       OpenMeteoClient
 │   └── common/                        HttpClientFactory, erreurs typées (NoNetwork, Unauthorized, RateLimited…)
 └── app/               :app           Application Android (Compose)
-    ├── AppContainer.kt                DI manuelle
+    ├── AppContainer.kt                DI manuelle (avec FuelApplication et MainActivity : racine de composition, ADR 011)
+    ├── navigation/                    Coque, package app.fuel.navigation (ticket 101, ADR 011) : FuelApp.kt (NavHost, barre
+    │                                  d'onglets flottante et « + », ticket 092), routes typées (@Serializable, Routes.kt),
+    │                                  un graphe par fonctionnalité, démarrage de séance par événement (StartSessionViewModel)
     ├── ui/theme/                     Thème J : FuelPalette (seule source de couleurs), FuelTextStyles, FuelDimens, FuelShapes, FuelMotion
     ├── ui/components/                Kit J : FuelButton, ActionPair, DialogButtons, blocs connectés, messages, formes de nutriment,
     │                                  jauges, choix, compteur, champs, semaine, calendrier, barre flottante, SubScreen
-    ├── ui/FuelApp.kt                  Coque : NavHost, barre d'onglets flottante et « + » (ticket 092)
-    ├── ui/navigation/                 Routes typées (@Serializable, Routes.kt), un graphe par fonctionnalité, démarrage de séance par événement (StartSessionViewModel)
     ├── ui/SportUi.kt                  Seule correspondance sport → libellé, icône, verbe du titre (HeadlineVerb), mots du contenant
     ├── domain/                        Package app.fuel.domain (ticket 094) : services d'application sans écran, pont entre
     │                                  l'appli et le moteur : SessionCalculator, SessionForm, SessionReplanner, SessionPrecalculator,
     │                                  SessionEditing, SaveSessionCalculation, calculs enregistrés, FuelingPlanOps, ProfileForm…
     ├── repository/                    Package app.fuel.repository (≠ app.fuel.data.repository) : dépôts qui ont besoin
     │                                  de :network, donc impossibles dans :data. UpcomingWorkoutsRepository (cache
-    │                                  mémoire des séances Intervals.icu, un seul verrou pour tout l'état, ticket 093)
+    │                                  mémoire des séances Intervals.icu, un seul verrou pour tout l'état, ticket 093),
+    │                                  PlannedWorkoutSource et son implémentation IntervalsPlannedWorkoutSource (ticket 101)
     ├── feature/onboarding/            INF-1, PRO-1
     ├── feature/session/               Saisie séance (dont « Choisir une séance Intervals.icu »), résultat, détail du calcul
     ├── feature/fueling/               Composition, échéancier
@@ -110,13 +112,14 @@ fuel/                                 (package provisoire : app.fuel — à remp
 
 Règles de dépendance : `app → network → engine`, `app → data → engine`, `app → engine`. **`engine` ne dépend de rien** (hors stdlib Kotlin + kotlinx.serialization pour les paramètres). **`network` ne dépend pas de `data`** (ticket 083) : les identifiants Intervals.icu lui sont passés en paramètres par l'appli, qui les lit dans le coffre ; leurs règles de validité sont dans `IntervalsClient`. Aucun module ne dépend de `app`. Le module `:network` reste séparé (et non fusionné dans `:data`) pour isoler Ktor et tester les mappings sans base de données ; il est petit.
 
-**Dépôts de `:app` (ticket 093).** Un dépôt qui manipule des types de `:network` (ici : cache en mémoire des séances Intervals.icu et de leurs erreurs) va dans `app.fuel.repository` : `:data` ne peut pas l'accueillir, puisqu'il ne dépend pas de `:network`. Un dépôt qui ne lit que la base, DataStore ou le coffre reste dans `:data` (`app.fuel.data.repository`). Ces dépôts ne contiennent ni écran ni ViewModel. L'interface `PlannedWorkoutSource` est déclarée dans `repository/` (ticket 094) ; son implémentation Intervals.icu (`IntervalsPlannedWorkoutSource`) est encore dans `feature/session/IntervalsPick.kt`, branchée par `AppContainer`.
+**Dépôts de `:app` (ticket 093).** Un dépôt qui manipule des types de `:network` (ici : cache en mémoire des séances Intervals.icu et de leurs erreurs) va dans `app.fuel.repository` : `:data` ne peut pas l'accueillir, puisqu'il ne dépend pas de `:network`. Un dépôt qui ne lit que la base, DataStore ou le coffre reste dans `:data` (`app.fuel.data.repository`). Ces dépôts ne contiennent ni écran ni ViewModel. L'interface `PlannedWorkoutSource` (ticket 094) et son implémentation Intervals.icu `IntervalsPlannedWorkoutSource` (coffre + réseau, ticket 101) sont dans `repository/` ; `AppContainer` les branche. Les textes d'erreur Intervals.icu (`IntervalsError`, `MissingField.labelRes()`) restent à l'écran, dans `feature/session/IntervalsPick.kt`.
 
-**Package domaine et dépendances entre packages de `:app` (ticket 094).** Un service sans écran utilisé par plusieurs fonctionnalités (calcul d'une séance et son formulaire, calculs enregistrés, replanification, pré-calcul de l'accueil, modification et enregistrement d'une séance, plan de ravito, conversion produit → moteur, formulaire du profil, règles des séances planifiées Intervals.icu) va dans `app.fuel.domain`, pas dans le package d'un écran. Règles, vérifiées par `PackageDependencyGuardTest` (code livré de `:app`) :
-- `domain/` n'importe ni `feature/`, ni `ui/`, ni Compose (il peut lire `R` pour des messages d'erreur : `ReplanIssue`) ;
-- `repository/` n'importe aucun `feature/` ;
-- `ui/` n'importe aucun `feature/`, sauf la coque (`ui/FuelApp.kt`, `ui/navigation/`) qui assemble les écrans ; avec `AppContainer` et `MainActivity`, c'est la racine de composition ;
-- un `feature/x` n'importe d'un autre `feature/y` que des éléments d'**affichage** partagés (formats `SessionFormat`, textes des codes du moteur, champs du profil, composables et modèle d'affichage des séances à venir communs à l'accueil et à Nouvelle séance…), listés un par un dans le test ; toute logique métier partagée passe par `domain/`.
+**Package domaine et dépendances entre packages de `:app` (tickets 094 et 101, [ADR 011](decisions/011-coque-de-navigation-et-racine-de-composition.md)).** Un service sans écran utilisé par plusieurs fonctionnalités (calcul d'une séance et son formulaire, calculs enregistrés, replanification, pré-calcul de l'accueil, modification et enregistrement d'une séance, plan de ravito, conversion produit → moteur, formulaire du profil, règles des séances planifiées Intervals.icu) va dans `app.fuel.domain`, pas dans le package d'un écran. La **racine de composition** de `:app` est formée des fichiers de la racine `app.fuel` (`AppContainer`, `FuelApplication`, `MainActivity`) et de la coque `navigation/` : ce sont les seuls endroits qui importent `feature/*`. Règles, vérifiées par `PackageDependencyGuardTest` (code livré de `:app`, **sans aucune exemption par chemin**) :
+- `ui/` (kit graphique, thème, `SportUi`, `HeadlineVerb`) n'importe ni `feature/` ni `navigation/` ;
+- `domain/` et `repository/` n'importent ni `feature/`, ni `navigation/`, ni `ui/`, ni Compose, ni `app.fuel.R` : ils renvoient des valeurs et des codes (énumérations), jamais un identifiant de ressource ; le texte est choisi à l'écran (ex. `ReplanIssue`, traduit dans `ReplanPanel`), comme pour le moteur (ADR 006) ;
+- un `feature/x` n'importe pas `navigation/`, ni d'un autre `feature/y` autre chose que des éléments d'**affichage** partagés (formats `SessionFormat`, textes des codes du moteur, champs du profil, composables et modèle d'affichage des séances à venir communs à l'accueil et à Nouvelle séance…), listés un par un dans le test ; toute logique métier partagée passe par `domain/` ;
+- `reminders/` et `location/` n'importent pas `navigation/` ;
+- `navigation/` et la racine `app.fuel` ne sont pas contrôlés (racine de composition).
 
 **Catalogue des sports (ticket 083, ADR 010).** `Sport` (`:engine`, `app.fuel.engine.Sport`) est le seul endroit qui dit ce que chaque sport permet, par des caractéristiques déclaratives : `supportsPower` (méthode avec puissance CAL-1 ; vélo), `supportsCourseEstimate` (durée estimée d'un parcours distance + D+ ; trail), `container` (bidon ou flasque), `canFuelDuringEffort` (vrai pour les trois sports actuels). Le moteur sans capteur reçoit le sport tel quel (plus d'`EnduranceSport`). Hors du catalogue, aucun sport n'est comparé à une constante : une règle passe par une caractéristique ou un `when` exhaustif (vérifié par le compilateur), ce que contrôle le test garde-fou `SportCatalogGuardTest` (`:app`, parcourt le code des quatre modules). Côté interface, `ui/SportUi.kt` porte libellé, icône, verbe du titre de l'accueil et mots du contenant ; côté Intervals.icu, `IntervalsSportTypes` porte la table des types. Room, DataStore et l'export stockent le sport par son **nom** : déplacer l'énumération n'a demandé ni migration ni changement de format ; ne jamais renommer une constante. Ajouter un sport = une constante dans `Sport`, puis ce que le compilateur réclame (`SportUi`, `IntervalsSportTypes`, textes exhaustifs), chaînes et icône.
 
@@ -381,3 +384,4 @@ Une exception imprévue dans un traitement de fond ne doit jamais faire planter 
 | 0.9 | 03/12/2026 | développeur (ticket 093) | §4 : package `repository/` de `:app` (dépôt des séances Intervals.icu à venir sorti de `feature/home`). |
 | 0.10 | 03/12/2026 | architecte | ADR 010 (catalogue des sports) ; §1 : ligne « Sports » ; §4 : arborescence de `:engine` alignée sur le code (`cycling/`, `perceived/`, `recovery/`, `composition/`, paramètres à la racine), règle de placement des dépôts de `:app` (`app.fuel.repository`) vs `:data`. |
 | 0.11 | 03/12/2026 | développeur (ticket 094) | §4 : package `domain/` (services d'application sortis de `feature/session`, `feature/fueling`, `feature/products`, `feature/profile`, `feature/home`), `PlannedWorkoutSource` dans `repository/`, `HeadlineVerb` dans `ui/`, règles de dépendance entre packages de `:app` et garde-fou `PackageDependencyGuardTest`. |
+| 0.12 | 04/12/2026 | développeur (ticket 101) | ADR 011 ; §4 : coque déplacée de `ui/FuelApp.kt` et `ui/navigation/` vers `navigation/` (package `app.fuel.navigation`), `IntervalsPlannedWorkoutSource` dans `repository/`, racine de composition nommée (racine `app.fuel` + `navigation/`), règles de dépendance réécrites sans exemption par chemin (`domain/` et `repository/` sans `R`, `ui/` sans `navigation/`, `feature/`, `reminders/` et `location/` sans `navigation/`). |

@@ -8,8 +8,8 @@ import androidx.activity.viewModels
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import app.fuel.feature.onboarding.AppGate
 import app.fuel.feature.onboarding.AppViewModel
-import app.fuel.ui.FuelApp
-import app.fuel.ui.appViewModelFactory
+import app.fuel.navigation.FuelApp
+import app.fuel.navigation.appViewModelFactory
 import app.fuel.ui.theme.FuelTheme
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.launch

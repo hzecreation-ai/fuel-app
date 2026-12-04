@@ -1,4 +1,4 @@
-package app.fuel.ui.navigation
+package app.fuel.navigation
 
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel

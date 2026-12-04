@@ -1,4 +1,4 @@
-package app.fuel.ui.navigation
+package app.fuel.navigation
 
 import android.Manifest
 import androidx.activity.ComponentActivity
@@ -15,7 +15,6 @@ import app.fuel.testing.awaitOnMainLooper
 import app.fuel.testing.useClock
 import app.fuel.testing.waitFor
 import app.fuel.testing.waitForText
-import app.fuel.ui.MainScaffold
 import app.fuel.ui.theme.FuelTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

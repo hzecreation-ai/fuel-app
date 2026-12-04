@@ -6,13 +6,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Garde-fou des dépendances entre packages de `:app` (ticket 094, architecture §4) :
- * - `domain/` (services d'application) n'importe ni écran (`feature/`), ni interface (`ui/`), ni Compose ;
- * - `repository/` n'importe aucun `feature/` (CA4) ;
- * - `ui/` n'importe aucun `feature/` (CA5), sauf la coque qui assemble les écrans : `ui/FuelApp.kt` et
- *   `ui/navigation/` (racine de composition, comme `AppContainer` et `MainActivity`) ;
- * - un `feature/x` n'importe d'un autre `feature/y` que des éléments d'**affichage** partagés, listés un par un
- *   dans [SHARED_DISPLAY] ; la logique métier passe par `domain/`.
+ * Garde-fou des dépendances entre packages de `:app` (tickets 094 et 101, ADR 011, architecture §4) :
+ * - `ui/` (kit graphique, thème, `SportUi`, `HeadlineVerb`) n'importe ni écran (`feature/`) ni coque
+ *   (`navigation/`) ;
+ * - `domain/` et `repository/` n'importent ni `feature/`, ni `navigation/`, ni `ui/`, ni Compose, ni `app.fuel.R` :
+ *   ils renvoient des codes, la traduction en texte se fait à l'écran ;
+ * - un `feature/x` n'importe pas la coque, ni d'un autre `feature/y` autre chose que des éléments d'**affichage**
+ *   partagés, listés un par un dans [SHARED_DISPLAY] ; la logique métier passe par `domain/` ;
+ * - `reminders/` et `location/` n'importent pas la coque ;
+ * - `navigation/` et les fichiers de la racine `app.fuel` (`AppContainer`, `MainActivity`…) forment la racine de
+ *   composition : non contrôlés, ce sont les seuls à pouvoir importer un `feature/`. Aucune exemption par chemin.
  * Parcourt le code livré (`src/main`) ; commentaires et chaînes ignorés ([BackgroundScopeRules.codeOnly]).
  */
 class PackageDependencyGuardTest {
@@ -28,8 +31,9 @@ class PackageDependencyGuardTest {
         }
 
         assertEquals(
-            "Dépendance interdite entre packages (ticket 094) : déplacer la logique partagée dans `domain/`, ou " +
-                "ajouter un élément d'affichage partagé à `SHARED_DISPLAY` avec sa justification",
+            "Dépendance interdite entre packages (tickets 094 et 101, ADR 011) : déplacer la logique partagée dans " +
+                "`domain/`, traduire les codes en texte à l'écran, ou ajouter un élément d'affichage partagé à " +
+                "`SHARED_DISPLAY` avec sa justification",
             emptyList<String>(),
             violations
         )
@@ -82,23 +86,71 @@ class PackageDependencyGuardTest {
     }
 
     @Test
+    fun `composition root faults are caught without any path exemption (ticket 101)`() {
+        val shell = "package app.fuel.ui\n\nimport app.fuel.feature.onboarding.AppViewModel\n"
+        val kit = "package app.fuel.ui.components\n\nimport app.fuel.navigation.Routes\n"
+        val screen = "package app.fuel.feature.home\n\nimport app.fuel.navigation.Routes\n" +
+            "val r = app.fuel.navigation.TopLevelDestination::class\n"
+        val domain = "package app.fuel.domain\n\nimport app.fuel.R\nimport app.fuel.navigation.Routes\n" +
+            "val id = app.fuel.R.string.replan_error_past\n"
+        val repository = "package app.fuel.repository\n\nimport app.fuel.R\nimport app.fuel.ui.SportUi\n" +
+            "import androidx.compose.runtime.Immutable\n"
+        val reminders = "package app.fuel.reminders\n\nimport app.fuel.navigation.Routes\nimport app.fuel.R\n"
+        val location = "package app.fuel.location\n\nimport app.fuel.navigation.*\n"
+
+        val violations = listOf(
+            PackageDependencyRules.violations("ui/FuelApp.kt", shell),
+            PackageDependencyRules.violations("ui/components/A.kt", kit),
+            PackageDependencyRules.violations("feature/home/B.kt", screen),
+            PackageDependencyRules.violations("domain/C.kt", domain),
+            PackageDependencyRules.violations("repository/D.kt", repository),
+            PackageDependencyRules.violations("reminders/E.kt", reminders),
+            PackageDependencyRules.violations("location/F.kt", location)
+        ).flatten()
+
+        assertEquals(
+            listOf(
+                "ui/FuelApp.kt:3 : ui dépend de app.fuel.feature.onboarding.AppViewModel",
+                "ui/components/A.kt:3 : ui dépend de app.fuel.navigation.Routes",
+                "feature/home/B.kt:3 : feature/home dépend de app.fuel.navigation.Routes",
+                "feature/home/B.kt:4 : feature/home dépend de app.fuel.navigation.TopLevelDestination",
+                "domain/C.kt:3 : domain dépend de app.fuel.R",
+                "domain/C.kt:4 : domain dépend de app.fuel.navigation.Routes",
+                "domain/C.kt:5 : domain dépend de app.fuel.R.string.replan_error_past",
+                "repository/D.kt:3 : repository dépend de app.fuel.R",
+                "repository/D.kt:4 : repository dépend de app.fuel.ui.SportUi",
+                "repository/D.kt:5 : repository dépend de androidx.compose.runtime.Immutable",
+                "reminders/E.kt:3 : reminders dépend de app.fuel.navigation.Routes",
+                "location/F.kt:3 : location dépend de app.fuel.navigation"
+            ),
+            violations
+        )
+    }
+
+    @Test
     fun `shared display, own package, composition root and comments are accepted`() {
         val shared = "package app.fuel.feature.fueling\n\nimport app.fuel.feature.session.SessionFormat\n" +
             "import app.fuel.feature.fueling.PlanItemRow\nimport app.fuel.domain.FuelingPlanOps\n" +
             "// Avant : import app.fuel.feature.session.SessionCalculator\n" +
             "val s = \"app.fuel.feature.session.SessionCalculator\"\n"
-        val shell = "package app.fuel.ui\n\nimport app.fuel.feature.onboarding.AppViewModel\n"
-        val graph = "package app.fuel.ui.navigation\n\nimport app.fuel.feature.home.HomeScreen\n"
+        val shell = "package app.fuel.navigation\n\nimport app.fuel.feature.onboarding.AppViewModel\n"
+        val graph = "package app.fuel.navigation\n\nimport app.fuel.feature.home.HomeScreen\nimport app.fuel.R\n"
         val container = "package app.fuel\n\nimport app.fuel.feature.settings.AppDataManagement\n"
+        val domain =
+            "package app.fuel.domain\n\nimport app.fuel.engine.Sport\nimport app.fuel.data.model.UserProfile\n" +
+                "import app.fuel.repository.PlannedWorkoutSource\n// Texte choisi à l'écran, pas ici : app.fuel.R\n"
+        val kit = "package app.fuel.ui\n\nimport app.fuel.R\nimport app.fuel.uikit.Legacy\n"
 
         assertEquals(emptyList<String>(), PackageDependencyRules.violations("feature/fueling/A.kt", shared))
-        assertEquals(emptyList<String>(), PackageDependencyRules.violations("ui/FuelApp.kt", shell))
-        assertEquals(emptyList<String>(), PackageDependencyRules.violations("ui/navigation/HomeGraph.kt", graph))
+        assertEquals(emptyList<String>(), PackageDependencyRules.violations("navigation/FuelApp.kt", shell))
+        assertEquals(emptyList<String>(), PackageDependencyRules.violations("navigation/HomeGraph.kt", graph))
         assertEquals(emptyList<String>(), PackageDependencyRules.violations("AppContainer.kt", container))
+        assertEquals(emptyList<String>(), PackageDependencyRules.violations("domain/A.kt", domain))
+        assertEquals(emptyList<String>(), PackageDependencyRules.violations("ui/SportUi.kt", kit))
     }
 }
 
-/** Règles de dépendance entre packages de `:app` (ticket 094) ; une ligne par violation. */
+/** Règles de dépendance entre packages de `:app` (tickets 094 et 101) ; une ligne par violation. */
 internal object PackageDependencyRules {
     /**
      * Éléments d'affichage qu'un `feature/` peut prendre dans un autre (`package.Symbole`, relatif à
@@ -142,10 +194,17 @@ internal object PackageDependencyRules {
         "home.ui"
     )
 
-    /** Racine de composition dans `ui/` : la coque assemble les écrans et peut donc importer `feature/`. */
-    private val COMPOSITION_ROOT = listOf("ui/FuelApp.kt", "ui/navigation/")
+    /**
+     * Références contrôlées : écrans, coque, interface, `R` de l'appli et Compose. `\b` après `ui`, `navigation` et
+     * `R` : `app.fuel.uikit` ou `app.fuel.Registry` ne sont pas visés ; un import étoile (`app.fuel.ui.*`) l'est.
+     * `app.fuel.*` (import étoile de la racine) aussi : il donne accès à `R` sans le nommer (QA 101), refusé dans
+     * `domain/` et `repository/`, sans effet ailleurs (ni écran ni coque).
+     */
+    private val REFERENCE =
+        Regex("""\b(?:app\.fuel\.(?:feature|ui|navigation|R)\b(?:\.\w+)*|app\.fuel\.\*|androidx\.compose(?:\.\w+)+)""")
 
-    private val REFERENCE = Regex("""\b(?:app\.fuel\.(?:feature|ui)|androidx\.compose)(?:\.\w+)+""")
+    /** Packages contrôlés hors `feature/` ; les autres (racine de composition comprise) ne le sont pas. */
+    private val CONTROLLED = setOf("domain", "repository", "ui", "reminders", "location")
 
     /** @param path chemin relatif à `app/fuel` (`feature/home/HomeScreen.kt`, `domain/…`). */
     fun violations(path: String, source: String): List<String> {
@@ -158,28 +217,30 @@ internal object PackageDependencyRules {
         }
     }
 
-    /** `feature/x`, `domain`, `repository`, `ui` ; `null` : non contrôlé (racine de composition, autres). */
+    /**
+     * `feature/x`, `domain`, `repository`, `ui`, `reminders`, `location` ; `null` : non contrôlé (racine de
+     * composition `navigation/` et fichiers de la racine `app.fuel`, ADR 011).
+     */
     private fun area(path: String): String? = when {
         path.startsWith("feature/") -> path.split("/").take(2).joinToString("/") + "/"
-        path.startsWith("domain/") -> "domain"
-        path.startsWith("repository/") -> "repository"
-        COMPOSITION_ROOT.any { path == it || path.startsWith(it) } -> null
-        path.startsWith("ui/") -> "ui"
-        else -> null
+        else -> path.substringBefore("/", missingDelimiterValue = "").takeIf { it in CONTROLLED }
     }
 
     private fun forbidden(area: String, reference: String): Boolean {
-        val feature = reference.startsWith("app.fuel.feature.")
+        val navigation = reference.isIn("app.fuel.navigation")
         return when (area) {
-            "domain" -> true
-
-            "repository", "ui" -> feature
-
-            else -> feature && !reference.startsWith("app.fuel.$area".replace("/", ".")) &&
-                SHARED_DISPLAY.none {
-                    reference == "app.fuel.feature.$it" ||
-                        reference.startsWith("app.fuel.feature.$it.")
-                }
+            "domain", "repository" -> true
+            "ui" -> navigation || reference.isIn("app.fuel.feature")
+            "reminders", "location" -> navigation
+            else -> navigation || foreignFeature(area, reference)
         }
     }
+
+    /** Élément d'un autre `feature/` que [area] (`feature/x/`) et absent de [SHARED_DISPLAY]. */
+    private fun foreignFeature(area: String, reference: String): Boolean = reference.isIn("app.fuel.feature") &&
+        !reference.isIn("app.fuel." + area.removeSuffix("/").replace("/", ".")) &&
+        SHARED_DISPLAY.none { reference.isIn("app.fuel.feature.$it") }
+
+    /** `this` est le package (ou symbole) [name] lui-même ou un de ses membres. */
+    private fun String.isIn(name: String): Boolean = this == name || startsWith("$name.")
 }

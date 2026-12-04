@@ -1,4 +1,4 @@
-package app.fuel.ui
+package app.fuel.navigation
 
 import androidx.annotation.StringRes
 import androidx.compose.ui.semantics.SemanticsActions

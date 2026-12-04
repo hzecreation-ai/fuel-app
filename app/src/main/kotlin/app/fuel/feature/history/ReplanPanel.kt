@@ -28,6 +28,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import app.fuel.R
 import app.fuel.domain.ReplanDay
+import app.fuel.domain.ReplanIssue
 import app.fuel.domain.ReplanWeather
 import app.fuel.feature.session.SessionFormat
 import app.fuel.ui.components.ActionPair
@@ -108,7 +109,7 @@ internal fun ReplanPanel(ui: ReplanUi, autoWeather: Boolean, fromIntervals: Bool
             onValueChange = actions.onTime,
             label = stringResource(R.string.replan_time),
             enabled = enabled,
-            error = issue?.let { stringResource(it.messageRes) },
+            error = issue?.let { stringResource(it.messageRes()) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
             modifier = Modifier.fillMaxWidth()
@@ -204,6 +205,13 @@ private fun ReplanDatePicker(
             )
         }
     ) { DatePicker(state = state) }
+}
+
+/** Texte du départ refusé (ticket 053, CA2) : `domain/` renvoie le code, l'écran choisit le message (ADR 011). */
+private fun ReplanIssue.messageRes(): Int = when (this) {
+    ReplanIssue.DATE_NEEDED -> R.string.replan_error_date
+    ReplanIssue.TIME_INVALID -> R.string.replan_error_time
+    ReplanIssue.PAST_START -> R.string.replan_error_past
 }
 
 private fun ReplanFailure.messageRes(): Int = when (this) {

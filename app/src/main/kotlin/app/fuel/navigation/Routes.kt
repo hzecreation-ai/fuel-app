@@ -1,4 +1,4 @@
-package app.fuel.ui.navigation
+package app.fuel.navigation
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes

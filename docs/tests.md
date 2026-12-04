@@ -3659,3 +3659,27 @@ Refactorisation du moteur sans changement de comportement (branche locale `featu
 
 ### 98.2 Non vérifié
 - Téléphone : aucun changement attendu ; un contrôle rapide de la proposition automatique (ravito d'une séance chaude et longue, d'une sortie courte, avec stock limité) suffit après intégration.
+
+## 99. Dette du 094 : coque dans `app.fuel.navigation`, source Intervals.icu dans `repository/`, `domain/` sans `R` (101) — revue et QA
+
+Déplacement sans changement visible (branche locale `feature/101-dette-du-094`, 73b49ca, contre `origin/docs/statuts-vague4` 0385d87 = develop + fiche 101 + ADR 011).
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-101-1 | Déplacement pur, production : les 11 fichiers de la coque comparés à leur version d'avant sans lignes `package`/`import` : identiques, sauf une ligne de KDoc de `FuelApp.kt` (« `ui/navigation` » → « `navigation/` ») ; `IntervalsPlannedWorkoutSource` identique (KDoc et corps) ; `ui/navigation/` absent de `src/main` et `src/test` ; `ui/` ne contient plus que `HeadlineVerb`, `SportUi`, `components/`, `theme/` | `diff` filtré | OK |
+| Q-101-2 | Déplacement pur, tests : les 18 fichiers déplacés identiques hors `package`/`import` ; 7 fichiers restés en place : imports seulement ; nombre de `@Test` de `app/src/test` 2 096 → 2 098 (dev) → 2 101 (QA), `@Ignore` inchangés (6) ; les 18 classes `app.fuel.navigation.*` tournent (82 tests, 3 ignorés : `NavigationShellCaptureTest`, comme avant) | `git grep`, rapports JUnit | OK |
+| Q-101-3 | Aucune route, `@SerialName`, chaîne ni clé `SavedStateHandle` modifiée : aucun fichier `res/` dans le diff ; toutes les routes de `Routes.kt` gardent leur `@SerialName` (chemin indépendant du package) ; seules mentions de l'ancien package restantes : fiches historiques | lecture, `grep` | OK |
+| Q-101-4 | Clé du `StartSessionViewModel` (nom complet de classe changé) : le ViewModel n'a pas de `SavedStateHandle` ; son `ViewModelStore` ne vit qu'en mémoire (recréation d'activité dans le même processus) et une mise à jour redémarre toujours le processus : aucun état ne peut être relu sous l'ancienne clé. Sans effet visible | lecture `StartSession.kt` | OK |
+| Q-101-5 | `ReplanIssue` sans paramètre, `ReplanPanel.messageRes()` en `when` exhaustif : même table qu'avant (DATE_NEEDED → `replan_error_date`, TIME_INVALID → `_time`, PAST_START → `_past`) ; test du développeur (chaque valeur, les deux autres absentes) + test QA avec les **textes français recopiés** (« Choisis une date dans le calendrier. », « Saisis une heure valide, par exemple 07:30. », « Ce départ est déjà passé : choisis une heure ou un jour à venir. ») ; mutation (date et heure inversées dans `ReplanPanel`) : les deux tests échouent | `ReplanScreenTest` | OK |
+| Q-101-6 | Garde-fou, mutations dans le code livré (une ligne `import` chacune, toutes signalées par `app packages respect the dependency rules`) : `ui/HeadlineVerb.kt` ← `feature.home.HomeScreen` ; `ui/components/FuelButton.kt` ← `navigation.Routes` ; `feature/home/HomeTabPreference.kt` ← `navigation.Routes` ; `domain/SessionReplanner.kt` ← `app.fuel.R` ; `repository/PlannedWorkoutSource.kt` ← `app.fuel.R` ; `repository/IntervalsPlannedWorkoutSource.kt` ← `androidx.compose.runtime.Immutable` ; `repository/UpcomingWorkoutsRepository.kt` ← `ui.SportUi` ; `reminders/ReminderPlan.kt` ← `navigation.Routes` | Gradle, mutations retirées ensuite | OK (8/8) |
+| Q-101-7 | Garde-fou, cas non prévu : `import app.fuel.*` dans `domain/` rend `R` lisible sans le nommer (`R.string.x`) et **n'était pas signalé** ; corrigé dans le test (`REFERENCE` reconnaît `app.fuel.*`, refusé dans `domain/` et `repository/` seulement) ; mutation `import app.fuel.*` dans `domain/SessionForm.kt` désormais signalée | `PackageDependencyGuardQaTest` (+2 tests), mutation | OK après correction |
+| Q-101-8 | Portée voulue (CA4) : `location/` peut importer un écran, pas la coque ; racine `app.fuel` et `navigation/` non contrôlées | `PackageDependencyGuardQaTest` | OK |
+| Q-101-9 | `docs/architecture.md` v0.12 : arborescence (`navigation/`, `IntervalsPlannedWorkoutSource` dans `repository/`), « Dépôts de `:app` », règles conformes à l'ADR 011 et au code du garde-fou, lien ADR, historique | lecture | OK |
+| Q-101-10 | Suite complète : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` | Gradle | OK : `:app` 2 101 tests (153 ignorés : captures), `:data` 174 (1 ignoré), `:engine` 494, `:network` 109, 0 échec |
+
+### 99.1 Remarques (non bloquantes)
+- Le garde-fou ne vérifie pas `androidx.annotation.StringRes` dans `domain/` (CA3 vérifié par lecture : absent) ; sans `R`, l'annotation seule ne porte aucun texte.
+- Un nouveau package de premier niveau (ni `feature/`, ni `domain/`, ni `repository/`, ni `ui/`, ni `reminders/`, ni `location/`) serait non contrôlé, comme la racine : à ajouter à `CONTROLLED` s'il en apparaît un.
+
+### 99.2 Non vérifié (téléphone)
+- Aucun changement attendu. Contrôle rapide : démarrage et onglets, « + » (séance, produit), fermeture des parcours, démarrage d'une séance puis rotation, replanification avec les trois erreurs, choix d'une séance Intervals.icu.
