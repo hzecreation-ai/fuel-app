@@ -2,7 +2,7 @@
 
 - **Statut** : à faire — actions de compte réservées au porteur
 - **Taille** : M
-- **Dépendances** : 020 ; nom de l'appli et package définitifs (D4)
+- **Dépendances** : 020 ; nom de l'appli et package définitifs (D4 : « Kerozen », `com.hze.kerozen`, porteur 04/12/2026)
 - **Réf.** : architecture §10 et §12 ; ENF-4, ENF-12, H3, Q3
 
 ## User stories couvertes
