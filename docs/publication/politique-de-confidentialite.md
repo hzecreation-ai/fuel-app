@@ -24,8 +24,8 @@ Kerozen est une appli Android qui t'aide à planifier ce que tu bois et manges p
 
 ### 1. Qui est responsable ?
 
-[Nom du porteur ou de sa structure], éditeur de l'appli Kerozen.
-Contact : [adresse e-mail de contact du porteur]
+hze creation, éditeur de l'appli Kerozen.
+Contact : hzecreation@gmail.com
 
 Kerozen n'a pas de serveur : nous ne recevons, ne stockons et ne voyons aucune de tes données. Cette politique t'explique ce que fait l'appli sur ton téléphone et ce qu'elle envoie, à ta demande, à deux services tiers.
 
@@ -94,7 +94,7 @@ Pendant une séance, l'appli te rappelle tes prises (boire, manger) par des noti
 - **Accès et portabilité** : tout est visible dans l'appli, et l'export te donne une copie dans un format ouvert.
 - **Position** : tu peux refuser ou retirer l'autorisation à tout moment dans les paramètres d'Android ; la météo reste saisissable à la main.
 - Comme nous ne détenons aucune de tes données, nous ne pouvons ni les consulter ni les effacer à ta place : tout se fait depuis ton téléphone. Pour tes données chez Intervals.icu ou Open-Meteo, adresse-toi à eux.
-- Pour toute question : [adresse e-mail de contact du porteur]. Si tu es dans l'Union européenne et estimes que tes droits ne sont pas respectés, tu peux saisir l'autorité de protection des données de ton pays (en France : la CNIL, www.cnil.fr).
+- Pour toute question : hzecreation@gmail.com. Si tu es dans l'Union européenne et estimes que tes droits ne sont pas respectés, tu peux saisir l'autorité de protection des données de ton pays (en France : la CNIL, www.cnil.fr).
 
 ### 8. Autorisations demandées par l'appli
 
@@ -207,3 +207,4 @@ Après publication : renseigner l'URL dans la Play Console, la reporter dans le 
 
 ## Décision du porteur (04/12/2026)
 Hébergement : **Google Sites**, page créée et publiée par le porteur. Le responsable et l'e-mail de contact sont remplis par le porteur lui-même avant publication. Ajouter avant publication le paragraphe sur la connexion OAuth à Intervals.icu (ADR 008).
+- **Publiée le 04/12/2026** par le chef de projet, avec l'accord du porteur, sur le compte Google hzecreation : https://sites.google.com/view/kerozen-confidentialite. Responsable : hze creation ; contact : hzecreation@gmail.com. Toute modification de la partie 1 doit être reportée sur la page.
