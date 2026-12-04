@@ -40,3 +40,13 @@ Branche `feature/102-lien-confidentialite`, depuis `origin/integration/021-keroz
 - Libellé du lien « Lire la politique de confidentialité » (verbe d'action comme « Lire la licence… » des autres liens) plutôt que « Politique de confidentialité » seul, qui aurait doublé le titre de section.
 - Section placée après l'avertissement santé, avant « Données et services », pour être visible sans défiler longtemps.
 - Le texte `about_intervals` décrit la connexion OAuth du ticket 054 (développé en parallèle) : les deux doivent partir ensemble dans la version publiée.
+
+## Revue + QA (04/12/2026)
+**Verdict : vert.** Les 5 critères sont tenus (détail : `docs/tests.md` §101).
+
+- Revue : diff limité à `AboutScreen.kt` et `strings_about.xml` (+ tests) ; même `LinkRow` et même ouverture que les autres liens (rien ne se passe sans navigateur) ; URL à un seul endroit ; aucune valeur visuelle en dur ; tutoiement. Hypothèses acceptées par le chef de projet (libellé, place).
+- `about_intervals` : exact au regard de l'ADR 008 (`CALENDAR:READ` seul) et de la politique publiée (« lire ton calendrier, et rien d'autre ») ; marque et non-affiliation inchangées. À publier avec le 054.
+- Ajouté : `AboutPrivacyQaTest` (200 % sur 360 dp en sombre, contrastes AA clair/sombre du lien sur le fond du bloc, ordre des sections).
+- Build : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` vert (app 2110 tests, data 176, network 109, engine 494 ; 0 échec).
+- Bug : **BUG-193** (mineure, hors périmètre du 102) — d'autres textes parlent encore de « clé Intervals.icu » (`strings_data.xml`, `strings_home_intervals.xml`) ; à traiter avec le 054.
+- Reste au téléphone : ouverture réelle de la page dans le navigateur.
