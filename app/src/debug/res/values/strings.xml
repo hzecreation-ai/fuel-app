@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Build debug (porteur, 04/12/2026) : nom distinct de la version Play installée à côté (com.hze.kerozen.debug). -->
+    <string name="app_name">Kerozen dev</string>
+</resources>

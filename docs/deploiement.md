@@ -11,7 +11,7 @@ Prérequis : JDK 21 (celui d'Android Studio convient : `export JAVA_HOME="/c/Pro
 ```bash
 ./gradlew spotlessCheck lint test assembleDebug   # exactement ce que lance la CI
 ./gradlew spotlessApply                           # corrige la mise en forme
-./gradlew :app:installDebug                       # installe l'APK debug sur le téléphone branché (débogage USB)
+./gradlew :app:installDebug                       # installe « Kerozen dev » (com.hze.kerozen.debug) sur le téléphone branché
 ./gradlew :app:bundleRelease                      # AAB release (non signé sans clé, voir « Publication »)
 ```
 
@@ -91,7 +91,7 @@ Principe : le dépôt **prépare** (build signé reproductible, workflow manuel,
 ### Fichiers concernés
 | Fichier | Rôle |
 |---|---|
-| `app/build.gradle.kts` | `applicationId = "com.hze.kerozen"` ; versions lues dans les propriétés `kerozen.versionCode` / `kerozen.versionName` ; `signingConfigs.release` créé **seulement** si les 4 valeurs de signature sont fournies (erreur claire si une partie seulement l'est) |
+| `app/build.gradle.kts` | `applicationId = "com.hze.kerozen"` (debug : suffixe `.debug`, nom « Kerozen dev ») ; versions lues dans les propriétés `kerozen.versionCode` / `kerozen.versionName` ; `signingConfigs.release` créé **seulement** si les 4 valeurs de signature sont fournies (erreur claire si une partie seulement l'est) |
 | `gradle.properties` | valeurs de version du dépôt (`kerozen.versionCode`, `kerozen.versionName`) |
 | `.github/workflows/release.yml` | workflow **manuel** : vérifie, teste, construit l'AAB signé, le publie en artefact du run |
 | `.gitignore` | exclut `*.jks`, `*.keystore`, `keystore.properties`, `signing.properties`, `*.p12`, `*.pem`, `.env*`, `*.aab`, `*.apk` |
@@ -156,9 +156,13 @@ gh secret set KEROZEN_UPLOAD_KEYSTORE_PASSWORD --repo hzecreation-ai/fuel-app   
 gh secret set KEROZEN_UPLOAD_KEY_ALIAS --repo hzecreation-ai/fuel-app --body kerozen-upload
 gh secret set KEROZEN_UPLOAD_KEY_PASSWORD --repo hzecreation-ai/fuel-app        # saisie masquée
 ```
-Puis supprimer `kerozen-upload.jks.b64` (`rm kerozen-upload.jks.b64`).
+En PowerShell, la redirection `<` n'existe pas : `gh secret set KEROZEN_UPLOAD_KEYSTORE_BASE64 --repo hzecreation-ai/fuel-app --body (Get-Content -Raw kerozen-upload.jks.b64)` (éviter le tube `|` : PowerShell 5.1 peut y ajouter un retour à la ligne CRLF, que le décodage du workflow refuserait). Si `gh` ne propose pas la saisie masquée dans le terminal, passer par l'interface web.
+
+Puis supprimer `kerozen-upload.jks.b64` (`rm kerozen-upload.jks.b64`, PowerShell : `Remove-Item kerozen-upload.jks.b64`).
 
 **4. Lancer le workflow** : GitHub > Actions > **Release** > *Run workflow* ; choisir la branche `release/X.Y.Z` (ou le tag `vX.Y.Z`) ; laisser les versions vides pour reprendre `gradle.properties`. En ligne de commande : `gh workflow run release.yml --repo hzecreation-ai/fuel-app --ref release/X.Y.Z`. Durée : ~10-15 min (mêmes vérifications que la CI, puis l'AAB).
+
+Le bouton *Run workflow* (et `gh workflow run`) n'existe que lorsque `release.yml` est présent sur la branche par défaut (`main`) : le premier lancement suit donc la première fusion d'une release dans `main` (ordre de la liste « Actions réservées au porteur »).
 
 **5. Récupérer l'AAB** : page du run > *Artifacts* > `kerozen-X.Y.Z-N-aab` (zip contenant `kerozen-X.Y.Z-N.aab`), ou `gh run download <id> --repo hzecreation-ai/fuel-app`. Conservé 30 jours. Le résumé du run affiche la version, le commit et l'empreinte **SHA-256 du certificat d'upload**.
 
@@ -180,12 +184,14 @@ Pour un **compte développeur personnel créé récemment** (cas du porteur), l'
 Changer l'`applicationId` fait de Kerozen une **autre appli** pour Android : l'ancienne « Fuel » reste installée à côté, et **ses données ne passent pas** toutes seules (base, profil, produits, historique, réglages, autorisations, clé Intervals.icu). Le chemin de reprise existe (ticket 017, format `app.fuel.backup` inchangé, donc compatible) :
 
 1. Dans **Fuel** : Réglages › Mes données › **Exporter** → enregistrer `fuel-export-AAAAMMJJ.json` dans un dossier accessible (Téléchargements, Drive…). Vérifier qu'aucune séance n'est en cours.
-2. Installer **Kerozen** (`./gradlew :app:installDebug`, ou depuis la piste de test du Play Store).
+2. Installer **Kerozen** depuis la piste de test du Play Store (ou **Kerozen dev** par `./gradlew :app:installDebug` : même procédure, appli distincte).
 3. Dans Kerozen : faire l'accueil (profil minimal, il sera remplacé), puis Réglages › Mes données › **Importer un fichier** → choisir le fichier → confirmer le remplacement. Le message donne le nombre de produits, modèles et séances importés : comparer avec Fuel.
 4. Refaire ce qui n'est **jamais exporté** (par conception) : ressaisir la **clé Intervals.icu**, redonner les autorisations (notifications, alarmes exactes, optimisation de batterie, position si utilisée).
 5. Vérifier une séance de l'historique et la liste des produits, puis désinstaller Fuel.
 
-**Attention, même piège entre build local et Play Store** : un Kerozen installé par `installDebug` (clé de debug du PC) et un Kerozen installé depuis le Play Store (clé de Google) ont le même identifiant mais pas la même signature. Android refuse la mise à jour de l'un par l'autre : il faut désinstaller, ce qui **efface les données**. Avant de passer de l'un à l'autre : exporter, désinstaller, installer, importer (même procédure). Voir le point à trancher sur `applicationIdSuffix`.
+**Build debug et version Play côte à côte** (décision du porteur, 04/12/2026) : le build debug a l'identifiant `com.hze.kerozen.debug` (`applicationIdSuffix = ".debug"`) et s'affiche « **Kerozen dev** » (`app/src/debug/res/values/strings.xml`). Sur le téléphone, ce sont **deux applis distinctes** : deux icônes, deux jeux de **données séparés** (base, profil, réglages, clé Intervals.icu, autorisations, rappels), aucune ne met à jour l'autre ; installer l'une ne touche jamais aux données de l'autre. Pour recopier des données de l'une vers l'autre : export / import (procédure ci-dessus). `installDebug` met à jour « Kerozen dev » ; la version Play se met à jour par le Play Store.
+
+Commandes `adb` : utiliser le paquet de l'appli visée (`com.hze.kerozen.debug` ou `com.hze.kerozen`), l'activité restant `app.fuel.MainActivity` (ex. `adb shell am start -n com.hze.kerozen.debug/app.fuel.MainActivity`). `scripts/cold-start.sh` vise `com.hze.kerozen.debug` par défaut ; les protocoles du ticket 020 qui citent `app.fuel` sont à lire avec le nouveau paquet.
 
 ### Actions réservées au porteur (dans l'ordre)
 Aucun agent ne les fait à sa place : ni compte, ni paiement, ni mot de passe, ni clé, ni envoi.
@@ -208,4 +214,4 @@ Aucun agent ne les fait à sa place : ni compte, ni paiement, ni mot de passe, n
 
 ### Points à trancher
 - **R8 (`isMinifyEnabled`)** : désactivé. L'activer réduirait la taille de l'AAB, mais ce n'est pas prouvé sans risque : sérialisation Kotlin (instantanés JSON, export), Room, Ktor, Tink et la navigation typée demandent des règles de conservation, et une erreur ne se voit qu'à l'exécution (en release seulement). Proposition : le tenter dans un ticket dédié, avec un passage complet de la recette sur un build release minifié avant de l'adopter.
-- **`applicationIdSuffix = ".debug"`** pour le build debug : permettrait d'avoir Kerozen debug et Kerozen Play côte à côte sur le même téléphone (plus de désinstallation, donc plus de perte de données). Contrepartie : deux icônes « Kerozen » (à distinguer par un libellé « Kerozen dev ») et les essais du porteur sur le S25 se feraient sur une appli distincte. Choix du porteur.
+- ~~`applicationIdSuffix` pour le debug~~ : **tranché** par le porteur le 04/12/2026, appliqué (voir « Build debug et version Play côte à côte »).

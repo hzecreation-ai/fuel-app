@@ -71,6 +71,11 @@ android {
     }
 
     buildTypes {
+        // Porteur, 04/12/2026 : le debug (« Kerozen dev », com.hze.kerozen.debug) cohabite avec la version Play sur le
+        // téléphone, données séparées. Nom affiché : app/src/debug/res/values/strings.xml.
+        debug {
+            applicationIdSuffix = ".debug"
+        }
         release {
             // R8 désactivé : son activation reste un point à trancher (docs/deploiement.md, « Versions »).
             isMinifyEnabled = false

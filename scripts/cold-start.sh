@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Ticket 020 (ENF-9) : mesure du démarrage à froid avec `adb shell am start -W`.
 #
-# Usage : scripts/cold-start.sh [nombre d'essais, 10 par défaut] [paquet, app.fuel par défaut]
+# Usage : scripts/cold-start.sh [nombre d'essais, 10 par défaut] [paquet, com.hze.kerozen.debug par défaut ; com.hze.kerozen pour la version Play]
 # Prérequis : un seul appareil branché (ou ANDROID_SERIAL défini), l'appli installée, l'accord santé déjà accepté
 # (sinon on mesure l'écran d'accueil du premier lancement). Protocole complet : docs/tickets/020-*.md.
 #
@@ -11,7 +11,7 @@
 set -euo pipefail
 
 runs="${1:-10}"
-package="${2:-app.fuel}"
+package="${2:-com.hze.kerozen.debug}"
 activity="${package}/app.fuel.MainActivity"
 
 if ! adb get-state >/dev/null 2>&1; then
