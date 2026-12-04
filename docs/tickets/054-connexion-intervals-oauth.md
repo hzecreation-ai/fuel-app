@@ -1,6 +1,6 @@
 # Ticket 054 — Connexion à Intervals.icu gérée par l'appli (remplacer la saisie de la clé API)
 
-- **Statut** : **en revue** (04/12/2026, développeur, branche `feature/054-oauth-intervals`) — développement fait avant le lot 0 (flux complet sur faux serveur, `client_id` lu dans la configuration de build) ; lot 0 (démarches du porteur, essai réel) et CA18 restent à faire ; CA16 relève du ticket 102. Voir « Réalisation ».
+- **Statut** : **revue et QA favorables** (04/12/2026, voir « Revue et QA ») ; mis en revue le 04/12/2026 (développeur, branche `feature/054-oauth-intervals`) — développement fait avant le lot 0 (flux complet sur faux serveur, `client_id` lu dans la configuration de build) ; lot 0 (démarches du porteur, essai réel) et CA18 restent à faire ; CA16 relève du ticket 102. Voir « Réalisation ».
 - **Taille** : **L** — lot 0 : S côté équipe, mais délai d'approbation par Intervals.icu non maîtrisé ; développement : M+ (flux PKCE, deux chemins de retour, coffre, Réglages, expiration, révocation, clé API en debug seulement, tests).
 - **Décision technique** : **ADR 008** (`docs/decisions/008-connexion-intervals-oauth.md`).
 - **Dépendances** :
@@ -382,3 +382,22 @@ Développement fait **avant le lot 0** : tout le flux tourne sur un faux serveur
 - **`.github/workflows/release.yml`** (périmètre devops, non touché) : l'étape `bundleRelease` doit recevoir `INTERVALS_CLIENT_ID: ${{ secrets.INTERVALS_CLIENT_ID }}`. Sinon, le build de publication échoue (voulu) ; plan B : `-Pintervals.disabled=true`.
 - CA16 « À propos » : ticket 102.
 - `intervals_settings_privacy` et les autres textes `intervals_settings_*` ne restent que pour le mode clé (debug).
+
+## Revue et QA (04/12/2026, une seule passe)
+
+**Verdict : favorable**, avec les réserves ci-dessous. Lot 0 (L0-1 à L0-3) et CA18 restent ouverts : ils demandent le compte et le téléphone du porteur.
+
+- Branche fusionnée avec `origin/integration/021-kerozen` (ticket 102) sans conflit. `about_intervals` après fusion décrit le compte connecté et l'autorisation de lecture du calendrier, sans « clé » : cohérent avec l'OAuth ; le test anti-« clé » du développeur passe.
+- Build : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` vert. Contrôle release vérifié à la main : échec clair sans identifiant, succès avec `-Pintervals.disabled=true` et avec `INTERVALS_CLIENT_ID`, refus d'un identifiant avec des caractères non permis.
+- Sécurité relue : PKCE S256 (vérificateur lié au défi, testé), `state` vérifié en temps constant avant toute erreur, aucun `client_secret` (garde-fou ajouté sur `:app`, `:network`, `:data`), jeton dans le coffre Tink en une écriture, absent des `toString`, états, export et sauvegardes, aucun journal HTTP ; adresse de retour exacte (forme `://`, chemin prolongé, autre schéma refusés) ; intent vidé ; clé API refusée en release.
+- CA1 à CA15 et CA17 : vérifiés (`docs/tests.md` § 102, Q-054-1 à Q-054-24). BUG-193 : corrigé et protégé par un test.
+- Tests ajoutés : `network/.../IntervalsOAuthQaTest` (adresse de retour stricte, jetons de 512/513 caractères, nom très long, champs nuls, droits, aucun `client_secret`) et `app/.../repository/IntervalsAuthorizerQaTest` (lien vérificateur ↔ défi, `access_denied` avec un faux `state`, retour sans tentative, horloge recalée, tentative remplacée, adresse géante, coffre propre après succès).
+- Correction faite : **0607a51**, sonde du navigateur mémorisée (elle était recréée à chaque recomposition, avec le lanceur).
+- Captures `docs/captures/054-*.png` relues (28) : rien de coupé à 200 %, boutons pleine largeur ≥ 48 dp, contrastes du design system.
+
+### Réserves et points à trancher
+- **CA16** : la phrase exacte du critère (« Kerozen est une appli indépendante, sans lien officiel avec Intervals.icu. Intervals.icu est une marque d'Intervals.icu LTD. ») n'est pas dans « À propos » ; `about_intervals` (102) dit la non-affiliation autrement (« ni affiliée à Intervals.icu ni approuvée par lui »). Au PO de dire si la formulation du 102 suffit ou si la phrase du CA16 doit être reprise.
+- **Devops** : `.github/workflows/release.yml` doit transmettre `INTERVALS_CLIENT_ID` à `bundleRelease`, sinon le build de publication échoue (voulu).
+- Activité de retour exportée : une fausse adresse envoyée par une autre appli consomme la tentative en cours (rien n'est enregistré, l'athlète relance la connexion). Conforme à l'ADR 008 § 1.5 ; à revoir seulement si le cas se présente.
+- Le code de la saisie de clé reste dans l'APK release (désactivé par un booléen de build, R8 non activé) : conforme au CA14.
+- Lot 0 : `IntervalsOAuthParameters` et `revokePreviousOnReconnect` à régler selon l'essai réel.

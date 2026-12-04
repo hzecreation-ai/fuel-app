@@ -1,6 +1,6 @@
 # BUG-193 — Textes « clé Intervals.icu » restants hors « À propos » avec la connexion OAuth
 
-- **Statut** : ouvert (04/12/2026) — à décider par le chef de projet : à couvrir dans le ticket 054 (lot 2, textes) ou ticket dédié
+- **Statut** : corrigé dans le ticket 054 (branche `feature/054-oauth-intervals`), vérifié par la QA le 04/12/2026 (`docs/tests.md` § 102, Q-054-24) ; ouvert le 04/12/2026
 - **Gravité** : mineure (texte inexact, aucun effet sur les données) ; à corriger **avant la version publiée** qui embarque l'OAuth, au même titre que `about_intervals` (ticket 102)
 - **Lié à** : 102 (CA3), 054, ADR 008, `docs/publication/politique-de-confidentialite.md`
 
