@@ -36,6 +36,9 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -116,9 +119,42 @@ class PrecalculationAfterDeleteTest {
         }
     }
 
+    /**
+     * BUG-194 : fil des passes de pré-calcul de l'accueil (`Dispatchers.Default`, comme en production), qui compte
+     * les tâches lancées et finies. Chaque passe ([SessionPrecalculator.precompute]) commence par un `withContext` sur
+     * ce répartiteur : [started] augmente donc à chaque passe ; [idle] : aucune passe en train de tourner.
+     *
+     * Pourquoi : l'accueil observe les séances enregistrées par **deux** abonnements Room distincts (vignettes
+     * [HomeViewModel.upcoming] et entrée des passes). Voir la vignette changer ne dit pas que la passe a vu le
+     * changement, ni qu'elle est finie ; en CI, une passe encore en cours pendant `nowMillis +=` ou la modification du
+     * profil écrivait un pré-calcul daté de la nouvelle heure ou pour le nouveau profil.
+     */
+    private class PassDispatcher : CoroutineDispatcher() {
+        val started = AtomicInteger()
+        private val finished = AtomicInteger()
+
+        val idle: Boolean
+            get() = finished.get() == started.get()
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            started.incrementAndGet()
+            Dispatchers.Default.dispatch(
+                context,
+                Runnable {
+                    try {
+                        block.run()
+                    } finally {
+                        finished.incrementAndGet()
+                    }
+                }
+            )
+        }
+    }
+
     private val weather = CountingWeather()
     private val location = CountingLocation()
-    private val precalculator = SessionPrecalculator(weather, location, clock = clock)
+    private val passes = PassDispatcher()
+    private val precalculator = SessionPrecalculator(weather, location, clock = clock, dispatcher = passes)
 
     @Before
     fun setUp() {
@@ -178,18 +214,57 @@ class PrecalculationAfterDeleteTest {
 
     private fun precomputed() = precalculator.get(workout(), profile, EngineParameters.DEFAULT)
 
+    /** L'autre séance complète de la semaine (« Sortie longue Z2 », 92000001), pré-calculée elle aussi. */
+    private fun other(): PlannedWorkout = repository.state.value.workouts.orEmpty().single { it.id == OTHER }
+
     /**
-     * Accueil ouvert, vignette pré-calculée (025), puis séance enregistrée depuis la vignette et terminée (045) :
-     * renvoie l'accueil et l'id de la séance.
+     * BUG-194 : lance [action] puis attend que la passe de pré-calcul qu'elle provoque ait démarré **et** qu'aucune
+     * passe ne tourne plus ([PassDispatcher]). Seulement pour une action qui change l'entrée des passes (liste
+     * reçue, séances enregistrées, profil) : un changement de statut seul n'en lance aucune (ticket 020).
      */
-    private fun precomputedThenSavedAndDone(): Pair<HomeViewModel, Long> {
+    private fun <T> afterPrecalcPass(action: () -> T): T {
+        val before = passes.started.get()
+        val result = action()
+        awaitCondition("passe de pré-calcul lancée par l'action, puis terminée") {
+            passes.started.get() > before && passes.idle
+        }
+        return result
+    }
+
+    /**
+     * Accueil ouvert, liste reçue et première passe de pré-calcul **finie** (BUG-194) : les deux séances complètes
+     * sont pré-calculées et plus rien ne tourne en arrière-plan.
+     */
+    private fun openedHome(): HomeViewModel {
         val home = homeViewModel()
         viewModels.launchInBackground { home.upcoming.collect {} }
-        awaitCondition { home.upcoming.value.loaded }
-        awaitCondition { precomputed() != null }
+        awaitCondition("première passe de pré-calcul finie") {
+            home.upcoming.value.loaded && precomputed() != null &&
+                precalculator.get(other(), profile, EngineParameters.DEFAULT) != null && passes.idle
+        }
+        return home
+    }
 
-        val id = runBlocking { sessions.create(linkedSession()) }
+    /** Séance liée enregistrée depuis la vignette, une fois la passe qui l'exclut finie (BUG-194). */
+    private fun saveLinked(home: HomeViewModel, status: SessionStatus = SessionStatus.PLANNED): Long {
+        val id = afterPrecalcPass { runBlocking { sessions.create(linkedSession(status)) } }
         awaitCondition { item(home)?.savedSessionId == id }
+        return id
+    }
+
+    /** Suppression de la séance depuis la fiche (historique 016 ou accueil 045 : même requête), passe finie. */
+    private fun deleteFromRecord(home: HomeViewModel, id: Long) {
+        assertTrue(afterPrecalcPass { runBlocking { sessions.deleteIfNotActive(id) } })
+        awaitCondition { item(home)?.savedSessionId == null }
+    }
+
+    /**
+     * Accueil ouvert, vignette pré-calculée (025), puis séance enregistrée depuis la vignette et terminée (045) :
+     * renvoie l'accueil et l'id de la séance. Aucune passe ne tourne au retour (BUG-194).
+     */
+    private fun precomputedThenSavedAndDone(): Pair<HomeViewModel, Long> {
+        val home = openedHome()
+        val id = saveLinked(home)
         runBlocking { sessions.updateStatus(id, SessionStatus.DONE) }
         awaitCondition { item(home)?.done == true }
         return home to id
@@ -225,8 +300,7 @@ class PrecalculationAfterDeleteTest {
         location.hang = true
 
         // Suppression depuis la fiche (historique 016 ou accueil 045 : même ViewModel, même requête).
-        assertTrue(runBlocking { sessions.deleteIfNotActive(id) })
-        awaitCondition { item(home)?.savedSessionId == null }
+        deleteFromRecord(home, id)
 
         assertNotNull("pré-calcul perdu après la suppression", precomputed())
         val vm = openFromTile(home)
@@ -246,15 +320,12 @@ class PrecalculationAfterDeleteTest {
 
     @Test
     fun `deleting a planned linked session from the home card keeps the precomputed result (023)`() {
-        val home = homeViewModel()
-        viewModels.launchInBackground { home.upcoming.collect {} }
-        awaitCondition { home.upcoming.value.loaded && precomputed() != null }
-        val id = runBlocking { sessions.create(linkedSession()) }
-        awaitCondition { item(home)?.savedSessionId == id }
+        val home = openedHome()
+        val id = saveLinked(home)
         location.hang = true
 
         var deleted = false
-        home.deletePlanned(id) { deleted = true }
+        afterPrecalcPass { home.deletePlanned(id) { deleted = true } }
         awaitCondition { deleted && item(home)?.savedSessionId == null }
 
         assertNotNull(precomputed())
@@ -262,15 +333,11 @@ class PrecalculationAfterDeleteTest {
 
     @Test
     fun `an abandoned linked session deleted from history keeps the precomputed result`() {
-        val home = homeViewModel()
-        viewModels.launchInBackground { home.upcoming.collect {} }
-        awaitCondition { home.upcoming.value.loaded && precomputed() != null }
-        val id = runBlocking { sessions.create(linkedSession(SessionStatus.ABANDONED)) }
-        awaitCondition { item(home)?.savedSessionId == id }
+        val home = openedHome()
+        val id = saveLinked(home, SessionStatus.ABANDONED)
         location.hang = true
 
-        assertTrue(runBlocking { sessions.deleteIfNotActive(id) })
-        awaitCondition { item(home)?.savedSessionId == null }
+        deleteFromRecord(home, id)
 
         assertNotNull(precomputed())
     }
@@ -281,7 +348,7 @@ class PrecalculationAfterDeleteTest {
         location.hang = true
 
         // Import d'une sauvegarde sans cette séance : toute la base est remplacée.
-        runBlocking { db.backupDao().replaceAll(DatabaseContent(), emptyList()) }
+        afterPrecalcPass { runBlocking { db.backupDao().replaceAll(DatabaseContent(), emptyList()) } }
         awaitCondition { item(home)?.savedSessionId == null }
 
         assertNotNull(precomputed())
@@ -295,13 +362,12 @@ class PrecalculationAfterDeleteTest {
         val positions = location.calls.get()
         val forecasts = weather.calls.get()
 
-        assertTrue(runBlocking { sessions.deleteIfNotActive(id) })
-        awaitCondition { item(home)?.savedSessionId == null }
+        deleteFromRecord(home, id)
 
         // Refait par l'accueil, sans attendre l'appui : une position pour la passe, une prévision par séance
         // périmée (celle-ci et l'autre séance complète, 92000001).
-        val other = repository.state.value.workouts.orEmpty().single { it.id == "92000001" }
-        awaitCondition { precomputed() != null && precalculator.get(other, profile, EngineParameters.DEFAULT) != null }
+        assertNotNull(precomputed())
+        assertNotNull(precalculator.get(other(), profile, EngineParameters.DEFAULT))
         assertEquals(positions + 1, location.calls.get())
         assertEquals(forecasts + 2, weather.calls.get())
         val vm = openFromTile(home)
@@ -322,12 +388,11 @@ class PrecalculationAfterDeleteTest {
         val forecasts = weather.calls.get()
 
         // Nouvelle liste (actualisation) : passe de pré-calcul complète.
-        home.refresh()
+        afterPrecalcPass { home.refresh() }
         awaitCondition { repository.state.value.fetchedAtMillis == nowMillis && !repository.state.value.loading }
-        // L'autre séance complète (92000001), périmée elle aussi, est refaite ; la séance enregistrée ne l'est pas.
-        val other = repository.state.value.workouts.orEmpty().single { it.id == "92000001" }
-        awaitCondition { precalculator.get(other, profile, EngineParameters.DEFAULT) != null }
 
+        // L'autre séance complète (92000001), périmée elle aussi, est refaite ; la séance enregistrée ne l'est pas.
+        assertNotNull(precalculator.get(other(), profile, EngineParameters.DEFAULT))
         assertNull(precomputed())
         assertEquals(positions + 1, location.calls.get())
         assertEquals(forecasts + 1, weather.calls.get())
@@ -346,17 +411,20 @@ class PrecalculationAfterDeleteTest {
         val before = precomputed()!!.calculation
 
         // Profil modifié pendant que la séance enregistrée existe : l'ancien pré-calcul ne vaut plus.
-        runBlocking { profiles.update { it.copy(sweatProfile = SweatProfile.HEAVY, weightKg = 82.0) } }
-        val updated = runBlocking { profiles.profile.first { it.sweatProfile == SweatProfile.HEAVY } }
+        val updated = afterPrecalcPass {
+            runBlocking {
+                profiles.update { it.copy(sweatProfile = SweatProfile.HEAVY, weightKg = 82.0) }
+                profiles.profile.first { it.sweatProfile == SweatProfile.HEAVY }
+            }
+        }
         awaitCondition { home.upcoming.value.loaded }
         assertNull(precalculator.get(workout(), updated, EngineParameters.DEFAULT))
 
-        assertTrue(runBlocking { sessions.deleteIfNotActive(id) })
-        awaitCondition { item(home)?.savedSessionId == null }
+        deleteFromRecord(home, id)
         // Refait par l'accueil avec le nouveau profil (jamais l'ancien résultat servi).
-        awaitCondition { precalculator.get(workout(), updated, EngineParameters.DEFAULT) != null }
+        val fresh = precalculator.get(workout(), updated, EngineParameters.DEFAULT)?.calculation
+        assertNotNull(fresh)
         assertNull(precalculator.get(workout(), profile, EngineParameters.DEFAULT))
-        val fresh = precalculator.get(workout(), updated, EngineParameters.DEFAULT)!!.calculation
         assertNotEquals(before, fresh)
 
         val forecasts = weather.calls.get()
@@ -382,7 +450,7 @@ class PrecalculationAfterDeleteTest {
         assertNotEquals(MockIntervals.WEEK_JSON, changed)
         intervals.handler = { json(changed) }
         nowMillis += 2 * 60_000L
-        home.refresh()
+        afterPrecalcPass { home.refresh() }
         awaitCondition { repository.state.value.fetchedAtMillis == nowMillis && !repository.state.value.loading }
         val updated = workout()
         assertNotEquals(old, updated)
@@ -390,11 +458,10 @@ class PrecalculationAfterDeleteTest {
         assertNull(precalculator.get(updated, profile, EngineParameters.DEFAULT))
         assertTrue(item(home)!!.done)
 
-        assertTrue(runBlocking { sessions.deleteIfNotActive(id) })
-        awaitCondition { item(home)?.savedSessionId == null }
-        awaitCondition { precalculator.get(updated, profile, EngineParameters.DEFAULT) != null }
-        val fresh = precalculator.get(updated, profile, EngineParameters.DEFAULT)!!
-        assertNotEquals(before.form, fresh.form)
+        deleteFromRecord(home, id)
+        val fresh = precalculator.get(updated, profile, EngineParameters.DEFAULT)
+        assertNotNull(fresh)
+        assertNotEquals(before.form, fresh!!.form)
         assertNotEquals(before.calculation, fresh.calculation)
 
         val forecasts = weather.calls.get()
@@ -407,5 +474,6 @@ class PrecalculationAfterDeleteTest {
 
     private companion object {
         const val EVENT = "92000003"
+        const val OTHER = "92000001"
     }
 }

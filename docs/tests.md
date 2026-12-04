@@ -3808,3 +3808,26 @@ Branche `build/103-r8` (43c3a29), revue et QA le 04/12/2026. Release construite 
 
 ### 103.2 Méthode du garde-fou `RouteEnumKeepRulesTest`
 Réflexion sur les classes imbriquées de `Routes` (récursivement, celles qui ont un sérialiseur), puis parcours de leurs **descripteurs kotlinx.serialization** : c'est exactement ce que lit Navigation, qui retrouve la classe d'un élément `SerialKind.ENUM` par `Class.forName(serialName)` (sans le « ? » des nullables). Les arguments imbriqués (listes, classes) sont parcourus. Le test compare à `-keep enum` / `-keepnames enum` actifs de `app/proguard-rules.pro`. Cas complémentaires : le `serialName` de chaque enum est bien le nom de sa classe (un `@SerialName` sur un enum casserait Navigation même en debug) ; chaque `-keep enum` désigne un enum existant (règle périmée) ; la détection trouve un enum nullable et un enum en liste (route d'essai) ; toute destination `composable<…>` / `dialog<…>` / `navigation<…>` du source est une classe de `Routes` (ou un paramètre générique borné par une interface de `Routes`), pour qu'une route déclarée ailleurs ne passe pas sous le contrôle. Choisi plutôt qu'une analyse du source seule : on lit la même information que Navigation à l'exécution, sans dépendre de la forme du code.
+## 104. Tests instables `PrecalculationAfterDeleteTest` et Q-055-14 (BUG-194) — revue et QA
+
+Branche locale `fix/194-test-precalculation-instable` (4fcf5ca, depuis `integration/021-kerozen` @ 1743377) + commit de revue. Tests seulement, aucun code de production.
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-194-1 | Cause retrouvée dans la CI : 47322031560 (ligne 305, compte des positions) et 47326799268 essai 1 (ligne 352, profil), même fichier de test que 1743377 | `gh run view --log-failed` (lecture seule) | OK (ligne 305 corrigée dans la fiche) |
+| Q-194-2 | Reproduction : 200 ms d'attente bloquante par position et par prévision dans les faux (temporaire) → ancien test en échec (lignes 306 et 332), nouveau test 8/8 | exécution locale, modification non commitée | OK |
+| Q-194-3 | Synchronisation : `PassDispatcher` (délègue à `Dispatchers.Default`), `afterPrecalcPass` attend une passe lancée après l'action puis plus aucune en cours ; seule attente : `awaitCondition` (délai maximal, message) | lecture du diff | OK (réserve : compte des tâches, pas des passes, cf. fiche) |
+| Q-194-4 | Aucune attente locale ni heure réelle | `TestClockGuardTest` | OK |
+| Q-194-5 | Couverture gardée : 8 scénarios, toutes les assertions ; 3 attentes devenues assertions immédiates, `openedHome()` exige les deux séances pré-calculées | lecture du diff | OK (plus strict) |
+| Q-194-6 | Stabilité : classe × 30 de suite, `--rerun`, 24 boucles actives saturant les 24 cœurs | `./gradlew :app:testDebugUnitTest --tests 'app.fuel.feature.home.PrecalculationAfterDeleteTest' --rerun` | OK, 30/30 |
+| Q-194-7 | Q-055-14 : les 3 échecs CI du 02/12 (46956829431, 46959119845, 46959495487) portent sur l'ancien seuil absolu de 100 ms, retiré de la CI par BUG-176 (03/12) ; aucun échec Q-055-14 sur les 16 exécutions CI depuis | `gh run view`, `git show <sha>:<fichier>` | OK (déjà corrigé) |
+| Q-194-8 | Rapport au moteur d'avant calculé comme médiane des rapports **par paire** (mesures coup sur coup) au lieu du rapport de deux médianes ; seuil 1,0 inchangé | `ProposalPlainWaterAdviceQaTest` (modifié) | OK |
+| Q-194-9 | Q-055-14 × 30, `CI=true`, 24 boucles actives : rapport par paires 0,50 à 0,59, médiane absolue 42 à 105 ms | `CI=true ./gradlew :engine:test --tests 'app.fuel.engine.composition.ProposalPlainWaterAdviceQaTest' --rerun` | OK, 30/30 |
+| Q-194-10 | Build complet après `spotlessApply` | `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` | OK : BUILD SUCCESSFUL ; app 2190, data 188, engine 494, network 143 tests, 0 échec (`:app:testDebugUnitTest` relancé avec `--rerun` hors cache : 2190, 0 échec) |
+
+### 104.1 Remarques
+- Q-055-14 en local : le seuil absolu d'ENF-9 (100 ms) peut échouer sur un poste saturé (105 ms mesuré une fois sur 30 avec 24 boucles actives) ; il ne tourne pas en CI.
+- `savedByExternalId` est collecté deux fois par l'accueil (deux requêtes Room par écriture) : décision d'architecte, sans défaut visible.
+
+### 104.2 Non vérifié
+- Stabilité sur la CI GitHub elle-même : à constater sur les prochaines exécutions (aucune relance faite, consigne).
