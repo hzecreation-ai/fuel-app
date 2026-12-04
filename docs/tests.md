@@ -3859,3 +3859,64 @@ Branche locale `feature/104-ressenti-effacer-reponse` (0b7ed89, depuis `integrat
 
 ### 105.2 Non vérifié
 - Téléphone : double appui réel avec gants, rendu en plein soleil (captures Robolectric seulement).
+
+## 106. Garde-fou de la saisie de clé API par le mapping R8 (BUG-195) — revue et QA
+
+Branche locale `integration/vague5` (f6b99d3) + commit de revue bd3369f. Commandes : `INTERVALS_CLIENT_ID=fake-qa5 ./gradlew :app:assembleRelease --configuration-cache`.
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-195-1 | État commité (drapeau release `false`) | `assembleRelease`, rapport `app/build/reports/apiKeyEntry/release.txt` | OK : vert, « OK : aucun cadre » ; les 3 citations de `DevKeySection` sont dans `ComposeStackTrace -> $$compose:` (l. 486232 et suivantes), ignorées |
+| Q-195-2 | Drapeau release basculé à `true` (non commité) | `assembleRelease` | OK : **échec**, 133 cadres dont 14 de `saveAndTest` inlinée ; APK non empaqueté |
+| Q-195-3 | AAB | `bundleRelease --dry-run` | OK : `checkReleaseApiKeyEntryAbsent` dans le graphe avant `packageReleaseBundle` |
+| Q-195-4 | Cache de configuration et de build | 2 lancements de suite, puis après une modification sans effet sur le mapping | OK : « stored » puis « reused » ; `UP-TO-DATE`, puis `FROM-CACHE` |
+| Q-195-5 | Méthode renommée (`saveAndTest` → `saveAndCheck`, non commité) | `assembleRelease` | OK : échec « méthode(s) introuvable(s) » |
+| Q-195-6 | Fichier `IntervalsSettings.kt` renommé (propriétaire `IntervalsSettingsKt` changé), drapeau `true` | `assembleRelease` | **KO avant revue** : les 122 cadres de `DevKeySection` (nouveau propriétaire) n'étaient plus vus ; seul `saveAndTest` faisait encore échouer. Corrigé (bd3369f) : échec « introuvable(s) chez leur propriétaire » |
+| Q-195-7 | Classe `IntervalsSettingsViewModel` renommée | `assembleRelease` | OK après bd3369f : échec « introuvable(s) chez leur propriétaire » |
+| Q-195-8 | Docs et règles | lecture de `proguard-rules.pro`, `deploiement.md`, `ci.yml`, `release.yml`, fiche 103 | OK : `-checkdiscard` retiré avec renvoi, `usage.txt` n'est plus présenté comme une preuve |
+
+### 106.1 Remarques
+- Limites acceptées : liste des méthodes tenue à la main ; `@file:JvmName` changerait le propriétaire sans renommer le fichier (non utilisé) ; dépend du format du mapping R8 (à revérifier par Q-195-2 à chaque montée majeure d'AGP).
+
+## 107. Texte du plafond conseillé « à pied » (BUG-196) — revue et QA
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-196-1 | Texte exact, U+00A0 avant « g/h » | lecture des octets de `strings_engine.xml` (`C2 A0`) | OK |
+| Q-196-2 | Plus aucun « en course » ambigu affiché | recherche dans `app/src/main` | OK : aucune occurrence ; seule restante un KDoc de `engine` (non affiché) |
+| Q-196-3 | Moteur inchangé | diff de `engine/src/main` contre `develop` | OK : aucun fichier |
+| Q-196-4 | Tests | `SessionCarbsSoftCapAppTest`, `NumberUnitSpaceGuardTest` | OK (passage complet) |
+
+## 108. Séances enregistrées de l'accueil partagées par `shareIn` (105) — revue et QA
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-105-1 | CA1 : `shareIn(…, WhileSubscribed(STOP_TIMEOUT_MS), replay = 1)`, un seul `savedIntervalsSessions(clock)` dans `HomeViewModel`, trois lecteurs | lecture du diff, `grep` | OK |
+| Q-105-2 | CA2 : KDoc et commentaires | lecture | OK |
+| Q-105-3 | CA3 : contre-épreuve `stateIn(…, emptyMap())` | modification temporaire, `SavedSessionsSharedAtOpeningTest` | OK : le test échoue (l. 203) ; vert avec `shareIn` |
+| Q-105-4 | CA5 : `PrecalculationAfterDeleteTest` inchangé hors KDoc | `git show b3df356` | OK : 6 lignes de commentaire seulement |
+| Q-105-5 | CA5 : stabilité | `PrecalculationAfterDeleteTest` + `SavedSessionsSharedAtOpeningTest`, `--rerun` × 30 | OK : 30/30 |
+| Q-105-6 | CA4, CA6 : rien de visible, suite complète | passage complet | OK |
+
+## 109. Supprimer un ressenti enregistré (106) — revue et QA
+
+Décisions du porteur appliquées pendant la revue (04/12/2026) : boîte à titre seul (1acf77a), aucun message après la suppression, lien de suppression sur la fiche (CA8, 8ce0192).
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-106-1 | CA1 : bouton seulement en modification (absent à la première saisie, fiche sans ressenti, « Séance terminée ») | `FeedbackDeleteScreenTest` | OK |
+| Q-106-2 | CA2 : style `Danger`, boîte « Supprimer ce ressenti ? » sans message, « Annuler » / « Supprimer », 48 dp à 100 % et 200 % ; « Annuler » ne supprime rien | `FeedbackDeleteScreenTest` (assertion de la boîte mise à jour : seulement titre et deux boutons) | OK |
+| Q-106-3 | CA3 de bout en bout : fiche ⇒ « Modifier » ⇒ supprimer ⇒ retour sur la fiche « Ajoute ton ressenti », séance gardée, aucun toast | `FeedbackDeleteNavQaTest` (ajouté) | OK |
+| Q-106-4 | CA3 ViewModel et dépôt : ressenti entier supprimé, saisie vidée, double suppression sans effet, autres ressentis intacts | `HistoryViewModelTest`, `SessionFeedbackSaveTest` | OK |
+| Q-106-5 | CA4 : 104 et 099 inchangés | diff, tests `FeedbackClear*`, `FeedbackPartial*` | OK |
+| Q-106-6 | CA5 : export / import après suppression ; mort du processus pendant la boîte | `DataBackupTest`, `FeedbackDeleteScreenTest` | OK |
+| Q-106-7 | CA6 : captures clair / sombre / 200 %, 360 dp | `FeedbackDeleteCaptureTest` → `docs/captures/106-*.png` (non versionnées) | OK : rien de coupé, boîte à titre seul |
+| Q-106-8 | Cohérence des textes avec les autres suppressions | lecture de `strings_history.xml`, `strings_session_edit.xml`, `strings_products.xml` | OK : « Supprimer … ? » / « Annuler » / « Supprimer » |
+| Q-106-9 | CA8 : lien « Supprimer le ressenti » sur la fiche, à gauche de « Modifier », seulement avec un ressenti ; même boîte ; annulation ; suppression sur place sans message ni sortie | `FeedbackDeleteRecordTest` (6, ajouté avec CA8) | OK |
+| Q-106-10 | CA8 à 200 % sur 360 dp | `FeedbackDeleteRecordTest`, captures `106-fiche-*` | OK : liens empilés sous le titre, entiers, ≥ 48 dp |
+
+### 109.1 Non vérifié
+- Téléphone : rendu réel, gants (captures Robolectric seulement).
+
+### 109.2 Passages complets et instabilité (BUG-197)
+- `./gradlew :app:testDebugUnitTest --rerun` × 9 de suite sur `integration/vague5` (2227 tests) : 9/9 vertes ; `OnboardingFlowTest` (« Dispatchers.Main is used concurrently with setting it », vu 2 fois par le développeur du 106) non reproduit, ni en 8 exécutions ciblées. Fiche BUG-197 ouverte avec le diagnostic (non corrigé).

@@ -130,6 +130,15 @@ class SessionRecordViewModel(
     fun delete(onResult: (deleted: Boolean) -> Unit) {
         viewModelScope.launch { onResult(sessionRepository.deleteIfNotActive(sessionId)) }
     }
+
+    /**
+     * Ticket 106 (CA8) : suppression du ressenti depuis la fiche, confirmée par l'écran ; même chemin que le
+     * formulaire ([SessionRepository.deleteFeedback]). La séance reste ; la fiche repasse d'elle-même à « sans
+     * ressenti » (flux Room), sans message.
+     */
+    fun deleteFeedback() {
+        viewModelScope.launch { sessionRepository.deleteFeedback(sessionId) }
+    }
 }
 
 /** État du formulaire de ressenti : fiche de la séance (résumé) et saisie. */
@@ -137,12 +146,17 @@ data class FeedbackUi(
     val loading: Boolean = true,
     val record: SessionRecord? = null,
     val form: FeedbackForm = FeedbackForm(),
-    val saving: Boolean = false
+    val saving: Boolean = false,
+    /** Suppression du ressenti en cours d'écriture (ticket 106). */
+    val deleting: Boolean = false
 ) {
     val notFound: Boolean get() = !loading && record == null
 
     /** Un ressenti existe déjà : l'écran le modifie. */
     val editing: Boolean get() = record?.feedback != null
+
+    /** Enregistrement ou suppression en cours : les deux actions sont bloquées (ticket 106). */
+    val busy: Boolean get() = saving || deleting
 
     /** Saisie différente du ressenti enregistré (confirmation avant de changer d'onglet, BUG-029). */
     val hasUnsavedChanges: Boolean get() = !loading && record != null && form != FeedbackForm.of(record.feedback)
@@ -161,18 +175,21 @@ class FeedbackViewModel(
 ) : ViewModel() {
     private val form = MutableStateFlow(restoredForm())
     private val saving = MutableStateFlow(false)
+    private val deleting = MutableStateFlow(false)
 
     val state: StateFlow<FeedbackUi> = combine(
         sessionRepository.details(sessionId),
         profileRepository.profile,
         form,
-        saving
-    ) { details, profile, current, isSaving ->
+        saving,
+        deleting
+    ) { details, profile, current, isSaving, isDeleting ->
         FeedbackUi(
             loading = false,
             record = details?.let { recordOf(it, profile) },
             form = current,
-            saving = isSaving
+            saving = isSaving,
+            deleting = isDeleting
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), FeedbackUi(form = form.value))
 
@@ -205,7 +222,7 @@ class FeedbackViewModel(
      * quitter l'écran au lieu d'un échec silencieux.
      */
     fun save(onSaved: () -> Unit) {
-        if (saving.value) return
+        if (saving.value || deleting.value) return
         val current = form.value
         if (!current.canSave) return
         saving.value = true
@@ -220,6 +237,26 @@ class FeedbackViewModel(
                 onSaved()
             } finally {
                 saving.value = false
+            }
+        }
+    }
+
+    /**
+     * Supprime le ressenti enregistré (ticket 106, confirmation demandée par l'écran) : réponses, symptômes, note et
+     * ancien confort digestif ; la séance reste. La saisie est vidée (plus rien « non enregistré » : la sortie ne
+     * redemande pas confirmation), puis [onDeleted] pour quitter l'écran. Sans ressenti en base (déjà supprimé, séance
+     * supprimée entre-temps), rien n'est écrit et [onDeleted] est appelé quand même.
+     */
+    fun deleteFeedback(onDeleted: () -> Unit) {
+        if (saving.value || deleting.value) return
+        deleting.value = true
+        viewModelScope.launch {
+            try {
+                sessionRepository.deleteFeedback(sessionId)
+                edit { FeedbackForm() }
+                onDeleted()
+            } finally {
+                deleting.value = false
             }
         }
     }

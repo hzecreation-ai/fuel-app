@@ -43,7 +43,7 @@
 - `resources.txt` : les 9 chaînes de la saisie (`intervals_dev_key_*`, `intervals_settings_key`, `_key_help`, `_athlete`, `_save`, `_privacy`) sont « not reachable » (vidées par la réduction des ressources).
 - Restent, voulu : `IntervalsAccountRepository.purgeDisallowedApiKey` (efface en release une clé enregistrée par un ancien build, ADR 008 § 5), `IntervalsAuth.ApiKey` et `isValidApiKey` (lecture d'une connexion enregistrée en mode clé, purgée au premier accès).
 - Sur émulateur, Réglages › Intervals.icu en release ne montre que « Se connecter à Intervals.icu » (aucun champ de clé).
-- `-checkdiscard` (ci-dessus) rend cette preuve permanente : chaque build release (CI incluse) la refait.
+- ~~`-checkdiscard` (ci-dessus) rend cette preuve permanente~~ : faux pour une méthode inlinée (BUG-195). Remplacé par la tâche `:app:checkReleaseApiKeyEntryAbsent` (contrôle du `mapping.txt`), lancée par chaque build release (CI incluse) ; voir `docs/deploiement.md` § « R8 ».
 
 ### Essai sur émulateur (CA5, fait par le devops)
 APK release minifié signé avec la clé de debug locale (rien de commité), installé sur l'AVD « Medium_Phone_API_36.1 » (API 36, mode avion), `INTERVALS_CLIENT_ID=fake-103`. Parcours sans plantage après la règle enum : accueil (3 étapes), créer une séance (vélo 2 h, IF 0,75) › résultat › « Comment c'est calculé » › enregistrer › composer le ravito › créer un produit (modèle Gel, route `ProductEditor` avec enum) › ajouter au plan › horaires › démarrer la séance (service de premier plan et notification « live_session » présents, 2 alarmes `REMINDER` programmées) › « Pris » › terminer (appui long) › ressenti ; Historique › détail de la séance ; Produits › modifier ; Réglages › Intervals.icu (navigateur ouvert ; retour OAuth simulé avec un mauvais `state` : « Connexion échouée, réessaie. ») ; Mes données › Exporter (JSON `app.fuel.backup` lisible, noms de champs intacts) puis Importer ce fichier (« Import terminé. Produits : 1 · Modèles : 0 · Séances : 1. ») ; À propos (version 0.1.0) ; Rappels & batterie › « Tester un rappel dans 1 min » (notification `intakes` reçue) ; montre ; arrêt forcé puis relance (données relues). Non essayés : rappel de prise réel pendant une séance (40 min d'attente), actions de la notification, redémarrage du téléphone (`BootReceiver`), météo (réseau coupé), connexion Intervals.icu réelle.
@@ -53,7 +53,7 @@ APK release minifié signé avec la clé de debug locale (rien de commité), ins
 export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"
 INTERVALS_CLIENT_ID=essai ./gradlew :app:assembleRelease :app:bundleRelease
 ls app/build/outputs/mapping/release/          # mapping.txt, usage.txt, configuration.txt…
-grep -E "DevKeySection|saveAndTest" app/build/outputs/mapping/release/usage.txt     # présentes = retirées
+cat app/build/reports/apiKeyEntry/release.txt   # « OK : aucun cadre… » (BUG-195 ; usage.txt n'est pas une preuve : une méthode inlinée y figure aussi)
 grep -E "^app\.fuel\.(data\.model\.ProductType|engine\.Sport) ->" app/build/outputs/mapping/release/mapping.txt  # noms gardés
 ```
 Installer sur un émulateur : `docs/deploiement.md` § « R8 », « Essayer la release minifiée sans clé d'upload ».

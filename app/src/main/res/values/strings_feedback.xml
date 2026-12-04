@@ -9,4 +9,9 @@
     <string name="feedback_unsaved_text">Ce que tu as noté sera perdu.</string>
     <string name="feedback_unsaved_leave">Quitter</string>
     <string name="feedback_unsaved_stay">Annuler</string>
+    <!-- Ticket 106 : supprimer un ressenti enregistré (modification depuis la fiche seulement). -->
+    <string name="feedback_delete">Supprimer le ressenti</string>
+    <string name="feedback_delete_title">Supprimer ce ressenti ?</string>
+    <string name="feedback_delete_confirm">Supprimer</string>
+    <string name="feedback_delete_cancel">Annuler</string>
 </resources>

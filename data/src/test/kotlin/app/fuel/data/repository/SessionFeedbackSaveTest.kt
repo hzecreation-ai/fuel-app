@@ -57,6 +57,23 @@ class SessionFeedbackSaveTest {
         }
     }
 
+    /** Ticket 106 CA3 : seul le ressenti de la séance visée disparaît ; la séance et les autres ressentis restent. */
+    @Test
+    fun `deleting the feedback keeps the session and the other feedbacks`() = runTest {
+        val sessionId = sessions.create(TestData.session())
+        val otherId = sessions.create(TestData.session())
+        sessions.saveFeedback(feedback(sessionId, effort = 3))
+        sessions.saveFeedback(feedback(otherId, effort = 4))
+
+        sessions.deleteFeedback(sessionId)
+        sessions.deleteFeedback(sessionId)
+
+        val details = sessions.getDetails(sessionId)!!
+        assertEquals(sessionId, details.session.id)
+        assertNull(details.feedback)
+        assertEquals(4, sessions.getDetails(otherId)!!.feedback!!.effort)
+    }
+
     private fun feedback(sessionId: Long, effort: Int) =
         FeedbackEntity(sessionId, effort = effort, form = 3, digestion = 1, createdAt = NOW)
 

@@ -413,6 +413,8 @@ data class SessionRecordActions(
     val onRecordAsDone: () -> Unit = {},
     val onFeedback: () -> Unit = {},
     val onDelete: () -> Unit = {},
+    /** « Supprimer le ressenti » de la fiche, après confirmation (ticket 106, CA8) : la séance reste. */
+    val onDeleteFeedback: () -> Unit = {},
     /** Séance en cours (BUG-039) : ouvrir l'écran « Séance en cours ». */
     val onOpenLive: () -> Unit = {}
 )
@@ -449,6 +451,17 @@ fun SessionRecordContent(
             }
         )
     }
+    // Ticket 106 (CA8) : même boîte que l'écran de modification du ressenti ; survit à la mort du processus.
+    var confirmFeedbackDelete by rememberSaveable { mutableStateOf(false) }
+    if (confirmFeedbackDelete && ui.record?.let { it.correctable && it.feedback != null } == true) {
+        FeedbackDeleteDialog(
+            onDelete = {
+                confirmFeedbackDelete = false
+                actions.onDeleteFeedback()
+            },
+            onCancel = { confirmFeedbackDelete = false }
+        )
+    }
     SubScreen(titleRes = R.string.record_title, onBack = actions.onBack) {
         val record = ui.record
         when {
@@ -477,7 +490,9 @@ fun SessionRecordContent(
                     RecordKind.DONE -> Unit
                 }
                 RealizedSection(record)
-                if (record.correctable) FeedbackSection(record.feedback, actions.onFeedback)
+                if (record.correctable) {
+                    FeedbackSection(record.feedback, actions.onFeedback) { confirmFeedbackDelete = true }
+                }
                 IntakesSection(record, actions)
                 if (record.deletable) {
                     FuelButton(
@@ -668,15 +683,18 @@ private fun summaryText(summary: RecordSummary): String {
 /**
  * Ressenti (§3.12) : trois tuiles connectées, symptômes et note ; lien « Modifier » dans l'en-tête de section (lu
  * « Modifier le ressenti »). Sans ressenti : tuile tonale « Ajoute ton ressenti ». Ticket 099 : tuiles et carte des
- * symptômes ouvrent aussi la modification ; une question sans réponse affiche « — ».
+ * symptômes ouvrent aussi la modification ; une question sans réponse affiche « — ». Ticket 106 (CA8) : avec un
+ * ressenti, « Supprimer le ressenti » en corail à gauche de « Modifier » (confirmation par la fiche).
  */
 @Composable
-private fun FeedbackSection(feedback: FeedbackEntity?, onFeedback: () -> Unit) {
+private fun FeedbackSection(feedback: FeedbackEntity?, onFeedback: () -> Unit, onDeleteFeedback: () -> Unit) {
     SectionHeader(
         title = stringResource(R.string.record_feedback_title),
         actionLabel = feedback?.let { stringResource(R.string.history_j_feedback_edit_link) },
         actionDescription = stringResource(R.string.record_feedback_edit),
-        onAction = onFeedback
+        onAction = onFeedback,
+        dangerActionLabel = feedback?.let { stringResource(R.string.feedback_delete) },
+        onDangerAction = onDeleteFeedback
     )
     if (feedback == null) {
         SegmentedGroup {

@@ -221,6 +221,24 @@ class DataBackupTest {
         assertEquals(text, runBlocking { other.backup.export() })
     }
 
+    /** Ticket 106 CA5 : ressenti supprimé puis export → import : la séance revient, sans ressenti. */
+    @Test
+    fun `a deleted feedback stays deleted after export then import`() {
+        val phone = device().apply { fill() }
+        val done = phone.content().feedbacks.single().sessionId
+        runBlocking { phone.sessions.deleteFeedback(done) }
+        val text = runBlocking { phone.backup.export() }
+
+        val other = device()
+        runBlocking { other.backup.restore((other.backup.check(text) as BackupCheck.Valid).backup) }
+
+        assertEquals(phone.content(), other.content())
+        assertTrue(other.content().feedbacks.isEmpty())
+        val details = runBlocking { other.sessions.getDetails(done) }
+        assertEquals(done, details!!.session.id)
+        assertNull(details.feedback)
+    }
+
     @Test
     fun `the exported file never contains the Intervals key nor the athlete id`() {
         val phone = device().apply { fill() }

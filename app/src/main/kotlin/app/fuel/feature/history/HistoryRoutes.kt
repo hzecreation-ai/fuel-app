@@ -57,6 +57,7 @@ fun SessionRecordRoute(
             onRecordAsDone = viewModel::recordAsDone,
             onFeedback = onFeedback,
             onDelete = { viewModel.delete { deleted -> if (deleted) onDeleted() } },
+            onDeleteFeedback = viewModel::deleteFeedback,
             onOpenLive = onOpenLive
         ),
         replan = replan,
@@ -78,6 +79,7 @@ fun SessionRecordRoute(
 /**
  * Formulaire de ressenti relié à son ViewModel. [onExit] : après l'enregistrement, « Plus tard » / « Annuler » ou le
  * retour système (rien n'est enregistré, la séance reste).
+ * Après la suppression du ressenti (ticket 106), [onExit] aussi : retour à la fiche, la séance reste.
  */
 @Composable
 fun FeedbackRoute(viewModel: FeedbackViewModel, afterSession: Boolean, onExit: () -> Unit) {
@@ -90,7 +92,8 @@ fun FeedbackRoute(viewModel: FeedbackViewModel, afterSession: Boolean, onExit: (
             onToggleSymptom = viewModel::toggle,
             onComment = viewModel::setComment,
             onSave = { viewModel.save(onExit) },
-            onDismiss = onExit
+            onDismiss = onExit,
+            onDelete = { viewModel.deleteFeedback(onExit) }
         )
     )
 }

@@ -93,6 +93,7 @@ jobs:
 
       # Mêmes vérifications que la CI, puis l'AAB release signé. Sans cache de configuration : il conserverait
       # les mots de passe de signature sur le disque du runner.
+      # bundleRelease lance aussi checkReleaseApiKeyEntryAbsent (BUG-195) : échec si la saisie de clé API est dans l'AAB.
       - name: Vérifier, tester et construire l'AAB signé
         env:
           KEROZEN_KEYSTORE_PASSWORD: ${{ secrets.KEROZEN_UPLOAD_KEYSTORE_PASSWORD }}
