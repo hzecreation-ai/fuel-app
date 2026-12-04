@@ -8,9 +8,10 @@ import io.ktor.client.network.sockets.SocketTimeoutException
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.HttpRequestBuilder
-import io.ktor.client.request.get
+import io.ktor.client.request.request
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerializationException
@@ -33,7 +34,7 @@ object HttpClientFactory {
 
     fun create(engine: HttpClientEngine = OkHttp.create(), requestTimeoutMs: Long = REQUEST_TIMEOUT_MS): HttpClient =
         HttpClient(engine) {
-            // Les statuts hors 2xx sont traités par [safeGet], pas par des exceptions.
+            // Les statuts hors 2xx sont traités par [safeRequest], pas par des exceptions.
             expectSuccess = false
             install(HttpTimeout) {
                 connectTimeoutMillis = minOf(CONNECT_TIMEOUT_MS, requestTimeoutMs)
@@ -51,12 +52,26 @@ internal suspend fun <T> HttpClient.safeGet(
     url: String,
     block: HttpRequestBuilder.() -> Unit = {},
     decode: (String) -> NetworkResult<T>
+): NetworkResult<T> = safeRequest(HttpMethod.Get, url, block, decode)
+
+/**
+ * Requête sûre commune GET / POST / DELETE (ticket 054, ADR 008 § 4) : même contrat que [safeGet] pour toute
+ * méthode. Aucun texte de réponse ne remonte dans l'erreur (il pourrait contenir un jeton ou un code).
+ */
+internal suspend fun <T> HttpClient.safeRequest(
+    method: HttpMethod,
+    url: String,
+    block: HttpRequestBuilder.() -> Unit = {},
+    decode: (String) -> NetworkResult<T>
 ): NetworkResult<T> {
     val status: Int
     val body: String
     val retryAfter: String?
     try {
-        val response = get(url, block)
+        val response = request(url) {
+            this.method = method
+            block()
+        }
         status = response.status.value
         body = response.bodyAsText()
         retryAfter = response.headers[HttpHeaders.RetryAfter]

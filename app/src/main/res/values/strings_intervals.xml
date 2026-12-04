@@ -5,7 +5,6 @@
     <string name="settings_intervals_summary">Choisir une séance planifiée au moment du calcul</string>
 
     <string name="intervals_settings_title">Intervals.icu</string>
-    <string name="intervals_settings_intro">Connecte ton compte Intervals.icu pour choisir une séance planifiée des 7 prochains jours dans l\'écran Nouvelle séance. La durée, l\'intensité et l\'heure de départ sont alors pré-remplies.</string>
     <string name="intervals_settings_athlete">Identifiant athlète</string>
     <string name="intervals_settings_athlete_help">0 = le compte de la clé. Sinon, l\'identifiant affiché dans Intervals.icu (ex. i123456).</string>
     <string name="intervals_settings_key">Clé API</string>
@@ -14,21 +13,17 @@
     <string name="intervals_settings_test">Tester la connexion</string>
     <string name="intervals_settings_disconnect">Déconnecter</string>
     <string name="intervals_settings_disconnect_title">Déconnecter Intervals.icu ?</string>
-    <string name="intervals_settings_disconnect_text">La clé API est supprimée de ce téléphone. Les séances déjà enregistrées sont conservées.</string>
     <!-- %1$s = identifiant athlète. -->
     <string name="intervals_settings_connected">Connecté (athlète %1$s). Clé enregistrée chiffrée.</string>
     <!-- %1$s = identifiant athlète. -->
     <string name="intervals_settings_rejected">Clé enregistrée (athlète %1$s) refusée par Intervals.icu : remplace-la ci-dessous.</string>
     <string name="intervals_settings_unauthorized">Clé API refusée par Intervals.icu : vérifie-la ou crées-en une nouvelle dans Intervals.icu.</string>
     <string name="intervals_settings_save_failed">La clé n\'a pas pu être enregistrée de façon sûre (coffre du téléphone indisponible). Réessaie plus tard.</string>
-    <string name="intervals_settings_replace">Remplacer la clé</string>
     <string name="intervals_settings_testing">Test de la connexion…</string>
     <string name="intervals_settings_ok">Connexion réussie : clé enregistrée.</string>
     <string name="intervals_settings_invalid">Vérifie l\'identifiant athlète (0 ou i123456) et la clé API (sans espace).</string>
-    <string name="intervals_settings_disconnected">Déconnecté : la clé a été supprimée.</string>
     <!-- %1$s = cause (pas de connexion, délai…). -->
     <string name="intervals_settings_saved_untested">Clé enregistrée, mais la connexion n\'a pas pu être testée : %1$s</string>
-    <string name="intervals_settings_reset">Le coffre à secrets de ce téléphone était illisible (restauration, changement de verrouillage…) : il a été réinitialisé. Saisis de nouveau ta clé API.</string>
     <string name="intervals_settings_privacy">La clé est chiffrée sur ce téléphone (Android Keystore). Elle n\'est ni sauvegardée, ni exportée, et n\'est envoyée qu\'à Intervals.icu.</string>
 
     <string name="intervals_pick">Choisir une séance Intervals.icu</string>

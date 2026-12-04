@@ -122,7 +122,7 @@ class IntervalsDetailViewModel(
             val month = date?.let { months[YearMonth.from(it)] }
             when {
                 // Clé refusée : les mois sont vidés, l'erreur est portée par la semaine.
-                week.error == UpcomingError.UNAUTHORIZED -> IntervalsDetailUi(loading = false, error = week.error)
+                week.error?.isAccessRefused == true -> IntervalsDetailUi(loading = false, error = week.error)
 
                 !connected || date == null -> IntervalsDetailUi(loading = false)
 

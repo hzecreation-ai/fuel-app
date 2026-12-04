@@ -35,6 +35,12 @@ class MemorySecretStore : SecretStore {
         names.value = values.value.keys
     }
 
+    /** Une seule émission, comme le vrai coffre (une écriture du DataStore). */
+    override suspend fun putAll(values: Map<String, String>, remove: Set<String>) {
+        this.values.value = this.values.value + values - remove
+        names.value = this.values.value.keys
+    }
+
     override suspend fun clear() {
         values.value = emptyMap()
         names.value = emptySet()
@@ -64,8 +70,12 @@ class MockIntervals(
 
     suspend fun connect() = account.save(IntervalsCredentials("0", FAKE_KEY))
 
+    /** Ticket 054 : connexion OAuth (jeton inventé), mêmes appels avec `Authorization: Bearer`. */
+    suspend fun connectOAuth() = account.saveOAuth(FAKE_TOKEN, "i424242", "Alex Martin", "CALENDAR:READ")
+
     companion object {
         const val FAKE_KEY = "testkey-022-not-real"
+        const val FAKE_TOKEN = "token-054-not-real-0123"
 
         fun MockRequestHandleScope.json(body: String, status: HttpStatusCode = HttpStatusCode.OK) =
             respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))

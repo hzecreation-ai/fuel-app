@@ -187,6 +187,7 @@ Fait par le porteur (son compte, sa machine), guidé par le développeur ; **auc
 - **−** Auth Tab seulement avec Chrome ≥ 137 ; ailleurs, repli Custom Tab au comportement moins net (retour par intent, annulation ambiguë), donc deux chemins de retour à tester.
 - **−** Le porteur perd la saisie de clé dans la version publiée (gardée en debug).
 - **À mettre à jour** à la validation de cet ADR : `docs/architecture.md` (en-tête : ADR 008 rédigé ; décision D6 remplacée ; section intégration Intervals.icu et coffre), ADR 002 (le coffre contient aussi le jeton OAuth et la tentative en attente), ADR 004 (renvoi vers 008 pour l'authentification), politique de confidentialité (021).
+- **Mise en œuvre (ticket 054, 04/12/2026)** : `architecture.md` (v0.13), ADR 002 et ADR 004 mis à jour ; politique de confidentialité hors de ce ticket (tickets 021 et 102). Les points [LOT 0] sont codés avec des réglages par défaut (`IntervalsOAuthParameters` : `response_type`, `redirect_uri` et `grant_type` envoyés ; `IntervalsOAuthConfig.revokePreviousOnReconnect = false`), à ajuster d'après les « Résultats du lot 0 ».
 
 ## Sources (consultées le 04/12/2026)
 - Guide OAuth officiel et messages du développeur : https://forum.intervals.icu/t/intervals-icu-oauth-support/2759 (pages 2 à 4 ; message n° 14 du 15/02/2022)

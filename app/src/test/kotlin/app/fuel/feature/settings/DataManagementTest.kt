@@ -149,6 +149,33 @@ class DataManagementTest {
         assertNull(effects.service)
     }
 
+    /** Ticket 054 (CA12) : la révocation est tentée d'abord, puis tout est effacé, même hors ligne. */
+    @Test
+    fun `delete all revokes the intervals token first, offline does not block the wipe`() {
+        val calls = mutableListOf<String>()
+        val backup = DataBackup(db.backupDao(), profiles, secrets, { BuiltInProducts.all(context) }) { now }
+        val offline = AppDataManagement(
+            backup,
+            controller,
+            revokeIntervals = {
+                calls += "revoke"
+                assertTrue("révocation avant l'effacement", secrets.values.value.isNotEmpty())
+                throw java.io.IOException("hors ligne")
+            }
+        ) { calls += "caches" }
+        runBlocking {
+            IntervalsAccountRepository(secrets).saveOAuth("token-054-not-real", "i1", null, "CALENDAR:READ")
+        }
+        // CA8 : ni le jeton ni l'athlète dans l'export.
+        val exported = runBlocking { offline.export() }
+        assertTrue(!exported.contains("token-054-not-real") && !exported.contains("\"i1\""))
+
+        runBlocking { offline.wipeAll() }
+
+        assertEquals(listOf("revoke", "caches"), calls)
+        assertTrue(secrets.values.value.isEmpty())
+    }
+
     @Test
     fun `delete all also cancels the pending test alarm (review minor 6)`() {
         controller.scheduleTest()

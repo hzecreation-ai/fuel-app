@@ -1,3 +1,5 @@
+import java.util.Properties
+
 // Application Android (Compose). Kotlin est intégré à AGP 9 : pas de plugin kotlin-android.
 plugins {
     alias(libs.plugins.android.application)
@@ -44,6 +46,48 @@ require(hasReleaseSigning || signingValues.all { it.second == null }) {
         signingValues.filter { it.second == null }.joinToString { it.first } + " (voir docs/deploiement.md)."
 }
 
+/*
+ * Connexion Intervals.icu par OAuth (ticket 054, ADR 008 § 7). Le client_id n'est pas un secret mais n'est PAS commité :
+ * propriété `intervals.clientId` de local.properties (ignoré par Git), sinon variable d'environnement
+ * INTERVALS_CLIENT_ID (secret GitHub Actions du build de publication). Jamais de client_secret, nulle part.
+ * Plan B : `intervals.disabled=true` (local.properties ou -P) masque Intervals.icu dans l'appli.
+ */
+val localProperties = Properties().apply {
+    providers.fileContents(rootProject.layout.projectDirectory.file("local.properties")).asText.orNull
+        ?.let { load(it.reader()) }
+}
+val intervalsClientId: String = (
+    localProperties.getProperty("intervals.clientId")
+        ?: providers.environmentVariable("INTERVALS_CLIENT_ID").orNull
+    )?.trim().orEmpty()
+require(intervalsClientId.isEmpty() || Regex("[A-Za-z0-9._~-]{1,128}").matches(intervalsClientId)) {
+    "intervals.clientId / INTERVALS_CLIENT_ID : caractères non permis (lettres, chiffres, . _ ~ - ; 128 au plus)."
+}
+val intervalsDisabled: Boolean = (
+    localProperties.getProperty("intervals.disabled")
+        ?: providers.gradleProperty("intervals.disabled").orNull
+    )?.trim() == "true"
+
+/*
+ * Build release sans client_id : échec explicite (ADR 008 § 7), sauf plan B volontaire. Branché sur l'empaquetage
+ * (APK et AAB) seulement : compilation, lint et tests unitaires release restent possibles sans identifiant (CI).
+ */
+val checkIntervalsRelease = tasks.register("checkIntervalsReleaseConfig") {
+    val missing = intervalsClientId.isEmpty() && !intervalsDisabled
+    doLast {
+        if (missing) {
+            throw GradleException(
+                "Build release sans identifiant client Intervals.icu : renseigner intervals.clientId dans " +
+                    "local.properties ou la variable INTERVALS_CLIENT_ID (ticket 054, ADR 008 § 7), ou passer " +
+                    "volontairement -Pintervals.disabled=true (plan B : Intervals.icu masqué dans l'appli)."
+            )
+        }
+    }
+}
+tasks.matching { it.name == "packageRelease" || it.name == "packageReleaseBundle" }.configureEach {
+    dependsOn(checkIntervalsRelease)
+}
+
 android {
     // Package du code : reste `app.fuel` (invisible). L'identifiant public est l'applicationId (décision D4).
     namespace = "app.fuel"
@@ -57,6 +101,10 @@ android {
         versionCode = appVersionCode
         versionName = appVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Ticket 054 (ADR 008 § 7) : identifiant client Intervals.icu (vide = connexion non configurée) et plan B.
+        // L'adresse de retour est `${applicationId}:/oauth/intervals` (BuildConfig.APPLICATION_ID, manifeste).
+        buildConfigField("String", "INTERVALS_CLIENT_ID", "\"$intervalsClientId\"")
+        buildConfigField("boolean", "INTERVALS_ENABLED", (!intervalsDisabled).toString())
     }
 
     if (hasReleaseSigning) {
@@ -75,8 +123,11 @@ android {
         // téléphone, données séparées. Nom affiché : app/src/debug/res/values/strings.xml.
         debug {
             applicationIdSuffix = ".debug"
+            // Ticket 054 (ADR 008 § 5) : saisie de la clé API Intervals.icu gardée en debug seulement.
+            buildConfigField("boolean", "INTERVALS_API_KEY_ENTRY", "true")
         }
         release {
+            buildConfigField("boolean", "INTERVALS_API_KEY_ENTRY", "false")
             // R8 désactivé : son activation reste un point à trancher (docs/deploiement.md, « Versions »).
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -116,6 +167,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.navigation.compose)
+    // Ticket 054 : Auth Tab / Custom Tab pour la connexion Intervals.icu (jamais de WebView, ADR 008).
+    implementation(libs.androidx.browser)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

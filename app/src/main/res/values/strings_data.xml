@@ -8,15 +8,15 @@
     <string name="data_intro">Tes données restent sur ce téléphone. Exporte-les pour les garder ou les reprendre sur un autre téléphone.</string>
 
     <string name="data_export_title">Exporter mes données</string>
-    <string name="data_export_text">Un fichier JSON avec ton profil, tes produits, tes modèles de ravito et ton historique (séances, prises, ressentis). Ta clé Intervals.icu n\'y figure jamais.</string>
+    <string name="data_export_text">Un fichier JSON avec ton profil, tes produits, tes modèles de ravito et ton historique (séances, prises, ressentis). Ta connexion à Intervals.icu n\'y figure jamais.</string>
     <string name="data_export_button">Exporter</string>
 
     <string name="data_import_title">Importer une sauvegarde</string>
-    <string name="data_import_text">Remplace toutes les données de ce téléphone par celles du fichier. Ta clé Intervals.icu n\'est pas modifiée.</string>
+    <string name="data_import_text">Remplace toutes les données de ce téléphone par celles du fichier. Ta connexion à Intervals.icu n\'est pas modifiée.</string>
     <string name="data_import_button">Importer un fichier</string>
 
     <string name="data_wipe_title">Effacer ce téléphone</string>
-    <string name="data_wipe_text">Efface de ce téléphone le profil, les produits, les modèles, l\'historique et la clé Intervals.icu, et annule les rappels. L\'appli revient à l\'accueil.</string>
+    <string name="data_wipe_text">Efface de ce téléphone le profil, les produits, les modèles, l\'historique et ta connexion à Intervals.icu (Kerozen demande aussi à Intervals.icu de retirer son accès), et annule les rappels. L\'appli revient à l\'accueil.</string>
     <string name="data_wipe_button">Supprimer toutes mes données</string>
 
     <string name="data_busy_exporting">Export en cours…</string>
@@ -46,7 +46,7 @@
     <string name="data_cancel">Annuler</string>
 
     <string name="data_wipe_first_title">Supprimer toutes tes données ?</string>
-    <string name="data_wipe_first_text">Profil, produits, modèles, séances, prises, ressentis et clé Intervals.icu seront effacés de ce téléphone. Une séance en cours sera arrêtée et ses rappels annulés. Pense à exporter tes données avant.</string>
+    <string name="data_wipe_first_text">Profil, produits, modèles, séances, prises, ressentis et connexion à Intervals.icu seront effacés de ce téléphone. Une séance en cours sera arrêtée et ses rappels annulés. Pense à exporter tes données avant.</string>
     <string name="data_wipe_continue">Continuer</string>
     <string name="data_wipe_final_title">Dernière confirmation</string>
     <string name="data_wipe_final_text">La suppression est définitive : rien ne pourra être récupéré sans fichier d\'export.</string>

@@ -18,7 +18,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 /**
- * Coffre à secrets (ADR 002, ENF-5) : seul secret de l'appli = la clé API Intervals.icu (ticket 018).
+ * Coffre à secrets (ADR 002, ENF-5) : connexion Intervals.icu, soit le jeton OAuth et la tentative de connexion en
+ * attente (ticket 054, ADR 008), soit la clé API personnelle des builds debug (ticket 018).
  *
  * - Les valeurs sont chiffrées par Tink AEAD (AES-256-GCM, nom de l'entrée en données associées) et stockées en
  *   Base64 dans un DataStore dédié ; la clé de chiffrement est protégée par l'Android Keystore ([AeadProvider]).
@@ -39,6 +40,15 @@ interface SecretStore {
     suspend fun put(name: String, value: String)
 
     suspend fun remove(name: String)
+
+    /**
+     * Écrit [values] et efface [remove] ensemble (ticket 054 : passage d'un mode de connexion à l'autre). Par défaut
+     * l'un après l'autre ; [TinkSecretStore] le fait en une seule écriture du DataStore (tout ou rien).
+     */
+    suspend fun putAll(values: Map<String, String>, remove: Set<String> = emptySet()) {
+        values.forEach { (name, value) -> put(name, value) }
+        remove.forEach { remove(it) }
+    }
 
     /** Efface tous les secrets (déconnexion, « Supprimer toutes mes données »). */
     suspend fun clear()
@@ -89,13 +99,7 @@ class TinkSecretStore(private val dataStore: DataStore<Preferences>, private val
     override suspend fun put(name: String, value: String) = withContext(Dispatchers.IO) { write(name, value) }
 
     private suspend fun write(name: String, value: String) {
-        val cipher = try {
-            aead().encrypt(value.toByteArray(Charsets.UTF_8), name.toByteArray())
-        } catch (e: GeneralSecurityException) {
-            // Keyset inutilisable : on repart d'un coffre neuf, puis on réessaie une fois.
-            resetAll()
-            aead().encrypt(value.toByteArray(Charsets.UTF_8), name.toByteArray())
-        }
+        val cipher = encrypt(name, value)
         dataStore.edit { it[stringPreferencesKey(name)] = Base64.encodeToString(cipher, Base64.NO_WRAP) }
     }
 
@@ -103,8 +107,28 @@ class TinkSecretStore(private val dataStore: DataStore<Preferences>, private val
         dataStore.edit { it.remove(stringPreferencesKey(name)) }
     }
 
+    override suspend fun putAll(values: Map<String, String>, remove: Set<String>) = withContext(Dispatchers.IO) {
+        // Tout est chiffré avant d'écrire : un échec de chiffrement ne laisse aucune écriture partielle.
+        val ciphers = values.mapValues { (name, value) -> encrypt(name, value) }
+        dataStore.edit { prefs ->
+            ciphers.forEach { (name, cipher) ->
+                prefs[stringPreferencesKey(name)] = Base64.encodeToString(cipher, Base64.NO_WRAP)
+            }
+            remove.forEach { prefs.remove(stringPreferencesKey(it)) }
+        }
+        Unit
+    }
+
     override suspend fun clear() {
         dataStore.edit { it.clear() }
+    }
+
+    private suspend fun encrypt(name: String, value: String): ByteArray = try {
+        aead().encrypt(value.toByteArray(Charsets.UTF_8), name.toByteArray())
+    } catch (e: GeneralSecurityException) {
+        // Keyset inutilisable : on repart d'un coffre neuf, puis on réessaie une fois.
+        resetAll()
+        aead().encrypt(value.toByteArray(Charsets.UTF_8), name.toByteArray())
     }
 
     private fun aead(): Aead = try {

@@ -249,6 +249,8 @@ class SettingsJScreensTest {
                 )
             }
         }
+        // Ticket 054 (CA14) : sans connexion par clé, la saisie de la clé est repliée.
+        composeRule.onNodeWithText(text(R.string.intervals_dev_key_show)).performScrollTo().performClick()
         composeRule.onNode(
             hasText(text(R.string.intervals_settings_save)) and
                 SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, text(R.string.kit_loading))

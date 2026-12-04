@@ -77,7 +77,9 @@ fun SettingsScreen(
     onOpenData: () -> Unit = {},
     onOpenMethod: () -> Unit = {},
     values: SettingsMenuValues = SettingsMenuValues(),
-    onShowPlanProductsChange: (Boolean) -> Unit = {}
+    onShowPlanProductsChange: (Boolean) -> Unit = {},
+    /** Ticket 054, plan B (`intervals.disabled=true`) : l'entrée Intervals.icu est masquée. */
+    intervalsEnabled: Boolean = true
 ) {
     val open: (SettingsEntry) -> Unit = { entry ->
         when (entry) {
@@ -122,7 +124,7 @@ fun SettingsScreen(
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() }
         )
-        SettingsMenu.groups.forEach { group ->
+        SettingsMenu.groups(intervalsEnabled).forEach { group ->
             SectionHeader(group.title)
             SegmentedGroup(Modifier.fillMaxWidth()) {
                 SettingsMenu.positions(group).forEach { (entry, position) ->
