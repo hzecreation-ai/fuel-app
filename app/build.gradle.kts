@@ -263,13 +263,28 @@ abstract class CheckApiKeyEntryAbsentTask : DefaultTask() {
     @TaskAction
     fun check() {
         val targets = forbidden.get().map { it.substringBefore('#') to it.substringAfter('#') }
-        val code = sources.files.joinToString("\n") { it.readText() }
-        val undeclared = targets.filterNot { (_, method) -> Regex("""\bfun\s+$method\s*\(""").containsMatchIn(code) }
+        // La méthode doit être déclarée chez son propriétaire : `XxxKt` = fichier `paquet/Xxx.kt`, sinon `class Xxx`
+        // dans un fichier du paquet. Un fichier ou une classe renommés rendraient sinon le contrôle muet (QA BUG-195).
+        val files = sources.files.map { it.invariantSeparatorsPath to it.readText() }
+        val undeclared = targets.filterNot { (cls, method) ->
+            val dir = "/" + cls.substringBeforeLast('.').replace('.', '/') + "/"
+            val simple = cls.substringAfterLast('.')
+            val declares = Regex("""\bfun\s+$method\s*\(""")
+            files.any { (path, text) ->
+                val owned = if (simple.endsWith("Kt")) {
+                    path.endsWith(dir + simple.removeSuffix("Kt") + ".kt")
+                } else {
+                    dir in path && Regex("""\bclass\s+$simple\b""").containsMatchIn(text)
+                }
+                owned && declares.containsMatchIn(text)
+            }
+        }
         if (undeclared.isNotEmpty()) {
             throw GradleException(
-                "Garde-fou de la clé API (BUG-195) : méthode(s) introuvable(s) dans src/main/kotlin : " +
-                    undeclared.joinToString { "${it.first}.${it.second}" } +
-                    ". Renommée(s) ? Mettre à jour la liste dans app/build.gradle.kts (checkReleaseApiKeyEntryAbsent)."
+                "Garde-fou de la clé API (BUG-195) : méthode(s) introuvable(s) chez leur propriétaire dans " +
+                    "src/main/kotlin : " + undeclared.joinToString { "${it.first}.${it.second}" } +
+                    ". Renommée(s) ou déplacée(s) ? Mettre à jour la liste dans app/build.gradle.kts " +
+                    "(checkReleaseApiKeyEntryAbsent)."
             )
         }
         val header = Regex("""^(\S+) -> (\S+):$""")
