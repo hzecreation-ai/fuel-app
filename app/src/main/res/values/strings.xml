@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Nom provisoire (décision D4). -->
-    <string name="app_name">Fuel</string>
+    <!-- Nom de l'appli (décision D4, porteur 04/12/2026). -->
+    <string name="app_name">Kerozen</string>
 
     <string name="tab_home">Accueil</string>
     <string name="tab_history">Historique</string>

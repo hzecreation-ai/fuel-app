@@ -1,0 +1,153 @@
+# Release (ticket 021) : AAB signé avec la clé d'upload du porteur, publié en artefact du run.
+# Déclenchement MANUEL uniquement (Actions > Release > Run workflow). AUCUN envoi vers le Play Store :
+# le porteur télécharge l'AAB et le dépose lui-même dans la Play Console.
+# Procédure, secrets et règle de version : docs/deploiement.md, section « Publication (ticket 021) ».
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: "versionCode (entier, strictement supérieur au dernier envoyé à la Play Console). Vide = gradle.properties"
+        required: false
+        default: ""
+      version_name:
+        description: "versionName (MAJEUR.MINEUR.CORRECTIF, ex. 0.1.0). Vide = gradle.properties"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+# Jamais deux releases en parallèle.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Installer le JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # Lecture seule : un build signé n'écrit rien dans les caches partagés.
+      - name: Configurer Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: true
+
+      - name: Installer la plateforme Android 36
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" > /dev/null
+
+      - name: Rendre gradlew exécutable
+        run: chmod +x gradlew
+
+      # Entrées passées par variables d'environnement (jamais interpolées dans le script) et validées.
+      - name: Vérifier les entrées de version
+        id: version
+        env:
+          INPUT_CODE: ${{ inputs.version_code }}
+          INPUT_NAME: ${{ inputs.version_name }}
+        run: |
+          set -euo pipefail
+          code="${INPUT_CODE:-$(sed -n 's/^kerozen\.versionCode=//p' gradle.properties | tr -d '\r')}"
+          name="${INPUT_NAME:-$(sed -n 's/^kerozen\.versionName=//p' gradle.properties | tr -d '\r')}"
+          if ! [[ "$code" =~ ^[1-9][0-9]{0,9}$ ]] || (( code > 2100000000 )); then
+            echo "::error::versionCode invalide : '$code' (entier de 1 à 2100000000)"; exit 1
+          fi
+          if ! [[ "$name" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::versionName invalide : '$name' (MAJEUR.MINEUR.CORRECTIF[-suffixe])"; exit 1
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "Version : $name (versionCode $code), commit $GITHUB_SHA, réf $GITHUB_REF_NAME" >> "$GITHUB_STEP_SUMMARY"
+
+      # Le keystore est recréé dans le dossier temporaire du runner (hors du dépôt), supprimé en fin de job.
+      - name: Décoder la clé d'upload
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEROZEN_UPLOAD_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEROZEN_UPLOAD_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEROZEN_UPLOAD_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEROZEN_UPLOAD_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=""
+          [ -n "$KEYSTORE_BASE64" ] || missing="$missing KEROZEN_UPLOAD_KEYSTORE_BASE64"
+          [ -n "$KEYSTORE_PASSWORD" ] || missing="$missing KEROZEN_UPLOAD_KEYSTORE_PASSWORD"
+          [ -n "$KEY_ALIAS" ] || missing="$missing KEROZEN_UPLOAD_KEY_ALIAS"
+          [ -n "$KEY_PASSWORD" ] || missing="$missing KEROZEN_UPLOAD_KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Secrets manquants :$missing (voir docs/deploiement.md)"; exit 1
+          fi
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload-keystore.jks"
+          echo "KEROZEN_KEYSTORE_PATH=$RUNNER_TEMP/upload-keystore.jks" >> "$GITHUB_ENV"
+
+      # Mêmes vérifications que la CI, puis l'AAB release signé. Sans cache de configuration : il conserverait
+      # les mots de passe de signature sur le disque du runner.
+      - name: Vérifier, tester et construire l'AAB signé
+        env:
+          KEROZEN_KEYSTORE_PASSWORD: ${{ secrets.KEROZEN_UPLOAD_KEYSTORE_PASSWORD }}
+          KEROZEN_KEY_ALIAS: ${{ secrets.KEROZEN_UPLOAD_KEY_ALIAS }}
+          KEROZEN_KEY_PASSWORD: ${{ secrets.KEROZEN_UPLOAD_KEY_PASSWORD }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+        run: >-
+          ./gradlew --no-configuration-cache --stacktrace
+          -Pkerozen.versionCode="$VERSION_CODE" -Pkerozen.versionName="$VERSION_NAME"
+          spotlessCheck lint test :app:bundleRelease
+
+      # Contrôle : l'AAB est bien signé ; l'empreinte SHA-256 du certificat d'upload (publique) est affichée
+      # pour comparaison avec celle de la Play Console (Intégrité de l'appli > Signature de l'appli).
+      - name: Vérifier la signature et renommer l'AAB
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+        run: |
+          set -euo pipefail
+          aab="app/build/outputs/bundle/release/app-release.aab"
+          # Sans signature, `jarsigner -verify` répond « jar is unsigned » avec le code 0 : on exige « jar verified ».
+          # Pas de -strict : il refuse tout certificat autosigné, ce qu'est toujours une clé d'upload.
+          verify="$(jarsigner -J-Duser.language=en -verify "$aab")"
+          echo "$verify"
+          if ! grep -q "jar verified" <<< "$verify"; then
+            echo "::error::L'AAB n'est pas signé"; exit 1
+          fi
+          {
+            echo "Certificat d'upload :"
+            echo '```'
+            keytool -J-Duser.language=en -printcert -jarfile "$aab" | grep -E "Owner:|SHA256:"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p dist
+          cp "$aab" "dist/kerozen-${VERSION_NAME}-${VERSION_CODE}.aab"
+
+      - name: Publier l'AAB en artefact
+        uses: actions/upload-artifact@v7
+        with:
+          name: kerozen-${{ steps.version.outputs.name }}-${{ steps.version.outputs.code }}-aab
+          path: dist/*.aab
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publier les rapports (lint, tests)
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: rapports-release
+          path: |
+            **/build/reports/
+            **/build/test-results/
+          if-no-files-found: ignore
+
+      - name: Supprimer la clé d'upload du runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload-keystore.jks"

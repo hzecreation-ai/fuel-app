@@ -125,7 +125,7 @@ class DataSettingsViewModelTest {
 
     @Test
     fun `the suggested file name carries the date`() {
-        assertEquals("fuel-export-20261129.json", viewModel.exportFileName())
+        assertEquals("kerozen-export-20261129.json", viewModel.exportFileName())
     }
 
     @Test

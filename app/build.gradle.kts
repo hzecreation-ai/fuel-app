@@ -6,24 +6,78 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+/*
+ * Version (ticket 021, docs/deploiement.md « Versions ») : propriétés Gradle `kerozen.versionCode` et
+ * `kerozen.versionName` ; valeurs du dépôt dans gradle.properties, surchargées par `-P` (workflow release.yml).
+ */
+val appVersionCode: Int = providers.gradleProperty("kerozen.versionCode").get().let { raw ->
+    val code = raw.trim().toIntOrNull()
+    require(code != null && code in 1..2_100_000_000) {
+        "kerozen.versionCode doit être un entier entre 1 et 2100000000 (reçu : « $raw »)."
+    }
+    code
+}
+val appVersionName: String = providers.gradleProperty("kerozen.versionName").get().trim().also { name ->
+    require(Regex("""\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?""").matches(name)) {
+        "kerozen.versionName doit suivre MAJEUR.MINEUR.CORRECTIF[-suffixe] (reçu : « $name »)."
+    }
+}
+
+/*
+ * Signature release (ticket 021) : clé d'upload du porteur, JAMAIS dans le dépôt. Chaque valeur est lue dans une
+ * variable d'environnement (CI) ou, à défaut, une propriété Gradle (~/.gradle/gradle.properties, hors dépôt).
+ * Aucune valeur : release non signée (le build local sans clé continue de marcher). Valeurs partielles : erreur.
+ */
+fun signingValue(env: String, property: String): Pair<String, String?> = "$env / $property" to
+    (providers.environmentVariable(env).orNull ?: providers.gradleProperty(property).orNull)?.takeIf {
+        it.isNotBlank()
+    }
+
+val signingStoreFile = signingValue("KEROZEN_KEYSTORE_PATH", "kerozen.signing.storeFile")
+val signingStorePassword = signingValue("KEROZEN_KEYSTORE_PASSWORD", "kerozen.signing.storePassword")
+val signingKeyAlias = signingValue("KEROZEN_KEY_ALIAS", "kerozen.signing.keyAlias")
+val signingKeyPassword = signingValue("KEROZEN_KEY_PASSWORD", "kerozen.signing.keyPassword")
+val signingValues = listOf(signingStoreFile, signingStorePassword, signingKeyAlias, signingKeyPassword)
+val hasReleaseSigning: Boolean = signingValues.all { it.second != null }
+require(hasReleaseSigning || signingValues.all { it.second == null }) {
+    "Signature release incomplète, valeurs manquantes : " +
+        signingValues.filter { it.second == null }.joinToString { it.first } + " (voir docs/deploiement.md)."
+}
+
 android {
-    // Package provisoire (décision D4) : à remplacer quand le nom de l'appli sera choisi.
+    // Package du code : reste `app.fuel` (invisible). L'identifiant public est l'applicationId (décision D4).
     namespace = "app.fuel"
     compileSdk = libs.versions.compileSdk.get().toInt()
 
     defaultConfig {
-        applicationId = "app.fuel"
+        // Décision D4 (porteur, 04/12/2026) : définitif dès la première publication sur le Play Store.
+        applicationId = "com.hze.kerozen"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    if (hasReleaseSigning) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(signingStoreFile.second!!)
+                storePassword = signingStorePassword.second
+                keyAlias = signingKeyAlias.second
+                keyPassword = signingKeyPassword.second
+            }
+        }
     }
 
     buildTypes {
         release {
+            // R8 désactivé : son activation reste un point à trancher (docs/deploiement.md, « Versions »).
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 

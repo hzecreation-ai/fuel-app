@@ -1,6 +1,6 @@
-# Fuel (nom provisoire)
+# Kerozen
 
-Appli Android de nutrition pour sportifs d'endurance. Documentation projet : `docs/` (besoins, architecture, ADR, tickets).
+Appli Android de nutrition pour sportifs d'endurance (identifiant Play `com.hze.kerozen`, package du code `app.fuel`). Documentation projet : `docs/` (besoins, architecture, ADR, tickets) ; build et publication : `docs/deploiement.md`.
 
 ## Prérequis
 
