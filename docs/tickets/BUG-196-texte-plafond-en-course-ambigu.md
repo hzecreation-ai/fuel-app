@@ -1,6 +1,6 @@
 # BUG-196 — « plafond conseillé en course » se lit « en compétition »
 
-- **Statut** : à faire — proposition du PO (recette du 083), texte validé par le porteur (04/12/2026)
+- **Statut** : en revue — proposition du PO (recette du 083), texte validé par le porteur (04/12/2026)
 - **Gravité** : mineure (texte)
 
 ## Constat
@@ -8,6 +8,27 @@
 Un traileur peut lire « en course » = « en compétition », et le texte laisse croire à un plafond propre à la course à pied alors que c'est le plafond général.
 
 ## Attendu
-- [ ] Texte : « Ta cible est ramenée à %1$s g/h, le plafond conseillé : à pied, ton intestin tolère moins bien de forts apports. » (espace insécable U+00A0 avant « g/h », `NumberUnitSpaceGuardTest`).
-- [ ] Aucun autre texte n'emploie « en course » au sens « en courant » de façon ambiguë (rechercher et lister ; corriger seulement si même ambiguïté, sinon le signaler).
-- [ ] Tests qui reconstruisent ce texte mis à jour ; aucune logique du moteur changée (`ENGINE_VERSION` inchangée).
+- [x] Texte : « Ta cible est ramenée à %1$s g/h, le plafond conseillé : à pied, ton intestin tolère moins bien de forts apports. » (espace insécable U+00A0 avant « g/h », `NumberUnitSpaceGuardTest`).
+- [x] Aucun autre texte n'emploie « en course » au sens « en courant » de façon ambiguë (rechercher et lister ; corriger seulement si même ambiguïté, sinon le signaler).
+- [x] Tests qui reconstruisent ce texte mis à jour ; aucune logique du moteur changée (`ENGINE_VERSION` inchangée).
+
+## Réalisation
+Branche `fix/196-texte-plafond-a-pied` (depuis `integration/021-kerozen`).
+
+- `app/src/main/res/values/strings_engine.xml` : `engine_warning_capped_at_soft_cap_running` devient « Ta cible est ramenée à %1$s g/h, le plafond conseillé : à pied, ton intestin tolère moins bien de forts apports. » (espace insécable U+00A0 conservée avant « g/h »).
+- `app/src/test/kotlin/app/fuel/feature/fueling/SessionCarbsSoftCapAppTest.kt` : texte attendu de la variante D mis à jour (seul test qui reconstruit ce texte).
+- Aucun fichier de `engine/` touché, `ENGINE_VERSION` inchangée.
+
+### Autres emplois de « course » relevés (aucun corrigé : pas la même ambiguïté)
+- `strings_home_intervals.xml` `intervals_incomplete_sport` : « Choisis vélo, course ou trail. » — nom du sport dans une liste de sports, sans ambiguïté.
+- `strings_method.xml` `method_perceived_table` / `method_perceived_examples` : « seuil ou course », « au niveau course » — nom du niveau d'intensité (allure de compétition), sens voulu.
+- `strings_session.xml` `level_race_help` : « Allure de course, à fond sur la durée. » — compétition, sens voulu.
+- `strings_onboarding.xml` `disclaimer_test` : « le jour d'une course » — compétition, sens voulu.
+- `strings_intervals.xml` `intervals_list_help` : « Séances et courses prévues » — compétitions, sens voulu.
+- Aucune autre occurrence de « en course » dans les ressources ni le code de l'appli (seul `values/` est traduit).
+
+### Comment tester
+- `./gradlew :app:testDebugUnitTest --tests "*SessionCarbsSoftCapAppTest*"` (variante D) ; `NumberUnitSpaceGuardTest` reste vert.
+- Sur l'appareil : séance course à pied ou trail longue et intense dont la cible dépasse le plafond conseillé → l'avertissement affiche le nouveau texte.
+
+Build : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` → BUILD SUCCESSFUL.

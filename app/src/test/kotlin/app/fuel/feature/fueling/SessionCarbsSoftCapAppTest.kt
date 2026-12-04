@@ -237,7 +237,7 @@ class SessionCarbsSoftCapAppTest {
         val running = calc(run5h)
         assertEquals(CappedTextVariant.RUNNING, running.cappedTextVariant())
         assertEquals(
-            "Ta cible est ramenée à 90${nbsp}g/h, le plafond conseillé en course : en courant, ton intestin tolère " +
+            "Ta cible est ramenée à 90${nbsp}g/h, le plafond conseillé : à pied, ton intestin tolère " +
                 "moins bien de forts apports.",
             running.cappedAtSoftCapText(resources)
         )
