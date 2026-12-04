@@ -131,6 +131,7 @@ Settings > Secrets and variables > Actions > **Repository secrets** :
 | `KEROZEN_UPLOAD_KEYSTORE_PASSWORD` | mot de passe du keystore |
 | `KEROZEN_UPLOAD_KEY_ALIAS` | `kerozen-upload` |
 | `KEROZEN_UPLOAD_KEY_PASSWORD` | mot de passe de la clé (= celui du keystore en PKCS12) |
+| `INTERVALS_CLIENT_ID` | identifiant client OAuth Intervals.icu de Kerozen (`2181`, ADR 008) : pas un secret au sens strict, mais sans lui le build release échoue (plan B : `-Pintervals.disabled=true`) |
 
 Le workflow échoue avec la liste des secrets manquants s'il en manque un. Le keystore est recréé dans le dossier temporaire du runner, jamais dans le dépôt, et supprimé en fin de job ; le build signé tourne sans cache de configuration Gradle (qui garderait les mots de passe sur le disque du runner) et sans écrire dans les caches partagés.
 
@@ -183,15 +184,15 @@ Vérification locale facultative de la signature : `jarsigner -verify kerozen-X.
 Pour un **compte développeur personnel créé récemment** (cas du porteur), l'accès à la production n'est possible qu'après un **test fermé avec au moins 12 testeurs inscrits (opt-in) pendant au moins 14 jours consécutifs**, puis une demande d'accès à la production dans la Play Console (questionnaire sur le test). Les testeurs doivent rester inscrits pendant les 14 jours ; prévoir une marge (15-20 personnes). Règle et seuils à revérifier au moment de la demande : https://support.google.com/googleplay/android-developer/answer/14151465
 
 ### Passer de « Fuel » (`app.fuel`) à « Kerozen » (`com.hze.kerozen`) sur le téléphone
-Changer l'`applicationId` fait de Kerozen une **autre appli** pour Android : l'ancienne « Fuel » reste installée à côté, et **ses données ne passent pas** toutes seules (base, profil, produits, historique, réglages, autorisations, clé Intervals.icu). Le chemin de reprise existe (ticket 017, format `app.fuel.backup` inchangé, donc compatible) :
+Changer l'`applicationId` fait de Kerozen une **autre appli** pour Android : l'ancienne « Fuel » reste installée à côté, et **ses données ne passent pas** toutes seules (base, profil, produits, historique, réglages, autorisations, connexion Intervals.icu). Le chemin de reprise existe (ticket 017, format `app.fuel.backup` inchangé, donc compatible) :
 
 1. Dans **Fuel** : Réglages › Mes données › **Exporter** → enregistrer `fuel-export-AAAAMMJJ.json` dans un dossier accessible (Téléchargements, Drive…). Vérifier qu'aucune séance n'est en cours.
 2. Installer **Kerozen** depuis la piste de test du Play Store (ou **Kerozen dev** par `./gradlew :app:installDebug` : même procédure, appli distincte).
 3. Dans Kerozen : faire l'accueil (profil minimal, il sera remplacé), puis Réglages › Mes données › **Importer un fichier** → choisir le fichier → confirmer le remplacement. Le message donne le nombre de produits, modèles et séances importés : comparer avec Fuel.
-4. Refaire ce qui n'est **jamais exporté** (par conception) : ressaisir la **clé Intervals.icu**, redonner les autorisations (notifications, alarmes exactes, optimisation de batterie, position si utilisée).
+4. Refaire ce qui n'est **jamais exporté** (par conception) : se **reconnecter à Intervals.icu** (Réglages › Intervals.icu › Se connecter, OAuth), redonner les autorisations (notifications, alarmes exactes, optimisation de batterie, position si utilisée).
 5. Vérifier une séance de l'historique et la liste des produits, puis désinstaller Fuel.
 
-**Build debug et version Play côte à côte** (décision du porteur, 04/12/2026) : le build debug a l'identifiant `com.hze.kerozen.debug` (`applicationIdSuffix = ".debug"`) et s'affiche « **Kerozen dev** » (`app/src/debug/res/values/strings.xml`). Sur le téléphone, ce sont **deux applis distinctes** : deux icônes, deux jeux de **données séparés** (base, profil, réglages, clé Intervals.icu, autorisations, rappels), aucune ne met à jour l'autre ; installer l'une ne touche jamais aux données de l'autre. Pour recopier des données de l'une vers l'autre : export / import (procédure ci-dessus). `installDebug` met à jour « Kerozen dev » ; la version Play se met à jour par le Play Store.
+**Build debug et version Play côte à côte** (décision du porteur, 04/12/2026) : le build debug a l'identifiant `com.hze.kerozen.debug` (`applicationIdSuffix = ".debug"`) et s'affiche « **Kerozen dev** » (`app/src/debug/res/values/strings.xml`). Sur le téléphone, ce sont **deux applis distinctes** : deux icônes, deux jeux de **données séparés** (base, profil, réglages, connexion Intervals.icu, autorisations, rappels), aucune ne met à jour l'autre ; installer l'une ne touche jamais aux données de l'autre. Pour recopier des données de l'une vers l'autre : export / import (procédure ci-dessus). `installDebug` met à jour « Kerozen dev » ; la version Play se met à jour par le Play Store.
 
 Commandes `adb` : utiliser le paquet de l'appli visée (`com.hze.kerozen.debug` ou `com.hze.kerozen`), l'activité restant `app.fuel.MainActivity` (ex. `adb shell am start -n com.hze.kerozen.debug/app.fuel.MainActivity`). `scripts/cold-start.sh` vise `com.hze.kerozen.debug` par défaut ; les protocoles du ticket 020 qui citent `app.fuel` sont à lire avec le nouveau paquet.
 
@@ -199,18 +200,18 @@ Commandes `adb` : utiliser le paquet de l'appli visée (`com.hze.kerozen.debug` 
 Aucun agent ne les fait à sa place : ni compte, ni paiement, ni mot de passe, ni clé, ni envoi.
 1. **Compte Play Console** (en cours de création) : compte développeur **personnel**, frais d'inscription uniques (25 USD), **vérification d'identité** (pièce d'identité, adresse), vérification du téléphone et de l'accès à un appareil Android (appli Play Console).
 2. **Clé d'upload** : la créer (étape 1), la sauvegarder (deux copies hors PC), noter le mot de passe.
-3. **Secrets GitHub** : les 4 secrets (étapes 2-3), puis supprimer le fichier base64.
+3. **Secrets GitHub** : les 4 secrets de signature (étapes 2-3) et `INTERVALS_CLIENT_ID`, puis supprimer le fichier base64.
 4. **Accord de publication** : choisir la version, fusionner `release/X.Y.Z` dans `main` et taguer (tech lead, après accord), lancer le workflow Release (étape 4).
 5. **Créer l'appli** dans la Play Console et la **fiche du store** : nom « Kerozen », description courte et longue, icône 512 × 512, image de présentation 1024 × 500, au moins 2 captures d'écran, catégorie (Santé et remise en forme), e-mail de contact.
-6. **Politique de confidentialité** publiée à une URL publique (données locales ; seuls appels sortants : Open-Meteo avec position arrondie, Intervals.icu avec la clé de l'utilisateur ; suppression totale dans Réglages) et renseignée dans la Play Console.
+6. **Politique de confidentialité** : publiée le 04/12/2026 sur https://sites.google.com/view/kerozen-confidentialite (source : `docs/publication/politique-de-confidentialite.md` ; données locales ; seuls appels sortants : Open-Meteo avec position arrondie, Intervals.icu par connexion OAuth en lecture du calendrier ; suppression totale dans Réglages). À renseigner dans la Play Console.
 7. **Contenu de l'appli** (Règles > Contenu de l'appli) :
    - **Sécurité des données** : position approximative collectée, éphémère, facultative, pour la météo, non partagée (voir la note du ticket 011 dans la fiche 021) ; aucune autre donnée collectée ; chiffrement en transit (HTTPS) ; suppression possible dans l'appli.
    - **Service de premier plan** : déclarer le type `specialUse` (rappels de ravitaillement pendant la séance, chrono et prochaine prise écran éteint), avec une **vidéo** (lien YouTube non répertorié, par ex.) montrant le démarrage d'une séance, la notification persistante et un rappel.
    - **Alarmes exactes** (`SCHEDULE_EXACT_ALARM`) : justifier l'usage (rappels de prise à l'heure prévue, autorisation demandée à l'utilisateur) si la Play Console le demande.
    - **Classification du contenu** (questionnaire IARC).
    - **Public cible** : adultes (18 ans et plus) uniquement ; appli non destinée aux enfants.
-   - Annonces : « pas de publicité » ; accès à l'appli : pas de connexion requise (préciser que la clé Intervals.icu est facultative).
-8. **Logo Intervals.icu** : vérifier ses conditions d'utilisation avant la publication (note héritée du 28/11/2026).
+   - Annonces : « pas de publicité » ; accès à l'appli : pas de connexion requise (préciser que la connexion Intervals.icu est facultative).
+8. **Logo Intervals.icu** : gardé (décision du porteur, 04/12/2026 : intégration autorisée par la connexion OAuth, voir `docs/publication/intervals-icu-marque.md`). **Visibilité publique** de l'appli OAuth Kerozen (client 2181) à demander à Intervals.icu après son approbation, sinon les testeurs ne pourront pas se connecter.
 9. **Test fermé** : liste de testeurs, dépôt de l'AAB (étape 6), acceptation de Play App Signing, envoi en examen.
 10. **Production** (plus tard) : après 12 testeurs × 14 jours, demande d'accès à la production, puis release de production, avec l'accord du porteur à chaque étape.
 
