@@ -41,12 +41,12 @@ L'appli enregistre, **uniquement dans sa mémoire sur ton téléphone** :
 | Tes séances : date, durée, intensité, température et humidité, plan de prises, prises faites ou sautées | Le plan, les rappels et l'historique |
 | Tes ressentis après la séance : effort, forme, confort digestif, symptômes, commentaire libre | Ton historique, pour ajuster tes prochains ravitos |
 | Pour une séance venue d'Intervals.icu : son identifiant et son nom | Montrer d'où vient la séance |
-| Ton identifiant d'athlète Intervals.icu et ta **clé API Intervals.icu** (si tu connectes ton compte) | Lire tes séances planifiées |
+| Ton identifiant et ton nom d'athlète Intervals.icu et ton **jeton de connexion Intervals.icu** (si tu connectes ton compte) | Lire tes séances planifiées |
 | L'acceptation de l'avertissement santé | Ne pas te la redemander |
 
 Certaines de ces données (poids, confort digestif, symptômes) concernent ta santé. **Elles ne quittent jamais ton téléphone** du fait de l'appli (voir § 5 pour la sauvegarde Android).
 
-**Ta clé API Intervals.icu** est chiffrée sur ton téléphone (chiffrement AES-256-GCM, clé de chiffrement protégée par le magasin de clés sécurisé d'Android). Elle n'est jamais affichée en clair après sa saisie, jamais écrite dans un journal, jamais incluse dans un export ni dans la sauvegarde Android.
+**Ton jeton de connexion Intervals.icu** est chiffré sur ton téléphone (chiffrement AES-256-GCM, clé de chiffrement protégée par le magasin de clés sécurisé d'Android). Il n'est jamais affiché, jamais écrit dans un journal, jamais inclus dans un export ni dans la sauvegarde Android.
 
 ### 3. Ce qui sort de ton téléphone, et vers qui
 
@@ -60,12 +60,12 @@ L'appli ne contacte que les deux services ci-dessous, en connexion chiffrée (HT
 - **Destinataire** : Open-Meteo (Suisse), service de prévisions météo. Ses conditions : https://open-meteo.com/en/terms
 
 **b) Intervals.icu — séances planifiées (facultatif)**
-- **Quand** : seulement si tu connectes ton compte Intervals.icu dans les Réglages, puis quand l'appli affiche ou rafraîchit tes séances à venir, ou quand tu testes la connexion.
-- **Quoi** : ton identifiant d'athlète et ta clé API (pour t'identifier auprès d'Intervals.icu), et la période demandée (aujourd'hui et les 6 jours suivants).
+- **Quand** : seulement si tu connectes ton compte dans les Réglages. Tu te connectes alors sur la page officielle d'Intervals.icu (Kerozen ne voit jamais ton mot de passe) et tu autorises Kerozen à **lire ton calendrier, et rien d'autre**. Ensuite, l'appli contacte Intervals.icu quand l'appli affiche ou rafraîchit tes séances à venir, ou quand tu testes la connexion.
+- **Quoi** : le jeton de connexion remis par Intervals.icu (pour t'identifier), et la période demandée (aujourd'hui et les 6 jours suivants).
 - **Ce que l'appli reçoit** : tes séances planifiées (nom, date, durée, intensité, structure de la séance…). Elles sont lues pour pré-remplir le calcul et ne sont pas enregistrées, sauf l'identifiant et le nom de la séance que tu choisis.
 - **L'appli n'écrit jamais rien dans ton compte Intervals.icu.**
 - **Destinataire** : Intervals.icu, où tu as ton propre compte, soumis à ses propres conditions et à sa propre politique de confidentialité (consultables sur https://intervals.icu). Kerozen est une appli indépendante, sans lien officiel avec Intervals.icu.
-- **Pour arrêter** : Réglages › Intervals.icu › déconnecter (la clé est effacée du téléphone). Tu peux aussi révoquer ta clé API depuis ton compte Intervals.icu.
+- **Pour arrêter** : Réglages › Intervals.icu › déconnecter : l'appli demande à Intervals.icu de retirer son accès et efface le jeton du téléphone. Tu peux aussi retirer l'accès de Kerozen depuis ton compte Intervals.icu.
 
 **Rien d'autre.** Pas de publicité, pas de statistiques d'usage, pas d'outil de suivi des plantages, pas de partage ni de vente de données. Kerozen ne contient aucun kit de développement (SDK) de publicité, d'analytique ou de rapport de plantage.
 
@@ -76,8 +76,8 @@ Pendant une séance, l'appli te rappelle tes prises (boire, manger) par des noti
 
 ### 5. Sauvegarde Android et export
 
-- **Sauvegarde automatique d'Android** : si elle est activée sur ton téléphone, Android peut sauvegarder les données de l'appli dans ton compte Google pour les restaurer sur un nouveau téléphone. C'est un service de Google, régi par les conditions de Google ; nous n'y avons pas accès. **Ta clé Intervals.icu est exclue de cette sauvegarde.** Tu peux désactiver la sauvegarde dans les paramètres d'Android.
-- **Export** (Réglages › Mes données) : crée un fichier lisible (JSON) avec ton profil, tes produits, tes modèles et ton historique, à l'endroit que tu choisis. Ce fichier ne contient ni ta clé Intervals.icu, ni ton identifiant Intervals.icu, ni ta position. Une fois créé, il est sous ta responsabilité : si tu le partages ou le mets dans un cloud, il suit les règles de ce service.
+- **Sauvegarde automatique d'Android** : si elle est activée sur ton téléphone, Android peut sauvegarder les données de l'appli dans ton compte Google pour les restaurer sur un nouveau téléphone. C'est un service de Google, régi par les conditions de Google ; nous n'y avons pas accès. **Ton jeton de connexion Intervals.icu est exclu de cette sauvegarde.** Tu peux désactiver la sauvegarde dans les paramètres d'Android.
+- **Export** (Réglages › Mes données) : crée un fichier lisible (JSON) avec ton profil, tes produits, tes modèles et ton historique, à l'endroit que tu choisis. Ce fichier ne contient ni ton jeton de connexion Intervals.icu, ni ton identifiant Intervals.icu, ni ta position. Une fois créé, il est sous ta responsabilité : si tu le partages ou le mets dans un cloud, il suit les règles de ce service.
 - **Import** : remplace les données du téléphone par celles d'un fichier d'export, après confirmation.
 
 ### 6. Combien de temps ?
@@ -89,7 +89,7 @@ Pendant une séance, l'appli te rappelle tes prises (boire, manger) par des noti
 
 ### 7. Tes droits et comment tout supprimer
 
-- **Tout supprimer** : Réglages › Mes données › « Supprimer toutes mes données ». Cela efface du téléphone ton profil, tes produits, tes modèles, ton historique et ta clé Intervals.icu, et annule les rappels. C'est définitif.
+- **Tout supprimer** : Réglages › Mes données › « Supprimer toutes mes données ». Cela efface du téléphone ton profil, tes produits, tes modèles, ton historique et ton jeton de connexion Intervals.icu (après avoir demandé à Intervals.icu de retirer l'accès), et annule les rappels. C'est définitif.
 - **Désinstaller l'appli** efface aussi toutes ses données du téléphone.
 - **Accès et portabilité** : tout est visible dans l'appli, et l'export te donne une copie dans un format ouvert.
 - **Position** : tu peux refuser ou retirer l'autorisation à tout moment dans les paramètres d'Android ; la météo reste saisissable à la main.
