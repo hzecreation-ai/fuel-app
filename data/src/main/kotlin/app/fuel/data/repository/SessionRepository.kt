@@ -173,6 +173,7 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
         SessionUpdateResult.NOT_FOUND
     }
 
+    /** Supprime le ressenti de la séance (ticket 106) ; la séance et ses prises restent. Sans ressenti : sans effet. */
     suspend fun deleteFeedback(sessionId: Long) = dao.deleteFeedback(sessionId)
 
     private fun List<PlannedItem>.toEntities(): List<SessionItemEntity> = map {

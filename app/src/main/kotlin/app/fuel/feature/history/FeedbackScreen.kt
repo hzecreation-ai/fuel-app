@@ -39,6 +39,8 @@ import app.fuel.data.model.Symptom
 import app.fuel.feature.session.SessionFormat
 import app.fuel.ui.components.ActionPair
 import app.fuel.ui.components.DialogButtons
+import app.fuel.ui.components.FuelButton
+import app.fuel.ui.components.FuelButtonVariant
 import app.fuel.ui.components.FuelTextField
 import app.fuel.ui.components.SubScreen
 import app.fuel.ui.components.labelRes
@@ -54,7 +56,9 @@ data class FeedbackActions(
     val onComment: (String) -> Unit = {},
     val onSave: () -> Unit = {},
     /** « Plus tard » (fin de séance) ou « Annuler » (depuis la fiche) : rien n'est enregistré, la séance reste. */
-    val onDismiss: () -> Unit = {}
+    val onDismiss: () -> Unit = {},
+    /** « Supprimer le ressenti », après confirmation (ticket 106) : la séance reste. */
+    val onDelete: () -> Unit = {}
 )
 
 /**
@@ -69,11 +73,26 @@ data class FeedbackActions(
  *
  * BUG-112 : avec une saisie non enregistrée ([FeedbackUi.hasUnsavedChanges]), la flèche, le retour système, « Plus
  * tard » et « Annuler » demandent confirmation ; sans saisie, sortie directe. La boîte survit à la rotation.
+ *
+ * Ticket 106 : en modification d'un ressenti enregistré (jamais à la fin de la séance), « Supprimer le ressenti » en
+ * corail sous le formulaire, avec boîte de confirmation (BUG-163) ; la boîte survit à la mort du processus sans rien
+ * supprimer.
  */
 @Composable
 fun FeedbackContent(ui: FeedbackUi, afterSession: Boolean, actions: FeedbackActions = FeedbackActions()) {
     val form = ui.form
     val unsaved = ui.hasUnsavedChanges
+    val deletable = !afterSession && ui.editing
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    if (confirmDelete && deletable) {
+        DeleteDialog(
+            onDelete = {
+                confirmDelete = false
+                actions.onDelete()
+            },
+            onCancel = { confirmDelete = false }
+        )
+    }
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
     val requestLeave = { if (unsaved) confirmLeave = true else actions.onDismiss() }
     BackHandler(enabled = unsaved) { confirmLeave = true }
@@ -91,7 +110,7 @@ fun FeedbackContent(ui: FeedbackUi, afterSession: Boolean, actions: FeedbackActi
         titleRes = if (afterSession) R.string.feedback_done_title else R.string.feedback_title,
         onBack = requestLeave,
         floatingAction = if (record != null) {
-            { FeedbackAction(form, ui.saving, afterSession, actions.onSave, requestLeave) }
+            { FeedbackAction(form, ui.saving, ui.busy, afterSession, actions.onSave, requestLeave) }
         } else {
             null
         }
@@ -144,8 +163,39 @@ fun FeedbackContent(ui: FeedbackUi, afterSession: Boolean, actions: FeedbackActi
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
+            if (deletable) {
+                FuelButton(
+                    text = stringResource(R.string.feedback_delete),
+                    onClick = { confirmDelete = true },
+                    variant = FuelButtonVariant.Danger,
+                    enabled = !ui.busy,
+                    loading = ui.deleting,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = FuelDimens.sectionGap)
+                )
+            }
         }
     }
+}
+
+/** Boîte de confirmation de la suppression du ressenti (ticket 106), modèle des actions irréversibles (BUG-163). */
+@Composable
+private fun DeleteDialog(onDelete: () -> Unit, onCancel: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(R.string.feedback_delete_title)) },
+        text = { Text(stringResource(R.string.feedback_delete_text)) },
+        confirmButton = {
+            DialogButtons(
+                confirmText = stringResource(R.string.feedback_delete_confirm),
+                onConfirm = onDelete,
+                dismissText = stringResource(R.string.feedback_delete_cancel),
+                onDismiss = onCancel,
+                destructive = true
+            )
+        }
+    )
 }
 
 /**
@@ -177,6 +227,7 @@ private fun LeaveDialog(onLeave: () -> Unit, onStay: () -> Unit) {
 private fun FeedbackAction(
     form: FeedbackForm,
     saving: Boolean,
+    busy: Boolean,
     afterSession: Boolean,
     onSave: () -> Unit,
     onLeave: () -> Unit
@@ -192,7 +243,7 @@ private fun FeedbackAction(
         ActionPair(
             primaryText = stringResource(R.string.feedback_save),
             onPrimary = onSave,
-            primaryEnabled = form.canSave && !saving,
+            primaryEnabled = form.canSave && !busy,
             primaryLoading = saving,
             secondaryText = stringResource(if (afterSession) R.string.feedback_later else R.string.feedback_cancel),
             onSecondary = onLeave

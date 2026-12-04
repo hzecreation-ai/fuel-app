@@ -26,6 +26,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -306,6 +307,50 @@ class HistoryViewModelTest {
             FeedbackEntity(id, effort = 2, form = 3, digestion = null, createdAt = 42),
             runBlocking { sessions.getDetails(id)!!.feedback }
         )
+    }
+
+    /** Ticket 106 CA3 : tout le ressenti est supprimé, la séance reste, la saisie est vidée, puis l'écran se ferme. */
+    @Test
+    fun `deleting the saved feedback removes it, keeps the session and leaves the screen`() {
+        val id = create(SessionStatus.DONE, daysAgo = 2)
+        runBlocking {
+            sessions.saveFeedback(
+                FeedbackEntity(id, 2, 3, null, 4, setOf(Symptom.CRAMPS, Symptom.NAUSEA), "Dur", createdAt = 42)
+            )
+        }
+        val vm = viewModels.track(FeedbackViewModel(id, sessions, profile, SavedStateHandle(), clock))
+        viewModels.launchInBackground { vm.state.collect {} }
+        awaitCondition("ressenti existant chargé") { vm.state.value.editing && vm.state.value.form.canSave }
+
+        var left = false
+        vm.deleteFeedback { left = true }
+        awaitCondition("écran quitté") { left }
+
+        val details = runBlocking { sessions.getDetails(id) }
+        assertEquals("la séance reste", id, details!!.session.id)
+        assertNull("plus de ressenti", details.feedback)
+        awaitCondition("état « sans ressenti »") { !vm.state.value.editing && !vm.state.value.busy }
+        assertEquals(FeedbackForm(), vm.state.value.form)
+        assertFalse("rien à confirmer en sortant", vm.state.value.hasUnsavedChanges)
+    }
+
+    /** Ticket 106 : une saisie en cours n'est pas enregistrée par la suppression ; sans ressenti, rien ne casse. */
+    @Test
+    fun `deleting while editing drops the pending changes, and deleting twice is harmless`() {
+        val id = create(SessionStatus.DONE, daysAgo = 2)
+        runBlocking { sessions.saveFeedback(FeedbackEntity(id, effort = 2, createdAt = 42)) }
+        val vm = viewModels.track(FeedbackViewModel(id, sessions, profile, SavedStateHandle(), clock))
+        viewModels.launchInBackground { vm.state.collect {} }
+        awaitCondition("pré-rempli") { vm.state.value.form.effort == 2 }
+        vm.select(FeedbackScale.FORM, 5)
+
+        var exits = 0
+        vm.deleteFeedback { exits++ }
+        awaitCondition("supprimé") { exits == 1 }
+        vm.deleteFeedback { exits++ }
+        awaitCondition("deuxième appel sans effet en base") { exits == 2 }
+        assertNull(runBlocking { sessions.getDetails(id)!!.feedback })
+        assertNotNull("la séance reste", runBlocking { sessions.get(id) })
     }
 
     @Test
