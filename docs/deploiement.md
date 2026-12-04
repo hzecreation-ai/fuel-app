@@ -12,7 +12,8 @@ Prérequis : JDK 21 (celui d'Android Studio convient : `export JAVA_HOME="/c/Pro
 ./gradlew spotlessCheck lint test assembleDebug   # exactement ce que lance la CI
 ./gradlew spotlessApply                           # corrige la mise en forme
 ./gradlew :app:installDebug                       # installe « Kerozen dev » (com.hze.kerozen.debug) sur le téléphone branché
-./gradlew :app:bundleRelease                      # AAB release (non signé sans clé, voir « Publication »)
+./gradlew :app:bundleRelease                      # AAB release minifié par R8 (non signé sans clé, voir « Publication »)
+INTERVALS_CLIENT_ID=essai ./gradlew :app:assembleRelease   # APK release minifié sans identifiant réel (voir « R8 »)
 ```
 
 Versions et signature se règlent par propriétés Gradle / variables d'environnement : voir « Publication (ticket 021) ». Sans aucune de ces variables, tout le build local marche comme avant.
@@ -21,7 +22,7 @@ Captures d'écran des tests Robolectric (`*CaptureTest`) : désactivées par dé
 
 ## Intégration continue (GitHub Actions)
 
-Fichier : `.github/workflows/ci.yml`. Un seul job `build` sur `ubuntu-latest` : `./gradlew spotlessCheck lint test assembleDebug`, puis publication de l'APK debug et des rapports (lint, tests) en artefacts.
+Fichier : `.github/workflows/ci.yml`. Un seul job `build` sur `ubuntu-latest` : `./gradlew spotlessCheck lint test assembleDebug`, puis `:app:assembleRelease` (release minifiée par R8, non signée, identifiant Intervals.icu factice ; ticket 103, section « R8 »), puis publication de l'APK debug et des rapports (lint, tests) en artefacts.
 
 ### Déclenchement
 - **Pull request** : à chaque push, sauf si la PR ne touche que `docs/**` ou des fichiers `*.md`. Un nouveau push annule le run en cours de la même PR.
@@ -93,7 +94,8 @@ Principe : le dépôt **prépare** (build signé reproductible, workflow manuel,
 |---|---|
 | `app/build.gradle.kts` | `applicationId = "com.hze.kerozen"` (debug : suffixe `.debug`, nom « Kerozen dev ») ; versions lues dans les propriétés `kerozen.versionCode` / `kerozen.versionName` ; `signingConfigs.release` créé **seulement** si les 4 valeurs de signature sont fournies (erreur claire si une partie seulement l'est) |
 | `gradle.properties` | valeurs de version du dépôt (`kerozen.versionCode`, `kerozen.versionName`) |
-| `.github/workflows/release.yml` | workflow **manuel** : vérifie, teste, construit l'AAB signé, le publie en artefact du run |
+| `.github/workflows/release.yml` | workflow **manuel** : vérifie, teste, construit l'AAB signé, le publie en artefact du run avec son `mapping.txt` |
+| `app/proguard-rules.pro`, `data/consumer-rules.pro`, `network/consumer-rules.pro` | règles R8 de la release (ticket 103, section « R8 ») |
 | `.gitignore` | exclut `*.jks`, `*.keystore`, `keystore.properties`, `signing.properties`, `*.p12`, `*.pem`, `.env*`, `*.aab`, `*.apk` |
 
 ### Versions
@@ -102,7 +104,7 @@ Principe : le dépôt **prépare** (build signé reproductible, workflow manuel,
 - **Où les changer** : sur la branche `release/X.Y.Z` (ou `hotfix/X.Y.Z`), dans `gradle.properties`, commit « Version X.Y.Z (versionCode N) ». Le tag `vX.Y.Z` désigne donc exactement ce qui a été construit.
 - **Surcharge** (exception) : `-Pkerozen.versionCode=N -Pkerozen.versionName=X.Y.Z` en local, ou les entrées `version_code` / `version_name` du workflow (vides = valeurs de `gradle.properties`). Cas d'usage : renvoyer le même code avec un `versionCode` plus grand après un envoi raté. Reporter ensuite la valeur dans `gradle.properties` pour que le suivant parte du bon numéro.
 - Valeurs invalides (code non entier ou hors bornes, nom non SemVer) : le build échoue dès la configuration avec un message explicite.
-- `isMinifyEnabled = false` (R8 désactivé) : voir « Points à trancher ».
+- Release minifiée par R8 (`isMinifyEnabled = true`, `isShrinkResources = true`, ticket 103) : voir « R8 : réduction du code en release ».
 
 ### Signature : variables attendues
 Le build lit chaque valeur d'abord dans une variable d'environnement, sinon dans une propriété Gradle :
@@ -164,7 +166,7 @@ Puis supprimer `kerozen-upload.jks.b64` (`rm kerozen-upload.jks.b64`, PowerShell
 
 Le bouton *Run workflow* (et `gh workflow run`) n'existe que lorsque `release.yml` est présent sur la branche par défaut (`main`) : le premier lancement suit donc la première fusion d'une release dans `main` (ordre de la liste « Actions réservées au porteur »).
 
-**5. Récupérer l'AAB** : page du run > *Artifacts* > `kerozen-X.Y.Z-N-aab` (zip contenant `kerozen-X.Y.Z-N.aab`), ou `gh run download <id> --repo hzecreation-ai/fuel-app`. Conservé 30 jours. Le résumé du run affiche la version, le commit et l'empreinte **SHA-256 du certificat d'upload**.
+**5. Récupérer l'AAB** : page du run > *Artifacts* > `kerozen-X.Y.Z-N-aab` (zip contenant `kerozen-X.Y.Z-N.aab`), ou `gh run download <id> --repo hzecreation-ai/fuel-app`. Conservé 30 jours. L'artefact `kerozen-X.Y.Z-N-mapping` (`mapping.txt`, 90 jours) est à **archiver avec l'AAB** (voir « R8 »). Le résumé du run affiche la version, le commit et l'empreinte **SHA-256 du certificat d'upload**.
 
 Vérification locale facultative de la signature : `jarsigner -verify kerozen-X.Y.Z-N.aab` (« jar verified »).
 
@@ -212,6 +214,48 @@ Aucun agent ne les fait à sa place : ni compte, ni paiement, ni mot de passe, n
 9. **Test fermé** : liste de testeurs, dépôt de l'AAB (étape 6), acceptation de Play App Signing, envoi en examen.
 10. **Production** (plus tard) : après 12 testeurs × 14 jours, demande d'accès à la production, puis release de production, avec l'accord du porteur à chaque étape.
 
+### R8 : réduction du code en release (ticket 103)
+Décision du porteur (04/12/2026). En **release seulement** (le debug n'est pas minifié) : R8 retire le code et les ressources inutilisés, optimise, et renomme classes et méthodes.
+
+**Effet mesuré** (04/12/2026, versionCode 1) :
+
+| | Sans R8 | Avec R8 |
+|---|---|---|
+| APK release (non signé) | 39,6 Mo (4 fichiers dex, 35,7 Mo) | 7,7 Mo (1 dex, 4,8 Mo) |
+| AAB release | 15,0 Mo | 9,3 Mo, dont la table de correspondance `proguard.map` (64 Mo décompressée) |
+
+L'AAB embarque la table de correspondance (`BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map`) : la Play Console s'en sert seule pour rendre lisibles les plantages. Ce que téléchargent les testeurs suit la taille de l'APK, pas celle de l'AAB.
+
+**Règles** (`app/proguard-rules.pro`, chacune commentée) :
+- aucune règle « keep » globale : Room, kotlinx.serialization, Ktor, OkHttp, DataStore, Tink, Navigation et Compose apportent leurs propres règles (liste complète : `app/build/outputs/mapping/release/configuration.txt`) ;
+- **enums passés en argument d'une route typée** (`Routes.kt`) : Navigation les retrouve par `Class.forName`, leur nom doit être gardé (`ProductType`, `Sport`). **Toute nouvelle route qui prend un enum doit ajouter son enum ici**, sinon la release plante dès l'accueil (constaté sur émulateur avant la règle). Garde-fou : le test JVM `RouteEnumKeepRulesTest` (`app/src/test/.../navigation/`, lancé par `testDebugUnitTest` et la CI) échoue si un enum des routes n'a pas sa règle ;
+- numéros de ligne gardés (traces lisibles une fois retraduites) ;
+- `-checkdiscard` sur la saisie de clé API Intervals.icu (`DevKeySection`, `saveAndTest`) : si elle redevenait atteignable en release, le build release échoue (ADR 008 § 5) ; **limite** : ne voit pas une méthode atteignable mais inlinée par R8 (BUG-195, ouvert) ;
+- `data/consumer-rules.pro`, `network/consumer-rules.pro` : volontairement sans règle (un commentaire dit pourquoi).
+
+**Fichiers produits** (`app/build/outputs/mapping/release/`, jamais commités : `build/` est ignoré) : `mapping.txt` (noms d'origine), `usage.txt` (code retiré), `seeds.txt` (code gardé par une règle), `configuration.txt` (toutes les règles appliquées), `resources.txt` (ressources retirées).
+
+**Lire une trace de plantage hors Play Console** (trace envoyée par un testeur, logcat) : prendre le `mapping.txt` **de la même version** (artefact `kerozen-X.Y.Z-N-mapping` du run Release, ou `proguard.map` extrait de l'AAB), puis :
+```bash
+"$LOCALAPPDATA/Android/Sdk/cmdline-tools/latest/bin/retrace.bat" mapping.txt trace.txt   # Windows (Git Bash)
+```
+(Linux/macOS : `$ANDROID_HOME/cmdline-tools/latest/bin/retrace`.)
+L'artefact du run expire après 90 jours : le porteur archive le `mapping.txt` avec l'AAB de chaque version envoyée.
+
+**Essayer la release minifiée sans clé d'upload** (émulateur, Git Bash) :
+```bash
+INTERVALS_CLIENT_ID=essai ./gradlew :app:assembleRelease
+BT="$LOCALAPPDATA/Android/Sdk/build-tools/36.1.0"; OUT=app/build/outputs/apk/release
+"$BT/zipalign" -f -p 4 $OUT/app-release-unsigned.apk $OUT/aligned.apk
+"$BT/apksigner.bat" sign --ks ~/.android/debug.keystore --ks-pass pass:android --ks-key-alias androiddebugkey \
+  --key-pass pass:android --out $OUT/kerozen-release-essai.apk $OUT/aligned.apk
+adb install -r $OUT/kerozen-release-essai.apk
+```
+La clé de debug locale d'Android Studio (mot de passe public `android`) suffit pour un essai. L'APK obtenu a l'identifiant `com.hze.kerozen` : **ne pas l'installer sur un téléphone où la version du Play Store est présente** (signatures différentes : l'installation échoue, et désinstaller la version Play efface ses données). Avec l'identifiant factice, la connexion Intervals.icu échoue dans le navigateur : c'est attendu. Le plan B `-Pintervals.disabled=true` construit aussi, mais R8 y retire tout Intervals.icu : il ne vérifie donc pas le même code que la version publiée.
+
+**CI** : l'étape « Construire la release minifiée (contrôle R8) » de `ci.yml` construit `:app:assembleRelease` sur chaque PR (identifiant factice `ci-r8-check`, pas le plan B, pour que R8 traite le code publié). Elle attrape une erreur de règle à la construction et le retour de la saisie de clé API (`-checkdiscard`), **pas** un plantage à l'exécution (l'enum d'une nouvelle route, par exemple) : celui-ci ne se voit qu'en lançant l'APK. Coût mesuré en local : R8 seul ~38 s sur 24 cœurs ; sur un runner GitHub (2 à 4 cœurs), estimation **+3 à 5 min** par run (compilation release des modules, puis R8), à confirmer sur les premiers runs.
+
 ### Points à trancher
-- **R8 (`isMinifyEnabled`)** : désactivé. L'activer réduirait la taille de l'AAB, mais ce n'est pas prouvé sans risque : sérialisation Kotlin (instantanés JSON, export), Room, Ktor, Tink et la navigation typée demandent des règles de conservation, et une erreur ne se voit qu'à l'exécution (en release seulement). Proposition : le tenter dans un ticket dédié, avec un passage complet de la recette sur un build release minifié avant de l'adopter.
+- ~~**R8 (`isMinifyEnabled`)**~~ : **tranché** par le porteur le 04/12/2026, activé au ticket 103 (section « R8 »).
+- **Coût de la release minifiée en CI** (ticket 103, CA8) : si les +3 à 5 min par PR pèsent sur le quota d'Actions, la limiter aux push sur `develop`/`main` (condition `if: github.event_name == 'push'` sur l'étape).
 - ~~`applicationIdSuffix` pour le debug~~ : **tranché** par le porteur le 04/12/2026, appliqué (voir « Build debug et version Play côte à côte »).

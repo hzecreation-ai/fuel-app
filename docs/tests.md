@@ -3783,3 +3783,28 @@ Branche `feature/054-oauth-intervals` (fea5be4), fusionnée avec `origin/integra
 ### 102.3 Non vérifié
 - Lot 0 (L0-1 à L0-3) et CA18 : flux réel avec Intervals.icu (schéma privé accepté, paramètres de l'échange, portée de `disconnect-app`, durée de vie du jeton, second compte).
 - Retour réel par l'intent sur téléphone (tâche du navigateur, `CLEAR_TOP` vers `MainActivity`) : Robolectric seulement.
+
+## 103. R8 sur la version publiée (103) — revue et QA
+
+Branche `build/103-r8` (43c3a29), revue et QA le 04/12/2026. Release construite par la QA : `INTERVALS_CLIENT_ID=fake-qa103 ./gradlew :app:assembleRelease` puis `:app:bundleRelease` seul (comme `release.yml`). Pas d'émulateur ni d'appareil branché pendant la QA : l'essai sur émulateur est celui du devops (fiche 103), l'essai sur le S25 reste au porteur (CA6).
+
+### 103.1 Plan et résultats
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-103-1 | CA1 : release `isMinifyEnabled = true`, `isShrinkResources = true` ; debug inchangé | lecture de `app/build.gradle.kts` ; `minifyReleaseWithR8` présent, aucun équivalent en debug | OK |
+| Q-103-2 | CA2 : pas de `-dontobfuscate`, pas de `-keep class app.fuel.** { *; }` ; règles commentées ; `data` / `network` sans règle (commentaire) | lecture ; `configuration.txt` : règles des bibliothèques (Room, kotlinx.serialization, Ktor, OkHttp, DataStore, Tink, Navigation, Compose) et `values()`/`valueOf` des enums (`proguard-android-optimize`) | OK |
+| Q-103-3 | Réflexion du code de l'appli hors bibliothèques : aucune `Class.forName`, `simpleName`, `qualifiedName` ; seuls `javaClass.name` du journal `BackgroundErrors` (noms renommés, à retraduire : réserve connue) ; pas de WorkManager | grep `app/`, `data/`, `network/`, `engine/` | OK |
+| Q-103-4 | **Garde-fou du plantage trouvé** : tout enum argument d'une route typée a sa règle `-keep enum` | `RouteEnumKeepRulesTest` (ajouté, JVM) : 5 cas verts ; **en négatif**, règle `Sport` commentée → `everyEnumUsedInATypedRouteIsKeptByR8` échoue avec « … sans règle R8 : [app.fuel.engine.Sport] » | OK |
+| Q-103-5 | Le test est rejoué quand seul `proguard-rules.pro` change (sinon Gradle et le cache de build de la CI rendent l'ancien résultat vert) | avant correction : règle retirée → `testDebugUnitTest UP-TO-DATE`, vert ; après l'ajout de `proguard-rules.pro` en entrée des tests unitaires (`app/build.gradle.kts`) → test relancé, rouge | OK après correction QA |
+| Q-103-6 | CA3 : `assembleRelease` vert (2 min 20 s, `lintVitalRelease` compris), aucun avertissement R8 ; `bundleRelease` seul produit `outputs/mapping/release/mapping.txt` (chemin de l'artefact de `release.yml`) ; `mapping.txt` ignoré par Git (`build/`) | build local, `git check-ignore -v` | OK |
+| Q-103-7 | CA4 : saisie de clé API absente de l'APK | `mapping.txt` : aucun cadre (même inline) de `DevKeySection` ni `saveAndTest` hors de la table synthétique `ComposeStackTrace -> $$compose` (clés de groupes Compose, sans code) ; `resources.txt` : les 9 chaînes de la saisie « not reachable » ; dex : 0 occurrence de `DevKeySection`, `IntervalsSettingsKt`, `intervals_dev_key` ; `saveAndTest` reste comme **nom** dans la référence `viewModel::saveAndTest` (métadonnée, pas de code) | OK |
+| Q-103-8 | CA4, garde-fou `-checkdiscard` : actif (`configuration.txt`) ; **en négatif**, drapeau `INTERVALS_API_KEY_ENTRY` passé à `true` en release → échec « DevKeySection was not discarded » | build local, drapeau remis | OK pour `DevKeySection` |
+| Q-103-9 | Même contrôle sur `saveAndTest` seul (drapeau `true`) ; et `-checkdiscard` sur `testSaved` (utilisée) | build local | **KO** : build vert, méthode inlinée par R8 comptée comme retirée (et listée dans `usage.txt`) → BUG-195 |
+| Q-103-10 | CA5 : liste d'essais manuels S25 écrite (11 points) ; essai émulateur du devops (parcours, export/import, notifications, enum de route) | lecture de la fiche | OK |
+| Q-103-11 | CA6 : parcours complet en release minifiée sur le S25 | — | **Non fait** (porteur) |
+| Q-103-12 | CA7 : tailles avant/après ; APK QA 7 735 093 o, AAB 9 307 993 o (cohérent avec la fiche) | `ls -l` | OK |
+| Q-103-13 | CA8 : étape « Construire la release minifiée (contrôle R8) » dans `ci.yml`, identifiant factice limité à l'étape, APK release non publié en artefact ; workflow séparé de `release.yml` (qui lit `secrets.INTERVALS_CLIENT_ID`) : le factice ne peut pas finir dans une publication ; aucun secret ajouté ni affiché | lecture des deux workflows | OK (coût CI à mesurer sur les premiers runs) |
+
+### 103.2 Méthode du garde-fou `RouteEnumKeepRulesTest`
+Réflexion sur les classes imbriquées de `Routes` (récursivement, celles qui ont un sérialiseur), puis parcours de leurs **descripteurs kotlinx.serialization** : c'est exactement ce que lit Navigation, qui retrouve la classe d'un élément `SerialKind.ENUM` par `Class.forName(serialName)` (sans le « ? » des nullables). Les arguments imbriqués (listes, classes) sont parcourus. Le test compare à `-keep enum` / `-keepnames enum` actifs de `app/proguard-rules.pro`. Cas complémentaires : le `serialName` de chaque enum est bien le nom de sa classe (un `@SerialName` sur un enum casserait Navigation même en debug) ; chaque `-keep enum` désigne un enum existant (règle périmée) ; la détection trouve un enum nullable et un enum en liste (route d'essai) ; toute destination `composable<…>` / `dialog<…>` / `navigation<…>` du source est une classe de `Routes` (ou un paramètre générique borné par une interface de `Routes`), pour qu'une route déclarée ailleurs ne passe pas sous le contrôle. Choisi plutôt qu'une analyse du source seule : on lit la même information que Navigation à l'exécution, sans dépendre de la forme du code.
