@@ -85,7 +85,7 @@ fun FeedbackContent(ui: FeedbackUi, afterSession: Boolean, actions: FeedbackActi
     val deletable = !afterSession && ui.editing
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     if (confirmDelete && deletable) {
-        DeleteDialog(
+        FeedbackDeleteDialog(
             onDelete = {
                 confirmDelete = false
                 actions.onDelete()
@@ -181,10 +181,10 @@ fun FeedbackContent(ui: FeedbackUi, afterSession: Boolean, actions: FeedbackActi
 
 /**
  * Boîte de confirmation de la suppression du ressenti (ticket 106), modèle des actions irréversibles (BUG-163). Titre
- * seul, sans message (décision du porteur, 04/12/2026).
+ * seul, sans message (décision du porteur, 04/12/2026). Partagée avec la fiche de la séance (CA8).
  */
 @Composable
-private fun DeleteDialog(onDelete: () -> Unit, onCancel: () -> Unit) {
+internal fun FeedbackDeleteDialog(onDelete: () -> Unit, onCancel: () -> Unit) {
     AlertDialog(
         onDismissRequest = onCancel,
         title = { Text(stringResource(R.string.feedback_delete_title)) },

@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -37,6 +38,10 @@ fun SectionHeader(@StringRes title: Int, modifier: Modifier = Modifier) {
  * Titre de section du kit J (§2 `SectionHeader`) avec lien facultatif à droite (« Tout voir », « Modifier »), cible
  * ≥ 48 dp. Si la place manque (police agrandie), le lien passe sous le titre. [actionDescription] précise le lien
  * quand son libellé seul est ambigu (« Modifier le ressenti »).
+ *
+ * Ticket 106 (CA8) : [dangerActionLabel] ajoute, à gauche du lien, une action irréversible en corail (couleur
+ * `error`, BUG-163), elle aussi ≥ 48 dp. Les deux liens restent groupés à droite ; s'ils ne tiennent pas côte à côte
+ * (police 200 %), le second passe sous le premier.
  */
 @Composable
 fun SectionHeader(
@@ -44,9 +49,12 @@ fun SectionHeader(
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
     actionDescription: String? = null,
-    onAction: (() -> Unit)? = null
+    onAction: (() -> Unit)? = null,
+    dangerActionLabel: String? = null,
+    onDangerAction: (() -> Unit)? = null
 ) {
     val hasAction = actionLabel != null && onAction != null
+    val hasDanger = dangerActionLabel != null && onDangerAction != null
     FlowRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         itemVerticalAlignment = Alignment.CenterVertically,
@@ -58,8 +66,8 @@ fun SectionHeader(
         // « Cette semaine » et « Tout voir » se touchaient, 2 dp) ; sinon le lien passe sous le titre.
         Box(
             Modifier
-                .padding(end = if (hasAction) FuelDimens.targetGap else NoSpace)
-                .heightIn(min = if (hasAction) FuelDimens.minTouchTarget else NoSpace)
+                .padding(end = if (hasAction || hasDanger) FuelDimens.targetGap else NoSpace)
+                .heightIn(min = if (hasAction || hasDanger) FuelDimens.minTouchTarget else NoSpace)
         ) {
             Text(
                 title,
@@ -69,24 +77,46 @@ fun SectionHeader(
                     .semantics { heading() }
             )
         }
-        if (hasAction) {
-            // BUG-108 : pas de marge intérieure latérale (celle d'un `TextButton` décalait le lien de 12 dp quand il
-            // passe sous le titre) ; le texte est sur le bord de la zone, qui garde ≥ 48 × 48 dp.
-            Box(
-                contentAlignment = Alignment.CenterStart,
-                modifier = Modifier
-                    .heightIn(min = FuelDimens.minTouchTarget)
-                    .widthIn(min = FuelDimens.minTouchTarget)
-                    .clickable(role = Role.Button, onClick = { onAction?.invoke() })
-                    .semantics { if (actionDescription != null) contentDescription = actionDescription }
-            ) {
-                Text(
-                    actionLabel.orEmpty(),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = LocalFuelPalette.current.accentText
-                )
+        val link: @Composable () -> Unit = {
+            HeaderLink(actionLabel.orEmpty(), actionDescription, LocalFuelPalette.current.accentText) {
+                onAction?.invoke()
             }
         }
+        if (hasDanger) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(FuelDimens.targetGap),
+                itemVerticalAlignment = Alignment.CenterVertically
+            ) {
+                HeaderLink(dangerActionLabel.orEmpty(), null, LocalFuelPalette.current.error) {
+                    onDangerAction?.invoke()
+                }
+                if (hasAction) link()
+            }
+        } else if (hasAction) {
+            link()
+        }
+    }
+}
+
+/**
+ * Lien d'en-tête de section. BUG-108 : pas de marge intérieure latérale (celle d'un `TextButton` décalait le lien de
+ * 12 dp quand il passe sous le titre) ; le texte est sur le bord de la zone, qui garde ≥ 48 × 48 dp.
+ */
+@Composable
+private fun HeaderLink(label: String, description: String?, color: Color, onClick: () -> Unit) {
+    Box(
+        contentAlignment = Alignment.CenterStart,
+        modifier = Modifier
+            .heightIn(min = FuelDimens.minTouchTarget)
+            .widthIn(min = FuelDimens.minTouchTarget)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { if (description != null) contentDescription = description }
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = color
+        )
     }
 }
 

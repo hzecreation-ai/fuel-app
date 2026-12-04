@@ -57,6 +57,7 @@ fun SessionRecordRoute(
             onRecordAsDone = viewModel::recordAsDone,
             onFeedback = onFeedback,
             onDelete = { viewModel.delete { deleted -> if (deleted) onDeleted() } },
+            onDeleteFeedback = viewModel::deleteFeedback,
             onOpenLive = onOpenLive
         ),
         replan = replan,

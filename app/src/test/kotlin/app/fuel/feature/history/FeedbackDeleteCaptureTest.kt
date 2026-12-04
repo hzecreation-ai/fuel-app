@@ -136,6 +136,29 @@ class FeedbackDeleteCaptureTest {
         }
     }
 
+    /** CA8 : fiche de la séance, « Supprimer le ressenti » à gauche de « Modifier », puis la même boîte. */
+    @Test
+    fun `record of the session, delete link then confirmation`() {
+        show { SessionRecordContent(SessionRecordUi(loading = false, record = record)) }
+        for ((scale, label) in listOf(1f to "100", 2f to "200")) {
+            fontScale.floatValue = scale
+            composeRule.waitForIdle()
+            deleteButton().performScrollTo()
+            dark.value = false
+            save("106-fiche-lien-$label-clair.png")
+            dark.value = true
+            save("106-fiche-lien-$label-sombre.png")
+            deleteButton().performClick()
+            dark.value = false
+            save("106-fiche-boite-$label-clair.png")
+            dark.value = true
+            save("106-fiche-boite-$label-sombre.png")
+            composeRule.onNode(
+                hasText(composeRule.activity.getString(R.string.feedback_delete_cancel)) and hasClickAction()
+            ).performClick()
+        }
+    }
+
     private companion object {
         const val SCRIM_ALPHA = 0x99
     }

@@ -130,6 +130,15 @@ class SessionRecordViewModel(
     fun delete(onResult: (deleted: Boolean) -> Unit) {
         viewModelScope.launch { onResult(sessionRepository.deleteIfNotActive(sessionId)) }
     }
+
+    /**
+     * Ticket 106 (CA8) : suppression du ressenti depuis la fiche, confirmée par l'écran ; même chemin que le
+     * formulaire ([SessionRepository.deleteFeedback]). La séance reste ; la fiche repasse d'elle-même à « sans
+     * ressenti » (flux Room), sans message.
+     */
+    fun deleteFeedback() {
+        viewModelScope.launch { sessionRepository.deleteFeedback(sessionId) }
+    }
 }
 
 /** État du formulaire de ressenti : fiche de la séance (résumé) et saisie. */
