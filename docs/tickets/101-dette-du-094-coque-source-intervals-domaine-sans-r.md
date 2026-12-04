@@ -79,3 +79,17 @@ Branche `feature/101-dette-du-094`, créée depuis `origin/docs/statuts-vague4` 
 **Comment tester**
 - `./gradlew :app:testDebugUnitTest --tests "app.fuel.PackageDependencyGuard*"`, puis `--tests "app.fuel.navigation.*"` et `--tests "app.fuel.feature.history.Replan*"`, puis la suite complète.
 - Sur téléphone (aucun changement attendu) : démarrage et onglets, « + » (séance, produit), fermeture des parcours, démarrage d'une séance puis rotation, replanification avec les trois erreurs (sans date, heure illisible, heure passée), choix d'une séance Intervals.icu.
+
+## Revue + QA (04/12/2026)
+**Verdict : favorable.** Détail dans `docs/tests.md` §99.
+
+- CA1 : OK. Coque dans `navigation/`, 11 fichiers identiques hors `package`/`import` (une ligne de KDoc) ; `ui/navigation/` absent (main et test) ; aucun fichier de `ui/` n'importe `feature/`.
+- CA2 : OK. `IntervalsPlannedWorkoutSource` identique dans `repository/` ; `IntervalsPick.kt` réduit à `IntervalsError`, `IntervalsUi`, `labelRes`.
+- CA3 : OK. `domain/` sans `R` ni `StringRes` ; `when` exhaustif, même table qu'avant. Test QA ajouté avec les textes français recopiés ; mutation (deux messages inversés) détectée.
+- CA4 / CA5 : OK. `COMPOSITION_ROOT` supprimé ; 8 mutations refaites dans le code livré (ui ← feature, ui ← navigation, feature ← navigation, domain ← R, repository ← R / ui / Compose, reminders ← navigation) : toutes signalées. **Trou corrigé par la QA** (code de test seulement) : `import app.fuel.*` dans `domain/` donnait accès à `R` sans être signalé ; `REFERENCE` reconnaît maintenant `app.fuel.*` (refusé dans `domain/` et `repository/`, sans effet ailleurs) ; 2 tests QA ajoutés.
+- CA6 : OK. 18 tests déplacés identiques et tous exécutés (82 tests) ; 7 tests restés : imports seulement ; `@Test` 2 096 → 2 098 (dev) → 2 101 (QA) ; aucune route, `@SerialName`, chaîne ni clé `SavedStateHandle` modifiée. Clé du `StartSessionViewModel` : sans effet (pas de `SavedStateHandle`, `ViewModelStore` en mémoire seulement, une mise à jour redémarre le processus).
+- CA7 : OK. `architecture.md` v0.12 cohérent avec le code et l'ADR 011 ; ADR 011 passée à « accepté » (décision du chef de projet).
+- CA8 : OK. Suite complète verte : `:app` 2 101 tests (153 ignorés : captures), `:data` 174, `:engine` 494, `:network` 109, 0 échec ; lint et `assembleDebug` OK.
+- Hypothèses du développeur : acceptées (textes lus par identifiant complétés par le test QA en clair ; `ui/` et `feature/` peuvent lire `R` ; `repository/` sans Compose ni `ui/`).
+- Bugs : aucun.
+- Reste au téléphone (aucun changement attendu) : démarrage et onglets, « + », fermeture des parcours, démarrage puis rotation, replanification avec les trois erreurs, choix d'une séance Intervals.icu.

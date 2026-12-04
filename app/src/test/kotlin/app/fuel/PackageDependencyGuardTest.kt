@@ -197,9 +197,11 @@ internal object PackageDependencyRules {
     /**
      * Références contrôlées : écrans, coque, interface, `R` de l'appli et Compose. `\b` après `ui`, `navigation` et
      * `R` : `app.fuel.uikit` ou `app.fuel.Registry` ne sont pas visés ; un import étoile (`app.fuel.ui.*`) l'est.
+     * `app.fuel.*` (import étoile de la racine) aussi : il donne accès à `R` sans le nommer (QA 101), refusé dans
+     * `domain/` et `repository/`, sans effet ailleurs (ni écran ni coque).
      */
     private val REFERENCE =
-        Regex("""\b(?:app\.fuel\.(?:feature|ui|navigation|R)\b(?:\.\w+)*|androidx\.compose(?:\.\w+)+)""")
+        Regex("""\b(?:app\.fuel\.(?:feature|ui|navigation|R)\b(?:\.\w+)*|app\.fuel\.\*|androidx\.compose(?:\.\w+)+)""")
 
     /** Packages contrôlés hors `feature/` ; les autres (racine de composition comprise) ne le sont pas. */
     private val CONTROLLED = setOf("domain", "repository", "ui", "reminders", "location")

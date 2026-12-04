@@ -138,6 +138,25 @@ class ReplanScreenTest {
     }
 
     @Test
+    fun `QA 101 refused start messages keep the exact french texts of before`() {
+        // Textes de strings_replan.xml avant le 101, recopiés : une table inversée à l'écran serait vue ici.
+        val messages = mapOf(
+            ReplanIssue.DATE_NEEDED to "Choisis une date dans le calendrier.",
+            ReplanIssue.TIME_INVALID to "Saisis une heure valide, par exemple 07:30.",
+            ReplanIssue.PAST_START to "Ce départ est déjà passé : choisis une heure ou un jour à venir."
+        )
+        val ui = mutableStateOf(ReplanUi(form = ReplanForm(ReplanDay.TODAY, null, "10:00"), today = today))
+        composeRule.setContent {
+            FuelTheme { SessionRecordContent(SessionRecordUi(loading = false, record = record()), replan = ui.value) }
+        }
+
+        messages.forEach { (issue, shown) ->
+            ui.value = ui.value.copy(issue = issue, showErrors = true)
+            composeRule.onNodeWithText(shown).assertExists("$issue")
+        }
+    }
+
+    @Test
     fun `other date opens the Material 3 calendar`() {
         composeRule.setContent {
             FuelTheme {

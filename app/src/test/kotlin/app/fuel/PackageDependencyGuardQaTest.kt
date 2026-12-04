@@ -21,6 +21,38 @@ class PackageDependencyGuardQaTest {
     }
 
     @Test
+    fun `star import of the app root reaches R and is refused in domain and repository only (QA 101)`() {
+        // `import app.fuel.*` rend `R` lisible sans le nommer (`R.string.x`) : refusé là où `R` l'est.
+        val domain = "package app.fuel.domain\n\nimport app.fuel.*\nval id = R.string.replan_error_past\n"
+        val repository = "package app.fuel.repository\n\nimport app.fuel.*\n"
+        val kit = "package app.fuel.ui\n\nimport app.fuel.*\n"
+        val screen = "package app.fuel.feature.home\n\nimport app.fuel.*\n"
+        val reminders = "package app.fuel.reminders\n\nimport app.fuel.*\n"
+
+        assertEquals(listOf("domain/A.kt:3 : domain dépend de app.fuel.*"), violations("domain/A.kt", domain))
+        assertEquals(
+            listOf("repository/B.kt:3 : repository dépend de app.fuel.*"),
+            violations("repository/B.kt", repository)
+        )
+        assertEquals(emptyList<String>(), violations("ui/C.kt", kit))
+        assertEquals(emptyList<String>(), violations("feature/home/D.kt", screen))
+        assertEquals(emptyList<String>(), violations("reminders/E.kt", reminders))
+    }
+
+    @Test
+    fun `location may import a screen, the shell may not be imported (QA 101)`() {
+        // CA4 : `location/` et `reminders/` ne sont contrôlés que pour la coque.
+        val screen = "package app.fuel.location\n\nimport app.fuel.feature.home.HomeScreen\n"
+        val shell = "package app.fuel.location\n\nimport app.fuel.navigation.appContainer\n"
+
+        assertEquals(emptyList<String>(), violations("location/A.kt", screen))
+        assertEquals(
+            listOf("location/B.kt:3 : location dépend de app.fuel.navigation.appContainer"),
+            violations("location/B.kt", shell)
+        )
+    }
+
+    @Test
     fun `aliased import of business logic is caught`() {
         val source = "package app.fuel.feature.home\n\nimport app.fuel.feature.session.SessionWeatherController as W\n"
 
