@@ -1,6 +1,6 @@
 # Ticket 105 — Accueil : séances enregistrées lues une seule fois (partage du flux)
 
-- **Statut** : à faire — avis de l'architecte rendu (04/12/2026), priorité basse
+- **Statut** : en revue (développeur, 04/12/2026) — avis de l'architecte rendu (04/12/2026), priorité basse
 - **Taille** : XS (une ligne de production, un test, aucun changement visible)
 - **Dépendances** : BUG-194
 
@@ -53,10 +53,42 @@ Gain faible (cohérence, deux requêtes de moins par écriture sur l'accueil), r
 Pas d'ADR. Une règle de conception pourrait en sortir plus tard (« dans un ViewModel, un flux Room lu par plusieurs consommateurs est partagé par `shareIn(viewModelScope, WhileSubscribed, replay = 1)`, sans valeur initiale quand une valeur vide aurait un sens métier »), mais un seul cas ne la justifie pas. À reconsidérer si un deuxième écran présente le même motif.
 
 ## Critères d'acceptation
-- [ ] **CA1** — Dans `HomeViewModel`, `savedByExternalId` est partagé par `shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), replay = 1)` ; **pas** de `stateIn` ni de valeur initiale. `upcoming`, `agenda` et l'entrée des passes de pré-calcul lisent ce flux partagé ; aucun autre appel à `savedIntervalsSessions(clock)` dans `HomeViewModel` (vérifié en revue).
-- [ ] **CA2** — KDoc de `savedByExternalId` mis à jour : un seul abonnement Room pour les trois lecteurs ; jour de début fixé au premier abonnement et gardé tant qu'un lecteur reste abonné (le pré-calcul l'est en permanence), ce qui donne un sur-ensemble après minuit, sans effet visible. Le commentaire de l'entrée des passes (`init`) et le KDoc de `PassDispatcher` dans `PrecalculationAfterDeleteTest` sont corrigés : « un seul abonnement partagé, traité dans des coroutines distinctes » au lieu de « deux abonnements Room distincts ».
-- [ ] **CA3** — Nouveau test JVM (ex. dans `app/src/test/kotlin/app/fuel/feature/home/`, Room en mémoire, mêmes faux que `PrecalculationAfterDeleteTest`) : une séance Intervals.icu est **déjà enregistrée** avant l'ouverture de l'accueil ; à l'ouverture, (a) la vignette ne passe jamais par l'état « non enregistrée » pour cet événement (toutes les valeurs de `upcoming` collectées le relient à la séance dès qu'il apparaît), (b) la première passe ne calcule pas cette séance (aucune position ni prévision demandée pour elle). Ce test échoue si l'on remplace `shareIn` par `stateIn(…, emptyMap())`.
-- [ ] **CA4** — Aucun changement visible : vignettes, « Mes séances », badge « Terminée », pré-calcul (ticket 025, 020, BUG-075) identiques.
-- [ ] **CA5** — `PrecalculationAfterDeleteTest` inchangé dans ses assertions et son helper `afterPrecalcPass` (seul le KDoc évolue, CA2) ; `./gradlew :app:testDebugUnitTest --tests 'app.fuel.feature.home.PrecalculationAfterDeleteTest' --rerun` × 30 de suite : 30/30 verts (noter la commande et le résultat dans la fiche).
-- [ ] **CA6** — Aucune heure réelle ni attente (`TestClockGuardTest` vert) ; `./gradlew spotlessApply` puis `./gradlew spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` : BUILD SUCCESSFUL, sans modification d'assertion d'un test existant.
+- [x] **CA1** — Dans `HomeViewModel`, `savedByExternalId` est partagé par `shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), replay = 1)` ; **pas** de `stateIn` ni de valeur initiale. `upcoming`, `agenda` et l'entrée des passes de pré-calcul lisent ce flux partagé ; aucun autre appel à `savedIntervalsSessions(clock)` dans `HomeViewModel` (vérifié en revue).
+- [x] **CA2** — KDoc de `savedByExternalId` mis à jour : un seul abonnement Room pour les trois lecteurs ; jour de début fixé au premier abonnement et gardé tant qu'un lecteur reste abonné (le pré-calcul l'est en permanence), ce qui donne un sur-ensemble après minuit, sans effet visible. Le commentaire de l'entrée des passes (`init`) et le KDoc de `PassDispatcher` dans `PrecalculationAfterDeleteTest` sont corrigés : « un seul abonnement partagé, traité dans des coroutines distinctes » au lieu de « deux abonnements Room distincts ».
+- [x] **CA3** — Nouveau test JVM (ex. dans `app/src/test/kotlin/app/fuel/feature/home/`, Room en mémoire, mêmes faux que `PrecalculationAfterDeleteTest`) : une séance Intervals.icu est **déjà enregistrée** avant l'ouverture de l'accueil ; à l'ouverture, (a) la vignette ne passe jamais par l'état « non enregistrée » pour cet événement (toutes les valeurs de `upcoming` collectées le relient à la séance dès qu'il apparaît), (b) la première passe ne calcule pas cette séance (aucune position ni prévision demandée pour elle). Ce test échoue si l'on remplace `shareIn` par `stateIn(…, emptyMap())`.
+- [x] **CA4** — Aucun changement visible : vignettes, « Mes séances », badge « Terminée », pré-calcul (ticket 025, 020, BUG-075) identiques.
+- [x] **CA5** — `PrecalculationAfterDeleteTest` inchangé dans ses assertions et son helper `afterPrecalcPass` (seul le KDoc évolue, CA2) ; `./gradlew :app:testDebugUnitTest --tests 'app.fuel.feature.home.PrecalculationAfterDeleteTest' --rerun` × 30 de suite : 30/30 verts (noter la commande et le résultat dans la fiche).
+- [x] **CA6** — Aucune heure réelle ni attente (`TestClockGuardTest` vert) ; `./gradlew spotlessApply` puis `./gradlew spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` : BUILD SUCCESSFUL, sans modification d'assertion d'un test existant.
 - [ ] **CA7 (règle d'arrêt)** — Si CA5 ou CA6 ne peut être tenu sans modifier une assertion existante, le développeur ne force pas : il le note dans la fiche et le ticket est fermé sans changement de production.
+
+## Réalisation (développeur, 04/12/2026)
+Branche `feature/105-seances-enregistrees-partagees` (depuis `integration/021-kerozen` @ 34d7239). Avis de l'architecte suivi à la lettre ; règle d'arrêt (CA7) **non déclenchée** : aucune assertion existante modifiée.
+
+### Production (une ligne)
+`HomeViewModel.savedByExternalId` : `sessionRepository.savedIntervalsSessions(clock).shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), replay = 1)`. Pas de `stateIn`, pas de valeur initiale. `upcoming`, `agenda` et l'entrée des passes de pré-calcul lisent ce flux ; aucun autre appel à `savedIntervalsSessions(clock)` dans `HomeViewModel` (CA1).
+
+### Commentaires (CA2)
+- KDoc de `savedByExternalId` : un seul abonnement Room pour les trois lecteurs, pourquoi pas de valeur initiale, `replay = 1`, jour de début fixé au premier abonnement et gardé tant qu'un lecteur reste abonné (pré-calcul en permanence), sur-ensemble après minuit sans effet visible.
+- Commentaire de l'entrée des passes (`init`) : même abonnement partagé que les vignettes, traité dans une coroutine distincte.
+- KDoc de `PassDispatcher` (`PrecalculationAfterDeleteTest`) : « un seul abonnement partagé, traité dans des coroutines distinctes » au lieu de « deux abonnements Room distincts ». Aucune autre ligne de ce test modifiée (`afterPrecalcPass` et assertions inchangés, CA5).
+
+### Nouveau test (CA3)
+`app/src/test/kotlin/app/fuel/feature/home/SavedSessionsSharedAtOpeningTest.kt` (Robolectric, Room en mémoire, `MockIntervals`, mêmes faux que `PrecalculationAfterDeleteTest`, horloge `Clock.fixed`). Semaine Intervals.icu chargée et séance 92000003 enregistrée **avant** l'ouverture ; à l'ouverture :
+- (a) toutes les valeurs de `upcoming` collectées où l'événement apparaît le relient à la séance ;
+- (b) la première passe ne le calcule pas : aucun pré-calcul pour lui, aucune prévision à son départ, une seule prévision (92000001), une seule position, une seule passe.
+
+**Contre-épreuve** (modification temporaire, non commitée) : `shareIn` remplacé par `stateIn(…, emptyMap())` → le test échoue 5/5 sur (a) (`vignette affichée un instant sans sa séance enregistrée : [null, 1]`) ; avec (a) neutralisée, il échoue 3/3 sur (b) (pré-calcul présent pour 92000003). Avec `shareIn` : 8/8 verts avec `--rerun`.
+
+### Preuves
+- CA5 : `./gradlew :app:testDebugUnitTest --tests 'app.fuel.feature.home.PrecalculationAfterDeleteTest' --rerun` × 30 de suite : **30/30 verts** (8 tests par exécution, 0 échec).
+- CA6 : `./gradlew spotlessApply` puis `./gradlew spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` : **BUILD SUCCESSFUL** (app 2216, data 188, engine 494, network 143 tests, 0 échec ; `TestClockGuardTest` vert). Aucune attente ni heure réelle ajoutée.
+- CA4 : aucun changement visible (aucun écran, texte ni ressource touché ; tests de l'accueil, 025, 020, BUG-075 verts sans modification).
+
+### Comment tester
+`./gradlew :app:testDebugUnitTest --tests 'app.fuel.feature.home.SavedSessionsSharedAtOpeningTest' --tests 'app.fuel.feature.home.PrecalculationAfterDeleteTest' --rerun`. Sur téléphone : accueil avec une séance Intervals.icu déjà enregistrée, la vignette affiche « Enregistrée » dès son apparition (comportement identique à avant).
+
+### Fichiers modifiés
+- `app/src/main/kotlin/app/fuel/feature/home/HomeViewModel.kt`
+- `app/src/test/kotlin/app/fuel/feature/home/PrecalculationAfterDeleteTest.kt` (KDoc seulement)
+- `app/src/test/kotlin/app/fuel/feature/home/SavedSessionsSharedAtOpeningTest.kt` (nouveau)
+- `docs/tickets/105-seances-enregistrees-lues-une-fois.md`
