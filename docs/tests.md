@@ -3715,3 +3715,27 @@ Branche locale `feature/021-release-kerozen` (439f687, contre `origin/docs/021-n
 - La saisie masquée de `gh secret set` dans Git Bash (mintty) ; l'interface web reste l'alternative documentée.
 - Play Console : acceptation de l'AAB, Play App Signing, comparaison de l'empreinte (actions du porteur).
 - Téléphone : installation de « Kerozen dev » à côté de « Fuel » (et plus tard de « Kerozen » du Play Store), noms sous les icônes, données séparées, notifications, reprise des données par export / import (procédure de `docs/deploiement.md`).
+
+## 101. Lien vers la politique de confidentialité dans « À propos » (102) — revue et QA
+
+Branche locale `feature/102-lien-confidentialite` (ee0bfd0, contre `origin/integration/021-kerozen`).
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-102-1 | CA1 : section « Confidentialité » + lien « Lire la politique de confidentialité », même `LinkRow` et même ouverture (`UriHandler`, `runCatching`) que les autres liens ; clic → `https://sites.google.com/view/kerozen-confidentialite` | `AboutPrivacyTest`, `AboutMethodScreensTest` (10 liens) | OK |
+| Q-102-2 | CA1 sans navigateur : `ActivityNotFoundException` avalée comme pour les 9 autres liens, écran toujours affiché | `MethodAboutQaTest` (10 tentatives) | OK |
+| Q-102-3 | CA2 : URL écrite une seule fois (`PRIVACY_POLICY_URL`, `AboutScreen.kt`), https, égale à l'adresse publiée (fiche 021, politique) | `AboutPrivacyTest`, grep | OK |
+| Q-102-4 | CA3 : `about_intervals` sans « clé », parle du compte connecté et d'une autorisation de **lecture du calendrier** (ADR 008 : `CALENDAR:READ` seul ; politique §b : « lire ton calendrier, et rien d'autre ») ; phrases marque / non-affiliation identiques | `AboutPrivacyTest`, lecture ADR 008 et politique | OK (exact pour la version publiée ; en debug le mode clé API reste possible, cf. décision du porteur) |
+| Q-102-5 | CA4 : tutoiement des nouvelles chaînes (test anti-vouvoiement) ; cible ≥ 48 dp à 100 % et 200 % | `AboutMethodScreensTest`, `MethodAboutQaTest`, `AboutPrivacyTest` | OK |
+| Q-102-6 | CA4 : police 200 % sur 360 dp, clair : libellé sur deux lignes, aucun mot coupé ni texte rogné | capture du développeur `102-a-propos-confidentialite-200.png` (relue) | OK |
+| Q-102-7 | Police 200 % sur 360 dp, **sombre** : titre, phrase et lien affichés, lien ≥ 48 dp | `AboutPrivacyQaTest` (ajouté) | OK |
+| Q-102-8 | Contrastes AA clair et sombre : lien et chevron `accentText` sur `surfaceContainer` (fond du bloc) ≥ 4,5 ; texte `onSurface` ≥ 4,5 | `AboutPrivacyQaTest` (ajouté), `ThemeContrastTest` | OK |
+| Q-102-9 | Place : section entre l'avertissement santé et « Données et services » (décision du chef de projet) | `AboutPrivacyQaTest` (ajouté) | OK |
+| Q-102-10 | Garde-fou 061 : aucune valeur visuelle en dur (composants et `FuelDimens` existants) ; périmètre : 2 fichiers de prod, tests, fiche | lecture du diff | OK |
+
+### 101.1 Remarques
+- BUG-193 (mineure) : d'autres textes parlent encore de « clé Intervals.icu » (Mes données, bandeau de l'accueil) ; à couvrir avec le 054 avant la version publiée.
+- `about_intervals` décrit l'OAuth : le 102 et le 054 doivent partir ensemble dans la version publiée (hypothèse du développeur, confirmée).
+
+### 101.2 Non vérifié
+- Téléphone : ouverture réelle de la page Google Sites dans le navigateur, rendu sombre à l'œil en plein soleil.
