@@ -99,3 +99,8 @@ Recette sur dossier (sans téléphone) : fiche, `HistoryModel.kt` (`hasAnswer`, 
 6. Ressenti fait d'un seul symptôme (ou d'une note seule) : enregistrer, exporter, réimporter le fichier ; le ressenti revient à l'identique, sans erreur d'import.
 7. Lire « — » et l'icône neutre en plein soleil, thème clair et sombre.
 8. Trancher les réserves 1 et 2 ci-dessus.
+
+## Décisions du porteur sur la recette PO (04/12/2026)
+- « — » pour « non renseigné » : validé (à la place du « .. » de la demande initiale).
+- Effacer une réponse : oui, toucher la même réponse l'efface, toucher une autre la change → ticket 104.
+- Digestion non renseignée : garder « Aucun symptôme » (pas de « Symptômes : — »).

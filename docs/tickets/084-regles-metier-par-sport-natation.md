@@ -17,3 +17,8 @@ Le moteur calcule la même chose pour vélo, course et trail : il n'a aucun moye
 - [ ] Règles métier écrites dans `docs/besoins.md` et validées par le porteur.
 - [ ] Les caractéristiques nécessaires ajoutées au catalogue (083) et transmises au moteur (échéancier, hydratation).
 - [ ] Le sport apparaît partout (onboarding, profil, séance, historique, Intervals.icu) avec libellé et icône originale.
+
+## Critères à ajouter (recette PO du 083, 04/12/2026)
+- [ ] Un sport peut n'avoir **aucun contenant** (ni bidon ni flasque) : le modèle du catalogue (ADR 010) l'accepte.
+- [ ] Si on ne peut ni manger ni boire pendant l'effort, **l'eau et le sodium sont aussi coupés pendant la séance** et prescrits avant et après (prescrire de l'eau pendant une séance de natation serait un risque).
+- [ ] La table de sudation à terre **n'est pas réutilisée telle quelle** dans l'eau : valeurs propres à la natation, sourcées.
