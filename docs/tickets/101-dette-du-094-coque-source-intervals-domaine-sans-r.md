@@ -1,6 +1,6 @@
 # Ticket 101 — Dette du 094 : coque de navigation hors de `ui/`, source Intervals.icu dans `repository/`, `domain/` sans `R`
 
-- **Statut** : en revue — issu des hypothèses et de la revue + QA du 094 (03/12/2026), décisions de l'architecte le 04/12/2026 (ADR 011)
+- **Statut** : terminé (04/12/2026, PR #135, essais du porteur sur le S25 conformes) — statut précédent : en revue — issu des hypothèses et de la revue + QA du 094 (03/12/2026), décisions de l'architecte le 04/12/2026 (ADR 011)
 - **Taille** : S (déplacements mécaniques, environ 45 fichiers touchés dont une vingtaine de tests déplacés ; une seule vraie modification : la traduction de `ReplanIssue`)
 - **Priorité** : 4 (dette sans effet visible ; à faire quand aucune branche ouverte ne touche la navigation)
 - **Dépendances** : après 094 et 100 (fusionnés, develop @ dc3e857). Conflits probables avec toute branche qui modifie `ui/FuelApp.kt`, `ui/navigation/` ou leurs tests : la lancer seule sur ces fichiers.
