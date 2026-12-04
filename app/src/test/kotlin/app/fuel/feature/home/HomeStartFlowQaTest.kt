@@ -16,12 +16,12 @@ import app.fuel.FuelApplication
 import app.fuel.R
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.repository.PlannedItem
+import app.fuel.navigation.MainScaffold
 import app.fuel.testing.LiveFixtures
 import app.fuel.testing.awaitOnMainLooper
 import app.fuel.testing.useClock
 import app.fuel.testing.waitFor
 import app.fuel.testing.waitForText
-import app.fuel.ui.MainScaffold
 import app.fuel.ui.theme.FuelTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

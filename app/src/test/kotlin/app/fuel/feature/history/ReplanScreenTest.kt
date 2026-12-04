@@ -116,6 +116,28 @@ class ReplanScreenTest {
     }
 
     @Test
+    fun `each refused start shows its own message, chosen by the screen (ticket 101)`() {
+        val messages = mapOf(
+            ReplanIssue.DATE_NEEDED to R.string.replan_error_date,
+            ReplanIssue.TIME_INVALID to R.string.replan_error_time,
+            ReplanIssue.PAST_START to R.string.replan_error_past
+        )
+        assertEquals(ReplanIssue.entries.toSet(), messages.keys)
+        val ui = mutableStateOf(ReplanUi(form = ReplanForm(ReplanDay.TODAY, null, "10:00"), today = today))
+        composeRule.setContent {
+            FuelTheme { SessionRecordContent(SessionRecordUi(loading = false, record = record()), replan = ui.value) }
+        }
+
+        messages.forEach { (issue, shown) ->
+            ui.value = ui.value.copy(issue = issue, showErrors = true)
+            messages.values.forEach { message ->
+                val node = composeRule.onNodeWithText(text(message))
+                if (message == shown) node.assertExists("$issue") else node.assertDoesNotExist()
+            }
+        }
+    }
+
+    @Test
     fun `other date opens the Material 3 calendar`() {
         composeRule.setContent {
             FuelTheme {

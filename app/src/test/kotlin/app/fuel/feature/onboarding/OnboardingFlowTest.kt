@@ -19,10 +19,10 @@ import app.fuel.data.repository.ProfileRepository
 import app.fuel.domain.ProfileForm
 import app.fuel.engine.Sport
 import app.fuel.feature.home.HomeTestTags
+import app.fuel.navigation.FuelRoot
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
-import app.fuel.ui.FuelRoot
 import app.fuel.ui.theme.FuelTheme
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow

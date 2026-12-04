@@ -1,4 +1,4 @@
-package app.fuel.ui
+package app.fuel.navigation
 
 import android.Manifest
 import androidx.compose.material3.Button
@@ -17,9 +17,6 @@ import app.fuel.reminders.StartResult
 import app.fuel.testing.LiveFixtures
 import app.fuel.testing.StrictFuelApplication
 import app.fuel.testing.awaitOnMainLooper
-import app.fuel.ui.navigation.StartSessionEvents
-import app.fuel.ui.navigation.StartSessionViewModel
-import app.fuel.ui.navigation.rememberStartSession
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

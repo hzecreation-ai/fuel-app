@@ -3,9 +3,9 @@ package app.fuel.testing
 import app.fuel.data.secrets.IntervalsAccountRepository
 import app.fuel.data.secrets.IntervalsCredentials
 import app.fuel.data.secrets.SecretStore
-import app.fuel.feature.session.IntervalsPlannedWorkoutSource
 import app.fuel.network.common.HttpClientFactory
 import app.fuel.network.intervals.IntervalsClient
+import app.fuel.repository.IntervalsPlannedWorkoutSource
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond

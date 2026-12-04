@@ -1,4 +1,4 @@
-package app.fuel.ui.navigation
+package app.fuel.navigation
 
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel

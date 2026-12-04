@@ -1,4 +1,4 @@
-package app.fuel.ui
+package app.fuel.navigation
 
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -7,10 +7,6 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import app.fuel.ui.navigation.Routes
-import app.fuel.ui.navigation.TopLevelDestination
-import app.fuel.ui.navigation.closeFlow
-import app.fuel.ui.navigation.openTab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule

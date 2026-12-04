@@ -1,4 +1,4 @@
-package app.fuel.ui.navigation
+package app.fuel.navigation
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.navigation.NavHostController

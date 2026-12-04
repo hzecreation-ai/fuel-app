@@ -1,4 +1,4 @@
-package app.fuel.ui
+package app.fuel.navigation
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -30,20 +30,6 @@ import app.fuel.feature.onboarding.OnboardingRoute
 import app.fuel.feature.onboarding.OnboardingViewModel
 import app.fuel.ui.components.FloatingNavBar
 import app.fuel.ui.components.FloatingNavTab
-import app.fuel.ui.navigation.Routes
-import app.fuel.ui.navigation.StartSessionEvents
-import app.fuel.ui.navigation.StartSessionViewModel
-import app.fuel.ui.navigation.TopLevelDestination
-import app.fuel.ui.navigation.appContainer
-import app.fuel.ui.navigation.fuelingGraph
-import app.fuel.ui.navigation.historyGraph
-import app.fuel.ui.navigation.homeGraph
-import app.fuel.ui.navigation.liveGraph
-import app.fuel.ui.navigation.openTab
-import app.fuel.ui.navigation.productsGraph
-import app.fuel.ui.navigation.sessionGraph
-import app.fuel.ui.navigation.settingsGraph
-import app.fuel.ui.navigation.startSessionViewModelFactory
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.LiveSessionPalette
 
@@ -84,7 +70,7 @@ fun FuelRoot(gate: AppGate, onboarding: @Composable () -> Unit) {
 
 /**
  * Coque des onglets (ticket 092) : barre flottante, « + » et graphe de navigation, assemblé à partir d'un graphe par
- * fonctionnalité (`ui/navigation`). [startSession] appartient à l'activité : la navigation qui suit le démarrage
+ * fonctionnalité (`navigation/`). [startSession] appartient à l'activité : la navigation qui suit le démarrage
  * d'une séance passe par ses événements, lus ici avec le `NavController` de la coque affichée.
  */
 @Composable

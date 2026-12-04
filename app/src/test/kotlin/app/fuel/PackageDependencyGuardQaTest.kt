@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * QA ticket 094 : cas limites du garde-fou [PackageDependencyRules] (import étoile, alias, nom proche d'une entrée
+ * QA tickets 094 et 101 : cas limites du garde-fou [PackageDependencyRules] (import étoile, alias, nom proche d'une entrée
  * de `SHARED_DISPLAY`, package voisin au nom proche, fins de ligne Windows, référence qualifiée dans du code).
  */
 class PackageDependencyGuardQaTest {
@@ -59,21 +59,24 @@ class PackageDependencyGuardQaTest {
     @Test
     fun `windows line endings and qualified references in code are handled`() {
         val source = "package app.fuel.repository\r\n\r\nimport app.fuel.domain.needsInput\r\n" +
-            "fun f() = app.fuel.feature.session.IntervalsPlannedWorkoutSource::class\r\n"
+            "fun f() = app.fuel.feature.session.IntervalsListController::class\r\n"
 
         assertEquals(
-            listOf("repository/A.kt:4 : repository dépend de app.fuel.feature.session.IntervalsPlannedWorkoutSource"),
+            listOf("repository/A.kt:4 : repository dépend de app.fuel.feature.session.IntervalsListController"),
             violations("repository/A.kt", source)
         )
     }
 
     @Test
-    fun `domain may read engine, data and R but nothing from screens`() {
-        val allowed = "package app.fuel.domain\n\nimport app.fuel.R\nimport app.fuel.engine.Sport\n" +
+    fun `domain may read engine, data and repository but neither R nor anything from screens`() {
+        // Ticket 101 (ADR 011) : `domain/` renvoie des codes, le texte est choisi à l'écran ; `R` y est refusé.
+        val allowed = "package app.fuel.domain\n\nimport app.fuel.engine.Sport\n" +
             "import app.fuel.data.model.UserProfile\nimport app.fuel.repository.PlannedWorkoutSource\n"
+        val resources = "package app.fuel.domain\n\nimport app.fuel.R\n"
         val compose = "package app.fuel.domain\n\nimport androidx.compose.ui.graphics.Color\n"
 
         assertEquals(emptyList<String>(), violations("domain/A.kt", allowed))
+        assertEquals(listOf("domain/R.kt:3 : domain dépend de app.fuel.R"), violations("domain/R.kt", resources))
         assertEquals(
             listOf("domain/B.kt:3 : domain dépend de androidx.compose.ui.graphics.Color"),
             violations("domain/B.kt", compose)
@@ -82,8 +85,8 @@ class PackageDependencyGuardQaTest {
 
     @Test
     fun `packages outside the rules are not controlled`() {
-        // Portée actuelle du garde-fou : `reminders/`, `location/` et la racine ne sont pas contrôlés (non demandés
-        // par les CA ; aucun n'importe `feature/` au 03/12/2026).
+        // Portée du garde-fou : `reminders/` et `location/` ne sont contrôlés que pour la coque (`navigation/`,
+        // ticket 101) ; la racine de composition ne l'est pas (aucun n'importe `feature/` au 04/12/2026).
         val source = "package app.fuel.reminders\n\nimport app.fuel.feature.home.HomeViewModel\n"
 
         assertEquals(emptyList<String>(), violations("reminders/A.kt", source))

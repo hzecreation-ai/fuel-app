@@ -1,7 +1,5 @@
 package app.fuel.domain
 
-import androidx.annotation.StringRes
-import app.fuel.R
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.SessionUpdateResult
@@ -24,15 +22,15 @@ import java.time.format.DateTimeFormatter
 enum class ReplanDay { TODAY, TOMORROW, OTHER }
 
 /** Saisie du nouveau départ refusée (ticket 053, CA2). */
-enum class ReplanIssue(@StringRes val messageRes: Int) {
+enum class ReplanIssue {
     /** « Autre date » choisi sans date. */
-    DATE_NEEDED(R.string.replan_error_date),
+    DATE_NEEDED,
 
     /** Heure vide ou illisible. */
-    TIME_INVALID(R.string.replan_error_time),
+    TIME_INVALID,
 
     /** Départ déjà passé (heure passée aujourd'hui, ou date passée après minuit). */
-    PAST_START(R.string.replan_error_past)
+    PAST_START
 }
 
 /**

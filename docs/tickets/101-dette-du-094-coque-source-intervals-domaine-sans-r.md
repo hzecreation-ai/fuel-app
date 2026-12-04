@@ -1,6 +1,6 @@
 # Ticket 101 — Dette du 094 : coque de navigation hors de `ui/`, source Intervals.icu dans `repository/`, `domain/` sans `R`
 
-- **Statut** : à faire — issu des hypothèses et de la revue + QA du 094 (03/12/2026), décisions de l'architecte le 04/12/2026 (ADR 011)
+- **Statut** : en revue — issu des hypothèses et de la revue + QA du 094 (03/12/2026), décisions de l'architecte le 04/12/2026 (ADR 011)
 - **Taille** : S (déplacements mécaniques, environ 45 fichiers touchés dont une vingtaine de tests déplacés ; une seule vraie modification : la traduction de `ReplanIssue`)
 - **Priorité** : 4 (dette sans effet visible ; à faire quand aucune branche ouverte ne touche la navigation)
 - **Dépendances** : après 094 et 100 (fusionnés, develop @ dc3e857). Conflits probables avec toute branche qui modifie `ui/FuelApp.kt`, `ui/navigation/` ou leurs tests : la lancer seule sur ces fichiers.
@@ -56,3 +56,26 @@ Décisions (ADR 011, `docs/decisions/011-coque-de-navigation-et-racine-de-compos
 ## Comment tester (prévu)
 - `./gradlew :app:testDebugUnitTest --tests "app.fuel.PackageDependencyGuard*"`, puis `--tests "app.fuel.navigation.*"` et `--tests "app.fuel.feature.history.Replan*"`, puis la suite complète.
 - Sur téléphone (contrôle rapide, aucun changement attendu) : démarrage et onglets, « + » (séance, produit), fermeture des parcours, démarrage d'une séance puis rotation, replanification avec les trois erreurs (sans date, heure illisible, heure passée), choix d'une séance Intervals.icu.
+
+## Réalisation (développeur, 04/12/2026)
+Branche `feature/101-dette-du-094`, créée depuis `origin/docs/statuts-vague4` (develop + fiche 101 + ADR 011).
+
+**Fait**
+- CA1 : `git mv` de `ui/FuelApp.kt` et des 10 fichiers de `ui/navigation/` vers `app/src/main/kotlin/app/fuel/navigation/` ; ligne `package app.fuel.navigation`, imports `app.fuel.ui.navigation.*` devenus inutiles retirés (même package). Aucun symbole de `app.fuel.ui` n'était lu sans import. Seule KDoc modifiée : `FuelApp.kt` cite `navigation/` au lieu de `ui/navigation`. `MainActivity` importe `app.fuel.navigation.FuelApp` et `appViewModelFactory`. Dossiers `ui/navigation/` supprimés (main et test).
+- CA2 : `IntervalsPlannedWorkoutSource` sorti à l'identique (KDoc et corps) vers `repository/IntervalsPlannedWorkoutSource.kt` ; `IntervalsPick.kt` ne garde que `IntervalsError`, `IntervalsUi`, `MissingField.labelRes()` (imports inutiles retirés) ; imports mis à jour dans `AppContainer`, `testing/IntervalsTestDoubles`, `feature/settings/IntervalsSettingsQaTest`.
+- CA3 : `ReplanIssue` devient `enum class ReplanIssue { DATE_NEEDED, TIME_INVALID, PAST_START }` (mêmes constantes, même ordre, KDoc gardées) ; imports `R` et `StringRes` retirés de `SessionReplanner.kt`. `ReplanPanel.kt` : `private fun ReplanIssue.messageRes(): Int` en `when` exhaustif sans `else`, appelé à l'affichage de l'erreur. Nouveau test d'affichage `ReplanScreenTest` « each refused start shows its own message… » : pour chacune des trois valeurs, le message attendu (`replan_error_date` / `_time` / `_past`) est affiché et les deux autres absents ; le test vérifie aussi que la table couvre toutes les constantes.
+- CA4 : `PackageDependencyRules` réécrit sans `COMPOSITION_ROOT` : packages contrôlés `feature/x`, `domain`, `repository`, `ui`, `reminders`, `location` ; références détectées : `app.fuel.feature`, `app.fuel.ui`, `app.fuel.navigation`, `app.fuel.R` (avec `\b` : `app.fuel.uikit` n'est pas visé ; import étoile `app.fuel.navigation.*` l'est) et Compose. `navigation/` et la racine `app.fuel` ne sont pas contrôlés.
+- CA5 : nouveau test « composition root faults are caught without any path exemption » (`ui/FuelApp.kt` qui importe `feature/`, kit qui importe `navigation`, `feature/` qui importe `app.fuel.navigation.Routes` ou une référence qualifiée, `domain/` et `repository/` qui lisent `app.fuel.R` ou `ui/` ou Compose, `reminders/` et `location/` qui importent la coque). Test « … composition root and comments are accepted » : chemins `navigation/FuelApp.kt` et `navigation/HomeGraph.kt` (au lieu de `ui/…`), plus `domain/` qui importe `:engine`, `:data`, `repository/` et `ui/` qui lit `R`. QA : « domain may read engine, data and R… » devient « domain may read engine, data and repository but neither R nor anything from screens » (R refusé) ; l'exemple fautif qualifié cite `IntervalsListController`. Mutations vérifiées : `import app.fuel.R` remis dans `SessionReplanner.kt` → « domain/SessionReplanner.kt:3 : domain dépend de app.fuel.R » ; `import app.fuel.feature.home.HomeScreen` dans `ui/HeadlineVerb.kt` → « ui/HeadlineVerb.kt:3 : ui dépend de … » (modifications retirées ensuite).
+- CA6 : diff filtré (sans lignes `package`/`import`) : `IntervalsPlannedWorkoutSource` identique (retiré/ajouté à l'identique), une ligne de KDoc dans `FuelApp.kt`, `ReplanIssue`, `ReplanPanel`, garde-fou et le test ajouté de `ReplanScreenTest`. Aucune chaîne, route, `@SerialName` ni clé de `SavedStateHandle` modifiée. Tests déplacés : `package` et imports seulement (`AccessibilityAuditTest` reçoit les imports `FuelApp` et `MainScaffold`, lus jusqu'ici sans import). Nombre d'annotations `@Test` dans `app/src/test` : 2096 avant, 2098 après (+1 CA3, +1 CA5).
+- CA7 : `docs/architecture.md` v0.12 (arborescence §4, paragraphe « Dépôts de `:app` », règles de dépendance réécrites avec la racine de composition, lien vers l'ADR 011, en-tête « ADR 001 à 007, 009 à 011 », historique). L'ADR 011 reste « proposé » : elle passe à « accepté » à la fusion (revue + QA favorables), comme elle l'indique.
+
+- CA8 : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` : BUILD SUCCESSFUL ; `:app` 2098 tests, 0 échec (153 ignorés, déjà marqués `@Ignore` avant le ticket), aucun échec connu à citer.
+
+**Hypothèses**
+- Test CA3 : les textes attendus sont lus par leur identifiant (`R.string.replan_error_*`, donc le texte de `strings_replan.xml`), comme les autres tests de `ReplanScreenTest`, plutôt que recopiés en dur.
+- `ui/` peut lire `app.fuel.R` (kit, `SportUi`) et `feature/` aussi : seuls `domain/` et `repository/` le refusent (CA4).
+- `repository/` refuse désormais aussi Compose et `ui/` (CA4) ; aucun fichier actuel n'en importe.
+
+**Comment tester**
+- `./gradlew :app:testDebugUnitTest --tests "app.fuel.PackageDependencyGuard*"`, puis `--tests "app.fuel.navigation.*"` et `--tests "app.fuel.feature.history.Replan*"`, puis la suite complète.
+- Sur téléphone (aucun changement attendu) : démarrage et onglets, « + » (séance, produit), fermeture des parcours, démarrage d'une séance puis rotation, replanification avec les trois erreurs (sans date, heure illisible, heure passée), choix d'une séance Intervals.icu.

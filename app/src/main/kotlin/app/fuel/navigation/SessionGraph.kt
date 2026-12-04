@@ -1,4 +1,4 @@
-package app.fuel.ui.navigation
+package app.fuel.navigation
 
 import android.widget.Toast
 import androidx.compose.runtime.LaunchedEffect

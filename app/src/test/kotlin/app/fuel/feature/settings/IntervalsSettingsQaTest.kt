@@ -3,11 +3,11 @@ package app.fuel.feature.settings
 import app.fuel.data.secrets.IntervalsAccountRepository
 import app.fuel.data.secrets.IntervalsCredentials
 import app.fuel.data.secrets.SecretStore
-import app.fuel.feature.session.IntervalsPlannedWorkoutSource
 import app.fuel.network.common.HttpClientFactory
 import app.fuel.network.common.NetworkError
 import app.fuel.network.common.NetworkResult
 import app.fuel.network.intervals.IntervalsClient
+import app.fuel.repository.IntervalsPlannedWorkoutSource
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.TestClocks
 import app.fuel.testing.ViewModelTracker

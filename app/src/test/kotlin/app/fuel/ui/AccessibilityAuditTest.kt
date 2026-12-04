@@ -23,6 +23,8 @@ import app.fuel.FuelApplication
 import app.fuel.R
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.repository.PlannedItem
+import app.fuel.navigation.FuelApp
+import app.fuel.navigation.MainScaffold
 import app.fuel.testing.AccessibilityAudit
 import app.fuel.testing.LiveFixtures
 import app.fuel.testing.resetProductionProfile

@@ -2,41 +2,9 @@ package app.fuel.feature.session
 
 import androidx.annotation.StringRes
 import app.fuel.R
-import app.fuel.data.secrets.IntervalsAccountRepository
 import app.fuel.network.common.NetworkError
-import app.fuel.network.common.NetworkResult
-import app.fuel.network.intervals.IntervalsClient
 import app.fuel.network.intervals.MissingField
 import app.fuel.network.intervals.PlannedWorkout
-import app.fuel.repository.PlannedWorkoutSource
-import java.time.Clock
-import java.time.LocalDate
-import kotlinx.coroutines.flow.Flow
-
-/** Source réelle : clé lue dans le coffre au moment de l'appel, jamais gardée dans un état. */
-class IntervalsPlannedWorkoutSource(
-    private val account: IntervalsAccountRepository,
-    private val client: IntervalsClient,
-    private val clock: Clock
-) : PlannedWorkoutSource {
-    override val connected: Flow<Boolean> = account.connected
-
-    override suspend fun week(): NetworkResult<List<PlannedWorkout>> {
-        val credentials = account.credentials() ?: return NetworkResult.Failure(NetworkError.Unauthorized)
-        val today = LocalDate.now(clock)
-        return client.plannedWorkouts(
-            credentials.athleteId,
-            credentials.apiKey,
-            today,
-            today.plusDays(IntervalsClient.DAYS - 1)
-        )
-    }
-
-    override suspend fun range(oldest: LocalDate, newest: LocalDate): NetworkResult<List<PlannedWorkout>> {
-        val credentials = account.credentials() ?: return NetworkResult.Failure(NetworkError.Unauthorized)
-        return client.plannedWorkouts(credentials.athleteId, credentials.apiKey, oldest, newest)
-    }
-}
 
 /** Message d'erreur Intervals.icu (INT-1 CA3) : la saisie manuelle reste toujours possible. */
 data class IntervalsError(@StringRes val messageRes: Int, val retryAfterSeconds: Long? = null) {

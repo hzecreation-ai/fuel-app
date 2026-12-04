@@ -1,4 +1,4 @@
-package app.fuel.ui.navigation
+package app.fuel.navigation
 
 import app.fuel.reminders.StartResult
 import kotlinx.coroutines.ExperimentalCoroutinesApi
