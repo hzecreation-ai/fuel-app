@@ -319,7 +319,8 @@ fun IntervalsSettingsRoute(
     viewModel: IntervalsSettingsViewModel,
     onBack: () -> Unit,
     redirectScheme: String = "",
-    probe: BrowserProbe = AndroidBrowserProbe(LocalContext.current)
+    // Une seule sonde par écran : sinon le lanceur du navigateur serait recréé à chaque recomposition.
+    probe: BrowserProbe = LocalContext.current.let { context -> remember(context) { AndroidBrowserProbe(context) } }
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
