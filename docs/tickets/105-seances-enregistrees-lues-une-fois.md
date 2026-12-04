@@ -1,6 +1,6 @@
 # Ticket 105 — Accueil : séances enregistrées lues une seule fois (partage du flux)
 
-- **Statut** : en cours (développeur, 04/12/2026) — avis de l'architecte rendu (04/12/2026), priorité basse
+- **Statut** : en revue (développeur, 04/12/2026) — avis de l'architecte rendu (04/12/2026), priorité basse
 - **Taille** : XS (une ligne de production, un test, aucun changement visible)
 - **Dépendances** : BUG-194
 
