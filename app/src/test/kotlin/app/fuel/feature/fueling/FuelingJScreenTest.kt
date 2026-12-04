@@ -109,7 +109,7 @@ class FuelingJScreenTest {
         val carbs = viewModel.state.value.evaluation!!.gauge(Nutrient.CARBS)!!.targetTotal
         val missing = text(R.string.fueling_j_gauge_missing, SessionFormat.number(carbs), "g")
         composeRule.onNode(
-            hasContentDescription(text(R.string.gauge_carbs) + ", 0 g sur", substring = true) and
+            hasContentDescription(text(R.string.gauge_carbs) + ", 0\u00A0g sur", substring = true) and
                 hasContentDescription(missing, substring = true)
         ).assertIsDisplayed()
     }
@@ -126,7 +126,7 @@ class FuelingJScreenTest {
         }
         plus.performClick()
         composeRule.waitFor { viewModel.state.value.lines.single().quantity == 2.0 }
-        composeRule.onNode(hasContentDescription(text(R.string.gauge_carbs) + ", 50 g sur", substring = true))
+        composeRule.onNode(hasContentDescription(text(R.string.gauge_carbs) + ", 50\u00A0g sur", substring = true))
             .assertIsDisplayed()
     }
 

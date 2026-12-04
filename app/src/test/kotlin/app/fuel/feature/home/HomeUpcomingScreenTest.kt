@@ -127,7 +127,7 @@ class HomeUpcomingScreenTest {
         // La séance est aussi dans le bloc héros : la ligne se repère par le début de sa lecture.
         val row = composeRule.onNodeWithContentDescription("Sortie longue Z2, profil", substring = true)
         assertEquals(
-            "vélo, 2 h 30, Sortie longue Z2, profil non détaillé. Demain 9 h 30. Séance Intervals.icu. " +
+            "vélo, 2\u00A0h\u00A030, Sortie longue Z2, profil non détaillé. Demain 9 h 30. Séance Intervals.icu. " +
                 "Pas encore planifiée. " +
                 text(R.string.home_sessions_open_detail),
             row.description().replaceFirstChar { it.lowercase() }
@@ -135,7 +135,7 @@ class HomeUpcomingScreenTest {
         // CA2 : une ligne entière cliquable ≥ 56 dp.
         row.assertHasClickAction().assertHeightIsAtLeast(56.dp).assertWidthIsAtLeast(200.dp)
         // 022 CA2 : aucun chiffre de glucides, d'eau ni de sodium.
-        val units = Regex("""\d\s*(g|mL|mg)\b""")
+        val units = Regex("""\d[\s\u00A0]*(g|mL|mg)\b""")
         composeRule.onAllNodesWithContentDescription("Appuie pour", substring = true)
             .fetchSemanticsNodes()
             .forEach { node ->

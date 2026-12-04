@@ -40,8 +40,8 @@
     <string name="origin_manual">Séance créée à la main</string>
 
     <!-- Résultat calculé directement (CA3). -->
-    <string name="result_weather_unknown">Météo inconnue : calcul pour %1$s °C et %2$s %% d\'humidité.</string>
-    <string name="result_weather_forecast">Météo prévue : %1$s °C, %2$s %%.</string>
+    <string name="result_weather_unknown">Météo inconnue : calcul pour %1$s °C et %2$s %% d\'humidité.</string>
+    <string name="result_weather_forecast">Météo prévue : %1$s °C, %2$s %%.</string>
     <string name="result_calculating">Calcul en cours…</string>
     <string name="result_session_saved">Séance enregistrée</string>
 

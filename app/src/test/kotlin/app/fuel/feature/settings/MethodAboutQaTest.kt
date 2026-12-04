@@ -111,12 +111,12 @@ class MethodAboutQaTest {
         // durées d'exemple choisies par la page (les valeurs lues à ces durées viennent du moteur, MethodFacts).
         val allowed = listOf(
             "(de 1 à 10)",
-            "plus 1 km",
-            "pour 1 h",
-            "pour 2 h",
-            "pour 4 h",
-            "2 h en tempo",
-            "4 h au niveau course"
+            "plus 1\u00A0km",
+            "pour 1\u00A0h",
+            "pour 2\u00A0h",
+            "pour 4\u00A0h",
+            "2\u00A0h en tempo",
+            "4\u00A0h au niveau course"
         )
         val ids = listOf(
             R.string.method_intro, R.string.method_estimate, R.string.method_cycling_intensity,
@@ -194,7 +194,7 @@ class MethodAboutQaTest {
             assertTrue(it, !it.contains("l'eau conseillée"))
         }
         val sodium = text(R.string.method_hydration_sodium, "850", "200", "1 500")
-        assertTrue(sodium, sodium.contains("entre 200 et 1 500 mg/h (moins si l'eau conseillée est très faible"))
+        assertTrue(sodium, sodium.contains("entre 200 et 1 500\u00A0mg/h (moins si l'eau conseillée est très faible"))
         assertTrue(sodium, sodium.contains("jamais plus salé que la sueur la plus salée"))
     }
 

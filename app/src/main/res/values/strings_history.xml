@@ -12,7 +12,7 @@
     <string name="history_period_all">Tout</string>
     <!-- Ligne de la liste : « Vélo · 2 h 05 ». -->
     <string name="history_item_sport_duration">%1$s · %2$s</string>
-    <string name="history_item_carbs_no_plan">Glucides : %1$s g · sans plan</string>
+    <string name="history_item_carbs_no_plan">Glucides : %1$s g · sans plan</string>
     <string name="history_item_no_feedback">Ressenti à noter</string>
 
     <string name="history_kind_abandoned">Interrompue</string>
@@ -34,7 +34,7 @@
     <string name="record_abandoned_text">Séance interrompue (reprise impossible sur ce téléphone).</string>
 
     <string name="record_intakes_count">Prises marquées « Pris » : %1$d sur %2$d</string>
-    <string name="record_carbs_rate">Glucides réalisés : %1$s g/h (besoin calculé %2$s g/h)</string>
+    <string name="record_carbs_rate">Glucides réalisés : %1$s g/h (besoin calculé %2$s g/h)</string>
     <string name="record_declarative_note">Le réalisé reprend les prises marquées « Pris ». La boisson n\'est pas confirmée : elle est estimée au rythme prévu.</string>
 
     <string name="record_feedback_title">Ressenti</string>
@@ -71,8 +71,8 @@
     <string name="feedback_title">Ressenti</string>
     <string name="feedback_done_title">Séance terminée</string>
     <string name="feedback_summary_duration">Durée : %1$s</string>
-    <string name="feedback_summary_carbs">Glucides : %1$s g sur %2$s g prévus</string>
-    <string name="feedback_summary_carbs_no_plan">Glucides : %1$s g</string>
+    <string name="feedback_summary_carbs">Glucides : %1$s g sur %2$s g prévus</string>
+    <string name="feedback_summary_carbs_no_plan">Glucides : %1$s g</string>
     <!-- Ticket 034 : 3 questions, une émoticône et un libellé par niveau, aucune présélection. -->
     <string name="feedback_effort_question">Comment as-tu trouvé la séance ?</string>
     <string name="feedback_effort_instruction">Note la séance dans son ensemble, pas seulement la fin.</string>
