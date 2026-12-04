@@ -1,6 +1,6 @@
 # Ticket 095 — Découper la composition automatique du ravito (PlanComposer.plan)
 
-- **Statut** : en revue (03/12/2026, demande du porteur, vague 4)
+- **Statut** : terminé (04/12/2026, fusionné dans develop par la PR #133, essais du porteur sur le S25 conformes) — statut précédent : en revue (03/12/2026, demande du porteur, vague 4)
 - **Taille** : M
 - **Priorité** : 5
 
