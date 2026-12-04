@@ -114,6 +114,7 @@ class AboutMethodScreensTest {
         composeRule.onNodeWithText(text(R.string.about_slf4j_notice)).performScrollTo()
 
         listOf(
+            R.string.about_privacy_link to "https://sites.google.com/view/kerozen-confidentialite",
             R.string.about_open_meteo_link to Attributions.OPEN_METEO_URL,
             R.string.about_cc_by_link to "https://creativecommons.org/licenses/by/4.0/",
             R.string.about_intervals_link to Attributions.INTERVALS_URL,
@@ -130,7 +131,7 @@ class AboutMethodScreensTest {
                 .performClick()
             assertEquals(url, opened.last())
         }
-        assertEquals(9, opened.size)
+        assertEquals(10, opened.size)
     }
 
     @Test
@@ -155,7 +156,8 @@ class AboutMethodScreensTest {
             R.string.method_proposal_sodium, R.string.method_proposal_caps, R.string.method_proposal_gauges,
             R.string.method_proposal_short, R.string.method_schedule_solids, R.string.method_schedule_drinks,
             R.string.method_recovery_text, R.string.method_sources_intro, R.string.method_version_text,
-            R.string.about_open_meteo, R.string.about_intervals, R.string.about_icons, R.string.about_licenses_intro
+            R.string.about_open_meteo, R.string.about_intervals, R.string.about_icons, R.string.about_licenses_intro,
+            R.string.about_privacy, R.string.about_privacy_link
         )
         val vous = Regex("\\b(vous|votre|vos)\\b", RegexOption.IGNORE_CASE)
         ids.forEach { id ->

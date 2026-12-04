@@ -34,9 +34,12 @@ import app.fuel.ui.components.SubScreen
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.LocalFuelPalette
 
+/** Politique de confidentialité publiée par hze creation (ticket 102) : seul endroit où l'adresse est écrite. */
+internal const val PRIVACY_POLICY_URL: String = "https://sites.google.com/view/kerozen-confidentialite"
+
 /**
  * « À propos » (INF-1 CA2, ticket 019 ; refait en J au ticket 079) : nom et version de l'appli, version du moteur,
- * avertissement santé, attributions (Open-Meteo CC BY 4.0, Intervals.icu, Material Icons Apache 2.0, police Google Sans
+ * avertissement santé, lien vers la politique de confidentialité (ticket 102), attributions (Open-Meteo CC BY 4.0, Intervals.icu, Material Icons Apache 2.0, police Google Sans
  * Flex SIL OFL 1.1, ticket 057) et licences open source. Titres de section du kit, textes en `bodyLarge` pleine
  * largeur, liens en `accentText` ; les avis de licence reproduits tels quels restent en `bodySmall`.
  *
@@ -70,6 +73,11 @@ fun AboutScreen(onBack: () -> Unit, onOpenUrl: ((String) -> Unit)? = null) {
 
         SectionHeader(R.string.about_disclaimer_title)
         DisclaimerText()
+
+        // Ticket 102 : Google Play exige un lien vers la politique de confidentialité dans l'appli.
+        SectionHeader(R.string.about_privacy_title)
+        ReadingText(stringResource(R.string.about_privacy))
+        LinkRow(R.string.about_privacy_link) { open(PRIVACY_POLICY_URL) }
 
         SectionHeader(R.string.about_services_title)
         ReadingText(stringResource(R.string.about_open_meteo))
