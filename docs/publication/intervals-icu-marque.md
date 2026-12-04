@@ -66,3 +66,6 @@ Contact indiqué dans les conditions de l'API : **support@intervals.icu** (ou me
 - Forum, accès API : https://forum.intervals.icu/t/api-access-to-intervals-icu/609
 - Forum, noms de projets tiers : https://forum.intervals.icu/t/external-projects-confusing-names/125501
 - Marques Intervals.icu LTD : https://trademarks.justia.com/owners/intervals-icu-ltd-6135292
+
+## Décision du porteur (04/12/2026)
+Le logo officiel est **gardé** : avec la connexion OAuth (ticket 054, ADR 008), Kerozen devient une intégration « authentique et autorisée » au sens du § 11.1. La conclusion ci-dessus (remplacer le logo) est donc dépassée. Si l'enregistrement OAuth n'aboutit pas, la question revient avant la publication.

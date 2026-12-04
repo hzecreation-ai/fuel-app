@@ -204,3 +204,6 @@ Après publication : renseigner l'URL dans la Play Console, la reporter dans le 
 | Version | Date | Auteur | Changement |
 |---|---|---|---|
 | 0.1 | 04/12/2026 | product-owner | Première rédaction (ticket 021) : politique, fiche Sécurité des données, permissions, publication. |
+
+## Décision du porteur (04/12/2026)
+Hébergement : **Google Sites**, page créée et publiée par le porteur. Le responsable et l'e-mail de contact sont remplis par le porteur lui-même avant publication. Ajouter avant publication le paragraphe sur la connexion OAuth à Intervals.icu (ADR 008).

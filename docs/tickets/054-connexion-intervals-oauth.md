@@ -10,6 +10,12 @@
   - politique de confidentialité **publiée** (brouillon dans `docs/publication/politique-de-confidentialite.md`, ticket 021) : exigée par Intervals.icu pour rendre l'appli visible à tous ;
   - le 048 (écritures, V2) **n'est pas** une dépendance : seul `CALENDAR:READ` est demandé ; le 053 est terminé sans écriture.
 
+## Décisions du porteur (04/12/2026)
+- OAuth avant la publication en test fermé (conditions de l'API Intervals.icu, § 3.1).
+- Saisie de la clé API retirée des builds release, gardée dans la version dev (« Kerozen dev », `com.hze.kerozen.debug`) : validé.
+- Logo officiel Intervals.icu gardé (intégration autorisée par OAuth, § 11.1).
+- Politique de confidentialité publiée sur Google Sites, par le porteur.
+
 ## Besoin (porteur)
 Aujourd'hui, l'athlète doit copier sa **clé API** Intervals.icu dans l'appli. Le porteur veut la remplacer par une **connexion à Intervals.icu gérée par l'appli** : un bouton « Se connecter à Intervals.icu », la page de connexion d'Intervals.icu, puis le retour dans l'appli, sans clé à recopier.
 
