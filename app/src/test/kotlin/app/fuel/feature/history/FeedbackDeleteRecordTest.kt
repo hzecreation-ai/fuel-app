@@ -81,17 +81,16 @@ class FeedbackDeleteRecordTest {
 
     private val saved = FeedbackEntity(1, 2, 3, 1, null, setOf(Symptom.CRAMPS), "Dur", createdAt = 42)
 
-    private fun record(feedback: FeedbackEntity?): SessionRecord =
-        HistoryModel.recordOf(
-            SessionDetails(
-                LiveFixtures.session(id = 1, status = SessionStatus.DONE, startedAt = 0, durationMin = 90)
-                    .copy(endedAt = 90 * 60_000L),
-                emptyList(),
-                emptyList(),
-                feedback
-            ),
-            null
-        )
+    private fun record(feedback: FeedbackEntity?): SessionRecord = HistoryModel.recordOf(
+        SessionDetails(
+            LiveFixtures.session(id = 1, status = SessionStatus.DONE, startedAt = 0, durationMin = 90)
+                .copy(endedAt = 90 * 60_000L),
+            emptyList(),
+            emptyList(),
+            feedback
+        ),
+        null
+    )
 
     private fun deleteLink(): SemanticsNodeInteraction =
         composeRule.onNode(hasText(text(R.string.feedback_delete)) and hasClickAction())
@@ -162,7 +161,10 @@ class FeedbackDeleteRecordTest {
         )
         dialogButton(R.string.feedback_delete_cancel).assertHeightIsAtLeast(48.dp).performClick()
         assertEquals(0, deletes)
-        assertEquals(0, composeRule.onAllNodes(hasText(text(R.string.feedback_delete_title))).fetchSemanticsNodes().size)
+        assertEquals(
+            0,
+            composeRule.onAllNodes(hasText(text(R.string.feedback_delete_title))).fetchSemanticsNodes().size
+        )
 
         deleteLink().performClick()
         dialogButton(R.string.feedback_delete_confirm).assertHeightIsAtLeast(48.dp).performClick()
@@ -205,7 +207,9 @@ class FeedbackDeleteRecordTest {
                 SessionRecordRoute(vm, onBack = { exits++ }, onFeedback = {}, onDeleted = { deletedSession++ })
             }
         }
-        composeRule.waitFor { composeRule.onAllNodes(hasText(text(R.string.feedback_delete))).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitFor {
+            composeRule.onAllNodes(hasText(text(R.string.feedback_delete))).fetchSemanticsNodes().isNotEmpty()
+        }
 
         deleteLink().performScrollTo().performClick()
         dialogButton(R.string.feedback_delete_confirm).performClick()
