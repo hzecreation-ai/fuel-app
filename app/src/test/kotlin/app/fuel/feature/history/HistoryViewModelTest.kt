@@ -259,6 +259,55 @@ class HistoryViewModelTest {
         assertEquals(42L, feedback.createdAt)
     }
 
+    /** Ticket 104 CA1/CA2/CA4 : choisir, changer, retirer ; le formulaire redevenu vide ne s'enregistre pas. */
+    @Test
+    fun `touching the chosen answer clears it and an empty form is not saved`() {
+        val id = create(SessionStatus.DONE, daysAgo = 0)
+        val vm = viewModels.track(FeedbackViewModel(id, sessions, profile, SavedStateHandle(), clock))
+        viewModels.launchInBackground { vm.state.collect {} }
+        awaitCondition("chargé") { vm.state.value.record != null }
+
+        vm.select(FeedbackScale.DIGESTION, 2)
+        awaitCondition("choisi") { vm.state.value.form.digestion == 2 && vm.state.value.form.canSave }
+        vm.select(FeedbackScale.DIGESTION, 3)
+        awaitCondition("changé") { vm.state.value.form.digestion == 3 }
+        vm.select(FeedbackScale.DIGESTION, 3)
+        awaitCondition("retiré") { vm.state.value.form == FeedbackForm() }
+        assertFalse("plus rien à enregistrer", vm.state.value.form.canSave)
+
+        var saved = false
+        vm.save { saved = true }
+        ShadowLooper.idleMainLooper()
+        assertFalse("formulaire vide : rien n'est enregistré", saved)
+        assertNull(runBlocking { sessions.getDetails(id)!!.feedback })
+    }
+
+    /** Ticket 104 CA1 : en modification, retirer une réponse enregistrée l'enregistre vide (`null`). */
+    @Test
+    fun `clearing a saved answer while editing saves the question empty`() {
+        val id = create(SessionStatus.DONE, daysAgo = 2)
+        runBlocking { sessions.saveFeedback(FeedbackEntity(id, 2, 3, 4, createdAt = 42)) }
+        val savedState = SavedStateHandle()
+        val vm = viewModels.track(FeedbackViewModel(id, sessions, profile, savedState, clock))
+        viewModels.launchInBackground { vm.state.collect {} }
+        awaitCondition("pré-rempli") { vm.state.value.form.digestion == 4 }
+
+        vm.select(FeedbackScale.DIGESTION, 4)
+        awaitCondition("retiré") { vm.state.value.form.digestion == null && vm.state.value.hasUnsavedChanges }
+        // Le retrait survit à la mort du processus (rien n'est ré-écrasé par le pré-remplissage).
+        val restored = viewModels.track(FeedbackViewModel(id, sessions, profile, savedState, clock))
+        ShadowLooper.idleMainLooper()
+        assertEquals(FeedbackForm(2, 3, null), restored.state.value.form)
+
+        var saved = false
+        vm.save { saved = true }
+        awaitCondition("enregistré") { saved }
+        assertEquals(
+            FeedbackEntity(id, effort = 2, form = 3, digestion = null, createdAt = 42),
+            runBlocking { sessions.getDetails(id)!!.feedback }
+        )
+    }
+
     @Test
     fun `saving the feedback of a session deleted meanwhile leaves the screen instead of failing silently`() {
         val id = create(SessionStatus.DONE, daysAgo = 1)

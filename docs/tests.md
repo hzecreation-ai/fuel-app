@@ -3831,3 +3831,31 @@ Branche locale `fix/194-test-precalculation-instable` (4fcf5ca, depuis `integrat
 
 ### 104.2 Non vérifié
 - Stabilité sur la CI GitHub elle-même : à constater sur les prochaines exécutions (aucune relance faite, consigne).
+
+## 105. Ressenti : toucher la réponse choisie l'efface (104) — revue et QA
+
+Branche locale `feature/104-ressenti-effacer-reponse` (0b7ed89, depuis `integration/021-kerozen` @ 3af0c3a) + commit de revue.
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-104-1 | CA1 modèle : sur effort, forme, digestion, choisir sélectionne, une autre remplace, la même retire, puis se rechoisit ; les autres réponses, symptômes et note restent ; hors échelle ⇒ rien | `FeedbackClearTest` | OK |
+| Q-104-2 | CA1 ViewModel, « Séance terminée » et modification : un seul point d'entrée (`select` → `choose`) ; retrait en modification enregistré `null` | `HistoryViewModelTest` (2 tests du 104), lecture du diff | OK |
+| Q-104-3 | CA1 : choisir puis retirer en « Séance terminée » ⇒ aucune saisie non enregistrée (sortie sans confirmation) | `FeedbackClearQaTest` (ajouté) | OK |
+| Q-104-4 | CA1 écran : suite de 8 appuis (dont doubles) ⇒ au plus une réponse sélectionnée par question sur tout l'écran | `FeedbackClearScreenQaTest` (ajouté) | OK |
+| Q-104-5 | CA2 création : dernière réponse retirée ⇒ bouton inactif, rappel du 099, `save` sans effet, rien en base | `FeedbackClearScreenTest`, `HistoryViewModelTest` | OK |
+| Q-104-6 | CA2 modification : toutes les réponses retirées ⇒ bouton inactif, rappel, saisie « non enregistrée » (sortie confirmée), le ressenti enregistré reste intact | `FeedbackClearQaTest`, `FeedbackClearScreenQaTest` (ajoutés) | OK |
+| Q-104-7 | Mort du processus : retrait conservé (création et modification), pas de ré-pré-remplissage, réponse rechoisie ensuite | `HistoryViewModelTest`, `FeedbackClearQaTest` (ajouté) | OK |
+| Q-104-8 | Ancien ressenti (avant 034) : forme retirée ⇒ ancien confort seul, non enregistrable ; digestion choisie puis retirée ⇒ ancien confort gardé ; mention « Ancienne échelle » de retour à l'écran | `FeedbackClearTest`, `FeedbackClearQaTest`, `FeedbackClearScreenQaTest` (ajoutés) | OK |
+| Q-104-9 | Export puis import d'un ressenti partiellement vidé en modification : questions absentes ou nulles (jamais 0), import identique, fiche « — » | `FeedbackClearQaTest` (ajouté), `FeedbackBackupQaTest` (099) | OK |
+| Q-104-10 | CA3 : rôle « bouton radio », état sélectionné, description « Effort : Difficile », action « Retirer la réponse » sur la seule réponse choisie, cible ≥ 48 dp à 100 % et 200 % ; `selectableGroup` gardé | `FeedbackClearScreenTest`, lecture du diff | OK |
+| Q-104-11 | CA4 : tests ViewModel (sélection, changement, retrait) et interface (double appui) présents | `HistoryViewModelTest`, `FeedbackClearScreenTest` | OK |
+| Q-104-12 | CA5 : fiche et liste inchangées (« — », « Aucun symptôme ») | `FeedbackPartialScreenTest`, `FeedbackScalesTest` (099, verts), `FeedbackClearQaTest` | OK |
+| Q-104-13 | Police 200 % : « Gêne légère » sous le dégradé de la barre flottante sur les captures | captures `104-*-200-*.png`, lecture de `SubScreen`/`FloatingBottomAction` | OK : artefact de `performScrollTo` (bord bas de la zone défilante, sous le dégradé de 32 dp) ; la marge de fin rend tout atteignable ; pas de BUG-196 |
+| Q-104-14 | Build complet après `spotlessApply` | `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` | OK : BUILD SUCCESSFUL ; app 2215, data 188, engine 494, network 143 tests, 0 échec |
+
+### 105.1 Remarques
+- Un ressenti enregistré ne peut pas être supprimé entièrement (tout retirer ⇒ enregistrement impossible, règle du 099).
+- Dans un test d'écran, lire l'état tenu par `remember` juste après `performClick` demande un `waitForIdle()` (sinon valeur d'avant la recomposition).
+
+### 105.2 Non vérifié
+- Téléphone : double appui réel avec gants, rendu en plein soleil (captures Robolectric seulement).
