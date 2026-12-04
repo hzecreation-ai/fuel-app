@@ -179,13 +179,15 @@ fun FeedbackContent(ui: FeedbackUi, afterSession: Boolean, actions: FeedbackActi
     }
 }
 
-/** Boîte de confirmation de la suppression du ressenti (ticket 106), modèle des actions irréversibles (BUG-163). */
+/**
+ * Boîte de confirmation de la suppression du ressenti (ticket 106), modèle des actions irréversibles (BUG-163). Titre
+ * seul, sans message (décision du porteur, 04/12/2026).
+ */
 @Composable
 private fun DeleteDialog(onDelete: () -> Unit, onCancel: () -> Unit) {
     AlertDialog(
         onDismissRequest = onCancel,
         title = { Text(stringResource(R.string.feedback_delete_title)) },
-        text = { Text(stringResource(R.string.feedback_delete_text)) },
         confirmButton = {
             DialogButtons(
                 confirmText = stringResource(R.string.feedback_delete_confirm),

@@ -12,7 +12,6 @@
     <!-- Ticket 106 : supprimer un ressenti enregistré (modification depuis la fiche seulement). -->
     <string name="feedback_delete">Supprimer le ressenti</string>
     <string name="feedback_delete_title">Supprimer ce ressenti ?</string>
-    <string name="feedback_delete_text">Tes réponses, tes symptômes et ta note seront effacés. La séance reste. Cette action est définitive.</string>
     <string name="feedback_delete_confirm">Supprimer</string>
     <string name="feedback_delete_cancel">Annuler</string>
 </resources>

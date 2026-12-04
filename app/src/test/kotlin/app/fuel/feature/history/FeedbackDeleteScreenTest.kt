@@ -1,6 +1,7 @@
 package app.fuel.feature.history
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsEnabled
@@ -142,7 +143,20 @@ class FeedbackDeleteScreenTest {
             .assertWidthIsAtLeast(48.dp)
             .performClick()
         composeRule.onNodeWithText(text(R.string.feedback_delete_title)).assertExists()
-        composeRule.onNodeWithText(text(R.string.feedback_delete_text)).assertExists()
+        // Décision du porteur (04/12/2026) : titre seul, sans message ; la boîte ne contient que ces trois textes.
+        val dialogTexts = composeRule.onAllNodes(hasAnyAncestor(isDialog()) and hasText("", substring = true))
+            .fetchSemanticsNodes()
+            .flatMap { it.config.getOrElse(SemanticsProperties.Text) { emptyList() } }
+            .map { it.text }
+            .toSet()
+        assertEquals(
+            setOf(
+                text(R.string.feedback_delete_title),
+                text(R.string.feedback_delete_cancel),
+                text(R.string.feedback_delete_confirm)
+            ),
+            dialogTexts
+        )
         dialogButton(R.string.feedback_delete_confirm).assertHeightIsAtLeast(48.dp)
         dialogButton(R.string.feedback_delete_cancel).assertHeightIsAtLeast(48.dp).performClick()
         composeRule.onNodeWithText(text(R.string.feedback_delete_title)).assertDoesNotExist()
