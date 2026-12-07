@@ -1,6 +1,6 @@
 # BUG-199 — Garde-fou `RealAppRuleGuardTest` : une `RealAppRule` qui n'est pas une règle JUnit passe
 
-- **Statut** : ouvert (07/12/2026, revue et QA de la vague 6) — non corrigé
+- **Statut** : en revue (07/12/2026) — ouvert le 07/12/2026 (revue et QA de la vague 6), corrigé sur `fix/199-garde-fou-realapprule`
 - **Gravité** : mineure (tests seulement). Gêne : un test de l'appli réelle peut perdre la protection de BUG-197 sans que le garde-fou ni le contrôle d'ordre ne le voient.
 - **Lié à** : BUG-197, [ADR 012](../decisions/012-fabrique-viewmodels-et-tests-appli-reelle.md), `docs/tests.md` § 110 (Q-197-7)
 
@@ -30,9 +30,23 @@ Dans `RealAppRules.testViolations`, exiger `@get:Rule(order = 0)` suivi de `val 
 - Le trou constaté (règle construite mais jamais appliquée) est entièrement fermé par la regex, dans le seul fichier où la règle est définie. Coût du drapeau > bénéfice. À rouvrir seulement si une instabilité « Dispatchers.Main is used concurrently » réapparaît dans un test qui n'est pas « appli réelle » au sens de la regex `composesRealApp` ; ce serait alors une révision de l'ADR 012, pas un correctif de ce bug.
 
 ### 3. Critères d'acceptation — taille **XS**
-1. `RealAppRules.testViolations` signale chaque `RealAppRule(` non précédé de `@get:Rule(order = 0)` dans un fichier qui compose l'appli réelle, avec chemin et ligne ; un fichier qui compose l'appli réelle sans aucune `RealAppRule(` reste signalé comme aujourd'hui.
-2. `faulty samples are caught` : ajout de l'exemple du bug (`private val realApp = RealAppRule()` sans annotation, avec `MainScaffold()`), d'un exemple `@get:Rule val realApp = RealAppRule()` (sans `order = 0`) et d'un exemple `@get:Rule(order = 1)` ; chacun donne exactement 1 violation.
-3. `valid samples are accepted` : ajout d'une variante avec type explicite (`val realApp: RealAppRule = RealAppRule(UnconfinedTestDispatcher())`) et d'une variante sur plusieurs lignes / espaces libres (`@get:Rule( order = 0 )`) ; aucune violation.
-4. **Contre-épreuve** : l'essai `QaProbeGuardTest` des « Étapes » ⇒ `RealAppRuleGuardTest` rouge en nommant le fichier ; essai retiré ensuite (non commité).
-5. `real app tests use RealAppRule` vert sur la suite actuelle (aucune des 16 classes existantes n'est signalée) ; `:app:testDebugUnitTest` vert.
-6. Docstring de `RealAppRuleGuardTest` (point 1) et ADR 012 § « Garde-fou de source » complétés d'une phrase : la règle doit être **déclarée** `@get:Rule(order = 0)`, pas seulement construite. Aucun code de `app/src/main` modifié.
+1. [x] `RealAppRules.testViolations` signale chaque `RealAppRule(` non précédé de `@get:Rule(order = 0)` dans un fichier qui compose l'appli réelle, avec chemin et ligne ; un fichier qui compose l'appli réelle sans aucune `RealAppRule(` reste signalé comme aujourd'hui.
+2. [x] `faulty samples are caught` : ajout de l'exemple du bug (`private val realApp = RealAppRule()` sans annotation, avec `MainScaffold()`), d'un exemple `@get:Rule val realApp = RealAppRule()` (sans `order = 0`) et d'un exemple `@get:Rule(order = 1)` ; chacun donne exactement 1 violation.
+3. [x] `valid samples are accepted` : ajout d'une variante avec type explicite (`val realApp: RealAppRule = RealAppRule(UnconfinedTestDispatcher())`) et d'une variante sur plusieurs lignes / espaces libres (`@get:Rule( order = 0 )`) ; aucune violation.
+4. [x] **Contre-épreuve** : l'essai `QaProbeGuardTest` des « Étapes » ⇒ `RealAppRuleGuardTest` rouge en nommant le fichier ; essai retiré ensuite (non commité).
+5. [x] `real app tests use RealAppRule` vert sur la suite actuelle (aucune des 16 classes existantes n'est signalée) ; `:app:testDebugUnitTest` vert.
+6. [x] Docstring de `RealAppRuleGuardTest` (point 1) et ADR 012 § « Garde-fou de source » complétés d'une phrase : la règle doit être **déclarée** `@get:Rule(order = 0)`, pas seulement construite. Aucun code de `app/src/main` modifié.
+
+## Réalisation (07/12/2026)
+- `app/src/test/kotlin/app/fuel/testing/RealAppRuleGuardTest.kt` : nouvelle expression `declaredRule` (`@get:Rule(order = 0)` puis `val nom [: RealAppRule] = RealAppRule(`, espaces et retours à la ligne libres, sur le code sans commentaires ni chaînes). Dans un fichier qui compose l'appli réelle, chaque `RealAppRule(` qui n'est pas la fin d'une telle déclaration donne « `chemin:ligne : RealAppRule sans @get:Rule(order = 0)` ». `private`, `@Rule` + `@JvmField`, `RuleChain`, `@get:Rule` sans ordre ou `order = 1` sont donc refusés (forme unique). La violation « sans RealAppRule » (aucune occurrence) est inchangée ; `RealAppRuleTest` reste hors champ (ne compose pas l'appli réelle).
+- Exemples fautifs ajoutés (1 violation chacun) : exemple du bug (`private val realApp = RealAppRule()` sans annotation, message exact vérifié avec chemin et ligne), `@get:Rule` sans `order`, `@get:Rule(order = 1)`. Exemples valides ajoutés : type explicite `val realApp: RealAppRule = RealAppRule(UnconfinedTestDispatcher())`, et `@get:Rule( order = 0 )` sur plusieurs lignes avec ligne vide.
+- Docstring du garde-fou (point 1) et ADR 012 § « Garde-fou de source » : la règle doit être **déclarée** `@get:Rule(order = 0)`, pas seulement construite. Aucun code de `app/src/main` modifié ; `docs/tests.md` non modifié (l'avis ne le demande pas).
+- Pas de drapeau à l'exécution (avis de l'architecte, § 2).
+
+### Contre-épreuve (CA 4)
+Essai temporaire `app/src/test/kotlin/app/fuel/navigation/QaProbeGuardTest.kt` des « Étapes » (`private val realApp = RealAppRule()`, `@get:Rule val composeRule`, `setContent { MainScaffold() }`), puis `./gradlew :app:testDebugUnitTest --tests "*.QaProbeGuardTest" --tests "*.RealAppRuleGuardTest"` : 5 tests, 1 échec — `real app tests use RealAppRule` rouge avec `app/src/test/kotlin/app/fuel/navigation/QaProbeGuardTest.kt:14 : RealAppRule sans @get:Rule(order = 0)`. Essai supprimé ensuite (non commité).
+
+### Comment tester
+- `./gradlew :app:testDebugUnitTest --tests "*.RealAppRuleGuardTest"` : 4/4 verts (les 16 classes existantes ne sont pas signalées).
+- Refaire la contre-épreuve ci-dessus : le garde-fou doit nommer le fichier et la ligne de la règle non déclarée.
+- Suite complète `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` : BUILD SUCCESSFUL (app 2252, data 190, engine 494, network 143 tests, 0 échec).

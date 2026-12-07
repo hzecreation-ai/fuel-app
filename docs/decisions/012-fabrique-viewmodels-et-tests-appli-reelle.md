@@ -42,7 +42,7 @@ Seuls `AppViewModel` et `OnboardingViewModel` étaient suivis par `ViewModelTrac
 
 ### Champ et garde-fous
 - **Champ** : tout fichier de `app/src/test` dont le code compose `MainScaffold(`, `FuelApp(`, `FuelRoot(` ou un graphe réel (`homeGraph(`, `historyGraph(`, `productsGraph(`, `settingsGraph(`, `sessionGraph(`, `fuelingGraph(`, `liveGraph(`) pose `RealAppRule` et ne contient ni `MainDispatcherRule(` ni `ViewModelTracker(`. Les autres tests gardent la règle de BUG-036 (`ViewModelTracker` pour les ViewModels créés à la main, `MainDispatcherRule` pour le faux `Main`).
-- **Garde-fou de source** : `RealAppRuleGuardTest` (modèle de `TestClockGuardTest`, code sans commentaires ni chaînes) vérifie les deux règles ci-dessus et la fabrique unique de `app/src/main`, avec exemples fautifs et valides.
+- **Garde-fou de source** : `RealAppRuleGuardTest` (modèle de `TestClockGuardTest`, code sans commentaires ni chaînes) vérifie les deux règles ci-dessus et la fabrique unique de `app/src/main`, avec exemples fautifs et valides. La règle doit être **déclarée** `@get:Rule(order = 0) val … = RealAppRule(…)`, pas seulement construite : une règle non déclarée n'est jamais appliquée et son contrôle d'ordre ne tourne pas (BUG-199).
 - **Garde-fou à l'exécution** : le contrôle d'ordre de la règle échoue dès le premier passage si elle est mal placée, avec un message qui dit quoi corriger.
 - **Preuve** : `RealAppRuleTest` montre le mécanisme par des témoins déterministes (ViewModel et coroutine d'`appScope` bloqués jusqu'après la fin du corps du test : encore actifs après `resetMain` sans la règle, terminés avant `resetMain` avec), puis 10 passes complètes de `:app:testDebugUnitTest` dont 3 sous charge (détail dans BUG-197).
 
