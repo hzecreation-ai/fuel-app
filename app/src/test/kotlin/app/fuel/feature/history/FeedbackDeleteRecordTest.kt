@@ -270,6 +270,30 @@ class FeedbackDeleteRecordTest {
         assertEquals(0, deletes)
     }
 
+    /**
+     * QA 107 (CA3 et CA5 du 106 ensemble) : mort du processus boîte ouverte ; la fiche restaurée repart du chargement
+     * (`SessionRecordUi()`, sans séance) puis retrouve la même séance : la boîte restaurée reste, rien n'est supprimé.
+     */
+    @Test
+    fun `after process death the record reloads and the restored confirmation stays`() {
+        var ui by mutableStateOf(SessionRecordUi(loading = false, record = record(saved)))
+        var deletes = 0
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent {
+            FuelTheme { SessionRecordContent(ui, SessionRecordActions(onDeleteFeedback = { deletes++ })) }
+        }
+        deleteLink().performScrollTo().performClick()
+
+        ui = SessionRecordUi()
+        restoration.emulateSavedInstanceStateRestore()
+        composeRule.waitForIdle()
+        ui = SessionRecordUi(loading = false, record = record(saved))
+        composeRule.waitForIdle()
+
+        dialogButton(R.string.feedback_delete_confirm).assertExists()
+        assertEquals(0, deletes)
+    }
+
     /** Vrai ViewModel et base : suppression sur place, séance gardée, la fiche reste ouverte et propose d'en ajouter un. */
     @Test
     fun `confirming deletes the feedback in place and the record shows no feedback`() {

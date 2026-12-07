@@ -1,6 +1,6 @@
 # Ticket 107 — Renforts du 106 (lien « Supprimer le ressenti » sur la fiche)
 
-- **Statut** : en revue
+- **Statut** : terminé, validé en revue et QA (07/12/2026, `integration/vague6`), à fusionner — statut précédent : en revue
 - **Taille** : XS
 - **Dépendances** : 106 (supprimer un ressenti, CA8)
 
@@ -34,3 +34,12 @@ Branche `test/107-renforts-suppression-ressenti` (depuis `origin/develop` @ f93b
 
 ### Points pour la revue
 - D'autres tests de disposition « à 200 % » sans `@GraphicsMode(NATIVE)` peuvent passer sans rien vérifier, pour la même raison que le CA1. Hors périmètre ici ; à recenser éventuellement dans un ticket à part.
+
+## Revue et QA (07/12/2026, branche `integration/vague6`)
+Verdict : **validé**. Détail : `docs/tests.md` § 111. Un test ajouté par la QA ; recensement demandé ouvert en BUG-198.
+- **CA1** : les assertions échouent bien sur une mauvaise disposition (liens inversés), sans le rendu `NATIVE` et sur un texte rogné (ellipse forcée) — contre-épreuves temporaires, non commitées. Méthode `TextLayoutResult` juste.
+- **CA2** : `KitComposeTest` vert ; ses 3 tests passent aussi sans `NATIVE` (leurs assertions ne dépendent pas de la largeur du texte), sans conséquence.
+- **CA3** : sans le correctif, « the confirmation is forgotten… » échoue ; avec la clé proposée dans la fiche (`record?.feedback == null`), « …survives the record reloading » échoue : la clé `(ui.loading, feedbackDeletable)` est la bonne. Le CA5 du 106 n'est pas cassé : `SessionRecordUi()` (état initial du ViewModel) a `loading = true`.
+- **Ajout QA** : `FeedbackDeleteRecordTest` « after process death the record reloads and the restored confirmation stays » (restauration **puis** chargement, comme après une vraie mort du processus) ; vert, et rouge avec la clé naïve.
+- **CA4** : suite complète verte (5 passes, § 110).
+- Point de revue du développeur (autres tests « à 200 % » sans `NATIVE`) : recensés dans **BUG-198** (17 tests, plus 1 fragile), sans correction.

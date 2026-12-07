@@ -1,6 +1,6 @@
 # BUG-197 — `OnboardingFlowTest` instable : « Dispatchers.Main is used concurrently with setting it »
 
-- **Statut** : en revue (07/12/2026, développeur ; conception de l'architecte validée par le porteur) — ouvert le 04/12/2026 (revue et QA de la vague 5)
+- **Statut** : corrigé, validé en revue et QA (07/12/2026, `integration/vague6`), à fusionner — statut précédent : en revue (07/12/2026, développeur ; conception de l'architecte validée par le porteur) — ouvert le 04/12/2026 (revue et QA de la vague 5)
 - **Gravité** : mineure, rare (test seulement ; aucun effet sur l'appli). Gêne : un passage complet de `:app:testDebugUnitTest` (et donc la CI) peut échouer sans lien avec le changement testé.
 - **Lié à** : BUG-036 (même famille), BUG-053, `MainDispatcherRule`, `ViewModelTracker`
 
@@ -157,3 +157,13 @@ Les 163 ignorés sont les tests de captures (`assumeTrue(FUEL_CAPTURES_DIR)`) et
 - `FeedbackDeleteNavQaTest` modifié (en-tête seulement : import, `RealAppRule` en `order = 0`, règle Compose en `order = 1`) : conflit textuel possible avec le ticket 107 s'il touche aussi cet en-tête.
 - ADR 012 (en cours chez l'architecte) : y reprendre l'annotation `@set:VisibleForTesting` (et non sur la propriété), l'ajout `closeAfterStop` et la lecture du moniteur d'androidx.test pour le contrôle d'ordre.
 - `app/src/androidTest` n'est pas couvert par le garde-fou (périmètre de l'avis : `app/src/test`) ; aucun test instrumenté n'y compose l'appli réelle aujourd'hui.
+
+## Revue et QA (07/12/2026, branche `integration/vague6`)
+Verdict : **validé**. Détail : `docs/tests.md` § 110. Aucune correction du code ; un bug mineur ouvert (BUG-199).
+- **Aucun changement de comportement de l'appli** : les 19 fabriques relues une à une (mêmes ViewModels, mêmes arguments, `createSavedStateHandle()` sur les extras de la même entrée, type réifié inchangé donc même clé de `ViewModelStore`, même portée : entrée de navigation ou activité). Plus aucune fabrique hors de `ScreenViewModels.kt` ; crochet vide en production.
+- **Ordre arrêt → `resetMain`** : contre-épreuve faite (`resetMain` déplacé avant l'arrêt ⇒ cas 2 et 3 de `RealAppRuleTest` rouges). Le cas 7 (200 tours) ne détecte pas cette inversion : il ne regarde pas le fil de reprise ; sans gravité, les cas 2 et 3 la couvrent.
+- **Pas d'attente réelle** : `TestClockGuardTest` vert ; attente par `awaitCondition` seulement.
+- **Garde-fous** essayés sur des exemples fautifs réels (non commités) : règle retirée d'une classe, fabrique ajoutée hors du fichier, règles en ordre inverse ⇒ échecs clairs. Trou trouvé : une `RealAppRule` déclarée sans `@get:Rule` passe le garde-fou ⇒ **BUG-199**.
+- **Écarts du développeur** vérifiés et justes : `@set:VisibleForTesting` (lint n'accepte pas la lecture sinon), moniteur d'androidx.test pour le contrôle d'ordre (indispensable quand la règle est dans la règle Compose : vérifié par l'inversion des ordres), `closeAfterStop` (base fermée après l'arrêt). ADR 012 mise à jour (section « Mise en œuvre »).
+- **CA6** : 5 passes complètes vertes ici (2 machine seule, 2 sous charge CPU, 1 finale), sans aucune trace ; avec les 10 du développeur, 15 passes vertes. **CA8** fait (`docs/tests.md` § 1.2).
+- Remarques sans correction : enfants d'`appScope` relevés une seule fois au début de l'arrêt ; `resetProductionProfile()` de `ThemeColorsCaptureTest` désormais avant l'arrêt (captures seulement, sans effet constaté).

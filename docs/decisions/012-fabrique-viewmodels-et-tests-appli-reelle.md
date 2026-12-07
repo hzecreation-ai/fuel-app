@@ -24,7 +24,7 @@ Seuls `AppViewModel` et `OnboardingViewModel` étaient suivis par `ViewModelTrac
 ## Décision
 ### Production : une seule fabrique de ViewModels
 - `app/src/main/kotlin/app/fuel/navigation/ScreenViewModels.kt` : `internal inline fun <reified VM : ViewModel> screenViewModelFactory(container: AppContainer, crossinline create: CreationExtras.() -> VM): ViewModelProvider.Factory`, qui enveloppe `viewModelFactory { initializer { … } }` et signale chaque instance créée à `container.onViewModelCreated(vm)`.
-- `AppContainer` : `@VisibleForTesting internal var onViewModelCreated: (ViewModel) -> Unit = {}`. En production rien n'est installé : aucune référence gardée, aucune fuite, aucun coût.
+- `AppContainer` : `internal var onViewModelCreated: (ViewModel) -> Unit = {}`, remplaçable par les tests seulement (`@VisibleForTesting` sur l'écriture, voir « Mise en œuvre »). En production rien n'est installé : aucune référence gardée, aucune fuite, aucun coût.
 - **Règle** : tout ViewModel de `app/src/main` est créé par `screenViewModelFactory` (les 19 fabriques actuelles y passent par remplacement mécanique : mêmes ViewModels, mêmes clés de `ViewModelStore`, qui dépendent de la classe du ViewModel et non de la fabrique). `viewModelFactory {`, `initializer {` et `ViewModelProvider.Factory` n'apparaissent que dans `navigation/ScreenViewModels.kt` ; chaque `viewModel(` / `by viewModels` reçoit une fabrique.
 - Le fichier est dans `navigation/`, partie de la racine de composition (ADR 011), à côté des graphes qui créent les ViewModels.
 
@@ -45,6 +45,15 @@ Seuls `AppViewModel` et `OnboardingViewModel` étaient suivis par `ViewModelTrac
 - **Garde-fou de source** : `RealAppRuleGuardTest` (modèle de `TestClockGuardTest`, code sans commentaires ni chaînes) vérifie les deux règles ci-dessus et la fabrique unique de `app/src/main`, avec exemples fautifs et valides.
 - **Garde-fou à l'exécution** : le contrôle d'ordre de la règle échoue dès le premier passage si elle est mal placée, avec un message qui dit quoi corriger.
 - **Preuve** : `RealAppRuleTest` montre le mécanisme par des témoins déterministes (ViewModel et coroutine d'`appScope` bloqués jusqu'après la fin du corps du test : encore actifs après `resetMain` sans la règle, terminés avant `resetMain` avec), puis 10 passes complètes de `:app:testDebugUnitTest` dont 3 sous charge (détail dans BUG-197).
+
+## Mise en œuvre (BUG-197, 07/12/2026)
+Écarts de la réalisation par rapport à la décision ci-dessus, vérifiés en revue et QA (`docs/tests.md` §110) :
+- **Annotation sur l'écriture seulement** : `@set:VisibleForTesting @Volatile internal var onViewModelCreated`. La fabrique de production **lit** le crochet ; avec `@VisibleForTesting` sur la propriété entière, lint signalerait cette lecture. Seuls les tests l'écrivent.
+- **Contrôle d'ordre doublé** : les `ActivityLifecycleCallbacks` ne voient pas une activité créée **avant** l'entrée dans la règle (règle posée dans la règle Compose). La règle lit donc aussi le moniteur d'androidx.test (`ActivityLifecycleMonitorRegistry`) : activités pas encore `DESTROYED` **de l'application de ce test** (celles d'un test précédent sont ignorées). Message : « RealAppRule doit englober la règle Compose (order plus petit) ; activité(s) encore vivante(s) à l'arrêt : … ».
+- **`realApp.closeAfterStop { … }`** : ressource du test (base Room en mémoire) fermée **après** l'arrêt des ViewModels qui la lisent. L'arrêt ayant lieu après `@After`, fermer la base dans `@After` rouvrirait le cas « already-closed » de BUG-036 (`ThemeColorsCaptureTest`).
+- Garde-fou de source un peu plus large : tout `ViewModelProvider` (constructeur, `.create`, `.Factory`) est interdit hors de `ScreenViewModels.kt`.
+
+Ordre effectif en fin de test : démontage Compose → contrôle d'ordre → annulation puis attente (ViewModels notés, collecteurs de test, enfants d'`appScope` relevés à cet instant) → `closeAfterStop` → crochet et rappels retirés → `resetMain`.
 
 ## Conséquences
 - **+** Plus aucune coroutine de ViewModel ni d'`appScope` ne survit à un test « appli réelle » : le `setMain` / `resetMain` d'un test ne peut plus croiser une reprise tardive, quel que soit l'ordre des tests dans la JVM.
