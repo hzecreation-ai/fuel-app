@@ -160,6 +160,7 @@ jobs:
             **/build/reports/
             **/build/test-results/
           if-no-files-found: ignore
+          retention-days: 14
 
       - name: Supprimer la clé d'upload du runner
         if: always()
