@@ -6,8 +6,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
@@ -33,16 +31,14 @@ internal fun NavGraphBuilder.historyGraph(navController: NavHostController) {
             // Ticket 016 : historique filtrable (HIS-3), fiche d'une séance au toucher.
             val container = appContainer()
             val viewModel: HistoryViewModel = viewModel(
-                factory = viewModelFactory {
-                    initializer {
-                        HistoryViewModel(
-                            container.data.sessionRepository,
-                            container.data.profileRepository,
-                            // Filtres conservés si le système tue le processus.
-                            savedState = createSavedStateHandle(),
-                            clock = container.clock
-                        )
-                    }
+                factory = screenViewModelFactory(container) {
+                    HistoryViewModel(
+                        container.data.sessionRepository,
+                        container.data.profileRepository,
+                        // Filtres conservés si le système tue le processus.
+                        savedState = createSavedStateHandle(),
+                        clock = container.clock
+                    )
                 }
             )
             HistoryRoute(viewModel, onOpen = { id -> navController.navigate(Routes.Record(id)) })
@@ -70,33 +66,29 @@ private inline fun <reified R : RecordDestination> NavGraphBuilder.recordScreens
         val container = appContainer()
         val sessionId = entry.toRoute<R>().sessionId
         val viewModel: SessionRecordViewModel = viewModel(
-            factory = viewModelFactory {
-                initializer {
-                    SessionRecordViewModel(
-                        sessionId,
-                        container.data.sessionRepository,
-                        container.data.profileRepository
-                    )
-                }
+            factory = screenViewModelFactory(container) {
+                SessionRecordViewModel(
+                    sessionId,
+                    container.data.sessionRepository,
+                    container.data.profileRepository
+                )
             }
         )
         // Ticket 053 : « Replanifier » une séance « Pas démarrée » (météo de nouveau si elle était automatique).
         val replanViewModel: ReplanViewModel = viewModel(
-            factory = viewModelFactory {
-                initializer {
-                    ReplanViewModel(
-                        sessionId,
-                        SessionReplanner(
-                            container.data.sessionRepository,
-                            weatherProvider = container.weatherProvider,
-                            locationProvider = container.locationProvider,
-                            clock = container.clock
-                        ),
-                        container.data.profileRepository,
-                        createSavedStateHandle(),
-                        container.clock
-                    )
-                }
+            factory = screenViewModelFactory(container) {
+                ReplanViewModel(
+                    sessionId,
+                    SessionReplanner(
+                        container.data.sessionRepository,
+                        weatherProvider = container.weatherProvider,
+                        locationProvider = container.locationProvider,
+                        clock = container.clock
+                    ),
+                    container.data.profileRepository,
+                    createSavedStateHandle(),
+                    container.clock
+                )
             }
         )
         val context = LocalContext.current
@@ -135,16 +127,14 @@ private inline fun <reified F : FeedbackDestination> NavGraphBuilder.feedbackScr
 private fun feedbackViewModel(sessionId: Long): FeedbackViewModel {
     val container = appContainer()
     return viewModel(
-        factory = viewModelFactory {
-            initializer {
-                FeedbackViewModel(
-                    sessionId,
-                    container.data.sessionRepository,
-                    container.data.profileRepository,
-                    savedState = createSavedStateHandle(),
-                    clock = container.clock
-                )
-            }
+        factory = screenViewModelFactory(container) {
+            FeedbackViewModel(
+                sessionId,
+                container.data.sessionRepository,
+                container.data.profileRepository,
+                savedState = createSavedStateHandle(),
+                clock = container.clock
+            )
         }
     )
 }

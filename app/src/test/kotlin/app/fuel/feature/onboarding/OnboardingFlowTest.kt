@@ -20,15 +20,14 @@ import app.fuel.domain.ProfileForm
 import app.fuel.engine.Sport
 import app.fuel.feature.home.HomeTestTags
 import app.fuel.navigation.FuelRoot
-import app.fuel.testing.MainDispatcherRule
-import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.RealAppRule
 import app.fuel.testing.inMemoryProfileRepository
 import app.fuel.ui.theme.FuelTheme
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -42,12 +41,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36])
 class OnboardingFlowTest {
     @get:Rule(order = 0)
-    val mainDispatcher = MainDispatcherRule()
-
-    private val viewModels = ViewModelTracker()
-
-    @After
-    fun tearDown() = viewModels.stopAll()
+    val realApp = RealAppRule(UnconfinedTestDispatcher())
 
     @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<ComponentActivity>()
@@ -63,7 +57,7 @@ class OnboardingFlowTest {
     fun `system back on step 3 returns to step 2 and keeps the input (BUG-004)`() {
         val repository = inMemoryProfileRepository()
         runTest { repository.update { it.copy(disclaimerAcceptedVersion = HealthDisclaimer.CURRENT_VERSION) } }
-        val viewModel = viewModels.track(OnboardingViewModel(repository))
+        val viewModel = realApp.track(OnboardingViewModel(repository))
         composeRule.setContent { FuelTheme { OnboardingRoute(viewModel) } }
 
         composeRule.onNodeWithText(text(R.string.sport_trail)).performScrollTo().performClick()
@@ -80,8 +74,8 @@ class OnboardingFlowTest {
     @Test
     fun `complete onboarding through the UI ends on the tabs`() {
         val repository = inMemoryProfileRepository()
-        val appViewModel = viewModels.track(AppViewModel(repository))
-        val onboarding = viewModels.track(OnboardingViewModel(repository))
+        val appViewModel = realApp.track(AppViewModel(repository))
+        val onboarding = realApp.track(OnboardingViewModel(repository))
         composeRule.setContent {
             FuelTheme {
                 val gate by appViewModel.gate.collectAsStateWithLifecycle()
@@ -114,7 +108,7 @@ class OnboardingFlowTest {
             override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
                 awaitCancellation()
         }
-        val appViewModel = viewModels.track(AppViewModel(ProfileRepository(neverEmits)))
+        val appViewModel = realApp.track(AppViewModel(ProfileRepository(neverEmits)))
         assertEquals(AppGate.LOADING, appViewModel.gate.value)
 
         composeRule.setContent {

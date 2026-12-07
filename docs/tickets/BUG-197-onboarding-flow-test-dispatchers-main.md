@@ -1,6 +1,6 @@
 # BUG-197 — `OnboardingFlowTest` instable : « Dispatchers.Main is used concurrently with setting it »
 
-- **Statut** : ouvert (04/12/2026, revue et QA de la vague 5) — **non corrigé** (correction non triviale, voir « Pistes »)
+- **Statut** : en revue (07/12/2026, développeur ; conception de l'architecte validée par le porteur) — ouvert le 04/12/2026 (revue et QA de la vague 5)
 - **Gravité** : mineure, rare (test seulement ; aucun effet sur l'appli). Gêne : un passage complet de `:app:testDebugUnitTest` (et donc la CI) peut échouer sans lien avec le changement testé.
 - **Lié à** : BUG-036 (même famille), BUG-053, `MainDispatcherRule`, `ViewModelTracker`
 
@@ -107,3 +107,53 @@ L'échec dépend des fils : 10 passes vertes sont nécessaires mais ne prouvent 
 ### 8. Taille et ADR
 - **Taille : M** (environ une journée) : ~20 sites de fabrique modifiés mécaniquement, une règle (~120 lignes), un garde-fou, un test de la règle, 16 classes de test migrées (en-têtes seulement), 10 passes complètes (le plus long : temps machine).
 - **ADR proposée (à écrire si le porteur la valide)** : **ADR 012 — « Fabrique unique des ViewModels et arrêt des coroutines de l'appli réelle dans les tests »**. Contexte : BUG-036, BUG-053, BUG-197 (coroutines qui survivent au test). Décision : tout ViewModel de production est créé par `screenViewModelFactory`, qui le signale au conteneur ; les tests de l'appli réelle posent `RealAppRule`, qui attend la fin des ViewModels et d'`appScope` avant de rendre `Dispatchers.Main` ; deux garde-fous (source et exécution). Conséquences : un crochet de test dans la racine de composition (ADR 001, ADR 011), une règle de plus pour toute nouvelle fabrique ou tout nouveau test de bout en bout. Elle complète ADR 007 (seule portée de fond autorisée) côté tests.
+
+## Réalisation (développeur, 07/12/2026)
+Branche locale `fix/197-tests-appli-reelle` (depuis develop, 67c086d). Conception de l'« Avis de l'architecte » suivie telle quelle ; écarts et ajouts signalés plus bas.
+
+**Production (CA1, aucun changement visible)**
+- `navigation/ScreenViewModels.kt` (nouveau) : `internal inline fun <reified VM : ViewModel> screenViewModelFactory(container, crossinline create: CreationExtras.() -> VM): ViewModelProvider.Factory`, qui enveloppe `viewModelFactory { initializer { … } }` et appelle `container.onViewModelCreated(vm)`.
+- `AppContainer.onViewModelCreated: (ViewModel) -> Unit = {}` (`internal`, `@Volatile`). Annotation posée sur l'**écriture** seulement (`@set:VisibleForTesting`) : la fabrique de production le lit, seuls les tests le remplacent (avec `@VisibleForTesting` sur la propriété entière, lint signalerait la lecture par la fabrique).
+- Les **19 fabriques** passent par ce point unique, remplacement mécanique (mêmes ViewModels, mêmes paramètres) : `FuelApp.kt` (2 : `appViewModelFactory`, `OnboardingViewModel`), `StartSession.kt` (1), `HomeGraph.kt` (2), `HistoryGraph.kt` (4), `ProductsGraph.kt` (2), `SettingsGraph.kt` (3), `SessionGraph.kt` (2), `FuelingGraph.kt` (2), `LiveGraph.kt` (1). `MainActivity` (`by viewModels { appViewModelFactory(…) }`) inchangée : elle passe déjà par `appViewModelFactory`.
+
+**Tests**
+- `testing/RealAppRule.kt` (CA2) : `RealAppRule(mainDispatcher: TestDispatcher? = null)`. Avant : `setMain` si donné, crochet sur le conteneur de **ce** test, rappels d'activités. Après `base.evaluate()` (donc après le démontage Compose) : contrôle d'ordre, annulation puis attente (≤ 5 s) des ViewModels notés et des enfants d'`appScope`, fermetures différées, crochet et rappels retirés, `resetMain` **en dernier** ; toutes les erreurs cumulées (`MultipleFailureException`). Attente par `ViewModelTracker.stopAll` → `awaitCondition` (`Waits.kt`) : aucun `Thread.sleep`, aucune heure réelle.
+  - **Contrôle d'ordre** : les rappels d'activités ne suffisent pas quand la règle est posée **dans** la règle Compose (l'activité est créée avant l'enregistrement des rappels). La règle lit donc aussi le moniteur d'androidx.test (`ActivityLifecycleMonitorRegistry`, activités pas encore `DESTROYED` **de l'application de ce test**, pour ignorer celles laissées par un test précédent). Message : « RealAppRule doit englober la règle Compose (order plus petit) ; activité(s) encore vivante(s) à l'arrêt : … ».
+  - **Ajout** : `closeAfterStop { … }`, ressource du test (base en mémoire) fermée **après** l'arrêt des ViewModels qui la lisent. Nécessaire à `ThemeColorsCaptureTest`, qui fermait sa base dans `@After` juste après `viewModels.stopAll()` : l'arrêt passant après `@After`, fermer la base dans `@After` aurait rouvert le cas « already-closed » du BUG-036.
+- `testing/ViewModelTracker.kt` : `stopAll(others: List<Job> = emptyList())` (jobs supplémentaires à annuler et attendre : enfants d'`appScope`) ; liste des ViewModels sûre entre fils (`CopyOnWriteArrayList`, notés depuis le fil principal) ; en cas de dépassement, le message nomme ce qui tourne encore (`ViewModel HomeViewModel`, `coroutine « poc-cleanup »`…). Comportement inchangé pour les 85 autres fichiers de test qui l'utilisent.
+- **16 classes migrées** (CA3), en-têtes seulement, assertions inchangées : `@get:Rule(order = 0) val realApp = RealAppRule()` puis la règle Compose en `order = 1`. `OnboardingFlowTest` : `RealAppRule(UnconfinedTestDispatcher())` remplace `MainDispatcherRule()` + `ViewModelTracker`, `realApp.track(…)`, `@After` supprimé. `ThemeColorsCaptureTest` : `realApp.track(…)` et `realApp.closeAfterStop(database::close)` (plus de champ `db`).
+- `testing/RealAppRuleGuardTest.kt` (CA4) : règles 1 à 3 du § 4 sur les sources (`BackgroundScopeRules.codeOnly`) ; vérifie aussi qu'au moins 16 fichiers de test composent l'appli réelle (détection pas devenue muette). Règle 3 un peu plus large que l'avis : tout `ViewModelProvider` (constructeur, `.create`, `.Factory`) hors de `ScreenViewModels.kt`, pas seulement `ViewModelProvider.Factory`. Exemples fautifs (appel sans la règle, `MainDispatcherRule`/`ViewModelTracker` à côté de la règle, graphe réel sans la règle, 6 formes de fabrique ou d'appel sans fabrique) et valides (commentaire et chaîne citant `MainScaffold()`, test d'écran seul avec ses outils, fabrique dans son fichier, appels avec fabrique).
+- `testing/RealAppRuleTest.kt` (CA5), 7 cas du § 5, ViewModel témoin créé par `screenViewModelFactory` dans un `ViewModelStore` vidé à la fin du corps, verrou (`CompletableDeferred`) ouvert par un fil séparé qui attend la dernière ligne du corps (`CountDownLatch`) :
+  1. contre-épreuve (`MainDispatcherRule` seule) : après `resetMain`, le témoin **n'est pas terminé** et n'a pas repris (la fuite est reproduite à chaque exécution). Écart avec l'avis : on teste `!job.isCompleted`, pas `job.isActive` (un job annulé par `store.clear()` n'est plus « actif » mais tourne encore) ;
+  2. avec `RealAppRule(UnconfinedTestDispatcher())` : au retour, le témoin est terminé, seulement annulé, et a repris **sur le fil qui a ouvert le verrou** (donc par le faux `Main`, avant `resetMain`) ; `Main` est bien rendu ;
+  3. même paire avec une coroutine de `appScope` (`CoroutineName("témoin")`, bloquée puis `withContext(NonCancellable + Dispatchers.Main)` dans son `finally`), lancée en `UNDISPATCHED` (sinon l'annulation peut tomber avant son démarrage et le témoin ne témoigne de rien) ;
+  4. `RealAppRule()` sans faux `Main` : le témoin reprend sur le fil principal de Robolectric, que l'attente fait tourner ; pas de blocage ;
+  5. règle posée dans `createAndroidComposeRule` : échec avec le message du contrôle d'ordre ;
+  6. témoin jamais libéré : échec après le délai de 5 s (mesuré entre 5 et 15 s, `System.nanoTime`), message contenant `WitnessViewModel`, `Main` quand même rendu ;
+  7. cas 2 enchaîné 200 fois : 0 erreur, chaque témoin terminé, repris et seulement annulé (~2 s).
+- Mesure exploratoire (facultative, fichier temporaire supprimé) : la boucle du cas 7 avec `MainDispatcherRule` seule, **2000 tours** : 0 « used concurrently », 0 exception non rattrapée. La fenêtre de course est trop étroite pour une reproduction directe ; la preuve repose sur les témoins 1 et 3 (coroutine encore en cours après `resetMain`).
+
+**Tests corrigés en chemin** : aucun. L'attente n'a révélé aucune coroutine qui ne s'arrête pas (pas de délai dépassé, aucun test touché hors des 16 en-têtes).
+
+**Preuve (CA6)** : 10 passes complètes consécutives `./gradlew :app:testDebugUnitTest --rerun` sur le code final, chacune suivie d'une recherche de « concurrently », `UncaughtExceptionsBeforeTest`, « Exception in thread », « already-closed », `<failure`, `<error` dans `app/build/test-results/testDebugUnitTest/*.xml`.
+
+| Passe | Conditions | Tests (dont ignorés) | Échecs / erreurs | Traces | Durée |
+|---|---|---|---|---|---|
+| 1 à 7 | machine seule (autres agents actifs dans leurs worktrees) | 2246 (163) chacune | 0 / 0 | aucune | 54-55 s |
+| 8 | pendant une compilation complète d'une copie du projet (`assembleDebug` + compilation des tests `:app` et `:data`, `--rerun-tasks --no-build-cache`, 67 s) | 2246 (163) | 0 / 0 | aucune | 65 s |
+| 9 | idem (compilation de 64 s) | 2246 (163) | 0 / 0 | aucune | 69 s |
+| 10 | idem (compilation de 58 s) | 2246 (163) | 0 / 0 | aucune | 62 s |
+
+Les 163 ignorés sont les tests de captures (`assumeTrue(FUEL_CAPTURES_DIR)`) et assimilés, comme avant. Les deux classes de captures migrées (`ThemeColorsCaptureTest`, `NavigationShellCaptureTest`) ont été exécutées à part avec `FUEL_CAPTURES_DIR` : 7/7 vertes.
+
+**Vérification finale (CA7)** : `./gradlew spotlessApply` puis `./gradlew spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` : vert. Lint : aucune alerte sur les fichiers modifiés. `TestClockGuardTest`, `BackgroundScopeGuardTest`, `PackageDependencyGuardTest` verts. CA9 : aucun `@Ignore`, aucune relance. CA8 (`docs/tests.md`) laissé à la QA.
+
+**Comment tester**
+- `./gradlew :app:testDebugUnitTest --tests "app.fuel.testing.RealAppRule*"` : garde-fou (4 tests) et témoins (7 cas, ~11 s dont 5 s pour le cas du délai).
+- Contre-épreuve à la main : dans `RealAppRule.evaluate`, déplacer `Dispatchers.resetMain()` avant `tracker.stopAll(…)` ⇒ les cas 2 et 3 échouent (reprise sur le fil principal après `resetMain`) ; retirer `RealAppRule` d'une des 16 classes ⇒ `RealAppRuleGuardTest` échoue en nommant le fichier.
+- Passes complètes : `./gradlew :app:testDebugUnitTest --rerun` puis recherche des traces ci-dessus dans les rapports XML.
+
+**Points à trancher / à signaler**
+- `FeedbackDeleteNavQaTest` modifié (en-tête seulement : import, `RealAppRule` en `order = 0`, règle Compose en `order = 1`) : conflit textuel possible avec le ticket 107 s'il touche aussi cet en-tête.
+- ADR 012 (en cours chez l'architecte) : y reprendre l'annotation `@set:VisibleForTesting` (et non sur la propriété), l'ajout `closeAfterStop` et la lecture du moniteur d'androidx.test pour le contrôle d'ordre.
+- `app/src/androidTest` n'est pas couvert par le garde-fou (périmètre de l'avis : `app/src/test`) ; aucun test instrumenté n'y compose l'appli réelle aujourd'hui.

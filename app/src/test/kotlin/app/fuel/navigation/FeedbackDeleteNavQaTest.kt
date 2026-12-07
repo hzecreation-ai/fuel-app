@@ -21,6 +21,7 @@ import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.repository.PlannedWorkoutSource
 import app.fuel.repository.UpcomingWorkoutsRepository
 import app.fuel.testing.LiveFixtures
+import app.fuel.testing.RealAppRule
 import app.fuel.testing.TestClocks
 import app.fuel.testing.replaceLazy
 import app.fuel.testing.waitFor
@@ -51,7 +52,10 @@ import org.robolectric.shadows.ShadowToast
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp")
 class FeedbackDeleteNavQaTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val realApp = RealAppRule()
+
+    @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val app get() = RuntimeEnvironment.getApplication() as FuelApplication

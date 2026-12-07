@@ -2,8 +2,6 @@ package app.fuel.navigation
 
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
@@ -24,18 +22,16 @@ internal fun NavGraphBuilder.fuelingGraph(navController: NavHostController, star
         val sessionId = route.sessionId
         val templateId = route.templateId
         val viewModel: FuelingViewModel = viewModel(
-            factory = viewModelFactory {
-                initializer {
-                    FuelingViewModel(
-                        sessionId = sessionId,
-                        sessionRepository = container.data.sessionRepository,
-                        productRepository = container.data.productRepository,
-                        templateRepository = container.data.planTemplateRepository,
-                        // Plan en cours conservé si le système tue le processus.
-                        savedState = createSavedStateHandle(),
-                        initialTemplateId = templateId
-                    )
-                }
+            factory = screenViewModelFactory(container) {
+                FuelingViewModel(
+                    sessionId = sessionId,
+                    sessionRepository = container.data.sessionRepository,
+                    productRepository = container.data.productRepository,
+                    templateRepository = container.data.planTemplateRepository,
+                    // Plan en cours conservé si le système tue le processus.
+                    savedState = createSavedStateHandle(),
+                    initialTemplateId = templateId
+                )
             }
         )
         FuelingRoute(
@@ -54,16 +50,14 @@ internal fun NavGraphBuilder.fuelingGraph(navController: NavHostController, star
         val container = appContainer()
         val sessionId = entry.toRoute<Routes.Schedule>().sessionId
         val viewModel: ScheduleViewModel = viewModel(
-            factory = viewModelFactory {
-                initializer {
-                    ScheduleViewModel(
-                        sessionId = sessionId,
-                        sessionRepository = container.data.sessionRepository,
-                        profileRepository = container.data.profileRepository,
-                        // Échéancier en cours conservé si le système tue le processus.
-                        savedState = createSavedStateHandle()
-                    )
-                }
+            factory = screenViewModelFactory(container) {
+                ScheduleViewModel(
+                    sessionId = sessionId,
+                    sessionRepository = container.data.sessionRepository,
+                    profileRepository = container.data.profileRepository,
+                    // Échéancier en cours conservé si le système tue le processus.
+                    savedState = createSavedStateHandle()
+                )
             }
         )
         // Ticket 015 : « Démarrer la séance » lance les rappels puis ouvre la séance en cours.

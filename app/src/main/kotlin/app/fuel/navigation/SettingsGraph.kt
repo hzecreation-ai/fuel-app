@@ -2,8 +2,6 @@ package app.fuel.navigation
 
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
@@ -61,25 +59,21 @@ internal fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
     composable<Routes.SettingsProfile> {
         val container = appContainer()
         val viewModel: ProfileViewModel = viewModel(
-            factory = viewModelFactory {
-                initializer { ProfileViewModel(container.data.profileRepository) }
-            }
+            factory = screenViewModelFactory(container) { ProfileViewModel(container.data.profileRepository) }
         )
         ProfileRoute(viewModel, onBack = { navController.popBackStack() })
     }
     composable<Routes.SettingsIntervals> {
         val container = appContainer()
         val viewModel: IntervalsSettingsViewModel = viewModel(
-            factory = viewModelFactory {
-                initializer {
-                    IntervalsSettingsViewModel(
-                        container.data.intervalsAccount,
-                        container.intervalsConnectionTester,
-                        container.clock,
-                        authorizer = container.intervalsAuthorizer,
-                        apiKeyEntry = container.intervalsApiKeyEntry
-                    )
-                }
+            factory = screenViewModelFactory(container) {
+                IntervalsSettingsViewModel(
+                    container.data.intervalsAccount,
+                    container.intervalsConnectionTester,
+                    container.clock,
+                    authorizer = container.intervalsAuthorizer,
+                    apiKeyEntry = container.intervalsApiKeyEntry
+                )
             }
         )
         IntervalsSettingsRoute(
@@ -94,14 +88,12 @@ internal fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
         val container = appContainer()
         val resolver = LocalContext.current.applicationContext.contentResolver
         val viewModel: DataSettingsViewModel = viewModel(
-            factory = viewModelFactory {
-                initializer {
-                    DataSettingsViewModel(
-                        container.dataManagement,
-                        ContentResolverFiles(resolver),
-                        clock = container.clock::millis
-                    )
-                }
+            factory = screenViewModelFactory(container) {
+                DataSettingsViewModel(
+                    container.dataManagement,
+                    ContentResolverFiles(resolver),
+                    clock = container.clock::millis
+                )
             }
         )
         DataSettingsRoute(viewModel, onBack = { navController.popBackStack() })

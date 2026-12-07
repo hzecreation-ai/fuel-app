@@ -22,6 +22,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import app.fuel.R
 import app.fuel.feature.home.waitForHome
+import app.fuel.testing.RealAppRule
 import app.fuel.testing.resetProductionProfile
 import app.fuel.testing.waitFor
 import app.fuel.testing.waitForText
@@ -49,7 +50,10 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "w360dp-h640dp")
 class NavigationShellQaTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val realApp = RealAppRule()
+
+    @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private fun text(id: Int) = RuntimeEnvironment.getApplication().getString(id)

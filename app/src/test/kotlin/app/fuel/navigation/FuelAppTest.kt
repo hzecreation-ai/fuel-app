@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import app.fuel.R
 import app.fuel.feature.home.HomeTestTags
+import app.fuel.testing.RealAppRule
 import app.fuel.testing.resetProductionProfile
 import app.fuel.testing.waitFor
 import app.fuel.testing.waitForText
@@ -34,7 +35,10 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class FuelAppTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val realApp = RealAppRule()
+
+    @get:Rule(order = 1)
     val composeRule = createComposeRule()
 
     private fun text(@StringRes id: Int) = RuntimeEnvironment.getApplication().getString(id)

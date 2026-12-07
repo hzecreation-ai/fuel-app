@@ -16,6 +16,7 @@ import app.fuel.R
 import app.fuel.data.repository.PlannedItem
 import app.fuel.feature.home.waitForHome
 import app.fuel.testing.LiveFixtures
+import app.fuel.testing.RealAppRule
 import app.fuel.testing.useClock
 import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
@@ -38,7 +39,10 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp")
 class CloseFlowNavTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val realApp = RealAppRule()
+
+    @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val app get() = RuntimeEnvironment.getApplication() as FuelApplication

@@ -24,6 +24,7 @@ import app.fuel.data.model.SessionStatus
 import app.fuel.data.repository.PlannedItem
 import app.fuel.feature.products.PRODUCT_LIST_TAG
 import app.fuel.testing.LiveFixtures
+import app.fuel.testing.RealAppRule
 import app.fuel.testing.resetProductionProfile
 import app.fuel.testing.useClock
 import app.fuel.testing.waitFor
@@ -55,7 +56,10 @@ import org.robolectric.shadows.ShadowAlarmManager
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi")
 class NavigationShellCaptureTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val realApp = RealAppRule()
+
+    @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val outDir: String? = System.getenv("FUEL_CAPTURES_DIR")
