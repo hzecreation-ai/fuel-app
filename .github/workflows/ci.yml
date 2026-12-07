@@ -102,6 +102,8 @@ jobs:
           name: app-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+          # Ticket 108 : utile seulement pendant la revue de la PR (quota de stockage des artefacts).
+          retention-days: 7
 
       - name: Publier les rapports (lint, tests)
         if: always()
@@ -112,3 +114,4 @@ jobs:
             **/build/reports/
             **/build/test-results/
           if-no-files-found: ignore
+          retention-days: 7
