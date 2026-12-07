@@ -1,6 +1,6 @@
 # BUG-195 — Garde-fou `-checkdiscard` de la saisie de clé API aveugle à l'inlining de R8
 
-- **Statut** : en revue (ouvert le 04/12/2026 par la revue et la QA du ticket 103 ; corrigé le 04/12/2026, branche `build/195-garde-fou-cle-api`)
+- **Statut** : corrigé — fusionné dans develop (PR #137, 04/12/2026) — statut précédent : en revue (ouvert le 04/12/2026 par la revue et la QA du ticket 103 ; corrigé le 04/12/2026, branche `build/195-garde-fou-cle-api`)
 - **Gravité** : mineure. Aucune fuite aujourd'hui : la saisie de clé API est bien absente de la release (vérifié dans `mapping.txt`, voir `docs/tests.md` § 103). Mais le garde-fou permanent du CA4 du 103 ne protège pas comme annoncé, et `usage.txt` n'est pas une preuve fiable. À corriger avant la publication ou à accepter explicitement.
 - **Lié à** : 103 (CA4), 054, ADR 008 § 5, `app/proguard-rules.pro`
 

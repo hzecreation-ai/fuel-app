@@ -1,6 +1,6 @@
 # Ticket 021 — Build signé et test fermé Play Store
 
-- **Statut** : en cours — partie technique en revue (branche `feature/021-release-kerozen`) ; actions de compte réservées au porteur
+- **Statut** : en cours — partie technique fusionnée dans develop (PR #136, 04/12/2026) ; publication Play Store mise de côté par le porteur (07/12/2026), actions de compte réservées au porteur — statut précédent : en cours — partie technique en revue (branche `feature/021-release-kerozen`) ; actions de compte réservées au porteur
 - **Taille** : M
 - **Dépendances** : 020 ; nom de l'appli et package définitifs (D4 : « Kerozen », `com.hze.kerozen`, porteur 04/12/2026)
 - **Réf.** : architecture §10 et §12 ; ENF-4, ENF-12, H3, Q3

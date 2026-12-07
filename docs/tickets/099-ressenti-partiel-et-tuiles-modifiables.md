@@ -1,6 +1,6 @@
 # Ticket 099 — Ressenti : enregistrer une réponse partielle, « non renseigné » à l'affichage, tuiles modifiables
 
-- **Statut** : fusionné dans develop (03/12/2026), recette à faire — statut précédent : revue + QA favorable (02/12/2026), recette PO à faire — demandé par le porteur (02/12/2026), essais sur le S25
+- **Statut** : terminé — recette PO acceptée avec réserves (04/12/2026, suites : 104 et 106), essais du porteur sans remarque (07/12/2026) — statut précédent : fusionné dans develop (03/12/2026), recette à faire
 - **Taille** : S
 - **Dépendances** : 034 (échelles du ressenti), 072 (écran « Séance terminée » et fiche refaits), 016 (historique)
 

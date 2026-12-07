@@ -1,6 +1,6 @@
 # Ticket 054 — Connexion à Intervals.icu gérée par l'appli (remplacer la saisie de la clé API)
 
-- **Statut** : **revue et QA favorables** (04/12/2026, voir « Revue et QA ») ; mis en revue le 04/12/2026 (développeur, branche `feature/054-oauth-intervals`) — développement fait avant le lot 0 (flux complet sur faux serveur, `client_id` lu dans la configuration de build) ; lot 0 (démarches du porteur, essai réel) et CA18 restent à faire ; CA16 relève du ticket 102. Voir « Réalisation ».
+- **Statut** : terminé — fusionné dans develop (PR #136, 04/12/2026) ; lot 0 : connexion réelle réussie sur le S25 (07/12/2026, PR #139) ; restent à observer : champs des séances, déconnexion, durée de vie du jeton ; visibilité à tous à demander à Intervals.icu — statut précédent : **revue et QA favorables** (04/12/2026, voir « Revue et QA ») ; mis en revue le 04/12/2026 (développeur, branche `feature/054-oauth-intervals`) — développement fait avant le lot 0 (flux complet sur faux serveur, `client_id` lu dans la configuration de build) ; lot 0 (démarches du porteur, essai réel) et CA18 restent à faire ; CA16 relève du ticket 102. Voir « Réalisation ».
 - **Taille** : **L** — lot 0 : S côté équipe, mais délai d'approbation par Intervals.icu non maîtrisé ; développement : M+ (flux PKCE, deux chemins de retour, coffre, Réglages, expiration, révocation, clé API en debug seulement, tests).
 - **Décision technique** : **ADR 008** (`docs/decisions/008-connexion-intervals-oauth.md`).
 - **Dépendances** :

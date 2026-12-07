@@ -1,6 +1,6 @@
 # BUG-101 — Google Sans Flex : l'espace fine des milliers (U+202F) se voit à peine (« 1 500 mL » lu « 1500 mL »)
 
-- **Statut** : fusionné dans develop (03/12/2026), recette à faire — statut précédent : revue + QA favorables (03/12/2026), sous réserve du contrôle sur S25 (CA8)
+- **Statut** : terminé — CA8 vérifié par le porteur sur le S25 (07/12/2026) — statut précédent : fusionné dans develop (03/12/2026), recette à faire
 - **Gravité** : mineure (aucune erreur de lecture du nombre : le séparateur décimal est la virgule ; c'est un défaut de lisibilité et de conformité au §1.3)
 - **Lié à** : `docs/design/024-j-specs.md` §1.3 (« Milliers : espace fine insécable »), tickets 058 à 060 (composant de chiffre), 063 (accueil)
 

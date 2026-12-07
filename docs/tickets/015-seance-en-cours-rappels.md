@@ -1,6 +1,6 @@
 # Ticket 015 — Séance en cours : rappels téléphone et relais montre/compteur
 
-- **Statut** : fusionné dans develop (PR #21, 29/11/2026) — essais du porteur sur appareil réel en attente (RAP-1 CA2 et CA5, RAP-2 CA1, ENF-8 ; protocole ci-dessous)
+- **Statut** : terminé — essais du porteur sur appareil réel faits, rien à signaler (07/12/2026) — statut précédent : fusionné dans develop (PR #21, 29/11/2026) — essais du porteur sur appareil réel en attente (RAP-1 CA2 et CA5, RAP-2 CA1, ENF-8 ; protocole ci-dessous)
 - **Taille** : L
 - **Dépendances** : 002 (variante retenue), 014
 - **Réf.** : ADR 003, architecture §8.3 et §9 ; ENF-7, ENF-8, ENF-10
