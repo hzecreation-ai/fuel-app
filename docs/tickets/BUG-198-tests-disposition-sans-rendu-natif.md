@@ -1,6 +1,6 @@
 # BUG-198 — Tests de disposition « à 200 % » sans rendu `NATIVE` : vérifications vides de sens
 
-- **Statut** : ouvert (07/12/2026, revue et QA de la vague 6, recensement demandé par le chef de projet) — non corrigé
+- **Statut** : en revue (07/12/2026, option B réalisée sur `fix/198-rendu-natif`, voir « Réalisation ») — ouvert le 07/12/2026 (revue et QA de la vague 6)
 - **Gravité** : mineure (tests seulement ; aucun défaut visible trouvé dans l'appli). Gêne : une régression de mise en page (texte coupé, liens qui ne s'empilent plus, valeur hors écran) passerait ces tests sans être vue.
 - **Lié à** : ticket 107 (constat du développeur, CA1), `docs/tests.md` § 1.2 (règle « Mesures de texte en rendu `NATIVE` ») et § 111
 
@@ -124,14 +124,14 @@ L'état de l'option B (une ligne dans `robolectric.properties`, tests rouges com
 - *Commit 2 — tests rendus significatifs* : points 2 à 4 de la proposition (CA5 de `ResultScreenTest` : alignement à droite et « dans l'écran » sur bornes non rognées ; `FuelingJScreenTest` CA5 : largeur de chaque jauge ≥ 300 dp ; `PlanProductsSettingTest` CA6 : vérifier le repli **par manque de place** `[1, 2, 5]` ; `HomeSessionsQaTest` et `LiveDueCardScreenTest` : rien à changer sinon la contre-épreuve).
 
 Critères d'acceptation :
-1. `robolectric.properties` contient `graphicsMode=NATIVE` et `qualifiers=w360dp-h780dp`, commentés (renvoi à BUG-198) ; aucune annotation `GraphicsMode.Mode.LEGACY` dans `app/src/test`.
-2. `./gradlew :app:testDebugUnitTest` vert sur **2 passes complètes** consécutives ; durée de la tâche de test ≤ référence + 10 % sur le même poste (référence ≈ 49-52 s), relevée comme dans les « Mesures du 07/12 ». `./gradlew test` (debug et release) vert.
-3. La fiche liste toute classe dont le résultat a changé avec le nouvel écran par défaut (dans un sens ou dans l'autre) et la cause ; aucun test n'est « réparé » en élargissant l'écran ou en retirant une vérification : la correction porte sur le banc (défilement, bornes non rognées, écran fixé explicitement quand le test l'exige).
-4. Les 17 tests (+ 1 fragile) du recensement vérifient réellement ce que leur nom annonce : pour chacun des 6 fichiers, **contre-épreuve** consignée (mutation temporaire : `maxLines = 1` / texte rogné pour les tests « entier » et « une ligne », ordre inversé pour BUG-117, valeur alignée à gauche pour CA5, jauges côte à côte forcées pour `FuelingJScreenTest` CA5, plafond de pastilles modifié pour CA6) ⇒ échec constaté, puis mutation retirée.
-5. Témoin `RenderingDefaultsTest` : vert ; **contre-épreuve** : ligne `graphicsMode` retirée ⇒ rouge (largeur), ligne `qualifiers` retirée ⇒ rouge (taille), puis remises.
-6. Garde-fou « pas de `LEGACY` » : exemples fautif et valide dans le test ; contre-épreuve : annotation `LEGACY` ajoutée à une classe ⇒ rouge.
-7. `docs/tests.md` § 1.2 réécrit selon le point 3 ci-dessus (par la QA).
-8. Aucun fichier de `app/src/main` modifié (le défaut de l'appli est traité par BUG-200).
+1. [x] `robolectric.properties` contient `graphicsMode=NATIVE` et `qualifiers=w360dp-h780dp`, commentés (renvoi à BUG-198) ; aucune annotation `GraphicsMode.Mode.LEGACY` dans `app/src/test`.
+2. [x] `./gradlew :app:testDebugUnitTest` vert sur **2 passes complètes** consécutives ; durée de la tâche de test ≤ référence + 10 % sur le même poste (référence ≈ 49-52 s), relevée comme dans les « Mesures du 07/12 ». `./gradlew test` (debug et release) vert.
+3. [x] La fiche liste toute classe dont le résultat a changé avec le nouvel écran par défaut (dans un sens ou dans l'autre) et la cause ; aucun test n'est « réparé » en élargissant l'écran ou en retirant une vérification : la correction porte sur le banc (défilement, bornes non rognées, écran fixé explicitement quand le test l'exige).
+4. [x] Les 17 tests (+ 1 fragile) du recensement vérifient réellement ce que leur nom annonce : pour chacun des 6 fichiers, **contre-épreuve** consignée (mutation temporaire : `maxLines = 1` / texte rogné pour les tests « entier » et « une ligne », ordre inversé pour BUG-117, valeur alignée à gauche pour CA5, jauges côte à côte forcées pour `FuelingJScreenTest` CA5, plafond de pastilles modifié pour CA6) ⇒ échec constaté, puis mutation retirée.
+5. [x] Témoin `RenderingDefaultsTest` : vert ; **contre-épreuve** : ligne `graphicsMode` retirée ⇒ rouge (largeur), ligne `qualifiers` retirée ⇒ rouge (taille), puis remises.
+6. [x] Garde-fou « pas de `LEGACY` » : exemples fautif et valide dans le test ; contre-épreuve : annotation `LEGACY` ajoutée à une classe ⇒ rouge.
+7. [x] `docs/tests.md` § 1.2 réécrit selon le point 3 ci-dessus (par la QA) — rédigé par le développeur avec la correction, à relire par la QA.
+8. [x] Aucun fichier de `app/src/main` modifié (le défaut de l'appli est traité par BUG-200).
 
 **Repli** si le passage complet avec `qualifiers` par défaut fait changer de résultat un grand nombre de classes sans rapport avec le recensement (au-delà d'une dizaine) : livrer `NATIVE` seul dans ce ticket (bancs fixés par `qualifiers` de classe pour `FuelingScreenTest` et `FuelingResetQaTest`), et ouvrir un ticket séparé pour l'écran par défaut. Décision du chef de projet sur le constat chiffré, sans repasser par l'architecte.
 
@@ -146,3 +146,44 @@ Pas d'ADR : changement de configuration des tests, consigné dans `tests.md` § 
 Dans `app/src/test/kotlin/app/fuel/testing/RealAppRuleGuardTest.kt`, objet `RealAppRules` : la regex `rule = Regex("""\bRealAppRule\s*\(""")` (ligne 135), utilisée par `testViolations` (ligne 147), se contente de la présence du constructeur. La remplacer par une regex qui exige l'annotation juste avant la déclaration, appliquée au code déjà débarrassé des commentaires et chaînes (`BackgroundScopeRules.codeOnly`), par exemple :
 `@get:Rule\s*\(\s*order\s*=\s*0\s*\)\s*(?:(?:private|internal|public)\s+)?val\s+\w+\s*(?::\s*RealAppRule\s*)?=\s*RealAppRule\s*\(`
 et signaler en plus chaque `RealAppRule(` qui n'est pas précédé de cette annotation (message : « RealAppRule sans @get:Rule(order = 0) »). Ajouter à `faulty samples are caught` l'exemple de BUG-199 (`private val realApp = RealAppRule()` sans annotation) et, à `valid samples are accepted`, une variante avec type explicite. Complément possible à l'exécution : `RealAppRule.apply` positionne un drapeau, et la fabrique `screenViewModelFactory` (ou `StrictFuelApplication`) échoue sous Robolectric si l'appli réelle crée un ViewModel sans règle active — à arbitrer par l'architecte (ADR 012).
+
+## Réalisation (07/12/2026, développeur)
+
+Branche locale `fix/198-rendu-natif` (base e3c5b96), deux commits comme le découpage de l'avis. Aucun fichier de `app/src/main` modifié. Détail des cas, des contre-épreuves et des mesures : `docs/tests.md` § 112 ; règles : § 1.2 réécrit.
+
+### Commit 1 — configuration et bancs
+- `app/src/test/resources/robolectric.properties` : `graphicsMode=NATIVE`, `qualifiers=w360dp-h780dp`, commentés. Recherche des `qualifiers = "+…"` : aucune ; deux valeurs partielles sans `+` (`"xxhdpi"`, `"notnight"`) remplacent le défaut comme avant.
+- **Classes dont le résultat a changé** (passage complet avec la seule configuration, 11 rouges) :
+  | Classe | Test(s) | Cause | Correction du banc |
+  |---|---|---|---|
+  | `SessionCarbsSoftCapAppTest` | texts are not cut at 200 percent | 5 blocs longs dans une `Column` sans défilement (« déborde en hauteur ») | `verticalScroll` comme à l'écran ; la vérification des textes est inchangée |
+  | `ResultScreenTest` | BUG-117 at 200 percent | bornes rognées vides pour le totem sous le pli | bornes non rognées (`layout()`), plus « non vides » |
+  | `ResultScreenTest` | CA6 save… link opens the detail | clic hors écran | `performScrollTo()` avant « Plus de détail » |
+  | `HistoryQaScreensTest` | dark mode list… 48 dp | puce « Période : Tout » au bout d'une rangée à défilement horizontal, zone de toucher rognée à 0 dp | chaque cible est amenée dans la zone visible (`performScrollTo`) puis mesurée ; seuil 48 dp inchangé |
+  | `AccessibilityAuditTest` | first launch screens… | case « J'ai lu… » sous le pli, clic hors écran | `performScrollTo()` |
+  | `ScheduleScreenJQaTest` (1), `ScheduleScreenJTest` (2), `ScheduleScreenTest` (1), `ProductStockScreenTest` (2) | tests qui ouvrent un dialogue à champ | piège connu (§ 59.1 / 66.1) : dialogue à champ jamais « au repos » sur 360 dp, délai de 60 s ; reproduit avec un `AlertDialog` Material 3 nu, sans code de l'appli ⇒ Robolectric | écran nommé `TestScreens.DIALOG_WITH_FIELD` (320 × 780 dp, l'ancienne largeur par défaut) sur ces 6 méthodes seulement |
+  - Repassés au vert grâce à l'écran par défaut (rouges dans l'étude en `NATIVE` seul) : `FuelingScreenTest` (6), `FuelingResetQaTest` (3), `NewSessionFlowTest` ; ce dernier reçoit quand même `performScrollTo()` avant « Glucides : étapes » (règle de l'avis).
+  - Aucune autre classe ne change ; 4 classes nouvelles en tout, sous le seuil de repli (une dizaine).
+- Témoin `testing/RenderingDefaultsTest` (sans `@GraphicsMode` ni écran) : phrase « Composer le ravito » > 60 dp ; écran 360 × 780 dp et contenu Compose large de 360 dp.
+- Garde-fou `testing/NoLegacyGraphicsGuardTest` : `Mode.LEGACY` (qualifié ou importé) et `@GraphicsMode(LEGACY)` interdits dans `app/src/test`, commentaires et chaînes ignorés, liste d'exceptions vide ; exemples fautifs (5) et valides.
+
+### Commit 2 — tests rendus significatifs
+- `ResultScreenTest` CA5 à 200 % : bornes non rognées ; pour « Durée » et « Indice d'intensité », valeur au bord droit du contenu de sa ligne (bord de la ligne − marge intérieure, ± 1 px), à droite de son libellé, valeur et libellé dans l'écran, bords droits égaux.
+- `FuelingJScreenTest` CA5 : **écart à l'avis** — la jauge « en ligne » de cet écran ne remplit pas la largeur (≈ 234 dp à 200 %, `Row` sans `fillMaxWidth`), le seuil « ≥ 300 dp » ferait échouer un écran conforme. Le test vérifie que chaque jauge est plus large que haute (la jauge compacte est une colonne de 100 dp de large) et que les trois sont l'une sous l'autre (positions non rognées).
+- `PlanProductsSettingTest` CA6 : chaque rangée cache plus de pastilles que le seul plafond de nombre (repli **faute de place** ; mesuré 1, 2, 5) ; pastilles dans leur rangée sur bornes non rognées.
+- `HomeSessionsQaTest`, `LiveDueCardScreenTest` : inchangés (significatifs en `NATIVE`), contre-épreuve seulement.
+- Contre-épreuves des 6 fichiers, du témoin et du garde-fou : `tests.md` § 112 (toutes rouges, puis mutation retirée). En plus : la mutation de `HomeSessionsQaTest` rejouée en `LEGACY` laisse les 10 tests verts, preuve qu'ils étaient vides avant.
+
+### Mesures
+- `./gradlew :app:testDebugUnitTest --rerun --profile`, 2 passes : 2 257 tests (163 ignorés), 0 échec ; tâche de test 53,2 s et 56,7 s (référence de l'étude 49–52 s : dans + 10 % de la référence haute, au-dessus de la basse ; conditions non isolées). À remesurer par la QA sur poste calme.
+- `./gradlew spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` : vert (data 190 dont 1 ignoré, engine 494, network 143).
+- `INTERVALS_CLIENT_ID=fake-qa198 ./gradlew test` : vert. Dans ce projet, `test` ne lance que les variantes debug (aucune tâche `testReleaseUnitTest`, `--dry-run` vérifié) : la partie « release » du CA2 est sans objet.
+
+### Défauts de l'appli
+Aucun trouvé (hors BUG-200, non traité ici).
+
+### Comment tester
+1. `./gradlew :app:testDebugUnitTest --rerun` : vert.
+2. Retirer `graphicsMode=NATIVE` de `robolectric.properties` ⇒ `RenderingDefaultsTest` rouge ; retirer `qualifiers=…` ⇒ rouge ; remettre.
+3. Ajouter `@GraphicsMode(GraphicsMode.Mode.LEGACY)` sur une classe de test ⇒ `NoLegacyGraphicsGuardTest` rouge.
+4. Rejouer une mutation du § 112 (ex. `fittingCount` qui ignore la largeur) ⇒ le test visé est rouge.

@@ -37,6 +37,7 @@ import app.fuel.engine.StepId
 import app.fuel.engine.WarningCode
 import app.fuel.ui.components.FloatingBottomActionTags
 import app.fuel.ui.components.NutrientKit
+import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.FuelTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -329,15 +330,30 @@ class ResultScreenTest {
     fun `CA5 detail values are right aligned and stay on screen at 200 percent`() {
         val calc = calculation()
         show(fontScale = 2f) { DetailContent(calc, onBack = {}) }
-        val rootWidth = bounds(composeRule.onRoot()).width
-        val label = composeRule.onAllNodes(hasText(text(StepId.DURATION.labelRes())), useUnmergedTree = true)[0]
-        // La durée figure dans les sections glucides et eau : la première suffit.
-        val value = composeRule.onAllNodes(
-            hasText(SessionFormat.duration(RuntimeEnvironment.getApplication().resources, 150.0)),
-            useUnmergedTree = true
-        )[0]
-        assertTrue(bounds(value).right <= rootWidth)
-        assertTrue(bounds(label).right <= rootWidth)
+        val rootWidth = layout(composeRule.onRoot()).width
+        val padding = with(composeRule.density) { FuelDimens.blockPadding.toPx() }
+        // BUG-198 : positions non rognées (les lignes sont sous le pli à 200 %) ; la valeur est au bord droit du
+        // contenu de sa ligne (marge intérieure du kit), à droite de son libellé, et tout reste dans l'écran.
+        val resources = RuntimeEnvironment.getApplication().resources
+        val rights = listOf(StepId.DURATION, StepId.INTENSITY_INDEX).map { id ->
+            val step = calc.carbs.steps.first { it.id == id }
+            val labelText = text(id.labelRes())
+            val valueText = SessionFormat.step(resources, step)
+            // La durée figure dans les sections glucides et eau : la première suffit.
+            val row = layout(composeRule.onAllNodes(hasText(labelText) and hasText(valueText))[0])
+            val label = layout(composeRule.onAllNodes(hasText(labelText), useUnmergedTree = true)[0])
+            val value = layout(composeRule.onAllNodes(hasText(valueText), useUnmergedTree = true)[0])
+            assertTrue("$id : valeur vide", value.width > 0f)
+            assertTrue(
+                "$id : valeur hors écran ($value, écran $rootWidth)",
+                value.left >= 0f && value.right <= rootWidth
+            )
+            assertTrue("$id : libellé hors écran ($label)", label.left >= 0f && label.right <= rootWidth)
+            assertEquals("$id : valeur non alignée à droite ($value, ligne $row)", row.right - padding, value.right, 1f)
+            assertTrue("$id : valeur sur le libellé ($label / $value)", label.right <= value.left)
+            value.right
+        }
+        assertEquals(rights[0], rights[1], 1f)
     }
 
     @Test
