@@ -1,6 +1,6 @@
 # Ticket 083 — Catalogue des sports (préalable à tout nouveau sport)
 
-- **Statut** : fusionné dans develop (03/12/2026), recette à faire — statut précédent : revue + QA favorable (03/12/2026), recette PO à faire — issu de la revue de conception (02/12/2026)
+- **Statut** : terminé — recette PO acceptée avec réserves (04/12/2026), essais du porteur sans remarque (07/12/2026) — statut précédent : fusionné dans develop (03/12/2026), recette à faire
 - **Taille** : M (2 à 3 jours)
 - **Priorité** : 2 (après les correctifs rapides 086 à 089)
 - **Dépendances** : 086 (profil de sudation unique), idéalement 087

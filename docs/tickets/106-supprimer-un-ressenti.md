@@ -1,6 +1,6 @@
 # Ticket 106 — Supprimer un ressenti enregistré
 
-- **Statut** : en revue — décision du porteur (04/12/2026), suite de la revue du 104
+- **Statut** : terminé — fusionné dans develop (PR #137, 04/12/2026), essai du porteur sur le S25 sans remarque — statut précédent : en revue — décision du porteur (04/12/2026), suite de la revue du 104
 - **Taille** : S
 - **Dépendances** : 099 (ressenti partiel), 104 (toucher la réponse choisie l'efface)
 

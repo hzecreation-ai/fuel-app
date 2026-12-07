@@ -1,6 +1,6 @@
 # BUG-194 — `PrecalculationAfterDeleteTest` échoue de façon aléatoire en CI
 
-- **Statut** : revue + QA favorables (04/12/2026)
+- **Statut** : corrigé — fusionné dans develop (PR #136, 04/12/2026) — statut précédent : revue + QA favorables (04/12/2026)
 - **Gravité** : mineure (test seulement), mais bloque des PR au hasard
 - **Constaté** : CI de la PR #135 (ticket 101) : échec une fois, vert à la relance sans changement ; déjà vu plus tôt selon le chef de projet.
 

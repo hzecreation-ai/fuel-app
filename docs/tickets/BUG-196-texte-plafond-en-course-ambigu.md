@@ -1,6 +1,6 @@
 # BUG-196 — « plafond conseillé en course » se lit « en compétition »
 
-- **Statut** : en revue — proposition du PO (recette du 083), texte validé par le porteur (04/12/2026)
+- **Statut** : corrigé — fusionné dans develop (PR #137, 04/12/2026) — statut précédent : en revue — proposition du PO (recette du 083), texte validé par le porteur (04/12/2026)
 - **Gravité** : mineure (texte)
 
 ## Constat

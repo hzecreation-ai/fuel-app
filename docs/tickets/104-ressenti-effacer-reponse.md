@@ -1,6 +1,6 @@
 # Ticket 104 — Ressenti : toucher la réponse choisie l'efface
 
-- **Statut** : revue + QA favorables (04/12/2026) — décision du porteur (04/12/2026), suite de la recette PO du 099
+- **Statut** : terminé — fusionné dans develop (PR #136, 04/12/2026), essai du porteur sur le S25 sans remarque — statut précédent : revue + QA favorables (04/12/2026) — décision du porteur (04/12/2026), suite de la recette PO du 099
 - **Taille** : XS
 - **Dépendances** : 099 (ressenti partiel)
 

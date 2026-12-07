@@ -1,6 +1,6 @@
 # Ticket 103 — Activer R8 (réduction du code) sur la version publiée
 
-- **Statut** : revue et QA faites (04/12/2026), reste CA6 (porteur) et BUG-195 — décision du porteur (04/12/2026), préalable au test fermé (ticket 021)
+- **Statut** : terminé — fusionné dans develop (PR #136, 04/12/2026) ; CA6 : version release essayée par le porteur sur le S25 sans plantage (04/12/2026) ; BUG-195 corrigé (PR #137) — statut précédent : revue et QA faites (04/12/2026), reste CA6 (porteur) et BUG-195 — décision du porteur (04/12/2026), préalable au test fermé (ticket 021)
 - **Taille** : S à M
 - **Priorité** : 1 (avant la publication)
 - **Dépendances** : 021 (build release signé, `release.yml`), 054 (clé API désactivée en release)
