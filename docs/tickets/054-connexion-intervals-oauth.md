@@ -44,7 +44,7 @@ Comptes et identifiants gérés par le porteur seul (CLAUDE.md). Rien n'est envo
 ## Critères d'acceptation (retenus le 04/12/2026, remplacent les critères proposés plus bas)
 
 **Lot 0 — démarches et essai (porteur + architecte)**
-- [ ] L0-1 : appli Intervals.icu « Kerozen » approuvée, en client public avec « Require PKCE », adresses de retour déclarées ; `client_id` présent dans `local.properties` du porteur ; aucun identifiant ni secret dans le dépôt ou les tickets.
+- [x] L0-1 : appli Intervals.icu « Kerozen » approuvée, en client public avec « Require PKCE », adresses de retour déclarées ; `client_id` présent dans `local.properties` du porteur ; aucun identifiant ni secret dans le dépôt ou les tickets. — fait : approuvée (07/12/2026), adresses de retour corrigées le 07/12, connexion réelle réussie sur le S25 (voir ADR 008, « Résultats du lot 0 »).
 - [ ] L0-2 : les six points de l'essai réel sont notés dans l'ADR 008 (« Résultats du lot 0 »), et l'ADR est mis à jour si un résultat change une décision (adresse de retour, paramètres, droits, reconnexion).
 - [ ] L0-3 : demande de visibilité à tous envoyée (date notée ici) ; réponse notée.
 
