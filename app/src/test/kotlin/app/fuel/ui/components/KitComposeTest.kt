@@ -3,6 +3,7 @@ package app.fuel.ui.components
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.core.SnapSpec
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Surface
@@ -12,9 +13,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -25,6 +28,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -32,11 +36,14 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import app.fuel.R
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.FuelShapes
 import app.fuel.ui.theme.FuelTheme
+import app.fuel.ui.theme.LocalFuelPalette
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -45,6 +52,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /**
  * Ticket 058 : sémantique et cibles du kit J (CA2, CA4, CA6, CA7), sur un écran de 360 dp, police à 100 %.
@@ -212,6 +220,110 @@ class KitComposeTest {
         // Sans action : pas de lien.
         show { SectionHeader("Ressenti", actionLabel = "Modifier") }
         assertEquals(0, composeRule.onAllNodes(hasClickAction()).fetchSemanticsNodes().size)
+    }
+
+    /**
+     * Couleur du texte d'un lien d'en-tête (nœud non fusionné du texte). Les tests des liens tournent en rendu
+     * `NATIVE` : vraies largeurs de texte (le mode par défaut de Robolectric les mesure presque nulles).
+     */
+    private fun linkColor(label: String): Color {
+        val results = mutableListOf<TextLayoutResult>()
+        composeRule.onNode(hasText(label), useUnmergedTree = true).fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
+        return results.single().layoutInput.style.color
+    }
+
+    /** Ticket 107 (CA2) : action corail seule (sans « Modifier »), bouton ≥ 48 dp sur la ligne du titre, à droite. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `section header danger action alone is a coral 48 dp button`() {
+        var deletes = 0
+        var error = Color.Unspecified
+        show {
+            error = LocalFuelPalette.current.error
+            SectionHeader("Ressenti", dangerActionLabel = "Supprimer le ressenti", onDangerAction = { deletes++ })
+        }
+        val targets = composeRule.onAllNodes(hasClickAction()).fetchSemanticsNodes()
+        assertEquals(1, targets.size)
+        val danger = composeRule.onNode(hasText("Supprimer le ressenti") and isButton)
+        danger.performClick()
+        assertEquals(1, deletes)
+        assertTargetsAtLeast48dp()
+        assertEquals("corail (BUG-163)", error, linkColor("Supprimer le ressenti"))
+        val title = composeRule.onNode(isHeading() and hasText("Ressenti")).getBoundsInRoot()
+        val link = danger.getBoundsInRoot()
+        assertTrue("à droite du titre", title.right <= link.left)
+        assertEquals("groupé à droite", 360f, link.right.value, 1f)
+    }
+
+    /** Ticket 107 (CA2) : les deux actions, corail puis « Modifier », chacune bouton ≥ 48 dp avec son libellé. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `section header danger action sits left of the link, both 48 dp buttons`() {
+        var deletes = 0
+        var edits = 0
+        var error = Color.Unspecified
+        var accent = Color.Unspecified
+        show {
+            error = LocalFuelPalette.current.error
+            accent = LocalFuelPalette.current.accentText
+            SectionHeader(
+                "Ressenti",
+                actionLabel = "Modifier",
+                actionDescription = "Modifier le ressenti",
+                onAction = { edits++ },
+                dangerActionLabel = "Supprimer le ressenti",
+                onDangerAction = { deletes++ }
+            )
+        }
+        assertEquals(2, composeRule.onAllNodes(hasClickAction()).fetchSemanticsNodes().size)
+        val danger = composeRule.onNode(hasText("Supprimer le ressenti") and isButton)
+        val edit = composeRule.onNode(hasContentDescription("Modifier le ressenti") and isButton)
+        val d = danger.getBoundsInRoot()
+        val e = edit.getBoundsInRoot()
+        assertTrue("corail à gauche de « Modifier »", d.right <= e.left)
+        assertEquals("même ligne", d.top.value, e.top.value, 1f)
+        assertEquals("groupés à droite", 360f, e.right.value, 1f)
+        danger.performClick()
+        assertEquals(1 to 0, deletes to edits)
+        edit.performClick()
+        assertEquals(1 to 1, deletes to edits)
+        assertTargetsAtLeast48dp()
+        assertEquals(error, linkColor("Supprimer le ressenti"))
+        assertEquals(accent, linkColor("Modifier"))
+    }
+
+    /**
+     * Ticket 107 (CA2) : sans action corail complète (libellé et action), l'en-tête est rendu comme avant le 106 :
+     * mêmes positions du titre, du lien et de l'en-tête, un seul lien.
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `section header without a danger action keeps its former layout`() {
+        fun boundsOf(content: @Composable () -> Unit): List<DpRect> {
+            show { Box(Modifier.testTag("header")) { content() } }
+            assertEquals(1, composeRule.onAllNodes(hasClickAction()).fetchSemanticsNodes().size)
+            return listOf(
+                composeRule.onNodeWithTag("header").getBoundsInRoot(),
+                composeRule.onNode(isHeading() and hasText("Ressenti")).getBoundsInRoot(),
+                composeRule.onNode(hasText("Modifier") and isButton).getBoundsInRoot()
+            )
+        }
+        val before = boundsOf { SectionHeader("Ressenti", actionLabel = "Modifier", onAction = {}) }
+        assertEquals("lien sur la ligne du titre, à droite", 360f, before[2].right.value, 1f)
+        assertEquals(
+            before,
+            boundsOf {
+                SectionHeader("Ressenti", actionLabel = "Modifier", onAction = {}, onDangerAction = {})
+            }
+        )
+        assertEquals(
+            before,
+            boundsOf {
+                SectionHeader("Ressenti", actionLabel = "Modifier", onAction = {}, dangerActionLabel = "Supprimer")
+            }
+        )
+        assertEquals(0, composeRule.onAllNodes(hasText("Supprimer")).fetchSemanticsNodes().size)
     }
 
     @Test
