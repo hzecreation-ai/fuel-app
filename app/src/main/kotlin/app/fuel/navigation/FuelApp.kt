@@ -16,8 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -46,7 +44,7 @@ fun FuelApp(appViewModel: AppViewModel = viewModel(factory = appViewModelFactory
         gate = gate,
         onboarding = {
             val onboarding: OnboardingViewModel = viewModel(
-                factory = viewModelFactory { initializer { OnboardingViewModel(container.data.profileRepository) } }
+                factory = screenViewModelFactory(container) { OnboardingViewModel(container.data.profileRepository) }
             )
             OnboardingRoute(onboarding)
         }
@@ -54,9 +52,8 @@ fun FuelApp(appViewModel: AppViewModel = viewModel(factory = appViewModelFactory
 }
 
 /** Seule fabrique d'[AppViewModel] (ticket 092) : `MainActivity` et [FuelApp] obtiennent la même instance. */
-internal fun appViewModelFactory(container: AppContainer) = viewModelFactory {
-    initializer { AppViewModel(container.data.profileRepository) }
-}
+internal fun appViewModelFactory(container: AppContainer) =
+    screenViewModelFactory(container) { AppViewModel(container.data.profileRepository) }
 
 /** Aiguillage sans état (testable) : rien pendant `LOADING` (couvert par l'écran de démarrage). */
 @Composable

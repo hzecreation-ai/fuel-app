@@ -26,6 +26,12 @@ Historique : création le 25/11/2026 (QA ticket 003) ; § 3 moteur course/trail 
 - **Familles de cas par fonctionnalité** : nominal, référence, limites (valeurs minimales / maximales acceptées, très courtes et très longues sorties, chaleur extrême…), invalides (zéro, négatif, NaN, infini, hors plage ⇒ erreur typée), propriétés (plafond, monotonie), cohérence entre deux chemins de calcul équivalents, reproductibilité.
 - **Un bug ⇒ un test** qui le reproduit, laissé `@Disabled("BUG-NNN : …")` tant que le code n'est pas corrigé (le build reste vert pour l'équipe), et un ticket `docs/tickets/BUG-NNN-titre.md`. Le développeur réactive le test avec la correction.
 - **Pas de réseau en test unitaire** ; fixtures anonymisées uniquement.
+- **Coroutines arrêtées avant la fin du test** (BUG-036, BUG-197, [ADR 012](decisions/012-fabrique-viewmodels-et-tests-appli-reelle.md)) :
+  - tout test qui compose **l'appli réelle** (`MainScaffold()`, `FuelApp()`, `FuelRoot(…)` ou un graphe de `navigation/`) pose `@get:Rule(order = 0) val realApp = RealAppRule(…)` (avec le répartiteur de test s'il faut un faux `Main`), la règle Compose en `order = 1`, et n'utilise ni `MainDispatcherRule` ni `ViewModelTracker` : `realApp.track(…)` pour un ViewModel créé à la main, `realApp.closeAfterStop { … }` pour une base en mémoire ;
+  - tout ViewModel de production passe par `screenViewModelFactory` (`navigation/ScreenViewModels.kt`) ;
+  - hors appli réelle, la règle de BUG-036 reste valable : ViewModel créé à la main ⇒ `ViewModelTracker.track`, `stopAll()` avant de fermer la base ;
+  - garde-fous : `RealAppRuleGuardTest` (sources) et contrôle d'ordre de la règle (exécution).
+- **Mesures de texte en rendu `NATIVE`** (ticket 107, BUG-198) : en mode graphique par défaut de Robolectric le texte est mesuré quasi sans largeur ; tout test qui vérifie une disposition dépendant de la largeur du texte (empilement « à 200 % », texte coupé, ellipse, nombre de lignes) porte `@GraphicsMode(GraphicsMode.Mode.NATIVE)`. Les bascules par seuil de police (`stacks(fontScale)`…) n'en dépendent pas.
 - Identifiants de cas : `V-xNN` pour le moteur vélo (x = R référence, N nominal, L limites, I invalides, P plafond, M monotonie, J joules, D détail, RP reproductibilité) et `C-xNN` pour le moteur course/trail (§ 3), `H-xNN` pour l'hydratation (§ 5) ; repris dans le KDoc du test.
 
 ### 1.3 Commandes
@@ -3920,3 +3926,56 @@ Décisions du porteur appliquées pendant la revue (04/12/2026) : boîte à titr
 
 ### 109.2 Passages complets et instabilité (BUG-197)
 - `./gradlew :app:testDebugUnitTest --rerun` × 9 de suite sur `integration/vague5` (2227 tests) : 9/9 vertes ; `OnboardingFlowTest` (« Dispatchers.Main is used concurrently with setting it », vu 2 fois par le développeur du 106) non reproduit, ni en 8 exécutions ciblées. Fiche BUG-197 ouverte avec le diagnostic (non corrigé).
+
+## 110. Fabrique unique des ViewModels et `RealAppRule` (BUG-197, ADR 012) — revue et QA
+
+Branche locale `integration/vague6` (f65b261), worktree de QA. Revue et QA en une passe (07/12/2026).
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-197-1 | CA1 : 19 fabriques migrées, mêmes ViewModels, mêmes dépendances, mêmes clés, même portée | lecture du diff ligne à ligne (`FuelApp` 2, `StartSession` 1, `HomeGraph` 2, `HistoryGraph` 4, `ProductsGraph` 2, `SettingsGraph` 3, `SessionGraph` 2, `FuelingGraph` 2, `LiveGraph` 1) ; `grep` de `viewModel(`, `by viewModels`, `viewModelFactory`, `initializer`, `ViewModelProvider` dans `app/src/main` | OK : arguments identiques (commentaires compris), `createSavedStateHandle()` toujours sur les `CreationExtras` de l'entrée, type réifié inchangé ⇒ même clé de `ViewModelStore` ; `MainActivity` passe par `appViewModelFactory` ; aucune autre fabrique |
+| Q-197-2 | CA1 : crochet sans effet en production | lecture `AppContainer`, `ScreenViewModels.kt` ; lint | OK : `{}` par défaut, aucune référence gardée ; `@set:VisibleForTesting` (écart 1) ; lint sans alerte sur les fichiers modifiés |
+| Q-197-3 | CA2 : ordre arrêt → `resetMain` | contre-épreuve temporaire : `resetMain` déplacé avant `stopAll` | OK : `RealAppRuleTest` cas 2 et 3 échouent (« expected not same » : reprise sur le fil principal après `resetMain`) ; le cas 7 (200 tours) ne le voit pas, il ne vérifie pas le fil de reprise (remarque) |
+| Q-197-4 | CA2 : pas d'attente réelle | `TestClockGuardTest`, lecture de `RealAppRule` / `ViewModelTracker` | OK : attente par `awaitCondition` seulement ; `System.nanoTime` (permis) dans le cas 6 pour mesurer le délai |
+| Q-197-5 | CA4 : garde-fou de source, exemples fautifs réels | temporaire : `RealAppRule` retirée de `FuelAppTest` ; `viewModelFactory { }` ajouté dans `StartSession.kt` | OK : deux échecs nommant fichier et ligne (`FuelAppTest.kt:50 : FuelApp( sans RealAppRule`, `StartSession.kt:175 : viewModelFactory { hors de ScreenViewModels.kt`) |
+| Q-197-6 | Contrôle d'ordre à l'exécution | temporaire : `TabStackQaTest` avec `RealAppRule` en `order = 9`, Compose en `order = 0` | OK : 6/6 échouent avec « RealAppRule doit englober la règle Compose (order plus petit) ; activité(s) encore vivante(s) à l'arrêt : ComponentActivity » (écart 2 utile : sans le moniteur d'androidx.test, l'activité créée avant la règle ne serait pas vue) |
+| Q-197-7 | Garde-fou : règle instanciée sans `@get:Rule` | temporaire : `QaProbeGuardTest` (`private val realApp = RealAppRule()` + `MainScaffold()`) | **KO** : garde-fou vert, test vert sans protection ⇒ **BUG-199** (mineur) |
+| Q-197-8 | CA3 : 16 classes migrées, en-têtes seulement | diff des 16 fichiers ; `grep` de `MainDispatcherRule(` / `ViewModelTracker(` | OK ; `OnboardingFlowTest` : `RealAppRule(UnconfinedTestDispatcher())` + `realApp.track` ; `ThemeColorsCaptureTest` : `closeAfterStop(database::close)` (écart 3) |
+| Q-197-9 | Classes de captures migrées | `FUEL_CAPTURES_DIR` posé, `ThemeColorsCaptureTest` + `NavigationShellCaptureTest` | OK : 7/7, 34 images |
+| Q-197-10 | CA5 : témoins | `RealAppRuleTest` (8 tests dont les 7 cas) | OK, ~7 s |
+| Q-197-11 | ADR 011 / dépendances de paquets | `ScreenViewModels.kt` dans `navigation/` (racine de composition) ; `PackageDependencyGuardTest` | OK |
+| Q-197-12 | CA6 : passes complètes `:app:testDebugUnitTest --rerun` | voir tableau ci-dessous ; recherche de « concurrently », `UncaughtExceptionsBeforeTest`, « Exception in thread », « already-closed », `<failure`, `<error` dans les XML | OK : 5/5 vertes, aucune trace |
+| Q-197-13 | CA7, CA9 | vérification finale (ci-dessous) ; `grep @Ignore` sur le diff | OK |
+| Q-197-14 | CA8 : règle dans la stratégie de test | § 1.2 « Coroutines arrêtées avant la fin du test » | Fait par la QA |
+| Q-197-15 | ADR 012 à jour des écarts | section « Mise en œuvre » ajoutée | Fait par la QA |
+
+| Passe | Conditions | Tests (ignorés) | Échecs / erreurs | Traces | Durée |
+|---|---|---|---|---|---|
+| 1, 2 | machine seule | 2251 (163) | 0 / 0 | aucune | 56 s, 54 s |
+| 3, 4 | sous charge : 22 fils de calcul occupés en continu (24 cœurs logiques) | 2251 (163) | 0 / 0 | aucune | 82 s, 80 s |
+| 5 | vérification finale (`--rerun-tasks`, avec le test ajouté au § 111) | 2252 (163) | 0 / 0 | aucune | — |
+
+### 110.1 Remarques (sans correction)
+- Les enfants d'`appScope` sont relevés **une fois**, au début de l'arrêt : une coroutine lancée dans `appScope` pendant l'arrêt (par un `finally` de ViewModel) ne serait pas attendue. Aucun cas dans le code actuel ; risque résiduel à garder en tête.
+- `ThemeColorsCaptureTest` : `resetProductionProfile()` (captures seulement) tourne maintenant dans `@After`, donc **avant** l'arrêt des ViewModels ; sans effet constaté (7/7).
+- `app/src/androidTest` hors du garde-fou (aucun test instrumenté n'y compose l'appli réelle).
+
+## 111. Renforts du lien « Supprimer le ressenti » (107) — revue et QA
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-107-1 | CA1 : disposition annoncée (« Supprimer le ressenti » au-dessus de « Modifier », alignés à gauche) | contre-épreuve temporaire : ordre des deux liens inversé dans `SectionHeader` | OK : le test « at 200 percent… » échoue (« au-dessus »), ainsi que le test à 100 % et `KitComposeTest` (« corail à gauche ») |
+| Q-107-2 | CA1 : le test dépend bien du rendu `NATIVE` | temporaire : `@GraphicsMode(NATIVE)` retiré de la méthode | OK : échec (« au-dessus ») : en `LEGACY` les liens restent côte à côte |
+| Q-107-3 | CA1 : texte coupé détecté | temporaire : `maxLines = 1`, ellipse et largeur max 96 dp sur le texte de `HeaderLink`, assertion de disposition neutralisée | OK : échec « « Supprimer le ressenti » sans ellipse » ; sans neutralisation, l'assertion de disposition échoue d'abord |
+| Q-107-4 | CA2 : `KitComposeTest`, 3 tests (`NATIVE`) | exécution ; lecture | OK. Sans `NATIVE` ils passent aussi : leurs assertions (ordre, rôle, ≥ 48 dp, couleurs, positions identiques) ne dépendent pas de la largeur du texte |
+| Q-107-5 | CA3 : boîte oubliée quand le ressenti disparaît | temporaire : `LaunchedEffect` vidé | OK : « the confirmation is forgotten… » échoue (« la boîte ne se rouvre pas ») |
+| Q-107-6 | CA3 sans casser le CA5 du 106 (mort du processus) | lecture : `SessionRecordUi()` part de `loading = true`, `stateIn` initial identique ; contre-épreuve avec la clé de la fiche (`record?.feedback == null`) | OK : avec la clé naïve, « survives the record reloading » échoue ; correctif livré vert |
+| Q-107-7 | Mort du processus puis rechargement réel de la fiche | **ajouté** : `FeedbackDeleteRecordTest` « after process death the record reloads and the restored confirmation stays » (`StateRestorationTester`, fiche restaurée en chargement puis même séance) | OK ; échoue avec la clé naïve (vérifié) : seul test qui couvre restauration **et** chargement ensemble |
+| Q-107-8 | CA4 : rien de visible, suite complète | passages complets du § 110 | OK |
+| Q-107-9 | Autres tests « à 200 % » sans `NATIVE` | recensement (point de revue du développeur, demande du chef de projet) | 17 tests concernés (+ 1 fragile) ⇒ **BUG-198** ; règle ajoutée au § 1.2 |
+
+### 111.1 Vérification finale (vague 6)
+`./gradlew spotlessApply` puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` : vert (app 2252 dont 163 ignorés, data 190, engine 494, network 143) ; `INTERVALS_CLIENT_ID=fake-qa6 ./gradlew :app:assembleRelease` : vert.
+
+### 111.2 Non vérifié
+- Téléphone (rendu réel, police 200 %) : captures et Robolectric seulement.

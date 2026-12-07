@@ -30,6 +30,7 @@ import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.repository.PlannedItem
 import app.fuel.testing.LiveFixtures
+import app.fuel.testing.RealAppRule
 import app.fuel.testing.resetProductionProfile
 import app.fuel.testing.useClock
 import app.fuel.testing.waitFor
@@ -58,7 +59,10 @@ import org.robolectric.shadows.ShadowAlarmManager
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w360dp-h640dp")
 class NavigationShellTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val realApp = RealAppRule()
+
+    @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val app get() = RuntimeEnvironment.getApplication() as FuelApplication

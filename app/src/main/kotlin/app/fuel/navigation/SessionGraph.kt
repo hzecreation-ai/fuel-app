@@ -6,8 +6,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
@@ -58,25 +56,23 @@ internal fun NavGraphBuilder.sessionGraph(navController: NavHostController) {
             )
         }
         val viewModel: NewSessionViewModel = viewModel(
-            factory = viewModelFactory {
-                initializer {
-                    NewSessionViewModel(
-                        profileRepository = container.data.profileRepository,
-                        sessionRepository = container.data.sessionRepository,
-                        clock = container.clock,
-                        // Saisie et étape conservées si le système tue le processus (R4).
-                        savedState = createSavedStateHandle(),
-                        // Ticket 011 : bouton « Récupérer la météo ».
-                        weatherProvider = container.weatherProvider,
-                        locationProvider = container.locationProvider,
-                        // Ticket 018 : « Choisir une séance Intervals.icu », liste partagée avec l'accueil
-                        // (même cache mémoire, ticket 036).
-                        upcomingWorkouts = container.upcomingWorkouts,
-                        prefill = prefill,
-                        intervalsWorkout = intervalsWorkout,
-                        precalculator = container.sessionPrecalculator
-                    )
-                }
+            factory = screenViewModelFactory(container) {
+                NewSessionViewModel(
+                    profileRepository = container.data.profileRepository,
+                    sessionRepository = container.data.sessionRepository,
+                    clock = container.clock,
+                    // Saisie et étape conservées si le système tue le processus (R4).
+                    savedState = createSavedStateHandle(),
+                    // Ticket 011 : bouton « Récupérer la météo ».
+                    weatherProvider = container.weatherProvider,
+                    locationProvider = container.locationProvider,
+                    // Ticket 018 : « Choisir une séance Intervals.icu », liste partagée avec l'accueil
+                    // (même cache mémoire, ticket 036).
+                    upcomingWorkouts = container.upcomingWorkouts,
+                    prefill = prefill,
+                    intervalsWorkout = intervalsWorkout,
+                    precalculator = container.sessionPrecalculator
+                )
             }
         )
         NewSessionRoute(
@@ -100,22 +96,20 @@ internal fun NavGraphBuilder.sessionGraph(navController: NavHostController) {
         val container = appContainer()
         val sessionId = entry.toRoute<Routes.EditSession>().sessionId
         val viewModel: NewSessionViewModel = viewModel(
-            factory = viewModelFactory {
-                initializer {
-                    NewSessionViewModel(
-                        profileRepository = container.data.profileRepository,
-                        sessionRepository = container.data.sessionRepository,
-                        clock = container.clock,
-                        // Saisie et étape conservées si le système tue le processus (R4).
-                        savedState = createSavedStateHandle(),
-                        weatherProvider = container.weatherProvider,
-                        locationProvider = container.locationProvider,
-                        upcomingWorkouts = container.upcomingWorkouts,
-                        precalculator = container.sessionPrecalculator,
-                        // Ticket 023 : séance enregistrée à modifier (pas de choix Intervals.icu ici).
-                        editSessionId = sessionId
-                    )
-                }
+            factory = screenViewModelFactory(container) {
+                NewSessionViewModel(
+                    profileRepository = container.data.profileRepository,
+                    sessionRepository = container.data.sessionRepository,
+                    clock = container.clock,
+                    // Saisie et étape conservées si le système tue le processus (R4).
+                    savedState = createSavedStateHandle(),
+                    weatherProvider = container.weatherProvider,
+                    locationProvider = container.locationProvider,
+                    upcomingWorkouts = container.upcomingWorkouts,
+                    precalculator = container.sessionPrecalculator,
+                    // Ticket 023 : séance enregistrée à modifier (pas de choix Intervals.icu ici).
+                    editSessionId = sessionId
+                )
             }
         )
         val context = LocalContext.current

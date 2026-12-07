@@ -18,6 +18,7 @@ import app.fuel.data.model.SessionStatus
 import app.fuel.data.repository.PlannedItem
 import app.fuel.navigation.MainScaffold
 import app.fuel.testing.LiveFixtures
+import app.fuel.testing.RealAppRule
 import app.fuel.testing.useClock
 import app.fuel.testing.waitFor
 import app.fuel.testing.waitForText
@@ -45,7 +46,10 @@ import org.robolectric.shadows.ShadowAlarmManager
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp")
 class LiveReadyQaTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val realApp = RealAppRule()
+
+    @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val app get() = RuntimeEnvironment.getApplication() as FuelApplication

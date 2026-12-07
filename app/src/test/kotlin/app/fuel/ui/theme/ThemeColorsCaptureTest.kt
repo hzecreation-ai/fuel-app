@@ -27,7 +27,7 @@ import app.fuel.feature.session.NewSessionRoute
 import app.fuel.feature.session.NewSessionViewModel
 import app.fuel.navigation.MainScaffold
 import app.fuel.testing.LiveFixtures
-import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.RealAppRule
 import app.fuel.testing.inMemoryProfileRepository
 import app.fuel.testing.newSessionViewModel
 import app.fuel.testing.resetProductionProfile
@@ -62,13 +62,14 @@ import org.robolectric.shadows.ShadowAlarmManager
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi")
 class ThemeColorsCaptureTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val realApp = RealAppRule()
+
+    @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val outDir: String? = System.getenv("FUEL_CAPTURES_DIR")
     private val app get() = RuntimeEnvironment.getApplication() as FuelApplication
-    private val viewModels = ViewModelTracker()
-    private var db: FuelDatabase? = null
 
     private fun text(id: Int, vararg args: Any) = RuntimeEnvironment.getApplication().getString(id, *args)
 
@@ -80,8 +81,6 @@ class ThemeColorsCaptureTest {
 
     @After
     fun tearDown() {
-        viewModels.stopAll()
-        db?.close()
         if (outDir != null) resetProductionProfile()
     }
 
@@ -179,11 +178,13 @@ class ThemeColorsCaptureTest {
 
     private fun captureResult(dark: Boolean) {
         val mode = if (dark) "sombre" else "clair"
-        val database = FuelDatabase.createInMemory(ApplicationProvider.getApplicationContext()).also { db = it }
+        val database = FuelDatabase.createInMemory(ApplicationProvider.getApplicationContext())
+            // BUG-197 : base fermée après l'arrêt des ViewModels qui la lisent (RealAppRule).
+            .also { realApp.closeAfterStop(it::close) }
         val profiles = inMemoryProfileRepository()
         runBlocking { profiles.update { it.copy(mainSport = Sport.CYCLING, ftpW = 210) } }
         val clock = Clock.fixed(Instant.parse("2026-11-25T08:07:00Z"), ZoneId.of("Europe/Paris"))
-        val vm = viewModels.track(
+        val vm = realApp.track(
             newSessionViewModel(
                 profiles,
                 SessionRepository(database.sessionDao()),

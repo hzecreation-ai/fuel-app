@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -453,7 +454,14 @@ fun SessionRecordContent(
     }
     // Ticket 106 (CA8) : même boîte que l'écran de modification du ressenti ; survit à la mort du processus.
     var confirmFeedbackDelete by rememberSaveable { mutableStateOf(false) }
-    if (confirmFeedbackDelete && ui.record?.let { it.correctable && it.feedback != null } == true) {
+    val feedbackDeletable = ui.record?.let { it.correctable && it.feedback != null } == true
+    // Ticket 107 (CA3) : si le ressenti disparaît boîte ouverte (supprimé ailleurs, import), la demande est oubliée ;
+    // un ressenti revenu ensuite sur la fiche ne rouvre pas la boîte. Pas pendant le chargement : après la mort du
+    // processus, la fiche recharge d'abord sans séance et la boîte restaurée doit rester.
+    LaunchedEffect(ui.loading, feedbackDeletable) {
+        if (!ui.loading && !feedbackDeletable) confirmFeedbackDelete = false
+    }
+    if (confirmFeedbackDelete && feedbackDeletable) {
         FeedbackDeleteDialog(
             onDelete = {
                 confirmFeedbackDelete = false

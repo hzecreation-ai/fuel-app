@@ -3,8 +3,6 @@ package app.fuel.navigation
 import androidx.compose.runtime.MutableState
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
@@ -23,9 +21,7 @@ internal fun NavGraphBuilder.productsGraph(navController: NavHostController, add
         RootScreen {
             val container = appContainer()
             val viewModel: ProductListViewModel = viewModel(
-                factory = viewModelFactory {
-                    initializer { ProductListViewModel(container.data.productRepository) }
-                }
+                factory = screenViewModelFactory(container) { ProductListViewModel(container.data.productRepository) }
             )
             ProductListRoute(
                 viewModel,
@@ -56,17 +52,15 @@ internal fun NavGraphBuilder.productsGraph(navController: NavHostController, add
         val copyFrom = route.copyFromId
         val productType = route.type
         val viewModel: ProductEditorViewModel = viewModel(
-            factory = viewModelFactory {
-                initializer {
-                    ProductEditorViewModel(
-                        repository = container.data.productRepository,
-                        productId = productId,
-                        copyFromId = copyFrom,
-                        // Saisie conservée si le système tue le processus (revue 012, point 1).
-                        savedState = createSavedStateHandle(),
-                        initialType = productType
-                    )
-                }
+            factory = screenViewModelFactory(container) {
+                ProductEditorViewModel(
+                    repository = container.data.productRepository,
+                    productId = productId,
+                    copyFromId = copyFrom,
+                    // Saisie conservée si le système tue le processus (revue 012, point 1).
+                    savedState = createSavedStateHandle(),
+                    initialType = productType
+                )
             }
         )
         ProductEditorRoute(

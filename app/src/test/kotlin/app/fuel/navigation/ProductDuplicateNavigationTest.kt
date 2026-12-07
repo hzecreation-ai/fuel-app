@@ -21,6 +21,7 @@ import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.ProductType
 import app.fuel.feature.home.HomeTestTags
 import app.fuel.feature.home.waitForHome
+import app.fuel.testing.RealAppRule
 import app.fuel.testing.assertHoldsFor
 import app.fuel.testing.awaitCondition
 import app.fuel.testing.waitForNoText
@@ -49,7 +50,10 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp")
 class ProductDuplicateNavigationTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val realApp = RealAppRule()
+
+    @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val app get() = RuntimeEnvironment.getApplication() as FuelApplication

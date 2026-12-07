@@ -1,6 +1,8 @@
 package app.fuel
 
 import android.content.Context
+import androidx.annotation.VisibleForTesting
+import androidx.lifecycle.ViewModel
 import app.fuel.data.DataModule
 import app.fuel.domain.SessionPrecalculator
 import app.fuel.feature.settings.AppDataManagement
@@ -151,6 +153,15 @@ class AppContainer(private val appContext: Context, backgroundReporter: Backgrou
 
     /** Position approximative ponctuelle pour la météo (ticket 011). */
     val locationProvider: CoarseLocationProvider by lazy { AndroidCoarseLocationProvider(appContext) }
+
+    /**
+     * Appelé pour chaque ViewModel créé par `screenViewModelFactory` (BUG-197). Ne fait rien en production (aucune
+     * référence gardée) ; les tests de l'appli réelle (`RealAppRule`) y notent les ViewModels pour attendre leur fin.
+     * Lu par la fabrique, remplacé par les tests seulement (d'où l'annotation sur l'écriture).
+     */
+    @set:VisibleForTesting
+    @Volatile
+    internal var onViewModelCreated: (ViewModel) -> Unit = {}
 }
 
 /**

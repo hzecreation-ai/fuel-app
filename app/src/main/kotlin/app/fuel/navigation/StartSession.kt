@@ -14,8 +14,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavController
 import app.fuel.AppContainer
 import app.fuel.BackgroundErrors
@@ -102,9 +100,8 @@ internal fun outcome(result: StartResult?, sessionId: Long, openOnStarted: Boole
     }
 
 /** Seule fabrique du ViewModel de démarrage : démarrage réel de la séance en cours (ticket 015). */
-internal fun startSessionViewModelFactory(container: AppContainer) = viewModelFactory {
-    initializer { StartSessionViewModel(container.appScope) { container.liveSession.start(it) } }
-}
+internal fun startSessionViewModelFactory(container: AppContainer) =
+    screenViewModelFactory(container) { StartSessionViewModel(container.appScope) { container.liveSession.start(it) } }
 
 /**
  * Lit les issues des démarrages (ticket 092) et navigue avec [navController], celui de la coque affichée. Un appel par
