@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.ProductType
+import app.fuel.testing.TestScreens
 import app.fuel.ui.theme.FuelTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -87,6 +88,7 @@ class ProductStockScreenTest {
     }
 
     @Test
+    @Config(qualifiers = TestScreens.DIALOG_WITH_FIELD) // piège du dialogue à champ (BUG-198)
     fun `quick buttons and the purchase dialog change the stock field`() {
         var form by mutableStateOf(ProductForm(name = "Gel", type = ProductType.GEL, carbsText = "25", stockText = "4"))
         composeRule.setContent {
@@ -149,6 +151,7 @@ class ProductStockScreenTest {
     }
 
     @Test
+    @Config(qualifiers = TestScreens.DIALOG_WITH_FIELD) // piège du dialogue à champ (BUG-198)
     fun `a purchase beyond 10 000 is refused with a message`() {
         editorWith(ProductForm(name = "Gel", type = ProductType.GEL, carbsText = "25", stockText = "9990"))
 

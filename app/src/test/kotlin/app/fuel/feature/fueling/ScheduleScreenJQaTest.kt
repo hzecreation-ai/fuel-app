@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import app.fuel.R
 import app.fuel.engine.EngineResult
 import app.fuel.engine.schedule.IntakeScheduler
+import app.fuel.testing.TestScreens
 import app.fuel.testing.TimelineFixtures
 import app.fuel.ui.theme.FuelTheme
 import org.junit.Assert.assertEquals
@@ -102,6 +103,7 @@ class ScheduleScreenJQaTest {
     }
 
     @Test
+    @Config(qualifiers = TestScreens.DIALOG_WITH_FIELD) // piège du dialogue à champ (BUG-198)
     fun `the manual edit mark survives the recreation of the screen`() {
         var state by mutableStateOf(TimelineFixtures.state())
         var regenerated = 0

@@ -1,6 +1,7 @@
 package app.fuel.feature.fueling
 
 import androidx.annotation.StringRes
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.toSize
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import app.fuel.R
@@ -37,6 +39,7 @@ import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.FuelTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -146,9 +149,21 @@ class FuelingJScreenTest {
     fun `at 200 percent the gauges are in lines and scroll with the plan (CA5)`() {
         show()
         composeRule.onNodeWithText(text(R.string.fueling_gauges)).performScrollTo().assertIsDisplayed()
-        listOf(R.string.gauge_carbs, R.string.gauge_water, R.string.gauge_sodium).forEach {
-            composeRule.onNode(hasContentDescription(text(it) + ",", substring = true)).performScrollTo()
-                .assertIsDisplayed()
+        val gauges = listOf(R.string.gauge_carbs, R.string.gauge_water, R.string.gauge_sodium).map {
+            composeRule.onNode(hasContentDescription(text(it) + ",", substring = true))
+        }
+        // BUG-198 : « en lignes » vérifié, pas seulement la présence. Ici la jauge en ligne ne remplit pas la largeur
+        // (forme puis texte, ≈ 234 dp mesurés), d'où pas de seuil « ≥ 300 dp » comme `HistoryJScreensTest` CA7 :
+        // chaque jauge est plus large que haute (forme à côté du texte ; la jauge compacte est une colonne de
+        // 100 dp de large, plus haute que large) et les trois sont l'une sous l'autre.
+        gauges.forEach { it.performScrollTo().assertIsDisplayed() }
+        // Positions non rognées, relevées au même instant (sans défilement entre deux lectures).
+        val boxes = gauges.map { gauge ->
+            gauge.fetchSemanticsNode().let { Rect(it.positionInRoot, it.size.toSize()) }
+        }
+        boxes.forEach { assertTrue("jauge pas en ligne : $it", it.width > it.height) }
+        boxes.zipWithNext().forEach { (above, below) ->
+            assertTrue("jauges côte à côte : $boxes", above.bottom <= below.top)
         }
         composeRule.onNodeWithText(text(R.string.fueling_save)).assertIsDisplayed()
     }

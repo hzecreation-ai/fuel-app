@@ -89,7 +89,8 @@ class NewSessionFlowTest {
         // Ticket 065 : le besoin par heure est dans la forme (chiffre et unité séparés), segment lu d'un bloc.
         composeRule.onNode(hasText(text(R.string.nutrient_name_carbs)) and hasText("35")).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.result_j_more)).performScrollTo().performClick()
-        composeRule.onNodeWithText(text(R.string.detail_carbs)).assertIsDisplayed()
+        // BUG-198 : le détail défile ; avec le vrai texte, la section des glucides peut être sous le pli.
+        composeRule.onNodeWithText(text(R.string.detail_carbs)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.engine_step_normalized_power)).assertExists()
 
         assertTrue(viewModel.back())
