@@ -9,7 +9,9 @@ import org.junit.Test
 /**
  * Garde-fou de BUG-197 (ADR 012), sur le modèle de [TestClockGuardTest] (commentaires et chaînes ignorés) :
  * 1. un fichier de `app/src/test` qui compose l'appli réelle (`MainScaffold(`, `FuelApp(`, `FuelRoot(` ou un graphe de
- *    `navigation/`) pose `RealAppRule(` ;
+ *    `navigation/`) pose `RealAppRule(`, et chaque `RealAppRule(` y est **déclarée** `@get:Rule(order = 0) val … =
+ *    RealAppRule(…)`, pas seulement construite (BUG-199) : une règle non déclarée n'est jamais appliquée, et son
+ *    contrôle d'ordre à l'exécution ne tourne pas non plus ;
  * 2. un tel fichier n'a ni `MainDispatcherRule(` ni `ViewModelTracker(` (un seul arrêt, ordre garanti par la règle) ;
  * 3. dans `app/src/main`, `viewModelFactory {`, `initializer {` et `ViewModelProvider` n'apparaissent que dans
  *    `navigation/ScreenViewModels.kt`, et chaque `viewModel(` / `by viewModels` reçoit une fabrique : aucun ViewModel
@@ -65,6 +67,29 @@ class RealAppRuleGuardTest {
             }
         """.trimIndent()
         val graph = "fun f() = NavHost(nav, Routes.Home) { homeGraph(nav) }"
+        // BUG-199 : règle construite mais pas déclarée en règle JUnit d'ordre 0.
+        val notAnnotated = """
+            class ProbeTest {
+                private val realApp = RealAppRule()
+                @get:Rule
+                val composeRule = createComposeRule()
+                fun f() = composeRule.setContent { MainScaffold() }
+            }
+        """.trimIndent()
+        val withoutOrder = """
+            class ProbeTest {
+                @get:Rule
+                val realApp = RealAppRule()
+                fun f() = composeRule.setContent { MainScaffold() }
+            }
+        """.trimIndent()
+        val wrongOrder = """
+            class ProbeTest {
+                @get:Rule(order = 1)
+                val realApp = RealAppRule()
+                fun f() = composeRule.setContent { MainScaffold() }
+            }
+        """.trimIndent()
         val factory = """
             val f = viewModelFactory {
                 initializer { HomeViewModel(repo) }
@@ -78,6 +103,12 @@ class RealAppRuleGuardTest {
         assertEquals(1, RealAppRules.testViolations("app/src/test/ShellTest.kt", withoutRule).size)
         assertEquals(2, RealAppRules.testViolations("app/src/test/FlowTest.kt", withMainDispatcher).size)
         assertEquals(1, RealAppRules.testViolations("app/src/test/GraphTest.kt", graph).size)
+        assertEquals(
+            listOf("app/src/test/ProbeTest.kt:2 : RealAppRule sans @get:Rule(order = 0)"),
+            RealAppRules.testViolations("app/src/test/ProbeTest.kt", notAnnotated)
+        )
+        assertEquals(1, RealAppRules.testViolations("app/src/test/ProbeTest.kt", withoutOrder).size)
+        assertEquals(1, RealAppRules.testViolations("app/src/test/ProbeTest.kt", wrongOrder).size)
         val found = RealAppRules.mainViolations("app/src/main/kotlin/app/fuel/feature/X.kt", factory)
         assertEquals(found.joinToString("\n"), 6, found.size)
     }
@@ -90,6 +121,24 @@ class RealAppRuleGuardTest {
                 val realApp = RealAppRule()
                 @get:Rule(order = 1)
                 val composeRule = createComposeRule()
+                fun f() = composeRule.setContent { MainScaffold() }
+            }
+        """.trimIndent()
+        val explicitType = """
+            class FlowTest {
+                @get:Rule(order = 0)
+                val realApp: RealAppRule = RealAppRule(UnconfinedTestDispatcher())
+                fun f() = composeRule.setContent { FuelRoot(gate, onboarding = {}) }
+            }
+        """.trimIndent()
+        val spaced = """
+            class ShellTest {
+                @get:Rule( order = 0 )
+
+                val   realApp
+                    = RealAppRule(
+                        UnconfinedTestDispatcher()
+                    )
                 fun f() = composeRule.setContent { MainScaffold() }
             }
         """.trimIndent()
@@ -118,6 +167,8 @@ class RealAppRuleGuardTest {
 
         assertEquals(emptyList<String>(), RealAppRules.testViolations("app/src/test/ShellTest.kt", withRule))
         assertEquals(emptyList<String>(), RealAppRules.testViolations("app/src/test/ScreenTest.kt", screenOnly))
+        assertEquals(emptyList<String>(), RealAppRules.testViolations("app/src/test/FlowTest.kt", explicitType))
+        assertEquals(emptyList<String>(), RealAppRules.testViolations("app/src/test/ShellTest.kt", spaced))
         assertEquals(emptyList<String>(), RealAppRules.mainViolations(RealAppRules.FACTORY_FILE, factory))
         assertEquals(emptyList<String>(), RealAppRules.mainViolations("app/src/main/kotlin/app/fuel/X.kt", calls))
     }
@@ -133,6 +184,11 @@ internal object RealAppRules {
             """fuelingGraph|liveGraph)\s*\("""
     )
     private val rule = Regex("""\bRealAppRule\s*\(""")
+
+    /** Seule forme admise (ADR 012, BUG-199) : règle JUnit publique d'ordre 0, type `RealAppRule` explicite permis. */
+    private val declaredRule = Regex(
+        """@get:Rule\s*\(\s*order\s*=\s*0\s*\)\s*val\s+\w+\s*(:\s*RealAppRule\s*)?=\s*RealAppRule\s*\("""
+    )
     private val otherStops = Regex("""\b(MainDispatcherRule|ViewModelTracker)\s*\(""")
     private val factoryBuilders = Regex("""\bviewModelFactory\s*\{|\binitializer\s*\{|\bViewModelProvider\b""")
     private val viewModelCall = Regex("""\bviewModel\s*(<[^>]*>)?\s*\(""")
@@ -147,6 +203,10 @@ internal object RealAppRules {
         if (!rule.containsMatchIn(code)) {
             found += "$path:${line(code, first.range.first)} : ${first.groupValues[1]}( sans RealAppRule " +
                 "(@get:Rule(order = 0) val realApp = RealAppRule(…))"
+        }
+        val declared = declaredRule.findAll(code).map { it.range.last }.toSet()
+        rule.findAll(code).filter { it.range.last !in declared }.forEach {
+            found += "$path:${line(code, it.range.first)} : RealAppRule sans @get:Rule(order = 0)"
         }
         otherStops.findAll(code).forEach {
             found += "$path:${line(code, it.range.first)} : ${it.groupValues[1]} dans un test de l'appli réelle " +

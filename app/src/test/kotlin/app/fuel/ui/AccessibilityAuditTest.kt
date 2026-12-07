@@ -251,7 +251,8 @@ class AccessibilityAuditTest {
             composeRule.waitForText(text(R.string.disclaimer_title))
             audit("Avertissement santé (${if (theme) "sombre" else "clair"})")
         }
-        composeRule.onNodeWithText(text(R.string.disclaimer_checkbox)).performClick()
+        // BUG-198 : avec le vrai texte de l'avertissement, la case est sous le pli (contenu défilant).
+        composeRule.onNodeWithText(text(R.string.disclaimer_checkbox)).performScrollTo().performClick()
         composeRule.onNodeWithText(text(R.string.disclaimer_accept)).performClick()
         for (theme in listOf(false, true)) {
             dark = theme

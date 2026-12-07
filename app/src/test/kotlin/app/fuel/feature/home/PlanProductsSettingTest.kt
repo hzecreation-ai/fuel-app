@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -167,16 +168,30 @@ class PlanProductsSettingTest {
             val total = if ("Gel 7" in node.description()) 7 else 3
             assertTrue(node.chips() >= 1)
             assertEquals(total, node.chips() + node.hidden())
+            // BUG-198 : à 200 %, le repli se fait **faute de place** et pas seulement au plafond de nombre : chaque
+            // rangée cache plus de pastilles que le seul plafond n'en cacherait (mesuré : 1, 2 et 5 cachées).
+            val hiddenByCap = total - minOf(total, PlanPreviews.MAX_ICONS)
+            assertTrue(
+                "${node.description()} : ${node.hidden()} cachée(s), le plafond seul en cache $hiddenByCap",
+                node.hidden() > hiddenByCap
+            )
+            // Bornes non rognées : une rangée sous le pli aurait des bornes rognées vides (vérification vide).
+            val row = node.unclipped()
+            assertTrue("rangée vide : $row", row.width > 0f)
             val shown = node.placed(HomeTestTags.PLAN_PRODUCT_CHIP) + node.placed(HomeTestTags.PLAN_PRODUCTS_MORE)
             shown.forEach { chip ->
+                val bounds = chip.unclipped()
                 assertTrue(
-                    "pastille hors de sa rangée : ${chip.boundsInRoot} / ${node.boundsInRoot}",
-                    chip.boundsInRoot.right <= node.boundsInRoot.right + 0.5f &&
-                        chip.boundsInRoot.left >= node.boundsInRoot.left - 0.5f
+                    "pastille hors de sa rangée : $bounds / $row",
+                    bounds.right <= row.right + 0.5f && bounds.left >= row.left - 0.5f
                 )
             }
         }
     }
+
+    /** Rectangle du nœud dans la racine, sans rognage par la zone visible (pixels). */
+    private fun SemanticsNode.unclipped(): Rect =
+        Rect(positionInRoot.x, positionInRoot.y, positionInRoot.x + size.width, positionInRoot.y + size.height)
 
     @Test
     fun `switching the setting applies at once, without restarting (CA7)`() {

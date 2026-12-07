@@ -31,7 +31,15 @@ Historique : création le 25/11/2026 (QA ticket 003) ; § 3 moteur course/trail 
   - tout ViewModel de production passe par `screenViewModelFactory` (`navigation/ScreenViewModels.kt`) ;
   - hors appli réelle, la règle de BUG-036 reste valable : ViewModel créé à la main ⇒ `ViewModelTracker.track`, `stopAll()` avant de fermer la base ;
   - garde-fous : `RealAppRuleGuardTest` (sources) et contrôle d'ordre de la règle (exécution).
-- **Mesures de texte en rendu `NATIVE`** (ticket 107, BUG-198) : en mode graphique par défaut de Robolectric le texte est mesuré quasi sans largeur ; tout test qui vérifie une disposition dépendant de la largeur du texte (empilement « à 200 % », texte coupé, ellipse, nombre de lignes) porte `@GraphicsMode(GraphicsMode.Mode.NATIVE)`. Les bascules par seuil de police (`stacks(fontScale)`…) n'en dépendent pas.
+- **Rendu et écran des tests Compose** (ticket 107, BUG-198, § 112) :
+  - la suite de l'app tourne en rendu `NATIVE` (vraies mesures de texte) sur un écran de **360 × 780 dp** par défaut (`app/src/test/resources/robolectric.properties`) ; ne jamais annoter `GraphicsMode.Mode.LEGACY` (le texte y est mesuré presque sans largeur et les tests de disposition ne peuvent plus échouer) ; garde-fous : `NoLegacyGraphicsGuardTest` (sources) et `RenderingDefaultsTest` (témoin à l'exécution). Les annotations `@GraphicsMode(NATIVE)` existantes sont redondantes et inoffensives ; on peut les retirer au fil des modifications ;
+  - tout autre écran (petit, paysage, tablette, fenêtre haute pour mesurer sans défiler) est un cas **voulu et nommé**, fixé par `@Config(qualifiers = …)` sur la classe ou la méthode ;
+  - **défilement** : `performScrollTo()` avant tout clic ou `assertIsDisplayed()` sur un élément d'un contenu défilant, quelle que soit la taille de l'écran ;
+  - **positions** : pour « dans l'écran », « au-dessus de », « aligné à droite », « dans sa rangée », utiliser des bornes **non rognées** (`positionInRoot` + `size`, `getUnclippedBoundsInRoot()`, l'aide `layout()` de `ResultScreenTest`), jamais `getBoundsInRoot()` / `boundsInRoot` / `touchBoundsInRoot` seuls : rognés à la racine et par le défilement, ils rendent la vérification vide (« ≤ largeur de l'écran » toujours vrai) ou fausse (rectangle vide pour un élément sous le pli). `assertIsDisplayed()` ne prouve qu'une partie visible : « entier dans l'écran » se vérifie sur les bornes non rognées (`FuelingJScreenTest` CA5) ;
+  - **zones de toucher** : `touchBoundsInRoot` est rognée par la zone visible ; amener d'abord l'élément dans la zone visible (`performScrollTo()`, `HistoryQaScreensTest`). Elle est aussi **élargie à 48 dp par Compose** pour tout élément cliquable (taille minimale de toucher de `ViewConfiguration`) : une contre-épreuve d'un contrôle « ≥ 48 dp » doit réduire l'élément **et** neutraliser cet élargissement (§ 113) ;
+  - **contre-épreuve** : tout test de disposition « texte entier / une ligne / empilé / dans l'écran » est accompagné, dans la fiche QA, d'une mutation temporaire **du code de l'appli** (ou du banc s'il est en cause) qui le fait échouer, consignée avec le message d'échec, puis retirée (pratique des § 111 à 113) ;
+  - **piège Robolectric** (§ 59.1, 66.1, revérifié en `NATIVE` au § 113) : un dialogue contenant un champ de texte ne se met jamais « au repos » sur 360 dp de large ou plus (vérifié à 360 et 411 dp), même avec un `AlertDialog` Material 3 nu ; à 320 dp il passe, et un dialogue sans champ passe à 360 dp. Les **seules** méthodes qui ouvrent un tel dialogue fixent `@Config(qualifiers = TestScreens.DIALOG_WITH_FIELD)` (320 × 780 dp), avec le commentaire « piège du dialogue à champ (BUG-198) » ; ce n'est pas un écran de disposition : une vérification de mise en page « sur 360 dp » ne peut pas s'y faire.
+  Les bascules par seuil de police (`stacks(fontScale)`…) ne dépendent pas des mesures de texte.
 - Identifiants de cas : `V-xNN` pour le moteur vélo (x = R référence, N nominal, L limites, I invalides, P plafond, M monotonie, J joules, D détail, RP reproductibilité) et `C-xNN` pour le moteur course/trail (§ 3), `H-xNN` pour l'hydratation (§ 5) ; repris dans le KDoc du test.
 
 ### 1.3 Commandes
@@ -3979,3 +3987,83 @@ Branche locale `integration/vague6` (f65b261), worktree de QA. Revue et QA en un
 
 ### 111.2 Non vérifié
 - Téléphone (rendu réel, police 200 %) : captures et Robolectric seulement.
+
+## 112. Rendu `NATIVE` et écran 360 × 780 dp par défaut (BUG-198, option B) — réalisation
+
+Branche locale `fix/198-rendu-natif` (base e3c5b96). Règles : § 1.2 « Rendu et écran des tests Compose ».
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-198-1 | CA1 : `graphicsMode=NATIVE` et `qualifiers=w360dp-h780dp` commentés ; aucun `LEGACY` ; aucune valeur `qualifiers = "+…"` (cumul) | lecture, recherche | OK ; deux valeurs partielles sans `+` (`"xxhdpi"` dans `ProductEditorDialogQaTest`, `"notnight"` dans `ThemeJQaTest`) remplacent le défaut comme avant : inchangées |
+| Q-198-2 | Classes qui changent de résultat avec le nouvel écran | passage complet après la seule configuration | 11 échecs : les 5 attendus (`SessionCarbsSoftCapAppTest`, `ResultScreenTest` ×2, `HistoryQaScreensTest`, `AccessibilityAuditTest`) et 6 nouveaux par délai de 60 s (`ScheduleScreenJQaTest` 1, `ScheduleScreenJTest` 2, `ScheduleScreenTest` 1, `ProductStockScreenTest` 2) ; `FuelingScreenTest`, `FuelingResetQaTest`, `NewSessionFlowTest` (rouges dans l'étude en `NATIVE` seul) verts ; aucune autre classe ne change |
+| Q-198-3 | Cause des 6 nouveaux : piège du § 59.1 / 66.1 (dialogue à champ jamais « au repos » sur 360 dp) | sonde temporaire : `AlertDialog` Material 3 nu + `OutlinedTextField`, sans code de l'appli, sur 360 dp | bloque aussi (60 s) ⇒ Robolectric, pas l'appli ; écran nommé `TestScreens.DIALOG_WITH_FIELD` (320 × 780 dp) sur ces 6 méthodes |
+| Q-198-4 | CA4 : contre-épreuves (mutations temporaires du code de l'appli, retirées) | voir tableau ci-dessous | OK : chaque test visé échoue |
+| Q-198-5 | CA5 : témoin `RenderingDefaultsTest` | ligne `graphicsMode` retirée ; ligne `qualifiers` retirée | rouge « « Composer le ravito » large de 18.0.dp » ; rouge « largeur … expected 360 but was 320 » ; remis, vert |
+| Q-198-6 | CA6 : garde-fou `NoLegacyGraphicsGuardTest` | exemples fautifs (5) et valides dans le test ; `@GraphicsMode(…Mode.LEGACY)` ajouté à `LiveDueCardScreenTest` | rouge « LiveDueCardScreenTest.kt:29 : rendu GraphicsMode LEGACY » ; remis |
+| Q-198-7 | CA2 : passes complètes `:app:testDebugUnitTest --rerun --profile` | poste local (24 cœurs), conditions non isolées (autres travaux en cours sur le poste) | 2 257 tests (163 ignorés), 0 échec, 2 passes ; tâche de test 53,2 s et 56,7 s (référence 49–52 s) |
+| Q-198-8 | CA8 : `app/src/main` non modifié | `git diff --stat` | OK |
+| Q-198-9 | CA2 : `./gradlew test` ; vérification complète (spotless, lint, tests des 4 modules, assemblage debug) | Gradle | vert ; `test` ne lance que les variantes debug dans ce projet (pas de `testReleaseUnitTest`) |
+
+Contre-épreuves (CA4) :
+
+| Fichier | Mutation temporaire | Échec constaté |
+|---|---|---|
+| `SessionCarbsSoftCapAppTest` | `InfoBlock` : texte limité à 2 lignes avec ellipse | « texts are not cut… » : « tronqué (…) » |
+| `HomeSessionsQaTest` | sous-titres (héros, `SegmentedItem`, ligne sport · durée du détail) sur une ligne, ellipse, 60 dp max | les **10** tests rouges (« rogné : « Vélo · dans 50 min » », « Vélo · 1 h 00 ») ; même mutation avec `graphicsMode=LEGACY` : les 10 **verts** (preuve qu'ils étaient vides) |
+| `LiveDueCardScreenTest` | « À prendre » limité à 40 dp ; compte à rebours avec retour à la ligne, sans réduction automatique | « −1:05:00 » : 2 lignes au lieu d'une ; « À prendre » : 4 lignes |
+| `ResultScreenTest` BUG-117 | totem placé avant les avertissements de santé | « at 200 percent… » : « chaleur sous le totem » (avertissement 2504 px, totem 1308 px) ; aussi « safety block comes first… » |
+| `ResultScreenTest` CA5 | `SegmentRow` : élément de fin placé au début du texte (aligné à gauche) | « at 200 percent » : « valeur non alignée à droite » (429 px au lieu de 984) ; aussi « at 100 percent » |
+| `FuelingJScreenTest` CA5 | (a) jauges en `Row` à 200 % ; (b) jauge compacte forcée (`ShapeGauge`) | (a) « Sodium » hors écran ; (b) « jauge pas en ligne » (100 × 248 dp) |
+| `PlanProductsSettingTest` CA6 | `fittingCount` ignore la largeur (repli au seul plafond) | « 0 cachée(s), le plafond seul en cache 0 » |
+
+### 112.1 Remarques
+- `FuelingJScreenTest` CA5 : la jauge « en ligne » de cet écran ne remplit pas la largeur (forme puis texte, ≈ 234 dp à 200 %) ; le seuil « ≥ 300 dp » de `HistoryJScreensTest` CA7 ne s'y applique pas. Le test vérifie « plus large que haute » (la jauge compacte est une colonne de 100 dp) et l'empilement des trois jauges. Ce n'est pas un défaut de l'appli.
+- `HistoryQaScreensTest` : pas de contre-épreuve dédiée (correction du banc, la vérification ≥ 48 dp est inchangée) ; faite par la QA au § 113.
+- Durée : 53,2 et 56,7 s, dans « référence + 10 % » pour la référence haute (52 s → 57,2 s), au-dessus pour la basse (49 s → 53,9 s) ; mesure en conditions non isolées, à reprendre par la QA sur poste calme.
+
+### 112.2 Non vérifié
+- Téléphone : sans objet (configuration des tests seulement).
+
+## 113. Vague 7 (BUG-198, BUG-199) — revue et QA
+
+Branche locale `integration/vague7` (3ef60d8 = e3c5b96 + `fix/199-garde-fou-realapprule` + `fix/198-rendu-natif`), worktree de QA. Revue et QA en une passe. Règles relues et complétées : § 1.2 « Rendu et écran des tests Compose ».
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-V7-1 | Aucun fichier de `app/src/main` (ni `data`, `engine`, `network`) modifié | `git diff --stat e3c5b96..HEAD` | OK : seulement `app/src/test`, `robolectric.properties` et `docs/` |
+| Q-V7-2 | `SessionCarbsSoftCapAppTest` : le `verticalScroll` ajouté reproduit l'écran réel | lecture de `SubScreen` (écrans Résultat et Ravito : `verticalScroll` puis marge horizontale `screenMargin`) | OK : même pile ; l'assertion (`textDefects()` : largeur, hauteur, ellipse, mot coupé) est inchangée. Sans défilement le banc bornait la hauteur du dernier bloc (faux « déborde en hauteur ») |
+| Q-V7-3 | `ResultScreenTest` BUG-117 | comparaison avant / après | Plus fort : même ordre vertical, sur bornes non rognées, plus « avertissement et totem non vides » |
+| Q-V7-4 | `ResultScreenTest` CA5 | comparaison | Plus fort : avant, `bounds(…).right <= rootWidth` sur bornes rognées (toujours vrai) ; après, deux lignes (« Durée », « Indice d'intensité ») : valeur au bord droit du contenu de sa ligne (± 1 px), à droite de son libellé, valeur et libellé entiers dans l'écran, bords droits égaux |
+| Q-V7-5 | `ResultScreenTest` CA6, `NewSessionFlowTest`, `AccessibilityAuditTest` | comparaison | Identiques plus `performScrollTo()` avant le clic / l'affichage : même vérification |
+| Q-V7-6 | `HistoryQaScreensTest` : cible amenée dans la zone visible avant la mesure 48 dp | lecture ; contre-épreuve dédiée (ci-dessous) | Pas affaibli : seuil et liste des nœuds inchangés ; le rognage ne peut que réduire une zone, donc le défilement ne peut pas masquer une cible trop petite (un `performScrollTo` raté laisse la zone rognée ⇒ rouge, pas vert) |
+| Q-V7-7 | `FuelingJScreenTest` CA5 : écart à l'avis (« ≥ 300 dp » remplacé par « plus large que haute » et « l'une sous l'autre ») | lecture de `GaugesBlock` / `ShapeGauge` ; contre-épreuve | Écart **accepté** : la jauge en ligne fait ≈ 234 dp (pas de `fillMaxWidth`), « ≥ 300 dp » rendrait rouge un écran conforme ; le critère distingue bien jauge compacte (colonne 100 dp) et jauge en ligne. **Trou trouvé et comblé** : rien ne vérifiait que chaque jauge tient entière dans la largeur (`assertIsDisplayed` se contente d'une partie visible) ⇒ assertion ajoutée « jauge hors écran » (bornes non rognées) |
+| Q-V7-8 | `PlanProductsSettingTest` CA6 | comparaison | Plus fort : bornes non rognées pour « dans sa rangée » (avant : `boundsInRoot` rognées) et repli **faute de place** exigé (plus de pastilles cachées que le seul plafond). Dépend des mesures de texte du rendu `NATIVE` (police embarquée par Robolectric) : à surveiller si la CI Linux diverge, aucun écart constaté à ce jour |
+| Q-V7-9 | `TestScreens.DIALOG_WITH_FIELD` (320 × 780 dp sur 6 méthodes) | sonde temporaire `QaDialogProbeTest` : `AlertDialog` Material 3 nu, sans code de l'appli | champ à 360 dp : **bloque** (`AppNotIdleException`, « did not get idle after 167 501 attempts in 60 SECONDS ») ; champ à 411 dp : bloque ; champ à 320 dp : vert (4,7 s) ; dialogue sans champ à 360 dp : vert. Piège de Robolectric / Material 3, pas de l'appli. Les 6 méthodes sont des tests de comportement (saisie, achat, marque « modifié », état vide) sans vérification de disposition « 360 dp » : le contournement ne masque rien. Limite consignée au § 1.2 : un dialogue à champ ne peut pas être vérifié en disposition sur 360 dp sous Robolectric |
+| Q-V7-10 | Garde-fous nouveaux | relecture | `NoLegacyGraphicsGuardTest` : formes qualifiée, importée et `@GraphicsMode(LEGACY)` couvertes ; ne lit que les `.kt` (aucun autre source de test aujourd'hui) et pas `build.gradle.kts` (une propriété système `robolectric.graphicsMode` y serait prioritaire sur le défaut, mais le témoin la verrait). `RealAppRuleGuardTest` : voir BUG-199 |
+| Q-V7-11 | Vérification complète | `spotlessApply` (aucun changement) puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` ; `INTERVALS_CLIENT_ID=fake-qa7 ./gradlew :app:assembleRelease` | vert : app 2 257 (163 ignorés), data 190 (1), engine 494, network 143, 0 échec ; release assemblée |
+| Q-V7-12 | CA2 de BUG-198 : durée | 3 passes `:app:testDebugUnitTest --rerun --profile`, poste calme (charge CPU ≈ 9 % au repos, aucun autre build) | 3 × vert (2 257 / 163 / 0) ; tâche de test **54,2 s, 54,5 s, 55,6 s** (commande 60 à 62 s). Voir 113.2 |
+
+Contre-épreuves rejouées (mutations temporaires, toutes retirées ; `git status` propre ensuite) :
+
+| Cible | Mutation | Échec constaté |
+|---|---|---|
+| `RenderingDefaultsTest` | ligne `graphicsMode=NATIVE` retirée | « « Composer le ravito » large de 18.0.dp : rendu NATIVE attendu » |
+| `RenderingDefaultsTest` | ligne `qualifiers=w360dp-h780dp` retirée | « largeur de l'écran par défaut … expected:<360> but was:<320> » |
+| `NoLegacyGraphicsGuardTest` | `LiveDueCardScreenTest` : `import …GraphicsMode.Mode.LEGACY` + `@GraphicsMode(LEGACY)` (forme importée, autre que celle du développeur) | 2 violations nommées : `LiveDueCardScreenTest.kt:26` (import) et `:31` (annotation) |
+| `RealAppRuleGuardTest` (BUG-199) | sonde `navigation/QaProbeGuardTest.kt` : `private val realApp = RealAppRule()`, `@get:Rule val composeRule`, `setContent { MainScaffold() }` | « QaProbeGuardTest.kt:15 : RealAppRule sans @get:Rule(order = 0) » |
+| `HistoryQaScreensTest` (dédiée) | (1) puce « Période : Tout » (dernière de la rangée défilante, hors écran) fixée à 40 dp de haut | **vert** : Compose élargit la zone de toucher de tout cliquable à 48 dp (`ViewConfiguration.minimumTouchTargetSize`) ; la mutation n'atteint pas la zone mesurée |
+| `HistoryQaScreensTest` (dédiée) | (2) même puce à 40 dp **et** taille minimale de toucher mise à zéro pour elle seule (`LocalViewConfiguration`) | « liste (sombre) : « Période : Tout » haut de 40.0.dp » : la puce hors écran est bien mesurée après défilement |
+| `FuelingJScreenTest` CA5 (assertion ajoutée) | colonne des jauges décalée de 150 dp vers la droite (`Modifier.offset`) | « jauge hors écran : Rect.fromLTRB(166.0, 327.0, 400.0, 429.0) (écran 360 px) » ; les autres assertions du test (affichée, plus large que haute, l'une sous l'autre) restaient **vertes** sous cette mutation |
+
+### 113.1 Correction faite par la QA
+- `FuelingJScreenTest` CA5 : assertion « chaque jauge entière dans la largeur de l'écran » (bornes non rognées). Vert ; contre-épreuve ci-dessus.
+- § 1.2 relu (CA7 de BUG-198) : ajouts sur `assertIsDisplayed` (partie visible seulement), sur les zones de toucher élargies à 48 dp par Compose (conséquence pour les contre-épreuves), mutation « du code de l'appli » consignée avec son message, piège du dialogue à champ précisé (360 et 411 dp, dialogue sans champ non concerné, usage réservé aux méthodes qui en ouvrent un, pas de vérification de disposition « 360 dp » possible pour ces dialogues).
+
+### 113.2 Durée (CA2 de BUG-198)
+- Référence de l'étude, même poste : 51,7 / 49,0 / 48,8 / 49,3 s (moyenne 49,7 s ; « 49-52 s »). Vague 7 : 54,2 / 54,5 / 55,6 s (moyenne 54,8 s), soit **+10 %** sur la moyenne de référence, **+5 %** sur la référence haute (52 s), **+12 %** sur la basse (49 s). Le développeur avait relevé 53,2 et 56,7 s en conditions non isolées.
+- Somme des durées par classe : 170,4 s (référence de l'étude 168 s) : le temps de calcul des tests est inchangé ; l'écart de durée de la tâche tient à la répartition des classes entre les 4 JVM de test et à leur démarrage, pas au rendu.
+- Lecture : le CA2 (« ≤ référence + 10 % ») est tenu de justesse selon la référence retenue ; **à trancher** par le chef de projet (accepter, ou relever la référence à ≈ 55 s pour les vagues suivantes).
+
+### 113.3 Non vérifié
+- CI GitHub (runner Linux) : non lancée (rien n'est poussé) ; en particulier la stabilité des comptes de pastilles de `PlanProductsSettingTest` CA6 sous rendu natif Linux.
+- Téléphone : sans objet (configuration des tests seulement).
