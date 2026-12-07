@@ -97,6 +97,8 @@ jobs:
           key: robolectric-${{ steps.robolectric-version.outputs.version }}
 
       - name: Publier l'APK debug
+        # Ticket 108 : un envoi refusé (quota d'artefacts atteint) ne fait pas échouer la CI ; les vérifications restent bloquantes.
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: app-debug-apk
@@ -107,6 +109,7 @@ jobs:
 
       - name: Publier les rapports (lint, tests)
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: rapports

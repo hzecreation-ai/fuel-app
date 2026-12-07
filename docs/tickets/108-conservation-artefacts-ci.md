@@ -18,6 +18,7 @@ Que le quota ne soit plus atteint, sans perdre ce qui sert : l'APK debug et les 
 - [x] CA2 : `release.yml` est inchangé pour l'AAB (30 jours) et le mapping (90 jours, utile pour lire les plantages) ; les rapports de release (`rapports-release`) passent à 14 jours.
 - [x] CA3 : `docs/deploiement.md` indique la durée de conservation de chaque artefact et la conduite à tenir si le quota est atteint (supprimer les artefacts des PR fusionnées, puis relancer la CI ; GitHub peut mettre quelques heures à recalculer le quota).
 - [ ] CA4 : la CI de la PR du ticket est verte, artefacts compris, et leur page GitHub montre l'expiration à 7 jours.
+- [x] CA5 (décision du porteur, 07/12/2026) : les deux étapes « Publier … » de `ci.yml` ont `continue-on-error: true` ; un envoi refusé pour quota ne rend plus la CI rouge. `release.yml` reste bloquant (l’AAB et le mapping sont indispensables).
 
 ## Réalisation
 - `ci.yml` : `retention-days: 7` sur `app-debug-apk` et `rapports`.
