@@ -13,8 +13,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
@@ -120,16 +118,14 @@ internal fun NavGraphBuilder.homeGraph(navController: NavHostController) {
         val eventId = route.eventId
         val date = route.epochDay?.let(LocalDate::ofEpochDay)
         val viewModel: IntervalsDetailViewModel = viewModel(
-            factory = viewModelFactory {
-                initializer {
-                    IntervalsDetailViewModel(
-                        eventId,
-                        date,
-                        container.upcomingWorkouts,
-                        container.data.sessionRepository,
-                        container.data.profileRepository
-                    )
-                }
+            factory = screenViewModelFactory(container) {
+                IntervalsDetailViewModel(
+                    eventId,
+                    date,
+                    container.upcomingWorkouts,
+                    container.data.sessionRepository,
+                    container.data.profileRepository
+                )
             }
         )
         val ui by viewModel.state.collectAsStateWithLifecycle()
@@ -153,18 +149,16 @@ private fun rememberHomeTabPreference(): HomeTabPreference {
 }
 
 /** Accueil : séances à venir (ticket 022), pré-calcul (025) ; « Mes séances » (082). */
-private fun homeViewModelFactory(container: AppContainer) = viewModelFactory {
-    initializer {
-        HomeViewModel(
-            container.data.sessionRepository,
-            container.data.planTemplateRepository,
-            // Ticket 054, plan B : Intervals.icu masqué ⇒ ni section ni « Connecter Intervals.icu ».
-            upcomingRepository = container.upcomingWorkouts.takeIf { container.intervalsEnabled },
-            profileRepository = container.data.profileRepository,
-            precalculator = container.sessionPrecalculator,
-            clock = container.clock
-        )
-    }
+private fun homeViewModelFactory(container: AppContainer) = screenViewModelFactory(container) {
+    HomeViewModel(
+        container.data.sessionRepository,
+        container.data.planTemplateRepository,
+        // Ticket 054, plan B : Intervals.icu masqué ⇒ ni section ni « Connecter Intervals.icu ».
+        upcomingRepository = container.upcomingWorkouts.takeIf { container.intervalsEnabled },
+        profileRepository = container.data.profileRepository,
+        precalculator = container.sessionPrecalculator,
+        clock = container.clock
+    )
 }
 
 /**

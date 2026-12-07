@@ -2,8 +2,6 @@ package app.fuel.navigation
 
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
@@ -19,23 +17,21 @@ internal fun NavGraphBuilder.liveGraph(navController: NavHostController, startSe
         val context = LocalContext.current
         val sessionId = entry.toRoute<Routes.Live>().sessionId
         val viewModel: LiveSessionViewModel = viewModel(
-            factory = viewModelFactory {
-                initializer {
-                    LiveSessionViewModel(
-                        sessionId = sessionId,
-                        sessionRepository = container.data.sessionRepository,
-                        profileRepository = container.data.profileRepository,
-                        actions = container.liveSession,
-                        backgroundErrors = container.backgroundErrors,
-                        degraded = {
-                            ReminderDiagnostics.read(
-                                context.applicationContext,
-                                container.liveSession.scheduler
-                            )
-                                .degraded
-                        }
-                    )
-                }
+            factory = screenViewModelFactory(container) {
+                LiveSessionViewModel(
+                    sessionId = sessionId,
+                    sessionRepository = container.data.sessionRepository,
+                    profileRepository = container.data.profileRepository,
+                    actions = container.liveSession,
+                    backgroundErrors = container.backgroundErrors,
+                    degraded = {
+                        ReminderDiagnostics.read(
+                            context.applicationContext,
+                            container.liveSession.scheduler
+                        )
+                            .degraded
+                    }
+                )
             }
         )
         val startFromReady = rememberStartSession(startSession, openOnStarted = false)
