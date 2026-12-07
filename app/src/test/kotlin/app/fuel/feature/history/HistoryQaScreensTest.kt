@@ -6,6 +6,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteractionCollection
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertWidthIsAtLeast
@@ -104,7 +105,13 @@ class HistoryQaScreensTest {
         val nodes = fetchSemanticsNodes()
         assertTrue("$where : aucun élément touchable trouvé", nodes.isNotEmpty())
         val density = composeRule.density
-        for (node in nodes) {
+        for (found in nodes) {
+            // BUG-198 : la zone de toucher est rognée par la zone visible ; une puce au bout d'une rangée à défilement
+            // horizontal (« Période : Tout ») sort de l'écran avec le vrai texte. On l'amène d'abord dans la zone
+            // visible (sans effet hors d'un contenu défilant), puis on relit le nœud.
+            val one = composeRule.onNode(SemanticsMatcher("nœud ${found.id}") { it.id == found.id })
+            runCatching { one.performScrollTo() }
+            val node = one.fetchSemanticsNode()
             val label = node.config.getOrElse(SemanticsProperties.ContentDescription) { emptyList() }.joinToString() +
                 node.config.getOrElse(SemanticsProperties.Text) { emptyList() }.joinToString()
             // Zone de toucher (élargie à 48 dp par `minimumInteractiveComponentSize` pour les puces et icônes M3).

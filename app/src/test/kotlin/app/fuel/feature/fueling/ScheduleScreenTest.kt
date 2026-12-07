@@ -27,6 +27,7 @@ import app.fuel.engine.Sport
 import app.fuel.engine.WarningCode
 import app.fuel.engine.schedule.IntakeScheduler
 import app.fuel.feature.session.text
+import app.fuel.testing.TestScreens
 import app.fuel.ui.theme.FuelTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -82,6 +83,7 @@ class ScheduleScreenTest {
     }
 
     @Test
+    @Config(qualifiers = TestScreens.DIALOG_WITH_FIELD) // piège du dialogue à champ (BUG-198)
     fun `intakes are listed and read as one block, edits and save call back`() {
         var removed = 0
         var saved = false

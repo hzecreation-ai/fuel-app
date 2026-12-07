@@ -2,6 +2,8 @@ package app.fuel.feature.fueling
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -274,7 +276,10 @@ class SessionCarbsSoftCapAppTest {
             CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
                 FuelTheme {
                     Surface {
-                        Column(Modifier.padding(horizontal = FuelDimens.screenMargin)) {
+                        // Défilement comme à l'écran : 5 blocs longs à 200 % ne tiennent pas sur 780 dp (BUG-198).
+                        Column(
+                            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = FuelDimens.screenMargin)
+                        ) {
                             texts.forEach { InfoBlock(variant = InfoBlockVariant.Warning, text = it) }
                         }
                     }

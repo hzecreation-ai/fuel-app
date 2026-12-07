@@ -240,14 +240,17 @@ class ResultScreenTest {
             ResultContent(calc, SaveStatus.NEW, saving = false, onBack = {
             }, onDetail = {}, onSave = {}, source = source())
         }
-        val heat = bounds(composeRule.onNode(hasText(text(R.string.engine_warning_heat_stress))))
-        val carbsName = bounds(
+        // BUG-198 : positions non rognées (à 200 %, le totem est sous le pli ; rognées, ses bornes seraient vides).
+        val heat = layout(composeRule.onNode(hasText(text(R.string.engine_warning_heat_stress))))
+        val carbsName = layout(
             composeRule.onNode(
                 hasText(text(R.string.nutrient_name_carbs), substring = true) and
                     hasText(NutrientKit.unbreakableUnit(text(R.string.result_j_unit_g_per_hour)), substring = true)
             )
         )
-        assertTrue(heat.bottom <= carbsName.top)
+        assertTrue("avertissement vide", heat.height > 0f)
+        assertTrue("totem vide", carbsName.height > 0f)
+        assertTrue("chaleur sous le totem : $heat / $carbsName", heat.bottom <= carbsName.top)
     }
 
     @Test
@@ -395,7 +398,8 @@ class ResultScreenTest {
             )
         }
         composeRule.onNodeWithText(text(R.string.result_save)).performClick()
-        composeRule.onNodeWithText(text(R.string.result_j_more)).performClick()
+        // BUG-198 : « Plus de détail » est dans le contenu défilant ; avec le vrai texte il peut être sous le pli.
+        composeRule.onNodeWithText(text(R.string.result_j_more)).performScrollTo().performClick()
         assertTrue(saved)
         assertTrue(detail)
     }

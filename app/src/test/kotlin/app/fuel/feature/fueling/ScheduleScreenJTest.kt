@@ -33,6 +33,7 @@ import app.fuel.data.model.SessionStatus
 import app.fuel.engine.EngineResult
 import app.fuel.engine.schedule.IntakeScheduler
 import app.fuel.feature.session.SessionFormat
+import app.fuel.testing.TestScreens
 import app.fuel.testing.TimelineFixtures
 import app.fuel.ui.theme.FuelTheme
 import org.junit.Assert.assertEquals
@@ -146,6 +147,7 @@ class ScheduleScreenJTest {
     }
 
     @Test
+    @Config(qualifiers = TestScreens.DIALOG_WITH_FIELD) // piège du dialogue à champ (BUG-198)
     fun `recalculating after a manual edit asks first, not before (CA5)`() {
         var state by mutableStateOf(TimelineFixtures.state())
         var regenerated = 0
@@ -202,6 +204,7 @@ class ScheduleScreenJTest {
     }
 
     @Test
+    @Config(qualifiers = TestScreens.DIALOG_WITH_FIELD) // piège du dialogue à champ (BUG-198)
     fun `no intake shows the empty state with its action`() {
         val base = TimelineFixtures.state()
         var adding = 0
