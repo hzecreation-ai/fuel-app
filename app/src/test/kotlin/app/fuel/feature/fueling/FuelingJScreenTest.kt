@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.toSize
@@ -162,6 +163,15 @@ class FuelingJScreenTest {
             gauge.fetchSemanticsNode().let { Rect(it.positionInRoot, it.size.toSize()) }
         }
         boxes.forEach { assertTrue("jauge pas en ligne : $it", it.width > it.height) }
+        // Revue QA (vague 7) : chaque jauge reste entière dans la largeur de l'écran (`assertIsDisplayed` se contente
+        // d'une partie visible).
+        val screenWidth = composeRule.onRoot().fetchSemanticsNode().size.width
+        boxes.forEach {
+            assertTrue(
+                "jauge hors écran : $it (écran $screenWidth px)",
+                it.left >= 0f && it.right <= screenWidth
+            )
+        }
         boxes.zipWithNext().forEach { (above, below) ->
             assertTrue("jauges côte à côte : $boxes", above.bottom <= below.top)
         }

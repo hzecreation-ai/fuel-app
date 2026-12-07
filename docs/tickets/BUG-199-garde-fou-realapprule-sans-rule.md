@@ -1,6 +1,6 @@
 # BUG-199 — Garde-fou `RealAppRuleGuardTest` : une `RealAppRule` qui n'est pas une règle JUnit passe
 
-- **Statut** : en revue (07/12/2026) — ouvert le 07/12/2026 (revue et QA de la vague 6), corrigé sur `fix/199-garde-fou-realapprule`
+- **Statut** : corrigé, validé en revue et QA (07/12/2026, `integration/vague7`), à fusionner — statut précédent : en revue (07/12/2026) — ouvert le 07/12/2026 (revue et QA de la vague 6), corrigé sur `fix/199-garde-fou-realapprule`
 - **Gravité** : mineure (tests seulement). Gêne : un test de l'appli réelle peut perdre la protection de BUG-197 sans que le garde-fou ni le contrôle d'ordre ne le voient.
 - **Lié à** : BUG-197, [ADR 012](../decisions/012-fabrique-viewmodels-et-tests-appli-reelle.md), `docs/tests.md` § 110 (Q-197-7)
 
@@ -50,3 +50,9 @@ Essai temporaire `app/src/test/kotlin/app/fuel/navigation/QaProbeGuardTest.kt` d
 - `./gradlew :app:testDebugUnitTest --tests "*.RealAppRuleGuardTest"` : 4/4 verts (les 16 classes existantes ne sont pas signalées).
 - Refaire la contre-épreuve ci-dessus : le garde-fou doit nommer le fichier et la ligne de la règle non déclarée.
 - Suite complète `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` : BUILD SUCCESSFUL (app 2252, data 190, engine 494, network 143 tests, 0 échec).
+
+## Revue et QA (07/12/2026, branche `integration/vague7`)
+Verdict : **validé**. Détail : `docs/tests.md` § 113. Aucune correction.
+- Expression `declaredRule` relue : forme unique `@get:Rule(order = 0) val nom [: RealAppRule] = RealAppRule(` sur le code sans commentaires ni chaînes ; chaque `RealAppRule(` qui n'en est pas la fin est signalé avec chemin et ligne ; `private`, `@Rule` + `@JvmField`, sans ordre et `order = 1` refusés ; `RealAppRuleTest` hors champ (ne compose pas l'appli réelle). CA1 à CA3 et CA6 conformes ; ADR 012 complétée d'une phrase.
+- **Contre-épreuve rejouée (CA4)** : `app/src/test/kotlin/app/fuel/navigation/QaProbeGuardTest.kt` temporaire (`private val realApp = RealAppRule()`, `@get:Rule val composeRule`, `setContent { MainScaffold() }`) ⇒ `real app tests use RealAppRule` rouge : « `app/src/test/kotlin/app/fuel/navigation/QaProbeGuardTest.kt:15 : RealAppRule sans @get:Rule(order = 0)` ». Sonde retirée.
+- CA5 : garde-fou vert sur la suite (aucune des classes existantes signalée) ; suite complète verte (§ 113).

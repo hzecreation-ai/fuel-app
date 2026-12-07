@@ -1,6 +1,6 @@
 # BUG-198 — Tests de disposition « à 200 % » sans rendu `NATIVE` : vérifications vides de sens
 
-- **Statut** : en revue (07/12/2026, option B réalisée sur `fix/198-rendu-natif`, voir « Réalisation ») — ouvert le 07/12/2026 (revue et QA de la vague 6)
+- **Statut** : corrigé, validé en revue et QA (07/12/2026, `integration/vague7`), à fusionner ; un point à trancher sur la durée (CA2) — statut précédent : en revue (07/12/2026, option B réalisée sur `fix/198-rendu-natif`, voir « Réalisation ») — ouvert le 07/12/2026 (revue et QA de la vague 6)
 - **Gravité** : mineure (tests seulement ; aucun défaut visible trouvé dans l'appli). Gêne : une régression de mise en page (texte coupé, liens qui ne s'empilent plus, valeur hors écran) passerait ces tests sans être vue.
 - **Lié à** : ticket 107 (constat du développeur, CA1), `docs/tests.md` § 1.2 (règle « Mesures de texte en rendu `NATIVE` ») et § 111
 
@@ -187,3 +187,14 @@ Aucun trouvé (hors BUG-200, non traité ici).
 2. Retirer `graphicsMode=NATIVE` de `robolectric.properties` ⇒ `RenderingDefaultsTest` rouge ; retirer `qualifiers=…` ⇒ rouge ; remettre.
 3. Ajouter `@GraphicsMode(GraphicsMode.Mode.LEGACY)` sur une classe de test ⇒ `NoLegacyGraphicsGuardTest` rouge.
 4. Rejouer une mutation du § 112 (ex. `fittingCount` qui ignore la largeur) ⇒ le test visé est rouge.
+
+## Revue et QA (07/12/2026, branche `integration/vague7`)
+Verdict : **validé**, avec un point à trancher (durée). Détail : `docs/tests.md` § 113.
+- **CA1, CA8** : conformes (`robolectric.properties` commenté ; aucun `LEGACY` ; seul `app/src/test`, `robolectric.properties` et `docs/` changent).
+- **CA3 — aucun test affaibli** : chaque test modifié comparé avant / après. `SessionCarbsSoftCapAppTest` : le `verticalScroll` reproduit la pile réelle de `SubScreen` (défilement puis marge `screenMargin`), assertion inchangée. `ResultScreenTest` BUG-117 et CA5, `PlanProductsSettingTest` CA6 : vérifications plus fortes (bornes non rognées, non vides, alignement réel, repli faute de place). CA6 de `ResultScreenTest`, `NewSessionFlowTest`, `AccessibilityAuditTest` : même vérification précédée de `performScrollTo()`. `HistoryQaScreensTest` : seuil et nœuds inchangés ; le défilement ne peut pas masquer une cible trop petite.
+- **`FuelingJScreenTest` CA5, écart à l'avis** : accepté (la jauge en ligne fait ≈ 234 dp, « ≥ 300 dp » serait faux). Trou comblé par la QA : rien ne vérifiait que chaque jauge tient entière dans l'écran ⇒ assertion ajoutée, contre-épreuve faite (colonne décalée de 150 dp : seule la nouvelle assertion échoue).
+- **`TestScreens.DIALOG_WITH_FIELD`** : explication vérifiée par une sonde `AlertDialog` Material 3 nu (champ : bloque à 360 et 411 dp, passe à 320 dp ; sans champ : passe à 360 dp). Piège Robolectric, pas de l'appli ; les 6 méthodes sont des tests de comportement, le contournement ne masque aucune vérification de disposition.
+- **Contre-épreuves rejouées** (CA4 à CA6) : témoin `RenderingDefaultsTest` (les deux lignes, séparément), garde-fou `LEGACY` (forme importée), `HistoryQaScreensTest` (dédiée, absente de la réalisation : rouge « « Période : Tout » haut de 40.0.dp » quand la puce hors écran est réduite **et** que l'élargissement automatique de la zone de toucher à 48 dp est neutralisé — sans cette neutralisation la mutation reste verte, ce qui est consigné au § 1.2).
+- **CA7** : § 1.2 relu et complété par la QA (`assertIsDisplayed` = partie visible ; zones de toucher élargies par Compose ; contre-épreuve consignée avec son message ; portée du piège du dialogue à champ).
+- **CA2** : suite complète verte (app 2 257 dont 163 ignorés, data 190, engine 494, network 143 ; lint, spotless, assemblages debug et release). 3 passes `--rerun` sur poste calme : **54,2 / 54,5 / 55,6 s** contre 49-52 s de référence (moyenne 49,7 s) : + 10 % sur la moyenne, + 5 % sur la référence haute. Somme des durées par classe inchangée (170 s contre 168 s) : l'écart vient de la répartition entre JVM, pas du rendu. **À trancher** par le chef de projet : accepter, ou fixer la nouvelle référence à ≈ 55 s.
+- Aucun défaut de l'appli trouvé (BUG-200 reste ouvert à part).
