@@ -4067,3 +4067,31 @@ Contre-épreuves rejouées (mutations temporaires, toutes retirées ; `git statu
 ### 113.3 Non vérifié
 - CI GitHub (runner Linux) : non lancée (rien n'est poussé) ; en particulier la stabilité des comptes de pastilles de `PlanProductsSettingTest` CA6 sous rendu natif Linux.
 - Téléphone : sans objet (configuration des tests seulement).
+
+## 114. « Composer le ravito » en paysage (BUG-200) — réalisation
+
+Branche locale `fix/200-ravito-paysage` (base develop 0e89052). Correction : jauges épinglées seulement si la fenêtre fait au moins 480 dp de haut (`FuelingGaugeModel.PIN_MIN_WINDOW_HEIGHT_DP`), en plus de la règle de police existante. Écran nommé ajouté : `TestScreens.PHONE_LANDSCAPE` (`w780dp-h360dp-land`).
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-200-1 | Fonction pure : épinglé si police < 115 % **et** hauteur ≥ 480 dp ; bornes 479 / 479,9 / 480 ; 384 et 360 dp ; 200 % en fenêtre haute / basse ; hauteur 0 (pas encore mesurée) ⇒ la police seule décide | `FuelingGaugeModelTest` | OK |
+| Q-200-2 | Paysage 100 % : zone défilante ≥ 150 dp ; plan vide, « Proposer un plan », « + » d'une ligne, « Réinitialiser » (≥ 48 dp), ajout d'un produit atteints par `performScrollTo()` et cliqués ; « Enregistrer » entier dans l'écran (bornes non rognées) | `FuelingLandscapeTest` | OK |
+| Q-200-3 | Paysage 100 % : jauges trois de front (même haut, côte à côte, bornes non rognées) et non épinglées (titre hors écran en bas du contenu) | `FuelingLandscapeTest` | OK |
+| Q-200-4 | Portrait 360 × 780 dp, 100 % : jauges toujours épinglées (titre et trois jauges visibles en bas du contenu) | `FuelingLandscapeTest` ; `FuelingJScreenTest` (CA5, 200 %) inchangé | OK |
+| Q-200-5 | Paysage 200 % : zone défilante ≥ 100 dp, jauges en ligne, « Réinitialiser » et produits atteints, « Enregistrer » entier | `FuelingLandscapeTest` | OK |
+| Q-200-6 | Plan modifié non enregistré conservé à la recréation, en paysage (`StateRestorationTester` ; `RuntimeEnvironment.setQualifiers` recrée l'activité de test sans son contenu Compose : « No compose hierarchies found ») ; `FuelingResetQaTest` rotation vert | `FuelingLandscapeTest`, `FuelingResetQaTest` | OK |
+| Q-200-7 | Vérification complète | `spotlessApply` puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` | vert : app 2 266 (165 ignorés dont les 2 captures), data 190 (1), engine 494, network 143, 0 échec ; aucun avertissement lint nouveau |
+
+Contre-épreuves (mutations temporaires de `FuelingScreens.kt`, retirées) :
+
+| Mutation | Échec constaté |
+|---|---|
+| Ancienne règle : hauteur ignorée (`pinGauges(fontScale, 0f)`) | 3 tests paysage 100 % rouges : « zone défilante de 0.0.dp (au moins 150 dp attendus) » ; « Semantic Node has no parent layout with a Scroll SemanticsAction » (jauges épinglées) ; rotation : « ComposeTimeoutException: Condition still not satisfied after 10000 ms » (ajout du produit inatteignable). Portrait 100 % et paysage 200 % verts (attendu : la police seule les décidait déjà) |
+| Disposition des jauges liée à l'épinglage (`if (pinned)` au lieu de `if (!inline)`) | « jauges trois de front » rouge : « The component with ContentDescription contains 'Eau,' … is not displayed! » (jauges compactes empilées) |
+
+Captures : `FuelingLandscapeCaptureTest` (`200-paysage-{100,200}-{haut,plan,produits}-{clair,sombre}.png`, 780 × 360 dp xxhdpi), ignoré sans `FUEL_CAPTURES_DIR`.
+
+### 114.1 Non vérifié
+- Téléphone (S25 en paysage, 100 % et 200 %) : à faire par le porteur avant fusion (CA6). Sous Robolectric la fenêtre n'a pas de barres système : la hauteur utile du S25 est un peu plus faible (≈ 330 à 360 dp), toujours sous le seuil.
+- Passage portrait → paysage dans la même composition : non simulé (voir Q-200-6) ; la règle lit la hauteur à chaque composition (`LocalWindowInfo`), donc suit le changement.
+- Autres écrans en paysage : lecture du code seulement (aucun autre `SubScreen(header = …)`), voir la fiche.

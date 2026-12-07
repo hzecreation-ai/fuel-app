@@ -1,7 +1,7 @@
 # BUG-200 — « Composer le ravito » en paysage (et sur petit écran) : la zone du plan a 0 dp de haut
 
-- **Statut** : ouvert (07/12/2026, trouvé par la QA pendant l'étude de BUG-198) — non corrigé, **à confirmer sur appareil**
-- **Gravité** : majeure si confirmée sur téléphone en paysage (écran de composition inutilisable : plan, « Réinitialiser », produits à ajouter inaccessibles), mineure sinon (écrans de 470 dp de haut ou moins, rares).
+- **Statut** : **en revue** (07/12/2026) — ouvert le 07/12/2026 par la QA (étude de BUG-198) ; **confirmé par le porteur sur son Galaxy S25** le 07/12/2026 (paysage : ni plan ni « Réinitialiser », pas de défilement) ; correction recommandée par l'architecte retenue par le porteur (rotation gardée)
+- **Gravité** : majeure (confirmée sur appareil : écran de composition inutilisable en paysage).
 - **Lié à** : BUG-198 (§ « Mesures du 07/12 », tests 4–12 de l'option B)
 
 ## Constat
@@ -56,3 +56,36 @@ Le designer UX valide le rendu en paysage (capture clair / sombre, police 100 % 
 5. Rotation : l'état du plan non enregistré est conservé au passage portrait ↔ paysage (le test existant de `FuelingResetQaTest` reste vert, plus un cas « plan modifié puis rotation »).
 6. Vérifié sur le S25 en paysage par le porteur (capture dans la fiche).
 7. Signalé, non exigé : un tour rapide de la QA sur le S25 en paysage des autres écrans à éléments fixes (séance en cours, horaires) ; tout défaut trouvé fait l'objet d'une fiche séparée.
+
+## Critères d'acceptation (avis de l'architecte, retenus par le porteur le 07/12/2026)
+- [x] 1. Fenêtre < 480 dp de haut (`TestScreens.PHONE_LANDSCAPE`, 780 × 360 dp), police 100 % : jauges non épinglées ; une ligne du plan, « Proposer un plan », « Réinitialiser » et les produits à ajouter atteints par `performScrollTo()` et cliqués ; « Enregistrer » visible et entier.
+- [x] 2. Portrait 360 × 780 dp : 100 % inchangé (jauges épinglées) ; 200 % inchangé (jauges en lignes, défilent).
+- [x] 3. Fonction pure `pinGauges(fontScale, windowHeightDp)` testée (bornes 479 / 480).
+- [x] 4. Test Compose paysage dédié (`FuelingLandscapeTest`, rendu `NATIVE`, écran nommé) ; contre-épreuve consignée (seuil neutralisé ⇒ rouge).
+- [x] 5. Rotation : `FuelingResetQaTest` « rotation keeps the reset button… » vert ; cas « plan modifié puis rotation » ajouté (en paysage).
+- [ ] 6. Vérifié sur le S25 en paysage par le porteur (capture dans la fiche) — **à faire** avant fusion, avec l'avis du designer UX sur les captures.
+- [ ] 7. (signalé, non exigé) Tour de la QA sur le S25 en paysage des autres écrans à éléments fixes.
+
+## Réalisation (07/12/2026, branche `fix/200-ravito-paysage`)
+
+### Ce qui change
+- `FuelingGaugeModel.pinGauges(fontScale, windowHeightDp)` : jauges épinglées seulement si la police les laisse trois de front (règle existante, < 115 %) **et** si la fenêtre fait au moins `PIN_MIN_WINDOW_HEIGHT_DP` = 480 dp de haut (limite de la hauteur « compacte » Material). Hauteur pas encore mesurée (0) : la police seule décide (pas de saut au premier affichage en portrait).
+- `FuelingScreens.kt` : hauteur de la fenêtre lue par `LocalWindowInfo.current.containerSize` convertie en dp (pas de bibliothèque `material3-adaptive`, pas de `Configuration.screenHeightDp` que lint signale) ; `GaugesBlock(state, pinned)` : l'épinglage ne décide plus que de la marge haute ; la disposition (trois de front / en lignes) suit la seule police. En paysage à 100 %, les jauges gardent donc leur rendu habituel (trois de front) mais défilent avec le plan ; à 200 % rien ne change (en lignes, dans le défilement). Aucun nouveau rendu.
+- À l'écran : en paysage, la barre du haut et « Enregistrer le plan » restent fixes ; tout le reste (cibles, « Où en est le plan », jauges, plan, « Réinitialiser », modèles, produits à ajouter) défile dans une zone d'environ 230 dp sous Robolectric (0 dp avant). Le petit écran portrait de 470 dp de haut (même défaut, relevé par la QA) est couvert par la même règle. En portrait ≥ 480 dp : rien ne change.
+- Orientation non verrouillée. Accessibilité minimale inchangée (libellés, cibles ≥ 48 dp vérifiées en paysage pour « Réinitialiser » et l'ajout de produit).
+
+### Tests
+- `FuelingGaugeModelTest` : bornes 479 / 479,9 / 480, paysage 384 et 360 dp, police 200 % en fenêtre haute et basse, hauteur 0.
+- `FuelingLandscapeTest` (nouveau, rendu `NATIVE`) : paysage 100 % (zone défilante ≥ 150 dp, plan / « + » d'une ligne / « Réinitialiser » / ajout d'un produit atteints et cliqués, « Enregistrer » entier dans l'écran) ; paysage 100 % jauges trois de front et non épinglées ; portrait 100 % jauges épinglées ; paysage 200 % ; plan modifié puis recréation (rotation émulée par `StateRestorationTester`, `RuntimeEnvironment.setQualifiers` recréant l'activité de test sans son contenu Compose).
+- `TestScreens.PHONE_LANDSCAPE` = `w780dp-h360dp-land`.
+- Contre-épreuves (mutations temporaires du code de l'appli, retirées) : voir `docs/tests.md` § 114.
+- Vérification complète verte : app 2 266 tests (165 ignorés), data 190 (1), engine 494, network 143, 0 échec ; spotless, lint, assemblage debug.
+
+### Captures (avis du designer UX)
+`FuelingLandscapeCaptureTest` : `FUEL_CAPTURES_DIR=<worktree>/docs/captures ./gradlew :app:testDebugUnitTest --tests "*.FuelingLandscapeCaptureTest" --rerun` ⇒ `200-paysage-{100,200}-{haut,plan,produits}-{clair,sombre}.png` (780 × 360 dp, xxhdpi, sans barres système : sur le S25 la hauteur utile est un peu plus faible).
+
+### Comment tester sur le S25
+Séance planifiée → « Composer le ravito », tourner le téléphone : le contenu défile sous la barre, les jauges partent avec lui, « Proposer un plan » puis « Réinitialiser » et la liste des produits sont atteignables ; « Enregistrer le plan » reste en bas. Revenir en portrait : jauges de nouveau épinglées, plan non enregistré conservé. Refaire à 200 % de police.
+
+### Autres écrans (CA7, lecture du code)
+`SubScreen(header = …)` n'est utilisé que par cet écran : aucun autre écran n'a d'en-tête fixe en plus de la barre. Les autres sous-écrans à action flottante (horaires, ressenti, détail d'une séance Intervals.icu, produit, réglages, nouvelle séance, résultat, modification de séance) n'ont que la barre (56 dp) et l'action (≈ 56-80 dp) fixes : environ 220 dp défilent en paysage. La séance en cours défile entièrement. Pas de défaut du même type trouvé ; non vérifié sur appareil.
