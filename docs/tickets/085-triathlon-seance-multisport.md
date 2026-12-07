@@ -84,6 +84,16 @@ Prérequis : **084 livré** (sport `SWIMMING`, pas de prise dans l'eau, aucun co
 
 Source vérifiée : forum officiel Intervals.icu, « Triathlon/duathlon race type » (https://forum.intervals.icu/t/triathlon-duathlon-race-type/59772).
 
+## Sous-fiches
+ADR : `docs/decisions/012-seance-multisport-a-segments.md` (proposée).
+- `085-a-triathlon-adr-et-regles.md`
+- `085-b-triathlon-donnees-segments.md`
+- `085-c-triathlon-moteur-multisport.md`
+- `085-d-triathlon-saisie-et-resultat.md`
+- `085-e-triathlon-seance-en-cours.md`
+- `085-f-triathlon-export-et-historique.md`
+- `085-g-triathlon-regroupement-intervals.md` (plus tard)
+
 ## Critères d'acceptation (à préciser)
 - [ ] ADR rédigée et validée par le porteur avant tout code.
 - [ ] Découpage en tickets.
