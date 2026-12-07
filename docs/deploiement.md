@@ -40,6 +40,24 @@ Fichier : `.github/workflows/ci.yml`. Un seul job `build` sur `ubuntu-latest` : 
 
 Fournisseur de cache : `setup-gradle` v6 utilise par défaut le fournisseur « enhanced » (propriétaire, gratuit pour les dépôts publics, « Free Preview » pour les dépôts privés). Si ces conditions changent, passer `cache-provider: basic` (open source, entrées plus grosses, sans nettoyage).
 
+### Artefacts : durée de conservation et quota (ticket 108)
+Le stockage des artefacts du dépôt est plafonné (quota du compte GitHub). Sans réglage, GitHub garde chaque artefact 90 jours : le 07/12/2026, 464 artefacts (≈ 3,6 Go) avaient atteint le quota et la CI de la PR #141 a échoué à l'envoi des artefacts (*Artifact storage quota has been hit*).
+
+| Artefact | Workflow | Conservation | Usage |
+|---|---|---|---|
+| `app-debug-apk` | `ci.yml` | **7 jours** | installer la PR sur un téléphone pendant sa revue |
+| `rapports` (lint, tests) | `ci.yml` | **7 jours** | lire un échec pendant la revue |
+| `kerozen-X.Y.Z-N-aab` | `release.yml` | **30 jours** | envoi dans la Play Console (archivé par le porteur) |
+| `kerozen-X.Y.Z-N-mapping` | `release.yml` | **90 jours** | lire une trace de plantage (archivé par le porteur avec l'AAB) |
+| `rapports-release` (seulement si échec) | `release.yml` | **14 jours** | diagnostiquer un run Release raté |
+
+**Si le quota est de nouveau atteint** (étapes « Publier … » en échec avec *Artifact storage quota has been hit*) :
+1. Lister les artefacts : `gh api --paginate repos/hzecreation-ai/fuel-app/actions/artifacts --jq '.artifacts[] | [.id, .name, .size_in_bytes, .created_at, .workflow_run.head_branch] | @tsv'`.
+2. Supprimer ceux des PR déjà fusionnées (APK debug, rapports), un par un : `gh api -X DELETE repos/hzecreation-ai/fuel-app/actions/artifacts/<id>` (API `DELETE /repos/{owner}/{repo}/actions/artifacts/{id}`). Garder les AAB et mappings non encore archivés. Action destructive : avec l'accord du porteur.
+3. Relancer la CI de la PR (*Re-run failed jobs*). GitHub ne recalcule le quota que toutes les **6 à 12 h** : une relance immédiate peut encore échouer ; attendre et relancer.
+
+Depuis le 07/12/2026 (décision du porteur), les deux étapes « Publier … » de `ci.yml` ont `continue-on-error: true` : un envoi refusé n’empêche plus une CI verte (les vérifications, les tests et la release minifiée restent bloquants). Dans ce cas, l’étape apparaît en orange dans le détail du job et l’APK n’est pas téléchargeable : le reconstruire en local si besoin.
+
 ### Réglages Gradle (`gradle.properties`, modules)
 - `org.gradle.parallel`, `org.gradle.caching`, `org.gradle.configuration-cache` : activés.
 - Démon Gradle `-Xmx4g -XX:+UseParallelGC` (lint s'exécute dans le démon) ; démon Kotlin plafonné à `-Xmx2g` (sinon il hérite des 4 Go du démon Gradle, soit 8 Go cumulés sur un runner de 7 à 16 Go).
