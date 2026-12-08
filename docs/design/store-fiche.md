@@ -103,3 +103,9 @@ Accroche de la bannière : « Ton ravito d’endurance, calculé et rappelé. »
 6. **Ordre et accroches des captures**, choix des captures facultatives 7 et 8, cadre sombre pour toutes (ou variante claire).
 7. **Avertissement santé** : relecture par le PO du paragraphe « À SAVOIR » (version courte de l'avertissement de l'appli).
 8. Ajouter « hydratation » et « ravitaillement » dans la description longue si le porteur veut mieux ressortir sur ces recherches (par exemple « glucides, eau (hydratation) et sodium »).
+
+## Réponses du porteur (08/12/2026)
+- « Gratuit, sans pub, sans compte » : **oui**, la mention peut être écrite.
+- Rappels sur montre ou compteur : **vérifiés par le porteur**, ils fonctionnent ; le passage peut rester.
+- Passages sur Intervals.icu : **gardés**, même tant que Kerozen n'y est pas visible par tous.
+- Ordre des captures et cadre sombre : en attente (le porteur a demandé à revoir l'ordre).
