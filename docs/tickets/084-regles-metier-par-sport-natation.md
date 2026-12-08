@@ -1,6 +1,6 @@
 # Ticket 084 — Règles métier propres à un sport (natation, ski de fond) — étude PO
 
-- **Statut** : étude PO validée par le porteur (07/12/2026) ; note technique tranchée et **découpage en tickets 084-a à 084-j proposé** par l'architecte (08/12/2026) — **à valider par le porteur**, questions au PO ouvertes (voir fin de fiche)
+- **Statut** : étude PO validée par le porteur (07/12/2026) ; note technique tranchée et **découpage en tickets 084-a à 084-j proposé** par l'architecte (08/12/2026) — **à valider par le porteur** ; questions au PO **répondues le 08/12/2026** (11 tranchées par le PO, 3 points à valider par le porteur : Q1 intervalle modifiable, Q7 fiche pesée, Q14 démarrage)
 - **Taille** : M (métier) ; réalisation découpée en 10 tickets S/M (voir « Découpage »)
 - **Dépendances** : 083 (catalogue des sports), 109 à 112 (ADR 013, fusionnés)
 
@@ -22,31 +22,33 @@ Natation = un sport du catalogue avec deux variantes : **piscine** et **eau libr
 
 **Piscine**
 - [ ] CA3. Séance piscine de 60 min : l'échéancier pendant est **vide** (0 g de glucides, 0 mL d'eau, 0 mg de sodium, aucune prise). Les conseils « avant » (repas ou collation riche en glucides 2 à 3 h avant ; un grand verre d'eau au moins 2 h avant) et « après » (boire selon la soif ; repas habituel) sont affichés.
-- [ ] CA4. Séance piscine de 2 h : toujours 0 pendant ; une collation de 30 à 60 g de glucides est prescrite dans l'heure qui précède.
+- [ ] CA4. Séance piscine de 2 h : toujours 0 pendant ; une collation de 30 à 60 g de glucides est prescrite dans l'heure qui précède. *(Précision, décision PO 08/12, Q8 : collation à partir de 1 h 15 (75 min inclus), en piscine et en eau libre, avec ou sans ravitaillement ; repas 2–3 h avant et verre d'eau affichés pour toutes les séances de natation ; pas de message « accompagnateur » en piscine.)*
 - [ ] CA5. Quelle que soit la durée en piscine, aucune eau et aucun sodium ne sont prescrits pendant la séance.
 
 **Eau libre**
-- [ ] CA6. Eau libre **sans ravitaillement déclaré** : 0 pendant, quelle que soit la durée ; au-delà de 2 h, le message « Au-delà de 2 h sans ravitaillement, prévois un accompagnateur » s'affiche.
-- [ ] CA7. Eau libre avec ravitaillement, séance ≤ 1 h 30 : 0 pendant (report avant/après comme CA4).
-- [ ] CA8. Eau libre avec ravitaillement, 1 h 30 à 2 h 30 : 30 à 60 g/h de glucides, prises **toutes les 30 min**, première prise entre 45 et 60 min.
-- [ ] CA9. Eau libre avec ravitaillement, 3 h : glucides **≤ 60 g/h** par défaut ; **≤ 90 g/h seulement** si « intestin entraîné » est coché au profil ; eau **≤ 400 mL/h et ≤ sudation estimée** ; sodium = règle existante appliquée à ce volume (pas de plancher fixe de 200 mg/h si le volume est faible) ; prises toutes les 30 min, première entre 45 et 60 min.
+- [ ] CA6. Eau libre **sans ravitaillement déclaré** : 0 pendant, quelle que soit la durée ; au-delà de 2 h, le message « Au-delà de 2 h sans ravitaillement, prévois un accompagnateur » s'affiche. *(Décision PO 08/12, Q3 : « au-delà de 2 h » = strictement plus de 120 min ; eau libre seulement.)*
+- [ ] CA7. Eau libre avec ravitaillement, séance ≤ 1 h 30 : 0 pendant (report avant/après comme CA4). *(Décision PO 08/12, Q3 : 1 h 30 pile = aucune prise ; prises au-delà de 1 h 30.)*
+- [ ] CA8. Eau libre avec ravitaillement, ~~1 h 30 à 2 h 30 : 30 à 60 g/h de glucides~~ **plus de 1 h 30 jusqu'à 2 h 30 inclus : glucides = matrice du ressenti, plafonnée à 60 g/h, sans plancher (« 30–60 g/h » = fourchette publiée indicative)** *(décision PO 08/12, Q3 et Q5)*, prises **toutes les 30 min**, première prise entre 45 et 60 min. *(Décision PO 08/12, Q1 et Q2 : l'intervalle du sport prime sur la préférence du profil ; eau plate et sel suivent la même fenêtre que les glucides — rien avant 45 min ni dans les 15 dernières minutes. Intervalle modifiable entre 20 et 45 min : **à valider par le porteur**.)*
+- [ ] CA9. Eau libre avec ravitaillement, 3 h : glucides **≤ 60 g/h** par défaut ; **≤ 90 g/h seulement** si « intestin entraîné » est coché au profil *(décision PO 08/12, Q4 : et seulement au-delà de 2 h 30 ; à 2 h 30 pile, 60 g/h)* ; eau **≤ 400 mL/h et ≤ sudation estimée** ; sodium = règle existante appliquée à ce volume (pas de plancher fixe de 200 mg/h si le volume est faible) ; prises toutes les 30 min, première entre 45 et 60 min.
 - [ ] CA10. Aucun texte ne laisse entendre que la nutrition protège du froid, de l'hypothermie ou de la désorientation.
 
 **Sudation dans l'eau**
-- [ ] CA11. La sudation natation est calculée **uniquement** à partir de la température de l'eau et de la combinaison (table de la section « Sources vérifiées »), jamais avec la table à terre ni la température de l'air.
-- [ ] CA12. Par défaut (champ non renseigné) : eau 18–24 °C, sans combinaison. Le formulaire propose un réglage **facultatif** de la température de l'eau et de la combinaison.
-- [ ] CA13. Si une pesée avant/après est saisie, elle remplace l'estimation (méthode existante).
-- [ ] CA14. Après la séance : boire selon la soif, ou 1,25 à 1,5 L par kg perdu si une pesée est saisie ; aucun message « bois beaucoup » ni volume au-delà.
+- [ ] CA11. La sudation natation est calculée **uniquement** à partir de la température de l'eau et de la combinaison (table de la section « Sources vérifiées »), jamais avec la table à terre ni la température de l'air. *(Décision PO 08/12, Q6 : ni profil de sudation, ni intensité, ni poids ; Q12 : bornes de la table dans « Réponses du PO ».)*
+- [ ] CA12. Par défaut (champ non renseigné) : eau 18–24 °C, sans combinaison. Le formulaire propose un réglage **facultatif** de la température de l'eau et de la combinaison. *(Décision PO 08/12, Q12 : températures acceptées 0 à 40 °C ; combinaison sans température = 0,3 L/h.)*
+- [ ] ~~CA13. Si une pesée avant/après est saisie, elle remplace l'estimation (méthode existante).~~ *Retiré, décision PO 08/12 (Q7) : la pesée n'existe pas dans l'appli. Fiche « pesée » pour tous les sports : à valider par le porteur.*
+- [ ] CA14. Après la séance : boire selon la soif~~, ou 1,25 à 1,5 L par kg perdu si une pesée est saisie~~ ; aucun message « bois beaucoup » ni volume ~~au-delà~~ chiffré. *(Décision PO 08/12, Q7 : branche « pesée » retirée ; Q9 : le conseil CAL-3, 24–30 g de glucides dans les 15 min, s'affiche aussi, puis « repas habituel » ; recharge 1–1,2 g/kg/h hors de cette version.)*
 
 **Intensité, rappels, Intervals.icu**
-- [ ] CA15. Intensité au **ressenti seul** (3 niveaux existants) ; pas d'allure aux 100 m ni de FC dans cette version.
-- [ ] CA16. Aucune notification pendant une séance de natation. L'écran de séance affiche le plan de ravitaillement en une carte lisible par l'accompagnateur (heure de chaque prise, quantité).
+- [ ] CA15. Intensité au **ressenti seul** (~~3 niveaux existants~~ **les 5 niveaux nommés et le RPE 1–10, comme en course à pied** — décision PO 08/12, Q10) ; pas d'allure aux 100 m ni de FC dans cette version.
+- [ ] CA16. Aucune notification pendant une séance de natation. L'écran de séance affiche le plan de ravitaillement en une carte lisible par l'accompagnateur (heure de chaque prise, quantité). *(Q14 : « Démarrer » seulement en eau libre avec ravitaillement, chrono et prochaine prise sans notification — recommandation PO, **à valider par le porteur**.)*
 - [ ] CA17. Import Intervals.icu : `Swim` → natation piscine, `OpenWaterSwim` → natation eau libre (sans ravitaillement par défaut). Type inconnu : comportement actuel inchangé.
 
 **Sources et santé**
 - [ ] CA18. Toutes les valeurs ci-dessus sont reportées dans `engine/SOURCES.md` par le développeur, avec le statut indiqué dans « Sources vérifiées » (source publiée ou [CHOIX PROJET]).
 - [ ] CA19. Les tests du moteur couvrent CA3 à CA9 et CA11 à CA13 (cas limites : 1 h 30 pile, 2 h 30 pile, eau < 18 °C, eau > 28 °C, combinaison).
-- [ ] CA20. Relecture par un diététicien du sport recommandée avant publication (Q12/R5), en particulier la table de sudation et le plafond de 400 mL/h.
+- [ ] CA20. Relecture par un diététicien du sport recommandée avant publication (Q12/R5), en particulier la table de sudation et le plafond de 400 mL/h. *(Ajout PO 08/12 : et les seuils de l'avertissement « eau chaude » de CA21.)*
+- [ ] CA21 *(ajout, décision PO 08/12, Q11)*. Avertissement « eau chaude », distinct de celui de l'air, quand l'eau est au-delà de 28 °C, ou quand la combinaison est portée dans une eau au-delà de 24 °C ; son texte ne laisse pas entendre que boire protège de la chaleur.
+- [ ] CA22 *(ajout, décision PO 08/12, Q13)*. Pas de règle de composition propre à l'eau libre ; l'écran du plan d'eau libre affiche l'aide « Au ravitaillement, privilégie une boisson glucidique et des gels ; évite ce qui se mâche. »
 
 ## Étude PO (07/12/2026)
 
@@ -220,7 +222,7 @@ Ordre de livraison ; chaque ticket est livrable seul, CI verte, sans montrer un 
 
 Parallélisme possible : 084-a avec 084-b et 084-c ; 084-i dès 084-c ; 084-h développé en parallèle de 084-f / 084-g mais fusionné juste avant 084-j. Les tickets 084-c, 084-e, 084-f et 084-g attendent les réponses du PO indiquées.
 
-**Hors du découpage** (à décider par le PO, Q7) : la **pesée avant / après** citée par CA13 et CA14 n'existe pas dans l'appli (aucune saisie ni calcul de pesée dans le code ni dans `docs/besoins.md`) ; « méthode existante » est donc à remplacer par une décision : retirer ces deux branches des CA, ou ouvrir un ticket propre (pour tous les sports).
+**Hors du découpage** (à décider par le PO, Q7) : la **pesée avant / après** citée par CA13 et CA14 n'existe pas dans l'appli (aucune saisie ni calcul de pesée dans le code ni dans `docs/besoins.md`) ; « méthode existante » est donc à remplacer par une décision : retirer ces deux branches des CA, ou ouvrir un ticket propre (pour tous les sports). **Décision PO 08/12 (Q7)** : branches retirées du 084 ; fiche « pesée » pour tous les sports recommandée plus tard, à valider par le porteur.
 
 ## Questions au PO (architecte, 08/12/2026) — sans réponse ici
 Elles bloquent les tickets indiqués ; les réponses sont à écrire dans cette fiche, puis reportées dans les tickets.
@@ -240,7 +242,69 @@ Elles bloquent les tickets indiqués ; les réponses sont à écrire dans cette 
 13. **Composition du plan d'eau libre** (bloque 084-g) : la proposition automatique doit-elle préférer les **boissons** (l'étude : « boisson liquide préférée » au ravitaillement bateau) et limiter le nombre de gels « dans la combinaison » ?
 14. **Démarrage d'une séance de natation** (bloque 084-g) : le téléphone reste au bord ou sur le bateau. Faut-il proposer « Démarrer la séance » (chrono et carte accompagnateur à l'heure réelle), ou seulement afficher le plan aux heures prévues à partir de l'heure de départ saisie ?
 
+## Réponses du PO (08/12/2026)
+Légende : **[PO]** tranché par le PO, cohérent avec les décisions du porteur du 07/12 ; **[PORTEUR]** vrai choix produit, à valider par le porteur (recommandation du PO indiquée). Statuts des valeurs : source publiée, ou **[CHOIX PROJET]**. Convention retenue pour tous les seuils de durée de la natation : « au-delà de X » = **strictement plus de X** ; « à partir de X » = X inclus.
+
+**Q1. Intervalle des prises en eau libre** — [PO] pour la règle, **[PORTEUR]** pour la liberté de le modifier.
+- [PO] La **règle du sport gagne** sur la préférence du profil (proposition de l'ADR 013) : la préférence de 20 min a été pensée pour le vélo et la course (prise en roulant, bidon à la main) ; en eau libre, chaque prise est un **arrêt** (nageur à la verticale, gourde tendue par l'accompagnateur), et les usages des nages longues sont de 20 à 30 min [CHOIX PROJET, étude §4]. Défaut 30 min, première prise à 60 min (fenêtre de début de 45 min).
+- [PORTEUR] Modifiable ou non : recommandation du PO = **modifiable, mais borné à 20–45 min** pour la natation [CHOIX PROJET] (au lieu de 5–120 min). Sous 20 min, les arrêts se multiplient (temps perdu, froid) ; au-delà de 45 min, chaque prise devient un gros volume d'un coup (glucides et eau), mal toléré à la verticale. Le nageur adapte ainsi le plan au rythme réel des ravitaillements (bateau, ponton à chaque tour).
+
+**Q2. Fin de séance sans prise** — [PO] : **15 min, règle commune inchangée** (`noCarbLastMinutes = null`). Aucune donnée propre à l'eau libre ne justifie une autre valeur ; avec des créneaux toutes les 30 min, passer à 20 min ne changerait presque aucun plan. [CHOIX PROJET], déjà en vigueur pour les autres sports (RAV-4 CA2).
+- **Ajout lié (084-c / 084-g)** : en natation (sport sans piste « boire en continu »), l'**eau plate et le sel** suivent la **même fenêtre que les glucides** (aucune prise avant 45 min ni dans les 15 dernières minutes). Sinon l'échéancier placerait un arrêt « eau » à 30 min, contraire à CA8 (« première prise entre 45 et 60 min »). Vélo, course, trail inchangés.
+
+**Q3. Bornes exactes** — [PO], fidèle au texte validé des CA :
+- **1 h 30 pile : aucune prise** (CA7 « ≤ 1 h 30 : 0 pendant ») ; prises **au-delà de 1 h 30** (91 min et plus). Pour les règles communes (seuil 0), la comparaison stricte ne change rien.
+- Message « accompagnateur » : **au-delà de 2 h** (2 h pile : pas de message ; 2 h 01 : message).
+- **2 h 30 pile** : relève de CA8 (plafond **60 g/h**, même avec intestin entraîné) ; 90 g/h possible seulement **au-delà de 2 h 30**.
+
+**Q4. Plafond « intestin entraîné »** — [PO] : **90 g/h seulement au-delà de 2 h 30** ; de 1 h 30 à 2 h 30, 60 g/h pour tous. C'est le sens de la décision 2 du porteur (« eau libre **longue** ») et de la source : ~60 g/h pour 2–3 h, ~90 g/h en multitransporteurs pour les efforts > 2 h 30 (Jeukendrup 2014, Sports Med 44 Suppl 1:S25-33). Nouveau champ de `SportRules` (durée minimale du plafond « intestin entraîné », commun `null`).
+
+**Q5. Plancher de 30 g/h** — [PO] : **pas de plancher** ; « 30–60 g/h » de CA8 est la **fourchette publiée** (Thomas 2016 ; Kerksick 2017), la cible est celle de la **matrice du ressenti telle quelle**, plafonnée à 60 g/h. Comme à terre, la matrice abaisse la cible à faible intensité (Jeukendrup 2014 : recommandations abaissables à faible intensité absolue). Effet utile en eau libre : une sortie très facile de 1 h 45, qui n'a qu'un arrêt (à 60 min), reçoit environ 30 g à cet arrêt au lieu de plus de 50 g avec un plancher de 30 g/h.
+
+**Q6. Facteurs de la sudation dans l'eau** — [PO] : **confirmé, uniquement la température de l'eau et la combinaison** (CA11, validé). Ni profil de sudation, ni intensité, ni poids : les mesures publiées dans l'eau sont peu nombreuses, sur de petits effectifs, et aucune ne donne de coefficient par profil (Cox 2002 : écarts individuels importants, sans modèle) ; multiplier une table déjà [CHOIX PROJET] par des facteurs établis **à terre** donnerait une précision illusoire. Effet borné : l'eau pendant est limitée à 400 mL/h et à 80 % de la perte estimée, et ne concerne que l'eau libre avec ravitaillement au-delà de 1 h 30. Le détail du calcul l'indique (« estimation moyenne d'après l'eau »).
+
+**Q7. Pesée avant / après** — [PO] pour la natation, **[PORTEUR]** pour une fiche nouvelle.
+- [PO] La pesée **n'existe pas** dans l'appli : les branches « pesée » de CA13 et CA14 sont **retirées du 084** (barrées ci-dessus, trace gardée). Après la séance : « bois selon ta soif », sans volume chiffré.
+- [PORTEUR] Recommandation du PO : **ouvrir plus tard une fiche « pesée avant / après » pour tous les sports**, priorité basse. C'est la méthode de référence pour connaître sa propre sudation (Sawka et al. 2007, ACSM, MSSE 39(2):377-390) et elle personnaliserait l'eau de tous les sports ; mais elle demande une saisie, un calcul et des garde-fous propres (R5 : ne jamais pousser à boire plus que la perte).
+
+**Q8. Collation et conseils avant** — [PO] :
+- **Collation de 30–60 g dans l'heure avant : à partir de 1 h 15 (75 min inclus)**, en piscine **et** en eau libre, **avec ou sans ravitaillement**. Seuil de 75 min : au-delà, la position de consensus recommande des glucides pendant l'effort (Thomas, Erdman, Burke 2016) ; comme la première prise en eau libre n'arrive qu'à 60 min, le début de séance repose sur ce qui a été mangé avant. [CHOIX PROJET] pour la quantité (étude §2).
+- **Repas ou collation riche en glucides 2–3 h avant** et **grand verre d'eau au moins 2 h avant** : affichés pour **toutes** les séances de natation, courtes comprises (conseils simples, sans quantité, sans risque ; CA3).
+- **Pas de message « accompagnateur » en piscine** : confirmé (on peut sortir de l'eau à tout moment).
+
+**Q9. Récupération** — [PO] :
+- Le conseil CAL-3 (24–30 g de glucides dans les 15 min) s'affiche **aussi** après la natation, **en plus** de « bois selon ta soif ; puis ton repas habituel » : même règle que les autres sports, aucune contradiction (une collation, puis le repas).
+- La recharge 1–1,2 g/kg/h « si nouvelle séance < 24 h » est **hors de cette version** (confirmé) : l'appli ne sait pas si une séance suit. À reprendre avec le triathlon ou les doublés (085).
+
+**Q10. Niveaux d'intensité** — [PO] : **la même chose qu'en course à pied** : les 5 niveaux nommés (Très facile à Course) et le RPE 1–10. « 3 niveaux existants » dans CA15 était une erreur de l'étude PO (corrigée ci-dessus). « Ressenti seul » signifie : ni puissance, ni FC, ni allure aux 100 m.
+
+**Q11. Chaleur dans l'eau** — [PO] : **oui, un avertissement « eau chaude »**, distinct de celui de l'air, quand :
+- l'eau est **au-delà de 28 °C** (mesures publiées : sudation 0,76 L/h à 27 °C et 1,25 L/h à 32 °C en 5 km à allure de course ; World Aquatics fixe 31 °C comme maximum en compétition d'eau libre — règlement à revérifier) ;
+- ou la **combinaison** est portée dans une eau **au-delà de 24 °C** (World Triathlon interdit la combinaison aux groupes d'âge à partir de 22 °C jusqu'à 1 500 m et de 24,6 °C au-delà — https://triathlon.org/agegroup/about_ag/faq).
+Seuils [CHOIX PROJET] appuyés sur ces repères. Texte proposé (tutoyé) : « Eau chaude : ton corps évacue mal la chaleur, même en nageant. Ralentis et écoute les signes de surchauffe ; boire davantage ne t'en protège pas. » Aucun texte sur le froid (CA10). Relecture qualifiée (CA20).
+
+**Q12. Table de sudation aux bornes** — [PO] :
+| Eau (sans combinaison) | Sudation estimée |
+|---|---|
+| moins de 18 °C | 0,2 L/h |
+| de 18 à 24 °C inclus (défaut) | 0,3 L/h |
+| plus de 24 et jusqu'à 28 °C inclus | 0,5 L/h |
+| plus de 28 °C | 0,8 L/h |
+- **Combinaison** : à partir de 22 °C, la valeur retenue est **la plus haute** entre la ligne de la température et 0,5 L/h (donc 0,5 L/h de 22 à 28 °C, 0,8 L/h au-delà de 28 °C) ; sous 22 °C, la combinaison ne change rien (0,2 ou 0,3 L/h).
+- **Sans température saisie** : ligne 18–24 °C ; si la combinaison est cochée sans température, **toujours 0,3 L/h** (on ne déduit pas une eau chaude d'une combinaison ; hypothèse signalée).
+- **Températures acceptées à la saisie : 0 à 40 °C** (proposition technique acceptée ; garde-fou de saisie [CHOIX PROJET]).
+
+**Q13. Composition du plan d'eau libre** — [PO] : **pas de nouvelle règle du moteur** dans cette version. La proposition part des produits que le sportif sélectionne (c'est lui qui prépare ce que l'accompagnateur tendra) ; le moteur propose déjà boissons et gels selon les cibles. Un **texte d'aide** sur l'écran du plan d'eau libre suffit : « Au ravitaillement, privilégie une boisson glucidique et des gels ; évite ce qui se mâche. » La carte accompagnateur nomme « boisson tendue par l'accompagnateur » ou « gel dans la combinaison » selon le produit. Point de vigilance de recette : sur 3 h, aucune prise unique ne doit dépasser environ 60 g de glucides ni 300 mL ; sinon, fiche de suivi.
+
+**Q14. Démarrage d'une séance de natation** — **[PORTEUR]**. Recommandation du PO : **proposer « Démarrer » seulement en eau libre avec ravitaillement**, pour l'accompagnateur qui tient le téléphone : chrono, heure réelle de la prochaine prise et carte de toutes les prises, **sans aucune notification ni son** ; rien à cocher (l'appli prescrit, elle ne contrôle pas). En piscine ou sans ravitaillement, pas de bouton « Démarrer » (il n'y a rien à suivre) : la fiche affiche les conseils avant / après. Alternative plus simple : jamais de « Démarrer », la carte affiche les heures prévues à partir de l'heure de départ saisie.
+
+### Questions à soumettre au porteur (3)
+1. **Intervalle des ravitaillements en eau libre** (Q1) : le nageur peut-il le changer ? Recommandation : oui, entre 20 et 45 min (30 min par défaut).
+2. **Pesée avant / après** (Q7) : une fonction « pèse-toi avant et après » pour tous les sports, plus tard ? Recommandation : oui, fiche séparée, priorité basse ; la natation part sans.
+3. **« Démarrer » une séance de natation** (Q14) : recommandation : seulement en eau libre avec ravitaillement, pour l'accompagnateur (chrono et prochaine prise, sans notification).
+
 ## Ce qui doit être validé par le porteur
 - La décision sur la note technique (ci-dessus, (a) et (b)) et les décisions de conception D1 à D9.
 - Le découpage 084-a à 084-j et son ordre ; le masquage provisoire de la natation pendant la réalisation (D6).
-- Le sort de la pesée (Q7), si le PO propose une fiche nouvelle.
+- Le sort de la pesée (Q7), si le PO propose une fiche nouvelle. *(PO 08/12 : proposée, priorité basse.)*
+- Les deux autres points ouverts par les réponses du PO : intervalle des ravitaillements modifiable entre 20 et 45 min (Q1) ; « Démarrer » en eau libre avec ravitaillement seulement (Q14).
