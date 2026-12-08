@@ -3,7 +3,7 @@
 - **Statut** : À faire
 - **Taille** : S
 - **Dépendances** : 085-b
-- **Parent** : 085 (ADR 012), 017 (export)
+- **Parent** : 085 (ADR 014), 017 (export)
 
 ## Objectif
 Sauvegarder et restaurer les séances multisport ; les reconnaître dans l'historique.

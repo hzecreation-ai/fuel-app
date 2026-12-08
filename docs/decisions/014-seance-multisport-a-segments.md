@@ -1,4 +1,4 @@
-# ADR 012 — Séance multisport à segments
+# ADR 014 — Séance multisport à segments
 
 - **Statut** : **proposée (07/12/2026, architecte)** — à valider par le porteur (ticket 085-a) avant tout code.
 - **Origine** : revue de conception du 02/12/2026 (`docs/revues/2026-12-02-revue-conception.md`, §1, recommandation 2), étude du ticket 085, décisions du porteur du 07/12/2026.

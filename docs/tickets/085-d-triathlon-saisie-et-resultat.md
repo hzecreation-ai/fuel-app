@@ -3,7 +3,7 @@
 - **Statut** : À faire
 - **Taille** : L
 - **Dépendances** : 085-b, 085-c ; maquette `designer-ux` validée par le porteur avant le code
-- **Parent** : 085 (ADR 012)
+- **Parent** : 085 (ADR 014)
 
 ## Objectif
 Permettre de saisir un triathlon à la main et d'afficher son plan par segment et au total.

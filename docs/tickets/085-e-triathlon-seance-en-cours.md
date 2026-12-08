@@ -3,7 +3,7 @@
 - **Statut** : À faire
 - **Taille** : M
 - **Dépendances** : 085-d
-- **Parent** : 085 (ADR 012), 015 (séance en cours)
+- **Parent** : 085 (ADR 014), 015 (séance en cours)
 
 ## Objectif
 Suivre un triathlon en cours : échéancier global, passage de segment automatique et recalage manuel.

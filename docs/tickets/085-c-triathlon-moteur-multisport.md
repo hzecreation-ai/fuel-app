@@ -3,7 +3,7 @@
 - **Statut** : À faire
 - **Taille** : M
 - **Dépendances** : 085-a, 084
-- **Parent** : 085 (ADR 012)
+- **Parent** : 085 (ADR 014)
 
 ## Objectif
 Calculer une séance triathlon par segment puis agréger dans `MultisportPlanner` (`:engine`, fonction pure), appelé par `MultisportCalculator` (`:app/domain`).

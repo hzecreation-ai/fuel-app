@@ -51,7 +51,7 @@ Prérequis : **084 livré** (sport `SWIMMING`, pas de prise dans l'eau, aucun co
 
 | # | Ticket | Taille | Dépend de |
 |---|---|---|---|
-| 085-a | ADR 012 validée par le porteur ; règles du PO reportées dans `besoins.md` | S | 084 (règles) |
+| 085-a | ADR 014 validée par le porteur ; règles du PO reportées dans `besoins.md` | S | 084 (règles) |
 | 085-b | Données : `session_segment`, colonne `format`, migration Room + test, DAO, dépôt | M | 085-a |
 | 085-c | Moteur : `MultisportPlanner` (report natation → vélo, plafonds par segment et total, format court, avertissements), `ENGINE_VERSION` 8, non-régression | M | 085-a, 084 |
 | 085-d | Saisie et résultat : formulaire multi-segments, cibles par segment + total, ravito par segment (maquette `designer-ux` validée avant) | L | 085-b, 085-c |
@@ -74,7 +74,7 @@ Prérequis : **084 livré** (sport `SWIMMING`, pas de prise dans l'eau, aucun co
 - Intervals.icu peut ajouter un type multisport : l'approche manuelle restera valable.
 
 ### 8. ADR proposée (non rédigée)
-**ADR 012 — Séance multisport à segments** : table `session_segment`, séance simple inchangée, calcul par segment + `MultisportPlanner`, `ENGINE_VERSION` 8, export format 3, passage de segment automatique avec recalage manuel, regroupement manuel Intervals.icu.
+**ADR 014 — Séance multisport à segments** : table `session_segment`, séance simple inchangée, calcul par segment + `MultisportPlanner`, `ENGINE_VERSION` 8, export format 3, passage de segment automatique avec recalage manuel, regroupement manuel Intervals.icu.
 
 ### 9. Questions au porteur
 1. **Périmètre** : triathlon seul (natation → vélo → course, ordre fixe), ou aussi duathlon/aquathlon et enchaînements libres ? L'ordre fixe simplifie le formulaire.
@@ -85,7 +85,7 @@ Prérequis : **084 livré** (sport `SWIMMING`, pas de prise dans l'eau, aucun co
 Source vérifiée : forum officiel Intervals.icu, « Triathlon/duathlon race type » (https://forum.intervals.icu/t/triathlon-duathlon-race-type/59772).
 
 ## Sous-fiches
-ADR : `docs/decisions/012-seance-multisport-a-segments.md` (proposée).
+ADR : `docs/decisions/014-seance-multisport-a-segments.md` (proposée).
 - `085-a-triathlon-adr-et-regles.md`
 - `085-b-triathlon-donnees-segments.md`
 - `085-c-triathlon-moteur-multisport.md`
