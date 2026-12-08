@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icône de l'appli (ticket 114) : couleurs de store-icone.svg, palette J (024-j-specs.md). -->
+<resources>
+    <!-- Fond encre (background sombre de J). Remplacé dans src/debug pour distinguer « Kerozen dev ». -->
+    <color name="launcher_background">#FF0A0C0F</color>
+    <!-- Fleur citron (primary sombre de J). -->
+    <color name="launcher_flower">#FFC8F03C</color>
+    <!-- Cœur ambre, la prise (tertiary sombre de J). -->
+    <color name="launcher_heart">#FFFFB870</color>
+</resources>
