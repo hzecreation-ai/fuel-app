@@ -4319,3 +4319,25 @@ Revue de code et QA en une passe (méthode du porteur), branche locale `feature/
 - Sérialisation de `SportRules` dans l'APK minifié **à l'exécution** : non exercée sur appareil (build et `mapping.txt` seulement).
 - **Clé de sport inconnue** : `DEFAULT.sportRules` a une entrée par sport ; dès le 084, **toute** séance (vélo compris) aura une clé `SWIMMING`, illisible par les versions 111 à 083 (rétrogradation, import d'un export plus récent au même schéma). Effet borné (pas de plantage, cibles enregistrées), donc note au 084 plutôt qu'une fiche BUG ; le 084 choisira : relecture tolérante (clés inconnues ignorées) ou acceptation documentée.
 - Séance sans prise pendant (084) : avertissements gardés tels quels (ex. `CAPPED_AT_SOFT_CAP` avec `capped = false`), `WATER_FLOOR` non nul, `compositionTargets()` à 0 : affichage et composition à revoir au 084.
+
+## 123. Échéancier par sport, appelants sur `scheduleFor` (112) — réalisation
+
+Branche `refactor/112-echeancier-par-sport` (depuis `develop` `4fbf58f`). Fiche : [112](tickets/112-echeancier-par-sport-appelants.md) ; [ADR 013](decisions/013-regles-par-sport-et-calcul-de-seance.md) § 2 et § 3.
+
+### 123.1 Plan et résultats
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-112-1 | Hors de `engine/src/main` (`app`, `data`, `network`), aucune lecture du bloc `schedule` d'un `EngineParameters` ; exception unique, réelle : `MethodFacts.kt` ; exemples fautif (8 formes, dont `storedParameters().schedule`, `?.schedule`, `EngineParameters::schedule`, chaîne sur deux lignes) et valide (`scheduleFor`, `rulesFor`, `state.schedule`, `scheduler.schedule(…)`, commentaires, chaînes) | `ScheduleParametersGuardTest` | OK |
+| Q-112-2 | `ScheduleViewModel` sur une séance de chaque sport : horaires 20/40/80/100 min, bornes 5–120, `scheduleParameters == scheduleFor(sport) == schedule` | `ScheduleBySportTest` | OK |
+| Q-112-3 | Règle non commune enregistrée pour le trail (`noCarbFirstMinutes = 30`) : la séance de trail la suit (1re prise ≥ 30 min), la séance de vélo garde les règles communes | `ScheduleBySportTest` | OK |
+| Q-112-4 | Bornes du compteur depuis les réglages effectifs, pour chaque sport (paramètres modifiés 7,5–60,5 ⇒ 8..60) | `ScheduleIntervalStepsTest` | OK |
+| Q-112-5 | Rappels de séance avec `scheduleFor` : mêmes rappels qu'avant | `LiveRemindersTest` (appel adapté, mêmes valeurs), tests du contrôleur de séance | OK |
+| Q-112-6 | Équivalence `scheduleFor(sport) == schedule`, `DEFAULT` et paramètres v1 à v7 (CA6) | `SportRulesTest`, `SportRulesCompatibilityTest` (111), non dupliqué | OK |
+| Q-112-7 | Corpus figé v7, `golden/engine-v7/` intact ; `ENGINE_VERSION` 7 ; `app/src/main/res`, Room, export inchangés | `GoldenCorpusTest`, `git diff 4fbf58f` | OK |
+| Q-112-8 | Contre-épreuves 1, 2, 2 bis, 3 de la fiche | mutations temporaires | rouges attendus (messages dans la fiche) |
+| Q-112-9 | `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug` | Gradle | **verte** (app 2 302 dont 166 ignorés, data 190 (1), engine 550, network 143 ; 0 échec) |
+
+### 123.2 Non vérifié / points ouverts
+- Contre-épreuve 2 telle qu'écrite (prises toutes les 30 min) impossible avant le 084 : l'intervalle de l'écran vient de la séance ou du profil, pas de `scheduleFor(sport).defaultIntervalMinutes` ; rejouée aussi sur `noCarbFirstMinutes` (horaires déplacés).
+- Garde-fou textuel : un `EngineParameters` sous un autre nom (`it.schedule`, `with(p) { schedule }`) n'est pas détecté.
+- `EngineTexts` (hors liste de la fiche) : erreurs de l'échéancier lues dans les réglages effectifs ; ailleurs, défaut `ScheduleParameters()` (ces erreurs n'y surviennent pas).

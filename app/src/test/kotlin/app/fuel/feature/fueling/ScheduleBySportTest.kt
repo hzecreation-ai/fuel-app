@@ -88,11 +88,11 @@ class ScheduleBySportTest {
     fun `every sport of the catalogue keeps the common schedule`() {
         Sport.entries.forEach { sport ->
             val state = ready(session(sport))
-            // Règles communes (CA8) : réglages effectifs = bloc `schedule`, mêmes horaires et mêmes bornes 5–120 min.
-            assertEquals(sport.name, state.parameters.scheduleFor(sport), state.scheduleParameters)
-            assertEquals(sport.name, state.parameters.schedule, state.scheduleParameters)
+            // Règles communes (CA8) : mêmes horaires, mêmes bornes 5–120 min, réglages effectifs = bloc `schedule`.
             assertEquals(sport.name, listOf(20.0, 40.0, 80.0, 100.0), state.schedule!!.intakes.map { it.atMinutes })
             assertEquals(sport.name, 5..120, IntervalSteps.bounds(state.scheduleParameters))
+            assertEquals(sport.name, state.parameters.scheduleFor(sport), state.scheduleParameters)
+            assertEquals(sport.name, state.parameters.schedule, state.scheduleParameters)
         }
     }
 
