@@ -54,6 +54,8 @@ object GoldenSnapshot {
 
     fun of(case: GoldenCase): JsonObject {
         val parameters = GoldenParameters.of(case.parameters)
+        // Ticket 111 (D3, CA10) : échéancier effectif du sport de la séance, comme le liront les appelants (112).
+        val schedule = parameters.scheduleFor(case.request.sport)
         val outcome = SessionCalculator(parameters).calculate(case.request)
         return buildJsonObject {
             when (outcome) {
@@ -71,10 +73,15 @@ object GoldenSnapshot {
                         put("source", targets.source.name)
                         targets(targets.targets)
                     }
-                    if (case.composition) put("plan", plan(parameters, targets.targets, entity.durationMin.toDouble()))
+                    if (case.composition) {
+                        put(
+                            "plan",
+                            plan(parameters, schedule, targets.targets, entity.durationMin.toDouble())
+                        )
+                    }
                 }
             }
-            put("schedule", PersistenceJson.encodeToJsonElement(ScheduleParameters.serializer(), parameters.schedule))
+            put("schedule", PersistenceJson.encodeToJsonElement(ScheduleParameters.serializer(), schedule))
         }
     }
 
@@ -156,14 +163,18 @@ object GoldenSnapshot {
     }
 
     /** Composition (`FuelingViewModel`) puis échéancier et rappels (`ScheduleViewModel`, `LiveReminders`). */
-    private fun plan(parameters: EngineParameters, targets: CompositionTargets, durationMinutes: Double): JsonObject {
+    private fun plan(
+        parameters: EngineParameters,
+        schedule: ScheduleParameters,
+        targets: CompositionTargets,
+        durationMinutes: Double
+    ): JsonObject {
         val proposal = when (
             val result = PlanComposer(parameters.composition).proposePlan(GoldenProducts.FAVORITES, targets)
         ) {
             is EngineResult.Invalid -> return buildJsonObject { putCodes("errors", result.errors) }
             is EngineResult.Success -> result.value
         }
-        val schedule = parameters.schedule
         val track = HydrationRhythm(schedule).plan(proposal.lines, durationMinutes)
         val hydration = (track as? EngineResult.Success)?.value
         return buildJsonObject {
