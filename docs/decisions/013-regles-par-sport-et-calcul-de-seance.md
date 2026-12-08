@@ -1,6 +1,7 @@
 # ADR 013 — Règles par sport dans le moteur et porte d'entrée unique « séance → cibles »
 
-- **Statut** : **proposée (08/12/2026, architecte)** — à valider par le porteur avant toute réalisation (tickets 109 à 113).
+- **Statut** : **acceptée — validée par le porteur le 08/12/2026** (ADR et découpage en tickets 109 à 112). Le ticket 113 (salinité de la sueur) est **différé** : fiche à ouvrir plus tard, sur décision du porteur. — statut précédent : proposée (08/12/2026, architecte).
+- **Tickets** : [109](../tickets/109-corpus-fige-non-regression-moteur-v7.md), [110](../tickets/110-porte-d-entree-session-engine.md), [111](../tickets/111-regles-par-sport-sport-rules.md), [112](../tickets/112-echeancier-par-sport-appelants.md) ; 113 différé.
 - **Origine** : analyse du tech lead du 08/12/2026 (moteur prêt pour la natation et le triathlon ?), vérifiée dans le code de `develop` le 08/12/2026 ; besoins de la natation (ticket 084, critères définitifs du PO du 07/12/2026) et du triathlon (ticket 085).
 - **Liens** : [ADR 006](006-moteur-de-calcul-isole.md) (moteur isolé, paramétré, versionné), [ADR 010](010-catalogue-des-sports.md) (catalogue des sports, garde-fou), `docs/architecture.md` §4 et §6, tickets [084](../tickets/084-regles-metier-par-sport-natation.md) et [085](../tickets/085-triathlon-seance-multisport.md).
 - **Numérotation** : l'ADR « Séance multisport à segments », rédigée le 07/12/2026 sur la branche des sports sous le numéro 012, **devra devenir l'ADR 014** : le numéro 012 est pris par l'ADR « fabrique unique des ViewModels » (acceptée le 07/12/2026). Elle s'appuiera sur la porte d'entrée décrite ici (§ 2).
@@ -94,11 +95,11 @@ La natation (084) demande des règles qui n'existent pas : pas de prise pendant 
 | 110 | Porte d'entrée `SessionEngine` dans `:engine` (`SessionInput`, `SessionResult`, `compositionTargets()`) ; `SessionCalculator` réduit à un adaptateur ; `SessionTargets.of` utilise `compositionTargets()` ; garde-fou « pas d'appel direct aux calculateurs » ; corpus 109 vert | M | 109 |
 | 111 | `SportRules`, `EngineParameters.sportRules` (`emptyMap()` au constructeur, `defaultFor` exhaustif dans `DEFAULT`), `rulesFor`, `scheduleFor`, application des règles dans `SessionEngine` (politique pendant, plafond glucides, plafond d'eau ; source de sudation `AIR` seule, `WATER` refusée tant que 084 n'apporte pas sa table) ; retrait de `canFuelDuringEffort` ; tests de règles non communes ; `ENGINE_VERSION` reste 7 ; corpus 109 vert | M | 110 |
 | 112 | Branchement des appelants : `FuelingViewModel`, `ScheduleViewModel`, `LiveReminders` sur `scheduleFor(sport)` ; garde-fou « pas de `parameters.schedule` hors du moteur » ; corpus 109 vert ; mise à jour de `docs/architecture.md` §4 et §6 | S | 111 |
-| 113 | Fiche d'étude PO : exposer ou non la salinité de la sueur (`sweatSaltiness`) dans le profil — sans code | XS | — |
+| 113 | Fiche d'étude PO : exposer ou non la salinité de la sueur (`sweatSaltiness`) dans le profil — sans code. **Différé** (porteur, 08/12/2026) : fiche non ouverte, à ouvrir plus tard | XS | — |
 
 Ensuite (hors de cet ADR) : le ticket de réalisation de la natation (084) se réduit à **déclarer** `Sport.SWIMMING`, ses règles dans `defaultFor`, la table de sudation dans l'eau, les nouvelles entrées (température de l'eau, combinaison, ravitaillement), `remindersDuringEffort`, les écrans, et `ENGINE_VERSION = 8`. Le triathlon (085, future ADR 014) vient après.
 
-**Ce qui ne change pas pour l'utilisateur** (tickets 109 à 113) : rien de visible. Mêmes chiffres pour le vélo, la course et le trail (prouvé par le corpus figé), mêmes écrans, mêmes horaires et rappels ; les séances enregistrées se recalculent à l'identique ; aucun format d'enregistrement ni d'export ne change ; aucune migration de base.
+**Ce qui ne change pas pour l'utilisateur** (tickets 109 à 112) : rien de visible. Mêmes chiffres pour le vélo, la course et le trail (prouvé par le corpus figé), mêmes écrans, mêmes horaires et rappels ; les séances enregistrées se recalculent à l'identique ; aucun format d'enregistrement ni d'export ne change ; aucune migration de base.
 
 ## Conséquences
 - **+** Ajouter un sport = une constante au catalogue + ses règles (le compilateur réclame les deux) ; aucune règle de sport dans les ViewModels.
@@ -114,4 +115,10 @@ Ensuite (hors de cet ADR) : le ticket de réalisation de la natation (084) se r�
 - **Écarts d'arrondi** si l'ordre des calculs change : tolérance 1e-9 dans le corpus, très en dessous des tolérances de `SessionTargets` (0,5 g/h, 1 mL/h, 1 mg/h).
 - **Préférence d'intervalle du profil** face à un intervalle imposé par un sport (30 min en natation) : laquelle gagne ? À trancher par le PO dans le ticket natation (proposition : la règle du sport gagne quand elle est définie).
 - **Double plafond** (méthode + sport) mal compris dans le détail du calcul : l'étape « Plafond » doit afficher le plafond retenu et son origine (ticket natation).
-- **Numérotation** : l'ADR multisport sous le numéro 012 sur la branche des sports doit être renumérotée 014 avant fusion, et sa version de moteur portée à 9.
+- **Numérotation** : l'ADR « séance multisport à segments » de l'étude des sports (worktree `fuel-v12-sports`, numéro 012) doit devenir l'**ADR 014** avant fusion et viser **`ENGINE_VERSION = 9`** (8 étant réservée aux règles de la natation, 084). Rappel repris dans la fiche du ticket 111.
+
+## Précisions de découpage (architecte, 08/12/2026, à l'ouverture des fiches)
+Constatées dans le code en rédigeant les fiches, sans changer la décision :
+- `feature/settings/MethodFacts.kt` (page « méthode ») appelle directement `CyclingCarbCalculator` (exemple de la page) et lit `parameters.schedule` : le ticket 110 fait passer l'exemple par `SessionEngine` ; le ticket 112 lui donne une **exception nommée** dans le garde-fou « pas de `parameters.schedule` » (page générale, sans sport : elle décrit les règles communes ; sa déclinaison par sport relève du 084).
+- `feature/fueling/ScheduleScreens.kt` (`IntervalSteps.bounds`) lit `parameters.schedule` : branché par le 112 sur les paramètres effectifs du sport.
+- Le corpus figé (109) est exercé **par l'API de l'appli** (`SessionCalculator.calculate(SessionRequest)`, `SessionTargets.of`), seule surface qui ne change pas de signature pendant 110 à 112 ; il vit donc dans les tests de `:app` (JUnit pur, sans Robolectric).
