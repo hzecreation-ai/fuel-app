@@ -591,6 +591,6 @@ Mettre le site en ligne est une action visible de l'extérieur : elle demande l'
 
 - Points 1 à 6, 9 à 11, 13 et 14 : **oui, recommandations suivies** (bouton citron à nous, « Bientôt sur Google Play » avant la fiche publique, page de confidentialité sur le site, site sombre, français seulement, contact hzecreation@gmail.com). Point 6 : les captures 5 (séance en cours) et 6 (fiche de séance) sont déjà prises.
 - Point 7 : **ne rien afficher** sur la natation tant qu'elle n'est pas livrée (retirer la pastille « Natation : en préparation »).
-- Point 8 : en attente, le porteur a demandé une explication.
+- Point 8 : **oui**, bloc Intervals.icu gardé tel quel (sans logo, mention « appli indépendante »).
 - Point 12 : oui sur la trame ; hébergeur = Cloudflare. Les informations de l'éditeur restent à fournir par le porteur.
 - Point 15 : **Cloudflare Pages**. Le porteur n'a pas encore de compte : il le crée lui-même. Adresse du site à choisir (adresse gratuite de Cloudflare ou nom de domaine).
