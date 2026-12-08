@@ -4200,3 +4200,25 @@ Revue de code et QA en une passe (méthode du porteur), branche locale `test/109
 ### 117.5 Résultats et taille
 - Suite complète : **verte** (app 2 279 tests dont 166 ignorés — générateur compris —, data 190 (1 ignoré), engine 494, network 143 ; 0 échec).
 - Taille : 10,3 Mo brut, 590 Ko en gzip (563 Ko en -9), à comparer à 13,5 Mo de paquets Git pour tout le dépôt (+ ≈ 4 %, une seule fois). Avis : **garder tel quel**. Les réductions proposées ne valent pas une régénération : `random` 1 000 → 500 ne ferait perdre aucune des détections rejouées (chaque mutation rougit aussi des familles de grille) mais réduit la redondance sur les combinaisons rares (Ma2 : 90 cas `random` sur 249 en écart, Mb4 : 21 sur 78, Mc : 295 sur 610) pour ≈ 100 Ko compressés ; `schedule` par jeu de paramètres perdrait la vérification **par sport** dont 111 a besoin (117.4) et ne gagne presque rien une fois compressé ; `targets.hydration` « identique » et `request` sans `null` affaibliraient la vérification de `compositionTargets()` (110) et du format `inputsJson`.
+
+## 118. Porte d'entrée `SessionEngine` (110) — réalisation
+
+Branche locale `refactor/110-porte-entree-moteur` (depuis `develop` `5513a60`). Fiche : [110](tickets/110-porte-d-entree-session-engine.md) ; [ADR 013](decisions/013-regles-par-sport-et-calcul-de-seance.md) § 2.
+
+### 118.1 Plan et résultats
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-110-1 | Chaque branche de l'aiguillage comparée aux calculateurs appelés directement : vélo IF (travail prévu, intestin entraîné, air, athlète, salinité), Pmoy + VI (IF de l'hydratation = étape du vélo, IF saisi ignoré), vélo au ressenti (RPE, niveau), niveau absent ⇒ facile, trail sans durée (durée estimée) et avec durée + parcours sans D+, parcours ignoré hors trail, course en mode IF (ressenti avec le RPE déclaré, hydratation avec l'IF), course en mode IF sans RPE, course en Pmoy + VI (IF déclaré ou 0) | `SessionEngineTest` (`:engine`, JUnit 5) | OK |
+| Q-110-2 | Erreurs : glucides puis eau/sodium, sans doublon (BUG-013) ; sans durée saisie, pas d'erreur eau/sodium ; intensité saisie gardée si utilisable, sinon neutre (IF hors plage, absent, négatif ; Pmoy ; RPE 0, 11, absent ; niveau) ; erreurs eau/sodium seules ; `DURATION_MISSING` défensif (`withCarbs`) | `SessionEngineTest` | OK |
+| Q-110-3 | `compositionTargets()` : durée en heures, cible, hydratation, plafond = étape `SOFT_CAP` (absent ⇒ `null`) ; paramètres et version du résultat | `SessionEngineTest` | OK |
+| Q-110-4 | Couverture : `SessionEngine` 100 % instructions et branches (98/98) ; seuil 90 % de `:engine` | `:engine:check` (JaCoCo) | OK |
+| Q-110-5 | Non-régression : 2 553 cas du corpus v7 identiques, dossier `golden/engine-v7/` et empreinte intacts | `GoldenCorpusTest` | OK |
+| Q-110-6 | Garde-fou : aucun `CyclingCarbCalculator`, `PerceivedEffortCarbCalculator`, `HydrationCalculator` dans `app`, `data`, `network` `src/main` (commentaires et chaînes ignorés) ; exemples fautif (import, appel, nom qualifié, référence de constructeur) et valide | `EngineEntryGuardTest` | OK |
+| Q-110-7 | Page « méthode » : exemple vélo par `SessionEngine`, valeurs inchangées | `MethodFactsTest`, `MethodAboutQaTest` (non modifiés) | OK |
+| Q-110-8 | Aucun test existant modifié ; `SessionCalculator`, `SessionRequest`, `SessionCalculation`, `SessionOutcome` de même signature | lecture du diff | OK |
+| Q-110-9 | Contre-épreuves 1 à 4 de la fiche (mutations temporaires retirées) | script hors dépôt | 4 rouges attendus, messages dans la fiche |
+| Q-110-10 | Vérification complète : `spotlessApply` puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` | Gradle | **verte** (app 2 282 tests dont 166 ignorés, data 190 (1 ignoré), engine 517, network 143 ; 0 échec ; `:engine:check` vert) |
+
+### 118.2 Non vérifié / points ouverts
+- Build release minifié (R8) : à constater en CI.
+- Combinaisons de saisie que l'appli ne produit pas (RPE en mode puissance, IF en mode Pmoy + VI) : reprises à l'identique dans `SessionIntensity` pour rester fidèle à la v7 ; à reconsidérer seulement avec une nouvelle `ENGINE_VERSION`.

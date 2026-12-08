@@ -1,31 +1,24 @@
 package app.fuel.domain
 
 import app.fuel.data.model.IntensityMode
-import app.fuel.data.model.UserProfile
 import app.fuel.engine.AssumptionCode
-import app.fuel.engine.CalcStep
 import app.fuel.engine.ENGINE_VERSION
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.EngineResult
 import app.fuel.engine.InputError
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
-import app.fuel.engine.StepId
 import app.fuel.engine.SweatProfile
 import app.fuel.engine.WarningCode
-import app.fuel.engine.cycling.CarbValues
-import app.fuel.engine.cycling.CyclingCarbCalculator
-import app.fuel.engine.cycling.CyclingInput
-import app.fuel.engine.cycling.CyclingIntensity
-import app.fuel.engine.hydration.HydrationCalculator
-import app.fuel.engine.hydration.HydrationInput
-import app.fuel.engine.hydration.HydrationIntensity
 import app.fuel.engine.hydration.HydrationResult
-import app.fuel.engine.perceived.PerceivedEffortCarbCalculator
-import app.fuel.engine.perceived.PerceivedEffortInput
-import app.fuel.engine.perceived.PerceivedIntensity
-import app.fuel.engine.perceived.TrailCourse
-import app.fuel.engine.recovery.RecoveryAdvice
+import app.fuel.engine.session.AirConditions
+import app.fuel.engine.session.Athlete
+import app.fuel.engine.session.SessionCarbs
+import app.fuel.engine.session.SessionCourse
+import app.fuel.engine.session.SessionEngine
+import app.fuel.engine.session.SessionInput
+import app.fuel.engine.session.SessionIntensity
+import app.fuel.engine.session.SessionResult
 import kotlinx.serialization.Serializable
 
 /**
@@ -79,16 +72,8 @@ data class SessionRequest(
     }
 }
 
-/** Partie glucides d'un résultat, commune aux deux méthodes. */
-data class CarbPart(
-    val values: CarbValues,
-    val steps: List<CalcStep>,
-    val warnings: List<WarningCode>,
-    val assumptions: List<AssumptionCode>,
-    val recovery: RecoveryAdvice
-) {
-    fun step(id: StepId): Double? = steps.firstOrNull { it.id == id }?.value
-}
+/** Partie glucides d'un résultat, commune aux deux méthodes (type du moteur depuis le ticket 110). */
+typealias CarbPart = SessionCarbs
 
 /** Résultat complet d'une séance : glucides (CAL-1/CAL-2), récupération (CAL-3), eau et sodium (HYD-1). */
 data class SessionCalculation(
@@ -116,142 +101,60 @@ sealed interface SessionOutcome {
 }
 
 /**
- * Pont entre la saisie de l'appli et le moteur (`:engine`), sans Android ni I/O (CAL-1 CA5 : hors ligne).
- *
- * Choix de la méthode (note héritée M9 du ticket 008, caractéristiques du catalogue depuis le ticket 083) :
- * - sport [Sport.supportsPower] (vélo) + `IF` / `POWER_VI` → [CyclingCarbCalculator] (FTP du profil obligatoire) ;
- * - sinon (vélo en `RPE` / `LEVEL`, course, trail) → [PerceivedEffortCarbCalculator] avec le sport tel quel ;
- *   parcours (distance + D+) transmis si [Sport.supportsCourseEstimate] (trail) et saisi.
- * Eau et sodium : [HydrationCalculator] avec l'IF (calculé par le moteur vélo, y compris en mode Pmoy + VI),
- * le RPE ou le niveau, sur la durée saisie ou estimée.
+ * Adaptateur entre la saisie de l'appli et la porte d'entrée du moteur ([SessionEngine], ADR 013 § 2, ticket 110),
+ * sans règle de calcul : [SessionRequest] → [SessionInput], appel du moteur, [SessionResult] → [SessionCalculation].
+ * Le choix de la méthode, de l'intensité de l'hydratation et la fusion des erreurs (BUG-013) sont dans le moteur.
  */
 class SessionCalculator(val parameters: EngineParameters = EngineParameters.DEFAULT) {
-    private val cycling = CyclingCarbCalculator(parameters.cycling, parameters.recovery)
-    private val perceived = PerceivedEffortCarbCalculator(parameters.perceivedEffort, parameters.recovery)
-    private val hydration = HydrationCalculator(parameters.hydration)
+    private val engine = SessionEngine(parameters)
 
-    fun calculate(request: SessionRequest): SessionOutcome {
-        val carbOutcome = if (request.usesPower) calculatePower(request) else calculatePerceived(request)
-        val carbs = when (carbOutcome) {
-            is EngineResult.Invalid -> {
-                // BUG-013 : afficher ensemble les erreurs glucides et eau/sodium. L'hydratation est validée avec
-                // la durée saisie (sans durée, elle n'apporterait que DURATION_MISSING, déjà signalé).
-                val duration = request.durationMinutes
-                val hydrationErrors = if (duration == null) {
-                    emptyList()
-                } else {
-                    (
-                        hydration.calculate(
-                            hydrationInput(request, duration, fallbackIntensity(request))
-                        ) as? EngineResult.Invalid
-                        )
-                        ?.errors.orEmpty()
-                }
-                return SessionOutcome.Invalid((carbOutcome.errors + hydrationErrors).distinct())
+    fun calculate(request: SessionRequest): SessionOutcome = when (val result = engine.calculate(request.toInput())) {
+        is EngineResult.Invalid -> SessionOutcome.Invalid(result.errors)
+
+        is EngineResult.Success -> SessionOutcome.Success(
+            result.value.let {
+                SessionCalculation(request, it.carbs, it.hydration, it.durationMinutes, it.engineVersion, it.parameters)
             }
-
-            is EngineResult.Success -> carbOutcome.value
-        }
-        val durationMinutes = request.durationMinutes ?: (carbs.step(StepId.ESTIMATED_DURATION)?.times(60.0))
-            ?: return SessionOutcome.Invalid(listOf(InputError.DURATION_MISSING))
-        val hydrationIntensity = when (request.intensityMode) {
-            IntensityMode.IF, IntensityMode.POWER_VI ->
-                HydrationIntensity.IntensityFactor(
-                    carbs.step(StepId.INTENSITY_FACTOR) ?: request.intensityFactor ?: 0.0
-                )
-
-            IntensityMode.RPE -> HydrationIntensity.Rpe(request.rpe ?: 0)
-
-            IntensityMode.LEVEL -> HydrationIntensity.Level(request.level ?: IntensityLevel.EASY)
-        }
-        val hydrationOutcome = hydration.calculate(hydrationInput(request, durationMinutes, hydrationIntensity))
-        return when (hydrationOutcome) {
-            is EngineResult.Invalid -> SessionOutcome.Invalid(hydrationOutcome.errors.distinct())
-
-            is EngineResult.Success -> SessionOutcome.Success(
-                SessionCalculation(request, carbs, hydrationOutcome.value, durationMinutes, parameters = parameters)
-            )
-        }
-    }
-
-    private fun hydrationInput(request: SessionRequest, durationMinutes: Double, intensity: HydrationIntensity) =
-        HydrationInput(
-            durationMinutes = durationMinutes,
-            intensity = intensity,
-            temperatureCelsius = request.temperatureCelsius,
-            relativeHumidityPercent = request.relativeHumidityPercent,
-            sweatProfile = request.sweatProfile,
-            bodyMassKg = request.bodyMassKg,
-            peakTemperatureCelsius = request.peakTemperatureCelsius,
-            peakRelativeHumidityPercent = request.peakRelativeHumidityPercent
         )
-
-    /**
-     * Intensité pour valider l'hydratation quand le calcul glucides a échoué : la valeur saisie si elle est
-     * utilisable par l'hydratation, sinon un indice neutre (pour ne pas inventer une erreur d'intensité de plus).
-     */
-    private fun fallbackIntensity(request: SessionRequest): HydrationIntensity {
-        val neutral = HydrationIntensity.Rpe(NEUTRAL_RPE)
-        return when (request.intensityMode) {
-            IntensityMode.IF ->
-                request.intensityFactor
-                    ?.takeIf { it > 0 && it <= parameters.hydration.maxIntensityFactor }
-                    ?.let { HydrationIntensity.IntensityFactor(it) } ?: neutral
-
-            IntensityMode.POWER_VI -> neutral
-
-            IntensityMode.RPE -> request.rpe?.takeIf { it in 1..10 }?.let { HydrationIntensity.Rpe(it) } ?: neutral
-
-            IntensityMode.LEVEL -> HydrationIntensity.Level(request.level ?: IntensityLevel.EASY)
-        }
-    }
-
-    private companion object {
-        const val NEUTRAL_RPE = 5
-    }
-
-    private fun calculatePower(request: SessionRequest): EngineResult<CarbPart> {
-        val intensity = when (request.intensityMode) {
-            IntensityMode.POWER_VI -> CyclingIntensity.ByAveragePower(
-                request.averagePowerWatts ?: 0.0,
-                request.variabilityIndex
-            )
-
-            else -> CyclingIntensity.ByIntensityFactor(request.intensityFactor ?: 0.0, request.variabilityIndex)
-        }
-        val input = CyclingInput(
-            durationMinutes = request.durationMinutes ?: 0.0,
-            ftpWatts = request.ftpWatts ?: 0.0,
-            intensity = intensity,
-            plannedWorkJoules = request.plannedWorkJoules,
-            trainedGut = request.trainedGut
-        )
-        return when (val result = cycling.calculate(input)) {
-            is EngineResult.Invalid -> result
-
-            is EngineResult.Success -> result.value.let {
-                EngineResult.Success(CarbPart(it.values, it.steps, it.warnings, it.assumptions, it.recovery))
-            }
-        }
-    }
-
-    private fun calculatePerceived(request: SessionRequest): EngineResult<CarbPart> {
-        val intensity = when (request.intensityMode) {
-            IntensityMode.LEVEL -> PerceivedIntensity.Level(request.level ?: IntensityLevel.EASY)
-            else -> PerceivedIntensity.Rpe(request.rpe ?: 0)
-        }
-        val course = if (request.sport.supportsCourseEstimate && request.distanceKm != null) {
-            TrailCourse(distanceKm = request.distanceKm, elevationGainMeters = request.elevationGainM ?: 0.0)
-        } else {
-            null
-        }
-        val input = PerceivedEffortInput(request.sport, intensity, request.durationMinutes, course)
-        return when (val result = perceived.calculate(input)) {
-            is EngineResult.Invalid -> result
-
-            is EngineResult.Success -> result.value.let {
-                EngineResult.Success(CarbPart(it.values, it.steps, it.warnings, it.assumptions, it.recovery))
-            }
-        }
     }
 }
+
+/** Entrée du moteur correspondant à la saisie enregistrée (pure correspondance des champs ; salinité jamais fournie). */
+fun SessionRequest.toInput(): SessionInput = SessionInput(
+    sport = sport,
+    intensity = when (intensityMode) {
+        IntensityMode.IF -> SessionIntensity.Power.ByIntensityFactor(
+            intensityFactor = intensityFactor,
+            ftpWatts = ftpWatts,
+            variabilityIndex = variabilityIndex,
+            plannedWorkJoules = plannedWorkJoules,
+            rpe = rpe
+        )
+
+        IntensityMode.POWER_VI -> SessionIntensity.Power.ByAveragePower(
+            averagePowerWatts = averagePowerWatts,
+            ftpWatts = ftpWatts,
+            variabilityIndex = variabilityIndex,
+            plannedWorkJoules = plannedWorkJoules,
+            rpe = rpe,
+            intensityFactor = intensityFactor
+        )
+
+        IntensityMode.RPE -> SessionIntensity.Perceived.Rpe(rpe)
+
+        IntensityMode.LEVEL -> SessionIntensity.Perceived.Level(level)
+    },
+    durationMinutes = durationMinutes,
+    course = distanceKm?.let { SessionCourse(distanceKm = it, elevationGainMeters = elevationGainM) },
+    air = AirConditions(
+        temperatureCelsius = temperatureCelsius,
+        relativeHumidityPercent = relativeHumidityPercent,
+        peakTemperatureCelsius = peakTemperatureCelsius,
+        peakRelativeHumidityPercent = peakRelativeHumidityPercent
+    ),
+    athlete = Athlete(sweatProfile = sweatProfile, bodyMassKg = bodyMassKg, trainedGut = trainedGut)
+)
+
+/** Résultat du moteur correspondant à un calcul de séance (cibles de composition : `compositionTargets()` du moteur). */
+fun SessionCalculation.toResult(): SessionResult =
+    SessionResult(durationMinutes, carbs, hydration, engineVersion, parameters)
