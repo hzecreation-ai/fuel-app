@@ -8,6 +8,7 @@ import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.WeatherSource
 import app.fuel.engine.CalcStep
 import app.fuel.engine.EngineParameters
+import app.fuel.engine.session.CarbMethod
 import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
 
@@ -111,7 +112,7 @@ fun SessionCalculation.toSessionEntity(
             IntensityMode.RPE -> request.rpe?.toDouble()
             IntensityMode.LEVEL -> null
         },
-        intensityValue2 = request.variabilityIndex.takeIf { request.usesPower },
+        intensityValue2 = request.variabilityIndex.takeIf { carbMethod == CarbMethod.POWER },
         intensityLevel = request.level.takeIf { request.intensityMode == IntensityMode.LEVEL },
         tempC = hydration.conditions.temperatureCelsius.takeIf { request.temperatureCelsius != null },
         humidityPct = hydration.conditions.relativeHumidityPercent.takeIf { request.relativeHumidityPercent != null },

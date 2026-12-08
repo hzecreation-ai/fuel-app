@@ -13,6 +13,7 @@ import app.fuel.engine.WarningCode
 import app.fuel.engine.hydration.HydrationResult
 import app.fuel.engine.session.AirConditions
 import app.fuel.engine.session.Athlete
+import app.fuel.engine.session.CarbMethod
 import app.fuel.engine.session.SessionCarbs
 import app.fuel.engine.session.SessionCourse
 import app.fuel.engine.session.SessionEngine
@@ -63,9 +64,6 @@ data class SessionRequest(
     val blocksAveragePowerWatts: Double? = null,
     val trainedGut: Boolean = false
 ) {
-    /** Calcul « vélo avec puissance » (CAL-1) plutôt que méthode sans capteur (CAL-2). */
-    val usesPower: Boolean get() = sport.supportsPower && intensityMode in POWER_MODES
-
     companion object {
         const val FORMAT_VERSION: Int = 1
         val POWER_MODES: Set<IntensityMode> = setOf(IntensityMode.IF, IntensityMode.POWER_VI)
@@ -82,6 +80,11 @@ data class SessionCalculation(
     val hydration: HydrationResult,
     /** Durée retenue (saisie ou estimée pour le trail), en minutes. */
     val durationMinutes: Double,
+    /**
+     * Méthode des glucides retenue par le moteur (`SessionEngine.carbMethod`, ticket 111) : seule source pour
+     * l'affichage et l'enregistrement. Sans valeur par défaut : un oubli doit casser la compilation.
+     */
+    val carbMethod: CarbMethod,
     val engineVersion: Int = ENGINE_VERSION,
     val parameters: EngineParameters = EngineParameters.DEFAULT
 ) {
@@ -113,7 +116,15 @@ class SessionCalculator(val parameters: EngineParameters = EngineParameters.DEFA
 
         is EngineResult.Success -> SessionOutcome.Success(
             result.value.let {
-                SessionCalculation(request, it.carbs, it.hydration, it.durationMinutes, it.engineVersion, it.parameters)
+                SessionCalculation(
+                    request,
+                    it.carbs,
+                    it.hydration,
+                    it.durationMinutes,
+                    it.carbMethod,
+                    it.engineVersion,
+                    it.parameters
+                )
             }
         )
     }
@@ -157,4 +168,4 @@ fun SessionRequest.toInput(): SessionInput = SessionInput(
 
 /** Résultat du moteur correspondant à un calcul de séance (cibles de composition : `compositionTargets()` du moteur). */
 fun SessionCalculation.toResult(): SessionResult =
-    SessionResult(durationMinutes, carbs, hydration, engineVersion, parameters)
+    SessionResult(durationMinutes, carbs, hydration, carbMethod, engineVersion, parameters)

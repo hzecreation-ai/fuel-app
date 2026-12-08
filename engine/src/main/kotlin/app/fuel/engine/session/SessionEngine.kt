@@ -21,9 +21,9 @@ import app.fuel.engine.perceived.TrailCourse
 /**
  * Porte d'entrée unique « séance → cibles » du moteur (ADR 013 § 2, ticket 110) : fonction pure, sans réseau, disque
  * ni horloge. Reprend tel quel l'aiguillage que faisait l'appli jusqu'au ticket 109 (moteur v7) :
- * - méthode : [CyclingCarbCalculator] si le sport a la méthode puissance ([Sport.supportsPower]) et que l'intensité
- *   est [SessionIntensity.Power] ; sinon [PerceivedEffortCarbCalculator] avec le sport tel quel, et le parcours
- *   seulement si [Sport.supportsCourseEstimate] ;
+ * - méthode ([carbMethod], ticket 111) : [CyclingCarbCalculator] si le sport a la méthode puissance
+ *   ([Sport.supportsPower]) et que l'intensité est [SessionIntensity.Power] ; sinon [PerceivedEffortCarbCalculator]
+ *   avec le sport tel quel, et le parcours seulement si [Sport.supportsCourseEstimate] ;
  * - durée retenue : saisie, sinon estimée du parcours (trail), sinon `DURATION_MISSING` ;
  * - eau et sodium ([HydrationCalculator]) : intensité = IF calculé par le vélo (étape `INTENSITY_FACTOR`, y compris
  *   en Pmoy + VI), à défaut l'IF déclaré ; RPE ; niveau ;
@@ -35,9 +35,24 @@ class SessionEngine(val parameters: EngineParameters = EngineParameters.DEFAULT)
     private val perceived = PerceivedEffortCarbCalculator(parameters.perceivedEffort, parameters.recovery)
     private val hydration = HydrationCalculator(parameters.hydration)
 
+    /**
+     * Méthode des glucides de [input] (ticket 111, D2) : [CarbMethod.POWER] si le sport a la méthode puissance
+     * ([Sport.supportsPower]) et que l'intensité est [SessionIntensity.Power], sinon [CarbMethod.PERCEIVED]. **Seule**
+     * source de cette règle : [calculate] l'applique, l'appli la lit dans le résultat. Membre du moteur (et non
+     * fonction libre) : une future règle de sport la fera dépendre des paramètres de la séance.
+     */
+    fun carbMethod(input: SessionInput): CarbMethod =
+        if (input.sport.supportsPower && input.intensity is SessionIntensity.Power) {
+            CarbMethod.POWER
+        } else {
+            CarbMethod.PERCEIVED
+        }
+
     fun calculate(input: SessionInput): EngineResult<SessionResult> {
-        val power = (input.intensity as? SessionIntensity.Power)?.takeIf { input.sport.supportsPower }
-        val carbOutcome = if (power != null) calculatePower(input, power) else calculatePerceived(input)
+        val carbOutcome = when (carbMethod(input)) {
+            CarbMethod.POWER -> calculatePower(input, input.intensity as SessionIntensity.Power)
+            CarbMethod.PERCEIVED -> calculatePerceived(input)
+        }
         val carbs = when (carbOutcome) {
             is EngineResult.Invalid ->
                 return EngineResult.Invalid((carbOutcome.errors + hydrationErrorsAfterCarbFailure(input)).distinct())
@@ -61,7 +76,14 @@ class SessionEngine(val parameters: EngineParameters = EngineParameters.DEFAULT)
             is EngineResult.Invalid -> EngineResult.Invalid(hydrationOutcome.errors.distinct())
 
             is EngineResult.Success -> EngineResult.Success(
-                SessionResult(durationMinutes, carbs, hydrationOutcome.value, ENGINE_VERSION, parameters)
+                SessionResult(
+                    durationMinutes,
+                    carbs,
+                    hydrationOutcome.value,
+                    carbMethod(input),
+                    ENGINE_VERSION,
+                    parameters
+                )
             )
         }
     }

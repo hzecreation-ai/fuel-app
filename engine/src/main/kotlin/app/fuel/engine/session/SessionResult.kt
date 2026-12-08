@@ -28,11 +28,13 @@ data class SessionCarbs(
  * utilisés (reproductibilité, PRO-3 CA2).
  *
  * @property durationMinutes durée retenue (saisie, ou estimée d'un parcours de trail), en minutes.
+ * @property carbMethod méthode des glucides retenue ([SessionEngine.carbMethod], ticket 111) ; sans valeur par défaut.
  */
 data class SessionResult(
     val durationMinutes: Double,
     val carbs: SessionCarbs,
     val hydration: HydrationResult,
+    val carbMethod: CarbMethod,
     val engineVersion: Int = ENGINE_VERSION,
     val parameters: EngineParameters = EngineParameters.DEFAULT
 )

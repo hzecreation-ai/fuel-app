@@ -459,7 +459,35 @@ class SessionEngineTest {
     fun `a result defaults to the current engine version and parameters`() {
         val result = success(SessionInput(Sport.RUNNING, SessionIntensity.Perceived.Rpe(5), 90.0))
 
-        assertEquals(result, SessionResult(result.durationMinutes, result.carbs, result.hydration))
+        // Ticket 111 : `carbMethod` n'a pas de valeur par défaut (un oubli doit casser la compilation).
+        assertEquals(
+            result,
+            SessionResult(result.durationMinutes, result.carbs, result.hydration, CarbMethod.PERCEIVED)
+        )
+    }
+
+    /** Ticket 111 (CA14) : seule source de la règle « méthode puissance ». 3 sports × 4 formes d'intensité. */
+    @Test
+    fun `the carb method is power only for a sport with power and a power intensity`() {
+        val intensities = listOf(
+            SessionIntensity.Power.ByIntensityFactor(0.7, ftpWatts = 210.0, rpe = 5),
+            SessionIntensity.Power.ByAveragePower(150.0, ftpWatts = 210.0, rpe = 5, intensityFactor = 0.7),
+            SessionIntensity.Perceived.Rpe(5),
+            SessionIntensity.Perceived.Level(IntensityLevel.TEMPO)
+        )
+        val expected = mapOf(
+            Sport.CYCLING to listOf(CarbMethod.POWER, CarbMethod.POWER, CarbMethod.PERCEIVED, CarbMethod.PERCEIVED),
+            Sport.RUNNING to List(4) { CarbMethod.PERCEIVED },
+            Sport.TRAIL to List(4) { CarbMethod.PERCEIVED }
+        )
+        for (sport in Sport.entries) {
+            val methods = intensities.map { engine.carbMethod(SessionInput(sport, it, 90.0)) }
+            assertEquals(expected.getValue(sport), methods, "$sport")
+            for (intensity in intensities) {
+                val input = SessionInput(sport, intensity, 90.0)
+                assertEquals(engine.carbMethod(input), success(input).carbMethod, "$sport $intensity")
+            }
+        }
     }
 
     @Test
