@@ -104,3 +104,6 @@ Rendu en paysage **acceptable** en clair et en sombre, à 100 % et 200 % (12 cap
 À vérifier par le porteur sur le S25 : bouton « Enregistrer le plan » entier (barre de navigation), trou de la caméra dans les deux sens de rotation, une ligne du plan visible sans défiler, « Proposer un plan », « Réinitialiser » et ajout d'un produit atteignables, gêne éventuelle à ne plus voir les jauges pendant l'édition, retour en portrait sans perte, police au maximum et thème sombre.
 
 Pour plus tard (non bloquant) : jauges invisibles pendant l'édition en paysage (piste : bande de jauges compactes, à maquetter si le porteur le juge gênant) ; teinte de la barre du haut au défilement (Material 3, comme en portrait) ; « Réinitialiser » en partie sous le dégradé ; captures avec un plan rempli et une ligne de produit.
+
+## Essai du porteur sur le S25 (08/12/2026)
+En paysage, police normale : « Enregistrer le plan » entier ; caméra sans gêne ; plan, « Proposer un plan », « Réinitialiser » et ajout d'un produit atteignables ; ne plus voir les jauges pendant l'édition ne gêne pas ; retour en portrait sans perte. **Remarque** : sans défiler, aucune ligne du plan n'est visible (il faut défiler pour la voir) — accepté en l'état, piste pour plus tard avec les jauges compactes en paysage. Police au maximum et thème sombre : non essayés (jugé non important par le porteur).
