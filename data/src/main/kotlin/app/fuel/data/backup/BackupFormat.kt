@@ -577,13 +577,14 @@ internal object BackupCodec {
 
     /**
      * Colonnes d'eau (ticket 084-d) cohérentes avec le sport, comme la saisie que le moteur accepte (décision D2) :
-     * aucune pour un sport à terre ; lieu proposé par le sport ; ravitaillement seulement là où il est possible.
+     * aucune pour un sport à terre ; lieu proposé par le sport ; ravitaillement refusé seulement pour un lieu **connu** qui
+     * ne le permet pas (piscine) : un lieu inconnu (toléré en `null`) ou absent garde son ravitaillement (BUG-203).
      */
     private fun SessionEntity.hasPlausibleWater(): Boolean = if (sport.waterVenues.isEmpty()) {
         waterVenue == null && waterTempC == null && wetsuit == null && feedSupport == null
     } else {
         (waterVenue == null || waterVenue in sport.waterVenues) &&
-            (feedSupport != true || waterVenue?.feedSupportPossible == true)
+            (feedSupport != true || waterVenue == null || waterVenue.feedSupportPossible)
     }
 
     /**

@@ -1,6 +1,6 @@
 # Ticket 084-d — Natation : séance enregistrée et exportée (base 8 → 9)
 
-- **Statut** : revue + QA vert avec réserves (08/12/2026) — BUG-202 ouvert
+- **Statut** : revue + QA vert avec réserves (08/12/2026) — BUG-203 corrigé (08/12/2026)
 - **Taille** : S
 - **Agent** : developpeur, puis revue + QA
 - **Dépendances** : 084-c
@@ -52,14 +52,14 @@ Branche `feature/084-d-natation-donnees` (depuis `develop` `0d4835c`).
 3. `waterTempC` est la température **saisie** (`null` sans saisie), pas la valeur par défaut du moteur — comme `tempC` pour l'air.
 
 ## Revue + QA (08/12/2026)
-Tête relue : `dde79b5` (sur `develop` `0d4835c`), diff `0d4835c..dde79b5`. **Verdict : vert avec réserves** (BUG-202, mineur et latent ; CI à constater sur la PR).
+Tête relue : `dde79b5` (sur `develop` `0d4835c`), diff `0d4835c..dde79b5`. **Verdict : vert avec réserves** (BUG-203, mineur et latent ; CI à constater sur la PR).
 
 ### Revue du code
 - **Migration** : `9.json` diffère de `8.json` par la seule table `session` (quatre colonnes nullables `waterVenue TEXT`, `waterTempC REAL`, `wetsuit INTEGER`, `feedSupport INTEGER` en fin de table, cohérentes avec l'entité) et l'empreinte ; aucune colonne existante touchée. `AutoMigration(8, 9)` sans spécification suffit (ajout de colonnes nullables). `SCHEMA_VERSION = 9` sert aussi d'en-tête d'export.
 - **Convertisseur** : `waterVenueOf` par le nom, tolérant (inconnu ⇒ `null`) ; utilisé par Room et par l'import. Prouvé par contre-épreuve (ci-dessous).
 - **`toSessionEntity`** : colonnes d'eau recopiées seulement si la saisie a un lieu ; une séance à terre garde tout à `null`. Un sport à terre avec un lieu est refusé par le moteur (`WATER_CONDITIONS_NOT_ALLOWED`) : l'appli ne peut donc pas enregistrer — ni exporter — une séance que son propre import refuserait.
 - **Format d'export** : champs facultatifs, `@EncodeDefault(NEVER)` ⇒ export d'une séance à terre identique au schéma 8 ; compatibilité ascendante (fichier du schéma 8 importé) testée ; descendante : refus en bloc `FUTURE_VERSION` par une version du schéma 8, documenté (§ 5.4) et testé.
-- **Défaut** : BUG-202 — le contrôle de cohérence de l'import refuse tout le fichier quand un lieu **inconnu** (toléré en `null`) porte un ravitaillement ; la tolérance du CA1 ne vaut donc que sans ravitaillement. Correction d'une ligne proposée dans le bug ; non corrigé par la QA (code applicatif).
+- **Défaut** : BUG-203 — le contrôle de cohérence de l'import refuse tout le fichier quand un lieu **inconnu** (toléré en `null`) porte un ravitaillement ; la tolérance du CA1 ne vaut donc que sans ravitaillement. Correction d'une ligne proposée dans le bug ; non corrigé par la QA (code applicatif).
 - Lisibilité : bonne. Détail sans suite : `@OptIn(ExperimentalSerializationApi::class)` répété sur les quatre champs (pourrait être posé une fois sur la classe).
 
 ### Critères d'acceptation
@@ -67,7 +67,7 @@ Tête relue : `dde79b5` (sur `develop` `0d4835c`), diff `0d4835c..dde79b5`. **Ve
 |---|---|---|
 | CA1 | `WaterMigrationTest` (v8 → v9 validée contre `9.json`, séances relues égales, colonnes `null` ; écriture / relecture SQL ; lieu inconnu relu `null` ; v1 → v9), `ConvertersTest`, diff `8.json` / `9.json` | OK |
 | CA2 | `SwimmingSessionStorageTest` (piscine, eau libre avec ravitaillement, sans température ; `SessionRepository`, `storedRequest`, `SessionTargets.of` ⇒ `RECALCULATED`, même `intakesDuring`) ; vélo : colonnes `null` | OK |
-| CA3 | `WaterBackupTest` (en-tête 9 / format 2, aller-retour piscine + eau libre, fichier du schéma 8, profil avec `SWIMMING`) | OK (réserve BUG-202) |
+| CA3 | `WaterBackupTest` (en-tête 9 / format 2, aller-retour piscine + eau libre, fichier du schéma 8, profil avec `SWIMMING`) | OK (réserve BUG-203) |
 | CA4 | `WaterBackupTest` (décodeur du schéma 8 ⇒ `FUTURE_VERSION`, même avec une séance illisible) ; `architecture.md` § 5.4 | OK |
 | CA5 | Natation masquée, aucun écran ne lit les colonnes ; aucun test existant modifié (`git diff --stat` : tests nouveaux + `ConvertersTest` étendu) ; séance à terre exportée sans clé d'eau | OK |
 | CA6 | Suite complète et release vertes (ci-dessous) | OK en local ; CI à constater sur la PR |
@@ -75,10 +75,10 @@ Tête relue : `dde79b5` (sur `develop` `0d4835c`), diff `0d4835c..dde79b5`. **Ve
 ### Contre-épreuves (annulées, `git diff` vide ensuite)
 1. `@EncodeDefault(NEVER)` retiré de `wetsuit` ⇒ `WaterBackupTest` rouge (2 échecs : « a land session is exported without any water key » ligne 111, « a schema 8 file… » ligne 122).
 2. `waterVenueOf` remplacé par `WaterVenue.valueOf` ⇒ 3 échecs `IllegalArgumentException` (`ConvertersTest`, `WaterBackupTest` lieu inconnu, `WaterMigrationTest` lieu inconnu).
-3. Sonde temporaire (BUG-202) : lieu inconnu + ravitaillement ⇒ `Invalid(INVALID)` ; lieu absent + ravitaillement ⇒ `Invalid(INVALID)`.
+3. Sonde temporaire (BUG-203) : lieu inconnu + ravitaillement ⇒ `Invalid(INVALID)` ; lieu absent + ravitaillement ⇒ `Invalid(INVALID)`.
 
 ### Points douteux du développeur
-1. **Contrôle de cohérence à l'import** : à **garder**. L'appli ne peut pas produire elle-même une séance incohérente (le moteur refuse eau à terre et ravitaillement en piscine), donc aucun de ses exports n'est refusé ; une version plus récente qui ajouterait un sport à eau aurait de toute façon une constante `Sport` inconnue, déjà refusée. Seul défaut : le cas « lieu inconnu + ravitaillement » (BUG-202), à assouplir.
+1. **Contrôle de cohérence à l'import** : à **garder**. L'appli ne peut pas produire elle-même une séance incohérente (le moteur refuse eau à terre et ravitaillement en piscine), donc aucun de ses exports n'est refusé ; une version plus récente qui ajouterait un sport à eau aurait de toute façon une constante `Sport` inconnue, déjà refusée. Seul défaut : le cas « lieu inconnu + ravitaillement » (BUG-203), à assouplir.
 2. **`SessionEditing` non modifié** : accepté ; la perte des conditions d'eau à la modification est bien couverte par le **CA5 du 084-e** (« champs d'eau relus depuis les colonnes (084-d) et conservés », modification 023 et replanification 053). Inatteignable tant que la natation est masquée.
 3. **`waterTempC` = saisie** (et non la valeur par défaut du moteur) : correct, cohérent avec `tempC` ; la valeur par défaut reste signalée par l'hypothèse `DEFAULT_WATER_TEMPERATURE` du détail de calcul, et `storedRequest()` redonne la même saisie.
 4. **`local.properties`** : ignoré par Git (`.gitignore` ligne 8, `git check-ignore` le confirme), absent des commits.

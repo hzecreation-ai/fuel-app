@@ -150,6 +150,27 @@ class WaterBackupTest {
     }
 
     @Test
+    fun `an unknown or absent water venue keeps its declared feed support and is imported (BUG-203)`() {
+        val fed = encode(content(openWaterFed))
+
+        val unknown = editSession(fed) { it["waterVenue"] = JsonPrimitive("SEA_FROM_THE_FUTURE") }
+        val fromUnknown = valid(unknown).content.sessions.single()
+        assertNull(fromUnknown.waterVenue)
+        assertEquals(true, fromUnknown.feedSupport)
+        assertEquals(18.0, fromUnknown.waterTempC!!, 0.0)
+        assertEquals(true, fromUnknown.wetsuit)
+
+        val absent = editSession(fed) { it.remove("waterVenue") }
+        val fromAbsent = valid(absent).content.sessions.single()
+        assertNull(fromAbsent.waterVenue)
+        assertEquals(true, fromAbsent.feedSupport)
+
+        // Un lieu connu qui ne permet pas de ravitaillement reste refusé.
+        val poolFed = editSession(fed) { it["waterVenue"] = JsonPrimitive("POOL") }
+        assertEquals(BackupCheck.Invalid(BackupError.INVALID), decode(poolFed))
+    }
+
+    @Test
     fun `water fields inconsistent with the sport are refused as a damaged file`() {
         val invalid = BackupCheck.Invalid(BackupError.INVALID)
         // Colonnes d'eau sur une séance de vélo.

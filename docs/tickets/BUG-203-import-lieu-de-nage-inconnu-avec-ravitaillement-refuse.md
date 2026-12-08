@@ -1,6 +1,6 @@
-# BUG-202 — Import : une séance d'un lieu de nage inconnu avec ravitaillement fait refuser tout le fichier
+# BUG-203 — Import : une séance d'un lieu de nage inconnu avec ravitaillement fait refuser tout le fichier
 
-- **Statut** : ouvert (08/12/2026, revue + QA du 084-d) — à corriger dans le 084-d avant fusion (correction de quelques lignes) ou, au plus tard, avant le 084-j (natation visible)
+- **Statut** : corrigé (08/12/2026, dans le 084-d avant fusion)
 - **Gravité** : mineure **latente** — refus en bloc (« fichier abîmé », `BackupError.INVALID`) d'un export légitime ; **inatteignable aujourd'hui** : la seule source d'un lieu inconnu est une version plus récente de l'appli qui ajouterait une variante d'eau **sans** monter le schéma Room (une nouvelle constante d'énumération ne change pas le schéma), ou un fichier retouché à la main.
 - **Lié à** : 084-d (CA1 « convertisseur tolérant : nom inconnu ⇒ `null` », `BackupCodec.isPlausible` / `hasPlausibleWater`)
 
@@ -32,3 +32,7 @@ PROBE absent venue + feed => Invalid(error=INVALID)
 Ne refuser le ravitaillement que pour un lieu **connu** qui ne le permet pas :
 `feedSupport != true || waterVenue == null || waterVenue.feedSupportPossible`.
 (Un ravitaillement sans lieu n'est pas dangereux : l'entrée moteur `inputsJson` reste la référence du calcul.) Ajouter le cas dans `WaterBackupTest` (lieu inconnu + ravitaillement ⇒ importé ; `POOL` + ravitaillement ⇒ toujours `INVALID`).
+
+## Correction (développeur, 08/12/2026)
+- `BackupFormat.kt`, `hasPlausibleWater` : le ravitaillement n'est plus refusé que pour un lieu **connu** qui ne le permet pas : `feedSupport != true || waterVenue == null || waterVenue.feedSupportPossible`.
+- Test `WaterBackupTest` « an unknown or absent water venue keeps its declared feed support and is imported (BUG-203) » : lieu inconnu (`SEA_FROM_THE_FUTURE`) + ravitaillement ⇒ importé, lieu `null`, ravitaillement, eau et combinaison conservés ; clé `waterVenue` absente + ravitaillement ⇒ importé ; `POOL` + ravitaillement ⇒ toujours `INVALID` (comme le test existant « water fields inconsistent with the sport… »).
