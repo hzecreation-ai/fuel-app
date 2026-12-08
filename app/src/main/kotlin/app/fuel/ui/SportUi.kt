@@ -17,8 +17,13 @@ data class SportUi(
     @DrawableRes val icon: Int,
     /** Verbe du titre de l'accueil (ticket 063, D3) : « tu roules », « tu cours », « tu cours … en trail ». */
     val headlineVerb: HeadlineVerb,
-    /** Mots du contenant de boisson ([Sport.container]). */
-    val container: ContainerUi
+    /** Mots du contenant de boisson ([Sport.container]) ; `null` pour un sport sans contenant (natation, ticket 084-c). */
+    val container: ContainerUi?,
+    /**
+     * Sport proposé dans les listes de choix (onboarding, profil, formulaire, filtre de l'historique). Champ
+     * **provisoire** du ticket 084-c (D6) : la natation est au catalogue mais masquée jusqu'au ticket 084-j.
+     */
+    val offered: Boolean = true
 )
 
 /**
@@ -63,9 +68,20 @@ val DrinkContainer.ui: ContainerUi
 
 val Sport.ui: SportUi
     get() = when (this) {
-        Sport.CYCLING -> SportUi(R.string.sport_cycling, R.drawable.ic_sport_cycling, HeadlineVerb.RIDE, container.ui)
-        Sport.RUNNING -> SportUi(R.string.sport_running, R.drawable.ic_sport_running, HeadlineVerb.RUN, container.ui)
-        Sport.TRAIL -> SportUi(R.string.sport_trail, R.drawable.ic_sport_trail, HeadlineVerb.TRAIL, container.ui)
+        Sport.CYCLING -> SportUi(R.string.sport_cycling, R.drawable.ic_sport_cycling, HeadlineVerb.RIDE, container?.ui)
+
+        Sport.RUNNING -> SportUi(R.string.sport_running, R.drawable.ic_sport_running, HeadlineVerb.RUN, container?.ui)
+
+        Sport.TRAIL -> SportUi(R.string.sport_trail, R.drawable.ic_sport_trail, HeadlineVerb.TRAIL, container?.ui)
+
+        // Masquée (084-c, D6) ; icône provisoire, l'icône originale arrive au 084-j (maquette 084-a).
+        Sport.SWIMMING -> SportUi(
+            R.string.sport_swimming,
+            R.drawable.ic_sport_other,
+            HeadlineVerb.SWIM,
+            container?.ui,
+            offered = false
+        )
     }
 
 @StringRes
@@ -74,3 +90,9 @@ fun Sport.labelRes(): Int = ui.label
 /** Icône du sport (vignettes, tuiles, historique, ticket 026) ; sport inconnu (Intervals.icu) : icône générique. */
 @DrawableRes
 fun Sport?.iconRes(): Int = this?.ui?.icon ?: R.drawable.ic_sport_other
+
+/**
+ * Sports proposés dans les listes de choix (onboarding, profil, formulaire, filtre de l'historique), dans l'ordre du
+ * catalogue : ceux dont [SportUi.offered] est vrai (la natation est masquée, ticket 084-c, D6).
+ */
+val OFFERED_SPORTS: List<Sport> = Sport.entries.filter { it.ui.offered }

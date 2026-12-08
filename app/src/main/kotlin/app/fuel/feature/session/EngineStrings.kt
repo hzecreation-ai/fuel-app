@@ -7,6 +7,9 @@ import app.fuel.engine.InputError
 import app.fuel.engine.StepId
 import app.fuel.engine.StepUnit
 import app.fuel.engine.WarningCode
+import app.fuel.engine.session.AdviceWarning
+import app.fuel.engine.session.AfterAdvice
+import app.fuel.engine.session.BeforeAdvice
 
 // Textes français des codes du moteur (ENF-6). `when` exhaustif : un code ajouté au moteur sans texte ne
 // compile pas. Textes dans res/values/strings_engine.xml, arguments chiffrés dans EngineTexts.kt.
@@ -117,6 +120,8 @@ fun WarningCode.textRes(): Int = when (this) {
 
     WarningCode.SODIUM_RAISED_TO_MIN -> R.string.engine_warning_sodium_raised_to_min
 
+    WarningCode.WARM_WATER -> R.string.engine_warning_warm_water
+
     WarningCode.PLANNED_WATER_ABOVE_RECOMMENDED_CEILING ->
         R.string.engine_warning_planned_water_above_recommended_ceiling
 
@@ -160,6 +165,7 @@ fun AssumptionCode.textRes(): Int = when (this) {
     AssumptionCode.DEFAULT_SWEAT_SALTINESS -> R.string.engine_assumption_default_sweat_saltiness
     AssumptionCode.REFERENCE_BODY_MASS -> R.string.engine_assumption_reference_body_mass
     AssumptionCode.BODY_MASS_USED -> R.string.engine_assumption_body_mass_used
+    AssumptionCode.BODY_MASS_USED_IN_WATER -> R.string.engine_assumption_body_mass_used_in_water
     AssumptionCode.DEFAULT_WATER_TEMPERATURE -> R.string.engine_assumption_default_water_temperature
     AssumptionCode.CARB_TYPE_UNKNOWN -> R.string.engine_assumption_carb_type_unknown
 }
@@ -186,6 +192,9 @@ fun InputError.textRes(): Int = when (this) {
     InputError.HUMIDITY_OUT_OF_RANGE -> R.string.engine_error_humidity_out_of_range
     InputError.BODY_MASS_OUT_OF_RANGE -> R.string.engine_error_body_mass_out_of_range
     InputError.WATER_TEMPERATURE_OUT_OF_RANGE -> R.string.engine_error_water_temperature_out_of_range
+    InputError.WATER_CONDITIONS_NOT_ALLOWED -> R.string.engine_error_water_conditions_not_allowed
+    InputError.WATER_VENUE_INVALID -> R.string.engine_error_water_venue_invalid
+    InputError.FEED_SUPPORT_NOT_ALLOWED -> R.string.engine_error_feed_support_not_allowed
     InputError.PLANNED_WATER_INVALID -> R.string.engine_error_planned_water_invalid
     InputError.PLANNED_SODIUM_INVALID -> R.string.engine_error_planned_sodium_invalid
     InputError.ITEM_ID_BLANK -> R.string.engine_error_item_id_blank
@@ -203,4 +212,24 @@ fun InputError.textRes(): Int = when (this) {
     InputError.TOO_MANY_INTAKES -> R.string.engine_error_too_many_intakes
     InputError.ITEM_ID_CONFLICT -> R.string.engine_error_item_id_conflict
     InputError.HYDRATION_RHYTHM_OUT_OF_RANGE -> R.string.engine_error_hydration_rhythm_out_of_range
+}
+
+// Conseils avant / après et avertissements de la séance (natation, ticket 084-c), affichés au résultat (084-f).
+
+@StringRes
+fun BeforeAdvice.textRes(): Int = when (this) {
+    BeforeAdvice.CARB_MEAL -> R.string.engine_advice_before_carb_meal
+    BeforeAdvice.WATER_GLASS -> R.string.engine_advice_before_water_glass
+    BeforeAdvice.CARB_SNACK -> R.string.engine_advice_before_carb_snack
+}
+
+@StringRes
+fun AfterAdvice.textRes(): Int = when (this) {
+    AfterAdvice.DRINK_TO_THIRST -> R.string.engine_advice_after_drink_to_thirst
+    AfterAdvice.USUAL_MEAL -> R.string.engine_advice_after_usual_meal
+}
+
+@StringRes
+fun AdviceWarning.textRes(): Int = when (this) {
+    AdviceWarning.ESCORT_WITHOUT_FEED_SUPPORT -> R.string.engine_advice_escort_without_feed_support
 }

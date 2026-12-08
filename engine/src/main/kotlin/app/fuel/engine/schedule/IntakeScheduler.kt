@@ -53,7 +53,8 @@ data class IntakeSchedule(
  *   (RAV-4 CA2) ; les solides (gels, barres) sont posés unité par unité sur le créneau le moins chargé en glucides,
  *   au plus près d'une répartition régulière ; les boissons sucrées sont fractionnées à parts égales.
  * - **Sans glucides** : eau plate fractionnée à parts égales et pastilles de sel réparties de la même façon, sur
- *   tous les créneaux de la séance.
+ *   tous les créneaux de la séance ; dans la même fenêtre que les glucides si `windowsApplyToAllIntakes` (sport sans
+ *   piste « boire en continu », natation, ticket 084-c).
  * - Ce qui n'a aucun créneau autorisé est rendu dans `unplaced` avec `ITEMS_NOT_SCHEDULED`.
  *
  * Éditions (RAV-4 CA3) : [move], [remove], [add] recalculent fusion, numéros, libellés, totaux et avertissements
@@ -88,6 +89,8 @@ class IntakeScheduler(private val parameters: ScheduleParameters = EngineParamet
         if (count * interval >= durationMinutes - EPSILON) count--
         val slots = (1..count).map { it * interval }
         val carbSlots = slots.filter { inCarbWindow(parameters, it, durationMinutes) }
+        // Ticket 084-c (CA3 bis) : sans piste « boire en continu », l'eau plate et le sel suivent la même fenêtre.
+        val otherSlots = if (parameters.windowsApplyToAllIntakes) carbSlots else slots
         val portions = slots.associateWith { mutableListOf<PlanLine>() }
         val unplaced = mutableListOf<PlanLine>()
         val active = lines.filter { it.quantity > 0.0 }.sortedBy { it.item.id }
@@ -102,7 +105,7 @@ class IntakeScheduler(private val parameters: ScheduleParameters = EngineParamet
 
         // 1. Boissons : fractionnées à parts égales (sucrées sur les créneaux glucides, eau plate partout).
         for ((item, quantity) in active.filter { it.item.isDrink }) {
-            spread(item, quantity, if (item.carbsGrams > 0.0) carbSlots else slots)
+            spread(item, quantity, if (item.carbsGrams > 0.0) carbSlots else otherSlots)
         }
         // 2. Solides glucidiques, unité par unité ; 3. pastilles (sodium sans glucides ni eau), unité par unité.
         val solids = active.filter { !it.item.isDrink && it.item.carbsGrams > 0.0 }
@@ -110,7 +113,7 @@ class IntakeScheduler(private val parameters: ScheduleParameters = EngineParamet
         placeUnits(solids, carbSlots, portions, unplaced) { it.carbsGrams }
         val salts = active.filter { !it.item.isDrink && it.item.carbsGrams == 0.0 }
             .sortedWith(compareBy({ -it.item.sodiumMg }, { it.item.id }))
-        placeUnits(salts, slots, portions, unplaced) { it.sodiumMg }
+        placeUnits(salts, otherSlots, portions, unplaced) { it.sodiumMg }
 
         val entries = portions.filterValues { it.isNotEmpty() }.map { (at, list) -> at to list.toList() }
         if (entries.size > parameters.maxIntakes) return EngineResult.Invalid(listOf(InputError.TOO_MANY_INTAKES))

@@ -1,184 +1,71 @@
 package app.fuel.domain.golden
 
-import app.fuel.data.model.IntensityMode
 import app.fuel.engine.AssumptionCode
+import app.fuel.engine.ENGINE_VERSION
 import app.fuel.engine.InputError
-import app.fuel.engine.Sport
 import app.fuel.engine.StepId
 import app.fuel.engine.WarningCode
-import app.fuel.feature.fueling.TargetsSource
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.boolean
-import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Test
 
 /**
- * Non-régression du calcul de séance, moteur v7 (ticket 109, ADR 013 § 3) : chaque cas de `cases.jsonl` est
- * recalculé par l'appli (`SessionCalculator`, `SessionTargets`, composition et échéancier pour le sous-ensemble) et
- * comparé à son résultat figé — codes égaux dans l'ordre, nombres à 1e-9 près en relatif. JUnit pur.
- *
- * Lire un échec : chaque ligne donne `id du cas : chemin du champ : attendu …, obtenu …` (tous les écarts, 50 lignes
- * au plus, avec le total). Un écart veut dire que le calcul a changé : corriger le code, **jamais** le fichier. Une
- * régénération exige une décision écrite (fiche de ticket, ADR si le calcul change volontairement) ; voir
- * [GoldenCorpusGenerator] et le README du dossier `golden/engine-v7`.
+ * Non-régression du calcul de séance, corpus figé du moteur v7 (ticket 109, ADR 013 § 3) : vélo, course et trail.
+ * Le fichier `golden/engine-v7/cases.jsonl` n'est **jamais** modifié ni régénéré ; depuis le moteur v8 (natation,
+ * ticket 084-c), il reste vert avec **une seule** exception nommée, [comparedExpected].
  */
-class GoldenCorpusTest {
-    private val text = GoldenResources.text(GoldenResources.CASES)
-    private val rawLines = GoldenResources.lines(text)
-    private val lines: List<GoldenLine> by lazy { rawLines.map { GoldenResources.decode(it) } }
-
-    @Test
-    fun `the corpus file is the frozen one`() {
-        assertEquals("empreinte SHA-256 de ${GoldenResources.CASES}", SHA256, GoldenResources.sha256(text))
-        assertEquals("nombre de cas de ${GoldenResources.CASES}", CASE_COUNT, rawLines.size)
-        assertEquals("identifiants en double", rawLines.size, lines.map { it.case.id }.toSet().size)
-    }
-
-    @Test
-    fun `every case gives its frozen result`() {
-        assertEquals("nombre de cas lus", CASE_COUNT, lines.size)
-        val byCase = rawLines.zip(lines).map { (raw, line) ->
-            val case = line.case
-            // Le format d'enregistrement de l'entrée ne change pas (inputsJson, formatVersion 1).
-            val frozenRequest = GoldenResources.rawRequest(raw)
-            val request = GoldenDiff.diff(case.id, frozenRequest, GoldenResources.requestJson(case.request))
-                .map { it.replaceFirst(" : expected", " : request") }
-            case to request + GoldenDiff.diff(case.id, line.expected, GoldenSnapshot.of(case))
-        }.filter { (_, differences) -> differences.isNotEmpty() }
-        if (byCase.isNotEmpty()) {
-            val families = byCase.groupingBy { (case, _) -> case.family }.eachCount()
-            fail(
-                GoldenDiff.message(
-                    "Corpus figé v7 : le calcul a changé ; cas en écart par famille $families",
-                    byCase.flatMap { it.second }
-                )
-            )
-        }
-    }
+class GoldenCorpusTest : GoldenCorpusChecks() {
+    override val dir = GoldenResources.DIR
+    override val caseCount = CASE_COUNT
+    override val sha256 = SHA256
+    override val families = GoldenFamilies.ALL
+    override val sports = GoldenCaseFactory.V7_SPORTS
+    override val unreachableErrors = UNREACHABLE_ERRORS + V8_ONLY_ERRORS
+    override val unreachableWarnings = UNREACHABLE_WARNINGS + V8_ONLY_WARNINGS
+    override val unreachableAssumptions = UNREACHABLE_ASSUMPTIONS + V8_ONLY_ASSUMPTIONS
+    override val unreachableSteps = UNREACHABLE_STEPS + V8_ONLY_STEPS
 
     /**
-     * Revue + QA du 109 : le corpus n'a aucun parcours hors du trail. Or `SessionCalculator` ne transmet un parcours
-     * au moteur que si le sport l'accepte (`supportsCourseEstimate`), filtre que le ticket 110 déplace. Chaque cas
-     * d'un autre sport, rejoué avec un parcours (12 km, 800 m D+), doit donner son résultat figé à l'identique.
+     * **Seule exception** du corpus v7 (ticket 084-c, CA7, décision D9) : les clés `engineVersion` du résultat et de
+     * l'eau / sodium, figées à 7, sont comparées à [ENGINE_VERSION]. Le passage à la version 8 ajoute la natation
+     * sans changer aucun chiffre du vélo, de la course et du trail, ce que prouve tout le reste du fichier, comparé
+     * tel quel. Étendre cette exception à une autre clé est refusé en revue.
      */
-    @Test
-    fun `a course is ignored outside the sports that estimate a duration from it`() {
-        val replayed = lines.filter { line ->
-            val request = line.case.request
-            !request.sport.supportsCourseEstimate && request.distanceKm == null && request.elevationGainM == null
-        }
-        assertTrue("cas rejoués avec un parcours (${replayed.size})", replayed.size >= 1_000)
-        val differences = replayed.flatMap { line ->
-            val withCourse = line.case.request.copy(distanceKm = 12.0, elevationGainM = 800.0)
-            GoldenDiff.diff(line.case.id, line.expected, GoldenSnapshot.of(line.case.copy(request = withCourse)))
-        }
-        if (differences.isNotEmpty()) {
-            fail(GoldenDiff.message("Parcours pris en compte hors du trail", differences))
-        }
-    }
-
-    @Test
-    fun `the corpus covers every family, sport, mode and code`() {
-        val missing = mutableListOf<String>()
-        val byFamily = lines.groupBy { it.case.family }
-        GoldenFamilies.ALL.filter { it !in byFamily }.forEach { missing += "famille $it" }
-        (byFamily.keys - GoldenFamilies.ALL.toSet()).forEach { missing += "famille inconnue $it" }
-
-        val successes = lines.filter { it.outcome == SUCCESS }
-        for (sport in Sport.entries) {
-            val modes =
-                if (sport.supportsPower) IntensityMode.entries else listOf(IntensityMode.RPE, IntensityMode.LEVEL)
-            modes.filter { mode ->
-                successes.none { it.case.request.sport == sport && it.case.request.intensityMode == mode }
-            }
-                .forEach { missing += "sport $sport × mode $it (aucun succès)" }
-        }
-
-        val errors = lines.filter { it.outcome == INVALID }.flatMap { it.expected.codes("errors") }.toSet()
-        val warnings = successes.flatMap { it.expected.codes("warnings") }.toSet()
-        val assumptions = successes.flatMap { it.expected.codes("assumptions") }.toSet()
-        val steps = successes.flatMap { line ->
-            listOf("carbs", "hydration").flatMap { part ->
-                val partSteps = line.expected.getValue(part).jsonObject.getValue("steps").jsonArray
-                partSteps.map { it.jsonArray[0].jsonPrimitive.content }
-            }
-        }.toSet()
-        missing += uncovered("InputError", InputError.entries, errors, UNREACHABLE_ERRORS)
-        missing += uncovered("WarningCode", WarningCode.entries, warnings, UNREACHABLE_WARNINGS)
-        missing += uncovered("AssumptionCode", AssumptionCode.entries, assumptions, UNREACHABLE_ASSUMPTIONS)
-        missing += uncovered("StepId", StepId.entries, steps, UNREACHABLE_STEPS)
-
-        val sources = successes.map { it.expected.getValue("targets").jsonObject.text("source") }.toSet()
-        TargetsSource.entries.filter { it.name !in sources }.forEach { missing += "TargetsSource ${it.name}" }
-
-        assertEquals("couverture du corpus", emptyList<String>(), missing)
-        assertTrue("total ${lines.size} hors de 2 000 à 5 000", lines.size in 2_000..5_000)
-    }
-
-    @Test
-    fun `invalid inputs are a whole family, with cumulated errors`() {
-        val invalid = lines.filter { it.case.family == GoldenFamilies.INVALID }
-        assertTrue("au moins 40 cas invalid (${invalid.size})", invalid.size >= 40)
-        val cumulated = invalid.filter { line ->
-            val codes = if (line.outcome == INVALID) line.expected.codes("errors") else emptyList()
-            codes.any { it in HYDRATION_ONLY_ERRORS } && codes.any { it !in HYDRATION_ONLY_ERRORS }
-        }
-        assertTrue("au moins 5 cas glucides + eau/sodium cumulés (${cumulated.size})", cumulated.size >= 5)
-    }
-
-    @Test
-    fun `composition and schedule are frozen on a large subset`() {
-        val subset = lines.filter { it.case.composition }
-        val withPlan = subset.filter { it.expected["plan"] != null }
-        assertEquals("cas composition sans plan figé", subset.filter { it.outcome == SUCCESS }.size, withPlan.size)
-        assertTrue("au moins 300 cas avec composition (${withPlan.size})", withPlan.size >= 300)
-        val notSelected = lines.filter { line ->
-            line.outcome == SUCCESS && !line.case.composition &&
-                (line.case.family == GoldenFamilies.REFERENCE || line.case.family == GoldenFamilies.DURATIONS)
-        }
-        assertEquals(
-            "reference et durations valides hors du sous-ensemble",
-            emptyList<String>(),
-            notSelected.map { it.case.id }
+    override fun comparedExpected(expected: JsonObject): JsonObject {
+        if (expected["engineVersion"] == null) return expected
+        val hydration = expected.getValue("hydration").jsonObject
+        return JsonObject(
+            expected + mapOf(
+                "engineVersion" to currentVersion(expected),
+                "hydration" to JsonObject(hydration + ("engineVersion" to currentVersion(hydration)))
+            )
         )
-        assertTrue("au moins 50 cas random", withPlan.count { it.case.family == GoldenFamilies.RANDOM } >= 50)
-        val intervals = withPlan.flatMap { line ->
-            line.plan().getValue("intakes").jsonArray.map { it.jsonObject.getValue("preference").toString() }
-        }.toSet()
-        assertEquals("intervalles rejoués", setOf("null", "15.0", "30.0"), intervals)
-        val noImposedDrink = withPlan.filter { line ->
-            val hydration = line.plan()["hydration"]?.jsonObject
-            hydration?.get("shortSession")?.jsonPrimitive?.boolean == true &&
-                hydration["planned"]?.jsonPrimitive?.boolean == false
-        }
-        assertTrue("au moins un cas < 60 min sans plan de boisson imposé", noImposedDrink.isNotEmpty())
-        val withSips = withPlan.count { line ->
-            line.plan().getValue("intakes").jsonArray.any { interval ->
-                val i = interval.jsonObject
-                i["remindersWithSips"] != null && i["remindersWithSips"] != i["reminders"]
-            }
-        }
-        assertTrue("rappels « gorgées » qui changent quelque chose", withSips > 0)
     }
 
-    private fun uncovered(name: String, all: List<Enum<*>>, seen: Set<String>, unreachable: Map<out Enum<*>, String>) =
-        all.filter { it.name !in seen && it !in unreachable }.map { "$name.${it.name}" } +
-            unreachable.keys.filter { it.name in seen }.map { "$name.${it.name} déclaré impossible mais présent" }
+    private fun currentVersion(o: JsonObject): JsonPrimitive {
+        assertEquals(
+            "engineVersion figée du corpus v7",
+            FROZEN_ENGINE_VERSION,
+            o.getValue("engineVersion").jsonPrimitive.int
+        )
+        return JsonPrimitive(ENGINE_VERSION)
+    }
 
-    private val GoldenLine.outcome: String get() = expected.text("outcome")
-
-    private fun GoldenLine.plan(): JsonObject = expected.getValue("plan").jsonObject
-
-    private fun JsonObject.text(key: String) = getValue(key).jsonPrimitive.content
-
-    private fun JsonObject.codes(key: String): List<String> =
-        (get(key) as? JsonArray).orEmpty().map { it.jsonPrimitive.content }
+    /** CA8 du 084-c : la liste des cas v7 de la fabrique est celle du fichier (base du corpus v8). */
+    @Test
+    fun `the factory still lists the frozen v7 cases`() {
+        val factory = GoldenCaseFactory.all()
+        assertEquals("nombre de cas v7 de la fabrique", lines.size, factory.size)
+        val differences = lines.zip(factory).filter { (line, case) -> line.case != case }.map { (line, case) ->
+            "${line.case.id} : fichier ${line.case}, fabrique $case"
+        }
+        assertTrue(GoldenDiff.message("Cas v7 changés dans GoldenCaseFactory", differences), differences.isEmpty())
+    }
 
     private companion object {
         /** Nombre de lignes de `cases.jsonl` (à changer avec l'empreinte, sur décision écrite seulement). */
@@ -187,76 +74,30 @@ class GoldenCorpusTest {
         /** Empreinte SHA-256 de `cases.jsonl` (fins de ligne `\n`). */
         const val SHA256 = "4417008fb9e595e15866b744bcb4a9f924486a31ca33592c09849e175c2a14e6"
 
-        const val SUCCESS = "SUCCESS"
-        const val INVALID = "INVALID"
+        /** Version du moteur au moment du gel du corpus (ticket 109). */
+        const val FROZEN_ENGINE_VERSION = 7
 
-        /** Erreurs propres au calcul eau/sodium : avec une erreur glucides, elles prouvent le cumul de BUG-013. */
-        val HYDRATION_ONLY_ERRORS = setOf("TEMPERATURE_OUT_OF_RANGE", "HUMIDITY_OUT_OF_RANGE", "BODY_MASS_OUT_OF_RANGE")
+        /** Natation (ticket 084-c) : absente du corpus v7, couverte par le corpus v8 (`GoldenCorpusV8Test`). */
+        private const val V8 = "natation, absente du corpus v7 (vélo, course, trail) : couverte par le corpus v8"
 
-        private const val COMPOSITION = "composition (PlanComposer), autre surface que le calcul de séance"
-        private const val SCHEDULE =
-            "échéancier (IntakeScheduler, HydrationRhythm), autre surface que le calcul de séance"
-        private const val PLAN_CHECK = "contrôle d'un plan de boisson (HydrationPlanChecker), appelé par la composition"
-
-        /**
-         * Natation (ticket 084-b) : aucun sport n'a encore la sudation dans l'eau et `SessionRequest` n'a pas de
-         * conditions d'eau avant le 084-d ; le corpus figé v7 ne peut pas les contenir.
-         */
-        private const val WATER =
-            "sudation dans l'eau (084-b), sans sport d'eau ni conditions d'eau dans SessionRequest"
-
-        /** Codes que `SessionCalculator.calculate` ne peut pas produire, avec la raison. */
-        val UNREACHABLE_ERRORS: Map<InputError, String> = mapOf(
-            InputError.COURSE_ESTIMATE_TRAIL_ONLY to
-                "SessionCalculator ne transmet un parcours que si le sport l'accepte (supportsCourseEstimate)",
-            InputError.EFFORT_SPEED_OUT_OF_RANGE to
-                "SessionRequest n'a pas de vitesse en km-effort/h (défaut moteur)",
-            InputError.PLANNED_WATER_INVALID to PLAN_CHECK,
-            InputError.PLANNED_SODIUM_INVALID to PLAN_CHECK,
-            InputError.ITEM_ID_BLANK to COMPOSITION,
-            InputError.ITEM_ID_DUPLICATE to COMPOSITION,
-            InputError.ITEM_CARBS_OUT_OF_RANGE to COMPOSITION,
-            InputError.ITEM_SODIUM_OUT_OF_RANGE to COMPOSITION,
-            InputError.ITEM_WATER_OUT_OF_RANGE to COMPOSITION,
-            InputError.FRUCTOSE_RATIO_OUT_OF_RANGE to COMPOSITION,
-            InputError.QUANTITY_OUT_OF_RANGE to COMPOSITION,
-            InputError.TARGET_CARBS_OUT_OF_RANGE to COMPOSITION,
-            InputError.TARGET_DURATION_MISMATCH to COMPOSITION,
-            InputError.INTERVAL_OUT_OF_RANGE to SCHEDULE,
-            InputError.INTAKE_INDEX_OUT_OF_RANGE to SCHEDULE,
-            InputError.INTAKE_TIME_OUT_OF_RANGE to SCHEDULE,
-            InputError.TOO_MANY_INTAKES to SCHEDULE,
-            InputError.ITEM_ID_CONFLICT to SCHEDULE,
-            InputError.HYDRATION_RHYTHM_OUT_OF_RANGE to SCHEDULE,
-            InputError.WATER_TEMPERATURE_OUT_OF_RANGE to WATER
+        val V8_ONLY_ERRORS: Map<InputError, String> = mapOf(
+            InputError.WATER_TEMPERATURE_OUT_OF_RANGE to V8,
+            InputError.WATER_CONDITIONS_NOT_ALLOWED to V8,
+            InputError.WATER_VENUE_INVALID to V8,
+            InputError.FEED_SUPPORT_NOT_ALLOWED to V8
         )
 
-        val UNREACHABLE_WARNINGS: Map<WarningCode, String> = mapOf(
-            WarningCode.SODIUM_CAPPED_AT_MAX to
-                "salinité jamais fournie par l'appli (moyenne, 850 mg/L) : 1 200 mL/h × 850 = 1 020 < 1 500 mg/h",
-            WarningCode.PLANNED_WATER_ABOVE_RECOMMENDED_CEILING to PLAN_CHECK,
-            WarningCode.PLANNED_WATER_ABOVE_SWEAT_LOSS to PLAN_CHECK,
-            WarningCode.PLANNED_WATER_ABOVE_MAX to PLAN_CHECK,
-            WarningCode.HIGH_WATER_LOW_SODIUM to PLAN_CHECK,
-            WarningCode.PLANNED_SODIUM_ABOVE_MAX to PLAN_CHECK,
-            WarningCode.GLUCOSE_ABOVE_SINGLE_TRANSPORTER_LIMIT to COMPOSITION,
-            WarningCode.PLANNED_CARBS_ABOVE_SOFT_CAP to COMPOSITION,
-            WarningCode.PLANNED_WATER_ABOVE_MAX_WITHOUT_ESTIMATE to COMPOSITION,
-            WarningCode.DRINK_CARB_CONCENTRATION_HIGH to COMPOSITION,
-            WarningCode.DRINK_SODIUM_CONCENTRATION_HIGH to COMPOSITION,
-            WarningCode.ITEMS_NOT_SCHEDULED to SCHEDULE,
-            WarningCode.INTAKE_IN_NO_CARB_WINDOW to SCHEDULE
+        val V8_ONLY_WARNINGS: Map<WarningCode, String> = mapOf(WarningCode.WARM_WATER to V8)
+
+        val V8_ONLY_ASSUMPTIONS: Map<AssumptionCode, String> = mapOf(
+            AssumptionCode.DEFAULT_WATER_TEMPERATURE to V8,
+            AssumptionCode.BODY_MASS_USED_IN_WATER to V8
         )
 
-        val UNREACHABLE_ASSUMPTIONS: Map<AssumptionCode, String> = mapOf(
-            AssumptionCode.CARB_TYPE_UNKNOWN to COMPOSITION,
-            AssumptionCode.DEFAULT_WATER_TEMPERATURE to WATER
-        )
-
-        val UNREACHABLE_STEPS: Map<StepId, String> = mapOf(
-            StepId.WATER_TEMPERATURE to WATER,
-            StepId.WATER_SWEAT_RATE to WATER,
-            StepId.WETSUIT_SWEAT_FLOOR to WATER
+        val V8_ONLY_STEPS: Map<StepId, String> = mapOf(
+            StepId.WATER_TEMPERATURE to V8,
+            StepId.WATER_SWEAT_RATE to V8,
+            StepId.WETSUIT_SWEAT_FLOOR to V8
         )
     }
 }

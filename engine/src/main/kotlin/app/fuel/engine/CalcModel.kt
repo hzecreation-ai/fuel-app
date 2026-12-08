@@ -239,6 +239,13 @@ enum class WarningCode {
     /** Sodium relevé jusqu'au plancher effectif (min(200 mg/h, eau × concentration sudorale maximale)). */
     SODIUM_RAISED_TO_MIN,
 
+    /**
+     * Natation (ticket 084-c ; décision PO du 08/12/2026, Q11) : eau chaude (au-delà de 28 °C, ou de 24 °C avec la
+     * combinaison ; seuils de `WaterSweatParameters`). Distinct de [HEAT_STRESS] (air) ; décrit l'estimation de la
+     * perte, donc gardé pour une séance sans prise.
+     */
+    WARM_WATER,
+
     // --- Contrôle d'un plan de boisson (HydrationPlanChecker, pour le ticket 006) ---
 
     /** Eau prévue au-dessus du plafond conseillé (étape `WATER_CEILING` = min(1 200, 0,8 × perte)). */
@@ -341,6 +348,13 @@ enum class AssumptionCode {
      */
     DEFAULT_WATER_TEMPERATURE,
 
+    /**
+     * Natation (ticket 084-c, note de la revue du 084-b) : poids saisi utilisé pour la perte tolérée et la perte de
+     * poids attendue ; dans l'eau, il n'entre pas dans la perte sudorale (décision PO du 08/12/2026, Q6). Remplace
+     * [BODY_MASS_USED] pour une sudation dans l'eau.
+     */
+    BODY_MASS_USED_IN_WATER,
+
     // --- Composition (ticket 006) ---
 
     /** Composition : des produits n'indiquent pas leur ratio glucose:fructose ; leurs glucides comptent comme glucose. */
@@ -399,6 +413,15 @@ enum class InputError {
 
     /** Température de l'eau non finie ou hors de la plage acceptée (0 à 40 °C par défaut ; natation, ticket 084-b). */
     WATER_TEMPERATURE_OUT_OF_RANGE,
+
+    /** Conditions d'eau fournies pour un sport sans variante d'eau (`Sport.waterVenues` vide ; ticket 084-c, D2). */
+    WATER_CONDITIONS_NOT_ALLOWED,
+
+    /** Sport d'eau sans variante (piscine, eau libre), ou variante que le sport ne propose pas (ticket 084-c, D2). */
+    WATER_VENUE_INVALID,
+
+    /** Ravitaillement déclaré là où il n'est pas possible : piscine, ou sport sans variante d'eau (ticket 084-c, D2). */
+    FEED_SUPPORT_NOT_ALLOWED,
 
     /** Plan de boisson : eau prévue négative ou non finie. */
     PLANNED_WATER_INVALID,

@@ -28,6 +28,8 @@
     <string name="sport_cycling">Vélo</string>
     <string name="sport_running">Course à pied</string>
     <string name="sport_trail">Trail</string>
+    <!-- Natation : au catalogue, masquée jusqu'au ticket 084-j (084-c, D6). -->
+    <string name="sport_swimming">Natation</string>
 
     <string name="profile_ftp_label">FTP (W)</string>
     <string name="profile_ftp_help">Facultatif. Utile pour le calcul vélo avec capteur de puissance. Entre 50 et 600 W.</string>

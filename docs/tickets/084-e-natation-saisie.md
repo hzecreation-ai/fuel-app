@@ -24,3 +24,6 @@ Permettre de saisir, modifier et replanifier une séance de natation selon la ma
 
 ## Hors périmètre
 Écran de résultat (084-f) ; import Intervals.icu (084-h) ; visibilité de la natation dans les listes (084-j).
+
+## Notes reportées par la revue + QA du 084-c (08/12/2026)
+- Le moteur refuse un ravitaillement déclaré hors eau libre (`FEED_SUPPORT_NOT_ALLOWED`, **y compris pour un sport à terre**) et des conditions d'eau pour un sport à terre (`WATER_CONDITIONS_NOT_ALLOWED`). Le formulaire doit donc **remettre à zéro** lieu, température de l'eau, combinaison et ravitaillement quand le sportif quitte la natation (ou passe d'eau libre à piscine pour le ravitaillement) ; test : natation eau libre avec ravitaillement → vélo ⇒ séance valide.

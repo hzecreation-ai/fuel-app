@@ -11,8 +11,13 @@ object IntervalsSportTypes {
     /** Types Intervals.icu reconnus pour [sport]. */
     fun typesOf(sport: Sport): Set<String> = when (sport) {
         Sport.CYCLING -> setOf("Ride", "VirtualRide", "GravelRide", "MountainBikeRide", "EBikeRide", "TrackRide")
+
         Sport.RUNNING -> setOf("Run", "VirtualRun")
+
         Sport.TRAIL -> setOf("TrailRun")
+
+        // Natation masquée (ticket 084-c, D6) : aucun type reconnu tant qu'elle n'est pas proposée (084-h).
+        Sport.SWIMMING -> emptySet()
     }
 
     private val SPORT_BY_TYPE: Map<String, Sport> =

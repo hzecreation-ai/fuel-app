@@ -53,7 +53,11 @@ class SportRulesCompatibilityTest {
         val text = encode(EngineParameters.DEFAULT)
         assertTrue("\"sportRules\":{\"CYCLING\":" in text)
         assertEquals(EngineParameters.DEFAULT, decode(text))
-        Sport.entries.forEach { assertEquals(SportRules(), decode(text).rulesFor(it)) }
+        // Vélo, course, trail : règles communes ; natation (ticket 084-c) : ses règles livrées.
+        Sport.entries.forEach { assertEquals(SportRules.defaultFor(it), decode(text).rulesFor(it)) }
+        Sport.entries.filter {
+            it.waterVenues.isEmpty()
+        }.forEach { assertEquals(SportRules(), decode(text).rulesFor(it)) }
     }
 
     /** CA9 : une séance enregistrée avant le ticket (paramètres sans `sportRules`) se recalcule à l'identique. */

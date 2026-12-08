@@ -1,5 +1,7 @@
 package app.fuel.engine
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 /**
@@ -23,6 +25,12 @@ import kotlinx.serialization.Serializable
  * (ticket 028, CA5).
  * @property reminderMergeWindowMinutes un rappel de boisson à moins de cet écart d'un rappel de prise est fusionné
  * avec lui. Défaut 3 min (ticket 028, CA4).
+ * @property windowsApplyToAllIntakes les fenêtres sans prise ([noCarbFirstMinutes], [noCarbLastMinutes]) valent aussi
+ * pour l'eau plate et le sel, et pas seulement pour les glucides (ticket 084-c, CA3 bis ; décision PO du 08/12/2026 liée
+ * à Q2). Faux dans le bloc commun ; vrai seulement dans les réglages **effectifs** d'un sport sans piste « boire en
+ * continu » (`EngineParameters.scheduleFor`, natation). Jamais écrit quand il est faux ([EncodeDefault.Mode.NEVER]) :
+ * le bloc `schedule` enregistré et les réglages effectifs des sports à terre gardent exactement leur JSON d'avant la
+ * version 8 (corpus figé v7) ; relu absent, il vaut faux, comportement d'avant.
  */
 @Serializable
 data class ScheduleParameters(
@@ -39,7 +47,10 @@ data class ScheduleParameters(
     val hydrationRhythmChoicesMinutes: List<Double> = listOf(10.0, 15.0, 20.0),
     val defaultHydrationRhythmMinutes: Double = 10.0,
     val minHydrationPlanMinutes: Double = 0.0,
-    val reminderMergeWindowMinutes: Double = 3.0
+    val reminderMergeWindowMinutes: Double = 3.0,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val windowsApplyToAllIntakes: Boolean = false
 ) {
     init {
         val positives =

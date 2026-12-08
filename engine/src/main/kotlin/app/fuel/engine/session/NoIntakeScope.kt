@@ -89,6 +89,7 @@ internal fun noIntakeScope(code: WarningCode): NoIntakeScope = when (code) {
     WarningCode.INTENSITY_BELOW_TABLE,
     WarningCode.INTENSITY_ABOVE_TABLE,
     WarningCode.HEAT_STRESS,
+    WarningCode.WARM_WATER,
     WarningCode.TEMPERATURE_OUTSIDE_TABLE,
     WarningCode.BODY_MASS_FACTOR_BOUNDED,
     WarningCode.SWEAT_LOSS_CAPPED -> NoIntakeScope.SWEAT_LOSS

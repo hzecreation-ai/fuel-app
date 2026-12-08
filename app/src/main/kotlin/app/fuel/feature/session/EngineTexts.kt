@@ -8,10 +8,15 @@ import app.fuel.engine.EngineParameters
 import app.fuel.engine.InputError
 import app.fuel.engine.ScheduleParameters
 import app.fuel.engine.Sport
+import app.fuel.engine.SportRules
 import app.fuel.engine.StepId
 import app.fuel.engine.WarningCode
 import app.fuel.engine.composition.PlanEvaluation
+import app.fuel.engine.session.AdviceWarning
+import app.fuel.engine.session.AfterAdvice
+import app.fuel.engine.session.BeforeAdvice
 import app.fuel.engine.session.CarbMethod
+import app.fuel.engine.session.CarbSnackAdvice
 
 // Textes des codes du moteur avec leurs valeurs chiffrées, lues dans les paramètres du moteur (et non recopiées
 // dans les chaînes) : un garde-fou changé côté moteur est affiché tel quel. Les chaînes concernées portent des
@@ -73,7 +78,12 @@ fun SessionCalculation.cappedTextVariant(): CappedTextVariant {
     // `when` exhaustif (ticket 083) : un nouveau sport doit choisir son texte.
     val onFoot = when (request.sport) {
         Sport.CYCLING -> false
+
         Sport.RUNNING, Sport.TRAIL -> true
+
+        // Natation (084-c) : variante D provisoire (plafond fixe selon la durée, sans puissance), texte définitif
+        // tranché avec l'écran de la natation (084-f).
+        Sport.SWIMMING -> true
     }
     if (onFoot) return CappedTextVariant.RUNNING
     if (carbMethod != CarbMethod.POWER) return CappedTextVariant.SHORT_EFFORT
@@ -199,3 +209,24 @@ fun InputError.text(
     p: EngineParameters = EngineParameters.DEFAULT,
     schedule: ScheduleParameters = ScheduleParameters()
 ): String = resources.text(textRes(), formatArgs(p, schedule))
+
+/** Texte d'un conseil « avant » ; la collation lit ses grammes et sa fenêtre dans [snack] (ticket 084-c). */
+fun BeforeAdvice.text(resources: Resources, snack: CarbSnackAdvice?): String = resources.text(
+    textRes(),
+    if (this == BeforeAdvice.CARB_SNACK && snack != null) {
+        listOf(n(snack.minCarbGrams, 0), n(snack.maxCarbGrams, 0), n(snack.withinMinutesBefore, 0))
+    } else {
+        emptyList()
+    }
+)
+
+fun AfterAdvice.text(resources: Resources): String = resources.text(textRes(), emptyList())
+
+/** Texte d'un avertissement de conseil ; le seuil de l'accompagnateur est lu dans les règles du sport ([rules]). */
+fun AdviceWarning.text(resources: Resources, rules: SportRules): String = resources.text(
+    textRes(),
+    when (this) {
+        AdviceWarning.ESCORT_WITHOUT_FEED_SUPPORT ->
+            listOfNotNull(rules.escortWithoutFeedSupportAfterMinutes?.let { n(it / MINUTES_PER_HOUR, 1) })
+    }
+)

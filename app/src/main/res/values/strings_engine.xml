@@ -89,6 +89,7 @@
     <string name="engine_warning_body_mass_factor_bounded">Poids élevé : son effet sur la transpiration a été limité.</string>
     <string name="engine_warning_sweat_loss_capped">Perte de sueur estimée très élevée : elle a été ramenée à une valeur plausible.</string>
     <string name="engine_warning_sodium_raised_to_min">Le sodium a été relevé au minimum conseillé.</string>
+    <string name="engine_warning_warm_water">Eau chaude : ton corps évacue mal la chaleur, même en nageant. Ralentis et écoute les signes de surchauffe ; boire davantage ne t\'en protège pas.</string>
     <string name="engine_warning_planned_water_above_recommended_ceiling">Tu prévois plus d\'eau que le maximum conseillé.</string>
     <string name="engine_warning_planned_water_above_sweat_loss">Attention : tu prévois de boire plus que ta perte de sueur estimée. Risque d\'hyponatrémie.</string>
     <string name="engine_warning_planned_water_above_max">Tu prévois plus d\'eau que le maximum raisonnable par heure.</string>
@@ -114,6 +115,7 @@
     <string name="engine_assumption_default_sweat_saltiness">Salinité de la sueur inconnue : valeur moyenne.</string>
     <string name="engine_assumption_reference_body_mass" formatted="true">Poids non renseigné : poids de référence (%1$s kg).</string>
     <string name="engine_assumption_body_mass_used">Ton poids est utilisé pour la transpiration et la perte tolérée.</string>
+    <string name="engine_assumption_body_mass_used_in_water">Ton poids est utilisé pour la perte d\'eau tolérée et la perte de poids attendue.</string>
     <string name="engine_assumption_default_water_temperature" formatted="true">Température de l\'eau non saisie : perte de sueur d\'une eau tempérée (%1$s mL/h), combinaison sans effet.</string>
     <string name="engine_assumption_carb_type_unknown">Certains produits n\'indiquent pas leur part de fructose : leurs glucides sont comptés comme du glucose.</string>
     <string name="engine_error_duration_not_positive">La durée doit être supérieure à zéro.</string>
@@ -136,6 +138,9 @@
     <string name="engine_error_humidity_out_of_range">L\'humidité doit être comprise entre 0 et 100 %.</string>
     <string name="engine_error_body_mass_out_of_range" formatted="true">Le poids du profil doit être compris entre %1$s et %2$s kg (Réglages, Profil sportif).</string>
     <string name="engine_error_water_temperature_out_of_range" formatted="true">La température de l\'eau doit être comprise entre %1$s et %2$s °C.</string>
+    <string name="engine_error_water_conditions_not_allowed">Le lieu de nage et l\'eau ne servent qu\'en natation.</string>
+    <string name="engine_error_water_venue_invalid">Indique où tu nages : piscine ou eau libre.</string>
+    <string name="engine_error_feed_support_not_allowed">Le ravitaillement ne se déclare qu\'en eau libre.</string>
     <string name="engine_error_planned_water_invalid">Quantité d\'eau prévue invalide.</string>
     <string name="engine_error_planned_sodium_invalid">Quantité de sodium prévue invalide.</string>
     <string name="engine_error_item_id_blank">Un produit n\'a pas d\'identifiant.</string>
@@ -155,4 +160,11 @@
     <string name="engine_error_intake_time_out_of_range">L\'heure de la prise doit se situer pendant la séance.</string>
     <string name="engine_error_too_many_intakes" formatted="true">Trop de prises dans l\'échéancier (au plus %1$s).</string>
     <string name="engine_error_item_id_conflict">Ce produit figure déjà dans l\'échéancier avec d\'autres valeurs.</string>
+    <!-- Conseils avant / après une séance (natation, ticket 084-c), affichés avec l'écran du résultat de la natation (084-f). -->
+    <string name="engine_advice_before_carb_meal">Avant : un repas ou une collation riche en glucides 2 à 3 h avant.</string>
+    <string name="engine_advice_before_water_glass">Avant : un grand verre d\'eau au moins 2 h avant.</string>
+    <string name="engine_advice_before_carb_snack" formatted="true">Avant : une collation de %1$s à %2$s g de glucides dans les %3$s min avant.</string>
+    <string name="engine_advice_after_drink_to_thirst">Après : bois selon ta soif.</string>
+    <string name="engine_advice_after_usual_meal">Après : reprends ton repas habituel.</string>
+    <string name="engine_advice_escort_without_feed_support" formatted="true">Au-delà de %1$s h sans ravitaillement, prévois un accompagnateur.</string>
 </resources>

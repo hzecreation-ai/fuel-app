@@ -22,17 +22,17 @@ import org.junit.jupiter.api.Test
 
 /**
  * Sudation dans l'eau (ticket 084-b, CA3 et CA5 ; décisions D2, D3 de l'architecte, Q6 et Q12 du PO), par
- * `SessionEngine` avec une règle de test `sweatSource = WATER` posée sur un sport actuel (aucun sport d'eau avant le
- * 084-c) et `SessionInput.water` renseigné.
+ * `SessionEngine` avec une règle de test `sweatSource = WATER` posée sur `Sport.SWIMMING` (seul sport d'eau, ticket
+ * 084-c ; jusqu'au 084-b, sur la course) et `SessionInput.water` renseigné.
  */
 class SessionEngineWaterSweatTest {
     private val waterRules = SportRules(sweatSource = SweatSource.WATER)
 
     private fun parameters(rules: SportRules = waterRules) =
-        EngineParameters.DEFAULT.copy(sportRules = EngineParameters.DEFAULT.sportRules + (Sport.RUNNING to rules))
+        EngineParameters.DEFAULT.copy(sportRules = EngineParameters.DEFAULT.sportRules + (Sport.SWIMMING to rules))
 
     private fun swim(temperature: Double? = null, wetsuit: Boolean = false, minutes: Double = 60.0) = SessionInput(
-        Sport.RUNNING,
+        Sport.SWIMMING,
         SessionIntensity.Perceived.Rpe(5),
         minutes,
         water = WaterConditions(WaterVenue.OPEN_WATER, temperature, wetsuit)
@@ -99,11 +99,11 @@ class SessionEngineWaterSweatTest {
             assertNull(hydration.step(StepId.WETSUIT_SWEAT_FLOOR))
             assertEquals(WaterSweatConditions(null, wetsuit), hydration.conditions.water)
         }
-        // Aucune condition d'eau : même défaut.
-        val none = success(swim().copy(water = null)).hydration
-        assertEquals(300.0, none.values.sweatRateMlPerHour)
-        assertTrue(AssumptionCode.DEFAULT_WATER_TEMPERATURE in none.assumptions)
-        assertEquals(WaterSweatConditions(null, false), none.conditions.water)
+        // Aucune condition d'eau : refusé par le contrôle du catalogue (ticket 084-c, lieu obligatoire en natation).
+        assertEquals(
+            EngineResult.Invalid(listOf(InputError.WATER_VENUE_INVALID)),
+            calculate(swim().copy(water = null))
+        )
         // Température saisie : pas d'hypothèse.
         assertTrue(AssumptionCode.DEFAULT_WATER_TEMPERATURE !in success(swim(20.0)).hydration.assumptions)
     }
@@ -203,7 +203,9 @@ class SessionEngineWaterSweatTest {
         assertEquals(light.values.sweatRateMlPerHour, heavy.values.sweatRateMlPerHour)
         assertEquals(1_000.0, light.step(StepId.ALLOWED_FLUID_DEFICIT))
         assertEquals(2_000.0, heavy.step(StepId.ALLOWED_FLUID_DEFICIT))
-        assertTrue(AssumptionCode.BODY_MASS_USED in light.assumptions)
+        // Ticket 084-c : hypothèse propre à l'eau (le poids n'entre pas dans la perte sudorale).
+        assertTrue(AssumptionCode.BODY_MASS_USED_IN_WATER in light.assumptions)
+        assertTrue(AssumptionCode.BODY_MASS_USED !in light.assumptions)
 
         val salty = success(swim(20.0).copy(athlete = Athlete(sweatSaltiness = SweatSaltiness.HIGH))).hydration
         val mild = success(swim(20.0).copy(athlete = Athlete(sweatSaltiness = SweatSaltiness.LOW))).hydration
@@ -281,19 +283,38 @@ class SessionEngineWaterSweatTest {
         )
     }
 
+    /** Une règle `AIR` posée sur la natation ne lit pas les conditions d'eau (mais contrôle leur température). */
     @Test
     fun `the air rule ignores the water conditions`() {
-        val withWater = SessionInput(
+        val withWater = swim(30.0, wetsuit = true).copy(air = AirConditions(25.0, 60.0))
+        val engine = SessionEngine(parameters(SportRules()))
+        val with = (engine.calculate(withWater) as EngineResult.Success).value
+        val plain = (
+            engine.calculate(
+                withWater.copy(water = WaterConditions(WaterVenue.OPEN_WATER))
+            ) as EngineResult.Success
+            ).value
+        assertEquals(plain, with)
+        assertNull(with.hydration.conditions.water)
+    }
+
+    /**
+     * Ticket 084-c (note de la revue du 084-b) : pour un sport à terre, les conditions d'eau sont refusées
+     * (`WATER_CONDITIONS_NOT_ALLOWED`, en dernier) et jamais lues : pas d'erreur sur leur température.
+     */
+    @Test
+    fun `water conditions on land are refused and never read`() {
+        val land = SessionInput(
             Sport.RUNNING,
             SessionIntensity.Perceived.Rpe(5),
             90.0,
-            air = AirConditions(25.0, 60.0),
-            water = WaterConditions(WaterVenue.POOL, 30.0, wetsuit = true)
+            water = WaterConditions(WaterVenue.POOL, 99.0, wetsuit = true)
         )
         val engine = SessionEngine(EngineParameters.DEFAULT)
-        val with = (engine.calculate(withWater) as EngineResult.Success).value
-        val without = (engine.calculate(withWater.copy(water = null)) as EngineResult.Success).value
-        assertEquals(without, with)
-        assertNull(with.hydration.conditions.water)
+        assertEquals(EngineResult.Invalid(listOf(InputError.WATER_CONDITIONS_NOT_ALLOWED)), engine.calculate(land))
+        assertEquals(
+            EngineResult.Invalid(listOf(InputError.RPE_OUT_OF_RANGE, InputError.WATER_CONDITIONS_NOT_ALLOWED)),
+            engine.calculate(land.copy(intensity = SessionIntensity.Perceived.Rpe(0)))
+        )
     }
 }

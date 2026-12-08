@@ -54,6 +54,7 @@ import app.fuel.engine.composition.Nutrient
 import app.fuel.feature.home.IntervalsLogo
 import app.fuel.feature.session.SessionFormat
 import app.fuel.reminders.ReminderPlan
+import app.fuel.ui.OFFERED_SPORTS
 import app.fuel.ui.components.ActionPair
 import app.fuel.ui.components.ChoiceGroup
 import app.fuel.ui.components.ChoiceGroupLayout
@@ -216,7 +217,7 @@ private fun HistoryTitle(ui: HistoryUi) {
 private fun HistoryFilters(filters: HistoryFilters, actions: HistoryActions) {
     val sportTitle = stringResource(R.string.history_filter_sport)
     val periodTitle = stringResource(R.string.history_filter_period)
-    val sports = (listOf<Sport?>(null) + Sport.entries).map { sport ->
+    val sports = (listOf<Sport?>(null) + OFFERED_SPORTS).map { sport ->
         val label = stringResource(sport?.labelRes() ?: R.string.history_sport_all)
         ChoiceOption(sport, label, description = "$sportTitle : $label")
     }

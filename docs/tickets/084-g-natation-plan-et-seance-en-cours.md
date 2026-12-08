@@ -26,3 +26,7 @@ Pour une séance d'eau libre avec ravitaillement : composer le plan, placer les 
 
 ## Hors périmètre
 Import Intervals.icu (084-h) ; segments du triathlon (085-e).
+
+## Notes reportées par la revue + QA du 084-c (08/12/2026)
+- **[BUG-201](BUG-201-composition-seance-sans-prise-plante.md)** : `PlanComposer.evaluate` (plan vide) et `proposePlan` plantent sur une séance sans prise pendant (`requireNotNull` de `WATER_CEILING`). À corriger ici, avant le 084-j, avec un garde-fou dans le moteur et un test.
+- **Éditions de l'échéancier** : `IntakeScheduler.schedule` place l'eau plate et le sel dans la fenêtre des glucides quand `windowsApplyToAllIntakes` (CA3 bis du 084-c), mais `move` / `add` ne signalent (`INTAKE_IN_NO_CARB_WINDOW`) que les prises **glucidiques** déplacées ou ajoutées dans une fenêtre interdite. À décider ici (PO) : signaler aussi l'eau plate et le sel déplacés avant 45 min en natation, ou non.
