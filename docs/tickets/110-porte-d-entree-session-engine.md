@@ -1,6 +1,6 @@
 # Ticket 110 — Porte d'entrée unique « séance → cibles » dans le moteur (`SessionEngine`)
 
-- **Statut** : **en revue** (développeur, 08/12/2026) — précédent : à faire — découpage de l'ADR 013 validé par le porteur (08/12/2026)
+- **Statut** : **revue + QA vertes** (08/12/2026), en attente de PR — précédent : en revue (développeur, 08/12/2026), à faire — découpage de l'ADR 013 validé par le porteur (08/12/2026)
 - **Taille** : M
 - **Agent** : developpeur, puis revue + QA
 - **Dépendances** : 109 (corpus figé fusionné)
@@ -84,3 +84,13 @@ Vérification complète : **verte** (app 2 282 tests dont 166 ignorés, data 190
 - Les règles par sport s'ajoutent dans `SessionEngine.calculate` (après `withCarbs`) ; `SessionResult` recevra `rules` et la décision « prises pendant ».
 - `SessionRequest.usesPower` (appli) répète le choix de méthode du moteur pour l'affichage ; si une règle de sport change ce choix, exposer la méthode retenue dans `SessionResult` plutôt que de dupliquer la règle.
 - `GoldenSnapshot` doit passer à `scheduleFor(sport)` (§ 117.4) pour que les contre-épreuves du 111 rougissent.
+
+## Revue + QA (08/12/2026)
+**Verdict : vert, aucun bloquant.** Détail : [`docs/tests.md` § 119](../tests.md).
+- **Fidélité** : `SessionEngine` reproduit ligne à ligne l'ancien `SessionCalculator` (méthode, parcours, durée, intensité de l'hydratation, `fallbackIntensity`, fusion ordonnée sans doublon, `DURATION_MISSING`, version et paramètres). Les écarts à la fiche sont justifiés : `Power.rpe` et `ByAveragePower.intensityFactor` reproduisent bien la v7 (la course en mode IF avec RPE est dans le corpus ; la course en Pmoy + VI n'y est pas : test de QA ajouté), `withCarbs` `internal` sans risque, `CarbPart` alias utilisé seulement par `SessionCalculation`.
+- **Appelants** : `NewSessionViewModel`, `SessionPrecalculator`, `SessionReplanner` non modifiés ; `SessionTargets` : même construction, branches `SAVED` / tolérances / BUG-172 inchangées ; page « méthode » : chiffres **exactement** égaux au calcul direct (test de QA, les tests existants tolèrent ± 2 g/h).
+- **Contre-épreuves** : CE1 et CE4 de la fiche rejouées (rouges, mêmes messages) ; QA : avertissement chaleur perdu et hypothèses perdues ⇒ corpus et `SessionEngineTest` rouges ; salinité perdue ⇒ `SessionEngineTest` rouge seulement (attendu) ; deux champs de l'adaptateur (`rpe` et IF en Pmoy + VI) perdus ⇒ corpus **vert** ⇒ `SessionCalculatorAdapterQaTest` ajouté (rouge sous ces mutations).
+- **Garde-fou** : import avec alias (`:data`) et nom qualifié sans import (`:network`) attrapés ; `typealias` public déclaré dans `:engine` et `Class.forName` **passent** (note dans la fiche 111, à trancher par l'architecte : calculateurs `internal` ou garde-fou étendu).
+- **Mesures** : `SessionEngine` 100 % instructions et branches (98/98), `:engine` 98,6 % ; `PackageDependencyGuardTest`, `SportCatalogGuardTest` verts ; R8 : `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts en local (CA11 constaté) ; suite complète verte (app 2 286 dont 166 ignorés, data 190 (1), engine 517, network 143).
+- **Tests ajoutés (QA)** : `app/src/test/kotlin/app/fuel/domain/SessionCalculatorAdapterQaTest.kt`, `app/src/test/kotlin/app/fuel/feature/settings/MethodFactsEngineEntryQaTest.kt`.
+- **Pour le 111** : méthode retenue à faire porter par le moteur (fonction publique + champ de `SessionResult`, `usesPower` en délégué) ; noté dans la fiche 111.

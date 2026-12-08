@@ -4222,3 +4222,40 @@ Branche locale `refactor/110-porte-entree-moteur` (depuis `develop` `5513a60`). 
 ### 118.2 Non vérifié / points ouverts
 - Build release minifié (R8) : à constater en CI.
 - Combinaisons de saisie que l'appli ne produit pas (RPE en mode puissance, IF en mode Pmoy + VI) : reprises à l'identique dans `SessionIntensity` pour rester fidèle à la v7 ; à reconsidérer seulement avec une nouvelle `ENGINE_VERSION`.
+
+## 119. Porte d'entrée `SessionEngine` (110) — revue et QA
+
+Revue de code et QA en une passe (méthode du porteur), branche locale `refactor/110-porte-entree-moteur`, commit `ea3e8d7` sur `develop` `5513a60`. Stratégie : comparaison ligne à ligne de l'ancien `SessionCalculator` (develop) et de `SessionEngine` ; mutations temporaires (2 de la fiche, 6 de la QA, retirées, arbre vérifié propre après chacune) ; contournements du garde-fou ; deux tests de QA ajoutés là où une mutation restait verte ou une tolérance masquait un écart.
+
+### 119.1 Cas de test
+| ID | Vérification | Moyen | Résultat (08/12/2026) |
+|---|---|---|---|
+| Q-110-R1 | Aiguillage : choix de méthode (`intensity is Power` ⇔ `intensityMode ∈ {IF, POWER_VI}`, puis `supportsPower`), intensité vélo, intensité ressenti (RPE déclaré en mode puissance hors vélo), parcours (`distanceKm` présent et `supportsCourseEstimate`, D+ absent ⇒ 0), durée retenue, `DURATION_MISSING`, intensité de l'hydratation (étape `INTENSITY_FACTOR` ⇒ IF déclaré ⇒ 0 ; RPE ⇒ 0 ; niveau ⇒ facile), `fallbackIntensity` (IF dans ]0, max], Pmoy ⇒ neutre, RPE 1–10, niveau), fusion glucides puis eau/sodium `distinct()`, erreurs eau/sodium seules `distinct()`, version et paramètres du résultat ; salinité `null` depuis l'appli | lecture comparée | identique |
+| Q-110-R2 | Écarts à la fiche : `Power.rpe`, `ByAveragePower.intensityFactor` (compatibilité v7), `withCarbs` `internal`, `CarbPart` alias de `SessionCarbs` (seul usage : `SessionCalculation`) | lecture, mutations m8 à m10 | justifiés, reproduisent la v7 (m9 rouge au corpus) ; m8 / m10 verts au corpus ⇒ test ajouté (Q-110-R3) |
+| Q-110-R3 | Adaptateur : chaque champ de `SessionRequest` arrive dans `SessionInput` pour les 4 modes ; parcours sans distance / sans D+ ; course en Pmoy + VI : glucides du RPE déclaré, eau/sodium de l'IF déclaré | `SessionCalculatorAdapterQaTest` (QA, 3 tests) | OK ; rouge sous m8 et m10 |
+| Q-110-R4 | Page « méthode » : exemple vélo par `SessionEngine` **exactement** égal au calcul direct du vélo (les tests existants tolèrent ± 2 g/h), paramètres par défaut et modifiés | `MethodFactsEngineEntryQaTest` (QA) | OK |
+| Q-110-R5 | `SessionTargets.of` : branche recalculée = `compositionTargets()` puis plafond masqué selon BUG-172 ; `SAVED`, `SAVED_CARBS_ONLY`, tolérances inchangées | lecture, `SessionTargetsTest`, corpus (`targets`) | OK |
+| Q-110-R6 | Appelants `NewSessionViewModel`, `SessionPrecalculator`, `SessionReplanner` : non modifiés, même API `SessionCalculator` | diff | OK |
+| Q-110-R7 | Garde-fou : import avec alias (`as Hc`) dans `:data` ; nom qualifié sans import dans `:network` | fichiers temporaires | **attrapés** (`data/QaBypassAlias.kt:4`, `network/QaBypassFqn.kt:4`) |
+| Q-110-R8 | Garde-fou : `typealias WaterCalc = HydrationCalculator` déclaré dans `:engine` et utilisé dans `:app` ; `Class.forName("…HydrationCalculator")` | fichiers temporaires | **passent** (garde-fou vert) ; note dans la fiche 111 |
+| Q-110-R9 | `:engine` Kotlin/JVM pur ; couverture : `SessionEngine` 695/695 instructions, 98/98 branches ; `:engine` 98,6 % des instructions | `:engine:check` (JaCoCo) | OK |
+| Q-110-R10 | `PackageDependencyGuardTest`, `PackageDependencyGuardQaTest`, `SportCatalogGuardTest`, `EngineEntryGuardTest` | suite `:app` | OK |
+| Q-110-R11 | Release minifiée R8 : `INTERVALS_CLIENT_ID=fake-qa110 ./gradlew :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` | Gradle | OK (APK non signé 7 753 501 octets) |
+| Q-110-R12 | `spotlessApply` (aucun changement) puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug` | Gradle | **verte** : app 2 286 tests (166 ignorés), data 190 (1), engine 517, network 143 ; 0 échec |
+
+### 119.2 Contre-épreuves (mutations temporaires, retirées)
+| # | Mutation | Résultat |
+|---|---|---|
+| CE1 (fiche 1) | erreurs eau/sodium avant glucides | corpus rouge `{reference=1, invalid=9} : 23 écart(s) ; reference-0015 : expected.errors[0] : attendu "INTENSITY_FACTOR_OUT_OF_RANGE", obtenu "TEMPERATURE_OUT_OF_RANGE"` ; `SessionEngineTest` rouge (2) |
+| CE4 (fiche 4) | `compositionTargets()` sans plafond | corpus rouge (toutes familles) `grid-cycling-power-0001 : expected.targets.sessionCarbsSoftCapGramsPerHour : attendu 60.0, obtenu null` ; `SessionEngineTest` rouge (1) |
+| m5 (QA) | pic de température non transmis à l'hydratation (avertissement chaleur perdu) | corpus rouge `{weather=63, reference=2, invalid=1, params-v1…v7=1, random=20} : 186 écart(s)` ; `SessionEngineTest` rouge (1) |
+| m6 (QA) | hypothèses de la méthode ressenti perdues | corpus rouge (`grid-cycling-perceived=120, grid-running=121, grid-trail=125…`) ; `SessionEngineTest` rouge (1) |
+| m7 (QA) | salinité non transmise | corpus **vert** (l'appli passe toujours `null`, attendu) ; `SessionEngineTest` rouge (1) |
+| m8 (QA) | adaptateur : IF déclaré perdu en Pmoy + VI | corpus **vert** ; `SessionCalculatorAdapterQaTest` rouge (2) |
+| m9 (QA) | adaptateur : RPE perdu en mode IF | corpus rouge |
+| m10 (QA) | adaptateur : RPE perdu en Pmoy + VI | corpus **vert** ; `SessionCalculatorAdapterQaTest` rouge (2) |
+
+### 119.3 Non vérifié, remarques
+- Combinaisons « puissance hors vélo » (m8, m10) : l'appli ne les produit pas (`SessionForm.toRequest`, `storedRequest` vident les champs des autres modes) ; seule une entrée `inputsJson` écrite à la main les atteindrait. Couvertes désormais par le test de QA.
+- `MethodFacts` : l'exemple vélo dépend maintenant aussi du succès de l'eau/sodium (valeurs par défaut de l'air) ; sans effet avec des paramètres réalistes.
+- Rendu de la page « méthode » sur appareil : non regardé (chiffres prouvés égaux par Q-110-R4).
