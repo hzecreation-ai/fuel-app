@@ -6,8 +6,9 @@ import app.fuel.domain.SessionOutcome
 import app.fuel.domain.storedParameters
 import app.fuel.domain.storedParametersOrNull
 import app.fuel.domain.storedRequestOrNull
-import app.fuel.engine.StepId
+import app.fuel.domain.toResult
 import app.fuel.engine.composition.CompositionTargets
+import app.fuel.engine.session.compositionTargets
 import kotlin.math.abs
 
 /** D'où viennent les cibles affichées (revue 013, M1). */
@@ -63,13 +64,16 @@ data class SessionTargets(val targets: CompositionTargets, val source: TargetsSo
                     TargetsSource.SAVED_CARBS_ONLY
                 )
             }
+            // Cibles du calcul refait, construites par le moteur (ticket 110).
             val calculation = outcome.calculation
-            val hours = calculation.durationMinutes / MINUTES_PER_HOUR
-            val values = calculation.hydration.values
-            val carbs = calculation.carbs.values.targetGramsPerHour
+            val recalculated = calculation.toResult().compositionTargets()
+            val hours = recalculated.durationHours
+            val hydration = calculation.hydration
+            val values = hydration.values
+            val carbs = recalculated.carbsGramsPerHour
             // BUG-172 : plafond de la séance = étape « Plafond » du calcul refait avec les paramètres enregistrés
             // (vélo avec puissance : selon la durée et l'intestin ; course, trail, vélo sans capteur : 90 g/h).
-            val sessionCap = calculation.carbs.step(StepId.SOFT_CAP).takeIf {
+            val sessionCap = recalculated.sessionCarbsSoftCapGramsPerHour.takeIf {
                 storedParameters != null && session.engineVersion >= SESSION_SOFT_CAP_MIN_ENGINE_VERSION
             }
             val same = abs(carbs - session.targetCarbsGph) <= CARBS_TOLERANCE &&
@@ -77,11 +81,11 @@ data class SessionTargets(val targets: CompositionTargets, val source: TargetsSo
                 abs(values.sodiumMgPerHour - session.targetSodiumMgph) <= SODIUM_TOLERANCE
             if (storedParameters != null && same) {
                 return SessionTargets(
-                    CompositionTargets(hours, carbs, calculation.hydration, sessionCap),
+                    recalculated.copy(sessionCarbsSoftCapGramsPerHour = sessionCap),
                     TargetsSource.RECALCULATED
                 )
             }
-            val savedHydration = calculation.hydration.copy(
+            val savedHydration = hydration.copy(
                 values = values.copy(
                     waterMlPerHour = session.targetWaterMlph,
                     waterTotalMl = session.targetWaterMlph * hours,

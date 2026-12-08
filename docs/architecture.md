@@ -71,7 +71,9 @@ fuel/                                 (package provisoire : app.fuel — à remp
 │   ├── recovery/                      RecoveryAdvisor (CAL-3)
 │   ├── hydration/                     HydrationCalculator, HydrationPlanChecker (eau + sodium + garde-fous)
 │   ├── composition/                   PlanComposer (jauges, proposition auto)
-│   └── schedule/                      IntakeScheduler, ReminderPlanner (échéancier)
+│   ├── schedule/                      IntakeScheduler, ReminderPlanner (échéancier)
+│   └── session/                       SessionEngine : porte d'entrée unique « séance → cibles » (SessionInput, SessionResult,
+│                                      compositionTargets() ; ADR 013, ticket 110)
 ├── data/              :data          Android library
 │   ├── db/                            Room : entités, DAO, migrations
 │   ├── prefs/                         DataStore profil/réglages
@@ -93,7 +95,8 @@ fuel/                                 (package provisoire : app.fuel — à remp
     │                                  jauges, choix, compteur, champs, semaine, calendrier, barre flottante, SubScreen
     ├── ui/SportUi.kt                  Seule correspondance sport → libellé, icône, verbe du titre (HeadlineVerb), mots du contenant
     ├── domain/                        Package app.fuel.domain (ticket 094) : services d'application sans écran, pont entre
-    │                                  l'appli et le moteur : SessionCalculator, SessionForm, SessionReplanner, SessionPrecalculator,
+    │                                  l'appli et le moteur : SessionCalculator (adaptateur SessionRequest → SessionInput du
+    │                                  moteur, ticket 110), SessionForm, SessionReplanner, SessionPrecalculator,
     │                                  SessionEditing, SaveSessionCalculation, calculs enregistrés, FuelingPlanOps, ProfileForm…
     ├── repository/                    Package app.fuel.repository (≠ app.fuel.data.repository) : dépôts qui ont besoin
     │                                  de :network, donc impossibles dans :data. UpcomingWorkoutsRepository (cache
@@ -201,6 +204,11 @@ Sauvegarde Android automatique (R10) : **activée** pour la base Room et le Data
 ## 6. Moteur de calcul (`:engine`) — détail ADR 006
 
 Principes : fonctions pures `entrée → résultat + détail des étapes`, aucun accès réseau/disque/horloge, tous les seuils dans `EngineParameters` (versionnés : `engineVersion`), chaque valeur par défaut documentée avec sa source dans le KDoc et sur la page « Comment c'est calculé » (INF-2).
+
+### 6.0 Porte d'entrée « séance → cibles » (`session/SessionEngine`, ADR 013 § 2, ticket 110)
+- `SessionEngine(parameters).calculate(SessionInput): EngineResult<SessionResult>` est le **seul** chemin de calcul d'une séance : `SessionInput` décrit un segment d'un seul sport (sport, durée facultative si parcours, intensité `Power` — IF ou Pmoy + VI, FTP, travail prévu — ou `Perceived` — RPE ou niveau —, parcours, air, athlète). Le moteur choisit la méthode (§ 6.1 si `Sport.supportsPower` et intensité puissance, sinon § 6.2, parcours seulement si `supportsCourseEstimate`), retient la durée (saisie, estimée du parcours, sinon `DURATION_MISSING`), calcule eau et sodium (§ 6.4) avec l'IF calculé par le vélo, le RPE ou le niveau, et fusionne les erreurs glucides puis eau/sodium sans doublon (BUG-013, intensité neutre RPE 5 si l'intensité saisie est inutilisable).
+- `SessionResult` : durée retenue, glucides (`SessionCarbs` : valeurs, étapes, avertissements, hypothèses, récupération), eau/sodium, `engineVersion`, `parameters` ; `SessionResult.compositionTargets()` donne les cibles de la composition (§ 6.5), plafond de la séance compris (étape `SOFT_CAP`, BUG-172).
+- Dans l'appli, `domain/SessionCalculator` n'est qu'un adaptateur sans règle (`SessionRequest` → `SessionInput`, résultat → `SessionCalculation`) ; `SessionTargets.of` utilise `compositionTargets()` ; la page « méthode » (`MethodFacts`) calcule son exemple par `SessionEngine`. Garde-fou `EngineEntryGuardTest` : hors de `:engine`, aucun appel direct à `CyclingCarbCalculator`, `PerceivedEffortCarbCalculator` ou `HydrationCalculator`. Les règles par sport (`SportRules`) et l'échéancier par sport (`scheduleFor`) viennent avec les tickets 111 et 112.
 
 ### 6.1 Vélo avec puissance (CAL-1) — méthode Pulford « étendue »
 1. Intensité : soit IF saisi, soit puissance moyenne + VI ⇒ `NP = Pmoy × VI`, `IF = NP / FTP`.
@@ -391,3 +399,4 @@ Une exception imprévue dans un traitement de fond ne doit jamais faire planter 
 | 0.14 | 07/12/2026 | architecte | ADR 012 (acceptée par le porteur le 07/12, BUG-197) : en-tête et §11 : fabrique unique des ViewModels (`screenViewModelFactory`) et règle `RealAppRule` pour les tests de l'appli réelle. |
 | 0.15 | 08/12/2026 | architecte | ADR 013 **proposée** (règles par sport `SportRules` dans `EngineParameters`, porte d'entrée `SessionEngine` dans `:engine`, corpus figé de non-régression v7, tickets 109 à 113) : en-tête seulement ; §4 et §6 seront mis à jour à l'acceptation (ticket 112). L'ADR multisport de la branche des sports deviendra l'ADR 014. |
 | 0.16 | 08/12/2026 | architecte | ADR 013 **acceptée** par le porteur (08/12) avec le découpage 109 (corpus figé v7), 110 (`SessionEngine`), 111 (`SportRules`), 112 (`scheduleFor`, appelants, § 4 et § 6) ; 113 (salinité) différé. En-tête seulement. L'ADR multisport (future 014) visera `ENGINE_VERSION = 9`. |
+| 0.17 | 08/12/2026 | développeur (ticket 110) | §4 : package `session/` de `:engine` (`SessionEngine`), `SessionCalculator` réduit à un adaptateur ; §6.0 : porte d'entrée « séance → cibles », `compositionTargets()`, garde-fou `EngineEntryGuardTest`. Aucun chiffre changé (corpus figé v7 du 109 vert), `ENGINE_VERSION` reste 7. |

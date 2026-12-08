@@ -5,10 +5,11 @@ import app.fuel.engine.EngineParameters
 import app.fuel.engine.EngineResult
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.PiecewiseLinearTable
+import app.fuel.engine.Sport
 import app.fuel.engine.SweatProfile
-import app.fuel.engine.cycling.CyclingCarbCalculator
-import app.fuel.engine.cycling.CyclingInput
-import app.fuel.engine.cycling.CyclingIntensity
+import app.fuel.engine.session.SessionEngine
+import app.fuel.engine.session.SessionInput
+import app.fuel.engine.session.SessionIntensity
 
 /**
  * Valeurs citées par la page « Comment c'est calculé » (ticket 019, INF-2 CA1).
@@ -181,13 +182,17 @@ data class MethodFacts(
         }
 
         private fun cyclingExample(parameters: EngineParameters): CyclingExample? {
-            val input = CyclingInput(
-                durationMinutes = EXAMPLE_DURATION_MINUTES,
-                ftpWatts = EXAMPLE_FTP_WATTS,
-                intensity = CyclingIntensity.ByIntensityFactor(EXAMPLE_INTENSITY_FACTOR)
+            // Ticket 110 : par la porte d'entrée du moteur, comme une séance (eau et sodium avec les valeurs par défaut).
+            val input = SessionInput(
+                sport = Sport.CYCLING,
+                intensity = SessionIntensity.Power.ByIntensityFactor(
+                    EXAMPLE_INTENSITY_FACTOR,
+                    ftpWatts = EXAMPLE_FTP_WATTS
+                ),
+                durationMinutes = EXAMPLE_DURATION_MINUTES
             )
-            val result = CyclingCarbCalculator(parameters.cycling, parameters.recovery).calculate(input)
-            return (result as? EngineResult.Success)?.value?.values?.let {
+            val result = SessionEngine(parameters).calculate(input)
+            return (result as? EngineResult.Success)?.value?.carbs?.values?.let {
                 CyclingExample(
                     ftpWatts = EXAMPLE_FTP_WATTS,
                     durationMinutes = EXAMPLE_DURATION_MINUTES,
