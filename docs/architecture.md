@@ -2,7 +2,7 @@
 
 > **Statut : 📝 PROPOSITION v0.2 (25/11/2026) — à valider par le porteur.**
 > Rédigé par l'agent `architecte` à partir de `docs/besoins.md` **v1.1** (validé ; seule intégration : Intervals.icu).
-> Les choix importants sont détaillés dans `docs/decisions/` (ADR 001 à 012 ; ADR 008 : connexion OAuth Intervals.icu, ticket 054 ; ADR 012 : fabrique unique des ViewModels et tests de l'appli réelle, BUG-197). Le découpage en tickets est dans `docs/tickets/`.
+> Les choix importants sont détaillés dans `docs/decisions/` (ADR 001 à 013 ; ADR 008 : connexion OAuth Intervals.icu, ticket 054 ; ADR 012 : fabrique unique des ViewModels et tests de l'appli réelle, BUG-197 ; ADR 013, **proposée** : règles par sport dans le moteur et porte d'entrée unique « séance → cibles »). Le découpage en tickets est dans `docs/tickets/`.
 > Légende : **[VÉRIFIÉ]** = lu dans la doc officielle (URL citée) ; **[INCERTAIN]** = à confirmer (test ou décision du porteur).
 
 ---
@@ -389,3 +389,4 @@ Une exception imprévue dans un traitement de fond ne doit jamais faire planter 
 | 0.12 | 04/12/2026 | développeur (ticket 101) | ADR 011 ; §4 : coque déplacée de `ui/FuelApp.kt` et `ui/navigation/` vers `navigation/` (package `app.fuel.navigation`), `IntervalsPlannedWorkoutSource` dans `repository/`, racine de composition nommée (racine `app.fuel` + `navigation/`), règles de dépendance réécrites sans exemption par chemin (`domain/` et `repository/` sans `R`, `ui/` sans `navigation/`, `feature/`, `reminders/` et `location/` sans `navigation/`). |
 | 0.13 | 04/12/2026 | développeur (ticket 054) | ADR 008 (OAuth Intervals.icu) : en-tête, §1 (intégration), §5.3 (contenu du coffre, écriture groupée), §5.4 (exclusions), §7 (Réglages › Intervals.icu), §8.1 (authentification OAuth, révocation, expiration, build sans identifiant client), §10 (secret, politique) ; D6 remplacée. |
 | 0.14 | 07/12/2026 | architecte | ADR 012 (acceptée par le porteur le 07/12, BUG-197) : en-tête et §11 : fabrique unique des ViewModels (`screenViewModelFactory`) et règle `RealAppRule` pour les tests de l'appli réelle. |
+| 0.15 | 08/12/2026 | architecte | ADR 013 **proposée** (règles par sport `SportRules` dans `EngineParameters`, porte d'entrée `SessionEngine` dans `:engine`, corpus figé de non-régression v7, tickets 109 à 113) : en-tête seulement ; §4 et §6 seront mis à jour à l'acceptation (ticket 112). L'ADR multisport de la branche des sports deviendra l'ADR 014. |
