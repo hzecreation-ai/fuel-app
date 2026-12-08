@@ -44,6 +44,7 @@ import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.UserProfile
 import app.fuel.engine.EngineParameters
+import app.fuel.engine.ScheduleParameters
 import app.fuel.engine.Sport
 import app.fuel.engine.schedule.HydrationTrack
 import app.fuel.engine.schedule.IntakeLabeler
@@ -105,9 +106,12 @@ data class ScheduleActions(
 internal object IntervalSteps {
     const val STEP: Int = 5
 
-    /** Bornes entières de l'intervalle accepté par le moteur (5–120 min par défaut). */
-    fun bounds(parameters: EngineParameters): IntRange =
-        ceil(parameters.schedule.minIntervalMinutes).toInt()..floor(parameters.schedule.maxIntervalMinutes).toInt()
+    /**
+     * Bornes entières de l'intervalle accepté par le moteur (5–120 min par défaut), lues dans les réglages
+     * **effectifs** de l'échéancier de la séance (`ScheduleUiState.scheduleParameters`, ticket 112).
+     */
+    fun bounds(parameters: ScheduleParameters): IntRange =
+        ceil(parameters.minIntervalMinutes).toInt()..floor(parameters.maxIntervalMinutes).toInt()
 
     fun previous(current: Int, bounds: IntRange): Int =
         (Math.floorDiv(current - 1, STEP) * STEP).coerceIn(bounds.first, bounds.last)
@@ -558,7 +562,7 @@ private fun HydrationSection(
 @Composable
 private fun IntervalBlock(state: ScheduleUiState, actions: ScheduleActions, onRegenerate: () -> Unit) {
     val palette = LocalFuelPalette.current
-    val bounds = IntervalSteps.bounds(state.parameters)
+    val bounds = IntervalSteps.bounds(state.scheduleParameters)
     val current = state.intervalValue ?: state.defaultInterval
     SegmentedGroup(Modifier.padding(top = FuelDimens.blockGap)) {
         SegmentedItem(
@@ -618,7 +622,7 @@ private fun Problems(state: ScheduleUiState) {
     val unplaced = schedule?.unplaced.orEmpty()
     if (state.errors.isEmpty() && warnings.isEmpty() && unplaced.isEmpty()) return
     val lines = buildList {
-        state.errors.forEach { add("• " + it.text(resources, state.parameters)) }
+        state.errors.forEach { add("• " + it.text(resources, state.parameters, state.scheduleParameters)) }
         warnings.forEach { add("• " + it.text(resources, state.parameters)) }
         if (unplaced.isNotEmpty() && schedule != null) {
             val label = IntakeLabeler(schedule.parameters.maxLabelLength).label(unplaced, schedule.names)
@@ -860,7 +864,7 @@ private fun EditErrors(state: ScheduleUiState) {
     val resources = LocalResources.current
     state.editErrors.forEach {
         Text(
-            it.text(resources, state.parameters),
+            it.text(resources, state.parameters, state.scheduleParameters),
             color = LocalFuelPalette.current.error,
             style = MaterialTheme.typography.bodySmall
         )

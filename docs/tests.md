@@ -4348,3 +4348,33 @@ Revue de code et QA en une passe (08/12/2026), branche `feature/114-icone-keroze
 - Icône de notification à très basse densité (mdpi, 24 px) : anneau de 2 px, cœur de 4 px ; non regardé sur un tel écran (minSdk 28, appareils visés ≥ xhdpi). Non bloquant.
 - Icônes thématiques et notification de rappel sur le S25 : non mentionnées explicitement dans l'essai du porteur (seuls lanceur et fond debug cités).
 - Le garde-fou de zone sûre ne contrôle que l'échelle du premier plan (pas celle du monochrome) ; les deux sont identiques à ce jour.
+
+## 123. Échéancier par sport, appelants sur `scheduleFor` (112) — réalisation
+
+Branche `refactor/112-echeancier-par-sport` (depuis `develop` `4fbf58f`). Fiche : [112](tickets/112-echeancier-par-sport-appelants.md) ; [ADR 013](decisions/013-regles-par-sport-et-calcul-de-seance.md) § 2 et § 3.
+
+### 123.1 Plan et résultats
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-112-1 | Hors de `engine/src/main` (`app`, `data`, `network`), aucune lecture du bloc `schedule` d'un `EngineParameters` ; exception unique, réelle : `MethodFacts.kt` ; exemples fautif (8 formes, dont `storedParameters().schedule`, `?.schedule`, `EngineParameters::schedule`, chaîne sur deux lignes) et valide (`scheduleFor`, `rulesFor`, `state.schedule`, `scheduler.schedule(…)`, commentaires, chaînes) | `ScheduleParametersGuardTest` | OK |
+| Q-112-2 | `ScheduleViewModel` sur une séance de chaque sport : horaires 20/40/80/100 min, bornes 5–120, `scheduleParameters == scheduleFor(sport) == schedule` | `ScheduleBySportTest` | OK |
+| Q-112-3 | Règle non commune enregistrée pour le trail (`noCarbFirstMinutes = 30`) : la séance de trail la suit (1re prise ≥ 30 min), la séance de vélo garde les règles communes | `ScheduleBySportTest` | OK |
+| Q-112-4 | Bornes du compteur depuis les réglages effectifs, pour chaque sport (paramètres modifiés 7,5–60,5 ⇒ 8..60) | `ScheduleIntervalStepsTest` | OK |
+| Q-112-5 | Rappels de séance avec `scheduleFor` : mêmes rappels qu'avant | `LiveRemindersTest` (appel adapté, mêmes valeurs), tests du contrôleur de séance | OK |
+| Q-112-6 | Équivalence `scheduleFor(sport) == schedule`, `DEFAULT` et paramètres v1 à v7 (CA6) | `SportRulesTest`, `SportRulesCompatibilityTest` (111), non dupliqué | OK |
+| Q-112-7 | Corpus figé v7, `golden/engine-v7/` intact ; `ENGINE_VERSION` 7 ; `app/src/main/res`, Room, export inchangés | `GoldenCorpusTest`, `git diff 4fbf58f` | OK |
+| Q-112-8 | Contre-épreuves 1, 2, 2 bis, 3 de la fiche | mutations temporaires | rouges attendus (messages dans la fiche) |
+| Q-112-9 | `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug` | Gradle | **verte** (app 2 302 dont 166 ignorés, data 190 (1), engine 550, network 143 ; 0 échec) |
+
+### 123.2 Non vérifié / points ouverts
+- Contre-épreuve 2 telle qu'écrite (prises toutes les 30 min) impossible avant le 084 : l'intervalle de l'écran vient de la séance ou du profil, pas de `scheduleFor(sport).defaultIntervalMinutes` ; rejouée aussi sur `noCarbFirstMinutes` (horaires déplacés).
+- Garde-fou textuel : un `EngineParameters` sous un autre nom (`it.schedule`, `with(p) { schedule }`) n'est pas détecté.
+- `EngineTexts` (hors liste de la fiche) : erreurs de l'échéancier lues dans les réglages effectifs ; ailleurs, défaut `ScheduleParameters()` (ces erreurs n'y surviennent pas).
+
+### 123.3 Revue + QA (08/12/2026)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-112-10 | Textes des erreurs de l'échéancier (`INTERVAL_OUT_OF_RANGE`, `TOO_MANY_INTAKES`, `HYDRATION_RHYTHM_OUT_OF_RANGE`) : bornes lues dans les `ScheduleParameters` passés (7,5–60 min, 42 prises, rythmes 10, 30) ; sans eux, règles communes (5–120) | `EngineStringsTest` (ajouté en revue) | OK |
+| Q-112-11 | Contre-épreuves 1, 2 et 2 bis rejouées par la QA (mutations retirées, `git status` propre) | mutations temporaires | rouges attendus |
+| Q-112-12 | Recherche large de `.schedule` hors `engine/src/main` (`app/src/main`, `app/src/debug`, `data`, `network`) : seules lectures d'un `EngineParameters` = `MethodFacts.kt:146` ; le reste est `state.schedule`, `facts.schedule`, imports | grep | OK |
+| Q-112-13 | Suite complète après revue | Gradle | **verte** (app 2 303 dont 166 ignorés, data 190 (1), engine 550, network 143 ; 0 échec) |

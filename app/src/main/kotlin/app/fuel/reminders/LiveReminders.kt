@@ -9,8 +9,8 @@ import app.fuel.data.model.UserProfile
 import app.fuel.domain.FuelingPlanOps
 import app.fuel.domain.storedParameters
 import app.fuel.engine.ENGINE_VERSION
-import app.fuel.engine.EngineParameters
 import app.fuel.engine.EngineResult
+import app.fuel.engine.ScheduleParameters
 import app.fuel.engine.composition.FuelItem
 import app.fuel.engine.composition.PlanLine
 import app.fuel.engine.schedule.HydrationRhythm
@@ -69,10 +69,9 @@ object LiveReminders {
     /** Piste hydratation de la séance (ticket 028) : boissons du plan, rythme de la séance, sinon du profil. */
     fun hydrationOf(details: SessionDetails, profile: UserProfile): HydrationTrack? {
         val session = details.session
-        val parameters = parametersOf(details)
         val rhythm = rhythmOf(session, profile)
         val lines = runCatching { FuelingPlanOps.fromSession(details.items) }.getOrDefault(emptyList())
-        val result = HydrationRhythm(parameters.schedule).plan(
+        val result = HydrationRhythm(scheduleOf(details)).plan(
             lines.map { it.line },
             session.durationMin.toDouble(),
             rhythm.toDouble()
@@ -91,19 +90,23 @@ object LiveReminders {
         intervalMinutes = intervalOf(details.session, profile).toDouble(),
         hydration = hydrationOf(details, profile),
         sipsEnabled = details.session.sipRemindersEnabled ?: profile.sipRemindersEnabled,
-        parameters = parametersOf(details),
+        scheduleParameters = scheduleOf(details),
         wording = wording,
         formats = formats
     )
 
-    /** Cœur du calcul, sans base de données ni ressources. [rows] : prises de la séance dans l'ordre. */
+    /**
+     * Cœur du calcul, sans base de données ni ressources. [rows] : prises de la séance dans l'ordre ;
+     * [scheduleParameters] : réglages effectifs de l'échéancier pour le sport de la séance
+     * (`parameters.scheduleFor(sport)`, ticket 112).
+     */
     fun build(
         rows: List<ScheduledIntakeEntity>,
         durationMinutes: Double,
         intervalMinutes: Double,
         hydration: HydrationTrack?,
         sipsEnabled: Boolean,
-        parameters: EngineParameters,
+        scheduleParameters: ScheduleParameters,
         wording: ReminderWording,
         formats: ReminderFormats
     ): List<LiveReminder> {
@@ -130,11 +133,11 @@ object LiveReminders {
             warnings = emptyList(),
             names = emptyMap(),
             engineVersion = ENGINE_VERSION,
-            parameters = parameters.schedule
+            parameters = scheduleParameters
         )
         val total = ordered.size
         var drinkNumber = 0
-        return ReminderPlanner(parameters.schedule).plan(schedule, hydration, sipsEnabled).map { reminder ->
+        return ReminderPlanner(scheduleParameters).plan(schedule, hydration, sipsEnabled).map { reminder ->
             val title = ReminderTexts.text(reminder, wording)
             val intake = reminder.intake
             if (intake != null) {
@@ -155,5 +158,10 @@ object LiveReminders {
         }
     }
 
-    private fun parametersOf(details: SessionDetails): EngineParameters = details.session.storedParameters()
+    /**
+     * Réglages effectifs de l'échéancier de la séance (ADR 013 § 2, ticket 112) : paramètres enregistrés avec la séance,
+     * déclinés pour son sport. Même source à chaque appel : le recalcul après un redémarrage reste identique.
+     */
+    private fun scheduleOf(details: SessionDetails): ScheduleParameters =
+        details.session.storedParameters().scheduleFor(details.session.sport)
 }

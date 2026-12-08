@@ -2,6 +2,7 @@ package app.fuel.reminders
 
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.EngineResult
+import app.fuel.engine.Sport
 import app.fuel.engine.composition.FuelItem
 import app.fuel.engine.composition.PlanLine
 import app.fuel.engine.schedule.HydrationRhythm
@@ -19,6 +20,9 @@ class LiveRemindersTest {
         ReminderFormats("%1\$s g glucides · prise %2\$d/%3\$d", "Prise %1\$d/%2\$d", "Hydratation · %1\$s")
     private val rows = listOf(intake(11, 20), intake(12, 40), intake(13, 80), intake(14, 100))
 
+    // Réglages effectifs de l'échéancier d'une séance de vélo (ticket 112 : `scheduleFor(sport)`).
+    private val schedule = EngineParameters.DEFAULT.scheduleFor(Sport.CYCLING)
+
     private fun bottles(count: Double, duration: Double = 120.0): HydrationTrack {
         val result = HydrationRhythm().plan(
             listOf(PlanLine(FuelItem("bottle", 30.0, 0.0, 500.0), count)),
@@ -32,7 +36,7 @@ class LiveRemindersTest {
         hydration: HydrationTrack?,
         sips: Boolean = false,
         intakes: List<app.fuel.data.db.entity.ScheduledIntakeEntity> = rows
-    ) = LiveReminders.build(intakes, 120.0, 20.0, hydration, sips, EngineParameters.DEFAULT, wording, formats)
+    ) = LiveReminders.build(intakes, 120.0, 20.0, hydration, sips, schedule, wording, formats)
 
     @Test
     fun `one reminder per saved intake, numbered, with product and carbs`() {
