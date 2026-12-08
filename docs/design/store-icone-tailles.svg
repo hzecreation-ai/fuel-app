@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Planche de contrôle : l'icône Kerozen aux tailles réelles (masque arrondi appliqué par Google Play et par le lanceur),
+     sur fond sombre et sur fond clair. Pas un livrable Play : sert à vérifier la lisibilité à 48 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="900" height="420" viewBox="0 0 900 420">
+  <title>Kerozen — icône aux petites tailles</title>
+  <style>
+    text{font-family:'Google Sans Flex','Segoe UI',Roboto,Arial,sans-serif;font-size:15px}
+  </style>
+  <defs>
+    <symbol id="ico" viewBox="0 0 512 512">
+      <rect width="512" height="512" fill="#0A0C0F"/>
+      <path transform="translate(256,256) scale(3.6)" fill="#C8F03C" d="M42.87 -14.52A18.33 18.33 0 0 1 42.87 14.52A6 6 0 0 0 40.58 20.05A18.33 18.33 0 0 1 20.05 40.58A6 6 0 0 0 14.52 42.87A18.33 18.33 0 0 1 -14.52 42.87A6 6 0 0 0 -20.05 40.58A18.33 18.33 0 0 1 -40.58 20.05A6 6 0 0 0 -42.87 14.52A18.33 18.33 0 0 1 -42.87 -14.52A6 6 0 0 0 -40.58 -20.05A18.33 18.33 0 0 1 -20.05 -40.58A6 6 0 0 0 -14.52 -42.87A18.33 18.33 0 0 1 14.52 -42.87A6 6 0 0 0 20.05 -40.58A18.33 18.33 0 0 1 40.58 -20.05A6 6 0 0 0 42.87 -14.52Z"/>
+      <circle cx="256" cy="256" r="76" fill="#0A0C0F"/>
+      <circle cx="256" cy="256" r="40" fill="#FFB870"/>
+    </symbol>
+    <clipPath id="m192"><rect width="192" height="192" rx="38"/></clipPath>
+    <clipPath id="m96"><rect width="96" height="96" rx="19"/></clipPath>
+    <clipPath id="m48"><rect width="48" height="48" rx="10"/></clipPath>
+    <clipPath id="m36"><rect width="36" height="36" rx="7"/></clipPath>
+    <clipPath id="c48"><circle cx="24" cy="24" r="24"/></clipPath>
+  </defs>
+
+  <!-- Bande sombre -->
+  <rect width="900" height="210" fill="#1E2329"/>
+  <g transform="translate(30,9)"><g clip-path="url(#m192)"><use xlink:href="#ico" width="192" height="192"/></g></g>
+  <g transform="translate(260,57)"><g clip-path="url(#m96)"><use xlink:href="#ico" width="96" height="96"/></g></g>
+  <g transform="translate(400,81)"><g clip-path="url(#m48)"><use xlink:href="#ico" width="48" height="48"/></g></g>
+  <g transform="translate(490,87)"><g clip-path="url(#m36)"><use xlink:href="#ico" width="36" height="36"/></g></g>
+  <g transform="translate(570,81)"><g clip-path="url(#c48)"><use xlink:href="#ico" width="48" height="48"/></g></g>
+  <text x="660" y="100" fill="#F5F7F5">192 · 96 · 48 · 36 px</text>
+  <text x="660" y="124" fill="#A0A8B0">puis 48 px en masque rond</text>
+
+  <!-- Bande claire -->
+  <rect y="210" width="900" height="210" fill="#F4F5F0"/>
+  <g transform="translate(30,219)"><g clip-path="url(#m192)"><use xlink:href="#ico" width="192" height="192"/></g></g>
+  <g transform="translate(260,267)"><g clip-path="url(#m96)"><use xlink:href="#ico" width="96" height="96"/></g></g>
+  <g transform="translate(400,291)"><g clip-path="url(#m48)"><use xlink:href="#ico" width="48" height="48"/></g></g>
+  <g transform="translate(490,297)"><g clip-path="url(#m36)"><use xlink:href="#ico" width="36" height="36"/></g></g>
+  <g transform="translate(570,291)"><g clip-path="url(#c48)"><use xlink:href="#ico" width="48" height="48"/></g></g>
+  <text x="660" y="310" fill="#0E1113">fond clair du lanceur</text>
+  <text x="660" y="334" fill="#4A5058">et de la fiche Play</text>
+</svg>

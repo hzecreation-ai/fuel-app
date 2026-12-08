@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Kerozen — gabarit d'une capture de la fiche Play Store, 1080 × 1920 (9:16).
+     Pourquoi pas 1080 × 2400 : Google Play refuse une capture dont le grand côté dépasse le double du petit
+     (2400 / 1080 = 2,22). La capture brute du téléphone (1080 × 2400, 9:20) se place donc réduite, entière, dans ce cadre.
+     Emplacement de la capture : x 216, y 440, 648 × 1440 (capture 1080 × 2400 réduite à 60 %), coins 40 px,
+     liseré #2A3037 de 8 px autour. Rien n'est coupé : barre d'état, barre flottante et boutons du bas restent visibles.
+     Bandeau : 2 lignes d'accroche au plus (≤ 20 caractères par ligne environ), 1re ligne citron, 2e ligne blanche,
+     68 px, graisse 800, centrées, zone texte x 90 à 990.
+     Variante claire (pour une capture en thème clair) : fond #F4F5F0, 1re ligne #4A6B00 (5,7:1), 2e ligne #0E1113 (17,3:1),
+     liseré #E3E6E0.
+     Mise en place : remplacer le rectangle gris par l'élément <image> en commentaire (découpé par le clipPath « ecran »),
+     puis exporter en PNG 24 bits sans transparence. -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1080" height="1920" viewBox="0 0 1080 1920">
+  <title>Kerozen — cadre de capture (sombre)</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wdth,wght,ROND@25..151,1..1000,0..100&amp;display=swap');
+    text{font-family:'Google Sans Flex','Segoe UI',Roboto,Arial,sans-serif}
+    .hd{font-weight:800;font-variation-settings:'ROND' 100}
+    .note{font-weight:500}
+  </style>
+  <defs>
+    <clipPath id="ecran"><rect x="216" y="440" width="648" height="1440" rx="40"/></clipPath>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#15191D"/><stop offset=".4" stop-color="#0A0C0F"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1080" height="1920" fill="url(#bg)"/>
+
+  <!-- Bandeau d'accroche -->
+  <text x="540" y="244" font-size="68" class="hd" text-anchor="middle" fill="#C8F03C">Ce qu’il te faut,</text>
+  <text x="540" y="330" font-size="68" class="hd" text-anchor="middle" fill="#F5F7F5">heure par heure.</text>
+
+  <!-- Liseré puis emplacement de la capture -->
+  <rect x="208" y="432" width="664" height="1456" rx="48" fill="#2A3037"/>
+  <g clip-path="url(#ecran)">
+    <rect x="216" y="440" width="648" height="1440" fill="#181C20"/>
+    <!-- <image x="216" y="440" width="648" height="1440" xlink:href="capture.png" preserveAspectRatio="xMidYMid slice"/> -->
+    <text x="540" y="1120" font-size="32" class="note" text-anchor="middle" fill="#A0A8B0">Capture 1080 × 2400</text>
+    <text x="540" y="1166" font-size="32" class="note" text-anchor="middle" fill="#A0A8B0">réduite à 648 × 1440 (60 %)</text>
+  </g>
+</svg>
