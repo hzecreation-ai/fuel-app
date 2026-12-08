@@ -16,6 +16,7 @@ import app.fuel.domain.storedParameters
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.EngineResult
 import app.fuel.engine.InputError
+import app.fuel.engine.ScheduleParameters
 import app.fuel.engine.composition.PlanLine
 import app.fuel.engine.schedule.HydrationRhythm
 import app.fuel.engine.schedule.HydrationTrack
@@ -52,6 +53,10 @@ data class NutrientTotals(val carbsGrams: Double, val waterMl: Double, val sodiu
  * @property hydration piste « hydratation » (ticket 028) : boissons du plan bues en continu, hors des créneaux.
  * @property rhythm rythme de la piste (10, 15 ou 20 min) choisi pour la séance ; [defaultRhythm] : celui du profil.
  * @property restoredKeys prise relue (`r<n>`) → clé du produit principal dans le plan (icône de la frise, ticket 030).
+ * @property parameters paramètres du moteur enregistrés avec la séance (textes des erreurs et avertissements).
+ * @property scheduleParameters réglages **effectifs** de l'échéancier pour le sport de la séance
+ * (`parameters.scheduleFor(sport)`, ADR 013 § 2, ticket 112) : bornes de l'intervalle, fenêtres sans prise. Avant le
+ * chargement : les réglages communs.
  */
 data class ScheduleUiState(
     val loading: Boolean = true,
@@ -75,6 +80,7 @@ data class ScheduleUiState(
     val defaultRhythm: Int = UserProfile.DEFAULT_HYDRATION_RHYTHM_MIN,
     val sipRemindersEnabled: Boolean = false,
     val parameters: EngineParameters = EngineParameters.DEFAULT,
+    val scheduleParameters: ScheduleParameters = ScheduleParameters(),
     val restoredKeys: Map<String, String?> = emptyMap()
 ) {
     /** Totaux du plan, pour signaler un écart avec l'échéancier (produits non placés ou supprimés). */
@@ -109,7 +115,7 @@ data class ScheduleUiState(
 
     /** Intervalle saisi dans les bornes du moteur (5–120 min par défaut). */
     val intervalInRange: Boolean
-        get() = intervalValue?.let { inIntervalRange(it, parameters) } == true
+        get() = intervalValue?.let { inIntervalRange(it, scheduleParameters) } == true
 
     /** « Utiliser N min pour mes prochaines séances » : seulement pour une valeur valide et différente (BUG-026). */
     val canSaveDefaultInterval: Boolean get() = intervalInRange && intervalValue != defaultInterval
@@ -146,9 +152,9 @@ data class ScheduleUiState(
     }
 }
 
-/** Intervalle accepté par le moteur (`ScheduleParameters`). */
-fun inIntervalRange(minutes: Int, parameters: EngineParameters): Boolean =
-    minutes >= parameters.schedule.minIntervalMinutes && minutes <= parameters.schedule.maxIntervalMinutes
+/** Intervalle accepté par le moteur : bornes des réglages effectifs de l'échéancier de la séance. */
+fun inIntervalRange(minutes: Int, parameters: ScheduleParameters): Boolean =
+    minutes >= parameters.minIntervalMinutes && minutes <= parameters.maxIntervalMinutes
 
 /**
  * Horaires des prises d'une séance enregistrée (RAV-4, ticket 014) : échéancier du moteur (`IntakeScheduler`) à
@@ -182,8 +188,10 @@ class ScheduleViewModel(
         }
         val session = details.session
         val parameters = session.storedParameters()
-        scheduler = IntakeScheduler(parameters.schedule)
-        hydrationRhythm = HydrationRhythm(parameters.schedule)
+        // Réglages effectifs du sport de la séance (ADR 013 § 2, ticket 112) : aucune comparaison de sport ici.
+        val scheduleParameters = parameters.scheduleFor(session.sport)
+        scheduler = IntakeScheduler(scheduleParameters)
+        hydrationRhythm = HydrationRhythm(scheduleParameters)
         val profile = runSuspendCatching { profileRepository.current() }.getOrDefault(UserProfile())
         val profileInterval = profile.reminderIntervalMin
         // Rythme : celui de l'état sauvegardé, sinon celui de la séance, sinon celui du profil (ticket 028, CA3).
@@ -198,6 +206,7 @@ class ScheduleViewModel(
                 session = session,
                 lines = lines,
                 parameters = parameters,
+                scheduleParameters = scheduleParameters,
                 defaultInterval = profileInterval,
                 rhythm = rhythm,
                 defaultRhythm = profile.hydrationRhythmMin,
@@ -230,15 +239,15 @@ class ScheduleViewModel(
 
             savedRows.isNotEmpty() -> {
                 // Intervalle enregistré avec la séance (BUG-027) ; déduit des prises seulement pour une séance d'avant la v3.
-                val interval = session.intakeIntervalMin?.takeIf { inIntervalRange(it, parameters) }
-                    ?: ScheduleMapping.inferInterval(savedRows, parameters.schedule) ?: profileInterval
+                val interval = session.intakeIntervalMin?.takeIf { inIntervalRange(it, scheduleParameters) }
+                    ?: ScheduleMapping.inferInterval(savedRows, scheduleParameters) ?: profileInterval
                 val (schedule, info) = ScheduleMapping.fromSaved(
                     rows = savedRows,
                     items = details.items,
                     durationMinutes = session.durationMin.toDouble(),
                     intervalMinutes = interval.toDouble(),
                     names = namesOf(lines),
-                    parameters = parameters.schedule
+                    parameters = scheduleParameters
                 )
                 restored = info
                 // Avertissements recalculés par le moteur : « déplacer » la première prise à son heure le recalcule.
@@ -249,7 +258,7 @@ class ScheduleViewModel(
             }
 
             lines.isNotEmpty() -> {
-                val sessionInterval = session.intakeIntervalMin?.takeIf { inIntervalRange(it, parameters) }
+                val sessionInterval = session.intakeIntervalMin?.takeIf { inIntervalRange(it, scheduleParameters) }
                 _state.update {
                     it.copy(intervalText = intervalText ?: (sessionInterval ?: profileInterval).toString())
                 }
@@ -377,7 +386,7 @@ class ScheduleViewModel(
     fun saveIntervalAsDefault() {
         val state = _state.value
         val interval = state.intervalValue ?: return
-        if (!inIntervalRange(interval, state.parameters)) {
+        if (!inIntervalRange(interval, state.scheduleParameters)) {
             _state.update { it.copy(errors = listOf(InputError.INTERVAL_OUT_OF_RANGE)) }
             return
         }

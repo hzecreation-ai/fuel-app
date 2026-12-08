@@ -6,6 +6,7 @@ import app.fuel.domain.SessionCalculation
 import app.fuel.engine.AssumptionCode
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.InputError
+import app.fuel.engine.ScheduleParameters
 import app.fuel.engine.Sport
 import app.fuel.engine.StepId
 import app.fuel.engine.WarningCode
@@ -135,8 +136,18 @@ fun AssumptionCode.formatArgs(p: EngineParameters = EngineParameters.DEFAULT): L
     else -> emptyList()
 }
 
-/** Arguments de format du texte d'une erreur de saisie. */
-fun InputError.formatArgs(p: EngineParameters = EngineParameters.DEFAULT): List<String> = when (this) {
+/**
+ * Arguments de format du texte d'une erreur de saisie.
+ *
+ * Les erreurs de l'échéancier (intervalle, nombre de prises, rythme de la piste) lisent leurs bornes dans [schedule],
+ * les réglages **effectifs** de l'échéancier de la séance (`parameters.scheduleFor(sport)`, ticket 112) : seul l'écran
+ * des horaires les produit et les fournit (`ScheduleUiState.scheduleParameters`). Ailleurs (formulaire, ravito), ces
+ * erreurs ne surviennent pas : la valeur par défaut, les réglages communs, n'y sert qu'à garder une signature simple.
+ */
+fun InputError.formatArgs(
+    p: EngineParameters = EngineParameters.DEFAULT,
+    schedule: ScheduleParameters = ScheduleParameters()
+): List<String> = when (this) {
     InputError.FTP_OUT_OF_RANGE -> listOf(n(p.cycling.minFtpWatts), n(p.cycling.maxFtpWatts))
 
     InputError.INTENSITY_FACTOR_OUT_OF_RANGE -> listOf(n(p.cycling.maxIntensityFactor))
@@ -158,15 +169,12 @@ fun InputError.formatArgs(p: EngineParameters = EngineParameters.DEFAULT): List<
 
     InputError.BODY_MASS_OUT_OF_RANGE -> listOf(n(p.hydration.minBodyMassKg), n(p.hydration.maxBodyMassKg))
 
-    InputError.INTERVAL_OUT_OF_RANGE -> listOf(n(p.schedule.minIntervalMinutes), n(p.schedule.maxIntervalMinutes))
+    InputError.INTERVAL_OUT_OF_RANGE -> listOf(n(schedule.minIntervalMinutes), n(schedule.maxIntervalMinutes))
 
-    InputError.TOO_MANY_INTAKES -> listOf(p.schedule.maxIntakes.toString())
-
-    InputError.HYDRATION_RHYTHM_OUT_OF_RANGE ->
-        listOf(p.schedule.hydrationRhythmChoicesMinutes.joinToString(", ") { n(it) })
+    InputError.TOO_MANY_INTAKES -> listOf(schedule.maxIntakes.toString())
 
     InputError.HYDRATION_RHYTHM_OUT_OF_RANGE ->
-        listOf(p.schedule.hydrationRhythmChoicesMinutes.joinToString(", ") { n(it) })
+        listOf(schedule.hydrationRhythmChoicesMinutes.joinToString(", ") { n(it) })
 
     else -> emptyList()
 }
@@ -180,5 +188,8 @@ fun WarningCode.text(resources: Resources, p: EngineParameters = EngineParameter
 fun AssumptionCode.text(resources: Resources, p: EngineParameters = EngineParameters.DEFAULT): String =
     resources.text(textRes(), formatArgs(p))
 
-fun InputError.text(resources: Resources, p: EngineParameters = EngineParameters.DEFAULT): String =
-    resources.text(textRes(), formatArgs(p))
+fun InputError.text(
+    resources: Resources,
+    p: EngineParameters = EngineParameters.DEFAULT,
+    schedule: ScheduleParameters = ScheduleParameters()
+): String = resources.text(textRes(), formatArgs(p, schedule))
