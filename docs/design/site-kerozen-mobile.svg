@@ -1,0 +1,566 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Kerozen : site vitrine, page d'accueil. Maquette MOBILE, page entière, 390 px de large (1 unité = 1 px CSS).
+     Spécification : site-kerozen.md (fait foi en cas d'écart). Charte : 024-j-specs.md (direction J, thème sombre).
+     Mêmes conventions que les planches de docs/design : classes de couleur par rôle (.tx, .t2, .ac, .ton…), formes des
+     nutriments #p-flower / #p-arch / #p-gem, pictogrammes au trait de 2 px à bouts ronds, police Google Sans Flex (OFL), repli système.
+     Captures : vrais écrans du téléphone du porteur (1440 × 3120), recadrés sans la barre d'état ni la barre de navigation
+     Android (zone gardée : y 120 à 2952), dans un cadre simple (liseré #2A3037, comme le gabarit de la fiche Play Store).
+     Elles sont RÉFÉRENCÉES, pas incluses : ../../../cap/capN.png, soit C:\DEV\claude\cap\capN.png.
+     Si un fichier manque, un repère « Capture N » reste visible à sa place.
+     Captures 5 (Séance en cours) et 6 (Historique) : pas encore prises ; l'emplacement attend cap5.png et cap6.png.
+     Pour déplacer les captures : changer les 8 attributs xlink:href du bloc « Captures » de la section defs.
+     Sections (détail dans site-kerozen.md, partie 3) : 0 barre du haut · 1 héros · 2 trois repères · 3 avant · 4 pendant ·
+     5 après · 6 produits et sports · 7 Intervals.icu · 8 tes données · 9 à savoir · 10 questions · 11 appel final · 12 pied de page.
+     v1, 08/12/2026. -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="390" height="11572" viewBox="0 0 390 11572">
+<title>Kerozen — site vitrine, page d'accueil — maquette mobile 390 px (v1)</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wdth,wght,ROND@25..151,1..1000,0..100&amp;display=swap');
+  text{font-family:'Google Sans Flex',Manrope,'Segoe UI',Roboto,Arial,sans-serif;font-variant-numeric:tabular-nums}
+  .num{font-weight:800;font-variation-settings:'ROND' 100}
+  .hd{font-weight:800;font-variation-settings:'ROND' 100}
+  .b{font-weight:700}.m{font-weight:600}
+  .dk .bg{fill:#0A0C0F}
+  .dk .sf{fill:#181C20}.dk .sf2{fill:#1E2329}.dk .sf3{fill:#2A3037}
+  .dk .tx{fill:#F5F7F5;color:#F5F7F5}.dk .t2{fill:#A0A8B0;color:#A0A8B0}
+  .dk .ac{fill:#C8F03C;color:#C8F03C}.dk .onAc{fill:#0A0C0F;color:#0A0C0F}.dk .acTx{fill:#C8F03C;color:#C8F03C}
+  .dk .ton{fill:#36451A;color:#36451A}.dk .tonTx{fill:#C8F03C;color:#C8F03C}.dk .onTon{fill:#F5F7F5;color:#F5F7F5}.dk .ton2{fill:#CFDCA6;color:#CFDCA6}
+  .dk .dec{fill:#181C20}
+</style>
+<defs>
+  <linearGradient id="gHero" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#15191D"/><stop offset="1" stop-color="#0A0C0F"/></linearGradient>
+  <linearGradient id="gCard" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1F252A"/><stop offset="1" stop-color="#15191D"/></linearGradient>
+
+  <!-- Les trois formes (centrées sur 0,0, rayon 50) : fleur = glucides, arche = eau, gemme = sodium -->
+  <path id="p-flower" d="M42.87 -14.52A18.33 18.33 0 0 1 42.87 14.52A6 6 0 0 0 40.58 20.05A18.33 18.33 0 0 1 20.05 40.58A6 6 0 0 0 14.52 42.87A18.33 18.33 0 0 1 -14.52 42.87A6 6 0 0 0 -20.05 40.58A18.33 18.33 0 0 1 -40.58 20.05A6 6 0 0 0 -42.87 14.52A18.33 18.33 0 0 1 -42.87 -14.52A6 6 0 0 0 -40.58 -20.05A18.33 18.33 0 0 1 -20.05 -40.58A6 6 0 0 0 -14.52 -42.87A18.33 18.33 0 0 1 14.52 -42.87A6 6 0 0 0 20.05 -40.58A18.33 18.33 0 0 1 40.58 -20.05A6 6 0 0 0 42.87 -14.52Z"/>
+  <path id="p-arch" d="M-36 50A14 14 0 0 1 -50 36V0A50 50 0 0 1 50 0V36A14 14 0 0 1 36 50Z"/>
+  <path id="p-gem" d="M-18.43 -43.98Q0 -56 18.43 -43.98L35.95 -32.56Q46 -26 46.48 -14.01L47.52 12.01Q48 24 37.82 30.36L11.87 46.58Q0 54 -11.87 46.58L-37.82 30.36Q-48 24 -47.52 12.01L-46.48 -14.01Q-46 -26 -35.95 -32.56Z"/>
+
+  <!-- Marque : fleur citron, anneau encre, cœur ambre (même dessin que store-icone.svg), rayon 50 -->
+  <g id="mark"><use xlink:href="#p-flower" fill="#C8F03C"/><circle r="21.11" fill="#0A0C0F"/><circle r="11.11" fill="#FFB870"/></g>
+
+  <!-- Onde du temps (citron) et perles des prises (ambre), reprise de la bannière ; largeur 600 -->
+  <g id="wave">
+    <path d="M0 0q11 -12 22 0t22 0t22 0t22 0t22 0t22 0t22 0t22 0t22 0t22 0t22 0t22 0t22 0t22 0t22 0t22 0" fill="none" stroke="#C8F03C" stroke-width="6" stroke-linecap="round"/>
+    <line x1="352" y1="0" x2="600" y2="0" stroke="#2A3037" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="88" cy="0" r="11" fill="#C8F03C"/>
+    <circle cx="198" cy="0" r="11" fill="#C8F03C"/>
+    <circle cx="308" cy="0" r="11" fill="#C8F03C"/>
+    <circle cx="352" cy="0" r="15" fill="#FFB870"/>
+    <circle cx="462" cy="0" r="11" fill="none" stroke="#FFB870" stroke-width="5"/>
+    <circle cx="572" cy="0" r="11" fill="none" stroke="#FFB870" stroke-width="5"/>
+  </g>
+
+  <!-- Pictogrammes : trait 2, bouts ronds -->
+  <symbol id="i-bike" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9.5h6l3.5 7M9 9.5l3.2 7 2.8-7M8 6.5h2.6M15 9.5l-.9-3h2.4"/></g></symbol>
+  <symbol id="i-run" viewBox="0 0 24 24"><circle cx="14.5" cy="4.5" r="2" fill="currentColor"/><path d="M13 8.5 10.5 14l3.5 2.5-1 4.5M10.5 14 8 17l-3.5.5M13 8.5l3.5 3 3-1M13 8.5 9 9l-1.5 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-trail" viewBox="0 0 24 24"><path d="M2.5 19.5 9 8l4.2 7 2.3-3.5 6 8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chevd" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chevu" viewBox="0 0 24 24"><path d="M5 15l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/></g></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-calin" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M12 12.5v5M9.8 15.3l2.2 2.2 2.2-2.2"/></g></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18h3"/></g></symbol>
+  <symbol id="i-nouser" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.2" r="3.2"/><path d="M5.5 19.5a6.5 6.5 0 0 1 13 0M4 4l16 16"/></g></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M8 20V5M4.5 8.5 8 5l3.5 3.5M16 4v15M12.5 15.5 16 19l3.5-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-offline" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 9.5a12 12 0 0 1 17 0M6.8 13a7.4 7.4 0 0 1 10.4 0M4 3.5l16 17"/></g><circle cx="12" cy="17" r="1.4" fill="currentColor"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></g></symbol>
+  <symbol id="i-timer" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2M9.5 3h5"/></g></symbol>
+  <symbol id="i-yesno" viewBox="0 0 24 24"><path d="M2.5 12.5 6 16l6-7.5M15.5 9l5.5 6M21 9l-5.5 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-watch" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="6.5" width="10" height="11" rx="3"/><path d="M9.2 6.5 9.8 3h4.4l.6 3.5M9.2 17.5l.6 3.5h4.4l.6-3.5M12 10v2.2l1.4 1"/></g></symbol>
+
+  <!-- Captures : repère 1440 × 3120 de la capture brute ; zone gardée y 120 à 2952 ; liseré de 24 unités autour -->
+  <clipPath id="capClip"><rect x="0" y="120" width="1440" height="2832" rx="150"/></clipPath>
+  <symbol id="ph1" viewBox="-24 96 1488 2880">
+    <rect x="-24" y="96" width="1488" height="2880" rx="174" fill="#2A3037"/>
+    <g clip-path="url(#capClip)">
+      <rect y="120" width="1440" height="2832" fill="#181C20"/>
+      <text x="720" y="1480" font-size="120" text-anchor="middle" class="hd" fill="#F5F7F5">Capture 1</text>
+      <text x="720" y="1630" font-size="92" text-anchor="middle" fill="#A0A8B0">Accueil</text>
+      <image width="1440" height="3120" xlink:href="../../../cap/cap1.png"/>
+    </g>
+  </symbol>
+  <symbol id="ph2" viewBox="-24 96 1488 2880">
+    <rect x="-24" y="96" width="1488" height="2880" rx="174" fill="#2A3037"/>
+    <g clip-path="url(#capClip)">
+      <rect y="120" width="1440" height="2832" fill="#181C20"/>
+      <text x="720" y="1480" font-size="120" text-anchor="middle" class="hd" fill="#F5F7F5">Capture 2</text>
+      <text x="720" y="1630" font-size="92" text-anchor="middle" fill="#A0A8B0">Résultat du calcul</text>
+      <image width="1440" height="3120" xlink:href="../../../cap/cap2.png"/>
+    </g>
+  </symbol>
+  <symbol id="ph3" viewBox="-24 96 1488 2880">
+    <rect x="-24" y="96" width="1488" height="2880" rx="174" fill="#2A3037"/>
+    <g clip-path="url(#capClip)">
+      <rect y="120" width="1440" height="2832" fill="#181C20"/>
+      <text x="720" y="1480" font-size="120" text-anchor="middle" class="hd" fill="#F5F7F5">Capture 3</text>
+      <text x="720" y="1630" font-size="92" text-anchor="middle" fill="#A0A8B0">Composer le ravito</text>
+      <image width="1440" height="3120" xlink:href="../../../cap/cap3.png"/>
+    </g>
+  </symbol>
+  <symbol id="ph4" viewBox="-24 96 1488 2880">
+    <rect x="-24" y="96" width="1488" height="2880" rx="174" fill="#2A3037"/>
+    <g clip-path="url(#capClip)">
+      <rect y="120" width="1440" height="2832" fill="#F4F5F0"/>
+      <text x="720" y="1480" font-size="120" text-anchor="middle" class="hd" fill="#0E1113">Capture 4</text>
+      <text x="720" y="1630" font-size="92" text-anchor="middle" fill="#4A5058">Horaires des prises</text>
+      <image width="1440" height="3120" xlink:href="../../../cap/cap4.png"/>
+    </g>
+  </symbol>
+  <symbol id="ph5" viewBox="-24 96 1488 2880">
+    <rect x="-24" y="96" width="1488" height="2880" rx="174" fill="#2A3037"/>
+    <g clip-path="url(#capClip)">
+      <rect y="120" width="1440" height="2832" fill="#000000"/>
+      <rect x="90" y="210" width="1260" height="2652" rx="110" fill="none" stroke="#2A3037" stroke-width="8" stroke-dasharray="40 32"/>
+      <text x="720" y="1440" font-size="120" text-anchor="middle" class="hd" fill="#F5F7F5">Capture 5</text>
+      <text x="720" y="1590" font-size="92" text-anchor="middle" fill="#A0A8B0">Séance en cours</text>
+      <text x="720" y="1720" font-size="76" text-anchor="middle" fill="#A0A8B0">à venir</text>
+      <image width="1440" height="3120" xlink:href="../../../cap/cap5.png"/>
+    </g>
+  </symbol>
+  <symbol id="ph6" viewBox="-24 96 1488 2880">
+    <rect x="-24" y="96" width="1488" height="2880" rx="174" fill="#2A3037"/>
+    <g clip-path="url(#capClip)">
+      <rect y="120" width="1440" height="2832" fill="#F4F5F0"/>
+      <rect x="90" y="210" width="1260" height="2652" rx="110" fill="none" stroke="#C9CDC6" stroke-width="8" stroke-dasharray="40 32"/>
+      <text x="720" y="1440" font-size="120" text-anchor="middle" class="hd" fill="#0E1113">Capture 6</text>
+      <text x="720" y="1590" font-size="76" text-anchor="middle" fill="#4A5058">Historique : fiche d’une séance</text>
+      <text x="720" y="1720" font-size="76" text-anchor="middle" fill="#4A5058">à venir</text>
+      <image width="1440" height="3120" xlink:href="../../../cap/cap6.png"/>
+    </g>
+  </symbol>
+  <symbol id="ph7" viewBox="-24 96 1488 2880">
+    <rect x="-24" y="96" width="1488" height="2880" rx="174" fill="#2A3037"/>
+    <g clip-path="url(#capClip)">
+      <rect y="120" width="1440" height="2832" fill="#0A0C0F"/>
+      <text x="720" y="700" font-size="120" text-anchor="middle" class="hd" fill="#F5F7F5">Capture 7</text>
+      <text x="720" y="850" font-size="92" text-anchor="middle" fill="#A0A8B0">Produits</text>
+      <image width="1440" height="3120" xlink:href="../../../cap/cap7.png"/>
+    </g>
+  </symbol>
+  <symbol id="ph8" viewBox="-24 96 1488 2880">
+    <rect x="-24" y="96" width="1488" height="2880" rx="174" fill="#2A3037"/>
+    <g clip-path="url(#capClip)">
+      <rect y="120" width="1440" height="2832" fill="#0A0C0F"/>
+      <text x="720" y="700" font-size="120" text-anchor="middle" class="hd" fill="#F5F7F5">Capture 8</text>
+      <text x="720" y="850" font-size="92" text-anchor="middle" fill="#A0A8B0">Premier lancement</text>
+      <image width="1440" height="3120" xlink:href="../../../cap/cap8.png"/>
+    </g>
+  </symbol>
+
+  <!-- Découpes des cartes (repères locaux de leur section) -->
+  <clipPath id="clipA"><rect x="20" y="88" width="350" height="452" rx="24"/></clipPath>
+  <clipPath id="clipB"><rect x="20" y="552" width="350" height="480" rx="24"/></clipPath>
+  <clipPath id="clipCta"><rect x="20" y="0" width="350" height="408" rx="36"/></clipPath>
+</defs>
+
+<g class="dk">
+<rect class="bg" width="390" height="11572"/>
+
+<!-- ===== 0. BARRE DU HAUT (64 px, reste collée en haut au défilement) ===== -->
+<rect width="390" height="760" fill="url(#gHero)"/>
+<use xlink:href="#mark" transform="translate(34,32) scale(.28)"/>
+<text x="56" y="40" font-size="22" class="hd tx">Kerozen</text>
+<rect x="258" y="10" width="112" height="44" rx="22" class="ton"/>
+<text x="314" y="37" font-size="15" text-anchor="middle" class="b tonTx">Télécharger</text>
+
+<!-- ===== 1. HÉROS ===== -->
+<rect x="20" y="96" width="74" height="32" rx="16" class="sf2" stroke="#2A3037"/>
+<use xlink:href="#i-bike" x="30" y="104" width="16" height="16" class="acTx"/>
+<text x="52" y="117" font-size="14" class="tx m">Vélo</text>
+<rect x="102" y="96" width="134" height="32" rx="16" class="sf2" stroke="#2A3037"/>
+<use xlink:href="#i-run" x="112" y="104" width="16" height="16" class="acTx"/>
+<text x="134" y="117" font-size="14" class="tx m">Course à pied</text>
+<rect x="244" y="96" width="80" height="32" rx="16" class="sf2" stroke="#2A3037"/>
+<use xlink:href="#i-trail" x="254" y="104" width="16" height="16" class="acTx"/>
+<text x="276" y="117" font-size="14" class="tx m">Trail</text>
+
+<text x="20" y="188" font-size="42" class="hd acTx">Ton ravito</text>
+<text x="20" y="234" font-size="42" class="hd acTx">d’endurance,</text>
+<text x="20" y="280" font-size="42" class="hd tx">calculé</text>
+<text x="20" y="326" font-size="42" class="hd tx">et rappelé.</text>
+
+<g font-size="17" class="tx">
+  <text x="20" y="366">Kerozen calcule tes besoins en glucides,</text>
+  <text x="20" y="392">en eau et en sodium, compose ton ravito</text>
+  <text x="20" y="418">avec tes produits, puis te rappelle</text>
+  <text x="20" y="444">chaque prise pendant l’effort.</text>
+</g>
+
+<!-- bouton principal : mène à la fiche Play Store (adresse à venir) -->
+<rect x="20" y="472" width="350" height="58" rx="29" class="ac"/>
+<use xlink:href="#i-dl" x="51" y="489" width="24" height="24" class="onAc"/>
+<text x="85" y="507" font-size="18" class="hd onAc">Télécharger sur Google Play</text>
+
+<use xlink:href="#i-check" x="45" y="554" width="16" height="16" class="acTx"/>
+<text x="67" y="567" font-size="15" class="tx m">Gratuit</text>
+<use xlink:href="#i-check" x="133" y="554" width="16" height="16" class="acTx"/>
+<text x="155" y="567" font-size="15" class="tx m">Sans pub</text>
+<use xlink:href="#i-check" x="235" y="554" width="16" height="16" class="acTx"/>
+<text x="257" y="567" font-size="15" class="tx m">Sans compte</text>
+<text x="195" y="594" font-size="14" text-anchor="middle" class="t2">Pour Android 9 et plus récent.</text>
+
+<use xlink:href="#p-flower" class="dec" transform="translate(336,668) scale(1.5)"/>
+<use xlink:href="#p-gem" class="dec" transform="translate(48,1076) scale(1.25)"/>
+<use xlink:href="#ph1" x="60" y="624" width="270" height="522.58"/>
+
+<!-- ===== 2. TROIS REPÈRES, TROIS FORMES ===== -->
+<g transform="translate(0,1244)">
+  <text x="20" y="26" font-size="28" class="hd acTx">Trois repères,</text>
+  <text x="20" y="60" font-size="28" class="hd tx">trois formes.</text>
+  <g font-size="16" class="t2">
+    <text x="20" y="96">Glucides, eau, sodium : Kerozen te donne</text>
+    <text x="20" y="120">un chiffre par heure pour chacun. Dans</text>
+    <text x="20" y="144">l’appli, chaque nutriment a sa forme, pour</text>
+    <text x="20" y="168">le reconnaître d’un coup d’œil.</text>
+  </g>
+  <!-- groupe connecté : 3 lignes, écart 4, coins extérieurs 24, intérieurs 8 -->
+  <path class="sf" d="M44 200H346A24 24 0 0 1 370 224V320A8 8 0 0 1 362 328H28A8 8 0 0 1 20 320V224A24 24 0 0 1 44 200Z"/>
+  <use xlink:href="#p-flower" transform="translate(76,264) scale(.8)" class="ac"/>
+  <text x="76" y="271" font-size="20" text-anchor="middle" class="num onAc">g/h</text>
+  <text x="132" y="240" font-size="22" class="hd tx">Glucides</text>
+  <g font-size="15" class="t2">
+    <text x="132" y="262">Une cible en grammes par heure,</text>
+    <text x="132" y="284">selon ton sport, la durée</text>
+    <text x="132" y="306">et l’intensité.</text>
+  </g>
+  <rect x="20" y="332" width="350" height="128" rx="8" class="sf"/>
+  <use xlink:href="#p-arch" transform="translate(76,396) scale(.8)" class="ton"/>
+  <text x="76" y="405" font-size="20" text-anchor="middle" class="num onTon">mL/h</text>
+  <text x="132" y="372" font-size="22" class="hd tx">Eau</text>
+  <g font-size="15" class="t2">
+    <text x="132" y="394">Des millilitres par heure,</text>
+    <text x="132" y="416">ajustés à la chaleur du jour</text>
+    <text x="132" y="438">et à ta transpiration.</text>
+  </g>
+  <path class="sf" d="M28 464H362A8 8 0 0 1 370 472V568A24 24 0 0 1 346 592H44A24 24 0 0 1 20 568V472A8 8 0 0 1 28 464Z"/>
+  <use xlink:href="#p-gem" transform="translate(76,529) scale(.8)" class="ton"/>
+  <text x="76" y="536" font-size="20" text-anchor="middle" class="num onTon">mg/h</text>
+  <text x="132" y="504" font-size="22" class="hd tx">Sodium</text>
+  <g font-size="15" class="t2">
+    <text x="132" y="526">Des milligrammes par heure,</text>
+    <text x="132" y="548">selon ta transpiration</text>
+    <text x="132" y="570">et la météo.</text>
+  </g>
+</g>
+
+<!-- ===== 3. AVANT : PRÉPARE TA SORTIE AU CALME (3 étapes) ===== -->
+<g transform="translate(0,1932)">
+  <rect x="20" y="0" width="74" height="28" rx="14" class="ton"/>
+  <text x="57" y="19" font-size="14" text-anchor="middle" class="b tonTx">Avant</text>
+  <text x="20" y="64" font-size="28" class="hd acTx">Prépare ta sortie</text>
+  <text x="20" y="98" font-size="28" class="hd tx">au calme.</text>
+  <text x="20" y="130" font-size="16" class="t2">Trois étapes, la veille ou le matin même.</text>
+
+  <!-- étape 01 -->
+  <rect x="20" y="170" width="48" height="28" rx="14" class="sf2"/>
+  <text x="44" y="190" font-size="15" text-anchor="middle" class="num acTx">01</text>
+  <text x="20" y="236" font-size="24" class="hd tx">Ce qu’il te faut,</text>
+  <text x="20" y="266" font-size="24" class="hd tx">heure par heure.</text>
+  <g font-size="16" class="t2">
+    <text x="20" y="300">Indique ton sport, la durée et l’intensité.</text>
+    <text x="20" y="324">La météo du jour peut être récupérée</text>
+    <text x="20" y="348">automatiquement, ou saisie à la main.</text>
+    <text x="20" y="372">Kerozen estime tes besoins par heure</text>
+    <text x="20" y="396">et pour toute la sortie.</text>
+  </g>
+  <use xlink:href="#ph2" x="70" y="424" width="250" height="483.87"/>
+
+  <!-- étape 02 -->
+  <rect x="20" y="980" width="48" height="28" rx="14" class="sf2"/>
+  <text x="44" y="1000" font-size="15" text-anchor="middle" class="num acTx">02</text>
+  <text x="20" y="1046" font-size="24" class="hd tx">Ton ravito,</text>
+  <text x="20" y="1076" font-size="24" class="hd tx">avec tes produits.</text>
+  <g font-size="16" class="t2">
+    <text x="20" y="1110">Compose ton plan avec tes gels, barres,</text>
+    <text x="20" y="1134">boissons et pastilles, ou laisse l’appli en</text>
+    <text x="20" y="1158">proposer un à partir de tes favoris et de</text>
+    <text x="20" y="1182">ton stock. Des jauges montrent si tu es</text>
+    <text x="20" y="1206">dans la cible, en dessous ou au-dessus.</text>
+  </g>
+  <use xlink:href="#ph3" x="70" y="1234" width="250" height="483.87"/>
+
+  <!-- étape 03 (capture en thème clair, cadre sombre comme les autres) -->
+  <rect x="20" y="1790" width="48" height="28" rx="14" class="sf2"/>
+  <text x="44" y="1810" font-size="15" text-anchor="middle" class="num acTx">03</text>
+  <text x="20" y="1856" font-size="24" class="hd tx">Chaque prise</text>
+  <text x="20" y="1886" font-size="24" class="hd tx">à la bonne heure.</text>
+  <g font-size="16" class="t2">
+    <text x="20" y="1920">Les prises sont réparties dans le temps,</text>
+    <text x="20" y="1944">sur une frise que tu peux ajuster. Tu sais</text>
+    <text x="20" y="1968">quoi prendre, et à quelle heure.</text>
+  </g>
+  <use xlink:href="#ph4" x="70" y="1996" width="250" height="483.87"/>
+</g>
+
+<!-- ===== 4. PENDANT : UN COUP D'ŒIL, MÊME EN PLEIN EFFORT (bloc noir, comme l'écran de la séance) ===== -->
+<g transform="translate(0,4508)">
+  <rect x="8" y="0" width="374" height="1182" rx="36" fill="#000000" stroke="#2A3037"/>
+  <use xlink:href="#wave" transform="translate(39,56) scale(.52)"/>
+  <rect x="32" y="92" width="92" height="28" rx="14" class="ton"/>
+  <text x="78" y="111" font-size="14" text-anchor="middle" class="b tonTx">Pendant</text>
+  <text x="32" y="158" font-size="28" class="hd acTx">Un coup d’œil,</text>
+  <text x="32" y="192" font-size="28" class="hd tx">même en plein effort.</text>
+  <text x="32" y="226" font-size="16" class="t2">Démarre la séance et pars : Kerozen</text>
+  <text x="32" y="250" font-size="16" class="t2">te rappelle chaque prise.</text>
+  <use xlink:href="#ph5" x="70" y="282" width="250" height="483.87"/>
+
+  <circle cx="52" cy="824" r="20" class="sf2"/>
+  <use xlink:href="#i-eye" x="41" y="813" width="22" height="22" class="acTx"/>
+  <text x="84" y="820" font-size="16" class="hd tx">Gros chiffres sur fond noir</text>
+  <text x="84" y="844" font-size="15" class="t2">Chrono et compte à rebours lisibles</text>
+  <text x="84" y="866" font-size="15" class="t2">d’un coup d’œil, même en plein soleil.</text>
+
+  <circle cx="52" cy="916" r="20" class="sf2"/>
+  <use xlink:href="#i-timer" x="41" y="905" width="22" height="22" class="acTx"/>
+  <text x="84" y="912" font-size="16" class="hd tx">Quoi prendre, et quand</text>
+  <text x="84" y="936" font-size="15" class="t2">Le compte à rebours de la prochaine</text>
+  <text x="84" y="958" font-size="15" class="t2">prise, avec ce qu’il faut prendre.</text>
+
+  <circle cx="52" cy="1008" r="20" class="sf2"/>
+  <use xlink:href="#i-yesno" x="41" y="997" width="22" height="22" class="acTx"/>
+  <text x="84" y="1004" font-size="16" class="hd tx">« Pris » ou « Sauté »</text>
+  <text x="84" y="1028" font-size="15" class="t2">Deux grands boutons, utilisables</text>
+  <text x="84" y="1050" font-size="15" class="t2">avec des gants.</text>
+
+  <circle cx="52" cy="1100" r="20" class="sf2"/>
+  <use xlink:href="#i-watch" x="41" y="1089" width="22" height="22" class="acTx"/>
+  <text x="84" y="1096" font-size="16" class="hd tx">Sur ta montre ou ton compteur</text>
+  <text x="84" y="1120" font-size="15" class="t2">Les rappels s’y affichent aussi, s’il</text>
+  <text x="84" y="1142" font-size="15" class="t2">reçoit les notifications du téléphone.</text>
+</g>
+
+<!-- ===== 5. APRÈS : PRÉVU, RÉALISÉ, ET TON RESSENTI ===== -->
+<g transform="translate(0,5786)">
+  <rect x="20" y="0" width="72" height="28" rx="14" class="ton"/>
+  <text x="56" y="19" font-size="14" text-anchor="middle" class="b tonTx">Après</text>
+  <text x="20" y="64" font-size="28" class="hd acTx">Prévu, réalisé,</text>
+  <text x="20" y="98" font-size="28" class="hd tx">et ton ressenti.</text>
+  <use xlink:href="#i-check" x="20" y="124" width="20" height="20" class="acTx"/>
+  <text x="50" y="140" font-size="16" class="tx">Compare le réalisé au prévu,</text>
+  <text x="50" y="164" font-size="16" class="tx">nutriment par nutriment.</text>
+  <use xlink:href="#i-check" x="20" y="184" width="20" height="20" class="acTx"/>
+  <text x="50" y="200" font-size="16" class="tx">Note ton ressenti : effort, forme,</text>
+  <text x="50" y="224" font-size="16" class="tx">digestion.</text>
+  <use xlink:href="#i-check" x="20" y="244" width="20" height="20" class="acTx"/>
+  <text x="50" y="260" font-size="16" class="tx">Retrouve tes séances dans l’historique,</text>
+  <text x="50" y="284" font-size="16" class="tx">par sport ou par période.</text>
+  <text x="20" y="322" font-size="16" class="t2">De quoi ajuster tes prochaines sorties.</text>
+  <use xlink:href="#ph6" x="70" y="352" width="250" height="483.87"/>
+</g>
+
+<!-- ===== 6. TES PRODUITS, TES SPORTS (2 cartes, capture coupée par le bas de la carte) ===== -->
+<g transform="translate(0,6718)">
+  <text x="20" y="26" font-size="28" class="hd acTx">Tes produits,</text>
+  <text x="20" y="60" font-size="28" class="hd tx">tes sports.</text>
+
+  <rect x="20" y="88" width="350" height="452" rx="24" class="sf"/>
+  <text x="44" y="134" font-size="22" class="hd tx">Tes produits, ton stock.</text>
+  <g font-size="15" class="t2">
+    <text x="44" y="164">Enregistre tes gels, barres, boissons et</text>
+    <text x="44" y="186">pastilles, et suis ton stock si tu veux.</text>
+    <text x="44" y="208">Mets en favori ceux que tu emportes :</text>
+    <text x="44" y="230">l’appli s’en sert pour te proposer un plan.</text>
+  </g>
+  <g clip-path="url(#clipA)"><use xlink:href="#ph7" x="80" y="262" width="230" height="445.16"/></g>
+
+  <rect x="20" y="552" width="350" height="480" rx="24" class="sf"/>
+  <text x="44" y="598" font-size="22" class="hd tx">Vélo, course ou trail :</text>
+  <text x="44" y="626" font-size="22" class="hd tx">à toi de jouer.</text>
+  <g font-size="15" class="t2">
+    <text x="44" y="656">Choisis ton sport principal au premier</text>
+    <text x="44" y="678">lancement, et ajoute les autres si tu en</text>
+    <text x="44" y="700">pratiques plusieurs.</text>
+  </g>
+  <rect x="44" y="716" width="190" height="28" rx="14" class="sf2"/>
+  <text x="58" y="735" font-size="14" class="t2 m">Natation : en préparation</text>
+  <g clip-path="url(#clipB)"><use xlink:href="#ph8" x="80" y="764" width="230" height="445.16"/></g>
+</g>
+
+<!-- ===== 7. INTERVALS.ICU, SI TU VEUX (nom cité, pas de logo) ===== -->
+<g transform="translate(0,7846)">
+  <rect x="20" y="0" width="350" height="358" rx="24" class="sf"/>
+  <rect x="44" y="24" width="48" height="48" rx="16" class="ton"/>
+  <use xlink:href="#i-calin" x="55" y="35" width="26" height="26" class="tonTx"/>
+  <rect x="254" y="34" width="92" height="28" rx="14" class="sf2"/>
+  <text x="300" y="53" font-size="14" text-anchor="middle" class="t2 m">Facultatif</text>
+  <text x="44" y="108" font-size="22" class="hd tx">Intervals.icu, si tu veux.</text>
+  <g font-size="15" class="t2">
+    <text x="44" y="138">Tu planifies tes séances sur</text>
+    <text x="44" y="160">Intervals.icu ? Connecte ton compte :</text>
+    <text x="44" y="182">Kerozen lit tes séances prévues et</text>
+    <text x="44" y="204">pré-remplit le sport, la date, la durée</text>
+    <text x="44" y="226">et l’intensité. Il lit ton calendrier, rien</text>
+    <text x="44" y="248">d’autre, et n’écrit jamais dans ton</text>
+    <text x="44" y="270">compte. L’appli fonctionne très bien sans.</text>
+  </g>
+  <line x1="44" y1="292" x2="346" y2="292" stroke="#2A3037"/>
+  <text x="44" y="316" font-size="14" class="t2">Kerozen est une appli indépendante,</text>
+  <text x="44" y="336" font-size="14" class="t2">sans lien officiel avec Intervals.icu.</text>
+</g>
+
+<!-- ===== 8. TES DONNÉES RESTENT SUR TON TÉLÉPHONE ===== -->
+<g transform="translate(0,8300)">
+  <text x="20" y="26" font-size="28" class="hd acTx">Tes données restent</text>
+  <text x="20" y="60" font-size="28" class="hd tx">sur ton téléphone.</text>
+
+  <path class="sf" d="M44 88H346A24 24 0 0 1 370 112V204A8 8 0 0 1 362 212H28A8 8 0 0 1 20 204V112A24 24 0 0 1 44 88Z"/>
+  <rect x="36" y="104" width="40" height="40" rx="13" class="ton"/>
+  <use xlink:href="#i-nouser" x="45" y="113" width="22" height="22" class="tonTx"/>
+  <text x="88" y="130" font-size="16" class="hd tx">Pas de compte, pas de pub</text>
+  <text x="36" y="170" font-size="15" class="t2">Rien à créer, aucune publicité,</text>
+  <text x="36" y="192" font-size="15" class="t2">aucun traceur.</text>
+
+  <rect x="20" y="216" width="350" height="146" rx="8" class="sf"/>
+  <rect x="36" y="232" width="40" height="40" rx="13" class="ton"/>
+  <use xlink:href="#i-phone" x="45" y="241" width="22" height="22" class="tonTx"/>
+  <text x="88" y="258" font-size="16" class="hd tx">Tout reste sur ton téléphone</text>
+  <g font-size="15" class="t2">
+    <text x="36" y="298">Et dans la sauvegarde Android, si tu l’as</text>
+    <text x="36" y="320">activée. Tu peux exporter tes données dans</text>
+    <text x="36" y="342">un fichier, les réimporter ou tout supprimer.</text>
+  </g>
+
+  <rect x="20" y="366" width="350" height="168" rx="8" class="sf"/>
+  <rect x="36" y="382" width="40" height="40" rx="13" class="ton"/>
+  <use xlink:href="#i-swap" x="45" y="391" width="22" height="22" class="tonTx"/>
+  <text x="88" y="408" font-size="16" class="hd tx">Deux échanges réseau, pas plus</text>
+  <g font-size="15" class="t2">
+    <text x="36" y="448">La météo, avec Open-Meteo : ta position</text>
+    <text x="36" y="470">est arrondie à environ 1 km et n’est jamais</text>
+    <text x="36" y="492">conservée. Et Intervals.icu, si tu l’as</text>
+    <text x="36" y="514">connecté.</text>
+  </g>
+
+  <path class="sf" d="M28 538H362A8 8 0 0 1 370 546V638A24 24 0 0 1 346 662H44A24 24 0 0 1 20 638V546A8 8 0 0 1 28 538Z"/>
+  <rect x="36" y="554" width="40" height="40" rx="13" class="ton"/>
+  <use xlink:href="#i-offline" x="45" y="563" width="22" height="22" class="tonTx"/>
+  <text x="88" y="580" font-size="16" class="hd tx">Ça marche sans réseau</text>
+  <text x="36" y="620" font-size="15" class="t2">Calculs, ravito, horaires, rappels</text>
+  <text x="36" y="642" font-size="15" class="t2">et historique.</text>
+
+  <rect x="20" y="686" width="350" height="56" rx="28" fill="none" stroke="#A0A8B0" stroke-width="1.5"/>
+  <text x="195" y="720" font-size="16" text-anchor="middle" class="b tx">Lire la politique de confidentialité</text>
+  <text x="195" y="770" font-size="14" text-anchor="middle" class="t2">Ce site non plus ne te suit pas : ni cookie,</text>
+  <text x="195" y="790" font-size="14" text-anchor="middle" class="t2">ni traceur, ni mesure d’audience.</text>
+</g>
+
+<!-- ===== 9. À SAVOIR (avertissement, même texte que la fiche Play Store) ===== -->
+<g transform="translate(0,9158)">
+  <rect x="20" y="0" width="350" height="462" rx="24" class="sf"/>
+  <use xlink:href="#i-info" x="44" y="26" width="24" height="24" class="acTx"/>
+  <text x="78" y="46" font-size="22" class="hd tx">À savoir</text>
+  <g font-size="15" class="tx">
+    <text x="44" y="84">Les quantités proposées sont des</text>
+    <text x="44" y="106">estimations générales, calculées à partir</text>
+    <text x="44" y="128">de méthodes publiées et de tes réglages.</text>
+    <text x="44" y="150">Ce sont des repères, pas des</text>
+    <text x="44" y="172">prescriptions : elles ne remplacent pas</text>
+    <text x="44" y="194">l’avis d’un médecin ou d’un diététicien.</text>
+
+    <text x="44" y="226">Kerozen s’adresse aux adultes. Demande un</text>
+    <text x="44" y="248">avis médical si tu as une maladie ou un</text>
+    <text x="44" y="270">traitement qui agit sur la glycémie, les</text>
+    <text x="44" y="292">reins, le cœur ou la tension, si tu es</text>
+    <text x="44" y="314">enceinte ou si tu as des troubles du</text>
+    <text x="44" y="336">comportement alimentaire.</text>
+
+    <text x="44" y="368">Boire bien plus que nécessaire peut être</text>
+    <text x="44" y="390">dangereux. Teste toujours une nouvelle</text>
+    <text x="44" y="412">stratégie à l’entraînement, jamais le jour</text>
+    <text x="44" y="434">d’une course.</text>
+  </g>
+</g>
+
+<!-- ===== 10. QUESTIONS FRÉQUENTES (1re question dépliée pour montrer l'état ouvert) ===== -->
+<g transform="translate(0,9716)">
+  <text x="20" y="26" font-size="28" class="hd"><tspan class="acTx">Questions</tspan><tspan class="tx"> fréquentes</tspan></text>
+
+  <path class="sf" d="M44 52H346A24 24 0 0 1 370 76V156A8 8 0 0 1 362 164H28A8 8 0 0 1 20 156V76A24 24 0 0 1 44 52Z"/>
+  <text x="40" y="90" font-size="16" class="b tx">Kerozen est-il vraiment gratuit ?</text>
+  <use xlink:href="#i-chevu" x="326" y="73" width="22" height="22" class="t2"/>
+  <text x="40" y="122" font-size="15" class="t2">Oui. L’appli est gratuite, sans publicité</text>
+  <text x="40" y="144" font-size="15" class="t2">et sans compte à créer.</text>
+
+  <rect x="20" y="168" width="350" height="84" rx="8" class="sf"/>
+  <text x="40" y="202" font-size="16" class="b tx">Sur quels téléphones</text>
+  <text x="40" y="224" font-size="16" class="b tx">fonctionne-t-il ?</text>
+  <use xlink:href="#i-chevd" x="326" y="199" width="22" height="22" class="t2"/>
+
+  <rect x="20" y="256" width="350" height="84" rx="8" class="sf"/>
+  <text x="40" y="290" font-size="16" class="b tx">Faut-il un capteur de puissance</text>
+  <text x="40" y="312" font-size="16" class="b tx">ou une montre ?</text>
+  <use xlink:href="#i-chevd" x="326" y="287" width="22" height="22" class="t2"/>
+
+  <rect x="20" y="344" width="350" height="64" rx="8" class="sf"/>
+  <text x="40" y="382" font-size="16" class="b tx">Est-ce que ça marche sans réseau ?</text>
+  <use xlink:href="#i-chevd" x="326" y="365" width="22" height="22" class="t2"/>
+
+  <rect x="20" y="412" width="350" height="64" rx="8" class="sf"/>
+  <text x="40" y="450" font-size="16" class="b tx">D’où viennent les chiffres ?</text>
+  <use xlink:href="#i-chevd" x="326" y="433" width="22" height="22" class="t2"/>
+
+  <rect x="20" y="480" width="350" height="84" rx="8" class="sf"/>
+  <text x="40" y="514" font-size="16" class="b tx">Kerozen remplace-t-il un médecin</text>
+  <text x="40" y="536" font-size="16" class="b tx">ou un diététicien ?</text>
+  <use xlink:href="#i-chevd" x="326" y="511" width="22" height="22" class="t2"/>
+
+  <path class="sf" d="M28 568H362A8 8 0 0 1 370 576V628A24 24 0 0 1 346 652H44A24 24 0 0 1 20 628V576A8 8 0 0 1 28 568Z"/>
+  <text x="40" y="602" font-size="16" class="b tx">Comment récupérer ou supprimer</text>
+  <text x="40" y="624" font-size="16" class="b tx">mes données ?</text>
+  <use xlink:href="#i-chevd" x="326" y="599" width="22" height="22" class="t2"/>
+
+  <text x="195" y="692" font-size="16" text-anchor="middle" text-decoration="underline" class="b acTx">Une autre question ? Écris-nous</text>
+</g>
+
+<!-- ===== 11. APPEL FINAL ===== -->
+<g transform="translate(0,10512)">
+  <g clip-path="url(#clipCta)">
+    <rect x="20" y="0" width="350" height="408" rx="36" fill="url(#gCard)"/>
+    <use xlink:href="#p-flower" class="dec" transform="translate(352,36) scale(1.2)"/>
+    <use xlink:href="#p-gem" class="dec" transform="translate(36,386) scale(1.1)"/>
+  </g>
+  <use xlink:href="#mark" transform="translate(195,76) scale(.52)"/>
+  <text x="195" y="150" font-size="28" text-anchor="middle" class="hd acTx">Ta prochaine sortie,</text>
+  <text x="195" y="184" font-size="28" text-anchor="middle" class="hd tx">déjà préparée.</text>
+  <text x="195" y="220" font-size="16" text-anchor="middle" class="t2">Installe Kerozen, choisis ton sport</text>
+  <text x="195" y="244" font-size="16" text-anchor="middle" class="t2">et planifie ta première séance.</text>
+  <rect x="32" y="270" width="326" height="58" rx="29" class="ac"/>
+  <use xlink:href="#i-dl" x="51" y="287" width="24" height="24" class="onAc"/>
+  <text x="85" y="305" font-size="18" class="hd onAc">Télécharger sur Google Play</text>
+  <text x="195" y="364" font-size="15" text-anchor="middle" class="tx m">Gratuit · Sans pub · Sans compte</text>
+</g>
+
+<!-- ===== 12. PIED DE PAGE ===== -->
+<g transform="translate(0,11000)">
+  <line x1="20" y1="0" x2="370" y2="0" stroke="#2A3037"/>
+  <use xlink:href="#mark" transform="translate(34,48) scale(.28)"/>
+  <text x="56" y="56" font-size="22" class="hd tx">Kerozen</text>
+  <text x="20" y="90" font-size="15" class="t2">Appli Android de ravito d’endurance.</text>
+  <text x="20" y="112" font-size="15" class="t2">Gratuite, sans pub, sans compte.</text>
+
+  <text x="20" y="160" font-size="14" class="b t2">L’appli</text>
+  <text x="20" y="196" font-size="16" class="tx">Comment ça marche</text>
+  <text x="20" y="244" font-size="16" class="tx">Pendant l’effort</text>
+  <text x="20" y="292" font-size="16" class="tx">Questions</text>
+  <text x="20" y="340" font-size="16" class="tx">Google Play</text>
+
+  <text x="205" y="160" font-size="14" class="b t2">Informations</text>
+  <text x="205" y="196" font-size="16" class="tx">Confidentialité</text>
+  <text x="205" y="244" font-size="16" class="tx">Mentions légales</text>
+  <text x="205" y="292" font-size="16" class="tx">Aide et contact</text>
+
+  <text x="20" y="396" font-size="14" class="b t2">Contact</text>
+  <text x="20" y="430" font-size="16" text-decoration="underline" class="acTx">hzecreation@gmail.com</text>
+
+  <g font-size="14" class="t2">
+    <text x="20" y="478">Kerozen n’est pas affilié à Intervals.icu.</text>
+    <text x="20" y="498">Données météo : Open-Meteo.com.</text>
+    <text x="20" y="518">Google Play est une marque de Google LLC.</text>
+    <text x="20" y="550">© 2026 hze creation</text>
+  </g>
+</g>
+
+</g>
+</svg>

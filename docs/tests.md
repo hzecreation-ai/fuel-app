@@ -4443,6 +4443,32 @@ Branche `feature/084-c-natation-regles-v8` (depuis `develop` `9e3f748`). Fiche :
 - **Composition d'une séance sans prise pendant** : `PlanComposer.proposePlan` échoue (`requireNotNull` de l'étape `WATER_CEILING`, retirée sans prise) — inatteignable aujourd'hui (natation masquée, et l'appli n'ouvre pas la composition d'une séance sans prise selon le 084-b) ; le corpus v8 fige `plan: null` pour ces séances. À traiter avec l'écran du 084-g.
 - Conseils, eau chaude et erreurs du catalogue : textes présents et testés, aucun écran ne les affiche encore (084-e à 084-h).
 - `cappedTextVariant` : la natation prend provisoirement la variante « course » (D) ; texte à trancher avec l'écran (084-f).
+## 126. Site vitrine Kerozen (117) — revue et QA
+
+Site statique `site/` (pas de test automatisé dans le dépôt : vérifications outillées en local, à rejouer avant chaque mise en ligne). Détail des preuves : `docs/tickets/117-site-vitrine-kerozen.md`, section « Revue + QA ».
+
+**Stratégie**
+- Servir `site/` avec un serveur qui applique les en-têtes de `_headers` (CSP comprise) et renvoie `404.html` pour une adresse inconnue ; navigateur Chromium headless **sans extension et en profil couleur sRGB** (sinon couleurs faussées et stockage parasite créé par les extensions du navigateur).
+- Largeurs : 360, 390, 768, 1024, 1440 px, plus 1100 et 1199 px (palier où la barre et le pied changent).
+
+**Cas de test**
+| # | Cas | Attendu |
+|---|---|---|
+| S1 | Chaque page à chaque largeur | `scrollWidth` = largeur ; aucune image non chargée ; aucun texte < 14 px ; cibles ≥ 48 px sous 1024 px |
+| S2 | Requêtes au chargement | Uniquement le site ; aucune violation de CSP dans la console |
+| S3 | Cookies et stockage | 0 cookie, `localStorage` et `sessionStorage` vides |
+| S4 | JavaScript désactivé | Pages identiques |
+| S5 | Police par défaut doublée (200 %), 360 px | Pas de défilement horizontal, aucun mot coupé dans les titres (BUG-202 ouvert) |
+| S6 | Ancres `#preparer`, `#effort`, `#donnees`, `#questions` | Titre sous la barre collée, à 390 et 1440 px |
+| S7 | `prefers-reduced-motion: reduce` | Transitions à 0 s, défilement non animé |
+| S8 | Parcours au Tab | « Aller au contenu » d'abord ; contour 2 px `#F5F7F5`, décalage 3 px |
+| S9 | Adresse inconnue (et dans un sous-dossier) | Statut 404, page « Cette page n’existe pas, ou plus. », retour à `/` |
+| S10 | Textes | Politique identique à la partie 1 de `politique-de-confidentialite.md` ; textes et textes alternatifs de la spécification ; 0 « vous/votre/vos », 0 « natation », aucun mot de promesse |
+| S11 | Liens internes et ancres | Tous valides ; liens Google Play masqués tant que la fiche n'est pas publique |
+| S12 | Poids de l'accueil, 390 px, sans cache | ≤ 700 Ko (mesuré : 134 Ko, 4 requêtes) |
+| S13 | Après dépôt sur Cloudflare Pages (non fait) | En-têtes présents, `/google-play` selon la décision R4, `.html` → adresse sans extension, 404 |
+
+**Résultat (08/12/2026)** : vert avec réserves ; défaut du pied de page entre 1024 et 1199 px corrigé ; BUG-202 ouvert (mineur).
 
 ## 127. Natation, données : séance enregistrée et exportée, base Room 8 → 9 (084-d) — réalisation
 
