@@ -4127,3 +4127,29 @@ Contre-épreuves (mutations temporaires du code de l'appli, retirées) :
 - S25 en paysage, 100 % et 200 % (CA6) et tour des autres écrans sur appareil (CA7) : au porteur.
 - Vraie rotation d'activité sous Robolectric (`setQualifiers` + recréation perd le contenu Compose) : couverte par `StateRestorationTester` (recréation) et Q-200-8 (changement de hauteur) ; un test instrumenté serait le seul moyen plus fidèle.
 - Valeur de `containerSize` à la toute première image après la rotation sur appareil (0 ou déjà mesurée) : sans conséquence fonctionnelle (au pire une image épinglée).
+
+## 116. Corpus figé v7 du calcul de séance (109) — réalisation
+
+Branche locale `test/109-corpus-fige` (`34f21ec` = `develop` `92defd7` + documents). Fiche : [109](tickets/109-corpus-fige-non-regression-moteur-v7.md) ; [ADR 013](decisions/013-regles-par-sport-et-calcul-de-seance.md) § 3.
+
+### 116.1 Règles
+- **Jamais régénéré** : `app/src/test/resources/golden/engine-v7/cases.jsonl` (2 553 cas) fige le résultat du moteur v7 par la surface de l'appli (`SessionCalculator`, `SessionTargets.of`, composition et échéancier pour 340 cas). Un écart veut dire que le calcul a changé : on corrige le code, **jamais** le fichier. Une régénération exige une décision écrite (fiche, et ADR si le calcul change volontairement, par exemple `ENGINE_VERSION = 8`) ; elle oblige à changer l'empreinte SHA-256 et le nombre de cas, constantes de `GoldenCorpusTest`.
+- Générateur hors suite : `GoldenCorpusGenerator`, ignoré sans `FUEL_GOLDEN_OUT`, refuse d'écraser un fichier existant.
+- Comparaison : codes exacts dans l'ordre ; nombres à `1e-9 × max(1, |attendu|)`.
+- **Lire un échec** : le message donne le nombre de cas en écart **par famille** (ce qui situe le changement : `invalid` ⇒ erreurs, `weather` ⇒ météo, `params-v6` ⇒ paramètres anciens…), puis chaque écart `id : chemin : attendu …, obtenu …` (50 lignes au plus, avec le total). Les étapes sont des paires `[id, valeur]` : `carbs.steps[11][1]` = valeur de la 12e étape ; ouvrir la ligne du cas dans `cases.jsonl` pour lire son nom.
+
+### 116.2 Plan et résultats
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-109-1 | Empreinte SHA-256 et nombre de cas ; identifiants uniques | `GoldenCorpusTest` | OK |
+| Q-109-2 | 2 553 cas recalculés identiques ; format de `request` (`inputsJson`) inchangé | `GoldenCorpusTest` | OK (≈ 1,3 s seule, 2,4 s dans la suite) |
+| Q-109-3 | Couverture : 17 familles ; sport × mode ; toutes les valeurs de `InputError`, `WarningCode`, `AssumptionCode`, `StepId` sauf exceptions nommées et justifiées ; 3 `TargetsSource` ; total 2 000–5 000 | `GoldenCorpusTest` | OK |
+| Q-109-4 | `invalid` ≥ 40 (64), dont ≥ 5 cumuls glucides + eau/sodium (BUG-013) | `GoldenCorpusTest` | OK |
+| Q-109-5 | Composition / échéancier ≥ 300 cas (340), tous `reference` et `durations`, ≥ 50 `random` (57), intervalles défaut / 15 / 30, gorgées non / oui, un cas < 60 min sans plan de boisson | `GoldenCorpusTest` | OK |
+| Q-109-6 | Tolérance, ordre des codes, champ absent, message plafonné | `GoldenDiffTest` | OK |
+| Q-109-7 | Contre-épreuves 1 à 13 de la fiche (mutations temporaires retirées) | script hors dépôt | 12 rouges attendus nommant la famille visée, `+ 1e-13` vert (détail dans la fiche) |
+| Q-109-8 | Vérification complète : `spotlessApply` puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` | Gradle | vert : app 2 277 (166 ignorés), data 190 (1), engine 494, network 143, 0 échec |
+
+### 116.3 Non vérifié / points ouverts
+- Taille de `cases.jsonl` : 10,3 Mo (≈ 590 Ko compressé), au-dessus de l'attendu ; réductions proposées dans la fiche, à trancher avant fusion.
+- `SODIUM_CAPPED_AT_MAX` inatteignable par l'appli (salinité jamais fournie) : à reprendre si la fiche 113 expose la salinité.
