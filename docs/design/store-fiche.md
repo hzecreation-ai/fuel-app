@@ -108,4 +108,4 @@ Accroche de la bannière : « Ton ravito d’endurance, calculé et rappelé. »
 - « Gratuit, sans pub, sans compte » : **oui**, la mention peut être écrite.
 - Rappels sur montre ou compteur : **vérifiés par le porteur**, ils fonctionnent ; le passage peut rester.
 - Passages sur Intervals.icu : **gardés**, même tant que Kerozen n'y est pas visible par tous.
-- Ordre des captures et cadre sombre : en attente (le porteur a demandé à revoir l'ordre).
+- Ordre des captures (1 à 8) et cadre sombre : **validés** par le porteur.
