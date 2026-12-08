@@ -600,7 +600,8 @@ section[id], div[id] { scroll-margin-top: calc(var(--barre) + 16px); }
   .final .deco--fleur { width: 280px; right: 0; top: -20px; }
 
   /* Pied */
-  .pied__in { grid-template-columns: 1fr 260px 280px 220px; padding-top: 48px; gap: 32px; }
+  /* Colonne de la marque : 220 px au moins (entre 1024 et 1200 px, les colonnes de liens se resserrent à sa place). */
+  .pied__in { grid-template-columns: minmax(220px, 1fr) minmax(0, 260px) minmax(0, 280px) minmax(0, 220px); padding-top: 48px; gap: 32px; }
   .pied__cols { display: contents; }
   .pied ul { gap: 0; }
   .pied ul a, .pied__contact a { min-height: 36px; }
