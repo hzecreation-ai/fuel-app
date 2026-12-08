@@ -3,7 +3,8 @@
     <!-- Thème de fenêtre (avant Compose) ; les couleurs de l'UI sont dans ui/theme/Theme.kt. -->
     <style name="Theme.Fuel" parent="android:Theme.Material.Light.NoActionBar" />
 
-    <!-- Écran de démarrage (core-splashscreen, ticket 009) : gardé tant que le profil n'est pas lu. -->
+    <!-- Écran de démarrage (core-splashscreen, ticket 009) : gardé tant que le profil n'est pas lu.
+         Fond encre dans les deux modes (BUG-098), icône = premier plan de l'icône de l'appli, la fleur (ticket 114). -->
     <style name="Theme.Fuel.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/splash_background</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>

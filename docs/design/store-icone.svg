@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Kerozen — icône de la fiche Play Store (512 × 512, fond plein, sans texte).
+     Dessin de l'icône proposée par la direction J (024-direction-j-expressif.svg, en haut à droite) :
+     fleur citron = glucides / énergie, cœur ambre = la prise (le ravito).
+     Google applique lui-même l'arrondi des coins : le carré reste plein, sans coins arrondis ni ombre. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>Kerozen — icône</title>
+  <rect width="512" height="512" fill="#0A0C0F"/>
+  <!-- Fleur à 8 lobes (tracé de référence, repère −50…+50), rayon 180 -->
+  <path transform="translate(256,256) scale(3.6)" fill="#C8F03C"
+        d="M42.87 -14.52A18.33 18.33 0 0 1 42.87 14.52A6 6 0 0 0 40.58 20.05A18.33 18.33 0 0 1 20.05 40.58A6 6 0 0 0 14.52 42.87A18.33 18.33 0 0 1 -14.52 42.87A6 6 0 0 0 -20.05 40.58A18.33 18.33 0 0 1 -40.58 20.05A6 6 0 0 0 -42.87 14.52A18.33 18.33 0 0 1 -42.87 -14.52A6 6 0 0 0 -40.58 -20.05A18.33 18.33 0 0 1 -20.05 -40.58A6 6 0 0 0 -14.52 -42.87A18.33 18.33 0 0 1 14.52 -42.87A6 6 0 0 0 20.05 -40.58A18.33 18.33 0 0 1 40.58 -20.05A6 6 0 0 0 42.87 -14.52Z"/>
+  <!-- Anneau encre puis cœur ambre (légèrement agrandis par rapport à la planche pour rester lisibles à 48 px) -->
+  <circle cx="256" cy="256" r="76" fill="#0A0C0F"/>
+  <circle cx="256" cy="256" r="40" fill="#FFB870"/>
+</svg>
