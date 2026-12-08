@@ -9,7 +9,7 @@ L'appli s'appelle **Kerozen**, identifiant Play **`com.hze.kerozen`** (décision
 Prérequis : JDK 21 (celui d'Android Studio convient : `export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"`), SDK Android avec la plateforme 36 (`local.properties` avec `sdk.dir`, non versionné).
 
 ```bash
-./gradlew spotlessCheck lint test assembleDebug   # exactement ce que lance la CI
+./gradlew spotlessCheck lint test assembleDebug   # exactement ce que lance le job CI `build`
 ./gradlew spotlessApply                           # corrige la mise en forme
 ./gradlew :app:installDebug                       # installe « Kerozen dev » (com.hze.kerozen.debug) sur le téléphone branché
 ./gradlew :app:bundleRelease                      # AAB release minifié par R8 (non signé sans clé, voir « Publication »)
@@ -22,12 +22,19 @@ Captures d'écran des tests Robolectric (`*CaptureTest`) : désactivées par dé
 
 ## Intégration continue (GitHub Actions)
 
-Fichier : `.github/workflows/ci.yml`. Un seul job `build` sur `ubuntu-latest` : `./gradlew spotlessCheck lint test assembleDebug`, puis `:app:assembleRelease` (release minifiée par R8, non signée, identifiant Intervals.icu factice ; ticket 103, section « R8 »), puis publication de l'APK debug et des rapports (lint, tests) en artefacts.
+Fichier : `.github/workflows/ci.yml`. Trois jobs sur `ubuntu-latest` (ticket 118) :
+1. `changes` (« Filtrer les chemins », ~10 s) : liste les fichiers modifiés (API GitHub) et décide si l'appli doit être construite.
+2. `build` : `./gradlew spotlessCheck lint test assembleDebug` ; rapports (lint, tests) en artefact **seulement en cas d'échec** ; APK debug en artefact **seulement sur lancement à la demande**.
+3. `release-r8` (« Release minifiée (R8) »), **en parallèle** de `build` : `:app:assembleRelease` (release minifiée par R8, non signée, identifiant Intervals.icu factice ; ticket 103, section « R8 »).
+
+`build` et `release-r8` ne démarrent qu'après `changes` et sont sautés si seuls `docs/`, `site/` ou des `*.md` à la racine changent.
 
 ### Déclenchement
-- **Pull request** : à chaque push, sauf si la PR ne touche que `docs/**` ou des fichiers `*.md`. Un nouveau push annule le run en cours de la même PR.
+- **Pull request** : à chaque push. Un nouveau push annule le run en cours de la même PR.
 - **Push sur `develop` et `main`** (en pratique : le merge d'une PR). Ces runs ne sont pas annulés : ce sont eux qui **écrivent le cache** relu par les PR.
-- Aucun check n'est obligatoire sur le dépôt aujourd'hui. Si une protection de branche exige un jour le check `build`, une PR « docs seules » resterait bloquée en attente : ajouter alors un workflow léger `ci-docs.yml` (déclenché par `pull_request` avec `paths: [docs/**, "**.md"]`, un job nommé `build` qui ne fait que `echo ok`).
+- **À la demande** : Actions > CI > *Run workflow*, choisir la branche. Construit tout et publie l'APK debug (3 jours).
+- **Filtre de chemins** (job `changes`) : si **tous** les fichiers modifiés sont sous `docs/` ou `site/`, ou des `*.md` à la racine (`README.md`), `build` et `release-r8` sont **sautés** (le run dure ~15 s). Un `*.md` dans un module (ex. `app/src/test/resources/.../README.md`), `.editorconfig` (lu par ktlint), `scripts/`, `.github/` ou tout autre fichier déclenche la construction complète. Les renommages comptent par leurs deux chemins. En cas de doute (API indisponible, nouvelle branche, plus de 300 fichiers dans un push), tout est construit ; si le job `changes` échoue lui-même, `build` et `release-r8` tournent quand même.
+- **Pourquoi pas `paths-ignore`** (utilisé jusqu'au ticket 118, qui oubliait `site/`) : un workflow non déclenché laisse ses checks « en attente », ce qui bloquerait la fusion si une protection de branche les rend obligatoires. Un job **sauté** par `if:` compte au contraire comme réussi. Aujourd'hui (dépôt privé, offre gratuite) aucune protection de branche n'existe ; une fois le dépôt public, le porteur peut exiger les checks `build` et `Release minifiée (R8)` sur `develop` et `main` sans gêner les PR « docs » ou « site ».
 
 ### Caches
 | Cache | Contenu | Écrit par | Lu par |
@@ -45,8 +52,9 @@ Le stockage des artefacts du dépôt est plafonné (quota du compte GitHub). San
 
 | Artefact | Workflow | Conservation | Usage |
 |---|---|---|---|
-| `app-debug-apk` | `ci.yml` | **7 jours** | installer la PR sur un téléphone pendant sa revue |
-| `rapports` (lint, tests) | `ci.yml` | **7 jours** | lire un échec pendant la revue |
+| `app-debug-apk` (seulement sur lancement à la demande, ticket 118) | `ci.yml` | **3 jours** | installer une branche sur un téléphone sans Android Studio |
+| `rapports` (lint, tests ; seulement si échec, ticket 118) | `ci.yml` | **7 jours** | lire un échec pendant la revue |
+| `rapports-r8` (rapport BUG-195, mapping ; seulement si échec) | `ci.yml` | **7 jours** | diagnostiquer une release minifiée en échec |
 | `kerozen-X.Y.Z-N-aab` | `release.yml` | **30 jours** | envoi dans la Play Console (archivé par le porteur) |
 | `kerozen-X.Y.Z-N-mapping` | `release.yml` | **90 jours** | lire une trace de plantage (archivé par le porteur avec l'AAB) |
 | `rapports-release` (seulement si échec) | `release.yml` | **14 jours** | diagnostiquer un run Release raté |
@@ -100,8 +108,46 @@ Couverture inchangée : toutes les tâches (`spotlessCheck lint test assembleDeb
 - Coût : un run supplémentaire par merge sur `develop` (~5-7 min de minutes Actions, dépôt privé).
 
 ### Pistes non retenues pour l'instant
-- **Découper en jobs parallèles** (vérifs statiques / tests / assemblage) : chaque job repaie la mise en place, la configuration et la compilation de `:app` ; sur un dépôt privé, cela double ou triple les minutes facturées pour un gain de temps réel incertain sur des runners 2 cœurs. À réévaluer une fois le cache en place, si le lint reste le chemin critique.
+- **Découper en jobs parallèles** (vérifs statiques / tests / assemblage) — *ticket 118 : seule la release R8 est passée dans un job parallèle, voir ci-dessous* : chaque job repaie la mise en place, la configuration et la compilation de `:app` ; sur un dépôt privé, cela double ou triple les minutes facturées pour un gain de temps réel incertain sur des runners 2 cœurs. À réévaluer une fois le cache en place, si le lint reste le chemin critique.
 - **Réduire le lint** (ignorer les sources de test) : écarté, ce serait réduire la couverture.
+
+### Ticket 118 (08/12/2026) : CI plus rapide et plus économe
+Contexte : le 08/12/2026, le quota gratuit du mois (minutes Actions et 0,5 Go de stockage) est épuisé ; les runs ne démarrent plus (« recent account payments have failed or your spending limit needs to be increased »), la PR #155 est bloquée. Détail des mesures et des causes : `docs/tickets/118-ci-plus-rapide.md`.
+
+**Où passait le temps** (run 48148417466, PR 084-c, 20 min ; runner privé **2 cœurs, 7,7 Go**) :
+
+| Étape | Durée |
+|---|---|
+| Mise en place (checkout, JDK, restauration des caches, plateforme 36) | 31 s |
+| `spotlessCheck lint test assembleDebug` | **14 min 34 s** |
+| — dont démarrage + configuration (pas de cache de configuration) | 25 s |
+| — dont compilation du code (engine, network, data, app), Spotless en parallèle | ~3 min 45 s |
+| — dont Android Lint (data, network, app ; sources main, test, androidTest) | ~5 min (app seule ~3 min 20 s) |
+| — dont compilation des tests app puis tests Robolectric app (1 JVM sur 2 cœurs) | ~1 min + **~4 min 25 s** |
+| — dont APK debug (dex, empaquetage) | ~45 s |
+| `:app:assembleRelease` (étape lancée **après** la précédente) | **5 min 19 s** (de 4 min 38 s à 8 min 16 s selon les runs) |
+| — dont compilation release + lint vital | ~1 min |
+| — dont R8 (réduction, optimisation) | **~4 min** |
+| Artefacts (APK debug ~50 Mo, rapports) | 5 s |
+
+Depuis le 30/11 (11 min), la durée a doublé : étape R8 ajoutée au ticket 103 (+5 à 8 min), tests et lint de `:app` plus gros. Le cache Gradle marche (écrit sur `develop`, relu par les PR) mais aide peu : presque chaque PR touche `engine` ou `app`, donc compilation, lint et tests de l'aval sont à refaire. Pas de doublon de tâches : `lint` = `lintDebug`, `test` = `testDebugUnitTest` (AGP 9), `assembleRelease` ne relance ni tests ni lint complet.
+
+**Changements** : filtre de chemins par job (`site/` enfin exclu : la PR #154, site seul, avait coûté 24 min) ; release R8 dans un job parallèle ; APK debug publié seulement à la demande ; rapports seulement en cas d'échec ; lancement manuel (`workflow_dispatch`). Aucune tâche Gradle ni aucun test retiré ; `gradle.properties` et `release.yml` inchangés.
+
+**Gain attendu** (à confirmer sur les premiers runs) :
+- PR de code : attente de **20-25 min → ~15-16 min** (le job `build` devient le chemin critique ; `release-r8` ~7-9 min à côté). Minutes facturées (dépôt privé) : **+2 à 3 min** par run (mise en place et configuration du second job, job de filtrage arrondi à 1 min) ; sans objet une fois le dépôt public (minutes gratuites sur les runners standard).
+- PR « docs » ou « site » seuls : ~15 s au lieu de 0 (docs) ou 24 min (site).
+- Stockage d'artefacts : l'APK debug (~50 Mo × chaque run × 7 jours, soit plusieurs Go en continu pour un quota de 0,5 Go) disparaît des runs automatiques ; ne restent que les rapports des runs en échec.
+- Dépôt public : runners **4 cœurs / 16 Go** au lieu de 2 / 7 Go ; les tests Robolectric de `:app` passent alors sur 2 JVM (`maxParallelForks` = cœurs / 2). Estimation : job `build` ~9-11 min.
+
+Caches Actions : 10,4 Go au 08/12 (70 entrées, surtout des copies successives des transformations et du build cache de `develop`). Ils ne comptent pas dans les 0,5 Go (allocation séparée de 10 Go par dépôt, entrées les plus anciennes évincées automatiquement) ; le second job ajoute ses propres entrées.
+
+**Non fait (décision à prendre)** :
+- Ne plus analyser les sources de test au lint (`ignoreTestSources`) : ~1 à 1,5 min ; réduit le contrôle du code de test.
+- Lancer la release R8 seulement sur `develop` et pas sur les PR : ~5 à 8 min de minutes par PR ; contraire au ticket 103 (attraper une règle R8 manquante avant la fusion).
+- Retirer `lintVitalRelease` du job R8 : moins d'1 min, hors du chemin critique depuis la mise en parallèle.
+- Secret `GRADLE_ENCRYPTION_KEY` (porteur) : toujours absent ; ~20-30 s par job (cache de configuration).
+- Découper davantage (lint / tests dans des jobs séparés) : à réévaluer une fois le dépôt public, si `build` reste au-dessus de 10 min.
 
 ## Publication (ticket 021)
 

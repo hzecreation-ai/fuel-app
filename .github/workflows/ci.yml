@@ -1,5 +1,6 @@
-# CI : mise en forme, Android Lint, tests unitaires, APK debug et release minifiée (R8) sur chaque push et pull request.
-# Mesures, choix de cache et gains attendus : docs/deploiement.md, section « Intégration continue ».
+# CI : mise en forme, Android Lint, tests unitaires, APK debug (job `build`) et release minifiée R8 (job `release-r8`,
+# en parallèle) sur chaque push develop/main et chaque pull request qui touche au code ou au build.
+# Mesures, choix de cache et gains attendus : docs/deploiement.md, section « Intégration continue » ; ticket 118.
 name: CI
 
 on:
@@ -7,15 +8,10 @@ on:
   # (une PR ne peut lire que les caches de sa branche cible ou de la branche par défaut).
   push:
     branches: [main, develop]
-    paths-ignore:
-      - "docs/**"
-      - "**.md"
-  # Les PR ne touchant que de la documentation ne déclenchent pas la CI (aucun check obligatoire sur le dépôt ;
-  # si une protection de branche en exige un un jour, voir docs/deploiement.md).
   pull_request:
-    paths-ignore:
-      - "docs/**"
-      - "**.md"
+  # Ticket 118 : lancement à la demande (Actions > CI > Run workflow) sur n'importe quelle branche ; seul ce
+  # déclenchement publie l'APK debug en artefact. Construit toujours tout.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -27,7 +23,73 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Ticket 118 : filtre de chemins au niveau des jobs, pas du déclenchement (`paths-ignore`). Si seuls docs/, site/
+  # ou des *.md à la racine changent, `build` et `release-r8` sont sautés ; GitHub compte un job sauté comme réussi,
+  # donc une PR « docs ou site seuls » reste fusionnable même si ces checks deviennent obligatoires (protection de
+  # branche). Avec `paths-ignore`, le check resterait « en attente » et bloquerait la fusion.
+  # En cas de doute (erreur d'API, nouvelle branche, plus de 300 fichiers), tout est construit. Si ce job échoue
+  # lui-même, `build` et `release-r8` tournent quand même (condition `!= 'false'`) : un échec du filtre ne peut
+  # jamais faire passer une PR sans vérification.
+  changes:
+    name: Filtrer les chemins
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      app: ${{ steps.filter.outputs.app }}
+    steps:
+      - name: Code ou build modifié ?
+        id: filter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          build_all() {
+            echo "app=true" >> "$GITHUB_OUTPUT"
+            echo "Construction complète : $1" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          }
+          # Fichiers modifiés, renommages compris (ancien chemin aussi : un fichier sorti de app/ compte).
+          case "$EVENT" in
+            pull_request)
+              files="$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files?per_page=100" \
+                --jq '.[] | .filename, (.previous_filename // empty)')" || build_all "liste des fichiers de la PR indisponible."
+              ;;
+            push)
+              [[ "$BEFORE" =~ ^0*$ ]] && build_all "nouvelle branche, pas de commit de référence."
+              # L'API compare liste au plus 300 fichiers : au-delà, on ne filtre pas.
+              files="$(gh api "repos/$REPO/compare/$BEFORE...$AFTER" \
+                --jq 'if (.files | length) >= 300 then "__trop__" else (.files[] | .filename, (.previous_filename // empty)) end')" \
+                || build_all "comparaison $BEFORE...$AFTER indisponible."
+              ;;
+            *)
+              build_all "déclenchement $EVENT."
+              ;;
+          esac
+          [ -n "$files" ] || build_all "aucun fichier listé."
+          while IFS= read -r f; do
+            case "$f" in
+              __trop__) build_all "plus de 300 fichiers modifiés." ;;
+              docs/* | site/*) ;;
+              */*) build_all "$f modifié." ;;
+              *.md) ;;
+              *) build_all "$f modifié." ;;
+            esac
+          done <<< "$files"
+          echo "app=false" >> "$GITHUB_OUTPUT"
+          echo "Seuls docs/, site/ ou des *.md à la racine changent : construction et tests de l'appli sautés." \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
   build:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -41,7 +103,7 @@ jobs:
           java-version: "21"
 
       # Valide le wrapper et met en cache le Gradle User Home (dépendances, transformations d'AAR, build cache).
-      # Écriture uniquement sur push main/develop, lecture par les PR (avant : jamais écrit, chaque run à froid).
+      # Écriture uniquement sur push main/develop, lecture par les PR.
       # Secret facultatif GRADLE_ENCRYPTION_KEY : s'il existe, le cache de configuration est aussi conservé.
       - name: Configurer Gradle
         uses: gradle/actions/setup-gradle@v6
@@ -79,16 +141,6 @@ jobs:
       - name: Vérifier, tester et construire
         run: ./gradlew spotlessCheck lint test assembleDebug --stacktrace
 
-      # Ticket 103 : release minifiée par R8 (non signée) pour attraper sur chaque PR une règle manquante ou le retour
-      # en release de la saisie de clé API (tâche checkReleaseApiKeyEntryAbsent, BUG-195 :
-      # contrôle du mapping R8, lancée avant l'empaquetage). Identifiant client factice, pas le plan B
-      # `intervals.disabled` : R8 doit traiter le même code que la version publiée. Étape séparée pour que
-      # l'identifiant factice n'atteigne pas les tests.
-      - name: Construire la release minifiée (contrôle R8)
-        env:
-          INTERVALS_CLIENT_ID: ci-r8-check
-        run: ./gradlew :app:assembleRelease --stacktrace
-
       - name: Sauvegarder les jars Robolectric
         if: github.event_name == 'push' && steps.robolectric-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
@@ -96,7 +148,11 @@ jobs:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ steps.robolectric-version.outputs.version }}
 
+      # Ticket 118 : l'APK debug pèse ~50 Mo ; envoyé sur chaque run et gardé 7 jours, il occupait à lui seul plusieurs
+      # fois le quota de stockage (0,5 Go). Il n'est plus envoyé que sur un lancement à la demande (workflow_dispatch),
+      # gardé 3 jours. L'APK reste construit et vérifié sur chaque run (assembleDebug).
       - name: Publier l'APK debug
+        if: github.event_name == 'workflow_dispatch'
         # Ticket 108 : un envoi refusé (quota d'artefacts atteint) ne fait pas échouer la CI ; les vérifications restent bloquantes.
         continue-on-error: true
         uses: actions/upload-artifact@v7
@@ -104,11 +160,13 @@ jobs:
           name: app-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-          # Ticket 108 : utile seulement pendant la revue de la PR (quota de stockage des artefacts).
-          retention-days: 7
+          retention-days: 3
+          # Un APK est déjà compressé : le recompresser coûte du temps pour rien.
+          compression-level: 0
 
+      # Ticket 118 : rapports seulement en cas d'échec (ils ne servent qu'à lire un échec).
       - name: Publier les rapports (lint, tests)
-        if: always()
+        if: failure()
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
@@ -116,5 +174,61 @@ jobs:
           path: |
             **/build/reports/
             **/build/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Ticket 103 : release minifiée par R8 (non signée) pour attraper sur chaque PR une règle manquante ou le retour
+  # en release de la saisie de clé API (tâche checkReleaseApiKeyEntryAbsent, BUG-195 : contrôle du mapping R8, lancée
+  # avant l'empaquetage). Identifiant client factice, pas le plan B `intervals.disabled` : R8 doit traiter le même code
+  # que la version publiée. Ticket 118 : job séparé, en parallèle de `build` (avant : étape après `build`, 5 à 8 min
+  # ajoutées à l'attente) ; l'identifiant factice n'atteint toujours pas les tests.
+  release-r8:
+    name: Release minifiée (R8)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Installer le JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # Même règle que `build` : écriture du cache sur push main/develop, lecture ailleurs. Entrée de cache propre à
+      # ce job (ses tâches release n'existent pas dans `build`).
+      - name: Configurer Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: ${{ github.event_name != 'push' }}
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Installer la plateforme Android 36
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" > /dev/null
+
+      - name: Rendre gradlew exécutable
+        run: chmod +x gradlew
+
+      - name: Ressources du runner
+        run: nproc && free -h
+
+      - name: Construire la release minifiée (contrôle R8)
+        env:
+          INTERVALS_CLIENT_ID: ci-r8-check
+        run: ./gradlew :app:assembleRelease --stacktrace
+
+      # En cas d'échec : rapport du garde-fou BUG-195 et sorties R8 (mapping, règles utilisées) pour le diagnostic.
+      - name: Publier les rapports R8
+        if: failure()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: rapports-r8
+          path: |
+            app/build/reports/
+            app/build/outputs/mapping/release/
           if-no-files-found: ignore
           retention-days: 7
