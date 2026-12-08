@@ -1,6 +1,6 @@
 # Ticket 084 — Règles métier propres à un sport (natation, ski de fond) — étude PO
 
-- **Statut** : étude PO validée par le porteur (07/12/2026) ; note technique tranchée et **découpage en tickets 084-a à 084-j proposé** par l'architecte (08/12/2026) — **à valider par le porteur** ; questions au PO **répondues le 08/12/2026** (11 tranchées par le PO, 3 points à valider par le porteur : Q1 intervalle modifiable, Q7 fiche pesée, Q14 démarrage)
+- **Statut** : étude PO validée par le porteur (07/12/2026) ; note technique tranchée et **découpage en tickets 084-a à 084-j validé par le porteur (08/12/2026)** par l'architecte (08/12/2026) — **à valider par le porteur** ; questions au PO **répondues le 08/12/2026** (11 tranchées par le PO, 3 points à valider par le porteur : Q1 intervalle modifiable, Q7 fiche pesée, Q14 démarrage)
 - **Taille** : M (métier) ; réalisation découpée en 10 tickets S/M (voir « Découpage »)
 - **Dépendances** : 083 (catalogue des sports), 109 à 112 (ADR 013, fusionnés)
 
@@ -204,7 +204,7 @@ Dans le cadre de l'ADR 013 (acceptée), qui laisse au 084 « la façon de stocke
 - **D8. Échéancier et rappels** : `scheduleFor(SWIMMING)` porte l'intervalle (30 min) et la fenêtre de début (45 min) ; l'arbitrage avec la préférence du profil attend la réponse du PO (Q1). Sans piste « boire en continu », les boissons de l'eau libre sont planifiées **comme des prises** (`IntakeScheduler`). `remindersDuringEffort = false` ⇒ aucune alarme ni notification de prise, aucune demande d'autorisation d'alarme exacte au démarrage.
 - **D9. Corpus figé** : `golden/engine-v7/` n'est **pas touché** (fichier ni empreinte) ; son test reçoit **une seule** exception nommée et justifiée : la clé `engineVersion` (attendu 7, obtenu `ENGINE_VERSION` = 8). Tout le reste doit rester identique : c'est la preuve que le vélo, la course et le trail ne changent pas. Un nouveau corpus `golden/engine-v8/` (natation comprise) est produit une fois au 084-c, avec sa propre empreinte.
 
-## Découpage en tickets (architecte, 08/12/2026) — à valider par le porteur
+## Découpage en tickets (architecte, 08/12/2026) — validé par le porteur le 08/12/2026
 Ordre de livraison ; chaque ticket est livrable seul, CI verte, sans montrer un sport incomplet (D6).
 
 | Ticket | Objet | Taille | Dépend de | CA du 084 |
