@@ -160,3 +160,6 @@ Vérification en ligne des références de l'étude. Elle **prime sur l'étude**
 | > 28 °C | 0,8 L/h |
 
 Avec le plafond de 400 mL/h, la boisson pendant reste ≤ 400 mL/h même en eau chaude : un déficit modéré est préféré au risque d'hyponatrémie (Hew-Butler 2015). La table est à faire relire par un diététicien du sport (Q12/R5).
+
+## Note technique (revue + QA du 111, 08/12/2026) — à trancher par l'architecte avant le 084
+`EngineParameters.sportRules` est enregistré avec chaque séance et `DEFAULT` contient une entrée par sport. Dès que `SWIMMING` existera, **toutes** les séances enregistrées (vélo compris) porteront cette clé et deviendront illisibles pour les versions 111 à 083 (rétrogradation, ou import d'un export plus récent) : `SerializationException`, sans plantage (cibles enregistrées utilisées, échéancier `DEFAULT`). Choisir entre une relecture tolérante des clés de sport inconnues et une limite acceptée et documentée. À traiter aussi : affichage d'une séance sans prise pendant (avertissement `CAPPED_AT_SOFT_CAP` alors que `capped = false`, étape `WATER_FLOOR` non nulle, `compositionTargets()` à 0).
