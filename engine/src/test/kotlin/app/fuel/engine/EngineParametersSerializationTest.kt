@@ -313,7 +313,8 @@ class EngineParametersSerializationTest {
         val futures = listOf(
             text.replace(""""RUNNING":{"duringEffort":"ALWAYS"""", """"RUNNING":{"duringEffort":"FUTURE_POLICY""""),
             text.replace(""""TRAIL":{"duringEffort":"ALWAYS"""", """"TRAIL":{"duringEffort":42"""),
-            text.replace(""""CYCLING":{""", """"CYCLING":{"sweatSource":"SNOW",""")
+            // Première occurrence = entrée CYCLING (seul le bloc `sportRules` a `sweatSource`).
+            text.replaceFirst(""""sweatSource":"AIR"""", """"sweatSource":"SNOW"""")
         )
         futures.forEach { future ->
             assertTrue(future != text)
