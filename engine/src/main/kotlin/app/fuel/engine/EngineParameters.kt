@@ -20,6 +20,10 @@ import kotlinx.serialization.Serializable
  * Bloc [cycling] : la valeur par défaut est [CyclingParameters.DEFAULT] (plafond selon la durée, ticket 097), et non
  * `CyclingParameters()`, dont les tables de plafond sont absentes pour qu'un bloc enregistré avant la version 7 se
  * relise avec son plafond fixe d'origine (voir [CyclingParameters.softCapByDurationHours]).
+ *
+ * Bloc [sportRules] (règles par sport, ADR 013 § 1, ticket 111) : vide au constructeur, donc pour un bloc enregistré
+ * avant le ticket 111 ; [DEFAULT] porte une entrée par sport ([SportRules.defaultFor]). Un sport absent du bloc a les
+ * règles communes ([rulesFor]).
  */
 @Serializable
 data class EngineParameters(
@@ -28,11 +32,45 @@ data class EngineParameters(
     val recovery: RecoveryParameters = RecoveryParameters(),
     val hydration: HydrationParameters = HydrationParameters(),
     val composition: CompositionParameters = CompositionParameters(),
-    val schedule: ScheduleParameters = ScheduleParameters()
+    val schedule: ScheduleParameters = ScheduleParameters(),
+    val sportRules: Map<Sport, SportRules> = emptyMap()
 ) {
+    init {
+        // Règles d'un sport cohérentes avec l'échéancier commun (ticket 111).
+        sportRules.values.forEach { rules ->
+            rules.intakeIntervalMinutes?.let {
+                require(it in schedule.minIntervalMinutes..schedule.maxIntervalMinutes) {
+                    "sport intake interval out of the schedule range"
+                }
+            }
+            val first = rules.noCarbFirstMinutes ?: schedule.noCarbFirstMinutes
+            val last = rules.noCarbLastMinutes ?: schedule.noCarbLastMinutes
+            require(first + last < schedule.maxDurationMinutes) { "sport no-carb windows longer than the max duration" }
+        }
+    }
+
+    /** Règles de [sport] : celles du bloc [sportRules], sinon les règles communes ([SportRules.COMMON]). */
+    fun rulesFor(sport: Sport): SportRules = sportRules[sport] ?: SportRules.COMMON
+
+    /**
+     * Paramètres effectifs de l'échéancier pour [sport] (ADR 013 § 2) : [schedule] avec les surcharges du sport
+     * (intervalle par défaut, fenêtres sans prise). Pour les règles communes, un objet **égal** à [schedule]. La piste
+     * « boire en continu » ([SportRules.continuousHydration]) n'a pas de champ dans [ScheduleParameters] (l'ajouter
+     * changerait le bloc `schedule` figé par le corpus v7) : les appelants la lisent dans [rulesFor] (112, 084).
+     */
+    fun scheduleFor(sport: Sport): ScheduleParameters {
+        val rules = rulesFor(sport)
+        return schedule.copy(
+            defaultIntervalMinutes = rules.intakeIntervalMinutes ?: schedule.defaultIntervalMinutes,
+            noCarbFirstMinutes = rules.noCarbFirstMinutes ?: schedule.noCarbFirstMinutes,
+            noCarbLastMinutes = rules.noCarbLastMinutes ?: schedule.noCarbLastMinutes
+        )
+    }
+
     companion object {
-        /** Paramètres par défaut de la version [ENGINE_VERSION]. */
-        val DEFAULT: EngineParameters = EngineParameters()
+        /** Paramètres par défaut de la version [ENGINE_VERSION], avec les règles de chaque sport. */
+        val DEFAULT: EngineParameters =
+            EngineParameters(sportRules = Sport.entries.associateWith(SportRules::defaultFor))
     }
 }
 

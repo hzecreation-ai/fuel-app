@@ -10,6 +10,7 @@ import app.fuel.engine.Sport
 import app.fuel.engine.StepId
 import app.fuel.engine.WarningCode
 import app.fuel.engine.composition.PlanEvaluation
+import app.fuel.engine.session.CarbMethod
 
 // Textes des codes du moteur avec leurs valeurs chiffrées, lues dans les paramètres du moteur (et non recopiées
 // dans les chaînes) : un garde-fou changé côté moteur est affiché tel quel. Les chaînes concernées portent des
@@ -74,7 +75,7 @@ fun SessionCalculation.cappedTextVariant(): CappedTextVariant {
         Sport.RUNNING, Sport.TRAIL -> true
     }
     if (onFoot) return CappedTextVariant.RUNNING
-    if (!request.usesPower) return CappedTextVariant.SHORT_EFFORT
+    if (carbMethod != CarbMethod.POWER) return CappedTextVariant.SHORT_EFFORT
     val cycling = parameters.cycling
     val hours = durationMinutes / MINUTES_PER_HOUR
     val untrainedCap = cycling.softCapAt(hours, trainedGut = false)

@@ -30,11 +30,14 @@ sealed interface CyclingIntensity {
  * @property trainedGut réglage « intestin entraîné » du profil (ticket 097) : le plafond doux est lu dans
  * `CyclingParameters.trainedGutSoftCapByDurationHours` (par défaut 60 g/h jusqu'à 1 h 15 puis montée linéaire
  * jusqu'à 120 g/h à 2 h 30) au lieu de `softCapByDurationHours`. Faux par défaut.
+ * @property sportSoftCapGramsPerHour plafond propre au sport (`SportRules`, ticket 111), en plus du plafond vélo (le
+ * plus bas des deux) ; `null` = aucun.
  */
 data class CyclingInput(
     val durationMinutes: Double,
     val ftpWatts: Double,
     val intensity: CyclingIntensity,
     val plannedWorkJoules: Double? = null,
-    val trainedGut: Boolean = false
+    val trainedGut: Boolean = false,
+    val sportSoftCapGramsPerHour: Double? = null
 )

@@ -80,8 +80,10 @@ data class HydrationResult(
  * 6. Totaux et perte de poids attendue = (S − eau) × durée / poids.
  *
  * Fonction pure : aucun accès réseau, disque ni horloge ; la météo est fournie par l'appelant (ADR 005).
+ *
+ * `internal` à `:engine` (ticket 111, ADR 013 § 3) : hors du moteur, le calcul d'une séance passe par `SessionEngine`.
  */
-class HydrationCalculator(private val parameters: HydrationParameters = EngineParameters.DEFAULT.hydration) {
+internal class HydrationCalculator(private val parameters: HydrationParameters = EngineParameters.DEFAULT.hydration) {
 
     fun calculate(input: HydrationInput): EngineResult<HydrationResult> {
         val errors = validate(input)
@@ -161,11 +163,14 @@ class HydrationCalculator(private val parameters: HydrationParameters = EnginePa
         )
         val floor = step(StepId.WATER_FLOOR, parameters.minWaterMlPerHour, StepUnit.MILLILITERS_PER_HOUR)
         val sweatLimit = parameters.maxReplacementFractionOfSweat * sweat
-        val ceiling =
-            step(StepId.WATER_CEILING, minOf(parameters.maxWaterMlPerHour, sweatLimit), StepUnit.MILLILITERS_PER_HOUR)
+        // Ticket 111 : plafond absolu, et plafond propre au sport s'il y en a un.
+        val maxWater =
+            input.sportMaxWaterMlPerHour?.let { minOf(parameters.maxWaterMlPerHour, it) }
+                ?: parameters.maxWaterMlPerHour
+        val ceiling = step(StepId.WATER_CEILING, minOf(maxWater, sweatLimit), StepUnit.MILLILITERS_PER_HOUR)
         val wanted = maxOf(needed, floor)
         if (wanted > ceiling) {
-            warnings += if (sweatLimit < parameters.maxWaterMlPerHour) {
+            warnings += if (sweatLimit < maxWater) {
                 WarningCode.WATER_LIMITED_BY_SWEAT_LOSS
             } else {
                 WarningCode.WATER_CAPPED_AT_MAX
