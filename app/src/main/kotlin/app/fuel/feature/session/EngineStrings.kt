@@ -214,7 +214,7 @@ fun InputError.textRes(): Int = when (this) {
     InputError.HYDRATION_RHYTHM_OUT_OF_RANGE -> R.string.engine_error_hydration_rhythm_out_of_range
 }
 
-// Conseils avant / après et avertissements de la séance (natation, ticket 084-c), affichés avec l'écran du 084-h.
+// Conseils avant / après et avertissements de la séance (natation, ticket 084-c), affichés au résultat (084-f).
 
 @StringRes
 fun BeforeAdvice.textRes(): Int = when (this) {

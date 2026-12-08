@@ -21,7 +21,7 @@ data class SportUi(
     val container: ContainerUi?,
     /**
      * Sport proposé dans les listes de choix (onboarding, profil, formulaire, filtre de l'historique). Champ
-     * **provisoire** du ticket 084-c (D6) : la natation est au catalogue mais masquée jusqu'au ticket 084-h.
+     * **provisoire** du ticket 084-c (D6) : la natation est au catalogue mais masquée jusqu'au ticket 084-j.
      */
     val offered: Boolean = true
 )
@@ -74,7 +74,7 @@ val Sport.ui: SportUi
 
         Sport.TRAIL -> SportUi(R.string.sport_trail, R.drawable.ic_sport_trail, HeadlineVerb.TRAIL, container?.ui)
 
-        // Masquée (084-c, D6) ; icône provisoire, la vraie arrive avec l'écran (084-h).
+        // Masquée (084-c, D6) ; icône provisoire, l'icône originale arrive au 084-j (maquette 084-a).
         Sport.SWIMMING -> SportUi(
             R.string.sport_swimming,
             R.drawable.ic_sport_other,

@@ -28,7 +28,7 @@
     <string name="sport_cycling">Vélo</string>
     <string name="sport_running">Course à pied</string>
     <string name="sport_trail">Trail</string>
-    <!-- Natation : au catalogue, masquée jusqu'au ticket 084-h (084-c, D6). -->
+    <!-- Natation : au catalogue, masquée jusqu'au ticket 084-j (084-c, D6). -->
     <string name="sport_swimming">Natation</string>
 
     <string name="profile_ftp_label">FTP (W)</string>

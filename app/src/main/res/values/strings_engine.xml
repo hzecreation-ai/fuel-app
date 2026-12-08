@@ -160,7 +160,7 @@
     <string name="engine_error_intake_time_out_of_range">L\'heure de la prise doit se situer pendant la séance.</string>
     <string name="engine_error_too_many_intakes" formatted="true">Trop de prises dans l\'échéancier (au plus %1$s).</string>
     <string name="engine_error_item_id_conflict">Ce produit figure déjà dans l\'échéancier avec d\'autres valeurs.</string>
-    <!-- Conseils avant / après une séance (natation, ticket 084-c), affichés avec l'écran de la natation (084-h). -->
+    <!-- Conseils avant / après une séance (natation, ticket 084-c), affichés avec l'écran du résultat de la natation (084-f). -->
     <string name="engine_advice_before_carb_meal">Avant : un repas ou une collation riche en glucides 2 à 3 h avant.</string>
     <string name="engine_advice_before_water_glass">Avant : un grand verre d\'eau au moins 2 h avant.</string>
     <string name="engine_advice_before_carb_snack" formatted="true">Avant : une collation de %1$s à %2$s g de glucides dans les %3$s min avant.</string>
