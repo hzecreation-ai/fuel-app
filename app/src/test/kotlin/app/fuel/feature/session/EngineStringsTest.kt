@@ -6,9 +6,15 @@ import app.fuel.engine.CalcStep
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.InputError
 import app.fuel.engine.ScheduleParameters
+import app.fuel.engine.Sport
+import app.fuel.engine.SportRules
 import app.fuel.engine.StepId
 import app.fuel.engine.StepUnit
 import app.fuel.engine.WarningCode
+import app.fuel.engine.session.AdviceWarning
+import app.fuel.engine.session.AfterAdvice
+import app.fuel.engine.session.BeforeAdvice
+import app.fuel.engine.session.CarbSnackAdvice
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -39,6 +45,24 @@ class EngineStringsTest {
         checkTexts("WarningCode", WarningCode.entries.map { it.name to it.text(resources) })
         checkTexts("AssumptionCode", AssumptionCode.entries.map { it.name to it.text(resources) })
         checkTexts("InputError", InputError.entries.map { it.name to it.text(resources) })
+    }
+
+    /** Ticket 084-c : conseils avant / après de la natation, chiffres lus dans le résultat et les règles du sport. */
+    @Test
+    fun `advice texts are complete and read their numbers from the engine`() {
+        val rules = SportRules.defaultFor(Sport.SWIMMING)
+        val snack = CarbSnackAdvice(30.0, 60.0, 60.0)
+        checkTexts("BeforeAdvice", BeforeAdvice.entries.map { it.name to it.text(resources, snack) })
+        checkTexts("AfterAdvice", AfterAdvice.entries.map { it.name to it.text(resources) })
+        checkTexts("AdviceWarning", AdviceWarning.entries.map { it.name to it.text(resources, rules) })
+        assertEquals(
+            "Avant : une collation de 30 à 60 g de glucides dans les 60 min avant.",
+            BeforeAdvice.CARB_SNACK.text(resources, snack)
+        )
+        assertEquals(
+            "Au-delà de 2 h sans ravitaillement, prévois un accompagnateur.",
+            AdviceWarning.ESCORT_WITHOUT_FEED_SUPPORT.text(resources, rules)
+        )
     }
 
     @Test

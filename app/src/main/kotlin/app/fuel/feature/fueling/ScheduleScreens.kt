@@ -514,18 +514,21 @@ private fun HydrationSection(
                 ),
                 style = MaterialTheme.typography.bodyMedium
             )
-            val milestone = sport.ui.container.scheduleDone
-            track.containers.forEach { container ->
-                Text(
-                    stringResource(
-                        milestone,
-                        container.number,
-                        SessionFormat.number(container.volumeMl),
-                        ScheduleFormat.relative(container.finishAtMinutes),
-                        ScheduleFormat.clock(startAtMs, container.finishAtMinutes)
-                    ),
-                    style = MaterialTheme.typography.bodyMedium
-                )
+            // Sport sans contenant (natation, 084-c) : aucune ligne de contenant fini.
+            val milestone = sport.ui.container?.scheduleDone
+            if (milestone != null) {
+                track.containers.forEach { container ->
+                    Text(
+                        stringResource(
+                            milestone,
+                            container.number,
+                            SessionFormat.number(container.volumeMl),
+                            ScheduleFormat.relative(container.finishAtMinutes),
+                            ScheduleFormat.clock(startAtMs, container.finishAtMinutes)
+                        ),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
             }
             Text(
                 stringResource(R.string.schedule_hydration_thirst),

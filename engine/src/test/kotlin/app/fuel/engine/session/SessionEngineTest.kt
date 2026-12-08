@@ -469,12 +469,13 @@ class SessionEngineTest {
                 result.hydration,
                 CarbMethod.PERCEIVED,
                 SportRules.COMMON,
-                IntakesDuringEffort.Allowed
+                IntakesDuringEffort.Allowed,
+                SessionAdvice.NONE
             )
         )
     }
 
-    /** Ticket 111 (CA14) : seule source de la règle « méthode puissance ». 3 sports × 4 formes d'intensité. */
+    /** Ticket 111 (CA14) : seule source de la règle « méthode puissance ». Chaque sport × 4 formes d'intensité. */
     @Test
     fun `the carb method is power only for a sport with power and a power intensity`() {
         val intensities = listOf(
@@ -486,13 +487,16 @@ class SessionEngineTest {
         val expected = mapOf(
             Sport.CYCLING to listOf(CarbMethod.POWER, CarbMethod.POWER, CarbMethod.PERCEIVED, CarbMethod.PERCEIVED),
             Sport.RUNNING to List(4) { CarbMethod.PERCEIVED },
-            Sport.TRAIL to List(4) { CarbMethod.PERCEIVED }
+            Sport.TRAIL to List(4) { CarbMethod.PERCEIVED },
+            Sport.SWIMMING to List(4) { CarbMethod.PERCEIVED }
         )
         for (sport in Sport.entries) {
             val methods = intensities.map { engine.carbMethod(SessionInput(sport, it, 90.0)) }
             assertEquals(expected.getValue(sport), methods, "$sport")
             for (intensity in intensities) {
-                val input = SessionInput(sport, intensity, 90.0)
+                // Natation (084-c) : une variante d'eau est exigée.
+                val water = sport.waterVenues.firstOrNull()?.let { WaterConditions(it) }
+                val input = SessionInput(sport, intensity, 90.0, water = water)
                 assertEquals(engine.carbMethod(input), success(input).carbMethod, "$sport $intensity")
             }
         }

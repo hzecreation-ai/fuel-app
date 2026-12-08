@@ -134,13 +134,19 @@ internal class HydrationCalculator(private val parameters: HydrationParameters =
         val saltiness = input.sweatSaltiness
             ?: parameters.defaultSweatSaltiness.also { assumptions += AssumptionCode.DEFAULT_SWEAT_SALTINESS }
         val bodyMass = input.bodyMassKg ?: parameters.referenceBodyMassKg
-        assumptions +=
-            if (input.bodyMassKg == null) AssumptionCode.REFERENCE_BODY_MASS else AssumptionCode.BODY_MASS_USED
+        assumptions += when {
+            input.bodyMassKg == null -> AssumptionCode.REFERENCE_BODY_MASS
+
+            // Ticket 084-c : dans l'eau, le poids ne sert qu'à la perte tolérée et à la perte de poids attendue.
+            inAir -> AssumptionCode.BODY_MASS_USED
+
+            else -> AssumptionCode.BODY_MASS_USED_IN_WATER
+        }
 
         val rawSweat = if (inAir) {
             airSweatRate(input, AirSweat(temperature, humidity, profile, bodyMass), warnings, ::step)
         } else {
-            waterSweatRate(input, bodyMass, ::step)
+            waterSweatRate(input, bodyMass, warnings, ::step)
         }
         if (rawSweat > parameters.maxSweatRateMlPerHour) warnings += WarningCode.SWEAT_LOSS_CAPPED
         val sweat = step(
@@ -370,14 +376,17 @@ internal class HydrationCalculator(private val parameters: HydrationParameters =
      * l'eau (sans température saisie : valeur par défaut, combinaison sans effet) ; combinaison à partir de
      * `wetsuitFromCelsius` : au moins `wetsuitMinSweatRateMlPerHour`. Ni air, ni profil, ni intensité, ni poids ; le
      * poids retenu est affiché (étape `BODY_MASS`) car il sert au déficit toléré et à la perte de poids attendue.
+     * Avertissement « eau chaude » (`WARM_WATER`, ticket 084-c, Q11) selon les seuils de `waterSweat`.
      */
     private fun waterSweatRate(
         input: HydrationInput,
         bodyMass: Double,
+        warnings: MutableList<WarningCode>,
         step: (StepId, Double, StepUnit) -> Double
     ): Double {
         val table = parameters.waterSweat
         val temperature = input.waterTemperatureCelsius?.let { step(StepId.WATER_TEMPERATURE, it, StepUnit.CELSIUS) }
+        if (table.isWarm(temperature, input.wetsuit)) warnings += WarningCode.WARM_WATER
         val line = step(
             StepId.WATER_SWEAT_RATE,
             temperature?.let(table::bandRateAt) ?: table.withoutTemperatureMlPerHour,

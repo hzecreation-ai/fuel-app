@@ -30,6 +30,7 @@ import app.fuel.domain.TrainedGutFacts
 import app.fuel.engine.Sport
 import app.fuel.engine.SweatProfile
 import app.fuel.feature.session.SessionFormat
+import app.fuel.ui.OFFERED_SPORTS
 import app.fuel.ui.components.ChoiceGroup
 import app.fuel.ui.components.ChoiceGroupVariant
 import app.fuel.ui.components.ChoiceOption
@@ -45,8 +46,8 @@ import app.fuel.ui.theme.LocalFuelPalette
 // conservée), FTP et poids en `FuelNumberField` (erreur sous le champ : contour + icône + phrase). Cibles ≥ 48 dp
 // (56 pour les tuiles à icône et les cases à cocher).
 
-/** Sports proposés (onboarding, profil, saisie) : tout le catalogue, dans son ordre (ticket 083). */
-val SPORTS: List<Sport> = Sport.entries
+/** Sports proposés (onboarding, profil, saisie) : le catalogue dans son ordre (ticket 083), sauf les sports masqués (084-c). */
+val SPORTS: List<Sport> = OFFERED_SPORTS
 
 /**
  * Sport principal en grandes tuiles (ticket 077, §3.1) : `ChoiceGroup` à icône, choix en couleur d'action pleine

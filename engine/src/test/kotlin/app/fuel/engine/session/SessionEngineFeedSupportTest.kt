@@ -13,24 +13,24 @@ import org.junit.jupiter.api.Test
  * Ravitaillement déclaré (ticket 084-b, CA4) : `WITH_FEED_SUPPORT` + `feedSupport` ⇒ décision selon la durée minimale
  * (prises seulement **strictement** au-delà, décision PO du 08/12/2026, Q3) ; sans ravitaillement ⇒
  * `None(NO_FEED_SUPPORT)`, la politique du sport primant sur la durée. Règles non communes construites dans le test
- * (sport actuel + `SportRules`, comme au 111).
+ * (`Sport.SWIMMING`, seul sport d'eau depuis le ticket 084-c, + `SportRules` du test, comme au 111).
  */
 class SessionEngineFeedSupportTest {
     private val swimLike =
         SportRules(duringEffort = DuringEffortPolicy.WITH_FEED_SUPPORT, minDurationForIntakesMinutes = 90.0)
 
     private fun session(minutes: Double, feedSupport: Boolean) = SessionInput(
-        Sport.RUNNING,
+        Sport.SWIMMING,
         SessionIntensity.Perceived.Rpe(6),
         minutes,
         water = WaterConditions(WaterVenue.OPEN_WATER),
         feedSupport = feedSupport
     )
 
-    private fun success(input: SessionInput, rules: SportRules? = null): SessionResult {
-        val parameters = rules?.let {
-            EngineParameters.DEFAULT.copy(sportRules = EngineParameters.DEFAULT.sportRules + (input.sport to it))
-        } ?: EngineParameters.DEFAULT
+    /** Calcul avec [rules] pour le sport de [input] (règles communes par défaut, pas celles de la natation). */
+    private fun success(input: SessionInput, rules: SportRules = SportRules.COMMON): SessionResult {
+        val parameters =
+            EngineParameters.DEFAULT.copy(sportRules = EngineParameters.DEFAULT.sportRules + (input.sport to rules))
         val result = SessionEngine(parameters).calculate(input)
         check(result is EngineResult.Success) { "attendu un succès, obtenu $result" }
         return result.value

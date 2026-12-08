@@ -85,8 +85,9 @@ class ScheduleBySportTest {
     }
 
     @Test
-    fun `every sport of the catalogue keeps the common schedule`() {
-        Sport.entries.forEach { sport ->
+    fun `every land sport of the catalogue keeps the common schedule`() {
+        // La natation (ticket 084-c) a son échéancier : son écran arrive au 084-g.
+        Sport.entries.filter { it.waterVenues.isEmpty() }.forEach { sport ->
             val state = ready(session(sport))
             // Règles communes (CA8) : mêmes horaires, mêmes bornes 5–120 min, réglages effectifs = bloc `schedule`.
             assertEquals(sport.name, listOf(20.0, 40.0, 80.0, 100.0), state.schedule!!.intakes.map { it.atMinutes })

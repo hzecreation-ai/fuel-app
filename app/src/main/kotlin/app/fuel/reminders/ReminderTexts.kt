@@ -11,15 +11,16 @@ import app.fuel.ui.ui
  * Mots des rappels (ressources), séparés de la logique pour la tester en JVM.
  *
  * @property drink suffixe d'une prise quand un plan de boisson est actif (« boire »).
- * @property containerToFinish « Bidon %1$d à finir » ou « Flasque %1$d à finir » selon le sport.
+ * @property containerToFinish « Bidon %1$d à finir » ou « Flasque %1$d à finir » selon le sport ; `null` pour un
+ *   sport sans contenant (natation, ticket 084-c) : le rappel ne nomme pas de contenant.
  * @property sips rappel « gorgées » : « Boire ~%1$s mL (2 à 4 gorgées) ».
  */
-data class ReminderWording(val drink: String, val containerToFinish: String, val sips: String) {
+data class ReminderWording(val drink: String, val containerToFinish: String?, val sips: String) {
     companion object {
         /** Contenant du sport ([Sport.container]) : bidons au vélo, flasques à pied (ticket 028). */
         fun of(resources: Resources, sport: Sport): ReminderWording = ReminderWording(
             drink = resources.getString(R.string.reminder_text_drink),
-            containerToFinish = resources.getString(sport.ui.container.reminderToFinish),
+            containerToFinish = sport.ui.container?.let { resources.getString(it.reminderToFinish) },
             sips = resources.getString(R.string.reminder_text_sips)
         )
     }
@@ -35,7 +36,7 @@ object ReminderTexts {
     private const val ELLIPSIS = "…"
 
     fun text(reminder: PlannedReminder, wording: ReminderWording): String {
-        val container = reminder.container?.let { wording.containerToFinish.format(it.number) }
+        val container = reminder.container?.let { c -> wording.containerToFinish?.format(c.number) }
         val intake = reminder.intake
         val sipMl = reminder.sipMl
         val text = when {

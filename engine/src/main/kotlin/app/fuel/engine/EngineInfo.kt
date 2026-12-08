@@ -52,5 +52,14 @@ package app.fuel.engine
  *   calibration et VI par défaut inchangés ; course, trail et vélo sans capteur inchangés. Un bloc `cycling`
  *   enregistré en version 6 ou avant n'a pas ces tables : relu, il garde son plafond fixe de 120 g/h (tables `null`
  *   à la construction, seul [EngineParameters.DEFAULT] les porte).
+ * - 8 : règles de la natation (ticket 084-c ; ADR 013 § 1 ; réponses du PO et décisions du porteur du 08/12/2026) —
+ *   premier sport à règles non communes : `Sport.SWIMMING` (piscine, eau libre) et son entrée dans `sportRules`
+ *   (prises seulement avec un ravitaillement déclaré et au-delà de 90 min, plafond 60 g/h et 90 g/h « intestin
+ *   entraîné » au-delà de 150 min, prises toutes les 30 min modifiables de 20 à 45 min, rien avant 45 min, eau plate et
+ *   sel dans la même fenêtre, sudation d'après l'eau, eau ≤ 400 mL/h, conseils avant / après, message
+ *   « accompagnateur ») ; nouveaux champs sérialisés de `SportRules` (valeurs communes `null` : aucun effet) et seuils
+ *   « eau chaude » de `hydration.waterSweat` (lus seulement dans l'eau) ; contrôles liés au catalogue (conditions d'eau,
+ *   variante, ravitaillement). Vélo, course et trail **inchangés** (corpus figé v7 vert, seule la version rendue passe
+ *   de 7 à 8) ; paramètres enregistrés des versions 1 à 7 relus et recalculés à l'identique.
  */
-const val ENGINE_VERSION: Int = 7
+const val ENGINE_VERSION: Int = 8

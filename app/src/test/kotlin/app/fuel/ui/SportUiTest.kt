@@ -14,7 +14,9 @@ class SportUiTest {
             listOf(
                 Triple(R.string.sport_cycling, R.drawable.ic_sport_cycling, HeadlineVerb.RIDE),
                 Triple(R.string.sport_running, R.drawable.ic_sport_running, HeadlineVerb.RUN),
-                Triple(R.string.sport_trail, R.drawable.ic_sport_trail, HeadlineVerb.TRAIL)
+                Triple(R.string.sport_trail, R.drawable.ic_sport_trail, HeadlineVerb.TRAIL),
+                // Natation (ticket 084-c) : icône provisoire, verbe « tu nages ».
+                Triple(R.string.sport_swimming, R.drawable.ic_sport_other, HeadlineVerb.SWIM)
             ),
             Sport.entries.map { Triple(it.labelRes(), it.iconRes(), HeadlineVerb.of(it)) }
         )
@@ -28,7 +30,7 @@ class SportUiTest {
     }
 
     @Test
-    fun `bottles on the bike, flasks on foot`() {
+    fun `bottles on the bike, flasks on foot, nothing in the water`() {
         val bottle = ContainerUi(
             reminderToFinish = R.string.reminder_text_bottle_to_finish,
             scheduleDone = R.string.schedule_hydration_bottle_done,
@@ -47,13 +49,16 @@ class SportUiTest {
         )
 
         assertEquals(
-            mapOf(Sport.CYCLING to bottle, Sport.RUNNING to flask, Sport.TRAIL to flask),
+            mapOf(Sport.CYCLING to bottle, Sport.RUNNING to flask, Sport.TRAIL to flask, Sport.SWIMMING to null),
             Sport.entries.associateWith { it.ui.container }
         )
     }
 
+    /** Ticket 084-c (CA9, D6) : la natation est au catalogue mais aucune liste de choix ne la propose. */
     @Test
-    fun `sports offered by onboarding and profile are the whole catalogue, in order`() {
+    fun `sports offered by the choice lists are the catalogue without the hidden sports, in order`() {
         assertEquals(listOf(Sport.CYCLING, Sport.RUNNING, Sport.TRAIL), SPORTS)
+        assertEquals(SPORTS, OFFERED_SPORTS)
+        assertEquals(listOf(Sport.SWIMMING), Sport.entries.filter { !it.ui.offered })
     }
 }

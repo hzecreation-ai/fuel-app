@@ -40,13 +40,17 @@ data class EngineParameters(
     val sportRules: Map<Sport, SportRules> = emptyMap()
 ) {
     init {
-        // Règles d'un sport cohérentes avec l'échéancier commun (ticket 111).
+        // Règles d'un sport cohérentes avec l'échéancier commun (tickets 111 et 084-c) : bornes du sport dans celles de
+        // `schedule`, intervalle du sport (ou commun) dans les bornes effectives, fenêtres plus courtes que la durée max.
         sportRules.values.forEach { rules ->
-            rules.intakeIntervalMinutes?.let {
-                require(it in schedule.minIntervalMinutes..schedule.maxIntervalMinutes) {
-                    "sport intake interval out of the schedule range"
-                }
+            val minInterval = rules.minIntakeIntervalMinutes ?: schedule.minIntervalMinutes
+            val maxInterval = rules.maxIntakeIntervalMinutes ?: schedule.maxIntervalMinutes
+            require(minInterval >= schedule.minIntervalMinutes && maxInterval <= schedule.maxIntervalMinutes) {
+                "sport interval range out of the schedule range"
             }
+            require(minInterval <= maxInterval) { "invalid sport interval range" }
+            val interval = rules.intakeIntervalMinutes ?: schedule.defaultIntervalMinutes
+            require(interval in minInterval..maxInterval) { "sport intake interval out of the schedule range" }
             val first = rules.noCarbFirstMinutes ?: schedule.noCarbFirstMinutes
             val last = rules.noCarbLastMinutes ?: schedule.noCarbLastMinutes
             require(first + last < schedule.maxDurationMinutes) { "sport no-carb windows longer than the max duration" }
@@ -58,18 +62,30 @@ data class EngineParameters(
 
     /**
      * Paramètres effectifs de l'échéancier pour [sport] (ADR 013 § 2) : [schedule] avec les surcharges du sport
-     * (intervalle par défaut, fenêtres sans prise). Pour les règles communes, un objet **égal** à [schedule]. La piste
-     * « boire en continu » ([SportRules.continuousHydration]) n'a pas de champ dans [ScheduleParameters] (l'ajouter
-     * changerait le bloc `schedule` figé par le corpus v7) : les appelants la lisent dans [rulesFor] (112, 084).
+     * (intervalle par défaut et ses bornes, fenêtres sans prise). Sans piste « boire en continu »
+     * ([SportRules.continuousHydration] faux, ticket 084-c), les fenêtres valent aussi pour l'eau plate et le sel
+     * ([ScheduleParameters.windowsApplyToAllIntakes]). Pour les règles communes, un objet **égal** à [schedule].
      */
     fun scheduleFor(sport: Sport): ScheduleParameters {
         val rules = rulesFor(sport)
         return schedule.copy(
             defaultIntervalMinutes = rules.intakeIntervalMinutes ?: schedule.defaultIntervalMinutes,
+            minIntervalMinutes = rules.minIntakeIntervalMinutes ?: schedule.minIntervalMinutes,
+            maxIntervalMinutes = rules.maxIntakeIntervalMinutes ?: schedule.maxIntervalMinutes,
             noCarbFirstMinutes = rules.noCarbFirstMinutes ?: schedule.noCarbFirstMinutes,
-            noCarbLastMinutes = rules.noCarbLastMinutes ?: schedule.noCarbLastMinutes
+            noCarbLastMinutes = rules.noCarbLastMinutes ?: schedule.noCarbLastMinutes,
+            windowsApplyToAllIntakes = schedule.windowsApplyToAllIntakes || !rules.continuousHydration
         )
     }
+
+    /**
+     * Intervalle par défaut des prises d'une séance de [sport] (ticket 084-c ; décision PO du 08/12/2026, Q1) :
+     * l'intervalle du sport ([SportRules.intakeIntervalMinutes]) **prime** sur la préférence du profil
+     * ([profilePreferenceMinutes]) ; sans intervalle du sport, la préférence, sinon l'intervalle commun. Le sportif peut
+     * ensuite le changer dans les bornes de [scheduleFor]. Premier lecteur dans l'appli : le plan d'eau libre (084-g).
+     */
+    fun intervalFor(sport: Sport, profilePreferenceMinutes: Double?): Double =
+        rulesFor(sport).intakeIntervalMinutes ?: profilePreferenceMinutes ?: schedule.defaultIntervalMinutes
 
     companion object {
         /** Paramètres par défaut de la version [ENGINE_VERSION], avec les règles de chaque sport. */

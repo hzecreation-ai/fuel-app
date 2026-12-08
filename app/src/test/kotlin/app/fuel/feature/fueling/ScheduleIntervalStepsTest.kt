@@ -26,7 +26,11 @@ class ScheduleIntervalStepsTest {
         val custom = EngineParameters.DEFAULT.copy(
             schedule = EngineParameters.DEFAULT.schedule.copy(minIntervalMinutes = 7.5, maxIntervalMinutes = 60.5)
         )
-        Sport.entries.forEach { assertEquals(8..60, IntervalSteps.bounds(custom.scheduleFor(it))) }
+        Sport.entries.filter { it.waterVenues.isEmpty() }.forEach {
+            assertEquals(8..60, IntervalSteps.bounds(custom.scheduleFor(it)))
+        }
+        // Natation (ticket 084-c) : ses bornes 20–45 min, comprises dans les bornes communes.
+        assertEquals(20..45, IntervalSteps.bounds(custom.scheduleFor(Sport.SWIMMING)))
     }
 
     @Test

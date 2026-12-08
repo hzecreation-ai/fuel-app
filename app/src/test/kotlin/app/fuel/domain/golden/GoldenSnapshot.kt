@@ -11,6 +11,7 @@ import app.fuel.engine.CalcStep
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.EngineResult
 import app.fuel.engine.ScheduleParameters
+import app.fuel.engine.Sport
 import app.fuel.engine.composition.CompositionTargets
 import app.fuel.engine.composition.PlanComposer
 import app.fuel.engine.composition.PlanLine
@@ -21,6 +22,8 @@ import app.fuel.engine.schedule.IntakeSchedule
 import app.fuel.engine.schedule.IntakeScheduler
 import app.fuel.engine.schedule.PlannedReminder
 import app.fuel.engine.schedule.ReminderPlanner
+import app.fuel.engine.session.IntakesDuringEffort
+import app.fuel.engine.session.SessionAdvice
 import app.fuel.feature.fueling.SessionTargets
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -76,7 +79,7 @@ object GoldenSnapshot {
                     if (case.composition) {
                         put(
                             "plan",
-                            plan(parameters, schedule, targets.targets, entity.durationMin.toDouble())
+                            plan(case, parameters, schedule, targets.targets, entity.durationMin.toDouble())
                         )
                     }
                 }
@@ -104,6 +107,10 @@ object GoldenSnapshot {
     private fun JsonObjectBuilder.calculation(c: SessionCalculation) {
         put("durationMinutes", c.durationMinutes)
         put("engineVersion", c.engineVersion)
+        // Ajouts du corpus v8 (ticket 084-c), écrits seulement hors de leur valeur commune : une séance à terre (vélo,
+        // course, trail, prises toujours permises, aucun conseil, sudation dans l'air) garde exactement les clés du v7.
+        (c.intakesDuring as? IntakesDuringEffort.None)?.let { put("intakesDuring", it.reason.name) }
+        if (c.advice != SessionAdvice.NONE) put("advice", advice(c.advice))
         val carbs = c.carbs
         putJsonObject("carbs") {
             put("targetGramsPerHour", carbs.values.targetGramsPerHour)
@@ -131,6 +138,12 @@ object GoldenSnapshot {
                 put("bodyMassKg", k.bodyMassKg)
                 put("bodyMassEntered", k.bodyMassEntered)
                 put("durationHours", k.durationHours)
+                k.water?.let { water ->
+                    putJsonObject("water") {
+                        put("temperatureCelsius", water.temperatureCelsius)
+                        put("wetsuit", water.wetsuit)
+                    }
+                }
             }
             putSteps(hydration.steps)
             putCodes("warnings", hydration.warnings)
@@ -164,6 +177,7 @@ object GoldenSnapshot {
 
     /** Composition (`FuelingViewModel`) puis échéancier et rappels (`ScheduleViewModel`, `LiveReminders`). */
     private fun plan(
+        case: GoldenCase,
         parameters: EngineParameters,
         schedule: ScheduleParameters,
         targets: CompositionTargets,
@@ -175,7 +189,11 @@ object GoldenSnapshot {
             is EngineResult.Invalid -> return buildJsonObject { putCodes("errors", result.errors) }
             is EngineResult.Success -> result.value
         }
-        val track = HydrationRhythm(schedule).plan(proposal.lines, durationMinutes)
+        // Sans boisson en continu (natation, ticket 084-c) : pas de piste de boisson ; boissons et sel sont des prises
+        // de l'échéancier, aux créneaux des glucides (`windowsApplyToAllIntakes`). À terre : comme au v7.
+        val sport = case.request.sport
+        val continuous = parameters.rulesFor(sport).continuousHydration
+        val track = if (continuous) HydrationRhythm(schedule).plan(proposal.lines, durationMinutes) else null
         val hydration = (track as? EngineResult.Success)?.value
         return buildJsonObject {
             putLines("lines", proposal.lines)
@@ -212,19 +230,48 @@ object GoldenSnapshot {
             putCodes("assumptions", e.assumptions)
             put("carbsSoftCapGramsPerHour", e.carbsSoftCapGramsPerHour)
             when (track) {
+                null -> put("hydration", JsonNull)
                 is EngineResult.Invalid -> putJsonObject("hydration") { putCodes("errors", track.errors) }
                 is EngineResult.Success -> put("hydration", hydrationTrack(track.value))
             }
-            val solids = proposal.lines.filter { !it.item.isDrink }
+            val solids = if (continuous) proposal.lines.filter { !it.item.isDrink } else proposal.lines
             putJsonArray("intakes") {
                 for (interval in INTERVALS) {
                     val result = IntakeScheduler(
                         schedule
-                    ).schedule(solids, durationMinutes, GoldenProducts.NAMES, interval)
+                    ).schedule(solids, durationMinutes, GoldenProducts.NAMES, intervalOf(parameters, sport, interval))
                     add(intakes(interval, result, hydration))
                 }
             }
         }
+    }
+
+    /**
+     * Intervalle passé à l'échéancier pour la préférence [preference] du profil (ticket 084-c) : celui du sport s'il en
+     * a un (natation, 30 min, prioritaire sur la préférence), sinon la préférence telle quelle (`null` : défaut des
+     * paramètres), exactement comme au v7.
+     */
+    private fun intervalOf(parameters: EngineParameters, sport: Sport, preference: Double?): Double? =
+        if (parameters.rulesFor(sport).intakeIntervalMinutes !=
+            null
+        ) {
+            parameters.intervalFor(sport, preference)
+        } else {
+            preference
+        }
+
+    /** Conseils avant / après (ticket 084-c) : codes, collation `[min g, max g, fenêtre min]`, avertissements. */
+    private fun advice(a: SessionAdvice): JsonObject = buildJsonObject {
+        putCodes("before", a.before)
+        a.snack?.let { s ->
+            putJsonArray("snack") {
+                add(s.minCarbGrams)
+                add(s.maxCarbGrams)
+                add(s.withinMinutesBefore)
+            }
+        }
+        putCodes("after", a.after)
+        putCodes("warnings", a.warnings)
     }
 
     private fun hydrationTrack(t: HydrationTrack): JsonObject = buildJsonObject {

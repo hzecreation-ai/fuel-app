@@ -42,6 +42,13 @@ data class WaterSweatBand(
  * valeur entre la ligne de la température et 500 mL/h (donc 500 de 22 à 28 °C, 800 au-delà).
  * @property minTemperatureCelsius / [maxTemperatureCelsius] températures de l'eau acceptées. Défaut 0 à 40 °C
  * (garde-fou de saisie [CHOIX PROJET], Q12).
+ * @property warmWaterAboveCelsius avertissement « eau chaude » (`WarningCode.WARM_WATER`, ticket 084-c ; décision PO du
+ * 08/12/2026, Q11) quand l'eau dépasse **strictement** cette température. Défaut 28 °C [CHOIX PROJET] (sudation
+ * mesurée 0,76 L/h à 27 °C et 1,25 L/h à 32 °C sur 5 km ; World Aquatics : 31 °C maximum en compétition d'eau libre).
+ * @property wetsuitWarmWaterAboveCelsius même avertissement avec la combinaison quand l'eau dépasse **strictement**
+ * cette température. Défaut 24 °C [CHOIX PROJET] (World Triathlon : combinaison interdite aux groupes d'âge à partir de
+ * 22 °C jusqu'à 1 500 m, de 24,6 °C au-delà). Sans température saisie, jamais d'avertissement (on ne déduit pas une
+ * eau chaude d'une combinaison).
  */
 @Serializable
 data class WaterSweatParameters(
@@ -50,7 +57,9 @@ data class WaterSweatParameters(
     val wetsuitFromCelsius: Double = 22.0,
     val wetsuitMinSweatRateMlPerHour: Double = 500.0,
     val minTemperatureCelsius: Double = 0.0,
-    val maxTemperatureCelsius: Double = 40.0
+    val maxTemperatureCelsius: Double = 40.0,
+    val warmWaterAboveCelsius: Double = 28.0,
+    val wetsuitWarmWaterAboveCelsius: Double = 24.0
 ) {
     init {
         require(bands.isNotEmpty()) { "water sweat bands must not be empty" }
@@ -69,9 +78,20 @@ data class WaterSweatParameters(
         }
         require(
             wetsuitFromCelsius.isFinite() && minTemperatureCelsius.isFinite() && maxTemperatureCelsius.isFinite() &&
+                warmWaterAboveCelsius.isFinite() && wetsuitWarmWaterAboveCelsius.isFinite() &&
                 maxTemperatureCelsius > minTemperatureCelsius
         ) { "invalid water temperature range" }
     }
+
+    /**
+     * Eau « chaude » (ticket 084-c, Q11) : au-delà de [warmWaterAboveCelsius], ou de [wetsuitWarmWaterAboveCelsius]
+     * avec la combinaison. Sans température saisie : faux.
+     */
+    fun isWarm(temperatureCelsius: Double?, wetsuit: Boolean): Boolean = temperatureCelsius != null &&
+        (
+            temperatureCelsius > warmWaterAboveCelsius ||
+                (wetsuit && temperatureCelsius > wetsuitWarmWaterAboveCelsius)
+            )
 
     /** Perte sudorale du palier de [temperatureCelsius] (sans la combinaison). */
     fun bandRateAt(temperatureCelsius: Double): Double =

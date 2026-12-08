@@ -16,8 +16,9 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 /*
- * Corpus figé du calcul de séance, moteur v7 (ticket 109, ADR 013 § 3). Format du fichier `cases.jsonl` : une ligne
- * JSON par cas, voir `app/src/test/resources/golden/engine-v7/README.md`. Le fichier est la **référence** : le test de
+ * Corpus figés du calcul de séance : moteur v7 (ticket 109, ADR 013 § 3) et moteur v8 (ticket 084-c, natation : les
+ * cas v7 recalculés en v8, plus les familles `swim-*`). Format du fichier `cases.jsonl` : une ligne JSON par cas, voir
+ * `app/src/test/resources/golden/engine-v7/README.md` (et `engine-v8/README.md` pour les ajouts). Le fichier est la **référence** : le test de
  * comparaison ne relit que lui (il ne refait jamais la liste des cas), et il n'est jamais régénéré sans décision
  * écrite.
  */
@@ -35,6 +36,15 @@ object GoldenFamilies {
     const val INVALID = "invalid"
     const val RANDOM = "random"
 
+    // Natation (ticket 084-c), corpus v8 seulement.
+    const val SWIM_DURATIONS = "swim-durations"
+    const val SWIM_WATER = "swim-water"
+    const val SWIM_INTENSITY = "swim-intensity"
+    const val SWIM_PROFILES = "swim-profiles"
+    const val SWIM_REFERENCE = "swim-reference"
+    const val SWIM_INVALID = "swim-invalid"
+    const val SWIM_RANDOM = "swim-random"
+
     /** Paramètres enregistrés de la version [version] du moteur. */
     fun params(version: Int) = "params-v$version"
 
@@ -49,6 +59,17 @@ object GoldenFamilies {
         REFERENCE,
         INVALID
     ) + GoldenParameters.VERSIONS.map(::params) + RANDOM
+
+    /** Familles du corpus v8 : celles du v7, puis la natation (ticket 084-c). */
+    val ALL_V8: List<String> = ALL + listOf(
+        SWIM_DURATIONS,
+        SWIM_WATER,
+        SWIM_INTENSITY,
+        SWIM_PROFILES,
+        SWIM_REFERENCE,
+        SWIM_INVALID,
+        SWIM_RANDOM
+    )
 }
 
 /**
@@ -94,7 +115,8 @@ object GoldenParameters {
     val VERSIONS: List<Int> = (1..7).toList()
 
     /** Texte exact du fichier `parameters-vN.json` (c'est ce qu'une séance de la version N porte dans `paramsJson`). */
-    fun rawJson(key: String): String? = if (key == DEFAULT) null else GoldenResources.text("parameters-$key.json")
+    fun rawJson(key: String): String? =
+        if (key == DEFAULT) null else GoldenResources.text("parameters-$key.json", GoldenResources.DIR)
 
     private val cache = mutableMapOf<String, EngineParameters>()
 
@@ -112,15 +134,19 @@ object GoldenParameters {
 
 /** Lecture des ressources du corpus et (dé)codage des lignes. */
 object GoldenResources {
+    /** Corpus v7 (ticket 109) et paramètres enregistrés v1 à v7 (lus par les deux corpus). */
     const val DIR = "golden/engine-v7"
+
+    /** Corpus v8 (ticket 084-c). */
+    const val DIR_V8 = "golden/engine-v8"
     const val CASES = "cases.jsonl"
 
     /** JSON des lignes : compact, nombres écrits par `Double.toString` (aller-retour exact). */
     val json: Json = Json { encodeDefaults = true }
 
-    fun text(name: String): String {
-        val stream = GoldenResources::class.java.classLoader!!.getResourceAsStream("$DIR/$name")
-            ?: error("ressource introuvable : $DIR/$name")
+    fun text(name: String, dir: String = DIR): String {
+        val stream = GoldenResources::class.java.classLoader!!.getResourceAsStream("$dir/$name")
+            ?: error("ressource introuvable : $dir/$name")
         return stream.use { it.readBytes().toString(Charsets.UTF_8) }
     }
 
@@ -159,8 +185,7 @@ object GoldenResources {
     }
 
     /** Lignes de `cases.jsonl` (sans les lignes vides de fin). */
-    fun lines(text: String = text(CASES)): List<String> =
-        text.replace("\r\n", "\n").split('\n').filter { it.isNotBlank() }
+    fun lines(text: String): List<String> = text.replace("\r\n", "\n").split('\n').filter { it.isNotBlank() }
 
     /** La partie `request` d'une ligne telle qu'écrite (pour vérifier que le format d'enregistrement ne bouge pas). */
     fun rawRequest(line: String): JsonElement = json.parseToJsonElement(line).jsonObject["request"] ?: JsonNull

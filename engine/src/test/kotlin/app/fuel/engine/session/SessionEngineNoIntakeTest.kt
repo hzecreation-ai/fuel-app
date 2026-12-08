@@ -269,7 +269,9 @@ class SessionEngineNoIntakeTest {
                 WarningCode.HEAT_STRESS,
                 WarningCode.TEMPERATURE_OUTSIDE_TABLE,
                 WarningCode.BODY_MASS_FACTOR_BOUNDED,
-                WarningCode.SWEAT_LOSS_CAPPED
+                WarningCode.SWEAT_LOSS_CAPPED,
+                // Ticket 084-c : avertissement « eau chaude », gardé même sans prise (Q11).
+                WarningCode.WARM_WATER
             ),
             WarningCode.entries.filter { noIntakeScope(it) == NoIntakeScope.SWEAT_LOSS }
         )

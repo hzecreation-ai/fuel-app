@@ -48,7 +48,9 @@ class CarbMethodReadersQaTest {
         ftpWatts = 250.0,
         variabilityIndex = 1.08,
         rpe = 6,
-        level = IntensityLevel.TEMPO
+        level = IntensityLevel.TEMPO,
+        // Natation (ticket 084-c) : lieu de nage obligatoire ; ignoré ailleurs, il y est donc absent.
+        waterVenue = sport.waterVenues.firstOrNull()
     )
 
     private fun calculation(sport: Sport, mode: IntensityMode): SessionCalculation =

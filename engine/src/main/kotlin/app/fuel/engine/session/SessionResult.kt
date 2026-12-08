@@ -33,6 +33,8 @@ data class SessionCarbs(
  * @property rules règles du sport appliquées (`EngineParameters.rulesFor`, ticket 111).
  * @property intakesDuring décision « prises pendant » ; si [IntakesDuringEffort.None], les cibles pendant l'effort
  * (glucides, eau, sodium) valent 0 et la perte sudorale est gardée pour les conseils d'après (ADR 013 § 2).
+ * @property advice conseils avant / après et avertissement propre à la séance (ticket 084-c, D4) ; [SessionAdvice.NONE]
+ * pour les règles communes. Sans valeur par défaut, comme [carbMethod].
  */
 data class SessionResult(
     val durationMinutes: Double,
@@ -41,6 +43,7 @@ data class SessionResult(
     val carbMethod: CarbMethod,
     val rules: SportRules,
     val intakesDuring: IntakesDuringEffort,
+    val advice: SessionAdvice,
     val engineVersion: Int = ENGINE_VERSION,
     val parameters: EngineParameters = EngineParameters.DEFAULT
 )

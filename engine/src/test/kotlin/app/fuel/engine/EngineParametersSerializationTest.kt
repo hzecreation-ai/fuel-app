@@ -190,8 +190,27 @@ class EngineParametersSerializationTest {
         val text = persistence.encodeToString(EngineParameters.serializer(), EngineParameters.DEFAULT)
         val common = """{"duringEffort":"ALWAYS","minDurationForIntakesMinutes":0.0,"carbSoftCapGramsPerHour":null,""" +
             """"trainedGutCarbSoftCapGramsPerHour":null,"intakeIntervalMinutes":null,"noCarbFirstMinutes":null,""" +
-            """"noCarbLastMinutes":null,"continuousHydration":true,"sweatSource":"AIR","maxWaterMlPerHour":null}"""
-        assertTrue(""""sportRules":{"CYCLING":$common,"RUNNING":$common,"TRAIL":$common}""" in text, text)
+            """"noCarbLastMinutes":null,"continuousHydration":true,"sweatSource":"AIR","maxWaterMlPerHour":null,""" +
+            """"trainedGutCarbSoftCapAfterMinutes":null,"minIntakeIntervalMinutes":null,""" +
+            """"maxIntakeIntervalMinutes":null,""" +
+            """"beforeMealAndWaterFromMinutes":null,"beforeCarbSnack":null,"afterThirstAndMealFromMinutes":null,""" +
+            """"escortWithoutFeedSupportAfterMinutes":null}"""
+        // Ticket 084-c : règles de la natation, enregistrées avec chaque séance (v8).
+        val swimming = """{"duringEffort":"WITH_FEED_SUPPORT","minDurationForIntakesMinutes":90.0,""" +
+            """"carbSoftCapGramsPerHour":60.0,"trainedGutCarbSoftCapGramsPerHour":90.0,""" +
+            """"intakeIntervalMinutes":30.0,""" +
+            """"noCarbFirstMinutes":45.0,"noCarbLastMinutes":null,"continuousHydration":false,""" +
+            """"sweatSource":"WATER",""" +
+            """"maxWaterMlPerHour":400.0,"trainedGutCarbSoftCapAfterMinutes":150.0,"minIntakeIntervalMinutes":20.0,""" +
+            """"maxIntakeIntervalMinutes":45.0,"beforeMealAndWaterFromMinutes":0.0,""" +
+            """"beforeCarbSnack":{"fromMinutes":75.0,""" +
+            """"minCarbGrams":30.0,"maxCarbGrams":60.0,"withinMinutesBefore":60.0},""" +
+            """"afterThirstAndMealFromMinutes":0.0,""" +
+            """"escortWithoutFeedSupportAfterMinutes":120.0}"""
+        assertTrue(
+            """"sportRules":{"CYCLING":$common,"RUNNING":$common,"TRAIL":$common,"SWIMMING":$swimming}""" in text,
+            text
+        )
         assertEquals(EngineParameters.DEFAULT, persistence.decodeFromString(EngineParameters.serializer(), text))
     }
 
