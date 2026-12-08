@@ -1,6 +1,6 @@
 # Ticket 084-a — Natation : maquettes (designer-ux)
 
-- **Statut** : à faire
+- **Statut** : terminé — maquettes validées par le porteur le 08/12/2026 (points 1 à 10, ajouts du designer compris)
 - **Taille** : S
 - **Agent** : designer-ux, validation par le porteur **avant** le code des tickets 084-e à 084-g et 084-j
 - **Dépendances** : réponses du PO aux questions 8, 9, 11 et 14 de la fiche 084 (textes et parcours) — **répondues le 08/12/2026** (reportées ci-dessous) ; Q14 (démarrage) **validé par le porteur le 08/12** : maquetter la recommandation du PO et signaler l'alternative
@@ -18,7 +18,7 @@ Dessiner les écrans propres à la natation dans le design system J (`docs/desig
 6. **Icône originale** « natation » (CA2), cohérente avec `ic_sport_cycling`, `ic_sport_running`, `ic_sport_trail` ; éventuellement une marque discrète piscine / eau libre pour l'historique. Pas de copie de Bike Fuel.
 
 ## Critères d'acceptation
-- [ ] Les 6 livrables existent dans `docs/design/` et sont **validés par le porteur** (date et décision notées dans le document).
+- [x] Les 6 livrables existent dans `docs/design/` et sont **validés par le porteur** (date et décision notées dans le document).
 - [ ] Tous les textes tutoient ; aucun ne laisse entendre que la nutrition protège du froid, de l'hypothermie ou de la désorientation (CA10).
 - [ ] Accessibilité minimale seulement : cibles ≥ 48 dp, contrastes AA, libellé de chaque icône et bouton.
 - [ ] L'appli prescrit, elle ne contrôle pas : pas de case « pris » à cocher pour l'accompagnateur.

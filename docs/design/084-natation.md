@@ -1,6 +1,6 @@
 # Ticket 084-a — Natation : maquettes
 
-> designer-ux, 08/12/2026. **À valider par le porteur avant le code des tickets 084-e, 084-f, 084-g et 084-j.** Jetons, composants et règles communes : `024-j-specs.md` (fait foi). Aucun nouveau rôle de couleur.
+> designer-ux, 08/12/2026. **Validé par le porteur le 08/12/2026 (points 1 à 10).** Jetons, composants et règles communes : `024-j-specs.md` (fait foi). Aucun nouveau rôle de couleur.
 >
 > Maquettes (360 × 780 dp, sombre sauf mention, police 100 %) :
 > - `084-natation-saisie.svg` — livrable 1 (4 écrans)
@@ -36,7 +36,7 @@ Réponds point par point (oui / non / à revoir). Rien n'est codé avant ta rép
 
 | Décision du porteur | Date | Points |
 |---|---|---|
-| *(à remplir par le porteur)* | | |
+| Maquettes validées en bloc (« Oui, je valide »), ajouts du designer compris | 08/12/2026 | 1 à 10 |
 
 ## Parcours
 1. **Au calme, la veille** (sportif) : `+` → Nouvelle séance → Natation → Piscine ou Eau libre → (Ravitaillement prévu) → départ, durée, intensité → (réglage de l'eau) → Calculer → Résultat → Enregistrer.
