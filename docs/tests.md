@@ -4341,3 +4341,11 @@ Branche `refactor/112-echeancier-par-sport` (depuis `develop` `4fbf58f`). Fiche 
 - Contre-épreuve 2 telle qu'écrite (prises toutes les 30 min) impossible avant le 084 : l'intervalle de l'écran vient de la séance ou du profil, pas de `scheduleFor(sport).defaultIntervalMinutes` ; rejouée aussi sur `noCarbFirstMinutes` (horaires déplacés).
 - Garde-fou textuel : un `EngineParameters` sous un autre nom (`it.schedule`, `with(p) { schedule }`) n'est pas détecté.
 - `EngineTexts` (hors liste de la fiche) : erreurs de l'échéancier lues dans les réglages effectifs ; ailleurs, défaut `ScheduleParameters()` (ces erreurs n'y surviennent pas).
+
+### 123.3 Revue + QA (08/12/2026)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-112-10 | Textes des erreurs de l'échéancier (`INTERVAL_OUT_OF_RANGE`, `TOO_MANY_INTAKES`, `HYDRATION_RHYTHM_OUT_OF_RANGE`) : bornes lues dans les `ScheduleParameters` passés (7,5–60 min, 42 prises, rythmes 10, 30) ; sans eux, règles communes (5–120) | `EngineStringsTest` (ajouté en revue) | OK |
+| Q-112-11 | Contre-épreuves 1, 2 et 2 bis rejouées par la QA (mutations retirées, `git status` propre) | mutations temporaires | rouges attendus |
+| Q-112-12 | Recherche large de `.schedule` hors `engine/src/main` (`app/src/main`, `app/src/debug`, `data`, `network`) : seules lectures d'un `EngineParameters` = `MethodFacts.kt:146` ; le reste est `state.schedule`, `facts.schedule`, imports | grep | OK |
+| Q-112-13 | Suite complète après revue | Gradle | **verte** (app 2 303 dont 166 ignorés, data 190 (1), engine 550, network 143 ; 0 échec) |

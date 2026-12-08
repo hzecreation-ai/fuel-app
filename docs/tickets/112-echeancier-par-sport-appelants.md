@@ -1,6 +1,6 @@
 # Ticket 112 — Échéancier et rappels branchés sur les règles du sport (`scheduleFor`)
 
-- **Statut** : **en revue** (08/12/2026, développeur) — découpage de l'ADR 013 validé par le porteur (08/12/2026)
+- **Statut** : **revue + QA vertes, prêt pour PR** (08/12/2026) — découpage de l'ADR 013 validé par le porteur (08/12/2026)
 - **Taille** : S
 - **Agent** : developpeur, puis revue + QA
 - **Dépendances** : 111 (`SportRules`, `scheduleFor` fusionnés)
@@ -77,3 +77,34 @@ Branche `refactor/112-echeancier-par-sport` (depuis `develop` `4fbf58f`). Détai
 - `./gradlew :app:testDebugUnitTest --tests 'app.fuel.ScheduleParametersGuardTest' --tests 'app.fuel.feature.fueling.ScheduleBySportTest' --tests 'app.fuel.feature.fueling.*' --tests 'app.fuel.reminders.*' --tests 'app.fuel.domain.golden.*' --tests 'app.fuel.domain.SportRulesCompatibilityTest'`.
 - Suite complète : `./gradlew spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug` — **verte** (app 2 302 tests dont 166 ignorés, data 190 (1), engine 550, network 143 ; 0 échec).
 - À l'écran : rien ne change (horaires, repères de boisson, rappels, compteur 5–120 min, textes d'erreur).
+
+## Revue + QA (08/12/2026)
+**Verdict : prêt pour PR.** Aucun défaut bloquant ; un manque de test comblé en revue. Détail : [tests.md § 123.3](../tests.md).
+
+### Revue
+- **ADR 013 § 2 respectée** : `ScheduleViewModel` (`IntakeScheduler`, `HydrationRhythm`, `inferInterval`, `fromSaved`, bornes) et `LiveReminders` (`HydrationRhythm`, `IntakeSchedule`, `ReminderPlanner`) lisent `storedParameters().scheduleFor(session.sport)` ; aucune comparaison de sport. L'échéancier relu de l'état sauvegardé (`fromStored`) garde les réglages enregistrés avec lui (déjà effectifs).
+- **`LiveReminders`** : `scheduleOf(details)` ne dépend que de la séance enregistrée (paramètres sérialisés + sport) : recalcul déterministe après redémarrage, bon sport. Aucun champ lu par `HydrationRhythm` / `ReminderPlanner` n'est surchargé par `scheduleFor` aujourd'hui : pas de test observable par sport possible avant le 084 (revue de code seulement).
+- **`EngineTexts.kt` (hors liste)** : écart accepté. Les trois erreurs concernées ne sont produites que par `IntakeScheduler` / `HydrationRhythm` (et `ScheduleViewModel.saveIntervalAsDefault`), donc seulement sur l'écran des horaires, qui passe `state.scheduleParameters` (`Problems`, `EditErrors`). Les autres appelants (`FuelingScreens`, `NewSessionScreens`) affichent des erreurs de composition ou de calcul qui ne lisent pas `schedule` : le défaut `ScheduleParameters()` y est sans effet. Textes identiques : `scheduleFor` ne surcharge ni les bornes de l'intervalle, ni `maxIntakes`, ni les rythmes. La branche `HYDRATION_RHYTHM_OUT_OF_RANGE` supprimée était un doublon exact de la précédente dans le même `when` : inaccessible (Kotlin prend la première branche).
+- **Garde-fou `ScheduleParametersGuardTest`** : recherche large faite (`\.schedule` dans `app/src/main`, `app/src/debug` (ressources seules), `data`, `network`) : seule lecture d'un `EngineParameters` = `MethodFacts.kt:146` (exception) ; aucun `with(parameters) { schedule }`, `it.schedule` sur un `EngineParameters`, ni `run`/`apply` sur des paramètres. Le garde-fou n'a donc pas d'angle mort dans le code actuel ; sa limite (nom de receveur) est documentée.
+- **Contre-épreuve 2** : acceptable. L'intervalle de l'écran et des rappels vient de la séance, sinon du profil (20 min) ; l'arbitrage profil / règle du sport est explicitement hors périmètre (PO, 084). La variante 2 bis (`noCarbFirstMinutes`) prouve que l'appelant lit le sport. **À reprendre au 084** : brancher `scheduleFor(sport).defaultIntervalMinutes` selon la décision du PO, et rejouer alors la contre-épreuve 2 telle qu'écrite.
+
+### Corrigé en revue
+- Pas de test du nouveau paramètre `schedule` de `InputError.formatArgs` / `text` : ajout de `EngineStringsTest.schedule error texts quote the effective schedule parameters` (bornes 7,5–60, 42 prises, rythmes 10, 30 ; défaut 5–120).
+
+### QA — critères
+| CA | Vérification | Résultat |
+|---|---|---|
+| CA1 | lecture de `ScheduleViewModel` ; `ScheduleBySportTest` ; contre-épreuve 1 rejouée (« … but was:<[app/ScheduleViewModel.kt:193 : parameters.schedule]> ») | OK |
+| CA2 | lecture de `LiveReminders` ; `LiveRemindersTest`, `HistoryQaTest` verts, valeurs inchangées | OK (par revue, voir ci-dessus) |
+| CA3 | `IntervalSteps.bounds(state.scheduleParameters)` ; `ScheduleIntervalStepsTest` | OK |
+| CA4 | `FuelingViewModel` : `parameters.composition` et `SessionTargets.of` seulement | OK |
+| CA5 | garde-fou + recherche large ; exception unique et réelle | OK |
+| CA6 | couvert par `SportRulesTest`, `SportRulesCompatibilityTest` (111) | OK |
+| CA7 | `git diff 4fbf58f -- app/src/test/resources` vide ; seuls tests existants modifiés : `LiveRemindersTest`, `ScheduleIntervalStepsTest` (expressions d'appel, mêmes valeurs) ; `EngineStringsTest` : ajout seul | OK |
+| CA8 | `git diff 4fbf58f -- app/src/main/res engine data network` vide ; `ENGINE_VERSION = 7` | OK |
+| CA9 | `docs/architecture.md` § 4, § 6, historique 0.19 | OK |
+| CA10 | suite locale verte (ci-dessous) ; CI à constater sur la PR | OK en local |
+
+Contre-épreuves rejouées : 1 (garde-fou rouge), 2 (`intakeIntervalMinutes = 30` sur le trail : `ScheduleBySportTest` rouge sur l'égalité des réglages, horaires restés à 20 min ; corpus rouge, 3 800 écarts, « grid-trail-0001 : expected.plan.intakes[0].intervalMinutes : attendu 20.0, obtenu 30.0 »), 2 bis (`noCarbFirstMinutes = 30` : « TRAIL expected:<[20.0, 40.0, 80.0, 100.0]> but was:<[40.0, 60.0, 80.0, 100.0]> »). Mutations retirées, `git status` propre.
+
+Suite `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug` : **verte** (app 2 303 tests dont 166 ignorés, data 190 (1 ignoré), engine 550, network 143 ; 0 échec).

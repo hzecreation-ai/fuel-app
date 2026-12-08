@@ -5,6 +5,7 @@ import app.fuel.engine.AssumptionCode
 import app.fuel.engine.CalcStep
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.InputError
+import app.fuel.engine.ScheduleParameters
 import app.fuel.engine.StepId
 import app.fuel.engine.StepUnit
 import app.fuel.engine.WarningCode
@@ -57,6 +58,25 @@ class EngineStringsTest {
             perceivedEffort = EngineParameters.DEFAULT.perceivedEffort.copy(defaultEffortSpeedKmPerHour = 7.5)
         )
         assertTrue(AssumptionCode.DEFAULT_EFFORT_SPEED.text(resources, custom).contains("7,5\u00A0km-effort"))
+    }
+
+    /**
+     * Ticket 112 : les erreurs de l'échéancier citent les bornes des réglages **effectifs** passés par l'écran des
+     * horaires (`ScheduleUiState.scheduleParameters`) ; sans eux, les règles communes (5–120 min, 600 prises).
+     */
+    @Test
+    fun `schedule error texts quote the effective schedule parameters`() {
+        val effective = ScheduleParameters(
+            minIntervalMinutes = 7.5,
+            maxIntervalMinutes = 60.0,
+            maxIntakes = 42,
+            hydrationRhythmChoicesMinutes = listOf(10.0, 30.0)
+        )
+        assertEquals(listOf("5", "120"), InputError.INTERVAL_OUT_OF_RANGE.formatArgs())
+        assertEquals(listOf("7,5", "60"), InputError.INTERVAL_OUT_OF_RANGE.formatArgs(schedule = effective))
+        assertEquals(listOf("42"), InputError.TOO_MANY_INTAKES.formatArgs(schedule = effective))
+        assertEquals(listOf("10, 30"), InputError.HYDRATION_RHYTHM_OUT_OF_RANGE.formatArgs(schedule = effective))
+        assertTrue(InputError.TOO_MANY_INTAKES.text(resources, EngineParameters.DEFAULT, effective).contains("42"))
     }
 
     /** Textes de méthode : valeurs citées en clair, à garder égales aux paramètres du moteur (R12). */
