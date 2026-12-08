@@ -15,7 +15,7 @@ L'icône de l'appli est encore la goutte blanche provisoire sur fond bleu `#0065
 - [x] CA4 : écran de démarrage (SplashScreen) cohérent avec la nouvelle icône, en clair et en sombre ; BUG-098 reste corrigé (aucune couleur hors palette J).
 - [x] CA5 : la version debug « Kerozen dev » reste distinguable de la version publiée sur le téléphone (par exemple un petit marqueur sur l'icône debug, ou une teinte), proposition du designer.
 - [x] CA6 : les couleurs viennent de la palette J (pas de couleur en dur hors `ui/theme` ou ressources de couleur prévues) ; garde-fous existants verts (`HardcodedColorsGuardTest` ou équivalent).
-- [ ] CA7 : rendus PNG de l'icône (lanceur rond et carré, monochrome, démarrage clair et sombre) dans `docs/design/rendus/` pour l'avis du designer et du porteur ; essai sur le S25. (Rendus faits : `docs/design/rendus/114-icone-controle.png` ; essai S25 à faire.)
+- [x] CA7 : rendus PNG de l'icône (lanceur rond et carré, monochrome, démarrage clair et sombre) dans `docs/design/rendus/` pour l'avis du designer et du porteur ; essai sur le S25. (Rendus faits : `docs/design/rendus/114-icone-controle.png` ; essai S25 à faire.)
 - [x] CA8 : suite complète verte ; build release (R8) vert.
 
 ## Hors périmètre
@@ -36,3 +36,6 @@ Visuels de la fiche Play Store (fiche 021 et `docs/design/store-*`).
 ### Comment tester
 1. `./gradlew spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` puis `INTERVALS_CLIENT_ID=… ./gradlew :app:assembleRelease` : verts.
 2. Sur le S25 : installer debug et release ; vérifier l'icône dans le lanceur (fleur citron, cœur ambre, rien de coupé), la différence de fond debug / publiée, les icônes thématiques (Paramètres > Fond d'écran et style > Icônes de l'appli), l'écran de démarrage à froid en clair puis en sombre, et l'icône d'une notification de rappel.
+
+## Essai du porteur sur le S25 (08/12/2026)
+Kerozen (release signée clé debug) et Kerozen dev installés : « c'est bon pour l'icône, ok pour le fond brun » (version debug sur fond `#3A2410`).
