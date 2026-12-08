@@ -4259,3 +4259,32 @@ Revue de code et QA en une passe (méthode du porteur), branche locale `refactor
 - Combinaisons « puissance hors vélo » (m8, m10) : l'appli ne les produit pas (`SessionForm.toRequest`, `storedRequest` vident les champs des autres modes) ; seule une entrée `inputsJson` écrite à la main les atteindrait. Couvertes désormais par le test de QA.
 - `MethodFacts` : l'exemple vélo dépend maintenant aussi du succès de l'eau/sodium (valeurs par défaut de l'air) ; sans effet avec des paramètres réalistes.
 - Rendu de la page « méthode » sur appareil : non regardé (chiffres prouvés égaux par Q-110-R4).
+
+## 122. Icône définitive de Kerozen (114) — revue et QA
+Revue de code et QA en une passe (08/12/2026), branche `feature/114-icone-kerozen` (3bc05ea, 1712ae1, 2d7c18d).
+
+### 122.1 Cas vérifiés
+| # | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-114-1 | Premier plan fidèle à `store-icone.svg` : tracé de la fleur identique (repère −50…+50) ; anneau 76/3,6 = 21,11 et cœur 40/3,6 = 11,11 ; échelle 0,50625 = 3,6 × 36/256 (512 px = 72 dp visibles) ; rayon réel de la fleur 50,0 (centre d'arc 31,68 + rayon 18,33) ⇒ 25,3 dp ≤ 33 dp (zone sûre 66/108) | calcul, rendu `114-icone-controle.png` | OK ; rien de coupé en rond, carré arrondi, squircle, goutte |
+| Q-114-2 | Anneau = trou `evenOdd` qui laisse voir le fond (anneau couleur du fond, comme le SVG) ; en debug, anneau brun | lecture, rendu | OK, conforme à l'intention du SVG |
+| Q-114-3 | Monochrome : couche distincte `ic_launcher_monochrome` (blanc `@android:color/white`), même silhouette, cœur gardé ; déclarée dans `mipmap-anydpi/ic_launcher.xml` | lecture, rendu sous 3 teintes, 24 px | OK, lisible |
+| Q-114-4 | `ic_stat_fuel.xml` : blanc `#FFFFFFFF` sur transparent, aucune autre couleur, 24 × 24 dp, fleur de rayon 10 dp (20 dp ≤ zone vivante 22 dp), anneau 2 dp, cœur rayon 2,2 dp ; toujours utilisée par les 3 `setSmallIcon` de `ReminderNotifications` ; lint sans alerte | lecture, lint | OK (cf. remarque 122.3) |
+| Q-114-5 | Couleurs : `values/colors_launcher.xml` `#0A0C0F` / `#C8F03C` / `#FFB870` (J sombre) ; `src/debug/res/values/colors_launcher.xml` ne remplace que `launcher_background` `#3A2410` ; APK : debug `#ff3a2410`, release `#ff0a0c0f` | lecture, `aapt2 dump resources` | OK |
+| Q-114-6 | Écran de démarrage : `splash_background` `#0A0C0F` en `values` et `values-night` (BUG-098 toujours corrigé) ; icône animée = nouveau premier plan, présent dans l'APK release minifié | lecture, `aapt2` | OK |
+| Q-114-7 | Plus de `#00658E` / `#00344C` ni de goutte provisoire dans `app/src/*/res` (main et debug) ; seules « gouttes » restantes : pictogrammes `ic_nutrient_water`, `ic_feeling_effort_4/5` (hors sujet) ; aucune occurrence dans le code Kotlin / Gradle | `grep` | OK |
+| Q-114-8 | `roundIcon` → `@mipmap/ic_launcher`, minSdk 28 : pas de repli bitmap nécessaire | manifeste | OK |
+| Q-114-9 | `LauncherIconGuardTest` (5) et `HardcodedColorsGuardTest` verts | suite | OK |
+| Q-114-10 | `spotlessApply` (aucun changement) puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :app:assembleDebug` ; `:app:testDebugUnitTest --rerun-tasks` | Gradle | **verte** : 2 291 tests app, 0 échec |
+| Q-114-11 | `INTERVALS_CLIENT_ID=fake-qa114 ./gradlew :app:assembleRelease` (R8) ; drawables `ic_launcher_*`, `ic_stat_fuel` conservés | Gradle, `aapt2` | OK |
+| Q-114-12 | Essai sur le S25 (lanceur, fond brun debug) | porteur | validé (fiche, 08/12) |
+
+### 122.2 Contre-épreuve (retirée par copie de sauvegarde)
+| Mutation | Résultat |
+|---|---|
+| `ic_launcher_background.xml` remis à `#00658E` | `LauncherIconGuardTest > no resource keeps the colors of the temporary icon FAILED` (`AssertionError` l. 30), 5 tests, 1 échec ; fichier restauré, arbre propre |
+
+### 122.3 Non vérifié, remarques
+- Icône de notification à très basse densité (mdpi, 24 px) : anneau de 2 px, cœur de 4 px ; non regardé sur un tel écran (minSdk 28, appareils visés ≥ xhdpi). Non bloquant.
+- Icônes thématiques et notification de rappel sur le S25 : non mentionnées explicitement dans l'essai du porteur (seuls lanceur et fond debug cités).
+- Le garde-fou de zone sûre ne contrôle que l'échelle du premier plan (pas celle du monochrome) ; les deux sont identiques à ce jour.
