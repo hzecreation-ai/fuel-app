@@ -108,9 +108,9 @@
   <!-- légende : les mots du bord -->
   <rect x="16" y="168" width="328" height="86" rx="24" class="sf" filter="url(#shL)"/>
   <use xlink:href="#i-bottle" x="30" y="181" width="24" height="24" class="amb"/>
-  <text x="64" y="199" font-size="15" class="tx b">Boisson tendue par l'accompagnateur</text>
+  <text x="62" y="199" font-size="14" class="tx m">Boisson tendue par l'accompagnateur</text>
   <use xlink:href="#i-gel" x="30" y="219" width="24" height="24" class="amb"/>
-  <text x="64" y="237" font-size="15" class="tx b">Gel dans la combinaison</text>
+  <text x="62" y="237" font-size="14" class="tx m">Gel dans la combinaison</text>
   <!-- une ligne par arrêt -->
   <path class="sf" d="M40 262H320A24 24 0 0 1 344 286V330A8 8 0 0 1 336 338H24A8 8 0 0 1 16 330V286A24 24 0 0 1 40 262Z" filter="url(#shL)"/>
   <text x="32" y="304" font-size="36" class="num tx">09:00</text><text x="32" y="326" font-size="14" class="t2">après 1 h 00</text>
@@ -157,7 +157,7 @@
   <rect x="16" y="244" width="328" height="262" rx="36" fill="#FFB870"/>
   <text x="36" y="278" font-size="16" class="m" fill="#2B1700">Prochaine prise à</text>
   <text x="34" y="346" font-size="70" class="num" fill="#2B1700">09:30</text>
-  <text x="328" y="340" font-size="20" text-anchor="end" class="hd" fill="#2B1700">dans 17 min</text>
+  <text x="328" y="279" font-size="20" text-anchor="end" class="hd" fill="#2B1700">dans 17 min</text>
   <use xlink:href="#i-bottle" x="34" y="370" width="24" height="24" color="#2B1700"/>
   <text x="68" y="388" font-size="20" class="hd" fill="#2B1700">180 mL de boisson</text>
   <text x="68" y="408" font-size="15" class="m" fill="#2B1700">tendue par l'accompagnateur</text>

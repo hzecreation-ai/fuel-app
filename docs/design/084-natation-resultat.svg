@@ -244,7 +244,7 @@
   <text x="330" y="234" font-size="24" text-anchor="end" class="num tx">70<tspan font-size="14" class="u t2"> g/h</tspan></text>
   <rect x="16" y="260" width="328" height="76" rx="8" class="sf"/>
   <text x="32" y="283" font-size="15" class="tx b">Plafond retenu</text>
-  <text x="330" y="294" font-size="24" text-anchor="end" class="num tx">60<tspan font-size="14" class="u t2"> g/h</tspan></text>
+  <text x="330" y="286" font-size="24" text-anchor="end" class="num tx">60<tspan font-size="14" class="u t2"> g/h</tspan></text>
   <text x="32" y="305" font-size="14" class="t2">Plafond de la natation en eau libre</text>
   <text x="32" y="324" font-size="14" class="t2">« Intestin entraîné » non coché au profil</text>
   <rect x="16" y="340" width="328" height="48" rx="8" class="sf"/>
@@ -258,12 +258,12 @@
   <text x="60" y="478" font-size="18" class="hd tx">Eau</text>
   <path class="sf" d="M40 492H320A24 24 0 0 1 344 516V560A8 8 0 0 1 336 568H24A8 8 0 0 1 16 560V516A24 24 0 0 1 40 492Z"/>
   <text x="32" y="515" font-size="15" class="tx b">Perte de sueur estimée</text>
-  <text x="330" y="526" font-size="24" text-anchor="end" class="num tx">0,3<tspan font-size="14" class="u t2"> L/h</tspan></text>
+  <text x="330" y="518" font-size="24" text-anchor="end" class="num tx">0,3<tspan font-size="14" class="u t2"> L/h</tspan></text>
   <text x="32" y="537" font-size="14" class="t2">Estimation moyenne d'après l'eau :</text>
   <text x="32" y="556" font-size="14" class="t2">22 °C, sans combinaison</text>
   <rect x="16" y="572" width="328" height="56" rx="8" class="sf"/>
   <text x="32" y="595" font-size="15" class="tx b">Eau conseillée</text>
-  <text x="330" y="606" font-size="24" text-anchor="end" class="num tx">240<tspan font-size="14" class="u t2"> mL/h</tspan></text>
+  <text x="330" y="598" font-size="24" text-anchor="end" class="num tx">240<tspan font-size="14" class="u t2"> mL/h</tspan></text>
   <text x="32" y="615" font-size="14" class="t2">Au plus 80 % de la perte estimée</text>
   <rect x="16" y="632" width="328" height="56" rx="8" class="sf"/>
   <text x="32" y="655" font-size="15" class="tx b">Plafond de la natation</text>
