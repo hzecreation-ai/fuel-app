@@ -93,7 +93,13 @@ internal class PerceivedEffortCarbCalculator(
         if (lookup.durationRange == TableRange.ABOVE) warnings += WarningCode.DURATION_ABOVE_TABLE
         val raw = step(StepId.MATRIX_TARGET_PER_HOUR, lookup.value, StepUnit.GRAMS_PER_HOUR)
         if (raw == 0.0) warnings += WarningCode.SHORT_SESSION_NO_INTAKE
-        val cap = step(StepId.SOFT_CAP, parameters.softCapGramsPerHour, StepUnit.GRAMS_PER_HOUR)
+        // Ticket 111 : plafond de la méthode, et plafond propre au sport s'il y en a un (étape = plafond retenu).
+        val methodCap = parameters.softCapGramsPerHour
+        val cap = step(
+            StepId.SOFT_CAP,
+            input.sportSoftCapGramsPerHour?.let { minOf(methodCap, it) } ?: methodCap,
+            StepUnit.GRAMS_PER_HOUR
+        )
         val capped = raw > cap
         if (capped) warnings += WarningCode.CAPPED_AT_SOFT_CAP
         val target = step(StepId.TARGET_PER_HOUR, minOf(raw, cap), StepUnit.GRAMS_PER_HOUR)

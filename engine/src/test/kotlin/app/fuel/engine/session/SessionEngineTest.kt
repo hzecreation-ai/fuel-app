@@ -7,6 +7,7 @@ import app.fuel.engine.EngineResult
 import app.fuel.engine.InputError
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
+import app.fuel.engine.SportRules
 import app.fuel.engine.StepId
 import app.fuel.engine.SweatProfile
 import app.fuel.engine.SweatSaltiness
@@ -459,10 +460,17 @@ class SessionEngineTest {
     fun `a result defaults to the current engine version and parameters`() {
         val result = success(SessionInput(Sport.RUNNING, SessionIntensity.Perceived.Rpe(5), 90.0))
 
-        // Ticket 111 : `carbMethod` n'a pas de valeur par défaut (un oubli doit casser la compilation).
+        // Ticket 111 : méthode, règles et décision sans valeur par défaut (un oubli doit casser la compilation).
         assertEquals(
             result,
-            SessionResult(result.durationMinutes, result.carbs, result.hydration, CarbMethod.PERCEIVED)
+            SessionResult(
+                result.durationMinutes,
+                result.carbs,
+                result.hydration,
+                CarbMethod.PERCEIVED,
+                SportRules.COMMON,
+                IntakesDuringEffort.Allowed
+            )
         )
     }
 

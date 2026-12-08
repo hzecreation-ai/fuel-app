@@ -150,10 +150,12 @@ internal class CyclingCarbCalculator(
         val factor = step(StepId.REPLACEMENT_FACTOR, factorLookup.value, StepUnit.RATIO)
 
         val raw = step(StepId.RAW_TARGET_PER_HOUR, oxidized * factor, StepUnit.GRAMS_PER_HOUR)
-        // Ticket 097 : plafond selon la durée (et le réglage « intestin entraîné »), borné par le plafond absolu.
+        // Ticket 097 : plafond selon la durée (et le réglage « intestin entraîné »), borné par le plafond absolu ;
+        // ticket 111 : et par le plafond propre au sport, s'il y en a un (étape = plafond retenu).
+        val methodCap = parameters.softCapAt(durationHours, input.trainedGut)
         val cap = step(
             StepId.SOFT_CAP,
-            parameters.softCapAt(durationHours, input.trainedGut),
+            input.sportSoftCapGramsPerHour?.let { minOf(methodCap, it) } ?: methodCap,
             StepUnit.GRAMS_PER_HOUR
         )
         val capped = raw > cap

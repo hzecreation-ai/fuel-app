@@ -8,12 +8,14 @@ import app.fuel.engine.EngineResult
 import app.fuel.engine.InputError
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
+import app.fuel.engine.SportRules
 import app.fuel.engine.SweatProfile
 import app.fuel.engine.WarningCode
 import app.fuel.engine.hydration.HydrationResult
 import app.fuel.engine.session.AirConditions
 import app.fuel.engine.session.Athlete
 import app.fuel.engine.session.CarbMethod
+import app.fuel.engine.session.IntakesDuringEffort
 import app.fuel.engine.session.SessionCarbs
 import app.fuel.engine.session.SessionCourse
 import app.fuel.engine.session.SessionEngine
@@ -85,6 +87,9 @@ data class SessionCalculation(
      * l'affichage et l'enregistrement. Sans valeur par défaut : un oubli doit casser la compilation.
      */
     val carbMethod: CarbMethod,
+    /** Règles du sport appliquées et décision « prises pendant » (moteur, ticket 111), recopiées du résultat. */
+    val rules: SportRules,
+    val intakesDuring: IntakesDuringEffort,
     val engineVersion: Int = ENGINE_VERSION,
     val parameters: EngineParameters = EngineParameters.DEFAULT
 ) {
@@ -122,6 +127,8 @@ class SessionCalculator(val parameters: EngineParameters = EngineParameters.DEFA
                     it.hydration,
                     it.durationMinutes,
                     it.carbMethod,
+                    it.rules,
+                    it.intakesDuring,
                     it.engineVersion,
                     it.parameters
                 )
@@ -168,4 +175,4 @@ fun SessionRequest.toInput(): SessionInput = SessionInput(
 
 /** Résultat du moteur correspondant à un calcul de séance (cibles de composition : `compositionTargets()` du moteur). */
 fun SessionCalculation.toResult(): SessionResult =
-    SessionResult(durationMinutes, carbs, hydration, carbMethod, engineVersion, parameters)
+    SessionResult(durationMinutes, carbs, hydration, carbMethod, rules, intakesDuring, engineVersion, parameters)

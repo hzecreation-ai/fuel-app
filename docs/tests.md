@@ -4259,3 +4259,30 @@ Revue de code et QA en une passe (méthode du porteur), branche locale `refactor
 - Combinaisons « puissance hors vélo » (m8, m10) : l'appli ne les produit pas (`SessionForm.toRequest`, `storedRequest` vident les champs des autres modes) ; seule une entrée `inputsJson` écrite à la main les atteindrait. Couvertes désormais par le test de QA.
 - `MethodFacts` : l'exemple vélo dépend maintenant aussi du succès de l'eau/sodium (valeurs par défaut de l'air) ; sans effet avec des paramètres réalistes.
 - Rendu de la page « méthode » sur appareil : non regardé (chiffres prouvés égaux par Q-110-R4).
+
+## 120. Règles par sport `SportRules` (111) — réalisation
+
+Branche locale `feature/111-regles-par-sport` (depuis `develop` `7355e19`), cinq commits (un par étape de la fiche). Fiche : [111](tickets/111-regles-par-sport-sport-rules.md) ; [ADR 013](decisions/013-regles-par-sport-et-calcul-de-seance.md) § 1 à § 3.
+
+### 120.1 Plan et résultats
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-111-1 | Calculateurs `internal` (D1) : déclarations vérifiées dans `engine/src/main` ; exemples fautif et valide ; tests de `:app` adaptés par `SessionEngine` (entrée en clair), mêmes valeurs attendues ; oracle « exemple de la page méthode = calcul vélo direct » (défaut et plafond 30) dans `SessionEngineTest` | `EngineEntryGuardTest`, `SessionEngineTest`, `SessionCalculatorAdapterQaTest`, `MethodFactsEngineEntryQaTest`, `MethodAboutQaTest` | OK |
+| Q-111-2 | Méthode retenue (D2) : `carbMethod` pour 3 sports × 4 formes d'intensité, `result.carbMethod == carbMethod(input)` ; lecteurs de l'appli sur `calculation.carbMethod` | `SessionEngineTest`, `SportCatalogQaTest`, `SessionQaTest` | OK |
+| Q-111-3 | `SportRules()` = règles communes v7 champ par champ ; `defaultFor` des 3 sports ; `DEFAULT.sportRules` complet, constructeur vide ; `rulesFor` avec repli ; `scheduleFor` = `schedule` (défaut, vide, échéancier modifié) et surcharges du sport ; validation ; `WATER` refusée | `SportRulesTest` | OK |
+| Q-111-4 | Règles appliquées, une valeur commune et une non commune par champ : `duringEffort` (`ALWAYS`, `NEVER`, `WITH_FEED_SUPPORT`), durée minimale (saisie, limite, durée estimée du trail), plafond glucides (sous / au-dessus du plafond de la méthode, puissance, intestin entraîné), plafond d'eau (retenu, sans effet, limite de la perte), champs d'échéancier sans effet sur les cibles ; séance sans prise : cibles à 0, perte sudorale gardée | `SessionEngineRulesTest` | OK |
+| Q-111-5 | Sérialisation : bloc `sportRules` écrit pour chaque sport et relu ; règles non communes aller-retour ; champ inconnu dans une entrée ignoré ; **sport inconnu comme clé ⇒ paramètres illisibles** (limite documentée) ; validation au décodage | `EngineParametersSerializationTest` | OK |
+| Q-111-6 | Paramètres v1 à v7 (`golden/engine-v7/parameters-vN.json`, lus tels quels) : règles communes, échéancier commun, aller-retour ; séance d'avant le ticket ⇒ `RECALCULATED`, mêmes chiffres | `SportRulesCompatibilityTest` | OK |
+| Q-111-7 | Séance écrite après le ticket relue par le code d'avant (`7355e19`) | copie hors dépôt, test jetable | OK ; JSON identique octet pour octet à celui du nouveau code |
+| Q-111-8 | Corpus figé v7 avec `GoldenSnapshot` sur `scheduleFor` (D3), `golden/engine-v7/` et empreinte intacts | `GoldenCorpusTest` | OK (2 553 cas) |
+| Q-111-9 | Garde-fou : aucune construction `SportRules(` hors de `SportRules.kt` (4 modules) ; `SportCatalogGuardTest` sans exception pour `SportRules.kt` | `SportRulesGuardTest`, `SportCatalogGuardTest` | OK |
+| Q-111-10 | Contre-épreuves 1 à 8 de la fiche + 4 contre-épreuves des tests adaptés (D1) | mutations temporaires | rouges attendus (messages dans la fiche) |
+| Q-111-11 | Couverture : `SessionEngine` 113/113 branches, `SportRules` 34/34, `EngineParameters` 24/24 ; `:engine` 98,7 % des instructions (seuil 90 %) | `:engine:check` (JaCoCo) | OK |
+| Q-111-12 | `ENGINE_VERSION` 7, `FORMAT_VERSION` 1, `app/src/main/res`, schémas Room et `golden/` inchangés | `git diff 7355e19` | OK |
+| Q-111-13 | Vérification complète à chaque étape : `spotlessApply` puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug` | Gradle | **verte** (étape 5 : app 2 294 tests dont 166 ignorés, data 190 (1), engine 550, network 143 ; 0 échec) |
+| Q-111-14 | Release minifiée : `INTERVALS_CLIENT_ID=fake-dev111 ./gradlew :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` | Gradle | OK (APK non signé 7 753 501 octets) |
+
+### 120.2 Non vérifié / points ouverts
+- Sérialisation de `SportRules` et de la `Map<Sport, …>` **dans l'APK minifié, à l'exécution** : build R8 vert, non exercé sur appareil.
+- `continuousHydration` n'est pas dans `scheduleFor` (corpus figé) : à lire dans `rulesFor` (112 / 084).
+- Clé de sport inconnue dans `sportRules` (rétrogradation, import d'un export plus récent) : paramètres illisibles, cibles enregistrées utilisées (084).

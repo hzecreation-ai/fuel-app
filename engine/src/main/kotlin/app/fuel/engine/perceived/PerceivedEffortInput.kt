@@ -34,10 +34,13 @@ data class TrailCourse(
  * @property durationMinutes durée prévue (min). Obligatoire sans parcours ; avec un parcours, elle prime sur lui.
  * @property course parcours (distance + D+), accepté seulement si [Sport.supportsCourseEstimate] (trail). Ses champs
  * sont toujours vérifiés, même quand une durée saisie le rend inutile.
+ * @property sportSoftCapGramsPerHour plafond propre au sport (`SportRules`, ticket 111), en plus du plafond de la
+ * méthode (le plus bas des deux) ; `null` = aucun.
  */
 data class PerceivedEffortInput(
     val sport: Sport,
     val intensity: PerceivedIntensity,
     val durationMinutes: Double? = null,
-    val course: TrailCourse? = null
+    val course: TrailCourse? = null,
+    val sportSoftCapGramsPerHour: Double? = null
 )
