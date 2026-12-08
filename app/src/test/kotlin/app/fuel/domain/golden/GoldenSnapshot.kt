@@ -77,10 +77,16 @@ object GoldenSnapshot {
                         targets(targets.targets)
                     }
                     if (case.composition) {
-                        put(
-                            "plan",
-                            plan(case, parameters, schedule, targets.targets, entity.durationMin.toDouble())
-                        )
+                        // Rien pendant (natation, ticket 084-c) : pas de composition ni d'échéancier à figer
+                        // (`PlanComposer` exige l'étape `WATER_CEILING`, retirée sans prise ; écran du 084-g).
+                        if (outcome.calculation.intakesDuring is IntakesDuringEffort.None) {
+                            put("plan", JsonNull)
+                        } else {
+                            put(
+                                "plan",
+                                plan(case, parameters, schedule, targets.targets, entity.durationMin.toDouble())
+                            )
+                        }
                     }
                 }
             }

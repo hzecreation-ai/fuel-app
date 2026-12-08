@@ -165,8 +165,13 @@ abstract class GoldenCorpusChecks {
     @Test
     fun `composition and schedule are frozen on a large subset`() {
         val subset = lines.filter { it.case.composition }
-        val withPlan = subset.filter { it.expected["plan"] != null }
-        assertEquals("cas composition sans plan figé", subset.filter { it.outcome == SUCCESS }.size, withPlan.size)
+        // `plan` : objet, ou `null` pour une séance sans prise pendant (natation, ticket 084-c).
+        assertEquals(
+            "cas composition sans plan figé",
+            subset.filter { it.outcome == SUCCESS }.map { it.case.id },
+            subset.filter { it.expected["plan"] != null }.map { it.case.id }
+        )
+        val withPlan = subset.filter { it.expected["plan"] is JsonObject }
         assertTrue("au moins 300 cas avec composition (${withPlan.size})", withPlan.size >= 300)
         val notSelected = lines.filter { line ->
             line.outcome == SUCCESS && !line.case.composition &&
