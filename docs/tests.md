@@ -4443,3 +4443,24 @@ Branche `feature/084-c-natation-regles-v8` (depuis `develop` `9e3f748`). Fiche :
 - **Composition d'une séance sans prise pendant** : `PlanComposer.proposePlan` échoue (`requireNotNull` de l'étape `WATER_CEILING`, retirée sans prise) — inatteignable aujourd'hui (natation masquée, et l'appli n'ouvre pas la composition d'une séance sans prise selon le 084-b) ; le corpus v8 fige `plan: null` pour ces séances. À traiter avec l'écran du 084-g.
 - Conseils, eau chaude et erreurs du catalogue : textes présents et testés, aucun écran ne les affiche encore (084-e à 084-h).
 - `cappedTextVariant` : la natation prend provisoirement la variante « course » (D) ; texte à trancher avec l'écran (084-f).
+
+## 126. Natation, données : séance enregistrée et exportée, base Room 8 → 9 (084-d) — réalisation
+
+Branche `feature/084-d-natation-donnees` (depuis `develop` `0d4835c`). Fiche : [084-d](tickets/084-d-natation-donnees-room-export.md) ; parent [084](tickets/084-regles-metier-par-sport-natation.md) (D7, note technique (a) point 2). Natation toujours masquée (D6) : rien de visible, pas de test sur téléphone.
+
+### 126.1 Plan et résultats
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084d-1 | CA1 : migration automatique 8 → 9 validée contre `9.json` ; deux séances v8 (vélo terminé avec toutes les colonnes renseignées, trail prévu au niveau) relues **égales** à l'entité attendue, colonnes d'eau `null` ; après migration, séance de natation écrite et relue (SQL : `OPEN_WATER`, 17,5, 1, 1) ; chemin v1 → v9 | `WaterMigrationTest` | OK |
+| Q-084d-2 | CA1 : convertisseur du lieu par son nom ; nom inconnu (`LAKE_FROM_THE_FUTURE`, `pool`) ⇒ `null`, en direct et dans une base v9 (pas d'exception à la lecture) | `ConvertersTest`, `WaterMigrationTest` | OK |
+| Q-084d-3 | CA2 : `toSessionEntity` — piscine (27,5 °C, sans combinaison, sans ravitaillement), eau libre 4 h (18 °C, combinaison, ravitaillement), piscine sans température (`waterTempC` nul) ; séance de vélo : colonnes d'eau nulles, air et saisie inchangés, `RECALCULATED` | `SwimmingSessionStorageTest` | OK |
+| Q-084d-4 | CA2 : piscine et eau libre enregistrées par `SessionRepository.create`, relues : même lieu, eau, combinaison, ravitaillement, même `SessionRequest` ; `SessionTargets.of` ⇒ `RECALCULATED`, mêmes glucides et hydratation ; même décision « prises pendant » (piscine `None(NO_FEED_SUPPORT)`, eau libre avec ravitaillement `Allowed`) | `SwimmingSessionStorageTest` | OK |
+| Q-084d-5 | CA3 : en-tête `schemaVersion` 9, `formatVersion` 2 ; aller-retour piscine + eau libre avec ravitaillement (clés écrites, entités identiques) ; profil `mainSport = SWIMMING`, `sports` {RUNNING, SWIMMING} exporté puis réimporté | `WaterBackupTest` | OK |
+| Q-084d-6 | CA3 : fichier du schéma 8 sans clé d'eau (vélo + natation du 084-c) importé, colonnes d'eau nulles ; lieu inconnu ⇒ aucun lieu ; colonnes d'eau sur une séance de vélo, ravitaillement en piscine ou type inattendu ⇒ fichier refusé (`INVALID`) | `WaterBackupTest` | OK |
+| Q-084d-7 | CA4 : fichier du schéma 9 présenté à un décodeur du schéma 8 ⇒ `FUTURE_VERSION` ; avec une séance illisible (sport inconnu) : `INVALID` pour le schéma 9, `FUTURE_VERSION` pour le schéma 8 (en-tête lu avant les séances) ; § 5.4 décrit la limite | `WaterBackupTest` | OK |
+| Q-084d-8 | CA5 : séance à terre exportée **sans** aucune clé d'eau (`EncodeDefault.NEVER`) et réimportée à l'identique ; tests existants (export, import, migrations, corpus figés v7 et v8 intacts) verts sans valeur attendue changée | `WaterBackupTest`, suites existantes | OK |
+| Q-084d-9 | CA6 : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug`, puis `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` | Gradle | **verte** : app 2 330 (166 ignorés), data 203 (1 ignoré), engine 611, network 143, 0 échec ; release verte |
+
+### 126.2 Non vérifié / points ouverts
+- Modification d'une séance (023) : `SessionForm` n'a pas encore de champs d'eau (084-e) ; `SessionEditing.formOf` ne relit donc pas les colonnes d'eau. Le 084-e devra pré-remplir le formulaire depuis ces colonnes (ou `storedRequest()`), sinon « Mettre à jour » d'une séance de natation perdrait ses conditions d'eau.
+- Aucun écran ne lit encore les colonnes (historique 084-f / 084-j).
