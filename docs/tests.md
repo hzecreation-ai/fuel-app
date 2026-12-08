@@ -4517,3 +4517,14 @@ Branche `feature/084-e-natation-saisie` (depuis `feature/084-d-natation-donnees`
 ### 128.2 Non vérifié / points ouverts
 - Tuile « Natation » visible seulement quand la saisie porte déjà ce sport (`sportChoices`) : inatteignable avant le 084-j, à confirmer en revue (D6).
 - Écran de résultat d'une séance de natation : 084-f. CI à constater sur la PR.
+
+### 128.3 Revue + QA (08/12/2026, tête `68a92ba`)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084e-11 | Contre-épreuve 1 : `withSport` ne vide plus les champs d'eau en quittant la natation | `SwimmingSessionFormTest` | rouge comme attendu (« leaving swimming resets the water fields … », l. 179), annulée |
+| Q-084e-12 | Contre-épreuve 2 : `toRequest()` envoie le ravitaillement sans regarder le lieu | `SwimmingSessionFormTest`, `SwimmingSessionFlowTest` | rouge comme attendu (3 tests), annulée |
+| Q-084e-13 | « Récupérer la météo » appelé sur une séance de natation (point d'entrée public du ViewModel, utilisé aussi par `pickWorkout` au 084-h) : ni position ni prévision ; contre-épreuve (garde de `startFetch` retirée) rouge, annulée | `SwimmingSessionFlowTest` (test ajouté par la QA) | OK |
+| Q-084e-14 | « 18 à 24 °C » des chaînes (résumé replié, sous-titre déplié) = ligne « sans température » de la table du moteur (`waterSweat.bands`, `withoutTemperatureMlPerHour`) ; contre-épreuve (« 18 à 25 ») rouge, annulée | `SwimmingSessionFlowTest` (test ajouté par la QA) | OK |
+| Q-084e-15 | Correction d'une température hors bornes : le bloc forcé déplié doit le rester pendant la saisie | `SwimmingWaterBlockQaTest` (ajouté, `@Ignore` BUG-204) | **KO** : le bloc se replie au premier caractère → [BUG-204](tickets/BUG-204-natation-bloc-eau-se-replie-pendant-la-correction.md) |
+| Q-084e-16 | Captures relues (piscine, eau libre avec ravitaillement, hors bornes ; clair / sombre ; 100 / 200 %) | lecture des PNG | OK : ni débordement ni texte coupé ; écarts à la maquette reportés au 084-j (tuile Natation sur une 2e rangée, icône provisoire, marques bassin / bouée, coche du curseur) |
+| Q-084e-17 | Suite complète après ajout des tests QA, puis release | Gradle | **verte** : app 2 360 (170 ignorés, dont BUG-204 et les 3 captures), data 204 (1 ignoré), engine 611, network 143, 0 échec ; `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` vert (tâches à jour, code de production inchangé depuis la réalisation) |

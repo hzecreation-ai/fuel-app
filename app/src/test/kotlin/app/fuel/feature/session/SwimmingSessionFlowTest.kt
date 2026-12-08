@@ -1,6 +1,8 @@
 package app.fuel.feature.session
 
+import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import app.fuel.R
 import app.fuel.data.db.FuelDatabase
 import app.fuel.data.db.createInMemory
 import app.fuel.data.model.IntensityMode
@@ -22,6 +24,7 @@ import app.fuel.domain.SessionRequest
 import app.fuel.domain.StartDay
 import app.fuel.domain.storedRequest
 import app.fuel.domain.toSessionEntity
+import app.fuel.engine.EngineParameters
 import app.fuel.engine.InputError
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
@@ -277,6 +280,51 @@ class SwimmingSessionFlowTest {
         assertEquals(WeatherSource.NONE, result.form.weatherSource)
         assertEquals(0, weather.calls)
         assertEquals(0, location.calls)
+    }
+
+    /**
+     * Revue + QA du 084-e : « Récupérer la météo » appelé directement (bouton masqué, mais point d'entrée public du
+     * ViewModel) sur une séance de natation ne demande ni position ni prévision (garde de `startFetch`).
+     */
+    @Test
+    fun `fetching the weather on a swimming session asks neither position nor forecast (CA2)`() {
+        val weather = CountingWeather()
+        val location = CountingLocation()
+        val vm = viewModels.track(
+            newSessionViewModel(
+                profiles,
+                sessions,
+                clock,
+                prefill = SessionPrefill(sport = waterSport),
+                weatherProvider = weather,
+                locationProvider = location
+            )
+        )
+        vm.fetchWeather()
+        awaitCondition("météo au repos") { vm.state.value.weather != WeatherFetch.Loading }
+        assertEquals(WeatherFetch.Idle, vm.state.value.weather)
+        assertEquals(0, weather.calls)
+        assertEquals(0, location.calls)
+        assertEquals("", vm.state.value.form!!.temperatureText)
+    }
+
+    /**
+     * Revue + QA du 084-e : « 18 à 24 °C » est écrit en dur dans les chaînes (maquette) ; ce test le lie à la ligne
+     * « sans température » de la table du moteur, pour qu'un changement de la table fasse rougir l'affichage.
+     */
+    @Test
+    fun `the default water text matches the engine line used without temperature (CA2)`() {
+        val water = EngineParameters.DEFAULT.hydration.waterSweat
+        val index = water.bands.indexOfFirst { it.sweatRateMlPerHour == water.withoutTemperatureMlPerHour }
+        assertTrue("ligne « sans température » absente de la table", index > 0)
+        val low = water.bands[index - 1].upToCelsius!!
+        val high = water.bands[index].upToCelsius!!
+        val range = "${SessionFormat.number(low)} à ${SessionFormat.number(high)} °C"
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        listOf(R.string.session_water_summary_default, R.string.session_water_settings_subtitle).forEach { res ->
+            val text = context.getString(res).replace(' ', ' ').replace(' ', ' ')
+            assertTrue("« $text » ne contient pas « $range »", text.contains(range))
+        }
     }
 
     @Test

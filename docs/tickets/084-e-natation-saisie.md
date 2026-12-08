@@ -1,6 +1,6 @@
 # Ticket 084-e — Natation : saisie d'une séance
 
-- **Statut** : en revue (développeur, 08/12/2026) — branche `feature/084-e-natation-saisie`
+- **Statut** : revue + QA **vert avec réserves** (08/12/2026, BUG-204 ouvert, mineur) — branche `feature/084-e-natation-saisie`
 - **Taille** : M
 - **Agent** : developpeur, puis revue + QA
 - **Dépendances** : 084-a (maquette « saisie » validée), 084-d ; réponse du PO à la question 10 (niveaux d'intensité) et 12 (bornes de température) — **répondues le 08/12/2026** (CA2, CA3)
@@ -56,3 +56,38 @@ Branche `feature/084-e-natation-saisie` (depuis `feature/084-d-natation-donnees`
 2. Icône de la tuile « Natation » : provisoire (`ic_sport_other`), l'icône originale arrive au 084-j. Marques piscine / bouée (facultatives) non dessinées.
 3. Résultat d'une séance de natation (bandeau météo de `ResultSource`, rien à prendre) : 084-f.
 4. Texte « 18 à 24 °C » des résumés : repris de la maquette, non dérivé de la table du moteur (la ligne « sans température » n'a pas de bornes en paramètre).
+
+## Revue + QA (08/12/2026, tête `68a92ba`)
+**Verdict : vert avec réserves.** Tous les CA sont tenus ; un défaut mineur d'interface ouvert ([BUG-204](BUG-204-natation-bloc-eau-se-replie-pendant-la-correction.md)), invisible tant que la natation est masquée (D6), à corriger avant le 084-j. Détail : `docs/tests.md` § 128.3.
+
+### Critères d'acceptation
+- **CA1** OK : lieu lu sur `Sport.waterVenues` (`venue`, `defaultVenue`), ravitaillement sur `WaterVenue.feedSupportPossible` ; aucune comparaison de sport dans le code de production (`git diff … -- app/src/main | grep "Sport\.[A-Z]"` vide). Piscine : pas d'interrupteur, ravitaillement jamais envoyé ; retour en piscine ⇒ faux.
+- **CA2** OK : ni bloc Météo ni « Récupérer la météo » ; bloc replié par défaut sur « Eau de 18 à 24 °C, sans combinaison » ; 0 et 40 acceptés, 40,5 / -1 / 55 refusés avec le texte du moteur sous le champ. Réserve : BUG-204 (le bloc forcé déplié se replie pendant la correction).
+- **CA3** OK : `LEVEL` / `RPE` identiques à la course, 5 niveaux affichés, ni IF, ni puissance, ni FC, ni allure.
+- **CA4** OK : `toRequest()` et remise à zéro au changement de sport ; contre-épreuves 1 et 2 rouges puis annulées (`git diff` du code vide).
+- **CA5** OK : `formOf`, `storedRequest()` depuis les colonnes, replanification (`NOT_AUTO`, eau conservée), pré-calcul sans position ni prévision (`SwimmingSessionFlowTest`).
+- **CA6** OK : `toggleableState`, `stateDescription` replié / déplié, cibles ≥ 48 dp testées ; textes tutoyés (« appuie », « Ton réglage »).
+- **CA7** OK : 27 tests du ticket ; aucun test existant modifié (`git diff --name-status` : tests ajoutés seulement) ; captures relues.
+- **CA8** OK en local (suite complète et release vertes) ; CI à constater sur la PR.
+
+### Revue du code
+- Pas de bug bloquant. `withSport` du même sport ne touche à rien (modification d'une séance : `formOf` construit avec le sport puis appelle `withSport` du même sport, champs d'eau gardés).
+- `SessionWeatherController.startFetch` : la garde « sport d'eau » n'était couverte par aucun test (seul `needsRefresh` l'était) ; test ajouté par la QA (`fetchWeather` sur une séance de natation ⇒ 0 position, 0 prévision), contre-épreuve rouge.
+- Mineur, non bloquant : le résumé replié recopie la saisie brute (« Eau de tiède °C ») tant que « Calculer » n'a pas été appuyé ; acceptable (l'erreur force ensuite le dépliage).
+
+### Avis sur les points ouverts du développeur
+1. `sportChoices` : **compatible avec D6**. Le sport n'est ajouté que s'il est déjà celui de la saisie ; aucun point d'entrée ne l'y met avant le 084-j (`OFFERED_SPORTS` au profil et à l'onboarding, `IntervalsSportTypes.typesOf(SWIMMING)` vide, import d'une sauvegarde mis à part). Suppression notée au 084-j.
+2. Icône `ic_sport_other` : acceptable tant que la tuile est masquée ; icône originale au 084-j (déjà CA1 du 084-j). Noté aussi au 084-j : tuile Natation sur une 2e rangée au lieu de 4 tuiles sur une rangée, marques bassin / bouée, coche du curseur.
+3. « 18 à 24 °C » en dur : risque réel si la table du moteur change ; test ajouté par la QA qui lie les deux chaînes à la ligne « sans température » de `waterSweat` (contre-épreuve « 18 à 25 » rouge). Le dériver dans le code n'est plus nécessaire.
+4. `SessionPrefill` sans champs d'eau : **n'était pas noté** au 084-h ; note ajoutée (lieu à appliquer **après** `withSport`, qui remet la piscine).
+5. `ResultSource` : **n'était pas noté** nommément au 084-f (seulement la règle générale « jamais l'air pour la natation ») ; note ajoutée au 084-f (bandeau « météo inconnue » avec 20 °C / 50 %) et rappel au 084-h.
+
+### Captures relues
+`084-e-piscine-clair-haut`, `-clair-bas`, `-sombre-200-bas` ; `084-e-eau-libre-ravitaillement-clair-200-haut`, `-sombre-haut`, `-sombre-200-bas` ; `084-e-eau-hors-bornes-clair-200-bas`, `-sombre-bas`. Ni débordement ni texte coupé (retours à la ligne propres à 200 %), contrastes conformes en clair et en sombre (erreur corail lisible), conformes à la maquette hormis les écarts notés au 084-j. Trou de couverture sans gravité : à 200 %, l'aide sous « Ravitaillement prévu » tombe entre les vues haut et bas (visible à 100 %).
+
+### Gradle (QA)
+`spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug` vert : app 2 360 (170 ignorés), data 204 (1 ignoré), engine 611, network 143, 0 échec. `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` vert.
+
+### Ajouts de la QA
+- Tests : `SwimmingSessionFlowTest` (+2 : météo jamais demandée par `fetchWeather`, cohérence « 18 à 24 °C » / table du moteur) ; `SwimmingWaterBlockQaTest` (reproduction de BUG-204, `@Ignore` à retirer avec la correction).
+- Notes reportées : 084-f, 084-h, 084-j.
