@@ -1,0 +1,305 @@
+package app.fuel.domain.golden
+
+import app.fuel.data.db.entity.SessionEntity
+import app.fuel.data.model.PersistenceJson
+import app.fuel.data.model.WeatherSource
+import app.fuel.domain.SessionCalculation
+import app.fuel.domain.SessionCalculator
+import app.fuel.domain.SessionOutcome
+import app.fuel.domain.toSessionEntity
+import app.fuel.engine.CalcStep
+import app.fuel.engine.EngineParameters
+import app.fuel.engine.EngineResult
+import app.fuel.engine.ScheduleParameters
+import app.fuel.engine.composition.CompositionTargets
+import app.fuel.engine.composition.PlanComposer
+import app.fuel.engine.composition.PlanLine
+import app.fuel.engine.hydration.HydrationValues
+import app.fuel.engine.schedule.HydrationRhythm
+import app.fuel.engine.schedule.HydrationTrack
+import app.fuel.engine.schedule.IntakeSchedule
+import app.fuel.engine.schedule.IntakeScheduler
+import app.fuel.engine.schedule.PlannedReminder
+import app.fuel.engine.schedule.ReminderPlanner
+import app.fuel.feature.fueling.SessionTargets
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.addJsonArray
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+
+/**
+ * Instantané propre au test (ticket 109) : ce que l'appli calcule pour un cas, écrit dans un format qui ne dépend
+ * pas des classes de production (codes par leur nom, étapes `[id, valeur]`, lignes `[produit, quantité]`). Le format
+ * du fichier ne bouge donc pas quand le code est réorganisé (tickets 110 à 112).
+ *
+ * Surface exercée, celle de l'appli (signatures inchangées pendant 110 à 112) :
+ * - `SessionCalculator(paramètres).calculate(SessionRequest)` ;
+ * - `SessionTargets.of(SessionEntity)`, la séance étant construite comme à l'enregistrement (`toSessionEntity`) ;
+ * - pour le sous-ensemble `composition` : `PlanComposer.proposePlan` sur [GoldenProducts], puis `IntakeScheduler`
+ *   (solides et pastilles seulement, comme `ScheduleViewModel`), `HydrationRhythm` et `ReminderPlanner` sur la durée
+ *   enregistrée (`durationMin`), avec l'intervalle par défaut des paramètres puis 15 et 30 min, gorgées non / oui.
+ */
+object GoldenSnapshot {
+    /** Préférences d'intervalle du profil rejouées (`null` : intervalle par défaut des paramètres). */
+    val INTERVALS: List<Double?> = listOf(null, 15.0, 30.0)
+
+    private const val PLANNED_START = 1_765_000_000_000L
+
+    fun of(case: GoldenCase): JsonObject {
+        val parameters = GoldenParameters.of(case.parameters)
+        val outcome = SessionCalculator(parameters).calculate(case.request)
+        return buildJsonObject {
+            when (outcome) {
+                is SessionOutcome.Invalid -> {
+                    put("outcome", "INVALID")
+                    putCodes("errors", outcome.errors)
+                }
+
+                is SessionOutcome.Success -> {
+                    put("outcome", "SUCCESS")
+                    calculation(outcome.calculation)
+                    val entity = entityOf(case, outcome.calculation)
+                    val targets = SessionTargets.of(entity)
+                    putJsonObject("targets") {
+                        put("source", targets.source.name)
+                        targets(targets.targets)
+                    }
+                    if (case.composition) put("plan", plan(parameters, targets.targets, entity.durationMin.toDouble()))
+                }
+            }
+            put("schedule", PersistenceJson.encodeToJsonElement(ScheduleParameters.serializer(), parameters.schedule))
+        }
+    }
+
+    /** Séance telle qu'enregistrée (instantané complet), puis la variante [GoldenCase.storage]. */
+    private fun entityOf(case: GoldenCase, calculation: SessionCalculation): SessionEntity {
+        val saved = calculation.toSessionEntity(PLANNED_START, WeatherSource.MANUAL)
+        val stored = GoldenParameters.rawJson(case.parameters)?.let { raw ->
+            // Séance d'une version antérieure : ses paramètres tels qu'écrits à l'époque et sa version du moteur.
+            saved.copy(paramsJson = raw, engineVersion = GoldenParameters.engineVersion(case.parameters)!!)
+        } ?: saved
+        return when (case.storage) {
+            GoldenStorage.AS_SAVED -> stored
+            GoldenStorage.PARAMS_UNREADABLE -> stored.copy(paramsJson = "{not json")
+            GoldenStorage.INPUT_UNREADABLE -> stored.copy(inputsJson = "{not json")
+            GoldenStorage.TARGETS_DIFFER -> stored.copy(targetCarbsGph = stored.targetCarbsGph + 1.0)
+            GoldenStorage.ENGINE_VERSION_6 -> stored.copy(engineVersion = 6)
+        }
+    }
+
+    private fun JsonObjectBuilder.calculation(c: SessionCalculation) {
+        put("durationMinutes", c.durationMinutes)
+        put("engineVersion", c.engineVersion)
+        val carbs = c.carbs
+        putJsonObject("carbs") {
+            put("targetGramsPerHour", carbs.values.targetGramsPerHour)
+            put("totalGrams", carbs.values.totalGrams)
+            put("rawTargetGramsPerHour", carbs.values.rawTargetGramsPerHour)
+            put("capped", carbs.values.capped)
+            putSteps(carbs.steps)
+            putCodes("warnings", carbs.warnings)
+            putCodes("assumptions", carbs.assumptions)
+            putJsonObject("recovery") {
+                put("minCarbGrams", carbs.recovery.minCarbGrams)
+                put("maxCarbGrams", carbs.recovery.maxCarbGrams)
+                put("withinMinutes", carbs.recovery.withinMinutes)
+            }
+        }
+        val hydration = c.hydration
+        putJsonObject("hydration") {
+            putHydrationValues(hydration.values)
+            putJsonObject("conditions") {
+                val k = hydration.conditions
+                put("temperatureCelsius", k.temperatureCelsius)
+                put("relativeHumidityPercent", k.relativeHumidityPercent)
+                put("sweatProfile", k.sweatProfile.name)
+                put("sweatSaltiness", k.sweatSaltiness.name)
+                put("bodyMassKg", k.bodyMassKg)
+                put("bodyMassEntered", k.bodyMassEntered)
+                put("durationHours", k.durationHours)
+            }
+            putSteps(hydration.steps)
+            putCodes("warnings", hydration.warnings)
+            putCodes("assumptions", hydration.assumptions)
+            put("engineVersion", hydration.engineVersion)
+        }
+        putCodes("warnings", c.warnings)
+        putCodes("assumptions", c.assumptions)
+    }
+
+    private fun JsonObjectBuilder.targets(t: CompositionTargets) {
+        put("durationHours", t.durationHours)
+        put("carbsGramsPerHour", t.carbsGramsPerHour)
+        put("sessionCarbsSoftCapGramsPerHour", t.sessionCarbsSoftCapGramsPerHour)
+        val hydration = t.hydration
+        if (hydration == null) {
+            put("hydration", JsonNull)
+        } else {
+            putJsonObject("hydration") { putHydrationValues(hydration.values) }
+        }
+    }
+
+    private fun JsonObjectBuilder.putHydrationValues(v: HydrationValues) {
+        put("waterMlPerHour", v.waterMlPerHour)
+        put("waterTotalMl", v.waterTotalMl)
+        put("sodiumMgPerHour", v.sodiumMgPerHour)
+        put("sodiumTotalMg", v.sodiumTotalMg)
+        put("sweatRateMlPerHour", v.sweatRateMlPerHour)
+        put("expectedBodyMassLossPercent", v.expectedBodyMassLossPercent)
+    }
+
+    /** Composition (`FuelingViewModel`) puis échéancier et rappels (`ScheduleViewModel`, `LiveReminders`). */
+    private fun plan(parameters: EngineParameters, targets: CompositionTargets, durationMinutes: Double): JsonObject {
+        val proposal = when (
+            val result = PlanComposer(parameters.composition).proposePlan(GoldenProducts.FAVORITES, targets)
+        ) {
+            is EngineResult.Invalid -> return buildJsonObject { putCodes("errors", result.errors) }
+            is EngineResult.Success -> result.value
+        }
+        val schedule = parameters.schedule
+        val track = HydrationRhythm(schedule).plan(proposal.lines, durationMinutes)
+        val hydration = (track as? EngineResult.Success)?.value
+        return buildJsonObject {
+            putLines("lines", proposal.lines)
+            putCodes("issues", proposal.issues)
+            val e = proposal.evaluation
+            putJsonObject("totals") {
+                put("carbsGrams", e.totals.carbsGrams)
+                put("waterMl", e.totals.waterMl)
+                put("sodiumMg", e.totals.sodiumMg)
+                put("fructoseGrams", e.totals.fructoseGrams)
+                put("glucoseGrams", e.totals.glucoseGrams)
+                put("unknownTypeCarbsGrams", e.totals.unknownTypeCarbsGrams)
+            }
+            putJsonArray("gauges") {
+                e.gauges.forEach { g ->
+                    addJsonArray {
+                        add(g.nutrient.name)
+                        add(g.plannedTotal)
+                        add(g.targetTotal)
+                        add(g.ratio)
+                        add(g.status.name)
+                    }
+                }
+            }
+            putCodes("warnings", e.warnings)
+            putJsonArray("itemWarnings") {
+                e.itemWarnings.forEach { w ->
+                    addJsonArray {
+                        add(w.itemId)
+                        add(w.code.name)
+                    }
+                }
+            }
+            putCodes("assumptions", e.assumptions)
+            put("carbsSoftCapGramsPerHour", e.carbsSoftCapGramsPerHour)
+            when (track) {
+                is EngineResult.Invalid -> putJsonObject("hydration") { putCodes("errors", track.errors) }
+                is EngineResult.Success -> put("hydration", hydrationTrack(track.value))
+            }
+            val solids = proposal.lines.filter { !it.item.isDrink }
+            putJsonArray("intakes") {
+                for (interval in INTERVALS) {
+                    val result = IntakeScheduler(
+                        schedule
+                    ).schedule(solids, durationMinutes, GoldenProducts.NAMES, interval)
+                    add(intakes(interval, result, hydration))
+                }
+            }
+        }
+    }
+
+    private fun hydrationTrack(t: HydrationTrack): JsonObject = buildJsonObject {
+        put("rhythmMinutes", t.rhythmMinutes)
+        put("planned", t.planned)
+        put("shortSession", t.shortSession)
+        putLines("drinks", t.drinks)
+        put("totalMl", t.totalMl)
+        put("mlPerHour", t.mlPerHour)
+        put("sipMl", t.sipMl)
+        put("carbsGrams", t.carbsGrams)
+        put("sodiumMg", t.sodiumMg)
+        putJsonArray("sipTimes") { t.sipTimes.forEach { add(it) } }
+        putJsonArray("containers") {
+            t.containers.forEach { c ->
+                addJsonArray {
+                    add(c.number)
+                    add(c.itemId)
+                    add(c.volumeMl)
+                    add(c.finishAtMinutes)
+                }
+            }
+        }
+    }
+
+    /** Échéancier d'un intervalle et ses rappels, gorgées désactivées puis activées. */
+    private fun intakes(interval: Double?, result: EngineResult<IntakeSchedule>, hydration: HydrationTrack?) =
+        buildJsonObject {
+            put("preference", interval)
+            when (result) {
+                is EngineResult.Invalid -> putCodes("errors", result.errors)
+
+                is EngineResult.Success -> {
+                    val s = result.value
+                    put("intervalMinutes", s.intervalMinutes)
+                    putJsonArray("intakes") {
+                        s.intakes.forEach { intake ->
+                            addJsonArray {
+                                add(intake.atMinutes)
+                                add(linesArray(intake.portions))
+                            }
+                        }
+                    }
+                    putLines("unplaced", s.unplaced)
+                    putCodes("warnings", s.warnings)
+                    for (sips in listOf(false, true)) {
+                        val reminders = ReminderPlanner(s.parameters).plan(s, hydration, sips)
+                        put(if (sips) "remindersWithSips" else "reminders", remindersArray(reminders))
+                    }
+                }
+            }
+        }
+
+    /** Rappel = `[minute, n° de prise | null, + boire, n° de contenant | null, gorgée mL | null]`. */
+    private fun remindersArray(reminders: List<PlannedReminder>): JsonArray = buildJsonArray {
+        reminders.forEach { r ->
+            addJsonArray {
+                add(r.atMinutes)
+                add(r.intake?.index)
+                add(r.drink)
+                add(r.container?.number)
+                add(r.sipMl)
+            }
+        }
+    }
+
+    private fun linesArray(lines: List<PlanLine>): JsonArray = buildJsonArray {
+        lines.forEach { line ->
+            addJsonArray {
+                add(line.item.id)
+                add(line.quantity)
+            }
+        }
+    }
+
+    private fun JsonObjectBuilder.putLines(key: String, lines: List<PlanLine>) = put(key, linesArray(lines))
+
+    private fun JsonObjectBuilder.putCodes(key: String, codes: List<Enum<*>>) =
+        putJsonArray(key) { codes.forEach { add(it.name) } }
+
+    private fun JsonObjectBuilder.putSteps(steps: List<CalcStep>) = putJsonArray("steps") {
+        steps.forEach { step ->
+            addJsonArray {
+                add(step.id.name)
+                add(step.value)
+            }
+        }
+    }
+}
