@@ -5,7 +5,6 @@ import app.fuel.engine.perceived.PerceivedEffortInput
 import app.fuel.engine.perceived.PerceivedIntensity
 import app.fuel.engine.perceived.TrailCourse
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /** Catalogue des sports (ticket 083) : caractéristiques fidèles aux règles d'avant le catalogue. */
@@ -36,11 +35,6 @@ class SportTest {
             ),
             Sport.entries.associateWith { it.container }
         )
-    }
-
-    @Test
-    fun `every current sport allows fueling during the effort`() {
-        assertTrue(Sport.entries.all { it.canFuelDuringEffort })
     }
 
     @Test

@@ -12,6 +12,7 @@ import app.fuel.domain.SessionField
 import app.fuel.domain.SessionForm
 import app.fuel.domain.SessionOutcome
 import app.fuel.domain.SessionRequest
+import app.fuel.domain.toInput
 import app.fuel.domain.toSessionEntity
 import app.fuel.engine.AssumptionCode
 import app.fuel.engine.EngineParameters
@@ -21,6 +22,8 @@ import app.fuel.engine.Sport
 import app.fuel.engine.StepId
 import app.fuel.engine.SweatProfile
 import app.fuel.engine.WarningCode
+import app.fuel.engine.session.CarbMethod
+import app.fuel.engine.session.SessionEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -118,7 +121,7 @@ class SessionQaTest {
         assertEquals(IntensityMode.LEVEL, form.intensityMode)
         val request = form.copy(durationHoursText = "1").toRequest(profile)!!
         assertNull(request.ftpWatts)
-        assertFalse(request.usesPower)
+        assertEquals(CarbMethod.PERCEIVED, SessionEngine().carbMethod(request.toInput()))
         assertNull(success(request).carbs.step(StepId.NORMALIZED_POWER))
     }
 
@@ -163,7 +166,7 @@ class SessionQaTest {
                             val outcome = calculator.calculate(request)
                             if (outcome !is SessionOutcome.Success) continue
                             val c = outcome.calculation
-                            val cap = if (request.usesPower) 120.0 else 90.0
+                            val cap = if (c.carbMethod == CarbMethod.POWER) 120.0 else 90.0
                             val values = listOf(
                                 c.carbs.values.targetGramsPerHour,
                                 c.carbs.values.totalGrams,

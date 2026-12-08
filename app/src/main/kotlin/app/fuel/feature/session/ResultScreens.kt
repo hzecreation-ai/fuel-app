@@ -32,6 +32,7 @@ import app.fuel.domain.SessionCalculation
 import app.fuel.domain.blocksAveragePowerWatts
 import app.fuel.engine.SweatProfile
 import app.fuel.engine.composition.Nutrient
+import app.fuel.engine.session.CarbMethod
 import app.fuel.ui.components.BodyParagraph
 import app.fuel.ui.components.InfoBlock
 import app.fuel.ui.components.InfoBlockVariant
@@ -353,10 +354,10 @@ fun DetailContent(calculation: SessionCalculation, onBack: () -> Unit) {
             StepList(ResultScreenModel.detailRows(section, calculation.request.blocksAveragePowerWatts))
         }
         SectionHeader(R.string.detail_method)
-        val methods = if (calculation.request.usesPower) {
-            listOf(R.string.method_power, R.string.method_hydration)
-        } else {
-            listOf(R.string.method_perceived, R.string.method_hydration)
+        // Méthode retenue par le moteur (ticket 111), jamais relue de la saisie.
+        val methods = when (calculation.carbMethod) {
+            CarbMethod.POWER -> listOf(R.string.method_power, R.string.method_hydration)
+            CarbMethod.PERCEIVED -> listOf(R.string.method_perceived, R.string.method_hydration)
         }
         Column(verticalArrangement = Arrangement.spacedBy(FuelDimens.targetGap)) {
             (methods + R.string.method_disclaimer).forEach { BodyParagraph(stringResource(it)) }

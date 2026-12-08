@@ -7,6 +7,7 @@ import app.fuel.engine.EngineResult
 import app.fuel.engine.InputError
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
+import app.fuel.engine.SportRules
 import app.fuel.engine.StepId
 import app.fuel.engine.SweatProfile
 import app.fuel.engine.SweatSaltiness
@@ -125,6 +126,30 @@ class SessionEngineTest {
             hydrationOf(HydrationInput(120.0, HydrationIntensity.IntensityFactor(180.0 * 1.10 / 250.0))).values,
             result.hydration.values
         )
+    }
+
+    /**
+     * Ticket 111 (D1) : oracle déplacé de `MethodFactsEngineEntryQaTest` (`:app`), qui ne voit plus le calculateur
+     * vélo (`internal`). Exemple de la page « méthode » (1 h 25, IF 0,70, FTP 210 W), paramètres par défaut et
+     * plafond absolu ramené à 30 g/h : `SessionEngine` = calcul vélo direct, exactement.
+     */
+    @Test
+    fun `the method page cycling example equals the direct cycling calculation, default and custom parameters`() {
+        val defaults = EngineParameters.DEFAULT
+        val custom = defaults.copy(cycling = defaults.cycling.copy(softCapGramsPerHour = 30.0))
+        for (parameters in listOf(defaults, custom)) {
+            val direct = (
+                CyclingCarbCalculator(parameters.cycling, parameters.recovery)
+                    .calculate(CyclingInput(85.0, 210.0, CyclingIntensity.ByIntensityFactor(0.70))) as
+                    EngineResult.Success
+                ).value
+            val viaEngine = (
+                SessionEngine(parameters).calculate(
+                    SessionInput(Sport.CYCLING, SessionIntensity.Power.ByIntensityFactor(0.70, ftpWatts = 210.0), 85.0)
+                ) as EngineResult.Success
+                ).value
+            assertEquals(direct.values, viaEngine.carbs.values)
+        }
     }
 
     @Test
@@ -435,7 +460,42 @@ class SessionEngineTest {
     fun `a result defaults to the current engine version and parameters`() {
         val result = success(SessionInput(Sport.RUNNING, SessionIntensity.Perceived.Rpe(5), 90.0))
 
-        assertEquals(result, SessionResult(result.durationMinutes, result.carbs, result.hydration))
+        // Ticket 111 : méthode, règles et décision sans valeur par défaut (un oubli doit casser la compilation).
+        assertEquals(
+            result,
+            SessionResult(
+                result.durationMinutes,
+                result.carbs,
+                result.hydration,
+                CarbMethod.PERCEIVED,
+                SportRules.COMMON,
+                IntakesDuringEffort.Allowed
+            )
+        )
+    }
+
+    /** Ticket 111 (CA14) : seule source de la règle « méthode puissance ». 3 sports × 4 formes d'intensité. */
+    @Test
+    fun `the carb method is power only for a sport with power and a power intensity`() {
+        val intensities = listOf(
+            SessionIntensity.Power.ByIntensityFactor(0.7, ftpWatts = 210.0, rpe = 5),
+            SessionIntensity.Power.ByAveragePower(150.0, ftpWatts = 210.0, rpe = 5, intensityFactor = 0.7),
+            SessionIntensity.Perceived.Rpe(5),
+            SessionIntensity.Perceived.Level(IntensityLevel.TEMPO)
+        )
+        val expected = mapOf(
+            Sport.CYCLING to listOf(CarbMethod.POWER, CarbMethod.POWER, CarbMethod.PERCEIVED, CarbMethod.PERCEIVED),
+            Sport.RUNNING to List(4) { CarbMethod.PERCEIVED },
+            Sport.TRAIL to List(4) { CarbMethod.PERCEIVED }
+        )
+        for (sport in Sport.entries) {
+            val methods = intensities.map { engine.carbMethod(SessionInput(sport, it, 90.0)) }
+            assertEquals(expected.getValue(sport), methods, "$sport")
+            for (intensity in intensities) {
+                val input = SessionInput(sport, intensity, 90.0)
+                assertEquals(engine.carbMethod(input), success(input).carbMethod, "$sport $intensity")
+            }
+        }
     }
 
     @Test

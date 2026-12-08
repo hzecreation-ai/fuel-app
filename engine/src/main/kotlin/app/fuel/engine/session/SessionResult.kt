@@ -4,6 +4,7 @@ import app.fuel.engine.AssumptionCode
 import app.fuel.engine.CalcStep
 import app.fuel.engine.ENGINE_VERSION
 import app.fuel.engine.EngineParameters
+import app.fuel.engine.SportRules
 import app.fuel.engine.StepId
 import app.fuel.engine.WarningCode
 import app.fuel.engine.composition.CompositionTargets
@@ -28,11 +29,18 @@ data class SessionCarbs(
  * utilisés (reproductibilité, PRO-3 CA2).
  *
  * @property durationMinutes durée retenue (saisie, ou estimée d'un parcours de trail), en minutes.
+ * @property carbMethod méthode des glucides retenue ([SessionEngine.carbMethod], ticket 111) ; sans valeur par défaut.
+ * @property rules règles du sport appliquées (`EngineParameters.rulesFor`, ticket 111).
+ * @property intakesDuring décision « prises pendant » ; si [IntakesDuringEffort.None], les cibles pendant l'effort
+ * (glucides, eau, sodium) valent 0 et la perte sudorale est gardée pour les conseils d'après (ADR 013 § 2).
  */
 data class SessionResult(
     val durationMinutes: Double,
     val carbs: SessionCarbs,
     val hydration: HydrationResult,
+    val carbMethod: CarbMethod,
+    val rules: SportRules,
+    val intakesDuring: IntakesDuringEffort,
     val engineVersion: Int = ENGINE_VERSION,
     val parameters: EngineParameters = EngineParameters.DEFAULT
 )
@@ -49,3 +57,24 @@ fun SessionResult.compositionTargets(): CompositionTargets = CompositionTargets(
 )
 
 private const val MINUTES_PER_HOUR = 60.0
+
+/** Décision « prises pendant l'effort » d'une séance (ADR 013 § 2, ticket 111). */
+sealed interface IntakesDuringEffort {
+    /** Prises pendant l'effort (règles communes). */
+    data object Allowed : IntakesDuringEffort
+
+    /** Aucune prise pendant l'effort, pour la raison [reason] : tout est reporté avant / après. */
+    data class None(val reason: NoIntakeReason) : IntakesDuringEffort
+}
+
+/** Raison d'une séance sans prise pendant l'effort. */
+enum class NoIntakeReason {
+    /** Le sport n'en permet jamais (`DuringEffortPolicy.NEVER`). */
+    SPORT,
+
+    /** Séance plus courte que `SportRules.minDurationForIntakesMinutes`. */
+    DURATION,
+
+    /** Le sport n'en permet qu'avec un ravitaillement déclaré, et aucun ne l'est (`WITH_FEED_SUPPORT`). */
+    NO_FEED_SUPPORT
+}

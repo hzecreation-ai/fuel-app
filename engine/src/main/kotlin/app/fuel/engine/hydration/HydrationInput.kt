@@ -30,6 +30,8 @@ sealed interface HydrationIntensity {
  * @property peakTemperatureCelsius / [peakRelativeHumidityPercent] heure la plus chaude de la séance (météo sur la
  * fenêtre départ → fin, BUG-033) : l'avertissement chaleur est aussi évalué sur ces valeurs ; la sudation reste
  * calculée sur [temperatureCelsius] / [relativeHumidityPercent] (moyennes). `null` ⇒ ignoré.
+ * @property sportMaxWaterMlPerHour plafond d'eau propre au sport (`SportRules`, ticket 111), en plus des garde-fous
+ * (plafond absolu, part de la perte) ; `null` = aucun.
  */
 data class HydrationInput(
     val durationMinutes: Double,
@@ -40,5 +42,6 @@ data class HydrationInput(
     val sweatSaltiness: SweatSaltiness? = null,
     val bodyMassKg: Double? = null,
     val peakTemperatureCelsius: Double? = null,
-    val peakRelativeHumidityPercent: Double? = null
+    val peakRelativeHumidityPercent: Double? = null,
+    val sportMaxWaterMlPerHour: Double? = null
 )

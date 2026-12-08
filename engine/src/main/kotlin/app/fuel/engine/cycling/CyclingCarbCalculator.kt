@@ -67,8 +67,10 @@ data class CarbResult(
  * ([CyclingParameters.softCapAt]).
  *
  * Fonction pure : aucun accès réseau, disque ni horloge (CAL-1 CA5).
+ *
+ * `internal` à `:engine` (ticket 111, ADR 013 § 3) : hors du moteur, le calcul d'une séance passe par `SessionEngine`.
  */
-class CyclingCarbCalculator(
+internal class CyclingCarbCalculator(
     private val parameters: CyclingParameters = EngineParameters.DEFAULT.cycling,
     recoveryParameters: RecoveryParameters = EngineParameters.DEFAULT.recovery
 ) {
@@ -148,10 +150,12 @@ class CyclingCarbCalculator(
         val factor = step(StepId.REPLACEMENT_FACTOR, factorLookup.value, StepUnit.RATIO)
 
         val raw = step(StepId.RAW_TARGET_PER_HOUR, oxidized * factor, StepUnit.GRAMS_PER_HOUR)
-        // Ticket 097 : plafond selon la durée (et le réglage « intestin entraîné »), borné par le plafond absolu.
+        // Ticket 097 : plafond selon la durée (et le réglage « intestin entraîné »), borné par le plafond absolu ;
+        // ticket 111 : et par le plafond propre au sport, s'il y en a un (étape = plafond retenu).
+        val methodCap = parameters.softCapAt(durationHours, input.trainedGut)
         val cap = step(
             StepId.SOFT_CAP,
-            parameters.softCapAt(durationHours, input.trainedGut),
+            input.sportSoftCapGramsPerHour?.let { minOf(methodCap, it) } ?: methodCap,
             StepUnit.GRAMS_PER_HOUR
         )
         val capped = raw > cap

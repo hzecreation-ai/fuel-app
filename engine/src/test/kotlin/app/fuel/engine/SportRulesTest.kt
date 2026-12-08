@@ -1,0 +1,148 @@
+package app.fuel.engine
+
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+
+/**
+ * Règles par sport (ticket 111, ADR 013 § 1) : valeurs communes figées sur la v7, règles par défaut des sports actuels,
+ * lecture avec repli, échéancier effectif par sport et validation. L'effet de chaque règle sur le calcul est testé
+ * dans `SessionEngineRulesTest`.
+ */
+class SportRulesTest {
+    @Test
+    fun `constructor defaults are the common v7 behaviour`() {
+        val common = SportRules()
+        assertEquals(DuringEffortPolicy.ALWAYS, common.duringEffort)
+        assertEquals(0.0, common.minDurationForIntakesMinutes)
+        assertNull(common.carbSoftCapGramsPerHour)
+        assertNull(common.trainedGutCarbSoftCapGramsPerHour)
+        assertNull(common.intakeIntervalMinutes)
+        assertNull(common.noCarbFirstMinutes)
+        assertNull(common.noCarbLastMinutes)
+        assertTrue(common.continuousHydration)
+        assertEquals(SweatSource.AIR, common.sweatSource)
+        assertNull(common.maxWaterMlPerHour)
+        assertEquals(common, SportRules.COMMON)
+    }
+
+    @Test
+    fun `the three current sports have the common rules`() {
+        Sport.entries.forEach { assertEquals(SportRules(), SportRules.defaultFor(it), "$it") }
+    }
+
+    @Test
+    fun `default parameters carry one entry per sport, the constructor none`() {
+        assertEquals(Sport.entries.associateWith(SportRules::defaultFor), EngineParameters.DEFAULT.sportRules)
+        assertEquals(Sport.entries.toSet(), EngineParameters.DEFAULT.sportRules.keys)
+        assertEquals(emptyMap<Sport, SportRules>(), EngineParameters().sportRules)
+    }
+
+    @Test
+    fun `rules are read from the block, with the common rules as fallback`() {
+        val running = SportRules(intakeIntervalMinutes = 30.0)
+        val parameters = EngineParameters(sportRules = mapOf(Sport.RUNNING to running))
+
+        assertEquals(running, parameters.rulesFor(Sport.RUNNING))
+        assertSame(SportRules.COMMON, parameters.rulesFor(Sport.CYCLING))
+        Sport.entries.forEach { assertEquals(SportRules(), EngineParameters().rulesFor(it)) }
+        Sport.entries.forEach { assertEquals(SportRules(), EngineParameters.DEFAULT.rulesFor(it)) }
+    }
+
+    @Test
+    fun `common rules give exactly the common schedule`() {
+        for (parameters in listOf(EngineParameters.DEFAULT, EngineParameters())) {
+            Sport.entries.forEach { assertEquals(parameters.schedule, parameters.scheduleFor(it), "$it") }
+        }
+        val custom = EngineParameters(schedule = ScheduleParameters(defaultIntervalMinutes = 25.0))
+        Sport.entries.forEach { assertEquals(custom.schedule, custom.scheduleFor(it)) }
+    }
+
+    @Test
+    fun `a sport interval and no-carb windows override the schedule, nothing else`() {
+        val rules = SportRules(intakeIntervalMinutes = 30.0, noCarbFirstMinutes = 45.0, noCarbLastMinutes = 5.0)
+        val parameters = EngineParameters(sportRules = mapOf(Sport.TRAIL to rules))
+
+        assertEquals(
+            parameters.schedule.copy(defaultIntervalMinutes = 30.0, noCarbFirstMinutes = 45.0, noCarbLastMinutes = 5.0),
+            parameters.scheduleFor(Sport.TRAIL)
+        )
+        assertEquals(parameters.schedule, parameters.scheduleFor(Sport.RUNNING))
+        // Une seule surcharge : les autres valeurs restent celles de l'échéancier commun.
+        val onlyFirst = EngineParameters(sportRules = mapOf(Sport.TRAIL to SportRules(noCarbFirstMinutes = 45.0)))
+        assertEquals(onlyFirst.schedule.copy(noCarbFirstMinutes = 45.0), onlyFirst.scheduleFor(Sport.TRAIL))
+    }
+
+    @Test
+    fun `the continuous hydration rule is read from the rules, not from the schedule`() {
+        val parameters =
+            EngineParameters(sportRules = mapOf(Sport.RUNNING to SportRules(continuousHydration = false)))
+        assertEquals(false, parameters.rulesFor(Sport.RUNNING).continuousHydration)
+        assertEquals(parameters.schedule, parameters.scheduleFor(Sport.RUNNING))
+    }
+
+    @Test
+    fun `the sport carb cap depends on the trained gut setting`() {
+        assertNull(SportRules().carbSoftCapFor(trainedGut = false))
+        assertNull(SportRules().carbSoftCapFor(trainedGut = true))
+        val capOnly = SportRules(carbSoftCapGramsPerHour = 60.0)
+        assertEquals(60.0, capOnly.carbSoftCapFor(trainedGut = false))
+        assertEquals(60.0, capOnly.carbSoftCapFor(trainedGut = true))
+        val both = SportRules(carbSoftCapGramsPerHour = 60.0, trainedGutCarbSoftCapGramsPerHour = 90.0)
+        assertEquals(60.0, both.carbSoftCapFor(trainedGut = false))
+        assertEquals(90.0, both.carbSoftCapFor(trainedGut = true))
+        assertNull(SportRules(trainedGutCarbSoftCapGramsPerHour = 90.0).carbSoftCapFor(trainedGut = false))
+    }
+
+    @Test
+    fun `invalid rules are refused`() {
+        val invalid = listOf(
+            { SportRules(minDurationForIntakesMinutes = -1.0) },
+            { SportRules(minDurationForIntakesMinutes = Double.NaN) },
+            { SportRules(minDurationForIntakesMinutes = Double.POSITIVE_INFINITY) },
+            { SportRules(carbSoftCapGramsPerHour = 0.0) },
+            { SportRules(trainedGutCarbSoftCapGramsPerHour = Double.NaN) },
+            { SportRules(intakeIntervalMinutes = -5.0) },
+            { SportRules(maxWaterMlPerHour = Double.POSITIVE_INFINITY) },
+            { SportRules(noCarbFirstMinutes = -1.0) },
+            { SportRules(noCarbLastMinutes = Double.NaN) },
+            { SportRules(carbSoftCapGramsPerHour = 90.0, trainedGutCarbSoftCapGramsPerHour = 60.0) }
+        )
+        invalid.forEachIndexed { index, build -> assertThrows<IllegalArgumentException>("cas $index") { build() } }
+        // Bornes acceptées.
+        SportRules(minDurationForIntakesMinutes = 0.0, noCarbFirstMinutes = 0.0, noCarbLastMinutes = 0.0)
+        SportRules(carbSoftCapGramsPerHour = 60.0, trainedGutCarbSoftCapGramsPerHour = 60.0)
+    }
+
+    /** CA4 : la sudation dans l'eau est refusée tant que la natation (084) n'apporte pas sa table. */
+    @Test
+    fun `the water sweat source is refused until the swimming ticket`() {
+        val error = assertThrows<IllegalArgumentException> { SportRules(sweatSource = SweatSource.WATER) }
+        assertTrue("084" in error.message.orEmpty())
+    }
+
+    @Test
+    fun `sport rules must fit the schedule bounds`() {
+        val schedule = ScheduleParameters()
+        fun parameters(rules: SportRules) = EngineParameters(sportRules = mapOf(Sport.RUNNING to rules))
+
+        assertThrows<IllegalArgumentException> { parameters(SportRules(intakeIntervalMinutes = 4.0)) }
+        assertThrows<IllegalArgumentException> { parameters(SportRules(intakeIntervalMinutes = 121.0)) }
+        parameters(SportRules(intakeIntervalMinutes = schedule.minIntervalMinutes))
+        parameters(SportRules(intakeIntervalMinutes = schedule.maxIntervalMinutes))
+
+        val max = schedule.maxDurationMinutes
+        assertThrows<IllegalArgumentException> { parameters(SportRules(noCarbFirstMinutes = max)) }
+        assertThrows<IllegalArgumentException> {
+            parameters(SportRules(noCarbFirstMinutes = max / 2, noCarbLastMinutes = max / 2))
+        }
+        // Fenêtre absente du sport : celle de l'échéancier commun compte dans la somme.
+        assertThrows<IllegalArgumentException> {
+            parameters(SportRules(noCarbFirstMinutes = max - schedule.noCarbLastMinutes))
+        }
+        parameters(SportRules(noCarbFirstMinutes = max - schedule.noCarbLastMinutes - 1.0))
+    }
+}
