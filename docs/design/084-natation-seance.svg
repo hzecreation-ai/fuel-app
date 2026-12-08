@@ -1,0 +1,253 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1590" height="940" viewBox="0 0 1590 940">
+<title>Ticket 084-a — Natation : plan d'eau libre, carte accompagnateur, séance en cours sans rappel, accueil d'une séance piscine — maquette</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wdth,wght,ROND@25..151,1..1000,0..100&amp;display=swap');
+  text{font-family:'Google Sans Flex',Manrope,'Segoe UI',Roboto,Arial,sans-serif;font-variant-numeric:tabular-nums}
+  .num{font-weight:800;font-variation-settings:'ROND' 100}
+  .u{font-weight:600;font-variation-settings:'ROND' 0}
+  .hd{font-weight:800;font-variation-settings:'ROND' 100}
+  .b{font-weight:700}.m{font-weight:600}
+  .dk .bg{fill:#0A0C0F}.dk .hero{fill:url(#gHeroD)}
+  .dk .sf{fill:#181C20}.dk .sf2{fill:#1E2329}.dk .sf3{fill:#2A3037}
+  .dk .nav{fill:#1E2329;stroke:#2A3037;stroke-width:1}.dk .fl{filter:url(#shF)}
+  .dk .tx{fill:#F5F7F5;color:#F5F7F5}.dk .t2{fill:#A0A8B0;color:#A0A8B0}
+  .dk .ac{fill:#C8F03C;color:#C8F03C}.dk .onAc{fill:#0A0C0F;color:#0A0C0F}.dk .acTx{fill:#C8F03C;color:#C8F03C}
+  .dk .ton{fill:#36451A;color:#36451A}.dk .tonTx{fill:#C8F03C;color:#C8F03C}.dk .ton2{fill:#CFDCA6;color:#CFDCA6}
+  .dk .amb{fill:#FFB870;color:#FFB870}
+  .lt .bg{fill:#F4F5F0}.lt .sf{fill:#FFFFFF}
+  .lt .tx{fill:#0E1113;color:#0E1113}.lt .t2{fill:#4A5058;color:#4A5058}.lt .amb{fill:#9A4A00;color:#9A4A00}
+</style>
+<defs>
+  <clipPath id="ph"><rect width="360" height="780" rx="30"/></clipPath>
+  <linearGradient id="gHeroD" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1F252A"/><stop offset="1" stop-color="#15191D"/></linearGradient>
+  <linearGradient id="gFade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0A0C0F" stop-opacity="0"/><stop offset="0.45" stop-color="#0A0C0F"/></linearGradient>
+  <filter id="shF" x="-20%" y="-30%" width="140%" height="190%"><feDropShadow dx="0" dy="6" stdDeviation="9" flood-color="#000000" flood-opacity="0.55"/></filter>
+  <filter id="shL" x="-10%" y="-20%" width="120%" height="160%"><feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#0E1113" flood-opacity="0.08"/></filter>
+  <symbol id="f-swim" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="18" cy="11.2" r="2.4"/><path d="M2 15Q4 13.4 6 15T10 15T14 15T18 15T22 15V17Q20 15.4 18 17T14 17T10 17T6 17T2 17Z"/><path d="M2 19.5Q4 17.9 6 19.5T10 19.5T14 19.5T18 19.5T22 19.5V21.5Q20 19.9 18 21.5T14 21.5T10 21.5T6 21.5T2 21.5Z"/></g><path d="M4.6 13.4C5.8 8 9.4 5.2 12.8 5.6C13.9 5.8 14.9 6.4 15.6 7.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-gel" viewBox="0 0 24 24"><g transform="rotate(14 12 12)" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 5.2 9 3.6l1.5 1.6L12 3.6l1.5 1.6L15 3.6l1.5 1.6v13.6L15 20.4l-1.5-1.6-1.5 1.6-1.5-1.6L9 20.4l-1.5-1.6z"/><path d="M10.2 12h3.6"/></g></symbol>
+  <symbol id="i-bottle" viewBox="0 0 24 24"><path d="M10 2.5h4V5l2.5 2.5V20a1.5 1.5 0 0 1-1.5 1.5H9A1.5 1.5 0 0 1 7.5 20V7.5L10 5zM7.5 12.5h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-meal" viewBox="0 0 24 24"><path d="M7 3.5v17M4.5 3.5V8a2.5 2.5 0 0 0 5 0V3.5M17 20.5v-17c-2.2 1.2-3.2 3.8-3.2 7.5H17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-glass" viewBox="0 0 24 24"><path d="M6 4h12l-1.6 16.5H7.6zM6.7 10.5h10.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/></g></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8.5 6v12l10-6z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 6v12M15.5 6v12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H5m6-7-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-bell-off" viewBox="0 0 24 24"><path d="M6 16.5h12l-1.5-2V10a4.5 4.5 0 0 0-7.6-3.3M7.5 10v4.5L6 16.5M10 19.5a2 2 0 0 0 4 0M4 4l16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v7.5a1.5 1.5 0 0 1-1.5 1.5H15v-6H9v6H5.5A1.5 1.5 0 0 1 4 18.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-hist" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></g></symbol>
+  <symbol id="i-bag" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 8h13l-1 12.5h-11z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></g></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor"><circle cx="12" cy="12" r="7.5" stroke-width="3.5" stroke-dasharray="3.2 2.7"/><circle cx="12" cy="12" r="4.5" stroke-width="2"/></g></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></symbol>
+</defs>
+
+<rect width="1590" height="940" fill="#E7E8EC"/>
+<text x="30" y="42" font-size="28" class="hd" fill="#1A1D21">Ticket 084-a — Natation : plan, carte accompagnateur, séance en cours</text>
+<text x="30" y="70" font-size="15" fill="#3A4048">« Démarrer » seulement en eau libre avec ravitaillement ; aucune notification ni son ; rien à cocher (l'appli prescrit). En piscine ou sans ravitaillement : conseils avant / après, pas de « Démarrer ».</text>
+
+<!-- ============ 1. PLAN D'EAU LIBRE ============ -->
+<g transform="translate(30,96)" class="dk"><g clip-path="url(#ph)">
+  <rect class="bg" width="360" height="780"/>
+  <text x="24" y="22" font-size="13" class="t2">18:20</text><text x="336" y="22" font-size="13" text-anchor="end" class="t2">74 %</text>
+  <circle cx="38" cy="62" r="22" class="sf"/>
+  <use xlink:href="#i-back" x="26" y="50" width="24" height="24" class="tx"/>
+  <text x="72" y="68" font-size="18" class="tx b">Plan de la séance</text>
+  <circle cx="324" cy="54" r="2.5" class="t2"/><circle cx="324" cy="62" r="2.5" class="t2"/><circle cx="324" cy="70" r="2.5" class="t2"/>
+  <text x="20" y="118" font-size="26" class="hd tx">Tour du lac</text>
+  <text x="20" y="142" font-size="14" class="t2">Natation · Eau libre · demain 08:00 · 3 h</text>
+  <!-- aide CA22 -->
+  <rect x="16" y="156" width="328" height="106" rx="24" class="sf"/>
+  <use xlink:href="#i-info" x="30" y="168" width="22" height="22" class="acTx"/>
+  <text x="60" y="185" font-size="15" class="tx b">À savoir</text>
+  <text x="32" y="209" font-size="14.5" class="tx">Au ravitaillement, privilégie une boisson</text>
+  <text x="32" y="228" font-size="14.5" class="tx">glucidique et des gels ; évite ce qui se</text>
+  <text x="32" y="247" font-size="14.5" class="tx">mâche.</text>
+  <!-- prises -->
+  <text x="20" y="296" font-size="18" class="hd tx">4 arrêts · toutes les 30 min</text>
+  <text x="340" y="296" font-size="15" text-anchor="end" class="acTx b">Régler</text>
+  <path class="sf" d="M40 308H320A24 24 0 0 1 344 332V364A8 8 0 0 1 336 372H24A8 8 0 0 1 16 364V332A24 24 0 0 1 40 308Z"/>
+  <text x="32" y="338" font-size="24" class="num amb">09:00</text><text x="32" y="358" font-size="14" class="t2">1 h 00</text>
+  <text x="112" y="336" font-size="15" class="tx m">180 mL de boisson + 1 gel</text>
+  <text x="112" y="356" font-size="14" class="t2">45 g glucides · 120 mg sodium</text>
+  <rect x="16" y="376" width="328" height="64" rx="8" class="sf"/>
+  <text x="32" y="406" font-size="24" class="num amb">09:30</text><text x="32" y="426" font-size="14" class="t2">1 h 30</text>
+  <text x="112" y="404" font-size="15" class="tx m">180 mL de boisson + 1 gel</text>
+  <text x="112" y="424" font-size="14" class="t2">45 g glucides · 120 mg sodium</text>
+  <rect x="16" y="444" width="328" height="64" rx="8" class="sf"/>
+  <text x="32" y="474" font-size="24" class="num amb">10:00</text><text x="32" y="494" font-size="14" class="t2">2 h 00</text>
+  <text x="112" y="472" font-size="15" class="tx m">180 mL de boisson + 1 gel</text>
+  <text x="112" y="492" font-size="14" class="t2">45 g glucides · 120 mg sodium</text>
+  <path class="sf" d="M24 512H336A8 8 0 0 1 344 520V552A24 24 0 0 1 320 576H40A24 24 0 0 1 16 552V520A8 8 0 0 1 24 512Z"/>
+  <text x="32" y="542" font-size="24" class="num amb">10:30</text><text x="32" y="562" font-size="14" class="t2">2 h 30</text>
+  <text x="112" y="540" font-size="15" class="tx m">180 mL de boisson + 1 gel</text>
+  <text x="112" y="560" font-size="14" class="t2">45 g glucides · 120 mg sodium</text>
+  <rect x="16" y="592" width="328" height="52" rx="24" class="sf"/>
+  <text x="32" y="623" font-size="15" class="tx m">Conseils avant et après</text>
+  <use xlink:href="#i-chev" x="312" y="608" width="20" height="20" class="t2"/>
+  <rect x="0" y="650" width="360" height="130" fill="url(#gFade)"/>
+  <!-- paire : carte accompagnateur + démarrer -->
+  <path class="ton fl" d="M50 692H170A10 10 0 0 1 180 702V750A10 10 0 0 1 170 760H50A34 34 0 0 1 16 726A34 34 0 0 1 50 692Z"/>
+  <text x="98" y="722" font-size="16" text-anchor="middle" class="tonTx b">Carte</text>
+  <text x="98" y="742" font-size="14" text-anchor="middle" class="ton2 m">accompagnateur</text>
+  <path class="ac fl" d="M194 692H310A34 34 0 0 1 344 726A34 34 0 0 1 310 760H194A10 10 0 0 1 184 750V702A10 10 0 0 1 194 692Z"/>
+  <use xlink:href="#i-play" x="210" y="714" width="24" height="24" class="onAc"/>
+  <text x="240" y="733" font-size="18" class="hd onAc">Démarrer</text>
+</g><rect width="360" height="780" rx="30" fill="none" stroke="#3A3F45" stroke-width="2"/></g>
+
+<!-- ============ 2. CARTE ACCOMPAGNATEUR (toujours sur fond clair) ============ -->
+<g transform="translate(420,96)" class="lt"><g clip-path="url(#ph)">
+  <rect class="bg" width="360" height="780"/>
+  <text x="24" y="22" font-size="13" class="t2">18:21</text><text x="336" y="22" font-size="13" text-anchor="end" class="t2">74 %</text>
+  <circle cx="38" cy="62" r="22" class="sf" filter="url(#shL)"/>
+  <use xlink:href="#i-back" x="26" y="50" width="24" height="24" class="tx"/>
+  <text x="72" y="68" font-size="18" class="tx b">Carte accompagnateur</text>
+  <text x="20" y="124" font-size="30" class="hd tx">Tour du lac</text>
+  <text x="20" y="152" font-size="15" class="t2 m">Départ 08:00 · 4 arrêts · fin vers 11:00</text>
+  <!-- légende : les mots du bord -->
+  <rect x="16" y="168" width="328" height="86" rx="24" class="sf" filter="url(#shL)"/>
+  <use xlink:href="#i-bottle" x="30" y="181" width="24" height="24" class="amb"/>
+  <text x="64" y="199" font-size="15" class="tx b">Boisson tendue par l'accompagnateur</text>
+  <use xlink:href="#i-gel" x="30" y="219" width="24" height="24" class="amb"/>
+  <text x="64" y="237" font-size="15" class="tx b">Gel dans la combinaison</text>
+  <!-- une ligne par arrêt -->
+  <path class="sf" d="M40 262H320A24 24 0 0 1 344 286V330A8 8 0 0 1 336 338H24A8 8 0 0 1 16 330V286A24 24 0 0 1 40 262Z" filter="url(#shL)"/>
+  <text x="32" y="304" font-size="36" class="num tx">09:00</text><text x="32" y="326" font-size="14" class="t2">après 1 h 00</text>
+  <use xlink:href="#i-bottle" x="150" y="276" width="22" height="22" class="amb"/><text x="178" y="294" font-size="22" class="num tx">180 mL</text>
+  <use xlink:href="#i-gel" x="150" y="306" width="22" height="22" class="amb"/><text x="178" y="324" font-size="22" class="num tx">1 gel</text>
+  <text x="328" y="300" font-size="24" text-anchor="end" class="num tx">45 g</text><text x="328" y="320" font-size="14" text-anchor="end" class="t2">glucides</text>
+  <rect x="16" y="342" width="328" height="76" rx="8" class="sf" filter="url(#shL)"/>
+  <text x="32" y="384" font-size="36" class="num tx">09:30</text><text x="32" y="406" font-size="14" class="t2">après 1 h 30</text>
+  <use xlink:href="#i-bottle" x="150" y="356" width="22" height="22" class="amb"/><text x="178" y="374" font-size="22" class="num tx">180 mL</text>
+  <use xlink:href="#i-gel" x="150" y="386" width="22" height="22" class="amb"/><text x="178" y="404" font-size="22" class="num tx">1 gel</text>
+  <text x="328" y="380" font-size="24" text-anchor="end" class="num tx">45 g</text><text x="328" y="400" font-size="14" text-anchor="end" class="t2">glucides</text>
+  <rect x="16" y="422" width="328" height="76" rx="8" class="sf" filter="url(#shL)"/>
+  <text x="32" y="464" font-size="36" class="num tx">10:00</text><text x="32" y="486" font-size="14" class="t2">après 2 h 00</text>
+  <use xlink:href="#i-bottle" x="150" y="436" width="22" height="22" class="amb"/><text x="178" y="454" font-size="22" class="num tx">180 mL</text>
+  <use xlink:href="#i-gel" x="150" y="466" width="22" height="22" class="amb"/><text x="178" y="484" font-size="22" class="num tx">1 gel</text>
+  <text x="328" y="460" font-size="24" text-anchor="end" class="num tx">45 g</text><text x="328" y="480" font-size="14" text-anchor="end" class="t2">glucides</text>
+  <path class="sf" d="M24 502H336A8 8 0 0 1 344 510V554A24 24 0 0 1 320 578H40A24 24 0 0 1 16 554V510A8 8 0 0 1 24 502Z" filter="url(#shL)"/>
+  <text x="32" y="544" font-size="36" class="num tx">10:30</text><text x="32" y="566" font-size="14" class="t2">après 2 h 30</text>
+  <use xlink:href="#i-bottle" x="150" y="516" width="22" height="22" class="amb"/><text x="178" y="534" font-size="22" class="num tx">180 mL</text>
+  <use xlink:href="#i-gel" x="150" y="546" width="22" height="22" class="amb"/><text x="178" y="564" font-size="22" class="num tx">1 gel</text>
+  <text x="328" y="540" font-size="24" text-anchor="end" class="num tx">45 g</text><text x="328" y="560" font-size="14" text-anchor="end" class="t2">glucides</text>
+  <text x="20" y="608" font-size="15" class="t2 m">Total : 180 g de glucides · 720 mL</text>
+  <text x="20" y="640" font-size="14" class="t2">Heures calculées depuis le départ prévu.</text>
+  <text x="20" y="658" font-size="14" class="t2">Fais une capture d'écran pour l'envoyer.</text>
+</g><rect width="360" height="780" rx="30" fill="none" stroke="#3A3F45" stroke-width="2"/></g>
+
+<!-- ============ 3. SÉANCE EN COURS — eau libre, sans rappel ============ -->
+<g transform="translate(810,96)" class="dk"><g clip-path="url(#ph)">
+  <rect fill="#000000" width="360" height="780"/>
+  <text x="24" y="22" font-size="13" fill="#A0A8B0">09:12</text><text x="336" y="22" font-size="13" text-anchor="end" fill="#A0A8B0">61 %</text>
+  <rect x="20" y="40" width="100" height="32" rx="16" fill="#C8F03C"/>
+  <circle cx="36" cy="56" r="4" fill="#0A0C0F"/>
+  <text x="48" y="61" font-size="14" class="b" fill="#0A0C0F">En cours</text>
+  <text x="132" y="61" font-size="15" fill="#A0A8B0">Tour du lac</text>
+  <text x="180" y="154" font-size="78" text-anchor="middle" class="num" fill="#F5F7F5">1:12:45</text>
+  <text x="180" y="190" font-size="16" text-anchor="middle" fill="#A0A8B0">sur 3 h · départ 08:00 · fin vers <tspan fill="#F5F7F5" class="b">11:00</tspan></text>
+  <!-- onde du temps ; perles = arrêts (gris = heure passée, sans coche : rien n'est contrôlé) -->
+  <line x1="150" y1="222" x2="336" y2="222" stroke="#2A3037" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M24 222q5.2 -6 10.4 0t10.4 0t10.4 0t10.4 0t10.4 0t10.4 0t10.4 0t10.4 0t10.4 0t10.4 0t10.4 0t10.4 0" fill="none" stroke="#C8F03C" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="128" cy="222" r="7" fill="#A0A8B0" stroke="#000000" stroke-width="2.5"/>
+  <circle cx="180" cy="222" r="10" fill="#FFB870" stroke="#000000" stroke-width="3"/>
+  <circle cx="232" cy="222" r="6.5" fill="#000000" stroke="#FFB870" stroke-width="2.5"/><circle cx="284" cy="222" r="6.5" fill="#000000" stroke="#FFB870" stroke-width="2.5"/>
+  <!-- prochaine prise : heure réelle -->
+  <rect x="16" y="244" width="328" height="262" rx="36" fill="#FFB870"/>
+  <text x="36" y="278" font-size="16" class="m" fill="#2B1700">Prochaine prise à</text>
+  <text x="34" y="346" font-size="70" class="num" fill="#2B1700">09:30</text>
+  <text x="328" y="340" font-size="20" text-anchor="end" class="hd" fill="#2B1700">dans 17 min</text>
+  <use xlink:href="#i-bottle" x="34" y="370" width="24" height="24" color="#2B1700"/>
+  <text x="68" y="388" font-size="20" class="hd" fill="#2B1700">180 mL de boisson</text>
+  <text x="68" y="408" font-size="15" class="m" fill="#2B1700">tendue par l'accompagnateur</text>
+  <use xlink:href="#i-gel" x="34" y="424" width="24" height="24" color="#2B1700"/>
+  <text x="68" y="442" font-size="20" class="hd" fill="#2B1700">1 gel</text>
+  <text x="68" y="462" font-size="15" class="m" fill="#2B1700">dans la combinaison</text>
+  <text x="36" y="490" font-size="15" class="m" fill="#2B1700">45 g de glucides · 120 mg de sodium</text>
+  <!-- toutes les prises, en lecture seule -->
+  <text x="20" y="540" font-size="14" fill="#A0A8B0">Toutes les prises</text>
+  <use xlink:href="#i-bell-off" x="232" y="527" width="16" height="16" color="#A0A8B0"/>
+  <text x="340" y="540" font-size="14" text-anchor="end" fill="#A0A8B0">Aucun rappel</text>
+  <text x="20" y="574" font-size="20" class="num" fill="#A0A8B0">09:00</text><text x="96" y="573" font-size="15" fill="#A0A8B0">180 mL + 1 gel</text><text x="340" y="573" font-size="14" text-anchor="end" fill="#A0A8B0">heure passée</text>
+  <line x1="20" y1="586" x2="340" y2="586" stroke="#2A3037" stroke-width="1"/>
+  <text x="20" y="606" font-size="20" class="num" fill="#FFB870">09:30</text><text x="96" y="605" font-size="15" fill="#F5F7F5">180 mL + 1 gel</text><text x="340" y="605" font-size="14" text-anchor="end" class="b" fill="#FFB870">prochaine</text>
+  <line x1="20" y1="618" x2="340" y2="618" stroke="#2A3037" stroke-width="1"/>
+  <text x="20" y="638" font-size="20" class="num" fill="#F5F7F5">10:00</text><text x="96" y="637" font-size="15" fill="#F5F7F5">180 mL + 1 gel</text>
+  <line x1="20" y1="650" x2="340" y2="650" stroke="#2A3037" stroke-width="1"/>
+  <text x="20" y="670" font-size="20" class="num" fill="#F5F7F5">10:30</text><text x="96" y="669" font-size="15" fill="#F5F7F5">180 mL + 1 gel</text>
+  <!-- Pause / Terminer -->
+  <path d="M44 694H166A10 10 0 0 1 176 704V740A10 10 0 0 1 166 750H44A28 28 0 0 1 16 722A28 28 0 0 1 44 694Z" fill="#1E2329"/>
+  <use xlink:href="#i-pause" x="58" y="713" width="18" height="18" color="#F5F7F5"/>
+  <text x="84" y="728" font-size="17" class="hd" fill="#F5F7F5">Pause</text>
+  <path d="M194 694H316A28 28 0 0 1 344 722A28 28 0 0 1 316 750H194A10 10 0 0 1 184 740V704A10 10 0 0 1 194 694Z" fill="none" stroke="#FF7A6E" stroke-width="2"/>
+  <text x="264" y="728" font-size="17" text-anchor="middle" class="hd" fill="#FF7A6E">Terminer</text>
+  <text x="264" y="769" font-size="14" text-anchor="middle" fill="#A0A8B0">Maintenir 1 s</text>
+</g><rect width="360" height="780" rx="30" fill="none" stroke="#3A3F45" stroke-width="2"/></g>
+
+<!-- ============ 4. ACCUEIL — séance piscine (pas de « Démarrer ») ============ -->
+<g transform="translate(1200,96)" class="dk"><g clip-path="url(#ph)">
+  <rect class="bg" width="360" height="780"/>
+  <text x="24" y="22" font-size="13" class="t2">18:25</text><text x="336" y="22" font-size="13" text-anchor="end" class="t2">74 %</text>
+  <text x="20" y="92" font-size="34" class="hd acTx">Demain 07:00,</text>
+  <text x="20" y="132" font-size="34" class="hd tx">tu nages 1 h</text>
+  <path class="hero" d="M52 152H308A36 36 0 0 1 344 188V352A10 10 0 0 1 334 362H26A10 10 0 0 1 16 352V188A36 36 0 0 1 52 152Z"/>
+  <text x="32" y="188" font-size="19" class="hd tx">Séance technique</text>
+  <use xlink:href="#f-swim" x="32" y="198" width="16" height="16" class="t2"/>
+  <text x="54" y="211" font-size="14" class="t2">Natation · Piscine · 1 h 00</text>
+  <rect x="32" y="224" width="200" height="28" rx="14" class="sf3"/>
+  <use xlink:href="#f-swim" x="42" y="230" width="16" height="16" class="tx"/>
+  <text x="64" y="243" font-size="14" class="tx b">Rien à prendre pendant</text>
+  <use xlink:href="#i-meal" x="32" y="268" width="20" height="20" class="tonTx"/>
+  <text x="64" y="282" font-size="15" class="tx b">04:00 – 05:00</text>
+  <text x="64" y="301" font-size="14" class="t2">Repas ou collation riche en glucides</text>
+  <use xlink:href="#i-glass" x="32" y="314" width="20" height="20" class="tonTx"/>
+  <text x="64" y="328" font-size="15" class="tx b">Avant 05:00</text>
+  <text x="64" y="347" font-size="14" class="t2">Un grand verre d'eau</text>
+  <path class="ton" d="M26 366H134A10 10 0 0 1 144 376V424A10 10 0 0 1 134 434H52A36 36 0 0 1 16 398V376A10 10 0 0 1 26 366Z"/>
+  <text x="80" y="406" font-size="16" text-anchor="middle" class="tonTx b">Modifier</text>
+  <path class="ac" d="M158 366H334A10 10 0 0 1 344 376V398A36 36 0 0 1 308 434H158A10 10 0 0 1 148 424V376A10 10 0 0 1 158 366Z"/>
+  <text x="246" y="406" font-size="17" text-anchor="middle" class="hd onAc">Voir les conseils</text>
+  <!-- mes séances : piscine sans triangle, eau libre avec -->
+  <text x="20" y="472" font-size="18" class="hd tx">Mes séances</text>
+  <path class="sf" d="M40 486H320A24 24 0 0 1 344 510V570A8 8 0 0 1 336 578H24A8 8 0 0 1 16 570V510A24 24 0 0 1 40 486Z"/>
+  <text x="46" y="524" font-size="14" text-anchor="middle" class="t2 m">mer.</text>
+  <text x="46" y="549" font-size="21" text-anchor="middle" class="num tx">9</text>
+  <text x="78" y="510" font-size="16" class="tx b">Séance technique</text>
+  <use xlink:href="#f-swim" x="77" y="520" width="16" height="16" class="t2"/>
+  <text x="98" y="533" font-size="14" class="t2">Natation · Piscine · 07:00 · 1 h</text>
+  <rect x="78" y="542" width="120" height="28" rx="14" class="sf3"/>
+  <text x="90" y="561" font-size="14" class="tx b">Rien pendant</text>
+  <circle cx="324" cy="518" r="2.5" class="t2"/><circle cx="324" cy="526" r="2.5" class="t2"/><circle cx="324" cy="534" r="2.5" class="t2"/>
+  <path class="sf" d="M24 582H336A8 8 0 0 1 344 590V650A24 24 0 0 1 320 674H40A24 24 0 0 1 16 650V590A8 8 0 0 1 24 582Z"/>
+  <text x="46" y="620" font-size="14" text-anchor="middle" class="t2 m">sam.</text>
+  <text x="46" y="645" font-size="21" text-anchor="middle" class="num tx">12</text>
+  <text x="78" y="606" font-size="16" class="tx b">Tour du lac</text>
+  <use xlink:href="#f-swim" x="77" y="616" width="16" height="16" class="t2"/>
+  <text x="98" y="629" font-size="14" class="t2">Natation · Eau libre · 08:00 · 3 h</text>
+  <rect x="78" y="638" width="92" height="28" rx="14" fill="#173A28"/>
+  <use xlink:href="#i-check" x="87" y="644" width="16" height="16" color="#5BE38A"/>
+  <text x="108" y="657" font-size="14" class="b" fill="#5BE38A">Prête</text>
+  <use xlink:href="#i-play" x="266" y="590" width="28" height="28" class="acTx"/>
+  <circle cx="324" cy="598" r="2.5" class="t2"/><circle cx="324" cy="606" r="2.5" class="t2"/><circle cx="324" cy="614" r="2.5" class="t2"/>
+  <rect x="0" y="690" width="360" height="90" fill="url(#gFade)"/>
+  <rect x="16" y="704" width="260" height="64" rx="24" class="nav fl"/>
+  <rect x="25" y="711" width="56" height="32" rx="16" class="ac"/>
+  <use xlink:href="#i-home" x="41" y="715" width="24" height="24" class="onAc"/>
+  <use xlink:href="#i-hist" x="103" y="715" width="24" height="24" class="t2"/>
+  <use xlink:href="#i-bag" x="165" y="715" width="24" height="24" class="t2"/>
+  <use xlink:href="#i-gear" x="227" y="715" width="24" height="24" class="t2"/>
+  <g font-size="12" text-anchor="middle"><text x="53" y="758" class="tx b">Accueil</text><text x="115" y="758" class="t2">Historique</text><text x="177" y="758" class="t2">Produits</text><text x="239" y="758" class="t2">Réglages</text></g>
+  <rect x="284" y="704" width="60" height="64" rx="20" class="ac fl"/>
+  <use xlink:href="#i-plus" x="300" y="722" width="28" height="28" class="onAc"/>
+</g><rect width="360" height="780" rx="30" fill="none" stroke="#3A3F45" stroke-width="2"/></g>
+
+<g font-size="15" fill="#1A1D21" font-weight="700">
+  <text x="210" y="904" text-anchor="middle">1 · Plan d'eau libre (aide, 4 arrêts)</text>
+  <text x="600" y="904" text-anchor="middle">2 · Carte accompagnateur (fond clair)</text>
+  <text x="990" y="904" text-anchor="middle">3 · Séance en cours, sans rappel</text>
+  <text x="1380" y="904" text-anchor="middle">4 · Accueil : séance piscine, sans « Démarrer »</text>
+</g>
+<text x="30" y="928" font-size="13" fill="#3A4048">Même exemple que le résultat : eau libre 3 h, départ 08:00, 4 arrêts de 1 h à 2 h 30. La carte accompagnateur reste claire même en thème sombre (reflets au soleil). Aucune case « pris ». Règles : 084-natation.md.</text>
+<text x="1560" y="928" font-size="12" text-anchor="end" fill="#8A9098">v1</text>
+</svg>
