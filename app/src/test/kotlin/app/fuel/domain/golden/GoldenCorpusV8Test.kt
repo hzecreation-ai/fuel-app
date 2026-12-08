@@ -46,9 +46,9 @@ class GoldenCorpusV8Test : GoldenCorpusChecks() {
 
     private companion object {
         /** Nombre de lignes de `cases.jsonl` (à changer avec l'empreinte, sur décision écrite seulement). */
-        const val CASE_COUNT = 0
+        const val CASE_COUNT = 3_073
 
         /** Empreinte SHA-256 de `cases.jsonl` (fins de ligne `\n`). */
-        const val SHA256 = "à remplir après la génération unique"
+        const val SHA256 = "c51f9d366f36fba8b004011aa3d6508a99420fd393c658914730df43842ad6aa"
     }
 }
