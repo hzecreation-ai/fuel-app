@@ -1,5 +1,12 @@
 # ADR 014 — Séance multisport à segments
 
+> **À revoir au regard de l'ADR 013 (acceptée le 08/12/2026) et du découpage de la natation (084-a à 084-j), avant validation — note de l'architecte du 08/12/2026, sans réécriture :**
+> 1. **Moteur** : `MultisportCalculator` (`:app/domain`) qui appelle `SessionCalculator` est remplacé par un calcul **dans `:engine`** qui appelle `SessionEngine` une fois par segment (ADR 013 § 2) ; le segment natation reçoit ses règles de `rulesFor(SWIMMING)` (aucune prise sans ravitaillement), ses conditions d'eau (`SessionInput.water`) et `feedSupport`.
+> 2. **Version** : **`ENGINE_VERSION` 8 → 9** (8 = règles de la natation, ticket 084-c), et non 7 → 8.
+> 3. **Rappels** : « aucun rappel en natation » se lit dans la caractéristique `Sport.remindersDuringEffort` (ajoutée par 084-c), par segment ; plus de règle écrite pour la natation.
+> 4. **Base** : la natation prend la migration Room **8 → 9** (084-d, colonnes d'eau) ; la table `session_segment` passera donc en **9 → 10**. Les colonnes d'eau (`waterVenue`, `waterTempC`, `wetsuit`, `feedSupport`) sont à reprendre dans `session_segment` pour le segment natation.
+> 5. **Relecture des paramètres** : `sportRules` se relit en ignorant les clés de sport inconnues depuis 084-b (décision de la fiche 084) ; rien à prévoir de plus pour les segments.
+
 - **Statut** : **proposée (07/12/2026, architecte)** — à valider par le porteur (ticket 085-a) avant tout code.
 - **Origine** : revue de conception du 02/12/2026 (`docs/revues/2026-12-02-revue-conception.md`, §1, recommandation 2), étude du ticket 085, décisions du porteur du 07/12/2026.
 - **Liens** : ADR 006 (moteur isolé), ADR 004 et 008 (Intervals.icu), ADR 010 (catalogue des sports), ticket 084 (natation), tickets 085-a à 085-g.
