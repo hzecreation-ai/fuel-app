@@ -4405,3 +4405,15 @@ Branche `feature/084-b-moteur-eau-sans-prise` (depuis `develop` `51226d2`). Fich
 - En sudation dans l'eau, `HydrationConditions.temperatureCelsius` / `relativeHumidityPercent` gardent les défauts de l'air (20 °C, 50 %) sans hypothèse signalée : l'écran du 084-f doit lire `conditions.water` et ne pas afficher l'air pour la natation.
 - Le texte de `BODY_MASS_USED` (« utilisé pour la transpiration et la perte tolérée ») est inexact pour la natation (le poids ne sert qu'à la perte tolérée) : à revoir au 084-f.
 - Le saut d'une entrée de sport inconnue repose sur `ignoreUnknownKeys` (configuration de persistance) ; un `Json` strict ne relit qu'une entrée inconnue vide.
+
+### 124.3 Revue + QA (08/12/2026)
+Suite complète verte, tests unitaires rejoués (`--rerun`) : app 2 311 (166 ignorés), data 190 (1 ignoré), engine 581, network 143, 0 échec. Corpus `golden/engine-v7/` intact (`git diff 51226d2 -- app/src/test/resources` vide).
+
+| # | Contre-épreuve rejouée en QA | Résultat |
+|---|---|---|
+| Q-084b-14 | `WATER_FLOOR` gardé dans une séance sans prise | rouge : `SessionEngineRulesTest` « WATER_FLOOR ==> expected: <null> but was: <300.0> » (2 tests), `SessionEngineNoIntakeTest` (3 tests) |
+| Q-084b-15 | Air lu pour une règle `WATER` (dès qu'une température de l'air est saisie) | rouge : `SessionEngineWaterSweatTest` « never reads the air… » « expected: <500.0> but was: <3000.0> » |
+| Q-084b-16 | Seuil de durée remis en non strict (`<`) | rouge : 3 tests à règles de test (`SessionEngineRulesTest` ×2, `SessionEngineFeedSupportTest`) ; corpus v7 et tous les autres tests verts (sans effet pour les règles communes, seuil 0) |
+| Q-084b-17 | `PersistenceJson.ignoreUnknownKeys = false` | rouge : `SportRulesCompatibilityTest` « a session whose parameters carry an unknown sport… » (« unknown key 'duringEffort' at path: $.sportRules ») et les relectures v1–v7 : la dépendance est verrouillée par un test |
+
+Chaque mutation retirée, `git status` propre ensuite. Notes pour la suite reportées dans les fiches 084-c et 084-f.

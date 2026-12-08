@@ -72,7 +72,7 @@ enum class NoIntakeReason {
     /** Le sport n'en permet jamais (`DuringEffortPolicy.NEVER`). */
     SPORT,
 
-    /** Séance plus courte que `SportRules.minDurationForIntakesMinutes`. */
+    /** Séance qui ne dure pas plus que `SportRules.minDurationForIntakesMinutes` (seuil strict, ticket 084-b). */
     DURATION,
 
     /** Le sport n'en permet qu'avec un ravitaillement déclaré, et aucun ne l'est (`WITH_FEED_SUPPORT`). */

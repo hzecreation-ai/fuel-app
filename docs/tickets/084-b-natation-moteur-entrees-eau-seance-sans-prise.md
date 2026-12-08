@@ -1,6 +1,6 @@
 # Ticket 084-b — Natation, moteur 1 : entrées d'eau, sudation dans l'eau, séance sans prise cohérente
 
-- **Statut** : en revue
+- **Statut** : revue + QA vertes (08/12/2026), prêt pour la PR
 - **Taille** : M
 - **Agent** : developpeur, puis revue + QA
 - **Dépendances** : 112 (fusionné) ; réponses du PO aux questions 6 et 12 de la fiche 084 (facteurs et bornes de la table) — **répondues le 08/12/2026** (reportées au CA5)
@@ -70,3 +70,27 @@ Branche `feature/084-b-moteur-eau-sans-prise`. `ENGINE_VERSION` reste 7 ; corpus
 - Seuil de durée strict appliqué à toutes les politiques (sans effet sur les règles communes, seuil 0).
 - `EngineStrings.kt` modifié en plus d'`EngineTexts.kt` (les `when` exhaustifs des libellés y sont).
 - Le commit 8c74eff contenait un test rouge, corrigé par 4d8c20f.
+
+## Revue + QA (08/12/2026)
+**Verdict : vert, prêt pour la PR.** Aucun défaut bloquant. Branche relue de 51226d2 à a79021b.
+
+### Vérifications
+- CA1 à CA10 vérifiés sur le code et les tests (voir `docs/tests.md` § 124.3). Suite complète verte, tests unitaires rejoués (`--rerun`) : app 2 311 (166 ignorés), data 190 (1 ignoré), engine 581, network 143, 0 échec ; `:engine:check` (JaCoCo) vert. Release minifiée non rejouée en QA (vérifiée par le développeur, à confirmer par la CI).
+- Corpus `golden/engine-v7/` intact (`git diff 51226d2 -- app/src/test/resources` vide). `ENGINE_VERSION` = 7.
+- Aucun écran changé : côté `:app`, seuls `EngineStrings.kt`, `EngineTexts.kt` et `strings_engine.xml` (5 textes nouveaux, inatteignables) ; `SessionCalculator.kt`, Room et export inchangés.
+- Contre-épreuves rejouées : `WATER_FLOOR` gardé, air lu pour `WATER`, seuil non strict, `ignoreUnknownKeys = false` : toutes rouges, mutations retirées, `git status` propre.
+
+### Points à trancher
+1. **`GoldenCorpusTest` retouché** : acceptable. Le fichier du corpus, l'empreinte et la comparaison sont intacts ; seule la garde de couverture (liste des codes inatteignables) déclare les 5 codes de l'eau, ce que la garde impose pour tout code nouveau. CA6 (« sans modification ») vise le corpus et son résultat, respectés. Note reportée au 084-c (le corpus v8 devra les couvrir).
+2. **Conditions de l'air gardant les défauts dans l'eau** : sans effet sur le calcul ; risque d'affichage seulement. Note reportée au 084-f (n'afficher que `conditions.water` pour la natation, test à prévoir).
+3. **Texte de `BODY_MASS_USED`** : inexact pour la natation, inatteignable aujourd'hui. Notes reportées au 084-c et au 084-f.
+4. **`ignoreUnknownKeys`** : `PersistenceJson` l'active ; dépendance verrouillée par `SportRulesCompatibilityTest` (rouge si on le retire, contre-épreuve Q-084b-17). Un `Json` strict ne relit qu'une entrée inconnue vide, documenté dans le sérialiseur.
+5. **Seuil strict** : sans effet pour vélo, course et trail (seuil 0, durée ≥ 1 min) ; en remettant `<`, seuls 3 tests à règles construites dans le test virent au rouge, le corpus v7 reste vert. La valeur attendue modifiée du 111 (90 min pile ⇒ `None(DURATION)`) portait sur une règle de test (`minDurationForIntakesMinutes = 90.0`) et suit la décision PO Q3 ; un cas à 91 min garde l'ancienne vérification.
+6. **`ALLOWED_FLUID_DEFICIT` retiré** : juste. C'est un terme du calcul de l'eau nécessaire (cible pendant), listé parmi les retraits au CA2 ; la perte de poids attendue et son avertissement se lisent contre le seuil des paramètres (2 %), pas contre cette étape. Note reportée au 084-f.
+7. **Commit 8c74eff avec un test rouge** (corrigé par 4d8c20f) : sans gravité si la PR est fusionnée en bloc (pas de fusion commit par commit ni de bissection à travers ce commit) ; signalé au tech lead.
+
+### Corrections faites en revue
+- KDoc de `NoIntakeReason.DURATION` (« plus courte que ») aligné sur le seuil strict.
+
+### Remarque mineure (non corrigée, sans effet aujourd'hui)
+- La température de l'eau est contrôlée dès qu'elle est fournie, même pour une règle `AIR` qui l'ignore ensuite : le contrôle catalogue du 084-c (conditions d'eau refusées à terre) tranchera ; note reportée au 084-c.

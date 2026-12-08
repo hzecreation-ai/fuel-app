@@ -26,3 +26,8 @@ Afficher le résultat d'une séance de natation à partir du seul résultat du m
 
 ## Hors périmètre
 Plan de ravito, horaires, séance en cours, carte accompagnateur (084-g). Pesée avant / après (Q7 : retirée du 084, décision PO 08/12 ; fiche pour tous les sports à valider par le porteur).
+
+## Notes reportées par la revue + QA du 084-b (08/12/2026)
+- **Conditions de l'air dans l'eau** : pour une sudation dans l'eau, `HydrationConditions.temperatureCelsius` / `relativeHumidityPercent` gardent les défauts des paramètres (20 °C, 50 %) **sans** hypothèse signalée, et le profil de sudation vaut le défaut s'il n'est pas saisi. L'écran du résultat (et la fiche d'une séance) ne doit **jamais** les afficher pour la natation : lire `conditions.water` (température de l'eau, combinaison) et les étapes `WATER_TEMPERATURE`, `WATER_SWEAT_RATE`, `WETSUIT_SWEAT_FLOOR`. Test à prévoir : aucune température de l'air ni humidité affichée pour une séance de natation.
+- **Hypothèse `BODY_MASS_USED`** : texte inexact pour la natation (le poids n'entre pas dans la perte sudorale dans l'eau) ; voir la note du 084-c, à vérifier à l'écran.
+- **Séance sans prise** : `ALLOWED_FLUID_DEFICIT` (perte d'eau tolérée) est retiré des étapes ; l'avertissement `EXPECTED_LOSS_ABOVE_TARGET` reste et se lit avec le seuil des paramètres (2 % du poids), pas avec cette étape.
