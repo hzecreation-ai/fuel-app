@@ -1,6 +1,6 @@
 # Ticket 084 — Règles métier propres à un sport (natation, ski de fond) — étude PO
 
-- **Statut** : étude PO validée par le porteur (07/12/2026) ; note technique tranchée et **découpage en tickets 084-a à 084-j validé par le porteur (08/12/2026)** par l'architecte (08/12/2026) — **à valider par le porteur** ; questions au PO **répondues le 08/12/2026** (11 tranchées par le PO, 3 points à valider par le porteur : Q1 intervalle modifiable, Q7 fiche pesée, Q14 démarrage)
+- **Statut** : étude PO validée par le porteur (07/12/2026) ; note technique tranchée et **découpage en tickets 084-a à 084-j proposé par l’architecte et validé par le porteur (08/12/2026)** — **à valider par le porteur** ; questions au PO **répondues le 08/12/2026** (11 tranchées par le PO, 3 points à valider par le porteur : Q1 intervalle modifiable, Q7 fiche pesée, Q14 démarrage)
 - **Taille** : M (métier) ; réalisation découpée en 10 tickets S/M (voir « Découpage »)
 - **Dépendances** : 083 (catalogue des sports), 109 à 112 (ADR 013, fusionnés)
 
