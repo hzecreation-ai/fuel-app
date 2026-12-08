@@ -13,4 +13,10 @@ object TestScreens {
      * tel dialogue fixent cet écran.
      */
     const val DIALOG_WITH_FIELD = "w320dp-h780dp"
+
+    /**
+     * Téléphone de référence en paysage (BUG-200) : 780 × 360 dp, sous la hauteur « compacte » de Material (480 dp).
+     * Pour vérifier qu'un écran à éléments fixes laisse encore une zone qui défile.
+     */
+    const val PHONE_LANDSCAPE = "w780dp-h360dp-land"
 }

@@ -104,9 +104,36 @@ class FuelingGaugeModelTest {
 
     @Test
     fun `gauges are pinned only while they stand three abreast`() {
-        assertTrue(FuelingGaugeModel.pinGauges(1f))
-        assertTrue(FuelingGaugeModel.pinGauges(1.1f))
-        assertFalse(FuelingGaugeModel.pinGauges(1.15f))
-        assertFalse(FuelingGaugeModel.pinGauges(2f))
+        assertTrue(FuelingGaugeModel.pinGauges(1f, PORTRAIT))
+        assertTrue(FuelingGaugeModel.pinGauges(1.1f, PORTRAIT))
+        assertFalse(FuelingGaugeModel.pinGauges(1.15f, PORTRAIT))
+        assertFalse(FuelingGaugeModel.pinGauges(2f, PORTRAIT))
+    }
+
+    /** BUG-200 : épinglées seulement si la fenêtre fait au moins 480 dp de haut (bornes 479 / 480). */
+    @Test
+    fun `gauges are pinned only in a window at least 480 dp high`() {
+        assertEquals(480f, FuelingGaugeModel.PIN_MIN_WINDOW_HEIGHT_DP, 0f)
+        assertTrue(FuelingGaugeModel.pinGauges(1f, 480f))
+        assertFalse(FuelingGaugeModel.pinGauges(1f, 479f))
+        assertFalse(FuelingGaugeModel.pinGauges(1f, 479.9f))
+        // Paysage d'un téléphone courant (Galaxy S25 ≈ 384 dp de haut, Robolectric 360 dp).
+        assertFalse(FuelingGaugeModel.pinGauges(1f, 384f))
+        assertFalse(FuelingGaugeModel.pinGauges(1f, 360f))
+        // Fenêtre haute mais grande police : la règle de la police reste (défilent).
+        assertFalse(FuelingGaugeModel.pinGauges(2f, 480f))
+        // Fenêtre basse et grande police : défilent.
+        assertFalse(FuelingGaugeModel.pinGauges(2f, 360f))
+    }
+
+    /** Hauteur pas encore mesurée (0) : la police seule décide, comme avant BUG-200. */
+    @Test
+    fun `an unmeasured window height leaves the decision to the font scale`() {
+        assertTrue(FuelingGaugeModel.pinGauges(1f, 0f))
+        assertFalse(FuelingGaugeModel.pinGauges(2f, 0f))
+    }
+
+    private companion object {
+        const val PORTRAIT = 780f
     }
 }

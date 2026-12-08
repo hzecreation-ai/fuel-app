@@ -54,11 +54,21 @@ data class GaugeDisplay(
  */
 object FuelingGaugeModel {
     /**
-     * Les jauges restent épinglées en tête (hors du défilement) tant qu'elles sont trois de front. Dès qu'elles
-     * passent en lignes (police ≥ 115 %, [NutrientKit.usesGaugeInlineLayout]), elles défilent avec le plan :
-     * épinglées, elles prendraient la moitié de l'écran et ne laisseraient presque plus de place au plan.
+     * BUG-200 : hauteur de fenêtre minimale (dp) pour épingler les jauges, limite de la classe de hauteur « compacte »
+     * de Material 3. Un téléphone en paysage (≈ 360 dp de haut) est dessous ; tout téléphone en portrait au-dessus.
      */
-    fun pinGauges(fontScale: Float): Boolean = !NutrientKit.usesGaugeInlineLayout(fontScale)
+    const val PIN_MIN_WINDOW_HEIGHT_DP: Float = 480f
+
+    /**
+     * Les jauges restent épinglées en tête (hors du défilement) tant qu'elles sont trois de front **et** que la
+     * fenêtre est assez haute. Dès qu'elles passent en lignes (police ≥ 115 %, [NutrientKit.usesGaugeInlineLayout]),
+     * ou si la fenêtre fait moins de [PIN_MIN_WINDOW_HEIGHT_DP] de haut (paysage, BUG-200), elles défilent avec le
+     * plan : épinglées, elles prendraient tout ou presque tout l'écran et ne laisseraient plus de place au plan.
+     *
+     * [windowHeightDp] ≤ 0 : hauteur pas encore mesurée (première composition) ; seule la police décide.
+     */
+    fun pinGauges(fontScale: Float, windowHeightDp: Float): Boolean = !NutrientKit.usesGaugeInlineLayout(fontScale) &&
+        (windowHeightDp <= 0f || windowHeightDp >= PIN_MIN_WINDOW_HEIGHT_DP)
 
     /**
      * État du kit : plan vide → `Empty` (piste seule) ; `BY_THIRST` → `Empty` (état neutre, pas une alerte) ;

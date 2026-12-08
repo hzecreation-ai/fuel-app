@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -232,8 +233,9 @@ fun FuelingContent(
         )
     }
 
-    // Jauges épinglées hors du défilement, sauf en grande police (jauges en lignes) : elles prendraient l'écran.
-    val pinGauges = FuelingGaugeModel.pinGauges(LocalDensity.current.fontScale)
+    // Jauges épinglées hors du défilement, sauf en grande police (jauges en lignes) ou en fenêtre basse (paysage,
+    // BUG-200) : elles prendraient l'écran.
+    val pinGauges = FuelingGaugeModel.pinGauges(LocalDensity.current.fontScale, windowHeightDp())
     val showGauges = !state.notFound && state.targets != null && state.evaluation != null
     SubScreen(
         titleRes = R.string.fueling_title,
@@ -241,7 +243,7 @@ fun FuelingContent(
         onClose = onClose?.let { { requestLeave(true) } },
         snackbar = snackbar,
         header = if (pinGauges && showGauges) {
-            { GaugesBlock(state) }
+            { GaugesBlock(state, pinned = true) }
         } else {
             null
         },
@@ -272,7 +274,7 @@ fun FuelingContent(
         }
         val evaluation = state.evaluation
         if (evaluation != null) {
-            if (!pinGauges) GaugesBlock(state)
+            if (!pinGauges) GaugesBlock(state, pinned = false)
             if (evaluation.gauge(Nutrient.WATER) == null) {
                 Text(
                     stringResource(R.string.gauge_no_hydration),
@@ -355,16 +357,24 @@ private fun TargetsText(state: FuelingUiState) {
     }
 }
 
+/** Hauteur de la fenêtre en dp (BUG-200), sans bibliothèque de classes de taille ; 0 tant qu'elle n'est pas mesurée. */
+@Composable
+private fun windowHeightDp(): Float {
+    val height = LocalWindowInfo.current.containerSize.height
+    return with(LocalDensity.current) { height.toDp().value }
+}
+
 /**
  * Titre « Où en est le plan », rappel « forme pleine = cible atteinte » et les jauges : trois de front, ou une par
- * ligne quand la police est agrandie (CA5).
+ * ligne quand la police est agrandie (CA5). [pinned] : bloc épinglé sous la barre du haut, sinon dans le défilement
+ * (grande police, ou fenêtre basse en paysage, BUG-200 : elles y restent trois de front à 100 %).
  */
 @Composable
-private fun GaugesBlock(state: FuelingUiState) {
+private fun GaugesBlock(state: FuelingUiState, pinned: Boolean) {
     val evaluation = state.evaluation ?: return
     val gauges = Nutrient.entries.mapNotNull { evaluation.gauge(it) }
     val planEmpty = state.lines.isEmpty()
-    val pinned = FuelingGaugeModel.pinGauges(LocalDensity.current.fontScale)
+    val inline = NutrientKit.usesGaugeInlineLayout(LocalDensity.current.fontScale)
     // Épinglées : collées à la barre du haut ; dans le défilement : un titre de section comme les autres.
     val top = if (pinned) FuelDimens.targetGap else FuelDimens.sectionGap
     Column(Modifier.fillMaxWidth().padding(top = top, bottom = FuelDimens.blockGap)) {
@@ -379,7 +389,7 @@ private fun GaugesBlock(state: FuelingUiState) {
             color = LocalFuelPalette.current.onSurfaceVariant
         )
         Spacer(Modifier.height(FuelDimens.blockGap))
-        if (pinned) {
+        if (!inline) {
             FlowRow(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
