@@ -80,8 +80,10 @@ data class HydrationResult(
  * 6. Totaux et perte de poids attendue = (S − eau) × durée / poids.
  *
  * Fonction pure : aucun accès réseau, disque ni horloge ; la météo est fournie par l'appelant (ADR 005).
+ *
+ * `internal` à `:engine` (ticket 111, ADR 013 § 3) : hors du moteur, le calcul d'une séance passe par `SessionEngine`.
  */
-class HydrationCalculator(private val parameters: HydrationParameters = EngineParameters.DEFAULT.hydration) {
+internal class HydrationCalculator(private val parameters: HydrationParameters = EngineParameters.DEFAULT.hydration) {
 
     fun calculate(input: HydrationInput): EngineResult<HydrationResult> {
         val errors = validate(input)

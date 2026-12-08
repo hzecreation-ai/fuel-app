@@ -127,6 +127,30 @@ class SessionEngineTest {
         )
     }
 
+    /**
+     * Ticket 111 (D1) : oracle déplacé de `MethodFactsEngineEntryQaTest` (`:app`), qui ne voit plus le calculateur
+     * vélo (`internal`). Exemple de la page « méthode » (1 h 25, IF 0,70, FTP 210 W), paramètres par défaut et
+     * plafond absolu ramené à 30 g/h : `SessionEngine` = calcul vélo direct, exactement.
+     */
+    @Test
+    fun `the method page cycling example equals the direct cycling calculation, default and custom parameters`() {
+        val defaults = EngineParameters.DEFAULT
+        val custom = defaults.copy(cycling = defaults.cycling.copy(softCapGramsPerHour = 30.0))
+        for (parameters in listOf(defaults, custom)) {
+            val direct = (
+                CyclingCarbCalculator(parameters.cycling, parameters.recovery)
+                    .calculate(CyclingInput(85.0, 210.0, CyclingIntensity.ByIntensityFactor(0.70))) as
+                    EngineResult.Success
+                ).value
+            val viaEngine = (
+                SessionEngine(parameters).calculate(
+                    SessionInput(Sport.CYCLING, SessionIntensity.Power.ByIntensityFactor(0.70, ftpWatts = 210.0), 85.0)
+                ) as EngineResult.Success
+                ).value
+            assertEquals(direct.values, viaEngine.carbs.values)
+        }
+    }
+
     @Test
     fun `cycling with a perceived effort uses the perceived method`() {
         val rpe = success(SessionInput(Sport.CYCLING, SessionIntensity.Perceived.Rpe(6), 120.0))

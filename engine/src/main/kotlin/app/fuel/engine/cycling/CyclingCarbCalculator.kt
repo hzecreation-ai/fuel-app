@@ -67,8 +67,10 @@ data class CarbResult(
  * ([CyclingParameters.softCapAt]).
  *
  * Fonction pure : aucun accès réseau, disque ni horloge (CAL-1 CA5).
+ *
+ * `internal` à `:engine` (ticket 111, ADR 013 § 3) : hors du moteur, le calcul d'une séance passe par `SessionEngine`.
  */
-class CyclingCarbCalculator(
+internal class CyclingCarbCalculator(
     private val parameters: CyclingParameters = EngineParameters.DEFAULT.cycling,
     recoveryParameters: RecoveryParameters = EngineParameters.DEFAULT.recovery
 ) {

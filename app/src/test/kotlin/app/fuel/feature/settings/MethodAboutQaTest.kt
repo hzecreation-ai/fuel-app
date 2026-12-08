@@ -16,6 +16,7 @@ import app.fuel.R
 import app.fuel.engine.ENGINE_VERSION
 import app.fuel.engine.EngineResult
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.Sport
 import app.fuel.engine.StepId
 import app.fuel.engine.SweatProfile
 import app.fuel.engine.SweatSaltiness
@@ -23,10 +24,12 @@ import app.fuel.engine.composition.CompositionTargets
 import app.fuel.engine.composition.FuelItem
 import app.fuel.engine.composition.PlanComposer
 import app.fuel.engine.composition.ProposalIssue
-import app.fuel.engine.hydration.HydrationCalculator
-import app.fuel.engine.hydration.HydrationInput
-import app.fuel.engine.hydration.HydrationIntensity
 import app.fuel.engine.hydration.HydrationResult
+import app.fuel.engine.session.AirConditions
+import app.fuel.engine.session.Athlete
+import app.fuel.engine.session.SessionEngine
+import app.fuel.engine.session.SessionInput
+import app.fuel.engine.session.SessionIntensity
 import app.fuel.ui.theme.FuelTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -143,18 +146,22 @@ class MethodAboutQaTest {
 
     // --- Confrontation au moteur v6 (BUG-085) -------------------------------------------------------------------
 
+    /**
+     * Eau et sodium d'une séance au niveau [level] (ticket 111, D1 : par `SessionEngine`, le calculateur d'eau étant
+     * `internal` au moteur) : mêmes champs que l'ancienne `HydrationInput` (niveau, température, humidité 50 %,
+     * profil, salinité moyenne, poids absent, pas de pic).
+     */
     private fun hydration(minutes: Double, profile: SweatProfile, level: IntensityLevel, celsius: Double) = (
-        HydrationCalculator().calculate(
-            HydrationInput(
+        SessionEngine().calculate(
+            SessionInput(
+                Sport.RUNNING,
+                SessionIntensity.Perceived.Level(level),
                 minutes,
-                HydrationIntensity.Level(level),
-                celsius,
-                50.0,
-                profile,
-                SweatSaltiness.AVERAGE
+                air = AirConditions(celsius, 50.0),
+                athlete = Athlete(profile, SweatSaltiness.AVERAGE)
             )
         ) as EngineResult.Success
-        ).value
+        ).value.hydration
 
     /**
      * La page dit : « si même 250 mL dépassent l'eau conseillée, aucune boisson n'est imposée » et « plafonds jamais

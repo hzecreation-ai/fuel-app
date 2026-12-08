@@ -52,8 +52,10 @@ data class PerceivedEffortCarbResult(
  * Le sport ne change pas la matrice (même matrice pour les trois, architecture §6.2) ; il conditionne
  * l'estimation de durée ([Sport.supportsCourseEstimate] : trail). Fonction pure : aucun accès réseau, disque
  * ni horloge.
+ *
+ * `internal` à `:engine` (ticket 111, ADR 013 § 3) : hors du moteur, le calcul d'une séance passe par `SessionEngine`.
  */
-class PerceivedEffortCarbCalculator(
+internal class PerceivedEffortCarbCalculator(
     private val parameters: PerceivedEffortParameters = EngineParameters.DEFAULT.perceivedEffort,
     recoveryParameters: RecoveryParameters = EngineParameters.DEFAULT.recovery
 ) {
