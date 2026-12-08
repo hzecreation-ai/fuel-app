@@ -4,6 +4,7 @@ import androidx.room.TypeConverter
 import app.fuel.data.model.ProductAccent
 import app.fuel.data.model.ProductIcon
 import app.fuel.data.model.Symptom
+import app.fuel.engine.WaterVenue
 
 /** Conversions Room. Les énumérations simples sont gérées nativement par Room (stockées par leur nom). */
 class Converters {
@@ -36,7 +37,22 @@ class Converters {
     @TypeConverter
     fun stringToAccent(value: String?): ProductAccent? = ProductAccent.fromName(value)
 
+    /** Lieu de nage d'une séance (ticket 084-d) → son nom ; `null` = séance à terre. */
+    @TypeConverter
+    fun waterVenueToString(value: WaterVenue?): String? = value?.name
+
+    /**
+     * Inverse de [waterVenueToString], **tolérant** comme [stringToIcon] : un nom inconnu (version plus récente) donne
+     * `null` au lieu de l'exception du convertisseur d'énumération natif de Room ; l'entrée moteur (`inputsJson`) reste
+     * la référence du calcul.
+     */
+    @TypeConverter
+    fun stringToWaterVenue(value: String?): WaterVenue? = waterVenueOf(value)
+
     private companion object {
         const val SEPARATOR = ","
     }
 }
+
+/** Lieu de nage par son nom ; `null` si absent ou inconnu (base et export, ticket 084-d). */
+internal fun waterVenueOf(name: String?): WaterVenue? = WaterVenue.entries.firstOrNull { it.name == name }
