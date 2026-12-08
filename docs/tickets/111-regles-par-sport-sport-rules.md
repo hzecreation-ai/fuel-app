@@ -43,3 +43,6 @@ Consigner chaque message d'échec, puis retirer la mutation.
 - Le branchement de `FuelingViewModel`, `ScheduleViewModel`, `LiveReminders`, `ScheduleScreens` sur `scheduleFor` (112).
 - La préférence d'intervalle du profil face à une règle de sport (à trancher par le PO dans le 084).
 - La salinité de la sueur (fiche 113 différée).
+
+## Note de la revue + QA du 109 (08/12/2026)
+`GoldenSnapshot` (tests du 109) calcule `schedule` et l'échéancier avec `parameters.schedule`. Tant que l'adaptateur du test n'utilise pas `parameters.scheduleFor(case.request.sport)`, une régression de l'échéancier **par sport** laisserait le corpus vert. Le 111 doit donc faire ce changement dans `GoldenSnapshot` (sans toucher au dossier `golden/` ni à son empreinte), et ses contre-épreuves « corpus rouge sur `schedule` » doivent être rejouées après ce changement. Le 112 s'appuie dessus.

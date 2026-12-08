@@ -162,6 +162,9 @@ Mutations temporaires (script hors dépôt), retirées après chaque passe (`git
 - « distance sans D+ » est rangé dans `invalid` mais **accepté** (D+ = 0 m) ; idem « niveau absent » (Facile par défaut) : comportement actuel figé.
 - Saisies non finies (NaN, infini) absentes : `PersistenceJson` ne sait pas les écrire dans `inputsJson` ; elles ne peuvent pas venir du formulaire.
 
+## Décision du chef de projet (08/12/2026)
+Taille du corpus acceptée telle quelle (10,3 Mo brut, ≈ 590 Ko compressé dans Git) : les réductions proposées affaibliraient la détection pour un gain négligeable (avis de la revue + QA).
+
 ## Revue + QA (08/12/2026)
 **Verdict : favorable** — détail et messages d'échec dans [`docs/tests.md` § 117](../tests.md).
 - CA1 à CA9 vérifiés. Aucun fichier de production modifié ; `ENGINE_VERSION` 7, `FORMAT_VERSION` 1.
