@@ -8,6 +8,7 @@ import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.db.entity.ScheduledIntakeEntity
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.db.entity.SessionItemEntity
+import app.fuel.data.db.waterVenueOf
 import app.fuel.data.model.IntakeKind
 import app.fuel.data.model.IntakePortion
 import app.fuel.data.model.IntakeStatus
@@ -29,6 +30,8 @@ import app.fuel.engine.Sport
 import app.fuel.engine.SweatProfile
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -69,6 +72,9 @@ const val BACKUP_FORMAT_ID: String = "app.fuel.backup"
  * Ticket 081 (sans changement de version, ajout facultatif) : réglage `showPlanProducts` du profil ; absent = désactivé.
  *
  * Ticket 097 (sans changement de version, ajout facultatif) : réglage `trainedGut` du profil ; absent = désactivé.
+ *
+ * Ticket 084-d (sans changement de version, ajouts facultatifs, schéma 9) : `waterVenue`, `waterTempC`, `wetsuit` et
+ * `feedSupport` des séances de natation ; absents (fichier plus ancien, séance à terre) = `null`.
  */
 const val BACKUP_FORMAT_VERSION: Int = 2
 
@@ -255,6 +261,23 @@ internal data class BackupSession(
     val intakeIntervalMin: Int? = null,
     val hydrationRhythmMin: Int? = null,
     val sipRemindersEnabled: Boolean? = null,
+    /**
+     * Natation (ticket 084-d, même format, ajouts facultatifs) : lieu de nage par son nom (inconnu ou absent = `null`,
+     * comme l'icône d'un produit), température de l'eau, combinaison et ravitaillement déclaré. Jamais écrits pour une
+     * séance à terre (`EncodeDefault.NEVER`) : son export reste identique à celui du schéma 8.
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val waterVenue: String? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val waterTempC: Double? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val wetsuit: Boolean? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val feedSupport: Boolean? = null,
     val engineVersion: Int,
     /** Entrée complète du moteur (colonne `inputsJson`). */
     val inputs: JsonElement,
@@ -540,7 +563,7 @@ internal object BackupCodec {
         val sessionsOk = c.sessions.all {
             it.durationMin > 0 && it.pausedTotalMs >= 0 && it.distanceKm.isNonNegative() &&
                 it.elevationGainM.isNonNegative() && it.targetCarbsGph >= 0.0 && it.targetCarbsTotalG >= 0.0 &&
-                it.targetWaterMlph >= 0.0 && it.targetSodiumMgph >= 0.0
+                it.targetWaterMlph >= 0.0 && it.targetSodiumMgph >= 0.0 && it.hasPlausibleWater()
         }
         val itemsOk = c.sessionItems.all { it.quantity >= 0.0 }
         val intakesOk = c.intakes.all {
@@ -550,6 +573,17 @@ internal object BackupCodec {
                 }
         }
         return profileOk && productsOk && templatesOk && sessionsOk && itemsOk && intakesOk
+    }
+
+    /**
+     * Colonnes d'eau (ticket 084-d) cohérentes avec le sport, comme la saisie que le moteur accepte (décision D2) :
+     * aucune pour un sport à terre ; lieu proposé par le sport ; ravitaillement seulement là où il est possible.
+     */
+    private fun SessionEntity.hasPlausibleWater(): Boolean = if (sport.waterVenues.isEmpty()) {
+        waterVenue == null && waterTempC == null && wetsuit == null && feedSupport == null
+    } else {
+        (waterVenue == null || waterVenue in sport.waterVenues) &&
+            (feedSupport != true || waterVenue?.feedSupportPossible == true)
     }
 
     /**
@@ -600,6 +634,10 @@ internal object BackupCodec {
         intakeIntervalMin = intakeIntervalMin,
         hydrationRhythmMin = hydrationRhythmMin,
         sipRemindersEnabled = sipRemindersEnabled,
+        waterVenue = waterVenue?.name,
+        waterTempC = waterTempC,
+        wetsuit = wetsuit,
+        feedSupport = feedSupport,
         engineVersion = engineVersion,
         inputs = embed(inputsJson),
         params = embed(paramsJson),
@@ -657,7 +695,11 @@ internal object BackupCodec {
         calcDetailsJson = calcDetails.toColumn() ?: return null,
         intakeIntervalMin = intakeIntervalMin,
         hydrationRhythmMin = hydrationRhythmMin,
-        sipRemindersEnabled = sipRemindersEnabled
+        sipRemindersEnabled = sipRemindersEnabled,
+        waterVenue = waterVenueOf(waterVenue),
+        waterTempC = waterTempC,
+        wetsuit = wetsuit,
+        feedSupport = feedSupport
     )
 
     private fun ScheduledIntakeEntity.toBackup() = BackupIntake(
