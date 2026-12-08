@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Build debug « Kerozen dev » (ticket 114) : même fleur, fond brun ambré (tertiaryContainer sombre de J) au lieu de
+    l'encre, pour la distinguer d'un coup d'œil de la version Play installée à côté.
+-->
+<resources>
+    <color name="launcher_background">#FF3A2410</color>
+</resources>

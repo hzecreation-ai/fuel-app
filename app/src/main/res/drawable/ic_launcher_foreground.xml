@@ -1,11 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Icône provisoire : une goutte (à remplacer avec le nom définitif, D4). -->
+<!--
+    Icône de Kerozen (ticket 114), d'après docs/design/store-icone.svg : fleur citron à 8 lobes, anneau encre, cœur ambre.
+    Repère du dessin : -50…+50 (rayon de la fleur 50), mis à l'échelle comme sur l'icône de la fiche Play Store
+    (512 px = les 72 dp visibles) : 3,6 × 36 / 256 = 0,50625. Fleur de rayon 25,3 dp, dans la zone sûre de 33 dp.
+    L'anneau est un trou (evenOdd) : il laisse voir le fond, comme sur store-icone.svg (anneau de la couleur du fond).
+    Sert aussi d'icône à l'écran de démarrage (themes.xml).
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,30C54,30 38,49 38,60a16,16 0,0 0,32 0C70,49 54,30 54,30z" />
+    <group
+        android:translateX="54"
+        android:translateY="54"
+        android:scaleX="0.50625"
+        android:scaleY="0.50625">
+        <path
+            android:fillColor="@color/launcher_flower"
+            android:fillType="evenOdd"
+            android:pathData="M42.87,-14.52A18.33,18.33 0,0 1,42.87 14.52A6,6 0,0 0,40.58 20.05A18.33,18.33 0,0 1,20.05 40.58A6,6 0,0 0,14.52 42.87A18.33,18.33 0,0 1,-14.52 42.87A6,6 0,0 0,-20.05 40.58A18.33,18.33 0,0 1,-40.58 20.05A6,6 0,0 0,-42.87 14.52A18.33,18.33 0,0 1,-42.87 -14.52A6,6 0,0 0,-40.58 -20.05A18.33,18.33 0,0 1,-20.05 -40.58A6,6 0,0 0,-14.52 -42.87A18.33,18.33 0,0 1,14.52 -42.87A6,6 0,0 0,20.05 -40.58A18.33,18.33 0,0 1,40.58 -20.05A6,6 0,0 0,42.87 -14.52ZM21.11,0A21.11,21.11 0,1 0,-21.11 0A21.11,21.11 0,1 0,21.11 0Z" />
+        <path
+            android:fillColor="@color/launcher_heart"
+            android:pathData="M11.11,0A11.11,11.11 0,1 0,-11.11 0A11.11,11.11 0,1 0,11.11 0Z" />
+    </group>
 </vector>
