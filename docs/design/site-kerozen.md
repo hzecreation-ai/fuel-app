@@ -105,6 +105,7 @@ D'où viennent les messages (tous validés pour la fiche Play Store) :
 
 - **But** : dire où l'on est et garder le bouton à portée.
 - **Contenu** : la marque (fleur + « Kerozen »), qui ramène en haut de page ; sur ordinateur, 4 liens d'ancre : « Comment ça marche », « Pendant l'effort », « Tes données », « Questions » ; le bouton.
+  - *Écart accepté (chef de projet, 08/12/2026, réserve R3 du ticket 117)* : les 4 liens d'ancre ne s'affichent qu'à partir de **1200 px** de large (et non 1024 px), faute de place entre 1024 et 1199 px à côté de la marque et du bouton ; dans cette plage, les mêmes liens restent dans le pied de page.
 - **Bouton** : « Télécharger » sur téléphone (bouton tonal, pour laisser la vedette au bouton citron du héros), « Télécharger sur Google Play » sur ordinateur (citron).
 - **Comportement** : la barre reste collée en haut au défilement. 64 px de haut sur téléphone, 80 px sur ordinateur. Pas de menu « hamburger » : sur téléphone, les liens sont dans le pied de page.
 

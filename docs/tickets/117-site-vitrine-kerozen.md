@@ -1,6 +1,6 @@
 # Ticket 117 — Site vitrine de Kerozen (site statique pour Cloudflare Pages)
 
-- **Statut** : revue et QA vertes avec réserves (08/12/2026) ; mise en ligne à faire par le porteur (compte Cloudflare à créer, action visible de l'extérieur)
+- **Statut** : en revue — corrections finales faites (08/12/2026) après revue et QA vertes avec réserves ; mise en ligne à faire par le porteur (compte Cloudflare à créer, action visible de l'extérieur)
 - **Taille** : M
 - **Agents** : designer-ux (conception), developpeur (construction), qa (revue + QA)
 - **Dépendances** : 021 (publication, fiche Play Store), politique de confidentialité publiée (`docs/publication/politique-de-confidentialite.md`)
@@ -27,21 +27,21 @@ Un site vitrine pour Kerozen, une page d'accueil et trois pages annexes (confide
 **Lisibilité et accès**
 - [x] 10. Paires texte / fond du tableau 5.1, aucune sous 4,5.
 - [x] 11. Aucun texte sous 14 px ; texte courant ≥ 16 px sur téléphone.
-- [~] 12. Zones cliquables ≥ 48 × 48 px sur téléphone, 8 px d'écart (réserve R2 : liens dans le texte courant des pages annexes).
+- [x] 12. Zones cliquables ≥ 48 × 48 px sur téléphone, 8 px d'écart. Exception acceptée (chef de projet, 08/12/2026, R2) : les liens placés dans une phrase du texte courant (adresse e-mail, URL, « texte de la licence ») gardent la hauteur de la ligne, comme le permettent les règles d'accessibilité (exception WCAG des liens dans le texte).
 - [x] 13. Textes alternatifs de la partie 7.2 ; décors ignorés.
 - [x] 14. Un seul `h1` par page, titres dans l'ordre, `lang="fr"`, lien « Aller au contenu ».
 - [x] 15. Tout se parcourt au clavier, contour de focus visible (2 px, `texte`).
-- [ ] 16. À 200 % de texte, à 360 px : aucun défilement horizontal (tenu), **mais des mots de titres coupés** : BUG-202.
+- [x] 16. À 200 % de texte, à 360 px : aucun défilement horizontal, aucun mot de titre coupé (BUG-202 corrigé ; seules les adresses des liens se coupent, volontairement).
 
 **Comportement**
 - [x] 17. Pas de défilement horizontal à 360, 390, 768, 1024, 1440 px.
-- [x] 18. Adresse du Play Store à un seul endroit ; tous les boutons à l'état « Bientôt », non cliquables (réserve R4).
+- [x] 18. Adresse du Play Store à un seul endroit ; tous les boutons à l'état « Bientôt », non cliquables ; redirection `/google-play` en commentaire jusqu'à la publication (R4).
 - [x] 19. Barre du haut collée, ne cache pas le titre d'un bloc atteint par une ancre.
 - [x] 20. Aucune animation continue ; « réduire les animations » : aucune transition.
 - [x] 21. Page 404 pour une adresse inconnue, avec retour à l'accueil.
 
 ## Réalisation (08/12/2026)
-- Dossier `site/` : `index.html`, `confidentialite.html`, `mentions-legales.html`, `aide.html`, `404.html`, `css/site.css`, police Google Sans Flex auto-hébergée (`fonts/`, 49 Ko, licence `OFL.txt`), captures 1 à 8 recadrées en WebP 480/720/960 + repli PNG, `favicon.svg`, `img/icone-180.png`, `_headers` (CSP limitée au site, en-têtes de sécurité, cache), `_redirects` (`/google-play` → fiche Play Store, seul endroit où l'adresse figure), `robots.txt`, `README.md` (dépôt sur Cloudflare Pages, bascule « Bientôt » → « Télécharger » par une ligne de `css/site.css`).
+- Dossier `site/` : `index.html`, `confidentialite.html`, `mentions-legales.html`, `aide.html`, `404.html`, `css/site.css`, police Google Sans Flex auto-hébergée (`fonts/`, 49 Ko, licence `OFL.txt`), captures 1 à 8 recadrées en WebP 480/720/960 + repli PNG, `favicon.svg`, `img/icone-180.png`, `_headers` (CSP limitée au site, en-têtes de sécurité, cache), `_redirects` (`/google-play` → fiche Play Store, seul endroit où l'adresse figure), `robots.txt` ; procédure de dépôt et de bascule dans `docs/site.md` (hors du dossier publié, voir corrections finales).
 - Mentions légales : éditeur « hze creation », à titre non professionnel, directeur de la publication « hze creation » (décision du porteur du 08/12/2026, commit `5e8355f`) ; hébergeur Cloudflare, Inc.
 - Repères « À COMPLÉTER » restants, tous en commentaires (non affichés) : base légale de l'anonymat de l'éditeur à vérifier sur Légifrance (LCEN, art. 1-1) ; paragraphe « ce site » de la politique de confidentialité (PO, aux deux versions le même jour) ; `canonical`, `og:url`, `og:image` et `Sitemap:` quand l'adresse du site sera connue.
 
@@ -60,7 +60,7 @@ Un site vitrine pour Kerozen, une page d'accueil et trois pages annexes (confide
 2. « performance », « fringale », « optimal », « garanti » : 0 ; « santé » seulement dans des renvois à un professionnel de santé. Bloc « À savoir » en `#F5F7F5` (`.a-savoir p { color: var(--texte) }`).
 3. Aucun logo ni rouge Intervals.icu ; pictogramme calendrier maison ; mention d'indépendance dans le bloc 7 et le pied de page de chaque page.
 4. Captures 1 à 8 regardées : écrans réels, produits génériques (« Barre amande », « Gel citron »…), aucune donnée personnelle ni marque. Voir réserve R8.
-5. `vous|votre|vos` : 0 occurrence dans les pages, `README.md`, `_headers`, `_redirects`, `robots.txt`.
+5. `vous|votre|vos` : 0 occurrence dans les pages, `README.md` (devenu `docs/site.md`), `_headers`, `_redirects`, `robots.txt`.
 6. Requêtes relevées : uniquement `127.0.0.1:8140` (HTML, CSS, police, images, favicon) ; aucun `http(s)://` en `src`, `srcset` ou `url()` ; les liens sortants (open-meteo.com, intervals.icu, cnil.fr, cloudflare.com) sont de simples liens.
 7. `document.cookie` vide, `localStorage` et `sessionStorage` vides, `Network.getCookies` = 0, sur les 5 pages.
 8. Aucun `<script>`, aucun attribut `on…=` ; captures JavaScript désactivé identiques (`sansjs-*.png`) ; la FAQ utilise `details`.
@@ -94,6 +94,21 @@ Un site vitrine pour Kerozen, une page d'accueil et trois pages annexes (confide
 - **R9 — Mentions légales** : l'adresse et le téléphone de Cloudflare viennent de la page publique de Cloudflare (non revérifiés en ligne par la QA) ; la base légale de l'anonymat de l'éditeur reste à vérifier sur Légifrance (repère en commentaire).
 
 ### Non vérifié
-- Le comportement réel de Cloudflare Pages (application de `_headers` et `_redirects`, adresses sans `.html`, 404) : à contrôler après le premier dépôt, avec la liste du README.
+- Le comportement réel de Cloudflare Pages (application de `_headers` et `_redirects`, adresses sans `.html`, 404) : à contrôler après le premier dépôt, avec la liste de `docs/site.md`.
 - Firefox, Safari, et un vrai téléphone Android (seul Edge/Chromium headless a été utilisé).
 - Validation W3C formelle du HTML (outil non installable ici).
+
+## Corrections finales (developpeur, 08/12/2026, décisions du chef de projet sur les réserves)
+- **R1 — BUG-202 : corrigé.** Tailles des titres bornées par la largeur de l'écran dans `site/css/site.css` (`min(clamp(…), Nvw)`) ; à 200 % et 360 px, plus aucun mot de titre coupé ; rendu à 390 et 1440 px en taille normale identique au pixel près. Détail et preuves dans `BUG-202-site-titres-coupes-texte-200.md`.
+- **R2 — accepté** : exception des liens dans une phrase, notée au critère 12.
+- **R3 — accepté** : liens d'ancre de la barre à partir de 1200 px ; écart noté dans `docs/design/site-kerozen.md` (partie 3, bloc 0, barre du haut).
+- **R4 — fait** : ligne `/google-play` de `site/_redirects` mise en commentaire jusqu'à la publication de la fiche ; la procédure de bascule (`docs/site.md`) dit de décommenter cette ligne, de basculer le CSS et d'incrémenter la version.
+- **R5 — fait** : `site/README.md` déplacé vers `docs/site.md` (n'est plus publié) ; renvois mis à jour (`site/_redirects`, commentaire de `site/css/site.css`, ce ticket).
+- **R6 — fait** : feuille de style appelée en `css/site.css?v=1` sur les 5 pages (`/css/site.css?v=1` pour `404.html`) ; « incrémenter `v` » ajouté à la procédure de bascule et aux règles d'entretien.
+- **R7, R8, R9** : rien à faire ; R8 (captures 4 et 6, avis PO/porteur) et R9 (Cloudflare et Légifrance à revérifier) restent ouvertes.
+
+### Comment tester
+1. Servir `site/` en local, Edge ou Chrome, 360 px de large, police par défaut doublée (Paramètres > Apparence > Taille de police « Très grande », ou `Page.setFontSizes` à 32 px) : aucun mot de titre coupé sur les 5 pages, pas de défilement horizontal.
+2. Taille normale, 390 et 1440 px : rendu inchangé.
+3. `/google-play` en local : page 404 (redirection en commentaire). Onglet Réseau : la feuille est chargée en `css/site.css?v=1`, sans erreur de CSP.
+4. `site/` ne contient plus de `README.md`.

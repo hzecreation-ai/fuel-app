@@ -3,12 +3,14 @@
    Téléphone d'abord ; paliers à 600 px et 1024 px (partie 6.1 de la spécification). */
 
 /* ==========================================================================
-   BASCULE GOOGLE PLAY : le seul réglage à changer le jour où la fiche est publique.
+   BASCULE GOOGLE PLAY : réglage à changer le jour où la fiche est publique.
    - Fiche pas encore publique (aujourd'hui) : la première règle est active, les
      boutons affichent « Bientôt sur Google Play » et ne sont pas des liens.
    - Fiche publique : mettre la première règle en commentaire et activer la seconde.
    L'adresse de la fiche est écrite une seule fois, dans le fichier _redirects
-   (/google-play -> fiche Play Store). Voir README.md.
+   (/google-play -> fiche Play Store), en commentaire jusqu'à la publication : le
+   décommenter le même jour, et incrémenter la version (css/site.css?v=N) dans les
+   5 pages. Procédure complète : docs/site.md du dépôt.
    ========================================================================== */
 .gp-live { display: none !important; }
 /* .gp-soon { display: none !important; } */
@@ -42,10 +44,13 @@
 
   --police: "Google Sans Flex", system-ui, "Segoe UI", Roboto, Arial, sans-serif;
 
-  --fs-t1: clamp(2.625rem, 1.5rem + 4.6vw, 4.5rem);
-  --fs-t2: clamp(1.75rem, 1.25rem + 2vw, 3rem);
-  --fs-t3: clamp(1.5rem, 1.35rem + 0.6vw, 1.75rem);
-  --fs-carte: clamp(1.375rem, 1.28rem + 0.4vw, 1.625rem);
+  /* Titres bornés aussi par la largeur de l'écran (min(…, Nvw)) : avec le texte agrandi
+     à 200 % sur un téléphone de 360 px, les mots longs restent entiers (BUG-202).
+     À taille de texte normale, la borne est au-dessus de la valeur : rendu inchangé. */
+  --fs-t1: min(clamp(2.625rem, 1.5rem + 4.6vw, 4.5rem), 13vw);
+  --fs-t2: min(clamp(1.75rem, 1.25rem + 2vw, 3rem), 10vw);
+  --fs-t3: min(clamp(1.5rem, 1.35rem + 0.6vw, 1.75rem), 8.5vw);
+  --fs-carte: min(clamp(1.375rem, 1.28rem + 0.4vw, 1.625rem), 8vw);
   --fs-point: 1rem;
   --fs-chapeau: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem);
   --fs-texte: 1rem;
