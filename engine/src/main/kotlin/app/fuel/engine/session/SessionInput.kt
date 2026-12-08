@@ -4,6 +4,7 @@ import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
 import app.fuel.engine.SweatProfile
 import app.fuel.engine.SweatSaltiness
+import app.fuel.engine.WaterVenue
 
 /**
  * Intensité d'une séance, telle que saisie (ADR 013 § 2, ticket 110). Les valeurs absentes restent `null` : c'est le
@@ -102,9 +103,22 @@ data class Athlete(
 )
 
 /**
+ * Conditions d'eau d'une séance de natation (ticket 084-b, décision D2 de l'architecte), lues par la sudation dans
+ * l'eau quand la règle du sport est `SweatSource.WATER`.
+ *
+ * @property venue piscine ou eau libre (contrôles du catalogue au 084-c).
+ * @property temperatureCelsius température de l'eau ; `null` ⇒ ligne par défaut (18–24 °C), hypothèse signalée.
+ * @property wetsuit combinaison portée.
+ */
+data class WaterConditions(val venue: WaterVenue, val temperatureCelsius: Double? = null, val wetsuit: Boolean = false)
+
+/**
  * Entrée de la porte d'entrée [SessionEngine] (ADR 013 § 2) : **un segment d'un seul sport**.
  *
  * @property durationMinutes durée saisie ; facultative si un parcours permet de l'estimer (trail).
+ * @property water conditions d'eau (natation, ticket 084-b) ; `null` (défaut) : aucune, comportement v7.
+ * @property feedSupport ravitaillement déclaré (natation en eau libre, ticket 084-b), lu par la politique
+ * `DuringEffortPolicy.WITH_FEED_SUPPORT` ; faux par défaut, comportement v7.
  */
 data class SessionInput(
     val sport: Sport,
@@ -112,5 +126,7 @@ data class SessionInput(
     val durationMinutes: Double? = null,
     val course: SessionCourse? = null,
     val air: AirConditions = AirConditions(),
-    val athlete: Athlete = Athlete()
+    val athlete: Athlete = Athlete(),
+    val water: WaterConditions? = null,
+    val feedSupport: Boolean = false
 )

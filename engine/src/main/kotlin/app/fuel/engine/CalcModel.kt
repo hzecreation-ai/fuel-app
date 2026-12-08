@@ -127,6 +127,17 @@ enum class StepId {
     /** Facteur de sudation lié au poids = poids / poids de référence, borné. */
     BODY_MASS_SWEAT_FACTOR,
 
+    // --- Sudation dans l'eau (natation, ticket 084-b), à la place de la base et des facteurs ci-dessus ---
+
+    /** Température de l'eau saisie (°C) ; absente sans température saisie (hypothèse `DEFAULT_WATER_TEMPERATURE`). */
+    WATER_TEMPERATURE,
+
+    /** Perte sudorale lue dans la table de l'eau d'après la température (mL/h), avant la combinaison. */
+    WATER_SWEAT_RATE,
+
+    /** Combinaison en eau chaude (≥ 22 °C par défaut) : perte sudorale minimale retenue (mL/h). */
+    WETSUIT_SWEAT_FLOOR,
+
     /** Perte sudorale estimée = base × facteurs (mL/h). */
     SWEAT_RATE,
 
@@ -324,6 +335,12 @@ enum class AssumptionCode {
     /** Poids saisi utilisé (sudation et déficit toléré). */
     BODY_MASS_USED,
 
+    /**
+     * Natation (ticket 084-b) : température de l'eau non saisie ; perte sudorale de la ligne 18–24 °C, combinaison
+     * sans effet (décision PO du 08/12/2026, Q12).
+     */
+    DEFAULT_WATER_TEMPERATURE,
+
     // --- Composition (ticket 006) ---
 
     /** Composition : des produits n'indiquent pas leur ratio glucose:fructose ; leurs glucides comptent comme glucose. */
@@ -379,6 +396,9 @@ enum class InputError {
 
     /** Poids non fini ou hors de la plage acceptée (30–200 kg par défaut). */
     BODY_MASS_OUT_OF_RANGE,
+
+    /** Température de l'eau non finie ou hors de la plage acceptée (0 à 40 °C par défaut ; natation, ticket 084-b). */
+    WATER_TEMPERATURE_OUT_OF_RANGE,
 
     /** Plan de boisson : eau prévue négative ou non finie. */
     PLANNED_WATER_INVALID,

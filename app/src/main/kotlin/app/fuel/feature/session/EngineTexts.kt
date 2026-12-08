@@ -133,6 +133,7 @@ fun AssumptionCode.formatArgs(p: EngineParameters = EngineParameters.DEFAULT): L
     AssumptionCode.DEFAULT_TEMPERATURE -> listOf(n(p.hydration.defaultTemperatureCelsius, 1))
     AssumptionCode.DEFAULT_HUMIDITY -> listOf(n(p.hydration.defaultRelativeHumidityPercent))
     AssumptionCode.REFERENCE_BODY_MASS -> listOf(n(p.hydration.referenceBodyMassKg, 1))
+    AssumptionCode.DEFAULT_WATER_TEMPERATURE -> listOf(n(p.hydration.waterSweat.withoutTemperatureMlPerHour))
     else -> emptyList()
 }
 
@@ -168,6 +169,11 @@ fun InputError.formatArgs(
     )
 
     InputError.BODY_MASS_OUT_OF_RANGE -> listOf(n(p.hydration.minBodyMassKg), n(p.hydration.maxBodyMassKg))
+
+    InputError.WATER_TEMPERATURE_OUT_OF_RANGE -> listOf(
+        n(p.hydration.waterSweat.minTemperatureCelsius),
+        n(p.hydration.waterSweat.maxTemperatureCelsius)
+    )
 
     InputError.INTERVAL_OUT_OF_RANGE -> listOf(n(schedule.minIntervalMinutes), n(schedule.maxIntervalMinutes))
 

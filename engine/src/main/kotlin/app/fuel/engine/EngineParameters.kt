@@ -24,6 +24,9 @@ import kotlinx.serialization.Serializable
  * Bloc [sportRules] (règles par sport, ADR 013 § 1, ticket 111) : vide au constructeur, donc pour un bloc enregistré
  * avant le ticket 111 ; [DEFAULT] porte une entrée par sport ([SportRules.defaultFor]). Un sport absent du bloc a les
  * règles communes ([rulesFor]).
+ * Relecture tolérante ([SportRulesMapSerializer], ticket 084-b) : JSON écrit inchangé ; à la lecture, l'entrée d'un sport
+ * inconnu (ajouté par une version ultérieure) est ignorée, une valeur inconnue dans l'entrée d'un sport connu reste
+ * une erreur.
  */
 @Serializable
 data class EngineParameters(
@@ -33,6 +36,7 @@ data class EngineParameters(
     val hydration: HydrationParameters = HydrationParameters(),
     val composition: CompositionParameters = CompositionParameters(),
     val schedule: ScheduleParameters = ScheduleParameters(),
+    @Serializable(with = SportRulesMapSerializer::class)
     val sportRules: Map<Sport, SportRules> = emptyMap()
 ) {
     init {

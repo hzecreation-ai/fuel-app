@@ -1,6 +1,5 @@
 package app.fuel.engine.session
 
-import app.fuel.engine.CalcStep
 import app.fuel.engine.DuringEffortPolicy
 import app.fuel.engine.ENGINE_VERSION
 import app.fuel.engine.EngineParameters
@@ -10,6 +9,8 @@ import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
 import app.fuel.engine.SportRules
 import app.fuel.engine.StepId
+import app.fuel.engine.WarningCode
+import app.fuel.engine.cycling.CarbValues
 import app.fuel.engine.cycling.CyclingCarbCalculator
 import app.fuel.engine.cycling.CyclingInput
 import app.fuel.engine.cycling.CyclingIntensity
@@ -84,7 +85,7 @@ class SessionEngine(val parameters: EngineParameters = EngineParameters.DEFAULT)
 
             is EngineResult.Success -> {
                 val rules = parameters.rulesFor(input.sport)
-                val decision = intakesDuring(rules, durationMinutes)
+                val decision = intakesDuring(rules, durationMinutes, input.feedSupport)
                 val result = SessionResult(
                     durationMinutes,
                     carbs,
@@ -101,25 +102,33 @@ class SessionEngine(val parameters: EngineParameters = EngineParameters.DEFAULT)
     }
 
     /**
-     * Décision « prises pendant » (ticket 111) : la politique du sport ([DuringEffortPolicy]) d'abord, puis la durée
-     * minimale. Le ravitaillement déclaré n'existe pas encore dans [SessionInput] (natation, 084) : avec
-     * [DuringEffortPolicy.WITH_FEED_SUPPORT], aucune prise pendant ([NoIntakeReason.NO_FEED_SUPPORT]).
+     * Décision « prises pendant » (ticket 111, 084-b) : la politique du sport ([DuringEffortPolicy]) d'abord, puis la
+     * durée minimale. [DuringEffortPolicy.WITH_FEED_SUPPORT] : prises seulement si un ravitaillement est déclaré
+     * ([SessionInput.feedSupport]), sinon [NoIntakeReason.NO_FEED_SUPPORT]. Durée : prises seulement si la durée
+     * retenue est **strictement** supérieure à `minDurationForIntakesMinutes` (décision PO du 08/12/2026, Q3 : à
+     * 90 min pile, aucune prise) ; sans effet pour les règles communes (seuil 0, durée d'au moins 1 min).
      */
-    internal fun intakesDuring(rules: SportRules, durationMinutes: Double): IntakesDuringEffort {
+    internal fun intakesDuring(rules: SportRules, durationMinutes: Double, feedSupport: Boolean): IntakesDuringEffort {
         val policyReason = when (rules.duringEffort) {
             DuringEffortPolicy.ALWAYS -> null
             DuringEffortPolicy.NEVER -> NoIntakeReason.SPORT
-            DuringEffortPolicy.WITH_FEED_SUPPORT -> NoIntakeReason.NO_FEED_SUPPORT
+            DuringEffortPolicy.WITH_FEED_SUPPORT -> NoIntakeReason.NO_FEED_SUPPORT.takeUnless { feedSupport }
         }
         val reason = policyReason
-            ?: NoIntakeReason.DURATION.takeIf { durationMinutes < rules.minDurationForIntakesMinutes }
+            ?: NoIntakeReason.DURATION.takeIf { durationMinutes <= rules.minDurationForIntakesMinutes }
         return reason?.let { IntakesDuringEffort.None(it) } ?: IntakesDuringEffort.Allowed
     }
 
     /**
-     * Séance sans prise pendant l'effort : cibles glucides, eau et sodium (par heure et totales, valeurs et étapes) à 0 ;
-     * perte sudorale gardée, perte de poids attendue recalculée sans eau bue. Avertissements et hypothèses inchangés
-     * (leur affichage pour ces séances relève de la natation, 084).
+     * Séance sans prise pendant l'effort (note technique (b) de la fiche 084, réalisée au 084-b) : le résultat ne
+     * contient plus rien qui décrive une cible pendant l'effort.
+     * - Valeurs : cibles et totaux de glucides, d'eau et de sodium à 0, cible brute à 0, `capped = false` ; perte
+     *   sudorale gardée, perte de poids attendue recalculée sans eau bue.
+     * - Glucides : avertissements retirés (tous décrivent la cible) ; étapes gardées seulement pour la durée
+     *   ([noIntakeScope] = [NoIntakeScope.DURATION]) ; hypothèses et récupération gardées.
+     * - Eau et sodium : étapes et avertissements classés par [noIntakeScope] ; « cible pendant » retirés, estimation
+     *   de la perte gardée ; `EXPECTED_LOSS_ABOVE_TARGET` et l'étape `EXPECTED_BODY_MASS_LOSS` recalculés.
+     * Sans étape `SOFT_CAP`, `compositionTargets()` n'a plus de plafond de séance.
      */
     private fun withoutIntakes(result: SessionResult): SessionResult {
         val carbs = result.carbs
@@ -127,25 +136,28 @@ class SessionEngine(val parameters: EngineParameters = EngineParameters.DEFAULT)
         val conditions = hydration.conditions
         val lossPercent = hydration.values.sweatRateMlPerHour * conditions.durationHours /
             (conditions.bodyMassKg * ML_PER_KG) * PERCENT
-        val zeroed = setOf(
-            StepId.TARGET_PER_HOUR,
-            StepId.TOTAL,
-            StepId.WATER_TARGET_PER_HOUR,
-            StepId.WATER_TOTAL,
-            StepId.SODIUM_TARGET_PER_HOUR,
-            StepId.SODIUM_TOTAL
-        )
-        fun List<CalcStep>.adjusted() = map {
-            when (it.id) {
-                in zeroed -> it.copy(value = 0.0)
-                StepId.EXPECTED_BODY_MASS_LOSS -> it.copy(value = lossPercent)
-                else -> it
+        val lossAboveTarget = lossPercent > hydration.parameters.allowedBodyMassLossFraction * PERCENT + EPSILON
+        val hydrationSteps = hydration.steps.mapNotNull {
+            when (noIntakeScope(it.id)) {
+                NoIntakeScope.DURING_TARGET -> null
+                NoIntakeScope.EXPECTED_LOSS -> it.copy(value = lossPercent)
+                NoIntakeScope.DURATION, NoIntakeScope.SWEAT_LOSS -> it
             }
         }
+        // Les avertissements gardés (estimation de la perte) précèdent toujours `EXPECTED_LOSS_ABOVE_TARGET` dans le
+        // calcul de l'eau : l'ordre du calcul est conservé.
+        val hydrationWarnings = hydration.warnings.filter { noIntakeScope(it) == NoIntakeScope.SWEAT_LOSS } +
+            listOfNotNull(WarningCode.EXPECTED_LOSS_ABOVE_TARGET.takeIf { lossAboveTarget })
         return result.copy(
             carbs = carbs.copy(
-                values = carbs.values.copy(targetGramsPerHour = 0.0, totalGrams = 0.0, capped = false),
-                steps = carbs.steps.adjusted()
+                values = CarbValues(
+                    targetGramsPerHour = 0.0,
+                    totalGrams = 0.0,
+                    rawTargetGramsPerHour = 0.0,
+                    capped = false
+                ),
+                steps = carbs.steps.filter { noIntakeScope(it.id) == NoIntakeScope.DURATION },
+                warnings = emptyList()
             ),
             hydration = hydration.copy(
                 values = hydration.values.copy(
@@ -155,7 +167,8 @@ class SessionEngine(val parameters: EngineParameters = EngineParameters.DEFAULT)
                     sodiumTotalMg = 0.0,
                     expectedBodyMassLossPercent = lossPercent
                 ),
-                steps = hydration.steps.adjusted()
+                steps = hydrationSteps,
+                warnings = hydrationWarnings
             )
         )
     }
@@ -217,7 +230,10 @@ class SessionEngine(val parameters: EngineParameters = EngineParameters.DEFAULT)
             bodyMassKg = input.athlete.bodyMassKg,
             peakTemperatureCelsius = input.air.peakTemperatureCelsius,
             peakRelativeHumidityPercent = input.air.peakRelativeHumidityPercent,
-            sportMaxWaterMlPerHour = parameters.rulesFor(input.sport).maxWaterMlPerHour
+            sportMaxWaterMlPerHour = parameters.rulesFor(input.sport).maxWaterMlPerHour,
+            sweatSource = parameters.rulesFor(input.sport).sweatSource,
+            waterTemperatureCelsius = input.water?.temperatureCelsius,
+            wetsuit = input.water?.wetsuit ?: false
         )
 
     private fun calculatePower(input: SessionInput, power: SessionIntensity.Power): EngineResult<SessionCarbs> {
@@ -275,5 +291,6 @@ class SessionEngine(val parameters: EngineParameters = EngineParameters.DEFAULT)
         const val MINUTES_PER_HOUR = 60.0
         const val ML_PER_KG = 1_000.0
         const val PERCENT = 100.0
+        const val EPSILON = 1e-9
     }
 }

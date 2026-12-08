@@ -12,6 +12,7 @@ import app.fuel.engine.StepId
 import app.fuel.engine.StepUnit
 import app.fuel.engine.SweatProfile
 import app.fuel.engine.SweatSaltiness
+import app.fuel.engine.SweatSource
 import app.fuel.engine.TableRange
 import app.fuel.engine.WarningCode
 
@@ -39,6 +40,9 @@ data class HydrationValues(
  * par défaut sont signalées par les [AssumptionCode] correspondants.
  *
  * @property bodyMassKg poids retenu (saisi ou référence) ; [bodyMassEntered] dit lequel.
+ * @property water conditions d'eau d'une sudation dans l'eau (`SweatSource.WATER`, ticket 084-b), `null` à terre. En
+ * sudation dans l'eau, [temperatureCelsius], [relativeHumidityPercent] et [sweatProfile] ne servent pas au calcul :
+ * ils valent les défauts des paramètres (profil : celui saisi, sinon le défaut), sans hypothèse signalée.
  */
 data class HydrationConditions(
     val temperatureCelsius: Double,
@@ -47,8 +51,18 @@ data class HydrationConditions(
     val sweatSaltiness: SweatSaltiness,
     val bodyMassKg: Double,
     val bodyMassEntered: Boolean,
-    val durationHours: Double
+    val durationHours: Double,
+    val water: WaterSweatConditions? = null
 )
+
+/**
+ * Conditions d'eau retenues pour la sudation dans l'eau (ticket 084-b).
+ *
+ * @property temperatureCelsius température de l'eau saisie ; `null` = non saisie (ligne par défaut, hypothèse
+ * `DEFAULT_WATER_TEMPERATURE`).
+ * @property wetsuit combinaison portée.
+ */
+data class WaterSweatConditions(val temperatureCelsius: Double?, val wetsuit: Boolean)
 
 /** Résultat de l'estimation eau et sodium (même forme que les calculs glucidiques, ADR 006). */
 data class HydrationResult(
@@ -71,6 +85,8 @@ data class HydrationResult(
  * Étapes :
  * 1. Conditions : température, humidité (météo, saisie ou défaut), profil, salinité, poids (ou référence).
  * 2. Perte sudorale S = base(profil) × f(°C) × f(humidité) × f(intensité) × f(poids) (mL/h).
+ *    Natation (`SweatSource.WATER`, ticket 084-b) : S = palier de la température de l'eau, relevé par la combinaison
+ *    en eau chaude (`HydrationParameters.waterSweat`) ; l'air n'est ni lu ni contrôlé, pas d'avertissement chaleur.
  * 3. Déficit toléré D = 2 % × poids ; eau nécessaire = max(0, S × durée − D) / durée.
  * 4. Eau conseillée = min(max(nécessaire, plancher 300), min(plafond 1 200, 0,8 × S)) : **jamais plus que la
  *    perte estimée** — le plancher cède devant cette limite (hyponatrémie, Hew-Butler 2015).
@@ -96,54 +112,36 @@ internal class HydrationCalculator(private val parameters: HydrationParameters =
 
         val hours = step(StepId.DURATION, input.durationMinutes / MINUTES_PER_HOUR, StepUnit.HOURS)
 
-        val temperature = input.temperatureCelsius
-            ?: parameters.defaultTemperatureCelsius.also { assumptions += AssumptionCode.DEFAULT_TEMPERATURE }
-        val humidity = input.relativeHumidityPercent
-            ?: parameters.defaultRelativeHumidityPercent.also { assumptions += AssumptionCode.DEFAULT_HUMIDITY }
-        val profile = input.sweatProfile
-            ?: parameters.defaultSweatProfile.also { assumptions += AssumptionCode.DEFAULT_SWEAT_PROFILE }
+        // Ticket 084-b : en sudation dans l'eau, ni l'air ni le profil de sudation ne sont lus (aucune hypothèse sur
+        // eux) ; les conditions gardent les défauts des paramètres (voir HydrationConditions).
+        val inAir = input.sweatSource == SweatSource.AIR
+        val temperature: Double
+        val humidity: Double
+        val profile: SweatProfile
+        if (inAir) {
+            temperature = input.temperatureCelsius
+                ?: parameters.defaultTemperatureCelsius.also { assumptions += AssumptionCode.DEFAULT_TEMPERATURE }
+            humidity = input.relativeHumidityPercent
+                ?: parameters.defaultRelativeHumidityPercent.also { assumptions += AssumptionCode.DEFAULT_HUMIDITY }
+            profile = input.sweatProfile
+                ?: parameters.defaultSweatProfile.also { assumptions += AssumptionCode.DEFAULT_SWEAT_PROFILE }
+        } else {
+            if (input.waterTemperatureCelsius == null) assumptions += AssumptionCode.DEFAULT_WATER_TEMPERATURE
+            temperature = parameters.defaultTemperatureCelsius
+            humidity = parameters.defaultRelativeHumidityPercent
+            profile = input.sweatProfile ?: parameters.defaultSweatProfile
+        }
         val saltiness = input.sweatSaltiness
             ?: parameters.defaultSweatSaltiness.also { assumptions += AssumptionCode.DEFAULT_SWEAT_SALTINESS }
         val bodyMass = input.bodyMassKg ?: parameters.referenceBodyMassKg
         assumptions +=
             if (input.bodyMassKg == null) AssumptionCode.REFERENCE_BODY_MASS else AssumptionCode.BODY_MASS_USED
 
-        step(StepId.TEMPERATURE, temperature, StepUnit.CELSIUS)
-        step(StepId.RELATIVE_HUMIDITY, humidity, StepUnit.PERCENT)
-        // Chaleur : moyenne de la séance, ou heure la plus chaude de la fenêtre météo si connue (BUG-033).
-        val peakTemperature = input.peakTemperatureCelsius
-        val peakHumidity = input.peakRelativeHumidityPercent ?: humidity
-        if (heatStress(temperature, humidity) ||
-            (peakTemperature != null && heatStress(peakTemperature, peakHumidity))
-        ) {
-            warnings += WarningCode.HEAT_STRESS
+        val rawSweat = if (inAir) {
+            airSweatRate(input, AirSweat(temperature, humidity, profile, bodyMass), warnings, ::step)
+        } else {
+            waterSweatRate(input, bodyMass, ::step)
         }
-
-        val base =
-            step(
-                StepId.BASE_SWEAT_RATE,
-                parameters.baseSweatRateMlPerHourByProfile.getValue(profile),
-                StepUnit.MILLILITERS_PER_HOUR
-            )
-        val temperatureLookup = parameters.temperatureSweatFactor.lookup(temperature)
-        if (temperatureLookup.range != TableRange.WITHIN) warnings += WarningCode.TEMPERATURE_OUTSIDE_TABLE
-        val temperatureFactor = step(StepId.TEMPERATURE_SWEAT_FACTOR, temperatureLookup.value, StepUnit.RATIO)
-        val humidityFactor =
-            step(StepId.HUMIDITY_SWEAT_FACTOR, parameters.humiditySweatFactor.valueAt(humidity), StepUnit.RATIO)
-
-        val index = step(StepId.INTENSITY_INDEX, intensityIndex(input.intensity, warnings), StepUnit.RPE)
-        val intensityFactor =
-            step(StepId.INTENSITY_SWEAT_FACTOR, parameters.intensitySweatFactor.valueAt(index), StepUnit.RATIO)
-
-        step(StepId.BODY_MASS, bodyMass, StepUnit.KILOGRAMS)
-        val rawMassFactor = bodyMass / parameters.referenceBodyMassKg
-        // La borne basse n'agit jamais pour un poids accepté (vérifié dans HydrationParameters) : seule la borne
-        // haute peut réduire le facteur, jamais l'augmenter pour une personne légère (revue 005, I2).
-        val massFactor = rawMassFactor.coerceIn(parameters.minBodyMassFactor, parameters.maxBodyMassFactor)
-        if (rawMassFactor > parameters.maxBodyMassFactor) warnings += WarningCode.BODY_MASS_FACTOR_BOUNDED
-        step(StepId.BODY_MASS_SWEAT_FACTOR, massFactor, StepUnit.RATIO)
-
-        val rawSweat = base * temperatureFactor * humidityFactor * intensityFactor * massFactor
         if (rawSweat > parameters.maxSweatRateMlPerHour) warnings += WarningCode.SWEAT_LOSS_CAPPED
         val sweat = step(
             StepId.SWEAT_RATE,
@@ -224,7 +222,8 @@ internal class HydrationCalculator(private val parameters: HydrationParameters =
                     saltiness,
                     bodyMass,
                     input.bodyMassKg != null,
-                    hours
+                    hours,
+                    water = if (inAir) null else WaterSweatConditions(input.waterTemperatureCelsius, input.wetsuit)
                 ),
                 steps = steps.toList(),
                 warnings = warnings.toList(),
@@ -285,20 +284,112 @@ internal class HydrationCalculator(private val parameters: HydrationParameters =
 
             is HydrationIntensity.Level -> Unit
         }
-        input.temperatureCelsius?.let {
-            if (!(it >= parameters.minTemperatureCelsius && it <= parameters.maxTemperatureCelsius)) {
-                errors += InputError.TEMPERATURE_OUT_OF_RANGE
+        // Ticket 084-b : l'air n'est ni lu ni contrôlé pour une sudation dans l'eau.
+        if (input.sweatSource == SweatSource.AIR) {
+            input.temperatureCelsius?.let {
+                if (!(it >= parameters.minTemperatureCelsius && it <= parameters.maxTemperatureCelsius)) {
+                    errors += InputError.TEMPERATURE_OUT_OF_RANGE
+                }
             }
-        }
-        input.relativeHumidityPercent?.let {
-            if (!(it >= 0.0 && it <= MAX_HUMIDITY)) errors += InputError.HUMIDITY_OUT_OF_RANGE
+            input.relativeHumidityPercent?.let {
+                if (!(it >= 0.0 && it <= MAX_HUMIDITY)) errors += InputError.HUMIDITY_OUT_OF_RANGE
+            }
         }
         input.bodyMassKg?.let {
             if (!(it >= parameters.minBodyMassKg && it <= parameters.maxBodyMassKg)) {
                 errors += InputError.BODY_MASS_OUT_OF_RANGE
             }
         }
+        // Garde-fou de saisie (ticket 084-b), contrôlé dès que la température de l'eau est fournie.
+        input.waterTemperatureCelsius?.let {
+            val water = parameters.waterSweat
+            if (!(it >= water.minTemperatureCelsius && it <= water.maxTemperatureCelsius)) {
+                errors += InputError.WATER_TEMPERATURE_OUT_OF_RANGE
+            }
+        }
         return errors
+    }
+
+    /** Facteurs de la sudation à terre (HYD-1) : conditions retenues de l'air, du profil et du poids. */
+    private class AirSweat(
+        val temperature: Double,
+        val humidity: Double,
+        val profile: SweatProfile,
+        val bodyMass: Double
+    )
+
+    /**
+     * Perte sudorale à terre avant plafond (HYD-1) : base(profil) × f(°C) × f(humidité) × f(intensité) × f(poids), avec
+     * l'avertissement chaleur (moyenne, ou heure la plus chaude de la fenêtre météo, BUG-033). Étapes et
+     * avertissements dans l'ordre de la v7.
+     */
+    private fun airSweatRate(
+        input: HydrationInput,
+        air: AirSweat,
+        warnings: MutableList<WarningCode>,
+        step: (StepId, Double, StepUnit) -> Double
+    ): Double {
+        step(StepId.TEMPERATURE, air.temperature, StepUnit.CELSIUS)
+        step(StepId.RELATIVE_HUMIDITY, air.humidity, StepUnit.PERCENT)
+        val peakTemperature = input.peakTemperatureCelsius
+        val peakHumidity = input.peakRelativeHumidityPercent ?: air.humidity
+        if (heatStress(air.temperature, air.humidity) ||
+            (peakTemperature != null && heatStress(peakTemperature, peakHumidity))
+        ) {
+            warnings += WarningCode.HEAT_STRESS
+        }
+
+        val base = step(
+            StepId.BASE_SWEAT_RATE,
+            parameters.baseSweatRateMlPerHourByProfile.getValue(air.profile),
+            StepUnit.MILLILITERS_PER_HOUR
+        )
+        val temperatureLookup = parameters.temperatureSweatFactor.lookup(air.temperature)
+        if (temperatureLookup.range != TableRange.WITHIN) warnings += WarningCode.TEMPERATURE_OUTSIDE_TABLE
+        val temperatureFactor = step(StepId.TEMPERATURE_SWEAT_FACTOR, temperatureLookup.value, StepUnit.RATIO)
+        val humidityFactor =
+            step(StepId.HUMIDITY_SWEAT_FACTOR, parameters.humiditySweatFactor.valueAt(air.humidity), StepUnit.RATIO)
+
+        val index = step(StepId.INTENSITY_INDEX, intensityIndex(input.intensity, warnings), StepUnit.RPE)
+        val intensityFactor =
+            step(StepId.INTENSITY_SWEAT_FACTOR, parameters.intensitySweatFactor.valueAt(index), StepUnit.RATIO)
+
+        step(StepId.BODY_MASS, air.bodyMass, StepUnit.KILOGRAMS)
+        val rawMassFactor = air.bodyMass / parameters.referenceBodyMassKg
+        // La borne basse n'agit jamais pour un poids accepté (vérifié dans HydrationParameters) : seule la borne
+        // haute peut réduire le facteur, jamais l'augmenter pour une personne légère (revue 005, I2).
+        val massFactor = rawMassFactor.coerceIn(parameters.minBodyMassFactor, parameters.maxBodyMassFactor)
+        if (rawMassFactor > parameters.maxBodyMassFactor) warnings += WarningCode.BODY_MASS_FACTOR_BOUNDED
+        step(StepId.BODY_MASS_SWEAT_FACTOR, massFactor, StepUnit.RATIO)
+
+        return base * temperatureFactor * humidityFactor * intensityFactor * massFactor
+    }
+
+    /**
+     * Perte sudorale dans l'eau avant plafond (ticket 084-b, décisions Q6 et Q12 du PO) : palier de la température de
+     * l'eau (sans température saisie : valeur par défaut, combinaison sans effet) ; combinaison à partir de
+     * `wetsuitFromCelsius` : au moins `wetsuitMinSweatRateMlPerHour`. Ni air, ni profil, ni intensité, ni poids ; le
+     * poids retenu est affiché (étape `BODY_MASS`) car il sert au déficit toléré et à la perte de poids attendue.
+     */
+    private fun waterSweatRate(
+        input: HydrationInput,
+        bodyMass: Double,
+        step: (StepId, Double, StepUnit) -> Double
+    ): Double {
+        val table = parameters.waterSweat
+        val temperature = input.waterTemperatureCelsius?.let { step(StepId.WATER_TEMPERATURE, it, StepUnit.CELSIUS) }
+        val line = step(
+            StepId.WATER_SWEAT_RATE,
+            temperature?.let(table::bandRateAt) ?: table.withoutTemperatureMlPerHour,
+            StepUnit.MILLILITERS_PER_HOUR
+        )
+        val wetsuitFloor = temperature
+            ?.takeIf { input.wetsuit && it >= table.wetsuitFromCelsius }
+            ?.let {
+                step(StepId.WETSUIT_SWEAT_FLOOR, table.wetsuitMinSweatRateMlPerHour, StepUnit.MILLILITERS_PER_HOUR)
+            }
+        step(StepId.BODY_MASS, bodyMass, StepUnit.KILOGRAMS)
+        return maxOf(line, wetsuitFloor ?: line)
     }
 
     private companion object {

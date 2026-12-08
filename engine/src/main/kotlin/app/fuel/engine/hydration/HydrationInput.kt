@@ -3,6 +3,7 @@ package app.fuel.engine.hydration
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.SweatProfile
 import app.fuel.engine.SweatSaltiness
+import app.fuel.engine.SweatSource
 
 /** Intensité de la séance pour l'hydratation : RPE, niveau nommé (CAL-2) ou IF (vélo avec puissance, CAL-1). */
 sealed interface HydrationIntensity {
@@ -32,6 +33,12 @@ sealed interface HydrationIntensity {
  * calculée sur [temperatureCelsius] / [relativeHumidityPercent] (moyennes). `null` ⇒ ignoré.
  * @property sportMaxWaterMlPerHour plafond d'eau propre au sport (`SportRules`, ticket 111), en plus des garde-fous
  * (plafond absolu, part de la perte) ; `null` = aucun.
+ * @property sweatSource source de la perte sudorale (`SportRules.sweatSource`, ticket 084-b). [SweatSource.WATER] : table
+ * de l'eau ([waterTemperatureCelsius], [wetsuit]) ; la température et l'humidité de l'air (moyennes et pic), le profil de
+ * sudation, l'intensité et le poids ne servent alors pas à la perte sudorale (le poids sert encore au déficit toléré).
+ * @property waterTemperatureCelsius température de l'eau saisie ; `null` ⇒ ligne par défaut, signalée. Contrôlée (bornes
+ * de `WaterSweatParameters`) dès qu'elle est fournie.
+ * @property wetsuit combinaison portée.
  */
 data class HydrationInput(
     val durationMinutes: Double,
@@ -43,5 +50,8 @@ data class HydrationInput(
     val bodyMassKg: Double? = null,
     val peakTemperatureCelsius: Double? = null,
     val peakRelativeHumidityPercent: Double? = null,
-    val sportMaxWaterMlPerHour: Double? = null
+    val sportMaxWaterMlPerHour: Double? = null,
+    val sweatSource: SweatSource = SweatSource.AIR,
+    val waterTemperatureCelsius: Double? = null,
+    val wetsuit: Boolean = false
 )

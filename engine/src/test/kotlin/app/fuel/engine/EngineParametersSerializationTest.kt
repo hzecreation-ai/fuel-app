@@ -1,5 +1,10 @@
 package app.fuel.engine
 
+import app.fuel.engine.session.SessionEngine
+import app.fuel.engine.session.SessionInput
+import app.fuel.engine.session.SessionIntensity
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -222,24 +227,110 @@ class EngineParametersSerializationTest {
         assertEquals(EngineParameters.DEFAULT, persistence.decodeFromString(EngineParameters.serializer(), future))
     }
 
+    // --- Relecture tolérante du bloc `sportRules` (ticket 084-b, CA1) ; remplace le test de la limite du 111 -------
+
+    /** Bloc `sportRules` sérialisé par le sérialiseur généré d'une `Map<Sport, SportRules>` (référence du 111). */
+    private fun generatedSportRulesJson(rules: Map<Sport, SportRules>): String =
+        persistence.encodeToString(GeneratedSportRules.serializer(), GeneratedSportRules(rules))
+            .removePrefix("{").removeSuffix("}")
+
+    /** CA1 : le JSON écrit est identique octet pour octet à celui du sérialiseur généré (ticket 111), ordre compris. */
+    @Test
+    fun `the sport rules block is written byte for byte like the generated map serializer`() {
+        val nonCommon = linkedMapOf(
+            Sport.TRAIL to SportRules(duringEffort = DuringEffortPolicy.NEVER, maxWaterMlPerHour = 400.0),
+            Sport.CYCLING to SportRules(
+                duringEffort = DuringEffortPolicy.WITH_FEED_SUPPORT,
+                minDurationForIntakesMinutes = 90.0,
+                sweatSource = SweatSource.WATER
+            )
+        )
+        for (rules in listOf(EngineParameters.DEFAULT.sportRules, nonCommon, emptyMap())) {
+            val parameters = EngineParameters.DEFAULT.copy(sportRules = rules)
+            val text = persistence.encodeToString(EngineParameters.serializer(), parameters)
+            val block = generatedSportRulesJson(rules)
+            assertTrue(text.endsWith(",$block}"), "$block\n$text")
+            assertEquals(parameters, persistence.decodeFromString(EngineParameters.serializer(), text))
+        }
+        // Ordre du texte conservé à la lecture (TRAIL avant CYCLING).
+        val text = persistence.encodeToString(
+            EngineParameters.serializer(),
+            EngineParameters.DEFAULT.copy(sportRules = nonCommon)
+        )
+        assertEquals(
+            listOf(Sport.TRAIL, Sport.CYCLING),
+            persistence.decodeFromString(EngineParameters.serializer(), text).sportRules.keys.toList()
+        )
+    }
+
     /**
-     * Limite constatée (ticket 111) : un sport **inconnu** comme clé du bloc (séance d'une version ultérieure, par
-     * exemple `SWIMMING` du 084, relue par cette version) n'est pas ignoré par `ignoreUnknownKeys` : les paramètres
-     * sont illisibles. `SessionTargets.of` retombe alors sur les cibles enregistrées (`SAVED`), sans plantage.
+     * CA1 : une **clé** qui n'est pas un sport connu (sport d'une version ultérieure, ici `SKIING` fictif, avec des
+     * valeurs que cette version ne saurait pas lire) est ignorée, où qu'elle soit ; les autres entrées sont relues dans
+     * l'ordre et le calcul est identique.
      */
     @Test
-    fun `an unknown sport key in the sport rules block makes the parameters unreadable`() {
+    fun `an unknown sport key is ignored on reading and the recalculation is identical`() {
         val text = persistence.encodeToString(EngineParameters.serializer(), EngineParameters.DEFAULT)
-        val future = text.replace(""""sportRules":{""", """"sportRules":{"SWIMMING":{},""")
-        val failure = runCatching { persistence.decodeFromString(EngineParameters.serializer(), future) }
-        assertTrue(failure.exceptionOrNull() is kotlinx.serialization.SerializationException, "$failure")
+        val skiing = """"SKIING":{"duringEffort":"FUTURE_POLICY","carbSoftCapGramsPerHour":-5.0,""" +
+            """"nested":{"list":[1,{"a":null}],"text":"}"},"sweatSource":"SNOW"}"""
+        val variants = listOf(
+            text.replace(""""sportRules":{""", """"sportRules":{$skiing,"""),
+            text.replace(""","RUNNING":{"duringEffort"""", """,$skiing,"RUNNING":{"duringEffort""""),
+            text.replace(Regex("""}}$"""), """,$skiing}}""")
+        )
+        val input = SessionInput(
+            Sport.CYCLING,
+            SessionIntensity.Power.ByIntensityFactor(0.75, ftpWatts = 250.0),
+            durationMinutes = 180.0
+        )
+        val expected = SessionEngine(EngineParameters.DEFAULT).calculate(input)
+        for (future in variants) {
+            assertTrue("SKIING" in future)
+            val decoded = persistence.decodeFromString(EngineParameters.serializer(), future)
+            assertEquals(EngineParameters.DEFAULT, decoded, future)
+            assertEquals(Sport.entries, decoded.sportRules.keys.toList())
+            assertEquals(expected, SessionEngine(decoded).calculate(input))
+            // Même résultat par l'arbre JSON (`decodeFromJsonElement`).
+            val tree = persistence.parseToJsonElement(future)
+            assertEquals(
+                EngineParameters.DEFAULT,
+                persistence.decodeFromJsonElement(EngineParameters.serializer(), tree)
+            )
+        }
+        // Une entrée inconnue vide se relit même sans `ignoreUnknownKeys` (aucun champ à sauter).
+        val empty = text.replace(""""sportRules":{""", """"sportRules":{"SKIING":{},""")
+        assertEquals(EngineParameters.DEFAULT, Json.decodeFromString(EngineParameters.serializer(), empty))
+    }
+
+    /**
+     * CA1 : une **valeur** inconnue dans l'entrée d'un sport connu reste une erreur de lecture (l'ignorer ferait
+     * calculer ce sport avec de mauvaises règles) ; `SessionTargets.of` retombe alors sur les cibles enregistrées
+     * (test de l'appli, `SportRulesCompatibilityTest`).
+     */
+    @Test
+    fun `an unknown value in a known sport entry is still a reading error`() {
+        val text = persistence.encodeToString(EngineParameters.serializer(), EngineParameters.DEFAULT)
+        val futures = listOf(
+            text.replace(""""RUNNING":{"duringEffort":"ALWAYS"""", """"RUNNING":{"duringEffort":"FUTURE_POLICY""""),
+            text.replace(""""TRAIL":{"duringEffort":"ALWAYS"""", """"TRAIL":{"duringEffort":42"""),
+            text.replace(""""CYCLING":{""", """"CYCLING":{"sweatSource":"SNOW",""")
+        )
+        futures.forEach { future ->
+            assertTrue(future != text)
+            val failure = runCatching { persistence.decodeFromString(EngineParameters.serializer(), future) }
+            assertTrue(failure.exceptionOrNull() is SerializationException, "$failure")
+            // Même refus par l'arbre JSON, où sauter l'entrée fautive serait possible.
+            val tree = runCatching {
+                persistence.decodeFromJsonElement(EngineParameters.serializer(), persistence.parseToJsonElement(future))
+            }
+            assertTrue(tree.exceptionOrNull() is SerializationException, "$tree")
+        }
     }
 
     @Test
     fun `decoding re-applies sport rules validation`() {
         val invalid = listOf(
             """{"sportRules":{"RUNNING":{"carbSoftCapGramsPerHour":-1.0}}}""",
-            """{"sportRules":{"RUNNING":{"sweatSource":"WATER"}}}""",
             """{"sportRules":{"RUNNING":{"intakeIntervalMinutes":500.0}}}"""
         )
         invalid.forEach { json ->
@@ -248,3 +339,7 @@ class EngineParametersSerializationTest {
         }
     }
 }
+
+/** Référence du ticket 111 : le bloc `sportRules` tel que l'écrit le sérialiseur généré d'une map. */
+@Serializable
+private data class GeneratedSportRules(val sportRules: Map<Sport, SportRules>)
