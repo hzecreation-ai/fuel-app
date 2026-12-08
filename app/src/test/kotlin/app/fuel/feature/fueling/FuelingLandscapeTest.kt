@@ -1,6 +1,12 @@
 package app.fuel.feature.fueling
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -16,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.lifecycle.SavedStateHandle
@@ -266,6 +273,65 @@ class FuelingLandscapeTest {
         composeRule.onNodeWithText(text(R.string.fueling_add_title)).performScrollTo()
         composeRule.onNodeWithText(text(R.string.fueling_gauges)).assertIsNotDisplayed()
         assertSaveFullyOnScreen()
+    }
+
+    /**
+     * QA BUG-200 : la hauteur de fenêtre change **dans la même composition** (fenêtre redimensionnée, écran partagé
+     * sans recréation) : la règle suit la hauteur lue dans `LocalWindowInfo` (substituée ici), le plan non enregistré
+     * reste, et les jauges passent d'épinglées (780 dp) à « dans le défilement » (360 dp), puis reviennent.
+     */
+    @Test
+    fun `the pinning follows a window height change within the same composition`() {
+        vm = viewModels.track(
+            FuelingViewModel(
+                sessionId,
+                sessions,
+                products,
+                PlanTemplateRepository(db.planTemplateDao()),
+                SavedStateHandle()
+            )
+        )
+        val tall = with(composeRule.density) { IntSize(360.dp.roundToPx(), 780.dp.roundToPx()) }
+        val low = with(composeRule.density) { IntSize(780.dp.roundToPx(), 360.dp.roundToPx()) }
+        val window = ResizableWindowInfo(tall)
+        composeRule.setContent {
+            CompositionLocalProvider(LocalWindowInfo provides window) {
+                FuelTheme { FuelingRoute(vm, onExit = {}) }
+            }
+        }
+        composeRule.waitFor {
+            val s = vm.state.value
+            !s.loading && s.evaluation != null && s.library.count { it.isFavorite } == 2
+        }
+        composeRule.onNodeWithContentDescription(text(R.string.fueling_add_product, "Gel 25 g"))
+            .performScrollTo().performClick()
+        composeRule.waitFor { vm.state.value.lines.singleOrNull()?.quantity == 1.0 }
+        // Fenêtre haute : épinglées, toujours visibles en bas du contenu.
+        composeRule.onNodeWithText(text(R.string.fueling_add_title)).performScrollTo()
+        composeRule.onNodeWithText(text(R.string.fueling_gauges)).assertIsDisplayed()
+
+        window.size = low
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(text(R.string.fueling_add_title)).performScrollTo()
+        composeRule.onNodeWithText(text(R.string.fueling_gauges)).assertIsNotDisplayed()
+        composeRule.onNodeWithText(text(R.string.fueling_gauges)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(text(R.string.fueling_increase, "Gel 25 g"))
+            .performScrollTo().assertIsDisplayed()
+        assertEquals(1.0, vm.state.value.lines.single().quantity, 0.0)
+
+        window.size = tall
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(text(R.string.fueling_add_title)).performScrollTo()
+        composeRule.onNodeWithText(text(R.string.fueling_gauges)).assertIsDisplayed()
+        assertEquals(1.0, vm.state.value.lines.single().quantity, 0.0)
+        assertSaveFullyOnScreen()
+    }
+
+    /** Fenêtre dont la taille change sans recréation (substitut de `LocalWindowInfo`). */
+    private class ResizableWindowInfo(initial: IntSize) : WindowInfo {
+        var size by mutableStateOf(initial)
+        override val isWindowFocused: Boolean = true
+        override val containerSize: IntSize get() = size
     }
 
     private companion object {

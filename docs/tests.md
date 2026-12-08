@@ -4095,3 +4095,35 @@ Captures : `FuelingLandscapeCaptureTest` (`200-paysage-{100,200}-{haut,plan,prod
 - Téléphone (S25 en paysage, 100 % et 200 %) : à faire par le porteur avant fusion (CA6). Sous Robolectric la fenêtre n'a pas de barres système : la hauteur utile du S25 est un peu plus faible (≈ 330 à 360 dp), toujours sous le seuil.
 - Passage portrait → paysage dans la même composition : non simulé (voir Q-200-6) ; la règle lit la hauteur à chaque composition (`LocalWindowInfo`), donc suit le changement.
 - Autres écrans en paysage : lecture du code seulement (aucun autre `SubScreen(header = …)`), voir la fiche.
+
+## 115. « Composer le ravito » en paysage (BUG-200) — revue et QA
+
+Branche locale `fix/200-ravito-paysage` (1702142 sur develop 0e89052), revue de code et QA en une passe.
+
+### 115.1 Revue
+- `pinGauges(fontScale, windowHeightDp)` : fonction pure, seuil nommé (480 dp, hauteur « compacte » Material) ; hauteur ≤ 0 ⇒ la police seule décide (pas de saut en portrait si la mesure arrive après la première composition ; en paysage, au pire une image épinglée avant la mesure).
+- Source : `LocalWindowInfo.current.containerSize` (taille de la fenêtre, barres système comprises puisque l'appli est bord à bord) : S25 en paysage ≈ 384 dp, sous le seuil ; écran partagé en portrait (≈ moitié de l'écran) ⇒ jauges non épinglées, ce qui est souhaitable ; tablette / pliable ouvert ⇒ épinglées. Pas de `configChanges` au manifeste : la rotation recrée l'activité, et la valeur est un état Compose relu à chaque composition (vérifié par Q-200-8).
+- Portrait 100 % et 200 % strictement inchangés : avant, `GaugesBlock` calculait `pinned = !inline` ; maintenant `pinned` (marge haute) vient de l'appelant et la disposition de `inline` seul. En portrait ≥ 480 dp les deux valeurs coïncident comme avant.
+- Tests du dev : aucun test existant affaibli (seul changement : `pinGauges(x)` → `pinGauges(x, PORTRAIT)`), assertions sur bornes non rognées (§ 1.2), zone défilante mesurée, clics vérifiés par l'état du ViewModel.
+
+### 115.2 Plan et résultats
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-200-8 | La hauteur de fenêtre change dans la même composition (780 → 360 → 780 dp, `LocalWindowInfo` substitué) : jauges épinglées → dans le défilement → de nouveau épinglées ; plan non enregistré conservé ; « Enregistrer » entier (ajout QA) | `FuelingLandscapeTest` « the pinning follows a window height change… » | OK |
+| Q-200-9 | Autres sous-écrans en paysage (essai temporaire, non commité : `@Config` de classe forcé à `w780dp-h360dp-land`) : horaires (`ScheduleScreenJTest` 9), ressenti (`FeedbackJScreenTest` 8), modification de séance (`SessionEditScreenTest` 5), nouvelle séance (`SessionFormJScreenTest` 16) | Robolectric | 38/38 verts |
+| Q-200-10 | Idem : éditeur de produit (`ProductEditorScreenTest`, 1 rouge), séance en cours (`LiveSessionScreenTest`, 1 rouge), résultat (`ResultScreenTest`, 4 rouges) | Robolectric | rouges dus aux tests (clic ou `assertIsDisplayed` sans `performScrollTo`, bornes rognées) : avec `performScrollTo()` ajouté, éditeur et séance en cours verts, « 1 800 mL » atteint ; restent 3 cas « visible sans défiler » du résultat (exigence de conception en portrait) ; **aucun contenu inatteignable** |
+| Q-200-11 | Vérification complète : `spotlessApply` puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` ; `INTERVALS_CLIENT_ID=fake-qa200 :app:assembleRelease` ; 2 passes `:app:testDebugUnitTest --rerun` | Gradle | vert : app 2 267 (165 ignorés), 0 échec aux deux passes ; data 190 (1), engine 494, network 143 ; release assemblée |
+
+Contre-épreuves (mutations temporaires du code de l'appli, retirées) :
+
+| Mutation | Échec constaté |
+|---|---|
+| Ancienne règle (`pinGauges(fontScale, 0f)`), rejouée | 3 rouges de `FuelingLandscapeTest`, mêmes messages qu'au § 114 (« zone défilante de 0.0.dp », « no parent layout with a Scroll SemanticsAction », `ComposeTimeoutException`) |
+| Seuil mal placé : `PIN_MIN_WINDOW_HEIGHT_DP = 360f` | les mêmes 3 rouges + `FuelingGaugeModelTest` « expected:<480.0> but was:<360.0> » |
+| Mauvaise dimension : `containerSize.width` au lieu de `height` | 4 rouges dans `FuelingLandscapeTest` (dont portrait 100 % : « Où en est le plan » non affiché) + `FuelingJScreenTest` « gauges and save button stay visible while the plan scrolls » |
+| Hauteur figée à la première composition (`remember { pinGauges(…) }`) | seul Q-200-8 rouge : « 'Où en est le plan' … is displayed! » (les tests à écran fixe ne le voient pas) |
+
+### 115.3 Non vérifié
+- S25 en paysage, 100 % et 200 % (CA6) et tour des autres écrans sur appareil (CA7) : au porteur.
+- Vraie rotation d'activité sous Robolectric (`setQualifiers` + recréation perd le contenu Compose) : couverte par `StateRestorationTester` (recréation) et Q-200-8 (changement de hauteur) ; un test instrumenté serait le seul moyen plus fidèle.
+- Valeur de `containerSize` à la toute première image après la rotation sur appareil (0 ou déjà mesurée) : sans conséquence fonctionnelle (au pire une image épinglée).

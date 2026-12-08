@@ -89,3 +89,11 @@ Séance planifiée → « Composer le ravito », tourner le téléphone : le con
 
 ### Autres écrans (CA7, lecture du code)
 `SubScreen(header = …)` n'est utilisé que par cet écran : aucun autre écran n'a d'en-tête fixe en plus de la barre. Les autres sous-écrans à action flottante (horaires, ressenti, détail d'une séance Intervals.icu, produit, réglages, nouvelle séance, résultat, modification de séance) n'ont que la barre (56 dp) et l'action (≈ 56-80 dp) fixes : environ 220 dp défilent en paysage. La séance en cours défile entièrement. Pas de défaut du même type trouvé ; non vérifié sur appareil.
+
+## Revue et QA (08/12/2026)
+**Verdict : favorable**, sous réserve des CA6 (S25 du porteur) et de l'avis du designer UX sur les captures. Détail : `docs/tests.md` § 115.
+- Code : règle juste et minimale ; portrait 100 % et 200 % strictement inchangés (même épinglage, même disposition) ; `LocalWindowInfo.containerSize` est la bonne source (taille de fenêtre, suit l'écran partagé, relue à chaque composition). Aucun test existant affaibli.
+- Ajout QA : `FuelingLandscapeTest` « the pinning follows a window height change within the same composition » (780 → 360 → 780 dp sans recréation, plan conservé) ; c'est le seul test qui attrape une hauteur figée à la première composition.
+- Contre-épreuves : ancienne règle (3 rouges, rejouée), seuil à 360 dp (3 + 1 rouges), largeur au lieu de hauteur (5 rouges), hauteur figée (1 rouge, test QA).
+- Autres écrans (CA7, Robolectric en `w780dp-h360dp-land`, essai non commité) : horaires, ressenti, modification de séance, nouvelle séance, éditeur de produit, séance en cours, résultat : tout le contenu reste atteignable par défilement ; aucun défaut du type BUG-200, pas de nouvelle fiche. Sur le résultat, les blocs « visibles sans défiler » (exigence portrait) sont naturellement sous le pli en paysage.
+- Suite complète verte (app 2 267, 165 ignorés, 0 échec sur 2 passes `--rerun`), lint, spotless, assemblage debug et release.
