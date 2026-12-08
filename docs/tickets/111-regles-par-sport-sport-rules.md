@@ -1,6 +1,6 @@
 # Ticket 111 — Règles par sport dans le moteur (`SportRules`)
 
-- **Statut** : **en revue** (08/12/2026, développeur) — découpage de l'ADR 013 validé par le porteur (08/12/2026)
+- **Statut** : **revue + QA verte** (08/12/2026) — prêt pour la PR ; découpage de l'ADR 013 validé par le porteur (08/12/2026)
 - **Taille** : M
 - **Agent** : developpeur, puis revue + QA
 - **Dépendances** : 110 (porte d'entrée `SessionEngine` fusionnée)
@@ -156,3 +156,16 @@ Branche locale `feature/111-regles-par-sport` (depuis `develop` `7355e19` + `39c
 - La piste continue se lit dans `parameters.rulesFor(sport).continuousHydration` (pas dans `ScheduleParameters`).
 - `SessionCalculation.intakesDuring` / `rules` sont disponibles pour les écrans ; aucun ne les lit encore (premier lecteur : 084).
 - 084 : champ « ravitaillement déclaré » dans `SessionInput` (et branche `WITH_FEED_SUPPORT` + ravitaillement ⇒ `Allowed`), table de sudation dans l'eau (lever le refus de `WATER`), textes des séances sans prise pendant, clé de sport inconnue à la relecture (voir ci-dessus).
+
+## Revue + QA (08/12/2026)
+Détail : [tests.md § 121](../tests.md). **Verdict : vert**, aucun bug bloquant, aucune fiche BUG ouverte.
+
+- **Aucun changement visible** : `carbMethod == POWER` ⇔ ancienne `usesPower` (vérifié par lecture et par `SportCatalogQaTest`) ; test de QA ajouté `app/src/test/kotlin/app/fuel/feature/session/CarbMethodReadersQaTest.kt` pour les deux lecteurs qui n'avaient pas de test par méthode (`intensityValue2` enregistrée, paragraphe « méthode » du détail), vélo puissance / ressenti, course, trail ; `cappedTextVariant` était déjà couvert. Corpus vert, `golden/` intact.
+- **Écarts à la fiche** : tous acceptés. `continuousHydration` hors `scheduleFor` (corpus figé ; lu par `rulesFor`) ; `WATER` refusée à la construction (le 084 lève le refus dans `init`) ; pas de champ ravitaillement (084) ; plafonds du sport par champs `null` des entrées des calculateurs `internal` (étapes et avertissements cohérents ; le texte de `WATER_CAPPED_AT_MAX` ne cite pas de chiffre, il reste juste avec un plafond de 400 mL/h) ; séance sans prise ⇒ cibles à 0 ; `SessionCalculation.rules` / `intakesDuring` sans défaut.
+- **Tests adaptés** : rien d'affaibli (oracles transitifs présents dans `SessionEngineTest` ; les 2 attentes de `EngineParametersSerializationTest` gardent la comparaison de tous les autres blocs). Relecture avec `sportRules` vide : aucun code livré ne compare à `DEFAULT` ; recalcul identique (`RECALCULATED`) ; l'export copie `paramsJson` tel quel.
+- **Compatibilité** : v1 à v7 relus (tests du dev, rejoués dans la suite) ; JSON avec `sportRules` (communes, non communes, clé `SWIMMING`) relu par le code de `7355e19` : OK, réécrit octet pour octet comme avant.
+- **Sport inconnu en clé** : **note au 084, pas de fiche BUG**. Effet borné (pas de plantage : cibles enregistrées, `DEFAULT` pour l'échéancier), seulement en rétrogradation ou import d'un export plus récent au même schéma. Mais attention : `DEFAULT.sportRules` ayant une entrée par sport, **toutes** les séances écrites à partir du 084 (vélo compris) porteront la clé `SWIMMING`. Le 084 doit choisir : relecture tolérante des clés inconnues (sérialiseur de la map qui les ignore) ou limite acceptée et documentée.
+- **Pour le 084 (en plus des points du développeur)** : séance sans prise pendant : avertissements gardés tels quels (`CAPPED_AT_SOFT_CAP` avec `capped = false`), étape `WATER_FLOOR` non nulle, `compositionTargets()` à 0 : affichage, composition et rappels à traiter ; le formulaire (`SessionForm`, `POWER_MODES`) reste hors du moteur (D2).
+- **R8** : release minifiée verte, sérialiseurs de `SportRules` / `EngineParameters` présents dans `mapping.txt`, aucune règle de keep nécessaire ; non exercé sur appareil.
+- **Contre-épreuves** : fiche 1 et 2 + 8 rejouées (mêmes messages que le développeur) ; QA : plafond d'eau du sport ignoré, règles lues pour le mauvais sport, plafond « intestin entraîné » ignoré, et deux mutations des lecteurs de l'appli : toutes rouges.
+- **Suite complète** (`--rerun-tasks`) verte : app 2 296 (166 ignorés), data 190 (1), engine 550, network 143.
