@@ -16,31 +16,25 @@ enum class DrinkContainer { BOTTLE, FLASK }
  * sinon, méthode sans capteur (CAL-2) seulement.
  * @property supportsCourseEstimate la durée peut être estimée d'un parcours, distance + D+ (CAL-2 CA2).
  * @property container contenant de boisson nommé dans l'échéancier et les rappels.
- * @property canFuelDuringEffort on peut manger et boire pendant l'effort (vrai pour les trois sports actuels ; faux
- * pour un sport comme la natation, qui demandera un échéancier adapté).
+ *
+ * Ce que le moteur lit pour calculer (prise pendant l'effort, plafonds, rythme…) n'est pas ici mais dans les
+ * règles par sport versionnées (`SportRules`, `EngineParameters.sportRules`, ADR 013 § 1) ; `canFuelDuringEffort`,
+ * qu'aucun code ne lisait, a été remplacée par `SportRules.duringEffort` (ticket 111).
  */
-enum class Sport(
-    val supportsPower: Boolean,
-    val supportsCourseEstimate: Boolean,
-    val container: DrinkContainer,
-    val canFuelDuringEffort: Boolean
-) {
+enum class Sport(val supportsPower: Boolean, val supportsCourseEstimate: Boolean, val container: DrinkContainer) {
     CYCLING(
         supportsPower = true,
         supportsCourseEstimate = false,
-        container = DrinkContainer.BOTTLE,
-        canFuelDuringEffort = true
+        container = DrinkContainer.BOTTLE
     ),
     RUNNING(
         supportsPower = false,
         supportsCourseEstimate = false,
-        container = DrinkContainer.FLASK,
-        canFuelDuringEffort = true
+        container = DrinkContainer.FLASK
     ),
     TRAIL(
         supportsPower = false,
         supportsCourseEstimate = true,
-        container = DrinkContainer.FLASK,
-        canFuelDuringEffort = true
+        container = DrinkContainer.FLASK
     )
 }
