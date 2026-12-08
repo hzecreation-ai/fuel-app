@@ -22,3 +22,6 @@ Le moteur calcule la même chose pour vélo, course et trail : il n'a aucun moye
 - [ ] Un sport peut n'avoir **aucun contenant** (ni bidon ni flasque) : le modèle du catalogue (ADR 010) l'accepte.
 - [ ] Si on ne peut ni manger ni boire pendant l'effort, **l'eau et le sodium sont aussi coupés pendant la séance** et prescrits avant et après (prescrire de l'eau pendant une séance de natation serait un risque).
 - [ ] La table de sudation à terre **n'est pas réutilisée telle quelle** dans l'eau : valeurs propres à la natation, sourcées.
+
+## Note technique (revue + QA du 111, 08/12/2026) — à trancher par l'architecte avant le 084
+`EngineParameters.sportRules` est enregistré avec chaque séance et `DEFAULT` contient une entrée par sport. Dès que `SWIMMING` existera, **toutes** les séances enregistrées (vélo compris) porteront cette clé et deviendront illisibles pour les versions 111 à 083 (rétrogradation, ou import d'un export plus récent) : `SerializationException`, sans plantage (cibles enregistrées utilisées, échéancier `DEFAULT`). Choisir entre une relecture tolérante des clés de sport inconnues et une limite acceptée et documentée. À traiter aussi : affichage d'une séance sans prise pendant (avertissement `CAPPED_AT_SOFT_CAP` alors que `capped = false`, étape `WATER_FLOOR` non nulle, `compositionTargets()` à 0).
