@@ -97,3 +97,10 @@ Séance planifiée → « Composer le ravito », tourner le téléphone : le con
 - Contre-épreuves : ancienne règle (3 rouges, rejouée), seuil à 360 dp (3 + 1 rouges), largeur au lieu de hauteur (5 rouges), hauteur figée (1 rouge, test QA).
 - Autres écrans (CA7, Robolectric en `w780dp-h360dp-land`, essai non commité) : horaires, ressenti, modification de séance, nouvelle séance, éditeur de produit, séance en cours, résultat : tout le contenu reste atteignable par défilement ; aucun défaut du type BUG-200, pas de nouvelle fiche. Sur le résultat, les blocs « visibles sans défiler » (exigence portrait) sont naturellement sous le pli en paysage.
 - Suite complète verte (app 2 267, 165 ignorés, 0 échec sur 2 passes `--rerun`), lint, spotless, assemblage debug et release.
+
+## Avis du designer UX (08/12/2026)
+Rendu en paysage **acceptable** en clair et en sombre, à 100 % et 200 % (12 captures 780 × 360 dp) : environ 224 dp de zone défilante (deux lignes du plan avec « Réinitialiser »), hiérarchie conservée, marges de 16 dp, rien de coupé, contrastes AA et cibles ≥ 48 dp respectés. **Aucun défaut bloquant.**
+
+À vérifier par le porteur sur le S25 : bouton « Enregistrer le plan » entier (barre de navigation), trou de la caméra dans les deux sens de rotation, une ligne du plan visible sans défiler, « Proposer un plan », « Réinitialiser » et ajout d'un produit atteignables, gêne éventuelle à ne plus voir les jauges pendant l'édition, retour en portrait sans perte, police au maximum et thème sombre.
+
+Pour plus tard (non bloquant) : jauges invisibles pendant l'édition en paysage (piste : bande de jauges compactes, à maquetter si le porteur le juge gênant) ; teinte de la barre du haut au défilement (Material 3, comme en portrait) ; « Réinitialiser » en partie sous le dégradé ; captures avec un plan rempli et une ligne de produit.
