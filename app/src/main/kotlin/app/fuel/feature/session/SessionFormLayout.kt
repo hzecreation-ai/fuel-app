@@ -29,9 +29,27 @@ internal object SessionFormLayout {
             IntensityMode.POWER_VI -> addAll(listOf(SessionField.AVERAGE_POWER, SessionField.VARIABILITY_INDEX))
             IntensityMode.RPE, IntensityMode.LEVEL -> Unit
         }
-        add(SessionField.TEMPERATURE)
-        add(SessionField.HUMIDITY)
+        // Sport d'eau (ticket 084-e) : « Conditions de l'eau » à la place de la météo de l'air.
+        if (form.usesAirWeather) {
+            add(SessionField.TEMPERATURE)
+            add(SessionField.HUMIDITY)
+        } else {
+            add(SessionField.WATER_TEMPERATURE)
+        }
     }
+
+    /**
+     * Bloc « Conditions de l'eau » déplié : demandé par le sportif, ou forcé tant que la température de l'eau est en
+     * erreur (maquette 084-a, écran 4 : l'erreur reste visible, la saisie n'est pas effacée).
+     */
+    fun waterSettingsExpanded(requested: Boolean, waterError: Boolean): Boolean = requested || waterError
+
+    /**
+     * Sports proposés dans le choix du formulaire : ceux offerts ([offered], natation masquée, D6), plus le sport de la
+     * saisie s'il n'en fait pas partie (formulaire ouvert avec le sport fixé, tests du 084-e), pour que le choix
+     * affiché soit toujours sélectionné.
+     */
+    fun <T> sportChoices(offered: List<T>, current: T): List<T> = if (current in offered) offered else offered + current
 
     /** Erreur du moteur à écrire sous [field] (CA3 : contour + icône + phrase sur le champ), la première s'il y en a. */
     fun fieldError(errors: List<InputError>, field: SessionField): InputError? =

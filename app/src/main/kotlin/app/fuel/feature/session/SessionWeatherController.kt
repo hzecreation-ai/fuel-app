@@ -59,6 +59,8 @@ class SessionWeatherController(
     /** Comme [fetch], mais aussi pendant « Calculer » (BUG-044 : le calcul attend la prévision du nouveau créneau). */
     fun startFetch() {
         val form = state.value.form ?: return
+        // Sport d'eau (ticket 084-e) : aucune météo de l'air, donc ni position ni prévision.
+        if (!form.usesAirWeather) return
         if (state.value.weather == WeatherFetch.Loading) return
         val startMillis = form.startAtMillis(clock.instant(), clock.zone)
         if (startMillis == null) {
@@ -128,6 +130,7 @@ class SessionWeatherController(
     fun needsRefresh(): Boolean {
         val current = state.value
         val form = current.form ?: return false
+        if (!form.usesAirWeather) return false
         if (!location.hasPermission()) return false
         if (current.step != SessionStep.FORM) return false
         // Valeurs venues de la prévision, ou encore vides : rien de saisi à la main à écraser.

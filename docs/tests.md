@@ -4495,3 +4495,25 @@ Branche `feature/084-d-natation-donnees` (depuis `develop` `0d4835c`). Fiche : [
 - Modification d'une séance (023) : `SessionForm` n'a pas encore de champs d'eau (084-e) ; `SessionEditing.formOf` ne relit donc pas les colonnes d'eau. Le 084-e devra pré-remplir le formulaire depuis ces colonnes (ou `storedRequest()`), sinon « Mettre à jour » d'une séance de natation perdrait ses conditions d'eau.
 - Aucun écran ne lit encore les colonnes (historique 084-f / 084-j).
 - BUG-203 : lieu de nage inconnu + ravitaillement ⇒ fichier refusé à l'import (tolérance du CA1 incomplète) — **corrigé** (Q-084d-13).
+
+## 128. Natation, saisie d'une séance : piscine / eau libre, ravitaillement, eau, ressenti (084-e) — réalisation
+
+Branche `feature/084-e-natation-saisie` (depuis `feature/084-d-natation-donnees`). Fiche : [084-e](tickets/084-e-natation-saisie.md) ; parent [084](tickets/084-regles-metier-par-sport-natation.md) (D1, D2, D6) ; maquette [084-a](design/084-natation.md) § 1. Natation toujours masquée (D6) : les tests ouvrent le formulaire avec le sport fixé ; rien à vérifier sur téléphone.
+
+### 128.1 Plan et résultats
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084e-1 | CA1 : sport d'eau lu sur le catalogue (`waterVenues`), piscine par défaut ; piscine : ravitaillement jamais envoyé, pas d'interrupteur ; eau libre avec et sans ravitaillement (`Allowed` / `None(NO_FEED_SUPPORT)` sur 3 h) ; retour en piscine ⇒ ravitaillement à faux | `SwimmingSessionFormTest`, `SwimmingFormScreenTest` | OK |
+| Q-084e-2 | CA2 : pas de bloc Météo ni « Récupérer la météo » ; bloc « Conditions de l'eau » replié sur la valeur par défaut, déplié : champ, combinaison, « Revenir à la valeur par défaut » ; résumé du réglage après repli, saisie gardée | `SwimmingFormScreenTest` | OK |
+| Q-084e-3 | CA2 : température absente (défaut moteur), saisie (22,5 ; 0 ; 40 acceptés), illisible (`INVALID`), hors bornes (40,5 ; -1 ; 55) ⇒ `WATER_TEMPERATURE_OUT_OF_RANGE` sur `SessionField.WATER_TEMPERATURE`, message du moteur une seule fois sous le champ, bloc forcé déplié ; combinaison avec / sans température | `SwimmingSessionFormTest`, `SwimmingFormScreenTest` | OK |
+| Q-084e-4 | CA3 : modes `LEVEL` / `RPE` identiques à la course, 5 niveaux affichés, ni IF ni puissance ni FTP ni travail prévu dans la saisie | `SwimmingSessionFormTest`, `SwimmingFormScreenTest` | OK |
+| Q-084e-5 | CA4 : `toRequest()` (eau seulement pour un sport d'eau, météo de l'air seulement à terre) ; passage à la natation vide météo, prévision, pic ; natation eau libre avec ravitaillement → vélo ⇒ champs d'eau vidés, séance valide (même avec une saisie restaurée incohérente) | `SwimmingSessionFormTest` | OK |
+| Q-084e-6 | CA5 / CA7 : ViewModel ouvert avec le sport fixé : erreur hors bornes puis calcul, enregistrement (colonnes d'eau, météo `NONE`), **aucune** position ni prévision malgré la permission ; modification (`formOf` et parcours « Modifier ») : eau relue, même entrée moteur ; `storedRequest()` depuis les colonnes ; replanification (`NOT_AUTO`, eau conservée, aucune prévision) ; pré-calcul de l'accueil d'une séance de natation sans position ni prévision | `SwimmingSessionFlowTest` | OK |
+| Q-084e-7 | CA6 : interrupteurs en ligne entière (`ToggleableState`), ligne repliable (`stateDescription`), cibles ≥ 48 dp (ravitaillement, ligne repliée, combinaison, bouton texte) | `SwimmingFormScreenTest` | OK |
+| Q-084e-8 | CA7 : captures de contrôle `084-e-piscine-*`, `084-e-eau-libre-ravitaillement-*`, `084-e-eau-hors-bornes-*` (clair / sombre, 100 / 200 %, haut / bas, 24 images) | `SwimmingFormCaptureTest` (`FUEL_CAPTURES_DIR`) | OK, relues |
+| Q-084e-9 | Non-régression : aucun test existant modifié (`git diff --stat -- app/src/test` vide), corpus `golden/engine-v7` et `engine-v8` intacts, garde-fous `SportCatalogGuardTest` et `NumberUnitSpaceGuardTest` verts | suites existantes | OK |
+| Q-084e-10 | CA8 : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug`, puis `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` | Gradle | **verte** : app 2 357 (169 ignorés), data 204 (1 ignoré), engine 611, network 143, 0 échec ; release verte |
+
+### 128.2 Non vérifié / points ouverts
+- Tuile « Natation » visible seulement quand la saisie porte déjà ce sport (`sportChoices`) : inatteignable avant le 084-j, à confirmer en revue (D6).
+- Écran de résultat d'une séance de natation : 084-f. CI à constater sur la PR.

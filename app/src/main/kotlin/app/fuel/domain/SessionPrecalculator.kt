@@ -93,7 +93,8 @@ class SessionPrecalculator(
                 // Même fenêtre départ → fin que « Récupérer la météo » (BUG-033), horizon jugé sur la fenêtre
                 // (BUG-047).
                 val endMillis = form.endAtMillis(startMillis)
-                if (key.weatherAllowed && provider != null &&
+                // Sport d'eau (ticket 084-e) : pas de météo de l'air, ni position ni prévision.
+                if (form.usesAirWeather && key.weatherAllowed && provider != null &&
                     provider.coverage(
                         Instant.ofEpochMilli(startMillis),
                         Duration.ofMillis(endMillis - startMillis)
