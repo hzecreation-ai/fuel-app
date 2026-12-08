@@ -4153,3 +4153,50 @@ Branche locale `test/109-corpus-fige` (`34f21ec` = `develop` `92defd7` + documen
 ### 116.3 Non vérifié / points ouverts
 - Taille de `cases.jsonl` : 10,3 Mo (≈ 590 Ko compressé), au-dessus de l'attendu ; réductions proposées dans la fiche, à trancher avant fusion.
 - `SODIUM_CAPPED_AT_MAX` inatteignable par l'appli (salinité jamais fournie) : à reprendre si la fiche 113 expose la salinité.
+
+## 117. Corpus figé v7 du calcul de séance (109) — revue et QA
+
+Revue de code et QA en une passe (méthode du porteur), branche locale `test/109-corpus-fige` (`2905af5`). Verdict : **favorable**, avec un point à reporter dans la fiche 111 (117.4).
+
+### 117.1 Vérifications
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-109-R1 | CA8 : aucun fichier de `*/src/main` modifié (`git diff 92defd7..HEAD`, `git diff HEAD~1`) ; `ENGINE_VERSION` 7, `FORMAT_VERSION` 1, schémas Room intacts | lecture du diff | OK |
+| Q-109-R2 | Déterminisme : générateur relancé deux fois dans un dossier temporaire (hors dépôt), dont une fois sous `JAVA_TOOL_OPTIONS=-Duser.language=tr -Duser.country=TR -Duser.timezone=Pacific/Kiritimati` | `FUEL_GOLDEN_OUT` | les deux fichiers sont **identiques octet pour octet** au fichier figé (SHA-256 `4417008f…14e6`) |
+| Q-109-R3 | Le générateur refuse d'écraser un `cases.jsonl` existant | relance sur le même dossier | rouge : « … cases.jsonl existe déjà : une régénération exige une décision écrite (fiche 109) » |
+| Q-109-R4 | Générateur hors suite normale | suite complète | ignoré (`skipped`) |
+| Q-109-R5 | Comparaison : tolérance relative 1e-9, plancher absolu 1e-9 près de zéro, grands nombres négatifs, NaN / ±∞ recalculés signalés | `GoldenDiffTest` (cas ajoutés) | OK |
+| Q-109-R6 | Instantané indépendant des classes de production : JSON construit à la main (`GoldenSnapshot`), codes par leur nom ; le test relit le fichier, jamais `GoldenCaseFactory` | lecture | OK |
+| Q-109-R7 | Parcours hors du trail ignoré (filtre `supportsCourseEstimate` de `SessionCalculator`, déplacé par le 110) : aucun cas du corpus n'avait de parcours hors trail | test ajouté `a course is ignored outside the sports that estimate a duration from it` (1 500+ cas rejoués avec 12 km / 800 m D+) | OK (≈ 0,5 s) |
+| Q-109-R8 | Vérification complète (`spotlessApply` puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug`) | Gradle | voir 117.5 |
+
+### 117.2 Contre-épreuves rejouées (mutations temporaires, retirées ; `git status` propre après chacune)
+| # | Mutation | Message d'échec (début) |
+|---|---|---|
+| F1 | `PerceivedEffortParameters.softCapGramsPerHour` 90 → 89 | « cas en écart par famille {grid-cycling-perceived=120, grid-running=121, grid-trail=125, durations=63, weather=124, profiles=96, reference=8, invalid=4, random=793} : 5263 écart(s) ; grid-cycling-perceived-0001 : expected.carbs.steps[3][1] : attendu 90.0, obtenu 89.0 » |
+| F3 | `SessionCalculator` : erreurs eau/sodium non fusionnées | « {reference=1, invalid=10} : 11 écart(s) ; invalid-0055 : expected.errors : attendu 2 éléments ["INTENSITY_FACTOR_OUT_OF_RANGE","TEMPERATURE_OUT_OF_RANGE"], obtenu 1 éléments … » |
+| F9 | `ScheduleParameters.defaultIntervalMinutes` 20 → 25 | toutes les familles `DEFAULT` : « expected.plan.intakes[0].intervalMinutes : attendu 20.0, obtenu 25.0 », « expected.schedule.defaultIntervalMinutes … » |
+| F13 | `cases.jsonl` : ligne 100 supprimée | « nombre de cas lus expected:<2553> but was:<2552> » et « empreinte SHA-256 … expected:<[4417008f…]> but was:<[aa139c40…]> » |
+| Ma1 | Ordre des erreurs inversé (eau/sodium avant glucides) | « {reference=1, invalid=9} : 23 écart(s) ; reference-0015 : expected.errors[0] : attendu "INTENSITY_FACTOR_OUT_OF_RANGE", obtenu "TEMPERATURE_OUT_OF_RANGE" » |
+| Ma2 | Choix de méthode : `POWER_VI` envoyé au ressenti | « {grid-cycling-power=144, invalid=8, params-v1…v7=1 chacun, random=90} ; grid-cycling-power-0097 : expected.outcome : attendu "SUCCESS", obtenu "INVALID" » |
+| Mb1 | `ScheduleParameters.noCarbLastMinutes` 15 → 16 | toutes les familles : « expected.schedule.noCarbLastMinutes : attendu 15.0, obtenu 16.0 » |
+| Mb2 | `reminderMergeWindowMinutes` 3 → 2 | toutes les familles `DEFAULT` + `params-v1`, `params-v2` (sans ce champ, défaut du constructeur) : « expected.schedule.reminderMergeWindowMinutes : attendu 3.0, obtenu 2.0 » |
+| Mb3 | `IntakeScheduler` : fenêtre de fin élargie d'1 min **sans changer les paramètres** (paramètres effectifs mal appliqués) | « {… durations=27, reference=9, params-v1…v7, random=6} : 3185 écart(s) ; grid-cycling-power-0033 : expected.plan.intakes[1].intakes[2][0] : attendu 150.0, obtenu 135.0 » |
+| Mb4 | `ReminderPlanner` : fenêtre de fusion − 1 min sans changer les paramètres | « 349 écart(s) ; grid-cycling-power-0057 : expected.plan.intakes[0].reminders : attendu 8 éléments …, obtenu 9 éléments … » |
+| Mc | Grille du ressenti × 1,001 pour la **course seule** | « {grid-running=115, durations=18, weather=62, profiles=48, reference=6, invalid=3, params-vN=9 chacun, random=295} ; grid-running-0003 : expected.carbs.targetGramsPerHour : attendu 5.0, obtenu 5.004999999999999 » (aucun cas vélo ni trail) |
+| Md | Erreur `HUMIDITY_OUT_OF_RANGE` supprimée du moteur | « {invalid=5} : 21 écart(s) ; invalid-0035 : expected.outcome : attendu "INVALID", obtenu "SUCCESS" ; expected.errors : attendu ["HUMIDITY_OUT_OF_RANGE"], obtenu (absent) » |
+| Me | `SessionTargets.CARBS_TOLERANCE` 0,5 → 1,5 | « {reference=1} : reference-0029 : expected.targets.source : attendu "SAVED", obtenu "RECALCULATED" » |
+| Mf | `IntervalSteps.bounds` (ScheduleScreens.kt) : minimum + 5 | corpus **vert** (hors de sa surface) ; `ScheduleIntervalStepsTest` rouge (2 sur 5) |
+| Mg | `SessionCalculator` transmet le parcours à tous les sports | corpus d'origine **vert** (trou) ; avec le test ajouté (Q-109-R7) : « Parcours pris en compte hors du trail : 8750 écart(s) ; grid-cycling-perceived-0001 : expected.outcome : attendu "SUCCESS", obtenu "INVALID" » |
+
+### 117.3 Couverture de ce que 110 à 112 touchent
+- Couvert par le corpus : choix de méthode, ordre et fusion des erreurs, intensité neutre, durée estimée du trail, intensité de l'hydratation, plafonds (ressenti, vélo selon la durée, intestin entraîné, v6 sans plafond), `SessionTargets` (3 sources, plafond de séance), composition, échéancier aux trois intervalles, rappels avec / sans gorgées, piste hydratation, paramètres v1 à v7, et désormais le parcours hors trail (Q-109-R7).
+- **Hors corpus** (surface d'écran ou de ViewModel, couverte par les tests existants, à garder verts) : `IntervalSteps.bounds` (`ScheduleIntervalStepsTest`, Mf), `MethodFacts` (`MethodFactsTest`, `MethodAboutQaTest`), câblage de `ScheduleViewModel` (dont `ScheduleMapping.inferInterval` et la validation de l'intervalle), `FuelingViewModel` et `LiveReminders` (leurs tests), `SessionReplanner` et `SessionPrecalculator` (ils appellent `SessionCalculator`, couvert ; leur propre logique reste testée à part).
+- Tolérances eau / sodium de `SessionTargets` : non exercées (seul `TARGETS_DIFFER` sur les glucides, + 1 g/h) ; sans objet pour 110 à 112 tant que la comparaison reste dans l'appli.
+
+### 117.4 Point à reporter dans la fiche 111 (et 112)
+`GoldenSnapshot` fige `schedule` et calcule l'échéancier avec `parameters.schedule`, comme le code actuel. Les contre-épreuves prévues par les fiches 111 (n° 2 : `defaultFor(RUNNING)` avec `intakeIntervalMinutes = 30` ⇒ « corpus rouge sur `schedule` ») et 112 (n° 2) **resteront vertes** tant que l'adaptateur du test n'est pas passé à `parameters.scheduleFor(case.request.sport)` (pour `schedule` et pour le plan). Le 111 doit faire ce changement **dans `GoldenSnapshot` seulement** (sans toucher au dossier `golden/engine-v7/` ni à l'empreinte), ce qui rend son CA10 vérifiable.
+
+### 117.5 Résultats et taille
+- Suite complète : **verte** (app 2 279 tests dont 166 ignorés — générateur compris —, data 190 (1 ignoré), engine 494, network 143 ; 0 échec).
+- Taille : 10,3 Mo brut, 590 Ko en gzip (563 Ko en -9), à comparer à 13,5 Mo de paquets Git pour tout le dépôt (+ ≈ 4 %, une seule fois). Avis : **garder tel quel**. Les réductions proposées ne valent pas une régénération : `random` 1 000 → 500 ne ferait perdre aucune des détections rejouées (chaque mutation rougit aussi des familles de grille) mais réduit la redondance sur les combinaisons rares (Ma2 : 90 cas `random` sur 249 en écart, Mb4 : 21 sur 78, Mc : 295 sur 610) pour ≈ 100 Ko compressés ; `schedule` par jeu de paramètres perdrait la vérification **par sport** dont 111 a besoin (117.4) et ne gagne presque rien une fois compressé ; `targets.hydration` « identique » et `request` sans `null` affaibliraient la vérification de `compositionTargets()` (110) et du format `inputsJson`.

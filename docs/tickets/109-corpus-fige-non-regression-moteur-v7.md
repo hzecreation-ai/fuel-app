@@ -1,6 +1,6 @@
 # Ticket 109 — Corpus figé de non-régression du calcul de séance (moteur v7)
 
-- **Statut** : **en revue** (développeur, 08/12/2026) — découpage de l'ADR 013 validé par le porteur (08/12/2026)
+- **Statut** : **revue + QA favorable** (08/12/2026) — précédent : en revue (développeur, 08/12/2026) — découpage de l'ADR 013 validé par le porteur (08/12/2026)
 - **Taille** : S (passe à M si la partie composition / échéancier, CA4, se révèle longue : le signaler avant de la réduire)
 - **Agent** : developpeur, puis revue + QA
 - **Dépendances** : aucune. **Doit être fusionné avant** 110, 111 et 112 (il les protège).
@@ -161,3 +161,15 @@ Mutations temporaires (script hors dépôt), retirées après chaque passe (`git
 - **v7 enregistrée ≠ `DEFAULT`** : au commit `e502b85`, la courbe « intestin entraîné » avait un point 2 h → 80 g/h, retiré ensuite **sans changer `ENGINE_VERSION`** (`f0b699a`, BUG-172). Le corpus fige donc deux v7 (`params-v7` et `DEFAULT`). Sans conséquence ici, mais une séance enregistrée entre ces deux commits (développement seulement) se recalcule avec l'ancienne courbe.
 - « distance sans D+ » est rangé dans `invalid` mais **accepté** (D+ = 0 m) ; idem « niveau absent » (Facile par défaut) : comportement actuel figé.
 - Saisies non finies (NaN, infini) absentes : `PersistenceJson` ne sait pas les écrire dans `inputsJson` ; elles ne peuvent pas venir du formulaire.
+
+## Revue + QA (08/12/2026)
+**Verdict : favorable** — détail et messages d'échec dans [`docs/tests.md` § 117](../tests.md).
+- CA1 à CA9 vérifiés. Aucun fichier de production modifié ; `ENGINE_VERSION` 7, `FORMAT_VERSION` 1.
+- Déterminisme : générateur relancé deux fois hors dépôt (dont une fois en locale turque et fuseau UTC+14) : fichier identique octet pour octet (SHA-256 inchangé) ; refus d'écraser vérifié.
+- Contre-épreuves : 4 de la fiche rejouées (1, 3, 9, 13), toutes rouges ; 9 de plus ciblées sur 110 à 112 (ordre des erreurs, `POWER_VI` envoyé au ressenti, `noCarbLastMinutes`, `reminderMergeWindowMinutes`, fenêtre de fin et fenêtre de fusion mal appliquées sans changer les paramètres, grille du ressenti modifiée pour la course seule, erreur d'humidité supprimée, tolérance de `SessionTargets`) : toutes rouges, avec l'`id`, le chemin et les deux valeurs.
+- Trou trouvé et comblé (test seulement, sans régénération) : aucun cas n'avait de parcours hors du trail, alors que le filtre `supportsCourseEstimate` de `SessionCalculator` part dans le moteur au 110 (mutation « parcours transmis à tous les sports » verte). Test ajouté dans `GoldenCorpusTest` : chaque cas hors trail rejoué avec un parcours garde son résultat figé ; la même mutation le rend rouge. `GoldenDiffTest` : nombres non finis et grands négatifs.
+- Hors corpus, couverts par les tests existants : `IntervalSteps.bounds` (`ScheduleIntervalStepsTest` rouge sur mutation), `MethodFacts`, câblage des ViewModels et de `LiveReminders`.
+- **À reporter dans la fiche 111** : `GoldenSnapshot` fige `schedule` et l'échéancier avec `parameters.schedule` ; les contre-épreuves 111 n° 2 et 112 n° 2 (« corpus rouge sur `schedule` ») resteront vertes tant que l'adaptateur du test n'appelle pas `parameters.scheduleFor(case.request.sport)`. Le 111 doit faire ce changement dans `GoldenSnapshot` (pas dans le dossier figé).
+- Taille (10,3 Mo, 590 Ko compressé, + ≈ 4 % des paquets Git) : avis **garder tel quel** ; aucune des réductions proposées ne vaut une régénération (raisons au § 117.5).
+- Points du développeur : v7 enregistrée ≠ `DEFAULT` (figer les deux est correct et utile pour le 111) ; `SODIUM_CAPPED_AT_MAX` inatteignable (vérifié : 1 200 mL/h × 850 mg/L = 1 020 < 1 500 dans les 7 jeux de paramètres) ; liste des codes impossibles justifiée ; deux cas `invalid` acceptés (distance sans D+, niveau absent) : comportement actuel, bien nommés dans `note`, à garder.
+- Suite complète : **verte** (app 2 279 tests dont 166 ignorés — générateur compris —, data 190 (1 ignoré), engine 494, network 143 ; 0 échec).

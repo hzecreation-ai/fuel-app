@@ -1,6 +1,8 @@
 package app.fuel.domain.golden
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -19,6 +21,22 @@ class GoldenDiffTest {
         assertFalse(GoldenDiff.numbersMatch(2e-9, 0.0))
         assertTrue(GoldenDiff.numbersMatch(7.0, 7.0))
         assertEquals(emptyList<String>(), diff("""{"a":7}""", """{"a":7.0}"""))
+        // Relatif aussi pour les grands nombres négatifs (totaux sur 48 h).
+        assertTrue(GoldenDiff.numbersMatch(-14_400.0 - 1e-5, -14_400.0))
+        assertFalse(GoldenDiff.numbersMatch(-14_400.0 - 2e-5, -14_400.0))
+    }
+
+    @Test
+    fun `a non-finite recalculated number is a difference`() {
+        for (bad in listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
+            assertFalse("$bad", GoldenDiff.numbersMatch(bad, 35.0))
+            val differences = GoldenDiff.diff(
+                "c",
+                JsonObject(mapOf("a" to JsonPrimitive(35.0))),
+                JsonObject(mapOf("a" to JsonPrimitive(bad)))
+            )
+            assertEquals("$bad", listOf("c : expected.a : attendu 35.0, obtenu $bad"), differences)
+        }
     }
 
     @Test

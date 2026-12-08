@@ -62,6 +62,27 @@ class GoldenCorpusTest {
         }
     }
 
+    /**
+     * Revue + QA du 109 : le corpus n'a aucun parcours hors du trail. Or `SessionCalculator` ne transmet un parcours
+     * au moteur que si le sport l'accepte (`supportsCourseEstimate`), filtre que le ticket 110 déplace. Chaque cas
+     * d'un autre sport, rejoué avec un parcours (12 km, 800 m D+), doit donner son résultat figé à l'identique.
+     */
+    @Test
+    fun `a course is ignored outside the sports that estimate a duration from it`() {
+        val replayed = lines.filter { line ->
+            val request = line.case.request
+            !request.sport.supportsCourseEstimate && request.distanceKm == null && request.elevationGainM == null
+        }
+        assertTrue("cas rejoués avec un parcours (${replayed.size})", replayed.size >= 1_000)
+        val differences = replayed.flatMap { line ->
+            val withCourse = line.case.request.copy(distanceKm = 12.0, elevationGainM = 800.0)
+            GoldenDiff.diff(line.case.id, line.expected, GoldenSnapshot.of(line.case.copy(request = withCourse)))
+        }
+        if (differences.isNotEmpty()) {
+            fail(GoldenDiff.message("Parcours pris en compte hors du trail", differences))
+        }
+    }
+
     @Test
     fun `the corpus covers every family, sport, mode and code`() {
         val missing = mutableListOf<String>()
