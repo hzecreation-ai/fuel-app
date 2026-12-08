@@ -58,7 +58,7 @@ L'adresse de la fiche n'est écrite qu'à un seul endroit, `_redirects` :
 
 ## Reste à compléter (repères « À COMPLÉTER » dans le source)
 
-- `mentions-legales.html` : statut de l'éditeur, adresse, directeur de la publication (informations à fournir par le porteur ; voir le commentaire HTML dans la section « Éditeur du site »).
+- `mentions-legales.html` : éditeur publié sous « hze creation » (décision du porteur du 08/12/2026) ; reste à vérifier sur Légifrance la base légale (LCEN, article 1-1), voir le commentaire HTML de la section « Éditeur du site ».
 - `confidentialite.html` : paragraphe sur le site lui-même, à ajouter par le PO **aux deux versions** (site et Google Sites) le même jour.
 - `index.html` : `canonical`, `og:url` et `og:image` (image de partage 1200 × 630 à produire) une fois l'adresse du site connue.
 - `robots.txt` : ligne `Sitemap:` et fichier `sitemap.xml` une fois l'adresse du site connue.

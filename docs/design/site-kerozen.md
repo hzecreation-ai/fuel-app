@@ -594,3 +594,4 @@ Mettre le site en ligne est une action visible de l'extérieur : elle demande l'
 - Point 8 : **oui**, bloc Intervals.icu gardé tel quel (sans logo, mention « appli indépendante »).
 - Point 12 : oui sur la trame ; hébergeur = Cloudflare. Les informations de l'éditeur restent à fournir par le porteur.
 - Point 15 : **Cloudflare Pages**. Le porteur n'a pas encore de compte : il le crée lui-même. Adresse du site à choisir (adresse gratuite de Cloudflare ou nom de domaine).
+- Mentions légales (08/12/2026) : l'éditeur est publié sous **« hze creation » seulement** (éditeur non professionnel, sans nom ni adresse personnelle publiés ; ses coordonnées sont connues de l'hébergeur, Cloudflare, via son compte). Directeur de la publication : « hze creation ». Contact : hzecreation@gmail.com. Reste à vérifier sur Légifrance la base de cette possibilité (LCEN, article 1-1).
