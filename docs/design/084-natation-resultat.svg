@@ -1,0 +1,287 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1980" height="940" viewBox="0 0 1980 940">
+<title>Ticket 084-a — Natation : résultat « rien pendant », conseils avant / après, eau libre avec ravitaillement, détail du calcul — maquette</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wdth,wght,ROND@25..151,1..1000,0..100&amp;display=swap');
+  text{font-family:'Google Sans Flex',Manrope,'Segoe UI',Roboto,Arial,sans-serif;font-variant-numeric:tabular-nums}
+  .num{font-weight:800;font-variation-settings:'ROND' 100}
+  .u{font-weight:600;font-variation-settings:'ROND' 0}
+  .hd{font-weight:800;font-variation-settings:'ROND' 100}
+  .b{font-weight:700}.m{font-weight:600}
+  .dk .bg{fill:#0A0C0F}.dk .hero{fill:url(#gHeroD)}
+  .dk .sf{fill:#181C20}.dk .sf2{fill:#1E2329}.dk .sf3{fill:#2A3037}
+  .dk .fl{filter:url(#shF)}
+  .dk .tx{fill:#F5F7F5;color:#F5F7F5}.dk .t2{fill:#A0A8B0;color:#A0A8B0}
+  .dk .ac{fill:#C8F03C;color:#C8F03C}.dk .onAc{fill:#0A0C0F;color:#0A0C0F}.dk .acTx{fill:#C8F03C;color:#C8F03C}
+  .dk .ton{fill:#36451A;color:#36451A}.dk .tonTx{fill:#C8F03C;color:#C8F03C}.dk .onTon{fill:#F5F7F5;color:#F5F7F5}.dk .ton2{fill:#CFDCA6;color:#CFDCA6}
+  .dk .warn{fill:#FFE066;color:#FFE066}
+</style>
+<defs>
+  <clipPath id="ph"><rect width="360" height="780" rx="30"/></clipPath>
+  <linearGradient id="gHeroD" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1F252A"/><stop offset="1" stop-color="#15191D"/></linearGradient>
+  <linearGradient id="gFade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0A0C0F" stop-opacity="0"/><stop offset="0.45" stop-color="#0A0C0F"/></linearGradient>
+  <filter id="shF" x="-20%" y="-30%" width="140%" height="190%"><feDropShadow dx="0" dy="6" stdDeviation="9" flood-color="#000000" flood-opacity="0.55"/></filter>
+  <path id="p-flower" d="M42.87 -14.52A18.33 18.33 0 0 1 42.87 14.52A6 6 0 0 0 40.58 20.05A18.33 18.33 0 0 1 20.05 40.58A6 6 0 0 0 14.52 42.87A18.33 18.33 0 0 1 -14.52 42.87A6 6 0 0 0 -20.05 40.58A18.33 18.33 0 0 1 -40.58 20.05A6 6 0 0 0 -42.87 14.52A18.33 18.33 0 0 1 -42.87 -14.52A6 6 0 0 0 -40.58 -20.05A18.33 18.33 0 0 1 -20.05 -40.58A6 6 0 0 0 -14.52 -42.87A18.33 18.33 0 0 1 14.52 -42.87A6 6 0 0 0 20.05 -40.58A18.33 18.33 0 0 1 40.58 -20.05A6 6 0 0 0 42.87 -14.52Z"/>
+  <path id="p-arch" d="M-36 50A14 14 0 0 1 -50 36V0A50 50 0 0 1 50 0V36A14 14 0 0 1 36 50Z"/>
+  <path id="p-gem" d="M-18.43 -43.98Q0 -56 18.43 -43.98L35.950 -32.56Q46 -26 46.48 -14.01L47.52 12.01Q48 24 37.82 30.36L11.87 46.58Q0 54 -11.87 46.58L-37.82 30.36Q-48 24 -47.52 12.01L-46.48 -14.01Q-46 -26 -35.95 -32.56Z"/>
+  <symbol id="f-swim" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="18" cy="11.2" r="2.4"/><path d="M2 15Q4 13.4 6 15T10 15T14 15T18 15T22 15V17Q20 15.4 18 17T14 17T10 17T6 17T2 17Z"/><path d="M2 19.5Q4 17.9 6 19.5T10 19.5T14 19.5T18 19.5T22 19.5V21.5Q20 19.9 18 21.5T14 21.5T10 21.5T6 21.5T2 21.5Z"/></g><path d="M4.6 13.4C5.8 8 9.4 5.2 12.8 5.6C13.9 5.8 14.9 6.4 15.6 7.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-meal" viewBox="0 0 24 24"><path d="M7 3.5v17M4.5 3.5V8a2.5 2.5 0 0 0 5 0V3.5M17 20.5v-17c-2.2 1.2-3.2 3.8-3.2 7.5H17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-glass" viewBox="0 0 24 24"><path d="M6 4h12l-1.6 16.5H7.6zM6.7 10.5h10.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-bar" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="8" rx="2.5"/><path d="M8.5 8v8"/></g></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.8 21.2 19.8H2.8z"/><path d="M12 10v4.6M12 17.2v.2"/></g></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/></g></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H5m6-7-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</defs>
+
+<rect width="1980" height="940" fill="#E7E8EC"/>
+<text x="30" y="42" font-size="28" class="hd" fill="#1A1D21">Ticket 084-a — Natation : le résultat</text>
+<text x="30" y="70" font-size="15" fill="#3A4048">Sans prise : un bloc « Rien à prendre » et sa raison, puis ce qu'il faut faire avant et après (ni jauges, ni ravito). Avec ravitaillement en eau libre : les trois formes habituelles, le plafond et son origine dans le détail.</text>
+
+<!-- ============ 1. PISCINE 1 h — rien pendant ============ -->
+<g transform="translate(30,96)" class="dk"><g clip-path="url(#ph)">
+  <rect class="bg" width="360" height="780"/>
+  <text x="24" y="22" font-size="13" class="t2">18:07</text><text x="336" y="22" font-size="13" text-anchor="end" class="t2">76 %</text>
+  <circle cx="38" cy="62" r="22" class="sf"/>
+  <use xlink:href="#i-back" x="26" y="50" width="24" height="24" class="tx"/>
+  <text x="72" y="68" font-size="18" class="tx b">Résultat</text>
+  <text x="20" y="118" font-size="26" class="hd tx">Séance technique</text>
+  <text x="20" y="142" font-size="14" class="t2">Natation · Piscine · 1 h 00 · Tempo</text>
+  <!-- bloc « Pendant » -->
+  <rect x="16" y="156" width="328" height="170" rx="36" class="hero"/>
+  <circle cx="60" cy="206" r="28" class="ton"/>
+  <use xlink:href="#f-swim" x="44" y="190" width="32" height="32" class="tonTx"/>
+  <text x="104" y="198" font-size="15" class="t2 m">Pendant la séance</text>
+  <text x="104" y="228" font-size="26" class="hd tx">Rien à prendre</text>
+  <text x="32" y="266" font-size="15" class="tx">En piscine, rien n'est prévu dans l'eau :</text>
+  <text x="32" y="286" font-size="15" class="tx">tout se joue avant et après la séance.</text>
+  <text x="32" y="312" font-size="14" class="t2">0 g glucides · 0 mL eau · 0 mg sodium</text>
+  <!-- avant -->
+  <text x="20" y="358" font-size="18" class="hd tx">Avant</text>
+  <path class="sf" d="M40 370H320A24 24 0 0 1 344 394V418A8 8 0 0 1 336 426H24A8 8 0 0 1 16 418V394A24 24 0 0 1 40 370Z"/>
+  <circle cx="40" cy="398" r="18" class="ton"/><use xlink:href="#i-meal" x="30" y="388" width="20" height="20" class="tonTx"/>
+  <text x="68" y="393" font-size="15" class="tx b">2 à 3 h avant</text>
+  <text x="68" y="413" font-size="14" class="t2">Repas ou collation riche en glucides</text>
+  <path class="sf" d="M24 430H336A8 8 0 0 1 344 438V462A24 24 0 0 1 320 486H40A24 24 0 0 1 16 462V438A8 8 0 0 1 24 430Z"/>
+  <circle cx="40" cy="458" r="18" class="ton"/><use xlink:href="#i-glass" x="30" y="448" width="20" height="20" class="tonTx"/>
+  <text x="68" y="453" font-size="15" class="tx b">Au moins 2 h avant</text>
+  <text x="68" y="473" font-size="14" class="t2">Un grand verre d'eau</text>
+  <!-- après -->
+  <text x="20" y="518" font-size="18" class="hd tx">Après</text>
+  <path class="sf" d="M40 530H320A24 24 0 0 1 344 554V578A8 8 0 0 1 336 586H24A8 8 0 0 1 16 578V554A24 24 0 0 1 40 530Z"/>
+  <circle cx="40" cy="558" r="18" class="ton"/><use xlink:href="#i-glass" x="30" y="548" width="20" height="20" class="tonTx"/>
+  <text x="68" y="553" font-size="15" class="tx b">Dès la fin</text>
+  <text x="68" y="573" font-size="14" class="t2">Bois selon ta soif</text>
+  <rect x="16" y="590" width="328" height="56" rx="8" class="sf"/>
+  <circle cx="40" cy="618" r="18" class="ton"/><use xlink:href="#i-bar" x="30" y="608" width="20" height="20" class="tonTx"/>
+  <text x="68" y="613" font-size="15" class="tx b">Dans les 15 min</text>
+  <text x="68" y="633" font-size="14" class="t2">24 à 30 g de glucides</text>
+  <path class="sf" d="M24 650H336A8 8 0 0 1 344 658V682A24 24 0 0 1 320 706H40A24 24 0 0 1 16 682V658A8 8 0 0 1 24 650Z"/>
+  <circle cx="40" cy="678" r="18" class="ton"/><use xlink:href="#i-meal" x="30" y="668" width="20" height="20" class="tonTx"/>
+  <text x="68" y="673" font-size="15" class="tx b">Ensuite</text>
+  <text x="68" y="693" font-size="14" class="t2">Ton repas habituel</text>
+  <rect x="0" y="650" width="360" height="130" fill="url(#gFade)"/>
+  <path class="ton fl" d="M50 692H114A10 10 0 0 1 124 702V750A10 10 0 0 1 114 760H50A34 34 0 0 1 16 726A34 34 0 0 1 50 692Z"/>
+  <text x="70" y="732" font-size="16" text-anchor="middle" class="tonTx b">Modifier</text>
+  <path class="ac fl" d="M138 692H310A34 34 0 0 1 344 726A34 34 0 0 1 310 760H138A10 10 0 0 1 128 750V702A10 10 0 0 1 138 692Z"/>
+  <text x="236" y="732" font-size="16" text-anchor="middle" class="hd onAc">Enregistrer la séance</text>
+</g><rect width="360" height="780" rx="30" fill="none" stroke="#3A3F45" stroke-width="2"/></g>
+
+<!-- ============ 2. EAU LIBRE 2 h 30 SANS RAVITAILLEMENT (haut) ============ -->
+<g transform="translate(420,96)" class="dk"><g clip-path="url(#ph)">
+  <rect class="bg" width="360" height="780"/>
+  <text x="24" y="22" font-size="13" class="t2">18:09</text><text x="336" y="22" font-size="13" text-anchor="end" class="t2">76 %</text>
+  <circle cx="38" cy="62" r="22" class="sf"/>
+  <use xlink:href="#i-back" x="26" y="50" width="24" height="24" class="tx"/>
+  <text x="72" y="68" font-size="18" class="tx b">Résultat</text>
+  <text x="20" y="118" font-size="26" class="hd tx">Traversée du lac</text>
+  <text x="20" y="142" font-size="14" class="t2">Natation · Eau libre · 2 h 30 · Tempo</text>
+  <text x="20" y="162" font-size="14" class="t2">Eau 27 °C, combinaison · sans ravitaillement</text>
+  <rect x="16" y="176" width="328" height="146" rx="36" class="hero"/>
+  <circle cx="60" cy="226" r="28" class="ton"/>
+  <use xlink:href="#f-swim" x="44" y="210" width="32" height="32" class="tonTx"/>
+  <text x="104" y="218" font-size="15" class="t2 m">Pendant la séance</text>
+  <text x="104" y="248" font-size="26" class="hd tx">Rien à prendre</text>
+  <text x="32" y="284" font-size="14.5" class="tx">Pas de ravitaillement prévu : en eau libre,</text>
+  <text x="32" y="304" font-size="14.5" class="tx">tu ne manges ni ne bois en nageant.</text>
+  <!-- avertissements connectés -->
+  <path class="sf" d="M40 334H320A24 24 0 0 1 344 358V454A8 8 0 0 1 336 462H24A8 8 0 0 1 16 454V358A24 24 0 0 1 40 334Z"/>
+  <use xlink:href="#i-warn" x="30" y="348" width="22" height="22" class="warn"/>
+  <text x="60" y="365" font-size="15" class="warn b">Eau chaude</text>
+  <text x="32" y="390" font-size="14.5" class="tx">Ton corps évacue mal la chaleur, même en</text>
+  <text x="32" y="409" font-size="14.5" class="tx">nageant. Ralentis et écoute les signes de</text>
+  <text x="32" y="428" font-size="14.5" class="tx">surchauffe ; boire davantage ne t'en</text>
+  <text x="32" y="447" font-size="14.5" class="tx">protège pas.</text>
+  <path class="sf" d="M24 466H336A8 8 0 0 1 344 474V510A24 24 0 0 1 320 534H40A24 24 0 0 1 16 510V474A8 8 0 0 1 24 466Z"/>
+  <use xlink:href="#i-warn" x="30" y="478" width="22" height="22" class="warn"/>
+  <text x="60" y="495" font-size="14.5" class="tx">Au-delà de 2 h sans ravitaillement,</text>
+  <text x="60" y="514" font-size="14.5" class="tx">prévois un accompagnateur.</text>
+  <text x="20" y="570" font-size="18" class="hd tx">Avant</text>
+  <path class="sf" d="M40 582H320A24 24 0 0 1 344 606V630A8 8 0 0 1 336 638H24A8 8 0 0 1 16 630V606A24 24 0 0 1 40 582Z"/>
+  <circle cx="40" cy="610" r="18" class="ton"/><use xlink:href="#i-meal" x="30" y="600" width="20" height="20" class="tonTx"/>
+  <text x="68" y="605" font-size="15" class="tx b">2 à 3 h avant</text>
+  <text x="68" y="625" font-size="14" class="t2">Repas ou collation riche en glucides</text>
+  <rect x="16" y="642" width="328" height="56" rx="8" class="sf"/>
+  <circle cx="40" cy="670" r="18" class="ton"/><use xlink:href="#i-glass" x="30" y="660" width="20" height="20" class="tonTx"/>
+  <text x="68" y="665" font-size="15" class="tx b">Au moins 2 h avant</text>
+  <text x="68" y="685" font-size="14" class="t2">Un grand verre d'eau</text>
+  <rect x="0" y="650" width="360" height="130" fill="url(#gFade)"/>
+  <path class="ton fl" d="M50 692H114A10 10 0 0 1 124 702V750A10 10 0 0 1 114 760H50A34 34 0 0 1 16 726A34 34 0 0 1 50 692Z"/>
+  <text x="70" y="732" font-size="16" text-anchor="middle" class="tonTx b">Modifier</text>
+  <path class="ac fl" d="M138 692H310A34 34 0 0 1 344 726A34 34 0 0 1 310 760H138A10 10 0 0 1 128 750V702A10 10 0 0 1 138 692Z"/>
+  <text x="236" y="732" font-size="16" text-anchor="middle" class="hd onAc">Enregistrer la séance</text>
+</g><rect width="360" height="780" rx="30" fill="none" stroke="#3A3F45" stroke-width="2"/></g>
+
+<!-- ============ 3. MÊME SÉANCE, PAGE DÉFILÉE : avant (collation) et après ============ -->
+<g transform="translate(810,96)" class="dk"><g clip-path="url(#ph)">
+  <rect class="bg" width="360" height="780"/>
+  <text x="20" y="118" font-size="18" class="hd tx">Avant</text>
+  <path class="sf" d="M40 130H320A24 24 0 0 1 344 154V178A8 8 0 0 1 336 186H24A8 8 0 0 1 16 178V154A24 24 0 0 1 40 130Z"/>
+  <circle cx="40" cy="158" r="18" class="ton"/><use xlink:href="#i-meal" x="30" y="148" width="20" height="20" class="tonTx"/>
+  <text x="68" y="153" font-size="15" class="tx b">2 à 3 h avant</text>
+  <text x="68" y="173" font-size="14" class="t2">Repas ou collation riche en glucides</text>
+  <rect x="16" y="190" width="328" height="56" rx="8" class="sf"/>
+  <circle cx="40" cy="218" r="18" class="ton"/><use xlink:href="#i-glass" x="30" y="208" width="20" height="20" class="tonTx"/>
+  <text x="68" y="213" font-size="15" class="tx b">Au moins 2 h avant</text>
+  <text x="68" y="233" font-size="14" class="t2">Un grand verre d'eau</text>
+  <path class="sf" d="M24 250H336A8 8 0 0 1 344 258V282A24 24 0 0 1 320 306H40A24 24 0 0 1 16 282V258A8 8 0 0 1 24 250Z"/>
+  <circle cx="40" cy="278" r="18" class="ton"/><use xlink:href="#i-bar" x="30" y="268" width="20" height="20" class="tonTx"/>
+  <text x="68" y="273" font-size="15" class="tx b">Dans l'heure avant</text>
+  <text x="68" y="293" font-size="14" class="t2">Collation de 30 à 60 g de glucides</text>
+  <text x="20" y="342" font-size="18" class="hd tx">Après</text>
+  <path class="sf" d="M40 354H320A24 24 0 0 1 344 378V402A8 8 0 0 1 336 410H24A8 8 0 0 1 16 402V378A24 24 0 0 1 40 354Z"/>
+  <circle cx="40" cy="382" r="18" class="ton"/><use xlink:href="#i-glass" x="30" y="372" width="20" height="20" class="tonTx"/>
+  <text x="68" y="377" font-size="15" class="tx b">Dès la fin</text>
+  <text x="68" y="397" font-size="14" class="t2">Bois selon ta soif</text>
+  <rect x="16" y="414" width="328" height="56" rx="8" class="sf"/>
+  <circle cx="40" cy="442" r="18" class="ton"/><use xlink:href="#i-bar" x="30" y="432" width="20" height="20" class="tonTx"/>
+  <text x="68" y="437" font-size="15" class="tx b">Dans les 15 min</text>
+  <text x="68" y="457" font-size="14" class="t2">24 à 30 g de glucides</text>
+  <path class="sf" d="M24 474H336A8 8 0 0 1 344 482V506A24 24 0 0 1 320 530H40A24 24 0 0 1 16 506V482A8 8 0 0 1 24 474Z"/>
+  <circle cx="40" cy="502" r="18" class="ton"/><use xlink:href="#i-meal" x="30" y="492" width="20" height="20" class="tonTx"/>
+  <text x="68" y="497" font-size="15" class="tx b">Ensuite</text>
+  <text x="68" y="517" font-size="14" class="t2">Ton repas habituel</text>
+  <rect x="16" y="546" width="328" height="52" rx="24" class="sf"/>
+  <text x="32" y="577" font-size="15" class="tx m">Comment c'est calculé</text>
+  <use xlink:href="#i-chev" x="312" y="562" width="20" height="20" class="t2"/>
+  <text x="20" y="628" font-size="14" class="t2">Ce sont des estimations, à ajuster selon tes</text>
+  <text x="20" y="646" font-size="14" class="t2">sensations.</text>
+  <rect x="0" y="650" width="360" height="130" fill="url(#gFade)"/>
+  <path class="ton fl" d="M50 692H114A10 10 0 0 1 124 702V750A10 10 0 0 1 114 760H50A34 34 0 0 1 16 726A34 34 0 0 1 50 692Z"/>
+  <text x="70" y="732" font-size="16" text-anchor="middle" class="tonTx b">Modifier</text>
+  <path class="ac fl" d="M138 692H310A34 34 0 0 1 344 726A34 34 0 0 1 310 760H138A10 10 0 0 1 128 750V702A10 10 0 0 1 138 692Z"/>
+  <text x="236" y="732" font-size="16" text-anchor="middle" class="hd onAc">Enregistrer la séance</text>
+  <rect class="bg" width="360" height="88"/>
+  <text x="24" y="22" font-size="13" class="t2">18:09</text><text x="336" y="22" font-size="13" text-anchor="end" class="t2">76 %</text>
+  <circle cx="38" cy="62" r="22" class="sf"/>
+  <use xlink:href="#i-back" x="26" y="50" width="24" height="24" class="tx"/>
+  <text x="72" y="68" font-size="18" class="tx b">Résultat</text>
+</g><rect width="360" height="780" rx="30" fill="none" stroke="#3A3F45" stroke-width="2"/></g>
+
+<!-- ============ 4. EAU LIBRE 3 h AVEC RAVITAILLEMENT ============ -->
+<g transform="translate(1200,96)" class="dk"><g clip-path="url(#ph)">
+  <rect class="bg" width="360" height="780"/>
+  <text x="24" y="22" font-size="13" class="t2">18:12</text><text x="336" y="22" font-size="13" text-anchor="end" class="t2">75 %</text>
+  <circle cx="38" cy="62" r="22" class="sf"/>
+  <use xlink:href="#i-back" x="26" y="50" width="24" height="24" class="tx"/>
+  <text x="72" y="68" font-size="18" class="tx b">Résultat</text>
+  <text x="20" y="118" font-size="26" class="hd tx">Tour du lac</text>
+  <text x="20" y="142" font-size="14" class="t2">Natation · Eau libre · 3 h 00 · Tempo</text>
+  <text x="20" y="162" font-size="14" class="t2">Eau 22 °C · ravitaillement prévu</text>
+  <!-- totem : forme = nutriment -->
+  <path class="hero" d="M52 176H308A36 36 0 0 1 344 212V298A10 10 0 0 1 334 308H26A10 10 0 0 1 16 298V212A36 36 0 0 1 52 176Z"/>
+  <use xlink:href="#p-flower" transform="translate(86,242) scale(1.16)" class="ac"/>
+  <text x="86" y="256" font-size="64" text-anchor="middle" class="num onAc">60</text>
+  <text x="86" y="277" font-size="15" text-anchor="middle" class="onAc b">g/h</text>
+  <text x="170" y="218" font-size="16" class="tx b">Glucides</text>
+  <text x="170" y="262" font-size="42" class="num tx">180<tspan font-size="19" class="u t2"> g</tspan></text>
+  <text x="170" y="283" font-size="14" class="t2">au total</text>
+  <text x="170" y="301" font-size="14" class="t2">plafonné à 60 g/h</text>
+  <rect x="16" y="312" width="328" height="104" rx="10" class="sf"/>
+  <use xlink:href="#p-arch" transform="translate(86,364) scale(.88)" class="ton"/>
+  <text x="86" y="376" font-size="42" text-anchor="middle" class="num onTon">240</text>
+  <text x="86" y="395" font-size="14" text-anchor="middle" class="ton2 m">mL/h</text>
+  <text x="170" y="342" font-size="16" class="tx b">Eau</text>
+  <text x="170" y="380" font-size="36" class="num tx">720<tspan font-size="17" class="u t2"> mL</tspan></text>
+  <text x="170" y="400" font-size="14" class="t2">au total</text>
+  <path class="sf" d="M26 420H334A10 10 0 0 1 344 430V488A36 36 0 0 1 308 524H52A36 36 0 0 1 16 488V430A10 10 0 0 1 26 420Z"/>
+  <use xlink:href="#p-gem" transform="translate(86,472) scale(.88)" class="ton"/>
+  <text x="86" y="482" font-size="42" text-anchor="middle" class="num onTon">160</text>
+  <text x="86" y="501" font-size="14" text-anchor="middle" class="ton2 m">mg/h</text>
+  <text x="170" y="450" font-size="16" class="tx b">Sodium</text>
+  <text x="170" y="488" font-size="36" class="num tx">480<tspan font-size="17" class="u t2"> mg</tspan></text>
+  <text x="170" y="508" font-size="14" class="t2">au total</text>
+  <!-- rythme des prises -->
+  <rect x="16" y="536" width="328" height="84" rx="24" class="sf"/>
+  <use xlink:href="#i-info" x="30" y="548" width="22" height="22" class="acTx"/>
+  <text x="60" y="565" font-size="15" class="tx b">À l'arrêt, toutes les 30 min</text>
+  <text x="32" y="589" font-size="14.5" class="tx">4 prises, de 1 h à 2 h 30 de nage ;</text>
+  <text x="32" y="608" font-size="14.5" class="tx">rien dans les 15 dernières minutes.</text>
+  <rect x="16" y="628" width="328" height="52" rx="24" class="sf"/>
+  <text x="32" y="659" font-size="15" class="tx m">Avant, après et calcul</text>
+  <rect x="0" y="650" width="360" height="130" fill="url(#gFade)"/>
+  <path class="ton fl" d="M50 692H114A10 10 0 0 1 124 702V750A10 10 0 0 1 114 760H50A34 34 0 0 1 16 726A34 34 0 0 1 50 692Z"/>
+  <text x="70" y="732" font-size="16" text-anchor="middle" class="tonTx b">Modifier</text>
+  <path class="ac fl" d="M138 692H310A34 34 0 0 1 344 726A34 34 0 0 1 310 760H138A10 10 0 0 1 128 750V702A10 10 0 0 1 138 692Z"/>
+  <text x="236" y="732" font-size="16" text-anchor="middle" class="hd onAc">Enregistrer la séance</text>
+</g><rect width="360" height="780" rx="30" fill="none" stroke="#3A3F45" stroke-width="2"/></g>
+
+<!-- ============ 5. DÉTAIL DU CALCUL — eau libre avec ravitaillement ============ -->
+<g transform="translate(1590,96)" class="dk"><g clip-path="url(#ph)">
+  <rect class="bg" width="360" height="780"/>
+  <text x="24" y="22" font-size="13" class="t2">18:13</text><text x="336" y="22" font-size="13" text-anchor="end" class="t2">75 %</text>
+  <circle cx="38" cy="62" r="22" class="sf"/>
+  <use xlink:href="#i-back" x="26" y="50" width="24" height="24" class="tx"/>
+  <text x="72" y="68" font-size="18" class="tx b">Comment c'est calculé</text>
+  <text x="20" y="118" font-size="26" class="hd tx">Tour du lac</text>
+  <text x="20" y="142" font-size="14" class="t2">Natation · Eau libre · 3 h 00 · Tempo</text>
+  <!-- glucides -->
+  <use xlink:href="#p-flower" transform="translate(34,178) scale(.18)" class="ton"/>
+  <text x="60" y="184" font-size="18" class="hd tx">Glucides</text>
+  <path class="sf" d="M40 200H320A24 24 0 0 1 344 224V248A8 8 0 0 1 336 256H24A8 8 0 0 1 16 248V224A24 24 0 0 1 40 200Z"/>
+  <text x="32" y="223" font-size="15" class="tx b">Repère du ressenti</text>
+  <text x="32" y="243" font-size="14" class="t2">Tempo, 3 h</text>
+  <text x="330" y="234" font-size="24" text-anchor="end" class="num tx">70<tspan font-size="14" class="u t2"> g/h</tspan></text>
+  <rect x="16" y="260" width="328" height="76" rx="8" class="sf"/>
+  <text x="32" y="283" font-size="15" class="tx b">Plafond retenu</text>
+  <text x="330" y="286" font-size="24" text-anchor="end" class="num tx">60<tspan font-size="14" class="u t2"> g/h</tspan></text>
+  <text x="32" y="305" font-size="14" class="t2">Plafond de la natation en eau libre</text>
+  <text x="32" y="324" font-size="14" class="t2">« Intestin entraîné » non coché au profil</text>
+  <rect x="16" y="340" width="328" height="48" rx="8" class="sf"/>
+  <text x="32" y="369" font-size="15" class="tx b">Cible</text>
+  <text x="330" y="372" font-size="24" text-anchor="end" class="num tx">60<tspan font-size="14" class="u t2"> g/h</tspan></text>
+  <path class="sf" d="M24 392H336A8 8 0 0 1 344 400V416A24 24 0 0 1 320 440H40A24 24 0 0 1 16 416V400A8 8 0 0 1 24 392Z"/>
+  <text x="32" y="421" font-size="15" class="tx b">Total sur 3 h</text>
+  <text x="330" y="424" font-size="24" text-anchor="end" class="num tx">180<tspan font-size="14" class="u t2"> g</tspan></text>
+  <!-- eau -->
+  <use xlink:href="#p-arch" transform="translate(34,472) scale(.18)" class="ton"/>
+  <text x="60" y="478" font-size="18" class="hd tx">Eau</text>
+  <path class="sf" d="M40 492H320A24 24 0 0 1 344 516V560A8 8 0 0 1 336 568H24A8 8 0 0 1 16 560V516A24 24 0 0 1 40 492Z"/>
+  <text x="32" y="515" font-size="15" class="tx b">Perte de sueur estimée</text>
+  <text x="330" y="518" font-size="24" text-anchor="end" class="num tx">0,3<tspan font-size="14" class="u t2"> L/h</tspan></text>
+  <text x="32" y="537" font-size="14" class="t2">Estimation moyenne d'après l'eau :</text>
+  <text x="32" y="556" font-size="14" class="t2">22 °C, sans combinaison</text>
+  <rect x="16" y="572" width="328" height="56" rx="8" class="sf"/>
+  <text x="32" y="595" font-size="15" class="tx b">Eau conseillée</text>
+  <text x="330" y="598" font-size="24" text-anchor="end" class="num tx">240<tspan font-size="14" class="u t2"> mL/h</tspan></text>
+  <text x="32" y="615" font-size="14" class="t2">Au plus 80 % de la perte estimée</text>
+  <rect x="16" y="632" width="328" height="56" rx="8" class="sf"/>
+  <text x="32" y="655" font-size="15" class="tx b">Plafond de la natation</text>
+  <text x="330" y="666" font-size="24" text-anchor="end" class="num tx">400<tspan font-size="14" class="u t2"> mL/h</tspan></text>
+  <text x="32" y="675" font-size="14" class="t2">Non atteint ici</text>
+  <path class="sf" d="M24 692H336A8 8 0 0 1 344 700V716A24 24 0 0 1 320 740H40A24 24 0 0 1 16 716V700A8 8 0 0 1 24 692Z"/>
+  <text x="32" y="721" font-size="15" class="tx b">Total sur 3 h</text>
+  <text x="330" y="724" font-size="24" text-anchor="end" class="num tx">720<tspan font-size="14" class="u t2"> mL</tspan></text>
+  <rect x="0" y="730" width="360" height="50" fill="url(#gFade)"/>
+</g><rect width="360" height="780" rx="30" fill="none" stroke="#3A3F45" stroke-width="2"/></g>
+
+<g font-size="15" fill="#1A1D21" font-weight="700">
+  <text x="210" y="904" text-anchor="middle">1 · Piscine 1 h — rien pendant</text>
+  <text x="600" y="904" text-anchor="middle">2 · Eau libre 2 h 30 sans ravitaillement</text>
+  <text x="990" y="904" text-anchor="middle">3 · Même séance, page défilée</text>
+  <text x="1380" y="904" text-anchor="middle">4 · Eau libre 3 h avec ravitaillement</text>
+  <text x="1770" y="904" text-anchor="middle">5 · Détail du calcul (écran 4)</text>
+</g>
+<text x="30" y="928" font-size="13" fill="#3A4048">Sombre, police 100 %. Valeurs d'exemple (le moteur fait foi) : matrice du ressenti 70 g/h plafonnée à 60 ; eau 22 °C → 0,3 L/h → 240 mL/h ; sodium d'après la règle existante. Aucun texte ne lie la nutrition au froid. Règles : 084-natation.md.</text>
+<text x="1950" y="928" font-size="12" text-anchor="end" fill="#8A9098">v1</text>
+</svg>
