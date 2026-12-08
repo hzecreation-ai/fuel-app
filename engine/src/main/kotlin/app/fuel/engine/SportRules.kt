@@ -17,8 +17,8 @@ enum class DuringEffortPolicy {
     NEVER,
 
     /**
-     * Prises seulement si un ravitaillement est déclaré dans l'entrée. Le champ « ravitaillement » de `SessionInput`
-     * arrive avec la natation (084) : d'ici là, aucune prise pendant (raison `NO_FEED_SUPPORT`).
+     * Prises seulement si un ravitaillement est déclaré dans l'entrée (`SessionInput.feedSupport`, ticket 084-b), et
+     * alors selon la durée minimale ; sans ravitaillement, aucune prise pendant (raison `NO_FEED_SUPPORT`).
      */
     WITH_FEED_SUPPORT
 }
@@ -28,7 +28,7 @@ enum class SweatSource {
     /** Table actuelle : température et humidité de l'air. */
     AIR,
 
-    /** Température de l'eau et combinaison : **refusée** tant que la natation (084) n'apporte pas sa table. */
+    /** Température de l'eau et combinaison : table `HydrationParameters.waterSweat` (ticket 084-b). */
     WATER
 }
 
@@ -37,7 +37,8 @@ enum class SweatSource {
  * `EngineParameters.sportRules`. `SportRules()` = règles communes = exactement le calcul du moteur v7.
  *
  * @property duringEffort politique de prise pendant l'effort. Commun : [DuringEffortPolicy.ALWAYS].
- * @property minDurationForIntakesMinutes en dessous de cette durée retenue, aucune prise pendant. Commun : 0.
+ * @property minDurationForIntakesMinutes prises pendant seulement si la durée retenue est **strictement** supérieure
+ * (décision PO du 08/12/2026, Q3 : à 90 min pile, aucune prise). Commun : 0 (toute séance acceptée, durée ≥ 1 min).
  * @property carbSoftCapGramsPerHour plafond des glucides propre au sport, **en plus** de celui de la méthode (le plus
  * bas des deux) ; `null` = pas de plafond propre. Commun : `null`.
  * @property trainedGutCarbSoftCapGramsPerHour même plafond quand l'intestin est entraîné ; `null` = celui de
@@ -48,7 +49,7 @@ enum class SweatSource {
  * `schedule`. Commun : `null`.
  * @property continuousHydration piste « boire en continu » (ticket 028) proposée. Commun : vrai. Lue par les
  * appelants (`rulesFor(sport)`) : `ScheduleParameters` n'a pas de champ pour elle (voir `scheduleFor`).
- * @property sweatSource source de la perte sudorale. Commun : [SweatSource.AIR] ; [SweatSource.WATER] refusée.
+ * @property sweatSource source de la perte sudorale. Commun : [SweatSource.AIR].
  * @property maxWaterMlPerHour plafond d'eau propre au sport, en plus des garde-fous existants (1 200 mL/h, 80 % de la
  * perte) ; `null` = aucun. Commun : `null`.
  */
@@ -84,8 +85,6 @@ data class SportRules(
                 "trained gut carb cap must be >= the sport carb cap"
             }
         }
-        // Ticket 111 : la table de sudation dans l'eau arrive avec la natation (084).
-        require(sweatSource == SweatSource.AIR) { "sweatSource WATER needs the water sweat table (ticket 084)" }
     }
 
     /** Plafond des glucides propre au sport pour cet athlète, ou `null` s'il n'y en a pas. */

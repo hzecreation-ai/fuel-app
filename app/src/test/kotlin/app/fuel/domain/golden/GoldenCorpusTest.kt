@@ -112,7 +112,7 @@ class GoldenCorpusTest {
         missing += uncovered("InputError", InputError.entries, errors, UNREACHABLE_ERRORS)
         missing += uncovered("WarningCode", WarningCode.entries, warnings, UNREACHABLE_WARNINGS)
         missing += uncovered("AssumptionCode", AssumptionCode.entries, assumptions, UNREACHABLE_ASSUMPTIONS)
-        missing += uncovered("StepId", StepId.entries, steps, emptyMap())
+        missing += uncovered("StepId", StepId.entries, steps, UNREACHABLE_STEPS)
 
         val sources = successes.map { it.expected.getValue("targets").jsonObject.text("source") }.toSet()
         TargetsSource.entries.filter { it.name !in sources }.forEach { missing += "TargetsSource ${it.name}" }
@@ -198,6 +198,13 @@ class GoldenCorpusTest {
             "échéancier (IntakeScheduler, HydrationRhythm), autre surface que le calcul de séance"
         private const val PLAN_CHECK = "contrôle d'un plan de boisson (HydrationPlanChecker), appelé par la composition"
 
+        /**
+         * Natation (ticket 084-b) : aucun sport n'a encore la sudation dans l'eau et `SessionRequest` n'a pas de
+         * conditions d'eau avant le 084-d ; le corpus figé v7 ne peut pas les contenir.
+         */
+        private const val WATER =
+            "sudation dans l'eau (084-b), sans sport d'eau ni conditions d'eau dans SessionRequest"
+
         /** Codes que `SessionCalculator.calculate` ne peut pas produire, avec la raison. */
         val UNREACHABLE_ERRORS: Map<InputError, String> = mapOf(
             InputError.COURSE_ESTIMATE_TRAIL_ONLY to
@@ -220,7 +227,8 @@ class GoldenCorpusTest {
             InputError.INTAKE_TIME_OUT_OF_RANGE to SCHEDULE,
             InputError.TOO_MANY_INTAKES to SCHEDULE,
             InputError.ITEM_ID_CONFLICT to SCHEDULE,
-            InputError.HYDRATION_RHYTHM_OUT_OF_RANGE to SCHEDULE
+            InputError.HYDRATION_RHYTHM_OUT_OF_RANGE to SCHEDULE,
+            InputError.WATER_TEMPERATURE_OUT_OF_RANGE to WATER
         )
 
         val UNREACHABLE_WARNINGS: Map<WarningCode, String> = mapOf(
@@ -241,7 +249,14 @@ class GoldenCorpusTest {
         )
 
         val UNREACHABLE_ASSUMPTIONS: Map<AssumptionCode, String> = mapOf(
-            AssumptionCode.CARB_TYPE_UNKNOWN to COMPOSITION
+            AssumptionCode.CARB_TYPE_UNKNOWN to COMPOSITION,
+            AssumptionCode.DEFAULT_WATER_TEMPERATURE to WATER
+        )
+
+        val UNREACHABLE_STEPS: Map<StepId, String> = mapOf(
+            StepId.WATER_TEMPERATURE to WATER,
+            StepId.WATER_SWEAT_RATE to WATER,
+            StepId.WETSUIT_SWEAT_FLOOR to WATER
         )
     }
 }

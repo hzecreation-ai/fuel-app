@@ -254,6 +254,44 @@ enregistrée garde son niveau). Décision du porteur du 03/12/2026.
 - Chaleur humide : avertissement dès 27 °C si humidité ≥ 70 % (choix du projet, à valider par le porteur).
 - Durée minimale 1 min (BUG-003).
 
+### Sudation dans l'eau (natation, ticket 084-b, `HydrationParameters.waterSweat`) — [CHOIX PROJET]
+Lue seulement pour un sport dont la règle est `sweatSource = WATER` (aucun avant le 084-c). Table retenue par le PO
+(fiche 084, « Table de sudation dans l'eau retenue » ; bornes tranchées le 08/12/2026, Q12) :
+
+| Eau (sans combinaison) | Sudation estimée | Statut |
+|---|---|---|
+| moins de 18 °C | 0,2 L/h | [CHOIX PROJET] |
+| de 18 à 24 °C inclus (défaut, aussi sans température saisie) | 0,3 L/h | [CHOIX PROJET] |
+| plus de 24 et jusqu'à 28 °C inclus | 0,5 L/h | [CHOIX PROJET] |
+| plus de 28 °C | 0,8 L/h | [CHOIX PROJET] |
+
+- **Combinaison** : à partir de 22 °C, la plus haute valeur entre la ligne et 0,5 L/h (0,5 de 22 à 28 °C, 0,8 au-delà) ;
+  sous 22 °C, sans effet ; combinaison sans température saisie : 0,3 L/h (on ne déduit pas une eau chaude d'une
+  combinaison). Repère du seuil de 22 °C : World Triathlon interdit la combinaison aux groupes d'âge à partir de 22 °C
+  jusqu'à 1 500 m et de 24,6 °C au-delà (https://triathlon.org/agegroup/about_ag/faq) — [CHOIX PROJET].
+- **Températures acceptées 0 à 40 °C** : garde-fou de saisie [CHOIX PROJET] (Q12), erreur `WATER_TEMPERATURE_OUT_OF_RANGE`.
+- **Facteurs exclus** (Q6) : ni air (température, humidité), ni profil de sudation, ni intensité, ni poids. Les mesures
+  publiées dans l'eau sont peu nombreuses, sur de petits effectifs, et aucune ne donne de coefficient pour ces facteurs ;
+  les écarts individuels sont importants (Cox 2002). Effet borné : l'eau pendant reste limitée à 80 % de la perte
+  estimée et, pour la natation, au plafond du sport (400 mL/h, 084-c).
+- Mesures publiées qui encadrent la table (section « Sources vérifiées » de la fiche 084) :
+  - sudation en piscine : 0,14 L/h à 22 °C et 0,57 L/h à 30 °C ; 0,31 L/h à 27,4 °C sur 105 min ; 0,48 / 0,76 /
+    1,25 L/h à 23 / 27 / 32 °C sur 5 km à allure de course — publiée, petits effectifs
+    (https://iris.unipa.it/bitstream/10447/60372/5/Macaluso%20SCISPO%202011.pdf ;
+    https://www.iat.uni-leipzig.de/datenbanken/iks/ta/Record/4018036 ;
+    https://www.iat.uni-leipzig.de/datenbanken/iks/dvmf/Record/4023268) ;
+  - nageurs d'élite : 138 mL/km (hommes) et 107 mL/km (femmes), water-polo 287 mL/h ; déshydratation plus faible qu'à
+    terre, écarts individuels importants — Cox G. R. et al. (2002), *J Sci Med Sport* 5(3):183-193
+    (https://research.bond.edu.au/en/publications/body-mass-changes-and-voluntary-fluid-intakes-of-elite-level-wate/) ;
+  - sudation plus faible dans l'eau qu'à terre — https://pubmed.ncbi.nlm.nih.gov/20861525/ ;
+  - eau libre en compétition élite : 1,1 à 2 L/h en eau chaude — publiée, hors cible loisir
+    (https://pmc.ncbi.nlm.nih.gov/articles/PMC11901785/).
+- La ligne > 28 °C (0,8 L/h) corrige une sous-estimation de l'étude initiale (0,5 L/h au-delà de 24 °C, sous les
+  mesures en eau chaude). Barnes et al. 2019 n'isole pas la natation : plus cité pour la sudation dans l'eau.
+- Prévention de l'hyponatrémie : boire selon la soif, un déficit modéré est préféré à un excès d'eau (Hew-Butler et al.
+  2015, *Clin J Sport Med* 25(4):303-320).
+- **Relecture par un diététicien du sport recommandée avant publication** (fiche 084, CA20 ; Q12/R5).
+
 ## Composition du ravito (RAV-2, ticket 006) — à valider (D1)
 
 ### Transporteurs multiples (glucose > 60 g/h ⇒ fructose)

@@ -4378,3 +4378,42 @@ Branche `refactor/112-echeancier-par-sport` (depuis `develop` `4fbf58f`). Fiche 
 | Q-112-11 | Contre-épreuves 1, 2 et 2 bis rejouées par la QA (mutations retirées, `git status` propre) | mutations temporaires | rouges attendus |
 | Q-112-12 | Recherche large de `.schedule` hors `engine/src/main` (`app/src/main`, `app/src/debug`, `data`, `network`) : seules lectures d'un `EngineParameters` = `MethodFacts.kt:146` ; le reste est `state.schedule`, `facts.schedule`, imports | grep | OK |
 | Q-112-13 | Suite complète après revue | Gradle | **verte** (app 2 303 dont 166 ignorés, data 190 (1), engine 550, network 143 ; 0 échec) |
+
+## 124. Natation, moteur 1 : entrées d'eau, sudation dans l'eau, séance sans prise (084-b) — réalisation
+
+Branche `feature/084-b-moteur-eau-sans-prise` (depuis `develop` `51226d2`). Fiche : [084-b](tickets/084-b-natation-moteur-entrees-eau-seance-sans-prise.md) ; parent [084](tickets/084-regles-metier-par-sport-natation.md) (note technique (a) et (b), D2, D3, Q3, Q6, Q12) ; [ADR 013](decisions/013-regles-par-sport-et-calcul-de-seance.md). Aucun sport ajouté : les branches nouvelles sont exercées avec des règles non communes **construites dans les tests** (sport actuel + `SportRules`, comme au 111).
+
+### 124.1 Plan et résultats
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084b-1 | CA1 : JSON du bloc `sportRules` identique octet pour octet au sérialiseur généré d'une `Map<Sport, SportRules>` (référence du 111), pour `DEFAULT`, un bloc non commun dans un ordre hors catalogue (TRAIL, CYCLING) et un bloc vide ; texte figé du 111 inchangé ; ordre relu conservé | `EngineParametersSerializationTest` | OK |
+| Q-084b-2 | CA1 : clé `SKIING` fictive (valeurs illisibles pour cette version, objet imbriqué) en tête, au milieu, en fin : ignorée, `DEFAULT` relu, ordre CYCLING, RUNNING, TRAIL, recalcul identique (vélo 3 h IF 0,75) ; idem par l'arbre JSON ; entrée vide relue même sans `ignoreUnknownKeys` | `EngineParametersSerializationTest` | OK |
+| Q-084b-3 | CA1 : valeur inconnue dans l'entrée d'un sport connu (`duringEffort` inconnu ou numérique, `sweatSource` inconnu) : erreur de lecture, en flux et par l'arbre JSON ; dans l'appli, `SessionTargets.of` ⇒ `SAVED` sans plantage ; clé `SKIING` ⇒ `RECALCULATED` identique | `EngineParametersSerializationTest`, `SportRulesCompatibilityTest` | OK |
+| Q-084b-4 | CA2 : `None(SPORT)`, `None(DURATION)` (trail sur parcours), `None(NO_FEED_SUPPORT)` (vélo avec puissance, IF 1,3) : valeurs à 0 (cible brute comprise, `capped = false`), glucides sans avertissement et réduits aux étapes de durée, eau réduite à la liste fixée (durée, conditions et facteurs, `SWEAT_RATE`, `EXPECTED_BODY_MASS_LOSS`), `compositionTargets()` sans plafond | `SessionEngineNoIntakeTest`, `SessionEngineRulesTest` | OK |
+| Q-084b-5 | CA2 : avertissements de l'eau gardés dans l'ordre (`HEAT_STRESS`, `TEMPERATURE_OUTSIDE_TABLE`, `BODY_MASS_FACTOR_BOUNDED`, `SWEAT_LOSS_CAPPED`, `INTENSITY_ABOVE_TABLE` de l'indice de transpiration), de cible retirés ; `EXPECTED_LOSS_ABOVE_TARGET` recalculé (ajouté quand la perte sans boire dépasse 2 %, absent sinon) ; listes exactes des `StepId` et `WarningCode` retirés / gardés | `SessionEngineNoIntakeTest` | OK |
+| Q-084b-6 | CA3 : `WaterVenue`, `WaterConditions`, `SessionInput.water` / `feedSupport` (défauts v7) ; `WATER_TEMPERATURE_OUT_OF_RANGE` à −0,1 / 40,1 / NaN / +∞ (0 et 40 acceptés), contrôlée aussi pour une règle `AIR` ; fusion BUG-013 (RPE 11 + 10 kg + eau 50 °C ⇒ trois erreurs dans l'ordre) ; texte tutoyé avec bornes lues dans les paramètres | `SessionEngineWaterSweatTest`, `EngineStringsTest` | OK |
+| Q-084b-7 | CA4 : `WITH_FEED_SUPPORT` + ravitaillement : 60 et 90 min ⇒ `None(DURATION)`, 90,5 et 180 min ⇒ `Allowed` (chiffres communs) ; sans ravitaillement ⇒ `None(NO_FEED_SUPPORT)` quelle que soit la durée ; seuil 0 ⇒ `Allowed` dès 1 min ; `NEVER` et `ALWAYS` ignorent le ravitaillement ; seuil du 111 à 90 min pile ⇒ désormais `None(DURATION)` | `SessionEngineFeedSupportTest`, `SessionEngineRulesTest` | OK |
+| Q-084b-8 | CA5 : table aux bornes 17,9 / 18 / 24 / 24,1 / 28 / 28,1 °C (et 0, 21, 40) ; combinaison à 17 / 21,9 / 22 / 24 / 26 / 28 / 28,1 / 35 °C ; sans température (avec ou sans combinaison, ou sans conditions d'eau) ⇒ 300 mL/h et `DEFAULT_WATER_TEMPERATURE` ; liste des étapes ; air 38 °C / 95 % (pic 45 °C), profil fort, RPE 10 et 120 kg sans effet, pas de `HEAT_STRESS`, air hors bornes non contrôlé ; poids (déficit) et salinité (sodium) toujours lus ; plafond d'eau du sport appliqué ; table et seuil de combinaison lus dans les paramètres | `SessionEngineWaterSweatTest`, `WaterSweatParametersTest` | OK |
+| Q-084b-9 | CA5 / CA6 : table par défaut = décision PO ; validation (paliers vides, non bornés, non croissants, valeurs ≤ 0, NaN, bornes de température) ; bloc `hydration` sans `waterSweat` (enregistré avant) relu avec la table par défaut ; jeux `parameters-v1.json` à `v7.json` idem ; refus de `WATER` dans `SportRules` retiré | `WaterSweatParametersTest`, `SportRulesCompatibilityTest`, `SportRulesTest` | OK |
+| Q-084b-10 | CA6 / CA9 : corpus figé v7 vert, `golden/engine-v7/` intact (fichiers, empreinte, nombre de cas) ; `ENGINE_VERSION` 7 ; garde de couverture du corpus : les 5 codes nouveaux déclarés inatteignables (raison nommée : sans sport d'eau ni conditions d'eau dans `SessionRequest`) ; garde-fous `SportCatalogGuardTest`, `SportRulesGuardTest`, `EngineEntryGuardTest`, `ScheduleParametersGuardTest` verts | `GoldenCorpusTest`, garde-fous, `git diff 51226d2 -- app/src/test/resources/golden` vide | OK |
+| Q-084b-11 | CA7 : branches nouvelles de `SessionEngine`, `SportRules`, `HydrationCalculator`, `WaterSweatParameters`, `SportRulesMapSerializer`, `NoIntakeScope` : 0 branche manquée (rapport JaCoCo) ; seuil de `:engine` (90 %) tenu | `:engine:check`, `jacocoTestReport.xml` | OK |
+| Q-084b-12 | Contre-épreuves 1 à 5 de la fiche | mutations temporaires, retirées (`git diff` vide) | rouges attendus (messages dans la fiche) |
+| Q-084b-13 | Suite complète, puis `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` (sérialiseur présent dans `mapping.txt` : `SportRulesMapSerializer`, `SkippedEntry`) | Gradle | **verte** (voir la fiche) |
+
+### 124.2 Non vérifié / points ouverts
+- Aucun écran ne lit encore la sudation dans l'eau ni les codes nouveaux (084-e à 084-g) : leurs textes (étapes, hypothèse, erreur) existent, inatteignables depuis l'appli.
+- En sudation dans l'eau, `HydrationConditions.temperatureCelsius` / `relativeHumidityPercent` gardent les défauts de l'air (20 °C, 50 %) sans hypothèse signalée : l'écran du 084-f doit lire `conditions.water` et ne pas afficher l'air pour la natation.
+- Le texte de `BODY_MASS_USED` (« utilisé pour la transpiration et la perte tolérée ») est inexact pour la natation (le poids ne sert qu'à la perte tolérée) : à revoir au 084-f.
+- Le saut d'une entrée de sport inconnue repose sur `ignoreUnknownKeys` (configuration de persistance) ; un `Json` strict ne relit qu'une entrée inconnue vide.
+
+### 124.3 Revue + QA (08/12/2026)
+Suite complète verte, tests unitaires rejoués (`--rerun`) : app 2 311 (166 ignorés), data 190 (1 ignoré), engine 581, network 143, 0 échec. Corpus `golden/engine-v7/` intact (`git diff 51226d2 -- app/src/test/resources` vide).
+
+| # | Contre-épreuve rejouée en QA | Résultat |
+|---|---|---|
+| Q-084b-14 | `WATER_FLOOR` gardé dans une séance sans prise | rouge : `SessionEngineRulesTest` « WATER_FLOOR ==> expected: <null> but was: <300.0> » (2 tests), `SessionEngineNoIntakeTest` (3 tests) |
+| Q-084b-15 | Air lu pour une règle `WATER` (dès qu'une température de l'air est saisie) | rouge : `SessionEngineWaterSweatTest` « never reads the air… » « expected: <500.0> but was: <3000.0> » |
+| Q-084b-16 | Seuil de durée remis en non strict (`<`) | rouge : 3 tests à règles de test (`SessionEngineRulesTest` ×2, `SessionEngineFeedSupportTest`) ; corpus v7 et tous les autres tests verts (sans effet pour les règles communes, seuil 0) |
+| Q-084b-17 | `PersistenceJson.ignoreUnknownKeys = false` | rouge : `SportRulesCompatibilityTest` « a session whose parameters carry an unknown sport… » (« unknown key 'duringEffort' at path: $.sportRules ») et les relectures v1–v7 : la dépendance est verrouillée par un test |
+
+Chaque mutation retirée, `git status` propre ensuite. Notes pour la suite reportées dans les fiches 084-c et 084-f.

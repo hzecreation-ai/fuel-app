@@ -52,6 +52,9 @@ class EngineStringsTest {
             InputError.FTP_OUT_OF_RANGE.text(resources)
         )
         assertTrue(InputError.TEMPERATURE_OUT_OF_RANGE.text(resources).contains("-20 et 50\u00A0°C"))
+        // Ticket 084-b : bornes et perte par défaut de la table de l'eau.
+        assertTrue(InputError.WATER_TEMPERATURE_OUT_OF_RANGE.text(resources).contains("0 et 40\u00A0°C"))
+        assertTrue(AssumptionCode.DEFAULT_WATER_TEMPERATURE.text(resources).contains("300\u00A0mL/h"))
         assertTrue(InputError.TOO_MANY_INTAKES.text(resources).contains("600"))
         // Un paramètre modifié est affiché tel quel.
         val custom = EngineParameters(

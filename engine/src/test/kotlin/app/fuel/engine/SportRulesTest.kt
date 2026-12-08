@@ -117,11 +117,13 @@ class SportRulesTest {
         SportRules(carbSoftCapGramsPerHour = 60.0, trainedGutCarbSoftCapGramsPerHour = 60.0)
     }
 
-    /** CA4 : la sudation dans l'eau est refusée tant que la natation (084) n'apporte pas sa table. */
+    /**
+     * Ticket 084-b (CA5) : le refus de la sudation dans l'eau (ticket 111) est retiré, la table existe
+     * (`HydrationParameters.waterSweat`) ; son effet est testé dans `SessionEngineWaterSweatTest`.
+     */
     @Test
-    fun `the water sweat source is refused until the swimming ticket`() {
-        val error = assertThrows<IllegalArgumentException> { SportRules(sweatSource = SweatSource.WATER) }
-        assertTrue("084" in error.message.orEmpty())
+    fun `the water sweat source is accepted now that the water table exists`() {
+        assertEquals(SweatSource.WATER, SportRules(sweatSource = SweatSource.WATER).sweatSource)
     }
 
     @Test

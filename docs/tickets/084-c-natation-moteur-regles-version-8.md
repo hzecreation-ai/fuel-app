@@ -41,3 +41,8 @@ Consigner chaque message d'échec, puis retirer la mutation.
 
 ## Hors périmètre
 Colonnes Room et export (084-d) ; écrans (084-e et suivants) ; lecture de `remindersDuringEffort` (084-g) ; import Intervals.icu (084-h).
+
+## Notes reportées par la revue + QA du 084-b (08/12/2026)
+- **Hypothèse `BODY_MASS_USED`** : son texte (« Ton poids est utilisé pour la transpiration et la perte tolérée ») est inexact pour une sudation dans l'eau, où le poids n'entre pas dans la perte sudorale (seulement dans le déficit toléré et la perte de poids attendue). À traiter avec `Sport.SWIMMING` : hypothèse dédiée (ou texte conditionné à `SweatSource`), sans changer le texte des sports à terre.
+- **Conditions d'eau pour un sport à terre** : au 084-b, `HydrationCalculator` contrôle la température de l'eau dès qu'elle est fournie, même pour une règle `AIR` (où elle est ensuite ignorée). Le contrôle catalogue prévu ici (conditions d'eau refusées pour un sport à terre) doit fixer l'erreur produite et son ordre dans la fusion (BUG-013).
+- **`GoldenCorpusTest`** : les 5 codes de l'eau (`WATER_TEMPERATURE_OUT_OF_RANGE`, `DEFAULT_WATER_TEMPERATURE`, `WATER_TEMPERATURE`, `WATER_SWEAT_RATE`, `WETSUIT_SWEAT_FLOOR`) sont déclarés inatteignables pour le corpus v7 ; le corpus `engine-v8` devra les couvrir et la garde de couverture v8 ne devra plus les exclure.

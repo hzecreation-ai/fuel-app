@@ -9,6 +9,7 @@ import app.fuel.engine.SportRules
 import app.fuel.engine.StepId
 import app.fuel.engine.SweatProfile
 import app.fuel.engine.WarningCode
+import app.fuel.engine.cycling.CarbValues
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -89,24 +90,30 @@ class SessionEngineRulesTest {
     }
 
     @Test
-    fun `during effort WITH_FEED_SUPPORT gives no intake while no feed support can be declared`() {
+    fun `during effort WITH_FEED_SUPPORT gives no intake without a declared feed support`() {
         val result = success(hot, SportRules(duringEffort = DuringEffortPolicy.WITH_FEED_SUPPORT))
 
         assertEquals(IntakesDuringEffort.None(NoIntakeReason.NO_FEED_SUPPORT), result.intakesDuring)
         assertNoIntakes(success(hot), result)
     }
 
+    /**
+     * Séance sans prise (ticket 111, rendue cohérente au 084-b, CA2) : cibles à 0, perte sudorale gardée, perte de
+     * poids attendue sans eau bue ; plus aucune étape ni aucun avertissement de cible pendant (détail dans
+     * `SessionEngineNoIntakeTest`).
+     */
     private fun assertNoIntakes(common: SessionResult, result: SessionResult) {
         assertTrue(common.carbs.values.targetGramsPerHour > 0.0)
         assertTrue(common.hydration.values.waterMlPerHour > 0.0)
-        assertEquals(0.0, result.carbs.values.targetGramsPerHour)
-        assertEquals(0.0, result.carbs.values.totalGrams)
-        assertFalse(result.carbs.values.capped)
-        assertEquals(common.carbs.values.rawTargetGramsPerHour, result.carbs.values.rawTargetGramsPerHour)
-        assertEquals(0.0, result.carbs.step(StepId.TARGET_PER_HOUR))
-        assertEquals(0.0, result.carbs.step(StepId.TOTAL))
-        assertEquals(common.carbs.step(StepId.SOFT_CAP), result.carbs.step(StepId.SOFT_CAP))
+        assertEquals(CarbValues(0.0, 0.0, 0.0, false), result.carbs.values)
+        listOf(StepId.TARGET_PER_HOUR, StepId.TOTAL, StepId.SOFT_CAP).forEach {
+            assertEquals(null, result.carbs.step(it), "$it")
+        }
+        assertEquals(listOf(StepId.DURATION), result.carbs.steps.map { it.id })
+        assertEquals(emptyList<WarningCode>(), result.carbs.warnings)
+        assertEquals(common.carbs.assumptions, result.carbs.assumptions)
         assertEquals(common.carbs.recovery, result.carbs.recovery)
+        assertEquals(null, result.compositionTargets().sessionCarbsSoftCapGramsPerHour)
 
         val water = result.hydration.values
         assertEquals(0.0, water.waterMlPerHour)
@@ -114,11 +121,13 @@ class SessionEngineRulesTest {
         assertEquals(0.0, water.sodiumMgPerHour)
         assertEquals(0.0, water.sodiumTotalMg)
         listOf(
+            StepId.WATER_FLOOR,
+            StepId.WATER_CEILING,
             StepId.WATER_TARGET_PER_HOUR,
             StepId.WATER_TOTAL,
             StepId.SODIUM_TARGET_PER_HOUR,
             StepId.SODIUM_TOTAL
-        ).forEach { assertEquals(0.0, result.hydration.step(it), "$it") }
+        ).forEach { assertEquals(null, result.hydration.step(it), "$it") }
         // Perte sudorale gardée ; perte de poids attendue sans rien boire : 4 h × S / 80 kg.
         val sweat = common.hydration.values.sweatRateMlPerHour
         assertEquals(sweat, water.sweatRateMlPerHour)
@@ -127,9 +136,12 @@ class SessionEngineRulesTest {
         assertEquals(loss, result.hydration.step(StepId.EXPECTED_BODY_MASS_LOSS)!!, 1e-12)
         assertTrue(loss > common.hydration.values.expectedBodyMassLossPercent)
         assertEquals(common.hydration.step(StepId.SWEAT_RATE), result.hydration.step(StepId.SWEAT_RATE))
-        // Avertissements, hypothèses, conditions et durée inchangés.
-        assertEquals(common.carbs.warnings, result.carbs.warnings)
-        assertEquals(common.hydration.warnings, result.hydration.warnings)
+        // Chaleur (estimation de la perte) gardée ; perte au-delà de l'objectif recalculée sans eau bue.
+        assertEquals(
+            listOf(WarningCode.HEAT_STRESS, WarningCode.EXPECTED_LOSS_ABOVE_TARGET),
+            result.hydration.warnings
+        )
+        assertEquals(common.hydration.assumptions, result.hydration.assumptions)
         assertEquals(common.hydration.conditions, result.hydration.conditions)
         assertEquals(common.durationMinutes, result.durationMinutes)
     }
@@ -149,10 +161,12 @@ class SessionEngineRulesTest {
         assertEquals(IntakesDuringEffort.None(NoIntakeReason.DURATION), none.intakesDuring)
         assertEquals(0.0, none.carbs.values.targetGramsPerHour)
         assertEquals(0.0, none.hydration.values.waterMlPerHour)
-        // À la limite : prises permises, calcul commun.
+        // Ticket 084-b (décision PO du 08/12/2026, Q3) : à la limite, aucune prise ; au-delà, calcul commun.
         val limit = running.copy(durationMinutes = 90.0)
-        assertEquals(IntakesDuringEffort.Allowed, success(limit, rules).intakesDuring)
-        assertEquals(success(limit).figures(), success(limit, rules).figures())
+        assertEquals(IntakesDuringEffort.None(NoIntakeReason.DURATION), success(limit, rules).intakesDuring)
+        val above = running.copy(durationMinutes = 91.0)
+        assertEquals(IntakesDuringEffort.Allowed, success(above, rules).intakesDuring)
+        assertEquals(success(above).figures(), success(above, rules).figures())
     }
 
     @Test
@@ -169,8 +183,12 @@ class SessionEngineRulesTest {
             success(course, SportRules(minDurationForIntakesMinutes = 90.0)).intakesDuring
         )
         assertEquals(
-            IntakesDuringEffort.Allowed,
+            IntakesDuringEffort.None(NoIntakeReason.DURATION),
             success(course, SportRules(minDurationForIntakesMinutes = estimated)).intakesDuring
+        )
+        assertEquals(
+            IntakesDuringEffort.Allowed,
+            success(course, SportRules(minDurationForIntakesMinutes = estimated - 0.01)).intakesDuring
         )
     }
 

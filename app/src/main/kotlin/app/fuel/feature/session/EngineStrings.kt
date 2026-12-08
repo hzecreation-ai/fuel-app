@@ -43,6 +43,9 @@ fun StepId.labelRes(): Int = when (this) {
     StepId.INTENSITY_SWEAT_FACTOR -> R.string.engine_step_intensity_sweat_factor
     StepId.BODY_MASS -> R.string.engine_step_body_mass
     StepId.BODY_MASS_SWEAT_FACTOR -> R.string.engine_step_body_mass_sweat_factor
+    StepId.WATER_TEMPERATURE -> R.string.engine_step_water_temperature
+    StepId.WATER_SWEAT_RATE -> R.string.engine_step_water_sweat_rate
+    StepId.WETSUIT_SWEAT_FLOOR -> R.string.engine_step_wetsuit_sweat_floor
     StepId.SWEAT_RATE -> R.string.engine_step_sweat_rate
     StepId.ALLOWED_FLUID_DEFICIT -> R.string.engine_step_allowed_fluid_deficit
     StepId.WATER_NEEDED_PER_HOUR -> R.string.engine_step_water_needed_per_hour
@@ -157,6 +160,7 @@ fun AssumptionCode.textRes(): Int = when (this) {
     AssumptionCode.DEFAULT_SWEAT_SALTINESS -> R.string.engine_assumption_default_sweat_saltiness
     AssumptionCode.REFERENCE_BODY_MASS -> R.string.engine_assumption_reference_body_mass
     AssumptionCode.BODY_MASS_USED -> R.string.engine_assumption_body_mass_used
+    AssumptionCode.DEFAULT_WATER_TEMPERATURE -> R.string.engine_assumption_default_water_temperature
     AssumptionCode.CARB_TYPE_UNKNOWN -> R.string.engine_assumption_carb_type_unknown
 }
 
@@ -181,6 +185,7 @@ fun InputError.textRes(): Int = when (this) {
     InputError.TEMPERATURE_OUT_OF_RANGE -> R.string.engine_error_temperature_out_of_range
     InputError.HUMIDITY_OUT_OF_RANGE -> R.string.engine_error_humidity_out_of_range
     InputError.BODY_MASS_OUT_OF_RANGE -> R.string.engine_error_body_mass_out_of_range
+    InputError.WATER_TEMPERATURE_OUT_OF_RANGE -> R.string.engine_error_water_temperature_out_of_range
     InputError.PLANNED_WATER_INVALID -> R.string.engine_error_planned_water_invalid
     InputError.PLANNED_SODIUM_INVALID -> R.string.engine_error_planned_sodium_invalid
     InputError.ITEM_ID_BLANK -> R.string.engine_error_item_id_blank
