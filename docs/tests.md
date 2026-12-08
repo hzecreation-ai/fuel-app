@@ -4444,11 +4444,11 @@ Branche `feature/084-c-natation-regles-v8` (depuis `develop` `9e3f748`). Fiche :
 - Conseils, eau chaude et erreurs du catalogue : textes présents et testés, aucun écran ne les affiche encore (084-e à 084-h).
 - `cappedTextVariant` : la natation prend provisoirement la variante « course » (D) ; texte à trancher avec l'écran (084-f).
 
-## 126. Natation, données : séance enregistrée et exportée, base Room 8 → 9 (084-d) — réalisation
+## 127. Natation, données : séance enregistrée et exportée, base Room 8 → 9 (084-d) — réalisation
 
 Branche `feature/084-d-natation-donnees` (depuis `develop` `0d4835c`). Fiche : [084-d](tickets/084-d-natation-donnees-room-export.md) ; parent [084](tickets/084-regles-metier-par-sport-natation.md) (D7, note technique (a) point 2). Natation toujours masquée (D6) : rien de visible, pas de test sur téléphone.
 
-### 126.1 Plan et résultats
+### 127.1 Plan et résultats
 | ID | Cas | Moyen | Résultat |
 |---|---|---|---|
 | Q-084d-1 | CA1 : migration automatique 8 → 9 validée contre `9.json` ; deux séances v8 (vélo terminé avec toutes les colonnes renseignées, trail prévu au niveau) relues **égales** à l'entité attendue, colonnes d'eau `null` ; après migration, séance de natation écrite et relue (SQL : `OPEN_WATER`, 17,5, 1, 1) ; chemin v1 → v9 | `WaterMigrationTest` | OK |
@@ -4460,7 +4460,11 @@ Branche `feature/084-d-natation-donnees` (depuis `develop` `0d4835c`). Fiche : [
 | Q-084d-7 | CA4 : fichier du schéma 9 présenté à un décodeur du schéma 8 ⇒ `FUTURE_VERSION` ; avec une séance illisible (sport inconnu) : `INVALID` pour le schéma 9, `FUTURE_VERSION` pour le schéma 8 (en-tête lu avant les séances) ; § 5.4 décrit la limite | `WaterBackupTest` | OK |
 | Q-084d-8 | CA5 : séance à terre exportée **sans** aucune clé d'eau (`EncodeDefault.NEVER`) et réimportée à l'identique ; tests existants (export, import, migrations, corpus figés v7 et v8 intacts) verts sans valeur attendue changée | `WaterBackupTest`, suites existantes | OK |
 | Q-084d-9 | CA6 : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug`, puis `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` | Gradle | **verte** : app 2 330 (166 ignorés), data 203 (1 ignoré), engine 611, network 143, 0 échec ; release verte |
+| Q-084d-10 | **Revue + QA** : contre-épreuve — `@EncodeDefault(NEVER)` retiré de `wetsuit` ⇒ `WaterBackupTest` rouge (2 échecs, séance à terre et fichier du schéma 8) ; `waterVenueOf` remplacé par `WaterVenue.valueOf` ⇒ 3 échecs `IllegalArgumentException` (convertisseur, import, base) ; annulées, `git diff` vide | mutations temporaires | OK (tests sensibles) |
+| Q-084d-11 | **Revue + QA** : lieu de nage **inconnu** (ou absent) avec `feedSupport = true` à l'import ⇒ fichier refusé `INVALID` alors qu'un lieu inconnu sans ravitaillement est toléré | sonde temporaire | **KO ⇒ BUG-202** (mineur, latent) |
+| Q-084d-12 | **Revue + QA** : `9.json` = `8.json` + quatre colonnes nullables de `session` (affinités conformes à l'entité) + empreinte ; `local.properties` ignoré par Git ; suite complète et release relancées vertes (mêmes comptes que Q-084d-9) | lecture, `diff`, `git check-ignore`, Gradle | OK |
 
-### 126.2 Non vérifié / points ouverts
+### 127.2 Non vérifié / points ouverts
 - Modification d'une séance (023) : `SessionForm` n'a pas encore de champs d'eau (084-e) ; `SessionEditing.formOf` ne relit donc pas les colonnes d'eau. Le 084-e devra pré-remplir le formulaire depuis ces colonnes (ou `storedRequest()`), sinon « Mettre à jour » d'une séance de natation perdrait ses conditions d'eau.
 - Aucun écran ne lit encore les colonnes (historique 084-f / 084-j).
+- BUG-202 : lieu de nage inconnu + ravitaillement ⇒ fichier refusé à l'import (tolérance du CA1 incomplète) ; correction d'une ligne proposée dans le bug.
