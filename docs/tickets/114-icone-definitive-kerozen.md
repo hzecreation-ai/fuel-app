@@ -1,6 +1,6 @@
 # Ticket 114 — Icône définitive de Kerozen dans l'appli
 
-- **Statut** : en revue (développeur, 08/12/2026) — décision du porteur (08/12/2026) : il valide l'icône « fleur citron » proposée par le designer pour la fiche Play Store
+- **Statut** : revue et QA vertes (08/12/2026), prêt pour la PR ; réalisation (développeur, 08/12/2026) — décision du porteur (08/12/2026) : il valide l'icône « fleur citron » proposée par le designer pour la fiche Play Store
 - **Taille** : S
 - **Agent** : developpeur (avis du designer UX sur les rendus)
 - **Dépendances** : 021 (publication), BUG-098 (écran de démarrage, corrigé)
@@ -15,7 +15,7 @@ L'icône de l'appli est encore la goutte blanche provisoire sur fond bleu `#0065
 - [x] CA4 : écran de démarrage (SplashScreen) cohérent avec la nouvelle icône, en clair et en sombre ; BUG-098 reste corrigé (aucune couleur hors palette J).
 - [x] CA5 : la version debug « Kerozen dev » reste distinguable de la version publiée sur le téléphone (par exemple un petit marqueur sur l'icône debug, ou une teinte), proposition du designer.
 - [x] CA6 : les couleurs viennent de la palette J (pas de couleur en dur hors `ui/theme` ou ressources de couleur prévues) ; garde-fous existants verts (`HardcodedColorsGuardTest` ou équivalent).
-- [x] CA7 : rendus PNG de l'icône (lanceur rond et carré, monochrome, démarrage clair et sombre) dans `docs/design/rendus/` pour l'avis du designer et du porteur ; essai sur le S25. (Rendus faits : `docs/design/rendus/114-icone-controle.png` ; essai S25 à faire.)
+- [x] CA7 : rendus PNG de l'icône (lanceur rond et carré, monochrome, démarrage clair et sombre) dans `docs/design/rendus/` pour l'avis du designer et du porteur ; essai sur le S25. (Rendus faits : `docs/design/rendus/114-icone-controle.png` ; essai S25 fait par le porteur le 08/12.)
 - [x] CA8 : suite complète verte ; build release (R8) vert.
 
 ## Hors périmètre
@@ -39,3 +39,13 @@ Visuels de la fiche Play Store (fiche 021 et `docs/design/store-*`).
 
 ## Essai du porteur sur le S25 (08/12/2026)
 Kerozen (release signée clé debug) et Kerozen dev installés : « c'est bon pour l'icône, ok pour le fond brun » (version debug sur fond `#3A2410`).
+
+## Revue et QA (08/12/2026)
+**Verdict : vert.** Détail : `docs/tests.md` § 122.
+- Premier plan fidèle à `store-icone.svg` (même tracé, anneau 21,11 et cœur 11,11 = 76 et 40 ÷ 3,6, échelle 0,50625) ; fleur de rayon 25,3 dp dans la zone sûre de 33 dp ; aucun masque ne la coupe.
+- Monochrome : couche dédiée, blanche, même silhouette. `ic_stat_fuel.xml` : silhouette blanche sur transparent, 20 dp dans 24 dp, lint sans alerte.
+- Couleurs palette J (`colors_launcher.xml` main et debug), vérifiées dans les APK (`aapt2`) : debug `#3A2410`, release `#0A0C0F` ; démarrage `#0A0C0F` en clair et en sombre (BUG-098 toujours corrigé).
+- Plus de `#00658E` / `#00344C` ni de goutte provisoire dans `res` (main et debug).
+- `LauncherIconGuardTest` : rouge si le fond repasse à `#00658E` (contre-épreuve), vert une fois restauré.
+- Suite : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :app:assembleDebug` verte (2 291 tests app, 0 échec) ; `assembleRelease` (R8) vert.
+- Remarques non bloquantes : icônes thématiques et icône de notification non citées dans l'essai S25 du porteur ; garde-fou de zone sûre limité au premier plan.
