@@ -91,3 +91,7 @@ Branche `feature/084-e-natation-saisie` (depuis `feature/084-d-natation-donnees`
 ### Ajouts de la QA
 - Tests : `SwimmingSessionFlowTest` (+2 : météo jamais demandée par `fetchWeather`, cohérence « 18 à 24 °C » / table du moteur) ; `SwimmingWaterBlockQaTest` (reproduction de BUG-204, `@Ignore` à retirer avec la correction).
 - Notes reportées : 084-f, 084-h, 084-j.
+
+## Corrections après revue + QA (développeur, 08/12/2026)
+- **BUG-204 corrigé** : l'ouverture forcée du bloc « Conditions de l'eau » par une erreur est mémorisée (`LaunchedEffect(waterError)` dans `WaterSection.kt`) ; corriger la température ne replie plus le bloc. `SwimmingWaterBlockQaTest` réactivé et vert.
+- **Résumé replié** : il ne reprend qu'une température lisible et dans les bornes du moteur (`WaterSummary.temperatureOf`, nombre formaté) ; sinon le texte par défaut (ou « Eau non précisée, avec combinaison »). Tests : `SwimmingSessionFormTest` (« the folded summary only repeats… »), `SwimmingFormScreenTest` (« folded, an unreadable water temperature… »).

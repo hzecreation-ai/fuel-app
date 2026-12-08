@@ -15,7 +15,6 @@ import app.fuel.engine.InputError
 import app.fuel.engine.Sport
 import app.fuel.engine.WaterVenue
 import app.fuel.ui.theme.FuelTheme
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,7 +36,6 @@ class SwimmingWaterBlockQaTest {
     private val app = RuntimeEnvironment.getApplication()
     private val waterSport = Sport.entries.first { it.waterVenues.isNotEmpty() }
 
-    @Ignore("BUG-204 : le bloc se replie pendant la correction de la température de l'eau")
     @Test
     fun `correcting an out of range water temperature keeps the block unfolded (BUG-204)`() {
         // Bloc replié par le sportif après la saisie de 45, puis « Calculer » : erreur du moteur, bloc forcé déplié.

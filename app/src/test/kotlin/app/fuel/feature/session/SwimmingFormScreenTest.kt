@@ -201,6 +201,16 @@ class SwimmingFormScreenTest {
     }
 
     @Test
+    fun `folded, an unreadable water temperature is not repeated in the summary (review 084-e)`() {
+        show(pool.copy(waterTemperatureText = "tiède"))
+        node(R.string.session_water_summary_default).assertIsDisplayed()
+        composeRule.onNodeWithText("tiède", substring = true).assertDoesNotExist()
+        form.value = form.value.copy(waterTemperatureText = "22,5")
+        composeRule.onNodeWithText(text(R.string.session_water_summary_temperature, "22,5")).performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
     fun `the five levels are the ones of running (CA3)`() {
         show()
         listOf(

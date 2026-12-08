@@ -150,6 +150,19 @@ class SwimmingSessionFormTest {
     }
 
     @Test
+    fun `the folded summary only repeats a readable temperature within the engine bounds (review 084-e)`() {
+        assertEquals(22.5, WaterSummary.temperatureOf(swim.copy(waterTemperatureText = " 22,5 "))!!, 0.0)
+        assertEquals(0.0, WaterSummary.temperatureOf(swim.copy(waterTemperatureText = "0"))!!, 0.0)
+        assertEquals(40.0, WaterSummary.temperatureOf(swim.copy(waterTemperatureText = "40"))!!, 0.0)
+        listOf("tiède", "45", "-1", "").forEach { text ->
+            val form = swim.copy(waterTemperatureText = text)
+            assertNull(WaterSummary.temperatureOf(form))
+            assertEquals(WaterSummary.DEFAULT, WaterSummary.of(form))
+            assertEquals(WaterSummary.WETSUIT, WaterSummary.of(form.copy(wetsuit = true)))
+        }
+    }
+
+    @Test
     fun `a water sport empties the air weather, and its fields are no longer checked (CA2, CA4)`() {
         val forecast = ride.withForecast(
             WeatherForecast(31.0, 40.0, Instant.EPOCH, peakTemperatureCelsius = 33.0),

@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -64,8 +65,18 @@ internal enum class WaterSummary {
     WETSUIT;
 
     companion object {
+        /**
+         * Température résumée : seulement une saisie lisible et dans les bornes du moteur (« tiède » ou 45 ne sont
+         * jamais recopiés dans le résumé ; l'erreur s'affiche sous le champ à « Calculer »). Sinon `null`.
+         */
+        fun temperatureOf(form: SessionForm): Double? {
+            val water = EngineParameters.DEFAULT.hydration.waterSweat
+            return SessionForm.parseDecimal(form.waterTemperatureText, signed = true)
+                ?.takeIf { it in water.minTemperatureCelsius..water.maxTemperatureCelsius }
+        }
+
         fun of(form: SessionForm): WaterSummary {
-            val temperature = form.waterTemperatureText.isNotBlank()
+            val temperature = temperatureOf(form) != null
             return when {
                 temperature && form.wetsuit -> TEMPERATURE_WETSUIT
                 temperature -> TEMPERATURE
@@ -138,6 +149,8 @@ internal fun WaterConditionsSection(
     temperatureField: @Composable (Modifier) -> Unit
 ) {
     var requested by rememberSaveable { mutableStateOf(false) }
+    // BUG-204 : l'ouverture forcée par une erreur est mémorisée ; la saisie efface l'erreur, le bloc reste déplié.
+    LaunchedEffect(waterError) { if (waterError) requested = true }
     val expanded = SessionFormLayout.waterSettingsExpanded(requested, waterError)
     Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.fillMaxWidth()) {
         SectionHeader(stringResource(R.string.session_water_conditions), modifier = Modifier.weight(1f))
@@ -215,7 +228,7 @@ internal fun waterTemperatureHelp(): String {
 
 @Composable
 private fun waterSummaryText(form: SessionForm): String {
-    val temperature = form.waterTemperatureText.trim()
+    val temperature = WaterSummary.temperatureOf(form)?.let { SessionFormat.number(it, maxDecimals = 1) }.orEmpty()
     return when (WaterSummary.of(form)) {
         WaterSummary.DEFAULT -> stringResource(R.string.session_water_summary_default)
 
