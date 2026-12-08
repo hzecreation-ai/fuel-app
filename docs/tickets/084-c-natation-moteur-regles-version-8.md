@@ -1,6 +1,6 @@
 # Ticket 084-c — Natation, moteur 2 : `Sport.SWIMMING`, règles de la natation, `ENGINE_VERSION = 8`
 
-- **Statut** : en revue (développeur, 08/12/2026, branche `feature/084-c-natation-regles-v8`)
+- **Statut** : revue + QA **vert avec réserves** (08/12/2026) ; à fusionner après décision du tech lead (branche `feature/084-c-natation-regles-v8`)
 - **Taille** : M
 - **Agent** : developpeur, puis revue + QA
 - **Dépendances** : 084-b ; **réponses du PO** aux questions 1 à 5, 8, 9 et 11 de la fiche 084 (valeurs des règles) — **répondues le 08/12/2026** (reportées aux CA3, CA3 bis, CA4, CA5) ; seul reste ouvert le CA3 ter (bornes de l'intervalle, porteur)
@@ -82,3 +82,43 @@ Branche `feature/084-c-natation-regles-v8`, depuis `develop` `9e3f748`. Commits 
 - **`cappedTextVariant`** : la natation prend provisoirement la variante « course » (D) ; texte définitif avec l'écran (084-f).
 - **Textes des conseils** (« Avant : un repas ou une collation riche en glucides 2 à 3 h avant. », etc.) : rédigés par le développeur, à relire par le PO / designer avant affichage (084-f).
 - **`GoldenCorpusTest` réorganisé** : les vérifications communes sont passées dans une classe de base (`GoldenCorpusChecks`) partagée avec le v8 ; le fichier v7 et ses constantes sont inchangés, l'exception est la seule méthode surchargée.
+
+## Revue + QA (08/12/2026)
+**Verdict : vert avec réserves.** Aucun défaut bloquant pour ce ticket ; une anomalie latente (BUG-201) à corriger au 084-g, avant que la natation soit visible (084-j).
+
+### Revue du code (`git diff 9e3f748..830930d`)
+- Architecture respectée : règles dans `SportRules.defaultFor` (`when` exhaustif), échéancier effectif par `scheduleFor` (`windowsApplyToAllIntakes`, jamais écrit à faux), contrôles du catalogue dans la façade `SessionEngine` (après les erreurs glucides puis eau / sodium, `distinct`). `Sport.SWIMMING` n'apparaît hors catalogue que dans des `when` exhaustifs (`SportRules`, `SportUi`, `IntervalsSportTypes`, `cappedTextVariant`) ; `SportCatalogGuardTest` et `ScheduleParametersGuardTest` non modifiés et verts.
+- Pas de problème de sécurité (aucune entrée externe nouvelle : natation masquée, types Intervals.icu vides).
+- Défauts mineurs **corrigés** (commit de la revue) : renvois de tickets erronés — masquage et icône « jusqu'au 084-h » au lieu du **084-j** (`SportUi.kt`, `strings_onboarding.xml`), conseils « affichés au 084-h » au lieu du **084-f** (`EngineStrings.kt`, `strings_engine.xml`, `docs/architecture.md`, cette fiche).
+- Remarques sans correction : `sportCarbCap` lit `input.durationMinutes` (nulle pour une durée estimée d'un parcours) alors que les conseils lisent la durée retenue — sans effet tant qu'aucun sport à parcours n'a de seuil « intestin entraîné » ; `move` / `add` de l'échéancier ne signalent pas l'eau plate ou le sel placés dans la fenêtre interdite (noté au 084-g).
+
+### Critères d'acceptation
+| CA | Résultat | Preuve |
+|---|---|---|
+| CA1 | OK | `Sport.kt` (5 caractéristiques, `SWIMMING` dernier, `container = null`, `{POOL, OPEN_WATER}`, `remindersDuringEffort = false`) ; `SportTest`, `SportUiTest` verts |
+| CA2 | OK | `SessionEngine.catalogErrors` ; test « catalogue checks refuse inconsistent water entries, after the other errors » ; 3 textes tutoyés |
+| CA3 / CA3 bis / CA3 ter | OK | `SWIMMING_RULES` conforme aux décisions du 08/12 ; tests 90 / 91 min, 150 / 151 min, 1 h 45 sans plancher ; échéancier 3 h : prises à 60, 90, 120, 150 min, eau plate comprise (vélo : 20 min) ; intervalle 20 et 45 acceptés, 19 et 46 refusés |
+| CA4 | OK | `SessionAdvice`, `WARM_WATER` (28 / 28,1 °C, combinaison 24 / 24,1 °C), accompagnateur strictement au-delà de 120 min en eau libre sans ravitaillement ; textes : voir réserve |
+| CA5 | OK | `SessionEngineSwimmingTest` (18 tests, `EngineParameters.DEFAULT`) vert |
+| CA6 | OK | `ENGINE_VERSION = 8` + historique ; `EngineVersionTest` vert |
+| CA7 | OK | `git diff 9e3f748 -- app/src/test/resources/golden/engine-v7` **vide** ; SHA-256 v7 `4417008f…14e6` inchangé ; une seule exception (`comparedExpected`, clés `engineVersion` du résultat et de `hydration`, vérifiées à 7) |
+| CA7 bis | OK | `SessionRequestWaterTest` : `inputsJson` du 084-b relue et réécrite **octet pour octet**, recalcul identique, `SessionAdvice.NONE` |
+| CA8 | OK | `engine-v8/cases.jsonl` : **3 073 lignes, 11 823 379 octets, SHA-256 `c51f9d366f36fba8b004011aa3d6508a99420fd393c658914730df43842ad6aa`** (recalculé par la QA, conforme) ; comparaison champ par champ des 2 553 premières lignes avec v7 : mêmes identifiants, **seules** différences `expected.engineVersion` et `expected.hydration.engineVersion` (7 → 8) ; 520 cas `swim-*` ensuite |
+| CA9 | OK | `OFFERED_SPORTS` sans la natation (test `SportUiTest`), `typesOf(SWIMMING)` vide |
+| CA10 | OK | `engine/SOURCES.md`, section « Règles de la natation » : chaque valeur avec statut et source |
+| CA11 | Non rejoué | résultat du développeur (copie `git archive 9e3f748` hors dépôt) repris tel quel |
+| CA12 | OK | voir « Suite Gradle » ; CI de la release minifiée à voir après poussée |
+
+### Contre-épreuve rejouée
+`Sport.SWIMMING -> SportRules()` dans `defaultFor` : `:engine:test` **611 tests, 19 échecs** (`SessionEngineSwimmingTest` ×14, `SportRulesTest` ×4, `EngineParametersSerializationTest` ×1), conforme au rapport du développeur ; mutation retirée, `git status` vide ensuite.
+
+### Points douteux du développeur — avis
+- (a) `FEED_SUPPORT_NOT_ALLOWED` pour un sport à terre : **accepté**. Cohérent avec `WATER_CONDITIONS_NOT_ALLOWED` (une entrée sans sens est refusée plutôt qu'ignorée) et le texte reste juste. Conséquence pour le formulaire : remise à zéro des champs d'eau et du ravitaillement au changement de sport (noté au 084-e).
+- (b) `PlanComposer` sur une séance sans prise : **acceptable de reporter au 084-g, mais plus large qu'annoncé** : `evaluate` avec un plan **vide** plante aussi (`drinkByThirst`), pas seulement `proposePlan` — ouvrir l'écran de composition suffirait. Inatteignable aujourd'hui (natation masquée). Ouvert : **[BUG-201](BUG-201-composition-seance-sans-prise-plante.md)**, à corriger au 084-g avec un garde-fou dans le moteur, bloquant pour le 084-j.
+- (c) `cappedTextVariant` → variante « course » : acceptable tant que rien n'est affiché, mais son texte dit « à pied » ; noté au 084-f pour un texte propre.
+- (d) Textes des conseils et de « eau chaude » : tutoyés, sans volume d'eau chiffré après la séance ; **à relire par le PO et le designer** (noté au 084-f).
+- (e) `strings_engine.xml` : `git diff 9e3f748..830930d` = **12 lignes ajoutées, 0 supprimée** ; aucune chaîne existante perdue ni modifiée.
+
+### Suite Gradle (QA, sur `2eb15ae`, tests forcés par `--rerun`)
+- `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug` : **BUILD SUCCESSFUL** — app 2 324 tests (166 ignorés), data 190 (1 ignoré), engine 611, network 143, **0 échec**.
+- `INTERVALS_CLIENT_ID=fake-xxx ./gradlew :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` : **BUILD SUCCESSFUL**.
