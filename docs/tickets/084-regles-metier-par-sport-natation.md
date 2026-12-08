@@ -308,3 +308,9 @@ Seuils [CHOIX PROJET] appuyés sur ces repères. Texte proposé (tutoyé) : « E
 - Le découpage 084-a à 084-j et son ordre ; le masquage provisoire de la natation pendant la réalisation (D6).
 - Le sort de la pesée (Q7), si le PO propose une fiche nouvelle. *(PO 08/12 : proposée, priorité basse.)*
 - Les deux autres points ouverts par les réponses du PO : intervalle des ravitaillements modifiable entre 20 et 45 min (Q1) ; « Démarrer » en eau libre avec ravitaillement seulement (Q14).
+
+## Décisions du porteur (08/12/2026)
+Le porteur suit les trois recommandations du PO :
+1. **Q1 — Intervalle en eau libre modifiable** : oui, entre 20 et 45 min, 30 min par défaut (084-c CA3 ter, 084-g CA2).
+2. **Q7 — Pesée avant / après** : oui, plus tard, pour tous les sports, dans une fiche séparée en priorité basse ([ticket 115](115-pesee-avant-apres-tous-sports.md)). La natation part sans elle.
+3. **Q14 — « Démarrer »** : proposé seulement en eau libre avec ravitaillement (chrono et prochaine prise à l'heure réelle pour l'accompagnateur, sans notification ni rien à cocher) ; pas en piscine ni sans ravitaillement (084-g CA5 bis).
