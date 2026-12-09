@@ -1,6 +1,6 @@
 # BUG-211 — Triathlon : `values.capped` et avertissements de glucides d'un segment non mis à jour après les règles du triathlon
 
-- **Statut** : corrigé (09/12/2026, développeur, dans le moteur avant la fusion du 085-c : décision du chef de projet) — en revue
+- **Statut** : **corrigé et vérifié** (09/12/2026 ; correction du développeur dans le moteur avant la fusion du 085-c, décision du chef de projet ; contre-vérification QA verte)
 - **Gravité** : mineure — aucun chiffre prescrit faux (cible, total, étapes `SOFT_CAP` / `TARGET_PER_HOUR` / `TOTAL` justes) ; **latente** tant qu'aucun écran n'affiche un triathlon (085-d). À trancher **avant la fusion du 085-c** si la correction va dans le moteur, car elle change `multisport.jsonl` (corpus v10 pas encore poussé).
 - **Lié à** : 085-c (`MultisportEngine.withCarbs`), 085-d (résultat du triathlon), BUG-172 (texte de `CAPPED_AT_SOFT_CAP`), `ResultScreenModel.cappedCaption` / `carbCapOrigin`
 
@@ -46,3 +46,12 @@ Piste 1 retenue (décision du chef de projet : corriger dans le moteur avant la 
 - Contre-épreuve : `capped` remis à la valeur du segment seul ⇒ 5 tests de `MultisportSegmentConsistencyTest` et le corpus triathlon (186 écarts) rouges ; annulée.
 - Reste pour le 085-d : `carbCapOrigin` compare l'étape `SOFT_CAP` au plafond du sport (course : 60 ≠ 90) ; avec le plafond total (inatteignable avec les paramètres livrés), le texte de `CAPPED_AT_SOFT_CAP` cite l'étape `SOFT_CAP` alors que la cible est plus basse.
 - Gradle (JDK 21) après BUG-211 : app 2 563 (201 ignorés), data 218 (1 ignoré), engine 711, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug`, release + `checkReleaseApiKeyEntryAbsent` verts.
+
+## Contre-vérification QA (09/12/2026)
+**Verdict : vert, bug clos.** Commits relus : `ba09c2c`, `930fb03`, `544eb4e`, `707f265`.
+1. **Contrat** cohérent et documenté (KDoc de `MultisportSegmentResult.result` et de `withCarbs`) : `capped` ⇔ 0 < cible < brut ⇔ `CAPPED_AT_SOFT_CAP` ; `SHORT_SESSION_NO_INTAKE` retiré si la cible est positive ; segment non changé identique à la séance simple. Le corpus revérifie la règle « `capped` cohérent » sur chaque succès.
+2. **Corpus** : script Node indépendant, `multisport.jsonl` de `b78e686` comparé à celui de `544eb4e`, champ par champ. Seuls changent `carbs.rawTargetGramsPerHour` (167 segments), `carbs.capped` (93) et `carbs.warnings` (93 segments, uniquement `+CAPPED_AT_SOFT_CAP` : 60 courses, 33 vélos). Cibles, totaux, étapes, `catchUp`, plafond total, composition et plan : écart maximal 2,8e-14 g (≤ 1e-12). `cases.jsonl` v10 et corpus v7, v8, v9 inchangés. Générateur relancé vers un dossier temporaire : `multisport.jsonl` `65aed977…165c` et `cases.jsonl` `ef0fceb9…` identiques.
+3. **`MULTISPORT_INCONSISTENT`** : erreur propre (`EngineResult.Invalid`, plus de `require`, `!!` ni `first`), testée (`MultisportEngineTest` pour le contrat d'entrée, `MultisportSegmentConsistencyTest` pour les règles inadaptées) ; texte présent (`EngineStringsTest` parcourt toutes les `InputError`) ; déclarée inatteignable dans `UNREACHABLE_ERRORS`, et `uncovered` exige toujours son **absence** des corpus des séances simples : rien d'affaibli. `MultisportRequest` garde son `require` côté appli (désérialisation, `runCatching`).
+4. **Contre-épreuve** : `CAPPED_AT_SOFT_CAP` jamais ajouté ⇒ 3 tests de `MultisportSegmentConsistencyTest` et `GoldenMultisportCorpusV10Test` rouges ; annulée, `git diff` vide.
+5. **Gradle** (JDK 21, `--rerun-tasks`) : spotless, lint, `engine:check`, `assembleDebug` verts ; app 2 563 (201 ignorés), data 218 (1 ignoré), engine 711, network 153, 0 échec ; `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts.
+6. Reste pour le 085-d, connu et noté : `carbCapOrigin` (étape `SOFT_CAP` de la course 60 ≠ plafond du sport 90) ; texte de `CAPPED_AT_SOFT_CAP` sous le plafond total (inatteignable avec les paramètres livrés).

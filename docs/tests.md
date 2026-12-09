@@ -4932,3 +4932,12 @@ Passe unique revue de code + QA sur `git diff origin/develop..HEAD` (10 commits 
 | Q-085c-36 | `multisport.jsonl` régénéré une fois (`544eb4e`, sur `930fb03`) : `65aed977…165c` ; 178 cas changés, seulement brut, `capped`, `CAPPED_AT_SOFT_CAP` (41 → 134) et 9 totaux à 1,4e-14 g près ; `cases.jsonl` produit identique ; v7, v8, v9 inchangés ; règle « `capped` cohérent » sur chaque cas | `GoldenMultisportCorpusV10Test`, comparaison `sed`/`awk` hors code de test | OK |
 | Q-085c-37 | Contre-épreuve : `capped` du segment seul remis | mutation puis `git checkout` | rouge : 5 tests, corpus triathlon 186 écarts ; annulée |
 | Q-085c-38 | Suite complète + release après BUG-211 (JDK 21) | Gradle | **verte** : app 2 563 (201 ignorés), data 218 (1 ignoré), engine 711, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` |
+
+### 136.5 Contre-vérification QA de BUG-211 (09/12/2026, QA) — verdict final : vert
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-085c-39 | Aucune cible ni aucun total changé entre `b78e686` et `544eb4e` | script Node indépendant, champ par champ | OK : seuls `rawTargetGramsPerHour` (167 segments), `capped` (93), `warnings` (93, uniquement `+CAPPED_AT_SOFT_CAP`) ; cibles, totaux, étapes, rattrapage, composition, plan ≤ 2,8e-14 g |
+| Q-085c-40 | Corpus reproductible | générateur vers un dossier temporaire | `multisport.jsonl` `65aed977…165c`, `cases.jsonl` `ef0fceb9…` identiques ; v7, v8, v9 inchangés |
+| Q-085c-41 | `MULTISPORT_INCONSISTENT` déclaré inatteignable sans affaiblir | lecture de `GoldenCorpusChecks.uncovered` | OK : un code déclaré impossible mais présent fait toujours échouer |
+| Q-085c-42 | Contre-épreuve : `CAPPED_AT_SOFT_CAP` jamais ajouté | mutation puis `git checkout` | rouge : 3 tests `MultisportSegmentConsistencyTest`, corpus triathlon ; annulée |
+| Q-085c-43 | Suite complète `--rerun-tasks` + release (JDK 21) | Gradle | **verte** : app 2 563 (201), data 218 (1), engine 711, network 153, 0 échec ; release + `checkReleaseApiKeyEntryAbsent` verts |

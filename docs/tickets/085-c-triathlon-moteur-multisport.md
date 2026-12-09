@@ -1,6 +1,6 @@
 # Ticket 085-c — Triathlon : moteur `MultisportEngine`, moteur v10
 
-- **Statut** : En revue (BUG-211 corrigé dans le moteur avant la fusion, 09/12/2026), branche `feature/085-c-triathlon-moteur`
+- **Statut** : Revue + QA **vert** (09/12/2026, BUG-211 corrigé et vérifié), branche `feature/085-c-triathlon-moteur`, prêt pour PR
 - **Taille** : L (moteur, nouveau corpus figé, gel des paramètres v9)
 - **Dépendances** : 085-a (ADR acceptée ; valeurs du PO du 09/12/2026)
 - **Parent** : 085 (ADR 014 § 2 et § 3)
@@ -142,3 +142,6 @@ Décision du chef de projet : corriger avant la fusion (corpus v10 non publié).
 - Corpus : `multisport.jsonl` régénéré une fois sur `930fb03` (`544eb4e`), SHA-256 `65aed977dc479f893625b58274c3d15c8405d1909fabdcbb0311c4a78838165c`, 178 cas changés (brut, `capped`, avertissement ; aucune cible) ; `cases.jsonl` v10, v7, v8, v9 inchangés.
 - Contre-épreuve : `capped` du segment seul remis ⇒ 5 tests et le corpus triathlon (186 écarts) rouges ; annulée.
 - Gradle (JDK 21) après BUG-211 : app 2 563 (201 ignorés), data 218 (1 ignoré), engine 711, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug`, release + `checkReleaseApiKeyEntryAbsent` verts.
+
+## Revue + QA : contre-vérification de BUG-211 (09/12/2026)
+**Verdict final : vert.** La réserve de la première passe est levée : [BUG-211](BUG-211-triathlon-segment-capped-et-avertissements-perimes.md) est corrigé dans le moteur (`ba09c2c`, `930fb03`), `multisport.jsonl` régénéré une fois (`544eb4e`, `65aed977…165c`, reproduit à l'identique en dossier temporaire), documentation `707f265`. Aucune cible ni aucun total ne change par rapport à `b78e686` (écart ≤ 2,8e-14 g ; seuls brut, `capped` et `CAPPED_AT_SOFT_CAP` changent) ; `cases.jsonl` v10, v7, v8, v9 inchangés. Nouveau code `MULTISPORT_INCONSISTENT` : erreur propre, testée, texte présent, inatteignable dans les corpus simples sans test affaibli. Contre-épreuve (`CAPPED_AT_SOFT_CAP` jamais ajouté) rouge puis annulée. Suite complète `--rerun-tasks` (JDK 21) verte : app 2 563 (201 ignorés), data 218 (1 ignoré), engine 711, network 153, 0 échec ; release + `checkReleaseApiKeyEntryAbsent` verts. Détail : fiche BUG-211, « Contre-vérification QA ».
