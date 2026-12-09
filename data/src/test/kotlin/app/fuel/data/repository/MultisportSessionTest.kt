@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -69,8 +70,7 @@ class MultisportSessionTest {
         sessionId = 0,
         position = 1,
         kind = SegmentKind.TRANSITION,
-        durationMin = 3,
-        intensityMode = IntensityMode.RPE
+        durationMin = 3
     )
     private val bike = SessionSegmentEntity(
         sessionId = 0,
@@ -88,8 +88,7 @@ class MultisportSessionTest {
         sessionId = 0,
         position = 3,
         kind = SegmentKind.TRANSITION,
-        durationMin = 2,
-        intensityMode = IntensityMode.RPE
+        durationMin = 2
     )
     private val run = SessionSegmentEntity(
         sessionId = 0,
@@ -143,7 +142,14 @@ class MultisportSessionTest {
         // Transitions sans sport, kind par son nom en base.
         assertNull(read[1].sport)
         assertNull(read[3].sport)
-        assertEquals(2, count("SELECT COUNT(*) FROM session_segment WHERE kind = 'TRANSITION' AND sport IS NULL"))
+        assertNull(read[1].intensityMode)
+        assertEquals(
+            2,
+            count(
+                "SELECT COUNT(*) FROM session_segment WHERE kind = 'TRANSITION' AND sport IS NULL " +
+                    "AND intensityMode IS NULL"
+            )
+        )
         assertEquals(1, count("SELECT COUNT(*) FROM session_segment WHERE kind = 'SPORT' AND sport = 'SWIMMING'"))
         assertEquals(1, count("SELECT COUNT(*) FROM session WHERE format = 'MULTISPORT'"))
     }
@@ -235,6 +241,30 @@ class MultisportSessionTest {
         }
         assertEquals(0, count("SELECT COUNT(*) FROM session"))
         assertEquals(0, count("SELECT COUNT(*) FROM session_segment"))
+    }
+
+    @Test
+    fun `the repository refuses a transition with an intensity and a sport segment without mode`() = runTest {
+        val incoherent = listOf(
+            // Transitions : ni sport ni intensité.
+            t1.copy(intensityMode = IntensityMode.RPE),
+            t1.copy(intensityValue1 = 3.0),
+            t1.copy(intensityValue2 = 1.0),
+            t1.copy(intensityLevel = IntensityLevel.TEMPO),
+            t1.copy(sport = Sport.RUNNING),
+            // Segments sportifs : sport et mode obligatoires.
+            bike.copy(intensityMode = null),
+            bike.copy(sport = null)
+        )
+        incoherent.forEach { bad ->
+            val others = segments.filter { it.position != bad.position }
+            val failure = runCatching { sessions.createMultisport(triathlon, others + bad) }.exceptionOrNull()
+            assertTrue("refus attendu pour $bad : $failure", failure is IllegalArgumentException)
+            assertFalse(bad.isConsistent())
+        }
+        assertEquals(0, count("SELECT COUNT(*) FROM session"))
+        assertEquals(0, count("SELECT COUNT(*) FROM session_segment"))
+        assertTrue(segments.all { it.isConsistent() })
     }
 
     @Test

@@ -77,8 +77,9 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
     /**
      * Enregistre une nouvelle séance multisport (triathlon, ticket 085-b, ADR 014) avec ses [segments], ses produits et
      * son échéancier, dans une même transaction ; retourne son id. [session] doit être au format `MULTISPORT` et
-     * [segments] non vide, à positions distinctes dans [SessionSegmentEntity.POSITIONS] (sinon
-     * `IllegalArgumentException`, rien n'est écrit). Les `id` / `sessionId` des segments sont ignorés.
+     * [segments] non vide, à positions distinctes dans [SessionSegmentEntity.POSITIONS], chaque segment cohérent
+     * ([SessionSegmentEntity.isConsistent] : transition sans sport ni intensité, segment sportif avec sport et
+     * mode) ; sinon `IllegalArgumentException`, rien n'est écrit. Les `id` / `sessionId` des segments sont ignorés.
      */
     suspend fun createMultisport(
         session: SessionEntity,
@@ -91,6 +92,10 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
         val positions = segments.map { it.position }
         require(positions.all { it in SessionSegmentEntity.POSITIONS } && positions.toSet().size == positions.size) {
             "positions de segment invalides : $positions"
+        }
+        // ADR 014 § 1 (architecte, 09/12/2026) : transition sans sport ni intensité, segment sportif avec les deux.
+        segments.firstOrNull { !it.isConsistent() }?.let { segment ->
+            throw IllegalArgumentException("segment incohérent en position ${segment.position} : $segment")
         }
         return dao.insertMultisportSessionWithPlan(
             session,

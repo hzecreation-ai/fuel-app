@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 10,
-    "identityHash": "54a883250c7142d4e9750985a4f56afe",
+    "identityHash": "6adf049b111ee3b7466ea91ddd28cfea",
     "entities": [
       {
         "tableName": "product",
@@ -758,7 +758,7 @@
       },
       {
         "tableName": "session_segment",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sessionId` INTEGER NOT NULL, `position` INTEGER NOT NULL, `kind` TEXT NOT NULL, `sport` TEXT, `durationMin` INTEGER NOT NULL, `distanceKm` REAL, `elevationGainM` REAL, `intensityMode` TEXT NOT NULL, `intensityValue1` REAL, `intensityValue2` REAL, `intensityLevel` TEXT, `startedAt` INTEGER, FOREIGN KEY(`sessionId`) REFERENCES `session`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sessionId` INTEGER NOT NULL, `position` INTEGER NOT NULL, `kind` TEXT NOT NULL, `sport` TEXT, `durationMin` INTEGER NOT NULL, `distanceKm` REAL, `elevationGainM` REAL, `intensityMode` TEXT, `intensityValue1` REAL, `intensityValue2` REAL, `intensityLevel` TEXT, `startedAt` INTEGER, FOREIGN KEY(`sessionId`) REFERENCES `session`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -808,8 +808,7 @@
           {
             "fieldPath": "intensityMode",
             "columnName": "intensityMode",
-            "affinity": "TEXT",
-            "notNull": true
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "intensityValue1",
@@ -867,7 +866,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '54a883250c7142d4e9750985a4f56afe')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '6adf049b111ee3b7466ea91ddd28cfea')"
     ]
   }
 }

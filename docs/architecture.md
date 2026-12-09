@@ -185,7 +185,9 @@ Session(id PK, sport, plannedStartAt, durationMin, elevationGainM?,
 
 SessionSegment(id PK, sessionId FK ON DELETE CASCADE (index), position 0–4 (unique par séance),
         kind[SPORT|TRANSITION] (par nom), sport? (nul en transition), durationMin, distanceKm?, elevationGainM?,
-        intensityMode, intensityValue1?, intensityValue2?, intensityLevel?, startedAt?)
+        intensityMode?, intensityValue1?, intensityValue2?, intensityLevel?, startedAt?)
+        -- 085-b (architecte, 09/12) : transition ⇔ sport et intensité tous nuls ; segment sportif ⇒ sport et mode renseignés
+        --   (SessionSegmentEntity.isConsistent, vérifié à l'écriture par le dépôt et à l'import au 085-f).
         -- 085-b (base v10, ADR 014) : ordre fixe natation, T1, vélo, T2, course ; aucune ligne pour une séance simple ;
         --   startedAt = heure réelle posée par le bouton de la séance en cours ; aucune colonne d'eau.
         --   Migration automatique 9 → 10 (nouvelle table et colonnes facultatives, sans recopie).

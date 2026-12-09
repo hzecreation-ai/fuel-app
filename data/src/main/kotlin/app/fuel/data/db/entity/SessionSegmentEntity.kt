@@ -13,8 +13,10 @@ import app.fuel.engine.Sport
  * Segment d'une séance multisport (ADR 014 § 1, ticket 085-b, base v10) : natation, T1, vélo, T2, course, dans cet
  * ordre ([position] 0 à 4, unique par séance). Une séance simple (`SessionFormat.SINGLE`) n'a **aucune** ligne ici.
  *
- * [kind] et [sport] sont stockés par leur nom ; [sport] est `null` pour une transition. Durée, distance, dénivelé et
- * intensité suivent les conventions de [SessionEntity] (`IF`, `POWER_VI`, `RPE` ou `LEVEL`). [startedAt] = heure réelle
+ * [kind] et [sport] sont stockés par leur nom. Durée, distance, dénivelé et intensité suivent les conventions de
+ * [SessionEntity] (`IF`, `POWER_VI`, `RPE` ou `LEVEL`). Invariant (architecte, 09/12/2026, ADR 014 § 1), vérifié par
+ * [isConsistent] à l'écriture : une transition n'a **ni** sport **ni** intensité (`null` = sans objet) ; un segment
+ * sportif a un [sport] et un [intensityMode]. [startedAt] = heure réelle
  * du début du segment (epoch ms), posée par le bouton de la séance en cours ; `null` tant qu'il n'est pas confirmé.
  *
  * Aucune colonne d'eau : la natation du triathlon est en eau libre imposée, sans saisie de la température ni de la
@@ -44,12 +46,24 @@ data class SessionSegmentEntity(
     val durationMin: Int,
     val distanceKm: Double? = null,
     val elevationGainM: Double? = null,
-    val intensityMode: IntensityMode,
+    val intensityMode: IntensityMode? = null,
     val intensityValue1: Double? = null,
     val intensityValue2: Double? = null,
     val intensityLevel: IntensityLevel? = null,
     val startedAt: Long? = null
 ) {
+    /**
+     * Invariant de l'ADR 014 § 1 : `TRANSITION` ⇔ [sport], [intensityMode], [intensityValue1], [intensityValue2] et
+     * [intensityLevel] tous `null` ; `SPORT` ⇒ [sport] et [intensityMode] renseignés.
+     */
+    fun isConsistent(): Boolean = when (kind) {
+        SegmentKind.TRANSITION ->
+            sport == null && intensityMode == null && intensityValue1 == null && intensityValue2 == null &&
+                intensityLevel == null
+
+        SegmentKind.SPORT -> sport != null && intensityMode != null
+    }
+
     companion object {
         /** Positions admises : natation (0), T1 (1), vélo (2), T2 (3), course (4) (ADR 014, ordre fixe). */
         val POSITIONS: IntRange = 0..4
