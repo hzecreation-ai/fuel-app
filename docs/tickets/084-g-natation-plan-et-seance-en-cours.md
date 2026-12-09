@@ -75,3 +75,30 @@ Suite complète verte : app 2 444 tests (185 ignorés, dont les captures), data 
 
 ### Comment tester
 `./gradlew :engine:test :app:testDebugUnitTest` ; captures : `FUEL_CAPTURES_DIR=<dossier> ./gradlew :app:testDebugUnitTest --tests "app.fuel.feature.live.SwimmingPlanCaptureTest"`. Sur téléphone, seulement après le 084-j (natation visible).
+
+## Revue + QA (09/12/2026, tête `1e2d864`)
+**Verdict : vert avec réserves.** Tous les CA 1 à 7 et 9 vérifiés (tests, code, captures) ; CA8 : suite Gradle et release vertes, CI et essai S25 restent à faire. Trois défauts mineurs, tous latents (natation masquée), reportés au 084-j : [BUG-206](BUG-206-carte-accompagnateur-total-different-de-la-somme-des-lignes.md), [BUG-207](BUG-207-natation-frise-arret-passe-dessine-saute.md), [BUG-208](BUG-208-historique-natation-statuts-de-controle.md).
+
+### Critères d'acceptation
+| CA | Preuve | Résultat |
+|---|---|---|
+| CA1 | `PlannedSessionSteps.scheduleEnabled` et `PlannedSessionStart` excluent `nothingDuring` ; `HomeNothingDuringStepsTest` ; `ScheduleSwimmingTest` « pool - no plan » ; capture `084-g-accueil-sans-prise-*` (ni ravito, ni horaires, ni « Démarrer ») | OK |
+| CA2 | `LiveReminders.intervalOf` et `ScheduleViewModel` lisent `intervalFor(sport, profil)` (règle du sport puis profil, sans comparaison de sport) ; bornes 20–45 testées ; contre-épreuve 2 du 112 rejouée par le développeur (2 rouges) | OK |
+| CA3 | `hydrationOf` nul sans piste continue ; prises 60/90/120/150, rien après 165 min, boisson placée aux prises (`ScheduleSwimmingTest`) | OK |
+| CA4 | BUG-201 corrigé (voir sa fiche) ; aide « Au ravitaillement… » sur Horaires et Composer (capture horaires) | OK ; recette PO (prise unique ≤ 60 g / 300 mL) non rejouée ici |
+| CA5 | `LiveReminders.build` vide si `!remindersDuringEffort` ; `LiveSessionService.needed` ; `syncService` ; aucune alarme ni notification (`SwimmingRemindersTest`, Robolectric `scheduledAlarms` vide) ; vélo : 4 rappels, service utile ; aucun test existant modifié. Autorisation des notifications non demandée : **relu dans le code** (`rememberStartSession`, horaires et mode « prête »), sans test auto | OK (permission : non testé automatiquement) |
+| CA5 bis | `SilentLiveContent` : chrono, heure réelle, « Maintenant » 5 min puis arrêt suivant seul, pas de case ; « Démarrer » absent sans arrêt (`PlannedSessionStart`) | OK |
+| CA6 | `CompanionCardScreen` thème clair forcé, `KeepScreenOn`, légende, heures prévues / réelles, aucun « pris » ; captures relues (clair, 200 %) | OK ; total incohérent avec les lignes arrondies → BUG-206 |
+| CA7 | 7 fichiers de tests app + 2 engine ; garde-fous verts | OK |
+| CA9 | Points 5 à 9 : OK sauf perle « sautée » (BUG-207) et historique « Non confirmé » / « Pas démarrée » / conseils « Après » (BUG-208) | OK avec réserves |
+| CA8 | Suite complète et release vertes (voir `docs/tests.md` § 130.3) ; CI et S25 à faire | partiel |
+
+### Contre-épreuves de la QA (annulées, `git diff` vide ensuite)
+- `LiveSessionService.needed` ⇒ `true` : `SwimmingRemindersTest` « starting a swimming session … no foreground service » **rouge**.
+- `SessionRecord.tracksIntakes` ⇒ `true` : `SwimmingRecordTest` « a finished swimming session shows the plan only … » **rouge**.
+
+### Points de revue
+- **Fichiers hors liste** : `KeepScreenOn` (point 6 du designer, restaure l'état précédent à la sortie : correct) ; `SessionGraph` / `Routes.EditSession(showResult)` / `NewSessionViewModel.editOpensResult` (« Voir les conseils », réutilise `openedOnResult` du ticket 022 ; paramètre optionnel, routes existantes inchangées) ; `FeedbackScreen` (fin de séance sans jauges, CA9). Justifiés.
+- **Aucune règle de sport dans les écrans** : lectures de `Sport.remindersDuringEffort`, `waterVenues`, `SportRules.continuousHydration`, `intervalFor`, `intakesDuring` ; aucune nouvelle comparaison à `Sport.SWIMMING` dans `app/src/main` (les seules existantes, `EngineTexts` et `SportUi`, sont des correspondances de textes et d'icônes antérieures).
+- **`tracksIntakes`** : `session.sport.remindersDuringEffort`, vrai pour vélo, course, trail ⇒ `intakesCorrectable == correctable`, `showsGauges` inchangé pour eux ; tests d'historique existants verts sans changement.
+- **Reports au 084-j** (notés dans sa fiche) : écran « Plan de la séance » approché par Horaires (à faire valider par le designer / porteur), « Voir les conseils » recalculé avec le profil actuel, constantes d'heures de `HomeAdviceModel` (question architecte, non bloquante), BUG-206 à 208.

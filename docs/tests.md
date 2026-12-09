@@ -4601,3 +4601,18 @@ Branche `feature/084-g-natation-plan` (depuis la branche du 084-f). Fiches : [08
 - Heures des conseils de l'accueil : constantes d'affichage par code de conseil (voir la fiche).
 - Éditions de l'échéancier (eau plate et sel déplacés avant 45 min) : décision PO attendue.
 - Textes nouveaux à faire relire par le PO (liste dans la fiche).
+
+### 130.3 Revue + QA (09/12/2026, tête `1e2d864`)
+Verdict : **vert avec réserves** (détail dans la fiche [084-g](tickets/084-g-natation-plan-et-seance-en-cours.md) ; BUG-201 vert).
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084g-13 | BUG-201 sans effet hors séance sans prise : plafond = valeur de l'étape dès qu'elle existe ; corpus `golden/engine-v7` / `engine-v8` non modifiés ; `ENGINE_VERSION` inchangée à bon droit (aucune valeur calculée ne change) | lecture du diff, `git diff --name-only`, `NoIntakeCompositionTest` | OK |
+| Q-084g-14 | Contre-épreuve QA : `LiveSessionService.needed` ⇒ `true` | mutation temporaire, `SwimmingRemindersTest` | rouge (1), annulée |
+| Q-084g-15 | Contre-épreuve QA : `SessionRecord.tracksIntakes` ⇒ `true` | mutation temporaire, `SwimmingRecordTest` | rouge (1), annulée ; `git diff` vide ensuite |
+| Q-084g-16 | Captures relues (clair, sombre, 200 %) : pas de débordement ; carte accompagnateur claire dans les trois variantes ; total 130 g contre 4 × 33 g affichés | lecture des PNG | **BUG-206** |
+| Q-084g-17 | Frise de la séance en cours : arrêt passé en perle barrée (« sautée ») au lieu de « gris plein » ; description « prises faites » ; « prochaine » sur l'arrêt « Maintenant » | capture `084-g-seance-en-cours-maintenant-clair`, code | **BUG-207** |
+| Q-084g-18 | Historique d'une natation : « Non confirmé » après `markMissed`, « Pas démarrée » pour une séance sans prise passée, conseils « Après » absents | lecture du code (natation masquée) | **BUG-208** |
+| Q-084g-19 | Suite complète + release (`INTERVALS_CLIENT_ID=fake-xxx`) | Gradle | **verte** : app 2 444 (185 ignorés), data 204 (1 ignoré), engine 620, network 143, 0 échec ; lint, spotless, `assembleDebug`, `assembleRelease`, `checkReleaseApiKeyEntryAbsent` verts (résultats de l'appli repris du cache de build, entrées identiques au code relu) |
+
+Non vérifié : autorisation des notifications non demandée pour la natation (relu dans le code, pas de test auto) ; recette PO de la composition eau libre 3 h (prise unique ≤ 60 g / 300 mL) ; CI ; essai S25 (après le 084-j).

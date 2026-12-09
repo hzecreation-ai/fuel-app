@@ -45,3 +45,11 @@ Choix : **garde-fou neutre dans le moteur**, sans nouveau code d'erreur (un `Inp
 Tests : `engine/.../composition/NoIntakeCompositionTest` (sonde de la fiche, plan vide, proposition, boisson, séance avec prises) ; `ScheduleSwimmingTest` (piscine : aucun plan). Corpus `golden/engine-v7` et `engine-v8` inchangés.
 
 Comment tester : `./gradlew :engine:test --tests "*NoIntakeCompositionTest"`.
+
+## Revue + QA (09/12/2026, ticket 084-g, tête `1e2d864`)
+**Verdict : vert.**
+- Sonde de la fiche rejouée par `NoIntakeCompositionTest` (`evaluate` vide et `proposePlan` ⇒ `Success`) ; jauges neutres, proposition vide, boisson ajoutée ⇒ `PLANNED_WATER_ABOVE_RECOMMENDED_CEILING`.
+- **Sans effet sur vélo / course / trail** : `waterCeilingMlPerHour()` rend la valeur de l'étape `WATER_CEILING` dès qu'elle existe ; l'étape n'est retirée que par `NoIntakeScope` (séance `IntakesDuringEffort.None`, natation seulement). Test « with intakes the water ceiling is the step value ».
+- **Corpus `golden/engine-v7` et `engine-v8`** : aucun fichier modifié (`git diff --name-only` sur la branche) ; suite `:engine:test` / `:engine:check` et `:app:testDebugUnitTest` (contrôles du corpus) verts.
+- **`ENGINE_VERSION`** (8) : pas à changer. Aucune valeur calculée ne change (seul un chemin qui levait une exception rend maintenant un résultat), aucun paramètre par défaut ne bouge, et le corpus garde `plan: null` pour ces séances.
+- **Choix « plafond 0 » plutôt qu'un code d'erreur** : raisonnable. Un `InputError` dédié aurait été plus explicite, mais il faudrait le rendre atteignable par le corpus figé ; le plafond 0 décrit bien « rien n'est prescrit pendant » et donne des avertissements typés si un plan y ajoute de l'eau. Pas de doute réel à porter à l'architecte ; à lui de le confirmer à la prochaine revue d'ADR s'il le souhaite.
