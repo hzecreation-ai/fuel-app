@@ -401,7 +401,6 @@ fun DetailContent(
     scrollState: ScrollState = rememberScrollState()
 ) {
     val resources = LocalResources.current
-    val params = calculation.parameters
     SubScreen(titleRes = R.string.detail_title, onBack = onBack, scrollState = scrollState) {
         val recovery = calculation.carbs.recovery
         InfoBlock(
@@ -415,11 +414,12 @@ fun DetailContent(
             ),
             modifier = Modifier.padding(top = FuelDimens.targetGap)
         )
-        if (calculation.assumptions.isNotEmpty()) {
+        if (calculation.shownAssumptions.isNotEmpty()) {
             InfoBlock(
                 variant = InfoBlockVariant.Info,
                 title = stringResource(R.string.detail_assumptions),
-                text = calculation.assumptions.joinToString("\n") { "• " + it.text(resources, params) },
+                // BUG-205 : hypothèses triées par le moteur, textes choisis d'après la séance.
+                text = calculation.shownAssumptions.joinToString("\n") { "• " + it.text(resources, calculation) },
                 modifier = Modifier.padding(top = FuelDimens.blockGap)
             )
         }
@@ -477,7 +477,9 @@ private fun StepList(rows: List<DetailRow>, calculation: SessionCalculation) {
     SegmentedGroup {
         rows.forEachIndexed { index, row ->
             val (label, value) = when (row) {
-                is DetailRow.Engine -> stringResource(row.step.id.labelRes()) to SessionFormat.step(resources, row.step)
+                is DetailRow.Engine ->
+                    row.step.id.label(resources, calculation.parameters, calculation.request.sport) to
+                        SessionFormat.step(resources, row.step)
 
                 is DetailRow.BlocksAveragePower -> stringResource(R.string.detail_blocks_average_power) to
                     stringResource(R.string.engine_unit_watts, SessionFormat.number(row.watts))
@@ -517,12 +519,25 @@ private fun StepList(rows: List<DetailRow>, calculation: SessionCalculation) {
     }
 }
 
-/** « 4 prises, de 1 h à 2 h 30 de nage ; rien dans les 15 dernières minutes. » (ticket 084-g ; jamais à 0 prise : `waterStops` est nul sans arrêt). */
-private fun waterStopsText(resources: Resources, stops: WaterStops): String = resources.getQuantityString(
-    R.plurals.result_stops_text,
-    stops.count,
-    SessionFormat.duration(resources, stops.firstMinutes, wholeHours = true),
-    SessionFormat.duration(resources, stops.lastMinutes, wholeHours = true),
-    stops.noIntakeLastMinutes,
-    stops.count
-)
+/**
+ * « 4 prises, de 1 h à 2 h 30 de nage ; rien dans les 15 dernières minutes. » (ticket 084-g ; jamais à 0 prise :
+ * `waterStops` est nul sans arrêt), suivi de « Au plus 60 g de glucides et 300 mL à boire par arrêt. » quand le sport a
+ * un plafond par prise (ticket 119, T3).
+ */
+private fun waterStopsText(resources: Resources, stops: WaterStops): String {
+    val text = resources.getQuantityString(
+        R.plurals.result_stops_text,
+        stops.count,
+        SessionFormat.duration(resources, stops.firstMinutes, wholeHours = true),
+        SessionFormat.duration(resources, stops.lastMinutes, wholeHours = true),
+        stops.noIntakeLastMinutes,
+        stops.count
+    )
+    val carbs = stops.maxCarbsPerIntakeGrams ?: return text
+    val water = stops.maxWaterPerIntakeMl ?: return text
+    return resources.getString(
+        R.string.result_j_advice,
+        text,
+        resources.getString(R.string.result_stops_cap, SessionFormat.number(carbs), SessionFormat.number(water))
+    )
+}

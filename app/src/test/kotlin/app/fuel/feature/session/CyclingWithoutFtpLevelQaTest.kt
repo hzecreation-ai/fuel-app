@@ -140,7 +140,9 @@ class CyclingWithoutFtpLevelQaTest {
             event(9, "TrailRun", 60, "\"icu_intensity\": 76.0"),
             event(10, "VirtualRun", 60, "\"icu_intensity\": 64.0"),
             // Type inconnu : seuils de la course, sport à compléter.
-            event(11, "Swim", 60, "\"icu_intensity\": 76.0")
+            event(11, "NordicSki", 60, "\"icu_intensity\": 76.0"),
+            // Natation (084-h) : sans puissance, seuils de la course.
+            event(12, "Swim", 60, "\"icu_intensity\": 76.0")
         )
         val levels = workouts(events).associate { it.id to it.level }
         assertEquals(IntensityLevel.TEMPO, levels["1"])
@@ -154,5 +156,6 @@ class CyclingWithoutFtpLevelQaTest {
         assertEquals(IntensityLevel.EASY, levels["9"])
         assertEquals(IntensityLevel.VERY_EASY, levels["10"])
         assertEquals(IntensityLevel.EASY, levels["11"])
+        assertEquals(IntensityLevel.EASY, levels["12"])
     }
 }

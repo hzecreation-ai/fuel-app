@@ -1,5 +1,6 @@
 package app.fuel.feature.session
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,6 +42,8 @@ import app.fuel.ui.components.SegmentPosition
 import app.fuel.ui.components.SegmentedBlock
 import app.fuel.ui.components.SegmentedGroup
 import app.fuel.ui.components.SegmentedItem
+import app.fuel.ui.labelRes
+import app.fuel.ui.markRes
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.LocalFuelPalette
 
@@ -87,12 +90,6 @@ internal enum class WaterSummary {
     }
 }
 
-@StringRes
-internal fun WaterVenue.labelRes(): Int = when (this) {
-    WaterVenue.POOL -> R.string.water_venue_pool
-    WaterVenue.OPEN_WATER -> R.string.water_venue_open_water
-}
-
 /**
  * « Lieu » (choix des variantes du sport, piscine par défaut) puis, là où le lieu le permet, la ligne « Ravitaillement
  * prévu » (ligne entière cliquable, interrupteur à droite) et son aide.
@@ -103,7 +100,7 @@ internal fun WaterVenueSection(form: SessionForm, enabled: Boolean, onEdit: ((Se
     SectionHeader(stringResource(R.string.session_water_venue))
     ChoiceGroup(
         options = WaterVenue.entries.filter { it in form.sport.waterVenues }.map {
-            ChoiceOption(it, stringResource(it.labelRes()), enabled = enabled)
+            ChoiceOption(it, stringResource(it.labelRes()), enabled = enabled, mark = it.markRes())
         },
         selected = venue,
         onSelect = { choice -> onEdit { it.withWaterVenue(choice) } }

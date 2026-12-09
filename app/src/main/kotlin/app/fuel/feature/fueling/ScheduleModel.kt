@@ -302,15 +302,12 @@ object ScheduleMapping {
         return (max downTo min).firstOrNull { d -> minutes.count { it % d == 0 } * 2 > minutes.size }
     }
 
-    /** Prise de glucides dans les minutes interdites (RAV-4 CA2) : signalée sur sa ligne. */
-    fun inNoCarbWindow(intake: ScheduledIntake, schedule: IntakeSchedule): Boolean {
-        val p = schedule.parameters
-        return intake.carbsGrams > 0.0 &&
-            (
-                intake.atMinutes < p.noCarbFirstMinutes - EPSILON ||
-                    intake.atMinutes > schedule.durationMinutes - p.noCarbLastMinutes + EPSILON
-                )
-    }
+    /**
+     * Prise hors de la fenêtre (RAV-4 CA2) : signalée sur sa ligne. Règle du moteur
+     * ([IntakeSchedule.outsideIntakeWindow] : prise de glucides, ou toute prise pour un sport à arrêts, ticket 084-j).
+     */
+    fun inNoCarbWindow(intake: ScheduledIntake, schedule: IntakeSchedule): Boolean =
+        schedule.outsideIntakeWindow(intake)
 }
 
 /** Formats et saisie des heures de l'échéancier. */

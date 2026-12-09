@@ -18,7 +18,7 @@ Natation = un sport du catalogue avec deux variantes : **piscine** et **eau libr
 
 **Catalogue et modèle**
 - [ ] CA1. Le catalogue (083, ADR 010) accepte un sport **sans contenant** : la natation piscine n'a aucun contenant ; l'eau libre a seulement « gel dans la combinaison » et « ravitaillement accompagnateur ». Ni bidon ni flasque.
-- [ ] CA2. La natation apparaît dans l'onboarding, le profil, le formulaire de séance, l'historique et l'import Intervals.icu, avec un libellé et une icône originale (pas de copie de Bike Fuel).
+- [x] CA2. La natation apparaît dans l'onboarding, le profil, le formulaire de séance, l'historique et l'import Intervals.icu, avec un libellé et une icône originale (pas de copie de Bike Fuel). *(Atteint au 084-j, 09/12/2026 : `SportUi.offered` supprimé, icône `ic_sport_swimming`.)*
 
 **Piscine**
 - [ ] CA3. Séance piscine de 60 min : l'échéancier pendant est **vide** (0 g de glucides, 0 mL d'eau, 0 mg de sodium, aucune prise). Les conseils « avant » (repas ou collation riche en glucides 2 à 3 h avant ; un grand verre d'eau au moins 2 h avant) et « après » (boire selon la soif ; repas habituel) sont affichés.
@@ -46,7 +46,7 @@ Natation = un sport du catalogue avec deux variantes : **piscine** et **eau libr
 **Sources et santé**
 - [ ] CA18. Toutes les valeurs ci-dessus sont reportées dans `engine/SOURCES.md` par le développeur, avec le statut indiqué dans « Sources vérifiées » (source publiée ou [CHOIX PROJET]).
 - [ ] CA19. Les tests du moteur couvrent CA3 à CA9 et CA11 à CA13 (cas limites : 1 h 30 pile, 2 h 30 pile, eau < 18 °C, eau > 28 °C, combinaison).
-- [ ] CA20. Relecture par un diététicien du sport recommandée avant publication (Q12/R5), en particulier la table de sudation et le plafond de 400 mL/h. *(Ajout PO 08/12 : et les seuils de l'avertissement « eau chaude » de CA21.)*
+- [ ] CA20. Relecture par un diététicien du sport recommandée avant publication (Q12/R5), en particulier la table de sudation et le plafond de 400 mL/h. *(Ajout PO 08/12 : et les seuils de l'avertissement « eau chaude » de CA21.)* *(Ajout PO 09/12, relecture du 084-g : et le seuil « 60 g de glucides ou 300 mL par prise » de l'avertissement « grosse prise » s'il est retenu, et les bornes de l'intervalle des arrêts, 20 à 45 min.)* *(Ajout du 119, 09/12 : plafond par arrêt retenu, 60 g de glucides et 300 mL d'eau [P], et seuil d'alerte de l'échéancier à + 10 % (66 g / 330 mL).)*
 - [ ] CA21 *(ajout, décision PO 08/12, Q11)*. Avertissement « eau chaude », distinct de celui de l'air, quand l'eau est au-delà de 28 °C, ou quand la combinaison est portée dans une eau au-delà de 24 °C ; son texte ne laisse pas entendre que boire protège de la chaleur.
 - [ ] CA22 *(ajout, décision PO 08/12, Q13)*. Pas de règle de composition propre à l'eau libre ; l'écran du plan d'eau libre affiche l'aide « Au ravitaillement, privilégie une boisson glucidique et des gels ; évite ce qui se mâche. »
 

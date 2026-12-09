@@ -331,6 +331,22 @@ Valeurs de la fiche 084 (section « Sources vérifiées », qui prime sur l'étu
   (2014), « Nutrition considerations for open-water swimming », *IJSNEM* ; World Triathlon et World Aquatics (repères
   des seuils « eau chaude »).
 
+### Plafond par prise de la natation (ticket 119, moteur v9, `SportRules.maxCarbsPerIntakeGrams` / `maxWaterPerIntakeMl`)
+Recette PO du 084-j (« grosse prise d'un coup »), avis du PO et décision du porteur du 09/12/2026 (fiche 119). En eau
+libre, chaque prise s'avale d'un coup, à l'arrêt, en faisant du surplace.
+
+| Valeur (champ) | Valeur | Statut | Source |
+|---|---|---|---|
+| Glucides au plus par arrêt (`maxCarbsPerIntakeGrams`) | 60 g | [CHOIX PROJET] [INCERTAIN] (prudence digestive, prises d'un coup) | repères publiés exprimés **par heure**, pour un apport réparti : 30–60 g/h de 1 h à 2 h 30, ~90 g/h au-delà en multitransporteurs (Jeukendrup 2014 ; Thomas, Erdman, Burke 2016) |
+| Eau au plus par arrêt (`maxWaterPerIntakeMl`) | 300 mL | [CHOIX PROJET] [INCERTAIN] (prudence hyponatrémie, on avale aussi de l'eau) | Hew-Butler et al. 2015 (boire selon la soif, un déficit modéré est préféré à un excès) |
+| Cible pendant ramenée à « au plus par arrêt × arrêts ÷ durée » ; arrêts = créneaux de la fenêtre (45 min → fin − 15 min) à l'intervalle **du sport** (30 min) | — | [CHOIX PROJET] (D1 de la fiche 119) | — |
+| Seuil d'alerte de l'échéancier (`ScheduleParameters.largeIntakeCarbsGrams` / `largeIntakeWaterMl`, `LARGE_INTAKE`) = plafond × (1 + tolérance des jauges) | 66 g / 330 mL (+ 10 %) | [CHOIX PROJET] (évite les fausses alertes dues aux produits entiers ; PO, Q3) | — |
+
+- Effet assumé : 1 h 31 à 1 h 44, un seul arrêt (60 g et 300 mL au plus, plus la collation avant) ; au-delà de 2 h 30,
+  le plafond « intestin entraîné » de 90 g/h est souvent rattrapé par les arrêts (3 h : 4 arrêts, 80 g/h au plus).
+- **Relecture par un diététicien du sport avant toute publication** (fiche 084, CA20) : 60 g et 300 mL par arrêt et le
+  seuil d'alerte à + 10 % sont des choix du projet ; une version 10 du moteur si ces valeurs changent.
+
 ## Composition du ravito (RAV-2, ticket 006) — à valider (D1)
 
 ### Transporteurs multiples (glucose > 60 g/h ⇒ fructose)

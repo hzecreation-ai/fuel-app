@@ -4,6 +4,9 @@ import androidx.compose.runtime.Immutable
 import app.fuel.data.db.entity.ScheduledIntakeEntity
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.IntakeStatus
+import app.fuel.domain.CompanionPlanModel
+import app.fuel.domain.CompanionStop
+import app.fuel.domain.StopState
 import app.fuel.reminders.ReminderPlan
 import kotlin.math.floor
 

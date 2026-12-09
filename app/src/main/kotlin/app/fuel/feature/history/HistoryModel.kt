@@ -7,6 +7,8 @@ import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Symptom
+import app.fuel.domain.CompanionPlanModel
+import app.fuel.domain.CompanionStop
 import app.fuel.engine.Sport
 import app.fuel.engine.recovery.RecoveryAdvice
 import app.fuel.engine.schedule.HydrationTrack
@@ -80,7 +82,13 @@ data class SessionRecord(
     /** Conseils « Après » du moteur (BUG-208, maquette 084-a § 5) ; renseignés pour la fiche seulement. */
     val afterAdvice: List<AfterAdvice> = emptyList(),
     /** Récupération CAL-3 lue dans le calcul refait (« 24 à 30 g de glucides ») ; fiche seulement. */
-    val recovery: RecoveryAdvice? = null
+    val recovery: RecoveryAdvice? = null,
+    /**
+     * Arrêts du plan d'un sport sans rappel (ticket 084-j, note du 084-g) : contenu de chaque prise lu dans ses
+     * produits (« 125 mL de boisson + 1 gel »), dans l'ordre de [intakes] ; vide pour un sport dont les prises sont
+     * suivies.
+     */
+    val stops: List<CompanionStop> = emptyList()
 ) {
     val takenCount: Int get() = intakes.count { it.status == IntakeStatus.TAKEN }
 
@@ -197,7 +205,8 @@ object HistoryModel {
             sodium = nutrient({ it.sodiumMg }, track?.sodiumMg ?: 0.0, canBeByThirst = true),
             hasPlan = intakes.isNotEmpty() || track != null,
             drinkPlanned = track != null,
-            feedback = details.feedback
+            feedback = details.feedback,
+            stops = if (session.sport.remindersDuringEffort) emptyList() else CompanionPlanModel.stops(details)
         )
     }
 }

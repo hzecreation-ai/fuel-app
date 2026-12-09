@@ -25,6 +25,7 @@ import app.fuel.engine.session.SessionInput
 import app.fuel.engine.session.SessionIntensity
 import app.fuel.engine.session.SessionResult
 import app.fuel.engine.session.WaterConditions
+import app.fuel.engine.session.shownAssumptions
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
@@ -121,6 +122,13 @@ data class SessionCalculation(
 
     /** Hypothèses des deux calculs, sans doublon, dans l'ordre. */
     val assumptions: List<AssumptionCode> get() = (carbs.assumptions + hydration.assumptions).distinct()
+
+    /**
+     * Hypothèses à présenter (détail du calcul, historique) : triées par le moteur d'après la décision « prises
+     * pendant » (BUG-205 : sans prise, rien sur une cible pendant l'effort). [assumptions] garde la liste complète du
+     * calcul (corpus figé v8).
+     */
+    val shownAssumptions: List<AssumptionCode> get() = intakesDuring.shownAssumptions(assumptions)
 }
 
 /** Issue d'un calcul de séance. */

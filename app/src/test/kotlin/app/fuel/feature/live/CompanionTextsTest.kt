@@ -1,5 +1,7 @@
 package app.fuel.feature.live
 
+import app.fuel.domain.CompanionItem
+import app.fuel.domain.CompanionStop
 import app.fuel.feature.session.SessionFormat
 import org.junit.Assert.assertEquals
 import org.junit.Test

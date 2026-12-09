@@ -62,7 +62,7 @@ enum class Sport(
 
     /**
      * Natation (ticket 084, décisions D1 et D5) : piscine ou eau libre, intensité au ressenti seul, aucun contenant.
-     * Masquée dans l'appli jusqu'au ticket 084-j (`SportUi.offered`, décision D6).
+     * Masquée dans l'appli jusqu'au ticket 084-j (décision D6), proposée partout depuis.
      */
     SWIMMING(
         supportsPower = false,

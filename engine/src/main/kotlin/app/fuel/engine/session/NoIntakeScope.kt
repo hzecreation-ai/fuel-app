@@ -1,12 +1,14 @@
 package app.fuel.engine.session
 
+import app.fuel.engine.AssumptionCode
 import app.fuel.engine.StepId
 import app.fuel.engine.WarningCode
 
 /**
- * Classement des étapes et des avertissements d'une séance **sans prise pendant l'effort** (note technique (b) de la
- * fiche 084, décision de l'architecte du 08/12/2026, réalisée au 084-b). Les deux `when` ci-dessous sont exhaustifs,
- * sans `else` : un code ajouté au moteur ne compile pas tant qu'il n'est pas classé.
+ * Classement des étapes, des avertissements et des hypothèses d'une séance **sans prise pendant l'effort** (note
+ * technique (b) de la fiche 084, décision de l'architecte du 08/12/2026, réalisée au 084-b ; hypothèses : BUG-205).
+ * Les trois `when` ci-dessous sont exhaustifs, sans `else` : un code ajouté au moteur ne compile pas tant qu'il n'est
+ * pas classé.
  */
 internal enum class NoIntakeScope {
     /** Durée retenue, saisie ou estimée d'un parcours : gardée (glucides et eau). */
@@ -63,6 +65,9 @@ internal fun noIntakeScope(id: StepId): NoIntakeScope = when (id) {
     StepId.REPLACEMENT_FACTOR,
     StepId.RAW_TARGET_PER_HOUR,
     StepId.SOFT_CAP,
+    StepId.INTAKE_STOPS,
+    StepId.MAX_CARBS_PER_INTAKE,
+    StepId.CARBS_INTAKE_CAP_PER_HOUR,
     StepId.TARGET_PER_HOUR,
     StepId.TOTAL,
     StepId.MATRIX_TARGET_PER_HOUR,
@@ -70,6 +75,8 @@ internal fun noIntakeScope(id: StepId): NoIntakeScope = when (id) {
     StepId.WATER_NEEDED_PER_HOUR,
     StepId.WATER_FLOOR,
     StepId.WATER_CEILING,
+    StepId.MAX_WATER_PER_INTAKE,
+    StepId.WATER_INTAKE_CAP_PER_HOUR,
     StepId.WATER_TARGET_PER_HOUR,
     StepId.WATER_TOTAL,
     StepId.SWEAT_SODIUM_CONCENTRATION,
@@ -104,6 +111,8 @@ internal fun noIntakeScope(code: WarningCode): NoIntakeScope = when (code) {
     WarningCode.WATER_LIMITED_BY_SWEAT_LOSS,
     WarningCode.SODIUM_CAPPED_AT_MAX,
     WarningCode.SODIUM_RAISED_TO_MIN,
+    WarningCode.CARBS_LIMITED_BY_INTAKE_SIZE,
+    WarningCode.WATER_LIMITED_BY_INTAKE_SIZE,
     WarningCode.PLANNED_WATER_ABOVE_RECOMMENDED_CEILING,
     WarningCode.PLANNED_WATER_ABOVE_SWEAT_LOSS,
     WarningCode.PLANNED_WATER_ABOVE_MAX,
@@ -115,5 +124,53 @@ internal fun noIntakeScope(code: WarningCode): NoIntakeScope = when (code) {
     WarningCode.DRINK_CARB_CONCENTRATION_HIGH,
     WarningCode.DRINK_SODIUM_CONCENTRATION_HIGH,
     WarningCode.ITEMS_NOT_SCHEDULED,
-    WarningCode.INTAKE_IN_NO_CARB_WINDOW -> NoIntakeScope.DURING_TARGET
+    WarningCode.INTAKE_IN_NO_CARB_WINDOW,
+    WarningCode.LARGE_INTAKE -> NoIntakeScope.DURING_TARGET
 }
+
+/**
+ * Classement d'une hypothèse (BUG-205). Celles qui décrivent la cible pendant l'effort (méthode des glucides, dépense,
+ * travail prévu, salinité de la sueur — elle ne sert qu'au sodium —, composition) sont [NoIntakeScope.DURING_TARGET] ;
+ * celles de la durée, de l'estimation de la perte et du poids (perte sudorale à terre, perte de poids attendue) sont
+ * gardées. Le texte du poids dans l'eau a une variante « sans prise », choisie par l'appli d'après la décision « prises
+ * pendant » (même code).
+ */
+internal fun noIntakeScope(code: AssumptionCode): NoIntakeScope = when (code) {
+    AssumptionCode.DURATION_ESTIMATED_FROM_COURSE,
+    AssumptionCode.DEFAULT_EFFORT_SPEED,
+    AssumptionCode.ENTERED_DURATION_TAKES_PRECEDENCE -> NoIntakeScope.DURATION
+
+    AssumptionCode.HYDRATION_ESTIMATE,
+    AssumptionCode.DEFAULT_TEMPERATURE,
+    AssumptionCode.DEFAULT_HUMIDITY,
+    AssumptionCode.DEFAULT_SWEAT_PROFILE,
+    AssumptionCode.DEFAULT_WATER_TEMPERATURE,
+    AssumptionCode.REFERENCE_BODY_MASS,
+    AssumptionCode.BODY_MASS_USED -> NoIntakeScope.SWEAT_LOSS
+
+    AssumptionCode.BODY_MASS_USED_IN_WATER -> NoIntakeScope.EXPECTED_LOSS
+
+    AssumptionCode.DEFAULT_VARIABILITY_INDEX,
+    AssumptionCode.MECHANICAL_WORK_AS_KCAL,
+    AssumptionCode.PLANNED_WORK_USED,
+    AssumptionCode.PERCEIVED_EFFORT_ESTIMATE,
+    AssumptionCode.DEFAULT_SWEAT_SALTINESS,
+    AssumptionCode.CARB_TYPE_UNKNOWN -> NoIntakeScope.DURING_TARGET
+}
+
+/**
+ * Hypothèses à présenter pour cette décision « prises pendant » (BUG-205) : toutes si les prises sont permises ; sans
+ * prise, celles qui décrivent une cible pendant l'effort ([noIntakeScope]) sont retirées. Ordre gardé, sans doublon.
+ *
+ * Le résultat du calcul ([SessionCarbs.assumptions], `HydrationResult.assumptions`) garde la liste complète, figée par
+ * le corpus `golden/engine-v8` : ce tri ne change aucune sortie du moteur, donc ni `ENGINE_VERSION` ni corpus. L'appli
+ * lit les hypothèses à montrer par cette fonction, jamais par une règle à elle.
+ */
+fun IntakesDuringEffort.shownAssumptions(assumptions: List<AssumptionCode>): List<AssumptionCode> = when (this) {
+    IntakesDuringEffort.Allowed -> assumptions.distinct()
+    is IntakesDuringEffort.None -> assumptions.filter { noIntakeScope(it) != NoIntakeScope.DURING_TARGET }.distinct()
+}
+
+/** Hypothèses de la séance à présenter : glucides puis eau et sodium, triées par [IntakesDuringEffort.shownAssumptions]. */
+val SessionResult.shownAssumptions: List<AssumptionCode>
+    get() = intakesDuring.shownAssumptions(carbs.assumptions + hydration.assumptions)

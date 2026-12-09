@@ -15,8 +15,8 @@ class SportUiTest {
                 Triple(R.string.sport_cycling, R.drawable.ic_sport_cycling, HeadlineVerb.RIDE),
                 Triple(R.string.sport_running, R.drawable.ic_sport_running, HeadlineVerb.RUN),
                 Triple(R.string.sport_trail, R.drawable.ic_sport_trail, HeadlineVerb.TRAIL),
-                // Natation (ticket 084-c) : icône provisoire, verbe « tu nages ».
-                Triple(R.string.sport_swimming, R.drawable.ic_sport_other, HeadlineVerb.SWIM)
+                // Natation : icône originale du projet (ticket 084-j, maquette 084-a § 6), verbe « tu nages ».
+                Triple(R.string.sport_swimming, R.drawable.ic_sport_swimming, HeadlineVerb.SWIM)
             ),
             Sport.entries.map { Triple(it.labelRes(), it.iconRes(), HeadlineVerb.of(it)) }
         )
@@ -54,11 +54,10 @@ class SportUiTest {
         )
     }
 
-    /** Ticket 084-c (CA9, D6) : la natation est au catalogue mais aucune liste de choix ne la propose. */
+    /** Ticket 084-j (CA1, CA2) : fin du masquage D6, les listes de choix proposent tout le catalogue, dans son ordre. */
     @Test
-    fun `sports offered by the choice lists are the catalogue without the hidden sports, in order`() {
-        assertEquals(listOf(Sport.CYCLING, Sport.RUNNING, Sport.TRAIL), SPORTS)
-        assertEquals(SPORTS, OFFERED_SPORTS)
-        assertEquals(listOf(Sport.SWIMMING), Sport.entries.filter { !it.ui.offered })
+    fun `sports offered by the choice lists are the whole catalogue, in order`() {
+        assertEquals(listOf(Sport.CYCLING, Sport.RUNNING, Sport.TRAIL, Sport.SWIMMING), SPORTS)
+        assertEquals(Sport.entries, SPORTS)
     }
 }

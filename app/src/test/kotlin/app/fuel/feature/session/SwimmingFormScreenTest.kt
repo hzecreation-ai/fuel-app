@@ -38,8 +38,8 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
- * Ticket 084-e (CA1, CA2, CA3, CA6) : écran de saisie d'une séance de natation, ouvert avec le sport fixé (la natation
- * reste masquée des listes, D6). La saisie est tenue par le test (comme le ViewModel) pour suivre les appuis.
+ * Ticket 084-e (CA1, CA2, CA3, CA6) : écran de saisie d'une séance de natation, ouvert avec le sport fixé (au 084-e, la
+ * natation était masquée des listes, D6 ; visible depuis le 084-j). La saisie est tenue par le test (comme le ViewModel) pour suivre les appuis.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -119,9 +119,11 @@ class SwimmingFormScreenTest {
     }
 
     @Test
-    fun `the sport set by the caller is shown selected (D6 - hidden from the offered list)`() {
+    fun `the sport set by the caller is shown selected among the four sports (ticket 084-j)`() {
         show()
         node(R.string.sport_swimming).assertIsSelected()
+        listOf(R.string.sport_cycling, R.string.sport_running, R.string.sport_trail)
+            .forEach { node(it).assertIsNotSelected() }
     }
 
     @Test

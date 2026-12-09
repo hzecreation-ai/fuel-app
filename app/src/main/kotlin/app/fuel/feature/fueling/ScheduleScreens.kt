@@ -46,6 +46,7 @@ import app.fuel.data.model.UserProfile
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.ScheduleParameters
 import app.fuel.engine.Sport
+import app.fuel.engine.WarningCode
 import app.fuel.engine.schedule.HydrationTrack
 import app.fuel.engine.schedule.IntakeLabeler
 import app.fuel.engine.schedule.IntakeSchedule
@@ -650,7 +651,20 @@ private fun Problems(state: ScheduleUiState) {
     if (state.errors.isEmpty() && warnings.isEmpty() && unplaced.isEmpty()) return
     val lines = buildList {
         state.errors.forEach { add("• " + it.text(resources, state.parameters, state.scheduleParameters)) }
-        warnings.forEach { add("• " + it.text(resources, state.parameters)) }
+        warnings.forEach { warning ->
+            val text = schedule?.let { current ->
+                // Ticket 119 : grosse prise (T5b) et aucun arrêt à cet intervalle (T6), lus dans l'échéancier.
+                when (warning) {
+                    WarningCode.LARGE_INTAKE -> current.largeIntakeWarningText(resources, state.largeIntakeByHand)
+
+                    WarningCode.ITEMS_NOT_SCHEDULED ->
+                        state.sportInterval?.let { current.noStopsText(resources, it.toDouble()) }
+
+                    else -> null
+                } ?: warning.scheduleWarningText(resources, current.parameters, state.parameters)
+            } ?: warning.text(resources, state.parameters)
+            add("• " + text)
+        }
         if (unplaced.isNotEmpty() && schedule != null) {
             val label = IntakeLabeler(schedule.parameters.maxLabelLength).label(unplaced, schedule.names)
             add(stringResource(R.string.schedule_unplaced_title) + " : " + label)
@@ -738,10 +752,12 @@ private fun IntakeRow(
         SessionFormat.number(intake.sodiumMg)
     )
     val forbidden = ScheduleMapping.inNoCarbWindow(intake, schedule)
-    val forbiddenText = stringResource(R.string.schedule_intake_no_carb_window)
+    val forbiddenText = schedule.parameters.outsideWindowLineText(LocalResources.current)
+    // Ticket 119 (T5a) : repère « grosse prise d'un coup ».
+    val largeText = schedule.largeIntakeLineText(LocalResources.current, intake)
     val description =
         stringResource(R.string.schedule_intake_description, intake.index, relative, clock, intake.label, values) +
-            if (forbidden) " $forbiddenText" else ""
+            (if (forbidden) " $forbiddenText" else "") + largeText?.let { " $it" }.orEmpty()
     val icons = intake.portions.mapNotNull { products[it.item.id] }.distinct().take(MAX_INTAKE_ICONS)
     SegmentedItem(
         title = intake.label,
@@ -758,7 +774,7 @@ private fun IntakeRow(
                 )
             }
         },
-        trailing = if (icons.isEmpty() && !forbidden && !editable) {
+        trailing = if (icons.isEmpty() && !forbidden && largeText == null && !editable) {
             null
         } else {
             {
@@ -772,6 +788,7 @@ private fun IntakeRow(
                     if (forbidden) {
                         Text(forbiddenText, style = MaterialTheme.typography.bodySmall, color = palette.error)
                     }
+                    largeText?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = palette.error) }
                     if (editable) {
                         val moveFor = stringResource(R.string.schedule_move_for, relative, intake.label)
                         val removeFor = stringResource(R.string.schedule_remove_for, relative, intake.label)

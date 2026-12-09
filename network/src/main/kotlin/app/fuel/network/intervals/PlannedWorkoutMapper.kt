@@ -2,6 +2,7 @@ package app.fuel.network.intervals
 
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
+import app.fuel.engine.WaterVenue
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -54,6 +55,9 @@ enum class MissingField { SPORT, DURATION, INTENSITY }
  * @property steps étapes structurées, répétitions gardées (ticket 082, détail) ; vide sans étapes.
  * @property blocksPowerFraction vélo : puissance moyenne déduite des blocs, en fraction de la FTP (ticket 096,
  * [WorkoutAveragePower]) ; `null` si les blocs ne permettent pas une déduction fiable. [plannedWorkJoules] prime.
+ * @property waterVenue sport d'eau : variante lue sur le type (`Swim` piscine, `OpenWaterSwim` eau libre, ticket
+ * 084-h, [IntervalsSportTypes.waterVenueOf]) ; `null` à terre ou pour un type inconnu. Aucun ravitaillement n'est
+ * déduit d'Intervals.icu (aucun champ prévu) : le pré-remplissage le laisse à faux.
  */
 data class PlannedWorkout(
     val id: String,
@@ -75,7 +79,8 @@ data class PlannedWorkout(
     val startTimeDefaulted: Boolean = false,
     val description: String? = null,
     val steps: List<WorkoutStep> = emptyList(),
-    val blocksPowerFraction: Double? = null
+    val blocksPowerFraction: Double? = null,
+    val waterVenue: WaterVenue? = null
 )
 
 /** Correspondance `Event` → [PlannedWorkout] (table de l'ADR 004 ; sports : [IntervalsSportTypes]). Pure, testée. */
@@ -138,6 +143,10 @@ object PlannedWorkoutMapper {
 
     internal fun map(event: EventDto): PlannedWorkout {
         val sport = IntervalsSportTypes.sportOf(event.type)
+        // Variante d'eau du même type (084-h), gardée seulement si le sport reconnu la propose.
+        val waterVenue = IntervalsSportTypes.waterVenueOf(event.type)?.takeIf {
+            sport?.waterVenues?.contains(it) == true
+        }
         val durationMinutes = event.movingTime?.takeIf {
             it > 0 && it.isFinite()
         }?.let { (it / 60.0).roundToInt() }?.takeIf {
@@ -169,7 +178,10 @@ object PlannedWorkoutMapper {
             durationMinutes = durationMinutes,
             intensityFactor = intensity?.takeIf { sport?.supportsPower == true },
             level = intensity?.let { levelOf(it, sport) },
-            ftpWatts = event.icuFtp?.takeIf { it.isFinite() }?.roundToInt()?.takeIf { it in 50..600 },
+            // Sport d'eau (084-h) : aucune FTP reprise, même si l'événement en porte une.
+            ftpWatts = event.icuFtp?.takeIf { it.isFinite() && waterVenue == null }?.roundToInt()?.takeIf {
+                it in 50..600
+            },
             plannedWorkJoules = event.joules?.takeIf { it > 0 && it.isFinite() && sport?.supportsPower == true },
             distanceKm = event.distance?.takeIf { it > 0 && sport?.supportsPower != true }?.let { it / 1000.0 },
             trainingLoad = event.icuTrainingLoad?.takeIf { it.isFinite() }?.roundToInt(),
@@ -184,7 +196,8 @@ object PlannedWorkoutMapper {
             steps = WorkoutSteps.steps(event.workoutDoc, ftpWatts = event.icuFtp?.takeIf { it.isFinite() && it > 0 }),
             blocksPowerFraction = intensity?.takeIf { sport?.supportsPower == true }?.let {
                 WorkoutAveragePower.fraction(event.workoutDoc, event.icuFtp, event.movingTime, it)
-            }
+            },
+            waterVenue = waterVenue
         )
     }
 

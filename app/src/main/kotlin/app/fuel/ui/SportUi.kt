@@ -6,6 +6,7 @@ import androidx.annotation.StringRes
 import app.fuel.R
 import app.fuel.engine.DrinkContainer
 import app.fuel.engine.Sport
+import app.fuel.engine.WaterVenue
 
 /**
  * Ce que l'interface montre d'un sport (ticket 083) : le **seul** endroit qui associe un sport du catalogue
@@ -18,12 +19,7 @@ data class SportUi(
     /** Verbe du titre de l'accueil (ticket 063, D3) : « tu roules », « tu cours », « tu cours … en trail ». */
     val headlineVerb: HeadlineVerb,
     /** Mots du contenant de boisson ([Sport.container]) ; `null` pour un sport sans contenant (natation, ticket 084-c). */
-    val container: ContainerUi?,
-    /**
-     * Sport proposé dans les listes de choix (onboarding, profil, formulaire, filtre de l'historique). Champ
-     * **provisoire** du ticket 084-c (D6) : la natation est au catalogue mais masquée jusqu'au ticket 084-j.
-     */
-    val offered: Boolean = true
+    val container: ContainerUi?
 )
 
 /**
@@ -74,14 +70,9 @@ val Sport.ui: SportUi
 
         Sport.TRAIL -> SportUi(R.string.sport_trail, R.drawable.ic_sport_trail, HeadlineVerb.TRAIL, container?.ui)
 
-        // Masquée (084-c, D6) ; icône provisoire, l'icône originale arrive au 084-j (maquette 084-a).
-        Sport.SWIMMING -> SportUi(
-            R.string.sport_swimming,
-            R.drawable.ic_sport_other,
-            HeadlineVerb.SWIM,
-            container?.ui,
-            offered = false
-        )
+        // Icône originale du projet (maquette 084-a § 6, ticket 084-j).
+        Sport.SWIMMING ->
+            SportUi(R.string.sport_swimming, R.drawable.ic_sport_swimming, HeadlineVerb.SWIM, container?.ui)
     }
 
 @StringRes
@@ -91,8 +82,16 @@ fun Sport.labelRes(): Int = ui.label
 @DrawableRes
 fun Sport?.iconRes(): Int = this?.ui?.icon ?: R.drawable.ic_sport_other
 
-/**
- * Sports proposés dans les listes de choix (onboarding, profil, formulaire, filtre de l'historique), dans l'ordre du
- * catalogue : ceux dont [SportUi.offered] est vrai (la natation est masquée, ticket 084-c, D6).
- */
-val OFFERED_SPORTS: List<Sport> = Sport.entries.filter { it.ui.offered }
+/** Libellé d'une variante d'eau (« Piscine », « Eau libre » ; ticket 084-e). */
+@StringRes
+fun WaterVenue.labelRes(): Int = when (this) {
+    WaterVenue.POOL -> R.string.water_venue_pool
+    WaterVenue.OPEN_WATER -> R.string.water_venue_open_water
+}
+
+/** Marque du lieu (bassin, bouée ; maquette 084-a § 1), décorative : toujours suivie du mot ([labelRes]). */
+@DrawableRes
+fun WaterVenue.markRes(): Int = when (this) {
+    WaterVenue.POOL -> R.drawable.ic_venue_pool
+    WaterVenue.OPEN_WATER -> R.drawable.ic_venue_open_water
+}

@@ -159,8 +159,12 @@ class MethodSwimmingTest {
             "Avant une séance de 1 h 15 ou plus : une collation de 30 à 60 g de glucides dans les " +
                 "60 min avant.",
             "Après : 24 à 30 g de glucides dans les 15 min qui suivent.",
-            "Choix de l'appli : le seuil de 1 h 30, le plafond de 60 g/h, la durée à partir de laquelle " +
-                "« intestin entraîné » joue, le rythme de 30 min",
+            // Ticket 119 : le statut cite le plafond par arrêt [P], et T7 a son paragraphe.
+            "Choix de l'appli : le seuil de 1 h 30, le plafond de 60 g/h, celui de 60 g et 300 mL par arrêt, " +
+                "la durée à partir de laquelle « intestin entraîné » joue, le rythme de 30 min",
+            "Chaque arrêt se prend d'un coup, en faisant du surplace : au plus 60 g de glucides et 300 mL à " +
+                "boire par arrêt. Quand la séance compte peu d'arrêts, la cible est réduite pour respecter cette " +
+                "limite, même avec l'intestin entraîné.",
             "diététicien du sport",
             // Relecture du PO (09/12) : effet du tableau, table sans combinaison, intervalle, points qui changent.
             "qu'en course à pied et en trail (une séance facile reçoit donc peu), et plafonnés",
@@ -192,7 +196,9 @@ class MethodSwimmingTest {
                 intakeIntervalMinutes = 25.0,
                 maxWaterMlPerHour = 350.0,
                 escortWithoutFeedSupportAfterMinutes = 150.0,
-                beforeCarbSnack = it.beforeCarbSnack!!.copy(fromMinutes = 90.0, maxCarbGrams = 50.0)
+                beforeCarbSnack = it.beforeCarbSnack!!.copy(fromMinutes = 90.0, maxCarbGrams = 50.0),
+                maxCarbsPerIntakeGrams = 45.0,
+                maxWaterPerIntakeMl = 250.0
             )
         }.let { p ->
             p.copy(
@@ -219,8 +225,9 @@ class MethodSwimmingTest {
             "Sans température saisie : 250 mL/h",
             "Au-delà de 29,5 °C",
             "Avant une séance de 1 h 30 ou plus : une collation de 30 à 50 g",
-            "le seuil de 1 h 40, le plafond de 50 g/h, la durée à partir de laquelle " +
-                "« intestin entraîné » joue, le rythme de 25 min"
+            "le seuil de 1 h 40, le plafond de 50 g/h, celui de 45 g et 250 mL par arrêt, la durée à partir de " +
+                "laquelle « intestin entraîné » joue, le rythme de 25 min",
+            "au plus 45 g de glucides et 250 mL à boire par arrêt"
         ).forEach { assertTrue("absent : $it\n$text", text.contains(it)) }
         assertFalse(text.contains("60 g/h"))
         assertFalse(text.contains("400 mL/h"))
@@ -236,7 +243,9 @@ class MethodSwimmingTest {
                 beforeMealAndWaterFromMinutes = 60.0,
                 beforeCarbSnack = null,
                 afterThirstAndMealFromMinutes = null,
-                continuousHydration = true
+                continuousHydration = true,
+                maxCarbsPerIntakeGrams = null,
+                maxWaterPerIntakeMl = null
             )
         }
         val text = page(bare)
@@ -248,6 +257,9 @@ class MethodSwimmingTest {
         val before = resources.getString(R.string.engine_advice_before_carb_meal)
         assertTrue(text.contains("$before Seulement pour une séance de 1 h ou plus."))
         assertFalse(text.contains(resources.getString(R.string.engine_advice_after_usual_meal)))
+        // Ticket 119 : sans plafond par arrêt, ni T7 ni sa mention dans le statut.
+        assertFalse(text.contains("par arrêt"))
+        assertTrue(text.contains("le plafond de 60 g/h, la durée à partir de laquelle"))
     }
 
     @Test
@@ -296,7 +308,8 @@ class MethodSwimmingTest {
             R.string.method_swimming_sweat_wetsuit, R.string.method_swimming_warm,
             R.string.method_swimming_advice_intro, R.string.method_swimming_advice_from,
             R.string.method_swimming_advice_snack, R.string.method_swimming_advice_recovery,
-            R.string.method_swimming_status
+            R.string.method_swimming_status, R.string.method_swimming_status_without_intake_cap,
+            R.string.method_swimming_per_intake
         )
         // Seules dates tolérées : les années des publications citées.
         val years = Regex("""\b(19|20)\d\d\b""")
@@ -317,19 +330,19 @@ class MethodSwimmingTest {
     // --- Écran ----------------------------------------------------------------------------------------------------
 
     @Test
-    fun `the swimming section stays hidden while swimming is not offered (D6)`() {
+    fun `the swimming section is always shown, swimming being visible (ticket 084-j, end of D6)`() {
         composeRule.setContent { FuelTheme { MethodScreen(onBack = {}) } }
-        composeRule.onNodeWithText(resources.getString(R.string.method_version_title)).performScrollTo()
-        composeRule.onNodeWithText(resources.getString(R.string.method_swimming_title)).assertDoesNotExist()
-        composeRule.onNodeWithText(resources.getString(R.string.method_swimming_pool)).assertDoesNotExist()
+        composeRule.onNodeWithText(resources.getString(R.string.method_swimming_title)).performScrollTo()
+        composeRule.onNodeWithText(resources.getString(R.string.method_swimming_pool)).performScrollTo()
         resources.getStringArray(R.array.method_swimming_sources).forEach {
-            composeRule.onNodeWithText("• $it").assertDoesNotExist()
+            composeRule.onNodeWithText("• $it").performScrollTo()
         }
+        composeRule.onNodeWithText(resources.getString(R.string.method_version_title)).performScrollTo()
     }
 
     @Test
     fun `the swimming section shows every block and its sources`() {
-        composeRule.setContent { FuelTheme { MethodScreen(onBack = {}, showSwimming = true) } }
+        composeRule.setContent { FuelTheme { MethodScreen(onBack = {}) } }
         composeRule.onNodeWithText(resources.getString(R.string.method_swimming_title)).performScrollTo()
         blocks().forEach { block ->
             val shown = if (block is MethodBlock.Bullet) "• ${block.text}" else block.text
@@ -348,7 +361,7 @@ class MethodSwimmingTest {
         composeRule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
-                FuelTheme { MethodScreen(onBack = {}, showSwimming = true) }
+                FuelTheme { MethodScreen(onBack = {}) }
             }
         }
         composeRule.onNodeWithText(blocks().last().text).performScrollTo()

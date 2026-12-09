@@ -35,7 +35,8 @@ class ResultWaterStopsTest {
     @Test
     fun `open water 3 h with feed support - 4 stops every 30 min from 1 h to 2 h 30, none in the last 15 min`() {
         val stops = ResultScreenModel.waterStops(calculation(swim(WaterVenue.OPEN_WATER, 180.0, feed = true)))!!
-        assertEquals(WaterStops(30, 4, 60.0, 150.0, 15), stops)
+        // Ticket 119 : plus le plafond par arrêt des règles de la natation (60 g, 300 mL).
+        assertEquals(WaterStops(30, 4, 60.0, 150.0, 15, 60.0, 300.0), stops)
     }
 
     @Test

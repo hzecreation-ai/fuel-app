@@ -64,8 +64,8 @@ import org.robolectric.annotation.Config
 
 /**
  * Ticket 084-e (CA4, CA5, CA7) : séance de natation dans le parcours de saisie (ViewModel), modification (023),
- * replanification (053) et pré-calcul de l'accueil (025), sur une base Room en mémoire. La natation reste masquée des
- * listes (D6) : le parcours est ouvert avec le sport fixé (pré-remplissage).
+ * replanification (053) et pré-calcul de l'accueil (025), sur une base Room en mémoire. Le parcours est ouvert avec le
+ * sport fixé (pré-remplissage ; au 084-e, la natation était masquée des listes, D6, visible depuis le 084-j).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])

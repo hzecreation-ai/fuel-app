@@ -50,6 +50,12 @@ abstract class GoldenCorpusChecks {
     protected abstract val unreachableSteps: Map<StepId, String>
 
     /**
+     * Jeu de paramètres des cas `DEFAULT` : le moteur actuel, sauf pour un corpus rejoué avec les paramètres de sa
+     * version (corpus v8 : `parameters-v8.json`, ticket 119).
+     */
+    protected open val defaultParameters: String = GoldenParameters.DEFAULT
+
+    /**
      * Partie `expected` telle que comparée : le fichier lui-même, sauf exception **nommée** d'un corpus (voir le
      * corpus v7). Par défaut, aucune.
      */
@@ -75,7 +81,8 @@ abstract class GoldenCorpusChecks {
             val frozenRequest = GoldenResources.rawRequest(raw)
             val request = GoldenDiff.diff(case.id, frozenRequest, GoldenResources.requestJson(case.request))
                 .map { it.replaceFirst(" : expected", " : request") }
-            case to request + GoldenDiff.diff(case.id, comparedExpected(line.expected), GoldenSnapshot.of(case))
+            val snapshot = GoldenSnapshot.of(case, defaultParameters)
+            case to request + GoldenDiff.diff(case.id, comparedExpected(line.expected), snapshot)
         }.filter { (_, differences) -> differences.isNotEmpty() }
         if (byCase.isNotEmpty()) {
             val families = byCase.groupingBy { (case, _) -> case.family }.eachCount()
@@ -105,7 +112,7 @@ abstract class GoldenCorpusChecks {
             GoldenDiff.diff(
                 line.case.id,
                 comparedExpected(line.expected),
-                GoldenSnapshot.of(line.case.copy(request = withCourse))
+                GoldenSnapshot.of(line.case.copy(request = withCourse), defaultParameters)
             )
         }
         if (differences.isNotEmpty()) {
@@ -266,7 +273,8 @@ abstract class GoldenCorpusChecks {
             WarningCode.DRINK_CARB_CONCENTRATION_HIGH to COMPOSITION,
             WarningCode.DRINK_SODIUM_CONCENTRATION_HIGH to COMPOSITION,
             WarningCode.ITEMS_NOT_SCHEDULED to SCHEDULE,
-            WarningCode.INTAKE_IN_NO_CARB_WINDOW to SCHEDULE
+            WarningCode.INTAKE_IN_NO_CARB_WINDOW to SCHEDULE,
+            WarningCode.LARGE_INTAKE to SCHEDULE
         )
 
         val UNREACHABLE_ASSUMPTIONS: Map<AssumptionCode, String> = mapOf(
@@ -274,5 +282,21 @@ abstract class GoldenCorpusChecks {
         )
 
         val UNREACHABLE_STEPS: Map<StepId, String> = emptyMap()
+
+        /** Plafond par prise de la natation (ticket 119) : absent des corpus v7 et v8, couvert par le corpus v9. */
+        private const val V9 = "plafond par prise (moteur v9, ticket 119) : couvert par le corpus v9"
+
+        val V9_ONLY_WARNINGS: Map<WarningCode, String> = mapOf(
+            WarningCode.CARBS_LIMITED_BY_INTAKE_SIZE to V9,
+            WarningCode.WATER_LIMITED_BY_INTAKE_SIZE to V9
+        )
+
+        val V9_ONLY_STEPS: Map<StepId, String> = mapOf(
+            StepId.INTAKE_STOPS to V9,
+            StepId.MAX_CARBS_PER_INTAKE to V9,
+            StepId.CARBS_INTAKE_CAP_PER_HOUR to V9,
+            StepId.MAX_WATER_PER_INTAKE to V9,
+            StepId.WATER_INTAKE_CAP_PER_HOUR to V9
+        )
     }
 }

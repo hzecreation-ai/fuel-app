@@ -8,6 +8,7 @@ import app.fuel.engine.ScheduleParameters
 import app.fuel.engine.WarningCode
 import app.fuel.engine.composition.FuelItem
 import app.fuel.engine.composition.PlanLine
+import app.fuel.engine.composition.StopLoads
 import kotlin.math.abs
 import kotlin.math.floor
 
@@ -43,7 +44,30 @@ data class IntakeSchedule(
     val names: Map<String, String>,
     val engineVersion: Int,
     val parameters: ScheduleParameters
-)
+) {
+    /**
+     * Prise hors de la fenêtre des prises (RAV-4 CA2) : dans les minutes interdites du début
+     * ([ScheduleParameters.noCarbFirstMinutes]) ou de la fin ([ScheduleParameters.noCarbLastMinutes]). Vaut pour une
+     * prise de glucides ; pour **toute** prise si [ScheduleParameters.windowsApplyToAllIntakes] (sport sans piste
+     * « boire en continu », natation : chaque prise est un arrêt ; relecture PO du 084-g, Q2, ticket 084-j). Règle
+     * unique de `INTAKE_IN_NO_CARB_WINDOW` et du repère de la ligne dans l'appli.
+     */
+    fun outsideIntakeWindow(intake: ScheduledIntake): Boolean =
+        IntakeScheduler.outsideIntakeWindow(parameters, intake, durationMinutes)
+
+    /**
+     * Grosse prise d'un coup (ticket 119, moteur v9) : glucides au-delà de [ScheduleParameters.largeIntakeCarbsGrams]
+     * **ou** eau au-delà de [ScheduleParameters.largeIntakeWaterMl] (seuils nuls : jamais ; vélo, course, trail). Règle
+     * unique de `LARGE_INTAKE` et du repère de la ligne dans l'appli.
+     */
+    fun largeIntake(intake: ScheduledIntake): Boolean = largeCarbsIntake(intake) || largeWaterIntake(intake)
+
+    /** Glucides de [intake] au-delà de [ScheduleParameters.largeIntakeCarbsGrams] (ticket 119 : variante du texte). */
+    fun largeCarbsIntake(intake: ScheduledIntake): Boolean = IntakeScheduler.largeCarbs(parameters, intake)
+
+    /** Eau de [intake] au-delà de [ScheduleParameters.largeIntakeWaterMl] (ticket 119 : variante du texte). */
+    fun largeWaterIntake(intake: ScheduledIntake): Boolean = IntakeScheduler.largeWater(parameters, intake)
+}
 
 /**
  * Échéancier des prises (RAV-4 CA1–CA3, RAP-2 CA2, architecture §6.5). Fonctions pures et déterministes.
@@ -59,8 +83,11 @@ data class IntakeSchedule(
  *
  * Éditions (RAV-4 CA3) : [move], [remove], [add] recalculent fusion, numéros, libellés, totaux et avertissements
  * avec les paramètres de l'échéancier édité (`schedule.parameters`) ; une prise de glucides déplacée à la main
- * dans les minutes interdites est acceptée mais signalée (`INTAKE_IN_NO_CARB_WINDOW`). Un produit ajouté à la main
- * est déduit de `unplaced` s'il y figurait.
+ * dans les minutes interdites est acceptée mais signalée (`INTAKE_IN_NO_CARB_WINDOW`) ; si `windowsApplyToAllIntakes`,
+ * toute prise déplacée hors de la fenêtre l'est aussi (ticket 084-j, [IntakeSchedule.outsideIntakeWindow]). Un produit
+ * ajouté à la main est déduit de `unplaced` s'il y figurait.
+ * Grosse prise d'un coup (ticket 119) : `LARGE_INTAKE` dès qu'une prise dépasse un seuil d'alerte des paramètres
+ * ([IntakeSchedule.largeIntake]), à la construction comme après chaque édition.
  *
  * Bornes (BUG-011) : quantité ≤ 1 000 unités par ligne, au plus 600 prises.
  */
@@ -126,8 +153,8 @@ class IntakeScheduler(private val parameters: ScheduleParameters = EngineParamet
             spread(item, quantity, if (item.carbsGrams > 0.0) carbSlots else otherSlots)
         }
         // 2. Solides glucidiques, unité par unité ; 3. pastilles (sodium sans glucides ni eau), unité par unité.
-        val solids = active.filter { !it.item.isDrink && it.item.carbsGrams > 0.0 }
-            .sortedWith(compareBy({ -it.item.carbsGrams }, { it.item.id }))
+        // Ordre et pose partagés avec la composition (BUG-209 : `StopLoads`), pour qu'elle prévoie les mêmes prises.
+        val solids = StopLoads.carbSolids(active)
         placeUnits(solids, carbSlots, portions, unplaced) { it.carbsGrams }
         val salts = active.filter { !it.item.isDrink && it.item.carbsGrams == 0.0 }
             .sortedWith(compareBy({ -it.item.sodiumMg }, { it.item.id }))
@@ -193,27 +220,8 @@ class IntakeScheduler(private val parameters: ScheduleParameters = EngineParamet
             unplaced += lines
             return
         }
-        // Unités entières, puis la fraction restante comme dernière « unité » (quantité ≤ 1 000 : BUG-011).
-        val units = lines.flatMap { (item, quantity) ->
-            val whole = floor(quantity + EPSILON).toInt()
-            val rest = quantity - whole
-            val partial = if (rest > EPSILON) listOf(PlanLine(item, rest)) else emptyList()
-            List(whole) { PlanLine(item, 1.0) } + partial
-        }
-        val loads = DoubleArray(slots.size)
-        val unitsPerItem = units.groupingBy { it.item.id }.eachCount()
-        val rank = mutableMapOf<String, Int>()
-        for (unit in units) {
-            // Répartition régulière visée, produit par produit : la j-ème de ses k unités vise le créneau
-            // ⌊(j + ½) × m / k⌋ ; on choisit, parmi les créneaux les moins chargés, le plus proche de cette position.
-            val j = rank.merge(unit.item.id, 1, Int::plus)!! - 1
-            val ideal = floor((j + 0.5) * slots.size / unitsPerItem.getValue(unit.item.id)).toInt()
-            val minLoad = loads.min()
-            val chosen = slots.indices
-                .filter { loads[it] <= minLoad + EPSILON }
-                .minWith(compareBy({ abs(it - ideal) }, { it }))
-            loads[chosen] += load(unit.item) * unit.quantity
-            portions.getValue(slots[chosen]) += unit
+        StopLoads.assignUnits(lines, slots.size, load).forEach { (unit, slot) ->
+            portions.getValue(slots[slot]) += unit
         }
     }
 
@@ -260,8 +268,10 @@ class IntakeScheduler(private val parameters: ScheduleParameters = EngineParamet
         }
         val warnings = mutableListOf<WarningCode>()
         if (unplaced.isNotEmpty()) warnings += WarningCode.ITEMS_NOT_SCHEDULED
-        val forbidden = intakes.any { it.carbsGrams > 0.0 && !inCarbWindow(params, it.atMinutes, durationMinutes) }
+        val forbidden = intakes.any { outsideIntakeWindow(params, it, durationMinutes) }
         if (forbidden) warnings += WarningCode.INTAKE_IN_NO_CARB_WINDOW
+        // Ticket 119 : dans build(), donc aussi après move / add / remove (prises fusionnées à la main).
+        if (intakes.any { largeIntake(params, it) }) warnings += WarningCode.LARGE_INTAKE
         return IntakeSchedule(
             durationMinutes = durationMinutes,
             intervalMinutes = interval,
@@ -315,7 +325,31 @@ class IntakeScheduler(private val parameters: ScheduleParameters = EngineParamet
         return if (valid) emptyList() else listOf(InputError.INTAKE_TIME_OUT_OF_RANGE)
     }
 
-    private companion object {
-        const val EPSILON = 1e-9
+    internal companion object {
+        private const val EPSILON = 1e-9
+
+        /** Voir [IntakeSchedule.outsideIntakeWindow]. */
+        internal fun outsideIntakeWindow(
+            params: ScheduleParameters,
+            intake: ScheduledIntake,
+            durationMinutes: Double
+        ): Boolean {
+            val concerned = intake.carbsGrams > 0.0 || params.windowsApplyToAllIntakes
+            val first = params.noCarbFirstMinutes - EPSILON
+            val last = durationMinutes - params.noCarbLastMinutes + EPSILON
+            return concerned && (intake.atMinutes < first || intake.atMinutes > last)
+        }
+
+        /** Voir [IntakeSchedule.largeIntake]. */
+        internal fun largeIntake(params: ScheduleParameters, intake: ScheduledIntake): Boolean =
+            largeCarbs(params, intake) || largeWater(params, intake)
+
+        /** Voir [IntakeSchedule.largeCarbsIntake]. */
+        internal fun largeCarbs(params: ScheduleParameters, intake: ScheduledIntake): Boolean =
+            params.largeIntakeCarbsGrams?.let { intake.carbsGrams > it + EPSILON } ?: false
+
+        /** Voir [IntakeSchedule.largeWaterIntake]. */
+        internal fun largeWater(params: ScheduleParameters, intake: ScheduledIntake): Boolean =
+            params.largeIntakeWaterMl?.let { intake.waterMl > it + EPSILON } ?: false
     }
 }

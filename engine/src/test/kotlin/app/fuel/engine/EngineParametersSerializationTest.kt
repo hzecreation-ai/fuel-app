@@ -195,7 +195,7 @@ class EngineParametersSerializationTest {
             """"maxIntakeIntervalMinutes":null,""" +
             """"beforeMealAndWaterFromMinutes":null,"beforeCarbSnack":null,"afterThirstAndMealFromMinutes":null,""" +
             """"escortWithoutFeedSupportAfterMinutes":null}"""
-        // Ticket 084-c : règles de la natation, enregistrées avec chaque séance (v8).
+        // Ticket 084-c : règles de la natation, enregistrées avec chaque séance (v8, plafond par prise en v9).
         val swimming = """{"duringEffort":"WITH_FEED_SUPPORT","minDurationForIntakesMinutes":90.0,""" +
             """"carbSoftCapGramsPerHour":60.0,"trainedGutCarbSoftCapGramsPerHour":90.0,""" +
             """"intakeIntervalMinutes":30.0,""" +
@@ -206,7 +206,9 @@ class EngineParametersSerializationTest {
             """"beforeCarbSnack":{"fromMinutes":75.0,""" +
             """"minCarbGrams":30.0,"maxCarbGrams":60.0,"withinMinutesBefore":60.0},""" +
             """"afterThirstAndMealFromMinutes":0.0,""" +
-            """"escortWithoutFeedSupportAfterMinutes":120.0}"""
+            """"escortWithoutFeedSupportAfterMinutes":120.0,""" +
+            // Ticket 119 (moteur v9) : plafond par prise de la natation.
+            """"maxCarbsPerIntakeGrams":60.0,"maxWaterPerIntakeMl":300.0}"""
         assertTrue(
             """"sportRules":{"CYCLING":$common,"RUNNING":$common,"TRAIL":$common,"SWIMMING":$swimming}""" in text,
             text

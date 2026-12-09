@@ -55,8 +55,14 @@ object GoldenSnapshot {
 
     private const val PLANNED_START = 1_765_000_000_000L
 
-    fun of(case: GoldenCase): JsonObject {
-        val parameters = GoldenParameters.of(case.parameters)
+    /**
+     * Instantané de [case]. [defaultParameters] : jeu de paramètres des cas `DEFAULT` ; `DEFAULT` (moteur actuel) sauf
+     * pour le rejeu d'un corpus ancien (corpus v8 rejoué avec `parameters-v8.json` depuis la v9, ticket 119). La séance
+     * reste enregistrée comme à l'époque (`toSessionEntity` avec ces paramètres), sans variante de version.
+     */
+    fun of(case: GoldenCase, defaultParameters: String = GoldenParameters.DEFAULT): JsonObject {
+        val key = if (case.parameters == GoldenParameters.DEFAULT) defaultParameters else case.parameters
+        val parameters = GoldenParameters.of(key)
         // Ticket 111 (D3, CA10) : échéancier effectif du sport de la séance, comme le liront les appelants (112).
         val schedule = parameters.scheduleFor(case.request.sport)
         val outcome = SessionCalculator(parameters).calculate(case.request)
@@ -248,6 +254,11 @@ object GoldenSnapshot {
                     ).schedule(solids, durationMinutes, GoldenProducts.NAMES, intervalOf(parameters, sport, interval))
                     add(intakes(interval, result, hydration))
                 }
+            }
+            // Ticket 119 : intervalle choisi sur l'écran Horaires (passé tel quel, comme `ScheduleViewModel`).
+            case.scheduleIntervalMinutes?.let { chosen ->
+                val result = IntakeScheduler(schedule).schedule(solids, durationMinutes, GoldenProducts.NAMES, chosen)
+                put("chosenInterval", intakes(chosen, result, hydration))
             }
         }
     }

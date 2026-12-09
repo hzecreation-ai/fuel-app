@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -690,10 +691,14 @@ private fun IntakeDetail(
                 }
                 if (ScheduleMapping.inNoCarbWindow(intake, schedule)) {
                     Text(
-                        stringResource(R.string.schedule_intake_no_carb_window),
+                        schedule.parameters.outsideWindowLineText(LocalResources.current),
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.error
                     )
+                }
+                // Ticket 119 (T5a) : repère « grosse prise d'un coup ».
+                schedule.largeIntakeLineText(LocalResources.current, intake)?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = palette.error)
                 }
             }
         }

@@ -167,7 +167,10 @@ data class MethodFacts(
         val wetsuitWarmWaterAboveCelsius: Double,
         val beforeMealAndWaterFromMinutes: Double?,
         val snack: Snack?,
-        val afterThirstAndMealFromMinutes: Double?
+        val afterThirstAndMealFromMinutes: Double?,
+        // Ticket 119 : plafond par arrêt (règles du sport), `null` sans plafond.
+        val maxCarbsPerIntakeGrams: Double? = null,
+        val maxWaterPerIntakeMl: Double? = null
     )
 
     /**
@@ -289,7 +292,9 @@ data class MethodFacts(
                 snack = rules.beforeCarbSnack?.let {
                     Snack(it.fromMinutes, it.minCarbGrams, it.maxCarbGrams, it.withinMinutesBefore)
                 },
-                afterThirstAndMealFromMinutes = rules.afterThirstAndMealFromMinutes
+                afterThirstAndMealFromMinutes = rules.afterThirstAndMealFromMinutes,
+                maxCarbsPerIntakeGrams = rules.maxCarbsPerIntakeGrams,
+                maxWaterPerIntakeMl = rules.maxWaterPerIntakeMl
             )
         }
 

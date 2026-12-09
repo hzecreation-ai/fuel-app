@@ -393,7 +393,24 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
             fun ok(added: Double, total: Double, limit: Double) = added == 0.0 || total + added <= limit + EPSILON
             ok(item.carbsGrams * q, t.carbsGrams, carbsLimit) &&
                 ok(item.waterMl * q, t.waterMl, waterLimit) &&
-                ok(item.sodiumMg * q, t.sodiumMg, sodiumLimit)
+                ok(item.sodiumMg * q, t.sodiumMg, sodiumLimit) &&
+                withinStopLimits(item)
+        }
+
+        /**
+         * BUG-209 (ticket 119, décision du PO du 09/12/2026) : avec une limite par arrêt ([CompositionTargets.stopLimits]),
+         * le plan **avec** l'ajout, posé comme le fera l'échéancier à l'intervalle du sport ([StopLoads.max]), ne doit
+         * avoir aucun arrêt au-delà de la limite (glucides, eau). Faute d'ajout possible, la proposition s'arrête en
+         * dessous (`CARB_TARGET_NOT_REACHED`). Sans limite (`null` : vélo, course, trail, séances v7 et v8), aucun
+         * contrôle : la proposition reste exactement celle d'avant. Un ajout sans glucides ni eau (pastille) n'est pas
+         * contrôlé.
+         */
+        private fun withinStopLimits(item: FuelItem): Boolean {
+            val limits = targets.stopLimits ?: return true
+            if (item.carbsGrams == 0.0 && item.waterMl == 0.0) return true
+            val load = StopLoads.max(state.linesWith(item), limits.stops)
+            return (limits.maxCarbsGrams?.let { load.carbsGrams <= it + EPSILON } ?: true) &&
+                (limits.maxWaterMl?.let { load.waterMl <= it + EPSILON } ?: true)
         }
 
         /** Étape eau (avec estimation) : boissons, la plus grande d'abord. */
@@ -837,6 +854,12 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
 
         fun lines(): List<PlanLine> = favorites.mapNotNull { item ->
             val count = counts.getValue(item.id)
+            if (count > 0) PlanLine(item, count * stepOf(item)) else null
+        }
+
+        /** Lignes du plan avec un pas de plus de [added] (BUG-209 : contrôle par arrêt avant l'ajout). */
+        fun linesWith(added: FuelItem): List<PlanLine> = favorites.mapNotNull { item ->
+            val count = counts.getValue(item.id) + if (item.id == added.id) 1 else 0
             if (count > 0) PlanLine(item, count * stepOf(item)) else null
         }
 

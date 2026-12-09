@@ -44,13 +44,6 @@ internal object SessionFormLayout {
      */
     fun waterSettingsExpanded(requested: Boolean, waterError: Boolean): Boolean = requested || waterError
 
-    /**
-     * Sports proposés dans le choix du formulaire : ceux offerts ([offered], natation masquée, D6), plus le sport de la
-     * saisie s'il n'en fait pas partie (formulaire ouvert avec le sport fixé, tests du 084-e), pour que le choix
-     * affiché soit toujours sélectionné.
-     */
-    fun <T> sportChoices(offered: List<T>, current: T): List<T> = if (current in offered) offered else offered + current
-
     /** Erreur du moteur à écrire sous [field] (CA3 : contour + icône + phrase sur le champ), la première s'il y en a. */
     fun fieldError(errors: List<InputError>, field: SessionField): InputError? =
         errors.firstOrNull { SessionForm.fieldOf(it) == field }

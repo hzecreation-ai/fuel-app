@@ -8,9 +8,11 @@ import app.fuel.engine.SportRules
 import app.fuel.engine.StepId
 import app.fuel.engine.WarningCode
 import app.fuel.engine.composition.CompositionTargets
+import app.fuel.engine.composition.StopLimits
 import app.fuel.engine.cycling.CarbValues
 import app.fuel.engine.hydration.HydrationResult
 import app.fuel.engine.recovery.RecoveryAdvice
+import kotlin.math.roundToInt
 
 /** Partie glucides d'une séance, commune aux deux méthodes (CAL-1, CAL-2) avec la récupération (CAL-3). */
 data class SessionCarbs(
@@ -50,14 +52,26 @@ data class SessionResult(
 
 /**
  * Cibles de la composition du ravito (RAV-2) : durée en heures, cible glucides, eau et sodium, plafond des glucides
- * de la séance = étape « Plafond » du calcul (BUG-172).
+ * de la séance = étape « Plafond » du calcul (BUG-172), limite par arrêt ([stopLimits]).
  */
 fun SessionResult.compositionTargets(): CompositionTargets = CompositionTargets(
     durationHours = durationMinutes / MINUTES_PER_HOUR,
     carbsGramsPerHour = carbs.values.targetGramsPerHour,
     hydration = hydration,
-    sessionCarbsSoftCapGramsPerHour = carbs.step(StepId.SOFT_CAP)
+    sessionCarbsSoftCapGramsPerHour = carbs.step(StepId.SOFT_CAP),
+    stopLimits = stopLimits()
 )
+
+/**
+ * Limite par arrêt de la proposition (BUG-209, ticket 119 ; décision du PO du 09/12/2026 : plafond strict du sport,
+ * 60 g / 300 mL en natation, sans tolérance). Arrêts = étape `INTAKE_STOPS` (comptée à l'intervalle du sport, D1).
+ * `null` sans cette étape : sport sans plafond par prise (vélo, course, trail), aucune prise pendant (étape retirée),
+ * ou séance v8 relue avec ses paramètres (aucun plafond) — la proposition y reste celle d'avant.
+ */
+private fun SessionResult.stopLimits(): StopLimits? {
+    val stops = (carbs.steps + hydration.steps).firstOrNull { it.id == StepId.INTAKE_STOPS }?.value ?: return null
+    return StopLimits(stops.roundToInt(), rules.maxCarbsPerIntakeGrams, rules.maxWaterPerIntakeMl)
+}
 
 private const val MINUTES_PER_HOUR = 60.0
 

@@ -23,6 +23,7 @@ import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.PlannedItem
 import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.domain.CompanionPlanModel
 import app.fuel.domain.SessionCalculation
 import app.fuel.domain.SessionCalculator
 import app.fuel.domain.SessionOutcome

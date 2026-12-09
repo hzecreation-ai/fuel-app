@@ -1,6 +1,6 @@
 # BUG-205 — Natation : « Hypothèses retenues » du détail inexactes pour une séance sans prise
 
-- **Statut** : ouvert (09/12/2026, revue + QA du 084-f) — à corriger **avant le 084-j** (natation visible)
+- **Statut** : en revue (corrigé le 09/12/2026 avec le 084-j, branche `feature/084-j-natation-visible`) — ouvert le 09/12/2026 (revue + QA du 084-f)
 - **Gravité** : mineure **latente** — textes faux ou contradictoires dans « Comment c'est calculé », aucun chiffre faux ; inatteignable aujourd'hui (natation masquée, D6)
 - **Lié à** : 084-b (note technique (b), séance sans prise : étapes de cible retirées, `ALLOWED_FLUID_DEFICIT` retiré), 084-c (`BODY_MASS_USED_IN_WATER`), 084-f (CA5 : détail d'une séance sans prise = durée, perte de sueur estimée, perte de poids attendue)
 
@@ -31,3 +31,25 @@ Classer aussi les hypothèses dans le moteur (`NoIntakeScope`, comme les étapes
 - **`engine_assumption_body_mass_used_in_water`** : deux variantes choisies d'après `intakesDuring` (choix d'un texte, pas d'une règle) :
   - avec prise : « Ton poids ne change pas l'estimation de ta sueur dans l'eau ; il sert à la perte d'eau tolérée et à la perte de poids attendue. »
   - sans prise : « Ton poids ne change pas l'estimation de ta sueur dans l'eau ; il sert seulement à la perte de poids attendue. »
+
+## Réalisation (09/12/2026, développeur, avec le 084-j)
+**Choix technique** : le tri est fait **par le moteur** (classement exhaustif, comme les étapes et les avertissements), mais **sans changer le résultat du calcul**. Retirer les hypothèses de `SessionResult` lui-même (piste de la fiche) aurait changé les sorties figées des 292 cas de natation sans prise du corpus `golden/engine-v8` (les hypothèses y sont comparées), donc imposé `ENGINE_VERSION = 9` et un corpus v9 (procédure de l'ADR 013 § 3, décision écrite de l'architecte), alors que l'ADR 014 réserve la v9 au multisport. Le tri est un choix de présentation des codes : il est fait par une fonction du moteur qui ne touche à aucune sortie figée.
+- `:engine` — `session/NoIntakeScope.kt` : `noIntakeScope(AssumptionCode)` (troisième `when` exhaustif ; « cible pendant » = `PERCEIVED_EFFORT_ESTIMATE`, `DEFAULT_VARIABILITY_INDEX`, `MECHANICAL_WORK_AS_KCAL`, `PLANNED_WORK_USED`, `DEFAULT_SWEAT_SALTINESS` — la salinité ne sert qu'au sodium, nul sans prise —, `CARB_TYPE_UNKNOWN`) ; fonction publique `IntakesDuringEffort.shownAssumptions(list)` (toutes si les prises sont permises) et `SessionResult.shownAssumptions`. `SessionResult`, `SessionCarbs.assumptions` et `HydrationResult.assumptions` inchangés ; `ENGINE_VERSION` reste 8 ; corpus v7 et v8 intacts et verts.
+- `:app` — `SessionCalculation.shownAssumptions` (lu par le détail du calcul et par `CalcDetailsSnapshot`, détail figé de l'historique) ; `SessionCalculation.assumptions` garde la liste complète (corpus).
+- Textes (propositions du PO, relecture du 084-f, Q2 et Q3) : `AssumptionCode.text(resources, calculation)` choisit le texte (choix d'un texte, pas d'une règle) — `PERCEIVED_EFFORT_ESTIMATE` en natation : « La cible de glucides est une estimation à partir de la durée et de l'intensité ressentie. » (`when` exhaustif sur le sport, comme `cappedTextVariant`) ; `BODY_MASS_USED_IN_WATER` : variante avec prise (texte de `engine_assumption_body_mass_used_in_water` remplacé) et sans prise (`engine_assumption_body_mass_used_in_water_no_intake`). Vélo, course, trail : textes communs inchangés.
+- Tests : `engine/.../NoIntakeAssumptionsTest` (piscine 60 min, eau libre sans ravitaillement et sans poids, eau libre avec ravitaillement, sports à terre inchangés, liste exacte des hypothèses retirées) ; `app/.../SwimmingAssumptionsTest` (détail d'une piscine 60 min sans « Sans capteur de puissance » ni « perte d'eau tolérée » ; variantes avec ravitaillement ; détail figé de l'historique ; vélo, course, trail : même liste et mêmes textes).
+
+**Question à l'architecte (non bloquante)** : garder ce tri d'affichage, ou, au prochain changement de version du moteur (v9, multisport), retirer ces hypothèses du résultat lui-même dans `withoutIntakes` (le corpus v9 le figera) ? Recommandation du développeur : le faire avec la v9, sans version dédiée.
+
+## Comment tester
+- `./gradlew :engine:test --tests '*NoIntakeAssumptionsTest'` et `./gradlew :app:testDebugUnitTest --tests '*SwimmingAssumptionsTest' --tests '*GoldenCorpus*'`.
+- Capture : `FUEL_CAPTURES_DIR=<dossier> ./gradlew :app:testDebugUnitTest --tests '*SwimmingResultCaptureTest' --rerun`, puis `084-f-piscine-detail-clair-haut.png` : « Hypothèses retenues » sans la cible ni la perte d'eau tolérée.
+
+## Revue + QA (09/12/2026)
+**Verdict : vert — corrigé.** Commit d72b68e.
+- Attendu vérifié : capture `084-f-piscine-detail-clair-haut` (piscine 60 min) : « Hypothèses retenues » = estimation eau / sodium, température de l'eau par défaut, « Ton poids ne change pas l'estimation de ta sueur dans l'eau ; il sert seulement à la perte de poids attendue. » ; plus de « Sans capteur de puissance » ni de « perte d'eau tolérée ». Tests `NoIntakeAssumptionsTest` (5) et `SwimmingAssumptionsTest` (4) verts.
+- Vélo, course, trail : liste identique (`Allowed` ⇒ toutes les hypothèses, déjà sans doublon) et textes communs (`when` exhaustif sur le sport) ; testés.
+- Moteur : tri par une fonction du moteur (`when` exhaustif, sans `else`), `SessionResult` inchangé ⇒ `ENGINE_VERSION` 8 et corpus v7 / v8 intacts et verts : légitime.
+- Contre-épreuve : `PERCEIVED_EFFORT_ESTIMATE` reclassée ⇒ 3 tests échouent ; annulée.
+- Remarque (architecte, non bloquante) : `CalcDetailsSnapshot` enregistre la liste triée dans `calcDetailsJson` (archive / export) plutôt que celle du moteur.
+- Question ouverte : suppression dans `withoutIntakes` à la v9 (architecte).

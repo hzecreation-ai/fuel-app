@@ -72,7 +72,7 @@ class MethodSwimmingCaptureTest {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, variant.fontScale)) {
                 FuelTheme(darkTheme = variant.dark) {
-                    Surface { MethodScreen(onBack = {}, showSwimming = true, scrollState = scroll) }
+                    Surface { MethodScreen(onBack = {}, scrollState = scroll) }
                 }
             }
         }

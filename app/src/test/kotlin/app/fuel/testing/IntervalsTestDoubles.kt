@@ -83,7 +83,7 @@ class MockIntervals(
         /**
          * Semaine construite d'après le schéma `Event` (champs `fields`, nulls omis), anonymisée, `icu_intensity`
          * en pourcentage (D5) : vélo complet demain, course A sans durée, entraînement vélo complet aujourd'hui,
-         * natation (non prise en charge), note (ignorée).
+         * natation sans intensité (à compléter ; reconnue depuis le 084-h), note (ignorée).
          */
         val WEEK_JSON = """
             [

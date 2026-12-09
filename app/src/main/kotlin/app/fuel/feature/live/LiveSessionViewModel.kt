@@ -8,6 +8,7 @@ import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.ProfileRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.domain.CompanionPlanModel
 import app.fuel.reminders.LiveReminders
 import app.fuel.reminders.LiveSessionActions
 import kotlin.coroutines.CoroutineContext

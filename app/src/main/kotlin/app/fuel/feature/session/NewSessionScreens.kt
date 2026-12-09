@@ -58,6 +58,7 @@ import app.fuel.runSuspendCatching
 import app.fuel.ui.components.ActionPair
 import app.fuel.ui.components.ActionPairSecondary
 import app.fuel.ui.components.ChoiceGroup
+import app.fuel.ui.components.ChoiceGroupLayout
 import app.fuel.ui.components.ChoiceGroupVariant
 import app.fuel.ui.components.ChoiceOption
 import app.fuel.ui.components.DialogButtons
@@ -362,12 +363,14 @@ private fun FormFields(
 
     SectionHeader(stringResource(R.string.session_sport))
     ChoiceGroup(
-        options = SessionFormLayout.sportChoices(SPORTS, form.sport).map { sport ->
+        options = SPORTS.map { sport ->
             ChoiceOption(sport, stringResource(sport.labelRes()), icon = sport.iconRes(), enabled = enabled)
         },
         selected = form.sport,
         onSelect = onSport,
-        variant = ChoiceGroupVariant.Prominent
+        variant = ChoiceGroupVariant.Prominent,
+        // Maquette 084-a § 1 : 4 tuiles sur une rangée (« Course à pied » sur 2 lignes), 2 rangées de 2 à 200 %.
+        layout = ChoiceGroupLayout.Tiles
     )
 
     // Sport d'eau (ticket 084-e) : lieu de nage et ravitaillement prévu.

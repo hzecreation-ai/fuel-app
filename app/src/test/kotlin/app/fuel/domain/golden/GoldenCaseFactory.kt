@@ -640,6 +640,65 @@ object GoldenCaseFactory {
         return all() + withSwimComposition(swim)
     }
 
+    /** Durées de la famille `swim-intake-cap` (ticket 119) : 1 arrêt (91 à 104), 2 arrêts dès 105, et au-delà. */
+    val INTAKE_CAP_DURATIONS: List<Double> =
+        listOf(91.0, 94.0, 95.0, 100.0, 104.0, 105.0, 120.0, 130.0, 150.0, 151.0, 180.0, 240.0)
+
+    /** Intervalles imposés de la famille `swim-intake-cap` pour 3 h Course, intestin entraîné (CA5 du 119). */
+    val INTAKE_CAP_INTERVALS: List<Double> = listOf(20.0, 30.0, 35.0, 40.0, 45.0)
+
+    /**
+     * Corpus v9 (ticket 119) : **tous les cas v8 à l'identique** (mêmes identifiants, entrées, ordre ; vérifié par
+     * `GoldenCorpusV9Test`), suivis de la famille `swim-intake-cap`, tout entière dans le sous-ensemble composition /
+     * échéancier : eau libre avec ravitaillement × [INTAKE_CAP_DURATIONS] × Tempo, Seuil, Course × eau 22 et 30 °C ×
+     * intestin entraîné non / oui ; puis les intervalles imposés (clé `scheduleIntervalMinutes`).
+     */
+    fun v9(): List<GoldenCase> {
+        val cases = mutableListOf<GoldenCase>()
+        fun add(request: SessionRequest, note: String, interval: Double? = null) {
+            val family = GoldenFamilies.SWIM_INTAKE_CAP
+            cases += GoldenCase(
+                "$family-${(cases.size + 1).toString().padStart(4, '0')}",
+                family,
+                note,
+                GoldenParameters.DEFAULT,
+                request,
+                composition = true,
+                scheduleIntervalMinutes = interval
+            )
+        }
+        val fed = "eau libre avec ravitaillement"
+        for (minutes in INTAKE_CAP_DURATIONS) {
+            for (level in listOf(IntensityLevel.TEMPO, IntensityLevel.THRESHOLD, IntensityLevel.RACE)) {
+                for (temperature in listOf(22.0, 30.0)) {
+                    for (gut in listOf(false, true)) {
+                        add(
+                            swim(
+                                minutes,
+                                WaterVenue.OPEN_WATER,
+                                true,
+                                level,
+                                temperature = temperature,
+                                trainedGut = gut
+                            ),
+                            fed
+                        )
+                    }
+                }
+            }
+        }
+        val race = swim(180.0, WaterVenue.OPEN_WATER, true, IntensityLevel.RACE, temperature = 22.0, trainedGut = true)
+        INTAKE_CAP_INTERVALS.forEach { add(race, "119 CA5 : 3 h Course, intestin entraîné, intervalle imposé", it) }
+        for (minutes in listOf(91.0, 94.0)) {
+            add(
+                swim(minutes, WaterVenue.OPEN_WATER, true, IntensityLevel.THRESHOLD, temperature = 22.0),
+                "119 CA7 : Seuil, intervalle imposé de 40 min, aucun arrêt",
+                40.0
+            )
+        }
+        return v8() + cases
+    }
+
     private fun swim(
         minutes: Double?,
         venue: WaterVenue?,

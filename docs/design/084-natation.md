@@ -240,3 +240,5 @@ Contrôle CA10 : aucun de ces textes ne parle de froid, d'hypothermie ni de dés
 | 2 | Écran maintenu allumé par défaut en natation : coût batterie acceptable sur 3 h, écran au minimum de luminosité imposé par le soleil ? | porteur, architecte |
 | 3 | Thème clair forcé pour un seul écran : enveloppe `MaterialTheme` locale, à confirmer. | architecte |
 | 4 | Historique d'une séance de natation sans « Marquer pris » ni jauges (point 7) : à reporter dans un CA du 084-g ou du 084-j. | chef de projet, PO |
+
+> **Note (09/12/2026, décision du porteur)** : l'écran « Plan de la séance » / « Plan d'eau libre » du § 5 est réalisé par l'écran **Horaires commun** à tous les sports (bloc « À l'arrêt, toutes les N min »), en prévision du triathlon (085). La ligne « Conseils avant et après » en bas de cet écran est reportée.

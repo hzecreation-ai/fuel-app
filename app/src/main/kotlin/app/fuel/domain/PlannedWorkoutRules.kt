@@ -51,7 +51,9 @@ fun PlannedWorkout.toPrefill(profile: UserProfile, zone: ZoneId): SessionPrefill
         distanceKm = distanceKm.takeIf { sport?.supportsCourseEstimate == true },
         plannedWorkJoules = (plannedWorkJoules ?: blocksWork).takeIf { ifUsable },
         blocksAveragePowerWatts = blocksPower.takeIf { ifUsable && blocksWork != null },
-        origin = SessionOriginInfo(SessionOrigin.INTERVALS, externalId = id, name = name)
+        origin = SessionOriginInfo(SessionOrigin.INTERVALS, externalId = id, name = name),
+        // Natation (084-h) : piscine ou eau libre selon le type ; ravitaillement à faux, eau par défaut du moteur.
+        waterVenue = waterVenue
     )
 }
 

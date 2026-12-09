@@ -9,6 +9,10 @@ import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Stock
+import app.fuel.domain.CompanionItem
+import app.fuel.domain.CompanionPlanModel
+import app.fuel.domain.CompanionStop
+import app.fuel.domain.StopState
 import app.fuel.testing.LiveFixtures
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -147,6 +151,10 @@ class CompanionPlanModelTest {
         // « 32,5 g » élargit la colonne des glucides : la carte empile ses lignes ; des glucides entiers, non.
         assertTrue(CompanionPlanModel.hasDecimalCarbs(stops))
         assertFalse(CompanionPlanModel.hasDecimalCarbs(List(2) { stop(it.toLong(), carbs = 45.0, drink = 0.0) }))
+        // BUG-210 : une boisson tendue empile aussi les lignes ; sans boisson (ou moins de 0,5 mL affiché), non.
+        assertTrue(CompanionPlanModel.hasDrink(List(2) { stop(it.toLong(), carbs = 55.0, drink = 250.0) }))
+        assertFalse(CompanionPlanModel.hasDrink(List(2) { stop(it.toLong(), carbs = 45.0, drink = 0.0) }))
+        assertFalse(CompanionPlanModel.hasDrink(List(2) { stop(it.toLong(), carbs = 45.0, drink = 0.4) }))
 
         // Valeurs dont l'arrondi de la somme exacte différerait des lignes : 3 × 10,04 g s'affichent 10 g chacun, et
         // le total 30 g (et non 30,1 g) ; la boisson suit la même règle en mL entiers.
