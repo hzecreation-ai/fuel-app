@@ -1,6 +1,6 @@
 # Ticket 085 — Triathlon : séance à plusieurs sports (segments) — étude architecte
 
-- **Statut** : en cours — ADR 014 acceptée par le porteur le 09/12/2026 ; 085-a terminé (en attente de PR) ; prochain : **085-b** (données, base 9 → 10)
+- **Statut** : en cours — ADR 014 acceptée par le porteur le 09/12/2026 ; 085-a terminé (en attente de PR) ; **085-b** (données, base 9 → 10) en revue
 - **Taille** : XL (sous-fiches 085-a à 085-g)
 - **Dépendances** : 083 (catalogue des sports), 084 (natation), 119 (moteur v9) — tous fusionnés
 

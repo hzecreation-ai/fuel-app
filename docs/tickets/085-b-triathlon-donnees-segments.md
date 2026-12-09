@@ -1,6 +1,6 @@
 # Ticket 085-b — Triathlon : données des segments et migration Room 9 → 10
 
-- **Statut** : À faire
+- **Statut** : En revue
 - **Taille** : M
 - **Dépendances** : 085-a
 - **Parent** : 085 (ADR 014 § 1)
@@ -9,9 +9,35 @@
 Ajouter la table `session_segment`, la colonne `session.format` et les colonnes `segmentPosition` de `session_item` et `scheduled_intake`, avec migration Room 9 → 10, DAO et dépôt.
 
 ## Critères d'acceptation
-- [ ] Table `session_segment` conforme à l'ADR 014 § 1 : clé étrangère `ON DELETE CASCADE` indexée, `position` unique par séance, `kind` stocké par nom, `sport` nul en transition, durée, distance, dénivelé, intensité (mêmes conventions que `session`), `startedAt` ; **aucune colonne d'eau** (natation en eau libre imposée, sans température ni combinaison : décision du porteur du 09/12/2026, ADR 014 § 3).
-- [ ] Colonne `session.format` `NOT NULL DEFAULT 'SINGLE'` ; colonnes facultatives `session_item.segmentPosition` et `scheduled_intake.segmentPosition`.
-- [ ] `FuelDatabase` version 10, `AutoMigration(from = 9, to = 10)`, schéma `10.json` exporté ; test de migration sur `9.json` : séances, produits emportés et prises relus à l'identique, en `SINGLE`, sans segment ni `segmentPosition`.
-- [ ] DAO et dépôt : enregistrer une séance multisport et ses segments dans une même transaction ; relire les segments dans l'ordre de `position` ; suppression de la séance = suppression des segments (testé).
-- [ ] Une séance simple enregistrée après migration n'a aucune ligne de segment.
-- [ ] Aucun changement visible pour l'utilisateur.
+- [x] Table `session_segment` conforme à l'ADR 014 § 1 : clé étrangère `ON DELETE CASCADE` indexée, `position` unique par séance, `kind` stocké par nom, `sport` nul en transition, durée, distance, dénivelé, intensité (mêmes conventions que `session`), `startedAt` ; **aucune colonne d'eau** (natation en eau libre imposée, sans température ni combinaison : décision du porteur du 09/12/2026, ADR 014 § 3).
+- [x] Colonne `session.format` `NOT NULL DEFAULT 'SINGLE'` ; colonnes facultatives `session_item.segmentPosition` et `scheduled_intake.segmentPosition`.
+- [x] `FuelDatabase` version 10, `AutoMigration(from = 9, to = 10)`, schéma `10.json` exporté ; test de migration sur `9.json` : séances, produits emportés et prises relus à l'identique, en `SINGLE`, sans segment ni `segmentPosition`.
+- [x] DAO et dépôt : enregistrer une séance multisport et ses segments dans une même transaction ; relire les segments dans l'ordre de `position` ; suppression de la séance = suppression des segments (testé).
+- [x] Une séance simple enregistrée après migration n'a aucune ligne de segment.
+- [x] Aucun changement visible pour l'utilisateur.
+
+## Réalisation (développeur, 09/12/2026)
+Branche `feature/085-b-triathlon-donnees` (depuis `docs/085-a-triathlon-adr` `e021433`, PR #162).
+
+- **CA1** : `SessionSegmentEntity` (table `session_segment`) : `sessionId` (clé étrangère `ON DELETE CASCADE`), `position`, `kind` (`SegmentKind` : `SPORT` / `TRANSITION`), `sport?`, `durationMin`, `distanceKm?`, `elevationGainM?`, `intensityMode`, `intensityValue1/2?`, `intensityLevel?`, `startedAt?` ; énumérations stockées par leur nom (convertisseur natif de Room, comme `session.sport`). Index **unique** (`sessionId`, `position`) : il garantit l'unicité et sert d'index à la clé étrangère (Room ne demande pas d'index séparé). Aucune colonne d'eau. `SessionSegmentEntity.POSITIONS = 0..4`.
+- **CA2** : `SessionEntity.format: SessionFormat = SINGLE` avec `@ColumnInfo(defaultValue = "'SINGLE'")` ⇒ `format TEXT NOT NULL DEFAULT 'SINGLE'` ; `SessionItemEntity.segmentPosition` et `ScheduledIntakeEntity.segmentPosition` (`Int?`, en fin d'entité : les constructeurs positionnels existants, dont celui de l'import, restent valables).
+- **CA3** : `FuelDatabase.SCHEMA_VERSION = 10`, `AutoMigration(9, 10)` sans spécification, `data/schemas/…/10.json` exporté (diff avec `9.json` : la table `session_segment` et son index, les trois colonnes, l'empreinte). Test `MultisportMigrationTest`.
+- **CA4** : `SessionDao.insertMultisportSessionWithPlan` (séance, plan et segments dans une transaction ; `id`/`sessionId` des segments ignorés), `getSegments` / `observeSegments` (`ORDER BY position`). `SessionRepository.createMultisport` (refuse, avant toute écriture, une séance non `MULTISPORT`, une liste vide, des positions en double ou hors 0–4), `segments`, `observeSegments` ; `PlannedItem.segmentPosition` (défaut `null`) recopié dans l'élément. Suppression en cascade testée (`delete`, `deleteIfNotActive`, `deletePlanned`). Test `MultisportSessionTest`.
+- **CA5** : `create` inchangé ; une séance simple n'a aucune ligne de segment (base neuve et base migrée).
+- **CA6** : aucun fichier de `:app` touché ; export (`BackupFormat`) inchangé, sauf l'en-tête `schemaVersion` qui suit la base (10).
+
+### Fichiers
+- `:data` : `db/entity/SessionSegmentEntity.kt` (nouveau), `db/entity/SessionEntity.kt`, `db/entity/SessionItemEntity.kt`, `db/entity/ScheduledIntakeEntity.kt`, `model/Enums.kt`, `db/FuelDatabase.kt`, `db/dao/SessionDao.kt`, `repository/SessionRepository.kt`, `schemas/app.fuel.data.db.FuelDatabase/10.json` (nouveau).
+- Tests : `db/MultisportMigrationTest.kt` (nouveau, 4), `repository/MultisportSessionTest.kt` (nouveau, 8), `backup/WaterBackupTest.kt` (l'assertion « en-tête du schéma 9 » devient « schéma 10 »).
+- Documentation : `docs/architecture.md` (historique 0.33), `docs/tests.md` (§ 135), cette fiche.
+
+### Comment tester
+- `./gradlew :data:testDebugUnitTest --tests '*MultisportMigrationTest' --tests '*MultisportSessionTest' --tests '*WaterBackupTest'` (21 tests), JDK 21 (`JAVA_HOME` = JBR d'Android Studio).
+- Suite complète : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug` **verte** : app 2 543 (201 ignorés), data 216 (1 ignoré), engine 655, network 153, 0 échec ; `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` **vert**.
+- Sur téléphone : rien à voir. Une mise à jour d'une installation existante doit ouvrir l'appli sans perte (migration 9 → 10) ; historique, séance en cours et export inchangés.
+
+### Points d'attention pour la revue
+1. **`intensityMode` non nul dans `session_segment`** (ADR 014 § 1 et architecture § 5.2 : « intensité comme `session` », seul `sport` y est marqué nullable). Une transition (T1, T2) devra donc porter un mode sans valeur ; les tests utilisent `RPE` sans `intensityValue1`. À confirmer par l'architecte avant le 085-d (le rendre nullable plus tard demanderait une migration 10 → 11).
+2. **Export (085-f)** : `format`, segments et `segmentPosition` ne sont ni exportés ni importés pour l'instant ; aucune séance multisport ne peut être créée avant le 085-d, donc aucune perte possible aujourd'hui. L'en-tête d'un export porte désormais `schemaVersion` 10 : une version installée du schéma 9 refusera ces fichiers (`FUTURE_VERSION`), comme prévu par l'ADR 014 § 5.
+3. **`SessionDao.updateCalculation`** recopie le `format` de l'instantané fourni : le 085-d devra construire un instantané `MULTISPORT` pour un triathlon (et remplacer ses segments) ; rien à faire tant qu'aucun triathlon n'existe.
+4. `SessionDetails` n'embarque pas les segments (lecture séparée par `getSegments`), pour ne pas toucher les lecteurs existants (historique, export) ; à revoir si le 085-e ou le 085-f en a besoin.
