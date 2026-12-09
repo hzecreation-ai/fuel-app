@@ -25,6 +25,11 @@ import kotlinx.serialization.Serializable
  * (5b) : 10 g [P].
  * @property snackLatestMinutesBefore collation d'avant course prise **au plus tard** ce nombre de minutes avant le
  * départ (9) : 15 min [P].
+ * @property runCarbCapGramsPerHour plafond des glucides de la **course du triathlon**, intestin non entraîné : 60 g/h
+ * (décision du porteur du 09/12/2026, recette PO du 085-c, point 3) ; [F] ordre de grandeur (limite d'un seul
+ * transporteur, Jeukendrup 2014), [P] application à la course après le vélo. Les séances de course seule ne changent pas.
+ * @property trainedGutRunCarbCapGramsPerHour même plafond, intestin entraîné : 90 g/h ([F] / [P]). En format court, le
+ * plafond du format court ([shortFormatMaxCarbsGramsPerHour], jamais plus haut que ces deux valeurs) s'applique.
  */
 @Serializable
 data class MultisportParameters(
@@ -36,7 +41,9 @@ data class MultisportParameters(
     val shortFormatNoCarbsMaxTotalMinutes: Double = 75.0,
     val shortFormatNoCarbsMaxSegmentMinutes: Double = 30.0,
     val catchUpSurplusWarningGrams: Double = 10.0,
-    val snackLatestMinutesBefore: Double = 15.0
+    val snackLatestMinutesBefore: Double = 15.0,
+    val runCarbCapGramsPerHour: Double = 60.0,
+    val trainedGutRunCarbCapGramsPerHour: Double = 90.0
 ) {
     init {
         val nonNegative = listOf(
@@ -56,6 +63,13 @@ data class MultisportParameters(
         }
         require(shortFormatNoCarbsMaxTotalMinutes <= shortFormatMaxTotalMinutes) {
             "no-carb threshold must be within the short format"
+        }
+        require(isPositiveFinite(runCarbCapGramsPerHour) && isPositiveFinite(trainedGutRunCarbCapGramsPerHour)) {
+            "run carb caps must be finite and > 0"
+        }
+        require(shortFormatMaxCarbsGramsPerHour <= runCarbCapGramsPerHour) { "run carb cap below the short format cap" }
+        require(runCarbCapGramsPerHour <= trainedGutRunCarbCapGramsPerHour) {
+            "trained gut run carb cap below the other"
         }
     }
 }

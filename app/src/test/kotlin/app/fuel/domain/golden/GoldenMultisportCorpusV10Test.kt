@@ -97,6 +97,10 @@ class GoldenMultisportCorpusV10Test {
                     schedule.getValue("noCarbFirstMinutes").jsonPrimitive.double != 15.0 ||
                         schedule.getValue("noCarbLastMinutes").jsonPrimitive.double != 0.0
                 },
+                "$id : course au-dessus de son plafond du triathlon".takeIf {
+                    val runCap = if (line.case.request.conditions.trainedGut) 90.0 else 60.0
+                    run.carbs("targetGramsPerHour") > runCap + EPS
+                },
                 "$id : format court hors 30–60".takeIf {
                     short && listOf(bike, run).any { s ->
                         val t = s.carbs("targetGramsPerHour")

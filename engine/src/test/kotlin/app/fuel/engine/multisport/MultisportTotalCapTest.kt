@@ -3,6 +3,7 @@ package app.fuel.engine.multisport
 import app.fuel.engine.CyclingParameters
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.MultisportParameters
 import app.fuel.engine.StepId
 import app.fuel.engine.SweatProfile
 import app.fuel.engine.WarningCode
@@ -30,8 +31,11 @@ import org.junit.jupiter.api.Test
 class MultisportTotalCapTest {
     private val delta = 1e-9
 
-    private fun withTotalCap(gramsPerHour: Double) =
-        EngineParameters.DEFAULT.copy(cycling = CyclingParameters(softCapGramsPerHour = gramsPerHour))
+    /** Plafond total abaissé ; plafond de la course du triathlon relevé (120 g/h) pour isoler le plafond total. */
+    private fun withTotalCap(gramsPerHour: Double) = EngineParameters.DEFAULT.copy(
+        cycling = CyclingParameters(softCapGramsPerHour = gramsPerHour),
+        multisport = MultisportParameters(runCarbCapGramsPerHour = 120.0, trainedGutRunCarbCapGramsPerHour = 120.0)
+    )
 
     /** Natation très facile de 10 min (aucun déficit), vélo et course Course de 4 h : 494 min au total. */
     private val noDeficit = MultisportInput(

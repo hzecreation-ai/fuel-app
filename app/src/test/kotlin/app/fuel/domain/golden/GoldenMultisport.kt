@@ -273,6 +273,7 @@ object GoldenMultisportFactory {
         shortSegments().forEach { (request, note) ->
             add(GoldenFamilies.TRI_SHORT_SEGMENTS, request, note, composition = true)
         }
+        runCap().forEach { (request, note, composition) -> add(GoldenFamilies.TRI_RUN_CAP, request, note, composition) }
         invalid().forEach { (request, note) -> add(GoldenFamilies.TRI_INVALID, request, note) }
         return cases
     }
@@ -428,6 +429,52 @@ object GoldenMultisportFactory {
             "hors format court, course de 30 min",
         tri(60.0, 5.0, 30.0, 3.0, 120.0, bikeRequest = bikePower(30.0, 0.75)) to "hors format court, vélo de 30 min"
     )
+
+    /**
+     * Plafond de la course du triathlon (60 g/h, 90 g/h intestin entraîné ; décision du porteur du 09/12/2026), de part
+     * et d'autre : vélo d'un 70.3 (175 min, IF 0,78) et d'un Ironman (375 min, IF 0,70) × course Course de 60 à 300 min
+     * (cible de la course seule sous et au-dessus de 60 g/h) × intestin entraîné ; course Tempo de 285 min. Composition
+     * pour les durées des formats préremplis (125 et 285 min).
+     */
+    private fun runCap(): List<Triple<MultisportRequest, String, Boolean>> {
+        val bikes =
+            listOf(Triple("70.3", 175.0, 0.78) to (40.0 to 5.0), Triple("Ironman", 375.0, 0.70) to (80.0 to 8.0))
+        val runs = listOf(60.0, 90.0, 120.0, 125.0, 150.0, 180.0, 240.0, 285.0, 300.0)
+        return bikes.flatMap { (bike, swimT1) ->
+            val (name, bikeMinutes, bikeIf) = bike
+            val (swim, t1) = swimT1
+            listOf(false, true).flatMap { gut ->
+                runs.map { run ->
+                    Triple(
+                        tri(
+                            swim,
+                            t1,
+                            bikeMinutes,
+                            3.0,
+                            run,
+                            bikeRequest = bikePower(bikeMinutes, bikeIf),
+                            conditions = MILD.copy(trainedGut = gut)
+                        ),
+                        "vélo $name, course Course $run min, intestin entraîné $gut",
+                        run == 125.0 || run == 285.0
+                    )
+                } + Triple(
+                    tri(
+                        swim,
+                        t1,
+                        bikeMinutes,
+                        3.0,
+                        285.0,
+                        bikeRequest = bikePower(bikeMinutes, bikeIf),
+                        runRequest = runLevel(285.0, IntensityLevel.TEMPO),
+                        conditions = MILD.copy(trainedGut = gut)
+                    ),
+                    "vélo $name, course Tempo 285 min, intestin entraîné $gut",
+                    false
+                )
+            }
+        }
+    }
 
     /** Saisies refusées, segment par segment, et cumuls. */
     private fun invalid(): List<Pair<MultisportRequest, String>> {

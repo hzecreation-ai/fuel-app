@@ -131,7 +131,9 @@ class MultisportShortFormatTest {
         // Total > 150 min : une course de 30 min garde sa cible.
         val result = success(triathlon(60.0, 5.0, 120.0, 3.0, 30.0))
         assertFalse(result.shortFormat)
-        assertEquals(alone(triathlon(60.0, 5.0, 120.0, 3.0, 30.0).run), result.run.result)
+        val alone = alone(triathlon(60.0, 5.0, 120.0, 3.0, 30.0).run)
+        assertEquals(alone.carbs.values, result.run.result.carbs.values)
+        assertEquals(emptyList<CarbAdjustment>(), result.run.adjustments)
     }
 
     @Test

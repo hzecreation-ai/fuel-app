@@ -71,6 +71,12 @@ enum class CarbAdjustment {
     /** Format court : cible ramenée au plafond (`shortFormatMaxCarbsGramsPerHour`). */
     SHORT_FORMAT_CAP,
 
+    /**
+     * Course hors format court : cible ramenée au plafond de la course du triathlon (`runCarbCapGramsPerHour`, ou
+     * `trainedGutRunCarbCapGramsPerHour` si l'intestin est entraîné ; décision du porteur du 09/12/2026).
+     */
+    RUN_CAP,
+
     /** Vélo : rattrapage du déficit de la natation ajouté. */
     CATCH_UP,
 

@@ -66,7 +66,16 @@ class MultisportEngineTest {
     @Test
     fun `without catch-up nor short format, bike and run are exactly the simple sessions`() {
         // Natation très facile de 10 min : besoin théorique nul, donc aucun rattrapage ; total > 150 min.
-        val input = triathlon(10.0, 4.0, 120.0, 2.0, 60.0, swimLevel = IntensityLevel.VERY_EASY)
+        // Intestin entraîné : plafond de la course du triathlon à 90 g/h, sans effet ici (plafond de la course ≤ 90).
+        val input = triathlon(
+            10.0,
+            4.0,
+            120.0,
+            2.0,
+            60.0,
+            swimLevel = IntensityLevel.VERY_EASY,
+            athlete = Athlete(bodyMassKg = 70.0, trainedGut = true)
+        )
         val result = success(input)
         assertEquals(0.0, result.catchUp.deficitGrams)
         assertEquals(alone(input.bike), result.bike.result)
@@ -184,7 +193,17 @@ class MultisportEngineTest {
 
     @Test
     fun `the surplus warning is strictly above its threshold`() {
-        val input = triathlon(80.0, 8.0, 300.0, 5.0, 200.0, bikeIf = 1.0)
+        // Intestin entraîné : le plafond de la course du triathlon (90 g/h) ne lie pas ; sans : voir `MultisportRunCapTest`.
+        val input =
+            triathlon(
+                80.0,
+                8.0,
+                300.0,
+                5.0,
+                200.0,
+                bikeIf = 1.0,
+                athlete = Athlete(bodyMassKg = 70.0, trainedGut = true)
+            )
         val dropped = success(input).catchUp.droppedGrams
         val at = EngineParameters.DEFAULT.copy(multisport = MultisportParameters(catchUpSurplusWarningGrams = dropped))
         assertEquals(emptyList<MultisportWarning>(), success(input, at).warnings)
@@ -198,7 +217,17 @@ class MultisportEngineTest {
 
     @Test
     fun `the run gets no catch-up and keeps its own caps`() {
-        val input = triathlon(80.0, 8.0, 300.0, 5.0, 200.0, bikeIf = 1.0)
+        // Intestin entraîné : le plafond de la course du triathlon (90 g/h) ne lie pas ; sans : voir `MultisportRunCapTest`.
+        val input =
+            triathlon(
+                80.0,
+                8.0,
+                300.0,
+                5.0,
+                200.0,
+                bikeIf = 1.0,
+                athlete = Athlete(bodyMassKg = 70.0, trainedGut = true)
+            )
         val result = success(input)
         assertTrue(result.catchUp.droppedGrams > 0.0)
         assertEquals(alone(input.run), result.run.result)

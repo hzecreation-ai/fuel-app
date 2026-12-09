@@ -23,7 +23,8 @@ import app.fuel.engine.session.SessionResult
  * 3. rattrapage : le déficit est réparti uniformément sur tout le vélo, glucides seulement, la cible horaire du vélo
  *    restant ≤ son plafond (étape `SOFT_CAP`, ramené à 60 g/h en format court) ; le reste est abandonné, signalé au-delà
  *    de 10 g ; eau et sodium jamais reportés ;
- * 4. course : pas de rattrapage, ses propres plafonds ; T1 et T2 : aucune prise ;
+ * 4. course : pas de rattrapage, ses propres plafonds, et au plus 60 g/h (90 g/h si l'intestin est entraîné ;
+ *    décision du porteur du 09/12/2026) ; T1 et T2 : aucune prise ;
  * 5. plafond total : glucides totaux ≤ plafond horaire × durée totale ([TotalCarbsCap]) ; s'il lie, le rattrapage est
  *    retiré d'abord, puis vélo et course sont réduits dans la même proportion (ordre d'application [P], fiche 085-c) ;
  *    eau : plafonds de chaque segment seulement ;
@@ -62,7 +63,12 @@ class MultisportEngine(val parameters: EngineParameters = EngineParameters.DEFAU
             run.durationMinutes
         val shortFormat = totalMinutes <= rules.shortFormatMaxTotalMinutes
         val bikePlan = plan(bike, totalMinutes, shortFormat)
-        val runPlan = plan(run, totalMinutes, shortFormat)
+        val runCap = if (input.run.athlete.trainedGut) {
+            rules.trainedGutRunCarbCapGramsPerHour
+        } else {
+            rules.runCarbCapGramsPerHour
+        }
+        val runPlan = plan(run, totalMinutes, shortFormat, legCap = runCap)
         // Natation du triathlon : toujours sans prise (contrat de `MultisportInput`), donc un besoin théorique.
         val deficit = swim.theoreticalCarbs!!.totalGrams
         val split = split(totalMinutes, shortFormat, input.bike.athlete.trainedGut, deficit, bikePlan, runPlan)
@@ -123,15 +129,28 @@ class MultisportEngine(val parameters: EngineParameters = EngineParameters.DEFAU
 
     /**
      * Cible d'un segment vélo ou course avant rattrapage et plafond total. Hors format court : celle de
-     * [SessionEngine] et son plafond. Format court : aucun glucide (total ≤ 75 min, puis segment ≤ 30 min), sinon la cible
+     * [SessionEngine] et son plafond, abaissés au plafond propre au segment [legCap] (course : 60 ou 90 g/h). Format
+     * court : aucun glucide (total ≤ 75 min, puis segment ≤ 30 min), sinon la cible
      * ramenée entre le plancher et le plafond du format court ; plafond du segment ramené à celui du format court.
      */
-    private fun plan(result: SessionResult, totalMinutes: Double, shortFormat: Boolean): SegmentPlan {
+    private fun plan(
+        result: SessionResult,
+        totalMinutes: Double,
+        shortFormat: Boolean,
+        legCap: Double = Double.POSITIVE_INFINITY
+    ): SegmentPlan {
         val base = result.carbs.values.targetGramsPerHour
         // Vélo et course ont toujours leurs prises permises, donc l'étape « Plafond » (plafond retenu du segment).
-        val cap = result.carbs.steps.first { it.id == StepId.SOFT_CAP }.value
+        val cap = minOf(result.carbs.steps.first { it.id == StepId.SOFT_CAP }.value, legCap)
         val hours = result.durationMinutes / MINUTES_PER_HOUR
-        if (!shortFormat) return SegmentPlan(base, cap, cap, emptyList(), hours)
+        if (!shortFormat) {
+            // Cible de `SessionEngine` déjà sous le plafond du sport : seul [legCap] peut lier ici.
+            return if (base > cap) {
+                SegmentPlan(cap, cap, cap, listOf(CarbAdjustment.RUN_CAP), hours)
+            } else {
+                SegmentPlan(base, cap, cap, emptyList(), hours)
+            }
+        }
         val shortCap = minOf(cap, rules.shortFormatMaxCarbsGramsPerHour)
         val min = rules.shortFormatMinCarbsGramsPerHour
         val max = rules.shortFormatMaxCarbsGramsPerHour

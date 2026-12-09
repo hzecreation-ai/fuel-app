@@ -91,11 +91,21 @@ object GoldenFamilies {
     const val TRI_SURPLUS = "tri-surplus"
     const val TRI_SHORT = "tri-short"
     const val TRI_SHORT_SEGMENTS = "tri-short-segments"
+    const val TRI_RUN_CAP = "tri-run-cap"
     const val TRI_INVALID = "tri-invalid"
 
     /** Familles de `multisport.jsonl`, dans l'ordre du fichier. */
     val MULTISPORT: List<String> =
-        listOf(TRI_PRESETS, TRI_FREE, TRI_CATCH_UP, TRI_SURPLUS, TRI_SHORT, TRI_SHORT_SEGMENTS, TRI_INVALID)
+        listOf(
+            TRI_PRESETS,
+            TRI_FREE,
+            TRI_CATCH_UP,
+            TRI_SURPLUS,
+            TRI_SHORT,
+            TRI_SHORT_SEGMENTS,
+            TRI_RUN_CAP,
+            TRI_INVALID
+        )
 }
 
 /**
