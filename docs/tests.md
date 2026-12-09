@@ -4903,5 +4903,21 @@ Branche `feature/085-b-triathlon-donnees` (depuis `docs/085-a-triathlon-adr` `e0
 
 ### 136.2 Non vérifié / points ouverts
 - Décodeur raccordé à `session.format` après la fusion du 085-b (Q-085c-15) ; les écrans qui lisent `storedRequestOrNull()` ne gèrent pas encore un triathlon (085-d, 085-e).
-- Points PO de la fiche (ordre du plafond total, segment ≤ 30 min en format court seulement, course d'un Ironman à 88,8 g/h).
+- Points PO de la fiche : ordre du plafond total et segment ≤ 30 min en format court seulement acceptés par le PO (recette du 09/12) ; course d'un Ironman tranchée par le porteur (plafond 60 / 90 g/h, Q-085c-17). Restent pour le diététicien (CA20).
 - CI non lancée (rien poussé) ; aucun écran (085-d).
+
+### 136.3 Revue + QA (09/12/2026, QA)
+Passe unique revue de code + QA sur `git diff origin/develop..HEAD` (10 commits `ce4f1d1` → `48873ca`). **Verdict : vert avec réserve** (BUG-211, mineur, à trancher avant la fusion s'il se corrige dans le moteur).
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-085c-22 | Corpus v7, v8, v9 inchangés | SHA-256 de chaque fichier contre `origin/develop` | OK : tous identiques (seul `engine-v9/README.md` complété, texte) |
+| Q-085c-23 | `parameters-v9.json` figé avant le moteur | `ce4f1d1` ne touche aucun fichier de `engine/` ; test jetable : `EngineParameters.DEFAULT` actuel encodé par `PersistenceJson`, bloc `multisport` retiré ⇒ identique octet pour octet (8 182 octets) | OK |
+| Q-085c-24 | `cases.jsonl` v10 = v9 à `engineVersion` près | script Node indépendant (3 224 lignes : remplacement textuel 9 → 10 identique, et comparaison JSON sans `engineVersion` : 0 écart) | OK |
+| Q-085c-25 | `multisport.jsonl` cohérent avec le code | générateur relancé vers un dossier temporaire : `multisport.jsonl` `8ce164c9…73a5dc` et `cases.jsonl` `ef0fceb9…584a63a` identiques | OK |
+| Q-085c-26 | Calcul à la main, M et Ironman | voir fiche 085-c, « Revue + QA » | OK (écarts < 0,01 g) |
+| Q-085c-27 | Contre-épreuves rejouées : rattrapage sans borne ; format court `< 150` ; total `< 75` ; segment `< 30` ; plafond de la course retiré ; fenêtre du vélo 15 → 10 ; course avec les fenêtres du vélo | mutation puis `git checkout`, `git diff` vide ensuite | toutes rouges (tests `:engine` ciblés et `GoldenMultisportCorpusV10Test`) |
+| Q-085c-28 | Garde-fous `EngineEntryGuardTest`, `SportCatalogGuardTest` | inchangés dans le diff, verts | OK |
+| Q-085c-29 | Couverture | JaCoCo : package `multisport` 0 branche manquée sur 98 ; `:engine` instructions 98,6 %, branches 96,0 % | OK |
+| Q-085c-30 | Suite complète `--rerun-tasks` + release | Gradle (JDK 21) | **verte** : app 2 563 (201 ignorés), data 218 (1 ignoré), engine 704, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug` ; `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts |
+| Q-085c-31 | Cohérence du `SessionResult` d'un segment après les règles du triathlon | test jetable : course d'un Ironman, cible 60, brut 88,75, `capped = false`, aucun avertissement | **KO mineur** : BUG-211 |

@@ -1,6 +1,6 @@
 # Ticket 085-c — Triathlon : moteur `MultisportEngine`, moteur v10
 
-- **Statut** : En revue (développeur, 09/12/2026, branche `feature/085-c-triathlon-moteur`)
+- **Statut** : Revue + QA vert avec réserve (BUG-211), 09/12/2026, branche `feature/085-c-triathlon-moteur`
 - **Taille** : L (moteur, nouveau corpus figé, gel des paramètres v9)
 - **Dépendances** : 085-a (ADR acceptée ; valeurs du PO du 09/12/2026)
 - **Parent** : 085 (ADR 014 § 2 et § 3)
@@ -99,3 +99,37 @@ Sur proposition du PO (recette `docs/revues/2026-12-09-085c-po.md`, point 3) : *
 - Tests : `MultisportRunCapTest` (70.3 et Ironman, entraîné / non entraîné, bornes « cible = plafond » / « plafond juste en dessous », vélo et format court non concernés, paramètres) ; famille `tri-run-cap` (40 cas) et règle « course ≤ 60 / 90 g/h » revérifiée sur chaque cas du corpus. Package `multisport` : 0 branche manquée sur 98.
 - Corpus : `multisport.jsonl` régénéré une fois (`b78e686`, voir le README) ; 83 cas de la première génération changés, tous hors format court.
 - Résultats Gradle après la décision (JDK 21) : app 2 563 (201 ignorés), data 218 (1 ignoré), engine 704, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug`, release + `checkReleaseApiKeyEntryAbsent` verts.
+
+## Revue + QA (09/12/2026)
+**Verdict : vert avec réserve** — aucun défaut bloquant ; une réserve mineure, [BUG-211](BUG-211-triathlon-segment-capped-et-avertissements-perimes.md) (`values.capped` et avertissements de glucides d'un segment gardés du segment seul), **à trancher avant la fusion** si la correction va dans le moteur (elle changerait `multisport.jsonl`) ; sinon contrat à écrire et à reprendre au 085-d. Passe unique sur `git diff origin/develop..HEAD` ; détail : `docs/tests.md` § 136.3.
+
+### Critères d'acceptation
+| CA | Verdict | Preuve |
+|---|---|---|
+| CA1 porte d'entrée | OK | `MultisportEngine` n'appelle que `SessionEngine` (et `session.advice`, rendue `internal`) ; `EngineEntryGuardTest` vert, inchangé. |
+| CA2 `MultisportRequest`, décodeur | OK | `MultisportRequestTest`, `StoredCalculationTest` ; `SessionRequest` non modifiée ; `decodeStoredInputs` selon `SessionFormat`, `when` exhaustif. |
+| CA3 natation | OK | Adaptateur : `OPEN_WATER`, température nulle, sans combinaison, `feedSupport = false` ; `MultisportInput` le vérifie ; conseils, avertissements, hypothèses et étapes d'hydratation retirés (vu dans le résultat du M et de l'Ironman). |
+| CA4 `theoreticalCarbs` | OK | Rempli seulement si prises refusées ; `cases.jsonl` v10 = v9 à `engineVersion` près (script Node indépendant, 0 écart) ; `GoldenCorpusV9Test` vert avec `parameters-v9.json`. |
+| CA5 rattrapage | OK | `offered = min(déficit, (plafond − cible) × heures du vélo)`, ajout uniforme sur tout le vélo ; eau du vélo inchangée ; avertissement strictement > 10 g ; contre-épreuve « sans borne » rouge. |
+| CA6 course, T1 / T2 | OK | Pas de rattrapage, `RUN_CAP` 60 / 90 g/h selon l'intestin, hors format court ; transitions sans prise ; contre-épreuves « plafond retiré » et « fenêtres du vélo sur la course » rouges. |
+| CA7 plafond total | OK | Table du vélo lue sur la durée totale (90 g/h ; 120 g/h intestin entraîné sur 12 h 33), 60 g/h en format court ; `TOTAL_CAP` tracé ; inatteignable avec les paramètres livrés (testé avec un plafond abaissé). |
+| CA8 format court | OK | ≤ 150 inclus, ≤ 75 ⇒ rien, segment ≤ 30 ⇒ rien, plancher 30 / plafond 60 ; contre-épreuves `< 150`, `< 75`, `< 30` toutes rouges. |
+| CA9 fenêtres | OK | Vélo 15 / 0, course `scheduleFor(RUNNING)` (10 / 15) ; `scheduleFor` inchangé ; contre-épreuve « fenêtre du vélo 15 → 10 » rouge. |
+| CA10, CA11 avant / après, durées | OK | Conseils de la natation sur la durée totale, collation au plus tard 15 min ; récupération CAL-3 = conseil fixe (indépendant de la durée), rendu une fois. |
+| CA12 résultat | OK (réserve) | Résultat par segment, totaux, rattrapage, `compositionTargets()` ; réserve BUG-211. |
+| CA13 paramètres | OK | `MultisportParameters` = valeurs 1 à 11 du PO, contrôles `init`, défaut au constructeur, `SOURCES.md`. |
+| CA14 version et corpus | OK | v7, v8, v9 identiques (SHA-256) ; `parameters-v9.json` = paramètres actuels sans le bloc `multisport`, octet pour octet, et produit par `ce4f1d1` qui ne touche pas `engine/` ; générateur relancé en dossier temporaire : `cases.jsonl` `ef0fceb9…` et `multisport.jsonl` `8ce164c9…` identiques. |
+| CA15 couverture | OK | `multisport` : 0 branche manquée sur 98 ; `:engine` 98,6 % des instructions. |
+
+### Calcul à la main (FTP 230 W, 70 kg, intestin non entraîné)
+- **M** (32 / 4 / 75 / 2 / 52 = 165 min, non court) : natation 2,667 g/h × 32/60 = 1,422 g de déficit ; place sous le plafond du vélo (60 g/h sur 1 h 15) = (60 − 50,806) × 1,25 = 11,5 g ⇒ tout rattrapé : 50,806 + 1,422 / 1,25 = **51,943 g/h** ; course 24,667 g/h < 60 ⇒ inchangée ; total = 51,943 × 1,25 + 24,667 × 52/60 = 64,93 + 21,38 = **86,31 g** ; plafond total 90 × 2,75 = 247,5 g, ne lie pas. Moteur : 51,943 / 24,667 / 86,307 g. Identique.
+- **Ironman** (80 / 8 / 375 / 5 / 285 = 753 min) : déficit 40 × 80/60 = 53,33 g ; place (90 − 82,593) × 6,25 = 46,29 g ⇒ ajouté 46,29, abandonné 7,04 (≤ 10 : pas d'avertissement) ; vélo **90 g/h** ; course 88,75 → **60 g/h** (`RUN_CAP`) ; total 90 × 6,25 + 60 × 4,75 = **847,5 g** ; plafond 90 × 12,55 = 1 129,5 g. Moteur : identique. Intestin entraîné : déficit entier (plafond du vélo 120), vélo 82,593 + 8,533 = 91,126 g/h, course 88,75 (< 90), total 569,54 + 421,56 = 991,10 g = moteur.
+
+### Réponses aux points d'attention
+- **Étape `SOFT_CAP` de la course = plafond effectif même quand il ne lie pas** : **acceptable**. C'est la convention existante de l'étape (« plafond retenu », ticket 111 : min du plafond de la méthode et de celui du sport, affiché même quand la cible est en dessous), et la même que le vélo en format court. Conséquence à reprendre au 085-d (BUG-211) : `carbCapOrigin` compare cette étape au plafond du sport (60 ≠ 90).
+- **Tests existants modifiés** : légitimes, rien d'affaibli — épingles de version 9 → 10 (`EngineVersionTest`, `MethodFactsTest`, `CyclingWithoutFtpLevelTest` : cible vélo 15 g/h inchangée) ; `EngineParametersSerializationTest` (clé `multisport` ajoutée à la liste exigée ; « se termine par le bloc `sportRules` » devenu « suivi du bloc `multisport` », même force) ; `GoldenSnapshot` (fonctions `internal`, `plan` paramétré par sport et intervalle : sorties v7 à v9 identiques, prouvé par les corpus verts) ; `GoldenCorpusV9Test` (rejeu avec `parameters-v9.json`, seule exception `engineVersion`, empreinte du fichier épinglée) ; tests isolés du plafond de la course ajoutés (`MultisportRunCapTest`).
+- **Robustesse (remarque, non bloquant)** : `plan()` suppose une étape `SOFT_CAP` (vélo et course avec prises permises) et `aggregate()` un `theoreticalCarbs` non nul (natation sans ravitaillement) : vrai avec les `SportRules` livrées, mais des règles personnalisées (course `NEVER`, natation `ALWAYS`) lèveraient `NoSuchElementException` / `NullPointerException` au lieu d'une erreur propre. Les règles ne sont pas modifiables par l'utilisateur : à noter seulement.
+- Correction de doc faite par la QA : commentaire de `MultisportRunCapTest` (« format court » attribué au M, qui ne l'est pas) ; `tests.md` § 136.2 (points PO tranchés) et § 136.3.
+
+### Gradle (JDK 21, `--rerun-tasks`)
+spotless, `:app:lintDebug`, `:engine:check` (JaCoCo), `:app:assembleDebug` verts ; app 2 563 tests (201 ignorés), data 218 (1 ignoré), engine 704, network 153 : 0 échec. `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` vert. CI non lancée (rien poussé).

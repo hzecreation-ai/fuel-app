@@ -80,7 +80,10 @@ class MultisportRunCapTest {
         assertEquals(listOf(CarbAdjustment.RUN_CAP), below.run.adjustments)
     }
 
-    /** Le vélo n'est pas concerné ; en format court, le plafond du format court (60 g/h) s'applique seul. */
+    /**
+     * Le vélo n'est pas concerné ; ni la course du sprint (format court : le plafond du format court, 60 g/h, s'applique
+     * seul), ni celle du M (hors format court, déjà sous 60 g/h).
+     */
     @Test
     fun `the bike and the short format are unaffected`() {
         for (p in listOf(HALF, FULL)) {
