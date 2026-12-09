@@ -1,0 +1,64 @@
+# Corpus figé du moteur v10 (ticket 085-c, triathlon)
+
+Décision écrite : fiche [085-c](../../../../../../docs/tickets/085-c-triathlon-moteur-multisport.md) et
+[ADR 014](../../../../../../docs/decisions/014-seance-multisport-a-segments.md) § 2. Le moteur v10 ajoute le triathlon
+(`MultisportEngine`, bloc `multisport` des paramètres) ; les séances simples sont **identiques à la v9**. Les corpus v7
+(`../engine-v7/`), v8 (`../engine-v8/`, rejoué avec `parameters-v8.json`) et v9 (`../engine-v9/`, rejoué avec
+`parameters-v9.json`) restent figés et verts.
+
+| Fichier | Contenu | Test |
+|---|---|---|
+| `cases.jsonl` | séances simples : les **3 224 cas du corpus v9, à l'identique** (identifiants, entrées, paramètres, variantes, ordre), recalculés par le moteur v10 | `GoldenCorpusV10Test` |
+| `multisport.jsonl` | triathlon : 210 cas | `GoldenMultisportCorpusV10Test` |
+
+## `cases.jsonl`
+Même format que les corpus v7 à v9 (README du v7, ajouts des v8 et v9). Seule différence avec `../engine-v9/cases.jsonl` :
+les clés `engineVersion` valent 10 (3 075 succès). Vérifié par `GoldenCorpusV10Test` (« no simple session output changes
+between v9 and v10 ») et, à la génération, par un contrôle hors code de test : `engine-v9/cases.jsonl` dont
+`"engineVersion":9` est remplacé par `"engineVersion":10` est identique octet pour octet à ce fichier.
+
+## `multisport.jsonl`
+Une ligne JSON par cas : `id`, `family`, `note`, `parameters` (`DEFAULT`), `composition` (présent et vrai pour le
+sous-ensemble), `request` (la `MultisportRequest` enregistrée dans `inputsJson`, par `PersistenceJson`), `expected`.
+
+| Famille | Cas | Contenu |
+|---|---|---|
+| `tri-presets` | 64 | Sprint, M, 70.3, Ironman (durées types du PO) × natation Tempo / Course × vélo avec puissance (IF 0,90 / 0,85 / 0,78 / 0,70, FTP 230 W) / au ressenti Course × intestin entraîné non / oui × air par défaut / 30 °C 60 % ; 70 kg |
+| `tri-free` | 60 | saisie libre tirée au sort, graine `GoldenMultisportFactory.SEED` = 20261209 (durées, transitions de 0 à 10 min, intensités, conditions) |
+| `tri-catch-up` | 30 | natation Course de 20 à 100 min × vélo de 5 h à IF 0,60 / 0,75 / 0,85 × intestin entraîné : rattrapage complet, borné ou nul |
+| `tri-surplus` | 10 | vélo au plafond (IF 1,0, 5 h) avec natation de 15 à 90 min, Ironman IF 0,70 et 0,80 : surplus abandonné ≤ 10 g et > 10 g |
+| `tri-short` | 27 | total 74, 75, 76, 149, 150, 151 min × vélo IF 0,55 / 1,0 × course Facile / Course ; vélo ramené à 60 g/h ; rattrapage au-dessus du plancher ; vélo de 30 min avec déficit |
+| `tri-short-segments` | 8 | vélo puis course de 29, 30, 31 min en format court ; course et vélo de 30 min hors format court |
+| `tri-invalid` | 11 | erreurs d'un segment (natation, vélo, course), transitions négatives, conditions communes hors bornes, cumul |
+
+`expected` : `outcome` (`SUCCESS` / `INVALID`), `errors` ; sinon `engineVersion`, `totalDurationMinutes`, `t1Minutes`,
+`t2Minutes`, `shortFormat`, `catchUp` `[déficit, ajouté, abandonné]`, `totalCarbsCap` `[g/h, g, retiré]`, `totals`,
+`warnings`, `advice` (collation `[min g, max g, fenêtre min, au plus tard min]`), `recovery` `[min g, max g, min]`, et
+`segments` (natation, vélo, course) : `leg`, durée, `baseCarbsGramsPerHour`, `adjustments`, `intakesDuring`,
+`theoreticalCarbs` `[g/h, g]` (natation), `carbs` et `hydration` (valeurs, étapes, codes), `schedule` (réglages
+d'échéancier du segment), `targets` (`compositionTargets()`), et pour le sous-ensemble `plan` (vélo et course :
+`PlanComposer` sur les produits du corpus puis échéancier, piste de boisson et rappels avec les réglages du segment,
+intervalles par défaut, 15 et 30 min — même format que les autres corpus). 112 cas dans le sous-ensemble.
+
+Couverture exigée par le test : toutes les familles et tous les formats préremplis ; toutes les règles
+`CarbAdjustment` sauf `TOTAL_CAP` (inatteignable avec les paramètres livrés, couvert par `MultisportTotalCapTest`) ;
+`CATCH_UP_SURPLUS_DROPPED` ; format court et non court. Règles revérifiées sur chaque succès du fichier : natation sans
+glucide ni eau, vélo sous son plafond, rattrapage ≤ déficit, total ≤ plafond total, fenêtres du vélo 15 / 0 min,
+format court entre 30 et 60 g/h (ou 0), avertissement si et seulement si surplus > 10 g.
+
+## Génération
+- Générateur : `GoldenCorpusGenerator` (`GoldenCaseFactory.v10()` et `GoldenMultisportFactory.all()`), **hors de la
+  suite normale** (variable d'environnement `FUEL_GOLDEN_OUT`), refuse d'écraser un fichier existant.
+- Lancé **une seule fois** le 09/12/2026 sur le commit `59ea3e2` (branche `feature/085-c-triathlon-moteur`) :
+  ```sh
+  FUEL_GOLDEN_OUT="$PWD/app/src/test/resources/golden/engine-v10" \
+    ./gradlew :app:testDebugUnitTest --tests app.fuel.domain.golden.GoldenCorpusGenerator --rerun
+  ```
+- `cases.jsonl` : 3 224 cas, 12 688 567 octets, SHA-256
+  `ef0fceb9419b9c521c63721a7bd93dd1d4e2da4b3f00b9608c369d407584a63a`.
+- `multisport.jsonl` : 210 cas, 2 499 708 octets, SHA-256
+  `df596a771c55b21cb8f10b28da6060f00ee7b4943469af1f4146b35af87ab1eb`.
+
+## Comparaison
+Comme aux v7 à v9, **sans aucune exception** : codes, noms, booléens à l'égalité exacte, listes dans l'ordre, nombres
+à `1e-9` près en relatif ; la `request` relue doit se réécrire à l'identique.
