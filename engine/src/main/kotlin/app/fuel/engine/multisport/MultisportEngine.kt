@@ -242,7 +242,12 @@ class MultisportEngine(val parameters: EngineParameters = EngineParameters.DEFAU
      */
     private fun withCarbs(result: SessionResult, rate: Double, softCap: Double, rawTarget: Double): SessionResult {
         val carbs = result.carbs
-        val total = rate * result.durationMinutes / MINUTES_PER_HOUR
+        // Cible inchangée : total du segment seul gardé tel quel (pas d'écart d'arrondi avec la séance simple).
+        val total = if (rate == carbs.values.targetGramsPerHour) {
+            carbs.values.totalGrams
+        } else {
+            rate * result.durationMinutes / MINUTES_PER_HOUR
+        }
         val capped = rate > 0.0 && rate < rawTarget - EPSILON
         val steps = carbs.steps.map { step ->
             when (step.id) {
