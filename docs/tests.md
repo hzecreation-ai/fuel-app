@@ -4843,3 +4843,27 @@ Lecture : avec un seul arrêt (1 h 31 à 1 h 44), tout le total part d'un coup :
 | Q-119-31 | BUG-210 corrigé : lignes empilées dès qu'une boisson est tendue (`CompanionPlanModel.hasDrink`) ; « 250 mL » sur une ligne à 100 % et 200 % | `CompanionCardDrinkLineTest` (`lineCount == 1`, rouge à 100 % sans le correctif), `CompanionPlanModelTest`, captures `119-carte-accompagnateur-2h10-seuil-*` relues | OK |
 
 Non vérifié : CA12 (PO), CI (rien poussé), installation sur le S25.
+
+## 135. Moteur v10 : triathlon, `MultisportEngine` (ticket 085-c) — réalisation
+### 135.1 Plan et résultats (09/12/2026, développeur)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-085c-01 | CA1 : porte d'entrée `MultisportEngine`, package `multisport`, aucun calculateur appelé hors du moteur | `MultisportEngineTest`, `EngineEntryGuardTest` | OK |
+| Q-085c-02 | CA2 : `MultisportRequest` (aller-retour JSON, formats préremplis, contrat des sports), adaptateur, décodeur unique sur les deux formats | `MultisportRequestTest` | OK |
+| Q-085c-03 | CA3 : natation en eau libre imposée, sans prise, conseils / avertissements / hypothèses / détail de l'hydratation retirés | `MultisportEngineTest`, `MultisportRequestTest` ; corpus (règle « natation sans glucide ni eau » sur 199 succès) | OK |
+| Q-085c-04 | CA4 : `theoreticalCarbs` rempli seulement si prises refusées ; séances simples inchangées | `SessionEngineTheoreticalCarbsTest` ; `GoldenCorpusV10Test` (« no simple session output changes ») ; corpus v9 vert | OK |
+| Q-085c-05 | CA5 et CA6 : rattrapage borné par le plafond du vélo, surplus, avertissement strictement > 10 g, eau et sodium non reportés ; course sans rattrapage ; T1 / T2 sans prise | `MultisportEngineTest` ; familles `tri-catch-up`, `tri-surplus` | OK |
+| Q-085c-06 | CA7 : plafond total aux bornes (égal : rien retiré ; juste au-dessus : réduction), ordre de réduction, eau par segment | `MultisportTotalCapTest` (plafond abaissé : inatteignable avec les paramètres livrés) | OK |
+| Q-085c-07 | CA8 : format court 75 / 76, 150 / 151, segments 30 / 31 min, plancher et plafond | `MultisportShortFormatTest` ; familles `tri-short`, `tri-short-segments` | OK |
+| Q-085c-08 | CA9 : fenêtres vélo 15 / 0, course 10 / 15, `scheduleFor` inchangé | `MultisportEngineTest` ; corpus (règle revérifiée sur chaque succès) | OK |
+| Q-085c-09 | CA10 et CA11 : conseils et collation (au plus tard 15 min) sur la durée totale, CAL-3 sur la durée totale ; tables lues sur la durée du segment | `MultisportEngineTest` | OK |
+| Q-085c-10 | CA12 et CA13 : résultat par segment, `compositionTargets()` ; `EngineParameters.multisport` (défaut, sérialisation, contrôles) | `MultisportEngineTest`, `MultisportParametersTest`, `EngineParametersSerializationTest` | OK |
+| Q-085c-11 | CA14 : version 10, `parameters-v9.json` figé avant le moteur (`ce4f1d1`), corpus v7, v8, v9 inchangés et verts, corpus v10 généré une fois (`59ea3e2`) | `EngineVersionTest`, `GoldenCorpusTest`, `GoldenCorpusV8Test`, `GoldenCorpusV9Test`, `GoldenCorpusV10Test`, `GoldenMultisportCorpusV10Test` ; contrôle `sed` v9 → v10 (identiques) | OK |
+| Q-085c-12 | CA15 : couverture `:engine` ≥ 90 %, package `multisport` à 100 % des branches | JaCoCo (`:engine:check`) | OK : 0 branche manquée sur 94, instructions ≈ 98,6 % |
+| Q-085c-13 | Contre-épreuves 1 (rattrapage), 2 et 2 bis (plafond total), 3 et 3 bis (format court) | mutations puis `git checkout` (fiche 085-c) | rouges comme attendu ; 2 : corpus vert (plafond inatteignable par défaut) |
+| Q-085c-14 | Suite complète + release | Gradle (JDK 21, JBR d'Android Studio) | **verte** : app 2 562 (201 ignorés), data 204 (1 ignoré), engine 699, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug` ; `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts |
+
+### 135.2 Non vérifié / points ouverts
+- Décodeur raccordé à `session.format` seulement après la fusion du 085-b (booléen en attendant).
+- Points PO de la fiche (ordre du plafond total, segment ≤ 30 min en format court seulement, course d'un Ironman à 88,8 g/h).
+- CI non lancée (rien poussé) ; aucun écran (085-d).
