@@ -39,6 +39,8 @@ sealed interface HydrationIntensity {
  * @property waterTemperatureCelsius température de l'eau saisie ; `null` ⇒ ligne par défaut, signalée. Contrôlée (bornes
  * de `WaterSweatParameters`) dès qu'elle est fournie.
  * @property wetsuit combinaison portée.
+ * @property intakeWaterCap plafond d'eau par arrêt (ticket 119, moteur v9 ; `SportRules.maxWaterPerIntakeMl`) et nombre
+ * d'arrêts de la séance, fournis par `SessionEngine` seulement si les prises pendant sont permises ; `null` = aucun.
  */
 data class HydrationInput(
     val durationMinutes: Double,
@@ -53,5 +55,17 @@ data class HydrationInput(
     val sportMaxWaterMlPerHour: Double? = null,
     val sweatSource: SweatSource = SweatSource.AIR,
     val waterTemperatureCelsius: Double? = null,
-    val wetsuit: Boolean = false
+    val wetsuit: Boolean = false,
+    val intakeWaterCap: IntakeWaterCap? = null
 )
+
+/**
+ * Plafond d'eau dû aux arrêts (ticket 119) : au plus [maxPerIntakeMl] à chacun des [stops] arrêts de la fenêtre des
+ * prises (à l'intervalle du sport). Eau conseillée ≤ [maxPerIntakeMl] × [stops] ÷ durée ; 0 arrêt ⇒ 0.
+ */
+data class IntakeWaterCap(val stops: Int, val maxPerIntakeMl: Double) {
+    init {
+        require(stops >= 0) { "stops must be >= 0" }
+        require(maxPerIntakeMl.isFinite() && maxPerIntakeMl > 0.0) { "maxPerIntakeMl must be finite and > 0" }
+    }
+}

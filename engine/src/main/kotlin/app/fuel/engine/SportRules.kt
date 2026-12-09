@@ -1,5 +1,7 @@
 package app.fuel.engine
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 // RÈGLE (ADR 013 § 1, ticket 111) : les valeurs par défaut du constructeur de [SportRules] sont les **règles
@@ -89,6 +91,16 @@ data class CarbSnackRule(
  * @property escortWithoutFeedSupportAfterMinutes message « prévois un accompagnateur » pour une séance qui dure
  * **strictement** plus que cette durée, dans une variante d'eau où un ravitaillement est possible mais non déclaré
  * (eau libre ; jamais en piscine : PO 08/12, Q3 et Q8) ; `null` = jamais. Commun : `null`.
+ * @property maxCarbsPerIntakeGrams glucides au plus **par arrêt** (ticket 119, moteur v9 ; chaque prise s'avale d'un coup,
+ * à l'arrêt) : la cible pendant est ramenée à ce plafond × arrêts de la fenêtre à l'intervalle du sport ÷ durée
+ * (`SessionEngine`), et l'échéancier avertit au-delà de la tolérance des jauges (`ScheduleParameters.largeIntakeCarbsGrams`,
+ * `EngineParameters.scheduleFor`). Défini, il exige [intakeIntervalMinutes] (le plafond ne dépend pas de la préférence
+ * du profil). `null` = aucun. Commun : `null`.
+ * @property maxWaterPerIntakeMl eau au plus par arrêt (ticket 119), même règle que [maxCarbsPerIntakeGrams] pour l'eau
+ * conseillée ; le sodium et la perte de poids attendue suivent l'eau retenue. `null` = aucun. Commun : `null`.
+ * Ces deux champs ne sont jamais écrits quand ils sont nuls ([EncodeDefault.Mode.NEVER], précédent
+ * `ScheduleParameters.windowsApplyToAllIntakes`) : les règles communes gardent exactement leur JSON du moteur v8 ; relus
+ * absents, ils valent `null` (valeur commune, jamais modifiée).
  */
 @Serializable
 data class SportRules(
@@ -108,7 +120,13 @@ data class SportRules(
     val beforeMealAndWaterFromMinutes: Double? = null,
     val beforeCarbSnack: CarbSnackRule? = null,
     val afterThirstAndMealFromMinutes: Double? = null,
-    val escortWithoutFeedSupportAfterMinutes: Double? = null
+    val escortWithoutFeedSupportAfterMinutes: Double? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val maxCarbsPerIntakeGrams: Double? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val maxWaterPerIntakeMl: Double? = null
 ) {
     init {
         require(minDurationForIntakesMinutes.isFinite() && minDurationForIntakesMinutes >= 0.0) {
@@ -120,7 +138,9 @@ data class SportRules(
             intakeIntervalMinutes,
             maxWaterMlPerHour,
             minIntakeIntervalMinutes,
-            maxIntakeIntervalMinutes
+            maxIntakeIntervalMinutes,
+            maxCarbsPerIntakeGrams,
+            maxWaterPerIntakeMl
         )
         require(positives.all(::isPositiveFinite)) { "sport caps and interval must be finite and > 0" }
         require(listOfNotNull(noCarbFirstMinutes, noCarbLastMinutes).all { it.isFinite() && it >= 0.0 }) {
@@ -140,6 +160,10 @@ data class SportRules(
         }
         if (minIntakeIntervalMinutes != null && maxIntakeIntervalMinutes != null) {
             require(maxIntakeIntervalMinutes >= minIntakeIntervalMinutes) { "invalid sport interval range" }
+        }
+        // Ticket 119 : le nombre d'arrêts se compte à l'intervalle du sport, jamais à la préférence du profil.
+        if (maxCarbsPerIntakeGrams != null || maxWaterPerIntakeMl != null) {
+            require(intakeIntervalMinutes != null) { "a per-intake cap needs the sport intake interval" }
         }
     }
 
@@ -172,7 +196,9 @@ data class SportRules(
          *   08/12), rien avant 45 min, fin commune de 15 min (Q2) ; eau plate et sel dans la même fenêtre ;
          * - sudation d'après l'eau (084-b), eau pendant ≤ 400 mL/h ;
          * - conseils avant (repas, verre d'eau : toutes les séances ; collation 30–60 g dans l'heure avant à partir de
-         *   75 min, Q8), après (soif, repas habituel, Q9) ; message « accompagnateur » au-delà de 120 min (Q3).
+         *   75 min, Q8), après (soif, repas habituel, Q9) ; message « accompagnateur » au-delà de 120 min (Q3) ;
+         * - moteur v9 (ticket 119 ; recette PO du 084-j, décision du porteur du 09/12/2026) : au plus 60 g de glucides et
+         *   300 mL d'eau par arrêt [P] ; la cible pendant est réduite d'autant quand la séance a peu d'arrêts.
          */
         private val SWIMMING_RULES: SportRules = SportRules(
             duringEffort = DuringEffortPolicy.WITH_FEED_SUPPORT,
@@ -196,7 +222,9 @@ data class SportRules(
                 withinMinutesBefore = 60.0
             ),
             afterThirstAndMealFromMinutes = 0.0,
-            escortWithoutFeedSupportAfterMinutes = 120.0
+            escortWithoutFeedSupportAfterMinutes = 120.0,
+            maxCarbsPerIntakeGrams = 60.0,
+            maxWaterPerIntakeMl = 300.0
         )
 
         /**

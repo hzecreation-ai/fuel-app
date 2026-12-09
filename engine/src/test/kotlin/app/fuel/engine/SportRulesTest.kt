@@ -205,7 +205,10 @@ class SportRulesTest {
                 maxIntervalMinutes = 45.0,
                 noCarbFirstMinutes = 45.0,
                 noCarbLastMinutes = 15.0,
-                windowsApplyToAllIntakes = true
+                windowsApplyToAllIntakes = true,
+                // Ticket 119 (moteur v9) : seuils d'alerte = 60 g / 300 mL par arrêt + 10 %.
+                largeIntakeCarbsGrams = 66.0,
+                largeIntakeWaterMl = 330.0
             ),
             parameters.scheduleFor(Sport.SWIMMING)
         )

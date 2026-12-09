@@ -64,7 +64,10 @@ data class EngineParameters(
      * Paramètres effectifs de l'échéancier pour [sport] (ADR 013 § 2) : [schedule] avec les surcharges du sport
      * (intervalle par défaut et ses bornes, fenêtres sans prise). Sans piste « boire en continu »
      * ([SportRules.continuousHydration] faux, ticket 084-c), les fenêtres valent aussi pour l'eau plate et le sel
-     * ([ScheduleParameters.windowsApplyToAllIntakes]). Pour les règles communes, un objet **égal** à [schedule].
+     * ([ScheduleParameters.windowsApplyToAllIntakes]). Plafond par prise du sport (ticket 119) : seuils d'alerte
+     * de l'échéancier = plafond × (1 + `composition.inRangeTolerance`) ([ScheduleParameters.largeIntakeCarbsGrams],
+     * [ScheduleParameters.largeIntakeWaterMl]) : la proposition vise la cible à la tolérance des jauges près (produits
+     * entiers), elle ne doit pas lever de fausse alerte. Pour les règles communes, un objet **égal** à [schedule].
      */
     fun scheduleFor(sport: Sport): ScheduleParameters {
         val rules = rulesFor(sport)
@@ -74,7 +77,10 @@ data class EngineParameters(
             maxIntervalMinutes = rules.maxIntakeIntervalMinutes ?: schedule.maxIntervalMinutes,
             noCarbFirstMinutes = rules.noCarbFirstMinutes ?: schedule.noCarbFirstMinutes,
             noCarbLastMinutes = rules.noCarbLastMinutes ?: schedule.noCarbLastMinutes,
-            windowsApplyToAllIntakes = schedule.windowsApplyToAllIntakes || !rules.continuousHydration
+            windowsApplyToAllIntakes = schedule.windowsApplyToAllIntakes || !rules.continuousHydration,
+            largeIntakeCarbsGrams =
+                rules.maxCarbsPerIntakeGrams?.let(::largeIntakeThreshold) ?: schedule.largeIntakeCarbsGrams,
+            largeIntakeWaterMl = rules.maxWaterPerIntakeMl?.let(::largeIntakeThreshold) ?: schedule.largeIntakeWaterMl
         )
     }
 
@@ -86,6 +92,9 @@ data class EngineParameters(
      */
     fun intervalFor(sport: Sport, profilePreferenceMinutes: Double?): Double =
         rulesFor(sport).intakeIntervalMinutes ?: profilePreferenceMinutes ?: schedule.defaultIntervalMinutes
+
+    /** Seuil d'alerte d'une prise pour un plafond par prise [cap] : cap + cap × tolérance (66 g pour 60 g, 330 mL pour 300 mL). */
+    private fun largeIntakeThreshold(cap: Double): Double = cap + cap * composition.inRangeTolerance
 
     companion object {
         /** Paramètres par défaut de la version [ENGINE_VERSION], avec les règles de chaque sport. */

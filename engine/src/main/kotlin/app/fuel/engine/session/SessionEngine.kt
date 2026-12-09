@@ -1,5 +1,6 @@
 package app.fuel.engine.session
 
+import app.fuel.engine.CalcStep
 import app.fuel.engine.DuringEffortPolicy
 import app.fuel.engine.ENGINE_VERSION
 import app.fuel.engine.EngineParameters
@@ -9,6 +10,7 @@ import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
 import app.fuel.engine.SportRules
 import app.fuel.engine.StepId
+import app.fuel.engine.StepUnit
 import app.fuel.engine.WarningCode
 import app.fuel.engine.WaterVenue
 import app.fuel.engine.cycling.CarbValues
@@ -18,10 +20,12 @@ import app.fuel.engine.cycling.CyclingIntensity
 import app.fuel.engine.hydration.HydrationCalculator
 import app.fuel.engine.hydration.HydrationInput
 import app.fuel.engine.hydration.HydrationIntensity
+import app.fuel.engine.hydration.IntakeWaterCap
 import app.fuel.engine.perceived.PerceivedEffortCarbCalculator
 import app.fuel.engine.perceived.PerceivedEffortInput
 import app.fuel.engine.perceived.PerceivedIntensity
 import app.fuel.engine.perceived.TrailCourse
+import app.fuel.engine.schedule.IntakeScheduler
 
 /**
  * Porte d'entrée unique « séance → cibles » du moteur (ADR 013 § 2, ticket 110) : fonction pure, sans réseau, disque
@@ -37,7 +41,9 @@ import app.fuel.engine.perceived.TrailCourse
  *
  * Règles du sport (`EngineParameters.rulesFor`, ticket 111, ADR 013 § 2) : plafond des glucides du sport en plus de
  * celui de la méthode (étape `SOFT_CAP` = plafond retenu), plafond d'eau du sport en plus des garde-fous, décision
- * « prises pendant » ([intakesDuring], cibles pendant à 0 si aucune). Règles communes : calcul v7 inchangé.
+ * « prises pendant » ([intakesDuring], cibles pendant à 0 si aucune). Plafond par prise (ticket 119, moteur v9) :
+ * cibles des glucides et de l'eau ramenées à « au plus par arrêt × arrêts ÷ durée » ([intakeStops]). Règles communes :
+ * calcul v7 inchangé.
  */
 class SessionEngine(val parameters: EngineParameters = EngineParameters.DEFAULT) {
     private val cycling = CyclingCarbCalculator(parameters.cycling, parameters.recovery)
@@ -108,17 +114,25 @@ class SessionEngine(val parameters: EngineParameters = EngineParameters.DEFAULT)
         val durationMinutes = input.durationMinutes
             ?: carbs.step(StepId.ESTIMATED_DURATION)?.times(MINUTES_PER_HOUR)
             ?: return EngineResult.Invalid(listOf(InputError.DURATION_MISSING))
-        val hydrationOutcome =
-            hydration.calculate(hydrationInput(input, durationMinutes, hydrationIntensity(input.intensity, carbs)))
+        val rules = parameters.rulesFor(input.sport)
+        val decision = intakesDuring(rules, durationMinutes, input.feedSupport)
+        // Ticket 119 (moteur v9) : plafond par prise, seulement si le sport en a un et que les prises sont permises.
+        val stops = intakeStops(input.sport, rules, durationMinutes).takeIf { decision is IntakesDuringEffort.Allowed }
+        val waterCap = stops?.let { n -> rules.maxWaterPerIntakeMl?.let { IntakeWaterCap(n, it) } }
+        val hydrationOutcome = hydration.calculate(
+            hydrationInput(input, durationMinutes, hydrationIntensity(input.intensity, carbs))
+                .copy(intakeWaterCap = waterCap)
+        )
+        val cappedCarbs = stops?.let { n ->
+            rules.maxCarbsPerIntakeGrams?.let { withIntakeCap(carbs, durationMinutes, n, it) }
+        } ?: carbs
         return when (hydrationOutcome) {
             is EngineResult.Invalid -> EngineResult.Invalid(hydrationOutcome.errors.distinct())
 
             is EngineResult.Success -> {
-                val rules = parameters.rulesFor(input.sport)
-                val decision = intakesDuring(rules, durationMinutes, input.feedSupport)
                 val result = SessionResult(
                     durationMinutes,
-                    carbs,
+                    cappedCarbs,
                     hydrationOutcome.value,
                     carbMethod(input),
                     rules,
@@ -130,6 +144,57 @@ class SessionEngine(val parameters: EngineParameters = EngineParameters.DEFAULT)
                 EngineResult.Success(if (decision is IntakesDuringEffort.None) withoutIntakes(result) else result)
             }
         }
+    }
+
+    /**
+     * Nombre d'arrêts de la fenêtre des prises (ticket 119, D1) : créneaux de l'échéancier effectif du sport
+     * ([EngineParameters.scheduleFor]) à l'intervalle **du sport** ([EngineParameters.intervalFor] sans préférence du
+     * profil : l'intervalle du sport y prime toujours, exigé par `SportRules` dès qu'un plafond par prise est défini) —
+     * la règle du bloc « À l'arrêt » du résultat (084-g). `null` si le sport n'a aucun plafond par prise.
+     */
+    internal fun intakeStops(sport: Sport, rules: SportRules, durationMinutes: Double): Int? {
+        if (rules.maxCarbsPerIntakeGrams == null && rules.maxWaterPerIntakeMl == null) return null
+        return IntakeScheduler(parameters.scheduleFor(sport))
+            .carbSlots(durationMinutes, parameters.intervalFor(sport, null))
+            .size
+    }
+
+    /**
+     * Glucides avec le plafond par prise (ticket 119, D1 et D3) : après le calcul de la méthode, quelle qu'elle soit.
+     * Étapes `INTAKE_STOPS`, `MAX_CARBS_PER_INTAKE`, `CARBS_INTAKE_CAP_PER_HOUR` insérées avant `TARGET_PER_HOUR`
+     * (présentes même si le plafond ne limite pas) ; cible retenue = min(cible, [maxPerIntake] × [stops] ÷ durée), total =
+     * cible × durée ; `CARBS_LIMITED_BY_INTAKE_SIZE` seulement si la cible baisse. `capped` (plafond doux) et la cible
+     * brute ne changent pas. 0 arrêt ⇒ cible 0, sans division par zéro (la durée est > 0).
+     */
+    private fun withIntakeCap(
+        carbs: SessionCarbs,
+        durationMinutes: Double,
+        stops: Int,
+        maxPerIntake: Double
+    ): SessionCarbs {
+        val hours = durationMinutes / MINUTES_PER_HOUR
+        val capPerHour = maxPerIntake * stops / hours
+        val target = carbs.values.targetGramsPerHour
+        val limited = target > capPerHour
+        val retained = if (limited) capPerHour else target
+        val total = if (limited) retained * hours else carbs.values.totalGrams
+        val capSteps = listOf(
+            CalcStep(StepId.INTAKE_STOPS, stops.toDouble(), StepUnit.COUNT),
+            CalcStep(StepId.MAX_CARBS_PER_INTAKE, maxPerIntake, StepUnit.GRAMS),
+            CalcStep(StepId.CARBS_INTAKE_CAP_PER_HOUR, capPerHour, StepUnit.GRAMS_PER_HOUR)
+        )
+        val steps = carbs.steps.flatMap { step ->
+            when (step.id) {
+                StepId.TARGET_PER_HOUR -> capSteps + step.copy(value = retained)
+                StepId.TOTAL -> listOf(step.copy(value = total))
+                else -> listOf(step)
+            }
+        }
+        return carbs.copy(
+            values = carbs.values.copy(targetGramsPerHour = retained, totalGrams = total),
+            steps = steps,
+            warnings = carbs.warnings + listOfNotNull(WarningCode.CARBS_LIMITED_BY_INTAKE_SIZE.takeIf { limited })
+        )
     }
 
     /**

@@ -41,7 +41,8 @@ class EngineStringsTest {
 
     @Test
     fun `every step, warning, assumption and error has a complete French text`() {
-        checkTexts("StepId", StepId.entries.map { it.name to resources.getString(it.labelRes()) })
+        // Ticket 119 : « Arrêts possibles » cite l'intervalle et la fenêtre des arrêts (`StepId.label`).
+        checkTexts("StepId", StepId.entries.map { it.name to it.label(resources) })
         checkTexts("WarningCode", WarningCode.entries.map { it.name to it.text(resources) })
         checkTexts("AssumptionCode", AssumptionCode.entries.map { it.name to it.text(resources) })
         checkTexts("InputError", InputError.entries.map { it.name to it.text(resources) })

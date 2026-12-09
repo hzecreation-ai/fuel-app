@@ -65,6 +65,9 @@ internal fun noIntakeScope(id: StepId): NoIntakeScope = when (id) {
     StepId.REPLACEMENT_FACTOR,
     StepId.RAW_TARGET_PER_HOUR,
     StepId.SOFT_CAP,
+    StepId.INTAKE_STOPS,
+    StepId.MAX_CARBS_PER_INTAKE,
+    StepId.CARBS_INTAKE_CAP_PER_HOUR,
     StepId.TARGET_PER_HOUR,
     StepId.TOTAL,
     StepId.MATRIX_TARGET_PER_HOUR,
@@ -72,6 +75,8 @@ internal fun noIntakeScope(id: StepId): NoIntakeScope = when (id) {
     StepId.WATER_NEEDED_PER_HOUR,
     StepId.WATER_FLOOR,
     StepId.WATER_CEILING,
+    StepId.MAX_WATER_PER_INTAKE,
+    StepId.WATER_INTAKE_CAP_PER_HOUR,
     StepId.WATER_TARGET_PER_HOUR,
     StepId.WATER_TOTAL,
     StepId.SWEAT_SODIUM_CONCENTRATION,
@@ -106,6 +111,8 @@ internal fun noIntakeScope(code: WarningCode): NoIntakeScope = when (code) {
     WarningCode.WATER_LIMITED_BY_SWEAT_LOSS,
     WarningCode.SODIUM_CAPPED_AT_MAX,
     WarningCode.SODIUM_RAISED_TO_MIN,
+    WarningCode.CARBS_LIMITED_BY_INTAKE_SIZE,
+    WarningCode.WATER_LIMITED_BY_INTAKE_SIZE,
     WarningCode.PLANNED_WATER_ABOVE_RECOMMENDED_CEILING,
     WarningCode.PLANNED_WATER_ABOVE_SWEAT_LOSS,
     WarningCode.PLANNED_WATER_ABOVE_MAX,
@@ -117,7 +124,8 @@ internal fun noIntakeScope(code: WarningCode): NoIntakeScope = when (code) {
     WarningCode.DRINK_CARB_CONCENTRATION_HIGH,
     WarningCode.DRINK_SODIUM_CONCENTRATION_HIGH,
     WarningCode.ITEMS_NOT_SCHEDULED,
-    WarningCode.INTAKE_IN_NO_CARB_WINDOW -> NoIntakeScope.DURING_TARGET
+    WarningCode.INTAKE_IN_NO_CARB_WINDOW,
+    WarningCode.LARGE_INTAKE -> NoIntakeScope.DURING_TARGET
 }
 
 /**

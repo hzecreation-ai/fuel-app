@@ -27,9 +27,9 @@ class GoldenCorpusV8Test : GoldenCorpusChecks() {
     override val families = GoldenFamilies.ALL_V8
     override val sports = Sport.entries
     override val unreachableErrors = UNREACHABLE_ERRORS
-    override val unreachableWarnings = UNREACHABLE_WARNINGS
+    override val unreachableWarnings = UNREACHABLE_WARNINGS + V9_ONLY_WARNINGS
     override val unreachableAssumptions = UNREACHABLE_ASSUMPTIONS
-    override val unreachableSteps = UNREACHABLE_STEPS
+    override val unreachableSteps = UNREACHABLE_STEPS + V9_ONLY_STEPS
     override val defaultParameters = GoldenParameters.V8
 
     /**

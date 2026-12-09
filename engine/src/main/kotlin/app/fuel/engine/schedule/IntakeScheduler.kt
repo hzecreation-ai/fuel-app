@@ -53,6 +53,13 @@ data class IntakeSchedule(
      */
     fun outsideIntakeWindow(intake: ScheduledIntake): Boolean =
         IntakeScheduler.outsideIntakeWindow(parameters, intake, durationMinutes)
+
+    /**
+     * Grosse prise d'un coup (ticket 119, moteur v9) : glucides au-delà de [ScheduleParameters.largeIntakeCarbsGrams]
+     * **ou** eau au-delà de [ScheduleParameters.largeIntakeWaterMl] (seuils nuls : jamais ; vélo, course, trail). Règle
+     * unique de `LARGE_INTAKE` et du repère de la ligne dans l'appli.
+     */
+    fun largeIntake(intake: ScheduledIntake): Boolean = IntakeScheduler.largeIntake(parameters, intake)
 }
 
 /**
@@ -72,6 +79,8 @@ data class IntakeSchedule(
  * dans les minutes interdites est acceptée mais signalée (`INTAKE_IN_NO_CARB_WINDOW`) ; si `windowsApplyToAllIntakes`,
  * toute prise déplacée hors de la fenêtre l'est aussi (ticket 084-j, [IntakeSchedule.outsideIntakeWindow]). Un produit
  * ajouté à la main est déduit de `unplaced` s'il y figurait.
+ * Grosse prise d'un coup (ticket 119) : `LARGE_INTAKE` dès qu'une prise dépasse un seuil d'alerte des paramètres
+ * ([IntakeSchedule.largeIntake]), à la construction comme après chaque édition.
  *
  * Bornes (BUG-011) : quantité ≤ 1 000 unités par ligne, au plus 600 prises.
  */
@@ -273,6 +282,8 @@ class IntakeScheduler(private val parameters: ScheduleParameters = EngineParamet
         if (unplaced.isNotEmpty()) warnings += WarningCode.ITEMS_NOT_SCHEDULED
         val forbidden = intakes.any { outsideIntakeWindow(params, it, durationMinutes) }
         if (forbidden) warnings += WarningCode.INTAKE_IN_NO_CARB_WINDOW
+        // Ticket 119 : dans build(), donc aussi après move / add / remove (prises fusionnées à la main).
+        if (intakes.any { largeIntake(params, it) }) warnings += WarningCode.LARGE_INTAKE
         return IntakeSchedule(
             durationMinutes = durationMinutes,
             intervalMinutes = interval,
@@ -339,6 +350,13 @@ class IntakeScheduler(private val parameters: ScheduleParameters = EngineParamet
             val first = params.noCarbFirstMinutes - EPSILON
             val last = durationMinutes - params.noCarbLastMinutes + EPSILON
             return concerned && (intake.atMinutes < first || intake.atMinutes > last)
+        }
+
+        /** Voir [IntakeSchedule.largeIntake]. */
+        internal fun largeIntake(params: ScheduleParameters, intake: ScheduledIntake): Boolean {
+            val carbs = params.largeIntakeCarbsGrams?.let { intake.carbsGrams > it + EPSILON } ?: false
+            val water = params.largeIntakeWaterMl?.let { intake.waterMl > it + EPSILON } ?: false
+            return carbs || water
         }
     }
 }

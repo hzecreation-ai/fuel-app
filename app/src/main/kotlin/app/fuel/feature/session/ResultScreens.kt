@@ -477,7 +477,9 @@ private fun StepList(rows: List<DetailRow>, calculation: SessionCalculation) {
     SegmentedGroup {
         rows.forEachIndexed { index, row ->
             val (label, value) = when (row) {
-                is DetailRow.Engine -> stringResource(row.step.id.labelRes()) to SessionFormat.step(resources, row.step)
+                is DetailRow.Engine ->
+                    row.step.id.label(resources, calculation.parameters, calculation.request.sport) to
+                        SessionFormat.step(resources, row.step)
 
                 is DetailRow.BlocksAveragePower -> stringResource(R.string.detail_blocks_average_power) to
                     stringResource(R.string.engine_unit_watts, SessionFormat.number(row.watts))

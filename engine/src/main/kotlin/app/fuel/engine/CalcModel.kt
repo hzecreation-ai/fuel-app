@@ -27,7 +27,10 @@ enum class StepUnit {
     MILLILITERS,
     MILLIGRAMS_PER_LITER,
     MILLIGRAMS_PER_HOUR,
-    MILLIGRAMS
+    MILLIGRAMS,
+
+    /** Nombre entier (arrêts de la fenêtre des prises, ticket 119). */
+    COUNT
 }
 
 /** Identifiant d'une étape du « Détail du calcul » (CAL-1 CA4), dans l'ordre d'affichage. */
@@ -71,7 +74,19 @@ enum class StepId {
     /** Plafond doux configuré (g/h). */
     SOFT_CAP,
 
-    /** Cible retenue = min(brute, plafond) (g/h). */
+    /**
+     * Plafond par prise (ticket 119, moteur v9 ; natation) : nombre d'arrêts de la fenêtre des prises à l'intervalle du
+     * sport (`IntakeScheduler.carbSlots`). Présente aussi dans les étapes de l'eau, comme [DURATION].
+     */
+    INTAKE_STOPS,
+
+    /** Glucides au plus par arrêt (`SportRules.maxCarbsPerIntakeGrams`, g). */
+    MAX_CARBS_PER_INTAKE,
+
+    /** Plafond des glucides dû aux arrêts = par arrêt × arrêts ÷ durée (g/h) ; la cible retenue ne le dépasse pas. */
+    CARBS_INTAKE_CAP_PER_HOUR,
+
+    /** Cible retenue = min(brute, plafond) (g/h), et au plus le plafond dû aux arrêts s'il existe. */
     TARGET_PER_HOUR,
 
     /** Total de la séance = cible × durée (g). */
@@ -153,7 +168,13 @@ enum class StepId {
     /** Plafond d'eau = min(garde-fou haut, fraction max × perte sudorale) (mL/h) — prévention de l'hyponatrémie. */
     WATER_CEILING,
 
-    /** Eau conseillée = min(max(nécessaire, plancher), plafond) (mL/h). */
+    /** Eau au plus par arrêt (`SportRules.maxWaterPerIntakeMl`, mL ; ticket 119). */
+    MAX_WATER_PER_INTAKE,
+
+    /** Plafond d'eau dû aux arrêts = par arrêt × arrêts ÷ durée (mL/h ; ticket 119). */
+    WATER_INTAKE_CAP_PER_HOUR,
+
+    /** Eau conseillée = min(max(nécessaire, plancher), plafond) (mL/h), et au plus le plafond dû aux arrêts s'il existe. */
     WATER_TARGET_PER_HOUR,
 
     /** Eau sur la séance (mL). */
@@ -246,6 +267,16 @@ enum class WarningCode {
      */
     WARM_WATER,
 
+    /**
+     * Plafond par prise (ticket 119, moteur v9 ; natation) : la cible des glucides est ramenée à glucides au plus par arrêt ×
+     * arrêts ÷ durée (étapes `INTAKE_STOPS`, `MAX_CARBS_PER_INTAKE`, `CARBS_INTAKE_CAP_PER_HOUR`). Seulement quand ce
+     * plafond limite vraiment la cible.
+     */
+    CARBS_LIMITED_BY_INTAKE_SIZE,
+
+    /** Même règle pour l'eau conseillée (étapes `MAX_WATER_PER_INTAKE`, `WATER_INTAKE_CAP_PER_HOUR`). */
+    WATER_LIMITED_BY_INTAKE_SIZE,
+
     // --- Contrôle d'un plan de boisson (HydrationPlanChecker, pour le ticket 006) ---
 
     /** Eau prévue au-dessus du plafond conseillé (étape `WATER_CEILING` = min(1 200, 0,8 × perte)). */
@@ -289,7 +320,14 @@ enum class WarningCode {
     ITEMS_NOT_SCHEDULED,
 
     /** Après édition manuelle, une prise de glucides tombe dans les premières ou dernières minutes (RAV-4 CA2). */
-    INTAKE_IN_NO_CARB_WINDOW
+    INTAKE_IN_NO_CARB_WINDOW,
+
+    /**
+     * Grosse prise d'un coup (ticket 119) : une prise dépasse un seuil d'alerte de l'échéancier
+     * (`ScheduleParameters.largeIntakeCarbsGrams` ou `largeIntakeWaterMl`) — intervalle allongé, prises déplacées ou
+     * fusionnées à la main. Repère de la ligne : `IntakeSchedule.largeIntake`.
+     */
+    LARGE_INTAKE
 }
 
 // Les avertissements de bornes (INTENSITY_BELOW_TABLE, INTENSITY_ABOVE_TABLE, DURATION_ABOVE_TABLE) et

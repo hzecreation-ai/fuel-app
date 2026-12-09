@@ -104,6 +104,7 @@ data class HydrationResult(
  * 3. Déficit toléré D = 2 % × poids ; eau nécessaire = max(0, S × durée − D) / durée.
  * 4. Eau conseillée = min(max(nécessaire, plancher 300), min(plafond 1 200, 0,8 × S)) : **jamais plus que la
  *    perte estimée** — le plancher cède devant cette limite (hyponatrémie, Hew-Butler 2015).
+ *    Plafond par prise (ticket 119, natation) : au plus `IntakeWaterCap.maxPerIntakeMl` × arrêts ÷ durée.
  * 5. Sodium = eau conseillée × concentration sudorale, borné entre min(200, eau × concentration max)
  *    et 1 500 mg/h.
  *    La perte sudorale estimée est plafonnée à 3 000 mL/h ; durée minimale 1 min.
@@ -194,7 +195,19 @@ internal class HydrationCalculator(private val parameters: HydrationParameters =
                 WarningCode.WATER_CAPPED_AT_MAX
             }
         }
-        val water = step(StepId.WATER_TARGET_PER_HOUR, minOf(wanted, ceiling), StepUnit.MILLILITERS_PER_HOUR)
+        val beforeIntakeCap = minOf(wanted, ceiling)
+        // Ticket 119 (moteur v9) : au plus tant par arrêt ; étapes présentes même si ce plafond ne limite pas.
+        val intakeCap = input.intakeWaterCap?.let { cap ->
+            val stops = step(StepId.INTAKE_STOPS, cap.stops.toDouble(), StepUnit.COUNT)
+            val perIntake = step(StepId.MAX_WATER_PER_INTAKE, cap.maxPerIntakeMl, StepUnit.MILLILITERS)
+            step(StepId.WATER_INTAKE_CAP_PER_HOUR, perIntake * stops / hours, StepUnit.MILLILITERS_PER_HOUR)
+        }
+        if (intakeCap != null && beforeIntakeCap > intakeCap) warnings += WarningCode.WATER_LIMITED_BY_INTAKE_SIZE
+        val water = step(
+            StepId.WATER_TARGET_PER_HOUR,
+            intakeCap?.let { minOf(beforeIntakeCap, it) } ?: beforeIntakeCap,
+            StepUnit.MILLILITERS_PER_HOUR
+        )
         val waterTotal = step(StepId.WATER_TOTAL, water * hours, StepUnit.MILLILITERS)
 
         val lossPercent = step(

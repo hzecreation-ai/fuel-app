@@ -31,6 +31,11 @@ import kotlinx.serialization.Serializable
  * continu » (`EngineParameters.scheduleFor`, natation). Jamais écrit quand il est faux ([EncodeDefault.Mode.NEVER]) :
  * le bloc `schedule` enregistré et les réglages effectifs des sports à terre gardent exactement leur JSON d'avant la
  * version 8 (corpus figé v7) ; relu absent, il vaut faux, comportement d'avant.
+ * @property largeIntakeCarbsGrams / [largeIntakeWaterMl] seuils d'alerte « grosse prise d'un coup » de l'échéancier
+ * (ticket 119, moteur v9) : une prise au-delà lève `LARGE_INTAKE` ([app.fuel.engine.schedule.IntakeSchedule.largeIntake]).
+ * `null` dans le bloc commun ; remplis seulement dans les réglages **effectifs** d'un sport qui a un plafond par prise
+ * (`EngineParameters.scheduleFor` : plafond × (1 + `composition.inRangeTolerance`), 66 g / 330 mL en natation). Jamais
+ * écrits quand ils sont nuls ([EncodeDefault.Mode.NEVER]) : JSON du bloc commun et des sports à terre inchangé.
  */
 @Serializable
 data class ScheduleParameters(
@@ -50,7 +55,13 @@ data class ScheduleParameters(
     val reminderMergeWindowMinutes: Double = 3.0,
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
-    val windowsApplyToAllIntakes: Boolean = false
+    val windowsApplyToAllIntakes: Boolean = false,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val largeIntakeCarbsGrams: Double? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val largeIntakeWaterMl: Double? = null
 ) {
     init {
         val positives =
@@ -68,6 +79,9 @@ data class ScheduleParameters(
         require(defaultHydrationRhythmMinutes in hydrationRhythmChoicesMinutes) { "default rhythm not in choices" }
         require(minHydrationPlanMinutes.isFinite() && minHydrationPlanMinutes >= 0.0) { "invalid minHydrationPlan" }
         require(reminderMergeWindowMinutes.isFinite() && reminderMergeWindowMinutes >= 0.0) { "invalid merge window" }
+        require(listOfNotNull(largeIntakeCarbsGrams, largeIntakeWaterMl).all(::isPositiveFinite)) {
+            "large intake thresholds must be finite and > 0"
+        }
     }
 
     companion object {

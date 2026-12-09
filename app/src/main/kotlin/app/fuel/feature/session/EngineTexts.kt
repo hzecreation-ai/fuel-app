@@ -18,6 +18,7 @@ import app.fuel.engine.session.BeforeAdvice
 import app.fuel.engine.session.CarbMethod
 import app.fuel.engine.session.CarbSnackAdvice
 import app.fuel.engine.session.IntakesDuringEffort
+import kotlin.math.roundToInt
 
 // Textes des codes du moteur avec leurs valeurs chiffrées, lues dans les paramètres du moteur (et non recopiées
 // dans les chaînes) : un garde-fou changé côté moteur est affiché tel quel. Les chaînes concernées portent des
@@ -42,6 +43,14 @@ fun WarningCode.formatArgs(p: EngineParameters = EngineParameters.DEFAULT): List
     WarningCode.PLANNED_CARBS_ABOVE_SOFT_CAP -> listOf(
         n(p.composition.carbsSoftCapGramsPerHour, 0),
         n(p.composition.carbsSoftCapGramsPerHour, 0)
+    )
+
+    // Ticket 119 : valeur de repli, sans échéancier connu (le seuil d'alerte) ; l'écran Horaires cite la prise
+    // (`scheduleWarningText`).
+    WarningCode.LARGE_INTAKE -> listOfNotNull(
+        intakeCapSport(p)?.let {
+            p.scheduleFor(it).largeIntakeCarbsGrams
+        }?.let { n(it, 0) }
     )
 
     else -> emptyList()
@@ -117,13 +126,69 @@ fun SessionCalculation.cappedAtSoftCapText(resources: Resources): String {
     return resources.getString(res, n(cap, 0))
 }
 
-/** Texte d'un avertissement du résultat d'une séance (le texte « plafonné » dépend de la séance, BUG-172). */
-fun WarningCode.text(resources: Resources, calculation: SessionCalculation): String =
-    if (this == WarningCode.CAPPED_AT_SOFT_CAP) {
-        calculation.cappedAtSoftCapText(resources)
-    } else {
-        text(resources, calculation.parameters)
-    }
+/**
+ * Texte d'un avertissement du résultat d'une séance (le texte « plafonné » dépend de la séance, BUG-172 ; plafond par
+ * prise : au plus par arrêt, arrêts et total lus dans le résultat, ticket 119).
+ */
+fun WarningCode.text(resources: Resources, calculation: SessionCalculation): String = when (this) {
+    WarningCode.CAPPED_AT_SOFT_CAP -> calculation.cappedAtSoftCapText(resources)
+
+    WarningCode.CARBS_LIMITED_BY_INTAKE_SIZE -> intakeSizeText(
+        resources,
+        calculation.carbs.step(StepId.MAX_CARBS_PER_INTAKE),
+        calculation.carbs.step(StepId.INTAKE_STOPS),
+        calculation.carbs.values.totalGrams
+    ) ?: text(resources, calculation.parameters)
+
+    WarningCode.WATER_LIMITED_BY_INTAKE_SIZE -> intakeSizeText(
+        resources,
+        calculation.hydration.step(StepId.MAX_WATER_PER_INTAKE),
+        calculation.hydration.step(StepId.INTAKE_STOPS),
+        calculation.hydration.values.waterTotalMl
+    ) ?: text(resources, calculation.parameters)
+
+    else -> text(resources, calculation.parameters)
+}
+
+/**
+ * Texte au pluriel de `CARBS_LIMITED_BY_INTAKE_SIZE` / `WATER_LIMITED_BY_INTAKE_SIZE` (ticket 119) : [perIntake] au plus
+ * par arrêt, [stops] arrêts, [total] de la séance ; `null` si une étape manque.
+ */
+private fun WarningCode.intakeSizeText(
+    resources: Resources,
+    perIntake: Double?,
+    stops: Double?,
+    total: Double
+): String? {
+    val plural = pluralsRes() ?: return null
+    val count = stops?.roundToInt() ?: return null
+    return resources.getQuantityString(plural, count, n(perIntake ?: return null, 0), count, n(total, 0))
+}
+
+/**
+ * Sport dont les règles ont un plafond par prise (natation, ticket 119), pour les valeurs de repli des textes sans
+ * séance ; `null` si aucun. Lu dans les paramètres, jamais recopié.
+ */
+private fun intakeCapSport(p: EngineParameters): Sport? = Sport.entries.firstOrNull {
+    val rules = p.rulesFor(it)
+    rules.maxCarbsPerIntakeGrams != null || rules.maxWaterPerIntakeMl != null
+}
+
+/**
+ * Libellé d'une étape du détail du calcul. « Arrêts possibles » (ticket 119) cite l'intervalle du sport et la fenêtre
+ * des arrêts, lus dans les réglages effectifs de l'échéancier de [sport] ([p]) ; les autres étapes : libellé fixe.
+ */
+fun StepId.label(resources: Resources, p: EngineParameters = EngineParameters.DEFAULT, sport: Sport? = null): String {
+    if (this != StepId.INTAKE_STOPS) return resources.getString(labelRes())
+    val stopsSport = sport ?: intakeCapSport(p) ?: Sport.entries.first()
+    val schedule = p.scheduleFor(stopsSport)
+    return resources.getString(
+        labelRes(),
+        n(p.intervalFor(stopsSport, null), 0),
+        n(schedule.noCarbFirstMinutes, 0),
+        n(schedule.noCarbLastMinutes, 0)
+    )
+}
 
 /**
  * Texte d'un avertissement du plan (ravito) : `PLANNED_CARBS_ABOVE_SOFT_CAP` cite les glucides prévus par heure et le
@@ -202,8 +267,22 @@ fun InputError.formatArgs(
 private fun Resources.text(id: Int, args: List<String>): String =
     if (args.isEmpty()) getString(id) else getString(id, *args.toTypedArray())
 
-fun WarningCode.text(resources: Resources, p: EngineParameters = EngineParameters.DEFAULT): String =
-    resources.text(textRes(), formatArgs(p))
+/**
+ * Texte d'un avertissement avec les valeurs des paramètres. Codes au pluriel du plafond par prise (ticket 119) : valeurs
+ * de repli sans séance (au plus par arrêt du sport qui en a un, 1 arrêt, total = ce plafond) ; à l'écran, le résultat cite
+ * ses propres valeurs (`text(resources, calculation)`).
+ */
+fun WarningCode.text(resources: Resources, p: EngineParameters = EngineParameters.DEFAULT): String {
+    val rules = intakeCapSport(p)?.let(p::rulesFor)
+    val fallback = when (this) {
+        WarningCode.CARBS_LIMITED_BY_INTAKE_SIZE -> rules?.maxCarbsPerIntakeGrams
+        WarningCode.WATER_LIMITED_BY_INTAKE_SIZE -> rules?.maxWaterPerIntakeMl
+        else -> null
+    }
+    val plural = pluralsRes() ?: return resources.text(textRes(), formatArgs(p))
+    val cap = fallback ?: 0.0
+    return resources.getQuantityString(plural, 1, n(cap, 0), 1, n(cap, 0))
+}
 
 fun AssumptionCode.text(resources: Resources, p: EngineParameters = EngineParameters.DEFAULT): String =
     resources.text(textRes(), formatArgs(p))

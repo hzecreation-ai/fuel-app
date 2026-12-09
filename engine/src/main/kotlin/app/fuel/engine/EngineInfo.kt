@@ -61,5 +61,10 @@ package app.fuel.engine
  *   « eau chaude » de `hydration.waterSweat` (lus seulement dans l'eau) ; contrôles liés au catalogue (conditions d'eau,
  *   variante, ravitaillement). Vélo, course et trail **inchangés** (corpus figé v7 vert, seule la version rendue passe
  *   de 7 à 8) ; paramètres enregistrés des versions 1 à 7 relus et recalculés à l'identique.
+ * - 9 : plafond par prise en natation (ticket 119 ; recette PO du 084-j, décision du porteur du 09/12/2026) — nouveaux
+ *   champs de `SportRules` `maxCarbsPerIntakeGrams` / `maxWaterPerIntakeMl` (valeurs communes `null`, natation 60 g /
+ *   300 mL [P]) : la cible pendant est ramenée à plafond × arrêts de la fenêtre à l'intervalle du sport ; seuils
+ *   d'alerte de l'échéancier (`ScheduleParameters.largeIntake*`, + 10 %, avertissement `LARGE_INTAKE`). Vélo, course,
+ *   trail inchangés (corpus v7 vert) ; corpus v8 rejoué avec `parameters-v8.json`.
  */
-const val ENGINE_VERSION: Int = 8
+const val ENGINE_VERSION: Int = 9

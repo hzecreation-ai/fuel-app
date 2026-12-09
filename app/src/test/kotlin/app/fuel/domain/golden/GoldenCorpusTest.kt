@@ -26,9 +26,9 @@ class GoldenCorpusTest : GoldenCorpusChecks() {
     override val families = GoldenFamilies.ALL
     override val sports = GoldenCaseFactory.V7_SPORTS
     override val unreachableErrors = UNREACHABLE_ERRORS + V8_ONLY_ERRORS
-    override val unreachableWarnings = UNREACHABLE_WARNINGS + V8_ONLY_WARNINGS
+    override val unreachableWarnings = UNREACHABLE_WARNINGS + V8_ONLY_WARNINGS + V9_ONLY_WARNINGS
     override val unreachableAssumptions = UNREACHABLE_ASSUMPTIONS + V8_ONLY_ASSUMPTIONS
-    override val unreachableSteps = UNREACHABLE_STEPS + V8_ONLY_STEPS
+    override val unreachableSteps = UNREACHABLE_STEPS + V8_ONLY_STEPS + V9_ONLY_STEPS
 
     /**
      * **Seule exception** du corpus v7 (ticket 084-c, CA7, décision D9) : les clés `engineVersion` du résultat et de

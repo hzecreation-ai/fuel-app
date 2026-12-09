@@ -1,5 +1,6 @@
 package app.fuel.feature.session
 
+import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import app.fuel.R
 import app.fuel.engine.AssumptionCode
@@ -29,6 +30,9 @@ fun StepId.labelRes(): Int = when (this) {
     StepId.REPLACEMENT_FACTOR -> R.string.engine_step_replacement_factor
     StepId.RAW_TARGET_PER_HOUR -> R.string.engine_step_raw_target_per_hour
     StepId.SOFT_CAP -> R.string.engine_step_soft_cap
+    StepId.INTAKE_STOPS -> R.string.engine_step_intake_stops
+    StepId.MAX_CARBS_PER_INTAKE -> R.string.engine_step_max_carbs_per_intake
+    StepId.CARBS_INTAKE_CAP_PER_HOUR -> R.string.engine_step_carbs_intake_cap_per_hour
     StepId.TARGET_PER_HOUR -> R.string.engine_step_target_per_hour
     StepId.TOTAL -> R.string.engine_step_total
     StepId.COURSE_DISTANCE -> R.string.engine_step_course_distance
@@ -54,6 +58,8 @@ fun StepId.labelRes(): Int = when (this) {
     StepId.WATER_NEEDED_PER_HOUR -> R.string.engine_step_water_needed_per_hour
     StepId.WATER_FLOOR -> R.string.engine_step_water_floor
     StepId.WATER_CEILING -> R.string.engine_step_water_ceiling
+    StepId.MAX_WATER_PER_INTAKE -> R.string.engine_step_max_water_per_intake
+    StepId.WATER_INTAKE_CAP_PER_HOUR -> R.string.engine_step_water_intake_cap_per_hour
     StepId.WATER_TARGET_PER_HOUR -> R.string.engine_step_water_target_per_hour
     StepId.WATER_TOTAL -> R.string.engine_step_water_total
     StepId.EXPECTED_BODY_MASS_LOSS -> R.string.engine_step_expected_body_mass_loss
@@ -85,8 +91,13 @@ fun StepUnit.formatRes(): Int = when (this) {
     StepUnit.MILLIGRAMS_PER_LITER -> R.string.engine_unit_milligrams_per_liter
     StepUnit.MILLIGRAMS_PER_HOUR -> R.string.engine_unit_milligrams_per_hour
     StepUnit.MILLIGRAMS -> R.string.engine_unit_milligrams
+    StepUnit.COUNT -> R.string.engine_unit_count
 }
 
+/**
+ * Chaîne simple d'un avertissement. Exception : les codes au pluriel ([pluralsRes], ticket 119) n'en ont pas ; les lire
+ * par `WarningCode.text`, qui choisit.
+ */
 @StringRes
 fun WarningCode.textRes(): Int = when (this) {
     WarningCode.CAPPED_AT_SOFT_CAP -> R.string.engine_warning_capped_at_soft_cap
@@ -122,6 +133,10 @@ fun WarningCode.textRes(): Int = when (this) {
 
     WarningCode.WARM_WATER -> R.string.engine_warning_warm_water
 
+    // Ticket 119 : textes au pluriel (nombre d'arrêts), voir [pluralsRes] ; jamais lus par cette fonction.
+    WarningCode.CARBS_LIMITED_BY_INTAKE_SIZE, WarningCode.WATER_LIMITED_BY_INTAKE_SIZE ->
+        error("$this : texte au pluriel, voir WarningCode.pluralsRes()")
+
     WarningCode.PLANNED_WATER_ABOVE_RECOMMENDED_CEILING ->
         R.string.engine_warning_planned_water_above_recommended_ceiling
 
@@ -147,6 +162,20 @@ fun WarningCode.textRes(): Int = when (this) {
     WarningCode.ITEMS_NOT_SCHEDULED -> R.string.engine_warning_items_not_scheduled
 
     WarningCode.INTAKE_IN_NO_CARB_WINDOW -> R.string.engine_warning_intake_in_no_carb_window
+
+    // Ticket 119 : variante « glucides, intervalle » ; les autres sont choisies par l'écran Horaires (ScheduleTexts).
+    WarningCode.LARGE_INTAKE -> R.string.engine_warning_large_intake_carbs
+}
+
+/**
+ * Texte au pluriel d'un avertissement qui cite un nombre d'arrêts (ticket 119, relecture PO : pluriels Android, pas de
+ * « (s) ») ; `null` pour les autres codes, qui ont une chaîne simple ([textRes]). Lu par `WarningCode.text`.
+ */
+@PluralsRes
+fun WarningCode.pluralsRes(): Int? = when (this) {
+    WarningCode.CARBS_LIMITED_BY_INTAKE_SIZE -> R.plurals.engine_warning_carbs_limited_by_intake_size
+    WarningCode.WATER_LIMITED_BY_INTAKE_SIZE -> R.plurals.engine_warning_water_limited_by_intake_size
+    else -> null
 }
 
 @StringRes
