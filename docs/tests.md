@@ -4804,7 +4804,7 @@ Lecture : avec un seul arrêt (1 h 31 à 1 h 44), tout le total part d'un coup :
 | Q-119-03 | CA3 : 2 h 10 Course 30 °C ⇒ 120 g / 600 mL ; 2 h 10 Seuil 22 °C inchangé ; 1 h 45 = 2 arrêts ; 3 h intestin entraîné ≤ 240 g | `SessionEngineIntakeCapTest` | OK |
 | Q-119-04 | CA4 : ≥ 1 arrêt de 91 à 2 880 min ; 0 arrêt (paramètres de test) ⇒ cibles 0, sans exception | `SessionEngineIntakeCapTest` | OK |
 | Q-119-05 | CA5 : `LARGE_INTAKE` à 35, 40, 45 min ; aucun à 20, 30 ; sans intestin entraîné à 45 : aucun ; fusion par `move`, `remove` ; eau ajoutée ; 66 / 330 pile ; seuils nuls | `LargeIntakeTest` | OK |
-| Q-119-06 | CA6 : plan proposé sous 66 g / 330 mL à 30 min | `SwimmingStopLoadTableTest` (avant / après) | **Écart** : 2 h 10 Seuil et Course 22 °C, prise de 80 g — BUG-209 (signalé à l'architecte) ; autres lignes OK |
+| Q-119-06 | CA6 (BUG-209, décision du PO) : plan proposé sous le plafond strict 60 g / 300 mL à 30 min, aucun `LARGE_INTAKE` ; `KNOWN_LARGE_INTAKES` supprimé | `SwimmingStopLoadTableTest` (avant / après) | OK : plus grosse prise ≤ 57,5 g et ≤ 250 mL ; 2 h 10 Seuil et Course 22 °C : 80 g ⇒ 57,5 g |
 | Q-119-07 | CA7 : 1 h 31 et 1 h 34 Seuil à 40 min ⇒ texte T6 à l'écran, carte accompagnateur sans plantage ; à terre, texte générique | `IntakeCapScheduleTest` | OK |
 | Q-119-08 | CA8 : écarts v8 → v9 seulement en natation avec ravitaillement et prises (186 cas) | `GoldenCorpusV9Test` | OK |
 | Q-119-09 | CA9 : séance enregistrée avec `parameters-v8.json` relue sans plafond ni `LARGE_INTAKE` | `IntakeCapResultTest` | OK |
@@ -4812,8 +4812,16 @@ Lecture : avec un seul arrêt (1 h 31 à 1 h 44), tout le total part d'un coup :
 | Q-119-11 | CA11 : T1 à T7, aide « intestin entraîné » (%7), libellés T4 | `IntakeCapResultTest`, `IntakeCapScheduleTest`, `MethodSwimmingTest`, `TrainedGutHelpTest`, `TrainedGutQaTest`, `EngineStringsTest` | OK |
 | Q-119-12 | Captures `119-*` (clair, sombre, 200 %), relues | `IntakeCapCaptureTest` | OK (relues : résultat, détail, Horaires 45 min vue Liste, Horaires 40 min, méthode) |
 | Q-119-13 | Suite complète + release | Gradle | **verte** : app 2 536 (199 ignorés), data 204 (1), engine 649, network 153, 0 échec ; spotless, lint, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` |
+| Q-119-13 bis | Suite complète + release après BUG-209 (`e6dc709`) | Gradle | app 2 541 (201 ignorés, dont les 2 captures ajoutées), engine 655, network 153 : 0 échec ; spotless, lint, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts ; data 204 : 19 échecs d'environnement (voir 134.2), identiques sur `e0c8bfb` |
+| Q-119-14 | CA6 bis et ter (BUG-209) : 91 à 300 min × Tempo, Seuil, Course × 22 et 30 °C × intestin entraîné ; favoris du corpus + 3 jeux aléatoires (graines 1 à 3, stock limité pour 2) : aucune prise > 60 g / 300 mL, aucun `LARGE_INTAKE` ; `StopLoads.max` = plus forte prise de l'échéancier | `StopLimitsTest` (10 080 plans) | OK |
+| Q-119-15 | CA6 quater : `stopLimits` nul à terre, sans prise, sous 90 min ; plan identique sans le champ ; 0 arrêt ⇒ ni glucides ni eau ; limite basse respectée ; plafond par prise refusé avec « boire en continu » | `StopLimitsTest`, `SportRulesIntakeCapTest` ; corpus v7, v8 verts sans régénération | OK |
+| Q-119-16 | CA6 quinquies : séance v8 relue sans limite (cibles du calcul v8) ; séance v9 : limite en `RECALCULATED` et `SAVED` ; `SAVED_CARBS_ONLY`, paramètres illisibles : aucune | `SessionTargetsStopLimitsTest` | OK |
+| Q-119-17 | CA10 complété : corpus v9 régénéré une fois (`e6dc709`, 3 224 cas, `5a586c9d…736b0`) ; 41 cas changés vs `e39e97f`, tous natation avec ravitaillement, seulement `plan` (`swim-reference-0012`, `swim-random-0033`, `swim-intake-cap` 49 à 60, 79 à 82, 85 à 90, 93, 94, 103, 104, 107, 108, 115, 116, 118 à 120, 127, 128, 131, 132, 140, 144) ; aucun `LARGE_INTAKE` à l'intervalle du sport | `GoldenCorpusV9Test` (dont « no large intake at the sport interval ») | OK |
+| Q-119-18 | Contre-épreuve 8 : contrôle retiré de `caps()` | rejouée puis annulée | rouge comme attendu : `StopLimitsTest` (9 864 écarts), `SwimmingStopLoadTableTest` (2 h 10 Seuil et Course 22 °C à 80 g), `GoldenCorpusV9Test` (802 écarts sur 41 cas) |
+| Q-119-19 | Captures BUG-209 : horaires (vue Liste) et carte accompagnateur du plan proposé pour 2 h 10 Seuil (produits intégrés : 2 × 55 g · 250 mL) | `IntakeCapCaptureTest` | OK (relues) ; voir 134.2 pour « 250 mL » coupé sur la carte |
 
 ### 134.2 Non vérifié / points ouverts
-- CA6 : BUG-209 (composition ; décision de l'architecte ; le corpus v9 fige le comportement actuel).
+- BUG-209 corrigé (Q-119-06, 14 à 19). Carte accompagnateur : « 250 mL » se coupe en « 250 m / L » dans la colonne des produits (mise en page existante du 084-g, hors périmètre ; à signaler au designer).
+- `:data:testDebugUnitTest` : 19 échecs `SecretStoreTest`, `SecretStoreQaTest`, `IntervalsAccountOAuthTest` (« JarVerifier … DIGEST_AND_KEY_TYPE_NOT_SUPPORTED », vérification JCE de la JDK 23 avec Conscrypt) — **identiques sur `e0c8bfb`** (avant BUG-209, aucun fichier de `:data` touché) : environnement du poste, pas ce ticket.
 - CA12 : relecture PO des textes à l'écran, dont l'espace insécable avant « : » (différente des chaînes existantes).
 - Contre-épreuves 1, 2, 4 non rejouées à la main ; CI non lancée.
