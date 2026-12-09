@@ -378,8 +378,20 @@ object GoldenMultisportFactory {
                 "Ironman IF 0,80 : surplus > 10 g"
         )
 
-    /** Format court aux bornes : total 74, 75, 76, 149, 150, 151 min × vélo IF 0,55 / 1,0 × course Facile / Course. */
-    private fun short(): List<Pair<MultisportRequest, String>> {
+    /**
+     * Format court aux bornes : total 74, 75, 76, 149, 150, 151 min × vélo IF 0,55 / 1,0 × course Facile / Course ; puis
+     * vélo ramené à 60 g/h (1 h 40 à IF 1,0), rattrapage au-dessus du plancher, vélo sans glucide avec déficit.
+     */
+    private fun short(): List<Pair<MultisportRequest, String>> = shortBounds() + listOf(
+        tri(15.0, 3.0, 100.0, 2.0, 30.0, bikeRequest = bikePower(100.0, 1.0)) to
+            "format court, vélo 1 h 40 IF 1,0 ramené à 60 g/h",
+        tri(40.0, 3.0, 60.0, 2.0, 40.0, bikeRequest = bikePower(60.0, 0.55)) to
+            "format court, natation Course 40 min : rattrapage au-dessus du plancher",
+        tri(40.0, 3.0, 30.0, 2.0, 60.0, bikeRequest = bikePower(30.0, 0.75)) to
+            "format court, vélo de 30 min sans glucide : déficit abandonné"
+    )
+
+    private fun shortBounds(): List<Pair<MultisportRequest, String>> {
         val durations = listOf(
             listOf(10.0, 2.0, 31.0, 2.0, 29.0),
             listOf(10.0, 2.0, 31.0, 2.0, 30.0),
