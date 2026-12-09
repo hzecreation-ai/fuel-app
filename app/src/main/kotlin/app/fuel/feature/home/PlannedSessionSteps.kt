@@ -16,5 +16,6 @@ object PlannedSessionSteps {
     fun schedule(item: PlannedSession): StepState =
         if (item.hasPlan && item.hasSchedule && !item.scheduleOutdated) StepState.DONE else StepState.PENDING
 
-    fun scheduleEnabled(item: PlannedSession): Boolean = item.hasPlan
+    /** Ticket 084-g (CA1) : jamais pour une séance sans prise pendant (rien à placer). */
+    fun scheduleEnabled(item: PlannedSession): Boolean = item.hasPlan && !item.nothingDuring
 }

@@ -77,6 +77,58 @@ class EngineEntryGuardTest {
         assertEquals(emptyList<String>(), EngineEntryRules.violations("Ok.kt", sample))
     }
 
+    /**
+     * Ticket 111 (CA13, décision D1 de l'architecte) : les trois calculateurs sont `internal` à `:engine`, ce qui fait
+     * refuser par le compilateur tout contournement (`typealias` public, fonction publique qui en renvoie un…). Ce
+     * test empêche de retirer `internal` sans qu'aucun test ne rougisse.
+     */
+    @Test
+    fun `the three calculators are declared internal in the engine`() {
+        val root = listOf(File("."), File("..")).first { File(it, "engine/src/main").isDirectory }
+        val declarations = File(root, "engine/src/main").walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .flatMap { EngineEntryRules.calculatorDeclarations(it.name, it.readText()) }
+            .toList()
+
+        assertEquals(
+            "Calculateur du moteur non `internal` (ticket 111, ADR 013 § 3)",
+            listOf(
+                "CyclingCarbCalculator.kt : CyclingCarbCalculator : internal",
+                "HydrationCalculator.kt : HydrationCalculator : internal",
+                "PerceivedEffortCarbCalculator.kt : PerceivedEffortCarbCalculator : internal"
+            ),
+            declarations.sorted()
+        )
+    }
+
+    @Test
+    fun `calculator declarations without internal are caught, internal ones accepted`() {
+        val faulty = """
+            /** internal class HydrationCalculator (commentaire ignoré) */
+            class HydrationCalculator(private val p: HydrationParameters) {
+            public class CyclingCarbCalculator(
+            open class PerceivedEffortCarbCalculator
+        """.trimIndent()
+        assertEquals(
+            listOf(
+                "F.kt : HydrationCalculator : public",
+                "F.kt : CyclingCarbCalculator : public",
+                "F.kt : PerceivedEffortCarbCalculator : public"
+            ),
+            EngineEntryRules.calculatorDeclarations("F.kt", faulty)
+        )
+
+        val valid = """
+            internal class HydrationCalculator(
+            internal open class CyclingCarbCalculator(
+            data class HydrationCalculatorInput(val x: Int)
+        """.trimIndent()
+        assertEquals(
+            listOf("V.kt : HydrationCalculator : internal", "V.kt : CyclingCarbCalculator : internal"),
+            EngineEntryRules.calculatorDeclarations("V.kt", valid)
+        )
+    }
+
     private companion object {
         /** Modules dont le code livré est contrôlé : tous sauf `:engine`. */
         val MODULES = listOf("app", "data", "network")
@@ -94,4 +146,17 @@ internal object EngineEntryRules {
             "$fileName:$line : ${match.value}"
         }.distinct().toList()
     }
+
+    /** Déclaration d'un calculateur : modificateurs (en minuscules) avant `class`, puis le nom. */
+    private val declaration = Regex(
+        """(?m)^[ \t]*((?:[a-z]+[ \t]+)*)class[ \t]+(CyclingCarbCalculator|PerceivedEffortCarbCalculator|""" +
+            """HydrationCalculator)\b"""
+    )
+
+    /** Calculateurs déclarés dans [source] : « fichier : nom : internal | public » (commentaires ignorés). */
+    fun calculatorDeclarations(fileName: String, source: String): List<String> =
+        declaration.findAll(BackgroundScopeRules.codeOnly(source)).map { match ->
+            val visibility = if ("internal" in match.groupValues[1].split(Regex("""\s+"""))) "internal" else "public"
+            "$fileName : ${match.groupValues[2]} : $visibility"
+        }.toList()
 }

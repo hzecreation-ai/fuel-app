@@ -6,6 +6,8 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import app.fuel.feature.live.CompanionCardRoute
+import app.fuel.feature.live.CompanionCardViewModel
 import app.fuel.feature.live.LiveSessionRoute
 import app.fuel.feature.live.LiveSessionViewModel
 import app.fuel.feature.settings.ReminderDiagnostics
@@ -34,13 +36,20 @@ internal fun NavGraphBuilder.liveGraph(navController: NavHostController, startSe
                 )
             }
         )
-        val startFromReady = rememberStartSession(startSession, openOnStarted = false)
+        // Ticket 084-g (CA5) : pas de demande de notifications pour un sport sans rappel pendant l'effort.
+        val startFromReady = rememberStartSession(
+            startSession,
+            openOnStarted = false,
+            remindersDuringEffort = { viewModel.state.value.session?.sport?.remindersDuringEffort != false }
+        )
         LiveSessionRoute(
             viewModel,
             onBack = { navController.popBackStack() },
             // Liste des prises : écran des horaires, en lecture seule hors séance prévue (ticket 014).
             onOpenIntakes = { navController.navigate(Routes.Schedule(sessionId)) },
             onCheckReminders = { navController.navigate(Routes.SettingsReminders) },
+            // Ticket 084-g : menu « ⋮ » d'une séance sans rappel.
+            onCompanionCard = { navController.navigate(Routes.CompanionCard(sessionId)) },
             // À l'arrêt : séance DONE, puis formulaire de ressenti ignorable (ticket 016).
             onFinished = { id ->
                 navController.navigate(Routes.SessionDone(id)) {
@@ -53,5 +62,16 @@ internal fun NavGraphBuilder.liveGraph(navController: NavHostController, startSe
             onCancelled = { navController.backToHome() },
             clock = container.clock::millis
         )
+    }
+    composable<Routes.CompanionCard> { entry ->
+        // Ticket 084-g (CA6) : carte accompagnateur, lecture seule des prises enregistrées.
+        val container = appContainer()
+        val sessionId = entry.toRoute<Routes.CompanionCard>().sessionId
+        val viewModel: CompanionCardViewModel = viewModel(
+            factory = screenViewModelFactory(container) {
+                CompanionCardViewModel(sessionId, container.data.sessionRepository)
+            }
+        )
+        CompanionCardRoute(viewModel, onBack = { navController.popBackStack() })
     }
 }

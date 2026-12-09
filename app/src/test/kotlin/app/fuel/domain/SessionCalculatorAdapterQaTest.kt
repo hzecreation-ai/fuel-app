@@ -1,17 +1,14 @@
 package app.fuel.domain
 
 import app.fuel.data.model.IntensityMode
-import app.fuel.engine.EngineParameters
 import app.fuel.engine.EngineResult
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
 import app.fuel.engine.SweatProfile
-import app.fuel.engine.hydration.HydrationCalculator
-import app.fuel.engine.hydration.HydrationInput
-import app.fuel.engine.hydration.HydrationIntensity
 import app.fuel.engine.session.AirConditions
 import app.fuel.engine.session.Athlete
 import app.fuel.engine.session.SessionCourse
+import app.fuel.engine.session.SessionEngine
 import app.fuel.engine.session.SessionInput
 import app.fuel.engine.session.SessionIntensity
 import org.junit.Assert.assertEquals
@@ -102,8 +99,15 @@ class SessionCalculatorAdapterQaTest {
             SessionRequest(Sport.RUNNING, IntensityMode.RPE, durationMinutes = 120.0, rpe = 6)
         ) as SessionOutcome.Success
         assertEquals(byRpe.calculation.carbs, calculation.carbs)
-        val water = HydrationCalculator(EngineParameters.DEFAULT.hydration)
-            .calculate(HydrationInput(120.0, HydrationIntensity.IntensityFactor(0.75)))
-        assertEquals((water as EngineResult.Success).value, calculation.hydration)
+        // Ticket 111 (D1) : les calculateurs sont `internal` au moteur ; l'entrée est écrite en clair ici, et
+        // `SessionEngineTest` prouve que ce calcul = `HydrationCalculator` avec l'IF déclaré 0,75 (Q-110-1).
+        val water = SessionEngine().calculate(
+            SessionInput(
+                Sport.RUNNING,
+                SessionIntensity.Power.ByAveragePower(200.0, 250.0, rpe = 6, intensityFactor = 0.75),
+                120.0
+            )
+        )
+        assertEquals((water as EngineResult.Success).value.hydration, calculation.hydration)
     }
 }

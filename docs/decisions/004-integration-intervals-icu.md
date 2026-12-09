@@ -26,7 +26,7 @@ Doc officielle lue le 25/11/2026 : spécification OpenAPI https://intervals.icu/
 
 | Champ Intervals.icu | Usage dans l'appli |
 |---|---|
-| `type` | Sport : `Ride`/`VirtualRide`/`GravelRide`/`MountainBikeRide` → vélo ; `Run`/`VirtualRun` → course ; `TrailRun` → trail ; autre → sport à choisir par l'utilisateur |
+| `type` | Sport : `Ride`/`VirtualRide`/`GravelRide`/`MountainBikeRide` → vélo ; `Run`/`VirtualRun` → course ; `TrailRun` → trail ; **natation (ticket 084-h)** : `Swim` → natation en piscine, `OpenWaterSwim` → natation en eau libre **sans ravitaillement** (aucun champ d'Intervals.icu ne le dit ; l'utilisateur l'active), un type par variante d'eau (`IntervalsSportTypes.typeOf(WaterVenue)`), ni puissance, ni FTP (`icu_ftp` ignoré), ni travail prévu, ni température de l'eau (défaut du moteur) ; autre → sport à choisir par l'utilisateur |
 | `start_date_local` | Date et heure de départ (aussi utilisées pour la météo) |
 | `moving_time` | Durée prévue (s → min). Absente ⇒ saisie manuelle demandée |
 | `icu_intensity` | IF prévu pour le vélo. **D5 (25/11/2026, ticket 018)** : pourcentage (ex. 72,4 ⇒ IF 0,724), non documenté dans l'OpenAPI, déduit de l'interface, du forum officiel et d'un client open source ; le mapper normalise aussi une fraction. À confirmer sur une réponse réelle (test fermé) |

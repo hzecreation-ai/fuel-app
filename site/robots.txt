@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+# À COMPLÉTER quand l’adresse du site sera connue : ligne « Sitemap: https://…/sitemap.xml » et fichier sitemap.xml (4 pages).

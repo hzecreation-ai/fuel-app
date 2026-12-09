@@ -75,6 +75,8 @@ class NewSessionViewModel(
     upcomingWorkouts: UpcomingWorkoutsRepository,
     private val intervalsWorkout: PlannedWorkout? = null,
     private val editSessionId: Long? = null,
+    /** Ticket 084-g : séance enregistrée ouverte sur son résultat (« Voir les conseils »), pas sur le formulaire. */
+    private val editOpensResult: Boolean = false,
     private val precalculator: SessionPrecalculator
 ) : ViewModel() {
     private val calculator = SessionCalculator()
@@ -205,6 +207,11 @@ class NewSessionViewModel(
             val record = SavedSessionRecord(session.id, session.storedRequest(), session.plannedStartAt)
             _state.update {
                 it.copy(form = form, pristineForm = form, savedRecord = record, edit = it.edit.copy(loading = false))
+            }
+            if (editOpensResult) {
+                // Ticket 084-g : « Voir les conseils » ⇒ résultat de la séance ; le retour quitte le parcours.
+                calculate(silent = false)
+                _state.update { it.copy(openedOnResult = it.step == SessionStep.RESULT) }
             }
             persist()
         }

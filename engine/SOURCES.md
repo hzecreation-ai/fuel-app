@@ -254,6 +254,99 @@ enregistrée garde son niveau). Décision du porteur du 03/12/2026.
 - Chaleur humide : avertissement dès 27 °C si humidité ≥ 70 % (choix du projet, à valider par le porteur).
 - Durée minimale 1 min (BUG-003).
 
+### Sudation dans l'eau (natation, ticket 084-b, `HydrationParameters.waterSweat`) — [CHOIX PROJET]
+Lue seulement pour un sport dont la règle est `sweatSource = WATER` (aucun avant le 084-c). Table retenue par le PO
+(fiche 084, « Table de sudation dans l'eau retenue » ; bornes tranchées le 08/12/2026, Q12) :
+
+| Eau (sans combinaison) | Sudation estimée | Statut |
+|---|---|---|
+| moins de 18 °C | 0,2 L/h | [CHOIX PROJET] |
+| de 18 à 24 °C inclus (défaut, aussi sans température saisie) | 0,3 L/h | [CHOIX PROJET] |
+| plus de 24 et jusqu'à 28 °C inclus | 0,5 L/h | [CHOIX PROJET] |
+| plus de 28 °C | 0,8 L/h | [CHOIX PROJET] |
+
+- **Combinaison** : à partir de 22 °C, la plus haute valeur entre la ligne et 0,5 L/h (0,5 de 22 à 28 °C, 0,8 au-delà) ;
+  sous 22 °C, sans effet ; combinaison sans température saisie : 0,3 L/h (on ne déduit pas une eau chaude d'une
+  combinaison). Repère du seuil de 22 °C : World Triathlon interdit la combinaison aux groupes d'âge à partir de 22 °C
+  jusqu'à 1 500 m et de 24,6 °C au-delà (https://triathlon.org/agegroup/about_ag/faq) — [CHOIX PROJET].
+- **Températures acceptées 0 à 40 °C** : garde-fou de saisie [CHOIX PROJET] (Q12), erreur `WATER_TEMPERATURE_OUT_OF_RANGE`.
+- **Facteurs exclus** (Q6) : ni air (température, humidité), ni profil de sudation, ni intensité, ni poids. Les mesures
+  publiées dans l'eau sont peu nombreuses, sur de petits effectifs, et aucune ne donne de coefficient pour ces facteurs ;
+  les écarts individuels sont importants (Cox 2002). Effet borné : l'eau pendant reste limitée à 80 % de la perte
+  estimée et, pour la natation, au plafond du sport (400 mL/h, 084-c).
+- Mesures publiées qui encadrent la table (section « Sources vérifiées » de la fiche 084) :
+  - sudation en piscine : 0,14 L/h à 22 °C et 0,57 L/h à 30 °C ; 0,31 L/h à 27,4 °C sur 105 min ; 0,48 / 0,76 /
+    1,25 L/h à 23 / 27 / 32 °C sur 5 km à allure de course — publiée, petits effectifs
+    (https://iris.unipa.it/bitstream/10447/60372/5/Macaluso%20SCISPO%202011.pdf ;
+    https://www.iat.uni-leipzig.de/datenbanken/iks/ta/Record/4018036 ;
+    https://www.iat.uni-leipzig.de/datenbanken/iks/dvmf/Record/4023268) ;
+  - nageurs d'élite : 138 mL/km (hommes) et 107 mL/km (femmes), water-polo 287 mL/h ; déshydratation plus faible qu'à
+    terre, écarts individuels importants — Cox G. R. et al. (2002), *J Sci Med Sport* 5(3):183-193
+    (https://research.bond.edu.au/en/publications/body-mass-changes-and-voluntary-fluid-intakes-of-elite-level-wate/) ;
+  - sudation plus faible dans l'eau qu'à terre — https://pubmed.ncbi.nlm.nih.gov/20861525/ ;
+  - eau libre en compétition élite : 1,1 à 2 L/h en eau chaude — publiée, hors cible loisir
+    (https://pmc.ncbi.nlm.nih.gov/articles/PMC11901785/).
+- La ligne > 28 °C (0,8 L/h) corrige une sous-estimation de l'étude initiale (0,5 L/h au-delà de 24 °C, sous les
+  mesures en eau chaude). Barnes et al. 2019 n'isole pas la natation : plus cité pour la sudation dans l'eau.
+- Prévention de l'hyponatrémie : boire selon la soif, un déficit modéré est préféré à un excès d'eau (Hew-Butler et al.
+  2015, *Clin J Sport Med* 25(4):303-320).
+- **Relecture par un diététicien du sport recommandée avant publication** (fiche 084, CA20 ; Q12/R5).
+
+### Règles de la natation (ticket 084-c, `SportRules.defaultFor(SWIMMING)`, moteur v8)
+Valeurs de la fiche 084 (section « Sources vérifiées », qui prime sur l'étude) et des réponses du PO du 08/12/2026
+(Q1 à Q5, Q8, Q9, Q11). Vélo, course et trail gardent les règles communes (aucun chiffre changé, corpus v7 vert).
+
+| Valeur (champ) | Valeur | Statut | Source |
+|---|---|---|---|
+| Prises pendant seulement avec un ravitaillement déclaré, en eau libre (`duringEffort = WITH_FEED_SUPPORT` ; `WaterVenue.feedSupportPossible`) ; piscine : rien pendant | — | [CHOIX PROJET] (on ne s'alimente pas en nageant) | fiche 084, D2 |
+| Rien pendant sous 75 min (piscine) | 0 g/h | Publiée : pas de besoin sous 45 min, petites quantités de 45 à 75 min, irréalistes en nageant | Thomas, Erdman, Burke 2016, *MSSE* 48(3):543-568 — https://pubmed.ncbi.nlm.nih.gov/26891166/ |
+| Prises seulement **au-delà** de 90 min (`minDurationForIntakesMinutes`) : 90 pile = aucune prise | 90 min | [CHOIX PROJET] (Q3) | — |
+| Plafond des glucides (`carbSoftCapGramsPerHour`) | 60 g/h | [CHOIX PROJET] (prudence digestive : position verticale, eau avalée, prises courtes), cohérent avec 30–60 g/h de 1 h à 2 h 30 et ~60 g/h pour 2–3 h | Thomas 2016 ; Kerksick 2017, *JISSN* 14:33 — https://jissn.biomedcentral.com/articles/10.1186/s12970-017-0189-4 ; Jeukendrup 2014, *Sports Med* 44 Suppl 1:S25-33 — https://pubmed.ncbi.nlm.nih.gov/24791914/ |
+| Plafond « intestin entraîné » (`trainedGutCarbSoftCapGramsPerHour`), seulement **au-delà** de 150 min (`trainedGutCarbSoftCapAfterMinutes`) ; à 150 pile, 60 g/h | 90 g/h | Publiée pour la valeur (~90 g/h en multitransporteurs au-delà de 2 h 30, sportifs entraînés) ; seuil [CHOIX PROJET] (Q4) | Jeukendrup 2014 |
+| Pas de plancher de 30 g/h : cible = matrice du ressenti, plafonnée | — | [CHOIX PROJET] (Q5) | — |
+| Prises en eau libre : base de preuves faible (45 g de glucides dans 550 mL testés sur 10 km) | — | Publiée (faible) | Shaw et al. 2014, *IJSNEM* ; revue 2024 — https://acuresearchbank.acu.edu.au/item/898vz/nutrition-considerations-for-open-water-swimming ; https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11597455/ |
+| Intervalle des prises (`intakeIntervalMinutes`), prioritaire sur la préférence du profil (`EngineParameters.intervalFor`) | 30 min | [CHOIX PROJET] (usages des nages longues, 20–30 min ; Q1) | — |
+| Intervalle modifiable (`minIntakeIntervalMinutes` / `maxIntakeIntervalMinutes`) | 20 à 45 min | [CHOIX PROJET] (validé par le porteur, Q1) | — |
+| Aucune prise de glucides dans les premières minutes (`noCarbFirstMinutes`) : première prise entre 45 et 60 min avec l'intervalle de 30 | 45 min | [CHOIX PROJET] (première prise à 45–60 min) | — |
+| Fin de séance (`noCarbLastMinutes = null`) | 15 min (commun) | [CHOIX PROJET] (Q2) | — |
+| Pas de boisson en continu (`continuousHydration = false`) : eau plate et sel suivent la fenêtre des glucides (`ScheduleParameters.windowsApplyToAllIntakes`) | — | [CHOIX PROJET] (ajout lié à Q2) | — |
+| Plafond d'eau pendant (`maxWaterMlPerHour`) ; eau toujours ≤ 80 % de la perte estimée | 400 mL/h | [CHOIX PROJET] (prudence hyponatrémie ; on avale aussi de l'eau) | Hew-Butler et al. 2015, *Clin J Sport Med* 25(4):303-320 — https://bjsm.bmj.com/content/49/22/1432.long |
+| Sodium : règle existante appliquée à ce volume, plancher effectif min(200 mg/h, eau × concentration maximale) | — | [CHOIX PROJET] (inchangé, ticket 005) | — |
+| Sudation dans l'eau (`sweatSource = WATER`) | table ci-dessus | [CHOIX PROJET] | section précédente |
+| Conseil avant : repas ou collation riche en glucides 2 à 3 h avant (`beforeMealAndWaterFromMinutes = 0` : toutes les séances) | — | Publiée pour la fourchette (1–4 g/kg, 1 à 4 h avant) ; texte simplifié [CHOIX PROJET] | Thomas 2016 |
+| Conseil avant : un grand verre d'eau au moins 2 h avant | — | [CHOIX PROJET] prudent (publié : 5–7 mL/kg au moins 4 h avant) | Sawka et al. 2007, *MSSE* 39(2):377-390 — https://pubmed.ncbi.nlm.nih.gov/17277604/ |
+| Collation avant (`beforeCarbSnack`) : 30 à 60 g dans l'heure avant, **à partir de 75 min incluses**, piscine et eau libre | 30–60 g, 60 min, dès 75 min | [CHOIX PROJET] (Q8) | — |
+| Conseils après (`afterThirstAndMealFromMinutes = 0`) : boire selon la soif, repas habituel ; récupération CAL-3 rendue aussi | — | Consensus pour la soif ; CAL-3 inchangée (Q9) ; recharge 1–1,2 g/kg/h hors de cette version | Hew-Butler 2015 ; Thomas 2016 |
+| Message « prévois un accompagnateur » (`escortWithoutFeedSupportAfterMinutes`), **strictement** au-delà, en eau libre sans ravitaillement seulement, jamais en piscine | 120 min | [CHOIX PROJET] (Q3 ; la nutrition ne change rien aux risques de l'eau libre) | — |
+| Avertissement « eau chaude » (`WarningCode.WARM_WATER`, `WaterSweatParameters.warmWaterAboveCelsius` / `wetsuitWarmWaterAboveCelsius`), **strictement** au-delà ; classé « estimation de la perte » (gardé sans prise) ; jamais sans température saisie | 28 °C, ou 24 °C avec la combinaison | [CHOIX PROJET] (Q11) ; repères : sudation 0,76 L/h à 27 °C et 1,25 L/h à 32 °C sur 5 km ; World Aquatics 31 °C maximum en eau libre ; World Triathlon : combinaison interdite aux groupes d'âge dès 22 °C (≤ 1 500 m) et 24,6 °C (au-delà) | mesures ci-dessus ; https://triathlon.org/agegroup/about_ag/faq |
+| Hypothèse `BODY_MASS_USED_IN_WATER` : dans l'eau, le poids ne sert qu'à la perte d'eau tolérée et à la perte de poids attendue | — | sans objet (texte exact, note de la revue du 084-b) | — |
+
+- **Relecture par un diététicien du sport recommandée avant publication** (fiche 084, CA20), en particulier le
+  plafond de 400 mL/h, la table de sudation et les seuils de l'avertissement « eau chaude ».
+- **Affichage (ticket 084-i)** : la page « Comment c'est calculé », section « Natation », cite ces valeurs en les
+  lisant dans `rulesFor(SWIMMING)`, `scheduleFor(SWIMMING)` et `hydration.waterSweat` (`MethodFacts.Swimming`), présente
+  les [CHOIX PROJET] comme « choix de l'appli, à faire relire par un diététicien du sport » et ajoute à la liste des
+  sources : Cox et al. 2002 ; Macaluso F. et al. (2011), « Effects of three different water temperatures on
+  dehydration in competitive swimmers », *Science & Sports* 26(5):265-271 (5 km à 23, 27 et 32 °C) ; Shaw et al.
+  (2014), « Nutrition considerations for open-water swimming », *IJSNEM* ; World Triathlon et World Aquatics (repères
+  des seuils « eau chaude »).
+
+### Plafond par prise de la natation (ticket 119, moteur v9, `SportRules.maxCarbsPerIntakeGrams` / `maxWaterPerIntakeMl`)
+Recette PO du 084-j (« grosse prise d'un coup »), avis du PO et décision du porteur du 09/12/2026 (fiche 119). En eau
+libre, chaque prise s'avale d'un coup, à l'arrêt, en faisant du surplace.
+
+| Valeur (champ) | Valeur | Statut | Source |
+|---|---|---|---|
+| Glucides au plus par arrêt (`maxCarbsPerIntakeGrams`) | 60 g | [CHOIX PROJET] [INCERTAIN] (prudence digestive, prises d'un coup) | repères publiés exprimés **par heure**, pour un apport réparti : 30–60 g/h de 1 h à 2 h 30, ~90 g/h au-delà en multitransporteurs (Jeukendrup 2014 ; Thomas, Erdman, Burke 2016) |
+| Eau au plus par arrêt (`maxWaterPerIntakeMl`) | 300 mL | [CHOIX PROJET] [INCERTAIN] (prudence hyponatrémie, on avale aussi de l'eau) | Hew-Butler et al. 2015 (boire selon la soif, un déficit modéré est préféré à un excès) |
+| Cible pendant ramenée à « au plus par arrêt × arrêts ÷ durée » ; arrêts = créneaux de la fenêtre (45 min → fin − 15 min) à l'intervalle **du sport** (30 min) | — | [CHOIX PROJET] (D1 de la fiche 119) | — |
+| Seuil d'alerte de l'échéancier (`ScheduleParameters.largeIntakeCarbsGrams` / `largeIntakeWaterMl`, `LARGE_INTAKE`) = plafond × (1 + tolérance des jauges) | 66 g / 330 mL (+ 10 %) | [CHOIX PROJET] (évite les fausses alertes dues aux produits entiers ; PO, Q3) | — |
+
+- Effet assumé : 1 h 31 à 1 h 44, un seul arrêt (60 g et 300 mL au plus, plus la collation avant) ; au-delà de 2 h 30,
+  le plafond « intestin entraîné » de 90 g/h est souvent rattrapé par les arrêts (3 h : 4 arrêts, 80 g/h au plus).
+- **Relecture par un diététicien du sport avant toute publication** (fiche 084, CA20) : 60 g et 300 mL par arrêt et le
+  seuil d'alerte à + 10 % sont des choix du projet ; une version 10 du moteur si ces valeurs changent.
+
 ## Composition du ravito (RAV-2, ticket 006) — à valider (D1)
 
 ### Transporteurs multiples (glucose > 60 g/h ⇒ fructose)

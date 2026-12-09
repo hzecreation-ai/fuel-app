@@ -8,6 +8,7 @@ import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.ProfileRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.domain.CompanionPlanModel
 import app.fuel.reminders.LiveReminders
 import app.fuel.reminders.LiveSessionActions
 import kotlin.coroutines.CoroutineContext
@@ -67,7 +68,9 @@ class LiveSessionViewModel(
             products = products,
             hydration = LiveReminders.hydrationOf(details, profile),
             intervalMin = LiveReminders.intervalOf(details.session, profile),
-            degraded = degraded()
+            degraded = degraded(),
+            // Ticket 084-g : arrêts d'une séance sans rappel (contenu par mode : boisson, gels, autres).
+            stops = if (details.session.sport.remindersDuringEffort) emptyList() else CompanionPlanModel.stops(details)
         )
     }
 

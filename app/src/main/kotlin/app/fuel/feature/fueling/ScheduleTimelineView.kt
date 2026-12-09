@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -178,6 +179,7 @@ internal fun ScheduleTimelineSection(
     val palette = LocalFuelPalette.current
     val drinkPlanned = hydration != null && hydration.planned && !hydration.shortSession
     val containers = if (drinkPlanned) hydration.containers else emptyList()
+    // Mots du contenant ; `null` pour un sport sans contenant (natation, 084-c) : aucun repère de contenant.
     val words = sport.ui.container
     val intakes = remember(schedule) { schedule.intakes.map { TimelineIntake(it.index, it.atMinutes) } }
     val description = pluralStringResource(
@@ -234,7 +236,7 @@ internal fun ScheduleTimelineSection(
                         verticalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit),
                         modifier = Modifier.padding(horizontal = FuelDimens.blockPadding)
                     ) {
-                        if (containers.isNotEmpty() && hydration != null) {
+                        if (containers.isNotEmpty() && hydration != null && words != null) {
                             DrinkSummary(containers, hydration, words)
                         }
                         if (point == null || selectedIntakes.isEmpty()) {
@@ -305,7 +307,7 @@ private fun TimelineTrack(
     products: Map<String, ProductSnapshot>,
     restoredKeys: Map<String, String?>,
     containers: List<ContainerMilestone>,
-    words: ContainerUi,
+    words: ContainerUi?,
     startAtMs: Long,
     drinkPlanned: Boolean,
     selected: Int,
@@ -366,13 +368,14 @@ private fun TimelineTrack(
         layout.ticks.forEach { tick -> TickLabels(tick, startAtMs, metrics) }
         layout.markers.forEach { marker ->
             val container = containers.getOrNull(marker.index) ?: return@forEach
+            val markerText = words?.timelineMarker ?: return@forEach
             ContainerMarker(
                 number = container.number,
                 xDp = marker.xDp,
                 top = metrics.drinkTop,
                 product = products[container.itemId],
                 text = stringResource(
-                    words.timelineMarker,
+                    markerText,
                     container.number,
                     ScheduleFormat.relative(container.finishAtMinutes),
                     ScheduleFormat.clock(startAtMs, container.finishAtMinutes)
@@ -547,7 +550,7 @@ private fun IntakeDetailBlock(
     restoredKeys: Map<String, String?>,
     hydration: HydrationTrack?,
     nearContainers: List<ContainerMilestone>,
-    words: ContainerUi,
+    words: ContainerUi?,
     startAtMs: Long,
     editable: Boolean,
     onClose: () -> Unit,
@@ -583,9 +586,10 @@ private fun IntakeDetailBlock(
                             style = MaterialTheme.typography.bodyMedium
                         )
                         nearContainers.forEach { container ->
+                            val detailText = words?.timelineDetailDone ?: return@forEach
                             Text(
                                 stringResource(
-                                    words.timelineDetailDone,
+                                    detailText,
                                     container.number,
                                     SessionFormat.number(container.volumeMl),
                                     ScheduleFormat.relative(container.finishAtMinutes)
@@ -687,10 +691,14 @@ private fun IntakeDetail(
                 }
                 if (ScheduleMapping.inNoCarbWindow(intake, schedule)) {
                     Text(
-                        stringResource(R.string.schedule_intake_no_carb_window),
+                        schedule.parameters.outsideWindowLineText(LocalResources.current),
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.error
                     )
+                }
+                // Ticket 119 (T5a) : repère « grosse prise d'un coup ».
+                schedule.largeIntakeLineText(LocalResources.current, intake)?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = palette.error)
                 }
             }
         }

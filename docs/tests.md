@@ -4259,3 +4259,618 @@ Revue de code et QA en une passe (méthode du porteur), branche locale `refactor
 - Combinaisons « puissance hors vélo » (m8, m10) : l'appli ne les produit pas (`SessionForm.toRequest`, `storedRequest` vident les champs des autres modes) ; seule une entrée `inputsJson` écrite à la main les atteindrait. Couvertes désormais par le test de QA.
 - `MethodFacts` : l'exemple vélo dépend maintenant aussi du succès de l'eau/sodium (valeurs par défaut de l'air) ; sans effet avec des paramètres réalistes.
 - Rendu de la page « méthode » sur appareil : non regardé (chiffres prouvés égaux par Q-110-R4).
+
+## 120. Règles par sport `SportRules` (111) — réalisation
+
+Branche locale `feature/111-regles-par-sport` (depuis `develop` `7355e19`), cinq commits (un par étape de la fiche). Fiche : [111](tickets/111-regles-par-sport-sport-rules.md) ; [ADR 013](decisions/013-regles-par-sport-et-calcul-de-seance.md) § 1 à § 3.
+
+### 120.1 Plan et résultats
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-111-1 | Calculateurs `internal` (D1) : déclarations vérifiées dans `engine/src/main` ; exemples fautif et valide ; tests de `:app` adaptés par `SessionEngine` (entrée en clair), mêmes valeurs attendues ; oracle « exemple de la page méthode = calcul vélo direct » (défaut et plafond 30) dans `SessionEngineTest` | `EngineEntryGuardTest`, `SessionEngineTest`, `SessionCalculatorAdapterQaTest`, `MethodFactsEngineEntryQaTest`, `MethodAboutQaTest` | OK |
+| Q-111-2 | Méthode retenue (D2) : `carbMethod` pour 3 sports × 4 formes d'intensité, `result.carbMethod == carbMethod(input)` ; lecteurs de l'appli sur `calculation.carbMethod` | `SessionEngineTest`, `SportCatalogQaTest`, `SessionQaTest` | OK |
+| Q-111-3 | `SportRules()` = règles communes v7 champ par champ ; `defaultFor` des 3 sports ; `DEFAULT.sportRules` complet, constructeur vide ; `rulesFor` avec repli ; `scheduleFor` = `schedule` (défaut, vide, échéancier modifié) et surcharges du sport ; validation ; `WATER` refusée | `SportRulesTest` | OK |
+| Q-111-4 | Règles appliquées, une valeur commune et une non commune par champ : `duringEffort` (`ALWAYS`, `NEVER`, `WITH_FEED_SUPPORT`), durée minimale (saisie, limite, durée estimée du trail), plafond glucides (sous / au-dessus du plafond de la méthode, puissance, intestin entraîné), plafond d'eau (retenu, sans effet, limite de la perte), champs d'échéancier sans effet sur les cibles ; séance sans prise : cibles à 0, perte sudorale gardée | `SessionEngineRulesTest` | OK |
+| Q-111-5 | Sérialisation : bloc `sportRules` écrit pour chaque sport et relu ; règles non communes aller-retour ; champ inconnu dans une entrée ignoré ; **sport inconnu comme clé ⇒ paramètres illisibles** (limite documentée) ; validation au décodage | `EngineParametersSerializationTest` | OK |
+| Q-111-6 | Paramètres v1 à v7 (`golden/engine-v7/parameters-vN.json`, lus tels quels) : règles communes, échéancier commun, aller-retour ; séance d'avant le ticket ⇒ `RECALCULATED`, mêmes chiffres | `SportRulesCompatibilityTest` | OK |
+| Q-111-7 | Séance écrite après le ticket relue par le code d'avant (`7355e19`) | copie hors dépôt, test jetable | OK ; JSON identique octet pour octet à celui du nouveau code |
+| Q-111-8 | Corpus figé v7 avec `GoldenSnapshot` sur `scheduleFor` (D3), `golden/engine-v7/` et empreinte intacts | `GoldenCorpusTest` | OK (2 553 cas) |
+| Q-111-9 | Garde-fou : aucune construction `SportRules(` hors de `SportRules.kt` (4 modules) ; `SportCatalogGuardTest` sans exception pour `SportRules.kt` | `SportRulesGuardTest`, `SportCatalogGuardTest` | OK |
+| Q-111-10 | Contre-épreuves 1 à 8 de la fiche + 4 contre-épreuves des tests adaptés (D1) | mutations temporaires | rouges attendus (messages dans la fiche) |
+| Q-111-11 | Couverture : `SessionEngine` 113/113 branches, `SportRules` 34/34, `EngineParameters` 24/24 ; `:engine` 98,7 % des instructions (seuil 90 %) | `:engine:check` (JaCoCo) | OK |
+| Q-111-12 | `ENGINE_VERSION` 7, `FORMAT_VERSION` 1, `app/src/main/res`, schémas Room et `golden/` inchangés | `git diff 7355e19` | OK |
+| Q-111-13 | Vérification complète à chaque étape : `spotlessApply` puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug` | Gradle | **verte** (étape 5 : app 2 294 tests dont 166 ignorés, data 190 (1), engine 550, network 143 ; 0 échec) |
+| Q-111-14 | Release minifiée : `INTERVALS_CLIENT_ID=fake-dev111 ./gradlew :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` | Gradle | OK (APK non signé 7 753 501 octets) |
+
+### 120.2 Non vérifié / points ouverts
+- Sérialisation de `SportRules` et de la `Map<Sport, …>` **dans l'APK minifié, à l'exécution** : build R8 vert, non exercé sur appareil.
+- `continuousHydration` n'est pas dans `scheduleFor` (corpus figé) : à lire dans `rulesFor` (112 / 084).
+- Clé de sport inconnue dans `sportRules` (rétrogradation, import d'un export plus récent) : paramètres illisibles, cibles enregistrées utilisées (084).
+
+## 121. Règles par sport `SportRules` (111) — revue et QA
+
+Revue de code et QA en une passe (méthode du porteur), branche locale `feature/111-regles-par-sport` (`f7ec654`, 5 commits sur `39cfb98` = `develop` `7355e19` + décisions de l'architecte). Stratégie : lecture de `git diff 7355e19..HEAD` ; équivalence de l'ancienne règle `usesPower` et de `carbMethod` chez les 3 lecteurs de l'appli (test ajouté) ; jugement des écarts à la fiche ; relecture croisée ancien / nouveau code ; contre-épreuves (2 de la fiche, 5 de la QA, retirées par copie de sauvegarde, arbre vérifié propre après chacune).
+
+### 121.1 Cas de test
+| ID | Vérification | Moyen | Résultat (08/12/2026) |
+|---|---|---|---|
+| Q-111-R1 | `carbMethod == POWER` ⇔ ancienne `usesPower` (`supportsPower` et mode ∈ `POWER_MODES`) : `toInput()` donne `Power` pour IF / POWER_VI seulement ; l'adaptateur recopie `it.carbMethod` | lecture, `SportCatalogQaTest` (3 sports × 4 modes) | identique |
+| Q-111-R2 | Lecteurs sans test par méthode avant le 111 : `toSessionEntity` (`intensityValue2` = VI seulement en vélo puissance) et paragraphe « méthode » du détail (`method_power` / `method_perceived`) pour vélo IF, Pmoy + VI, RPE, niveau, course Pmoy + VI et RPE, trail niveau ; `cappedTextVariant` déjà couvert (`SessionCarbsSoftCapAppTest`, vélo / course / trail) | `CarbMethodReadersQaTest` (QA, 2 tests, Robolectric) | OK ; **rouge** sous les mutations « VI enregistrée dès que le sport a la puissance » et « vélo puissance affiché comme ressenti » |
+| Q-111-R3 | Écarts à la fiche (`continuousHydration` hors `scheduleFor`, `WATER` refusée à la construction, pas de champ ravitaillement, plafonds du sport par champs `null` des entrées internes et `WATER_CAPPED_AT_MAX` réutilisé, séance sans prise ⇒ cibles à 0, `SessionCalculation.rules` / `intakesDuring`) | lecture | acceptés ; points pour 112 / 084 dans les fiches |
+| Q-111-R4 | Tests adaptés : `SessionCalculatorAdapterQaTest`, `MethodFactsEngineEntryQaTest`, `MethodAboutQaTest` (oracle transitif, oracles présents dans `SessionEngineTest` : Q-110-1 l. 260, exemple de la page méthode) ; `EngineParametersSerializationTest` (2 attentes `DEFAULT.copy(sportRules = emptyMap())`) | lecture | rien d'affaibli : mêmes valeurs ; les 2 attentes changées comparent toujours tous les autres blocs, et l'égalité « vide ⇔ règles communes » est prouvée par `SessionEngineRulesTest` (1er test) et le corpus (jeux v1 à v7) |
+| Q-111-R5 | Conséquence de `sportRules` vide à la relecture : aucun code livré ne compare des paramètres relus à `DEFAULT` ; `SessionTargets.of` ⇒ `RECALCULATED` (`SportRulesCompatibilityTest`) ; export / import : `paramsJson` copié tel quel (chaîne), décodé seulement à la lecture | `grep`, lecture de `StoredCalculation.kt`, `BackupFormat.kt` | OK |
+| Q-111-R6 | JSON **avec** `sportRules` (communes, non communes, clé `SWIMMING`) relu par le code d'avant (`7355e19`, copie `git archive` hors dépôt, test jetable dans `:engine`) | `QaNewFormatReadByOldCodeTest` (jetable) | OK : `== DEFAULT` d'avant, réécrit octet pour octet comme avant |
+| Q-111-R7 | Clé de sport inconnue relue par le nouveau code ⇒ `SerializationException` | `EngineParametersSerializationTest` ; lecture de `storedParametersOrNull` (`runCatching`) | pas de plantage : cibles enregistrées (`SessionTargets`), `DEFAULT` pour l'échéancier ; **touchera toutes les séances écrites après le 084** (voir 121.3) |
+| Q-111-R8 | R8 : `INTERVALS_CLIENT_ID=fake-qa111 ./gradlew :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` ; `SportRules$$serializer`, `EngineParameters$$serializer` présents dans `mapping.txt` ; pas de règle de keep nécessaire (sérialiseurs générés, noms d'enum en chaînes, comme les autres enums persistés) | Gradle, `mapping.txt` | OK (APK non signé 7 753 501 octets) |
+| Q-111-R9 | `spotlessApply` (aucun changement) puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug --rerun-tasks` | Gradle | **verte** : app 2 296 tests (166 ignorés), data 190 (1), engine 550, network 143 ; 0 échec |
+
+### 121.2 Contre-épreuves (mutations temporaires, retirées)
+| # | Mutation | Résultat |
+|---|---|---|
+| CE1 (fiche) | `carbSoftCapGramsPerHour = 60.0` par défaut | corpus rouge `{grid-cycling-power=288, …, params-v7=30, random=950} : 24383 écart(s)` ; `:engine:test` 11 échecs |
+| CE2 + 8 (fiche) | `defaultFor(RUNNING) = SportRules(intakeIntervalMinutes = 30.0)` | corpus rouge `{grid-running=123, durations=21, weather=62, profiles=48, reference=9, invalid=21, random=317} : 3513 écart(s)` ; `grid-running-0001 : expected.plan.intakes[0].intervalMinutes` **et** `expected.schedule.defaultIntervalMinutes : attendu 20.0, obtenu 30.0` ; aucun cas vélo ni trail ; `SportRulesTest` rouge (3) |
+| qaA | plafond d'eau du sport ignoré (`sportMaxWaterMlPerHour = null`) | `SessionEngineRulesTest` rouge : « a sport water cap lowers the water ceiling, sodium follows » |
+| qaB | décision « prises pendant » et `rules` lues pour `CYCLING` quel que soit le sport | `SessionEngineRulesTest` rouge (6) |
+| qaC | plafond « intestin entraîné » du sport ignoré (`carbSoftCapFor(false)`) | `SessionEngineRulesTest` rouge : « the trained gut sport cap applies only with a trained gut » |
+| qaD | `intensityValue2` enregistrée dès que le sport a la puissance | `CarbMethodReadersQaTest` rouge |
+| qaE | détail : vélo puissance affiché avec `method_perceived` | `CarbMethodReadersQaTest` rouge |
+
+### 121.3 Non vérifié, remarques
+- Sérialisation de `SportRules` dans l'APK minifié **à l'exécution** : non exercée sur appareil (build et `mapping.txt` seulement).
+- **Clé de sport inconnue** : `DEFAULT.sportRules` a une entrée par sport ; dès le 084, **toute** séance (vélo compris) aura une clé `SWIMMING`, illisible par les versions 111 à 083 (rétrogradation, import d'un export plus récent au même schéma). Effet borné (pas de plantage, cibles enregistrées), donc note au 084 plutôt qu'une fiche BUG ; le 084 choisira : relecture tolérante (clés inconnues ignorées) ou acceptation documentée.
+- Séance sans prise pendant (084) : avertissements gardés tels quels (ex. `CAPPED_AT_SOFT_CAP` avec `capped = false`), `WATER_FLOOR` non nul, `compositionTargets()` à 0 : affichage et composition à revoir au 084.
+
+## 122. Icône définitive de Kerozen (114) — revue et QA
+Revue de code et QA en une passe (08/12/2026), branche `feature/114-icone-kerozen` (3bc05ea, 1712ae1, 2d7c18d).
+
+### 122.1 Cas vérifiés
+| # | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-114-1 | Premier plan fidèle à `store-icone.svg` : tracé de la fleur identique (repère −50…+50) ; anneau 76/3,6 = 21,11 et cœur 40/3,6 = 11,11 ; échelle 0,50625 = 3,6 × 36/256 (512 px = 72 dp visibles) ; rayon réel de la fleur 50,0 (centre d'arc 31,68 + rayon 18,33) ⇒ 25,3 dp ≤ 33 dp (zone sûre 66/108) | calcul, rendu `114-icone-controle.png` | OK ; rien de coupé en rond, carré arrondi, squircle, goutte |
+| Q-114-2 | Anneau = trou `evenOdd` qui laisse voir le fond (anneau couleur du fond, comme le SVG) ; en debug, anneau brun | lecture, rendu | OK, conforme à l'intention du SVG |
+| Q-114-3 | Monochrome : couche distincte `ic_launcher_monochrome` (blanc `@android:color/white`), même silhouette, cœur gardé ; déclarée dans `mipmap-anydpi/ic_launcher.xml` | lecture, rendu sous 3 teintes, 24 px | OK, lisible |
+| Q-114-4 | `ic_stat_fuel.xml` : blanc `#FFFFFFFF` sur transparent, aucune autre couleur, 24 × 24 dp, fleur de rayon 10 dp (20 dp ≤ zone vivante 22 dp), anneau 2 dp, cœur rayon 2,2 dp ; toujours utilisée par les 3 `setSmallIcon` de `ReminderNotifications` ; lint sans alerte | lecture, lint | OK (cf. remarque 122.3) |
+| Q-114-5 | Couleurs : `values/colors_launcher.xml` `#0A0C0F` / `#C8F03C` / `#FFB870` (J sombre) ; `src/debug/res/values/colors_launcher.xml` ne remplace que `launcher_background` `#3A2410` ; APK : debug `#ff3a2410`, release `#ff0a0c0f` | lecture, `aapt2 dump resources` | OK |
+| Q-114-6 | Écran de démarrage : `splash_background` `#0A0C0F` en `values` et `values-night` (BUG-098 toujours corrigé) ; icône animée = nouveau premier plan, présent dans l'APK release minifié | lecture, `aapt2` | OK |
+| Q-114-7 | Plus de `#00658E` / `#00344C` ni de goutte provisoire dans `app/src/*/res` (main et debug) ; seules « gouttes » restantes : pictogrammes `ic_nutrient_water`, `ic_feeling_effort_4/5` (hors sujet) ; aucune occurrence dans le code Kotlin / Gradle | `grep` | OK |
+| Q-114-8 | `roundIcon` → `@mipmap/ic_launcher`, minSdk 28 : pas de repli bitmap nécessaire | manifeste | OK |
+| Q-114-9 | `LauncherIconGuardTest` (5) et `HardcodedColorsGuardTest` verts | suite | OK |
+| Q-114-10 | `spotlessApply` (aucun changement) puis `spotlessCheck :app:lintDebug :app:testDebugUnitTest :app:assembleDebug` ; `:app:testDebugUnitTest --rerun-tasks` | Gradle | **verte** : 2 291 tests app, 0 échec |
+| Q-114-11 | `INTERVALS_CLIENT_ID=fake-qa114 ./gradlew :app:assembleRelease` (R8) ; drawables `ic_launcher_*`, `ic_stat_fuel` conservés | Gradle, `aapt2` | OK |
+| Q-114-12 | Essai sur le S25 (lanceur, fond brun debug) | porteur | validé (fiche, 08/12) |
+
+### 122.2 Contre-épreuve (retirée par copie de sauvegarde)
+| Mutation | Résultat |
+|---|---|
+| `ic_launcher_background.xml` remis à `#00658E` | `LauncherIconGuardTest > no resource keeps the colors of the temporary icon FAILED` (`AssertionError` l. 30), 5 tests, 1 échec ; fichier restauré, arbre propre |
+
+### 122.3 Non vérifié, remarques
+- Icône de notification à très basse densité (mdpi, 24 px) : anneau de 2 px, cœur de 4 px ; non regardé sur un tel écran (minSdk 28, appareils visés ≥ xhdpi). Non bloquant.
+- Icônes thématiques et notification de rappel sur le S25 : non mentionnées explicitement dans l'essai du porteur (seuls lanceur et fond debug cités).
+- Le garde-fou de zone sûre ne contrôle que l'échelle du premier plan (pas celle du monochrome) ; les deux sont identiques à ce jour.
+
+## 123. Échéancier par sport, appelants sur `scheduleFor` (112) — réalisation
+
+Branche `refactor/112-echeancier-par-sport` (depuis `develop` `4fbf58f`). Fiche : [112](tickets/112-echeancier-par-sport-appelants.md) ; [ADR 013](decisions/013-regles-par-sport-et-calcul-de-seance.md) § 2 et § 3.
+
+### 123.1 Plan et résultats
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-112-1 | Hors de `engine/src/main` (`app`, `data`, `network`), aucune lecture du bloc `schedule` d'un `EngineParameters` ; exception unique, réelle : `MethodFacts.kt` ; exemples fautif (8 formes, dont `storedParameters().schedule`, `?.schedule`, `EngineParameters::schedule`, chaîne sur deux lignes) et valide (`scheduleFor`, `rulesFor`, `state.schedule`, `scheduler.schedule(…)`, commentaires, chaînes) | `ScheduleParametersGuardTest` | OK |
+| Q-112-2 | `ScheduleViewModel` sur une séance de chaque sport : horaires 20/40/80/100 min, bornes 5–120, `scheduleParameters == scheduleFor(sport) == schedule` | `ScheduleBySportTest` | OK |
+| Q-112-3 | Règle non commune enregistrée pour le trail (`noCarbFirstMinutes = 30`) : la séance de trail la suit (1re prise ≥ 30 min), la séance de vélo garde les règles communes | `ScheduleBySportTest` | OK |
+| Q-112-4 | Bornes du compteur depuis les réglages effectifs, pour chaque sport (paramètres modifiés 7,5–60,5 ⇒ 8..60) | `ScheduleIntervalStepsTest` | OK |
+| Q-112-5 | Rappels de séance avec `scheduleFor` : mêmes rappels qu'avant | `LiveRemindersTest` (appel adapté, mêmes valeurs), tests du contrôleur de séance | OK |
+| Q-112-6 | Équivalence `scheduleFor(sport) == schedule`, `DEFAULT` et paramètres v1 à v7 (CA6) | `SportRulesTest`, `SportRulesCompatibilityTest` (111), non dupliqué | OK |
+| Q-112-7 | Corpus figé v7, `golden/engine-v7/` intact ; `ENGINE_VERSION` 7 ; `app/src/main/res`, Room, export inchangés | `GoldenCorpusTest`, `git diff 4fbf58f` | OK |
+| Q-112-8 | Contre-épreuves 1, 2, 2 bis, 3 de la fiche | mutations temporaires | rouges attendus (messages dans la fiche) |
+| Q-112-9 | `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug` | Gradle | **verte** (app 2 302 dont 166 ignorés, data 190 (1), engine 550, network 143 ; 0 échec) |
+
+### 123.2 Non vérifié / points ouverts
+- Contre-épreuve 2 telle qu'écrite (prises toutes les 30 min) impossible avant le 084 : l'intervalle de l'écran vient de la séance ou du profil, pas de `scheduleFor(sport).defaultIntervalMinutes` ; rejouée aussi sur `noCarbFirstMinutes` (horaires déplacés).
+- Garde-fou textuel : un `EngineParameters` sous un autre nom (`it.schedule`, `with(p) { schedule }`) n'est pas détecté.
+- `EngineTexts` (hors liste de la fiche) : erreurs de l'échéancier lues dans les réglages effectifs ; ailleurs, défaut `ScheduleParameters()` (ces erreurs n'y surviennent pas).
+
+### 123.3 Revue + QA (08/12/2026)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-112-10 | Textes des erreurs de l'échéancier (`INTERVAL_OUT_OF_RANGE`, `TOO_MANY_INTAKES`, `HYDRATION_RHYTHM_OUT_OF_RANGE`) : bornes lues dans les `ScheduleParameters` passés (7,5–60 min, 42 prises, rythmes 10, 30) ; sans eux, règles communes (5–120) | `EngineStringsTest` (ajouté en revue) | OK |
+| Q-112-11 | Contre-épreuves 1, 2 et 2 bis rejouées par la QA (mutations retirées, `git status` propre) | mutations temporaires | rouges attendus |
+| Q-112-12 | Recherche large de `.schedule` hors `engine/src/main` (`app/src/main`, `app/src/debug`, `data`, `network`) : seules lectures d'un `EngineParameters` = `MethodFacts.kt:146` ; le reste est `state.schedule`, `facts.schedule`, imports | grep | OK |
+| Q-112-13 | Suite complète après revue | Gradle | **verte** (app 2 303 dont 166 ignorés, data 190 (1), engine 550, network 143 ; 0 échec) |
+
+## 124. Natation, moteur 1 : entrées d'eau, sudation dans l'eau, séance sans prise (084-b) — réalisation
+
+Branche `feature/084-b-moteur-eau-sans-prise` (depuis `develop` `51226d2`). Fiche : [084-b](tickets/084-b-natation-moteur-entrees-eau-seance-sans-prise.md) ; parent [084](tickets/084-regles-metier-par-sport-natation.md) (note technique (a) et (b), D2, D3, Q3, Q6, Q12) ; [ADR 013](decisions/013-regles-par-sport-et-calcul-de-seance.md). Aucun sport ajouté : les branches nouvelles sont exercées avec des règles non communes **construites dans les tests** (sport actuel + `SportRules`, comme au 111).
+
+### 124.1 Plan et résultats
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084b-1 | CA1 : JSON du bloc `sportRules` identique octet pour octet au sérialiseur généré d'une `Map<Sport, SportRules>` (référence du 111), pour `DEFAULT`, un bloc non commun dans un ordre hors catalogue (TRAIL, CYCLING) et un bloc vide ; texte figé du 111 inchangé ; ordre relu conservé | `EngineParametersSerializationTest` | OK |
+| Q-084b-2 | CA1 : clé `SKIING` fictive (valeurs illisibles pour cette version, objet imbriqué) en tête, au milieu, en fin : ignorée, `DEFAULT` relu, ordre CYCLING, RUNNING, TRAIL, recalcul identique (vélo 3 h IF 0,75) ; idem par l'arbre JSON ; entrée vide relue même sans `ignoreUnknownKeys` | `EngineParametersSerializationTest` | OK |
+| Q-084b-3 | CA1 : valeur inconnue dans l'entrée d'un sport connu (`duringEffort` inconnu ou numérique, `sweatSource` inconnu) : erreur de lecture, en flux et par l'arbre JSON ; dans l'appli, `SessionTargets.of` ⇒ `SAVED` sans plantage ; clé `SKIING` ⇒ `RECALCULATED` identique | `EngineParametersSerializationTest`, `SportRulesCompatibilityTest` | OK |
+| Q-084b-4 | CA2 : `None(SPORT)`, `None(DURATION)` (trail sur parcours), `None(NO_FEED_SUPPORT)` (vélo avec puissance, IF 1,3) : valeurs à 0 (cible brute comprise, `capped = false`), glucides sans avertissement et réduits aux étapes de durée, eau réduite à la liste fixée (durée, conditions et facteurs, `SWEAT_RATE`, `EXPECTED_BODY_MASS_LOSS`), `compositionTargets()` sans plafond | `SessionEngineNoIntakeTest`, `SessionEngineRulesTest` | OK |
+| Q-084b-5 | CA2 : avertissements de l'eau gardés dans l'ordre (`HEAT_STRESS`, `TEMPERATURE_OUTSIDE_TABLE`, `BODY_MASS_FACTOR_BOUNDED`, `SWEAT_LOSS_CAPPED`, `INTENSITY_ABOVE_TABLE` de l'indice de transpiration), de cible retirés ; `EXPECTED_LOSS_ABOVE_TARGET` recalculé (ajouté quand la perte sans boire dépasse 2 %, absent sinon) ; listes exactes des `StepId` et `WarningCode` retirés / gardés | `SessionEngineNoIntakeTest` | OK |
+| Q-084b-6 | CA3 : `WaterVenue`, `WaterConditions`, `SessionInput.water` / `feedSupport` (défauts v7) ; `WATER_TEMPERATURE_OUT_OF_RANGE` à −0,1 / 40,1 / NaN / +∞ (0 et 40 acceptés), contrôlée aussi pour une règle `AIR` ; fusion BUG-013 (RPE 11 + 10 kg + eau 50 °C ⇒ trois erreurs dans l'ordre) ; texte tutoyé avec bornes lues dans les paramètres | `SessionEngineWaterSweatTest`, `EngineStringsTest` | OK |
+| Q-084b-7 | CA4 : `WITH_FEED_SUPPORT` + ravitaillement : 60 et 90 min ⇒ `None(DURATION)`, 90,5 et 180 min ⇒ `Allowed` (chiffres communs) ; sans ravitaillement ⇒ `None(NO_FEED_SUPPORT)` quelle que soit la durée ; seuil 0 ⇒ `Allowed` dès 1 min ; `NEVER` et `ALWAYS` ignorent le ravitaillement ; seuil du 111 à 90 min pile ⇒ désormais `None(DURATION)` | `SessionEngineFeedSupportTest`, `SessionEngineRulesTest` | OK |
+| Q-084b-8 | CA5 : table aux bornes 17,9 / 18 / 24 / 24,1 / 28 / 28,1 °C (et 0, 21, 40) ; combinaison à 17 / 21,9 / 22 / 24 / 26 / 28 / 28,1 / 35 °C ; sans température (avec ou sans combinaison, ou sans conditions d'eau) ⇒ 300 mL/h et `DEFAULT_WATER_TEMPERATURE` ; liste des étapes ; air 38 °C / 95 % (pic 45 °C), profil fort, RPE 10 et 120 kg sans effet, pas de `HEAT_STRESS`, air hors bornes non contrôlé ; poids (déficit) et salinité (sodium) toujours lus ; plafond d'eau du sport appliqué ; table et seuil de combinaison lus dans les paramètres | `SessionEngineWaterSweatTest`, `WaterSweatParametersTest` | OK |
+| Q-084b-9 | CA5 / CA6 : table par défaut = décision PO ; validation (paliers vides, non bornés, non croissants, valeurs ≤ 0, NaN, bornes de température) ; bloc `hydration` sans `waterSweat` (enregistré avant) relu avec la table par défaut ; jeux `parameters-v1.json` à `v7.json` idem ; refus de `WATER` dans `SportRules` retiré | `WaterSweatParametersTest`, `SportRulesCompatibilityTest`, `SportRulesTest` | OK |
+| Q-084b-10 | CA6 / CA9 : corpus figé v7 vert, `golden/engine-v7/` intact (fichiers, empreinte, nombre de cas) ; `ENGINE_VERSION` 7 ; garde de couverture du corpus : les 5 codes nouveaux déclarés inatteignables (raison nommée : sans sport d'eau ni conditions d'eau dans `SessionRequest`) ; garde-fous `SportCatalogGuardTest`, `SportRulesGuardTest`, `EngineEntryGuardTest`, `ScheduleParametersGuardTest` verts | `GoldenCorpusTest`, garde-fous, `git diff 51226d2 -- app/src/test/resources/golden` vide | OK |
+| Q-084b-11 | CA7 : branches nouvelles de `SessionEngine`, `SportRules`, `HydrationCalculator`, `WaterSweatParameters`, `SportRulesMapSerializer`, `NoIntakeScope` : 0 branche manquée (rapport JaCoCo) ; seuil de `:engine` (90 %) tenu | `:engine:check`, `jacocoTestReport.xml` | OK |
+| Q-084b-12 | Contre-épreuves 1 à 5 de la fiche | mutations temporaires, retirées (`git diff` vide) | rouges attendus (messages dans la fiche) |
+| Q-084b-13 | Suite complète, puis `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` (sérialiseur présent dans `mapping.txt` : `SportRulesMapSerializer`, `SkippedEntry`) | Gradle | **verte** (voir la fiche) |
+
+### 124.2 Non vérifié / points ouverts
+- Aucun écran ne lit encore la sudation dans l'eau ni les codes nouveaux (084-e à 084-g) : leurs textes (étapes, hypothèse, erreur) existent, inatteignables depuis l'appli.
+- En sudation dans l'eau, `HydrationConditions.temperatureCelsius` / `relativeHumidityPercent` gardent les défauts de l'air (20 °C, 50 %) sans hypothèse signalée : l'écran du 084-f doit lire `conditions.water` et ne pas afficher l'air pour la natation.
+- Le texte de `BODY_MASS_USED` (« utilisé pour la transpiration et la perte tolérée ») est inexact pour la natation (le poids ne sert qu'à la perte tolérée) : à revoir au 084-f.
+- Le saut d'une entrée de sport inconnue repose sur `ignoreUnknownKeys` (configuration de persistance) ; un `Json` strict ne relit qu'une entrée inconnue vide.
+
+### 124.3 Revue + QA (08/12/2026)
+Suite complète verte, tests unitaires rejoués (`--rerun`) : app 2 311 (166 ignorés), data 190 (1 ignoré), engine 581, network 143, 0 échec. Corpus `golden/engine-v7/` intact (`git diff 51226d2 -- app/src/test/resources` vide).
+
+| # | Contre-épreuve rejouée en QA | Résultat |
+|---|---|---|
+| Q-084b-14 | `WATER_FLOOR` gardé dans une séance sans prise | rouge : `SessionEngineRulesTest` « WATER_FLOOR ==> expected: <null> but was: <300.0> » (2 tests), `SessionEngineNoIntakeTest` (3 tests) |
+| Q-084b-15 | Air lu pour une règle `WATER` (dès qu'une température de l'air est saisie) | rouge : `SessionEngineWaterSweatTest` « never reads the air… » « expected: <500.0> but was: <3000.0> » |
+| Q-084b-16 | Seuil de durée remis en non strict (`<`) | rouge : 3 tests à règles de test (`SessionEngineRulesTest` ×2, `SessionEngineFeedSupportTest`) ; corpus v7 et tous les autres tests verts (sans effet pour les règles communes, seuil 0) |
+| Q-084b-17 | `PersistenceJson.ignoreUnknownKeys = false` | rouge : `SportRulesCompatibilityTest` « a session whose parameters carry an unknown sport… » (« unknown key 'duringEffort' at path: $.sportRules ») et les relectures v1–v7 : la dépendance est verrouillée par un test |
+
+Chaque mutation retirée, `git status` propre ensuite. Notes pour la suite reportées dans les fiches 084-c et 084-f.
+
+## 125. Natation, moteur 2 : `Sport.SWIMMING`, règles de la natation, `ENGINE_VERSION = 8` (084-c) — réalisation
+
+Branche `feature/084-c-natation-regles-v8` (depuis `develop` `9e3f748`). Fiche : [084-c](tickets/084-c-natation-moteur-regles-version-8.md) ; parent [084](tickets/084-regles-metier-par-sport-natation.md) (D1, D2, D4, D5, D6, D9 ; réponses du PO Q1 à Q5, Q8, Q9, Q11). Les règles testées sont **celles livrées** (`EngineParameters.DEFAULT`), plus aucune règle construite pour la natation dans les tests.
+
+### 125.1 Plan et résultats
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084c-1 | CA1 : catalogue — noms et ordre (SWIMMING dernier), contenants (`null` en natation), `waterVenues` (POOL, OPEN_WATER ; vide à terre), `feedSupportPossible` (eau libre seulement), `remindersDuringEffort` (faux en natation) | `SportTest` | OK |
+| Q-084c-2 | CA2 : contrôles du catalogue — natation sans lieu ⇒ `WATER_VENUE_INVALID` ; piscine + ravitaillement, trail + ravitaillement ⇒ `FEED_SUPPORT_NOT_ALLOWED` ; trail + eau + ravitaillement ⇒ les deux ; course + piscine à 99 °C ⇒ `WATER_CONDITIONS_NOT_ALLOWED` seul (eau jamais lue) ; cumul RPE 11 + 10 kg + sans lieu + ravitaillement ⇒ quatre erreurs dans l'ordre (glucides, eau / sodium, catalogue) ; textes tutoyés | `SessionEngineSwimmingTest`, `SessionEngineWaterSweatTest`, `EngineStringsTest` | OK |
+| Q-084c-3 | CA3 / CA3 ter : valeurs de `defaultFor(SWIMMING)` ; plafond intestin entraîné à 150 (60) / 151 (90) / sans durée (60) ; bornes d'intervalle 20–45 (19 et 46 refusés), comprises dans le bloc commun ; validation des nouveaux champs ; vélo, course, trail = règles communes | `SportRulesTest`, `SessionEngineSwimmingTest` | OK |
+| Q-084c-4 | CA3 bis : `IntakeScheduler(scheduleFor(SWIMMING))`, 3 h, gel + eau plate + sel : intervalle 30, prises à 60, 90, 120, 150 (rien à 30), eau plate à chaque prise ; vélo : première prise à 20 (eau plate hors fenêtre, inchangé) | `SessionEngineSwimmingTest` | OK |
+| Q-084c-5 | CA4 / CA5 (CA3 à CA12, CA19, CA21 du 084) : piscine 60 min et 2 h (0 g, 0 mL, 0 mg, aucune étape de cible, conseils, collation à 2 h) ; piscine jusqu'à 600 min sans prise ni accompagnateur ; eau libre sans ravitaillement 60 / 120 / 121 / 240 min (accompagnateur à 121 et 240) ; avec ravitaillement 89 / 90 ⇒ `None(DURATION)`, 91 ⇒ prises ; 2 h Tempo 45 g/h ; 150 min Course intestin entraîné 60 (plafonné), 151 min ≈ 70,33 g/h sous 90 ; Très facile 1 h 45 = 17,5 g/h ; 3 h Course 60 / 80 (intestin) ; eau ≤ 400 et ≤ perte, sodium = règle existante, sans plancher fixe ; 240 min à 30 °C : 400 mL/h, `WATER_CAPPED_AT_MAX` ; collation à 74 / 75 min dans les trois situations ; `WARM_WATER` à 28 / 28,1 °C et combinaison 24 / 24,1 °C, sans température jamais, distinct de `HEAT_STRESS` ; CAL-3 rendue en piscine ; table de sudation 15 / 21 / 26 / 30 °C, combinaison 22 °C, sans température ; `BODY_MASS_USED_IN_WATER` ; aucun conseil à terre | `SessionEngineSwimmingTest`, `WaterSweatParametersTest`, `SessionEngineNoIntakeTest` | OK |
+| Q-084c-6 | CA6 : `ENGINE_VERSION = 8` et sa ligne d'historique ; paramètres v1 à v7 relus à l'identique (règles communes pour tous les sports) | `EngineVersionTest`, `SportRulesCompatibilityTest` | OK |
+| Q-084c-7 | CA7 : `golden/engine-v7/` intact (`git diff 9e3f748 -- app/src/test/resources/golden/engine-v7` vide), empreinte et nombre de cas inchangés ; **une seule** exception (`GoldenCorpusTest.comparedExpected` : `engineVersion` du résultat et de l'eau, figés à 7 vérifiés puis comparés à `ENGINE_VERSION`) ; la fabrique redonne exactement les 2 553 cas v7 (`V7_SPORTS` figés : tirage aléatoire inchangé) ; codes de la natation déclarés inatteignables en v7 avec la raison | `GoldenCorpusTest` | OK |
+| Q-084c-8 | CA7 bis : `inputsJson` du 084-b relu, réécrit **octet pour octet** et recalculé à l'identique ; champs d'eau en aller-retour, jamais écrits à leur valeur par défaut ; `toInput()` recopie (`water` seulement avec un lieu) ; `advice` recopié jusqu'à `toResult()` | `SessionRequestWaterTest` | OK |
+| Q-084c-9 | CA8 : corpus v8 (3 073 cas, 11 823 379 octets, SHA-256 `c51f9d36…2ad6aa`), produit une fois sur `e497165` ; commence par les cas v7 à l'identique ; toutes les réussites en version 8 ; couverture : toutes les familles, tous les sports × modes, **tous** les codes d'eau et du catalogue atteints (plus d'exclusion « eau ») | `GoldenCorpusV8Test` | OK |
+| Q-084c-10 | CA9 : `SportUi` (libellé « Natation », `ic_sport_other`, `HeadlineVerb.SWIM`, `offered = false`, contenant `null`) ; `SPORTS` = `OFFERED_SPORTS` = vélo, course, trail ; `IntervalsSportTypes.typesOf(SWIMMING)` vide ; `SportCatalogGuardTest` vert sans exception | `SportUiTest`, tests `:network`, garde-fous | OK |
+| Q-084c-11 | CA11 : 5 séances (vélo IF, vélo Pmoy + VI chaud, vélo sans capteur, course, trail sur parcours) écrites en v8 (paramètres avec la clé `SWIMMING`, version 8) relues par le code de `9e3f748` (copie `git archive` hors dépôt) : paramètres = son `DEFAULT`, cibles recalculées identiques, `SessionTargets.of` ⇒ `RECALCULATED` mêmes valeurs | test hors dépôt | OK |
+| Q-084c-12 | Contre-épreuves 1 à 4 de la fiche | mutations temporaires, retirées (`git diff` vide) | rouges attendus (messages dans la fiche) |
+| Q-084c-13 | Suite complète, puis `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` | Gradle | **verte** : app 2 324 (166 ignorés), data 190 (1 ignoré), engine 611, network 143, 0 échec ; release verte |
+
+### 125.2 Non vérifié / points ouverts
+- **Composition d'une séance sans prise pendant** : `PlanComposer.proposePlan` échoue (`requireNotNull` de l'étape `WATER_CEILING`, retirée sans prise) — inatteignable aujourd'hui (natation masquée, et l'appli n'ouvre pas la composition d'une séance sans prise selon le 084-b) ; le corpus v8 fige `plan: null` pour ces séances. À traiter avec l'écran du 084-g.
+- Conseils, eau chaude et erreurs du catalogue : textes présents et testés, aucun écran ne les affiche encore (084-e à 084-h).
+- `cappedTextVariant` : la natation prend provisoirement la variante « course » (D) ; texte à trancher avec l'écran (084-f).
+## 126. Site vitrine Kerozen (117) — revue et QA
+
+Site statique `site/` (pas de test automatisé dans le dépôt : vérifications outillées en local, à rejouer avant chaque mise en ligne). Détail des preuves : `docs/tickets/117-site-vitrine-kerozen.md`, section « Revue + QA ».
+
+**Stratégie**
+- Servir `site/` avec un serveur qui applique les en-têtes de `_headers` (CSP comprise) et renvoie `404.html` pour une adresse inconnue ; navigateur Chromium headless **sans extension et en profil couleur sRGB** (sinon couleurs faussées et stockage parasite créé par les extensions du navigateur).
+- Largeurs : 360, 390, 768, 1024, 1440 px, plus 1100 et 1199 px (palier où la barre et le pied changent).
+
+**Cas de test**
+| # | Cas | Attendu |
+|---|---|---|
+| S1 | Chaque page à chaque largeur | `scrollWidth` = largeur ; aucune image non chargée ; aucun texte < 14 px ; cibles ≥ 48 px sous 1024 px |
+| S2 | Requêtes au chargement | Uniquement le site ; aucune violation de CSP dans la console |
+| S3 | Cookies et stockage | 0 cookie, `localStorage` et `sessionStorage` vides |
+| S4 | JavaScript désactivé | Pages identiques |
+| S5 | Police par défaut doublée (200 %), 360 px | Pas de défilement horizontal, aucun mot coupé dans les titres (BUG-202 ouvert) |
+| S6 | Ancres `#preparer`, `#effort`, `#donnees`, `#questions` | Titre sous la barre collée, à 390 et 1440 px |
+| S7 | `prefers-reduced-motion: reduce` | Transitions à 0 s, défilement non animé |
+| S8 | Parcours au Tab | « Aller au contenu » d'abord ; contour 2 px `#F5F7F5`, décalage 3 px |
+| S9 | Adresse inconnue (et dans un sous-dossier) | Statut 404, page « Cette page n’existe pas, ou plus. », retour à `/` |
+| S10 | Textes | Politique identique à la partie 1 de `politique-de-confidentialite.md` ; textes et textes alternatifs de la spécification ; 0 « vous/votre/vos », 0 « natation », aucun mot de promesse |
+| S11 | Liens internes et ancres | Tous valides ; liens Google Play masqués tant que la fiche n'est pas publique |
+| S12 | Poids de l'accueil, 390 px, sans cache | ≤ 700 Ko (mesuré : 134 Ko, 4 requêtes) |
+| S13 | Après dépôt sur Cloudflare Pages (non fait) | En-têtes présents, `/google-play` selon la décision R4, `.html` → adresse sans extension, 404 |
+
+**Résultat (08/12/2026)** : vert avec réserves ; défaut du pied de page entre 1024 et 1199 px corrigé ; BUG-202 ouvert (mineur).
+
+## 127. Natation, données : séance enregistrée et exportée, base Room 8 → 9 (084-d) — réalisation
+
+Branche `feature/084-d-natation-donnees` (depuis `develop` `0d4835c`). Fiche : [084-d](tickets/084-d-natation-donnees-room-export.md) ; parent [084](tickets/084-regles-metier-par-sport-natation.md) (D7, note technique (a) point 2). Natation toujours masquée (D6) : rien de visible, pas de test sur téléphone.
+
+### 127.1 Plan et résultats
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084d-1 | CA1 : migration automatique 8 → 9 validée contre `9.json` ; deux séances v8 (vélo terminé avec toutes les colonnes renseignées, trail prévu au niveau) relues **égales** à l'entité attendue, colonnes d'eau `null` ; après migration, séance de natation écrite et relue (SQL : `OPEN_WATER`, 17,5, 1, 1) ; chemin v1 → v9 | `WaterMigrationTest` | OK |
+| Q-084d-2 | CA1 : convertisseur du lieu par son nom ; nom inconnu (`LAKE_FROM_THE_FUTURE`, `pool`) ⇒ `null`, en direct et dans une base v9 (pas d'exception à la lecture) | `ConvertersTest`, `WaterMigrationTest` | OK |
+| Q-084d-3 | CA2 : `toSessionEntity` — piscine (27,5 °C, sans combinaison, sans ravitaillement), eau libre 4 h (18 °C, combinaison, ravitaillement), piscine sans température (`waterTempC` nul) ; séance de vélo : colonnes d'eau nulles, air et saisie inchangés, `RECALCULATED` | `SwimmingSessionStorageTest` | OK |
+| Q-084d-4 | CA2 : piscine et eau libre enregistrées par `SessionRepository.create`, relues : même lieu, eau, combinaison, ravitaillement, même `SessionRequest` ; `SessionTargets.of` ⇒ `RECALCULATED`, mêmes glucides et hydratation ; même décision « prises pendant » (piscine `None(NO_FEED_SUPPORT)`, eau libre avec ravitaillement `Allowed`) | `SwimmingSessionStorageTest` | OK |
+| Q-084d-5 | CA3 : en-tête `schemaVersion` 9, `formatVersion` 2 ; aller-retour piscine + eau libre avec ravitaillement (clés écrites, entités identiques) ; profil `mainSport = SWIMMING`, `sports` {RUNNING, SWIMMING} exporté puis réimporté | `WaterBackupTest` | OK |
+| Q-084d-6 | CA3 : fichier du schéma 8 sans clé d'eau (vélo + natation du 084-c) importé, colonnes d'eau nulles ; lieu inconnu ⇒ aucun lieu ; colonnes d'eau sur une séance de vélo, ravitaillement en piscine ou type inattendu ⇒ fichier refusé (`INVALID`) | `WaterBackupTest` | OK |
+| Q-084d-7 | CA4 : fichier du schéma 9 présenté à un décodeur du schéma 8 ⇒ `FUTURE_VERSION` ; avec une séance illisible (sport inconnu) : `INVALID` pour le schéma 9, `FUTURE_VERSION` pour le schéma 8 (en-tête lu avant les séances) ; § 5.4 décrit la limite | `WaterBackupTest` | OK |
+| Q-084d-8 | CA5 : séance à terre exportée **sans** aucune clé d'eau (`EncodeDefault.NEVER`) et réimportée à l'identique ; tests existants (export, import, migrations, corpus figés v7 et v8 intacts) verts sans valeur attendue changée | `WaterBackupTest`, suites existantes | OK |
+| Q-084d-9 | CA6 : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug`, puis `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` | Gradle | **verte** : app 2 330 (166 ignorés), data 203 (1 ignoré), engine 611, network 143, 0 échec ; release verte |
+| Q-084d-10 | **Revue + QA** : contre-épreuve — `@EncodeDefault(NEVER)` retiré de `wetsuit` ⇒ `WaterBackupTest` rouge (2 échecs, séance à terre et fichier du schéma 8) ; `waterVenueOf` remplacé par `WaterVenue.valueOf` ⇒ 3 échecs `IllegalArgumentException` (convertisseur, import, base) ; annulées, `git diff` vide | mutations temporaires | OK (tests sensibles) |
+| Q-084d-11 | **Revue + QA** : lieu de nage **inconnu** (ou absent) avec `feedSupport = true` à l'import ⇒ fichier refusé `INVALID` alors qu'un lieu inconnu sans ravitaillement est toléré | sonde temporaire | **KO ⇒ BUG-203** (mineur, latent) ; corrigé, voir Q-084d-13 |
+| Q-084d-12 | **Revue + QA** : `9.json` = `8.json` + quatre colonnes nullables de `session` (affinités conformes à l'entité) + empreinte ; `local.properties` ignoré par Git ; suite complète et release relancées vertes (mêmes comptes que Q-084d-9) | lecture, `diff`, `git check-ignore`, Gradle | OK |
+| Q-084d-13 | **Correction BUG-203** : lieu inconnu (`SEA_FROM_THE_FUTURE`) + ravitaillement ⇒ importé (lieu `null`, ravitaillement, eau et combinaison conservés) ; clé `waterVenue` absente + ravitaillement ⇒ importé ; `POOL` + ravitaillement ⇒ toujours `INVALID` ; suite complète relancée verte : app 2 330 (166 ignorés), data 204 (1 ignoré), engine 611, network 143, 0 échec | `WaterBackupTest` (9 tests), Gradle | OK |
+
+### 127.2 Non vérifié / points ouverts
+- Modification d'une séance (023) : `SessionForm` n'a pas encore de champs d'eau (084-e) ; `SessionEditing.formOf` ne relit donc pas les colonnes d'eau. Le 084-e devra pré-remplir le formulaire depuis ces colonnes (ou `storedRequest()`), sinon « Mettre à jour » d'une séance de natation perdrait ses conditions d'eau.
+- Aucun écran ne lit encore les colonnes (historique 084-f / 084-j).
+- BUG-203 : lieu de nage inconnu + ravitaillement ⇒ fichier refusé à l'import (tolérance du CA1 incomplète) — **corrigé** (Q-084d-13).
+
+## 128. Natation, saisie d'une séance : piscine / eau libre, ravitaillement, eau, ressenti (084-e) — réalisation
+
+Branche `feature/084-e-natation-saisie` (depuis `feature/084-d-natation-donnees`). Fiche : [084-e](tickets/084-e-natation-saisie.md) ; parent [084](tickets/084-regles-metier-par-sport-natation.md) (D1, D2, D6) ; maquette [084-a](design/084-natation.md) § 1. Natation toujours masquée (D6) : les tests ouvrent le formulaire avec le sport fixé ; rien à vérifier sur téléphone.
+
+### 128.1 Plan et résultats
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084e-1 | CA1 : sport d'eau lu sur le catalogue (`waterVenues`), piscine par défaut ; piscine : ravitaillement jamais envoyé, pas d'interrupteur ; eau libre avec et sans ravitaillement (`Allowed` / `None(NO_FEED_SUPPORT)` sur 3 h) ; retour en piscine ⇒ ravitaillement à faux | `SwimmingSessionFormTest`, `SwimmingFormScreenTest` | OK |
+| Q-084e-2 | CA2 : pas de bloc Météo ni « Récupérer la météo » ; bloc « Conditions de l'eau » replié sur la valeur par défaut, déplié : champ, combinaison, « Revenir à la valeur par défaut » ; résumé du réglage après repli, saisie gardée | `SwimmingFormScreenTest` | OK |
+| Q-084e-3 | CA2 : température absente (défaut moteur), saisie (22,5 ; 0 ; 40 acceptés), illisible (`INVALID`), hors bornes (40,5 ; -1 ; 55) ⇒ `WATER_TEMPERATURE_OUT_OF_RANGE` sur `SessionField.WATER_TEMPERATURE`, message du moteur une seule fois sous le champ, bloc forcé déplié ; combinaison avec / sans température | `SwimmingSessionFormTest`, `SwimmingFormScreenTest` | OK |
+| Q-084e-4 | CA3 : modes `LEVEL` / `RPE` identiques à la course, 5 niveaux affichés, ni IF ni puissance ni FTP ni travail prévu dans la saisie | `SwimmingSessionFormTest`, `SwimmingFormScreenTest` | OK |
+| Q-084e-5 | CA4 : `toRequest()` (eau seulement pour un sport d'eau, météo de l'air seulement à terre) ; passage à la natation vide météo, prévision, pic ; natation eau libre avec ravitaillement → vélo ⇒ champs d'eau vidés, séance valide (même avec une saisie restaurée incohérente) | `SwimmingSessionFormTest` | OK |
+| Q-084e-6 | CA5 / CA7 : ViewModel ouvert avec le sport fixé : erreur hors bornes puis calcul, enregistrement (colonnes d'eau, météo `NONE`), **aucune** position ni prévision malgré la permission ; modification (`formOf` et parcours « Modifier ») : eau relue, même entrée moteur ; `storedRequest()` depuis les colonnes ; replanification (`NOT_AUTO`, eau conservée, aucune prévision) ; pré-calcul de l'accueil d'une séance de natation sans position ni prévision | `SwimmingSessionFlowTest` | OK |
+| Q-084e-7 | CA6 : interrupteurs en ligne entière (`ToggleableState`), ligne repliable (`stateDescription`), cibles ≥ 48 dp (ravitaillement, ligne repliée, combinaison, bouton texte) | `SwimmingFormScreenTest` | OK |
+| Q-084e-8 | CA7 : captures de contrôle `084-e-piscine-*`, `084-e-eau-libre-ravitaillement-*`, `084-e-eau-hors-bornes-*` (clair / sombre, 100 / 200 %, haut / bas, 24 images) | `SwimmingFormCaptureTest` (`FUEL_CAPTURES_DIR`) | OK, relues |
+| Q-084e-9 | Non-régression : aucun test existant modifié (`git diff --stat -- app/src/test` vide), corpus `golden/engine-v7` et `engine-v8` intacts, garde-fous `SportCatalogGuardTest` et `NumberUnitSpaceGuardTest` verts | suites existantes | OK |
+| Q-084e-10 | CA8 : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug`, puis `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` | Gradle | **verte** : app 2 357 (169 ignorés), data 204 (1 ignoré), engine 611, network 143, 0 échec ; release verte |
+
+### 128.2 Non vérifié / points ouverts
+- Tuile « Natation » visible seulement quand la saisie porte déjà ce sport (`sportChoices`) : inatteignable avant le 084-j, à confirmer en revue (D6).
+- Écran de résultat d'une séance de natation : 084-f. CI à constater sur la PR.
+
+### 128.3 Revue + QA (08/12/2026, tête `68a92ba`)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084e-11 | Contre-épreuve 1 : `withSport` ne vide plus les champs d'eau en quittant la natation | `SwimmingSessionFormTest` | rouge comme attendu (« leaving swimming resets the water fields … », l. 179), annulée |
+| Q-084e-12 | Contre-épreuve 2 : `toRequest()` envoie le ravitaillement sans regarder le lieu | `SwimmingSessionFormTest`, `SwimmingSessionFlowTest` | rouge comme attendu (3 tests), annulée |
+| Q-084e-13 | « Récupérer la météo » appelé sur une séance de natation (point d'entrée public du ViewModel, utilisé aussi par `pickWorkout` au 084-h) : ni position ni prévision ; contre-épreuve (garde de `startFetch` retirée) rouge, annulée | `SwimmingSessionFlowTest` (test ajouté par la QA) | OK |
+| Q-084e-14 | « 18 à 24 °C » des chaînes (résumé replié, sous-titre déplié) = ligne « sans température » de la table du moteur (`waterSweat.bands`, `withoutTemperatureMlPerHour`) ; contre-épreuve (« 18 à 25 ») rouge, annulée | `SwimmingSessionFlowTest` (test ajouté par la QA) | OK |
+| Q-084e-15 | Correction d'une température hors bornes : le bloc forcé déplié doit le rester pendant la saisie | `SwimmingWaterBlockQaTest` (ajouté, `@Ignore` BUG-204) | **KO** : le bloc se replie au premier caractère → [BUG-204](tickets/BUG-204-natation-bloc-eau-se-replie-pendant-la-correction.md) |
+| Q-084e-16 | Captures relues (piscine, eau libre avec ravitaillement, hors bornes ; clair / sombre ; 100 / 200 %) | lecture des PNG | OK : ni débordement ni texte coupé ; écarts à la maquette reportés au 084-j (tuile Natation sur une 2e rangée, icône provisoire, marques bassin / bouée, coche du curseur) |
+| Q-084e-17 | Suite complète après ajout des tests QA, puis release | Gradle | **verte** : app 2 360 (170 ignorés, dont BUG-204 et les 3 captures), data 204 (1 ignoré), engine 611, network 143, 0 échec ; `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` vert (tâches à jour, code de production inchangé depuis la réalisation) |
+
+## 129. Natation, résultat d'une séance : rien pendant, conseils avant / après, détail d'après l'eau (084-f) — réalisation
+
+Branche `feature/084-f-natation-resultat` (depuis `develop`, 084-b à 084-e fusionnés). Fiche : [084-f](tickets/084-f-natation-resultat-et-conseils.md) ; parent [084](tickets/084-regles-metier-par-sport-natation.md) (D4, note technique (b)) ; maquette [084-a](design/084-natation.md) « résultat ». Natation toujours masquée (D6) : les tests construisent le calcul ou ouvrent l'écran avec le sport fixé ; rien à vérifier sur téléphone.
+
+### 129.1 Plan et résultats
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084f-1 | CA1 : `intakesDuring` = `None` ⇒ « Rien à prendre » et sa raison (piscine, eau libre sans ravitaillement, séance de 1 h 30 ou moins, sport) ; ligne « 0 g · 0 mL · 0 mg » en piscine seulement ; ni jauges, ni totem, ni « Composer le ravito » ; « Modifier » seul une fois enregistrée | `SwimmingResultModelTest`, `SwimmingResultScreenTest`, `SwimmingResultTextsTest` | OK |
+| Q-084f-2 | CA2 : Avant (repas 2 à 3 h, verre d'eau au moins 2 h, collation 30 à 60 g dans les 60 min dès 75 min, pas en piscine 60 min) ; Après (« Bois selon ta soif », 24 à 30 g dans les 15 min, « Ton repas habituel ») ; après la séance ni « beaucoup » ni volume chiffré | `SwimmingResultModelTest`, `SwimmingResultTextsTest`, `SwimmingResultScreenTest` | OK |
+| Q-084f-3 | CA2 bis / CA3 : texte « eau chaude » du PO, aussi sans prise ; « prévois un accompagnateur » en eau libre sans ravitaillement 3 h, absent à 2 h et en piscine | `SwimmingResultTextsTest`, `SwimmingResultScreenTest`, `SwimmingResultModelTest` | OK |
+| Q-084f-4 | CA4 : eau libre avec ravitaillement 3 h au niveau Seuil : plafonné à 60 g/h (mention sous le total, texte propre à la natation sans « à pied ») ; origine du plafond (sport, intestin entraîné au-delà de 2 h 30, sans effet, méthode plus basse) ; plafond d'eau de 400 mL/h nommé, appliqué ou non atteint | `SwimmingResultModelTest`, `SwimmingResultTextsTest`, `SwimmingResultScreenTest` | OK |
+| Q-084f-5 | CA5 : détail d'après l'eau (« Estimation moyenne d'après l'eau : 22 °C… » ou « 18 à 24 °C (valeur par défaut) », lié à la table du moteur) ; sans prise : durée, perte de sueur estimée, perte de poids attendue, méthode sans phrase sur l'eau conseillée ; jamais de température de l'air, d'humidité ni de profil de sudation, y compris pour une séance venue d'Intervals.icu | `SwimmingResultModelTest`, `SwimmingResultScreenTest`, `SwimmingResultTextsTest` | OK |
+| Q-084f-6 | CA6 : séance enregistrée — piscine « rien pendant » (calcul refait), eau libre avec ravitaillement avec prises, entrée illisible ⇒ cibles enregistrées toutes nulles, cibles différentes du calcul refait ⇒ cibles enregistrées ; vélo, course, trail toujours avec prises ; `SavedSessionIntakes` (accueil, historique) égal à `SessionTargets` à chaque cas | `fueling/SwimmingSessionTargetsTest` | OK |
+| Q-084f-7 | CA7 : aucune chaîne de la natation (ressources, textes calculés, conseils, avertissements, méthode) ne contient froid, hypothermie, désorientation, frisson, engourdi | `SwimmingResultTextsTest` | OK |
+| Q-084f-8 | « Intestin entraîné » transmis pour la natation (90 g/h au-delà de 2 h 30), jamais pour la course (changement de `SessionForm`, hors du périmètre annoncé) | `SwimmingTrainedGutTest`, `TrainedGutTest` (inchangé) | OK |
+| Q-084f-9 | CA8 : captures `084-f-piscine-*`, `084-f-piscine-enregistree-*`, `084-f-piscine-detail-*`, `084-f-eau-libre-sans-ravito-*` (1 h 15), `084-f-eau-libre-sans-ravito-chaude-*` (2 h 30, 27 °C), `084-f-eau-libre-ravito-*` et `-detail-*` (3 h) ; clair / sombre, 100 / 200 %, haut / bas, 56 images | `SwimmingResultCaptureTest` (`FUEL_CAPTURES_DIR`) | OK, relues : ni débordement ni texte coupé |
+| Q-084f-10 | Non-régression : aucun test existant modifié (`git diff --stat 94c5975 -- app/src/test` : seulement les 6 nouveaux fichiers), `:engine` non touché, corpus `golden/engine-v7` et `engine-v8` intacts ; garde-fous `NumberUnitSpaceGuardTest` et `PackageDependencyGuardTest` verts | suites existantes | OK |
+| Q-084f-11 | CA9 : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug`, puis `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` | Gradle | **verte** : app 2 403 (176 ignorés, dont les 7 captures), data 204 (1 ignoré), engine 611, network 143, 0 échec ; release verte |
+
+### 129.2 Non vérifié / points ouverts
+- Carte de l'accueil et fiche de l'historique d'une séance sans prise : la règle est testée (`SavedSessionIntakes`) ; l'affichage est couvert depuis la revue + QA (Q-084f-13, Q-084f-14).
+- Textes rédigés par le développeur à faire relire par le PO (liste dans la fiche).
+- Hypothèses du moteur dans le détail (« Sans capteur de puissance… », poids et « perte d'eau tolérée » sans prise) et méthode `method_perceived` (90 g/h, trail) peu adaptées à la natation : textes du moteur, non modifiés ici.
+- Bloc « À l'arrêt, toutes les 30 min » de la maquette : 084-g. CI à constater sur la PR.
+
+### 129.3 Revue + QA (09/12/2026)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084f-12 | « Intestin entraîné » coché : le trail et le vélo sans capteur ne l'envoient toujours pas (changement de `SessionForm`) | `SwimmingTrainedGutTest` (cas ajouté) | OK |
+| Q-084f-13 | Fiche d'une séance : `recordWithTargetsOf` dit « rien pendant » pour une piscine, pas pour l'eau libre avec ravitaillement, le vélo, la course ; la liste (`recordOf`) ne le calcule pas | `history/SwimmingNothingDuringRecordTest` (ajouté) | OK |
+| Q-084f-14 | Carte de l'accueil : « Rien à prendre pendant » à la place des trois besoins ; besoins gardés sinon | `home/HomeHeroNothingDuringTest` (ajouté, Robolectric) | OK ; contre-épreuve (pastille seulement si `hasPlan`) rouge puis annulée |
+| Q-084f-15 | Contre-épreuves : `SessionForm` sans la condition « intestin entraîné » ; bloc « Rien à prendre » seulement pour la raison `SPORT` | `SwimmingTrainedGutTest`, `SwimmingResultScreenTest` | rouges (1 + 3 tests) puis annulées, `git diff -- app/src/main` vide |
+| Q-084f-16 | Détail d'une piscine 60 min : « Hypothèses retenues » | capture `084-f-piscine-detail-clair-haut.png` | **KO** : « la cible est une estimation… » et « perte d'eau tolérée » sans prise → [BUG-205](tickets/BUG-205-natation-hypotheses-du-detail-sans-prise-inexactes.md) (avant le 084-j) |
+| Q-084f-17 | Méthode d'une natation avec ravitaillement | capture `084-f-eau-libre-ravito-detail-*-bas.png` | **KO** : `method_perceived` cite 90 g/h et le trail alors que l'écran dit « plafonné à 60 g/h » → à corriger dans la PR (fiche 084-f, Revue + QA, défaut 4) |
+| Q-084f-18 | Captures relues (56) | lecture des PNG | OK : ni débordement ni texte coupé, contrastes corrects ; partie centrale du détail non capturée (vérifiée par `SwimmingResultScreenTest`) |
+| Q-084f-19 | Suite complète et release | Gradle | **verte** : app 2 408 (176 ignorés), data 204 (1 ignoré), engine 611, network 143, 0 échec ; release verte |
+
+### 129.4 Corrections après revue (09/12/2026)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084f-20 | Textes du PO mot pour mot (combinaison sans température, origines du plafond, méthode de l'eau avec l'hyponatrémie, texte « plafonné » de la natation), gorgées au bord en piscine (décision du porteur), séance courte | `SwimmingResultTextsTest`, `SwimmingResultScreenTest` | OK |
+| Q-084f-21 | Q-084f-17 corrigé : méthode des glucides propre au sport d'eau à plafond (`method_perceived_swimming`), chiffres lus dans les règles (autres règles ⇒ autres chiffres), jamais « trail » ; course : texte commun | `SwimmingResultTextsTest`, `SwimmingResultModelTest`, `SwimmingResultScreenTest` | OK |
+| Q-084f-22 | Collation sans quantités (invariant rompu) : ligne non affichée | `SwimmingResultModelTest` | OK |
+| Q-084f-23 | Captures « milieu » du détail : ligne « Plafond d'eau du sport 400 mL/h », « Non atteint ici » (3 h, 22 °C) et « Appliqué » (4 h, 30 °C) ; piscine avec les gorgées au bord ; 72 images relues | `SwimmingResultCaptureTest` (`FUEL_CAPTURES_DIR`) | OK |
+| Q-084f-24 | Q-084f-16 (hypothèses du moteur) : non corrigé ici → BUG-205, propositions du PO ajoutées à la fiche | — | reporté |
+| Q-084f-25 | Suite complète et release | Gradle | **verte** : app 2 411 (177 ignorés), data 204 (1 ignoré), engine 611, network 143, 0 échec ; release verte |
+
+## 130. Natation : plan d'eau libre, séance en cours sans rappel, carte accompagnateur (084-g) et BUG-201 — réalisation
+
+Branche `feature/084-g-natation-plan` (depuis la branche du 084-f). Fiches : [084-g](tickets/084-g-natation-plan-et-seance-en-cours.md), [BUG-201](tickets/BUG-201-composition-seance-sans-prise-plante.md) ; maquette [084-a](design/084-natation.md) § 3 à § 5. Natation toujours masquée (D6) : tests à sport fixé ; rien à vérifier sur téléphone avant le 084-j.
+
+### 130.1 Plan et résultats
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084g-1 | BUG-201 : `evaluate` (plan vide) et `proposePlan` d'une séance sans prise ne plantent plus ; jauges neutres, proposition vide, boisson ⇒ `PLANNED_WATER_ABOVE_RECOMMENDED_CEILING` ; avec prises, plafond de l'étape | `engine/NoIntakeCompositionTest` | OK |
+| Q-084g-2 | `IntakeScheduler.carbSlots` : natation 3 h à 30 min = 60, 90, 120, 150 (égal à l'échéancier) ; 20 et 45 min ; vélo 90 min ; intervalle hors bornes ou durée nulle ⇒ vide | `engine/IntakeSchedulerCarbSlotsTest` | OK |
+| Q-084g-3 | CA2, CA3 : eau libre 3 h avec ravitaillement : intervalle 30 (prime sur le profil), bornes 20–45, prises de 60 à 150, aucune dans les 15 dernières min, boisson placée aux prises (500 mL), pas de piste hydratation, pas de « réglage par défaut » ; piscine : aucun plan ; trail : 20 min et piste continue | `fueling/ScheduleSwimmingTest` | OK |
+| Q-084g-4 | CA5 : natation : `LiveReminders.build` vide, pas de piste, intervalle 30 ; démarrage : aucune alarme, aucune notification même après l'heure des prises, service de premier plan inutile ; vélo : 4 rappels, service utile | `reminders/SwimmingRemindersTest` | OK |
+| Q-084g-5 | CA5 bis, CA6, CA9 : arrêts (boisson tendue, gels, autres produits par leur nom, libellé à défaut), totaux, heures prévues / réelles (pauses), états « prochaine », « Maintenant » 5 min, « heure passée », pause qui fige | `live/CompanionPlanModelTest` | OK |
+| Q-084g-6 | CA1, CA9 : accueil d'une séance sans prise : ni ravito, ni horaires, ni « Démarrer » ; conseils « avant » à l'heure (repas 3 h → 2 h, eau avant 2 h, collation dans sa fenêtre) ; `SavedSessionIntakes.outlook` (piscine : rien pendant + conseils ; vélo : aucun) | `home/HomeNothingDuringStepsTest` | OK |
+| Q-084g-7 | Bloc « À l'arrêt, toutes les 30 min » : eau libre 3 h = 4 prises de 1 h à 2 h 30, mêmes bornes que l'échéancier ; absent en piscine, sans ravitaillement, à 1 h 30 et à vélo | `session/ResultWaterStopsTest` | OK |
+| Q-084g-8 | CA9 : historique d'une natation terminée : prévu seul, ni « Marquer pris » ni jauges ; vélo inchangé | `history/SwimmingRecordTest` | OK |
+| Q-084g-9 | Contre-épreuves : `build` sans la condition du sport (2 rouges), `heroStep` sans `nothingDuring` (1 rouge), contre-épreuve 2 du 112 `defaultFor(TRAIL)` à 30 min (2 rouges) | mutations temporaires | rouges puis annulées |
+| Q-084g-10 | Captures `084-g-horaires-eau-libre-*`, `084-g-carte-accompagnateur-*` (prévue, réelle), `084-g-seance-en-cours-*` (prochaine, maintenant, fin), `084-g-accueil-sans-prise-*`, `084-g-resultat-eau-libre-arrets-*` ; clair, sombre, 200 % | `live/SwimmingPlanCaptureTest` (`FUEL_CAPTURES_DIR`) | OK, relues ; boutons du bas et ligne de la carte corrigés à 200 % |
+| Q-084g-11 | Non-régression : aucun test existant modifié, corpus `golden/engine-v7` et `engine-v8` intacts ; garde-fous `SportCatalogGuardTest`, `ScheduleParametersGuardTest`, `PackageDependencyGuardTest`, `NumberUnitSpaceGuardTest` verts | suites existantes | OK |
+| Q-084g-12 | CA8 : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug`, puis `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` | Gradle | **verte** : app 2 444 (185 ignorés, dont les captures), data 204 (1 ignoré), engine 620, network 143, 0 échec ; release verte |
+
+### 130.2 Non vérifié / points ouverts
+- Essai sur le S25 (aucune notification pendant une séance de natation démarrée) et CI : à faire (natation masquée jusqu'au 084-j).
+- Heures des conseils de l'accueil : constantes d'affichage par code de conseil (voir la fiche).
+- Éditions de l'échéancier (eau plate et sel déplacés avant 45 min) : PO = signaler (relecture du 09/12, Q2) ; reporté au 084-j (voir sa fiche).
+- Textes nouveaux à faire relire par le PO (liste dans la fiche).
+
+### 130.3 Revue + QA (09/12/2026, tête `1e2d864`)
+Verdict : **vert avec réserves** (détail dans la fiche [084-g](tickets/084-g-natation-plan-et-seance-en-cours.md) ; BUG-201 vert).
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084g-13 | BUG-201 sans effet hors séance sans prise : plafond = valeur de l'étape dès qu'elle existe ; corpus `golden/engine-v7` / `engine-v8` non modifiés ; `ENGINE_VERSION` inchangée à bon droit (aucune valeur calculée ne change) | lecture du diff, `git diff --name-only`, `NoIntakeCompositionTest` | OK |
+| Q-084g-14 | Contre-épreuve QA : `LiveSessionService.needed` ⇒ `true` | mutation temporaire, `SwimmingRemindersTest` | rouge (1), annulée |
+| Q-084g-15 | Contre-épreuve QA : `SessionRecord.tracksIntakes` ⇒ `true` | mutation temporaire, `SwimmingRecordTest` | rouge (1), annulée ; `git diff` vide ensuite |
+| Q-084g-16 | Captures relues (clair, sombre, 200 %) : pas de débordement ; carte accompagnateur claire dans les trois variantes ; total 130 g contre 4 × 33 g affichés | lecture des PNG | **BUG-206** |
+| Q-084g-17 | Frise de la séance en cours : arrêt passé en perle barrée (« sautée ») au lieu de « gris plein » ; description « prises faites » ; « prochaine » sur l'arrêt « Maintenant » | capture `084-g-seance-en-cours-maintenant-clair`, code | **BUG-207** |
+| Q-084g-18 | Historique d'une natation : « Non confirmé » après `markMissed`, « Pas démarrée » pour une séance sans prise passée, conseils « Après » absents | lecture du code (natation masquée) | **BUG-208** |
+| Q-084g-19 | Suite complète + release (`INTERVALS_CLIENT_ID=fake-xxx`) | Gradle | **verte** : app 2 444 (185 ignorés), data 204 (1 ignoré), engine 620, network 143, 0 échec ; lint, spotless, `assembleDebug`, `assembleRelease`, `checkReleaseApiKeyEntryAbsent` verts (résultats de l'appli repris du cache de build, entrées identiques au code relu) |
+
+Non vérifié : autorisation des notifications non demandée pour la natation (relu dans le code, pas de test auto) ; recette PO de la composition eau libre 3 h (prise unique ≤ 60 g / 300 mL) ; CI ; essai S25 (après le 084-j).
+
+### 130.4 Corrections après revue (09/12/2026, développeur, sur `11cd4f8`)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084g-20 | BUG-206 : lignes à une décimale si besoin (« 32,5 g »), total = somme des lignes affichées (4 × 32,5 = 130 ; 3 × 10,04 ⇒ 10 g par ligne, total 30 g) ; carte empilée si glucides décimaux | `live/CompanionPlanModelTest` | OK |
+| Q-084g-21 | BUG-207 : arrêt passé = `PearlKind.PASSED` (gris plein), aucune perle `SKIPPED` / `DONE`, `done` = 0 ; description « N arrêts, prochain à HH:MM » ; pas de « prochaine » sur « Maintenant » | `live/CompanionPlanModelTest`, capture `084-g-seance-en-cours-maintenant-*` | OK |
+| Q-084g-22 | BUG-208 : fin d'une natation sans aucun arrêt `MISSED` ; vélo : `PENDING`/`FIRED` ⇒ `MISSED` inchangé | `reminders/SwimmingRemindersTest`, `LiveSessionControllerQaTest` (existant, non modifié) | OK |
+| Q-084g-23 | BUG-208 : natation prévue passée « Terminée » (vélo, course : « Pas démarrée ») ; lignes « Après » dans l'ordre du résultat ; fiche d'une piscine enregistrée avec conseils « Après » et récupération du moteur ; prises sans statut | `history/SwimmingRecordTest`, captures `084-g-historique-*` | OK |
+| Q-084g-24 | Textes PO : « 2 × Compote pomme », « Total : 90 g de glucides » sans boisson, décompte 17 min / 1 h / 1 h 20, « de 1 h à 2 h 30 de nage » ; « 1 h 00 » inchangé par défaut | `live/CompanionTextsTest` (Robolectric) | OK |
+| Q-084g-25 | Contre-épreuves : `markMissed` sans condition, `kindOf` sans condition, total sur valeurs exactes, `PASSED` ⇒ `SKIPPED` | mutations temporaires | 5 rouges, annulées |
+| Q-084g-26 | Captures relues : carte réelle, séance en cours « Maintenant », fiche natation terminée, fiche piscine passée, bloc « À l'arrêt » ; clair, sombre, 200 % | `live/SwimmingPlanCaptureTest` | OK |
+| Q-084g-27 | Suite complète (`spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug`) + release (`INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent`) | Gradle | app 2 456 (187 ignorés, dont les captures), engine 620, network 143 : 0 échec ; spotless, lint, `assembleDebug`, release verts. **data : 19 échecs d'environnement** (`SecretStoreTest`, `SecretStoreQaTest`, `IntervalsAccountOAuthTest` : `SecurityException: Framework jar verification can not be initialized` du JCE du JDK 23, aussi avec `--no-daemon`) ; module `data` et sa dépendance `engine` non modifiés (`git status` vide), verts (204) plus tôt le même jour : à relancer par la QA / la CI |
+
+Reporté au 084-j (fiche) : signal « prise hors de la fenêtre des arrêts » (Q2 du PO), « grosse prise d'un coup », champ du moteur pour les heures des conseils, écran « Plan de la séance », relecture diététicien (CA20).
+
+## 131. Natation : import Intervals.icu, `Swim` et `OpenWaterSwim` (084-h) — réalisation
+
+Branche `feature/084-h-natation` (depuis la branche du 084-g, PR #159). Fiche : [084-h](tickets/084-h-natation-intervals-icu.md) ; CA17 et D1 de la fiche [084](tickets/084-regles-metier-par-sport-natation.md). Natation toujours masquée des listes de choix (D6), mais les séances `Swim` / `OpenWaterSwim` d'Intervals.icu s'affichent désormais en natation dans l'accueil et la liste : fusion juste avant le 084-j, sans version installée ni publiée entre les deux (CA4).
+
+### 131.1 Plan et résultats
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084h-1 | CA1 : `typesOf(SWIMMING) = { Swim, OpenWaterSwim }` ; `typeOf(POOL) = Swim`, `typeOf(OPEN_WATER) = OpenWaterSwim`, aller-retour par `waterVenueOf` ; types d'un sport d'eau = types de ses variantes ; aucun type à terre, inconnu ou de casse différente (`swim`) ne donne de variante ; un type n'appartient qu'à un sport | `network/IntervalsSportTypesTest` | OK |
+| Q-084h-2 | CA2, CA5 (`MockEngine`, fixture construite `events_swim.json`) : `Swim` ⇒ natation, piscine, 45 min, Facile ; `OpenWaterSwim` ⇒ natation, eau libre, 90 min, Tempo ; ni IF, ni FTP (`icu_ftp` ignoré), ni travail prévu, ni puissance des blocs, rien à compléter | `network/SwimmingEventsTest` | OK |
+| Q-084h-3 | CA3 : type inconnu (`NordicSki`) ⇒ sport `null`, « Sport » à compléter, pas de variante, FTP lue comme avant ; sports à terre : aucune variante, FTP lue comme avant | `network/SwimmingEventsTest`, `SportMappingQaTest` | OK |
+| Q-084h-4 | CA2 : `toPrefill` transmet le lieu, ni IF ni travail prévu ni distance, mode Type de séance ; formulaire : `Swim` ⇒ piscine, `OpenWaterSwim` ⇒ eau libre, ravitaillement proposé mais **à faux**, durée et niveau repris ; requête : lieu, `feedSupport` faux, eau `null` (défaut du moteur), sans combinaison, sans météo de l'air ni FTP ; lieu non proposé par le sport ignoré ; sans lieu ⇒ piscine | `session/SwimmingIntervalsPrefillTest` (JVM) | OK |
+| Q-084h-5 | CA2 (ViewModel + Room) : `OpenWaterSwim` ouvert depuis l'accueil ⇒ résultat direct en eau libre sans ravitaillement, origine Intervals.icu, météo `NONE`, bandeau du résultat sans météo de l'air (`showsAirConditions` faux, note du 084-f) ; `Swim` ⇒ piscine ; choix dans la liste ⇒ formulaire eau libre pré-rempli ; jamais de position ni de prévision | `session/SwimmingIntervalsFlowTest` (Robolectric) | OK |
+| Q-084h-6 | Captures `084-h-liste-natation`, `084-h-eau-libre-preremplie-{clair,sombre}-{haut,bas}` | `session/SwimmingIntervalsCaptureTest` (`FUEL_CAPTURES_DIR`) | OK, relues |
+| Q-084h-7 | Non-régression : tests vélo, course, trail non modifiés ; seules les lignes « natation inconnue » de trois tests `:network` (D6 provisoire) suivent le ticket (`IntervalsSportTypesTest`, `SportMappingQaTest`, `IntervalsClientTest`) ; corpus `golden/engine-v7` et `engine-v8` intacts ; `SportCatalogGuardTest` vert | suites existantes, `git diff` | OK |
+| Q-084h-8 | CA6 : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug`, puis `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` | Gradle | **verte** : app 2 468 (189 ignorés, dont les captures), data 204 (1 ignoré), engine 620, network 151, 0 échec ; release verte |
+
+### 131.2 Non vérifié / points ouverts
+- Type `Swim` / `OpenWaterSwim` d'un **vrai** événement planifié (`/athlete/{id}/events`) : à constater sur une séance du porteur (vérification de l'API de la fiche) ; les tests reposent sur une fixture construite d'après le schéma OpenAPI.
+- CI ; essai sur le S25 après le 084-j.
+
+### 131.3 Revue + QA (09/12/2026) — verdict vert (fusion juste avant le 084-j)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084h-9 | Tests existants modifiés : lignes natation seulement, cas « type inconnu » toujours couvert (`swim`, `NordicSki`, `null`) ; aucune ligne vélo, course, trail touchée | `git diff` relu | OK |
+| Q-084h-10 | `Swim` sans durée ni intensité ⇒ piscine, `DURATION` + `INTENSITY` à compléter, sans FTP | `network/SwimmingEventsTest` (ajout QA) | OK |
+| Q-084h-11 | Étapes de natation en distance à cible `%pace`, répétitions gardées, sans puissance (`icu_ftp` sans effet) | `network/SwimmingEventsTest` (ajout QA) | OK |
+| Q-084h-12 | Pré-calcul de l'accueil (025) d'un `OpenWaterSwim` : eau libre, sans ravitaillement, eau `null`, sans FTP, météo `NONE`, ni position ni prévision | `session/SwimmingIntervalsFlowTest` (ajout QA) | OK |
+| Q-084h-13 | Tests de l'appli qui prenaient `Swim` pour un type inconnu : `CyclingWithoutFtpLevelQaTest` (cas inconnu par `NordicSki`, ligne `Swim` ajoutée), `IntervalsQaTest` (`NordicSki`) | tests corrigés | OK |
+| Q-084h-14 | Contre-épreuves : sans le lieu appliqué dans `prefilled` et sans le garde FTP du mappeur ⇒ 6 échecs ; annulées (`git diff` vide) | Gradle ciblé | OK |
+| Q-084h-15 | Masquage D6 si fusion seule : « Natation » (icône provisoire) dans l'accueil et la liste, parcours de natation complet, pas de puce dans le filtre de l'historique, page méthode sans natation, BUG-205 visible ; aucun plantage attendu | relecture + suites | Cohérent mais sport incomplet visible : ordre de fusion imposé (pas de garde), voir la fiche |
+| Q-084h-16 | Suite complète relancée (`--rerun` sur les tests) + release | Gradle | **verte** : app 2 468 (189 ignorés), data 204 (1 ignoré), engine 620, network 151 ; release verte |
+
+
+## 132. Natation : page « Comment c'est calculé » (084-i) — réalisation
+
+Branche `feature/084-i-natation-methode` (depuis la branche du 084-g). Fiche : [084-i](tickets/084-i-natation-page-methode.md). Natation toujours masquée (D6) : la section est cachée par défaut (`showSwimming = Sport.SWIMMING.ui.offered`) ; les tests et les captures la montrent explicitement.
+
+### 132.1 Plan et résultats
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084i-1 | CA1 : faits de la natation = règles du moteur v8 (90 min, 120 min, 60 / 90 g/h au-delà de 150 min, 30 min de 20 à 45, fenêtres 45 / 15, première prise 60 min, eau aux arrêts, 400 mL/h, 80 %, 4 paliers et leurs bornes, combinaison 22 °C / 500 mL/h, sans température 300 mL/h, eau chaude 28 / 24 °C, conseils, collation 30–60 g dès 75 min) | `settings/MethodSwimmingTest` | OK |
+| Q-084i-2 | CA3 : faits lus par `scheduleFor(SWIMMING)` / `rulesFor(SWIMMING)` ; échéancier commun de la page inchangé (20 min) ; garde-fou : exception unique `MethodFacts.kt` toujours réelle et unique | `MethodSwimmingTest`, `ScheduleParametersGuardTest` (non modifié) | OK |
+| Q-084i-3 | Première prise = créneau de `IntakeScheduler.carbSlots` (intervalle 25 ⇒ 50 min ; sans fenêtre propre ⇒ 30 min) | `MethodSwimmingTest` | OK |
+| Q-084i-4 | Plafond effectif = le plus bas du sport et de la méthode (méthode à 55 ⇒ 55 g/h, phrase « intestin entraîné » retirée) | `MethodSwimmingTest` | OK |
+| Q-084i-5 | CA4 : textes par défaut avec les valeurs du moteur (durées « 1 h 30 », « 2 h », « 2 h 30 », « 1 h » ; table ; conseils `engine_advice_*` du résultat ; statut en dernier bloc) | `MethodSwimmingTest` | OK |
+| Q-084i-6 | CA4 : mutation des paramètres de test (durées, plafonds, intervalle, eau, table à 2 paliers, eau chaude 29,5 °C, collation) ⇒ texte changé, anciennes valeurs absentes ; règle `null` ⇒ phrase retirée ; seuil de conseil > 0 ⇒ « (séance de 1 h ou plus) » | `MethodSwimmingTest` | OK |
+| Q-084i-7 | Libellés des 9 formes de bornes d'un palier ; bornes déduites des paliers du moteur | `MethodSwimmingTest` | OK |
+| Q-084i-8 | CA2, CA10 : tutoiement, aucun nombre en dur hors arguments (années des publications exceptées), aucun mot « froid », « hypotherm », « désorient » dans les chaînes, les sources et les textes rendus ; pas de nom concurrent | `MethodSwimmingTest`, `NumberUnitSpaceGuardTest` | OK |
+| Q-084i-9 | D6 : page par défaut sans la section ni ses sources ; avec `showSwimming` : chaque bloc et chaque source affichés, sections communes présentes ; défilement jusqu'au statut et à la dernière source à 200 % | `MethodSwimmingTest` (Robolectric, Compose) | OK |
+| Q-084i-10 | Captures `084-i-methode-natation-*` : de « Natation » au bas de la page ; clair, sombre (7 pages), clair-200, sombre-200 (20 pages) | `settings/MethodSwimmingCaptureTest` (`FUEL_CAPTURES_DIR`) | OK, relues ; écart ajouté après la table |
+| Q-084i-11 | Non-régression : aucun test existant modifié ; `MethodFactsTest`, `AboutMethodScreensTest`, `MethodAboutQaTest` verts ; corpus `golden/engine-v7` et `engine-v8` intacts ; `ENGINE_VERSION` inchangée | suites existantes, `git diff --name-only` | OK |
+| Q-084i-12 | CA5 : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug`, puis `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` | Gradle | **verte** : app 2 469 (188 ignorés, dont les captures), data 204 (1 ignoré), engine 620, network 143, 0 échec ; spotless, lint, `assembleDebug`, release verts (data, engine, network repris du cache de build : modules non modifiés) |
+
+### 132.2 Non vérifié / points ouverts
+- Relecture des textes par le PO (liste et 3 questions dans la fiche) ; CI.
+- Sur téléphone : rien à voir avant le 084-j (section cachée) ; au 084-j, retirer `showSwimming` avec `SportUi.offered`.
+
+### 132.3 Revue + QA (09/12/2026)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084i-13 | Contre-épreuve sur le moteur : règles natation (90 → 100 min, 60 → 55 g/h, début 45 → 65 min), palier 18–24 °C inclus → 18–25 °C exclu, plafond de la méthode 90 → 80 g/h ⇒ texte rendu changé (1 h 40, 55 g/h, 80 g/h, 65 min, première prise 1 h 30, « De 18 à moins de 25 °C », « De 25 à 28 °C ») ; annulé, diff vide | `MethodSwimmingTest` sur moteur modifié | OK |
+| Q-084i-14 | Bornes affichées de la table de sueur = bornes du moteur (`bandRateAt`, incluse / exclue), table par défaut et table de test à bornes mêlées ; « au-delà » de l'eau chaude = `isWarm` strict ; « à partir de » de la combinaison = plancher inclus (`SessionEngine`) ; mutation de `sweatBands` ⇒ échec | `settings/MethodSwimmingBoundsQaTest` (nouveau, 4) | OK |
+| Q-084i-15 | Masquage D6 noté au 084-j (retrait de `showSwimming`) | fiche 084-j | ajouté par la QA |
+| Q-084i-16 | Suite complète + release | Gradle | **verte** : app 2 473 (188 ignorés), data 204 (1 ignoré), engine 620, network 143, 0 échec ; spotless, lint, `assembleDebug`, `assembleRelease`, `checkReleaseApiKeyEntryAbsent` verts (data, engine, network, release : à jour depuis le cache, modules et code de production inchangés) |
+
+Non vérifié : CI ; relecture des textes par le PO ; téléphone (section cachée avant le 084-j).
+
+### 132.4 Corrections après relecture du PO (09/12/2026, développeur, sur `09bad12`)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084i-17 | Textes du PO (bloquants : accompagnateur « En eau libre », glucides « course à pied et en trail » + « une séance facile reçoit donc peu », « Ces valeurs valent sans combinaison. », `advice_from` après le point, statut sans redite avec la durée « intestin entraîné » ; recommandés : intro, eau libre, « remplace », bornes « et jusqu'à » / « et moins de ») ; aucun chiffre en dur, tutoiement, CA10 | `settings/MethodSwimmingTest` (attentes mises à jour, assertions ajoutées) | OK |
+| Q-084i-18 | Bornes affichées = bornes du moteur avec les nouveaux libellés | `settings/MethodSwimmingBoundsQaTest` (libellés adaptés) | OK |
+| Q-084i-19 | Captures `084-i-methode-natation-*` refaites (clair, sombre 7 pages ; 200 % 21 pages), relues | `MethodSwimmingCaptureTest` | OK |
+| Q-084i-20 | Suite complète + release | Gradle | **verte** : app 2 473 (188 ignorés), data 204 (1 ignoré), engine 620, network 143, 0 échec ; spotless, lint, `assembleDebug`, `assembleRelease`, `checkReleaseApiKeyEntryAbsent` verts (data, engine, network à jour : non modifiés) |
+
+Retouches des sections communes (question 5 du PO) reportées dans la fiche 084-j. Non vérifié : CI.
+
+## 133. Natation visible (084-j) et BUG-205 — réalisation
+
+Branche `feature/084-j-natation-visible`. Fiches : [084-j](tickets/084-j-natation-catalogue-visible.md), [BUG-205](tickets/BUG-205-natation-hypotheses-du-detail-sans-prise-inexactes.md). Fin du masquage D6 : la natation est proposée partout.
+
+### 133.1 Plan et résultats
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084j-1 | BUG-205 : séance sans prise (piscine 60 min, eau libre sans ravitaillement) ⇒ ni hypothèse de cible ni « perte d'eau tolérée » ; avec ravitaillement et à terre : liste inchangée ; liste exacte des hypothèses retirées | `engine/.../NoIntakeAssumptionsTest`, `session/SwimmingAssumptionsTest` | OK |
+| Q-084j-2 | BUG-205 : résultat du moteur et sorties figées inchangés (tri à l'affichage) ; corpus `golden/engine-v7` et `engine-v8` intacts et verts, `ENGINE_VERSION` 8 | `GoldenCorpus*`, `git diff --name-only` | OK |
+| Q-084j-3 | Fenêtre des arrêts (PO 084-g, Q2) : en natation, eau plate déplacée à 30 min ou à 170 min (3 h) ⇒ `INTAKE_IN_NO_CARB_WINDOW` ; bornes 45 et 165 min comprises ; vélo : eau plate jamais signalée, gel à 5 min toujours signalé | `engine/.../IntakeWindowTest` | OK |
+| Q-084j-4 | Textes de la fenêtre des arrêts (45 et 15 min lues dans `scheduleFor(SWIMMING)`) ; vélo, course, trail : texte commun et tous les avertissements identiques | `fueling/StopsWindowTextsTest` | OK |
+| Q-084j-5 | CA1, CA2 : liste des sports = tout le catalogue ; icône `ic_sport_swimming` ; formulaire, onboarding avec les 4 sports | `SportUiTest`, `SwimmingFormScreenTest`, `SwimmingVisibleJourneyTest` | OK |
+| Q-084j-6 | Tuiles : 4 colonnes si chaque libellé tient, sinon 2 (jamais 3 + 1), largeurs égales | `ChoiceGroupModelTest` ; captures `084-j-choix-du-sport-*`, `084-e-piscine-*` | OK (4 à 100 %, 2 × 2 à 200 %) |
+| Q-084j-7 | « Natation · Piscine » / « Natation · Eau libre » ; sport à terre ou lieu hors catalogue : sport seul ; contenu d'un arrêt « 125 mL de boisson + 1 gel » (insécable), libellé seul si les produits sont inconnus | `session/SwimmingVisibleTextsTest` | OK |
+| Q-084j-8 | Aide « intestin entraîné » : texte exact avec 90 g/h au-delà de 2 h 30 en eau libre ; repli sur le texte du vélo sans plafond de natation | `profile/TrainedGutHelpTest`, `settings/TrainedGutQaTest` (texte attendu adapté) | OK |
+| Q-084j-9 | Méthode : section « Natation » toujours affichée ; « À terre, » et renvoi au plafond de la natation | `MethodSwimmingTest` (adapté) | OK |
+| Q-084j-10 | CA4 (`RealAppRule`) : onboarding avec la natation ; piscine 60 min (accueil « Voir les conseils » ⇒ résultat « Rien à prendre ») ; eau libre 3 h avec ravitaillement (« Démarrer » ⇒ aucune alarme, aucune notification, aucun service ; carte accompagnateur depuis le menu de la séance) ; export puis import (lieu et ravitaillement gardés) | `session/SwimmingVisibleJourneyTest` | OK |
+| Q-084j-11 | CA3 : `Swim` / `OpenWaterSwim` dans l'accueil et Nouvelle séance | `SwimmingIntervalsFlowTest` (084-h, inchangé) | OK |
+| Q-084j-12 | Garde-fou des paquets : modèle des arrêts déplacé dans `domain/` (`CompanionPlanModel`), libellés d'eau et `sportLabel` dans `ui/`, textes de l'échéancier dans `feature/fueling` ; une entrée ajoutée à `SHARED_DISPLAY` (`live.CompanionTexts`) | `PackageDependencyGuardTest` | OK |
+| Q-084j-13 | Captures `084-j-icone-*`, `084-j-choix-du-sport-*`, `084-j-accueil-*`, `084-j-historique-*`, plus celles des 084-e à 084-i refaites ; clair, sombre, 200 % | `SwimmingVisibleCaptureTest` et tests de captures existants (`FUEL_CAPTURES_DIR`) | OK, relues |
+| Q-084j-14 | Suite complète + release | Gradle | **verte** : app 2 507 (194 ignorés), data 204 (1 ignoré), engine 627, network 153, 0 échec ; spotless, lint, `assembleDebug`, `assembleRelease`, `checkReleaseApiKeyEntryAbsent` verts |
+
+### 133.2 Non vérifié / points ouverts
+- Recette PO (CA6), relecture des textes nouveaux par le PO, CI, installation sur le S25 (autorisation des notifications non demandée sans rappel : vérifiée par test, pas sur l'appareil).
+- À 200 %, la ligne de l'historique d'une natation passe sur 3 lignes (« Natation · / Piscine · / 1 h 00 ») : même mise en page que les autres sports, plus visible avec la variante.
+- Questions ouvertes (architecte, designer, porteur) : voir l'inventaire de la fiche 084-j.
+
+### 133.3 Revue + QA (09/12/2026) — verdict vert
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084j-15 | Corpus figés : aucun fichier de `golden/engine-v7`, `golden/engine-v8` ni `domain/golden/` modifié ; `ENGINE_VERSION` 8 | `git diff --name-only 140c3e5..HEAD`, `GoldenCorpusTest` (7), `GoldenCorpusV8Test` (8) | OK |
+| Q-084j-16 | Plus aucune trace de `offered` / `OFFERED_SPORTS` / `sportChoices` / `showSwimming` | grep du code | OK |
+| Q-084j-17 | Contre-épreuve : fenêtre des arrêts limitée aux glucides | `IntakeWindowTest` | échoue comme attendu, annulée |
+| Q-084j-18 | Contre-épreuve : `PERCEIVED_EFFORT_ESTIMATE` hors « cible pendant » | `NoIntakeAssumptionsTest` | 3 échecs attendus, annulée |
+| Q-084j-19 | Contre-épreuve : masquage remis (`SPORTS` sans sport d'eau) | `SportUiTest`, `SwimmingFormScreenTest`, `SwimmingVisibleJourneyTest` | 3 échecs attendus, annulée |
+| Q-084j-20 | Charge de la plus grosse prise en eau libre avec ravitaillement (intervalle par défaut 30 min, sans intestin entraîné, poids 70 kg, favoris du corpus) ; 1 h 31 / 1 h 34 à 40 min | `session/SwimmingStopLoadTableTest` (ajouté par la QA, tableau ci-dessous) | OK : 1 arrêt de 1 h 31 à 1 h 44, 2 à 2 h 10, 4 à 3 h ; aucun arrêt à 40 min (tout non placé) |
+| Q-084j-21 | Captures relues : icône, choix du sport, accueil, historique, détail sans prise, méthode, fiche de l'historique ; clair, sombre, 200 % | lecture | OK (remarques : « Eau / libre » coupé à 200 % dans l'historique, coche de tuile hors maquette) |
+| Q-084j-22 | Suite complète forcée + release | Gradle | **verte** : app 2 507 (194 ignorés), data 204 (1), engine 627, network 153, 0 échec ; spotless, lint, `assembleDebug`, `assembleRelease`, `checkReleaseApiKeyEntryAbsent` |
+
+Tableau de `SwimmingStopLoadTableTest` (moteur v8 ; « Cible / arrêt » = total de la séance ÷ créneaux de la fenêtre, indépendant des produits ; « Plus grosse prise (plan) » = plan proposé sur les favoris du corpus, donc arrondi aux produits : bidon de 500 mL, gels de 25 g…) :
+
+| Durée | Niveau | Eau | Intervalle | Cible glucides | Cible eau | Arrêts | Cible / arrêt | Plus grosse prise (plan) | Non placé |
+|---|---|---|---|---|---|---|---|---|---|
+| 91 min | Tempo | 22 °C | 30 min | 53,6 g | 364 mL | 1 | 53,6 g · 364 mL | 55,0 g · 250 mL | non |
+| 91 min | Tempo | 30 °C | 30 min | 53,6 g | 455 mL | 1 | 53,6 g · 455 mL | 55,0 g · 500 mL | non |
+| 91 min | Seuil | 22 °C | 30 min | 61,2 g | 364 mL | 1 | 61,2 g · 364 mL | 65,0 g · 250 mL | non |
+| 91 min | Seuil | 30 °C | 30 min | 61,2 g | 455 mL | 1 | 61,2 g · 455 mL | 65,0 g · 500 mL | non |
+| 91 min | Course | 22 °C | 30 min | 69,0 g | 364 mL | 1 | 69,0 g · 364 mL | 65,0 g · 250 mL | non |
+| 91 min | Course | 30 °C | 30 min | 69,0 g | 455 mL | 1 | 69,0 g · 455 mL | 70,0 g · 500 mL | non |
+| 95 min | Tempo | 22 °C | 30 min | 58,1 g | 380 mL | 1 | 58,1 g · 380 mL | 55,0 g · 250 mL | non |
+| 95 min | Tempo | 30 °C | 30 min | 58,1 g | 475 mL | 1 | 58,1 g · 475 mL | 55,0 g · 500 mL | non |
+| 95 min | Seuil | 22 °C | 30 min | 66,0 g | 380 mL | 1 | 66,0 g · 380 mL | 65,0 g · 250 mL | non |
+| 95 min | Seuil | 30 °C | 30 min | 66,0 g | 475 mL | 1 | 66,0 g · 475 mL | 70,0 g · 500 mL | non |
+| 95 min | Course | 22 °C | 30 min | 75,2 g | 380 mL | 1 | 75,2 g · 380 mL | 80,0 g · 250 mL | non |
+| 95 min | Course | 30 °C | 30 min | 75,2 g | 475 mL | 1 | 75,2 g · 475 mL | 80,0 g · 500 mL | non |
+| 104 min | Tempo | 22 °C | 30 min | 68,8 g | 416 mL | 1 | 68,8 g · 416 mL | 65,0 g · 250 mL | non |
+| 104 min | Tempo | 30 °C | 30 min | 68,8 g | 520 mL | 1 | 68,8 g · 520 mL | 70,0 g · 500 mL | non |
+| 104 min | Seuil | 22 °C | 30 min | 77,4 g | 416 mL | 1 | 77,4 g · 416 mL | 80,0 g · 250 mL | non |
+| 104 min | Seuil | 30 °C | 30 min | 77,4 g | 520 mL | 1 | 77,4 g · 520 mL | 80,0 g · 500 mL | non |
+| 104 min | Course | 22 °C | 30 min | 90,1 g | 416 mL | 1 | 90,1 g · 416 mL | 90,0 g · 250 mL | non |
+| 104 min | Course | 30 °C | 30 min | 90,1 g | 520 mL | 1 | 90,1 g · 520 mL | 95,0 g · 500 mL | non |
+| 130 min | Tempo | 22 °C | 30 min | 101,1 g | 520 mL | 2 | 50,6 g · 260 mL | 65,0 g · 250 mL | non |
+| 130 min | Tempo | 30 °C | 30 min | 101,1 g | 650 mL | 2 | 50,6 g · 325 mL | 47,5 g · 375 mL | non |
+| 130 min | Seuil | 22 °C | 30 min | 115,6 g | 520 mL | 2 | 57,8 g · 260 mL | 80,0 g · 250 mL | non |
+| 130 min | Seuil | 30 °C | 30 min | 115,6 g | 650 mL | 2 | 57,8 g · 325 mL | 72,5 g · 375 mL | non |
+| 130 min | Course | 22 °C | 30 min | 130,0 g | 520 mL | 2 | 65,0 g · 260 mL | 65,0 g · 250 mL | non |
+| 130 min | Course | 30 °C | 30 min | 130,0 g | 650 mL | 2 | 65,0 g · 325 mL | 62,5 g · 375 mL | non |
+| 180 min | Tempo | 22 °C | 30 min | 165,0 g | 720 mL | 4 | 41,3 g · 180 mL | 57,5 g · 125 mL | non |
+| 180 min | Tempo | 30 °C | 30 min | 165,0 g | 1000 mL | 4 | 41,3 g · 250 mL | 40,0 g · 250 mL | non |
+| 180 min | Seuil | 22 °C | 30 min | 180,0 g | 720 mL | 4 | 45,0 g · 180 mL | 57,5 g · 125 mL | non |
+| 180 min | Seuil | 30 °C | 30 min | 180,0 g | 1000 mL | 4 | 45,0 g · 250 mL | 65,0 g · 250 mL | non |
+| 180 min | Course | 22 °C | 30 min | 180,0 g | 720 mL | 4 | 45,0 g · 180 mL | 57,5 g · 125 mL | non |
+| 180 min | Course | 30 °C | 30 min | 180,0 g | 1000 mL | 4 | 45,0 g · 250 mL | 65,0 g · 250 mL | non |
+| 91 min | Seuil | 22 °C | 40 min | 61,2 g | 364 mL | 0 | — | 0,0 g · 0 mL | oui |
+| 94 min | Seuil | 22 °C | 40 min | 64,8 g | 376 mL | 0 | — | 0,0 g · 0 mL | oui |
+
+Lecture : avec un seul arrêt (1 h 31 à 1 h 44), tout le total part d'un coup : 54 à 90 g de glucides selon le niveau (Seuil 61 à 77 g, Course 69 à 90 g) et 364 à 520 mL d'eau (22 / 30 °C) ; le plan sur favoris peut monter à 95 g et 500 mL. À 2 h 10 : ~51 à 65 g par arrêt (cible), jusqu'à 80 g dans le plan (répartition des solides unité par unité). Le cas « ~630 mL en une prise » du PO n'est pas atteint à 30 °C (520 mL au plus à 1 h 44) ; il demanderait une eau plus chaude ou une durée plus longue sur un seul arrêt. Non vérifié : CI, S25.
+
+### 133.4 Corrections après revue + QA et décisions du porteur (09/12/2026, développeur)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084j-30 | Tuile choisie sans coche (décision du porteur) ; aucune coche sur l'onboarding, choix sélectionné | `onboarding/OnboardingJScreenTest` (adapté), captures `084-j-choix-du-sport-*` | OK |
+| Q-084j-31 | « Eau libre » insécable : plus de coupure à 200 % ; « Natation · Eau libre » avec insécable | `SwimmingVisibleTextsTest`, capture `084-j-historique-clair-200` | OK |
+| Q-084j-32 | Aide « intestin entraîné » : « en eau libre avec ravitaillement » (relecture PO) | `TrainedGutHelpTest`, `TrainedGutQaTest` | OK |
+| Q-084j-33 | B3 (architecte) : heures de `HomeAdviceModel` = moments des chaînes `result_advice_carb_meal_moment` et `result_advice_water_glass_moment` | `home/HomeAdviceMomentsTest` (nouveau) | OK |
+| Q-084j-34 | Suite complète + release | Gradle | **verte** : app 2 509 (194 ignorés), 0 échec ; data, engine, network à jour (non modifiés, verts) ; spotless, lint, `assembleDebug`, `assembleRelease`, `checkReleaseApiKeyEntryAbsent` verts |
+
+## 134. Moteur v9 : plafond par prise en natation (ticket 119) — réalisation
+### 134.1 Plan et résultats (09/12/2026, développeur)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-119-01 | CA1 : champs `SportRules` / `ScheduleParameters`, `init`, JSON à terre identique à la v8, seuils 66 / 330 | `SportRulesIntakeCapTest`, `EngineParametersSerializationTest`, `SportRulesTest` | OK |
+| Q-119-02 | CA2 : 1 h 35 Course 22 °C ⇒ 60 g / 300 mL ; 1 h 44 Course 30 °C ; 1 h 31 Tempo (glucides inchangés, eau 300) | `SessionEngineIntakeCapTest` | OK |
+| Q-119-03 | CA3 : 2 h 10 Course 30 °C ⇒ 120 g / 600 mL ; 2 h 10 Seuil 22 °C inchangé ; 1 h 45 = 2 arrêts ; 3 h intestin entraîné ≤ 240 g | `SessionEngineIntakeCapTest` | OK |
+| Q-119-04 | CA4 : ≥ 1 arrêt de 91 à 2 880 min ; 0 arrêt (paramètres de test) ⇒ cibles 0, sans exception | `SessionEngineIntakeCapTest` | OK |
+| Q-119-05 | CA5 : `LARGE_INTAKE` à 35, 40, 45 min ; aucun à 20, 30 ; sans intestin entraîné à 45 : aucun ; fusion par `move`, `remove` ; eau ajoutée ; 66 / 330 pile ; seuils nuls | `LargeIntakeTest` | OK |
+| Q-119-06 | CA6 (BUG-209, décision du PO) : plan proposé sous le plafond strict 60 g / 300 mL à 30 min, aucun `LARGE_INTAKE` ; `KNOWN_LARGE_INTAKES` supprimé | `SwimmingStopLoadTableTest` (avant / après) | OK : plus grosse prise ≤ 57,5 g et ≤ 250 mL ; 2 h 10 Seuil et Course 22 °C : 80 g ⇒ 57,5 g |
+| Q-119-07 | CA7 : 1 h 31 et 1 h 34 Seuil à 40 min ⇒ texte T6 à l'écran, carte accompagnateur sans plantage ; à terre, texte générique | `IntakeCapScheduleTest` | OK |
+| Q-119-08 | CA8 : écarts v8 → v9 seulement en natation avec ravitaillement et prises (186 cas) | `GoldenCorpusV9Test` | OK |
+| Q-119-09 | CA9 : séance enregistrée avec `parameters-v8.json` relue sans plafond ni `LARGE_INTAKE` | `IntakeCapResultTest` | OK |
+| Q-119-10 | CA10 : version 9 ; corpus v7 et v8 inchangés et verts ; corpus v9 | `EngineVersionTest`, `GoldenCorpusTest`, `GoldenCorpusV8Test`, `GoldenCorpusV9Test` | OK |
+| Q-119-11 | CA11 : T1 à T7, aide « intestin entraîné » (%7), libellés T4 | `IntakeCapResultTest`, `IntakeCapScheduleTest`, `MethodSwimmingTest`, `TrainedGutHelpTest`, `TrainedGutQaTest`, `EngineStringsTest` | OK |
+| Q-119-12 | Captures `119-*` (clair, sombre, 200 %), relues | `IntakeCapCaptureTest` | OK (relues : résultat, détail, Horaires 45 min vue Liste, Horaires 40 min, méthode) |
+| Q-119-13 | Suite complète + release | Gradle | **verte** : app 2 536 (199 ignorés), data 204 (1), engine 649, network 153, 0 échec ; spotless, lint, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` |
+| Q-119-13 bis | Suite complète + release après BUG-209 (`e6dc709`) | Gradle | app 2 541 (201 ignorés, dont les 2 captures ajoutées), engine 655, network 153 : 0 échec ; spotless, lint, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts ; data 204 : 19 échecs d'environnement (voir 134.2), identiques sur `e0c8bfb` |
+| Q-119-14 | CA6 bis et ter (BUG-209) : 91 à 300 min × Tempo, Seuil, Course × 22 et 30 °C × intestin entraîné ; favoris du corpus + 3 jeux aléatoires (graines 1 à 3, stock limité pour 2) : aucune prise > 60 g / 300 mL, aucun `LARGE_INTAKE` ; `StopLoads.max` = plus forte prise de l'échéancier | `StopLimitsTest` (10 080 plans) | OK |
+| Q-119-15 | CA6 quater : `stopLimits` nul à terre, sans prise, sous 90 min ; plan identique sans le champ ; 0 arrêt ⇒ ni glucides ni eau ; limite basse respectée ; plafond par prise refusé avec « boire en continu » | `StopLimitsTest`, `SportRulesIntakeCapTest` ; corpus v7, v8 verts sans régénération | OK |
+| Q-119-16 | CA6 quinquies : séance v8 relue sans limite (cibles du calcul v8) ; séance v9 : limite en `RECALCULATED` et `SAVED` ; `SAVED_CARBS_ONLY`, paramètres illisibles : aucune | `SessionTargetsStopLimitsTest` | OK |
+| Q-119-17 | CA10 complété : corpus v9 régénéré une fois (`e6dc709`, 3 224 cas, `5a586c9d…736b0`) ; 41 cas changés vs `e39e97f`, tous natation avec ravitaillement, seulement `plan` (`swim-reference-0012`, `swim-random-0033`, `swim-intake-cap` 49 à 60, 79 à 82, 85 à 90, 93, 94, 103, 104, 107, 108, 115, 116, 118 à 120, 127, 128, 131, 132, 140, 144) ; aucun `LARGE_INTAKE` à l'intervalle du sport | `GoldenCorpusV9Test` (dont « no large intake at the sport interval ») | OK |
+| Q-119-18 | Contre-épreuve 8 : contrôle retiré de `caps()` | rejouée puis annulée | rouge comme attendu : `StopLimitsTest` (9 864 écarts), `SwimmingStopLoadTableTest` (2 h 10 Seuil et Course 22 °C à 80 g), `GoldenCorpusV9Test` (802 écarts sur 41 cas) |
+| Q-119-19 | Captures BUG-209 : horaires (vue Liste) et carte accompagnateur du plan proposé pour 2 h 10 Seuil (produits intégrés : 2 × 55 g · 250 mL) | `IntakeCapCaptureTest` | OK (relues) ; voir 134.2 pour « 250 mL » coupé sur la carte |
+
+### 134.2 Non vérifié / points ouverts
+- BUG-209 corrigé (Q-119-06, 14 à 19). Carte accompagnateur : « 250 mL » se coupe en « 250 m / L » dans la colonne des produits (mise en page existante du 084-g) : BUG-210 (QA, § 134.3).
+- `:data:testDebugUnitTest` : 19 échecs `SecretStoreTest`, `SecretStoreQaTest`, `IntervalsAccountOAuthTest` (« JarVerifier … DIGEST_AND_KEY_TYPE_NOT_SUPPORTED », vérification JCE de la JDK 23 avec Conscrypt) — **identiques sur `e0c8bfb`** (avant BUG-209, aucun fichier de `:data` touché) : environnement du poste, pas ce ticket.
+- CA12 : relecture PO des textes à l'écran, dont l'espace insécable avant « : » (différente des chaînes existantes).
+- Contre-épreuves 1, 2, 4 : rejouées par la QA (§ 134.3) ; CI non lancée.
+
+### 134.3 Revue + QA (09/12/2026) — verdict vert (CA12 au PO)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-119-20 | Corpus v7 et v8 inchangés | `git diff feature/084-j-natation-visible..HEAD` sur `golden/engine-v7` et `engine-v8/cases.jsonl` ; SHA-256 | OK : seuls `engine-v8/README.md` et `parameters-v8.json` ajoutés ; v7 `4417008f…14e6`, v8 `c51f9d36…2ad6aa` |
+| Q-119-21 | `parameters-v8.json` produit avant le moteur v9 | `git show --stat a6851de` | OK : aucun fichier de `engine/` dans ce commit, base `93f9664` (pointe du 084-j) |
+| Q-119-22 | Cas v8 ↔ v9 (CA8), indépendamment des tests | script Node (comparaison par identifiant, `engineVersion` et `schedule.largeIntake*` ignorés, nombres à 1e-12) | OK : 3 073 cas dans le même ordre, entrées identiques ; 186 changés, tous natation eau libre + ravitaillement + > 90 min (100 % de ces cas) ; 0 à terre |
+| Q-119-23 | Corpus v9 `e39e97f` ↔ `e6dc709` (BUG-209) | même script | OK : 41 cas, liste de la fiche, seulement sous `plan` ; `LARGE_INTAKE` seulement dans `plan.chosenInterval` des cas à 35, 40, 45 min |
+| Q-119-24 | Contre-épreuve 1 (`maxCarbsPerIntakeGrams = 60` en course) | mutation puis `git checkout` | `init` rouge (`ExceptionInInitializerError`) ; `init` neutralisé : 23 tests `:engine` rouges, v7 rouge (1 189 écarts, `grid-running-0001 … INTAKE_STOPS`), v9 rouge (1 193), **v8 vert** (rejoué avec `parameters-v8.json`, insensible aux valeurs par défaut : attendu) |
+| Q-119-25 | Contre-épreuve 2 (plafond retiré de la natation) | mutation | rouge : 26 tests `:engine` (CA1 à CA5, CA6 bis), v9 rouge (5 191 écarts, natation seulement) ; v7, v8 verts |
+| Q-119-26 | Contre-épreuve 4 (seuil d'alerte sans tolérance) | mutation | **caduque confirmée** : `SwimmingStopLoadTableTest` et `StopLimitsTest` verts ; rouges seulement les tests qui affirment 66 / 330, `IntakeCapResultTest` (texte de repli) et le bloc `schedule` du corpus v9 |
+| Q-119-27 | Contre-épreuve 8 (contrôle par arrêt retiré) | mutation | rouge comme rapporté par le développeur (Q-119-18) ; 2 h 10 Seuil et Course 22 °C cités à 80 g |
+| Q-119-28 | Suite complète `--rerun-tasks`, JDK 21 (JBR d'Android Studio) | Gradle | **verte** : app 2 541 (201 ignorés), data 204 (1 ignoré), engine 655, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug` ; release minifiée + `checkReleaseApiKeyEntryAbsent` verts |
+| Q-119-29 | `:data` avec la JDK 23 du PATH (sans `JAVA_HOME`) | Gradle (`Daemon JVM: …\jdk-23, no Daemon JVM specified`) | 19 échecs `DIGEST_AND_KEY_TYPE_NOT_SUPPORTED` : environnement (pas de toolchain ni de critère de JVM du démon), pas le code ; CI en JDK 21 |
+| Q-119-30 | Carte accompagnateur 2 h 10 (capture BUG-209) | lecture des captures | **BUG-210** : « 250 m / L » à 100 % (colonne trop étroite ; l'espace est déjà insécable) |
+| Q-119-31 | BUG-210 corrigé : lignes empilées dès qu'une boisson est tendue (`CompanionPlanModel.hasDrink`) ; « 250 mL » sur une ligne à 100 % et 200 % | `CompanionCardDrinkLineTest` (`lineCount == 1`, rouge à 100 % sans le correctif), `CompanionPlanModelTest`, captures `119-carte-accompagnateur-2h10-seuil-*` relues | OK |
+
+Non vérifié : CA12 (PO), CI (rien poussé), installation sur le S25.
+
+## 135. Triathlon, données : segments de séance, base Room 9 → 10 (085-b) — réalisation
+
+Branche `feature/085-b-triathlon-donnees` (depuis `docs/085-a-triathlon-adr` `e021433`). Fiche : [085-b](tickets/085-b-triathlon-donnees-segments.md) ; ADR [014](decisions/014-seance-multisport-a-segments.md) § 1. Aucun écran ne crée ni ne lit de séance multisport : rien de visible, pas de test sur téléphone.
+
+### 135.1 Plan et résultats
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-085b-1 | CA1 : `session_segment` dans `10.json` : clé étrangère `ON DELETE CASCADE` sur `sessionId`, index **unique** (`sessionId`, `position`), `kind` et `sport` en `TEXT` (par nom), `sport` et `intensityMode` nullables, durée, distance, dénivelé, intensité, `startedAt` ; aucune colonne d'eau | lecture de `10.json` ; `MultisportSessionTest` (SQL : `kind = 'TRANSITION' AND sport IS NULL AND intensityMode IS NULL`, `sport = 'SWIMMING'`) | OK |
+| Q-085b-2 | CA2 : `session.format TEXT NOT NULL DEFAULT 'SINGLE'`, `session_item.segmentPosition` et `scheduled_intake.segmentPosition` `INTEGER` nullables | lecture de `10.json` | OK |
+| Q-085b-3 | CA3 : migration 9 → 10 validée contre `10.json` sur une base créée depuis `9.json` (produit au stock suivi, vélo terminé toutes colonnes renseignées, natation eau libre prévue, produit emporté, prise `TAKEN` avec parts, prise d'eau seule) : séances, produit emporté et prises relus **égaux** aux entités attendues, `SINGLE` (SQL : `format = 'SINGLE'` × 2), aucun segment, aucun `segmentPosition` ; stock inchangé ; chemin v1 → v10 | `MultisportMigrationTest` | OK |
+| Q-085b-4 | CA4 : triathlon (vélo en `session.sport`, 155 min) enregistré avec ses 5 segments **dans le désordre**, 2 produits emportés et 2 prises : relus dans l'ordre de `position` (lecture directe et observée), champs identiques ; `segmentPosition` des produits (2, 4) et des prises (2, 4), `plannedOffsetSec` global, lien prise → produit ; `startedAt` écrit et relu | `MultisportSessionTest` | OK |
+| Q-085b-5 | CA4 : suppression de la séance (`delete`, `deleteIfNotActive` d'une séance terminée, `deletePlanned`) ⇒ ses segments, produits et prises supprimés, ceux d'une autre séance conservés | `MultisportSessionTest` | OK |
+| Q-085b-6 | CA4 : deux segments à la même position ⇒ `SQLiteConstraintException`, **ni séance ni segment** écrits (transaction annulée) ; dépôt : séance `SINGLE`, aucun segment, positions en double ou hors 0–4, transition avec mode, valeur 1 ou 2, niveau ou sport, segment sportif sans mode ou sans sport (invariant de l'architecte, ADR 014 § 1) ⇒ `IllegalArgumentException`, rien d'écrit | `MultisportSessionTest` | OK |
+| Q-085b-7 | CA5 : séance simple enregistrée après migration (base migrée et base neuve) : `SINGLE`, aucune ligne de segment, `segmentPosition` nuls | `MultisportMigrationTest`, `MultisportSessionTest` | OK |
+| Q-085b-8 | CA6 : aucun écran touché ; suites existantes vertes sans valeur attendue changée, sauf l'en-tête d'export `schemaVersion` (9 ⇒ 10) affirmé par `WaterBackupTest` | Gradle | OK |
+| Q-085b-9 | Suite complète JDK 21 : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug`, puis `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` | Gradle | **verte** : app 2 543 (201 ignorés), data 217 (1 ignoré), engine 655, network 153, 0 échec ; release verte |
+
+### 135.2 Revue + QA (09/12/2026)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-085b-10 | `10.json` conforme aux entités : diff `9.json` → `10.json` limité à `session.format` (`NOT NULL DEFAULT 'SINGLE'`), aux deux `segmentPosition` (`INTEGER` nullables), à la table `session_segment` (index unique, clé étrangère `CASCADE`, `intensityMode` nullable, aucune colonne d'eau) et à l'empreinte ; `10.json` inchangé après la suite complète en `--rerun-tasks` (export de Room identique) | lecture du diff, `git status` | OK |
+| Q-085b-11 | Migration 9 → 10 d'une base v9 **réaliste** (porteur en cours de mise à jour) : générique, produit au stock suivi, produit supprimé logiquement, modèle de plan et ses éléments, natation eau libre terminée avec ressenti (symptômes, note libre longue accentuée), vélo **en pause** avec 3 produits emportés et 5 prises (`TAKEN`, `SKIPPED`, `MISSED`, `FIRED`, `PENDING`), ancien ressenti (échelle héritée) : **chaque colonne de chaque ligne** des 7 tables relue à l'identique (valeur et type SQLite), seules colonnes ajoutées `format` = `SINGLE` et `segmentPosition` = `NULL`, aucun segment, séance en pause toujours active, ressentis relus par l'entité, cascade vers le ressenti intacte | `MultisportMigrationQaTest` (nouveau) | OK |
+| Q-085b-12 | Contre-épreuves (annulées, `git status` propre) : (a) transition sans contrôle de l'intensité dans `isConsistent` ⇒ `the repository refuses a transition…` rouge ; (b) `onDelete = NO_ACTION` ⇒ 2 tests de cascade de `MultisportSessionTest` et les 4 de `MultisportMigrationTest` rouges (schéma validé contre `10.json`) ; (c) `@Transaction` retiré de `insertMultisportSessionWithPlan` ⇒ `two segments at the same position roll back…` rouge ; (d) défaut `'MULTISPORT'` ⇒ `MultisportMigrationQaTest` rouge | Gradle | OK |
+| Q-085b-13 | Suite complète JDK 21 `--rerun-tasks` (`spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug`) puis `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` | Gradle | **verte** : app 2 543 (201 ignorés), data 217 (1 ignoré) puis 218 avec Q-085b-11, engine 655, network 153, 0 échec ; release verte |
+
+### 135.3 Non vérifié / points ouverts
+- Export : une version installée au schéma 9 refuse un export du schéma 10 (`FUTURE_VERSION`, message « Import impossible : ce fichier vient d'une version plus récente de l'appli… », aucune donnée modifiée), comme prévu par l'ADR 014 § 5 ; l'inverse (fichier du schéma 9 importé en v10) reste accepté.
+- Export : les segments et `format` ne sont pas encore exportés (085-f). Aucune séance multisport ne peut exister avant le formulaire (085-d) ; un export du schéma 10 ne contient donc que des séances simples, identiques au schéma 9 (sauf l'en-tête `schemaVersion`).
+- `intensityMode` nullable dans `session_segment` (décision de l'architecte du 09/12, ADR 014 § 1) : une transition n'a ni sport ni intensité ; le 085-f appliquera le même invariant à l'import.
+- CI non lancée (rien poussé).

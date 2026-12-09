@@ -18,6 +18,8 @@ object PlannedSessionStart {
         // Même règle que la coche de « Horaires » (ticket 047).
         if (PlannedSessionSteps.schedule(item) != StepState.DONE) return false
         if (session.status != SessionStatus.PLANNED) return false
+        // Ticket 084-g (CA5 bis, CA9) : rien à démarrer sans prise pendant.
+        if (item.nothingDuring) return false
         return !Instant.ofEpochMilli(session.plannedStartAt).atZone(zone).toLocalDate().isBefore(today)
     }
 }

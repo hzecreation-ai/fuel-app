@@ -61,13 +61,28 @@ data class PlanLine(val item: FuelItem, val quantity: Double)
  * au-delà de min(`CompositionParameters.carbsSoftCapGramsPerHour`, ce plafond) × (1 + `inRangeTolerance`).
  * `null` (séance enregistrée avant ce plafond, ou cible enregistrée seule) : alerte au-delà de
  * `carbsSoftCapGramsPerHour` (120 g/h), comme avant. Ne change pas la proposition automatique.
+ * @property stopLimits limite par arrêt de la proposition (BUG-209, ticket 119) : remplie seulement par
+ * `SessionResult.compositionTargets()` pour un sport à plafond par prise, prises permises ; `null` partout ailleurs
+ * (vélo, course, trail, natation sans prise, séances v7 et v8) : aucune contrainte, proposition inchangée.
  */
 data class CompositionTargets(
     val durationHours: Double,
     val carbsGramsPerHour: Double,
     val hydration: HydrationResult? = null,
-    val sessionCarbsSoftCapGramsPerHour: Double? = null
+    val sessionCarbsSoftCapGramsPerHour: Double? = null,
+    val stopLimits: StopLimits? = null
 )
+
+/**
+ * Limite par arrêt de la proposition (BUG-209, décision du PO du 09/12/2026) : le plan proposé, posé par l'échéancier
+ * à l'intervalle du sport ([StopLoads]), n'a aucune prise au-delà de [maxCarbsGrams] g de glucides ni de [maxWaterMl] mL
+ * (plafond strict du sport, sans tolérance ; le seuil d'alerte + 10 % reste celui de `LARGE_INTAKE`).
+ *
+ * @property stops arrêts de la fenêtre des prises à l'intervalle du sport (étape `INTAKE_STOPS`).
+ * @property maxCarbsGrams glucides au plus par arrêt (g) ; `null` = pas de limite.
+ * @property maxWaterMl eau au plus par arrêt (mL) ; `null` = pas de limite.
+ */
+data class StopLimits(val stops: Int, val maxCarbsGrams: Double?, val maxWaterMl: Double?)
 
 /** Nutriments suivis par les jauges (RAV-2 CA1). */
 enum class Nutrient { CARBS, WATER, SODIUM }

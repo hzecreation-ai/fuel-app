@@ -74,6 +74,10 @@ enum class SweatSaltiness { LOW, AVERAGE, HIGH }
  * boissons de l'effort usuelles ; choix du projet).
  * @property planLowSodiumMinDurationHours durée à partir de laquelle « beaucoup d'eau, peu de sodium » est signalé.
  * Défaut 2 h (choix du projet ; l'hyponatrémie d'effort concerne surtout les efforts longs).
+ * @property waterSweat table de sudation dans l'eau (natation, ticket 084-b), lue **seulement** pour un sport dont la
+ * source de sudation est `SweatSource.WATER` ; elle remplace alors base × facteurs (aucun facteur de l'air, du profil,
+ * de l'intensité ni du poids). Ajoutée sans changer de version du moteur (précédent du 111) : un bloc `hydration`
+ * enregistré avant le 084-b se relit avec la table par défaut, jamais lue pour un sport `AIR`.
  */
 @Serializable
 data class HydrationParameters(
@@ -110,7 +114,8 @@ data class HydrationParameters(
     val maxSweatRateMlPerHour: Double = 3_000.0,
     val minDurationMinutes: Double = 1.0,
     val heatStressHumidTemperatureCelsius: Double = 27.0,
-    val heatStressHumidityPercent: Double = 70.0
+    val heatStressHumidityPercent: Double = 70.0,
+    val waterSweat: WaterSweatParameters = WaterSweatParameters()
 ) {
     init {
         requireIncreasingMap(baseSweatRateMlPerHourByProfile, SweatProfile.entries, "baseSweatRateMlPerHourByProfile")

@@ -12,6 +12,7 @@ import app.fuel.data.repository.ProfileRepository
 import app.fuel.data.repository.SessionRepository
 import app.fuel.domain.FuelingPlanOps
 import app.fuel.domain.SavedIntervalsSession
+import app.fuel.domain.SavedSessionIntakes
 import app.fuel.domain.SessionPrecalculator
 import app.fuel.domain.hasSavedSchedule
 import app.fuel.domain.needsInput
@@ -83,6 +84,8 @@ class HomeViewModel(
                         val hasSchedule = hasPlan && details != null && runCatching {
                             hasSavedSchedule(details, FuelingPlanOps.fromSession(details.items))
                         }.getOrDefault(details.intakes.isNotEmpty())
+                        // Ticket 084-f (CA6) / 084-g : « rien pendant » et conseils d'après le calcul refait.
+                        val outlook = SavedSessionIntakes.outlook(session)
                         PlannedSession(
                             session,
                             hasPlan = hasPlan,
@@ -92,7 +95,9 @@ class HomeViewModel(
                             hasSchedule = hasSchedule,
                             // Ticket 063 : prises déjà lues avec la séance (aucune requête de plus).
                             intakeCount = details?.intakes?.size ?: 0,
-                            plan = details?.items?.let(PlanPreviews::itemsOf).orEmpty()
+                            plan = details?.items?.let(PlanPreviews::itemsOf).orEmpty(),
+                            nothingDuring = outlook.nothingDuring,
+                            advice = outlook.advice
                         )
                     }
             }

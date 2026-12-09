@@ -183,6 +183,8 @@ class SessionReplanner(
      * couvert, position déjà autorisée. `null` si indisponible. Les coordonnées restent locales (HYD-2 CA3).
      */
     private suspend fun forecastFor(form: SessionForm, startMillis: Long): SessionForm? {
+        // Sport d'eau (ticket 084-e) : pas de météo de l'air (sa séance n'est jamais en météo `AUTO`).
+        if (!form.usesAirWeather) return null
         val provider = weatherProvider ?: return null
         val location = locationProvider ?: return null
         val endMillis = form.endAtMillis(startMillis)

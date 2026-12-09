@@ -1,11 +1,14 @@
 package app.fuel.feature.session
 
+import android.content.res.Resources
 import androidx.annotation.StringRes
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
@@ -76,17 +79,21 @@ fun ResultContent(
     source: ResultSource? = null,
     onEditParameters: () -> Unit = {},
     scheduleReset: Boolean = false,
-    today: LocalDate? = null
+    today: LocalDate? = null,
+    scrollState: ScrollState = rememberScrollState()
 ) {
     val resources = LocalResources.current
     // Ticket 013 : séance enregistrée à l'identique ⇒ l'action principale mène à « Composer le ravito ».
-    val primary = ResultScreenModel.primaryAction(saveStatus, canCompose = onCompose != null)
+    // Ticket 084-f : jamais pour une séance sans prise pendant (« Modifier » seul une fois enregistrée).
+    val primary = ResultScreenModel.primaryAction(saveStatus, canCompose = onCompose != null, calculation)
+    val nothingDuring = ResultScreenModel.nothingDuringReason(calculation)
     val snackbar = remember { SnackbarHostState() }
     if (source != null) SavedSnackbar(saveStatus, snackbar)
     SubScreen(
         titleRes = R.string.result_title,
         onBack = onBack,
         snackbar = snackbar.takeIf { source != null },
+        scrollState = scrollState,
         floatingAction = {
             ResultActions(
                 primary = primary,
@@ -101,7 +108,7 @@ fun ResultContent(
         ResultHeader(calculation, source)
         if (source != null) {
             ResultSourceBanners(source, calculation, today)
-        } else if (primary == ResultPrimaryAction.Compose) {
+        } else if (primary == ResultPrimaryAction.Compose || primary == ResultPrimaryAction.EditOnly) {
             StatusPill(
                 StatusPillState.Ready,
                 stringResource(R.string.result_saved),
@@ -116,12 +123,26 @@ fun ResultContent(
                 modifier = Modifier.padding(top = FuelDimens.blockGap)
             )
         }
-        ResultTotem(calculation, Modifier.padding(top = FuelDimens.blockGap))
+        // Ticket 084-f : sans prise pendant (`intakesDuring` = `None`), « Rien à prendre » et sa raison à la place du
+        // totem : ni jauges, ni zéros.
+        if (nothingDuring != null) {
+            NothingDuringBlock(calculation, nothingDuring, Modifier.padding(top = FuelDimens.blockGap))
+        } else {
+            ResultTotem(calculation, Modifier.padding(top = FuelDimens.blockGap))
+        }
         // CA3 : autres avertissements (plafonds, bornes…) sous le totem et au-dessus du conseil, icône et texte.
         ResultScreenModel.otherWarnings(calculation.warnings).forEach { code ->
             InfoBlock(
                 variant = ResultScreenModel.warningVariant(code),
                 text = code.text(resources, calculation),
+                modifier = Modifier.padding(top = FuelDimens.blockGap)
+            )
+        }
+        // Ticket 084-f (CA3) : avertissements propres à la séance (« prévois un accompagnateur »), ordre du moteur.
+        calculation.advice.warnings.forEach { warning ->
+            InfoBlock(
+                variant = InfoBlockVariant.Warning,
+                text = warning.text(resources, calculation.rules),
                 modifier = Modifier.padding(top = FuelDimens.blockGap)
             )
         }
@@ -136,20 +157,35 @@ fun ResultContent(
                     .semantics { liveRegion = LiveRegionMode.Polite }
             )
         }
-        // Conseil : conditions retenues (HYD-1 CA3) et rappel « estimations », lien vers le détail (§3.6).
+        // Ticket 084-f (CA2) : conseils « Avant » / « Après » rendus par le moteur (aucun pour les règles communes).
+        if (ResultScreenModel.showsAdvice(calculation)) AdviceSections(calculation)
+        // Conseil : conditions retenues (HYD-1 CA3) et rappel « estimations », lien vers le détail (§3.6). Sudation
+        // dans l'eau (ticket 084-f) : l'eau retenue, jamais l'air ni le profil de sudation.
         val conditions = calculation.hydration.conditions
-        val conditionsText = stringResource(
-            R.string.result_conditions,
-            SessionFormat.number(conditions.temperatureCelsius, 1),
-            SessionFormat.number(conditions.relativeHumidityPercent),
-            stringResource(conditions.sweatProfile.lowerLabelRes())
-        )
+        val water = conditions.water
+        val conditionsText = if (water != null) {
+            stringResource(R.string.result_conditions_water, waterText(resources, water))
+        } else {
+            stringResource(
+                R.string.result_conditions,
+                SessionFormat.number(conditions.temperatureCelsius, 1),
+                SessionFormat.number(conditions.relativeHumidityPercent),
+                stringResource(conditions.sweatProfile.lowerLabelRes())
+            )
+        }
+        // Ticket 084-g (maquette 084-a § 3) : séance d'eau avec prises, « À l'arrêt, toutes les N min » à la place de
+        // « À savoir » (arrêts lus dans l'échéancier du moteur) ; les conditions sont déjà dans l'en-tête.
+        val stops = ResultScreenModel.waterStops(calculation)
         InfoBlock(
             variant = InfoBlockVariant.Info,
-            title = stringResource(R.string.result_warnings),
+            title = if (stops != null) {
+                stringResource(R.string.result_stops_title, stops.intervalMinutes)
+            } else {
+                stringResource(R.string.result_warnings)
+            },
             text = stringResource(
                 R.string.result_j_advice,
-                conditionsText,
+                stops?.let { waterStopsText(resources, it) } ?: conditionsText,
                 stringResource(R.string.result_estimate_note)
             ),
             linkLabel = stringResource(R.string.result_j_more),
@@ -177,11 +213,34 @@ private fun ResultHeader(calculation: SessionCalculation, source: ResultSource?)
             .semantics { heading() }
     )
     val duration = SessionFormat.duration(resources, calculation.durationMinutes)
+    // Ticket 084-f : séance d'eau, le lieu de nage avant la durée (« Piscine · 1 h 00 »).
+    val venue = calculation.request.waterVenue
+    val withVenue = venue?.let { stringResource(R.string.result_j_subtitle, stringResource(it.labelRes()), duration) }
+        ?: duration
     Text(
-        if (title == sport) duration else stringResource(R.string.result_j_subtitle, sport, duration),
+        if (title == sport) withVenue else stringResource(R.string.result_j_subtitle, sport, withVenue),
         style = MaterialTheme.typography.bodyMedium,
         color = LocalFuelPalette.current.onSurfaceVariant
     )
+    // Là où un ravitaillement est possible (eau libre) : l'eau retenue et le ravitaillement (maquette 084-a § 2, § 3).
+    val water = calculation.hydration.conditions.water
+    if (venue?.feedSupportPossible == true && water != null) {
+        Text(
+            stringResource(
+                R.string.result_water_line,
+                waterText(resources, water),
+                stringResource(
+                    if (calculation.request.feedSupport) {
+                        R.string.result_feed_support_planned
+                    } else {
+                        R.string.result_feed_support_none
+                    }
+                )
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = LocalFuelPalette.current.onSurfaceVariant
+        )
+    }
 }
 
 /** Besoin d'un nutriment : par heure (dans la forme) et total, déjà mis en forme, avec leurs unités. */
@@ -190,7 +249,9 @@ private data class TotemValue(
     val perHour: String,
     @StringRes val perHourUnit: Int,
     val total: String,
-    @StringRes val totalUnit: Int
+    @StringRes val totalUnit: Int,
+    /** Mention sous le total (« plafonné à 60 g/h », ticket 084-f) ; `null` = aucune. */
+    val caption: String? = null
 )
 
 /**
@@ -207,7 +268,10 @@ private fun ResultTotem(calculation: SessionCalculation, modifier: Modifier = Mo
             SessionFormat.number(carbs.targetGramsPerHour),
             R.string.result_j_unit_g_per_hour,
             SessionFormat.number(carbs.totalGrams),
-            R.string.result_j_unit_g
+            R.string.result_j_unit_g,
+            ResultScreenModel.cappedCaption(calculation)?.let {
+                stringResource(R.string.result_capped_caption, SessionFormat.number(it))
+            }
         ),
         TotemValue(
             Nutrient.WATER,
@@ -260,6 +324,7 @@ private fun TotemSegment(value: TotemValue, position: SegmentPosition) {
                     stringResource(R.string.result_j_total_inline, total, totalUnit),
                     style = MaterialTheme.typography.titleMedium
                 )
+                value.caption?.let { TotemCaption(it) }
             }
         } else {
             Row(
@@ -277,10 +342,16 @@ private fun TotemSegment(value: TotemValue, position: SegmentPosition) {
                         style = MaterialTheme.typography.bodyMedium,
                         color = LocalFuelPalette.current.onSurfaceVariant
                     )
+                    value.caption?.let { TotemCaption(it) }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun TotemCaption(text: String) {
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = LocalFuelPalette.current.onSurfaceVariant)
 }
 
 /**
@@ -324,10 +395,13 @@ private fun SweatProfile.lowerLabelRes(): Int = when (this) {
 // ---------------------------------------------------------------------------------------------------------
 
 @Composable
-fun DetailContent(calculation: SessionCalculation, onBack: () -> Unit) {
+fun DetailContent(
+    calculation: SessionCalculation,
+    onBack: () -> Unit,
+    scrollState: ScrollState = rememberScrollState()
+) {
     val resources = LocalResources.current
-    val params = calculation.parameters
-    SubScreen(titleRes = R.string.detail_title, onBack = onBack) {
+    SubScreen(titleRes = R.string.detail_title, onBack = onBack, scrollState = scrollState) {
         val recovery = calculation.carbs.recovery
         InfoBlock(
             variant = InfoBlockVariant.Info,
@@ -340,26 +414,25 @@ fun DetailContent(calculation: SessionCalculation, onBack: () -> Unit) {
             ),
             modifier = Modifier.padding(top = FuelDimens.targetGap)
         )
-        if (calculation.assumptions.isNotEmpty()) {
+        if (calculation.shownAssumptions.isNotEmpty()) {
             InfoBlock(
                 variant = InfoBlockVariant.Info,
                 title = stringResource(R.string.detail_assumptions),
-                text = calculation.assumptions.joinToString("\n") { "• " + it.text(resources, params) },
+                // BUG-205 : hypothèses triées par le moteur, textes choisis d'après la séance.
+                text = calculation.shownAssumptions.joinToString("\n") { "• " + it.text(resources, calculation) },
                 modifier = Modifier.padding(top = FuelDimens.blockGap)
             )
         }
-        ResultScreenModel.detailSections(calculation.carbs.steps, calculation.hydration.steps).forEach { section ->
+        // Ticket 084-f : séance sans prise (durée, perte de sueur, perte de poids attendue), sudation dans l'eau et
+        // plafonds du sport lus dans le résultat du moteur.
+        ResultScreenModel.detailSections(calculation).forEach { section ->
             NutrientSectionHeader(section.nutrient)
-            StepList(ResultScreenModel.detailRows(section, calculation.request.blocksAveragePowerWatts))
+            StepList(ResultScreenModel.detailRows(section, calculation), calculation)
         }
         SectionHeader(R.string.detail_method)
-        val methods = if (calculation.request.usesPower) {
-            listOf(R.string.method_power, R.string.method_hydration)
-        } else {
-            listOf(R.string.method_perceived, R.string.method_hydration)
-        }
+        // Méthode retenue par le moteur (ticket 111), jamais relue de la saisie ; eau d'après l'eau (ticket 084-f).
         Column(verticalArrangement = Arrangement.spacedBy(FuelDimens.targetGap)) {
-            (methods + R.string.method_disclaimer).forEach { BodyParagraph(stringResource(it)) }
+            ResultScreenModel.methodTexts(calculation).forEach { BodyParagraph(it.text(resources, calculation)) }
         }
         Text(
             stringResource(R.string.detail_engine_version, calculation.engineVersion),
@@ -399,18 +472,38 @@ private fun NutrientSectionHeader(nutrient: Nutrient) {
  * droite ; un libellé long passe à la ligne, et la valeur passe sous lui s'il ne lui reste pas la place (kit).
  */
 @Composable
-private fun StepList(rows: List<DetailRow>) {
+private fun StepList(rows: List<DetailRow>, calculation: SessionCalculation) {
     val resources = LocalResources.current
     SegmentedGroup {
         rows.forEachIndexed { index, row ->
             val (label, value) = when (row) {
-                is DetailRow.Engine -> stringResource(row.step.id.labelRes()) to SessionFormat.step(resources, row.step)
+                is DetailRow.Engine ->
+                    row.step.id.label(resources, calculation.parameters, calculation.request.sport) to
+                        SessionFormat.step(resources, row.step)
 
                 is DetailRow.BlocksAveragePower -> stringResource(R.string.detail_blocks_average_power) to
                     stringResource(R.string.engine_unit_watts, SessionFormat.number(row.watts))
+
+                is DetailRow.SportWaterCap -> stringResource(R.string.detail_sport_water_cap) to
+                    stringResource(R.string.engine_unit_milliliters_per_hour, SessionFormat.number(row.mlPerHour))
+            }
+            // Ticket 084-f : précision sous le libellé (eau retenue, origine du plafond, plafond d'eau appliqué ou non).
+            val subtitle = when (row) {
+                is DetailRow.Engine -> row.note?.text(resources, calculation)
+
+                is DetailRow.BlocksAveragePower -> null
+
+                is DetailRow.SportWaterCap -> stringResource(
+                    if (row.applied) {
+                        R.string.detail_sport_water_cap_applied
+                    } else {
+                        R.string.detail_sport_water_cap_not_reached
+                    }
+                )
             }
             SegmentedItem(
                 title = label,
+                subtitle = subtitle,
                 position = SegmentPosition.of(index, rows.size),
                 // Une ligne = un seul nœud « libellé : valeur ».
                 modifier = Modifier.semantics(mergeDescendants = true) {},
@@ -424,4 +517,27 @@ private fun StepList(rows: List<DetailRow>) {
             )
         }
     }
+}
+
+/**
+ * « 4 prises, de 1 h à 2 h 30 de nage ; rien dans les 15 dernières minutes. » (ticket 084-g ; jamais à 0 prise :
+ * `waterStops` est nul sans arrêt), suivi de « Au plus 60 g de glucides et 300 mL à boire par arrêt. » quand le sport a
+ * un plafond par prise (ticket 119, T3).
+ */
+private fun waterStopsText(resources: Resources, stops: WaterStops): String {
+    val text = resources.getQuantityString(
+        R.plurals.result_stops_text,
+        stops.count,
+        SessionFormat.duration(resources, stops.firstMinutes, wholeHours = true),
+        SessionFormat.duration(resources, stops.lastMinutes, wholeHours = true),
+        stops.noIntakeLastMinutes,
+        stops.count
+    )
+    val carbs = stops.maxCarbsPerIntakeGrams ?: return text
+    val water = stops.maxWaterPerIntakeMl ?: return text
+    return resources.getString(
+        R.string.result_j_advice,
+        text,
+        resources.getString(R.string.result_stops_cap, SessionFormat.number(carbs), SessionFormat.number(water))
+    )
 }

@@ -16,6 +16,8 @@
     <string name="home_headline_run_no_duration">tu cours.</string>
     <string name="home_headline_trail">tu cours %1$s en trail.</string>
     <string name="home_headline_trail_no_duration">tu cours en trail.</string>
+    <string name="home_headline_swim">tu nages %1$s.</string>
+    <string name="home_headline_swim_no_duration">tu nages.</string>
     <string name="home_headline_train">tu t\'entraînes %1$s.</string>
     <string name="home_headline_train_no_duration">tu t\'entraînes.</string>
     <!-- Séance en cours ou en pause. %1$s = durée écoulée hors pauses. -->
@@ -23,6 +25,7 @@
     <string name="home_headline_ride_since">tu roules depuis %1$s.</string>
     <string name="home_headline_run_since">tu cours depuis %1$s.</string>
     <string name="home_headline_trail_since">tu cours en trail depuis %1$s.</string>
+    <string name="home_headline_swim_since">tu nages depuis %1$s.</string>
     <string name="home_headline_train_since">tu t\'entraînes depuis %1$s.</string>
     <string name="home_headline_paused">En pause,</string>
     <string name="home_headline_paused_after">après %1$s de séance.</string>

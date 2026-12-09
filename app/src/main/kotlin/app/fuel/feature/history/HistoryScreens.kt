@@ -49,9 +49,13 @@ import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.Symptom
 import app.fuel.data.model.WeatherSource
+import app.fuel.domain.CompanionStop
 import app.fuel.engine.Sport
 import app.fuel.engine.composition.Nutrient
+import app.fuel.engine.session.AfterAdvice
 import app.fuel.feature.home.IntervalsLogo
+import app.fuel.feature.live.CompanionTexts
+import app.fuel.feature.profile.SPORTS
 import app.fuel.feature.session.SessionFormat
 import app.fuel.reminders.ReminderPlan
 import app.fuel.ui.components.ActionPair
@@ -83,6 +87,7 @@ import app.fuel.ui.components.labelRes
 import app.fuel.ui.components.stateColor
 import app.fuel.ui.iconRes
 import app.fuel.ui.labelRes
+import app.fuel.ui.sportLabel
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.FuelShapes
 import app.fuel.ui.theme.FuelTheme
@@ -216,7 +221,7 @@ private fun HistoryTitle(ui: HistoryUi) {
 private fun HistoryFilters(filters: HistoryFilters, actions: HistoryActions) {
     val sportTitle = stringResource(R.string.history_filter_sport)
     val periodTitle = stringResource(R.string.history_filter_period)
-    val sports = (listOf<Sport?>(null) + Sport.entries).map { sport ->
+    val sports = (listOf<Sport?>(null) + SPORTS).map { sport ->
         val label = stringResource(sport?.labelRes() ?: R.string.history_sport_all)
         ChoiceOption(sport, label, description = "$sportTitle : $label")
     }
@@ -293,7 +298,7 @@ private fun HistoryRow(record: SessionRecord, position: SegmentPosition, onOpen:
                         Text(
                             stringResource(
                                 R.string.history_item_sport_duration,
-                                stringResource(session.sport.labelRes()),
+                                session.sportLabel(),
                                 durationText(resources, record.actualMinutes)
                             ),
                             style = MaterialTheme.typography.bodyMedium,
@@ -334,6 +339,18 @@ private fun HistoryRow(record: SessionRecord, position: SegmentPosition, onOpen:
 @Composable
 private fun CarbsLine(record: SessionRecord) {
     val palette = LocalFuelPalette.current
+    if (!record.tracksIntakes) {
+        // Ticket 084-g (CA9) : sport sans rappel, « Prévu : X g » ou « Rien pendant », jamais réalisé / prévu.
+        Text(
+            if (record.hasPlan) {
+                stringResource(R.string.history_planned_carbs, SessionFormat.number(record.carbs.planned))
+            } else {
+                stringResource(R.string.history_nothing_during)
+            },
+            style = MaterialTheme.typography.bodyMedium
+        )
+        return
+    }
     if (!record.hasPlan) {
         Text(
             stringResource(R.string.history_item_carbs_no_plan, SessionFormat.number(record.carbs.realized)),
@@ -502,6 +519,7 @@ fun SessionRecordContent(
                     FeedbackSection(record.feedback, actions.onFeedback) { confirmFeedbackDelete = true }
                 }
                 IntakesSection(record, actions)
+                AfterSection(record)
                 if (record.deletable) {
                     FuelButton(
                         text = stringResource(R.string.record_delete),
@@ -529,7 +547,7 @@ private fun RecordHeader(record: SessionRecord) {
             modifier = Modifier.semantics { heading() }
         )
         Text(
-            stringResource(R.string.record_when, formatWhen(record.startMs), stringResource(session.sport.labelRes())),
+            stringResource(R.string.record_when, formatWhen(record.startMs), session.sportLabel()),
             style = MaterialTheme.typography.bodyMedium,
             color = palette.onSurfaceVariant
         )
@@ -618,10 +636,21 @@ private fun InProgressBlock(onOpenLive: () -> Unit) {
 private fun RealizedSection(record: SessionRecord) {
     val palette = LocalFuelPalette.current
     val comparison = remember(record) { RecordComparisonModel.of(record) }
-    if (!comparison.showsGauges && !comparison.noPlan) return
+    if (!comparison.showsGauges && !comparison.noPlan && !comparison.plannedOnly) return
+    if (comparison.plannedOnly) {
+        // Ticket 084-g (CA9) : sport sans rappel, le prévu seul (rien n'est suivi pendant l'effort).
+        Text(
+            stringResource(R.string.history_planned_carbs, SessionFormat.number(record.carbs.planned)),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(top = FuelDimens.blockGap)
+        )
+        return
+    }
     SectionHeader(stringResource(R.string.history_j_realized_on_planned))
     if (comparison.noPlan) {
-        Text(stringResource(R.string.history_j_no_plan), style = MaterialTheme.typography.bodyMedium)
+        // Ticket 084-f (CA6) : séance sans prise pendant, rien n'était prévu (et non « pas de plan »).
+        val text = if (record.nothingDuring) R.string.home_nothing_during else R.string.history_j_no_plan
+        Text(stringResource(text), style = MaterialTheme.typography.bodyMedium)
         return
     }
     RecordGaugesRow(comparison)
@@ -773,11 +802,19 @@ private fun IntakesSection(record: SessionRecord, actions: SessionRecordActions)
         Text(stringResource(R.string.record_intakes_none), style = MaterialTheme.typography.bodyMedium)
         return
     }
-    val markAll = record.correctable && record.intakes.any { it.status != IntakeStatus.TAKEN }
+    // Ticket 084-g (CA9) : sport sans rappel, jamais « Marquer pris ».
+    val markAll = record.intakesCorrectable && record.intakes.any { it.status != IntakeStatus.TAKEN }
     val count = record.intakes.size + if (markAll) 1 else 0
     SegmentedGroup {
         record.intakes.forEachIndexed { index, intake ->
-            IntakeRow(intake, SegmentPosition.of(index, count), record.correctable, actions.onSetTaken)
+            IntakeRow(
+                intake,
+                SegmentPosition.of(index, count),
+                record.intakesCorrectable,
+                actions.onSetTaken,
+                showStatus = record.tracksIntakes,
+                stop = record.stops.firstOrNull { it.intakeId == intake.id }
+            )
         }
         if (markAll) {
             SegmentedFooterAction(
@@ -794,13 +831,26 @@ private fun IntakeRow(
     intake: ScheduledIntakeEntity,
     position: SegmentPosition,
     correctable: Boolean,
-    onSetTaken: (Long, Boolean) -> Unit
+    onSetTaken: (Long, Boolean) -> Unit,
+    showStatus: Boolean = true,
+    stop: CompanionStop? = null
 ) {
     val time = ReminderPlan.formatSessionTime(intake.plannedOffsetSec * 1_000L)
     val taken = intake.status == IntakeStatus.TAKEN
+    val resources = LocalResources.current
     SegmentedItem(
-        title = intake.label,
-        subtitle = stringResource(intake.status.labelRes()),
+        // Sport sans rappel (084-j, note du 084-g) : contenu de l'arrêt (« 125 mL de boisson + 1 gel »), pas le nom du
+        // produit (« Bidon… »), puis ses glucides.
+        title = stop?.let { CompanionTexts.content(resources, it) } ?: intake.label,
+        // BUG-208 : sport sans rappel (natation), aucun statut de suivi (« Non confirmé »), l'heure et le contenu.
+        subtitle = when {
+            showStatus -> stringResource(intake.status.labelRes())
+
+            stop != null ->
+                CompanionTexts.carbs(resources, stop.carbsG) + " " + stringResource(R.string.companion_carbs_label)
+
+            else -> null
+        },
         position = position,
         leading = { Text(time, style = FuelTheme.textStyles.figureDay) },
         trailing = if (correctable) {
@@ -809,6 +859,40 @@ private fun IntakeRow(
             null
         }
     )
+}
+
+/**
+ * Conseils « Après » de la séance (BUG-208, maquette 084-a § 5 « Fin et historique ») : moment puis action, mêmes
+ * textes que le résultat ; rien si le moteur n'en rend pas (vélo, course, trail).
+ */
+@Composable
+private fun AfterSection(record: SessionRecord) {
+    val rows = RecordAfterAdvice.rows(record)
+    if (rows.isEmpty()) return
+    SectionHeader(stringResource(R.string.result_advice_after))
+    SegmentedGroup {
+        rows.forEachIndexed { index, row ->
+            val (moment, action) = when (row) {
+                is RecordAfterRow.Advice -> when (row.advice) {
+                    AfterAdvice.DRINK_TO_THIRST -> stringResource(R.string.result_advice_drink_to_thirst_moment) to
+                        stringResource(R.string.result_advice_drink_to_thirst_action)
+
+                    AfterAdvice.USUAL_MEAL -> stringResource(R.string.result_advice_usual_meal_moment) to
+                        stringResource(R.string.result_advice_usual_meal_action)
+                }
+
+                is RecordAfterRow.Recovery -> stringResource(
+                    R.string.result_advice_recovery_moment,
+                    SessionFormat.number(row.recovery.withinMinutes)
+                ) to stringResource(
+                    R.string.result_advice_recovery_action,
+                    SessionFormat.number(row.recovery.minCarbGrams),
+                    SessionFormat.number(row.recovery.maxCarbGrams)
+                )
+            }
+            SegmentedItem(title = moment, subtitle = action, position = SegmentPosition.of(index, rows.size))
+        }
+    }
 }
 
 /** Pastille-bascule d'une prise : « Pris » (verte, coche) ou « Marquer pris » (tonale) ; cible ≥ 48 dp. */

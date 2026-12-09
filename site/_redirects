@@ -1,0 +1,6 @@
+# Redirections Cloudflare Pages (https://developers.cloudflare.com/pages/configuration/redirects/).
+# Seul endroit du site où figure l'adresse de la fiche Google Play : tous les boutons « Télécharger sur Google Play »
+# pointent vers /google-play. Ils ne sont visibles qu'une fois la bascule faite (voir docs/site.md du dépôt).
+# Ligne en commentaire tant que la fiche n'est pas publique : le jour de la publication, vérifier l'adresse
+# et enlever le « # » du début (en même temps que la bascule de css/site.css et le changement de version).
+# /google-play  https://play.google.com/store/apps/details?id=com.hze.kerozen  302

@@ -278,6 +278,8 @@ internal data class AppRowActions(
     val onCompose: (Long) -> Unit = {},
     val onSchedule: (Long) -> Unit = {},
     val onEdit: (Long) -> Unit = {},
+    /** Ticket 084-g : « Voir les conseils » d'une séance sans prise pendant. */
+    val onAdvice: (Long) -> Unit = {},
     val onDelete: (Long) -> Unit = {},
     val onStart: ((Long) -> Unit)? = null,
     /** Ticket 082 : « Voir la séance Intervals.icu » du menu « ⋮ » (id de l'événement, jour de la séance). */
@@ -311,11 +313,12 @@ internal fun AppRow(
     val fromIntervals = session.origin == SessionOrigin.INTERVALS
     val name = session.originName?.takeIf { it.isNotBlank() } ?: sport
     val origin = stringResource(if (fromIntervals) R.string.origin_intervals else R.string.origin_manual)
-    // Ticket 082 : séance prévue d'un jour passé (liste filtrée, calendrier), jamais démarrée.
-    val pill = if (row.date.isBefore(today)) {
-        StatusPillState.NotStarted to R.string.history_kind_not_started
-    } else {
-        stepPill(item)
+    // Ticket 082 : séance prévue d'un jour passé (liste filtrée, calendrier), jamais démarrée. BUG-208 : un sport sans
+    // rappel pendant l'effort (natation) n'avait rien à démarrer, elle est « Terminée » comme dans l'historique.
+    val pill = when {
+        !row.date.isBefore(today) -> stepPill(item)
+        session.sport.remindersDuringEffort -> StatusPillState.NotStarted to R.string.history_kind_not_started
+        else -> StatusPillState.Done to R.string.upcoming_badge_done
     }
     val pillText = pill?.let { stringResource(it.second) }
     // CA8 du 022 : l'origine est lue avec le résumé ; puis l'étape à faire. Le nom d'abord s'il y en a un.
@@ -361,7 +364,8 @@ internal fun AppRow(
                 )
             }
         },
-        onClick = { actions.onCompose(id) }
+        // Ticket 084-g : séance sans prise pendant, ses conseils ; sinon son plan.
+        onClick = { if (item.nothingDuring) actions.onAdvice(id) else actions.onCompose(id) }
     ) {
         RowTexts(
             name = name,
@@ -473,6 +477,9 @@ private fun stepPill(item: PlannedSession): Pair<StatusPillState, Int>? = when (
     }
 
     HeroStep.READY -> null
+
+    // Ticket 084-g (CA9) : « Rien pendant », pas de triangle de démarrage.
+    HeroStep.NOTHING_DURING -> StatusPillState.Neutral to R.string.home_week_nothing_during
 }
 
 /**

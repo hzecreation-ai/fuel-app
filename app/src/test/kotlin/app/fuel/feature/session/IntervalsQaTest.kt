@@ -152,7 +152,8 @@ class IntervalsQaTest {
     fun `unknown sport keeps the profile sport and its level`() {
         val swim = ride().copy(
             sport = null,
-            typeLabel = "Swim",
+            // Type inconnu (« Swim » est reconnu depuis le 084-h).
+            typeLabel = "NordicSki",
             intensityFactor = null,
             plannedWorkJoules = null,
             level = IntensityLevel.EASY,

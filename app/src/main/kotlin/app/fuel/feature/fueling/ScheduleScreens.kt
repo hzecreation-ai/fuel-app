@@ -44,7 +44,9 @@ import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.UserProfile
 import app.fuel.engine.EngineParameters
+import app.fuel.engine.ScheduleParameters
 import app.fuel.engine.Sport
+import app.fuel.engine.WarningCode
 import app.fuel.engine.schedule.HydrationTrack
 import app.fuel.engine.schedule.IntakeLabeler
 import app.fuel.engine.schedule.IntakeSchedule
@@ -70,10 +72,12 @@ import app.fuel.ui.components.SegmentedGroup
 import app.fuel.ui.components.SegmentedItem
 import app.fuel.ui.components.SubScreen
 import app.fuel.ui.components.mainNutrient
+import app.fuel.ui.labelRes
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.FuelTheme
 import app.fuel.ui.theme.LocalFuelPalette
 import app.fuel.ui.ui
+import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlinx.coroutines.launch
@@ -93,6 +97,8 @@ data class ScheduleActions(
     val onSave: () -> Unit = {},
     /** « Démarrer la séance » : `null` tant que le ticket 015 n'est pas branché (bouton inactif). */
     val onStart: (() -> Unit)? = null,
+    /** Ticket 084-g : « Carte accompagnateur » d'une séance sans rappel (natation) ; `null` : pas de bouton. */
+    val onCompanionCard: (() -> Unit)? = null,
     val onMessageShown: () -> Unit = {},
     /** BUG-138 : croix « Fermer » (retour à la racine de l'onglet d'origine) ; `null` : pas de croix. */
     val onClose: (() -> Unit)? = null
@@ -105,9 +111,12 @@ data class ScheduleActions(
 internal object IntervalSteps {
     const val STEP: Int = 5
 
-    /** Bornes entières de l'intervalle accepté par le moteur (5–120 min par défaut). */
-    fun bounds(parameters: EngineParameters): IntRange =
-        ceil(parameters.schedule.minIntervalMinutes).toInt()..floor(parameters.schedule.maxIntervalMinutes).toInt()
+    /**
+     * Bornes entières de l'intervalle accepté par le moteur (5–120 min par défaut), lues dans les réglages
+     * **effectifs** de l'échéancier de la séance (`ScheduleUiState.scheduleParameters`, ticket 112).
+     */
+    fun bounds(parameters: ScheduleParameters): IntRange =
+        ceil(parameters.minIntervalMinutes).toInt()..floor(parameters.maxIntervalMinutes).toInt()
 
     fun previous(current: Int, bounds: IntRange): Int =
         (Math.floorDiv(current - 1, STEP) * STEP).coerceIn(bounds.first, bounds.last)
@@ -129,7 +138,9 @@ fun ScheduleRoute(
     viewModel: ScheduleViewModel,
     onExit: () -> Unit,
     onStart: (() -> Unit)? = null,
-    onClose: (() -> Unit)? = null
+    onClose: (() -> Unit)? = null,
+    /** Ticket 084-g : carte accompagnateur (séance sans rappel pendant l'effort seulement). */
+    onCompanionCard: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     ScheduleContent(
@@ -147,6 +158,8 @@ fun ScheduleRoute(
             onClearEditErrors = viewModel::clearEditErrors,
             onSave = viewModel::save,
             onStart = onStart,
+            // Ticket 084-g : seulement pour un sport sans rappel pendant l'effort (lu dans le catalogue des sports).
+            onCompanionCard = onCompanionCard.takeIf { state.session?.sport?.remindersDuringEffort == false },
             onMessageShown = viewModel::onMessageShown,
             onClose = onClose
         )
@@ -348,6 +361,8 @@ private fun ScheduleBody(
     if (session == null) return
     val start = session.plannedStartAt
     Headline(state, schedule, start)
+    // Ticket 084-g (CA4, CA22 du 084) : sport d'eau, conseil de choix des produits au ravitaillement.
+    if (session.sport.waterVenues.isNotEmpty()) WaterFeedHint(Modifier.padding(top = FuelDimens.blockGap))
     if (!state.editable) {
         InfoBlock(
             variant = InfoBlockVariant.Info,
@@ -510,18 +525,21 @@ private fun HydrationSection(
                 ),
                 style = MaterialTheme.typography.bodyMedium
             )
-            val milestone = sport.ui.container.scheduleDone
-            track.containers.forEach { container ->
-                Text(
-                    stringResource(
-                        milestone,
-                        container.number,
-                        SessionFormat.number(container.volumeMl),
-                        ScheduleFormat.relative(container.finishAtMinutes),
-                        ScheduleFormat.clock(startAtMs, container.finishAtMinutes)
-                    ),
-                    style = MaterialTheme.typography.bodyMedium
-                )
+            // Sport sans contenant (natation, 084-c) : aucune ligne de contenant fini.
+            val milestone = sport.ui.container?.scheduleDone
+            if (milestone != null) {
+                track.containers.forEach { container ->
+                    Text(
+                        stringResource(
+                            milestone,
+                            container.number,
+                            SessionFormat.number(container.volumeMl),
+                            ScheduleFormat.relative(container.finishAtMinutes),
+                            ScheduleFormat.clock(startAtMs, container.finishAtMinutes)
+                        ),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
             }
             Text(
                 stringResource(R.string.schedule_hydration_thirst),
@@ -558,7 +576,7 @@ private fun HydrationSection(
 @Composable
 private fun IntervalBlock(state: ScheduleUiState, actions: ScheduleActions, onRegenerate: () -> Unit) {
     val palette = LocalFuelPalette.current
-    val bounds = IntervalSteps.bounds(state.parameters)
+    val bounds = IntervalSteps.bounds(state.scheduleParameters)
     val current = state.intervalValue ?: state.defaultInterval
     SegmentedGroup(Modifier.padding(top = FuelDimens.blockGap)) {
         SegmentedItem(
@@ -591,8 +609,22 @@ private fun IntervalBlock(state: ScheduleUiState, actions: ScheduleActions, onRe
         modifier = Modifier.padding(top = FuelDimens.gridUnit * 2)
     )
     val value = state.intervalValue
-    // Seulement pour une valeur dans les bornes (BUG-026).
-    if (value != null && state.canSaveDefaultInterval) {
+    val sport = state.session?.sport
+    if (state.sportInterval != null && sport != null) {
+        // Ticket 084-g (CA2) : intervalle propre au sport (il prime sur le profil) ; bornes lues dans ses règles.
+        Text(
+            stringResource(
+                R.string.schedule_interval_sport_range,
+                bounds.first,
+                bounds.last,
+                stringResource(sport.labelRes()).lowercase(Locale.FRENCH)
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.onSurfaceVariant,
+            modifier = Modifier.padding(top = FuelDimens.gridUnit)
+        )
+    } else if (value != null && state.canSaveDefaultInterval) {
+        // Seulement pour une valeur dans les bornes (BUG-026).
         FuelButton(
             text = stringResource(R.string.schedule_default_interval, value.toString()),
             onClick = actions.onSaveDefaultInterval,
@@ -618,8 +650,21 @@ private fun Problems(state: ScheduleUiState) {
     val unplaced = schedule?.unplaced.orEmpty()
     if (state.errors.isEmpty() && warnings.isEmpty() && unplaced.isEmpty()) return
     val lines = buildList {
-        state.errors.forEach { add("• " + it.text(resources, state.parameters)) }
-        warnings.forEach { add("• " + it.text(resources, state.parameters)) }
+        state.errors.forEach { add("• " + it.text(resources, state.parameters, state.scheduleParameters)) }
+        warnings.forEach { warning ->
+            val text = schedule?.let { current ->
+                // Ticket 119 : grosse prise (T5b) et aucun arrêt à cet intervalle (T6), lus dans l'échéancier.
+                when (warning) {
+                    WarningCode.LARGE_INTAKE -> current.largeIntakeWarningText(resources, state.largeIntakeByHand)
+
+                    WarningCode.ITEMS_NOT_SCHEDULED ->
+                        state.sportInterval?.let { current.noStopsText(resources, it.toDouble()) }
+
+                    else -> null
+                } ?: warning.scheduleWarningText(resources, current.parameters, state.parameters)
+            } ?: warning.text(resources, state.parameters)
+            add("• " + text)
+        }
         if (unplaced.isNotEmpty() && schedule != null) {
             val label = IntakeLabeler(schedule.parameters.maxLabelLength).label(unplaced, schedule.names)
             add(stringResource(R.string.schedule_unplaced_title) + " : " + label)
@@ -707,10 +752,12 @@ private fun IntakeRow(
         SessionFormat.number(intake.sodiumMg)
     )
     val forbidden = ScheduleMapping.inNoCarbWindow(intake, schedule)
-    val forbiddenText = stringResource(R.string.schedule_intake_no_carb_window)
+    val forbiddenText = schedule.parameters.outsideWindowLineText(LocalResources.current)
+    // Ticket 119 (T5a) : repère « grosse prise d'un coup ».
+    val largeText = schedule.largeIntakeLineText(LocalResources.current, intake)
     val description =
         stringResource(R.string.schedule_intake_description, intake.index, relative, clock, intake.label, values) +
-            if (forbidden) " $forbiddenText" else ""
+            (if (forbidden) " $forbiddenText" else "") + largeText?.let { " $it" }.orEmpty()
     val icons = intake.portions.mapNotNull { products[it.item.id] }.distinct().take(MAX_INTAKE_ICONS)
     SegmentedItem(
         title = intake.label,
@@ -727,7 +774,7 @@ private fun IntakeRow(
                 )
             }
         },
-        trailing = if (icons.isEmpty() && !forbidden && !editable) {
+        trailing = if (icons.isEmpty() && !forbidden && largeText == null && !editable) {
             null
         } else {
             {
@@ -741,6 +788,7 @@ private fun IntakeRow(
                     if (forbidden) {
                         Text(forbiddenText, style = MaterialTheme.typography.bodySmall, color = palette.error)
                     }
+                    largeText?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = palette.error) }
                     if (editable) {
                         val moveFor = stringResource(R.string.schedule_move_for, relative, intake.label)
                         val removeFor = stringResource(R.string.schedule_remove_for, relative, intake.label)
@@ -780,6 +828,18 @@ private fun BottomAction(state: ScheduleUiState, actions: ScheduleActions) {
                     stringResource(R.string.schedule_start_unavailable),
                     style = MaterialTheme.typography.bodySmall,
                     color = LocalFuelPalette.current.onSurfaceVariant
+                )
+            }
+            val onCompanionCard = actions.onCompanionCard
+            if (onCompanionCard != null) {
+                // Ticket 084-g (maquette 084-a § 5) : « Carte accompagnateur » (tonal) au-dessus de « Démarrer » (citron) ;
+                // empilés, les deux libellés tiennent sans couper de mot à 360 dp.
+                FuelButton(
+                    text = stringResource(R.string.schedule_companion_card),
+                    onClick = onCompanionCard,
+                    variant = FuelButtonVariant.Tonal,
+                    size = FuelButtonSize.Large,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
             FuelButton(
@@ -860,7 +920,7 @@ private fun EditErrors(state: ScheduleUiState) {
     val resources = LocalResources.current
     state.editErrors.forEach {
         Text(
-            it.text(resources, state.parameters),
+            it.text(resources, state.parameters, state.scheduleParameters),
             color = LocalFuelPalette.current.error,
             style = MaterialTheme.typography.bodySmall
         )

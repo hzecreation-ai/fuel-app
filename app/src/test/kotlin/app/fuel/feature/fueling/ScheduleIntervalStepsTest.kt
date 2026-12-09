@@ -17,7 +17,8 @@ import org.junit.Test
 
 /** Logique pure du ticket 069 : compteur de l'intervalle (pas de 5 min) et condition « Horaires à recalculer ». */
 class ScheduleIntervalStepsTest {
-    private val bounds = IntervalSteps.bounds(EngineParameters.DEFAULT)
+    // Ticket 112 : les bornes se lisent dans les réglages effectifs de l'échéancier (`scheduleFor(sport)`).
+    private val bounds = IntervalSteps.bounds(EngineParameters.DEFAULT.scheduleFor(Sport.CYCLING))
 
     @Test
     fun `bounds follow the engine parameters`() {
@@ -25,7 +26,11 @@ class ScheduleIntervalStepsTest {
         val custom = EngineParameters.DEFAULT.copy(
             schedule = EngineParameters.DEFAULT.schedule.copy(minIntervalMinutes = 7.5, maxIntervalMinutes = 60.5)
         )
-        assertEquals(8..60, IntervalSteps.bounds(custom))
+        Sport.entries.filter { it.waterVenues.isEmpty() }.forEach {
+            assertEquals(8..60, IntervalSteps.bounds(custom.scheduleFor(it)))
+        }
+        // Natation (ticket 084-c) : ses bornes 20–45 min, comprises dans les bornes communes.
+        assertEquals(20..45, IntervalSteps.bounds(custom.scheduleFor(Sport.SWIMMING)))
     }
 
     @Test

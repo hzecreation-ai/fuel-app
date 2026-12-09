@@ -27,7 +27,10 @@ enum class StepUnit {
     MILLILITERS,
     MILLIGRAMS_PER_LITER,
     MILLIGRAMS_PER_HOUR,
-    MILLIGRAMS
+    MILLIGRAMS,
+
+    /** Nombre entier (arrêts de la fenêtre des prises, ticket 119). */
+    COUNT
 }
 
 /** Identifiant d'une étape du « Détail du calcul » (CAL-1 CA4), dans l'ordre d'affichage. */
@@ -71,7 +74,19 @@ enum class StepId {
     /** Plafond doux configuré (g/h). */
     SOFT_CAP,
 
-    /** Cible retenue = min(brute, plafond) (g/h). */
+    /**
+     * Plafond par prise (ticket 119, moteur v9 ; natation) : nombre d'arrêts de la fenêtre des prises à l'intervalle du
+     * sport (`IntakeScheduler.carbSlots`). Présente aussi dans les étapes de l'eau, comme [DURATION].
+     */
+    INTAKE_STOPS,
+
+    /** Glucides au plus par arrêt (`SportRules.maxCarbsPerIntakeGrams`, g). */
+    MAX_CARBS_PER_INTAKE,
+
+    /** Plafond des glucides dû aux arrêts = par arrêt × arrêts ÷ durée (g/h) ; la cible retenue ne le dépasse pas. */
+    CARBS_INTAKE_CAP_PER_HOUR,
+
+    /** Cible retenue = min(brute, plafond) (g/h), et au plus le plafond dû aux arrêts s'il existe. */
     TARGET_PER_HOUR,
 
     /** Total de la séance = cible × durée (g). */
@@ -127,6 +142,17 @@ enum class StepId {
     /** Facteur de sudation lié au poids = poids / poids de référence, borné. */
     BODY_MASS_SWEAT_FACTOR,
 
+    // --- Sudation dans l'eau (natation, ticket 084-b), à la place de la base et des facteurs ci-dessus ---
+
+    /** Température de l'eau saisie (°C) ; absente sans température saisie (hypothèse `DEFAULT_WATER_TEMPERATURE`). */
+    WATER_TEMPERATURE,
+
+    /** Perte sudorale lue dans la table de l'eau d'après la température (mL/h), avant la combinaison. */
+    WATER_SWEAT_RATE,
+
+    /** Combinaison en eau chaude (≥ 22 °C par défaut) : perte sudorale minimale retenue (mL/h). */
+    WETSUIT_SWEAT_FLOOR,
+
     /** Perte sudorale estimée = base × facteurs (mL/h). */
     SWEAT_RATE,
 
@@ -142,7 +168,13 @@ enum class StepId {
     /** Plafond d'eau = min(garde-fou haut, fraction max × perte sudorale) (mL/h) — prévention de l'hyponatrémie. */
     WATER_CEILING,
 
-    /** Eau conseillée = min(max(nécessaire, plancher), plafond) (mL/h). */
+    /** Eau au plus par arrêt (`SportRules.maxWaterPerIntakeMl`, mL ; ticket 119). */
+    MAX_WATER_PER_INTAKE,
+
+    /** Plafond d'eau dû aux arrêts = par arrêt × arrêts ÷ durée (mL/h ; ticket 119). */
+    WATER_INTAKE_CAP_PER_HOUR,
+
+    /** Eau conseillée = min(max(nécessaire, plancher), plafond) (mL/h), et au plus le plafond dû aux arrêts s'il existe. */
     WATER_TARGET_PER_HOUR,
 
     /** Eau sur la séance (mL). */
@@ -228,6 +260,23 @@ enum class WarningCode {
     /** Sodium relevé jusqu'au plancher effectif (min(200 mg/h, eau × concentration sudorale maximale)). */
     SODIUM_RAISED_TO_MIN,
 
+    /**
+     * Natation (ticket 084-c ; décision PO du 08/12/2026, Q11) : eau chaude (au-delà de 28 °C, ou de 24 °C avec la
+     * combinaison ; seuils de `WaterSweatParameters`). Distinct de [HEAT_STRESS] (air) ; décrit l'estimation de la
+     * perte, donc gardé pour une séance sans prise.
+     */
+    WARM_WATER,
+
+    /**
+     * Plafond par prise (ticket 119, moteur v9 ; natation) : la cible des glucides est ramenée à glucides au plus par arrêt ×
+     * arrêts ÷ durée (étapes `INTAKE_STOPS`, `MAX_CARBS_PER_INTAKE`, `CARBS_INTAKE_CAP_PER_HOUR`). Seulement quand ce
+     * plafond limite vraiment la cible.
+     */
+    CARBS_LIMITED_BY_INTAKE_SIZE,
+
+    /** Même règle pour l'eau conseillée (étapes `MAX_WATER_PER_INTAKE`, `WATER_INTAKE_CAP_PER_HOUR`). */
+    WATER_LIMITED_BY_INTAKE_SIZE,
+
     // --- Contrôle d'un plan de boisson (HydrationPlanChecker, pour le ticket 006) ---
 
     /** Eau prévue au-dessus du plafond conseillé (étape `WATER_CEILING` = min(1 200, 0,8 × perte)). */
@@ -271,7 +320,14 @@ enum class WarningCode {
     ITEMS_NOT_SCHEDULED,
 
     /** Après édition manuelle, une prise de glucides tombe dans les premières ou dernières minutes (RAV-4 CA2). */
-    INTAKE_IN_NO_CARB_WINDOW
+    INTAKE_IN_NO_CARB_WINDOW,
+
+    /**
+     * Grosse prise d'un coup (ticket 119) : une prise dépasse un seuil d'alerte de l'échéancier
+     * (`ScheduleParameters.largeIntakeCarbsGrams` ou `largeIntakeWaterMl`) — intervalle allongé, prises déplacées ou
+     * fusionnées à la main. Repère de la ligne : `IntakeSchedule.largeIntake`.
+     */
+    LARGE_INTAKE
 }
 
 // Les avertissements de bornes (INTENSITY_BELOW_TABLE, INTENSITY_ABOVE_TABLE, DURATION_ABOVE_TABLE) et
@@ -323,6 +379,19 @@ enum class AssumptionCode {
 
     /** Poids saisi utilisé (sudation et déficit toléré). */
     BODY_MASS_USED,
+
+    /**
+     * Natation (ticket 084-b) : température de l'eau non saisie ; perte sudorale de la ligne 18–24 °C, combinaison
+     * sans effet (décision PO du 08/12/2026, Q12).
+     */
+    DEFAULT_WATER_TEMPERATURE,
+
+    /**
+     * Natation (ticket 084-c, note de la revue du 084-b) : poids saisi utilisé pour la perte tolérée et la perte de
+     * poids attendue ; dans l'eau, il n'entre pas dans la perte sudorale (décision PO du 08/12/2026, Q6). Remplace
+     * [BODY_MASS_USED] pour une sudation dans l'eau.
+     */
+    BODY_MASS_USED_IN_WATER,
 
     // --- Composition (ticket 006) ---
 
@@ -379,6 +448,18 @@ enum class InputError {
 
     /** Poids non fini ou hors de la plage acceptée (30–200 kg par défaut). */
     BODY_MASS_OUT_OF_RANGE,
+
+    /** Température de l'eau non finie ou hors de la plage acceptée (0 à 40 °C par défaut ; natation, ticket 084-b). */
+    WATER_TEMPERATURE_OUT_OF_RANGE,
+
+    /** Conditions d'eau fournies pour un sport sans variante d'eau (`Sport.waterVenues` vide ; ticket 084-c, D2). */
+    WATER_CONDITIONS_NOT_ALLOWED,
+
+    /** Sport d'eau sans variante (piscine, eau libre), ou variante que le sport ne propose pas (ticket 084-c, D2). */
+    WATER_VENUE_INVALID,
+
+    /** Ravitaillement déclaré là où il n'est pas possible : piscine, ou sport sans variante d'eau (ticket 084-c, D2). */
+    FEED_SUPPORT_NOT_ALLOWED,
 
     /** Plan de boisson : eau prévue négative ou non finie. */
     PLANNED_WATER_INVALID,

@@ -1,0 +1,5 @@
+[
+  {"id":83000001,"name":"Natation technique","category":"WORKOUT","type":"Swim","start_date_local":"2026-12-10T12:15:00","moving_time":2700,"icu_intensity":70.0,"icu_ftp":250,"joules":500000,"distance":2000.0},
+  {"id":83000002,"name":"Traversée du lac","category":"RACE_B","type":"OpenWaterSwim","start_date_local":"2026-12-12T09:00:00","moving_time":5400,"icu_intensity":82.0,"icu_ftp":250,"joules":900000,"distance":4000.0},
+  {"id":83000003,"name":"Ski de fond","category":"WORKOUT","type":"NordicSki","start_date_local":"2026-12-13T10:00:00","moving_time":3600,"icu_intensity":70.0,"icu_ftp":250}
+]

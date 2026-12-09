@@ -11,13 +11,15 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 /*
- * Corpus figé du calcul de séance, moteur v7 (ticket 109, ADR 013 § 3). Format du fichier `cases.jsonl` : une ligne
- * JSON par cas, voir `app/src/test/resources/golden/engine-v7/README.md`. Le fichier est la **référence** : le test de
+ * Corpus figés du calcul de séance : moteur v7 (ticket 109, ADR 013 § 3) et moteur v8 (ticket 084-c, natation : les
+ * cas v7 recalculés en v8, plus les familles `swim-*`). Format du fichier `cases.jsonl` : une ligne JSON par cas, voir
+ * `app/src/test/resources/golden/engine-v7/README.md` (et `engine-v8/README.md` pour les ajouts). Le fichier est la **référence** : le test de
  * comparaison ne relit que lui (il ne refait jamais la liste des cas), et il n'est jamais régénéré sans décision
  * écrite.
  */
@@ -35,6 +37,18 @@ object GoldenFamilies {
     const val INVALID = "invalid"
     const val RANDOM = "random"
 
+    // Natation (ticket 084-c), corpus v8 seulement.
+    const val SWIM_DURATIONS = "swim-durations"
+    const val SWIM_WATER = "swim-water"
+    const val SWIM_INTENSITY = "swim-intensity"
+    const val SWIM_PROFILES = "swim-profiles"
+    const val SWIM_REFERENCE = "swim-reference"
+    const val SWIM_INVALID = "swim-invalid"
+    const val SWIM_RANDOM = "swim-random"
+
+    // Plafond par prise de la natation (ticket 119), corpus v9 seulement.
+    const val SWIM_INTAKE_CAP = "swim-intake-cap"
+
     /** Paramètres enregistrés de la version [version] du moteur. */
     fun params(version: Int) = "params-v$version"
 
@@ -49,6 +63,20 @@ object GoldenFamilies {
         REFERENCE,
         INVALID
     ) + GoldenParameters.VERSIONS.map(::params) + RANDOM
+
+    /** Familles du corpus v8 : celles du v7, puis la natation (ticket 084-c). */
+    val ALL_V8: List<String> = ALL + listOf(
+        SWIM_DURATIONS,
+        SWIM_WATER,
+        SWIM_INTENSITY,
+        SWIM_PROFILES,
+        SWIM_REFERENCE,
+        SWIM_INVALID,
+        SWIM_RANDOM
+    )
+
+    /** Familles du corpus v9 : celles du v8, puis le plafond par prise (ticket 119). */
+    val ALL_V9: List<String> = ALL_V8 + SWIM_INTAKE_CAP
 }
 
 /**
@@ -82,19 +110,45 @@ data class GoldenCase(
     val request: SessionRequest,
     val storage: GoldenStorage = GoldenStorage.AS_SAVED,
     /** Vrai pour le sous-ensemble dont la composition et l'échéancier sont figés (CA4). */
-    val composition: Boolean = false
+    val composition: Boolean = false,
+    /**
+     * Intervalle choisi sur l'écran Horaires (ticket 119, famille `swim-intake-cap` du corpus v9) : échéancier
+     * supplémentaire à cet intervalle (`plan.chosenInterval`). Absent = seulement l'intervalle du sport.
+     */
+    val scheduleIntervalMinutes: Double? = null
 )
 
 /** Une ligne lue : le cas, et la partie `expected` telle qu'écrite. */
 data class GoldenLine(val case: GoldenCase, val expected: JsonObject)
 
-/** Jeux de paramètres : `DEFAULT` (moteur actuel) et paramètres enregistrés v1 à v7 (copiés de l'historique Git). */
+/**
+ * Jeux de paramètres : `DEFAULT` (moteur actuel), paramètres enregistrés v1 à v7 (copiés de l'historique Git, dossier
+ * `engine-v7`) et v8 (`engine-v8/parameters-v8.json`, produit au ticket 119 sur la base, avant le moteur v9).
+ */
 object GoldenParameters {
     const val DEFAULT = "DEFAULT"
+
+    /**
+     * Versions 1 à 7 : paramètres enregistrés **avant** les règles par sport (ticket 111), une famille `params-vN` chacune
+     * dans le corpus v7 (figé). Ne pas étendre : la liste des familles et des cas v7 en dépend.
+     */
     val VERSIONS: List<Int> = (1..7).toList()
 
+    /**
+     * Paramètres du moteur v8 (ticket 119, D3) : rejeu des cas `DEFAULT` du corpus v8 depuis la v9. Aucune famille
+     * `params-v8` (les corpus v8 et v9 gardent les cas du v8 à l'identique).
+     */
+    const val V8 = "v8"
+
+    /** Toutes les versions dont les paramètres enregistrés sont figés : [VERSIONS] et 8. */
+    val SAVED_VERSIONS: List<Int> = VERSIONS + 8
+
     /** Texte exact du fichier `parameters-vN.json` (c'est ce qu'une séance de la version N porte dans `paramsJson`). */
-    fun rawJson(key: String): String? = if (key == DEFAULT) null else GoldenResources.text("parameters-$key.json")
+    fun rawJson(key: String): String? = when (key) {
+        DEFAULT -> null
+        V8 -> GoldenResources.text("parameters-$key.json", GoldenResources.DIR_V8)
+        else -> GoldenResources.text("parameters-$key.json", GoldenResources.DIR)
+    }
 
     private val cache = mutableMapOf<String, EngineParameters>()
 
@@ -112,15 +166,22 @@ object GoldenParameters {
 
 /** Lecture des ressources du corpus et (dé)codage des lignes. */
 object GoldenResources {
+    /** Corpus v7 (ticket 109) et paramètres enregistrés v1 à v7 (lus par les deux corpus). */
     const val DIR = "golden/engine-v7"
+
+    /** Corpus v8 (ticket 084-c). */
+    const val DIR_V8 = "golden/engine-v8"
+
+    /** Corpus v9 (ticket 119). */
+    const val DIR_V9 = "golden/engine-v9"
     const val CASES = "cases.jsonl"
 
     /** JSON des lignes : compact, nombres écrits par `Double.toString` (aller-retour exact). */
     val json: Json = Json { encodeDefaults = true }
 
-    fun text(name: String): String {
-        val stream = GoldenResources::class.java.classLoader!!.getResourceAsStream("$DIR/$name")
-            ?: error("ressource introuvable : $DIR/$name")
+    fun text(name: String, dir: String = DIR): String {
+        val stream = GoldenResources::class.java.classLoader!!.getResourceAsStream("$dir/$name")
+            ?: error("ressource introuvable : $dir/$name")
         return stream.use { it.readBytes().toString(Charsets.UTF_8) }
     }
 
@@ -136,6 +197,7 @@ object GoldenResources {
         put("parameters", case.parameters)
         if (case.storage != GoldenStorage.AS_SAVED) put("storage", case.storage.name)
         if (case.composition) put("composition", true)
+        case.scheduleIntervalMinutes?.let { put("scheduleIntervalMinutes", it) }
         put(
             "request",
             json.parseToJsonElement(PersistenceJson.encodeToString(SessionRequest.serializer(), case.request))
@@ -153,14 +215,14 @@ object GoldenResources {
             parameters = text("parameters"),
             request = PersistenceJson.decodeFromString(SessionRequest.serializer(), o.getValue("request").toString()),
             storage = o["storage"]?.let { GoldenStorage.valueOf(it.jsonPrimitive.content) } ?: GoldenStorage.AS_SAVED,
-            composition = o["composition"]?.jsonPrimitive?.boolean ?: false
+            composition = o["composition"]?.jsonPrimitive?.boolean ?: false,
+            scheduleIntervalMinutes = o["scheduleIntervalMinutes"]?.jsonPrimitive?.double
         )
         return GoldenLine(case, o.getValue("expected").jsonObject)
     }
 
     /** Lignes de `cases.jsonl` (sans les lignes vides de fin). */
-    fun lines(text: String = text(CASES)): List<String> =
-        text.replace("\r\n", "\n").split('\n').filter { it.isNotBlank() }
+    fun lines(text: String): List<String> = text.replace("\r\n", "\n").split('\n').filter { it.isNotBlank() }
 
     /** La partie `request` d'une ligne telle qu'écrite (pour vérifier que le format d'enregistrement ne bouge pas). */
     fun rawRequest(line: String): JsonElement = json.parseToJsonElement(line).jsonObject["request"] ?: JsonNull

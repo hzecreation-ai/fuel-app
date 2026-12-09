@@ -1,11 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Icône de notification monochrome provisoire (goutte). -->
+<!--
+    Icône de notification (blanche, règle Android) : silhouette de l'icône de l'appli, la fleur percée de l'anneau et
+    son cœur (ticket 114, mêmes tracés que ic_launcher_monochrome), rayon 10 dp sur 24 (marge de 2 dp).
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M12,2C12,2 5,10.2 5,14.5C5,18.6 8.1,22 12,22C15.9,22 19,18.6 19,14.5C19,10.2 12,2 12,2Z" />
+    <group
+        android:translateX="12"
+        android:translateY="12"
+        android:scaleX="0.2"
+        android:scaleY="0.2">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M42.87,-14.52A18.33,18.33 0,0 1,42.87 14.52A6,6 0,0 0,40.58 20.05A18.33,18.33 0,0 1,20.05 40.58A6,6 0,0 0,14.52 42.87A18.33,18.33 0,0 1,-14.52 42.87A6,6 0,0 0,-20.05 40.58A18.33,18.33 0,0 1,-40.58 20.05A6,6 0,0 0,-42.87 14.52A18.33,18.33 0,0 1,-42.87 -14.52A6,6 0,0 0,-40.58 -20.05A18.33,18.33 0,0 1,-20.05 -40.58A6,6 0,0 0,-14.52 -42.87A18.33,18.33 0,0 1,14.52 -42.87A6,6 0,0 0,20.05 -40.58A18.33,18.33 0,0 1,40.58 -20.05A6,6 0,0 0,42.87 -14.52ZM21.11,0A21.11,21.11 0,1 0,-21.11 0A21.11,21.11 0,1 0,21.11 0Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M11.11,0A11.11,11.11 0,1 0,-11.11 0A11.11,11.11 0,1 0,11.11 0Z" />
+    </group>
 </vector>

@@ -5,9 +5,12 @@ import app.fuel.data.model.PersistenceJson
 import app.fuel.domain.SessionCalculator
 import app.fuel.domain.SessionOutcome
 import app.fuel.domain.SessionRequest
+import app.fuel.domain.toInput
 import app.fuel.engine.InputError
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
+import app.fuel.engine.session.CarbMethod
+import app.fuel.engine.session.SessionEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -69,7 +72,8 @@ class SportCatalogQaTest {
         for (mode in IntensityMode.entries) {
             for (sport in Sport.entries) {
                 val expected = sport == Sport.CYCLING && mode in SessionRequest.POWER_MODES
-                assertEquals("$sport $mode", expected, request(sport, mode).usesPower)
+                val method = SessionEngine().carbMethod(request(sport, mode).toInput())
+                assertEquals("$sport $mode", expected, method == CarbMethod.POWER)
             }
         }
     }

@@ -5,9 +5,16 @@ import app.fuel.engine.AssumptionCode
 import app.fuel.engine.CalcStep
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.InputError
+import app.fuel.engine.ScheduleParameters
+import app.fuel.engine.Sport
+import app.fuel.engine.SportRules
 import app.fuel.engine.StepId
 import app.fuel.engine.StepUnit
 import app.fuel.engine.WarningCode
+import app.fuel.engine.session.AdviceWarning
+import app.fuel.engine.session.AfterAdvice
+import app.fuel.engine.session.BeforeAdvice
+import app.fuel.engine.session.CarbSnackAdvice
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -34,10 +41,29 @@ class EngineStringsTest {
 
     @Test
     fun `every step, warning, assumption and error has a complete French text`() {
-        checkTexts("StepId", StepId.entries.map { it.name to resources.getString(it.labelRes()) })
+        // Ticket 119 : « Arrêts possibles » cite l'intervalle et la fenêtre des arrêts (`StepId.label`).
+        checkTexts("StepId", StepId.entries.map { it.name to it.label(resources) })
         checkTexts("WarningCode", WarningCode.entries.map { it.name to it.text(resources) })
         checkTexts("AssumptionCode", AssumptionCode.entries.map { it.name to it.text(resources) })
         checkTexts("InputError", InputError.entries.map { it.name to it.text(resources) })
+    }
+
+    /** Ticket 084-c : conseils avant / après de la natation, chiffres lus dans le résultat et les règles du sport. */
+    @Test
+    fun `advice texts are complete and read their numbers from the engine`() {
+        val rules = SportRules.defaultFor(Sport.SWIMMING)
+        val snack = CarbSnackAdvice(30.0, 60.0, 60.0)
+        checkTexts("BeforeAdvice", BeforeAdvice.entries.map { it.name to it.text(resources, snack) })
+        checkTexts("AfterAdvice", AfterAdvice.entries.map { it.name to it.text(resources) })
+        checkTexts("AdviceWarning", AdviceWarning.entries.map { it.name to it.text(resources, rules) })
+        assertEquals(
+            "Avant : une collation de 30 à 60 g de glucides dans les 60 min avant.",
+            BeforeAdvice.CARB_SNACK.text(resources, snack)
+        )
+        assertEquals(
+            "Au-delà de 2 h sans ravitaillement, prévois un accompagnateur.",
+            AdviceWarning.ESCORT_WITHOUT_FEED_SUPPORT.text(resources, rules)
+        )
     }
 
     @Test
@@ -51,12 +77,34 @@ class EngineStringsTest {
             InputError.FTP_OUT_OF_RANGE.text(resources)
         )
         assertTrue(InputError.TEMPERATURE_OUT_OF_RANGE.text(resources).contains("-20 et 50\u00A0°C"))
+        // Ticket 084-b : bornes et perte par défaut de la table de l'eau.
+        assertTrue(InputError.WATER_TEMPERATURE_OUT_OF_RANGE.text(resources).contains("0 et 40\u00A0°C"))
+        assertTrue(AssumptionCode.DEFAULT_WATER_TEMPERATURE.text(resources).contains("300\u00A0mL/h"))
         assertTrue(InputError.TOO_MANY_INTAKES.text(resources).contains("600"))
         // Un paramètre modifié est affiché tel quel.
         val custom = EngineParameters(
             perceivedEffort = EngineParameters.DEFAULT.perceivedEffort.copy(defaultEffortSpeedKmPerHour = 7.5)
         )
         assertTrue(AssumptionCode.DEFAULT_EFFORT_SPEED.text(resources, custom).contains("7,5\u00A0km-effort"))
+    }
+
+    /**
+     * Ticket 112 : les erreurs de l'échéancier citent les bornes des réglages **effectifs** passés par l'écran des
+     * horaires (`ScheduleUiState.scheduleParameters`) ; sans eux, les règles communes (5–120 min, 600 prises).
+     */
+    @Test
+    fun `schedule error texts quote the effective schedule parameters`() {
+        val effective = ScheduleParameters(
+            minIntervalMinutes = 7.5,
+            maxIntervalMinutes = 60.0,
+            maxIntakes = 42,
+            hydrationRhythmChoicesMinutes = listOf(10.0, 30.0)
+        )
+        assertEquals(listOf("5", "120"), InputError.INTERVAL_OUT_OF_RANGE.formatArgs())
+        assertEquals(listOf("7,5", "60"), InputError.INTERVAL_OUT_OF_RANGE.formatArgs(schedule = effective))
+        assertEquals(listOf("42"), InputError.TOO_MANY_INTAKES.formatArgs(schedule = effective))
+        assertEquals(listOf("10, 30"), InputError.HYDRATION_RHYTHM_OUT_OF_RANGE.formatArgs(schedule = effective))
+        assertTrue(InputError.TOO_MANY_INTAKES.text(resources, EngineParameters.DEFAULT, effective).contains("42"))
     }
 
     /** Textes de méthode : valeurs citées en clair, à garder égales aux paramètres du moteur (R12). */

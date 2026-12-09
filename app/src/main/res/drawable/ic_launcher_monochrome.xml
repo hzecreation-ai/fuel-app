@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Icône monochrome (icônes thématiques d'Android 13+, ticket 114) : même silhouette que ic_launcher_foreground
+    (fleur percée de l'anneau, cœur plein). Android n'en lit que l'opacité et la teinte lui-même.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:translateX="54"
+        android:translateY="54"
+        android:scaleX="0.50625"
+        android:scaleY="0.50625">
+        <path
+            android:fillColor="@android:color/white"
+            android:fillType="evenOdd"
+            android:pathData="M42.87,-14.52A18.33,18.33 0,0 1,42.87 14.52A6,6 0,0 0,40.58 20.05A18.33,18.33 0,0 1,20.05 40.58A6,6 0,0 0,14.52 42.87A18.33,18.33 0,0 1,-14.52 42.87A6,6 0,0 0,-20.05 40.58A18.33,18.33 0,0 1,-40.58 20.05A6,6 0,0 0,-42.87 14.52A18.33,18.33 0,0 1,-42.87 -14.52A6,6 0,0 0,-40.58 -20.05A18.33,18.33 0,0 1,-20.05 -40.58A6,6 0,0 0,-14.52 -42.87A18.33,18.33 0,0 1,14.52 -42.87A6,6 0,0 0,20.05 -40.58A18.33,18.33 0,0 1,40.58 -20.05A6,6 0,0 0,42.87 -14.52ZM21.11,0A21.11,21.11 0,1 0,-21.11 0A21.11,21.11 0,1 0,21.11 0Z" />
+        <path
+            android:fillColor="@android:color/white"
+            android:pathData="M11.11,0A11.11,11.11 0,1 0,-11.11 0A11.11,11.11 0,1 0,11.11 0Z" />
+    </group>
+</vector>

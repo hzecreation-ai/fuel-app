@@ -269,7 +269,7 @@ class UpcomingWorkoutsTest {
             assertEquals(savedId, byId.getValue("92000001").savedSessionId)
             assertNull(byId.getValue("92000003").savedSessionId)
             assertFalse(byId.getValue("92000003").needsInput)
-            // Course sans durée, natation : calcul direct impossible (CA3c).
+            // Course sans durée, natation sans intensité : calcul direct impossible (CA3c).
             assertTrue(byId.getValue("92000002").needsInput)
             assertTrue(byId.getValue("92000004").needsInput)
             assertEquals(1, intervals.requests.size)

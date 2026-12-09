@@ -51,13 +51,16 @@ private val TICK_THIN = FuelDimens.gridUnit * 0.25f
  * Frise de la séance en cours (ticket 068) : onde citron = temps écoulé, piste plate = reste, une perle par prise.
  * L'onde est **fixe** (§1.7, ENF-8) : aucune animation, elle n'avance qu'avec [state] (au plus un pas de
  * [WavyTimelineModel.STEPS] à la fois) ; grisée en pause. Faite et sautée se distinguent sans la couleur (coche /
- * trait). Décrite par une phrase (« 3 prises faites sur 6, prochaine à 1:20 »), sans lecture détaillée.
+ * trait). Décrite par une phrase (« 3 prises faites sur 6, prochaine à 1:20 »), sans lecture détaillée ;
+ * [description] la remplace pour une séance sans suivi des prises (natation : « 4 arrêts, prochain à 09:34 »,
+ * BUG-207).
  */
 @Composable
-fun WavyTimeline(state: TimelineState, paused: Boolean, modifier: Modifier = Modifier) {
+fun WavyTimeline(state: TimelineState, paused: Boolean, modifier: Modifier = Modifier, description: String? = null) {
     val palette = LocalFuelPalette.current
     val doneText = pluralStringResource(R.plurals.live_timeline_done, state.done, state.done, state.total)
-    val description = when {
+    val spoken = when {
+        description != null -> description
         state.total == 0 -> stringResource(R.string.live_timeline_empty)
         state.nextOffsetSec == null -> doneText
         else -> stringResource(R.string.live_timeline_next, doneText, WavyTimelineModel.formatNext(state.nextOffsetSec))
@@ -69,7 +72,7 @@ fun WavyTimeline(state: TimelineState, paused: Boolean, modifier: Modifier = Mod
             .height(TIMELINE_HEIGHT)
             // Couche de dessin propre : un redessin du reste de l'écran (chrono, chaque seconde) ne refait pas la frise.
             .graphicsLayer()
-            .clearAndSetSemantics { contentDescription = description }
+            .clearAndSetSemantics { contentDescription = spoken }
     ) {
         val inset = PEARL_CURRENT.toPx() / 2
         val start = inset
@@ -136,6 +139,9 @@ private fun DrawScope.drawPearl(pearl: Pearl, center: Offset, palette: FuelPalet
 
         PearlKind.CURRENT -> drawCircle(palette.tertiary, radius, center)
 
+        // Heure passée d'un arrêt sans suivi (natation) : gris plein, sans coche ni trait (BUG-207).
+        PearlKind.PASSED -> drawCircle(palette.onSurfaceVariant, radius, center)
+
         PearlKind.UPCOMING -> {
             drawCircle(palette.background, radius, center)
             drawCircle(palette.tertiary, radius - line / 2, center, style = ring)
@@ -150,10 +156,11 @@ private fun DrawScope.drawPearl(pearl: Pearl, center: Offset, palette: FuelPalet
  */
 private fun DrawScope.drawTick(pearl: Pearl, center: Offset, palette: FuelPalette) {
     val width = (if (pearl.kind == PearlKind.UPCOMING) TICK_THIN else TICK_WIDTH).toPx()
-    val height = (if (pearl.kind == PearlKind.SKIPPED) TICK_SHORT else TICK_TALL).toPx()
+    val short = pearl.kind == PearlKind.SKIPPED || pearl.kind == PearlKind.PASSED
+    val height = (if (short) TICK_SHORT else TICK_TALL).toPx()
     val color = when (pearl.kind) {
         PearlKind.DONE -> palette.primary
-        PearlKind.SKIPPED -> palette.onSurfaceVariant
+        PearlKind.SKIPPED, PearlKind.PASSED -> palette.onSurfaceVariant
         PearlKind.UPCOMING -> palette.tertiary
         PearlKind.CURRENT -> return drawPearl(pearl, center, palette)
     }

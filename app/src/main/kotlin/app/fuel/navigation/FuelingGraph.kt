@@ -61,11 +61,16 @@ internal fun NavGraphBuilder.fuelingGraph(navController: NavHostController, star
             }
         )
         // Ticket 015 : « Démarrer la séance » lance les rappels puis ouvre la séance en cours.
-        val start = rememberStartSession(startSession)
+        // Ticket 084-g (CA5) : pas de demande de notifications pour un sport sans rappel pendant l'effort.
+        val start = rememberStartSession(
+            startSession,
+            remindersDuringEffort = { viewModel.state.value.session?.sport?.remindersDuringEffort != false }
+        )
         ScheduleRoute(
             viewModel,
             onExit = { navController.popBackStack() },
             onStart = { start(sessionId) },
+            onCompanionCard = { navController.navigate(Routes.CompanionCard(sessionId)) },
             // BUG-138 : croix « Fermer » ⇒ racine de l'onglet d'origine, pile du parcours vidée.
             onClose = { navController.closeFlow(entry) }
         )

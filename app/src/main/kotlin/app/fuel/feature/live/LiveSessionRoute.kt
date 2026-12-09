@@ -25,6 +25,8 @@ fun LiveSessionRoute(
     onStart: () -> Unit = {},
     // BUG-155 : « Annuler la séance » confirmé : la séance redevient prévue, retour à l'accueil.
     onCancelled: () -> Unit = onBack,
+    // Ticket 084-g : carte accompagnateur (menu « ⋮ » d'une séance sans rappel).
+    onCompanionCard: () -> Unit = {},
     clock: () -> Long
 ) {
     // Fond noir : icônes claires dans la barre d'état, rétablies en quittant l'écran.
@@ -60,7 +62,8 @@ fun LiveSessionRoute(
             onCheckReminders = onCheckReminders,
             onBack = onBack,
             onStart = onStart,
-            onCancel = { viewModel.cancel(onCancelled) }
+            onCancel = { viewModel.cancel(onCancelled) },
+            onCompanionCard = onCompanionCard
         )
     )
 }

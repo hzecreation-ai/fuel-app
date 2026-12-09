@@ -25,13 +25,13 @@
     <string name="method_perceived_title">Course, trail et vélo sans capteur</string>
     <string name="method_perceived_table">Sans mesure de puissance, la cible est lue dans un tableau durée × intensité construit à partir des recommandations publiées. Tu donnes l\'intensité en effort perçu (de 1 à 10) ou en niveau : très facile, facile, tempo, seuil ou course. Plus l\'effort est facile, plus ton corps utilise ses graisses, et moins il lui faut de glucides.</string>
     <!-- %1$s = durée sans prise (min) ; %2$s = g/h pour 2 h en tempo ; %3$s = g/h pour 4 h au niveau course ; %4$s = plafond. -->
-    <string name="method_perceived_examples" formatted="true">Repères : jusqu\'à %1$s min d\'effort, aucun glucide n\'est demandé ; 2 h en tempo donnent %2$s g/h ; 4 h au niveau course, %3$s g/h. Le plafond est de %4$s g/h.</string>
+    <string name="method_perceived_examples" formatted="true">Repères : jusqu\'à %1$s min d\'effort, aucun glucide n\'est demandé ; 2 h en tempo donnent %2$s g/h ; 4 h au niveau course, %3$s g/h. Le plafond est de %4$s g/h (la natation a le sien : voir la section « Natation »).</string>
     <!-- %1$s = mètres de D+ par km-effort ; %2$s = vitesse par défaut en km-effort/h. -->
     <string name="method_perceived_trail" formatted="true">En trail, si tu ne connais pas ta durée, elle est estimée en kilomètres-effort : la distance, plus 1 km pour chaque %1$s m de dénivelé positif, à %2$s km-effort/h par défaut. Une durée que tu saisis passe toujours avant.</string>
 
     <string name="method_hydration_title">Eau et sodium</string>
     <!-- %1$s / %2$s / %3$s = sueur des profils léger, moyen, fort ; %4$s = °C ; %5$s = humidité. -->
-    <string name="method_hydration_sweat" formatted="true">L\'appli estime d\'abord ta perte de sueur : %1$s, %2$s ou %3$s mL/h selon ton profil (léger, moyen ou fort), à %4$s °C et %5$s %% d\'humidité. Elle l\'ajuste ensuite selon la température, l\'humidité, l\'intensité et ton poids si tu l\'as renseigné.</string>
+    <string name="method_hydration_sweat" formatted="true">À terre, l\'appli estime d\'abord ta perte de sueur : %1$s, %2$s ou %3$s mL/h selon ton profil (léger, moyen ou fort), à %4$s °C et %5$s %% d\'humidité. Elle l\'ajuste ensuite selon la température, l\'humidité, l\'intensité et ton poids si tu l\'as renseigné.</string>
     <!-- %1$s = perte de poids tolérée (%) ; %2$s = part maximale de la sueur (%) ; %3$s / %4$s = eau min et max (mL/h). -->
     <string name="method_hydration_water" formatted="true">L\'eau conseillée vise à limiter la perte de poids à %1$s %% sur la séance, sans jamais dépasser %2$s %% de la sueur estimée : boire plus que ce que tu perds en sueur peut provoquer une hyponatrémie (sodium du sang trop bas), un trouble grave. Elle reste entre %3$s et %4$s mL/h, et la limite liée à ta sueur passe avant ce minimum.</string>
     <!-- %1$s = sodium moyen de la sueur (mg/L) ; %2$s / %3$s = sodium min et max (mg/h). -->
@@ -57,7 +57,7 @@
     <!-- %1$s = intervalle (min) ; %2$s = minutes sans glucides au départ ; %3$s = minutes sans glucides à la fin. -->
     <string name="method_schedule_solids" formatted="true">Les produits solides et les pastilles sont répartis toutes les %1$s min (réglable), sans glucides dans les %2$s premières ni les %3$s dernières minutes.</string>
     <!-- %1$s = rythme par défaut (min) ; %2$s = rythmes au choix (« 10, 15 ou 20 »). -->
-    <string name="method_schedule_drinks" formatted="true">Les boissons se boivent en continu : quelques gorgées toutes les %1$s min (%2$s min au choix), avec un repère quand un bidon ou une flasque doit être fini. La soif reste ton guide.</string>
+    <string name="method_schedule_drinks" formatted="true">À terre, les boissons se boivent en continu : quelques gorgées toutes les %1$s min (%2$s min au choix), avec un repère quand un bidon ou une flasque doit être fini. La soif reste ton guide.</string>
     <!-- Liaison entre les deux derniers rythmes : « 10, 15 ou 20 ». -->
     <string name="method_list_or">ou</string>
 

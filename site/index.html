@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kerozen — ton ravito d’endurance, calculé et rappelé</title>
+<meta name="description" content="Appli Android gratuite, sans pub, sans compte : glucides, eau et sodium par heure, ravito avec tes produits, rappels pendant l’effort. Vélo, course, trail.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0A0C0F">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:site_name" content="Kerozen">
+<meta property="og:title" content="Kerozen — ton ravito d’endurance, calculé et rappelé">
+<meta property="og:description" content="Appli Android gratuite, sans pub, sans compte : glucides, eau et sodium par heure, ravito avec tes produits, rappels pendant l’effort. Vélo, course, trail.">
+<!-- À COMPLÉTER quand l'adresse du site sera connue : <link rel="canonical">, <meta property="og:url"> et <meta property="og:image"> (image de partage 1200 × 630 tirée de la bannière, à produire). -->
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/icone-180.png">
+<link rel="preload" href="fonts/google-sans-flex-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/site.css?v=1">
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="mark" viewBox="-50 -50 100 100"><path fill="#C8F03C" d="M42.87 -14.52A18.33 18.33 0 0 1 42.87 14.52A6 6 0 0 0 40.58 20.05A18.33 18.33 0 0 1 20.05 40.58A6 6 0 0 0 14.52 42.87A18.33 18.33 0 0 1 -14.52 42.87A6 6 0 0 0 -20.05 40.58A18.33 18.33 0 0 1 -40.58 20.05A6 6 0 0 0 -42.87 14.52A18.33 18.33 0 0 1 -42.87 -14.52A6 6 0 0 0 -40.58 -20.05A18.33 18.33 0 0 1 -20.05 -40.58A6 6 0 0 0 -14.52 -42.87A18.33 18.33 0 0 1 14.52 -42.87A6 6 0 0 0 20.05 -40.58A18.33 18.33 0 0 1 40.58 -20.05A6 6 0 0 0 42.87 -14.52Z"/><circle r="21.11" fill="#0A0C0F"/><circle r="11.11" fill="#FFB870"/></symbol>
+  <symbol id="s-fleur" viewBox="-50 -50 100 100"><path fill="currentColor" d="M42.87 -14.52A18.33 18.33 0 0 1 42.87 14.52A6 6 0 0 0 40.58 20.05A18.33 18.33 0 0 1 20.05 40.58A6 6 0 0 0 14.52 42.87A18.33 18.33 0 0 1 -14.52 42.87A6 6 0 0 0 -20.05 40.58A18.33 18.33 0 0 1 -40.58 20.05A6 6 0 0 0 -42.87 14.52A18.33 18.33 0 0 1 -42.87 -14.52A6 6 0 0 0 -40.58 -20.05A18.33 18.33 0 0 1 -20.05 -40.58A6 6 0 0 0 -14.52 -42.87A18.33 18.33 0 0 1 14.52 -42.87A6 6 0 0 0 20.05 -40.58A18.33 18.33 0 0 1 40.58 -20.05A6 6 0 0 0 42.87 -14.52Z"/></symbol>
+  <symbol id="s-arche" viewBox="-50 -50 100 100"><path fill="currentColor" d="M-36 50A14 14 0 0 1 -50 36V0A50 50 0 0 1 50 0V36A14 14 0 0 1 36 50Z"/></symbol>
+  <symbol id="s-gemme" viewBox="-50 -56 100 112"><path fill="currentColor" d="M-18.43 -43.98Q0 -56 18.43 -43.98L35.95 -32.56Q46 -26 46.48 -14.01L47.52 12.01Q48 24 37.82 30.36L11.87 46.58Q0 54 -11.87 46.58L-37.82 30.36Q-48 24 -47.52 12.01L-46.48 -14.01Q-46 -26 -35.95 -32.56Z"/></symbol>
+  <symbol id="i-bike" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9.5h6l3.5 7M9 9.5l3.2 7 2.8-7M8 6.5h2.6M15 9.5l-.9-3h2.4"/></g></symbol>
+  <symbol id="i-run" viewBox="0 0 24 24"><circle cx="14.5" cy="4.5" r="2" fill="currentColor"/><path d="M13 8.5 10.5 14l3.5 2.5-1 4.5M10.5 14 8 17l-3.5.5M13 8.5l3.5 3 3-1M13 8.5 9 9l-1.5 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-trail" viewBox="0 0 24 24"><path d="M2.5 19.5 9 8l4.2 7 2.3-3.5 6 8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chevd" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/></g></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-calin" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M12 12.5v5M9.8 15.3l2.2 2.2 2.2-2.2"/></g></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18h3"/></g></symbol>
+  <symbol id="i-nouser" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.2" r="3.2"/><path d="M5.5 19.5a6.5 6.5 0 0 1 13 0M4 4l16 16"/></g></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M8 20V5M4.5 8.5 8 5l3.5 3.5M16 4v15M12.5 15.5 16 19l3.5-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-offline" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 9.5a12 12 0 0 1 17 0M6.8 13a7.4 7.4 0 0 1 10.4 0M4 3.5l16 17"/></g><circle cx="12" cy="17" r="1.4" fill="currentColor"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></g></symbol>
+  <symbol id="i-timer" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2M9.5 3h5"/></g></symbol>
+  <symbol id="i-yesno" viewBox="0 0 24 24"><path d="M2.5 12.5 6 16l6-7.5M15.5 9l5.5 6M21 9l-5.5 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-watch" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="6.5" width="10" height="11" rx="3"/><path d="M9.2 6.5 9.8 3h4.4l.6 3.5M9.2 17.5l.6 3.5h4.4l.6-3.5M12 10v2.2l1.4 1"/></g></symbol>
+</svg>
+
+<a class="skip" href="#contenu">Aller au contenu</a>
+
+<!-- 0. Barre du haut -->
+<header class="barre">
+  <div class="wrap barre__in">
+    <a class="marque" href="#top" aria-label="Kerozen, retour à l’accueil"><svg aria-hidden="true"><use href="#mark"/></svg><span aria-hidden="true">Kerozen</span></a>
+    <nav class="nav" aria-label="Sections de la page">
+      <a href="#preparer">Comment ça marche</a>
+      <a href="#effort">Pendant l’effort</a>
+      <a href="#donnees">Tes données</a>
+      <a href="#questions">Questions</a>
+    </nav>
+    <div class="barre__cta">
+      <span class="btn btn--bientot gp-soon"><span>Bientôt<span class="court-sr"> sur Google Play</span></span></span>
+      <a class="btn btn--tonal gp-live" href="/google-play"><span>Télécharger<span class="d-sr"> sur Google Play</span></span></a>
+    </div>
+  </div>
+</header>
+
+<main id="contenu">
+
+  <!-- 1. Héros -->
+  <section class="hero" aria-labelledby="titre-principal">
+    <div class="wrap hero__grille">
+      <div class="hero__texte">
+        <ul class="puces" aria-label="Sports">
+          <li class="puce"><svg aria-hidden="true"><use href="#i-bike"/></svg>Vélo</li>
+          <li class="puce"><svg aria-hidden="true"><use href="#i-run"/></svg>Course à pied</li>
+          <li class="puce"><svg aria-hidden="true"><use href="#i-trail"/></svg>Trail</li>
+        </ul>
+        <h1 id="titre-principal"><span class="ac-l">Ton ravito d’endurance,</span> calculé et rappelé.</h1>
+        <p class="chapeau">Kerozen calcule tes besoins en glucides, en eau et en sodium, compose ton ravito avec tes produits, puis te rappelle chaque prise pendant l’effort.</p>
+        <div class="hero__cta">
+          <span class="btn btn--bientot gp-soon">Bientôt sur Google Play</span>
+          <a class="btn btn--primaire gp-live" href="/google-play"><svg aria-hidden="true"><use href="#i-dl"/></svg><span>Télécharger sur Google Play</span></a>
+        </div>
+        <ul class="rassure">
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg>Gratuit</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg>Sans pub</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg>Sans compte</li>
+        </ul>
+        <p class="hero__android petit">Pour Android 9 et plus récent.</p>
+      </div>
+      <div class="hero__visuel">
+        <svg class="deco deco--fleur" aria-hidden="true"><use href="#s-fleur"/></svg>
+        <svg class="deco deco--gemme" aria-hidden="true"><use href="#s-gemme"/></svg>
+        <picture class="capture">
+          <source type="image/webp" srcset="img/capture-1-480.webp 480w, img/capture-1-720.webp 720w, img/capture-1-960.webp 960w" sizes="(min-width: 1024px) 340px, 270px">
+          <img src="img/capture-1-480.png" width="480" height="944" fetchpriority="high" decoding="async" alt="Écran d’accueil de Kerozen : demain à 08:30, tu roules 2&nbsp;h&nbsp;30. Besoins par heure : 50&nbsp;g de glucides, 300&nbsp;mL d’eau, 255&nbsp;mg de sodium. Bouton Démarrer.">
+        </picture>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Trois repères, trois formes -->
+  <section class="wrap" aria-labelledby="t-reperes">
+    <h2 id="t-reperes"><span class="ac-l ac-lg-inline">Trois repères,</span> trois formes.</h2>
+    <p class="lead">Glucides, eau, sodium&nbsp;: Kerozen te donne un chiffre par heure pour chacun. Dans l’appli, chaque nutriment a sa forme, pour le reconnaître d’un coup d’œil.</p>
+    <ul class="nutriments">
+      <li>
+        <div class="forme forme--fleur" aria-hidden="true"><svg><use href="#s-fleur"/></svg><span>g/h</span></div>
+        <div><h3>Glucides</h3><p>Une cible en grammes par heure, selon ton sport, la durée et l’intensité.</p></div>
+      </li>
+      <li>
+        <div class="forme forme--tonal" aria-hidden="true"><svg><use href="#s-arche"/></svg><span>mL/h</span></div>
+        <div><h3>Eau</h3><p>Des millilitres par heure, ajustés à la chaleur du jour et à ta transpiration.</p></div>
+      </li>
+      <li>
+        <div class="forme forme--tonal" aria-hidden="true"><svg><use href="#s-gemme"/></svg><span>mg/h</span></div>
+        <div><h3>Sodium</h3><p>Des milligrammes par heure, selon ta transpiration et la météo.</p></div>
+      </li>
+    </ul>
+  </section>
+
+  <!-- 3. Avant : prépare ta sortie au calme -->
+  <section class="wrap" id="preparer" aria-labelledby="t-avant">
+    <p class="etiquette">Avant</p>
+    <h2 id="t-avant"><span class="ac-l ac-lg-inline">Prépare ta sortie</span> au calme.</h2>
+    <p class="lead">Trois étapes, la veille ou le matin même.</p>
+    <ol class="etapes">
+      <li class="etape">
+        <span class="etape__num">01</span>
+        <h3>Ce qu’il te faut, <br>heure par heure.</h3>
+        <p>Indique ton sport, la durée et l’intensité. La météo du jour peut être récupérée automatiquement, ou saisie à la main. Kerozen estime tes besoins par heure et pour toute la sortie.</p>
+        <picture class="capture">
+          <source type="image/webp" srcset="img/capture-2-480.webp 480w, img/capture-2-720.webp 720w, img/capture-2-960.webp 960w" sizes="(min-width: 1024px) 300px, 250px">
+          <img src="img/capture-2-480.png" width="480" height="944" loading="lazy" decoding="async" alt="Écran Résultat pour une sortie vélo de 2&nbsp;h&nbsp;30 : 125&nbsp;g de glucides, 750&nbsp;mL d’eau et 638&nbsp;mg de sodium au total.">
+        </picture>
+      </li>
+      <li class="etape">
+        <span class="etape__num">02</span>
+        <h3>Ton ravito, <br>avec tes produits.</h3>
+        <p>Compose ton plan avec tes gels, barres, boissons et pastilles, ou laisse l’appli en proposer un à partir de tes favoris et de ton stock. Des jauges montrent si tu es dans la cible, en dessous ou <span class="insecable">au-dessus</span>.</p>
+        <picture class="capture">
+          <source type="image/webp" srcset="img/capture-3-480.webp 480w, img/capture-3-720.webp 720w, img/capture-3-960.webp 960w" sizes="(min-width: 1024px) 300px, 250px">
+          <img src="img/capture-3-480.png" width="480" height="944" loading="lazy" decoding="async" alt="Écran Composer le ravito : trois jauges dans la cible, et un plan fait d’une barre, d’une boisson et de pastilles de sel.">
+        </picture>
+      </li>
+      <li class="etape">
+        <span class="etape__num">03</span>
+        <h3>Chaque prise <br>à la bonne heure.</h3>
+        <p>Les prises sont réparties dans le temps, sur une frise que tu peux ajuster. Tu sais quoi prendre, et à quelle heure.</p>
+        <picture class="capture">
+          <source type="image/webp" srcset="img/capture-4-480.webp 480w, img/capture-4-720.webp 720w, img/capture-4-960.webp 960w" sizes="(min-width: 1024px) 300px, 250px">
+          <img src="img/capture-4-480.png" width="480" height="944" loading="lazy" decoding="async" alt="Écran Horaires des prises : les prises placées sur une frise du temps, et le détail de la prise prévue à 40 minutes.">
+        </picture>
+      </li>
+    </ol>
+  </section>
+
+  <!-- 4. Pendant : un coup d'œil, même en plein effort -->
+  <section class="bloc-noir" id="effort" aria-labelledby="t-pendant">
+    <div class="wrap pendant">
+      <svg class="pendant__onde" viewBox="-16 -18 632 36" aria-hidden="true">
+        <path d="M0 0q11 -12 22 0t22 0t22 0t22 0t22 0t22 0t22 0t22 0t22 0t22 0t22 0t22 0t22 0t22 0t22 0t22 0" fill="none" stroke="#C8F03C" stroke-width="6" stroke-linecap="round"/>
+        <line x1="352" y1="0" x2="600" y2="0" stroke="#2A3037" stroke-width="6" stroke-linecap="round"/>
+        <circle cx="88" cy="0" r="11" fill="#C8F03C"/>
+        <circle cx="198" cy="0" r="11" fill="#C8F03C"/>
+        <circle cx="308" cy="0" r="11" fill="#C8F03C"/>
+        <circle cx="352" cy="0" r="15" fill="#FFB870"/>
+        <circle cx="462" cy="0" r="11" fill="none" stroke="#FFB870" stroke-width="5"/>
+        <circle cx="572" cy="0" r="11" fill="none" stroke="#FFB870" stroke-width="5"/>
+      </svg>
+      <div class="pendant__tete">
+        <p class="etiquette">Pendant</p>
+        <h2 id="t-pendant"><span class="ac-l">Un coup d’œil,</span> même en plein effort.</h2>
+        <p class="lead">Démarre la séance et pars&nbsp;: Kerozen te rappelle chaque prise.</p>
+      </div>
+      <picture class="capture">
+        <source type="image/webp" srcset="img/capture-5-480.webp 480w, img/capture-5-720.webp 720w, img/capture-5-960.webp 960w" sizes="(min-width: 1024px) 316px, 250px">
+        <img src="img/capture-5-480.png" width="480" height="944" loading="lazy" decoding="async" alt="Écran de la séance en cours, sur fond noir : chrono, compte à rebours de la prochaine prise, grands boutons Pris et Sauté.">
+      </picture>
+      <ul class="points">
+        <li><span class="badge" aria-hidden="true"><svg><use href="#i-eye"/></svg></span><div><h3 class="t-point">Gros chiffres sur fond noir</h3><p>Chrono et compte à rebours lisibles d’un coup d’œil, même en plein soleil.</p></div></li>
+        <li><span class="badge" aria-hidden="true"><svg><use href="#i-timer"/></svg></span><div><h3 class="t-point">Quoi prendre, et quand</h3><p>Le compte à rebours de la prochaine prise, avec ce qu’il faut prendre.</p></div></li>
+        <li><span class="badge" aria-hidden="true"><svg><use href="#i-yesno"/></svg></span><div><h3 class="t-point">«&nbsp;Pris&nbsp;» ou «&nbsp;Sauté&nbsp;»</h3><p>Deux grands boutons, utilisables avec des gants.</p></div></li>
+        <li><span class="badge" aria-hidden="true"><svg><use href="#i-watch"/></svg></span><div><h3 class="t-point">Sur ta montre ou ton compteur</h3><p>Les rappels s’y affichent aussi, s’il reçoit les notifications du téléphone.</p></div></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 5. Après : prévu, réalisé, et ton ressenti -->
+  <section class="wrap apres" aria-labelledby="t-apres">
+    <div class="apres__texte">
+      <p class="etiquette">Après</p>
+      <h2 id="t-apres"><span class="ac-l">Prévu, réalisé,</span> et ton ressenti.</h2>
+      <ul class="coches apres__liste">
+        <li><svg aria-hidden="true"><use href="#i-check"/></svg><span>Compare le réalisé au prévu, nutriment par nutriment.</span></li>
+        <li><svg aria-hidden="true"><use href="#i-check"/></svg><span>Note ton ressenti&nbsp;: effort, forme, digestion.</span></li>
+        <li><svg aria-hidden="true"><use href="#i-check"/></svg><span>Retrouve tes séances dans l’historique, par sport ou par période.</span></li>
+      </ul>
+      <p class="apres__phrase">De quoi ajuster tes prochaines sorties.</p>
+    </div>
+    <div class="apres__visuel">
+      <svg class="deco deco--gemme" aria-hidden="true"><use href="#s-gemme"/></svg>
+      <picture class="capture">
+        <source type="image/webp" srcset="img/capture-6-480.webp 480w, img/capture-6-720.webp 720w, img/capture-6-960.webp 960w" sizes="(min-width: 1024px) 316px, 250px">
+        <img src="img/capture-6-480.png" width="480" height="944" loading="lazy" decoding="async" alt="Fiche d’une séance terminée : prévu et réalisé pour chaque nutriment, et ressenti noté.">
+      </picture>
+    </div>
+  </section>
+
+  <!-- 6. Tes produits, tes sports -->
+  <section class="wrap" aria-labelledby="t-produits">
+    <h2 id="t-produits"><span class="ac-l ac-lg-inline">Tes produits,</span> tes sports.</h2>
+    <div class="cartes">
+      <article class="carte-cap">
+        <div>
+          <h3 class="t-carte">Tes produits, ton stock.</h3>
+          <p>Enregistre tes gels, barres, boissons et pastilles, et suis ton stock si tu veux. Mets en favori ceux que tu emportes&nbsp;: l’appli s’en sert pour te proposer un plan.</p>
+        </div>
+        <div class="carte-cap__shot">
+          <picture class="capture">
+            <source type="image/webp" srcset="img/capture-7-480.webp 480w, img/capture-7-720.webp 720w, img/capture-7-960.webp 960w" sizes="240px">
+            <img src="img/capture-7-480.png" width="480" height="944" loading="lazy" decoding="async" alt="Écran Produits : les favoris, avec leurs apports et leur stock.">
+          </picture>
+        </div>
+      </article>
+      <article class="carte-cap">
+        <div>
+          <h3 class="t-carte">Vélo, course ou trail&nbsp;: à toi de jouer.</h3>
+          <p>Choisis ton sport principal au premier lancement, et ajoute les autres si tu en pratiques plusieurs.</p>
+        </div>
+        <div class="carte-cap__shot">
+          <picture class="capture">
+            <source type="image/webp" srcset="img/capture-8-480.webp 480w, img/capture-8-720.webp 720w, img/capture-8-960.webp 960w" sizes="240px">
+            <img src="img/capture-8-480.png" width="480" height="944" loading="lazy" decoding="async" alt="Premier lancement, étape Ton sport : choix entre vélo, course à pied et trail.">
+          </picture>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- 7. Intervals.icu, si tu veux (sans logo, sans couleur de la marque) -->
+  <section class="wrap" aria-labelledby="t-intervals">
+    <div class="carte intervals">
+      <span class="badge badge--grand intervals__badge" aria-hidden="true"><svg><use href="#i-calin"/></svg></span>
+      <span class="puce puce--neutre intervals__puce">Facultatif</span>
+      <h2 class="t-carte intervals__h" id="t-intervals">Intervals.icu, si tu veux.</h2>
+      <div class="intervals__corps">
+        <p class="intervals__texte">Tu planifies tes séances sur Intervals.icu&nbsp;? Connecte ton compte&nbsp;: Kerozen lit tes séances prévues et <span class="insecable">pré-remplit</span> le sport, la date, la durée et l’intensité. Il lit ton calendrier, rien d’autre, et n’écrit jamais dans ton compte. L’appli fonctionne très bien sans.</p>
+        <p class="intervals__mention">Kerozen est une appli indépendante, sans lien officiel avec Intervals.icu.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8. Tes données restent sur ton téléphone -->
+  <section class="wrap donnees" id="donnees" aria-labelledby="t-donnees">
+    <div class="donnees__tete">
+      <h2 id="t-donnees"><span class="ac-l">Tes données</span> restent sur ton téléphone.</h2>
+    </div>
+    <ul class="donnees__points">
+      <li><div class="donnees__titre"><span class="badge badge--carre" aria-hidden="true"><svg><use href="#i-nouser"/></svg></span><h3 class="t-point">Pas de compte, pas de pub</h3></div><p>Rien à créer, aucune publicité, aucun traceur.</p></li>
+      <li><div class="donnees__titre"><span class="badge badge--carre" aria-hidden="true"><svg><use href="#i-phone"/></svg></span><h3 class="t-point">Tout reste sur ton téléphone</h3></div><p>Et dans la sauvegarde Android, si tu l’as activée. Tu peux exporter tes données dans un fichier, les réimporter ou tout supprimer.</p></li>
+      <li><div class="donnees__titre"><span class="badge badge--carre" aria-hidden="true"><svg><use href="#i-swap"/></svg></span><h3 class="t-point">Deux échanges réseau, pas plus</h3></div><p>La météo, avec Open-Meteo&nbsp;: ta position est arrondie à environ 1&nbsp;km et n’est jamais conservée. Et Intervals.icu, si tu l’as connecté.</p></li>
+      <li><div class="donnees__titre"><span class="badge badge--carre" aria-hidden="true"><svg><use href="#i-offline"/></svg></span><h3 class="t-point">Ça marche sans réseau</h3></div><p>Calculs, ravito, horaires, rappels et historique.</p></li>
+    </ul>
+    <div class="donnees__bas">
+      <div class="donnees__action">
+        <a class="btn btn--contour" href="confidentialite.html">Lire la politique de confidentialité</a>
+      </div>
+      <p class="donnees__site mention">Ce site non plus ne te suit pas&nbsp;: ni cookie, ni traceur, ni mesure d’audience.</p>
+    </div>
+  </section>
+
+  <!-- 9. À savoir (texte de la fiche Play Store, sans changement) -->
+  <section class="wrap" aria-labelledby="t-savoir">
+    <div class="carte a-savoir">
+      <div class="a-savoir__titre"><svg aria-hidden="true"><use href="#i-info"/></svg><h2 class="t-carte" id="t-savoir">À savoir</h2></div>
+      <p>Les quantités proposées sont des estimations générales, calculées à partir de méthodes publiées et de tes réglages. Ce sont des repères, pas des prescriptions&nbsp;: elles ne remplacent pas l’avis d’un médecin ou d’un diététicien.</p>
+      <p>Kerozen s’adresse aux adultes. Demande un avis médical si tu as une maladie ou un traitement qui agit sur la glycémie, les reins, le cœur ou la tension, si tu es enceinte ou si tu as des troubles du comportement alimentaire.</p>
+      <p>Boire bien plus que nécessaire peut être dangereux. Teste toujours une nouvelle stratégie à l’entraînement, jamais le jour d’une course.</p>
+    </div>
+  </section>
+
+  <!-- 10. Questions fréquentes -->
+  <section class="wrap questions" id="questions" aria-labelledby="t-questions">
+    <div class="questions__tete">
+      <h2 id="t-questions"><span class="ac-l">Questions</span> fréquentes</h2>
+    </div>
+    <div class="faq">
+      <details>
+        <summary><span>Kerozen est-il vraiment gratuit&nbsp;?</span><svg class="chev" aria-hidden="true"><use href="#i-chevd"/></svg></summary>
+        <p>Oui. L’appli est gratuite, sans publicité et sans compte à créer.</p>
+      </details>
+      <details>
+        <summary><span>Sur quels téléphones <span class="insecable">fonctionne-t-il&nbsp;?</span></span><svg class="chev" aria-hidden="true"><use href="#i-chevd"/></svg></summary>
+        <p>Sur les téléphones Android, à partir d’Android 9. Il n’existe pas de version iPhone.</p>
+      </details>
+      <details>
+        <summary><span>Faut-il un capteur de puissance ou une montre&nbsp;?</span><svg class="chev" aria-hidden="true"><use href="#i-chevd"/></svg></summary>
+        <p>Non. Sans capteur, tu indiques la durée et l’intensité ressentie. Si tu connais ta FTP, tu peux aussi calculer à partir de la puissance. Une montre n’est pas nécessaire&nbsp;: les rappels arrivent sur ton téléphone.</p>
+      </details>
+      <details>
+        <summary><span>Est-ce que ça marche sans réseau&nbsp;?</span><svg class="chev" aria-hidden="true"><use href="#i-chevd"/></svg></summary>
+        <p>Oui. Calculs, ravito, horaires, rappels et historique fonctionnent sans réseau. La connexion ne sert qu’à récupérer la météo et, si tu l’as connecté, tes séances Intervals.icu.</p>
+      </details>
+      <details>
+        <summary><span>D’où viennent les chiffres&nbsp;?</span><svg class="chev" aria-hidden="true"><use href="#i-chevd"/></svg></summary>
+        <p>De méthodes publiées et de tes réglages. L’appli détaille le calcul et ses sources dans Réglages, «&nbsp;Comment c’est calculé&nbsp;». Ce sont des estimations, à ajuster selon tes sensations.</p>
+      </details>
+      <details>
+        <summary><span>Kerozen <span class="insecable">remplace-t-il</span> un médecin ou un diététicien&nbsp;?</span><svg class="chev" aria-hidden="true"><use href="#i-chevd"/></svg></summary>
+        <p>Non. Les quantités proposées sont des repères, pas des prescriptions. En cas de maladie, de traitement ou de doute, demande l’avis d’un professionnel de santé.</p>
+      </details>
+      <details>
+        <summary><span>Comment récupérer ou supprimer mes données&nbsp;?</span><svg class="chev" aria-hidden="true"><use href="#i-chevd"/></svg></summary>
+        <p>Dans Réglages, «&nbsp;Mes données&nbsp;»&nbsp;: tu peux les exporter dans un fichier, les importer sur un autre téléphone ou tout supprimer. Désinstaller l’appli efface aussi ses données du téléphone.</p>
+      </details>
+    </div>
+    <p class="faq__autre"><a class="lien-fort" href="aide.html">Une autre question&nbsp;? Écris-nous</a></p>
+  </section>
+
+  <!-- 11. Appel final -->
+  <section class="wrap" aria-labelledby="t-final">
+    <div class="final">
+      <svg class="deco deco--fleur" aria-hidden="true"><use href="#s-fleur"/></svg>
+      <svg class="final__marque" aria-hidden="true"><use href="#mark"/></svg>
+      <h2 id="t-final"><span class="ac-l">Ta prochaine sortie,</span> déjà préparée.</h2>
+      <p>Installe Kerozen, choisis ton sport et planifie ta première séance.</p>
+      <div class="final__action">
+        <span class="btn btn--bientot gp-soon">Bientôt sur Google Play</span>
+        <a class="btn btn--primaire gp-live" href="/google-play"><svg aria-hidden="true"><use href="#i-dl"/></svg><span>Télécharger sur Google Play</span></a>
+        <p class="rassure-txt">Gratuit · Sans pub · Sans compte</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- 12. Pied de page -->
+<footer class="pied">
+  <div class="wrap pied__in">
+    <div>
+      <a class="marque" href="#top" aria-label="Kerozen, retour à l’accueil"><svg aria-hidden="true"><use href="#mark"/></svg><span aria-hidden="true">Kerozen</span></a>
+      <p class="pied__phrase">Appli Android de ravito d’endurance. Gratuite, sans pub, sans compte.</p>
+    </div>
+    <div class="pied__cols">
+      <nav aria-labelledby="pied-appli">
+        <h2 id="pied-appli">L’appli</h2>
+        <ul>
+          <li><a href="#preparer">Comment ça marche</a></li>
+          <li><a href="#effort">Pendant l’effort</a></li>
+          <li><a href="#questions"><span>Questions<span class="d-only"> fréquentes</span></span></a></li>
+          <li class="gp-live"><a href="/google-play"><span><span class="d-only">Kerozen sur </span>Google Play</span></a></li>
+        </ul>
+      </nav>
+      <nav aria-labelledby="pied-infos">
+        <h2 id="pied-infos">Informations</h2>
+        <ul>
+          <li><a href="confidentialite.html"><span class="m-only">Confidentialité</span><span class="d-only">Politique de confidentialité</span></a></li>
+          <li><a href="mentions-legales.html">Mentions légales</a></li>
+          <li><a href="aide.html">Aide et contact</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="pied__contact">
+      <h2>Contact</h2>
+      <a href="mailto:hzecreation@gmail.com">hzecreation@gmail.com</a>
+    </div>
+    <div class="pied__legal">
+      <div><p>Kerozen n’est pas affilié à Intervals.icu. Données météo&nbsp;: Open-Meteo.com.</p> <p>Google Play est une marque de Google LLC.</p></div>
+      <p>© 2026 hze creation</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

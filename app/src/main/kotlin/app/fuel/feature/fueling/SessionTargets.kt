@@ -1,6 +1,7 @@
 package app.fuel.feature.fueling
 
 import app.fuel.data.db.entity.SessionEntity
+import app.fuel.domain.SavedSessionIntakes
 import app.fuel.domain.SessionCalculator
 import app.fuel.domain.SessionOutcome
 import app.fuel.domain.storedParameters
@@ -8,8 +9,8 @@ import app.fuel.domain.storedParametersOrNull
 import app.fuel.domain.storedRequestOrNull
 import app.fuel.domain.toResult
 import app.fuel.engine.composition.CompositionTargets
+import app.fuel.engine.session.IntakesDuringEffort
 import app.fuel.engine.session.compositionTargets
-import kotlin.math.abs
 
 /** D'où viennent les cibles affichées (revue 013, M1). */
 enum class TargetsSource {
@@ -23,13 +24,23 @@ enum class TargetsSource {
     SAVED_CARBS_ONLY
 }
 
-/** Cibles d'une séance enregistrée et leur origine ([source]). */
-data class SessionTargets(val targets: CompositionTargets, val source: TargetsSource) {
+/**
+ * Cibles d'une séance enregistrée et leur origine ([source]).
+ *
+ * @property nothingDuring aucune prise pendant la séance (ticket 084-f, CA6) : décision du moteur (`intakesDuring` =
+ * `None`) dans le calcul refait ; si seules les cibles enregistrées comptent ([TargetsSource.SAVED],
+ * [TargetsSource.SAVED_CARBS_ONLY]), des cibles enregistrées toutes nulles (glucides, eau, sodium).
+ */
+data class SessionTargets(
+    val targets: CompositionTargets,
+    val source: TargetsSource,
+    val nothingDuring: Boolean = false
+) {
     companion object {
         /** Écarts tolérés entre cibles recalculées et enregistrées (arrondis d'affichage). */
-        const val CARBS_TOLERANCE = 0.5
-        const val WATER_TOLERANCE = 1.0
-        const val SODIUM_TOLERANCE = 1.0
+        const val CARBS_TOLERANCE = SavedSessionIntakes.CARBS_TOLERANCE
+        const val WATER_TOLERANCE = SavedSessionIntakes.WATER_TOLERANCE
+        const val SODIUM_TOLERANCE = SavedSessionIntakes.SODIUM_TOLERANCE
         private const val MINUTES_PER_HOUR = 60.0
 
         /**
@@ -48,6 +59,8 @@ data class SessionTargets(val targets: CompositionTargets, val source: TargetsSo
          * Plafond des glucides de la séance (BUG-172) : fourni seulement si les paramètres enregistrés sont lisibles et
          * que la séance date de la version [SESSION_SOFT_CAP_MIN_ENGINE_VERSION] du moteur ou après ; sinon `null`
          * (alerte du plan à 120 g/h, comme à l'enregistrement).
+         * Limite par arrêt (BUG-209) : celle du calcul refait, si les paramètres enregistrés sont lisibles, aussi en
+         * [TargetsSource.SAVED] ; `null` en [TargetsSource.SAVED_CARBS_ONLY].
          *
          * Pur : ne lit que [session] (aucune base, aucun profil).
          */
@@ -61,7 +74,8 @@ data class SessionTargets(val targets: CompositionTargets, val source: TargetsSo
             if (outcome !is SessionOutcome.Success) {
                 return SessionTargets(
                     CompositionTargets(session.durationMin / MINUTES_PER_HOUR, session.targetCarbsGph),
-                    TargetsSource.SAVED_CARBS_ONLY
+                    TargetsSource.SAVED_CARBS_ONLY,
+                    nothingDuring = SavedSessionIntakes.savedTargetsAllZero(session)
                 )
             }
             // Cibles du calcul refait, construites par le moteur (ticket 110).
@@ -76,13 +90,21 @@ data class SessionTargets(val targets: CompositionTargets, val source: TargetsSo
             val sessionCap = recalculated.sessionCarbsSoftCapGramsPerHour.takeIf {
                 storedParameters != null && session.engineVersion >= SESSION_SOFT_CAP_MIN_ENGINE_VERSION
             }
-            val same = abs(carbs - session.targetCarbsGph) <= CARBS_TOLERANCE &&
-                abs(values.waterMlPerHour - session.targetWaterMlph) <= WATER_TOLERANCE &&
-                abs(values.sodiumMgPerHour - session.targetSodiumMgph) <= SODIUM_TOLERANCE
+            // BUG-209 (ticket 119) : limite par arrêt du calcul refait, si les paramètres enregistrés sont lisibles (séance
+            // v8 : `null`, proposition inchangée) ; elle vaut aussi quand les cibles enregistrées priment.
+            val stopLimits = recalculated.stopLimits.takeIf { storedParameters != null }
+            // Même règle que « rien pendant » à l'accueil et dans l'historique (`SavedSessionIntakes`, ticket 084-f).
+            val same = SavedSessionIntakes.matchesSaved(
+                session,
+                carbs,
+                values.waterMlPerHour,
+                values.sodiumMgPerHour
+            )
             if (storedParameters != null && same) {
                 return SessionTargets(
                     recalculated.copy(sessionCarbsSoftCapGramsPerHour = sessionCap),
-                    TargetsSource.RECALCULATED
+                    TargetsSource.RECALCULATED,
+                    nothingDuring = calculation.intakesDuring is IntakesDuringEffort.None
                 )
             }
             val savedHydration = hydration.copy(
@@ -94,8 +116,9 @@ data class SessionTargets(val targets: CompositionTargets, val source: TargetsSo
                 )
             )
             return SessionTargets(
-                CompositionTargets(hours, session.targetCarbsGph, savedHydration, sessionCap),
-                TargetsSource.SAVED
+                CompositionTargets(hours, session.targetCarbsGph, savedHydration, sessionCap, stopLimits),
+                TargetsSource.SAVED,
+                nothingDuring = SavedSessionIntakes.savedTargetsAllZero(session)
             )
         }
     }

@@ -166,9 +166,12 @@ class OnboardingJScreenTest {
         assertEquals(1, accepted)
     }
 
-    /** Sport en grandes tuiles : ≥ 56 dp, choix marqué par la coche ; « Continuer » inactif sans sport. */
+    /**
+     * Sport en grandes tuiles : ≥ 56 dp ; « Continuer » inactif sans sport. Décision du porteur (09/12/2026, 084-j) :
+     * en tuiles, seule la couleur marque le choix (maquette 084-a § 1), plus de coche.
+     */
     @Test
-    fun `sport tiles are large, the chosen one is checked, continue needs a sport`() {
+    fun `sport tiles are large, the chosen one is selected without a check, continue needs a sport`() {
         show(OnboardingUiState(step = OnboardingStep.SPORT))
         composeRule.onNodeWithText(text(R.string.onboarding_next)).assertIsNotEnabled()
         composeRule.onNodeWithText(text(R.string.onboarding_shapes_code)).assertExists()
@@ -180,7 +183,7 @@ class OnboardingJScreenTest {
 
         uiState.value = OnboardingUiState(step = OnboardingStep.SPORT, form = ProfileForm(mainSport = Sport.TRAIL))
         composeRule.onNodeWithText(text(R.string.sport_trail)).assertIsSelected()
-        composeRule.onNodeWithTag(ChoiceGroupDefaults.CHECK_TAG, useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag(ChoiceGroupDefaults.CHECK_TAG, useUnmergedTree = true).assertDoesNotExist()
         composeRule.onNodeWithText(text(R.string.onboarding_next)).assertIsEnabled()
     }
 

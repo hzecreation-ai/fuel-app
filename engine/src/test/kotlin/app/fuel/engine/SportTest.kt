@@ -5,15 +5,17 @@ import app.fuel.engine.perceived.PerceivedEffortInput
 import app.fuel.engine.perceived.PerceivedIntensity
 import app.fuel.engine.perceived.TrailCourse
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/** Catalogue des sports (ticket 083) : caractéristiques fidèles aux règles d'avant le catalogue. */
+/** Catalogue des sports (ticket 083) : caractéristiques fidèles aux règles d'avant le catalogue ; natation (084-c). */
 class SportTest {
     @Test
-    fun `stored names never change`() {
-        // Room, DataStore et l'export stockent le nom : un renommage casserait les données existantes.
-        assertEquals(listOf("CYCLING", "RUNNING", "TRAIL"), Sport.entries.map { it.name })
+    fun `stored names never change and a new sport comes last`() {
+        // Room, DataStore et l'export stockent le nom : un renommage casserait les données existantes. L'ordre sert au
+        // tri de l'export : la natation (ticket 084-c) est la dernière constante.
+        assertEquals(listOf("CYCLING", "RUNNING", "TRAIL", "SWIMMING"), Sport.entries.map { it.name })
     }
 
     @Test
@@ -27,20 +29,41 @@ class SportTest {
     }
 
     @Test
-    fun `bottle on the bike, flask on foot`() {
+    fun `bottle on the bike, flask on foot, no container in the water`() {
         assertEquals(
             mapOf(
                 Sport.CYCLING to DrinkContainer.BOTTLE,
                 Sport.RUNNING to DrinkContainer.FLASK,
-                Sport.TRAIL to DrinkContainer.FLASK
+                Sport.TRAIL to DrinkContainer.FLASK,
+                Sport.SWIMMING to null
             ),
             Sport.entries.associateWith { it.container }
         )
     }
 
+    /** Ticket 084-c (CA1, D1) : piscine et eau libre pour la natation seulement ; ravitaillement en eau libre seulement. */
     @Test
-    fun `every current sport allows fueling during the effort`() {
-        assertTrue(Sport.entries.all { it.canFuelDuringEffort })
+    fun `water venues are those of swimming only`() {
+        assertEquals(
+            mapOf(
+                Sport.CYCLING to emptySet(),
+                Sport.RUNNING to emptySet(),
+                Sport.TRAIL to emptySet(),
+                Sport.SWIMMING to setOf(WaterVenue.POOL, WaterVenue.OPEN_WATER)
+            ),
+            Sport.entries.associateWith { it.waterVenues }
+        )
+        assertFalse(WaterVenue.POOL.feedSupportPossible)
+        assertTrue(WaterVenue.OPEN_WATER.feedSupportPossible)
+    }
+
+    /** Ticket 084-c (CA1, D5, D8) : rappels pendant l'effort à terre, jamais dans l'eau (lecteur : 084-g). */
+    @Test
+    fun `reminders during the effort on land only`() {
+        assertEquals(
+            listOf(Sport.CYCLING, Sport.RUNNING, Sport.TRAIL),
+            Sport.entries.filter { it.remindersDuringEffort }
+        )
     }
 
     @Test

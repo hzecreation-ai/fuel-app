@@ -1,5 +1,6 @@
 package app.fuel.feature.profile
 
+import android.content.res.Resources
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
@@ -31,6 +33,7 @@ import app.fuel.engine.Sport
 import app.fuel.engine.SweatProfile
 import app.fuel.feature.session.SessionFormat
 import app.fuel.ui.components.ChoiceGroup
+import app.fuel.ui.components.ChoiceGroupLayout
 import app.fuel.ui.components.ChoiceGroupVariant
 import app.fuel.ui.components.ChoiceOption
 import app.fuel.ui.components.FuelNumberField
@@ -45,7 +48,10 @@ import app.fuel.ui.theme.LocalFuelPalette
 // conservée), FTP et poids en `FuelNumberField` (erreur sous le champ : contour + icône + phrase). Cibles ≥ 48 dp
 // (56 pour les tuiles à icône et les cases à cocher).
 
-/** Sports proposés (onboarding, profil, saisie) : tout le catalogue, dans son ordre (ticket 083). */
+/**
+ * Sports proposés (onboarding, profil, saisie, filtre de l'historique) : tout le catalogue, dans son ordre (ticket 083) ;
+ * la natation y est depuis le ticket 084-j (fin du masquage D6 du 084).
+ */
 val SPORTS: List<Sport> = Sport.entries
 
 /**
@@ -59,7 +65,8 @@ fun MainSportSection(selected: Sport?, onSelect: (Sport) -> Unit) {
         options = SPORTS.map { ChoiceOption(it, stringResource(it.labelRes()), icon = it.iconRes()) },
         selected = selected,
         onSelect = onSelect,
-        variant = ChoiceGroupVariant.Prominent
+        variant = ChoiceGroupVariant.Prominent,
+        layout = ChoiceGroupLayout.Tiles
     )
 }
 
@@ -235,16 +242,40 @@ fun CarbToleranceSection(form: ProfileForm, onTrainedGut: (Boolean) -> Unit) {
     SectionHeader(R.string.profile_carbs_title)
     CheckRow(
         label = stringResource(R.string.profile_trained_gut),
-        supporting = stringResource(
-            R.string.profile_trained_gut_help,
-            SessionFormat.number(facts.usualCapGramsPerHour),
-            SessionFormat.number(facts.trainedCapGramsPerHour),
-            (facts.fromMinutes / MINUTES_PER_HOUR).toString(),
-            "%02d".format(facts.fromMinutes % MINUTES_PER_HOUR)
-        ),
+        supporting = trainedGutHelp(LocalResources.current, facts),
         checked = form.trainedGut,
         onCheckedChange = onTrainedGut
     )
+}
+
+/**
+ * Aide de « intestin entraîné » : plafonds du vélo et, si les règles de la natation en ont un, celui de l'eau libre
+ * (ticket 084-j, relecture PO du 084-f, Q1) avec son plafond par arrêt (ticket 119), tous lus dans le moteur
+ * ([TrainedGutFacts]).
+ */
+internal fun trainedGutHelp(resources: Resources, facts: TrainedGutFacts): String {
+    // Arguments nommés un par un (pas d'étalement) : le lint vérifie leur nombre.
+    val usual = SessionFormat.number(facts.usualCapGramsPerHour)
+    val trained = SessionFormat.number(facts.trainedCapGramsPerHour)
+    val hours = (facts.fromMinutes / MINUTES_PER_HOUR).toString()
+    val minutes = "%02d".format(facts.fromMinutes % MINUTES_PER_HOUR)
+    val swimmingCap = facts.swimmingTrainedCapGramsPerHour
+    val swimmingAfter = facts.swimmingTrainedCapAfterMinutes
+    val swimmingPerIntake = facts.swimmingMaxCarbsPerIntakeGrams
+    return if (swimmingCap != null && swimmingAfter != null && swimmingPerIntake != null) {
+        resources.getString(
+            R.string.profile_trained_gut_help_swimming,
+            usual,
+            trained,
+            hours,
+            minutes,
+            SessionFormat.number(swimmingCap),
+            SessionFormat.duration(resources, swimmingAfter),
+            SessionFormat.number(swimmingPerIntake)
+        )
+    } else {
+        resources.getString(R.string.profile_trained_gut_help, usual, trained, hours, minutes)
+    }
 }
 
 private const val MINUTES_PER_HOUR = 60

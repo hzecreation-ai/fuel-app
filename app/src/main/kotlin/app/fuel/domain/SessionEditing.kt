@@ -39,7 +39,7 @@ object SessionEditing {
     /**
      * Formulaire pré-rempli avec **toutes** les valeurs de la séance (CA1) : sport, jour et heure de départ, durée,
      * mode et intensité, parcours trail, température / humidité (source météo conservée), travail prévu et origine
-     * Intervals.icu (CA5). Le travail prévu reste lié à la durée et à l'intensité actuelles : les modifier l'efface
+     * Intervals.icu (CA5), conditions d'eau d'un sport d'eau (ticket 084-e). Le travail prévu reste lié à la durée et à l'intensité actuelles : les modifier l'efface
      * (règle BUG-024). Jour de départ autre qu'aujourd'hui / demain (passé ou plus tard) : date précise.
      *
      * [hasFtp] : un mode puissance n'est gardé que si le profil a encore une FTP (sinon mode par défaut du sport).
@@ -69,7 +69,12 @@ object SessionEditing {
             humidityText = request.relativeHumidityPercent?.let(::formatDecimal).orEmpty(),
             plannedWorkJoules = request.plannedWorkJoules,
             blocksAveragePowerWatts = request.blocksAveragePowerWatts,
-            origin = SessionOriginInfo(session.origin, session.originExternalId, session.originName)
+            origin = SessionOriginInfo(session.origin, session.originExternalId, session.originName),
+            // Ticket 084-e (CA5) : lieu, eau saisie, combinaison et ravitaillement relus et conservés.
+            waterVenue = request.waterVenue ?: SessionForm.defaultVenue(request.sport),
+            waterTemperatureText = request.waterTemperatureCelsius?.let(::formatDecimal).orEmpty(),
+            wetsuit = request.wetsuit,
+            feedSupport = request.feedSupport
         ).withSport(request.sport, hasFtp)
         val auto = session.weatherSource == WeatherSource.AUTO
         return base.copy(

@@ -7,6 +7,9 @@ enum class HeadlineVerb {
     RIDE,
     RUN,
     TRAIL,
+
+    /** « tu nages » (natation, ticket 084-c). */
+    SWIM,
     TRAIN;
 
     companion object {

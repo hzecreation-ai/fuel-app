@@ -105,6 +105,19 @@ En tant que triathlète (P3), je veux décrire natation / vélo / course avec du
 - CA1 : la natation est marquée « pas de prise possible » ; les besoins sont reportés sur T1 / vélo.
 - CA2 : le résultat affiche g/h et total par segment, plus un total course.
 
+*Règles du triathlon (apport du PO du 07/12/2026, valeurs du PO et décisions du porteur du 09/12/2026 ; ticket 085, ADR 014 ; [F] source publiée, [P] choix du projet à relire par le diététicien). Elles précisent CA1 : rien n'est reporté sur T1.*
+- CA3 : séance en ordre fixe natation, T1, vélo, T2, course ; formats préremplis Sprint, M, 70.3, Ironman (durées types de la fiche 085-a), tout modifiable, ou saisie libre.
+- CA4 : natation en **eau libre imposée, sans ravitaillement** : aucune prise, aucun rappel, ni message ni carte « accompagnateur » ; température de l'eau et combinaison non demandées.
+- CA5 : le besoin théorique de glucides de la natation est **rattrapé sur tout le vélo**, réparti uniformément, sans dépasser le plafond horaire du vélo ; l'excédent est abandonné, signalé au-delà de 10 g. **L'eau et le sodium ne sont jamais rattrapés** (risque d'hyponatrémie) [F eau / P].
+- CA6 : premiers glucides **15 min** après le début du vélo (l'eau reste possible dès le départ) ; aucune fenêtre sans prise à la fin du vélo ; course : rien les 10 premières ni les 15 dernières minutes [P].
+- CA7 : course : pas de rattrapage du vélo, ses propres plafonds. T1 et T2 : aucune prise.
+- CA8 : plafonds vérifiés par segment et sur la durée totale (transitions comprises) ; eau plafonnée par segment.
+- CA9 : **format court** = durée totale prévue **≤ 150 min**, natation et transitions comprises : vélo et course entre 30 et 60 g/h (30 imposé si la durée totale dépasse 75 min) ; durée totale ≤ 75 min : aucun glucide pendant ; segment vélo ou course ≤ 30 min : aucun glucide sur ce segment [F fourchette / P seuils].
+- CA10 : conseils avant / après et récupération donnés une fois, sur la durée totale ; collation avant au plus tard 15 min avant le départ.
+- CA11 : les tables qui dépendent de la durée (vélo, ressenti) lisent la durée du segment, sauf le seuil du format court et le plafond total (durée totale) [P].
+- CA12 : séance en cours : passage automatique au segment suivant à l'heure prévue, bouton pour recaler sur l'heure réelle ; l'appli prescrit, ne contrôle pas.
+- Hors de cette version : « Triathlon » comme sport principal du profil ; regroupement de séances Intervals.icu (085-g).
+
 ### 4.3 Hydratation et sodium selon la météo (HYD)
 
 **HYD-1 — Estimer eau et sodium** [Must, MVP]

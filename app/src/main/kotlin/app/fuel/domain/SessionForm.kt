@@ -3,9 +3,11 @@ package app.fuel.domain
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.UserProfile
 import app.fuel.data.model.WeatherSource
+import app.fuel.engine.EngineParameters
 import app.fuel.engine.InputError
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
+import app.fuel.engine.WaterVenue
 import app.fuel.network.weather.WeatherForecast
 import java.time.Instant
 import java.time.LocalDate
@@ -28,7 +30,10 @@ enum class SessionField {
     AVERAGE_POWER,
     VARIABILITY_INDEX,
     TEMPERATURE,
-    HUMIDITY
+    HUMIDITY,
+
+    /** Température de l'eau (sport d'eau, ticket 084-e) : dans « Conditions de l'eau », à la place de la météo. */
+    WATER_TEMPERATURE
 }
 
 /**
@@ -75,7 +80,12 @@ data class SessionPrefill(
      * BUG-159 : « Planifier » d'un jour vide (082) : seul le jour de [startAtMillis] compte, l'heure est à saisir (champ
      * vide, « obligatoire » tant qu'il l'est), comme une séance Intervals.icu sans heure (BUG-154), avec sa propre aide.
      */
-    val askStartTime: Boolean = false
+    val askStartTime: Boolean = false,
+    /**
+     * Lieu de nage (ticket 084-h, séance Intervals.icu `Swim` ou `OpenWaterSwim`) ; appliqué après le sport et
+     * seulement s'il est proposé par celui-ci. Ravitaillement jamais pré-rempli (faux), eau à sa valeur par défaut.
+     */
+    val waterVenue: WaterVenue? = null
 )
 
 /**
@@ -83,6 +93,11 @@ data class SessionPrefill(
  *
  * Températures et humidité : saisies à la main au MVP ([weatherSource] `MANUAL`) ; le ticket 011 les remplira
  * depuis la météo via [withWeather] (`AUTO`). Vides ⇒ valeurs par défaut du moteur, signalées en hypothèse.
+ *
+ * Sport d'eau (`Sport.waterVenues` non vide, ticket 084-e) : pas de météo de l'air ([usesAirWeather] faux) mais un
+ * lieu de nage ([waterVenue]), un ravitaillement déclaré ([feedSupport], seulement là où le lieu le permet) et un
+ * réglage facultatif de l'eau ([waterTemperatureText], [wetsuit] ; vides ⇒ valeur par défaut du moteur). Changer de
+ * sport remet ces champs à zéro ([withSport]) ; un sport à terre ne les envoie jamais au moteur ([toRequest]).
  */
 @Serializable
 data class SessionForm(
@@ -127,8 +142,35 @@ data class SessionForm(
      */
     val defaultedStartTimeText: String? = null,
     /** BUG-159 : heure demandée pour un jour choisi sur l'accueil (aide « Indique ton heure de départ. »). */
-    val startTimeAsked: Boolean = false
+    val startTimeAsked: Boolean = false,
+    /** Lieu de nage choisi (ticket 084-e) ; `null` à terre. Lu par [venue], qui garde un lieu proposé par le sport. */
+    val waterVenue: WaterVenue? = null,
+    /** Température de l'eau saisie (texte brut, facultative : vide ⇒ valeur par défaut du moteur). */
+    val waterTemperatureText: String = "",
+    /** Combinaison isothermique portée (facultatif, faux par défaut). */
+    val wetsuit: Boolean = false,
+    /** Ravitaillement prévu (accompagnateur, bateau, ponton) ; envoyé seulement si [venue] le permet. */
+    val feedSupport: Boolean = false
 ) {
+    /** Sport à terre : la météo de l'air compte ; sport d'eau (variantes au catalogue) : seule l'eau compte. */
+    val usesAirWeather: Boolean get() = sport.waterVenues.isEmpty()
+
+    /** Lieu de nage retenu : celui choisi s'il est proposé par le sport, sinon le lieu par défaut ; `null` à terre. */
+    val venue: WaterVenue? get() = waterVenue?.takeIf { it in sport.waterVenues } ?: defaultVenue(sport)
+
+    /** L'interrupteur « Ravitaillement prévu » s'affiche (eau libre) : lu sur le lieu, jamais sur le sport. */
+    val feedSupportOffered: Boolean get() = venue?.feedSupportPossible == true
+
+    /** Réglage de l'eau saisi (température ou combinaison) : sinon, la valeur par défaut est affichée. */
+    val waterSettingsCustom: Boolean get() = waterTemperatureText.isNotBlank() || wetsuit
+
+    /** Choisit le lieu de nage ; un lieu sans ravitaillement possible (piscine) remet le ravitaillement à faux. */
+    fun withWaterVenue(newVenue: WaterVenue): SessionForm =
+        copy(waterVenue = newVenue, feedSupport = feedSupport && newVenue.feedSupportPossible)
+
+    /** « Revenir à la valeur par défaut » : vide la température de l'eau et coupe la combinaison. */
+    fun withDefaultWater(): SessionForm = copy(waterTemperatureText = "", wetsuit = false)
+
     /** Heure de départ toujours à saisir (séance Intervals.icu à date seule, BUG-154). */
     val startTimeDefaulted: Boolean
         get() = defaultedStartTimeText != null && defaultedStartTimeText == startTimeText
@@ -196,12 +238,35 @@ data class SessionForm(
             else -> WeatherSource.MANUAL
         }
 
-    /** Change de sport en gardant un mode d'intensité disponible. */
+    /**
+     * Change de sport en gardant un mode d'intensité disponible. Un **autre** sport vide les champs d'eau (le moteur
+     * refuse eau et ravitaillement à terre, notes du 084-c) et propose le lieu par défaut d'un sport d'eau ; un sport
+     * d'eau vide aussi la météo de l'air (ticket 084-e, CA4). Le même sport (profil modifié) ne change rien d'autre.
+     */
     fun withSport(newSport: Sport, hasFtp: Boolean): SessionForm {
         val modes = availableModes(newSport, hasFtp)
         val mode = if (intensityMode in modes) intensityMode else defaultMode(newSport, hasFtp)
-        return copy(sport = newSport, intensityMode = mode)
+        val switched = copy(sport = newSport, intensityMode = mode)
+        if (newSport == sport) return switched
+        val dry = switched.copy(
+            waterVenue = defaultVenue(newSport),
+            waterTemperatureText = "",
+            wetsuit = false,
+            feedSupport = false
+        )
+        return if (dry.usesAirWeather) dry else dry.withoutAirWeather()
     }
+
+    /** Plus de météo de l'air (sport d'eau) : champs vidés, prévision oubliée. */
+    private fun withoutAirWeather(): SessionForm = copy(
+        temperatureText = "",
+        humidityText = "",
+        weatherFromForecast = false,
+        forecastDeparture = null,
+        forecastWindow = null,
+        forecastPeakTemperature = null,
+        forecastPeakHumidity = null
+    )
 
     /** Point d'insertion de la météo automatique (ticket 011) : prévision pour le départ actuellement saisi. */
     fun withWeather(temperatureCelsius: Double, relativeHumidityPercent: Double?): SessionForm = copy(
@@ -275,8 +340,13 @@ data class SessionForm(
             checkDecimal(SessionField.DISTANCE, distanceText, required = false)
             checkDecimal(SessionField.ELEVATION, elevationText, required = false)
         }
-        checkDecimal(SessionField.TEMPERATURE, temperatureText, required = false, signed = true)
-        checkDecimal(SessionField.HUMIDITY, humidityText, required = false)
+        if (usesAirWeather) {
+            checkDecimal(SessionField.TEMPERATURE, temperatureText, required = false, signed = true)
+            checkDecimal(SessionField.HUMIDITY, humidityText, required = false)
+        } else {
+            // Signée : « -2 » est lisible, et c'est le moteur qui le refuse avec ses bornes (texte de son erreur).
+            checkDecimal(SessionField.WATER_TEMPERATURE, waterTemperatureText, required = false, signed = true)
+        }
     }
 
     private fun MutableMap<SessionField, FieldIssue>.checkDecimal(
@@ -295,6 +365,8 @@ data class SessionForm(
     fun toRequest(profile: UserProfile): SessionRequest? {
         if (fieldIssues().isNotEmpty()) return null
         val power = sport.supportsPower && intensityMode in SessionRequest.POWER_MODES
+        val air = usesAirWeather
+        val water = venue
         return SessionRequest(
             sport = sport,
             intensityMode = intensityMode,
@@ -309,18 +381,26 @@ data class SessionForm(
             distanceKm = parseDecimal(distanceText).takeIf { sport.supportsCourseEstimate },
             elevationGainM = parseDecimal(elevationText)
                 .takeIf { sport.supportsCourseEstimate && distanceText.isNotBlank() },
-            temperatureCelsius = parseDecimal(temperatureText, signed = true),
-            relativeHumidityPercent = parseDecimal(humidityText),
+            temperatureCelsius = parseDecimal(temperatureText, signed = true).takeIf { air },
+            relativeHumidityPercent = parseDecimal(humidityText).takeIf { air },
             sweatProfile = profile.sweatProfile,
             bodyMassKg = profile.weightKg,
             plannedWorkJoules = plannedWorkJoulesInUse.takeIf { power },
             blocksAveragePowerWatts = blocksAveragePowerWatts.takeIf { power && plannedWorkJoulesInUse != null },
-            // Ticket 097 : le réglage ne concerne que le vélo avec puissance (la course garde sa matrice).
-            trainedGut = power && profile.trainedGut,
+            // Ticket 097 : le réglage ne concerne que le vélo avec puissance (la course garde sa matrice) ; ticket 084-f :
+            // et tout sport dont les règles ont un plafond « intestin entraîné » (natation, 90 g/h au-delà de 2 h 30).
+            trainedGut =
+                (power || EngineParameters.DEFAULT.rulesFor(sport).trainedGutCarbSoftCapGramsPerHour != null) &&
+                    profile.trainedGut,
             // Heure la plus chaude : seulement avec la prévision de la fenêtre saisie (décision du porteur, BUG-044) ;
             // départ ou durée modifiés ⇒ nouvelle prévision (relance, ou avant « Calculer »), sinon plus de pic.
-            peakTemperatureCelsius = forecastPeakTemperature.takeIf { weatherSource == WeatherSource.AUTO },
-            peakRelativeHumidityPercent = forecastPeakHumidity.takeIf { weatherSource == WeatherSource.AUTO }
+            peakTemperatureCelsius = forecastPeakTemperature.takeIf { air && weatherSource == WeatherSource.AUTO },
+            peakRelativeHumidityPercent = forecastPeakHumidity.takeIf { air && weatherSource == WeatherSource.AUTO },
+            // Ticket 084-e : eau seulement pour un sport d'eau ; ravitaillement seulement là où il est possible.
+            waterVenue = water,
+            waterTemperatureCelsius = parseDecimal(waterTemperatureText, signed = true).takeIf { water != null },
+            wetsuit = wetsuit && water != null,
+            feedSupport = feedSupport && water?.feedSupportPossible == true
         )
     }
 
@@ -348,6 +428,12 @@ data class SessionForm(
         fun departureOf(windowKey: String): String = windowKey.substringBeforeLast(' ')
         private const val MILLIS_PER_MINUTE = 60_000L
 
+        /**
+         * Lieu de nage proposé par défaut pour [sport] : la première de ses variantes dans l'ordre de [WaterVenue]
+         * (piscine, le cas le plus fréquent, maquette 084-a) ; `null` pour un sport à terre.
+         */
+        fun defaultVenue(sport: Sport): WaterVenue? = WaterVenue.entries.firstOrNull { it in sport.waterVenues }
+
         /** Modes proposés : IF et Pmoy + VI seulement pour le vélo avec une FTP dans le profil (CAL-1). */
         fun availableModes(sport: Sport, hasFtp: Boolean): List<IntensityMode> = if (sport.supportsPower && hasFtp) {
             listOf(IntensityMode.IF, IntensityMode.POWER_VI, IntensityMode.RPE, IntensityMode.LEVEL)
@@ -371,7 +457,8 @@ data class SessionForm(
                 sport = sport,
                 intensityMode = defaultMode(sport, hasFtp),
                 startDay = if (rolledOver) StartDay.TOMORROW else StartDay.TODAY,
-                startTimeText = next.format(TIME_FORMAT)
+                startTimeText = next.format(TIME_FORMAT),
+                waterVenue = defaultVenue(sport)
             )
         }
 
@@ -390,6 +477,8 @@ data class SessionForm(
             val hasFtp = profile.ftpW != null
             var form = this
             prefill.sport?.let { form = form.withSport(it, hasFtp) }
+            // Après le sport, qui remet le lieu par défaut (piscine) ; un lieu que le sport ne propose pas est ignoré.
+            prefill.waterVenue?.takeIf { it in form.sport.waterVenues }?.let { form = form.withWaterVenue(it) }
             prefill.intensityMode
                 ?.takeIf { it in availableModes(form.sport, hasFtp) }
                 ?.let { form = form.copy(intensityMode = it) }
@@ -477,6 +566,8 @@ data class SessionForm(
             InputError.TEMPERATURE_OUT_OF_RANGE -> SessionField.TEMPERATURE
 
             InputError.HUMIDITY_OUT_OF_RANGE -> SessionField.HUMIDITY
+
+            InputError.WATER_TEMPERATURE_OUT_OF_RANGE -> SessionField.WATER_TEMPERATURE
 
             else -> null
         }

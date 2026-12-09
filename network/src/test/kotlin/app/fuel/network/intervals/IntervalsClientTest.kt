@@ -2,6 +2,7 @@ package app.fuel.network.intervals
 
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
+import app.fuel.engine.WaterVenue
 import app.fuel.network.common.HttpClientFactory
 import app.fuel.network.common.NetworkError
 import app.fuel.network.common.NetworkResult
@@ -106,9 +107,11 @@ class IntervalsClientTest {
         assertEquals(setOf(MissingField.DURATION, MissingField.INTENSITY), trail.missing)
         assertEquals(25.0, trail.distanceKm!!, 0.0)
 
+        // Natation reconnue depuis le ticket 084-h (piscine), complète.
         val swim = list[2]
-        assertNull(swim.sport)
-        assertEquals(setOf(MissingField.SPORT), swim.missing)
+        assertEquals(Sport.SWIMMING, swim.sport)
+        assertEquals(WaterVenue.POOL, swim.waterVenue)
+        assertTrue(swim.missing.isEmpty())
 
         // Sans `icu_intensity` : IF déduit de la charge (72 = 1 h × IF² × 100 ⇒ IF ≈ 0,849).
         val zwift = list[3]

@@ -69,13 +69,16 @@ object SessionFormat {
         else -> resources.getString(step.unit.formatRes(), number(step.value, decimals(step.unit, step.value)))
     }
 
-    /** Durée « 1 h 25 », « 45 min ». */
-    fun duration(resources: Resources, minutes: Double): String {
+    /**
+     * Durée « 1 h 25 », « 45 min ». [wholeHours] : une heure ronde s'écrit « 1 h » au lieu de « 1 h 00 » (dans une
+     * phrase, relecture PO du 084-g) ; la valeur par défaut garde « 1 h 00 » (colonnes alignées, autres écrans).
+     */
+    fun duration(resources: Resources, minutes: Double, wholeHours: Boolean = false): String {
         val total = minutes.roundToInt()
-        return if (total < 60) {
-            resources.getString(R.string.duration_min, total.toString())
-        } else {
-            resources.getString(R.string.duration_h_min, (total / 60).toString(), "%02d".format(total % 60))
+        return when {
+            total < 60 -> resources.getString(R.string.duration_min, total.toString())
+            wholeHours && total % 60 == 0 -> resources.getString(R.string.duration_h, (total / 60).toString())
+            else -> resources.getString(R.string.duration_h_min, (total / 60).toString(), "%02d".format(total % 60))
         }
     }
 }

@@ -25,16 +25,33 @@ object ProfileLimits {
  * Valeurs citées par l'aide du réglage « intestin entraîné » (ticket 097), lues dans le moteur plutôt qu'écrites
  * dans le texte : plafond habituel et plafond « intestin entraîné » des sorties longues, et durée à partir de
  * laquelle ce dernier est atteint (dernier palier de sa table ; 2 h 30 par défaut).
+ *
+ * Ticket 084-j (relecture PO du 084-f, Q1) : « intestin entraîné » relève aussi le plafond de la natation en eau libre ;
+ * [swimmingTrainedCapGramsPerHour] et [swimmingTrainedCapAfterMinutes] sont lus dans les règles de la natation
+ * (`rulesFor`), `null` si elles n'ont pas ce plafond.
  */
-data class TrainedGutFacts(val usualCapGramsPerHour: Double, val trainedCapGramsPerHour: Double, val fromMinutes: Int) {
+data class TrainedGutFacts(
+    val usualCapGramsPerHour: Double,
+    val trainedCapGramsPerHour: Double,
+    val fromMinutes: Int,
+    val swimmingTrainedCapGramsPerHour: Double? = null,
+    val swimmingTrainedCapAfterMinutes: Double? = null,
+    // Ticket 119 (relecture PO) : plafond par arrêt de la natation, cité par l'aide.
+    val swimmingMaxCarbsPerIntakeGrams: Double? = null
+) {
     companion object {
         fun from(parameters: EngineParameters = EngineParameters.DEFAULT): TrainedGutFacts = with(parameters.cycling) {
             val table = trainedGutSoftCapByDurationHours ?: softCapByDurationHours
             val fromHours = table?.points?.last()?.x ?: 0.0
+            val swimming = parameters.rulesFor(Sport.SWIMMING)
+            val swimmingCap = swimming.trainedGutCarbSoftCapGramsPerHour
             TrainedGutFacts(
                 usualCapGramsPerHour = softCapAt(fromHours, trainedGut = false),
                 trainedCapGramsPerHour = softCapAt(fromHours, trainedGut = true),
-                fromMinutes = Math.round(fromHours * MINUTES_PER_HOUR).toInt()
+                fromMinutes = Math.round(fromHours * MINUTES_PER_HOUR).toInt(),
+                swimmingTrainedCapGramsPerHour = swimmingCap,
+                swimmingTrainedCapAfterMinutes = swimming.trainedGutCarbSoftCapAfterMinutes,
+                swimmingMaxCarbsPerIntakeGrams = swimming.maxCarbsPerIntakeGrams
             )
         }
 

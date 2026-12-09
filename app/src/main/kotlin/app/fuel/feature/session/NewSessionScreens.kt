@@ -58,6 +58,7 @@ import app.fuel.runSuspendCatching
 import app.fuel.ui.components.ActionPair
 import app.fuel.ui.components.ActionPairSecondary
 import app.fuel.ui.components.ChoiceGroup
+import app.fuel.ui.components.ChoiceGroupLayout
 import app.fuel.ui.components.ChoiceGroupVariant
 import app.fuel.ui.components.ChoiceOption
 import app.fuel.ui.components.DialogButtons
@@ -367,8 +368,13 @@ private fun FormFields(
         },
         selected = form.sport,
         onSelect = onSport,
-        variant = ChoiceGroupVariant.Prominent
+        variant = ChoiceGroupVariant.Prominent,
+        // Maquette 084-a § 1 : 4 tuiles sur une rangée (« Course à pied » sur 2 lignes), 2 rangées de 2 à 200 %.
+        layout = ChoiceGroupLayout.Tiles
     )
+
+    // Sport d'eau (ticket 084-e) : lieu de nage et ravitaillement prévu.
+    WaterVenueSection(form, enabled, onEdit)
 
     SectionHeader(stringResource(R.string.session_start))
     val date = form.startDate
@@ -462,60 +468,77 @@ private fun FormFields(
         field(f, value, change, label, modifier = Modifier.fillMaxWidth(), help = help)
     }
 
-    SectionHeader(stringResource(R.string.session_weather))
-    WeatherBlock(
-        weather = state.weather,
-        fetchAvailable = state.weatherAvailable,
-        actions = weatherActions,
-        enabled = enabled,
-        fields = {
-            FieldPair(
-                first = { modifier ->
-                    field(
-                        SessionField.TEMPERATURE,
-                        form.temperatureText,
-                        { text -> onEdit { it.withManualTemperature(text) } },
-                        R.string.session_temperature,
-                        modifier = modifier,
-                        keyboardType = KeyboardType.Text
+    if (form.usesAirWeather) {
+        SectionHeader(stringResource(R.string.session_weather))
+        WeatherBlock(
+            weather = state.weather,
+            fetchAvailable = state.weatherAvailable,
+            actions = weatherActions,
+            enabled = enabled,
+            fields = {
+                FieldPair(
+                    first = { modifier ->
+                        field(
+                            SessionField.TEMPERATURE,
+                            form.temperatureText,
+                            { text -> onEdit { it.withManualTemperature(text) } },
+                            R.string.session_temperature,
+                            modifier = modifier,
+                            keyboardType = KeyboardType.Text
+                        )
+                    },
+                    second = { modifier ->
+                        field(
+                            SessionField.HUMIDITY,
+                            form.humidityText,
+                            { text -> onEdit { it.withManualHumidity(text) } },
+                            R.string.session_humidity,
+                            modifier = modifier,
+                            imeAction = ImeAction.Done
+                        )
+                    }
+                )
+            },
+            source = {
+                val hydration = EngineParameters.DEFAULT.hydration
+                when {
+                    // Valeurs venues du service : attribution ; départ modifié depuis ⇒ plus « AUTO » (BUG-019).
+                    form.weatherFromForecast && form.weatherSource != WeatherSource.NONE -> WeatherAttribution(
+                        weatherActions.attributionUrl,
+                        outdated = form.forecastOutdated,
+                        durationOnly = form.forecastDurationOnlyChanged,
+                        window = form.forecastWindow
                     )
-                },
-                second = { modifier ->
-                    field(
-                        SessionField.HUMIDITY,
-                        form.humidityText,
-                        { text -> onEdit { it.withManualHumidity(text) } },
-                        R.string.session_humidity,
-                        modifier = modifier,
-                        imeAction = ImeAction.Done
+
+                    // Source de la météo toujours indiquée (BUG-033 CA3).
+                    form.weatherSource == WeatherSource.MANUAL ->
+                        HelpText(stringResource(R.string.weather_source_manual))
+
+                    else -> HelpText(
+                        stringResource(
+                            R.string.session_weather_help,
+                            SessionFormat.number(hydration.defaultTemperatureCelsius, 1),
+                            SessionFormat.number(hydration.defaultRelativeHumidityPercent)
+                        )
                     )
                 }
-            )
-        },
-        source = {
-            val hydration = EngineParameters.DEFAULT.hydration
-            when {
-                // Valeurs venues du service : attribution ; départ modifié depuis ⇒ plus « AUTO » (BUG-019).
-                form.weatherFromForecast && form.weatherSource != WeatherSource.NONE -> WeatherAttribution(
-                    weatherActions.attributionUrl,
-                    outdated = form.forecastOutdated,
-                    durationOnly = form.forecastDurationOnlyChanged,
-                    window = form.forecastWindow
-                )
-
-                // Source de la météo toujours indiquée (BUG-033 CA3).
-                form.weatherSource == WeatherSource.MANUAL -> HelpText(stringResource(R.string.weather_source_manual))
-
-                else -> HelpText(
-                    stringResource(
-                        R.string.session_weather_help,
-                        SessionFormat.number(hydration.defaultTemperatureCelsius, 1),
-                        SessionFormat.number(hydration.defaultRelativeHumidityPercent)
-                    )
-                )
             }
+        )
+    } else {
+        // Sport d'eau (ticket 084-e) : ni météo de l'air ni position, réglage facultatif de l'eau.
+        WaterConditionsSection(form, enabled, errors.has(SessionField.WATER_TEMPERATURE), onEdit) { modifier ->
+            field(
+                SessionField.WATER_TEMPERATURE,
+                form.waterTemperatureText,
+                { text -> onEdit { it.copy(waterTemperatureText = text) } },
+                R.string.session_water_temperature,
+                modifier = modifier,
+                imeAction = ImeAction.Done,
+                help = waterTemperatureHelp(),
+                unitRes = R.string.session_water_temperature_unit
+            )
         }
-    )
+    }
 
     // Erreurs sans champ affiché (ex. FTP du profil) : bloc « À corriger », annoncé à son apparition (BUG-016).
     val banner = SessionFormLayout.bannerErrors(state.engineErrors, form)

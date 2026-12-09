@@ -8,6 +8,7 @@ import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.WeatherSource
 import app.fuel.engine.CalcStep
 import app.fuel.engine.EngineParameters
+import app.fuel.engine.session.CarbMethod
 import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
 
@@ -54,7 +55,7 @@ data class CalcDetailsSnapshot(
                 carbSteps = carbs.steps.map(::stepSnapshot),
                 hydrationSteps = hydration.steps.map(::stepSnapshot),
                 warnings = calculation.warnings.map { it.name },
-                assumptions = calculation.assumptions.map { it.name },
+                assumptions = calculation.shownAssumptions.map { it.name },
                 carbsGramsPerHour = carbs.values.targetGramsPerHour,
                 carbsTotalGrams = carbs.values.totalGrams,
                 rawCarbsGramsPerHour = carbs.values.rawTargetGramsPerHour,
@@ -91,6 +92,9 @@ data class SessionOriginInfo(
  * Construit la séance à enregistrer (statut `PLANNED`) avec l'instantané complet (ADR 002, PRO-3 CA2) :
  * entrée (`inputsJson`), paramètres (`paramsJson`), détail (`calcDetailsJson`), version du moteur et cibles.
  * Tout JSON passe par [PersistenceJson] (`encodeDefaults = true`).
+ *
+ * Natation (ticket 084-d, D7) : lieu de nage, température de l'eau saisie, combinaison et ravitaillement déclaré sont
+ * recopiés de la saisie dans leurs colonnes ; tous `null` pour une séance sans lieu de nage (à terre).
  */
 fun SessionCalculation.toSessionEntity(
     plannedStartAt: Long,
@@ -111,7 +115,7 @@ fun SessionCalculation.toSessionEntity(
             IntensityMode.RPE -> request.rpe?.toDouble()
             IntensityMode.LEVEL -> null
         },
-        intensityValue2 = request.variabilityIndex.takeIf { request.usesPower },
+        intensityValue2 = request.variabilityIndex.takeIf { carbMethod == CarbMethod.POWER },
         intensityLevel = request.level.takeIf { request.intensityMode == IntensityMode.LEVEL },
         tempC = hydration.conditions.temperatureCelsius.takeIf { request.temperatureCelsius != null },
         humidityPct = hydration.conditions.relativeHumidityPercent.takeIf { request.relativeHumidityPercent != null },
@@ -127,6 +131,13 @@ fun SessionCalculation.toSessionEntity(
         targetCarbsTotalG = carbs.values.totalGrams,
         targetWaterMlph = hydration.values.waterMlPerHour,
         targetSodiumMgph = hydration.values.sodiumMgPerHour,
-        calcDetailsJson = PersistenceJson.encodeToString(CalcDetailsSnapshot.serializer(), CalcDetailsSnapshot.of(this))
+        calcDetailsJson = PersistenceJson.encodeToString(
+            CalcDetailsSnapshot.serializer(),
+            CalcDetailsSnapshot.of(this)
+        ),
+        waterVenue = request.waterVenue,
+        waterTempC = request.waterTemperatureCelsius.takeIf { request.waterVenue != null },
+        wetsuit = request.wetsuit.takeIf { request.waterVenue != null },
+        feedSupport = request.feedSupport.takeIf { request.waterVenue != null }
     )
 }

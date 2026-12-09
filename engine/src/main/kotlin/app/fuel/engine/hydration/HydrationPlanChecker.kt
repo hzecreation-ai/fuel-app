@@ -2,7 +2,6 @@ package app.fuel.engine.hydration
 
 import app.fuel.engine.EngineResult
 import app.fuel.engine.InputError
-import app.fuel.engine.StepId
 import app.fuel.engine.WarningCode
 
 /**
@@ -36,7 +35,8 @@ object HydrationPlanChecker {
 
         val p = target.parameters
         val warnings = mutableListOf<WarningCode>()
-        val ceiling = requireNotNull(target.step(StepId.WATER_CEILING)) { "target has no water ceiling step" }
+        // BUG-201 (ticket 084-g) : séance sans prise pendant (pas d'étape `WATER_CEILING`) ⇒ plafond 0, sans exception.
+        val ceiling = target.waterCeilingMlPerHour()
         if (plannedWaterMlPerHour > ceiling) warnings += WarningCode.PLANNED_WATER_ABOVE_RECOMMENDED_CEILING
         val sweat = target.values.sweatRateMlPerHour
         if (plannedWaterMlPerHour > sweat) warnings += WarningCode.PLANNED_WATER_ABOVE_SWEAT_LOSS

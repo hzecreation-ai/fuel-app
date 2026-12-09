@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Plan d'eau libre, carte accompagnateur, séance en cours sans rappel et séances sans prise (ticket 084-g,
+    maquette 084-a § 3 à § 5). Tutoiement. Chiffres lus dans le moteur ou les prises enregistrées (arguments).
+    Aucun mot de contenant (« bidon », « flasque ») : la boisson est « tendue par l'accompagnateur ».
+-->
+<resources>
+    <!-- Accueil d'une séance sans prise : conseils « avant » à l'heure d'horloge, puis l'action. -->
+    <string name="home_advice_between">%1$s – %2$s</string>
+    <string name="home_advice_before">Avant %1$s</string>
+    <!-- Lecture d'une ligne de conseil : « 04:00 – 05:00 : Repas ou collation riche en glucides ». -->
+    <string name="home_advice_spoken">%1$s : %2$s</string>
+    <string name="home_hero_see_advice">Voir les conseils</string>
+    <!-- Ligne de « Mes séances » d'une séance sans prise. -->
+    <string name="home_week_nothing_during">Rien pendant</string>
+
+    <!-- Plan d'eau libre (écran Horaires et composition). -->
+    <string name="schedule_water_feed_hint">Au ravitaillement, privilégie une boisson glucidique et des gels ; évite ce qui se mâche.</string>
+    <!-- %1$d, %2$d : bornes de l'intervalle (règles du sport) ; %3$s : le sport en minuscules (« natation »). -->
+    <string name="schedule_interval_sport_range">De %1$d à %2$d min en %3$s.</string>
+    <string name="schedule_companion_card">Carte accompagnateur</string>
+
+    <!-- Bloc du résultat d'une séance d'eau avec prises (à la place de « À savoir »). -->
+    <string name="result_stops_title">À l\'arrêt, toutes les %1$d min</string>
+    <!-- %1$s : premier arrêt (« 1 h ») ; %2$s : dernier (« 2 h 30 ») ; %3$d : fenêtre de fin sans prise (min). -->
+    <plurals name="result_stops_text">
+        <item quantity="one">%4$d prise, à %1$s de nage ; rien dans les %3$d dernières minutes.</item>
+        <item quantity="many">%4$d prises, de %1$s à %2$s de nage ; rien dans les %3$d dernières minutes.</item>
+        <item quantity="other">%4$d prises, de %1$s à %2$s de nage ; rien dans les %3$d dernières minutes.</item>
+    </plurals>
+    <!-- Ticket 119 (T3, texte du PO du 09/12/2026) : %1$s, %2$s : au plus par arrêt (règles du sport). -->
+    <string name="result_stops_cap" formatted="true">Au plus %1$s g de glucides et %2$s mL à boire par arrêt.</string>
+
+    <!-- Carte accompagnateur. -->
+    <string name="companion_title">Carte accompagnateur</string>
+    <!-- %1$s : heure de départ ; %2$s : « 4 arrêts » ; %3$s : heure de fin. -->
+    <string name="companion_subtitle">Départ %1$s · %2$s · fin vers %3$s</string>
+    <plurals name="companion_stops">
+        <item quantity="one">%d arrêt</item>
+        <item quantity="many">%d arrêts</item>
+        <item quantity="other">%d arrêts</item>
+    </plurals>
+    <string name="companion_legend_drink">Boisson tendue par l\'accompagnateur</string>
+    <string name="companion_legend_gel">Gel dans la combinaison</string>
+    <!-- Temps de nage d'un arrêt : « après 1 h 00 ». -->
+    <string name="companion_after">après %1$s</string>
+    <string name="companion_drink_ml">%1$s mL</string>
+    <plurals name="companion_gels">
+        <item quantity="one">%1$s gel</item>
+        <item quantity="many">%1$s gels</item>
+        <item quantity="other">%1$s gels</item>
+    </plurals>
+    <!-- Autre produit, par son nom (jamais mis au pluriel) : « 1 Compote pomme » ; au-delà d'une unité, « 2 × Compote pomme ». -->
+    <string name="companion_other">%1$s %2$s</string>
+    <string name="companion_other_many">%1$s × %2$s</string>
+    <string name="companion_carbs">%1$s g</string>
+    <string name="companion_carbs_label">glucides</string>
+    <string name="companion_total">Total : %1$s g de glucides · %2$s mL</string>
+    <!-- Plan sans boisson : pas de « · 0 mL ». -->
+    <string name="companion_total_no_drink">Total : %1$s g de glucides</string>
+    <string name="companion_planned_times">Heures calculées depuis le départ prévu.</string>
+    <string name="companion_real_times">Heures réelles depuis le départ à %1$s.</string>
+    <string name="companion_screenshot">Fais une capture d\'écran pour l\'envoyer.</string>
+    <string name="companion_empty">Aucun arrêt prévu : compose d\'abord le ravito.</string>
+
+    <!-- Séance en cours sans rappel (natation). -->
+    <string name="live_silent_next">Prochaine prise à</string>
+    <string name="live_silent_now">Maintenant</string>
+    <!-- %1$s : durée (« 17 min », « 1 h 20 » à partir d'une heure). -->
+    <string name="live_silent_in">dans %1$s</string>
+    <string name="live_silent_since">depuis %1$s</string>
+    <string name="live_silent_done">Plus de prise prévue</string>
+    <string name="live_silent_end_in">Fin prévue dans %1$s</string>
+    <!-- Description de la frise : « 4 arrêts, prochain à 09:34 » (jamais « prises faites », BUG-207). -->
+    <string name="live_silent_timeline_next">%1$s, prochain à %2$s</string>
+    <string name="live_silent_all">Toutes les prises</string>
+    <string name="live_silent_no_reminder">Aucun rappel</string>
+    <string name="live_silent_passed">heure passée</string>
+    <string name="live_silent_upcoming">prochaine</string>
+    <string name="live_silent_drink_by">tendue par l\'accompagnateur</string>
+    <string name="live_silent_gel_in">dans la combinaison</string>
+    <string name="live_silent_drink">%1$s mL de boisson</string>
+    <string name="live_menu">Plus d\'actions</string>
+
+    <!-- Historique et fiche d'une séance sans rappel : le prévu, jamais « réalisé / prévu ». -->
+    <string name="history_planned_carbs">Prévu : %1$s g</string>
+    <string name="history_nothing_during">Rien pendant</string>
+</resources>

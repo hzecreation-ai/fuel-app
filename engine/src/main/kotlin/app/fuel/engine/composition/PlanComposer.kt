@@ -6,7 +6,6 @@ import app.fuel.engine.ENGINE_VERSION
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.EngineResult
 import app.fuel.engine.InputError
-import app.fuel.engine.StepId
 import app.fuel.engine.WarningCode
 import app.fuel.engine.hydration.HydrationPlanChecker
 import app.fuel.engine.hydration.HydrationResult
@@ -298,7 +297,8 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
         val waterCeiling: Double
         val sodiumUpper: Double
         if (hydration != null) {
-            val ceiling = requireNotNull(hydration.step(StepId.WATER_CEILING)) { "hydration has no water ceiling" }
+            // BUG-201 (ticket 084-g) : séance sans prise pendant ⇒ plafond 0, aucune boisson proposée, sans exception.
+            val ceiling = hydration.waterCeilingMlPerHour()
             waterCeiling = ceiling * hours
             waterUpper = minOf(hydration.values.waterMlPerHour * hours * (1.0 + tolerance), waterCeiling)
             sodiumUpper = minOf(hydration.values.sodiumMgPerHour * hours * (1.0 + tolerance), sodiumCap)
@@ -393,7 +393,24 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
             fun ok(added: Double, total: Double, limit: Double) = added == 0.0 || total + added <= limit + EPSILON
             ok(item.carbsGrams * q, t.carbsGrams, carbsLimit) &&
                 ok(item.waterMl * q, t.waterMl, waterLimit) &&
-                ok(item.sodiumMg * q, t.sodiumMg, sodiumLimit)
+                ok(item.sodiumMg * q, t.sodiumMg, sodiumLimit) &&
+                withinStopLimits(item)
+        }
+
+        /**
+         * BUG-209 (ticket 119, décision du PO du 09/12/2026) : avec une limite par arrêt ([CompositionTargets.stopLimits]),
+         * le plan **avec** l'ajout, posé comme le fera l'échéancier à l'intervalle du sport ([StopLoads.max]), ne doit
+         * avoir aucun arrêt au-delà de la limite (glucides, eau). Faute d'ajout possible, la proposition s'arrête en
+         * dessous (`CARB_TARGET_NOT_REACHED`). Sans limite (`null` : vélo, course, trail, séances v7 et v8), aucun
+         * contrôle : la proposition reste exactement celle d'avant. Un ajout sans glucides ni eau (pastille) n'est pas
+         * contrôlé.
+         */
+        private fun withinStopLimits(item: FuelItem): Boolean {
+            val limits = targets.stopLimits ?: return true
+            if (item.carbsGrams == 0.0 && item.waterMl == 0.0) return true
+            val load = StopLoads.max(state.linesWith(item), limits.stops)
+            return (limits.maxCarbsGrams?.let { load.carbsGrams <= it + EPSILON } ?: true) &&
+                (limits.maxWaterMl?.let { load.waterMl <= it + EPSILON } ?: true)
         }
 
         /** Étape eau (avec estimation) : boissons, la plus grande d'abord. */
@@ -840,6 +857,12 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
             if (count > 0) PlanLine(item, count * stepOf(item)) else null
         }
 
+        /** Lignes du plan avec un pas de plus de [added] (BUG-209 : contrôle par arrêt avant l'ajout). */
+        fun linesWith(added: FuelItem): List<PlanLine> = favorites.mapNotNull { item ->
+            val count = counts.getValue(item.id) + if (item.id == added.id) 1 else 0
+            if (count > 0) PlanLine(item, count * stepOf(item)) else null
+        }
+
         /**
          * Totaux du plan en cours, gardés en mémoire jusqu'au prochain changement de [counts] (ticket 055 : les plafonds
          * les relisent pour chaque candidat ; le résultat est identique, le calcul plus léger).
@@ -1002,7 +1025,8 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
      * paramètres de la séance (`minDrinkPlanMinutes`, version 5). Jauge Eau neutre ([GaugeStatus.BY_THIRST]).
      */
     private fun drinkByThirst(hours: Double, hydration: HydrationResult): Boolean {
-        val ceiling = requireNotNull(hydration.step(StepId.WATER_CEILING)) { "hydration has no water ceiling" }
+        // BUG-201 (ticket 084-g) : séance sans prise pendant ⇒ plafond 0, donc « selon ta soif » sans boisson prévue.
+        val ceiling = hydration.waterCeilingMlPerHour()
         val short = hours * MINUTES_PER_HOUR < parameters.minDrinkPlanMinutes - EPSILON
         return short || parameters.drinkStepMl > ceiling * hours + EPSILON
     }

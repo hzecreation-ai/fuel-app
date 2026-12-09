@@ -1,10 +1,10 @@
 package app.fuel.feature.settings
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -24,11 +24,18 @@ import app.fuel.ui.theme.FuelDimens
  * course / trail, eau et sodium, proposition de plan, horaires, récupération), ses sources et sa version.
  * Les valeurs citées viennent de [MethodFacts], donc des paramètres réels du moteur. Ticket 079 (J) : textes en
  * `bodyLarge` pleine largeur, titres de section du kit, mise en garde « repères de départ » en `InfoBlock`.
+ *
+ * Ticket 084-i : section « Natation » ([MethodSwimmingSection]) et ses sources, toujours affichées depuis le ticket
+ * 084-j (natation visible, fin du masquage D6 du 084).
  */
 @Composable
-fun MethodScreen(onBack: () -> Unit, facts: MethodFacts = remember { MethodFacts.from() }) {
+fun MethodScreen(
+    onBack: () -> Unit,
+    facts: MethodFacts = remember { MethodFacts.from() },
+    scrollState: ScrollState = rememberScrollState()
+) {
     val resources = LocalResources.current
-    SubScreen(titleRes = R.string.method_title, onBack = onBack) {
+    SubScreen(titleRes = R.string.method_title, onBack = onBack, scrollState = scrollState) {
         Paragraph(stringResource(R.string.method_intro, facts.engineVersion.toString()))
         InfoBlock(
             variant = InfoBlockVariant.Info,
@@ -191,15 +198,12 @@ fun MethodScreen(onBack: () -> Unit, facts: MethodFacts = remember { MethodFacts
             )
         }
 
+        MethodSwimmingSection(facts)
+
         SectionHeader(R.string.method_sources_title)
         Paragraph(stringResource(R.string.method_sources_intro))
-        stringArrayResource(R.array.method_sources).forEach { source ->
-            Text(
-                "• $source",
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(top = FuelDimens.gridUnit)
-            )
-        }
+        stringArrayResource(R.array.method_sources).forEach { source -> MethodBullet(source) }
+        stringArrayResource(R.array.method_swimming_sources).forEach { MethodBullet(it) }
 
         SectionHeader(R.string.method_version_title)
         Paragraph(stringResource(R.string.method_version_text, facts.engineVersion.toString()))

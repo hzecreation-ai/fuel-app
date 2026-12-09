@@ -5,6 +5,7 @@ import app.fuel.domain.SessionRequest
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
 import app.fuel.engine.SweatProfile
+import app.fuel.engine.WaterVenue
 import kotlin.math.nextDown
 import kotlin.math.roundToLong
 import kotlin.random.Random
@@ -23,6 +24,12 @@ object GoldenCaseFactory {
 
     /** Nombre de cas `random` dont la composition et l'échéancier sont figés (CA4 : au moins 50). */
     const val RANDOM_COMPOSITION = 60
+
+    /**
+     * Sports du corpus v7, figés (ticket 084-c) : la natation ajoutée au catalogue ne doit changer ni les cas v7 ni le
+     * tirage à graine fixe (`pick(Sport.entries)` aurait décalé toute la suite).
+     */
+    val V7_SPORTS: List<Sport> = listOf(Sport.CYCLING, Sport.RUNNING, Sport.TRAIL)
 
     private val FTPS = listOf(150.0, 210.0, 320.0)
     private val LEVELS = IntensityLevel.entries
@@ -207,6 +214,7 @@ object GoldenCaseFactory {
         Sport.CYCLING -> power(120.0, 250.0, intensityFactor = 0.75)
         Sport.RUNNING -> perceived(sport, 120.0, level = IntensityLevel.TEMPO)
         Sport.TRAIL -> perceived(sport, 120.0, rpe = 6).copy(distanceKm = 18.0, elevationGainM = 900.0)
+        Sport.SWIMMING -> swim(120.0, WaterVenue.OPEN_WATER, feedSupport = true)
     }
 
     /**
@@ -238,7 +246,7 @@ object GoldenCaseFactory {
             Triple(45.0, null, "pic 45 °C sans humidité")
         )
         val result = mutableListOf<Pair<SessionRequest, String>>()
-        for (sport in Sport.entries) {
+        for (sport in V7_SPORTS) {
             for ((temperature, humidity) in conditions) {
                 for ((peakT, peakH, note) in peaks) {
                     // Le pic n'a de sens qu'avec une moyenne connue ; sans température, un seul cas sans pic.
@@ -258,7 +266,7 @@ object GoldenCaseFactory {
     /** Profils de sudation (absent + 3) × poids (absent, 50, 95, bornes 30 / 200, 130 kg) × intestin entraîné. */
     private fun profiles(): List<SessionRequest> {
         val result = mutableListOf<SessionRequest>()
-        for (sport in Sport.entries) {
+        for (sport in V7_SPORTS) {
             for (profile in listOf(null) + SweatProfile.entries) {
                 for (weight in listOf(null, 50.0, 95.0, 30.0, 200.0, 130.0)) {
                     for (trainedGut in listOf(false, true)) {
@@ -495,7 +503,7 @@ object GoldenCaseFactory {
         val edgeDurations =
             listOf(1.0, 29.0, 30.0, 45.0, 59.0, 60.0, 75.0, 90.0, 120.0, 150.0, 180.0, 360.0, 1_440.0, 2_880.0)
         return List(RANDOM_COUNT) {
-            val sport = pick(Sport.entries)
+            val sport = pick(V7_SPORTS)
             val modes = if (sport.supportsPower) {
                 IntensityMode.entries
             } else {
@@ -577,6 +585,346 @@ object GoldenCaseFactory {
                 peakRelativeHumidityPercent = peakHumidity,
                 trainedGut = chance(0.3)
             )
+        }
+    }
+
+    // --- Natation (corpus v8, ticket 084-c) ---
+
+    /** Graine du tirage de la famille `swim-random` (distincte de [SEED] : le tirage v7 reste intact). */
+    const val SWIM_SEED: Long = 20_261_284L
+
+    /** Nombre de cas de natation tirés au sort. */
+    const val SWIM_RANDOM_COUNT = 200
+
+    /** Nombre de cas `swim-random` dont la composition et l'échéancier sont figés. */
+    const val SWIM_RANDOM_COMPOSITION = 40
+
+    /** Durées de la natation (min) : bornes du 084 (75, 90, 120, 150) et leurs voisines (CA8 du 084-c). */
+    val SWIM_DURATIONS: List<Double> =
+        listOf(30.0, 60.0, 74.0, 75.0, 89.0, 90.0, 91.0, 120.0, 121.0, 150.0, 151.0, 180.0, 240.0)
+
+    /** Températures de l'eau (°C) : paliers de la table, seuils « eau chaude » (28 / 24 °C) et bornes de saisie. */
+    val SWIM_TEMPERATURES: List<Double?> =
+        listOf(null, 15.0, 18.0, 21.0, 22.0, 24.0, 24.1, 26.0, 28.0, 28.1, 30.0, 0.0, 40.0)
+
+    /** Situations de nage valides : piscine, eau libre sans puis avec ravitaillement. */
+    private val SWIM_SETTINGS: List<Triple<WaterVenue, Boolean, String>> = listOf(
+        Triple(WaterVenue.POOL, false, "piscine"),
+        Triple(WaterVenue.OPEN_WATER, false, "eau libre sans ravitaillement"),
+        Triple(WaterVenue.OPEN_WATER, true, "eau libre avec ravitaillement")
+    )
+
+    /**
+     * Corpus v8 : **tous les cas v7 à l'identique** (mêmes identifiants, mêmes entrées, même ordre ; vérifié par
+     * `GoldenCorpusV8Test`), suivis des familles de la natation.
+     */
+    fun v8(): List<GoldenCase> {
+        val swim = mutableListOf<GoldenCase>()
+        fun add(family: String, request: SessionRequest, note: String = "") {
+            val index = swim.count { it.family == family } + 1
+            swim += GoldenCase(
+                "$family-${index.toString().padStart(4, '0')}",
+                family,
+                note,
+                GoldenParameters.DEFAULT,
+                request
+            )
+        }
+        swimDurations().forEach { (request, note) -> add(GoldenFamilies.SWIM_DURATIONS, request, note) }
+        swimWater().forEach { (request, note) -> add(GoldenFamilies.SWIM_WATER, request, note) }
+        swimIntensity().forEach { (request, note) -> add(GoldenFamilies.SWIM_INTENSITY, request, note) }
+        swimProfiles().forEach { add(GoldenFamilies.SWIM_PROFILES, it) }
+        swimReference().forEach { (request, note) -> add(GoldenFamilies.SWIM_REFERENCE, request, note) }
+        swimInvalid().forEach { (request, note) -> add(GoldenFamilies.SWIM_INVALID, request, note) }
+        swimRandom().forEach { add(GoldenFamilies.SWIM_RANDOM, it) }
+        return all() + withSwimComposition(swim)
+    }
+
+    /** Durées de la famille `swim-intake-cap` (ticket 119) : 1 arrêt (91 à 104), 2 arrêts dès 105, et au-delà. */
+    val INTAKE_CAP_DURATIONS: List<Double> =
+        listOf(91.0, 94.0, 95.0, 100.0, 104.0, 105.0, 120.0, 130.0, 150.0, 151.0, 180.0, 240.0)
+
+    /** Intervalles imposés de la famille `swim-intake-cap` pour 3 h Course, intestin entraîné (CA5 du 119). */
+    val INTAKE_CAP_INTERVALS: List<Double> = listOf(20.0, 30.0, 35.0, 40.0, 45.0)
+
+    /**
+     * Corpus v9 (ticket 119) : **tous les cas v8 à l'identique** (mêmes identifiants, entrées, ordre ; vérifié par
+     * `GoldenCorpusV9Test`), suivis de la famille `swim-intake-cap`, tout entière dans le sous-ensemble composition /
+     * échéancier : eau libre avec ravitaillement × [INTAKE_CAP_DURATIONS] × Tempo, Seuil, Course × eau 22 et 30 °C ×
+     * intestin entraîné non / oui ; puis les intervalles imposés (clé `scheduleIntervalMinutes`).
+     */
+    fun v9(): List<GoldenCase> {
+        val cases = mutableListOf<GoldenCase>()
+        fun add(request: SessionRequest, note: String, interval: Double? = null) {
+            val family = GoldenFamilies.SWIM_INTAKE_CAP
+            cases += GoldenCase(
+                "$family-${(cases.size + 1).toString().padStart(4, '0')}",
+                family,
+                note,
+                GoldenParameters.DEFAULT,
+                request,
+                composition = true,
+                scheduleIntervalMinutes = interval
+            )
+        }
+        val fed = "eau libre avec ravitaillement"
+        for (minutes in INTAKE_CAP_DURATIONS) {
+            for (level in listOf(IntensityLevel.TEMPO, IntensityLevel.THRESHOLD, IntensityLevel.RACE)) {
+                for (temperature in listOf(22.0, 30.0)) {
+                    for (gut in listOf(false, true)) {
+                        add(
+                            swim(
+                                minutes,
+                                WaterVenue.OPEN_WATER,
+                                true,
+                                level,
+                                temperature = temperature,
+                                trainedGut = gut
+                            ),
+                            fed
+                        )
+                    }
+                }
+            }
+        }
+        val race = swim(180.0, WaterVenue.OPEN_WATER, true, IntensityLevel.RACE, temperature = 22.0, trainedGut = true)
+        INTAKE_CAP_INTERVALS.forEach { add(race, "119 CA5 : 3 h Course, intestin entraîné, intervalle imposé", it) }
+        for (minutes in listOf(91.0, 94.0)) {
+            add(
+                swim(minutes, WaterVenue.OPEN_WATER, true, IntensityLevel.THRESHOLD, temperature = 22.0),
+                "119 CA7 : Seuil, intervalle imposé de 40 min, aucun arrêt",
+                40.0
+            )
+        }
+        return v8() + cases
+    }
+
+    private fun swim(
+        minutes: Double?,
+        venue: WaterVenue?,
+        feedSupport: Boolean = false,
+        level: IntensityLevel = IntensityLevel.TEMPO,
+        rpe: Int? = null,
+        temperature: Double? = null,
+        wetsuit: Boolean = false,
+        trainedGut: Boolean = false
+    ) = SessionRequest(
+        sport = Sport.SWIMMING,
+        intensityMode = if (rpe != null) IntensityMode.RPE else IntensityMode.LEVEL,
+        durationMinutes = minutes,
+        rpe = rpe,
+        level = level.takeIf { rpe == null },
+        trainedGut = trainedGut,
+        waterVenue = venue,
+        waterTemperatureCelsius = temperature,
+        wetsuit = wetsuit,
+        feedSupport = feedSupport
+    )
+
+    /** Chaque situation × [SWIM_DURATIONS] × intestin entraîné, niveau Tempo, sans température. */
+    private fun swimDurations(): List<Pair<SessionRequest, String>> = SWIM_SETTINGS.flatMap { (venue, feed, label) ->
+        SWIM_DURATIONS.flatMap { minutes ->
+            listOf(false, true).map { gut -> swim(minutes, venue, feed, trainedGut = gut) to label }
+        }
+    }
+
+    /** Chaque situation × [SWIM_TEMPERATURES] × combinaison, 3 h, niveau Tempo. */
+    private fun swimWater(): List<Pair<SessionRequest, String>> = SWIM_SETTINGS.flatMap { (venue, feed, label) ->
+        SWIM_TEMPERATURES.flatMap { temperature ->
+            listOf(false, true).map { wetsuit ->
+                swim(180.0, venue, feed, temperature = temperature, wetsuit = wetsuit) to label
+            }
+        }
+    }
+
+    /** Niveaux et RPE 1 à 10 : eau libre avec ravitaillement (1 h 45 et 3 h, intestin entraîné) et piscine 2 h. */
+    private fun swimIntensity(): List<Pair<SessionRequest, String>> {
+        val result = mutableListOf<Pair<SessionRequest, String>>()
+        val fed = "eau libre avec ravitaillement"
+        for (minutes in listOf(105.0, 180.0)) {
+            for (gut in listOf(false, true)) {
+                LEVELS.forEach {
+                    result +=
+                        swim(minutes, WaterVenue.OPEN_WATER, true, level = it, trainedGut = gut) to fed
+                }
+                RPES.forEach { result += swim(minutes, WaterVenue.OPEN_WATER, true, rpe = it, trainedGut = gut) to fed }
+            }
+        }
+        LEVELS.forEach { result += swim(120.0, WaterVenue.POOL, level = it) to "piscine" }
+        RPES.forEach { result += swim(120.0, WaterVenue.POOL, rpe = it) to "piscine" }
+        return result
+    }
+
+    /**
+     * Profil de sudation (absent + 3) × poids (absent, 50, 95, bornes 30 / 200) × air (absent, 35 °C / 80 %) : la
+     * perte dans l'eau ne lit ni l'air, ni le profil, ni le poids (084-b, Q6) ; le poids sert à la perte tolérée.
+     */
+    private fun swimProfiles(): List<SessionRequest> {
+        val result = mutableListOf<SessionRequest>()
+        for (profile in listOf(null) + SweatProfile.entries) {
+            for (weight in listOf(null, 50.0, 95.0, 30.0, 200.0)) {
+                for (air in listOf<Pair<Double?, Double?>>(null to null, 35.0 to 80.0)) {
+                    result += swim(180.0, WaterVenue.OPEN_WATER, true, temperature = 26.0).copy(
+                        sweatProfile = profile,
+                        bodyMassKg = weight,
+                        temperatureCelsius = air.first,
+                        relativeHumidityPercent = air.second
+                    )
+                }
+            }
+        }
+        return result
+    }
+
+    /** Cas nommés de la fiche 084 (CA3 à CA12, Q3 à Q11) et du 084-c (CA5). */
+    private fun swimReference(): List<Pair<SessionRequest, String>> {
+        val ow = WaterVenue.OPEN_WATER
+        val pool = WaterVenue.POOL
+        return listOf(
+            swim(60.0, pool) to "084 CA3 : piscine 1 h, rien pendant, conseils avant / après",
+            swim(120.0, pool) to "084 CA4 : piscine 2 h, rien pendant, collation dans l'heure avant",
+            swim(60.0, ow) to "084 CA6 : eau libre sans ravitaillement 1 h",
+            swim(120.0, ow) to "084 CA6 : eau libre sans ravitaillement 2 h, pas d'accompagnateur (Q3)",
+            swim(121.0, ow) to "084 CA6 : eau libre sans ravitaillement 2 h 01, accompagnateur (Q3)",
+            swim(240.0, ow) to "084 CA6 : eau libre sans ravitaillement 4 h, accompagnateur",
+            swim(89.0, ow, true) to "084 CA7 : avec ravitaillement 1 h 29, aucune prise",
+            swim(90.0, ow, true) to "084 CA7 : avec ravitaillement 1 h 30 pile, aucune prise",
+            swim(91.0, ow, true) to "084 CA7 : avec ravitaillement 1 h 31, prises",
+            swim(120.0, ow, true) to "084 CA8 : 2 h Tempo, 45 g/h sous le plafond de 60",
+            swim(150.0, ow, true, IntensityLevel.RACE, trainedGut = true) to
+                "084 CA8 (Q4) : 2 h 30 pile, intestin entraîné, plafond 60 g/h",
+            swim(151.0, ow, true, IntensityLevel.RACE, trainedGut = true) to
+                "084 CA8 (Q4) : 2 h 31, intestin entraîné, plafond 90 g/h",
+            swim(105.0, ow, true, IntensityLevel.VERY_EASY) to
+                "Q5 : Très facile 1 h 45, matrice sans plancher (17,5 g/h)",
+            swim(180.0, ow, true, IntensityLevel.RACE) to "084 CA9 : 3 h niveau Course, ≤ 60 g/h",
+            swim(180.0, ow, true, IntensityLevel.RACE, trainedGut = true) to
+                "084 CA9 : 3 h niveau Course, intestin entraîné, ≤ 90 g/h",
+            swim(240.0, ow, true, temperature = 30.0) to "084 CA9 : eau à 30 °C, eau ramenée à 400 mL/h",
+            swim(74.0, pool) to "Q8 : collation avant à 74 min, absente",
+            swim(75.0, pool) to "Q8 : collation avant à 75 min, présente",
+            swim(60.0, pool, temperature = 28.0) to "Q11 : eau à 28 °C, pas d'avertissement",
+            swim(60.0, pool, temperature = 28.1) to "Q11 : eau à 28,1 °C, eau chaude",
+            swim(60.0, ow, temperature = 24.0, wetsuit = true) to "Q11 : combinaison à 24 °C, pas d'avertissement",
+            swim(60.0, ow, temperature = 24.1, wetsuit = true) to "Q11 : combinaison à 24,1 °C, eau chaude",
+            swim(60.0, pool).copy(bodyMassKg = 70.0) to "poids saisi : perte tolérée et perte attendue",
+            swim(1.0, ow, true) to "durée minimale 1 min",
+            SessionRequest(
+                Sport.SWIMMING,
+                IntensityMode.IF,
+                120.0,
+                ftpWatts = 210.0,
+                intensityFactor = 0.8,
+                rpe = 6,
+                waterVenue = ow,
+                feedSupport = true
+            ) to "IF en natation : méthode sans capteur (RPE)",
+            swim(120.0, ow, true).copy(distanceKm = 3.0, elevationGainM = 0.0) to "parcours ignoré en natation",
+            swim(180.0, ow, true).copy(
+                temperatureCelsius = 25.0,
+                peakTemperatureCelsius = 35.0,
+                peakRelativeHumidityPercent = 60.0
+            ) to "pic de chaleur de l'air : sans effet dans l'eau"
+        )
+    }
+
+    /** Saisies refusées par les contrôles du catalogue (CA2) et erreurs propres à l'eau, seules ou cumulées. */
+    private fun swimInvalid(): List<Pair<SessionRequest, String>> {
+        val ride = power(90.0, 210.0, intensityFactor = 0.70)
+        val run = perceived(Sport.RUNNING, 90.0, rpe = 5)
+        val trail = perceived(Sport.TRAIL, 120.0, rpe = 5)
+        val noVenue = swim(120.0, null)
+        return listOf(
+            noVenue to "natation sans lieu de nage",
+            noVenue.copy(waterTemperatureCelsius = 20.0, wetsuit = true) to "natation sans lieu, eau saisie",
+            swim(120.0, WaterVenue.POOL, feedSupport = true) to "ravitaillement en piscine",
+            noVenue.copy(feedSupport = true) to "ravitaillement sans lieu de nage",
+            ride.copy(waterVenue = WaterVenue.POOL) to "vélo avec un lieu de nage",
+            run.copy(waterVenue = WaterVenue.OPEN_WATER, waterTemperatureCelsius = 99.0) to
+                "course avec une eau à 99 °C : refusée, jamais lue",
+            trail.copy(feedSupport = true) to "trail avec ravitaillement",
+            run.copy(waterVenue = WaterVenue.OPEN_WATER, feedSupport = true) to "course avec eau et ravitaillement",
+            run.copy(wetsuit = true) to "course avec la combinaison seule : ignorée (acceptée)",
+            swim(120.0, WaterVenue.OPEN_WATER, temperature = -1.0) to "eau sous 0 °C",
+            swim(120.0, WaterVenue.OPEN_WATER, temperature = 41.0) to "eau au-delà de 40 °C",
+            swim(120.0, WaterVenue.POOL, rpe = 11) to "RPE 11 en natation",
+            swim(120.0, WaterVenue.POOL).copy(intensityMode = IntensityMode.RPE, level = null) to "RPE absent",
+            swim(0.0, WaterVenue.POOL) to "durée 0 en natation",
+            swim(-5.0, WaterVenue.POOL) to "durée négative en natation",
+            swim(0.5, WaterVenue.POOL) to "durée 0,5 min : trop courte pour l'hydratation",
+            swim(2_881.0, WaterVenue.OPEN_WATER, true) to "durée au-delà de 48 h",
+            swim(null, WaterVenue.OPEN_WATER) to "durée absente en natation",
+            swim(120.0, WaterVenue.POOL).copy(bodyMassKg = 10.0) to "poids sous le minimum en natation",
+            noVenue.copy(
+                intensityMode = IntensityMode.RPE,
+                rpe = 11,
+                level = null,
+                bodyMassKg = 10.0,
+                feedSupport = true
+            ) to
+                "cumul : RPE 11, poids 10 kg, sans lieu, ravitaillement (catalogue en dernier)",
+            swim(0.0, WaterVenue.POOL, temperature = 45.0, feedSupport = true) to
+                "cumul : durée 0, eau à 45 °C, ravitaillement en piscine",
+            ride.copy(intensityFactor = 2.0, waterVenue = WaterVenue.POOL, feedSupport = true) to
+                "cumul : IF 2 au vélo, lieu de nage et ravitaillement"
+        )
+    }
+
+    /** Tirage à graine fixe ([SWIM_SEED]) de séances de natation, dont quelques saisies incohérentes. */
+    private fun swimRandom(): List<SessionRequest> {
+        val random = Random(SWIM_SEED)
+        fun chance(p: Double) = random.nextDouble() < p
+        fun between(from: Double, to: Double, decimals: Int) = round(from + random.nextDouble() * (to - from), decimals)
+        fun <T> pick(values: List<T>): T = values[random.nextInt(values.size)]
+        return List(SWIM_RANDOM_COUNT) {
+            val venue = if (chance(0.03)) null else pick(WaterVenue.entries)
+            val feed = if (venue == WaterVenue.OPEN_WATER) chance(0.5) else chance(0.03)
+            val mode = if (chance(0.03)) IntensityMode.IF else pick(listOf(IntensityMode.RPE, IntensityMode.LEVEL))
+            val minutes = when {
+                chance(0.2) -> pick(SWIM_DURATIONS)
+                chance(0.05) -> between(1.0, 600.0, 2)
+                else -> between(20.0, 300.0, 0)
+            }
+            val temperature = when {
+                chance(0.25) -> null
+                chance(0.05) -> pick(listOf(0.0, 40.0))
+                else -> between(10.0, 33.0, 1)
+            }
+            SessionRequest(
+                sport = Sport.SWIMMING,
+                intensityMode = mode,
+                durationMinutes = minutes,
+                ftpWatts = if (mode == IntensityMode.IF) 210.0 else null,
+                intensityFactor = if (mode == IntensityMode.IF) between(0.5, 1.0, 2) else null,
+                rpe = (1 + random.nextInt(10)).takeIf { mode == IntensityMode.RPE },
+                level = pick(LEVELS).takeIf { mode == IntensityMode.LEVEL },
+                temperatureCelsius = if (chance(0.3)) between(5.0, 38.0, 1) else null,
+                sweatProfile = if (chance(0.5)) null else pick(SweatProfile.entries),
+                bodyMassKg = if (chance(0.5)) null else between(45.0, 110.0, 1),
+                trainedGut = chance(0.4),
+                waterVenue = venue,
+                waterTemperatureCelsius = temperature,
+                wetsuit = chance(0.4),
+                feedSupport = feed
+            )
+        }
+    }
+
+    /**
+     * Sous-ensemble composition / échéancier de la natation : tous les `swim-reference` et `swim-durations`, les
+     * [SWIM_RANDOM_COMPOSITION] premiers `swim-random`, un cas sur quatre des autres familles valides.
+     */
+    private fun withSwimComposition(cases: List<GoldenCase>): List<GoldenCase> {
+        val counters = mutableMapOf<String, Int>()
+        return cases.map { case ->
+            val rank = counters.merge(case.family, 1, Int::plus)!! - 1
+            val selected = when (case.family) {
+                GoldenFamilies.SWIM_REFERENCE, GoldenFamilies.SWIM_DURATIONS -> true
+                GoldenFamilies.SWIM_RANDOM -> rank < SWIM_RANDOM_COMPOSITION
+                GoldenFamilies.SWIM_INVALID -> false
+                else -> rank % 4 == 0
+            }
+            case.copy(composition = selected)
         }
     }
 
