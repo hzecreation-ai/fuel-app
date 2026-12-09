@@ -323,6 +323,13 @@ Valeurs de la fiche 084 (section « Sources vérifiées », qui prime sur l'étu
 
 - **Relecture par un diététicien du sport recommandée avant publication** (fiche 084, CA20), en particulier le
   plafond de 400 mL/h, la table de sudation et les seuils de l'avertissement « eau chaude ».
+- **Affichage (ticket 084-i)** : la page « Comment c'est calculé », section « Natation », cite ces valeurs en les
+  lisant dans `rulesFor(SWIMMING)`, `scheduleFor(SWIMMING)` et `hydration.waterSweat` (`MethodFacts.Swimming`), présente
+  les [CHOIX PROJET] comme « choix de l'appli, à faire relire par un diététicien du sport » et ajoute à la liste des
+  sources : Cox et al. 2002 ; Macaluso F. et al. (2011), « Effects of three different water temperatures on
+  dehydration in competitive swimmers », *Science & Sports* 26(5):265-271 (5 km à 23, 27 et 32 °C) ; Shaw et al.
+  (2014), « Nutrition considerations for open-water swimming », *IJSNEM* ; World Triathlon et World Aquatics (repères
+  des seuils « eau chaude »).
 
 ## Composition du ravito (RAV-2, ticket 006) — à valider (D1)
 
