@@ -68,5 +68,15 @@ package app.fuel.engine
  *   trail inchangés (corpus v7 vert) ; corpus v8 rejoué avec `parameters-v8.json`. BUG-209 : la proposition ne dépasse
  *   pas le plafond par arrêt (60 g / 300 mL, sans tolérance ; `CompositionTargets.stopLimits`, même répartition que
  *   l'échéancier, `StopLoads`) ; le seuil d'alerte + 10 % reste celui de `LARGE_INTAKE`.
+ * - 10 : triathlon (ticket 085-c ; ADR 014 § 2 ; valeurs du PO et décisions du porteur du 09/12/2026, fiche 085-a) —
+ *   porte d'entrée `multisport.MultisportEngine`, qui appelle `SessionEngine` une fois par segment sportif (durée du
+ *   segment) puis agrège : natation sans prise, son besoin théorique de glucides (`SessionResult.theoreticalCarbs`,
+ *   simple ajout) reporté uniformément sur tout le vélo sous son plafond (surplus abandonné, signalé au-delà de 10 g ;
+ *   eau et sodium jamais reportés) ; course sans rattrapage ; T1 et T2 sans prise ; plafond des glucides totaux (table
+ *   de plafond du vélo lue sur la durée totale, 60 g/h en format court) ; format court (total ≤ 150 min : 30–60 g/h,
+ *   rien ≤ 75 min au total ni sur un segment ≤ 30 min) ; avant / après de la natation sur la durée totale (collation au
+ *   plus tard 15 min avant, `CarbSnackAdvice.latestMinutesBefore`) ; réglages d'échéancier par segment (vélo 15 / 0
+ *   min). Nouveau bloc sérialisé `multisport` ([MultisportParameters], valeurs [P] / [F] du PO, défaut au constructeur).
+ *   Séances simples **inchangées** (corpus v9 rejoué avec `parameters-v9.json`, seule exception `engineVersion`).
  */
-const val ENGINE_VERSION: Int = 9
+const val ENGINE_VERSION: Int = 10

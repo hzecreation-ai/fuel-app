@@ -27,6 +27,10 @@ import kotlinx.serialization.Serializable
  * Relecture tolérante ([SportRulesMapSerializer], ticket 084-b) : JSON écrit inchangé ; à la lecture, l'entrée d'un sport
  * inconnu (ajouté par une version ultérieure) est ignorée, une valeur inconnue dans l'entrée d'un sport connu reste
  * une erreur.
+ *
+ * Bloc [multisport] (triathlon, ADR 014 § 2, ticket 085-c, moteur v10) : valeurs du PO au constructeur
+ * ([MultisportParameters]) ; lu seulement pour une séance `MULTISPORT`, qui n'existe pas avant la v10. Un bloc enregistré
+ * avant la v10 n'a pas ce champ : relu, il prend ces valeurs, sans effet sur une séance simple.
  */
 @Serializable
 data class EngineParameters(
@@ -37,9 +41,13 @@ data class EngineParameters(
     val composition: CompositionParameters = CompositionParameters(),
     val schedule: ScheduleParameters = ScheduleParameters(),
     @Serializable(with = SportRulesMapSerializer::class)
-    val sportRules: Map<Sport, SportRules> = emptyMap()
+    val sportRules: Map<Sport, SportRules> = emptyMap(),
+    val multisport: MultisportParameters = MultisportParameters()
 ) {
     init {
+        require(multisport.bikeNoCarbFirstMinutes + multisport.bikeNoCarbLastMinutes < schedule.maxDurationMinutes) {
+            "bike no-carb windows longer than the max duration"
+        }
         // Règles d'un sport cohérentes avec l'échéancier commun (tickets 111 et 084-c) : bornes du sport dans celles de
         // `schedule`, intervalle du sport (ou commun) dans les bornes effectives, fenêtres plus courtes que la durée max.
         sportRules.values.forEach { rules ->

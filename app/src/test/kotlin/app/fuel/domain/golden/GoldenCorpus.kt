@@ -77,6 +77,25 @@ object GoldenFamilies {
 
     /** Familles du corpus v9 : celles du v8, puis le plafond par prise (ticket 119). */
     val ALL_V9: List<String> = ALL_V8 + SWIM_INTAKE_CAP
+
+    /**
+     * Familles des séances simples du corpus v10 (ticket 085-c) : celles du v9, à l'identique. Le triathlon est dans
+     * `multisport.jsonl` ([MULTISPORT]).
+     */
+    val ALL_V10: List<String> = ALL_V9
+
+    // Triathlon (ticket 085-c), fichier `multisport.jsonl` du corpus v10 seulement.
+    const val TRI_PRESETS = "tri-presets"
+    const val TRI_FREE = "tri-free"
+    const val TRI_CATCH_UP = "tri-catch-up"
+    const val TRI_SURPLUS = "tri-surplus"
+    const val TRI_SHORT = "tri-short"
+    const val TRI_SHORT_SEGMENTS = "tri-short-segments"
+    const val TRI_INVALID = "tri-invalid"
+
+    /** Familles de `multisport.jsonl`, dans l'ordre du fichier. */
+    val MULTISPORT: List<String> =
+        listOf(TRI_PRESETS, TRI_FREE, TRI_CATCH_UP, TRI_SURPLUS, TRI_SHORT, TRI_SHORT_SEGMENTS, TRI_INVALID)
 }
 
 /**
@@ -182,6 +201,12 @@ object GoldenResources {
 
     /** Corpus v9 (ticket 119). */
     const val DIR_V9 = "golden/engine-v9"
+
+    /** Corpus v10 (ticket 085-c) : séances simples (`cases.jsonl`) et triathlon ([MULTISPORT_CASES]). */
+    const val DIR_V10 = "golden/engine-v10"
+
+    /** Cas du triathlon du corpus v10. */
+    const val MULTISPORT_CASES = "multisport.jsonl"
     const val CASES = "cases.jsonl"
 
     /** JSON des lignes : compact, nombres écrits par `Double.toString` (aller-retour exact). */

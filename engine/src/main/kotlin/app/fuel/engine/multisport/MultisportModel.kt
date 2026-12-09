@@ -1,0 +1,176 @@
+package app.fuel.engine.multisport
+
+import app.fuel.engine.ENGINE_VERSION
+import app.fuel.engine.EngineParameters
+import app.fuel.engine.ScheduleParameters
+import app.fuel.engine.Sport
+import app.fuel.engine.WaterVenue
+import app.fuel.engine.composition.CompositionTargets
+import app.fuel.engine.recovery.RecoveryAdvice
+import app.fuel.engine.session.SessionAdvice
+import app.fuel.engine.session.SessionInput
+import app.fuel.engine.session.SessionResult
+import app.fuel.engine.session.compositionTargets
+
+/**
+ * Segment d'un triathlon, dans l'ordre fixe de la course (ADR 014, décision du porteur du 07/12/2026) ; [position] = la
+ * colonne `session_segment.position` (085-b). [sport] : sport du segment, `null` pour une transition.
+ */
+enum class MultisportLeg(val position: Int, val sport: Sport?) {
+    SWIM(0, Sport.SWIMMING),
+    T1(1, null),
+    BIKE(2, Sport.CYCLING),
+    T2(3, null),
+    RUN(4, Sport.RUNNING)
+}
+
+/**
+ * Entrée de [MultisportEngine] (ADR 014 § 2) : un triathlon, natation → T1 → vélo → T2 → course. Chaque segment sportif
+ * est une [SessionInput] **inchangée** (ADR 013 § 2), avec la durée du segment ; l'adaptateur de l'appli
+ * (`MultisportRequest` → `MultisportInput`) y recopie les conditions communes (air, poids, sudation, intestin entraîné).
+ *
+ * Contrat (vérifié à la construction, erreur de programmation sinon) : sports dans l'ordre (natation, vélo, course) ;
+ * natation en eau libre sans ravitaillement (décision du porteur du 09/12/2026 : l'adaptateur impose
+ * `WaterConditions(OPEN_WATER)` et `feedSupport = false`). Les durées des transitions sont des saisies : une durée
+ * négative ou non finie est refusée par le moteur (`DURATION_NOT_POSITIVE`), 0 est accepté.
+ *
+ * @property t1Minutes / [t2Minutes] durées des transitions, en minutes (aucune prise).
+ */
+data class MultisportInput(
+    val swim: SessionInput,
+    val t1Minutes: Double,
+    val bike: SessionInput,
+    val t2Minutes: Double,
+    val run: SessionInput
+) {
+    init {
+        // Sports des segments : ceux de [MultisportLeg], seule définition de l'ordre du triathlon.
+        require(
+            swim.sport == MultisportLeg.SWIM.sport && bike.sport == MultisportLeg.BIKE.sport &&
+                run.sport == MultisportLeg.RUN.sport
+        ) {
+            "triathlon segments must be swimming, cycling, running"
+        }
+        require(swim.water?.venue == WaterVenue.OPEN_WATER && !swim.feedSupport) {
+            "triathlon swim must be open water without feed support"
+        }
+    }
+}
+
+/** Règle du triathlon qui a changé la cible de glucides d'un segment, dans l'ordre d'application. */
+enum class CarbAdjustment {
+    /** Format court, durée totale ≤ `shortFormatNoCarbsMaxTotalMinutes` : aucun glucide pendant. */
+    SHORT_FORMAT_NO_CARBS,
+
+    /** Format court, segment ≤ `shortFormatNoCarbsMaxSegmentMinutes` : aucun glucide sur ce segment. */
+    SHORT_SEGMENT_NO_CARBS,
+
+    /** Format court : cible relevée au plancher (`shortFormatMinCarbsGramsPerHour`). */
+    SHORT_FORMAT_FLOOR,
+
+    /** Format court : cible ramenée au plafond (`shortFormatMaxCarbsGramsPerHour`). */
+    SHORT_FORMAT_CAP,
+
+    /** Vélo : rattrapage du déficit de la natation ajouté. */
+    CATCH_UP,
+
+    /** Glucides totaux ramenés au plafond total ([TotalCarbsCap]). */
+    TOTAL_CAP
+}
+
+/**
+ * Un segment sportif du triathlon.
+ *
+ * @property result résultat du segment : celui de `SessionEngine` (durée du segment, règles du sport), cibles de glucides
+ * **après** les règles du triathlon (format court, rattrapage, plafond total) ; étapes `SOFT_CAP` (plafond effectif du
+ * segment), `TARGET_PER_HOUR` et `TOTAL` mises à jour. Natation : aucune prise, ni conseil, ni avertissement
+ * « accompagnateur », ni détail de la sueur de la nage (étapes, avertissements et hypothèses de l'eau retirés).
+ * @property schedule réglages effectifs de l'échéancier du segment : `scheduleFor(sport)` dont seules les fenêtres sans
+ * glucides changent (vélo : `multisport.bikeNoCarbFirstMinutes` / `bikeNoCarbLastMinutes`). L'écran Horaires, la séance
+ * en cours et les rappels d'un triathlon lisent ces réglages, jamais `scheduleFor(session.sport)`.
+ * @property baseCarbsGramsPerHour cible de glucides du segment calculé seul (avant les règles du triathlon ; 0 en
+ * natation).
+ * @property adjustments règles du triathlon appliquées à ce segment, dans l'ordre.
+ */
+data class MultisportSegmentResult(
+    val leg: MultisportLeg,
+    val result: SessionResult,
+    val schedule: ScheduleParameters,
+    val baseCarbsGramsPerHour: Double,
+    val adjustments: List<CarbAdjustment>
+) {
+    /** Cibles de la composition du segment (`PlanComposer` appelé par segment) ; `stopLimits` nul en triathlon. */
+    fun compositionTargets(): CompositionTargets = result.compositionTargets()
+}
+
+/**
+ * Rattrapage de la natation (ADR 014 § 2, valeurs 5a à 5c du PO) : déficit = besoin théorique de glucides de la nage,
+ * réparti uniformément sur tout le vélo, sans dépasser le plafond horaire du vélo ; le reste est abandonné. Glucides
+ * seulement : eau et sodium jamais reportés.
+ *
+ * @property deficitGrams besoin théorique de la nage (`SessionResult.theoreticalCarbs`).
+ * @property addedGrams glucides ajoutés au vélo (après le plafond total).
+ * @property droppedGrams surplus abandonné (= déficit − ajout) ; signalé au-delà de `catchUpSurplusWarningGrams`.
+ */
+data class CatchUp(val deficitGrams: Double, val addedGrams: Double, val droppedGrams: Double) {
+    /** Ajout horaire réparti sur le vélo de [bikeDurationMinutes] minutes. */
+    fun addedGramsPerHour(bikeDurationMinutes: Double): Double = addedGrams / (bikeDurationMinutes / MINUTES_PER_HOUR)
+}
+
+/**
+ * Plafond des glucides totaux (valeur 6 du PO) : [gramsPerHour] × durée totale, transitions comprises ; [gramsPerHour]
+ * = table de plafond selon la durée du vélo (intestin entraîné compris) lue sur la durée totale, ou 60 g/h en format
+ * court. [reducedGrams] : glucides retirés pour le respecter (0 s'il ne lie pas).
+ */
+data class TotalCarbsCap(val gramsPerHour: Double, val grams: Double, val reducedGrams: Double)
+
+/** Totaux de la séance (somme des segments ; transitions à 0). Moyennes horaires sur la durée totale. */
+data class MultisportTotals(
+    val durationMinutes: Double,
+    val carbsGrams: Double,
+    val waterMl: Double,
+    val sodiumMg: Double
+) {
+    val carbsGramsPerHour: Double get() = carbsGrams / hours
+    val waterMlPerHour: Double get() = waterMl / hours
+    val sodiumMgPerHour: Double get() = sodiumMg / hours
+    private val hours: Double get() = durationMinutes / MINUTES_PER_HOUR
+}
+
+/** Avertissements propres à la séance multisport. */
+enum class MultisportWarning {
+    /** Rattrapage de la natation : surplus abandonné au-delà de `catchUpSurplusWarningGrams` (valeur 5b du PO). */
+    CATCH_UP_SURPLUS_DROPPED
+}
+
+/**
+ * Résultat de [MultisportEngine].
+ *
+ * @property totalDurationMinutes natation + T1 + vélo + T2 + course.
+ * @property shortFormat format court (durée totale ≤ `shortFormatMaxTotalMinutes`, seuil inclus).
+ * @property advice conseils avant / après **une seule fois** pour la séance, ceux de la natation lus sur la durée totale
+ * (collation au plus tard `snackLatestMinutesBefore` avant le départ) ; jamais l'avertissement « accompagnateur ».
+ * @property recovery récupération CAL-3 de la séance (une fois, après la course).
+ */
+data class MultisportResult(
+    val swim: MultisportSegmentResult,
+    val t1Minutes: Double,
+    val bike: MultisportSegmentResult,
+    val t2Minutes: Double,
+    val run: MultisportSegmentResult,
+    val totalDurationMinutes: Double,
+    val shortFormat: Boolean,
+    val catchUp: CatchUp,
+    val totalCarbsCap: TotalCarbsCap,
+    val totals: MultisportTotals,
+    val advice: SessionAdvice,
+    val recovery: RecoveryAdvice,
+    val warnings: List<MultisportWarning>,
+    val engineVersion: Int = ENGINE_VERSION,
+    val parameters: EngineParameters = EngineParameters.DEFAULT
+) {
+    /** Segments sportifs dans l'ordre de la course. */
+    val segments: List<MultisportSegmentResult> get() = listOf(swim, bike, run)
+}
+
+internal const val MINUTES_PER_HOUR = 60.0
