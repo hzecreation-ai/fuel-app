@@ -94,6 +94,12 @@ enum class MethodText {
     POWER,
     PERCEIVED,
 
+    /**
+     * Méthode au ressenti d'un sport d'eau à plafond propre, avec prises (natation en eau libre avec ravitaillement,
+     * revue du 084-f) : durée minimale des prises et plafonds lus dans les règles appliquées (`method_perceived_swimming`).
+     */
+    PERCEIVED_WATER_SPORT_CAP,
+
     /** Eau et sodium d'après l'air (vélo, course, trail). */
     HYDRATION_AIR,
 
@@ -245,8 +251,13 @@ object ResultScreenModel {
     fun showsAdvice(calculation: SessionCalculation): Boolean =
         calculation.advice.before.isNotEmpty() || calculation.advice.after.isNotEmpty()
 
-    /** Lignes « Avant », dans l'ordre du moteur. */
-    fun beforeRows(calculation: SessionCalculation): List<AdviceRow> = calculation.advice.before.map(AdviceRow::Before)
+    /**
+     * Lignes « Avant », dans l'ordre du moteur ; la collation n'est affichée qu'avec ses quantités (jamais « 0 à 0 g »
+     * si le moteur rompait son invariant, revue du 084-f).
+     */
+    fun beforeRows(calculation: SessionCalculation): List<AdviceRow> = calculation.advice.before
+        .filter { it != BeforeAdvice.CARB_SNACK || calculation.advice.snack != null }
+        .map(AdviceRow::Before)
 
     /**
      * Lignes « Après » (CA2, décision PO du 08/12/2026, Q9) : conseils du moteur, avec la récupération CAL-3 placée
@@ -373,6 +384,7 @@ object ResultScreenModel {
         val carbs = when {
             nothingDuring -> MethodText.NOTHING_DURING
             calculation.carbMethod == CarbMethod.POWER -> MethodText.POWER
+            usesWaterSportCapMethod(calculation) -> MethodText.PERCEIVED_WATER_SPORT_CAP
             else -> MethodText.PERCEIVED
         }
         val hydration = when {
@@ -381,6 +393,19 @@ object ResultScreenModel {
             else -> MethodText.HYDRATION_WATER
         }
         return listOf(carbs, hydration, MethodText.DISCLAIMER)
+    }
+
+    /**
+     * Texte de méthode propre à un sport d'eau à plafond des glucides (le texte commun cite 90 g/h et le trail) : séance
+     * dans l'eau avec un lieu saisi, et règles appliquées qui donnent tous les chiffres du texte (durée minimale des
+     * prises, plafond du sport, plafond « intestin entraîné » et sa durée). Aucune comparaison du sport.
+     */
+    private fun usesWaterSportCapMethod(calculation: SessionCalculation): Boolean {
+        val rules = calculation.rules
+        return calculation.request.waterVenue != null &&
+            rules.carbSoftCapGramsPerHour != null &&
+            rules.trainedGutCarbSoftCapGramsPerHour != null &&
+            rules.trainedGutCarbSoftCapAfterMinutes != null
     }
 
     /**

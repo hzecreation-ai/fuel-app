@@ -85,7 +85,9 @@ class SwimmingResultTextsTest {
     fun `nothing during reasons, zero line and escort message (CA1, CA3)`() {
         val pool = swim(60.0, WaterVenue.POOL)
         assertEquals(
-            "En piscine, rien n'est prévu dans l'eau : tout se joue avant et après la séance.",
+            // Gorgées au bord : décision du porteur du 09/12/2026 (relecture PO du 084-f).
+            "En piscine, rien n'est prévu dans l'eau : tout se joue avant et après la séance. Au bord, quelques " +
+                "gorgées selon ta soif restent possibles.",
             ResultScreenModel.nothingDuringReason(pool)!!.text(resources, pool)
         )
         assertEquals("0 g glucides · 0 mL eau · 0 mg sodium", plain(zeroTargetsText(resources, pool)))
@@ -102,7 +104,7 @@ class SwimmingResultTextsTest {
 
         val short = swim(90.0, WaterVenue.OPEN_WATER, feedSupport = true)
         assertEquals(
-            "Séance de 1 h 30 ou moins : pas d'arrêt ravitaillement, tout se joue avant et après.",
+            "Séance de 1 h 30 ou moins : aucun arrêt pour te ravitailler, tout se joue avant et après.",
             plain(ResultScreenModel.nothingDuringReason(short)!!.text(resources, short))
         )
     }
@@ -120,11 +122,8 @@ class SwimmingResultTextsTest {
     fun `water texts name the water kept by the engine, the default matching its table (CA5)`() {
         assertEquals("22 °C, sans combinaison", plain(waterText(resources, WaterSweatConditions(22.0, false))))
         assertEquals("26,5 °C, avec combinaison", plain(waterText(resources, WaterSweatConditions(26.5, true))))
-        assertEquals(
-            "température non précisée (valeur par défaut), avec combinaison",
-            waterText(resources, WaterSweatConditions(null, true))
-        )
-        // « 18 à 24 °C » écrit en dur (maquette) : lié à la ligne « sans température » de la table du moteur.
+        // « 18 à 24 °C » écrit en dur (maquette) : lié à la ligne « sans température » de la table du moteur, avec ou
+        // sans combinaison (Q12 : la combinaison ne fait pas déduire une eau chaude ; texte du PO du 09/12/2026).
         val water = EngineParameters.DEFAULT.hydration.waterSweat
         val index = water.bands.indexOfFirst { it.sweatRateMlPerHour == water.withoutTemperatureMlPerHour }
         val range = "${SessionFormat.number(water.bands[index - 1].upToCelsius!!)} à " +
@@ -132,6 +131,10 @@ class SwimmingResultTextsTest {
         assertEquals(
             "$range (valeur par défaut), sans combinaison",
             plain(waterText(resources, WaterSweatConditions(null, false)))
+        )
+        assertEquals(
+            "$range (valeur par défaut), avec combinaison",
+            plain(waterText(resources, WaterSweatConditions(null, true)))
         )
         assertEquals(
             "Estimation moyenne d'après l'eau : 22 °C, sans combinaison",
@@ -143,11 +146,20 @@ class SwimmingResultTextsTest {
     fun `capped text and cap origins are specific to swimming (notes of the 084-c review)`() {
         val fed = swim(180.0, WaterVenue.OPEN_WATER, feedSupport = true, level = IntensityLevel.THRESHOLD)
         val capped = WarningCode.CAPPED_AT_SOFT_CAP.text(resources, fed)
-        assertTrue(capped, plain(capped).startsWith("Ta cible est ramenée à 60 g/h"))
+        assertEquals(
+            "Ta cible est ramenée à 60 g/h, le plafond conseillé en natation : tu avales chaque prise d'un coup, à " +
+                "l'arrêt dans l'eau, et au-delà ton intestin risque de ne pas suivre.",
+            plain(capped)
+        )
         assertFalse(capped, capped.contains("à pied"))
         assertEquals(
-            "Plafond propre au sport (Natation) ; « intestin entraîné » non coché au profil",
+            "Plafond propre au sport (Natation) ; « intestin entraîné » ne le relève qu'au-delà de 2 h 30, et " +
+                "seulement s'il est coché au profil",
             plain(DetailNote.CarbCapOrigin(CapOrigin.SPORT, 150.0).text(resources, fed))
+        )
+        assertEquals(
+            "Plafond propre au sport (Natation) ; « intestin entraîné » est coché, mais il ne joue qu'au-delà de 2 h 30",
+            plain(DetailNote.CarbCapOrigin(CapOrigin.SPORT_TRAINED_GUT_WITHOUT_EFFECT, 150.0).text(resources, fed))
         )
         assertEquals(
             "Plafond propre au sport (Natation), relevé par « intestin entraîné » coché au profil (au-delà de 2 h 30)",
@@ -156,7 +168,49 @@ class SwimmingResultTextsTest {
         // Part maximale de la sueur remplacée, lue dans les paramètres du calcul.
         val method = plain(MethodText.HYDRATION_WATER.text(resources, fed))
         assertTrue(method, method.contains("jamais 80 % de cette perte"))
+        // Raison de la limite d'eau (texte du PO) : l'eau avalée et l'hyponatrémie.
+        assertTrue(method, method.contains("hyponatrémie (Hew-Butler et al., 2015)"))
         assertFalse(method, method.contains("humidité"))
+    }
+
+    @Test
+    fun `carb method of swimming with feed support reads its cap and durations in the rules (review defect 4)`() {
+        val fed = swim(180.0, WaterVenue.OPEN_WATER, feedSupport = true, level = IntensityLevel.THRESHOLD)
+        assertEquals(MethodText.PERCEIVED_WATER_SPORT_CAP, ResultScreenModel.methodTexts(fed).first())
+        assertEquals(
+            "Sans mesure de puissance : la cible est lue dans un tableau durée × intensité ressentie, construit à " +
+                "partir des repères publiés (Jeukendrup, 2014 ; Thomas, Erdman et Burke, 2016). En eau libre, rien " +
+                "n'est prévu pendant 1 h 30 ou moins ; au-delà, la cible est plafonnée à 60 g/h, ou à 90 g/h au-delà " +
+                "de 2 h 30 si tu as coché « intestin entraîné » au profil. L'intensité ressentie suit l'échelle de " +
+                "Borg (CR10).",
+            plain(MethodText.PERCEIVED_WATER_SPORT_CAP.text(resources, fed))
+        )
+        // Chiffres lus dans les règles appliquées : d'autres règles donnent d'autres chiffres (rien en dur).
+        val other = fed.copy(
+            rules = fed.rules.copy(
+                minDurationForIntakesMinutes = 60.0,
+                carbSoftCapGramsPerHour = 50.0,
+                trainedGutCarbSoftCapGramsPerHour = 80.0,
+                trainedGutCarbSoftCapAfterMinutes = 120.0
+            )
+        )
+        val text = plain(MethodText.PERCEIVED_WATER_SPORT_CAP.text(resources, other))
+        listOf("pendant 1 h 00 ou moins", "plafonnée à 50 g/h", "ou à 80 g/h au-delà de 2 h 00").forEach {
+            assertTrue(text, text.contains(it))
+        }
+        assertFalse(text, text.contains("trail"))
+        // Course, trail, vélo sans capteur : texte commun inchangé.
+        val run = (
+            SessionCalculator().calculate(
+                SessionRequest(
+                    Sport.RUNNING,
+                    IntensityMode.LEVEL,
+                    durationMinutes = 120.0,
+                    level = IntensityLevel.TEMPO
+                )
+            ) as SessionOutcome.Success
+            ).calculation
+        assertEquals(MethodText.PERCEIVED, ResultScreenModel.methodTexts(run).first())
     }
 
     /** Tous les textes propres à la natation et aux séances sans prise. */

@@ -9,10 +9,10 @@
     <!-- Bloc « Pendant » d'une séance sans prise. -->
     <string name="result_during_label">Pendant la séance</string>
     <string name="result_nothing_during">Rien à prendre</string>
-    <string name="result_nothing_during_no_feed_possible">En piscine, rien n\'est prévu dans l\'eau : tout se joue avant et après la séance.</string>
+    <string name="result_nothing_during_no_feed_possible">En piscine, rien n\'est prévu dans l\'eau : tout se joue avant et après la séance. Au bord, quelques gorgées selon ta soif restent possibles.</string>
     <string name="result_nothing_during_no_feed_support">Pas de ravitaillement prévu : en eau libre, tu ne manges ni ne bois en nageant.</string>
     <!-- %1$s : durée minimale des prises (« 1 h 30 »), lue dans les règles du sport. -->
-    <string name="result_nothing_during_short_session">Séance de %1$s ou moins : pas d\'arrêt ravitaillement, tout se joue avant et après.</string>
+    <string name="result_nothing_during_short_session">Séance de %1$s ou moins : aucun arrêt pour te ravitailler, tout se joue avant et après.</string>
     <string name="result_nothing_during_sport">Rien n\'est prévu pendant ce type de séance : tout se joue avant et après.</string>
     <!-- Valeurs du moteur (toutes à 0) : preuve visible qu'aucune prise n'est prévue (piscine). -->
     <string name="result_zero_targets">%1$s g glucides · %2$s mL eau · %3$s mg sodium</string>
@@ -28,7 +28,7 @@
     <string name="result_water_default">18 à 24 °C (valeur par défaut), sans combinaison</string>
     <string name="result_water_temperature">%1$s °C, sans combinaison</string>
     <string name="result_water_temperature_wetsuit">%1$s °C, avec combinaison</string>
-    <string name="result_water_wetsuit">température non précisée (valeur par défaut), avec combinaison</string>
+    <string name="result_water_wetsuit">18 à 24 °C (valeur par défaut), avec combinaison</string>
     <string name="result_conditions_water">Calculé d\'après l\'eau : %1$s.</string>
 
     <!-- Listes « Avant » / « Après » : le moment, puis l'action. -->
@@ -53,10 +53,13 @@
     <!-- Détail du calcul : perte de sueur d'après l'eau (jamais l'air) et origine du plafond des glucides. -->
     <string name="detail_water_sweat_note">Estimation moyenne d\'après l\'eau : %1$s</string>
     <!-- %1$s : nom du sport ; %2$s : durée au-delà de laquelle « intestin entraîné » relève le plafond (« 2 h 30 »). -->
-    <string name="detail_cap_origin_sport">Plafond propre au sport (%1$s) ; « intestin entraîné » non coché au profil</string>
+    <string name="detail_cap_origin_sport">Plafond propre au sport (%1$s) ; « intestin entraîné » ne le relève qu\'au-delà de %2$s, et seulement s\'il est coché au profil</string>
+    <!-- Replis sans durée du plafond « intestin entraîné » (%2$s absent), ou sans plafond « intestin entraîné » : aucun sport aujourd'hui. -->
+    <string name="detail_cap_origin_sport_any_duration">Plafond propre au sport (%1$s) ; « intestin entraîné » le relève seulement s\'il est coché au profil</string>
+    <string name="detail_cap_origin_sport_only">Plafond propre au sport (%1$s)</string>
     <string name="detail_cap_origin_trained_gut">Plafond propre au sport (%1$s), relevé par « intestin entraîné » coché au profil (au-delà de %2$s)</string>
     <string name="detail_cap_origin_trained_gut_any_duration">Plafond propre au sport (%1$s), relevé par « intestin entraîné » coché au profil</string>
-    <string name="detail_cap_origin_trained_gut_without_effect">Plafond propre au sport (%1$s) ; « intestin entraîné » coché, sans effet jusqu\'à %2$s</string>
+    <string name="detail_cap_origin_trained_gut_without_effect">Plafond propre au sport (%1$s) ; « intestin entraîné » est coché, mais il ne joue qu\'au-delà de %2$s</string>
     <string name="detail_cap_origin_trained_gut_without_effect_any_duration">Plafond propre au sport (%1$s) ; « intestin entraîné » coché, sans effet ici</string>
     <string name="detail_cap_origin_method">Plafond de la méthode de calcul, plus bas que celui du sport</string>
     <string name="detail_sport_water_cap">Plafond d\'eau du sport</string>
@@ -65,7 +68,11 @@
 
     <!-- Méthode (bas du détail). %1$s : part maximale de la perte de sueur remplacée (80 %). -->
     <string name="method_nothing_during">Rien à prendre pendant cette séance : aucune cible de glucides, d\'eau ni de sodium n\'est calculée pour l\'effort. La perte de sueur estimée sert seulement à la perte de poids attendue.</string>
-    <string name="method_hydration_in_water" formatted="true">Eau et sodium : dans l\'eau, la perte de sueur est une estimation moyenne d\'après la température de l\'eau et la combinaison, sans ton profil de transpiration, ton intensité, ton poids ni la météo de l\'air. L\'eau conseillée ne dépasse jamais %1$s %% de cette perte ni le plafond d\'eau du sport, et le sodium accompagne l\'eau.</string>
+    <string name="method_hydration_in_water" formatted="true">Eau et sodium : dans l\'eau, la perte de sueur est une estimation moyenne d\'après la température de l\'eau et la combinaison, sans ton profil de transpiration, ton intensité, ton poids ni la météo de l\'air. L\'eau conseillée ne dépasse jamais %1$s %% de cette perte ni le plafond d\'eau du sport : en eau libre, tu avales aussi de l\'eau, et boire plus que ce que tu perds expose à l\'hyponatrémie (Hew-Butler et al., 2015). Le sodium accompagne l\'eau.</string>
     <!-- Séance sans prise dans l'eau : l'estimation de la perte de sueur seule (aucune eau conseillée). -->
     <string name="method_sweat_in_water">Perte de sueur : dans l\'eau, c\'est une estimation moyenne d\'après la température de l\'eau et la combinaison, sans ton profil de transpiration, ton intensité, ton poids ni la météo de l\'air.</string>
+    <!-- Méthode des glucides d'un sport d'eau à plafond propre, avec ravitaillement (texte du PO, 09/12/2026). %1$s : durée
+         minimale des prises ; %2$s : plafond du sport ; %3$s : plafond « intestin entraîné » ; %4$s : durée de ce plafond
+         (règles du sport). -->
+    <string name="method_perceived_swimming" formatted="true">Sans mesure de puissance : la cible est lue dans un tableau durée × intensité ressentie, construit à partir des repères publiés (Jeukendrup, 2014 ; Thomas, Erdman et Burke, 2016). En eau libre, rien n\'est prévu pendant %1$s ou moins ; au-delà, la cible est plafonnée à %2$s g/h, ou à %3$s g/h au-delà de %4$s si tu as coché « intestin entraîné » au profil. L\'intensité ressentie suit l\'échelle de Borg (CR10).</string>
 </resources>

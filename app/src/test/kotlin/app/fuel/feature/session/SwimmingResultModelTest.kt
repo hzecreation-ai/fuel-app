@@ -113,6 +113,16 @@ class SwimmingResultModelTest {
     }
 
     @Test
+    fun `the snack line is never shown without its quantities (review of 084-f)`() {
+        val pool = swim(120.0, WaterVenue.POOL)
+        val broken = pool.copy(advice = pool.advice.copy(snack = null))
+
+        assertTrue(BeforeAdvice.CARB_SNACK in broken.advice.before)
+        assertFalse(AdviceRow.Before(BeforeAdvice.CARB_SNACK) in ResultScreenModel.beforeRows(broken))
+        assertEquals(pool.advice.before.size - 1, ResultScreenModel.beforeRows(broken).size)
+    }
+
+    @Test
     fun `a session without intakes never offers the ravito and is edit only once saved`() {
         val pool = swim(60.0, WaterVenue.POOL)
 
@@ -196,7 +206,8 @@ class SwimmingResultModelTest {
         assertEquals(DetailNote.WaterSweat(22.0, false), sweat.note)
         assertFalse(ResultScreenModel.showsAirConditions(fed))
         assertEquals(
-            listOf(MethodText.PERCEIVED, MethodText.HYDRATION_WATER, MethodText.DISCLAIMER),
+            // Méthode des glucides propre au sport d'eau à plafond (défaut 4 de la revue du 084-f).
+            listOf(MethodText.PERCEIVED_WATER_SPORT_CAP, MethodText.HYDRATION_WATER, MethodText.DISCLAIMER),
             ResultScreenModel.methodTexts(fed)
         )
     }

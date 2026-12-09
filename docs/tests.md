@@ -4565,3 +4565,13 @@ Branche `feature/084-f-natation-resultat` (depuis `develop`, 084-b à 084-e fusi
 | Q-084f-17 | Méthode d'une natation avec ravitaillement | capture `084-f-eau-libre-ravito-detail-*-bas.png` | **KO** : `method_perceived` cite 90 g/h et le trail alors que l'écran dit « plafonné à 60 g/h » → à corriger dans la PR (fiche 084-f, Revue + QA, défaut 4) |
 | Q-084f-18 | Captures relues (56) | lecture des PNG | OK : ni débordement ni texte coupé, contrastes corrects ; partie centrale du détail non capturée (vérifiée par `SwimmingResultScreenTest`) |
 | Q-084f-19 | Suite complète et release | Gradle | **verte** : app 2 408 (176 ignorés), data 204 (1 ignoré), engine 611, network 143, 0 échec ; release verte |
+
+### 129.4 Corrections après revue (09/12/2026)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084f-20 | Textes du PO mot pour mot (combinaison sans température, origines du plafond, méthode de l'eau avec l'hyponatrémie, texte « plafonné » de la natation), gorgées au bord en piscine (décision du porteur), séance courte | `SwimmingResultTextsTest`, `SwimmingResultScreenTest` | OK |
+| Q-084f-21 | Q-084f-17 corrigé : méthode des glucides propre au sport d'eau à plafond (`method_perceived_swimming`), chiffres lus dans les règles (autres règles ⇒ autres chiffres), jamais « trail » ; course : texte commun | `SwimmingResultTextsTest`, `SwimmingResultModelTest`, `SwimmingResultScreenTest` | OK |
+| Q-084f-22 | Collation sans quantités (invariant rompu) : ligne non affichée | `SwimmingResultModelTest` | OK |
+| Q-084f-23 | Captures « milieu » du détail : ligne « Plafond d'eau du sport 400 mL/h », « Non atteint ici » (3 h, 22 °C) et « Appliqué » (4 h, 30 °C) ; piscine avec les gorgées au bord ; 72 images relues | `SwimmingResultCaptureTest` (`FUEL_CAPTURES_DIR`) | OK |
+| Q-084f-24 | Q-084f-16 (hypothèses du moteur) : non corrigé ici → BUG-205, propositions du PO ajoutées à la fiche | — | reporté |
+| Q-084f-25 | Suite complète et release | Gradle | **verte** : app 2 411 (177 ignorés), data 204 (1 ignoré), engine 611, network 143, 0 échec ; release verte |

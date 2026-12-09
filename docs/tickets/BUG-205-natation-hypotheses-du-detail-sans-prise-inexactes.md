@@ -23,3 +23,11 @@ Les deux puces ci-dessus sont affichées (capture `084-f-piscine-detail-clair-ha
 
 ## Piste (à trancher par l'architecte)
 Classer aussi les hypothèses dans le moteur (`NoIntakeScope`, comme les étapes et les avertissements) et retirer `PERCEIVED_EFFORT_ESTIMATE` d'une séance sans prise ; pour le poids, une variante « sans prise » de `BODY_MASS_USED_IN_WATER` (« Ton poids sert seulement à la perte de poids attendue. »), texte à faire relire par le PO. Corpus `golden/engine-v8` : vérifier l'effet sur les cas de natation sans prise. Test : détail d'une piscine 60 min sans ces deux textes ; vélo, course, trail inchangés.
+
+## Propositions du PO (relecture des textes du 084-f, 09/12/2026, [`docs/revues/2026-12-09-084f-textes-po.md`](../revues/2026-12-09-084f-textes-po.md) § 3, Q2 et Q3)
+- **« Sans capteur de puissance… »** (`engine_assumption_perceived_effort_estimate`) :
+  - séance sans prise : **à masquer**, tri par le moteur (hypothèse classée « cible pendant », retirée quand `intakesDuring` est `None`), pas par l'écran ; si le corpus `engine-v8` change, arbitrage de l'architecte ;
+  - natation avec ravitaillement : **variante** « La cible de glucides est une estimation à partir de la durée et de l'intensité ressentie. » (texte commun inchangé pour la course, le trail et le vélo sans capteur).
+- **`engine_assumption_body_mass_used_in_water`** : deux variantes choisies d'après `intakesDuring` (choix d'un texte, pas d'une règle) :
+  - avec prise : « Ton poids ne change pas l'estimation de ta sueur dans l'eau ; il sert à la perte d'eau tolérée et à la perte de poids attendue. »
+  - sans prise : « Ton poids ne change pas l'estimation de ta sueur dans l'eau ; il sert seulement à la perte de poids attendue. »

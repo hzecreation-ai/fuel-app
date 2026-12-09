@@ -4,12 +4,15 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import app.fuel.data.model.IntensityMode
 import app.fuel.domain.SessionCalculation
@@ -83,7 +86,11 @@ class SwimmingResultCaptureTest {
         ) as SessionOutcome.Success
         ).calculation
 
-    private fun captureAll(screen: String, content: @Composable (ScrollState) -> Unit) {
+    /**
+     * Captures haut et bas ; avec [middleText], aussi une capture « milieu » centrée sur la ligne qui contient ce
+     * texte (partie centrale du détail, revue du 084-f).
+     */
+    private fun captureAll(screen: String, middleText: String? = null, content: @Composable (ScrollState) -> Unit) {
         val current = mutableStateOf(Variant.LIGHT)
         val scroll = ScrollState(0)
         composeRule.setContent {
@@ -100,6 +107,14 @@ class SwimmingResultCaptureTest {
             save("084-f-$screen-${variant.tag}-haut.png")
             runBlocking { scroll.scrollTo(scroll.maxValue) }
             save("084-f-$screen-${variant.tag}-bas.png")
+            if (middleText != null) {
+                runBlocking { scroll.scrollTo(0) }
+                composeRule.onNodeWithText(middleText, substring = true).performScrollTo()
+                // La ligne arrive en bas de l'écran : la remonter vers le milieu.
+                val third = composeRule.activity.window.decorView.height / 3f
+                runBlocking { scroll.scrollBy(third) }
+                save("084-f-$screen-${variant.tag}-milieu.png")
+            }
         }
     }
 
@@ -127,8 +142,8 @@ class SwimmingResultCaptureTest {
             )
         }
 
-    private fun detail(screen: String, calculation: SessionCalculation) =
-        captureAll(screen) { scroll -> DetailContent(calculation, onBack = {}, scrollState = scroll) }
+    private fun detail(screen: String, calculation: SessionCalculation, middleText: String? = null) =
+        captureAll(screen, middleText) { scroll -> DetailContent(calculation, onBack = {}, scrollState = scroll) }
 
     @Test
     fun `pool 1 h`() = result("piscine", swim(60.0, WaterVenue.POOL))
@@ -169,6 +184,20 @@ class SwimmingResultCaptureTest {
             feedSupport = true,
             waterTemperature = 22.0,
             level = IntensityLevel.THRESHOLD
-        )
+        ),
+        middleText = PLAFOND_EAU
     )
+
+    /** Eau à 30 °C sur 4 h : l'eau conseillée est ramenée au plafond d'eau de la natation (« Appliqué », CA4). */
+    @Test
+    fun `open water 4 h with feed support in warm water detail, water cap applied`() = detail(
+        "eau-libre-ravito-chaude-detail",
+        swim(240.0, WaterVenue.OPEN_WATER, feedSupport = true, waterTemperature = 30.0),
+        middleText = PLAFOND_EAU
+    )
+
+    private companion object {
+        /** Libellé de la ligne « Plafond d'eau du sport » (`detail_sport_water_cap`). */
+        const val PLAFOND_EAU = "Plafond d'eau du sport"
+    }
 }

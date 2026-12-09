@@ -239,11 +239,14 @@ class SwimmingResultScreenTest {
         show { DetailContent(fed, onBack = {}) }
 
         assertShown("Plafond propre au sport")
-        assertShown("« intestin entraîné » non coché")
+        assertShown("« intestin entraîné » ne le relève qu'au-delà de")
         assertShown(text(R.string.detail_sport_water_cap))
         assertShown(text(R.string.detail_sport_water_cap_not_reached))
         assertShown("Estimation moyenne d'après l'eau")
         assertShown("Eau et sodium : dans l'eau")
+        // Méthode des glucides propre à la natation, jamais le texte commun (90 g/h, trail).
+        assertShown("Sans mesure de puissance")
+        assertAbsent(text(R.string.method_perceived))
         assertAbsent(text(R.string.engine_step_temperature))
         assertAbsent(text(R.string.engine_step_relative_humidity))
         assertNoAirConditions()

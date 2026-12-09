@@ -7,13 +7,21 @@ import app.fuel.domain.SessionCalculation
 import app.fuel.engine.hydration.WaterSweatConditions
 import app.fuel.engine.session.AfterAdvice
 import app.fuel.engine.session.BeforeAdvice
+import app.fuel.engine.session.CarbSnackAdvice
 import app.fuel.ui.labelRes
 
 // Textes du résultat d'une séance sans prise, des listes « Avant » / « Après » et du détail d'une sudation dans l'eau
 // (ticket 084-f). Chaque chiffre est lu dans le résultat du moteur (conseils, récupération, règles appliquées) ; les
-// textes sont dans res/values/strings_result_swimming.xml. Test : ResultSwimmingTextsTest.
+// textes sont dans res/values/strings_result_swimming.xml. Test : SwimmingResultTextsTest.
 
 private fun n(value: Double, decimals: Int = 0): String = SessionFormat.number(value, decimals)
+
+/**
+ * Quantités de la collation « avant » : le moteur les fournit toujours avec [BeforeAdvice.CARB_SNACK] (invariant de
+ * `SessionAdvice`) ; [ResultScreenModel.beforeRows] n'affiche pas la ligne sans elles.
+ */
+private fun SessionCalculation.snackAdvice(): CarbSnackAdvice =
+    requireNotNull(advice.snack) { "CARB_SNACK sans quantités de collation" }
 
 /** Raison de « Rien à prendre » (maquette 084-a § 2) ; la durée minimale est lue dans les règles appliquées. */
 fun NothingDuringReason.text(resources: Resources, calculation: SessionCalculation): String = when (this) {
@@ -46,7 +54,7 @@ fun AdviceRow.moment(resources: Resources, calculation: SessionCalculation): Str
 
         BeforeAdvice.CARB_SNACK -> resources.getString(
             R.string.result_advice_carb_snack_moment,
-            n(calculation.advice.snack?.withinMinutesBefore ?: 0.0)
+            n(calculation.snackAdvice().withinMinutesBefore)
         )
     }
 
@@ -68,8 +76,8 @@ fun AdviceRow.action(resources: Resources, calculation: SessionCalculation): Str
 
         BeforeAdvice.CARB_SNACK -> resources.getString(
             R.string.result_advice_carb_snack_action,
-            n(calculation.advice.snack?.minCarbGrams ?: 0.0),
-            n(calculation.advice.snack?.maxCarbGrams ?: 0.0)
+            n(calculation.snackAdvice().minCarbGrams),
+            n(calculation.snackAdvice().maxCarbGrams)
         )
     }
 
@@ -131,7 +139,15 @@ fun DetailNote.text(resources: Resources, calculation: SessionCalculation): Stri
         val sport = resources.getString(calculation.request.sport.labelRes())
         val after = trainedGutAfterMinutes?.let { SessionFormat.duration(resources, it) }
         when (origin) {
-            CapOrigin.SPORT -> resources.getString(R.string.detail_cap_origin_sport, sport)
+            // Texte du PO (09/12) : « intestin entraîné » ne relève le plafond qu'au-delà de sa durée (règles du sport).
+            CapOrigin.SPORT -> when {
+                calculation.rules.trainedGutCarbSoftCapGramsPerHour == null ->
+                    resources.getString(R.string.detail_cap_origin_sport_only, sport)
+
+                after != null -> resources.getString(R.string.detail_cap_origin_sport, sport, after)
+
+                else -> resources.getString(R.string.detail_cap_origin_sport_any_duration, sport)
+            }
 
             CapOrigin.SPORT_TRAINED_GUT -> if (after != null) {
                 resources.getString(R.string.detail_cap_origin_trained_gut, sport, after)
@@ -156,6 +172,8 @@ fun MethodText.text(resources: Resources, calculation: SessionCalculation): Stri
 
     MethodText.PERCEIVED -> resources.getString(R.string.method_perceived)
 
+    MethodText.PERCEIVED_WATER_SPORT_CAP -> perceivedWaterSportCapText(resources, calculation)
+
     MethodText.HYDRATION_AIR -> resources.getString(R.string.method_hydration)
 
     MethodText.HYDRATION_WATER -> resources.getString(
@@ -171,3 +189,25 @@ fun MethodText.text(resources: Resources, calculation: SessionCalculation): Stri
 }
 
 private const val PERCENT = 100.0
+
+/**
+ * Méthode au ressenti d'un sport d'eau à plafond propre (texte du PO, 09/12/2026) : durée minimale des prises, plafond
+ * du sport, plafond « intestin entraîné » et sa durée, tous lus dans les règles appliquées ; texte commun si l'une de
+ * ces règles manque (cas exclu par `ResultScreenModel.methodTexts`).
+ */
+private fun perceivedWaterSportCapText(resources: Resources, calculation: SessionCalculation): String {
+    val rules = calculation.rules
+    val cap = rules.carbSoftCapGramsPerHour
+    val trainedGutCap = rules.trainedGutCarbSoftCapGramsPerHour
+    val trainedGutAfter = rules.trainedGutCarbSoftCapAfterMinutes
+    if (cap == null || trainedGutCap == null || trainedGutAfter == null) {
+        return resources.getString(R.string.method_perceived)
+    }
+    return resources.getString(
+        R.string.method_perceived_swimming,
+        SessionFormat.duration(resources, rules.minDurationForIntakesMinutes),
+        n(cap),
+        n(trainedGutCap),
+        SessionFormat.duration(resources, trainedGutAfter)
+    )
+}
