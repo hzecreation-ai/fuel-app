@@ -79,3 +79,27 @@ Questions au PO :
 - Captures : `FUEL_CAPTURES_DIR=<dossier> ./gradlew :app:testDebugUnitTest --tests 'app.fuel.feature.settings.MethodSwimmingCaptureTest'`.
 - Sur téléphone : section invisible avant le 084-j (D6) ; la page « Comment c'est calculé » doit rester identique à aujourd'hui.
 - Suite complète : voir `docs/tests.md` § 132.
+
+## Revue + QA (09/12/2026)
+Passe unique revue de code + QA sur `feature/084-i-natation-methode` (commit 33fbd31, diff contre `origin/feature/084-g-natation-plan`). Textes : fond métier laissé à la relecture du PO (`docs/revues/2026-12-09-084i-textes-po.md`).
+
+**Verdict : validé côté revue + QA**, sans bug bloquant ni majeur. Restent hors QA : relecture des textes par le PO (CA4) et CI (CA5).
+
+### Critères d'acceptation
+| CA | Verdict | Preuves |
+|---|---|---|
+| CA1 | OK | Lecture : `MethodFacts.swimming()` ne lit que `rulesFor(SWIMMING)`, `scheduleFor(SWIMMING)`, `hydration.waterSweat`, `hydration.maxReplacementFractionOfSweat`, `perceivedEffort.softCapGramsPerHour` (plafond de la méthode, même `minOf` que `PerceivedEffortCarbCalculator`, ticket 111) et `IntakeScheduler(scheduleFor(SWIMMING)).carbSlots` pour la première prise. Aucun nombre dans `strings_method_swimming.xml` hors arguments et années (test `…quote no hard-coded number…`). **Contre-épreuve** sur le moteur lui-même (`SportRules` natation : 90 → 100 min, 60 → 55 g/h, fenêtre de début 45 → 65 min ; palier 18–24 °C inclus → 18–25 °C exclu ; plafond de la méthode 90 → 80 g/h) : texte rendu « au-delà de 1 h 40 », « plafonnés à 55 g/h », « le plafond monte à 80 g/h » (plafond effectif = méthode), « Aucune prise avant 65 min », « la première prise tombe à 1 h 30 », « De 18 à moins de 25 °C », « De 25 à 28 °C » ; puis `git checkout`, diff vide. |
+| CA2 | OK | Bloc `InfoBlock` « Choix de l'appli, à faire relire … diététicien du sport » (dernier bloc, test) ; aucune occurrence de froid / hypotherm / désorient / frisson / grelott dans les chaînes, les sources ni le texte rendu (`MethodSwimmingTest`). |
+| CA3 | OK | `ScheduleParametersGuardTest` non modifié par le diff et vert ; `EXCEPTIONS` = `MethodFacts.kt` seul ; `swimming()` ne touche pas `parameters.schedule`. |
+| CA4 | Tests OK ; relecture PO à faire | `MethodSwimmingTest` (12) : valeurs = paramètres, mutation de paramètres ⇒ texte changé, règle `null` ⇒ phrase retirée. Ajout QA `MethodSwimmingBoundsQaTest` (4), voir ci-dessous. Relecture PO en cours (fichier séparé). |
+| CA5 | Local OK ; CI non vérifiée | Voir `docs/tests.md` § 132.3. |
+
+### Points vérifiés
+- **Masquage D6** : `MethodScreen(showSwimming = Sport.SWIMMING.ui.offered)` ; section et sources absentes par défaut (test Compose). Note ajoutée dans la fiche [084-j](084-j-natation-catalogue-visible.md) (retirer `showSwimming` avec `SportUi.offered`, adapter les deux tests) : elle n'y figurait pas, seulement ici.
+- **Bornes de la table de sueur** : la déduction des bornes (`MethodFacts.sweatBands`, borne basse = borne haute du palier précédent, incluse si celle-ci était exclue) était testée seulement sur la forme des libellés, **pas contre le moteur**. Ajout de `MethodSwimmingBoundsQaTest` : pour chaque palier affiché, `WaterSweatParameters.bandRateAt` aux bornes donne le débit du palier si la borne est dite incluse, un autre sinon (table par défaut, et table de test à 5 paliers aux bornes mêlées : « Jusqu'à 16 °C », « Plus de 16 à moins de 20,5 °C », « De 20,5 à moins de 25 °C », « De 25 à 29 °C », « Plus de 29 °C ») ; « Au-delà de 28 / 24 °C » = `isWarm` strict ; « à partir de 22 °C » = plancher de la combinaison inclus (par `SessionEngine`). Test de mutation : `lowerInclusive = previous != null` ⇒ 2 échecs ; annulé.
+- **Sources** : Jeukendrup 2014, Thomas/Erdman/Burke 2016, Hew-Butler 2015, Cox 2002, Macaluso 2011, Shaw 2014, World Triathlon, World Aquatics : toutes présentes dans `engine/SOURCES.md` (sections sudation dans l'eau et règles de la natation) ; références complètes de Macaluso et Shaw ajoutées par le développeur. Cohérent.
+- **Captures relues** (`docs/captures/084-i-methode-natation-*`) : clair 01, 02, 03 ; sombre 04, 05 ; clair-200 08, 20 ; sombre-200 12. Rien de coupé ni de superposé ; table en puces lisible ; bloc de statut contrasté en sombre ; sources et version en bas.
+
+### Observations (mineures, non bloquantes)
+- À 200 %, « 200 mL/h » se coupe en « 200 mL/ » + « h » (capture `clair-200-08`) : même coupure à la barre oblique que celle déjà notée au [BUG-101](BUG-101-espace-fine-milliers-peu-visible.md) (« mg/h » du résultat), comportement commun de l'appli, pas propre au 084-i.
+- `method_swimming_status` cite toujours « le plafond d'eau » et « la collation avant », même si ces règles devenaient `null` ; sans effet en v8, reporté en note au 084-j.

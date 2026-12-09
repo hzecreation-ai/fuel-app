@@ -59,3 +59,7 @@ Triathlon (085).
 
 ### Note du chef de projet (09/12/2026, capture 084-g-historique-natation-terminee)
 - Fiche de l'historique d'une natation : la ligne d'une prise coupe « 125 mL » entre le nombre et l'unité (« 125 / mL ») et reprend le nom du catalogue « Bidon 500 mL boisson … », alors que les textes de la natation évitent « bidon ». À reprendre (libellé propre à l'arrêt : « 125 mL de boisson + 1 gel », sans coupure nombre/unité).
+
+## Notes reportées par la revue + QA du 084-i (09/12/2026)
+- **`MethodScreen(showSwimming = Sport.SWIMMING.ui.offered)`** (page « Comment c'est calculé ») : nouveau lecteur de `SportUi.offered`, à supprimer avec lui (CA2) ; la section « Natation » et ses sources (`method_swimming_sources`) sont alors toujours affichées. Adapter `MethodSwimmingTest` (« the swimming section stays hidden while swimming is not offered (D6) » devient « la section est toujours là ») et `MethodSwimmingCaptureTest` (paramètre `showSwimming = true` à retirer).
+- **Bloc de statut de la section « Natation »** (`method_swimming_status`) : il cite toujours « le plafond d'eau » et « la collation avant », même si ces règles devenaient absentes des paramètres (`maxWaterMlPerHour` ou `beforeCarbSnack` à `null`). Sans effet avec les règles v8 ; à revoir si une version du moteur retire l'une d'elles.

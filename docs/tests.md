@@ -4654,3 +4654,13 @@ Branche `feature/084-i-natation-methode` (depuis la branche du 084-g). Fiche : [
 ### 132.2 Non vérifié / points ouverts
 - Relecture des textes par le PO (liste et 3 questions dans la fiche) ; CI.
 - Sur téléphone : rien à voir avant le 084-j (section cachée) ; au 084-j, retirer `showSwimming` avec `SportUi.offered`.
+
+### 132.3 Revue + QA (09/12/2026)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084i-13 | Contre-épreuve sur le moteur : règles natation (90 → 100 min, 60 → 55 g/h, début 45 → 65 min), palier 18–24 °C inclus → 18–25 °C exclu, plafond de la méthode 90 → 80 g/h ⇒ texte rendu changé (1 h 40, 55 g/h, 80 g/h, 65 min, première prise 1 h 30, « De 18 à moins de 25 °C », « De 25 à 28 °C ») ; annulé, diff vide | `MethodSwimmingTest` sur moteur modifié | OK |
+| Q-084i-14 | Bornes affichées de la table de sueur = bornes du moteur (`bandRateAt`, incluse / exclue), table par défaut et table de test à bornes mêlées ; « au-delà » de l'eau chaude = `isWarm` strict ; « à partir de » de la combinaison = plancher inclus (`SessionEngine`) ; mutation de `sweatBands` ⇒ échec | `settings/MethodSwimmingBoundsQaTest` (nouveau, 4) | OK |
+| Q-084i-15 | Masquage D6 noté au 084-j (retrait de `showSwimming`) | fiche 084-j | ajouté par la QA |
+| Q-084i-16 | Suite complète + release | Gradle | **verte** : app 2 473 (188 ignorés), data 204 (1 ignoré), engine 620, network 143, 0 échec ; spotless, lint, `assembleDebug`, `assembleRelease`, `checkReleaseApiKeyEntryAbsent` verts (data, engine, network, release : à jour depuis le cache, modules et code de production inchangés) |
+
+Non vérifié : CI ; relecture des textes par le PO ; téléphone (section cachée avant le 084-j).
