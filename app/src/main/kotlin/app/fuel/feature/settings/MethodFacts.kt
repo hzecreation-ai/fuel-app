@@ -7,6 +7,8 @@ import app.fuel.engine.IntensityLevel
 import app.fuel.engine.PiecewiseLinearTable
 import app.fuel.engine.Sport
 import app.fuel.engine.SweatProfile
+import app.fuel.engine.WaterSweatBand
+import app.fuel.engine.schedule.IntakeScheduler
 import app.fuel.engine.session.SessionEngine
 import app.fuel.engine.session.SessionInput
 import app.fuel.engine.session.SessionIntensity
@@ -25,7 +27,8 @@ data class MethodFacts(
     val hydration: Hydration,
     val proposal: Proposal,
     val schedule: Schedule,
-    val recovery: Recovery
+    val recovery: Recovery,
+    val swimming: Swimming
 ) {
     /** Vélo avec capteur de puissance (CAL-1). */
     data class Cycling(
@@ -117,6 +120,94 @@ data class MethodFacts(
     /** Conseil de récupération (CAL-3). */
     data class Recovery(val minCarbGrams: Double, val maxCarbGrams: Double, val withinMinutes: Double)
 
+    /**
+     * Natation (ticket 084-i) : règles du sport lues dans `rulesFor(SWIMMING)`, échéancier effectif lu dans
+     * `scheduleFor(SWIMMING)` (ADR 013 § 2, garde-fou du ticket 112) et table de sudation dans l'eau du bloc
+     * `hydration`. Un champ `null` correspond à une règle absente des paramètres : la phrase correspondante n'est pas
+     * affichée.
+     *
+     * @property minDurationForIntakesMinutes prises en eau libre seulement **au-delà** de cette durée (à cette durée
+     * pile, aucune prise).
+     * @property escortAfterMinutes message « prévois un accompagnateur » au-delà de cette durée, sans ravitaillement.
+     * @property carbCapGramsPerHour plafond effectif des glucides : le plus bas du plafond du sport et de celui de la
+     * méthode du ressenti (même règle que le moteur).
+     * @property trainedGutCapGramsPerHour plafond effectif avec « intestin entraîné » sur une longue séance ; `null` s'il
+     * ne relève rien.
+     * @property trainedGutAfterMinutes « intestin entraîné » seulement au-delà de cette durée ; `null` = toute durée.
+     * @property firstIntakeMinutes première prise d'une longue séance à l'intervalle par défaut (créneaux de
+     * l'échéancier du moteur) ; `null` si l'échéancier n'en pose aucune.
+     * @property waterAtStopsOnly eau plate et sel dans la même fenêtre que les glucides (pas de boisson en continu).
+     * @property maxWaterMlPerHour plafond d'eau propre au sport ; `null` = aucun.
+     * @property maxReplacementOfSweat part maximale de la perte estimée rendue en boisson (garde-fou commun).
+     * @property beforeMealAndWaterFromMinutes conseils « repas » et « verre d'eau » à partir de cette durée (0 = toute
+     * séance) ; `null` = aucun.
+     * @property afterThirstAndMealFromMinutes conseils « soif » et « repas habituel » à partir de cette durée ; `null` =
+     * aucun.
+     */
+    data class Swimming(
+        val minDurationForIntakesMinutes: Double,
+        val escortAfterMinutes: Double?,
+        val carbCapGramsPerHour: Double,
+        val trainedGutCapGramsPerHour: Double?,
+        val trainedGutAfterMinutes: Double?,
+        val intervalMinutes: Double,
+        val minIntervalMinutes: Double,
+        val maxIntervalMinutes: Double,
+        val noCarbFirstMinutes: Double,
+        val noCarbLastMinutes: Double,
+        val firstIntakeMinutes: Double?,
+        val waterAtStopsOnly: Boolean,
+        val maxWaterMlPerHour: Double?,
+        val maxReplacementOfSweat: Double,
+        val sweatBands: List<SweatBand>,
+        val withoutTemperatureMlPerHour: Double,
+        val wetsuitFromCelsius: Double,
+        val wetsuitMinSweatMlPerHour: Double,
+        val warmWaterAboveCelsius: Double,
+        val wetsuitWarmWaterAboveCelsius: Double,
+        val beforeMealAndWaterFromMinutes: Double?,
+        val snack: Snack?,
+        val afterThirstAndMealFromMinutes: Double?
+    )
+
+    /**
+     * Collation avant une séance d'au moins [fromMinutes] : de [minCarbGrams] à [maxCarbGrams] g de glucides dans les
+     * [withinMinutes] minutes qui précèdent.
+     */
+    data class Snack(
+        val fromMinutes: Double,
+        val minCarbGrams: Double,
+        val maxCarbGrams: Double,
+        val withinMinutes: Double
+    )
+
+    /**
+     * Palier de la table de sudation dans l'eau : [mlPerHour] entre [lowerCelsius] et [upperCelsius] (`null` = pas de
+     * borne), chaque borne incluse ou non.
+     */
+    data class SweatBand(
+        val lowerCelsius: Double?,
+        val lowerInclusive: Boolean,
+        val upperCelsius: Double?,
+        val upperInclusive: Boolean,
+        val mlPerHour: Double
+    ) {
+        /** Forme du libellé des bornes (« moins de 18 °C », « de 18 à 24 °C », « plus de 28 °C »…). */
+        val bounds: BandBounds
+            get() = when {
+                lowerCelsius == null && upperCelsius == null -> BandBounds.ANY
+                lowerCelsius == null -> if (upperInclusive) BandBounds.UP_TO else BandBounds.BELOW
+                upperCelsius == null -> if (lowerInclusive) BandBounds.FROM else BandBounds.ABOVE
+                lowerInclusive && upperInclusive -> BandBounds.FROM_TO
+                lowerInclusive -> BandBounds.FROM_BELOW
+                upperInclusive -> BandBounds.ABOVE_UP_TO
+                else -> BandBounds.ABOVE_BELOW
+            }
+    }
+
+    /** Bornes d'un palier : en bas « de » (incluse) ou « plus de » (exclue) ; en haut « à » (incluse) ou « moins de ». */
+    enum class BandBounds { ANY, BELOW, UP_TO, ABOVE, FROM, FROM_TO, FROM_BELOW, ABOVE_UP_TO, ABOVE_BELOW }
+
     companion object {
         /** Séance d'exemple du vélo : 1 h 25 à IF 0,70, FTP 210 W (cas de référence CAL-1 CA2). */
         const val EXAMPLE_FTP_WATTS: Double = 210.0
@@ -152,8 +243,67 @@ data class MethodFacts(
                         defaultHydrationRhythmMinutes = defaultHydrationRhythmMinutes
                     )
                 },
-                recovery = with(parameters.recovery) { Recovery(minCarbGrams, maxCarbGrams, withinMinutes) }
+                recovery = with(parameters.recovery) { Recovery(minCarbGrams, maxCarbGrams, withinMinutes) },
+                swimming = swimming(parameters)
             )
+
+        /**
+         * Natation (ticket 084-i) : uniquement par `rulesFor(SWIMMING)` et `scheduleFor(SWIMMING)`, jamais par le bloc
+         * `schedule` commun (garde-fou du ticket 112, CA3 du 084-i).
+         */
+        private fun swimming(parameters: EngineParameters): Swimming {
+            val rules = parameters.rulesFor(Sport.SWIMMING)
+            val swimSchedule = parameters.scheduleFor(Sport.SWIMMING)
+            val water = parameters.hydration.waterSweat
+            // Même règle que le moteur (ticket 111) : le plus bas du plafond du sport et de celui de la méthode.
+            val methodCap = parameters.perceivedEffort.softCapGramsPerHour
+            val carbCap = rules.carbSoftCapFor(trainedGut = false)?.let { minOf(it, methodCap) } ?: methodCap
+            val trainedGutCap = rules.carbSoftCapFor(trainedGut = true, durationMinutes = Double.MAX_VALUE)
+                ?.let { minOf(it, methodCap) } ?: methodCap
+            val interval = swimSchedule.defaultIntervalMinutes
+            // Séance assez longue pour que l'échéancier pose au moins une prise après la fenêtre de début.
+            val probeMinutes = swimSchedule.noCarbFirstMinutes + swimSchedule.noCarbLastMinutes + 2 * interval
+            val firstIntake = IntakeScheduler(swimSchedule).carbSlots(probeMinutes, interval).firstOrNull()
+            return Swimming(
+                minDurationForIntakesMinutes = rules.minDurationForIntakesMinutes,
+                escortAfterMinutes = rules.escortWithoutFeedSupportAfterMinutes,
+                carbCapGramsPerHour = carbCap,
+                trainedGutCapGramsPerHour = trainedGutCap.takeIf { it > carbCap },
+                trainedGutAfterMinutes = rules.trainedGutCarbSoftCapAfterMinutes,
+                intervalMinutes = interval,
+                minIntervalMinutes = swimSchedule.minIntervalMinutes,
+                maxIntervalMinutes = swimSchedule.maxIntervalMinutes,
+                noCarbFirstMinutes = swimSchedule.noCarbFirstMinutes,
+                noCarbLastMinutes = swimSchedule.noCarbLastMinutes,
+                firstIntakeMinutes = firstIntake,
+                waterAtStopsOnly = swimSchedule.windowsApplyToAllIntakes,
+                maxWaterMlPerHour = rules.maxWaterMlPerHour,
+                maxReplacementOfSweat = parameters.hydration.maxReplacementFractionOfSweat,
+                sweatBands = sweatBands(water.bands),
+                withoutTemperatureMlPerHour = water.withoutTemperatureMlPerHour,
+                wetsuitFromCelsius = water.wetsuitFromCelsius,
+                wetsuitMinSweatMlPerHour = water.wetsuitMinSweatRateMlPerHour,
+                warmWaterAboveCelsius = water.warmWaterAboveCelsius,
+                wetsuitWarmWaterAboveCelsius = water.wetsuitWarmWaterAboveCelsius,
+                beforeMealAndWaterFromMinutes = rules.beforeMealAndWaterFromMinutes,
+                snack = rules.beforeCarbSnack?.let {
+                    Snack(it.fromMinutes, it.minCarbGrams, it.maxCarbGrams, it.withinMinutesBefore)
+                },
+                afterThirstAndMealFromMinutes = rules.afterThirstAndMealFromMinutes
+            )
+        }
+
+        /** Paliers du moteur avec leurs deux bornes (la borne basse est la borne haute du palier précédent). */
+        internal fun sweatBands(bands: List<WaterSweatBand>): List<SweatBand> = bands.mapIndexed { index, band ->
+            val previous = bands.getOrNull(index - 1)
+            SweatBand(
+                lowerCelsius = previous?.upToCelsius,
+                lowerInclusive = previous != null && !previous.upToInclusive,
+                upperCelsius = band.upToCelsius,
+                upperInclusive = band.upToCelsius != null && band.upToInclusive,
+                mlPerHour = band.sweatRateMlPerHour
+            )
+        }
 
         private fun cycling(parameters: EngineParameters): Cycling = with(parameters.cycling) {
             val shares = carbShareByIntensityFactor.points

@@ -4662,3 +4662,48 @@ Branche `feature/084-h-natation` (depuis la branche du 084-g, PR #159). Fiche : 
 | Q-084h-14 | Contre-épreuves : sans le lieu appliqué dans `prefilled` et sans le garde FTP du mappeur ⇒ 6 échecs ; annulées (`git diff` vide) | Gradle ciblé | OK |
 | Q-084h-15 | Masquage D6 si fusion seule : « Natation » (icône provisoire) dans l'accueil et la liste, parcours de natation complet, pas de puce dans le filtre de l'historique, page méthode sans natation, BUG-205 visible ; aucun plantage attendu | relecture + suites | Cohérent mais sport incomplet visible : ordre de fusion imposé (pas de garde), voir la fiche |
 | Q-084h-16 | Suite complète relancée (`--rerun` sur les tests) + release | Gradle | **verte** : app 2 468 (189 ignorés), data 204 (1 ignoré), engine 620, network 151 ; release verte |
+
+
+## 132. Natation : page « Comment c'est calculé » (084-i) — réalisation
+
+Branche `feature/084-i-natation-methode` (depuis la branche du 084-g). Fiche : [084-i](tickets/084-i-natation-page-methode.md). Natation toujours masquée (D6) : la section est cachée par défaut (`showSwimming = Sport.SWIMMING.ui.offered`) ; les tests et les captures la montrent explicitement.
+
+### 132.1 Plan et résultats
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084i-1 | CA1 : faits de la natation = règles du moteur v8 (90 min, 120 min, 60 / 90 g/h au-delà de 150 min, 30 min de 20 à 45, fenêtres 45 / 15, première prise 60 min, eau aux arrêts, 400 mL/h, 80 %, 4 paliers et leurs bornes, combinaison 22 °C / 500 mL/h, sans température 300 mL/h, eau chaude 28 / 24 °C, conseils, collation 30–60 g dès 75 min) | `settings/MethodSwimmingTest` | OK |
+| Q-084i-2 | CA3 : faits lus par `scheduleFor(SWIMMING)` / `rulesFor(SWIMMING)` ; échéancier commun de la page inchangé (20 min) ; garde-fou : exception unique `MethodFacts.kt` toujours réelle et unique | `MethodSwimmingTest`, `ScheduleParametersGuardTest` (non modifié) | OK |
+| Q-084i-3 | Première prise = créneau de `IntakeScheduler.carbSlots` (intervalle 25 ⇒ 50 min ; sans fenêtre propre ⇒ 30 min) | `MethodSwimmingTest` | OK |
+| Q-084i-4 | Plafond effectif = le plus bas du sport et de la méthode (méthode à 55 ⇒ 55 g/h, phrase « intestin entraîné » retirée) | `MethodSwimmingTest` | OK |
+| Q-084i-5 | CA4 : textes par défaut avec les valeurs du moteur (durées « 1 h 30 », « 2 h », « 2 h 30 », « 1 h » ; table ; conseils `engine_advice_*` du résultat ; statut en dernier bloc) | `MethodSwimmingTest` | OK |
+| Q-084i-6 | CA4 : mutation des paramètres de test (durées, plafonds, intervalle, eau, table à 2 paliers, eau chaude 29,5 °C, collation) ⇒ texte changé, anciennes valeurs absentes ; règle `null` ⇒ phrase retirée ; seuil de conseil > 0 ⇒ « (séance de 1 h ou plus) » | `MethodSwimmingTest` | OK |
+| Q-084i-7 | Libellés des 9 formes de bornes d'un palier ; bornes déduites des paliers du moteur | `MethodSwimmingTest` | OK |
+| Q-084i-8 | CA2, CA10 : tutoiement, aucun nombre en dur hors arguments (années des publications exceptées), aucun mot « froid », « hypotherm », « désorient » dans les chaînes, les sources et les textes rendus ; pas de nom concurrent | `MethodSwimmingTest`, `NumberUnitSpaceGuardTest` | OK |
+| Q-084i-9 | D6 : page par défaut sans la section ni ses sources ; avec `showSwimming` : chaque bloc et chaque source affichés, sections communes présentes ; défilement jusqu'au statut et à la dernière source à 200 % | `MethodSwimmingTest` (Robolectric, Compose) | OK |
+| Q-084i-10 | Captures `084-i-methode-natation-*` : de « Natation » au bas de la page ; clair, sombre (7 pages), clair-200, sombre-200 (20 pages) | `settings/MethodSwimmingCaptureTest` (`FUEL_CAPTURES_DIR`) | OK, relues ; écart ajouté après la table |
+| Q-084i-11 | Non-régression : aucun test existant modifié ; `MethodFactsTest`, `AboutMethodScreensTest`, `MethodAboutQaTest` verts ; corpus `golden/engine-v7` et `engine-v8` intacts ; `ENGINE_VERSION` inchangée | suites existantes, `git diff --name-only` | OK |
+| Q-084i-12 | CA5 : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug`, puis `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` | Gradle | **verte** : app 2 469 (188 ignorés, dont les captures), data 204 (1 ignoré), engine 620, network 143, 0 échec ; spotless, lint, `assembleDebug`, release verts (data, engine, network repris du cache de build : modules non modifiés) |
+
+### 132.2 Non vérifié / points ouverts
+- Relecture des textes par le PO (liste et 3 questions dans la fiche) ; CI.
+- Sur téléphone : rien à voir avant le 084-j (section cachée) ; au 084-j, retirer `showSwimming` avec `SportUi.offered`.
+
+### 132.3 Revue + QA (09/12/2026)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084i-13 | Contre-épreuve sur le moteur : règles natation (90 → 100 min, 60 → 55 g/h, début 45 → 65 min), palier 18–24 °C inclus → 18–25 °C exclu, plafond de la méthode 90 → 80 g/h ⇒ texte rendu changé (1 h 40, 55 g/h, 80 g/h, 65 min, première prise 1 h 30, « De 18 à moins de 25 °C », « De 25 à 28 °C ») ; annulé, diff vide | `MethodSwimmingTest` sur moteur modifié | OK |
+| Q-084i-14 | Bornes affichées de la table de sueur = bornes du moteur (`bandRateAt`, incluse / exclue), table par défaut et table de test à bornes mêlées ; « au-delà » de l'eau chaude = `isWarm` strict ; « à partir de » de la combinaison = plancher inclus (`SessionEngine`) ; mutation de `sweatBands` ⇒ échec | `settings/MethodSwimmingBoundsQaTest` (nouveau, 4) | OK |
+| Q-084i-15 | Masquage D6 noté au 084-j (retrait de `showSwimming`) | fiche 084-j | ajouté par la QA |
+| Q-084i-16 | Suite complète + release | Gradle | **verte** : app 2 473 (188 ignorés), data 204 (1 ignoré), engine 620, network 143, 0 échec ; spotless, lint, `assembleDebug`, `assembleRelease`, `checkReleaseApiKeyEntryAbsent` verts (data, engine, network, release : à jour depuis le cache, modules et code de production inchangés) |
+
+Non vérifié : CI ; relecture des textes par le PO ; téléphone (section cachée avant le 084-j).
+
+### 132.4 Corrections après relecture du PO (09/12/2026, développeur, sur `09bad12`)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084i-17 | Textes du PO (bloquants : accompagnateur « En eau libre », glucides « course à pied et en trail » + « une séance facile reçoit donc peu », « Ces valeurs valent sans combinaison. », `advice_from` après le point, statut sans redite avec la durée « intestin entraîné » ; recommandés : intro, eau libre, « remplace », bornes « et jusqu'à » / « et moins de ») ; aucun chiffre en dur, tutoiement, CA10 | `settings/MethodSwimmingTest` (attentes mises à jour, assertions ajoutées) | OK |
+| Q-084i-18 | Bornes affichées = bornes du moteur avec les nouveaux libellés | `settings/MethodSwimmingBoundsQaTest` (libellés adaptés) | OK |
+| Q-084i-19 | Captures `084-i-methode-natation-*` refaites (clair, sombre 7 pages ; 200 % 21 pages), relues | `MethodSwimmingCaptureTest` | OK |
+| Q-084i-20 | Suite complète + release | Gradle | **verte** : app 2 473 (188 ignorés), data 204 (1 ignoré), engine 620, network 143, 0 échec ; spotless, lint, `assembleDebug`, `assembleRelease`, `checkReleaseApiKeyEntryAbsent` verts (data, engine, network à jour : non modifiés) |
+
+Retouches des sections communes (question 5 du PO) reportées dans la fiche 084-j. Non vérifié : CI.
