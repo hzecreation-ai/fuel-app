@@ -80,7 +80,12 @@ data class SessionPrefill(
      * BUG-159 : « Planifier » d'un jour vide (082) : seul le jour de [startAtMillis] compte, l'heure est à saisir (champ
      * vide, « obligatoire » tant qu'il l'est), comme une séance Intervals.icu sans heure (BUG-154), avec sa propre aide.
      */
-    val askStartTime: Boolean = false
+    val askStartTime: Boolean = false,
+    /**
+     * Lieu de nage (ticket 084-h, séance Intervals.icu `Swim` ou `OpenWaterSwim`) ; appliqué après le sport et
+     * seulement s'il est proposé par celui-ci. Ravitaillement jamais pré-rempli (faux), eau à sa valeur par défaut.
+     */
+    val waterVenue: WaterVenue? = null
 )
 
 /**
@@ -472,6 +477,8 @@ data class SessionForm(
             val hasFtp = profile.ftpW != null
             var form = this
             prefill.sport?.let { form = form.withSport(it, hasFtp) }
+            // Après le sport, qui remet le lieu par défaut (piscine) ; un lieu que le sport ne propose pas est ignoré.
+            prefill.waterVenue?.takeIf { it in form.sport.waterVenues }?.let { form = form.withWaterVenue(it) }
             prefill.intensityMode
                 ?.takeIf { it in availableModes(form.sport, hasFtp) }
                 ?.let { form = form.copy(intensityMode = it) }

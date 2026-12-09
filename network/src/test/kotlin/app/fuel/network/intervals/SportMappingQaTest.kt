@@ -40,7 +40,9 @@ class SportMappingQaTest {
         assertEquals(Kept(Sport.CYCLING, intensity = true, joules = true, distanceKm = null), kept("VirtualRide"))
         assertEquals(Kept(Sport.RUNNING, intensity = false, joules = false, distanceKm = 10.0), kept("Run"))
         assertEquals(Kept(Sport.TRAIL, intensity = false, joules = false, distanceKm = 10.0), kept("TrailRun"))
-        assertEquals(Kept(null, intensity = false, joules = false, distanceKm = 10.0), kept("Swim"))
+        // Natation reconnue depuis le 084-h (même règle : sans puissance) ; un type inconnu garde le repli.
+        assertEquals(Kept(Sport.SWIMMING, intensity = false, joules = false, distanceKm = 10.0), kept("Swim"))
+        assertEquals(Kept(null, intensity = false, joules = false, distanceKm = 10.0), kept("NordicSki"))
         assertEquals(Kept(null, intensity = false, joules = false, distanceKm = 10.0), kept(null))
     }
 
