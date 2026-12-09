@@ -1,6 +1,6 @@
 # Ticket 084-f — Natation : résultat, détail du calcul, conseils avant / après
 
-- **Statut** : en revue
+- **Statut** : revue + QA faites (vert avec réserves, 09/12/2026) — reste la correction de `method_perceived` avec les retours textes du PO
 - **Taille** : M
 - **Agent** : developpeur, puis revue + QA
 - **Dépendances** : 084-e ; maquettes 084-a (« résultat ») validées
@@ -75,3 +75,45 @@ Branche `feature/084-f-natation-resultat` (depuis `develop`, qui contient 084-b 
 - Le bloc « Rien à prendre » porte l'icône du sport : celle de la natation est encore provisoire (ressemble à un haltère, reportée au 084-j par la revue du 084-e).
 
 Historique : la section « Reprise » du 08/12 (pause) est résumée ici ; les échecs de tests qu'elle listait (paramètre `level`, espaces insécables, cas plafonné au niveau Seuil, plafond de méthode) sont corrigés dans les tests ; à la reprise, deux garde-fous ont aussi demandé des corrections de production (insécables dans les chaînes, dépendance `feature/home` et `feature/history` → `feature/fueling` remplacée par `domain/SavedSessionIntakes`).
+
+## Revue + QA (09/12/2026)
+**Verdict : vert avec réserves.** Commit relu : `40c96ce` (sur `develop` `94c5975`). Les textes sont relus à part par le PO (`docs/revues/2026-12-09-084f-textes-po.md`) : leur fond métier n'est pas jugé ici.
+
+**Revue du code**
+- Aucune règle de sport dans l'écran : tout est lu dans `intakesDuring`, `advice`, les étapes, `conditions.water`, `SportRules` (règles appliquées) et `WaterVenue.feedSupportPossible` ; le seul `when` sur le sport est celui, exhaustif, de `cappedTextVariant` (demandé par la note du 084-c). Les moments « 2 à 3 h avant », « Au moins 2 h avant » et « 18 à 24 °C » sont dans les chaînes (codes du moteur sans valeur) ; « 18 à 24 °C » est lié à la table du moteur par un test.
+- ADR 011 : `domain/SavedSessionIntakes` est à sa place (`domain` lit déjà `data` et `engine`, `PackageDependencyGuardTest` vert). Pas de duplication des constantes (les tolérances et `matchesSaved` / `savedTargetsAllZero` sont partagées) ; la décision « rien pendant » est écrite deux fois (`SessionTargets.of` et `SavedSessionIntakes.nothingDuring`, le premier ayant besoin du calcul), mais les branches sont identiques et `SwimmingSessionTargetsTest` vérifie l'accord à chaque cas. Acceptable.
+- `SessionForm.toRequest` (« intestin entraîné ») : correct. Seule la natation a `trainedGutCarbSoftCapGramsPerHour` non nul (`SportRules.SWIMMING_RULES`) ; course, trail et vélo sans capteur n'envoient toujours rien (`TrainedGutTest` inchangé, test ajouté pour le trail et le vélo sans capteur). Lecture de `EngineParameters.DEFAULT` à la saisie : cohérent avec le reste du formulaire.
+- Accessibilité minimale : lignes « Avant / Après » et bloc « Rien à prendre » lus d'un bloc, titre en `heading`, lignes ≥ 56 dp, icônes décoratives ; « Modifier » seul en pilule géante. Tutoiement partout.
+- Défauts mineurs (code de production, non corrigés ici) :
+  1. `feature/session/ResultAdviceTexts.kt` l. 14 : le commentaire cite `ResultSwimmingTextsTest`, le test s'appelle `SwimmingResultTextsTest`.
+  2. `ResultAdviceTexts.kt` l. 49, 71, 72 : `calculation.advice.snack?.… ?: 0.0` afficherait « Collation de 0 à 0 g » si le moteur émettait `CARB_SNACK` sans `snack` ; préférer `requireNotNull(calculation.advice.snack)` (invariant du moteur) ou ne pas afficher la ligne.
+  3. `feature/home/HomeViewModel.kt` l. 98 : `SavedSessionIntakes.nothingDuring(session)` refait un calcul complet par séance et par émission, sur le fil principal (`viewModelScope`) ; sans gêne constatée (au plus `MAX` séances, non mesuré) ; à déplacer hors du fil principal si l'accueil ralentit. Pas de correction demandée.
+  4. **À corriger dans cette PR** (avec les retours textes du PO) : `ResultScreenModel.methodTexts` (l. 376) rend `MethodText.PERCEIVED` pour une natation avec ravitaillement, donc `method_perceived` (« plafonné à 90 g/h … En trail … ») alors que l'écran dit « plafonné à 60 g/h ». Proposition : une valeur `MethodText.PERCEIVED_SPORT_CAP` (ou un paramètre) choisie quand `carbCapOrigin(calculation) != null`, avec une chaîne qui lit le plafond retenu (`calculation.carbs.step(StepId.SOFT_CAP)`) et ne parle ni de trail ni de 90 g/h fixe ; texte à faire valider par le PO.
+
+**Critères d'acceptation**
+| CA | Résultat | Preuve |
+|---|---|---|
+| CA1 | OK | `SwimmingResultModelTest`, `SwimmingResultScreenTest` (piscine 60 min / 2 h, eau libre sans ravitaillement, 1 h 15 avec ravitaillement) ; captures `084-f-piscine-*`, `-enregistree-*` (« Modifier » seul) ; contre-épreuve ci-dessous |
+| CA2 | OK | listes Avant / Après conformes à Q8 / Q9, rien de chiffré après la séance (`SwimmingResultTextsTest`) ; captures |
+| CA2 bis | OK | texte du PO mot pour mot, aussi sans prise (capture `084-f-eau-libre-sans-ravito-chaude-*`) |
+| CA3 | OK | accompagnateur à 2 h 30 / 3 h, absent à 2 h et en piscine |
+| CA4 | OK | « plafonné à 60 g/h » sous le total, origines du plafond (sport, intestin entraîné, sans effet, méthode), plafond d'eau 400 mL/h « Appliqué » / « Non atteint ici » (`SwimmingResultScreenTest`) ; partie centrale du détail non couverte par les captures (haut / bas seulement), vérifiée par les tests d'écran |
+| CA5 | OK, réserve | détail d'après l'eau, jamais l'air (tests + captures) ; mais « Hypothèses retenues » d'une séance sans prise inexactes → [BUG-205](BUG-205-natation-hypotheses-du-detail-sans-prise-inexactes.md) (moteur, avant le 084-j) ; `method_perceived` (défaut 4 ci-dessus) |
+| CA6 | OK | `SwimmingSessionTargetsTest` (règle) ; **ajoutés** : `history/SwimmingNothingDuringRecordTest` (fiche : `recordWithTargetsOf`), `home/HomeHeroNothingDuringTest` (carte de l'accueil : « Rien à prendre pendant » à la place des besoins) |
+| CA7 | OK | `SwimmingResultTextsTest` (froid, hypothermie, désorientation, frisson, engourdi) |
+| CA8 | OK | tests listés dans la réalisation ; vélo / course / trail : aucun test existant modifié |
+| CA9 | OK en local | voir Gradle ; CI à constater sur la PR |
+
+**Contre-épreuves** (puis annulées, `git diff -- app/src/main` vide) : (1) `SessionForm` sans la condition du plafond « intestin entraîné » ⇒ `SwimmingTrainedGutTest` rouge (l. 42) ; (2) bloc « Rien à prendre » affiché seulement pour la raison `SPORT` ⇒ 3 tests de `SwimmingResultScreenTest` rouges ; (3) `HeroBlock` : pastille seulement si `hasPlan` ⇒ `HomeHeroNothingDuringTest` rouge.
+
+**Points douteux du développeur**
+- Hypothèses du moteur sans prise : défaut réel → BUG-205, reporté (moteur), noté au 084-j.
+- `method_perceived` pour la natation : texte faux (90 g/h, trail) → **à corriger maintenant** (défaut 4).
+- Bloc « À l'arrêt, toutes les 30 min » : report accepté (dépend de l'échéancier), **noté au 084-g** (il ne l'était pas).
+- Récupération en double (liste « Après » et bloc du détail, « repas habituel » / « vrai repas ») : pas faux, reporté au 084-j (choix PO / designer), noté.
+- Icône provisoire dans le bloc « Rien à prendre » : reporté au 084-j (CA1), noté.
+- Avertissements de santé avant le bloc « Pendant » (BUG-117) : correct ; « eau chaude » n'en fait pas partie et reste sous le bloc, avant l'accompagnateur, comme la maquette.
+
+**Captures relues** (`084-f-*`, 56 images : piscine, piscine enregistrée, détail piscine, eau libre sans ravitaillement 1 h 15 et 2 h 30 en eau chaude, avec ravitaillement 3 h et son détail ; clair / sombre ; 100 / 200 %) : ni débordement ni texte coupé ; à 200 % « Rien à prendre » passe sur 2 lignes, pastille à gauche, boutons empilés ; dernière ligne jamais cachée par les boutons ; contrastes corrects en clair et en sombre. Écarts à la maquette : intensité absente de l'en-tête, lien « Après l'effort et hypothèses » (maquette : « Avant, après et calcul »), bloc « À l'arrêt » (084-g) — notés au 084-j / 084-g.
+
+**Gradle** (09/12/2026) : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug` vert — app 2 408 tests (176 ignorés), data 204 (1 ignoré), engine 611, network 143, 0 échec ; `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` vert (code de production inchangé depuis `40c96ce`).

@@ -4549,7 +4549,19 @@ Branche `feature/084-f-natation-resultat` (depuis `develop`, 084-b à 084-e fusi
 | Q-084f-11 | CA9 : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug`, puis `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` | Gradle | **verte** : app 2 403 (176 ignorés, dont les 7 captures), data 204 (1 ignoré), engine 611, network 143, 0 échec ; release verte |
 
 ### 129.2 Non vérifié / points ouverts
-- Carte de l'accueil et fiche de l'historique d'une séance sans prise : la règle est testée (`SavedSessionIntakes`), l'affichage (« Rien à prendre pendant ») ne l'est pas par un test d'écran.
+- Carte de l'accueil et fiche de l'historique d'une séance sans prise : la règle est testée (`SavedSessionIntakes`) ; l'affichage est couvert depuis la revue + QA (Q-084f-13, Q-084f-14).
 - Textes rédigés par le développeur à faire relire par le PO (liste dans la fiche).
 - Hypothèses du moteur dans le détail (« Sans capteur de puissance… », poids et « perte d'eau tolérée » sans prise) et méthode `method_perceived` (90 g/h, trail) peu adaptées à la natation : textes du moteur, non modifiés ici.
 - Bloc « À l'arrêt, toutes les 30 min » de la maquette : 084-g. CI à constater sur la PR.
+
+### 129.3 Revue + QA (09/12/2026)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084f-12 | « Intestin entraîné » coché : le trail et le vélo sans capteur ne l'envoient toujours pas (changement de `SessionForm`) | `SwimmingTrainedGutTest` (cas ajouté) | OK |
+| Q-084f-13 | Fiche d'une séance : `recordWithTargetsOf` dit « rien pendant » pour une piscine, pas pour l'eau libre avec ravitaillement, le vélo, la course ; la liste (`recordOf`) ne le calcule pas | `history/SwimmingNothingDuringRecordTest` (ajouté) | OK |
+| Q-084f-14 | Carte de l'accueil : « Rien à prendre pendant » à la place des trois besoins ; besoins gardés sinon | `home/HomeHeroNothingDuringTest` (ajouté, Robolectric) | OK ; contre-épreuve (pastille seulement si `hasPlan`) rouge puis annulée |
+| Q-084f-15 | Contre-épreuves : `SessionForm` sans la condition « intestin entraîné » ; bloc « Rien à prendre » seulement pour la raison `SPORT` | `SwimmingTrainedGutTest`, `SwimmingResultScreenTest` | rouges (1 + 3 tests) puis annulées, `git diff -- app/src/main` vide |
+| Q-084f-16 | Détail d'une piscine 60 min : « Hypothèses retenues » | capture `084-f-piscine-detail-clair-haut.png` | **KO** : « la cible est une estimation… » et « perte d'eau tolérée » sans prise → [BUG-205](tickets/BUG-205-natation-hypotheses-du-detail-sans-prise-inexactes.md) (avant le 084-j) |
+| Q-084f-17 | Méthode d'une natation avec ravitaillement | capture `084-f-eau-libre-ravito-detail-*-bas.png` | **KO** : `method_perceived` cite 90 g/h et le trail alors que l'écran dit « plafonné à 60 g/h » → à corriger dans la PR (fiche 084-f, Revue + QA, défaut 4) |
+| Q-084f-18 | Captures relues (56) | lecture des PNG | OK : ni débordement ni texte coupé, contrastes corrects ; partie centrale du détail non capturée (vérifiée par `SwimmingResultScreenTest`) |
+| Q-084f-19 | Suite complète et release | Gradle | **verte** : app 2 408 (176 ignorés), data 204 (1 ignoré), engine 611, network 143, 0 échec ; release verte |

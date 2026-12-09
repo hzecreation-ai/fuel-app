@@ -54,4 +54,15 @@ class SwimmingTrainedGutTest {
         val run = openWater.withSport(running, hasFtp = false)
         assertFalse(run.toRequest(trained)!!.trainedGut)
     }
+
+    /** Revue + QA du 084-f : le trail et le vélo sans capteur (sans plafond « intestin entraîné ») ne le reçoivent pas. */
+    @Test
+    fun `trail and cycling without power still never send it`() {
+        val trail = openWater.withSport(Sport.TRAIL, hasFtp = false)
+        assertFalse(trail.toRequest(trained)!!.trainedGut)
+
+        val cycling = openWater.withSport(Sport.CYCLING, hasFtp = false)
+        assertEquals(IntensityMode.LEVEL, cycling.intensityMode)
+        assertFalse(cycling.toRequest(trained)!!.trainedGut)
+    }
 }

@@ -28,3 +28,9 @@ Triathlon (085).
 - **`SessionFormLayout.sportChoices`** (ajoute le sport de la saisie s'il n'est pas offert) : à supprimer avec `SportUi.offered` (CA2), le choix du sport lisant alors tous les sports.
 - **Tuiles de sport** : au 084-e, la tuile « Natation » passe sur une 2e rangée pleine largeur ; la maquette 084-a § 1 demande 4 tuiles connectées sur une rangée (« Course à pied » sur 2 lignes), 2 rangées de 2 à 200 %. À vérifier par capture.
 - **Icône** : `ic_sport_other` provisoire sur la tuile ; icône originale (CA1). Marques « bassin » / « bouée » des options Piscine / Eau libre non dessinées au 084-e (maquette § 1) ; coche dans le curseur des interrupteurs non reprise (même interrupteur que les Réglages).
+
+## Notes reportées par la revue + QA du 084-f (09/12/2026)
+- **Icône** : le bloc « Rien à prendre » du résultat (084-f) porte l'icône du sport, encore `ic_sport_other` (ressemble à un haltère) : l'icône originale (CA1) doit y apparaître aussi ; à vérifier sur les captures `084-f-*`.
+- **[BUG-205](BUG-205-natation-hypotheses-du-detail-sans-prise-inexactes.md)** : « Hypothèses retenues » d'une séance sans prise (« la cible est une estimation… », « perte d'eau tolérée ») — à corriger avant ce ticket.
+- **Récupération en double** : dans le résultat de la natation, la récupération CAL-3 est dans la liste « Après » (« Dans les 15 min — 24 à 30 g de glucides », puis « Ton repas habituel ») et reste en tête du détail (« Après l'effort … puis un vrai repas »). Pas faux, mais deux formulations du même conseil (« repas habituel » / « vrai repas ») : à trancher avec le PO et le designer (garder, ou retirer le bloc du détail quand le résultat montre la liste « Après »).
+- **En-tête** : la maquette § 2 écrit « Natation · Piscine · durée · intensité » ; l'écran montre « Piscine · 1 h 00 » sans l'intensité (comme les autres sports). Écart mineur, à confirmer par le designer.
