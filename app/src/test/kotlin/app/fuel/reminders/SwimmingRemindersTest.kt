@@ -5,6 +5,7 @@ import android.app.Application
 import app.fuel.data.db.FuelDatabase
 import app.fuel.data.db.createInMemory
 import app.fuel.data.db.entity.SessionDetails
+import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.UserProfile
@@ -168,5 +169,29 @@ class SwimmingRemindersTest {
     fun `the foreground service stays needed for a sport with reminders`() {
         val snapshot = LiveSnapshot(LiveFixtures.session(), emptyList(), emptyList())
         assertTrue(LiveSessionService.needed(snapshot))
+    }
+
+    @Test
+    fun `BUG-208 - finishing a swimming session leaves its stops planned, never missed`() {
+        val id = saved(openWater)
+        val controller = LiveSessionController(
+            context,
+            sessions,
+            inMemoryProfileRepository(),
+            clock = { now },
+            elapsedClock = { elapsed },
+            device = Device(),
+            effects = effects
+        )
+        assertEquals(StartResult.Started, runBlocking { controller.start(id) })
+        now += 4 * 60 * 60_000L
+        elapsed += 4 * 60 * 60_000L
+
+        assertEquals(id, runBlocking { controller.stop() })
+
+        val details = details(id)
+        assertEquals(SessionStatus.DONE, details.session.status)
+        assertTrue(details.intakes.isNotEmpty())
+        assertTrue(details.intakes.none { it.status == IntakeStatus.MISSED })
     }
 }

@@ -137,4 +137,51 @@ class CompanionPlanModelTest {
         assertEquals(StopState.NEXT, CompanionPlanModel.states(paused, stops, 200 * min)[0])
         assertEquals(10 * min, CompanionPlanModel.untilMs(paused, stops[0], 200 * min))
     }
+
+    @Test
+    fun `BUG-206 - the total is the sum of the lines as shown, one decimal when not whole`() {
+        // Capture de la QA : 1 gel (25 g) + 125 mL de boisson à 60 g/L = 32,5 g par arrêt, 4 arrêts.
+        val stops = (1..4).map { stop(it.toLong(), carbs = 32.5, drink = 125.0) }
+        assertEquals(32.5, CompanionPlanModel.shownCarbs(32.5), 1e-9)
+        assertEquals(130.0 to 500.0, CompanionPlanModel.totals(stops))
+        // « 32,5 g » élargit la colonne des glucides : la carte empile ses lignes ; des glucides entiers, non.
+        assertTrue(CompanionPlanModel.hasDecimalCarbs(stops))
+        assertFalse(CompanionPlanModel.hasDecimalCarbs(List(2) { stop(it.toLong(), carbs = 45.0, drink = 0.0) }))
+
+        // Valeurs dont l'arrondi de la somme exacte différerait des lignes : 3 × 10,04 g s'affichent 10 g chacun, et
+        // le total 30 g (et non 30,1 g) ; la boisson suit la même règle en mL entiers.
+        val odd = (1..3).map { stop(it.toLong(), carbs = 10.04, drink = 100.4) }
+        val shown = odd.sumOf { CompanionPlanModel.shownCarbs(it.carbsG) }
+        assertEquals(30.0, shown, 1e-9)
+        assertEquals(shown to 300.0, CompanionPlanModel.totals(odd))
+        assertEquals(36.0, CompanionPlanModel.shownCarbs(35.96), 1e-9)
+        assertEquals(32.5, CompanionPlanModel.shownCarbs(32.46), 1e-9)
+    }
+
+    @Test
+    fun `BUG-207 - a passed stop is drawn as passed, never skipped, and nothing is counted as done`() {
+        val details = details()
+        val stops = CompanionPlanModel.stops(details)
+        val states = CompanionPlanModel.states(details.session, stops, 92 * min)
+        val timeline = WavyTimelineModel.silent(details.session, stops, states, 92 * min)
+
+        assertEquals(
+            listOf(PearlKind.PASSED, PearlKind.CURRENT, PearlKind.UPCOMING, PearlKind.UPCOMING),
+            timeline.pearls.map { it.kind }
+        )
+        assertTrue(timeline.pearls.none { it.kind == PearlKind.SKIPPED || it.kind == PearlKind.DONE })
+        assertEquals(0, timeline.done)
+        assertEquals(StopState.NOW, states[1])
+    }
+
+    private fun stop(id: Long, carbs: Double, drink: Double) = CompanionStop(
+        intakeId = id,
+        offsetSec = id.toInt() * 1800,
+        drinkMl = drink,
+        gels = 1.0,
+        others = emptyList(),
+        carbsG = carbs,
+        sodiumMg = 0.0,
+        label = "Prise $id"
+    )
 }

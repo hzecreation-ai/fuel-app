@@ -1,6 +1,6 @@
 # BUG-207 — Séance de natation en cours : arrêt passé dessiné « sauté » et frise décrite en « prises faites »
 
-- **Statut** : ouvert (09/12/2026, revue + QA du 084-g)
+- **Statut** : corrigé (09/12/2026, dans le 084-g, corrections après revue ; à vérifier par la QA)
 - **Gravité** : mineure — écart à la maquette validée et au principe « l'appli prescrit, ne contrôle pas » ; **latente** (natation masquée, D6)
 - **Lié à** : 084-g (CA9, point 5 du designer validé par le porteur), maquette `docs/design/084-natation.md` § 5
 
@@ -22,3 +22,9 @@ Perle barrée (⊖) au 1er arrêt ; description « 0 prise faite sur 4 … » ; 
 - `WavyTimelineModel.kt` : ajouter `PearlKind.PASSED` (ou un drapeau) et l'utiliser dans `silent` ; `WavyTimeline.kt` `drawPearl` / `drawTick` : `PASSED` = `drawCircle(palette.onSurfaceVariant, radius, center)` plein, trait court gris en mode serré.
 - `WavyTimeline` : description passée en paramètre (ou variante `silent`) sans `live_timeline_done`.
 - Test JVM dans `CompanionPlanModelTest` (ou un test de `WavyTimelineModel.silent`) : aucun `SKIPPED` produit.
+
+## Corrections après revue (développeur, 09/12/2026)
+- `PearlKind.PASSED` (gris plein, sans coche ni trait ; trait gris court en plan serré), utilisé par `WavyTimelineModel.silent` à la place de `SKIPPED`.
+- `WavyTimeline(…, description)` : pour la natation, « 4 arrêts, prochain à 09:34 » (heure d'horloge, nouvelle chaîne `live_silent_timeline_next`), « 4 arrêts » après le dernier ; autres sports inchangés.
+- « Toutes les prises » : plus de « prochaine » sur l'arrêt « Maintenant » (aucun texte ajouté).
+Test : `CompanionPlanModelTest` « BUG-207 - a passed stop is drawn as passed… » ; contre-épreuve (`PASSED` ⇒ `SKIPPED`) rouge. Capture : `084-g-seance-en-cours-maintenant-*.png`.

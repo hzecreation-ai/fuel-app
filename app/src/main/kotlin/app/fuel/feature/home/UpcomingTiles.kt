@@ -313,11 +313,12 @@ internal fun AppRow(
     val fromIntervals = session.origin == SessionOrigin.INTERVALS
     val name = session.originName?.takeIf { it.isNotBlank() } ?: sport
     val origin = stringResource(if (fromIntervals) R.string.origin_intervals else R.string.origin_manual)
-    // Ticket 082 : séance prévue d'un jour passé (liste filtrée, calendrier), jamais démarrée.
-    val pill = if (row.date.isBefore(today)) {
-        StatusPillState.NotStarted to R.string.history_kind_not_started
-    } else {
-        stepPill(item)
+    // Ticket 082 : séance prévue d'un jour passé (liste filtrée, calendrier), jamais démarrée. BUG-208 : un sport sans
+    // rappel pendant l'effort (natation) n'avait rien à démarrer, elle est « Terminée » comme dans l'historique.
+    val pill = when {
+        !row.date.isBefore(today) -> stepPill(item)
+        session.sport.remindersDuringEffort -> StatusPillState.NotStarted to R.string.history_kind_not_started
+        else -> StatusPillState.Done to R.string.upcoming_badge_done
     }
     val pillText = pill?.let { stringResource(it.second) }
     // CA8 du 022 : l'origine est lue avec le résumé ; puis l'étape à faire. Le nom d'abord s'il y en a un.

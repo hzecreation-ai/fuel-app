@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -97,7 +98,11 @@ internal fun SilentContent(
         )
     }
     Chrono(session, ui.paused, nowMs, palette)
-    WavyTimeline(WavyTimelineModel.silent(shown, ui.stops, states, nowMs), ui.paused)
+    WavyTimeline(
+        WavyTimelineModel.silent(shown, ui.stops, states, nowMs),
+        ui.paused,
+        description = timelineDescription(shown, ui.stops, states)
+    )
     SilentNextCard(shown, ui.stops, states, nowMs, palette)
     SilentStopList(shown, ui.stops, states, palette)
     if (ui.ready) {
@@ -212,7 +217,10 @@ private fun SilentStopDetail(stop: CompanionStop, ink: androidx.compose.ui.graph
     if (stop.drinkMl > 0.0) {
         Column {
             Text(
-                stringResource(R.string.live_silent_drink, SessionFormat.number(stop.drinkMl)),
+                stringResource(
+                    R.string.live_silent_drink,
+                    SessionFormat.number(CompanionPlanModel.shownDrink(stop.drinkMl))
+                ),
                 style = title,
                 color = ink
             )
@@ -235,13 +243,13 @@ private fun SilentStopDetail(stop: CompanionStop, ink: androidx.compose.ui.graph
     }
     stop.others.forEach { other ->
         Text(
-            stringResource(R.string.companion_other, SessionFormat.number(other.quantity, 1), other.name),
+            CompanionTexts.other(LocalResources.current, other),
             style = title,
             color = ink
         )
     }
     Text(
-        "${stringResource(R.string.companion_carbs, SessionFormat.number(stop.carbsG))} " +
+        "${CompanionTexts.carbs(LocalResources.current, stop.carbsG)} " +
             stringResource(R.string.companion_carbs_label),
         style = body,
         color = ink
@@ -303,13 +311,14 @@ private fun SilentStopList(
                         color = palette.onSurfaceVariant
                     )
 
-                    StopState.NEXT, StopState.NOW -> Text(
+                    // L'arrêt « Maintenant » est déjà sur la carte ambre : pas de « prochaine » (BUG-207).
+                    StopState.NEXT -> Text(
                         stringResource(R.string.live_silent_upcoming),
                         style = MaterialTheme.typography.bodyMedium,
                         color = palette.tertiary
                     )
 
-                    StopState.LATER -> Unit
+                    StopState.NOW, StopState.LATER -> Unit
                 }
             }
         }
@@ -320,18 +329,34 @@ private fun SilentStopList(
 @Composable
 private fun summaryOf(stop: CompanionStop): String = buildList {
     if (!stop.described) add(stop.label)
-    if (stop.drinkMl > 0.0) add(stringResource(R.string.companion_drink_ml, SessionFormat.number(stop.drinkMl)))
+    if (stop.drinkMl > 0.0) add(CompanionTexts.drink(LocalResources.current, stop.drinkMl))
     if (stop.gels > 0.0) {
         add(pluralStringResource(R.plurals.companion_gels, ceil(stop.gels).toInt(), SessionFormat.number(stop.gels, 1)))
     }
-    stop.others.forEach { add(stringResource(R.string.companion_other, SessionFormat.number(it.quantity, 1), it.name)) }
-    add(stringResource(R.string.companion_carbs, SessionFormat.number(stop.carbsG)))
+    stop.others.forEach { add(CompanionTexts.other(LocalResources.current, it)) }
+    add(CompanionTexts.carbs(LocalResources.current, stop.carbsG))
 }.joinToString(" · ")
 
 @Composable
-private fun minutes(value: Int): String = stringResource(R.string.live_silent_minutes, value.coerceAtLeast(0))
+private fun minutes(value: Int): String = CompanionTexts.countdown(LocalResources.current, value)
 
 private fun ceilMinutes(ms: Long): Int = ceil(ms.coerceAtLeast(0).toDouble() / MS_PER_MINUTE).toInt()
 
 private fun clockOf(epochMs: Long): String =
     SILENT_CLOCK.format(Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()))
+
+/**
+ * Description de la frise sans vocabulaire de suivi (BUG-207) : « 4 arrêts, prochain à 09:34 » (heure d'horloge),
+ * « 4 arrêts » après le dernier.
+ */
+@Composable
+private fun timelineDescription(session: SessionEntity, stops: List<CompanionStop>, states: List<StopState>): String {
+    if (stops.isEmpty()) return stringResource(R.string.live_timeline_empty)
+    val count = pluralStringResource(R.plurals.companion_stops, stops.size, stops.size)
+    val index = CompanionPlanModel.current(states) ?: return count
+    return stringResource(
+        R.string.live_silent_timeline_next,
+        count,
+        clockOf(CompanionPlanModel.wallMs(session, stops[index].offsetSec))
+    )
+}

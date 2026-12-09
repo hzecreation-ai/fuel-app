@@ -48,11 +48,14 @@
         <item quantity="many">%1$s gels</item>
         <item quantity="other">%1$s gels</item>
     </plurals>
-    <!-- Autre produit, par son nom : « 1 compote ». -->
+    <!-- Autre produit, par son nom (jamais mis au pluriel) : « 1 Compote pomme » ; au-delà d'une unité, « 2 × Compote pomme ». -->
     <string name="companion_other">%1$s %2$s</string>
+    <string name="companion_other_many">%1$s × %2$s</string>
     <string name="companion_carbs">%1$s g</string>
     <string name="companion_carbs_label">glucides</string>
     <string name="companion_total">Total : %1$s g de glucides · %2$s mL</string>
+    <!-- Plan sans boisson : pas de « · 0 mL ». -->
+    <string name="companion_total_no_drink">Total : %1$s g de glucides</string>
     <string name="companion_planned_times">Heures calculées depuis le départ prévu.</string>
     <string name="companion_real_times">Heures réelles depuis le départ à %1$s.</string>
     <string name="companion_screenshot">Fais une capture d\'écran pour l\'envoyer.</string>
@@ -61,12 +64,13 @@
     <!-- Séance en cours sans rappel (natation). -->
     <string name="live_silent_next">Prochaine prise à</string>
     <string name="live_silent_now">Maintenant</string>
-    <!-- %1$s : durée (« 17 min »). -->
+    <!-- %1$s : durée (« 17 min », « 1 h 20 » à partir d'une heure). -->
     <string name="live_silent_in">dans %1$s</string>
     <string name="live_silent_since">depuis %1$s</string>
-    <string name="live_silent_minutes">%1$d min</string>
     <string name="live_silent_done">Plus de prise prévue</string>
     <string name="live_silent_end_in">Fin prévue dans %1$s</string>
+    <!-- Description de la frise : « 4 arrêts, prochain à 09:34 » (jamais « prises faites », BUG-207). -->
+    <string name="live_silent_timeline_next">%1$s, prochain à %2$s</string>
     <string name="live_silent_all">Toutes les prises</string>
     <string name="live_silent_no_reminder">Aucun rappel</string>
     <string name="live_silent_passed">heure passée</string>

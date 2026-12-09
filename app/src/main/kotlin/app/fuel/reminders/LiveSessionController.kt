@@ -434,7 +434,9 @@ class LiveSessionController(
         val now = clock()
         val pausedTotal = session.pausedTotalMs +
             if (session.status == SessionStatus.PAUSED) (now - (session.pausedAt ?: now)).coerceAtLeast(0) else 0
-        sessions.markMissed(session.id)
+        // BUG-208 : un sport sans rappel pendant l'effort (natation) ne suit pas ses prises (l'appli prescrit, elle ne
+        // contrôle pas) : ses arrêts restent prévus, jamais « Non confirmé ».
+        if (session.sport.remindersDuringEffort) sessions.markMissed(session.id)
         sessions.update(session.copy(status = status, endedAt = now, pausedAt = null, pausedTotalMs = pausedTotal))
         device.clear()
         effects.cancelReminders()

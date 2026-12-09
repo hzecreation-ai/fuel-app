@@ -10,9 +10,10 @@ import kotlin.math.floor
 /**
  * Perle de la frise (ticket 068, `024-j-specs.md` §2 `WavyTimeline`) : [DONE] prise faite (citron + coche), [SKIPPED]
  * sautée ou manquée (creuse grise + trait), [CURRENT] prise courante ou notifiée sans réponse (ambre, plus grosse),
- * [UPCOMING] à venir (anneau ambre).
+ * [UPCOMING] à venir (anneau ambre), [PASSED] heure passée d'un arrêt sans suivi (gris plein, sans coche ni trait :
+ * séance sans rappel, ticket 084-g, BUG-207).
  */
-enum class PearlKind { DONE, SKIPPED, CURRENT, UPCOMING }
+enum class PearlKind { DONE, SKIPPED, CURRENT, UPCOMING, PASSED }
 
 /** Perle placée à [position] (0 = départ, 1 = fin prévue de la séance). */
 @Immutable
@@ -82,8 +83,8 @@ object WavyTimelineModel {
 
     /**
      * Frise d'une séance sans rappel (ticket 084-g, maquette 084-a § 5) : perles d'après l'heure seule, jamais d'après
-     * un état « pris » : heure passée = [PearlKind.SKIPPED] (grise, sans coche), prochaine ou « Maintenant » =
-     * [PearlKind.CURRENT], à venir = [PearlKind.UPCOMING]. [done] vaut toujours 0.
+     * un état « pris » : heure passée = [PearlKind.PASSED] (gris plein, sans coche, BUG-207), prochaine ou
+     * « Maintenant » = [PearlKind.CURRENT], à venir = [PearlKind.UPCOMING]. [done] vaut toujours 0.
      */
     fun silent(
         session: SessionEntity,
@@ -95,7 +96,7 @@ object WavyTimelineModel {
         val elapsedSec = ReminderPlan.elapsedMs(session, nowMs).toDouble() / MS_PER_SECOND
         val pearls = stops.zip(states) { stop, state ->
             val kind = when (state) {
-                StopState.PASSED -> PearlKind.SKIPPED
+                StopState.PASSED -> PearlKind.PASSED
                 StopState.NOW, StopState.NEXT -> PearlKind.CURRENT
                 StopState.LATER -> PearlKind.UPCOMING
             }

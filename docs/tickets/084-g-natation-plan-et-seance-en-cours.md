@@ -1,6 +1,6 @@
 # Ticket 084-g — Natation : plan d'eau libre, séance en cours sans rappel, carte accompagnateur
 
-- **Statut** : en revue (09/12/2026, développeur ; branche `feature/084-g-natation-plan`, depuis la branche du 084-f)
+- **Statut** : prêt pour PR (09/12/2026, corrections après revue faites ; branche `feature/084-g-natation-plan`, depuis la branche du 084-f)
 - **Taille** : M
 - **Agent** : developpeur, puis revue + QA
 - **Dépendances** : 084-f ; maquettes 084-a (« carte accompagnateur », « séance en cours ») validées ; **réponses du PO** aux questions 1, 13 et 14 — **répondues le 08/12/2026** ; restent validée par le porteur le 08/12 : bornes 20–45 min de l'intervalle (Q1) et démarrage (Q14)
@@ -102,3 +102,49 @@ Suite complète verte : app 2 444 tests (185 ignorés, dont les captures), data 
 - **Aucune règle de sport dans les écrans** : lectures de `Sport.remindersDuringEffort`, `waterVenues`, `SportRules.continuousHydration`, `intervalFor`, `intakesDuring` ; aucune nouvelle comparaison à `Sport.SWIMMING` dans `app/src/main` (les seules existantes, `EngineTexts` et `SportUi`, sont des correspondances de textes et d'icônes antérieures).
 - **`tracksIntakes`** : `session.sport.remindersDuringEffort`, vrai pour vélo, course, trail ⇒ `intakesCorrectable == correctable`, `showsGauges` inchangé pour eux ; tests d'historique existants verts sans changement.
 - **Reports au 084-j** (notés dans sa fiche) : écran « Plan de la séance » approché par Horaires (à faire valider par le designer / porteur), « Voir les conseils » recalculé avec le profil actuel, constantes d'heures de `HomeAdviceModel` (question architecte, non bloquante), BUG-206 à 208.
+
+## Corrections après revue (développeur, 09/12/2026, sur `11cd4f8`)
+Relecture PO des textes (`docs/revues/2026-12-09-084g-textes-po.md`, ajoutée au dépôt), BUG-206, BUG-207, BUG-208 corrigés ici (natation encore masquée).
+
+### Textes du PO
+- **Autres produits** : « 1 Compote pomme » pour une unité ou moins, « 2 × Compote pomme » au-delà (`companion_other_many` « %1$s × %2$s ») ; le nom du sportif n'est jamais mis au pluriel (`CompanionTexts.other`, carte, séance en cours).
+- **Total sans boisson** : « Total : 90 g de glucides », sans « · 0 mL » (`companion_total_no_drink`).
+- **Décompte en heures** : « dans 1 h 20 », « depuis 2 min », « Fin prévue dans 1 h » à partir de 60 min (`CompanionTexts.countdown` ; `live_silent_minutes` retirée).
+- **« À l'arrêt »** : « 4 prises, de 1 h à 2 h 30 de nage » (`SessionFormat.duration(…, wholeHours = true)`, nouvelle chaîne `duration_h` « %1$s h » ; par défaut « 1 h 00 » inchangé partout ailleurs, dont « après 1 h 00 » sur la carte, comme le PO l'accepte). Jamais de bloc à 0 prise : `waterStops` est nul sans arrêt (déjà testé ; KDoc précisée).
+
+### BUG-206 — total = somme des lignes
+Lignes de glucides à une décimale quand la valeur n'est pas entière (« 32,5 g », `CompanionPlanModel.shownCarbs`), boisson en mL entiers (`shownDrink`) ; le total additionne ces valeurs affichées (`totals`). Même affichage sur la carte « Prochaine prise » et « Toutes les prises ». Une carte avec des glucides décimaux passe en disposition empilée (heure + glucides, contenu dessous, comme à 200 %) : sinon « 125 mL » se coupait en « 125 m / L » à 360 dp (`hasDecimalCarbs`).
+
+### BUG-207 — frise et liste de la séance en cours
+- `PearlKind.PASSED` : perle grise pleine sans coche ni trait (trait gris court en plan serré) ; `WavyTimelineModel.silent` ne produit plus de `SKIPPED`.
+- Description de la frise passée en paramètre de `WavyTimeline` pour la natation : « 4 arrêts, prochain à 09:34 » (heure d'horloge), « 4 arrêts » après le dernier ; vélo, course, trail : description inchangée.
+- Liste « Toutes les prises » : plus de « prochaine » sur l'arrêt « Maintenant » (déjà sur la carte ambre ; aucun nouveau texte).
+
+### BUG-208 — l'appli prescrit, elle ne contrôle pas
+- `LiveSessionController.finish` n'appelle `markMissed` que pour un sport avec rappels pendant l'effort (`Sport.remindersDuringEffort`) : une natation terminée garde ses arrêts prévus.
+- Fiche de l'historique : arrêts sans statut de suivi quand les prises ne sont pas suivies (`tracksIntakes` faux) ; section « Après » (mêmes textes que le résultat : « Dès la fin », « Dans les 15 min » / « 24 à 30 g de glucides » lus dans le calcul refait, « Ensuite ») d'après `SavedSessionIntakes.outlook` (qui rend aussi la récupération CAL-3) ; rien si le moteur ne rend pas de conseil « après » (vélo, course, trail).
+- Séance prévue passée d'un sport sans rappel (piscine, eau libre jamais démarrée) : `HistoryModel.kindOf` la classe « Terminée » (ni « Pas démarrée », ni « Enregistre-la, puis coche les prises faites ») ; même pastille « Terminée » sur une ligne passée de « Mes séances » (`UpcomingTiles`). Vélo, course, trail : inchangés (`NOT_STARTED`).
+
+### Signal « prise hors de la fenêtre des arrêts » (Q2 du PO)
+**Non fait ici** : pas peu coûteux (règle du moteur `IntakeScheduler` à étendre à toute prise quand `windowsApplyToAllIntakes`, puis variantes de texte choisies d'après les paramètres du sport dans `EngineTexts` et `ScheduleMapping`, qui ne connaissent que le code). Noté en suivi dans la fiche [084-j](084-j-natation-catalogue-visible.md) avec les textes exacts du PO, ainsi que « grosse prise d'un coup », le champ du moteur pour les heures des conseils, l'écran « Plan de la séance » et la relecture par un diététicien (CA20).
+
+### Nouveaux textes (à relire par le PO, repris de ses propositions sauf le dernier)
+`companion_other_many` « %1$s × %2$s », `companion_total_no_drink` « Total : %1$s g de glucides », `duration_h` « %1$s h », `live_silent_timeline_next` « %1$s, prochain à %2$s » (description de la frise, exemple de la fiche BUG-207).
+
+### Tests
+- `live/CompanionPlanModelTest` : BUG-206 (4 × 32,5 = 130 ; 3 × 10,04 g affichés 10 g ⇒ total 30 g et non 30,1 ; disposition empilée), BUG-207 (aucune perle `SKIPPED` ni `DONE`, `PASSED` puis `CURRENT`).
+- `live/CompanionTextsTest` (nouveau, Robolectric) : autres produits, total sans boisson, décompte 17 min / 1 h / 1 h 20, « de 1 h à 2 h 30 ».
+- `history/SwimmingRecordTest` : piscine passée « Terminée », vélo et course « Pas démarrée » ; lignes « Après » dans l'ordre du résultat ; fiche d'une piscine enregistrée avec ses conseils « Après » et la récupération du moteur.
+- `reminders/SwimmingRemindersTest` : fin d'une natation sans aucun arrêt `MISSED` (vélo : `LiveSessionControllerQaTest` existant, inchangé et vert).
+- Contre-épreuves (annulées depuis des copies) : `markMissed` sans condition, `kindOf` sans condition, total sur les valeurs exactes, `PASSED` ⇒ `SKIPPED` : **5 rouges**.
+- Aucun test existant de vélo, course ou trail modifié ; corpus `golden/engine-v7` et `engine-v8` intacts ; moteur non modifié.
+
+### Captures (relues, `docs/captures/`, clair, sombre, 200 %)
+`084-g-carte-accompagnateur-reelle-*` (32,5 g par ligne, total 130 g, lignes empilées), `084-g-seance-en-cours-maintenant-*` (perle grise pleine, pas de « prochaine » sur 09:34), `084-g-historique-natation-terminee-*` (prises sans statut, « Après »), `084-g-historique-piscine-passee-*` (« Terminée », « Rien à prendre pendant », « Après »), `084-g-resultat-eau-libre-arrets-*-bas` (« de 1 h à 2 h 30 »).
+Remarque hors périmètre : le libellé des prises dans la fiche reprend le nom du produit intégré « Bidon 500 mL boisson … » (catalogue), alors que les textes de la natation évitent « bidon ».
+
+### Gradle (corrections, 09/12/2026)
+Suite CA8 + release : app 2 456 tests (187 ignorés, dont les captures), engine 620, network 143, 0 échec ; spotless, lint, `assembleDebug`, `assembleRelease`, `checkReleaseApiKeyEntryAbsent` verts. **`:data:testDebugUnitTest` : 19 échecs d'environnement** (`SecretStoreTest`, `SecretStoreQaTest`, `IntervalsAccountOAuthTest` : `SecurityException: Framework jar verification can not be initialized` dans le JCE du JDK 23, même avec `--no-daemon`) ; `data` et `engine` ne sont pas modifiés par ces corrections et étaient verts (204) plus tôt le même jour : à relancer par la QA / la CI.
+
+### Comment tester (corrections)
+`./gradlew :app:testDebugUnitTest --tests 'app.fuel.feature.live.CompanionPlanModelTest' --tests 'app.fuel.feature.live.CompanionTextsTest' --tests 'app.fuel.feature.history.SwimmingRecordTest' --tests 'app.fuel.reminders.SwimmingRemindersTest'` ; captures : `FUEL_CAPTURES_DIR=<dossier> ./gradlew :app:testDebugUnitTest --tests 'app.fuel.feature.live.SwimmingPlanCaptureTest'`.

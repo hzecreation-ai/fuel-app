@@ -517,12 +517,12 @@ private fun StepList(rows: List<DetailRow>, calculation: SessionCalculation) {
     }
 }
 
-/** « 4 prises, de 1 h 00 à 2 h 30 de nage ; rien dans les 15 dernières minutes. » (ticket 084-g). */
+/** « 4 prises, de 1 h à 2 h 30 de nage ; rien dans les 15 dernières minutes. » (ticket 084-g ; jamais à 0 prise : `waterStops` est nul sans arrêt). */
 private fun waterStopsText(resources: Resources, stops: WaterStops): String = resources.getQuantityString(
     R.plurals.result_stops_text,
     stops.count,
-    SessionFormat.duration(resources, stops.firstMinutes),
-    SessionFormat.duration(resources, stops.lastMinutes),
+    SessionFormat.duration(resources, stops.firstMinutes, wholeHours = true),
+    SessionFormat.duration(resources, stops.lastMinutes, wholeHours = true),
     stops.noIntakeLastMinutes,
     stops.count
 )

@@ -107,22 +107,27 @@ private fun CompanionCardContent(details: SessionDetails, stops: List<CompanionS
             )
         }
         Legend(stops)
+        // Glucides à une décimale (« 32,5 g ») : la colonne de droite s'élargit et la colonne du contenu coupait
+        // « mL » ; toutes les lignes passent alors en disposition empilée, comme à grande police.
+        val stacked = NutrientKit.usesInlineLayout(LocalDensity.current.fontScale) ||
+            CompanionPlanModel.hasDecimalCarbs(stops)
         SegmentedGroup {
             stops.forEachIndexed { index, stop ->
                 StopRow(
                     stop,
                     clock(CompanionPlanModel.wallMs(session, stop.offsetSec)),
-                    SegmentPosition.of(index, stops.size)
+                    SegmentPosition.of(index, stops.size),
+                    stacked
                 )
             }
         }
-        val (carbs, drink) = CompanionPlanModel.totals(stops)
+        val resources = LocalResources.current
         Column(
             verticalArrangement = Arrangement.spacedBy(FuelDimens.targetGap),
             modifier = Modifier.padding(bottom = FuelDimens.blockGap)
         ) {
             Text(
-                stringResource(R.string.companion_total, SessionFormat.number(carbs), SessionFormat.number(drink)),
+                CompanionTexts.total(resources, stops),
                 style = MaterialTheme.typography.titleMedium
             )
             Text(
@@ -179,7 +184,7 @@ private fun ModeIcon(@DrawableRes icon: Int, description: String?) {
 
 /** Une ligne d'arrêt : heure (36 sp) et temps de nage ; quantités (22 sp) ; glucides à droite. */
 @Composable
-private fun StopRow(stop: CompanionStop, time: String, position: SegmentPosition) {
+private fun StopRow(stop: CompanionStop, time: String, position: SegmentPosition, stacked: Boolean) {
     val resources = LocalResources.current
     val palette = LocalFuelPalette.current
     val timeBlock: @Composable () -> Unit = {
@@ -198,7 +203,7 @@ private fun StopRow(stop: CompanionStop, time: String, position: SegmentPosition
     val carbsBlock: @Composable () -> Unit = {
         Column(horizontalAlignment = Alignment.End) {
             Text(
-                stringResource(R.string.companion_carbs, SessionFormat.number(stop.carbsG)),
+                CompanionTexts.carbs(LocalResources.current, stop.carbsG),
                 style = MaterialTheme.typography.titleLarge,
                 textAlign = TextAlign.End
             )
@@ -214,8 +219,8 @@ private fun StopRow(stop: CompanionStop, time: String, position: SegmentPosition
         .heightIn(min = STOP_ROW_MIN_HEIGHT)
         .padding(horizontal = FuelDimens.blockPadding, vertical = FuelDimens.targetGap)
     SegmentedBlock(position, modifier = Modifier.semantics(mergeDescendants = true) {}) {
-        if (NutrientKit.usesInlineLayout(LocalDensity.current.fontScale)) {
-            // Police agrandie : heure et glucides sur une ligne, contenu dessous (aucun mot coupé à 200 %).
+        if (stacked) {
+            // Police agrandie ou glucides décimaux : heure et glucides sur une ligne, contenu dessous (aucun mot coupé).
             Column(padding, verticalArrangement = Arrangement.spacedBy(FuelDimens.targetGap)) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Box(Modifier.weight(1f)) { timeBlock() }
@@ -255,7 +260,7 @@ internal fun StopContents(
             horizontalArrangement = Arrangement.spacedBy(FuelDimens.targetGap)
         ) {
             ModeIcon(R.drawable.ic_product_bottle, stringResource(R.string.companion_legend_drink))
-            Text(stringResource(R.string.companion_drink_ml, SessionFormat.number(stop.drinkMl)), style = style)
+            Text(CompanionTexts.drink(LocalResources.current, stop.drinkMl), style = style)
         }
     }
     if (stop.gels > 0.0) {
@@ -276,7 +281,7 @@ internal fun StopContents(
     }
     stop.others.forEach { other ->
         Text(
-            stringResource(R.string.companion_other, SessionFormat.number(other.quantity, 1), other.name),
+            CompanionTexts.other(LocalResources.current, other),
             style = style
         )
     }

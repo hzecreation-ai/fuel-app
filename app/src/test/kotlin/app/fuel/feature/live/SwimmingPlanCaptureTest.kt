@@ -18,6 +18,7 @@ import app.fuel.data.db.createInMemory
 import app.fuel.data.db.entity.SessionDetails
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.SessionStatus
+import app.fuel.data.model.UserProfile
 import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.PlannedItem
 import app.fuel.data.repository.ProductRepository
@@ -33,6 +34,9 @@ import app.fuel.engine.WaterVenue
 import app.fuel.feature.fueling.ScheduleMessage
 import app.fuel.feature.fueling.ScheduleRoute
 import app.fuel.feature.fueling.ScheduleViewModel
+import app.fuel.feature.history.SessionRecordContent
+import app.fuel.feature.history.SessionRecordUi
+import app.fuel.feature.history.recordWithTargetsOf
 import app.fuel.feature.home.HomeActions
 import app.fuel.feature.home.HomeScreen
 import app.fuel.feature.home.PlannedSession
@@ -66,7 +70,8 @@ import org.robolectric.annotation.GraphicsMode
  * Captures de contrôle du ticket 084-g (`084-g-*.png`) : horaires d'eau libre avec ravitaillement (aide de
  * ravitaillement, intervalle 20–45 min, « Carte accompagnateur » + « Démarrer »), carte accompagnateur (toujours
  * claire), séance en cours sans rappel (prochaine prise, « Maintenant », après le dernier arrêt), accueil d'une séance
- * sans prise (conseils à l'heure, « Voir les conseils ») et bloc « À l'arrêt » du résultat. Clair et sombre, police à
+ * sans prise (conseils à l'heure, « Voir les conseils »), bloc « À l'arrêt » du résultat et fiches de l'historique
+ * (natation terminée, piscine passée : BUG-208). Clair et sombre, police à
  * 100 % et 200 %, 360 dp de large. Données inventées, heures en UTC. Ignoré sauf si `FUEL_CAPTURES_DIR` est définie.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -283,5 +288,29 @@ class SwimmingPlanCaptureTest {
                 scrollState = scroll
             )
         }
+    }
+
+    /** BUG-208 : fiche de l'historique, prévu seul, arrêts sans statut de suivi, conseils « Après ». */
+    private fun captureRecord(screen: String, details: SessionDetails) {
+        val ui = SessionRecordUi(loading = false, record = recordWithTargetsOf(details, UserProfile()))
+        captureAll(screen) { SessionRecordContent(ui) }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h1600dp-xxhdpi")
+    fun `history record of a finished open water swim`() {
+        val saved = savedDetails()
+        val start = plannedStart + 4 * min
+        val session = saved.session.copy(status = SessionStatus.DONE, startedAt = start, endedAt = start + 181 * min)
+        captureRecord("historique-natation-terminee", saved.copy(session = session))
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h1400dp-xxhdpi")
+    fun `history record of a past pool session`() {
+        val session = swim(60.0, WaterVenue.POOL, feedSupport = false)
+            .toSessionEntity(plannedStart - 24 * 60 * min, WeatherSource.NONE)
+            .copy(id = 1, originName = "Piscine du matin", status = SessionStatus.PLANNED)
+        captureRecord("historique-piscine-passee", SessionDetails(session, emptyList(), emptyList(), null))
     }
 }

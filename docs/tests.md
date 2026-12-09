@@ -4599,7 +4599,7 @@ Branche `feature/084-g-natation-plan` (depuis la branche du 084-f). Fiches : [08
 ### 130.2 Non vérifié / points ouverts
 - Essai sur le S25 (aucune notification pendant une séance de natation démarrée) et CI : à faire (natation masquée jusqu'au 084-j).
 - Heures des conseils de l'accueil : constantes d'affichage par code de conseil (voir la fiche).
-- Éditions de l'échéancier (eau plate et sel déplacés avant 45 min) : décision PO attendue.
+- Éditions de l'échéancier (eau plate et sel déplacés avant 45 min) : PO = signaler (relecture du 09/12, Q2) ; reporté au 084-j (voir sa fiche).
 - Textes nouveaux à faire relire par le PO (liste dans la fiche).
 
 ### 130.3 Revue + QA (09/12/2026, tête `1e2d864`)
@@ -4616,3 +4616,17 @@ Verdict : **vert avec réserves** (détail dans la fiche [084-g](tickets/084-g-n
 | Q-084g-19 | Suite complète + release (`INTERVALS_CLIENT_ID=fake-xxx`) | Gradle | **verte** : app 2 444 (185 ignorés), data 204 (1 ignoré), engine 620, network 143, 0 échec ; lint, spotless, `assembleDebug`, `assembleRelease`, `checkReleaseApiKeyEntryAbsent` verts (résultats de l'appli repris du cache de build, entrées identiques au code relu) |
 
 Non vérifié : autorisation des notifications non demandée pour la natation (relu dans le code, pas de test auto) ; recette PO de la composition eau libre 3 h (prise unique ≤ 60 g / 300 mL) ; CI ; essai S25 (après le 084-j).
+
+### 130.4 Corrections après revue (09/12/2026, développeur, sur `11cd4f8`)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084g-20 | BUG-206 : lignes à une décimale si besoin (« 32,5 g »), total = somme des lignes affichées (4 × 32,5 = 130 ; 3 × 10,04 ⇒ 10 g par ligne, total 30 g) ; carte empilée si glucides décimaux | `live/CompanionPlanModelTest` | OK |
+| Q-084g-21 | BUG-207 : arrêt passé = `PearlKind.PASSED` (gris plein), aucune perle `SKIPPED` / `DONE`, `done` = 0 ; description « N arrêts, prochain à HH:MM » ; pas de « prochaine » sur « Maintenant » | `live/CompanionPlanModelTest`, capture `084-g-seance-en-cours-maintenant-*` | OK |
+| Q-084g-22 | BUG-208 : fin d'une natation sans aucun arrêt `MISSED` ; vélo : `PENDING`/`FIRED` ⇒ `MISSED` inchangé | `reminders/SwimmingRemindersTest`, `LiveSessionControllerQaTest` (existant, non modifié) | OK |
+| Q-084g-23 | BUG-208 : natation prévue passée « Terminée » (vélo, course : « Pas démarrée ») ; lignes « Après » dans l'ordre du résultat ; fiche d'une piscine enregistrée avec conseils « Après » et récupération du moteur ; prises sans statut | `history/SwimmingRecordTest`, captures `084-g-historique-*` | OK |
+| Q-084g-24 | Textes PO : « 2 × Compote pomme », « Total : 90 g de glucides » sans boisson, décompte 17 min / 1 h / 1 h 20, « de 1 h à 2 h 30 de nage » ; « 1 h 00 » inchangé par défaut | `live/CompanionTextsTest` (Robolectric) | OK |
+| Q-084g-25 | Contre-épreuves : `markMissed` sans condition, `kindOf` sans condition, total sur valeurs exactes, `PASSED` ⇒ `SKIPPED` | mutations temporaires | 5 rouges, annulées |
+| Q-084g-26 | Captures relues : carte réelle, séance en cours « Maintenant », fiche natation terminée, fiche piscine passée, bloc « À l'arrêt » ; clair, sombre, 200 % | `live/SwimmingPlanCaptureTest` | OK |
+| Q-084g-27 | Suite complète (`spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug`) + release (`INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent`) | Gradle | app 2 456 (187 ignorés, dont les captures), engine 620, network 143 : 0 échec ; spotless, lint, `assembleDebug`, release verts. **data : 19 échecs d'environnement** (`SecretStoreTest`, `SecretStoreQaTest`, `IntervalsAccountOAuthTest` : `SecurityException: Framework jar verification can not be initialized` du JCE du JDK 23, aussi avec `--no-daemon`) ; module `data` et sa dépendance `engine` non modifiés (`git status` vide), verts (204) plus tôt le même jour : à relancer par la QA / la CI |
+
+Reporté au 084-j (fiche) : signal « prise hors de la fenêtre des arrêts » (Q2 du PO), « grosse prise d'un coup », champ du moteur pour les heures des conseils, écran « Plan de la séance », relecture diététicien (CA20).

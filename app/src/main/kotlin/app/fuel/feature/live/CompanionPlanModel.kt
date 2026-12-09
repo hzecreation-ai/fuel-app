@@ -8,6 +8,8 @@ import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Stock
 import app.fuel.reminders.ReminderPlan
+import java.math.BigDecimal
+import java.math.RoundingMode
 
 /** Autre produit d'un arrêt (ni boisson ni gel : barre, compote…), écrit par son nom (maquette 084-a § 4). */
 data class CompanionItem(val name: String, val quantity: Double)
@@ -153,9 +155,27 @@ object CompanionPlanModel {
     fun untilMs(session: SessionEntity, stop: CompanionStop, nowMs: Long): Long =
         stop.offsetSec * MS_PER_SECOND - ReminderPlan.elapsedMs(session, nowMs)
 
-    /** Totaux du plan (pied de la carte) : glucides (g) et boisson (mL). */
-    fun totals(stops: List<CompanionStop>): Pair<Double, Double> =
-        stops.sumOf { it.carbsG } to stops.sumOf { it.drinkMl }
+    /**
+     * Glucides affichés sur une ligne d'arrêt (BUG-206) : une décimale quand la valeur n'est pas entière (« 32,5 g »),
+     * comme le reste de l'appli, sinon l'entier. Le total somme ces valeurs affichées.
+     */
+    fun shownCarbs(carbsG: Double): Double = BigDecimal.valueOf(carbsG).setScale(1, RoundingMode.HALF_UP).toDouble()
+
+    /** Au moins une ligne affiche des glucides à une décimale (« 32,5 g ») : la carte empile ses lignes. */
+    fun hasDecimalCarbs(stops: List<CompanionStop>): Boolean = stops.any { shownCarbs(it.carbsG) % 1.0 != 0.0 }
+
+    /** Boisson affichée sur une ligne d'arrêt (mL entiers, BUG-206). */
+    fun shownDrink(drinkMl: Double): Double = BigDecimal.valueOf(drinkMl).setScale(0, RoundingMode.HALF_UP).toDouble()
+
+    /**
+     * Totaux du plan (pied de la carte) : glucides (g) et boisson (mL), **somme des valeurs affichées** sur les lignes
+     * (BUG-206 : l'accompagnateur qui additionne les lignes retrouve le total).
+     */
+    fun totals(stops: List<CompanionStop>): Pair<Double, Double> {
+        val carbs = stops.fold(BigDecimal.ZERO) { sum, stop -> sum + BigDecimal.valueOf(shownCarbs(stop.carbsG)) }
+        val drink = stops.sumOf { shownDrink(it.drinkMl) }
+        return carbs.toDouble() to drink
+    }
 
     private const val SECONDS_PER_MINUTE = 60
 }

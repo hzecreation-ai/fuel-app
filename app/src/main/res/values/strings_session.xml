@@ -67,6 +67,8 @@
     <string name="result_update">Mettre à jour la séance</string>
     <!-- %1$s / %2$s = heures / minutes. -->
     <string name="duration_h_min">%1$s h %2$s</string>
+    <!-- Heure ronde dans une phrase : « de 1 h à 2 h 30 » (ticket 084-g). -->
+    <string name="duration_h">%1$s h</string>
     <string name="duration_min">%1$s min</string>
 
     <string name="detail_title">Comment c\'est calculé</string>

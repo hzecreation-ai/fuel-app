@@ -1,6 +1,7 @@
 package app.fuel.domain
 
 import app.fuel.data.db.entity.SessionEntity
+import app.fuel.engine.recovery.RecoveryAdvice
 import app.fuel.engine.session.IntakesDuringEffort
 import app.fuel.engine.session.SessionAdvice
 import app.fuel.engine.session.compositionTargets
@@ -8,9 +9,15 @@ import kotlin.math.abs
 
 /**
  * Ce qu'une séance enregistrée prescrit autour de l'effort (ticket 084-g) : [nothingDuring] (aucune prise pendant) et
- * les conseils avant / après du moteur ([advice], [SessionAdvice.NONE] pour les règles communes ou sans calcul refait).
+ * les conseils avant / après du moteur ([advice], [SessionAdvice.NONE] pour les règles communes ou sans calcul refait),
+ * avec les grammes de la récupération CAL-3 ([recovery], `null` sans calcul refait) pour la fiche de l'historique
+ * (BUG-208).
  */
-data class SavedSessionOutlook(val nothingDuring: Boolean, val advice: SessionAdvice)
+data class SavedSessionOutlook(
+    val nothingDuring: Boolean,
+    val advice: SessionAdvice,
+    val recovery: RecoveryAdvice? = null
+)
 
 /**
  * « Rien pendant » d'une séance enregistrée (ticket 084-f, CA6), pour l'accueil et la fiche de l'historique : même
@@ -50,7 +57,11 @@ object SavedSessionIntakes {
         val values = calculation.hydration.values
         val carbs = calculation.toResult().compositionTargets().carbsGramsPerHour
         return if (matchesSaved(session, carbs, values.waterMlPerHour, values.sodiumMgPerHour)) {
-            SavedSessionOutlook(calculation.intakesDuring is IntakesDuringEffort.None, calculation.advice)
+            SavedSessionOutlook(
+                calculation.intakesDuring is IntakesDuringEffort.None,
+                calculation.advice,
+                calculation.carbs.recovery
+            )
         } else {
             fallback
         }
