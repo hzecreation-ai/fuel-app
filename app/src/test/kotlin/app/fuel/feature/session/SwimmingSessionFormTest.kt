@@ -25,8 +25,7 @@ import org.junit.Test
 
 /**
  * Ticket 084-e (CA1 à CA4, CA7) : saisie d'une séance de natation dans [SessionForm], sans écran. Le sport d'eau est
- * celui dont le catalogue déclare des variantes (`Sport.waterVenues`) ; la natation reste masquée des listes (D6), le
- * formulaire est donc construit avec le sport fixé.
+ * celui dont le catalogue déclare des variantes (`Sport.waterVenues`) ; le formulaire est construit avec le sport fixé.
  */
 class SwimmingSessionFormTest {
     private val profile = UserProfile(mainSport = Sport.CYCLING, ftpW = 210, weightKg = 70.0)
@@ -256,12 +255,9 @@ class SwimmingSessionFormTest {
     }
 
     @Test
-    fun `initial form of a water main sport starts in the pool, and the hidden sport stays selectable once set`() {
+    fun `initial form of a water main sport starts in the pool`() {
         val initial = SessionForm.initial(profile.copy(mainSport = waterSport), Instant.EPOCH, java.time.ZoneOffset.UTC)
         assertEquals(WaterVenue.POOL, initial.waterVenue)
         assertNull(SessionForm.initial(profile, Instant.EPOCH, java.time.ZoneOffset.UTC).waterVenue)
-        val offered = Sport.entries.filter { it.waterVenues.isEmpty() }
-        assertEquals(offered, SessionFormLayout.sportChoices(offered, landSport))
-        assertEquals(offered + waterSport, SessionFormLayout.sportChoices(offered, waterSport))
     }
 }

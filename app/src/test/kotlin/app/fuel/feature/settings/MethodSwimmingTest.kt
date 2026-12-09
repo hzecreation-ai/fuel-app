@@ -317,19 +317,19 @@ class MethodSwimmingTest {
     // --- Écran ----------------------------------------------------------------------------------------------------
 
     @Test
-    fun `the swimming section stays hidden while swimming is not offered (D6)`() {
+    fun `the swimming section is always shown, swimming being visible (ticket 084-j, end of D6)`() {
         composeRule.setContent { FuelTheme { MethodScreen(onBack = {}) } }
-        composeRule.onNodeWithText(resources.getString(R.string.method_version_title)).performScrollTo()
-        composeRule.onNodeWithText(resources.getString(R.string.method_swimming_title)).assertDoesNotExist()
-        composeRule.onNodeWithText(resources.getString(R.string.method_swimming_pool)).assertDoesNotExist()
+        composeRule.onNodeWithText(resources.getString(R.string.method_swimming_title)).performScrollTo()
+        composeRule.onNodeWithText(resources.getString(R.string.method_swimming_pool)).performScrollTo()
         resources.getStringArray(R.array.method_swimming_sources).forEach {
-            composeRule.onNodeWithText("• $it").assertDoesNotExist()
+            composeRule.onNodeWithText("• $it").performScrollTo()
         }
+        composeRule.onNodeWithText(resources.getString(R.string.method_version_title)).performScrollTo()
     }
 
     @Test
     fun `the swimming section shows every block and its sources`() {
-        composeRule.setContent { FuelTheme { MethodScreen(onBack = {}, showSwimming = true) } }
+        composeRule.setContent { FuelTheme { MethodScreen(onBack = {}) } }
         composeRule.onNodeWithText(resources.getString(R.string.method_swimming_title)).performScrollTo()
         blocks().forEach { block ->
             val shown = if (block is MethodBlock.Bullet) "• ${block.text}" else block.text
@@ -348,7 +348,7 @@ class MethodSwimmingTest {
         composeRule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
-                FuelTheme { MethodScreen(onBack = {}, showSwimming = true) }
+                FuelTheme { MethodScreen(onBack = {}) }
             }
         }
         composeRule.onNodeWithText(blocks().last().text).performScrollTo()

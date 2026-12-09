@@ -12,14 +12,12 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import app.fuel.R
-import app.fuel.engine.Sport
 import app.fuel.feature.session.SessionFormat
 import app.fuel.ui.components.InfoBlock
 import app.fuel.ui.components.InfoBlockVariant
 import app.fuel.ui.components.SectionHeader
 import app.fuel.ui.components.SubScreen
 import app.fuel.ui.theme.FuelDimens
-import app.fuel.ui.ui
 
 /**
  * « Comment c'est calculé » (INF-2 CA1, ticket 019) : texte original décrivant chaque méthode du moteur (vélo,
@@ -27,15 +25,13 @@ import app.fuel.ui.ui
  * Les valeurs citées viennent de [MethodFacts], donc des paramètres réels du moteur. Ticket 079 (J) : textes en
  * `bodyLarge` pleine largeur, titres de section du kit, mise en garde « repères de départ » en `InfoBlock`.
  *
- * Ticket 084-i : section « Natation » ([MethodSwimmingSection]) et ses sources, montrées seulement si [showSwimming] ;
- * par défaut, tant que la natation est masquée (`SportUi.offered`, décision D6 du 084), elles restent cachées. Le
- * ticket 084-j, qui supprime `offered`, retire ce paramètre.
+ * Ticket 084-i : section « Natation » ([MethodSwimmingSection]) et ses sources, toujours affichées depuis le ticket
+ * 084-j (natation visible, fin du masquage D6 du 084).
  */
 @Composable
 fun MethodScreen(
     onBack: () -> Unit,
     facts: MethodFacts = remember { MethodFacts.from() },
-    showSwimming: Boolean = Sport.SWIMMING.ui.offered,
     scrollState: ScrollState = rememberScrollState()
 ) {
     val resources = LocalResources.current
@@ -202,12 +198,12 @@ fun MethodScreen(
             )
         }
 
-        if (showSwimming) MethodSwimmingSection(facts)
+        MethodSwimmingSection(facts)
 
         SectionHeader(R.string.method_sources_title)
         Paragraph(stringResource(R.string.method_sources_intro))
         stringArrayResource(R.array.method_sources).forEach { source -> MethodBullet(source) }
-        if (showSwimming) stringArrayResource(R.array.method_swimming_sources).forEach { MethodBullet(it) }
+        stringArrayResource(R.array.method_swimming_sources).forEach { MethodBullet(it) }
 
         SectionHeader(R.string.method_version_title)
         Paragraph(stringResource(R.string.method_version_text, facts.engineVersion.toString()))

@@ -76,7 +76,10 @@ class TrainedGutQaTest {
         }
     }
 
-    /** Texte exact de l'aide (valeurs lues dans le moteur, espaces insécables avant les unités et dans « 2 h 30 »). */
+    /**
+     * Texte exact de l'aide (valeurs lues dans le moteur, espaces insécables avant les unités et dans « 2 h 30 »).
+     * Ticket 084-j (relecture PO du 084-f, Q1) : la natation devenue visible, l'aide cite aussi son plafond en eau libre.
+     */
     @Test
     fun `help text is exact`() {
         val form = ProfileForm(mainSport = Sport.CYCLING)
@@ -89,7 +92,8 @@ class TrainedGutQaTest {
         assertEquals(
             "Coche si tu t'es habitué à prendre beaucoup de glucides à l'effort sans troubles digestifs. " +
                 "À vélo avec capteur de puissance, ta cible peut alors monter jusqu'à 120 g/h à partir de " +
-                "2 h 30, au lieu de 90 g/h. Désactivé par défaut.",
+                "2 h 30, au lieu de 90 g/h ; en natation en eau libre, jusqu'à 90 g/h " +
+                "au-delà de 2 h 30. Désactivé par défaut.",
             help
         )
     }

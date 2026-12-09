@@ -41,6 +41,8 @@ import app.fuel.ui.theme.LocalFuelPalette
 /**
  * Une option d'un [ChoiceGroup] : sa valeur, son libellé (déjà traduit), une icône facultative. [description] précise
  * l'option quand son libellé seul est ambigu (« Sport : Tous », ticket 071) ; le libellé reste cherchable par texte.
+ * [mark] : petite marque décorative devant le libellé (toujours suivie du mot), remplacée par la coche quand l'option
+ * est choisie (lieu de nage « bassin » / « bouée », ticket 084-j, maquette 084-a § 1).
  */
 @Immutable
 data class ChoiceOption<T>(
@@ -48,7 +50,8 @@ data class ChoiceOption<T>(
     val label: String,
     @DrawableRes val icon: Int? = null,
     val enabled: Boolean = true,
-    val description: String? = null
+    val description: String? = null,
+    @DrawableRes val mark: Int? = null
 )
 
 /** Sens de l'option choisie : tonal par défaut ; plein (citron en sombre) pour le choix principal d'un formulaire. */
@@ -66,7 +69,14 @@ enum class ChoiceGroupLayout {
     Wrap,
 
     /** Une seule rangée qui défile horizontalement (filtres de l'historique). */
-    Scroll
+    Scroll,
+
+    /**
+     * Tuiles à icône de même largeur, en rangées pleines (ticket 084-j, maquette 084-a § 1 : 4 sports sur une rangée,
+     * 2 rangées de 2 à 200 %) : le libellé passe à la ligne entre deux mots, la coche de l'option choisie se met à
+     * côté de l'icône ([ChoiceGroupModel.tileColumns]).
+     */
+    Tiles
 }
 
 /** Valeurs propres au groupe de choix (`024-j-specs.md` §2 `ChoiceGroup`). */
@@ -122,6 +132,19 @@ fun <T> ChoiceGroup(
                 )
             }
         }
+
+        ChoiceGroupLayout.Tiles -> TileGrid(modifier = modifier.selectableGroup()) {
+            options.forEachIndexed { index, option ->
+                ChoiceItem(
+                    option = option,
+                    selected = option.value == selected,
+                    shape = optionShape(index, options.size, option.value == selected),
+                    variant = variant,
+                    onClick = { onSelect(option.value) },
+                    tile = true
+                )
+            }
+        }
     }
 }
 
@@ -161,6 +184,42 @@ private fun WrappingRows(modifier: Modifier = Modifier, content: @Composable () 
     }
 }
 
+/**
+ * Grille de tuiles de même largeur ([ChoiceGroupLayout.Tiles]) : autant de colonnes que la plus longue largeur minimale
+ * le permet ([ChoiceGroupModel.tileColumns], rangées pleines) ; les tuiles d'une rangée ont la même hauteur.
+ */
+@Composable
+private fun TileGrid(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Layout(content = content, modifier = modifier) { measurables, constraints ->
+        val gap = FuelShapes.gapConnected.roundToPx()
+        val minimal = measurables.map { it.minIntrinsicWidth(Constraints.Infinity) }
+        val available = if (constraints.hasBoundedWidth) {
+            constraints.maxWidth
+        } else {
+            measurables.sumOf { it.maxIntrinsicWidth(Constraints.Infinity) } + gap * measurables.size
+        }
+        val columns = ChoiceGroupModel.tileColumns(minimal, available, gap)
+        val widths = ChoiceGroupModel.tileWidths(columns, available, gap)
+        val placedRows = measurables.chunked(columns).map { row ->
+            val height = row.mapIndexed { i, item -> item.maxIntrinsicHeight(widths[i]) }.max()
+            row.mapIndexed { i, item -> item.measure(Constraints.fixed(widths[i], height)) }
+        }
+        val totalHeight =
+            placedRows.sumOf { row -> row.maxOf { it.height } } + gap * (placedRows.size - 1).coerceAtLeast(0)
+        layout(available, totalHeight) {
+            var y = 0
+            placedRows.forEach { row ->
+                var x = 0
+                row.forEach { placeable ->
+                    placeable.placeRelative(x, y)
+                    x += placeable.width + gap
+                }
+                y += row.maxOf { it.height } + gap
+            }
+        }
+    }
+}
+
 /** Option choisie en pilule ; sinon extrémités du groupe arrondies, coins intérieurs serrés. */
 private fun optionShape(index: Int, count: Int, isSelected: Boolean): Shape {
     if (isSelected) return FuelShapes.outer
@@ -180,7 +239,9 @@ private fun <T> ChoiceItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     // Rangée qui défile : largeur non bornée, le libellé tient sur une ligne, pas besoin de le centrer.
-    centerText: Boolean = true
+    centerText: Boolean = true,
+    // Tuile ([ChoiceGroupLayout.Tiles]) : marge horizontale réduite, coche à côté de l'icône, libellé sur 2 lignes.
+    tile: Boolean = false
 ) {
     val palette = LocalFuelPalette.current
     val active = selected && option.enabled
@@ -190,6 +251,7 @@ private fun <T> ChoiceItem(
         else -> palette.primaryContainer to palette.onContainerAccent
     }
     val minHeight = if (option.icon != null) FuelDimens.buttonLarge else FuelDimens.buttonMedium
+    val horizontalPadding = if (tile) FuelDimens.gridUnit * 2 else FuelDimens.blockPadding
     Column(
         modifier = modifier
             .heightIn(min = minHeight)
@@ -199,35 +261,53 @@ private fun <T> ChoiceItem(
             .selectable(selected = selected, enabled = option.enabled, role = Role.RadioButton, onClick = onClick)
             .then(option.description?.let { Modifier.semantics { contentDescription = it } } ?: Modifier)
             .alpha(if (option.enabled) 1f else DISABLED_CONTENT_ALPHA)
-            .padding(horizontal = FuelDimens.blockPadding, vertical = FuelDimens.gridUnit * 2),
+            .padding(horizontal = horizontalPadding, vertical = FuelDimens.gridUnit * 2),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        if (option.icon != null) {
+        val check = @Composable {
             Icon(
-                painterResource(option.icon),
+                painterResource(R.drawable.ic_kit_check),
                 contentDescription = null,
                 tint = content,
-                modifier = Modifier.size(FuelDimens.icon)
+                modifier = Modifier
+                    .size(FuelDimens.iconInBadge)
+                    .testTag(ChoiceGroupDefaults.CHECK_TAG)
             )
+        }
+        if (option.icon != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit)
+            ) {
+                Icon(
+                    painterResource(option.icon),
+                    contentDescription = null,
+                    tint = content,
+                    modifier = Modifier.size(FuelDimens.icon)
+                )
+                if (tile && selected) check()
+            }
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit)
         ) {
-            if (selected) {
-                Icon(
-                    painterResource(R.drawable.ic_kit_check),
+            when {
+                selected && !tile -> check()
+
+                // Marque décorative : le mot qui suit porte le sens (ticket 084-j).
+                !selected && option.mark != null -> Icon(
+                    painterResource(option.mark),
                     contentDescription = null,
                     tint = content,
-                    modifier = Modifier
-                        .size(FuelDimens.iconInBadge)
-                        .testTag(ChoiceGroupDefaults.CHECK_TAG)
+                    modifier = Modifier.size(FuelDimens.iconInBadge)
                 )
             }
             Text(
                 option.label,
-                style = MaterialTheme.typography.titleSmall,
+                // Tuile : libellé de 14 sp de la maquette 084-a § 1 (4 tuiles de 79 dp sur 360 dp).
+                style = if (tile) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleSmall,
                 color = content,
                 textAlign = if (centerText) TextAlign.Center else TextAlign.Start
             )
