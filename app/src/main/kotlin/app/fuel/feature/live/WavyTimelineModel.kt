@@ -79,4 +79,29 @@ object WavyTimelineModel {
 
     /** Heure de course de la prochaine prise pour la description (« 1:20 »). */
     fun formatNext(offsetSec: Int): String = ReminderPlan.formatSessionTime(offsetSec * MS_PER_SECOND)
+
+    /**
+     * Frise d'une séance sans rappel (ticket 084-g, maquette 084-a § 5) : perles d'après l'heure seule, jamais d'après
+     * un état « pris » : heure passée = [PearlKind.SKIPPED] (grise, sans coche), prochaine ou « Maintenant » =
+     * [PearlKind.CURRENT], à venir = [PearlKind.UPCOMING]. [done] vaut toujours 0.
+     */
+    fun silent(
+        session: SessionEntity,
+        stops: List<CompanionStop>,
+        states: List<StopState>,
+        nowMs: Long
+    ): TimelineState {
+        val durationSec = session.durationMin * SECONDS_PER_MINUTE
+        val elapsedSec = ReminderPlan.elapsedMs(session, nowMs).toDouble() / MS_PER_SECOND
+        val pearls = stops.zip(states) { stop, state ->
+            val kind = when (state) {
+                StopState.PASSED -> PearlKind.SKIPPED
+                StopState.NOW, StopState.NEXT -> PearlKind.CURRENT
+                StopState.LATER -> PearlKind.UPCOMING
+            }
+            Pearl(fraction(stop.offsetSec.toDouble(), durationSec), kind)
+        }
+        val next = CompanionPlanModel.current(states)?.let { stops[it].offsetSec }
+        return TimelineState(quantize(fraction(elapsedSec, durationSec)), pearls, done = 0, nextOffsetSec = next)
+    }
 }

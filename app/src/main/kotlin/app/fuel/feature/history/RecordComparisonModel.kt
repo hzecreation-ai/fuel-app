@@ -88,6 +88,8 @@ data class ShorterSession(val actualMinutes: Double, val plannedMinutes: Double)
  * @property showsGauges trois jauges et bilan : séance terminée ou interrompue, avec un plan de ravito.
  * @property noPlan séance terminée ou interrompue sans plan : phrase « Pas de plan de ravito pour cette séance. ».
  * @property summary bilan, `null` sans jauges.
+ * @property plannedOnly séance terminée ou interrompue avec un plan, sans suivi des prises (sport sans rappel, ticket
+ * 084-g) : « Prévu : X g », ni jauges ni bilan.
  */
 data class RecordComparison(
     val carbs: NutrientComparison,
@@ -95,7 +97,8 @@ data class RecordComparison(
     val sodium: NutrientComparison,
     val showsGauges: Boolean,
     val noPlan: Boolean,
-    val summary: RecordSummary?
+    val summary: RecordSummary?,
+    val plannedOnly: Boolean = false
 ) {
     val nutrients: List<NutrientComparison> get() = listOf(carbs, water, sodium)
 }
@@ -182,9 +185,18 @@ object RecordComparisonModel {
         // BUG-042 : zone du sodium élargie vers le bas (− 20 % / + 10 %).
         val sodium = compare(Nutrient.SODIUM, record.sodium, parameters.sodiumLowerTolerance, tolerance)
         val finished = record.kind == RecordKind.DONE || record.kind == RecordKind.ABANDONED
-        val showsGauges = finished && record.hasPlan
+        val showsGauges = finished && record.hasPlan && record.tracksIntakes
         val summary = if (showsGauges) summaryOf(record, listOf(carbs, water, sodium)) else null
-        return RecordComparison(carbs, water, sodium, showsGauges, noPlan = finished && !record.hasPlan, summary)
+        return RecordComparison(
+            carbs,
+            water,
+            sodium,
+            showsGauges,
+            noPlan = finished && !record.hasPlan,
+            summary,
+            // Ticket 084-g (CA9) : sport sans rappel, le prévu seul.
+            plannedOnly = finished && record.hasPlan && !record.tracksIntakes
+        )
     }
 
     private fun summaryOf(record: SessionRecord, nutrients: List<NutrientComparison>): RecordSummary {

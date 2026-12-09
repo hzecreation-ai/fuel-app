@@ -268,7 +268,8 @@ private fun SessionSummary(record: SessionRecord) {
             stringResource(R.string.feedback_summary_duration, durationText(resources, record.actualMinutes)),
             style = MaterialTheme.typography.bodyLarge
         )
-        if (record.intakes.isNotEmpty()) {
+        // Ticket 084-g (CA9) : sport sans rappel, ni prises comptées ni jauges : le prévu seul.
+        if (record.intakes.isNotEmpty() && record.tracksIntakes) {
             Text(
                 stringResource(R.string.record_intakes_count, record.takenCount, record.intakes.size),
                 style = MaterialTheme.typography.bodyLarge,
@@ -277,6 +278,15 @@ private fun SessionSummary(record: SessionRecord) {
         }
         when {
             comparison.showsGauges -> RecordGaugesRow(comparison)
+
+            !record.tracksIntakes -> Text(
+                if (record.hasPlan) {
+                    stringResource(R.string.history_planned_carbs, SessionFormat.number(record.carbs.planned))
+                } else {
+                    stringResource(R.string.history_nothing_during)
+                },
+                style = MaterialTheme.typography.bodyLarge
+            )
 
             record.hasPlan -> Text(
                 stringResource(

@@ -32,6 +32,7 @@ import app.fuel.R
 import app.fuel.data.db.entity.PlanTemplateWithItems
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.domain.needsInput
+import app.fuel.engine.session.SessionAdvice
 import app.fuel.feature.session.DeleteSessionDialog
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.repository.UpcomingError
@@ -62,7 +63,9 @@ data class PlannedSession(
     val hasSchedule: Boolean = false,
     val intakeCount: Int = 0,
     /** Aucune prise pendant la séance (ticket 084-f, CA6 : `SavedSessionIntakes.nothingDuring`, calcul refait). */
-    val nothingDuring: Boolean = false
+    val nothingDuring: Boolean = false,
+    /** Conseils avant / après du moteur (ticket 084-g : heures des conseils « avant » d'une séance sans prise). */
+    val advice: SessionAdvice = SessionAdvice.NONE
 )
 
 /**
@@ -146,6 +149,8 @@ fun HomeScreen(
     actions: HomeActions = HomeActions(),
     today: LocalDate? = null,
     onEditSession: (Long) -> Unit = {},
+    /** Ticket 084-g : « Voir les conseils » d'une séance sans prise pendant (résultat de la séance). */
+    onShowAdvice: (Long) -> Unit = {},
     onDeleteSession: (Long) -> Unit = {},
     active: SessionEntity? = null,
     onOpenLive: (Long) -> Unit = {},
@@ -252,6 +257,7 @@ fun HomeScreen(
                     onCompose = onCompose,
                     onSchedule = onSchedule,
                     onEdit = onEditSession,
+                    onAdvice = onShowAdvice,
                     onDelete = { pendingDelete = it },
                     onStart = heroApp?.takeIf { PlannedSessionStart.canStart(it, day) }?.let { onStartSession },
                     onOpenLive = onOpenLive,
@@ -281,6 +287,7 @@ fun HomeScreen(
                         onCompose = onCompose,
                         onSchedule = onSchedule,
                         onEdit = onEditSession,
+                        onAdvice = onShowAdvice,
                         onDelete = { pendingDelete = it },
                         onStart = onStartSession,
                         onShowIntervals = actions.onShowIntervals,

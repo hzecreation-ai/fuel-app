@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import app.fuel.R
@@ -36,6 +37,7 @@ import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
 import app.fuel.engine.Sport
 import app.fuel.engine.composition.Nutrient
+import app.fuel.engine.session.BeforeAdvice
 import app.fuel.feature.session.SessionFormat
 import app.fuel.ui.components.ActionPair
 import app.fuel.ui.components.ActionPairPlacement
@@ -71,6 +73,8 @@ internal data class HeroActions(
     val onCompose: (Long) -> Unit = {},
     val onSchedule: (Long) -> Unit = {},
     val onEdit: (Long) -> Unit = {},
+    /** Ticket 084-g : « Voir les conseils » d'une séance sans prise pendant. */
+    val onAdvice: (Long) -> Unit = {},
     val onDelete: (Long) -> Unit = {},
     val onStart: ((Long) -> Unit)? = null,
     val onOpenLive: (Long) -> Unit = {},
@@ -81,12 +85,17 @@ internal data class HeroActions(
 )
 
 /** Étape de préparation d'une séance prévue, qui choisit la paire d'actions (logique du ticket 047 inchangée). */
-internal enum class HeroStep { COMPOSE, SCHEDULE, READY }
+internal enum class HeroStep { COMPOSE, SCHEDULE, READY, NOTHING_DURING }
 
 /** Étape suivante d'une séance prévue : ravito, puis horaires, puis prête. Pur, testé en JVM. */
 internal fun PlannedSession.heroStep(): HeroStep = when {
+    // Ticket 084-g (CA1, CA9) : séance sans prise pendant, ni ravito ni horaires : « Voir les conseils ».
+    nothingDuring -> HeroStep.NOTHING_DURING
+
     PlannedSessionSteps.plan(this) == StepState.PENDING -> HeroStep.COMPOSE
+
     PlannedSessionSteps.schedule(this) == StepState.PENDING -> HeroStep.SCHEDULE
+
     else -> HeroStep.READY
 }
 
@@ -163,12 +172,14 @@ private fun AppHero(
                     )
                 }
                 // Ticket 084-f (CA6) : séance sans prise pendant, « Rien à prendre pendant » à la place de trois zéros.
+                // Ticket 084-g (CA9) : puis les conseils « avant » à l'heure d'horloge, sans pastilles d'étape.
                 if (item.nothingDuring) {
                     StatusPill(StatusPillState.Neutral, stringResource(R.string.home_nothing_during))
+                    TimedAdviceRows(HomeAdviceModel.timed(item.advice, session.plannedStartAt))
                 } else {
                     NeedsRow(session)
+                    StepPills(item)
                 }
-                StepPills(item)
                 // Ticket 081 : produits du plan sous les pastilles d'étape, si le réglage est activé.
                 if (showPlanProducts && item.plan.isNotEmpty()) PlanProductsRow(item.plan)
             }
@@ -183,6 +194,20 @@ private fun StepActions(item: PlannedSession, summary: String, actions: HeroActi
     val id = item.session.id
     val seePlan = stringResource(R.string.home_hero_see_plan)
     when (item.heroStep()) {
+        // Ticket 084-g (CA1, CA9) : « Voir les conseils » + « Modifier » ; ni ravito, ni horaires, ni « Démarrer ».
+        HeroStep.NOTHING_DURING -> {
+            val advice = stringResource(R.string.home_hero_see_advice)
+            ActionPair(
+                primaryText = advice,
+                onPrimary = { actions.onAdvice(id) },
+                primaryDescription = stringResource(R.string.home_hero_action_for, advice, summary),
+                secondaryText = stringResource(R.string.home_hero_edit),
+                onSecondary = { actions.onEdit(id) },
+                secondaryDescription = stringResource(R.string.session_edit_for, summary),
+                placement = ActionPairPlacement.HeroBase
+            )
+        }
+
         HeroStep.COMPOSE -> {
             val compose = stringResource(R.string.home_hero_compose)
             ActionPair(
@@ -517,3 +542,40 @@ private const val LOADING_ROWS = 2
 /** Jour de départ prévu d'une séance (fuseau du téléphone) : mois à charger pour son détail Intervals.icu (082). */
 private fun heroDate(session: SessionEntity): LocalDate =
     Instant.ofEpochMilli(session.plannedStartAt).atZone(ZoneId.systemDefault()).toLocalDate()
+
+/**
+ * Conseils « avant » d'une séance sans prise à l'heure d'horloge (ticket 084-g, maquette 084-a § 5) : l'heure en gras,
+ * l'action dessous (même texte que le résultat) ; chaque ligne est lue d'un bloc.
+ */
+@Composable
+private fun TimedAdviceRows(rows: List<TimedAdvice>) {
+    if (rows.isEmpty()) return
+    val zone = ZoneId.systemDefault()
+    val palette = LocalFuelPalette.current
+    Column(verticalArrangement = Arrangement.spacedBy(FuelDimens.targetGap)) {
+        rows.forEach { row ->
+            val to = clockOf(row.toMs, zone)
+            val moment = row.fromMs?.let { stringResource(R.string.home_advice_between, clockOf(it, zone), to) }
+                ?: stringResource(R.string.home_advice_before, to)
+            val action = timedAdviceAction(row)
+            val spoken = stringResource(R.string.home_advice_spoken, moment, action)
+            Column(Modifier.semantics(mergeDescendants = true) { contentDescription = spoken }) {
+                Text(moment, style = MaterialTheme.typography.titleSmall)
+                Text(action, style = MaterialTheme.typography.bodyMedium, color = palette.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun timedAdviceAction(row: TimedAdvice): String = when (row.advice) {
+    BeforeAdvice.CARB_MEAL -> stringResource(R.string.result_advice_carb_meal_action)
+
+    BeforeAdvice.WATER_GLASS -> stringResource(R.string.result_advice_water_glass_action)
+
+    BeforeAdvice.CARB_SNACK -> stringResource(
+        R.string.result_advice_carb_snack_action,
+        SessionFormat.number(row.snackMinG ?: 0.0),
+        SessionFormat.number(row.snackMaxG ?: 0.0)
+    )
+}

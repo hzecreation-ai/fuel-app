@@ -117,7 +117,9 @@ data class LiveScreenActions(
     /** « Démarrer » du mode « prête » (ticket 040) : chemin de démarrage habituel (autorisation, rappels). */
     val onStart: () -> Unit = {},
     /** « Annuler la séance » confirmé dans la boîte de la croix (BUG-155). */
-    val onCancel: () -> Unit = {}
+    val onCancel: () -> Unit = {},
+    /** Ticket 084-g : « Carte accompagnateur » du menu « ⋮ » d'une séance sans rappel. */
+    val onCompanionCard: () -> Unit = {}
 )
 
 /** Durée de l'appui long sur « Terminer » (principes.md, décision du porteur). */
@@ -205,8 +207,15 @@ fun LiveSessionContent(
                 ) {
                     when {
                         ui.loading -> Unit
+
+                        // Ticket 084-g : séance sans rappel (natation), prête ou en cours.
+                        session != null && ui.silent && (ui.ready || ui.active) ->
+                            SilentContent(ui, session, nowMs, actions, palette)
+
                         session != null && ui.ready -> ReadyContent(ui, session, nowMs, actions, palette)
+
                         session == null || !ui.active -> NotActive(actions.onBack, palette)
+
                         else -> ActiveContent(ui, session, nowMs, actions, palette)
                     }
                 }
@@ -315,7 +324,7 @@ private fun ReadyContent(
  * 48 dp ; elle n'ouvre que la boîte de confirmation.
  */
 @Composable
-private fun CancelButton(onClick: () -> Unit, palette: FuelPalette) {
+internal fun CancelButton(onClick: () -> Unit, palette: FuelPalette) {
     val label = stringResource(R.string.live_cancel)
     Box(
         contentAlignment = Alignment.Center,
@@ -339,7 +348,7 @@ private fun CancelButton(onClick: () -> Unit, palette: FuelPalette) {
  * prises notées, elle est écrite en corail (BUG-163). « Continuer » ou un appui hors de la boîte ne change rien.
  */
 @Composable
-private fun CancelDialog(onConfirm: () -> Unit, onKeep: () -> Unit) {
+internal fun CancelDialog(onConfirm: () -> Unit, onKeep: () -> Unit) {
     AlertDialog(
         onDismissRequest = onKeep,
         title = { Text(stringResource(R.string.live_cancel_title)) },
@@ -387,7 +396,7 @@ private fun DegradedBanner(onCheck: () -> Unit, palette: FuelPalette) {
 
 /** Pastille d'état (« En cours » citron, « En pause · 3:10 » jaune, « Prête » ambre) et nom de la séance. */
 @Composable
-private fun StatusRow(
+internal fun StatusRow(
     session: SessionEntity,
     paused: Boolean,
     nowMs: Long,
@@ -439,11 +448,11 @@ private fun StatusRow(
 }
 
 @Composable
-private fun sessionName(session: SessionEntity): String =
+internal fun sessionName(session: SessionEntity): String =
     session.originName?.takeIf { it.isNotBlank() } ?: stringResource(session.sport.labelRes())
 
 @Composable
-private fun Chrono(session: SessionEntity, paused: Boolean, nowMs: Long, palette: FuelPalette) {
+internal fun Chrono(session: SessionEntity, paused: Boolean, nowMs: Long, palette: FuelPalette) {
     val resources = LocalResources.current
     val elapsed = LiveSessionModel.elapsedMs(session, nowMs)
     val styles = FuelTheme.textStyles
@@ -757,13 +766,19 @@ private fun CumulTexts(
  * pleine largeur au lieu de couper le mot (BUG-100).
  */
 @Composable
-private fun BottomBar(paused: Boolean, actions: LiveScreenActions, palette: FuelPalette) {
+internal fun BottomBar(
+    paused: Boolean,
+    actions: LiveScreenActions,
+    palette: FuelPalette,
+    // Ticket 084-g : séance sans rappel, Pause + Terminer seulement (pas de « Prises » à cocher).
+    showIntakes: Boolean = true
+) {
     val haptic = LocalHapticFeedback.current
     val onPauseClick = {
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         if (paused) actions.onResume() else actions.onPause()
     }
-    AdaptiveRow(weights = listOf(1f, 1f, 1f), centered = false) {
+    AdaptiveRow(weights = if (showIntakes) listOf(1f, 1f, 1f) else listOf(1f, 1f), centered = false) {
         if (paused) {
             Button(
                 onClick = onPauseClick,
@@ -784,14 +799,14 @@ private fun BottomBar(paused: Boolean, actions: LiveScreenActions, palette: Fuel
         } else {
             RowButton(stringResource(R.string.live_pause), onPauseClick, palette)
         }
-        RowButton(stringResource(R.string.live_intakes), actions.onOpenIntakes, palette)
+        if (showIntakes) RowButton(stringResource(R.string.live_intakes), actions.onOpenIntakes, palette)
         HoldToFinish(actions.onFinish, palette)
     }
 }
 
 /** Bouton secondaire de la rangée du bas : fond « pause » (#1E2329 de la palette fixe), texte clair. */
 @Composable
-private fun RowButton(text: String, onClick: () -> Unit, palette: FuelPalette) {
+internal fun RowButton(text: String, onClick: () -> Unit, palette: FuelPalette) {
     Button(
         onClick = onClick,
         shape = FuelShapes.full,
@@ -839,7 +854,7 @@ internal object RowSplit {
  * [centered] : alignement vertical des boutons de hauteurs différentes dans la rangée (sinon en haut).
  */
 @Composable
-private fun AdaptiveRow(weights: List<Float>, centered: Boolean, content: @Composable () -> Unit) {
+internal fun AdaptiveRow(weights: List<Float>, centered: Boolean, content: @Composable () -> Unit) {
     Layout(content = content, modifier = Modifier.fillMaxWidth()) { measurables, constraints ->
         val gap = FuelDimens.targetGap.roundToPx()
         val width = constraints.maxWidth
@@ -877,7 +892,7 @@ private fun AdaptiveRow(weights: List<Float>, centered: Boolean, content: @Compo
  * L'anneau n'avance que pendant l'appui (aucune animation continue).
  */
 @Composable
-private fun HoldToFinish(onFinish: () -> Unit, palette: FuelPalette) {
+internal fun HoldToFinish(onFinish: () -> Unit, palette: FuelPalette) {
     val progress = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current

@@ -75,6 +75,15 @@ data class SessionRecord(
     /** Prises et ressenti gérables depuis la fiche : séance terminée ou interrompue seulement (jamais en cours). */
     val correctable: Boolean get() = kind == RecordKind.DONE || kind == RecordKind.ABANDONED
 
+    /**
+     * Prises suivies pendant l'effort (« Pris » / « Sauté », réalisé) : faux pour un sport sans rappel (ticket 084-g,
+     * CA9 : natation) ; la fiche montre alors le prévu, sans « Marquer pris » ni jauges réalisé / prévu.
+     */
+    val tracksIntakes: Boolean get() = session.sport.remindersDuringEffort
+
+    /** « Marquer pris » proposé : séance terminée ou interrompue dont les prises sont suivies. */
+    val intakesCorrectable: Boolean get() = correctable && tracksIntakes
+
     /** Suppression proposée par la fiche : jamais pour une séance en cours (BUG-039). */
     val deletable: Boolean get() = kind != RecordKind.IN_PROGRESS
 

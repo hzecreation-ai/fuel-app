@@ -335,6 +335,18 @@ private fun HistoryRow(record: SessionRecord, position: SegmentPosition, onOpen:
 @Composable
 private fun CarbsLine(record: SessionRecord) {
     val palette = LocalFuelPalette.current
+    if (!record.tracksIntakes) {
+        // Ticket 084-g (CA9) : sport sans rappel, « Prévu : X g » ou « Rien pendant », jamais réalisé / prévu.
+        Text(
+            if (record.hasPlan) {
+                stringResource(R.string.history_planned_carbs, SessionFormat.number(record.carbs.planned))
+            } else {
+                stringResource(R.string.history_nothing_during)
+            },
+            style = MaterialTheme.typography.bodyMedium
+        )
+        return
+    }
     if (!record.hasPlan) {
         Text(
             stringResource(R.string.history_item_carbs_no_plan, SessionFormat.number(record.carbs.realized)),
@@ -619,7 +631,16 @@ private fun InProgressBlock(onOpenLive: () -> Unit) {
 private fun RealizedSection(record: SessionRecord) {
     val palette = LocalFuelPalette.current
     val comparison = remember(record) { RecordComparisonModel.of(record) }
-    if (!comparison.showsGauges && !comparison.noPlan) return
+    if (!comparison.showsGauges && !comparison.noPlan && !comparison.plannedOnly) return
+    if (comparison.plannedOnly) {
+        // Ticket 084-g (CA9) : sport sans rappel, le prévu seul (rien n'est suivi pendant l'effort).
+        Text(
+            stringResource(R.string.history_planned_carbs, SessionFormat.number(record.carbs.planned)),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(top = FuelDimens.blockGap)
+        )
+        return
+    }
     SectionHeader(stringResource(R.string.history_j_realized_on_planned))
     if (comparison.noPlan) {
         // Ticket 084-f (CA6) : séance sans prise pendant, rien n'était prévu (et non « pas de plan »).
@@ -776,11 +797,12 @@ private fun IntakesSection(record: SessionRecord, actions: SessionRecordActions)
         Text(stringResource(R.string.record_intakes_none), style = MaterialTheme.typography.bodyMedium)
         return
     }
-    val markAll = record.correctable && record.intakes.any { it.status != IntakeStatus.TAKEN }
+    // Ticket 084-g (CA9) : sport sans rappel, jamais « Marquer pris ».
+    val markAll = record.intakesCorrectable && record.intakes.any { it.status != IntakeStatus.TAKEN }
     val count = record.intakes.size + if (markAll) 1 else 0
     SegmentedGroup {
         record.intakes.forEachIndexed { index, intake ->
-            IntakeRow(intake, SegmentPosition.of(index, count), record.correctable, actions.onSetTaken)
+            IntakeRow(intake, SegmentPosition.of(index, count), record.intakesCorrectable, actions.onSetTaken)
         }
         if (markAll) {
             SegmentedFooterAction(

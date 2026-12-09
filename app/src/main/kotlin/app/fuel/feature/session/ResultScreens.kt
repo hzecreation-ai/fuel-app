@@ -1,5 +1,6 @@
 package app.fuel.feature.session
 
+import android.content.res.Resources
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
@@ -172,12 +173,19 @@ fun ResultContent(
                 stringResource(conditions.sweatProfile.lowerLabelRes())
             )
         }
+        // Ticket 084-g (maquette 084-a § 3) : séance d'eau avec prises, « À l'arrêt, toutes les N min » à la place de
+        // « À savoir » (arrêts lus dans l'échéancier du moteur) ; les conditions sont déjà dans l'en-tête.
+        val stops = ResultScreenModel.waterStops(calculation)
         InfoBlock(
             variant = InfoBlockVariant.Info,
-            title = stringResource(R.string.result_warnings),
+            title = if (stops != null) {
+                stringResource(R.string.result_stops_title, stops.intervalMinutes)
+            } else {
+                stringResource(R.string.result_warnings)
+            },
             text = stringResource(
                 R.string.result_j_advice,
-                conditionsText,
+                stops?.let { waterStopsText(resources, it) } ?: conditionsText,
                 stringResource(R.string.result_estimate_note)
             ),
             linkLabel = stringResource(R.string.result_j_more),
@@ -508,3 +516,13 @@ private fun StepList(rows: List<DetailRow>, calculation: SessionCalculation) {
         }
     }
 }
+
+/** « 4 prises, de 1 h 00 à 2 h 30 de nage ; rien dans les 15 dernières minutes. » (ticket 084-g). */
+private fun waterStopsText(resources: Resources, stops: WaterStops): String = resources.getQuantityString(
+    R.plurals.result_stops_text,
+    stops.count,
+    SessionFormat.duration(resources, stops.firstMinutes),
+    SessionFormat.duration(resources, stops.lastMinutes),
+    stops.noIntakeLastMinutes,
+    stops.count
+)

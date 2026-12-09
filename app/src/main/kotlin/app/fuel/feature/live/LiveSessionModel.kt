@@ -56,7 +56,9 @@ data class LiveSessionUi(
     val products: Map<Long, ProductSnapshot> = emptyMap(),
     val hydration: HydrationTrack? = null,
     val degraded: Boolean = false,
-    val intervalMin: Int = UserProfile.DEFAULT_REMINDER_INTERVAL_MIN
+    val intervalMin: Int = UserProfile.DEFAULT_REMINDER_INTERVAL_MIN,
+    /** Arrêts du plan d'une séance sans rappel (ticket 084-g), lus avec la séance ; vide sinon. */
+    val stops: List<CompanionStop> = emptyList()
 ) {
     val paused: Boolean get() = session?.status == SessionStatus.PAUSED
 
@@ -67,6 +69,12 @@ data class LiveSessionUi(
      * « lecture » de l'accueil ; même écran, chrono à 0, « Démarrer » à la place de Pause / Terminer.
      */
     val ready: Boolean get() = session?.status == SessionStatus.PLANNED
+
+    /**
+     * Séance sans rappel pendant l'effort (ticket 084-g, CA5 ; `Sport.remindersDuringEffort` faux, natation) : ni
+     * « Pris » / « Sauté », ni cumuls ; la prochaine prise à l'heure réelle, la liste de toutes les prises.
+     */
+    val silent: Boolean get() = session?.sport?.remindersDuringEffort == false
 
     /** Prise sur laquelle agissent « Pris » / « Sauté ». */
     val current: ScheduledIntakeEntity? get() = ReminderPlan.current(intakes)

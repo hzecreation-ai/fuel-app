@@ -51,10 +51,13 @@ object Routes {
         @SerialName("day") val epochDay: Long? = null
     )
 
-    /** Modifier une séance enregistrée (ticket 023), sous-écran de l'onglet Accueil. */
+    /**
+     * Modifier une séance enregistrée (ticket 023), sous-écran de l'onglet Accueil. [showResult] : ouverte sur son
+     * résultat, conseils compris (ticket 084-g, « Voir les conseils » d'une séance sans prise pendant).
+     */
     @Serializable
     @SerialName("home/session/edit")
-    data class EditSession(val sessionId: Long)
+    data class EditSession(val sessionId: Long, @SerialName("result") val showResult: Boolean = false)
 
     /** Composer le ravito d'une séance enregistrée (ticket 013), sous-écran de l'onglet Accueil ; modèle facultatif. */
     @Serializable
@@ -81,6 +84,11 @@ object Routes {
     @Serializable
     @SerialName("live")
     data class Live(val sessionId: Long)
+
+    /** Carte accompagnateur (ticket 084-g) : plan d'une séance sans rappel, en thème clair, hors onglets. */
+    @Serializable
+    @SerialName("live/companion")
+    data class CompanionCard(val sessionId: Long)
 
     /** Fin de séance (ticket 015) : formulaire de ressenti du ticket 016, sous-écran de l'accueil. */
     @Serializable

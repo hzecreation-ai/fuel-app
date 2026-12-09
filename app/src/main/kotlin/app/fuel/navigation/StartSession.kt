@@ -135,9 +135,17 @@ internal fun StartSessionEvents(viewModel: StartSessionViewModel, navController:
  * note du ticket 009 : demandée au moment où les rappels servent), puis lance le démarrage par [viewModel], qui ouvre
  * la séance en cours (voir [StartSessionEvents]). Une autre séance déjà en cours est ouverte à la place.
  * [openOnStarted] : voir [StartSessionViewModel.start].
+ *
+ * [remindersDuringEffort] (ticket 084-g, CA5) : la séance a-t-elle des rappels pendant l'effort
+ * (`Sport.remindersDuringEffort` de son sport) ? Sinon (natation), l'autorisation des notifications n'est **pas**
+ * demandée : aucune notification ne sera envoyée. Inconnu (séance pas encore lue) : demandée, comme avant.
  */
 @Composable
-internal fun rememberStartSession(viewModel: StartSessionViewModel, openOnStarted: Boolean = true): (Long) -> Unit {
+internal fun rememberStartSession(
+    viewModel: StartSessionViewModel,
+    openOnStarted: Boolean = true,
+    remindersDuringEffort: (Long) -> Boolean = { true }
+): (Long) -> Unit {
     val context = LocalContext.current
     var pendingStart by rememberSaveable { mutableStateOf<Long?>(null) }
     // Refus de l'autorisation : la séance démarre quand même (l'écran signale « Rappels peut-être en retard »).
@@ -146,7 +154,8 @@ internal fun rememberStartSession(viewModel: StartSessionViewModel, openOnStarte
         pendingStart = null
     }
     return { sessionId ->
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !ReminderNotifications.canPost(context)) {
+        val asks = remindersDuringEffort(sessionId)
+        if (asks && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !ReminderNotifications.canPost(context)) {
             pendingStart = sessionId
             launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {

@@ -84,6 +84,8 @@ class HomeViewModel(
                         val hasSchedule = hasPlan && details != null && runCatching {
                             hasSavedSchedule(details, FuelingPlanOps.fromSession(details.items))
                         }.getOrDefault(details.intakes.isNotEmpty())
+                        // Ticket 084-f (CA6) / 084-g : « rien pendant » et conseils d'après le calcul refait.
+                        val outlook = SavedSessionIntakes.outlook(session)
                         PlannedSession(
                             session,
                             hasPlan = hasPlan,
@@ -94,8 +96,8 @@ class HomeViewModel(
                             // Ticket 063 : prises déjà lues avec la séance (aucune requête de plus).
                             intakeCount = details?.intakes?.size ?: 0,
                             plan = details?.items?.let(PlanPreviews::itemsOf).orEmpty(),
-                            // Ticket 084-f (CA6) : « rien pendant » d'après le calcul refait de la séance.
-                            nothingDuring = SavedSessionIntakes.nothingDuring(session)
+                            nothingDuring = outlook.nothingDuring,
+                            advice = outlook.advice
                         )
                     }
             }

@@ -2,8 +2,15 @@ package app.fuel.domain
 
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.engine.session.IntakesDuringEffort
+import app.fuel.engine.session.SessionAdvice
 import app.fuel.engine.session.compositionTargets
 import kotlin.math.abs
+
+/**
+ * Ce qu'une séance enregistrée prescrit autour de l'effort (ticket 084-g) : [nothingDuring] (aucune prise pendant) et
+ * les conseils avant / après du moteur ([advice], [SessionAdvice.NONE] pour les règles communes ou sans calcul refait).
+ */
+data class SavedSessionOutlook(val nothingDuring: Boolean, val advice: SessionAdvice)
 
 /**
  * « Rien pendant » d'une séance enregistrée (ticket 084-f, CA6), pour l'accueil et la fiche de l'historique : même
@@ -24,20 +31,28 @@ object SavedSessionIntakes {
      * paramètres enregistrés quand il retrouve les cibles enregistrées ; sinon (paramètres ou entrée illisibles, calcul
      * en échec ou différent) cibles enregistrées toutes nulles.
      */
-    fun nothingDuring(session: SessionEntity): Boolean {
-        val parameters = session.storedParametersOrNull() ?: return savedTargetsAllZero(session)
+    fun nothingDuring(session: SessionEntity): Boolean = outlook(session).nothingDuring
+
+    /**
+     * « Rien pendant » ([nothingDuring]) et conseils avant / après du moteur (ticket 084-g : heures des conseils sur la
+     * carte de l'accueil d'une séance sans prise), en un seul calcul refait. Conseils [SessionAdvice.NONE] quand le
+     * calcul refait ne compte pas (même règle que « rien pendant »).
+     */
+    fun outlook(session: SessionEntity): SavedSessionOutlook {
+        val fallback = SavedSessionOutlook(savedTargetsAllZero(session), SessionAdvice.NONE)
+        val parameters = session.storedParametersOrNull() ?: return fallback
         val outcome = session.storedRequestOrNull()?.let { request ->
             // Instantané ancien ou incohérent : le calcul ne doit jamais faire échouer l'écran.
             runCatching { SessionCalculator(parameters).calculate(request) }.getOrNull()
         }
-        if (outcome !is SessionOutcome.Success) return savedTargetsAllZero(session)
+        if (outcome !is SessionOutcome.Success) return fallback
         val calculation = outcome.calculation
         val values = calculation.hydration.values
         val carbs = calculation.toResult().compositionTargets().carbsGramsPerHour
         return if (matchesSaved(session, carbs, values.waterMlPerHour, values.sodiumMgPerHour)) {
-            calculation.intakesDuring is IntakesDuringEffort.None
+            SavedSessionOutlook(calculation.intakesDuring is IntakesDuringEffort.None, calculation.advice)
         } else {
-            savedTargetsAllZero(session)
+            fallback
         }
     }
 

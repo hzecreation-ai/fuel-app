@@ -493,7 +493,8 @@ class AndroidLiveEffects(
     override fun cancelReminders() = ReminderNotifications.cancelReminders(context)
 
     override fun syncService(snapshot: LiveSnapshot?) {
-        if (snapshot == null) {
+        // Ticket 084-g (CA5) : sans rappel pendant l'effort (natation), aucun service de premier plan.
+        if (snapshot == null || !LiveSessionService.needed(snapshot)) {
             LiveSessionService.stop(context)
         } else {
             LiveSessionService.startOrUpdate(context, snapshot, !scheduler.canScheduleExact(), clock())

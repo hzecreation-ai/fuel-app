@@ -278,6 +278,8 @@ internal data class AppRowActions(
     val onCompose: (Long) -> Unit = {},
     val onSchedule: (Long) -> Unit = {},
     val onEdit: (Long) -> Unit = {},
+    /** Ticket 084-g : « Voir les conseils » d'une séance sans prise pendant. */
+    val onAdvice: (Long) -> Unit = {},
     val onDelete: (Long) -> Unit = {},
     val onStart: ((Long) -> Unit)? = null,
     /** Ticket 082 : « Voir la séance Intervals.icu » du menu « ⋮ » (id de l'événement, jour de la séance). */
@@ -361,7 +363,8 @@ internal fun AppRow(
                 )
             }
         },
-        onClick = { actions.onCompose(id) }
+        // Ticket 084-g : séance sans prise pendant, ses conseils ; sinon son plan.
+        onClick = { if (item.nothingDuring) actions.onAdvice(id) else actions.onCompose(id) }
     ) {
         RowTexts(
             name = name,
@@ -473,6 +476,9 @@ private fun stepPill(item: PlannedSession): Pair<StatusPillState, Int>? = when (
     }
 
     HeroStep.READY -> null
+
+    // Ticket 084-g (CA9) : « Rien pendant », pas de triangle de démarrage.
+    HeroStep.NOTHING_DURING -> StatusPillState.Neutral to R.string.home_week_nothing_during
 }
 
 /**
