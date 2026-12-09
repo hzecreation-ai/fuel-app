@@ -2,6 +2,8 @@ package app.fuel.domain
 
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.PersistenceJson
+import app.fuel.data.model.SessionFormat
+import app.fuel.data.model.WeatherSource
 import app.fuel.engine.EngineResult
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
@@ -120,12 +122,30 @@ class MultisportRequestTest {
         val multisportJson = PersistenceJson.encodeToString(MultisportRequest.serializer(), request)
         val singleJson = PersistenceJson.encodeToString(SessionRequest.serializer(), request.bike)
 
-        assertEquals(StoredInputs.Multisport(request), decodeStoredInputs(multisportJson, multisport = true))
-        assertEquals(StoredInputs.Single(request.bike), decodeStoredInputs(singleJson, multisport = false))
-        assertNull(decodeStoredInputs(multisportJson, multisport = false))
-        assertNull(decodeStoredInputs(singleJson, multisport = true))
-        assertNull(decodeStoredInputs("{not json", multisport = true))
-        assertNull(decodeStoredInputs("", multisport = false))
+        assertEquals(StoredInputs.Multisport(request), decodeStoredInputs(multisportJson, SessionFormat.MULTISPORT))
+        assertEquals(StoredInputs.Single(request.bike), decodeStoredInputs(singleJson, SessionFormat.SINGLE))
+        assertNull(decodeStoredInputs(multisportJson, SessionFormat.SINGLE))
+        assertNull(decodeStoredInputs(singleJson, SessionFormat.MULTISPORT))
+        assertNull(decodeStoredInputs("{not json", SessionFormat.MULTISPORT))
+        assertNull(decodeStoredInputs("", SessionFormat.SINGLE))
+    }
+
+    /** Lecture depuis la séance : le format vient de `session.format` (base 10, ticket 085-b). */
+    @Test
+    fun `a stored session is decoded according to its format`() {
+        val single = (SessionCalculator().calculate(request.bike) as SessionOutcome.Success).calculation
+            .toSessionEntity(plannedStartAt = 1_000L, weatherSource = WeatherSource.MANUAL)
+        assertEquals(SessionFormat.SINGLE, single.format)
+        assertEquals(StoredInputs.Single(request.bike), single.storedInputsOrNull())
+        assertEquals(request.bike, single.storedRequestOrNull())
+
+        val multisportJson = PersistenceJson.encodeToString(MultisportRequest.serializer(), request)
+        val triathlon = single.copy(format = SessionFormat.MULTISPORT, inputsJson = multisportJson)
+        assertEquals(StoredInputs.Multisport(request), triathlon.storedInputsOrNull())
+        assertNull("un triathlon n'est pas une séance simple", triathlon.storedRequestOrNull())
+
+        assertNull("JSON simple, format triathlon", single.copy(format = SessionFormat.MULTISPORT).storedInputsOrNull())
+        assertNull("JSON de triathlon, format simple", single.copy(inputsJson = multisportJson).storedInputsOrNull())
     }
 
     @Test(expected = IllegalArgumentException::class)

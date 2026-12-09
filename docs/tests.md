@@ -4844,8 +4844,39 @@ Lecture : avec un seul arrêt (1 h 31 à 1 h 44), tout le total part d'un coup :
 
 Non vérifié : CA12 (PO), CI (rien poussé), installation sur le S25.
 
-## 135. Moteur v10 : triathlon, `MultisportEngine` (ticket 085-c) — réalisation
-### 135.1 Plan et résultats (09/12/2026, développeur)
+## 135. Triathlon, données : segments de séance, base Room 9 → 10 (085-b) — réalisation
+
+Branche `feature/085-b-triathlon-donnees` (depuis `docs/085-a-triathlon-adr` `e021433`). Fiche : [085-b](tickets/085-b-triathlon-donnees-segments.md) ; ADR [014](decisions/014-seance-multisport-a-segments.md) § 1. Aucun écran ne crée ni ne lit de séance multisport : rien de visible, pas de test sur téléphone.
+
+### 135.1 Plan et résultats
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-085b-1 | CA1 : `session_segment` dans `10.json` : clé étrangère `ON DELETE CASCADE` sur `sessionId`, index **unique** (`sessionId`, `position`), `kind` et `sport` en `TEXT` (par nom), `sport` et `intensityMode` nullables, durée, distance, dénivelé, intensité, `startedAt` ; aucune colonne d'eau | lecture de `10.json` ; `MultisportSessionTest` (SQL : `kind = 'TRANSITION' AND sport IS NULL AND intensityMode IS NULL`, `sport = 'SWIMMING'`) | OK |
+| Q-085b-2 | CA2 : `session.format TEXT NOT NULL DEFAULT 'SINGLE'`, `session_item.segmentPosition` et `scheduled_intake.segmentPosition` `INTEGER` nullables | lecture de `10.json` | OK |
+| Q-085b-3 | CA3 : migration 9 → 10 validée contre `10.json` sur une base créée depuis `9.json` (produit au stock suivi, vélo terminé toutes colonnes renseignées, natation eau libre prévue, produit emporté, prise `TAKEN` avec parts, prise d'eau seule) : séances, produit emporté et prises relus **égaux** aux entités attendues, `SINGLE` (SQL : `format = 'SINGLE'` × 2), aucun segment, aucun `segmentPosition` ; stock inchangé ; chemin v1 → v10 | `MultisportMigrationTest` | OK |
+| Q-085b-4 | CA4 : triathlon (vélo en `session.sport`, 155 min) enregistré avec ses 5 segments **dans le désordre**, 2 produits emportés et 2 prises : relus dans l'ordre de `position` (lecture directe et observée), champs identiques ; `segmentPosition` des produits (2, 4) et des prises (2, 4), `plannedOffsetSec` global, lien prise → produit ; `startedAt` écrit et relu | `MultisportSessionTest` | OK |
+| Q-085b-5 | CA4 : suppression de la séance (`delete`, `deleteIfNotActive` d'une séance terminée, `deletePlanned`) ⇒ ses segments, produits et prises supprimés, ceux d'une autre séance conservés | `MultisportSessionTest` | OK |
+| Q-085b-6 | CA4 : deux segments à la même position ⇒ `SQLiteConstraintException`, **ni séance ni segment** écrits (transaction annulée) ; dépôt : séance `SINGLE`, aucun segment, positions en double ou hors 0–4, transition avec mode, valeur 1 ou 2, niveau ou sport, segment sportif sans mode ou sans sport (invariant de l'architecte, ADR 014 § 1) ⇒ `IllegalArgumentException`, rien d'écrit | `MultisportSessionTest` | OK |
+| Q-085b-7 | CA5 : séance simple enregistrée après migration (base migrée et base neuve) : `SINGLE`, aucune ligne de segment, `segmentPosition` nuls | `MultisportMigrationTest`, `MultisportSessionTest` | OK |
+| Q-085b-8 | CA6 : aucun écran touché ; suites existantes vertes sans valeur attendue changée, sauf l'en-tête d'export `schemaVersion` (9 ⇒ 10) affirmé par `WaterBackupTest` | Gradle | OK |
+| Q-085b-9 | Suite complète JDK 21 : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug`, puis `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` | Gradle | **verte** : app 2 543 (201 ignorés), data 217 (1 ignoré), engine 655, network 153, 0 échec ; release verte |
+
+### 135.2 Revue + QA (09/12/2026)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-085b-10 | `10.json` conforme aux entités : diff `9.json` → `10.json` limité à `session.format` (`NOT NULL DEFAULT 'SINGLE'`), aux deux `segmentPosition` (`INTEGER` nullables), à la table `session_segment` (index unique, clé étrangère `CASCADE`, `intensityMode` nullable, aucune colonne d'eau) et à l'empreinte ; `10.json` inchangé après la suite complète en `--rerun-tasks` (export de Room identique) | lecture du diff, `git status` | OK |
+| Q-085b-11 | Migration 9 → 10 d'une base v9 **réaliste** (porteur en cours de mise à jour) : générique, produit au stock suivi, produit supprimé logiquement, modèle de plan et ses éléments, natation eau libre terminée avec ressenti (symptômes, note libre longue accentuée), vélo **en pause** avec 3 produits emportés et 5 prises (`TAKEN`, `SKIPPED`, `MISSED`, `FIRED`, `PENDING`), ancien ressenti (échelle héritée) : **chaque colonne de chaque ligne** des 7 tables relue à l'identique (valeur et type SQLite), seules colonnes ajoutées `format` = `SINGLE` et `segmentPosition` = `NULL`, aucun segment, séance en pause toujours active, ressentis relus par l'entité, cascade vers le ressenti intacte | `MultisportMigrationQaTest` (nouveau) | OK |
+| Q-085b-12 | Contre-épreuves (annulées, `git status` propre) : (a) transition sans contrôle de l'intensité dans `isConsistent` ⇒ `the repository refuses a transition…` rouge ; (b) `onDelete = NO_ACTION` ⇒ 2 tests de cascade de `MultisportSessionTest` et les 4 de `MultisportMigrationTest` rouges (schéma validé contre `10.json`) ; (c) `@Transaction` retiré de `insertMultisportSessionWithPlan` ⇒ `two segments at the same position roll back…` rouge ; (d) défaut `'MULTISPORT'` ⇒ `MultisportMigrationQaTest` rouge | Gradle | OK |
+| Q-085b-13 | Suite complète JDK 21 `--rerun-tasks` (`spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug`) puis `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` | Gradle | **verte** : app 2 543 (201 ignorés), data 217 (1 ignoré) puis 218 avec Q-085b-11, engine 655, network 153, 0 échec ; release verte |
+
+### 135.3 Non vérifié / points ouverts
+- Export : une version installée au schéma 9 refuse un export du schéma 10 (`FUTURE_VERSION`, message « Import impossible : ce fichier vient d'une version plus récente de l'appli… », aucune donnée modifiée), comme prévu par l'ADR 014 § 5 ; l'inverse (fichier du schéma 9 importé en v10) reste accepté.
+- Export : les segments et `format` ne sont pas encore exportés (085-f). Aucune séance multisport ne peut exister avant le formulaire (085-d) ; un export du schéma 10 ne contient donc que des séances simples, identiques au schéma 9 (sauf l'en-tête `schemaVersion`).
+- `intensityMode` nullable dans `session_segment` (décision de l'architecte du 09/12, ADR 014 § 1) : une transition n'a ni sport ni intensité ; le 085-f appliquera le même invariant à l'import.
+- CI non lancée (rien poussé).
+
+## 136. Moteur v10 : triathlon, `MultisportEngine` (ticket 085-c) — réalisation
+### 136.1 Plan et résultats (09/12/2026, développeur)
 | ID | Cas | Moyen | Résultat |
 |---|---|---|---|
 | Q-085c-01 | CA1 : porte d'entrée `MultisportEngine`, package `multisport`, aucun calculateur appelé hors du moteur | `MultisportEngineTest`, `EngineEntryGuardTest` | OK |
@@ -4862,8 +4893,10 @@ Non vérifié : CA12 (PO), CI (rien poussé), installation sur le S25.
 | Q-085c-12 | CA15 : couverture `:engine` ≥ 90 %, package `multisport` à 100 % des branches | JaCoCo (`:engine:check`) | OK : 0 branche manquée sur 94, instructions ≈ 98,6 % |
 | Q-085c-13 | Contre-épreuves 1 (rattrapage), 2 et 2 bis (plafond total), 3 et 3 bis (format court) | mutations puis `git checkout` (fiche 085-c) | rouges comme attendu ; 2 : corpus vert (plafond inatteignable par défaut) |
 | Q-085c-14 | Suite complète + release | Gradle (JDK 21, JBR d'Android Studio) | **verte** : app 2 562 (201 ignorés), data 204 (1 ignoré), engine 699, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug` ; `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts |
+| Q-085c-15 | CA2 après la fusion du 085-b : `decodeStoredInputs(inputsJson, SessionFormat)` sur `SINGLE` et `MULTISPORT` (format croisé ⇒ `null`) ; `SessionEntity.storedInputsOrNull()` selon `session.format` ; `storedRequestOrNull()` nul pour un triathlon | `MultisportRequestTest`, `StoredCalculationTest` | OK |
+| Q-085c-16 | Suite complète + release après fusion de `origin/develop` (`7f1fac8`) | Gradle (JDK 21) | **verte** : app 2 563 (201 ignorés), data 218 (1 ignoré), engine 699, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` ; corpus v7 à v10 inchangés (SHA-256 identiques) |
 
-### 135.2 Non vérifié / points ouverts
-- Décodeur raccordé à `session.format` seulement après la fusion du 085-b (booléen en attendant).
+### 136.2 Non vérifié / points ouverts
+- Décodeur raccordé à `session.format` après la fusion du 085-b (Q-085c-15) ; les écrans qui lisent `storedRequestOrNull()` ne gèrent pas encore un triathlon (085-d, 085-e).
 - Points PO de la fiche (ordre du plafond total, segment ≤ 30 min en format court seulement, course d'un Ironman à 88,8 g/h).
 - CI non lancée (rien poussé) ; aucun écran (085-d).

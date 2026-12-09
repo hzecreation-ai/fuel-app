@@ -3,6 +3,7 @@ package app.fuel.domain
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.PersistenceJson
+import app.fuel.data.model.SessionFormat
 import app.fuel.engine.EngineParameters
 
 /*
@@ -31,21 +32,28 @@ sealed interface StoredInputs {
 }
 
 /**
- * **Décodeur unique** d'`inputsJson` (ADR 014 § 1) : [MultisportRequest] pour une séance multisport, [SessionRequest]
- * sinon ; `null` si le JSON est absent, illisible ou d'un autre format. [multisport] = `session.format == MULTISPORT`
- * (colonne de la base 10, ticket 085-b) ; tant qu'elle n'existe pas, toute séance enregistrée est simple.
+ * **Décodeur unique** d'`inputsJson` (ADR 014 § 1) selon le format de la séance (`session.format`, base 10, ticket
+ * 085-b) : [MultisportRequest] pour `MULTISPORT`, [SessionRequest] pour `SINGLE` ; `null` si le JSON est absent,
+ * illisible ou d'un autre format.
  */
-fun decodeStoredInputs(inputsJson: String, multisport: Boolean): StoredInputs? = runCatching {
-    if (multisport) {
-        StoredInputs.Multisport(PersistenceJson.decodeFromString(MultisportRequest.serializer(), inputsJson))
-    } else {
-        StoredInputs.Single(PersistenceJson.decodeFromString(SessionRequest.serializer(), inputsJson))
+fun decodeStoredInputs(inputsJson: String, format: SessionFormat): StoredInputs? = runCatching {
+    when (format) {
+        SessionFormat.SINGLE ->
+            StoredInputs.Single(PersistenceJson.decodeFromString(SessionRequest.serializer(), inputsJson))
+
+        SessionFormat.MULTISPORT ->
+            StoredInputs.Multisport(PersistenceJson.decodeFromString(MultisportRequest.serializer(), inputsJson))
     }
 }.getOrNull()
 
-/** Entrée moteur figée dans la séance simple ; `null` si elle est absente ou illisible ([decodeStoredInputs]). */
-fun SessionEntity.storedRequestOrNull(): SessionRequest? =
-    (decodeStoredInputs(inputsJson, multisport = false) as? StoredInputs.Single)?.request
+/** Entrée enregistrée avec la séance, lue selon son format ([decodeStoredInputs]) ; `null` si absente ou illisible. */
+fun SessionEntity.storedInputsOrNull(): StoredInputs? = decodeStoredInputs(inputsJson, format)
+
+/**
+ * Entrée moteur figée dans la séance simple ; `null` si elle est absente ou illisible, ou si la séance est un
+ * triathlon ([storedInputsOrNull]).
+ */
+fun SessionEntity.storedRequestOrNull(): SessionRequest? = (storedInputsOrNull() as? StoredInputs.Single)?.request
 
 /** Entrée moteur figée dans la séance ; à défaut (JSON absent ou illisible), reconstruite depuis les colonnes. */
 fun SessionEntity.storedRequest(): SessionRequest = storedRequestOrNull() ?: SessionRequest(

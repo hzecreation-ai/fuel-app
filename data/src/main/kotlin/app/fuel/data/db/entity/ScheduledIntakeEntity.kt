@@ -55,7 +55,10 @@ data class ScheduledIntakeEntity(
     val firedAtElapsed: Long? = null,
     val firedAtWall: Long? = null,
     val actedAt: Long? = null,
-    val portionsJson: String? = null
+    val portionsJson: String? = null,
+    // v10 (ticket 085-b, ADR 014) : position du segment de la prise ; `null` pour une séance simple. [plannedOffsetSec]
+    // reste sur l'axe de temps global de la séance.
+    val segmentPosition: Int? = null
 ) {
     companion object {
         /** Longueur maximale d'un libellé relayé sur la montre / le compteur (RAP-2 CA2). */
