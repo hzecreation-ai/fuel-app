@@ -31,10 +31,16 @@ internal fun recordOf(details: SessionDetails, profile: UserProfile): SessionRec
 
 /**
  * Fiche d'une séance (écran de la fiche seulement, pas la liste) : [recordOf] et « rien pendant » d'après le calcul
- * refait de la séance (ticket 084-f, CA6, `SavedSessionIntakes.nothingDuring`).
+ * refait de la séance (ticket 084-f, CA6, `SavedSessionIntakes.outlook`), avec ses conseils « Après » (BUG-208).
  */
-internal fun recordWithTargetsOf(details: SessionDetails, profile: UserProfile): SessionRecord =
-    recordOf(details, profile).copy(nothingDuring = SavedSessionIntakes.nothingDuring(details.session))
+internal fun recordWithTargetsOf(details: SessionDetails, profile: UserProfile): SessionRecord {
+    val outlook = SavedSessionIntakes.outlook(details.session)
+    return recordOf(details, profile).copy(
+        nothingDuring = outlook.nothingDuring,
+        afterAdvice = outlook.advice.after,
+        recovery = outlook.recovery
+    )
+}
 
 /** État de la liste de l'historique. */
 data class HistoryUi(

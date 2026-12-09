@@ -57,6 +57,11 @@ data class NutrientTotals(val carbsGrams: Double, val waterMl: Double, val sodiu
  * @property scheduleParameters réglages **effectifs** de l'échéancier pour le sport de la séance
  * (`parameters.scheduleFor(sport)`, ADR 013 § 2, ticket 112) : bornes de l'intervalle, fenêtres sans prise. Avant le
  * chargement : les réglages communs.
+ * @property continuousHydration piste « boire en continu » du sport (`SportRules.continuousHydration`, ticket 084-g) ;
+ * faux (natation) : pas de piste, les boissons du plan sont des prises de l'échéancier ([addableLines]).
+ * @property sportInterval intervalle par défaut propre au sport (`SportRules.intakeIntervalMinutes`, 30 min en
+ * natation), qui prime sur la préférence du profil (décision PO du 08/12/2026, Q1) ; `null` = celui du profil. Défini,
+ * « Utiliser N min pour mes prochaines séances » n'est pas proposé : la préférence du profil ne sert pas à ce sport.
  */
 data class ScheduleUiState(
     val loading: Boolean = true,
@@ -81,7 +86,9 @@ data class ScheduleUiState(
     val sipRemindersEnabled: Boolean = false,
     val parameters: EngineParameters = EngineParameters.DEFAULT,
     val scheduleParameters: ScheduleParameters = ScheduleParameters(),
-    val restoredKeys: Map<String, String?> = emptyMap()
+    val restoredKeys: Map<String, String?> = emptyMap(),
+    val continuousHydration: Boolean = true,
+    val sportInterval: Int? = null
 ) {
     /** Totaux du plan, pour signaler un écart avec l'échéancier (produits non placés ou supprimés). */
     val planTotals: NutrientTotals
@@ -99,7 +106,8 @@ data class ScheduleUiState(
         get() = schedule?.intakes?.isNotEmpty() == true || hydration?.planned == true
 
     /** Produits que l'on peut ajouter à une prise : les boissons ont leur piste à part (ticket 028, CA2). */
-    val addableLines: List<PlanItem> get() = lines.filter { it.drinkVolumeMl == null }
+    val addableLines: List<PlanItem>
+        get() = if (continuousHydration) lines.filter { it.drinkVolumeMl == null } else lines
 
     /** Rappels prévus (préparés pour le ticket 015) : prises + boisson, contenants à finir, gorgées en option. */
     val reminders: List<PlannedReminder>
@@ -118,7 +126,8 @@ data class ScheduleUiState(
         get() = intervalValue?.let { inIntervalRange(it, scheduleParameters) } == true
 
     /** « Utiliser N min pour mes prochaines séances » : seulement pour une valeur valide et différente (BUG-026). */
-    val canSaveDefaultInterval: Boolean get() = intervalInRange && intervalValue != defaultInterval
+    val canSaveDefaultInterval: Boolean
+        get() = sportInterval == null && intervalInRange && intervalValue != defaultInterval
 
     /** Écart entre les prises et le plan : en moins (produits non placés, prises supprimées) et / ou en plus. */
     val totalsBelowPlan: Boolean get() = compareToPlan { scheduled, plan -> scheduled < plan - TOTALS_TOLERANCE }
@@ -174,6 +183,7 @@ class ScheduleViewModel(
 
     private var scheduler = IntakeScheduler()
     private var hydrationRhythm = HydrationRhythm()
+    private var continuousHydration = true
     private var restored: Map<String, RestoredIntake> = emptyMap()
 
     init {
@@ -194,6 +204,12 @@ class ScheduleViewModel(
         hydrationRhythm = HydrationRhythm(scheduleParameters)
         val profile = runSuspendCatching { profileRepository.current() }.getOrDefault(UserProfile())
         val profileInterval = profile.reminderIntervalMin
+        // Ticket 084-g (CA2, décision PO du 08/12, Q1) : l'intervalle du sport, s'il en a un, prime sur la préférence
+        // du profil ; lu dans les paramètres enregistrés, sans comparaison de sport (vélo, course, trail : le profil).
+        val rules = parameters.rulesFor(session.sport)
+        val sessionDefaultInterval = parameters.intervalFor(session.sport, profileInterval.toDouble()).roundToInt()
+        // Sans piste « boire en continu » (natation), les boissons sont des prises : pas de piste hydratation.
+        continuousHydration = rules.continuousHydration
         // Rythme : celui de l'état sauvegardé, sinon celui de la séance, sinon celui du profil (ticket 028, CA3).
         val rhythm = savedState.get<Int>(KEY_RHYTHM)
             ?: session.hydrationRhythmMin?.takeIf { it in UserProfile.HYDRATION_RHYTHM_CHOICES_MIN }
@@ -208,6 +224,8 @@ class ScheduleViewModel(
                 parameters = parameters,
                 scheduleParameters = scheduleParameters,
                 defaultInterval = profileInterval,
+                continuousHydration = rules.continuousHydration,
+                sportInterval = rules.intakeIntervalMinutes?.roundToInt(),
                 rhythm = rhythm,
                 defaultRhythm = profile.hydrationRhythmMin,
                 sipRemindersEnabled = profile.sipRemindersEnabled,
@@ -240,7 +258,7 @@ class ScheduleViewModel(
             savedRows.isNotEmpty() -> {
                 // Intervalle enregistré avec la séance (BUG-027) ; déduit des prises seulement pour une séance d'avant la v3.
                 val interval = session.intakeIntervalMin?.takeIf { inIntervalRange(it, scheduleParameters) }
-                    ?: ScheduleMapping.inferInterval(savedRows, scheduleParameters) ?: profileInterval
+                    ?: ScheduleMapping.inferInterval(savedRows, scheduleParameters) ?: sessionDefaultInterval
                 val (schedule, info) = ScheduleMapping.fromSaved(
                     rows = savedRows,
                     items = details.items,
@@ -260,7 +278,7 @@ class ScheduleViewModel(
             lines.isNotEmpty() -> {
                 val sessionInterval = session.intakeIntervalMin?.takeIf { inIntervalRange(it, scheduleParameters) }
                 _state.update {
-                    it.copy(intervalText = intervalText ?: (sessionInterval ?: profileInterval).toString())
+                    it.copy(intervalText = intervalText ?: (sessionInterval ?: sessionDefaultInterval).toString())
                 }
                 generate(dirty = true)
             }
@@ -270,16 +288,15 @@ class ScheduleViewModel(
 
     private fun namesOf(lines: List<PlanItem>): Map<String, String> = lines.associate { it.key to it.snapshot.name }
 
-    /** Piste hydratation des boissons du plan ; `null` si le moteur la refuse (durée hors bornes). */
-    private fun hydrationOf(lines: List<PlanItem>, durationMinutes: Double, rhythm: Int): HydrationTrack? = (
-        hydrationRhythm.plan(
-            lines.map {
-                it.line
-            },
-            durationMinutes,
-            rhythm.toDouble()
-        ) as? EngineResult.Success
-        )?.value
+    /**
+     * Piste hydratation des boissons du plan ; `null` si le moteur la refuse (durée hors bornes) ou si le sport n'a pas
+     * de piste « boire en continu » (natation, ticket 084-g : ses boissons sont des prises).
+     */
+    private fun hydrationOf(lines: List<PlanItem>, durationMinutes: Double, rhythm: Int): HydrationTrack? {
+        if (!continuousHydration) return null
+        val result = hydrationRhythm.plan(lines.map { it.line }, durationMinutes, rhythm.toDouble())
+        return (result as? EngineResult.Success)?.value
+    }
 
     /**
      * Change le rythme de la piste hydratation de la séance (10, 15 ou 20 min) : le débit horaire et le total ne

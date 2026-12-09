@@ -4575,3 +4575,58 @@ Branche `feature/084-f-natation-resultat` (depuis `develop`, 084-b à 084-e fusi
 | Q-084f-23 | Captures « milieu » du détail : ligne « Plafond d'eau du sport 400 mL/h », « Non atteint ici » (3 h, 22 °C) et « Appliqué » (4 h, 30 °C) ; piscine avec les gorgées au bord ; 72 images relues | `SwimmingResultCaptureTest` (`FUEL_CAPTURES_DIR`) | OK |
 | Q-084f-24 | Q-084f-16 (hypothèses du moteur) : non corrigé ici → BUG-205, propositions du PO ajoutées à la fiche | — | reporté |
 | Q-084f-25 | Suite complète et release | Gradle | **verte** : app 2 411 (177 ignorés), data 204 (1 ignoré), engine 611, network 143, 0 échec ; release verte |
+
+## 130. Natation : plan d'eau libre, séance en cours sans rappel, carte accompagnateur (084-g) et BUG-201 — réalisation
+
+Branche `feature/084-g-natation-plan` (depuis la branche du 084-f). Fiches : [084-g](tickets/084-g-natation-plan-et-seance-en-cours.md), [BUG-201](tickets/BUG-201-composition-seance-sans-prise-plante.md) ; maquette [084-a](design/084-natation.md) § 3 à § 5. Natation toujours masquée (D6) : tests à sport fixé ; rien à vérifier sur téléphone avant le 084-j.
+
+### 130.1 Plan et résultats
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084g-1 | BUG-201 : `evaluate` (plan vide) et `proposePlan` d'une séance sans prise ne plantent plus ; jauges neutres, proposition vide, boisson ⇒ `PLANNED_WATER_ABOVE_RECOMMENDED_CEILING` ; avec prises, plafond de l'étape | `engine/NoIntakeCompositionTest` | OK |
+| Q-084g-2 | `IntakeScheduler.carbSlots` : natation 3 h à 30 min = 60, 90, 120, 150 (égal à l'échéancier) ; 20 et 45 min ; vélo 90 min ; intervalle hors bornes ou durée nulle ⇒ vide | `engine/IntakeSchedulerCarbSlotsTest` | OK |
+| Q-084g-3 | CA2, CA3 : eau libre 3 h avec ravitaillement : intervalle 30 (prime sur le profil), bornes 20–45, prises de 60 à 150, aucune dans les 15 dernières min, boisson placée aux prises (500 mL), pas de piste hydratation, pas de « réglage par défaut » ; piscine : aucun plan ; trail : 20 min et piste continue | `fueling/ScheduleSwimmingTest` | OK |
+| Q-084g-4 | CA5 : natation : `LiveReminders.build` vide, pas de piste, intervalle 30 ; démarrage : aucune alarme, aucune notification même après l'heure des prises, service de premier plan inutile ; vélo : 4 rappels, service utile | `reminders/SwimmingRemindersTest` | OK |
+| Q-084g-5 | CA5 bis, CA6, CA9 : arrêts (boisson tendue, gels, autres produits par leur nom, libellé à défaut), totaux, heures prévues / réelles (pauses), états « prochaine », « Maintenant » 5 min, « heure passée », pause qui fige | `live/CompanionPlanModelTest` | OK |
+| Q-084g-6 | CA1, CA9 : accueil d'une séance sans prise : ni ravito, ni horaires, ni « Démarrer » ; conseils « avant » à l'heure (repas 3 h → 2 h, eau avant 2 h, collation dans sa fenêtre) ; `SavedSessionIntakes.outlook` (piscine : rien pendant + conseils ; vélo : aucun) | `home/HomeNothingDuringStepsTest` | OK |
+| Q-084g-7 | Bloc « À l'arrêt, toutes les 30 min » : eau libre 3 h = 4 prises de 1 h à 2 h 30, mêmes bornes que l'échéancier ; absent en piscine, sans ravitaillement, à 1 h 30 et à vélo | `session/ResultWaterStopsTest` | OK |
+| Q-084g-8 | CA9 : historique d'une natation terminée : prévu seul, ni « Marquer pris » ni jauges ; vélo inchangé | `history/SwimmingRecordTest` | OK |
+| Q-084g-9 | Contre-épreuves : `build` sans la condition du sport (2 rouges), `heroStep` sans `nothingDuring` (1 rouge), contre-épreuve 2 du 112 `defaultFor(TRAIL)` à 30 min (2 rouges) | mutations temporaires | rouges puis annulées |
+| Q-084g-10 | Captures `084-g-horaires-eau-libre-*`, `084-g-carte-accompagnateur-*` (prévue, réelle), `084-g-seance-en-cours-*` (prochaine, maintenant, fin), `084-g-accueil-sans-prise-*`, `084-g-resultat-eau-libre-arrets-*` ; clair, sombre, 200 % | `live/SwimmingPlanCaptureTest` (`FUEL_CAPTURES_DIR`) | OK, relues ; boutons du bas et ligne de la carte corrigés à 200 % |
+| Q-084g-11 | Non-régression : aucun test existant modifié, corpus `golden/engine-v7` et `engine-v8` intacts ; garde-fous `SportCatalogGuardTest`, `ScheduleParametersGuardTest`, `PackageDependencyGuardTest`, `NumberUnitSpaceGuardTest` verts | suites existantes | OK |
+| Q-084g-12 | CA8 : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug`, puis `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` | Gradle | **verte** : app 2 444 (185 ignorés, dont les captures), data 204 (1 ignoré), engine 620, network 143, 0 échec ; release verte |
+
+### 130.2 Non vérifié / points ouverts
+- Essai sur le S25 (aucune notification pendant une séance de natation démarrée) et CI : à faire (natation masquée jusqu'au 084-j).
+- Heures des conseils de l'accueil : constantes d'affichage par code de conseil (voir la fiche).
+- Éditions de l'échéancier (eau plate et sel déplacés avant 45 min) : PO = signaler (relecture du 09/12, Q2) ; reporté au 084-j (voir sa fiche).
+- Textes nouveaux à faire relire par le PO (liste dans la fiche).
+
+### 130.3 Revue + QA (09/12/2026, tête `1e2d864`)
+Verdict : **vert avec réserves** (détail dans la fiche [084-g](tickets/084-g-natation-plan-et-seance-en-cours.md) ; BUG-201 vert).
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084g-13 | BUG-201 sans effet hors séance sans prise : plafond = valeur de l'étape dès qu'elle existe ; corpus `golden/engine-v7` / `engine-v8` non modifiés ; `ENGINE_VERSION` inchangée à bon droit (aucune valeur calculée ne change) | lecture du diff, `git diff --name-only`, `NoIntakeCompositionTest` | OK |
+| Q-084g-14 | Contre-épreuve QA : `LiveSessionService.needed` ⇒ `true` | mutation temporaire, `SwimmingRemindersTest` | rouge (1), annulée |
+| Q-084g-15 | Contre-épreuve QA : `SessionRecord.tracksIntakes` ⇒ `true` | mutation temporaire, `SwimmingRecordTest` | rouge (1), annulée ; `git diff` vide ensuite |
+| Q-084g-16 | Captures relues (clair, sombre, 200 %) : pas de débordement ; carte accompagnateur claire dans les trois variantes ; total 130 g contre 4 × 33 g affichés | lecture des PNG | **BUG-206** |
+| Q-084g-17 | Frise de la séance en cours : arrêt passé en perle barrée (« sautée ») au lieu de « gris plein » ; description « prises faites » ; « prochaine » sur l'arrêt « Maintenant » | capture `084-g-seance-en-cours-maintenant-clair`, code | **BUG-207** |
+| Q-084g-18 | Historique d'une natation : « Non confirmé » après `markMissed`, « Pas démarrée » pour une séance sans prise passée, conseils « Après » absents | lecture du code (natation masquée) | **BUG-208** |
+| Q-084g-19 | Suite complète + release (`INTERVALS_CLIENT_ID=fake-xxx`) | Gradle | **verte** : app 2 444 (185 ignorés), data 204 (1 ignoré), engine 620, network 143, 0 échec ; lint, spotless, `assembleDebug`, `assembleRelease`, `checkReleaseApiKeyEntryAbsent` verts (résultats de l'appli repris du cache de build, entrées identiques au code relu) |
+
+Non vérifié : autorisation des notifications non demandée pour la natation (relu dans le code, pas de test auto) ; recette PO de la composition eau libre 3 h (prise unique ≤ 60 g / 300 mL) ; CI ; essai S25 (après le 084-j).
+
+### 130.4 Corrections après revue (09/12/2026, développeur, sur `11cd4f8`)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084g-20 | BUG-206 : lignes à une décimale si besoin (« 32,5 g »), total = somme des lignes affichées (4 × 32,5 = 130 ; 3 × 10,04 ⇒ 10 g par ligne, total 30 g) ; carte empilée si glucides décimaux | `live/CompanionPlanModelTest` | OK |
+| Q-084g-21 | BUG-207 : arrêt passé = `PearlKind.PASSED` (gris plein), aucune perle `SKIPPED` / `DONE`, `done` = 0 ; description « N arrêts, prochain à HH:MM » ; pas de « prochaine » sur « Maintenant » | `live/CompanionPlanModelTest`, capture `084-g-seance-en-cours-maintenant-*` | OK |
+| Q-084g-22 | BUG-208 : fin d'une natation sans aucun arrêt `MISSED` ; vélo : `PENDING`/`FIRED` ⇒ `MISSED` inchangé | `reminders/SwimmingRemindersTest`, `LiveSessionControllerQaTest` (existant, non modifié) | OK |
+| Q-084g-23 | BUG-208 : natation prévue passée « Terminée » (vélo, course : « Pas démarrée ») ; lignes « Après » dans l'ordre du résultat ; fiche d'une piscine enregistrée avec conseils « Après » et récupération du moteur ; prises sans statut | `history/SwimmingRecordTest`, captures `084-g-historique-*` | OK |
+| Q-084g-24 | Textes PO : « 2 × Compote pomme », « Total : 90 g de glucides » sans boisson, décompte 17 min / 1 h / 1 h 20, « de 1 h à 2 h 30 de nage » ; « 1 h 00 » inchangé par défaut | `live/CompanionTextsTest` (Robolectric) | OK |
+| Q-084g-25 | Contre-épreuves : `markMissed` sans condition, `kindOf` sans condition, total sur valeurs exactes, `PASSED` ⇒ `SKIPPED` | mutations temporaires | 5 rouges, annulées |
+| Q-084g-26 | Captures relues : carte réelle, séance en cours « Maintenant », fiche natation terminée, fiche piscine passée, bloc « À l'arrêt » ; clair, sombre, 200 % | `live/SwimmingPlanCaptureTest` | OK |
+| Q-084g-27 | Suite complète (`spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug`) + release (`INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent`) | Gradle | app 2 456 (187 ignorés, dont les captures), engine 620, network 143 : 0 échec ; spotless, lint, `assembleDebug`, release verts. **data : 19 échecs d'environnement** (`SecretStoreTest`, `SecretStoreQaTest`, `IntervalsAccountOAuthTest` : `SecurityException: Framework jar verification can not be initialized` du JCE du JDK 23, aussi avec `--no-daemon`) ; module `data` et sa dépendance `engine` non modifiés (`git status` vide), verts (204) plus tôt le même jour : à relancer par la QA / la CI |
+
+Reporté au 084-j (fiche) : signal « prise hors de la fenêtre des arrêts » (Q2 du PO), « grosse prise d'un coup », champ du moteur pour les heures des conseils, écran « Plan de la séance », relecture diététicien (CA20).

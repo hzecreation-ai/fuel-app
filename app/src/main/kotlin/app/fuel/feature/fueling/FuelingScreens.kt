@@ -262,6 +262,10 @@ fun FuelingContent(
         }
         val targets = state.targets ?: return@SubScreen
         TargetsText(state)
+        // Ticket 084-g (CA4, CA22 du 084) : sport d'eau, conseil de choix des produits au ravitaillement.
+        if (state.session?.sport?.waterVenues?.isNotEmpty() == true) {
+            WaterFeedHint(Modifier.padding(top = FuelDimens.blockGap))
+        }
         // BUG-031 : produits modifiés depuis l'enregistrement du plan ; le plan affiché suit déjà les nouvelles valeurs.
         if (state.savedPlanOutdated) {
             InfoBlock(

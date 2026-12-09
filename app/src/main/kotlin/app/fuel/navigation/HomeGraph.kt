@@ -82,6 +82,8 @@ internal fun NavGraphBuilder.homeGraph(navController: NavHostController) {
                 onSchedule = { id -> navController.navigate(Routes.Schedule(id)) },
                 // Ticket 023 : « Modifier la séance ».
                 onEditSession = { id -> navController.navigate(Routes.EditSession(id)) },
+                // Ticket 084-g : séance sans prise pendant, ses conseils (résultat de la séance).
+                onShowAdvice = { id -> navController.navigate(Routes.EditSession(id, showResult = true)) },
                 // Ticket 023, CA7 : « Supprimer » sur la carte, après confirmation.
                 onDeleteSession = { id ->
                     home.deletePlanned(id) {

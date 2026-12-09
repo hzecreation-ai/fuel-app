@@ -8,19 +8,27 @@ import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Symptom
 import app.fuel.engine.Sport
+import app.fuel.engine.recovery.RecoveryAdvice
 import app.fuel.engine.schedule.HydrationTrack
+import app.fuel.engine.session.AfterAdvice
 import java.time.Clock
 import java.time.LocalDate
 
 /** Situation d'une séance de l'historique. */
 enum class RecordKind {
-    /** Terminée (mode « Séance en cours » ou enregistrée a posteriori). */
+    /**
+     * Terminée (mode « Séance en cours » ou enregistrée a posteriori) ; aussi une séance prévue passée d'un sport sans
+     * rappel pendant l'effort (natation, BUG-208) : rien n'était à démarrer, l'appli prescrit sans contrôler.
+     */
     DONE,
 
     /** Interrompue (séance restaurée d'un autre appareil, ticket 015) : fin réelle inconnue. */
     ABANDONED,
 
-    /** Prévue, heure de fin passée, jamais démarrée : à enregistrer a posteriori (HIS-1 CA1). */
+    /**
+     * Prévue, heure de fin passée, jamais démarrée : à enregistrer a posteriori (HIS-1 CA1). Jamais pour un sport sans
+     * rappel pendant l'effort (BUG-208).
+     */
     NOT_STARTED,
 
     /**
@@ -68,12 +76,25 @@ data class SessionRecord(
     val drinkPlanned: Boolean,
     val feedback: FeedbackEntity?,
     /** Aucune prise pendant la séance (ticket 084-f, CA6) ; renseigné pour la fiche seulement. */
-    val nothingDuring: Boolean = false
+    val nothingDuring: Boolean = false,
+    /** Conseils « Après » du moteur (BUG-208, maquette 084-a § 5) ; renseignés pour la fiche seulement. */
+    val afterAdvice: List<AfterAdvice> = emptyList(),
+    /** Récupération CAL-3 lue dans le calcul refait (« 24 à 30 g de glucides ») ; fiche seulement. */
+    val recovery: RecoveryAdvice? = null
 ) {
     val takenCount: Int get() = intakes.count { it.status == IntakeStatus.TAKEN }
 
     /** Prises et ressenti gérables depuis la fiche : séance terminée ou interrompue seulement (jamais en cours). */
     val correctable: Boolean get() = kind == RecordKind.DONE || kind == RecordKind.ABANDONED
+
+    /**
+     * Prises suivies pendant l'effort (« Pris » / « Sauté », réalisé) : faux pour un sport sans rappel (ticket 084-g,
+     * CA9 : natation) ; la fiche montre alors le prévu, sans « Marquer pris » ni jauges réalisé / prévu.
+     */
+    val tracksIntakes: Boolean get() = session.sport.remindersDuringEffort
+
+    /** « Marquer pris » proposé : séance terminée ou interrompue dont les prises sont suivies. */
+    val intakesCorrectable: Boolean get() = correctable && tracksIntakes
 
     /** Suppression proposée par la fiche : jamais pour une séance en cours (BUG-039). */
     val deletable: Boolean get() = kind != RecordKind.IN_PROGRESS
@@ -103,9 +124,14 @@ object HistoryModel {
 
     fun kindOf(session: SessionEntity): RecordKind = when (session.status) {
         SessionStatus.DONE -> RecordKind.DONE
+
         SessionStatus.ABANDONED -> RecordKind.ABANDONED
+
         SessionStatus.RUNNING, SessionStatus.PAUSED -> RecordKind.IN_PROGRESS
-        SessionStatus.DRAFT, SessionStatus.PLANNED -> RecordKind.NOT_STARTED
+
+        // BUG-208 : sport sans rappel pendant l'effort (natation), rien n'était à démarrer ni à cocher.
+        SessionStatus.DRAFT, SessionStatus.PLANNED ->
+            if (session.sport.remindersDuringEffort) RecordKind.NOT_STARTED else RecordKind.DONE
     }
 
     /**
@@ -173,6 +199,33 @@ object HistoryModel {
             drinkPlanned = track != null,
             feedback = details.feedback
         )
+    }
+}
+
+/** Ligne « Après » de la fiche (BUG-208) : conseil du moteur ou récupération CAL-3 (grammes lus dans le calcul). */
+sealed interface RecordAfterRow {
+    data class Advice(val advice: AfterAdvice) : RecordAfterRow
+
+    data class Recovery(val recovery: RecoveryAdvice) : RecordAfterRow
+}
+
+/** Lignes « Après » de la fiche, dans l'ordre du résultat (`ResultScreenModel.afterRows`) ; pur, testé en JVM. */
+object RecordAfterAdvice {
+    /**
+     * Conseils « Après » du moteur, la récupération placée avant le repas habituel (sinon à la fin) quand ses grammes
+     * sont connus ; vide si le moteur ne rend aucun conseil « après » (règles communes : vélo, course, trail).
+     */
+    fun rows(record: SessionRecord): List<RecordAfterRow> {
+        if (record.afterAdvice.isEmpty()) return emptyList()
+        val recovery = record.recovery?.let(RecordAfterRow::Recovery)
+        val rows = record.afterAdvice.flatMap { advice ->
+            if (advice == AfterAdvice.USUAL_MEAL) {
+                listOfNotNull(recovery, RecordAfterRow.Advice(advice))
+            } else {
+                listOf(RecordAfterRow.Advice(advice))
+            }
+        }
+        return if (recovery == null || recovery in rows) rows else rows + recovery
     }
 }
 

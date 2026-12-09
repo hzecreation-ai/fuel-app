@@ -6,12 +6,14 @@ import app.fuel.engine.CalcStep
 import app.fuel.engine.StepId
 import app.fuel.engine.WarningCode
 import app.fuel.engine.composition.Nutrient
+import app.fuel.engine.schedule.IntakeScheduler
 import app.fuel.engine.session.AfterAdvice
 import app.fuel.engine.session.BeforeAdvice
 import app.fuel.engine.session.CarbMethod
 import app.fuel.engine.session.IntakesDuringEffort
 import app.fuel.engine.session.NoIntakeReason
 import app.fuel.ui.components.InfoBlockVariant
+import kotlin.math.roundToInt
 
 /** Étapes du calcul d'un nutriment, pour une section du détail (ticket 065, §3.6). */
 data class NutrientSteps(val nutrient: Nutrient, val steps: List<CalcStep>)
@@ -116,6 +118,18 @@ enum class MethodText {
     NOTHING_DURING,
     DISCLAIMER
 }
+
+/**
+ * Arrêts d'une séance d'eau avec prises (ticket 084-g) : [count] arrêts toutes les [intervalMinutes] min, de
+ * [firstMinutes] à [lastMinutes] de nage, rien dans les [noIntakeLastMinutes] dernières minutes.
+ */
+data class WaterStops(
+    val intervalMinutes: Int,
+    val count: Int,
+    val firstMinutes: Double,
+    val lastMinutes: Double,
+    val noIntakeLastMinutes: Int
+)
 
 /** Ce que l'écran « Action du bas » du résultat propose (ticket 065, §3.5). */
 enum class ResultPrimaryAction {
@@ -245,6 +259,29 @@ object ResultScreenModel {
         !nothingDuring(calculation) -> primaryAction(saveStatus, canCompose)
         saveStatus == SaveStatus.SAVED -> ResultPrimaryAction.EditOnly
         else -> ResultPrimaryAction.Save
+    }
+
+    /**
+     * Bloc « À l'arrêt, toutes les N min » d'une séance d'eau avec prises (ticket 084-g, maquette 084-a § 3) : arrêts
+     * de la fenêtre des glucides de l'échéancier du moteur (`IntakeScheduler.carbSlots`, intervalle du sport), donc
+     * mêmes nombre et bornes que le plan et la carte accompagnateur. `null` hors sport d'eau
+     * (`Sport.waterVenues` vide), sans prise pendant, ou sans arrêt.
+     */
+    fun waterStops(calculation: SessionCalculation): WaterStops? {
+        val sport = calculation.request.sport
+        if (sport.waterVenues.isEmpty() || nothingDuring(calculation)) return null
+        val parameters = calculation.parameters
+        val schedule = parameters.scheduleFor(sport)
+        val interval = parameters.intervalFor(sport, null)
+        val slots = IntakeScheduler(schedule).carbSlots(calculation.durationMinutes, interval)
+        if (slots.isEmpty()) return null
+        return WaterStops(
+            intervalMinutes = interval.roundToInt(),
+            count = slots.size,
+            firstMinutes = slots.first(),
+            lastMinutes = slots.last(),
+            noIntakeLastMinutes = schedule.noCarbLastMinutes.roundToInt()
+        )
     }
 
     /** Listes « Avant » / « Après » affichées : seulement si le moteur rend des conseils (règles communes : aucun). */

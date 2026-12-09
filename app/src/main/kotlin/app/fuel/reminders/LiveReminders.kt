@@ -58,17 +58,27 @@ object LiveReminders {
         sipRemindersEnabled = session.sipRemindersEnabled ?: profile.sipRemindersEnabled
     )
 
-    /** Intervalle des prises (min) : celui de la séance, sinon celui du profil. Même source pour la tolérance (M3). */
-    fun intervalOf(session: SessionEntity, profile: UserProfile): Int =
-        session.intakeIntervalMin ?: profile.reminderIntervalMin
+    /**
+     * Intervalle des prises (min) : celui de la séance, sinon l'intervalle par défaut de son sport
+     * (`EngineParameters.intervalFor`, ticket 084-g ; décision PO du 08/12/2026, Q1 : l'intervalle du sport, s'il en a
+     * un, prime sur la préférence du profil), sinon celui du profil. Même source pour la tolérance (M3). Aucune
+     * comparaison de sport : la règle se lit dans les paramètres enregistrés avec la séance.
+     */
+    fun intervalOf(session: SessionEntity, profile: UserProfile): Int = session.intakeIntervalMin
+        ?: session.storedParameters().intervalFor(session.sport, profile.reminderIntervalMin.toDouble()).roundToInt()
 
     private fun rhythmOf(session: SessionEntity, profile: UserProfile): Int =
         session.hydrationRhythmMin?.takeIf { it in UserProfile.HYDRATION_RHYTHM_CHOICES_MIN }
             ?: profile.hydrationRhythmMin
 
-    /** Piste hydratation de la séance (ticket 028) : boissons du plan, rythme de la séance, sinon du profil. */
+    /**
+     * Piste hydratation de la séance (ticket 028) : boissons du plan, rythme de la séance, sinon du profil. `null` pour
+     * un sport sans piste « boire en continu » (`SportRules.continuousHydration` faux, natation, ticket 084-g) : ses
+     * boissons sont des prises de l'échéancier, les compter ici les doublerait.
+     */
     fun hydrationOf(details: SessionDetails, profile: UserProfile): HydrationTrack? {
         val session = details.session
+        if (!session.storedParameters().rulesFor(session.sport).continuousHydration) return null
         val rhythm = rhythmOf(session, profile)
         val lines = runCatching { FuelingPlanOps.fromSession(details.items) }.getOrDefault(emptyList())
         val result = HydrationRhythm(scheduleOf(details)).plan(
@@ -79,21 +89,30 @@ object LiveReminders {
         return (result as? EngineResult.Success)?.value
     }
 
+    /**
+     * Rappels de la séance. **Aucun** pour un sport sans rappel pendant l'effort (`Sport.remindersDuringEffort` faux,
+     * natation : le téléphone n'est pas sur le nageur ; ticket 084-g, CA5, CA16 du 084) : ni alarme, ni notification de
+     * prise ou de boisson. Premier lecteur de cette caractéristique du catalogue.
+     */
     fun build(
         details: SessionDetails,
         profile: UserProfile,
         wording: ReminderWording,
         formats: ReminderFormats
-    ): List<LiveReminder> = build(
-        rows = details.orderedIntakes(),
-        durationMinutes = details.session.durationMin.toDouble(),
-        intervalMinutes = intervalOf(details.session, profile).toDouble(),
-        hydration = hydrationOf(details, profile),
-        sipsEnabled = details.session.sipRemindersEnabled ?: profile.sipRemindersEnabled,
-        scheduleParameters = scheduleOf(details),
-        wording = wording,
-        formats = formats
-    )
+    ): List<LiveReminder> = if (!details.session.sport.remindersDuringEffort) {
+        emptyList()
+    } else {
+        build(
+            rows = details.orderedIntakes(),
+            durationMinutes = details.session.durationMin.toDouble(),
+            intervalMinutes = intervalOf(details.session, profile).toDouble(),
+            hydration = hydrationOf(details, profile),
+            sipsEnabled = details.session.sipRemindersEnabled ?: profile.sipRemindersEnabled,
+            scheduleParameters = scheduleOf(details),
+            wording = wording,
+            formats = formats
+        )
+    }
 
     /**
      * Cœur du calcul, sans base de données ni ressources. [rows] : prises de la séance dans l'ordre ;

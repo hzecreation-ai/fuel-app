@@ -94,7 +94,8 @@ internal fun NavGraphBuilder.sessionGraph(navController: NavHostController) {
     }
     composable<Routes.EditSession> { entry ->
         val container = appContainer()
-        val sessionId = entry.toRoute<Routes.EditSession>().sessionId
+        val route = entry.toRoute<Routes.EditSession>()
+        val sessionId = route.sessionId
         val viewModel: NewSessionViewModel = viewModel(
             factory = screenViewModelFactory(container) {
                 NewSessionViewModel(
@@ -108,7 +109,9 @@ internal fun NavGraphBuilder.sessionGraph(navController: NavHostController) {
                     upcomingWorkouts = container.upcomingWorkouts,
                     precalculator = container.sessionPrecalculator,
                     // Ticket 023 : séance enregistrée à modifier (pas de choix Intervals.icu ici).
-                    editSessionId = sessionId
+                    editSessionId = sessionId,
+                    // Ticket 084-g : « Voir les conseils » ouvre le résultat de la séance.
+                    editOpensResult = route.showResult
                 )
             }
         )

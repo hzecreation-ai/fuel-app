@@ -105,6 +105,14 @@ class LiveSessionService : Service() {
         @Volatile
         internal var running = false
 
+        /**
+         * Le service n'a lieu d'être que s'il a quelque chose à rappeler (ticket 084-g, CA5) : pour un sport sans rappel
+         * pendant l'effort (`Sport.remindersDuringEffort` faux, natation), ni service ni notification « Séance en
+         * cours » ; la séance se suit à l'écran (chrono, prochaine prise), maintenu allumé. Vélo, course, trail :
+         * inchangé, le service tourne toute la séance.
+         */
+        fun needed(snapshot: LiveSnapshot): Boolean = snapshot.session.sport.remindersDuringEffort
+
         fun startOrUpdate(context: Context, snapshot: LiveSnapshot, degraded: Boolean, nowWallMs: Long) {
             if (running) {
                 // Déjà au premier plan : simple mise à jour de la notification, sans nouveau démarrage depuis
