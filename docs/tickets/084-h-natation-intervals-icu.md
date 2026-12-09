@@ -25,3 +25,8 @@ La documentation officielle de l'API (`https://intervals.icu/api/v1/docs`, sché
 
 ## Hors périmètre
 Regroupement des séances d'un triathlon (085-g). Ravitaillement déduit d'Intervals.icu (aucun champ prévu).
+
+## Notes reportées par la revue + QA du 084-e (08/12/2026)
+- **Pré-remplissage du lieu** : `SessionPrefill` n'a pas de champ d'eau au 084-e. Pour que « le formulaire pré-rempli montre la variante » (CA2), ajouter le lieu (`waterVenue`) à `SessionPrefill` et l'appliquer dans `SessionForm.prefilled` **après** `withSport` (qui remet le lieu à sa valeur par défaut, piscine). Ravitaillement toujours à faux, température de l'eau vide (défaut du moteur).
+- **Bandeau météo du résultat** (`ResultSource`) : voir la note reportée au 084-f ; à traiter avant que ces séances n'arrivent dans l'appli.
+- `pickWorkout` appelle `weather.fetch()` : sans effet pour un sport d'eau (garde de `SessionWeatherController.startFetch`, test du 084-e « fetching the weather on a swimming session asks neither position nor forecast »).

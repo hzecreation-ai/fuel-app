@@ -39,5 +39,10 @@ fun SessionEntity.storedRequest(): SessionRequest = storedRequestOrNull() ?: Ses
     distanceKm = distanceKm,
     elevationGainM = elevationGainM,
     temperatureCelsius = tempC,
-    relativeHumidityPercent = humidityPct
+    relativeHumidityPercent = humidityPct,
+    // Colonnes d'eau (ticket 084-d), `null` à terre : relues pour la modification et la replanification (084-e, CA5).
+    waterVenue = waterVenue,
+    waterTemperatureCelsius = waterTempC,
+    wetsuit = wetsuit == true,
+    feedSupport = feedSupport == true
 )

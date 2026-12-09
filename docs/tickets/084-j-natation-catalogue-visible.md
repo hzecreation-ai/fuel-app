@@ -23,3 +23,8 @@ Rendre la natation choisissable partout, avec son icône originale, et clore le 
 
 ## Hors périmètre
 Triathlon (085).
+
+## Notes reportées par la revue + QA du 084-e (08/12/2026)
+- **`SessionFormLayout.sportChoices`** (ajoute le sport de la saisie s'il n'est pas offert) : à supprimer avec `SportUi.offered` (CA2), le choix du sport lisant alors tous les sports.
+- **Tuiles de sport** : au 084-e, la tuile « Natation » passe sur une 2e rangée pleine largeur ; la maquette 084-a § 1 demande 4 tuiles connectées sur une rangée (« Course à pied » sur 2 lignes), 2 rangées de 2 à 200 %. À vérifier par capture.
+- **Icône** : `ic_sport_other` provisoire sur la tuile ; icône originale (CA1). Marques « bassin » / « bouée » des options Piscine / Eau libre non dessinées au 084-e (maquette § 1) ; coche dans le curseur des interrupteurs non reprise (même interrupteur que les Réglages).
