@@ -26,7 +26,7 @@ Calculer un triathlon dans `:engine` : `MultisportEngine` appelle `SessionEngine
 - [x] Couverture de `:engine` ≥ 90 % ; règles multisport à 100 % des branches.
 
 ## Réalisation (développeur, 09/12/2026)
-Commits (branche `feature/085-c-triathlon-moteur`, base `develop` `e0dbcaf`) :
+Commits (branche `feature/085-c-triathlon-moteur`, base `develop` `21db251`) :
 1. `ce4f1d1` : `golden/engine-v9/parameters-v9.json` produit sur la base, **avant** toute modification du moteur (8 182 octets, SHA-256 `7f382c7e…fc5`) ; `GoldenCorpusV9Test` le rejoue (seule exception `engineVersion`).
 2. `08335e7` : moteur v10 et adaptateur.
 3. `59ea3e2` : fabrique du corpus du triathlon complétée (avant la génération).
