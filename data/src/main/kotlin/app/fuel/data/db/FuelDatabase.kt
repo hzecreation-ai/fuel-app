@@ -18,6 +18,7 @@ import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.db.entity.ScheduledIntakeEntity
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.db.entity.SessionItemEntity
+import app.fuel.data.db.entity.SessionSegmentEntity
 
 /**
  * Base Room de l'appli (ADR 002, architecture §5.2).
@@ -33,7 +34,8 @@ import app.fuel.data.db.entity.SessionItemEntity
         SessionEntity::class,
         SessionItemEntity::class,
         ScheduledIntakeEntity::class,
-        FeedbackEntity::class
+        FeedbackEntity::class,
+        SessionSegmentEntity::class
     ],
     // v2 (ticket 012) : colonne `product.fructoseRatio` (nullable), migration automatique sans perte.
     // v3 (ticket 014, BUG-027) : colonne `session.intakeIntervalMin` (nullable), migration automatique sans perte.
@@ -46,6 +48,9 @@ import app.fuel.data.db.entity.SessionItemEntity
     // (nullables), migration automatique sans perte.
     // v9 (ticket 084-d) : colonnes `session.waterVenue`, `waterTempC`, `wetsuit` et `feedSupport` (nullables, natation),
     // migration automatique sans perte.
+    // v10 (ticket 085-b, ADR 014) : table `session_segment` (séance multisport), colonne `session.format`
+    // (`NOT NULL DEFAULT 'SINGLE'`), colonnes `session_item.segmentPosition` et `scheduled_intake.segmentPosition`
+    // (nullables), migration automatique sans recopie.
     version = FuelDatabase.SCHEMA_VERSION,
     exportSchema = true,
     autoMigrations = [
@@ -56,7 +61,8 @@ import app.fuel.data.db.entity.SessionItemEntity
         AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7, spec = FeedbackScalesMigration::class),
         AutoMigration(from = 7, to = 8),
-        AutoMigration(from = 8, to = 9)
+        AutoMigration(from = 8, to = 9),
+        AutoMigration(from = 9, to = 10)
     ]
 )
 @TypeConverters(Converters::class)
@@ -75,7 +81,7 @@ abstract class FuelDatabase : RoomDatabase() {
         const val NAME: String = "fuel.db"
 
         /** Version du schéma (`@Database.version`), écrite aussi dans les fichiers d'export (ticket 017). */
-        const val SCHEMA_VERSION: Int = 9
+        const val SCHEMA_VERSION: Int = 10
 
         /** Base de l'appli ; à créer **une seule fois** par processus (conteneur `DataModule`). */
         fun create(context: Context): FuelDatabase =

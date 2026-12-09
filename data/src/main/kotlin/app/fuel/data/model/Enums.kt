@@ -96,6 +96,16 @@ enum class SessionStatus { DRAFT, PLANNED, RUNNING, PAUSED, DONE, ABANDONED }
 /** Origine d'une séance : saisie dans l'appli ou créée depuis une séance planifiée Intervals.icu (INT-1). */
 enum class SessionOrigin { MANUAL, INTERVALS }
 
+/**
+ * Format d'une séance (ADR 014 § 1, ticket 085-b, base v10). [SINGLE] (défaut, toute séance antérieure à la v10) : un
+ * seul sport, aucune ligne `session_segment`. [MULTISPORT] (triathlon) : segments dans `session_segment`,
+ * `session.sport` = sport du segment vélo, durée et cibles de la séance = totaux.
+ */
+enum class SessionFormat { SINGLE, MULTISPORT }
+
+/** Nature d'un segment de séance multisport (ADR 014 § 1) : sport, ou transition (T1, T2) sans sport. */
+enum class SegmentKind { SPORT, TRANSITION }
+
 /** Nature d'une prise planifiée. */
 enum class IntakeKind { EAT, DRINK, BOTH }
 
