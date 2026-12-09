@@ -123,7 +123,8 @@ data class GoldenLine(val case: GoldenCase, val expected: JsonObject)
 
 /**
  * Jeux de paramètres : `DEFAULT` (moteur actuel), paramètres enregistrés v1 à v7 (copiés de l'historique Git, dossier
- * `engine-v7`) et v8 (`engine-v8/parameters-v8.json`, produit au ticket 119 sur la base, avant le moteur v9).
+ * `engine-v7`), v8 (`engine-v8/parameters-v8.json`, produit au ticket 119 sur la base, avant le moteur v9) et v9
+ * (`engine-v9/parameters-v9.json`, produit au ticket 085-c sur la base, avant le moteur v10).
  */
 object GoldenParameters {
     const val DEFAULT = "DEFAULT"
@@ -140,13 +141,20 @@ object GoldenParameters {
      */
     const val V8 = "v8"
 
-    /** Toutes les versions dont les paramètres enregistrés sont figés : [VERSIONS] et 8. */
-    val SAVED_VERSIONS: List<Int> = VERSIONS + 8
+    /**
+     * Paramètres du moteur v9 (ticket 085-c, même méthode que [V8]) : rejeu des cas `DEFAULT` du corpus v9 depuis la
+     * v10. Aucune famille `params-v9`.
+     */
+    const val V9 = "v9"
+
+    /** Toutes les versions dont les paramètres enregistrés sont figés : [VERSIONS], 8 et 9. */
+    val SAVED_VERSIONS: List<Int> = VERSIONS + 8 + 9
 
     /** Texte exact du fichier `parameters-vN.json` (c'est ce qu'une séance de la version N porte dans `paramsJson`). */
     fun rawJson(key: String): String? = when (key) {
         DEFAULT -> null
         V8 -> GoldenResources.text("parameters-$key.json", GoldenResources.DIR_V8)
+        V9 -> GoldenResources.text("parameters-$key.json", GoldenResources.DIR_V9)
         else -> GoldenResources.text("parameters-$key.json", GoldenResources.DIR)
     }
 
