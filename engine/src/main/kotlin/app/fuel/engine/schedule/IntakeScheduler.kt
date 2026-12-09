@@ -43,7 +43,17 @@ data class IntakeSchedule(
     val names: Map<String, String>,
     val engineVersion: Int,
     val parameters: ScheduleParameters
-)
+) {
+    /**
+     * Prise hors de la fenêtre des prises (RAV-4 CA2) : dans les minutes interdites du début
+     * ([ScheduleParameters.noCarbFirstMinutes]) ou de la fin ([ScheduleParameters.noCarbLastMinutes]). Vaut pour une
+     * prise de glucides ; pour **toute** prise si [ScheduleParameters.windowsApplyToAllIntakes] (sport sans piste
+     * « boire en continu », natation : chaque prise est un arrêt ; relecture PO du 084-g, Q2, ticket 084-j). Règle
+     * unique de `INTAKE_IN_NO_CARB_WINDOW` et du repère de la ligne dans l'appli.
+     */
+    fun outsideIntakeWindow(intake: ScheduledIntake): Boolean =
+        IntakeScheduler.outsideIntakeWindow(parameters, intake, durationMinutes)
+}
 
 /**
  * Échéancier des prises (RAV-4 CA1–CA3, RAP-2 CA2, architecture §6.5). Fonctions pures et déterministes.
@@ -59,8 +69,9 @@ data class IntakeSchedule(
  *
  * Éditions (RAV-4 CA3) : [move], [remove], [add] recalculent fusion, numéros, libellés, totaux et avertissements
  * avec les paramètres de l'échéancier édité (`schedule.parameters`) ; une prise de glucides déplacée à la main
- * dans les minutes interdites est acceptée mais signalée (`INTAKE_IN_NO_CARB_WINDOW`). Un produit ajouté à la main
- * est déduit de `unplaced` s'il y figurait.
+ * dans les minutes interdites est acceptée mais signalée (`INTAKE_IN_NO_CARB_WINDOW`) ; si `windowsApplyToAllIntakes`,
+ * toute prise déplacée hors de la fenêtre l'est aussi (ticket 084-j, [IntakeSchedule.outsideIntakeWindow]). Un produit
+ * ajouté à la main est déduit de `unplaced` s'il y figurait.
  *
  * Bornes (BUG-011) : quantité ≤ 1 000 unités par ligne, au plus 600 prises.
  */
@@ -260,7 +271,7 @@ class IntakeScheduler(private val parameters: ScheduleParameters = EngineParamet
         }
         val warnings = mutableListOf<WarningCode>()
         if (unplaced.isNotEmpty()) warnings += WarningCode.ITEMS_NOT_SCHEDULED
-        val forbidden = intakes.any { it.carbsGrams > 0.0 && !inCarbWindow(params, it.atMinutes, durationMinutes) }
+        val forbidden = intakes.any { outsideIntakeWindow(params, it, durationMinutes) }
         if (forbidden) warnings += WarningCode.INTAKE_IN_NO_CARB_WINDOW
         return IntakeSchedule(
             durationMinutes = durationMinutes,
@@ -315,7 +326,19 @@ class IntakeScheduler(private val parameters: ScheduleParameters = EngineParamet
         return if (valid) emptyList() else listOf(InputError.INTAKE_TIME_OUT_OF_RANGE)
     }
 
-    private companion object {
-        const val EPSILON = 1e-9
+    internal companion object {
+        private const val EPSILON = 1e-9
+
+        /** Voir [IntakeSchedule.outsideIntakeWindow]. */
+        internal fun outsideIntakeWindow(
+            params: ScheduleParameters,
+            intake: ScheduledIntake,
+            durationMinutes: Double
+        ): Boolean {
+            val concerned = intake.carbsGrams > 0.0 || params.windowsApplyToAllIntakes
+            val first = params.noCarbFirstMinutes - EPSILON
+            val last = durationMinutes - params.noCarbLastMinutes + EPSILON
+            return concerned && (intake.atMinutes < first || intake.atMinutes > last)
+        }
     }
 }

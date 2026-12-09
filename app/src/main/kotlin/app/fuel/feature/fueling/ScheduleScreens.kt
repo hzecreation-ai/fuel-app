@@ -51,6 +51,8 @@ import app.fuel.engine.schedule.IntakeLabeler
 import app.fuel.engine.schedule.IntakeSchedule
 import app.fuel.engine.schedule.ScheduledIntake
 import app.fuel.feature.session.SessionFormat
+import app.fuel.feature.session.outsideWindowLineText
+import app.fuel.feature.session.scheduleWarningText
 import app.fuel.feature.session.text
 import app.fuel.ui.components.ChoiceGroup
 import app.fuel.ui.components.ChoiceOption
@@ -650,7 +652,11 @@ private fun Problems(state: ScheduleUiState) {
     if (state.errors.isEmpty() && warnings.isEmpty() && unplaced.isEmpty()) return
     val lines = buildList {
         state.errors.forEach { add("• " + it.text(resources, state.parameters, state.scheduleParameters)) }
-        warnings.forEach { add("• " + it.text(resources, state.parameters)) }
+        warnings.forEach { warning ->
+            val text = schedule?.let { warning.scheduleWarningText(resources, it.parameters, state.parameters) }
+                ?: warning.text(resources, state.parameters)
+            add("• " + text)
+        }
         if (unplaced.isNotEmpty() && schedule != null) {
             val label = IntakeLabeler(schedule.parameters.maxLabelLength).label(unplaced, schedule.names)
             add(stringResource(R.string.schedule_unplaced_title) + " : " + label)
@@ -738,7 +744,7 @@ private fun IntakeRow(
         SessionFormat.number(intake.sodiumMg)
     )
     val forbidden = ScheduleMapping.inNoCarbWindow(intake, schedule)
-    val forbiddenText = stringResource(R.string.schedule_intake_no_carb_window)
+    val forbiddenText = schedule.parameters.outsideWindowLineText(LocalResources.current)
     val description =
         stringResource(R.string.schedule_intake_description, intake.index, relative, clock, intake.label, values) +
             if (forbidden) " $forbiddenText" else ""
