@@ -60,7 +60,9 @@ data class PlannedSession(
     val scheduleOutdated: Boolean = false,
     val plan: List<PlanPreviewItem> = emptyList(),
     val hasSchedule: Boolean = false,
-    val intakeCount: Int = 0
+    val intakeCount: Int = 0,
+    /** Aucune prise pendant la séance (ticket 084-f, CA6 : `SavedSessionIntakes.nothingDuring`, calcul refait). */
+    val nothingDuring: Boolean = false
 )
 
 /**

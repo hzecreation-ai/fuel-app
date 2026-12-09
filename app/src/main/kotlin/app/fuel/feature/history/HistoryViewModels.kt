@@ -8,6 +8,7 @@ import app.fuel.data.model.Symptom
 import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.ProfileRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.domain.SavedSessionIntakes
 import app.fuel.engine.Sport
 import app.fuel.reminders.LiveReminders
 import java.time.Clock
@@ -27,6 +28,13 @@ private const val STOP_TIMEOUT_MS = 5_000L
 /** Fiche calculée d'une séance, avec la piste hydratation de son plan (rythme de la séance, sinon du profil). */
 internal fun recordOf(details: SessionDetails, profile: UserProfile): SessionRecord =
     HistoryModel.recordOf(details, LiveReminders.hydrationOf(details, profile))
+
+/**
+ * Fiche d'une séance (écran de la fiche seulement, pas la liste) : [recordOf] et « rien pendant » d'après le calcul
+ * refait de la séance (ticket 084-f, CA6, `SavedSessionIntakes.nothingDuring`).
+ */
+internal fun recordWithTargetsOf(details: SessionDetails, profile: UserProfile): SessionRecord =
+    recordOf(details, profile).copy(nothingDuring = SavedSessionIntakes.nothingDuring(details.session))
 
 /** État de la liste de l'historique. */
 data class HistoryUi(
@@ -103,7 +111,9 @@ class SessionRecordViewModel(
     val state: StateFlow<SessionRecordUi> = combine(
         sessionRepository.details(sessionId),
         profileRepository.profile
-    ) { details, profile -> SessionRecordUi(loading = false, record = details?.let { recordOf(it, profile) }) }
+    ) { details, profile ->
+        SessionRecordUi(loading = false, record = details?.let { recordWithTargetsOf(it, profile) })
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SessionRecordUi())
 
     /** Prise marquée « Pris » ([taken]) ou « Non prise » ; sans effet pendant la séance (vérifié par la base). */

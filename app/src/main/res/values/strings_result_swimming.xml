@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Résultat d'une séance sans prise pendant, conseils avant / après et détail d'une sudation dans l'eau
+    (ticket 084-f, maquette 084-a § 2 et § 3). Tutoiement. Chiffres lus dans le résultat du moteur (arguments).
+    Aucun texte ne parle de froid, d'hypothermie ni de désorientation (CA10 du 084) ; après la séance, aucun volume
+    d'eau chiffré ni « bois beaucoup » (CA14 du 084) : test SwimmingResultTextsTest.
+-->
+<resources>
+    <!-- Bloc « Pendant » d'une séance sans prise. -->
+    <string name="result_during_label">Pendant la séance</string>
+    <string name="result_nothing_during">Rien à prendre</string>
+    <string name="result_nothing_during_no_feed_possible">En piscine, rien n\'est prévu dans l\'eau : tout se joue avant et après la séance.</string>
+    <string name="result_nothing_during_no_feed_support">Pas de ravitaillement prévu : en eau libre, tu ne manges ni ne bois en nageant.</string>
+    <!-- %1$s : durée minimale des prises (« 1 h 30 »), lue dans les règles du sport. -->
+    <string name="result_nothing_during_short_session">Séance de %1$s ou moins : pas d\'arrêt ravitaillement, tout se joue avant et après.</string>
+    <string name="result_nothing_during_sport">Rien n\'est prévu pendant ce type de séance : tout se joue avant et après.</string>
+    <!-- Valeurs du moteur (toutes à 0) : preuve visible qu'aucune prise n'est prévue (piscine). -->
+    <string name="result_zero_targets">%1$s g glucides · %2$s mL eau · %3$s mg sodium</string>
+    <string name="result_capped_caption">plafonné à %1$s g/h</string>
+    <!-- Carte de l'accueil et fiche d'une séance enregistrée sans prise pendant (CA6). -->
+    <string name="home_nothing_during">Rien à prendre pendant</string>
+
+    <!-- En-tête d'une séance d'eau : « Piscine · 1 h 00 » ; en eau libre, l'eau et le ravitaillement. -->
+    <string name="result_water_line">Eau : %1$s · %2$s</string>
+    <string name="result_feed_support_planned">ravitaillement prévu</string>
+    <string name="result_feed_support_none">sans ravitaillement</string>
+    <!-- Eau retenue par le moteur (conditions.water). « 18 à 24 °C » = ligne « sans température » de la table. -->
+    <string name="result_water_default">18 à 24 °C (valeur par défaut), sans combinaison</string>
+    <string name="result_water_temperature">%1$s °C, sans combinaison</string>
+    <string name="result_water_temperature_wetsuit">%1$s °C, avec combinaison</string>
+    <string name="result_water_wetsuit">température non précisée (valeur par défaut), avec combinaison</string>
+    <string name="result_conditions_water">Calculé d\'après l\'eau : %1$s.</string>
+
+    <!-- Listes « Avant » / « Après » : le moment, puis l'action. -->
+    <string name="result_advice_before">Avant</string>
+    <string name="result_advice_after">Après</string>
+    <string name="result_advice_carb_meal_moment">2 à 3 h avant</string>
+    <string name="result_advice_carb_meal_action">Repas ou collation riche en glucides</string>
+    <string name="result_advice_water_glass_moment">Au moins 2 h avant</string>
+    <string name="result_advice_water_glass_action">Un grand verre d\'eau</string>
+    <!-- %1$s : fenêtre de la collation avant la séance, en minutes (moteur). -->
+    <string name="result_advice_carb_snack_moment">Dans les %1$s min avant</string>
+    <!-- %1$s / %2$s : grammes de glucides de la collation (moteur). -->
+    <string name="result_advice_carb_snack_action">Collation de %1$s à %2$s g de glucides</string>
+    <string name="result_advice_drink_to_thirst_moment">Dès la fin</string>
+    <string name="result_advice_drink_to_thirst_action">Bois selon ta soif</string>
+    <!-- Récupération CAL-3 : %1$s minutes ; action %1$s à %2$s g (moteur). -->
+    <string name="result_advice_recovery_moment">Dans les %1$s min</string>
+    <string name="result_advice_recovery_action">%1$s à %2$s g de glucides</string>
+    <string name="result_advice_usual_meal_moment">Ensuite</string>
+    <string name="result_advice_usual_meal_action">Ton repas habituel</string>
+
+    <!-- Détail du calcul : perte de sueur d'après l'eau (jamais l'air) et origine du plafond des glucides. -->
+    <string name="detail_water_sweat_note">Estimation moyenne d\'après l\'eau : %1$s</string>
+    <!-- %1$s : nom du sport ; %2$s : durée au-delà de laquelle « intestin entraîné » relève le plafond (« 2 h 30 »). -->
+    <string name="detail_cap_origin_sport">Plafond propre au sport (%1$s) ; « intestin entraîné » non coché au profil</string>
+    <string name="detail_cap_origin_trained_gut">Plafond propre au sport (%1$s), relevé par « intestin entraîné » coché au profil (au-delà de %2$s)</string>
+    <string name="detail_cap_origin_trained_gut_any_duration">Plafond propre au sport (%1$s), relevé par « intestin entraîné » coché au profil</string>
+    <string name="detail_cap_origin_trained_gut_without_effect">Plafond propre au sport (%1$s) ; « intestin entraîné » coché, sans effet jusqu\'à %2$s</string>
+    <string name="detail_cap_origin_trained_gut_without_effect_any_duration">Plafond propre au sport (%1$s) ; « intestin entraîné » coché, sans effet ici</string>
+    <string name="detail_cap_origin_method">Plafond de la méthode de calcul, plus bas que celui du sport</string>
+    <string name="detail_sport_water_cap">Plafond d\'eau du sport</string>
+    <string name="detail_sport_water_cap_applied">Appliqué</string>
+    <string name="detail_sport_water_cap_not_reached">Non atteint ici</string>
+
+    <!-- Méthode (bas du détail). %1$s : part maximale de la perte de sueur remplacée (80 %). -->
+    <string name="method_nothing_during">Rien à prendre pendant cette séance : aucune cible de glucides, d\'eau ni de sodium n\'est calculée pour l\'effort. La perte de sueur estimée sert seulement à la perte de poids attendue.</string>
+    <string name="method_hydration_in_water" formatted="true">Eau et sodium : dans l\'eau, la perte de sueur est une estimation moyenne d\'après la température de l\'eau et la combinaison, sans ton profil de transpiration, ton intensité, ton poids ni la météo de l\'air. L\'eau conseillée ne dépasse jamais %1$s %% de cette perte ni le plafond d\'eau du sport, et le sodium accompagne l\'eau.</string>
+    <!-- Séance sans prise dans l'eau : l'estimation de la perte de sueur seule (aucune eau conseillée). -->
+    <string name="method_sweat_in_water">Perte de sueur : dans l\'eau, c\'est une estimation moyenne d\'après la température de l\'eau et la combinaison, sans ton profil de transpiration, ton intensité, ton poids ni la météo de l\'air.</string>
+</resources>
