@@ -4921,3 +4921,14 @@ Passe unique revue de code + QA sur `git diff origin/develop..HEAD` (10 commits 
 | Q-085c-29 | Couverture | JaCoCo : package `multisport` 0 branche manquée sur 98 ; `:engine` instructions 98,6 %, branches 96,0 % | OK |
 | Q-085c-30 | Suite complète `--rerun-tasks` + release | Gradle (JDK 21) | **verte** : app 2 563 (201 ignorés), data 218 (1 ignoré), engine 704, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug` ; `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts |
 | Q-085c-31 | Cohérence du `SessionResult` d'un segment après les règles du triathlon | test jetable : course d'un Ironman, cible 60, brut 88,75, `capped = false`, aucun avertissement | **KO mineur** : BUG-211 |
+
+### 136.4 BUG-211 corrigé (09/12/2026, développeur)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-085c-32 | Ironman, course non entraîné : cible 60, brut 88,75, `capped`, `CAPPED_AT_SOFT_CAP`, `RUN_CAP` ; vélo de l'Ironman non entraîné : 90 < besoin 91,13 ⇒ `capped` | `MultisportSegmentConsistencyTest` | OK |
+| Q-085c-33 | 70.3 et Ironman entraînés : rien de plafonné (course ≤ 90, déficit entièrement rattrapé) ; 70.3 non entraîné : course plafonnée, vélo non | `MultisportSegmentConsistencyTest` | OK |
+| Q-085c-34 | Tous les formats × intestin : `capped` ⇔ `CAPPED_AT_SOFT_CAP` ⇔ 0 < cible < brut ; plafond du format court ⇒ `capped` ; règle « 0 » (vélo seul plafonné) ⇒ ni `capped` ni avertissement ; plancher ⇒ `SHORT_SESSION_NO_INTAKE` retiré ; plafond total ⇒ vélo et course `capped` | `MultisportSegmentConsistencyTest` | OK |
+| Q-085c-35 | Robustesse (remarque 8) : sports inversés, natation en piscine, avec ravitaillement ou sans conditions d'eau, règles inadaptées (natation `ALWAYS`, vélo ou course `NEVER`) ⇒ `Invalid([MULTISPORT_INCONSISTENT])`, sans exception ; texte du code | `MultisportEngineTest`, `MultisportSegmentConsistencyTest`, `EngineStringsTest` | OK ; package `multisport` 0 branche manquée sur 111 |
+| Q-085c-36 | `multisport.jsonl` régénéré une fois (`544eb4e`, sur `930fb03`) : `65aed977…165c` ; 178 cas changés, seulement brut, `capped`, `CAPPED_AT_SOFT_CAP` (41 → 134) et 9 totaux à 1,4e-14 g près ; `cases.jsonl` produit identique ; v7, v8, v9 inchangés ; règle « `capped` cohérent » sur chaque cas | `GoldenMultisportCorpusV10Test`, comparaison `sed`/`awk` hors code de test | OK |
+| Q-085c-37 | Contre-épreuve : `capped` du segment seul remis | mutation puis `git checkout` | rouge : 5 tests, corpus triathlon 186 écarts ; annulée |
+| Q-085c-38 | Suite complète + release après BUG-211 (JDK 21) | Gradle | **verte** : app 2 563 (201 ignorés), data 218 (1 ignoré), engine 711, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` |

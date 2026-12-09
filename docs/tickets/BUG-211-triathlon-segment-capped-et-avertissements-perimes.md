@@ -1,6 +1,6 @@
 # BUG-211 — Triathlon : `values.capped` et avertissements de glucides d'un segment non mis à jour après les règles du triathlon
 
-- **Statut** : ouvert (09/12/2026, QA, revue du 085-c)
+- **Statut** : corrigé (09/12/2026, développeur, dans le moteur avant la fusion du 085-c : décision du chef de projet) — en revue
 - **Gravité** : mineure — aucun chiffre prescrit faux (cible, total, étapes `SOFT_CAP` / `TARGET_PER_HOUR` / `TOTAL` justes) ; **latente** tant qu'aucun écran n'affiche un triathlon (085-d). À trancher **avant la fusion du 085-c** si la correction va dans le moteur, car elle change `multisport.jsonl` (corpus v10 pas encore poussé).
 - **Lié à** : 085-c (`MultisportEngine.withCarbs`), 085-d (résultat du triathlon), BUG-172 (texte de `CAPPED_AT_SOFT_CAP`), `ResultScreenModel.cappedCaption` / `carbCapOrigin`
 
@@ -31,3 +31,18 @@ Le 085-d réutilisera vraisemblablement les composants du résultat d'une séanc
 ## Pistes
 1. Moteur (avant la fusion, régénération de `multisport.jsonl` à décider et noter) : dans `withCarbs`, `capped = rate < raw && rate == softCap` (ou selon `adjustments`), et retirer `CAPPED_AT_SOFT_CAP` / `SHORT_SESSION_NO_INTAKE` incohérents.
 2. Ou contrat écrit (KDoc de `MultisportSegmentResult.result` et fiche 085-d) : `capped` et `warnings` des glucides = segment seul ; le 085-d affiche les règles du triathlon depuis `adjustments`. Aucun changement de corpus.
+
+## Correction (09/12/2026, développeur)
+Piste 1 retenue (décision du chef de projet : corriger dans le moteur avant la fusion, comme BUG-209 au 119 ; corpus v10 non publié).
+- Commits : `ba09c2c` (correction et robustesse), `930fb03` (total gardé quand la cible ne change pas), `544eb4e` (`multisport.jsonl` régénéré une fois sur `930fb03`).
+- **Contrat** (KDoc de `MultisportSegmentResult.result`, appliqué par `MultisportEngine.withCarbs`) :
+  - `rawTargetGramsPerHour` = besoin du segment **avant tout plafond** : cible brute du segment seul (méthode du sport, avant le plafond du sport) et, pour le vélo, la part horaire de **tout** le déficit de la natation. Pourquoi : c'est ce que le triathlon demande au segment avant que les plafonds (sport, course du triathlon, format court, total) ne le limitent ; ainsi `capped` garde le sens de la séance simple (cible < brut) et le rattrapage limité par le plafond du vélo se lit « plafonné ». Les étapes de la méthode (`RAW_TARGET_PER_HOUR`, `MATRIX_TARGET_PER_HOUR`) restent celles du segment seul ; le détail du rattrapage est dans `MultisportResult.catchUp`.
+  - `capped` = 0 < cible < brut (à 1e-9 près) ; faux pour une cible mise à 0 par `SHORT_FORMAT_NO_CARBS` / `SHORT_SEGMENT_NO_CARBS` (pas un plafond) et quand seul le plancher du format court a joué.
+  - `CAPPED_AT_SOFT_CAP` présent si et seulement si `capped` (gardé à sa place, sinon ajouté à la fin) ; `SHORT_SESSION_NO_INTAKE` retiré si la cible finale est positive ; autres avertissements gardés.
+  - Cible inchangée : total du segment seul gardé tel quel (segment identique à la séance simple).
+- **Robustesse** (remarque 8 de la QA) : plus de `!!` ni d'étape `SOFT_CAP` supposée. Contrat de `MultisportInput` (sports, natation en eau libre sans ravitaillement) vérifié par le moteur au lieu d'un `require` ; règles des sports inadaptées (natation avec prises pendant, vélo ou course sans prises pendant) : `EngineResult.Invalid([InputError.MULTISPORT_INCONSISTENT])`, nouveau code (texte dans `strings_engine.xml` : « Ce triathlon ne peut pas être calculé : vérifie ses segments. » ; inatteignable dans les corpus des séances simples).
+- Tests : `MultisportSegmentConsistencyTest` (Ironman course non entraîné : 60 g/h, brut 88,75, `capped`, `CAPPED_AT_SOFT_CAP` ; vélo de l'Ironman non entraîné plafonné ; 70.3 et Ironman entraînés : rien de plafonné ; 70.3 non entraîné : course plafonnée, vélo non ; tous les formats : `capped` ⇔ avertissement ⇔ 0 < cible < brut ; plafond du format court ; règle « 0 » ; plancher ; plafond total ; règles inadaptées) ; contrat d'entrée en erreur propre (`MultisportEngineTest`) ; règle « `capped` cohérent » revérifiée sur chaque cas du corpus triathlon. Package `multisport` : 0 branche manquée sur 111.
+- Corpus : `multisport.jsonl` `65aed977…165c` ; 178 cas changés (seulement brut, `capped`, `CAPPED_AT_SOFT_CAP` 41 → 134 segments ; 9 totaux à 1,4e-14 g près) ; `cases.jsonl` v10, v7, v8, v9 inchangés (SHA-256).
+- Contre-épreuve : `capped` remis à la valeur du segment seul ⇒ 5 tests de `MultisportSegmentConsistencyTest` et le corpus triathlon (186 écarts) rouges ; annulée.
+- Reste pour le 085-d : `carbCapOrigin` compare l'étape `SOFT_CAP` au plafond du sport (course : 60 ≠ 90) ; avec le plafond total (inatteignable avec les paramètres livrés), le texte de `CAPPED_AT_SOFT_CAP` cite l'étape `SOFT_CAP` alors que la cible est plus basse.
+- Gradle (JDK 21) après BUG-211 : app 2 563 (201 ignorés), data 218 (1 ignoré), engine 711, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug`, release + `checkReleaseApiKeyEntryAbsent` verts.

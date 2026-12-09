@@ -1,6 +1,6 @@
 # Ticket 085-c — Triathlon : moteur `MultisportEngine`, moteur v10
 
-- **Statut** : Revue + QA vert avec réserve (BUG-211), 09/12/2026, branche `feature/085-c-triathlon-moteur`
+- **Statut** : En revue (BUG-211 corrigé dans le moteur avant la fusion, 09/12/2026), branche `feature/085-c-triathlon-moteur`
 - **Taille** : L (moteur, nouveau corpus figé, gel des paramètres v9)
 - **Dépendances** : 085-a (ADR acceptée ; valeurs du PO du 09/12/2026)
 - **Parent** : 085 (ADR 014 § 2 et § 3)
@@ -35,7 +35,8 @@ Commits (branche `feature/085-c-triathlon-moteur`, base `develop` `21db251`) :
 6. `73e0afa` : fusion de `develop` (085-b), décodeur raccordé à `session.format`.
 7. `4e6bce1` : plafond de la course du triathlon (décision du porteur du 09/12/2026).
 8. `b78e686` : `multisport.jsonl` régénéré une fois sur `4e6bce1`.
-9. Documentation de la décision (ce commit).
+9. `48873ca` : documentation de la décision.
+10. `ba09c2c`, `930fb03` : BUG-211 (glucides du segment cohérents avec sa cible, erreurs propres) ; `544eb4e` : `multisport.jsonl` régénéré une fois ; documentation (ce commit).
 
 ### Ce qui a été fait
 - **`:engine`** (package `multisport`) : `MultisportEngine(parameters).calculate(MultisportInput): EngineResult<MultisportResult>` ; `MultisportInput` vérifie le sport de chaque segment et la natation en eau libre sans ravitaillement. Par segment : `SessionEngine` avec `rulesFor(sport)` et la durée du segment, puis format court (total ≤ 75 ⇒ 0 ; segment ≤ 30 ⇒ 0 ; sinon 30–60 g/h), rattrapage sur le vélo (borné par le plafond du vélo, ou 60 g/h en format court), plafond total. `adjustments` (`CarbAdjustment`) dit quelles règles ont joué ; étapes `SOFT_CAP`, `TARGET_PER_HOUR`, `TOTAL` réécrites.
@@ -43,7 +44,7 @@ Commits (branche `feature/085-c-triathlon-moteur`, base `develop` `21db251`) :
 - **`SessionResult.theoreticalCarbs`** : besoin de glucides avant mise à zéro, rempli seulement quand les prises pendant sont refusées ; aucune autre sortie des séances simples ne change (corpus v9 vert, v10 = v9).
 - **`EngineParameters.multisport`** (`MultisportParameters`, valeurs du PO du 09/12, contrôles dans `init`), dernier champ, valeur par défaut ; `ENGINE_VERSION = 10` ; `engine/SOURCES.md` section « Triathlon ».
 - **`:app`** : `domain/MultisportRequest.kt` (`MultisportRequest` versionnée `formatVersion = 1`, `TriathlonPreset`, `MultisportConditions`, adaptateur `toInput()` sans règle : conditions communes recopiées, natation forcée en eau libre, température par défaut, sans combinaison, sans ravitaillement) ; `StoredCalculation.decodeStoredInputs(inputsJson, format: SessionFormat)` décodeur unique (`StoredInputs.Single` / `Multisport`, `when` exhaustif) et `SessionEntity.storedInputsOrNull()` qui lit `session.format` ; `storedRequestOrNull()` passe par lui (`null` pour un triathlon).
-- **Corpus v10** (`app/src/test/resources/golden/engine-v10/`, README) : `cases.jsonl` 3 224 cas, SHA-256 `ef0fceb9419b9c521c63721a7bd93dd1d4e2da4b3f00b9608c369d407584a63a` (= v9 octet pour octet avec `engineVersion` 9 → 10) ; `multisport.jsonl` **régénéré une fois** sur `4e6bce1` (décision du porteur, ci-dessous) : 250 cas (tri-presets 64, tri-free 60, tri-catch-up 30, tri-surplus 10, tri-short 27, tri-short-segments 8, tri-run-cap 40, tri-invalid 11 ; 120 avec composition et échéancier par segment), SHA-256 `8ce164c962e4a492a9e98b03719d9d8d665de7adea23995c67a93ce1bd73a5dc` (première génération `59ea3e2` : 210 cas, `df596a77…1eb`, remplacée avant tout push). Corpus v7, v8, v9 (`cases.jsonl`) inchangés.
+- **Corpus v10** (`app/src/test/resources/golden/engine-v10/`, README) : `cases.jsonl` 3 224 cas, SHA-256 `ef0fceb9419b9c521c63721a7bd93dd1d4e2da4b3f00b9608c369d407584a63a` (= v9 octet pour octet avec `engineVersion` 9 → 10) ; `multisport.jsonl` **régénéré une fois** sur `4e6bce1` (décision du porteur, ci-dessous) : 250 cas (tri-presets 64, tri-free 60, tri-catch-up 30, tri-surplus 10, tri-short 27, tri-short-segments 8, tri-run-cap 40, tri-invalid 11 ; 120 avec composition et échéancier par segment), SHA-256 `65aed977dc479f893625b58274c3d15c8405d1909fabdcbb0311c4a78838165c` après BUG-211 (`544eb4e` ; avant : `8ce164c9…73a5dc` sur `4e6bce1`) (première génération `59ea3e2` : 210 cas, `df596a77…1eb`, remplacée avant tout push). Corpus v7, v8, v9 (`cases.jsonl`) inchangés.
 
 ### Exemples chiffrés (FTP 230 W, natation et course « Course », 70 kg, air par défaut, intestin non entraîné)
 | Format | Total | Vélo (g/h, segment seul → triathlon) | Course | Rattrapage | Glucides totaux |
@@ -133,3 +134,11 @@ Sur proposition du PO (recette `docs/revues/2026-12-09-085c-po.md`, point 3) : *
 
 ### Gradle (JDK 21, `--rerun-tasks`)
 spotless, `:app:lintDebug`, `:engine:check` (JaCoCo), `:app:assembleDebug` verts ; app 2 563 tests (201 ignorés), data 218 (1 ignoré), engine 704, network 153 : 0 échec. `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` vert. CI non lancée (rien poussé).
+
+## BUG-211 corrigé dans le moteur (09/12/2026, développeur)
+Décision du chef de projet : corriger avant la fusion (corpus v10 non publié). Détail : [BUG-211](BUG-211-triathlon-segment-capped-et-avertissements-perimes.md).
+- CA12 (résultat) : la réserve est levée. `rawTargetGramsPerHour` = besoin avant tout plafond (vélo : plus tout le déficit de la natation), `capped` = 0 < cible < besoin, `CAPPED_AT_SOFT_CAP` si et seulement si `capped`, `SHORT_SESSION_NO_INTAKE` retiré si la cible est positive (contrat en KDoc de `MultisportSegmentResult.result`).
+- CA1 (fonction pure) complété : saisie ou règles incohérentes ⇒ `EngineResult.Invalid([MULTISPORT_INCONSISTENT])`, jamais d'exception (remarque 8 de la QA).
+- Corpus : `multisport.jsonl` régénéré une fois sur `930fb03` (`544eb4e`), SHA-256 `65aed977dc479f893625b58274c3d15c8405d1909fabdcbb0311c4a78838165c`, 178 cas changés (brut, `capped`, avertissement ; aucune cible) ; `cases.jsonl` v10, v7, v8, v9 inchangés.
+- Contre-épreuve : `capped` du segment seul remis ⇒ 5 tests et le corpus triathlon (186 écarts) rouges ; annulée.
+- Gradle (JDK 21) après BUG-211 : app 2 563 (201 ignorés), data 218 (1 ignoré), engine 711, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug`, release + `checkReleaseApiKeyEntryAbsent` verts.
