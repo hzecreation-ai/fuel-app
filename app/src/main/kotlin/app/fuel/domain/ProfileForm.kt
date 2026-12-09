@@ -35,7 +35,9 @@ data class TrainedGutFacts(
     val trainedCapGramsPerHour: Double,
     val fromMinutes: Int,
     val swimmingTrainedCapGramsPerHour: Double? = null,
-    val swimmingTrainedCapAfterMinutes: Double? = null
+    val swimmingTrainedCapAfterMinutes: Double? = null,
+    // Ticket 119 (relecture PO) : plafond par arrêt de la natation, cité par l'aide.
+    val swimmingMaxCarbsPerIntakeGrams: Double? = null
 ) {
     companion object {
         fun from(parameters: EngineParameters = EngineParameters.DEFAULT): TrainedGutFacts = with(parameters.cycling) {
@@ -48,7 +50,8 @@ data class TrainedGutFacts(
                 trainedCapGramsPerHour = softCapAt(fromHours, trainedGut = true),
                 fromMinutes = Math.round(fromHours * MINUTES_PER_HOUR).toInt(),
                 swimmingTrainedCapGramsPerHour = swimmingCap,
-                swimmingTrainedCapAfterMinutes = swimming.trainedGutCarbSoftCapAfterMinutes
+                swimmingTrainedCapAfterMinutes = swimming.trainedGutCarbSoftCapAfterMinutes,
+                swimmingMaxCarbsPerIntakeGrams = swimming.maxCarbsPerIntakeGrams
             )
         }
 

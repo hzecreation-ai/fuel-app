@@ -28,6 +28,8 @@
         <item quantity="many">%4$d prises, de %1$s à %2$s de nage ; rien dans les %3$d dernières minutes.</item>
         <item quantity="other">%4$d prises, de %1$s à %2$s de nage ; rien dans les %3$d dernières minutes.</item>
     </plurals>
+    <!-- Ticket 119 (T3, texte du PO du 09/12/2026) : %1$s, %2$s : au plus par arrêt (règles du sport). -->
+    <string name="result_stops_cap" formatted="true">Au plus %1$s g de glucides et %2$s mL à boire par arrêt.</string>
 
     <!-- Carte accompagnateur. -->
     <string name="companion_title">Carte accompagnateur</string>

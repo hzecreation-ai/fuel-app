@@ -250,7 +250,8 @@ fun CarbToleranceSection(form: ProfileForm, onTrainedGut: (Boolean) -> Unit) {
 
 /**
  * Aide de « intestin entraîné » : plafonds du vélo et, si les règles de la natation en ont un, celui de l'eau libre
- * (ticket 084-j, relecture PO du 084-f, Q1), tous lus dans le moteur ([TrainedGutFacts]).
+ * (ticket 084-j, relecture PO du 084-f, Q1) avec son plafond par arrêt (ticket 119), tous lus dans le moteur
+ * ([TrainedGutFacts]).
  */
 internal fun trainedGutHelp(resources: Resources, facts: TrainedGutFacts): String {
     // Arguments nommés un par un (pas d'étalement) : le lint vérifie leur nombre.
@@ -260,7 +261,8 @@ internal fun trainedGutHelp(resources: Resources, facts: TrainedGutFacts): Strin
     val minutes = "%02d".format(facts.fromMinutes % MINUTES_PER_HOUR)
     val swimmingCap = facts.swimmingTrainedCapGramsPerHour
     val swimmingAfter = facts.swimmingTrainedCapAfterMinutes
-    return if (swimmingCap != null && swimmingAfter != null) {
+    val swimmingPerIntake = facts.swimmingMaxCarbsPerIntakeGrams
+    return if (swimmingCap != null && swimmingAfter != null && swimmingPerIntake != null) {
         resources.getString(
             R.string.profile_trained_gut_help_swimming,
             usual,
@@ -268,7 +270,8 @@ internal fun trainedGutHelp(resources: Resources, facts: TrainedGutFacts): Strin
             hours,
             minutes,
             SessionFormat.number(swimmingCap),
-            SessionFormat.duration(resources, swimmingAfter)
+            SessionFormat.duration(resources, swimmingAfter),
+            SessionFormat.number(swimmingPerIntake)
         )
     } else {
         resources.getString(R.string.profile_trained_gut_help, usual, trained, hours, minutes)

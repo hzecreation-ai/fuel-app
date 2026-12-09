@@ -74,6 +74,16 @@ internal fun swimmingMethodBlocks(
         val atStops = if (waterAtStopsOnly) " " + text(R.string.method_swimming_water_at_stops) else ""
         add(MethodBlock.Paragraph(rhythm + first.orEmpty() + atStops))
 
+        // Ticket 119 (T7) : plafond par arrêt, seulement si les règles du sport en ont un.
+        val perIntake = if (maxCarbsPerIntakeGrams != null && maxWaterPerIntakeMl != null) {
+            methodNumber(maxCarbsPerIntakeGrams) to methodNumber(maxWaterPerIntakeMl)
+        } else {
+            null
+        }
+        perIntake?.let { (carbs, water) ->
+            add(MethodBlock.Paragraph(text(R.string.method_swimming_per_intake, carbs, water)))
+        }
+
         val share = methodPercent(maxReplacementOfSweat)
         add(
             MethodBlock.Paragraph(
@@ -143,16 +153,22 @@ internal fun swimmingMethodBlocks(
             advice.forEach { add(MethodBlock.Bullet(it)) }
         }
 
-        add(
-            MethodBlock.Status(
-                text(
-                    R.string.method_swimming_status,
-                    minIntakes,
-                    methodNumber(carbCapGramsPerHour),
-                    methodNumber(intervalMinutes)
-                )
+        val status = perIntake?.let { (carbs, water) ->
+            text(
+                R.string.method_swimming_status,
+                minIntakes,
+                methodNumber(carbCapGramsPerHour),
+                methodNumber(intervalMinutes),
+                carbs,
+                water
             )
+        } ?: text(
+            R.string.method_swimming_status_without_intake_cap,
+            minIntakes,
+            methodNumber(carbCapGramsPerHour),
+            methodNumber(intervalMinutes)
         )
+        add(MethodBlock.Status(status))
     }
 }
 

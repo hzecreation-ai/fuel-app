@@ -59,7 +59,13 @@ data class IntakeSchedule(
      * **ou** eau au-delà de [ScheduleParameters.largeIntakeWaterMl] (seuils nuls : jamais ; vélo, course, trail). Règle
      * unique de `LARGE_INTAKE` et du repère de la ligne dans l'appli.
      */
-    fun largeIntake(intake: ScheduledIntake): Boolean = IntakeScheduler.largeIntake(parameters, intake)
+    fun largeIntake(intake: ScheduledIntake): Boolean = largeCarbsIntake(intake) || largeWaterIntake(intake)
+
+    /** Glucides de [intake] au-delà de [ScheduleParameters.largeIntakeCarbsGrams] (ticket 119 : variante du texte). */
+    fun largeCarbsIntake(intake: ScheduledIntake): Boolean = IntakeScheduler.largeCarbs(parameters, intake)
+
+    /** Eau de [intake] au-delà de [ScheduleParameters.largeIntakeWaterMl] (ticket 119 : variante du texte). */
+    fun largeWaterIntake(intake: ScheduledIntake): Boolean = IntakeScheduler.largeWater(parameters, intake)
 }
 
 /**
@@ -353,10 +359,15 @@ class IntakeScheduler(private val parameters: ScheduleParameters = EngineParamet
         }
 
         /** Voir [IntakeSchedule.largeIntake]. */
-        internal fun largeIntake(params: ScheduleParameters, intake: ScheduledIntake): Boolean {
-            val carbs = params.largeIntakeCarbsGrams?.let { intake.carbsGrams > it + EPSILON } ?: false
-            val water = params.largeIntakeWaterMl?.let { intake.waterMl > it + EPSILON } ?: false
-            return carbs || water
-        }
+        internal fun largeIntake(params: ScheduleParameters, intake: ScheduledIntake): Boolean =
+            largeCarbs(params, intake) || largeWater(params, intake)
+
+        /** Voir [IntakeSchedule.largeCarbsIntake]. */
+        internal fun largeCarbs(params: ScheduleParameters, intake: ScheduledIntake): Boolean =
+            params.largeIntakeCarbsGrams?.let { intake.carbsGrams > it + EPSILON } ?: false
+
+        /** Voir [IntakeSchedule.largeWaterIntake]. */
+        internal fun largeWater(params: ScheduleParameters, intake: ScheduledIntake): Boolean =
+            params.largeIntakeWaterMl?.let { intake.waterMl > it + EPSILON } ?: false
     }
 }

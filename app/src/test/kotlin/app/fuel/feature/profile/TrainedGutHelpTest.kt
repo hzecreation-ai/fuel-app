@@ -24,15 +24,18 @@ class TrainedGutHelpTest {
         val facts = TrainedGutFacts.from()
         assertEquals(90.0, facts.swimmingTrainedCapGramsPerHour!!, 0.0)
         assertEquals(150.0, facts.swimmingTrainedCapAfterMinutes!!, 0.0)
+        // Ticket 119 : plafond par arrêt de la natation.
+        assertEquals(60.0, facts.swimmingMaxCarbsPerIntakeGrams!!, 0.0)
     }
 
     @Test
-    fun `the help cites the cycling caps, then the open water cap beyond 2 h 30`() {
+    fun `the help cites the cycling caps, then the open water cap beyond 2 h 30 and per stop`() {
         val text = trainedGutHelp(resources, TrainedGutFacts.from()).replace(' ', ' ')
         assertEquals(
             "Coche si tu t'es habitué à prendre beaucoup de glucides à l'effort sans troubles digestifs. À vélo " +
                 "avec capteur de puissance, ta cible peut alors monter jusqu'à 120 g/h à partir de 2 h 30, au lieu " +
-                "de 90 g/h ; en natation en eau libre avec ravitaillement, jusqu'à 90 g/h au-delà de 2 h 30. Désactivé par défaut.",
+                "de 90 g/h ; en natation en eau libre avec ravitaillement, jusqu'à 90 g/h au-delà de 2 h 30, " +
+                "dans la limite de 60 g par arrêt. Désactivé par défaut.",
             text
         )
     }

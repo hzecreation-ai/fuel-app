@@ -29,6 +29,8 @@
     <!-- %1$s = heure de la première prise depuis le départ (« 1 h »). -->
     <string name="method_swimming_first_intake" formatted="true">Avec l\'intervalle par défaut, la première prise tombe à %1$s de nage.</string>
     <string name="method_swimming_water_at_stops">L\'eau et le sel suivent ces mêmes arrêts : en nageant, il n\'y a pas de boisson en continu.</string>
+    <!-- Ticket 119 (T7, texte du PO du 09/12/2026) : %1$s, %2$s = au plus par arrêt (g, mL), règles du sport. -->
+    <string name="method_swimming_per_intake" formatted="true">Chaque arrêt se prend d\'un coup, en faisant du surplace : au plus %1$s g de glucides et %2$s mL à boire par arrêt. Quand la séance compte peu d\'arrêts, la cible est réduite pour respecter cette limite, même avec l\'intestin entraîné.</string>
 
     <!-- %1$s = plafond d'eau du sport (mL/h) ; %2$s = part maximale de la perte estimée (%). -->
     <string name="method_swimming_water" formatted="true">Aux arrêts, la boisson est d\'au plus %1$s mL/h et ne dépasse jamais %2$s %% de ta perte de sueur estimée : en eau libre, tu avales aussi de l\'eau, et boire plus que ce que tu perds expose à l\'hyponatrémie (sodium du sang trop bas ; Hew-Butler et al., 2015). Un léger manque d\'eau vaut mieux qu\'un excès. Le sodium suit la règle de la section « Eau et sodium », appliquée à ce volume.</string>
@@ -63,8 +65,10 @@
     <string name="method_swimming_advice_recovery" formatted="true">Après : %1$s à %2$s g de glucides dans les %3$s min qui suivent.</string>
 
     <!-- Statut des valeurs (084, CA20). %1$s = durée minimale des prises ; %2$s = plafond des glucides (g/h) ;
-         %3$s = intervalle des prises (min). -->
-    <string name="method_swimming_status" formatted="true">Choix de l\'appli : le seuil de %1$s, le plafond de %2$s g/h, la durée à partir de laquelle « intestin entraîné » joue, le rythme de %3$s min, le plafond d\'eau, la table de sueur dans l\'eau, la collation avant et les seuils de l\'eau chaude. Les mesures publiées dans l\'eau sont rares et portent sur peu de nageurs : ces valeurs prudentes restent à faire relire par un diététicien du sport.</string>
+         %3$s = intervalle des prises (min) ; %4$s, %5$s = plafond par arrêt (g, mL ; ticket 119, règle [P]). -->
+    <string name="method_swimming_status" formatted="true">Choix de l\'appli : le seuil de %1$s, le plafond de %2$s g/h, celui de %4$s g et %5$s mL par arrêt, la durée à partir de laquelle « intestin entraîné » joue, le rythme de %3$s min, le plafond d\'eau, la table de sueur dans l\'eau, la collation avant et les seuils de l\'eau chaude. Les mesures publiées dans l\'eau sont rares et portent sur peu de nageurs : ces valeurs prudentes restent à faire relire par un diététicien du sport.</string>
+    <!-- Ticket 119 : même statut, sans plafond par arrêt dans les règles du sport. -->
+    <string name="method_swimming_status_without_intake_cap" formatted="true">Choix de l\'appli : le seuil de %1$s, le plafond de %2$s g/h, la durée à partir de laquelle « intestin entraîné » joue, le rythme de %3$s min, le plafond d\'eau, la table de sueur dans l\'eau, la collation avant et les seuils de l\'eau chaude. Les mesures publiées dans l\'eau sont rares et portent sur peu de nageurs : ces valeurs prudentes restent à faire relire par un diététicien du sport.</string>
 
     <!-- Sources propres à la natation, ajoutées à la liste « Sources » de la page. -->
     <string-array name="method_swimming_sources">

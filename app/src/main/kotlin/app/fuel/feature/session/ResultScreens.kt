@@ -519,12 +519,25 @@ private fun StepList(rows: List<DetailRow>, calculation: SessionCalculation) {
     }
 }
 
-/** « 4 prises, de 1 h à 2 h 30 de nage ; rien dans les 15 dernières minutes. » (ticket 084-g ; jamais à 0 prise : `waterStops` est nul sans arrêt). */
-private fun waterStopsText(resources: Resources, stops: WaterStops): String = resources.getQuantityString(
-    R.plurals.result_stops_text,
-    stops.count,
-    SessionFormat.duration(resources, stops.firstMinutes, wholeHours = true),
-    SessionFormat.duration(resources, stops.lastMinutes, wholeHours = true),
-    stops.noIntakeLastMinutes,
-    stops.count
-)
+/**
+ * « 4 prises, de 1 h à 2 h 30 de nage ; rien dans les 15 dernières minutes. » (ticket 084-g ; jamais à 0 prise :
+ * `waterStops` est nul sans arrêt), suivi de « Au plus 60 g de glucides et 300 mL à boire par arrêt. » quand le sport a
+ * un plafond par prise (ticket 119, T3).
+ */
+private fun waterStopsText(resources: Resources, stops: WaterStops): String {
+    val text = resources.getQuantityString(
+        R.plurals.result_stops_text,
+        stops.count,
+        SessionFormat.duration(resources, stops.firstMinutes, wholeHours = true),
+        SessionFormat.duration(resources, stops.lastMinutes, wholeHours = true),
+        stops.noIntakeLastMinutes,
+        stops.count
+    )
+    val carbs = stops.maxCarbsPerIntakeGrams ?: return text
+    val water = stops.maxWaterPerIntakeMl ?: return text
+    return resources.getString(
+        R.string.result_j_advice,
+        text,
+        resources.getString(R.string.result_stops_cap, SessionFormat.number(carbs), SessionFormat.number(water))
+    )
+}

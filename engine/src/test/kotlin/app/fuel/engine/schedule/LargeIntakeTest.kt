@@ -111,6 +111,9 @@ class LargeIntakeTest {
         assertEquals(1, merged.intakes.size)
         assertEquals(80.0, merged.intakes[0].carbsGrams, 1e-9)
         assertTrue(merged.largeIntake(merged.intakes[0]))
+        // Variante du texte (appli) : glucides au-delà, eau non.
+        assertTrue(merged.largeCarbsIntake(merged.intakes[0]))
+        assertFalse(merged.largeWaterIntake(merged.intakes[0]))
         assertTrue(WarningCode.LARGE_INTAKE in merged.warnings)
         val removed = (scheduler.remove(merged, 1) as EngineResult.Success).value
         assertFalse(WarningCode.LARGE_INTAKE in removed.warnings)
@@ -124,6 +127,8 @@ class LargeIntakeTest {
         val intake = added.intakes.first { it.atMinutes == first }
         assertEquals(500.0, intake.waterMl, 1e-9)
         assertTrue(added.largeIntake(intake))
+        assertTrue(added.largeWaterIntake(intake))
+        assertFalse(added.largeCarbsIntake(intake))
         assertTrue(WarningCode.LARGE_INTAKE in added.warnings)
         // 330 mL pile, 66 g pile : pas au-delà du seuil.
         val limit = FuelItem("limit", carbsGrams = 66.0, waterMl = 330.0)

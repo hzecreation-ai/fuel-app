@@ -73,4 +73,8 @@
     <string name="schedule_hydration_rhythm_choice">%1$d\u00A0min</string>
     <string name="schedule_default_rhythm">Boire toutes les %1$d\u00A0min pour mes prochaines séances</string>
     <string name="schedule_default_rhythm_saved">Rythme par défaut enregistré.</string>
+    <!-- Ticket 119 (textes du PO du 09/12/2026). T5a : repère d'une grosse prise sur sa ligne. -->
+    <string name="schedule_large_intake">Grosse prise d\'un coup</string>
+    <!-- T6 : aucun arrêt à l'intervalle choisi. %1$s : intervalle choisi ; %2$s, %3$s : minutes sans prise au départ et à la fin ; %4$s : intervalle du sport. -->
+    <string name="schedule_no_stops" formatted="true">Aucun arrêt possible toutes les %1$s min sur cette durée (pas de prise avant %2$s min ni dans les %3$s dernières minutes) : choisis %4$s min pour placer tes prises.</string>
 </resources>

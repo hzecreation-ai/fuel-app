@@ -17,6 +17,7 @@ import app.fuel.engine.EngineParameters
 import app.fuel.engine.EngineResult
 import app.fuel.engine.InputError
 import app.fuel.engine.ScheduleParameters
+import app.fuel.engine.WarningCode
 import app.fuel.engine.composition.PlanLine
 import app.fuel.engine.schedule.HydrationRhythm
 import app.fuel.engine.schedule.HydrationTrack
@@ -112,6 +113,24 @@ data class ScheduleUiState(
     /** Rappels prévus (préparés pour le ticket 015) : prises + boisson, contenants à finir, gorgées en option. */
     val reminders: List<PlannedReminder>
         get() = schedule?.let { ReminderPlanner(it.parameters).plan(it, hydration, sipRemindersEnabled) }.orEmpty()
+
+    /**
+     * Ticket 119 (T5b) : `LARGE_INTAKE` vient de modifications à la main (prises déplacées, fusionnées ou ajoutées)
+     * quand l'échéancier recalculé par le moteur à ce même intervalle, sur les mêmes produits, ne l'a pas. Faux sans
+     * cet avertissement.
+     */
+    val largeIntakeByHand: Boolean
+        get() {
+            val current = schedule ?: return false
+            if (WarningCode.LARGE_INTAKE !in current.warnings) return false
+            val generated = IntakeScheduler(current.parameters).schedule(
+                lines = addableLines.map { it.line },
+                durationMinutes = current.durationMinutes,
+                names = current.names,
+                intervalMinutes = current.intervalMinutes
+            )
+            return (generated as? EngineResult.Success)?.value?.warnings?.contains(WarningCode.LARGE_INTAKE) != true
+        }
 
     /** Modifications non enregistrées (confirmation de sortie, BUG-029). */
     val hasUnsavedChanges: Boolean get() = editable && dirty && schedule != null

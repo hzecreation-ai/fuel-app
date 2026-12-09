@@ -121,14 +121,18 @@ enum class MethodText {
 
 /**
  * Arrêts d'une séance d'eau avec prises (ticket 084-g) : [count] arrêts toutes les [intervalMinutes] min, de
- * [firstMinutes] à [lastMinutes] de nage, rien dans les [noIntakeLastMinutes] dernières minutes.
+ * [firstMinutes] à [lastMinutes] de nage, rien dans les [noIntakeLastMinutes] dernières minutes. Ticket 119 : au plus
+ * [maxCarbsPerIntakeGrams] g de glucides et [maxWaterPerIntakeMl] mL par arrêt (règles du sport ; `null` sans plafond par
+ * prise, par exemple une séance relue avec les paramètres du moteur v8).
  */
 data class WaterStops(
     val intervalMinutes: Int,
     val count: Int,
     val firstMinutes: Double,
     val lastMinutes: Double,
-    val noIntakeLastMinutes: Int
+    val noIntakeLastMinutes: Int,
+    val maxCarbsPerIntakeGrams: Double? = null,
+    val maxWaterPerIntakeMl: Double? = null
 )
 
 /** Ce que l'écran « Action du bas » du résultat propose (ticket 065, §3.5). */
@@ -264,7 +268,8 @@ object ResultScreenModel {
     /**
      * Bloc « À l'arrêt, toutes les N min » d'une séance d'eau avec prises (ticket 084-g, maquette 084-a § 3) : arrêts
      * de la fenêtre des glucides de l'échéancier du moteur (`IntakeScheduler.carbSlots`, intervalle du sport), donc
-     * mêmes nombre et bornes que le plan et la carte accompagnateur. `null` hors sport d'eau
+     * mêmes nombre et bornes que le plan et la carte accompagnateur. Ticket 119 : plafond par arrêt lu dans les règles du sport
+     * des paramètres de la séance. `null` hors sport d'eau
      * (`Sport.waterVenues` vide), sans prise pendant, ou sans arrêt.
      */
     fun waterStops(calculation: SessionCalculation): WaterStops? {
@@ -280,7 +285,9 @@ object ResultScreenModel {
             count = slots.size,
             firstMinutes = slots.first(),
             lastMinutes = slots.last(),
-            noIntakeLastMinutes = schedule.noCarbLastMinutes.roundToInt()
+            noIntakeLastMinutes = schedule.noCarbLastMinutes.roundToInt(),
+            maxCarbsPerIntakeGrams = parameters.rulesFor(sport).maxCarbsPerIntakeGrams,
+            maxWaterPerIntakeMl = parameters.rulesFor(sport).maxWaterPerIntakeMl
         )
     }
 

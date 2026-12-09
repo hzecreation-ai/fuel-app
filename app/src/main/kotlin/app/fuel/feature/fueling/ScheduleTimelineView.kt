@@ -696,6 +696,10 @@ private fun IntakeDetail(
                         color = palette.error
                     )
                 }
+                // Ticket 119 (T5a) : repère « grosse prise d'un coup ».
+                schedule.largeIntakeLineText(LocalResources.current, intake)?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = palette.error)
+                }
             }
         }
         if (editable) {
