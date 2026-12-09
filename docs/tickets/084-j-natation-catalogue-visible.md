@@ -160,3 +160,6 @@ Classement : **A** fait dans ce ticket ; **B** décision du porteur, du designer
 - « Eau libre » insécable (`water_venue_open_water`) : ne se coupe plus à 200 %.
 - `profile_trained_gut_help_swimming` : « en natation en eau libre **avec ravitaillement**, jusqu'à … » (relecture PO, `docs/revues/2026-12-09-084j-textes-po.md`) ; tests du texte exact adaptés (`TrainedGutHelpTest`, `TrainedGutQaTest`).
 - Captures `084-j-choix-du-sport-*` et `084-j-historique-*` refaites.
+
+### Décision du porteur sur B4 (09/12/2026)
+Écran « Plan de la séance » : **écran Horaires commun gardé** (avis du designer, `docs/revues/2026-12-09-ecran-plan-triathlon-designer.md` : au triathlon, un seul écran montrera toute la séance par segments ; un écran natation à part ne resservirait pas). Ligne « Conseils avant et après » en bas de l'écran Horaires : reportée (utile aussi au triathlon, 085-d / 085-e).
