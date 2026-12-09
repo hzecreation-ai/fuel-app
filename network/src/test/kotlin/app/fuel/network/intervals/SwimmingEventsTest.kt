@@ -85,6 +85,42 @@ class SwimmingEventsTest {
         }
     }
 
+    // --- Revue + QA du 084-h ---
+
+    @Test
+    fun `a swim without duration nor intensity stays a pool swim to complete`() {
+        val swim = PlannedWorkoutMapper.map(EventDto(id = 2, type = "Swim", icuFtp = 250.0))
+
+        assertEquals(Sport.SWIMMING, swim.sport)
+        assertEquals(WaterVenue.POOL, swim.waterVenue)
+        assertEquals(setOf(MissingField.DURATION, MissingField.INTENSITY), swim.missing)
+        assertNull(swim.level)
+        assertNull(swim.ftpWatts)
+    }
+
+    @Test
+    fun `swim steps in distance at a pace target are kept, without watts`() {
+        val doc = HttpClientFactory.json.parseToJsonElement(
+            """{"steps": [
+                 {"distance": 400, "warmup": true, "pace": {"start": 70, "end": 80, "units": "%pace"}},
+                 {"reps": 4, "steps": [{"distance": 100, "pace": {"value": 95, "units": "%pace"}}]}
+               ]}"""
+        )
+        val swim = PlannedWorkoutMapper.map(
+            EventDto(id = 3, type = "OpenWaterSwim", movingTime = 3_600.0, icuFtp = 250.0, workoutDoc = doc)
+        )
+
+        assertEquals(WaterVenue.OPEN_WATER, swim.waterVenue)
+        assertNull(swim.ftpWatts)
+        assertNull(swim.blocksPowerFraction)
+        val warmup = swim.steps.first() as WorkoutStep.Single
+        assertEquals(400.0, warmup.distanceMeters!!, 0.0)
+        assertEquals(TargetKind.PACE, warmup.target!!.kind)
+        val repeat = swim.steps[1] as WorkoutStep.Repeat
+        assertEquals(4, repeat.reps)
+        assertEquals(TargetKind.PACE, (repeat.steps.single() as WorkoutStep.Single).target!!.kind)
+    }
+
     private fun assertNoPower(workout: PlannedWorkout) {
         assertNull(workout.intensityFactor)
         assertNull(workout.ftpWatts)

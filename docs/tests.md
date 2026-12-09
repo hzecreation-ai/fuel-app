@@ -4650,3 +4650,15 @@ Branche `feature/084-h-natation` (depuis la branche du 084-g, PR #159). Fiche : 
 ### 131.2 Non vérifié / points ouverts
 - Type `Swim` / `OpenWaterSwim` d'un **vrai** événement planifié (`/athlete/{id}/events`) : à constater sur une séance du porteur (vérification de l'API de la fiche) ; les tests reposent sur une fixture construite d'après le schéma OpenAPI.
 - CI ; essai sur le S25 après le 084-j.
+
+### 131.3 Revue + QA (09/12/2026) — verdict vert (fusion juste avant le 084-j)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084h-9 | Tests existants modifiés : lignes natation seulement, cas « type inconnu » toujours couvert (`swim`, `NordicSki`, `null`) ; aucune ligne vélo, course, trail touchée | `git diff` relu | OK |
+| Q-084h-10 | `Swim` sans durée ni intensité ⇒ piscine, `DURATION` + `INTENSITY` à compléter, sans FTP | `network/SwimmingEventsTest` (ajout QA) | OK |
+| Q-084h-11 | Étapes de natation en distance à cible `%pace`, répétitions gardées, sans puissance (`icu_ftp` sans effet) | `network/SwimmingEventsTest` (ajout QA) | OK |
+| Q-084h-12 | Pré-calcul de l'accueil (025) d'un `OpenWaterSwim` : eau libre, sans ravitaillement, eau `null`, sans FTP, météo `NONE`, ni position ni prévision | `session/SwimmingIntervalsFlowTest` (ajout QA) | OK |
+| Q-084h-13 | Tests de l'appli qui prenaient `Swim` pour un type inconnu : `CyclingWithoutFtpLevelQaTest` (cas inconnu par `NordicSki`, ligne `Swim` ajoutée), `IntervalsQaTest` (`NordicSki`) | tests corrigés | OK |
+| Q-084h-14 | Contre-épreuves : sans le lieu appliqué dans `prefilled` et sans le garde FTP du mappeur ⇒ 6 échecs ; annulées (`git diff` vide) | Gradle ciblé | OK |
+| Q-084h-15 | Masquage D6 si fusion seule : « Natation » (icône provisoire) dans l'accueil et la liste, parcours de natation complet, pas de puce dans le filtre de l'historique, page méthode sans natation, BUG-205 visible ; aucun plantage attendu | relecture + suites | Cohérent mais sport incomplet visible : ordre de fusion imposé (pas de garde), voir la fiche |
+| Q-084h-16 | Suite complète relancée (`--rerun` sur les tests) + release | Gradle | **verte** : app 2 468 (189 ignorés), data 204 (1 ignoré), engine 620, network 151 ; release verte |

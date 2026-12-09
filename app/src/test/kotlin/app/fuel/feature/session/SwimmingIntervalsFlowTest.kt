@@ -7,6 +7,8 @@ import app.fuel.data.db.createInMemory
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.SessionRepository
+import app.fuel.domain.SessionCalculator
+import app.fuel.domain.SessionPrecalculator
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
 import app.fuel.engine.WaterVenue
@@ -26,6 +28,8 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -165,6 +169,29 @@ class SwimmingIntervalsFlowTest {
         assertEquals("1", form.durationHoursText)
         assertEquals("30", form.durationMinutesText)
         assertEquals(swim(WaterVenue.OPEN_WATER), vm.state.value.intervals.applied)
+        assertEquals(0, weather.calls)
+        assertEquals(0, location.calls)
+    }
+
+    /** Revue + QA du 084-h : le pré-calcul de l'accueil (025) garde l'eau libre, sans ravitaillement ni météo. */
+    @Test
+    fun `the home pre-calculation of an OpenWaterSwim keeps open water without feed support`() = runBlocking {
+        val profile = profiles.profile.first()
+        val precalculator =
+            SessionPrecalculator(weather, location, clock = clock, dispatcher = Dispatchers.Unconfined)
+        val lake = swim(WaterVenue.OPEN_WATER)
+
+        precalculator.precompute(listOf(lake), profile)
+
+        val result = precalculator.get(lake, profile, SessionCalculator().parameters)
+        assertNotNull(result)
+        val request = result!!.calculation.request
+        assertEquals(waterSport, request.sport)
+        assertEquals(WaterVenue.OPEN_WATER, request.waterVenue)
+        assertFalse(request.feedSupport)
+        assertNull(request.waterTemperatureCelsius)
+        assertNull(request.ftpWatts)
+        assertEquals(WeatherSource.NONE, result.form.weatherSource)
         assertEquals(0, weather.calls)
         assertEquals(0, location.calls)
     }
