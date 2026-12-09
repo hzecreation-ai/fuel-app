@@ -28,7 +28,7 @@ class SwimmingVisibleTextsTest {
     @Test
     fun `sport with venue - water variant shown, land sports unchanged`() {
         assertEquals("Natation · Piscine", sportWithVenue(resources, waterSport, WaterVenue.POOL))
-        assertEquals("Natation · Eau libre", sportWithVenue(resources, waterSport, WaterVenue.OPEN_WATER))
+        assertEquals("Natation · Eau${nbsp}libre", sportWithVenue(resources, waterSport, WaterVenue.OPEN_WATER))
         assertEquals("Natation", sportWithVenue(resources, waterSport, null))
         Sport.entries.filter { it.waterVenues.isEmpty() }.forEach { sport ->
             val alone = sportWithVenue(resources, sport, null)

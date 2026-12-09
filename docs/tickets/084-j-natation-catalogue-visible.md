@@ -3,7 +3,7 @@
 - **Statut** : en revue (09/12/2026, branche `feature/084-j-natation-visible`)
 - **Taille** : S
 - **Agent** : developpeur, puis revue + QA, puis recette PO
-- **Dépendances** : 084-a à 084-i
+- **Dépendances** : 084-a à 084-i ; **119** (moteur v9, plafond par prise : décision du porteur du 09/12/2026, le 084-j et le 084-h attendent, non fusionnés)
 - **Parent** : [084](084-regles-metier-par-sport-natation.md) — CA2 ; décision D6
 
 ## Objectif
@@ -146,3 +146,17 @@ Classement : **A** fait dans ce ticket ; **B** décision du porteur, du designer
 
 ### Résultats Gradle (09/12/2026, `--rerun-tasks`)
 `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug` : **BUILD SUCCESSFUL** — app 2 507 tests (194 ignorés), data 204 (1 ignoré), engine 627, network 153, 0 échec. `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent --rerun-tasks` : vert. Après l'ajout de `SwimmingStopLoadTableTest` : spotless, lint, golden, `SwimmingVisible*`, `SportUiTest`, `SwimmingFormScreenTest` verts.
+
+## Décisions du porteur (09/12/2026)
+- **Grosses prises (B1, point 15)** : « v9 d'abord ». La natation reste cachée tant que le ticket 119 (moteur v9, plafond par prise) n'est pas fait ; le 084-j et le 084-h attendent, **non fusionnés**. Le 084-j dépend du 119.
+- **Coche sur la tuile choisie** : retirée, conforme à la maquette 084-a § 1 (seule la couleur indique le choix). Fait (`ChoiceGroupLayout.Tiles`).
+- **Intervalle 20 à 45 min (B7, point 16)** : gardé.
+- **Écran « Plan de la séance » (B4, point 11)** : en attente de l'avis du designer, en lien avec le triathlon.
+- **B2 (point 26) et B3 (point 12)** : réglés par l'architecte (`docs/revues/2026-12-09-084j-architecte.md`). B2 : `shownAssumptions` gardé, forme définitive (phrase ajoutée dans `docs/architecture.md` § 4). B3 : constantes de `HomeAdviceModel` gardées, test d'accord avec les chaînes `result_advice_carb_meal_moment` et `result_advice_water_glass_moment` ajouté (`home/HomeAdviceMomentsTest`).
+- **B5, B6 (points 8 et 10)** : comportement actuel gardé.
+
+### Corrections après revue + QA et décisions (développeur, 09/12/2026)
+- Coche des tuiles retirée ; test adapté : `onboarding/OnboardingJScreenTest` (« the chosen one is selected without a check » : la coche n'existe plus sur la tuile choisie, décision du porteur).
+- « Eau libre » insécable (`water_venue_open_water`) : ne se coupe plus à 200 %.
+- `profile_trained_gut_help_swimming` : « en natation en eau libre **avec ravitaillement**, jusqu'à … » (relecture PO, `docs/revues/2026-12-09-084j-textes-po.md`) ; tests du texte exact adaptés (`TrainedGutHelpTest`, `TrainedGutQaTest`).
+- Captures `084-j-choix-du-sport-*` et `084-j-historique-*` refaites.

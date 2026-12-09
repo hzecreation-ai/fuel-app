@@ -92,7 +92,7 @@ class TrainedGutQaTest {
         assertEquals(
             "Coche si tu t'es habitué à prendre beaucoup de glucides à l'effort sans troubles digestifs. " +
                 "À vélo avec capteur de puissance, ta cible peut alors monter jusqu'à 120 g/h à partir de " +
-                "2 h 30, au lieu de 90 g/h ; en natation en eau libre, jusqu'à 90 g/h " +
+                "2 h 30, au lieu de 90 g/h ; en natation en eau libre avec ravitaillement, jusqu'à 90 g/h " +
                 "au-delà de 2 h 30. Désactivé par défaut.",
             help
         )

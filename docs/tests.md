@@ -4785,3 +4785,12 @@ Tableau de `SwimmingStopLoadTableTest` (moteur v8 ; « Cible / arrêt » = total
 | 94 min | Seuil | 22 °C | 40 min | 64,8 g | 376 mL | 0 | — | 0,0 g · 0 mL | oui |
 
 Lecture : avec un seul arrêt (1 h 31 à 1 h 44), tout le total part d'un coup : 54 à 90 g de glucides selon le niveau (Seuil 61 à 77 g, Course 69 à 90 g) et 364 à 520 mL d'eau (22 / 30 °C) ; le plan sur favoris peut monter à 95 g et 500 mL. À 2 h 10 : ~51 à 65 g par arrêt (cible), jusqu'à 80 g dans le plan (répartition des solides unité par unité). Le cas « ~630 mL en une prise » du PO n'est pas atteint à 30 °C (520 mL au plus à 1 h 44) ; il demanderait une eau plus chaude ou une durée plus longue sur un seul arrêt. Non vérifié : CI, S25.
+
+### 133.4 Corrections après revue + QA et décisions du porteur (09/12/2026, développeur)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084j-30 | Tuile choisie sans coche (décision du porteur) ; aucune coche sur l'onboarding, choix sélectionné | `onboarding/OnboardingJScreenTest` (adapté), captures `084-j-choix-du-sport-*` | OK |
+| Q-084j-31 | « Eau libre » insécable : plus de coupure à 200 % ; « Natation · Eau libre » avec insécable | `SwimmingVisibleTextsTest`, capture `084-j-historique-clair-200` | OK |
+| Q-084j-32 | Aide « intestin entraîné » : « en eau libre avec ravitaillement » (relecture PO) | `TrainedGutHelpTest`, `TrainedGutQaTest` | OK |
+| Q-084j-33 | B3 (architecte) : heures de `HomeAdviceModel` = moments des chaînes `result_advice_carb_meal_moment` et `result_advice_water_glass_moment` | `home/HomeAdviceMomentsTest` (nouveau) | OK |
+| Q-084j-34 | Suite complète + release | Gradle | **verte** : app 2 509 (194 ignorés), 0 échec ; data, engine, network à jour (non modifiés, verts) ; spotless, lint, `assembleDebug`, `assembleRelease`, `checkReleaseApiKeyEntryAbsent` verts |

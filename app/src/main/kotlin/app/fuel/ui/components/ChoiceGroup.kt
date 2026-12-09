@@ -73,8 +73,9 @@ enum class ChoiceGroupLayout {
 
     /**
      * Tuiles à icône de même largeur, en rangées pleines (ticket 084-j, maquette 084-a § 1 : 4 sports sur une rangée,
-     * 2 rangées de 2 à 200 %) : le libellé passe à la ligne entre deux mots, la coche de l'option choisie se met à
-     * côté de l'icône ([ChoiceGroupModel.tileColumns]).
+     * 2 rangées de 2 à 200 %) : le libellé passe à la ligne entre deux mots
+     * ([ChoiceGroupModel.tileColumns]). Le choix n'est marqué que par la couleur, sans coche (décision du porteur,
+     * 09/12/2026).
      */
     Tiles
 }
@@ -87,7 +88,7 @@ object ChoiceGroupDefaults {
 
 /**
  * Choix unique en groupe connecté (ticket 060, ADR 009 J3) : remplace boutons radio et puces de filtre. L'option
- * choisie est marquée par la couleur **et** une coche ; sémantique identique aux boutons radio (`selectableGroup`,
+ * choisie est marquée par la couleur **et** une coche (couleur seule en [ChoiceGroupLayout.Tiles]) ; sémantique identique aux boutons radio (`selectableGroup`,
  * chaque option `selectable` de rôle `RadioButton`), donc `assertIsSelected` marche sur le libellé de l'option.
  *
  * Hauteur 48 dp (56 avec icône) ; coins extérieurs du groupe à 24 dp, intérieurs à 8, option choisie en pilule.
@@ -240,7 +241,7 @@ private fun <T> ChoiceItem(
     modifier: Modifier = Modifier,
     // Rangée qui défile : largeur non bornée, le libellé tient sur une ligne, pas besoin de le centrer.
     centerText: Boolean = true,
-    // Tuile ([ChoiceGroupLayout.Tiles]) : marge horizontale réduite, coche à côté de l'icône, libellé sur 2 lignes.
+    // Tuile ([ChoiceGroupLayout.Tiles]) : marge horizontale réduite, pas de coche, libellé sur 2 lignes.
     tile: Boolean = false
 ) {
     val palette = LocalFuelPalette.current
@@ -286,7 +287,6 @@ private fun <T> ChoiceItem(
                     tint = content,
                     modifier = Modifier.size(FuelDimens.icon)
                 )
-                if (tile && selected) check()
             }
         }
         Row(
