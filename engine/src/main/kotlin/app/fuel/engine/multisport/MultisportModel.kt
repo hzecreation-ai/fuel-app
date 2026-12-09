@@ -4,7 +4,6 @@ import app.fuel.engine.ENGINE_VERSION
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.ScheduleParameters
 import app.fuel.engine.Sport
-import app.fuel.engine.WaterVenue
 import app.fuel.engine.composition.CompositionTargets
 import app.fuel.engine.recovery.RecoveryAdvice
 import app.fuel.engine.session.SessionAdvice
@@ -29,8 +28,9 @@ enum class MultisportLeg(val position: Int, val sport: Sport?) {
  * est une [SessionInput] **inchangée** (ADR 013 § 2), avec la durée du segment ; l'adaptateur de l'appli
  * (`MultisportRequest` → `MultisportInput`) y recopie les conditions communes (air, poids, sudation, intestin entraîné).
  *
- * Contrat (vérifié à la construction, erreur de programmation sinon) : sports dans l'ordre (natation, vélo, course) ;
- * natation en eau libre sans ravitaillement (décision du porteur du 09/12/2026 : l'adaptateur impose
+ * Contrat (vérifié par [MultisportEngine.calculate], `InputError.MULTISPORT_INCONSISTENT` sinon) : sports dans l'ordre
+ * (natation, vélo, course) ; natation en eau libre sans ravitaillement (décision du porteur du 09/12/2026 :
+ * l'adaptateur impose
  * `WaterConditions(OPEN_WATER)` et `feedSupport = false`). Les durées des transitions sont des saisies : une durée
  * négative ou non finie est refusée par le moteur (`DURATION_NOT_POSITIVE`), 0 est accepté.
  *
@@ -42,20 +42,7 @@ data class MultisportInput(
     val bike: SessionInput,
     val t2Minutes: Double,
     val run: SessionInput
-) {
-    init {
-        // Sports des segments : ceux de [MultisportLeg], seule définition de l'ordre du triathlon.
-        require(
-            swim.sport == MultisportLeg.SWIM.sport && bike.sport == MultisportLeg.BIKE.sport &&
-                run.sport == MultisportLeg.RUN.sport
-        ) {
-            "triathlon segments must be swimming, cycling, running"
-        }
-        require(swim.water?.venue == WaterVenue.OPEN_WATER && !swim.feedSupport) {
-            "triathlon swim must be open water without feed support"
-        }
-    }
-}
+)
 
 /** Règle du triathlon qui a changé la cible de glucides d'un segment, dans l'ordre d'application. */
 enum class CarbAdjustment {
@@ -88,9 +75,22 @@ enum class CarbAdjustment {
  * Un segment sportif du triathlon.
  *
  * @property result résultat du segment : celui de `SessionEngine` (durée du segment, règles du sport), cibles de glucides
- * **après** les règles du triathlon (format court, rattrapage, plafond total) ; étapes `SOFT_CAP` (plafond effectif du
- * segment), `TARGET_PER_HOUR` et `TOTAL` mises à jour. Natation : aucune prise, ni conseil, ni avertissement
- * « accompagnateur », ni détail de la sueur de la nage (étapes, avertissements et hypothèses de l'eau retirés).
+ * **après** les règles du triathlon (format court, rattrapage, plafond de la course, plafond total) ; étapes `SOFT_CAP`
+ * (plafond effectif du segment), `TARGET_PER_HOUR` et `TOTAL` mises à jour ; les autres étapes (dont la cible brute de la
+ * méthode) restent celles du segment seul. Natation : aucune prise, ni conseil, ni avertissement « accompagnateur », ni
+ * détail de la sueur de la nage (étapes, avertissements et hypothèses de l'eau retirés).
+ *
+ * **Contrat des glucides du segment (BUG-211)**, cohérent avec la cible finale comme pour une séance simple :
+ * - `rawTargetGramsPerHour` = besoin du segment **avant tout plafond** : cible brute du segment seul (méthode du sport,
+ *   avant le plafond du sport) et, pour le vélo, la part horaire de **tout** le déficit de la natation (ce que le
+ *   triathlon demande au vélo avant que les plafonds ne le limitent ; le détail est dans [MultisportResult.catchUp]) ;
+ * - `capped` = un plafond (du sport, de la course du triathlon, du format court, ou le plafond total) a réduit la cible :
+ *   cible > 0 et cible < `rawTargetGramsPerHour` ; faux quand une règle met la cible à 0 (`SHORT_FORMAT_NO_CARBS`,
+ *   `SHORT_SEGMENT_NO_CARBS` : ce n'est pas un plafond) ou quand seul le plancher du format court a joué ;
+ * - avertissements des glucides : `CAPPED_AT_SOFT_CAP` présent si et seulement si `capped` (gardé à sa place s'il y
+ *   était, ajouté à la fin sinon) ; `SHORT_SESSION_NO_INTAKE` (« la méthode donne 0 g/h ») retiré si la cible finale
+ *   est positive ; les autres avertissements du segment seul sont gardés. Les règles du triathlon appliquées sont dans
+ *   [adjustments].
  * @property schedule réglages effectifs de l'échéancier du segment : `scheduleFor(sport)` dont seules les fenêtres sans
  * glucides changent (vélo : `multisport.bikeNoCarbFirstMinutes` / `bikeNoCarbLastMinutes`). L'écran Horaires, la séance
  * en cours et les rappels d'un triathlon lisent ces réglages, jamais `scheduleFor(session.sport)`.

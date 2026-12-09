@@ -7,6 +7,8 @@ import app.fuel.engine.InputError
 import app.fuel.engine.ScheduleParameters
 import app.fuel.engine.Sport
 import app.fuel.engine.StepId
+import app.fuel.engine.WarningCode
+import app.fuel.engine.WaterVenue
 import app.fuel.engine.session.SessionAdvice
 import app.fuel.engine.session.SessionEngine
 import app.fuel.engine.session.SessionResult
@@ -40,37 +42,53 @@ class MultisportEngine(val parameters: EngineParameters = EngineParameters.DEFAU
     private val rules = parameters.multisport
 
     /**
-     * Calcul d'un triathlon. Erreurs, sans doublon, dans l'ordre des segments : natation, T1, vélo, T2, course (celles de
-     * chaque segment comme pour une séance simple ; transition négative ou non finie : `DURATION_NOT_POSITIVE`).
+     * Calcul d'un triathlon. Triathlon incohérent (contrat de [MultisportInput] : sports, natation en eau libre sans
+     * ravitaillement) : `MULTISPORT_INCONSISTENT` seul. Sinon, erreurs, sans doublon, dans l'ordre des segments :
+     * natation, T1, vélo, T2, course (celles de chaque segment comme pour une séance simple ; transition négative ou non
+     * finie : `DURATION_NOT_POSITIVE`). Enfin, règles des sports qui ne se prêtent pas au triathlon (natation avec prises
+     * pendant, vélo ou course sans prises pendant) : `MULTISPORT_INCONSISTENT`. Jamais d'exception.
      */
     fun calculate(input: MultisportInput): EngineResult<MultisportResult> {
+        if (!consistent(input)) return EngineResult.Invalid(listOf(InputError.MULTISPORT_INCONSISTENT))
         val swim = session.calculate(input.swim)
         val bike = session.calculate(input.bike)
         val run = session.calculate(input.run)
         val errors = errorsOf(swim) + transitionErrors(input.t1Minutes) + errorsOf(bike) +
             transitionErrors(input.t2Minutes) + errorsOf(run)
         if (errors.isNotEmpty()) return EngineResult.Invalid(errors.distinct())
-        return EngineResult.Success(aggregate(input, successOf(swim), successOf(bike), successOf(run)))
+        return aggregate(input, successOf(swim), successOf(bike), successOf(run))
+            ?.let { EngineResult.Success(it) }
+            ?: EngineResult.Invalid(listOf(InputError.MULTISPORT_INCONSISTENT))
     }
 
+    /** Sports des segments ([MultisportLeg]) ; natation en eau libre sans ravitaillement (décision du porteur). */
+    private fun consistent(input: MultisportInput): Boolean =
+        input.swim.sport == MultisportLeg.SWIM.sport && input.bike.sport == MultisportLeg.BIKE.sport &&
+            input.run.sport == MultisportLeg.RUN.sport && input.swim.water?.venue == WaterVenue.OPEN_WATER &&
+            !input.swim.feedSupport
+
+    /**
+     * Agrégation des trois segments ; `null` si les règles des sports ne s'y prêtent pas : natation sans besoin théorique
+     * (prises pendant permises), vélo ou course sans étape `SOFT_CAP` (prises pendant refusées).
+     */
     private fun aggregate(
         input: MultisportInput,
         swim: SessionResult,
         bike: SessionResult,
         run: SessionResult
-    ): MultisportResult {
+    ): MultisportResult? {
         val totalMinutes = swim.durationMinutes + input.t1Minutes + bike.durationMinutes + input.t2Minutes +
             run.durationMinutes
         val shortFormat = totalMinutes <= rules.shortFormatMaxTotalMinutes
-        val bikePlan = plan(bike, totalMinutes, shortFormat)
         val runCap = if (input.run.athlete.trainedGut) {
             rules.trainedGutRunCarbCapGramsPerHour
         } else {
             rules.runCarbCapGramsPerHour
         }
-        val runPlan = plan(run, totalMinutes, shortFormat, legCap = runCap)
-        // Natation du triathlon : toujours sans prise (contrat de `MultisportInput`), donc un besoin théorique.
-        val deficit = swim.theoreticalCarbs!!.totalGrams
+        val bikePlan = plan(bike, totalMinutes, shortFormat) ?: return null
+        val runPlan = plan(run, totalMinutes, shortFormat, legCap = runCap) ?: return null
+        // Natation du triathlon : sans prise avec les règles livrées, donc un besoin théorique.
+        val deficit = swim.theoreticalCarbs?.totalGrams ?: return null
         val split = split(totalMinutes, shortFormat, input.bike.athlete.trainedGut, deficit, bikePlan, runPlan)
 
         val bikeAdjustments = bikePlan.adjustments + listOfNotNull(
@@ -87,14 +105,20 @@ class MultisportEngine(val parameters: EngineParameters = EngineParameters.DEFAU
         )
         val bikeSegment = MultisportSegmentResult(
             MultisportLeg.BIKE,
-            withCarbs(bike, split.bikeRate, bikePlan.softCap),
+            // Besoin du vélo avant tout plafond : le sien et tout le déficit de la natation réparti sur le vélo.
+            withCarbs(
+                bike,
+                split.bikeRate,
+                bikePlan.softCap,
+                bike.carbs.values.rawTargetGramsPerHour + deficit / bikePlan.hours
+            ),
             bikeSchedule(),
             bike.carbs.values.targetGramsPerHour,
             bikeAdjustments
         )
         val runSegment = MultisportSegmentResult(
             MultisportLeg.RUN,
-            withCarbs(run, split.runRate, runPlan.softCap),
+            withCarbs(run, split.runRate, runPlan.softCap, run.carbs.values.rawTargetGramsPerHour),
             parameters.scheduleFor(Sport.RUNNING),
             run.carbs.values.targetGramsPerHour,
             runAdjustments
@@ -138,10 +162,11 @@ class MultisportEngine(val parameters: EngineParameters = EngineParameters.DEFAU
         totalMinutes: Double,
         shortFormat: Boolean,
         legCap: Double = Double.POSITIVE_INFINITY
-    ): SegmentPlan {
+    ): SegmentPlan? {
         val base = result.carbs.values.targetGramsPerHour
-        // Vélo et course ont toujours leurs prises permises, donc l'étape « Plafond » (plafond retenu du segment).
-        val cap = minOf(result.carbs.steps.first { it.id == StepId.SOFT_CAP }.value, legCap)
+        // Étape « Plafond » (plafond retenu du segment) : présente si les prises pendant sont permises ; sinon `null`.
+        val sportCap = result.carbs.steps.firstOrNull { it.id == StepId.SOFT_CAP }?.value ?: return null
+        val cap = minOf(sportCap, legCap)
         val hours = result.durationMinutes / MINUTES_PER_HOUR
         if (!shortFormat) {
             // Cible de `SessionEngine` déjà sous le plafond du sport : seul [legCap] peut lier ici.
@@ -206,16 +231,19 @@ class MultisportEngine(val parameters: EngineParameters = EngineParameters.DEFAU
     }
 
     /**
-     * Résultat d'un segment avec la cible de glucides [rate] retenue par le triathlon et le plafond effectif [softCap] :
-     * valeurs et étapes `SOFT_CAP`, `TARGET_PER_HOUR`, `TOTAL` mises à jour (le reste du calcul du segment est gardé).
-     * Inchangé si la cible et le plafond ne bougent pas.
+     * Résultat d'un segment avec la cible de glucides [rate] retenue par le triathlon, le plafond effectif [softCap] et
+     * le besoin avant tout plafond [rawTarget] (contrat de `MultisportSegmentResult.result`, BUG-211) :
+     * - valeurs : cible, total, `rawTargetGramsPerHour` = [rawTarget], `capped` = 0 < [rate] < [rawTarget] (à
+     *   [EPSILON] près : un plafond a réduit la cible ; une cible mise à 0 par une règle n'est pas « plafonnée ») ;
+     * - étapes `SOFT_CAP`, `TARGET_PER_HOUR`, `TOTAL` mises à jour, les autres gardées ;
+     * - avertissements : `CAPPED_AT_SOFT_CAP` si et seulement si `capped` (gardé à sa place, sinon ajouté à la fin) ;
+     *   `SHORT_SESSION_NO_INTAKE` retiré si la cible est positive ; les autres gardés.
+     * Un segment que le triathlon ne change pas ressort identique à la séance simple.
      */
-    private fun withCarbs(result: SessionResult, rate: Double, softCap: Double): SessionResult {
+    private fun withCarbs(result: SessionResult, rate: Double, softCap: Double, rawTarget: Double): SessionResult {
         val carbs = result.carbs
-        val unchanged = rate == carbs.values.targetGramsPerHour &&
-            softCap == carbs.steps.first { it.id == StepId.SOFT_CAP }.value
-        if (unchanged) return result
         val total = rate * result.durationMinutes / MINUTES_PER_HOUR
+        val capped = rate > 0.0 && rate < rawTarget - EPSILON
         val steps = carbs.steps.map { step ->
             when (step.id) {
                 StepId.SOFT_CAP -> step.copy(value = softCap)
@@ -224,9 +252,25 @@ class MultisportEngine(val parameters: EngineParameters = EngineParameters.DEFAU
                 else -> step
             }
         }
-        return result.copy(
-            carbs = carbs.copy(values = carbs.values.copy(targetGramsPerHour = rate, totalGrams = total), steps = steps)
+        val kept = carbs.warnings.filter { warning ->
+            when (warning) {
+                WarningCode.CAPPED_AT_SOFT_CAP -> capped
+                WarningCode.SHORT_SESSION_NO_INTAKE -> rate == 0.0
+                else -> true
+            }
+        }
+        val warnings = if (capped && WarningCode.CAPPED_AT_SOFT_CAP !in kept) {
+            kept + WarningCode.CAPPED_AT_SOFT_CAP
+        } else {
+            kept
+        }
+        val values = carbs.values.copy(
+            targetGramsPerHour = rate,
+            totalGrams = total,
+            rawTargetGramsPerHour = rawTarget,
+            capped = capped
         )
+        return result.copy(carbs = carbs.copy(values = values, steps = steps, warnings = warnings))
     }
 
     /**

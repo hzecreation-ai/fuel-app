@@ -101,6 +101,17 @@ class GoldenMultisportCorpusV10Test {
                     val runCap = if (line.case.request.conditions.trainedGut) 90.0 else 60.0
                     run.carbs("targetGramsPerHour") > runCap + EPS
                 },
+                // BUG-211 : « plafonné » et son avertissement suivent la cible finale du segment.
+                "$id : capped incohérent".takeIf {
+                    listOf(bike, run).any { s ->
+                        val values = s.getValue("carbs").jsonObject
+                        val target = values.getValue("targetGramsPerHour").jsonPrimitive.double
+                        val raw = values.getValue("rawTargetGramsPerHour").jsonPrimitive.double
+                        val capped = values.getValue("capped").jsonPrimitive.boolean
+                        val expected = target > 0.0 && target < raw - EPS
+                        capped != expected || ("CAPPED_AT_SOFT_CAP" in values.codes("warnings")) != capped
+                    }
+                },
                 "$id : format court hors 30–60".takeIf {
                     short && listOf(bike, run).any { s ->
                         val t = s.carbs("targetGramsPerHour")

@@ -34,7 +34,6 @@ import app.fuel.engine.session.WaterConditions
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -291,17 +290,27 @@ class MultisportEngineTest {
         assertTrue(MultisportEngine().calculate(bikeOnly) is EngineResult.Invalid)
     }
 
+    /** Contrat de l'entrée vérifié par le moteur : erreur propre, jamais d'exception (remarque 8 de la QA, BUG-211). */
     @Test
-    fun `the input contract imposes the sports and an open water swim without feed support`() {
+    fun `an inconsistent triathlon input gives a clean error`() {
         val ok = triathlon(40.0, 5.0, 175.0, 3.0, 125.0)
-        assertThrows(IllegalArgumentException::class.java) { ok.copy(swim = ok.run) }
-        assertThrows(IllegalArgumentException::class.java) { ok.copy(bike = ok.run) }
-        assertThrows(IllegalArgumentException::class.java) { ok.copy(run = ok.bike) }
-        assertThrows(IllegalArgumentException::class.java) { ok.copy(swim = ok.swim.copy(feedSupport = true)) }
-        assertThrows(IllegalArgumentException::class.java) {
-            ok.copy(swim = ok.swim.copy(water = WaterConditions(WaterVenue.POOL)))
+        val inconsistent = listOf(
+            ok.copy(swim = ok.run),
+            ok.copy(bike = ok.run),
+            ok.copy(run = ok.bike),
+            ok.copy(swim = ok.swim.copy(feedSupport = true)),
+            ok.copy(swim = ok.swim.copy(water = WaterConditions(WaterVenue.POOL))),
+            ok.copy(swim = ok.swim.copy(water = null)),
+            // Incohérent et invalide à la fois : l'incohérence seule est rendue.
+            ok.copy(swim = ok.run, t1Minutes = -1.0)
+        )
+        for (input in inconsistent) {
+            assertEquals(
+                EngineResult.Invalid(listOf(InputError.MULTISPORT_INCONSISTENT)),
+                MultisportEngine().calculate(input),
+                input.toString()
+            )
         }
-        assertThrows(IllegalArgumentException::class.java) { ok.copy(swim = ok.swim.copy(water = null)) }
     }
 
     // --- Fenêtres sans glucides ------------------------------------------------------------------------------------

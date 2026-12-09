@@ -241,6 +241,7 @@ fun InputError.textRes(): Int = when (this) {
     InputError.TOO_MANY_INTAKES -> R.string.engine_error_too_many_intakes
     InputError.ITEM_ID_CONFLICT -> R.string.engine_error_item_id_conflict
     InputError.HYDRATION_RHYTHM_OUT_OF_RANGE -> R.string.engine_error_hydration_rhythm_out_of_range
+    InputError.MULTISPORT_INCONSISTENT -> R.string.engine_error_multisport_inconsistent
 }
 
 // Conseils avant / après et avertissements de la séance (natation, ticket 084-c), affichés au résultat (084-f).
