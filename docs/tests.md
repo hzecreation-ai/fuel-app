@@ -4794,3 +4794,26 @@ Lecture : avec un seul arrêt (1 h 31 à 1 h 44), tout le total part d'un coup :
 | Q-084j-32 | Aide « intestin entraîné » : « en eau libre avec ravitaillement » (relecture PO) | `TrainedGutHelpTest`, `TrainedGutQaTest` | OK |
 | Q-084j-33 | B3 (architecte) : heures de `HomeAdviceModel` = moments des chaînes `result_advice_carb_meal_moment` et `result_advice_water_glass_moment` | `home/HomeAdviceMomentsTest` (nouveau) | OK |
 | Q-084j-34 | Suite complète + release | Gradle | **verte** : app 2 509 (194 ignorés), 0 échec ; data, engine, network à jour (non modifiés, verts) ; spotless, lint, `assembleDebug`, `assembleRelease`, `checkReleaseApiKeyEntryAbsent` verts |
+
+## 134. Moteur v9 : plafond par prise en natation (ticket 119) — réalisation
+### 134.1 Plan et résultats (09/12/2026, développeur)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-119-01 | CA1 : champs `SportRules` / `ScheduleParameters`, `init`, JSON à terre identique à la v8, seuils 66 / 330 | `SportRulesIntakeCapTest`, `EngineParametersSerializationTest`, `SportRulesTest` | OK |
+| Q-119-02 | CA2 : 1 h 35 Course 22 °C ⇒ 60 g / 300 mL ; 1 h 44 Course 30 °C ; 1 h 31 Tempo (glucides inchangés, eau 300) | `SessionEngineIntakeCapTest` | OK |
+| Q-119-03 | CA3 : 2 h 10 Course 30 °C ⇒ 120 g / 600 mL ; 2 h 10 Seuil 22 °C inchangé ; 1 h 45 = 2 arrêts ; 3 h intestin entraîné ≤ 240 g | `SessionEngineIntakeCapTest` | OK |
+| Q-119-04 | CA4 : ≥ 1 arrêt de 91 à 2 880 min ; 0 arrêt (paramètres de test) ⇒ cibles 0, sans exception | `SessionEngineIntakeCapTest` | OK |
+| Q-119-05 | CA5 : `LARGE_INTAKE` à 35, 40, 45 min ; aucun à 20, 30 ; sans intestin entraîné à 45 : aucun ; fusion par `move`, `remove` ; eau ajoutée ; 66 / 330 pile ; seuils nuls | `LargeIntakeTest` | OK |
+| Q-119-06 | CA6 : plan proposé sous 66 g / 330 mL à 30 min | `SwimmingStopLoadTableTest` (avant / après) | **Écart** : 2 h 10 Seuil et Course 22 °C, prise de 80 g — BUG-209 (signalé à l'architecte) ; autres lignes OK |
+| Q-119-07 | CA7 : 1 h 31 et 1 h 34 Seuil à 40 min ⇒ texte T6 à l'écran, carte accompagnateur sans plantage ; à terre, texte générique | `IntakeCapScheduleTest` | OK |
+| Q-119-08 | CA8 : écarts v8 → v9 seulement en natation avec ravitaillement et prises (186 cas) | `GoldenCorpusV9Test` | OK |
+| Q-119-09 | CA9 : séance enregistrée avec `parameters-v8.json` relue sans plafond ni `LARGE_INTAKE` | `IntakeCapResultTest` | OK |
+| Q-119-10 | CA10 : version 9 ; corpus v7 et v8 inchangés et verts ; corpus v9 | `EngineVersionTest`, `GoldenCorpusTest`, `GoldenCorpusV8Test`, `GoldenCorpusV9Test` | OK |
+| Q-119-11 | CA11 : T1 à T7, aide « intestin entraîné » (%7), libellés T4 | `IntakeCapResultTest`, `IntakeCapScheduleTest`, `MethodSwimmingTest`, `TrainedGutHelpTest`, `TrainedGutQaTest`, `EngineStringsTest` | OK |
+| Q-119-12 | Captures `119-*` (clair, sombre, 200 %), relues | `IntakeCapCaptureTest` | OK (relues : résultat, détail, Horaires 45 min vue Liste, Horaires 40 min, méthode) |
+| Q-119-13 | Suite complète + release | Gradle | **verte** : app 2 536 (199 ignorés), data 204 (1), engine 649, network 153, 0 échec ; spotless, lint, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` |
+
+### 134.2 Non vérifié / points ouverts
+- CA6 : BUG-209 (composition ; décision de l'architecte ; le corpus v9 fige le comportement actuel).
+- CA12 : relecture PO des textes à l'écran, dont l'espace insécable avant « : » (différente des chaînes existantes).
+- Contre-épreuves 1, 2, 4 non rejouées à la main ; CI non lancée.

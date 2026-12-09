@@ -1,5 +1,7 @@
 # ADR 014 — Séance multisport à segments
 
+> **Note du 09/12/2026 (ticket 119, développeur, texte de la fiche)** : La version du moteur du multisport est la version **suivante** au moment de sa réalisation : 10 si le ticket 119 (v9, plafond par prise en natation) passe avant.
+
 > **À revoir au regard de l'ADR 013 (acceptée le 08/12/2026) et du découpage de la natation (084-a à 084-j), avant validation — note de l'architecte du 08/12/2026, sans réécriture :**
 > 1. **Moteur** : `MultisportCalculator` (`:app/domain`) qui appelle `SessionCalculator` est remplacé par un calcul **dans `:engine`** qui appelle `SessionEngine` une fois par segment (ADR 013 § 2) ; le segment natation reçoit ses règles de `rulesFor(SWIMMING)` (aucune prise sans ravitaillement), ses conditions d'eau (`SessionInput.water`) et `feedSupport`.
 > 2. **Version** : **`ENGINE_VERSION` 8 → 9** (8 = règles de la natation, ticket 084-c), et non 7 → 8.
