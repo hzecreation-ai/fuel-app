@@ -8,8 +8,10 @@ import app.fuel.data.db.entity.ScheduledIntakeEntity
 import app.fuel.data.db.entity.SessionDetails
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.db.entity.SessionItemEntity
+import app.fuel.data.db.entity.SessionSegmentEntity
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.ProductSnapshot
+import app.fuel.data.model.SessionFormat
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.SessionUpdateResult
 import app.fuel.data.model.UserProfile
@@ -21,8 +23,16 @@ import kotlinx.coroutines.flow.Flow
  *
  * [productId] est `null` pour un élément sans produit en bibliothèque (gel maison calculé par l'outil, ticket 013 ;
  * élément repris d'une séance dont le produit a été purgé) : seul l'instantané [snapshot] le décrit.
+ *
+ * [segmentPosition] : segment où le produit est emporté dans une séance multisport (ticket 085-b, ADR 014) ; `null`
+ * pour une séance simple.
  */
-data class PlannedItem(val productId: Long?, val snapshot: ProductSnapshot, val quantity: Double) {
+data class PlannedItem(
+    val productId: Long?,
+    val snapshot: ProductSnapshot,
+    val quantity: Double,
+    val segmentPosition: Int? = null
+) {
     /** Produit de la bibliothèque (cas habituel). */
     constructor(product: ProductEntity, quantity: Double) : this(product.id, ProductSnapshot.of(product), quantity)
 }
@@ -63,6 +73,38 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
         items: List<PlannedItem> = emptyList(),
         intakes: List<PlannedIntake> = emptyList()
     ): Long = dao.insertSessionWithPlan(session, items.toEntities(), intakes.map { it.itemIndex to it.intake })
+
+    /**
+     * Enregistre une nouvelle séance multisport (triathlon, ticket 085-b, ADR 014) avec ses [segments], ses produits et
+     * son échéancier, dans une même transaction ; retourne son id. [session] doit être au format `MULTISPORT` et
+     * [segments] non vide, à positions distinctes dans [SessionSegmentEntity.POSITIONS] (sinon
+     * `IllegalArgumentException`, rien n'est écrit). Les `id` / `sessionId` des segments sont ignorés.
+     */
+    suspend fun createMultisport(
+        session: SessionEntity,
+        segments: List<SessionSegmentEntity>,
+        items: List<PlannedItem> = emptyList(),
+        intakes: List<PlannedIntake> = emptyList()
+    ): Long {
+        require(session.format == SessionFormat.MULTISPORT) { "séance multisport attendue : ${session.format}" }
+        require(segments.isNotEmpty()) { "séance multisport sans segment" }
+        val positions = segments.map { it.position }
+        require(positions.all { it in SessionSegmentEntity.POSITIONS } && positions.toSet().size == positions.size) {
+            "positions de segment invalides : $positions"
+        }
+        return dao.insertMultisportSessionWithPlan(
+            session,
+            segments,
+            items.toEntities(),
+            intakes.map { it.itemIndex to it.intake }
+        )
+    }
+
+    /** Segments de la séance dans l'ordre de leur position (ticket 085-b) ; vide pour une séance simple. */
+    suspend fun segments(sessionId: Long): List<SessionSegmentEntity> = dao.getSegments(sessionId)
+
+    /** Comme [segments], observé. */
+    fun observeSegments(sessionId: Long): Flow<List<SessionSegmentEntity>> = dao.observeSegments(sessionId)
 
     /**
      * Remplace la partie à venir du plan (prises `PENDING` et éléments non référencés), avant ou pendant la
@@ -181,7 +223,8 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
             sessionId = 0,
             productId = it.productId,
             productSnapshotJson = it.snapshot.toJson(),
-            quantity = it.quantity
+            quantity = it.quantity,
+            segmentPosition = it.segmentPosition
         )
     }
 }

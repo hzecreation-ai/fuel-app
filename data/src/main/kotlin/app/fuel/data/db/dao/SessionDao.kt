@@ -11,6 +11,7 @@ import app.fuel.data.db.entity.ScheduledIntakeEntity
 import app.fuel.data.db.entity.SessionDetails
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.db.entity.SessionItemEntity
+import app.fuel.data.db.entity.SessionSegmentEntity
 import app.fuel.data.model.EDITABLE_SESSION_STATUSES
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.SessionStatus
@@ -31,7 +32,7 @@ abstract class SessionDao {
     @Update
     abstract suspend fun updateSession(session: SessionEntity)
 
-    /** Supprime la séance et, en cascade, ses éléments, prises et ressenti (HIS-1 CA3). */
+    /** Supprime la séance et, en cascade, ses éléments, prises, ressenti (HIS-1 CA3) et segments (ticket 085-b). */
     @Query("DELETE FROM session WHERE id = :id")
     abstract suspend fun deleteSession(id: Long)
 
@@ -436,6 +437,36 @@ abstract class SessionDao {
     ): Long {
         val id = insertSession(session.copy(id = 0))
         replacePlan(id, items, intakes)
+        return id
+    }
+
+    // --- Segments d'une séance multisport (ticket 085-b, ADR 014 § 1) ---
+
+    @Insert
+    protected abstract suspend fun insertSegments(segments: List<SessionSegmentEntity>): List<Long>
+
+    /** Segments de la séance dans l'ordre de `position` ; liste vide pour une séance simple. */
+    @Query("SELECT * FROM session_segment WHERE sessionId = :sessionId ORDER BY position")
+    abstract suspend fun getSegments(sessionId: Long): List<SessionSegmentEntity>
+
+    /** Comme [getSegments], observé. */
+    @Query("SELECT * FROM session_segment WHERE sessionId = :sessionId ORDER BY position")
+    abstract fun observeSegments(sessionId: Long): Flow<List<SessionSegmentEntity>>
+
+    /**
+     * Crée une séance multisport avec ses segments, ses éléments et son échéancier, **dans une même transaction** ;
+     * retourne son identifiant. Les `id`/`sessionId` des [segments] sont ignorés. Une contrainte violée (deux segments
+     * à la même position…) annule tout : ni séance, ni segment, ni plan.
+     */
+    @Transaction
+    open suspend fun insertMultisportSessionWithPlan(
+        session: SessionEntity,
+        segments: List<SessionSegmentEntity>,
+        items: List<SessionItemEntity>,
+        intakes: List<Pair<Int?, ScheduledIntakeEntity>>
+    ): Long {
+        val id = insertSessionWithPlan(session, items, intakes)
+        insertSegments(segments.map { it.copy(id = 0, sessionId = id) })
         return id
     }
 

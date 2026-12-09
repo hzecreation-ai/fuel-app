@@ -1,9 +1,11 @@
 package app.fuel.data.db.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import app.fuel.data.model.IntensityMode
+import app.fuel.data.model.SessionFormat
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.WeatherSource
@@ -41,6 +43,10 @@ import app.fuel.engine.WaterVenue
  * [waterTempC] (température de l'eau saisie), [wetsuit] et [feedSupport] (ravitaillement déclaré) recopient la saisie
  * (`SessionRequest`) pour que l'historique et la modification n'aient pas à décoder [inputsJson] ; tous `null` pour une
  * séance à terre (et pour toute séance antérieure à la v9 de la base). [inputsJson] reste la référence du calcul.
+ *
+ * Triathlon (ticket 085-b, ADR 014 § 1) : [format] = `MULTISPORT`, segments dans `session_segment`
+ * ([SessionSegmentEntity]) ; [sport] = sport du segment vélo, [durationMin] et cibles = totaux de la séance ; colonnes
+ * d'eau `null`. Une séance `SINGLE` (défaut) n'a aucune ligne de segment.
  */
 @Entity(
     tableName = "session",
@@ -86,5 +92,10 @@ data class SessionEntity(
     val waterVenue: WaterVenue? = null,
     val waterTempC: Double? = null,
     val wetsuit: Boolean? = null,
-    val feedSupport: Boolean? = null
+    val feedSupport: Boolean? = null,
+    // v10 (ticket 085-b, ADR 014) : `SINGLE` pour toute séance simple (et toute séance antérieure à la v10, valeur par
+    // défaut de la colonne posée par la migration) ; `MULTISPORT` pour un triathlon, dont les segments sont dans
+    // `session_segment`.
+    @ColumnInfo(defaultValue = "'SINGLE'")
+    val format: SessionFormat = SessionFormat.SINGLE
 )
