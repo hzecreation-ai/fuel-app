@@ -54,8 +54,20 @@ Hors `engineVersion` (8 → 9) :
   FUEL_GOLDEN_OUT="$PWD/app/src/test/resources/golden/engine-v9" \
     ./gradlew :app:testDebugUnitTest --tests app.fuel.domain.golden.GoldenCorpusGenerator --rerun
   ```
-- Résultat : 3 224 cas, 12 680 568 octets, SHA-256
-  `07335d82b1dedca548f82ca1fb809355af3bd62fdc4710a7a1b717bae57fcdfd`.
+- Première génération : 3 224 cas, 12 680 568 octets, SHA-256
+  `07335d82b1dedca548f82ca1fb809355af3bd62fdc4710a7a1b717bae57fcdfd` (commit `e39e97f`).
+- **Régénéré une fois** le 09/12/2026 pour BUG-209 (décision de l'architecte et du PO, consignée dans la fiche du bug :
+  la v9 n'a jamais été livrée, pas de v10), sur le commit du correctif `2a872d7` (même commande, après suppression de
+  l'ancien fichier) : 3 224 cas, 12 682 417 octets, SHA-256
+  `5a586c9d9d1815cd0ad54c088f6a51c0a5cfb5ce7bc0d03b418a638a586736b0`.
+
+## Régénération BUG-209 (écarts avec `e39e97f`)
+Mêmes entrées, identifiants et ordre. **41 cas** changent, tous de natation en eau libre avec ravitaillement et prises
+permises, et seulement dans `plan` (lignes, totaux, jauges, raisons, hypothèses, échéanciers) ; calcul de la séance et
+étapes identiques : `swim-reference-0012`, `swim-random-0033` et 39 cas `swim-intake-cap` (49 à 60, 79 à 82, 85 à 90,
+93, 94, 103, 104, 107, 108, 115, 116, 118 à 120, 127, 128, 131, 132, 140, 144). Aucun cas sans
+`scheduleIntervalMinutes` n'a plus `LARGE_INTAKE` à l'intervalle du sport (7 l'avaient) ; les intervalles imposés le
+gardent. Le nombre de cas v8 → v9 changés hors `schedule` reste 186.
 
 ## Comparaison
 Comme aux v7 et v8, **sans aucune exception** : codes, noms, booléens à l'égalité exacte, listes dans l'ordre, nombres

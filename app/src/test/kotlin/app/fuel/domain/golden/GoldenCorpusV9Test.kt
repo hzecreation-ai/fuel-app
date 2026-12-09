@@ -3,6 +3,7 @@ package app.fuel.domain.golden
 import app.fuel.engine.ENGINE_VERSION
 import app.fuel.engine.Sport
 import app.fuel.engine.WaterVenue
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.int
@@ -113,6 +114,19 @@ class GoldenCorpusV9Test : GoldenCorpusChecks() {
         )
     }
 
+    /**
+     * CA10 du 119 (BUG-209) : à l'intervalle du sport (cas sans `scheduleIntervalMinutes`), aucun échéancier attendu n'a
+     * `LARGE_INTAKE` : le plan proposé reste sous le plafond par arrêt. Les intervalles imposés le gardent (D1.2).
+     */
+    @Test
+    fun `no large intake at the sport interval`() {
+        val large = lines.filter { it.case.scheduleIntervalMinutes == null }.filter { line ->
+            val schedules = (line.planOrEmpty()["intakes"] as? JsonArray).orEmpty().map { it.jsonObject }
+            schedules.any { "LARGE_INTAKE" in it.codes("warnings") }
+        }
+        assertEquals("LARGE_INTAKE à l'intervalle du sport", emptyList<String>(), large.map { it.case.id })
+    }
+
     private fun GoldenLine.planOrEmpty(): JsonObject = expected["plan"] as? JsonObject ?: JsonObject(emptyMap())
 
     /** Partie `expected` d'un cas v8 avec `engineVersion` à 9 (seule différence attendue partout). */
@@ -133,7 +147,7 @@ class GoldenCorpusV9Test : GoldenCorpusChecks() {
         const val CASE_COUNT = 3_224
 
         /** Empreinte SHA-256 de `cases.jsonl` (fins de ligne `\n`). */
-        const val SHA256 = "07335d82b1dedca548f82ca1fb809355af3bd62fdc4710a7a1b717bae57fcdfd"
+        const val SHA256 = "5a586c9d9d1815cd0ad54c088f6a51c0a5cfb5ce7bc0d03b418a638a586736b0"
 
         /** Version du moteur au moment du gel du corpus (ticket 119). */
         const val FROZEN_ENGINE_VERSION = 9
