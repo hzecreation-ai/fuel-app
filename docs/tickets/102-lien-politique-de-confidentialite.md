@@ -2,6 +2,7 @@
 
 - **Statut** : terminé — fusionné dans develop (PR #136, 04/12/2026), essai du porteur sur le S25 sans remarque — statut précédent : en revue — décision du porteur (04/12/2026), préalable au test fermé (ticket 021)
 - **Taille** : XS
+- **Suite** : note du 09/12/2026, l'appli renvoie désormais à https://kerozen.pages.dev/confidentialite (ticket 120, décision du porteur) ; l'adresse Google Sites citée ci-dessous reste en ligne comme copie.
 - **Priorité** : 1 (bloque la publication)
 - **Dépendances** : partie technique du 021 (nom Kerozen, branche `integration/021-kerozen`) ; politique publiée le 04/12/2026
 

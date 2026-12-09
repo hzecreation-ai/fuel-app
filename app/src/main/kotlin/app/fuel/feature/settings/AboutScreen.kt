@@ -34,8 +34,12 @@ import app.fuel.ui.components.SubScreen
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.LocalFuelPalette
 
-/** Politique de confidentialité publiée par hze creation (ticket 102) : seul endroit où l'adresse est écrite. */
-internal const val PRIVACY_POLICY_URL: String = "https://sites.google.com/view/kerozen-confidentialite"
+/**
+ * Politique de confidentialité publiée par hze creation (ticket 102) : seul endroit où l'adresse est écrite.
+ * Page du site Kerozen, la même que celle déclarée dans la Play Console (ticket 120) ; la copie Google Sites reste
+ * en ligne pour les versions antérieures de l'appli.
+ */
+internal const val PRIVACY_POLICY_URL: String = "https://kerozen.pages.dev/confidentialite"
 
 /**
  * « À propos » (INF-1 CA2, ticket 019 ; refait en J au ticket 079) : nom et version de l'appli, version du moteur,

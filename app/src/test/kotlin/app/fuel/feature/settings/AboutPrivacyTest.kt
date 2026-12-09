@@ -47,7 +47,7 @@ class AboutPrivacyTest {
 
     @Test
     fun `privacy policy url is the published https page`() {
-        assertEquals("https://sites.google.com/view/kerozen-confidentialite", PRIVACY_POLICY_URL)
+        assertEquals("https://kerozen.pages.dev/confidentialite", PRIVACY_POLICY_URL)
     }
 
     @Test

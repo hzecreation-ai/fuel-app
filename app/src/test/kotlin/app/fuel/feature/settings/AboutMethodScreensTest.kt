@@ -114,7 +114,7 @@ class AboutMethodScreensTest {
         composeRule.onNodeWithText(text(R.string.about_slf4j_notice)).performScrollTo()
 
         listOf(
-            R.string.about_privacy_link to "https://sites.google.com/view/kerozen-confidentialite",
+            R.string.about_privacy_link to "https://kerozen.pages.dev/confidentialite",
             R.string.about_open_meteo_link to Attributions.OPEN_METEO_URL,
             R.string.about_cc_by_link to "https://creativecommons.org/licenses/by/4.0/",
             R.string.about_intervals_link to Attributions.INTERVALS_URL,
