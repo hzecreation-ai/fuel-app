@@ -4734,3 +4734,54 @@ Branche `feature/084-j-natation-visible`. Fiches : [084-j](tickets/084-j-natatio
 - Recette PO (CA6), relecture des textes nouveaux par le PO, CI, installation sur le S25 (autorisation des notifications non demandée sans rappel : vérifiée par test, pas sur l'appareil).
 - À 200 %, la ligne de l'historique d'une natation passe sur 3 lignes (« Natation · / Piscine · / 1 h 00 ») : même mise en page que les autres sports, plus visible avec la variante.
 - Questions ouvertes (architecte, designer, porteur) : voir l'inventaire de la fiche 084-j.
+
+### 133.3 Revue + QA (09/12/2026) — verdict vert
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084j-15 | Corpus figés : aucun fichier de `golden/engine-v7`, `golden/engine-v8` ni `domain/golden/` modifié ; `ENGINE_VERSION` 8 | `git diff --name-only 140c3e5..HEAD`, `GoldenCorpusTest` (7), `GoldenCorpusV8Test` (8) | OK |
+| Q-084j-16 | Plus aucune trace de `offered` / `OFFERED_SPORTS` / `sportChoices` / `showSwimming` | grep du code | OK |
+| Q-084j-17 | Contre-épreuve : fenêtre des arrêts limitée aux glucides | `IntakeWindowTest` | échoue comme attendu, annulée |
+| Q-084j-18 | Contre-épreuve : `PERCEIVED_EFFORT_ESTIMATE` hors « cible pendant » | `NoIntakeAssumptionsTest` | 3 échecs attendus, annulée |
+| Q-084j-19 | Contre-épreuve : masquage remis (`SPORTS` sans sport d'eau) | `SportUiTest`, `SwimmingFormScreenTest`, `SwimmingVisibleJourneyTest` | 3 échecs attendus, annulée |
+| Q-084j-20 | Charge de la plus grosse prise en eau libre avec ravitaillement (intervalle par défaut 30 min, sans intestin entraîné, poids 70 kg, favoris du corpus) ; 1 h 31 / 1 h 34 à 40 min | `session/SwimmingStopLoadTableTest` (ajouté par la QA, tableau ci-dessous) | OK : 1 arrêt de 1 h 31 à 1 h 44, 2 à 2 h 10, 4 à 3 h ; aucun arrêt à 40 min (tout non placé) |
+| Q-084j-21 | Captures relues : icône, choix du sport, accueil, historique, détail sans prise, méthode, fiche de l'historique ; clair, sombre, 200 % | lecture | OK (remarques : « Eau / libre » coupé à 200 % dans l'historique, coche de tuile hors maquette) |
+| Q-084j-22 | Suite complète forcée + release | Gradle | **verte** : app 2 507 (194 ignorés), data 204 (1), engine 627, network 153, 0 échec ; spotless, lint, `assembleDebug`, `assembleRelease`, `checkReleaseApiKeyEntryAbsent` |
+
+Tableau de `SwimmingStopLoadTableTest` (moteur v8 ; « Cible / arrêt » = total de la séance ÷ créneaux de la fenêtre, indépendant des produits ; « Plus grosse prise (plan) » = plan proposé sur les favoris du corpus, donc arrondi aux produits : bidon de 500 mL, gels de 25 g…) :
+
+| Durée | Niveau | Eau | Intervalle | Cible glucides | Cible eau | Arrêts | Cible / arrêt | Plus grosse prise (plan) | Non placé |
+|---|---|---|---|---|---|---|---|---|---|
+| 91 min | Tempo | 22 °C | 30 min | 53,6 g | 364 mL | 1 | 53,6 g · 364 mL | 55,0 g · 250 mL | non |
+| 91 min | Tempo | 30 °C | 30 min | 53,6 g | 455 mL | 1 | 53,6 g · 455 mL | 55,0 g · 500 mL | non |
+| 91 min | Seuil | 22 °C | 30 min | 61,2 g | 364 mL | 1 | 61,2 g · 364 mL | 65,0 g · 250 mL | non |
+| 91 min | Seuil | 30 °C | 30 min | 61,2 g | 455 mL | 1 | 61,2 g · 455 mL | 65,0 g · 500 mL | non |
+| 91 min | Course | 22 °C | 30 min | 69,0 g | 364 mL | 1 | 69,0 g · 364 mL | 65,0 g · 250 mL | non |
+| 91 min | Course | 30 °C | 30 min | 69,0 g | 455 mL | 1 | 69,0 g · 455 mL | 70,0 g · 500 mL | non |
+| 95 min | Tempo | 22 °C | 30 min | 58,1 g | 380 mL | 1 | 58,1 g · 380 mL | 55,0 g · 250 mL | non |
+| 95 min | Tempo | 30 °C | 30 min | 58,1 g | 475 mL | 1 | 58,1 g · 475 mL | 55,0 g · 500 mL | non |
+| 95 min | Seuil | 22 °C | 30 min | 66,0 g | 380 mL | 1 | 66,0 g · 380 mL | 65,0 g · 250 mL | non |
+| 95 min | Seuil | 30 °C | 30 min | 66,0 g | 475 mL | 1 | 66,0 g · 475 mL | 70,0 g · 500 mL | non |
+| 95 min | Course | 22 °C | 30 min | 75,2 g | 380 mL | 1 | 75,2 g · 380 mL | 80,0 g · 250 mL | non |
+| 95 min | Course | 30 °C | 30 min | 75,2 g | 475 mL | 1 | 75,2 g · 475 mL | 80,0 g · 500 mL | non |
+| 104 min | Tempo | 22 °C | 30 min | 68,8 g | 416 mL | 1 | 68,8 g · 416 mL | 65,0 g · 250 mL | non |
+| 104 min | Tempo | 30 °C | 30 min | 68,8 g | 520 mL | 1 | 68,8 g · 520 mL | 70,0 g · 500 mL | non |
+| 104 min | Seuil | 22 °C | 30 min | 77,4 g | 416 mL | 1 | 77,4 g · 416 mL | 80,0 g · 250 mL | non |
+| 104 min | Seuil | 30 °C | 30 min | 77,4 g | 520 mL | 1 | 77,4 g · 520 mL | 80,0 g · 500 mL | non |
+| 104 min | Course | 22 °C | 30 min | 90,1 g | 416 mL | 1 | 90,1 g · 416 mL | 90,0 g · 250 mL | non |
+| 104 min | Course | 30 °C | 30 min | 90,1 g | 520 mL | 1 | 90,1 g · 520 mL | 95,0 g · 500 mL | non |
+| 130 min | Tempo | 22 °C | 30 min | 101,1 g | 520 mL | 2 | 50,6 g · 260 mL | 65,0 g · 250 mL | non |
+| 130 min | Tempo | 30 °C | 30 min | 101,1 g | 650 mL | 2 | 50,6 g · 325 mL | 47,5 g · 375 mL | non |
+| 130 min | Seuil | 22 °C | 30 min | 115,6 g | 520 mL | 2 | 57,8 g · 260 mL | 80,0 g · 250 mL | non |
+| 130 min | Seuil | 30 °C | 30 min | 115,6 g | 650 mL | 2 | 57,8 g · 325 mL | 72,5 g · 375 mL | non |
+| 130 min | Course | 22 °C | 30 min | 130,0 g | 520 mL | 2 | 65,0 g · 260 mL | 65,0 g · 250 mL | non |
+| 130 min | Course | 30 °C | 30 min | 130,0 g | 650 mL | 2 | 65,0 g · 325 mL | 62,5 g · 375 mL | non |
+| 180 min | Tempo | 22 °C | 30 min | 165,0 g | 720 mL | 4 | 41,3 g · 180 mL | 57,5 g · 125 mL | non |
+| 180 min | Tempo | 30 °C | 30 min | 165,0 g | 1000 mL | 4 | 41,3 g · 250 mL | 40,0 g · 250 mL | non |
+| 180 min | Seuil | 22 °C | 30 min | 180,0 g | 720 mL | 4 | 45,0 g · 180 mL | 57,5 g · 125 mL | non |
+| 180 min | Seuil | 30 °C | 30 min | 180,0 g | 1000 mL | 4 | 45,0 g · 250 mL | 65,0 g · 250 mL | non |
+| 180 min | Course | 22 °C | 30 min | 180,0 g | 720 mL | 4 | 45,0 g · 180 mL | 57,5 g · 125 mL | non |
+| 180 min | Course | 30 °C | 30 min | 180,0 g | 1000 mL | 4 | 45,0 g · 250 mL | 65,0 g · 250 mL | non |
+| 91 min | Seuil | 22 °C | 40 min | 61,2 g | 364 mL | 0 | — | 0,0 g · 0 mL | oui |
+| 94 min | Seuil | 22 °C | 40 min | 64,8 g | 376 mL | 0 | — | 0,0 g · 0 mL | oui |
+
+Lecture : avec un seul arrêt (1 h 31 à 1 h 44), tout le total part d'un coup : 54 à 90 g de glucides selon le niveau (Seuil 61 à 77 g, Course 69 à 90 g) et 364 à 520 mL d'eau (22 / 30 °C) ; le plan sur favoris peut monter à 95 g et 500 mL. À 2 h 10 : ~51 à 65 g par arrêt (cible), jusqu'à 80 g dans le plan (répartition des solides unité par unité). Le cas « ~630 mL en une prise » du PO n'est pas atteint à 30 °C (520 mL au plus à 1 h 44) ; il demanderait une eau plus chaude ou une durée plus longue sur un seul arrêt. Non vérifié : CI, S25.

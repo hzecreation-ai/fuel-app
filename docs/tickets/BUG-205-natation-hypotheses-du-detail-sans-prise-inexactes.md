@@ -44,3 +44,12 @@ Classer aussi les hypothèses dans le moteur (`NoIntakeScope`, comme les étapes
 ## Comment tester
 - `./gradlew :engine:test --tests '*NoIntakeAssumptionsTest'` et `./gradlew :app:testDebugUnitTest --tests '*SwimmingAssumptionsTest' --tests '*GoldenCorpus*'`.
 - Capture : `FUEL_CAPTURES_DIR=<dossier> ./gradlew :app:testDebugUnitTest --tests '*SwimmingResultCaptureTest' --rerun`, puis `084-f-piscine-detail-clair-haut.png` : « Hypothèses retenues » sans la cible ni la perte d'eau tolérée.
+
+## Revue + QA (09/12/2026)
+**Verdict : vert — corrigé.** Commit d72b68e.
+- Attendu vérifié : capture `084-f-piscine-detail-clair-haut` (piscine 60 min) : « Hypothèses retenues » = estimation eau / sodium, température de l'eau par défaut, « Ton poids ne change pas l'estimation de ta sueur dans l'eau ; il sert seulement à la perte de poids attendue. » ; plus de « Sans capteur de puissance » ni de « perte d'eau tolérée ». Tests `NoIntakeAssumptionsTest` (5) et `SwimmingAssumptionsTest` (4) verts.
+- Vélo, course, trail : liste identique (`Allowed` ⇒ toutes les hypothèses, déjà sans doublon) et textes communs (`when` exhaustif sur le sport) ; testés.
+- Moteur : tri par une fonction du moteur (`when` exhaustif, sans `else`), `SessionResult` inchangé ⇒ `ENGINE_VERSION` 8 et corpus v7 / v8 intacts et verts : légitime.
+- Contre-épreuve : `PERCEIVED_EFFORT_ESTIMATE` reclassée ⇒ 3 tests échouent ; annulée.
+- Remarque (architecte, non bloquante) : `CalcDetailsSnapshot` enregistre la liste triée dans `calcDetailsJson` (archive / export) plutôt que celle du moteur.
+- Question ouverte : suppression dans `withoutIntakes` à la v9 (architecte).
