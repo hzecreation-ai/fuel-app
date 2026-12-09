@@ -1,6 +1,6 @@
 # Ticket 084-i — Natation : page « Comment c'est calculé »
 
-- **Statut** : à faire
+- **Statut** : en revue
 - **Taille** : S
 - **Agent** : developpeur, puis revue + QA (relecture des textes par le PO)
 - **Dépendances** : 084-c
@@ -10,14 +10,72 @@
 Expliquer les règles de la natation sur la page « méthode » (INF-2), à partir des paramètres du moteur, avec leurs sources et leur statut.
 
 ## Critères d'acceptation
-- [ ] CA1 — Une section « Natation » décrit, en tutoyant : rien pendant en piscine ; en eau libre, prises seulement avec un ravitaillement et **au-delà de** 1 h 30 ; plafond 60 g/h (90 g/h avec « intestin entraîné », **au-delà de 2 h 30** seulement) ; rythme des prises (30 min, première à 60 min) ; boisson ≤ 400 mL/h et ≤ perte estimée (prévention de l'hyponatrémie) ; sudation d'après la température de l'eau et la combinaison (table), sans profil, intensité ni poids ; avertissement « eau chaude » ; conseils avant / après (décisions PO 08/12, Q3, Q4, Q6, Q8, Q9, Q11). Les chiffres sont **lus** dans `EngineParameters.DEFAULT.rulesFor(SWIMMING)` et la table du bloc `hydration`, pas recopiés dans les textes.
-- [ ] CA2 — Les valeurs [CHOIX PROJET] sont présentées comme telles, avec la recommandation de relecture par un diététicien du sport (CA20 du 084) ; aucune phrase sur le froid, l'hypothermie ou la désorientation comme effet de la nutrition (CA10).
-- [ ] CA3 — `ScheduleParametersGuardTest` : l'exception unique `MethodFacts.kt` reste unique ; la section natation passe par `scheduleFor(SWIMMING)` / `rulesFor(SWIMMING)`.
-- [ ] CA4 — Tests de la page (valeurs affichées = paramètres ; mutation d'un paramètre de test ⇒ texte changé) ; textes relus par le PO (noté ici).
-- [ ] CA5 — `./gradlew spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` vert ; CI verte.
+- [x] CA1 — Une section « Natation » décrit, en tutoyant : rien pendant en piscine ; en eau libre, prises seulement avec un ravitaillement et **au-delà de** 1 h 30 ; plafond 60 g/h (90 g/h avec « intestin entraîné », **au-delà de 2 h 30** seulement) ; rythme des prises (30 min, première à 60 min) ; boisson ≤ 400 mL/h et ≤ perte estimée (prévention de l'hyponatrémie) ; sudation d'après la température de l'eau et la combinaison (table), sans profil, intensité ni poids ; avertissement « eau chaude » ; conseils avant / après (décisions PO 08/12, Q3, Q4, Q6, Q8, Q9, Q11). Les chiffres sont **lus** dans `EngineParameters.DEFAULT.rulesFor(SWIMMING)` et la table du bloc `hydration`, pas recopiés dans les textes.
+- [x] CA2 — Les valeurs [CHOIX PROJET] sont présentées comme telles, avec la recommandation de relecture par un diététicien du sport (CA20 du 084) ; aucune phrase sur le froid, l'hypothermie ou la désorientation comme effet de la nutrition (CA10).
+- [x] CA3 — `ScheduleParametersGuardTest` : l'exception unique `MethodFacts.kt` reste unique ; la section natation passe par `scheduleFor(SWIMMING)` / `rulesFor(SWIMMING)`.
+- [ ] CA4 — Tests de la page (valeurs affichées = paramètres ; mutation d'un paramètre de test ⇒ texte changé) ; textes relus par le PO (noté ici). *Tests faits (`MethodSwimmingTest`) ; relecture PO à faire (liste des textes ci-dessous).*
+- [ ] CA5 — `./gradlew spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` vert ; CI verte. *Local : voir `docs/tests.md` § 132 ; CI à faire.*
 
 ## Fichiers concernés
 `app/.../feature/settings/MethodFacts.kt`, `MethodScreen.kt`, ressources de chaînes ; tests `feature/settings/`.
 
 ## Hors périmètre
 Pages « méthode » propres aux autres sports.
+
+## Réalisation (09/12/2026, développeur)
+Branche `feature/084-i-natation-methode` (depuis la branche du 084-g). Aucune règle ni valeur du moteur changée ; vélo, course, trail : aucun test existant modifié ; corpus `golden/engine-v7` et `engine-v8` intacts.
+
+**Faits lus dans le moteur** — `MethodFacts.Swimming` (`MethodFacts.kt`), construit **uniquement** par `rulesFor(SWIMMING)`, `scheduleFor(SWIMMING)` et `hydration.waterSweat` :
+- durée minimale des prises (90 min), message « accompagnateur » (120 min) ;
+- plafond des glucides **effectif**, comme le moteur : le plus bas du plafond du sport et de celui de la méthode du ressenti (60 g/h) ; plafond « intestin entraîné » (90 g/h ; `null` s'il ne relève rien) et sa durée (150 min) ;
+- intervalle, bornes et fenêtres de l'échéancier effectif (30 min, 20–45, 45 / 15) ; **première prise** = premier créneau de `IntakeScheduler(scheduleFor(SWIMMING)).carbSlots` (60 min), pas un calcul de l'écran ; eau et sel aux arrêts (`windowsApplyToAllIntakes`) ;
+- plafond d'eau du sport (400 mL/h) et part maximale de la perte (80 %) ;
+- table de sudation dans l'eau : paliers et leurs bornes (incluses ou non, `SweatBand.bounds`), perte sans température, seuil et plancher de la combinaison, seuils « eau chaude » ;
+- conseils avant / après (seuils de durée, collation) ; récupération CAL-3.
+
+Une règle absente des paramètres (`null`) retire sa phrase ; un seuil de conseil > 0 ajoute « (séance de … ou plus) ».
+
+**Écran** — `MethodSwimmingSection.kt` : `swimmingMethodBlocks` (textes, testables sans Compose) et la section : paragraphes, table en liste à puces, conseils avant / après (mêmes textes `engine_advice_*` que le résultat du 084-f), statut des valeurs en `InfoBlock`. Placée après « Après l'effort » ; sources propres à la natation ajoutées à la liste « Sources ». `MethodScreen` gagne `showSwimming` (par défaut `Sport.SWIMMING.ui.offered`, donc **cachée** tant que la natation est masquée, D6) et `scrollState` (captures).
+
+**Docs** : `docs/architecture.md` (§ 6.0, ligne du garde-fou ; version 0.27), `engine/SOURCES.md` (section natation : affichage sur la page et références complètes de Macaluso 2011 et Shaw 2014).
+
+**À faire au 084-j** : la suppression de `SportUi.offered` touchera ce nouveau lecteur (`MethodScreen`, paramètre `showSwimming`) : le retirer et montrer la section toujours.
+
+### Textes rédigés (à faire relire par le PO) — `res/values/strings_method_swimming.xml`
+- `method_swimming_title` : « Natation »
+- `method_swimming_intro` : « On ne mange ni ne boit en nageant : la natation a ses propres règles, qui remplacent celles des sections précédentes quand elles diffèrent. L'intensité se donne au ressenti. »
+- `method_swimming_pool` : « En piscine, rien n'est prévu pendant la séance, quelle que soit sa durée : ni glucides, ni eau, ni sodium. Au bord, quelques gorgées selon ta soif restent possibles. Tout se joue avant et après. »
+- `method_swimming_open_water` : « En eau libre, des prises ne sont prévues que si tu déclares un ravitaillement (accompagnateur en bateau ou en kayak, ponton, gel glissé dans la combinaison), et seulement au-delà de %1$s de nage : à %1$s pile, rien n'est prévu pendant. Chaque prise se fait à l'arrêt. »
+- `method_swimming_no_feed` : « Sans ravitaillement déclaré, rien n'est prévu pendant, quelle que soit la durée. »
+- `method_swimming_escort` : « Au-delà de %1$s sans ravitaillement, l'appli te conseille de prévoir un accompagnateur. »
+- `method_swimming_carbs` : « Avec un ravitaillement, les glucides sont lus dans le même tableau durée × intensité ressentie qu'en course à pied, sans minimum, et plafonnés à %1$s g/h : tu avales chaque prise d'un coup, à l'arrêt dans l'eau, et au-delà ton intestin risque de ne pas suivre. »
+- `method_swimming_trained_gut` : « Si tu as coché « intestin entraîné » au profil, le plafond monte à %1$s g/h, seulement au-delà de %2$s. » (variante sans durée : `method_swimming_trained_gut_any_duration`)
+- `method_swimming_carbs_sources` : « Ces plafonds sont des choix prudents de l'appli, appuyés sur les repères publiés pour les efforts longs (Jeukendrup, 2014 ; Thomas, Erdman et Burke, 2016). »
+- `method_swimming_rhythm` : « Les prises sont prévues toutes les %1$s min, réglable de %2$s à %3$s min dans le plan ; cet intervalle passe avant celui de ton profil. Aucune prise avant %4$s min de nage ni dans les %5$s dernières minutes. »
+- `method_swimming_first_intake` : « Avec l'intervalle par défaut, la première prise tombe à %1$s de nage. »
+- `method_swimming_water_at_stops` : « L'eau et le sel suivent ces mêmes arrêts : en nageant, il n'y a pas de boisson en continu. »
+- `method_swimming_water` : « Aux arrêts, la boisson est d'au plus %1$s mL/h et ne dépasse jamais %2$s % de ta perte de sueur estimée : en eau libre, tu avales aussi de l'eau, et boire plus que ce que tu perds expose à l'hyponatrémie (sodium du sang trop bas ; Hew-Butler et al., 2015). Un léger manque d'eau vaut mieux qu'un excès. Le sodium suit la règle de la section « Eau et sodium », appliquée à ce volume. » (variante sans plafond du sport : `method_swimming_water_no_cap`)
+- `method_swimming_sweat` : « Ta perte de sueur dans l'eau est lue dans une table, d'après la température de l'eau et la combinaison seulement : ni ton profil de transpiration, ni ton intensité, ni ton poids, ni la météo de l'air. Les mesures publiées dans l'eau sont trop rares pour en tenir compte ; elles montrent une sueur plus faible qu'à terre, qui augmente avec la chaleur de l'eau (Cox et al., 2002 ; Macaluso et al., 2011). »
+- Lignes de la table : `method_swimming_band_line` « %1$s : %2$s mL/h » ; bornes `method_swimming_band_*` : « Moins de %1$s °C », « Jusqu'à %1$s °C », « Plus de %1$s °C », « %1$s °C et plus », « De %1$s à %2$s °C », « De %1$s à moins de %2$s °C », « Plus de %1$s jusqu'à %2$s °C », « Plus de %1$s à moins de %2$s °C », « Toute température ». Rendu par défaut : « Moins de 18 °C : 200 mL/h », « De 18 à 24 °C : 300 mL/h », « Plus de 24 jusqu'à 28 °C : 500 mL/h », « Plus de 28 °C : 800 mL/h ».
+- `method_swimming_sweat_wetsuit` : « Avec la combinaison, à partir de %1$s °C, la perte retenue est d'au moins %2$s mL/h. Sans température saisie : %3$s mL/h, avec ou sans combinaison (l'appli ne suppose pas une eau chaude). »
+- `method_swimming_warm` : « Au-delà de %1$s °C, ou de %2$s °C avec la combinaison, un avertissement « eau chaude » s'affiche : ton corps évacue mal la chaleur, même en nageant. Ralentis et écoute les signes de surchauffe ; boire davantage ne t'en protège pas. » (fin = texte du PO, Q11)
+- `method_swimming_advice_intro` : « Avant et après, le résultat de la séance affiche ces conseils : » ; puis, en liste, les textes existants `engine_advice_before_carb_meal`, `engine_advice_before_water_glass`, `engine_advice_after_drink_to_thirst`, `engine_advice_after_usual_meal` et deux nouveaux :
+  - `method_swimming_advice_snack` : « Avant une séance de %1$s ou plus : une collation de %2$s à %3$s g de glucides dans les %4$s min avant. »
+  - `method_swimming_advice_recovery` : « Après : %1$s à %2$s g de glucides dans les %3$s min qui suivent. »
+  - `method_swimming_advice_from` (seuil > 0, inutilisé avec les valeurs actuelles) : « %1$s (séance de %2$s ou plus) »
+- `method_swimming_status` (bloc d'information) : « Choix de l'appli, à faire relire : le seuil de %1$s, le plafond de %2$s g/h, le rythme de %3$s min, le plafond d'eau, la table de sueur dans l'eau, la collation avant et les seuils de l'eau chaude. Les mesures publiées dans l'eau sont rares et portent sur peu de nageurs : ces valeurs prudentes restent à faire relire par un diététicien du sport. »
+- `method_swimming_sources` (ajoutées à la liste « Sources ») : « Cox et al., J Sci Med Sport, 2002 : pertes d'eau et boissons des nageurs et des joueurs de water-polo de haut niveau. » ; « Macaluso et al., Science & Sports, 2011 : déshydratation des nageurs selon la température de l'eau. » ; « Shaw et al., Int J Sport Nutr Exerc Metab, 2014 : nutrition en eau libre. » ; « World Triathlon (règles de la combinaison) et World Aquatics (température de l'eau en eau libre) : repères des seuils de l'eau chaude. »
+
+Questions au PO :
+1. Statut : un bloc « Choix de l'appli, à faire relire » en fin de section, plus une phrase dans le paragraphe des glucides ; préfères-tu une mention à chaque valeur ?
+2. Les 30–60 g/h publiés (Thomas 2016 ; Kerksick 2017) ne sont pas cités en chiffres : ce ne sont pas des paramètres du moteur (règle « aucun chiffre en dur »). Suffisant ?
+3. Les conseils « avant » repris tels quels (« 2 à 3 h avant », « au moins 2 h avant ») restent des constantes de texte, comme au résultat (suivi « champ du moteur » déjà noté au 084-j).
+
+### Captures de contrôle (relues)
+`docs/captures/084-i-methode-natation-{clair,sombre}-01…07.png` et `084-i-methode-natation-{clair,sombre}-200-01…20.png` (non versionnées, `FUEL_CAPTURES_DIR`) : de « Natation » jusqu'au bas de la page (sources, version), 360 × 780 dp. Rien de coupé ni de superposé à 200 % ; bloc de statut lisible en sombre ; écart rétabli entre la table et le paragraphe suivant.
+
+## Comment tester
+- Tests : `./gradlew :app:testDebugUnitTest --tests 'app.fuel.feature.settings.MethodSwimmingTest' --tests 'app.fuel.ScheduleParametersGuardTest' --tests 'app.fuel.NumberUnitSpaceGuardTest'`.
+- Captures : `FUEL_CAPTURES_DIR=<dossier> ./gradlew :app:testDebugUnitTest --tests 'app.fuel.feature.settings.MethodSwimmingCaptureTest'`.
+- Sur téléphone : section invisible avant le 084-j (D6) ; la page « Comment c'est calculé » doit rester identique à aujourd'hui.
+- Suite complète : voir `docs/tests.md` § 132.

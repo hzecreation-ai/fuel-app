@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Ticket 084-i : section « Natation » de la page « Comment c'est calculé » (INF-2). Texte original, tutoyé.
+  Les nombres (%n$s) sont lus dans les règles du sport et les paramètres du moteur (MethodFacts.Swimming) : ne
+  jamais les écrire en dur ici. Aucun texte sur le froid, l'hypothermie ou la désorientation (084, CA10).
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="fr">
+    <string name="method_swimming_title">Natation</string>
+    <string name="method_swimming_intro">On ne mange ni ne boit en nageant : la natation a ses propres règles, qui remplacent celles des sections précédentes quand elles diffèrent. L\'intensité se donne au ressenti.</string>
+    <string name="method_swimming_pool">En piscine, rien n\'est prévu pendant la séance, quelle que soit sa durée : ni glucides, ni eau, ni sodium. Au bord, quelques gorgées selon ta soif restent possibles. Tout se joue avant et après.</string>
+    <!-- %1$s = durée minimale des prises (« 1 h 30 »). -->
+    <string name="method_swimming_open_water" formatted="true">En eau libre, des prises ne sont prévues que si tu déclares un ravitaillement (accompagnateur en bateau ou en kayak, ponton, gel glissé dans la combinaison), et seulement au-delà de %1$s de nage : à %1$s pile, rien n\'est prévu pendant. Chaque prise se fait à l\'arrêt.</string>
+    <string name="method_swimming_no_feed">Sans ravitaillement déclaré, rien n\'est prévu pendant, quelle que soit la durée.</string>
+    <!-- %1$s = durée au-delà de laquelle l'accompagnateur est conseillé (« 2 h »). -->
+    <string name="method_swimming_escort" formatted="true">Au-delà de %1$s sans ravitaillement, l\'appli te conseille de prévoir un accompagnateur.</string>
+
+    <!-- %1$s = plafond des glucides (g/h). -->
+    <string name="method_swimming_carbs" formatted="true">Avec un ravitaillement, les glucides sont lus dans le même tableau durée × intensité ressentie qu\'en course à pied, sans minimum, et plafonnés à %1$s g/h : tu avales chaque prise d\'un coup, à l\'arrêt dans l\'eau, et au-delà ton intestin risque de ne pas suivre.</string>
+    <!-- %1$s = plafond « intestin entraîné » (g/h) ; %2$s = durée au-delà de laquelle il s'applique (« 2 h 30 »). -->
+    <string name="method_swimming_trained_gut" formatted="true">Si tu as coché « intestin entraîné » au profil, le plafond monte à %1$s g/h, seulement au-delà de %2$s.</string>
+    <!-- %1$s = plafond « intestin entraîné » (g/h), quelle que soit la durée. -->
+    <string name="method_swimming_trained_gut_any_duration" formatted="true">Si tu as coché « intestin entraîné » au profil, le plafond monte à %1$s g/h.</string>
+    <string name="method_swimming_carbs_sources">Ces plafonds sont des choix prudents de l\'appli, appuyés sur les repères publiés pour les efforts longs (Jeukendrup, 2014 ; Thomas, Erdman et Burke, 2016).</string>
+
+    <!-- %1$s = intervalle (min) ; %2$s / %3$s = bornes de l'intervalle (min) ; %4$s = minutes sans prise au départ ;
+         %5$s = minutes sans prise à la fin. -->
+    <string name="method_swimming_rhythm" formatted="true">Les prises sont prévues toutes les %1$s min, réglable de %2$s à %3$s min dans le plan ; cet intervalle passe avant celui de ton profil. Aucune prise avant %4$s min de nage ni dans les %5$s dernières minutes.</string>
+    <!-- %1$s = heure de la première prise depuis le départ (« 1 h »). -->
+    <string name="method_swimming_first_intake" formatted="true">Avec l\'intervalle par défaut, la première prise tombe à %1$s de nage.</string>
+    <string name="method_swimming_water_at_stops">L\'eau et le sel suivent ces mêmes arrêts : en nageant, il n\'y a pas de boisson en continu.</string>
+
+    <!-- %1$s = plafond d'eau du sport (mL/h) ; %2$s = part maximale de la perte estimée (%). -->
+    <string name="method_swimming_water" formatted="true">Aux arrêts, la boisson est d\'au plus %1$s mL/h et ne dépasse jamais %2$s %% de ta perte de sueur estimée : en eau libre, tu avales aussi de l\'eau, et boire plus que ce que tu perds expose à l\'hyponatrémie (sodium du sang trop bas ; Hew-Butler et al., 2015). Un léger manque d\'eau vaut mieux qu\'un excès. Le sodium suit la règle de la section « Eau et sodium », appliquée à ce volume.</string>
+    <!-- Sans plafond d'eau du sport. %1$s = part maximale de la perte estimée (%). -->
+    <string name="method_swimming_water_no_cap" formatted="true">Aux arrêts, la boisson ne dépasse jamais %1$s %% de ta perte de sueur estimée : en eau libre, tu avales aussi de l\'eau, et boire plus que ce que tu perds expose à l\'hyponatrémie (sodium du sang trop bas ; Hew-Butler et al., 2015). Un léger manque d\'eau vaut mieux qu\'un excès. Le sodium suit la règle de la section « Eau et sodium », appliquée à ce volume.</string>
+
+    <string name="method_swimming_sweat">Ta perte de sueur dans l\'eau est lue dans une table, d\'après la température de l\'eau et la combinaison seulement : ni ton profil de transpiration, ni ton intensité, ni ton poids, ni la météo de l\'air. Les mesures publiées dans l\'eau sont trop rares pour en tenir compte ; elles montrent une sueur plus faible qu\'à terre, qui augmente avec la chaleur de l\'eau (Cox et al., 2002 ; Macaluso et al., 2011).</string>
+    <!-- Ligne de la table : %1$s = bornes (« De 18 à 24 °C ») ; %2$s = perte (mL/h). -->
+    <string name="method_swimming_band_line" formatted="true">%1$s : %2$s mL/h</string>
+    <string name="method_swimming_band_any">Toute température</string>
+    <!-- Bornes d'un palier (°C) : « de » = borne basse incluse, « plus de » = exclue ; « à » = borne haute incluse. -->
+    <string name="method_swimming_band_below" formatted="true">Moins de %1$s °C</string>
+    <string name="method_swimming_band_up_to" formatted="true">Jusqu\'à %1$s °C</string>
+    <string name="method_swimming_band_above" formatted="true">Plus de %1$s °C</string>
+    <string name="method_swimming_band_from" formatted="true">%1$s °C et plus</string>
+    <string name="method_swimming_band_from_to" formatted="true">De %1$s à %2$s °C</string>
+    <string name="method_swimming_band_from_below" formatted="true">De %1$s à moins de %2$s °C</string>
+    <string name="method_swimming_band_above_up_to" formatted="true">Plus de %1$s jusqu\'à %2$s °C</string>
+    <string name="method_swimming_band_above_below" formatted="true">Plus de %1$s à moins de %2$s °C</string>
+    <!-- %1$s = température à partir de laquelle la combinaison compte (°C) ; %2$s = perte minimale avec la combinaison
+         (mL/h) ; %3$s = perte sans température saisie (mL/h). -->
+    <string name="method_swimming_sweat_wetsuit" formatted="true">Avec la combinaison, à partir de %1$s °C, la perte retenue est d\'au moins %2$s mL/h. Sans température saisie : %3$s mL/h, avec ou sans combinaison (l\'appli ne suppose pas une eau chaude).</string>
+    <!-- %1$s = seuil de l'eau chaude (°C) ; %2$s = seuil avec la combinaison (°C). -->
+    <string name="method_swimming_warm" formatted="true">Au-delà de %1$s °C, ou de %2$s °C avec la combinaison, un avertissement « eau chaude » s\'affiche : ton corps évacue mal la chaleur, même en nageant. Ralentis et écoute les signes de surchauffe ; boire davantage ne t\'en protège pas.</string>
+
+    <string name="method_swimming_advice_intro">Avant et après, le résultat de la séance affiche ces conseils :</string>
+    <!-- Conseil réservé aux séances d'une durée minimale : %1$s = conseil ; %2$s = durée minimale. -->
+    <string name="method_swimming_advice_from" formatted="true">%1$s (séance de %2$s ou plus)</string>
+    <!-- %1$s = durée minimale ; %2$s / %3$s = glucides min et max (g) ; %4$s = délai avant le départ (min). -->
+    <string name="method_swimming_advice_snack" formatted="true">Avant une séance de %1$s ou plus : une collation de %2$s à %3$s g de glucides dans les %4$s min avant.</string>
+    <!-- %1$s / %2$s = glucides min et max (g) ; %3$s = délai après la séance (min). -->
+    <string name="method_swimming_advice_recovery" formatted="true">Après : %1$s à %2$s g de glucides dans les %3$s min qui suivent.</string>
+
+    <!-- Statut des valeurs (084, CA20). %1$s = durée minimale des prises ; %2$s = plafond des glucides (g/h) ;
+         %3$s = intervalle des prises (min). -->
+    <string name="method_swimming_status" formatted="true">Choix de l\'appli, à faire relire : le seuil de %1$s, le plafond de %2$s g/h, le rythme de %3$s min, le plafond d\'eau, la table de sueur dans l\'eau, la collation avant et les seuils de l\'eau chaude. Les mesures publiées dans l\'eau sont rares et portent sur peu de nageurs : ces valeurs prudentes restent à faire relire par un diététicien du sport.</string>
+
+    <!-- Sources propres à la natation, ajoutées à la liste « Sources » de la page. -->
+    <string-array name="method_swimming_sources">
+        <item>Cox et al., J Sci Med Sport, 2002 : pertes d\'eau et boissons des nageurs et des joueurs de water-polo de haut niveau.</item>
+        <item>Macaluso et al., Science &amp; Sports, 2011 : déshydratation des nageurs selon la température de l\'eau.</item>
+        <item>Shaw et al., Int J Sport Nutr Exerc Metab, 2014 : nutrition en eau libre.</item>
+        <item>World Triathlon (règles de la combinaison) et World Aquatics (température de l\'eau en eau libre) : repères des seuils de l\'eau chaude.</item>
+    </string-array>
+</resources>

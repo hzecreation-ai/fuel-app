@@ -4630,3 +4630,27 @@ Non vérifié : autorisation des notifications non demandée pour la natation (r
 | Q-084g-27 | Suite complète (`spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug`) + release (`INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent`) | Gradle | app 2 456 (187 ignorés, dont les captures), engine 620, network 143 : 0 échec ; spotless, lint, `assembleDebug`, release verts. **data : 19 échecs d'environnement** (`SecretStoreTest`, `SecretStoreQaTest`, `IntervalsAccountOAuthTest` : `SecurityException: Framework jar verification can not be initialized` du JCE du JDK 23, aussi avec `--no-daemon`) ; module `data` et sa dépendance `engine` non modifiés (`git status` vide), verts (204) plus tôt le même jour : à relancer par la QA / la CI |
 
 Reporté au 084-j (fiche) : signal « prise hors de la fenêtre des arrêts » (Q2 du PO), « grosse prise d'un coup », champ du moteur pour les heures des conseils, écran « Plan de la séance », relecture diététicien (CA20).
+
+## 132. Natation : page « Comment c'est calculé » (084-i) — réalisation
+
+Branche `feature/084-i-natation-methode` (depuis la branche du 084-g). Fiche : [084-i](tickets/084-i-natation-page-methode.md). Natation toujours masquée (D6) : la section est cachée par défaut (`showSwimming = Sport.SWIMMING.ui.offered`) ; les tests et les captures la montrent explicitement.
+
+### 132.1 Plan et résultats
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084i-1 | CA1 : faits de la natation = règles du moteur v8 (90 min, 120 min, 60 / 90 g/h au-delà de 150 min, 30 min de 20 à 45, fenêtres 45 / 15, première prise 60 min, eau aux arrêts, 400 mL/h, 80 %, 4 paliers et leurs bornes, combinaison 22 °C / 500 mL/h, sans température 300 mL/h, eau chaude 28 / 24 °C, conseils, collation 30–60 g dès 75 min) | `settings/MethodSwimmingTest` | OK |
+| Q-084i-2 | CA3 : faits lus par `scheduleFor(SWIMMING)` / `rulesFor(SWIMMING)` ; échéancier commun de la page inchangé (20 min) ; garde-fou : exception unique `MethodFacts.kt` toujours réelle et unique | `MethodSwimmingTest`, `ScheduleParametersGuardTest` (non modifié) | OK |
+| Q-084i-3 | Première prise = créneau de `IntakeScheduler.carbSlots` (intervalle 25 ⇒ 50 min ; sans fenêtre propre ⇒ 30 min) | `MethodSwimmingTest` | OK |
+| Q-084i-4 | Plafond effectif = le plus bas du sport et de la méthode (méthode à 55 ⇒ 55 g/h, phrase « intestin entraîné » retirée) | `MethodSwimmingTest` | OK |
+| Q-084i-5 | CA4 : textes par défaut avec les valeurs du moteur (durées « 1 h 30 », « 2 h », « 2 h 30 », « 1 h » ; table ; conseils `engine_advice_*` du résultat ; statut en dernier bloc) | `MethodSwimmingTest` | OK |
+| Q-084i-6 | CA4 : mutation des paramètres de test (durées, plafonds, intervalle, eau, table à 2 paliers, eau chaude 29,5 °C, collation) ⇒ texte changé, anciennes valeurs absentes ; règle `null` ⇒ phrase retirée ; seuil de conseil > 0 ⇒ « (séance de 1 h ou plus) » | `MethodSwimmingTest` | OK |
+| Q-084i-7 | Libellés des 9 formes de bornes d'un palier ; bornes déduites des paliers du moteur | `MethodSwimmingTest` | OK |
+| Q-084i-8 | CA2, CA10 : tutoiement, aucun nombre en dur hors arguments (années des publications exceptées), aucun mot « froid », « hypotherm », « désorient » dans les chaînes, les sources et les textes rendus ; pas de nom concurrent | `MethodSwimmingTest`, `NumberUnitSpaceGuardTest` | OK |
+| Q-084i-9 | D6 : page par défaut sans la section ni ses sources ; avec `showSwimming` : chaque bloc et chaque source affichés, sections communes présentes ; défilement jusqu'au statut et à la dernière source à 200 % | `MethodSwimmingTest` (Robolectric, Compose) | OK |
+| Q-084i-10 | Captures `084-i-methode-natation-*` : de « Natation » au bas de la page ; clair, sombre (7 pages), clair-200, sombre-200 (20 pages) | `settings/MethodSwimmingCaptureTest` (`FUEL_CAPTURES_DIR`) | OK, relues ; écart ajouté après la table |
+| Q-084i-11 | Non-régression : aucun test existant modifié ; `MethodFactsTest`, `AboutMethodScreensTest`, `MethodAboutQaTest` verts ; corpus `golden/engine-v7` et `engine-v8` intacts ; `ENGINE_VERSION` inchangée | suites existantes, `git diff --name-only` | OK |
+| Q-084i-12 | CA5 : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug`, puis `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` | Gradle | **verte** : app 2 469 (188 ignorés, dont les captures), data 204 (1 ignoré), engine 620, network 143, 0 échec ; spotless, lint, `assembleDebug`, release verts (data, engine, network repris du cache de build : modules non modifiés) |
+
+### 132.2 Non vérifié / points ouverts
+- Relecture des textes par le PO (liste et 3 questions dans la fiche) ; CI.
+- Sur téléphone : rien à voir avant le 084-j (section cachée) ; au 084-j, retirer `showSwimming` avec `SportUi.offered`.
