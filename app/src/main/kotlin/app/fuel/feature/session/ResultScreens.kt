@@ -401,7 +401,6 @@ fun DetailContent(
     scrollState: ScrollState = rememberScrollState()
 ) {
     val resources = LocalResources.current
-    val params = calculation.parameters
     SubScreen(titleRes = R.string.detail_title, onBack = onBack, scrollState = scrollState) {
         val recovery = calculation.carbs.recovery
         InfoBlock(
@@ -415,11 +414,12 @@ fun DetailContent(
             ),
             modifier = Modifier.padding(top = FuelDimens.targetGap)
         )
-        if (calculation.assumptions.isNotEmpty()) {
+        if (calculation.shownAssumptions.isNotEmpty()) {
             InfoBlock(
                 variant = InfoBlockVariant.Info,
                 title = stringResource(R.string.detail_assumptions),
-                text = calculation.assumptions.joinToString("\n") { "• " + it.text(resources, params) },
+                // BUG-205 : hypothèses triées par le moteur, textes choisis d'après la séance.
+                text = calculation.shownAssumptions.joinToString("\n") { "• " + it.text(resources, calculation) },
                 modifier = Modifier.padding(top = FuelDimens.blockGap)
             )
         }

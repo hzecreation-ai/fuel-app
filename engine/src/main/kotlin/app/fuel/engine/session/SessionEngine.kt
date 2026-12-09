@@ -156,7 +156,8 @@ class SessionEngine(val parameters: EngineParameters = EngineParameters.DEFAULT)
      * - Valeurs : cibles et totaux de glucides, d'eau et de sodium à 0, cible brute à 0, `capped = false` ; perte
      *   sudorale gardée, perte de poids attendue recalculée sans eau bue.
      * - Glucides : avertissements retirés (tous décrivent la cible) ; étapes gardées seulement pour la durée
-     *   ([noIntakeScope] = [NoIntakeScope.DURATION]) ; hypothèses et récupération gardées.
+     *   ([noIntakeScope] = [NoIntakeScope.DURATION]) ; hypothèses et récupération gardées dans le résultat (liste
+     *   figée par le corpus v8) ; celles à présenter sont triées par [shownAssumptions] (BUG-205).
      * - Eau et sodium : étapes et avertissements classés par [noIntakeScope] ; « cible pendant » retirés, estimation
      *   de la perte gardée ; `EXPECTED_LOSS_ABOVE_TARGET` et l'étape `EXPECTED_BODY_MASS_LOSS` recalculés.
      * Sans étape `SOFT_CAP`, `compositionTargets()` n'a plus de plafond de séance.

@@ -107,6 +107,8 @@
     <string name="engine_assumption_mechanical_work_as_kcal">La dépense est estimée par « 1 kJ de travail ≈ 1 kcal dépensée » (rendement du pédalage d\'environ 24 %).</string>
     <string name="engine_assumption_planned_work_used">Le travail par heure vient du travail prévu de ta séance, pas de l\'IF et d\'un VI par défaut.</string>
     <string name="engine_assumption_perceived_effort_estimate">Sans capteur de puissance, la cible est une estimation à partir de la durée et de l\'intensité ressentie.</string>
+    <!-- BUG-205 (relecture PO du 084-f, Q2) : natation avec ravitaillement ; sans prise, l'hypothèse n'est pas montrée. -->
+    <string name="engine_assumption_perceived_effort_estimate_swimming">La cible de glucides est une estimation à partir de la durée et de l\'intensité ressentie.</string>
     <string name="engine_assumption_duration_estimated_from_course">Durée estimée à partir de la distance et du dénivelé.</string>
     <string name="engine_assumption_default_effort_speed" formatted="true">Vitesse sur le parcours non connue : %1$s km-effort par heure par défaut.</string>
     <string name="engine_assumption_entered_duration_takes_precedence">Une durée est saisie : elle est utilisée à la place de la durée estimée du parcours.</string>
@@ -117,7 +119,9 @@
     <string name="engine_assumption_default_sweat_saltiness">Salinité de la sueur inconnue : valeur moyenne.</string>
     <string name="engine_assumption_reference_body_mass" formatted="true">Poids non renseigné : poids de référence (%1$s kg).</string>
     <string name="engine_assumption_body_mass_used">Ton poids est utilisé pour la transpiration et la perte tolérée.</string>
-    <string name="engine_assumption_body_mass_used_in_water">Ton poids est utilisé pour la perte d\'eau tolérée et la perte de poids attendue.</string>
+    <!-- BUG-205 (relecture PO du 084-f, Q3) : deux variantes, choisies d'après la décision « prises pendant » du moteur. -->
+    <string name="engine_assumption_body_mass_used_in_water">Ton poids ne change pas l\'estimation de ta sueur dans l\'eau ; il sert à la perte d\'eau tolérée et à la perte de poids attendue.</string>
+    <string name="engine_assumption_body_mass_used_in_water_no_intake">Ton poids ne change pas l\'estimation de ta sueur dans l\'eau ; il sert seulement à la perte de poids attendue.</string>
     <string name="engine_assumption_default_water_temperature" formatted="true">Température de l\'eau non saisie : perte de sueur d\'une eau tempérée (%1$s mL/h), combinaison sans effet.</string>
     <string name="engine_assumption_carb_type_unknown">Certains produits n\'indiquent pas leur part de fructose : leurs glucides sont comptés comme du glucose.</string>
     <string name="engine_error_duration_not_positive">La durée doit être supérieure à zéro.</string>

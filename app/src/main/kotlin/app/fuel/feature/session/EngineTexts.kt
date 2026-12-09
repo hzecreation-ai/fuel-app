@@ -17,6 +17,7 @@ import app.fuel.engine.session.AfterAdvice
 import app.fuel.engine.session.BeforeAdvice
 import app.fuel.engine.session.CarbMethod
 import app.fuel.engine.session.CarbSnackAdvice
+import app.fuel.engine.session.IntakesDuringEffort
 
 // Textes des codes du moteur avec leurs valeurs chiffrées, lues dans les paramètres du moteur (et non recopiées
 // dans les chaînes) : un garde-fou changé côté moteur est affiché tel quel. Les chaînes concernées portent des
@@ -206,6 +207,28 @@ fun WarningCode.text(resources: Resources, p: EngineParameters = EngineParameter
 
 fun AssumptionCode.text(resources: Resources, p: EngineParameters = EngineParameters.DEFAULT): String =
     resources.text(textRes(), formatArgs(p))
+
+/**
+ * Texte d'une hypothèse du détail d'une séance (BUG-205, propositions du PO du 09/12/2026) : choix d'un texte, pas
+ * d'une règle (la liste vient de [SessionCalculation.shownAssumptions], triée par le moteur).
+ * - `PERCEIVED_EFFORT_ESTIMATE` : en natation, « Sans capteur de puissance » n'a pas de sens (`when` exhaustif) ;
+ * - `BODY_MASS_USED_IN_WATER` : variante « sans prise » quand rien n'est prévu pendant (`intakesDuring`).
+ */
+fun AssumptionCode.text(resources: Resources, calculation: SessionCalculation): String = when (this) {
+    AssumptionCode.PERCEIVED_EFFORT_ESTIMATE -> when (calculation.request.sport) {
+        Sport.CYCLING, Sport.RUNNING, Sport.TRAIL -> text(resources, calculation.parameters)
+        Sport.SWIMMING -> resources.getString(R.string.engine_assumption_perceived_effort_estimate_swimming)
+    }
+
+    AssumptionCode.BODY_MASS_USED_IN_WATER -> when (calculation.intakesDuring) {
+        IntakesDuringEffort.Allowed -> text(resources, calculation.parameters)
+
+        is IntakesDuringEffort.None ->
+            resources.getString(R.string.engine_assumption_body_mass_used_in_water_no_intake)
+    }
+
+    else -> text(resources, calculation.parameters)
+}
 
 fun InputError.text(
     resources: Resources,

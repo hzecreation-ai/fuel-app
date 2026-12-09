@@ -55,7 +55,7 @@ data class CalcDetailsSnapshot(
                 carbSteps = carbs.steps.map(::stepSnapshot),
                 hydrationSteps = hydration.steps.map(::stepSnapshot),
                 warnings = calculation.warnings.map { it.name },
-                assumptions = calculation.assumptions.map { it.name },
+                assumptions = calculation.shownAssumptions.map { it.name },
                 carbsGramsPerHour = carbs.values.targetGramsPerHour,
                 carbsTotalGrams = carbs.values.totalGrams,
                 rawCarbsGramsPerHour = carbs.values.rawTargetGramsPerHour,
