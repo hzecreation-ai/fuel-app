@@ -65,6 +65,7 @@ Sources citées : Jeukendrup A. (2014) *Sports Med* 44 Suppl 1:S25-33 ; Thomas, 
 | 8 | T2 | **aucune prise prescrite** (ni comptée dans la course) | [P] |
 | 9 | Avant / après | conseils de la natation repris, sur la durée totale ; collation 30–60 g dans l'heure avant si total ≥ 75 min, **au plus tard 15 min avant le départ** ; après : soif, repas habituel ; récupération CAL-3 **sur la durée totale** | [F] / [P] (15 min) |
 | 10 | Durée lue par les tables qui dépendent de la durée | **durée du segment** (aucun changement de `SessionInput`) ; seules exceptions : seuil du format court et plafond total (durée totale, points 2 et 6) | [P] |
+| 11 | Plafond des glucides de la **course du triathlon** (décision du porteur du 09/12/2026, recette PO du 085-c, point 3) | **60 g/h** si l'intestin n'est pas entraîné, **90 g/h** s'il l'est (`runCarbCapGramsPerHour`, `trainedGutRunCarbCapGramsPerHour`) ; hors format court (le plafond de 60 g/h du format court s'applique déjà) ; séances de course seule inchangées | [F] ordre de grandeur (60 g/h = limite d'un seul transporteur, Jeukendrup 2014 ; 90 g/h suppose plusieurs sucres et un intestin entraîné) / [P] application à la course après le vélo |
 
 ### Justifications
 1. **15 min** : sortie de l'eau, passage de l'horizontale à la verticale, fréquence cardiaque haute ; le haut de la fourchette du 07/12 (10–15) laisse le temps de se stabiliser avant le premier gel. L'eau n'est pas bloquée (piste « boire en continu » du vélo). [P], aucune source chiffrée.
@@ -91,4 +92,4 @@ Conséquence à connaître : avec ces durées, l'**Olympique amateur (2 h 45) n'
 ### Points à relire par le diététicien (Q12/R5)
 - Plancher imposé de 30 g/h en format court (3a) et seuil de 30 min par segment (3b).
 - Base et répartition du report (5a, 5b) ; absence de rattrapage de l'eau (5c, à conserver).
-- Durée du segment pour la course d'un format long (10).
+- Durée du segment pour la course d'un format long (10) ; plafond de la course du triathlon à 60 / 90 g/h (11, ajouté le 09/12/2026 : course d'un Ironman 88,8 → 60 g/h sans intestin entraîné).
