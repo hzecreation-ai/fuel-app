@@ -4528,3 +4528,50 @@ Branche `feature/084-e-natation-saisie` (depuis `feature/084-d-natation-donnees`
 | Q-084e-15 | Correction d'une température hors bornes : le bloc forcé déplié doit le rester pendant la saisie | `SwimmingWaterBlockQaTest` (ajouté, `@Ignore` BUG-204) | **KO** : le bloc se replie au premier caractère → [BUG-204](tickets/BUG-204-natation-bloc-eau-se-replie-pendant-la-correction.md) |
 | Q-084e-16 | Captures relues (piscine, eau libre avec ravitaillement, hors bornes ; clair / sombre ; 100 / 200 %) | lecture des PNG | OK : ni débordement ni texte coupé ; écarts à la maquette reportés au 084-j (tuile Natation sur une 2e rangée, icône provisoire, marques bassin / bouée, coche du curseur) |
 | Q-084e-17 | Suite complète après ajout des tests QA, puis release | Gradle | **verte** : app 2 360 (170 ignorés, dont BUG-204 et les 3 captures), data 204 (1 ignoré), engine 611, network 143, 0 échec ; `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` vert (tâches à jour, code de production inchangé depuis la réalisation) |
+
+## 129. Natation, résultat d'une séance : rien pendant, conseils avant / après, détail d'après l'eau (084-f) — réalisation
+
+Branche `feature/084-f-natation-resultat` (depuis `develop`, 084-b à 084-e fusionnés). Fiche : [084-f](tickets/084-f-natation-resultat-et-conseils.md) ; parent [084](tickets/084-regles-metier-par-sport-natation.md) (D4, note technique (b)) ; maquette [084-a](design/084-natation.md) « résultat ». Natation toujours masquée (D6) : les tests construisent le calcul ou ouvrent l'écran avec le sport fixé ; rien à vérifier sur téléphone.
+
+### 129.1 Plan et résultats
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084f-1 | CA1 : `intakesDuring` = `None` ⇒ « Rien à prendre » et sa raison (piscine, eau libre sans ravitaillement, séance de 1 h 30 ou moins, sport) ; ligne « 0 g · 0 mL · 0 mg » en piscine seulement ; ni jauges, ni totem, ni « Composer le ravito » ; « Modifier » seul une fois enregistrée | `SwimmingResultModelTest`, `SwimmingResultScreenTest`, `SwimmingResultTextsTest` | OK |
+| Q-084f-2 | CA2 : Avant (repas 2 à 3 h, verre d'eau au moins 2 h, collation 30 à 60 g dans les 60 min dès 75 min, pas en piscine 60 min) ; Après (« Bois selon ta soif », 24 à 30 g dans les 15 min, « Ton repas habituel ») ; après la séance ni « beaucoup » ni volume chiffré | `SwimmingResultModelTest`, `SwimmingResultTextsTest`, `SwimmingResultScreenTest` | OK |
+| Q-084f-3 | CA2 bis / CA3 : texte « eau chaude » du PO, aussi sans prise ; « prévois un accompagnateur » en eau libre sans ravitaillement 3 h, absent à 2 h et en piscine | `SwimmingResultTextsTest`, `SwimmingResultScreenTest`, `SwimmingResultModelTest` | OK |
+| Q-084f-4 | CA4 : eau libre avec ravitaillement 3 h au niveau Seuil : plafonné à 60 g/h (mention sous le total, texte propre à la natation sans « à pied ») ; origine du plafond (sport, intestin entraîné au-delà de 2 h 30, sans effet, méthode plus basse) ; plafond d'eau de 400 mL/h nommé, appliqué ou non atteint | `SwimmingResultModelTest`, `SwimmingResultTextsTest`, `SwimmingResultScreenTest` | OK |
+| Q-084f-5 | CA5 : détail d'après l'eau (« Estimation moyenne d'après l'eau : 22 °C… » ou « 18 à 24 °C (valeur par défaut) », lié à la table du moteur) ; sans prise : durée, perte de sueur estimée, perte de poids attendue, méthode sans phrase sur l'eau conseillée ; jamais de température de l'air, d'humidité ni de profil de sudation, y compris pour une séance venue d'Intervals.icu | `SwimmingResultModelTest`, `SwimmingResultScreenTest`, `SwimmingResultTextsTest` | OK |
+| Q-084f-6 | CA6 : séance enregistrée — piscine « rien pendant » (calcul refait), eau libre avec ravitaillement avec prises, entrée illisible ⇒ cibles enregistrées toutes nulles, cibles différentes du calcul refait ⇒ cibles enregistrées ; vélo, course, trail toujours avec prises ; `SavedSessionIntakes` (accueil, historique) égal à `SessionTargets` à chaque cas | `fueling/SwimmingSessionTargetsTest` | OK |
+| Q-084f-7 | CA7 : aucune chaîne de la natation (ressources, textes calculés, conseils, avertissements, méthode) ne contient froid, hypothermie, désorientation, frisson, engourdi | `SwimmingResultTextsTest` | OK |
+| Q-084f-8 | « Intestin entraîné » transmis pour la natation (90 g/h au-delà de 2 h 30), jamais pour la course (changement de `SessionForm`, hors du périmètre annoncé) | `SwimmingTrainedGutTest`, `TrainedGutTest` (inchangé) | OK |
+| Q-084f-9 | CA8 : captures `084-f-piscine-*`, `084-f-piscine-enregistree-*`, `084-f-piscine-detail-*`, `084-f-eau-libre-sans-ravito-*` (1 h 15), `084-f-eau-libre-sans-ravito-chaude-*` (2 h 30, 27 °C), `084-f-eau-libre-ravito-*` et `-detail-*` (3 h) ; clair / sombre, 100 / 200 %, haut / bas, 56 images | `SwimmingResultCaptureTest` (`FUEL_CAPTURES_DIR`) | OK, relues : ni débordement ni texte coupé |
+| Q-084f-10 | Non-régression : aucun test existant modifié (`git diff --stat 94c5975 -- app/src/test` : seulement les 6 nouveaux fichiers), `:engine` non touché, corpus `golden/engine-v7` et `engine-v8` intacts ; garde-fous `NumberUnitSpaceGuardTest` et `PackageDependencyGuardTest` verts | suites existantes | OK |
+| Q-084f-11 | CA9 : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug`, puis `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` | Gradle | **verte** : app 2 403 (176 ignorés, dont les 7 captures), data 204 (1 ignoré), engine 611, network 143, 0 échec ; release verte |
+
+### 129.2 Non vérifié / points ouverts
+- Carte de l'accueil et fiche de l'historique d'une séance sans prise : la règle est testée (`SavedSessionIntakes`) ; l'affichage est couvert depuis la revue + QA (Q-084f-13, Q-084f-14).
+- Textes rédigés par le développeur à faire relire par le PO (liste dans la fiche).
+- Hypothèses du moteur dans le détail (« Sans capteur de puissance… », poids et « perte d'eau tolérée » sans prise) et méthode `method_perceived` (90 g/h, trail) peu adaptées à la natation : textes du moteur, non modifiés ici.
+- Bloc « À l'arrêt, toutes les 30 min » de la maquette : 084-g. CI à constater sur la PR.
+
+### 129.3 Revue + QA (09/12/2026)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084f-12 | « Intestin entraîné » coché : le trail et le vélo sans capteur ne l'envoient toujours pas (changement de `SessionForm`) | `SwimmingTrainedGutTest` (cas ajouté) | OK |
+| Q-084f-13 | Fiche d'une séance : `recordWithTargetsOf` dit « rien pendant » pour une piscine, pas pour l'eau libre avec ravitaillement, le vélo, la course ; la liste (`recordOf`) ne le calcule pas | `history/SwimmingNothingDuringRecordTest` (ajouté) | OK |
+| Q-084f-14 | Carte de l'accueil : « Rien à prendre pendant » à la place des trois besoins ; besoins gardés sinon | `home/HomeHeroNothingDuringTest` (ajouté, Robolectric) | OK ; contre-épreuve (pastille seulement si `hasPlan`) rouge puis annulée |
+| Q-084f-15 | Contre-épreuves : `SessionForm` sans la condition « intestin entraîné » ; bloc « Rien à prendre » seulement pour la raison `SPORT` | `SwimmingTrainedGutTest`, `SwimmingResultScreenTest` | rouges (1 + 3 tests) puis annulées, `git diff -- app/src/main` vide |
+| Q-084f-16 | Détail d'une piscine 60 min : « Hypothèses retenues » | capture `084-f-piscine-detail-clair-haut.png` | **KO** : « la cible est une estimation… » et « perte d'eau tolérée » sans prise → [BUG-205](tickets/BUG-205-natation-hypotheses-du-detail-sans-prise-inexactes.md) (avant le 084-j) |
+| Q-084f-17 | Méthode d'une natation avec ravitaillement | capture `084-f-eau-libre-ravito-detail-*-bas.png` | **KO** : `method_perceived` cite 90 g/h et le trail alors que l'écran dit « plafonné à 60 g/h » → à corriger dans la PR (fiche 084-f, Revue + QA, défaut 4) |
+| Q-084f-18 | Captures relues (56) | lecture des PNG | OK : ni débordement ni texte coupé, contrastes corrects ; partie centrale du détail non capturée (vérifiée par `SwimmingResultScreenTest`) |
+| Q-084f-19 | Suite complète et release | Gradle | **verte** : app 2 408 (176 ignorés), data 204 (1 ignoré), engine 611, network 143, 0 échec ; release verte |
+
+### 129.4 Corrections après revue (09/12/2026)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084f-20 | Textes du PO mot pour mot (combinaison sans température, origines du plafond, méthode de l'eau avec l'hyponatrémie, texte « plafonné » de la natation), gorgées au bord en piscine (décision du porteur), séance courte | `SwimmingResultTextsTest`, `SwimmingResultScreenTest` | OK |
+| Q-084f-21 | Q-084f-17 corrigé : méthode des glucides propre au sport d'eau à plafond (`method_perceived_swimming`), chiffres lus dans les règles (autres règles ⇒ autres chiffres), jamais « trail » ; course : texte commun | `SwimmingResultTextsTest`, `SwimmingResultModelTest`, `SwimmingResultScreenTest` | OK |
+| Q-084f-22 | Collation sans quantités (invariant rompu) : ligne non affichée | `SwimmingResultModelTest` | OK |
+| Q-084f-23 | Captures « milieu » du détail : ligne « Plafond d'eau du sport 400 mL/h », « Non atteint ici » (3 h, 22 °C) et « Appliqué » (4 h, 30 °C) ; piscine avec les gorgées au bord ; 72 images relues | `SwimmingResultCaptureTest` (`FUEL_CAPTURES_DIR`) | OK |
+| Q-084f-24 | Q-084f-16 (hypothèses du moteur) : non corrigé ici → BUG-205, propositions du PO ajoutées à la fiche | — | reporté |
+| Q-084f-25 | Suite complète et release | Gradle | **verte** : app 2 411 (177 ignorés), data 204 (1 ignoré), engine 611, network 143, 0 échec ; release verte |

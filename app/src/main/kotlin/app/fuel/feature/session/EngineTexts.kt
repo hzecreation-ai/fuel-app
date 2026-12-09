@@ -61,7 +61,10 @@ enum class CappedTextVariant {
     TRAINED_GUT,
 
     /** D. Course ou trail. */
-    RUNNING
+    RUNNING,
+
+    /** E. Natation (ticket 084-f) : plafond propre au sport, prises à l'arrêt. */
+    SWIMMING
 }
 
 private const val CAP_EPSILON = 1e-9
@@ -76,16 +79,15 @@ private const val MINUTES_PER_HOUR = 60.0
  */
 fun SessionCalculation.cappedTextVariant(): CappedTextVariant {
     // `when` exhaustif (ticket 083) : un nouveau sport doit choisir son texte.
-    val onFoot = when (request.sport) {
-        Sport.CYCLING -> false
+    val fixed = when (request.sport) {
+        Sport.CYCLING -> null
 
-        Sport.RUNNING, Sport.TRAIL -> true
+        Sport.RUNNING, Sport.TRAIL -> CappedTextVariant.RUNNING
 
-        // Natation (084-c) : variante D provisoire (plafond fixe selon la durée, sans puissance), texte définitif
-        // tranché avec l'écran de la natation (084-f).
-        Sport.SWIMMING -> true
+        // Natation : texte propre (ticket 084-f, note de la revue du 084-c : la variante D dit « à pied »).
+        Sport.SWIMMING -> CappedTextVariant.SWIMMING
     }
-    if (onFoot) return CappedTextVariant.RUNNING
+    if (fixed != null) return fixed
     if (carbMethod != CarbMethod.POWER) return CappedTextVariant.SHORT_EFFORT
     val cycling = parameters.cycling
     val hours = durationMinutes / MINUTES_PER_HOUR
@@ -109,6 +111,7 @@ fun SessionCalculation.cappedAtSoftCapText(resources: Resources): String {
         CappedTextVariant.TRAINED_GUT_WOULD_HELP -> R.string.engine_warning_capped_at_soft_cap
         CappedTextVariant.TRAINED_GUT -> R.string.engine_warning_capped_at_soft_cap_trained_gut
         CappedTextVariant.RUNNING -> R.string.engine_warning_capped_at_soft_cap_running
+        CappedTextVariant.SWIMMING -> R.string.engine_warning_capped_at_soft_cap_swimming
     }
     return resources.getString(res, n(cap, 0))
 }

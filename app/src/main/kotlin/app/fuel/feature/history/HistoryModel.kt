@@ -66,7 +66,9 @@ data class SessionRecord(
     val sodium: NutrientRecord,
     val hasPlan: Boolean,
     val drinkPlanned: Boolean,
-    val feedback: FeedbackEntity?
+    val feedback: FeedbackEntity?,
+    /** Aucune prise pendant la séance (ticket 084-f, CA6) ; renseigné pour la fiche seulement. */
+    val nothingDuring: Boolean = false
 ) {
     val takenCount: Int get() = intakes.count { it.status == IntakeStatus.TAKEN }
 

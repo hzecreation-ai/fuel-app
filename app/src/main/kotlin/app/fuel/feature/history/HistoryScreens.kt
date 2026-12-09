@@ -622,7 +622,9 @@ private fun RealizedSection(record: SessionRecord) {
     if (!comparison.showsGauges && !comparison.noPlan) return
     SectionHeader(stringResource(R.string.history_j_realized_on_planned))
     if (comparison.noPlan) {
-        Text(stringResource(R.string.history_j_no_plan), style = MaterialTheme.typography.bodyMedium)
+        // Ticket 084-f (CA6) : séance sans prise pendant, rien n'était prévu (et non « pas de plan »).
+        val text = if (record.nothingDuring) R.string.home_nothing_during else R.string.history_j_no_plan
+        Text(stringResource(text), style = MaterialTheme.typography.bodyMedium)
         return
     }
     RecordGaugesRow(comparison)

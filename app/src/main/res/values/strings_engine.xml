@@ -75,6 +75,8 @@
     <string name="engine_warning_capped_at_soft_cap_trained_gut" formatted="true">Ta cible est ramenée à %1$s g/h, le plafond conseillé pour cette durée, même avec un intestin entraîné : au-delà, tu t\'exposes à des troubles digestifs.</string>
     <!-- D. Course ou trail. -->
     <string name="engine_warning_capped_at_soft_cap_running" formatted="true">Ta cible est ramenée à %1$s g/h, le plafond conseillé : à pied, ton intestin tolère moins bien de forts apports.</string>
+    <!-- E. Natation (ticket 084-f) : plafond propre au sport, prises à l'arrêt. -->
+    <string name="engine_warning_capped_at_soft_cap_swimming" formatted="true">Ta cible est ramenée à %1$s g/h, le plafond conseillé en natation : tu avales chaque prise d\'un coup, à l\'arrêt dans l\'eau, et au-delà ton intestin risque de ne pas suivre.</string>
     <string name="engine_warning_intensity_below_table">Intensité très faible, en dehors du tableau de calcul : la valeur la plus basse du tableau a été utilisée.</string>
     <string name="engine_warning_intensity_above_table">Intensité très élevée, en dehors du tableau de calcul : la valeur la plus haute du tableau a été utilisée.</string>
     <string name="engine_warning_duration_above_table">Séance plus longue que le tableau de calcul : la valeur de la plus longue durée a été utilisée.</string>

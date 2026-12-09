@@ -162,7 +162,12 @@ private fun AppHero(
                         onShowIntervals = intervalsLink(session, heroDate(session), actions.onShowIntervals)
                     )
                 }
-                NeedsRow(session)
+                // Ticket 084-f (CA6) : séance sans prise pendant, « Rien à prendre pendant » à la place de trois zéros.
+                if (item.nothingDuring) {
+                    StatusPill(StatusPillState.Neutral, stringResource(R.string.home_nothing_during))
+                } else {
+                    NeedsRow(session)
+                }
                 StepPills(item)
                 // Ticket 081 : produits du plan sous les pastilles d'étape, si le réglage est activé.
                 if (showPlanProducts && item.plan.isNotEmpty()) PlanProductsRow(item.plan)

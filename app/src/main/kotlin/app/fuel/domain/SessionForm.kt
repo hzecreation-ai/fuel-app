@@ -3,6 +3,7 @@ package app.fuel.domain
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.UserProfile
 import app.fuel.data.model.WeatherSource
+import app.fuel.engine.EngineParameters
 import app.fuel.engine.InputError
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
@@ -381,8 +382,11 @@ data class SessionForm(
             bodyMassKg = profile.weightKg,
             plannedWorkJoules = plannedWorkJoulesInUse.takeIf { power },
             blocksAveragePowerWatts = blocksAveragePowerWatts.takeIf { power && plannedWorkJoulesInUse != null },
-            // Ticket 097 : le réglage ne concerne que le vélo avec puissance (la course garde sa matrice).
-            trainedGut = power && profile.trainedGut,
+            // Ticket 097 : le réglage ne concerne que le vélo avec puissance (la course garde sa matrice) ; ticket 084-f :
+            // et tout sport dont les règles ont un plafond « intestin entraîné » (natation, 90 g/h au-delà de 2 h 30).
+            trainedGut =
+                (power || EngineParameters.DEFAULT.rulesFor(sport).trainedGutCarbSoftCapGramsPerHour != null) &&
+                    profile.trainedGut,
             // Heure la plus chaude : seulement avec la prévision de la fenêtre saisie (décision du porteur, BUG-044) ;
             // départ ou durée modifiés ⇒ nouvelle prévision (relance, ou avant « Calculer »), sinon plus de pic.
             peakTemperatureCelsius = forecastPeakTemperature.takeIf { air && weatherSource == WeatherSource.AUTO },

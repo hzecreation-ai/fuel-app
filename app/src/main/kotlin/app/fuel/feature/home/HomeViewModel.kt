@@ -12,6 +12,7 @@ import app.fuel.data.repository.ProfileRepository
 import app.fuel.data.repository.SessionRepository
 import app.fuel.domain.FuelingPlanOps
 import app.fuel.domain.SavedIntervalsSession
+import app.fuel.domain.SavedSessionIntakes
 import app.fuel.domain.SessionPrecalculator
 import app.fuel.domain.hasSavedSchedule
 import app.fuel.domain.needsInput
@@ -92,7 +93,9 @@ class HomeViewModel(
                             hasSchedule = hasSchedule,
                             // Ticket 063 : prises déjà lues avec la séance (aucune requête de plus).
                             intakeCount = details?.intakes?.size ?: 0,
-                            plan = details?.items?.let(PlanPreviews::itemsOf).orEmpty()
+                            plan = details?.items?.let(PlanPreviews::itemsOf).orEmpty(),
+                            // Ticket 084-f (CA6) : « rien pendant » d'après le calcul refait de la séance.
+                            nothingDuring = SavedSessionIntakes.nothingDuring(session)
                         )
                     }
             }

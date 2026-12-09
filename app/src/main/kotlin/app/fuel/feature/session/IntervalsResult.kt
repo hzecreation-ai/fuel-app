@@ -37,6 +37,9 @@ import app.fuel.domain.ftpNeeded
 import app.fuel.feature.home.IntervalsLogo
 import app.fuel.ui.components.ActionPair
 import app.fuel.ui.components.ActionPairPrimary
+import app.fuel.ui.components.FuelButton
+import app.fuel.ui.components.FuelButtonSize
+import app.fuel.ui.components.FuelButtonVariant
 import app.fuel.ui.components.LoadingBlock
 import app.fuel.ui.components.SegmentPosition
 import app.fuel.ui.components.SegmentedBlock
@@ -93,13 +96,19 @@ internal fun ResultSourceBanners(source: ResultSource, calculation: SessionCalcu
     val conditions = calculation.hydration.conditions
     val temperature = SessionFormat.number(conditions.temperatureCelsius, 1)
     val humidity = SessionFormat.number(conditions.relativeHumidityPercent)
-    val weather = when (source.weatherSource) {
-        WeatherSource.AUTO -> stringResource(R.string.result_weather_forecast, temperature, humidity)
+    // Ticket 084-f (note de la revue du 084-e) : sudation dans l'eau, l'air n'est ni lu ni à citer (ses valeurs ne sont
+    // que les défauts des paramètres) ; seule la ligne de la source reste, l'eau retenue est dans le conseil.
+    val weather = if (!ResultScreenModel.showsAirConditions(calculation)) {
+        null
+    } else {
+        when (source.weatherSource) {
+            WeatherSource.AUTO -> stringResource(R.string.result_weather_forecast, temperature, humidity)
 
-        WeatherSource.NONE -> stringResource(R.string.result_weather_unknown, temperature, humidity)
+            WeatherSource.NONE -> stringResource(R.string.result_weather_unknown, temperature, humidity)
 
-        // Saisie à la main (après « Modifier ») : rien à signaler.
-        WeatherSource.MANUAL -> null
+            // Saisie à la main (après « Modifier ») : rien à signaler.
+            WeatherSource.MANUAL -> null
+        }
     }
     val count = if (weather != null) 2 else 1
     SegmentedGroup(Modifier.padding(top = FuelDimens.blockGap)) {
@@ -157,6 +166,15 @@ internal fun ResultActions(
 ) {
     val edit = stringResource(R.string.result_j_edit)
     when (primary) {
+        // Ticket 084-f : séance sans prise déjà enregistrée, « Modifier » seul (pilule tonale pleine largeur).
+        ResultPrimaryAction.EditOnly -> FuelButton(
+            text = edit,
+            onClick = onEdit,
+            variant = FuelButtonVariant.Tonal,
+            size = FuelButtonSize.Giant,
+            modifier = Modifier.fillMaxWidth()
+        )
+
         ResultPrimaryAction.Compose -> ActionPair(
             primaryText = stringResource(R.string.home_compose),
             onPrimary = onCompose,
