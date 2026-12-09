@@ -9,6 +9,10 @@ import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Stock
+import app.fuel.domain.CompanionItem
+import app.fuel.domain.CompanionPlanModel
+import app.fuel.domain.CompanionStop
+import app.fuel.domain.StopState
 import app.fuel.testing.LiveFixtures
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

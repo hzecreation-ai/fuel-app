@@ -51,8 +51,6 @@ import app.fuel.engine.schedule.IntakeLabeler
 import app.fuel.engine.schedule.IntakeSchedule
 import app.fuel.engine.schedule.ScheduledIntake
 import app.fuel.feature.session.SessionFormat
-import app.fuel.feature.session.outsideWindowLineText
-import app.fuel.feature.session.scheduleWarningText
 import app.fuel.feature.session.text
 import app.fuel.ui.components.ChoiceGroup
 import app.fuel.ui.components.ChoiceOption

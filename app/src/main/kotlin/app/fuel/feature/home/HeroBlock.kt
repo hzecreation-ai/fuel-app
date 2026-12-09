@@ -55,6 +55,7 @@ import app.fuel.ui.components.StatusPill
 import app.fuel.ui.components.StatusPillState
 import app.fuel.ui.iconRes
 import app.fuel.ui.labelRes
+import app.fuel.ui.sportLabel
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.FuelShapes
 import app.fuel.ui.theme.LocalFuelPalette
@@ -149,7 +150,7 @@ private fun AppHero(
     val id = session.id
     val summary = plannedSummary(session)
     val name = session.originName?.takeIf { it.isNotBlank() } ?: stringResource(session.sport.labelRes())
-    val subtitle = subtitle(stringResource(session.sport.labelRes()), timing)
+    val subtitle = subtitle(session.sportLabel(), timing)
     SegmentedGroup(modifier.fillMaxWidth()) {
         SegmentedBlock(SegmentPosition.First, hero = true) {
             Column(
@@ -531,7 +532,7 @@ private fun timingText(timing: HeroTiming): String = when (timing) {
 @Composable
 internal fun plannedSummary(session: SessionEntity): String = stringResource(
     R.string.home_planned_item,
-    stringResource(session.sport.labelRes()),
+    session.sportLabel(),
     PlannedSummaryFormat.start(session.plannedStartAt),
     // Ticket 040 : durée insécable (« 1 h 15 » jamais coupé en fin de ligne).
     SessionFormat.duration(LocalResources.current, session.durationMin.toDouble()).replace(' ', NO_BREAK)

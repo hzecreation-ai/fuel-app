@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fuel.R
 import app.fuel.data.db.entity.SessionDetails
+import app.fuel.domain.CompanionPlanModel
+import app.fuel.domain.CompanionStop
 import app.fuel.feature.session.SessionFormat
 import app.fuel.ui.components.EmptyState
 import app.fuel.ui.components.KeepScreenOn

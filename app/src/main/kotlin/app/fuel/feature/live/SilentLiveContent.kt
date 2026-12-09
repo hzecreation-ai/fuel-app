@@ -38,6 +38,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import app.fuel.R
 import app.fuel.data.db.entity.SessionEntity
+import app.fuel.domain.CompanionPlanModel
+import app.fuel.domain.CompanionStop
+import app.fuel.domain.StopState
 import app.fuel.feature.session.SessionFormat
 import app.fuel.ui.components.KeepScreenOn
 import app.fuel.ui.components.NutrientKit

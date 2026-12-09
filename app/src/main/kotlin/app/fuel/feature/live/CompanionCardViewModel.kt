@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.fuel.data.db.entity.SessionDetails
 import app.fuel.data.repository.SessionRepository
+import app.fuel.domain.CompanionPlanModel
+import app.fuel.domain.CompanionStop
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map

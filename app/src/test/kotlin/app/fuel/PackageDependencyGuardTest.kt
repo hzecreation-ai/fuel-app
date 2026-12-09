@@ -181,6 +181,8 @@ internal object PackageDependencyRules {
         "products.productSummary",
         // Avertissement santé repris dans « À propos ».
         "onboarding.DisclaimerText",
+        // Contenu d'un arrêt écrit comme sur la carte accompagnateur, repris par la fiche de l'historique (084-j).
+        "live.CompanionTexts",
         // Séances à venir : composables et modèle d'affichage communs à l'accueil et à Nouvelle séance (036).
         "home.ChevronIcon",
         "home.ConnectRow",

@@ -5,6 +5,8 @@
     <string name="session_water_venue">Lieu</string>
     <string name="water_venue_pool">Piscine</string>
     <string name="water_venue_open_water">Eau libre</string>
+    <!-- Ticket 084-j : sport et lieu d'une séance enregistrée (« Natation · Piscine », accueil et historique). -->
+    <string name="session_sport_venue">%1$s · %2$s</string>
     <string name="session_water_pool_help">En piscine, rien n\'est prévu pendant la séance : tout se joue avant et après.</string>
 
     <!-- Ravitaillement prévu (eau libre seulement) ; %1$s : durée minimale des prises (« 1 h 30 »). -->

@@ -256,30 +256,3 @@ fun AdviceWarning.text(resources: Resources, rules: SportRules): String = resour
             listOfNotNull(rules.escortWithoutFeedSupportAfterMinutes?.let { n(it / MINUTES_PER_HOUR, 1) })
     }
 )
-
-/**
- * Texte d'un avertissement de l'échéancier : `INTAKE_IN_NO_CARB_WINDOW` a une variante quand la fenêtre vaut pour toute
- * prise ([ScheduleParameters.windowsApplyToAllIntakes], natation ; relecture PO du 084-g, Q2, ticket 084-j), avec les
- * minutes lues dans les réglages effectifs de l'échéancier [schedule].
- */
-fun WarningCode.scheduleWarningText(resources: Resources, schedule: ScheduleParameters, p: EngineParameters): String =
-    if (this == WarningCode.INTAKE_IN_NO_CARB_WINDOW && schedule.windowsApplyToAllIntakes) {
-        resources.getString(
-            R.string.engine_warning_intake_outside_stops_window,
-            n(schedule.noCarbFirstMinutes, 0),
-            n(schedule.noCarbLastMinutes, 0)
-        )
-    } else {
-        text(resources, p)
-    }
-
-/** Repère d'une prise hors de la fenêtre sur sa ligne (RAV-4 CA2) ; variante « arrêts » comme [scheduleWarningText]. */
-fun ScheduleParameters.outsideWindowLineText(resources: Resources): String = if (windowsApplyToAllIntakes) {
-    resources.getString(
-        R.string.schedule_intake_outside_stops_window,
-        n(noCarbFirstMinutes, 0),
-        n(noCarbLastMinutes, 0)
-    )
-} else {
-    resources.getString(R.string.schedule_intake_no_carb_window)
-}

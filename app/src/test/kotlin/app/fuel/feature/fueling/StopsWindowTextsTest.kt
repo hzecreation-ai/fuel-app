@@ -4,8 +4,6 @@ import app.fuel.R
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.Sport
 import app.fuel.engine.WarningCode
-import app.fuel.feature.session.outsideWindowLineText
-import app.fuel.feature.session.scheduleWarningText
 import app.fuel.feature.session.text
 import org.junit.Assert.assertEquals
 import org.junit.Test

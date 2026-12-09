@@ -49,13 +49,15 @@ import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.Symptom
 import app.fuel.data.model.WeatherSource
+import app.fuel.domain.CompanionStop
 import app.fuel.engine.Sport
 import app.fuel.engine.composition.Nutrient
 import app.fuel.engine.session.AfterAdvice
 import app.fuel.feature.home.IntervalsLogo
+import app.fuel.feature.live.CompanionTexts
+import app.fuel.feature.profile.SPORTS
 import app.fuel.feature.session.SessionFormat
 import app.fuel.reminders.ReminderPlan
-import app.fuel.ui.OFFERED_SPORTS
 import app.fuel.ui.components.ActionPair
 import app.fuel.ui.components.ChoiceGroup
 import app.fuel.ui.components.ChoiceGroupLayout
@@ -85,6 +87,7 @@ import app.fuel.ui.components.labelRes
 import app.fuel.ui.components.stateColor
 import app.fuel.ui.iconRes
 import app.fuel.ui.labelRes
+import app.fuel.ui.sportLabel
 import app.fuel.ui.theme.FuelDimens
 import app.fuel.ui.theme.FuelShapes
 import app.fuel.ui.theme.FuelTheme
@@ -218,7 +221,7 @@ private fun HistoryTitle(ui: HistoryUi) {
 private fun HistoryFilters(filters: HistoryFilters, actions: HistoryActions) {
     val sportTitle = stringResource(R.string.history_filter_sport)
     val periodTitle = stringResource(R.string.history_filter_period)
-    val sports = (listOf<Sport?>(null) + OFFERED_SPORTS).map { sport ->
+    val sports = (listOf<Sport?>(null) + SPORTS).map { sport ->
         val label = stringResource(sport?.labelRes() ?: R.string.history_sport_all)
         ChoiceOption(sport, label, description = "$sportTitle : $label")
     }
@@ -295,7 +298,7 @@ private fun HistoryRow(record: SessionRecord, position: SegmentPosition, onOpen:
                         Text(
                             stringResource(
                                 R.string.history_item_sport_duration,
-                                stringResource(session.sport.labelRes()),
+                                session.sportLabel(),
                                 durationText(resources, record.actualMinutes)
                             ),
                             style = MaterialTheme.typography.bodyMedium,
@@ -544,7 +547,7 @@ private fun RecordHeader(record: SessionRecord) {
             modifier = Modifier.semantics { heading() }
         )
         Text(
-            stringResource(R.string.record_when, formatWhen(record.startMs), stringResource(session.sport.labelRes())),
+            stringResource(R.string.record_when, formatWhen(record.startMs), session.sportLabel()),
             style = MaterialTheme.typography.bodyMedium,
             color = palette.onSurfaceVariant
         )
@@ -809,7 +812,8 @@ private fun IntakesSection(record: SessionRecord, actions: SessionRecordActions)
                 SegmentPosition.of(index, count),
                 record.intakesCorrectable,
                 actions.onSetTaken,
-                showStatus = record.tracksIntakes
+                showStatus = record.tracksIntakes,
+                stop = record.stops.firstOrNull { it.intakeId == intake.id }
             )
         }
         if (markAll) {
@@ -828,14 +832,25 @@ private fun IntakeRow(
     position: SegmentPosition,
     correctable: Boolean,
     onSetTaken: (Long, Boolean) -> Unit,
-    showStatus: Boolean = true
+    showStatus: Boolean = true,
+    stop: CompanionStop? = null
 ) {
     val time = ReminderPlan.formatSessionTime(intake.plannedOffsetSec * 1_000L)
     val taken = intake.status == IntakeStatus.TAKEN
+    val resources = LocalResources.current
     SegmentedItem(
-        title = intake.label,
+        // Sport sans rappel (084-j, note du 084-g) : contenu de l'arrêt (« 125 mL de boisson + 1 gel »), pas le nom du
+        // produit (« Bidon… »), puis ses glucides.
+        title = stop?.let { CompanionTexts.content(resources, it) } ?: intake.label,
         // BUG-208 : sport sans rappel (natation), aucun statut de suivi (« Non confirmé »), l'heure et le contenu.
-        subtitle = if (showStatus) stringResource(intake.status.labelRes()) else null,
+        subtitle = when {
+            showStatus -> stringResource(intake.status.labelRes())
+
+            stop != null ->
+                CompanionTexts.carbs(resources, stop.carbsG) + " " + stringResource(R.string.companion_carbs_label)
+
+            else -> null
+        },
         position = position,
         leading = { Text(time, style = FuelTheme.textStyles.figureDay) },
         trailing = if (correctable) {

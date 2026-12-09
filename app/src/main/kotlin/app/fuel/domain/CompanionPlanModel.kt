@@ -1,4 +1,4 @@
-package app.fuel.feature.live
+package app.fuel.domain
 
 import app.fuel.data.db.entity.ScheduledIntakeEntity
 import app.fuel.data.db.entity.SessionDetails

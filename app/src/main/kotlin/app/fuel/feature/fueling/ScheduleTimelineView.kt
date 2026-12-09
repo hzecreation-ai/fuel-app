@@ -53,7 +53,6 @@ import app.fuel.engine.schedule.HydrationTrack
 import app.fuel.engine.schedule.IntakeSchedule
 import app.fuel.engine.schedule.ScheduledIntake
 import app.fuel.feature.session.SessionFormat
-import app.fuel.feature.session.outsideWindowLineText
 import app.fuel.ui.ContainerUi
 import app.fuel.ui.components.ChoiceGroup
 import app.fuel.ui.components.ChoiceOption
