@@ -1,6 +1,6 @@
 # Ticket 084-i — Natation : page « Comment c'est calculé »
 
-- **Statut** : en revue
+- **Statut** : prêt pour PR
 - **Taille** : S
 - **Agent** : developpeur, puis revue + QA (relecture des textes par le PO)
 - **Dépendances** : 084-c
@@ -13,7 +13,7 @@ Expliquer les règles de la natation sur la page « méthode » (INF-2), à part
 - [x] CA1 — Une section « Natation » décrit, en tutoyant : rien pendant en piscine ; en eau libre, prises seulement avec un ravitaillement et **au-delà de** 1 h 30 ; plafond 60 g/h (90 g/h avec « intestin entraîné », **au-delà de 2 h 30** seulement) ; rythme des prises (30 min, première à 60 min) ; boisson ≤ 400 mL/h et ≤ perte estimée (prévention de l'hyponatrémie) ; sudation d'après la température de l'eau et la combinaison (table), sans profil, intensité ni poids ; avertissement « eau chaude » ; conseils avant / après (décisions PO 08/12, Q3, Q4, Q6, Q8, Q9, Q11). Les chiffres sont **lus** dans `EngineParameters.DEFAULT.rulesFor(SWIMMING)` et la table du bloc `hydration`, pas recopiés dans les textes.
 - [x] CA2 — Les valeurs [CHOIX PROJET] sont présentées comme telles, avec la recommandation de relecture par un diététicien du sport (CA20 du 084) ; aucune phrase sur le froid, l'hypothermie ou la désorientation comme effet de la nutrition (CA10).
 - [x] CA3 — `ScheduleParametersGuardTest` : l'exception unique `MethodFacts.kt` reste unique ; la section natation passe par `scheduleFor(SWIMMING)` / `rulesFor(SWIMMING)`.
-- [ ] CA4 — Tests de la page (valeurs affichées = paramètres ; mutation d'un paramètre de test ⇒ texte changé) ; textes relus par le PO (noté ici). *Tests faits (`MethodSwimmingTest`) ; relecture PO à faire (liste des textes ci-dessous).*
+- [x] CA4 — Tests de la page (valeurs affichées = paramètres ; mutation d'un paramètre de test ⇒ texte changé) ; textes relus par le PO (noté ici). *Relecture PO du 09/12 (`docs/revues/2026-12-09-084i-textes-po.md`) : validés avec corrections, toutes appliquées (voir « Corrections après relecture du PO »).*
 - [ ] CA5 — `./gradlew spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` vert ; CI verte. *Local : voir `docs/tests.md` § 132 ; CI à faire.*
 
 ## Fichiers concernés
@@ -41,7 +41,7 @@ Une règle absente des paramètres (`null`) retire sa phrase ; un seuil de conse
 
 **À faire au 084-j** : la suppression de `SportUi.offered` touchera ce nouveau lecteur (`MethodScreen`, paramètre `showSwimming`) : le retirer et montrer la section toujours.
 
-### Textes rédigés (à faire relire par le PO) — `res/values/strings_method_swimming.xml`
+### Textes rédigés (version initiale, relue par le PO ; corrections plus bas) — `res/values/strings_method_swimming.xml`
 - `method_swimming_title` : « Natation »
 - `method_swimming_intro` : « On ne mange ni ne boit en nageant : la natation a ses propres règles, qui remplacent celles des sections précédentes quand elles diffèrent. L'intensité se donne au ressenti. »
 - `method_swimming_pool` : « En piscine, rien n'est prévu pendant la séance, quelle que soit sa durée : ni glucides, ni eau, ni sodium. Au bord, quelques gorgées selon ta soif restent possibles. Tout se joue avant et après. »
@@ -103,3 +103,20 @@ Passe unique revue de code + QA sur `feature/084-i-natation-methode` (commit 33f
 ### Observations (mineures, non bloquantes)
 - À 200 %, « 200 mL/h » se coupe en « 200 mL/ » + « h » (capture `clair-200-08`) : même coupure à la barre oblique que celle déjà notée au [BUG-101](BUG-101-espace-fine-milliers-peu-visible.md) (« mg/h » du résultat), comportement commun de l'appli, pas propre au 084-i.
 - `method_swimming_status` cite toujours « le plafond d'eau » et « la collation avant », même si ces règles devenaient `null` ; sans effet en v8, reporté en note au 084-j.
+
+## Corrections après relecture du PO (09/12/2026, développeur)
+Relecture : [`docs/revues/2026-12-09-084i-textes-po.md`](../revues/2026-12-09-084i-textes-po.md) (« validés avec corrections »). Textes repris mot pour mot dans `strings_method_swimming.xml` :
+- **Bloquantes** :
+  - `method_swimming_escort` : « En eau libre, au-delà de %1$s sans ravitaillement, l'appli te conseille de prévoir un accompagnateur. »
+  - `method_swimming_carbs` : « … qu'en course à pied et en trail (une séance facile reçoit donc peu), et plafonnés à %1$s g/h : … » (« sans minimum » retiré).
+  - `method_swimming_sweat_wetsuit` : « Ces valeurs valent sans combinaison. » en tête.
+  - `method_swimming_advice_from` : « %1$s Seulement pour une séance de %2$s ou plus. »
+  - `method_swimming_status` : « Choix de l'appli : le seuil de %1$s, le plafond de %2$s g/h, la durée à partir de laquelle « intestin entraîné » joue, le rythme de %3$s min, … » (plus de redite « à faire relire » ; aucun chiffre en dur, aucun nouvel argument).
+- **Recommandées** :
+  - `method_swimming_intro` : les quatre points qui changent sont nommés (horaires des prises, boissons en continu, estimation de la sueur, plafond des glucides).
+  - `method_swimming_open_water` : « … et si la séance dure plus de %1$s (à %1$s pile, rien n'est prévu pendant). … ».
+  - `method_swimming_rhythm` : « cet intervalle remplace celui de ton profil ».
+  - Bornes : « Plus de %1$s et jusqu'à %2$s °C », « Plus de %1$s et moins de %2$s °C ».
+- **Tests** : attentes de `MethodSwimmingTest` mises à jour (nouvelles phrases, nouvelles assertions sur la relecture) ; `MethodSwimmingBoundsQaTest` : libellés « et jusqu'à » / « et moins de » (même vérification contre le moteur), vert.
+- **084-j** : retouches des sections communes (question 5 du PO : « À terre, » en tête de `method_hydration_sweat` et `method_schedule_drinks`, renvoi à la section « Natation » à la fin de `method_perceived_examples`) ajoutées à sa fiche, pas faites ici.
+- **Captures** refaites et relues (`docs/captures/084-i-methode-natation-*`, clair, sombre, 200 %) : nouvelles phrases visibles, rien de coupé.

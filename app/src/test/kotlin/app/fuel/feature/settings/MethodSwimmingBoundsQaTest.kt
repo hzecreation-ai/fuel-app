@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config
 
 /**
  * QA du ticket 084-i (revue + QA du 09/12/2026) : les bornes affichées par la section « Natation » (« De 18 à 24 °C »,
- * « Plus de 24 jusqu'à 28 °C », « à partir de 22 °C », « Au-delà de 28 °C ») sont celles que le moteur applique
+ * « Plus de 24 et jusqu'à 28 °C », « à partir de 22 °C », « Au-delà de 28 °C ») sont celles que le moteur applique
  * réellement (`WaterSweatParameters.bandRateAt`, `isWarm`, plancher de la combinaison par `SessionEngine`), borne
  * incluse ou exclue comprise, pour la table par défaut et pour une table de test aux bornes mêlées.
  */
@@ -86,7 +86,7 @@ class MethodSwimmingBoundsQaTest {
         val table = defaults.hydration.waterSweat
         assertBandsMatchEngine(table)
         assertEquals(
-            listOf("Moins de 18 °C", "De 18 à 24 °C", "Plus de 24 jusqu'à 28 °C", "Plus de 28 °C"),
+            listOf("Moins de 18 °C", "De 18 à 24 °C", "Plus de 24 et jusqu'à 28 °C", "Plus de 28 °C"),
             MethodFacts.sweatBands(table.bands).map { plain(bandLabel(resources, it)) }
         )
     }
@@ -106,7 +106,7 @@ class MethodSwimmingBoundsQaTest {
         assertEquals(
             listOf(
                 "Jusqu'à 16 °C",
-                "Plus de 16 à moins de 20,5 °C",
+                "Plus de 16 et moins de 20,5 °C",
                 "De 20,5 à moins de 25 °C",
                 "De 25 à 29 °C",
                 "Plus de 29 °C"

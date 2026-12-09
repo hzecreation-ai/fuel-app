@@ -140,8 +140,8 @@ class MethodSwimmingTest {
     fun `default texts quote the engine values`() {
         val text = page()
         listOf(
-            "au-delà de 1 h 30 de nage : à 1 h 30 pile, rien n'est prévu pendant",
-            "Au-delà de 2 h sans ravitaillement, l'appli te conseille de prévoir un accompagnateur.",
+            "si la séance dure plus de 1 h 30 (à 1 h 30 pile, rien n'est prévu pendant). Chaque prise",
+            "En eau libre, au-delà de 2 h sans ravitaillement, l'appli te conseille de prévoir un accompagnateur.",
             "plafonnés à 60 g/h",
             "le plafond monte à 90 g/h, seulement au-delà de 2 h 30.",
             "toutes les 30 min, réglable de 20 à 45 min dans le plan",
@@ -151,7 +151,7 @@ class MethodSwimmingTest {
             "d'au plus 400 mL/h et ne dépasse jamais 80 % de ta perte de sueur estimée",
             "Moins de 18 °C : 200 mL/h",
             "De 18 à 24 °C : 300 mL/h",
-            "Plus de 24 jusqu'à 28 °C : 500 mL/h",
+            "Plus de 24 et jusqu'à 28 °C : 500 mL/h",
             "Plus de 28 °C : 800 mL/h",
             "à partir de 22 °C, la perte retenue est d'au moins 500 mL/h. Sans température saisie : " +
                 "300 mL/h",
@@ -159,9 +159,14 @@ class MethodSwimmingTest {
             "Avant une séance de 1 h 15 ou plus : une collation de 30 à 60 g de glucides dans les " +
                 "60 min avant.",
             "Après : 24 à 30 g de glucides dans les 15 min qui suivent.",
-            "Choix de l'appli, à faire relire : le seuil de 1 h 30, le plafond de 60 g/h, le rythme de " +
-                "30 min",
-            "diététicien du sport"
+            "Choix de l'appli : le seuil de 1 h 30, le plafond de 60 g/h, la durée à partir de laquelle " +
+                "« intestin entraîné » joue, le rythme de 30 min",
+            "diététicien du sport",
+            // Relecture du PO (09/12) : effet du tableau, table sans combinaison, intervalle, points qui changent.
+            "qu'en course à pied et en trail (une séance facile reçoit donc peu), et plafonnés",
+            "Ces valeurs valent sans combinaison. Avec la combinaison",
+            "cet intervalle remplace celui de ton profil",
+            "(horaires des prises, boissons en continu, estimation de la sueur, plafond des glucides)"
         ).forEach { assertTrue("absent : $it\n$text", text.contains(it)) }
         // Conseils avant / après : les mêmes textes que le résultat de la séance (084-f), toutes les séances.
         listOf(
@@ -202,8 +207,8 @@ class MethodSwimmingTest {
         }
         val text = page(custom)
         listOf(
-            "au-delà de 1 h 40 de nage",
-            "Au-delà de 2 h 30 sans ravitaillement",
+            "dure plus de 1 h 40 (à",
+            "au-delà de 2 h 30 sans ravitaillement",
             "plafonnés à 50 g/h",
             "le plafond monte à 80 g/h, seulement au-delà de 3 h.",
             "toutes les 25 min",
@@ -214,7 +219,8 @@ class MethodSwimmingTest {
             "Sans température saisie : 250 mL/h",
             "Au-delà de 29,5 °C",
             "Avant une séance de 1 h 30 ou plus : une collation de 30 à 50 g",
-            "le seuil de 1 h 40, le plafond de 50 g/h, le rythme de 25 min"
+            "le seuil de 1 h 40, le plafond de 50 g/h, la durée à partir de laquelle " +
+                "« intestin entraîné » joue, le rythme de 25 min"
         ).forEach { assertTrue("absent : $it\n$text", text.contains(it)) }
         assertFalse(text.contains("60 g/h"))
         assertFalse(text.contains("400 mL/h"))
@@ -240,7 +246,7 @@ class MethodSwimmingTest {
         assertFalse(text.contains("collation de 30"))
         assertFalse(text.contains("L'eau et le sel suivent ces mêmes arrêts"))
         val before = resources.getString(R.string.engine_advice_before_carb_meal)
-        assertTrue(text.contains("$before (séance de 1 h ou plus)"))
+        assertTrue(text.contains("$before Seulement pour une séance de 1 h ou plus."))
         assertFalse(text.contains(resources.getString(R.string.engine_advice_after_usual_meal)))
     }
 
@@ -255,8 +261,8 @@ class MethodSwimmingTest {
         assertEquals("28 °C et plus", band(28.0, true, null, false))
         assertEquals("De 18 à 24 °C", band(18.0, true, 24.0, true))
         assertEquals("De 18 à moins de 24 °C", band(18.0, true, 24.0, false))
-        assertEquals("Plus de 24 jusqu'à 28 °C", band(24.0, false, 28.0, true))
-        assertEquals("Plus de 24 à moins de 28,5 °C", band(24.0, false, 28.5, false))
+        assertEquals("Plus de 24 et jusqu'à 28 °C", band(24.0, false, 28.0, true))
+        assertEquals("Plus de 24 et moins de 28,5 °C", band(24.0, false, 28.5, false))
         // Bornes déduites des paliers du moteur : un palier exclusif ouvre le suivant en « de » (incluse).
         val bands = MethodFacts.sweatBands(
             listOf(

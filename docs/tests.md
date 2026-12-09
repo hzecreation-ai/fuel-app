@@ -4664,3 +4664,13 @@ Branche `feature/084-i-natation-methode` (depuis la branche du 084-g). Fiche : [
 | Q-084i-16 | Suite complète + release | Gradle | **verte** : app 2 473 (188 ignorés), data 204 (1 ignoré), engine 620, network 143, 0 échec ; spotless, lint, `assembleDebug`, `assembleRelease`, `checkReleaseApiKeyEntryAbsent` verts (data, engine, network, release : à jour depuis le cache, modules et code de production inchangés) |
 
 Non vérifié : CI ; relecture des textes par le PO ; téléphone (section cachée avant le 084-j).
+
+### 132.4 Corrections après relecture du PO (09/12/2026, développeur, sur `09bad12`)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084i-17 | Textes du PO (bloquants : accompagnateur « En eau libre », glucides « course à pied et en trail » + « une séance facile reçoit donc peu », « Ces valeurs valent sans combinaison. », `advice_from` après le point, statut sans redite avec la durée « intestin entraîné » ; recommandés : intro, eau libre, « remplace », bornes « et jusqu'à » / « et moins de ») ; aucun chiffre en dur, tutoiement, CA10 | `settings/MethodSwimmingTest` (attentes mises à jour, assertions ajoutées) | OK |
+| Q-084i-18 | Bornes affichées = bornes du moteur avec les nouveaux libellés | `settings/MethodSwimmingBoundsQaTest` (libellés adaptés) | OK |
+| Q-084i-19 | Captures `084-i-methode-natation-*` refaites (clair, sombre 7 pages ; 200 % 21 pages), relues | `MethodSwimmingCaptureTest` | OK |
+| Q-084i-20 | Suite complète + release | Gradle | **verte** : app 2 473 (188 ignorés), data 204 (1 ignoré), engine 620, network 143, 0 échec ; spotless, lint, `assembleDebug`, `assembleRelease`, `checkReleaseApiKeyEntryAbsent` verts (data, engine, network à jour : non modifiés) |
+
+Retouches des sections communes (question 5 du PO) reportées dans la fiche 084-j. Non vérifié : CI.
