@@ -65,6 +65,8 @@ package app.fuel.engine
  *   champs de `SportRules` `maxCarbsPerIntakeGrams` / `maxWaterPerIntakeMl` (valeurs communes `null`, natation 60 g /
  *   300 mL [P]) : la cible pendant est ramenée à plafond × arrêts de la fenêtre à l'intervalle du sport ; seuils
  *   d'alerte de l'échéancier (`ScheduleParameters.largeIntake*`, + 10 %, avertissement `LARGE_INTAKE`). Vélo, course,
- *   trail inchangés (corpus v7 vert) ; corpus v8 rejoué avec `parameters-v8.json`.
+ *   trail inchangés (corpus v7 vert) ; corpus v8 rejoué avec `parameters-v8.json`. BUG-209 : la proposition ne dépasse
+ *   pas le plafond par arrêt (60 g / 300 mL, sans tolérance ; `CompositionTargets.stopLimits`, même répartition que
+ *   l'échéancier, `StopLoads`) ; le seuil d'alerte + 10 % reste celui de `LARGE_INTAKE`.
  */
 const val ENGINE_VERSION: Int = 9

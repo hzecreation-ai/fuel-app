@@ -59,6 +59,8 @@ data class SessionTargets(
          * Plafond des glucides de la séance (BUG-172) : fourni seulement si les paramètres enregistrés sont lisibles et
          * que la séance date de la version [SESSION_SOFT_CAP_MIN_ENGINE_VERSION] du moteur ou après ; sinon `null`
          * (alerte du plan à 120 g/h, comme à l'enregistrement).
+         * Limite par arrêt (BUG-209) : celle du calcul refait, si les paramètres enregistrés sont lisibles, aussi en
+         * [TargetsSource.SAVED] ; `null` en [TargetsSource.SAVED_CARBS_ONLY].
          *
          * Pur : ne lit que [session] (aucune base, aucun profil).
          */
@@ -88,6 +90,9 @@ data class SessionTargets(
             val sessionCap = recalculated.sessionCarbsSoftCapGramsPerHour.takeIf {
                 storedParameters != null && session.engineVersion >= SESSION_SOFT_CAP_MIN_ENGINE_VERSION
             }
+            // BUG-209 (ticket 119) : limite par arrêt du calcul refait, si les paramètres enregistrés sont lisibles (séance
+            // v8 : `null`, proposition inchangée) ; elle vaut aussi quand les cibles enregistrées priment.
+            val stopLimits = recalculated.stopLimits.takeIf { storedParameters != null }
             // Même règle que « rien pendant » à l'accueil et dans l'historique (`SavedSessionIntakes`, ticket 084-f).
             val same = SavedSessionIntakes.matchesSaved(
                 session,
@@ -111,7 +116,7 @@ data class SessionTargets(
                 )
             )
             return SessionTargets(
-                CompositionTargets(hours, session.targetCarbsGph, savedHydration, sessionCap),
+                CompositionTargets(hours, session.targetCarbsGph, savedHydration, sessionCap, stopLimits),
                 TargetsSource.SAVED,
                 nothingDuring = SavedSessionIntakes.savedTargetsAllZero(session)
             )

@@ -8,6 +8,7 @@ import app.fuel.engine.ScheduleParameters
 import app.fuel.engine.WarningCode
 import app.fuel.engine.composition.FuelItem
 import app.fuel.engine.composition.PlanLine
+import app.fuel.engine.composition.StopLoads
 import kotlin.math.abs
 import kotlin.math.floor
 
@@ -152,8 +153,8 @@ class IntakeScheduler(private val parameters: ScheduleParameters = EngineParamet
             spread(item, quantity, if (item.carbsGrams > 0.0) carbSlots else otherSlots)
         }
         // 2. Solides glucidiques, unité par unité ; 3. pastilles (sodium sans glucides ni eau), unité par unité.
-        val solids = active.filter { !it.item.isDrink && it.item.carbsGrams > 0.0 }
-            .sortedWith(compareBy({ -it.item.carbsGrams }, { it.item.id }))
+        // Ordre et pose partagés avec la composition (BUG-209 : `StopLoads`), pour qu'elle prévoie les mêmes prises.
+        val solids = StopLoads.carbSolids(active)
         placeUnits(solids, carbSlots, portions, unplaced) { it.carbsGrams }
         val salts = active.filter { !it.item.isDrink && it.item.carbsGrams == 0.0 }
             .sortedWith(compareBy({ -it.item.sodiumMg }, { it.item.id }))
@@ -219,27 +220,8 @@ class IntakeScheduler(private val parameters: ScheduleParameters = EngineParamet
             unplaced += lines
             return
         }
-        // Unités entières, puis la fraction restante comme dernière « unité » (quantité ≤ 1 000 : BUG-011).
-        val units = lines.flatMap { (item, quantity) ->
-            val whole = floor(quantity + EPSILON).toInt()
-            val rest = quantity - whole
-            val partial = if (rest > EPSILON) listOf(PlanLine(item, rest)) else emptyList()
-            List(whole) { PlanLine(item, 1.0) } + partial
-        }
-        val loads = DoubleArray(slots.size)
-        val unitsPerItem = units.groupingBy { it.item.id }.eachCount()
-        val rank = mutableMapOf<String, Int>()
-        for (unit in units) {
-            // Répartition régulière visée, produit par produit : la j-ème de ses k unités vise le créneau
-            // ⌊(j + ½) × m / k⌋ ; on choisit, parmi les créneaux les moins chargés, le plus proche de cette position.
-            val j = rank.merge(unit.item.id, 1, Int::plus)!! - 1
-            val ideal = floor((j + 0.5) * slots.size / unitsPerItem.getValue(unit.item.id)).toInt()
-            val minLoad = loads.min()
-            val chosen = slots.indices
-                .filter { loads[it] <= minLoad + EPSILON }
-                .minWith(compareBy({ abs(it - ideal) }, { it }))
-            loads[chosen] += load(unit.item) * unit.quantity
-            portions.getValue(slots[chosen]) += unit
+        StopLoads.assignUnits(lines, slots.size, load).forEach { (unit, slot) ->
+            portions.getValue(slots[slot]) += unit
         }
     }
 

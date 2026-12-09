@@ -24,16 +24,24 @@ import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.PlannedItem
 import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.domain.CompanionPlanModel
 import app.fuel.domain.SessionCalculation
 import app.fuel.domain.SessionCalculator
 import app.fuel.domain.SessionOutcome
 import app.fuel.domain.SessionRequest
+import app.fuel.domain.toFuelItem
 import app.fuel.domain.toSessionEntity
+import app.fuel.engine.EngineResult
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
 import app.fuel.engine.WaterVenue
+import app.fuel.engine.composition.PlanComposer
+import app.fuel.feature.fueling.ScheduleMessage
 import app.fuel.feature.fueling.ScheduleRoute
 import app.fuel.feature.fueling.ScheduleViewModel
+import app.fuel.feature.fueling.SessionTargets
+import app.fuel.feature.live.CompanionCardScreen
+import app.fuel.feature.live.CompanionCardUi
 import app.fuel.feature.settings.MethodScreen
 import app.fuel.testing.MainDispatcherRule
 import app.fuel.testing.ViewModelTracker
@@ -42,6 +50,7 @@ import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import java.io.File
 import java.time.Instant
+import java.time.ZoneOffset
 import java.util.TimeZone
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
@@ -59,7 +68,8 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * Captures de contrôle du ticket 119 (`119-*.png`, CA11) : résultat et détail d'une eau libre 1 h 35 niveau Course
  * avec ravitaillement (plafonnée), horaires d'une 3 h Course intestin entraîné à 45 min (repère et avertissement
- * « grosse prise »), horaires d'une 1 h 31 Seuil à 40 min (aucun arrêt) et paragraphe de la page méthode. Clair, sombre,
+ * « grosse prise »), horaires d'une 1 h 31 Seuil à 40 min (aucun arrêt), paragraphe de la page méthode ; BUG-209 : horaires
+ * et carte accompagnateur du plan proposé pour une 2 h 10 Seuil (aucun arrêt au-delà de 60 g / 300 mL). Clair, sombre,
  * police à 200 %, 360 dp de large ; heures en UTC. Ignoré sauf si `FUEL_CAPTURES_DIR` est définie.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -235,6 +245,55 @@ class IntakeCapCaptureTest {
         captureAll("horaires-1h31-40min-aucun-arret") {
             ScheduleRoute(vm, onExit = {}, onStart = {}, onCompanionCard = {})
         }
+    }
+
+    /**
+     * BUG-209 : eau libre 2 h 10 Seuil, eau 22 °C. Plan proposé par le moteur sur les produits intégrés (gel 25 g, barre
+     * 40 g, boisson 500 mL à 60 g/L, pastille de sel), comme « Proposer un plan » : aucun arrêt au-delà de 60 g / 300 mL.
+     */
+    private fun proposedTwoHoursTen(): Pair<Long, SessionRepository> {
+        val database = FuelDatabase.createInMemory(ApplicationProvider.getApplicationContext()).also { db = it }
+        val sessions = SessionRepository(database.sessionDao())
+        val products = ProductRepository(database.productDao())
+        val entity = calculate(swim(130.0, IntensityLevel.THRESHOLD)).toSessionEntity(plannedStart, WeatherSource.NONE)
+            .copy(originName = "Tour du lac")
+        val id = runBlocking {
+            val keys =
+                setOf("generic_gel_25g", "generic_bar_40g", "generic_drink_500ml_60gpl", "generic_salt_tablet_200mg")
+            val library = products.products.first().filter { it.builtInKey in keys }
+            val targets = SessionTargets.of(entity).targets
+            val result = PlanComposer().proposePlan(library.map { it.toFuelItem() }, targets)
+            val proposal = (result as EngineResult.Success).value
+            val items = proposal.lines.map { line ->
+                PlannedItem(library.first { it.id.toString() == line.item.id }, line.quantity)
+            }
+            sessions.create(entity, items = items)
+        }
+        return id to sessions
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h1400dp-xxhdpi")
+    fun `schedule of the proposed plan for 2 h 10 threshold, at most 60 g per stop`() {
+        val (id, sessions) = proposedTwoHoursTen()
+        val vm = viewModels.track(ScheduleViewModel(id, sessions, inMemoryProfileRepository(), SavedStateHandle()))
+        composeRule.waitFor { !vm.state.value.loading && vm.state.value.schedule != null }
+        check(vm.state.value.schedule!!.intakes.all { it.carbsGrams <= 60.0 + 1e-9 && it.waterMl <= 300.0 + 1e-9 })
+        captureAll("horaires-2h10-seuil", prepare = { composeRule.onNodeWithText("Liste").performClick() }) {
+            ScheduleRoute(vm, onExit = {}, onStart = {}, onCompanionCard = {})
+        }
+    }
+
+    @Test
+    fun `companion card of the proposed plan for 2 h 10 threshold`() {
+        val (id, sessions) = proposedTwoHoursTen()
+        val vm = viewModels.track(ScheduleViewModel(id, sessions, inMemoryProfileRepository(), SavedStateHandle()))
+        composeRule.waitFor { !vm.state.value.loading && vm.state.value.schedule != null }
+        vm.save()
+        composeRule.waitFor { vm.state.value.message == ScheduleMessage.SAVED }
+        val details = runBlocking { sessions.getDetails(id)!! }
+        val ui = CompanionCardUi(true, details, CompanionPlanModel.stops(details))
+        captureAll("carte-accompagnateur-2h10-seuil") { CompanionCardScreen(ui, onBack = {}, zone = ZoneOffset.UTC) }
     }
 
     @Test

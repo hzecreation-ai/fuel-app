@@ -40,11 +40,18 @@ class SportRulesIntakeCapTest {
             // Défini sans intervalle du sport : le nombre d'arrêts dépendrait de la préférence du profil.
             { SportRules(maxCarbsPerIntakeGrams = 60.0) },
             { SportRules(maxWaterPerIntakeMl = 300.0) },
+            // BUG-209 : défini avec la piste « boire en continu » : l'eau plate ne suivrait pas les arrêts.
+            { SportRules(intakeIntervalMinutes = 30.0, maxCarbsPerIntakeGrams = 60.0) },
             { ScheduleParameters(largeIntakeCarbsGrams = 0.0) },
             { ScheduleParameters(largeIntakeWaterMl = Double.POSITIVE_INFINITY) }
         )
         invalid.forEachIndexed { i, build -> assertThrows(IllegalArgumentException::class.java, { build() }, "#$i") }
-        SportRules(intakeIntervalMinutes = 30.0, maxCarbsPerIntakeGrams = 60.0, maxWaterPerIntakeMl = 300.0)
+        SportRules(
+            intakeIntervalMinutes = 30.0,
+            continuousHydration = false,
+            maxCarbsPerIntakeGrams = 60.0,
+            maxWaterPerIntakeMl = 300.0
+        )
     }
 
     @Test

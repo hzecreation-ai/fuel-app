@@ -164,6 +164,9 @@ data class SportRules(
         // Ticket 119 : le nombre d'arrêts se compte à l'intervalle du sport, jamais à la préférence du profil.
         if (maxCarbsPerIntakeGrams != null || maxWaterPerIntakeMl != null) {
             require(intakeIntervalMinutes != null) { "a per-intake cap needs the sport intake interval" }
+            // BUG-209 : la limite par arrêt de la composition (`StopLimits`) suppose l'eau plate sur les mêmes arrêts que
+            // les glucides (`ScheduleParameters.windowsApplyToAllIntakes`, vrai sans piste « boire en continu »).
+            require(!continuousHydration) { "a per-intake cap needs intakes at stops only (no continuous hydration)" }
         }
     }
 

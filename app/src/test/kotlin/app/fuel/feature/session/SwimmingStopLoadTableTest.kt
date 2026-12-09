@@ -31,9 +31,8 @@ import org.junit.Test
  * `compositionTargets`, `PlanComposer.proposePlan` sur les favoris du corpus, `IntakeScheduler` du sport).
  *
  * Ticket 119 (moteur v9, plafond par prise) : colonnes « avant » (paramètres du moteur v8, `parameters-v8.json`) et
- * « après » (paramètres actuels) ; CA6 : à 30 min, le plan proposé n'a aucune prise au-delà du seuil d'alerte (66 g,
- * 330 mL) ni `LARGE_INTAKE`, sauf les lignes de [KNOWN_LARGE_INTAKES] (BUG-209, signalé à l'architecte ; aucune
- * tolérance ajoutée).
+ * « après » (paramètres actuels) ; CA6 (BUG-209 corrigé, décision du PO du 09/12/2026) : à 30 min, le plan proposé
+ * n'a aucune prise au-delà du plafond strict par arrêt (60 g, 300 mL), donc jamais `LARGE_INTAKE`.
  */
 class SwimmingStopLoadTableTest {
     private val parameters = EngineParameters.DEFAULT
@@ -166,37 +165,19 @@ class SwimmingStopLoadTableTest {
             assertTrue("$it", it.unplaced)
         }
 
-        // Ticket 119, CA6 : à 30 min, aucune prise au-delà du seuil d'alerte ni `LARGE_INTAKE`, hors BUG-209.
-        val threshold = parameters.scheduleFor(sport)
-        val carbsThreshold = threshold.largeIntakeCarbsGrams!!
-        val waterThreshold = threshold.largeIntakeWaterMl!!
-        val large = rows.filter { it.interval == 30.0 }.filter { r ->
-            r.largeIntake || r.maxCarbs > carbsThreshold || r.maxWater > waterThreshold
-        }
-        assertEquals(
-            "CA6 (BUG-209)",
-            KNOWN_LARGE_INTAKES,
-            large.map { Triple(it.minutes, it.level, it.waterCelsius) }
-        )
-        // Cible par arrêt jamais au-delà du plafond (60 g, 300 mL) : seul l'arrondi des produits peut dépasser.
+        // Ticket 119, CA6 (BUG-209) : à 30 min, aucune prise au-delà du plafond strict (60 g, 300 mL) ni `LARGE_INTAKE`.
         val rules = parameters.rulesFor(sport)
+        val large = rows.filter { it.interval == 30.0 }.filter { r ->
+            r.largeIntake || r.maxCarbs > rules.maxCarbsPerIntakeGrams!! + 1e-9 ||
+                r.maxWater > rules.maxWaterPerIntakeMl!! + 1e-9
+        }
+        assertEquals("CA6 (BUG-209)", emptyList<Row>(), large)
+        // Cible par arrêt jamais au-delà du plafond (60 g, 300 mL).
         rows.filter { it.slots > 0 }.forEach { r ->
             assertTrue("$r", r.targetCarbs / r.slots <= rules.maxCarbsPerIntakeGrams!! + 1e-9)
             assertTrue("$r", r.targetWater / r.slots <= rules.maxWaterPerIntakeMl!! + 1e-9)
         }
         // Avant (v8) : aucun seuil d'alerte en natation.
         pairs.forEach { (b, _) -> assertFalse("$b", b.largeIntake) }
-    }
-
-    private companion object {
-        /**
-         * BUG-209 (ticket 119, CA6 en écart, signalé à l'architecte) : 2 h 10 Seuil et Course à 22 °C, 2 arrêts pour
-         * 115,6 et 120 g ; le plan proposé (3 barres de 40 g et l'eau) met 2 barres au second arrêt (80 g). À retirer
-         * quand la composition restera sous le plafond par arrêt.
-         */
-        val KNOWN_LARGE_INTAKES = listOf(
-            Triple(130, IntensityLevel.THRESHOLD, 22.0),
-            Triple(130, IntensityLevel.RACE, 22.0)
-        )
     }
 }
