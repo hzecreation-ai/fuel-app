@@ -264,6 +264,8 @@ Même barre du haut et même pied de page que l'accueil. Une colonne de texte de
 
 Le texte existe et il est publié : `docs/publication/politique-de-confidentialite.md`, partie 1, en ligne sur https://sites.google.com/view/kerozen-confidentialite. L'appli (« À propos ») et la Play Console renvoient à cette adresse.
 
+> **Note du 09/12/2026 (ticket 120, décision du porteur)** : l'option A est en place. La page du site, https://kerozen.pages.dev/confidentialite, devient la référence : la Play Console la déclare et l'appli y renvoie. La page Google Sites reste en ligne comme copie (anciennes versions de l'appli, Intervals.icu) ; la règle « reporté aux deux endroits le même jour » s'applique.
+
 Deux façons de faire, au choix du porteur :
 
 | | A. Page sur le site (recommandé) | B. Lien vers Google Sites |
