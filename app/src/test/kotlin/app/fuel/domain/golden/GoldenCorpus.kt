@@ -11,6 +11,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -45,6 +46,9 @@ object GoldenFamilies {
     const val SWIM_INVALID = "swim-invalid"
     const val SWIM_RANDOM = "swim-random"
 
+    // Plafond par prise de la natation (ticket 119), corpus v9 seulement.
+    const val SWIM_INTAKE_CAP = "swim-intake-cap"
+
     /** Paramètres enregistrés de la version [version] du moteur. */
     fun params(version: Int) = "params-v$version"
 
@@ -70,6 +74,9 @@ object GoldenFamilies {
         SWIM_INVALID,
         SWIM_RANDOM
     )
+
+    /** Familles du corpus v9 : celles du v8, puis le plafond par prise (ticket 119). */
+    val ALL_V9: List<String> = ALL_V8 + SWIM_INTAKE_CAP
 }
 
 /**
@@ -103,7 +110,12 @@ data class GoldenCase(
     val request: SessionRequest,
     val storage: GoldenStorage = GoldenStorage.AS_SAVED,
     /** Vrai pour le sous-ensemble dont la composition et l'échéancier sont figés (CA4). */
-    val composition: Boolean = false
+    val composition: Boolean = false,
+    /**
+     * Intervalle choisi sur l'écran Horaires (ticket 119, famille `swim-intake-cap` du corpus v9) : échéancier
+     * supplémentaire à cet intervalle (`plan.chosenInterval`). Absent = seulement l'intervalle du sport.
+     */
+    val scheduleIntervalMinutes: Double? = null
 )
 
 /** Une ligne lue : le cas, et la partie `expected` telle qu'écrite. */
@@ -159,6 +171,9 @@ object GoldenResources {
 
     /** Corpus v8 (ticket 084-c). */
     const val DIR_V8 = "golden/engine-v8"
+
+    /** Corpus v9 (ticket 119). */
+    const val DIR_V9 = "golden/engine-v9"
     const val CASES = "cases.jsonl"
 
     /** JSON des lignes : compact, nombres écrits par `Double.toString` (aller-retour exact). */
@@ -182,6 +197,7 @@ object GoldenResources {
         put("parameters", case.parameters)
         if (case.storage != GoldenStorage.AS_SAVED) put("storage", case.storage.name)
         if (case.composition) put("composition", true)
+        case.scheduleIntervalMinutes?.let { put("scheduleIntervalMinutes", it) }
         put(
             "request",
             json.parseToJsonElement(PersistenceJson.encodeToString(SessionRequest.serializer(), case.request))
@@ -199,7 +215,8 @@ object GoldenResources {
             parameters = text("parameters"),
             request = PersistenceJson.decodeFromString(SessionRequest.serializer(), o.getValue("request").toString()),
             storage = o["storage"]?.let { GoldenStorage.valueOf(it.jsonPrimitive.content) } ?: GoldenStorage.AS_SAVED,
-            composition = o["composition"]?.jsonPrimitive?.boolean ?: false
+            composition = o["composition"]?.jsonPrimitive?.boolean ?: false,
+            scheduleIntervalMinutes = o["scheduleIntervalMinutes"]?.jsonPrimitive?.double
         )
         return GoldenLine(case, o.getValue("expected").jsonObject)
     }

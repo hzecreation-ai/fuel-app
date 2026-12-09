@@ -255,6 +255,11 @@ object GoldenSnapshot {
                     add(intakes(interval, result, hydration))
                 }
             }
+            // Ticket 119 : intervalle choisi sur l'écran Horaires (passé tel quel, comme `ScheduleViewModel`).
+            case.scheduleIntervalMinutes?.let { chosen ->
+                val result = IntakeScheduler(schedule).schedule(solids, durationMinutes, GoldenProducts.NAMES, chosen)
+                put("chosenInterval", intakes(chosen, result, hydration))
+            }
         }
     }
 

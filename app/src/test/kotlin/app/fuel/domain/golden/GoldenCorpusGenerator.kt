@@ -5,19 +5,19 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 /**
- * Générateur du corpus figé (ticket 109). Depuis le ticket 084-c, il écrit le corpus **v8** ([GoldenCaseFactory.v8] :
- * cas v7 puis natation) ; le corpus v7 reste tel qu'il a été produit au 109. **Hors de la suite normale** : ignoré
+ * Générateur du corpus figé (ticket 109). Depuis le ticket 119, il écrit le corpus **v9** ([GoldenCaseFactory.v9] :
+ * cas v8 puis plafond par prise de la natation) ; les corpus v7 et v8 restent tels qu'ils ont été produits (109, 084-c). **Hors de la suite normale** : ignoré
  * sauf si la variable d'environnement `FUEL_GOLDEN_OUT` désigne le dossier où écrire `cases.jsonl` (même mécanisme
  * que `FUEL_CAPTURES_DIR`).
  *
  * Lancé **une seule fois** par corpus (commit noté dans le README du dossier et la fiche du ticket). Ne jamais le
- * relancer pour faire passer `GoldenCorpusV8Test` : une régénération exige une décision écrite (fiche de ticket, et
- * ADR si le calcul change volontairement, par exemple `ENGINE_VERSION = 9`). Il refuse d'écraser un `cases.jsonl`
+ * relancer pour faire passer `GoldenCorpusV9Test` : une régénération exige une décision écrite (fiche de ticket, et
+ * ADR si le calcul change volontairement, par exemple `ENGINE_VERSION = 10`). Il refuse d'écraser un `cases.jsonl`
  * existant ; après la régénération, l'empreinte et le nombre de cas du test du corpus sont à changer à la main, ce
  * qui se voit en revue.
  *
  * ```sh
- * FUEL_GOLDEN_OUT="$PWD/app/src/test/resources/golden/engine-v8" \
+ * FUEL_GOLDEN_OUT="$PWD/app/src/test/resources/golden/engine-v9" \
  *   ./gradlew :app:testDebugUnitTest --tests app.fuel.domain.golden.GoldenCorpusGenerator --rerun
  * ```
  */
@@ -27,9 +27,11 @@ class GoldenCorpusGenerator {
         val out = System.getenv(ENV)
         assumeTrue("générateur désactivé ($ENV absent)", !out.isNullOrBlank())
         val file = File(out!!, GoldenResources.CASES)
-        check(!file.exists()) { "$file existe déjà : une régénération exige une décision écrite (fiches 109 et 084-c)" }
+        check(!file.exists()) {
+            "$file existe déjà : une régénération exige une décision écrite (fiches 109, 084-c et 119)"
+        }
 
-        val cases = GoldenCaseFactory.v8()
+        val cases = GoldenCaseFactory.v9()
         check(cases.map { it.id }.toSet().size == cases.size) { "identifiants en double" }
         val text = cases.joinToString(separator = "\n", postfix = "\n") { case ->
             GoldenResources.encode(case, GoldenSnapshot.of(case)).also { line ->
