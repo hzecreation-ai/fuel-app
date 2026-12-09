@@ -1,6 +1,6 @@
 # Ticket 084-j — Natation visible : onboarding, profil, historique, accueil, icône
 
-- **Statut** : à faire
+- **Statut** : en revue (09/12/2026, branche `feature/084-j-natation-visible`)
 - **Taille** : S
 - **Agent** : developpeur, puis revue + QA, puis recette PO
 - **Dépendances** : 084-a à 084-i
@@ -10,11 +10,11 @@
 Rendre la natation choisissable partout, avec son icône originale, et clore le 084.
 
 ## Critères d'acceptation
-- [ ] CA1 — La natation apparaît dans l'onboarding, le profil (sports pratiqués, sport principal), le choix du sport du formulaire et le filtre de l'historique, avec son libellé et l'**icône originale** de la maquette 084-a (CA2 du 084) ; l'historique et les cartes indiquent la variante (piscine / eau libre) selon la maquette ; titre de l'accueil « tu nages ».
-- [ ] CA2 — Le champ provisoire `SportUi.offered` (D6) est **supprimé** avec ses lecteurs (tous les sports sont proposés) ; aucune liste n'a de cas particulier pour la natation.
-- [ ] CA3 — Les séances `Swim` / `OpenWaterSwim` d'Intervals.icu apparaissent dans l'accueil et Nouvelle séance (084-h).
-- [ ] CA4 — Parcours complets testés (tests de l'appli réelle, `RealAppRule`) : onboarding avec la natation ; séance de piscine 60 min (rien pendant, conseils) ; séance d'eau libre 3 h avec ravitaillement (plan, carte accompagnateur, aucune notification) ; export puis import.
-- [ ] CA5 — Accessibilité minimale : libellé de l'icône natation, cibles ≥ 48 dp, contrastes AA.
+- [x] CA1 — La natation apparaît dans l'onboarding, le profil (sports pratiqués, sport principal), le choix du sport du formulaire et le filtre de l'historique, avec son libellé et l'**icône originale** de la maquette 084-a (CA2 du 084) ; l'historique et les cartes indiquent la variante (piscine / eau libre) selon la maquette ; titre de l'accueil « tu nages ».
+- [x] CA2 — Le champ provisoire `SportUi.offered` (D6) est **supprimé** avec ses lecteurs (tous les sports sont proposés) ; aucune liste n'a de cas particulier pour la natation.
+- [x] CA3 — Les séances `Swim` / `OpenWaterSwim` d'Intervals.icu apparaissent dans l'accueil et Nouvelle séance (084-h).
+- [x] CA4 — Parcours complets testés (tests de l'appli réelle, `RealAppRule`) : onboarding avec la natation ; séance de piscine 60 min (rien pendant, conseils) ; séance d'eau libre 3 h avec ravitaillement (plan, carte accompagnateur, aucune notification) ; export puis import.
+- [x] CA5 — Accessibilité minimale : libellé de l'icône natation, cibles ≥ 48 dp, contrastes AA.
 - [ ] CA6 — **Recette PO** sur les CA1 à CA19 du 084, ainsi que CA21 et CA22 (ajouts PO 08/12) ; CA13 retiré (décision PO 08/12, Q7) (notée dans la fiche 084) ; rappel au porteur de la relecture par un diététicien du sport avant publication (CA20), en particulier la table de sudation, le plafond de 400 mL/h et les seuils « eau chaude ».
 - [ ] CA7 — `docs/architecture.md` § 1 (ligne « Sports »), § 4 et § 5.1 (`mainSport` : natation) à jour, ligne d'historique ; `./gradlew spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :network:testDebugUnitTest :app:assembleDebug` vert ; CI verte ; installation sur le S25.
 
@@ -64,3 +64,52 @@ Triathlon (085).
 - **`MethodScreen(showSwimming = Sport.SWIMMING.ui.offered)`** (page « Comment c'est calculé ») : nouveau lecteur de `SportUi.offered`, à supprimer avec lui (CA2) ; la section « Natation » et ses sources (`method_swimming_sources`) sont alors toujours affichées. Adapter `MethodSwimmingTest` (« the swimming section stays hidden while swimming is not offered (D6) » devient « la section est toujours là ») et `MethodSwimmingCaptureTest` (paramètre `showSwimming = true` à retirer).
 - **Bloc de statut de la section « Natation »** (`method_swimming_status`) : il cite toujours « le plafond d'eau » et « la collation avant », même si ces règles devenaient absentes des paramètres (`maxWaterMlPerHour` ou `beforeCarbSnack` à `null`). Sans effet avec les règles v8 ; à revoir si une version du moteur retire l'une d'elles.
 - **Sections communes de la page « Comment c'est calculé »** (relecture PO du 084-i, `docs/revues/2026-12-09-084i-textes-po.md`, question 5), à faire quand la natation devient visible : ajouter « À terre, » en tête de `method_hydration_sweat` et de `method_schedule_drinks` ; terminer `method_perceived_examples` par « Le plafond est de %4$s g/h (la natation a le sien : voir la section « Natation »). ». `method_hydration_water`, `method_hydration_sodium`, `method_proposal_caps` et `method_recovery_text` restent justes (rien à changer).
+
+## Inventaire des points de la fiche (développeur, 09/12/2026)
+Classement : **A** fait dans ce ticket ; **B** décision du porteur, du designer, du PO ou de l'architecte (rien d'inventé : le comportement actuel, le plus prudent, est gardé) ; **C** reporté, avec sa raison.
+
+| # | Point (origine) | Classe | Suite |
+|---|---|---|---|
+| 1 | CA1, CA2 : natation proposée partout, `SportUi.offered`, `OFFERED_SPORTS`, `SessionFormLayout.sportChoices` supprimés | A | fait |
+| 2 | Icône originale (084-a § 6), y compris le bloc « Rien à prendre » du résultat (revue 084-f) | A | `ic_sport_swimming.xml`, lue par `iconRes()` partout |
+| 3 | 4 tuiles de sport sur une rangée, 2 × 2 à 200 % (revue 084-e) | A | `ChoiceGroupLayout.Tiles` (formulaire et profil / onboarding) |
+| 4 | Marques « bassin » / « bouée » des options Piscine / Eau libre (revue 084-e) | A | `ChoiceOption.mark`, `ic_venue_pool`, `ic_venue_open_water` |
+| 5 | Coche dans le curseur des interrupteurs (revue 084-e) | C | même interrupteur que les Réglages (composant commun) : à traiter pour toute l'appli, hors natation |
+| 6 | BUG-205 (revue 084-f) | A | commit à part, voir la fiche du bug |
+| 7 | Récupération en double, résultat / détail (revue 084-f) | C | déjà tranché par le PO (relecture du 084-f, Q4 : doublon acceptable) ; rien à faire |
+| 8 | Intensité dans l'en-tête du résultat (revue 084-f) | B | designer : écart mineur, gardé comme les autres sports |
+| 9 | Aide « intestin entraîné » du profil (revue 084-f, PO Q1) | A | `profile_trained_gut_help_swimming`, valeurs lues dans `rulesFor(SWIMMING)` |
+| 10 | « Voir les conseils » recalculé avec le profil actuel (revue 084-g) | B | PO : gardé (même comportement que « Modifier ») |
+| 11 | Écran « Plan de la séance » (revue 084-g, maquette 084-a § 5) | B | designer puis porteur : gardé tel quel (écran Horaires) |
+| 12 | Heures des conseils de l'accueil : champ du moteur (revue 084-g, PO) | B | architecte : constantes d'affichage gardées ; changer le moteur demanderait une version 9 |
+| 13 | Autorisation des notifications non demandée sans rappel (revue 084-g) | C (partiel) | test ajouté : démarrage d'une eau libre sans alarme, sans notification, sans service ; vérification sur le S25 par le porteur |
+| 14 | Prise hors de la fenêtre des arrêts (PO 084-g, Q2) | A | règle unique dans le moteur `IntakeSchedule.outsideIntakeWindow`, textes du PO |
+| 15 | Grosse prise d'un coup, 60 g ou 300 mL (PO 084-g, Q3) | B | architecte : seuils = nouveaux paramètres du moteur ⇒ `ENGINE_VERSION` 9 et corpus v9 (réservés au multisport, ADR 014) ; non fait |
+| 16 | Première prise à 70 ou 80 min (PO 084-g) | B | porteur : gardé (sans danger d'après le PO) |
+| 17 | CA20 du 084 : ajouter « 60 g ou 300 mL par prise » et l'intervalle 20–45 min à la relecture du diététicien | A | ajouté à la fiche 084 |
+| 18 | Fiche de l'historique : « 125 mL de boisson + 1 gel » sans coupure (note du chef de projet) | A | `CompanionTexts.content` dans la fiche |
+| 19 | `MethodScreen(showSwimming)` (revue 084-i) | A | paramètre retiré, section toujours affichée |
+| 20 | `method_swimming_status` si une règle devient nulle (revue 084-i) | C | sans effet avec les règles v8 ; à revoir avec une version du moteur qui retire l'une d'elles |
+| 21 | Sections communes de la méthode « À terre, » et renvoi à la natation (PO 084-i, Q5) | A | fait |
+| 22 | Variante « Natation · Piscine » dans l'accueil et l'historique (CA1, maquette § 5) | A | `sportWithVenue`, `SessionEntity.sportLabel()` |
+| 23 | CA3 Intervals.icu | A | déjà couvert par `SwimmingIntervalsFlowTest` (084-h) ; plus aucun masquage en aval |
+| 24 | CA4 parcours `RealAppRule` | A | `SwimmingVisibleJourneyTest` |
+| 25 | CA6 recette PO, CA7 CI et S25 | C | hors du périmètre du développeur |
+| 26 | Tri des hypothèses dans le moteur (`withoutIntakes`) à la v9 (BUG-205) | B | architecte |
+
+## Réalisation (développeur, 09/12/2026)
+- **BUG-205** (commit à part) : voir la fiche du bug.
+- **Fenêtre des arrêts** (PO 084-g, Q2) : `IntakeSchedule.outsideIntakeWindow(intake)` dans `:engine` (glucides > 0, ou toute prise quand `windowsApplyToAllIntakes`) ; `build()` lève `INTAKE_IN_NO_CARB_WINDOW` sur une eau plate ou du sel déplacé hors de la fenêtre en natation. `ScheduleMapping.inNoCarbWindow` délègue au moteur (plus de recopie de la règle). Textes : `schedule_intake_outside_stops_window`, `engine_warning_intake_outside_stops_window`, choisis par `ScheduleParameters.outsideWindowLineText` / `WarningCode.scheduleWarningText` d'après les réglages, minutes lues dans `noCarbFirstMinutes` / `noCarbLastMinutes`. Aucun chiffre ni sortie figée changés (corpus v7 et v8 verts). Vélo, course, trail : textes et avertissements inchangés (testé).
+- **Natation visible** : `SportUi.offered`, `OFFERED_SPORTS`, `sportChoices`, `showSwimming` supprimés ; `SPORTS = Sport.entries`. Icône `ic_sport_swimming` (tracés de 084-a § 6). Tuiles : `ChoiceGroupLayout.Tiles` (nombre de colonnes = plus grand diviseur du nombre d'options où chaque libellé tient, sinon 1 ; jamais 3 + 1), libellé de 14 sp de la maquette, coche à côté de l'icône. Marques bassin / bouée devant « Piscine » / « Eau libre » (`ChoiceOption.mark`, remplacée par la coche une fois choisie).
+- **Accueil, historique** : « Natation · Piscine » / « Natation · Eau libre » (`session_sport_venue`) dans le héros, la carte et la ligne de l'historique, l'en-tête de la fiche ; fiche d'une séance sans rappel : chaque prise écrite comme l'arrêt (« 125 mL de boisson + 1 gel », `SessionRecord.stops`), sous-titre « 32,5 g glucides ».
+- **Profil** : aide « intestin entraîné » avec le plafond de la natation en eau libre (`TrainedGutFacts.swimmingTrainedCap*`).
+- **Méthode** : section « Natation » toujours là ; « À terre, » et renvoi du plafond (PO 084-i, Q5).
+- **Tests adaptés** (ils affirmaient le masquage) : `SportUiTest`, `SwimmingSessionFormTest`, `SwimmingFormScreenTest`, `MethodSwimmingTest`, `MethodSwimmingCaptureTest`, `SwimmingSessionFlowTest` (KDoc), `TrainedGutQaTest` (texte exact de l'aide, qui cite désormais la natation). Aucun test du vélo, de la course ou du trail modifié.
+- **Paquets** (garde-fou ADR 011) : `CompanionPlanModel` (arrêts, 084-g) déplacé de `feature/live` vers `domain/`, car la fiche de l'historique le lit ; `WaterVenue.labelRes` / `markRes` et `sportWithVenue` / `sportLabel` dans `ui/` ; textes de l'échéancier dans `feature/fueling/ScheduleTexts.kt` ; une entrée ajoutée à `SHARED_DISPLAY` : `live.CompanionTexts` (texte d'un arrêt, affichage seul). Tests touchés pour les imports seulement : `CompanionPlanModelTest`, `CompanionTextsTest`, `SwimmingPlanCaptureTest` ; `PackageDependencyGuardTest` (entrée ajoutée).
+- **Tests ajoutés** : `IntakeWindowTest` (moteur), `StopsWindowTextsTest`, `TrainedGutHelpTest`, `ChoiceGroupModelTest` (colonnes), `SwimmingVisibleTextsTest`, `SwimmingVisibleJourneyTest` (CA4, `RealAppRule`), `SwimmingVisibleCaptureTest` (captures `084-j-*`).
+
+## Comment tester
+- `./gradlew :engine:test --tests '*IntakeWindowTest' --tests '*NoIntakeAssumptionsTest'`
+- `./gradlew :app:testDebugUnitTest --tests '*SwimmingVisible*' --tests '*StopsWindowTextsTest' --tests '*TrainedGut*' --tests '*ChoiceGroup*' --tests '*GoldenCorpus*'`
+- Captures : `FUEL_CAPTURES_DIR=<dossier> ./gradlew :app:testDebugUnitTest --tests '*SwimmingVisibleCaptureTest' --tests '*SwimmingFormCaptureTest' --tests '*SwimmingResultCaptureTest' --tests '*SwimmingPlanCaptureTest' --tests '*MethodSwimmingCaptureTest'` : `084-j-icone-*`, `084-j-choix-du-sport-*`, `084-j-accueil-*`, `084-j-historique-*`, `084-e-piscine-*` (formulaire, 4 tuiles et marques), `084-f-piscine-detail-*` (BUG-205), `084-g-historique-natation-terminee-*`, `084-i-methode-natation-*`.
+- Sur téléphone : onboarding → « Natation » ; Nouvelle séance → Natation, Eau libre, Ravitaillement prévu, 3 h ; Horaires : déplacer une prise à 30 min ⇒ ligne « Prise hors de la fenêtre des arrêts… » et avertissement.

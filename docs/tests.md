@@ -4707,3 +4707,30 @@ Non vérifié : CI ; relecture des textes par le PO ; téléphone (section cach�
 | Q-084i-20 | Suite complète + release | Gradle | **verte** : app 2 473 (188 ignorés), data 204 (1 ignoré), engine 620, network 143, 0 échec ; spotless, lint, `assembleDebug`, `assembleRelease`, `checkReleaseApiKeyEntryAbsent` verts (data, engine, network à jour : non modifiés) |
 
 Retouches des sections communes (question 5 du PO) reportées dans la fiche 084-j. Non vérifié : CI.
+
+## 133. Natation visible (084-j) et BUG-205 — réalisation
+
+Branche `feature/084-j-natation-visible`. Fiches : [084-j](tickets/084-j-natation-catalogue-visible.md), [BUG-205](tickets/BUG-205-natation-hypotheses-du-detail-sans-prise-inexactes.md). Fin du masquage D6 : la natation est proposée partout.
+
+### 133.1 Plan et résultats
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-084j-1 | BUG-205 : séance sans prise (piscine 60 min, eau libre sans ravitaillement) ⇒ ni hypothèse de cible ni « perte d'eau tolérée » ; avec ravitaillement et à terre : liste inchangée ; liste exacte des hypothèses retirées | `engine/.../NoIntakeAssumptionsTest`, `session/SwimmingAssumptionsTest` | OK |
+| Q-084j-2 | BUG-205 : résultat du moteur et sorties figées inchangés (tri à l'affichage) ; corpus `golden/engine-v7` et `engine-v8` intacts et verts, `ENGINE_VERSION` 8 | `GoldenCorpus*`, `git diff --name-only` | OK |
+| Q-084j-3 | Fenêtre des arrêts (PO 084-g, Q2) : en natation, eau plate déplacée à 30 min ou à 170 min (3 h) ⇒ `INTAKE_IN_NO_CARB_WINDOW` ; bornes 45 et 165 min comprises ; vélo : eau plate jamais signalée, gel à 5 min toujours signalé | `engine/.../IntakeWindowTest` | OK |
+| Q-084j-4 | Textes de la fenêtre des arrêts (45 et 15 min lues dans `scheduleFor(SWIMMING)`) ; vélo, course, trail : texte commun et tous les avertissements identiques | `fueling/StopsWindowTextsTest` | OK |
+| Q-084j-5 | CA1, CA2 : liste des sports = tout le catalogue ; icône `ic_sport_swimming` ; formulaire, onboarding avec les 4 sports | `SportUiTest`, `SwimmingFormScreenTest`, `SwimmingVisibleJourneyTest` | OK |
+| Q-084j-6 | Tuiles : 4 colonnes si chaque libellé tient, sinon 2 (jamais 3 + 1), largeurs égales | `ChoiceGroupModelTest` ; captures `084-j-choix-du-sport-*`, `084-e-piscine-*` | OK (4 à 100 %, 2 × 2 à 200 %) |
+| Q-084j-7 | « Natation · Piscine » / « Natation · Eau libre » ; sport à terre ou lieu hors catalogue : sport seul ; contenu d'un arrêt « 125 mL de boisson + 1 gel » (insécable), libellé seul si les produits sont inconnus | `session/SwimmingVisibleTextsTest` | OK |
+| Q-084j-8 | Aide « intestin entraîné » : texte exact avec 90 g/h au-delà de 2 h 30 en eau libre ; repli sur le texte du vélo sans plafond de natation | `profile/TrainedGutHelpTest`, `settings/TrainedGutQaTest` (texte attendu adapté) | OK |
+| Q-084j-9 | Méthode : section « Natation » toujours affichée ; « À terre, » et renvoi au plafond de la natation | `MethodSwimmingTest` (adapté) | OK |
+| Q-084j-10 | CA4 (`RealAppRule`) : onboarding avec la natation ; piscine 60 min (accueil « Voir les conseils » ⇒ résultat « Rien à prendre ») ; eau libre 3 h avec ravitaillement (« Démarrer » ⇒ aucune alarme, aucune notification, aucun service ; carte accompagnateur depuis le menu de la séance) ; export puis import (lieu et ravitaillement gardés) | `session/SwimmingVisibleJourneyTest` | OK |
+| Q-084j-11 | CA3 : `Swim` / `OpenWaterSwim` dans l'accueil et Nouvelle séance | `SwimmingIntervalsFlowTest` (084-h, inchangé) | OK |
+| Q-084j-12 | Garde-fou des paquets : modèle des arrêts déplacé dans `domain/` (`CompanionPlanModel`), libellés d'eau et `sportLabel` dans `ui/`, textes de l'échéancier dans `feature/fueling` ; une entrée ajoutée à `SHARED_DISPLAY` (`live.CompanionTexts`) | `PackageDependencyGuardTest` | OK |
+| Q-084j-13 | Captures `084-j-icone-*`, `084-j-choix-du-sport-*`, `084-j-accueil-*`, `084-j-historique-*`, plus celles des 084-e à 084-i refaites ; clair, sombre, 200 % | `SwimmingVisibleCaptureTest` et tests de captures existants (`FUEL_CAPTURES_DIR`) | OK, relues |
+| Q-084j-14 | Suite complète + release | Gradle | **verte** : app 2 507 (194 ignorés), data 204 (1 ignoré), engine 627, network 153, 0 échec ; spotless, lint, `assembleDebug`, `assembleRelease`, `checkReleaseApiKeyEntryAbsent` verts |
+
+### 133.2 Non vérifié / points ouverts
+- Recette PO (CA6), relecture des textes nouveaux par le PO, CI, installation sur le S25 (autorisation des notifications non demandée sans rappel : vérifiée par test, pas sur l'appareil).
+- À 200 %, la ligne de l'historique d'une natation passe sur 3 lignes (« Natation · / Piscine · / 1 h 00 ») : même mise en page que les autres sports, plus visible avec la variante.
+- Questions ouvertes (architecte, designer, porteur) : voir l'inventaire de la fiche 084-j.
