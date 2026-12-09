@@ -6,7 +6,6 @@ import app.fuel.engine.ENGINE_VERSION
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.EngineResult
 import app.fuel.engine.InputError
-import app.fuel.engine.StepId
 import app.fuel.engine.WarningCode
 import app.fuel.engine.hydration.HydrationPlanChecker
 import app.fuel.engine.hydration.HydrationResult
@@ -298,7 +297,8 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
         val waterCeiling: Double
         val sodiumUpper: Double
         if (hydration != null) {
-            val ceiling = requireNotNull(hydration.step(StepId.WATER_CEILING)) { "hydration has no water ceiling" }
+            // BUG-201 (ticket 084-g) : séance sans prise pendant ⇒ plafond 0, aucune boisson proposée, sans exception.
+            val ceiling = hydration.waterCeilingMlPerHour()
             waterCeiling = ceiling * hours
             waterUpper = minOf(hydration.values.waterMlPerHour * hours * (1.0 + tolerance), waterCeiling)
             sodiumUpper = minOf(hydration.values.sodiumMgPerHour * hours * (1.0 + tolerance), sodiumCap)
@@ -1002,7 +1002,8 @@ class PlanComposer(private val parameters: CompositionParameters = EngineParamet
      * paramètres de la séance (`minDrinkPlanMinutes`, version 5). Jauge Eau neutre ([GaugeStatus.BY_THIRST]).
      */
     private fun drinkByThirst(hours: Double, hydration: HydrationResult): Boolean {
-        val ceiling = requireNotNull(hydration.step(StepId.WATER_CEILING)) { "hydration has no water ceiling" }
+        // BUG-201 (ticket 084-g) : séance sans prise pendant ⇒ plafond 0, donc « selon ta soif » sans boisson prévue.
+        val ceiling = hydration.waterCeilingMlPerHour()
         val short = hours * MINUTES_PER_HOUR < parameters.minDrinkPlanMinutes - EPSILON
         return short || parameters.drinkStepMl > ceiling * hours + EPSILON
     }

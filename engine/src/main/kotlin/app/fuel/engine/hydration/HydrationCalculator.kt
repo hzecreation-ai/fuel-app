@@ -76,6 +76,20 @@ data class HydrationResult(
 ) {
     /** Valeur d'une étape, ou `null` si elle n'a pas eu lieu. */
     fun step(id: StepId): Double? = steps.firstOrNull { it.id == id }?.value
+
+    /**
+     * Plafond d'eau conseillé pendant l'effort (mL/h, étape `WATER_CEILING`). Séance sans prise pendant (ticket 084-b :
+     * étapes de cible retirées, `IntakesDuringEffort.None`) : **0**, rien n'est à boire pendant. Garde-fou de BUG-201
+     * (ticket 084-g) : la composition (`PlanComposer`) et le contrôle d'un plan (`HydrationPlanChecker`) ne lèvent plus
+     * d'exception sur une telle séance ; ils rendent un résultat typé (jauge Eau « selon ta soif », eau prévue signalée
+     * au-dessus du plafond conseillé). Séance avec prises : la valeur de l'étape, inchangée.
+     */
+    fun waterCeilingMlPerHour(): Double = step(StepId.WATER_CEILING) ?: NO_INTAKE_WATER_CEILING_ML_PER_HOUR
+
+    companion object {
+        /** Plafond d'eau d'une séance sans prise pendant (BUG-201) : rien n'est prescrit pendant l'effort. */
+        const val NO_INTAKE_WATER_CEILING_ML_PER_HOUR = 0.0
+    }
 }
 
 /**

@@ -1,6 +1,6 @@
 # BUG-201 — Composition d'une séance sans prise pendant : `PlanComposer.evaluate` et `proposePlan` plantent
 
-- **Statut** : ouvert (08/12/2026, revue + QA du 084-c) — à corriger au plus tard au **084-g** (plan et séance en cours de la natation), **avant** le 084-j (natation visible)
+- **Statut** : en revue (09/12/2026, corrigé au 084-g ; ouvert le 08/12/2026, revue + QA du 084-c)
 - **Gravité** : majeure **latente** — plantage de l'appli (exception non rattrapée) dès qu'une séance sans prise pendant atteint l'écran « Composer le ravito » ; **inatteignable aujourd'hui** : seules les séances de natation sans ravitaillement (piscine, eau libre sans ravitaillement, ou ≤ 90 min) sont sans prise, et la natation est masquée (084-c, D6 : pas de choix dans les listes, `IntervalsSportTypes.typesOf(SWIMMING)` vide).
 - **Lié à** : 084-b (CA2 : étapes `WATER_CEILING` retirées d'une séance sans prise), 084-c (règles de la natation par défaut), 084-g (CA4 composition, CA7 « une séance de piscine (aucun plan) »)
 
@@ -34,3 +34,14 @@ PROBE proposePlan(empty) => Failure(java.lang.IllegalArgumentException: hydratio
 
 ## Piste
 Au 084-g : test `PlanComposer` avec une séance de piscine (évaluation d'un plan vide, proposition) et test d'écran « séance de piscine : aucun plan » (déjà prévu par CA7 du 084-g). Le corpus figé v8 garde `plan: null` pour ces séances (`GoldenSnapshot`, commit `e497165`), ce qui ne change pas avec la correction.
+
+## Réalisation (développeur, 09/12/2026, ticket 084-g)
+Choix : **garde-fou neutre dans le moteur**, sans nouveau code d'erreur (un `InputError` de plus devrait être atteint par le corpus figé, `GoldenCorpusChecks.UNREACHABLE_ERRORS`, qui ne doit pas changer). À confirmer par l'architecte.
+- `HydrationResult.waterCeilingMlPerHour()` : l'étape `WATER_CEILING` si elle existe, sinon `NO_INTAKE_WATER_CEILING_ML_PER_HOUR` = 0 (rien n'est à boire pendant une séance sans prise).
+- `PlanComposer.bounds` / `drinkByThirst` et `HydrationPlanChecker` lisent cette fonction (plus de `requireNotNull`).
+- Effets : plan vide ⇒ jauges neutres (eau « à la soif »), proposition = plan vide, boisson ajoutée à une séance sans prise ⇒ `PLANNED_WATER_ABOVE_RECOMMENDED_CEILING` (typé, sans exception). Avec prises, le plafond reste la valeur de l'étape (inchangé).
+- Appli : la composition et les horaires ne sont plus proposés pour une séance sans prise (084-g, CA1).
+
+Tests : `engine/.../composition/NoIntakeCompositionTest` (sonde de la fiche, plan vide, proposition, boisson, séance avec prises) ; `ScheduleSwimmingTest` (piscine : aucun plan). Corpus `golden/engine-v7` et `engine-v8` inchangés.
+
+Comment tester : `./gradlew :engine:test --tests "*NoIntakeCompositionTest"`.

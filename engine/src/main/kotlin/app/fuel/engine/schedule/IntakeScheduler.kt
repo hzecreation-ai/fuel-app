@@ -67,6 +67,27 @@ data class IntakeSchedule(
 class IntakeScheduler(private val parameters: ScheduleParameters = EngineParameters.DEFAULT.schedule) {
 
     /**
+     * Créneaux des prises de glucides d'une séance de [durationMinutes] à l'intervalle [intervalMinutes] (min depuis le
+     * départ, croissants) : ceux où [schedule] pose les glucides (et, si `windowsApplyToAllIntakes`, toutes les prises).
+     * Lecteur : le bloc « À l'arrêt » du résultat d'une séance d'eau libre (ticket 084-g), qui annonce le nombre de
+     * prises et leurs bornes avant que le plan existe. Vide si l'entrée est refusée par [schedule] (durée ou intervalle
+     * hors bornes).
+     */
+    fun carbSlots(durationMinutes: Double, intervalMinutes: Double? = null): List<Double> {
+        val interval = intervalMinutes ?: parameters.defaultIntervalMinutes
+        val intervalOk = interval >= parameters.minIntervalMinutes && interval <= parameters.maxIntervalMinutes
+        if (!intervalOk || validateDuration(durationMinutes).isNotEmpty()) return emptyList()
+        return slotsOf(durationMinutes, interval).filter { inCarbWindow(parameters, it, durationMinutes) }
+    }
+
+    /** Créneaux k × intervalle, strictement avant la fin (revue M8 : pas d'accumulation d'erreurs d'arrondi). */
+    private fun slotsOf(durationMinutes: Double, interval: Double): List<Double> {
+        var count = floor(durationMinutes / interval).toInt()
+        if (count * interval >= durationMinutes - EPSILON) count--
+        return (1..count).map { it * interval }
+    }
+
+    /**
      * Construit l'échéancier de [lines] (lignes d'une `PlanEvaluation`) sur [durationMinutes].
      *
      * @param names noms d'affichage par identifiant de produit (à défaut, l'identifiant).
@@ -84,10 +105,7 @@ class IntakeScheduler(private val parameters: ScheduleParameters = EngineParamet
         val all = if (intervalOk) errors else errors + InputError.INTERVAL_OUT_OF_RANGE
         if (all.isNotEmpty()) return EngineResult.Invalid(all.distinct())
 
-        // Créneaux k × intervalle, strictement avant la fin (revue M8 : pas d'accumulation d'erreurs d'arrondi).
-        var count = floor(durationMinutes / interval).toInt()
-        if (count * interval >= durationMinutes - EPSILON) count--
-        val slots = (1..count).map { it * interval }
+        val slots = slotsOf(durationMinutes, interval)
         val carbSlots = slots.filter { inCarbWindow(parameters, it, durationMinutes) }
         // Ticket 084-c (CA3 bis) : sans piste « boire en continu », l'eau plate et le sel suivent la même fenêtre.
         val otherSlots = if (parameters.windowsApplyToAllIntakes) carbSlots else slots
