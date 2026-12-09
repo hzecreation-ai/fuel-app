@@ -4821,7 +4821,24 @@ Lecture : avec un seul arrêt (1 h 31 à 1 h 44), tout le total part d'un coup :
 | Q-119-19 | Captures BUG-209 : horaires (vue Liste) et carte accompagnateur du plan proposé pour 2 h 10 Seuil (produits intégrés : 2 × 55 g · 250 mL) | `IntakeCapCaptureTest` | OK (relues) ; voir 134.2 pour « 250 mL » coupé sur la carte |
 
 ### 134.2 Non vérifié / points ouverts
-- BUG-209 corrigé (Q-119-06, 14 à 19). Carte accompagnateur : « 250 mL » se coupe en « 250 m / L » dans la colonne des produits (mise en page existante du 084-g, hors périmètre ; à signaler au designer).
+- BUG-209 corrigé (Q-119-06, 14 à 19). Carte accompagnateur : « 250 mL » se coupe en « 250 m / L » dans la colonne des produits (mise en page existante du 084-g) : BUG-210 (QA, § 134.3).
 - `:data:testDebugUnitTest` : 19 échecs `SecretStoreTest`, `SecretStoreQaTest`, `IntervalsAccountOAuthTest` (« JarVerifier … DIGEST_AND_KEY_TYPE_NOT_SUPPORTED », vérification JCE de la JDK 23 avec Conscrypt) — **identiques sur `e0c8bfb`** (avant BUG-209, aucun fichier de `:data` touché) : environnement du poste, pas ce ticket.
 - CA12 : relecture PO des textes à l'écran, dont l'espace insécable avant « : » (différente des chaînes existantes).
-- Contre-épreuves 1, 2, 4 non rejouées à la main ; CI non lancée.
+- Contre-épreuves 1, 2, 4 : rejouées par la QA (§ 134.3) ; CI non lancée.
+
+### 134.3 Revue + QA (09/12/2026) — verdict vert (CA12 au PO)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-119-20 | Corpus v7 et v8 inchangés | `git diff feature/084-j-natation-visible..HEAD` sur `golden/engine-v7` et `engine-v8/cases.jsonl` ; SHA-256 | OK : seuls `engine-v8/README.md` et `parameters-v8.json` ajoutés ; v7 `4417008f…14e6`, v8 `c51f9d36…2ad6aa` |
+| Q-119-21 | `parameters-v8.json` produit avant le moteur v9 | `git show --stat a6851de` | OK : aucun fichier de `engine/` dans ce commit, base `93f9664` (pointe du 084-j) |
+| Q-119-22 | Cas v8 ↔ v9 (CA8), indépendamment des tests | script Node (comparaison par identifiant, `engineVersion` et `schedule.largeIntake*` ignorés, nombres à 1e-12) | OK : 3 073 cas dans le même ordre, entrées identiques ; 186 changés, tous natation eau libre + ravitaillement + > 90 min (100 % de ces cas) ; 0 à terre |
+| Q-119-23 | Corpus v9 `e39e97f` ↔ `e6dc709` (BUG-209) | même script | OK : 41 cas, liste de la fiche, seulement sous `plan` ; `LARGE_INTAKE` seulement dans `plan.chosenInterval` des cas à 35, 40, 45 min |
+| Q-119-24 | Contre-épreuve 1 (`maxCarbsPerIntakeGrams = 60` en course) | mutation puis `git checkout` | `init` rouge (`ExceptionInInitializerError`) ; `init` neutralisé : 23 tests `:engine` rouges, v7 rouge (1 189 écarts, `grid-running-0001 … INTAKE_STOPS`), v9 rouge (1 193), **v8 vert** (rejoué avec `parameters-v8.json`, insensible aux valeurs par défaut : attendu) |
+| Q-119-25 | Contre-épreuve 2 (plafond retiré de la natation) | mutation | rouge : 26 tests `:engine` (CA1 à CA5, CA6 bis), v9 rouge (5 191 écarts, natation seulement) ; v7, v8 verts |
+| Q-119-26 | Contre-épreuve 4 (seuil d'alerte sans tolérance) | mutation | **caduque confirmée** : `SwimmingStopLoadTableTest` et `StopLimitsTest` verts ; rouges seulement les tests qui affirment 66 / 330, `IntakeCapResultTest` (texte de repli) et le bloc `schedule` du corpus v9 |
+| Q-119-27 | Contre-épreuve 8 (contrôle par arrêt retiré) | mutation | rouge comme rapporté par le développeur (Q-119-18) ; 2 h 10 Seuil et Course 22 °C cités à 80 g |
+| Q-119-28 | Suite complète `--rerun-tasks`, JDK 21 (JBR d'Android Studio) | Gradle | **verte** : app 2 541 (201 ignorés), data 204 (1 ignoré), engine 655, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug` ; release minifiée + `checkReleaseApiKeyEntryAbsent` verts |
+| Q-119-29 | `:data` avec la JDK 23 du PATH (sans `JAVA_HOME`) | Gradle (`Daemon JVM: …\jdk-23, no Daemon JVM specified`) | 19 échecs `DIGEST_AND_KEY_TYPE_NOT_SUPPORTED` : environnement (pas de toolchain ni de critère de JVM du démon), pas le code ; CI en JDK 21 |
+| Q-119-30 | Carte accompagnateur 2 h 10 (capture BUG-209) | lecture des captures | **BUG-210** : « 250 m / L » à 100 % (colonne trop étroite ; l'espace est déjà insécable) |
+
+Non vérifié : CA12 (PO), CI (rien poussé), installation sur le S25.

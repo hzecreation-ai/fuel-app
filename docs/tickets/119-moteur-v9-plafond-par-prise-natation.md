@@ -1,6 +1,6 @@
 # Ticket 119 — Moteur v9 : plafond par prise en natation (grosses prises d'un coup)
 
-- **Statut** : en revue (09/12/2026, développeur) — BUG-209 corrigé dans ce ticket (limite de composition par arrêt, plafond strict 60 g / 300 mL, décision du PO)
+- **Statut** : revue + QA **verte** (09/12/2026) — reste CA12 (relecture PO des textes à l'écran) ; BUG-209 corrigé dans ce ticket (limite de composition par arrêt, plafond strict 60 g / 300 mL, décision du PO) ; BUG-210 (carte accompagnateur, défaut du 084-g) ouvert à part
 - **Taille** : L (moteur + corpus v9 + rejeu du v8 + textes de l'appli) ; à livrer en commits séparés (voir « Ordre de réalisation »)
 - **Agent** : developpeur, puis revue + QA, puis relecture PO des textes et recette PO
 - **Dépendances** : base = pointe de la branche `feature/084-j-natation-visible` (084-j relu vert, non fusionné ; il contient le 084-a à 084-i) ; branche `feature/119-moteur-v9-plafond-par-prise`. Le 084-j et le 084-h **attendent ce ticket** (décision du porteur du 09/12/2026, « v9 d'abord ») ; ordre de fusion décidé par le tech lead (`docs/git-workflow.md`). Valeurs 60 g / 300 mL **[P]** : implémentées maintenant, relues par un diététicien du sport avant toute publication (CA20 du 084) — voir Q1 au porteur.
@@ -86,7 +86,7 @@ Valeurs de référence : poids 70 kg, favoris du corpus, eau libre avec ravitail
 - [x] CA14 — `./gradlew spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug` vert ; release minifiée verte (`INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent`) ; CI verte.
 
 ## Contre-épreuves attendues (rejouées puis annulées, messages d'échec consignés)
-1. `maxCarbsPerIntakeGrams = 60` ajouté à `defaultFor(RUNNING)` ⇒ corpus v7 et cas à terre du v8 rouges (et `init` rouge sans `intakeIntervalMinutes`).
+1. `maxCarbsPerIntakeGrams = 60` ajouté à `defaultFor(RUNNING)` ⇒ corpus v7 et cas à terre du v9 rouges (et `init` rouge sans `intakeIntervalMinutes`). *(Précision QA : le corpus v8 est rejoué avec `parameters-v8.json`, il est insensible par construction à un changement des valeurs par défaut ; c'est l'égalité « cas à terre v9 = v8 » de `GoldenCorpusV9Test` qui le détecte.)*
 2. Plafond retiré de `SWIMMING_RULES` ⇒ CA2, CA3 et corpus v9 rouges.
 3. `GoldenCorpusV8Test` rejoué avec le `DEFAULT` v9 au lieu de `parameters-v8.json` ⇒ cas de natation avec ravitaillement du v8 rouges.
 4. Seuil d'alerte sans tolérance (60 g / 300 mL) ⇒ CA6 rouge. *(Caduque depuis BUG-209 : la composition reste sous 60 g / 300 mL, un seuil d'alerte à 60 / 300 ne lève plus rien sur le plan proposé.)*
@@ -222,3 +222,35 @@ Non rejouées une par une à la main. Couvertes par des tests permanents : 3 (re
 `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug` : **vert** — app 2 536 tests (199 ignorés), data 204 (1), engine 649, network 153, 0 échec. `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` : **vert**. CI : non lancée (rien poussé). CA12 (relecture PO à l'écran) : à faire.
 
 Après BUG-209 (`e6dc709`), même commande : app 2 541 tests (201 ignorés), engine 655, network 153 : 0 échec ; spotless, lint, `assembleDebug` verts ; release minifiée + `checkReleaseApiKeyEntryAbsent` verts. `:data:testDebugUnitTest` : 19 échecs (`SecretStoreTest`, `SecretStoreQaTest`, `IntervalsAccountOAuthTest` : « JarVerifier … DIGEST_AND_KEY_TYPE_NOT_SUPPORTED », vérification JCE de la JDK 23 avec Conscrypt), **reproduits à l'identique sur `e0c8bfb`** dans un worktree temporaire (aucun fichier de `:data` touché) : problème d'environnement du poste, à suivre hors de ce ticket.
+
+## Revue + QA (09/12/2026)
+**Verdict : vert** (aucun défaut bloquant dans le diff ; CA12 reste au PO). Revue sur `git diff feature/084-j-natation-visible..HEAD` (8 commits `a6851de` → `98a3101`) ; détail : `docs/tests.md` § 134.3. Défaut hors diff ouvert à part : [BUG-210](BUG-210-carte-accompagnateur-ml-coupe-colonne-etroite.md) (carte accompagnateur, « 250 m / L », mise en page du 084-g).
+
+### Critères d'acceptation
+| CA | Verdict | Preuve |
+|---|---|---|
+| CA1 | OK | `SportRulesIntakeCapTest`, `SportRulesTest`, `EngineParametersSerializationTest` verts ; contre-épreuve 1 : `init` rouge sans intervalle du sport. |
+| CA2, CA3 | OK | `SessionEngineIntakeCapTest` ; contre-épreuve 2 (plafond retiré de `SWIMMING_RULES`) : 26 tests `:engine` rouges dont tous ceux de CA2 / CA3, corpus v9 rouge (5 191 écarts, natation seulement). Capture `119-detail-1h35-course-*` : arrêts 1, 60 g, 38 g/h, total 60 g. |
+| CA4 | OK | `SessionEngineIntakeCapTest` (91 à 2 880 min ; 0 arrêt sans exception) ; rouge en contre-épreuve 2. |
+| CA5 | OK | `LargeIntakeTest` ; capture `119-horaires-45min-grosse-prise-*` (avertissement 85 g, repère sur les 2 lignes concernées). |
+| CA6 | OK | `SwimmingStopLoadTableTest` (60 / 300 strict, `KNOWN_LARGE_INTAKES` supprimé) ; contre-épreuve 8 rejouée : rouge, lignes `minutes=130, THRESHOLD/RACE, 22.0 … maxCarbs=80.0, largeIntake=true` citées. |
+| CA6 bis, ter | OK | `StopLimitsTest` (10 080 plans) ; contre-épreuve 8 : « 9864 écarts … prise de 62.0 g / 250.0 mL ». |
+| CA6 quater | OK | `StopLimitsTest`, `SportRulesIntakeCapTest` ; corpus v7 et v8 verts sans régénération ; script QA v8 ↔ v9 : 0 cas à terre différent (voir point 1). Extraction `StopLoads.assignUnits` lue ligne à ligne : identique à l'ancien `placeUnits`. |
+| CA6 quinquies | OK | `SessionTargetsStopLimitsTest` ; code de `SessionTargets.of` (limite reprise si paramètres lisibles). |
+| CA7 | OK | `IntakeCapScheduleTest` ; capture `119-horaires-1h31-40min-aucun-arret-*` (T6, « Non placés : Gel 25 g ×2 »). |
+| CA8 | OK | Script QA (Node) sur les fichiers : 186 cas v8 changés hors `engineVersion` et seuils du bloc `schedule`, **tous** `SWIMMING` + `OPEN_WATER` + `feedSupport` + > 90 min + `SUCCESS` (ce sont **tous** les cas de ce type) ; 0 vélo / course / trail ; les clés `largeIntake*` n'apparaissent que dans 665 lignes de natation. |
+| CA9 | OK | `IntakeCapResultTest`. |
+| CA10 | OK | v7 `4417008f…14e6` et v8 `c51f9d36…2ad6aa` identiques à la base (`git diff` vide) ; `parameters-v8.json` (`4e92827c…cdd6`) ajouté par `a6851de`, qui ne touche aucun fichier de `engine/` (moteur modifié à partir de `eb535a7`) ; v9 `5a586c9d…736b0`, 3 224 lignes ; v9 `e39e97f` → `e6dc709` : exactement les 41 cas listés, seulement sous `plan` ; `LARGE_INTAKE` seulement dans `plan.chosenInterval` des cas 147, 148, 149 (35, 40, 45 min). |
+| CA11 | OK | Tests de textes verts ; espaces insécables présentes dans toutes les nouvelles chaînes (vérifié octet par octet) ; captures relues (résultat, détail, Horaires 45 min, 40 min, 2 h 10, méthode 200 %). |
+| CA12 | Non vérifié | Relecture PO en cours (hors QA). |
+| CA13 | OK | `SOURCES.md`, `architecture.md`, ADR 013 / 014, README v8 / v9, `tests.md`, fiche 084 à jour (lus). |
+| CA14 | OK (réserve) | Suite complète et release verts avec la JDK 21 (voir point 5) ; **CI non lancée** (rien poussé). |
+
+### Points d'attention
+1. **Corpus** : voir CA8 et CA10. Aucun cas vélo / course / trail ne diffère entre v8 et v9 hors `engineVersion` (script QA indépendant du code de test, comparaison numérique à 1e-12).
+2. **Vélo, course, trail** : `stopLimits` vient seulement de l'étape `INTAKE_STOPS`, absente hors natation avec prises ; `withinStopLimits` rend `true` immédiatement sans limite ; `assignUnits` reprend `placeUnits` à l'identique (garde « aucun créneau » conservée en amont) ; `carbSolids` = même filtre et même tri (le `sortedBy { id }` préalable est redondant, sans effet).
+3. **Tests existants modifiés** : tous légitimes — épingles de version (`EngineVersionTest`, `MethodFactsTest`, `CyclingWithoutFtpLevelTest` : seule la ligne `ENGINE_VERSION` change, cible vélo 15 g/h inchangée), natation (`SportRulesTest`, `EngineParametersSerializationTest`, `ResultWaterStopsTest`, `MethodSwimmingTest`, `SwimmingStopLoadTableTest` renforcé), textes d'aide (`TrainedGutHelpTest`, `TrainedGutQaTest`), étapes retirées sans prise (`SessionEngineNoIntakeTest`), codes v9 déclarés absents des corpus v7 / v8 (`GoldenCorpusTest`, `GoldenCorpusV8Test`). Aucune attente à terre affaiblie.
+4. **Contre-épreuves rejouées puis annulées** (`git diff` vide après chacune) : 1 (`init` rouge ; `init` neutralisé : v7 rouge 1 189 écarts, v9 rouge 1 193 écarts dont `grid-running`, v8 vert — normal, voir la précision sous la contre-épreuve 1) ; 2 (voir CA2) ; 4 (seuil sans tolérance) : **caduque confirmée** — `SwimmingStopLoadTableTest` et `StopLimitsTest` restent verts, seuls tombent les tests qui affirment 66 / 330 (`SportRulesIntakeCapTest`, `SportRulesTest`, `LargeIntakeTest`), `IntakeCapResultTest` (texte de repli) et le corpus v9 (bloc `schedule` seulement) ; 8 (voir CA6).
+5. **`:data`** : problème d'**environnement**, pas de code. Aucun toolchain ni `gradle-daemon-jvm.properties` : le démon prend `JAVA_HOME`, sinon la `java` du PATH (JDK 23 Oracle sur ce poste). Sans `JAVA_HOME` : « Daemon JVM: C:\Program Files\Java\jdk-23 », 19 échecs sur 204 (`IntervalsAccountOAuthTest` …) ; avec `JAVA_HOME` = JBR d'Android Studio (JDK 21, celle de la CI) : 204 tests, 0 échec. Suggestion au devops (hors ticket) : épingler la JVM du démon (`gradle/gradle-daemon-jvm.properties`, critère 21).
+6. **Carte accompagnateur** : pas une affaire d'espace (`companion_drink_ml` a déjà l'espace insécable) ; la colonne du milieu est trop étroite à 100 %, Compose coupe le mot insécable. Correction de mise en page : BUG-210.
+7. Remarques mineures (non bloquantes) : `ScheduleUiState.largeIntakeByHand` recalcule un échéancier à chaque lecture (lu une fois par composition de `Problems`, seulement si `LARGE_INTAKE`) ; `WarningCode.textRes()` lève une erreur pour les deux codes au pluriel (tous les appelants passent par `text`, vérifié par recherche).
