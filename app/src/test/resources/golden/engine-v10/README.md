@@ -9,7 +9,7 @@ Décision écrite : fiche [085-c](../../../../../../docs/tickets/085-c-triathlon
 | Fichier | Contenu | Test |
 |---|---|---|
 | `cases.jsonl` | séances simples : les **3 224 cas du corpus v9, à l'identique** (identifiants, entrées, paramètres, variantes, ordre), recalculés par le moteur v10 | `GoldenCorpusV10Test` |
-| `multisport.jsonl` | triathlon : 250 cas (régénéré une fois le 09/12/2026, plafond de la course : voir « Génération ») | `GoldenMultisportCorpusV10Test` |
+| `multisport.jsonl` | triathlon : 250 cas (régénéré pour le plafond de la course, puis pour BUG-211 : voir « Génération ») | `GoldenMultisportCorpusV10Test` |
 
 ## `cases.jsonl`
 Même format que les corpus v7 à v9 (README du v7, ajouts des v8 et v9). Seule différence avec `../engine-v9/cases.jsonl` :
@@ -46,7 +46,8 @@ Couverture exigée par le test : toutes les familles et tous les formats prérem
 `CATCH_UP_SURPLUS_DROPPED` ; format court et non court. Règles revérifiées sur chaque succès du fichier : natation sans
 glucide ni eau, vélo sous son plafond, rattrapage ≤ déficit, total ≤ plafond total, fenêtres du vélo 15 / 0 min,
 format court entre 30 et 60 g/h (ou 0), course ≤ 60 g/h (90 g/h intestin entraîné), avertissement si et seulement si
-surplus > 10 g.
+surplus > 10 g ; `capped` du vélo et de la course = 0 < cible < besoin, avec `CAPPED_AT_SOFT_CAP` si et seulement si
+`capped` (BUG-211).
 
 ## Génération
 - Générateur : `GoldenCorpusGenerator` (`GoldenCaseFactory.v10()` et `GoldenMultisportFactory.all()`), **hors de la
@@ -67,6 +68,15 @@ surplus > 10 g.
   octets, SHA-256 `8ce164c962e4a492a9e98b03719d9d8d665de7adea23995c67a93ce1bd73a5dc`. Par rapport à la première
   génération : 83 cas changés, tous hors format court (course plafonnée, `RUN_CAP`, ou étape `SOFT_CAP` de la course
   abaissée à 60 / 90 g/h), aucun en format court.
+  **Remplacée** à son tour (non poussée, non fusionnée).
+- **Régénération unique de `multisport.jsonl` pour BUG-211** (décision du chef de projet du 09/12/2026 : correction dans
+  le moteur avant la fusion) sur le commit `930fb03` (correction `ba09c2c` et `930fb03`), même méthode (dossier
+  temporaire, seul `multisport.jsonl` recopié, `cases.jsonl` produit identique). 250 cas, 2 911 582 octets, SHA-256
+  `65aed977dc479f893625b58274c3d15c8405d1909fabdcbb0311c4a78838165c`. Par rapport à `8ce164c9…`, **178 cas changés**
+  (tri-presets 48, tri-free 47, tri-catch-up 27, tri-run-cap 40, tri-surplus 10, tri-short 4, tri-short-segments 2), et
+  seulement : `rawTargetGramsPerHour` et `capped` des glucides du vélo et de la course, `CAPPED_AT_SOFT_CAP` (41 → 134
+  segments) ; dans 9 cas, un total au dernier chiffre près (au plus 1,4e-14 g : total du segment seul gardé quand le
+  triathlon ne change pas sa cible). Aucune cible, aucun total arrondi, aucun ajustement ni conseil changé.
 
 ## Comparaison
 Comme aux v7 à v9, **sans aucune exception** : codes, noms, booléens à l'égalité exacte, listes dans l'ordre, nombres

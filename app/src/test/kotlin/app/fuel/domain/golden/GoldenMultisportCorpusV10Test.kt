@@ -149,7 +149,7 @@ class GoldenMultisportCorpusV10Test {
         const val CASE_COUNT = 250
 
         /** Empreinte SHA-256 de `multisport.jsonl` (fins de ligne `\n`). */
-        const val SHA256 = "8ce164c962e4a492a9e98b03719d9d8d665de7adea23995c67a93ce1bd73a5dc"
+        const val SHA256 = "65aed977dc479f893625b58274c3d15c8405d1909fabdcbb0311c4a78838165c"
 
         const val EPS = 1e-9
     }
