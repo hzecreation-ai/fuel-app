@@ -56,3 +56,6 @@ Triathlon (085).
 - **Champ du moteur pour les heures des conseils de l'accueil** : voir la note ci-dessus (`HomeAdviceModel`) ; le PO appuie un début / fin du moment en minutes avant le départ, arbitrage de l'architecte. Sans heure de départ connue, l'accueil reprend les moments relatifs du résultat (à vérifier par la QA).
 - **Écran « Plan de la séance »** : à valider par le designer puis le porteur (voir la note ci-dessus).
 - **Relecture par un diététicien (CA20 du 084)** : ajouter à la liste le seuil « 60 g ou 300 mL par prise » et les bornes de l'intervalle 20–45 min [P].
+
+### Note du chef de projet (09/12/2026, capture 084-g-historique-natation-terminee)
+- Fiche de l'historique d'une natation : la ligne d'une prise coupe « 125 mL » entre le nombre et l'unité (« 125 / mL ») et reprend le nom du catalogue « Bidon 500 mL boisson … », alors que les textes de la natation évitent « bidon ». À reprendre (libellé propre à l'arrêt : « 125 mL de boisson + 1 gel », sans coupure nombre/unité).
