@@ -1,6 +1,6 @@
 # Ticket 085-b — Triathlon : données des segments et migration Room 9 → 10
 
-- **Statut** : En revue
+- **Statut** : Revue + QA vertes, prêt pour PR
 - **Taille** : M
 - **Dépendances** : 085-a
 - **Parent** : 085 (ADR 014 § 1)
@@ -44,3 +44,26 @@ Branche `feature/085-b-triathlon-donnees` (depuis `docs/085-a-triathlon-adr` `e0
 3. **`SessionDao.updateCalculation`** recopie le `format` de l'instantané fourni : le 085-d devra construire un instantané `MULTISPORT` pour un triathlon (et remplacer ses segments) ; rien à faire tant qu'aucun triathlon n'existe.
 4. `SessionDetails` n'embarque pas les segments (lecture séparée par `getSegments`), pour ne pas toucher les lecteurs existants (historique, export) ; à revoir si le 085-e ou le 085-f en a besoin.
 5. **Même règle à l'import (085-f)** : le 085-f appliquera l'invariant de `SessionSegmentEntity.isConsistent()` aux segments d'un fichier importé (fichier refusé sinon, ADR 014 § 1).
+
+## Revue + QA (09/12/2026)
+**Verdict : vert, prêt pour PR.** Aucun défaut bloquant ; trois remarques pour les tickets suivants (ci-dessous). Détail : `docs/tests.md` § 135.2 (Q-085b-10 à 13).
+
+### Critères d'acceptation
+| CA | Verdict | Preuve |
+|---|---|---|
+| CA1 `session_segment` | OK | diff `9.json` → `10.json` : clé étrangère `ON DELETE CASCADE`, index unique (`sessionId`, `position`) qui couvre la clé, `kind`/`sport` en `TEXT`, `sport` et `intensityMode` nullables, aucune colonne d'eau ; `MultisportSessionTest` |
+| CA2 colonnes | OK | `format TEXT NOT NULL DEFAULT 'SINGLE'`, `segmentPosition INTEGER` nullables dans `session_item` et `scheduled_intake` (`10.json`) |
+| CA3 migration | OK | `MultisportMigrationTest` (4) et `MultisportMigrationQaTest` (nouveau) : base v9 réaliste (séance en pause, 5 états de prise, natation eau libre, ressentis ancien et nouveau, modèle de plan, produit supprimé logiquement), chaque colonne de chaque ligne des 7 tables relue à l'identique ; `10.json` inchangé après régénération |
+| CA4 DAO / dépôt | OK | transaction : contre-épreuve sans `@Transaction` ⇒ test de rollback rouge ; ordre de `position` ; cascade : contre-épreuve `NO_ACTION` ⇒ 6 tests rouges ; règle des transitions : contre-épreuve ⇒ test de refus rouge |
+| CA5 séance simple | OK | `MultisportMigrationTest`, `MultisportSessionTest` : `SINGLE`, aucun segment, `segmentPosition` nuls |
+| CA6 rien de visible | OK | aucun fichier `:app` modifié (`git diff --stat`) ; `WaterBackupTest` : seule l'assertion codée en dur du schéma (9 ⇒ 10) change, légitime (même mise à jour qu'au 084-d) ; une version v9 refusera un export v10 (`FUTURE_VERSION`), prévu par l'ADR 014 § 5 et documenté (point 2 ci-dessus, `tests.md` § 135.3) |
+
+### Remarques (non bloquantes, à reprendre au 085-d / 085-f)
+1. `createMultisport` vérifie positions et cohérence de chaque segment, mais pas l'**ordre fixe** de l'ADR (positions 1 et 3 = `TRANSITION`, 0/2/4 = `SPORT` natation / vélo / course), ni que `session.sport` = sport du segment vélo, ni que les `segmentPosition` des produits et prises désignent un segment sportif existant. Le formulaire (085-d) et l'import (085-f) devront le garantir ; un `require` dans le dépôt serait le filet le plus simple.
+2. `SessionRepository.create` (séance simple) n'exige pas `format == SINGLE` : une entité `MULTISPORT` sans segment y passerait. Sans risque aujourd'hui (aucun appelant ne construit `MULTISPORT`).
+3. `SessionDao.updateCalculation` recopie le `format` de l'instantané (point 3 ci-dessus) : un instantané reconstruit avec le défaut `SINGLE` ferait perdre le format d'un triathlon ; à traiter au 085-d.
+
+### Gradle (JDK 21, `--rerun-tasks`)
+`spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug` vert : app 2 543 (201 ignorés), data 217 (1 ignoré), engine 655, network 153, 0 échec ; puis `:data` avec le test QA : 218. `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` vert.
+
+Non vérifié : CI (rien poussé), installation sur le S25 (mise à jour réelle d'une base v9).
