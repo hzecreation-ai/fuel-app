@@ -50,6 +50,12 @@ abstract class GoldenCorpusChecks {
     protected abstract val unreachableSteps: Map<StepId, String>
 
     /**
+     * Jeu de paramètres des cas `DEFAULT` : le moteur actuel, sauf pour un corpus rejoué avec les paramètres de sa
+     * version (corpus v8 : `parameters-v8.json`, ticket 119).
+     */
+    protected open val defaultParameters: String = GoldenParameters.DEFAULT
+
+    /**
      * Partie `expected` telle que comparée : le fichier lui-même, sauf exception **nommée** d'un corpus (voir le
      * corpus v7). Par défaut, aucune.
      */
@@ -75,7 +81,8 @@ abstract class GoldenCorpusChecks {
             val frozenRequest = GoldenResources.rawRequest(raw)
             val request = GoldenDiff.diff(case.id, frozenRequest, GoldenResources.requestJson(case.request))
                 .map { it.replaceFirst(" : expected", " : request") }
-            case to request + GoldenDiff.diff(case.id, comparedExpected(line.expected), GoldenSnapshot.of(case))
+            val snapshot = GoldenSnapshot.of(case, defaultParameters)
+            case to request + GoldenDiff.diff(case.id, comparedExpected(line.expected), snapshot)
         }.filter { (_, differences) -> differences.isNotEmpty() }
         if (byCase.isNotEmpty()) {
             val families = byCase.groupingBy { (case, _) -> case.family }.eachCount()
@@ -105,7 +112,7 @@ abstract class GoldenCorpusChecks {
             GoldenDiff.diff(
                 line.case.id,
                 comparedExpected(line.expected),
-                GoldenSnapshot.of(line.case.copy(request = withCourse))
+                GoldenSnapshot.of(line.case.copy(request = withCourse), defaultParameters)
             )
         }
         if (differences.isNotEmpty()) {

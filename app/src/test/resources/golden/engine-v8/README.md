@@ -12,6 +12,7 @@ du 084 : le corpus v7 (`../engine-v7/`) reste intact et vert ; ce corpus v8 a sa
 | Fichier | Contenu |
 |---|---|
 | `cases.jsonl` | une ligne JSON par cas, même format que le corpus v7 (voir `../engine-v7/README.md`) avec les ajouts ci-dessous |
+| `parameters-v8.json` | `EngineParameters.DEFAULT` du moteur v8 sérialisé par `PersistenceJson` (ajouté au ticket 119, voir « Rejeu depuis la v9 ») |
 
 Les paramètres enregistrés `parameters-v1.json` … `parameters-v7.json` sont lus dans `../engine-v7/` (non copiés).
 
@@ -61,3 +62,17 @@ Les paramètres enregistrés `parameters-v1.json` … `parameters-v7.json` sont 
 Comme au v7, **sans aucune exception** : codes, noms, booléens à l'égalité exacte, listes dans l'ordre, nombres à
 `1e-9` près en relatif ; les codes de l'eau (`WATER_*`, `WARM_WATER`, `BODY_MASS_USED_IN_WATER`, étapes de l'eau,
 contrôles du catalogue) doivent y être atteints.
+
+## Rejeu depuis la v9 (ticket 119)
+Décision écrite : fiche [119](../../../../../../docs/tickets/119-moteur-v9-plafond-par-prise-natation.md), D3. Le moteur
+v9 change les paramètres par défaut de la natation (plafond par prise) : rejoués avec `EngineParameters.DEFAULT` actuel,
+les cas de natation avec ravitaillement de ce corpus changeraient. Ils sont donc rejoués **avec les paramètres du
+moteur v8**, comme une séance enregistrée en v8.
+- `parameters-v8.json` : `EngineParameters.DEFAULT` sérialisé par `PersistenceJson` (`encodeDefaults`,
+  `ignoreUnknownKeys`), produit **sur la base du ticket** (commit `93f9664`, `ENGINE_VERSION = 8`), avant toute
+  modification du moteur, par un test temporaire hors dépôt. 8 124 octets, SHA-256
+  `4e92827c738465e4b1e18cfbb1b18cf93c8a661b8bb4895ea0b732f7ace7cdd6` (vérifié par `GoldenCorpusV8Test`).
+- `GoldenCorpusV8Test` relit les cas `DEFAULT` avec ce fichier (`GoldenParameters.V8`) ; la séance est enregistrée
+  comme à l'époque (`toSessionEntity` avec ces paramètres). Les cas `v1` … `v7` gardent leurs fichiers.
+- `cases.jsonl` **inchangé** : 3 073 cas, SHA-256 `c51f9d36…2ad6aa`. Une seule exception, celle déjà admise au corpus
+  v7 : les clés `engineVersion` figées à 8 sont comparées à `ENGINE_VERSION`.
