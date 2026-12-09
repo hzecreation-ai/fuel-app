@@ -1,8 +1,10 @@
 # Ticket 085 — Triathlon : séance à plusieurs sports (segments) — étude architecte
 
-- **Statut** : à faire plus tard — décision du porteur nécessaire
-- **Taille** : L (plus d'une semaine)
-- **Dépendances** : 083 (catalogue des sports), 084 (règles de la natation)
+- **Statut** : en cours — ADR 014 acceptée par le porteur le 09/12/2026 ; 085-a terminé (en attente de PR) ; prochain : **085-b** (données, base 9 → 10)
+- **Taille** : XL (sous-fiches 085-a à 085-g)
+- **Dépendances** : 083 (catalogue des sports), 084 (natation), 119 (moteur v9) — tous fusionnés
+
+> L'étude du 07/12/2026 ci-dessous est gardée telle quelle pour l'historique ; là où elle diffère, la **mise à jour du 09/12/2026** (fin de fiche) et l'ADR 014 font foi.
 
 ## Contexte
 Source : revue de conception du tech lead, `docs/revues/2026-12-02-revue-conception.md`, §1 et recommandation 2.
@@ -113,3 +115,32 @@ ADR : `docs/decisions/014-seance-multisport-a-segments.md` (proposée).
 3. Livraison d'abord sans Intervals.icu ; le regroupement des séances (085-g) vient plus tard.
 4. La natation (084) est livrée avant de commencer le triathlon.
 5. Conception de l'architecte retenue (segments, `session_segment`, `MultisportPlanner`, moteur v8, export format 3).
+
+## Mise à jour du 09/12/2026 (architecte)
+ADR 014 réécrite sur l'état de `develop` (natation 084 fusionnée, moteur v9 du ticket 119, ADR 013 acceptée). Ce qui change par rapport à l'étude du 07/12 :
+- **Moteur** : plus de `MultisportCalculator` dans `:app` ni de `MultisportPlanner` appelé par l'appli ; `MultisportEngine` dans `:engine` appelle `SessionEngine` une fois par segment (ADR 013 § 2), l'appli n'a qu'un adaptateur. La natation reçoit ses règles de `rulesFor(SWIMMING)`, ses conditions d'eau et `feedSupport = false`.
+- **Version** : `ENGINE_VERSION` **9 → 10** (et non 7 → 8) ; nouveau corpus `golden/engine-v10` ; v7, v8, v9 figés (v9 rejoué avec un `parameters-v9.json` figé).
+- **Base** : migration **9 → 10** (automatique) ; `session_segment` **sans colonne d'eau** (voir natation) ; `segmentPosition` ajouté à `session_item` et `scheduled_intake` (ravito et prises par segment, oubliés le 07/12).
+- **`session.sport`** d'un triathlon = sport du segment vélo (fixe), au lieu du « segment le plus long ».
+- **Natation du triathlon** : **eau libre imposée, sans ravitaillement** (porteur, 09/12) ; température de l'eau et combinaison non saisies (elles ne changent aucune consigne en triathlon) ; sans message ni carte accompagnateur, conseils du segment non repris.
+- **Règles** (valeurs du PO et décisions du porteur du 09/12, fiche 085-a) : rattrapage de la natation **sur tout le vélo** (et non « au début »), glucides seulement, jamais l'eau ; format court = durée totale ≤ 150 min, natation et transitions comprises ; T2 sans prise ; premiers glucides 15 min après le début du vélo.
+- **Fenêtres sans glucides** : le moteur v10 rend les réglages d'échéancier de chaque segment (vélo 15 min au début, rien à la fin ; course 10 / 15) au lieu de `scheduleFor(CYCLING)` (10 / 15), qui reste inchangé pour les séances simples.
+- **Formats préremplis** Sprint, M, 70.3, Ironman, tout modifiable ; « Triathlon » comme sport principal du profil plus tard (porteur, 09/12).
+- **Rappels** : `Sport.remindersDuringEffort` lu par segment ; plus de règle écrite « aucun rappel en natation ».
+- **Écran Horaires commun** à sections par segment (décision du porteur du 09/12/2026, avis du designer `docs/revues/2026-12-09-ecran-plan-triathlon-designer.md`), réalisé au 085-d.
+- **Bouton « Segment suivant »** : nomme le segment qu'il démarre et confirme le premier segment non confirmé (sinon, après un passage automatique en avance, il sauterait un segment).
+- **Export** : `BACKUP_FORMAT_VERSION` **reste 2** (ajouts facultatifs, comme la natation au 084-d ; décision du porteur du 09/12, remplace le format 3) ; une version antérieure refuse déjà le fichier par son `schemaVersion` 10.
+- **Paramètres relus** : `sportRules` ignore déjà les sports inconnus (084-b) ; `EngineParameters.multisport` a une valeur par défaut au constructeur.
+- **Intervals.icu** : revérifié le 09/12/2026, toujours aucun type multisport.
+
+| # | Ticket | Taille | Dépend de |
+|---|---|---|---|
+| 085-a | ADR 014 acceptée (09/12) ; valeurs du PO ; besoins CAL-4 ; architecture 0.32 — terminé, en attente de PR | S | 084, 119 (fusionnés) |
+| 085-b | Données : `session_segment`, `session.format`, `segmentPosition`, migration 9 → 10, DAO, dépôt | M | 085-a |
+| 085-c | Moteur `MultisportEngine`, `ENGINE_VERSION` 10, corpus v10, gel des paramètres v9 | L | 085-a |
+| 085-d | Saisie, résultat, ravito par segment, Horaires à segments (maquette validée avant) | L | 085-b, 085-c |
+| 085-e | Séance en cours à segments, passage automatique + bouton | M | 085-d |
+| 085-f | Export (format 2, schéma 10, ajouts facultatifs), historique | S | 085-b |
+| 085-g | Intervals.icu : regroupement manuel (plus tard) | M | 085-d |
+
+Incréments : b + c + f (invisibles, en parallèle après 085-a), puis d (triathlon saisi à la main), puis e, puis g. Taille totale inchangée : XL, environ 3 à 4 semaines.
