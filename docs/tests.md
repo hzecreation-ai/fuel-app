@@ -4840,5 +4840,6 @@ Lecture : avec un seul arrêt (1 h 31 à 1 h 44), tout le total part d'un coup :
 | Q-119-28 | Suite complète `--rerun-tasks`, JDK 21 (JBR d'Android Studio) | Gradle | **verte** : app 2 541 (201 ignorés), data 204 (1 ignoré), engine 655, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug` ; release minifiée + `checkReleaseApiKeyEntryAbsent` verts |
 | Q-119-29 | `:data` avec la JDK 23 du PATH (sans `JAVA_HOME`) | Gradle (`Daemon JVM: …\jdk-23, no Daemon JVM specified`) | 19 échecs `DIGEST_AND_KEY_TYPE_NOT_SUPPORTED` : environnement (pas de toolchain ni de critère de JVM du démon), pas le code ; CI en JDK 21 |
 | Q-119-30 | Carte accompagnateur 2 h 10 (capture BUG-209) | lecture des captures | **BUG-210** : « 250 m / L » à 100 % (colonne trop étroite ; l'espace est déjà insécable) |
+| Q-119-31 | BUG-210 corrigé : lignes empilées dès qu'une boisson est tendue (`CompanionPlanModel.hasDrink`) ; « 250 mL » sur une ligne à 100 % et 200 % | `CompanionCardDrinkLineTest` (`lineCount == 1`, rouge à 100 % sans le correctif), `CompanionPlanModelTest`, captures `119-carte-accompagnateur-2h10-seuil-*` relues | OK |
 
 Non vérifié : CA12 (PO), CI (rien poussé), installation sur le S25.

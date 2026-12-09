@@ -110,9 +110,10 @@ private fun CompanionCardContent(details: SessionDetails, stops: List<CompanionS
         }
         Legend(stops)
         // Glucides à une décimale (« 32,5 g ») : la colonne de droite s'élargit et la colonne du contenu coupait
-        // « mL » ; toutes les lignes passent alors en disposition empilée, comme à grande police.
+        // « mL » ; toutes les lignes passent alors en disposition empilée, comme à grande police. BUG-210 : de même dès
+        // qu'une boisson est tendue (« 250 mL » ne tient pas dans la colonne du milieu, même à glucides entiers).
         val stacked = NutrientKit.usesInlineLayout(LocalDensity.current.fontScale) ||
-            CompanionPlanModel.hasDecimalCarbs(stops)
+            CompanionPlanModel.hasDecimalCarbs(stops) || CompanionPlanModel.hasDrink(stops)
         SegmentedGroup {
             stops.forEachIndexed { index, stop ->
                 StopRow(
@@ -222,7 +223,7 @@ private fun StopRow(stop: CompanionStop, time: String, position: SegmentPosition
         .padding(horizontal = FuelDimens.blockPadding, vertical = FuelDimens.targetGap)
     SegmentedBlock(position, modifier = Modifier.semantics(mergeDescendants = true) {}) {
         if (stacked) {
-            // Police agrandie ou glucides décimaux : heure et glucides sur une ligne, contenu dessous (aucun mot coupé).
+            // Police agrandie, glucides décimaux ou boisson : heure et glucides sur une ligne, contenu dessous (aucun mot coupé).
             Column(padding, verticalArrangement = Arrangement.spacedBy(FuelDimens.targetGap)) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Box(Modifier.weight(1f)) { timeBlock() }

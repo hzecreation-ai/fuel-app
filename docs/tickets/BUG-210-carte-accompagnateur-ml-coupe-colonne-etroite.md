@@ -1,6 +1,6 @@
 # BUG-210 — Carte accompagnateur : « 250 mL » se coupe en « 250 m / L » dans la colonne des produits
 
-- **Statut** : ouvert (09/12/2026, revue + QA du 119) — à corriger par le développeur (mise en page, pas de texte)
+- **Statut** : **corrigé** (09/12/2026, développeur, dans la branche du 119)
 - **Gravité** : mineure — lisibilité de la carte envoyée à l'accompagnateur (aucun chiffre faux) ; **latente** tant que la natation est masquée
 - **Lié à** : 084-g (carte accompagnateur, `CompanionCardScreen.StopRow`), BUG-206 (même écran), 119 / BUG-209 (captures `119-carte-accompagnateur-2h10-seuil-*`)
 
@@ -26,3 +26,9 @@ Ce n'est **pas** un problème d'espace : `companion_drink_ml` est déjà `%1$s 
 1. Passer en disposition empilée dès qu'un arrêt contient une boisson (ou toujours en eau libre) : même règle que le cas décimal, aucun texte changé.
 2. Ou mesurer la ligne (`BoxWithConstraints` / `TextMeasurer`) et empiler quand la quantité la plus longue ne tient pas dans la colonne.
 Test : un test d'écran Robolectric qui vérifie que le texte « 250 mL » tient sur une ligne (`TextLayoutResult.lineCount == 1`) à 100 % sur la largeur de référence des captures.
+
+## Correction (09/12/2026, développeur)
+Piste 1 : `CompanionCardContent` empile toutes les lignes dès qu'un arrêt tend une boisson (`CompanionPlanModel.hasDrink(stops)` : boisson affichée > 0 mL), comme pour les glucides décimaux (BUG-206) et la grande police. Aucun texte ni aucune autre règle changés ; la carte sans boisson garde la disposition en ligne.
+- Test d'écran `CompanionCardDrinkLineTest` (Robolectric, 360 dp, arrêts de la 2 h 10 Seuil : ½ bidon, barre, pastille) : les deux « 250 mL » ont `lineCount == 1` à 100 % et à 200 %. Contre-épreuve : sans `hasDrink`, le test à 100 % est rouge (`CompanionCardDrinkLineTest.kt:101`), celui à 200 % reste vert (déjà empilé).
+- `CompanionPlanModelTest` : `hasDrink` vrai avec 250 mL, faux sans boisson ou sous 0,5 mL affiché.
+- Captures refaites et relues (`IntakeCapCaptureTest`) : `119-carte-accompagnateur-2h10-seuil-clair.png`, `-sombre.png` (thème clair forcé par l'écran, voulu), `-clair-200.png` : « 250 mL » sur une ligne, « 1 Pastille de sel 200 mg » sur une ligne à 100 %.

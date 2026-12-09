@@ -164,6 +164,12 @@ object CompanionPlanModel {
     /** Au moins une ligne affiche des glucides à une décimale (« 32,5 g ») : la carte empile ses lignes. */
     fun hasDecimalCarbs(stops: List<CompanionStop>): Boolean = stops.any { shownCarbs(it.carbsG) % 1.0 != 0.0 }
 
+    /**
+     * BUG-210 : au moins une ligne tend une boisson (« 250 mL ») : la carte empile ses lignes, la colonne du milieu de la
+     * disposition en ligne est trop étroite pour « 250 mL » en 22 sp (coupé en « 250 m / L »).
+     */
+    fun hasDrink(stops: List<CompanionStop>): Boolean = stops.any { it.described && shownDrink(it.drinkMl) > 0.0 }
+
     /** Boisson affichée sur une ligne d'arrêt (mL entiers, BUG-206). */
     fun shownDrink(drinkMl: Double): Double = BigDecimal.valueOf(drinkMl).setScale(0, RoundingMode.HALF_UP).toDouble()
 
