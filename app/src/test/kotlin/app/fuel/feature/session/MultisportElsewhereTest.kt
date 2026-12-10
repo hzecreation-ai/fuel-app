@@ -22,6 +22,7 @@ import app.fuel.domain.TriathlonPreset
 import app.fuel.domain.toSegments
 import app.fuel.domain.toSessionEntity
 import app.fuel.engine.Sport
+import app.fuel.engine.multisport.MultisportLeg
 import app.fuel.feature.fueling.FuelingViewModel
 import app.fuel.feature.fueling.ScheduleViewModel
 import app.fuel.feature.fueling.SessionTargets
@@ -65,7 +66,8 @@ import org.robolectric.RuntimeEnvironment
 /**
  * Ticket 085-d1 (architecte § 7, risque 2) : un triathlon enregistré (`MULTISPORT`) ouvert par les écrans qui lisent une
  * séance comme simple (ravito, horaires, séance en cours, carte accompagnateur, replanification) est refusé proprement
- * (« introuvable »), jamais affiché comme un vélo ; il ne démarre pas ; l'accueil ne propose que « Voir les conseils ».
+ * (« introuvable »), jamais affiché comme un vélo ; il ne démarre pas. Ticket 085-d2 : le ravito s'ouvre par segment ;
+ * l'accueil propose « Composer le ravito », puis « Voir les conseils ».
  */
 @RunWith(RobolectricTestRunner::class)
 class MultisportElsewhereTest {
@@ -109,10 +111,12 @@ class MultisportElsewhereTest {
     private fun triathlon(): SessionEntity = runBlocking { sessions.get(triathlonId)!! }
 
     @Test
-    fun `capabilities - a triathlon is only consulted`() {
+    fun `capabilities - a triathlon is consulted and its ravito composed (085-d2)`() {
         val session = triathlon()
         assertFalse(SessionCapabilities.canStart(session))
-        assertFalse(SessionCapabilities.canComposeFueling(session))
+        // Ticket 085-d2 : ravito par segment ; illisible, le triathlon se lit seulement.
+        assertTrue(SessionCapabilities.canComposeFueling(session))
+        assertFalse(SessionCapabilities.canComposeFueling(session.copy(inputsJson = "{oops")))
         assertFalse(SessionCapabilities.canSchedule(session))
         assertFalse(SessionCapabilities.canShowCompanionCard(session))
         assertFalse(SessionCapabilities.readsAsSingle(session))
@@ -125,7 +129,7 @@ class MultisportElsewhereTest {
     }
 
     @Test
-    fun `fueling screen refuses a triathlon`() {
+    fun `fueling screen opens a triathlon by segment (085-d2), refuses an unreadable one`() {
         val vm = viewModels.track(
             FuelingViewModel(
                 triathlonId,
@@ -135,7 +139,21 @@ class MultisportElsewhereTest {
                 SavedStateHandle()
             )
         )
-        awaitCondition { vm.state.value.notFound }
+        awaitCondition { !vm.state.value.loading }
+        assertFalse(vm.state.value.notFound)
+        assertEquals(MultisportLeg.BIKE, vm.state.value.selectedLeg)
+
+        runBlocking { sessions.update(triathlon().copy(inputsJson = "{oops")) }
+        val unreadable = viewModels.track(
+            FuelingViewModel(
+                triathlonId,
+                sessions,
+                ProductRepository(db.productDao()),
+                PlanTemplateRepository(db.planTemplateDao()),
+                SavedStateHandle()
+            )
+        )
+        awaitCondition { unreadable.state.value.notFound }
     }
 
     @Test
@@ -197,7 +215,15 @@ class MultisportElsewhereTest {
     }
 
     @Test
-    fun `home offers neither start, nor fueling, nor schedule, only the advice`() {
+    fun `home - compose the ravito first, then only the advice, never start nor schedule`() {
+        // Ticket 085-d2 : sans plan, « Composer le ravito » (étape COMPOSE, pastille « À composer »).
+        val toCompose = PlannedSession(triathlon(), hasPlan = false)
+        assertFalse(toCompose.consultOnly)
+        assertEquals(HeroStep.COMPOSE, toCompose.heroStep())
+        assertFalse(PlannedSessionStart.canStart(toCompose, LocalDate.of(2026, 11, 25), zone))
+        assertFalse(PlannedSessionSteps.scheduleEnabled(toCompose))
+
+        // Plan enregistré : « Voir les conseils » et « Modifier » (horaires au 085-d3).
         val item = PlannedSession(triathlon(), hasPlan = true, hasSchedule = true, intakeCount = 3)
         assertTrue(item.consultOnly)
         assertEquals(HeroStep.CONSULT, item.heroStep())

@@ -89,6 +89,26 @@ object TriathlonResultModel {
         return totals.carbsGrams <= EPSILON && totals.waterMl <= EPSILON && totals.sodiumMg <= EPSILON
     }
 
+    /**
+     * Ticket 085-d2 : « Composer le ravito » d'un triathlon, s'il a des glucides à prendre (vélo ou course) ; même règle
+     * que `SessionCapabilities.canComposeFueling` sur la séance enregistrée (totaux).
+     */
+    fun canCompose(calculation: MultisportCalculation): Boolean = calculation.result.totals.carbsGrams > EPSILON
+
+    /**
+     * Action principale du résultat : enregistré et ravito possible ([canCompose], [canComposeHere] : la route est
+     * branchée) ⇒ « Composer le ravito » ; enregistré sinon ⇒ « Modifier » seul ; pas encore enregistré ⇒ enregistrer.
+     */
+    fun primaryAction(
+        saveStatus: SaveStatus,
+        canComposeHere: Boolean,
+        calculation: MultisportCalculation
+    ): ResultPrimaryAction = when {
+        saveStatus != SaveStatus.SAVED -> ResultPrimaryAction.Save
+        canComposeHere && canCompose(calculation) -> ResultPrimaryAction.Compose
+        else -> ResultPrimaryAction.EditOnly
+    }
+
     /** Eau ou sodium prévus pendant le segment : la carte les chiffre. */
     private fun hasDrink(segment: MultisportSegmentResult): Boolean {
         val hydration = segment.result.hydration.values

@@ -36,6 +36,7 @@ import app.fuel.R
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
+import app.fuel.domain.SessionCapabilities
 import app.fuel.engine.Sport
 import app.fuel.engine.composition.Nutrient
 import app.fuel.engine.session.BeforeAdvice
@@ -95,7 +96,7 @@ internal fun PlannedSession.heroStep(): HeroStep = when {
     // Ticket 084-g (CA1, CA9) : séance sans prise pendant, ni ravito ni horaires : « Voir les conseils ».
     nothingDuring -> HeroStep.NOTHING_DURING
 
-    // Ticket 085-d1 : un triathlon se consulte (« Voir les conseils ») et se modifie, rien d'autre.
+    // Ticket 085-d1 : un triathlon se consulte (« Voir les conseils ») et se modifie ; 085-d2 : son ravito d'abord.
     consultOnly -> HeroStep.CONSULT
 
     PlannedSessionSteps.plan(this) == StepState.PENDING -> HeroStep.COMPOSE
@@ -188,7 +189,8 @@ private fun AppHero(
                 if (item.nothingDuring) {
                     StatusPill(StatusPillState.Neutral, stringResource(R.string.home_nothing_during))
                     TimedAdviceRows(HomeAdviceModel.timed(item.advice, session.plannedStartAt))
-                } else if (!item.consultOnly) {
+                } else if (!item.consultOnly && SessionCapabilities.readsAsSingle(session)) {
+                    // Ticket 085-d2 : jamais de besoins par heure ni d'étapes pour un triathlon (cibles par segment).
                     NeedsRow(session)
                     StepPills(item)
                 }

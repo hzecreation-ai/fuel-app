@@ -300,4 +300,19 @@ class TriathlonResultModelTest {
         assertEquals(emptyList<WarningCode>(), c.result.hydrationWarnings)
         assertFalse(WarningCode.EXPECTED_LOSS_ABOVE_TARGET in TriathlonResultModel.warnings(c))
     }
+
+    /** Ticket 085-d2 : « Composer le ravito » une fois enregistré, seulement avec des glucides à prendre. */
+    @Test
+    fun `primary action - compose once saved with carbs, edit only without, save before`() {
+        val m = preset(TriathlonPreset.STANDARD)
+        assertTrue(TriathlonResultModel.canCompose(m))
+        assertEquals(ResultPrimaryAction.Save, TriathlonResultModel.primaryAction(SaveStatus.NEW, true, m))
+        assertEquals(ResultPrimaryAction.Save, TriathlonResultModel.primaryAction(SaveStatus.CHANGED, true, m))
+        assertEquals(ResultPrimaryAction.Compose, TriathlonResultModel.primaryAction(SaveStatus.SAVED, true, m))
+        assertEquals(ResultPrimaryAction.EditOnly, TriathlonResultModel.primaryAction(SaveStatus.SAVED, false, m))
+
+        val short = success(shortTri)
+        assertFalse(TriathlonResultModel.canCompose(short))
+        assertEquals(ResultPrimaryAction.EditOnly, TriathlonResultModel.primaryAction(SaveStatus.SAVED, true, short))
+    }
 }

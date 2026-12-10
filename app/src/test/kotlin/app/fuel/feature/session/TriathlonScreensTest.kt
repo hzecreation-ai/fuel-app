@@ -250,7 +250,11 @@ class TriathlonScreensTest {
         composeRule.onNodeWithText(text(R.string.session_tri_replace_confirm)).assertIsDisplayed()
     }
 
-    private fun showResult(calculation: MultisportCalculation, saveStatus: SaveStatus = SaveStatus.NEW) {
+    private fun showResult(
+        calculation: MultisportCalculation,
+        saveStatus: SaveStatus = SaveStatus.NEW,
+        onCompose: (() -> Unit)? = null
+    ) {
         composeRule.setContent {
             FuelTheme {
                 TriathlonResultContent(
@@ -261,7 +265,8 @@ class TriathlonScreensTest {
                     onDetail = {},
                     onSave = {},
                     onEditParameters = {},
-                    startAtMillis = null
+                    startAtMillis = null,
+                    onCompose = onCompose
                 )
             }
         }
@@ -412,5 +417,15 @@ class TriathlonScreensTest {
         assertEquals("Triathlon · M · 2 h 45", text(R.string.history_tri_line, "M", "2 h 45"))
         val free = entity.copy(inputsJson = entity.inputsJson.replace("\"preset\":\"STANDARD\",", ""))
         assertTrue(sessionSportLabel(app.resources, free).startsWith("Triathlon"))
+    }
+
+    /** Ticket 085-d2 : triathlon enregistré avec des glucides, « Composer le ravito » ouvre le ravito par segment. */
+    @Test
+    fun `saved M result offers Composer le ravito`() {
+        var composed = false
+        showResult(calculation(TriathlonPreset.STANDARD), SaveStatus.SAVED, onCompose = { composed = true })
+        composeRule.onNodeWithText(text(R.string.home_compose)).performClick()
+        assertTrue(composed)
+        composeRule.onNodeWithText(text(R.string.result_saved)).assertExists()
     }
 }
