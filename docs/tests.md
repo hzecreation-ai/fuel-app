@@ -5006,3 +5006,11 @@ Passe unique revue de code + QA sur `git diff develop...HEAD` (`74c5f1b`, `66fc9
 | Q-085d1-16 | Contre-épreuves (7 mutations) : distance envoyée, `require` retiré, `CAPPED_AT_SOFT_CAP` en bloc, XXL en Compétition, erreurs communes non situées, garde du ravito retirée, segments non supprimés | mutation puis `git checkout` | toutes rouges (1 à 3 tests chacune), annulées |
 | Q-085d1-17 | Moteur et corpus | `git diff -- engine/` vide, `sha256sum` | `multisport.jsonl` `65aed977…38165c`, `cases.jsonl` v10 `ef0fceb9…584a63a` |
 | Q-085d1-18 | Suite complète `--rerun-tasks` + release (JDK 21) | Gradle | **verte** : app 2 636 (201), data 222 (1), engine 711, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug` ; release + `checkReleaseApiKeyEntryAbsent` verts |
+### 139.3 Suites de la revue (10/12/2026, développeur)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-085d1-11 | Revue PO des points, point 1 : segment court sans glucides avec eau ou sodium ⇒ `NO_CARBS` (pastille « Pas de glucides », eau et sodium chiffrés, `result_tri_short_segment_run` / `_bike` du PO) ; `NOTHING` seulement si eau **et** sodium à 0 (textes « rien à prendre ») ; ≤ 1 h 15 avec eau : « Pas de glucides » en tête, `result_tri_short_total` du PO, total montré | `TriathlonResultModelTest`, `TriathlonScreensTest` ; corpus : les 8 cas `SHORT_FORMAT_NO_CARBS` de `multisport.jsonl` ont tous de l'eau (300 à 305 mL) | OK |
+| Q-085d1-12 | Somme de l'eau des cartes = eau de « Sur tout le triathlon » (à l'arrondi près), S, M, L, XXL et ≤ 1 h 15 ; natation et cartes sans chiffre à 0 mL | `TriathlonResultModelTest` | OK |
+| Q-085d1-13 | BUG-212 : « tu fais un triathlon de … » et icône triathlon au calendrier ; vélo simple inchangé | `TriathlonHomeTest` | OK |
+| Q-085d1-14 | BUG-213 : pas de « Replanifier » pour un triathlon pas démarré, « Enregistrer comme faite » seul ; `canReplan` faux | `ReplanScreenTest`, `MultisportElsewhereTest` | OK |
+| Q-085d1-15 | Suite complète + release après fusion de `origin/develop` (121, 122) | Gradle (JDK 21) | **verte** : app 2 641 (201 ignorés), data 222 (1 ignoré), engine 711, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` ; corpus v10 inchangés (SHA-256) |
