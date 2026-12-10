@@ -83,3 +83,7 @@ fun SessionEntity.displayName(): String {
         resources.getString(sport.labelRes())
     }
 }
+
+/** Verbe de la phrase d'accueil d'une séance de l'appli : « tu fais un triathlon » pour un triathlon (BUG-212). */
+fun SessionEntity.headlineVerb(): HeadlineVerb =
+    if (format == SessionFormat.MULTISPORT) HeadlineVerb.TRIATHLON else HeadlineVerb.of(sport)

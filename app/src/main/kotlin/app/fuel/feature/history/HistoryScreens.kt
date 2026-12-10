@@ -50,6 +50,7 @@ import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.Symptom
 import app.fuel.data.model.WeatherSource
 import app.fuel.domain.CompanionStop
+import app.fuel.domain.SessionCapabilities
 import app.fuel.engine.Sport
 import app.fuel.engine.composition.Nutrient
 import app.fuel.engine.session.AfterAdvice
@@ -607,6 +608,15 @@ private fun NotStartedBlock(
         return
     }
     InfoBlock(InfoBlockVariant.Info, stringResource(R.string.record_not_started_text))
+    if (!SessionCapabilities.canReplan(record.session)) {
+        // BUG-213 : un triathlon ne se replanifie pas (le replanificateur le refuse) ; « Enregistrer comme faite » seul.
+        FuelButton(
+            text = stringResource(R.string.record_mark_done),
+            onClick = onRecordAsDone,
+            modifier = Modifier.fillMaxWidth()
+        )
+        return
+    }
     ActionPair(
         primaryText = stringResource(R.string.record_mark_done),
         onPrimary = onRecordAsDone,

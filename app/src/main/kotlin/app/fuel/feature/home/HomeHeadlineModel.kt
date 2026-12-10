@@ -5,6 +5,7 @@ import app.fuel.data.model.SessionStatus
 import app.fuel.network.intervals.PlannedWorkout
 import app.fuel.reminders.ReminderPlan
 import app.fuel.ui.HeadlineVerb
+import app.fuel.ui.headlineVerb
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -139,7 +140,7 @@ object HomeHeadlineModel {
             return HomeHeadlineState(
                 headline = Headline.Live(
                     paused = active.status == SessionStatus.PAUSED,
-                    verb = HeadlineVerb.of(active.sport),
+                    verb = active.headlineVerb(),
                     elapsedMin = elapsedMin
                 ),
                 subject = HeroSubject.Live(active)
@@ -185,7 +186,7 @@ object HomeHeadlineModel {
             fromApp = true,
             appId = session.id,
             timeKnown = true,
-            verb = HeadlineVerb.of(session.sport),
+            verb = session.headlineVerb(),
             durationMin = session.durationMin
         )
     }

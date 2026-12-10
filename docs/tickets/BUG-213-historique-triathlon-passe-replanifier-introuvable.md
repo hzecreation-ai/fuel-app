@@ -1,6 +1,6 @@
 # BUG-213 — Historique : un triathlon passé non démarré propose « Replanifier », qui répond « Cette séance n'existe plus. »
 
-- **Statut** : ouvert (10/12/2026, qa, revue + QA du 085-d1)
+- **Statut** : corrigé (10/12/2026, développeur, branche du 085-d1) — en revue
 - **Gravité** : mineure — **latente** (aucun triathlon en production avant le 085-d4). À corriger **avant le 085-d4**.
 - **Lié à** : 085-d1 (`SessionReplanner` refuse un triathlon par `ReplanResult.NotFound`), 085-e (un triathlon ne peut pas démarrer), BUG-208 (même cas pour la natation)
 
@@ -23,3 +23,8 @@ Pas de « Replanifier » pour un triathlon tant que la replanification ne sait p
 
 ## Piste
 Lire un prédicat de `SessionCapabilities` (par ex. `canReplan = readsAsSingle`) dans `NotStartedBlock` ; `tracksIntakes` / `kindOf` à revoir pour `MULTISPORT` (ils lisent `session.sport`). Test JVM sur `HistoryModel` avec une séance `MULTISPORT` passée.
+
+## Correction (développeur, 10/12/2026)
+- `SessionCapabilities.canReplan(session)` (= `readsAsSingle`) : la fiche d'un triathlon « Pas démarrée » ne propose plus « Replanifier », seulement « Enregistrer comme faite » (pleine largeur, ≥ 48 dp). Le message faux « Cette séance n'existe plus. » ne peut plus apparaître.
+- Classement inchangé : un triathlon passé non démarré reste « Pas démarré » (comme un vélo : il aura des rappels au 085-e). **Point laissé au PO** (« Pas démarré » ou « Terminé » comme la natation, BUG-208) ; une replanification qui garde les segments relève d'un ticket ultérieur.
+- Tests : `ReplanScreenTest` (« BUG-213 a not started triathlon offers record as done only »), `MultisportElsewhereTest` (`canReplan` faux).

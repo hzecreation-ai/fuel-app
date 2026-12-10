@@ -10,6 +10,9 @@ enum class HeadlineVerb {
 
     /** « tu nages » (natation, ticket 084-c). */
     SWIM,
+
+    /** « tu fais un triathlon » (séance `MULTISPORT`, BUG-212) : jamais déduit du sport, voir `SessionEntity.headlineVerb()`. */
+    TRIATHLON,
     TRAIN;
 
     companion object {

@@ -183,4 +183,10 @@ object SessionCapabilities {
      * `SessionTargets.of`) : ils refusent un triathlon (état « introuvable »), jamais un affichage de vélo.
      */
     fun readsAsSingle(session: SessionEntity): Boolean = session.format == SessionFormat.SINGLE
+
+    /**
+     * « Replanifier » (historique, séance pas démarrée, ticket 053) : `SessionReplanner` lit la séance comme simple et
+     * refuse un triathlon ; l'action n'est donc pas proposée (BUG-213).
+     */
+    fun canReplan(session: SessionEntity): Boolean = readsAsSingle(session)
 }

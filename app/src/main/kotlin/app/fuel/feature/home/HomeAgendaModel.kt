@@ -1,5 +1,6 @@
 package app.fuel.feature.home
 
+import app.fuel.data.model.SessionFormat
 import app.fuel.data.model.SessionStatus
 import app.fuel.engine.Sport
 import app.fuel.network.intervals.PlannedWorkout
@@ -26,8 +27,17 @@ data class HomeAgenda(
     val fetchedAtMillis: Long? = null
 )
 
-/** Résumé d'un jour du calendrier : nombre de séances, disque de la séance retenue et son sport. */
-data class AgendaDay(val date: LocalDate, val count: Int, val disc: CalendarDisc, val sport: Sport?)
+/**
+ * Résumé d'un jour du calendrier : nombre de séances, disque de la séance retenue et son sport ; [triathlon] : la séance
+ * retenue est un triathlon (`MULTISPORT`), icône triathlon et non celle de [sport] (BUG-212).
+ */
+data class AgendaDay(
+    val date: LocalDate,
+    val count: Int,
+    val disc: CalendarDisc,
+    val sport: Sport?,
+    val triathlon: Boolean = false
+)
 
 /**
  * Règles pures de « Mes séances » (ticket 082, R3 de l'ADR 009, testées en JVM) : lignes de toute la plage sans doublon
@@ -112,7 +122,13 @@ object HomeAgendaModel {
             .groupBy { it.date!! }
             .mapValues { (date, dayRows) ->
                 val kept = retained(dayRows, today)
-                AgendaDay(date, dayRows.size, kept?.let { disc(it, today) } ?: CalendarDisc.None, kept?.sport())
+                AgendaDay(
+                    date,
+                    dayRows.size,
+                    kept?.let { disc(it, today) } ?: CalendarDisc.None,
+                    kept?.sport(),
+                    kept?.isTriathlon() == true
+                )
             }
 
     /** Les 7 jours de la bande (semaine de [selected], lundi → dimanche) avec leur nombre de séances. */
@@ -140,6 +156,12 @@ object HomeAgendaModel {
             week == null || date == null || date !in weekDays
         }
         return (week.orEmpty() + fromMonths).distinctBy { it.id }
+    }
+
+    private fun WeekRow.isTriathlon(): Boolean = when (this) {
+        is WeekRow.App -> planned.session.format == SessionFormat.MULTISPORT
+        is WeekRow.Done -> session.format == SessionFormat.MULTISPORT
+        is WeekRow.Intervals -> false
     }
 
     private fun WeekRow.sport(): Sport? = when (this) {

@@ -116,6 +116,7 @@ class MultisportElsewhereTest {
         assertFalse(SessionCapabilities.canSchedule(session))
         assertFalse(SessionCapabilities.canShowCompanionCard(session))
         assertFalse(SessionCapabilities.readsAsSingle(session))
+        assertFalse(SessionCapabilities.canReplan(session))
     }
 
     @Test
