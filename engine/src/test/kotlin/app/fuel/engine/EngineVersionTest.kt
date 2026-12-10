@@ -18,7 +18,7 @@ class EngineVersionTest {
      * version exige un nouveau corpus figé.
      */
     @Test
-    fun `engine version is 11, the cumulative triathlon loss`() {
-        assertEquals(11, ENGINE_VERSION)
+    fun `engine version is 12, the water margin shared over the triathlon`() {
+        assertEquals(12, ENGINE_VERSION)
     }
 }

@@ -118,6 +118,12 @@ object GoldenFamilies {
 
     /** Familles de `multisport.jsonl` du corpus v11 : celles du v10 (mêmes cas, même ordre), puis la perte cumulée. */
     val MULTISPORT_V11: List<String> = MULTISPORT + TRI_CUMULATIVE_LOSS
+
+    /** Familles des séances simples du corpus v12 (ticket 124) : celles du v11, à l'identique. */
+    val ALL_V12: List<String> = ALL_V11
+
+    /** Familles de `multisport.jsonl` du corpus v12 (ticket 124) : celles du v11 (mêmes cas, même ordre). */
+    val MULTISPORT_V12: List<String> = MULTISPORT_V11
 }
 
 /**
@@ -229,6 +235,9 @@ object GoldenResources {
 
     /** Corpus v11 (ticket 123) : séances simples (`cases.jsonl`) et triathlon ([MULTISPORT_CASES]). */
     const val DIR_V11 = "golden/engine-v11"
+
+    /** Corpus v12 (ticket 124) : séances simples (`cases.jsonl`) et triathlon ([MULTISPORT_CASES]). */
+    const val DIR_V12 = "golden/engine-v12"
 
     /** Cas du triathlon des corpus v10 et v11. */
     const val MULTISPORT_CASES = "multisport.jsonl"

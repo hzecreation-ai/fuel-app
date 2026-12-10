@@ -30,6 +30,9 @@ import org.junit.Test
  * `EXPECTED_LOSS_ABOVE_TARGET` retiré des avertissements d'eau des segments figés, clés `expectedBodyMassLoss` et
  * `hydrationWarnings` du v11 retirées du résultat recalculé. Tout le reste (cibles, eau, sodium, étapes, plans) est
  * comparé tel quel ; le triathlon du v11 est figé dans `golden/engine-v11/multisport.jsonl`.
+ *
+ * Depuis le moteur v12 (ticket 124, marge d'eau partagée), en plus : l'exception nommée [GoldenSharedWater] (eau et
+ * sodium du vélo et de la course, perte cumulée, clés du v12), des deux côtés.
  */
 class GoldenMultisportCorpusV10Test {
     private val text: String by lazy { GoldenResources.text(GoldenResources.MULTISPORT_CASES, GoldenResources.DIR_V10) }
@@ -56,8 +59,8 @@ class GoldenMultisportCorpusV10Test {
             request +
                 GoldenDiff.diff(
                     line.case.id,
-                    comparedFrozen(line.expected),
-                    comparedActual(GoldenMultisportSnapshot.of(line.case))
+                    GoldenSharedWater.withoutSharedWater(comparedFrozen(line.expected)),
+                    GoldenSharedWater.withoutSharedWater(comparedActual(GoldenMultisportSnapshot.of(line.case)))
                 )
         }
         if (differences.isNotEmpty()) {

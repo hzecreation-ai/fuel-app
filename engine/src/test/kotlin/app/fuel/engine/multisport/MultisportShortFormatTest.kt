@@ -5,6 +5,7 @@ import app.fuel.engine.StepId
 import app.fuel.engine.multisport.MultisportFixtures.alone
 import app.fuel.engine.multisport.MultisportFixtures.success
 import app.fuel.engine.multisport.MultisportFixtures.triathlon
+import app.fuel.engine.multisport.MultisportFixtures.withShare
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -95,7 +96,10 @@ class MultisportShortFormatTest {
         // L'eau du vélo et de la course reste prescrite (seuls les glucides sont retirés).
         assertTrue(at.bike.result.hydration.values.waterTotalMl > 0.0)
         assertEquals(
-            alone(triathlon(10.0, 2.0, 31.0, 2.0, 30.0, bikeIf = 0.55).bike).hydration,
+            withShare(
+                triathlon(10.0, 2.0, 31.0, 2.0, 30.0, bikeIf = 0.55).bike,
+                at.sharedFluidDeficit.bikeMl
+            ).hydration,
             at.bike.result.hydration
         )
 

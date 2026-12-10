@@ -15,6 +15,7 @@ import app.fuel.engine.multisport.MultisportFixtures.run
 import app.fuel.engine.multisport.MultisportFixtures.success
 import app.fuel.engine.multisport.MultisportFixtures.swim
 import app.fuel.engine.multisport.MultisportFixtures.triathlon
+import app.fuel.engine.multisport.MultisportFixtures.withShare
 import app.fuel.engine.session.AirConditions
 import app.fuel.engine.session.Athlete
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -148,14 +149,20 @@ class MultisportTotalCapTest {
         val result = success(input)
         val max = EngineParameters.DEFAULT.hydration.maxWaterMlPerHour
         for (segment in listOf(result.bike, result.run)) {
-            val simple = alone(if (segment.leg == MultisportLeg.BIKE) input.bike else input.run)
-            // Ticket 123 : eau et sodium du segment seul, sauf la perte attendue, jugée sur le triathlon entier.
+            val segmentInput = if (segment.leg == MultisportLeg.BIKE) input.bike else input.run
+            val simple = alone(segmentInput)
+            val margin = result.sharedFluidDeficit
+            val shared =
+                withShare(segmentInput, if (segment.leg == MultisportLeg.BIKE) margin.bikeMl else margin.runMl)
+            // Ticket 123 : sans la perte attendue, jugée sur le triathlon entier ; ticket 124 : avec la part de la marge.
             assertEquals(
-                simple.hydration.copy(
-                    warnings = simple.hydration.warnings - WarningCode.EXPECTED_LOSS_ABOVE_TARGET
+                shared.hydration.copy(
+                    warnings = shared.hydration.warnings - WarningCode.EXPECTED_LOSS_ABOVE_TARGET
                 ),
                 segment.result.hydration
             )
+            // Eau au plafond dans les deux cas : la même que la séance simple.
+            assertEquals(simple.hydration.values, segment.result.hydration.values)
             assertTrue(WarningCode.EXPECTED_LOSS_ABOVE_TARGET in simple.hydration.warnings)
             assertEquals(max, segment.result.hydration.values.waterMlPerHour, delta)
             assertTrue(WarningCode.WATER_CAPPED_AT_MAX in segment.result.hydration.warnings)

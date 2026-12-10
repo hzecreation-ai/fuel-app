@@ -15,6 +15,9 @@ import org.junit.Test
  * Non-régression des séances simples, corpus figé du moteur v11 (ticket 123) : les cas du corpus v10 recalculés en v11.
  * Le fichier est comparé tel quel, sans exception ; il ne diffère du v10 que par `engineVersion` (le ticket 123 ne
  * change que le triathlon). Le triathlon : `GoldenMultisportCorpusV11Test`.
+ *
+ * Depuis le moteur v12 (ticket 124, même règle que les corpus v7 à v10) : **seule exception**, les clés `engineVersion`
+ * figées à 11 comparées à [ENGINE_VERSION] ([comparedExpected]). Aucun paramètre ne change en v12.
  */
 class GoldenCorpusV11Test : GoldenCorpusChecks() {
     override val dir = GoldenResources.DIR_V11
@@ -26,6 +29,27 @@ class GoldenCorpusV11Test : GoldenCorpusChecks() {
     override val unreachableWarnings = UNREACHABLE_WARNINGS
     override val unreachableAssumptions = UNREACHABLE_ASSUMPTIONS
     override val unreachableSteps = UNREACHABLE_STEPS
+
+    /** Seule exception (ticket 124) : `engineVersion` du résultat et de l'eau / sodium, figée à 11. */
+    override fun comparedExpected(expected: JsonObject): JsonObject {
+        if (expected["engineVersion"] == null) return expected
+        val hydration = expected.getValue("hydration").jsonObject
+        return JsonObject(
+            expected + mapOf(
+                "engineVersion" to currentVersion(expected),
+                "hydration" to JsonObject(hydration + ("engineVersion" to currentVersion(hydration)))
+            )
+        )
+    }
+
+    private fun currentVersion(o: JsonObject): JsonPrimitive {
+        assertEquals(
+            "engineVersion figée du corpus v11",
+            FROZEN_ENGINE_VERSION,
+            o.getValue("engineVersion").jsonPrimitive.int
+        )
+        return JsonPrimitive(ENGINE_VERSION)
+    }
 
     private val v10 by lazy {
         GoldenResources.lines(GoldenResources.text(GoldenResources.CASES, GoldenResources.DIR_V10))

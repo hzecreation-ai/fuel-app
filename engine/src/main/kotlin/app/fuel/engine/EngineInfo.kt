@@ -85,5 +85,11 @@ package app.fuel.engine
  *   seuil commun (`hydration.allowedBodyMassLossFraction`, 2 %), retiré des segments vélo et course. Formule seulement :
  *   **aucun paramètre** ni valeur par défaut ne change. Séances simples **inchangées** (`cases.jsonl` v11 = v10 à
  *   `engineVersion` près).
+ * - 12 : marge d'eau de 2 % partagée sur tout le triathlon (ticket 124 ; décision du porteur du 10/12/2026, revue du PO
+ *   du ticket 123, § 2) — `MultisportResult.sharedFluidDeficit` : 2 % du poids − perte de la natation − perte des
+ *   transitions, le reste réparti entre vélo et course au prorata de leur sueur estimée et donné comme déficit toléré
+ *   de leur calcul d'eau (étape `ALLOWED_FLUID_DEFICIT` du segment) ; reste ≤ 0 : eau au plafond. Garde-fous de l'eau
+ *   inchangés. Formule seulement : **aucun paramètre** ni valeur par défaut ne change. Séances simples **inchangées**
+ *   (`cases.jsonl` v12 = v11 à `engineVersion` près).
  */
-const val ENGINE_VERSION: Int = 11
+const val ENGINE_VERSION: Int = 12

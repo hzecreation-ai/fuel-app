@@ -35,6 +35,10 @@ import app.fuel.engine.session.SessionResult
  * 7. réglages d'échéancier par segment : `scheduleFor(sport)`, vélo avec ses fenêtres du triathlon (15 / 0 min).
  * 8. perte de poids attendue **cumulée** (ticket 123, moteur v11) : natation, T1, vélo, T2, course ; `EXPECTED_LOSS_ABOVE_TARGET`
  *    émis une fois pour le triathlon (`MultisportResult.hydrationWarnings`), jamais par segment.
+ * 9. marge d'eau **partagée** (ticket 124, moteur v12) : 2 % du poids pour tout le triathlon, moins les pertes de la
+ *    natation et des transitions ; le reste réparti entre vélo et course au prorata de leur sueur estimée
+ *    ([SharedFluidDeficit]). Vélo et course sont donc calculés deux fois par [SessionEngine] : seuls (sueur, pour la
+ *    marge), puis avec leur part comme déficit toléré (même `SessionInput`, garde-fous de l'eau inchangés).
  *
  * Les tables qui dépendent de la durée sont lues sur la durée du segment (valeur 10 du PO), sauf le seuil du format
  * court et le plafond total (durée totale).
@@ -58,7 +62,12 @@ class MultisportEngine(val parameters: EngineParameters = EngineParameters.DEFAU
         val errors = errorsOf(swim) + transitionErrors(input.t1Minutes) + errorsOf(bike) +
             transitionErrors(input.t2Minutes) + errorsOf(run)
         if (errors.isNotEmpty()) return EngineResult.Invalid(errors.distinct())
-        return aggregate(input, successOf(swim), successOf(bike), successOf(run))
+        val swimResult = successOf(swim)
+        val margin = sharedFluidDeficit(swimResult, input.t1Minutes, successOf(bike), input.t2Minutes, successOf(run))
+        // Ticket 124 : vélo et course recalculés avec leur part de la marge (même saisie, donc toujours acceptés).
+        val bikeResult = successOf(session.calculate(input.bike, margin.bikeMl))
+        val runResult = successOf(session.calculate(input.run, margin.runMl))
+        return aggregate(input, swimResult, bikeResult, runResult, margin)
             ?.let { EngineResult.Success(it) }
             ?: EngineResult.Invalid(listOf(InputError.MULTISPORT_INCONSISTENT))
     }
@@ -77,7 +86,8 @@ class MultisportEngine(val parameters: EngineParameters = EngineParameters.DEFAU
         input: MultisportInput,
         swim: SessionResult,
         bike: SessionResult,
-        run: SessionResult
+        run: SessionResult,
+        margin: SharedFluidDeficit
     ): MultisportResult? {
         val totalMinutes = swim.durationMinutes + input.t1Minutes + bike.durationMinutes + input.t2Minutes +
             run.durationMinutes
@@ -153,6 +163,7 @@ class MultisportEngine(val parameters: EngineParameters = EngineParameters.DEFAU
             ),
             expectedBodyMassLoss = loss,
             hydrationWarnings = listOfNotNull(WarningCode.EXPECTED_LOSS_ABOVE_TARGET.takeIf { loss.aboveTarget }),
+            sharedFluidDeficit = margin,
             engineVersion = ENGINE_VERSION,
             parameters = parameters
         )
@@ -306,8 +317,47 @@ class MultisportEngine(val parameters: EngineParameters = EngineParameters.DEFAU
     )
 
     /**
-     * Perte de poids attendue cumulée (ticket 123) sur les segments **avant** les règles du triathlon (qui ne touchent
-     * ni l'eau ni la sueur) : segment sportif = (sueur − eau prévue) × durée du segment (natation : eau à 0) ; transition
+     * Marge d'eau partagée (ticket 124, moteur v12), lue sur les segments calculés seuls (la sueur ne dépend pas du
+     * déficit toléré) : 2 % du poids − perte de la natation − perte de T1 et T2 (comme [expectedLoss]) ; le reste, s'il
+     * est positif, réparti entre vélo et course au prorata de leur sueur estimée (débit × durée ; toujours > 0 : facteurs
+     * de sudation > 0 vérifiés par `HydrationParameters`). Reste ≤ 0 : 0 mL chacun, l'eau vise le plafond du segment.
+     */
+    private fun sharedFluidDeficit(
+        swim: SessionResult,
+        t1Minutes: Double,
+        bike: SessionResult,
+        t2Minutes: Double,
+        run: SessionResult
+    ): SharedFluidDeficit {
+        val allowed =
+            parameters.hydration.allowedBodyMassLossFraction * bike.hydration.conditions.bodyMassKg * ML_PER_KG
+        val swimMl = segmentLossMl(swim)
+        val transitionsMl = transitionLossMl(bike, t1Minutes) + transitionLossMl(run, t2Minutes)
+        val remaining = allowed - swimMl - transitionsMl
+        val bikeSweat = sweatMl(bike)
+        val runSweat = sweatMl(run)
+        val shared = maxOf(0.0, remaining)
+        return SharedFluidDeficit(
+            allowedMl = allowed,
+            swimMl = swimMl,
+            transitionsMl = transitionsMl,
+            remainingMl = remaining,
+            bikeMl = shared * bikeSweat / (bikeSweat + runSweat),
+            runMl = shared * runSweat / (bikeSweat + runSweat)
+        )
+    }
+
+    /** Sueur estimée d'un segment sportif (mL) : débit × durée du calcul d'eau du segment. */
+    private fun sweatMl(result: SessionResult): Double =
+        result.hydration.values.sweatRateMlPerHour * result.hydration.conditions.durationHours
+
+    /** Perte d'une transition (ticket 123) : aucune boisson, sueur au débit du segment suivant [next]. */
+    private fun transitionLossMl(next: SessionResult, minutes: Double): Double =
+        next.hydration.values.sweatRateMlPerHour * minutes / MINUTES_PER_HOUR
+
+    /**
+     * Perte de poids attendue cumulée (ticket 123) sur les segments rendus (vélo et course avec leur part de la marge,
+     * ticket 124 ; les règles des glucides du triathlon ne touchent ni l'eau ni la sueur) : segment sportif = (sueur − eau prévue) × durée du segment (natation : eau à 0) ; transition
      * = sueur du segment suivant × durée de la transition (aucune boisson). Seuil : celui de la séance simple
      * (`hydration.allowedBodyMassLossFraction`), même comparaison stricte à [EPSILON] près.
      */
@@ -319,9 +369,9 @@ class MultisportEngine(val parameters: EngineParameters = EngineParameters.DEFAU
         run: SessionResult
     ): ExpectedBodyMassLoss {
         val swimMl = segmentLossMl(swim)
-        val t1Ml = bike.hydration.values.sweatRateMlPerHour * t1Minutes / MINUTES_PER_HOUR
+        val t1Ml = transitionLossMl(bike, t1Minutes)
         val bikeMl = segmentLossMl(bike)
-        val t2Ml = run.hydration.values.sweatRateMlPerHour * t2Minutes / MINUTES_PER_HOUR
+        val t2Ml = transitionLossMl(run, t2Minutes)
         val runMl = segmentLossMl(run)
         val totalMl = swimMl + t1Ml + bikeMl + t2Ml + runMl
         val bodyMass = bike.hydration.conditions.bodyMassKg

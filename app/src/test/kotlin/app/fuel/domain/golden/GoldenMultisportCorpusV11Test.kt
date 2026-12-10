@@ -22,6 +22,11 @@ import org.junit.Test
  * cas est recalculé par l'appli (`MultisportRequest.toInput`, `MultisportEngine`, puis composition et échéancier par
  * segment pour le sous-ensemble) et comparé à son résultat figé, **sans exception** ; codes égaux dans l'ordre, nombres à
  * 1e-9 près en relatif. Un écart veut dire que le calcul a changé : corriger le code, jamais le fichier.
+ *
+ * Depuis le moteur v12 (ticket 124, marge d'eau de 2 % partagée sur tout le triathlon), **seules exceptions** :
+ * `engineVersion` (figée à 11) comparée à `ENGINE_VERSION`, et l'exception nommée [GoldenSharedWater] (eau et sodium du
+ * vélo et de la course, perte cumulée, clés du v12), des deux côtés. Le triathlon du v12 est figé dans
+ * `golden/engine-v12/multisport.jsonl`.
  */
 class GoldenMultisportCorpusV11Test {
     private val text: String by lazy { GoldenResources.text(GoldenResources.MULTISPORT_CASES, GoldenResources.DIR_V11) }
@@ -45,7 +50,11 @@ class GoldenMultisportCorpusV11Test {
                 frozenRequest,
                 GoldenMultisportResources.requestJson(line.case.request)
             ).map { it.replaceFirst(" : expected", " : request") }
-            request + GoldenDiff.diff(line.case.id, line.expected, GoldenMultisportSnapshot.of(line.case))
+            request + GoldenDiff.diff(
+                line.case.id,
+                GoldenSharedWater.withoutSharedWater(GoldenSharedWater.withCurrentVersion(line.expected, 11)),
+                GoldenSharedWater.withoutSharedWater(GoldenMultisportSnapshot.of(line.case))
+            )
         }
         if (differences.isNotEmpty()) {
             fail(GoldenDiff.message("Corpus figé du triathlon : le calcul a changé", differences))
