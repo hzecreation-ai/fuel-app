@@ -41,6 +41,9 @@ sealed interface HydrationIntensity {
  * @property wetsuit combinaison portée.
  * @property intakeWaterCap plafond d'eau par arrêt (ticket 119, moteur v9 ; `SportRules.maxWaterPerIntakeMl`) et nombre
  * d'arrêts de la séance, fournis par `SessionEngine` seulement si les prises pendant sont permises ; `null` = aucun.
+ * @property allowedFluidDeficitMl déficit hydrique toléré sur la séance (mL, étape `ALLOWED_FLUID_DEFICIT`), fourni
+ * seulement pour le vélo et la course d'un triathlon (ticket 124, moteur v12 : leur part de la marge de 2 % partagée sur
+ * tout le triathlon) ; `null` = celui de la séance simple, `allowedBodyMassLossFraction` × poids.
  */
 data class HydrationInput(
     val durationMinutes: Double,
@@ -56,7 +59,8 @@ data class HydrationInput(
     val sweatSource: SweatSource = SweatSource.AIR,
     val waterTemperatureCelsius: Double? = null,
     val wetsuit: Boolean = false,
-    val intakeWaterCap: IntakeWaterCap? = null
+    val intakeWaterCap: IntakeWaterCap? = null,
+    val allowedFluidDeficitMl: Double? = null
 )
 
 /**

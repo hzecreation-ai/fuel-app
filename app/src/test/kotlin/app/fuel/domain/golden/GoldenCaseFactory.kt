@@ -709,6 +709,9 @@ object GoldenCaseFactory {
     /** Cas du corpus v11 (ticket 123) : ceux du v10, à l'identique (séances simples inchangées). */
     fun v11(): List<GoldenCase> = v10()
 
+    /** Cas du corpus v12 (ticket 124) : ceux du v11, à l'identique (séances simples inchangées). */
+    fun v12(): List<GoldenCase> = v11()
+
     private fun swim(
         minutes: Double?,
         venue: WaterVenue?,

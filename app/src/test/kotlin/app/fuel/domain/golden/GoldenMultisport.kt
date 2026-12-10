@@ -11,16 +11,19 @@ import app.fuel.domain.golden.GoldenSnapshot.putHydrationValues
 import app.fuel.domain.golden.GoldenSnapshot.putSteps
 import app.fuel.domain.golden.GoldenSnapshot.targets
 import app.fuel.domain.toInput
+import app.fuel.engine.EngineParameters
 import app.fuel.engine.EngineResult
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.ScheduleParameters
 import app.fuel.engine.Sport
 import app.fuel.engine.SweatProfile
 import app.fuel.engine.multisport.MultisportEngine
+import app.fuel.engine.multisport.MultisportInput
 import app.fuel.engine.multisport.MultisportResult
 import app.fuel.engine.multisport.MultisportSegmentResult
 import app.fuel.engine.session.IntakesDuringEffort
 import app.fuel.engine.session.SessionAdvice
+import app.fuel.engine.session.SessionEngine
 import kotlin.math.roundToLong
 import kotlin.random.Random
 import kotlinx.serialization.json.JsonObject
@@ -97,8 +100,9 @@ object GoldenMultisportResources {
 object GoldenMultisportSnapshot {
     fun of(case: GoldenMultisportCase): JsonObject {
         val parameters = GoldenParameters.of(case.parameters)
+        val input = case.request.toInput()
         return buildJsonObject {
-            when (val outcome = MultisportEngine(parameters).calculate(case.request.toInput())) {
+            when (val outcome = MultisportEngine(parameters).calculate(input)) {
                 is EngineResult.Invalid -> {
                     put("outcome", "INVALID")
                     putCodes("errors", outcome.errors)
@@ -107,6 +111,7 @@ object GoldenMultisportSnapshot {
                 is EngineResult.Success -> {
                     put("outcome", "SUCCESS")
                     result(outcome.value, case.composition)
+                    waterBeforeSharing(input, parameters)
                 }
             }
         }
@@ -153,6 +158,21 @@ object GoldenMultisportSnapshot {
             putSteps(l.steps)
         }
         putCodes("hydrationWarnings", r.hydrationWarnings)
+        // Ticket 124 (moteur v12) : marge d'eau de 2 % partagée sur tout le triathlon.
+        putJsonObject("sharedFluidDeficit") {
+            val m = r.sharedFluidDeficit
+            put("allowedMl", m.allowedMl)
+            put("swimMl", m.swimMl)
+            put("transitionsMl", m.transitionsMl)
+            put("remainingMl", m.remainingMl)
+            put("bikeShareMl", m.bikeShareMl)
+            put("runShareMl", m.runShareMl)
+            put("runWaterCapMlPerHour", m.runWaterCapMlPerHour)
+            put("movedToBikeMl", m.movedToBikeMl)
+            put("bikeMl", m.bikeMl)
+            put("runMl", m.runMl)
+            putSteps(m.steps)
+        }
         put("advice", advice(r.advice))
         putJsonArray("recovery") {
             add(r.recovery.minCarbGrams)
@@ -208,6 +228,21 @@ object GoldenMultisportSnapshot {
                     result.durationMinutes
                 )
             )
+        }
+    }
+
+    /**
+     * Ticket 124 : eau (mL/h) du vélo et de la course calculés **seuls** par `SessionEngine` (marge de 2 % par segment,
+     * l'eau du moteur v11), à comparer à celle du triathlon (après le partage) ; `[vélo, course]`. Valeur de lecture du
+     * fichier, calculée par le test (le moteur ne la rend pas).
+     */
+    private fun JsonObjectBuilder.waterBeforeSharing(input: MultisportInput, parameters: EngineParameters) {
+        val session = SessionEngine(parameters)
+        putJsonArray("waterBeforeSharingMlPerHour") {
+            for (segment in listOf(input.bike, input.run)) {
+                val alone = session.calculate(segment) as EngineResult.Success
+                add(alone.value.hydration.values.waterMlPerHour)
+            }
         }
     }
 
@@ -310,6 +345,12 @@ object GoldenMultisportFactory {
             request
         )
     }
+
+    /**
+     * Cas du triathlon du corpus v12 (ticket 124, marge d'eau partagée) : ceux du v11 ([v11]), à l'identique (mêmes
+     * identifiants, entrées, ordre) ; seul le résultat change.
+     */
+    fun v12(): List<GoldenMultisportCase> = v11()
 
     /**
      * Perte cumulée (ticket 123) : L et XXL à la chaleur (30 °C 60 %, 35 °C 40 %, 27 °C 75 %) × sudation par défaut /

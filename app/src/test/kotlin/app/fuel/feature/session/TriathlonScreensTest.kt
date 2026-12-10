@@ -30,12 +30,15 @@ import app.fuel.domain.SessionRequest
 import app.fuel.domain.TriathlonErrorLocation
 import app.fuel.domain.TriathlonForm
 import app.fuel.domain.TriathlonPreset
+import app.fuel.domain.toInput
 import app.fuel.domain.toSessionEntity
+import app.fuel.engine.EngineResult
 import app.fuel.engine.InputError
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
 import app.fuel.engine.WarningCode
 import app.fuel.engine.multisport.MultisportLeg
+import app.fuel.engine.session.SessionEngine
 import app.fuel.ui.iconRes
 import app.fuel.ui.sessionSportLabel
 import app.fuel.ui.theme.FuelTheme
@@ -316,6 +319,36 @@ class TriathlonScreensTest {
             text(R.string.result_j_total, SessionFormat.number(run.waterTotalMl), text(R.string.result_j_unit_ml)),
             useUnmergedTree = true
         ).assertExists()
+    }
+
+    /**
+     * Ticket 124 (moteur v12) : marge de 2 % partagée sur tout le triathlon. L'eau des cartes du vélo et de la course
+     * est celle rendue par le moteur (aucun calcul dans l'appli), plus haute que celle du segment calculé seul ; un L à
+     * l'air par défaut n'est plus averti.
+     */
+    @Test
+    fun `L result - bike and run cards show the engine v12 water of the shared margin, no loss warning`() {
+        val c = calculation(TriathlonPreset.HALF)
+        assertEquals(emptyList<WarningCode>(), c.result.hydrationWarnings)
+        showResult(c)
+        val input = c.request.toInput()
+        for ((leg, segmentInput) in listOf(MultisportLeg.BIKE to input.bike, MultisportLeg.RUN to input.run)) {
+            val shown = c.segment(leg)!!.result.hydration.values
+            val alone = (SessionEngine().calculate(segmentInput) as EngineResult.Success).value.hydration.values
+            assertTrue("$leg : ${shown.waterTotalMl} / ${alone.waterTotalMl}", shown.waterTotalMl > alone.waterTotalMl)
+            composeRule.onNodeWithText(
+                text(
+                    R.string.result_j_total,
+                    SessionFormat.number(shown.waterTotalMl),
+                    text(R.string.result_j_unit_ml)
+                ),
+                useUnmergedTree = true
+            ).assertExists()
+        }
+        composeRule.onAllNodesWithText(
+            text(R.string.engine_warning_expected_loss_above_target_triathlon, "2"),
+            useUnmergedTree = true
+        ).assertCountEquals(0)
     }
 
     @Test

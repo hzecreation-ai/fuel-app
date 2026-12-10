@@ -112,4 +112,18 @@ internal object MultisportFixtures {
         check(result is EngineResult.Success) { "attendu un succès, obtenu $result" }
         return result.value
     }
+
+    /**
+     * Vélo ou course du triathlon (ticket 124, moteur v12) : le segment calculé par `SessionEngine` avec sa part
+     * [deficitMl] de la marge d'eau du triathlon comme déficit toléré.
+     */
+    fun withShare(
+        input: SessionInput,
+        deficitMl: Double,
+        parameters: EngineParameters = EngineParameters.DEFAULT
+    ): SessionResult {
+        val result = SessionEngine(parameters).calculate(input, deficitMl)
+        check(result is EngineResult.Success) { "attendu un succès, obtenu $result" }
+        return result.value
+    }
 }
