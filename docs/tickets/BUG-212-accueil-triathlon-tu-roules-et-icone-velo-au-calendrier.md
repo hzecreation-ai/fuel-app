@@ -1,0 +1,23 @@
+# BUG-212 — Accueil : un triathlon prévu s'annonce « tu roules 2 h 45 » et le calendrier montre l'icône du vélo
+
+- **Statut** : ouvert (10/12/2026, qa, revue + QA du 085-d1)
+- **Gravité** : mineure — **latente** : aucun triathlon ne peut être créé en production avant le 085-d4 (pas de tuile). À corriger **avant le 085-d4** (CA de la maquette § 5 : « jamais l'icône ni le mot Vélo pour un triathlon »).
+- **Lié à** : 085-d1 (libellé et icône d'un triathlon), maquette `docs/design/085-triathlon.md` § 5 (texte `home_headline_triathlon`)
+
+## Constat
+Le 085-d1 remplace le sport par « Triathlon · M » et l'icône du vélo par `ic_sport_triathlon` dans l'historique, la carte héros et les lignes « à venir ». Deux endroits de l'accueil lisent encore `session.sport` (= `CYCLING` pour une séance `MULTISPORT`, ADR 014 § 1) :
+- **Phrase d'accueil** : `HomeHeadlineModel.appCandidate` prend `verb = HeadlineVerb.of(session.sport)` → `RIDE` → `home_headline_ride` « tu roules %1$s. ».
+- **Calendrier** : `HomeAgendaModel` (`WeekRow.sport()` → `planned.session.sport` / `session.sport`) puis `HomeSessionsSection.calendarDays` → `day.sport.iconRes()` : icône du vélo sur le jour du triathlon.
+
+## Étapes
+1. Enregistrer un triathlon M (par les tests : `NewSessionViewModel.selectTriathlon()`, format M, Calculer, Enregistrer) prévu demain 08:00.
+2. Ouvrir l'accueil.
+
+## Attendu
+« Demain à 08:00, tu fais un triathlon de 2 h 45. » (maquette § 5, `home_headline_triathlon` : « tu fais un triathlon de %1$s. ») ; jour du calendrier avec l'icône triathlon.
+
+## Obtenu
+« Demain à 08:00, tu roules 2 h 45. » ; jour du calendrier avec l'icône du vélo.
+
+## Piste
+Un verbe `TRIATHLON` (ou un libellé de séance) choisi d'après `session.format` dans `HomeHeadlineModel.appCandidate` et `WeekRow.sport()` / l'icône du calendrier (`SessionEntity.iconRes()` existe déjà dans `app.fuel.ui`). Test JVM sur `HomeHeadlineModel` et `HomeAgendaModel` avec une séance `MULTISPORT`.

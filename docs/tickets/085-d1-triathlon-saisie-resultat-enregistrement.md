@@ -1,6 +1,6 @@
 # Ticket 085-d1 — Triathlon : saisie, résultat, enregistrement
 
-- **Statut** : En revue (développeur, 10/12/2026)
+- **Statut** : Revue + QA verte (10/12/2026) ; points à trancher 1 et 4 au PO ; BUG-212 et BUG-213 (latents) à corriger avant le 085-d4
 - **Taille** : L−
 - **Dépendances** : 085-c (moteur v10, fusionné) ; maquette `docs/design/085-triathlon.md` et décisions du porteur du 10/12/2026
 - **Parent** : 085-d (découpage de l'architecte, `docs/revues/2026-12-10-085d-architecte.md` § 8)
@@ -75,3 +75,45 @@ Tuile « Triathlon » et parcours complet (085-d4) ; ravito par segment (085-d2)
 3. **Nom par défaut** : calculé à l'affichage (« Triathlon M », « Triathlon » en Libre) ; `originName` reste nul.
 4. **Avertissements de chaleur** du résultat rendus avec les valeurs du vélo (une seule fois).
 5. Une séance simple ne peut pas devenir un triathlon en modification ; un triathlon **non enregistré** peut revenir à une séance simple (choix d'un sport).
+
+## Revue + QA (10/12/2026, qa) — verdict : **vert**
+
+Commits relus : `74c5f1b` (docs) et `66fc902` (implémentation), branche `feature/085-d-triathlon-saisie` (non poussée). Détail : `docs/tests.md` § 138.2.
+
+**Suite complète (JDK 21, `--rerun-tasks`)** : `spotlessCheck`, `:app:lintDebug`, `:app:testDebugUnitTest` 2 636 (201 ignorés), `:data` 222 (1 ignoré), `:engine:test` 711 + `:engine:check`, `:network` 153, `:app:assembleDebug` : **0 échec**. `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` : vert.
+
+**Moteur et corpus** : `git diff develop...HEAD -- engine/` vide ; `multisport.jsonl` `65aed977…38165c`, `cases.jsonl` v10 `ef0fceb9…584a63a` (identiques au 085-c).
+
+### Critères d'acceptation
+| Bloc | Résultat | Preuve |
+|---|---|---|
+| Saisie (11 CA) | OK | `TriathlonForm` : table unique S/M/L/XXL (085-a + intensités du PO : RACE/RACE/THRESHOLD/TEMPO, IF 0,90/0,85/0,78/0,70), « environ » calculé (90 → 1 h 30, 165 → 2 h 45, 348 → 5 h 50, 753 → 12 h 30) ; `withFormat` remplace aussi les intensités ; confirmation si `legs != pristine` ; « Libre » ne remplace rien ; transitions `coerceIn(1, 30)` ; distance bornée 10/400/100 km, natation ≤ 6 h ; `toRequest` force `distanceKm = null` ; `TriathlonFormTest`, `TriathlonScreensTest` (48 dp, 64 dp, 48 × 48, bornes, natation sans champ d'eau, vélo avec FTP) |
+| Erreurs (3 CA) | OK | `TriathlonErrors.locate` relance `SessionEngine` par segment seulement si `Invalid` ; LEG_FIELDS sur chaque segment, commun une fois, non situé texte seul ; `TriathlonFormLayout.bannerErrors` préfixe ; test d'équivalence sur les 11 `tri-invalid` + saisies fabriquées |
+| Résultat et détail (6 CA) | OK | `TriathlonResultModel` (affichage par segment, `capOrigin` TRI_SHORT_FORMAT / TRI_RUN / TRI_RUN_TRAINED sinon séance simple, `cappedCaption` muet avec `TOTAL_CAP`, `CAPPED_AT_SOFT_CAP` et `SHORT_SESSION_NO_INTAKE` jamais en bloc, avertissements `distinct()`) ; écran sans carte accompagnateur ni « Composer le ravito » (`onCompose = {}`, « Modifier » seul une fois enregistré) |
+| Enregistrement, réouverture, modification (3 CA) | OK | `toSessionEntity` / `toSegments` ; `SessionDao.updateMultisportCalculation` `@Transaction` (update + suppression + réécriture des segments ; `require` de forme dans `updateCalculation` lève dans la transaction, donc rien n'est écrit) ; `MultisportUpdateTest`, `TriathlonSessionViewModelTest` (réouverture recalculée, distances restituées, lecture seule si démarré, jamais triathlon ↔ simple) |
+| Ailleurs dans l'appli (4 CA) | OK, avec BUG-212 et BUG-213 | gardes : ravito, Horaires, séance en cours, carte accompagnateur, `SessionReplanner`, `LiveSessionController.start`, accueil (`CONSULT`) ; `MultisportElsewhereTest` |
+| Transverses (3 CA) | OK | `StringsBrandNamesTest` ; aucun « Ironman », « 70.3 », « Half » affiché (seulement l'identifiant `HALF`) ; tutoiement ; libellés « Raccourcir/Allonger T1 d'une minute », état replié/déplié ; tests UI d'une séance simple verts |
+
+**Les 15 textes du PO** (`2026-12-10-085d-po.md` § 3) : comparés un à un à `strings_triathlon.xml` : identiques (les deux textes d'Horaires relèvent du 085-d3).
+
+### Recherche des lecteurs d'une séance `MULTISPORT` (risque 2 de l'architecte)
+- `SessionTargets.of` (`require`) : **un seul appelant** en production, `FuelingViewModel.load`, gardé juste avant par `readsAsSingle` ; le `require` n'est donc **pas atteignable** depuis l'appli (contre-épreuve : retirer la garde fait rougir `fueling screen refuses a triathlon`).
+- `scheduleFor(session.sport)` : `ScheduleViewModel` (gardé), `LiveReminders` (atteint seulement par une séance démarrée, `LiveSessionController.start` refuse un triathlon), `ResultScreenModel` / `EngineTexts` (calculs en mémoire d'une séance simple).
+- `storedRequest()` / `SessionEditing.formOf` : `SessionReplanner` (gardé), `NewSessionViewModel` (branche triathlon avant), `TriathlonController.formsOf` (départ et météo seulement, saisie relue dans `inputsJson`).
+- `SavedSessionIntakes.outlook` (accueil, historique) : `storedRequestOrNull()` nul pour un triathlon → repli « cibles enregistrées nulles », sans plantage.
+- `SessionPrecalculator` : séances Intervals.icu seulement.
+- Restent deux lecteurs de `session.sport` visibles : **BUG-212** (phrase d'accueil « tu roules », icône vélo du calendrier) et **BUG-213** (historique : « Replanifier » proposé puis « Cette séance n'existe plus. »). Latents (aucune entrée en production), mineurs, à corriger avant le 085-d4.
+
+### Contre-épreuves (mutations, toutes rouges puis annulées par `git checkout`)
+1. Distance envoyée au moteur (`toRequest`) : 3 rouges (`TriathlonFormTest`, 2 × `TriathlonSessionViewModelTest`).
+2. `require` retiré de `SessionTargets.of` : rouge `SessionTargets of refuses a triathlon`.
+3. `CAPPED_AT_SOFT_CAP` affiché en bloc : rouge `XXL untrained … never METHOD`.
+4. XXL prérempli en « Compétition » au lieu de « Tempo » : 2 rouges (intensités du PO, S → XXL).
+5. Erreurs communes rangées « non situées » : 3 rouges `TriathlonErrorsTest`.
+6. Garde du ravito retirée : rouge `fueling screen refuses a triathlon`.
+7. `deleteSegmentsOf` retiré de `updateMultisportCalculation` : 2 rouges `MultisportUpdateTest`.
+
+### Remarques (non bloquantes)
+- Transitions : la pastille des lignes T1 / T2 (saisie et résultat) porte l'icône du triathlon (`MultisportLeg.iconRes()` retombe sur `ic_sport_triathlon`), la maquette § 1.4 prévoyait une icône « transition » (deux flèches opposées). À reprendre avec la relecture des textes du 085-d4.
+- Point 4 du développeur : un avertissement de chaleur émis par la course seule est rendu avec les valeurs du vélo (`code.text(resources, bike)`). Sans effet aujourd'hui : hors plafonds par prise (natation à arrêts, absente du triathlon), `WarningCode.text` ne lit que les paramètres, identiques pour les deux segments ; à revoir si un texte cite un jour une valeur propre au segment.
+- Points à trancher 1 (eau de la course du S non chiffrée sur la carte) et 4 : au PO. 2, 3, 5 : conformes à la revue de l'architecte, rien à redire.

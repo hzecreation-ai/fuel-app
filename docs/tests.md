@@ -4957,3 +4957,16 @@ Passe unique revue de code + QA sur `git diff origin/develop..HEAD` (10 commits 
 | Q-085d1-08 | Aucun « Ironman » ni « 70.3 » dans les `strings*.xml` ; espaces insécables nombre-unité | `StringsBrandNamesTest`, `NumberUnitSpaceGuardTest` | OK |
 | Q-085d1-09 | Moteur et corpus inchangés : `cases.jsonl` `ef0fceb9…584a63a`, `multisport.jsonl` `65aed977…38165c` | `sha256sum`, `git diff` sur `engine/` vide | OK |
 | Q-085d1-10 | Suite complète + release | Gradle (JDK 21) | **verte** : app 2 636 (201 ignorés), data 222 (1 ignoré), engine 711, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` |
+
+### 138.2 Revue + QA (10/12/2026, qa) — verdict : vert
+Passe unique revue de code + QA sur `git diff develop...HEAD` (`74c5f1b`, `66fc902`).
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-085d1-11 | 30 CA de la fiche, un par un, dans le code et les tests | lecture + tests nommés | OK (tableau de la fiche, section « Revue + QA ») |
+| Q-085d1-12 | Les 15 textes corrigés du PO (§ 3), mot pour mot | comparaison avec `strings_triathlon.xml` | OK (les 2 textes d'Horaires : 085-d3) |
+| Q-085d1-13 | Lecteurs d'une séance `MULTISPORT` : `SessionTargets.of`, `scheduleFor(session.sport)`, `storedRequest()`, `SessionEditing.formOf`, `SavedSessionIntakes.outlook`, `session.sport` affiché | `grep` sur `app/src/main` | gardés ou sans effet ; `require` de `SessionTargets.of` non atteignable (seul appelant gardé) ; restent **BUG-212** (accueil : « tu roules », icône vélo du calendrier) et **BUG-213** (historique : « Replanifier » → « Cette séance n'existe plus. »), latents |
+| Q-085d1-14 | Transaction `updateMultisportCalculation` | lecture (`@Transaction`, `require` de forme levé dans la transaction) + `MultisportUpdateTest` | OK |
+| Q-085d1-15 | Aucun « Ironman », « 70.3 », « Half » affiché ; aucune entrée vers le triathlon (`selectTriathlon` jamais appelé en production) | `grep` | OK |
+| Q-085d1-16 | Contre-épreuves (7 mutations) : distance envoyée, `require` retiré, `CAPPED_AT_SOFT_CAP` en bloc, XXL en Compétition, erreurs communes non situées, garde du ravito retirée, segments non supprimés | mutation puis `git checkout` | toutes rouges (1 à 3 tests chacune), annulées |
+| Q-085d1-17 | Moteur et corpus | `git diff -- engine/` vide, `sha256sum` | `multisport.jsonl` `65aed977…38165c`, `cases.jsonl` v10 `ef0fceb9…584a63a` |
+| Q-085d1-18 | Suite complète `--rerun-tasks` + release (JDK 21) | Gradle | **verte** : app 2 636 (201), data 222 (1), engine 711, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug` ; release + `checkReleaseApiKeyEntryAbsent` verts |
