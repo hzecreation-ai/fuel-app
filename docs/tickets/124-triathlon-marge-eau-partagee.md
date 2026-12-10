@@ -1,6 +1,6 @@
 # Ticket 124 — Moteur v12 : marge de 2 % partagée sur tout le triathlon
 
-- **Statut** : En revue (10/12/2026) ; relecture diététicien avant publication
+- **Statut** : Revue + QA verte (10/12/2026) ; relecture diététicien avant publication
 - **Taille** : M
 - **Type** : moteur (`:engine`, package `multisport`)
 - **Priorité** : **bloquant pour le 085-d4** (triathlon visible) — décision du porteur du 10/12/2026 « viser 2 % sur tout le triathlon », sur recommandation du PO
@@ -124,3 +124,55 @@ si l'eau reste au plancher de 300 mL/h (S, M au frais : sous 2 %).
   `GoldenMultisportCorpusV12Test` rouges ; annulée.
 - Visuel : triathlon encore invisible (085-d4) ; le résultat d'un 70.3 à l'air par défaut n'affiche plus le bloc corail
   de perte, et l'eau de la course y est ≈ 780 mL/h.
+
+## Revue + QA (10/12/2026)
+Commits relus : `b93a2d8`, `50ada0c`, `f5f1e16` (branche `feature/124-triathlon-marge-eau`, non poussée).
+
+**Verdict : vert.** Aucun bug bloquant ; points pour le PO et le diététicien ci-dessous.
+
+### Revue de code
+- `MultisportEngine.sharedFluidDeficit` conforme à la règle : 2 % × poids − natation − T1 − T2 (transitions au débit du
+  segment suivant, comme `expectedLoss`), reste ≤ 0 ramené à 0, prorata de la sueur (débit × durée). Vélo et course
+  recalculés par `SessionEngine.calculate(input, déficit)` (interne) : seule l'étape `ALLOWED_FLUID_DEFICIT` change ;
+  garde-fous de `HydrationCalculator` intacts. Séance simple : `allowedFluidDeficitMl = null` ⇒ formule d'avant.
+- Mineur (non bloquant) : `HydrationInput.allowedFluidDeficitMl` est un champ public d'une classe publique (seule la
+  surcharge de `SessionEngine` est `internal`) ; sans usage hors moteur aujourd'hui.
+- Exception `GoldenSharedWater` : bornée et nommée, mais elle retire **tout** le `plan` composé du vélo et de la course
+  (pas seulement l'eau) au rejeu v10 / v11. Compensé : le v12 est comparé sans exception, et
+  `waterBeforeSharingMlPerHour` = eau v11 (test). Constat QA : la composition change sur 150 des 240 plans vélo / course
+  (glucides du plan composé différents sur 117, ex. `tri-presets-0017` course : 15 → 25 g pour une cible de 21 g),
+  conséquence attendue de l'eau visée plus haute ; les **cibles** de glucides sont identiques partout.
+
+### Vérifications
+| Point | Résultat |
+|---|---|
+| Marge, prorata, reste ≤ 0, étape `ALLOWED_FLUID_DEFICIT` = part (recalcul indépendant en JS sur les 274 succès) | OK, 0 écart |
+| Garde-fous vélo et course : eau ≤ 0,8 × sueur et ≤ 1 200 mL/h, plancher 300 sauf limite sueur ; eau totale < sueur totale | OK, 0 violation |
+| Avertissement ⇔ `aboveTarget`, jamais par segment | OK |
+| Glucides (blocs `carbs` des 3 segments, total) et `tri-run-cap` inchangés v11 → v12 | OK, 0 écart |
+| `cases.jsonl` v12 = v11 à `engineVersion` près (`sed` + `cmp`) | OK, SHA `78f70dba…ce87` |
+| Corpus v7 à v11 inchangés (`git diff` vide) | OK |
+| `multisport.jsonl` régénéré en dossier temporaire (`FUEL_GOLDEN_OUT`) | identique, SHA `42ccda0c…902b` ; `cases.jsonl` aussi |
+| Contre-épreuve 1 : `shared = remaining` (sans `maxOf(0, …)`) | rouge (`MultisportSharedFluidMarginTest` 1, `GoldenMultisportCorpusV12Test` 1) ; annulée |
+| Contre-épreuve 2 : partage 50 / 50 au lieu du prorata | rouge (moteur 2, corpus 1) ; annulée, tests ciblés reverts verts |
+| Suite complète JDK 21 `--rerun-tasks` (spotless, lint, app, data, engine + check, network, debug) | verte : app 2 701 (201 ignorés), data 222 (1 ignoré), engine 736, network 153, 0 échec |
+| Release `INTERVALS_CLIENT_ID=fake-xxx` + `checkReleaseApiKeyEntryAbsent` | verte (tâches à jour, mêmes entrées) |
+| Relecture diététicien (Q12/R5) | non faite, avant publication |
+
+### Vigilance PO : eau de la course > 800 mL/h (corpus v12, 274 succès)
+- **> 1 000 mL/h : 49 cas**, tous en chaleur (≥ 27 °C) ou sudation forte / grand gabarit :
+  - 70.3 (HALF), 30 °C / 60 %, 70 kg : 721 → **1 114** mL/h (8 cas `tri-presets` 0034 à 0048) ;
+  - IRONMAN (FULL), 30 °C / 60 %, 70 kg : 1 098 → 1 114 mL/h (8 cas, plus `tri-cumulative-loss` 0033, 0034) ;
+  - `tri-cumulative-loss` HALF / FULL à 27–35 °C, 85 kg ou sudation forte : jusqu'à **1 200** (plafond) ;
+  - plus fort saut : courses **courtes** en chaleur, la part de la marge au prorata étant petite :
+    `tri-free-0005` (26 °C, 81 %, sudation forte, course 24 min) **300 → 1 200** ; `tri-free-0049` (35 °C, course
+    35 min) **300 → 1 200** ; `tri-free-0058` (27 °C, 85 kg, 105 min) 439 → 1 128 ; `tri-free-0054` (sudation forte,
+    91 kg) 498 → 1 092.
+- **800 à 1 000 mL/h : 98 cas** :
+  - air par défaut (20 °C, 50 %), 70 kg : 70.3 368 → **828**, IRONMAN 745 → **832** ; familles `tri-catch-up`,
+    `tri-surplus`, `tri-run-cap` (course 60 à 300 min) : 832 mL/h, dont 300 → 832 sur courses de 60 et 90 min ;
+  - Olympique (STANDARD), 30 °C / 60 %, 70 kg : 300 → **813 à 873** (8 cas) ;
+  - 60 kg, 27–30 °C : 928 à 955.
+- Tous restent ≤ 80 % de la sueur et ≤ 1 200 mL/h. À trancher par le PO / diététicien : tolérance digestive d'une
+  course à 800–1 100 mL/h (au-delà des ≈ 400–800 mL/h usuels en course à pied), et le cas des courses courtes en chaleur
+  où la part au prorata pousse l'eau au plafond dès le départ.
