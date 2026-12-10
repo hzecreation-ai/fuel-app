@@ -1,6 +1,6 @@
 # Ticket 121 — Site Kerozen : ajouter la natation
 
-- **Statut** : En revue (10/12/2026)
+- **Statut** : Revue + QA verte (10/12/2026) ; pousser et ouvrir la PR demande l’accord du porteur (publication du site)
 - **Taille** : S
 - **Agents** : designer-ux (textes et visuels), developpeur (pages), qa (revue + QA)
 - **Dépendances** : 117 (site vitrine), 084 (natation, fusionnée le 09/12/2026, PR #161), 021 (fiche Play Store avec la natation, PR #164)
@@ -21,7 +21,7 @@ Constat sur `develop` (09/12/2026) :
 - [x] CA4 — Descriptions `meta` et `og:description` relues ; mises à jour seulement si elles citent les sports.
 - [x] CA5 — `docs/design/site-kerozen.md` : note datée qui lève la consigne « natation jamais mentionnée » (décision du porteur du 09/12/2026).
 - [x] CA6 — Mêmes règles que le 117 : HTML + CSS statiques, sans JavaScript, sans cookie, sans ressource tierce, tutoiement, contrastes AA, cibles ≥ 48 dp, page lisible à 200 %.
-- [ ] CA7 — Revue + QA verte ; captures du site avant / après jointes.
+- [x] CA7 — Revue + QA verte ; captures du site avant / après jointes.
 
 ## Points d'attention
 - Pousser sur `develop` **publie** le site : la PR demande l'accord du porteur, comme toute action visible de l'extérieur.
@@ -59,3 +59,34 @@ Branche `docs/121-site-natation` (non poussée : pousser puis fusionner publie l
 8. Les phrases générales « Kerozen te rappelle chaque prise » (Pendant) et « Compare le réalisé au prévu » (Après) ne valent pas pour la natation ; même choix que la fiche, et le bloc natation le précise (« Aucun rappel pendant la nage »).
 9. Maquettes `site-kerozen-mobile.svg` / `-bureau.svg` non mises à jour (les rendus 121 font foi).
 10. Nom, accroche (« Ton ravito d’endurance, calculé et rappelé. »), « Gratuit, sans pub, sans compte », avertissement « À savoir » : concordants avec la fiche.
+
+## Revue + QA (10/12/2026, qa) — verdict : **vert**
+
+Commit relu : `7daf6e7` (branche `docs/121-site-natation`, non poussée). Détail des contrôles : `docs/tests.md` § 137.
+
+| CA | Résultat | Preuve |
+|---|---|---|
+| CA1 | OK | symbole `i-swim` en trait de 2 px, `currentColor`, même classe `puce` ; rendus 390 (puce en 2e ligne, sans coupure) et 1280 (4 puces sur une ligne) |
+| CA2 | OK | 8 fichiers mesurés (ffprobe) : PNG et WebP 480 × 944, 720 × 1416, 960 × 1888, cohérents avec `width="480" height="944"` et les `srcset` 480w / 720w / 960w ; `alt` à jour ; capture 8 à 4 tuiles visible au rendu |
+| CA3 | OK | 4 puces comparées par script au paragraphe NATATION de `store-fiche.md` : identiques (espaces insécables mis à part) ; phrase d’intro = 1re ligne de la fiche (« Il » → « Kerozen ») ; seul chiffre : « 1 h 30 » (seuil) ; `grep -i "triathl\|multisport" site/` : 0 |
+| CA4 | OK | `meta` / `og:description` de `index.html` et `404.html` = description courte de la fiche + sports ; les autres pages ne citent pas les sports |
+| CA5 | OK | note datée en tête de `site-kerozen.md`, point 7 marqué levé, table des `alt`, historique v2 |
+| CA6 | OK | aucun `<script`, `on*=`, `javascript:`, cookie, `@import` ; seule `@font-face` locale ; les seuls `https://` sont des liens sortants déjà présents (confidentialité, mentions, `_redirects`), aucune ressource chargée ailleurs ; tutoiement ; contrastes des éléments du bloc (calculés) : étiquette citron / tonal 7,90:1, texte-2 / fond 8,13:1, titre 18,19:1, coches citron / fond 14,91:1, puce texte / carte-haute 14,69:1, icône 12,04:1 ; les 6 règles CSS ajoutées ne touchent aucune couleur ; `main { overflow-x: clip }` couvre la fleur à `left: -50px` ; aucune cible tactile nouvelle |
+| CA7 | OK | rendus `docs/design/rendus/121-{avant,apres}-{390,1280}-{heros,sports}.png` regardés : bloc natation bien placé (sous le texte sur mobile, à gauche sur ordinateur), carte B retitrée, rien ne déborde |
+
+Autres contrôles :
+- HTML des 5 pages (script) : balises équilibrées, aucun `id` en double, tous les `aria-labelledby` et `href="#…"` résolus (sauf `#top`, valeur réservée du HTML, déjà là au 117), toutes les `<img>` ont un `alt`, tous les fichiers référencés existent.
+- `confidentialite.html` comparé mot à mot à la partie 1 de `docs/publication/politique-de-confidentialite.md` : identique (seul ajout : le lien « Revenir à l’accueil »).
+- Phrase ajoutée dans `aide.html` (« En natation, c’est normal : aucun rappel n’est prévu pendant la nage. ») : **juste**. Dans l’appli, `LiveReminders` renvoie une liste vide quand `Sport.remindersDuringEffort` est faux (natation), `LiveSessionService.needed` ne lance pas le service, `StartSession` ne demande pas l’autorisation des notifications ; l’écran affiche « Aucun rappel » (`live_silent_no_reminder`).
+- Lisibilité à 200 % : non refaite au navigateur par la QA ; la mise en page du bloc reprend celle de « Après » (vérifiée au 117) et le développeur a mesuré `scrollWidth` = 360 à 360 px police doublée. Accepté.
+
+Défauts trouvés : aucun bloquant, rien à corriger dans le code. Remarques mineures (non bloquantes) :
+- Sur la capture natation, la dernière ligne « Heures calculées depuis le départ prévu. » est coupée à mi-hauteur ; c’est déjà le cas sur la capture 7 de la fiche (même source). À reprendre avec l’écart 2 (captures brutes du S25), en faisant défiler un peu la carte.
+- Les descriptions `meta` font 179 caractères : Google en affiche environ 155 à 160, la fin (« …le trail et la natation. ») sera tronquée dans les résultats. Pas grave ; à raccourcir si on veut voir la natation dans l’extrait.
+
+Écarts listés par le développeur (1 à 9) : **aucun ne bloque le 121.**
+- **1 (politique sans la natation)** : le plus important des écarts. Le site recopie fidèlement la source, c’est le bon choix ; mais « (vélo, course à pied, trail) » est désormais incomplet. Aucune donnée nouvelle, donc pas de risque de conformité. À corriger d’abord dans la source (partie 1 et partie 2, déclaration du service de premier plan), puis recopier sur le site : **ticket à ouvrir avant la publication de la fiche**.
+- 2 (netteté 720 / 960), 3 (chiffres visibles sur la capture, à relire par le diététicien, CA20 du 084), 4 (Intervals.icu « natation comprise » absent du site, prudence voulue) : à suivre, non bloquants ; 3 est à reprendre en même temps sur la fiche.
+- 5, 6 (barre d’état et titre « Tour du lac » de la capture 7 de la fiche) : concernent la fiche, sans effet sur le site.
+- 7 (capture « Produits » gardée), 8 (phrases générales « rappelle chaque prise » / « compare le réalisé » sans exception natation, compensées par le bloc natation), 9 (maquettes SVG non mises à jour, les rendus font foi) : acceptables tels quels.
+

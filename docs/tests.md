@@ -4941,3 +4941,22 @@ Passe unique revue de code + QA sur `git diff origin/develop..HEAD` (10 commits 
 | Q-085c-41 | `MULTISPORT_INCONSISTENT` déclaré inatteignable sans affaiblir | lecture de `GoldenCorpusChecks.uncovered` | OK : un code déclaré impossible mais présent fait toujours échouer |
 | Q-085c-42 | Contre-épreuve : `CAPPED_AT_SOFT_CAP` jamais ajouté | mutation puis `git checkout` | rouge : 3 tests `MultisportSegmentConsistencyTest`, corpus triathlon ; annulée |
 | Q-085c-43 | Suite complète `--rerun-tasks` + release (JDK 21) | Gradle | **verte** : app 2 563 (201), data 218 (1), engine 711, network 153, 0 échec ; release + `checkReleaseApiKeyEntryAbsent` verts |
+
+## 137. Site Kerozen : natation (ticket 121) — revue + QA
+### 137.1 Cas de test (site statique, sans test automatique)
+| # | Cas | Méthode | Résultat (10/12/2026, `7daf6e7`) |
+|---|---|---|---|
+| 1 | Bloc natation = paragraphe NATATION de `store-fiche.md` | script Node, comparaison après normalisation des espaces insécables | identique (4 puces) |
+| 2 | Aucun chiffre de dose, aucun mot « triathlon » | `grep -i "triathl\|multisport" site/` ; relecture du bloc | 0 ; seul « 1 h 30 » |
+| 3 | Ni JS, ni cookie, ni ressource tierce | `grep` `<script`, `on*=`, `javascript:`, `@import`, `url(`, `https?://` | aucun ; liens sortants seulement |
+| 4 | Images à toutes les tailles du `srcset`, dimensions = `width`/`height` | `ffprobe` sur `capture-8-*`, `capture-natation-*` | 480 × 944, 720 × 1416, 960 × 1888 |
+| 5 | HTML : balises équilibrées, `id` uniques, ancres et `aria-labelledby` résolus, `alt` partout, fichiers référencés présents | script Node | OK (5 pages) |
+| 6 | Contrastes AA des éléments du bloc | calcul WCAG | ≥ 7,90:1 (texte), 12,04:1 (icône) |
+| 7 | `confidentialite.html` = partie 1 de la politique | diff mot à mot | identique |
+| 8 | Phrase de l’aide « aucun rappel pendant la nage » vraie dans l’appli | lecture de `LiveReminders`, `LiveSessionService`, `StartSession` | vraie |
+| 9 | Rendus 390 / 1280 px | lecture des PNG `rendus/121-*` | conformes |
+| 10 | Lisibilité à 200 % (360 px) | mesure du développeur (`scrollWidth` = 360) | accepté, non refait par la QA |
+
+### 137.2 Non vérifié / points ouverts
+- Rendu réel sur Cloudflare Pages (cache `?v=2`, en-têtes) : après fusion, avec l’accord du porteur.
+- Politique de confidentialité sans la natation (écart 1 du ticket) : ticket à ouvrir sur la source.
