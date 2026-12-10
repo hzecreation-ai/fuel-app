@@ -1,6 +1,6 @@
 # Ticket 122 — Publication fiable du site Kerozen (Cloudflare Pages)
 
-- **Statut** : Implémenté (devops, 10/12/2026), branche `ci/122-verification-site`, non poussée — à relire (revue + QA) puis PR ; CA2, CA3 et le volet « vert sur un vrai push » du CA4 attendent la prochaine modification de `site/` fusionnée sur `develop`
+- **Statut** : Revue + QA verte (10/12/2026), branche `ci/122-verification-site`, non poussée — prête pour la PR ; CA2, CA3 et le volet « vert sur un vrai push » du CA4 attendent la prochaine modification de `site/` fusionnée sur `develop`
 - **Historique** : 10/12/2026, étude (devops) ; 10/12/2026, option (a) retenue : avec l'accord du porteur, le chef de projet a réglé Include paths = `site/*` dans Cloudflare (Include était bien vide ; Exclude laissé vide ; rien d'autre changé) ; 10/12/2026, workflow de vérification et doc (devops)
 - **Taille** : S
 - **Agents** : devops (étude, workflow de vérification), tech-lead (PR), porteur (réglage Cloudflare, secrets éventuels)
@@ -204,6 +204,28 @@ jobs:
   - ligne ajoutée à `site/aide.html`, `MAX_WAIT_SECONDS=20 RETRY_SECONDS=10` → 2 essais, « ÉCHEC … Fichiers en écart (1) : site/aide.html -> https://kerozen.pages.dev/aide (contenu différent) » + marche à suivre, code 1 ;
   - fichier `site/test-122.txt` ajouté (non publié) → « site/test-122.txt -> …/test-122.txt (HTTP 404, attendu 200) », code 1.
 - `ci.yml` non modifié. Effet de la PR : elle touche `.github/` et `scripts/`, donc la CI construit toute l'appli (règle du ticket 118 : tout fichier hors `docs/`, `site/` et `*.md` racine) ; les PR « site seul » continuent de sauter la construction. La fusion déclenchera « Site publié » (chemins du script et du workflow) : premier contrôle réel, il doit passer au vert puisque le site est à jour ; elle ne publie rien (aucun fichier `site/`).
+
+## Revue + QA (10/12/2026)
+**Verdict : vert** pour la PR. CA1, CA5, CA6 vérifiés ; CA4 vérifié en local (le vert sur un vrai push reste à constater après fusion, avec CA2 et CA3).
+
+Sécurité
+- `permissions: contents: read` seul, aucun secret ni `secrets.*`, aucun jeton ni URL de hook dans le diff (CA6).
+- `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1` : `git ls-remote https://github.com/actions/checkout` donne ce SHA pour `refs/tags/v7` et `refs/tags/v7.0.1` (tag officiel). `persist-credentials: false`.
+- Aucune expression `${{ … }}` dans les `run:` (seulement dans un `if:`) ; `GITHUB_REF_NAME` et `GITHUB_SHA` lus comme variables d'environnement, entre guillemets.
+- Déclencheurs : push `develop` sur `site/**`, le script ou le workflow, plus `workflow_dispatch` ; `concurrency` avec annulation ; `timeout-minutes: 15` > 600 s + un tour (~15 s mesurés).
+
+Script
+- `set -euo pipefail`, `bash -n` OK, mode 100755 dans Git. YAML de `site-verification.yml` et `ci.yml` analysés sans erreur (`yaml` 2 de Node, clés uniques). shellcheck et actionlint absents du poste : non passés.
+- Corrigé en revue (petits défauts) : (1) liste des fichiers par `git ls-files -z` : un nom accentué sortait entre guillemets avec échappements octaux (`core.quotePath`), le `sha256sum` aurait fait sortir le script ; (2) chemins encodés dans l'URL (espaces, accents) ; (3) paramètre anti-cache changé à chaque essai (`?v=<sha>-<essai>`), pour ne jamais relire une réponse mise en cache lors d'un essai précédent. Doc ajustée.
+- Essais relancés (Git Bash, site en ligne = `develop` 512156d) :
+  - `MAX_WAIT_SECONDS=0` → « Site à jour : 47 fichiers identiques… (essai 1) », code 0, ~15 s ;
+  - ligne ajoutée à `site/aide.html` + fichier `site/été 122.txt` (ajout `git add -N`), `MAX_WAIT_SECONDS=15 RETRY_SECONDS=5` → ÉCHEC, 2 écarts : `/aide (contenu différent)` et `/%C3%A9t%C3%A9%20122.txt (HTTP 404, attendu 200)`, marche à suivre affichée, code 1 ;
+  - `MAX_WAIT_SECONDS=20 RETRY_SECONDS=3` → 2 essais puis échec, code 1 ;
+  - `SITE_URL` injoignable → 47 écarts « HTTP 000 », code 1 ;
+  - modifications annulées (`git checkout`), copie de travail propre.
+- Écart mineur accepté : lancé hors d'un dépôt Git, le script sort avec le code 128 de `git` (et non 1) ; sans effet en CI.
+
+Docs : section « Site Kerozen » de `docs/deploiement.md` juste et en français simple (réglages, règle des 20 commits, marqueurs, que faire en cas d'échec) ; renvoi dans `docs/site.md` correct. Plan de test : `docs/tests.md` § 138.
 
 ## Ce que le porteur doit faire lui-même
 1. **Constater le réglage** : Cloudflare > Workers & Pages > **kerozen** > **Settings** > **Build** > **Build watch paths**. Noter ce qui est affiché dans « Include paths » (probablement vide).

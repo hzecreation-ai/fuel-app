@@ -22,17 +22,38 @@ CACHE_BUSTER="${CACHE_BUSTER:-${GITHUB_SHA:-$(date +%s)}}"
 SUMMARY="${GITHUB_STEP_SUMMARY:-/dev/null}"
 
 # Fichiers suivis par Git sous site/. _headers et _redirects sont lus par Cloudflare (en-têtes, redirections) et ne
-# sont pas servis : exclus. Leur effet n'est pas vérifié ici.
-mapfile -t files < <(git ls-files -- "$SITE_DIR" | grep -vE "^${SITE_DIR}/_(headers|redirects)\$")
+# sont pas servis : exclus. Leur effet n'est pas vérifié ici. Liste séparée par des octets nuls (-z) : noms avec
+# espaces ou accents transmis tels quels (sans les guillemets et échappements octaux de core.quotePath).
+files=()
+while IFS= read -r -d '' f; do
+  case "$f" in
+    "$SITE_DIR/_headers" | "$SITE_DIR/_redirects") ;;
+    *) files+=("$f") ;;
+  esac
+done < <(git ls-files -z -- "$SITE_DIR")
 if [ "${#files[@]}" -eq 0 ]; then
   echo "Aucun fichier suivi dans $SITE_DIR/ : rien à vérifier (lancer le script depuis la racine du dépôt)." >&2
   exit 1
 fi
 
+# Encode un chemin pour l'URL (octet par octet, UTF-8) : seuls A-Z a-z 0-9 - . _ ~ et / restent tels quels.
+urlencode_path() {
+  local LC_ALL=C s="$1" out="" c i
+  for (( i = 0; i < ${#s}; i++ )); do
+    c="${s:i:1}"
+    case "$c" in
+      [A-Za-z0-9._~/-]) out+="$c" ;;
+      *) out+="$(printf '%%%02X' "'$c")" ;;
+    esac
+  done
+  printf '%s' "$out"
+}
+
 # Adresse publique d'un fichier. Pages sert les pages sans « .html » (/aide.html répond 308 vers /aide) et
 # index.html sur « / ». 404.html est servi (statut 404) pour toute adresse inconnue.
 url_of() {
-  local p="${1#"$SITE_DIR"/}"
+  local p
+  p="$(urlencode_path "${1#"$SITE_DIR"/}")"
   case "$p" in
     index.html) echo "$SITE_URL/" ;;
     */index.html) echo "$SITE_URL/${p%index.html}" ;;
@@ -42,13 +63,13 @@ url_of() {
   esac
 }
 
-# Empreinte SHA-256 du contenu servi, ou « erreur:<statut HTTP> ». Le paramètre ?v= contourne les caches
-# intermédiaires (la clé de cache de Cloudflare inclut la requête) ; Pages sert le même fichier quelle que soit la
-# requête. Pas d'en-tête Accept-Encoding : contenu non compressé, comparable octet pour octet.
+# Empreinte SHA-256 du contenu servi, ou « erreur:<statut HTTP> ». Le paramètre ?v= (changé à chaque essai)
+# contourne les caches intermédiaires (la clé de cache de Cloudflare inclut la requête) ; Pages sert le même fichier
+# quelle que soit la requête. Pas d'en-tête Accept-Encoding : contenu non compressé, comparable octet pour octet.
 remote_hash() {
   local url="$1" expected_status="$2" tmp status
   tmp="$(mktemp)"
-  status="$(curl -sS -L --max-time 20 -o "$tmp" -w '%{http_code}' "$url?v=$CACHE_BUSTER" 2>/dev/null)" || status="000"
+  status="$(curl -sS -L --max-time 20 -o "$tmp" -w '%{http_code}' "$url?v=$CACHE_BUSTER-$attempt" 2>/dev/null)" || status="000"
   if [ "$status" = "$expected_status" ]; then
     sha256sum "$tmp" | cut -d' ' -f1
   else
