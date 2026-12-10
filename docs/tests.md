@@ -4942,9 +4942,45 @@ Passe unique revue de code + QA sur `git diff origin/develop..HEAD` (10 commits 
 | Q-085c-42 | Contre-épreuve : `CAPPED_AT_SOFT_CAP` jamais ajouté | mutation puis `git checkout` | rouge : 3 tests `MultisportSegmentConsistencyTest`, corpus triathlon ; annulée |
 | Q-085c-43 | Suite complète `--rerun-tasks` + release (JDK 21) | Gradle | **verte** : app 2 563 (201), data 218 (1), engine 711, network 153, 0 échec ; release + `checkReleaseApiKeyEntryAbsent` verts |
 
-## 138. Triathlon : saisie, résultat, enregistrement (085-d1) — réalisation
-(Numéro 138 : le § 137 est pris par le ticket 121 sur `develop`.)
-### 138.1 Plan et résultats (10/12/2026, développeur)
+## 137. Site Kerozen : natation (ticket 121) — revue + QA
+### 137.1 Cas de test (site statique, sans test automatique)
+| # | Cas | Méthode | Résultat (10/12/2026, `7daf6e7`) |
+|---|---|---|---|
+| 1 | Bloc natation = paragraphe NATATION de `store-fiche.md` | script Node, comparaison après normalisation des espaces insécables | identique (4 puces) |
+| 2 | Aucun chiffre de dose, aucun mot « triathlon » | `grep -i "triathl\|multisport" site/` ; relecture du bloc | 0 ; seul « 1 h 30 » |
+| 3 | Ni JS, ni cookie, ni ressource tierce | `grep` `<script`, `on*=`, `javascript:`, `@import`, `url(`, `https?://` | aucun ; liens sortants seulement |
+| 4 | Images à toutes les tailles du `srcset`, dimensions = `width`/`height` | `ffprobe` sur `capture-8-*`, `capture-natation-*` | 480 × 944, 720 × 1416, 960 × 1888 |
+| 5 | HTML : balises équilibrées, `id` uniques, ancres et `aria-labelledby` résolus, `alt` partout, fichiers référencés présents | script Node | OK (5 pages) |
+| 6 | Contrastes AA des éléments du bloc | calcul WCAG | ≥ 7,90:1 (texte), 12,04:1 (icône) |
+| 7 | `confidentialite.html` = partie 1 de la politique | diff mot à mot | identique |
+| 8 | Phrase de l’aide « aucun rappel pendant la nage » vraie dans l’appli | lecture de `LiveReminders`, `LiveSessionService`, `StartSession` | vraie |
+| 9 | Rendus 390 / 1280 px | lecture des PNG `rendus/121-*` | conformes |
+| 10 | Lisibilité à 200 % (360 px) | mesure du développeur (`scrollWidth` = 360) | accepté, non refait par la QA |
+
+### 137.2 Non vérifié / points ouverts
+- Rendu réel sur Cloudflare Pages (cache `?v=2`, en-têtes) : après fusion, avec l’accord du porteur.
+- Politique de confidentialité sans la natation (écart 1 du ticket) : ticket à ouvrir sur la source.
+
+## 138. Publication fiable du site Kerozen (ticket 122) — revue + QA
+### 138.1 Cas de test (`scripts/verify-site.sh`, workflow « Site publié »)
+| # | Cas | Méthode | Résultat (10/12/2026) |
+|---|---|---|---|
+| 1 | Site en ligne identique à `site/` | `MAX_WAIT_SECONDS=0 scripts/verify-site.sh` | vert, 47 fichiers, code 0 |
+| 2 | Fichier modifié localement, attente courte | ligne ajoutée à `site/aide.html`, `MAX_WAIT_SECONDS=15` | échec, écart listé, marche à suivre, code 1 |
+| 3 | Réessais | `MAX_WAIT_SECONDS=20 RETRY_SECONDS=3` | 2 essais puis échec, code 1 |
+| 4 | Nom avec espace et accent, absent en ligne | `site/été 122.txt` (`git add -N`) | URL encodée `%C3%A9t%C3%A9%20122.txt`, « HTTP 404, attendu 200 » |
+| 5 | Site injoignable (hors-ligne) | `SITE_URL` en `.invalid` | 47 écarts « HTTP 000 », code 1 |
+| 6 | `404.html` | servi sur une adresse inconnue, statut 404 attendu | couvert par le cas 1 |
+| 7 | Syntaxe | `bash -n` ; YAML (`yaml` 2 de Node) | OK |
+| 8 | Sécurité du workflow | lecture ; `git ls-remote` du SHA de `actions/checkout` | `contents: read`, aucun secret, SHA = tag v7.0.1, `persist-credentials: false` |
+
+### 138.2 Non vérifié
+- Vert sur un vrai push `develop` touchant `site/` (CA2, CA4) et « skipped » sur un push hors `site/` (CA3) : après fusion.
+- shellcheck et actionlint : absents du poste.
+
+## 139. Triathlon : saisie, résultat, enregistrement (085-d1) — réalisation
+(Numéro 139 : les § 137 et § 138 sont pris par les tickets 121 et 122 sur `develop`.)
+### 139.1 Plan et résultats (10/12/2026, développeur)
 | ID | Cas | Moyen | Résultat |
 |---|---|---|---|
 | Q-085d1-01 | Formats S/M/L/XXL/Libre, préremplissage 085-a, intensités du PO, remplacement avec confirmation, transitions 1 à 30, un seul segment ouvert, total, distance bornée et jamais envoyée au moteur, natation ≤ 6 h | `TriathlonFormTest` | OK |
@@ -4958,7 +4994,7 @@ Passe unique revue de code + QA sur `git diff origin/develop..HEAD` (10 commits 
 | Q-085d1-09 | Moteur et corpus inchangés : `cases.jsonl` `ef0fceb9…584a63a`, `multisport.jsonl` `65aed977…38165c` | `sha256sum`, `git diff` sur `engine/` vide | OK |
 | Q-085d1-10 | Suite complète + release | Gradle (JDK 21) | **verte** : app 2 636 (201 ignorés), data 222 (1 ignoré), engine 711, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` |
 
-### 138.2 Revue + QA (10/12/2026, qa) — verdict : vert
+### 139.2 Revue + QA (10/12/2026, qa) — verdict : vert
 Passe unique revue de code + QA sur `git diff develop...HEAD` (`74c5f1b`, `66fc902`).
 | ID | Cas | Moyen | Résultat |
 |---|---|---|---|

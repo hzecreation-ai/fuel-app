@@ -79,7 +79,7 @@ Tuile « Triathlon » et parcours complet (085-d4) ; ravito par segment (085-d2)
 
 ## Revue + QA (10/12/2026, qa) — verdict : **vert**
 
-Commits relus : `74c5f1b` (docs) et `66fc902` (implémentation), branche `feature/085-d-triathlon-saisie` (non poussée). Détail : `docs/tests.md` § 138.2.
+Commits relus : `74c5f1b` (docs) et `66fc902` (implémentation), branche `feature/085-d-triathlon-saisie` (non poussée). Détail : `docs/tests.md` § 139.2.
 
 **Suite complète (JDK 21, `--rerun-tasks`)** : `spotlessCheck`, `:app:lintDebug`, `:app:testDebugUnitTest` 2 636 (201 ignorés), `:data` 222 (1 ignoré), `:engine:test` 711 + `:engine:check`, `:network` 153, `:app:assembleDebug` : **0 échec**. `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` : vert.
 
