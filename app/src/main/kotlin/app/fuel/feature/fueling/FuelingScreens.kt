@@ -658,9 +658,9 @@ private fun warningTexts(state: FuelingUiState, resources: Resources): List<Stri
 private fun BottomAction(state: FuelingUiState, onSchedule: (() -> Unit)?, requestSave: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(FuelDimens.targetGap)) {
         SaveReminder(state)
-        // Ticket 085-d2 : pas d'« Horaires » pour un triathlon avant le 085-d3 (`SessionCapabilities.canSchedule`).
+        // Ticket 085-d3 : « Horaires » d'un triathlon dès qu'un segment a un plan enregistré (`canSchedule`).
         val scheduleAction = onSchedule.takeIf {
-            !state.hasUnsavedChanges && state.savedLines.isNotEmpty() && !state.saving &&
+            !state.hasUnsavedChanges && state.hasSavedPlan && !state.saving &&
                 state.session?.let(SessionCapabilities::canSchedule) == true
         }
         if (scheduleAction != null) {

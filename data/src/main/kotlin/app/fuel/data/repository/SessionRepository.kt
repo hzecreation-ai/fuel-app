@@ -5,6 +5,7 @@ import app.fuel.data.db.dao.SessionDao
 import app.fuel.data.db.entity.FeedbackEntity
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.db.entity.ScheduledIntakeEntity
+import app.fuel.data.db.entity.SegmentSchedule
 import app.fuel.data.db.entity.SessionDetails
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.db.entity.SessionItemEntity
@@ -156,6 +157,24 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
         intakes.map { it.itemIndex to it.intake },
         intervalMinutes,
         hydrationRhythmMinutes
+    )
+
+    /**
+     * Horaires d'un triathlon (ticket 085-d3) : comme [replaceSchedule], avec l'intervalle et le rythme de chaque segment
+     * ([segmentSchedules] : position du segment → réglages) écrits dans `session_segment`, dans la même transaction ;
+     * ceux de la séance restent `null`. Chaque prise porte son `segmentPosition`. `false` : séance absente, pas un
+     * triathlon, ou plus `DRAFT`/`PLANNED` (BUG-052), rien n'est écrit.
+     */
+    suspend fun replaceMultisportSchedule(
+        sessionId: Long,
+        items: List<PlannedItem>,
+        intakes: List<PlannedIntake>,
+        segmentSchedules: Map<Int, SegmentSchedule>
+    ): Boolean = dao.replaceMultisportSchedule(
+        sessionId,
+        items.toEntities(),
+        intakes.map { it.itemIndex to it.intake },
+        segmentSchedules
     )
 
     suspend fun update(session: SessionEntity) = dao.updateSession(session)

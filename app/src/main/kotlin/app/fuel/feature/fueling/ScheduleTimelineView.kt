@@ -1,5 +1,6 @@
 package app.fuel.feature.fueling
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,6 +30,9 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
@@ -48,6 +53,7 @@ import app.fuel.data.model.ProductIcon
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.engine.Sport
 import app.fuel.engine.composition.Nutrient
+import app.fuel.engine.multisport.MultisportLeg
 import app.fuel.engine.schedule.ContainerMilestone
 import app.fuel.engine.schedule.HydrationTrack
 import app.fuel.engine.schedule.IntakeSchedule
@@ -66,6 +72,7 @@ import app.fuel.ui.components.SegmentedBlock
 import app.fuel.ui.components.SegmentedGroup
 import app.fuel.ui.components.mainNutrient
 import app.fuel.ui.theme.FuelDimens
+import app.fuel.ui.theme.FuelPalette
 import app.fuel.ui.theme.FuelShapes
 import app.fuel.ui.theme.FuelTheme
 import app.fuel.ui.theme.LocalFuelPalette
@@ -174,7 +181,11 @@ internal fun ScheduleTimelineSection(
     onSelect: (Int) -> Unit,
     editable: Boolean,
     onMove: (ScheduledIntake) -> Unit,
-    onRemove: (ScheduledIntake) -> Unit
+    onRemove: (ScheduledIntake) -> Unit,
+    /** Ticket 085-d3 : segments d'un triathlon, en bandes sous l'axe ; vide pour une séance simple. */
+    segments: List<LegSpan> = emptyList(),
+    /** Segments « rien pendant » (bandes hachurées). */
+    nothingLegs: Set<MultisportLeg> = emptySet()
 ) {
     val palette = LocalFuelPalette.current
     val drinkPlanned = hydration != null && hydration.planned && !hydration.shortSession
@@ -229,7 +240,9 @@ internal fun ScheduleTimelineSection(
                             startAtMs = startAtMs,
                             drinkPlanned = drinkPlanned,
                             selected = selected,
-                            onSelect = onSelect
+                            onSelect = onSelect,
+                            segments = segments,
+                            nothingLegs = nothingLegs
                         )
                     }
                     Column(
@@ -291,12 +304,21 @@ private fun DrinkSummary(containers: List<ContainerMilestone>, hydration: Hydrat
 }
 
 /** Hauteurs de la frise qui suivent la police (heures sous l'axe), en dp. */
-private data class TrackMetrics(val labelLine: Dp, val shift: Dp, val hasDrink: Boolean) {
+private data class TrackMetrics(
+    val labelLine: Dp,
+    val shift: Dp,
+    val hasDrink: Boolean,
+    val hasBands: Boolean = false
+) {
     val baseline: Dp get() = LANE_STEP + POINT + BASELINE_GAP - shift
     val labelTop: Dp get() = baseline + LABEL_GAP
     val labelsBottom: Dp get() = labelTop + labelLine * 2
-    val drinkTop: Dp get() = labelsBottom + LABEL_GAP
-    val height: Dp get() = if (hasDrink) drinkTop + MARKER + FuelDimens.gridUnit else labelsBottom + FuelDimens.gridUnit
+
+    /** Bandes des segments d'un triathlon (ticket 085-d3), sous les heures. */
+    val bandTop: Dp get() = labelsBottom + LABEL_GAP
+    private val aboveDrink: Dp get() = if (hasBands) bandTop + BAND_HEIGHT else labelsBottom
+    val drinkTop: Dp get() = aboveDrink + LABEL_GAP
+    val height: Dp get() = if (hasDrink) drinkTop + MARKER + FuelDimens.gridUnit else aboveDrink + FuelDimens.gridUnit
 }
 
 /** Ligne du temps dessinée à la largeur de la frise : tiges, axe, graduations, heures, ligne de boisson, badges. */
@@ -311,15 +333,18 @@ private fun TimelineTrack(
     startAtMs: Long,
     drinkPlanned: Boolean,
     selected: Int,
-    onSelect: (Int) -> Unit
+    onSelect: (Int) -> Unit,
+    segments: List<LegSpan> = emptyList(),
+    nothingLegs: Set<MultisportLeg> = emptySet()
 ) {
     val palette = LocalFuelPalette.current
     val edge = TimelineGeometry().edgeDp
+    val bands = TriathlonScheduleModel.bands(segments, nothingLegs) { layout.xOf(it, edge) }
     // Rangée du haut réservée seulement si une prise y est décalée (sinon, pas de vide au-dessus des badges).
     // CHIP_ROOM : place du « +N » au-dessus des badges (la frise défilante coupe ce qui dépasse).
     val shift = (if (layout.points.any { it.lane == 1 }) 0.dp else LANE_STEP) - CHIP_ROOM
     val labelLine = with(LocalDensity.current) { MaterialTheme.typography.bodySmall.lineHeight.toDp() }
-    val metrics = TrackMetrics(labelLine, shift, containers.isNotEmpty())
+    val metrics = TrackMetrics(labelLine, shift, containers.isNotEmpty(), hasBands = bands.isNotEmpty())
     Box(
         Modifier
             .width(layout.widthDp.dp)
@@ -353,6 +378,8 @@ private fun TimelineTrack(
                     strokeWidth = TICK_STROKE.toPx()
                 )
             }
+            // Ticket 085-d3 : bandes des segments ; « rien pendant » hachurées (décoratif, le mot de la section porte le sens).
+            drawBands(bands, metrics.bandTop.toPx(), palette)
             // Ligne de boisson : piste continue de 0:00 à la fin (boire en continu, ticket 028).
             if (containers.isNotEmpty()) {
                 val band = DRINK_BAND.toPx()
@@ -366,6 +393,22 @@ private fun TimelineTrack(
             }
         }
         layout.ticks.forEach { tick -> TickLabels(tick, startAtMs, metrics) }
+        // Nom court d'une bande seulement si elle fait au moins 40 dp (T1, T2 : la section dessous les nomme).
+        bands.filter { it.labeled }.forEach { band ->
+            Text(
+                stringResource(band.leg.bandLabelRes()),
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.onSurface,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier
+                    .offset(x = band.startXDp.dp, y = metrics.bandTop)
+                    .width((band.endXDp - band.startXDp).dp)
+                    .height(BAND_HEIGHT)
+                    .wrapContentHeight(Alignment.CenterVertically)
+            )
+        }
         layout.markers.forEach { marker ->
             val container = containers.getOrNull(marker.index) ?: return@forEach
             val markerText = words?.timelineMarker ?: return@forEach
@@ -728,3 +771,43 @@ private fun IntakeDetail(
         }
     }
 }
+
+/** Bandes des segments d'un triathlon (ticket 085-d3, maquette 085 § 4) : fond, hachures « rien pendant », filet. */
+private fun DrawScope.drawBands(bands: List<TimelineBand>, top: Float, palette: FuelPalette) {
+    val height = BAND_HEIGHT.toPx()
+    val stroke = HATCH_STROKE.toPx()
+    bands.forEach { band ->
+        val x = band.startXDp.dp.toPx()
+        val width = (band.endXDp - band.startXDp).dp.toPx()
+        drawRect(
+            if (band.nothingDuring) palette.surfaceContainerHighest else palette.surfaceContainer,
+            topLeft = Offset(x, top),
+            size = Size(width, height)
+        )
+        if (band.nothingDuring) {
+            val step = HATCH_STEP.toPx()
+            clipRect(x, top, x + width, top + height) {
+                var start = x - height
+                while (start < x + width) {
+                    drawLine(palette.outlineVariant, Offset(start, top + height), Offset(start + height, top), stroke)
+                    start += step
+                }
+            }
+        }
+        drawRect(palette.outlineVariant, Offset(x, top), Size(width, height), style = Stroke(width = stroke))
+    }
+}
+
+/** Nom court d'un segment sur sa bande : « Nat. », « T1 », « Vélo », « T2 », « Course ». */
+@StringRes
+internal fun MultisportLeg.bandLabelRes(): Int = when (this) {
+    MultisportLeg.SWIM -> R.string.schedule_tri_band_swim
+    MultisportLeg.T1 -> R.string.schedule_tri_band_t1
+    MultisportLeg.BIKE -> R.string.schedule_tri_band_bike
+    MultisportLeg.T2 -> R.string.schedule_tri_band_t2
+    MultisportLeg.RUN -> R.string.schedule_tri_band_run
+}
+
+private val BAND_HEIGHT = FuelDimens.icon
+private val HATCH_STEP = 6.dp
+private val HATCH_STROKE = 1.dp

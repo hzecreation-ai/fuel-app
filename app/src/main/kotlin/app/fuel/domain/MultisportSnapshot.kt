@@ -175,7 +175,7 @@ fun List<SessionSegmentEntity>.distancesByLeg(): Map<MultisportLeg, Double?> =
 /**
  * Ce qu'une séance enregistrée permet (revue de l'architecte du 085-d § 7) : **un seul** prédicat par action, lu par
  * l'accueil, l'écran Horaires, la liste et la séance en cours. Un triathlon (`MULTISPORT`) se prépare et se consulte
- * seulement ; le 085-e n'aura qu'à changer [canStart], le 085-d3 [canSchedule].
+ * seulement ; le 085-e n'aura qu'à changer [canStart] ([canSchedule] : ticket 085-d3).
  */
 object SessionCapabilities {
     /** « Démarrer » (accueil, Horaires, liste) et entrée de la séance en cours : séance simple seulement (jusqu'au 085-e). */
@@ -195,8 +195,14 @@ object SessionCapabilities {
             session.targetCarbsTotalG > CARBS_EPSILON && session.storedMultisportRequestOrNull() != null
     }
 
-    /** « Horaires » : séance simple seulement jusqu'au 085-d3 (Horaires à segments). */
-    fun canSchedule(session: SessionEntity): Boolean = session.format == SessionFormat.SINGLE
+    /**
+     * « Horaires » : séance simple ; triathlon (ticket 085-d3, Horaires à segments) dès que son ravito peut se composer
+     * ([canComposeFueling] : des glucides à prendre et une saisie lisible, dont l'écran recalcule les réglages).
+     */
+    fun canSchedule(session: SessionEntity): Boolean = when (session.format) {
+        SessionFormat.SINGLE -> true
+        SessionFormat.MULTISPORT -> canComposeFueling(session)
+    }
 
     /**
      * Écrans qui lisent la séance comme une séance simple (`storedRequest()`, `scheduleFor(session.sport)`,

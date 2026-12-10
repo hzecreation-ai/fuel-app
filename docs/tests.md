@@ -5066,3 +5066,19 @@ Suite complète (JDK 21) verte : app 2 658 (201 ignorés), data 222 (1 ignoré),
 | Contre-épreuve : avertissement de perte laissé sur la course | 3 tests moteur + `GoldenMultisportCorpusV11Test` rouges ; annulée |
 | `TriathlonScreensTest` (+ 1) : texte du triathlon (`engine_warning_expected_loss_above_target_triathlon`, texte exact du PO) affiché une fois, jamais celui de la séance simple ; la séance simple garde le sien | OK |
 | Suite complète JDK 21 `--rerun-tasks` | app 2 659 (201 ignorés), data 222 (1), engine 724, network 153, 0 échec ; spotless, lint, debug, release + `checkReleaseApiKeyEntryAbsent` verts |
+
+## 142. Triathlon : écran Horaires à segments (085-d3) — réalisation
+(Numéro 142 : prochain § libre sur `develop` à `a04fe07`.)
+
+### 142.1 Plan et résultats (10/12/2026, développeur)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-085d3-01 | Migration 10 → 11 automatique sur `10.json` (inchangé) : triathlon à 5 segments et séance simple gardés, colonnes `intakeIntervalMin` / `hydrationRhythmMin` nulles puis écrites par segment ; 1 → 11 | `SegmentScheduleMigrationTest` (MigrationTestHelper) | OK |
+| Q-085d3-02 | `replaceMultisportSchedule` : prises et produits avec `segmentPosition`, réglages par segment, réglages de la séance nuls ; séance en cours refusée (BUG-052) ; séance simple refusée ; recalcul de la saisie garde les réglages des segments | `MultisportScheduleTest`, `WaterBackupTest` (schéma 11) | OK |
+| Q-085d3-03 | Segments bout à bout ; bornes du vélo lues dans `result.bike.schedule` (15 min, jusqu'à la fin du vélo) et **différentes** de `scheduleFor(CYCLING)` ; course 10 / 15 ; prises décalées du début du segment, `itemIndex` du produit du segment ; frise de la séance renumérotée, clés distinctes par segment ; bandes étiquetées ≥ 40 dp ; relecture par segment | `TriathlonScheduleModelTest` | OK |
+| Q-085d3-04 | ViewModel (Room en mémoire) : 5 sections, réglages du segment (vélo 15 ≠ 10 de `scheduleFor(CYCLING)`), prises dans les bornes, intervalle par défaut `intervalFor(sport, préférence)`, somme du titre, « Recalculer » d'un segment seul, déplacement / ajout hors bornes refusés, enregistrement unique (offsets globaux, `segmentPosition`, réglages par segment, séance nulle) et réouverture identique, séance commencée en lecture seule, mort du processus | `TriathlonScheduleViewModelTest` | OK |
+| Q-085d3-05 | Écran (Robolectric) : titres exacts, heures d'horloge, textes de bornes du PO, « Boisson · bidon » / « Boisson · flasque » seulement, ni « Démarrer » ni « Carte accompagnateur » (même après enregistrement), ajout hors segment refusé sous le champ (≥ 48 dp), vue Liste à 150 % | `TriathlonScheduleScreenTest` | OK |
+| Q-085d3-06 | Accès : `canSchedule` vrai pour un triathlon avec glucides, faux si illisible ou sans glucides ; accueil étape « horaires » sans « Démarrer » ; écran Horaires ouvert ; « Horaires des prises » dans le ravito une fois le plan enregistré | `MultisportElsewhereTest`, `TriathlonFuelingScreenTest` (tests du 085-d2 mis à jour) | OK |
+| Q-085d3-07 | Séance simple inchangée | tests existants d'Horaires, d'accueil et de ravito | OK |
+| Q-085d3-08 | Moteur et corpus inchangés | `git diff -- engine/` vide | OK |
+| Q-085d3-09 | Suite complète JDK 21 + release | Gradle | **verte** : app 2 706 (201 ignorés), data 229 (1 ignoré), engine 724, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` |
