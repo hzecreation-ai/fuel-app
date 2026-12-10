@@ -1,6 +1,6 @@
 # Ticket 085-d3 — Triathlon : écran Horaires à segments
 
-- **Statut** : En revue
+- **Statut** : Revue + QA verte (10/12/2026), prêt pour la PR ; triathlon toujours invisible (085-d4)
 - **Taille** : M
 - **Dépendances** : 085-d2 (les horaires dépendent des produits)
 - **Parent** : 085-d (découpage de l'architecte, `docs/revues/2026-12-10-085d-architecte.md` § 6 et § 8)
@@ -46,3 +46,35 @@ Branche `feature/085-d3-triathlon-horaires` (partie de `develop` à `a04fe07`). 
 3. Bornes appliquées à toute prise du segment (pas seulement aux glucides).
 4. Accueil : un triathlon prêt reste sur l'étape « horaires » (pas de « Démarrer » inactif) ; « horaires périmés » jamais signalé pour un triathlon.
 5. Textes dérivés à relire par le PO : « Rien à prendre : bois selon ta soif. », `schedule_tri_no_plan`, `schedule_tri_out_of_segment`, étiquettes de bande (« Nat. », « T1 »…).
+
+## Revue + QA (10/12/2026)
+**Verdict : vert**, prêt pour la PR.
+
+### Revue de code
+- Réglages d'un triathlon lus dans `MultisportResult.<segment>.schedule` après recalcul depuis `inputsJson` + `paramsJson` (`ScheduleViewModel.loadTriathlon`) ; `scheduleFor(session.sport)` n'est plus lu que dans la branche séance simple. Intervalle par défaut `intervalFor(sport du segment, préférence)`.
+- Prises décalées du début du segment (`TriathlonScheduleModel.toPlanned` : `plannedOffsetSec + début du segment`), `segmentPosition` sur chaque prise et chaque produit ; bornes = début + `noCarbFirstMinutes` .. fin − `noCarbLastMinutes` du segment.
+- Base 11 : `AutoMigration(10, 11)`, deux colonnes `INTEGER NULL`, `11.json` exporté, `10.json` intact (`git diff a04fe07 -- …/10.json` vide) ; tests `MigrationTestHelper` 10 → 11 et 1 → 11.
+- `SessionDao.replaceMultisportSchedule` en `@Transaction` : refus si absente, pas `MULTISPORT` ou plus `DRAFT`/`PLANNED` (BUG-052) ; réglages de la séance remis à `null`. `updateMultisportCalculation` garde les réglages d'un segment de même position et même sport.
+- Séance simple : chemin inchangé (tests existants verts). Triathlon toujours invisible : aucune entrée nouvelle (accès seulement depuis un triathlon déjà enregistré). `engine/` non touché.
+- Cibles : boutons `FuelButton` / `heightIn(min = FuelDimens.minTouchTarget)`, libellés `contentDescription` sur Recalculer, Ajouter, Déplacer, Supprimer ; icônes décoratives à `null` avec texte voisin.
+- Tests existants modifiés (085-d2 « pas d'Horaires », schéma 10 → 11) : inversions attendues par le ticket, non affaiblis (cas illisible et sans glucides ajoutés).
+
+### Points à trancher (chef de projet)
+1, 2, 3 et 4 validés tels quels ; 5 : textes du développeur gardés, **relecture PO à faire** (« Rien à prendre : bois selon ta soif. », `schedule_tri_no_plan`, `schedule_tri_out_of_segment`, étiquettes de bande).
+
+### QA
+| Vérification | Résultat |
+|---|---|
+| Suite complète JDK 21 `--rerun-tasks` : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug` | vert : app 2 706 (201 ignorés), data 229 (1), engine 724, network 153, 0 échec |
+| `INTERVALS_CLIENT_ID=fake-xxx :app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` | vert |
+| CA 1 à 11 et textes du PO | couverts par `TriathlonScheduleModelTest`, `TriathlonScheduleViewModelTest`, `TriathlonScheduleScreenTest`, `SegmentScheduleMigrationTest`, `MultisportScheduleTest`, `MultisportElsewhereTest`, `TriathlonFuelingScreenTest` (tests.md § 142) |
+
+Contre-épreuves (mutations temporaires, annulées, tests ciblés de nouveau verts) :
+
+| Mutation | Échec constaté |
+|---|---|
+| Vélo / course lus dans `parameters.scheduleFor(sport)` au lieu de `segmentResult.schedule` | `TriathlonScheduleViewModelTest` « each segment reads its own engine settings… », « moving or adding outside the segment bounds… », `TriathlonScheduleScreenTest` « five sections… » |
+| Décalage du début du segment retiré dans `toPlanned` | `TriathlonScheduleModelTest` « intakes are shifted from the segment start… », `TriathlonScheduleViewModelTest` « save writes intakes… » |
+| Garde de statut retirée dans `replaceMultisportSchedule` | `MultisportScheduleTest` « a started triathlon keeps its intakes and settings (BUG-052) » |
+
+Non vérifié : rien sur appareil (fonction invisible avant le 085-d4). Aucun bug ouvert.

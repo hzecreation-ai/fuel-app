@@ -5082,3 +5082,6 @@ Suite complète (JDK 21) verte : app 2 658 (201 ignorés), data 222 (1 ignoré),
 | Q-085d3-07 | Séance simple inchangée | tests existants d'Horaires, d'accueil et de ravito | OK |
 | Q-085d3-08 | Moteur et corpus inchangés | `git diff -- engine/` vide | OK |
 | Q-085d3-09 | Suite complète JDK 21 + release | Gradle | **verte** : app 2 706 (201 ignorés), data 229 (1 ignoré), engine 724, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` |
+
+### 142.2 Revue + QA (10/12/2026)
+Suite complète JDK 21 `--rerun-tasks` + release verte (mêmes compteurs que Q-085d3-09). Contre-épreuves rouges puis annulées : réglages lus dans `scheduleFor(sport)` (3 tests rouges), décalage du début du segment retiré (2 rouges), garde BUG-052 de `replaceMultisportSchedule` retirée (1 rouge). Détail dans la fiche 085-d3.
