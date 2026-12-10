@@ -1,5 +1,6 @@
 package app.fuel.feature.home
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,6 +54,7 @@ import app.fuel.ui.components.SegmentedBlock
 import app.fuel.ui.components.SegmentedGroup
 import app.fuel.ui.components.StatusPill
 import app.fuel.ui.components.StatusPillState
+import app.fuel.ui.displayName
 import app.fuel.ui.iconRes
 import app.fuel.ui.labelRes
 import app.fuel.ui.sportLabel
@@ -86,12 +88,15 @@ internal data class HeroActions(
 )
 
 /** Étape de préparation d'une séance prévue, qui choisit la paire d'actions (logique du ticket 047 inchangée). */
-internal enum class HeroStep { COMPOSE, SCHEDULE, READY, NOTHING_DURING }
+internal enum class HeroStep { COMPOSE, SCHEDULE, READY, NOTHING_DURING, CONSULT }
 
 /** Étape suivante d'une séance prévue : ravito, puis horaires, puis prête. Pur, testé en JVM. */
 internal fun PlannedSession.heroStep(): HeroStep = when {
     // Ticket 084-g (CA1, CA9) : séance sans prise pendant, ni ravito ni horaires : « Voir les conseils ».
     nothingDuring -> HeroStep.NOTHING_DURING
+
+    // Ticket 085-d1 : un triathlon se consulte (« Voir les conseils ») et se modifie, rien d'autre.
+    consultOnly -> HeroStep.CONSULT
 
     PlannedSessionSteps.plan(this) == StepState.PENDING -> HeroStep.COMPOSE
 
@@ -149,7 +154,7 @@ private fun AppHero(
     val session = item.session
     val id = session.id
     val summary = plannedSummary(session)
-    val name = session.originName?.takeIf { it.isNotBlank() } ?: stringResource(session.sport.labelRes())
+    val name = session.displayName()
     val subtitle = subtitle(session.sportLabel(), timing)
     SegmentedGroup(modifier.fillMaxWidth()) {
         SegmentedBlock(SegmentPosition.First, hero = true) {
@@ -157,7 +162,13 @@ private fun AppHero(
                 verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
                 modifier = Modifier.padding(FuelDimens.blockPadding)
             ) {
-                HeroHeader(session.sport, name, subtitle, fromIntervals = session.origin == SessionOrigin.INTERVALS) {
+                HeroHeader(
+                    session.sport,
+                    name,
+                    subtitle,
+                    fromIntervals = session.origin == SessionOrigin.INTERVALS,
+                    icon = session.iconRes()
+                ) {
                     // Ticket 064 : « Caler les horaires » aussi au menu d'une séance prête (recaler sans passer par
                     // le plan), comme sur une ligne de la liste.
                     HeroMenu(
@@ -177,7 +188,7 @@ private fun AppHero(
                 if (item.nothingDuring) {
                     StatusPill(StatusPillState.Neutral, stringResource(R.string.home_nothing_during))
                     TimedAdviceRows(HomeAdviceModel.timed(item.advice, session.plannedStartAt))
-                } else {
+                } else if (!item.consultOnly) {
                     NeedsRow(session)
                     StepPills(item)
                 }
@@ -196,7 +207,7 @@ private fun StepActions(item: PlannedSession, summary: String, actions: HeroActi
     val seePlan = stringResource(R.string.home_hero_see_plan)
     when (item.heroStep()) {
         // Ticket 084-g (CA1, CA9) : « Voir les conseils » + « Modifier » ; ni ravito, ni horaires, ni « Démarrer ».
-        HeroStep.NOTHING_DURING -> {
+        HeroStep.NOTHING_DURING, HeroStep.CONSULT -> {
             val advice = stringResource(R.string.home_hero_see_advice)
             ActionPair(
                 primaryText = advice,
@@ -362,7 +373,7 @@ private fun IntervalsHero(item: UpcomingItem, timing: HeroTiming?, actions: Hero
 /** Séance en cours ou en pause : bandeau ambre, durée écoulée hors pauses, « Reprendre » (CA5). */
 @Composable
 private fun LiveBanner(session: SessionEntity, headline: Headline, actions: HeroActions, modifier: Modifier) {
-    val name = session.originName?.takeIf { it.isNotBlank() } ?: stringResource(session.sport.labelRes())
+    val name = session.displayName()
     val elapsed = HomeHeadlineModel.clock((headline as? Headline.Live)?.elapsedMin ?: 0L)
     val paused = session.status == SessionStatus.PAUSED
     SegmentedGroup(modifier.fillMaxWidth()) {
@@ -393,6 +404,7 @@ private fun HeroHeader(
     name: String,
     subtitle: String,
     fromIntervals: Boolean = false,
+    @DrawableRes icon: Int = sport.iconRes(),
     trailing: (@Composable () -> Unit)?
 ) {
     val palette = LocalFuelPalette.current
@@ -405,7 +417,7 @@ private fun HeroHeader(
                 .background(palette.primaryContainer)
         ) {
             Icon(
-                painterResource(sport.iconRes()),
+                painterResource(icon),
                 // Décoratif : le sport est écrit dans le sous-titre.
                 contentDescription = null,
                 tint = palette.onContainerAccent,

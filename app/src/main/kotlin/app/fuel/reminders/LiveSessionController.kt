@@ -10,6 +10,7 @@ import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.ProfileRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.domain.SessionCapabilities
 import app.fuel.runSuspendCatching
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -151,7 +152,10 @@ class LiveSessionController(
             return if (active.id == sessionId) StartResult.Started else StartResult.OtherActive(active.id)
         }
         val session = sessions.get(sessionId)
-        if (session == null || session.status != SessionStatus.PLANNED) return StartResult.NotStartable
+        // Ticket 085-d1 (architecte § 7) : garde à l'entrée de la séance en cours ; un triathlon ne démarre pas (085-e).
+        if (session == null || session.status != SessionStatus.PLANNED || !SessionCapabilities.canStart(session)) {
+            return StartResult.NotStartable
+        }
         // I1 : intervalle, rythme d'hydratation et option « gorgées » figés dans la séance au démarrage.
         val profile = runSuspendCatching { profiles.current() }.getOrDefault(UserProfile())
         val started = LiveReminders.frozen(session, profile).copy(

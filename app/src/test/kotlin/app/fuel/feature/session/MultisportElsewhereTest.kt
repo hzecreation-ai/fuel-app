@@ -1,0 +1,238 @@
+package app.fuel.feature.session
+
+import android.app.Application
+import androidx.lifecycle.SavedStateHandle
+import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.createInMemory
+import app.fuel.data.db.entity.SessionEntity
+import app.fuel.data.model.IntakeStatus
+import app.fuel.data.model.UserProfile
+import app.fuel.data.model.WeatherSource
+import app.fuel.data.repository.PlanTemplateRepository
+import app.fuel.data.repository.ProductRepository
+import app.fuel.data.repository.SessionRepository
+import app.fuel.domain.MultisportCalculator
+import app.fuel.domain.MultisportOutcome
+import app.fuel.domain.ReplanResult
+import app.fuel.domain.SessionCapabilities
+import app.fuel.domain.SessionForm
+import app.fuel.domain.SessionReplanner
+import app.fuel.domain.TriathlonForm
+import app.fuel.domain.TriathlonPreset
+import app.fuel.domain.toSegments
+import app.fuel.domain.toSessionEntity
+import app.fuel.engine.Sport
+import app.fuel.feature.fueling.FuelingViewModel
+import app.fuel.feature.fueling.ScheduleViewModel
+import app.fuel.feature.fueling.SessionTargets
+import app.fuel.feature.home.HeroStep
+import app.fuel.feature.home.PlannedSession
+import app.fuel.feature.home.PlannedSessionStart
+import app.fuel.feature.home.PlannedSessionSteps
+import app.fuel.feature.home.heroStep
+import app.fuel.feature.live.CompanionCardViewModel
+import app.fuel.feature.live.LiveSessionViewModel
+import app.fuel.reminders.LiveEffects
+import app.fuel.reminders.LiveReminder
+import app.fuel.reminders.LiveSessionActions
+import app.fuel.reminders.LiveSessionController
+import app.fuel.reminders.LiveSessionDevice
+import app.fuel.reminders.LiveSnapshot
+import app.fuel.reminders.StartResult
+import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.awaitCondition
+import app.fuel.testing.inMemoryProfileRepository
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+
+/**
+ * Ticket 085-d1 (architecte § 7, risque 2) : un triathlon enregistré (`MULTISPORT`) ouvert par les écrans qui lisent une
+ * séance comme simple (ravito, horaires, séance en cours, carte accompagnateur, replanification) est refusé proprement
+ * (« introuvable »), jamais affiché comme un vélo ; il ne démarre pas ; l'accueil ne propose que « Voir les conseils ».
+ */
+@RunWith(RobolectricTestRunner::class)
+class MultisportElsewhereTest {
+    @get:Rule
+    val mainDispatcher = MainDispatcherRule()
+
+    private val viewModels = ViewModelTracker()
+    private val context: Application = RuntimeEnvironment.getApplication()
+    private val zone = ZoneId.of("Europe/Paris")
+    private val now = Instant.parse("2026-11-25T08:07:00Z")
+    private val clock = Clock.fixed(now, zone)
+    private val start = now.plusSeconds(26 * 3600).toEpochMilli()
+    private lateinit var db: FuelDatabase
+    private lateinit var sessions: SessionRepository
+    private var triathlonId = 0L
+
+    @Before
+    fun setUp() {
+        db = FuelDatabase.createInMemory(context)
+        sessions = SessionRepository(db.sessionDao())
+        val host = SessionForm(sport = Sport.CYCLING, startTimeText = "08:00")
+        val request = TriathlonForm().withFormat(
+            TriathlonPreset.STANDARD,
+            hasFtp = false
+        ).toRequest(host, UserProfile())!!
+        val calculation = (MultisportCalculator().calculate(request) as MultisportOutcome.Success).calculation
+        triathlonId = runBlocking {
+            sessions.createMultisport(
+                calculation.toSessionEntity(start, WeatherSource.NONE),
+                calculation.toSegments(emptyMap())
+            )
+        }
+    }
+
+    @After
+    fun tearDown() {
+        viewModels.stopAll()
+        db.close()
+    }
+
+    private fun triathlon(): SessionEntity = runBlocking { sessions.get(triathlonId)!! }
+
+    @Test
+    fun `capabilities - a triathlon is only consulted`() {
+        val session = triathlon()
+        assertFalse(SessionCapabilities.canStart(session))
+        assertFalse(SessionCapabilities.canComposeFueling(session))
+        assertFalse(SessionCapabilities.canSchedule(session))
+        assertFalse(SessionCapabilities.canShowCompanionCard(session))
+        assertFalse(SessionCapabilities.readsAsSingle(session))
+    }
+
+    @Test
+    fun `SessionTargets of refuses a triathlon`() {
+        assertThrows(IllegalArgumentException::class.java) { SessionTargets.of(triathlon()) }
+    }
+
+    @Test
+    fun `fueling screen refuses a triathlon`() {
+        val vm = viewModels.track(
+            FuelingViewModel(
+                triathlonId,
+                sessions,
+                ProductRepository(db.productDao()),
+                PlanTemplateRepository(db.planTemplateDao()),
+                SavedStateHandle()
+            )
+        )
+        awaitCondition { vm.state.value.notFound }
+    }
+
+    @Test
+    fun `schedule screen refuses a triathlon`() {
+        val vm = viewModels.track(
+            ScheduleViewModel(triathlonId, sessions, inMemoryProfileRepository(), SavedStateHandle())
+        )
+        awaitCondition { vm.state.value.notFound }
+    }
+
+    @Test
+    fun `live screen refuses a triathlon`() {
+        val vm = viewModels.track(
+            LiveSessionViewModel(
+                triathlonId,
+                sessions,
+                inMemoryProfileRepository(),
+                NoActions,
+                CoroutineExceptionHandler {
+                        _,
+                        _
+                    ->
+                }
+            )
+        )
+        viewModels.launchInBackground { vm.state.collect {} }
+        awaitCondition { vm.state.value.notFound }
+    }
+
+    @Test
+    fun `companion card refuses a triathlon`() {
+        val vm = viewModels.track(CompanionCardViewModel(triathlonId, sessions))
+        viewModels.launchInBackground { vm.state.collect {} }
+        awaitCondition { vm.state.value.loaded }
+        assertNull(vm.state.value.details)
+    }
+
+    @Test
+    fun `replanning refuses a triathlon`() {
+        val result = runBlocking {
+            SessionReplanner(sessions, clock = clock).replan(triathlonId, start + 3_600_000L, UserProfile())
+        }
+        assertEquals(ReplanResult.NotFound, result)
+    }
+
+    @Test
+    fun `the live session controller never starts a triathlon`() {
+        val controller = LiveSessionController(
+            context,
+            sessions,
+            inMemoryProfileRepository(),
+            clock = { now.toEpochMilli() },
+            elapsedClock = { 5_000_000L },
+            device = MemoryDevice(),
+            effects = NoEffects()
+        )
+        assertEquals(StartResult.NotStartable, runBlocking { controller.start(triathlonId) })
+        assertNull(runBlocking { sessions.get(triathlonId)!! }.startedAt)
+    }
+
+    @Test
+    fun `home offers neither start, nor fueling, nor schedule, only the advice`() {
+        val item = PlannedSession(triathlon(), hasPlan = true, hasSchedule = true, intakeCount = 3)
+        assertTrue(item.consultOnly)
+        assertEquals(HeroStep.CONSULT, item.heroStep())
+        assertFalse(PlannedSessionStart.canStart(item, LocalDate.of(2026, 11, 25), zone))
+        assertFalse(PlannedSessionSteps.scheduleEnabled(item))
+    }
+
+    private object NoActions : LiveSessionActions {
+        override suspend fun pause() = Unit
+
+        override suspend fun resume() = Unit
+
+        override suspend fun stop(): Long? = null
+
+        override suspend fun cancel(): Long? = null
+
+        override suspend fun decide(sessionId: Long, intakeId: Long, status: IntakeStatus): IntakeStatus? = null
+
+        override suspend fun undo(sessionId: Long, intakeId: Long, previous: IntakeStatus) = Unit
+    }
+
+    private class NoEffects : LiveEffects {
+        override fun showReminder(sessionId: Long, reminder: LiveReminder) = Unit
+
+        override fun cancelReminder(key: String) = Unit
+
+        override fun cancelReminders() = Unit
+
+        override fun syncService(snapshot: LiveSnapshot?) = Unit
+    }
+
+    private class MemoryDevice : LiveSessionDevice(RuntimeEnvironment.getApplication()) {
+        override fun owns(sessionId: Long) = true
+
+        override fun mark(sessionId: Long) = Unit
+
+        override fun clear() = Unit
+    }
+}

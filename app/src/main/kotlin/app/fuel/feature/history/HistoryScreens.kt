@@ -85,6 +85,7 @@ import app.fuel.ui.components.SubScreen
 import app.fuel.ui.components.iconRes
 import app.fuel.ui.components.labelRes
 import app.fuel.ui.components.stateColor
+import app.fuel.ui.displayName
 import app.fuel.ui.iconRes
 import app.fuel.ui.labelRes
 import app.fuel.ui.sportLabel
@@ -129,8 +130,7 @@ internal fun durationText(resources: Resources, minutes: Double): String =
 
 /** Titre d'une séance : nom de la séance Intervals.icu, sinon le sport. */
 @Composable
-internal fun recordTitle(record: SessionRecord): String =
-    record.session.originName?.takeIf { it.isNotBlank() } ?: stringResource(record.session.sport.labelRes())
+internal fun recordTitle(record: SessionRecord): String = record.session.displayName()
 
 /** Actions de la liste de l'historique. */
 data class HistoryActions(
@@ -290,7 +290,7 @@ private fun HistoryRow(record: SessionRecord, position: SegmentPosition, onOpen:
                         horizontalArrangement = Arrangement.spacedBy(FuelDimens.gridUnit)
                     ) {
                         Icon(
-                            painterResource(session.sport.iconRes()),
+                            painterResource(session.iconRes()),
                             contentDescription = null,
                             tint = palette.onSurfaceVariant,
                             modifier = Modifier.size(FuelDimens.iconInPill)

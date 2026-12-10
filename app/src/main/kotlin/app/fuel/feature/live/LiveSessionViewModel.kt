@@ -9,6 +9,7 @@ import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.ProfileRepository
 import app.fuel.data.repository.SessionRepository
 import app.fuel.domain.CompanionPlanModel
+import app.fuel.domain.SessionCapabilities
 import app.fuel.reminders.LiveReminders
 import app.fuel.reminders.LiveSessionActions
 import kotlin.coroutines.CoroutineContext
@@ -57,7 +58,10 @@ class LiveSessionViewModel(
     val decision: StateFlow<LiveDecision?> = _decision.asStateFlow()
 
     private fun uiOf(details: SessionDetails?, profile: UserProfile): LiveSessionUi {
-        if (details == null) return LiveSessionUi(loading = false, notFound = true)
+        // Ticket 085-d1 : pas de séance en cours pour un triathlon avant le 085-e.
+        if (details == null || !SessionCapabilities.canStart(details.session)) {
+            return LiveSessionUi(loading = false, notFound = true)
+        }
         val products = details.items.mapNotNull { item ->
             runCatching { item.id to ProductSnapshot.fromJson(item.productSnapshotJson) }.getOrNull()
         }.toMap()

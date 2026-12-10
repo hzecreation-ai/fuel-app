@@ -1,6 +1,7 @@
 package app.fuel.feature.fueling
 
 import app.fuel.data.db.entity.SessionEntity
+import app.fuel.data.model.SessionFormat
 import app.fuel.domain.SavedSessionIntakes
 import app.fuel.domain.SessionCalculator
 import app.fuel.domain.SessionOutcome
@@ -65,6 +66,8 @@ data class SessionTargets(
          * Pur : ne lit que [session] (aucune base, aucun profil).
          */
         fun of(session: SessionEntity): SessionTargets {
+            // Ticket 085-d1 (architecte § 7) : cibles d'une séance simple ; un triathlon a ses cibles par segment (085-d2).
+            require(session.format == SessionFormat.SINGLE) { "séance simple attendue : ${session.format}" }
             val storedParameters = session.storedParametersOrNull()
             val parameters = session.storedParameters()
             val outcome = session.storedRequestOrNull()?.let { request ->

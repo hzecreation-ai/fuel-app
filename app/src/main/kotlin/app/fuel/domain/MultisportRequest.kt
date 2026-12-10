@@ -70,21 +70,37 @@ data class MultisportRequest(
 
 /**
  * Entrée du moteur multisport correspondant à la saisie (adaptateur sans règle, ADR 014 § 2) : chaque segment par
- * [SessionRequest.toInput], avec les [MultisportRequest.conditions] communes. Natation (ADR 014 § 3, décision du porteur
- * du 09/12/2026) : eau libre imposée, température de l'eau par défaut, sans combinaison, sans ravitaillement.
+ * [segmentRequest] puis [SessionRequest.toInput]. Natation (ADR 014 § 3, décision du porteur du 09/12/2026) : eau libre
+ * imposée, température de l'eau par défaut, sans combinaison, sans ravitaillement.
  */
 fun MultisportRequest.toInput(): MultisportInput = MultisportInput(
-    swim = swim.withCommon(conditions).copy(
+    swim = segmentRequest(MultisportLeg.SWIM).toInput(),
+    t1Minutes = t1Minutes,
+    bike = segmentRequest(MultisportLeg.BIKE).toInput(),
+    t2Minutes = t2Minutes,
+    run = segmentRequest(MultisportLeg.RUN).toInput()
+)
+
+/**
+ * Entrée d'un segment sportif telle que le moteur la reçoit (revue de l'architecte du 085-d § 2) : la [SessionRequest]
+ * du segment avec les [MultisportRequest.conditions] communes recopiées (air, poids, sudation, intestin entraîné) et,
+ * pour la natation, l'eau libre imposée sans ravitaillement. Recopie sans règle ; sert à [toInput] et au résultat (une
+ * `SessionCalculation` par segment). Transition : `IllegalArgumentException`.
+ */
+fun MultisportRequest.segmentRequest(leg: MultisportLeg): SessionRequest = when (leg) {
+    MultisportLeg.SWIM -> swim.withCommon(conditions).copy(
         waterVenue = WaterVenue.OPEN_WATER,
         waterTemperatureCelsius = null,
         wetsuit = false,
         feedSupport = false
-    ).toInput(),
-    t1Minutes = t1Minutes,
-    bike = bike.withCommon(conditions).toInput(),
-    t2Minutes = t2Minutes,
-    run = run.withCommon(conditions).toInput()
-)
+    )
+
+    MultisportLeg.BIKE -> bike.withCommon(conditions)
+
+    MultisportLeg.RUN -> run.withCommon(conditions)
+
+    MultisportLeg.T1, MultisportLeg.T2 -> throw IllegalArgumentException("transition sans entrée de segment : $leg")
+}
 
 private fun SessionRequest.withCommon(c: MultisportConditions): SessionRequest = copy(
     temperatureCelsius = c.temperatureCelsius,

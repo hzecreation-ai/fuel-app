@@ -4941,3 +4941,19 @@ Passe unique revue de code + QA sur `git diff origin/develop..HEAD` (10 commits 
 | Q-085c-41 | `MULTISPORT_INCONSISTENT` déclaré inatteignable sans affaiblir | lecture de `GoldenCorpusChecks.uncovered` | OK : un code déclaré impossible mais présent fait toujours échouer |
 | Q-085c-42 | Contre-épreuve : `CAPPED_AT_SOFT_CAP` jamais ajouté | mutation puis `git checkout` | rouge : 3 tests `MultisportSegmentConsistencyTest`, corpus triathlon ; annulée |
 | Q-085c-43 | Suite complète `--rerun-tasks` + release (JDK 21) | Gradle | **verte** : app 2 563 (201), data 218 (1), engine 711, network 153, 0 échec ; release + `checkReleaseApiKeyEntryAbsent` verts |
+
+## 138. Triathlon : saisie, résultat, enregistrement (085-d1) — réalisation
+(Numéro 138 : le § 137 est pris par le ticket 121 sur `develop`.)
+### 138.1 Plan et résultats (10/12/2026, développeur)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-085d1-01 | Formats S/M/L/XXL/Libre, préremplissage 085-a, intensités du PO, remplacement avec confirmation, transitions 1 à 30, un seul segment ouvert, total, distance bornée et jamais envoyée au moteur, natation ≤ 6 h | `TriathlonFormTest` | OK |
+| Q-085d1-02 | Erreurs situées : équivalence sur les 11 cas `tri-invalid` du corpus v10 et des saisies fabriquées ; erreur commune une seule fois | `TriathlonErrorsTest` | OK |
+| Q-085d1-03 | Résultat : affichage par segment, rattrapage, format court, plafond de la course (`TRI_RUN`, `TRI_RUN_TRAINED`, jamais `METHOD`), ≤ 75 min, surplus > 10 g, `TOTAL_CAP` (paramètres abaissés), collation « au plus tard 15 min », pas de `CAPPED_AT_SOFT_CAP` ni « séance courte » en bloc | `TriathlonResultModelTest` | OK |
+| Q-085d1-04 | ViewModel : calcul, enregistrement `MULTISPORT` + 5 segments, réouverture recalculée, modification transactionnelle avec confirmation, lecture seule si démarré, jamais triathlon ↔ simple, mort du processus, focus sur l'erreur | `TriathlonSessionViewModelTest` | OK |
+| Q-085d1-05 | Écrans (Robolectric) : pas de tuile Triathlon, formats ≥ 48 dp, ordre des segments, lignes ≥ 64 dp, compteurs 48 × 48 et bornes, natation sans champ d'eau, vélo avec FTP, erreurs et « À corriger », dialogue du PO, résultat M / S / XXL / ≤ 75 min, détail, libellé et icône | `TriathlonScreensTest` | OK |
+| Q-085d1-06 | Triathlon enregistré ouvert par ravito, horaires, séance en cours, carte accompagnateur, replanification, `LiveSessionController.start`, accueil ; `SessionTargets.of` refuse | `MultisportElsewhereTest` | OK |
+| Q-085d1-07 | `updateMultisportCalculation` : remplacement en place, plan gardé, `PENDING` supprimées, `NOT_EDITABLE` / `NOT_FOUND`, aucun changement de format, segments incohérents refusés avant écriture | `:data` `MultisportUpdateTest` | OK |
+| Q-085d1-08 | Aucun « Ironman » ni « 70.3 » dans les `strings*.xml` ; espaces insécables nombre-unité | `StringsBrandNamesTest`, `NumberUnitSpaceGuardTest` | OK |
+| Q-085d1-09 | Moteur et corpus inchangés : `cases.jsonl` `ef0fceb9…584a63a`, `multisport.jsonl` `65aed977…38165c` | `sha256sum`, `git diff` sur `engine/` vide | OK |
+| Q-085d1-10 | Suite complète + release | Gradle (JDK 21) | **verte** : app 2 636 (201 ignorés), data 222 (1 ignoré), engine 711, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` |

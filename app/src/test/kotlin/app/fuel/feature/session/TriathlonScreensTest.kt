@@ -1,0 +1,375 @@
+package app.fuel.feature.session
+
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
+import app.fuel.R
+import app.fuel.data.model.IntensityMode
+import app.fuel.data.model.UserProfile
+import app.fuel.data.model.WeatherSource
+import app.fuel.domain.MultisportCalculation
+import app.fuel.domain.MultisportCalculator
+import app.fuel.domain.MultisportConditions
+import app.fuel.domain.MultisportOutcome
+import app.fuel.domain.MultisportRequest
+import app.fuel.domain.SessionForm
+import app.fuel.domain.SessionRequest
+import app.fuel.domain.TriathlonErrorLocation
+import app.fuel.domain.TriathlonForm
+import app.fuel.domain.TriathlonPreset
+import app.fuel.domain.toSessionEntity
+import app.fuel.engine.InputError
+import app.fuel.engine.IntensityLevel
+import app.fuel.engine.Sport
+import app.fuel.engine.multisport.MultisportLeg
+import app.fuel.ui.iconRes
+import app.fuel.ui.sessionSportLabel
+import app.fuel.ui.theme.FuelTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+/**
+ * Écrans du triathlon (ticket 085-d1) sans ViewModel : saisie (format, enchaînement, transitions, météo une fois,
+ * profil, erreurs situées, confirmation), résultat et détail (textes du PO), libellé et icône d'une séance enregistrée.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class TriathlonScreensTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val app = RuntimeEnvironment.getApplication()
+
+    private fun text(id: Int, vararg args: Any) = app.getString(id, *args)
+
+    /** Durée telle qu'affichée (espaces insécables). */
+    private fun d(minutes: Int, wholeHours: Boolean = false) =
+        SessionFormat.duration(app.resources, minutes.toDouble(), wholeHours)
+
+    private val host = SessionForm(sport = Sport.CYCLING, startTimeText = "08:00")
+    private val profile = UserProfile(ftpW = 230, weightKg = 70.0)
+
+    private fun state(tri: TriathlonUi?, showErrors: Boolean = false) = NewSessionUiState(
+        profile = profile,
+        form = host,
+        pristineForm = host,
+        weatherAvailable = true,
+        triathlon = tri,
+        showErrors = showErrors
+    )
+
+    private fun showForm(state: NewSessionUiState, actions: TriathlonActions = TriathlonActions()) {
+        composeRule.setContent {
+            FuelTheme {
+                SessionFormContent(
+                    state = state,
+                    onEdit = {},
+                    onSport = {},
+                    onCalculate = {},
+                    onBack = {},
+                    triathlonActions = actions
+                )
+            }
+        }
+    }
+
+    private fun m(expanded: MultisportLeg? = null) =
+        TriathlonForm().withFormat(TriathlonPreset.STANDARD, hasFtp = true).copy(expanded = expanded)
+
+    private fun calculation(preset: TriathlonPreset, trainedGut: Boolean = false): MultisportCalculation {
+        val request = TriathlonForm().withFormat(
+            preset,
+            hasFtp = true
+        ).toRequest(host, profile.copy(trainedGut = trainedGut))!!
+        return (MultisportCalculator().calculate(request) as MultisportOutcome.Success).calculation
+    }
+
+    @Test
+    fun `a single session form has no Triathlon tile (085-d4)`() {
+        showForm(state(null))
+        composeRule.onNodeWithText(text(R.string.sport_cycling)).assertIsDisplayed()
+        composeRule.onAllNodesWithText(text(R.string.sport_triathlon)).assertCountEquals(0)
+    }
+
+    @Test
+    fun `no format at opening - formats S M L XXL Libre, help, no chain, no sport group`() {
+        showForm(state(TriathlonUi()))
+        listOf(
+            R.string.session_tri_format_s,
+            R.string.session_tri_format_m,
+            R.string.session_tri_format_l,
+            R.string.session_tri_format_xxl,
+            R.string.session_tri_format_free
+        ).forEach {
+            composeRule.onNodeWithText(text(it)).assertHeightIsAtLeast(48.dp)
+        }
+        composeRule.onNodeWithText(text(R.string.session_tri_format_none_help)).assertIsDisplayed()
+        composeRule.onAllNodesWithText(text(R.string.session_tri_chain)).assertCountEquals(0)
+        composeRule.onAllNodesWithText(text(R.string.sport_cycling)).assertCountEquals(0)
+    }
+
+    @Test
+    fun `calculate without format shows the format error`() {
+        showForm(state(TriathlonUi(formatMissing = true)))
+        composeRule.onNodeWithText(text(R.string.session_tri_format_required)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `M - summary, chain in fixed order, total, weather once, profile line`() {
+        var chosen: TriathlonPreset? = TriathlonPreset.SPRINT
+        showForm(state(TriathlonUi(form = m())), TriathlonActions(onFormat = { chosen = it }))
+        composeRule.onNodeWithText(text(R.string.session_tri_format_m)).assertIsSelected()
+        composeRule.onNodeWithText("Olympique · 1,5 km · 40 km · 10 km · environ ${d(165)}").assertExists()
+        composeRule.onNodeWithText(text(R.string.session_tri_format_preset_help)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.session_tri_total, d(165))).performScrollTo().assertExists()
+        val titles = listOf(
+            R.string.session_tri_swim,
+            R.string.session_tri_t1,
+            R.string.session_tri_bike,
+            R.string.session_tri_t2,
+            R.string.session_tri_run
+        ).map { text(it) }
+        val tops = titles.map { title ->
+            composeRule.onNodeWithText(
+                title,
+                useUnmergedTree = true
+            ).performScrollTo().fetchSemanticsNode().boundsInRoot.top
+        }
+        assertEquals(tops.sorted(), tops)
+        composeRule.onNodeWithText("${d(32)} · 1,5 km · Compétition", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("${d(75)} · 40 km · IF 0,85", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText(text(R.string.session_tri_weather)).performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithText(text(R.string.session_weather)).assertCountEquals(0)
+        composeRule.onNodeWithText(
+            "70 kg · sudation moyenne · intestin non entraîné",
+            useUnmergedTree = true
+        ).assertExists()
+
+        composeRule.onNodeWithText(text(R.string.session_tri_format_free)).performScrollTo().performClick()
+        assertEquals(null, chosen)
+    }
+
+    @Test
+    fun `sport rows are at least 64 dp and toggle, transitions have 48 dp steppers`() {
+        var toggled: MultisportLeg? = null
+        var transition: Pair<MultisportLeg, Int>? = null
+        showForm(
+            state(TriathlonUi(form = m())),
+            TriathlonActions(onToggle = {
+                toggled = it
+            }, onTransition = { leg, minutes -> transition = leg to minutes })
+        )
+        val swim = composeRule.onNode(hasContentDescription(text(R.string.session_tri_swim), substring = true))
+        swim.performScrollTo().assertHeightIsAtLeast(64.dp)
+        swim.performClick()
+        assertEquals(MultisportLeg.SWIM, toggled)
+        val longer = text(R.string.session_tri_transition_increase, "T1")
+        composeRule.onNodeWithContentDescription(longer).performScrollTo()
+            .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp).performClick()
+        assertEquals(MultisportLeg.T1 to 5, transition)
+        composeRule.onNodeWithContentDescription(text(R.string.session_tri_transition_decrease, "T2")).assertIsEnabled()
+    }
+
+    @Test
+    fun `a transition at its bound disables the button and shows the bounds`() {
+        showForm(state(TriathlonUi(form = m().withTransition(MultisportLeg.T1, 1))))
+        composeRule.onNodeWithContentDescription(text(R.string.session_tri_transition_decrease, "T1")).performScrollTo()
+            .assertIsNotEnabled()
+        composeRule.onNode(
+            hasText(text(R.string.session_tri_transition_bounds, 1, 30), substring = true),
+            useUnmergedTree = true
+        )
+            .assertExists()
+    }
+
+    @Test
+    fun `open swim leg has duration, distance and intensity only, never water fields`() {
+        showForm(state(TriathlonUi(form = m(expanded = MultisportLeg.SWIM))))
+        composeRule.onNodeWithText(text(R.string.session_tri_swim_help)).performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithText(text(R.string.session_tri_distance_help), substring = true)[0].assertExists()
+        composeRule.onAllNodesWithText(text(R.string.session_water_temperature)).assertCountEquals(0)
+        composeRule.onAllNodesWithText(text(R.string.session_mode_if)).assertCountEquals(0)
+        composeRule.onNodeWithText(text(R.string.session_mode_level)).performScrollTo().assertIsSelected()
+    }
+
+    @Test
+    fun `open bike leg offers the cycling modes with the profile FTP`() {
+        showForm(state(TriathlonUi(form = m(expanded = MultisportLeg.BIKE))))
+        composeRule.onNodeWithText(text(R.string.session_mode_if)).performScrollTo().assertIsSelected()
+        composeRule.onNodeWithText(text(R.string.session_mode_power)).assertExists()
+        composeRule.onNode(hasText(text(R.string.session_ftp_used, 230)), useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `an engine error is written under its field and other legs say to fix`() {
+        val form = m(expanded = MultisportLeg.BIKE)
+        val error = InputError.INTENSITY_FACTOR_OUT_OF_RANGE
+        val errors = TriathlonErrorLocation(
+            byLeg = mapOf(
+                MultisportLeg.BIKE to listOf(error),
+                MultisportLeg.RUN to listOf(InputError.DURATION_NOT_POSITIVE)
+            ),
+            shared = emptyList(),
+            unlocated = emptyList()
+        )
+        showForm(state(TriathlonUi(form = form, errors = errors), showErrors = true))
+        composeRule.onNode(hasText(error.text(app.resources)), useUnmergedTree = true).performScrollTo().assertExists()
+        composeRule.onNode(hasContentDescription(text(R.string.session_tri_run), substring = true))
+            .performScrollTo()
+        val toFix = composeRule.onAllNodesWithText(text(R.string.session_tri_segment_error), useUnmergedTree = true)
+        assertTrue("vélo et course à corriger", toFix.fetchSemanticsNodes().size >= 2)
+    }
+
+    @Test
+    fun `replace dialog uses the PO text`() {
+        showForm(state(TriathlonUi(form = m(), replaceTarget = TriathlonPreset.FULL)))
+        composeRule.onNodeWithText(text(R.string.session_tri_replace_title, "XXL")).assertIsDisplayed()
+        composeRule.onNodeWithText(
+            "Tes durées, distances, transitions et intensités seront remplacées par celles du format XXL. La météo ne change pas."
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.session_tri_replace_confirm)).assertIsDisplayed()
+    }
+
+    private fun showResult(calculation: MultisportCalculation, saveStatus: SaveStatus = SaveStatus.NEW) {
+        composeRule.setContent {
+            FuelTheme {
+                TriathlonResultContent(
+                    calculation = calculation,
+                    saveStatus = saveStatus,
+                    saving = false,
+                    onBack = {},
+                    onDetail = {},
+                    onSave = {},
+                    onEditParameters = {},
+                    startAtMillis = null
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `M result - header, totals, catch-up, run window, snack before the start, no companion`() {
+        showResult(calculation(TriathlonPreset.STANDARD))
+        composeRule.onNodeWithText("Triathlon M").assertExists()
+        composeRule.onNodeWithText("Triathlon · M · ${d(165)}").assertExists()
+        composeRule.onNodeWithText(text(R.string.result_tri_totals_title), useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText(text(R.string.result_tri_nothing_in_swim), useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText(
+            "Dont 1,4 g reportés de la natation, répartis sur tout le vélo.",
+            useUnmergedTree = true
+        )
+            .assertExists()
+        composeRule.onNodeWithText(
+            "Pas de glucides les 10 premières ni les 15 dernières minutes.",
+            useUnmergedTree = true
+        )
+            .assertExists()
+        composeRule.onNodeWithText("Entre 1 h et 15 min avant le départ", useUnmergedTree = true).assertExists()
+        composeRule.onAllNodesWithText(text(R.string.schedule_companion_card)).assertCountEquals(0)
+        composeRule.onAllNodesWithText(text(R.string.home_compose)).assertCountEquals(0)
+        composeRule.onAllNodesWithText(text(R.string.result_advice_before)).assertCountEquals(1)
+    }
+
+    @Test
+    fun `S result - short format on the bike, run nothing to take, drink to thirst`() {
+        showResult(calculation(TriathlonPreset.SPRINT))
+        composeRule.onNodeWithText(
+            "Triathlon court (${d(150, wholeHours = true)} ou moins) : entre 30 et 60 g de glucides par heure.",
+            useUnmergedTree = true
+        ).assertExists()
+        composeRule.onNodeWithText(
+            "Course de 30 min ou moins dans un triathlon court : rien à prendre. Bois selon ta soif.",
+            useUnmergedTree = true
+        ).assertExists()
+    }
+
+    @Test
+    fun `XXL untrained result - run cap sentence, detail names the triathlon run cap`() {
+        val c = calculation(TriathlonPreset.FULL)
+        showResult(c)
+        composeRule.onNodeWithText(text(R.string.result_tri_run_cap, "60"), useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText(text(R.string.result_capped_caption, "60"), useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `75 min or less - nothing to take at the top with the PO text`() {
+        val request = MultisportRequest(
+            swim = SessionRequest(
+                Sport.SWIMMING,
+                IntensityMode.LEVEL,
+                durationMinutes = 10.0,
+                level = IntensityLevel.RACE
+            ),
+            t1Minutes = 2.0,
+            bike = SessionRequest(
+                Sport.CYCLING,
+                IntensityMode.LEVEL,
+                durationMinutes = 35.0,
+                level = IntensityLevel.RACE
+            ),
+            t2Minutes = 2.0,
+            run = SessionRequest(
+                Sport.RUNNING,
+                IntensityMode.LEVEL,
+                durationMinutes = 20.0,
+                level = IntensityLevel.RACE
+            ),
+            conditions = MultisportConditions(bodyMassKg = 70.0)
+        )
+        showResult((MultisportCalculator().calculate(request) as MultisportOutcome.Success).calculation)
+        composeRule.onNodeWithText(
+            "Triathlon de ${d(
+                75,
+                wholeHours = true
+            )} ou moins : aucune prise de glucides n'est prévue pendant l'effort. " +
+                "Mange bien avant et récupère après. Bois selon ta soif.",
+            useUnmergedTree = true
+        ).assertExists()
+    }
+
+    @Test
+    fun `detail - one section per sport leg then the whole triathlon`() {
+        composeRule.setContent { FuelTheme { TriathlonDetailContent(calculation(TriathlonPreset.FULL), onBack = {}) } }
+        composeRule.onNodeWithText(
+            text(R.string.detail_tri_section_leg, text(R.string.session_tri_bike))
+        ).assertExists()
+        composeRule.onNodeWithText(text(R.string.detail_tri_section_leg, text(R.string.session_tri_run))).assertExists()
+        composeRule.onNodeWithText(
+            text(R.string.detail_cap_origin_tri_run, "60", "90"),
+            useUnmergedTree = true
+        ).assertExists()
+        composeRule.onNodeWithText(text(R.string.detail_tri_section_total)).performScrollTo().assertExists()
+        composeRule.onNodeWithText(text(R.string.detail_tri_catch_up), useUnmergedTree = true).assertExists()
+        composeRule.onNode(hasText("non atteint ici", substring = true), useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText(text(R.string.detail_tri_swim_need_note), useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `a saved triathlon is labelled Triathlon M with its own icon, never cycling`() {
+        val entity = calculation(TriathlonPreset.STANDARD).toSessionEntity(0L, WeatherSource.NONE)
+        assertEquals("Triathlon · M", sessionSportLabel(app.resources, entity))
+        assertEquals(R.drawable.ic_sport_triathlon, entity.iconRes())
+        assertEquals("Triathlon · M · 2 h 45", text(R.string.history_tri_line, "M", "2 h 45"))
+        val free = entity.copy(inputsJson = entity.inputsJson.replace("\"preset\":\"STANDARD\",", ""))
+        assertTrue(sessionSportLabel(app.resources, free).startsWith("Triathlon"))
+    }
+}

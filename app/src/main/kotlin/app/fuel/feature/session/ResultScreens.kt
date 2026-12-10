@@ -384,7 +384,7 @@ private fun TotalFigure(total: String, unit: String) {
 }
 
 @StringRes
-private fun SweatProfile.lowerLabelRes(): Int = when (this) {
+internal fun SweatProfile.lowerLabelRes(): Int = when (this) {
     SweatProfile.LIGHT -> R.string.sweat_light_lower
     SweatProfile.MEDIUM -> R.string.sweat_medium_lower
     SweatProfile.HEAVY -> R.string.sweat_heavy_lower
@@ -452,7 +452,7 @@ private fun Nutrient.detailTitleRes(): Int = when (this) {
 
 /** Titre de section marqué par la forme du nutriment (badge de 36 dp, le mot est dans le titre). */
 @Composable
-private fun NutrientSectionHeader(nutrient: Nutrient) {
+internal fun NutrientSectionHeader(nutrient: Nutrient) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(FuelDimens.targetGap),
@@ -472,7 +472,7 @@ private fun NutrientSectionHeader(nutrient: Nutrient) {
  * droite ; un libellé long passe à la ligne, et la valeur passe sous lui s'il ne lui reste pas la place (kit).
  */
 @Composable
-private fun StepList(rows: List<DetailRow>, calculation: SessionCalculation) {
+internal fun StepList(rows: List<DetailRow>, calculation: SessionCalculation) {
     val resources = LocalResources.current
     SegmentedGroup {
         rows.forEachIndexed { index, row ->

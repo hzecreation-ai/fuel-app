@@ -14,6 +14,7 @@ import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
 import app.fuel.domain.FuelingPlanOps
 import app.fuel.domain.PlanItem
+import app.fuel.domain.SessionCapabilities
 import app.fuel.domain.storedParameters
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.EngineResult
@@ -148,7 +149,8 @@ class FuelingViewModel(
 
     private suspend fun load() {
         val details = sessionRepository.details(sessionId).first()
-        if (details == null) {
+        // Ticket 085-d1 : un triathlon n'a pas le ravito d'une séance simple (085-d2) : refusé comme introuvable.
+        if (details == null || !SessionCapabilities.readsAsSingle(details.session)) {
             _state.update { it.copy(loading = false, notFound = true) }
             return
         }
