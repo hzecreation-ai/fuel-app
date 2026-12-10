@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Saisie d'une séance de natation (ticket 084-e, maquette 084-a § 1). Tutoiement. -->
+<resources>
+    <!-- Lieu de nage (Sport.waterVenues). -->
+    <string name="session_water_venue">Lieu</string>
+    <string name="water_venue_pool">Piscine</string>
+    <string name="water_venue_open_water">Eau libre</string>
+    <!-- Ticket 084-j : sport et lieu d'une séance enregistrée (« Natation · Piscine », accueil et historique). -->
+    <string name="session_sport_venue">%1$s · %2$s</string>
+    <string name="session_water_pool_help">En piscine, rien n\'est prévu pendant la séance : tout se joue avant et après.</string>
+
+    <!-- Ravitaillement prévu (eau libre seulement) ; %1$s : durée minimale des prises (« 1 h 30 »). -->
+    <string name="session_feed_support">Ravitaillement prévu</string>
+    <string name="session_feed_support_subtitle">Accompagnateur, bateau, ponton</string>
+    <string name="session_feed_support_on_help">Prises à l\'arrêt, seulement si la séance dépasse %1$s.</string>
+    <string name="session_feed_support_off_help">Sans ravitaillement, rien n\'est prévu pendant la séance, quelle que soit sa durée.</string>
+
+    <!-- Conditions de l'eau (à la place de la météo de l'air). -->
+    <string name="session_water_conditions">Conditions de l\'eau</string>
+    <string name="session_water_optional">Facultatif</string>
+    <string name="session_water_summary_default">Eau de 18 à 24 °C, sans combinaison</string>
+    <string name="session_water_summary_temperature">Eau de %1$s °C, sans combinaison</string>
+    <string name="session_water_summary_temperature_wetsuit">Eau de %1$s °C, avec combinaison</string>
+    <string name="session_water_summary_wetsuit">Eau non précisée, avec combinaison</string>
+    <string name="session_water_default_hint">Valeur par défaut · appuie pour régler</string>
+    <string name="session_water_custom_hint">Ton réglage · appuie pour modifier</string>
+    <string name="session_water_collapsed">replié</string>
+    <string name="session_water_expanded">déplié</string>
+    <string name="session_water_settings_title">Réglage de l\'eau</string>
+    <string name="session_water_settings_subtitle">Vide = 18 à 24 °C, sans combinaison</string>
+    <string name="session_water_temperature">Température de l\'eau</string>
+    <string name="session_water_temperature_unit">°C</string>
+    <!-- %1$s / %2$s : bornes acceptées par le moteur (0 et 40). -->
+    <string name="session_water_temperature_help">De %1$s à %2$s °C.</string>
+    <string name="session_wetsuit">Combinaison</string>
+    <string name="session_wetsuit_subtitle">Isothermique (néoprène)</string>
+    <string name="session_water_reset">Revenir à la valeur par défaut</string>
+    <string name="session_water_no_air_weather">Pas de météo de l\'air en natation : seule l\'eau compte dans le calcul.</string>
+</resources>

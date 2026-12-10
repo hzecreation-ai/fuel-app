@@ -3,33 +3,38 @@ package app.fuel.feature.fueling
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.createInMemory
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.db.entity.ScheduledIntakeEntity
+import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.IntensityMode
+import app.fuel.data.model.PersistenceJson
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
 import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.PlannedItem
 import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.domain.FuelingPlanOps
+import app.fuel.domain.PlanItem
+import app.fuel.domain.SessionCalculator
+import app.fuel.domain.SessionOutcome
+import app.fuel.domain.SessionRequest
+import app.fuel.domain.toSessionEntity
+import app.fuel.engine.EngineParameters
 import app.fuel.engine.InputError
+import app.fuel.engine.Sport
 import app.fuel.engine.WarningCode
-import app.fuel.feature.session.SessionCalculator
-import app.fuel.feature.session.SessionOutcome
-import app.fuel.feature.session.SessionRequest
-import app.fuel.feature.session.toSessionEntity
 import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.awaitValue
 import app.fuel.testing.inMemoryProfileRepository
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -44,6 +49,8 @@ import org.robolectric.annotation.Config
 class ScheduleViewModelTest {
     @get:Rule
     val mainDispatcher = MainDispatcherRule()
+
+    private val viewModels = ViewModelTracker()
 
     private lateinit var db: FuelDatabase
     private lateinit var sessions: SessionRepository
@@ -73,29 +80,21 @@ class ScheduleViewModelTest {
     }
 
     @After
-    fun tearDown() = db.close()
-
-    private fun <T : Any> await(block: () -> T?): T = runBlocking {
-        withTimeout(5_000) {
-            var value = block()
-            while (value == null) {
-                delay(10)
-                value = block()
-            }
-            value
-        }
+    fun tearDown() {
+        viewModels.stopAll()
+        db.close()
     }
 
     private fun viewModel(handle: SavedStateHandle = SavedStateHandle(), id: Long = sessionId) =
-        ScheduleViewModel(id, sessions, profiles, handle)
+        viewModels.track(ScheduleViewModel(id, sessions, profiles, handle))
 
-    private fun ready(vm: ScheduleViewModel): ScheduleUiState = await { vm.state.value.takeIf { !it.loading } }
+    private fun ready(vm: ScheduleViewModel): ScheduleUiState = awaitValue { vm.state.value.takeIf { !it.loading } }
 
     private fun rows(): List<ScheduledIntakeEntity> = runBlocking { sessions.getDetails(sessionId)!!.orderedIntakes() }
 
     private fun saveAndWait(vm: ScheduleViewModel) {
         vm.save()
-        await { vm.state.value.takeIf { !it.saving && it.message != null } }
+        awaitValue { vm.state.value.takeIf { !it.saving && it.message != null } }
         assertEquals(ScheduleMessage.SAVED, vm.state.value.message)
         vm.onMessageShown()
     }
@@ -105,11 +104,19 @@ class ScheduleViewModelTest {
         val state = ready(viewModel())
         val schedule = state.schedule!!
         assertEquals("20", state.intervalText)
-        assertEquals(listOf(20.0, 40.0, 60.0, 80.0, 100.0), schedule.intakes.map { it.atMinutes })
-        // Tout le plan est placé : 4 × 25 + 2 × 30 g, 1 000 mL.
-        assertEquals(160.0, schedule.carbsGrams, 1e-9)
-        assertEquals(1_000.0, schedule.waterMl, 1e-9)
-        assertEquals(state.planTotals.carbsGrams, schedule.carbsGrams, 1e-9)
+        // Ticket 028 : les gels gardent leurs créneaux, les bidons passent sur la piste hydratation.
+        assertEquals(listOf(20.0, 40.0, 80.0, 100.0), schedule.intakes.map { it.atMinutes })
+        assertEquals(100.0, schedule.carbsGrams, 1e-9)
+        assertEquals(0.0, schedule.waterMl, 1e-9)
+        val hydration = state.hydration!!
+        assertTrue(hydration.planned)
+        assertEquals(10.0, hydration.rhythmMinutes, 1e-9)
+        assertEquals(1_000.0, hydration.totalMl, 1e-9)
+        assertEquals(500.0, hydration.mlPerHour, 1e-9)
+        assertEquals(listOf(60.0, 120.0), hydration.containers.map { it.finishAtMinutes })
+        // Tout le plan est couvert : 4 × 25 g en prises + 2 × 30 g en boisson.
+        assertEquals(state.planTotals.carbsGrams, schedule.carbsGrams + hydration.carbsGrams, 1e-9)
+        assertFalse(state.totalsBelowPlan || state.totalsAbovePlan)
         assertTrue(schedule.warnings.isEmpty())
         assertTrue(state.editable && state.dirty && state.canSave && !state.hasSaved)
     }
@@ -124,7 +131,10 @@ class ScheduleViewModelTest {
         assertEquals(listOf(30.0, 60.0, 90.0), vm.state.value.schedule!!.intakes.map { it.atMinutes })
         vm.setIntervalText("2")
         vm.generate()
-        assertNull(vm.state.value.schedule)
+        // Hors bornes : l'échéancier en cours est gardé, seule l'erreur s'affiche (revue 014, remarque 4) ; pas de
+        // bouton « réglage global » (BUG-026).
+        assertEquals(listOf(30.0, 60.0, 90.0), vm.state.value.schedule!!.intakes.map { it.atMinutes })
+        assertFalse(vm.state.value.canSaveDefaultInterval)
         assertEquals(listOf(InputError.INTERVAL_OUT_OF_RANGE), vm.state.value.errors)
         vm.setIntervalText("")
         vm.generate()
@@ -132,7 +142,7 @@ class ScheduleViewModelTest {
 
         vm.setIntervalText("30")
         vm.saveIntervalAsDefault()
-        await { vm.state.value.message }
+        awaitValue { vm.state.value.message }
         assertEquals(30, runBlocking { profiles.current().reminderIntervalMin })
         // Séance suivante : l'intervalle par défaut est le réglage global.
         assertEquals("30", ready(viewModel(id = runBlocking { copySession() })).intervalText)
@@ -204,7 +214,7 @@ class ScheduleViewModelTest {
         saveAndWait(again)
         val details = runBlocking { sessions.getDetails(sessionId)!! }
         assertEquals(listOf(4.0, 2.0), FuelingPlanOps.fromSession(details.items).map { it.quantity })
-        assertEquals(4, details.intakes.size)
+        assertEquals(3, details.intakes.size)
         // Plan rechargé intact par la composition.
         assertEquals(160.0, ready(viewModel()).planTotals.carbsGrams, 1e-9)
     }
@@ -248,5 +258,125 @@ class ScheduleViewModelTest {
         assertFalse(state.canSave)
         assertNotNull(state.schedule)
         assertTrue(ready(viewModel(id = 9_999)).notFound)
+    }
+
+    @Test
+    fun `the session interval is stored with the schedule and found again after manual edits (BUG-027)`() {
+        val vm = viewModel()
+        ready(vm)
+        vm.setIntervalText("30")
+        vm.generate()
+        assertTrue(vm.move(1, 5))
+        assertTrue(vm.add(PlanItem.keyOf(gel), 1.0, 70))
+        saveAndWait(vm)
+        assertEquals(30, runBlocking { sessions.getDetails(sessionId)!!.session.intakeIntervalMin })
+        assertEquals("30", ready(viewModel()).intervalText)
+        // Le réglage global (20 min) n'est pas touché.
+        assertEquals(20, runBlocking { profiles.current().reminderIntervalMin })
+    }
+
+    @Test
+    fun `an out of range interval is never saved as the default (BUG-026)`() {
+        val vm = viewModel()
+        ready(vm)
+        vm.setIntervalText("200")
+        assertFalse(vm.state.value.canSaveDefaultInterval)
+        vm.saveIntervalAsDefault()
+        assertEquals(listOf(InputError.INTERVAL_OUT_OF_RANGE), vm.state.value.errors)
+        assertEquals(20, runBlocking { profiles.current().reminderIntervalMin })
+        // Une valeur hors bornes déjà stockée est ramenée au défaut à la lecture du profil.
+        runBlocking { profiles.update { it.copy(reminderIntervalMin = 999) } }
+        assertEquals(20, runBlocking { profiles.current().reminderIntervalMin })
+    }
+
+    @Test
+    fun `gap with the plan is reported as below or above`() {
+        val vm = viewModel()
+        ready(vm)
+        assertFalse(vm.state.value.totalsBelowPlan || vm.state.value.totalsAbovePlan)
+        vm.add(PlanItem.keyOf(gel), 1.0, 50)
+        assertTrue(vm.state.value.totalsAbovePlan)
+        assertFalse(vm.state.value.totalsBelowPlan)
+        vm.remove(1)
+        vm.remove(1)
+        assertTrue(vm.state.value.totalsBelowPlan)
+    }
+
+    /** Ticket 028, CA3 : rythme par séance (défaut du profil), total horaire inchangé, enregistré avec la séance. */
+    @Test
+    fun `hydration rhythm is chosen per session and saved with it`() {
+        runBlocking { profiles.update { it.copy(hydrationRhythmMin = 15) } }
+        val vm = viewModel()
+        val state = ready(vm)
+        assertEquals(15, state.rhythm)
+        val before = state.hydration!!
+        assertEquals(15.0, before.rhythmMinutes, 1e-9)
+        vm.setRhythm(20)
+        val after = vm.state.value.hydration!!
+        assertEquals(20.0, after.rhythmMinutes, 1e-9)
+        assertEquals(before.mlPerHour, after.mlPerHour, 1e-9)
+        assertEquals(before.sipMl * 20.0 / 15.0, after.sipMl, 1e-9)
+        vm.setRhythm(12)
+        assertEquals(20, vm.state.value.rhythm)
+        saveAndWait(vm)
+        assertEquals(20, runBlocking { sessions.get(sessionId)!!.hydrationRhythmMin })
+        assertEquals(20, ready(viewModel()).rhythm)
+        // « Pour mes prochaines séances » : le profil prend le rythme choisi.
+        vm.saveRhythmAsDefault()
+        awaitValue { vm.state.value.message }
+        assertEquals(20, runBlocking { profiles.current().hydrationRhythmMin })
+    }
+
+    /** Ticket 028, CA4 : rappels prévus — prises « + boire », bidon 1 à finir, pas de gorgées par défaut. */
+    @Test
+    fun `planned reminders merge the drink into intakes`() {
+        val state = ready(viewModel())
+        val reminders = state.reminders
+        assertEquals(state.schedule!!.intakes.size + 1, reminders.size)
+        assertTrue(reminders.filter { it.intake != null }.all { it.drink })
+        assertEquals(60.0, reminders.single { it.intake == null }.atMinutes, 1e-9)
+        assertTrue(reminders.none { it.sipMl != null })
+    }
+
+    /**
+     * Ticket 028, CA5 : séance de 45 min enregistrée avec les paramètres de la version 5 (seuil 60 min) ⇒ pas de plan
+     * de boisson imposé, même avec une boisson au plan (règle de la séance gardée, ADR 006).
+     */
+    @Test
+    fun `short session saved with version 5 parameters has no imposed drink plan`() {
+        val entity = shortSessionEntity()
+        val v5 = EngineParameters.DEFAULT.copy(
+            schedule = EngineParameters.DEFAULT.schedule.copy(minHydrationPlanMinutes = 60.0)
+        )
+        val shortId = runBlocking {
+            sessions.create(
+                entity.copy(paramsJson = PersistenceJson.encodeToString(EngineParameters.serializer(), v5)),
+                items = listOf(PlannedItem(drink, 1.0))
+            )
+        }
+        val state = ready(viewModel(id = shortId))
+        val hydration = state.hydration!!
+        assertTrue(hydration.shortSession)
+        assertFalse(hydration.planned)
+        assertTrue(state.reminders.isEmpty())
+    }
+
+    /** BUG-082 : depuis la version 6, la boisson au plan d'une sortie de 45 min est suivie (piste, rappels). */
+    @Test
+    fun `short session with a drink has a drink plan`() {
+        val shortId = runBlocking {
+            sessions.create(shortSessionEntity(), items = listOf(PlannedItem(drink, 1.0)))
+        }
+        val state = ready(viewModel(id = shortId))
+        val hydration = state.hydration!!
+        assertFalse(hydration.shortSession)
+        assertTrue(hydration.planned)
+        assertTrue(hydration.containers.isNotEmpty())
+    }
+
+    private fun shortSessionEntity(): SessionEntity {
+        val request = SessionRequest(Sport.RUNNING, IntensityMode.RPE, durationMinutes = 45.0, rpe = 5)
+        val calculation = (SessionCalculator().calculate(request) as SessionOutcome.Success).calculation
+        return calculation.toSessionEntity(0L, WeatherSource.NONE)
     }
 }

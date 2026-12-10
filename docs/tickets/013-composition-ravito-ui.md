@@ -1,6 +1,6 @@
 # Ticket 013 — Écran de composition du ravito, modèles et gels maison
 
-- **Statut** : terminé (28/11/2026, hypothèses D1 à valider par le porteur)
+- **Statut** : terminé (28/11/2026, hypothèses acceptées par le porteur le 03/12/2026)
 - **Taille** : M
 - **Dépendances** : 006, 010, 012
 - **Réf.** : architecture §7
@@ -25,6 +25,7 @@ RAV-2 (CA1 à CA3), RAV-3, PRO-2 CA2.
 - **Jauges (RAV-2 CA1)** :
   - `PlanComposer.evaluate` est relancé à chaque modification ;
   - chaque jauge montre le prévu et la cible, une barre et l'état **en texte** (« Sous la cible », « Dans la cible (± 10 %) », « Au-dessus de la cible ») ;
+  - BUG-042 (décision du porteur du 30/11/2026) : pour le **sodium** seulement, la zone « dans la cible » va de − 20 % à + 10 % (« Dans la cible (− 20 % / + 10 %) », valeurs lues dans `CompositionParameters.sodiumLowerTolerance` et `inRangeTolerance`) ;
   - TalkBack lit la jauge d'un seul tenant ;
   - les avertissements du plan et des produits sont traduits avec `WarningCode.text` (ticket 010) ; les erreurs du moteur sont affichées.
 - **Plan** :
@@ -257,6 +258,8 @@ Autres changements :
 - J'ai aussi retiré une minuterie permanente de `HomeViewModel`, qui aurait pu bloquer l'attente d'inactivité des tests Compose.
 
 ### Hypothèses D1 (à valider par le porteur)
+
+> **Acceptées par le porteur le 03/12/2026.** Point 1 réglé par D1 (28/11/2026 : bidons entiers proposés). Point 2 (adapter un modèle à la durée) gardé comme idée, pas comme défaut. Points 3 à 6 : comportement actuel, accepté tel quel.
 1. **M4 : proposer des demi-bidons ?** Le moteur (ticket 006) propose par bidons entiers, alors que l'écran compte par ½ bidon : 2 h 30 avec une cible de 750 mL donne 1 bidon (500 mL), alors que 1,5 bidon tomberait juste. Faut-il que `proposePlan` propose des demi-bidons ? Cela change le moteur, je n'y ai pas touché.
 2. **Mise à l'échelle des modèles** : un modèle est appliqué tel quel, sans adaptation à la durée de la séance (un modèle de 6 h appliqué à 1 h 30 garde ses quantités) ; l'écran le dit. Faut-il proposer « adapter à la durée » ?
 3. « Proposer un plan » **remplace** le plan ; les gels maison qu'il ne reprend pas sont signalés.

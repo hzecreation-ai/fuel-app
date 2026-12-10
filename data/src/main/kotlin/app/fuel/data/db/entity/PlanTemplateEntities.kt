@@ -6,7 +6,7 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.Relation
-import app.fuel.data.model.Sport
+import app.fuel.engine.Sport
 
 /** Modèle de ravito réutilisable (RAV-2 CA3), ex. « Sortie longue 3 h ». [createdAt] en epoch ms. */
 @Entity(tableName = "plan_template")

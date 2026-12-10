@@ -41,3 +41,10 @@ secrets.properties
 Thumbs.db
 *.log
 *.hprof
+
+# Documents générés localement
+docs/*.pdf
+
+# Zooms de travail des maquettes (régénérés par scripts/render-maquettes.sh)
+docs/design/rendus/*-ecran[0-9].png
+docs/design/rendus/.stop

@@ -1,23 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Bibliothèque de produits (ticket 012, RAV-1). -->
 <resources>
-    <string name="products_intro">Vos gels, barres et boissons, avec leurs valeurs par unité. Mettez en favori ceux que vous emportez : « Proposer un plan » s\'en servira.</string>
-    <string name="products_add">Ajouter un produit</string>
+    <!-- Ticket 073 : phrase d'aide sous le titre de l'onglet (le « + » de la barre ajoute un produit). -->
+    <string name="products_intro">Mets en favori ceux que tu emportes : « Proposer un plan » s\'en sert.</string>
     <string name="products_section_favorites">Favoris</string>
     <string name="products_section_own">Mes produits</string>
-    <string name="products_section_builtin">Produits génériques</string>
-    <string name="products_builtin_help">Fournis par l\'appli, sans marque. Touchez-en un pour créer votre propre version.</string>
-    <string name="products_empty_own">Aucun produit personnel pour l\'instant.</string>
-    <string name="products_builtin_badge">Générique</string>
-    <string name="products_open_edit">Modifier</string>
-    <string name="products_open_copy">Créer une copie</string>
-    <string name="products_favorite_label">Favori : %1$s</string>
+    <!-- Ticket 029 : les génériques sont des modèles de création, jamais utilisés dans un plan. -->
+    <string name="products_section_builtin">Modèles</string>
+    <string name="products_builtin_help">Valeurs moyennes fournies par l\'appli, pour créer tes produits : touche un modèle pour partir de ses valeurs. Un modèle ne s\'ajoute pas à un plan.</string>
+    <!-- Ticket 073 : ligne en pointillé de « Mes produits » vide, qui ouvre le choix du type. -->
+    <string name="products_empty_own">Crée ton premier produit</string>
+    <string name="products_builtin_badge">Modèle</string>
 
     <!-- Résumé d'une ligne : « Gel · 25 g de glucides · 200 mg de sodium ». -->
-    <string name="products_summary_carbs">%1$s g de glucides</string>
-    <string name="products_summary_sodium">%1$s mg de sodium</string>
-    <string name="products_summary_volume">%1$s mL</string>
-    <string name="products_summary_caffeine">%1$s mg de caféine</string>
+    <string name="products_summary_carbs">%1$s g de glucides</string>
+    <string name="products_summary_sodium">%1$s mg de sodium</string>
+    <string name="products_summary_volume">%1$s mL</string>
+    <string name="products_summary_caffeine">%1$s mg de caféine</string>
     <string name="products_summary_ratio">glucose:fructose 1:%1$s</string>
     <string name="products_summary_separator">" · "</string>
 
@@ -27,51 +26,129 @@
     <string name="product_type_food">Aliment</string>
     <string name="product_type_homemade_gel">Gel maison</string>
     <string name="product_type_other">Autre</string>
+    <string name="product_type_salt_tablet">Pastille de sel</string>
+
+    <!-- Création par type (ticket 029, CA3) -->
+    <string name="product_type_choice_title">Quel type de produit ?</string>
+    <string name="product_type_choice_help">L\'écran ne montre que les champs utiles à ce type.</string>
+    <string name="product_type_choice_model">À partir du modèle « %1$s »</string>
+    <string name="product_values_drink">Valeurs pour le contenant (bidon, flasque…) ou pour un litre de boisson.</string>
+    <string name="product_basis_per_container">Glucides et sodium par contenant</string>
+    <string name="product_basis_per_liter">Glucides et sodium par litre (g/L, mg/L)</string>
+    <string name="product_carbs_per_container">Glucides par contenant (g)</string>
+    <string name="product_carbs_per_liter">Glucides (g/L)</string>
+    <string name="product_sodium_required">Sodium (mg)</string>
+    <string name="product_sodium_per_container">Sodium par contenant (mg) — facultatif</string>
+    <string name="product_sodium_per_liter">Sodium (mg/L) — facultatif</string>
+    <string name="product_per_liter_help">Converti pour le contenant avec son volume.</string>
+    <string name="product_per_container_preview">Soit %1$s g de glucides et %2$s mg de sodium par contenant.</string>
+    <string name="product_error_carbs_range_container">Trop pour ce volume : 500 g au plus par contenant.</string>
+    <string name="product_error_sodium_range_container">Trop pour ce volume : 5\u00A0000 mg au plus par contenant.</string>
 
     <!-- Éditeur -->
     <string name="product_new_title">Nouveau produit</string>
     <string name="product_edit_title">Modifier le produit</string>
     <string name="product_not_found">Ce produit n\'existe plus.</string>
-    <string name="product_copy_info">Produit générique : il ne se modifie pas et ne se supprime pas. Enregistrer crée votre propre produit à partir de ces valeurs.</string>
+    <string name="product_copy_info">Modèle : tes valeurs créeront un nouveau produit, le modèle reste inchangé.</string>
+    <string name="product_copy_title">Nouveau produit à partir de « %1$s »</string>
+    <string name="product_create">Créer le produit</string>
+    <string name="product_duplicate">Dupliquer</string>
+    <string name="product_updated">Produit modifié</string>
+    <string name="product_created">Produit créé</string>
+    <plurals name="product_used_in_planned">
+        <item quantity="one">Utilisé dans le plan de %1$d séance prévue : son plan reprendra les nouvelles valeurs.</item>
+        <item quantity="other">Utilisé dans le plan de %1$d séances prévues : leurs plans reprendront les nouvelles valeurs.</item>
+    </plurals>
     <string name="product_values_per_unit">Valeurs pour une unité (un gel, une barre, un bidon…).</string>
     <string name="product_name">Nom</string>
     <string name="product_name_help">40 caractères au plus.</string>
+    <string name="product_name_help_copy">Renomme la copie pour la reconnaître dans tes plans.</string>
+    <string name="product_name_taken">Un produit porte déjà ce nom. Tu peux enregistrer quand même.</string>
     <string name="product_type">Type</string>
     <string name="product_values">Valeurs par unité</string>
     <string name="product_carbs">Glucides (g)</string>
-    <string name="product_carbs_help">Obligatoire, de 0 à 500 g.</string>
+    <string name="product_carbs_help">Obligatoire, de 0 à 500 g.</string>
     <string name="product_sodium">Sodium (mg) — facultatif</string>
-    <string name="product_sodium_help">De 0 à 5 000 mg.</string>
+    <string name="product_sodium_help">De 0 à 5\u00A0000 mg.</string>
     <string name="product_volume">Volume (mL) — facultatif</string>
     <string name="product_volume_drink">Volume (mL)</string>
-    <string name="product_volume_help">De 0 à 3 000 mL. Seul le volume d\'une boisson compte comme de l\'eau bue.</string>
-    <string name="product_volume_help_drink">Obligatoire pour une boisson, jusqu\'à 3 000 mL : c\'est l\'eau que vous buvez.</string>
+    <string name="product_volume_help">De 0 à 3\u00A0000 mL. Seul le volume d\'une boisson compte comme de l\'eau bue.</string>
+    <string name="product_volume_help_drink">Obligatoire pour une boisson, jusqu\'à 3\u00A0000 mL : c\'est l\'eau que tu bois.</string>
     <string name="product_caffeine">Caféine (mg) — facultatif</string>
-    <string name="product_caffeine_help">De 0 à 500 mg.</string>
+    <string name="product_caffeine_help">De 0 à 500 mg.</string>
     <string name="product_ratio">Ratio glucose:fructose 1:x — facultatif</string>
-    <string name="product_ratio_help">Fructose pour 1 g de glucose : saisissez x pour un ratio 1:x, de 0 à 2 (ex. 0,8). Une étiquette « 2:1 » donne 0,5. Laissez vide si vous ne le connaissez pas.</string>
+    <string name="product_ratio_help">Fructose pour 1 g de glucose : saisis x pour un ratio 1:x, de 0 à 2 (ex. 0,8). Une étiquette « 2:1 » donne 0,5. Laisse vide si tu ne le connais pas.</string>
     <string name="product_favorite">Favori</string>
     <string name="product_favorite_help">Utilisé par « Proposer un plan ».</string>
     <string name="product_save">Enregistrer</string>
     <string name="product_delete">Supprimer le produit</string>
-    <string name="product_fix_errors">Corrigez les champs signalés en rouge pour enregistrer.</string>
-    <string name="product_write_failed">L\'enregistrement a échoué. Vos saisies sont conservées : réessayez.</string>
+    <string name="product_fix_errors">Corrige les champs signalés en rouge pour enregistrer.</string>
+    <string name="product_write_failed">L\'enregistrement a échoué. Tes saisies sont conservées : réessaie.</string>
 
     <string name="product_error_required">Champ obligatoire.</string>
-    <string name="product_error_number">Saisissez un nombre (virgule acceptée).</string>
+    <string name="product_error_number">Saisis un nombre (virgule acceptée).</string>
     <string name="product_error_too_long">40 caractères au plus.</string>
-    <string name="product_error_carbs_range">Entre 0 et 500 g.</string>
-    <string name="product_error_sodium_range">Entre 0 et 5 000 mg.</string>
-    <string name="product_error_volume_range">Entre 0 et 3 000 mL.</string>
-    <string name="product_error_volume_drink">Une boisson doit avoir un volume supérieur à 0 mL.</string>
-    <string name="product_error_caffeine_range">Entre 0 et 500 mg.</string>
+    <string name="product_error_carbs_range">Entre 0 et 500 g.</string>
+    <string name="product_error_sodium_range">Entre 0 et 5\u00A0000 mg.</string>
+    <string name="product_error_volume_range">Entre 0 et 3\u00A0000 mL.</string>
+    <string name="product_error_volume_drink">Une boisson doit avoir un volume supérieur à 0 mL.</string>
+    <string name="product_error_caffeine_range">Entre 0 et 500 mg.</string>
     <string name="product_error_ratio_range">Entre 0 et 2.</string>
 
     <string name="product_delete_title">Supprimer « %1$s » ?</string>
-    <string name="product_delete_text">Il disparaîtra de votre bibliothèque et des favoris. Les séances passées qui l\'utilisent restent lisibles.</string>
+    <string name="product_delete_text">Il disparaîtra de ta bibliothèque et des favoris. Les séances passées qui l\'utilisent restent lisibles.</string>
     <string name="product_delete_confirm">Supprimer</string>
     <string name="product_cancel">Annuler</string>
     <string name="product_unsaved_title">Abandonner les modifications ?</string>
     <string name="product_unsaved_text">Les changements de ce produit ne sont pas enregistrés.</string>
     <string name="product_unsaved_discard">Abandonner</string>
+
+    <!-- Ticket 032 : icône et couleur d'accent du produit. -->
+    <string name="product_icon">Icône</string>
+    <string name="product_icon_help">Pour reconnaître ce produit d\'un coup d\'œil. Par défaut : l\'icône de son type.</string>
+    <string name="product_icon_gel">Gel</string>
+    <string name="product_icon_flask">Flasque</string>
+    <string name="product_icon_bar">Barre</string>
+    <string name="product_icon_waffle">Gaufre</string>
+    <string name="product_icon_bottle">Boisson, bidon</string>
+    <string name="product_icon_tablet">Pastille, sel</string>
+    <string name="product_icon_banana">Banane, fruit</string>
+    <string name="product_icon_puree">Compote</string>
+    <string name="product_icon_candy">Bonbon, pâte de fruit</string>
+    <string name="product_icon_caffeine">Caféine</string>
+    <string name="product_icon_bag">Autre</string>
+    <string name="product_icon_choice">Icône : %1$s</string>
+    <string name="product_accent">Couleur de l\'icône</string>
+    <string name="product_accent_help">Pour distinguer deux produits du même type.</string>
+    <string name="product_accent_green">Citron</string>
+    <string name="product_accent_teal">Bleu canard</string>
+    <string name="product_accent_plum">Prune</string>
+    <string name="product_accent_slate">Ardoise</string>
+    <string name="product_accent_choice">Couleur : %1$s</string>
+
+    <!-- Ticket 049 : stock et seuil d'alerte. -->
+    <string name="products_stock_count">%1$s en stock</string>
+    <string name="products_stock_low">Stock bas</string>
+    <string name="products_stock_empty">Épuisé</string>
+    <string name="product_stock_section">Stock</string>
+    <string name="product_stock_intro">Chaque prise marquée « Pris » le décompte. Laisse vide si tu ne veux pas le suivre.</string>
+    <string name="product_stock">En stock (unités) — facultatif</string>
+    <string name="product_stock_help">Corrige-le quand tu veux.</string>
+    <string name="product_stock_threshold">Seuil d\'alerte — facultatif</string>
+    <string name="product_stock_threshold_help">« Stock bas » s\'affiche quand il en reste autant ou moins.</string>
+    <string name="product_error_stock_range">Entre 0 et 10\u00A0000.</string>
+    <string name="product_stock_minus">−1</string>
+    <string name="product_stock_plus">+1</string>
+    <string name="product_stock_add">+ N</string>
+    <string name="product_stock_minus_label">Retirer une unité du stock</string>
+    <string name="product_stock_plus_label">Ajouter une unité au stock</string>
+    <string name="product_stock_add_label">Ajouter un achat au stock</string>
+    <string name="product_stock_add_title">Ajouter un achat</string>
+    <string name="product_stock_add_field">Quantité reçue</string>
+    <string name="product_stock_add_help">Elle s\'ajoute au stock actuel.</string>
+    <string name="product_stock_add_confirm">Ajouter</string>
+    <string name="product_stock_add_too_much">Le stock est limité à 10\u00A0000 : tu peux en ajouter %1$s au plus.</string>
+    <!-- Ticket 052 : rappel à la création d'un produit dont le stock est laissé vide. -->
+    <string name="product_stock_reminder_text">Stock non renseigné : le produit sera proposé sans limite.</string>
+    <string name="product_stock_reminder_continue">Continuer</string>
 </resources>

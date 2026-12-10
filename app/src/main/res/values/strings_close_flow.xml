@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BUG-138 : croix « Fermer » des écrans du parcours d'une séance (plan, ravito, horaires). -->
+<resources>
+    <string name="navigate_close">Fermer</string>
+</resources>

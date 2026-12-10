@@ -1,9 +1,7 @@
 package app.fuel.engine.perceived
 
 import app.fuel.engine.IntensityLevel
-
-/** Sports couverts par la méthode simplifiée sans capteur (CAL-2). */
-enum class EnduranceSport { RUNNING, TRAIL, CYCLING_WITHOUT_POWER }
+import app.fuel.engine.Sport
 
 /** Intensité perçue, saisie de l'une des deux façons prévues par CAL-2 CA1, convertie en un indice commun. */
 sealed interface PerceivedIntensity {
@@ -30,15 +28,19 @@ data class TrailCourse(
 /**
  * Entrée du calcul glucidique sans capteur (CAL-2).
  *
- * @property sport course, trail ou vélo sans capteur.
+ * @property sport sport de la séance : tous passent par cette méthode quand la puissance n'est pas utilisée (vélo
+ * sans capteur compris, ticket 083 : plus d'énumération propre à la méthode).
  * @property intensity RPE 1–10 ou niveau nommé.
- * @property durationMinutes durée prévue (min). Obligatoire hors trail ; en trail, elle prime sur le parcours.
- * @property course parcours de trail (distance + D+), accepté seulement pour [EnduranceSport.TRAIL]. Ses champs
+ * @property durationMinutes durée prévue (min). Obligatoire sans parcours ; avec un parcours, elle prime sur lui.
+ * @property course parcours (distance + D+), accepté seulement si [Sport.supportsCourseEstimate] (trail). Ses champs
  * sont toujours vérifiés, même quand une durée saisie le rend inutile.
+ * @property sportSoftCapGramsPerHour plafond propre au sport (`SportRules`, ticket 111), en plus du plafond de la
+ * méthode (le plus bas des deux) ; `null` = aucun.
  */
 data class PerceivedEffortInput(
-    val sport: EnduranceSport,
+    val sport: Sport,
     val intensity: PerceivedIntensity,
     val durationMinutes: Double? = null,
-    val course: TrailCourse? = null
+    val course: TrailCourse? = null,
+    val sportSoftCapGramsPerHour: Double? = null
 )

@@ -6,18 +6,18 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import app.fuel.feature.onboarding.AppGate
 import app.fuel.feature.onboarding.AppViewModel
-import app.fuel.ui.FuelApp
+import app.fuel.navigation.FuelApp
+import app.fuel.navigation.appViewModelFactory
 import app.fuel.ui.theme.FuelTheme
+import kotlinx.coroutines.CoroutineName
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    // Ticket 092 : même fabrique que `FuelApp` (une seule construction d'AppViewModel).
     private val appViewModel: AppViewModel by viewModels {
-        viewModelFactory {
-            initializer { AppViewModel((application as FuelApplication).container.data.profileRepository) }
-        }
+        appViewModelFactory((application as FuelApplication).container)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -28,7 +28,8 @@ class MainActivity : ComponentActivity() {
             // Filet de sécurité : un « arrêt forcé » (ou la veille profonde One UI) annule les alarmes sans
             // prévenir l'appli ; à chaque ouverture on reprogramme la séance en cours (sans effet s'il n'y en a pas).
             // Pas dans Application.onCreate : le processus démarre aussi pour les alarmes elles-mêmes.
-            (application as FuelApplication).container.reminderController.reschedule("APP_OPEN")
+            val container = (application as FuelApplication).container
+            container.appScope.launch(CoroutineName("open-reschedule")) { container.liveSession.reschedule() }
         }
         enableEdgeToEdge()
         setContent {

@@ -52,7 +52,7 @@ INT-1 (CA1 à CA3).
   - Hors ligne, délai, 429 ou 5xx : la clé est enregistrée avec « non testée ».
 - **429** : le délai `Retry-After` (en secondes) est affiché en minutes.
 - **Sport non reconnu** (ex. `Swim`) : le formulaire garde le sport principal du profil et signale « À compléter : sport ». Un sport ne peut pas être vide dans le formulaire.
-- **Niveau équivalent** (course, trail, vélo sans FTP) : seuils sur l'IF, < 0,65 très facile, < 0,80 facile, < 0,90 tempo, < 1,00 seuil, sinon compétition. Sans `icu_intensity`, l'IF est déduit de `icu_training_load` (TSS = h × IF² × 100). **Hypothèse à valider avec D1.**
+- **Niveau équivalent** (course, trail, vélo sans FTP) : seuils sur l'IF, < 0,65 très facile, < 0,80 facile, < 0,90 tempo, < 1,00 seuil, sinon compétition. Sans `icu_intensity`, l'IF est déduit de `icu_training_load` (TSS = h × IF² × 100). **Hypothèse à valider avec D1.** (Mise à jour du 03/12/2026 : D1 course close, validée telle quelle ; seuils du vélo sans capteur fixés par le ticket 098.)
 - **`joules`** : utilisé (travail prévu, contrôles `PLANNED_WORK_*` du moteur) seulement pour le vélo en mode IF, donc avec une FTP au profil.
 - **FTP** :
   - Profil sans FTP : la séance est pré-remplie en niveau, avec « Utiliser 250 W comme FTP ». Ce bouton met le profil à jour puis ré-applique la séance en IF.

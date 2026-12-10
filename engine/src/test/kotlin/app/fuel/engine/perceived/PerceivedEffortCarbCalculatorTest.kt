@@ -13,6 +13,7 @@ import app.fuel.engine.MatrixRow
 import app.fuel.engine.PerceivedEffortParameters
 import app.fuel.engine.PiecewiseLinearTable
 import app.fuel.engine.RecoveryParameters
+import app.fuel.engine.Sport
 import app.fuel.engine.StepId
 import app.fuel.engine.WarningCode
 import app.fuel.engine.cycling.CyclingCarbCalculator
@@ -49,7 +50,7 @@ private fun rpe(v: Int) = PerceivedIntensity.Rpe(v)
 class PerceivedEffortCarbCalculatorTest {
     private val calculator = PerceivedEffortCarbCalculator()
 
-    private fun run(minutes: Double, intensity: PerceivedIntensity, sport: EnduranceSport = EnduranceSport.RUNNING) =
+    private fun run(minutes: Double, intensity: PerceivedIntensity, sport: Sport = Sport.RUNNING) =
         calculator.calculate(PerceivedEffortInput(sport, intensity, durationMinutes = minutes))
 
     @Nested
@@ -67,7 +68,7 @@ class PerceivedEffortCarbCalculatorTest {
             assertFalse(r.values.capped)
             assertTrue(r.warnings.isEmpty())
             assertEquals(listOf(AssumptionCode.PERCEIVED_EFFORT_ESTIMATE), r.assumptions)
-            assertEquals(EnduranceSport.RUNNING, r.sport)
+            assertEquals(Sport.RUNNING, r.sport)
             assertEquals(ENGINE_VERSION, r.engineVersion)
             assertEquals(EngineParameters.DEFAULT.perceivedEffort, r.parameters)
         }
@@ -166,7 +167,7 @@ class PerceivedEffortCarbCalculatorTest {
             course: TrailCourse?,
             minutes: Double? = null,
             intensity: PerceivedIntensity = level(IntensityLevel.EASY)
-        ) = calculator.calculate(PerceivedEffortInput(EnduranceSport.TRAIL, intensity, minutes, course))
+        ) = calculator.calculate(PerceivedEffortInput(Sport.TRAIL, intensity, minutes, course))
 
         /**
          * C-T01 : 22 km, 2 000 m D+, vitesse par défaut 8 km-effort/h ⇒ 22 + 20 = 42 km-effort ⇒ 5,25 h ;
@@ -246,7 +247,7 @@ class PerceivedEffortCarbCalculatorTest {
             val t = success(trail(null, minutes = 180.0))
             val r = success(run(180.0, level(IntensityLevel.EASY)))
             assertEquals(r.values, t.values)
-            assertEquals(EnduranceSport.TRAIL, t.sport)
+            assertEquals(Sport.TRAIL, t.sport)
         }
 
         @Test
@@ -310,7 +311,7 @@ class PerceivedEffortCarbCalculatorTest {
 
         @Test
         fun `duration is required outside trail`() {
-            for (sport in listOf(EnduranceSport.RUNNING, EnduranceSport.CYCLING_WITHOUT_POWER)) {
+            for (sport in listOf(Sport.RUNNING, Sport.CYCLING)) {
                 assertEquals(
                     listOf(InputError.DURATION_MISSING),
                     errors(calculator.calculate(PerceivedEffortInput(sport, rpe(5))))
@@ -325,7 +326,7 @@ class PerceivedEffortCarbCalculatorTest {
         @Test
         fun `all errors are returned together`() {
             val input = PerceivedEffortInput(
-                EnduranceSport.TRAIL,
+                Sport.TRAIL,
                 rpe(12),
                 durationMinutes = -1.0,
                 course = TrailCourse(-1.0, -1.0, 0.0)
@@ -398,7 +399,7 @@ class PerceivedEffortCarbCalculatorTest {
                 listOf(MatrixRow(5.0, PiecewiseLinearTable(listOf(Breakpoint(0.0, 150.0), Breakpoint(6.0, 150.0)))))
             )
             val custom = PerceivedEffortCarbCalculator(PerceivedEffortParameters(carbsByDurationAndIntensity = flat150))
-            val r = success(custom.calculate(PerceivedEffortInput(EnduranceSport.RUNNING, rpe(5), 120.0)))
+            val r = success(custom.calculate(PerceivedEffortInput(Sport.RUNNING, rpe(5), 120.0)))
             assertEquals(150.0, r.values.rawTargetGramsPerHour, 1e-9)
             assertEquals(90.0, r.values.targetGramsPerHour, 1e-9)
             assertEquals(180.0, r.values.totalGrams, 1e-9)
@@ -430,7 +431,7 @@ class PerceivedEffortCarbCalculatorTest {
 
         @Test
         fun `same input gives the same result`() {
-            val input = PerceivedEffortInput(EnduranceSport.TRAIL, rpe(6), course = TrailCourse(35.0, 1_800.0))
+            val input = PerceivedEffortInput(Sport.TRAIL, rpe(6), course = TrailCourse(35.0, 1_800.0))
             assertEquals(
                 PerceivedEffortCarbCalculator().calculate(input),
                 PerceivedEffortCarbCalculator().calculate(input)
@@ -456,7 +457,7 @@ class PerceivedEffortCarbCalculatorTest {
         }
 
         private fun noSensor(minutes: Double, intensity: PerceivedIntensity) =
-            success(run(minutes, intensity, EnduranceSport.CYCLING_WITHOUT_POWER)).values.targetGramsPerHour
+            success(run(minutes, intensity, Sport.CYCLING)).values.targetGramsPerHour
 
         @Test
         fun `85 min endurance - CAL-1 CA2 case`() {
@@ -504,7 +505,7 @@ class PerceivedEffortCarbCalculatorTest {
             val params = RecoveryParameters(minCarbGrams = 40.0, maxCarbGrams = 60.0, withinMinutes = 30.0)
             val r = success(
                 PerceivedEffortCarbCalculator(recoveryParameters = params)
-                    .calculate(PerceivedEffortInput(EnduranceSport.RUNNING, rpe(5), 60.0))
+                    .calculate(PerceivedEffortInput(Sport.RUNNING, rpe(5), 60.0))
             )
             assertEquals(40.0, r.recovery.minCarbGrams, 1e-9)
             assertEquals(60.0, r.recovery.maxCarbGrams, 1e-9)

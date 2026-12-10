@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ticket 078 : thèmes du menu des réglages et valeurs actuelles (pastilles). -->
+    <string name="settings_section_profile">Toi</string>
+    <string name="settings_section_connections">Séances et rappels</string>
+    <string name="settings_section_app">Tes données et l\'appli</string>
+    <string name="settings_value_intervals_connected">Connecté</string>
+    <string name="settings_value_intervals_disconnected">Non connecté</string>
+    <string name="intervals_settings_pill_rejected">Clé refusée</string>
+    <string name="settings_value_reminders_ready">Prêts</string>
+    <string name="settings_value_reminders_reduced">Fiabilité réduite</string>
+    <string name="settings_value_reminders_blocked">Bloqués</string>
+    <!-- Pastilles du diagnostic des rappels (un état = couleur + icône + mot). -->
+    <string name="reminders_pill_ok">OK</string>
+    <string name="reminders_pill_warning">À régler</string>
+    <string name="reminders_pill_blocked">Bloquant</string>
+    <!-- BUG-151 : une phrase par état global, sans redire la pastille ni minimiser une panne. -->
+    <string name="reminders_status_reduced">Des rappels peuvent arriver en retard.</string>
+    <string name="reminders_status_blocked">Aucun rappel ne s\'affichera tant que les notifications sont bloquées.</string>
+    <!-- BUG-150 : identifiant enregistré, masqué, en aide sous le champ vide. -->
+    <string name="intervals_settings_athlete_current">Actuel : %1$s. Laisse vide pour le garder.</string>
+</resources>

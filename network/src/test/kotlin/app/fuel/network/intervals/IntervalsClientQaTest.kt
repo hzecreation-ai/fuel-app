@@ -1,8 +1,7 @@
 package app.fuel.network.intervals
 
-import app.fuel.data.model.Sport
-import app.fuel.data.secrets.IntervalsCredentials
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.Sport
 import app.fuel.network.common.HttpClientFactory
 import app.fuel.network.common.NetworkError
 import app.fuel.network.common.NetworkResult
@@ -16,6 +15,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.util.Base64
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -30,7 +30,8 @@ import org.junit.Test
  */
 class IntervalsClientQaTest {
     private val key = "qa-fake-key-0123456789"
-    private val credentials = IntervalsCredentials("0", key)
+    private val athleteId = "0"
+    private val apiKey = key
     private val today = LocalDate.parse("2026-11-26")
     private val requests = mutableListOf<HttpRequestData>()
 
@@ -47,7 +48,7 @@ class IntervalsClientQaTest {
     private fun MockRequestHandleScope.json(body: String, status: HttpStatusCode = HttpStatusCode.OK) =
         respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
 
-    private suspend fun IntervalsClient.week() = plannedWorkouts(credentials, today, today.plusDays(6))
+    private suspend fun IntervalsClient.week() = plannedWorkouts(athleteId, apiKey, today, today.plusDays(6))
 
     private fun weekOf(fixtureName: String): List<PlannedWorkout> = kotlinx.coroutines.runBlocking {
         (client { json(fixture(fixtureName)) }.week() as NetworkResult.Success).value
@@ -104,11 +105,11 @@ class IntervalsClientQaTest {
         assertEquals(LocalDateTime.parse("2026-11-26T14:30:00"), noType.start)
         assertEquals(1, noType.durationMinutes)
 
-        // Sans identifiant : écarté. Date sans heure : départ inconnu, rangé en dernier.
+        // Sans identifiant : écarté. Date sans heure : départ par défaut à 09:00, signalé (BUG-033 CA1).
         assertEquals(7, list.size)
-        val dateOnly = list.last()
-        assertEquals("82000008", dateOnly.id)
-        assertNull(dateOnly.start)
+        val dateOnly = byId.getValue("82000008")
+        assertEquals(LocalTime.of(9, 0), dateOnly.start?.toLocalTime())
+        assertTrue(dateOnly.startTimeDefaulted)
         assertEquals(Sport.RUNNING, dateOnly.sport)
         assertNull(dateOnly.intensityFactor)
         assertEquals(IntensityLevel.TEMPO, dateOnly.level)
@@ -116,8 +117,8 @@ class IntervalsClientQaTest {
 
     @Test
     fun `key with colon is sent whole in Basic auth, never in the URL`() = runTest {
-        val tricky = IntervalsCredentials("0", "abc:def/ghi+jkl=")
-        client { json("[]") }.plannedWorkouts(tricky, today, today)
+        val tricky = "abc:def/ghi+jkl="
+        client { json("[]") }.plannedWorkouts(athleteId, tricky, today, today)
 
         val request = requests.single()
         val expected = "Basic " + Base64.getEncoder().encodeToString("API_KEY:abc:def/ghi+jkl=".toByteArray())
@@ -133,7 +134,6 @@ class IntervalsClientQaTest {
 
         assertEquals(NetworkResult.Failure(NetworkError.Unauthorized), result)
         assertFalse(result.toString().contains(key))
-        assertFalse(credentials.toString().contains(key))
     }
 
     @Test

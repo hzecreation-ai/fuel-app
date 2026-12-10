@@ -16,22 +16,31 @@ import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import app.fuel.MainActivity
 import app.fuel.R
+import app.fuel.data.model.SessionStatus
+import app.fuel.feature.session.SessionFormat
 import java.text.DateFormat
 import java.util.Date
+import kotlin.math.abs
 
 /**
  * Notifications des rappels (architecture §8.3) :
- * - canal « Prises » haute importance (son + vibration), relayé sur la montre / le compteur ;
+ * - canal « Prises » haute importance (son + vibration), relayé sur la montre / le compteur ; titre et texte
+ *   ≤ 40 caractères ; la notification de prise précédente est annulée à chaque nouvelle (pas de regroupement
+ *   système à partir de 4, note du ticket 002 ; design 015) ;
  * - canal « Séance en cours » silencieux pour la notification du service, séparé pour ne pas encombrer la montre.
  */
 object ReminderNotifications {
     const val CHANNEL_INTAKES = "intakes"
     const val CHANNEL_LIVE = "live_session"
     const val LIVE_NOTIFICATION_ID = 1
+    const val TEST_NOTIFICATION_ID = 3
+    private const val INTAKE_NOTIFICATION_BASE = 10_000
+    private const val INTAKE_NOTIFICATION_RANGE = 100_000
     private const val OPEN_APP_REQUEST_CODE = 1
     private val VIBRATION = longArrayOf(0, 400, 200, 400)
 
-    fun intakeNotificationId(index: Int) = 1000 + index
+    fun reminderNotificationId(key: String): Int =
+        INTAKE_NOTIFICATION_BASE + abs(key.hashCode() % INTAKE_NOTIFICATION_RANGE)
 
     fun ensureChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -43,6 +52,7 @@ object ReminderNotifications {
             description = context.getString(R.string.channel_intakes_description)
             enableVibration(true)
             vibrationPattern = VIBRATION
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
         val live = NotificationChannel(
             CHANNEL_LIVE,
@@ -57,73 +67,86 @@ object ReminderNotifications {
         manager.createNotificationChannels(listOf(intakes, live))
     }
 
+    /** Autorisation d'exécution des notifications (Android 13+). */
     fun canPost(context: Context): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
         PackageManager.PERMISSION_GRANTED
 
-    /**
-     * Notifications réellement visibles : autorisées pour l'appli **et** canal « Prises » non désactivé.
-     * Journalisé à chaque prise (`notif_ok=`) pour distinguer « alarme en retard » de « notification masquée ».
-     */
+    /** Notifications réellement visibles : autorisées pour l'appli **et** canal « Prises » non désactivé. */
     fun notificationsOk(context: Context): Boolean {
         val compat = NotificationManagerCompat.from(context)
         val channel = compat.getNotificationChannel(CHANNEL_INTAKES)
-        return compat.areNotificationsEnabled() &&
+        return canPost(context) && compat.areNotificationsEnabled() &&
             (channel == null || channel.importance != NotificationManager.IMPORTANCE_NONE)
     }
 
-    fun intakeTitle(context: Context, session: PocSession, index: Int): String = ReminderPlan.fitNotificationText(
-        context.getString(
-            R.string.intake_title,
-            index,
-            session.intakeCount,
-            ReminderPlan.formatSessionTime(ReminderPlan.sessionTimeMs(session, index))
-        )
-    )
-
-    fun showIntake(context: Context, session: PocSession, index: Int) {
+    /** Rappel de prise (ou de boisson seule) : actions « Pris » / « Sauté » pour une prise enregistrée. */
+    fun showReminder(context: Context, sessionId: Long, reminder: LiveReminder) {
         if (!canPost(context)) return
-        val notification = NotificationCompat.Builder(context, CHANNEL_INTAKES)
+        cancelReminders(context)
+        val builder = NotificationCompat.Builder(context, CHANNEL_INTAKES)
             .setSmallIcon(R.drawable.ic_stat_fuel)
-            .setContentTitle(intakeTitle(context, session, index))
-            .setContentText(ReminderPlan.fitNotificationText(context.getString(R.string.intake_text)))
+            .setContentTitle(ReminderPlan.fitNotificationText(reminder.title))
+            .setContentText(ReminderPlan.fitNotificationText(reminder.text))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVibrate(VIBRATION)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
             .setContentIntent(openAppIntent(context))
-            .addAction(0, context.getString(R.string.action_taken), actionIntent(context, session.id, index, true))
-            .addAction(0, context.getString(R.string.action_skipped), actionIntent(context, session.id, index, false))
-            .build()
-        safeNotify(context, intakeNotificationId(index), notification)
-    }
-
-    fun cancelIntake(context: Context, index: Int) {
-        NotificationManagerCompat.from(context).cancel(intakeNotificationId(index))
-    }
-
-    /** Notification du service ; [session] nul : notification minimale (le service s'arrête aussitôt). */
-    fun buildLive(context: Context, session: PocSession?, degraded: Boolean): Notification {
-        val next = session?.let(ReminderPlan::nextPending)
-        val text = when {
-            session == null -> context.getString(R.string.live_done)
-
-            session.status == SessionStatus.PAUSED -> context.getString(R.string.live_paused)
-
-            next == null -> context.getString(R.string.live_done)
-
-            else -> context.getString(
-                R.string.live_next,
-                next,
-                session.intakeCount,
-                DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(ReminderPlan.plannedWallMs(session, next)))
-            )
+        reminder.intakeId?.let { intakeId ->
+            builder
+                .addAction(
+                    0,
+                    context.getString(R.string.action_taken),
+                    intakeIntent(context, sessionId, intakeId, true)
+                )
+                .addAction(
+                    0,
+                    context.getString(R.string.action_skipped),
+                    intakeIntent(context, sessionId, intakeId, false)
+                )
         }
+        safeNotify(context, reminderNotificationId(reminder.key), builder.build())
+    }
+
+    /** Notification du rappel de test (écran Rappels & batterie), sur le canal « Prises » comme un vrai rappel. */
+    fun showTest(context: Context) {
+        if (!canPost(context)) return
+        val notification = NotificationCompat.Builder(context, CHANNEL_INTAKES)
+            .setSmallIcon(R.drawable.ic_stat_fuel)
+            .setContentTitle(context.getString(R.string.reminder_test_title))
+            .setContentText(context.getString(R.string.reminder_test_text))
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVibrate(VIBRATION)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setAutoCancel(true)
+            .setContentIntent(openAppIntent(context))
+            .build()
+        safeNotify(context, TEST_NOTIFICATION_ID, notification)
+    }
+
+    /** Annule les notifications de prise affichées (nouvelle prise, arrêt de la séance). */
+    fun cancelReminders(context: Context) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.activeNotifications
+            .filter { it.notification.channelId == CHANNEL_INTAKES && it.id != TEST_NOTIFICATION_ID }
+            .forEach { manager.cancel(it.tag, it.id) }
+    }
+
+    fun cancelReminder(context: Context, key: String) {
+        NotificationManagerCompat.from(context).cancel(reminderNotificationId(key))
+    }
+
+    /**
+     * Notification du service « Séance en cours » ; [snapshot] nul : notification minimale (le service s'arrête
+     * ou attend l'état). Titre : prochaine prise et son heure ; texte : glucides pris ; chrono système ; actions
+     * Pris / Sauté (prise courante) et Pause / Reprendre (design 015, SEC-9).
+     */
+    fun buildLive(context: Context, snapshot: LiveSnapshot?, degraded: Boolean, nowWallMs: Long): Notification {
         val builder = NotificationCompat.Builder(context, CHANNEL_LIVE)
             .setSmallIcon(R.drawable.ic_stat_fuel)
-            .setContentTitle(context.getString(if (degraded) R.string.live_title_degraded else R.string.live_title))
-            .setContentText(text)
             .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -131,15 +154,56 @@ object ReminderNotifications {
             .setLocalOnly(true)
             .setContentIntent(openAppIntent(context))
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-        if (session?.status == SessionStatus.RUNNING) {
-            builder.setUsesChronometer(true).setShowWhen(true).setWhen(session.startWallMs + session.pausedTotalMs)
+        if (degraded) builder.setSubText(context.getString(R.string.live_degraded))
+        if (snapshot == null) {
+            return builder.setContentTitle(context.getString(R.string.channel_live_name)).build()
         }
+        val session = snapshot.session
+        val paused = session.status == SessionStatus.PAUSED
+        val next = snapshot.nextReminder(nowWallMs)
+        val title = when {
+            paused -> context.getString(R.string.live_paused)
+
+            next == null -> context.getString(R.string.live_done)
+
+            else -> context.getString(
+                R.string.live_next,
+                DateFormat.getTimeInstance(DateFormat.SHORT)
+                    .format(Date(ReminderPlan.plannedWallMs(session, next.offsetSec))),
+                next.title
+            )
+        }
+        builder
+            .setContentTitle(title)
+            .setContentText(context.getString(R.string.live_text, SessionFormat.number(snapshot.realizedCarbsG)))
+        if (!paused) {
+            builder.setUsesChronometer(true).setShowWhen(true)
+                .setWhen((session.startedAt ?: nowWallMs) + session.pausedTotalMs)
+        }
+        snapshot.current?.let { intake ->
+            builder
+                .addAction(
+                    0,
+                    context.getString(R.string.action_taken),
+                    intakeIntent(context, session.id, intake.id, true)
+                )
+                .addAction(
+                    0,
+                    context.getString(R.string.action_skipped),
+                    intakeIntent(context, session.id, intake.id, false)
+                )
+        }
+        builder.addAction(
+            0,
+            context.getString(if (paused) R.string.live_action_resume else R.string.live_action_pause),
+            pauseIntent(context, session.id, resume = paused)
+        )
         return builder.build()
     }
 
-    fun updateLive(context: Context, session: PocSession, degraded: Boolean) {
+    fun updateLive(context: Context, snapshot: LiveSnapshot?, degraded: Boolean, nowWallMs: Long) {
         if (!canPost(context)) return
-        safeNotify(context, LIVE_NOTIFICATION_ID, buildLive(context, session, degraded))
+        safeNotify(context, LIVE_NOTIFICATION_ID, buildLive(context, snapshot, degraded, nowWallMs))
     }
 
     /** Autorisation vérifiée par [canPost] ; elle peut être retirée entre-temps : on ignore alors la notification. */
@@ -158,17 +222,31 @@ object ReminderNotifications {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
-    private fun actionIntent(context: Context, sessionId: Long, index: Int, taken: Boolean): PendingIntent {
+    /** Mêmes PendingIntent depuis le téléphone ou relayés par la montre (design 015). */
+    private fun intakeIntent(context: Context, sessionId: Long, intakeId: Long, taken: Boolean): PendingIntent {
+        val action = if (taken) NotificationActionReceiver.ACTION_TAKEN else NotificationActionReceiver.ACTION_SKIPPED
         val intent = Intent(context, NotificationActionReceiver::class.java)
-            .setAction(
-                if (taken) NotificationActionReceiver.ACTION_TAKEN else NotificationActionReceiver.ACTION_SKIPPED
-            )
-            .setData("fuel-poc://action/$index/$taken".toUri())
+            .setAction(action)
+            .setData("fuel://action/$sessionId/$intakeId/$taken".toUri())
             .putExtra(NotificationActionReceiver.EXTRA_SESSION_ID, sessionId)
-            .putExtra(NotificationActionReceiver.EXTRA_INDEX, index)
+            .putExtra(NotificationActionReceiver.EXTRA_INTAKE_ID, intakeId)
         return PendingIntent.getBroadcast(
             context,
-            index * 2 + if (taken) 0 else 1,
+            0,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    private fun pauseIntent(context: Context, sessionId: Long, resume: Boolean): PendingIntent {
+        val action = if (resume) NotificationActionReceiver.ACTION_RESUME else NotificationActionReceiver.ACTION_PAUSE
+        val intent = Intent(context, NotificationActionReceiver::class.java)
+            .setAction(action)
+            .setData("fuel://action/$sessionId/$action".toUri())
+            .putExtra(NotificationActionReceiver.EXTRA_SESSION_ID, sessionId)
+        return PendingIntent.getBroadcast(
+            context,
+            0,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )

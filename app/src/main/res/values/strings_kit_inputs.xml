@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ticket 060 : kit J de saisie (compteur, bande de la semaine). -->
+<resources>
+    <!-- Compteur d'un produit : « × 4 » (espace insécable). -->
+    <string name="kit_stepper_count">× %1$d</string>
+
+    <!-- Bande de la semaine : description complète d'un jour, « mardi 2 décembre, 1 séance ». -->
+    <plurals name="kit_week_day_sessions">
+        <item quantity="one">%1$s, %2$d séance</item>
+        <item quantity="many">%1$s, %2$d séances</item>
+        <item quantity="other">%1$s, %2$d séances</item>
+    </plurals>
+    <string name="kit_week_day_no_session">%1$s, aucune séance</string>
+    <!-- Préfixe du jour courant : « aujourd’hui, mardi 2 décembre, 1 séance ». -->
+    <string name="kit_week_today">aujourd’hui, %1$s</string>
+    <!-- Ticket BUG-135 : description de l'icône d'avertissement sous un champ (avertissement non bloquant). -->
+    <string name="kit_field_warning">Attention</string>
+</resources>

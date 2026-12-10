@@ -1,0 +1,324 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1980" height="940" viewBox="0 0 1980 940">
+<title>Ticket 024 — Mélange A + B, variante AB1 « Citron nuit » (fidèle) — maquette indicative</title>
+<style>
+  text{font-family:Manrope,'Segoe UI',Roboto,Arial,sans-serif;font-variant-numeric:tabular-nums}
+  .num{font-family:'Saira Condensed','Barlow Condensed','Roboto Condensed','Arial Narrow',sans-serif;font-weight:700}
+  .b{font-weight:800}.m{font-weight:600}
+  /* sombre (défaut) */
+  .dk .bg{fill:#0A0C0F}.dk .sf{fill:#181C20}.dk .tx{fill:#F5F7F5;color:#F5F7F5}.dk .t2{fill:#A0A8B0;color:#A0A8B0}
+  .dk .ac{fill:#C8F03C}.dk .onAc{fill:#0A0C0F;color:#0A0C0F}.dk .acTx{fill:#C8F03C;color:#C8F03C}
+  .dk .ton{fill:#2A3311}.dk .tonTx{fill:#C8F03C;color:#C8F03C}
+  .dk .gluC{fill:#262A12}.dk .glu{fill:#E3F59A;color:#E3F59A}.dk .eauC{fill:#12262A}.dk .eau{fill:#9FE3EE;color:#9FE3EE}
+  .dk .naC{fill:#241A2A}.dk .na{fill:#E2B8F0;color:#E2B8F0}
+  .dk .ok{fill:#5BE38A;color:#5BE38A}.dk .okC{fill:#173A28}.dk .warn{fill:#FFE066;color:#FFE066}.dk .warnC{fill:#3A3410}
+  .dk .err{fill:#FF7A6E;color:#FF7A6E}.dk .errC{fill:#46182A}.dk .amb{fill:#FFB870;color:#FFB870}.dk .ambC{fill:#3A2410}
+  .dk .trk{stroke:#262B31}.dk .ln{stroke:#262B31}.dk .stp{fill:#22272C}.dk .nav{fill:#111417}
+  .dk .sOk{stroke:#5BE38A}.dk .sLo{stroke:#FFE066}.dk .sHi{stroke:#FF7A6E}.dk .sHi2{stroke:#FFC2BB}
+  /* clair */
+  .lt .bg{fill:#F4F5F0}.lt .sf{fill:#FFFFFF}.lt .tx{fill:#0E1113;color:#0E1113}.lt .t2{fill:#4A5058;color:#4A5058}
+  .lt .ac{fill:#14171A}.lt .onAc{fill:#C8F03C;color:#C8F03C}.lt .acTx{fill:#4A6B00;color:#4A6B00}
+  .lt .ton{fill:#EEF7CF}.lt .tonTx{fill:#3D5800;color:#3D5800}
+  .lt .gluC{fill:#F1F6DA}.lt .glu{fill:#4A6B00;color:#4A6B00}.lt .eauC{fill:#E2F3F5}.lt .eau{fill:#00677F;color:#00677F}
+  .lt .naC{fill:#F4E8F6}.lt .na{fill:#7B3A6E;color:#7B3A6E}
+  .lt .ok{fill:#1E6B3A;color:#1E6B3A}.lt .okC{fill:#DDF3E4}.lt .warn{fill:#6B5A00;color:#6B5A00}.lt .warnC{fill:#FFF4B8}
+  .lt .err{fill:#B3261E;color:#B3261E}.lt .errC{fill:#FCE3E0}.lt .amb{fill:#9A4A00;color:#9A4A00}.lt .ambC{fill:#FFE3C7}
+  .lt .trk{stroke:#E3E6E0}.lt .ln{stroke:#E3E6E0}.lt .stp{fill:#F0F1EC}.lt .nav{fill:#FFFFFF}.lt .shd{filter:url(#sh)}
+</style>
+<defs>
+  <clipPath id="ph"><rect width="360" height="780" rx="30"/></clipPath>
+  <filter id="sh" x="-10%" y="-10%" width="120%" height="135%"><feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#0E1113" flood-opacity="0.08"/></filter>
+  <symbol id="i-bike" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="16" r="3.5"/><circle cx="18.5" cy="16" r="3.5"/><path d="M5.5 16 9 9h6l3.5 7M9 9l3 7 3-7M8 6h3"/></g></symbol>
+  <symbol id="i-run" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="15" cy="4" r="2" fill="currentColor"/><path d="M13 8 10 13l3 2-1 6M10 13l-4 1M13 8l4 3M13 15l4 3"/></g></symbol>
+  <symbol id="i-gel" viewBox="0 0 24 24"><path fill="currentColor" d="M8 2h8v3l2 2v13a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V7l2-2z"/></symbol>
+  <symbol id="i-drop" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2s-7 8-7 13a7 7 0 0 0 14 0c0-5-7-13-7-13z"/></symbol>
+  <symbol id="i-salt" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2l7 7-7 13-7-13z"/></symbol>
+  <symbol id="i-bar" viewBox="0 0 24 24"><rect x="2" y="8" width="20" height="8" rx="3" fill="currentColor"/></symbol>
+  <symbol id="i-bottle" viewBox="0 0 24 24"><path fill="currentColor" d="M9 1h6v3l2 2v15a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V6l2-2z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path fill="currentColor" d="M5 8h14l-7 10z"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path fill="currentColor" d="M5 16h14L12 6z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M7 4v16l13-8z"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H5m6-7-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path fill="currentColor" d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></symbol>
+  <symbol id="i-hist" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></g></symbol>
+  <symbol id="i-bag" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 8h14l-1 13H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></g></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor"><circle cx="12" cy="12" r="7.5" stroke-width="3.5" stroke-dasharray="3.2 2.7"/><circle cx="12" cy="12" r="4.5" stroke-width="2"/></g></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></g></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-compose" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></g></symbol>
+</defs>
+
+<rect width="1980" height="940" fill="#E6E8EB"/>
+<text x="30" y="42" font-size="28" font-weight="800" fill="#1A1D21">Mélange A + B — variante AB1 « Citron nuit » (fidèle)</text>
+<text x="30" y="70" font-size="15" fill="#3A4048">Structure de B (semaine, grande carte arrondie, tuiles douces, pastilles, anneaux) avec les couleurs de A : fond sombre, citron comme seul accent, nutriments en teintes sombres dérivées. Ambre = ravito.</text>
+<g transform="translate(1886,10)">
+  <rect width="64" height="64" rx="18" fill="#181C20"/>
+  <circle cx="32" cy="32" r="21" fill="#C8F03C"/>
+  <path d="M32 20s-8 9-8 14a8 8 0 0 0 16 0c0-5-8-14-8-14z" fill="#0A0C0F"/>
+  <circle cx="48" cy="16" r="6" fill="#FFB870"/>
+</g>
+<text x="1874" y="48" font-size="13" text-anchor="end" fill="#3A4048">Icône proposée</text>
+
+<!-- ============ 1. ACCUEIL (sombre) ============ -->
+<g transform="translate(30,96)" class="dk"><g clip-path="url(#ph)">
+  <rect class="bg" width="360" height="780"/>
+  <text x="24" y="22" font-size="13" class="t2">11:18</text><text x="336" y="22" font-size="13" text-anchor="end" class="t2">82 %</text>
+  <text x="20" y="64" font-size="28" class="tx b">Bonjour !</text>
+  <text x="20" y="90" font-size="15" class="t2">Mardi 1 décembre</text>
+  <circle cx="316" cy="60" r="24" class="ton"/><use xlink:href="#i-plus" x="304" y="48" width="24" height="24" class="tonTx"/>
+  <g font-size="13" text-anchor="middle">
+    <rect x="22" y="104" width="40" height="60" rx="20" class="sf"/><text x="42" y="126" class="t2">L</text><text x="42" y="150" font-size="20" class="num tx">30</text>
+    <rect x="68" y="104" width="40" height="60" rx="20" class="ac"/><text x="88" y="126" class="onAc b">M</text><text x="88" y="150" font-size="20" class="num onAc">1</text>
+    <rect x="114" y="104" width="40" height="60" rx="20" class="sf"/><text x="134" y="126" class="t2">M</text><text x="134" y="150" font-size="20" class="num tx">2</text><circle cx="134" cy="157" r="3" class="acTx"/>
+    <rect x="160" y="104" width="40" height="60" rx="20" class="sf"/><text x="180" y="126" class="t2">J</text><text x="180" y="150" font-size="20" class="num tx">3</text>
+    <rect x="206" y="104" width="40" height="60" rx="20" class="sf"/><text x="226" y="126" class="t2">V</text><text x="226" y="150" font-size="20" class="num tx">4</text><circle cx="226" cy="157" r="3" class="acTx"/>
+    <rect x="252" y="104" width="40" height="60" rx="20" class="sf"/><text x="272" y="126" class="t2">S</text><text x="272" y="150" font-size="20" class="num tx">5</text>
+    <rect x="298" y="104" width="40" height="60" rx="20" class="sf"/><text x="318" y="126" class="t2">D</text><text x="318" y="150" font-size="20" class="num tx">6</text><circle cx="318" cy="157" r="3" class="acTx"/>
+  </g>
+  <rect x="16" y="184" width="328" height="324" rx="28" class="sf"/>
+  <rect x="16" y="184" width="328" height="96" rx="28" class="ton"/><rect x="16" y="240" width="328" height="40" class="ton"/>
+  <circle cx="52" cy="232" r="24" class="bg"/><use xlink:href="#i-bike" x="39" y="219" width="26" height="26" class="acTx"/>
+  <text x="88" y="222" font-size="15" class="tonTx b">Demain · 08:30</text>
+  <text x="88" y="247" font-size="19" class="tx b">Sortie longue des cols</text>
+  <text x="88" y="269" font-size="14" class="t2">Vélo · 2 h 30 · Intervals.icu</text>
+  <rect x="28" y="294" width="96" height="88" rx="18" class="gluC"/>
+  <text x="40" y="316" font-size="14" class="glu b">Glucides</text><text x="40" y="354" font-size="34" class="num tx">75</text><text x="40" y="373" font-size="14" class="t2">g/h</text>
+  <rect x="132" y="294" width="96" height="88" rx="18" class="eauC"/>
+  <text x="144" y="316" font-size="14" class="eau b">Eau</text><text x="144" y="354" font-size="34" class="num tx">600</text><text x="144" y="373" font-size="14" class="t2">mL/h</text>
+  <rect x="236" y="294" width="96" height="88" rx="18" class="naC"/>
+  <text x="248" y="316" font-size="14" class="na b">Sodium</text><text x="248" y="354" font-size="34" class="num tx">500</text><text x="248" y="373" font-size="14" class="t2">mg/h</text>
+  <rect x="28" y="394" width="132" height="32" rx="16" class="okC"/><use xlink:href="#i-check" x="38" y="401" width="18" height="18" class="ok"/><text x="60" y="415" font-size="14" class="ok b">Ravito prêt</text>
+  <rect x="168" y="394" width="150" height="32" rx="16" class="okC"/><use xlink:href="#i-check" x="178" y="401" width="18" height="18" class="ok"/><text x="200" y="415" font-size="14" class="ok b">Horaires prêts</text>
+  <rect x="28" y="442" width="140" height="52" rx="26" class="ton"/><text x="98" y="474" font-size="16" text-anchor="middle" class="tonTx b">Voir le plan</text>
+  <rect x="176" y="442" width="156" height="52" rx="26" class="ac"/><use xlink:href="#i-play" x="198" y="456" width="22" height="22" class="onAc"/><text x="270" y="474" font-size="16" text-anchor="middle" class="onAc b">Démarrer</text>
+  <text x="20" y="544" font-size="18" class="tx b">À venir</text>
+  <text x="340" y="544" font-size="15" text-anchor="end" class="acTx b">Tout voir</text>
+  <rect x="16" y="558" width="328" height="132" rx="24" class="sf"/>
+  <circle cx="48" cy="591" r="20" class="ton"/><use xlink:href="#i-run" x="37" y="580" width="22" height="22" class="tonTx"/>
+  <text x="80" y="585" font-size="16" class="tx b">Course à pied</text>
+  <rect x="216" y="566" width="120" height="26" rx="13" class="ambC"/><use xlink:href="#i-compose" x="224" y="570" width="18" height="18" class="amb"/><text x="246" y="584" font-size="14" class="amb b">À composer</text>
+  <text x="80" y="609" font-size="14" class="t2">ven. 4 déc. · 12:15 · 1 h 15</text>
+  <line x1="32" y1="624" x2="328" y2="624" class="ln" stroke-width="1.5"/>
+  <circle cx="48" cy="657" r="20" class="ton"/><use xlink:href="#i-run" x="37" y="646" width="22" height="22" class="tonTx"/>
+  <text x="80" y="653" font-size="16" class="tx b">Trail des crêtes</text>
+  <text x="80" y="675" font-size="14" class="t2">dim. 6 déc. · 09:00 · 3 h 00</text>
+  <use xlink:href="#i-chev" x="310" y="645" width="24" height="24" class="t2"/>
+  <rect class="nav" x="0" y="708" width="360" height="72"/>
+  <rect class="ac" x="17" y="714" width="56" height="32" rx="16"/>
+  <use xlink:href="#i-home" x="33" y="718" width="24" height="24" class="onAc"/>
+  <use xlink:href="#i-hist" x="123" y="718" width="24" height="24" class="t2"/>
+  <use xlink:href="#i-bag" x="213" y="718" width="24" height="24" class="t2"/>
+  <use xlink:href="#i-gear" x="303" y="718" width="24" height="24" class="t2"/>
+  <text x="45" y="764" font-size="12" text-anchor="middle" class="tx b">Accueil</text>
+  <text x="135" y="764" font-size="12" text-anchor="middle" class="t2">Historique</text>
+  <text x="225" y="764" font-size="12" text-anchor="middle" class="t2">Produits</text>
+  <text x="315" y="764" font-size="12" text-anchor="middle" class="t2">Réglages</text>
+</g><rect width="360" height="780" rx="30" fill="none" stroke="#3A3F45" stroke-width="2"/></g>
+
+<!-- ============ 2. RÉSULTAT (sombre) ============ -->
+<g transform="translate(420,96)" class="dk"><g clip-path="url(#ph)">
+  <rect class="bg" width="360" height="780"/>
+  <text x="24" y="22" font-size="13" class="t2">11:20</text><text x="336" y="22" font-size="13" text-anchor="end" class="t2">82 %</text>
+  <use xlink:href="#i-back" x="16" y="40" width="24" height="24" class="tx"/>
+  <text x="56" y="59" font-size="20" class="tx b">Résultat</text>
+  <text x="340" y="59" font-size="16" text-anchor="end" class="acTx b">Modifier</text>
+  <text x="20" y="104" font-size="24" class="tx b">Sortie longue des cols</text>
+  <text x="20" y="128" font-size="14" class="t2">Vélo · 2 h 30 · 20 °C · 50 % d'humidité</text>
+  <rect x="16" y="146" width="328" height="104" rx="24" class="gluC"/>
+  <circle cx="60" cy="198" r="26" class="bg"/><use xlink:href="#i-gel" x="47" y="185" width="26" height="26" class="glu"/>
+  <text x="100" y="182" font-size="15" class="glu b">Glucides</text>
+  <text x="100" y="228" font-size="46" class="num tx">75<tspan font-size="17" class="t2" font-family="Manrope,'Segoe UI',Roboto,Arial,sans-serif" font-weight="600"> g/h</tspan></text>
+  <text x="328" y="206" font-size="26" text-anchor="end" class="num tx">188 g</text><text x="328" y="228" font-size="14" text-anchor="end" class="t2">au total</text>
+  <rect x="16" y="258" width="328" height="104" rx="24" class="eauC"/>
+  <circle cx="60" cy="310" r="26" class="bg"/><use xlink:href="#i-drop" x="47" y="297" width="26" height="26" class="eau"/>
+  <text x="100" y="294" font-size="15" class="eau b">Eau</text>
+  <text x="100" y="340" font-size="46" class="num tx">600<tspan font-size="17" class="t2" font-family="Manrope,'Segoe UI',Roboto,Arial,sans-serif" font-weight="600"> mL/h</tspan></text>
+  <text x="328" y="318" font-size="26" text-anchor="end" class="num tx">1 500 mL</text><text x="328" y="340" font-size="14" text-anchor="end" class="t2">au total</text>
+  <rect x="16" y="370" width="328" height="104" rx="24" class="naC"/>
+  <circle cx="60" cy="422" r="26" class="bg"/><use xlink:href="#i-salt" x="47" y="409" width="26" height="26" class="na"/>
+  <text x="100" y="406" font-size="15" class="na b">Sodium</text>
+  <text x="100" y="452" font-size="46" class="num tx">500<tspan font-size="17" class="t2" font-family="Manrope,'Segoe UI',Roboto,Arial,sans-serif" font-weight="600"> mg/h</tspan></text>
+  <text x="328" y="430" font-size="26" text-anchor="end" class="num tx">1 250 mg</text><text x="328" y="452" font-size="14" text-anchor="end" class="t2">au total</text>
+  <rect x="16" y="486" width="328" height="116" rx="24" class="sf"/>
+  <use xlink:href="#i-info" x="32" y="501" width="22" height="22" class="acTx"/>
+  <text x="62" y="518" font-size="16" class="tx b">À savoir</text>
+  <text x="32" y="545" font-size="15" class="tx">Au-delà de 60 g/h, associe glucose</text>
+  <text x="32" y="566" font-size="15" class="tx">et fructose : ton intestin en absorbe</text>
+  <text x="32" y="587" font-size="15" class="tx">davantage.</text>
+  <rect x="16" y="626" width="328" height="56" rx="28" class="ac"/>
+  <text x="180" y="660" font-size="17" text-anchor="middle" class="onAc b">Enregistrer la séance</text>
+  <rect class="nav" x="0" y="708" width="360" height="72"/>
+  <rect class="ac" x="17" y="714" width="56" height="32" rx="16"/>
+  <use xlink:href="#i-home" x="33" y="718" width="24" height="24" class="onAc"/>
+  <use xlink:href="#i-hist" x="123" y="718" width="24" height="24" class="t2"/>
+  <use xlink:href="#i-bag" x="213" y="718" width="24" height="24" class="t2"/>
+  <use xlink:href="#i-gear" x="303" y="718" width="24" height="24" class="t2"/>
+  <text x="45" y="764" font-size="12" text-anchor="middle" class="tx b">Accueil</text>
+  <text x="135" y="764" font-size="12" text-anchor="middle" class="t2">Historique</text>
+  <text x="225" y="764" font-size="12" text-anchor="middle" class="t2">Produits</text>
+  <text x="315" y="764" font-size="12" text-anchor="middle" class="t2">Réglages</text>
+</g><rect width="360" height="780" rx="30" fill="none" stroke="#3A3F45" stroke-width="2"/></g>
+
+<!-- ============ 3. RAVITO (sombre) ============ -->
+<g transform="translate(810,96)" class="dk"><g clip-path="url(#ph)">
+  <rect class="bg" width="360" height="780"/>
+  <text x="24" y="22" font-size="13" class="t2">11:24</text><text x="336" y="22" font-size="13" text-anchor="end" class="t2">81 %</text>
+  <use xlink:href="#i-back" x="16" y="40" width="24" height="24" class="tx"/>
+  <text x="56" y="59" font-size="20" class="tx b">Composer le ravito</text>
+  <text x="20" y="100" font-size="15" class="t2">Cible sur 2 h 30 · où en est ton plan</text>
+  <rect x="16" y="116" width="328" height="228" rx="28" class="sf"/>
+  <!-- anneaux r 38 : circonférence 238,8 ; couleur = état -->
+  <circle cx="70" cy="190" r="38" fill="none" stroke-width="10" class="trk"/>
+  <circle cx="70" cy="190" r="38" fill="none" stroke-width="10" class="sOk" stroke-linecap="round" stroke-dasharray="228.5 300" transform="rotate(-90 70 190)"/>
+  <text x="70" y="199" font-size="26" text-anchor="middle" class="num tx">180</text>
+  <circle cx="180" cy="190" r="38" fill="none" stroke-width="10" class="trk"/>
+  <circle cx="180" cy="190" r="38" fill="none" stroke-width="10" class="sLo" stroke-linecap="round" stroke-dasharray="159.2 300" transform="rotate(-90 180 190)"/>
+  <text x="180" y="198" font-size="24" text-anchor="middle" class="num tx">1 000</text>
+  <circle cx="290" cy="190" r="38" fill="none" stroke-width="10" class="sHi"/>
+  <circle cx="290" cy="190" r="38" fill="none" stroke-width="10" class="sHi2" stroke-linecap="round" stroke-dasharray="28.7 300" transform="rotate(-90 290 190)"/>
+  <text x="290" y="198" font-size="24" text-anchor="middle" class="num tx">1 400</text>
+  <g text-anchor="middle">
+    <text x="70" y="256" font-size="15" class="tx b">Glucides</text><text x="70" y="278" font-size="14" class="t2">sur 188 g</text>
+    <text x="180" y="256" font-size="15" class="tx b">Eau</text><text x="180" y="278" font-size="14" class="t2">sur 1 500 mL</text>
+    <text x="290" y="256" font-size="15" class="tx b">Sodium</text><text x="290" y="278" font-size="14" class="t2">sur 1 250 mg</text>
+  </g>
+  <rect x="30" y="296" width="80" height="32" rx="16" class="okC"/><use xlink:href="#i-check" x="42" y="303" width="18" height="18" class="ok"/><text x="66" y="317" font-size="14" class="ok b">OK</text>
+  <rect x="130" y="296" width="100" height="32" rx="16" class="warnC"/><use xlink:href="#i-down" x="138" y="303" width="18" height="18" class="warn"/><text x="160" y="317" font-size="14" class="warn b">− 500 mL</text>
+  <rect x="240" y="296" width="100" height="32" rx="16" class="errC"/><use xlink:href="#i-up" x="248" y="302" width="18" height="18" class="err"/><text x="270" y="317" font-size="14" class="err b">+ 150 mg</text>
+  <text x="20" y="378" font-size="18" class="tx b">Ton plan</text>
+  <text x="340" y="378" font-size="15" text-anchor="end" class="acTx b">Proposer un plan</text>
+  <rect x="16" y="392" width="328" height="192" rx="24" class="sf"/>
+  <rect x="28" y="404" width="40" height="40" rx="12" class="gluC"/><use xlink:href="#i-gel" x="37" y="413" width="22" height="22" class="glu"/>
+  <text x="80" y="420" font-size="16" class="tx b">Gel 25 g</text><text x="80" y="441" font-size="14" class="t2">100 g de glucides</text>
+  <rect x="200" y="400" width="136" height="48" rx="24" class="stp"/><use xlink:href="#i-minus" x="214" y="414" width="20" height="20" class="tx"/><text x="268" y="432" font-size="24" text-anchor="middle" class="num tx">4</text><circle cx="312" cy="424" r="20" class="ac"/><use xlink:href="#i-plus" x="302" y="414" width="20" height="20" class="onAc"/>
+  <line x1="28" y1="456" x2="332" y2="456" class="ln" stroke-width="1.5"/>
+  <rect x="28" y="468" width="40" height="40" rx="12" class="gluC"/><use xlink:href="#i-bar" x="37" y="477" width="22" height="22" class="glu"/>
+  <text x="80" y="484" font-size="16" class="tx b">Barre 40 g</text><text x="80" y="505" font-size="14" class="t2">80 g de glucides</text>
+  <rect x="200" y="464" width="136" height="48" rx="24" class="stp"/><use xlink:href="#i-minus" x="214" y="478" width="20" height="20" class="tx"/><text x="268" y="496" font-size="24" text-anchor="middle" class="num tx">2</text><circle cx="312" cy="488" r="20" class="ac"/><use xlink:href="#i-plus" x="302" y="478" width="20" height="20" class="onAc"/>
+  <line x1="28" y1="520" x2="332" y2="520" class="ln" stroke-width="1.5"/>
+  <rect x="28" y="532" width="40" height="40" rx="12" class="eauC"/><use xlink:href="#i-bottle" x="37" y="541" width="22" height="22" class="eau"/>
+  <text x="80" y="548" font-size="16" class="tx b">Bidon 500 mL</text><text x="80" y="569" font-size="14" class="t2">1 000 mL d'eau</text>
+  <rect x="200" y="528" width="136" height="48" rx="24" class="stp"/><use xlink:href="#i-minus" x="214" y="542" width="20" height="20" class="tx"/><text x="268" y="560" font-size="24" text-anchor="middle" class="num tx">2</text><circle cx="312" cy="552" r="20" class="ac"/><use xlink:href="#i-plus" x="302" y="542" width="20" height="20" class="onAc"/>
+  <rect x="16" y="606" width="328" height="56" rx="28" class="ac"/>
+  <text x="180" y="640" font-size="17" text-anchor="middle" class="onAc b">Enregistrer le plan</text>
+  <rect class="nav" x="0" y="708" width="360" height="72"/>
+  <rect class="ac" x="17" y="714" width="56" height="32" rx="16"/>
+  <use xlink:href="#i-home" x="33" y="718" width="24" height="24" class="onAc"/>
+  <use xlink:href="#i-hist" x="123" y="718" width="24" height="24" class="t2"/>
+  <use xlink:href="#i-bag" x="213" y="718" width="24" height="24" class="t2"/>
+  <use xlink:href="#i-gear" x="303" y="718" width="24" height="24" class="t2"/>
+  <text x="45" y="764" font-size="12" text-anchor="middle" class="tx b">Accueil</text>
+  <text x="135" y="764" font-size="12" text-anchor="middle" class="t2">Historique</text>
+  <text x="225" y="764" font-size="12" text-anchor="middle" class="t2">Produits</text>
+  <text x="315" y="764" font-size="12" text-anchor="middle" class="t2">Réglages</text>
+</g><rect width="360" height="780" rx="30" fill="none" stroke="#3A3F45" stroke-width="2"/></g>
+
+<!-- ============ 4. ACCUEIL (clair) ============ -->
+<g transform="translate(1200,96)" class="lt"><g clip-path="url(#ph)">
+  <rect class="bg" width="360" height="780"/>
+  <text x="24" y="22" font-size="13" class="t2">11:18</text><text x="336" y="22" font-size="13" text-anchor="end" class="t2">82 %</text>
+  <text x="20" y="64" font-size="28" class="tx b">Bonjour !</text>
+  <text x="20" y="90" font-size="15" class="t2">Mardi 1 décembre</text>
+  <circle cx="316" cy="60" r="24" class="ton"/><use xlink:href="#i-plus" x="304" y="48" width="24" height="24" class="tonTx"/>
+  <g font-size="13" text-anchor="middle">
+    <rect x="22" y="104" width="40" height="60" rx="20" class="sf"/><text x="42" y="126" class="t2">L</text><text x="42" y="150" font-size="20" class="num tx">30</text>
+    <rect x="68" y="104" width="40" height="60" rx="20" class="ac"/><text x="88" y="126" class="onAc b">M</text><text x="88" y="150" font-size="20" class="num onAc">1</text>
+    <rect x="114" y="104" width="40" height="60" rx="20" class="sf"/><text x="134" y="126" class="t2">M</text><text x="134" y="150" font-size="20" class="num tx">2</text><circle cx="134" cy="157" r="3" class="acTx"/>
+    <rect x="160" y="104" width="40" height="60" rx="20" class="sf"/><text x="180" y="126" class="t2">J</text><text x="180" y="150" font-size="20" class="num tx">3</text>
+    <rect x="206" y="104" width="40" height="60" rx="20" class="sf"/><text x="226" y="126" class="t2">V</text><text x="226" y="150" font-size="20" class="num tx">4</text><circle cx="226" cy="157" r="3" class="acTx"/>
+    <rect x="252" y="104" width="40" height="60" rx="20" class="sf"/><text x="272" y="126" class="t2">S</text><text x="272" y="150" font-size="20" class="num tx">5</text>
+    <rect x="298" y="104" width="40" height="60" rx="20" class="sf"/><text x="318" y="126" class="t2">D</text><text x="318" y="150" font-size="20" class="num tx">6</text><circle cx="318" cy="157" r="3" class="acTx"/>
+  </g>
+  <rect x="16" y="184" width="328" height="324" rx="28" class="sf shd"/>
+  <rect x="16" y="184" width="328" height="96" rx="28" class="ton"/><rect x="16" y="240" width="328" height="40" class="ton"/>
+  <circle cx="52" cy="232" r="24" class="ac"/><use xlink:href="#i-bike" x="39" y="219" width="26" height="26" class="onAc"/>
+  <text x="88" y="222" font-size="15" class="tonTx b">Demain · 08:30</text>
+  <text x="88" y="247" font-size="19" class="tx b">Sortie longue des cols</text>
+  <text x="88" y="269" font-size="14" class="t2">Vélo · 2 h 30 · Intervals.icu</text>
+  <rect x="28" y="294" width="96" height="88" rx="18" class="gluC"/>
+  <text x="40" y="316" font-size="14" class="glu b">Glucides</text><text x="40" y="354" font-size="34" class="num tx">75</text><text x="40" y="373" font-size="14" class="t2">g/h</text>
+  <rect x="132" y="294" width="96" height="88" rx="18" class="eauC"/>
+  <text x="144" y="316" font-size="14" class="eau b">Eau</text><text x="144" y="354" font-size="34" class="num tx">600</text><text x="144" y="373" font-size="14" class="t2">mL/h</text>
+  <rect x="236" y="294" width="96" height="88" rx="18" class="naC"/>
+  <text x="248" y="316" font-size="14" class="na b">Sodium</text><text x="248" y="354" font-size="34" class="num tx">500</text><text x="248" y="373" font-size="14" class="t2">mg/h</text>
+  <rect x="28" y="394" width="132" height="32" rx="16" class="okC"/><use xlink:href="#i-check" x="38" y="401" width="18" height="18" class="ok"/><text x="60" y="415" font-size="14" class="ok b">Ravito prêt</text>
+  <rect x="168" y="394" width="150" height="32" rx="16" class="okC"/><use xlink:href="#i-check" x="178" y="401" width="18" height="18" class="ok"/><text x="200" y="415" font-size="14" class="ok b">Horaires prêts</text>
+  <rect x="28" y="442" width="140" height="52" rx="26" class="ton"/><text x="98" y="474" font-size="16" text-anchor="middle" class="tonTx b">Voir le plan</text>
+  <rect x="176" y="442" width="156" height="52" rx="26" class="ac"/><use xlink:href="#i-play" x="198" y="456" width="22" height="22" class="onAc"/><text x="270" y="474" font-size="16" text-anchor="middle" class="onAc b">Démarrer</text>
+  <text x="20" y="544" font-size="18" class="tx b">À venir</text>
+  <text x="340" y="544" font-size="15" text-anchor="end" class="acTx b">Tout voir</text>
+  <rect x="16" y="558" width="328" height="132" rx="24" class="sf shd"/>
+  <circle cx="48" cy="591" r="20" class="ton"/><use xlink:href="#i-run" x="37" y="580" width="22" height="22" class="tonTx"/>
+  <text x="80" y="585" font-size="16" class="tx b">Course à pied</text>
+  <rect x="216" y="566" width="120" height="26" rx="13" class="ambC"/><use xlink:href="#i-compose" x="224" y="570" width="18" height="18" class="amb"/><text x="246" y="584" font-size="14" class="amb b">À composer</text>
+  <text x="80" y="609" font-size="14" class="t2">ven. 4 déc. · 12:15 · 1 h 15</text>
+  <line x1="32" y1="624" x2="328" y2="624" class="ln" stroke-width="1.5"/>
+  <circle cx="48" cy="657" r="20" class="ton"/><use xlink:href="#i-run" x="37" y="646" width="22" height="22" class="tonTx"/>
+  <text x="80" y="653" font-size="16" class="tx b">Trail des crêtes</text>
+  <text x="80" y="675" font-size="14" class="t2">dim. 6 déc. · 09:00 · 3 h 00</text>
+  <use xlink:href="#i-chev" x="310" y="645" width="24" height="24" class="t2"/>
+  <rect class="nav" x="0" y="708" width="360" height="72"/><line x1="0" y1="708" x2="360" y2="708" class="ln"/>
+  <rect class="ac" x="17" y="714" width="56" height="32" rx="16"/>
+  <use xlink:href="#i-home" x="33" y="718" width="24" height="24" class="onAc"/>
+  <use xlink:href="#i-hist" x="123" y="718" width="24" height="24" class="t2"/>
+  <use xlink:href="#i-bag" x="213" y="718" width="24" height="24" class="t2"/>
+  <use xlink:href="#i-gear" x="303" y="718" width="24" height="24" class="t2"/>
+  <text x="45" y="764" font-size="12" text-anchor="middle" class="tx b">Accueil</text>
+  <text x="135" y="764" font-size="12" text-anchor="middle" class="t2">Historique</text>
+  <text x="225" y="764" font-size="12" text-anchor="middle" class="t2">Produits</text>
+  <text x="315" y="764" font-size="12" text-anchor="middle" class="t2">Réglages</text>
+</g><rect width="360" height="780" rx="30" fill="none" stroke="#9AA0A8" stroke-width="2"/></g>
+
+<!-- ============ 5. SÉANCE EN COURS (toujours noir) ============ -->
+<g transform="translate(1590,96)"><g clip-path="url(#ph)">
+  <rect fill="#000000" width="360" height="780"/>
+  <text x="24" y="22" font-size="13" fill="#A0A8B0">09:42</text><text x="336" y="22" font-size="13" text-anchor="end" fill="#A0A8B0">64 %</text>
+  <rect x="20" y="40" width="104" height="32" rx="16" fill="#C8F03C"/>
+  <text x="72" y="61" font-size="14" text-anchor="middle" fill="#0A0C0F" class="b">EN COURS</text>
+  <text x="136" y="62" font-size="16" fill="#A0A8B0">Sortie longue des cols</text>
+  <text x="180" y="162" font-size="92" text-anchor="middle" class="num" fill="#F5F7F5" textLength="270" lengthAdjust="spacingAndGlyphs">1:12:45</text>
+  <text x="180" y="194" font-size="16" text-anchor="middle" fill="#A0A8B0">sur 2 h 30 · fin prévue 11:00</text>
+  <line x1="24" y1="222" x2="336" y2="222" stroke="#262B31" stroke-width="4" stroke-linecap="round"/>
+  <line x1="24" y1="222" x2="175" y2="222" stroke="#C8F03C" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="66" cy="222" r="6" fill="#C8F03C"/><circle cx="107" cy="222" r="6" fill="#C8F03C"/><circle cx="149" cy="222" r="6" fill="#C8F03C"/>
+  <circle cx="190" cy="222" r="9" fill="#FFB870"/>
+  <circle cx="232" cy="222" r="6" fill="#000000" stroke="#FFB870" stroke-width="2"/><circle cx="274" cy="222" r="6" fill="#000000" stroke="#FFB870" stroke-width="2"/><circle cx="315" cy="222" r="6" fill="#000000" stroke="#FFB870" stroke-width="2"/>
+  <rect x="16" y="248" width="328" height="204" rx="28" fill="#FFB870"/>
+  <text x="36" y="282" font-size="16" fill="#2B1700" class="m">Prochaine prise dans</text>
+  <text x="34" y="366" font-size="88" class="num" fill="#2B1700">7:15</text>
+  <circle cx="56" cy="400" r="20" fill="#E9A35E"/><use xlink:href="#i-gel" x="45" y="389" width="22" height="22" color="#2B1700"/>
+  <text x="88" y="408" font-size="21" font-weight="800" fill="#2B1700">Gel + 150 mL d'eau</text>
+  <text x="36" y="438" font-size="15" fill="#2B1700">25 g de glucides · 100 mg de sodium</text>
+  <rect x="16" y="466" width="160" height="72" rx="28" fill="#C8F03C"/>
+  <use xlink:href="#i-check" x="44" y="488" width="28" height="28" color="#0A0C0F"/>
+  <text x="112" y="512" font-size="24" font-weight="800" text-anchor="middle" fill="#0A0C0F">Pris</text>
+  <rect x="184" y="466" width="160" height="72" rx="28" fill="none" stroke="#A0A8B0" stroke-width="2"/>
+  <text x="264" y="512" font-size="24" font-weight="800" text-anchor="middle" fill="#F5F7F5">Sauté</text>
+  <text x="20" y="572" font-size="14" fill="#A0A8B0">Réalisé / cible à 1:12</text>
+  <text x="20" y="604" font-size="17" fill="#F5F7F5">Glucides</text>
+  <text x="226" y="604" font-size="24" text-anchor="end" class="num" fill="#F5F7F5">75 / 91 g</text>
+  <use xlink:href="#i-check" x="234" y="588" width="18" height="18" color="#5BE38A"/><text x="256" y="604" font-size="16" font-weight="800" fill="#5BE38A">OK</text>
+  <rect x="20" y="614" width="320" height="8" rx="4" fill="#262B31"/><rect x="20" y="614" width="264" height="8" rx="4" fill="#5BE38A"/>
+  <text x="20" y="650" font-size="17" fill="#F5F7F5">Sodium</text>
+  <text x="226" y="650" font-size="24" text-anchor="end" class="num" fill="#F5F7F5">350 / 606 mg</text>
+  <use xlink:href="#i-down" x="234" y="634" width="18" height="18" color="#FFE066"/><text x="256" y="650" font-size="15" font-weight="800" fill="#FFE066">En retard</text>
+  <rect x="20" y="660" width="320" height="8" rx="4" fill="#262B31"/><rect x="20" y="660" width="185" height="8" rx="4" fill="#FFE066"/>
+  <rect x="16" y="690" width="130" height="56" rx="28" fill="#1E2329"/>
+  <text x="81" y="724" font-size="18" font-weight="800" text-anchor="middle" fill="#F5F7F5">Pause</text>
+  <rect x="214" y="690" width="130" height="56" rx="28" fill="none" stroke="#FF7A6E" stroke-width="2"/>
+  <text x="279" y="724" font-size="18" font-weight="800" text-anchor="middle" fill="#FF7A6E">Terminer</text>
+  <text x="279" y="766" font-size="14" text-anchor="middle" fill="#A0A8B0">Maintenir 1 s</text>
+</g><rect width="360" height="780" rx="30" fill="none" stroke="#3A3F45" stroke-width="2"/></g>
+
+<g font-size="15" fill="#1A1D21" font-weight="800">
+  <text x="210" y="904" text-anchor="middle">1 · Accueil — sombre (défaut)</text>
+  <text x="600" y="904" text-anchor="middle">2 · Résultat — sombre</text>
+  <text x="990" y="904" text-anchor="middle">3 · Ravito (anneaux) — sombre</text>
+  <text x="1380" y="904" text-anchor="middle">4 · Accueil — clair</text>
+  <text x="1770" y="904" text-anchor="middle">5 · Séance en cours — toujours noir</text>
+</g>
+<text x="30" y="928" font-size="13" fill="#3A4048">Citron = actions. Ambre = ravito et prochaine prise (décision du 28/11). Jaune + flèche bas = sous la cible. Polices : Manrope (texte) et Saira Condensed (chiffres), repli Roboto / Arial Narrow. Détails : 024-directions.md, section « Mélange A + B ».</text>
+</svg>

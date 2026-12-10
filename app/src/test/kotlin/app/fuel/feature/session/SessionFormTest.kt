@@ -2,12 +2,18 @@ package app.fuel.feature.session
 
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.SessionOrigin
-import app.fuel.data.model.Sport
-import app.fuel.data.model.SweatProfile
 import app.fuel.data.model.UserProfile
 import app.fuel.data.model.WeatherSource
+import app.fuel.domain.FieldIssue
+import app.fuel.domain.SessionField
+import app.fuel.domain.SessionForm
+import app.fuel.domain.SessionForm.Companion.prefilled
+import app.fuel.domain.SessionOriginInfo
+import app.fuel.domain.SessionPrefill
+import app.fuel.domain.StartDay
 import app.fuel.engine.InputError
-import app.fuel.feature.session.SessionForm.Companion.prefilled
+import app.fuel.engine.Sport
+import app.fuel.engine.SweatProfile
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId

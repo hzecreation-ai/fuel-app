@@ -3,7 +3,7 @@ package app.fuel.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.fuel.data.repository.ProfileRepository
-import app.fuel.feature.profile.ProfileForm
+import app.fuel.domain.ProfileForm
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,7 +25,7 @@ data class ProfileUiState(
     val hasUnsavedChanges: Boolean get() = form != null && form != savedForm
 }
 
-/** Écran « Profil » des Réglages (PRO-1 CA4, PRO-2 CA1) : modification et enregistrement explicite. */
+/** Écran « Profil » des Réglages (PRO-1 CA4) : modification et enregistrement explicite. */
 class ProfileViewModel(private val repository: ProfileRepository) : ViewModel() {
     private val _state = MutableStateFlow(ProfileUiState())
     val state: StateFlow<ProfileUiState> = _state.asStateFlow()

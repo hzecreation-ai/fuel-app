@@ -1,6 +1,7 @@
 package app.fuel.feature.products
 
 import app.fuel.data.model.ProductType
+import app.fuel.domain.toFuelItem
 import app.fuel.engine.EngineResult
 import app.fuel.engine.composition.CompositionTargets
 import app.fuel.engine.composition.PlanComposer

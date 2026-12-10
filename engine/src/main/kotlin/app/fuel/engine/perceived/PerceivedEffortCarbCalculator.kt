@@ -8,6 +8,7 @@ import app.fuel.engine.EngineResult
 import app.fuel.engine.InputError
 import app.fuel.engine.PerceivedEffortParameters
 import app.fuel.engine.RecoveryParameters
+import app.fuel.engine.Sport
 import app.fuel.engine.StepId
 import app.fuel.engine.StepUnit
 import app.fuel.engine.TableRange
@@ -21,7 +22,7 @@ import app.fuel.engine.recovery.RecoveryAdvisor
  * version du moteur et paramètres utilisés (reproductibilité).
  */
 data class PerceivedEffortCarbResult(
-    val sport: EnduranceSport,
+    val sport: Sport,
     val values: CarbValues,
     val steps: List<CalcStep>,
     val warnings: List<WarningCode>,
@@ -49,9 +50,12 @@ data class PerceivedEffortCarbResult(
  * 4. Cible = min(matrice, plafond doux). 5. Total = cible × durée.
  *
  * Le sport ne change pas la matrice (même matrice pour les trois, architecture §6.2) ; il conditionne
- * l'estimation de durée (trail seulement). Fonction pure : aucun accès réseau, disque ni horloge.
+ * l'estimation de durée ([Sport.supportsCourseEstimate] : trail). Fonction pure : aucun accès réseau, disque
+ * ni horloge.
+ *
+ * `internal` à `:engine` (ticket 111, ADR 013 § 3) : hors du moteur, le calcul d'une séance passe par `SessionEngine`.
  */
-class PerceivedEffortCarbCalculator(
+internal class PerceivedEffortCarbCalculator(
     private val parameters: PerceivedEffortParameters = EngineParameters.DEFAULT.perceivedEffort,
     recoveryParameters: RecoveryParameters = EngineParameters.DEFAULT.recovery
 ) {
@@ -89,7 +93,13 @@ class PerceivedEffortCarbCalculator(
         if (lookup.durationRange == TableRange.ABOVE) warnings += WarningCode.DURATION_ABOVE_TABLE
         val raw = step(StepId.MATRIX_TARGET_PER_HOUR, lookup.value, StepUnit.GRAMS_PER_HOUR)
         if (raw == 0.0) warnings += WarningCode.SHORT_SESSION_NO_INTAKE
-        val cap = step(StepId.SOFT_CAP, parameters.softCapGramsPerHour, StepUnit.GRAMS_PER_HOUR)
+        // Ticket 111 : plafond de la méthode, et plafond propre au sport s'il y en a un (étape = plafond retenu).
+        val methodCap = parameters.softCapGramsPerHour
+        val cap = step(
+            StepId.SOFT_CAP,
+            input.sportSoftCapGramsPerHour?.let { minOf(methodCap, it) } ?: methodCap,
+            StepUnit.GRAMS_PER_HOUR
+        )
         val capped = raw > cap
         if (capped) warnings += WarningCode.CAPPED_AT_SOFT_CAP
         val target = step(StepId.TARGET_PER_HOUR, minOf(raw, cap), StepUnit.GRAMS_PER_HOUR)
@@ -152,7 +162,7 @@ class PerceivedEffortCarbCalculator(
         }
 
         val course = input.course
-        if (course != null && input.sport != EnduranceSport.TRAIL) {
+        if (course != null && !input.sport.supportsCourseEstimate) {
             errors += InputError.COURSE_ESTIMATE_TRAIL_ONLY
         } else if (course != null) {
             val courseErrors = validateCourse(course)
@@ -162,7 +172,7 @@ class PerceivedEffortCarbCalculator(
                 if (estimatedMinutes > parameters.maxDurationMinutes) errors += InputError.DURATION_TOO_LONG
             }
         }
-        if (duration == null && (course == null || input.sport != EnduranceSport.TRAIL)) {
+        if (duration == null && (course == null || !input.sport.supportsCourseEstimate)) {
             errors += InputError.DURATION_MISSING
         }
         return errors

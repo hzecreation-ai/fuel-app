@@ -36,8 +36,8 @@ data class SessionItemEntity(
     val sessionId: Long,
     val productId: Long?,
     val productSnapshotJson: String,
-    val quantity: Double
-) {
-    /** Instantané décodé. */
-    fun productSnapshot(): ProductSnapshot = ProductSnapshot.fromJson(productSnapshotJson)
-}
+    val quantity: Double,
+    // v10 (ticket 085-b, ADR 014) : position du segment où le produit est emporté (bidon vélo, flasque course) ;
+    // `null` pour une séance simple.
+    val segmentPosition: Int? = null
+)

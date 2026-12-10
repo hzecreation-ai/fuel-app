@@ -1,10 +1,12 @@
 package app.fuel.feature.settings
 
-import app.fuel.data.model.Sport
-import app.fuel.data.model.SweatProfile
+import app.fuel.engine.Sport
+import app.fuel.engine.SweatProfile
 import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -15,15 +17,20 @@ class ProfileViewModelTest {
     @get:Rule
     val mainDispatcher = MainDispatcherRule()
 
+    private val viewModels = ViewModelTracker()
+
+    @After
+    fun tearDown() = viewModels.stopAll()
+
     private val repository = inMemoryProfileRepository()
 
     @Test
     fun `loads, edits and saves the profile`() = runTest {
         repository.update { it.copy(mainSport = Sport.CYCLING, ftpW = 240, disclaimerAcceptedVersion = 1) }
-        val viewModel = ProfileViewModel(repository)
+        val viewModel = viewModels.track(ProfileViewModel(repository))
         assertEquals("240", viewModel.state.value.form!!.ftpText)
 
-        viewModel.edit { it.copy(ftpText = "255", sweatProfile = SweatProfile.HEAVY).withGelRatio(1.0) }
+        viewModel.edit { it.copy(ftpText = "255", sweatProfile = SweatProfile.HEAVY) }
         assertFalse(viewModel.state.value.saved)
         viewModel.save()
 
@@ -31,7 +38,6 @@ class ProfileViewModelTest {
         val saved = repository.current()
         assertEquals(255, saved.ftpW)
         assertEquals(SweatProfile.HEAVY, saved.sweatProfile)
-        assertEquals(1.0, saved.gelRatioFructose, 0.0)
         assertEquals(1, saved.disclaimerAcceptedVersion)
 
         // Une nouvelle modification efface l'indication « enregistré ».
@@ -42,7 +48,7 @@ class ProfileViewModelTest {
     @Test
     fun `out of range values are not saved`() = runTest {
         repository.update { it.copy(mainSport = Sport.RUNNING, weightKg = 65.0) }
-        val viewModel = ProfileViewModel(repository)
+        val viewModel = viewModels.track(ProfileViewModel(repository))
 
         viewModel.edit { it.copy(weightText = "250") }
         viewModel.save()
@@ -54,7 +60,7 @@ class ProfileViewModelTest {
     @Test
     fun `unsaved changes are tracked and the saved message is consumed once`() = runTest {
         repository.update { it.copy(mainSport = Sport.RUNNING) }
-        val viewModel = ProfileViewModel(repository)
+        val viewModel = viewModels.track(ProfileViewModel(repository))
         assertFalse(viewModel.state.value.hasUnsavedChanges)
 
         viewModel.edit { it.copy(ftpText = "200") }

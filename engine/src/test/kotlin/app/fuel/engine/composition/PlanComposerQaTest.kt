@@ -3,7 +3,6 @@ package app.fuel.engine.composition
 import app.fuel.engine.CompositionParameters
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.EngineResult
-import app.fuel.engine.HomemadeGelParameters
 import app.fuel.engine.InputError
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.StepId
@@ -65,7 +64,7 @@ private fun PlanTotals.values() =
     listOf(carbsGrams, waterMl, sodiumMg, fructoseGrams, glucoseGrams, unknownTypeCarbsGrams)
 
 /**
- * Tests QA de la composition du ravito et des gels maison (ticket 006, RAV-2, RAV-3, R5). Identifiants `Q-…`
+ * Tests QA de la composition du ravito (ticket 006, RAV-2, R5). Identifiants `Q-…`
  * repris dans `docs/tests.md` § 7.
  */
 class PlanComposerQaTest {
@@ -184,14 +183,23 @@ class PlanComposerQaTest {
         }
 
         @Test
-        fun `Q-P03 no NaN nor infinite output, integer quantities, unit bound`() {
+        fun `Q-P03 no NaN nor infinite output, whole units or 250 mL of drink, unit bound`() {
             forEachProposal { name, _, t, p ->
                 val e = p.evaluation
                 val why = label(name, t)
                 val numbers = e.totals.values() + e.perHour.values() +
                     e.gauges.flatMap { listOfNotNull(it.plannedTotal, it.targetTotal, it.ratio) }
                 assertTrue(numbers.all { it.isFinite() }, why)
-                assertTrue(p.lines.all { it.quantity > 0.0 && it.quantity == Math.rint(it.quantity) }, why)
+                // Unités entières, multiples de 250 mL pour une boisson (ticket 028 ; ½ bidon avant, BUG-030).
+                val steps = { line: PlanLine ->
+                    if (line.item.isDrink) line.quantity * line.item.waterMl / 250.0 else line.quantity
+                }
+                assertTrue(
+                    p.lines.all {
+                        it.quantity > 0.0 && steps(it).let { q -> abs(q - Math.rint(q)) < 1e-6 }
+                    },
+                    why
+                )
                 assertTrue(p.lines.sumOf { it.quantity } <= EngineParameters.DEFAULT.composition.maxProposalUnits, why)
             }
         }
@@ -200,9 +208,17 @@ class PlanComposerQaTest {
         fun `Q-P04 gauges are consistent with ratio and tolerance`() {
             forEachProposal { name, _, t, p ->
                 for (g in p.evaluation.gauges) {
+                    // BUG-042 (décision du porteur du 30/11/2026) : jauge sodium « dans la cible » de − 20 % à + 10 %.
+                    val low = if (g.nutrient == Nutrient.SODIUM) 0.8 else 0.9
+                    // BUG-082 (décision du porteur) : sans boisson, jauge Eau neutre si aucune portion ne tient sous
+                    // le plafond conseillé.
+                    val ceiling = t.hydration?.step(StepId.WATER_CEILING)?.times(t.durationHours)
+                    val byThirst = g.nutrient == Nutrient.WATER && g.plannedTotal == 0.0 &&
+                        ceiling != null && ceiling < 250.0 - EPS
                     val expected = when {
+                        byThirst -> GaugeStatus.BY_THIRST
                         g.targetTotal == 0.0 -> if (g.plannedTotal == 0.0) GaugeStatus.IN_RANGE else GaugeStatus.ABOVE
-                        g.plannedTotal < g.targetTotal * 0.9 - EPS -> GaugeStatus.BELOW
+                        g.plannedTotal < g.targetTotal * low - EPS -> GaugeStatus.BELOW
                         g.plannedTotal > g.targetTotal * 1.1 + EPS -> GaugeStatus.ABOVE
                         else -> GaugeStatus.IN_RANGE
                     }
@@ -231,20 +247,46 @@ class PlanComposerQaTest {
                 if (favorites.none { it.carbsGrams > 0.0 } && t.carbsGramsPerHour > 0.0) {
                     assertTrue(ProposalIssue.NO_CARB_FAVORITE in p.issues, why)
                 }
+                // BUG-082 : l'eau est proposée quelle que soit la durée (plus d'exception « sortie courte » du 028),
+                // ses raisons s'appliquent donc aussi sous 60 min.
                 val water = p.evaluation.gauge(Nutrient.WATER) ?: return@forEachProposal
+                // Jauge neutre (effort trop court) : la raison est neutre aussi, jamais « eau sous la cible ».
+                if (water.status == GaugeStatus.BY_THIRST) {
+                    assertTrue(ProposalIssue.SHORT_EFFORT_DRINK_BY_THIRST in p.issues, why)
+                    assertFalse(ProposalIssue.WATER_TARGET_NOT_REACHED in p.issues, why)
+                    assertFalse(ProposalIssue.NO_DRINK_FAVORITE in p.issues, why)
+                }
                 if (water.status != GaugeStatus.IN_RANGE && water.targetTotal > 0.0) {
                     val explained = listOf(
                         ProposalIssue.WATER_TARGET_NOT_REACHED,
+                        ProposalIssue.WATER_ABOVE_TARGET,
                         ProposalIssue.NO_DRINK_FAVORITE,
+                        ProposalIssue.SHORT_EFFORT_DRINK_BY_THIRST,
                         ProposalIssue.UNIT_LIMIT_REACHED
                     )
                     assertTrue(explained.any { it in p.issues }, why)
                 }
+                // BUG-042 : une raison n'est donnée que si elle est vraie (sens de l'écart, favori salé ou non).
+                val below = ProposalIssue.WATER_TARGET_NOT_REACHED in p.issues
+                val above = ProposalIssue.WATER_ABOVE_TARGET in p.issues
+                if (water.status != GaugeStatus.BELOW) assertFalse(below, why)
+                if (water.status != GaugeStatus.ABOVE) assertFalse(above, why)
                 val sodium = p.evaluation.gauge(Nutrient.SODIUM)!!
+                val noSalt = favorites.none { it.sodiumMg > 0.0 }
                 if (sodium.status == GaugeStatus.BELOW) {
-                    val explained = listOf(ProposalIssue.SODIUM_TARGET_NOT_REACHED, ProposalIssue.UNIT_LIMIT_REACHED)
-                    assertTrue(explained.any { it in p.issues }, why)
+                    // BUG-070 : favori salé qui ne peut pas être proposé ⇒ motif dédié.
+                    val reasons = if (noSalt) {
+                        listOf(ProposalIssue.NO_SODIUM_FAVORITE)
+                    } else {
+                        listOf(
+                            ProposalIssue.SODIUM_TARGET_NOT_REACHED,
+                            ProposalIssue.SODIUM_DRINK_SWAP_TOO_MANY_SOLIDS,
+                            ProposalIssue.SODIUM_FAVORITE_NOT_USABLE
+                        )
+                    }
+                    assertTrue(reasons.any { it in p.issues } || ProposalIssue.UNIT_LIMIT_REACHED in p.issues, why)
                 }
+                if (!noSalt) assertFalse(ProposalIssue.NO_SODIUM_FAVORITE in p.issues, why)
             }
         }
 
@@ -356,7 +398,8 @@ class PlanComposerQaTest {
         /**
          * Comportement corrigé (BUG-006 à BUG-009, développeur) — remplace le constat de l'ancien comportement :
          * 120 g/h avec des gels de 25 g ⇒ 4 gels (100 g/h, sous le plafond, cible non atteinte expliquée) ;
-         * bidons seuls sans estimation ⇒ 9 bidons (4,5 L ≤ 1 200 mL/h × 4 h) ; durée infime ⇒ `DURATION_TOO_SHORT`.
+         * bidons seuls sans estimation ⇒ 9,5 bidons (½ bidons, BUG-030 : 4,75 L ≤ 1 200 mL/h × 4 h) ; durée infime ⇒
+         * `DURATION_TOO_SHORT`.
          */
         @Test
         fun `observed behaviour documented in the bug tickets`() {
@@ -365,7 +408,7 @@ class PlanComposerQaTest {
             assertEquals(listOf(ProposalIssue.CARB_TARGET_NOT_REACHED), gels.issues)
             assertFalse(WarningCode.PLANNED_CARBS_ABOVE_SOFT_CAP in gels.evaluation.warnings)
             val bottles = qaOk(composer.proposePlan(listOf(Q_BOTTLE), CompositionTargets(4.0, 90.0)))
-            assertEquals(listOf(PlanLine(Q_BOTTLE, 9.0)), bottles.lines)
+            assertEquals(listOf(PlanLine(Q_BOTTLE, 9.5)), bottles.lines)
             assertEquals(listOf(ProposalIssue.CARB_TARGET_NOT_REACHED), bottles.issues)
             assertTrue(bottles.evaluation.warnings.none { it.name.startsWith("PLANNED_WATER") })
             assertEquals(
@@ -388,7 +431,8 @@ class PlanComposerQaTest {
                 listOf(
                     ProposalIssue.NO_DRINK_FAVORITE,
                     ProposalIssue.NO_CARB_FAVORITE,
-                    ProposalIssue.SODIUM_TARGET_NOT_REACHED
+                    // BUG-042 : aucun favori ne contient de sodium (raison exacte, plus « cible non atteinte »).
+                    ProposalIssue.NO_SODIUM_FAVORITE
                 ),
                 p.issues
             )
@@ -531,126 +575,6 @@ class PlanComposerQaTest {
         }
     }
 
-    /** Q-G01 à Q-G05 : gels maison (RAV-3 CA1, PRO-2). */
-    @Nested
-    inner class HomemadeGels {
-        private val calculator = HomemadeGelCalculator()
-
-        private fun recipe(input: HomemadeGelInput) = qaOk(calculator.calculate(input)).recipe
-
-        @Test
-        fun `Q-G01 conservation of carbs on a grid`() {
-            for (count in listOf(1, 7, 100)) {
-                for (carbs in listOf(0.5, 25.0, 100.0)) {
-                    for (ratio in listOf(0.0, 0.25, 0.5, 0.8, 1.0)) {
-                        for (sodium in listOf(0.0, 100.0, 1_000.0)) {
-                            val r = recipe(HomemadeGelInput(count, carbs, ratio, sodium))
-                            val why = "$count $carbs $ratio $sodium"
-                            val values = listOf(
-                                r.totalCarbsGrams,
-                                r.maltodextrinPowderGrams,
-                                r.fructosePowderGrams,
-                                r.waterMl,
-                                r.saltGrams,
-                                r.gelUnitMassGrams
-                            )
-                            assertTrue(values.all { it.isFinite() && it >= 0.0 }, why)
-                            assertEquals(count * carbs, r.totalCarbsGrams, 1e-9, why)
-                            val carbsBack = r.maltodextrinPowderGrams * 0.95 + r.fructosePowderGrams
-                            assertEquals(r.totalCarbsGrams, carbsBack, 1e-9, why)
-                            assertEquals(ratio, r.fructosePowderGrams / (r.maltodextrinPowderGrams * 0.95), 1e-9, why)
-                            assertEquals(r.totalCarbsGrams * 0.6, r.waterMl, 1e-9, why)
-                            assertEquals(count * sodium / (1_000.0 * 22.99 / 58.44), r.saltGrams, 1e-9, why)
-                            val batch = r.maltodextrinPowderGrams + r.fructosePowderGrams + r.waterMl + r.saltGrams
-                            val mass = batch / count
-                            assertEquals(mass, r.gelUnitMassGrams, 1e-9, why)
-                            assertTrue(r.gelUnitMassGrams > carbs, why)
-                            assertEquals(FuelItem("homemade-gel", carbs, sodium, 0.0, ratio), r.gel)
-                        }
-                    }
-                }
-            }
-        }
-
-        @Test
-        fun `Q-G02 ratio 0 and 1`() {
-            val glucose = recipe(HomemadeGelInput(4, 30.0, 0.0))
-            assertEquals(0.0, glucose.fructosePowderGrams)
-            assertEquals(120.0 / 0.95, glucose.maltodextrinPowderGrams, 1e-9)
-            val even = recipe(HomemadeGelInput(4, 30.0, 1.0))
-            assertEquals(60.0, even.fructosePowderGrams, 1e-9)
-            assertEquals(60.0 / 0.95, even.maltodextrinPowderGrams, 1e-9)
-        }
-
-        @Test
-        fun `Q-G03 invalid inputs, all reported together`() {
-            val errors = qaKo(calculator.calculate(HomemadeGelInput(0, NAN, INF, -1.0)))
-            assertEquals(
-                listOf(
-                    InputError.GEL_COUNT_OUT_OF_RANGE,
-                    InputError.CARBS_PER_GEL_OUT_OF_RANGE,
-                    InputError.FRUCTOSE_RATIO_OUT_OF_RANGE,
-                    InputError.SODIUM_PER_GEL_OUT_OF_RANGE
-                ),
-                errors
-            )
-            assertEquals(
-                listOf(InputError.GEL_COUNT_OUT_OF_RANGE),
-                qaKo(calculator.calculate(HomemadeGelInput(101, 25.0)))
-            )
-            assertEquals(
-                listOf(InputError.GEL_COUNT_OUT_OF_RANGE),
-                qaKo(calculator.calculate(HomemadeGelInput(-3, 25.0)))
-            )
-            for (carbs in listOf(0.0, -1.0, 100.0001, INF)) {
-                assertEquals(
-                    listOf(InputError.CARBS_PER_GEL_OUT_OF_RANGE),
-                    qaKo(calculator.calculate(HomemadeGelInput(1, carbs)))
-                )
-            }
-            for (ratio in listOf(-0.01, 1.0001, NAN)) {
-                assertEquals(
-                    listOf(InputError.FRUCTOSE_RATIO_OUT_OF_RANGE),
-                    qaKo(calculator.calculate(HomemadeGelInput(1, 25.0, ratio)))
-                )
-            }
-            for (sodium in listOf(NAN, 1_000.01)) {
-                assertEquals(
-                    listOf(InputError.SODIUM_PER_GEL_OUT_OF_RANGE),
-                    qaKo(calculator.calculate(HomemadeGelInput(1, 25.0, sodiumPerGelMg = sodium)))
-                )
-            }
-        }
-
-        @Test
-        fun `Q-G04 gel parameters must be finite and coherent`() {
-            val builders = listOf<() -> HomemadeGelParameters>(
-                { HomemadeGelParameters(maxFructoseRatio = NAN) },
-                { HomemadeGelParameters(maxFructoseRatio = INF) },
-                { HomemadeGelParameters(defaultFructoseRatio = 1.2) },
-                { HomemadeGelParameters(defaultFructoseRatio = NAN) },
-                { HomemadeGelParameters(maltodextrinCarbFraction = 0.0) },
-                { HomemadeGelParameters(maltodextrinCarbFraction = NAN) },
-                { HomemadeGelParameters(fructoseCarbFraction = 1.01) },
-                { HomemadeGelParameters(waterMlPerGramCarb = INF) },
-                { HomemadeGelParameters(waterMlPerGramCarb = -0.1) },
-                { HomemadeGelParameters(maxGelCount = 0) },
-                { HomemadeGelParameters(maxCarbsPerGelGrams = INF) },
-                { HomemadeGelParameters(maxSodiumPerGelMg = NAN) }
-            )
-            builders.forEachIndexed { i, b -> assertThrows<IllegalArgumentException>("case $i") { b() } }
-        }
-
-        @Test
-        fun `Q-G05 a homemade gel in a plan counts its fructose`() {
-            val gel = recipe(HomemadeGelInput(10, 25.0)).gel
-            val e = qaOk(PlanComposer().evaluate(listOf(PlanLine(gel, 10.0)), CompositionTargets(3.0, 90.0)))
-            assertEquals(250.0 * 0.8 / 1.8, e.totals.fructoseGrams, 1e-9)
-            assertTrue(e.warnings.isEmpty())
-            assertTrue(e.assumptions.isEmpty())
-        }
-    }
-
     /** Q-S01, Q-NR1 : sérialisation et non-régression. */
     @Nested
     inner class ParametersAndNonRegression {
@@ -658,14 +582,13 @@ class PlanComposerQaTest {
         fun `Q-S01 modified composition blocks survive a persistence round trip`() {
             val json = Json { encodeDefaults = true }
             val custom = EngineParameters(
-                composition = CompositionParameters(inRangeTolerance = 0.15, maxProposalUnits = 50),
-                homemadeGel = HomemadeGelParameters(defaultFructoseRatio = 0.5, waterMlPerGramCarb = 0.8)
+                composition = CompositionParameters(inRangeTolerance = 0.15, maxProposalUnits = 50)
             )
             val text = json.encodeToString(EngineParameters.serializer(), custom)
             assertEquals(custom, json.decodeFromString(EngineParameters.serializer(), text))
             // Les défauts sont écrits (reproductibilité, ADR 006).
             val defaults = json.encodeToString(EngineParameters.serializer(), EngineParameters.DEFAULT)
-            val keys = listOf("inRangeTolerance", "maxProposalUnits", "maltodextrinCarbFraction", "waterMlPerGramCarb")
+            val keys = listOf("inRangeTolerance", "maxProposalUnits", "fallbackMaxWaterMlPerHour")
             for (key in keys) {
                 assertTrue("\"$key\"" in defaults, key)
             }

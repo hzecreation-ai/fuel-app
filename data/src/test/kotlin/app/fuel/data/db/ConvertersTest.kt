@@ -3,7 +3,9 @@ package app.fuel.data.db
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.Symptom
+import app.fuel.engine.WaterVenue
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -17,6 +19,18 @@ class ConvertersTest {
         assertEquals(setOf(Symptom.URGENCY, Symptom.BLOATING), converters.stringToSymptoms(encoded))
         assertEquals(emptySet<Symptom>(), converters.stringToSymptoms(converters.symptomsToString(emptySet())))
         assertEquals(setOf(Symptom.NAUSEA), converters.stringToSymptoms("NAUSEA,FUTURE_SYMPTOM"))
+    }
+
+    @Test
+    fun `water venue round trip by name, tolerant to unknown names (ticket 084-d)`() {
+        for (venue in WaterVenue.entries) {
+            assertEquals(venue.name, converters.waterVenueToString(venue))
+            assertEquals(venue, converters.stringToWaterVenue(venue.name))
+        }
+        assertNull(converters.waterVenueToString(null))
+        assertNull(converters.stringToWaterVenue(null))
+        assertNull(converters.stringToWaterVenue("LAKE_FROM_THE_FUTURE"))
+        assertNull(converters.stringToWaterVenue("pool"))
     }
 
     @Test

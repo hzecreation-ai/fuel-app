@@ -80,11 +80,7 @@ Performance (indicative) : `evaluate` sur 30 produits prend bien moins de 100 ms
 ### Hypothèses à faire valider par le porteur
 1. Seuil « transporteurs multiples » de 60 g/h de glucose ; les glucides de ratio inconnu sont comptés comme glucose, ce qui peut déclencher l'alerte pour des produits qui contiennent en fait du fructose.
 2. Concentration des boissons : alerte au-delà de **80 g/L** (6–8 %), comme indicateur simplifié de l'osmolalité, et au-delà de **1 500 mg/L** de sodium.
-3. Gels maison :
-   - ratio par défaut 1:0,8 (borné à 0–1) ;
-   - poudres à 95 % (maltodextrine) et 100 % (fructose) de glucides [INCERTAIN] ;
-   - eau 0,6 mL par g de glucides (gel épais) [INCERTAIN] ;
-   - l'eau du gel ne compte pas comme boisson (`waterMl = 0`).
+3. ~~Gels maison : ratio par défaut 1:0,8 (borné à 0–1) ; poudres à 95 % (maltodextrine) et 100 % (fructose) de glucides ; eau 0,6 mL par g de glucides ; l'eau du gel ne compte pas comme boisson.~~ **Retiré au ticket 029** (décision du porteur, 28/11/2026) : plus d'outil « gels maison » ni de réglage de ratio dans le profil ; un gel fait maison se déclare comme un produit ordinaire (type Gel, glucides, ratio glucose:fructose facultatif). `HomemadeGelCalculator` et le bloc de paramètres `homemadeGel` sont supprimés (moteur version 2) ; les paramètres des séances enregistrées en version 1 restent lisibles.
 4. Proposition :
    - unités entières ;
    - l'eau ne dépasse jamais la borne haute ni le plafond conseillé, quitte à rester sous la cible (`WATER_TARGET_NOT_REACHED`) ;
@@ -93,7 +89,7 @@ Performance (indicative) : `evaluate` sur 30 produits prend bien moins de 100 ms
    - au plus 200 unités.
 5. Un même produit ne peut pas figurer deux fois (`ITEM_ID_DUPLICATE`) : l'appli additionne les quantités.
 6. Caféine : non suivie par le moteur (hors ticket).
-7. `ENGINE_VERSION` reste à 1 (ajout seul).
+7. `ENGINE_VERSION` reste à 1 (ajout seul) ; passée à 2 au ticket 029 (retrait du bloc `homemadeGel`, aucune valeur de calcul modifiée).
 
 ### Codes à traduire dans `:app` (ticket 010)
 Avertissements, hypothèses, erreurs et `ProposalIssue` ci-dessus ; étapes `GEL_*`.
@@ -203,3 +199,9 @@ Exécution réelle : `./gradlew :engine:check --rerun-tasks` ⇒ **BUILD SUCCESS
 ## Validation du porteur (28/11/2026)
 
 Toutes les hypothèses et valeurs par défaut de ce ticket (D1) sont **validées telles quelles** par le porteur. Toute modification ultérieure des tables devra incrémenter `ENGINE_VERSION`.
+
+### Hypothèses D1 révisées — BUG-030 (validées par le porteur le 28/11/2026)
+- « Proposer un plan » propose les boissons **par ½ bidon** (remplace l'hypothèse « bidons entiers »).
+- Étape eau : le dernier ajout peut dépasser la cible + 10 % s'il s'en rapproche, **jamais** le plafond conseillé.
+- Étape glucides : chaque solide est essayé en premier (fructose d'abord au-delà de 60 g/h) ; le plan le plus proche de la cible est gardé, puis le plus court.
+- Plafonds de sécurité inchangés ; tables inchangées, donc `ENGINE_VERSION` inchangé.

@@ -2,7 +2,11 @@ package app.fuel.engine
 
 import kotlinx.serialization.Serializable
 
-/** Profil de transpiration (volume de sueur), du plus faible au plus fort ; libellés traduits dans `:app`. */
+/**
+ * Profil de transpiration (volume de sueur), du plus faible au plus fort ; libellés traduits dans `:app`.
+ * Seule énumération du projet (ticket 086) : `:data` la stocke telle quelle (profil, séances, export 017),
+ * par le nom de l'entrée ; renommer une entrée casserait les données enregistrées.
+ */
 enum class SweatProfile { LIGHT, MEDIUM, HEAVY }
 
 /** Salinité de la sueur (concentration en sodium) ; « traces blanches » sur les vêtements ⇒ HIGH. */
@@ -11,7 +15,7 @@ enum class SweatSaltiness { LOW, AVERAGE, HIGH }
 /**
  * Paramètres de l'estimation eau et sodium (HYD-1, architecture §6.4, ticket 005).
  *
- * **Statut : valeurs par défaut à valider par le porteur (décision D1 hydratation/sodium, en attente).** Méthode
+ * **Statut : valeurs par défaut validées par le porteur (décision D1 hydratation/sodium, 28/11/2026).** Méthode
  * présentée comme une **estimation** : la sudation varie fortement d'une personne à l'autre (Baker, *Sports Med*
  * 2017, 47(Suppl 1):111-128) ; seule une pesée avant/après effort la mesure vraiment (ACSM, Sawka et al.,
  * *Med Sci Sports Exerc* 2007, 39:377-390).
@@ -70,6 +74,10 @@ enum class SweatSaltiness { LOW, AVERAGE, HIGH }
  * boissons de l'effort usuelles ; choix du projet).
  * @property planLowSodiumMinDurationHours durée à partir de laquelle « beaucoup d'eau, peu de sodium » est signalé.
  * Défaut 2 h (choix du projet ; l'hyponatrémie d'effort concerne surtout les efforts longs).
+ * @property waterSweat table de sudation dans l'eau (natation, ticket 084-b), lue **seulement** pour un sport dont la
+ * source de sudation est `SweatSource.WATER` ; elle remplace alors base × facteurs (aucun facteur de l'air, du profil,
+ * de l'intensité ni du poids). Ajoutée sans changer de version du moteur (précédent du 111) : un bloc `hydration`
+ * enregistré avant le 084-b se relit avec la table par défaut, jamais lue pour un sport `AIR`.
  */
 @Serializable
 data class HydrationParameters(
@@ -106,7 +114,8 @@ data class HydrationParameters(
     val maxSweatRateMlPerHour: Double = 3_000.0,
     val minDurationMinutes: Double = 1.0,
     val heatStressHumidTemperatureCelsius: Double = 27.0,
-    val heatStressHumidityPercent: Double = 70.0
+    val heatStressHumidityPercent: Double = 70.0,
+    val waterSweat: WaterSweatParameters = WaterSweatParameters()
 ) {
     init {
         requireIncreasingMap(baseSweatRateMlPerHourByProfile, SweatProfile.entries, "baseSweatRateMlPerHourByProfile")

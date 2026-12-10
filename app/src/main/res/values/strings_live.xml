@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Écran « Séance en cours » (ticket 015, design docs/design/015-seance-en-cours.md). -->
+<resources>
+    <!-- Ticket 067 : pastilles en minuscules (« En pause · 3:10 », §3.9 du 024). -->
+    <string name="live_status_running">En cours</string>
+    <string name="live_status_paused">En pause · %1$s</string>
+    <string name="live_subline">sur %1$s · fin prévue %2$s</string>
+    <string name="live_next_in">Prochaine prise dans</string>
+    <!-- Ticket 037 : carte de la prise notifiée, sans réponse. -->
+    <string name="live_to_take">À prendre</string>
+    <string name="live_suspended">Rappels suspendus</string>
+    <string name="live_no_more">Plus de prise prévue</string>
+    <string name="live_end_in">Fin prévue dans %1$s</string>
+    <string name="live_supply_carbs">%1$s g glucides</string>
+    <string name="live_supply_water">%1$s mL</string>
+    <string name="live_supply_sodium">%1$s mg sodium</string>
+    <string name="live_waiting">+%1$d en attente</string>
+
+    <plurals name="live_missed">
+        <item quantity="one">%1$d prise manquée — ne rattrape pas, reprends au rythme prévu</item>
+        <item quantity="other">%1$d prises manquées — ne rattrape pas, reprends au rythme prévu</item>
+    </plurals>
+
+    <string name="live_taken">✓ Pris</string>
+    <string name="live_skipped">Sauté</string>
+    <string name="live_taken_for">Prise faite : %1$s</string>
+    <string name="live_skipped_for">Prise sautée : %1$s</string>
+    <string name="live_noted">Prise notée</string>
+    <string name="live_skipped_noted">Prise sautée</string>
+    <string name="live_undo">Annuler</string>
+
+    <string name="live_progress_title">Réalisé / cible à %1$s</string>
+    <!-- Ticket 068 : espace insécable entre le nombre et l'unité ; mots d'état sans symbole (l'icône est dans le badge). -->
+    <string name="live_value_g">%1$s / %2$s g</string>
+    <string name="live_value_ml">%1$s / %2$s mL</string>
+    <string name="live_value_mg">%1$s / %2$s mg</string>
+    <string name="live_state_ok">OK</string>
+    <string name="live_state_behind">En retard</string>
+    <string name="live_state_ahead">En avance</string>
+    <string name="live_by_thirst">À la soif</string>
+
+    <string name="live_pause">Pause</string>
+    <string name="live_resume">Reprendre</string>
+    <string name="live_intakes">Prises</string>
+    <string name="live_finish">Terminer</string>
+    <string name="live_finish_hint">Maintiens 1 s</string>
+    <string name="live_finish_help">Maintiens pour terminer la séance</string>
+    <string name="live_finish_action">Terminer la séance</string>
+
+    <string name="live_degraded_banner">Rappels peut-être en retard</string>
+    <string name="live_degraded_check">Vérifier</string>
+    <string name="live_not_active">Cette séance n\'est plus en cours.</string>
+    <string name="live_back_home">Retour à l\'accueil</string>
+
+    <!-- « Démarrer la séance » depuis les horaires des prises. -->
+    <string name="live_start_other">Une autre séance est déjà en cours.</string>
+    <string name="live_start_failed">Cette séance ne peut pas être démarrée.</string>
+
+    <!-- Accueil : séance en cours en tête (ticket 031, CA2). -->
+    <string name="home_live_open_for">Ouvrir la séance en cours : %1$s</string>
+
+</resources>

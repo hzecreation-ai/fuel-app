@@ -1,5 +1,6 @@
 package app.fuel.feature.session
 
+import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import app.fuel.R
 import app.fuel.engine.AssumptionCode
@@ -7,6 +8,9 @@ import app.fuel.engine.InputError
 import app.fuel.engine.StepId
 import app.fuel.engine.StepUnit
 import app.fuel.engine.WarningCode
+import app.fuel.engine.session.AdviceWarning
+import app.fuel.engine.session.AfterAdvice
+import app.fuel.engine.session.BeforeAdvice
 
 // Textes français des codes du moteur (ENF-6). `when` exhaustif : un code ajouté au moteur sans texte ne
 // compile pas. Textes dans res/values/strings_engine.xml, arguments chiffrés dans EngineTexts.kt.
@@ -26,6 +30,9 @@ fun StepId.labelRes(): Int = when (this) {
     StepId.REPLACEMENT_FACTOR -> R.string.engine_step_replacement_factor
     StepId.RAW_TARGET_PER_HOUR -> R.string.engine_step_raw_target_per_hour
     StepId.SOFT_CAP -> R.string.engine_step_soft_cap
+    StepId.INTAKE_STOPS -> R.string.engine_step_intake_stops
+    StepId.MAX_CARBS_PER_INTAKE -> R.string.engine_step_max_carbs_per_intake
+    StepId.CARBS_INTAKE_CAP_PER_HOUR -> R.string.engine_step_carbs_intake_cap_per_hour
     StepId.TARGET_PER_HOUR -> R.string.engine_step_target_per_hour
     StepId.TOTAL -> R.string.engine_step_total
     StepId.COURSE_DISTANCE -> R.string.engine_step_course_distance
@@ -43,11 +50,16 @@ fun StepId.labelRes(): Int = when (this) {
     StepId.INTENSITY_SWEAT_FACTOR -> R.string.engine_step_intensity_sweat_factor
     StepId.BODY_MASS -> R.string.engine_step_body_mass
     StepId.BODY_MASS_SWEAT_FACTOR -> R.string.engine_step_body_mass_sweat_factor
+    StepId.WATER_TEMPERATURE -> R.string.engine_step_water_temperature
+    StepId.WATER_SWEAT_RATE -> R.string.engine_step_water_sweat_rate
+    StepId.WETSUIT_SWEAT_FLOOR -> R.string.engine_step_wetsuit_sweat_floor
     StepId.SWEAT_RATE -> R.string.engine_step_sweat_rate
     StepId.ALLOWED_FLUID_DEFICIT -> R.string.engine_step_allowed_fluid_deficit
     StepId.WATER_NEEDED_PER_HOUR -> R.string.engine_step_water_needed_per_hour
     StepId.WATER_FLOOR -> R.string.engine_step_water_floor
     StepId.WATER_CEILING -> R.string.engine_step_water_ceiling
+    StepId.MAX_WATER_PER_INTAKE -> R.string.engine_step_max_water_per_intake
+    StepId.WATER_INTAKE_CAP_PER_HOUR -> R.string.engine_step_water_intake_cap_per_hour
     StepId.WATER_TARGET_PER_HOUR -> R.string.engine_step_water_target_per_hour
     StepId.WATER_TOTAL -> R.string.engine_step_water_total
     StepId.EXPECTED_BODY_MASS_LOSS -> R.string.engine_step_expected_body_mass_loss
@@ -56,15 +68,6 @@ fun StepId.labelRes(): Int = when (this) {
     StepId.SODIUM_FLOOR -> R.string.engine_step_sodium_floor
     StepId.SODIUM_TARGET_PER_HOUR -> R.string.engine_step_sodium_target_per_hour
     StepId.SODIUM_TOTAL -> R.string.engine_step_sodium_total
-    StepId.GEL_TOTAL_CARBS -> R.string.engine_step_gel_total_carbs
-    StepId.GEL_FRUCTOSE_RATIO -> R.string.engine_step_gel_fructose_ratio
-    StepId.MALTODEXTRIN_CARBS -> R.string.engine_step_maltodextrin_carbs
-    StepId.FRUCTOSE_CARBS -> R.string.engine_step_fructose_carbs
-    StepId.MALTODEXTRIN_POWDER -> R.string.engine_step_maltodextrin_powder
-    StepId.FRUCTOSE_POWDER -> R.string.engine_step_fructose_powder
-    StepId.GEL_WATER -> R.string.engine_step_gel_water
-    StepId.GEL_SALT -> R.string.engine_step_gel_salt
-    StepId.GEL_UNIT_MASS -> R.string.engine_step_gel_unit_mass
 }
 
 @StringRes
@@ -88,8 +91,13 @@ fun StepUnit.formatRes(): Int = when (this) {
     StepUnit.MILLIGRAMS_PER_LITER -> R.string.engine_unit_milligrams_per_liter
     StepUnit.MILLIGRAMS_PER_HOUR -> R.string.engine_unit_milligrams_per_hour
     StepUnit.MILLIGRAMS -> R.string.engine_unit_milligrams
+    StepUnit.COUNT -> R.string.engine_unit_count
 }
 
+/**
+ * Chaîne simple d'un avertissement. Exception : les codes au pluriel ([pluralsRes], ticket 119) n'en ont pas ; les lire
+ * par `WarningCode.text`, qui choisit.
+ */
 @StringRes
 fun WarningCode.textRes(): Int = when (this) {
     WarningCode.CAPPED_AT_SOFT_CAP -> R.string.engine_warning_capped_at_soft_cap
@@ -123,6 +131,12 @@ fun WarningCode.textRes(): Int = when (this) {
 
     WarningCode.SODIUM_RAISED_TO_MIN -> R.string.engine_warning_sodium_raised_to_min
 
+    WarningCode.WARM_WATER -> R.string.engine_warning_warm_water
+
+    // Ticket 119 : textes au pluriel (nombre d'arrêts), voir [pluralsRes] ; jamais lus par cette fonction.
+    WarningCode.CARBS_LIMITED_BY_INTAKE_SIZE, WarningCode.WATER_LIMITED_BY_INTAKE_SIZE ->
+        error("$this : texte au pluriel, voir WarningCode.pluralsRes()")
+
     WarningCode.PLANNED_WATER_ABOVE_RECOMMENDED_CEILING ->
         R.string.engine_warning_planned_water_above_recommended_ceiling
 
@@ -148,6 +162,20 @@ fun WarningCode.textRes(): Int = when (this) {
     WarningCode.ITEMS_NOT_SCHEDULED -> R.string.engine_warning_items_not_scheduled
 
     WarningCode.INTAKE_IN_NO_CARB_WINDOW -> R.string.engine_warning_intake_in_no_carb_window
+
+    // Ticket 119 : variante « glucides, intervalle » ; les autres sont choisies par l'écran Horaires (ScheduleTexts).
+    WarningCode.LARGE_INTAKE -> R.string.engine_warning_large_intake_carbs
+}
+
+/**
+ * Texte au pluriel d'un avertissement qui cite un nombre d'arrêts (ticket 119, relecture PO : pluriels Android, pas de
+ * « (s) ») ; `null` pour les autres codes, qui ont une chaîne simple ([textRes]). Lu par `WarningCode.text`.
+ */
+@PluralsRes
+fun WarningCode.pluralsRes(): Int? = when (this) {
+    WarningCode.CARBS_LIMITED_BY_INTAKE_SIZE -> R.plurals.engine_warning_carbs_limited_by_intake_size
+    WarningCode.WATER_LIMITED_BY_INTAKE_SIZE -> R.plurals.engine_warning_water_limited_by_intake_size
+    else -> null
 }
 
 @StringRes
@@ -166,9 +194,9 @@ fun AssumptionCode.textRes(): Int = when (this) {
     AssumptionCode.DEFAULT_SWEAT_SALTINESS -> R.string.engine_assumption_default_sweat_saltiness
     AssumptionCode.REFERENCE_BODY_MASS -> R.string.engine_assumption_reference_body_mass
     AssumptionCode.BODY_MASS_USED -> R.string.engine_assumption_body_mass_used
+    AssumptionCode.BODY_MASS_USED_IN_WATER -> R.string.engine_assumption_body_mass_used_in_water
+    AssumptionCode.DEFAULT_WATER_TEMPERATURE -> R.string.engine_assumption_default_water_temperature
     AssumptionCode.CARB_TYPE_UNKNOWN -> R.string.engine_assumption_carb_type_unknown
-    AssumptionCode.DEFAULT_FRUCTOSE_RATIO -> R.string.engine_assumption_default_fructose_ratio
-    AssumptionCode.POWDER_CARB_CONTENT_ASSUMED -> R.string.engine_assumption_powder_carb_content_assumed
 }
 
 @StringRes
@@ -192,6 +220,10 @@ fun InputError.textRes(): Int = when (this) {
     InputError.TEMPERATURE_OUT_OF_RANGE -> R.string.engine_error_temperature_out_of_range
     InputError.HUMIDITY_OUT_OF_RANGE -> R.string.engine_error_humidity_out_of_range
     InputError.BODY_MASS_OUT_OF_RANGE -> R.string.engine_error_body_mass_out_of_range
+    InputError.WATER_TEMPERATURE_OUT_OF_RANGE -> R.string.engine_error_water_temperature_out_of_range
+    InputError.WATER_CONDITIONS_NOT_ALLOWED -> R.string.engine_error_water_conditions_not_allowed
+    InputError.WATER_VENUE_INVALID -> R.string.engine_error_water_venue_invalid
+    InputError.FEED_SUPPORT_NOT_ALLOWED -> R.string.engine_error_feed_support_not_allowed
     InputError.PLANNED_WATER_INVALID -> R.string.engine_error_planned_water_invalid
     InputError.PLANNED_SODIUM_INVALID -> R.string.engine_error_planned_sodium_invalid
     InputError.ITEM_ID_BLANK -> R.string.engine_error_item_id_blank
@@ -203,12 +235,31 @@ fun InputError.textRes(): Int = when (this) {
     InputError.QUANTITY_OUT_OF_RANGE -> R.string.engine_error_quantity_out_of_range
     InputError.TARGET_CARBS_OUT_OF_RANGE -> R.string.engine_error_target_carbs_out_of_range
     InputError.TARGET_DURATION_MISMATCH -> R.string.engine_error_target_duration_mismatch
-    InputError.GEL_COUNT_OUT_OF_RANGE -> R.string.engine_error_gel_count_out_of_range
-    InputError.CARBS_PER_GEL_OUT_OF_RANGE -> R.string.engine_error_carbs_per_gel_out_of_range
-    InputError.SODIUM_PER_GEL_OUT_OF_RANGE -> R.string.engine_error_sodium_per_gel_out_of_range
     InputError.INTERVAL_OUT_OF_RANGE -> R.string.engine_error_interval_out_of_range
     InputError.INTAKE_INDEX_OUT_OF_RANGE -> R.string.engine_error_intake_index_out_of_range
     InputError.INTAKE_TIME_OUT_OF_RANGE -> R.string.engine_error_intake_time_out_of_range
     InputError.TOO_MANY_INTAKES -> R.string.engine_error_too_many_intakes
     InputError.ITEM_ID_CONFLICT -> R.string.engine_error_item_id_conflict
+    InputError.HYDRATION_RHYTHM_OUT_OF_RANGE -> R.string.engine_error_hydration_rhythm_out_of_range
+    InputError.MULTISPORT_INCONSISTENT -> R.string.engine_error_multisport_inconsistent
+}
+
+// Conseils avant / après et avertissements de la séance (natation, ticket 084-c), affichés au résultat (084-f).
+
+@StringRes
+fun BeforeAdvice.textRes(): Int = when (this) {
+    BeforeAdvice.CARB_MEAL -> R.string.engine_advice_before_carb_meal
+    BeforeAdvice.WATER_GLASS -> R.string.engine_advice_before_water_glass
+    BeforeAdvice.CARB_SNACK -> R.string.engine_advice_before_carb_snack
+}
+
+@StringRes
+fun AfterAdvice.textRes(): Int = when (this) {
+    AfterAdvice.DRINK_TO_THIRST -> R.string.engine_advice_after_drink_to_thirst
+    AfterAdvice.USUAL_MEAL -> R.string.engine_advice_after_usual_meal
+}
+
+@StringRes
+fun AdviceWarning.textRes(): Int = when (this) {
+    AdviceWarning.ESCORT_WITHOUT_FEED_SUPPORT -> R.string.engine_advice_escort_without_feed_support
 }

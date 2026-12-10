@@ -1,14 +1,19 @@
 package app.fuel.feature.session
 
 import app.fuel.data.model.IntensityMode
-import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
+import app.fuel.domain.SessionCalculator
+import app.fuel.domain.SessionForm
+import app.fuel.domain.SessionForm.Companion.prefilled
+import app.fuel.domain.SessionOutcome
+import app.fuel.domain.StartDay
+import app.fuel.domain.toPrefill
 import app.fuel.engine.AssumptionCode
 import app.fuel.engine.InputError
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.Sport
 import app.fuel.engine.StepId
 import app.fuel.engine.WarningCode
-import app.fuel.feature.session.SessionForm.Companion.prefilled
 import app.fuel.network.intervals.MissingField
 import app.fuel.network.intervals.PlannedWorkout
 import java.time.Instant
@@ -147,7 +152,8 @@ class IntervalsQaTest {
     fun `unknown sport keeps the profile sport and its level`() {
         val swim = ride().copy(
             sport = null,
-            typeLabel = "Swim",
+            // Type inconnu (« Swim » est reconnu depuis le 084-h).
+            typeLabel = "NordicSki",
             intensityFactor = null,
             plannedWorkJoules = null,
             level = IntensityLevel.EASY,

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gaufre : disque quadrillé. Dessin original de l'appli (ticket 032), teinté par le composable ProductIconBadge. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/white"
+        android:fillType="evenOdd"
+        android:pathData="M3,12a9,9 0,1 0,18 0a9,9 0,1 0,-18 0ZM8,8h3v3H8ZM13,8h3v3h-3ZM8,13h3v3H8ZM13,13h3v3h-3Z" />
+</vector>

@@ -1,90 +1,77 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Composer le ravito, gels maison, modèles (ticket 013 : RAV-2, RAV-3, PRO-2 CA2). -->
+<!-- Composer le ravito, modèles (ticket 013 : RAV-2 ; gels maison retirés au ticket 029). -->
 <resources>
     <!-- Accueil : séances prévues -->
-    <string name="home_planned_title">Séances prévues</string>
     <string name="home_planned_item">%1$s · %2$s · %3$s</string>
     <string name="home_compose">Composer le ravito</string>
-    <string name="home_compose_for">Composer le ravito : %1$s</string>
 
     <string name="fueling_title">Composer le ravito</string>
     <string name="fueling_not_found">Cette séance n\'existe plus.</string>
-    <string name="fueling_targets">Cible sur %1$s : %2$s g de glucides</string>
-    <string name="fueling_targets_hydration">Cible sur %1$s : %2$s g de glucides, %3$s mL d\'eau, %4$s mg de sodium</string>
+    <string name="fueling_targets">Cible sur %1$s : %2$s g de glucides</string>
+    <string name="fueling_targets_hydration">Cible sur %1$s : %2$s g de glucides, %3$s mL d\'eau, %4$s mg de sodium</string>
 
     <!-- Jauges (RAV-2 CA1) -->
     <string name="fueling_gauges">Où en est le plan</string>
     <string name="gauge_carbs">Glucides</string>
     <string name="gauge_water">Eau</string>
     <string name="gauge_sodium">Sodium</string>
-    <string name="gauge_value_g">%1$s g sur %2$s g</string>
-    <string name="gauge_value_ml">%1$s mL sur %2$s mL</string>
-    <string name="gauge_value_mg">%1$s mg sur %2$s mg</string>
+    <string name="gauge_value_g">%1$s g sur %2$s g</string>
+    <string name="gauge_value_ml">%1$s mL sur %2$s mL</string>
+    <string name="gauge_value_mg">%1$s mg sur %2$s mg</string>
     <string name="gauge_below">Sous la cible</string>
-    <string name="gauge_in_range">Dans la cible (± 10 %)</string>
+    <string name="gauge_in_range">Dans la cible (± 10 %)</string>
+    <!-- BUG-042 : zone du sodium élargie vers le bas (décision du porteur du 30/11/2026), valeurs lues dans les paramètres. -->
+    <string name="gauge_in_range_sodium">Dans la cible (− %1$s %% / + %2$s %%)</string>
     <string name="gauge_above">Au-dessus de la cible</string>
+    <string name="gauge_by_thirst">Bois selon ta soif</string>
     <string name="gauge_no_hydration">Eau et sodium : cible indisponible pour cette séance.</string>
 
 
     <!-- Plan -->
-    <string name="fueling_plan">Votre plan</string>
-    <string name="fueling_plan_empty">Le plan est vide : proposez un plan ou ajoutez des produits.</string>
+    <string name="fueling_plan">Ton plan</string>
     <string name="fueling_propose">Proposer un plan</string>
-    <string name="fueling_propose_help">À partir de vos produits favoris (et des gels maison déjà dans le plan). Remplace le plan en cours.</string>
+    <string name="fueling_propose_help">À partir de tes produits favoris. Remplace le plan en cours.</string>
+    <!-- Ticket 046 : une fois le plan proposé, le bouton vide le plan (immédiat, sans confirmation). -->
+    <string name="fueling_reset">Réinitialiser</string>
+    <string name="fueling_reset_help">Vide le plan pour repartir de zéro. La séance ne change qu\'à l\'enregistrement.</string>
     <string name="fueling_issues">La proposition n\'atteint pas tout :</string>
     <string name="fueling_quantity">× %1$s</string>
-    <string name="fueling_line_values">%1$s g de glucides au total</string>
+    <string name="fueling_quantity_ml">%1$s mL</string>
+    <string name="fueling_short_session_drink">Sortie courte : pas de plan de boisson imposé, bois selon la soif.</string>
+    <string name="fueling_line_values">%1$s g de glucides au total</string>
     <string name="fueling_increase">Ajouter %1$s</string>
     <string name="fueling_decrease">Retirer %1$s</string>
-    <string name="fueling_homemade_badge">Gel maison</string>
 
     <string name="fueling_add_title">Ajouter des produits</string>
-    <string name="fueling_add_help">Favoris en premier. Gérez la liste dans l\'onglet Produits.</string>
+    <string name="fueling_add_help">Tes produits, favoris en premier. Gère la liste dans l\'onglet Produits.</string>
+    <!-- Ticket 029 : les modèles (génériques) ne s'ajoutent pas à un plan. -->
+    <string name="fueling_no_own_product">Tu n\'as pas encore de produit à toi. Les modèles de l\'appli ne s\'ajoutent pas à un plan : leurs valeurs moyennes fausseraient le calcul.</string>
+    <string name="fueling_create_first_product">Créer mon premier produit</string>
+    <string name="fueling_model_line_warning">Produit modèle : remplace-le par un de tes produits</string>
     <string name="fueling_add">Ajouter</string>
     <string name="fueling_add_product">Ajouter %1$s au plan</string>
-
-    <!-- Gels maison (RAV-3) -->
-    <string name="gel_title">Gels maison</string>
-    <string name="gel_ratio">Ratio maltodextrine:fructose 1:%1$s (Réglages, Profil).</string>
-    <string name="gel_count">Nombre de gels</string>
-    <string name="gel_carbs">Glucides par gel (g)</string>
-    <string name="gel_sodium">Sodium par gel (mg) — facultatif</string>
-    <string name="gel_invalid">Saisissez un nombre entier de gels et des glucides par gel.</string>
-    <string name="gel_recipe">Pour %1$s gels de %2$s g de glucides :</string>
-    <string name="gel_maltodextrin">Maltodextrine : %1$s g</string>
-    <string name="gel_fructose">Fructose : %1$s g</string>
-    <string name="gel_water">Eau : %1$s mL</string>
-    <string name="gel_salt">Sel : %1$s g</string>
-    <string name="gel_unit_mass">Soit environ %1$s g par gel.</string>
-    <string name="gel_add">Ajouter ces gels au plan</string>
-    <string name="gel_item_name">Gel maison %1$s g</string>
 
     <!-- Enregistrement et modèles (RAV-2 CA3) -->
     <string name="fueling_save">Enregistrer le plan</string>
     <string name="fueling_saved">Plan enregistré dans la séance.</string>
-    <string name="fueling_write_failed">L\'enregistrement a échoué. Le plan est conservé : réessayez.</string>
-    <string name="fueling_no_favorite">Aucun favori : mettez des produits en favori dans l\'onglet Produits.</string>
+    <!-- BUG-031 : produits modifiés depuis l'enregistrement du plan. -->
+    <string name="fueling_products_changed">Des produits de ce plan ont été modifiés depuis son enregistrement. Le plan affiché utilise déjà les nouvelles valeurs.</string>
+    <string name="fueling_products_update">Mettre à jour le plan avec les nouvelles valeurs</string>
+    <string name="fueling_write_failed">L\'enregistrement a échoué. Le plan est conservé : réessaie.</string>
+    <string name="fueling_no_favorite">Aucun favori : mets des produits en favori dans l\'onglet Produits.</string>
     <string name="fueling_templates">Modèles</string>
     <string name="fueling_save_template">Enregistrer comme modèle</string>
     <string name="fueling_apply_template">Utiliser un modèle</string>
     <string name="fueling_template_name">Nom du modèle</string>
-    <string name="fueling_template_name_hint">Ex. : Sortie longue 3 h</string>
-    <string name="fueling_template_homemade_note">Les gels maison ne sont pas repris dans un modèle.</string>
+    <string name="fueling_template_name_hint">Ex. : Sortie longue 3 h</string>
+    <string name="fueling_template_orphan_note">Les produits supprimés de la bibliothèque ne sont pas repris dans un modèle.</string>
     <string name="fueling_template_saved">Modèle enregistré.</string>
-    <string name="fueling_template_applied">Modèle appliqué : pensez à enregistrer le plan.</string>
+    <string name="fueling_template_applied">Modèle appliqué : pense à enregistrer le plan.</string>
     <string name="fueling_template_item">%1$s (%2$s, %3$s)</string>
     <string name="fueling_template_no_scaling">Les quantités du modèle sont reprises telles quelles, sans adaptation à la durée de cette séance.</string>
     <plurals name="fueling_template_skipped">
         <item quantity="one">%d produit du modèle n\'existe plus : ignoré.</item>
         <item quantity="other">%d produits du modèle n\'existent plus : ignorés.</item>
-    </plurals>
-    <plurals name="fueling_homemade_removed">
-        <item quantity="one">%d gel maison retiré du plan.</item>
-        <item quantity="other">%d gels maison retirés du plan.</item>
-    </plurals>
-    <plurals name="fueling_gels_added">
-        <item quantity="one">%d gel maison ajouté au plan.</item>
-        <item quantity="other">%d gels maison ajoutés au plan.</item>
     </plurals>
 
     <!-- Cibles (revue 013, M1) -->
@@ -95,17 +82,13 @@
     <string name="fueling_warnings_count">À savoir (%1$d) :</string>
     <string name="fueling_item_warning">%1$s : %2$s</string>
     <string name="fueling_excess_title">Ce plan dépasse des limites</string>
-    <string name="fueling_excess_text">Vérifiez avant d\'enregistrer :</string>
+    <string name="fueling_excess_text">Vérifie avant d\'enregistrer :</string>
     <string name="fueling_excess_confirm">Enregistrer quand même</string>
     <string name="fueling_excess_cancel">Ajuster le plan</string>
     <string name="fueling_cannot_save">Le plan ne peut pas être enregistré tant qu\'il n\'est pas corrigé.</string>
 
     <!-- Accueil : état du plan, modèles (RAV-2 CA3) -->
-    <string name="home_plan_ready">Plan de ravito prêt</string>
-    <string name="home_plan_none">Pas encore de plan de ravito</string>
     <string name="home_templates_title">Partir d\'un modèle</string>
-    <string name="home_template_item">%1$s · %2$s · %3$s</string>
-    <string name="home_template_new_session">Nouvelle séance avec ce modèle</string>
     <string name="home_template_new_session_for">Nouvelle séance avec le modèle %1$s</string>
     <string name="fueling_cancel">Annuler</string>
     <string name="fueling_confirm">Enregistrer</string>
@@ -114,11 +97,19 @@
     <string name="fueling_unsaved_discard">Quitter</string>
 
     <!-- Raisons d'échec de « Proposer un plan » (ProposalIssue). -->
-    <string name="proposal_issue_no_carb_favorite">Vos favoris n\'apportent pas de glucides : mettez aussi un gel, une barre ou une boisson sucrée en favori.</string>
-    <string name="proposal_issue_carb_target_not_reached">Glucides hors de la cible à ± 10 %% : unités trop grosses, ou plafond atteint (%1$s g/h, eau, sodium).</string>
-    <string name="proposal_issue_carb_target_above_soft_cap">Votre cible dépasse %1$s g/h : la proposition s\'arrête à %1$s g/h.</string>
-    <string name="proposal_issue_no_drink_favorite">Aucun de vos favoris n\'est une boisson : mettez une boisson en favori pour couvrir l\'eau.</string>
-    <string name="proposal_issue_water_target_not_reached">Eau hors de la cible à ± 10 % : bidons trop gros, plafond conseillé ou glucides des boissons.</string>
-    <string name="proposal_issue_sodium_target_not_reached">Sodium sous la cible : aucun favori ne permet de le compléter.</string>
+    <string name="proposal_issue_no_carb_favorite">Tes favoris n\'apportent pas de glucides : mets aussi un gel, une barre ou une boisson sucrée en favori.</string>
+    <string name="proposal_issue_carb_target_not_reached">Glucides hors de la cible à ± 10 %% : unités trop grosses, ou plafond atteint (%1$s g/h, eau, sodium).</string>
+    <string name="proposal_issue_carb_target_above_soft_cap">Ta cible dépasse %1$s g/h : la proposition s\'arrête à %1$s g/h.</string>
+    <string name="proposal_issue_no_drink_favorite">Aucun de tes favoris n\'est une boisson : mets une boisson en favori pour couvrir l\'eau.</string>
+    <string name="proposal_issue_water_target_not_reached">Eau sous la cible : %1$s mL de boisson en plus t\'éloigneraient de la cible ou dépasseraient un plafond (eau, glucides, sodium).</string>
+    <string name="proposal_issue_water_above_target">Eau un peu au-dessus de la cible : les boissons se comptent par %1$s mL, c\'est la quantité la plus proche de ta cible.</string>
+    <string name="proposal_issue_sodium_target_not_reached">Sodium sous la cible : avec tes favoris, plus de sel t\'éloignerait de la cible ou dépasserait un plafond.</string>
+    <string name="proposal_issue_sodium_drink_swap_too_many_solids">Sodium sous la cible : remplacer ta boisson sucrée par ta boisson salée obligerait à prendre plus de %1$s gels ou barres par heure pour tes glucides. Ajoute à tes favoris une boisson sucrée et salée ou des pastilles de sel.</string>
+    <string name="proposal_issue_no_sodium_favorite">Aucun de tes favoris ne contient de sodium : ajoute en favori une pastille de sel ou une boisson salée.</string>
+    <string name="proposal_issue_sodium_favorite_not_usable">Sodium sous la cible : tes favoris salés ne sont pas proposés pour cette séance (boisson sur une sortie courte, ou aliment salé sans cible de glucides). Ajoute en favori une pastille de sel si besoin.</string>
     <string name="proposal_issue_unit_limit_reached">Nombre maximal de produits atteint pour la proposition.</string>
+    <string name="proposal_issue_short_effort_drink_by_thirst">Effort court : bois selon ta soif.</string>
+    <string name="proposal_issue_add_plain_water_for_carbs_and_sodium">Ajoute de l\'eau plate à tes favoris pour mieux ajuster les glucides et le sodium.</string>
+    <string name="proposal_issue_add_plain_water_for_carbs">Ajoute de l\'eau plate à tes favoris pour mieux ajuster les glucides.</string>
+    <string name="proposal_issue_add_plain_water_for_sodium">Ajoute de l\'eau plate à tes favoris pour mieux ajuster le sodium.</string>
 </resources>

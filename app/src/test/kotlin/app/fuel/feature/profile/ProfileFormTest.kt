@@ -1,9 +1,12 @@
 package app.fuel.feature.profile
 
-import app.fuel.data.model.Sport
-import app.fuel.data.model.SweatProfile
 import app.fuel.data.model.UserProfile
+import app.fuel.domain.FieldError
+import app.fuel.domain.ProfileForm
+import app.fuel.domain.ProfileLimits
 import app.fuel.engine.EngineParameters
+import app.fuel.engine.Sport
+import app.fuel.engine.SweatProfile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -68,7 +71,7 @@ class ProfileFormTest {
             ftpText = "265",
             weightText = "68,2",
             sweatProfile = SweatProfile.HEAVY
-        ).withGelRatio(0.5)
+        )
 
         val profile = form.applyTo(saved)
 
@@ -78,17 +81,7 @@ class ProfileFormTest {
         assertEquals(265, profile.ftpW)
         assertEquals(68.2, profile.weightKg!!, 0.0)
         assertEquals(SweatProfile.HEAVY, profile.sweatProfile)
-        assertEquals(0.5, profile.gelRatioFructose, 0.0)
         assertEquals(form, ProfileForm.from(profile))
-    }
-
-    @Test
-    fun `gel ratio stays within 0 and 1 by steps of 0,05`() {
-        assertEquals(0.8, ProfileForm().gelRatioFructose, 0.0)
-        assertEquals(0.75, ProfileForm.roundRatio(0.7600001), 0.0)
-        assertEquals(0.0, ProfileForm.roundRatio(-0.3), 0.0)
-        assertEquals(1.0, ProfileForm.roundRatio(1.4), 0.0)
-        assertEquals("0,80", formatRatio(0.8))
     }
 
     @Test
@@ -129,5 +122,19 @@ class ProfileFormTest {
         val back = form.withMainSport(Sport.CYCLING)
         assertEquals(setOf(Sport.TRAIL), back.otherSports)
         assertEquals(back, back.withMainSport(Sport.CYCLING))
+    }
+
+    /** Ticket 028 : rythme pour boire et option « gorgées » relus et appliqués. */
+    @Test
+    fun `hydration rhythm and sips option round trip`() {
+        val profile = UserProfile(mainSport = Sport.RUNNING, hydrationRhythmMin = 20, sipRemindersEnabled = true)
+        val form = ProfileForm.from(profile)
+        assertEquals(20, form.hydrationRhythmMin)
+        assertTrue(form.sipRemindersEnabled)
+        val applied = form.copy(hydrationRhythmMin = 15, sipRemindersEnabled = false).applyTo(profile)
+        assertEquals(15, applied.hydrationRhythmMin)
+        assertFalse(applied.sipRemindersEnabled)
+        assertEquals(10, ProfileForm().hydrationRhythmMin)
+        assertFalse(ProfileForm().sipRemindersEnabled)
     }
 }

@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Nouvelle séance, résultat, détail du calcul (ticket 010). Textes originaux. -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="fr">
-    <string name="home_new_session">Nouvelle séance</string>
-    <string name="home_new_session_hint">Calculez vos glucides, votre eau et votre sodium pour la prochaine sortie.</string>
 
     <string name="session_title">Nouvelle séance</string>
     <string name="session_sport">Sport</string>
@@ -10,40 +8,41 @@
     <string name="session_today">Aujourd\'hui</string>
     <string name="session_tomorrow">Demain</string>
     <string name="session_start_time">Heure (HH:MM)</string>
+    <string name="session_start_time_defaulted">Heure non précisée dans Intervals.icu : indique ton heure de départ.</string>
     <string name="session_duration">Durée</string>
     <string name="session_duration_hours">Heures</string>
     <string name="session_duration_minutes">Minutes</string>
-    <string name="session_duration_trail_help">En trail, laissez vide pour l\'estimer à partir du parcours.</string>
+    <string name="session_duration_trail_help">En trail, laisse vide pour l\'estimer à partir du parcours.</string>
     <string name="session_course">Parcours (trail)</string>
     <string name="session_distance">Distance (km)</string>
     <string name="session_elevation">Dénivelé positif (m)</string>
-    <string name="session_elevation_needs_distance">Le dénivelé ne sert qu\'avec la distance du parcours : indiquez la distance, ou la durée.</string>
+    <string name="session_elevation_needs_distance">Le dénivelé ne sert qu\'avec la distance du parcours : indique la distance, ou la durée.</string>
     <string name="session_intensity">Intensité</string>
     <string name="session_mode_if">Facteur d\'intensité (IF)</string>
     <string name="session_mode_power">Puissance moyenne et VI</string>
     <string name="session_mode_rpe">Effort ressenti (1 à 10)</string>
     <string name="session_mode_level">Type de séance</string>
-    <string name="session_no_ftp_hint">Pour calculer avec la puissance, indiquez votre FTP dans Réglages, Profil sportif.</string>
+    <string name="session_no_ftp_hint">Pour calculer avec la puissance, indique ta FTP dans Réglages, Profil sportif.</string>
     <!-- %1$d = FTP en watts. -->
-    <string name="session_ftp_used">FTP du profil : %1$d W</string>
+    <string name="session_ftp_used">FTP du profil : %1$d W</string>
     <string name="session_if">IF (ex. 0,70)</string>
     <string name="session_average_power">Puissance moyenne (W)</string>
     <string name="session_vi">VI (facultatif, ex. 1,05)</string>
     <!-- %1$d = RPE de 1 à 10. -->
     <string name="session_rpe_value">Effort ressenti : %1$d/10</string>
     <string name="level_very_easy">Très facile</string>
-    <string name="level_very_easy_help">Récupération, on peut parler sans effort.</string>
+    <string name="level_very_easy_help">Récupération, tu peux parler sans effort.</string>
     <string name="level_easy">Facile</string>
-    <string name="level_easy_help">Endurance, on peut tenir une conversation.</string>
+    <string name="level_easy_help">Endurance, tu peux tenir une conversation.</string>
     <string name="level_tempo">Tempo</string>
-    <string name="level_tempo_help">Soutenu, on parle par phrases courtes.</string>
+    <string name="level_tempo_help">Soutenu, tu parles par phrases courtes.</string>
     <string name="level_threshold">Seuil</string>
     <string name="level_threshold_help">Difficile, quelques mots seulement.</string>
     <string name="level_race">Compétition</string>
     <string name="level_race_help">Allure de course, à fond sur la durée.</string>
     <string name="session_weather">Météo</string>
     <!-- %1$s / %2$s = température et humidité par défaut du moteur. -->
-    <string name="session_weather_help">Facultatif. Sans saisie, %1$s °C et %2$s %% d\'humidité sont utilisés.</string>
+    <string name="session_weather_help">Facultatif. Sans saisie, %1$s °C et %2$s %% d\'humidité sont utilisés.</string>
     <string name="session_temperature">Température (°C)</string>
     <string name="session_humidity">Humidité (%)</string>
     <string name="session_calculate">Calculer</string>
@@ -53,67 +52,60 @@
     <string name="field_time_invalid">Heure illisible (ex. 07:30).</string>
 
     <string name="result_title">Résultat</string>
-    <string name="result_carbs">Glucides</string>
-    <!-- %1$s = grammes par heure. -->
-    <string name="result_per_hour_g">%1$s g/h</string>
-    <!-- %1$s = grammes, %2$s = durée (ex. « 1 h 25 »). -->
-    <string name="result_total_g">%1$s g au total sur %2$s</string>
-    <string name="result_water">Eau</string>
-    <string name="result_per_hour_ml">%1$s mL/h</string>
-    <string name="result_total_ml">%1$s mL au total</string>
-    <string name="result_sodium">Sodium</string>
-    <string name="result_per_hour_mg">%1$s mg/h</string>
-    <string name="result_total_mg">%1$s mg au total</string>
     <!-- %1$s = température, %2$s = humidité, %3$s = profil de transpiration (« moyenne »). -->
-    <string name="result_conditions">Calculé pour %1$s °C, %2$s %% d\'humidité, transpiration %3$s.</string>
+    <string name="result_conditions">Calculé pour %1$s °C, %2$s %% d\'humidité, transpiration %3$s.</string>
     <string name="sweat_light_lower">légère</string>
     <string name="sweat_medium_lower">moyenne</string>
     <string name="sweat_heavy_lower">forte</string>
     <string name="result_warnings">À savoir</string>
-    <string name="result_assumptions">Hypothèses</string>
     <string name="result_recovery">Après l\'effort</string>
     <!-- %1$s / %2$s = grammes min / max, %3$s = minutes. -->
-    <string name="result_recovery_text">Dans les %3$s min qui suivent la fin de l\'effort, prenez %1$s à %2$s g de glucides (boisson de récupération, fruit, pain…), puis un vrai repas.</string>
-    <string name="result_estimate_note">Ce sont des estimations, à ajuster selon vos sensations.</string>
-    <string name="result_how">Comment c\'est calculé</string>
+    <string name="result_recovery_text">Dans les %3$s min qui suivent la fin de l\'effort, prends %1$s à %2$s g de glucides (boisson de récupération, fruit, pain…), puis un vrai repas.</string>
+    <string name="result_estimate_note">Ce sont des estimations, à ajuster selon tes sensations.</string>
     <string name="result_save">Enregistrer la séance</string>
     <string name="result_saved">Séance enregistrée</string>
     <string name="result_update">Mettre à jour la séance</string>
     <!-- %1$s / %2$s = heures / minutes. -->
-    <string name="duration_h_min">%1$s h %2$s</string>
-    <string name="duration_min">%1$s min</string>
+    <string name="duration_h_min">%1$s h %2$s</string>
+    <!-- Heure ronde dans une phrase : « de 1 h à 2 h 30 » (ticket 084-g). -->
+    <string name="duration_h">%1$s h</string>
+    <string name="duration_min">%1$s min</string>
 
     <string name="detail_title">Comment c\'est calculé</string>
     <string name="detail_carbs">Glucides : étapes</string>
-    <string name="detail_hydration">Eau et sodium : étapes</string>
     <string name="detail_assumptions">Hypothèses retenues</string>
     <string name="detail_method">Méthode et sources</string>
     <!-- %1$d = version du moteur de calcul. -->
     <string name="detail_engine_version">Moteur de calcul, version %1$d.</string>
-    <string name="method_power">Vélo avec puissance : la puissance prévue donne le travail mécanique par heure (en kJ), proche de l\'énergie dépensée en kcal. Une part de cette énergie vient des glucides, d\'autant plus grande que l\'effort est intense. On en remplace une fraction qui augmente avec la durée, sans dépasser un plafond de 120 g/h. Principe inspiré de la méthode d\'Adam Pulford (CTS) ; parts et facteurs d\'après Brooks et Mercier (1994), Romijn et al. (1993), van Loon et al. (2001), comparés aux repères de Jeukendrup (2014) et de la prise de position ACSM (Thomas, Erdman et Burke, 2016).</string>
-    <string name="method_perceived">Sans capteur de puissance : la cible est lue dans un tableau durée × intensité ressentie, construit à partir des repères publiés (Jeukendrup, 2014 ; Thomas, Erdman et Burke, 2016) et plafonné à 90 g/h. L\'intensité ressentie suit l\'échelle de Borg (CR10). En trail, la durée peut être estimée en kilomètres-effort (100 m de D+ ≈ 1 km).</string>
-    <string name="method_hydration">Eau et sodium : la perte de sueur est estimée à partir de votre profil de transpiration, de la température, de l\'humidité, de l\'intensité et du poids. L\'eau conseillée vise à limiter la perte à environ 2 % du poids, entre 300 et 1 200 mL/h, et ne dépasse jamais la perte de sueur estimée (risque d\'hyponatrémie, Hew-Butler et al., 2015). Le sodium accompagne l\'eau, entre 200 et 1 500 mg/h.</string>
+    <string name="method_power">Vélo avec puissance : la puissance prévue donne le travail mécanique par heure (en kJ), proche de l\'énergie dépensée en kcal. Une part de cette énergie vient des glucides, d\'autant plus grande que l\'effort est intense. On en remplace une fraction qui augmente avec la durée, sans dépasser un plafond de 120 g/h. Principe inspiré de la méthode d\'Adam Pulford (CTS) ; parts et facteurs d\'après Brooks et Mercier (1994), Romijn et al. (1993), van Loon et al. (2001), comparés aux repères de Jeukendrup (2014) et de la prise de position ACSM (Thomas, Erdman et Burke, 2016).</string>
+    <string name="method_perceived">Sans capteur de puissance : la cible est lue dans un tableau durée × intensité ressentie, construit à partir des repères publiés (Jeukendrup, 2014 ; Thomas, Erdman et Burke, 2016) et plafonné à 90 g/h. L\'intensité ressentie suit l\'échelle de Borg (CR10). En trail, la durée peut être estimée en kilomètres-effort (100 m de D+ ≈ 1 km).</string>
+    <string name="method_hydration">Eau et sodium : la perte de sueur est estimée à partir de ton profil de transpiration, de la température, de l\'humidité, de l\'intensité et du poids. L\'eau conseillée vise à limiter la perte à environ 2 % du poids, entre 300 et 1\u00A0200 mL/h, et ne dépasse jamais la perte de sueur estimée (risque d\'hyponatrémie, Hew-Butler et al., 2015). Le sodium accompagne l\'eau, entre 200 et 1\u00A0500 mg/h.</string>
     <string name="method_disclaimer">Ces calculs donnent des repères généraux, pas un avis médical.</string>
 
     <!-- Ticket 011 : météo automatique (Open-Meteo) et position approximative. -->
     <string name="weather_fetch">Récupérer la météo</string>
     <string name="weather_fetching">Récupération de la météo…</string>
     <string name="weather_attribution">Données météo : Open-Meteo.com</string>
-    <string name="weather_forecast_filled">Prévision pour l\'heure de départ, modifiable.</string>
+    <string name="weather_forecast_filled">Prévision pour la séance, modifiable.</string>
+    <string name="weather_window">Météo prévue de %1$s à %2$s : %3$s °C, %4$s %%.</string>
+    <string name="weather_window_no_humidity">Météo prévue de %1$s à %2$s : %3$s °C.</string>
+    <string name="weather_window_means">Moyennes utilisées pour le calcul, modifiables.</string>
+    <string name="weather_source_manual">Météo saisie à la main.</string>
     <string name="weather_rationale_title">Position approximative</string>
-    <string name="weather_rationale_text">Pour la prévision au lieu de départ, l\'appli lit une seule fois votre position approximative. Elle est envoyée arrondie (à environ 1 km près) au service Open-Meteo pour la prévision, puis oubliée : elle n\'est pas enregistrée. Seules la température et l\'humidité sont gardées dans la séance. Vous pouvez aussi saisir la météo à la main.</string>
+    <string name="weather_rationale_text">Pour la prévision au lieu de départ, l\'appli lit une seule fois ta position approximative. Elle est envoyée arrondie (à environ 1 km près) au service Open-Meteo pour la prévision, puis oubliée : elle n\'est pas enregistrée. Seules la température et l\'humidité sont gardées dans la séance. Tu peux aussi saisir la météo à la main.</string>
     <string name="weather_rationale_continue">Continuer</string>
     <string name="weather_rationale_cancel">Saisir à la main</string>
     <string name="weather_open_settings">Autoriser dans les réglages</string>
     <string name="weather_dismiss">Fermer</string>
-    <string name="weather_error_start_time">Indiquez d\'abord une heure de départ valide.</string>
-    <string name="weather_error_permission">Position non autorisée : saisissez la température à la main.</string>
-    <string name="weather_error_location">Position indisponible (localisation désactivée ?) : saisissez la température à la main.</string>
-    <string name="weather_error_network">Pas de connexion : saisissez la température à la main.</string>
-    <string name="weather_error_timeout">Le service météo ne répond pas : réessayez ou saisissez la température.</string>
-    <string name="weather_error_out_of_range">Pas de prévision pour cette heure (au-delà de 16 jours) : saisissez la température.</string>
-    <string name="weather_error_past_start">Ce départ est déjà passé : pas de prévision. Vérifiez le jour et l\'heure, ou saisissez la température.</string>
-    <string name="weather_error_no_forecast">Pas de prévision disponible pour cette heure : saisissez la température.</string>
-    <string name="weather_departure_changed">Départ modifié : récupérez à nouveau la météo, ou vérifiez les valeurs.</string>
-    <string name="weather_error_service">Service météo indisponible : saisissez la température à la main.</string>
+    <string name="weather_error_start_time">Indique d\'abord une heure de départ valide.</string>
+    <string name="weather_error_permission">Position non autorisée : indique la température et l\'humidité prévues.</string>
+    <string name="weather_error_location">Position indisponible (localisation désactivée ?) : indique la température et l\'humidité prévues.</string>
+    <string name="weather_error_network">Pas de connexion : indique la température et l\'humidité prévues.</string>
+    <string name="weather_error_timeout">Le service météo ne répond pas : réessaie, ou indique la température et l\'humidité prévues.</string>
+    <string name="weather_error_out_of_range">Pas de prévision pour cette heure (au-delà de 16 jours) : indique la température et l\'humidité prévues.</string>
+    <string name="weather_error_past_start">Ce départ est déjà passé : pas de prévision. Vérifie le jour et l\'heure, ou indique la température et l\'humidité prévues.</string>
+    <string name="weather_error_no_forecast">Pas de prévision disponible pour cette heure : indique la température et l\'humidité prévues.</string>
+    <string name="weather_departure_changed">Départ modifié : récupère à nouveau la météo, ou vérifie les valeurs.</string>
+    <string name="weather_duration_changed">Durée modifiée : récupère à nouveau la météo, ou vérifie les valeurs.</string>
+    <string name="weather_error_service">Service météo indisponible : indique la température et l\'humidité prévues.</string>
 </resources>

@@ -6,6 +6,7 @@ import app.fuel.data.model.IntakeKind
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
+import app.fuel.domain.PlanItem
 import app.fuel.engine.EngineResult
 import app.fuel.engine.ScheduleParameters
 import app.fuel.engine.WarningCode
@@ -142,7 +143,8 @@ class ScheduleModelTest {
         assertEquals(30, ScheduleMapping.inferInterval(listOf(row(1800), row(5400)), p))
         // Une prise déplacée à la main (0:05) ne change pas l’intervalle retrouvé.
         assertEquals(20, ScheduleMapping.inferInterval(listOf(row(300), row(3600), row(4800), row(6000)), p))
-        assertNull(ScheduleMapping.inferInterval(listOf(row(1200), row(1380)), p)) // 3 min : hors bornes
+        // Aucun intervalle de 5 min ou plus ne divise la majorité des prises.
+        assertNull(ScheduleMapping.inferInterval(listOf(row(1200), row(1380)), p))
         assertNull(ScheduleMapping.inferInterval(emptyList(), p))
         assertNull(ScheduleMapping.inferInterval(listOf(row(1200, IntakeStatus.TAKEN)), p))
     }

@@ -1,21 +1,25 @@
 package app.fuel.feature.products
 
+import android.database.sqlite.SQLiteException
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import app.fuel.data.db.BuiltInProducts
 import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.createInMemory
+import app.fuel.data.db.dao.ProductDao
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
 import app.fuel.data.repository.PlannedItem
 import app.fuel.data.repository.ProductRepository
 import app.fuel.data.repository.SessionRepository
+import app.fuel.engine.Sport
 import app.fuel.testing.MainDispatcherRule
-import kotlinx.coroutines.delay
+import app.fuel.testing.ViewModelTracker
+import app.fuel.testing.awaitValue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.runBlocking
@@ -24,6 +28,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -41,6 +46,15 @@ class ProductsViewModelsTest {
 
     private lateinit var db: FuelDatabase
     private lateinit var repository: ProductRepository
+    private val viewModels = ViewModelTracker()
+
+    private fun editor(
+        productId: Long? = null,
+        copyFromId: Long? = null,
+        savedState: SavedStateHandle = SavedStateHandle()
+    ) = viewModels.track(ProductEditorViewModel(repository, productId, copyFromId, savedState))
+
+    private fun list() = viewModels.track(ProductListViewModel(repository))
 
     @Before
     fun setUp() {
@@ -49,17 +63,9 @@ class ProductsViewModelsTest {
     }
 
     @After
-    fun tearDown() = db.close()
-
-    private fun <T> await(block: suspend () -> T?): T = runBlocking {
-        withTimeout(5_000) {
-            var value: T? = block()
-            while (value == null) {
-                delay(10)
-                value = block()
-            }
-            value
-        }
+    fun tearDown() {
+        viewModels.stopAll()
+        db.close()
     }
 
     private fun builtIn(key: String): ProductEntity = runBlocking {
@@ -70,34 +76,78 @@ class ProductsViewModelsTest {
     }
 
     private fun editorReady(viewModel: ProductEditorViewModel): ProductEditorUiState =
-        await { viewModel.state.value.takeIf { it.form != null || it.notFound } }
+        awaitValue { viewModel.state.value.takeIf { it.form != null || it.notFound } }
 
-    private fun finished(viewModel: ProductEditorViewModel) = await { viewModel.state.value.takeIf { it.finished } }
+    private fun finished(viewModel: ProductEditorViewModel) = awaitValue {
+        viewModel.state.value.takeIf { it.finished }
+    }
+
+    /** Ticket 052 : création d'un produit au stock vide ⇒ rappel d'abord, puis « Continuer ». */
+    private fun saveWithoutStock(viewModel: ProductEditorViewModel) {
+        viewModel.save()
+        assertTrue(viewModel.state.value.stockReminder)
+        assertFalse(viewModel.state.value.saving)
+        viewModel.saveWithoutStock()
+    }
 
     @Test
-    fun `list groups favorites, own products and generic products`() {
+    fun `list groups favorites, own products and models, a model never becomes a favorite`() {
         val ownId =
             runBlocking {
                 repository.add(ProductEntity(name = "Pâte de fruits", type = ProductType.FOOD, carbsG = 20.0))
             }
         val bar = builtIn(BuiltInProducts.KEY_BAR_40G)
-        val viewModel = ProductListViewModel(repository)
+        val viewModel = list()
 
         val state = runBlocking { withTimeout(5_000) { viewModel.state.first { it.loaded } } }
         assertEquals(listOf(ownId), state.own.map { it.id })
-        assertEquals(3, state.builtIn.size)
+        assertEquals(4, state.builtIn.size)
         assertTrue(state.favorites.isEmpty())
 
+        // Ticket 029, CA1 : un modèle ne devient pas favori ; un produit à soi, si.
         viewModel.setFavorite(bar.id, true)
+        viewModel.setFavorite(ownId, true)
         val after = runBlocking { withTimeout(5_000) { viewModel.state.first { it.favorites.isNotEmpty() } } }
-        assertEquals(listOf(bar.id), after.favorites.map { it.id })
-        assertEquals(2, after.builtIn.size)
-        assertEquals(listOf(bar.id), runBlocking { repository.favorites.first() }.map { it.id })
+        assertEquals(listOf(ownId), after.favorites.map { it.id })
+        assertEquals(4, after.builtIn.size)
+        assertEquals(listOf(ownId), runBlocking { repository.favorites.first() }.map { it.id })
+    }
+
+    /** Ticket 029, CA4 : un modèle marqué favori par une ancienne donnée reste dans « Modèles ». */
+    @Test
+    fun `a model flagged favorite by old data stays in the models section`() {
+        val gel = builtIn(BuiltInProducts.KEY_GEL_25G).copy(isFavorite = true)
+        val state = ProductListUiState.of(listOf(gel))
+        assertTrue(state.favorites.isEmpty())
+        assertEquals(listOf(gel), state.builtIn)
+        assertFalse(state.hasOwnProducts)
+    }
+
+    /** Ticket 029, CA3 : le modèle d'un type est le générique de ce type ; « Autre » n'en a pas. */
+    @Test
+    fun `each proposed type finds its model, except other`() {
+        val products = runBlocking { repository.products.first() }
+        assertEquals(BuiltInProducts.KEY_GEL_25G, modelFor(ProductType.GEL, products)!!.builtInKey)
+        assertEquals(BuiltInProducts.KEY_BAR_40G, modelFor(ProductType.BAR, products)!!.builtInKey)
+        assertEquals(BuiltInProducts.KEY_DRINK_500ML_60GPL, modelFor(ProductType.DRINK, products)!!.builtInKey)
+        assertEquals(BuiltInProducts.KEY_SALT_TABLET_200MG, modelFor(ProductType.SALT_TABLET, products)!!.builtInKey)
+        assertNull(modelFor(ProductType.OTHER, products))
+    }
+
+    /** Ticket 029, CA3 : création sans modèle, formulaire vide du type choisi. */
+    @Test
+    fun `a new product without model starts empty with the chosen type`() {
+        val state = editorReady(
+            viewModels.track(ProductEditorViewModel(repository, null, null, SavedStateHandle(), ProductType.OTHER))
+        )
+        assertEquals(ProductType.OTHER, state.form!!.type)
+        assertEquals("", state.form!!.carbsText)
+        assertFalse(state.hasUnsavedChanges)
     }
 
     @Test
     fun `creating a product saves it with its values`() {
-        val viewModel = ProductEditorViewModel(repository, savedState = SavedStateHandle())
+        val viewModel = editor(savedState = SavedStateHandle())
         assertEquals(EditorMode.CREATE, editorReady(viewModel).mode)
         assertFalse(viewModel.state.value.hasUnsavedChanges)
 
@@ -124,7 +174,7 @@ class ProductsViewModelsTest {
 
     @Test
     fun `an invalid form is not saved`() {
-        val viewModel = ProductEditorViewModel(repository, savedState = SavedStateHandle())
+        val viewModel = editor(savedState = SavedStateHandle())
         editorReady(viewModel)
         viewModel.edit { it.copy(name = "Gel", carbsText = "-2") }
         viewModel.save()
@@ -138,13 +188,13 @@ class ProductsViewModelsTest {
     @Test
     fun `the form in progress survives process death`() {
         val savedState = SavedStateHandle()
-        val first = ProductEditorViewModel(repository, savedState = savedState)
+        val first = editor(savedState = savedState)
         editorReady(first)
         first.edit { it.copy(name = "Gel citron", carbsText = "22,5", fructoseRatioText = "2:1") }
         // Mort du processus : seul le contenu du SavedStateHandle survit.
         val restoredHandle = SavedStateHandle(savedState.keys().associateWith { savedState.get<Any>(it) })
 
-        val second = ProductEditorViewModel(repository, savedState = restoredHandle)
+        val second = editor(savedState = restoredHandle)
         val state = editorReady(second)
         assertEquals("Gel citron", state.form!!.name)
         assertEquals("22,5", state.form!!.carbsText)
@@ -154,22 +204,36 @@ class ProductsViewModelsTest {
 
     @Test
     fun `a failed write keeps the form and lets the user retry`() {
-        val viewModel = ProductEditorViewModel(repository, savedState = SavedStateHandle())
+        // BUG-036 : écriture refusée par le DAO plutôt que base fermée en cours de test (le collecteur des noms de
+        // la bibliothèque relisait alors une base fermée et l'exception tombait dans un test suivant).
+        var writesFail = true
+        val dao = db.productDao()
+        val failing = ProductRepository(
+            object : ProductDao by dao {
+                override suspend fun insert(product: ProductEntity): Long =
+                    if (writesFail) throw SQLiteException("écriture impossible") else dao.insert(product)
+            }
+        )
+        val viewModel = viewModels.track(ProductEditorViewModel(failing, savedState = SavedStateHandle()))
         editorReady(viewModel)
         viewModel.edit { it.copy(name = "Gel", carbsText = "20") }
-        db.close() // écriture impossible
 
-        viewModel.save()
-        val state = await { viewModel.state.value.takeIf { it.writeFailed } }
+        saveWithoutStock(viewModel)
+        val state = awaitValue { viewModel.state.value.takeIf { it.writeFailed } }
         assertFalse(state.saving)
         assertFalse(state.finished)
         assertEquals("Gel", state.form!!.name)
+
+        writesFail = false
+        saveWithoutStock(viewModel)
+        finished(viewModel)
+        assertTrue(runBlocking { repository.products.first() }.any { it.name == "Gel" && !it.isBuiltIn })
     }
 
     @Test
     fun `editing a user product updates it`() {
         val id = runBlocking { repository.add(ProductEntity(name = "Gel", type = ProductType.GEL, carbsG = 20.0)) }
-        val viewModel = ProductEditorViewModel(repository, productId = id, savedState = SavedStateHandle())
+        val viewModel = editor(productId = id, savedState = SavedStateHandle())
         val state = editorReady(viewModel)
         assertEquals(EditorMode.EDIT, state.mode)
         assertTrue(state.canDelete)
@@ -187,18 +251,22 @@ class ProductsViewModelsTest {
     @Test
     fun `a generic product is never edited nor deleted, it is copied`() {
         val gel = builtIn(BuiltInProducts.KEY_GEL_25G)
-        val viewModel = ProductEditorViewModel(repository, productId = gel.id, savedState = SavedStateHandle())
+        val viewModel = editor(productId = gel.id, savedState = SavedStateHandle())
         val state = editorReady(viewModel)
         assertEquals(EditorMode.CREATE, state.mode)
         assertTrue(state.copiedFromBuiltIn)
         assertFalse(state.canDelete)
-        assertEquals("Gel 25 g", state.form!!.name)
+        // Ticket 027, CA2 : nom distinct de l'original.
+        assertEquals("Gel 25 g (copie)", state.form!!.name)
+        assertEquals("Gel 25 g", state.sourceName)
+        assertFalse(state.nameTaken)
 
         viewModel.delete()
         assertFalse(viewModel.state.value.finished)
 
         viewModel.edit { it.copy(name = "Mon gel", carbsText = "30") }
-        viewModel.save()
+        // Ticket 052 : une copie de générique est une création ⇒ rappel du stock.
+        saveWithoutStock(viewModel)
         finished(viewModel)
 
         val products = runBlocking { repository.products.first() }
@@ -208,7 +276,7 @@ class ProductsViewModelsTest {
         val copy = products.single { it.name == "Mon gel" }
         assertFalse(copy.isBuiltIn)
         assertEquals(30.0, copy.carbsG, 0.0)
-        assertEquals(4, products.size)
+        assertEquals(5, products.size)
     }
 
     @Test
@@ -216,7 +284,7 @@ class ProductsViewModelsTest {
         val drink = builtIn(BuiltInProducts.KEY_DRINK_500ML_60GPL)
         runBlocking { repository.setFavorite(drink.id, true) }
         val state =
-            editorReady(ProductEditorViewModel(repository, copyFromId = drink.id, savedState = SavedStateHandle()))
+            editorReady(editor(copyFromId = drink.id, savedState = SavedStateHandle()))
         assertEquals(EditorMode.CREATE, state.mode)
         assertEquals("500", state.form!!.volumeText)
         assertFalse(state.form!!.isFavorite)
@@ -234,7 +302,7 @@ class ProductsViewModelsTest {
         // Une séance passée qui utilise ce produit (instantané copié dans l'élément de séance).
         val sessionId = runBlocking { insertSessionUsing(repository.get(id)!!) }
 
-        val viewModel = ProductEditorViewModel(repository, productId = id, savedState = SavedStateHandle())
+        val viewModel = editor(productId = id, savedState = SavedStateHandle())
         editorReady(viewModel)
         viewModel.delete()
         finished(viewModel)
@@ -247,20 +315,81 @@ class ProductsViewModelsTest {
     }
 
     @Test
+    fun `a name already used by another product is flagged, without blocking the save (ticket 027 CA3)`() {
+        val viewModel = editor(savedState = SavedStateHandle())
+        editorReady(viewModel)
+        awaitValue { viewModel.state.value.libraryNames.takeIf { it.isNotEmpty() } }
+        viewModel.edit { it.copy(name = " gel 25 G ", carbsText = "25") }
+        assertTrue(viewModel.state.value.nameTaken)
+        saveWithoutStock(viewModel)
+        finished(viewModel)
+        assertEquals(2, runBlocking { repository.products.first() }.count { it.name.equals("gel 25 g", true) })
+    }
+
+    @Test
+    fun `editing tells how many planned sessions use the product, its own name is not a duplicate (CA4)`() {
+        val id =
+            runBlocking { repository.add(ProductEntity(name = "Gel perso", type = ProductType.GEL, carbsG = 20.0)) }
+        runBlocking {
+            insertSessionUsing(repository.get(id)!!, SessionStatus.PLANNED)
+            insertSessionUsing(repository.get(id)!!)
+        }
+        val viewModel = editor(productId = id, savedState = SavedStateHandle())
+        val state = editorReady(viewModel)
+        assertEquals(1, state.plannedSessionsUsing)
+        awaitValue { viewModel.state.value.libraryNames.takeIf { it.isNotEmpty() } }
+        assertFalse(viewModel.state.value.nameTaken)
+    }
+
+    @Test
+    fun `duplicate turns a personal product into a new copy, kept after process death (CA4)`() {
+        val id = runBlocking {
+            repository.add(ProductEntity(name = "Gel perso", type = ProductType.GEL, carbsG = 20.0, sodiumMg = 100.0))
+        }
+        val handle = SavedStateHandle()
+        val viewModel = editor(productId = id, savedState = handle)
+        editorReady(viewModel)
+        viewModel.edit { it.copy(sodiumText = "300") }
+        viewModel.duplicate()
+        val state = viewModel.state.value
+        assertEquals(EditorMode.CREATE, state.mode)
+        assertEquals("Gel perso (copie)", state.form!!.name)
+        assertEquals("Gel perso", state.sourceName)
+        assertFalse(state.canDelete)
+        // La modification faite avant « Dupliquer » passe dans la copie, toujours signalée comme non enregistrée.
+        assertTrue(state.hasUnsavedChanges)
+
+        val restored = editor(
+            productId = id,
+            savedState = SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })
+        )
+        assertEquals("Gel perso (copie)", editorReady(restored).form!!.name)
+        assertEquals(EditorMode.CREATE, restored.state.value.mode)
+
+        // Ticket 052 : « Dupliquer » fait une création, la copie part sans stock ⇒ rappel.
+        saveWithoutStock(viewModel)
+        finished(viewModel)
+        val products = runBlocking { repository.products.first() }
+        assertEquals(20.0, products.single { it.id == id }.carbsG, 0.0)
+        assertEquals(100.0, products.single { it.id == id }.sodiumMg!!, 0.0)
+        assertEquals(300.0, products.single { it.name == "Gel perso (copie)" }.sodiumMg!!, 0.0)
+    }
+
+    @Test
     fun `a deleted or unknown product shows not found`() {
         assertTrue(
-            editorReady(ProductEditorViewModel(repository, productId = 999, savedState = SavedStateHandle())).notFound
+            editorReady(editor(productId = 999, savedState = SavedStateHandle())).notFound
         )
     }
 
-    private suspend fun insertSessionUsing(product: ProductEntity): Long {
+    private suspend fun insertSessionUsing(product: ProductEntity, status: SessionStatus = SessionStatus.DONE): Long {
         val session = SessionEntity(
             sport = Sport.CYCLING,
             plannedStartAt = 0,
             durationMin = 60,
             intensityMode = IntensityMode.RPE,
             intensityValue1 = 5.0,
-            status = SessionStatus.DONE,
+            status = status,
             engineVersion = 1,
             paramsJson = "{}",
             inputsJson = "{}",

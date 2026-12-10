@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ticket 016 : historique (HIS-1, HIS-3) et ressenti (HIS-2). -->
+    <string name="history_screen_title">Historique</string>
+    <string name="history_filter_sport">Sport</string>
+    <string name="history_filter_period">Période</string>
+    <string name="history_sport_all">Tous</string>
+    <string name="history_period_week">7 jours</string>
+    <string name="history_period_month">30 jours</string>
+    <string name="history_period_quarter">3 mois</string>
+    <string name="history_period_year">1 an</string>
+    <string name="history_period_all">Tout</string>
+    <!-- Ligne de la liste : « Vélo · 2 h 05 ». -->
+    <string name="history_item_sport_duration">%1$s · %2$s</string>
+    <string name="history_item_carbs_no_plan">Glucides : %1$s g · sans plan</string>
+    <string name="history_item_no_feedback">Ressenti à noter</string>
+
+    <string name="history_kind_abandoned">Interrompue</string>
+    <string name="history_kind_not_started">Pas démarrée</string>
+    <string name="history_kind_in_progress">En cours</string>
+    <string name="record_in_progress_text">Séance en cours. Les prises se notent sur l\'écran de la séance ; la fiche sera complète une fois la séance terminée.</string>
+    <string name="record_open_live">Ouvrir la séance en cours</string>
+
+    <!-- Fiche d'une séance. -->
+    <string name="record_title">Fiche de la séance</string>
+    <string name="record_not_found">Cette séance n\'existe plus.</string>
+    <string name="record_when">%1$s · %2$s</string>
+    <string name="record_duration">Durée : %1$s (prévue %2$s)</string>
+    <string name="record_origin_manual">Origine : saisie manuelle</string>
+    <string name="record_origin_intervals">Origine : Intervals.icu — %1$s</string>
+    <string name="record_origin_intervals_unnamed">Origine : Intervals.icu</string>
+    <string name="record_not_started_text">Séance prévue, jamais démarrée dans l\'appli. Faite quand même ? Enregistre-la, puis coche les prises faites.</string>
+    <string name="record_mark_done">Enregistrer comme faite</string>
+    <string name="record_abandoned_text">Séance interrompue (reprise impossible sur ce téléphone).</string>
+
+    <string name="record_intakes_count">Prises marquées « Pris » : %1$d sur %2$d</string>
+    <string name="record_carbs_rate">Glucides réalisés : %1$s g/h (besoin calculé %2$s g/h)</string>
+    <string name="record_declarative_note">Le réalisé reprend les prises marquées « Pris ». La boisson n\'est pas confirmée : elle est estimée au rythme prévu.</string>
+
+    <string name="record_feedback_title">Ressenti</string>
+    <string name="record_feedback_edit">Modifier le ressenti</string>
+    <!-- Ticket 034 : une ligne par question, émoticône + libellé, jamais de note chiffrée. -->
+    <string name="feeling_value">%1$s : %2$s</string>
+    <string name="feeling_not_rated">Non noté</string>
+    <!-- Ticket 099 : tuile de la fiche sans réponse ; « — » affiché, « non renseigné » lu. -->
+    <string name="feeling_not_filled_value">—</string>
+    <string name="feeling_not_filled">non renseigné</string>
+    <string name="feeling_legacy_caption">%1$s (ancienne échelle)</string>
+    <string name="record_symptoms">Symptômes : %1$s</string>
+    <string name="record_no_symptoms">Aucun symptôme</string>
+
+    <string name="record_intakes_title">Prises</string>
+    <string name="record_intakes_none">Aucune prise prévue.</string>
+    <string name="record_mark_all_taken">Tout marquer « Pris »</string>
+    <string name="record_intake_status_taken">Pris</string>
+    <string name="record_intake_status_skipped">Non pris</string>
+    <string name="record_intake_status_missed">Non confirmé</string>
+    <string name="record_intake_status_pending">Prévu</string>
+    <string name="record_intake_mark_taken">Marquer pris</string>
+    <string name="record_intake_mark_taken_for">Marquer pris : %1$s à %2$s</string>
+    <string name="record_intake_mark_not_taken_for">Marquer non pris : %1$s à %2$s</string>
+
+    <string name="record_delete">Supprimer la séance</string>
+    <string name="record_delete_title">Supprimer cette séance ?</string>
+    <string name="record_delete_text">La séance, ses prises et son ressenti seront effacés. Cette action est définitive.</string>
+    <string name="record_delete_confirm">Supprimer</string>
+    <string name="record_delete_cancel">Annuler</string>
+    <string name="record_deleted">Séance supprimée</string>
+
+    <!-- Ressenti (HIS-2) : rapide, grandes cibles, aucun clavier obligatoire. -->
+    <string name="feedback_title">Ressenti</string>
+    <string name="feedback_done_title">Séance terminée</string>
+    <string name="feedback_summary_duration">Durée : %1$s</string>
+    <string name="feedback_summary_carbs">Glucides : %1$s g sur %2$s g prévus</string>
+    <string name="feedback_summary_carbs_no_plan">Glucides : %1$s g</string>
+    <!-- Ticket 034 : 3 questions, une émoticône et un libellé par niveau, aucune présélection. -->
+    <string name="feedback_effort_question">Comment as-tu trouvé la séance ?</string>
+    <string name="feedback_effort_instruction">Note la séance dans son ensemble, pas seulement la fin.</string>
+    <string name="feedback_form_question">Ta forme à la fin de la séance ?</string>
+    <string name="feedback_digestion_question">Ta digestion pendant la séance ?</string>
+    <string name="feedback_legacy_comfort">Ancienne échelle : %1$s. Ta réponse la remplacera.</string>
+    <!-- Lu par l'accessibilité pour chaque choix : « Effort : Difficile ». -->
+    <string name="feedback_choice">%1$s : %2$s</string>
+    <!-- Ticket 104 : action lue sur la réponse choisie (la toucher de nouveau la retire). -->
+    <string name="feedback_choice_clear">Retirer la réponse</string>
+    <string name="feedback_symptoms">Symptômes (facultatif)</string>
+    <string name="feedback_comment">Note libre (facultatif)</string>
+    <string name="feedback_comment_counter">%1$d / %2$d</string>
+    <string name="feedback_save">Enregistrer le ressenti</string>
+    <string name="feedback_later">Plus tard</string>
+    <!-- BUG-133 : « Quitter » (et non « Annuler ») pour ne pas répéter le « Annuler » de la boîte, de sens opposé. -->
+    <string name="feedback_cancel">Quitter</string>
+    <!-- Ticket 099 : un ressenti partiel s'enregistre dès qu'une information est donnée. -->
+    <string name="feedback_missing">Donne au moins une réponse, un symptôme ou une note pour enregistrer.</string>
+
+    <!-- Noms courts des questions (historique). -->
+    <string name="feeling_effort">Effort</string>
+    <string name="feeling_form">Forme</string>
+    <string name="feeling_digestion">Digestion</string>
+    <!-- Effort perçu, 5 niveaux simples (décision du porteur du 30/11/2026) ; repère du test de la parole. -->
+    <string name="effort_1">Très facile</string>
+    <string name="effort_2">Facile</string>
+    <string name="effort_3">Modéré</string>
+    <string name="effort_4">Difficile</string>
+    <string name="effort_5">Très difficile</string>
+    <string name="effort_hint_1">Aucun effort ressenti</string>
+    <string name="effort_hint_2">Tu parles sans gêne</string>
+    <string name="effort_hint_3">Tu parles encore en phrases</string>
+    <string name="effort_hint_4">Phrases courtes seulement</string>
+    <string name="effort_hint_5">Quelques mots à la fois, rien en réserve</string>
+    <!-- Forme à la fin : accord avec « forme », jamais avec la personne. -->
+    <string name="form_1">Très faible</string>
+    <string name="form_2">Faible</string>
+    <string name="form_3">Normale</string>
+    <string name="form_4">Forte</string>
+    <string name="form_5">Très forte</string>
+    <string name="form_hint_1">Plus rien dans les jambes</string>
+    <string name="form_hint_2">Fatigue marquée</string>
+    <string name="form_hint_3">Comme d\'habitude après ce type de séance</string>
+    <string name="form_hint_4">De la réserve</string>
+    <string name="form_hint_5">Encore beaucoup de réserve</string>
+    <!-- Digestion : 4 niveaux sans milieu neutre, le plus haut défini par l'impact sur l'effort. -->
+    <string name="digestion_1">Rien à signaler</string>
+    <string name="digestion_2">Gêne légère</string>
+    <string name="digestion_3">Gêne marquée</string>
+    <string name="digestion_4">J\'ai dû ralentir ou m\'arrêter</string>
+    <!-- Ancien confort digestif (ticket 016), lecture seule. -->
+    <string name="comfort_1">Très mauvais</string>
+    <string name="comfort_2">Mauvais</string>
+    <string name="comfort_3">Moyen</string>
+    <string name="comfort_4">Bon</string>
+    <string name="comfort_5">Parfait</string>
+
+    <string name="symptom_nausea">Nausée</string>
+    <string name="symptom_bloating">Ballonnements</string>
+    <string name="symptom_cramps">Crampes</string>
+    <string name="symptom_bonk">Fringale</string>
+    <string name="symptom_urgency">Envie pressante</string>
+</resources>

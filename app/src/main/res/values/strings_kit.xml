@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ticket 058 : textes communs du kit de composants J (tutoiement). -->
+<resources>
+    <!-- Annonce d'un bouton en chargement et des blocs fantômes. -->
+    <string name="kit_loading">Chargement en cours</string>
+    <!-- Action du bandeau d'erreur. -->
+    <string name="kit_retry">Réessayer</string>
+</resources>

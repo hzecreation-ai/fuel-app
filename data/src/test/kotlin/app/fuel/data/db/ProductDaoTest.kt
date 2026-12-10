@@ -2,10 +2,14 @@ package app.fuel.data.db
 
 import androidx.test.core.app.ApplicationProvider
 import app.cash.turbine.test
+import app.fuel.data.TestData
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
+import app.fuel.data.model.SessionStatus
+import app.fuel.data.repository.PlannedItem
 import app.fuel.data.repository.ProductRepository
+import app.fuel.data.repository.SessionRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -37,7 +41,7 @@ class ProductDaoTest {
     fun `generic products are pre-filled at creation, without brand`() = runTest {
         val products = repository.products.first().associateBy { it.builtInKey }
 
-        assertEquals(3, products.size)
+        assertEquals(4, products.size)
         products.getValue(BuiltInProducts.KEY_GEL_25G).let {
             assertEquals("Gel 25 g", it.name)
             assertEquals(ProductType.GEL, it.type)
@@ -55,6 +59,27 @@ class ProductDaoTest {
             assertEquals(30.0, it.carbsG, 0.0)
             assertEquals(500.0, it.volumeMl!!, 0.0)
         }
+        // Ticket 029 : modèle « Pastille de sel », sodium sans glucides.
+        products.getValue(BuiltInProducts.KEY_SALT_TABLET_200MG).let {
+            assertEquals("Pastille de sel 200 mg", it.name)
+            assertEquals(ProductType.SALT_TABLET, it.type)
+            assertEquals(0.0, it.carbsG, 0.0)
+            assertEquals(200.0, it.sodiumMg!!, 0.0)
+            assertTrue(it.isBuiltIn)
+        }
+    }
+
+    /** Ticket 029, CA1 : un générique est un modèle, il ne devient jamais favori (ni via le dépôt, ni via la liste). */
+    @Test
+    fun `a generic product can never become a favorite`() = runTest {
+        val generic = repository.products.first().first { it.builtInKey == BuiltInProducts.KEY_GEL_25G }
+        repository.setFavorite(generic.id, true)
+        assertEquals(false, repository.get(generic.id)!!.isFavorite)
+        assertTrue(repository.favorites.first().isEmpty())
+
+        val own = repository.add(ProductEntity(name = "Mon gel", type = ProductType.GEL, carbsG = 22.0))
+        repository.setFavorite(own, true)
+        assertEquals(listOf(own), repository.favorites.first().map { it.id })
     }
 
     @Test
@@ -62,7 +87,7 @@ class ProductDaoTest {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         BuiltInProducts.insertInto(db.openHelper.writableDatabase, BuiltInProducts.all(context))
 
-        assertEquals(3, repository.products.first().size)
+        assertEquals(4, repository.products.first().size)
     }
 
     @Test
@@ -89,7 +114,10 @@ class ProductDaoTest {
 
         val names = repository.products.first().map { it.name }
         assertEquals("Zeste", names.first())
-        assertEquals(listOf("abricot", "Barre 40 g", "Bidon 500 mL boisson 60 g/L", "Gel 25 g"), names.drop(1))
+        assertEquals(
+            listOf("abricot", "Barre 40 g", "Bidon 500 mL boisson 60 g/L", "Gel 25 g", "Pastille de sel 200 mg"),
+            names.drop(1)
+        )
     }
 
     @Test
@@ -130,8 +158,8 @@ class ProductDaoTest {
             assertEquals("Barre 2", it.name)
             assertEquals(NOW, it.deletedAt)
         }
-        assertEquals(4, repository.allForExport().size)
-        assertEquals(3, repository.products.first().size)
+        assertEquals(5, repository.allForExport().size)
+        assertEquals(4, repository.products.first().size)
     }
 
     @Test
@@ -151,6 +179,19 @@ class ProductDaoTest {
 
         assertTrue(repository.update(updated.copy(fructoseRatio = null)))
         assertNull(repository.get(id)!!.fructoseRatio)
+    }
+
+    @Test
+    fun `planned sessions using a product are counted, started or finished ones are not (ticket 027)`() = runTest {
+        val gel = repository.products.first().first()
+        val sessions = SessionRepository(db.sessionDao())
+        sessions.create(TestData.session(), listOf(PlannedItem(gel, 2.0)))
+        sessions.create(TestData.session().copy(status = SessionStatus.PLANNED), listOf(PlannedItem(gel, 1.0)))
+        sessions.create(TestData.session().copy(status = SessionStatus.DONE), listOf(PlannedItem(gel, 1.0)))
+        sessions.create(TestData.session())
+
+        assertEquals(2, repository.plannedSessionsUsing(gel.id))
+        assertEquals(0, repository.plannedSessionsUsing(gel.id + 100))
     }
 
     @Test

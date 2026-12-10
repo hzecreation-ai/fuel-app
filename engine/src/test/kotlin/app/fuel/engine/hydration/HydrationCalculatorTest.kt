@@ -297,6 +297,21 @@ class HydrationCalculatorTest {
             assertTrue(heat(30.0, 10.0))
         }
 
+        /** BUG-033 : avertissement chaleur sur l'heure la plus chaude ; besoins calculés sur la moyenne. */
+        @Test
+        fun `hottest hour of the forecast triggers the heat warning without changing the needs`() {
+            val mean = base.copy(temperatureCelsius = 24.0, relativeHumidityPercent = 50.0)
+            val peak = mean.copy(peakTemperatureCelsius = 31.0, peakRelativeHumidityPercent = 40.0)
+            val humidPeak = mean.copy(peakTemperatureCelsius = 28.0, peakRelativeHumidityPercent = 75.0)
+            val mildPeak = mean.copy(peakTemperatureCelsius = 26.0, peakRelativeHumidityPercent = 90.0)
+
+            assertFalse(WarningCode.HEAT_STRESS in calc(mean).warnings)
+            assertTrue(WarningCode.HEAT_STRESS in calc(peak).warnings)
+            assertTrue(WarningCode.HEAT_STRESS in calc(humidPeak).warnings)
+            assertFalse(WarningCode.HEAT_STRESS in calc(mildPeak).warnings)
+            assertEquals(calc(mean).values, calc(peak).values)
+        }
+
         /** Revue M4 : plancher sodium jamais plus concentré que la sueur la plus salée (1 300 mg/L). */
         @Test
         fun `sodium floor never exceeds the saltiest sweat concentration`() {

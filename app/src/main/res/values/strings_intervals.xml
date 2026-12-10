@@ -5,7 +5,6 @@
     <string name="settings_intervals_summary">Choisir une séance planifiée au moment du calcul</string>
 
     <string name="intervals_settings_title">Intervals.icu</string>
-    <string name="intervals_settings_intro">Connectez votre compte Intervals.icu pour choisir une séance planifiée des 7 prochains jours dans l\'écran Nouvelle séance. La durée, l\'intensité et l\'heure de départ sont alors pré-remplies.</string>
     <string name="intervals_settings_athlete">Identifiant athlète</string>
     <string name="intervals_settings_athlete_help">0 = le compte de la clé. Sinon, l\'identifiant affiché dans Intervals.icu (ex. i123456).</string>
     <string name="intervals_settings_key">Clé API</string>
@@ -14,38 +13,28 @@
     <string name="intervals_settings_test">Tester la connexion</string>
     <string name="intervals_settings_disconnect">Déconnecter</string>
     <string name="intervals_settings_disconnect_title">Déconnecter Intervals.icu ?</string>
-    <string name="intervals_settings_disconnect_text">La clé API est supprimée de ce téléphone. Les séances déjà enregistrées sont conservées.</string>
     <!-- %1$s = identifiant athlète. -->
     <string name="intervals_settings_connected">Connecté (athlète %1$s). Clé enregistrée chiffrée.</string>
     <!-- %1$s = identifiant athlète. -->
-    <string name="intervals_settings_rejected">Clé enregistrée (athlète %1$s) refusée par Intervals.icu : remplacez-la ci-dessous.</string>
-    <string name="intervals_settings_unauthorized">Clé API refusée par Intervals.icu : vérifiez-la ou créez-en une nouvelle dans Intervals.icu.</string>
-    <string name="intervals_settings_save_failed">La clé n\'a pas pu être enregistrée de façon sûre (coffre du téléphone indisponible). Réessayez plus tard.</string>
-    <string name="intervals_settings_replace">Remplacer la clé</string>
+    <string name="intervals_settings_rejected">Clé enregistrée (athlète %1$s) refusée par Intervals.icu : remplace-la ci-dessous.</string>
+    <string name="intervals_settings_unauthorized">Clé API refusée par Intervals.icu : vérifie-la ou crées-en une nouvelle dans Intervals.icu.</string>
+    <string name="intervals_settings_save_failed">La clé n\'a pas pu être enregistrée de façon sûre (coffre du téléphone indisponible). Réessaie plus tard.</string>
     <string name="intervals_settings_testing">Test de la connexion…</string>
     <string name="intervals_settings_ok">Connexion réussie : clé enregistrée.</string>
-    <string name="intervals_settings_invalid">Vérifiez l\'identifiant athlète (0 ou i123456) et la clé API (sans espace).</string>
-    <string name="intervals_settings_disconnected">Déconnecté : la clé a été supprimée.</string>
+    <string name="intervals_settings_invalid">Vérifie l\'identifiant athlète (0 ou i123456) et la clé API (sans espace).</string>
     <!-- %1$s = cause (pas de connexion, délai…). -->
     <string name="intervals_settings_saved_untested">Clé enregistrée, mais la connexion n\'a pas pu être testée : %1$s</string>
-    <string name="intervals_settings_reset">Le coffre à secrets de ce téléphone était illisible (restauration, changement de verrouillage…) : il a été réinitialisé. Saisissez de nouveau votre clé API.</string>
     <string name="intervals_settings_privacy">La clé est chiffrée sur ce téléphone (Android Keystore). Elle n\'est ni sauvegardée, ni exportée, et n\'est envoyée qu\'à Intervals.icu.</string>
 
     <string name="intervals_pick">Choisir une séance Intervals.icu</string>
     <string name="intervals_list_title">Séances planifiées</string>
     <string name="intervals_list_help">Séances et courses prévues dans Intervals.icu pour les 7 prochains jours.</string>
-    <string name="intervals_loading">Chargement des séances…</string>
-    <string name="intervals_empty">Aucune séance planifiée dans les 7 prochains jours.</string>
-    <string name="intervals_retry">Réessayer</string>
-    <string name="intervals_manual">Saisir à la main</string>
-    <string name="intervals_manual_possible">Vous pouvez saisir la séance à la main.</string>
     <string name="intervals_unnamed">Séance sans nom</string>
     <string name="intervals_sport_unknown">Sport non reconnu</string>
     <string name="intervals_no_start">Heure non indiquée</string>
+    <string name="intervals_default_time">(heure par défaut)</string>
     <string name="intervals_no_duration">durée à saisir</string>
-    <string name="intervals_no_intensity">intensité à choisir</string>
     <!-- %1$s = facteur d'intensité (0,72). -->
-    <string name="intervals_if">IF %1$s</string>
     <!-- %1$s = nom de la séance. -->
     <string name="intervals_applied">Séance Intervals.icu : %1$s</string>
     <string name="intervals_applied_editable">Valeurs pré-remplies, toutes modifiables.</string>
@@ -55,23 +44,23 @@
     <string name="intervals_missing_duration">durée</string>
     <string name="intervals_missing_intensity">intensité</string>
     <!-- %1$d = FTP en W. -->
-    <string name="intervals_ftp_offer">Votre profil n\'a pas de FTP. Intervals.icu indique %1$d W.</string>
-    <string name="intervals_ftp_use">Utiliser %1$d W comme FTP</string>
+    <string name="intervals_ftp_offer">Ton profil n\'a pas de FTP. Intervals.icu indique %1$d W.</string>
+    <string name="intervals_ftp_use">Utiliser %1$d W comme FTP</string>
     <!-- %1$d = FTP du profil, %2$d = FTP Intervals.icu. -->
-    <string name="intervals_ftp_both">FTP du profil : %1$d W (utilisée). Intervals.icu : %2$d W.</string>
+    <string name="intervals_ftp_both">FTP du profil : %1$d W (utilisée). Intervals.icu : %2$d W.</string>
     <!-- %1$d = g/h. -->
-    <string name="intervals_carbs_info">Cible saisie dans Intervals.icu : %1$d g/h (pour information).</string>
+    <string name="intervals_carbs_info">Cible saisie dans Intervals.icu : %1$d g/h (pour information).</string>
 
-    <string name="intervals_error_unauthorized">Clé API refusée par Intervals.icu : vérifiez-la dans Réglages.</string>
-    <string name="intervals_error_not_found">Identifiant athlète introuvable : essayez 0.</string>
+    <string name="intervals_error_unauthorized">Clé API refusée par Intervals.icu : vérifie-la dans Réglages.</string>
+    <string name="intervals_error_not_found">Identifiant athlète introuvable : essaie 0.</string>
     <string name="intervals_error_network">Pas de connexion à Internet.</string>
-    <string name="intervals_error_timeout">Intervals.icu ne répond pas : réessayez plus tard.</string>
-    <string name="intervals_error_rate_limited">Trop de requêtes vers Intervals.icu : réessayez dans quelques minutes.</string>
+    <string name="intervals_error_timeout">Intervals.icu ne répond pas : réessaie plus tard.</string>
+    <string name="intervals_error_rate_limited">Trop de requêtes vers Intervals.icu : réessaie dans quelques minutes.</string>
     <plurals name="intervals_error_rate_limited_retry">
-        <item quantity="one">Trop de requêtes vers Intervals.icu : réessayez dans %1$d minute.</item>
-        <item quantity="many">Trop de requêtes vers Intervals.icu : réessayez dans %1$d minutes.</item>
-        <item quantity="other">Trop de requêtes vers Intervals.icu : réessayez dans %1$d minutes.</item>
+        <item quantity="one">Trop de requêtes vers Intervals.icu : réessaie dans %1$d minute.</item>
+        <item quantity="many">Trop de requêtes vers Intervals.icu : réessaie dans %1$d minutes.</item>
+        <item quantity="other">Trop de requêtes vers Intervals.icu : réessaie dans %1$d minutes.</item>
     </plurals>
     <string name="intervals_error_invalid">Identifiant athlète ou clé API invalide.</string>
-    <string name="intervals_error_service">Intervals.icu est indisponible : réessayez plus tard.</string>
+    <string name="intervals_error_service">Intervals.icu est indisponible : réessaie plus tard.</string>
 </resources>

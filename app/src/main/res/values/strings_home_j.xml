@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ticket 063 : accueil J, titre en phrase et bloc héros de la prochaine séance (décisions du PO du 01/12/2026). Tutoiement. -->
+<resources>
+    <!-- Titre, ligne 1 (quand). %1$s = heure « 08:30 » ; jour de la semaine ou date avec majuscule. -->
+    <string name="home_headline_today_at">Aujourd\'hui à %1$s,</string>
+    <string name="home_headline_tomorrow_at">Demain à %1$s,</string>
+    <string name="home_headline_day_at">%1$s à %2$s,</string>
+    <!-- Heure inconnue (séance Intervals.icu sans heure). -->
+    <string name="home_headline_today">Aujourd\'hui,</string>
+    <string name="home_headline_tomorrow">Demain,</string>
+    <string name="home_headline_day">%1$s,</string>
+    <!-- Titre, ligne 2 (quoi et durée). %1$s = durée « 2 h 30 » (espaces insécables). -->
+    <string name="home_headline_ride">tu roules %1$s.</string>
+    <string name="home_headline_ride_no_duration">tu roules.</string>
+    <string name="home_headline_run">tu cours %1$s.</string>
+    <string name="home_headline_run_no_duration">tu cours.</string>
+    <string name="home_headline_trail">tu cours %1$s en trail.</string>
+    <string name="home_headline_trail_no_duration">tu cours en trail.</string>
+    <string name="home_headline_swim">tu nages %1$s.</string>
+    <string name="home_headline_swim_no_duration">tu nages.</string>
+    <string name="home_headline_train">tu t\'entraînes %1$s.</string>
+    <string name="home_headline_train_no_duration">tu t\'entraînes.</string>
+    <!-- Séance en cours ou en pause. %1$s = durée écoulée hors pauses. -->
+    <string name="home_headline_now">En ce moment,</string>
+    <string name="home_headline_ride_since">tu roules depuis %1$s.</string>
+    <string name="home_headline_run_since">tu cours depuis %1$s.</string>
+    <string name="home_headline_trail_since">tu cours en trail depuis %1$s.</string>
+    <string name="home_headline_swim_since">tu nages depuis %1$s.</string>
+    <string name="home_headline_train_since">tu t\'entraînes depuis %1$s.</string>
+    <string name="home_headline_paused">En pause,</string>
+    <string name="home_headline_paused_after">après %1$s de séance.</string>
+    <string name="home_headline_empty">Rien de prévu.</string>
+    <string name="home_headline_loading">On cherche ta prochaine séance…</string>
+    <!-- Autres séances du même jour. %2$s = « aujourd'hui », « demain », « samedi », « lundi 14 déc. ». -->
+    <plurals name="home_headline_others">
+        <item quantity="one">Et %1$d autre séance %2$s</item>
+        <item quantity="other">Et %1$d autres séances %2$s</item>
+    </plurals>
+    <string name="home_headline_others_today">aujourd\'hui</string>
+    <string name="home_headline_others_tomorrow">demain</string>
+
+    <!-- Bloc héros : moment de la séance. %1$s = durée « 21 h 12 », « 45 min ». -->
+    <string name="home_hero_in">dans %1$s</string>
+    <plurals name="home_hero_in_days">
+        <item quantity="one">dans %1$d jour</item>
+        <item quantity="other">dans %1$d jours</item>
+    </plurals>
+    <string name="home_hero_late">Prévue il y a %1$s</string>
+    <string name="home_hero_now">C\'est l\'heure</string>
+    <!-- BUG-115 : séance Intervals.icu à heure inconnue, le jour seulement (jamais d'heure ni de minutes). -->
+    <string name="home_hero_day_today">aujourd\'hui</string>
+    <string name="home_hero_day_tomorrow">demain</string>
+    <!-- Sous-titre : « Vélo · dans 21 h 12 » (séance venue d'Intervals.icu : logo à côté, retour du porteur). -->
+    <string name="home_hero_subtitle">%1$s · %2$s</string>
+    <!-- Séance Intervals.icu sans sport reconnu. -->
+    <string name="home_hero_session">Séance</string>
+    <!-- Unités des besoins par heure. -->
+    <string name="home_hero_unit_carbs">g/h</string>
+    <string name="home_hero_unit_water">mL/h</string>
+    <string name="home_hero_unit_sodium">mg/h</string>
+    <!-- Pastilles d'étapes. -->
+    <string name="home_hero_ravito_ready">Ravito prêt</string>
+    <string name="home_hero_ravito_todo">Ravito à composer</string>
+    <string name="home_hero_schedule_ready">Horaires prêts</string>
+    <string name="home_hero_schedule_todo">Horaires à caler</string>
+    <string name="home_hero_schedule_outdated">Horaires à recalculer</string>
+    <!-- Paire d'actions selon l'étape (logique du ticket 047). -->
+    <string name="home_hero_edit">Modifier</string>
+    <string name="home_hero_compose">Composer le ravito</string>
+    <string name="home_hero_see_plan">Voir le plan</string>
+    <plurals name="home_hero_intakes">
+        <item quantity="one">%1$d prise</item>
+        <item quantity="other">%1$d prises</item>
+    </plurals>
+    <string name="home_hero_schedule">Caler les horaires</string>
+    <string name="home_hero_start">Démarrer</string>
+    <!-- Lecture des actions avec la séance. %1$s = action ; %2$s = résumé de la séance. -->
+    <string name="home_hero_action_for">%1$s : %2$s</string>
+    <!-- Séance Intervals.icu non enregistrée : ouverture comme la vignette (calcul direct, ticket 022). -->
+    <string name="home_hero_calculate">Calculer les besoins</string>
+    <string name="home_hero_complete">Compléter la séance</string>
+    <!-- Menu « ⋮ » du bloc. -->
+    <string name="home_hero_more_for">Autres actions : %1$s</string>
+    <!-- Séance en cours : bandeau ambre. %1$s = durée écoulée « 1:12 ». -->
+    <string name="home_hero_live">Séance en cours · %1$s</string>
+    <string name="home_hero_live_paused">Séance en pause · %1$s</string>
+    <string name="home_hero_resume">Reprendre</string>
+    <!-- Aucune séance (spécifications J §3.2). -->
+    <string name="home_hero_empty">Rien de prévu. On planifie ?</string>
+    <string name="home_hero_new_session">Nouvelle séance</string>
+</resources>

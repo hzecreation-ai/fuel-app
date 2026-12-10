@@ -1,36 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Horaires des prises (ticket 014 : RAV-4). -->
 <resources>
-    <string name="home_schedule">Horaires des prises</string>
-    <string name="home_schedule_for">Horaires des prises : %1$s</string>
     <string name="fueling_open_schedule">Horaires des prises</string>
+    <string name="fueling_schedule_reset_title">Recalculer les horaires ?</string>
+    <string name="fueling_schedule_reset_text">Cette séance a des horaires de prises enregistrés. Avec le nouveau plan, les horaires seront recalculés : tes ajustements seront perdus.</string>
+    <string name="fueling_schedule_reset_confirm">Enregistrer et recalculer</string>
 
     <string name="schedule_title">Horaires des prises</string>
     <string name="schedule_not_found">Cette séance n\'existe plus.</string>
-    <string name="schedule_no_plan">Le plan de ravito de cette séance est vide : composez-le d\'abord, puis enregistrez-le.</string>
+    <string name="schedule_no_plan">Le plan de ravito de cette séance est vide : compose-le d\'abord, puis enregistre-le.</string>
     <string name="schedule_not_editable">La séance a démarré ou est terminée : ses horaires ne sont plus modifiables ici.</string>
-    <string name="schedule_header">Séance de %1$s · départ prévu à %2$s</string>
 
     <string name="schedule_interval_title">Intervalle</string>
-    <string name="schedule_interval_label">Intervalle entre deux prises (min)</string>
-    <string name="schedule_interval_invalid">Indiquez un nombre de minutes.</string>
+    <string name="schedule_interval_invalid">Indique un nombre de minutes.</string>
     <string name="schedule_regenerate">Recalculer les horaires</string>
     <string name="schedule_regenerate_help">Les horaires sont recalculés à partir du plan : les modifications faites à la main sont remplacées.</string>
-    <string name="schedule_default_interval">Utiliser %1$s min pour mes prochaines séances</string>
-    <string name="schedule_default_interval_current">Réglage par défaut : %1$s min.</string>
+    <string name="schedule_default_interval">Utiliser %1$s\u00A0min pour mes prochaines séances</string>
+    <string name="schedule_default_interval_current">Réglage par défaut : %1$s\u00A0min.</string>
 
     <string name="schedule_list_title">Prises</string>
-    <string name="schedule_empty">Aucune prise. Ajoutez-en une ou recalculez les horaires.</string>
-    <string name="schedule_totals">Total des prises : %1$s g de glucides · %2$s mL d\'eau · %3$s mg de sodium</string>
-    <string name="schedule_plan_totals">Plan : %1$s g de glucides · %2$s mL d\'eau · %3$s mg de sodium</string>
-    <string name="schedule_totals_differ">Les prises n\'apportent pas tout le plan.</string>
+    <string name="schedule_empty">Aucune prise. Ajoutes-en une ou recalcule les horaires.</string>
+    <string name="schedule_totals">Total séance : %1$s\u00A0g de glucides · %2$s\u00A0mL d\'eau · %3$s\u00A0mg de sodium</string>
+    <string name="schedule_totals_drink">dont boisson en continu : %1$s\u00A0mL · %2$s\u00A0g de glucides · %3$s\u00A0mg de sodium</string>
+    <string name="schedule_plan_totals">Plan : %1$s\u00A0g de glucides · %2$s\u00A0mL d\'eau · %3$s\u00A0mg de sodium</string>
+    <string name="schedule_totals_below">Les prises apportent moins que le plan.</string>
+    <string name="schedule_totals_above">Les prises apportent plus que le plan.</string>
     <string name="schedule_unplaced_title">Non placés</string>
     <string name="schedule_restored">Horaires enregistrés. Une prise rechargée garde son libellé ; « Recalculer » repart du plan.</string>
     <string name="schedule_warnings_title">À savoir</string>
 
-    <string name="schedule_intake_time">%1$s · %2$s</string>
-    <string name="schedule_intake_values">%1$s g de glucides · %2$s mL · %3$s mg de sodium</string>
+    <string name="schedule_intake_values">%1$s\u00A0g de glucides · %2$s\u00A0mL · %3$s\u00A0mg de sodium</string>
     <string name="schedule_intake_no_carb_window">Glucides dans les premières ou dernières minutes : modification manuelle.</string>
+    <!-- Ticket 084-j (relecture PO du 084-g, Q2) : variante quand la fenêtre vaut pour toute prise (natation) ; %1$s : minutes sans prise au départ, %2$s : à la fin (paramètres de l'échéancier). -->
+    <string name="schedule_intake_outside_stops_window">Prise hors de la fenêtre des arrêts (avant %1$s min ou dans les %2$s dernières minutes) : modification manuelle.</string>
     <string name="schedule_intake_description">Prise %1$d à %2$s de la séance, %3$s : %4$s. %5$s.</string>
     <string name="schedule_move">Déplacer</string>
     <string name="schedule_move_for">Déplacer la prise de %1$s, %2$s</string>
@@ -39,11 +41,11 @@
     <string name="schedule_add">Ajouter une prise</string>
 
     <string name="schedule_time_label">Heure depuis le départ (h:mm ou minutes)</string>
-    <string name="schedule_time_invalid">Heure illisible : écrivez par exemple 1:20 ou 80.</string>
+    <string name="schedule_time_invalid">Heure illisible : écris par exemple 1:20 ou 80.</string>
     <string name="schedule_move_title">Déplacer la prise</string>
     <string name="schedule_add_title">Ajouter une prise</string>
     <string name="schedule_add_product">Produit</string>
-    <string name="schedule_quantity_label">Quantité (unités ; 0,5 = ½ bidon)</string>
+    <string name="schedule_quantity_label">Quantité (unités)</string>
     <string name="schedule_quantity_invalid">Quantité illisible.</string>
     <string name="schedule_confirm">Valider</string>
     <string name="schedule_cancel">Annuler</string>
@@ -52,9 +54,27 @@
     <string name="schedule_start">Démarrer la séance</string>
     <string name="schedule_start_unavailable">Le mode « Séance en cours » n\'est pas encore disponible.</string>
     <string name="schedule_saved">Horaires enregistrés dans la séance.</string>
-    <string name="schedule_write_failed">Enregistrement impossible. Réessayez.</string>
+    <string name="schedule_write_failed">Enregistrement impossible. Réessaie.</string>
     <string name="schedule_default_saved">Intervalle par défaut enregistré.</string>
     <string name="schedule_unsaved_title">Quitter sans enregistrer les horaires ?</string>
     <string name="schedule_unsaved_text">Les horaires modifiés seront perdus.</string>
     <string name="schedule_unsaved_discard">Quitter</string>
+
+    <!-- Hydratation en rythme continu (ticket 028). -->
+    <string name="schedule_hydration_title">Hydratation</string>
+    <string name="schedule_hydration_rhythm_text">Boire ~%1$s\u00A0mL toutes les %2$s\u00A0min (2 à 4 gorgées)</string>
+    <string name="schedule_hydration_rate">Débit : %1$s\u00A0mL/h · %2$s\u00A0mL au total</string>
+    <string name="schedule_hydration_bottle_done">Bidon %1$d (%2$s\u00A0mL) fini vers %3$s (%4$s)</string>
+    <string name="schedule_hydration_flask_done">Flasque %1$d (%2$s\u00A0mL) finie vers %3$s (%4$s)</string>
+    <string name="schedule_hydration_thirst">Repère indicatif : la soif reste le guide.</string>
+    <string name="schedule_hydration_short">Sortie courte : pas de plan de boisson imposé, bois selon la soif.</string>
+    <string name="schedule_hydration_no_drink">Aucune boisson dans le plan : bois selon la soif.</string>
+    <string name="schedule_hydration_rhythm_label">Boire toutes les</string>
+    <string name="schedule_hydration_rhythm_choice">%1$d\u00A0min</string>
+    <string name="schedule_default_rhythm">Boire toutes les %1$d\u00A0min pour mes prochaines séances</string>
+    <string name="schedule_default_rhythm_saved">Rythme par défaut enregistré.</string>
+    <!-- Ticket 119 (textes du PO du 09/12/2026). T5a : repère d'une grosse prise sur sa ligne. -->
+    <string name="schedule_large_intake">Grosse prise d\'un coup</string>
+    <!-- T6 : aucun arrêt à l'intervalle choisi. %1$s : intervalle choisi ; %2$s, %3$s : minutes sans prise au départ et à la fin ; %4$s : intervalle du sport. -->
+    <string name="schedule_no_stops" formatted="true">Aucun arrêt possible toutes les %1$s min sur cette durée (pas de prise avant %2$s min ni dans les %3$s dernières minutes) : choisis %4$s min pour placer tes prises.</string>
 </resources>

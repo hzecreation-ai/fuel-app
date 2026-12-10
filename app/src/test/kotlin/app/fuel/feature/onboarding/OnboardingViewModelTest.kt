@@ -1,12 +1,14 @@
 package app.fuel.feature.onboarding
 
-import app.fuel.data.model.Sport
-import app.fuel.data.model.SweatProfile
 import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.ProfileRepository
+import app.fuel.engine.Sport
+import app.fuel.engine.SweatProfile
 import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -16,6 +18,11 @@ import org.junit.Test
 class OnboardingViewModelTest {
     @get:Rule
     val mainDispatcher = MainDispatcherRule()
+
+    private val viewModels = ViewModelTracker()
+
+    @After
+    fun tearDown() = viewModels.stopAll()
 
     private val repository: ProfileRepository = inMemoryProfileRepository()
 
@@ -38,7 +45,7 @@ class OnboardingViewModelTest {
 
     @Test
     fun `disclaimer must be checked before it is accepted, then its version is stored`() = runTest {
-        val viewModel = OnboardingViewModel(repository)
+        val viewModel = viewModels.track(OnboardingViewModel(repository))
         assertEquals(OnboardingStep.DISCLAIMER, viewModel.state.value.step)
 
         viewModel.acceptDisclaimer()
@@ -53,8 +60,8 @@ class OnboardingViewModelTest {
 
     @Test
     fun `full onboarding saves the profile once, at the end`() = runTest {
-        val appViewModel = AppViewModel(repository)
-        val viewModel = OnboardingViewModel(repository)
+        val appViewModel = viewModels.track(AppViewModel(repository))
+        val viewModel = viewModels.track(OnboardingViewModel(repository))
         viewModel.setDisclaimerChecked(true)
         viewModel.acceptDisclaimer()
 
@@ -87,7 +94,7 @@ class OnboardingViewModelTest {
     @Test
     fun `back from details returns to the sport step`() = runTest {
         repository.update { it.copy(disclaimerAcceptedVersion = HealthDisclaimer.CURRENT_VERSION) }
-        val viewModel = OnboardingViewModel(repository)
+        val viewModel = viewModels.track(OnboardingViewModel(repository))
         assertEquals(OnboardingStep.SPORT, viewModel.state.value.step)
 
         viewModel.edit { it.withMainSport(Sport.CYCLING) }
@@ -105,8 +112,8 @@ class OnboardingViewModelTest {
                     HealthDisclaimer.CURRENT_VERSION - 1
             )
         }
-        val appViewModel = AppViewModel(repository)
-        val viewModel = OnboardingViewModel(repository)
+        val appViewModel = viewModels.track(AppViewModel(repository))
+        val viewModel = viewModels.track(OnboardingViewModel(repository))
         assertEquals(OnboardingStep.DISCLAIMER, viewModel.state.value.step)
         assertEquals(Sport.RUNNING, viewModel.state.value.form.mainSport)
         assertTrue(viewModel.state.value.disclaimerOnly)

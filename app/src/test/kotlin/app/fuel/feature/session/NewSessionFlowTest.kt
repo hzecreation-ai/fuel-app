@@ -3,6 +3,7 @@ package app.fuel.feature.session
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -13,12 +14,16 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import app.fuel.R
 import app.fuel.data.db.FuelDatabase
+import app.fuel.data.db.createInMemory
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
 import app.fuel.data.repository.SessionRepository
+import app.fuel.engine.Sport
 import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.newSessionViewModel
+import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import java.time.Clock
 import java.time.Instant
@@ -43,6 +48,8 @@ class NewSessionFlowTest {
     @get:Rule(order = 0)
     val mainDispatcher = MainDispatcherRule()
 
+    private val viewModels = ViewModelTracker()
+
     @get:Rule(order = 1)
     val composeRule = createComposeRule()
 
@@ -61,11 +68,16 @@ class NewSessionFlowTest {
     }
 
     @After
-    fun tearDown() = db.close()
+    fun tearDown() {
+        viewModels.stopAll()
+        db.close()
+    }
 
     @Test
     fun `cycling with FTP 210 W, 1 h 25 at IF 0,70 gives 35 g per hour and is saved as planned`() {
-        val viewModel = NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle())
+        val viewModel = viewModels.track(
+            newSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle())
+        )
         composeRule.setContent { FuelTheme { NewSessionRoute(viewModel, onExit = {}) } }
 
         composeRule.onNodeWithText(text(R.string.session_ftp_used, 210)).performScrollTo().assertIsDisplayed()
@@ -74,14 +86,16 @@ class NewSessionFlowTest {
         composeRule.onNodeWithText(text(R.string.session_if)).performScrollTo().performTextInput("0,70")
         composeRule.onNodeWithText(text(R.string.session_calculate)).performClick()
 
-        composeRule.onNodeWithText(text(R.string.result_per_hour_g, "35")).assertIsDisplayed()
-        composeRule.onNodeWithText(text(R.string.result_how)).performScrollTo().performClick()
-        composeRule.onNodeWithText(text(R.string.detail_carbs)).assertIsDisplayed()
+        // Ticket 065 : le besoin par heure est dans la forme (chiffre et unité séparés), segment lu d'un bloc.
+        composeRule.onNode(hasText(text(R.string.nutrient_name_carbs)) and hasText("35")).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.result_j_more)).performScrollTo().performClick()
+        // BUG-198 : le détail défile ; avec le vrai texte, la section des glucides peut être sous le pli.
+        composeRule.onNodeWithText(text(R.string.detail_carbs)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.engine_step_normalized_power)).assertExists()
 
         assertTrue(viewModel.back())
         composeRule.onNodeWithText(text(R.string.result_save)).performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.state.value.saveStatus == SaveStatus.SAVED }
+        composeRule.waitFor { viewModel.state.value.saveStatus == SaveStatus.SAVED }
         composeRule.onNodeWithText(text(R.string.result_saved)).assertIsNotEnabled()
 
         runTest {
@@ -97,7 +111,9 @@ class NewSessionFlowTest {
 
     @Test
     fun `missing fields and engine errors are shown on the form`() {
-        val viewModel = NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle())
+        val viewModel = viewModels.track(
+            newSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle())
+        )
         composeRule.setContent { FuelTheme { NewSessionRoute(viewModel, onExit = {}) } }
 
         composeRule.onNodeWithText(text(R.string.session_calculate)).performClick()
@@ -117,13 +133,15 @@ class NewSessionFlowTest {
 
     @Test
     fun `heat shows a warning on the result`() {
-        val viewModel = NewSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle())
+        val viewModel = viewModels.track(
+            newSessionViewModel(profiles, sessions, clock, savedState = SavedStateHandle())
+        )
         composeRule.setContent { FuelTheme { NewSessionRoute(viewModel, onExit = {}) } }
         viewModel.edit { it.copy(durationHoursText = "2", intensityFactorText = "0,65", temperatureText = "33") }
         viewModel.calculate()
 
         composeRule.onNodeWithText(
-            "• " + text(R.string.engine_warning_heat_stress)
+            text(R.string.engine_warning_heat_stress)
         ).performScrollTo().assertIsDisplayed()
     }
 }

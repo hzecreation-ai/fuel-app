@@ -1,91 +1,122 @@
 package app.fuel.feature.session
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import app.fuel.R
-import app.fuel.data.model.Sport
 import app.fuel.data.model.UserProfile
-import app.fuel.feature.profile.labelRes
+import app.fuel.domain.ftpNeeded
+import app.fuel.feature.home.ChevronIcon
+import app.fuel.feature.home.ConnectRow
+import app.fuel.feature.home.IntervalsLogo
+import app.fuel.feature.home.UpcomingDays
+import app.fuel.feature.home.UpcomingItem
+import app.fuel.feature.home.UpcomingStates
+import app.fuel.feature.home.UpcomingUi
 import app.fuel.network.intervals.PlannedWorkout
+import app.fuel.ui.components.FuelButton
+import app.fuel.ui.components.FuelButtonSize
+import app.fuel.ui.components.FuelButtonVariant
+import app.fuel.ui.components.SegmentPosition
+import app.fuel.ui.components.SegmentedBlock
+import app.fuel.ui.components.SegmentedGroup
+import app.fuel.ui.components.SegmentedItem
 import app.fuel.ui.components.SubScreen
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import java.util.Locale
+import app.fuel.ui.theme.FuelDimens
+import app.fuel.ui.theme.LocalFuelPalette
+import java.time.LocalDate
 
 /** Actions Intervals.icu de l'écran Nouvelle séance ; vides par défaut (tests de la saisie). */
 data class IntervalsActions(val onOpen: () -> Unit = {}, val onUseFtp: () -> Unit = {})
 
-private val TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofLocalizedTime(
-    FormatStyle.SHORT
-).withLocale(Locale.FRENCH)
-
-private fun durationText(minutes: Int): String = "%d h %02d".format(Locale.ROOT, minutes / 60, minutes % 60)
-
-/** Haut du formulaire : bouton de choix et séance appliquée (champs à compléter, FTP, cible indicative). */
+/**
+ * Haut du formulaire (ticket 076, §3.4) : ligne « Choisir une séance Intervals.icu » du kit (logo, chevron, cible
+ * ≥ 56 dp) et, dessous dans le même groupe connecté, la séance appliquée (champs à compléter, FTP, cible indicative).
+ * [enabled] à `false` pendant le calcul (BUG-054).
+ */
 @Composable
-internal fun IntervalsFormSection(intervals: IntervalsUi, profile: UserProfile, actions: IntervalsActions) {
-    if (!intervals.available) return
-    OutlinedButton(
-        onClick = actions.onOpen,
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-    ) {
-        Text(stringResource(R.string.intervals_pick))
+internal fun IntervalsFormSection(
+    intervals: IntervalsUi,
+    profile: UserProfile,
+    actions: IntervalsActions,
+    enabled: Boolean = true
+) {
+    // Ticket 022 (CA3c) : séance de l'accueil impossible à calculer telle quelle.
+    intervals.applied?.takeIf { intervals.incomplete }?.let { workout ->
+        IntervalsIncompleteNotice(
+            ftpNeeded = workout.ftpNeeded(profile),
+            unsupportedSport = workout.typeLabel.takeIf { workout.sport == null }
+                ?: stringResource(R.string.intervals_sport_unknown).takeIf { workout.sport == null }
+        )
     }
-    val applied = intervals.applied ?: return
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics { liveRegion = LiveRegionMode.Polite }
+    if (!intervals.available) return
+    val applied = intervals.applied
+    SegmentedGroup {
+        SegmentedItem(
+            title = stringResource(R.string.intervals_pick),
+            position = if (applied == null) SegmentPosition.Single else SegmentPosition.First,
+            // Logo seul, décoratif (même marque que l'accueil) : le titre dit déjà Intervals.icu.
+            leading = { IntervalsLogo(Modifier.size(FuelDimens.icon)) },
+            trailing = { ChevronIcon() },
+            onClick = actions.onOpen,
+            enabled = enabled
+        )
+        if (applied != null) AppliedWorkout(applied, profile, actions, enabled)
+    }
+}
+
+/**
+ * Séance Intervals.icu appliquée au formulaire, sous la ligne de choix : nom, « valeurs modifiables », champs à
+ * compléter (rouge sur la carte, jamais sur un fond tonal : BUG-097), FTP proposée, cible glucides indicative.
+ */
+@Composable
+private fun AppliedWorkout(applied: PlannedWorkout, profile: UserProfile, actions: IntervalsActions, enabled: Boolean) {
+    val palette = LocalFuelPalette.current
+    SegmentedBlock(
+        position = SegmentPosition.Last,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(
+            Modifier.padding(FuelDimens.blockPadding),
+            verticalArrangement = Arrangement.spacedBy(FuelDimens.targetGap)
+        ) {
             Text(
                 stringResource(R.string.intervals_applied, applied.name ?: stringResource(R.string.intervals_unnamed)),
-                fontWeight = FontWeight.SemiBold
+                style = MaterialTheme.typography.titleSmall
             )
-            Text(stringResource(R.string.intervals_applied_editable), style = MaterialTheme.typography.bodyMedium)
+            Text(
+                stringResource(R.string.intervals_applied_editable),
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.onSurfaceVariant
+            )
             if (applied.missing.isNotEmpty()) {
                 val labels = applied.missing.map { stringResource(it.labelRes()) }
-                val fields = labels.joinToString(", ")
                 Text(
-                    stringResource(R.string.intervals_missing, fields),
+                    stringResource(R.string.intervals_missing, labels.joinToString(", ")),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
-            val icuFtp = applied.ftpWatts.takeIf { applied.sport == Sport.CYCLING }
+            val icuFtp = applied.ftpWatts.takeIf { applied.sport?.supportsPower == true }
             val profileFtp = profile.ftpW
             if (icuFtp != null && profileFtp == null) {
                 Text(stringResource(R.string.intervals_ftp_offer, icuFtp), style = MaterialTheme.typography.bodyMedium)
-                TextButton(onClick = actions.onUseFtp, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.intervals_ftp_use, icuFtp))
-                }
+                FuelButton(
+                    text = stringResource(R.string.intervals_ftp_use, icuFtp),
+                    onClick = actions.onUseFtp,
+                    variant = FuelButtonVariant.Tonal,
+                    size = FuelButtonSize.Medium,
+                    enabled = enabled
+                )
             } else if (icuFtp != null && profileFtp != null && icuFtp != profileFtp) {
                 Text(
                     stringResource(R.string.intervals_ftp_both, profileFtp, icuFtp),
@@ -93,90 +124,51 @@ internal fun IntervalsFormSection(intervals: IntervalsUi, profile: UserProfile, 
                 )
             }
             applied.carbsPerHour?.let {
-                Text(stringResource(R.string.intervals_carbs_info, it), style = MaterialTheme.typography.bodySmall)
+                Text(
+                    stringResource(R.string.intervals_carbs_info, it),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.onSurfaceVariant
+                )
             }
         }
     }
 }
 
-/** Liste des séances planifiées des 7 prochains jours. */
+/**
+ * Liste « Choisir une séance Intervals.icu » des 7 prochains jours (tickets 036 et 076, §3.4) : lignes segmentées de
+ * l'accueil groupées par jour (jour écrit, nom, sport, heure, durée, logo Intervals.icu), même ordre que l'accueil
+ * (BUG-127), pastilles « Enregistrée » / « Terminée » (045) / « À compléter » / « Pas encore planifiée », et mêmes
+ * états que l'accueil (non connecté, lignes fantômes, hors ligne, clé refusée, service, aucune séance). [onPick]
+ * reçoit la séance touchée : l'appelant ouvre la fiche de la séance terminée, la séance enregistrée, ou pré-remplit le
+ * formulaire ([UpcomingItem.target]).
+ */
 @Composable
 internal fun IntervalsListContent(
-    intervals: IntervalsUi,
-    onPick: (PlannedWorkout) -> Unit,
+    upcoming: UpcomingUi,
+    today: LocalDate,
+    onPick: (UpcomingItem) -> Unit,
     onRetry: () -> Unit,
+    onConnect: () -> Unit,
     onBack: () -> Unit
 ) {
     SubScreen(titleRes = R.string.intervals_list_title, onBack = onBack) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.intervals_list_help), style = MaterialTheme.typography.bodyMedium)
-            val error = intervals.error
-            when {
-                intervals.loading -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CircularProgressIndicator()
-                    Text(stringResource(R.string.intervals_loading))
-                }
-
-                error != null -> {
-                    val message = if (error.retryAfterSeconds != null) {
-                        val minutes = ((error.retryAfterSeconds + 59) / 60).toInt().coerceAtLeast(1)
-                        pluralStringResource(R.plurals.intervals_error_rate_limited_retry, minutes, minutes)
-                    } else {
-                        stringResource(error.messageRes)
-                    }
-                    Text(
-                        message,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                    )
-                    Text(
-                        stringResource(R.string.intervals_manual_possible),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
-                            Text(stringResource(R.string.intervals_retry))
-                        }
-                        OutlinedButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) {
-                            Text(stringResource(R.string.intervals_manual))
-                        }
-                    }
-                }
-
-                intervals.workouts.isEmpty() -> Text(stringResource(R.string.intervals_empty))
-
-                else -> intervals.workouts.forEach { workout ->
-                    WorkoutRow(workout, onClick = { onPick(workout) })
-                    HorizontalDivider()
-                }
+        Column(
+            Modifier.padding(vertical = FuelDimens.screenMargin),
+            verticalArrangement = Arrangement.spacedBy(FuelDimens.blockGap)
+        ) {
+            if (!upcoming.connected) {
+                ConnectRow(onConnect)
+                return@Column
+            }
+            Text(
+                stringResource(R.string.intervals_list_help),
+                style = MaterialTheme.typography.bodyMedium,
+                color = LocalFuelPalette.current.onSurfaceVariant
+            )
+            UpcomingStates(upcoming, onConnect = onConnect, onRetry = onRetry) {
+                // BUG-127 : même ordre que l'accueil et « Tout voir », heures connues avant heures inconnues.
+                UpcomingDays(upcoming.items, today, onPick, knownTimeFirst = true)
             }
         }
-    }
-}
-
-@Composable
-private fun WorkoutRow(workout: PlannedWorkout, onClick: () -> Unit) {
-    val sport = workout.sport?.let { stringResource(it.labelRes()) } ?: workout.typeLabel
-        ?: stringResource(R.string.intervals_sport_unknown)
-    val start = workout.start?.let { "${SessionFormat.day(it.toLocalDate())} · ${TIME_FORMAT.format(it)}" }
-        ?: stringResource(R.string.intervals_no_start)
-    val details = buildList {
-        add(sport)
-        add(workout.durationMinutes?.let(::durationText) ?: stringResource(R.string.intervals_no_duration))
-        val intensity = workout.intensityFactor?.let {
-            stringResource(R.string.intervals_if, SessionFormat.number(it, 2))
-        } ?: workout.level?.let { stringResource(it.shortLabelRes()) }
-        add(intensity ?: stringResource(R.string.intervals_no_intensity))
-    }.joinToString(" · ")
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = 8.dp)
-    ) {
-        Text(start, style = MaterialTheme.typography.labelLarge)
-        Text(workout.name ?: stringResource(R.string.intervals_unnamed), fontWeight = FontWeight.SemiBold)
-        Text(details, style = MaterialTheme.typography.bodyMedium)
     }
 }

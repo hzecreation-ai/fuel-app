@@ -4,7 +4,7 @@ import app.fuel.data.db.dao.PlanTemplateDao
 import app.fuel.data.db.entity.PlanTemplateEntity
 import app.fuel.data.db.entity.PlanTemplateItemEntity
 import app.fuel.data.db.entity.PlanTemplateWithItems
-import app.fuel.data.model.Sport
+import app.fuel.engine.Sport
 import kotlinx.coroutines.flow.Flow
 
 /** Modèles de ravito réutilisables (RAV-2 CA3). */

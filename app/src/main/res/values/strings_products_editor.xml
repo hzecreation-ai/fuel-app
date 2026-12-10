@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ticket 074 : éditeur de produit de la direction J (aperçu de la pastille). Tutoiement. -->
+<resources>
+    <!-- Description de l'aperçu : « Aperçu de la pastille : Glucides ». -->
+    <string name="product_preview_description">Aperçu de la pastille : %1$s</string>
+    <string name="product_preview_help">La forme suit le nutriment principal. Choisis l\'icône et sa couleur plus bas.</string>
+</resources>

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Kerozen — bannière de la fiche Play Store (« feature graphic »), 1024 × 500, fond plein.
+     Tout ce qui compte (marque, nom, accroche) tient dans la zone centrale 820 × 340 (marges ≥ 100 px à gauche et à droite,
+     ≥ 80 px en haut et en bas) : Google peut recadrer les bords ou poser un bouton de lecture au centre-bas s'il y a une vidéo.
+     Direction J : encre, citron (action / marque), ambre (le ravito, les prises). Police Google Sans Flex (OFL), repli système. -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="500" viewBox="0 0 1024 500">
+  <title>Kerozen — bannière</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wdth,wght,ROND@25..151,1..1000,0..100&amp;display=swap');
+    text{font-family:'Google Sans Flex','Segoe UI',Roboto,Arial,sans-serif}
+    .hd{font-weight:800;font-variation-settings:'ROND' 100}
+    .tx{font-weight:600}
+  </style>
+  <defs>
+    <path id="flower" d="M42.87 -14.52A18.33 18.33 0 0 1 42.87 14.52A6 6 0 0 0 40.58 20.05A18.33 18.33 0 0 1 20.05 40.58A6 6 0 0 0 14.52 42.87A18.33 18.33 0 0 1 -14.52 42.87A6 6 0 0 0 -20.05 40.58A18.33 18.33 0 0 1 -40.58 20.05A6 6 0 0 0 -42.87 14.52A18.33 18.33 0 0 1 -42.87 -14.52A6 6 0 0 0 -40.58 -20.05A18.33 18.33 0 0 1 -20.05 -40.58A6 6 0 0 0 -14.52 -42.87A18.33 18.33 0 0 1 14.52 -42.87A6 6 0 0 0 20.05 -40.58A18.33 18.33 0 0 1 40.58 -20.05A6 6 0 0 0 42.87 -14.52Z"/>
+    <path id="arch" d="M-36 50A14 14 0 0 1 -50 36V0A50 50 0 0 1 50 0V36A14 14 0 0 1 36 50Z"/>
+    <path id="gem" d="M-18.43 -43.98Q0 -56 18.43 -43.98L35.95 -32.56Q46 -26 46.48 -14.01L47.52 12.01Q48 24 37.82 30.36L11.87 46.58Q0 54 -11.87 46.58L-37.82 30.36Q-48 24 -47.52 12.01L-46.48 -14.01Q-46 -26 -35.95 -32.56Z"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#15191D"/><stop offset="1" stop-color="#0A0C0F"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1024" height="500" fill="url(#bg)"/>
+
+  <!-- Décor (peut être recadré sans perte) : les trois formes des nutriments, en tonal discret, débordant à droite -->
+  <use xlink:href="#flower" transform="translate(1000,70) scale(1.5)" fill="#181C20"/>
+  <use xlink:href="#arch" transform="translate(985,300) scale(1.05)" fill="#181C20"/>
+  <use xlink:href="#gem" transform="translate(20,440) scale(1.15)" fill="#181C20"/>
+
+  <!-- Marque : fleur citron, cœur ambre (même dessin que l'icône) -->
+  <use xlink:href="#flower" transform="translate(274,206) scale(1.5)" fill="#C8F03C"/>
+  <circle cx="274" cy="206" r="31.7" fill="#0A0C0F"/>
+  <circle cx="274" cy="206" r="16.7" fill="#FFB870"/>
+
+  <!-- Nom -->
+  <text x="378" y="246" font-size="112" class="hd" fill="#F5F7F5" letter-spacing="-1">Kerozen</text>
+
+  <!-- Accroche : 1re partie citron, 2e blanche (comme le titre en phrase de l'accueil) -->
+  <text x="512" y="344" font-size="34" class="tx" text-anchor="middle" fill="#C8F03C">Ton ravito d’endurance,<tspan fill="#F5F7F5"> calculé et rappelé.</tspan></text>
+
+  <!-- Onde du temps (citron) et perles des prises (ambre), comme la frise de la séance en cours -->
+  <g transform="translate(212,404)">
+    <path d="M0 0q11 -12 22 0t22 0t22 0t22 0t22 0t22 0t22 0t22 0t22 0t22 0t22 0t22 0t22 0t22 0t22 0t22 0" fill="none" stroke="#C8F03C" stroke-width="6" stroke-linecap="round"/>
+    <line x1="352" y1="0" x2="600" y2="0" stroke="#2A3037" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="88" cy="0" r="11" fill="#C8F03C"/>
+    <circle cx="198" cy="0" r="11" fill="#C8F03C"/>
+    <circle cx="308" cy="0" r="11" fill="#C8F03C"/>
+    <circle cx="352" cy="0" r="15" fill="#FFB870"/>
+    <circle cx="462" cy="0" r="11" fill="none" stroke="#FFB870" stroke-width="5"/>
+    <circle cx="572" cy="0" r="11" fill="none" stroke="#FFB870" stroke-width="5"/>
+  </g>
+</svg>

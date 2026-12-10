@@ -3,16 +3,20 @@ package app.fuel.feature.session
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import app.fuel.data.db.FuelDatabase
-import app.fuel.data.model.Sport
+import app.fuel.data.db.createInMemory
 import app.fuel.data.model.WeatherSource
 import app.fuel.data.repository.SessionRepository
+import app.fuel.domain.StartDay
+import app.fuel.engine.Sport
 import app.fuel.location.CoarseLocationProvider
 import app.fuel.location.Coordinates
 import app.fuel.network.common.NetworkResult
 import app.fuel.network.weather.WeatherForecast
 import app.fuel.network.weather.WeatherProvider
 import app.fuel.testing.MainDispatcherRule
+import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.inMemoryProfileRepository
+import app.fuel.testing.newSessionViewModel
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -37,6 +41,8 @@ import org.robolectric.annotation.Config
 class WeatherFetchQaTest {
     @get:Rule
     val mainDispatcher = MainDispatcherRule()
+
+    private val viewModels = ViewModelTracker()
 
     private lateinit var db: FuelDatabase
     private lateinit var sessions: SessionRepository
@@ -76,15 +82,20 @@ class WeatherFetchQaTest {
     }
 
     @After
-    fun tearDown() = db.close()
+    fun tearDown() {
+        viewModels.stopAll()
+        db.close()
+    }
 
-    private fun viewModel() = NewSessionViewModel(
-        profiles,
-        sessions,
-        clock,
-        savedState = SavedStateHandle(),
-        weatherProvider = weather,
-        locationProvider = FixedLocation()
+    private fun viewModel() = viewModels.track(
+        newSessionViewModel(
+            profiles,
+            sessions,
+            clock,
+            savedState = SavedStateHandle(),
+            weatherProvider = weather,
+            locationProvider = FixedLocation()
+        )
     )
 
     private fun NewSessionViewModel.form() = requireNotNull(state.value.form)

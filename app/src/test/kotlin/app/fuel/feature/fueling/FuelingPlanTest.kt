@@ -4,11 +4,8 @@ import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.db.entity.SessionItemEntity
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
-import app.fuel.engine.EngineResult
-import app.fuel.engine.composition.CompositionTargets
-import app.fuel.engine.composition.HomemadeGelCalculator
-import app.fuel.engine.composition.HomemadeGelInput
-import app.fuel.engine.composition.PlanComposer
+import app.fuel.domain.FuelingPlanOps
+import app.fuel.domain.PlanItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -18,6 +15,34 @@ import org.junit.Test
 class FuelingPlanTest {
     private val gel = ProductEntity(id = 1, name = "Gel", type = ProductType.GEL, carbsG = 25.0)
     private val drink = ProductEntity(id = 2, name = "Bidon", type = ProductType.DRINK, carbsG = 30.0, volumeMl = 500.0)
+
+    @Test
+    fun `plan lines follow the current library values, homemade and missing products keep their snapshot (BUG-031)`() {
+        val gel = ProductEntity(id = 7, name = "Gel", type = ProductType.GEL, carbsG = 25.0, sodiumMg = 100.0)
+        val homemade = PlanItem("h1", null, ProductSnapshot("Maison", ProductType.HOMEMADE_GEL, 30.0), 2.0)
+        val orphan = PlanItem("p9", 9, ProductSnapshot("Disparu", ProductType.BAR, 40.0), 1.0)
+        val lines = listOf(PlanItem.of(gel, 2.0), homemade, orphan)
+
+        assertTrue(FuelingPlanOps.withCurrentProducts(lines, listOf(gel)) === lines)
+        val updated = FuelingPlanOps.withCurrentProducts(lines, listOf(gel.copy(sodiumMg = 300.0)))
+        assertEquals(300.0, updated[0].snapshot.sodiumMg!!, 0.0)
+        assertEquals(2.0, updated[0].quantity, 0.0)
+        assertEquals(lines.drop(1), updated.drop(1))
+    }
+
+    /** Ticket 029, CA4 : les lignes rattachées à un modèle sont repérées (avertissement), les autres non. */
+    @Test
+    fun `lines using a model are flagged`() {
+        val model = ProductEntity(id = 3, name = "Gel 25 g", type = ProductType.GEL, carbsG = 25.0, isBuiltIn = true)
+        val lines =
+            listOf(
+                PlanItem.of(gel, 1.0),
+                PlanItem.of(model, 2.0),
+                PlanItem("s4", null, ProductSnapshot("X", ProductType.BAR, 40.0), 1.0)
+            )
+        assertEquals(setOf("p3"), FuelingPlanOps.modelLineKeys(lines, listOf(gel, model)))
+        assertEquals(emptySet<String>(), FuelingPlanOps.modelLineKeys(lines, listOf(gel)))
+    }
 
     @Test
     fun `adding, increasing and decreasing keep one line per product`() {
@@ -76,28 +101,7 @@ class FuelingPlanTest {
     }
 
     @Test
-    fun `two homemade gel recipes get distinct ids and the engine accepts both (note M5)`() {
-        val calculator = HomemadeGelCalculator()
-        fun recipe(carbs: Double) = (
-            calculator.calculate(
-                HomemadeGelInput(gelCount = 4, carbsPerGelGrams = carbs, fructoseRatio = 0.8)
-            ) as EngineResult.Success
-            )
-            .value.recipe
-        var lines = emptyList<PlanItem>()
-        lines = lines + PlanItem.homemade(recipe(25.0), 4, "Gel maison 25 g", FuelingPlanOps.nextHomemadeIndex(lines))
-        lines = lines + PlanItem.homemade(recipe(30.0), 2, "Gel maison 30 g", FuelingPlanOps.nextHomemadeIndex(lines))
-        assertEquals(listOf("h1", "h2"), lines.map { it.key })
-        assertEquals(0.8, lines.first().snapshot.fructoseRatio!!, 1e-9)
-        assertEquals(ProductType.HOMEMADE_GEL, lines.first().snapshot.type)
-
-        val result = PlanComposer().evaluate(lines.map { it.line }, CompositionTargets(2.0, 60.0))
-        assertTrue(result.toString(), result is EngineResult.Success)
-        assertEquals(160.0, (result as EngineResult.Success).value.totals.carbsGrams, 1e-6)
-    }
-
-    @Test
-    fun `a homemade gel becomes a planned item without product`() {
+    fun `a legacy homemade gel stays a planned item without product (ticket 029)`() {
         val line = PlanItem(
             "h1",
             null,
@@ -108,5 +112,17 @@ class FuelingPlanTest {
         assertNull(planned.productId)
         assertEquals(3.0, planned.quantity, 0.0)
         assertEquals("Gel maison", planned.snapshot.name)
+    }
+
+    /** Ticket 050 : seul le stock suivi limite la proposition ; boisson et stock vide sont sans limite. */
+    @Test
+    fun `stock limits come from tracked stock only`() {
+        val soldOut = ProductEntity(id = 3, name = "Barre", type = ProductType.BAR, carbsG = 40.0, stock = 0.0)
+        val tablet = ProductEntity(id = 4, name = "Pastille", type = ProductType.SALT_TABLET, carbsG = 0.0, stock = 2.5)
+        val untracked = gel.copy(stock = null)
+        // Une ancienne donnée pourrait porter un stock sur une boisson : il est ignoré (Stock.tracks).
+        val drinkWithStock = drink.copy(stock = 1.0)
+        val limits = FuelingPlanOps.stockLimits(listOf(soldOut, tablet, untracked, drinkWithStock))
+        assertEquals(mapOf("p3" to 0.0, "p4" to 2.5), limits)
     }
 }

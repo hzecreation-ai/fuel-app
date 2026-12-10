@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ticket 065 : résultat et détail du calcul, direction J (tutoiement). Nombre et unité séparés par U+00A0. -->
+<resources>
+    <!-- Sous-titre du résultat : « Vélo · 2 h 30 ». -->
+    <string name="result_j_subtitle">%1$s · %2$s</string>
+    <!-- Bandeau de source d'une séance Intervals.icu (BUG-118 : le nom est en titre) : « Depuis Intervals.icu · sam. 1 juin 9:30 ». -->
+    <string name="result_j_from_intervals">Depuis Intervals.icu · %1$s</string>
+    <!-- Unités des besoins par heure (dans la forme) et des totaux. -->
+    <string name="result_j_unit_g_per_hour">g/h</string>
+    <string name="result_j_unit_ml_per_hour">mL/h</string>
+    <string name="result_j_unit_mg_per_hour">mg/h</string>
+    <string name="result_j_unit_g">g</string>
+    <string name="result_j_unit_ml">mL</string>
+    <string name="result_j_unit_mg">mg</string>
+    <!-- Total d'un nutriment : « 188 g ». -->
+    <string name="result_j_total">%1$s %2$s</string>
+    <string name="result_j_total_caption">au total</string>
+    <!-- Total en ligne (police agrandie) : « 188 g au total ». -->
+    <string name="result_j_total_inline">%1$s %2$s au total</string>
+    <!-- Conseil sous le totem : conditions retenues (HYD-1), puis rappel que ce sont des estimations. -->
+    <string name="result_j_advice">%1$s %2$s</string>
+    <!-- Lien du conseil vers le détail du calcul. -->
+    <string name="result_j_more">Après l\'effort et hypothèses</string>
+    <!-- Action secondaire de la paire du bas : retour au formulaire pré-rempli. -->
+    <string name="result_j_edit">Modifier</string>
+    <!-- Détail du calcul : sections de l'eau et du sodium (celle des glucides garde « Glucides : étapes »). -->
+    <string name="detail_j_water">Eau : étapes</string>
+    <string name="detail_j_sodium">Sodium : étapes</string>
+</resources>

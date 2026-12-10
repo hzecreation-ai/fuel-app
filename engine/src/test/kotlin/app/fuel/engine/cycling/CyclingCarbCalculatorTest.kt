@@ -51,7 +51,8 @@ class CyclingCarbCalculatorTest {
             assertEquals(0.60, r.stepValue(StepId.CARB_SHARE), 1e-9)
             assertEquals(79.38, r.stepValue(StepId.CARBS_OXIDIZED_PER_HOUR), 1e-9)
             assertEquals(0.44167, r.stepValue(StepId.REPLACEMENT_FACTOR), 1e-5)
-            assertEquals(120.0, r.stepValue(StepId.SOFT_CAP), 1e-9)
+            // Ticket 097 : plafond selon la durée à 1 h 25 = 60 + (1,4167 − 1,25) / 0,75 × 20 = 64,44 g/h (non atteint).
+            assertEquals(64.444, r.stepValue(StepId.SOFT_CAP), 1e-3)
             assertEquals(35.0, r.values.targetGramsPerHour, 2.0)
             assertEquals(50.0, r.values.totalGrams, 3.0)
             // Valeurs exactes avec les tables par défaut (non-régression).
@@ -106,15 +107,16 @@ class CyclingCarbCalculatorTest {
             assertEquals(229.7295, r.values.totalGrams, 1e-9)
         }
 
-        /** Plafond : 5 h à IF 0,85, FTP 300 W : 918 kJ/h × 0,75 / 4 × 0,90 = 154,9 g/h brut ⇒ 120 g/h ; 600 g. */
+        /** Plafond : 5 h à IF 0,85, FTP 300 W : 918 kJ/h × 0,75 / 4 × 0,90 = 154,9 g/h brut ⇒ 90 g/h ; 450 g (097). */
         @Test
         fun `soft cap - 5 h at IF 0_85 with FTP 300 W`() {
             val r = success(byIf(300.0, 0.85, ftp = 300.0))
             assertEquals(154.9125, r.values.rawTargetGramsPerHour, 1e-9)
             assertEquals(154.9125, r.stepValue(StepId.RAW_TARGET_PER_HOUR), 1e-9)
-            assertEquals(120.0, r.values.targetGramsPerHour, 1e-9)
-            assertEquals(120.0, r.stepValue(StepId.TARGET_PER_HOUR), 1e-9)
-            assertEquals(600.0, r.values.totalGrams, 1e-9)
+            assertEquals(90.0, r.stepValue(StepId.SOFT_CAP), 1e-9)
+            assertEquals(90.0, r.values.targetGramsPerHour, 1e-9)
+            assertEquals(90.0, r.stepValue(StepId.TARGET_PER_HOUR), 1e-9)
+            assertEquals(450.0, r.values.totalGrams, 1e-9)
             assertTrue(r.values.capped)
             assertEquals(listOf(WarningCode.CAPPED_AT_SOFT_CAP), r.warnings)
         }
@@ -187,8 +189,10 @@ class CyclingCarbCalculatorTest {
                 for (intensityFactor in listOf(0.3, 0.6, 0.9, 1.2, 1.5)) {
                     for (minutes in listOf(1.0, 45.0, 120.0, 360.0, 1440.0)) {
                         val r = success(byIf(minutes, intensityFactor, ftp = ftp))
-                        assertTrue(r.values.targetGramsPerHour <= r.parameters.softCapGramsPerHour)
-                        assertEquals(r.values.rawTargetGramsPerHour > 120.0, r.values.capped)
+                        val cap = r.parameters.softCapAt(minutes / 60.0, trainedGut = false)
+                        assertTrue(cap <= 90.0)
+                        assertTrue(r.values.targetGramsPerHour <= cap)
+                        assertEquals(r.values.rawTargetGramsPerHour > cap, r.values.capped)
                         assertEquals(r.values.capped, WarningCode.CAPPED_AT_SOFT_CAP in r.warnings)
                     }
                 }

@@ -12,6 +12,8 @@ import android.util.Log
 import androidx.annotation.VisibleForTesting
 import androidx.core.content.ContextCompat
 import app.fuel.FuelApplication
+import kotlinx.coroutines.CoroutineName
+import kotlinx.coroutines.launch
 
 /**
  * Service de premier plan « Séance en cours » (type `specialUse`, ADR 003) : notification silencieuse avec chrono
@@ -21,15 +23,15 @@ import app.fuel.FuelApplication
  */
 class LiveSessionService : Service() {
     private val handler = Handler(Looper.getMainLooper())
-    private val controller get() = (application as FuelApplication).container.reminderController
+    private val container get() = (application as FuelApplication).container
+    private val controller get() = container.liveSession
 
     private val tick = object : Runnable {
         override fun run() {
-            // Dès que l'autorisation est accordée, les alarmes exactes prennent le relais : la minuterie s'arrête
-            // (sinon elle fausserait la mesure des alarmes).
+            // Dès que l'autorisation est accordée, les alarmes exactes prennent le relais : la minuterie s'arrête.
             if (controller.scheduler.canScheduleExact()) return
-            controller.fireDue(FireSource.TIMER)
-            controller.session.value?.let { ReminderNotifications.updateLive(this@LiveSessionService, it, true) }
+            // Ticket 044 : une erreur à un tick est signalée sans plantage ; le tick suivant est déjà reprogrammé.
+            container.appScope.launch(CoroutineName(TICK_NAME)) { controller.fireDue() }
             handler.postDelayed(this, TIMER_PERIOD_MS)
         }
     }
@@ -37,23 +39,29 @@ class LiveSessionService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val session = controller.session.value
+        val snapshot = controller.live.value
         // startForegroundService impose d'appeler startForeground, même si l'on s'arrête aussitôt.
-        if (!enterForeground(session)) return START_NOT_STICKY
-        val active = session != null && session.fgsMode != FgsMode.NONE &&
-            (session.status == SessionStatus.RUNNING || session.status == SessionStatus.PAUSED)
-        if (!active) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
+        // M7 (revue 015) : si le premier plan est refusé lors d'une relance START_STICKY, reschedule() n'est pas
+        // appelé dans ce processus ; impact faible, les alarmes restent la source de vérité (relues à l'ouverture).
+        if (!enterForeground(snapshot)) return START_NOT_STICKY
         running = true
+        if (snapshot == null) {
+            // Relancé par le système (START_STICKY) dans un nouveau processus : l'état est relu en base ; le
+            // contrôleur met à jour ou arrête le service.
+            container.appScope.launch(CoroutineName(RESTART_NAME)) { controller.reschedule() }
+        }
         handler.removeCallbacks(tick)
         if (!controller.scheduler.canScheduleExact()) handler.postDelayed(tick, TIMER_PERIOD_MS)
         return START_STICKY
     }
 
-    private fun enterForeground(session: PocSession?): Boolean {
-        val notification = ReminderNotifications.buildLive(this, session, !controller.scheduler.canScheduleExact())
+    private fun enterForeground(snapshot: LiveSnapshot?): Boolean {
+        val notification = ReminderNotifications.buildLive(
+            this,
+            snapshot,
+            !controller.scheduler.canScheduleExact(),
+            container.clock.millis()
+        )
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startForeground(
@@ -67,10 +75,9 @@ class LiveSessionService : Service() {
             }
             true
         } catch (e: RuntimeException) {
-            // ForegroundServiceStartNotAllowedException (démarrage hors exemption). Le système a déjà refusé le
-            // passage au premier plan : on journalise et on s'arrête ; les alarmes continuent de déclencher.
+            // ForegroundServiceStartNotAllowedException (démarrage hors exemption). Les alarmes continuent de
+            // déclencher les rappels ; seule la notification permanente manque.
             Log.e(TAG, "startForeground refusé", e)
-            session?.let { controller.record(it, LogEvent.FGS_ERROR, FireSource.USER, detail = e.javaClass.simpleName) }
             stopSelf()
             false
         }
@@ -86,21 +93,31 @@ class LiveSessionService : Service() {
         private const val TAG = "LiveSessionService"
         private const val TIMER_PERIOD_MS = 15_000L
 
+        /** Noms des traitements de fond du service (ADR 007), visibles dans `adb logcat -s FuelBackground`. */
+        internal const val TICK_NAME = "service-tick"
+        internal const val RESTART_NAME = "service-restart"
+
         /**
-         * Vrai tant que le service tourne au premier plan dans ce processus (thread principal uniquement).
-         * Remis à faux dès [stop] : un « Démarrer » enchaîné sur un test actif doit relancer le service.
+         * Vrai tant que le service tourne au premier plan dans ce processus. Remis à faux dès [stop] : un démarrage
+         * enchaîné doit relancer le service.
          */
         @VisibleForTesting
+        @Volatile
         internal var running = false
 
-        fun startOrUpdate(context: Context) {
-            val controller = (context.applicationContext as FuelApplication).container.reminderController
+        /**
+         * Le service n'a lieu d'être que s'il a quelque chose à rappeler (ticket 084-g, CA5) : pour un sport sans rappel
+         * pendant l'effort (`Sport.remindersDuringEffort` faux, natation), ni service ni notification « Séance en
+         * cours » ; la séance se suit à l'écran (chrono, prochaine prise), maintenu allumé. Vélo, course, trail :
+         * inchangé, le service tourne toute la séance.
+         */
+        fun needed(snapshot: LiveSnapshot): Boolean = snapshot.session.sport.remindersDuringEffort
+
+        fun startOrUpdate(context: Context, snapshot: LiveSnapshot, degraded: Boolean, nowWallMs: Long) {
             if (running) {
-                // Déjà au premier plan : simple mise à jour de la notification, sans nouveau démarrage
-                // depuis l'arrière-plan (soumis aux restrictions d'Android 12+).
-                controller.session.value?.let {
-                    ReminderNotifications.updateLive(context, it, !controller.scheduler.canScheduleExact())
-                }
+                // Déjà au premier plan : simple mise à jour de la notification, sans nouveau démarrage depuis
+                // l'arrière-plan (soumis aux restrictions d'Android 12+).
+                ReminderNotifications.updateLive(context, snapshot, degraded, nowWallMs)
                 return
             }
             try {
@@ -109,15 +126,15 @@ class LiveSessionService : Service() {
                 // Démarrage depuis l'arrière-plan refusé (Android 12+) hors exemptions (alarme exacte,
                 // BOOT_COMPLETED, appli visible) : on garde au moins la notification à jour.
                 Log.w(TAG, "Démarrage du service refusé", e)
-                controller.session.value?.let { session ->
-                    controller.record(session, LogEvent.FGS_ERROR, FireSource.USER, detail = e.javaClass.simpleName)
-                }
+                ReminderNotifications.updateLive(context, snapshot, degraded, nowWallMs)
             }
         }
 
         fun stop(context: Context) {
             running = false
             context.stopService(Intent(context, LiveSessionService::class.java))
+            ContextCompat.getSystemService(context, android.app.NotificationManager::class.java)
+                ?.cancel(ReminderNotifications.LIVE_NOTIFICATION_ID)
         }
     }
 }

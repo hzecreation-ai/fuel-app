@@ -7,14 +7,18 @@ import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
 import app.fuel.data.db.entity.FeedbackEntity
-import app.fuel.data.db.entity.IntakeTotals
 import app.fuel.data.db.entity.ScheduledIntakeEntity
 import app.fuel.data.db.entity.SessionDetails
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.db.entity.SessionItemEntity
+import app.fuel.data.db.entity.SessionSegmentEntity
+import app.fuel.data.model.EDITABLE_SESSION_STATUSES
 import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.SessionStatus
-import app.fuel.data.model.Sport
+import app.fuel.data.model.SessionUpdateResult
+import app.fuel.data.model.Stock
+import app.fuel.data.model.UserProfile
+import app.fuel.engine.Sport
 import kotlinx.coroutines.flow.Flow
 
 /** Accès aux séances, à leurs éléments, prises planifiées et ressentis. */
@@ -28,12 +32,20 @@ abstract class SessionDao {
     @Update
     abstract suspend fun updateSession(session: SessionEntity)
 
-    /** Supprime la séance et, en cascade, ses éléments, prises et ressenti (HIS-1 CA3). */
+    /** Supprime la séance et, en cascade, ses éléments, prises, ressenti (HIS-1 CA3) et segments (ticket 085-b). */
     @Query("DELETE FROM session WHERE id = :id")
     abstract suspend fun deleteSession(id: Long)
 
     @Query("UPDATE session SET status = :status WHERE id = :id")
     abstract suspend fun updateStatus(id: Long, status: SessionStatus)
+
+    /** Intervalle des horaires des prises de la séance (ticket 014, BUG-027). */
+    @Query("UPDATE session SET intakeIntervalMin = :minutes WHERE id = :id")
+    abstract suspend fun updateIntakeInterval(id: Long, minutes: Int?)
+
+    /** Rythme de la piste hydratation de la séance (ticket 028). */
+    @Query("UPDATE session SET hydrationRhythmMin = :minutes WHERE id = :id")
+    abstract suspend fun updateHydrationRhythm(id: Long, minutes: Int?)
 
     /** Historique (HIS-3 CA1), plus récentes d'abord ; [sport] `null` = tous ; période sur `plannedStartAt`. */
     @Query(
@@ -45,9 +57,29 @@ abstract class SessionDao {
     )
     abstract fun observeSessions(sport: Sport?, fromMs: Long, toMs: Long): Flow<List<SessionEntity>>
 
+    /**
+     * Historique (HIS-3 CA1, ticket 016), plus récentes d'abord : séances terminées ou interrompues, et séances prévues
+     * dont l'heure de fin prévue est passée sans démarrage (à enregistrer a posteriori, HIS-1 CA1). [sport] `null` =
+     * tous ; période sur le départ réel, sinon prévu (`>= fromMs`) ; [nowMs] = heure courante.
+     */
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM session
+        WHERE (:sport IS NULL OR sport = :sport) AND COALESCE(startedAt, plannedStartAt) >= :fromMs
+        AND (status IN ('DONE', 'ABANDONED')
+             OR (status IN ('DRAFT', 'PLANNED') AND plannedStartAt + durationMin * 60000 <= :nowMs))
+        ORDER BY COALESCE(startedAt, plannedStartAt) DESC, id DESC
+        """
+    )
+    abstract fun observeHistory(sport: Sport?, fromMs: Long, nowMs: Long): Flow<List<SessionDetails>>
+
     /** Séance en cours ou en pause, s'il y en a une (reprogrammation après redémarrage, ticket 015). */
     @Query("SELECT * FROM session WHERE status IN ('RUNNING', 'PAUSED') ORDER BY startedAt DESC LIMIT 1")
     abstract suspend fun getActiveSession(): SessionEntity?
+
+    @Query("SELECT * FROM session WHERE id = :id")
+    abstract suspend fun getSession(id: Long): SessionEntity?
 
     @Transaction
     @Query("SELECT * FROM session WHERE id = :id")
@@ -100,12 +132,21 @@ abstract class SessionDao {
     )
     abstract suspend fun markFired(id: Long, firedAtElapsed: Long, firedAtWall: Long): Int
 
+    @Query("UPDATE scheduled_intake SET status = :status, actedAt = :actedAt WHERE id = :id AND status != :status")
+    protected abstract suspend fun writeIntakeStatus(id: Long, status: IntakeStatus, actedAt: Long?): Int
+
     /**
      * Action « Pris » / « Sauté » (RAP-1 CA4), ou correction depuis l'historique (HIS-1 CA3). Idempotente :
      * répéter la même action ne change rien (ni le statut ni `actedAt`). Retourne le nombre de lignes modifiées.
+     * Le stock des produits de la prise suit le changement de statut, dans la même transaction ([syncStock]).
      */
-    @Query("UPDATE scheduled_intake SET status = :status, actedAt = :actedAt WHERE id = :id AND status != :status")
-    abstract suspend fun updateIntakeStatus(id: Long, status: IntakeStatus, actedAt: Long?): Int
+    @Transaction
+    open suspend fun updateIntakeStatus(id: Long, status: IntakeStatus, actedAt: Long?): Int {
+        val before = getIntake(id) ?: return 0
+        val changed = writeIntakeStatus(id, status, actedAt)
+        if (changed > 0) syncStock(before, status)
+        return changed
+    }
 
     /**
      * Fin de séance : les prises encore en attente (`PENDING`) ou notifiées sans réponse (`FIRED`) deviennent
@@ -116,15 +157,100 @@ abstract class SessionDao {
     )
     abstract suspend fun markMissed(sessionId: Long): Int
 
-    /** Réalisé de la séance (HIS-1 CA2) : somme des prises `TAKEN`, zéro s'il n'y en a aucune. */
     @Query(
         """
-        SELECT COALESCE(SUM(carbsG), 0.0) AS carbsG, COALESCE(SUM(waterMl), 0.0) AS waterMl,
-               COALESCE(SUM(sodiumMg), 0.0) AS sodiumMg
-        FROM scheduled_intake WHERE sessionId = :sessionId AND status = 'TAKEN'
+        UPDATE scheduled_intake SET status = :status, actedAt = :actedAt
+        WHERE id = :intakeId AND sessionId = :sessionId AND status != :status
+        AND sessionId IN (SELECT id FROM session WHERE status IN ('DONE', 'ABANDONED'))
         """
     )
-    abstract fun observeTakenTotals(sessionId: Long): Flow<IntakeTotals>
+    protected abstract suspend fun writeCorrection(
+        sessionId: Long,
+        intakeId: Long,
+        status: IntakeStatus,
+        actedAt: Long?
+    ): Int
+
+    /**
+     * Correction depuis la fiche d'historique (HIS-1 CA3, ticket 016) : n'agit que sur une prise de la séance
+     * [sessionId] **terminée ou interrompue** (jamais pendant la séance, dont les rappels sont en cours) et dont le
+     * statut change. Le stock suit, dans la même transaction (ticket 049). Retourne le nombre de lignes modifiées.
+     */
+    @Transaction
+    open suspend fun correctIntake(sessionId: Long, intakeId: Long, status: IntakeStatus, actedAt: Long?): Int {
+        val before = getIntake(intakeId) ?: return 0
+        val changed = writeCorrection(sessionId, intakeId, status, actedAt)
+        if (changed > 0) syncStock(before, status)
+        return changed
+    }
+
+    @Query(
+        """
+        UPDATE scheduled_intake SET status = 'TAKEN', actedAt = :actedAt
+        WHERE sessionId = :sessionId AND status != 'TAKEN'
+        AND sessionId IN (SELECT id FROM session WHERE status IN ('DONE', 'ABANDONED'))
+        """
+    )
+    protected abstract suspend fun writeAllTaken(sessionId: Long, actedAt: Long): Int
+
+    /**
+     * « Tout marquer pris » (ticket 016) : toutes les prises d'une séance terminée ou interrompue passent `TAKEN` ;
+     * chacune décompte son stock (ticket 049), dans la même transaction. Retourne le nombre de prises modifiées.
+     */
+    @Transaction
+    open suspend fun markAllTaken(sessionId: Long, actedAt: Long): Int {
+        val before = getIntakes(sessionId).filter { it.status != IntakeStatus.TAKEN }
+        val changed = writeAllTaken(sessionId, actedAt)
+        // La condition sur la séance vaut pour toutes ses prises : aucune, ou toutes celles lues ci-dessus.
+        if (changed > 0) before.forEach { syncStock(it, IntakeStatus.TAKEN) }
+        return changed
+    }
+
+    // --- Stock des produits (ticket 049) ---
+
+    /** Stock suivi d'un produit de l'utilisateur ; `null` si non suivi, générique ou absent. */
+    @Query("SELECT stock FROM product WHERE id = :productId AND isBuiltIn = 0 AND type != 'DRINK'")
+    protected abstract suspend fun stockOf(productId: Long): Double?
+
+    @Query("UPDATE product SET stock = :stock WHERE id = :productId AND stock IS NOT NULL")
+    protected abstract suspend fun writeStock(productId: Long, stock: Double)
+
+    @Query("UPDATE scheduled_intake SET portionsJson = :portionsJson WHERE id = :intakeId")
+    protected abstract suspend fun writePortions(intakeId: Long, portionsJson: String?)
+
+    /**
+     * Stock des produits d'une prise après le passage de son statut de `before.status` à [status] (ticket 049, CA4),
+     * à appeler dans la transaction qui change le statut :
+     * - vers `TAKEN` : chaque produit au stock suivi perd sa part, sans descendre sous 0 ; la quantité réellement
+     *   retirée est notée dans la prise (`IntakePortion.deducted`) ;
+     * - depuis `TAKEN` (Pas pris, Sauté, Annuler) : chaque produit récupère exactement ce qui lui avait été retiré.
+     *
+     * Idempotent : une part déjà décomptée ne l'est pas deux fois, une part non décomptée n'est jamais rendue. Un
+     * produit sans stock suivi n'est pas décompté. Une prise sans parts (ajout manuel, enregistrée avant la v8) ne
+     * touche à rien.
+     */
+    private suspend fun syncStock(before: ScheduledIntakeEntity, status: IntakeStatus) {
+        val wasTaken = before.status == IntakeStatus.TAKEN
+        val isTaken = status == IntakeStatus.TAKEN
+        if (wasTaken == isTaken) return
+        val portions = Stock.decode(before.portionsJson)
+        if (portions.isEmpty()) return
+        val updated = portions.map { portion ->
+            if (isTaken) {
+                if (portion.deducted != null) return@map portion
+                val stock = stockOf(portion.productId) ?: return@map portion
+                val deducted = Stock.deductible(stock, portion.quantity)
+                writeStock(portion.productId, Stock.normalize(stock - deducted))
+                portion.copy(deducted = deducted)
+            } else {
+                val deducted = portion.deducted ?: return@map portion
+                // Stock effacé à la main entre-temps (plus suivi) : rien à rendre.
+                stockOf(portion.productId)?.let { writeStock(portion.productId, Stock.normalize(it + deducted)) }
+                portion.copy(deducted = null)
+            }
+        }
+        if (updated != portions) writePortions(before.id, Stock.encode(updated))
+    }
 
     /**
      * Remplace atomiquement la **partie à venir** du plan d'une séance, y compris en cours de séance (RAV-4 CA3) :
@@ -152,6 +278,156 @@ abstract class SessionDao {
         )
     }
 
+    /**
+     * Horaires des prises enregistrés avec leur intervalle (ticket 014, BUG-027) et le rythme de la piste
+     * hydratation (ticket 028), atomiquement. Seulement pour une séance `DRAFT`/`PLANNED` (BUG-052 : une séance
+     * démarrée entre-temps garde ses prises, sur lesquelles ses rappels sont programmés) ; `false` sinon.
+     */
+    @Transaction
+    open suspend fun replaceSchedule(
+        sessionId: Long,
+        items: List<SessionItemEntity>,
+        intakes: List<Pair<Int?, ScheduledIntakeEntity>>,
+        intervalMinutes: Int?,
+        hydrationRhythmMinutes: Int? = null
+    ): Boolean {
+        val status = getSession(sessionId)?.status ?: return false
+        if (status !in EDITABLE_SESSION_STATUSES) return false
+        replacePlan(sessionId, items, intakes)
+        updateIntakeInterval(sessionId, intervalMinutes)
+        updateHydrationRhythm(sessionId, hydrationRhythmMinutes)
+        return true
+    }
+
+    /**
+     * Remplace l'instantané du calcul d'une séance `DRAFT`/`PLANNED` (ticket 023), **sur la même ligne** :
+     * paramètres de la séance, entrée moteur, paramètres, détail, cibles et version du moteur viennent de
+     * [snapshot] ; identifiant, statut, dates de déroulement, pauses et intervalle des horaires sont conservés.
+     * Le plan (éléments) est toujours conservé ; [resetSchedule] supprime les prises `PENDING` (horaires à
+     * recalculer, les besoins ayant changé). Séance en cours ou terminée : rien n'est modifié (CA4).
+     */
+    @Transaction
+    open suspend fun updateCalculation(
+        sessionId: Long,
+        snapshot: SessionEntity,
+        resetSchedule: Boolean
+    ): SessionUpdateResult {
+        val existing = getSession(sessionId) ?: return SessionUpdateResult.NOT_FOUND
+        if (existing.status !in EDITABLE_SESSION_STATUSES) return SessionUpdateResult.NOT_EDITABLE
+        updateSession(
+            snapshot.copy(
+                id = existing.id,
+                status = existing.status,
+                startedAt = existing.startedAt,
+                pausedAt = existing.pausedAt,
+                endedAt = existing.endedAt,
+                pausedTotalMs = existing.pausedTotalMs,
+                intakeIntervalMin = existing.intakeIntervalMin,
+                hydrationRhythmMin = existing.hydrationRhythmMin,
+                sipRemindersEnabled = existing.sipRemindersEnabled
+            )
+        )
+        if (resetSchedule) deletePendingIntakesOf(sessionId)
+        return SessionUpdateResult.UPDATED
+    }
+
+    /** Supprime une séance seulement si elle est encore prévue (`DRAFT`/`PLANNED`) ; `true` si supprimée. */
+    @Transaction
+    open suspend fun deleteIfEditable(sessionId: Long): Boolean {
+        val existing = getSession(sessionId) ?: return false
+        if (existing.status !in EDITABLE_SESSION_STATUSES) return false
+        deleteSession(sessionId)
+        return true
+    }
+
+    /**
+     * Séance faite sans le mode « Séance en cours », enregistrée a posteriori (HIS-1 CA1, ticket 016) : une séance
+     * encore prévue (`DRAFT`/`PLANNED`) passe `DONE`, déroulée comme prévu (départ prévu, durée prévue, sans pause) ;
+     * ses prises deviennent `MISSED` (« non confirmées »), à marquer « Pris » ensuite. `false` sinon (rien n'est fait).
+     *
+     * Comme au démarrage (ticket 015, I1), les réglages effectifs sont figés sur la séance : intervalle des prises et
+     * rythme de la piste hydratation de la séance s'ils existent (rythme seulement s'il fait partie des choix),
+     * sinon [intervalMin] / [hydrationRhythmMin] du profil ; option « gorgées » de la séance, sinon [sipReminders].
+     */
+    @Transaction
+    open suspend fun recordAsDone(
+        sessionId: Long,
+        intervalMin: Int,
+        hydrationRhythmMin: Int,
+        sipReminders: Boolean
+    ): Boolean {
+        val existing = getSession(sessionId) ?: return false
+        if (existing.status !in EDITABLE_SESSION_STATUSES) return false
+        updateSession(
+            existing.copy(
+                status = SessionStatus.DONE,
+                startedAt = existing.plannedStartAt,
+                pausedAt = null,
+                endedAt = existing.plannedStartAt + existing.durationMin * MS_PER_MINUTE,
+                pausedTotalMs = 0,
+                intakeIntervalMin = existing.intakeIntervalMin ?: intervalMin,
+                hydrationRhythmMin = existing.hydrationRhythmMin
+                    ?.takeIf { it in UserProfile.HYDRATION_RHYTHM_CHOICES_MIN }
+                    ?: hydrationRhythmMin,
+                sipRemindersEnabled = existing.sipRemindersEnabled ?: sipReminders
+            )
+        )
+        markMissed(sessionId)
+        return true
+    }
+
+    /**
+     * Suppression depuis l'historique (HIS-1 CA3, BUG-039) : refusée pour une séance en cours ou en pause, dont les
+     * rappels et le service tournent. `true` si la séance a été supprimée.
+     */
+    @Transaction
+    open suspend fun deleteIfNotActive(sessionId: Long): Boolean {
+        val existing = getSession(sessionId) ?: return false
+        if (existing.status == SessionStatus.RUNNING || existing.status == SessionStatus.PAUSED) return false
+        deleteSession(sessionId)
+        return true
+    }
+
+    /** Toutes les prises de la séance remises « en attente », sans trace de rappel ni d'action (BUG-155). */
+    @Query(
+        """
+        UPDATE scheduled_intake SET status = 'PENDING', firedAtElapsed = NULL, firedAtWall = NULL, actedAt = NULL
+        WHERE sessionId = :sessionId
+        """
+    )
+    protected abstract suspend fun writeAllPending(sessionId: Long): Int
+
+    /**
+     * Annulation d'une séance démarrée par erreur (BUG-155, décision du porteur du 02/12/2026), atomiquement : une
+     * séance `RUNNING` / `PAUSED` redevient `PLANNED` (même id), comme avant le démarrage :
+     * - dates de démarrage, de pause et de fin effacées, cumul des pauses à zéro, option « gorgées » remise à `null`
+     *   (« séance non démarrée ») ; intervalle et rythme d'hydratation, figés au démarrage, sont conservés ;
+     * - toutes ses prises redeviennent `PENDING` (notification, « Pris », « Sauté », « Manquée » effacés) ; le stock
+     *   retiré par une prise « Pris » est rendu ([syncStock], ticket 049) ;
+     * - le plan (éléments) et les horaires des prises ne changent pas ; aucune entrée d'historique n'est créée.
+     *
+     * `false` si la séance n'existe pas ou n'est ni en cours ni en pause (rien n'est modifié).
+     */
+    @Transaction
+    open suspend fun cancelStart(sessionId: Long): Boolean {
+        val existing = getSession(sessionId) ?: return false
+        if (existing.status != SessionStatus.RUNNING && existing.status != SessionStatus.PAUSED) return false
+        updateSession(
+            existing.copy(
+                status = SessionStatus.PLANNED,
+                startedAt = null,
+                pausedAt = null,
+                endedAt = null,
+                pausedTotalMs = 0,
+                sipRemindersEnabled = null
+            )
+        )
+        val taken = getIntakes(sessionId).filter { it.status == IntakeStatus.TAKEN }
+        writeAllPending(sessionId)
+        taken.forEach { syncStock(it, IntakeStatus.PENDING) }
+        return true
+    }
+
     /** Crée une séance avec ses éléments et son échéancier, atomiquement ; retourne son identifiant. */
     @Transaction
     open suspend fun insertSessionWithPlan(
@@ -164,6 +440,36 @@ abstract class SessionDao {
         return id
     }
 
+    // --- Segments d'une séance multisport (ticket 085-b, ADR 014 § 1) ---
+
+    @Insert
+    protected abstract suspend fun insertSegments(segments: List<SessionSegmentEntity>): List<Long>
+
+    /** Segments de la séance dans l'ordre de `position` ; liste vide pour une séance simple. */
+    @Query("SELECT * FROM session_segment WHERE sessionId = :sessionId ORDER BY position")
+    abstract suspend fun getSegments(sessionId: Long): List<SessionSegmentEntity>
+
+    /** Comme [getSegments], observé. */
+    @Query("SELECT * FROM session_segment WHERE sessionId = :sessionId ORDER BY position")
+    abstract fun observeSegments(sessionId: Long): Flow<List<SessionSegmentEntity>>
+
+    /**
+     * Crée une séance multisport avec ses segments, ses éléments et son échéancier, **dans une même transaction** ;
+     * retourne son identifiant. Les `id`/`sessionId` des [segments] sont ignorés. Une contrainte violée (deux segments
+     * à la même position…) annule tout : ni séance, ni segment, ni plan.
+     */
+    @Transaction
+    open suspend fun insertMultisportSessionWithPlan(
+        session: SessionEntity,
+        segments: List<SessionSegmentEntity>,
+        items: List<SessionItemEntity>,
+        intakes: List<Pair<Int?, ScheduledIntakeEntity>>
+    ): Long {
+        val id = insertSessionWithPlan(session, items, intakes)
+        insertSegments(segments.map { it.copy(id = 0, sessionId = id) })
+        return id
+    }
+
     // --- Ressenti ---
 
     @Upsert
@@ -171,4 +477,8 @@ abstract class SessionDao {
 
     @Query("DELETE FROM feedback WHERE sessionId = :sessionId")
     abstract suspend fun deleteFeedback(sessionId: Long)
+
+    private companion object {
+        const val MS_PER_MINUTE = 60_000L
+    }
 }

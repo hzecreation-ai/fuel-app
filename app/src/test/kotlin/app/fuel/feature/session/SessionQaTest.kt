@@ -2,16 +2,28 @@ package app.fuel.feature.session
 
 import app.fuel.data.model.IntensityMode
 import app.fuel.data.model.PersistenceJson
-import app.fuel.data.model.Sport
-import app.fuel.data.model.SweatProfile
 import app.fuel.data.model.UserProfile
 import app.fuel.data.model.WeatherSource
+import app.fuel.domain.CalcDetailsSnapshot
+import app.fuel.domain.FieldIssue
+import app.fuel.domain.SessionCalculation
+import app.fuel.domain.SessionCalculator
+import app.fuel.domain.SessionField
+import app.fuel.domain.SessionForm
+import app.fuel.domain.SessionOutcome
+import app.fuel.domain.SessionRequest
+import app.fuel.domain.toInput
+import app.fuel.domain.toSessionEntity
 import app.fuel.engine.AssumptionCode
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.InputError
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.Sport
 import app.fuel.engine.StepId
+import app.fuel.engine.SweatProfile
 import app.fuel.engine.WarningCode
+import app.fuel.engine.session.CarbMethod
+import app.fuel.engine.session.SessionEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -109,7 +121,7 @@ class SessionQaTest {
         assertEquals(IntensityMode.LEVEL, form.intensityMode)
         val request = form.copy(durationHoursText = "1").toRequest(profile)!!
         assertNull(request.ftpWatts)
-        assertFalse(request.usesPower)
+        assertEquals(CarbMethod.PERCEIVED, SessionEngine().carbMethod(request.toInput()))
         assertNull(success(request).carbs.step(StepId.NORMALIZED_POWER))
     }
 
@@ -154,7 +166,7 @@ class SessionQaTest {
                             val outcome = calculator.calculate(request)
                             if (outcome !is SessionOutcome.Success) continue
                             val c = outcome.calculation
-                            val cap = if (request.usesPower) 120.0 else 90.0
+                            val cap = if (c.carbMethod == CarbMethod.POWER) 120.0 else 90.0
                             val values = listOf(
                                 c.carbs.values.targetGramsPerHour,
                                 c.carbs.values.totalGrams,
@@ -302,7 +314,7 @@ class SessionQaTest {
         assertEquals("35", SessionFormat.number(35.06))
         assertEquals("50", SessionFormat.number(49.67))
         assertEquals("0,7", SessionFormat.number(0.70, 2))
-        assertEquals("1 234,5", SessionFormat.number(1234.5, 1))
+        assertEquals("1 234,5", SessionFormat.number(1234.5, 1))
     }
 
     @Test

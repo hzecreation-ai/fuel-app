@@ -9,8 +9,10 @@ Inspiré de **Git Flow** (branches `main` / `develop` / `feature` / `release` / 
 | `develop` | **Intégration de la prochaine version** : toujours compilable et verte | merge des PR `feature/*` validées par le tech lead |
 | `feature/NNN-titre` | Un ticket = une branche, créée depuis `develop` | le développeur du ticket |
 | `fix/BUG-NNN-titre` | Correction d'un bug trouvé sur `develop` | développeur |
+| `ci/titre` | Infra CI / build (workflow, réglages Gradle), créée depuis `develop` ; même cycle de PR qu'une feature | devops |
 | `release/X.Y.Z` | Stabilisation d'une version (numéro, notes de version, derniers correctifs) | tech lead / devops |
 | `hotfix/X.Y.Z` | Correctif urgent sur la production, depuis `main` | développeur, puis merge dans `main` **et** `develop` |
+| `archive/design-avant-024` | **Archive figée** de l'appli avant la refonte visuelle du 024 (develop au 01/12/2026, commit `1ec784c`), à la demande du porteur. Jamais fusionnée ; pour retrouver l'ancien design : `git checkout archive/design-avant-024`. | personne |
 
 ## Cycle d'un ticket
 1. **Début** : `git switch develop && git switch -c feature/NNN-titre` ; ticket → « en cours ».

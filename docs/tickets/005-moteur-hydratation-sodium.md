@@ -16,7 +16,7 @@ HYD-1 (CA1 à CA3).
 - [x] HYD-1 CA2 : garde-fous 300–1 200 mL/h et 200–1 500 mg/h jamais dépassés (tests de propriétés sur une grille d'entrées) ; l'eau conseillée ne dépasse jamais la perte sudorale estimée (prévention de l'hyponatrémie). — avec une réserve : le plancher de 300 mL/h cède devant la limite « ≤ 80 % de la perte » (hypothèse 3)
 - [x] HYD-1 CA3 : `assumptions` contient température, humidité, profil (et poids s'il est utilisé). — codes dans `assumptions`, valeurs dans `conditions`
 - [x] Sans météo : valeurs par défaut documentées (ex. 20 °C, 50 %) signalées comme hypothèses.
-- [~] Sources des taux de sudation et des concentrations sodées citées ; valeurs validées par le porteur (D1). — sources citées ; **validation porteur (D1) en attente**
+- [x] Sources des taux de sudation et des concentrations sodées citées ; valeurs validées par le porteur (D1). — sources citées ; validation porteur (D1) le 28/11/2026
 
 ## Réalisation (developpeur, 25/11/2026)
 

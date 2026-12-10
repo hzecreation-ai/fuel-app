@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ticket 064 : accueil J (2/2), bande de la semaine, liste « Cette semaine », modèles. Tutoiement. -->
+<resources>
+    <!-- Pastille d'une séance de l'appli dont le ravito reste à composer (ambre). -->
+    <string name="home_week_to_compose">À composer</string>
+    <!-- Séance Intervals.icu récupérée, pas encore enregistrée dans l'appli (pastille neutre, retour du porteur). -->
+    <string name="upcoming_badge_not_planned">Pas encore planifiée</string>
+    <!-- Lecture d'une ligne de séance de l'appli (précédée de son nom s'il y en a un) : %1$s = résumé, %2$s = origine,
+         %3$s = étape à faire (« À composer »). -->
+    <string name="home_week_app_row">%1$s. %2$s. %3$s.</string>
+    <string name="home_week_app_row_ready">%1$s. %2$s. Prête.</string>
+    <!-- Séance sans date (cas théorique) : à la place du jour dans la ligne. -->
+    <string name="home_week_no_day">–</string>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Ticket 072 et BUG-112 : séance terminée et ressenti (direction J). Tutoiement. Les autres textes du ressenti
+    restent dans strings_history.xml (libellés cherchés par les tests).
+-->
+<resources>
+    <!-- BUG-112 : retour, « Plus tard » ou « Annuler » avec une saisie non enregistrée. -->
+    <string name="feedback_unsaved_title">Quitter sans enregistrer le ressenti ?</string>
+    <string name="feedback_unsaved_text">Ce que tu as noté sera perdu.</string>
+    <string name="feedback_unsaved_leave">Quitter</string>
+    <string name="feedback_unsaved_stay">Annuler</string>
+    <!-- Ticket 106 : supprimer un ressenti enregistré (modification depuis la fiche seulement). -->
+    <string name="feedback_delete">Supprimer le ressenti</string>
+    <string name="feedback_delete_title">Supprimer ce ressenti ?</string>
+    <string name="feedback_delete_confirm">Supprimer</string>
+    <string name="feedback_delete_cancel">Annuler</string>
+</resources>
