@@ -36,6 +36,8 @@ Mettre le site en ligne est une action visible de l'extérieur : elle demande l'
 2. *Framework preset* : `None` ; *Build command* : vide ; *Build output directory* : `site`.
 3. Chaque envoi sur la branche choisie redéploie le site.
 
+C'est l'option 2 qui est en place (branche `develop`) : réglages, build watch paths `site/*` et contrôle automatique de la publication dans `docs/deploiement.md`, section « Site Kerozen » (ticket 122).
+
 **Après le premier dépôt**
 - Ne pas activer *Web Analytics* ni aucune option de mesure d'audience : le site promet « ni cookie, ni traceur, ni mesure d'audience ».
 - Domaine personnel facultatif : *Custom domains* dans le projet.
