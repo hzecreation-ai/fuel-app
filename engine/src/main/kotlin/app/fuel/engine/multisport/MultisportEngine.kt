@@ -357,8 +357,9 @@ class MultisportEngine(val parameters: EngineParameters = EngineParameters.DEFAU
 
     /**
      * Perte de poids attendue cumulée (ticket 123) sur les segments rendus (vélo et course avec leur part de la marge,
-     * ticket 124 ; les règles des glucides du triathlon ne touchent ni l'eau ni la sueur) : segment sportif = (sueur − eau prévue) × durée du segment (natation : eau à 0) ; transition
-     * = sueur du segment suivant × durée de la transition (aucune boisson). Seuil : celui de la séance simple
+     * ticket 124 ; les règles des glucides du triathlon ne touchent ni l'eau ni la sueur) : segment sportif = (sueur −
+     * eau prévue) × durée du segment (natation : eau à 0) ; transition = sueur du segment suivant × durée de la
+     * transition (aucune boisson). Seuil : celui de la séance simple
      * (`hydration.allowedBodyMassLossFraction`), même comparaison stricte à [EPSILON] près.
      */
     private fun expectedLoss(

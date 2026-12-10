@@ -118,7 +118,7 @@ class CyclingWithoutFtpLevelTest {
             weatherSource = WeatherSource.NONE
         )
         assertEquals(ENGINE_VERSION, saved.engineVersion)
-        assertEquals(12, ENGINE_VERSION) // tickets 119, 085-c, 123 et 124 : version du moteur seule (cible vélo inchangée)
+        assertEquals(12, ENGINE_VERSION) // tickets 119, 085-c, 123, 124 : version seule (cible vélo inchangée)
         assertEquals(IntensityLevel.EASY, saved.intensityLevel)
         assertEquals(15.0, saved.targetCarbsGph, 0.0)
 
