@@ -5028,3 +5028,10 @@ Passe unique revue de code + QA sur `git diff develop...HEAD` (`74c5f1b`, `66fc9
 | Q-085d2-06 | Contenant lu dans le catalogue des sports (`ContainerUi.name`) | `SportUiTest` | OK |
 | Q-085d2-07 | Moteur, corpus et `:data` inchangés | `git diff -- engine/ data/` vide | OK |
 | Q-085d2-08 | Suite complète + release | Gradle (JDK 21) | **verte** : app 2 667 (201 ignorés), data 222 (1 ignoré), engine 711, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` |
+
+### 140.2 Revue + QA (10/12/2026, qa)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-085d2-09 | Contre-épreuves : `segmentPosition` retiré à l'enregistrement (2 échecs), stock non réservé (1 échec), segment affiché non restauré après mort du processus (1 échec) ; annulées | `TriathlonFuelingViewModelTest` | OK (rouges puis annulées) |
+| Q-085d2-10 | Suite complète JDK 21 `--rerun-tasks` + release | Gradle | **verte** : app 2 667 (201 ignorés), data 222 (1), engine 711, network 153, 0 échec ; `assembleRelease` + `checkReleaseApiKeyEntryAbsent` OK |
+| Q-085d2-11 | Textes du vélo sans glucides (`fueling_tri_bike_nothing*`) | relecture PO | **À faire** (non atteints avec les paramètres livrés) |

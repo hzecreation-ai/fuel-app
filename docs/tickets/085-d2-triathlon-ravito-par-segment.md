@@ -1,6 +1,6 @@
 # Ticket 085-d2 — Triathlon : ravito par segment
 
-- **Statut** : En revue (10/12/2026) — réalisation du développeur, triathlon toujours invisible (085-d4)
+- **Statut** : Revue + QA verte (10/12/2026), prêt pour la PR ; triathlon toujours invisible (085-d4)
 - **Taille** : M
 - **Dépendances** : 085-d1
 - **Parent** : 085-d (découpage de l'architecte, `docs/revues/2026-12-10-085d-architecte.md` § 5 et § 8)
@@ -48,3 +48,40 @@ Composer le ravito d'un triathlon dans un seul écran « Composer le ravito » �
 3. **« Avec des prises »** interprété comme « des glucides à prendre » (`targetCarbsTotalG > 0`) : un triathlon ≤ 1 h 15 (eau seule) n'offre pas « Composer le ravito » ; son eau est chiffrée sur les cartes du résultat.
 4. **Stock réservé dans les deux sens** : le vélo déduit aussi ce qui est prévu pour la course (le CA ne parle que de la course) ; sans effet si l'on compose le vélo d'abord.
 5. **Accueil d'un triathlon avec plan** : « Voir les conseils » + « Modifier » (pas d'étape Horaires avant le 085-d3) ; le plan se rouvre depuis le résultat.
+
+### Décisions du chef de projet sur les points à trancher (10/12/2026)
+1. Pastille « Pas de glucides » pour un segment sans glucides avec de l'eau : **validé** (cohérent avec le point 1 du PO).
+2. Textes du vélo (`fueling_tri_bike_nothing`, `fueling_tri_bike_nothing_at_all`) écrits par le développeur : **gardés**, **à relire par le PO plus tard** (non atteints avec les paramètres livrés).
+3. « Avec des prises » = des glucides à prendre : **validé**.
+4. Stock réservé dans les deux sens : **validé**.
+5. Accueil d'un triathlon avec plan (« Voir les conseils » + « Modifier ») : **validé**.
+
+## Revue + QA (10/12/2026)
+
+**Verdict : vert, aucun bug bloquant, aucun ticket BUG ouvert.** Commit relu : `e76a248` (branche `feature/085-d2-triathlon-ravito`, partie de `develop` `481ece7`).
+
+### Revue de code
+- **Un seul `replacePlan`** : `savePlan()` construit les éléments des deux segments, chacun avec `segmentPosition = leg.position` (vélo 2, course 4), un seul appel ; la séance simple garde son chemin d'origine (`selectedLeg == null`).
+- **Restauration après mort du processus** : clé du segment affiché (`fueling_leg`) et une clé de plan par segment (`fueling_lines_BIKE` / `_RUN`) ; la clé de la séance simple (`fueling_lines`) est inchangée.
+- **Stock déduit** : `FuelingPlanOps.stockLimits(products, reserved)`, jamais sous 0, réservé dans les deux sens.
+- **Cibles enregistrées vs recalculées** : `SegmentTargets.of` reprend la règle de `SessionTargets.of` (tolérances de `SavedSessionIntakes`, `SAVED` si paramètres illisibles, `SAVED_CARBS_ONLY` sur la durée de `session_segment` si le moteur refuse) ; un plafond nul n'est pas transmis ; `SessionTargets.of` (séance simple, `require`) non modifiée.
+- **Séance simple inchangée** : `loadSingle` = l'ancien chargement ; `excessDetails` sans préfixe de segment pour une séance simple ; suite existante verte.
+- **Triathlon invisible** : aucune tuile ni entrée nouvelle ; « Composer le ravito » n'apparaît que depuis un résultat ou un accueil de triathlon déjà enregistré.
+- **Textes du PO mot pour mot** : `fueling_tri_run_nothing` = « Pas de glucides pour la course. Eau : environ %1$s mL, selon ta soif. » ; « Rien à emporter pour la course : bois selon ta soif. » seulement si eau et sodium valent 0 ; pastilles « Dans la cible », « À composer », « Pas de glucides », « Rien à prendre ».
+- Moteur, corpus et `:data` non modifiés.
+- Remarques mineures, non bloquantes : `selectedSegment` refait `synced()` à chaque lecture (coût négligeable) ; un segment devenu « sans glucides » garde ses produits enregistrés et permet de les retirer (comportement voulu, commenté).
+
+### Critères d'acceptation
+Les 12 CA et les 2 CA de textes du PO sont vérifiés dans le code et couverts par les tests (`SegmentTargetsTest`, `TriathlonPlanOpsTest`, `TriathlonFuelingViewModelTest`, `TriathlonFuelingScreenTest`, `TriathlonResultModelTest`, `TriathlonScreensTest`, `MultisportElsewhereTest`, `SportUiTest`). CA « Rien à prendre » pour la course d'un S : remplacé par « Pas de glucides » (décision 1 ci-dessus).
+
+### Contre-épreuves (rouges puis annulées, `git checkout` du fichier)
+1. `segmentPosition` retiré dans `savePlan()` → 2 échecs (`save writes both segments…`, `save with only the bike composed`).
+2. Stock non réservé (`stockLimits(favorites)`) → 1 échec (`propose touches only the displayed segment…`).
+3. Segment affiché non restauré → 1 échec (`the displayed segment and both plans survive process death`).
+
+### Suite complète (JDK 21, `--rerun-tasks`)
+`spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug` : **BUILD SUCCESSFUL** — app 2 667 (201 ignorés), data 222 (1), engine 711, network 153, 0 échec. `:app:assembleRelease :app:checkReleaseApiKeyEntryAbsent` (`INTERVALS_CLIENT_ID=fake-xxx`) : **BUILD SUCCESSFUL**.
+
+### Non vérifié
+- Rien sur appareil (fonction invisible avant le 085-d4).
+- Textes du vélo sans glucides : non atteints avec les paramètres livrés, relecture PO à faire.
