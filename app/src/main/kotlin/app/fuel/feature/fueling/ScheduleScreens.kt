@@ -101,7 +101,9 @@ data class ScheduleActions(
     val onCompanionCard: (() -> Unit)? = null,
     val onMessageShown: () -> Unit = {},
     /** BUG-138 : croix « Fermer » (retour à la racine de l'onglet d'origine) ; `null` : pas de croix. */
-    val onClose: (() -> Unit)? = null
+    val onClose: (() -> Unit)? = null,
+    /** Ticket 085-d3 : actions des sections d'un triathlon (par segment). */
+    val triathlon: TriathlonScheduleActions = TriathlonScheduleActions()
 )
 
 /**
@@ -161,7 +163,16 @@ fun ScheduleRoute(
             // Ticket 084-g : seulement pour un sport sans rappel pendant l'effort (lu dans le catalogue des sports).
             onCompanionCard = onCompanionCard.takeIf { state.session?.sport?.remindersDuringEffort == false },
             onMessageShown = viewModel::onMessageShown,
-            onClose = onClose
+            onClose = onClose,
+            triathlon = TriathlonScheduleActions(
+                onIntervalText = viewModel::setLegIntervalText,
+                onRegenerate = viewModel::generateLeg,
+                onRhythm = viewModel::setLegRhythm,
+                onMove = viewModel::moveLeg,
+                onRemove = { leg, index -> viewModel.removeLeg(leg, index) },
+                onAdd = viewModel::addLeg,
+                onClearEditErrors = viewModel::clearLegEditErrors
+            )
         )
     )
 }
@@ -174,6 +185,16 @@ fun ScheduleRoute(
  */
 @Composable
 fun ScheduleContent(state: ScheduleUiState, actions: ScheduleActions) {
+    // Ticket 085-d3 : un triathlon a ses sections par segment ; le parcours d'une séance simple est inchangé.
+    if (state.triathlon != null) {
+        TriathlonScheduleContent(state, actions)
+    } else {
+        SingleScheduleContent(state, actions)
+    }
+}
+
+@Composable
+private fun SingleScheduleContent(state: ScheduleUiState, actions: ScheduleActions) {
     val resources = LocalResources.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -868,7 +889,7 @@ private fun BottomAction(state: ScheduleUiState, actions: ScheduleActions) {
  * ([danger]). « Quitter sans enregistrer ? » : deux boutons de même poids (BUG-112).
  */
 @Composable
-private fun ConfirmDialog(
+internal fun ConfirmDialog(
     title: String,
     text: String,
     confirm: String,
@@ -894,7 +915,7 @@ private fun ConfirmDialog(
 
 /** « Valider » et « Annuler » des boîtes de saisie (déplacer, ajouter une prise). */
 @Composable
-private fun ConfirmButtons(onClose: () -> Unit, onConfirm: () -> Unit) {
+internal fun ConfirmButtons(onClose: () -> Unit, onConfirm: () -> Unit) {
     DialogButtons(
         confirmText = stringResource(R.string.schedule_confirm),
         onConfirm = onConfirm,

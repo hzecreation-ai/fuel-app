@@ -71,7 +71,8 @@ data class PlannedSession(
     /**
      * Ticket 085-d1 : séance qui se consulte et se modifie seulement (un triathlon, jusqu'aux 085-d3 et 085-e) : ni
      * « Horaires », ni « Démarrer » ; l'appui ouvre son résultat. Ticket 085-d2 : un triathlon avec des glucides à
-     * prendre propose d'abord « Composer le ravito » ; une fois son plan enregistré, il se consulte (horaires : 085-d3).
+     * prendre propose d'abord « Composer le ravito » ; ticket 085-d3 : puis ses « Horaires », comme une séance simple (sans
+     * « Démarrer » avant le 085-e).
      */
     val consultOnly: Boolean
         get() = !SessionCapabilities.canComposeFueling(session) ||
