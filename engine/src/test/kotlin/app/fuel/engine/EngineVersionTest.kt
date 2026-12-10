@@ -14,10 +14,11 @@ class EngineVersionTest {
 
     /**
      * Ticket 084-c (CA6) : règles de la natation, version 8 ; ticket 119 (CA10) : plafond par prise en natation, version 9 ;
-     * ticket 085-c : triathlon, version 10. Changer de version exige un nouveau corpus figé.
+     * ticket 085-c : triathlon, version 10 ; ticket 123 : perte de poids cumulée du triathlon, version 11. Changer de
+     * version exige un nouveau corpus figé.
      */
     @Test
-    fun `engine version is 10, the triathlon`() {
-        assertEquals(10, ENGINE_VERSION)
+    fun `engine version is 11, the cumulative triathlon loss`() {
+        assertEquals(11, ENGINE_VERSION)
     }
 }

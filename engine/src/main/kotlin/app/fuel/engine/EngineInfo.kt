@@ -78,5 +78,12 @@ package app.fuel.engine
  *   plus tard 15 min avant, `CarbSnackAdvice.latestMinutesBefore`) ; réglages d'échéancier par segment (vélo 15 / 0
  *   min). Nouveau bloc sérialisé `multisport` ([MultisportParameters], valeurs [P] / [F] du PO, défaut au constructeur).
  *   Séances simples **inchangées** (corpus v9 rejoué avec `parameters-v9.json`, seule exception `engineVersion`).
+ * - 11 : perte de poids attendue cumulée du triathlon (ticket 123 ; décision du porteur du 10/12/2026, revue du PO du
+ *   085-d1, point 4) — `MultisportResult.expectedBodyMassLoss` : somme des pertes attendues de la natation (sans
+ *   boisson), de T1 et T2 (sans boisson, sueur du segment suivant) et du vélo et de la course (sueur − eau prévue),
+ *   rapportée au poids ; `EXPECTED_LOSS_ABOVE_TARGET` émis une fois pour le triathlon (`hydrationWarnings`) au-delà du
+ *   seuil commun (`hydration.allowedBodyMassLossFraction`, 2 %), retiré des segments vélo et course. Formule seulement :
+ *   **aucun paramètre** ni valeur par défaut ne change. Séances simples **inchangées** (`cases.jsonl` v11 = v10 à
+ *   `engineVersion` près).
  */
-const val ENGINE_VERSION: Int = 10
+const val ENGINE_VERSION: Int = 11

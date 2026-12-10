@@ -33,6 +33,8 @@ import app.fuel.engine.session.SessionResult
  * 6. avant / après une seule fois, ceux de la natation lus sur la durée totale (collation au plus tard 15 min avant le
  *    départ) ; récupération CAL-3 une fois ;
  * 7. réglages d'échéancier par segment : `scheduleFor(sport)`, vélo avec ses fenêtres du triathlon (15 / 0 min).
+ * 8. perte de poids attendue **cumulée** (ticket 123, moteur v11) : natation, T1, vélo, T2, course ; `EXPECTED_LOSS_ABOVE_TARGET`
+ *    émis une fois pour le triathlon (`MultisportResult.hydrationWarnings`), jamais par segment.
  *
  * Les tables qui dépendent de la durée sont lues sur la durée du segment (valeur 10 du PO), sauf le seuil du format
  * court et le plafond total (durée totale).
@@ -106,11 +108,13 @@ class MultisportEngine(val parameters: EngineParameters = EngineParameters.DEFAU
         val bikeSegment = MultisportSegmentResult(
             MultisportLeg.BIKE,
             // Besoin du vélo avant tout plafond : le sien et tout le déficit de la natation réparti sur le vélo.
-            withCarbs(
-                bike,
-                split.bikeRate,
-                bikePlan.softCap,
-                bike.carbs.values.rawTargetGramsPerHour + deficit / bikePlan.hours
+            withoutLossWarning(
+                withCarbs(
+                    bike,
+                    split.bikeRate,
+                    bikePlan.softCap,
+                    bike.carbs.values.rawTargetGramsPerHour + deficit / bikePlan.hours
+                )
             ),
             bikeSchedule(),
             bike.carbs.values.targetGramsPerHour,
@@ -118,13 +122,14 @@ class MultisportEngine(val parameters: EngineParameters = EngineParameters.DEFAU
         )
         val runSegment = MultisportSegmentResult(
             MultisportLeg.RUN,
-            withCarbs(run, split.runRate, runPlan.softCap, run.carbs.values.rawTargetGramsPerHour),
+            withoutLossWarning(withCarbs(run, split.runRate, runPlan.softCap, run.carbs.values.rawTargetGramsPerHour)),
             parameters.scheduleFor(Sport.RUNNING),
             run.carbs.values.targetGramsPerHour,
             runAdjustments
         )
         val results = listOf(swimSegment, bikeSegment, runSegment).map { it.result }
         val dropped = deficit - split.added
+        val loss = expectedLoss(swim, input.t1Minutes, bike, input.t2Minutes, run)
         return MultisportResult(
             swim = swimSegment,
             t1Minutes = input.t1Minutes,
@@ -146,6 +151,8 @@ class MultisportEngine(val parameters: EngineParameters = EngineParameters.DEFAU
             warnings = listOfNotNull(
                 MultisportWarning.CATCH_UP_SURPLUS_DROPPED.takeIf { dropped > rules.catchUpSurplusWarningGrams }
             ),
+            expectedBodyMassLoss = loss,
+            hydrationWarnings = listOfNotNull(WarningCode.EXPECTED_LOSS_ABOVE_TARGET.takeIf { loss.aboveTarget }),
             engineVersion = ENGINE_VERSION,
             parameters = parameters
         )
@@ -287,6 +294,58 @@ class MultisportEngine(val parameters: EngineParameters = EngineParameters.DEFAU
         advice = SessionAdvice.NONE,
         hydration = swim.hydration.copy(steps = emptyList(), warnings = emptyList(), assumptions = emptyList())
     )
+
+    /**
+     * Vélo ou course du triathlon (ticket 123) : sans `EXPECTED_LOSS_ABOVE_TARGET`, jugé sur le triathlon entier
+     * ([expectedLoss]) ; le reste de l'eau et du sodium du segment est inchangé.
+     */
+    private fun withoutLossWarning(result: SessionResult): SessionResult = result.copy(
+        hydration = result.hydration.copy(
+            warnings = result.hydration.warnings.filterNot { it == WarningCode.EXPECTED_LOSS_ABOVE_TARGET }
+        )
+    )
+
+    /**
+     * Perte de poids attendue cumulée (ticket 123) sur les segments **avant** les règles du triathlon (qui ne touchent
+     * ni l'eau ni la sueur) : segment sportif = (sueur − eau prévue) × durée du segment (natation : eau à 0) ; transition
+     * = sueur du segment suivant × durée de la transition (aucune boisson). Seuil : celui de la séance simple
+     * (`hydration.allowedBodyMassLossFraction`), même comparaison stricte à [EPSILON] près.
+     */
+    private fun expectedLoss(
+        swim: SessionResult,
+        t1Minutes: Double,
+        bike: SessionResult,
+        t2Minutes: Double,
+        run: SessionResult
+    ): ExpectedBodyMassLoss {
+        val swimMl = segmentLossMl(swim)
+        val t1Ml = bike.hydration.values.sweatRateMlPerHour * t1Minutes / MINUTES_PER_HOUR
+        val bikeMl = segmentLossMl(bike)
+        val t2Ml = run.hydration.values.sweatRateMlPerHour * t2Minutes / MINUTES_PER_HOUR
+        val runMl = segmentLossMl(run)
+        val totalMl = swimMl + t1Ml + bikeMl + t2Ml + runMl
+        val bodyMass = bike.hydration.conditions.bodyMassKg
+        val percent = totalMl / (bodyMass * ML_PER_KG) * PERCENT
+        val target = parameters.hydration.allowedBodyMassLossFraction * PERCENT
+        return ExpectedBodyMassLoss(
+            swimMl = swimMl,
+            t1Ml = t1Ml,
+            bikeMl = bikeMl,
+            t2Ml = t2Ml,
+            runMl = runMl,
+            totalMl = totalMl,
+            bodyMassKg = bodyMass,
+            percent = percent,
+            targetPercent = target,
+            aboveTarget = percent > target + EPSILON
+        )
+    }
+
+    /** Perte attendue d'un segment sportif (mL) : (sueur − eau prévue) × durée du calcul d'eau du segment. */
+    private fun segmentLossMl(result: SessionResult): Double {
+        val values = result.hydration.values
+        return (values.sweatRateMlPerHour - values.waterMlPerHour) * result.hydration.conditions.durationHours
+    }
 
     /** Vélo du triathlon : fenêtres sans glucides du bloc `multisport` (15 min au début, rien à la fin). */
     private fun bikeSchedule(): ScheduleParameters = parameters.scheduleFor(Sport.CYCLING).copy(

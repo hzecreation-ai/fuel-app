@@ -373,10 +373,16 @@ projet, à relire par le diététicien avant publication (Q12/R5).
 | Vélo : fenêtre de fin (`bikeNoCarbLastMinutes`) (7) ; course : 10 / 15 min (valeurs communes, `scheduleFor(RUNNING)`) | 0 min | [P] | — |
 | Avant / après une seule fois : conseils de la natation lus sur la durée totale ; collation 30–60 g dans l'heure avant si total ≥ 75 min, **au plus tard** (`snackLatestMinutesBefore`) avant le départ (9) ; récupération CAL-3 une fois | 15 min | [F] / [P] (15 min) | Thomas 2016 ; Kerksick et al. 2017, *JISSN* 14:33 ; Sawka M. N. et al. 2007, *MSSE* 39:377-390 |
 | Tables dépendant de la durée (facteur de remplacement et plafond du vélo, matrice du ressenti, plafond « intestin entraîné ») lues sur la **durée du segment** ; exceptions : seuil du format court et plafond total (10) | — | [P] | Pfeiffer 2012 (tolérance digestive en course) |
+| Perte de poids attendue **cumulée** (ticket 123, moteur v11, `MultisportResult.expectedBodyMassLoss`) = somme des pertes des segments / poids ; segment sportif = (sueur estimée − eau prévue) × durée, natation comprise (aucune boisson) ; `EXPECTED_LOSS_ABOVE_TARGET` émis **une fois** pour le triathlon (`hydrationWarnings`) au-delà du seuil commun, jamais par segment | seuil 2 % du poids (`hydration.allowedBodyMassLossFraction`, strictement au-delà) | [F] seuil / [P] cumul | Sawka M. N. et al. 2007, *MSSE* 39:377-390 ; Thomas, Erdman, Burke 2016, *MSSE* 48:543-568 |
+| Transitions T1 et T2 dans la perte cumulée : aucune boisson, sueur au débit du segment **suivant** (T1 : vélo, T2 : course) × durée de la transition (proposition du développeur du 10/12/2026, **à valider par le PO**) ; XXL à 30 °C, 60 %, 70 kg : + 223 mL (T1 8 min : 107 mL, T2 5 min : 116 mL), soit + 0,32 point (4,57 % → 4,89 %) | — | [P] | — (prudence : la transition se fait en plein effort, souvent au soleil) |
 
 - **Relecture par un diététicien du sport avant publication** (fiche 085-a, « Points à relire ») : plancher imposé de
   30 g/h et seuil de 30 min par segment ; base et répartition du rattrapage ; durée du segment pour la course d'un
-  format long ; ordre d'application du plafond total.
+  format long ; ordre d'application du plafond total ; **seuil de perte cumulée et compte des transitions (ticket 123)**.
+- **Limite connue (ticket 123)** : l'eau prévue de chaque segment est calculée pour une perte tolérée de 2 % **sur ce
+  segment** (étape `ALLOWED_FLUID_DEFICIT`, inchangée) ; le cumul dépasse donc 2 % pour tout triathlon L ou XXL, même
+  à 10 °C, et pour un M dès ≈ 15 °C (70 kg). Partager la marge de 2 % entre les segments (plus d'eau prévue, toujours
+  ≤ 80 % de la sueur) est une autre décision, à prendre par le PO (fiche 123).
 
 ## Composition du ravito (RAV-2, ticket 006) — à valider (D1)
 

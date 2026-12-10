@@ -28,3 +28,24 @@ Calculer dans le moteur la perte de poids attendue **cumulée** du triathlon (so
 
 ## Hors périmètre
 Rattrapage de l'eau de la natation sur le vélo (l'eau n'est pas reportée, ticket 085-c) ; affichage de la perte par segment.
+
+## Proposition du développeur, à valider par le PO (10/12/2026) — transitions T1 / T2
+**Règle appliquée** : une transition compte **sans boisson**, avec la sueur au débit du **segment suivant** (T1 au débit du vélo, T2 à celui de la course), × sa durée. Simple (aucun paramètre nouveau, rien à saisir) et prudente (on court en portant le vélo, on s'habille, souvent au soleil : le débit du segment qui commence est un ordre de grandeur raisonnable ; les négliger sous-estimerait la perte).
+
+Effet chiffré (moteur v11, 70 kg, sudation par défaut, formats préremplis) :
+
+| Cas | T1 + T2 | Perte des transitions | Cumul sans → avec transitions |
+|---|---|---|---|
+| XXL, 30 °C, 60 % | 8 + 5 min | 107 + 116 = 223 mL | 4,57 % → **4,89 %** (+ 0,32 point) |
+| XXL, 30 °C, 60 %, forte sudation | 8 + 5 min | 161 + 174 = 335 mL | 8,76 % → 9,23 % (+ 0,48 point) |
+| M, 20 °C, 60 % | 4 + 2 min | 96 mL | 2,27 % → 2,40 % |
+| S, 30 °C, 60 % | 3 + 2 min | 110 mL | 1,77 % → 1,93 % |
+
+L'effet (0,1 à 0,5 point) n'est pas négligeable devant un seuil de 2 % : 1/6 de la marge sur un XXL chaud. Il ne fait basculer l'avertissement que près du seuil (S chaud : de part et d'autre selon la durée de T2, cas du corpus `tri-cumulative-loss`).
+
+## Constat du développeur, à trancher par le PO — avertissement quasi systématique sur les formats longs
+L'eau prévue de chaque segment (`HydrationCalculator`, inchangé) est calculée pour **tolérer 2 % de perte sur ce segment** (étape `ALLOWED_FLUID_DEFICIT`). Un vélo ou une course long finit donc à ≈ 2 % chacun, et le cumul atteint 4 à 5 % : avec la règle du ticket, l'avertissement apparaît sur **tous** les L et XXL, même à 10 °C, et sur un M dès ≈ 15 °C (70 kg ; au-dessus de 2 % dès l'air par défaut, 20 °C, 50 %). C'est exact (c'est bien la perte attendue en suivant l'appli), mais l'avertissement devient permanent sur ces formats.
+
+Mesures (70 kg, 60 % d'humidité, sudation par défaut) : S 0,96 % (10 °C) à 1,67 % (25 °C) ; M 1,63 % (10 °C), 2,02 % (15 °C), 2,40 % (20 °C), 2,87 % (25 °C) ; L 3,1 à 4,5 % ; XXL 4,2 à 4,9 %.
+
+Piste (hors périmètre de ce ticket, nouvelle version du moteur) : **partager la marge de 2 % entre les segments** (déficit toléré du triathlon réparti au prorata de la sueur estimée) : l'eau prévue du vélo et de la course monterait, toujours ≤ 80 % de la sueur et ≤ 1 200 mL/h (aucun risque d'hyponatrémie ajouté) ; le cumul retomberait sous 2 % pour un M ou un L tempéré, l'avertissement resterait pour un XXL (la part non remplaçable de 20 % de la sueur suffit à dépasser 2 % sur 12 h). Décision du PO attendue avant le 085-d4.

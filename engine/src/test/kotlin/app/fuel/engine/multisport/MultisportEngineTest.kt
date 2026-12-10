@@ -92,7 +92,7 @@ class MultisportEngineTest {
         )
         val result = success(preset(HALF))
         assertEquals(listOf(MultisportLeg.SWIM, MultisportLeg.BIKE, MultisportLeg.RUN), result.segments.map { it.leg })
-        assertEquals(10, result.engineVersion)
+        assertEquals(11, result.engineVersion)
         assertEquals(EngineParameters.DEFAULT, result.parameters)
     }
 
