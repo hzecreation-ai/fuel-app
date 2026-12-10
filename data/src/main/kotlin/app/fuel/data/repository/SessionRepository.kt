@@ -54,8 +54,15 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
      * Historique (HIS-3 CA1, ticket 016) : séances terminées, interrompues, ou prévues et passées sans démarrage ;
      * [sport] `null` = tous ; à partir de [fromMs] (départ réel, sinon prévu) ; plus récentes d'abord.
      */
-    fun history(sport: Sport? = null, fromMs: Long = 0, nowMs: Long = clock()): Flow<List<SessionDetails>> =
-        dao.observeHistory(sport, fromMs, nowMs)
+    fun history(
+        sport: Sport? = null,
+        fromMs: Long = 0,
+        nowMs: Long = clock(),
+        format: SessionFormat? = null
+    ): Flow<List<SessionDetails>> = dao.observeHistory(sport, fromMs, nowMs, format)
+
+    /** Au moins un triathlon enregistré (ticket 085-f, filtre de l'historique). */
+    fun hasMultisport(): Flow<Boolean> = dao.observeHasMultisport()
 
     fun details(sessionId: Long): Flow<SessionDetails?> = dao.observeDetails(sessionId)
 

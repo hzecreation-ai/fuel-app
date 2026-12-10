@@ -12,6 +12,7 @@ import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.db.entity.ScheduledIntakeEntity
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.db.entity.SessionItemEntity
+import app.fuel.data.db.entity.SessionSegmentEntity
 
 /**
  * Contenu complet de la base, table par table, **identifiants compris** (export / import, ticket 017) : les
@@ -24,7 +25,9 @@ data class DatabaseContent(
     val sessions: List<SessionEntity> = emptyList(),
     val sessionItems: List<SessionItemEntity> = emptyList(),
     val intakes: List<ScheduledIntakeEntity> = emptyList(),
-    val feedbacks: List<FeedbackEntity> = emptyList()
+    val feedbacks: List<FeedbackEntity> = emptyList(),
+    /** Segments des triathlons (ticket 085-f), par séance puis position ; leur `id` n'est pas gardé à l'import. */
+    val segments: List<SessionSegmentEntity> = emptyList()
 )
 
 /**
@@ -56,6 +59,9 @@ abstract class BackupDao {
     @Query("SELECT * FROM feedback ORDER BY sessionId")
     protected abstract suspend fun feedbacks(): List<FeedbackEntity>
 
+    @Query("SELECT * FROM session_segment ORDER BY sessionId, position")
+    protected abstract suspend fun segments(): List<SessionSegmentEntity>
+
     /** Instantané cohérent de toute la base (une seule transaction de lecture). */
     @Transaction
     open suspend fun readAll(): DatabaseContent = DatabaseContent(
@@ -65,7 +71,8 @@ abstract class BackupDao {
         sessions = sessions(),
         sessionItems = sessionItems(),
         intakes = intakes(),
-        feedbacks = feedbacks()
+        feedbacks = feedbacks(),
+        segments = segments()
     )
 
     @Query("DELETE FROM feedback")
@@ -76,6 +83,9 @@ abstract class BackupDao {
 
     @Query("DELETE FROM session_item")
     protected abstract suspend fun deleteSessionItems()
+
+    @Query("DELETE FROM session_segment")
+    protected abstract suspend fun deleteSegments()
 
     @Query("DELETE FROM session")
     protected abstract suspend fun deleteSessions()
@@ -112,6 +122,9 @@ abstract class BackupDao {
     protected abstract suspend fun insertIntakes(intakes: List<ScheduledIntakeEntity>)
 
     @Insert
+    protected abstract suspend fun insertSegments(segments: List<SessionSegmentEntity>)
+
+    @Insert
     protected abstract suspend fun insertFeedbacks(feedbacks: List<FeedbackEntity>)
 
     /** Vide toutes les tables, enfants d'abord (clés étrangères). */
@@ -119,6 +132,7 @@ abstract class BackupDao {
         deleteFeedbacks()
         deleteIntakes()
         deleteSessionItems()
+        deleteSegments()
         deleteSessions()
         deleteTemplateItems()
         deleteTemplates()
@@ -137,6 +151,7 @@ abstract class BackupDao {
         insertTemplates(content.templates)
         insertTemplateItems(content.templateItems)
         insertSessions(content.sessions)
+        insertSegments(content.segments.map { it.copy(id = 0) })
         insertSessionItems(content.sessionItems)
         insertIntakes(content.intakes)
         insertFeedbacks(content.feedbacks)

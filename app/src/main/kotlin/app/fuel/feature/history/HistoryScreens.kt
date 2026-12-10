@@ -136,6 +136,8 @@ internal fun recordTitle(record: SessionRecord): String = record.session.display
 /** Actions de la liste de l'historique. */
 data class HistoryActions(
     val onSelectSport: (Sport?) -> Unit = {},
+    /** Ticket 085-f : option « Triathlon » du filtre. */
+    val onSelectTriathlon: () -> Unit = {},
     val onSelectPeriod: (HistoryPeriod) -> Unit = {},
     val onOpen: (Long) -> Unit = {},
     /** Filtres sans résultat : « Tout afficher » (tous les sports, toute la période). */
@@ -163,7 +165,7 @@ fun HistoryContent(ui: HistoryUi, actions: HistoryActions = HistoryActions()) {
             .background(palette.background)
     ) {
         item { HistoryTitle(ui) }
-        item { HistoryFilters(ui.filters, actions) }
+        item { HistoryFilters(ui.filters, ui.showTriathlonFilter, actions) }
         when {
             ui.loading -> item { LoadingBlock() }
 
@@ -217,14 +219,30 @@ private fun HistoryTitle(ui: HistoryUi) {
     }
 }
 
-/** Filtres sport et période (CA2) : deux rangées défilantes ; chaque option est lue « Sport : Tous ». */
+/**
+ * Filtres sport et période (CA2) : deux rangées défilantes ; chaque option est lue « Sport : Tous ». Option
+ * « Triathlon » en fin de rangée dès qu'un triathlon est enregistré ([showTriathlon], ticket 085-f).
+ */
 @Composable
-private fun HistoryFilters(filters: HistoryFilters, actions: HistoryActions) {
+private fun HistoryFilters(filters: HistoryFilters, showTriathlon: Boolean, actions: HistoryActions) {
     val sportTitle = stringResource(R.string.history_filter_sport)
     val periodTitle = stringResource(R.string.history_filter_period)
-    val sports = (listOf<Sport?>(null) + SPORTS).map { sport ->
+    val singles = (listOf<Sport?>(null) + SPORTS).map { sport ->
         val label = stringResource(sport?.labelRes() ?: R.string.history_sport_all)
-        ChoiceOption(sport, label, description = "$sportTitle : $label")
+        ChoiceOption(HistorySportChoice(sport), label, description = "$sportTitle : $label")
+    }
+    val triathlonLabel = stringResource(R.string.history_filter_triathlon)
+    val sports = if (showTriathlon) {
+        singles + ChoiceOption(
+            HistorySportChoice(triathlon = true),
+            triathlonLabel,
+            description = "$sportTitle : $triathlonLabel"
+        )
+    } else {
+        singles
+    }
+    val onSelectSport: (HistorySportChoice) -> Unit = { choice ->
+        if (choice.triathlon) actions.onSelectTriathlon() else actions.onSelectSport(choice.sport)
     }
     val periods = HistoryPeriod.entries.map { period ->
         val label = stringResource(period.labelRes())
@@ -234,7 +252,7 @@ private fun HistoryFilters(filters: HistoryFilters, actions: HistoryActions) {
         verticalArrangement = Arrangement.spacedBy(FuelDimens.targetGap),
         modifier = Modifier.padding(bottom = FuelDimens.blockGap)
     ) {
-        ChoiceGroup(sports, filters.sport, actions.onSelectSport, layout = ChoiceGroupLayout.Scroll)
+        ChoiceGroup(sports, filters.sportChoice, onSelectSport, layout = ChoiceGroupLayout.Scroll)
         ChoiceGroup(periods, filters.period, actions.onSelectPeriod, layout = ChoiceGroupLayout.Scroll)
     }
 }

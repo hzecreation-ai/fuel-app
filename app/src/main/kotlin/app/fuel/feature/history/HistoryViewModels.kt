@@ -46,7 +46,9 @@ internal fun recordWithTargetsOf(details: SessionDetails, profile: UserProfile):
 data class HistoryUi(
     val loading: Boolean = true,
     val filters: HistoryFilters = HistoryFilters(),
-    val records: List<SessionRecord> = emptyList()
+    val records: List<SessionRecord> = emptyList(),
+    /** Option « Triathlon » du filtre (ticket 085-f) : au moins un triathlon enregistré, ou filtre déjà choisi. */
+    val showTriathlonFilter: Boolean = false
 )
 
 /**
@@ -70,7 +72,8 @@ class HistoryViewModel(
             sport = savedState.get<String>(KEY_SPORT)?.let { name -> Sport.entries.firstOrNull { it.name == name } },
             period = savedState.get<String>(KEY_PERIOD)
                 ?.let { name -> HistoryPeriod.entries.firstOrNull { it.name == name } }
-                ?: HistoryPeriod.ALL
+                ?: HistoryPeriod.ALL,
+            triathlon = savedState.get<Boolean>(KEY_TRIATHLON) ?: false
         )
     )
 
@@ -78,18 +81,30 @@ class HistoryViewModel(
         .flatMapLatest { current ->
             // Période et « maintenant » relus à chaque changement de filtre ou abonnement (retour au premier plan).
             combine(
-                sessionRepository.history(current.sport, current.period.fromMs(clock), clock.millis()),
-                profileRepository.profile
-            ) { list, profile -> HistoryUi(false, current, list.map { recordOf(it, profile) }) }
+                sessionRepository.history(
+                    current.querySport,
+                    current.period.fromMs(clock),
+                    clock.millis(),
+                    current.queryFormat
+                ),
+                profileRepository.profile,
+                sessionRepository.hasMultisport()
+            ) { list, profile, hasTriathlon ->
+                HistoryUi(false, current, list.map { recordOf(it, profile) }, hasTriathlon || current.triathlon)
+            }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), HistoryUi(filters = filters.value))
 
-    fun selectSport(sport: Sport?) = update(filters.value.copy(sport = sport))
+    fun selectSport(sport: Sport?) = update(filters.value.copy(sport = sport, triathlon = false))
+
+    /** Ticket 085-f : les seuls triathlons. */
+    fun selectTriathlon() = update(filters.value.copy(sport = null, triathlon = true))
 
     fun selectPeriod(period: HistoryPeriod) = update(filters.value.copy(period = period))
 
     private fun update(value: HistoryFilters) {
         savedState[KEY_SPORT] = value.sport?.name
+        savedState[KEY_TRIATHLON] = value.triathlon
         savedState[KEY_PERIOD] = value.period.name
         filters.value = value
     }
@@ -97,6 +112,7 @@ class HistoryViewModel(
     private companion object {
         const val KEY_SPORT = "history.sport"
         const val KEY_PERIOD = "history.period"
+        const val KEY_TRIATHLON = "history.triathlon"
     }
 }
 
