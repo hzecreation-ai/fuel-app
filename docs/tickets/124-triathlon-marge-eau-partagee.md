@@ -176,3 +176,31 @@ Commits relus : `b93a2d8`, `50ada0c`, `f5f1e16` (branche `feature/124-triathlon-
 - Tous restent ≤ 80 % de la sueur et ≤ 1 200 mL/h. À trancher par le PO / diététicien : tolérance digestive d'une
   course à 800–1 100 mL/h (au-delà des ≈ 400–800 mL/h usuels en course à pied), et le cas des courses courtes en chaleur
   où la part au prorata pousse l'eau au plafond dès le départ.
+
+## Recette PO (10/12/2026)
+**Verdict : réserve. Option (b), à faire dans le 124, donc dans le moteur v12, avant la fusion (sinon il faudra un v13 avant le 085-d4).**
+
+- Règle de partage, garde-fous et sécurité acceptés : l'eau reste ≤ 80 % de la sueur et ≤ 1 200 mL/h, et le sportif boit toujours
+  moins que ce qu'il perd, donc pas d'hyponatrémie ajoutée **[F]** (Hew-Butler 2015 ; Hoffman et Stuempfle 2015).
+- Ce qui ne passe pas : 1 000 à 1 200 mL/h **en courant**, et une course courte en chaleur qui passe de 300 à 1 200 mL/h dès le départ
+  (`tri-free-0005`, `tri-free-0049`). Ces débits dépassent la fourchette publiée de 0,4 à 0,8 L/h comme point de départ
+  **[F]** (Sawka 2007, ACSM). Les troubles digestifs sont plus fréquents en course à pied qu'à vélo, et surtout en fin de
+  triathlon **[F]** (Pfeiffer 2012 ; de Oliveira 2014). Un risque digestif sur le dernier segment n'est pas compensé par
+  0,1 à 0,2 % de perte en moins **[P]**.
+- Demande :
+  - plafond propre à la course du triathlon : **800 mL/h** **[P]**, borne haute de la fourchette ACSM ;
+  - la part de la course au-delà de ce plafond (en mL) est **reportée sur le vélo**, dans ses propres garde-fous
+    (≤ 80 % de la sueur, ≤ 1 200 mL/h). Boire sur le vélo est mieux toléré et correspond à l'usage réel (boire plus à vélo
+    pour préparer la course) **[P]** ;
+  - ce qui ne peut pas être reporté reste en perte, avec l'avertissement du triathlon si la perte cumulée dépasse 2 %.
+    Séances simples inchangées.
+- Critères à ajouter :
+  - eau de la course ≤ 800 mL/h sur tous les succès du corpus ;
+  - `tri-free-0005` et `tri-free-0049` ≤ 800 ;
+  - M et L tempérés toujours sans avertissement (L à l'air par défaut : course ≤ 800, le reste reporté sur le vélo) ;
+  - tableau avant / après dans le README v12.
+- C'est un vrai choix pour le porteur : la valeur par défaut est visible (D1) et il y aura plus d'avertissements en chaleur.
+  Question : « Plafonner l'eau de la course du triathlon à 800 mL/h, en reportant le reste sur le vélo ? » Recommandation
+  du PO : **oui**.
+- Relecture par un diététicien du sport (Q12/R5) toujours requise avant publication, en particulier sur ce plafond et sur
+  le report vers le vélo.
