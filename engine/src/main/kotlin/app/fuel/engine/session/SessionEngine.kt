@@ -141,7 +141,14 @@ class SessionEngine(val parameters: EngineParameters = EngineParameters.DEFAULT)
                     ENGINE_VERSION,
                     parameters
                 )
-                EngineResult.Success(if (decision is IntakesDuringEffort.None) withoutIntakes(result) else result)
+                EngineResult.Success(
+                    if (decision is IntakesDuringEffort.None) {
+                        // Ticket 085-c : besoin théorique gardé avant la mise à zéro (rattrapage du triathlon).
+                        withoutIntakes(result).copy(theoreticalCarbs = cappedCarbs.values)
+                    } else {
+                        result
+                    }
+                )
             }
         }
     }
@@ -401,7 +408,7 @@ class SessionEngine(val parameters: EngineParameters = EngineParameters.DEFAULT)
      *   variante d'eau où un ravitaillement est possible ([WaterVenue.feedSupportPossible], eau libre) mais non déclaré
      *   (Q3 ; jamais en piscine, Q8).
      */
-    private fun advice(rules: SportRules, durationMinutes: Double, input: SessionInput): SessionAdvice {
+    internal fun advice(rules: SportRules, durationMinutes: Double, input: SessionInput): SessionAdvice {
         val mealAndWater = rules.beforeMealAndWaterFromMinutes?.let { durationMinutes >= it } == true
         val snack = rules.beforeCarbSnack?.takeIf { durationMinutes >= it.fromMinutes }
         val after = rules.afterThirstAndMealFromMinutes?.let { durationMinutes >= it } == true

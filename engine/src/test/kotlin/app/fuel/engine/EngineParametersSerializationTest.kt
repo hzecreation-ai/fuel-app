@@ -58,7 +58,8 @@ class EngineParametersSerializationTest {
             "\"hydration\"",
             "\"baseSweatRateMlPerHourByProfile\"",
             "\"composition\"",
-            "\"schedule\""
+            "\"schedule\"",
+            "\"multisport\""
         )
         for (key in keys) {
             assertTrue(key in text, "missing $key")
@@ -270,7 +271,8 @@ class EngineParametersSerializationTest {
             val parameters = EngineParameters.DEFAULT.copy(sportRules = rules)
             val text = persistence.encodeToString(EngineParameters.serializer(), parameters)
             val block = generatedSportRulesJson(rules)
-            assertTrue(text.endsWith(",$block}"), "$block\n$text")
+            // Moteur v10 (ticket 085-c) : le bloc `multisport` suit le bloc `sportRules`.
+            assertTrue(",$block,\"multisport\":{" in text, "$block\n$text")
             assertEquals(parameters, persistence.decodeFromString(EngineParameters.serializer(), text))
         }
         // Ordre du texte conservé à la lecture (TRAIL avant CYCLING).

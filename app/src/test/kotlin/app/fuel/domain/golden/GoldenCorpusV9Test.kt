@@ -16,8 +16,11 @@ import org.junit.Test
 
 /**
  * Non-régression du calcul de séance, corpus figé du moteur v9 (ticket 119) : les cas du corpus v8 recalculés en v9,
- * puis la famille `swim-intake-cap` (plafond par prise de la natation, intervalles imposés). Le fichier est comparé
- * tel quel, sans exception.
+ * puis la famille `swim-intake-cap` (plafond par prise de la natation, intervalles imposés).
+ *
+ * Depuis le moteur v10 (ticket 085-c, même méthode que le corpus v8 au ticket 119) : les cas `DEFAULT` sont rejoués
+ * avec les paramètres du moteur v9 (`parameters-v9.json`, [defaultParameters]), comme une séance enregistrée en v9 ; une
+ * seule exception, celle déjà admise aux corpus v7 et v8 ([comparedExpected]).
  */
 class GoldenCorpusV9Test : GoldenCorpusChecks() {
     override val dir = GoldenResources.DIR_V9
@@ -29,6 +32,42 @@ class GoldenCorpusV9Test : GoldenCorpusChecks() {
     override val unreachableWarnings = UNREACHABLE_WARNINGS
     override val unreachableAssumptions = UNREACHABLE_ASSUMPTIONS
     override val unreachableSteps = UNREACHABLE_STEPS
+    override val defaultParameters = GoldenParameters.V9
+
+    /**
+     * **Seule exception** du corpus v9 (ticket 085-c ; même règle que les corpus v7 et v8) : les clés `engineVersion` du
+     * résultat et de l'eau / sodium, figées à 9, sont comparées à [ENGINE_VERSION]. Tout le reste du fichier est comparé
+     * tel quel. Étendre cette exception à une autre clé est refusé en revue.
+     */
+    override fun comparedExpected(expected: JsonObject): JsonObject {
+        if (expected["engineVersion"] == null) return expected
+        val hydration = expected.getValue("hydration").jsonObject
+        return JsonObject(
+            expected + mapOf(
+                "engineVersion" to currentVersion(expected),
+                "hydration" to JsonObject(hydration + ("engineVersion" to currentVersion(hydration)))
+            )
+        )
+    }
+
+    private fun currentVersion(o: JsonObject): JsonPrimitive {
+        assertEquals(
+            "engineVersion figée du corpus v9",
+            FROZEN_ENGINE_VERSION,
+            o.getValue("engineVersion").jsonPrimitive.int
+        )
+        return JsonPrimitive(ENGINE_VERSION)
+    }
+
+    /** Ticket 085-c : `parameters-v9.json` est le fichier produit sur la base du ticket, jamais modifié. */
+    @Test
+    fun `the v9 parameters file is the frozen one`() {
+        val raw = GoldenParameters.rawJson(GoldenParameters.V9)!!
+        assertEquals("empreinte SHA-256 de parameters-v9.json", PARAMETERS_SHA256, GoldenResources.sha256(raw))
+        // Natation v9 : plafond par prise présent ; aucun bloc multisport (moteur v10).
+        assertTrue("\"maxCarbsPerIntakeGrams\":60.0" in raw)
+        assertTrue("multisport" !in raw)
+    }
 
     private val v8 by lazy {
         GoldenResources.lines(GoldenResources.text(GoldenResources.CASES, GoldenResources.DIR_V8))
@@ -154,5 +193,8 @@ class GoldenCorpusV9Test : GoldenCorpusChecks() {
 
         /** Cas du v8 dont le résultat change en v9 (hors bloc `schedule`), mesurés au ticket 119. */
         const val CHANGED_RESULTS = 186
+
+        /** Empreinte SHA-256 de `parameters-v9.json` (ticket 085-c, produit sur `21db251`, `ENGINE_VERSION = 9`). */
+        const val PARAMETERS_SHA256 = "7f382c7efa0c0193851ed2a877c6d5d4594a8c9ed556198cda8594a2b1f56fc5"
     }
 }

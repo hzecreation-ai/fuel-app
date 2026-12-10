@@ -77,6 +77,35 @@ object GoldenFamilies {
 
     /** Familles du corpus v9 : celles du v8, puis le plafond par prise (ticket 119). */
     val ALL_V9: List<String> = ALL_V8 + SWIM_INTAKE_CAP
+
+    /**
+     * Familles des séances simples du corpus v10 (ticket 085-c) : celles du v9, à l'identique. Le triathlon est dans
+     * `multisport.jsonl` ([MULTISPORT]).
+     */
+    val ALL_V10: List<String> = ALL_V9
+
+    // Triathlon (ticket 085-c), fichier `multisport.jsonl` du corpus v10 seulement.
+    const val TRI_PRESETS = "tri-presets"
+    const val TRI_FREE = "tri-free"
+    const val TRI_CATCH_UP = "tri-catch-up"
+    const val TRI_SURPLUS = "tri-surplus"
+    const val TRI_SHORT = "tri-short"
+    const val TRI_SHORT_SEGMENTS = "tri-short-segments"
+    const val TRI_RUN_CAP = "tri-run-cap"
+    const val TRI_INVALID = "tri-invalid"
+
+    /** Familles de `multisport.jsonl`, dans l'ordre du fichier. */
+    val MULTISPORT: List<String> =
+        listOf(
+            TRI_PRESETS,
+            TRI_FREE,
+            TRI_CATCH_UP,
+            TRI_SURPLUS,
+            TRI_SHORT,
+            TRI_SHORT_SEGMENTS,
+            TRI_RUN_CAP,
+            TRI_INVALID
+        )
 }
 
 /**
@@ -123,7 +152,8 @@ data class GoldenLine(val case: GoldenCase, val expected: JsonObject)
 
 /**
  * Jeux de paramètres : `DEFAULT` (moteur actuel), paramètres enregistrés v1 à v7 (copiés de l'historique Git, dossier
- * `engine-v7`) et v8 (`engine-v8/parameters-v8.json`, produit au ticket 119 sur la base, avant le moteur v9).
+ * `engine-v7`), v8 (`engine-v8/parameters-v8.json`, produit au ticket 119 sur la base, avant le moteur v9) et v9
+ * (`engine-v9/parameters-v9.json`, produit au ticket 085-c sur la base, avant le moteur v10).
  */
 object GoldenParameters {
     const val DEFAULT = "DEFAULT"
@@ -140,13 +170,20 @@ object GoldenParameters {
      */
     const val V8 = "v8"
 
-    /** Toutes les versions dont les paramètres enregistrés sont figés : [VERSIONS] et 8. */
-    val SAVED_VERSIONS: List<Int> = VERSIONS + 8
+    /**
+     * Paramètres du moteur v9 (ticket 085-c, même méthode que [V8]) : rejeu des cas `DEFAULT` du corpus v9 depuis la
+     * v10. Aucune famille `params-v9`.
+     */
+    const val V9 = "v9"
+
+    /** Toutes les versions dont les paramètres enregistrés sont figés : [VERSIONS], 8 et 9. */
+    val SAVED_VERSIONS: List<Int> = VERSIONS + 8 + 9
 
     /** Texte exact du fichier `parameters-vN.json` (c'est ce qu'une séance de la version N porte dans `paramsJson`). */
     fun rawJson(key: String): String? = when (key) {
         DEFAULT -> null
         V8 -> GoldenResources.text("parameters-$key.json", GoldenResources.DIR_V8)
+        V9 -> GoldenResources.text("parameters-$key.json", GoldenResources.DIR_V9)
         else -> GoldenResources.text("parameters-$key.json", GoldenResources.DIR)
     }
 
@@ -174,6 +211,12 @@ object GoldenResources {
 
     /** Corpus v9 (ticket 119). */
     const val DIR_V9 = "golden/engine-v9"
+
+    /** Corpus v10 (ticket 085-c) : séances simples (`cases.jsonl`) et triathlon ([MULTISPORT_CASES]). */
+    const val DIR_V10 = "golden/engine-v10"
+
+    /** Cas du triathlon du corpus v10. */
+    const val MULTISPORT_CASES = "multisport.jsonl"
     const val CASES = "cases.jsonl"
 
     /** JSON des lignes : compact, nombres écrits par `Double.toString` (aller-retour exact). */

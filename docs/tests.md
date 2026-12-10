@@ -4874,3 +4874,70 @@ Branche `feature/085-b-triathlon-donnees` (depuis `docs/085-a-triathlon-adr` `e0
 - Export : les segments et `format` ne sont pas encore exportés (085-f). Aucune séance multisport ne peut exister avant le formulaire (085-d) ; un export du schéma 10 ne contient donc que des séances simples, identiques au schéma 9 (sauf l'en-tête `schemaVersion`).
 - `intensityMode` nullable dans `session_segment` (décision de l'architecte du 09/12, ADR 014 § 1) : une transition n'a ni sport ni intensité ; le 085-f appliquera le même invariant à l'import.
 - CI non lancée (rien poussé).
+
+## 136. Moteur v10 : triathlon, `MultisportEngine` (ticket 085-c) — réalisation
+### 136.1 Plan et résultats (09/12/2026, développeur)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-085c-01 | CA1 : porte d'entrée `MultisportEngine`, package `multisport`, aucun calculateur appelé hors du moteur | `MultisportEngineTest`, `EngineEntryGuardTest` | OK |
+| Q-085c-02 | CA2 : `MultisportRequest` (aller-retour JSON, formats préremplis, contrat des sports), adaptateur, décodeur unique sur les deux formats | `MultisportRequestTest` | OK |
+| Q-085c-03 | CA3 : natation en eau libre imposée, sans prise, conseils / avertissements / hypothèses / détail de l'hydratation retirés | `MultisportEngineTest`, `MultisportRequestTest` ; corpus (règle « natation sans glucide ni eau » sur 199 succès) | OK |
+| Q-085c-04 | CA4 : `theoreticalCarbs` rempli seulement si prises refusées ; séances simples inchangées | `SessionEngineTheoreticalCarbsTest` ; `GoldenCorpusV10Test` (« no simple session output changes ») ; corpus v9 vert | OK |
+| Q-085c-05 | CA5 et CA6 : rattrapage borné par le plafond du vélo, surplus, avertissement strictement > 10 g, eau et sodium non reportés ; course sans rattrapage ; T1 / T2 sans prise | `MultisportEngineTest` ; familles `tri-catch-up`, `tri-surplus` | OK |
+| Q-085c-06 | CA7 : plafond total aux bornes (égal : rien retiré ; juste au-dessus : réduction), ordre de réduction, eau par segment | `MultisportTotalCapTest` (plafond abaissé : inatteignable avec les paramètres livrés) | OK |
+| Q-085c-07 | CA8 : format court 75 / 76, 150 / 151, segments 30 / 31 min, plancher et plafond | `MultisportShortFormatTest` ; familles `tri-short`, `tri-short-segments` | OK |
+| Q-085c-08 | CA9 : fenêtres vélo 15 / 0, course 10 / 15, `scheduleFor` inchangé | `MultisportEngineTest` ; corpus (règle revérifiée sur chaque succès) | OK |
+| Q-085c-09 | CA10 et CA11 : conseils et collation (au plus tard 15 min) sur la durée totale, CAL-3 sur la durée totale ; tables lues sur la durée du segment | `MultisportEngineTest` | OK |
+| Q-085c-10 | CA12 et CA13 : résultat par segment, `compositionTargets()` ; `EngineParameters.multisport` (défaut, sérialisation, contrôles) | `MultisportEngineTest`, `MultisportParametersTest`, `EngineParametersSerializationTest` | OK |
+| Q-085c-11 | CA14 : version 10, `parameters-v9.json` figé avant le moteur (`ce4f1d1`), corpus v7, v8, v9 inchangés et verts, corpus v10 généré une fois (`59ea3e2`) | `EngineVersionTest`, `GoldenCorpusTest`, `GoldenCorpusV8Test`, `GoldenCorpusV9Test`, `GoldenCorpusV10Test`, `GoldenMultisportCorpusV10Test` ; contrôle `sed` v9 → v10 (identiques) | OK |
+| Q-085c-12 | CA15 : couverture `:engine` ≥ 90 %, package `multisport` à 100 % des branches | JaCoCo (`:engine:check`) | OK : 0 branche manquée sur 94, instructions ≈ 98,6 % |
+| Q-085c-13 | Contre-épreuves 1 (rattrapage), 2 et 2 bis (plafond total), 3 et 3 bis (format court) | mutations puis `git checkout` (fiche 085-c) | rouges comme attendu ; 2 : corpus vert (plafond inatteignable par défaut) |
+| Q-085c-14 | Suite complète + release | Gradle (JDK 21, JBR d'Android Studio) | **verte** : app 2 562 (201 ignorés), data 204 (1 ignoré), engine 699, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug` ; `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts |
+| Q-085c-15 | CA2 après la fusion du 085-b : `decodeStoredInputs(inputsJson, SessionFormat)` sur `SINGLE` et `MULTISPORT` (format croisé ⇒ `null`) ; `SessionEntity.storedInputsOrNull()` selon `session.format` ; `storedRequestOrNull()` nul pour un triathlon | `MultisportRequestTest`, `StoredCalculationTest` | OK |
+| Q-085c-16 | Suite complète + release après fusion de `origin/develop` (`7f1fac8`) | Gradle (JDK 21) | **verte** : app 2 563 (201 ignorés), data 218 (1 ignoré), engine 699, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` ; corpus v7 à v10 inchangés (SHA-256 identiques) |
+| Q-085c-17 | Décision du porteur du 09/12 (recette PO, point 3) : course du triathlon ≤ 60 g/h (90 g/h intestin entraîné), `RUN_CAP`, bornes, vélo et format court non concernés, paramètres contrôlés | `MultisportRunCapTest` | OK : 70.3 course 61,7 → 60 g/h (total 370,1 g ; entraîné 373,5 g inchangé), Ironman 88,8 → 60 g/h (total 984,1 → 847,5 g ; entraîné 991,1 g inchangé) |
+| Q-085c-18 | Recette PO, point 1 : réduction du plafond total tracée dans `adjustments` | `MultisportTotalCapTest` (`TOTAL_CAP` sur vélo et course) | OK (déjà en place) |
+| Q-085c-19 | `multisport.jsonl` régénéré une fois (`b78e686`, sur `4e6bce1`) : 250 cas, `8ce164c9…73a5dc` ; `cases.jsonl` produit identique au fichier figé ; 83 cas changés, tous hors format court ; règle « course ≤ 60 / 90 g/h » sur chaque succès | `GoldenMultisportCorpusV10Test`, `GoldenCorpusV10Test` ; comparaison `awk` par identifiant | OK |
+| Q-085c-20 | Contre-épreuve 4 : plafond de la course retiré | mutation puis `git checkout` | rouge : 2 tests `MultisportRunCapTest`, corpus triathlon 2 524 écarts |
+| Q-085c-21 | Suite complète + release après la décision (JDK 21) | Gradle | **verte** : app 2 563 (201 ignorés), data 218 (1 ignoré), engine 704, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` |
+
+### 136.2 Non vérifié / points ouverts
+- Décodeur raccordé à `session.format` après la fusion du 085-b (Q-085c-15) ; les écrans qui lisent `storedRequestOrNull()` ne gèrent pas encore un triathlon (085-d, 085-e).
+- Points PO de la fiche : ordre du plafond total et segment ≤ 30 min en format court seulement acceptés par le PO (recette du 09/12) ; course d'un Ironman tranchée par le porteur (plafond 60 / 90 g/h, Q-085c-17). Restent pour le diététicien (CA20).
+- CI non lancée (rien poussé) ; aucun écran (085-d).
+
+### 136.3 Revue + QA (09/12/2026, QA)
+Passe unique revue de code + QA sur `git diff origin/develop..HEAD` (10 commits `ce4f1d1` → `48873ca`). **Verdict : vert avec réserve** (BUG-211, mineur, à trancher avant la fusion s'il se corrige dans le moteur).
+
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-085c-22 | Corpus v7, v8, v9 inchangés | SHA-256 de chaque fichier contre `origin/develop` | OK : tous identiques (seul `engine-v9/README.md` complété, texte) |
+| Q-085c-23 | `parameters-v9.json` figé avant le moteur | `ce4f1d1` ne touche aucun fichier de `engine/` ; test jetable : `EngineParameters.DEFAULT` actuel encodé par `PersistenceJson`, bloc `multisport` retiré ⇒ identique octet pour octet (8 182 octets) | OK |
+| Q-085c-24 | `cases.jsonl` v10 = v9 à `engineVersion` près | script Node indépendant (3 224 lignes : remplacement textuel 9 → 10 identique, et comparaison JSON sans `engineVersion` : 0 écart) | OK |
+| Q-085c-25 | `multisport.jsonl` cohérent avec le code | générateur relancé vers un dossier temporaire : `multisport.jsonl` `8ce164c9…73a5dc` et `cases.jsonl` `ef0fceb9…584a63a` identiques | OK |
+| Q-085c-26 | Calcul à la main, M et Ironman | voir fiche 085-c, « Revue + QA » | OK (écarts < 0,01 g) |
+| Q-085c-27 | Contre-épreuves rejouées : rattrapage sans borne ; format court `< 150` ; total `< 75` ; segment `< 30` ; plafond de la course retiré ; fenêtre du vélo 15 → 10 ; course avec les fenêtres du vélo | mutation puis `git checkout`, `git diff` vide ensuite | toutes rouges (tests `:engine` ciblés et `GoldenMultisportCorpusV10Test`) |
+| Q-085c-28 | Garde-fous `EngineEntryGuardTest`, `SportCatalogGuardTest` | inchangés dans le diff, verts | OK |
+| Q-085c-29 | Couverture | JaCoCo : package `multisport` 0 branche manquée sur 98 ; `:engine` instructions 98,6 %, branches 96,0 % | OK |
+| Q-085c-30 | Suite complète `--rerun-tasks` + release | Gradle (JDK 21) | **verte** : app 2 563 (201 ignorés), data 218 (1 ignoré), engine 704, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug` ; `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts |
+| Q-085c-31 | Cohérence du `SessionResult` d'un segment après les règles du triathlon | test jetable : course d'un Ironman, cible 60, brut 88,75, `capped = false`, aucun avertissement | **KO mineur** : BUG-211 |
+
+### 136.4 BUG-211 corrigé (09/12/2026, développeur)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-085c-32 | Ironman, course non entraîné : cible 60, brut 88,75, `capped`, `CAPPED_AT_SOFT_CAP`, `RUN_CAP` ; vélo de l'Ironman non entraîné : 90 < besoin 91,13 ⇒ `capped` | `MultisportSegmentConsistencyTest` | OK |
+| Q-085c-33 | 70.3 et Ironman entraînés : rien de plafonné (course ≤ 90, déficit entièrement rattrapé) ; 70.3 non entraîné : course plafonnée, vélo non | `MultisportSegmentConsistencyTest` | OK |
+| Q-085c-34 | Tous les formats × intestin : `capped` ⇔ `CAPPED_AT_SOFT_CAP` ⇔ 0 < cible < brut ; plafond du format court ⇒ `capped` ; règle « 0 » (vélo seul plafonné) ⇒ ni `capped` ni avertissement ; plancher ⇒ `SHORT_SESSION_NO_INTAKE` retiré ; plafond total ⇒ vélo et course `capped` | `MultisportSegmentConsistencyTest` | OK |
+| Q-085c-35 | Robustesse (remarque 8) : sports inversés, natation en piscine, avec ravitaillement ou sans conditions d'eau, règles inadaptées (natation `ALWAYS`, vélo ou course `NEVER`) ⇒ `Invalid([MULTISPORT_INCONSISTENT])`, sans exception ; texte du code | `MultisportEngineTest`, `MultisportSegmentConsistencyTest`, `EngineStringsTest` | OK ; package `multisport` 0 branche manquée sur 111 |
+| Q-085c-36 | `multisport.jsonl` régénéré une fois (`544eb4e`, sur `930fb03`) : `65aed977…165c` ; 178 cas changés, seulement brut, `capped`, `CAPPED_AT_SOFT_CAP` (41 → 134) et 9 totaux à 1,4e-14 g près ; `cases.jsonl` produit identique ; v7, v8, v9 inchangés ; règle « `capped` cohérent » sur chaque cas | `GoldenMultisportCorpusV10Test`, comparaison `sed`/`awk` hors code de test | OK |
+| Q-085c-37 | Contre-épreuve : `capped` du segment seul remis | mutation puis `git checkout` | rouge : 5 tests, corpus triathlon 186 écarts ; annulée |
+| Q-085c-38 | Suite complète + release après BUG-211 (JDK 21) | Gradle | **verte** : app 2 563 (201 ignorés), data 218 (1 ignoré), engine 711, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` |
+
+### 136.5 Contre-vérification QA de BUG-211 (09/12/2026, QA) — verdict final : vert
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-085c-39 | Aucune cible ni aucun total changé entre `b78e686` et `544eb4e` | script Node indépendant, champ par champ | OK : seuls `rawTargetGramsPerHour` (167 segments), `capped` (93), `warnings` (93, uniquement `+CAPPED_AT_SOFT_CAP`) ; cibles, totaux, étapes, rattrapage, composition, plan ≤ 2,8e-14 g |
+| Q-085c-40 | Corpus reproductible | générateur vers un dossier temporaire | `multisport.jsonl` `65aed977…165c`, `cases.jsonl` `ef0fceb9…` identiques ; v7, v8, v9 inchangés |
+| Q-085c-41 | `MULTISPORT_INCONSISTENT` déclaré inatteignable sans affaiblir | lecture de `GoldenCorpusChecks.uncovered` | OK : un code déclaré impossible mais présent fait toujours échouer |
+| Q-085c-42 | Contre-épreuve : `CAPPED_AT_SOFT_CAP` jamais ajouté | mutation puis `git checkout` | rouge : 3 tests `MultisportSegmentConsistencyTest`, corpus triathlon ; annulée |
+| Q-085c-43 | Suite complète `--rerun-tasks` + release (JDK 21) | Gradle | **verte** : app 2 563 (201), data 218 (1), engine 711, network 153, 0 échec ; release + `checkReleaseApiKeyEntryAbsent` verts |

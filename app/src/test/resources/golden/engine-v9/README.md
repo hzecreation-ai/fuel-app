@@ -75,3 +75,17 @@ Comme aux v7 et v8, **sans aucune exception** : codes, noms, booléens à l'éga
 `CARBS_INTAKE_CAP_PER_HOUR`, `MAX_WATER_PER_INTAKE`, `WATER_INTAKE_CAP_PER_HOUR`, `CARBS_LIMITED_BY_INTAKE_SIZE`,
 `WATER_LIMITED_BY_INTAKE_SIZE`) doivent y être atteints ; `LARGE_INTAKE` est un code de l'échéancier, atteint dans
 `plan.chosenInterval`.
+
+## Rejeu depuis la v10 (ticket 085-c)
+Décision écrite : fiche [085-c](../../../../../../docs/tickets/085-c-triathlon-moteur-multisport.md) et ADR 014 § 2
+(même méthode que le corpus v8 au ticket 119). Le moteur v10 ajoute le bloc `multisport` aux paramètres ; les séances
+simples ne changent pas, mais ce corpus est rejoué **avec les paramètres du moteur v9**, comme une séance enregistrée
+en v9.
+- `parameters-v9.json` : `EngineParameters.DEFAULT` sérialisé par `PersistenceJson` (`encodeDefaults`,
+  `ignoreUnknownKeys`), produit **sur la base du ticket** (commit `21db251`, `ENGINE_VERSION = 9`), avant toute
+  modification du moteur, par un test temporaire hors dépôt. 8 182 octets, SHA-256
+  `7f382c7efa0c0193851ed2a877c6d5d4594a8c9ed556198cda8594a2b1f56fc5` (vérifié par `GoldenCorpusV9Test`).
+- `GoldenCorpusV9Test` relit les cas `DEFAULT` avec ce fichier (`GoldenParameters.V9`) ; la séance est enregistrée
+  comme à l'époque (`toSessionEntity` avec ces paramètres). Les cas `v1` … `v7` gardent leurs fichiers.
+- `cases.jsonl` **inchangé** : 3 224 cas, SHA-256 `5a586c9d…736b0`. Une seule exception, celle déjà admise aux corpus
+  v7 et v8 : les clés `engineVersion` figées à 9 sont comparées à `ENGINE_VERSION`.

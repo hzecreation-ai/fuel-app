@@ -699,6 +699,13 @@ object GoldenCaseFactory {
         return v8() + cases
     }
 
+    /**
+     * Séances simples du corpus v10 (ticket 085-c) : **tous les cas v9 à l'identique** (identifiants, entrées, ordre),
+     * recalculés par le moteur v10 ; aucune nouvelle famille (le triathlon est dans `multisport.jsonl`,
+     * [GoldenMultisportFactory]).
+     */
+    fun v10(): List<GoldenCase> = v9()
+
     private fun swim(
         minutes: Double?,
         venue: WaterVenue?,

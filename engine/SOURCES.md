@@ -347,6 +347,37 @@ libre, chaque prise s'avale d'un coup, à l'arrêt, en faisant du surplace.
 - **Relecture par un diététicien du sport avant toute publication** (fiche 084, CA20) : 60 g et 300 mL par arrêt et le
   seuil d'alerte à + 10 % sont des choix du projet ; une version 10 du moteur si ces valeurs changent.
 
+## Triathlon (ticket 085-c, moteur v10, `EngineParameters.multisport`, `multisport.MultisportEngine`)
+Valeurs du PO du 09/12/2026 et décisions du porteur du même jour (fiche 085-a, sections « Valeurs du PO » et
+« Décisions du porteur » ; numéros entre parenthèses) ; ADR 014 § 2 et 3. Chaque segment sportif est calculé par
+`SessionEngine` avec ses règles (natation, vélo, course : sections précédentes, inchangées) et **sa** durée ; seules les
+règles d'agrégation ci-dessous sont propres au triathlon. Étiquettes : [F] fondé sur une source publiée ; [P] choix du
+projet, à relire par le diététicien avant publication (Q12/R5).
+
+| Valeur (champ) | Valeur | Statut | Source |
+|---|---|---|---|
+| Natation : eau libre imposée, sans ravitaillement, température de l'eau par défaut, sans combinaison (adaptateur) ; aucune prise | — | décision du porteur (09/12) | ADR 014 § 3 |
+| Déficit de la natation = besoin théorique de glucides de la nage, avant mise à zéro (`SessionResult.theoreticalCarbs`) (5a) | — | [P] | aucune preuve publiée qu'il faille « rattraper » un apport manqué |
+| Rattrapage réparti uniformément sur **tout** le vélo, cible du vélo ≤ son plafond, surplus abandonné (5b) | — | [P] | prudence digestive après la nage (Pfeiffer B. et al. 2012, *MSSE* 44:344-351) |
+| Surplus signalé **au-delà** de (`catchUpSurplusWarningGrams`) (5b) | 10 g | [P] | — |
+| Eau et sodium jamais reportés (5c) | — | [F] eau / [P] sodium | Speedy D. B. et al. 1999, *MSSE* 31:809-815 ; Hew-Butler T. et al. 2015, *Clin J Sport Med* 25:303-320 |
+| Course : pas de rattrapage, ses propres plafonds ; T1 et T2 : aucune prise (8) | — | [P] | — |
+| Course du triathlon : glucides au plus (`runCarbCapGramsPerHour` / `trainedGutRunCarbCapGramsPerHour`), hors format court ; ajustement `RUN_CAP` ; séances de course seule inchangées (11, décision du porteur du 09/12/2026) | 60 g/h, 90 g/h intestin entraîné | [F] ordre de grandeur / [P] application à la course après le vélo | Jeukendrup A. 2014, *Sports Med* 44 Suppl 1:S25-33 (60 g/h : un seul transporteur ; 90 g/h : plusieurs sucres, intestin entraîné) ; Pfeiffer B. et al. 2012, *MSSE* 44:344-351 (troubles digestifs plus fréquents en course à pied, avec les apports élevés) |
+| Plafond des glucides totaux = plafond horaire × durée totale (transitions comprises) ; plafond horaire = table de plafond du vélo (`cycling.softCapByDurationHours`, ou celle de l'intestin entraîné) **lue sur la durée totale**, 60 g/h en format court ; eau : plafonds de chaque segment seulement (6) | — | [F] valeurs / [P] application au total | Jeukendrup A. 2014, *Sports Med* 44 Suppl 1:S25-33 ; Podlogar & Wallis 2022 (section « Plafond selon la durée ») |
+| Plafond total dépassé : le rattrapage est retiré d'abord, puis vélo et course réduits dans la même proportion | — | [P] ordre d'application choisi au ticket 085-c (inatteignable avec les paramètres livrés) | — |
+| Format court : durée totale prévue **≤** (`shortFormatMaxTotalMinutes`), natation et transitions comprises (2) | 150 min | [F] fourchette / [P] seuil exact | Thomas, Erdman, Burke 2016, *MSSE* 48:543-568 ; Jeukendrup 2014 |
+| Format court : vélo et course entre (`shortFormatMinCarbsGramsPerHour` / `shortFormatMaxCarbsGramsPerHour`), plancher imposé seulement au-delà de 75 min au total (3a) | 30–60 g/h | [F] fourchette / [P] plancher imposé | Thomas 2016 |
+| Format court : durée totale **≤** (`shortFormatNoCarbsMaxTotalMinutes`) : aucun glucide pendant (3b) | 75 min | [F] | Jeukendrup 2014 (petites quantités ou rinçage de bouche) |
+| Format court : segment vélo ou course **≤** (`shortFormatNoCarbsMaxSegmentMinutes`) : aucun glucide sur ce segment (3b) | 30 min | [P] | — |
+| Vélo : aucun glucide pendant les premières minutes (`bikeNoCarbFirstMinutes`) (1) ; eau dès le départ (piste « boire en continu ») | 15 min | [P] | — |
+| Vélo : fenêtre de fin (`bikeNoCarbLastMinutes`) (7) ; course : 10 / 15 min (valeurs communes, `scheduleFor(RUNNING)`) | 0 min | [P] | — |
+| Avant / après une seule fois : conseils de la natation lus sur la durée totale ; collation 30–60 g dans l'heure avant si total ≥ 75 min, **au plus tard** (`snackLatestMinutesBefore`) avant le départ (9) ; récupération CAL-3 une fois | 15 min | [F] / [P] (15 min) | Thomas 2016 ; Kerksick et al. 2017, *JISSN* 14:33 ; Sawka M. N. et al. 2007, *MSSE* 39:377-390 |
+| Tables dépendant de la durée (facteur de remplacement et plafond du vélo, matrice du ressenti, plafond « intestin entraîné ») lues sur la **durée du segment** ; exceptions : seuil du format court et plafond total (10) | — | [P] | Pfeiffer 2012 (tolérance digestive en course) |
+
+- **Relecture par un diététicien du sport avant publication** (fiche 085-a, « Points à relire ») : plancher imposé de
+  30 g/h et seuil de 30 min par segment ; base et répartition du rattrapage ; durée du segment pour la course d'un
+  format long ; ordre d'application du plafond total.
+
 ## Composition du ravito (RAV-2, ticket 006) — à valider (D1)
 
 ### Transporteurs multiples (glucose > 60 g/h ⇒ fructose)

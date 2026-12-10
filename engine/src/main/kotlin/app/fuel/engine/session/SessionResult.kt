@@ -37,6 +37,10 @@ data class SessionCarbs(
  * (glucides, eau, sodium) valent 0 et la perte sudorale est gardée pour les conseils d'après (ADR 013 § 2).
  * @property advice conseils avant / après et avertissement propre à la séance (ticket 084-c, D4) ; [SessionAdvice.NONE]
  * pour les règles communes. Sans valeur par défaut, comme [carbMethod].
+ * @property theoreticalCarbs besoin théorique de glucides **avant mise à zéro** (ticket 085-c, ADR 014 § 2) : valeurs
+ * de [carbs] telles que calculées par la méthode et les règles du sport, quand [intakesDuring] est
+ * [IntakesDuringEffort.None] ; `null` quand les prises sont permises (la cible est alors [carbs]). Base du rattrapage de
+ * la natation d'un triathlon ; simple ajout, aucune autre sortie ne change.
  */
 data class SessionResult(
     val durationMinutes: Double,
@@ -47,7 +51,8 @@ data class SessionResult(
     val intakesDuring: IntakesDuringEffort,
     val advice: SessionAdvice,
     val engineVersion: Int = ENGINE_VERSION,
-    val parameters: EngineParameters = EngineParameters.DEFAULT
+    val parameters: EngineParameters = EngineParameters.DEFAULT,
+    val theoreticalCarbs: CarbValues? = null
 )
 
 /**

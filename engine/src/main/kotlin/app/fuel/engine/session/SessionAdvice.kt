@@ -56,5 +56,13 @@ enum class AdviceWarning {
 /**
  * Collation prescrite avant la séance : de [minCarbGrams] à [maxCarbGrams] g de glucides dans les
  * [withinMinutesBefore] minutes qui précèdent (`SportRules.beforeCarbSnack`).
+ *
+ * @property latestMinutesBefore à prendre au plus tard ce nombre de minutes avant le départ (triathlon, ticket 085-c :
+ * `MultisportParameters.snackLatestMinutesBefore`) ; `null` pour une séance simple (aucune limite).
  */
-data class CarbSnackAdvice(val minCarbGrams: Double, val maxCarbGrams: Double, val withinMinutesBefore: Double)
+data class CarbSnackAdvice(
+    val minCarbGrams: Double,
+    val maxCarbGrams: Double,
+    val withinMinutesBefore: Double,
+    val latestMinutesBefore: Double? = null
+)

@@ -256,7 +256,9 @@ abstract class GoldenCorpusChecks {
             InputError.INTAKE_TIME_OUT_OF_RANGE to SCHEDULE,
             InputError.TOO_MANY_INTAKES to SCHEDULE,
             InputError.ITEM_ID_CONFLICT to SCHEDULE,
-            InputError.HYDRATION_RHYTHM_OUT_OF_RANGE to SCHEDULE
+            InputError.HYDRATION_RHYTHM_OUT_OF_RANGE to SCHEDULE,
+            InputError.MULTISPORT_INCONSISTENT to
+                "triathlon (MultisportEngine), autre surface que la séance simple ; jamais produit par l'adaptateur de l'appli"
         )
 
         val UNREACHABLE_WARNINGS: Map<WarningCode, String> = mapOf(

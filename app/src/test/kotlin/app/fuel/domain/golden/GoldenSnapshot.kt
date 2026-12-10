@@ -90,7 +90,14 @@ object GoldenSnapshot {
                         } else {
                             put(
                                 "plan",
-                                plan(case, parameters, schedule, targets.targets, entity.durationMin.toDouble())
+                                plan(
+                                    case.request.sport,
+                                    case.scheduleIntervalMinutes,
+                                    parameters,
+                                    schedule,
+                                    targets.targets,
+                                    entity.durationMin.toDouble()
+                                )
                             )
                         }
                     }
@@ -166,7 +173,7 @@ object GoldenSnapshot {
         putCodes("assumptions", c.assumptions)
     }
 
-    private fun JsonObjectBuilder.targets(t: CompositionTargets) {
+    internal fun JsonObjectBuilder.targets(t: CompositionTargets) {
         put("durationHours", t.durationHours)
         put("carbsGramsPerHour", t.carbsGramsPerHour)
         put("sessionCarbsSoftCapGramsPerHour", t.sessionCarbsSoftCapGramsPerHour)
@@ -178,7 +185,7 @@ object GoldenSnapshot {
         }
     }
 
-    private fun JsonObjectBuilder.putHydrationValues(v: HydrationValues) {
+    internal fun JsonObjectBuilder.putHydrationValues(v: HydrationValues) {
         put("waterMlPerHour", v.waterMlPerHour)
         put("waterTotalMl", v.waterTotalMl)
         put("sodiumMgPerHour", v.sodiumMgPerHour)
@@ -187,9 +194,14 @@ object GoldenSnapshot {
         put("expectedBodyMassLossPercent", v.expectedBodyMassLossPercent)
     }
 
-    /** Composition (`FuelingViewModel`) puis échéancier et rappels (`ScheduleViewModel`, `LiveReminders`). */
-    private fun plan(
-        case: GoldenCase,
+    /**
+     * Composition (`FuelingViewModel`) puis échéancier et rappels (`ScheduleViewModel`, `LiveReminders`) d'une séance
+     * (ou d'un segment de triathlon, ticket 085-c) de [sport], avec les réglages d'échéancier [schedule] ; [chosenInterval]
+     * = intervalle imposé du cas (ticket 119), sinon `null`.
+     */
+    internal fun plan(
+        sport: Sport,
+        chosenInterval: Double?,
         parameters: EngineParameters,
         schedule: ScheduleParameters,
         targets: CompositionTargets,
@@ -203,7 +215,7 @@ object GoldenSnapshot {
         }
         // Sans boisson en continu (natation, ticket 084-c) : pas de piste de boisson ; boissons et sel sont des prises
         // de l'échéancier, aux créneaux des glucides (`windowsApplyToAllIntakes`). À terre : comme au v7.
-        val sport = case.request.sport
+
         val continuous = parameters.rulesFor(sport).continuousHydration
         val track = if (continuous) HydrationRhythm(schedule).plan(proposal.lines, durationMinutes) else null
         val hydration = (track as? EngineResult.Success)?.value
@@ -256,7 +268,7 @@ object GoldenSnapshot {
                 }
             }
             // Ticket 119 : intervalle choisi sur l'écran Horaires (passé tel quel, comme `ScheduleViewModel`).
-            case.scheduleIntervalMinutes?.let { chosen ->
+            chosenInterval?.let { chosen ->
                 val result = IntakeScheduler(schedule).schedule(solids, durationMinutes, GoldenProducts.NAMES, chosen)
                 put("chosenInterval", intakes(chosen, result, hydration))
             }
@@ -366,10 +378,10 @@ object GoldenSnapshot {
 
     private fun JsonObjectBuilder.putLines(key: String, lines: List<PlanLine>) = put(key, linesArray(lines))
 
-    private fun JsonObjectBuilder.putCodes(key: String, codes: List<Enum<*>>) =
+    internal fun JsonObjectBuilder.putCodes(key: String, codes: List<Enum<*>>) =
         putJsonArray(key) { codes.forEach { add(it.name) } }
 
-    private fun JsonObjectBuilder.putSteps(steps: List<CalcStep>) = putJsonArray("steps") {
+    internal fun JsonObjectBuilder.putSteps(steps: List<CalcStep>) = putJsonArray("steps") {
         steps.forEach { step ->
             addJsonArray {
                 add(step.id.name)

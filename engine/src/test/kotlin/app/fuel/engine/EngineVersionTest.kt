@@ -13,11 +13,11 @@ class EngineVersionTest {
     }
 
     /**
-     * Ticket 084-c (CA6) : règles de la natation, version 8 ; ticket 119 (CA10) : plafond par prise en natation, version 9.
-     * Changer de version exige un nouveau corpus figé.
+     * Ticket 084-c (CA6) : règles de la natation, version 8 ; ticket 119 (CA10) : plafond par prise en natation, version 9 ;
+     * ticket 085-c : triathlon, version 10. Changer de version exige un nouveau corpus figé.
      */
     @Test
-    fun `engine version is 9, the per-intake cap in swimming`() {
-        assertEquals(9, ENGINE_VERSION)
+    fun `engine version is 10, the triathlon`() {
+        assertEquals(10, ENGINE_VERSION)
     }
 }

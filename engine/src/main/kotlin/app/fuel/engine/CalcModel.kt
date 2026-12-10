@@ -516,7 +516,16 @@ enum class InputError {
     // --- Hydratation en continu (ticket 028) ---
 
     /** Rythme de boisson hors des choix proposés (10, 15 ou 20 min par défaut). */
-    HYDRATION_RHYTHM_OUT_OF_RANGE
+    HYDRATION_RHYTHM_OUT_OF_RANGE,
+
+    // --- Triathlon (ticket 085-c, BUG-211) ---
+
+    /**
+     * Triathlon incohérent : segment d'un autre sport que natation / vélo / course, natation hors eau libre ou avec
+     * ravitaillement, ou règles des sports qui ne s'y prêtent pas (natation avec prises pendant, vélo ou course sans
+     * prises pendant). Jamais produit par l'adaptateur de l'appli avec les règles livrées.
+     */
+    MULTISPORT_INCONSISTENT
 }
 
 /** Résultat d'un calculateur : succès, ou saisie invalide avec la liste des erreurs. */
