@@ -31,6 +31,7 @@ data class SportUi(
  * @property timelineDetailDone frise, détail d'un contenant fini.
  * @property timelinePlainWater frise, phrase de boisson à l'eau plate (pluriel).
  * @property timelineMix frise, phrase de boisson avec une boisson de l'effort (pluriel).
+ * @property name nom du contenant (« bidon », « flasque ») : sélecteur de segment du ravito d'un triathlon (085-d2).
  */
 data class ContainerUi(
     @StringRes val reminderToFinish: Int,
@@ -38,7 +39,8 @@ data class ContainerUi(
     @StringRes val timelineMarker: Int,
     @StringRes val timelineDetailDone: Int,
     @PluralsRes val timelinePlainWater: Int,
-    @PluralsRes val timelineMix: Int
+    @PluralsRes val timelineMix: Int,
+    @StringRes val name: Int
 )
 
 val DrinkContainer.ui: ContainerUi
@@ -49,7 +51,8 @@ val DrinkContainer.ui: ContainerUi
             timelineMarker = R.string.timeline_bottle_marker,
             timelineDetailDone = R.string.timeline_detail_bottle_done,
             timelinePlainWater = R.plurals.timeline_drink_bottles,
-            timelineMix = R.plurals.timeline_drink_mix_bottles
+            timelineMix = R.plurals.timeline_drink_mix_bottles,
+            name = R.string.container_bottle_name
         )
 
         DrinkContainer.FLASK -> ContainerUi(
@@ -58,7 +61,8 @@ val DrinkContainer.ui: ContainerUi
             timelineMarker = R.string.timeline_flask_marker,
             timelineDetailDone = R.string.timeline_detail_flask_done,
             timelinePlainWater = R.plurals.timeline_drink_flasks,
-            timelineMix = R.plurals.timeline_drink_mix_flasks
+            timelineMix = R.plurals.timeline_drink_mix_flasks,
+            name = R.string.container_flask_name
         )
     }
 

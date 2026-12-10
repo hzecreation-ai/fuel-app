@@ -5014,3 +5014,24 @@ Passe unique revue de code + QA sur `git diff develop...HEAD` (`74c5f1b`, `66fc9
 | Q-085d1-21 | BUG-212 : « tu fais un triathlon de … » et icône triathlon au calendrier ; vélo simple inchangé | `TriathlonHomeTest` | OK |
 | Q-085d1-22 | BUG-213 : pas de « Replanifier » pour un triathlon pas démarré, « Enregistrer comme faite » seul ; `canReplan` faux | `ReplanScreenTest`, `MultisportElsewhereTest` | OK |
 | Q-085d1-23 | Suite complète + release après fusion de `origin/develop` (121, 122) | Gradle (JDK 21) | **verte** : app 2 641 (201 ignorés), data 222 (1 ignoré), engine 711, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` ; corpus v10 inchangés (SHA-256) |
+
+## 140. Triathlon : ravito par segment (085-d2) — réalisation
+(Numéro 140 : prochain § libre sur `develop` à `481ece7`.)
+### 140.1 Plan et résultats (10/12/2026, développeur)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-085d2-01 | `SegmentTargets.of` : vélo et course seulement, cibles du moteur par segment ; cibles enregistrées prioritaires si le recalcul diffère (hors tolérances), recalcul gardé dans les tolérances ; paramètres illisibles → `SAVED` ; refus du moteur → `SAVED_CARBS_ONLY` sur la durée du segment ; saisie illisible ou séance simple → aucune cible ; course du S : 0 g, eau du moteur, aucun plafond nul | `SegmentTargetsTest` | OK |
+| Q-085d2-02 | Stock suivi diminué des lignes de l'autre segment (jamais < 0) ; éléments enregistrés répartis par `segmentPosition` | `TriathlonPlanOpsTest` | OK |
+| Q-085d2-03 | ViewModel : ouverture sur le vélo, cibles propres à chaque segment, jauges sur les cibles du segment affiché ; saisie gardée d'un segment à l'autre ; changement non enregistré de l'autre segment compté ; « Proposer » ne touche que le segment affiché, la course ne reprend pas les gels prévus pour le vélo (contre-épreuve : sans plan vélo, elle les prend) ; enregistrement unique avec `segmentPosition`, réouverture dans le bon segment ; actif avec un seul segment ; modèles sur le segment affiché (sport et durée du segment) ; mort du processus ; S : course « Pas de glucides » ; règle d'ouverture (premier « À composer », sinon vélo) | `TriathlonFuelingViewModelTest` | OK |
+| Q-085d2-04 | Écran (Robolectric) : options Vélo · bidon / Course · flasque ≥ 64 dp, choix unique, pastilles « À composer », pas de natation ; « Ce que tu emportes… » ; S : texte du PO avec l'eau, ni jauges ni « Proposer » ; eau et sodium nuls : « Rien à emporter… » et « Rien à prendre » ; pas d'« Horaires des prises » ; retour avec changement non enregistré sur l'autre segment : dialogue existant | `TriathlonFuelingScreenTest` | OK |
+| Q-085d2-05 | « Composer le ravito » : résultat enregistré avec glucides (≤ 1 h 15 : « Modifier » seul) ; accueil : étape COMPOSE sans plan, CONSULT avec plan, jamais « Démarrer » ni « Horaires » ; triathlon illisible : ravito refusé | `TriathlonResultModelTest`, `TriathlonScreensTest`, `MultisportElsewhereTest` | OK |
+| Q-085d2-06 | Contenant lu dans le catalogue des sports (`ContainerUi.name`) | `SportUiTest` | OK |
+| Q-085d2-07 | Moteur, corpus et `:data` inchangés | `git diff -- engine/ data/` vide | OK |
+| Q-085d2-08 | Suite complète + release | Gradle (JDK 21) | **verte** : app 2 667 (201 ignorés), data 222 (1 ignoré), engine 711, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` |
+
+### 140.2 Revue + QA (10/12/2026, qa)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-085d2-09 | Contre-épreuves : `segmentPosition` retiré à l'enregistrement (2 échecs), stock non réservé (1 échec), segment affiché non restauré après mort du processus (1 échec) ; annulées | `TriathlonFuelingViewModelTest` | OK (rouges puis annulées) |
+| Q-085d2-10 | Suite complète JDK 21 `--rerun-tasks` + release | Gradle | **verte** : app 2 667 (201 ignorés), data 222 (1), engine 711, network 153, 0 échec ; `assembleRelease` + `checkReleaseApiKeyEntryAbsent` OK |
+| Q-085d2-11 | Textes du vélo sans glucides (`fueling_tri_bike_nothing*`) | relecture PO | **À faire** (non atteints avec les paramètres livrés) |

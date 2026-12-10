@@ -67,8 +67,10 @@ private val TIME = DateTimeFormatter.ofPattern("HH:mm")
 /**
  * Résultat d'un triathlon : en-tête « Triathlon · M · 2 h 45 », bloc « Sur tout le triathlon » (totaux, sans valeur par
  * heure) ou « Rien à prendre » (≤ 1 h 15), avertissements (une fois chacun), une carte par segment dans l'ordre, listes
- * « Avant » / « Après » une seule fois, lien vers le détail. Jamais de carte accompagnateur ni de « Composer le ravito »
- * (085-d2). [startAtMillis] : départ, pour les heures des segments (`null` : heures non affichées).
+ * « Avant » / « Après » une seule fois, lien vers le détail. Jamais de carte accompagnateur. Ticket 085-d2 : une fois
+ * enregistré, « Composer le ravito » ([onCompose]) si le triathlon a des glucides à prendre
+ * ([TriathlonResultModel.canCompose]), sinon « Modifier » seul. [startAtMillis] : départ, pour les heures des segments
+ * (`null` : heures non affichées).
  */
 @Composable
 fun TriathlonResultContent(
@@ -81,12 +83,12 @@ fun TriathlonResultContent(
     onEditParameters: () -> Unit,
     startAtMillis: Long?,
     scheduleReset: Boolean = false,
+    onCompose: (() -> Unit)? = null,
     zone: ZoneId = ZoneId.systemDefault(),
     scrollState: ScrollState = rememberScrollState()
 ) {
     val resources = LocalResources.current
-    // Ni ravito ni horaires avant les 085-d2 / 085-d3 : une fois enregistré, « Modifier » seul.
-    val primary = if (saveStatus == SaveStatus.SAVED) ResultPrimaryAction.EditOnly else ResultPrimaryAction.Save
+    val primary = TriathlonResultModel.primaryAction(saveStatus, canComposeHere = onCompose != null, calculation)
     SubScreen(
         titleRes = R.string.result_title,
         onBack = onBack,
@@ -97,13 +99,13 @@ fun TriathlonResultContent(
                 saveStatus = saveStatus,
                 saving = saving,
                 onSave = onSave,
-                onCompose = {},
+                onCompose = { onCompose?.invoke() },
                 onEdit = onEditParameters
             )
         }
     ) {
         TriathlonHeader(calculation)
-        if (primary == ResultPrimaryAction.EditOnly) {
+        if (saveStatus == SaveStatus.SAVED) {
             StatusPill(
                 StatusPillState.Ready,
                 stringResource(R.string.result_saved),

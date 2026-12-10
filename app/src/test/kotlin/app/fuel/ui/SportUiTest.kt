@@ -37,7 +37,8 @@ class SportUiTest {
             timelineMarker = R.string.timeline_bottle_marker,
             timelineDetailDone = R.string.timeline_detail_bottle_done,
             timelinePlainWater = R.plurals.timeline_drink_bottles,
-            timelineMix = R.plurals.timeline_drink_mix_bottles
+            timelineMix = R.plurals.timeline_drink_mix_bottles,
+            name = R.string.container_bottle_name
         )
         val flask = ContainerUi(
             reminderToFinish = R.string.reminder_text_flask_to_finish,
@@ -45,7 +46,8 @@ class SportUiTest {
             timelineMarker = R.string.timeline_flask_marker,
             timelineDetailDone = R.string.timeline_detail_flask_done,
             timelinePlainWater = R.plurals.timeline_drink_flasks,
-            timelineMix = R.plurals.timeline_drink_mix_flasks
+            timelineMix = R.plurals.timeline_drink_mix_flasks,
+            name = R.string.container_flask_name
         )
 
         assertEquals(

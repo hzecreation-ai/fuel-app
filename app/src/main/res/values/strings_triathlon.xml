@@ -115,4 +115,21 @@
     <!-- Historique, accueil, nom -->
     <string name="session_tri_default_name">Triathlon %1$s</string>
     <string name="history_tri_line">Triathlon · %1$s · %2$s</string>
+
+    <!-- Ravito par segment (ticket 085-d2, maquette 085 § 3, revue PO des points du 085-d1, point 1) -->
+    <string name="fueling_tri_segment_bike">Vélo</string>
+    <string name="fueling_tri_segment_run">Course</string>
+    <string name="fueling_tri_segments">Segment à composer</string>
+    <string name="fueling_tri_segment_description">%1$s, %2$s, %3$s</string>
+    <string name="fueling_tri_carry_bike">Ce que tu emportes sur le vélo · %1$s</string>
+    <string name="fueling_tri_carry_run">Ce que tu emportes pour la course · %1$s</string>
+    <string name="fueling_tri_run_nothing">Pas de glucides pour la course. Eau : environ %1$s mL, selon ta soif.</string>
+    <string name="fueling_tri_bike_nothing">Pas de glucides pour le vélo. Eau : environ %1$s mL, selon ta soif.</string>
+    <string name="fueling_tri_run_nothing_at_all">Rien à emporter pour la course : bois selon ta soif.</string>
+    <string name="fueling_tri_bike_nothing_at_all">Rien à emporter pour le vélo : bois selon ta soif.</string>
+    <string name="fueling_tri_in_target_pill">Dans la cible</string>
+    <string name="fueling_tri_to_compose_pill">À composer</string>
+    <string name="fueling_tri_no_carbs_pill">Pas de glucides</string>
+    <string name="fueling_tri_nothing_pill">Rien à prendre</string>
+    <string name="fueling_tri_excess_item">%1$s : %2$s</string>
 </resources>

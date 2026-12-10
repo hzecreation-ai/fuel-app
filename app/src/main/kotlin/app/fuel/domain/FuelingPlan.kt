@@ -11,6 +11,7 @@ import app.fuel.engine.CompositionParameters
 import app.fuel.engine.composition.FuelItem
 import app.fuel.engine.composition.GaugeStatus
 import app.fuel.engine.composition.PlanLine
+import app.fuel.engine.multisport.MultisportLeg
 import java.math.BigDecimal
 import java.math.RoundingMode
 import kotlin.math.ceil
@@ -115,6 +116,28 @@ object FuelingPlanOps {
         .filter { Stock.tracks(it.type) }
         .mapNotNull { product -> product.stock?.let { PlanItem.keyOf(product) to it } }
         .toMap()
+
+    /**
+     * Ticket 085-d2 (architecte du 085-d § 5) : [stockLimits] diminué des quantités déjà prévues ailleurs dans la même
+     * séance ([reserved] : lignes de l'autre segment d'un triathlon), jamais sous 0. Sinon « Proposer un plan » pour la
+     * course proposerait les gels déjà emportés sur le vélo.
+     */
+    fun stockLimits(products: List<ProductEntity>, reserved: List<PlanItem>): Map<String, Double> {
+        val used = reserved.groupBy { it.key }.mapValues { (_, lines) -> lines.sumOf { it.quantity } }
+        return stockLimits(products).mapValues { (key, stock) -> maxOf(0.0, round(stock - (used[key] ?: 0.0))) }
+    }
+
+    /**
+     * Ticket 085-d2 : lignes d'un triathlon enregistré, par segment (`session_item.segmentPosition`), chaque segment
+     * regroupé comme [fromSession]. Un élément sans segment connu (ne devrait pas exister) va dans [default].
+     */
+    fun fromSessionByLeg(
+        items: List<SessionItemEntity>,
+        legs: List<MultisportLeg>,
+        default: MultisportLeg
+    ): Map<MultisportLeg, List<PlanItem>> = items
+        .groupBy { item -> legs.firstOrNull { it.position == item.segmentPosition } ?: default }
+        .mapValues { (_, legItems) -> fromSession(legItems) }
 
     /**
      * BUG-031 : lignes rattachées à un produit de [library] (non supprimé) reprises avec ses valeurs à jour ;
