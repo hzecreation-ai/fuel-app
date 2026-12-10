@@ -1,6 +1,6 @@
 # Ticket 124 — Moteur v12 : marge de 2 % partagée sur tout le triathlon
 
-- **Statut** : Revue + QA verte (10/12/2026) ; relecture diététicien avant publication
+- **Statut** : En revue (10/12/2026, plafond d'eau de la course ajouté après la recette PO) ; relecture diététicien avant publication
 - **Taille** : M
 - **Type** : moteur (`:engine`, package `multisport`)
 - **Priorité** : **bloquant pour le 085-d4** (triathlon visible) — décision du porteur du 10/12/2026 « viser 2 % sur tout le triathlon », sur recommandation du PO
@@ -204,3 +204,50 @@ Commits relus : `b93a2d8`, `50ada0c`, `f5f1e16` (branche `feature/124-triathlon-
   du PO : **oui**.
 - Relecture par un diététicien du sport (Q12/R5) toujours requise avant publication, en particulier sur ce plafond et sur
   le report vers le vélo.
+
+## Plafond d'eau de la course du triathlon, 800 mL/h — réalisation (développeur, 10/12/2026)
+Décision du porteur du 10/12/2026 sur la recette PO ci-dessus. Toujours moteur v12 (non publié).
+
+- **`parameters-v11.json` figé avant** (`cafb4b0`, produit sur `c808c99`, 8 588 octets, SHA-256 `542df026…e075`), dans
+  `golden/engine-v11/` (fichier ajouté, aucun fichier du corpus v11 modifié) ; `GoldenCorpusV11Test` rejoue ses cas
+  avec lui. Il ne neutralise pas le plafond pour le triathlon (champ absent = 800), d'où l'exception `GoldenSharedWater`,
+  inchangée.
+- **Moteur** (`8cb76f6`) : `multisport.runMaxWaterMlPerHour` = 800 mL/h [P]. Course calculée avec sa part ; si son eau
+  dépasse 800, elle reçoit le déficit toléré (sueur − 800) × durée (eau ramenée à 800) et l'eau retirée,
+  `movedToBikeMl` = (eau − 800) × durée, baisse la part du vélo (jamais sous 0) ; le vélo est calculé ensuite, dans ses
+  garde-fous. `SharedFluidDeficit` : `bikeShareMl`, `runShareMl`, `runWaterCapMlPerHour`, `movedToBikeMl`, et `bikeMl` /
+  `runMl` = déficits finalement donnés (= étapes `ALLOWED_FLUID_DEFICIT`). Séances simples inchangées.
+- **Corpus** (`9dc0d23`) : `multisport.jsonl` v12 régénéré une fois sur `8cb76f6`, SHA-256 `0a4c20cb…2ce9` ;
+  `cases.jsonl` v12 identique (`cmp`) ; v7 à v11 inchangés. 147 cas reportent de l'eau sur le vélo ; 9 cas de plus
+  avertis (151 → 160, 221 en v11). Tableau avant / après : README v12.
+
+### Critères du PO
+- [x] Eau de la course ≤ 800 mL/h sur tous les succès du corpus (maximum 800,0 ; vérifié par `GoldenMultisportCorpusV12Test`).
+- [x] `tri-free-0005` : course 1 200 → 800 mL/h (vélo 988 → 1 021, perte 2,07 → 2,14 %, averti) ; `tri-free-0049` :
+  1 200 → 800 (vélo à 1 062, déjà à sa limite ; perte 2,94 → 3,25 %, averti).
+- [x] M tempéré (10 à 20 °C, jusqu'à 80 % d'humidité) et L à l'air par défaut sans avertissement (L : course 783 mL/h,
+  sous le plafond).
+- [ ] **Non tenu partout — limite** : L à 20 °C et **80 %** d'humidité est maintenant averti (≈ 2,15 %) ; la course
+  dépasse 800 et le vélo, déjà à 80 % de sa sueur (règle du prorata : les deux boivent la même part), ne peut pas boire
+  le report. Le critère « M et L tempérés sans avertissement » tient pour L jusqu'à 20 °C et 60 % d'humidité. Rien n'est
+  forcé (les garde-fous priment) : à trancher par le PO.
+- [x] Tableau avant / après dans le README v12.
+
+### Effet chiffré (70 kg, sudation par défaut ; v12 marge seule → v12 avec plafond)
+| Format | Course (mL/h) | Vélo (mL/h) | Perte | Avertissement |
+|---|---|---|---|---|
+| M, air par défaut | 444 → 444 | 376 → 376 | 2,00 → 2,00 % | non |
+| M, 30 °C | 813 → 800 | 688 → 697 | 2,00 → 2,00 % | non |
+| L, air par défaut | 783 → 783 | 572 → 572 | 2,00 → 2,00 % | non |
+| L, 30 °C | 1 114 → 800 | 814 → 814 | 2,18 → 3,12 % | oui |
+| XXL, air par défaut | 832 → 800 | 480 → 480 | 3,29 → 3,51 % | oui |
+| XXL, 30 °C | 1 114 → 800 | 643 → 643 | 4,21 → 6,35 % | oui |
+
+**Point pour le PO** : sur les formats chauds, le vélo est déjà à sa limite (80 % de sa sueur), le report n'y passe
+pas ; le plafond échange de la perte contre la tolérance digestive (XXL à 30 °C : 6,35 % contre 4,21 %, v11 : 4,89 %).
+Conforme à la règle demandée (« ce qui ne peut pas être reporté reste en perte »), mais l'écart est important.
+
+### Comment tester
+- `./gradlew :engine:test --tests '*MultisportRunWaterCapTest*'` ;
+  `./gradlew :app:testDebugUnitTest --tests 'app.fuel.domain.golden.*'`.
+- Suite complète JDK 21 `--rerun-tasks` verte : app 2 702 (201 ignorés), data 222 (1 ignoré), engine 744, network 153, 0 échec ; spotless, lint, `:engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts. Couverture `:engine` 98,7 % ; `multisport` 0 branche manquée sur 121. Contre-épreuve (report vers le vélo supprimé) : 5 tests moteur et `GoldenMultisportCorpusV12Test` rouges ; annulée.

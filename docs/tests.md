@@ -5088,3 +5088,19 @@ Parts du vélo et de la course inversées dans `MultisportEngine.sharedFluidDefi
 
 ### 143.3 Résultats
 Suite complète (JDK 21) verte : app 2 701 (201 ignorés), data 222 (1 ignoré), engine 736, network 153, 0 échec ; spotless, lint, `:engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts. Couverture `:engine` 98,7 % des instructions ; package `multisport` : 0 branche manquée sur 117. Corpus v7 à v11 inchangés (SHA-256) ; `cases.jsonl` v12 = v11 à `engineVersion` près (`sed` + `cmp`).
+
+### 143.5 Plafond d'eau de la course du triathlon, 800 mL/h (recette PO du 124, décision du porteur du 10/12/2026) — réalisation
+| Fichier | Ce qui est vérifié |
+|---|---|
+| `engine/…/multisport/MultisportRunWaterCapTest` (8 tests) | course ≤ 800 mL/h sur 4 formats × 4 airs × 3 sportifs, vélo dans ses garde-fous, des courses seules au-delà de 800 inchangées ; report absorbé par le vélo (70.3 à 20 °C 60 % : course 800, report = (eau sans plafond − 800) × durée, eau totale inchangée, perte 2 % pile, pas d'avertissement) ; vélo à 80 % de sa sueur : report en perte, averti (70.3 à 25 °C) ; report plus grand que la part du vélo : part à 0, vélo à son plafond (XXL à 30 °C) ; rien sous le plafond ; plafond lu dans les paramètres (900) ; M de 10 à 20 °C jusqu'à 80 % et L à l'air par défaut sans avertissement ; **limite : L à 20 °C 80 % averti** |
+| `MultisportParametersTest` | valeur par défaut 800 ; 0 et NaN refusés |
+| `GoldenCorpusV11Test` (+ 1) | cas `DEFAULT` rejoués avec `parameters-v11.json` (figé avant le paramètre, `cafb4b0`), empreinte `542df026…` épinglée, sans `runMaxWaterMlPerHour` |
+| `GoldenMultisportCorpusV12Test` | parts, report et déficits recalculés depuis le fichier ; **eau de la course ≤ 800 mL/h sur chaque succès** ; report présent, plus grand que la part du vélo, et absent |
+
+Tests existants modifiés : `MultisportSharedFluidMarginTest` (1 200 mL/h vérifié sur le vélo, course à 800 ; reste nul : parts nulles ; critère M et L jusqu'à 60 % d'humidité), `MultisportExpectedLossTest` (bornes « eau à 80 % de la sueur » refaites sur un 70.3 à 10 °C où la course reste sous 800 ; avertissements des segments avec le plafond de la course relevé à 1 200 mL/h), `MultisportTotalCapTest` (plafond de la course relevé à 1 200 mL/h pour garder le cas « 1 200 sur chaque segment »).
+
+Contre-épreuve : report vers le vélo supprimé (part du vélo non diminuée) ⇒ 5 tests de `MultisportRunWaterCapTest` et `GoldenMultisportCorpusV12Test` (« every triathlon case gives its frozen result ») rouges ; annulée (`git diff` du moteur vide).
+
+Corpus : `multisport.jsonl` v12 régénéré une fois sur `8cb76f6` (dossier temporaire), SHA-256 `0a4c20cb…2ce9` ; `cases.jsonl` v12 reproduit octet pour octet (`cmp`), non réécrit ; v7 à v11 inchangés. 147 cas reportent de l'eau sur le vélo ; avertis 151 → 160.
+
+Résultats : Suite complète JDK 21 `--rerun-tasks` verte : app 2 702 (201 ignorés), data 222 (1 ignoré), engine 744, network 153, 0 échec ; spotless, lint, `:engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts. Couverture `:engine` 98,7 % ; `multisport` 0 branche manquée sur 121.
