@@ -173,7 +173,9 @@ fun NewSessionRoute(
             onSave = viewModel::save,
             onEditParameters = viewModel::editParameters,
             startAtMillis = state.calculationStartAtMillis,
-            scheduleReset = edit.scheduleReset
+            scheduleReset = edit.scheduleReset,
+            // Ticket 085-d2 : ravito par segment, une fois le triathlon enregistré.
+            onCompose = state.savedSessionId?.let { id -> onCompose?.let { compose -> { compose(id) } } }
         )
 
         state.step == SessionStep.DETAIL && triathlonCalculation != null ->

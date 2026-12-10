@@ -155,6 +155,18 @@ private fun SessionRequest.intensityValue1(): Double? = when (intensityMode) {
 fun SessionEntity.storedMultisportRequestOrNull(): MultisportRequest? =
     (storedInputsOrNull() as? StoredInputs.Multisport)?.request
 
+/**
+ * Détail du calcul d'un triathlon enregistré (`calcDetailsJson`, [MultisportDetailsSnapshot]) : cibles enregistrées de
+ * chaque segment (ticket 085-d2) ; `null` pour une séance simple ou un JSON absent ou illisible.
+ */
+fun SessionEntity.storedMultisportDetailsOrNull(): MultisportDetailsSnapshot? =
+    if (format != SessionFormat.MULTISPORT) {
+        null
+    } else {
+        runCatching { PersistenceJson.decodeFromString(MultisportDetailsSnapshot.serializer(), calcDetailsJson) }
+            .getOrNull()
+    }
+
 /** Distances saisies, lues dans les segments enregistrés (jamais dans `inputsJson`). */
 fun List<SessionSegmentEntity>.distancesByLeg(): Map<MultisportLeg, Double?> =
     MultisportLeg.entries.filter { it.sport != null }
@@ -163,7 +175,7 @@ fun List<SessionSegmentEntity>.distancesByLeg(): Map<MultisportLeg, Double?> =
 /**
  * Ce qu'une séance enregistrée permet (revue de l'architecte du 085-d § 7) : **un seul** prédicat par action, lu par
  * l'accueil, l'écran Horaires, la liste et la séance en cours. Un triathlon (`MULTISPORT`) se prépare et se consulte
- * seulement ; le 085-e n'aura qu'à changer [canStart], les 085-d2 / 085-d3 [canComposeFueling] / [canSchedule].
+ * seulement ; le 085-e n'aura qu'à changer [canStart], le 085-d3 [canSchedule].
  */
 object SessionCapabilities {
     /** « Démarrer » (accueil, Horaires, liste) et entrée de la séance en cours : séance simple seulement (jusqu'au 085-e). */
@@ -172,8 +184,16 @@ object SessionCapabilities {
     /** « Carte accompagnateur » : jamais pour un triathlon (maquette 085 § 2.7). */
     fun canShowCompanionCard(session: SessionEntity): Boolean = session.format == SessionFormat.SINGLE
 
-    /** « Composer le ravito » : séance simple seulement jusqu'au 085-d2 (ravito par segment). */
-    fun canComposeFueling(session: SessionEntity): Boolean = session.format == SessionFormat.SINGLE
+    /**
+     * « Composer le ravito » : séance simple ; triathlon (ticket 085-d2, ravito par segment) avec des glucides à prendre
+     * (vélo ou course) et une saisie lisible (sinon le résultat se lit en lecture seule, architecte du 085-d § 6).
+     */
+    fun canComposeFueling(session: SessionEntity): Boolean = when (session.format) {
+        SessionFormat.SINGLE -> true
+
+        SessionFormat.MULTISPORT ->
+            session.targetCarbsTotalG > CARBS_EPSILON && session.storedMultisportRequestOrNull() != null
+    }
 
     /** « Horaires » : séance simple seulement jusqu'au 085-d3 (Horaires à segments). */
     fun canSchedule(session: SessionEntity): Boolean = session.format == SessionFormat.SINGLE
@@ -189,4 +209,6 @@ object SessionCapabilities {
      * refuse un triathlon ; l'action n'est donc pas proposée (BUG-213).
      */
     fun canReplan(session: SessionEntity): Boolean = readsAsSingle(session)
+
+    private const val CARBS_EPSILON = 1e-6
 }

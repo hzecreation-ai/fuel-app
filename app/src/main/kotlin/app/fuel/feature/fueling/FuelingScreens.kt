@@ -44,11 +44,13 @@ import app.fuel.data.db.entity.PlanTemplateWithItems
 import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.model.ProductType
 import app.fuel.domain.PlanItem
+import app.fuel.domain.SessionCapabilities
 import app.fuel.domain.isShortSession
 import app.fuel.engine.CompositionParameters
 import app.fuel.engine.composition.GaugeStatus
 import app.fuel.engine.composition.Nutrient
 import app.fuel.engine.composition.NutrientGauge
+import app.fuel.engine.multisport.MultisportLeg
 import app.fuel.feature.products.ProductTypeDialog
 import app.fuel.feature.products.labelRes
 import app.fuel.feature.products.productSummary
@@ -104,7 +106,8 @@ fun FuelingRoute(
         onSchedule = onSchedule,
         onCreateProduct = onCreateProduct,
         onReset = viewModel::reset,
-        onClose = onClose
+        onClose = onClose,
+        onSelectLeg = viewModel::selectLeg
     )
 }
 
@@ -128,7 +131,8 @@ fun FuelingContent(
     onSchedule: (() -> Unit)? = null,
     onCreateProduct: ((ProductType, ProductEntity?) -> Unit)? = null,
     onReset: () -> Unit = {},
-    onClose: (() -> Unit)? = null
+    onClose: (() -> Unit)? = null,
+    onSelectLeg: (MultisportLeg) -> Unit = {}
 ) {
     val resources = LocalResources.current
     val snackbar = remember { SnackbarHostState() }
@@ -179,11 +183,17 @@ fun FuelingContent(
             text = {
                 Column {
                     Text(stringResource(R.string.fueling_excess_text))
-                    val evaluation = state.evaluation
-                    state.excessWarnings.forEach { code ->
-                        val text = evaluation?.let { code.planWarningText(resources, it, state.parameters) }
-                            ?: code.text(resources, state.parameters)
-                        Text("• " + text)
+                    // Ticket 085-d2 : dépassements des deux segments d'un triathlon, chacun précédé de son segment.
+                    state.excessDetails.forEach { warning ->
+                        val text = warning.code.planWarningText(resources, warning.evaluation, state.parameters)
+                        val line = warning.leg?.let { leg ->
+                            resources.getString(
+                                R.string.fueling_tri_excess_item,
+                                resources.getString(leg.fuelingLabelRes()),
+                                text
+                            )
+                        } ?: text
+                        Text("• " + line)
                     }
                 }
             },
@@ -236,16 +246,34 @@ fun FuelingContent(
     // Jauges épinglées hors du défilement, sauf en grande police (jauges en lignes) ou en fenêtre basse (paysage,
     // BUG-200) : elles prendraient l'écran.
     val pinGauges = FuelingGaugeModel.pinGauges(LocalDensity.current.fontScale, windowHeightDp())
-    val showGauges = !state.notFound && state.targets != null && state.evaluation != null
+    // Ticket 085-d2 : triathlon, segment affiché ; un segment sans glucides n'a ni jauges ni plan à composer.
+    val segment = state.selectedSegment.takeIf { !state.notFound }
+    val nothingToCompose = segment?.nothingToCompose == true
+    val showGauges = !state.notFound && state.targets != null && state.evaluation != null && !nothingToCompose
+    val selector: @Composable () -> Unit = {
+        SegmentSelector(state.segments, state.selectedLeg, onSelectLeg)
+    }
     SubScreen(
         titleRes = R.string.fueling_title,
         onBack = { requestLeave(false) },
         onClose = onClose?.let { { requestLeave(true) } },
         snackbar = snackbar,
-        header = if (pinGauges && showGauges) {
-            { GaugesBlock(state, pinned = true) }
-        } else {
-            null
+        // Le sélecteur des segments reste sous la barre avec les jauges épinglées (maquette 085 § 3).
+        header = when {
+            segment != null && pinGauges -> {
+                {
+                    Column {
+                        selector()
+                        if (showGauges) GaugesBlock(state, pinned = true)
+                    }
+                }
+            }
+
+            pinGauges && showGauges -> {
+                { GaugesBlock(state, pinned = true) }
+            }
+
+            else -> null
         },
         floatingAction = if (state.session != null) {
             { BottomAction(state, onSchedule, requestSave) }
@@ -261,6 +289,17 @@ fun FuelingContent(
             return@SubScreen
         }
         val targets = state.targets ?: return@SubScreen
+        if (segment != null) {
+            if (!pinGauges) selector()
+            CarryText(segment)
+            if (nothingToCompose) {
+                NothingToCompose(segment)
+                // Produits restés d'un plan antérieur : on peut encore les retirer.
+                if (state.lines.isNotEmpty()) PlanSection(state, onPropose, onReset, onAdjust)
+                Spacer(Modifier.height(FuelDimens.sectionGap))
+                return@SubScreen
+            }
+        }
         TargetsText(state)
         // Ticket 084-g (CA4, CA22 du 084) : sport d'eau, conseil de choix des produits au ravitaillement.
         if (state.session?.sport?.waterVenues?.isNotEmpty() == true) {
@@ -619,8 +658,10 @@ private fun warningTexts(state: FuelingUiState, resources: Resources): List<Stri
 private fun BottomAction(state: FuelingUiState, onSchedule: (() -> Unit)?, requestSave: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(FuelDimens.targetGap)) {
         SaveReminder(state)
+        // Ticket 085-d2 : pas d'« Horaires » pour un triathlon avant le 085-d3 (`SessionCapabilities.canSchedule`).
         val scheduleAction = onSchedule.takeIf {
-            !state.hasUnsavedChanges && state.savedLines.isNotEmpty() && !state.saving
+            !state.hasUnsavedChanges && state.savedLines.isNotEmpty() && !state.saving &&
+                state.session?.let(SessionCapabilities::canSchedule) == true
         }
         if (scheduleAction != null) {
             FuelButton(
