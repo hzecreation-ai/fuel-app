@@ -377,16 +377,20 @@ projet, à relire par le diététicien avant publication (Q12/R5).
 | Transitions T1 et T2 dans la perte cumulée : aucune boisson, sueur au débit du segment **suivant** (T1 : vélo, T2 : course) × durée de la transition (**validée par le PO le 10/12/2026 [P]**) ; XXL à 30 °C, 60 %, 70 kg : + 223 mL (T1 8 min : 107 mL, T2 5 min : 116 mL), soit + 0,32 point (4,57 % → 4,89 %) | — | [P] | — (prudence : la transition se fait en plein effort, souvent au soleil) |
 | Marge d'eau **partagée** sur tout le triathlon (ticket 124, moteur v12, `MultisportResult.sharedFluidDeficit` ; décision du porteur du 10/12/2026, revue du PO du ticket 123, § 2) : marge du triathlon = 2 % du poids − perte de la natation − perte des transitions ; le reste, s'il est positif, est réparti entre vélo et course **au prorata de leur sueur estimée** (débit × durée) et devient le déficit toléré de leur calcul d'eau (étape `ALLOWED_FLUID_DEFICIT` du segment) ; reste ≤ 0 : 0 mL, l'eau de chaque segment vise son plafond. Sans garde-fou qui lie, la perte cumulée vaut 2 % pile (comme une séance simple, sans avertissement) | 2 % du poids (`hydration.allowedBodyMassLossFraction`, aucun paramètre nouveau) | [F] objectif < 2 % sur l'effort entier / [P] répartition au prorata de la sueur | Sawka M. N. et al. 2007, *MSSE* 39:377-390 ; Thomas, Erdman, Burke 2016, *MSSE* 48:543-568 |
 | Garde-fous de l'eau **inchangés** après le partage, segment par segment : eau ≤ 80 % de la sueur estimée et ≤ 1 200 mL/h (et plafond du sport), la limite liée à la sueur passant avant le plancher de 300 mL/h ; boire moins que la perte reste garanti, aucun risque d'hyponatrémie ajouté. Plafond de la course du triathlon (glucides, `RUN_CAP`) appliqué après le partage | 80 %, 1 200 mL/h, 300 mL/h | [F] | Hew-Butler T. et al. 2015, *Clin J Sport Med* 25:303-320 ; Hoffman M. D., Stuempfle K. J. 2015, *MSSE* 47:1781-1787 |
+| Eau de la **course du triathlon** au plus (`multisport.runMaxWaterMlPerHour`, recette PO du ticket 124, décision du porteur du 10/12/2026) ; au-delà, la course reçoit le déficit toléré qui ramène son eau au plafond et l'eau retirée (mL) est **reportée sur le vélo** (sa part de la marge baisse d'autant, jamais sous 0), dans ses garde-fous (≤ 80 % de la sueur, ≤ 1 200 mL/h) ; ce que le vélo ne peut pas boire reste en perte (avertissement du triathlon au-delà de 2 %). Séances de course seule inchangées | 800 mL/h | [F] fourchette / [P] seuil et report | Sawka M. N. et al. 2007, *MSSE* 39:377-390 (ACSM : 0,4 à 0,8 L/h comme point de départ) ; Pfeiffer B. et al. 2012, *MSSE* 44:344-351 et de Oliveira E. P. et al. 2014, *Sports Med* 44 Suppl 1:S79-85 (troubles digestifs plus fréquents en course à pied, surtout en fin de triathlon) |
 
 - **Relecture par un diététicien du sport avant publication** (fiche 085-a, « Points à relire ») : plancher imposé de
   30 g/h et seuil de 30 min par segment ; base et répartition du rattrapage ; durée du segment pour la course d'un
   format long ; ordre d'application du plafond total ; **seuil de perte cumulée et compte des transitions (ticket 123)** ;
   **répartition de la marge et eau de la course (ticket 124)**.
-- **Effet du partage (ticket 124, 70 kg, sudation par défaut, formats préremplis)** : M et L jusqu'à 20 °C à 2 % au
-  plus, sans avertissement (v11 : M jusqu'à 2,4 %, averti dès ≈ 15 °C ; L 3,1 à 4,5 %, toujours averti) ; le XXL reste averti même à 10 °C (2,6 à
-  2,7 %), la part non remplaçable de la sueur (20 %) suffisant à dépasser 2 % sur ≈ 12 h ; XXL à 30 °C : 4,9 % → 4,2 %.
-  **Vigilance digestive [P]** : l'eau prévue de la course monte (L à l'air par défaut : 368 → 783 mL/h ; XXL à 30 °C :
-  1 098 → 1 114 mL/h), sur l'effort le moins toléré ; toujours ≤ 80 % de la sueur et ≤ 1 200 mL/h.
+- **Effet du partage et du plafond de la course (ticket 124, 70 kg, sudation par défaut, formats préremplis)** : M
+  jusqu'à 20 °C et L jusqu'à 20 °C et 60 % d'humidité à 2 % au plus, sans avertissement (v11 : M jusqu'à 2,4 %, averti
+  dès ≈ 15 °C ; L 3,1 à 4,5 %, toujours averti). **Limite** : L à 20 °C et 80 % d'humidité averti (≈ 2,15 %), la course
+  dépasse 800 mL/h et le vélo, déjà à 80 % de sa sueur, ne peut pas boire le report. Le XXL reste averti même à 10 °C
+  (2,6 à 2,7 %), la part non remplaçable de la sueur (20 %) suffisant à dépasser 2 % sur ≈ 12 h. Eau de la course v11 →
+  v12 : L à l'air par défaut 368 → 783 mL/h (perte 4,37 → 2,00 %) ; L à 30 °C 721 → 800 mL/h (4,51 → 3,12 %) ; XXL à
+  30 °C 1 098 → 800 mL/h (4,89 → 6,35 %) : **le plafond de la course échange de la perte contre la tolérance digestive
+  [P]**, le vélo de ces formats chauds étant déjà à sa limite.
 
 ## Composition du ravito (RAV-2, ticket 006) — à valider (D1)
 
