@@ -1,12 +1,15 @@
 package app.fuel.domain.golden
 
 import app.fuel.domain.TriathlonPreset
+import app.fuel.engine.ENGINE_VERSION
 import app.fuel.engine.multisport.CarbAdjustment
 import app.fuel.engine.multisport.MultisportWarning
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.double
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -18,8 +21,15 @@ import org.junit.Test
 /**
  * Non-régression du triathlon, corpus figé du moteur v10 (ticket 085-c) : `golden/engine-v10/multisport.jsonl`. Chaque
  * cas est recalculé par l'appli (`MultisportRequest.toInput`, `MultisportEngine`, puis composition et échéancier par
- * segment pour le sous-ensemble) et comparé à son résultat figé, **sans exception** ; codes égaux dans l'ordre, nombres à
- * 1e-9 près en relatif. Un écart veut dire que le calcul a changé : corriger le code, jamais le fichier.
+ * segment pour le sous-ensemble) et comparé à son résultat figé ; codes égaux dans l'ordre, nombres à 1e-9 près en
+ * relatif. Un écart veut dire que le calcul a changé : corriger le code, jamais le fichier.
+ *
+ * Depuis le moteur v11 (ticket 123), **seules exceptions**, nommées dans [comparedFrozen] et [comparedActual] : la clé
+ * `engineVersion` (figée à 10) comparée à [ENGINE_VERSION], comme aux corpus v7 à v10 ; la perte de poids attendue
+ * jugée sur le triathlon entier (formule, aucun paramètre ne change, d'où pas de `parameters-v10.json`) :
+ * `EXPECTED_LOSS_ABOVE_TARGET` retiré des avertissements d'eau des segments figés, clés `expectedBodyMassLoss` et
+ * `hydrationWarnings` du v11 retirées du résultat recalculé. Tout le reste (cibles, eau, sodium, étapes, plans) est
+ * comparé tel quel ; le triathlon du v11 est figé dans `golden/engine-v11/multisport.jsonl`.
  */
 class GoldenMultisportCorpusV10Test {
     private val text: String by lazy { GoldenResources.text(GoldenResources.MULTISPORT_CASES, GoldenResources.DIR_V10) }
@@ -43,7 +53,12 @@ class GoldenMultisportCorpusV10Test {
                 frozenRequest,
                 GoldenMultisportResources.requestJson(line.case.request)
             ).map { it.replaceFirst(" : expected", " : request") }
-            request + GoldenDiff.diff(line.case.id, line.expected, GoldenMultisportSnapshot.of(line.case))
+            request +
+                GoldenDiff.diff(
+                    line.case.id,
+                    comparedFrozen(line.expected),
+                    comparedActual(GoldenMultisportSnapshot.of(line.case))
+                )
         }
         if (differences.isNotEmpty()) {
             fail(GoldenDiff.message("Corpus figé du triathlon : le calcul a changé", differences))
@@ -127,6 +142,53 @@ class GoldenMultisportCorpusV10Test {
         assertEquals(emptyList<String>(), violations)
     }
 
+    /**
+     * Ticket 123 : la règle retirée des segments était « avertissement du segment ⇔ perte du segment > 2 % » ; vérifiée
+     * sur le fichier figé, elle borne l'exception de [comparedFrozen] à ce seul code.
+     */
+    @Test
+    fun `the frozen segment loss warnings are exactly the per-segment rule removed by v11`() {
+        val violations = successes.flatMap { line ->
+            line.segments().filter { segment ->
+                val hydration = segment.getValue("hydration").jsonObject
+                val percent = hydration.getValue("expectedBodyMassLossPercent").jsonPrimitive.double
+                val warned = "EXPECTED_LOSS_ABOVE_TARGET" in hydration.codes("warnings")
+                segment.getValue("leg").jsonPrimitive.content != "SWIM" && warned != (percent > 2.0 + EPS)
+            }.map { line.case.id }
+        }
+        assertEquals(emptyList<String>(), violations)
+        assertTrue(
+            "le fichier figé contient des avertissements de segment",
+            successes.any { line -> line.segments().any { "EXPECTED_LOSS_ABOVE_TARGET" in it.hydrationCodes() } }
+        )
+    }
+
+    /** Exceptions du moteur v11 sur le résultat figé : `engineVersion` (10) et perte attendue des segments. */
+    private fun comparedFrozen(expected: JsonObject): JsonObject {
+        if (expected["engineVersion"] == null) return expected
+        assertEquals(
+            "engineVersion figée du corpus v10",
+            FROZEN_ENGINE_VERSION,
+            expected.getValue("engineVersion").jsonPrimitive.int
+        )
+        val segments = expected.getValue("segments").jsonArray.map { element ->
+            val segment = element.jsonObject
+            val hydration = segment.getValue("hydration").jsonObject
+            val warnings =
+                JsonArray(hydration.getValue("warnings").jsonArray.filter { it.jsonPrimitive.content != LOSS })
+            JsonObject(segment + ("hydration" to JsonObject(hydration + ("warnings" to warnings))))
+        }
+        return JsonObject(
+            expected + mapOf("engineVersion" to JsonPrimitive(ENGINE_VERSION), "segments" to JsonArray(segments))
+        )
+    }
+
+    /** Résultat recalculé en v11 sans ses clés propres (perte cumulée du ticket 123). */
+    private fun comparedActual(actual: JsonObject): JsonObject =
+        JsonObject(actual - "expectedBodyMassLoss" - "hydrationWarnings")
+
+    private fun JsonObject.hydrationCodes(): List<String> = getValue("hydration").jsonObject.codes("warnings")
+
     private val GoldenMultisportLine.outcome: String get() = expected.getValue("outcome").jsonPrimitive.content
 
     private fun GoldenMultisportLine.segments(): List<JsonObject> =
@@ -152,5 +214,10 @@ class GoldenMultisportCorpusV10Test {
         const val SHA256 = "65aed977dc479f893625b58274c3d15c8405d1909fabdcbb0311c4a78838165c"
 
         const val EPS = 1e-9
+
+        /** Version du moteur au moment du gel du corpus (ticket 085-c). */
+        const val FROZEN_ENGINE_VERSION = 10
+
+        const val LOSS = "EXPECTED_LOSS_ABOVE_TARGET"
     }
 }

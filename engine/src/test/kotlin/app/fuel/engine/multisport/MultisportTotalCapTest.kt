@@ -149,7 +149,14 @@ class MultisportTotalCapTest {
         val max = EngineParameters.DEFAULT.hydration.maxWaterMlPerHour
         for (segment in listOf(result.bike, result.run)) {
             val simple = alone(if (segment.leg == MultisportLeg.BIKE) input.bike else input.run)
-            assertEquals(simple.hydration, segment.result.hydration)
+            // Ticket 123 : eau et sodium du segment seul, sauf la perte attendue, jugée sur le triathlon entier.
+            assertEquals(
+                simple.hydration.copy(
+                    warnings = simple.hydration.warnings - WarningCode.EXPECTED_LOSS_ABOVE_TARGET
+                ),
+                segment.result.hydration
+            )
+            assertTrue(WarningCode.EXPECTED_LOSS_ABOVE_TARGET in simple.hydration.warnings)
             assertEquals(max, segment.result.hydration.values.waterMlPerHour, delta)
             assertTrue(WarningCode.WATER_CAPPED_AT_MAX in segment.result.hydration.warnings)
         }

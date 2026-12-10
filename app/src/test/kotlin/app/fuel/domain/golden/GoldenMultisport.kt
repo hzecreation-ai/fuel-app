@@ -135,6 +135,24 @@ object GoldenMultisportSnapshot {
             put("sodiumMg", r.totals.sodiumMg)
         }
         putCodes("warnings", r.warnings)
+        // Ticket 123 (moteur v11) : perte de poids attendue cumulée et avertissements du triathlon entier.
+        putJsonObject("expectedBodyMassLoss") {
+            val l = r.expectedBodyMassLoss
+            putJsonArray("segmentsMl") {
+                add(l.swimMl)
+                add(l.t1Ml)
+                add(l.bikeMl)
+                add(l.t2Ml)
+                add(l.runMl)
+            }
+            put("totalMl", l.totalMl)
+            put("bodyMassKg", l.bodyMassKg)
+            put("percent", l.percent)
+            put("targetPercent", l.targetPercent)
+            put("aboveTarget", l.aboveTarget)
+            putSteps(l.steps)
+        }
+        putCodes("hydrationWarnings", r.hydrationWarnings)
         put("advice", advice(r.advice))
         putJsonArray("recovery") {
             add(r.recovery.minCarbGrams)
@@ -277,6 +295,74 @@ object GoldenMultisportFactory {
         invalid().forEach { (request, note) -> add(GoldenFamilies.TRI_INVALID, request, note) }
         return cases
     }
+
+    /**
+     * Cas du triathlon du corpus v11 (ticket 123) : ceux du v10 ([all], mêmes identifiants et même ordre), puis la
+     * famille `tri-cumulative-loss` (perte de poids attendue cumulée).
+     */
+    fun v11(): List<GoldenMultisportCase> = all() + cumulativeLoss().mapIndexed { i, (request, note) ->
+        val family = GoldenFamilies.TRI_CUMULATIVE_LOSS
+        GoldenMultisportCase(
+            "$family-${(i + 1).toString().padStart(4, '0')}",
+            family,
+            note,
+            GoldenParameters.DEFAULT,
+            request
+        )
+    }
+
+    /**
+     * Perte cumulée (ticket 123) : L et XXL à la chaleur (30 °C 60 %, 35 °C 40 %, 27 °C 75 %) × sudation par défaut /
+     * forte × 60 / 85 kg ; M de 10 à 25 °C ; S à 30 °C de part et d'autre du seuil par la durée de T2 ; natation seule
+     * au-dessus du seuil ; XXL à 30 °C sans transition et avec des transitions de 10 min.
+     */
+    private fun cumulativeLoss(): List<Pair<MultisportRequest, String>> {
+        val long = PRESETS.filter { it.preset == TriathlonPreset.HALF || it.preset == TriathlonPreset.FULL }
+        val airs = listOf(30.0 to 60.0, 35.0 to 40.0, 27.0 to 75.0)
+        val heat = long.flatMap { p ->
+            airs.flatMap { (t, h) ->
+                listOf(null, SweatProfile.HEAVY).flatMap { profile ->
+                    listOf(60.0, 85.0).map { mass ->
+                        val conditions = MultisportConditions(t, h, sweatProfile = profile, bodyMassKg = mass)
+                        presetRequest(p, conditions) to
+                            "${p.preset} $t °C $h %, sudation ${profile ?: "défaut"}, $mass kg"
+                    }
+                }
+            }
+        }
+        val standard = PRESETS.first { it.preset == TriathlonPreset.STANDARD }
+        val mild = listOf(10.0, 15.0, 20.0, 25.0).map { t ->
+            presetRequest(standard, MultisportConditions(t, 60.0, bodyMassKg = BODY_MASS)) to "M $t °C 60 %, 70 kg"
+        }
+        val sprint = PRESETS.first { it.preset == TriathlonPreset.SPRINT }
+        val bounds = listOf(2.0, 4.0, 4.5, 6.0).map { t2 ->
+            presetRequest(sprint.copy(t2 = t2), HOT) to "S 30 °C 60 %, T2 $t2 min : cumul autour de 2 %"
+        }
+        val full = PRESETS.first { it.preset == TriathlonPreset.FULL }
+        val transitions = listOf(0.0, 10.0).map { minutes ->
+            presetRequest(full.copy(t1 = minutes, t2 = minutes), HOT) to "XXL 30 °C 60 %, T1 et T2 de $minutes min"
+        }
+        val swim = tri(
+            240.0,
+            0.0,
+            31.0,
+            0.0,
+            31.0,
+            conditions = MultisportConditions(10.0, 60.0, bodyMassKg = 50.0)
+        ) to "natation de 4 h sans boisson, 50 kg : natation seule au-dessus de 2 %"
+        return heat + mild + bounds + transitions + swim
+    }
+
+    private fun presetRequest(p: Preset, conditions: MultisportConditions) = tri(
+        p.swim,
+        p.t1,
+        p.bike,
+        p.t2,
+        p.run,
+        bikeRequest = bikePower(p.bike, p.bikeIf),
+        conditions = conditions,
+        preset = p.preset
+    )
 
     /** 4 formats × natation Tempo / Course × vélo puissance / ressenti × intestin entraîné × air doux / chaud. */
     private fun presets(): List<Triple<MultisportRequest, String, Boolean>> = PRESETS.flatMap { p ->

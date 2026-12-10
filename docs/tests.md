@@ -5035,3 +5035,34 @@ Passe unique revue de code + QA sur `git diff develop...HEAD` (`74c5f1b`, `66fc9
 | Q-085d2-09 | Contre-épreuves : `segmentPosition` retiré à l'enregistrement (2 échecs), stock non réservé (1 échec), segment affiché non restauré après mort du processus (1 échec) ; annulées | `TriathlonFuelingViewModelTest` | OK (rouges puis annulées) |
 | Q-085d2-10 | Suite complète JDK 21 `--rerun-tasks` + release | Gradle | **verte** : app 2 667 (201 ignorés), data 222 (1), engine 711, network 153, 0 échec ; `assembleRelease` + `checkReleaseApiKeyEntryAbsent` OK |
 | Q-085d2-11 | Textes du vélo sans glucides (`fueling_tri_bike_nothing*`) | relecture PO | **À faire** (non atteints avec les paramètres livrés) |
+
+## 141. Moteur v11 : perte de poids attendue cumulée du triathlon (ticket 123) — réalisation
+
+> § 140 réservé au 085-d2 (développé en parallèle).
+
+### 141.1 Tests ajoutés
+| Fichier | Ce qui est vérifié |
+|---|---|
+| `engine/…/multisport/MultisportExpectedLossTest` (14 tests) | perte de chaque segment = (sueur − eau prévue) × durée, natation sans boisson, T1 / T2 au débit de sueur du segment suivant, total / poids, étapes `BODY_MASS` et `EXPECTED_BODY_MASS_LOSS` ; transitions de 0 min ; **XXL à 30 °C 60 % : avertit une fois alors qu'aucun segment seul n'avertit** ; **M à 10 °C : n'avertit pas** ; M à l'air par défaut : avertit (segments < 2 %, cumul > 2 %) ; bornes juste sous / juste au-dessus / exactement à 2 % (durée de T2 calculée) ; natation seule au-dessus de 2 % ; jamais sur un segment, sur le triathlon si et seulement si cumul > 2 % (4 formats × 4 airs × 3 sportifs) ; autres avertissements d'eau des segments gardés dans l'ordre ; seuil lu dans les paramètres ; poids de référence sans saisie |
+| `app/…/TriathlonResultModelTest` (+ 2) | XXL à 30 °C : `EXPECTED_LOSS_ABOVE_TARGET` affiché une fois, en premier, lu dans `MultisportResult.hydrationWarnings`, jamais dans un segment ; chaleur du vélo gardée ; M à 10 °C : rien |
+| `GoldenCorpusV11Test` | `cases.jsonl` v11 = cas v10, sorties identiques hors `engineVersion` |
+| `GoldenMultisportCorpusV11Test` | comparaison stricte des 285 cas ; perte cumulée recalculée depuis le fichier et règle « avertissement ⇔ cumul > 2 % » sur chaque succès ; jamais sur un segment ; ≥ 10 cas du risque (193) ; les 250 cas du v10 repris, seuls changent `engineVersion`, le code retiré des segments et les deux nouvelles clés |
+| `GoldenMultisportCorpusV10Test` (+ 1) | rejeu avec exceptions nommées (`engineVersion`, perte des segments) ; les avertissements retirés suivaient exactement « perte du segment > 2 % » |
+
+Tests existants modifiés (légitimes) : épingles de version 10 → 11 (`EngineVersionTest`, `MultisportEngineTest`, `MethodFactsTest`, `CyclingWithoutFtpLevelTest`) ; `MultisportTotalCapTest` (eau du segment = segment seul **sans** `EXPECTED_LOSS_ABOVE_TARGET`, présence vérifiée dans la séance seule) ; `GoldenCorpusV10Test` (exception `engineVersion`, comme v7 à v9).
+
+### 141.2 Contre-épreuve
+`aboveTarget` forcé à faux ⇒ 6 tests de `MultisportExpectedLossTest`, 1 de `TriathlonResultModelTest` et `GoldenMultisportCorpusV11Test` (« every triathlon case gives its frozen result ») rouges ; annulée, `git diff` vide.
+
+### 141.3 Résultats
+Suite complète (JDK 21) verte : app 2 658 (201 ignorés), data 222 (1 ignoré), engine 724, network 153, 0 échec ; lint, spotless, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts. Couverture `:engine` 98,6 % des instructions ; package `multisport` : 0 branche manquée sur 117. Corpus v7 à v10 inchangés (SHA-256) ; v11 reproduit à l'identique par une seconde génération en dossier temporaire.
+
+### 141.4 Revue + QA (10/12/2026) — verte
+| Vérification | Résultat |
+|---|---|
+| Corpus v7 à v10 inchangés ; `cases.jsonl` v11 = v10 à `engineVersion` près (`cmp`) | OK |
+| Régénération v11 en dossier temporaire (`FUEL_GOLDEN_OUT`) | `cases` `50b19c60…`, `multisport` `eff79d60…` : identiques |
+| Contre-épreuve : T1 au débit de la natation | 1 test moteur rouge ; annulée |
+| Contre-épreuve : avertissement de perte laissé sur la course | 3 tests moteur + `GoldenMultisportCorpusV11Test` rouges ; annulée |
+| `TriathlonScreensTest` (+ 1) : texte du triathlon (`engine_warning_expected_loss_above_target_triathlon`, texte exact du PO) affiché une fois, jamais celui de la séance simple ; la séance simple garde le sien | OK |
+| Suite complète JDK 21 `--rerun-tasks` | app 2 659 (201 ignorés), data 222 (1), engine 724, network 153, 0 échec ; spotless, lint, debug, release + `checkReleaseApiKeyEntryAbsent` verts |

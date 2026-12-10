@@ -2,7 +2,7 @@
 
 - **Statut** : À faire
 - **Taille** : S
-- **Dépendances** : 085-d1, 085-d2, 085-d3, **085-f** (sans l'export des segments, un triathlon restauré serait cassé : architecte § 8, risque 1), **123** (perte de poids attendue cumulée sur le triathlon : bloquant, décision du porteur du 10/12/2026)
+- **Dépendances** : 085-d1, 085-d2, 085-d3, **085-f** (sans l'export des segments, un triathlon restauré serait cassé : architecte § 8, risque 1), **123** (perte de poids attendue cumulée sur le triathlon : bloquant, décision du porteur du 10/12/2026), **124** (marge d'eau de 2 % partagée sur tout le triathlon, moteur v12 : bloquant, décision du porteur du 10/12/2026)
 - **Parent** : 085-d (découpage de l'architecte, `docs/revues/2026-12-10-085d-architecte.md` § 8)
 - **Sources** : maquette `docs/design/085-triathlon.md` § 1.1 et « Décisions du porteur (10/12/2026) » n° 1 ; revue du PO § 3 et § 4.
 
