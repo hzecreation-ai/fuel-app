@@ -25,7 +25,7 @@ Première version de Kerozen : l'appli calcule ce qu'il faut prendre pendant l'e
 - Séances planifiées, replanification, modification d'une séance enregistrée.
 
 ### Intervals.icu
-- Connexion par OAuth, séances à venir sur l'accueil avec pré-calcul, glucides consommés reportés sur l'activité.
+- Connexion par OAuth en lecture seule (calendrier), séances à venir sur l'accueil avec pré-calcul. Aucune écriture vers Intervals.icu (le report des glucides consommés sur l'activité est prévu pour une version future, ticket 048).
 
 ### Historique et données
 - Historique avec ressenti (effort perçu, forme, digestion).
