@@ -1,0 +1,51 @@
+# Vérification de la publication du site (ticket 122). Après chaque push sur develop qui touche site/, attend que
+# https://kerozen.pages.dev serve exactement les fichiers du commit (Cloudflare Pages, intégration Git, branche de
+# production develop, build watch paths « site/* »). Échoue après 10 min sinon : déploiement « skipped », en échec
+# ou bloqué ; GitHub prévient alors par e-mail. Aucun secret, lecture seule, ne déploie rien.
+# Script : scripts/verify-site.sh. Voir docs/deploiement.md, section « Site Kerozen ».
+name: Site publié
+
+on:
+  push:
+    branches: [develop]
+    # Le script et ce fichier aussi : leur modification est contrôlée sur le site tel qu'il est en ligne.
+    paths:
+      - "site/**"
+      - "scripts/verify-site.sh"
+      - ".github/workflows/site-verification.yml"
+  # Contrôle à la demande (Actions > Site publié > Run workflow, branche develop), par exemple après un
+  # « Retry deployment » dans Cloudflare.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un push plus récent rend la vérification précédente sans objet : le site doit alors refléter le nouveau commit.
+concurrency:
+  group: site-verification
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Site en ligne = commit
+    runs-on: ubuntu-latest
+    # 10 min d'attente au plus, plus la durée d'un dernier tour de comparaison.
+    timeout-minutes: 15
+    steps:
+      - name: Récupérer le code
+        # Épinglé par SHA (v7.0.1).
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Avertir si lancé hors de develop
+        if: ${{ github.ref != 'refs/heads/develop' }}
+        run: |
+          echo "::warning::Le site publie la branche develop ; ce contrôle compare à ${GITHUB_REF_NAME}, il échouera si les deux diffèrent."
+
+      - name: Comparer kerozen.pages.dev au commit
+        env:
+          SITE_URL: https://kerozen.pages.dev
+          MAX_WAIT_SECONDS: "600"
+          RETRY_SECONDS: "30"
+        run: bash scripts/verify-site.sh

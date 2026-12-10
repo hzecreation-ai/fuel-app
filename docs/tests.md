@@ -4960,3 +4960,20 @@ Passe unique revue de code + QA sur `git diff origin/develop..HEAD` (10 commits 
 ### 137.2 Non vérifié / points ouverts
 - Rendu réel sur Cloudflare Pages (cache `?v=2`, en-têtes) : après fusion, avec l’accord du porteur.
 - Politique de confidentialité sans la natation (écart 1 du ticket) : ticket à ouvrir sur la source.
+
+## 138. Publication fiable du site Kerozen (ticket 122) — revue + QA
+### 138.1 Cas de test (`scripts/verify-site.sh`, workflow « Site publié »)
+| # | Cas | Méthode | Résultat (10/12/2026) |
+|---|---|---|---|
+| 1 | Site en ligne identique à `site/` | `MAX_WAIT_SECONDS=0 scripts/verify-site.sh` | vert, 47 fichiers, code 0 |
+| 2 | Fichier modifié localement, attente courte | ligne ajoutée à `site/aide.html`, `MAX_WAIT_SECONDS=15` | échec, écart listé, marche à suivre, code 1 |
+| 3 | Réessais | `MAX_WAIT_SECONDS=20 RETRY_SECONDS=3` | 2 essais puis échec, code 1 |
+| 4 | Nom avec espace et accent, absent en ligne | `site/été 122.txt` (`git add -N`) | URL encodée `%C3%A9t%C3%A9%20122.txt`, « HTTP 404, attendu 200 » |
+| 5 | Site injoignable (hors-ligne) | `SITE_URL` en `.invalid` | 47 écarts « HTTP 000 », code 1 |
+| 6 | `404.html` | servi sur une adresse inconnue, statut 404 attendu | couvert par le cas 1 |
+| 7 | Syntaxe | `bash -n` ; YAML (`yaml` 2 de Node) | OK |
+| 8 | Sécurité du workflow | lecture ; `git ls-remote` du SHA de `actions/checkout` | `contents: read`, aucun secret, SHA = tag v7.0.1, `persist-credentials: false` |
+
+### 138.2 Non vérifié
+- Vert sur un vrai push `develop` touchant `site/` (CA2, CA4) et « skipped » sur un push hors `site/` (CA3) : après fusion.
+- shellcheck et actionlint : absents du poste.
