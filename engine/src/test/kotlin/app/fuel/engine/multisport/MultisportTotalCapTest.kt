@@ -146,14 +146,21 @@ class MultisportTotalCapTest {
         val hot = AirConditions(temperatureCelsius = 35.0, relativeHumidityPercent = 80.0)
         val athlete = Athlete(sweatProfile = SweatProfile.HEAVY, bodyMassKg = 90.0)
         val input = triathlon(80.0, 5.0, 300.0, 3.0, 240.0, athlete = athlete, air = hot)
-        val result = success(input)
+        // Plafond d'eau de la course du triathlon (800 mL/h, ticket 124) relevé à 1 200 : seul le plafond par segment agit.
+        val parameters = EngineParameters.DEFAULT.copy(
+            multisport = MultisportParameters(runMaxWaterMlPerHour = 1_200.0)
+        )
+        val result = success(input, parameters)
         val max = EngineParameters.DEFAULT.hydration.maxWaterMlPerHour
         for (segment in listOf(result.bike, result.run)) {
             val segmentInput = if (segment.leg == MultisportLeg.BIKE) input.bike else input.run
-            val simple = alone(segmentInput)
+            val simple = alone(segmentInput, parameters)
             val margin = result.sharedFluidDeficit
-            val shared =
-                withShare(segmentInput, if (segment.leg == MultisportLeg.BIKE) margin.bikeMl else margin.runMl)
+            val shared = withShare(
+                segmentInput,
+                if (segment.leg == MultisportLeg.BIKE) margin.bikeMl else margin.runMl,
+                parameters
+            )
             // Ticket 123 : sans la perte attendue, jugée sur le triathlon entier ; ticket 124 : avec la part de la marge.
             assertEquals(
                 shared.hydration.copy(

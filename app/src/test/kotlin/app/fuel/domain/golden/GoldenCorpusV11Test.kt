@@ -17,7 +17,9 @@ import org.junit.Test
  * change que le triathlon). Le triathlon : `GoldenMultisportCorpusV11Test`.
  *
  * Depuis le moteur v12 (ticket 124, même règle que les corpus v7 à v10) : **seule exception**, les clés `engineVersion`
- * figées à 11 comparées à [ENGINE_VERSION] ([comparedExpected]). Aucun paramètre ne change en v12.
+ * figées à 11 comparées à [ENGINE_VERSION] ([comparedExpected]). Les cas `DEFAULT` sont rejoués avec les paramètres du
+ * moteur v11 (`parameters-v11.json`, [defaultParameters]), figés avant le paramètre `multisport.runMaxWaterMlPerHour`
+ * (recette PO du ticket 124), comme une séance enregistrée en v11.
  */
 class GoldenCorpusV11Test : GoldenCorpusChecks() {
     override val dir = GoldenResources.DIR_V11
@@ -29,6 +31,7 @@ class GoldenCorpusV11Test : GoldenCorpusChecks() {
     override val unreachableWarnings = UNREACHABLE_WARNINGS
     override val unreachableAssumptions = UNREACHABLE_ASSUMPTIONS
     override val unreachableSteps = UNREACHABLE_STEPS
+    override val defaultParameters = GoldenParameters.V11
 
     /** Seule exception (ticket 124) : `engineVersion` du résultat et de l'eau / sodium, figée à 11. */
     override fun comparedExpected(expected: JsonObject): JsonObject {
@@ -49,6 +52,15 @@ class GoldenCorpusV11Test : GoldenCorpusChecks() {
             o.getValue("engineVersion").jsonPrimitive.int
         )
         return JsonPrimitive(ENGINE_VERSION)
+    }
+
+    /** Ticket 124 : `parameters-v11.json` est le fichier produit avant le plafond d'eau de la course, jamais modifié. */
+    @Test
+    fun `the v11 parameters file is the frozen one`() {
+        val raw = GoldenParameters.rawJson(GoldenParameters.V11)!!
+        assertEquals("empreinte SHA-256 de parameters-v11.json", PARAMETERS_SHA256, GoldenResources.sha256(raw))
+        assertTrue("\"runCarbCapGramsPerHour\":60.0" in raw)
+        assertTrue("runMaxWaterMlPerHour" !in raw)
     }
 
     private val v10 by lazy {
@@ -100,5 +112,8 @@ class GoldenCorpusV11Test : GoldenCorpusChecks() {
 
         /** Version du moteur au moment du gel du corpus (ticket 123). */
         const val FROZEN_ENGINE_VERSION = 11
+
+        /** Empreinte SHA-256 de `parameters-v11.json` (ticket 124, produit sur `c808c99`, commit `cafb4b0`). */
+        const val PARAMETERS_SHA256 = "542df026e44400fb014cb4fd640073a5c3f65f74be86f7e18b5e01ae84c9e075"
     }
 }

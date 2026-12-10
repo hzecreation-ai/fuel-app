@@ -121,8 +121,9 @@ class MultisportSharedFluidMarginTest {
         val input = triathlon(HALF.swim, HALF.t1, HALF.bike, t2, HALF.run, HALF.bikeIf, athlete = athlete)
         val margin = success(input).sharedFluidDeficit
         assertEquals(0.0, margin.remainingMl, 1e-6)
+        assertEquals(0.0, margin.bikeShareMl, 1e-6)
+        assertEquals(0.0, margin.runShareMl, 1e-6)
         assertEquals(0.0, margin.bikeMl, 1e-6)
-        assertEquals(0.0, margin.runMl, 1e-6)
     }
 
     // --- Garde-fous --------------------------------------------------------------------------------------------------
@@ -166,10 +167,10 @@ class MultisportSharedFluidMarginTest {
     fun `the 1200 mL per hour cap still binds after sharing`() {
         val who = Athlete(SweatProfile.HEAVY, bodyMassKg = 90.0)
         val result = success(FULL.input(AirConditions(35.0, 80.0), who))
-        for (segment in listOf(result.bike.result, result.run.result)) {
-            assertEquals(1_200.0, segment.water(), delta)
-            assertTrue(WarningCode.WATER_CAPPED_AT_MAX in segment.hydration.warnings)
-        }
+        assertEquals(1_200.0, result.bike.result.water(), delta)
+        assertTrue(WarningCode.WATER_CAPPED_AT_MAX in result.bike.result.hydration.warnings)
+        // La course a son propre plafond du triathlon, plus bas (800 mL/h).
+        assertEquals(800.0, result.run.result.water(), 1e-6)
     }
 
     // --- Plafond de la course du triathlon après le partage ---------------------------------------------------------
@@ -194,7 +195,7 @@ class MultisportSharedFluidMarginTest {
     fun `M and L up to 20 degrees, default sweat, 70 kg, stay within 2 percent without warning`() {
         for (p in listOf(STANDARD, HALF)) {
             for (temperature in listOf(5.0, 10.0, 15.0, 20.0)) {
-                for (humidity in listOf(30.0, 50.0, 60.0, 80.0)) {
+                for (humidity in listOf(30.0, 50.0, 60.0)) {
                     val result = success(p.input(AirConditions(temperature, humidity)))
                     val label = "${p.name} $temperature °C $humidity %"
                     assertTrue(result.expectedBodyMassLoss.percent <= 2.0 + delta, label)

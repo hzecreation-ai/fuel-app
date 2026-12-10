@@ -163,6 +163,10 @@ data class MultisportTotals(
  *   (débit × durée) **[P]** : [bikeMl], [runMl]. Ils deviennent le déficit toléré du segment (étape
  *   `ALLOWED_FLUID_DEFICIT` du vélo et de la course). Reste ≤ 0 : 0 mL chacun, l'eau de chaque segment vise alors son
  *   plafond.
+ * - Eau de la course au plus [runWaterCapMlPerHour] (800 mL/h **[P]**, borne haute de la fourchette de 0,4 à 0,8 L/h,
+ *   Sawka 2007 ; décision du porteur du 10/12/2026, recette PO du ticket 124) : l'eau de la course au-delà, en mL
+ *   ([movedToBikeMl]), est reportée sur le vélo (sa part baisse d'autant, jamais sous 0) ; la course reçoit le déficit
+ *   qui ramène son eau au plafond. Ce que le vélo ne peut pas boire (ses garde-fous) reste en perte.
  * - Garde-fous de l'eau inchangés, segment par segment (≤ 80 % de la sueur, ≤ 1 200 mL/h, plafond du sport ; la limite
  *   liée à la sueur passe avant le plancher de 300 mL/h) : la perte cumulée ne vaut exactement 2 % que s'ils ne lient
  *   pas ; elle peut être plus basse (plancher) ou plus haute (plafonds, alors averti).
@@ -171,13 +175,22 @@ data class MultisportTotals(
  * @property swimMl perte attendue de la natation (mL).
  * @property transitionsMl perte attendue de T1 + T2 (mL).
  * @property remainingMl [allowedMl] − [swimMl] − [transitionsMl].
- * @property bikeMl / [runMl] part du reste donnée au vélo / à la course (mL, ≥ 0).
+ * @property bikeShareMl / [runShareMl] part du reste au prorata de la sueur (mL, ≥ 0), avant le plafond de la course.
+ * @property runWaterCapMlPerHour plafond d'eau de la course du triathlon (`multisport.runMaxWaterMlPerHour`).
+ * @property movedToBikeMl eau retirée de la course par ce plafond et reportée sur le vélo (mL, 0 s'il ne lie pas).
+ * @property bikeMl / [runMl] déficit toléré finalement donné au vélo / à la course (mL ; étape `ALLOWED_FLUID_DEFICIT`
+ * du segment) : sans plafond qui lie, leurs parts ; sinon vélo = max(0, part − [movedToBikeMl]), course = (sueur −
+ * plafond) × durée.
  */
 data class SharedFluidDeficit(
     val allowedMl: Double,
     val swimMl: Double,
     val transitionsMl: Double,
     val remainingMl: Double,
+    val bikeShareMl: Double,
+    val runShareMl: Double,
+    val runWaterCapMlPerHour: Double,
+    val movedToBikeMl: Double,
     val bikeMl: Double,
     val runMl: Double
 ) {

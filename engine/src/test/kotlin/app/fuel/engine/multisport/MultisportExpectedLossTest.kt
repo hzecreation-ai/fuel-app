@@ -3,6 +3,7 @@ package app.fuel.engine.multisport
 import app.fuel.engine.CalcStep
 import app.fuel.engine.EngineParameters
 import app.fuel.engine.IntensityLevel
+import app.fuel.engine.MultisportParameters
 import app.fuel.engine.StepId
 import app.fuel.engine.StepUnit
 import app.fuel.engine.SweatProfile
@@ -130,12 +131,12 @@ class MultisportExpectedLossTest {
     // --- Bornes ----------------------------------------------------------------------------------------------------
     // Moteur v12 (ticket 124) : sans garde-fou qui lie, le cumul vaut exactement 2 % ; il ne passe au-dessus que si
     // l'eau d'un segment bute sur son plafond (80 % de la sueur). Sprint à 30 °C : eau au plancher, cumul sous 2 %.
-    // 70.3 à 25 °C, 60 % : marge restante juste au-dessus de 20 % de la sueur du vélo et de la course ; T2 réglée pour
-    // que l'eau atteigne juste son plafond.
+    // 70.3 à 10 °C, 50 % : T2 (longue, ≈ 38 min) réglée pour que l'eau du vélo et de la course atteigne juste 80 % de
+    // leur sueur ; l'eau de la course y reste sous son plafond du triathlon (800 mL/h), qui ne joue donc pas.
 
-    private val warm = AirConditions(temperatureCelsius = 25.0, relativeHumidityPercent = 60.0)
+    private val warm = AirConditions(temperatureCelsius = 10.0, relativeHumidityPercent = 50.0)
 
-    /** 70.3 à 25 °C : durée de T2 qui amène l'eau du vélo et de la course exactement à 80 % de leur sueur. */
+    /** 70.3 à 10 °C : durée de T2 qui amène l'eau du vélo et de la course exactement à 80 % de leur sueur. */
     private fun t2AtCeiling(): Double {
         val base = success(HALF.input(warm)).sharedFluidDeficit
         val bike = alone(HALF.input(warm).bike).hydration
@@ -229,7 +230,11 @@ class MultisportExpectedLossTest {
         // Forte chaleur, gros transpirant : le vélo et la course seuls avertissent aussi de la perte ; seul ce code part.
         val who = Athlete(SweatProfile.HEAVY, bodyMassKg = 90.0)
         val input = triathlon(80.0, 5.0, 300.0, 3.0, 240.0, athlete = who, air = AirConditions(35.0, 80.0))
-        val result = success(input)
+        // Plafond d'eau de la course du triathlon relevé à 1 200 mL/h (ticket 124) : l'eau de chaque segment au plafond.
+        val parameters = EngineParameters.DEFAULT.copy(
+            multisport = MultisportParameters(runMaxWaterMlPerHour = 1_200.0)
+        )
+        val result = success(input, parameters)
         for ((segment, simple) in listOf(result.bike to alone(input.bike), result.run to alone(input.run))) {
             assertTrue(WarningCode.EXPECTED_LOSS_ABOVE_TARGET in simple.hydration.warnings)
             assertTrue(WarningCode.HEAT_STRESS in segment.result.hydration.warnings)

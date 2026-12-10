@@ -77,6 +77,13 @@ class GoldenMultisportCorpusV12Test {
         // sueur après le partage, et cas à 2 % pile sans avertissement.
         assertTrue("reste > 0", successes.any { margin(it, "remainingMl") > 0.0 })
         assertTrue("reste ≤ 0", successes.any { margin(it, "remainingMl") <= 0.0 })
+        // Recette PO : eau de la course reportée sur le vélo, en partie et au-delà de la part du vélo (part à 0).
+        assertTrue("report vers le vélo", successes.any { margin(it, "movedToBikeMl") > 0.0 })
+        assertTrue(
+            "report plus grand que la part du vélo",
+            successes.any { margin(it, "movedToBikeMl") > margin(it, "bikeShareMl") && margin(it, "bikeMl") == 0.0 }
+        )
+        assertTrue("course sous le plafond, rien reporté", successes.any { margin(it, "movedToBikeMl") == 0.0 })
         assertTrue(
             "eau limitée par la sueur après le partage",
             successes.any { line -> line.legs().any { "WATER_LIMITED_BY_SWEAT_LOSS" in it.hydrationCodes() } }
@@ -189,20 +196,32 @@ class GoldenMultisportCorpusV12Test {
         val bikeSweat = bike.water("sweatRateMlPerHour") * bike.hours()
         val runSweat = run.water("sweatRateMlPerHour") * run.hours()
         val shared = maxOf(0.0, remaining)
+        val bikeShare = shared * bikeSweat / (bikeSweat + runSweat)
+        val runShare = shared * runSweat / (bikeSweat + runSweat)
+        // Recette PO du ticket 124 : eau de la course ≤ 800 mL/h ; l'eau retirée (movedToBikeMl) baisse la part du vélo.
+        val cap = v("runWaterCapMlPerHour")
+        val moved = v("movedToBikeMl")
         val expected = mapOf(
             "allowedMl" to allowed,
             "swimMl" to swimMl,
             "transitionsMl" to transitions,
             "remainingMl" to remaining,
-            "bikeMl" to shared * bikeSweat / (bikeSweat + runSweat),
-            "runMl" to shared * runSweat / (bikeSweat + runSweat)
+            "bikeShareMl" to bikeShare,
+            "runShareMl" to runShare,
+            "runWaterCapMlPerHour" to RUN_WATER_CAP,
+            "bikeMl" to maxOf(0.0, bikeShare - moved),
+            "runMl" to if (moved > 0.0) (run.water("sweatRateMlPerHour") - cap) * run.hours() else runShare
         )
         val steps = mapOf(
             "bikeMl" to bike.hydrationStep("ALLOWED_FLUID_DEFICIT"),
             "runMl" to run.hydrationStep("ALLOWED_FLUID_DEFICIT")
         )
         return expected.filter { (k, x) -> abs(v(k) - x) > 1e-6 }.keys.toList() +
-            steps.filter { (k, x) -> abs(v(k) - x) > 1e-6 }.keys.map { "étape $it" }
+            steps.filter { (k, x) -> abs(v(k) - x) > 1e-6 }.keys.map { "étape $it" } +
+            listOfNotNull(
+                "eau de la course > plafond".takeIf { run.water("waterMlPerHour") > cap + 1e-6 },
+                "report négatif".takeIf { moved < 0.0 }
+            )
     }
 
     private fun cumulativePercent(line: GoldenMultisportLine): Double {
@@ -258,6 +277,9 @@ class GoldenMultisportCorpusV12Test {
 
         /** Seuil de perte (2 %, `hydration.allowedBodyMassLossFraction` des paramètres livrés). */
         const val TARGET = 2.0
+
+        /** Plafond d'eau de la course du triathlon (`multisport.runMaxWaterMlPerHour`, recette PO du ticket 124). */
+        const val RUN_WATER_CAP = 800.0
 
         const val LOSS = "EXPECTED_LOSS_ABOVE_TARGET"
     }

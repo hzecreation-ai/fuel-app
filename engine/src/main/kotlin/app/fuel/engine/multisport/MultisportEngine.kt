@@ -39,6 +39,9 @@ import app.fuel.engine.session.SessionResult
  *    natation et des transitions ; le reste réparti entre vélo et course au prorata de leur sueur estimée
  *    ([SharedFluidDeficit]). Vélo et course sont donc calculés deux fois par [SessionEngine] : seuls (sueur, pour la
  *    marge), puis avec leur part comme déficit toléré (même `SessionInput`, garde-fous de l'eau inchangés).
+ * 10. eau de la course du triathlon au plus `runMaxWaterMlPerHour` (800 mL/h, décision du porteur du 10/12/2026,
+ *    recette PO du ticket 124) : l'eau de la course au-delà (mL) est reportée sur le vélo (sa part de la marge baisse
+ *    d'autant, jamais sous 0), dans ses garde-fous ; ce que le vélo ne peut pas boire reste en perte.
  *
  * Les tables qui dépendent de la durée sont lues sur la durée du segment (valeur 10 du PO), sauf le seuil du format
  * court et le plafond total (durée totale).
@@ -63,10 +66,17 @@ class MultisportEngine(val parameters: EngineParameters = EngineParameters.DEFAU
             transitionErrors(input.t2Minutes) + errorsOf(run)
         if (errors.isNotEmpty()) return EngineResult.Invalid(errors.distinct())
         val swimResult = successOf(swim)
-        val margin = sharedFluidDeficit(swimResult, input.t1Minutes, successOf(bike), input.t2Minutes, successOf(run))
-        // Ticket 124 : vélo et course recalculés avec leur part de la marge (même saisie, donc toujours acceptés).
+        val shares = sharedFluidDeficit(swimResult, input.t1Minutes, successOf(bike), input.t2Minutes, successOf(run))
+        // Ticket 124 : vélo et course recalculés avec leur part de la marge (même saisie, donc toujours acceptés) ;
+        // l'eau de la course au-delà de son plafond du triathlon est reportée sur le vélo.
+        val sharedRun = successOf(session.calculate(input.run, shares.runShareMl))
+        val margin = withRunWaterCap(shares, sharedRun)
+        val runResult = if (margin.movedToBikeMl > 0.0) {
+            successOf(session.calculate(input.run, margin.runMl))
+        } else {
+            sharedRun
+        }
         val bikeResult = successOf(session.calculate(input.bike, margin.bikeMl))
-        val runResult = successOf(session.calculate(input.run, margin.runMl))
         return aggregate(input, swimResult, bikeResult, runResult, margin)
             ?.let { EngineResult.Success(it) }
             ?: EngineResult.Invalid(listOf(InputError.MULTISPORT_INCONSISTENT))
@@ -337,13 +347,38 @@ class MultisportEngine(val parameters: EngineParameters = EngineParameters.DEFAU
         val bikeSweat = sweatMl(bike)
         val runSweat = sweatMl(run)
         val shared = maxOf(0.0, remaining)
+        val bikeShare = shared * bikeSweat / (bikeSweat + runSweat)
+        val runShare = shared * runSweat / (bikeSweat + runSweat)
         return SharedFluidDeficit(
             allowedMl = allowed,
             swimMl = swimMl,
             transitionsMl = transitionsMl,
             remainingMl = remaining,
-            bikeMl = shared * bikeSweat / (bikeSweat + runSweat),
-            runMl = shared * runSweat / (bikeSweat + runSweat)
+            bikeShareMl = bikeShare,
+            runShareMl = runShare,
+            runWaterCapMlPerHour = rules.runMaxWaterMlPerHour,
+            movedToBikeMl = 0.0,
+            bikeMl = bikeShare,
+            runMl = runShare
+        )
+    }
+
+    /**
+     * Plafond d'eau de la course du triathlon (recette PO du ticket 124) sur la course calculée avec sa part [run] :
+     * eau ≤ plafond, rien ne change ; au-delà, la course reçoit le déficit toléré qui ramène son eau au plafond
+     * ((sueur − plafond) × durée), et l'eau retirée ((eau − plafond) × durée) est retirée de la part du vélo (au plus
+     * jusqu'à 0 : le vélo boit alors à son plafond, ses garde-fous décident).
+     */
+    private fun withRunWaterCap(shares: SharedFluidDeficit, run: SessionResult): SharedFluidDeficit {
+        val cap = shares.runWaterCapMlPerHour
+        val water = run.hydration.values.waterMlPerHour
+        if (water <= cap) return shares
+        val hours = run.hydration.conditions.durationHours
+        val moved = (water - cap) * hours
+        return shares.copy(
+            movedToBikeMl = moved,
+            bikeMl = maxOf(0.0, shares.bikeShareMl - moved),
+            runMl = (run.hydration.values.sweatRateMlPerHour - cap) * hours
         )
     }
 
