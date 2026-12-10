@@ -87,6 +87,32 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
         items: List<PlannedItem> = emptyList(),
         intakes: List<PlannedIntake> = emptyList()
     ): Long {
+        checkMultisport(session, segments)
+        return dao.insertMultisportSessionWithPlan(
+            session,
+            segments,
+            items.toEntities(),
+            intakes.map { it.itemIndex to it.intake }
+        )
+    }
+
+    /**
+     * « Mettre à jour » un triathlon (ticket 085-d1) : comme [updateCalculation], et remplace ses [segments] dans la
+     * même transaction (mêmes contrôles que [createMultisport], `IllegalArgumentException` avant toute écriture). Refusé
+     * pour une séance en cours ou terminée ; jamais de passage d'une séance simple à un triathlon ni l'inverse.
+     */
+    suspend fun updateMultisportCalculation(
+        sessionId: Long,
+        snapshot: SessionEntity,
+        segments: List<SessionSegmentEntity>,
+        resetSchedule: Boolean = false
+    ): SessionUpdateResult {
+        checkMultisport(snapshot, segments)
+        return dao.updateMultisportCalculation(sessionId, snapshot, segments, resetSchedule)
+    }
+
+    /** Contrôles d'une séance multisport et de ses segments (ADR 014 § 1), avant toute écriture. */
+    private fun checkMultisport(session: SessionEntity, segments: List<SessionSegmentEntity>) {
         require(session.format == SessionFormat.MULTISPORT) { "séance multisport attendue : ${session.format}" }
         require(segments.isNotEmpty()) { "séance multisport sans segment" }
         val positions = segments.map { it.position }
@@ -97,12 +123,6 @@ class SessionRepository(private val dao: SessionDao, private val clock: () -> Lo
         segments.firstOrNull { !it.isConsistent() }?.let { segment ->
             throw IllegalArgumentException("segment incohérent en position ${segment.position} : $segment")
         }
-        return dao.insertMultisportSessionWithPlan(
-            session,
-            segments,
-            items.toEntities(),
-            intakes.map { it.itemIndex to it.intake }
-        )
     }
 
     /** Segments de la séance dans l'ordre de leur position (ticket 085-b) ; vide pour une séance simple. */

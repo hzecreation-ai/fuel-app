@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.max
 import app.fuel.R
 import app.fuel.data.db.entity.PlanTemplateWithItems
 import app.fuel.data.db.entity.SessionEntity
+import app.fuel.domain.SessionCapabilities
 import app.fuel.domain.needsInput
 import app.fuel.engine.session.SessionAdvice
 import app.fuel.feature.session.DeleteSessionDialog
@@ -66,7 +67,13 @@ data class PlannedSession(
     val nothingDuring: Boolean = false,
     /** Conseils avant / après du moteur (ticket 084-g : heures des conseils « avant » d'une séance sans prise). */
     val advice: SessionAdvice = SessionAdvice.NONE
-)
+) {
+    /**
+     * Ticket 085-d1 : séance qui se consulte et se modifie seulement (un triathlon, jusqu'aux 085-d2, 085-d3 et
+     * 085-e) : ni « Composer le ravito », ni « Horaires », ni « Démarrer » ; l'appui ouvre son résultat.
+     */
+    val consultOnly: Boolean get() = !SessionCapabilities.canComposeFueling(session)
+}
 
 /**
  * Séance planifiée Intervals.icu affichée sur l'accueil (ticket 022), **sans aucun résultat de calcul** (CA2).

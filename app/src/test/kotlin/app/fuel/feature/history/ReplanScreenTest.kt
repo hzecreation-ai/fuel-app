@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import app.fuel.R
 import app.fuel.data.db.entity.SessionDetails
+import app.fuel.data.model.SessionFormat
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.WeatherSource
@@ -269,5 +270,24 @@ class ReplanScreenTest {
     @Test
     fun `Q-053-S3 the reset dialog does not blame the weather only (BUG-095)`() {
         assertTrue(text(R.string.replan_reset_text).contains("profil"))
+    }
+
+    @Test
+    fun `BUG-213 a not started triathlon offers record as done only, never replan`() {
+        var done = false
+        val base = record()
+        val triathlon = base.copy(session = base.session.copy(format = SessionFormat.MULTISPORT))
+        composeRule.setContent {
+            FuelTheme {
+                SessionRecordContent(
+                    SessionRecordUi(loading = false, record = triathlon),
+                    actions = SessionRecordActions(onRecordAsDone = { done = true })
+                )
+            }
+        }
+        composeRule.onNodeWithText(text(R.string.record_not_started_text)).assertExists()
+        composeRule.onNodeWithText(text(R.string.replan_action)).assertDoesNotExist()
+        composeRule.onNodeWithText(text(R.string.record_mark_done)).assertHeightIsAtLeast(48.dp).performClick()
+        assertTrue(done)
     }
 }

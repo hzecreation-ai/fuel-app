@@ -320,7 +320,7 @@ private fun calendarDays(month: YearMonth, rows: List<WeekRow>, today: LocalDate
     val labels = CalendarDisc.entries.associateWith { discLabel(it) }
     return remember(month, rows, today, labels) {
         HomeAgendaModel.calendarDays(month, rows, today).mapValues { (date, day) ->
-            CalendarDay(date, day.count, day.disc, day.sport.iconRes(), labels[day.disc])
+            CalendarDay(date, day.count, day.disc, day.iconRes(), labels[day.disc])
         }
     }
 }
@@ -344,3 +344,6 @@ private fun legend(): List<CalendarLegendEntry> = listOf(
     CalendarLegendEntry(CalendarDisc.NotStarted, stringResource(R.string.calendar_legend_not_started)),
     CalendarLegendEntry(null, stringResource(R.string.calendar_legend_more))
 )
+
+/** Icône du jour : triathlon pour une séance `MULTISPORT`, jamais celle du vélo (BUG-212). */
+private fun AgendaDay.iconRes(): Int = if (triathlon) R.drawable.ic_sport_triathlon else sport.iconRes()

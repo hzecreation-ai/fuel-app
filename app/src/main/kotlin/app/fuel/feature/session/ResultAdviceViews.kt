@@ -145,7 +145,7 @@ private fun AdviceSection(@StringRes title: Int, rows: List<AdviceRow>, calculat
 
 /** Pastille tonale (citron, ambre réservé aux prises) avec une icône décorative. */
 @Composable
-private fun TonalBadge(@DrawableRes icon: Int, size: Dp, iconSize: Dp) {
+internal fun TonalBadge(@DrawableRes icon: Int, size: Dp, iconSize: Dp) {
     val palette = LocalFuelPalette.current
     Box(
         contentAlignment = Alignment.Center,

@@ -61,7 +61,8 @@ fun newSessionViewModel(
     upcomingWorkouts: UpcomingWorkoutsRepository = UpcomingWorkoutsRepository(DisconnectedIntervals, clock::millis),
     intervalsWorkout: PlannedWorkout? = null,
     editSessionId: Long? = null,
-    precalculator: SessionPrecalculator = SessionPrecalculator(clock = clock)
+    precalculator: SessionPrecalculator = SessionPrecalculator(clock = clock),
+    editOpensResult: Boolean = false
 ): NewSessionViewModel = NewSessionViewModel(
     profileRepository = profiles,
     sessionRepository = sessions,
@@ -73,5 +74,6 @@ fun newSessionViewModel(
     upcomingWorkouts = upcomingWorkouts,
     intervalsWorkout = intervalsWorkout,
     editSessionId = editSessionId,
+    editOpensResult = editOpensResult,
     precalculator = precalculator
 )

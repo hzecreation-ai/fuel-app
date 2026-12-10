@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Triathlon : icône originale du projet (ticket 085-d, maquette docs/design/085-triathlon.md § 5) : vague, roue,
+     flèche de la course. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:strokeColor="@android:color/white"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M2,19.5Q3.75,17.7 5.5,19.5T9,19.5" />
+    <path
+        android:strokeColor="@android:color/white"
+        android:strokeWidth="2"
+        android:pathData="M8.4,12.5a3.6,3.6 0,1 1,7.2 0a3.6,3.6 0,1 1,-7.2 0z" />
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M10.9,12.5a1.1,1.1 0,1 1,2.2 0a1.1,1.1 0,1 1,-2.2 0z" />
+    <path
+        android:strokeColor="@android:color/white"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M16.5,7.5L21,3M16.8,3H21V7.2" />
+</vector>

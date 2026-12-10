@@ -314,6 +314,10 @@ abstract class SessionDao {
     ): SessionUpdateResult {
         val existing = getSession(sessionId) ?: return SessionUpdateResult.NOT_FOUND
         if (existing.status !in EDITABLE_SESSION_STATUSES) return SessionUpdateResult.NOT_EDITABLE
+        // Ticket 085-d1 : jamais de changement de forme (séance simple <-> triathlon), revue QA du 085-b (remarque 3).
+        require(snapshot.format == existing.format) {
+            "changement de forme refusé : ${existing.format} -> ${snapshot.format}"
+        }
         updateSession(
             snapshot.copy(
                 id = existing.id,
@@ -452,6 +456,29 @@ abstract class SessionDao {
     /** Comme [getSegments], observé. */
     @Query("SELECT * FROM session_segment WHERE sessionId = :sessionId ORDER BY position")
     abstract fun observeSegments(sessionId: Long): Flow<List<SessionSegmentEntity>>
+
+    @Query("DELETE FROM session_segment WHERE sessionId = :sessionId")
+    protected abstract suspend fun deleteSegmentsOf(sessionId: Long)
+
+    /**
+     * « Mettre à jour » un triathlon (ticket 085-d1, revue de l'architecte du 085-d § 7), **dans une même transaction** :
+     * instantané du calcul remplacé comme [updateCalculation] (plan gardé, prises `PENDING` supprimées si
+     * [resetSchedule]) et les segments remplacés par [segments]. Séance absente, plus modifiable, ou pas un triathlon :
+     * rien n'est écrit.
+     */
+    @Transaction
+    open suspend fun updateMultisportCalculation(
+        sessionId: Long,
+        snapshot: SessionEntity,
+        segments: List<SessionSegmentEntity>,
+        resetSchedule: Boolean
+    ): SessionUpdateResult {
+        val result = updateCalculation(sessionId, snapshot, resetSchedule)
+        if (result != SessionUpdateResult.UPDATED) return result
+        deleteSegmentsOf(sessionId)
+        insertSegments(segments.map { it.copy(id = 0, sessionId = sessionId) })
+        return result
+    }
 
     /**
      * Crée une séance multisport avec ses segments, ses éléments et son échéancier, **dans une même transaction** ;

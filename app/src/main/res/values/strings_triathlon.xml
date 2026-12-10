@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Ticket 085-d1 : triathlon (saisie, résultat, détail, historique). Textes de la maquette 085-triathlon.md § 6, avec
+    les corrections du PO (docs/revues/2026-12-10-085d-po.md § 3) et les formats S, M, L, XXL du porteur (10/12/2026).
+    Jamais de nom de marque (test StringsBrandNamesTest).
+-->
+<resources>
+    <string name="sport_triathlon">Triathlon</string>
+    <string name="session_triathlon_subtitle">Natation, vélo, course</string>
+
+    <!-- Saisie -->
+    <string name="session_tri_format">Format</string>
+    <string name="session_tri_format_s">S</string>
+    <string name="session_tri_format_m">M</string>
+    <string name="session_tri_format_l">L</string>
+    <string name="session_tri_format_xxl">XXL</string>
+    <string name="session_tri_format_free">Libre</string>
+    <string name="session_tri_format_none_help">Choisis un format pour préremplir les segments, ou « Libre » pour tout saisir.</string>
+    <string name="session_tri_format_s_summary">Sprint · 750 m · 20 km · 5 km · environ %1$s</string>
+    <string name="session_tri_format_m_summary">Olympique · 1,5 km · 40 km · 10 km · environ %1$s</string>
+    <string name="session_tri_format_l_summary">Mi-distance · 1,9 km · 90 km · 21,1 km · environ %1$s</string>
+    <string name="session_tri_format_xxl_summary">Distance complète · 3,8 km · 180 km · 42,2 km · environ %1$s</string>
+    <string name="session_tri_format_preset_help">Durées et intensités types d\'un amateur : ajuste-les à ton niveau.</string>
+    <string name="session_tri_format_free_help">Saisis la durée de chaque segment. Transitions préremplies : T1 %1$s min, T2 %2$s min.</string>
+    <string name="session_tri_format_required">Choisis un format, ou « Libre ».</string>
+    <string name="session_tri_replace_title">Remplacer par le format %1$s ?</string>
+    <string name="session_tri_replace_text">Tes durées, distances, transitions et intensités seront remplacées par celles du format %1$s. La météo ne change pas.</string>
+    <string name="session_tri_replace_confirm">Remplacer</string>
+    <string name="session_tri_replace_cancel">Annuler</string>
+    <string name="session_tri_chain">Enchaînement</string>
+    <string name="session_tri_total">%1$s au total</string>
+    <string name="session_tri_swim">Natation</string>
+    <string name="session_tri_bike">Vélo</string>
+    <string name="session_tri_run">Course à pied</string>
+    <string name="session_tri_t1">T1</string>
+    <string name="session_tri_t2">T2</string>
+    <string name="session_tri_t1_subtitle">Natation → vélo</string>
+    <string name="session_tri_t2_subtitle">Vélo → course</string>
+    <string name="session_tri_transition_count">%1$d min</string>
+    <string name="session_tri_transition_description">%1$s, %2$d minutes</string>
+    <string name="session_tri_transition_bounds">De %1$d à %2$d min.</string>
+    <string name="session_tri_transition_decrease">Raccourcir %1$s d\'une minute</string>
+    <string name="session_tri_transition_increase">Allonger %1$s d\'une minute</string>
+    <string name="session_tri_segment_summary">%1$s · %2$s · %3$s</string>
+    <string name="session_tri_segment_summary_no_distance">%1$s · %2$s</string>
+    <string name="session_tri_distance_value">%1$s km</string>
+    <string name="session_tri_intensity_rpe">Effort %1$d/10</string>
+    <string name="session_tri_intensity_if">IF %1$s</string>
+    <string name="session_tri_intensity_power">%1$s W</string>
+    <string name="session_tri_duration_missing">Durée à saisir</string>
+    <string name="session_tri_segment_error">À corriger</string>
+    <string name="session_tri_collapsed">replié</string>
+    <string name="session_tri_expanded">déplié</string>
+    <string name="session_tri_segment_description">%1$s, %2$s, %3$s</string>
+    <string name="session_tri_swim_help">Eau libre, sans ravitaillement : rien n\'est prévu pendant la nage.</string>
+    <string name="session_tri_distance_help">Pour t\'y retrouver : le calcul se fait sur la durée.</string>
+    <string name="session_tri_distance_out_of_range">Distance non plausible (au plus %1$s km).</string>
+    <string name="session_tri_weather">Météo · pour toute la séance</string>
+    <string name="session_tri_profile_title">Ton profil</string>
+    <string name="session_tri_profile_values">%1$s · %2$s · %3$s</string>
+    <string name="session_tri_profile_weight">%1$s kg</string>
+    <string name="session_tri_profile_no_weight">poids non renseigné</string>
+    <string name="session_tri_profile_sweat">sudation %1$s</string>
+    <string name="session_tri_gut_trained">intestin entraîné</string>
+    <string name="session_tri_gut_untrained">intestin non entraîné</string>
+    <string name="session_tri_profile_help">Pris dans Réglages › Profil sportif, pour tous les segments.</string>
+    <string name="session_tri_error_prefix">%1$s : %2$s</string>
+
+    <!-- Résultat -->
+    <string name="result_tri_subtitle">Triathlon · %1$s · %2$s</string>
+    <string name="result_tri_subtitle_free">Triathlon · %1$s</string>
+    <string name="result_tri_totals_title">Sur tout le triathlon</string>
+    <string name="result_tri_nothing_in_swim">Rien à prendre pendant la natation, T1 et T2.</string>
+    <string name="result_tri_segments_title">Segment par segment</string>
+    <string name="result_tri_segment_times">%1$s · %2$s – %3$s</string>
+    <string name="result_tri_nothing_during">Rien pendant</string>
+    <string name="result_tri_swim_text">Eau libre : tu ne manges ni ne bois en nageant.</string>
+    <string name="result_tri_catch_up">Dont %1$s g reportés de la natation, répartis sur tout le vélo.</string>
+    <string name="result_tri_bike_window">Premiers glucides %1$s min après le départ du vélo ; l\'eau, dès le départ.</string>
+    <string name="result_tri_run_window">Pas de glucides les %1$s premières ni les %2$s dernières minutes.</string>
+    <string name="result_tri_run_cap">En triathlon, la course est plafonnée à %1$s g/h : en courant, après le vélo, l\'intestin tolère souvent moins bien les gros apports.</string>
+    <string name="result_tri_run_cap_trained">En triathlon, la course est plafonnée à %1$s g/h, même avec un intestin entraîné.</string>
+    <string name="result_tri_short_format">Triathlon court (%1$s ou moins) : entre %2$s et %3$s g de glucides par heure.</string>
+    <string name="result_tri_nothing_to_take">Rien à prendre</string>
+    <string name="result_tri_drink_to_thirst">Bois selon ta soif.</string>
+    <string name="result_tri_short_segment_run">Course de %1$s min ou moins dans un triathlon court : pas de glucides. L\'eau indiquée est un repère : bois selon ta soif, sans te forcer.</string>
+    <string name="result_tri_short_segment_bike">Vélo de %1$s min ou moins dans un triathlon court : pas de glucides. L\'eau indiquée est un repère : bois selon ta soif, sans te forcer.</string>
+    <string name="result_tri_no_carbs_segment">Pas de glucides sur ce segment.</string>
+    <string name="result_tri_short_total">Triathlon de %1$s ou moins : aucune prise de glucides n\'est prévue pendant l\'effort. Mange bien avant et récupère après. Pour l\'eau, suis le repère de chaque segment, selon ta soif.</string>
+    <!-- Revue PO des points du 085-d1 (point 1) : textes « rien à prendre » gardés seulement si eau et sodium valent 0. -->
+    <string name="result_tri_short_segment_run_nothing">Course de %1$s min ou moins dans un triathlon court : rien à prendre. Bois selon ta soif.</string>
+    <string name="result_tri_short_segment_bike_nothing">Vélo de %1$s min ou moins dans un triathlon court : rien à prendre. Bois selon ta soif.</string>
+    <string name="result_tri_short_total_nothing">Triathlon de %1$s ou moins : aucune prise de glucides n\'est prévue pendant l\'effort. Mange bien avant et récupère après. Bois selon ta soif.</string>
+    <string name="result_tri_no_carbs_pill">Pas de glucides</string>
+    <string name="result_tri_surplus_title">Report de la natation limité</string>
+    <string name="result_tri_surplus_text">Le vélo reprend %1$s g des %2$s g de glucides que tu n\'as pas pris en nageant, sans dépasser son plafond de %3$s g/h. Les %4$s g restants ne sont pas reportés : n\'essaie pas de les compenser en course.</string>
+    <string name="result_tri_per_hour_total">%1$s · %2$s</string>
+    <string name="result_advice_carb_snack_before_start">Entre 1 h et %1$s min avant le départ</string>
+
+    <!-- Détail -->
+    <string name="detail_tri_section_leg">%1$s : étapes</string>
+    <string name="detail_tri_section_total">Tout le triathlon</string>
+    <string name="detail_tri_catch_up">Report de la natation</string>
+    <string name="detail_tri_catch_up_note">Besoin de la nage : %1$s g · reporté sur le vélo : %2$s g · non reporté : %3$s g</string>
+    <string name="detail_tri_catch_up_water">Eau et sodium : jamais reportés</string>
+    <string name="detail_tri_total_cap">Plafond sur tout le triathlon</string>
+    <string name="detail_tri_total_cap_note">%1$s g/h × %2$s · non atteint ici</string>
+    <string name="detail_tri_total_cap_applied">%1$s g/h × %2$s · Appliqué : vélo et course réduits</string>
+    <string name="detail_tri_swim_need">Besoin de la nage (non pris)</string>
+    <string name="detail_tri_swim_need_note">Rien n\'est pris dans l\'eau : ce besoin est reporté sur le vélo, dans la limite de son plafond.</string>
+    <string name="detail_cap_origin_tri_run">Plafond de la course dans un triathlon (%1$s g/h) ; relevé à %2$s g/h si « intestin entraîné » est coché au profil</string>
+    <string name="detail_cap_origin_tri_run_trained">Plafond de la course dans un triathlon, relevé à %1$s g/h par « intestin entraîné » coché au profil</string>
+    <string name="detail_cap_origin_tri_short">Plafond du triathlon court (%1$s g/h)</string>
+
+    <!-- Historique, accueil, nom -->
+    <string name="session_tri_default_name">Triathlon %1$s</string>
+    <string name="history_tri_line">Triathlon · %1$s · %2$s</string>
+</resources>

@@ -144,6 +144,8 @@ class SessionReplanner(
         val now = clock.instant()
         if (startAtMillis <= now.toEpochMilli()) return ReplanResult.PastStart
         val session = sessionRepository.get(sessionId) ?: return ReplanResult.NotFound
+        // Ticket 085-d1 : la replanification relit la séance comme simple ; un triathlon se modifie par son parcours.
+        if (!SessionCapabilities.readsAsSingle(session)) return ReplanResult.NotFound
         if (!session.editable) return ReplanResult.NotEditable
         val start = Instant.ofEpochMilli(startAtMillis).atZone(clock.zone)
         var form = SessionEditing.formOf(session, profile.ftpW != null, now, clock.zone).copy(

@@ -145,6 +145,7 @@ private fun headlineLines(headline: Headline): Pair<String, String?> = when (hea
                 HeadlineVerb.RUN -> R.string.home_headline_run_since
                 HeadlineVerb.TRAIL -> R.string.home_headline_trail_since
                 HeadlineVerb.SWIM -> R.string.home_headline_swim_since
+                HeadlineVerb.TRIATHLON -> R.string.home_headline_triathlon_since
                 HeadlineVerb.TRAIN -> R.string.home_headline_train_since
             }
             stringResource(R.string.home_headline_now) to stringResource(since, elapsed)
@@ -185,6 +186,7 @@ private fun whatLine(verb: HeadlineVerb, durationMin: Int?): String {
                 HeadlineVerb.RUN -> R.string.home_headline_run_no_duration
                 HeadlineVerb.TRAIL -> R.string.home_headline_trail_no_duration
                 HeadlineVerb.SWIM -> R.string.home_headline_swim_no_duration
+                HeadlineVerb.TRIATHLON -> R.string.home_headline_triathlon_no_duration
                 HeadlineVerb.TRAIN -> R.string.home_headline_train_no_duration
             }
         )
@@ -194,6 +196,7 @@ private fun whatLine(verb: HeadlineVerb, durationMin: Int?): String {
         HeadlineVerb.RUN -> R.string.home_headline_run
         HeadlineVerb.TRAIL -> R.string.home_headline_trail
         HeadlineVerb.SWIM -> R.string.home_headline_swim
+        HeadlineVerb.TRIATHLON -> R.string.home_headline_triathlon
         HeadlineVerb.TRAIN -> R.string.home_headline_train
     }
     return stringResource(res, durationText(durationMin))

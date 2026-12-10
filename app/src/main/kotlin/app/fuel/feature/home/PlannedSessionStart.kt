@@ -1,6 +1,7 @@
 package app.fuel.feature.home
 
 import app.fuel.data.model.SessionStatus
+import app.fuel.domain.SessionCapabilities
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -15,6 +16,8 @@ object PlannedSessionStart {
      */
     fun canStart(item: PlannedSession, today: LocalDate, zone: ZoneId = ZoneId.systemDefault()): Boolean {
         val session = item.session
+        // Ticket 085-d1 (architecte § 7) : prédicat unique des séances qui se démarrent.
+        if (!SessionCapabilities.canStart(session)) return false
         // Même règle que la coche de « Horaires » (ticket 047).
         if (PlannedSessionSteps.schedule(item) != StepState.DONE) return false
         if (session.status != SessionStatus.PLANNED) return false

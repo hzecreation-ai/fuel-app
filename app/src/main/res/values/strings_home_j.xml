@@ -18,6 +18,9 @@
     <string name="home_headline_trail_no_duration">tu cours en trail.</string>
     <string name="home_headline_swim">tu nages %1$s.</string>
     <string name="home_headline_swim_no_duration">tu nages.</string>
+    <!-- Triathlon (BUG-212, maquette 085 § 5) ; « since » : jamais affiché avant le 085-e (un triathlon ne démarre pas). -->
+    <string name="home_headline_triathlon">tu fais un triathlon de %1$s.</string>
+    <string name="home_headline_triathlon_no_duration">tu fais un triathlon.</string>
     <string name="home_headline_train">tu t\'entraînes %1$s.</string>
     <string name="home_headline_train_no_duration">tu t\'entraînes.</string>
     <!-- Séance en cours ou en pause. %1$s = durée écoulée hors pauses. -->
@@ -26,6 +29,7 @@
     <string name="home_headline_run_since">tu cours depuis %1$s.</string>
     <string name="home_headline_trail_since">tu cours en trail depuis %1$s.</string>
     <string name="home_headline_swim_since">tu nages depuis %1$s.</string>
+    <string name="home_headline_triathlon_since">tu fais un triathlon depuis %1$s.</string>
     <string name="home_headline_train_since">tu t\'entraînes depuis %1$s.</string>
     <string name="home_headline_paused">En pause,</string>
     <string name="home_headline_paused_after">après %1$s de séance.</string>

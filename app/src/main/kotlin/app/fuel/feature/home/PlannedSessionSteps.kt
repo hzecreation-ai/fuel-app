@@ -1,5 +1,7 @@
 package app.fuel.feature.home
 
+import app.fuel.domain.SessionCapabilities
+
 /** État d'une étape de préparation d'une séance prévue (ticket 047) : coche verte si faite, sablier sinon. */
 enum class StepState { DONE, PENDING }
 
@@ -17,5 +19,6 @@ object PlannedSessionSteps {
         if (item.hasPlan && item.hasSchedule && !item.scheduleOutdated) StepState.DONE else StepState.PENDING
 
     /** Ticket 084-g (CA1) : jamais pour une séance sans prise pendant (rien à placer). */
-    fun scheduleEnabled(item: PlannedSession): Boolean = item.hasPlan && !item.nothingDuring
+    fun scheduleEnabled(item: PlannedSession): Boolean =
+        item.hasPlan && !item.nothingDuring && SessionCapabilities.canSchedule(item.session)
 }

@@ -4977,3 +4977,40 @@ Passe unique revue de code + QA sur `git diff origin/develop..HEAD` (10 commits 
 ### 138.2 Non vérifié
 - Vert sur un vrai push `develop` touchant `site/` (CA2, CA4) et « skipped » sur un push hors `site/` (CA3) : après fusion.
 - shellcheck et actionlint : absents du poste.
+
+## 139. Triathlon : saisie, résultat, enregistrement (085-d1) — réalisation
+(Numéro 139 : les § 137 et § 138 sont pris par les tickets 121 et 122 sur `develop`.)
+### 139.1 Plan et résultats (10/12/2026, développeur)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-085d1-01 | Formats S/M/L/XXL/Libre, préremplissage 085-a, intensités du PO, remplacement avec confirmation, transitions 1 à 30, un seul segment ouvert, total, distance bornée et jamais envoyée au moteur, natation ≤ 6 h | `TriathlonFormTest` | OK |
+| Q-085d1-02 | Erreurs situées : équivalence sur les 11 cas `tri-invalid` du corpus v10 et des saisies fabriquées ; erreur commune une seule fois | `TriathlonErrorsTest` | OK |
+| Q-085d1-03 | Résultat : affichage par segment, rattrapage, format court, plafond de la course (`TRI_RUN`, `TRI_RUN_TRAINED`, jamais `METHOD`), ≤ 75 min, surplus > 10 g, `TOTAL_CAP` (paramètres abaissés), collation « au plus tard 15 min », pas de `CAPPED_AT_SOFT_CAP` ni « séance courte » en bloc | `TriathlonResultModelTest` | OK |
+| Q-085d1-04 | ViewModel : calcul, enregistrement `MULTISPORT` + 5 segments, réouverture recalculée, modification transactionnelle avec confirmation, lecture seule si démarré, jamais triathlon ↔ simple, mort du processus, focus sur l'erreur | `TriathlonSessionViewModelTest` | OK |
+| Q-085d1-05 | Écrans (Robolectric) : pas de tuile Triathlon, formats ≥ 48 dp, ordre des segments, lignes ≥ 64 dp, compteurs 48 × 48 et bornes, natation sans champ d'eau, vélo avec FTP, erreurs et « À corriger », dialogue du PO, résultat M / S / XXL / ≤ 75 min, détail, libellé et icône | `TriathlonScreensTest` | OK |
+| Q-085d1-06 | Triathlon enregistré ouvert par ravito, horaires, séance en cours, carte accompagnateur, replanification, `LiveSessionController.start`, accueil ; `SessionTargets.of` refuse | `MultisportElsewhereTest` | OK |
+| Q-085d1-07 | `updateMultisportCalculation` : remplacement en place, plan gardé, `PENDING` supprimées, `NOT_EDITABLE` / `NOT_FOUND`, aucun changement de format, segments incohérents refusés avant écriture | `:data` `MultisportUpdateTest` | OK |
+| Q-085d1-08 | Aucun « Ironman » ni « 70.3 » dans les `strings*.xml` ; espaces insécables nombre-unité | `StringsBrandNamesTest`, `NumberUnitSpaceGuardTest` | OK |
+| Q-085d1-09 | Moteur et corpus inchangés : `cases.jsonl` `ef0fceb9…584a63a`, `multisport.jsonl` `65aed977…38165c` | `sha256sum`, `git diff` sur `engine/` vide | OK |
+| Q-085d1-10 | Suite complète + release | Gradle (JDK 21) | **verte** : app 2 636 (201 ignorés), data 222 (1 ignoré), engine 711, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` |
+
+### 139.2 Revue + QA (10/12/2026, qa) — verdict : vert
+Passe unique revue de code + QA sur `git diff develop...HEAD` (`74c5f1b`, `66fc902`).
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-085d1-11 | 30 CA de la fiche, un par un, dans le code et les tests | lecture + tests nommés | OK (tableau de la fiche, section « Revue + QA ») |
+| Q-085d1-12 | Les 15 textes corrigés du PO (§ 3), mot pour mot | comparaison avec `strings_triathlon.xml` | OK (les 2 textes d'Horaires : 085-d3) |
+| Q-085d1-13 | Lecteurs d'une séance `MULTISPORT` : `SessionTargets.of`, `scheduleFor(session.sport)`, `storedRequest()`, `SessionEditing.formOf`, `SavedSessionIntakes.outlook`, `session.sport` affiché | `grep` sur `app/src/main` | gardés ou sans effet ; `require` de `SessionTargets.of` non atteignable (seul appelant gardé) ; restent **BUG-212** (accueil : « tu roules », icône vélo du calendrier) et **BUG-213** (historique : « Replanifier » → « Cette séance n'existe plus. »), latents |
+| Q-085d1-14 | Transaction `updateMultisportCalculation` | lecture (`@Transaction`, `require` de forme levé dans la transaction) + `MultisportUpdateTest` | OK |
+| Q-085d1-15 | Aucun « Ironman », « 70.3 », « Half » affiché ; aucune entrée vers le triathlon (`selectTriathlon` jamais appelé en production) | `grep` | OK |
+| Q-085d1-16 | Contre-épreuves (7 mutations) : distance envoyée, `require` retiré, `CAPPED_AT_SOFT_CAP` en bloc, XXL en Compétition, erreurs communes non situées, garde du ravito retirée, segments non supprimés | mutation puis `git checkout` | toutes rouges (1 à 3 tests chacune), annulées |
+| Q-085d1-17 | Moteur et corpus | `git diff -- engine/` vide, `sha256sum` | `multisport.jsonl` `65aed977…38165c`, `cases.jsonl` v10 `ef0fceb9…584a63a` |
+| Q-085d1-18 | Suite complète `--rerun-tasks` + release (JDK 21) | Gradle | **verte** : app 2 636 (201), data 222 (1), engine 711, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug` ; release + `checkReleaseApiKeyEntryAbsent` verts |
+### 139.3 Suites de la revue (10/12/2026, développeur)
+| ID | Cas | Moyen | Résultat |
+|---|---|---|---|
+| Q-085d1-19 | Revue PO des points, point 1 : segment court sans glucides avec eau ou sodium ⇒ `NO_CARBS` (pastille « Pas de glucides », eau et sodium chiffrés, `result_tri_short_segment_run` / `_bike` du PO) ; `NOTHING` seulement si eau **et** sodium à 0 (textes « rien à prendre ») ; ≤ 1 h 15 avec eau : « Pas de glucides » en tête, `result_tri_short_total` du PO, total montré | `TriathlonResultModelTest`, `TriathlonScreensTest` ; corpus : les 8 cas `SHORT_FORMAT_NO_CARBS` de `multisport.jsonl` ont tous de l'eau (300 à 305 mL) | OK |
+| Q-085d1-20 | Somme de l'eau des cartes = eau de « Sur tout le triathlon » (à l'arrondi près), S, M, L, XXL et ≤ 1 h 15 ; natation et cartes sans chiffre à 0 mL | `TriathlonResultModelTest` | OK |
+| Q-085d1-21 | BUG-212 : « tu fais un triathlon de … » et icône triathlon au calendrier ; vélo simple inchangé | `TriathlonHomeTest` | OK |
+| Q-085d1-22 | BUG-213 : pas de « Replanifier » pour un triathlon pas démarré, « Enregistrer comme faite » seul ; `canReplan` faux | `ReplanScreenTest`, `MultisportElsewhereTest` | OK |
+| Q-085d1-23 | Suite complète + release après fusion de `origin/develop` (121, 122) | Gradle (JDK 21) | **verte** : app 2 641 (201 ignorés), data 222 (1 ignoré), engine 711, network 153, 0 échec ; spotless, lint, `engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` ; corpus v10 inchangés (SHA-256) |

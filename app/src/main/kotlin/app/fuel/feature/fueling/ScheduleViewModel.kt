@@ -11,6 +11,7 @@ import app.fuel.data.repository.ProfileRepository
 import app.fuel.data.repository.SessionRepository
 import app.fuel.domain.FuelingPlanOps
 import app.fuel.domain.PlanItem
+import app.fuel.domain.SessionCapabilities
 import app.fuel.domain.hasSavedSchedule
 import app.fuel.domain.storedParameters
 import app.fuel.engine.EngineParameters
@@ -211,7 +212,8 @@ class ScheduleViewModel(
 
     private suspend fun load() {
         val details = sessionRepository.getDetails(sessionId)
-        if (details == null) {
+        // Ticket 085-d1 : Horaires d'une séance simple seulement (Horaires à segments : 085-d3).
+        if (details == null || !SessionCapabilities.readsAsSingle(details.session)) {
             _state.update { it.copy(loading = false, notFound = true) }
             return
         }

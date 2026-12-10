@@ -2,11 +2,17 @@ package app.fuel.feature.session
 
 import app.fuel.data.model.UserProfile
 import app.fuel.domain.EditUnavailable
+import app.fuel.domain.MultisportCalculation
 import app.fuel.domain.SavedSessionRecord
+import app.fuel.domain.SavedTriathlonRecord
 import app.fuel.domain.SessionCalculation
 import app.fuel.domain.SessionField
 import app.fuel.domain.SessionForm
+import app.fuel.domain.TriathlonErrorLocation
+import app.fuel.domain.TriathlonForm
+import app.fuel.domain.TriathlonPreset
 import app.fuel.engine.InputError
+import app.fuel.engine.multisport.MultisportLeg
 
 /** Écran affiché dans le parcours « Nouvelle séance ». */
 enum class SessionStep { FORM, RESULT, DETAIL }
@@ -85,7 +91,9 @@ data class NewSessionUiState(
     val calculating: Boolean = false,
     val openedOnResult: Boolean = false,
     val edit: SessionEditUi = SessionEditUi(),
-    val pristineForm: SessionForm? = null
+    val pristineForm: SessionForm? = null,
+    /** Triathlon (ticket 085-d1) : saisie, résultat et enregistrement ; `null` pour une séance simple. */
+    val triathlon: TriathlonUi? = null
 ) {
     val hasFtp: Boolean get() = profile.ftpW != null
 
@@ -95,12 +103,53 @@ data class NewSessionUiState(
      */
     val hasUnsavedChanges: Boolean
         get() = form != null && edit.unavailable == null && !edit.deleted &&
-            (form != pristineForm || saveStatus == SaveStatus.CHANGED)
+            (form != pristineForm || triathlon?.changed == true || saveStatus == SaveStatus.CHANGED)
+
+    /** Séance enregistrée depuis ce parcours (simple ou triathlon) ; `null` sinon. */
+    val savedSessionId: Long? get() = triathlon?.savedRecord?.id ?: savedRecord?.id
+
+    /** Un résultat est affiché (séance simple ou triathlon). */
+    val hasResult: Boolean get() = if (triathlon != null) triathlon.calculation != null else calculation != null
 
     val saveStatus: SaveStatus
         get() {
+            if (triathlon != null) return triathlon.saveStatus(calculationStartAtMillis)
             val record = savedRecord ?: return SaveStatus.NEW
             val same = calculation?.request == record.request && calculationStartAtMillis == record.startAtMillis
             return if (same) SaveStatus.SAVED else SaveStatus.CHANGED
         }
+}
+
+/** Champ d'un segment à qui donner le focus après un « Calculer » refusé (maquette 085 § 1.7). */
+data class TriathlonFocus(val leg: MultisportLeg, val field: SessionField)
+
+/**
+ * Parcours d'un triathlon (ticket 085-d1). Départ et météo restent dans [NewSessionUiState.form] (saisis une fois).
+ *
+ * @property pristine saisie d'ouverture ou du dernier enregistrement ([changed], BUG-029, BUG-112).
+ * @property errors erreurs du moteur situées sur leur segment (revue de l'architecte du 085-d § 1).
+ * @property formatMissing « Calculer » sans format choisi : erreur sous le groupe Format.
+ * @property replaceTarget format demandé alors que la saisie a été modifiée : confirmation affichée.
+ * @property focus premier champ de segment en erreur après un « Calculer » refusé.
+ */
+data class TriathlonUi(
+    val form: TriathlonForm = TriathlonForm(),
+    val pristine: TriathlonForm = form,
+    val calculation: MultisportCalculation? = null,
+    val errors: TriathlonErrorLocation = TriathlonErrorLocation.NONE,
+    val formatMissing: Boolean = false,
+    val replaceTarget: TriathlonPreset? = null,
+    val focus: TriathlonFocus? = null,
+    val savedRecord: SavedTriathlonRecord? = null
+) {
+    /** Saisie modifiée depuis l'ouverture ou le dernier enregistrement (le segment ouvert ne compte pas). */
+    val changed: Boolean get() = form.copy(expanded = null) != pristine.copy(expanded = null)
+
+    /** Même règle qu'une séance simple : saisie du moteur, distances et départ identiques à l'enregistrement. */
+    fun saveStatus(startAtMillis: Long?): SaveStatus {
+        val record = savedRecord ?: return SaveStatus.NEW
+        val same = calculation?.request == record.request && startAtMillis == record.startAtMillis &&
+            SavedTriathlonRecord.distancesOf(form.distances()) == record.distances
+        return if (same) SaveStatus.SAVED else SaveStatus.CHANGED
+    }
 }
