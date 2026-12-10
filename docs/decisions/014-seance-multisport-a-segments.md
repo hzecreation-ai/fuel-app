@@ -64,7 +64,7 @@ Décisions du porteur :
 - Pas de message ni de carte accompagnateur, pas de plan par arrêts pour ce segment.
 
 ### 4. Écrans, séance en cours, rappels
-- **Formulaire** : choix « Triathlon », puis format (Sprint, M, 70.3, Ironman ou libre) qui préremplit distances et durées ; segments en ordre fixe.
+- **Formulaire** : choix « Triathlon », puis format **S, M, L, XXL (et Libre)** qui préremplit distances, durées, transitions et intensités (décisions du porteur du 10/12/2026, remplacent « Sprint, M, 70.3, Ironman » du 09/12) ; « Ironman » et « 70.3 » (marques déposées) ne s'affichent nulle part dans l'appli. Identifiants inchangés (`TriathlonPreset` `SPRINT`, `STANDARD`, `HALF`, `FULL`, neutres) : correspondance d'affichage dans l'appli seulement. Segments en ordre fixe.
 - **Écran Horaires commun**, à sections par segment (« Natation · rien pendant », « T1 », « Vélo · toutes les N min », « T2 », « Course · toutes les N min »), chaque section avec ses réglages d'échéancier. On lit les **propriétés du sport du segment**, jamais son nom. Maquette `designer-ux` validée avant le code.
 - **Séance en cours** : horaires sur l'axe global ; `remindersDuringEffort` lu **par segment** (aucun rappel ni vibration en natation, T1, T2). Les lecteurs actuels de `session.sport.remindersDuringEffort` restent justes pour un triathlon (vélo : vrai).
 - **Passage de segment** : automatique à la durée prévue ; le bouton **nomme le segment qu'il démarre** (« Je pars en vélo ») et confirme le premier segment non confirmé : il pose son `startedAt` et décale les prises restantes de l'écart entre heure réelle et heure prévue (même principe que `pausedTotalMs`). Pas de détection par capteur. L'appli prescrit, ne demande pas de confirmer les prises.

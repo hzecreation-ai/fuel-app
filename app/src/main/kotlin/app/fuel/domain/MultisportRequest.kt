@@ -7,8 +7,9 @@ import app.fuel.engine.multisport.MultisportLeg
 import kotlinx.serialization.Serializable
 
 /**
- * Format prérempli d'un triathlon (décision du porteur du 09/12/2026 ; durées types du PO, fiche 085-a). Affichage et
- * préremplissage du formulaire seulement : **jamais lu par le calcul** (tout reste modifiable).
+ * Format prérempli d'un triathlon (décisions du porteur du 09 et du 10/12/2026 ; durées types du PO, fiche 085-a).
+ * Affichage et préremplissage du formulaire seulement : **jamais lu par le calcul** (tout reste modifiable). Affichés
+ * S, M, L, XXL (`SPRINT`, `STANDARD`, `HALF`, `FULL`) : identifiants neutres, jamais de nom de marque à l'écran.
  */
 @Serializable
 enum class TriathlonPreset { SPRINT, STANDARD, HALF, FULL }
@@ -32,8 +33,10 @@ data class MultisportConditions(
 /**
  * Entrée complète d'un triathlon, telle qu'enregistrée dans `SessionEntity.inputsJson` d'une séance `MULTISPORT` (ADR
  * 014 § 1, ticket 085-c), versionnée par son propre [formatVersion] et sérialisée avec `PersistenceJson`.
- * [SessionRequest] est **inchangée** : une par segment sportif ([swim], [bike], [run], avec la durée, l'intensité et
- * la distance du segment). Lue par le décodeur unique d'`inputsJson` ([decodeStoredInputs]).
+ * [SessionRequest] est **inchangée** : une par segment sportif ([swim], [bike], [run], avec la durée et l'intensité du
+ * segment). La **distance n'y est jamais** : le moteur la refuse hors trail (`COURSE_ESTIMATE_TRAIL_ONLY`) et elle ne
+ * change aucun calcul ; elle est enregistrée dans `session_segment.distanceKm` (décision du porteur du 10/12/2026, revue
+ * de l'architecte du 085-d § 4). Lue par le décodeur unique d'`inputsJson` ([decodeStoredInputs]).
  *
  * @property t1Minutes / [t2Minutes] durées des transitions (aucune prise).
  * @property preset format prérempli choisi ; `null` = saisie libre.
