@@ -271,4 +271,33 @@ class TriathlonResultModelTest {
         ranges.zipWithNext().forEach { (a, b) -> assertEquals(a.second.endInclusive, b.second.start, 1e-9) }
         assertEquals(165.0, ranges.last().second.endInclusive, 1e-9)
     }
+
+    private fun inAir(preset: TriathlonPreset, temperature: String, humidity: String): MultisportCalculation {
+        val profile = UserProfile(ftpW = 230, weightKg = 70.0)
+        val air = host.copy(temperatureText = temperature, humidityText = humidity)
+        return success(TriathlonForm().withFormat(preset, hasFtp = true).toRequest(air, profile)!!)
+    }
+
+    /** Ticket 123 : perte de poids cumulée, lue au niveau du triathlon, affichée une fois et en premier. */
+    @Test
+    fun `XXL in the heat - cumulative loss warning shown once, first, from the triathlon level`() {
+        val c = inAir(TriathlonPreset.FULL, "30", "60")
+        assertEquals(listOf(WarningCode.EXPECTED_LOSS_ABOVE_TARGET), c.result.hydrationWarnings)
+        // Jamais sur un segment : seul le niveau du triathlon le porte.
+        listOf(MultisportLeg.SWIM, MultisportLeg.BIKE, MultisportLeg.RUN).forEach { leg ->
+            assertFalse(leg.name, WarningCode.EXPECTED_LOSS_ABOVE_TARGET in c.legCalculation(leg).warnings)
+        }
+        val warnings = TriathlonResultModel.warnings(c)
+        assertEquals(WarningCode.EXPECTED_LOSS_ABOVE_TARGET, warnings.first())
+        assertEquals(1, warnings.count { it == WarningCode.EXPECTED_LOSS_ABOVE_TARGET })
+        assertTrue("chaleur du vélo gardée", WarningCode.HEAT_STRESS in warnings)
+        assertEquals(warnings.distinct(), warnings)
+    }
+
+    @Test
+    fun `M in the cool - no cumulative loss warning`() {
+        val c = inAir(TriathlonPreset.STANDARD, "10", "60")
+        assertEquals(emptyList<WarningCode>(), c.result.hydrationWarnings)
+        assertFalse(WarningCode.EXPECTED_LOSS_ABOVE_TARGET in TriathlonResultModel.warnings(c))
+    }
 }

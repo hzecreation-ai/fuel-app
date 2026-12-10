@@ -210,10 +210,14 @@ object TriathlonResultModel {
     /**
      * Avertissements des segments, **une fois** chacun même s'ils sont émis par le vélo et la course (chaleur), dans
      * l'ordre ; jamais [HIDDEN_WARNINGS] en bloc (`CAPPED_AT_SOFT_CAP` : mention sous le chiffre, architecte § 2),
-     * ni ceux de la natation (retirés par le moteur).
+     * ni ceux de la natation (retirés par le moteur). Ticket 123 : d'abord ceux du triathlon entier
+     * (`MultisportResult.hydrationWarnings` : perte de poids attendue cumulée, `Safety`, lue avant les autres), que le
+     * moteur ne met jamais sur un segment.
      */
-    fun warnings(calculation: MultisportCalculation): List<WarningCode> = listOf(MultisportLeg.BIKE, MultisportLeg.RUN)
-        .flatMap { calculation.legCalculation(it).warnings }
+    fun warnings(calculation: MultisportCalculation): List<WarningCode> = (
+        calculation.result.hydrationWarnings +
+            listOf(MultisportLeg.BIKE, MultisportLeg.RUN).flatMap { calculation.legCalculation(it).warnings }
+        )
         .filter { it !in HIDDEN_WARNINGS }
         .distinct()
 
