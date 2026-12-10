@@ -59,7 +59,7 @@ import org.robolectric.annotation.Config
 /**
  * Ticket 085-d2 (maquette 085 § 3) : écran « Composer le ravito » d'un triathlon, Compose sur Robolectric : sélecteur
  * Vélo · bidon / Course · flasque (≥ 64 dp, état couleur + icône + mot), phrase « Ce que tu emportes… », segment sans
- * glucides, pas d'« Horaires » avant le 085-d3, dialogue des changements non enregistrés.
+ * glucides, « Horaires » une fois le plan enregistré (085-d3), dialogue des changements non enregistrés.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -218,7 +218,7 @@ class TriathlonFuelingScreenTest {
     }
 
     @Test
-    fun `saved plan - no Horaires before 085-d3, and leaving with an unsaved change on the other segment asks`() {
+    fun `saved plan - Horaires offered (085-d3), and leaving with an unsaved change on the other segment asks`() {
         val gel = runBlocking {
             products.get(
                 products.add(ProductEntity(name = "Gel tri", type = ProductType.GEL, carbsG = 25.0, isFavorite = true))
@@ -232,8 +232,9 @@ class TriathlonFuelingScreenTest {
         composeRule.runOnIdle { vm.addProduct(gel) }
         composeRule.runOnIdle { vm.savePlan() }
         composeRule.waitFor { !vm.state.value.hasUnsavedChanges && !vm.state.value.saving }
-        composeRule.onAllNodesWithText(text(R.string.fueling_open_schedule)).assertCountEquals(0)
-        assertEquals(false, scheduled)
+        // Ticket 085-d3 : « Horaires des prises » une fois le plan enregistré, comme pour une séance simple.
+        composeRule.onNodeWithText(text(R.string.fueling_open_schedule)).performClick()
+        assertEquals(true, scheduled)
 
         // Changement non enregistré sur la course, puis retour au vélo et sortie : dialogue existant.
         composeRule.runOnIdle {

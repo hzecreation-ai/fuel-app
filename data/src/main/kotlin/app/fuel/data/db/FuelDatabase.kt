@@ -51,6 +51,8 @@ import app.fuel.data.db.entity.SessionSegmentEntity
     // v10 (ticket 085-b, ADR 014) : table `session_segment` (séance multisport), colonne `session.format`
     // (`NOT NULL DEFAULT 'SINGLE'`), colonnes `session_item.segmentPosition` et `scheduled_intake.segmentPosition`
     // (nullables), migration automatique sans recopie.
+    // v11 (ticket 085-d3) : colonnes `session_segment.intakeIntervalMin` et `hydrationRhythmMin` (nullables, horaires
+    // d'un triathlon par segment), migration automatique sans perte ; le schéma 10 exporté n'est pas modifié.
     version = FuelDatabase.SCHEMA_VERSION,
     exportSchema = true,
     autoMigrations = [
@@ -62,7 +64,8 @@ import app.fuel.data.db.entity.SessionSegmentEntity
         AutoMigration(from = 6, to = 7, spec = FeedbackScalesMigration::class),
         AutoMigration(from = 7, to = 8),
         AutoMigration(from = 8, to = 9),
-        AutoMigration(from = 9, to = 10)
+        AutoMigration(from = 9, to = 10),
+        AutoMigration(from = 10, to = 11)
     ]
 )
 @TypeConverters(Converters::class)
@@ -81,7 +84,7 @@ abstract class FuelDatabase : RoomDatabase() {
         const val NAME: String = "fuel.db"
 
         /** Version du schéma (`@Database.version`), écrite aussi dans les fichiers d'export (ticket 017). */
-        const val SCHEMA_VERSION: Int = 10
+        const val SCHEMA_VERSION: Int = 11
 
         /** Base de l'appli ; à créer **une seule fois** par processus (conteneur `DataModule`). */
         fun create(context: Context): FuelDatabase =

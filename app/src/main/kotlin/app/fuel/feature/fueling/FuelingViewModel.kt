@@ -170,6 +170,10 @@ data class FuelingUiState(
     val hasUnsavedChanges: Boolean
         get() = !loading && (lines != savedLines || otherSegments.any { it.lines != it.savedLines })
 
+    /** Un plan est enregistré (triathlon : pour l'un ou l'autre segment) : « Horaires des prises » (ticket 085-d3). */
+    val hasSavedPlan: Boolean
+        get() = savedLines.isNotEmpty() || otherSegments.any { it.savedLines.isNotEmpty() }
+
     /**
      * Ticket 046 : « Réinitialiser » remplace « Proposer un plan » dès que le plan contient un produit, qu'il vienne
      * d'une proposition, d'un ajout à la main, d'un modèle ou d'un plan déjà enregistré (décision du porteur, 30/11).

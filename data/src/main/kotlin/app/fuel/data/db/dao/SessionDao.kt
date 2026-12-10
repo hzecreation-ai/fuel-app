@@ -8,12 +8,14 @@ import androidx.room.Update
 import androidx.room.Upsert
 import app.fuel.data.db.entity.FeedbackEntity
 import app.fuel.data.db.entity.ScheduledIntakeEntity
+import app.fuel.data.db.entity.SegmentSchedule
 import app.fuel.data.db.entity.SessionDetails
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.db.entity.SessionItemEntity
 import app.fuel.data.db.entity.SessionSegmentEntity
 import app.fuel.data.model.EDITABLE_SESSION_STATUSES
 import app.fuel.data.model.IntakeStatus
+import app.fuel.data.model.SessionFormat
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.SessionUpdateResult
 import app.fuel.data.model.Stock
@@ -464,7 +466,8 @@ abstract class SessionDao {
      * « Mettre à jour » un triathlon (ticket 085-d1, revue de l'architecte du 085-d § 7), **dans une même transaction** :
      * instantané du calcul remplacé comme [updateCalculation] (plan gardé, prises `PENDING` supprimées si
      * [resetSchedule]) et les segments remplacés par [segments]. Séance absente, plus modifiable, ou pas un triathlon :
-     * rien n'est écrit.
+     * rien n'est écrit. Ticket 085-d3 : l'intervalle et le rythme choisis pour chaque segment sont gardés (lus dans le
+     * segment enregistré à la même position), comme [updateCalculation] garde ceux d'une séance simple.
      */
     @Transaction
     open suspend fun updateMultisportCalculation(
@@ -475,9 +478,55 @@ abstract class SessionDao {
     ): SessionUpdateResult {
         val result = updateCalculation(sessionId, snapshot, resetSchedule)
         if (result != SessionUpdateResult.UPDATED) return result
+        val previous = getSegments(sessionId).associateBy { it.position }
         deleteSegmentsOf(sessionId)
-        insertSegments(segments.map { it.copy(id = 0, sessionId = sessionId) })
+        insertSegments(
+            segments.map { segment ->
+                val kept = previous[segment.position]?.takeIf { it.sport == segment.sport }
+                segment.copy(
+                    id = 0,
+                    sessionId = sessionId,
+                    intakeIntervalMin = kept?.intakeIntervalMin,
+                    hydrationRhythmMin = kept?.hydrationRhythmMin
+                )
+            }
+        )
         return result
+    }
+
+    @Query(
+        "UPDATE session_segment SET intakeIntervalMin = :intervalMinutes, hydrationRhythmMin = :rhythmMinutes " +
+            "WHERE sessionId = :sessionId AND position = :position"
+    )
+    protected abstract suspend fun updateSegmentSchedule(
+        sessionId: Long,
+        position: Int,
+        intervalMinutes: Int?,
+        rhythmMinutes: Int?
+    ): Int
+
+    /**
+     * Horaires d'un triathlon (ticket 085-d3, revue de l'architecte du 085-d § 6), **dans une même transaction** : comme
+     * [replaceSchedule], mais l'intervalle et le rythme de chaque segment vont dans son segment ([segmentSchedules] :
+     * position → réglages) ; ceux de la séance restent `null`. Seulement pour une séance `MULTISPORT` encore
+     * `DRAFT`/`PLANNED` (BUG-052) ; `false` sinon, rien n'est écrit.
+     */
+    @Transaction
+    open suspend fun replaceMultisportSchedule(
+        sessionId: Long,
+        items: List<SessionItemEntity>,
+        intakes: List<Pair<Int?, ScheduledIntakeEntity>>,
+        segmentSchedules: Map<Int, SegmentSchedule>
+    ): Boolean {
+        val session = getSession(sessionId) ?: return false
+        if (session.status !in EDITABLE_SESSION_STATUSES || session.format != SessionFormat.MULTISPORT) return false
+        replacePlan(sessionId, items, intakes)
+        updateIntakeInterval(sessionId, null)
+        updateHydrationRhythm(sessionId, null)
+        segmentSchedules.forEach { (position, settings) ->
+            updateSegmentSchedule(sessionId, position, settings.intakeIntervalMin, settings.hydrationRhythmMin)
+        }
+        return true
     }
 
     /**

@@ -111,13 +111,16 @@ class MultisportElsewhereTest {
     private fun triathlon(): SessionEntity = runBlocking { sessions.get(triathlonId)!! }
 
     @Test
-    fun `capabilities - a triathlon is consulted and its ravito composed (085-d2)`() {
+    fun `capabilities - a triathlon is consulted, its ravito composed (085-d2) and its schedule set (085-d3)`() {
         val session = triathlon()
         assertFalse(SessionCapabilities.canStart(session))
         // Ticket 085-d2 : ravito par segment ; illisible, le triathlon se lit seulement.
         assertTrue(SessionCapabilities.canComposeFueling(session))
         assertFalse(SessionCapabilities.canComposeFueling(session.copy(inputsJson = "{oops")))
-        assertFalse(SessionCapabilities.canSchedule(session))
+        // Ticket 085-d3 : Horaires à segments, avec la même condition que le ravito.
+        assertTrue(SessionCapabilities.canSchedule(session))
+        assertFalse(SessionCapabilities.canSchedule(session.copy(inputsJson = "{oops")))
+        assertFalse(SessionCapabilities.canSchedule(session.copy(targetCarbsTotalG = 0.0)))
         assertFalse(SessionCapabilities.canShowCompanionCard(session))
         assertFalse(SessionCapabilities.readsAsSingle(session))
         assertFalse(SessionCapabilities.canReplan(session))
@@ -157,11 +160,19 @@ class MultisportElsewhereTest {
     }
 
     @Test
-    fun `schedule screen refuses a triathlon`() {
+    fun `schedule screen opens a triathlon by segment (085-d3), refuses an unreadable one`() {
         val vm = viewModels.track(
             ScheduleViewModel(triathlonId, sessions, inMemoryProfileRepository(), SavedStateHandle())
         )
-        awaitCondition { vm.state.value.notFound }
+        awaitCondition { !vm.state.value.loading }
+        assertFalse(vm.state.value.notFound)
+        assertEquals(5, vm.state.value.triathlon!!.size)
+
+        runBlocking { sessions.update(triathlon().copy(inputsJson = "{oops")) }
+        val unreadable = viewModels.track(
+            ScheduleViewModel(triathlonId, sessions, inMemoryProfileRepository(), SavedStateHandle())
+        )
+        awaitCondition { unreadable.state.value.notFound }
     }
 
     @Test
@@ -215,7 +226,7 @@ class MultisportElsewhereTest {
     }
 
     @Test
-    fun `home - compose the ravito first, then only the advice, never start nor schedule`() {
+    fun `home - compose the ravito first, then the schedule (085-d3), never start`() {
         // Ticket 085-d2 : sans plan, « Composer le ravito » (étape COMPOSE, pastille « À composer »).
         val toCompose = PlannedSession(triathlon(), hasPlan = false)
         assertFalse(toCompose.consultOnly)
@@ -223,12 +234,24 @@ class MultisportElsewhereTest {
         assertFalse(PlannedSessionStart.canStart(toCompose, LocalDate.of(2026, 11, 25), zone))
         assertFalse(PlannedSessionSteps.scheduleEnabled(toCompose))
 
-        // Plan enregistré : « Voir les conseils » et « Modifier » (horaires au 085-d3).
+        // Ticket 085-d3 : plan enregistré, « Caler les horaires » comme une séance simple.
+        val toSchedule = PlannedSession(triathlon(), hasPlan = true)
+        assertFalse(toSchedule.consultOnly)
+        assertEquals(HeroStep.SCHEDULE, toSchedule.heroStep())
+        assertTrue(PlannedSessionSteps.scheduleEnabled(toSchedule))
+
+        // Horaires enregistrés : jamais « Démarrer » avant le 085-e, les horaires restent l'action principale.
         val item = PlannedSession(triathlon(), hasPlan = true, hasSchedule = true, intakeCount = 3)
-        assertTrue(item.consultOnly)
-        assertEquals(HeroStep.CONSULT, item.heroStep())
+        assertFalse(item.consultOnly)
+        assertEquals(HeroStep.SCHEDULE, item.heroStep())
         assertFalse(PlannedSessionStart.canStart(item, LocalDate.of(2026, 11, 25), zone))
-        assertFalse(PlannedSessionSteps.scheduleEnabled(item))
+        assertTrue(PlannedSessionSteps.scheduleEnabled(item))
+
+        // Sans glucides à prendre : toujours consulté seulement.
+        val nothing = PlannedSession(triathlon().copy(targetCarbsTotalG = 0.0), hasPlan = true)
+        assertTrue(nothing.consultOnly)
+        assertEquals(HeroStep.CONSULT, nothing.heroStep())
+        assertFalse(PlannedSessionSteps.scheduleEnabled(nothing))
     }
 
     private object NoActions : LiveSessionActions {

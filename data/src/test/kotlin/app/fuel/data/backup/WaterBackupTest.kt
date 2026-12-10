@@ -82,11 +82,11 @@ class WaterBackupTest {
     }
 
     @Test
-    fun `the header carries the current schema 10 and the format stays 2`() {
+    fun `the header carries the current schema 11 and the format stays 2`() {
         val root = Json.parseToJsonElement(encode(content(pool))).jsonObject
-        // Schéma 9 au 084-d, 10 depuis le 085-b (ADR 014 § 5 : format d'export toujours 2).
-        assertEquals(10, FuelDatabase.SCHEMA_VERSION)
-        assertEquals(JsonPrimitive(10), root["schemaVersion"])
+        // Schéma 9 au 084-d, 10 au 085-b, 11 depuis le 085-d3 (ADR 014 § 5 : format d'export toujours 2).
+        assertEquals(11, FuelDatabase.SCHEMA_VERSION)
+        assertEquals(JsonPrimitive(11), root["schemaVersion"])
         assertEquals(JsonPrimitive(2), root["formatVersion"])
         assertEquals(2, BACKUP_FORMAT_VERSION)
     }
