@@ -137,7 +137,9 @@ fun TriathlonResultContent(
         TriathlonResultModel.warnings(calculation).forEach { code ->
             InfoBlock(
                 variant = ResultScreenModel.warningVariant(code),
-                text = code.text(resources, bike),
+                text = TriathlonResultModel.warningTextRes(code)
+                    ?.let { resources.getString(it, *code.formatArgs(bike.parameters).toTypedArray()) }
+                    ?: code.text(resources, bike),
                 modifier = Modifier.padding(top = FuelDimens.blockGap)
             )
         }

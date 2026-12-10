@@ -34,6 +34,7 @@ import app.fuel.domain.toSessionEntity
 import app.fuel.engine.InputError
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
+import app.fuel.engine.WarningCode
 import app.fuel.engine.multisport.MultisportLeg
 import app.fuel.ui.iconRes
 import app.fuel.ui.sessionSportLabel
@@ -318,6 +319,34 @@ class TriathlonScreensTest {
         showResult(c)
         composeRule.onNodeWithText(text(R.string.result_tri_run_cap, "60"), useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText(text(R.string.result_capped_caption, "60"), useUnmergedTree = true).assertExists()
+    }
+
+    /** Ticket 123, revue du PO du 10/12/2026 : texte propre au triathlon, une fois ; la séance simple garde le sien. */
+    @Test
+    fun `XXL result - cumulative loss warning uses the triathlon text once, never the simple session one`() {
+        val c = calculation(TriathlonPreset.FULL)
+        assertEquals(listOf(WarningCode.EXPECTED_LOSS_ABOVE_TARGET), c.result.hydrationWarnings)
+        showResult(c)
+        val triathlon = "Même en suivant ces repères, tu perdras probablement plus de 2 % de ton poids sur tout " +
+            "le triathlon : tu ne bois ni en nageant ni dans les transitions. Ne bois pas plus que les repères pour " +
+            "compenser : bois selon ta soif. Ralentis si tu te sens mal."
+        assertEquals(triathlon, text(R.string.engine_warning_expected_loss_above_target_triathlon, "2"))
+        composeRule.onAllNodesWithText(triathlon, useUnmergedTree = true).assertCountEquals(1)
+        composeRule.onAllNodesWithText(
+            text(R.string.engine_warning_expected_loss_above_target, "2"),
+            useUnmergedTree = true
+        ).assertCountEquals(0)
+        // La séance simple garde son texte ; seul le résultat du triathlon prend le nouveau.
+        assertEquals(
+            R.string.engine_warning_expected_loss_above_target,
+            WarningCode.EXPECTED_LOSS_ABOVE_TARGET.textRes()
+        )
+        assertEquals(
+            "Même en suivant ces conseils, tu perdras probablement plus de 2 % de ton poids. " +
+                "Ralentis si tu te sens mal.",
+            WarningCode.EXPECTED_LOSS_ABOVE_TARGET.text(app.resources)
+        )
+        assertEquals(null, TriathlonResultModel.warningTextRes(WarningCode.HEAT_STRESS))
     }
 
     @Test

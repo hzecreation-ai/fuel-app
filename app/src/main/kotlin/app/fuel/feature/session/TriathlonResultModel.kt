@@ -1,5 +1,6 @@
 package app.fuel.feature.session
 
+import app.fuel.R
 import app.fuel.domain.MultisportCalculation
 import app.fuel.domain.SessionCalculation
 import app.fuel.engine.StepId
@@ -220,6 +221,16 @@ object TriathlonResultModel {
         )
         .filter { it !in HIDDEN_WARNINGS }
         .distinct()
+
+    /**
+     * Texte propre au résultat du triathlon (revue du PO du 10/12/2026, fiche 123) : `EXPECTED_LOSS_ABOVE_TARGET`, jugé
+     * sur le triathlon entier, dit que la perte vaut pour tout le triathlon et qu'on ne boit ni en nageant ni dans les
+     * transitions ; `null` pour les autres codes (texte commun). La séance simple garde son texte.
+     */
+    fun warningTextRes(code: WarningCode): Int? = when (code) {
+        WarningCode.EXPECTED_LOSS_ABOVE_TARGET -> R.string.engine_warning_expected_loss_above_target_triathlon
+        else -> null
+    }
 
     /**
      * Calcul servant aux listes « Avant » / « Après » (une seule fois, maquette § 2.6) : conseils et récupération du

@@ -5035,3 +5035,13 @@ Tests existants modifiés (légitimes) : épingles de version 10 → 11 (`Engine
 
 ### 141.3 Résultats
 Suite complète (JDK 21) verte : app 2 658 (201 ignorés), data 222 (1 ignoré), engine 724, network 153, 0 échec ; lint, spotless, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts. Couverture `:engine` 98,6 % des instructions ; package `multisport` : 0 branche manquée sur 117. Corpus v7 à v10 inchangés (SHA-256) ; v11 reproduit à l'identique par une seconde génération en dossier temporaire.
+
+### 141.4 Revue + QA (10/12/2026) — verte
+| Vérification | Résultat |
+|---|---|
+| Corpus v7 à v10 inchangés ; `cases.jsonl` v11 = v10 à `engineVersion` près (`cmp`) | OK |
+| Régénération v11 en dossier temporaire (`FUEL_GOLDEN_OUT`) | `cases` `50b19c60…`, `multisport` `eff79d60…` : identiques |
+| Contre-épreuve : T1 au débit de la natation | 1 test moteur rouge ; annulée |
+| Contre-épreuve : avertissement de perte laissé sur la course | 3 tests moteur + `GoldenMultisportCorpusV11Test` rouges ; annulée |
+| `TriathlonScreensTest` (+ 1) : texte du triathlon (`engine_warning_expected_loss_above_target_triathlon`, texte exact du PO) affiché une fois, jamais celui de la séance simple ; la séance simple garde le sien | OK |
+| Suite complète JDK 21 `--rerun-tasks` | app 2 659 (201 ignorés), data 222 (1), engine 724, network 153, 0 échec ; spotless, lint, debug, release + `checkReleaseApiKeyEntryAbsent` verts |

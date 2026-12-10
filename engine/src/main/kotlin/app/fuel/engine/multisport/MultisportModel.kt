@@ -156,7 +156,7 @@ data class MultisportTotals(
  * Perte de poids attendue **cumulée** du triathlon (ticket 123, moteur v11 ; objectif < 2 % du poids, Sawka 2007 ;
  * Thomas, Erdman, Burke 2016). Perte d'un segment sportif (mL) = (sueur estimée − eau prévue) × durée, natation
  * comprise (aucune boisson pendant la nage) ; transition : aucune boisson, sueur au débit du segment **suivant** (T1 à
- * celui du vélo, T2 à celui de la course ; proposition du développeur, à valider par le PO, fiche 123). Perte cumulée
+ * celui du vélo, T2 à celui de la course ; règle validée par le PO le 10/12/2026 [P], fiche 123). Perte cumulée
  * (%) = somme des pertes / poids retenu.
  *
  * @property swimMl / [t1Ml] / [bikeMl] / [t2Ml] / [runMl] perte attendue de chaque segment, en mL.
