@@ -9,6 +9,8 @@
 ## En bref (pour le porteur)
 
 - Le site tient en **une page d'accueil**, qui raconte l'appli dans l'ordre où tu t'en sers : **avant** la sortie (tu prépares au calme), **pendant** (un coup d'œil en plein effort), **après** (tu compares et tu notes ton ressenti). Trois petites pages la complètent : confidentialité, mentions légales, aide et contact.
+> **Mise à jour du 10/12/2026 (ticket 121, natation)** : la consigne « natation jamais mentionnée » (porteur, 08/12/2026, point 7) est **levée** : la natation est livrée dans l'appli 1.0.0 (PR #161, 09/12/2026) et le porteur a demandé le 09/12/2026 que le site la présente comme la fiche Play Store (le 10/12/2026 : « tout doit concorder », site, fiche et appli). Le triathlon n'est pas livré : il n'est toujours cité nulle part. Changements : puce « Natation » dans le héros (icône `i-swim`, reprise de l'icône de l'appli 084-j en trait de 2 px comme les trois autres), bloc « 5 bis. Natation » après « Après » (accroche de la capture 7 de la fiche, texte du paragraphe NATATION de `store-fiche.md`, **aucun chiffre de dose**), carte B retitrée « Vélo, course, trail ou natation : à toi de jouer. », capture 8 refaite (4 tuiles), descriptions `meta` / `og:description` alignées sur la description courte de la fiche, une phrase sur la natation dans l'aide (rappels). La carte A garde la capture « Produits » (ancienne capture 7 de la fiche, retirée de la fiche mais toujours vraie dans l'appli) : la capture natation du site s'appelle `capture-natation-*`, pour ne pas confondre les numéros.
+
 - Il a **le visage de l'appli** : fond sombre, citron pour le bouton, ambre pour les prises, la fleur, l'arche et la gemme, la police Google Sans Flex, le tutoiement.
 - Les titres sont **les accroches que tu as déjà validées** pour la fiche Play Store. Le titre principal est celui de la bannière : « Ton ravito d'endurance, calculé et rappelé. »
 - Il montre de **vraies captures** de ton téléphone, dans un cadre simple. Aucune fausse maquette. Il manque encore deux captures (la séance en cours et l'historique) : leur place est réservée.
@@ -500,8 +502,9 @@ Remarques sur les captures brutes du 08/12/2026 (utiles aussi pour la fiche Play
 | Capture 4 | « Écran Horaires des prises : les prises placées sur une frise du temps, et le détail de la prise prévue à 40 minutes. » |
 | Capture 5 | « Écran de la séance en cours, sur fond noir : chrono, compte à rebours de la prochaine prise, grands boutons Pris et Sauté. » |
 | Capture 6 | « Fiche d’une séance terminée : prévu et réalisé pour chaque nutriment, et ressenti noté. » |
-| Capture 7 | « Écran Produits : les favoris, avec leurs apports et leur stock. » |
-| Capture 8 | « Premier lancement, étape Ton sport : choix entre vélo, course à pied et trail. » |
+| Capture 7 (Produits, carte A ; plus dans la fiche depuis le 09/12) | « Écran Produits : les favoris, avec leurs apports et leur stock. » |
+| Capture 8 (refaite le 10/12, ticket 121) | « Premier lancement, étape Ton sport : choix entre vélo, course à pied, trail et natation. » |
+| Capture natation (bloc 5 bis, ticket 121) | « Carte accompagnateur d’une séance de natation en eau libre, départ à 08:00 : quatre arrêts, de 09:00 à 10:30, avec pour chacun la boisson à tendre et les gels. » (pas de chiffre de dose dans le texte, CA3 du 121) |
 | Formes de décor, onde, pictogrammes, formes des nutriments du bloc 2 | Aucun (`alt=""` ou `aria-hidden`) : le mot est écrit à côté |
 
 ## 8. Recommandations pour la construction
@@ -589,11 +592,12 @@ Mettre le site en ligne est une action visible de l'extérieur : elle demande l'
 | Version | Date | Auteur | Changement |
 |---|---|---|---|
 | 1 | 08/12/2026 | designer-ux | Première conception : plan, textes, charte web, maquettes mobile et bureau. |
+| 2 | 10/12/2026 | developpeur | Ticket 121 : natation ajoutée (consigne « natation jamais mentionnée » levée, décision du porteur des 09 et 10/12/2026). Les maquettes SVG ne sont pas mises à jour : les rendus `rendus/121-apres-*.png` font foi. |
 
 ## Réponses du porteur (08/12/2026)
 
 - Points 1 à 6, 9 à 11, 13 et 14 : **oui, recommandations suivies** (bouton citron à nous, « Bientôt sur Google Play » avant la fiche publique, page de confidentialité sur le site, site sombre, français seulement, contact hzecreation@gmail.com). Point 6 : les captures 5 (séance en cours) et 6 (fiche de séance) sont déjà prises.
-- Point 7 : **ne rien afficher** sur la natation tant qu'elle n'est pas livrée (retirer la pastille « Natation : en préparation »).
+- Point 7 : **ne rien afficher** sur la natation tant qu'elle n'est pas livrée (retirer la pastille « Natation : en préparation »). **Levé le 09/12/2026** (natation livrée, ticket 121).
 - Point 8 : **oui**, bloc Intervals.icu gardé tel quel (sans logo, mention « appli indépendante »).
 - Point 12 : oui sur la trame ; hébergeur = Cloudflare. Les informations de l'éditeur restent à fournir par le porteur.
 - Point 15 : **Cloudflare Pages**. Le porteur n'a pas encore de compte : il le crée lui-même. Adresse du site à choisir (adresse gratuite de Cloudflare ou nom de domaine).

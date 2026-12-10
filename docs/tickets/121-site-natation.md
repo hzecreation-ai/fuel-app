@@ -1,6 +1,6 @@
 # Ticket 121 — Site Kerozen : ajouter la natation
 
-- **Statut** : À faire
+- **Statut** : En revue (10/12/2026)
 - **Taille** : S
 - **Agents** : designer-ux (textes et visuels), developpeur (pages), qa (revue + QA)
 - **Dépendances** : 117 (site vitrine), 084 (natation, fusionnée le 09/12/2026, PR #161), 021 (fiche Play Store avec la natation, PR #164)
@@ -15,13 +15,47 @@ Constat sur `develop` (09/12/2026) :
 - `site/aide.html`, `site/confidentialite.html` : à relire (la confidentialité ne devrait pas changer : aucune donnée nouvelle).
 
 ## Critères d'acceptation
-- [ ] CA1 — Puces de sports : ajout de « Natation » avec une icône originale cohérente avec celle de l'appli (084-j), même style que les trois autres.
-- [ ] CA2 — Captures : la capture 8 du site reprend la nouvelle capture 8 de la fiche (choix du sport à 4 tuiles, accroche « Ton sport, à terre / comme dans l’eau. ») ; la capture 7 natation (carte accompagnateur) est ajoutée si le designer le juge utile. Formats et tailles comme les autres (`-480.png`, `.webp` 480 / 720 / 960), textes `alt` à jour.
-- [ ] CA3 — Un court texte natation, repris de la fiche Play Store (`docs/design/store-fiche.md`, paragraphe « NATATION ») : piscine ou eau libre, prises à l'arrêt seulement en eau libre avec ravitaillement, carte pour l'accompagnateur. **Aucun chiffre de dose** (60 g, 300 mL…) tant que le diététicien n'a pas relu (CA20 du 084). Aucun mot sur le triathlon (pas livré).
-- [ ] CA4 — Descriptions `meta` et `og:description` relues ; mises à jour seulement si elles citent les sports.
-- [ ] CA5 — `docs/design/site-kerozen.md` : note datée qui lève la consigne « natation jamais mentionnée » (décision du porteur du 09/12/2026).
-- [ ] CA6 — Mêmes règles que le 117 : HTML + CSS statiques, sans JavaScript, sans cookie, sans ressource tierce, tutoiement, contrastes AA, cibles ≥ 48 dp, page lisible à 200 %.
+- [x] CA1 — Puces de sports : ajout de « Natation » avec une icône originale cohérente avec celle de l'appli (084-j), même style que les trois autres.
+- [x] CA2 — Captures : la capture 8 du site reprend la nouvelle capture 8 de la fiche (choix du sport à 4 tuiles, accroche « Ton sport, à terre / comme dans l’eau. ») ; la capture 7 natation (carte accompagnateur) est ajoutée si le designer le juge utile. Formats et tailles comme les autres (`-480.png`, `.webp` 480 / 720 / 960), textes `alt` à jour.
+- [x] CA3 — Un court texte natation, repris de la fiche Play Store (`docs/design/store-fiche.md`, paragraphe « NATATION ») : piscine ou eau libre, prises à l'arrêt seulement en eau libre avec ravitaillement, carte pour l'accompagnateur. **Aucun chiffre de dose** (60 g, 300 mL…) tant que le diététicien n'a pas relu (CA20 du 084). Aucun mot sur le triathlon (pas livré).
+- [x] CA4 — Descriptions `meta` et `og:description` relues ; mises à jour seulement si elles citent les sports.
+- [x] CA5 — `docs/design/site-kerozen.md` : note datée qui lève la consigne « natation jamais mentionnée » (décision du porteur du 09/12/2026).
+- [x] CA6 — Mêmes règles que le 117 : HTML + CSS statiques, sans JavaScript, sans cookie, sans ressource tierce, tutoiement, contrastes AA, cibles ≥ 48 dp, page lisible à 200 %.
 - [ ] CA7 — Revue + QA verte ; captures du site avant / après jointes.
 
 ## Points d'attention
 - Pousser sur `develop` **publie** le site : la PR demande l'accord du porteur, comme toute action visible de l'extérieur.
+
+## Réalisation (developpeur, 10/12/2026)
+
+Branche `docs/121-site-natation` (non poussée : pousser puis fusionner publie le site, accord du porteur requis).
+
+### Ce qui a été fait
+- **CA1** — `site/index.html` : symbole `i-swim` (tête pleine, bras en arc, deux vagues, trait de 2 px, `currentColor`), redessiné à partir de `ic_sport_swimming.xml` (icône originale du projet, 084-a/084-j) dans le style des trois autres ; puce « Natation » après « Trail ».
+- **CA2** — `site/img/capture-8-*` remplacée par la nouvelle capture 8 de la fiche (4 tuiles) ; capture 7 de la fiche (carte accompagnateur) ajoutée sous `site/img/capture-natation-*` (la carte A du site garde `capture-7-*` « Produits », toujours vraie dans l'appli). Mêmes déclinaisons et dimensions que les autres : PNG 480 × 944, WebP 480 × 944, 720 × 1416, 960 × 1888. Source : `docs/design/store-captures/kerozen-capture-{7,8}.png` (seules versions dans le dépôt), écran extrait du cadre puis recadré sans barre d'état ni barre de navigation (646 × 1270 à partir de x = 217, y = 516, même rapport que les autres captures du site), mis à l'échelle en Lanczos. **Outil : ffmpeg** (build gpl avec libwebp, WebP qualité 80) ; ni sharp, ni cwebp, ni ImageMagick, ni Pillow ne sont installés. `?v=2` ajouté aux URL de la capture 8 (cache `/img/*` de 7 jours). Textes `alt` à jour. Carte B retitrée « Vélo, course, trail ou natation : à toi de jouer. ».
+- **CA3** — Nouveau bloc « 5 bis. Natation » (`#natation`) entre « Après » et « Tes produits, tes sports » : étiquette « Natation », titre = accroche de la capture 7 de la fiche (« Ton accompagnateur / sait quoi te tendre. »), phrase « Kerozen prépare aussi tes séances de natation, en piscine ou en eau libre. » et les 4 puces du paragraphe NATATION de `store-fiche.md`, mot pour mot. Aucun chiffre de dose (seul « 1 h 30 », seuil de règle déjà dans la fiche) ; aucun mot sur le triathlon. Mise en page de « Après » (capture à gauche sur ordinateur, pour le rythme) : 6 règles CSS ajoutées dans `site/css/site.css` (version `?v=2` sur les 5 pages).
+- **CA4** — `meta description` et `og:description` de `index.html` et `404.html` citaient « Vélo, course, trail » : remplacées par la description courte de la fiche suivie des sports et de « gratuite, sans pub, sans compte » : « Glucides, eau, sodium : ton plan de ravito et des rappels pendant l’effort. Appli Android gratuite, sans pub, sans compte, pour le vélo, la course à pied, le trail et la natation. ». Les autres pages ne citent pas les sports (inchangées).
+- `site/aide.html` : l'aide ne détaille pas les sports ; une phrase ajoutée à « Les rappels n’arrivent pas » : « En natation, c’est normal : aucun rappel n’est prévu pendant la nage. » (évite une question de support, fait 084-g).
+- `site/confidentialite.html` : seule la version de la feuille de style change. Texte comparé mot à mot (script) avec la partie 1 de `docs/publication/politique-de-confidentialite.md` : **identique**. Il cite « (vélo, course à pied, trail) » sans la natation, comme la source : voir écarts.
+- **CA5** — `docs/design/site-kerozen.md` : note datée en tête (consigne levée, porteur 09 et 10/12/2026), point 7 des réponses du porteur marqué levé, table des `alt` et historique à jour.
+- **CA6** — Pas de JavaScript, pas de cookie, aucune ressource tierce (tout en `'self'`, CSP inchangée) ; tutoiement ; couleurs existantes seulement (contrastes AA déjà vérifiés au 117) ; aucune nouvelle cible tactile (puce non cliquable) ; à 200 % (police doublée, 360 px) : pas de défilement horizontal (`scrollWidth` = 360), titre et puces sans coupure.
+- **CA7** — Rendus avant / après (Chrome headless piloté par le protocole DevTools, émulation 390 px mobile et 1280 px) : `docs/design/rendus/121-{avant,apres}-{390,1280}-{heros,sports}.png` (héros = puces ; sports = « Après », bloc natation, cartes). Regardés : rendu conforme. Revue + QA à faire.
+
+### Comment tester
+1. Ouvrir `site/index.html` dans Chrome ou Edge (fichier local suffit), largeurs 390 et 1280 : puce « Natation » avec son icône ; bloc « Natation » après « Après » (capture de la carte accompagnateur sous le texte sur mobile, à gauche sur ordinateur) ; carte B retitrée, capture à 4 tuiles.
+2. Police doublée (Paramètres > Apparence > Taille de police « Très grande »), 360 px : pas de défilement horizontal.
+3. Rechercher « triathlon », `<script`, `http` dans `site/*.html` : aucune occurrence nouvelle (seuls `mailto`, `/google-play` et l'espace de noms SVG).
+4. Comparer le bloc natation au paragraphe NATATION de `docs/design/store-fiche.md` : même texte, aucun chiffre de dose.
+5. DevTools > Réseau : aucune requête hors du site ; `capture-natation-*.webp` chargée à l'approche (lazy).
+
+### Écarts restants site ↔ fiche ↔ appli (à trancher, hors périmètre)
+1. **Politique de confidentialité** (source `docs/publication/politique-de-confidentialite.md` et site, identiques) : « séances d'endurance (vélo, course à pied, trail) » sans la natation ; la déclaration du service de premier plan (partie 2, Play Console) dit aussi « vélo, course, trail ». Aucune donnée nouvelle (conditions de l'eau = données de séance, locales). À corriger d'abord dans la source (ticket 021 / publication), puis recopier sur le site.
+2. **Netteté** : les WebP 720 et 960 des captures 8 et natation sont agrandis depuis 646 px (seules les captures encadrées 1080 × 1920 sont dans le dépôt ; les autres captures du site viennent d'originaux 1440 px). Un peu moins nettes sur écran haute densité. Pour les refaire : fournir les captures brutes du S25 et relancer la même découpe.
+3. **Chiffres sur la capture natation** : l'image montre les valeurs de l'appli (125 mL, 32,5 g par arrêt), comme la capture 7 de la fiche ; le texte et le `alt` n'en donnent aucun. Valeurs à relire par le diététicien (CA20 du 084) : si elles changent, refaire la capture (fiche et site).
+4. **Intervals.icu** : la fiche dit « natation comprise » ; le site non (prudence, point 9 de `store-fiche.md` : non vu sur un vrai compte). À ajouter au site si l'essai réussit.
+5. **Barre d'état des captures 7 et 8 de la fiche** : icônes de notification et heure réelle visibles, alors que `store-captures.md` demande une barre propre (mode démo). Sans effet sur le site (barre recadrée).
+6. `store-captures.md` prévoit le titre « Tour du lac » pour la capture 7 ; la capture réelle affiche « Natation ». Le `alt` du site suit l'image.
+7. Le site garde la capture « Produits » (carte A), retirée de la fiche le 09/12 : contenu toujours vrai, pas une contradiction.
+8. Les phrases générales « Kerozen te rappelle chaque prise » (Pendant) et « Compare le réalisé au prévu » (Après) ne valent pas pour la natation ; même choix que la fiche, et le bloc natation le précise (« Aucun rappel pendant la nage »).
+9. Maquettes `site-kerozen-mobile.svg` / `-bureau.svg` non mises à jour (les rendus 121 font foi).
+10. Nom, accroche (« Ton ravito d’endurance, calculé et rappelé. »), « Gratuit, sans pub, sans compte », avertissement « À savoir » : concordants avec la fiche.
