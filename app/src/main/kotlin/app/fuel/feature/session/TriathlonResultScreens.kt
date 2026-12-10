@@ -112,7 +112,9 @@ fun TriathlonResultContent(
         }
         if (TriathlonResultModel.noCarbsAtAll(calculation)) {
             ShortTotalBlock(calculation, Modifier.padding(top = FuelDimens.blockGap))
-        } else {
+        }
+        // Eau d'un triathlon de 1 h 15 ou moins : le total reste montré, somme des cartes (revue PO, point 1).
+        if (!TriathlonResultModel.noCarbsAtAll(calculation) || TriathlonResultModel.shortTotalWithWater(calculation)) {
             TotalsBlock(calculation, Modifier.padding(top = FuelDimens.blockGap))
         }
         val adviceCalculation = TriathlonResultModel.adviceCalculation(calculation)
@@ -243,12 +245,16 @@ private fun TotalsBlock(calculation: MultisportCalculation, modifier: Modifier =
     }
 }
 
-/** Triathlon de 1 h 15 ou moins (maquette § 2.4, texte corrigé du PO) : « Rien à prendre » et sa raison en tête. */
+/**
+ * Triathlon de 1 h 15 ou moins (maquette § 2.4, revue PO des points du 085-d1) : « Pas de glucides » et sa raison en
+ * tête si de l'eau est prévue (le total suit), sinon « Rien à prendre ».
+ */
 @Composable
 private fun ShortTotalBlock(calculation: MultisportCalculation, modifier: Modifier = Modifier) {
     val resources = LocalResources.current
     val palette = LocalFuelPalette.current
     val limit = calculation.parameters.multisport.shortFormatNoCarbsMaxTotalMinutes
+    val withWater = TriathlonResultModel.shortTotalWithWater(calculation)
     SegmentedGroup(modifier) {
         SegmentedBlock(SegmentPosition.Single, hero = true, modifier = Modifier.semantics(mergeDescendants = true) {}) {
             Row(
@@ -266,13 +272,15 @@ private fun ShortTotalBlock(calculation: MultisportCalculation, modifier: Modifi
                         color = palette.onSurfaceVariant
                     )
                     Text(
-                        stringResource(R.string.result_nothing_during),
+                        stringResource(
+                            if (withWater) R.string.result_tri_no_carbs_pill else R.string.result_nothing_during
+                        ),
                         style = MaterialTheme.typography.headlineSmall,
                         modifier = Modifier.semantics { heading() }
                     )
                     Text(
                         stringResource(
-                            R.string.result_tri_short_total,
+                            if (withWater) R.string.result_tri_short_total else R.string.result_tri_short_total_nothing,
                             SessionFormat.duration(resources, limit, wholeHours = true)
                         ),
                         style = MaterialTheme.typography.bodyLarge
@@ -368,6 +376,9 @@ private fun SportCard(
                 }
 
                 TriathlonSegmentDisplay.NO_CARBS, TriathlonSegmentDisplay.FULL -> {
+                    if (display == TriathlonSegmentDisplay.NO_CARBS) {
+                        StatusPill(StatusPillState.Neutral, stringResource(R.string.result_tri_no_carbs_pill))
+                    }
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(FuelDimens.blockGap),
                         verticalArrangement = Arrangement.spacedBy(FuelDimens.targetGap)
@@ -404,8 +415,9 @@ private fun SportCard(
                             color = palette.onSurfaceVariant
                         )
                     }
+                    val reason = lines.filterIsInstance<TriathlonSegmentLine.ShortSegment>().firstOrNull()
                     if (display == TriathlonSegmentDisplay.NO_CARBS) {
-                        BodyLine(stringResource(R.string.result_tri_no_carbs_segment))
+                        BodyLine(reason?.text(resources) ?: stringResource(R.string.result_tri_no_carbs_segment))
                     }
                     lines.filterNot { it is TriathlonSegmentLine.ShortSegment }.forEach { BodyLine(it.text(resources)) }
                 }
@@ -465,12 +477,11 @@ fun TriathlonSegmentLine.text(resources: Resources): String = when (this) {
     )
 
     is TriathlonSegmentLine.ShortSegment -> resources.getString(
-        if (leg ==
-            MultisportLeg.BIKE
-        ) {
-            R.string.result_tri_short_segment_bike
-        } else {
-            R.string.result_tri_short_segment_run
+        when {
+            leg == MultisportLeg.BIKE && withWater -> R.string.result_tri_short_segment_bike
+            leg == MultisportLeg.BIKE -> R.string.result_tri_short_segment_bike_nothing
+            withWater -> R.string.result_tri_short_segment_run
+            else -> R.string.result_tri_short_segment_run_nothing
         },
         SessionFormat.number(maxMinutes)
     )

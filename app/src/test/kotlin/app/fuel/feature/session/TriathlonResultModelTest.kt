@@ -20,6 +20,7 @@ import app.fuel.engine.StepId
 import app.fuel.engine.WarningCode
 import app.fuel.engine.multisport.CarbAdjustment
 import app.fuel.engine.multisport.MultisportLeg
+import app.fuel.engine.multisport.MultisportSegmentResult
 import app.fuel.engine.multisport.MultisportWarning
 import app.fuel.engine.session.BeforeAdvice
 import org.junit.Assert.assertEquals
@@ -88,14 +89,18 @@ class TriathlonResultModelTest {
     }
 
     @Test
-    fun `S - short format on the bike, run with nothing to take and drink to thirst`() {
+    fun `S - short format on the bike, run without carbs shows its water and sodium (PO point 1)`() {
         val c = preset(TriathlonPreset.SPRINT)
         val bike = c.seg(MultisportLeg.BIKE)
         assertTrue(TriathlonSegmentLine.ShortFormat(150.0, 30.0, 60.0) in TriathlonResultModel.lines(bike, c))
         assertEquals(CapOrigin.TRI_SHORT_FORMAT, TriathlonResultModel.capOrigin(bike, c)!!.origin)
         val run = c.seg(MultisportLeg.RUN)
-        assertEquals(TriathlonSegmentDisplay.NOTHING, TriathlonResultModel.display(run))
-        assertTrue(TriathlonSegmentLine.ShortSegment(MultisportLeg.RUN, 30.0) in TriathlonResultModel.lines(run, c))
+        assertTrue(run.result.hydration.values.waterTotalMl > 0.0)
+        assertEquals(TriathlonSegmentDisplay.NO_CARBS, TriathlonResultModel.display(run))
+        assertTrue(
+            TriathlonSegmentLine.ShortSegment(MultisportLeg.RUN, 30.0, withWater = true) in
+                TriathlonResultModel.lines(run, c)
+        )
         // « Séance courte : un repas avant suffit » d'une séance simple : jamais pour un segment de triathlon.
         assertFalse(WarningCode.SHORT_SESSION_NO_INTAKE in TriathlonResultModel.warnings(c))
     }
@@ -110,11 +115,58 @@ class TriathlonResultModelTest {
     )
 
     @Test
-    fun `75 min or less - nothing to take at all, every card says nothing`() {
+    fun `75 min or less - no carbs at all, cards show the water (every such corpus case has water)`() {
         val c = success(shortTri)
         assertTrue(TriathlonResultModel.noCarbsAtAll(c))
+        assertTrue(TriathlonResultModel.shortTotalWithWater(c))
         listOf(MultisportLeg.BIKE, MultisportLeg.RUN).forEach {
-            assertEquals(it.name, TriathlonSegmentDisplay.NOTHING, TriathlonResultModel.display(c.seg(it)))
+            assertEquals(it.name, TriathlonSegmentDisplay.NO_CARBS, TriathlonResultModel.display(c.seg(it)))
+        }
+    }
+
+    /** Segment du S dont l'eau et le sodium sont mis à 0 (cas que les paramètres livrés ne produisent pas). */
+    private fun MultisportSegmentResult.dry(): MultisportSegmentResult {
+        val values = result.hydration.values
+        val hydration = result.hydration.copy(
+            values = values.copy(waterMlPerHour = 0.0, waterTotalMl = 0.0, sodiumMgPerHour = 0.0, sodiumTotalMg = 0.0)
+        )
+        return copy(result = result.copy(hydration = hydration))
+    }
+
+    @Test
+    fun `NOTHING only when water and sodium are both 0, with the nothing to take text`() {
+        val c = preset(TriathlonPreset.SPRINT)
+        val dry = c.seg(MultisportLeg.RUN).dry()
+        assertEquals(TriathlonSegmentDisplay.NOTHING, TriathlonResultModel.display(dry))
+        assertTrue(
+            TriathlonSegmentLine.ShortSegment(MultisportLeg.RUN, 30.0, withWater = false) in
+                TriathlonResultModel.lines(dry, c)
+        )
+        val waterOnly = dry.copy(
+            result = dry.result.copy(
+                hydration = dry.result.hydration.copy(
+                    values = dry.result.hydration.values.copy(sodiumMgPerHour = 10.0, sodiumTotalMg = 5.0)
+                )
+            )
+        )
+        assertEquals(TriathlonSegmentDisplay.NO_CARBS, TriathlonResultModel.display(waterOnly))
+    }
+
+    @Test
+    fun `the water of the cards adds up to the water of the whole triathlon, to the rounding`() {
+        val calculations = TriathlonPreset.entries.map { preset(it) } + success(shortTri)
+        calculations.forEach { c ->
+            val shown = c.result.segments.filter {
+                TriathlonResultModel.display(it) == TriathlonSegmentDisplay.NO_CARBS ||
+                    TriathlonResultModel.display(it) == TriathlonSegmentDisplay.FULL
+            }
+            // Les cartes sans chiffre (natation, rien à prendre) n'ont pas d'eau.
+            c.result.segments.filterNot { it in shown }.forEach {
+                assertEquals(0.0, it.result.hydration.values.waterTotalMl, 0.0)
+            }
+            val cards = shown.sumOf { Math.round(it.result.hydration.values.waterTotalMl) }
+            val total = Math.round(c.result.totals.waterMl)
+            assertTrue("${c.request} : $cards / $total", kotlin.math.abs(cards - total) <= shown.size)
         }
     }
 

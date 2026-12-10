@@ -83,10 +83,15 @@
     <string name="result_tri_short_format">Triathlon court (%1$s ou moins) : entre %2$s et %3$s g de glucides par heure.</string>
     <string name="result_tri_nothing_to_take">Rien à prendre</string>
     <string name="result_tri_drink_to_thirst">Bois selon ta soif.</string>
-    <string name="result_tri_short_segment_run">Course de %1$s min ou moins dans un triathlon court : rien à prendre. Bois selon ta soif.</string>
-    <string name="result_tri_short_segment_bike">Vélo de %1$s min ou moins dans un triathlon court : rien à prendre. Bois selon ta soif.</string>
+    <string name="result_tri_short_segment_run">Course de %1$s min ou moins dans un triathlon court : pas de glucides. L\'eau indiquée est un repère : bois selon ta soif, sans te forcer.</string>
+    <string name="result_tri_short_segment_bike">Vélo de %1$s min ou moins dans un triathlon court : pas de glucides. L\'eau indiquée est un repère : bois selon ta soif, sans te forcer.</string>
     <string name="result_tri_no_carbs_segment">Pas de glucides sur ce segment.</string>
-    <string name="result_tri_short_total">Triathlon de %1$s ou moins : aucune prise de glucides n\'est prévue pendant l\'effort. Mange bien avant et récupère après. Bois selon ta soif.</string>
+    <string name="result_tri_short_total">Triathlon de %1$s ou moins : aucune prise de glucides n\'est prévue pendant l\'effort. Mange bien avant et récupère après. Pour l\'eau, suis le repère de chaque segment, selon ta soif.</string>
+    <!-- Revue PO des points du 085-d1 (point 1) : textes « rien à prendre » gardés seulement si eau et sodium valent 0. -->
+    <string name="result_tri_short_segment_run_nothing">Course de %1$s min ou moins dans un triathlon court : rien à prendre. Bois selon ta soif.</string>
+    <string name="result_tri_short_segment_bike_nothing">Vélo de %1$s min ou moins dans un triathlon court : rien à prendre. Bois selon ta soif.</string>
+    <string name="result_tri_short_total_nothing">Triathlon de %1$s ou moins : aucune prise de glucides n\'est prévue pendant l\'effort. Mange bien avant et récupère après. Bois selon ta soif.</string>
+    <string name="result_tri_no_carbs_pill">Pas de glucides</string>
     <string name="result_tri_surplus_title">Report de la natation limité</string>
     <string name="result_tri_surplus_text">Le vélo reprend %1$s g des %2$s g de glucides que tu n\'as pas pris en nageant, sans dépasser son plafond de %3$s g/h. Les %4$s g restants ne sont pas reportés : n\'essaie pas de les compenser en course.</string>
     <string name="result_tri_per_hour_total">%1$s · %2$s</string>

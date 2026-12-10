@@ -272,7 +272,7 @@ Une section par segment sportif (badge du sport, titre « Vélo : étapes ») av
           android:pathData="M16.5,7.5L21,3M16.8,3H21V7.2" />
   </vector>
   ```
-- **Nom par défaut** d'une séance triathlon saisie à la main : « Triathlon S », « Triathlon M », « Triathlon L », « Triathlon XL », « Triathlon » (Libre).
+- **Nom par défaut** d'une séance triathlon saisie à la main : « Triathlon S », « Triathlon M », « Triathlon L », « Triathlon XXL », « Triathlon » (Libre).
 - **Liste de l'historique** (et « à venir » de l'accueil) : badge avec l'icône triathlon ; titre = nom ; 2e ligne « Triathlon · M · 2 h 45 » (Libre : « Triathlon · 2 h 45 ») ; mini-jauge fleur sur le **total** prévu (« Prévu : 86 g » tant que le suivi du 085-e n'existe pas).
 - **Filtre** par sport de l'historique : une option « Triathlon » apparaît dès qu'une séance triathlon existe ; un triathlon n'apparaît **pas** sous « Vélo » (même si `session.sport` = vélo) (ticket 085-f).
 - **Fiche** : en-tête avec l'icône, « Triathlon · M · 2 h 45 », puis le résultat du § 2 (lecture seule).
@@ -384,7 +384,7 @@ Réutilisés : « plafonné à %1$s g/h », listes Avant / Après de la natation
 | `fueling_tri_segment_bike` / `_run` | Vélo / Course |
 | `fueling_tri_carry_bike` | Ce que tu emportes sur le vélo · %1$s |
 | `fueling_tri_carry_run` | Ce que tu emportes pour la course · %1$s |
-| `fueling_tri_run_nothing` | Rien à emporter pour la course : bois selon ta soif. |
+| `fueling_tri_run_nothing` | Pas de glucides pour la course. Eau : environ %1$s mL, selon ta soif. (revue PO des points du 085-d1, point 1 ; « Rien à emporter pour la course : bois selon ta soif. » seulement si eau et sodium valent 0) |
 | `fueling_tri_nothing_pill` | Rien à prendre |
 | `schedule_tri_section_nothing` | %1$s · rien pendant |
 | `schedule_tri_section_every` | %1$s · toutes les %2$d min |
@@ -394,7 +394,7 @@ Réutilisés : « plafonné à %1$s g/h », listes Avant / Après de la natation
 | `schedule_tri_run_bounds` | Rien les %1$d premières ni les %2$d dernières minutes. |
 | `schedule_tri_after_segment` | après %1$s de %2$s (ex. « après 15 min de vélo », « après 20 min de course ») |
 | `schedule_tri_out_of_segment` | Dans ce segment, choisis une heure entre %1$s et %2$s. |
-| `schedule_tri_nothing_drink` | Rien à prendre : bois selon ta soif. |
+| `schedule_tri_nothing_drink` | Pas de glucides : bois selon ta soif (repère : %1$s mL). (revue PO des points du 085-d1, point 1 ; « Rien à prendre : bois selon ta soif. » seulement si eau et sodium valent 0) |
 | `schedule_tri_band_swim` / `_t1` / `_bike` / `_t2` / `_run` | Nat. / T1 / Vélo / T2 / Course |
 | `session_tri_default_name` | Triathlon %1$s (Libre : Triathlon) |
 | `history_tri_line` | Triathlon · %1$s · %2$s |

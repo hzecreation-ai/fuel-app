@@ -22,3 +22,7 @@ Composer le ravito d'un triathlon dans un seul écran « Composer le ravito » �
 - [ ] Ouverture sur le premier segment « À composer » (sinon Vélo).
 - [ ] « Composer le ravito » proposé pour un triathlon enregistré avec des prises (résultat, accueil).
 - [ ] Parcours d'une séance simple inchangé (tests UI existants verts).
+
+## Textes du PO à reprendre (revue des points du 085-d1, point 1 — `docs/revues/2026-12-10-085d1-po-points.md`)
+- [ ] `fueling_tri_run_nothing` : « Pas de glucides pour la course. Eau : environ %1$s mL, selon ta soif. » (eau du moteur pour la course). « Rien à emporter pour la course : bois selon ta soif. » seulement si eau **et** sodium de la course valent 0.
+- [ ] Même règle pour un vélo sans glucides d'un triathlon court : l'eau et le sodium du segment restent chiffrés, comme sur la carte du résultat (085-d1).

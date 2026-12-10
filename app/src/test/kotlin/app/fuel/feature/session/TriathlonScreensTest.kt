@@ -290,14 +290,24 @@ class TriathlonScreensTest {
     }
 
     @Test
-    fun `S result - short format on the bike, run nothing to take, drink to thirst`() {
-        showResult(calculation(TriathlonPreset.SPRINT))
+    fun `S result - short format on the bike, run without carbs with its water, sodium and PO text`() {
+        val c = calculation(TriathlonPreset.SPRINT)
+        showResult(c)
         composeRule.onNodeWithText(
             "Triathlon court (${d(150, wholeHours = true)} ou moins) : entre 30 et 60 g de glucides par heure.",
             useUnmergedTree = true
         ).assertExists()
         composeRule.onNodeWithText(
-            "Course de 30 min ou moins dans un triathlon court : rien à prendre. Bois selon ta soif.",
+            "Course de 30 min ou moins dans un triathlon court : pas de glucides. " +
+                "L'eau indiquée est un repère : bois selon ta soif, sans te forcer.",
+            useUnmergedTree = true
+        ).assertExists()
+        composeRule.onNodeWithText(text(R.string.result_tri_no_carbs_pill), useUnmergedTree = true).assertExists()
+        composeRule.onAllNodesWithText(text(R.string.result_tri_nothing_to_take), useUnmergedTree = true)
+            .assertCountEquals(0)
+        val run = c.segment(MultisportLeg.RUN)!!.result.hydration.values
+        composeRule.onNodeWithText(
+            text(R.string.result_j_total, SessionFormat.number(run.waterTotalMl), text(R.string.result_j_unit_ml)),
             useUnmergedTree = true
         ).assertExists()
     }
@@ -311,7 +321,7 @@ class TriathlonScreensTest {
     }
 
     @Test
-    fun `75 min or less - nothing to take at the top with the PO text`() {
+    fun `75 min or less - no carbs at the top with the PO text, water followed per segment`() {
         val request = MultisportRequest(
             swim = SessionRequest(
                 Sport.SWIMMING,
@@ -336,14 +346,16 @@ class TriathlonScreensTest {
             conditions = MultisportConditions(bodyMassKg = 70.0)
         )
         showResult((MultisportCalculator().calculate(request) as MultisportOutcome.Success).calculation)
+        val limit = d(75, wholeHours = true)
         composeRule.onNodeWithText(
-            "Triathlon de ${d(
-                75,
-                wholeHours = true
-            )} ou moins : aucune prise de glucides n'est prévue pendant l'effort. " +
-                "Mange bien avant et récupère après. Bois selon ta soif.",
+            "Triathlon de $limit ou moins : aucune prise de glucides n'est prévue pendant l'effort. " +
+                "Mange bien avant et récupère après. Pour l'eau, suis le repère de chaque segment, selon ta soif.",
             useUnmergedTree = true
         ).assertExists()
+        // Eau prévue : « Pas de glucides » en tête et le total, somme des cartes, reste montré.
+        composeRule.onAllNodesWithText(text(R.string.result_tri_no_carbs_pill), useUnmergedTree = true)
+            .assertCountEquals(3)
+        composeRule.onNodeWithText(text(R.string.result_tri_totals_title), useUnmergedTree = true).assertExists()
     }
 
     @Test

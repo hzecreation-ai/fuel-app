@@ -21,3 +21,6 @@ Afficher et caler les horaires d'un triathlon dans l'écran Horaires commun, dé
 - [ ] Ni « Carte accompagnateur », ni « Démarrer » (jusqu'au 085-e).
 - [ ] « Horaires » proposé pour un triathlon enregistré avec des prises.
 - [ ] Parcours d'une séance simple inchangé (tests UI existants verts).
+
+## Textes du PO à reprendre (revue des points du 085-d1, point 1 — `docs/revues/2026-12-10-085d1-po-points.md`)
+- [ ] `schedule_tri_nothing_drink` : « Pas de glucides : bois selon ta soif (repère : %1$s mL). » (eau du moteur pour le segment). « Rien à prendre : bois selon ta soif. » seulement si eau **et** sodium du segment valent 0.

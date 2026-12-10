@@ -32,6 +32,7 @@ Saisir un triathlon à la main, le calculer avec `MultisportEngine`, afficher so
 ### Résultat et détail (maquette § 2, PO § 3, architecte § 2)
 - [x] En-tête « Triathlon · M · 2 h 45 », bloc « Sur tout le triathlon » (totaux sans valeur par heure), « Rien à prendre pendant la natation, T1 et T2. ».
 - [x] Une carte par segment dans l'ordre ; natation, T1, T2 « Rien pendant » sans valeur ; vélo et course : besoin par heure et total, « Dont N g reportés de la natation… » si rattrapage, fenêtres lues dans `segment.schedule`, plafond de la course (`TRI_RUN` / `TRI_RUN_TRAINED`), format court ; segment sans glucides : « Rien à prendre » + « Bois selon ta soif. » (S : course).
+- [x] Revue PO des points (point 1, `docs/revues/2026-12-10-085d1-po-points.md`) : S (exemple 085-c), la carte de la course montre l'eau et le sodium du moteur (par heure et total), la pastille « Pas de glucides » et le texte `result_tri_short_segment_run` ; la somme des totaux d'eau des cartes = l'eau de « Sur tout le triathlon » (à l'arrondi près). « Rien à prendre » seulement si eau **et** sodium valent 0. Triathlon ≤ 1 h 15 avec de l'eau (les 8 cas `tri-short` concernés de `multisport.jsonl` en ont tous : 300 à 305 mL) : « Pas de glucides » en tête, `result_tri_short_total` du PO, et le total reste montré.
 - [x] Triathlon ≤ 75 min : « Rien à prendre » en tête avec le texte corrigé du PO.
 - [x] Rattrapage limité au-delà de 10 g : bloc « Report de la natation limité » avec les chiffres du moteur ; avertissements de chaleur une seule fois ; **jamais** `CAPPED_AT_SOFT_CAP` en bloc ; aucun texte ni carte accompagnateur.
 - [x] Avant / Après une seule fois ; collation « Entre 1 h et 15 min avant le départ ».
@@ -70,7 +71,7 @@ Tuile « Triathlon » et parcours complet (085-d4) ; ravito par segment (085-d2)
 - Sur appareil : rien de visible (pas de tuile, 085-d4) ; le parcours d'une séance simple est inchangé.
 
 ### Points à trancher
-1. **Course du S** : le moteur donne 0 g de glucides mais de l'eau (300 mL/h, `SHORT_SEGMENT_NO_CARBS`). La carte dit « Rien à prendre … Bois selon ta soif. » sans chiffre d'eau, alors que le total « Sur tout le triathlon » compte cette eau. À confirmer par le PO.
+1. ~~Course du S~~ : tranché par le PO (point 1) et appliqué : eau et sodium chiffrés sur la carte.
 2. **« require » dans les écrans** : interprété comme un refus propre (« introuvable » / carte vide), pas un plantage ; seul `SessionTargets.of` lève une exception.
 3. **Nom par défaut** : calculé à l'affichage (« Triathlon M », « Triathlon » en Libre) ; `originName` reste nul.
 4. **Avertissements de chaleur** du résultat rendus avec les valeurs du vélo (une seule fois).

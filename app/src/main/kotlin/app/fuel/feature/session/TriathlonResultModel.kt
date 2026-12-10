@@ -15,14 +15,14 @@ enum class TriathlonSegmentDisplay {
     /** Natation : « Rien pendant », eau libre (jamais de valeur). */
     SWIM,
 
-    /**
-     * Aucune prise de glucides par une règle du triathlon court (segment de 30 min ou moins, triathlon de 1 h 15 ou
-     * moins), ou glucides, eau et sodium à 0 : « Rien à prendre » et « Bois selon ta soif. » (avec sa raison). L'eau du
-     * moteur n'est pas chiffrée sur la carte : « Bois selon ta soif » (PO, maquette § 2.3, S : course).
-     */
+    /** Glucides, eau **et** sodium à 0 : « Rien à prendre » et « Bois selon ta soif. » (avec sa raison). */
     NOTHING,
 
-    /** Glucides à 0, eau ou sodium > 0 : badges de l'eau et du sodium, « Pas de glucides sur ce segment. ». */
+    /**
+     * Glucides à 0, eau ou sodium > 0 (revue PO des points du 085-d1, point 1 : même par une règle du triathlon court) :
+     * pastille « Pas de glucides », badges de l'eau et du sodium (par heure et total), puis la raison de la règle ou
+     * « Pas de glucides sur ce segment. ».
+     */
     NO_CARBS,
 
     /** Prises prévues : besoin par heure et total des trois nutriments. */
@@ -47,8 +47,12 @@ sealed interface TriathlonSegmentLine {
     data class ShortFormat(val maxTotalMinutes: Double, val minGramsPerHour: Double, val maxGramsPerHour: Double) :
         TriathlonSegmentLine
 
-    /** Segment court d'un triathlon court, sans glucides (« Course de 30 min ou moins… »). */
-    data class ShortSegment(val leg: MultisportLeg, val maxMinutes: Double) : TriathlonSegmentLine
+    /**
+     * Segment court d'un triathlon court, sans glucides (« Course de 30 min ou moins… ») ; [withWater] : l'eau ou le
+     * sodium du segment sont chiffrés sur la carte (« L'eau indiquée est un repère… »), sinon « rien à prendre ».
+     */
+    data class ShortSegment(val leg: MultisportLeg, val maxMinutes: Double, val withWater: Boolean = true) :
+        TriathlonSegmentLine
 }
 
 /** Bloc « Report de la natation limité » (au-delà du seuil du moteur), chiffres lus dans le résultat. */
@@ -74,9 +78,6 @@ object TriathlonResultModel {
      */
     private val HIDDEN_WARNINGS = setOf(WarningCode.CAPPED_AT_SOFT_CAP, WarningCode.SHORT_SESSION_NO_INTAKE)
 
-    /** Règles du triathlon court qui suppriment les glucides d'un segment (ce n'est pas un plafond). */
-    private val NO_CARBS_RULES = setOf(CarbAdjustment.SHORT_SEGMENT_NO_CARBS, CarbAdjustment.SHORT_FORMAT_NO_CARBS)
-
     /** Triathlon sans aucune prise de glucides (≤ 1 h 15, `SHORT_FORMAT_NO_CARBS`) : « Rien à prendre » en tête. */
     fun noCarbsAtAll(calculation: MultisportCalculation): Boolean =
         calculation.result.segments.any { CarbAdjustment.SHORT_FORMAT_NO_CARBS in it.adjustments }
@@ -87,18 +88,23 @@ object TriathlonResultModel {
         return totals.carbsGrams <= EPSILON && totals.waterMl <= EPSILON && totals.sodiumMg <= EPSILON
     }
 
+    /** Eau ou sodium prévus pendant le segment : la carte les chiffre. */
+    private fun hasDrink(segment: MultisportSegmentResult): Boolean {
+        val hydration = segment.result.hydration.values
+        return hydration.waterMlPerHour > EPSILON || hydration.sodiumMgPerHour > EPSILON
+    }
+
+    /** Triathlon de 1 h 15 ou moins avec de l'eau au total : « Pas de glucides » en tête, eau suivie segment par segment. */
+    fun shortTotalWithWater(calculation: MultisportCalculation): Boolean =
+        noCarbsAtAll(calculation) && calculation.result.totals.waterMl > EPSILON
+
     fun display(segment: MultisportSegmentResult): TriathlonSegmentDisplay {
         if (segment.leg == MultisportLeg.SWIM) return TriathlonSegmentDisplay.SWIM
         val carbs = segment.result.carbs.values.targetGramsPerHour
         val hydration = segment.result.hydration.values
         return when {
             carbs > EPSILON -> TriathlonSegmentDisplay.FULL
-
-            segment.adjustments.any { it in NO_CARBS_RULES } -> TriathlonSegmentDisplay.NOTHING
-
-            hydration.waterMlPerHour > EPSILON || hydration.sodiumMgPerHour > EPSILON ->
-                TriathlonSegmentDisplay.NO_CARBS
-
+            hasDrink(segment) -> TriathlonSegmentDisplay.NO_CARBS
             else -> TriathlonSegmentDisplay.NOTHING
         }
     }
@@ -145,7 +151,13 @@ object TriathlonResultModel {
                 )
             }
             if (CarbAdjustment.SHORT_SEGMENT_NO_CARBS in segment.adjustments) {
-                add(TriathlonSegmentLine.ShortSegment(segment.leg, p.shortFormatNoCarbsMaxSegmentMinutes))
+                add(
+                    TriathlonSegmentLine.ShortSegment(
+                        segment.leg,
+                        p.shortFormatNoCarbsMaxSegmentMinutes,
+                        withWater = hasDrink(segment)
+                    )
+                )
             }
         }
     }
