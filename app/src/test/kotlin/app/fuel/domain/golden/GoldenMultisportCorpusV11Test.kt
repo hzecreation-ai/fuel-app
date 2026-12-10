@@ -226,10 +226,10 @@ class GoldenMultisportCorpusV11Test {
 
     private companion object {
         /** Nombre de lignes de `multisport.jsonl` (à changer avec l'empreinte, sur décision écrite seulement). */
-        const val CASE_COUNT = 0
+        const val CASE_COUNT = 285
 
         /** Empreinte SHA-256 de `multisport.jsonl` (fins de ligne `\n`). */
-        const val SHA256 = "TO_BE_SET"
+        const val SHA256 = "eff79d6020336bafcbfc18ed726616f079e62a8f3378ce9678e2fdcb2e43f71f"
 
         const val EPS = 1e-9
 

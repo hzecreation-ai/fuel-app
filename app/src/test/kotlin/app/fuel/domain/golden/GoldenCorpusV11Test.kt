@@ -72,7 +72,7 @@ class GoldenCorpusV11Test : GoldenCorpusChecks() {
         const val CASE_COUNT = 3_224
 
         /** Empreinte SHA-256 de `cases.jsonl` (fins de ligne `\n`). */
-        const val SHA256 = "TO_BE_SET"
+        const val SHA256 = "50b19c60f0bde96149a94a6a296ffc5117a51322053aa1d2c01a3bd0bb823acf"
 
         /** Version du moteur au moment du gel du corpus (ticket 123). */
         const val FROZEN_ENGINE_VERSION = 11
