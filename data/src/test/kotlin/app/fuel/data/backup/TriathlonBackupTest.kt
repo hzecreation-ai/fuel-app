@@ -35,6 +35,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -326,5 +327,52 @@ class TriathlonBackupTest {
         assertEquals(listOf(triId, rideId), ids(null, null))
         assertEquals(listOf(rideId), ids(Sport.CYCLING, SessionFormat.SINGLE))
         assertEquals(listOf(triId), ids(null, SessionFormat.MULTISPORT))
+    }
+
+    // QA 085-f : compléments de la revue.
+
+    @Test
+    fun `a schema 10 file is read by this application and a newer schema is refused`() {
+        val v10 = encode(DatabaseContent(sessions = listOf(ride)), schemaVersion = 10)
+        assertEquals(listOf(ride), valid(v10).sessions)
+        assertEquals(
+            BackupCheck.Invalid(BackupError.FUTURE_VERSION),
+            decode(encode(triContent(), schemaVersion = schema + 1))
+        )
+    }
+
+    /** Décision du chef de projet : `null` gardé, l'appli rattache le produit au vélo et la prise par son heure. */
+    @Test
+    fun `a triathlon item or intake without segment position is accepted`() {
+        val c = triContent()
+        val text = encode(
+            c.copy(
+                sessionItems = c.sessionItems.map { it.copy(segmentPosition = null) },
+                intakes = c.intakes.map { it.copy(segmentPosition = null) }
+            )
+        )
+        assertTrue(decode(text) is BackupCheck.Valid)
+    }
+
+    /** BUG-214 : une prise sur la natation n'est lue par aucun segment des horaires (vélo, course) : invisible. */
+    @Ignore("BUG-214")
+    @Test
+    fun `an intake on the swim segment is refused`() {
+        val c = triContent()
+        val text = encode(c.copy(intakes = c.intakes.map { if (it.id == 2L) it.copy(segmentPosition = 0) else it }))
+        assertEquals(invalid, decode(text))
+    }
+
+    @Test
+    fun `a failed restore keeps the previous triathlon intact`() = runBlocking {
+        val phone = db()
+        phone.backupDao().replaceAll(valid(encode(triContent())), builtIns = emptyList())
+        val before = phone.backupDao().readAll()
+        assertEquals(5, before.segments.size)
+        // Deux segments à la même position : l'index unique fait échouer l'insertion, après le vidage.
+        val broken = DatabaseContent(sessions = listOf(tri), segments = segments() + segments().first())
+        val failure = runCatching { phone.backupDao().replaceAll(broken, builtIns = emptyList()) }
+        assertTrue(failure.isFailure)
+        assertEquals(before, phone.backupDao().readAll())
     }
 }

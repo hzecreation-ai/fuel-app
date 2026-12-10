@@ -1,6 +1,6 @@
 # Ticket 085-f — Triathlon : export et historique
 
-- **Statut** : En revue
+- **Statut** : Terminé (revue + QA verte le 10/12/2026 ; BUG-214 mineur latent ouvert, à corriger avant le 085-d4)
 - **Taille** : M (élargi le 10/12/2026 : revue de l'architecte du 085-d, `docs/revues/2026-12-10-085d-architecte.md` § 6 à § 8)
 - **Dépendances** : 085-b ; 085-d3 (colonnes de la base 11). **Préalable du 085-d4** (triathlon visible) : sans lui, un triathlon sauvegardé puis restauré reviendrait en séance simple cassée.
 - **Parent** : 085 (ADR 014 § 5), 017 (export)
@@ -34,3 +34,15 @@ Sauvegarder et restaurer les séances multisport ; les reconnaître dans l'histo
 ### Points à trancher
 - `segmentPosition` `null` toléré sur un produit ou une prise d'un triathlon (fichier retouché, ou plan sans segment) : accepté, à confirmer par l'architecte.
 - L'option « Triathlon » apparaît dès qu'un triathlon existe, même hors de la période choisie.
+
+## Revue + QA (10/12/2026)
+
+**Verdict : vert, avec un bug mineur latent ouvert (BUG-214), à corriger avant le 085-d4.**
+
+- **Revue de code** : champs facultatifs en `EncodeDefault.NEVER`, segments lus, vidés et réinsérés dans `replaceAll` (`@Transaction`, enfants d'abord, `id` redonné) ; contrôle `hasConsistentSegments` complet (5 positions, sport et `kind` de chaque position, `session.sport` = vélo, `segmentPosition` sur un segment sportif de la séance) ; requête de l'historique filtrée sur `format`. Rien à redire hors BUG-214.
+- **CA vérifiés** : aller-retour à l'identique codec et Room (segments, distances, `startedAt`, intervalle et rythme, produits et prises avec `segmentPosition`, texte réexporté identique) ; séance simple sans nouvelle clé (identique au schéma 9) ; format 1 (fichier de référence), schémas 9 et **10** (test QA ajouté) lus en séances simples ; schéma plus récent (`SCHEMA_VERSION + 1`, test QA ajouté) et schéma 10 par une appli 9 refusés en `FUTURE_VERSION` ; triathlons incohérents refusés ; filtre « Triathlon » / « Vélo » sur la base et le modèle. Triathlon toujours invisible à la création (aucun écran de création touché).
+- **Atomicité** (test QA ajouté) : restauration qui échoue après le vidage (deux segments à la même position, index unique) ⇒ base précédente intacte, triathlon et ses 5 segments compris.
+- **Point à trancher 1** (`segmentPosition` nul) : acceptation gardée (test QA) — l'appli range le produit au vélo (`fromSessionByLeg`) et la prise selon son heure (`rowsOf`), rien n'est perdu. En revanche une **prise en position 0 (natation)** est acceptée et devient invisible dans les horaires (seuls vélo et course sont lus) ⇒ **BUG-214** (mineure, latente : fichier retouché seulement) ; test prêt en `@Ignore("BUG-214")`.
+- **Point à trancher 2** (option « Triathlon » hors période) : accepté (chef de projet).
+- **Contre-épreuves** (2, rouges puis annulées) : `readAll` sans les segments ⇒ aller-retour Room et restauration atomique rouges ; filtre `format` neutralisé dans `observeHistory` ⇒ test du filtre de l'historique rouge.
+- **Suite complète** JDK 21 `--rerun-tasks` (spotless, lint, tests app/data/engine/network, `:engine:check`, `assembleDebug`) verte : 3 864 tests, 0 échec ; `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts.
