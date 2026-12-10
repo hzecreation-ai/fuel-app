@@ -1,6 +1,6 @@
 # Ticket 124 — Moteur v12 : marge de 2 % partagée sur tout le triathlon
 
-- **Statut** : En revue (10/12/2026, plafond d'eau de la course ajouté après la recette PO) ; relecture diététicien avant publication
+- **Statut** : Revue + QA verte (10/12/2026, plafond d'eau de la course compris) ; relecture diététicien avant publication
 - **Taille** : M
 - **Type** : moteur (`:engine`, package `multisport`)
 - **Priorité** : **bloquant pour le 085-d4** (triathlon visible) — décision du porteur du 10/12/2026 « viser 2 % sur tout le triathlon », sur recommandation du PO
@@ -230,7 +230,7 @@ Décision du porteur du 10/12/2026 sur la recette PO ci-dessus. Toujours moteur 
 - [ ] **Non tenu partout — limite** : L à 20 °C et **80 %** d'humidité est maintenant averti (≈ 2,15 %) ; la course
   dépasse 800 et le vélo, déjà à 80 % de sa sueur (règle du prorata : les deux boivent la même part), ne peut pas boire
   le report. Le critère « M et L tempérés sans avertissement » tient pour L jusqu'à 20 °C et 60 % d'humidité. Rien n'est
-  forcé (les garde-fous priment) : à trancher par le PO.
+  forcé (les garde-fous priment). **Écart accepté** par le chef de projet (10/12/2026) : l'avertissement est honnête et la décision du porteur (plafond 800 mL/h) prime sur ce critère du PO.
 - [x] Tableau avant / après dans le README v12.
 
 ### Effet chiffré (70 kg, sudation par défaut ; v12 marge seule → v12 avec plafond)
@@ -251,3 +251,21 @@ Conforme à la règle demandée (« ce qui ne peut pas être reporté reste en p
 - `./gradlew :engine:test --tests '*MultisportRunWaterCapTest*'` ;
   `./gradlew :app:testDebugUnitTest --tests 'app.fuel.domain.golden.*'`.
 - Suite complète JDK 21 `--rerun-tasks` verte : app 2 702 (201 ignorés), data 222 (1 ignoré), engine 744, network 153, 0 échec ; spotless, lint, `:engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts. Couverture `:engine` 98,7 % ; `multisport` 0 branche manquée sur 121. Contre-épreuve (report vers le vélo supprimé) : 5 tests moteur et `GoldenMultisportCorpusV12Test` rouges ; annulée.
+
+## Revue + QA du plafond d'eau de la course (10/12/2026)
+Commits relus : `cafb4b0`, `8cb76f6`, `9dc0d23`, `6280214` (non poussés). **Verdict : vert**, aucun bug.
+
+- Revue : `withRunWaterCap` ne touche que la course au-delà du plafond (déficit = (sueur − 800) × durée, donc eau = 800) ;
+  surplus retiré de la part du vélo, jamais sous 0 ; garde-fous de `HydrationCalculator` inchangés. Paramètre validé
+  (fini, > 0).
+- Scan du corpus multisport v12 (274 succès / 285) : eau de la course max **800,0** mL/h, aucun dépassement ; vélo max
+  1 200 mL/h et 80,0 % de sa sueur ; 147 cas avec report ; **160 cas > 2 %, tous avertis**, aucun avertissement en trop.
+- `parameters-v11.json` ajouté (SHA `542df026…`), seul changement des ressources hors v12 : `engine-v7` à `engine-v11`
+  existants inchangés ; `cases.jsonl` v12 inchangé (`78f70dba…`).
+- Régénération dans un dossier temporaire vide : `multisport.jsonl` identique (`0a4c20cb…62ce9`), `cases.jsonl` aussi.
+- Contre-épreuve : plafond par défaut 800 → 900 : `MultisportRunWaterCapTest` 4 / 8 rouges ; annulée (arbre propre).
+- Suite complète JDK 21 `--rerun-tasks` verte : app 2 702 (201 ignorés), data 222 (1 ignoré), engine 744, network 153,
+  0 échec ; spotless, lint, `:engine:check`, `assembleDebug` ; `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts.
+- **Écart accepté** au critère du PO « M et L tempérés sans avertissement » : L à 20 °C et 80 % d'humidité averti
+  (≈ 2,15 %), le vélo étant déjà à 80 % de sa sueur. Accepté par le chef de projet : avertissement honnête, la décision
+  du porteur (plafond 800 mL/h) prime.
