@@ -1,6 +1,6 @@
 # BUG-213 — Historique : un triathlon passé non démarré propose « Replanifier », qui répond « Cette séance n'existe plus. »
 
-- **Statut** : corrigé (10/12/2026, développeur, branche du 085-d1) — en revue
+- **Statut** : **corrigé et vérifié** (10/12/2026 ; correction du développeur sur la branche du 085-d1, contre-vérification QA verte)
 - **Gravité** : mineure — **latente** (aucun triathlon en production avant le 085-d4). À corriger **avant le 085-d4**.
 - **Lié à** : 085-d1 (`SessionReplanner` refuse un triathlon par `ReplanResult.NotFound`), 085-e (un triathlon ne peut pas démarrer), BUG-208 (même cas pour la natation)
 
@@ -28,3 +28,8 @@ Lire un prédicat de `SessionCapabilities` (par ex. `canReplan = readsAsSingle`)
 - `SessionCapabilities.canReplan(session)` (= `readsAsSingle`) : la fiche d'un triathlon « Pas démarrée » ne propose plus « Replanifier », seulement « Enregistrer comme faite » (pleine largeur, ≥ 48 dp). Le message faux « Cette séance n'existe plus. » ne peut plus apparaître.
 - Classement inchangé : un triathlon passé non démarré reste « Pas démarré » (comme un vélo : il aura des rappels au 085-e). **Point laissé au PO** (« Pas démarré » ou « Terminé » comme la natation, BUG-208) ; une replanification qui garde les segments relève d'un ticket ultérieur.
 - Tests : `ReplanScreenTest` (« BUG-213 a not started triathlon offers record as done only »), `MultisportElsewhereTest` (`canReplan` faux).
+
+## Revue + QA (10/12/2026, qa) — verdict : **vert**
+- Décision du chef de projet appliquée : un triathlon passé jamais démarré reste « Pas démarrée », comme un vélo (il pourra être démarré au 085-e). `kindOf` est inchangé.
+- `SessionCapabilities.canReplan` (= `readsAsSingle`) masque « Replanifier » ; il ne reste que « Enregistrer comme faite », en pleine largeur (≥ 48 dp). Le message faux « Cette séance n'existe plus. » ne peut plus apparaître depuis la fiche.
+- Tests : `ReplanScreenTest` (`BUG-213 …` : texte « Pas démarrée » présent, pas de « Replanifier », action « Enregistrer comme faite » qui fonctionne) et `MultisportElsewhereTest` (`canReplan` faux). La suite complète passe.

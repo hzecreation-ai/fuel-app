@@ -1,6 +1,6 @@
 # Ticket 085-d1 — Triathlon : saisie, résultat, enregistrement
 
-- **Statut** : Revue + QA verte (10/12/2026) ; points à trancher 1 et 4 au PO ; BUG-212 et BUG-213 (latents) à corriger avant le 085-d4
+- **Statut** : Revue + QA verte, contre-vérification verte (10/12/2026) : point 1 du PO appliqué, BUG-212 et BUG-213 corrigés ; prêt pour la PR (085-d4 bloqué par 085-d2, 085-d3, 085-f et 123)
 - **Taille** : L−
 - **Dépendances** : 085-c (moteur v10, fusionné) ; maquette `docs/design/085-triathlon.md` et décisions du porteur du 10/12/2026
 - **Parent** : 085-d (découpage de l'architecte, `docs/revues/2026-12-10-085d-architecte.md` § 8)
@@ -118,3 +118,11 @@ Commits relus : `74c5f1b` (docs) et `66fc902` (implémentation), branche `featur
 - Transitions : la pastille des lignes T1 / T2 (saisie et résultat) porte l'icône du triathlon (`MultisportLeg.iconRes()` retombe sur `ic_sport_triathlon`), la maquette § 1.4 prévoyait une icône « transition » (deux flèches opposées). À reprendre avec la relecture des textes du 085-d4.
 - Point 4 du développeur : un avertissement de chaleur émis par la course seule est rendu avec les valeurs du vélo (`code.text(resources, bike)`). Sans effet aujourd'hui : hors plafonds par prise (natation à arrêts, absente du triathlon), `WarningCode.text` ne lit que les paramètres, identiques pour les deux segments ; à revoir si un texte cite un jour une valeur propre au segment.
 - Points à trancher 1 (eau de la course du S non chiffrée sur la carte) et 4 : au PO. 2, 3, 5 : conformes à la revue de l'architecte, rien à redire.
+
+### Contre-vérification (10/12/2026, qa) — verdict final : **vert**
+Commits relus : `bedb94c`, `3d11fbe`, `02685af`, `ce6e0fc` (fusion de `develop`), `a116ea2`.
+- **Point 1 du PO** (`docs/revues/2026-12-10-085d1-po-points.md`) : les 4 textes sont repris mot pour mot (`result_tri_short_segment_run` / `_bike`, `result_tri_short_total`, pastille « Pas de glucides »). `display()` ne rend `NOTHING` que si l'eau **et** le sodium valent 0 ; sinon c'est `NO_CARBS`, avec l'eau et le sodium chiffrés et la raison de la règle. Les variantes « rien à prendre » (`_nothing`) sont gardées pour le cas à 0. Pour un triathlon de 1 h 15 ou moins avec de l'eau, « Pas de glucides » s'affiche en tête et le total reste montré. Le test « eau des cartes = eau du total » couvre S, M, L, XXL et ≤ 1 h 15. **Contre-épreuve** (retour de l'ancienne règle `SHORT_SEGMENT_NO_CARBS` → `NOTHING`) : 4 rouges (3 dans `TriathlonResultModelTest`, 1 dans `TriathlonScreensTest`), puis annulée.
+- **BUG-212** et **BUG-213** : corrigés et testés (voir leurs fiches).
+- **Fusion de `develop`** : `origin/develop` (`c1b0078`) est ancêtre de la branche ; aucune différence avec `develop` sur `site/`, `.github/`, `scripts/`, `CHANGELOG.md`, ni sur les fiches 121 et 122 ; aucune ligne de `tests.md` retirée ; § 137 (121) et § 138 (122) sont intacts, le 085-d1 est en § 139. Les identifiants Q-085d1-11 à 15 du § 139.3 doublaient ceux du § 139.2 : je les ai renumérotés Q-085d1-19 à 23.
+- **Fiche 123** : cohérente avec le point 4 du PO (perte cumulée dans le moteur, v11, corpus régénéré, avertissement une fois au niveau du triathlon) ; elle est bien listée comme bloquante dans la fiche 085-d4.
+- **Suite complète** (JDK 21, `--rerun-tasks`) : app 2 641 (201 ignorés), data 222 (1 ignoré), engine 711, network 153 ; 0 échec ; spotless, lint, `engine:check` et `assembleDebug` passent. Release + `checkReleaseApiKeyEntryAbsent` (`--rerun-tasks`) : vert.
