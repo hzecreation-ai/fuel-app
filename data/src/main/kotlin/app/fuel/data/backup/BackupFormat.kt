@@ -8,6 +8,7 @@ import app.fuel.data.db.entity.ProductEntity
 import app.fuel.data.db.entity.ScheduledIntakeEntity
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.db.entity.SessionItemEntity
+import app.fuel.data.db.entity.SessionSegmentEntity
 import app.fuel.data.db.waterVenueOf
 import app.fuel.data.model.IntakeKind
 import app.fuel.data.model.IntakePortion
@@ -17,6 +18,8 @@ import app.fuel.data.model.ProductAccent
 import app.fuel.data.model.ProductIcon
 import app.fuel.data.model.ProductSnapshot
 import app.fuel.data.model.ProductType
+import app.fuel.data.model.SegmentKind
+import app.fuel.data.model.SessionFormat
 import app.fuel.data.model.SessionOrigin
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Stock
@@ -28,6 +31,7 @@ import app.fuel.engine.EngineParameters
 import app.fuel.engine.IntensityLevel
 import app.fuel.engine.Sport
 import app.fuel.engine.SweatProfile
+import app.fuel.engine.multisport.MultisportLeg
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlinx.serialization.EncodeDefault
@@ -75,6 +79,10 @@ const val BACKUP_FORMAT_ID: String = "app.fuel.backup"
  *
  * Ticket 084-d (sans changement de version, ajouts facultatifs, schéma 9) : `waterVenue`, `waterTempC`, `wetsuit` et
  * `feedSupport` des séances de natation ; absents (fichier plus ancien, séance à terre) = `null`.
+ *
+ * Ticket 085-f (sans changement de version, ajouts facultatifs, schéma 11, décision du porteur du 09/12/2026) :
+ * `format` et `segments` de la séance, `segmentPosition` des produits emportés et des prises. Jamais écrits pour une
+ * séance simple : son export reste identique à celui du schéma 9 ; absents (fichier plus ancien) = séance simple.
  */
 const val BACKUP_FORMAT_VERSION: Int = 2
 
@@ -278,6 +286,16 @@ internal data class BackupSession(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val feedSupport: Boolean? = null,
+    /**
+     * Triathlon (ticket 085-f, même format, ajouts facultatifs) : `MULTISPORT` et ses cinq segments. Jamais écrits pour
+     * une séance simple (`EncodeDefault.NEVER`) ; absents (fichier plus ancien) = séance simple sans segment.
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val format: SessionFormat = SessionFormat.SINGLE,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val segments: List<BackupSegment> = emptyList(),
     val engineVersion: Int,
     /** Entrée complète du moteur (colonne `inputsJson`). */
     val inputs: JsonElement,
@@ -300,8 +318,68 @@ internal data class BackupSessionItem(
     val id: Long,
     val productId: Long? = null,
     @SerialName("product") val snapshot: JsonElement,
-    val quantity: Double
+    val quantity: Double,
+    /** Segment du triathlon où le produit est emporté (ticket 085-f) ; jamais écrit pour une séance simple. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val segmentPosition: Int? = null
 )
+
+/**
+ * Segment d'un triathlon (ticket 085-f, ADR 014 § 1) : colonnes de `session_segment` sauf les identifiants (l'id est
+ * redonné à l'import, la séance est celle qui le contient). Conventions de [SessionSegmentEntity].
+ */
+@Serializable
+internal data class BackupSegment(
+    val position: Int,
+    val kind: SegmentKind,
+    val sport: Sport? = null,
+    val durationMin: Int,
+    val distanceKm: Double? = null,
+    val elevationGainM: Double? = null,
+    val intensityMode: IntensityMode? = null,
+    val intensityValue1: Double? = null,
+    val intensityValue2: Double? = null,
+    val intensityLevel: IntensityLevel? = null,
+    val startedAt: Long? = null,
+    val intakeIntervalMin: Int? = null,
+    val hydrationRhythmMin: Int? = null
+) {
+    fun toEntity(sessionId: Long) = SessionSegmentEntity(
+        sessionId = sessionId,
+        position = position,
+        kind = kind,
+        sport = sport,
+        durationMin = durationMin,
+        distanceKm = distanceKm,
+        elevationGainM = elevationGainM,
+        intensityMode = intensityMode,
+        intensityValue1 = intensityValue1,
+        intensityValue2 = intensityValue2,
+        intensityLevel = intensityLevel,
+        startedAt = startedAt,
+        intakeIntervalMin = intakeIntervalMin,
+        hydrationRhythmMin = hydrationRhythmMin
+    )
+
+    companion object {
+        fun of(s: SessionSegmentEntity) = BackupSegment(
+            position = s.position,
+            kind = s.kind,
+            sport = s.sport,
+            durationMin = s.durationMin,
+            distanceKm = s.distanceKm,
+            elevationGainM = s.elevationGainM,
+            intensityMode = s.intensityMode,
+            intensityValue1 = s.intensityValue1,
+            intensityValue2 = s.intensityValue2,
+            intensityLevel = s.intensityLevel,
+            startedAt = s.startedAt,
+            intakeIntervalMin = s.intakeIntervalMin,
+            hydrationRhythmMin = s.hydrationRhythmMin
+        )
+    }
+}
 
 @Serializable
 internal data class BackupIntake(
@@ -318,7 +396,11 @@ internal data class BackupIntake(
     val firedAtWall: Long? = null,
     val actedAt: Long? = null,
     /** Part de chaque produit dans la prise et ce qui en est retiré du stock (ticket 049) ; absent = aucune. */
-    val portions: List<IntakePortion> = emptyList()
+    val portions: List<IntakePortion> = emptyList(),
+    /** Segment du triathlon de la prise (ticket 085-f) ; jamais écrit pour une séance simple. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val segmentPosition: Int? = null
 )
 
 /** Ressenti (format 2, ticket 034) : notes absentes = non notées ; voir `FeedbackEntity` pour les échelles. */
@@ -376,6 +458,7 @@ internal object BackupCodec {
         val itemsBySession = content.sessionItems.groupBy { it.sessionId }
         val intakesBySession = content.intakes.groupBy { it.sessionId }
         val feedbackBySession = content.feedbacks.associateBy { it.sessionId }
+        val segmentsBySession = content.segments.groupBy { it.sessionId }
         val itemsByTemplate = content.templateItems.groupBy { it.templateId }
         val file = BackupFile(
             schemaVersion = schemaVersion,
@@ -396,7 +479,8 @@ internal object BackupCodec {
                 s.toBackup(
                     items = itemsBySession[s.id].orEmpty(),
                     intakes = intakesBySession[s.id].orEmpty(),
-                    feedback = feedbackBySession[s.id]
+                    feedback = feedbackBySession[s.id],
+                    segments = segmentsBySession[s.id].orEmpty()
                 )
             }
         )
@@ -431,7 +515,7 @@ internal object BackupCodec {
             return BackupCheck.Invalid(BackupError.INVALID)
         }
         val content = toContent(file) ?: return BackupCheck.Invalid(BackupError.INVALID)
-        if (!isConsistent(content) || !isPlausible(file.profile, content)) {
+        if (!isConsistent(content) || !hasConsistentSegments(content) || !isPlausible(file.profile, content)) {
             return BackupCheck.Invalid(BackupError.INVALID)
         }
         val summary = BackupSummary(
@@ -449,13 +533,14 @@ internal object BackupCodec {
         val items = mutableListOf<SessionItemEntity>()
         val intakes = mutableListOf<ScheduledIntakeEntity>()
         val feedbacks = mutableListOf<FeedbackEntity>()
+        val segments = mutableListOf<SessionSegmentEntity>()
         for (s in file.sessions) {
             val session = s.toEntity() ?: return null
             val sessionItems = s.items.map { item ->
                 val snapshot = item.snapshot.toColumn() ?: return null
                 // L'instantané doit rester lisible par la fiche de la séance.
                 if (runCatching { ProductSnapshot.fromJson(snapshot) }.isFailure) return null
-                SessionItemEntity(item.id, s.id, item.productId, snapshot, item.quantity)
+                SessionItemEntity(item.id, s.id, item.productId, snapshot, item.quantity, item.segmentPosition)
             }
             var sessionIntakes = s.intakes.map { it.toEntity(s.id) }
             val active = session.status == SessionStatus.RUNNING || session.status == SessionStatus.PAUSED
@@ -468,6 +553,7 @@ internal object BackupCodec {
             items += sessionItems
             intakes += sessionIntakes
             s.feedback?.let { feedbacks += it.toEntity(s.id) }
+            segments += s.segments.map { it.toEntity(s.id) }
         }
         return DatabaseContent(
             products = file.products.map(BackupProduct::toEntity),
@@ -480,8 +566,46 @@ internal object BackupCodec {
             sessions = sessions,
             sessionItems = items,
             intakes = intakes,
-            feedbacks = feedbacks
+            feedbacks = feedbacks,
+            segments = segments
         )
+    }
+
+    /**
+     * Triathlons (ticket 085-f, ADR 014 § 1) : une séance simple n'a ni segment ni `segmentPosition` ; une séance
+     * `MULTISPORT` a ses cinq segments dans l'ordre fixe ([MultisportLeg] : natation, T1, vélo, T2, course), chacun
+     * cohérent ([SessionSegmentEntity.isConsistent]) et du sport de sa position, `session.sport` = sport du vélo ; tout
+     * `segmentPosition` de ses produits et prises désigne un de ses segments sportifs.
+     */
+    private fun hasConsistentSegments(c: DatabaseContent): Boolean {
+        val segmentsBySession = c.segments.groupBy { it.sessionId }
+        val sessions = c.sessions.associateBy { it.id }
+        if (segmentsBySession.keys.any { it !in sessions }) return false
+        val legs = MultisportLeg.entries.associateBy { it.position }
+        val sessionsOk = c.sessions.all { s ->
+            val segments = segmentsBySession[s.id].orEmpty()
+            when (s.format) {
+                SessionFormat.SINGLE -> segments.isEmpty()
+
+                SessionFormat.MULTISPORT ->
+                    s.sport == MultisportLeg.BIKE.sport &&
+                        segments.map { it.position }.sorted() == legs.keys.sorted() &&
+                        segments.all { seg ->
+                            val leg = legs.getValue(seg.position)
+                            val expectedKind = if (leg.sport == null) SegmentKind.TRANSITION else SegmentKind.SPORT
+                            seg.isConsistent() && seg.kind == expectedKind && seg.sport == leg.sport
+                        }
+            }
+        }
+        fun designatesSportSegment(sessionId: Long, position: Int?): Boolean {
+            if (position == null) return true
+            if (sessions[sessionId]?.format != SessionFormat.MULTISPORT) return false
+            return segmentsBySession[sessionId].orEmpty()
+                .any { it.position == position && it.kind == SegmentKind.SPORT }
+        }
+        return sessionsOk &&
+            c.sessionItems.all { designatesSportSegment(it.sessionId, it.segmentPosition) } &&
+            c.intakes.all { designatesSportSegment(it.sessionId, it.segmentPosition) }
     }
 
     /** Identifiants uniques, références existantes, notes du ressenti dans leurs échelles (ticket 034). */
@@ -566,13 +690,19 @@ internal object BackupCodec {
                 it.targetWaterMlph >= 0.0 && it.targetSodiumMgph >= 0.0 && it.hasPlausibleWater()
         }
         val itemsOk = c.sessionItems.all { it.quantity >= 0.0 }
+        // Ticket 085-f : durées des transitions ≥ 0 (0 accepté par le moteur), des segments sportifs > 0.
+        val segmentsOk = c.segments.all {
+            it.durationMin >= (if (it.kind == SegmentKind.TRANSITION) 0 else 1) &&
+                it.distanceKm.isNonNegative() && it.elevationGainM.isNonNegative() &&
+                (it.intakeIntervalMin ?: 1) > 0 && (it.hydrationRhythmMin ?: 1) > 0
+        }
         val intakesOk = c.intakes.all {
             it.plannedOffsetSec >= 0 && it.carbsG >= 0.0 && it.waterMl >= 0.0 && it.sodiumMg >= 0.0 &&
                 Stock.decode(it.portionsJson).all { p ->
                     p.quantity >= 0.0 && p.deducted.isNonNegative() && (p.deducted ?: 0.0) <= p.quantity
                 }
         }
-        return profileOk && productsOk && templatesOk && sessionsOk && itemsOk && intakesOk
+        return profileOk && productsOk && templatesOk && sessionsOk && itemsOk && segmentsOk && intakesOk
     }
 
     /**
@@ -609,7 +739,8 @@ internal object BackupCodec {
     private fun SessionEntity.toBackup(
         items: List<SessionItemEntity>,
         intakes: List<ScheduledIntakeEntity>,
-        feedback: FeedbackEntity?
+        feedback: FeedbackEntity?,
+        segments: List<SessionSegmentEntity>
     ) = BackupSession(
         id = id,
         sport = sport,
@@ -639,6 +770,8 @@ internal object BackupCodec {
         waterTempC = waterTempC,
         wetsuit = wetsuit,
         feedSupport = feedSupport,
+        format = format,
+        segments = segments.sortedBy { it.position }.map(BackupSegment::of),
         engineVersion = engineVersion,
         inputs = embed(inputsJson),
         params = embed(paramsJson),
@@ -648,7 +781,7 @@ internal object BackupCodec {
         targetWaterMlph = targetWaterMlph,
         targetSodiumMgph = targetSodiumMgph,
         items = items.sortedBy { it.id }.map {
-            BackupSessionItem(it.id, it.productId, embed(it.productSnapshotJson), it.quantity)
+            BackupSessionItem(it.id, it.productId, embed(it.productSnapshotJson), it.quantity, it.segmentPosition)
         },
         intakes = intakes.sortedBy { it.id }.map { it.toBackup() },
         feedback = feedback?.let {
@@ -700,7 +833,8 @@ internal object BackupCodec {
         waterVenue = waterVenueOf(waterVenue),
         waterTempC = waterTempC,
         wetsuit = wetsuit,
-        feedSupport = feedSupport
+        feedSupport = feedSupport,
+        format = format
     )
 
     private fun ScheduledIntakeEntity.toBackup() = BackupIntake(
@@ -716,7 +850,8 @@ internal object BackupCodec {
         firedAtElapsed = firedAtElapsed,
         firedAtWall = firedAtWall,
         actedAt = actedAt,
-        portions = Stock.decode(portionsJson)
+        portions = Stock.decode(portionsJson),
+        segmentPosition = segmentPosition
     )
 
     private fun BackupIntake.toEntity(sessionId: Long) = ScheduledIntakeEntity(
@@ -736,7 +871,8 @@ internal object BackupCodec {
         // Seule une prise « Pris » a quelque chose de retiré du stock (fichier modifié à la main sinon).
         portionsJson = Stock.encode(
             if (status == IntakeStatus.TAKEN) portions else portions.map { it.copy(deducted = null) }
-        )
+        ),
+        segmentPosition = segmentPosition
     )
 
     private fun BackupFeedback.toEntity(sessionId: Long) = FeedbackEntity(

@@ -5,6 +5,8 @@
     <string name="history_filter_sport">Sport</string>
     <string name="history_filter_period">Période</string>
     <string name="history_sport_all">Tous</string>
+    <!-- Ticket 085-f : filtre des seuls triathlons, visible dès qu'un triathlon est enregistré. -->
+    <string name="history_filter_triathlon">Triathlon</string>
     <string name="history_period_week">7 jours</string>
     <string name="history_period_month">30 jours</string>
     <string name="history_period_quarter">3 mois</string>

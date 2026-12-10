@@ -5123,3 +5123,15 @@ Contre-épreuve : report vers le vélo supprimé (part du vélo non diminuée) �
 Corpus : `multisport.jsonl` v12 régénéré une fois sur `8cb76f6` (dossier temporaire), SHA-256 `0a4c20cb…2ce9` ; `cases.jsonl` v12 reproduit octet pour octet (`cmp`), non réécrit ; v7 à v11 inchangés. 147 cas reportent de l'eau sur le vélo ; avertis 151 → 160.
 
 Résultats : Suite complète JDK 21 `--rerun-tasks` verte : app 2 702 (201 ignorés), data 222 (1 ignoré), engine 744, network 153, 0 échec ; spotless, lint, `:engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts. Couverture `:engine` 98,7 % ; `multisport` 0 branche manquée sur 121.
+
+## 144. Triathlon : export, sauvegarde-restauration et filtre de l'historique (ticket 085-f) — réalisation
+
+### 144.1 Tests ajoutés
+- `data` — `TriathlonBackupTest` (8 tests, Robolectric) : aller-retour codec d'un triathlon (5 segments, distances, `startedAt`, horaires par segment, `segmentPosition` des produits et prises, `inputsJson` / `calcDetailsJson` identiques, réexport octet pour octet) ; séance simple sans `format` / `segments` / `segmentPosition`, mêmes séances qu'un export du schéma 9 ; fichier du schéma 9 et fichier de référence du format 1 lus en séances simples sans segment ; schéma 10 refusé par `decode(…, supportedSchemaVersion = 9)` → `FUTURE_VERSION` ; refus (`INVALID`) : segment manquant ou absent, sport ou `kind` hors de sa position, `session.sport` ≠ vélo, segments sur séance simple, `MULTISPORT` sans segment, durée négative, intervalle nul, `segmentPosition` sur transition, hors bornes ou sur séance simple ; aller-retour Room → fichier → autre base Room identique (id des segments mis à part) ; historique : triathlon absent sous « Vélo » (`SINGLE`), seul sous « Triathlon » (`MULTISPORT`), `hasMultisport`.
+- `app` — `HistoryTriathlonFilterTest` (3 tests) : `HistoryFilters` → sport et format de la requête.
+
+### 144.2 Contre-épreuve
+Export des segments supprimé (`segments = emptyList()` dans `toBackup`) ⇒ 4 tests de `TriathlonBackupTest` rouges ; annulée (fichier restauré).
+
+### 144.3 Résultats
+Suite complète JDK 21 verte : app 2 726 (201 ignorés), data 237 (1 ignoré), engine 744, network 153, 0 échec ; spotless, lint, `:engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts.

@@ -5,6 +5,7 @@ import app.fuel.data.db.entity.ScheduledIntakeEntity
 import app.fuel.data.db.entity.SessionDetails
 import app.fuel.data.db.entity.SessionEntity
 import app.fuel.data.model.IntakeStatus
+import app.fuel.data.model.SessionFormat
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.Symptom
 import app.fuel.domain.CompanionPlanModel
@@ -264,8 +265,33 @@ enum class HistoryPeriod {
     }
 }
 
-/** Filtres de l'historique : [sport] `null` = tous les sports. */
-data class HistoryFilters(val sport: Sport? = null, val period: HistoryPeriod = HistoryPeriod.ALL)
+/**
+ * Filtres de l'historique : [sport] `null` = tous les sports ; [triathlon] (ticket 085-f) = les seuls triathlons,
+ * [sport] alors `null`. Un sport ne retient que les séances simples : un triathlon (dont `session.sport` = vélo)
+ * n'apparaît pas sous « Vélo ».
+ */
+data class HistoryFilters(
+    val sport: Sport? = null,
+    val period: HistoryPeriod = HistoryPeriod.ALL,
+    val triathlon: Boolean = false
+) {
+    /** Option choisie dans la rangée des sports. */
+    val sportChoice: HistorySportChoice get() = HistorySportChoice(sport.takeUnless { triathlon }, triathlon)
+
+    /** Sport demandé à la requête (`null` = tous). */
+    val querySport: Sport? get() = sport.takeUnless { triathlon }
+
+    /** Format demandé à la requête : `MULTISPORT` pour « Triathlon », `SINGLE` pour un sport, `null` pour « Tous ». */
+    val queryFormat: SessionFormat?
+        get() = when {
+            triathlon -> SessionFormat.MULTISPORT
+            sport != null -> SessionFormat.SINGLE
+            else -> null
+        }
+}
+
+/** Option de la rangée des sports de l'historique : « Tous », un sport, ou « Triathlon » (ticket 085-f). */
+data class HistorySportChoice(val sport: Sport? = null, val triathlon: Boolean = false)
 
 /**
  * Saisie du ressenti (HIS-2 CA1, ticket 034) : effort perçu (1–5), forme à la fin (1–5), digestion (1–4), symptômes

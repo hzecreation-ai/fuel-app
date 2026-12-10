@@ -62,19 +62,31 @@ abstract class SessionDao {
     /**
      * Historique (HIS-3 CA1, ticket 016), plus récentes d'abord : séances terminées ou interrompues, et séances prévues
      * dont l'heure de fin prévue est passée sans démarrage (à enregistrer a posteriori, HIS-1 CA1). [sport] `null` =
-     * tous ; période sur le départ réel, sinon prévu (`>= fromMs`) ; [nowMs] = heure courante.
+     * tous ; [format] `null` = tous (ticket 085-f : `SINGLE` pour un sport, un triathlon n'apparaît pas sous « Vélo »,
+     * `MULTISPORT` pour « Triathlon ») ; période sur le départ réel, sinon prévu (`>= fromMs`) ; [nowMs] = heure
+     * courante.
      */
     @Transaction
     @Query(
         """
         SELECT * FROM session
-        WHERE (:sport IS NULL OR sport = :sport) AND COALESCE(startedAt, plannedStartAt) >= :fromMs
+        WHERE (:sport IS NULL OR sport = :sport) AND (:format IS NULL OR format = :format)
+        AND COALESCE(startedAt, plannedStartAt) >= :fromMs
         AND (status IN ('DONE', 'ABANDONED')
              OR (status IN ('DRAFT', 'PLANNED') AND plannedStartAt + durationMin * 60000 <= :nowMs))
         ORDER BY COALESCE(startedAt, plannedStartAt) DESC, id DESC
         """
     )
-    abstract fun observeHistory(sport: Sport?, fromMs: Long, nowMs: Long): Flow<List<SessionDetails>>
+    abstract fun observeHistory(
+        sport: Sport?,
+        fromMs: Long,
+        nowMs: Long,
+        format: SessionFormat?
+    ): Flow<List<SessionDetails>>
+
+    /** Au moins une séance triathlon enregistrée (option « Triathlon » du filtre de l'historique, ticket 085-f). */
+    @Query("SELECT EXISTS(SELECT 1 FROM session WHERE format = 'MULTISPORT')")
+    abstract fun observeHasMultisport(): Flow<Boolean>
 
     /** Séance en cours ou en pause, s'il y en a une (reprogrammation après redémarrage, ticket 015). */
     @Query("SELECT * FROM session WHERE status IN ('RUNNING', 'PAUSED') ORDER BY startedAt DESC LIMIT 1")
