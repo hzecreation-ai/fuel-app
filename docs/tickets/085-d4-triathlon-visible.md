@@ -1,6 +1,6 @@
 # Ticket 085-d4 — Triathlon visible
 
-- **Statut** : En revue
+- **Statut** : Revue + QA verte
 - **Taille** : S
 - **Dépendances** : 085-d1, 085-d2, 085-d3, **085-f** (sans l'export des segments, un triathlon restauré serait cassé : architecte § 8, risque 1), **123** (perte de poids attendue cumulée sur le triathlon : bloquant, décision du porteur du 10/12/2026), **124** (marge d'eau de 2 % partagée sur tout le triathlon, moteur v12 : bloquant, décision du porteur du 10/12/2026)
 - **Parent** : 085-d (découpage de l'architecte, `docs/revues/2026-12-10-085d-architecte.md` § 8)
@@ -38,3 +38,18 @@ Le choix d'un sport dans une saisie de triathlon **non enregistrée** la fait re
 - Fiche Play Store (paragraphe « TRIATHLON ») : chef de projet, à la livraison (CA du ticket) ; site et politique de confidentialité non touchés (le ticket ne le demande pas).
 - Le test de parcours s'arrête aux horaires ; l'historique d'un triathlon est couvert par les tests du 085-f, pas chaîné dans ce parcours.
 - Compteur de transition sous le titre à 200 % : rendu du 085-d1, non retouché ici.
+
+## Revue + QA (11/12/2026)
+**Verdict : vert.** Revue du diff du commit ca6c946 (fiche et code), sans exploration large.
+
+- Tuile « Triathlon » : `SportSection` → `onTriathlon()` → `selectTriathlon()` → `TriathlonController.enter()` ; choisir un sport passe par `selectSport` → `leave()`. OK.
+- `ChoiceGroup` : `wide` et `wideSubtitle` valent `null` par défaut ; sans eux, `TileGrid` mesure toutes les options comme avant (`hasWide = false`) et `optionShape` garde ses coins (`openBottom = false`). Rendu inchangé. OK.
+- Aucun « Ironman » ni « 70.3 » dans le diff ni dans `res/` ; textes ajoutés au tutoiement. OK.
+- Cibles : la tuile large fait au moins 64 dp (`heightIn(min = fabHeight)`), sémantique bouton radio (`selectable`, `Role.RadioButton`), libellé « Triathlon » lisible par les tests ; icône décorative (`contentDescription = null`, le libellé suffit). OK.
+- Verrous « aucune tuile avant le 085-d4 » retirés (commentaires et ancien test) ; la séance simple reste couverte par les tests existants, tous verts. OK.
+- Exigence du PO (point 5) : **restitution** de la saisie retenue à la place du dialogue de confirmation. C'est une **décision du chef de projet**, validée comme telle. Tests : restitution, survie à la mort du processus, aucun résultat affiché ni enregistrable après le passage en séance simple.
+- Non vérifié ici : le rendu à 200 % sur un vrai appareil (seulement le test Robolectric) ; le parcours de test s'arrête aux horaires (l'historique d'un triathlon est couvert par le 085-f) ; la fiche Play Store est à faire par le chef de projet à la livraison.
+
+**Contre-épreuve** : la tuile n'appelle plus `onTriathlon()` → `TriathlonVisibleJourneyTest` (parcours) et `TriathlonScreensTest` (« 4 tiles and a full width Triathlon tile ») échouent (2 sur 24) ; modification annulée.
+
+**Suite complète** (JDK 21 d'Android Studio, `--rerun-tasks`) : `spotlessCheck :app:lintDebug :app:testDebugUnitTest :data:testDebugUnitTest :engine:test :engine:check :network:testDebugUnitTest :app:assembleDebug` → BUILD SUCCESSFUL, 185 tâches exécutées ; `:app` : 2734 tests, 0 échec, 201 ignorés. Release non relancée (faite par le développeur).
