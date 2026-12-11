@@ -35,7 +35,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -252,7 +251,8 @@ class TriathlonBackupTest {
                 )
             }
         )
-        assertTrue(decode(withItemPosition(tri.id, 0)) is BackupCheck.Valid)
+        // BUG-214 : un produit sur la natation est refusé (seuls le vélo et la course reçoivent des prises).
+        assertEquals(invalid, decode(withItemPosition(tri.id, 0)))
         assertEquals(invalid, decode(withItemPosition(tri.id, 1)))
         assertEquals(invalid, decode(withItemPosition(tri.id, 5)))
         assertEquals(invalid, decode(withItemPosition(ride.id, 2)))
@@ -355,7 +355,6 @@ class TriathlonBackupTest {
     }
 
     /** BUG-214 : une prise sur la natation n'est lue par aucun segment des horaires (vélo, course) : invisible. */
-    @Ignore("BUG-214")
     @Test
     fun `an intake on the swim segment is refused`() {
         val c = triContent()
