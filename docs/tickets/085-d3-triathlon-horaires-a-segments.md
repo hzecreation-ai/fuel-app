@@ -45,7 +45,7 @@ Branche `feature/085-d3-triathlon-horaires` (partie de `develop` à `a04fe07`). 
 2. Frise sans ligne de boisson : la boisson est dans chaque section. En vue Frise, les prises ne sont pas listées dans les sections (détail par la frise) ; en vue Liste, chaque prise porte « après N de vélo / course ».
 3. Bornes appliquées à toute prise du segment (pas seulement aux glucides).
 4. Accueil : un triathlon prêt reste sur l'étape « horaires » (pas de « Démarrer » inactif) ; « horaires périmés » jamais signalé pour un triathlon.
-5. Textes dérivés à relire par le PO : « Rien à prendre : bois selon ta soif. », `schedule_tri_no_plan`, `schedule_tri_out_of_segment`, étiquettes de bande (« Nat. », « T1 »…).
+5. Textes dérivés à relire par le PO : « Rien à prendre : bois selon ta soif. », `schedule_tri_no_plan`, `schedule_tri_out_of_segment`, étiquettes de bande (« Nat. », « T1 »…). **Relus par le PO le 11/12/2026** (`docs/revues/2026-12-11-110-textes-po.md`) : `schedule_tri_no_plan`, `schedule_tri_out_of_segment` et « Nat. » (→ « Nage ») à changer, le reste OK.
 
 ## Revue + QA (10/12/2026)
 **Verdict : vert**, prêt pour la PR.
