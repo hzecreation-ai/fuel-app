@@ -440,8 +440,8 @@ class TriathlonScreensTest {
         assertEquals(listOf(WarningCode.EXPECTED_LOSS_ABOVE_TARGET), c.result.hydrationWarnings)
         showResult(c)
         val triathlon = "Même en suivant ces repères, tu perdras probablement plus de 2 % de ton poids sur tout " +
-            "le triathlon : tu ne bois ni en nageant ni dans les transitions. Ne bois pas plus que les repères pour " +
-            "compenser : bois selon ta soif. Ralentis si tu te sens mal."
+            "le triathlon : tu ne bois ni en nageant ni dans les transitions. Ne te force pas à boire plus pour " +
+            "compenser : bois selon ta soif. Ralentis si tu te sens mal, surtout à la chaleur."
         assertEquals(triathlon, text(R.string.engine_warning_expected_loss_above_target_triathlon, "2"))
         composeRule.onAllNodesWithText(triathlon, useUnmergedTree = true).assertCountEquals(1)
         composeRule.onAllNodesWithText(

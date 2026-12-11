@@ -93,7 +93,7 @@
     <string name="engine_warning_water_capped_at_max">Tes pertes estimées sont élevées, mais l\'eau conseillée est limitée au maximum raisonnable par heure.</string>
     <string name="engine_warning_water_limited_by_sweat_loss">L\'eau conseillée ne dépasse jamais ta perte de sueur estimée : boire plus que ce qu\'on perd peut être dangereux (hyponatrémie).</string>
     <string name="engine_warning_expected_loss_above_target" formatted="true">Même en suivant ces conseils, tu perdras probablement plus de %1$s %% de ton poids. Ralentis si tu te sens mal.</string>
-    <string name="engine_warning_expected_loss_above_target_triathlon" formatted="true">Même en suivant ces repères, tu perdras probablement plus de %1$s %% de ton poids sur tout le triathlon : tu ne bois ni en nageant ni dans les transitions. Ne bois pas plus que les repères pour compenser : bois selon ta soif. Ralentis si tu te sens mal.</string>
+    <string name="engine_warning_expected_loss_above_target_triathlon" formatted="true">Même en suivant ces repères, tu perdras probablement plus de %1$s %% de ton poids sur tout le triathlon : tu ne bois ni en nageant ni dans les transitions. Ne te force pas à boire plus pour compenser : bois selon ta soif. Ralentis si tu te sens mal, surtout à la chaleur.</string>
     <string name="engine_warning_sodium_capped_at_max">Le sodium conseillé est limité au maximum raisonnable par heure.</string>
     <string name="engine_warning_heat_stress">Forte chaleur : pars plus lentement, mouille-toi et arrête-toi en cas de malaise, de vertiges ou de maux de tête.</string>
     <string name="engine_warning_temperature_outside_table">Température en dehors du tableau de calcul : l\'effet de la température a été borné.</string>

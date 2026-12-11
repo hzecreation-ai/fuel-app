@@ -23,17 +23,17 @@
     <string name="schedule_tri_run_bounds">Pas de glucides les %1$d premières ni les %2$d dernières minutes.</string>
     <string name="schedule_tri_nothing_drink">Pas de glucides : bois selon ta soif (repère : %1$s mL).</string>
     <string name="schedule_tri_nothing_at_all">Rien à prendre : bois selon ta soif.</string>
-    <string name="schedule_tri_no_plan">Aucun produit pour ce segment : compose son ravito pour placer ses prises.</string>
+    <string name="schedule_tri_no_plan">Aucun produit prévu ici : compose d\'abord le ravito de ce segment pour placer les prises.</string>
 
     <!-- Prises du segment. -->
     <string name="schedule_tri_after_segment">après %1$s de %2$s</string>
-    <string name="schedule_tri_out_of_segment">Dans ce segment, choisis une heure entre %1$s et %2$s.</string>
+    <string name="schedule_tri_out_of_segment">Hors de ce segment : choisis une heure entre %1$s et %2$s.</string>
     <string name="schedule_tri_add_for">Ajouter une prise : %1$s</string>
     <string name="schedule_tri_regenerate_for">Recalculer les horaires : %1$s</string>
     <string name="schedule_tri_drink_title">Boisson · %1$s</string>
 
     <!-- Bandes de la frise (étiquette seulement si la bande fait 40 dp ou plus). -->
-    <string name="schedule_tri_band_swim">Nat.</string>
+    <string name="schedule_tri_band_swim">Nage</string>
     <string name="schedule_tri_band_t1">T1</string>
     <string name="schedule_tri_band_bike">Vélo</string>
     <string name="schedule_tri_band_t2">T2</string>
