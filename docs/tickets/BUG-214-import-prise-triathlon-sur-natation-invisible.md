@@ -27,3 +27,7 @@ Fichier accepté ; la prise n'apparaît dans aucun segment des horaires.
 
 ### Comment tester
 `./gradlew :data:testDebugUnitTest --tests '*TriathlonBackupTest*'` ; à la main : exporter un triathlon, passer le `segmentPosition` d'une prise à `0`, importer ⇒ fichier refusé comme incohérent.
+
+## Revue + QA (11/12/2026, chef de projet)
+
+Correction de 4 lignes relue par le chef de projet (budget hebdomadaire serré) : `hasConsistentSegments` limite `segmentPosition` au vélo (2) et à la course (4), `null` toujours accepté, contrôle placé avant la recherche du segment. Test réactivé et contre-épreuve rouge constatés par le développeur ; suite complète JDK 21 et release vertes. Verdict : **vert**.
