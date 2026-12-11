@@ -278,27 +278,17 @@ object LiveReminders {
         val timeline = SegmentTimeline.of(session, segments) ?: return emptyList()
         val settings = triathlonSettings(session) ?: return emptyList()
         val parameters = session.storedParameters()
-        val linesByLeg = FuelingPlanOps.fromSessionByLeg(details.items, CARRIED_LEGS, MultisportLeg.BIKE)
+        val hydrationByLeg = triathlonHydrationOf(details, segments, profile, settings)
         val legs = segments.mapNotNull { segment ->
             val sport = segment.sport?.takeIf { it.remindersDuringEffort } ?: return@mapNotNull null
             val schedule = settings[segment.position] ?: return@mapNotNull null
-            val leg = MultisportLeg.entries.firstOrNull { it.position == segment.position } ?: return@mapNotNull null
-            val hydration = if (parameters.rulesFor(sport).continuousHydration) {
-                val result = HydrationRhythm(schedule).plan(
-                    linesByLeg[leg].orEmpty().map { it.line },
-                    segment.durationMin.toDouble(),
-                    segmentRhythmOf(segment, profile).toDouble()
-                )
-                (result as? EngineResult.Success)?.value
-            } else {
-                null
-            }
+            if (MultisportLeg.entries.none { it.position == segment.position }) return@mapNotNull null
             TriathlonLegReminders(
                 position = segment.position,
                 sport = sport,
                 scheduleParameters = schedule,
                 intervalMinutes = segmentIntervalOf(segment, sport, parameters, profile).toDouble(),
-                hydration = hydration
+                hydration = hydrationByLeg[segment.position]
             )
         }
         return buildTriathlon(
@@ -309,6 +299,37 @@ object LiveReminders {
             wordingOf = wordingOf,
             formats = formats
         )
+    }
+
+    /**
+     * Pistes « boire en continu » d'un triathlon (position du segment → piste, ticket 085-e) : pour chaque segment
+     * sportif avec rappels pendant l'effort (vélo, course) dont le sport boit en continu, boissons emportées sur ce
+     * segment (`segmentPosition`, le vélo par défaut), durée et rythme du segment, réglages rendus par le moteur pour ce
+     * segment ([settings]). Source unique des rappels ([buildTriathlon]) et du bilan de la fiche (BUG-216). Vide pour
+     * une séance simple ou une saisie illisible ; une piste non prévue ([HydrationTrack.planned] faux : segment court
+     * ou sans boisson) est rendue telle quelle, à son lecteur de l'écarter.
+     */
+    fun triathlonHydrationOf(
+        details: SessionDetails,
+        segments: List<SessionSegmentEntity>,
+        profile: UserProfile,
+        settings: Map<Int, ScheduleParameters>? = triathlonSettings(details.session)
+    ): Map<Int, HydrationTrack> {
+        if (settings == null || details.session.format != StoredSessionFormat.MULTISPORT) return emptyMap()
+        val parameters = details.session.storedParameters()
+        val linesByLeg = FuelingPlanOps.fromSessionByLeg(details.items, CARRIED_LEGS, MultisportLeg.BIKE)
+        return segments.mapNotNull { segment ->
+            val sport = segment.sport?.takeIf { it.remindersDuringEffort } ?: return@mapNotNull null
+            if (!parameters.rulesFor(sport).continuousHydration) return@mapNotNull null
+            val schedule = settings[segment.position] ?: return@mapNotNull null
+            val leg = MultisportLeg.entries.firstOrNull { it.position == segment.position } ?: return@mapNotNull null
+            val result = HydrationRhythm(schedule).plan(
+                linesByLeg[leg].orEmpty().map { it.line },
+                segment.durationMin.toDouble(),
+                segmentRhythmOf(segment, profile).toDouble()
+            )
+            (result as? EngineResult.Success)?.value?.let { segment.position to it }
+        }.toMap()
     }
 
     /**
