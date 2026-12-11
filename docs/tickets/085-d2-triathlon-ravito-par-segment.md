@@ -84,4 +84,4 @@ Les 12 CA et les 2 CA de textes du PO sont vérifiés dans le code et couverts p
 
 ### Non vérifié
 - Rien sur appareil (fonction invisible avant le 085-d4).
-- Textes du vélo sans glucides : non atteints avec les paramètres livrés, relecture PO à faire.
+- Textes du vélo sans glucides : non atteints avec les paramètres livrés, relecture PO à faire. **Relus par le PO le 11/12/2026** (`docs/revues/2026-12-11-110-textes-po.md`) : `fueling_tri_bike_nothing` et `fueling_tri_bike_nothing_at_all` OK tels quels.
