@@ -84,6 +84,19 @@ class SegmentTimeline(val segments: List<LiveSegment>) {
     }
 
     /**
+     * Sport que l'appui démarre **vraiment** au temps de séance [elapsedMs] : [next], sauf si le sport en cours, démarré
+     * par l'athlète ([LiveSegment.held] : « Démarrer la séance » pour la natation, bouton pour le vélo), a commencé il y
+     * a moins de [MIN_SPORT_BEFORE_NEXT_MS] (BUG-215 : un double appui sur « Je pars à vélo », le bouton devenu
+     * « Je pars courir » au même endroit, démarrait aussi la course et retirait tous les rappels du vélo).
+     */
+    fun startable(elapsedMs: Long): LiveSegment? {
+        val next = next(elapsedMs) ?: return null
+        val current = current(elapsedMs)
+        val tooSoon = current.held && current.sport != null && elapsedMs - current.startMs < MIN_SPORT_BEFORE_NEXT_MS
+        return next.takeUnless { tooSoon }
+    }
+
+    /**
      * Fin de séance à afficher au temps de séance [elapsedMs] : [endMs], sans la marge d'un sport en cours démarré par
      * l'athlète ([LiveSegment.held]) tant qu'elle n'est pas consommée (on annonce la fin prévue, pas la limite).
      */
@@ -131,6 +144,12 @@ class SegmentTimeline(val segments: List<LiveSegment>) {
          * suivant, il passe seul au segment suivant à sa durée prévue + 50 %, plus tôt jamais.
          */
         const val SPORT_OVERRUN_LIMIT = 0.5
+
+        /**
+         * Durée minimale (temps de séance) d'un sport démarré par l'athlète avant que le bouton puisse démarrer le sport
+         * suivant (BUG-215, anti double appui) : 1 min.
+         */
+        const val MIN_SPORT_BEFORE_NEXT_MS = 60_000L
 
         private const val MS_PER_SECOND = 1_000L
         private const val MS_PER_MINUTE = 60_000L

@@ -27,7 +27,9 @@ import app.fuel.testing.inMemoryProfileRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -203,6 +205,30 @@ class TriathlonLiveQaSecondPassTest {
         // Segment courant : T2 entre la limite du vélo et la course.
         assertEquals(3, live.timeline!!.current(((runStartMin - 1) * min).toLong()).position)
         assertEquals(SessionStatus.RUNNING, runBlocking { sessions.get(id)!! }.status)
+    }
+
+    @Test
+    fun `BUG-215 - double press on Je pars a velo starts the bike only, Je pars courir works after 1 min`() {
+        val id = triathlonM()
+        start(id)
+        advance(BIKE_START_MIN * min)
+        assertTrue(press(id))
+        // Second appui 300 ms plus tard (doigts mouillés, rebond) : refusé, la course n'est pas démarrée.
+        advance(300)
+        assertFalse(press(id))
+        val bikeStart = runBlocking { sessions.segments(id) }.first { it.position == 2 }.startedAt
+        assertNotNull(bikeStart)
+        assertNull(runBlocking { sessions.segments(id) }.first { it.position == 4 }.startedAt)
+        assertEquals(2, live.timeline!!.current(BIKE_START_MIN * min + 300).position)
+        assertEquals("rappels du vélo présents", planned(0.0, bikeMargin), intakeReminderMinutes())
+        assertAlarmsMatchReminders()
+        // « Je pars courir » 1 min après le départ du vélo : accepté, la course démarre, plus de rappel du vélo.
+        advance(min - 300)
+        assertTrue(press(id))
+        assertNotNull(runBlocking { sessions.segments(id) }.first { it.position == 4 }.startedAt)
+        val runShift = (BIKE_START_MIN + 1 - RUN_START_MIN).toDouble()
+        assertEquals(RUN_INTAKES_MIN.map { RUN_START_MIN + it + runShift }, intakeReminderMinutes())
+        assertAlarmsMatchReminders()
     }
 
     @Test

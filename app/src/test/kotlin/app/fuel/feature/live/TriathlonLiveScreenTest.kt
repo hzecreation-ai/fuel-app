@@ -4,6 +4,8 @@ import android.app.Application
 import android.app.Notification
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -111,6 +113,23 @@ class TriathlonLiveScreenTest {
         composeRule.onAllNodesWithText(text(R.string.live_tri_quiet_swim)).assertCountEquals(0)
         composeRule.onAllNodesWithText(text(R.string.live_progress_title, "0:40")).assertCountEquals(0)
         composeRule.onNodeWithText("Triathlon M").assertExists()
+    }
+
+    @Test
+    fun `BUG-215 - Je pars courir shown but disabled in the first minute of the bike, enabled after`() {
+        var pressed = 0
+        val actions = LiveScreenActions(onNextSegment = { pressed++ })
+        show(ui(mapOf(0 to t0, 2 to t0 + 36 * min)), t0 + 36 * min + 300, actions)
+        composeRule.onNodeWithText("Je pars courir").assertExists().assertIsNotEnabled().performClick()
+        assertEquals(0, pressed)
+    }
+
+    @Test
+    fun `BUG-215 - Je pars courir enabled once the bike has lasted 1 min`() {
+        var pressed = 0
+        show(ui(mapOf(0 to t0, 2 to t0 + 36 * min)), t0 + 37 * min, LiveScreenActions(onNextSegment = { pressed++ }))
+        composeRule.onNodeWithText("Je pars courir").assertIsEnabled().performClick()
+        assertEquals(1, pressed)
     }
 
     @Test

@@ -332,7 +332,7 @@ class LiveSessionController(
         val snapshot = activeSnapshot() ?: return false
         if (snapshot.session.id != sessionId) return false
         val session = snapshot.session
-        val next = snapshot.timeline?.next(ReminderPlan.elapsedMs(session, clock())) ?: return false
+        val next = snapshot.timeline?.startable(ReminderPlan.elapsedMs(session, clock())) ?: return false
         if (!sessions.setSegmentStartedAt(session.id, next.position, SegmentTimeline.startedAtFor(session, clock()))) {
             return false
         }

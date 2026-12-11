@@ -86,6 +86,8 @@ internal fun TriathlonSegmentBlock(
             FuelButton(
                 text = stringResource(TriathlonLiveModel.startLabelRes(next)),
                 onClick = onNextSegment,
+                // BUG-215 : désactivé la première minute du sport (double appui) ; le contrôleur refuse aussi l'appui.
+                enabled = state.nextEnabled,
                 variant = FuelButtonVariant.Tonal,
                 size = FuelButtonSize.Large,
                 modifier = Modifier.fillMaxWidth().testTag(LIVE_TRI_NEXT_TAG)

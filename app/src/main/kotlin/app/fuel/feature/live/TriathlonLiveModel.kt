@@ -17,13 +17,16 @@ import app.fuel.reminders.labelRes
  * @property followingInMs temps avant le passage à [following] : fin prévue du segment en cours ; `null` quand elle est
  * dépassée pour un sport démarré par l'athlète (il attend son appui, jusqu'à la limite) ou sans segment suivant.
  * @property next sport que démarre le bouton (« Je pars à vélo », « Je pars courir ») ; `null` pendant la course.
+ * @property nextEnabled bouton actionnable : faux pendant la première minute d'un sport démarré par l'athlète
+ * ([SegmentTimeline.startable], BUG-215 : double appui) ; le bouton et son libellé restent affichés.
  */
 data class TriathlonLiveState(
     val current: LiveSegment,
     val inSegmentMs: Long,
     val following: LiveSegment?,
     val followingInMs: Long?,
-    val next: LiveSegment?
+    val next: LiveSegment?,
+    val nextEnabled: Boolean = next != null
 )
 
 /** Règles pures de l'affichage d'un triathlon en cours (ticket 085-e), testées en JVM. */
@@ -43,7 +46,8 @@ object TriathlonLiveModel {
                 current.held && passageInMs <= 0 -> null
                 else -> passageInMs.coerceAtLeast(0)
             },
-            next = timeline.next(elapsedMs)
+            next = timeline.next(elapsedMs),
+            nextEnabled = timeline.startable(elapsedMs) != null
         )
     }
 

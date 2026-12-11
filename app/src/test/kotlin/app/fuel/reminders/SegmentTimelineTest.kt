@@ -130,6 +130,28 @@ class SegmentTimelineTest {
     }
 
     @Test
+    fun `BUG-215 - the button starts nothing in the first minute of a sport started by the athlete`() {
+        assertEquals(60_000L, SegmentTimeline.MIN_SPORT_BEFORE_NEXT_MS)
+        // Vélo démarré au bouton à 36 min : « Je pars courir » affiché, mais sans effet pendant 1 min.
+        val bike = timeline(mapOf(0 to t0, 2 to t0 + 36 * min))
+        assertEquals(4, bike.next(36 * min + 300)!!.position)
+        assertNull(bike.startable(36 * min + 300))
+        assertNull(bike.startable(37 * min - 1))
+        assertEquals(4, bike.startable(37 * min)!!.position)
+        // Natation démarrée par « Démarrer la séance » : même délai pour « Je pars à vélo ».
+        val swim = timeline()
+        assertNull(swim.startable(300))
+        assertEquals(2, swim.startable(min)!!.position)
+        // Pendant T1 (passée seule) ou un vélo passé seul, rien à protéger : l'appui compte tout de suite.
+        assertEquals(1, swim.current(48 * min + 10_000).position)
+        assertEquals(2, swim.startable(48 * min + 10_000)!!.position)
+        assertEquals(2, swim.current(52 * min + 10_000).position)
+        assertEquals(4, swim.startable(52 * min + 10_000)!!.position)
+        // Rien pendant la course.
+        assertNull(timeline(mapOf(0 to t0, 2 to t0 + 36 * min, 4 to t0 + 113 * min)).startable(114 * min))
+    }
+
+    @Test
     fun `late - Je pars a velo at 43 min ends the swim and T1, shifts the bike and run intakes by 7 min`() {
         val timeline = timeline(mapOf(0 to t0, 2 to t0 + 43 * min))
         assertEquals(43 * min, timeline.segment(0)!!.endMs)
