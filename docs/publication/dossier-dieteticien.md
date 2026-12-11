@@ -1,6 +1,6 @@
 # Kerozen — dossier de relecture pour un diététicien du sport (version 1.1.0)
 
-Merci de votre relecture. Ce dossier tient en deux pages ; les détails et toutes les références sont dans `engine/SOURCES.md`.
+Merci de votre relecture. Les détails et toutes les références sont dans `engine/SOURCES.md`.
 Repères : **[F]** fondé sur une source publiée ; **[P]** choix prudent du projet, sans source qui fixe la valeur exacte.
 
 ## 1. Ce que fait l'appli
@@ -21,7 +21,7 @@ Repères : **[F]** fondé sur une source publiée ; **[P]** choix prudent du pro
 - Perte de poids **cumulée** : natation sans boisson, **transitions comptées sans boisson** au débit de sueur du segment suivant. [P]
 - **Une seule marge de 2 %** pour tout le triathlon (2 % − natation − transitions), répartie entre vélo et course au prorata de leur sueur. [F] objectif < 2 % sur l'effort entier ; [P] répartition.
 - **Eau de la course ≤ 800 mL/h**, l'excédent reporté sur le vélo dans ses garde-fous (80 %, 1 200 mL/h) ; ce qui ne passe pas reste en perte. [F] 0,4-0,8 L/h (ACSM) ; [P] seuil et report.
-- **Avertissement si la perte cumulée dépasse 2 %** : « Même en suivant ces repères, tu perdras probablement plus de 2 % de ton poids sur tout le triathlon […] Ne bois pas plus que les repères pour compenser : bois selon ta soif. Ralentis si tu te sens mal. »
+- **Avertissement si la perte cumulée dépasse 2 %** : « Même en suivant ces repères, tu perdras probablement plus de 2 % de ton poids sur tout le triathlon […] Ne te force pas à boire plus pour compenser : bois selon ta soif. Ralentis si tu te sens mal, surtout à la chaleur. »
 
 **Cas limites connus.** XXL (≈ 12 h 30) toujours averti, même à 10 °C : 20 % de la sueur jamais remplacés suffisent à dépasser 2 %. XXL à 30 °C : 6,35 % prévus, parce que la course est plafonnée à 800 mL/h et que le vélo est déjà à 80 % de sa sueur (le plafond échange de la perte contre la tolérance digestive). L à 20 °C et 80 % d'humidité : averti (≈ 2,15 %).
 
@@ -57,7 +57,7 @@ Triathlon : natation / T1 / vélo / T2 / course ; rien pendant la natation et le
 15. Une seule marge de 2 % pour tout le triathlon, répartie au prorata de la sueur : oui ?
 16. Eau de la course du triathlon ≤ 800 mL/h, excédent reporté sur le vélo : oui ? Sinon, quelle valeur ?
 17. Seuil d'avertissement à 2 % de perte cumulée : oui ? Sinon, quelle valeur ?
-18. Dans l'avertissement, garder « Ne bois pas plus que les repères pour compenser » ? (Non = garder seulement « bois selon ta soif, sans te forcer ».)
+18. Dans l'avertissement, la formulation « Ne te force pas à boire plus pour compenser : bois selon ta soif » (qui remplace « Ne bois pas plus que les repères pour compenser ») vous convient-elle ?
 19. XXL à 30 °C, 6,35 % prévus : l'avertissement suffit-il (oui), ou l'appli doit-elle aussi conseiller de réduire l'allure ou de renoncer (non) ?
 20. Collation de 30 à 60 g dans l'heure avant le départ, au plus tard 15 min avant : oui ?
 21. Récupération : 24 à 30 g de glucides dans les 15 min après : oui ?
