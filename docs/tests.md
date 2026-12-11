@@ -5187,3 +5187,11 @@ Suite complète JDK 21 verte : app 2 734 (201 ignorés), data 241 (1 ignoré), e
 
 ### 147.3 Résultats
 Suite complète JDK 21 verte : app 2 768 (201 ignorés), data 245 (1 ignoré), engine 744, network 153, 0 échec ; spotless, lint, `:engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts. Moteur et schémas Room inchangés.
+
+### 147.4 Revue + QA (11/12/2026)
+- `TriathlonLiveControllerTest` (+3, 11 au total) :
+  - « QA - a triathlon start failing after RUNNING is undone… » : échec du démarrage (service refusé, BUG-065) ⇒ séance `PLANNED`, segments identiques à avant (aucun départ, réglages d'origine), aucune alarme ; le démarrage suivant repart de la natation.
+  - « QA - process killed after a late T1… » : processus tué après un T1 confirmé 5 min en retard, alarmes perdues ; nouveau contrôleur + `reschedule()` ⇒ prises et rappels toujours décalés de 5 min, alarmes reprogrammées, le bouton propose le vélo (jamais T1 une seconde fois).
+  - « QA - stopped while paused… » : séance arrêtée en pause ⇒ le début confirmé de T1 garde son temps de séance (37 min). **Rouge avant correction** (27 min : la pause finale entrait dans `pausedTotalMs` sans décaler les débuts de segment) ; corrigé dans `LiveSessionController.finish`.
+- Non-régression séance simple et natation seule (084-g) : `SwimmingRemindersTest` (aucune alarme, aucun service), `LiveSessionControllerTest`, `ScheduleSwimmingTest` verts dans la suite complète.
+- Suite complète JDK 21 verte après correction : app 2 771 (201 ignorés), data 245 (1 ignoré), engine 744, network 153, 0 échec ; spotless, lint, `:engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts.

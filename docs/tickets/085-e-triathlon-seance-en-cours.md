@@ -70,3 +70,34 @@ Branche `feature/085-e-triathlon-seance-en-cours` (partie de `develop` à `bd6b5
 ### Points pour l'architecte
 - `session_segment.startedAt` suit la convention des heures prévues (`startedAt + pausedTotalMs + temps de séance`) : c'est l'heure réelle du début tant qu'aucune pause ne suit ; après une pause, elle est décalée de la pause (seul moyen, sans nouvelle colonne, de garder le temps de séance du début). L'export (085-f) écrit donc cette valeur. Une colonne « temps de séance au début » serait plus juste mais demanderait une migration 11 → 12.
 - `docs/architecture.md` (§ rappels, « Triathlon … ticket 085-e — prévu ») est à passer en « livré » par l'architecte.
+
+## Revue + QA (11/12/2026)
+**Verdict : vert** (un défaut corrigé dans la passe, commit `cb8219f` ; restes mineurs ci-dessous, aucun bloquant).
+
+Branche relue : `git diff develop...HEAD` (83cdbbe). Suite complète JDK 21 relancée après correction : app 2 771 (201 ignorés), data 245 (1 ignoré), engine 744, network 153, **0 échec** ; spotless, `lintDebug`, `:engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` (`INTERVALS_CLIENT_ID=fake-xxx`) verts.
+
+### Critères d'acceptation
+| CA | Vérification | Résultat |
+|---|---|---|
+| Horaires sur l'axe global, prise rattachée à son segment | `SegmentTimelineTest` (débuts prévus, `segmentOf`, prise sans position), `TriathlonLiveControllerTest` « reminders only on the bike and the run… » | OK |
+| `remindersDuringEffort` par segment : rien en natation / T1 / T2 ; vélo 15 / 0 (eau dès le départ) ; course 10 / 15 ; jamais `scheduleFor(session.sport)` | `TriathlonRemindersTest` (réglages du moteur + contre-épreuve séance simple, prise rangée en natation/transition sans rappel), `TriathlonLiveControllerTest` (rappels seulement à vélo et en course, premiers glucides ≥ 15 min de vélo, gorgées avant) | OK |
+| Passage automatique à la durée prévue | `SegmentTimelineTest` « automatic passage… », `TriathlonLiveScreenTest` | OK |
+| Bouton nommant le segment, premier non confirmé, `startedAt`, décalage en avance / en retard (horloge simulée), compatible pause | `TriathlonLiveControllerTest` « late… », « early… », « never skips… », « pause… », « an alarm in the bike fires… » ; `SegmentTimelineTest` (pause avant / pendant / après l'appui) ; `TriathlonLiveScreenTest` (libellés) | OK |
+| Notification : segment et temps écoulé ; gorgées seulement là où l'on boit | `TriathlonLiveScreenTest` « persistent notification… » ; pas de boisson en course dans le test du contrôleur | OK (rafraîchissement 30 s du service : à voir sur le S25) |
+| Prescrit sans demander de confirmer | Bouton sans boîte de confirmation (`TriathlonLiveScreenTest`) ; « Pris / Sauté » facultatifs conservés (point PO 3) | OK |
+| Séance simple et natation seule inchangées (084-g) | `SwimmingRemindersTest` (aucune alarme ni service), `LiveSessionControllerTest`, `ScheduleSwimmingTest`, gardes `build` / `hydrationOf` | OK |
+
+Tests ajoutés par la QA (`TriathlonLiveControllerTest`, +3) : échec du démarrage d'un triathlon (BUG-065, segments remis comme avant), processus tué puis relancé après un T1 en retard (décalage et alarmes conservés), arrêt pendant une pause (voir D1).
+
+### Défauts
+- **D1 (corrigé, `cb8219f`)** : séance arrêtée **en pause** : `finish` ajoutait la pause finale à `pausedTotalMs` sans décaler les débuts de segment confirmés ⇒ leur temps de séance reculait de la durée de cette pause (T1 lu à 27 min au lieu de 37). Corrigé : décalage de la pause finale comme à la reprise ; test « QA - stopped while paused… » rouge avant, vert après. Doc de `SessionSegmentEntity.startedAt` mise à jour (n'est plus « l'heure réelle » après une pause).
+- **Lisibilité (corrigé, même commit)** : clé de boisson `h<position>.<n>` de `buildTriathlon` (mise en forme cassée par le formateur) réécrite en deux lignes.
+- **D2 (mineur, ouvert)** : `resume` écrit la séance reprise puis décale les débuts de segment en deux écritures hors transaction ; un processus tué entre les deux laisse les débuts confirmés en avance de la pause (temps de séance). Suggestion : une méthode DAO `@Transaction` « reprise d'un triathlon ».
+- **D3 (mineur, ouvert)** : `finish` marque « Non confirmé » toutes les prises `PENDING` selon `session.sport` (vélo pour un triathlon) ; une prise rangée en natation ou en transition (que l'écran Horaires ne produit pas aujourd'hui) le serait aussi, contrairement à BUG-208. À régler si les prises en transition arrivent.
+- **Remarque PO (comportement voulu, à trancher)** : natation plus longue que prévu de plus que T1 ⇒ passage automatique au vélo pendant que l'athlète nage : les rappels de début de vélo (eau, gorgées) sonnent dans le sac de transition ; une prise notifiée dans cet intervalle n'est pas renotifiée après « Je sors de l'eau ». De même, après un passage automatique au vélo sans appui, le bouton affiche « Je sors de l'eau » et l'appui ramène l'écran sur T1 (règle « premier non confirmé » de l'ADR ; rejoint le point PO 2).
+
+### Réponse au point du développeur (`startedAt` décalé par les pauses)
+Cohérent partout où il est lu aujourd'hui : séance en cours (`SegmentTimeline.of` / `elapsedAt`), reprise et arrêt en pause (D1 corrigé), annulation et échec du démarrage (effacé / remis). La sauvegarde (`BackupSegment`) copie la valeur telle quelle avec `pausedTotalMs` de la séance : l'aller-retour export / import garde les mêmes temps de séance. Aucun écran d'historique ne la lit. Pour un futur lecteur qui voudrait l'heure murale réelle (export 085-f vers un service tiers, analyse), il faut passer par le temps de séance (`SegmentTimeline.elapsedAt`) ; à confirmer par l'architecte (ou colonne dédiée, migration 11 → 12).
+
+### Non vérifié ici
+Comportement sur téléphone (liste « À vérifier sur le S25 ») : notification rafraîchie toutes les 30 s, absence de vibration écran éteint, rendu du bloc segment. Pas de maquette du designer pour cet écran (point PO 1).
