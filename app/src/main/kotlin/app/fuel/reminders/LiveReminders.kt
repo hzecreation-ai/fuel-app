@@ -354,16 +354,10 @@ object LiveReminders {
             )
             counted += local.size
             reminders.map { reminder ->
-                reminder.copy(
-                    key = if (reminder.intakeId ==
-                        null
-                    ) {
-                        "h${segment.position}.${reminder.key.drop(1)}"
-                    } else {
-                        reminder.key
-                    },
-                    offsetSec = reminder.offsetSec + startSec
-                )
+                // Boisson seule : clé `h<n>` du segment rendue unique dans la séance (`h<position>.<n>`).
+                val drinkKey = "h${segment.position}.${reminder.key.drop(1)}"
+                val key = reminder.intakeId?.let { reminder.key } ?: drinkKey
+                reminder.copy(key = key, offsetSec = reminder.offsetSec + startSec)
             }
         }.sortedWith(compareBy({ it.offsetSec }, { if (it.intakeId != null) 0 else 1 }))
     }

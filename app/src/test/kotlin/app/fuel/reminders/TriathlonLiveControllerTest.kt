@@ -59,6 +59,9 @@ class TriathlonLiveControllerTest {
         val shown = mutableListOf<String>()
         var service: LiveSnapshot? = null
 
+        /** BUG-065 : nombre de publications du service à faire échouer (démarrage refusé). */
+        var failingStarts = 0
+
         override fun showReminder(sessionId: Long, reminder: LiveReminder) {
             shown += reminder.key
         }
@@ -68,6 +71,10 @@ class TriathlonLiveControllerTest {
         override fun cancelReminders() = Unit
 
         override fun syncService(snapshot: LiveSnapshot?) {
+            if (snapshot != null && failingStarts > 0) {
+                failingStarts--
+                throw IllegalStateException("service refusé")
+            }
             service = snapshot
         }
     }
@@ -91,20 +98,25 @@ class TriathlonLiveControllerTest {
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
         db = FuelDatabase.createInMemory(context)
         sessions = SessionRepository(db.sessionDao()) { now }
-        controller = LiveSessionController(
-            context,
-            sessions,
-            inMemoryProfileRepository(),
-            clock = { now },
-            elapsedClock = { elapsed },
-            device = MemoryDevice(),
-            effects = effects
-        )
+        controller = newController()
         id = runBlocking { TriathlonLiveFixtures.create(sessions, ProductRepository(db.productDao())) }
     }
 
     @After
     fun tearDown() = db.close()
+
+    private val device = MemoryDevice()
+
+    /** Nouveau contrôleur sur la même base et le même appareil (processus tué puis relancé). */
+    private fun newController() = LiveSessionController(
+        context,
+        sessions,
+        inMemoryProfileRepository(),
+        clock = { now },
+        elapsedClock = { elapsed },
+        device = device,
+        effects = effects
+    )
 
     private fun advance(ms: Long) {
         now += ms
@@ -279,5 +291,62 @@ class TriathlonLiveControllerTest {
         advance(24 * min)
         runBlocking { controller.onAlarm(id, first.key) }
         assertEquals(listOf(first.key), effects.shown)
+    }
+
+    // --- Revue + QA du 085-e ---
+
+    @Test
+    fun `QA - a triathlon start failing after RUNNING is undone, segments as before, next start works`() {
+        val before = segments()
+        effects.failingStarts = 1
+        val failure = runCatching { runBlocking { controller.start(id) } }.exceptionOrNull()
+        assertTrue(failure is IllegalStateException)
+        assertEquals(SessionStatus.PLANNED, runBlocking { sessions.get(id)!! }.status)
+        assertEquals(before, segments())
+        assertTrue("alarmes annulées", alarms.isEmpty())
+        assertNull(controller.live.value)
+
+        started()
+        assertEquals(start, segments()[0].startedAt)
+        assertEquals(planned(), intakeReminderMinutes())
+    }
+
+    @Test
+    fun `QA - process killed after a late T1 - the restarted controller keeps the shift and its alarms`() {
+        started()
+        advance(37 * min)
+        runBlocking { controller.startNextSegment(id) }
+        // Processus tué, alarmes perdues ; relance à 0:40 (pas de redémarrage du téléphone : même horloge élapsée).
+        advance(3 * min)
+        alarms.toList().forEach { alarmManager.cancel(it.operation!!) }
+        controller = newController()
+        runBlocking { controller.reschedule() }
+        assertEquals(planned(5), intakeReminderMinutes())
+        assertEquals(planned(5), live.intakes.map { it.plannedOffsetSec / 60.0 })
+        assertEquals(
+            live.reminders.filter { it.offsetSec * 1_000L > 40 * min }.map { elapsed0 + it.offsetSec * 1_000L }
+                .sorted(),
+            alarms.map { it.triggerAtMs }.sorted()
+        )
+        // Le bouton reprend au segment suivant (le vélo), jamais T1 une seconde fois.
+        assertEquals(2, live.timeline!!.next()!!.position)
+    }
+
+    @Test
+    fun `QA - stopped while paused - the confirmed starts keep their session time`() {
+        started()
+        advance(37 * min)
+        runBlocking { controller.startNextSegment(id) }
+        advance(5 * min)
+        runBlocking { controller.pause() }
+        advance(10 * min)
+        assertEquals(id, runBlocking { controller.stop() })
+        val session = runBlocking { sessions.get(id)!! }
+        assertEquals(SessionStatus.DONE, session.status)
+        assertEquals(10 * min, session.pausedTotalMs)
+        // Même convention que les heures prévues des prises (`startedAt + pausedTotalMs + temps de séance`).
+        val timeline = SegmentTimeline.of(session, segments())!!
+        assertEquals(0L, timeline.segment(0)!!.startMs)
+        assertEquals(37 * min, timeline.segment(1)!!.startMs)
     }
 }

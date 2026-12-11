@@ -527,8 +527,14 @@ class LiveSessionController(
 
     private suspend fun finish(session: SessionEntity, status: SessionStatus) {
         val now = clock()
-        val pausedTotal = session.pausedTotalMs +
+        val finalPauseMs =
             if (session.status == SessionStatus.PAUSED) (now - (session.pausedAt ?: now)).coerceAtLeast(0) else 0
+        val pausedTotal = session.pausedTotalMs + finalPauseMs
+        // Ticket 085-e (revue) : arrêtée en pause, la pause finale entre dans `pausedTotalMs` ; les débuts de segment
+        // confirmés sont décalés d'autant, comme à la reprise, pour garder leur temps de séance.
+        if (session.format == SessionFormat.MULTISPORT && finalPauseMs > 0) {
+            sessions.shiftSegmentStarts(session.id, finalPauseMs)
+        }
         // BUG-208 : un sport sans rappel pendant l'effort (natation) ne suit pas ses prises (l'appli prescrit, elle ne
         // contrôle pas) : ses arrêts restent prévus, jamais « Non confirmé ».
         if (session.sport.remindersDuringEffort) sessions.markMissed(session.id)
