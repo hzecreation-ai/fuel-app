@@ -103,8 +103,8 @@ internal fun PlannedSession.heroStep(): HeroStep = when {
 
     PlannedSessionSteps.schedule(this) == StepState.PENDING -> HeroStep.SCHEDULE
 
-    // Ticket 085-d3 : un triathlon prêt ne se démarre pas avant le 085-e (`SessionCapabilities.canStart`) : ses horaires
-    // restent l'action principale, jamais un « Démarrer » inactif.
+    // Ticket 085-d3 / 085-e : une séance qui ne se démarre pas (`SessionCapabilities.canStart` faux : triathlon illisible)
+    // garde ses horaires comme action principale, jamais un « Démarrer » inactif.
     !SessionCapabilities.canStart(session) -> HeroStep.SCHEDULE
 
     else -> HeroStep.READY

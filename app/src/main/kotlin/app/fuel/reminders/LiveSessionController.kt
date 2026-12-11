@@ -4,8 +4,11 @@ import android.content.Context
 import android.os.SystemClock
 import androidx.core.content.edit
 import app.fuel.data.db.entity.ScheduledIntakeEntity
+import app.fuel.data.db.entity.SegmentSchedule
 import app.fuel.data.db.entity.SessionEntity
+import app.fuel.data.db.entity.SessionSegmentEntity
 import app.fuel.data.model.IntakeStatus
+import app.fuel.data.model.SessionFormat
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.UserProfile
 import app.fuel.data.repository.ProfileRepository
@@ -21,12 +24,21 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** État de la séance en cours vu par les rappels : sert à la notification du service et aux décisions. */
+/**
+ * État de la séance en cours vu par les rappels : sert à la notification du service et aux décisions.
+ *
+ * Triathlon (ticket 085-e) : [segments] = ses segments (vide pour une séance simple) ; [intakes] sont à leur heure
+ * **effective** (décalées de l'écart réel / prévu du début de leur segment, [SegmentTimeline]).
+ */
 data class LiveSnapshot(
     val session: SessionEntity,
     val reminders: List<LiveReminder>,
-    val intakes: List<ScheduledIntakeEntity>
+    val intakes: List<ScheduledIntakeEntity>,
+    val segments: List<SessionSegmentEntity> = emptyList()
 ) {
+    /** Axe des segments d'un triathlon ; `null` pour une séance simple. */
+    val timeline: SegmentTimeline? by lazy { SegmentTimeline.of(session, segments) }
+
     val statuses: Map<Long, IntakeStatus> get() = intakes.associate { it.id to it.status }
 
     /** Prise sur laquelle agissent « Pris » / « Sauté ». */
@@ -78,6 +90,12 @@ interface LiveSessionActions {
 
     /** « Annuler » (5 s) : remet la prise à son [previous] statut (`PENDING` ou `FIRED`). */
     suspend fun undo(sessionId: Long, intakeId: Long, previous: IntakeStatus)
+
+    /**
+     * Triathlon (ticket 085-e) : bouton « Je pars en vélo » de la séance [sessionId] ; confirme le premier segment non
+     * confirmé et recale les rappels restants. `false` si rien n'a changé (pas un triathlon, tous confirmés…).
+     */
+    suspend fun startNextSegment(sessionId: Long): Boolean = false
 }
 
 /** Effets Android de la séance en cours (notifications, service) : remplaçable dans les tests. */
@@ -165,13 +183,16 @@ class LiveSessionController(
             endedAt = null,
             pausedTotalMs = 0
         )
+        // Ticket 085-e : segments d'un triathlon tels qu'avant le démarrage (rétablis si le démarrage échoue).
+        val segmentsBefore = if (session.format == SessionFormat.MULTISPORT) sessions.segments(sessionId) else null
         sessions.update(started)
         var snapshot: LiveSnapshot? = null
         try {
+            if (segmentsBefore != null) startSegments(started, segmentsBefore, profile)
             device.mark(sessionId)
             snapshot = load(started)
             if (snapshot == null) {
-                undoStart(session, null)
+                undoStart(session, null, segmentsBefore = segmentsBefore)
                 return StartResult.NotStartable
             }
             scheduleUpcoming(snapshot)
@@ -179,10 +200,25 @@ class LiveSessionController(
         } catch (e: Throwable) {
             // BUG-065 : échec après l'écriture `RUNNING` (service refusé, `AlarmManager`…) : la séance redevient
             // « prévue » et tout le reste est défait, pour qu'un nouvel appui sur « Démarrer » reparte de zéro.
-            undoStart(session, snapshot, e)
+            undoStart(session, snapshot, e, segmentsBefore)
             throw e
         }
         StartResult.Started
+    }
+
+    /**
+     * Démarrage d'un triathlon (ticket 085-e) : intervalle et rythme de chaque segment figés (comme I1), et la natation,
+     * premier segment, confirmée au départ de la séance.
+     */
+    private suspend fun startSegments(
+        started: SessionEntity,
+        segments: List<SessionSegmentEntity>,
+        profile: UserProfile
+    ) {
+        sessions.freezeSegmentSchedules(started.id, LiveReminders.frozenSegments(started, segments, profile))
+        segments.minByOrNull { it.position }?.let { first ->
+            sessions.setSegmentStartedAt(started.id, first.position, started.startedAt)
+        }
     }
 
     /**
@@ -191,32 +227,50 @@ class LiveSessionController(
      * annulation (il doit aller au bout) ; chaque étape est tentée même si une autre échoue, et ses échecs sont
      * rattachés à [cause] sans la masquer.
      */
-    private suspend fun undoStart(planned: SessionEntity, snapshot: LiveSnapshot?, cause: Throwable? = null) =
-        withContext(NonCancellable) {
-            fun attempt(step: () -> Unit) {
-                try {
-                    step()
-                } catch (e: Exception) {
-                    cause?.addSuppressed(e)
-                }
-            }
+    private suspend fun undoStart(
+        planned: SessionEntity,
+        snapshot: LiveSnapshot?,
+        cause: Throwable? = null,
+        segmentsBefore: List<SessionSegmentEntity>? = null
+    ) = withContext(NonCancellable) {
+        fun attempt(step: () -> Unit) {
             try {
-                sessions.update(planned)
+                step()
             } catch (e: Exception) {
                 cause?.addSuppressed(e)
             }
-            attempt { device.clear() }
-            val intakeKeys = try {
-                sessions.intakes(planned.id).first().map { "i${it.id}" }
-            } catch (e: Exception) {
-                cause?.addSuppressed(e)
-                emptyList()
-            }
-            val keys = snapshot?.reminders.orEmpty().map { it.key } + intakeKeys
-            attempt { scheduler.cancel(planned.id, keys.toSet()) }
-            attempt { _live.value = null }
-            attempt { effects.syncService(null) }
         }
+        try {
+            sessions.update(planned)
+        } catch (e: Exception) {
+            cause?.addSuppressed(e)
+        }
+        // Ticket 085-e : segments d'un triathlon remis comme avant (aucun confirmé, réglages d'origine).
+        if (segmentsBefore != null) {
+            try {
+                sessions.clearSegmentStarts(planned.id)
+                sessions.freezeSegmentSchedules(
+                    planned.id,
+                    segmentsBefore.associate {
+                        it.position to SegmentSchedule(it.intakeIntervalMin, it.hydrationRhythmMin)
+                    }
+                )
+            } catch (e: Exception) {
+                cause?.addSuppressed(e)
+            }
+        }
+        attempt { device.clear() }
+        val intakeKeys = try {
+            sessions.intakes(planned.id).first().map { "i${it.id}" }
+        } catch (e: Exception) {
+            cause?.addSuppressed(e)
+            emptyList()
+        }
+        val keys = snapshot?.reminders.orEmpty().map { it.key } + intakeKeys
+        attempt { scheduler.cancel(planned.id, keys.toSet()) }
+        attempt { _live.value = null }
+        attempt { effects.syncService(null) }
+    }
 
     override suspend fun pause() = pause(expectedSessionId = null)
 
@@ -244,16 +298,53 @@ class LiveSessionController(
         val session = snapshot.session
         if (session.status != SessionStatus.PAUSED) return
         val pauseStart = session.pausedAt ?: clock()
+        val pauseMs = (clock() - pauseStart).coerceAtLeast(0)
         // La durée de pause décale tous les rappels restants (RAP-1 CA3).
         val resumed = session.copy(
             status = SessionStatus.RUNNING,
             pausedAt = null,
-            pausedTotalMs = session.pausedTotalMs + (clock() - pauseStart).coerceAtLeast(0)
+            pausedTotalMs = session.pausedTotalMs + pauseMs
         )
         sessions.update(resumed)
-        val updated = snapshot.copy(session = resumed)
+        // Ticket 085-e : les débuts de segment confirmés suivent la même convention que les heures prévues des prises
+        // (`startedAt + pausedTotalMs + temps de séance`) ; décalés de la pause, leur temps de séance ne change pas.
+        val updated = if (snapshot.segments.isNotEmpty()) {
+            if (pauseMs > 0) sessions.shiftSegmentStarts(session.id, pauseMs)
+            load(resumed) ?: snapshot.copy(session = resumed)
+        } else {
+            snapshot.copy(session = resumed)
+        }
         scheduleUpcoming(updated)
         publish(updated)
+    }
+
+    /**
+     * Triathlon (ticket 085-e, ADR 014 § 4) : le bouton qui nomme le segment qu'il démarre (« Je pars en vélo »)
+     * confirme le **premier** segment non confirmé (même après un passage automatique en avance : aucun segment
+     * sauté). Il pose son heure de début ([SegmentTimeline.startedAtFor] : l'heure réelle, ou le début de la pause en
+     * cours) ; les prises de ce segment et des suivants sont décalées de l'écart réel / prévu ([SegmentTimeline]) et
+     * leurs alarmes reprogrammées. Les heures enregistrées des prises ne changent pas. Sans effet pour une autre séance,
+     * une séance simple ou quand tous les segments sont confirmés.
+     */
+    override suspend fun startNextSegment(sessionId: Long): Boolean = mutex.withLock {
+        val snapshot = activeSnapshot() ?: return false
+        if (snapshot.session.id != sessionId) return false
+        val next = snapshot.timeline?.next() ?: return false
+        val session = snapshot.session
+        if (!sessions.setSegmentStartedAt(session.id, next.position, SegmentTimeline.startedAtFor(session, clock()))) {
+            return false
+        }
+        // Rappels recalculés : les heures changent, les rappels de boisson peuvent changer de nombre.
+        scheduler.cancel(session.id, snapshot.reminders.map { it.key })
+        var updated = load(session) ?: return false
+        if (session.status == SessionStatus.RUNNING) {
+            for (reminder in ReminderPlan.due(session, updated.reminders, updated.statuses, clock())) {
+                updated = fireOrMiss(updated, reminder)
+            }
+            scheduleUpcoming(updated)
+        }
+        publish(updated)
+        true
     }
 
     override suspend fun stop(): Long? = mutex.withLock {
@@ -471,11 +562,27 @@ class LiveSessionController(
 
     private suspend fun load(session: SessionEntity, reminders: List<LiveReminder>? = null): LiveSnapshot? {
         val details = sessions.getDetails(session.id) ?: return null
+        val profile = runSuspendCatching { profiles.current() }.getOrDefault(UserProfile())
+        val formats = ReminderFormats.of(context.resources)
+        if (session.format == SessionFormat.MULTISPORT) {
+            // Ticket 085-e : rappels par segment, prises à leur heure effective (écart réel / prévu de leur segment).
+            val segments = sessions.segments(session.id)
+            val plan = reminders ?: LiveReminders.buildTriathlon(
+                details,
+                segments,
+                profile,
+                { sport -> ReminderWording.of(context.resources, sport) },
+                formats
+            )
+            val intakes = SegmentTimeline.of(session, segments)?.effective(details.orderedIntakes())
+                ?: details.orderedIntakes()
+            return LiveSnapshot(session, plan, intakes, segments)
+        }
         val plan = reminders ?: LiveReminders.build(
             details,
-            runSuspendCatching { profiles.current() }.getOrDefault(UserProfile()),
+            profile,
             ReminderWording.of(context.resources, session.sport),
-            ReminderFormats.of(context.resources)
+            formats
         )
         return LiveSnapshot(session, plan, details.orderedIntakes())
     }

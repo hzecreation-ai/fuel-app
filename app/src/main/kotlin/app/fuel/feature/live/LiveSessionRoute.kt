@@ -63,7 +63,8 @@ fun LiveSessionRoute(
             onBack = onBack,
             onStart = onStart,
             onCancel = { viewModel.cancel(onCancelled) },
-            onCompanionCard = onCompanionCard
+            onCompanionCard = onCompanionCard,
+            onNextSegment = viewModel::startNextSegment
         )
     )
 }

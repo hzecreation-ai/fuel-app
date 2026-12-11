@@ -93,7 +93,8 @@ internal fun NextIntakeCard(
 
             IntakeCardState.NONE -> {
                 CardTitle(stringResource(R.string.live_no_more), ink)
-                val remaining = (LiveSessionModel.plannedEndMs(session, nowMs) - nowMs).coerceAtLeast(0)
+                val end = LiveSessionModel.plannedEndMs(session, nowMs, ui.plannedDurationMs)
+                val remaining = (end - nowMs).coerceAtLeast(0)
                 Text(
                     stringResource(
                         R.string.live_end_in,

@@ -5170,3 +5170,20 @@ Restitution neutralisée dans `TriathlonController.enter` (`TriathlonUi(form = T
 
 ### 146.3 Résultats
 Suite complète JDK 21 verte : app 2 734 (201 ignorés), data 241 (1 ignoré), engine 744, network 153, 0 échec ; spotless, lint, `:engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts.
+
+## 147. Triathlon : séance en cours à segments (085-e) — réalisation
+
+### 147.1 Tests
+- `data` — `MultisportLiveSegmentsTest` (4) : `setSegmentStartedAt`, décalage des départs confirmés (`shiftSegmentStarts`, départs nuls intacts), `cancelStart` efface les départs, `freezeSegmentSchedules` fige les réglages de chaque segment.
+- `app` — `SegmentTimelineTest` (15) : départs effectifs (prévu, confirmé, en avance, en retard), segment courant et suivant, fin de séance, prise rattachée à son segment, décalage des prises par l'écart réel/prévu, convention `startedAt` = départ + pauses + écoulé, séance simple ⇒ pas de chronologie.
+- `app` — `TriathlonRemindersTest` (5) : réglages de chaque segment tirés du moteur (vélo 15 min / gorgées, course 10 min / 15), jamais de `scheduleFor(session.sport)` ; rappels « Bois » par segment avec numérotation globale ; aucun rappel pendant la natation ni les transitions ; prises décalées avec leur segment.
+- `app` — `TriathlonLiveControllerTest` (8) : démarrage ⇒ natation confirmée et réglages figés ; annulation du démarrage ⇒ départs effacés, réglages restaurés ; « segment suivant » confirme le premier segment non confirmé et décale les alarmes restantes ; appui en pause ; la pause n'est pas un retard ; plus de segment ⇒ sans effet.
+- `app` — `TriathlonLiveScreenTest` (5, Compose) : bloc du segment (« Vélo · 0:23 sur 1:15 », « Puis … dans … »), libellés du bouton (« Je sors de l'eau », « Je pars en vélo »…), textes calmes natation/transition, pas de cumuls ni d'objectif, bouton ≥ 48 dp et libellé.
+- `app` — `MultisportElsewhereTest` et `TriathlonScheduleScreenTest` adaptés : triathlon lisible démarrable (accueil, horaires « Démarrer la séance »), illisible non démarrable.
+
+### 147.2 Contre-épreuves
+- Décalage des départs à la reprise neutralisé ⇒ `TriathlonLiveControllerTest` « pause - the pause is not lateness… » rouge ; annulée.
+- `triathlonSettings` avec `scheduleFor(leg.sport)` ⇒ `TriathlonRemindersTest` « settings of each segment come from the engine… » rouge ; annulée.
+
+### 147.3 Résultats
+Suite complète JDK 21 verte : app 2 768 (201 ignorés), data 245 (1 ignoré), engine 744, network 153, 0 échec ; spotless, lint, `:engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts. Moteur et schémas Room inchangés.

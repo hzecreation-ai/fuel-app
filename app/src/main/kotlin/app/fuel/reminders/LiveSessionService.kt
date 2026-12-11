@@ -36,6 +36,25 @@ class LiveSessionService : Service() {
         }
     }
 
+    /**
+     * Ticket 085-e : la notification d'un triathlon affiche le segment en cours et le temps passé dedans ; le passage
+     * automatique d'un segment au suivant n'est pas un événement des rappels : elle est rafraîchie à intervalle régulier
+     * tant que la séance en cours est un triathlon (sans wakelock : rattrapée au réveil de l'écran).
+     */
+    private val segmentTick = object : Runnable {
+        override fun run() {
+            val snapshot = controller.live.value
+            if (snapshot?.timeline == null) return
+            ReminderNotifications.updateLive(
+                this@LiveSessionService,
+                snapshot,
+                !controller.scheduler.canScheduleExact(),
+                container.clock.millis()
+            )
+            handler.postDelayed(this, SEGMENT_REFRESH_MS)
+        }
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -52,6 +71,8 @@ class LiveSessionService : Service() {
         }
         handler.removeCallbacks(tick)
         if (!controller.scheduler.canScheduleExact()) handler.postDelayed(tick, TIMER_PERIOD_MS)
+        handler.removeCallbacks(segmentTick)
+        if (snapshot?.timeline != null) handler.postDelayed(segmentTick, SEGMENT_REFRESH_MS)
         return START_STICKY
     }
 
@@ -86,12 +107,16 @@ class LiveSessionService : Service() {
     override fun onDestroy() {
         running = false
         handler.removeCallbacks(tick)
+        handler.removeCallbacks(segmentTick)
         super.onDestroy()
     }
 
     companion object {
         private const val TAG = "LiveSessionService"
         private const val TIMER_PERIOD_MS = 15_000L
+
+        /** Rafraîchissement du segment en cours d'un triathlon dans la notification (ticket 085-e). */
+        private const val SEGMENT_REFRESH_MS = 30_000L
 
         /** Noms des traitements de fond du service (ADR 007), visibles dans `adb logcat -s FuelBackground`. */
         internal const val TICK_NAME = "service-tick"
