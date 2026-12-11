@@ -1,6 +1,6 @@
 # BUG-197 — `OnboardingFlowTest` instable : « Dispatchers.Main is used concurrently with setting it »
 
-- **Statut** : corrigé, validé en revue et QA (07/12/2026, `integration/vague6`), à fusionner — statut précédent : en revue (07/12/2026, développeur ; conception de l'architecte validée par le porteur) — ouvert le 04/12/2026 (revue et QA de la vague 5)
+- **Statut** : terminé, fusionné dans develop (PR #141, vague 6) — statut précédent : en revue (07/12/2026, développeur ; conception de l'architecte validée par le porteur) — ouvert le 04/12/2026 (revue et QA de la vague 5)
 - **Gravité** : mineure, rare (test seulement ; aucun effet sur l'appli). Gêne : un passage complet de `:app:testDebugUnitTest` (et donc la CI) peut échouer sans lien avec le changement testé.
 - **Lié à** : BUG-036 (même famille), BUG-053, `MainDispatcherRule`, `ViewModelTracker`
 
