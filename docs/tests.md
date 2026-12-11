@@ -5141,7 +5141,18 @@ Suite complète JDK 21 verte : app 2 726 (201 ignorés), data 237 (1 ignoré), e
 |---|---|---|---|
 | Q-085f-1 | Fichier du schéma 10 lu ; schéma `SCHEMA_VERSION + 1` refusé (`FUTURE_VERSION`) | `TriathlonBackupTest` (QA) | OK |
 | Q-085f-2 | `segmentPosition` nul sur produit et prise d'un triathlon accepté (produit rangé au vélo, prise par son heure) | `TriathlonBackupTest` (QA) | OK |
-| Q-085f-3 | Prise en position 0 (natation) refusée | `TriathlonBackupTest` (QA, `@Ignore`) | **BUG-214** : acceptée, invisible dans les horaires |
+| Q-085f-3 | Prise en position 0 (natation) refusée | `TriathlonBackupTest` (QA, `@Ignore`) | **BUG-214** : acceptée, invisible dans les horaires (corrigé, § 145) |
 | Q-085f-4 | Restauration qui échoue après le vidage ⇒ base précédente intacte, segments compris | `TriathlonBackupTest` (QA) | OK |
 
 Contre-épreuves : `readAll` sans segments ⇒ 2 tests rouges ; filtre `format` neutralisé ⇒ 1 test rouge ; annulées. Suite complète verte (3 864 tests, 0 échec), release verte.
+
+## 145. Import : prise ou produit d'un triathlon sur la natation refusé (BUG-214) — réalisation
+
+### 145.1 Tests
+- `data` — `TriathlonBackupTest` : `an intake on the swim segment is refused` réactivé (`@Ignore` retiré) ; `a segment position must designate a sport segment of a triathlon` : un produit en position 0 (natation) est désormais refusé (`INVALID`, l'assertion « accepté » est inversée). `segmentPosition` nul toujours accepté (Q-085f-2 inchangé).
+
+### 145.2 Contre-épreuve
+Ligne `if (position !in fueledPositions) return false` neutralisée dans `hasConsistentSegments` ⇒ 2 tests de `TriathlonBackupTest` rouges ; annulée.
+
+### 145.3 Résultats
+Suite complète JDK 21 verte : app 2 726 (201 ignorés), data 241 (1 ignoré, sans `@Ignore` : hypothèse non remplie), engine 744, network 153, 0 échec ; spotless, lint, `:engine:check`, `assembleDebug`, `assembleRelease` + `checkReleaseApiKeyEntryAbsent` verts.

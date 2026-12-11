@@ -575,7 +575,8 @@ internal object BackupCodec {
      * Triathlons (ticket 085-f, ADR 014 § 1) : une séance simple n'a ni segment ni `segmentPosition` ; une séance
      * `MULTISPORT` a ses cinq segments dans l'ordre fixe ([MultisportLeg] : natation, T1, vélo, T2, course), chacun
      * cohérent ([SessionSegmentEntity.isConsistent]) et du sport de sa position, `session.sport` = sport du vélo ; tout
-     * `segmentPosition` de ses produits et prises désigne un de ses segments sportifs.
+     * `segmentPosition` de ses produits et prises désigne un segment où l'appli place des prises (vélo ou course,
+     * BUG-214 : sur la natation, une prise n'apparaîtrait dans aucun segment des horaires) ; `null` reste accepté.
      */
     private fun hasConsistentSegments(c: DatabaseContent): Boolean {
         val segmentsBySession = c.segments.groupBy { it.sessionId }
@@ -597,9 +598,12 @@ internal object BackupCodec {
                         }
             }
         }
+        // Segments où l'appli place des prises : vélo et course (comme les horaires d'un triathlon).
+        val fueledPositions = setOf(MultisportLeg.BIKE.position, MultisportLeg.RUN.position)
         fun designatesSportSegment(sessionId: Long, position: Int?): Boolean {
             if (position == null) return true
             if (sessions[sessionId]?.format != SessionFormat.MULTISPORT) return false
+            if (position !in fueledPositions) return false
             return segmentsBySession[sessionId].orEmpty()
                 .any { it.position == position && it.kind == SegmentKind.SPORT }
         }
