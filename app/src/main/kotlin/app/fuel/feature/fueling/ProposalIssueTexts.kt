@@ -29,10 +29,21 @@ fun ProposalIssue.textRes(): Int = when (this) {
     ProposalIssue.ADD_PLAIN_WATER_FOR_SODIUM -> R.string.proposal_issue_add_plain_water_for_sodium
 }
 
-/** Valeurs citées par le texte, lues dans les paramètres du moteur (jamais écrites en dur, revue 013 M7). */
-fun ProposalIssue.formatArgs(p: EngineParameters = EngineParameters.DEFAULT): List<String> = when (this) {
-    ProposalIssue.CARB_TARGET_NOT_REACHED, ProposalIssue.CARB_TARGET_ABOVE_SOFT_CAP ->
-        listOf(SessionFormat.number(p.composition.carbsSoftCapGramsPerHour))
+/**
+ * Valeurs citées par le texte, lues dans les paramètres du moteur (jamais écrites en dur, revue 013 M7).
+ * [carbsCapGramsPerHour] (BUG-218) : plafond des glucides réellement appliqué au segment affiché d'un triathlon (course :
+ * 60 g/h, 90 g/h avec l'intestin entraîné), cité par `CARB_TARGET_NOT_REACHED` ; `null` (séance simple) : plafond doux
+ * de la composition (120 g/h), comme avant. `CARB_TARGET_ABOVE_SOFT_CAP` cite toujours ce dernier : c'est lui qu'il
+ * compare.
+ */
+fun ProposalIssue.formatArgs(
+    p: EngineParameters = EngineParameters.DEFAULT,
+    carbsCapGramsPerHour: Double? = null
+): List<String> = when (this) {
+    ProposalIssue.CARB_TARGET_NOT_REACHED ->
+        listOf(SessionFormat.number(carbsCapGramsPerHour ?: p.composition.carbsSoftCapGramsPerHour))
+
+    ProposalIssue.CARB_TARGET_ABOVE_SOFT_CAP -> listOf(SessionFormat.number(p.composition.carbsSoftCapGramsPerHour))
 
     // BUG-042 : le pas d'une boisson (250 mL) explique l'écart d'eau.
     ProposalIssue.WATER_TARGET_NOT_REACHED, ProposalIssue.WATER_ABOVE_TARGET ->
@@ -45,8 +56,12 @@ fun ProposalIssue.formatArgs(p: EngineParameters = EngineParameters.DEFAULT): Li
     else -> emptyList()
 }
 
-/** Texte de la raison. Ticket 052 : aucune raison ne parle du stock. */
-fun ProposalIssue.text(resources: Resources, p: EngineParameters = EngineParameters.DEFAULT): String {
-    val args = formatArgs(p)
+/** Texte de la raison. Ticket 052 : aucune raison ne parle du stock. [carbsCapGramsPerHour] : voir [formatArgs]. */
+fun ProposalIssue.text(
+    resources: Resources,
+    p: EngineParameters = EngineParameters.DEFAULT,
+    carbsCapGramsPerHour: Double? = null
+): String {
+    val args = formatArgs(p, carbsCapGramsPerHour)
     return if (args.isEmpty()) resources.getString(textRes()) else resources.getString(textRes(), *args.toTypedArray())
 }

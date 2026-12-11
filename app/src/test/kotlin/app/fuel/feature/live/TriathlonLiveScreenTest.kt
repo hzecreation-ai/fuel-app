@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import app.fuel.R
+import app.fuel.data.model.IntakeStatus
 import app.fuel.data.model.SessionStatus
 import app.fuel.data.model.WeatherSource
 import app.fuel.domain.toSegments
@@ -23,11 +24,13 @@ import app.fuel.feature.session.SessionFormat
 import app.fuel.reminders.LiveReminder
 import app.fuel.reminders.LiveSnapshot
 import app.fuel.reminders.ReminderNotifications
+import app.fuel.reminders.ReminderPlan
 import app.fuel.reminders.SegmentTimeline
 import app.fuel.testing.LiveFixtures
 import app.fuel.testing.TriathlonLiveFixtures
 import app.fuel.ui.theme.FuelTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -208,5 +211,91 @@ class TriathlonLiveScreenTest {
         assertEquals(22.0, TriathlonLiveModel.elapsedMinutes(22 * min + 59_000), 0.0)
         assertEquals(1.0, TriathlonLiveModel.remainingMinutes(1_000), 0.0)
         assertEquals(0.0, TriathlonLiveModel.remainingMinutes(0), 0.0)
+    }
+
+    private fun assertNoDecisionButtons() {
+        composeRule.onAllNodesWithText(text(R.string.live_taken)).assertCountEquals(0)
+        composeRule.onAllNodesWithText(text(R.string.live_skipped)).assertCountEquals(0)
+    }
+
+    private fun quietLine(ui: LiveSessionUi, now: Long) = text(
+        R.string.live_tri_next_intake,
+        ReminderPlan.formatCountdown(LiveSessionModel.countdownMs(session, ui.current!!, now)),
+        ui.current!!.label
+    )
+
+    @Test
+    fun `BUG-219 - swim - no Pris nor Sauté, next intake in one sober line with its countdown`() {
+        val ui = ui()
+        val now = t0 + 10 * min
+        assertTrue(ui.quietSegment(now))
+        show(ui, now)
+        assertNoDecisionButtons()
+        composeRule.onAllNodesWithTag(LIVE_CARD_TAG).assertCountEquals(0)
+        composeRule.onNodeWithTag(LIVE_QUIET_NEXT_TAG).assertExists()
+        composeRule.onNodeWithText(quietLine(ui, now)).assertExists()
+        // Le bouton du sport suivant reste là, ≥ 48 dp.
+        composeRule.onNodeWithTag(LIVE_TRI_NEXT_TAG).performScrollTo().assertHeightIsAtLeast(48.dp)
+    }
+
+    @Test
+    fun `BUG-219 - T1 after an overlong swim - no Pris nor Sauté`() {
+        val swimOnly = ui()
+        val inT1 = t0 + 49 * min
+        assertEquals(1, swimOnly.timeline!!.current(inT1 - t0).position)
+        assertTrue(swimOnly.quietSegment(inT1))
+        show(swimOnly, inT1)
+        assertNoDecisionButtons()
+    }
+
+    @Test
+    fun `BUG-219 - T2 with the bike intake answered - quiet, next intake is the run one`() {
+        val starts = mapOf(0 to t0, 2 to t0 + 36 * min)
+        val timeline = SegmentTimeline.of(session, segments(starts))!!
+        val answered = listOf(intakes[0].copy(status = IntakeStatus.TAKEN), intakes[1])
+        val ui = LiveSessionUi(
+            loading = false,
+            session = session,
+            intakes = timeline.prescribed(answered),
+            timeline = timeline
+        )
+        val t2 = timeline.segment(3)!!
+        val now = t0 + t2.startMs + min
+        assertEquals(3, timeline.current(now - t0).position)
+        assertTrue(ui.quietSegment(now))
+        show(ui, now)
+        assertNoDecisionButtons()
+        composeRule.onNodeWithText(quietLine(ui, now)).assertExists()
+    }
+
+    @Test
+    fun `BUG-219 - bike - card and Pris Sauté unchanged, and a due intake in T2 keeps them`() {
+        val bikeUi = ui(mapOf(0 to t0, 2 to t0 + 37 * min))
+        val onBike = t0 + 40 * min
+        assertFalse(bikeUi.quietSegment(onBike))
+        show(bikeUi, onBike)
+        composeRule.onNodeWithTag(LIVE_CARD_TAG).assertExists()
+        composeRule.onNodeWithText(text(R.string.live_taken)).assertExists()
+        composeRule.onNodeWithText(text(R.string.live_skipped)).assertExists()
+        composeRule.onAllNodesWithTag(LIVE_QUIET_NEXT_TAG).assertCountEquals(0)
+
+        // Rappel du vélo parti sans réponse au passage en T2 : la carte « À prendre » et ses boutons restent.
+        val starts = mapOf(0 to t0, 2 to t0 + 36 * min)
+        val timeline = SegmentTimeline.of(session, segments(starts))!!
+        val fired = LiveSessionUi(
+            loading = false,
+            session = session,
+            intakes = timeline.prescribed(listOf(intakes[0].copy(status = IntakeStatus.FIRED), intakes[1])),
+            timeline = timeline
+        )
+        val inT2 = t0 + timeline.segment(3)!!.startMs + min
+        assertFalse(fired.quietSegment(inT2))
+    }
+
+    @Test
+    fun `BUG-219 - single session and ready triathlon are never quiet`() {
+        assertFalse(LiveSessionUi(loading = false, session = session, intakes = intakes).quietSegment(t0 + 10 * min))
+        val ready = ui().copy(session = session.copy(status = SessionStatus.PLANNED, startedAt = null))
+        assertFalse(ready.quietSegment(t0))
     }
 }

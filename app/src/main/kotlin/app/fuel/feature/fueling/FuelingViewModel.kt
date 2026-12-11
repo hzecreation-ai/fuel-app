@@ -61,8 +61,14 @@ enum class SegmentStatus {
     /** Plan composé, toutes les jauges dans la cible (ou « selon ta soif ») : « Dans la cible », vert. */
     IN_TARGET,
 
-    /** Plan vide ou hors de la cible : « À composer », ambre. */
+    /** Plan vide : « À composer », ambre. */
     TO_COMPOSE,
+
+    /**
+     * BUG-217 : plan composé mais une jauge hors de la cible (ou plan que le moteur refuse) : « Hors de la cible ».
+     * « À composer » invite à composer un ravito qui manque (design 024) : il ne qualifie plus un plan existant.
+     */
+    OFF_TARGET,
 
     /** Pas de glucides, mais de l'eau ou du sodium (revue PO des points du 085-d1, point 1) : « Pas de glucides ». */
     NO_CARBS,
@@ -103,11 +109,13 @@ data class SegmentFueling(
 
             nothingToCompose -> SegmentStatus.NOTHING
 
-            lines.isNotEmpty() && planErrors.isEmpty() &&
+            lines.isEmpty() -> SegmentStatus.TO_COMPOSE
+
+            planErrors.isEmpty() &&
                 evaluation?.gauges?.all { it.status == GaugeStatus.IN_RANGE || it.status == GaugeStatus.BY_THIRST } ==
                 true -> SegmentStatus.IN_TARGET
 
-            else -> SegmentStatus.TO_COMPOSE
+            else -> SegmentStatus.OFF_TARGET
         }
 
     private companion object {
@@ -118,10 +126,12 @@ data class SegmentFueling(
 
 /**
  * Ticket 085-d2 (maquette 085 § 3) : segment montré à l'ouverture de « Composer le ravito » d'un triathlon, le premier
- * « À composer », sinon le vélo (le premier segment). [segments] non vide.
+ * « À composer » ou « Hors de la cible » (BUG-217 : ouverture inchangée), sinon le vélo (le premier segment).
+ * [segments] non vide.
  */
 internal fun openingLeg(segments: List<SegmentFueling>): MultisportLeg =
-    segments.firstOrNull { it.status == SegmentStatus.TO_COMPOSE }?.leg ?: segments.first().leg
+    segments.firstOrNull { it.status == SegmentStatus.TO_COMPOSE || it.status == SegmentStatus.OFF_TARGET }?.leg
+        ?: segments.first().leg
 
 /** Avertissement de dépassement d'un plan, avec l'évaluation qui l'a produit et son segment (`null` : séance simple). */
 data class ExcessWarning(val leg: MultisportLeg?, val code: WarningCode, val evaluation: PlanEvaluation)
@@ -226,6 +236,18 @@ data class FuelingUiState(
                 .flatMap { (leg, evaluation) ->
                     evaluation.warnings.filter(::isExcess).map { ExcessWarning(leg, it, evaluation) }
                 }
+        }
+
+    /**
+     * BUG-218 : plafond des glucides cité par la raison `CARB_TARGET_NOT_REACHED`. Triathlon : celui du segment affiché,
+     * min(plafond doux de la composition, plafond du segment) (course : 60 g/h, 90 g/h avec l'intestin entraîné ;
+     * même règle que `PlanEvaluation.carbsSoftCapGramsPerHour`) ; `null` pour une séance simple (texte inchangé).
+     */
+    val issueCarbsCapGramsPerHour: Double?
+        get() {
+            if (selectedLeg == null) return null
+            val composition = parameters.composition.carbsSoftCapGramsPerHour
+            return targets?.sessionCarbsSoftCapGramsPerHour?.let { minOf(composition, it) } ?: composition
         }
 
     /** Codes de [excessDetails]. */

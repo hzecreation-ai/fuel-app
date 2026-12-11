@@ -7,6 +7,8 @@
     <string name="live_tri_then">Puis %1$s dans %2$s</string>
     <string name="live_tri_quiet_swim">Rien à prendre pendant la natation.</string>
     <string name="live_tri_quiet_transition">Rien à prendre pendant la transition.</string>
+    <!-- BUG-219 : prochaine prise annoncée sobrement en natation, T1 et T2 : « Prochaine prise dans 1:11:18 · Gel ». -->
+    <string name="live_tri_next_intake">Prochaine prise dans %1$s · %2$s</string>
     <!-- Bouton qui nomme le sport qu'il démarre (un appui par sport, décision du porteur du 11/12/2026). -->
     <string name="live_tri_start_bike">Je pars à vélo</string>
     <string name="live_tri_start_run">Je pars courir</string>

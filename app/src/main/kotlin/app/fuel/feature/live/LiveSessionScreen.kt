@@ -268,7 +268,13 @@ private fun ActiveContent(
     WavyTimeline(WavyTimelineModel.of(session, ui.intakes, nowMs), ui.paused)
     val current = ui.current
     val cardState = ui.cardState(nowMs)
-    NextIntakeCard(ui, session, current, cardState, nowMs)
+    // BUG-219 : natation, T1 et T2 d'un triathlon : rien à prendre, la prochaine prise en une ligne, sans Pris / Sauté.
+    val quiet = ui.quietSegment(nowMs)
+    if (quiet && cardState == IntakeCardState.UPCOMING && current != null) {
+        QuietNextIntake(session, current, nowMs, palette)
+    } else {
+        NextIntakeCard(ui, session, current, cardState, nowMs)
+    }
     if (ui.missed > 0) {
         // Recette PO point 2 : après des prises manquées, ne pas rattraper.
         Text(
@@ -277,7 +283,7 @@ private fun ActiveContent(
             color = palette.below
         )
     }
-    DecisionButtons(current, cardState == IntakeCardState.DUE, actions, palette)
+    if (!quiet) DecisionButtons(current, cardState == IntakeCardState.DUE, actions, palette)
     // Ticket 085-e : pas de cumuls « réalisé / cible » d'un triathlon (débits par segment, rien pendant la natation) :
     // l'appli prescrit la prochaine prise, elle ne mesure pas un retard sur une moyenne de toute la séance.
     if (!ui.triathlon) ProgressSection(ui, session, nowMs, palette)
@@ -495,10 +501,32 @@ internal fun Chrono(
     }
 }
 
+/** Étiquette de test de la ligne « Prochaine prise dans … » d'un segment sans prise d'un triathlon (BUG-219). */
+const val LIVE_QUIET_NEXT_TAG = "live_quiet_next"
+
+/**
+ * BUG-219 : prochaine prise annoncée sobrement pendant la natation, T1 et T2 d'un triathlon, sur le modèle de « Puis T1
+ * dans … » du bloc segment : « Prochaine prise dans 1:11:18 · Pastille de sel », texte secondaire, chiffres tabulaires.
+ */
+@Composable
+private fun QuietNextIntake(session: SessionEntity, current: ScheduledIntakeEntity, nowMs: Long, palette: FuelPalette) {
+    Text(
+        stringResource(
+            R.string.live_tri_next_intake,
+            ReminderPlan.formatCountdown(LiveSessionModel.countdownMs(session, current, nowMs)),
+            current.label
+        ),
+        style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = TABULAR_FIGURES),
+        color = palette.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().testTag(LIVE_QUIET_NEXT_TAG)
+    )
+}
+
 /**
  * « Pris » en pilule citron et « Sauté » en carré arrondi à contour (§3.9), écart de 8 dp, ≥ 72 dp de haut (SEC-3),
  * plus hauts quand une prise est à prendre (ticket 037, CA1). Formes fixes : ni la taille ni la place ne changent à
- * l'appui (CA2 du 067). Actifs aussi en pause (décision du porteur, 30/11).
+ * l'appui (CA2 du 067). Actifs aussi en pause (décision du porteur, 30/11). BUG-219 : absents pendant la natation,
+ * T1 et T2 d'un triathlon ([LiveSessionUi.quietSegment]).
  */
 @Composable
 private fun DecisionButtons(

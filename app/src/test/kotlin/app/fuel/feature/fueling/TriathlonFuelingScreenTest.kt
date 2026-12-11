@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
@@ -45,6 +46,7 @@ import app.fuel.testing.ViewModelTracker
 import app.fuel.testing.waitFor
 import app.fuel.ui.theme.FuelTheme
 import kotlin.math.roundToLong
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -245,5 +247,75 @@ class TriathlonFuelingScreenTest {
         composeRule.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
         composeRule.onNodeWithText(text(R.string.fueling_unsaved_title)).assertIsDisplayed()
         assertEquals(false, exited)
+    }
+
+    @Test
+    fun `BUG-217 - saved plan out of target - pill Hors de la cible, A composer only for the empty segment`() {
+        val gel = runBlocking {
+            products.get(
+                products.add(ProductEntity(name = "Gel tri", type = ProductType.GEL, carbsG = 25.0, isFavorite = true))
+            )!!
+        }
+        val vm = show(triathlon(TriathlonPreset.STANDARD))
+        composeRule.waitFor { vm.state.value.library.any { it.id == gel.id } }
+        composeRule.runOnIdle { vm.addProduct(gel) }
+        composeRule.runOnIdle { vm.savePlan() }
+        composeRule.waitFor { !vm.state.value.hasUnsavedChanges && !vm.state.value.saving }
+        composeRule.onNodeWithText(text(R.string.fueling_open_schedule)).assertExists()
+        composeRule.onNode(
+            option(
+                R.string.fueling_tri_segment_bike,
+                R.string.container_bottle_name,
+                R.string.fueling_tri_off_target_pill
+            )
+        ).assertIsSelected()
+        composeRule.onNode(
+            option(
+                R.string.fueling_tri_segment_run,
+                R.string.container_flask_name,
+                R.string.fueling_tri_to_compose_pill
+            )
+        ).assertExists()
+        composeRule.onAllNodesWithText(text(R.string.fueling_tri_to_compose_pill), useUnmergedTree = true)
+            .assertCountEquals(1)
+    }
+
+    @Test
+    fun `BUG-220 - Proposer un plan on the bike, switch, back, Quitter - nothing saved, both still A composer`() {
+        val gel = runBlocking {
+            products.get(
+                products.add(ProductEntity(name = "Gel tri", type = ProductType.GEL, carbsG = 25.0, isFavorite = true))
+            )!!
+        }
+        var exited = false
+        val id = triathlon(TriathlonPreset.FULL)
+        val vm = show(id, onExit = { exited = true })
+        composeRule.waitFor { vm.state.value.library.any { it.id == gel.id } }
+        composeRule.onNodeWithText(text(R.string.fueling_propose)).performScrollTo().performClick()
+        composeRule.waitFor { vm.state.value.lines.isNotEmpty() }
+        val run =
+            option(
+                R.string.fueling_tri_segment_run,
+                R.string.container_flask_name,
+                R.string.fueling_tri_to_compose_pill
+            )
+        composeRule.onNode(run).performClick()
+        composeRule.waitFor { vm.state.value.selectedLeg == MultisportLeg.RUN }
+        composeRule.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
+        composeRule.onNodeWithText(text(R.string.fueling_unsaved_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.fueling_unsaved_discard)).performClick()
+        assertEquals(true, exited)
+
+        composeRule.runOnIdle { assertEquals(emptyList<Any>(), runBlocking { sessions.details(id).first() }!!.items) }
+        val reopened = viewModels.track(
+            FuelingViewModel(id, sessions, products, PlanTemplateRepository(db.planTemplateDao()), SavedStateHandle())
+        )
+        composeRule.waitFor { !reopened.state.value.loading && reopened.state.value.evaluation != null }
+        val state = reopened.state.value
+        assertEquals(false, state.hasSavedPlan)
+        assertEquals(
+            listOf(SegmentStatus.TO_COMPOSE, SegmentStatus.TO_COMPOSE),
+            state.synced().segments.map { it.status }
+        )
     }
 }

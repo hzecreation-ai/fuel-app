@@ -114,6 +114,20 @@ data class LiveSessionUi(
      */
     val missed: Int get() = intakes.count { it.status == IntakeStatus.MISSED }
 
+    /**
+     * BUG-219 : triathlon dans un segment sans prise (natation, T1, T2 : `LiveSegment.remindersDuringEffort` faux) à
+     * [nowMs] : ni « Pris » ni « Sauté », la prochaine prise en une ligne sobre au lieu de la carte ambre. Une prise
+     * **due** (rappel parti, sans réponse, carte « À prendre ») garde carte et boutons : elle attend une réponse. Séance
+     * simple, natation seule et mode « prête » : toujours faux (inchangés).
+     */
+    fun quietSegment(nowMs: Long): Boolean {
+        val timeline = timeline ?: return false
+        val session = session ?: return false
+        if (ready) return false
+        val segment = timeline.current(LiveSessionModel.elapsedMs(session, nowMs))
+        return !segment.remindersDuringEffort && cardState(nowMs) != IntakeCardState.DUE
+    }
+
     /** État de la carte du haut à [nowMs] (ticket 037). */
     fun cardState(nowMs: Long): IntakeCardState {
         val session = session ?: return IntakeCardState.NONE
